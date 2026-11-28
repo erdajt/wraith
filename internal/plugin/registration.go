@@ -91,6 +91,27 @@ func (e *engine) installRegistration(api *lua.LTable) {
 			}
 			return 0
 		},
+		"release": func(L *lua.LState) int {
+			e.registration(L)
+			binding := keymap.Binding{Mode: L.CheckString(1), Keys: L.CheckString(2), Action: "validate"}
+			if _, err := keymap.New([]keymap.Binding{binding}); err != nil {
+				L.RaiseError("keymap.release: %v", err)
+			}
+			id, _ := bindingIdentity(binding)
+			layers := e.bindingLayers[id]
+			remaining := slices.DeleteFunc(layers, func(layer ownedBinding) bool { return layer.owner == e.owner })
+			released := len(remaining) != len(layers)
+			if released {
+				e.bindingLayers[id] = remaining
+				e.refreshOwnedBinding(id)
+				if !slices.Contains(e.manifest.Overridden, "keymaps") {
+					e.manifest.Overridden = append(e.manifest.Overridden, "keymaps")
+				}
+			}
+
+			L.Push(lua.LBool(released))
+			return 1
+		},
 	}))
 	api.RawSetString("commands", L.SetFuncs(L.NewTable(), map[string]lua.LGFunction{
 		"create": func(L *lua.LState) int {
@@ -130,6 +151,23 @@ func (e *engine) installRegistration(api *lua.LTable) {
 				e.refreshOwnedCommand(name)
 			}
 			return 0
+		},
+		"release": func(L *lua.LState) int {
+			e.registration(L)
+			name := L.CheckString(1)
+			if !commandName.MatchString(name) || len(name) > 80 {
+				L.RaiseError("commands.release: invalid command name: %s", name)
+			}
+			layers := e.commandLayers[name]
+			remaining := slices.DeleteFunc(layers, func(layer ownedCommand) bool { return layer.owner == e.owner })
+			released := len(remaining) != len(layers)
+			if released {
+				e.commandLayers[name] = remaining
+				e.refreshOwnedCommand(name)
+			}
+
+			L.Push(lua.LBool(released))
+			return 1
 		},
 	}))
 	api.RawSetString("events", L.SetFuncs(L.NewTable(), map[string]lua.LGFunction{

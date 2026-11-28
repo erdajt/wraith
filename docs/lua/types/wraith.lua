@@ -47,7 +47,7 @@ wraith.capabilities = {
   trusted_lua = true, runtimepath = true, stdpath = true, modules = true, module_sources = true, module_loading = true,
   module_providers = true,
   module_preparation = true,
-  metadata_event_listeners = true,
+  metadata_event_listeners = true, owned_registration_release = true,
   live_registration = true, custom_events = true, plugin_lifecycle = true, plugins_unload_many = true,
   plugins_state = true, ready_replay = true,
   scheduling = true, json = true, filesystem = true, http = true,
@@ -85,6 +85,11 @@ function wraith.keymap.set(mode, keys, target, description) end
 ---@param mode Wraith.KeyMode
 ---@param keys string
 function wraith.keymap.del(mode, keys) end
+-- removes this owner's mapping or deletion, exposing surviving layers.
+---@param mode Wraith.KeyMode
+---@param keys string
+---@return boolean released
+function wraith.keymap.release(mode, keys) end
 ---@param keys string
 ---@return string[] canonical_tokens
 function wraith.keymap.parse(keys) end
@@ -106,6 +111,10 @@ wraith.commands = wraith.commands or {}
 function wraith.commands.create(name, callback, description, options) end
 ---@param name string
 function wraith.commands.delete(name) end
+-- removes this owner's command or deletion, exposing surviving layers.
+---@param name string
+---@return boolean released
+function wraith.commands.release(name) end
 
 ---@class Wraith.EventsAPI
 wraith.events = wraith.events or {}

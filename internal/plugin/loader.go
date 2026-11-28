@@ -56,7 +56,7 @@ func (e *engine) installDiagnostics(api *lua.LTable) {
 	}
 	for _, name := range []string{
 		"live_registration", "custom_events", "plugin_lifecycle", "plugins_unload_many", "plugins_state", "ready_replay", "scheduling",
-		"metadata_event_listeners",
+		"metadata_event_listeners", "owned_registration_release",
 		"json", "filesystem", "http", "timers", "managed_resources", "process",
 		"buffers", "windows", "regions", "dialogs", "buffer_keymaps",
 		"hooks", "providers", "model_tools", "invocations", "workspace_queries",
