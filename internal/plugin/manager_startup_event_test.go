@@ -38,24 +38,24 @@ return {
 	}
 end
 local manager = require("shroud")
-manager.setup(
+manager.setup({
 	{
-		{
-			name = "app",
-			url = %q,
-			main = "plugin",
-			opts = {},
-			event = "test.early",
-			init = function()
-				wraith.events.on("test.early", function(ctx)
-					wraith.notify("init:" .. ctx.data.value)
-				end)
-				wraith.plugins.load("outsider", {}, { dependency = false })
-			end,
-		},
+		name = "app",
+		url = %q,
+		main = "plugin",
+		opts = {},
+		event = function(spec, inherited)
+			assert(spec.name == "app" and #inherited == 0)
+			return "test.early"
+		end,
+		init = function()
+			wraith.events.on("test.early", function(ctx)
+				wraith.notify("init:" .. ctx.data.value)
+			end)
+			wraith.plugins.load("outsider", {}, { dependency = false })
+		end,
 	},
-	{ storage = { root = %q, lockfile = %q } }
-)
+}, { storage = { root = %q, lockfile = %q } })
 wraith.commands.create("verify", function()
 	assert(not manager.status().starting)
 	assert(manager.status().packages[1].loaded)
