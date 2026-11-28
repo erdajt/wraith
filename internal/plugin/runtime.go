@@ -42,6 +42,7 @@ type Effect struct {
 	Invocation     string
 	Config         *config.Config
 	Data           any
+	Match          *string
 }
 
 type Result struct {

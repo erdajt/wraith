@@ -33,7 +33,7 @@ wraith.commands.create("check",function() assert(old==1 and fresh==1); wraith.no
 			drain(next)
 		}
 	}
-	drain(a.callPluginData("", "ready", "", nil))
+	drain(a.callPluginData("", "ready", "", nil, nil))
 	drain(a.runCommand("activate"))
 	if a.notice != "delivered:1" {
 		t.Fatalf("first delivery: %s", a.notice)

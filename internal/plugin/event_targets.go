@@ -55,10 +55,12 @@ func (e *engine) installEventTargets(api *lua.LTable) {
 		}
 		options := L.CheckTable(3)
 		options.ForEach(func(key, _ lua.LValue) {
-			if key.String() != "listeners" {
+			field, ok := key.(lua.LString)
+			if !ok || field != "listeners" && field != "match" {
 				L.RaiseError("events.dispatch: unknown option %s", key)
 			}
 		})
+		match := eventMatch(L, options.RawGetString("match"))
 		list, ok := options.RawGetString("listeners").(*lua.LTable)
 		if !ok || list.Len() > 32 {
 			L.RaiseError("events.dispatch requires up to 32 explicit listeners")
@@ -81,7 +83,7 @@ func (e *engine) installEventTargets(api *lua.LTable) {
 		if err != nil {
 			L.RaiseError("events.dispatch: %v", err)
 		}
-		e.emit(L, Effect{Name: "event.dispatch", Argument: name, Data: EventDelivery{Listeners: ids, Data: data}})
+		e.emit(L, Effect{Name: "event.dispatch", Argument: name, Data: EventDelivery{Listeners: ids, Data: data}, Match: match})
 		return 0
 	}))
 }

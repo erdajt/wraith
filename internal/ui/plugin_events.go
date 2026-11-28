@@ -81,7 +81,7 @@ func (a *App) flushBufferEvent() tea.Cmd {
 		return nil
 	}
 	data := map[string]any{"buffers": a.plugins.Surfaces().Index().Buffers}
-	cmd, err := a.queuePluginData("", "buffer_changed", "", data)
+	cmd, err := a.queuePluginData("", "buffer_changed", "", data, nil)
 	if errors.Is(err, plugin.ErrQueueFull) {
 		return nil
 	}

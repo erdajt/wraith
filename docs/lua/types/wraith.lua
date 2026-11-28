@@ -47,7 +47,8 @@ wraith.capabilities = {
   trusted_lua = true, runtimepath = true, stdpath = true, modules = true, module_sources = true, module_loading = true,
   module_providers = true,
   module_preparation = true,
-  metadata_event_listeners = true, owned_registration_release = true, owned_event_listeners = true, keymap_replay = true,
+  metadata_event_listeners = true, event_match_metadata = true,
+  owned_registration_release = true, owned_event_listeners = true, keymap_replay = true,
   live_registration = true, custom_events = true, plugin_lifecycle = true, plugins_unload_many = true,
   plugins_state = true, ready_replay = true,
   scheduling = true, json = true, filesystem = true, http = true,
@@ -133,7 +134,8 @@ function wraith.events.off(listener_id) end
 -- only namespaced custom events can be broadcast by plugins.
 ---@param name string
 ---@param data? Wraith.JSON
-function wraith.events.emit(name, data) end
+---@param options? {match?: string} explicit subject, at most 4096 utf-8 bytes without C0 or DEL
+function wraith.events.emit(name, data, options) end
 ---@param name Wraith.Event
 ---@param options? {owned?: boolean}
 ---@return string[] listener_ids
@@ -141,7 +143,7 @@ function wraith.events.listeners(name, options) end
 -- explicit empty listeners deliver nothing; retired listeners are skipped.
 ---@param name Wraith.Event
 ---@param data Wraith.JSON
----@param options {listeners: string[]}
+---@param options {listeners: string[], match?: string}
 function wraith.events.dispatch(name, data, options) end
 -- catches up ready subscribers once per effect batch after native ready starts.
 ---@param listeners string[]

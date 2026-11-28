@@ -111,7 +111,7 @@ func (a *App) flushWorkspaceEvents() tea.Cmd {
 		if event == "jobs_changed" {
 			data["removed"] = slices.Clone(state.removed)
 		}
-		command, err := a.queuePluginData("", event, "", data)
+		command, err := a.queuePluginData("", event, "", data, nil)
 		if errors.Is(err, plugin.ErrQueueFull) {
 			continue
 		}

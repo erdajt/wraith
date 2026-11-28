@@ -47,12 +47,12 @@ func keymapDigest(c config.Config) [32]byte {
 
 // callPlugin captures bounded workspace state and queues work without blocking rendering.
 func (a *App) callPlugin(callback, event, argument string) tea.Cmd {
-	return a.callPluginData(callback, event, argument, nil)
+	return a.callPluginData(callback, event, argument, nil, nil)
 }
 
 // callPluginData includes detached event data while retaining the callback's input ownership.
-func (a *App) callPluginData(callback, event, argument string, data any, listeners ...[]string) tea.Cmd {
-	cmd, err := a.queuePluginData(callback, event, argument, data, listeners...)
+func (a *App) callPluginData(callback, event, argument string, data any, match *string, listeners ...[]string) tea.Cmd {
+	cmd, err := a.queuePluginData(callback, event, argument, data, match, listeners...)
 	if err != nil {
 		a.notice = err.Error()
 		if a.pluginDepth < 8 {
@@ -63,7 +63,7 @@ func (a *App) callPluginData(callback, event, argument string, data any, listene
 }
 
 // queuePluginData lets persistent event sources retain their latest state under queue pressure.
-func (a *App) queuePluginData(callback, event, argument string, data any, listeners ...[]string) (tea.Cmd, error) {
+func (a *App) queuePluginData(callback, event, argument string, data any, match *string, listeners ...[]string) (tea.Cmd, error) {
 	if a.plugins == nil || event != "" && !slices.Contains(a.pluginManifest.Events, event) {
 		return nil, nil
 	}
@@ -71,6 +71,9 @@ func (a *App) queuePluginData(callback, event, argument string, data any, listen
 		return nil, errors.New("plugin callback chain limit reached")
 	}
 	snapshot := a.pluginSnapshot(argument, event, data)
+	if event != "" && match != nil {
+		snapshot["match"] = *match
+	}
 	m := pluginResultMsg{Runtime: a.plugins, Owner: a.keyOwner(), Draft: a.Prompt.String(), Digest: configDigest(a.Config), Target: a.pluginTarget(), Keys: keymapDigest(a.Config), Depth: a.pluginDepth + 1}
 	var result <-chan plugin.Result
 	var err error
@@ -276,14 +279,14 @@ func (a *App) applyPluginResult(m pluginResultMsg) (command tea.Cmd) {
 				return nil
 			}
 		case "event.emit":
-			cmd = a.callPluginData("", effect.Argument, "", effect.Data)
+			cmd = a.callPluginData("", effect.Argument, "", effect.Data, effect.Match)
 		case "event.dispatch":
 			delivery, ok := effect.Data.(plugin.EventDelivery)
 			if !ok {
 				a.notice = "lua: invalid targeted event"
 				return nil
 			}
-			cmd = a.callPluginData("", effect.Argument, "", delivery.Data, delivery.Listeners)
+			cmd = a.callPluginData("", effect.Argument, "", delivery.Data, effect.Match, delivery.Listeners)
 		case "notify":
 			a.notice = strings.Map(func(r rune) rune {
 				if r < 32 || r == 127 {

@@ -191,11 +191,22 @@ func (e *engine) installRegistration(api *lua.LTable) {
 			if !customEventName.MatchString(name) || len(name) > 128 {
 				L.RaiseError("events.emit requires a namespaced event")
 			}
+			var match *string
+			if options := L.OptTable(3, nil); options != nil {
+				options.ForEach(func(key, _ lua.LValue) {
+					field, ok := key.(lua.LString)
+					if !ok || field != "match" {
+						L.RaiseError("events.emit: unknown option %s", key)
+					}
+				})
+				match = eventMatch(L, options.RawGetString("match"))
+			}
+
 			value, err := decodeValue(L.Get(2))
 			if err != nil {
 				L.RaiseError("events.emit: %v", err)
 			}
-			e.emit(L, Effect{Name: "event.emit", Argument: name, Data: value})
+			e.emit(L, Effect{Name: "event.emit", Argument: name, Data: value, Match: match})
 			return 0
 		},
 		"off": func(L *lua.LState) int {

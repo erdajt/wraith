@@ -62,6 +62,7 @@
 ---@field argument string
 ---@field argument_truncated boolean
 ---@field event string
+---@field match? string explicit event subject; nil when omitted, distinct from an empty string
 ---@field prompt string bounded compatibility draft snapshot
 ---@field prompt_truncated boolean
 ---@field input Wraith.InputSnapshot

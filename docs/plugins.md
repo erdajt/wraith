@@ -157,11 +157,23 @@ end
 
 custom events use dotted lowercase names, such as `review.selected`. `wraith.events.emit("review.selected", {id = "task-1"})` queues delivery after the emitting callback succeeds. listeners read the payload from `ctx.data`. a callback can register a listener and emit its event in the same batch; host registration finishes before delivery. emission cannot impersonate built-in lifecycle events. each observer has its own deadline and registration transaction. a failing observer reports its event and owner, loses its own staged changes, and leaves healthy observers running. removed listeners are skipped; newly registered listeners start with the next event. host-only validation can still reject the final publication.
 
+pass an explicit subject separately from the payload:
+
+```lua
+wraith.events.emit("review.selected", { id = "task-1" }, { match = "scope/web" })
+```
+
+listeners receive `ctx.match == "scope/web"`; `ctx.data` remains the original payload. omitted match is nil, distinct from an explicit empty string. subjects accept up to 4096 valid utf-8 bytes without C0 or DEL control characters. numbers are not converted to strings, and unknown options fail. check `wraith.capabilities.event_match_metadata` on older hosts.
+
+each emission supplies its own subject. it never inherits the caller's match, extracts `data.match` or derives a path from the workspace. native lifecycle events have no match subject. this API carries metadata; it does not filter subscriptions or add pattern declarations to Shroud.
+
 `events.listeners(name)` returns detached, currently registered listener ids in dispatch order. it is available in [module metadata](lua/modules.md#metadata-and-hooks), including staged changes, but not pure hooks. modifying the returned array cannot change registrations.
 
 `events.listeners(name, {owned = true})` limits the result to the calling configuration or plugin owner. nested plugin calls and module resolvers use their own owner; their caller's listeners are excluded. omit the option or set it to false to query all owners. rejected registration changes restore the previous result. check `wraith.capabilities.owned_event_listeners` on older hosts.
 
 `events.dispatch(name, data, {listeners = ids})` delivers to an explicit, unique list of at most 32 current subscribers. it supports native and custom event names, preserves the requested order and does not add later subscribers. removed listeners are skipped. this supports lazy activation without broadcasting a second native event to every observer; it does not change the actual workspace state. ordinary `events.emit` remains restricted to custom names.
+
+targeted dispatch accepts `match` in the same options table. forward `{ listeners = ids, match = ctx.match }` when replaying an event's subject. an explicit subject on a targeted native event is synthetic metadata; ordinary native delivery and `replay_ready` still have none. match metadata follows the same publication, cancellation and stale-context guards as the payload.
 
 `events.replay_ready(ids)` catches up subscribers added after workspace startup. pass a dense array of up to 32 unique current `ready` listener ids. repeated ids across replay calls are delivered once within the same effect batch, in first-request order, with nil data. ordinary `events.dispatch` calls remain independent. before the first full native `ready` event starts, valid requests do nothing because that event will include the subscribers. targeted dispatch does not mark the workspace ready. once native ready starts, that lifecycle fact remains true even if a subscriber fails or its registration changes are rejected.
 
