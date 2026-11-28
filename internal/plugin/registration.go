@@ -17,6 +17,7 @@ var commandName = regexp.MustCompile(`^[a-z][a-z0-9-]*(\.[a-z0-9-]+)*!?$`)
 func (e *engine) installRegistration(api *lua.LTable) {
 	L := e.L
 	api.RawSetString("keymap", L.SetFuncs(L.NewTable(), map[string]lua.LGFunction{
+		"replay": e.replayKeys,
 		"parse": func(L *lua.LState) int {
 			keys, err := keymap.Parse(L.CheckString(1))
 			if err != nil {

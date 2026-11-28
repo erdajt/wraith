@@ -12,6 +12,10 @@ wraith.keymap.set("prompt.normal", "<leader>r", "command.review")
 wraith.keymap.set("chat.normal", "<leader>v", function(ctx)
   wraith.notify(ctx.target)
 end)
+wraith.keymap.set("chat.normal", "gR", function(ctx)
+  wraith.keymap.release("chat.normal", "gR")
+  wraith.keymap.replay("gR", ctx)
+end)
 ---@type boolean
 local command_released = wraith.commands.release("review.temporary")
 ---@type boolean

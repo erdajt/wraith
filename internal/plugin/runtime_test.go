@@ -55,6 +55,7 @@ func TestManagedCapabilitiesExposeCallableServices(t *testing.T) {
  regions={"regions","create","get","list","set","delete"},
  dialogs={"ui","select","input","decode"},
  buffer_keymaps={"buffers","set_keymap","del_keymap"},
+ keymap_replay={"keymap","replay"},
  hooks={"hooks","add","remove"}, providers={"providers","register","unregister"},
  model_tools={"tools","register","unregister"}, invocations={"invocation","emit","finish","fail","cancelled"},
  workspace_queries={"workspace","cancel"},

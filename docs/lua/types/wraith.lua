@@ -47,7 +47,7 @@ wraith.capabilities = {
   trusted_lua = true, runtimepath = true, stdpath = true, modules = true, module_sources = true, module_loading = true,
   module_providers = true,
   module_preparation = true,
-  metadata_event_listeners = true, owned_registration_release = true, owned_event_listeners = true,
+  metadata_event_listeners = true, owned_registration_release = true, owned_event_listeners = true, keymap_replay = true,
   live_registration = true, custom_events = true, plugin_lifecycle = true, plugins_unload_many = true,
   plugins_state = true, ready_replay = true,
   scheduling = true, json = true, filesystem = true, http = true,
@@ -90,6 +90,10 @@ function wraith.keymap.del(mode, keys) end
 ---@param keys string
 ---@return boolean released
 function wraith.keymap.release(mode, keys) end
+-- resolves one chord after publication, provided the original input target still matches.
+---@param keys string
+---@param ctx Wraith.Context
+function wraith.keymap.replay(keys, ctx) end
 ---@param keys string
 ---@return string[] canonical_tokens
 function wraith.keymap.parse(keys) end

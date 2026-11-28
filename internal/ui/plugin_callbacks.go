@@ -190,7 +190,7 @@ func (a *App) applyPluginResult(m pluginResultMsg) (command tea.Cmd) {
 		owned := a.pluginOwns(m)
 		if background && !owned {
 			switch effect.Name {
-			case "notify", "event.emit", "event.dispatch", "schedule.callback", "resource.activate", "resource.release", "surface.apply", "dialog.open", "workspace.query", "workspace.cancel":
+			case "notify", "event.emit", "event.dispatch", "schedule.callback", "resource.activate", "resource.release", "surface.apply", "dialog.open", "workspace.query", "workspace.cancel", "keymap.replay":
 			default:
 				a.notice = "lua input effect discarded after workspace changed"
 				continue
@@ -263,11 +263,18 @@ func (a *App) applyPluginResult(m pluginResultMsg) (command tea.Cmd) {
 			m.Scheduled = append(m.Scheduled, effect.Argument)
 			continue
 		}
-		if !a.actionAllowed(effect.Name) {
+		if effect.Name != "keymap.replay" && !a.actionAllowed(effect.Name) {
 			return nil
 		}
 		var cmd tea.Cmd
+		actionName := effect.Name
 		switch effect.Name {
+		case "keymap.replay":
+			var ok bool
+			cmd, actionName, ok = a.replayPluginKey(effect)
+			if !ok {
+				return nil
+			}
 		case "event.emit":
 			cmd = a.callPluginData("", effect.Argument, "", effect.Data)
 		case "event.dispatch":
@@ -297,12 +304,12 @@ func (a *App) applyPluginResult(m pluginResultMsg) (command tea.Cmd) {
 		if background && owned {
 			m.Owner, m.Draft, m.Digest, m.Target = a.keyOwner(), a.Prompt.String(), configDigest(a.Config), a.pluginTarget()
 		}
-		if effect.Name == "editor.open" && !a.editing {
+		if actionName == "editor.open" && !a.editing {
 			return nil
 		}
-		callback := (effect.Name == "event.emit" || effect.Name == "event.dispatch") && cmd != nil || slices.Contains(a.pluginManifest.Callbacks, effect.Name)
+		callback := (effect.Name == "event.emit" || effect.Name == "event.dispatch") && cmd != nil || slices.Contains(a.pluginManifest.Callbacks, actionName)
 		for _, command := range a.pluginManifest.Commands {
-			callback = callback || effect.Name == "command."+command.Name
+			callback = callback || actionName == "command."+command.Name
 		}
 		if callback {
 			if cmd == nil {

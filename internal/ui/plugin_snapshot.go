@@ -44,12 +44,26 @@ func (a *App) pluginSnapshot(argument, event string, data any) map[string]any {
 	if a.plugins != nil {
 		snapshot["surfaces"] = a.plugins.Surfaces().Index()
 	}
-	target, _ := json.Marshal([]any{fmt.Sprintf("%p", a.plugins), a.keyOwner(), sha256.Sum256([]byte(a.Prompt.String())), a.pluginTarget()})
-	snapshot["target"] = fmt.Sprintf("%x", sha256.Sum256(target))
+	snapshot["target"] = a.pluginInputTarget()
 	snapshot["prompt_truncated"] = len(a.Prompt.String()) > 32<<10
 	snapshot["argument_truncated"] = len(argument) > 8<<10
 	snapshot["data"] = data
 	return snapshot
+}
+
+// pluginInputTarget identifies editing state independently of accepted mapping changes.
+func (a *App) pluginInputTarget() string {
+	var pending []string
+	for _, key := range a.keyPending {
+		pending = append(pending, key.String())
+	}
+	var scope string
+	var defaults bool
+	if len(pending) > 0 {
+		scope, defaults = a.keyPendingScope, a.keyPendingDefault
+	}
+	target, _ := json.Marshal([]any{fmt.Sprintf("%p", a.plugins), a.keyOwner(), sha256.Sum256([]byte(a.Prompt.String())), a.pluginTarget(), pending, scope, defaults})
+	return fmt.Sprintf("%x", sha256.Sum256(target))
 }
 
 // snapshotText bounds compatibility mirrors without splitting a utf8 character.
