@@ -18,6 +18,10 @@ local command_released = wraith.commands.release("review.temporary")
 local mapping_released = wraith.keymap.release("prompt.normal", "<leader>t")
 print(command_released, mapping_released)
 
+---@type string[]
+local owned_listeners = wraith.events.listeners("ready", { owned = true })
+print(owned_listeners)
+
 wraith.events.on("ready", function(ctx)
   wraith.notify(ctx.session.id)
 end)

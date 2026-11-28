@@ -28,9 +28,22 @@ func (e *engine) installEventTargets(api *lua.LTable) {
 		if !validEventName(name) {
 			L.RaiseError("unknown event: %s", name)
 		}
+		owned := false
+		if options := L.OptTable(2, nil); options != nil {
+			options.ForEach(func(key, value lua.LValue) {
+				flag, ok := value.(lua.LBool)
+				if key.String() != "owned" || !ok {
+					L.RaiseError("events.listeners only accepts owned = boolean")
+				}
+				owned = bool(flag)
+			})
+		}
+
 		result := L.NewTable()
 		for _, id := range e.events[name] {
-			result.Append(lua.LString(id))
+			if !owned || e.callbackOwners[id] == e.owner {
+				result.Append(lua.LString(id))
+			}
 		}
 		L.Push(result)
 		return 1

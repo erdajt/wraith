@@ -47,7 +47,7 @@ wraith.capabilities = {
   trusted_lua = true, runtimepath = true, stdpath = true, modules = true, module_sources = true, module_loading = true,
   module_providers = true,
   module_preparation = true,
-  metadata_event_listeners = true, owned_registration_release = true,
+  metadata_event_listeners = true, owned_registration_release = true, owned_event_listeners = true,
   live_registration = true, custom_events = true, plugin_lifecycle = true, plugins_unload_many = true,
   plugins_state = true, ready_replay = true,
   scheduling = true, json = true, filesystem = true, http = true,
@@ -131,8 +131,9 @@ function wraith.events.off(listener_id) end
 ---@param data? Wraith.JSON
 function wraith.events.emit(name, data) end
 ---@param name Wraith.Event
+---@param options? {owned?: boolean}
 ---@return string[] listener_ids
-function wraith.events.listeners(name) end
+function wraith.events.listeners(name, options) end
 -- explicit empty listeners deliver nothing; retired listeners are skipped.
 ---@param name Wraith.Event
 ---@param data Wraith.JSON
