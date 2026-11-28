@@ -97,7 +97,9 @@ setup may require its own module while loading. incomplete imports through a dif
 
 ### metadata and hooks
 
-resolver and check callbacks may use JSON helpers, module `catalog`, `source` and `loading` queries, synchronous `fs.stat` and `plugins.list`. they cannot activate plugins, execute bound source loaders, print, emit events, start asynchronous work or mutate host registrations. arbitrary Lua state and external effects remain outside host rollback.
+resolver and check callbacks may use JSON helpers, module `catalog`, `source` and `loading` queries, synchronous `fs.stat`, `plugins.list`, `plugins.state` and `events.listeners`. listener queries return detached ids from the current registration transaction, including staged changes. rejected publication restores the previous registrations. check `wraith.capabilities.metadata_event_listeners` on older hosts. pure hooks still reject listener queries.
+
+metadata cannot activate plugins, execute bound source loaders, print, emit events, start asynchronous work or mutate host registrations. arbitrary Lua state and external effects remain outside host rollback.
 
 metadata may require an unchanged, truthy, never-managed cached helper. it cannot run a resolver or source. pure hooks follow the same cached-helper rule when providers or prior managed claims exist. import dependencies before registering a pure callback and capture their exports. caught prohibited calls still fail the enclosing metadata or pure hook. registration and removal are unavailable in these scopes and during teardown.
 
