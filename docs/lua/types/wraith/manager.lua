@@ -11,12 +11,16 @@
 ---@field enabled? boolean|fun(): boolean
 ---@field cond? boolean|fun(): boolean
 ---@alias Wraith.PackageCleanup fun()
+---@alias Wraith.PackageKeyMode Wraith.KeyMode|'n'|'i'|'v'|'x'|'o'|'c'|'t'
+---@alias Wraith.PackageKeyEntry string|Wraith.PackageKey
+---@alias Wraith.PackageKeyGenerator fun(spec: Wraith.NormalizedPackage, keys: Wraith.PackageKey[]): (string|Wraith.PackageKeyEntry[]|nil)
+---@alias Wraith.PackageEventGenerator fun(spec: Wraith.NormalizedPackage, events: Wraith.Event[]): (Wraith.Event|Wraith.Event[]|false|nil)
 ---@class Wraith.PackageKey
 ---@field [1]? string shorthand for keys
----@field [2]? string|fun(ctx: Wraith.Context) shorthand for action
+---@field [2]? string|false|fun(ctx: Wraith.Context) shorthand for action; false removes the mapping
 ---@field keys? string
----@field action? string|fun(ctx: Wraith.Context) explicit first-use action
----@field mode? Wraith.KeyMode defaults to chat.normal
+---@field action? string|false|fun(ctx: Wraith.Context) explicit first-use action
+---@field mode? Wraith.PackageKeyMode|Wraith.PackageKeyMode[] defaults to n
 ---@field desc? string shorthand for description
 ---@field description? string
 ---@class Wraith.PackageSpec
@@ -34,8 +38,8 @@
 ---@field priority? integer default 50, within -1000000..1000000
 ---@field lazy? boolean defaults to dependency-only declarations or command, event or key triggers
 ---@field cmd? string|string[]
----@field event? Wraith.Event|Wraith.Event[]
----@field keys? Wraith.PackageKey[]
+---@field event? Wraith.Event|Wraith.Event[]|false|Wraith.PackageEventGenerator
+---@field keys? string|Wraith.PackageKeyEntry[]|false|Wraith.PackageKeyGenerator
 ---@field init? fun(spec: Wraith.NormalizedPackage): Wraith.PackageCleanup?
 ---@field opts_extend? string[] dotted list paths, inherited by later fragments
 ---@field opts? table|fun(spec: Wraith.NormalizedPackage, opts: table): table? nil retains in-place changes
@@ -63,7 +67,7 @@
 ---@field lazy boolean
 ---@field cmd string[]
 ---@field event Wraith.Event[]
----@field keys {keys: string, action: string|fun(ctx: Wraith.Context), mode: Wraith.KeyMode, description: string}[]
+---@field keys {keys: string, action?: string|fun(ctx: Wraith.Context), mode: Wraith.KeyMode, description: string}[]
 ---@field init? fun(spec: Wraith.NormalizedPackage): Wraith.PackageCleanup?
 ---@field opts_extend? string[] dotted list paths, inherited by later fragments
 ---@field opts? table|fun(spec: Wraith.NormalizedPackage, opts: table): table?
