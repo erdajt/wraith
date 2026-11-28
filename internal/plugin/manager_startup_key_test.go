@@ -7,30 +7,29 @@ import (
 	"testing"
 )
 
-// TestManagerStartupKeyRetainsSessionThroughDeferredActivation guards both hops of queued key delivery.
-func TestManagerStartupKeyRetainsSessionThroughDeferredActivation(t *testing.T) {
+// TestManagerStartupKeyRetainsSessionThroughReplay checks installation receipts before mapped replay.
+func TestManagerStartupKeyRetainsSessionThroughReplay(t *testing.T) {
 	for _, session := range []string{"original", "changed"} {
 		t.Run(session, func(t *testing.T) {
 			directory := t.TempDir()
 			plugin, _ := managerGitFixture(t)
 			r := openManagerRuntime(t, fmt.Sprintf(`local manager = require("shroud")
 
-manager.setup(
+manager.setup({
 	{
-		{
-			name = "app",
-			url = %q,
-			main = "plugin",
-			keys = { {
+		name = "app",
+		url = %q,
+		main = "plugin",
+		keys = {
+			{
 				"z",
 				function(ctx)
-					wraith.notify("key:" .. ctx.count .. ":" .. ctx.session.id)
+					wraith.notify("key:" .. ctx.input.count .. ":" .. ctx.session.id)
 				end,
-			} },
+			},
 		},
 	},
-	{ storage = { root = %q, lockfile = %q } }
-)
+}, { storage = { root = %q, lockfile = %q } })
 assert(manager.status().starting)
 `, plugin, filepath.Join(directory, "packages"), filepath.Join(directory, "lock.json")))
 			var key string
@@ -43,7 +42,11 @@ assert(manager.status().starting)
 				t.Fatal("missing early key placeholder")
 			}
 
-			context := map[string]any{"target": "same-window", "session": map[string]any{"id": "original"}, "count": 7}
+			context := map[string]any{
+				"target":  strings.Repeat("a", 64),
+				"session": map[string]any{"id": "original"},
+				"input":   map[string]any{"mode": "chat.normal", "count": "7"},
+			}
 			pending, err := r.Submit(key, "", context, r.Manifest().Config)
 			if err != nil {
 				t.Fatal(err)
@@ -56,8 +59,8 @@ assert(manager.status().starting)
 				t.Fatal(err)
 			}
 			results := []Result{submitManagerCommand(t, r, "packages.retry", "")}
-			deferred := ""
-			for step := 0; deferred == "" && step < 1024; step++ {
+			var completed *Result
+			for step := 0; completed == nil && step < 1024; step++ {
 				if len(results) == 0 {
 					event := receiveResource(t, r)
 					if !r.ResourceValid(event) {
@@ -72,6 +75,10 @@ assert(manager.status().starting)
 				result := results[0]
 				results = results[1:]
 				if result.Err != nil {
+					if session == "changed" && strings.Contains(result.Err.Error(), "session changed") {
+						completed = &result
+						break
+					}
 					t.Fatal(result.Err)
 				}
 				if result.Manifest != nil {
@@ -80,9 +87,9 @@ assert(manager.status().starting)
 					}
 				}
 				for _, effect := range result.Effects {
-					if effect.Name == "schedule.callback" && strings.HasPrefix(effect.Owner, "plugin:wraith.manager.package.app.active:") {
-						deferred = effect.Argument
-						break
+					if effect.Name == "keymap.replay" {
+						completed = &result
+						continue
 					}
 
 					switch effect.Name {
@@ -98,10 +105,13 @@ assert(manager.status().starting)
 						pending, err = r.Submit(effect.Argument, "", context, r.Manifest().Config)
 					case "event.dispatch":
 						delivery := effect.Data.(EventDelivery)
+						if effect.Argument == "shroud.install.pending" {
+							context["session"] = map[string]any{"id": session}
+						}
 						snapshot := map[string]any{"target": context["target"], "session": context["session"], "data": delivery.Data}
 						pending, err = r.SubmitEvent(effect.Argument, delivery.Listeners, snapshot, r.Manifest().Config, "")
 					default:
-						t.Fatalf("key ran before deferred activation or emitted an unexpected effect: %+v", effect)
+						t.Fatalf("key ran before mapped replay or emitted an unexpected effect: %+v", effect)
 					}
 					if err != nil {
 						t.Fatal(err)
@@ -109,22 +119,23 @@ assert(manager.status().starting)
 					results = append(results, receiveResult(t, pending))
 				}
 			}
-			if deferred == "" {
-				t.Fatal("queued key did not reach deferred activation")
+			if completed == nil {
+				t.Fatal("queued key did not reach its replay receipt")
+			}
+			if session == "changed" {
+				if completed.Err == nil || completed.Manifest != nil || len(completed.Effects) != 0 {
+					t.Fatalf("queued key entered another session: %+v", completed)
+				}
+				return
 			}
 
-			context["session"] = map[string]any{"id": session}
-			pending, err = r.Submit(deferred, "", context, r.Manifest().Config)
-			if err != nil {
-				t.Fatal(err)
+			if completed.Err != nil || completed.Manifest == nil || len(completed.Effects) != 1 {
+				t.Fatalf("queued key did not publish one mapped replay: %+v", completed)
 			}
-			result := receiveResult(t, pending)
-			if session == "changed" {
-				if result.Err == nil || !strings.Contains(result.Err.Error(), "session changed") || result.Manifest != nil || len(result.Effects) != 0 {
-					t.Fatalf("deferred key entered another session: %+v", result)
-				}
-			} else if result.Err != nil || result.Manifest != nil || len(result.Effects) != 1 || result.Effects[0].Argument != "key:7:original" {
-				t.Fatalf("deferred key lost its original context: %+v", result)
+			effect := completed.Effects[0]
+			replay, ok := effect.Data.(KeyReplay)
+			if effect.Name != "keymap.replay" || effect.Argument != "z" || !ok || replay.Target != context["target"] || replay.Session != "original" || replay.Mode != "chat.normal" {
+				t.Fatalf("queued key lost its original input receipt: %+v", effect)
 			}
 		})
 	}

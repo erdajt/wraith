@@ -2,7 +2,7 @@
 
 wraith ships Shroud, a package manager written in lua from a separate repository. it loads local modules, installs pinned git checkouts, resolves dependencies and activates packages on commands, events or keys. it uses the same [public APIs](../plugins.md) available to your plugins.
 
-startup installs the bundled Shroud revision into a verified local checkout before reading your configuration. it requires git and works offline. Shroud then reads your configuration and lock file without fetching or updating plugins. plugin installation and updates require an explicit action. see [distribution maintenance](../distribution.md). packages run as trusted code with your user account's permissions; installing a package does not sandbox it.
+startup installs the bundled Shroud revision into a verified local checkout before reading your configuration. it requires git and works offline. Shroud then reads your configuration and lock file. missing git plugins install automatically after the host is ready unless `install.missing = false`; updates require an explicit action. see [distribution maintenance](../distribution.md). packages run as trusted code with your user account's permissions; installing a package does not sandbox it.
 
 ## start with a local package
 
@@ -113,15 +113,21 @@ ordinary source failures may retry with the same binding; setup failures reuse t
 }
 ```
 
-key entries accept positional `{sequence, action}` or named `{keys = sequence, action = action}` fields. `mode` defaults to `chat.normal`; `description` and `desc` are aliases. the action is a registered action name or a function. canonical key aliases are checked for conflicts.
+key entries accept strings, positional `{sequence, action}` or named `{keys = sequence, action = action}` fields. `description` and `desc` are aliases. omitted `mode` means `n`, covering normal mode in prompt, conversation, output, plugin buffers and terminal copy mode. use explicit `chat.normal` to preserve the previous default. `i`, `v`/`x`, `o`, `c` and `t` select insert, visual, operator, command and terminal modes; mode lists expand and deduplicate aliases.
 
-command triggers activate the package and replay that command with its original argument. the package must register the promised command. key triggers run their declared action after activation; they do not replay a physical key recursively. event triggers deliver the original event only to the newly activated packages' listeners. existing listeners do not receive a duplicate event. a package activated after startup also receives `ready` through its newly registered ready listeners.
+an omitted action loads the plugin, then uses its setup mapping or native input. strings are wraith action names, not native key sequences; functions receive the normal input context. `false` removes an inherited key/mode. an empty string or `<nop>` consumes the key without activation; configured startup init still runs. native input tables belong in setup's `keymap.set`.
+
+`keys = false` clears inherited bindings; an empty static list preserves them. later canonical key/mode entries replace earlier entries, including within one fragment. `keys = function(plugin, keys)` receives copied metadata and inherited positional mappings. return nil to keep mutations, or a string/list to replace them; an empty returned list clears them. generators run once after structural graph validation, before init. options remain deferred until activation. metadata.lazy reflects explicit/default/non-key policy; final implicit lazy is inferred afterward. condition and development callbacks see the latest raw key layer.
+
+shared keys activate all members in dependency order. stable package collection order selects the first fallback, including nil; later explicit actions do not replace a first nil. setup mappings override declared fallbacks. mixing no-op and activating declarations is an error. [Shroud's key reference](https://github.com/erdajt/shroud/blob/main/docs/keys.md) details modes, generators and ownership.
+
+command triggers activate the package and replay that command with its original argument. the package must register the promised command. key triggers publish plugin mappings, then replay the original key once through the host mapping resolver. counts and pending operators remain intact. original session/input checks reject stale replay; callback chains retain the host depth limit. event triggers deliver the original event only to the newly activated packages' listeners. existing listeners do not receive a duplicate event. a package activated after startup also receives `ready` through its newly registered ready listeners.
 
 manager `defaults.lazy` accepts a boolean and defaults to false. explicit package `lazy = false` requests startup even with global lazy loading, dependency status or triggers. `defaults.lazy = false` preserves ordinary dependency/trigger inference. gate callbacks see declared fields before this final inference.
 
 a separate top-level declaration removes the dependency-only default. completed import replays do not add declarations or change that default. eager startup order is independent of lazy plugins’ priorities.
 
-`lazy = true` without a trigger means explicit `manager.load(name)` activation. unloading removes activation and init owners, including their triggers. load it explicitly again or reload the configuration to restore them. unload dependents before their dependencies.
+`lazy = true` without a trigger means explicit `manager.load(name)` activation. unloading removes activation and init owners and rearms shared lazy keys. command triggers return on explicit load or configuration reload. `unload_all` keeps manager key controls and fallback registrations; `/reload` replaces the runtime. unload dependents before their dependencies.
 
 normalization rejects unknown fields, conflicting sources or module identities, conflicting triggers, missing dependencies and dependency/import cycles before running init functions. disabled packages are excluded and references to them are removed from surviving dependency lists. genuinely unknown dependencies still fail. there is no semver resolver, submodule installation, Neovim plugin compatibility or build-hook support.
 
@@ -354,7 +360,7 @@ completed resource receipts stay tracked until the host accepts their release. a
 
 ## limits and boundaries
 
-at most 63 enabled specifications, including dependencies, fit the manager graph. each uses separate init and activation owners; together with the manager and other manually loaded plugins they must fit the host's 128-plugin limit. normalization allows 256 declarations, depth 16 and 1,024 walked entries. each command, event or key trigger list is capped at 64. lock files are limited to 1 mib.
+at most 63 enabled specifications, including dependencies, fit the manager graph. each uses separate init and activation owners; an explicit key fallback adds one shared owner. together with the manager and other manually loaded plugins they must fit the host's 128-plugin limit. normalization allows 256 declarations, depth 16 and 1,024 walked entries. each command/event list and static key list allows 64 entries. key recipes allow 256 layers; generated/inherited lists and expanded mappings allow 512. shared keys allow 512 unique key/mode groups. trigger and fallback callbacks consume separate slots in the host callback budget, so not every 512-group graph fits. rejected registration rolls back the candidate. lock files are limited to 1 mib.
 
 one installation operation runs at a time in each manager. independent processes serialize publication through the same guard. lua callbacks retain the [runtime deadlines](../plugins.md#runtime-boundaries); git and filesystem work use [managed resources](services.md#resource-lifecycle). plugins can bypass these APIs through trusted Lua libraries, so this is a lifecycle boundary, not a security boundary.
 
