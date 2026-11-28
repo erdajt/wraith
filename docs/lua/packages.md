@@ -81,7 +81,7 @@ normalized callback specifications expose `source`, `selector` and `pin` for the
 | `priority` | `50`; higher values start first, with declaration order breaking ties; dependencies still load before their parent |
 | `lazy` | true for dependency-only declarations, `defaults.lazy = true`, or command, event or key triggers; explicit booleans override inference |
 | `cmd` | one slash command name or a list of names that activate the package |
-| `event` | one lifecycle/custom event name or a list that activates the package |
+| `event` | exact lifecycle/custom names, inherited lists, a generator or `false` |
 | `keys` | key specifications, described below |
 | `init` | function receiving a copied specification; runs before activation, after missing startup sources become available |
 | `opts` | nested maps merge across fragments; lists replace; a function mutates inherited options or returns their replacement |
@@ -120,6 +120,12 @@ an omitted action loads the plugin, then uses its setup mapping or native input.
 `keys = false` clears inherited bindings; an empty static list preserves them. later canonical key/mode entries replace earlier entries, including within one fragment. `keys = function(plugin, keys)` receives copied metadata and inherited positional mappings. return nil to keep mutations, or a string/list to replace them; an empty returned list clears them. generators run once after structural graph validation, before init. options remain deferred until activation. metadata.lazy reflects explicit/default/non-key policy; final implicit lazy is inferred afterward. condition and development callbacks see the latest raw key layer.
 
 shared keys activate all members in dependency order. stable package collection order selects the first fallback, including nil; later explicit actions do not replace a first nil. setup mappings override declared fallbacks. mixing no-op and activating declarations is an error. [Shroud's key reference](https://github.com/erdajt/shroud/blob/main/docs/keys.md) details modes, generators and ownership.
+
+`event = function(plugin, events)` receives copied metadata and inherited names. returning nil or false retains mutations; a string/list replaces them, including an empty list to clear. static lists append unique names; static `{}` preserves them. `event = false` clears names and skips earlier event generators.
+
+all raw layers still pass validation. generators run after structural graph checks and before key generators; excluded plugins do not run them.
+
+event metadata starts with empty events/keys and lazy inference from explicit settings, defaults, dependency policy and commands. key generators see resolved events. condition and development callbacks see the latest raw event layer. pattern descriptors and Neovim event names are not supported. see [Shroud's event reference](https://github.com/erdajt/shroud/blob/main/docs/events.md).
 
 command triggers activate the package and replay that command with its original argument. the package must register the promised command. key triggers publish plugin mappings, then replay the original key once through the host mapping resolver. counts and pending operators remain intact. original session/input checks reject stale replay; callback chains retain the host depth limit. event triggers deliver the original event only to the newly activated packages' listeners. existing listeners do not receive a duplicate event. a package activated after startup also receives `ready` through its newly registered ready listeners.
 
@@ -229,7 +235,7 @@ require("shroud").setup({
 })
 ```
 
-later scalar fields replace earlier values, including `false`; absent values remain inherited. dependencies, commands and events combine in first-seen order. key mappings replace the same normalized key and mode across fragments. aliases duplicated inside a single fragment remain invalid.
+later scalar fields replace earlier values, including `false`; absent values remain inherited. dependencies and commands combine in first-seen order. event lists append unique names; resets and generators follow the event rules above. key mappings replace the same normalized key and mode across fragments, including aliases within one fragment.
 
 nested option maps merge; lists replace unless their dotted path is in `opts_extend`. its value is inherited by later fragments, not applied retroactively. `wraith.json.null` removes a map field. callbacks run on activation with detached arguments; returning a table replaces the options, while returning `nil` retains mutations. `enabled` runs during normalization, once per effective contribution and dependency revision. pruning can change that revision; unchanged predicates do not run again. callbacks receive detached merged fields and effective dependency names, without recursive `specs` declarations. normalization stops after 1,024 combined `cond` and `enabled` predicate calls.
 
@@ -360,7 +366,7 @@ completed resource receipts stay tracked until the host accepts their release. a
 
 ## limits and boundaries
 
-at most 63 enabled specifications, including dependencies, fit the manager graph. each uses separate init and activation owners; an explicit key fallback adds one shared owner. together with the manager and other manually loaded plugins they must fit the host's 128-plugin limit. normalization allows 256 declarations, depth 16 and 1,024 walked entries. each command/event list and static key list allows 64 entries. key recipes allow 256 layers; generated/inherited lists and expanded mappings allow 512. shared keys allow 512 unique key/mode groups. trigger and fallback callbacks consume separate slots in the host callback budget, so not every 512-group graph fits. rejected registration rolls back the candidate. lock files are limited to 1 mib.
+at most 63 enabled specifications, including dependencies, fit the manager graph. each uses separate init and activation owners; an explicit key fallback adds one shared owner. together with the manager and other manually loaded plugins they must fit the host's 128-plugin limit. normalization allows 256 declarations, depth 16 and 1,024 walked entries. each command list, static event list and static key list allows 64 entries. event and key recipes allow 256 layers; generated/inherited lists and expanded key mappings allow 512. event list limits count raw names before deduplication. shared keys allow 512 unique key/mode groups. trigger and fallback callbacks consume separate slots in the host callback budget, so not every 512-group graph fits. rejected registration rolls back the candidate. lock files are limited to 1 mib.
 
 one installation operation runs at a time in each manager. independent processes serialize publication through the same guard. lua callbacks retain the [runtime deadlines](../plugins.md#runtime-boundaries); git and filesystem work use [managed resources](services.md#resource-lifecycle). plugins can bypass these APIs through trusted Lua libraries, so this is a lifecycle boundary, not a security boundary.
 
