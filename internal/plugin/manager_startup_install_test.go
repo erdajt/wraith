@@ -20,6 +20,9 @@ func driveManagerStartup(t *testing.T, r *Runtime, first Result, stop string, re
 		if result.Err != nil {
 			t.Fatal(result.Err)
 		}
+		if diagnostics := r.Diagnostics(); len(diagnostics) != 0 {
+			t.Fatalf("startup observer failed: %v", diagnostics)
+		}
 		if result.Manifest != nil {
 			if len(reject) > 0 && reject[0](result) {
 				if err := r.Acknowledge(result.Revision, false); err != nil {
