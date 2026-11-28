@@ -83,7 +83,7 @@ normalized callback specifications expose `source`, `selector` and `pin` for the
 | `cmd` | one slash command name or a list of names that activate the package |
 | `event` | one lifecycle/custom event name or a list that activates the package |
 | `keys` | key specifications, described below |
-| `init` | function receiving a copied specification; runs during manager setup, before activation |
+| `init` | function receiving a copied specification; runs before activation, after missing startup sources become available |
 | `opts` | nested maps merge across fragments; lists replace; a function mutates inherited options or returns their replacement |
 | `opts_extend` | dotted option paths whose lists append from this declaration onward |
 | `config` | function receiving `(spec, opts)`, or `true` for automatic setup; `false` skips configuration only when `opts` is absent |
@@ -236,6 +236,7 @@ the first surviving repository stays selected. remote `.git` suffix variants mat
 | key | action |
 | --- | --- |
 | `r` | refresh status |
+| `t` | retry pending startup or queued actions |
 | `i` | plan installation of the selected package and dependencies |
 | `u` | plan an update |
 | `s` | plan restoration of locked revisions |
@@ -256,7 +257,19 @@ require("wraith.manager").setup({ { import = "packages" } }, {
 
 positions are `right`, `left`, `above` and `below`. override any action in the table above, plus `confirm`. use `false` to disable a binding except confirmation. confirmation must remain distinct from close; other active bindings cannot collide.
 
-`/packages.install NAME`, `/packages.update NAME` and `/packages.restore NAME` execute explicit operations directly. `/packages.load NAME`, `/packages.unload NAME` and `/packages.cancel` control runtime state. use the view when you want to inspect a plan before applying it.
+`/packages.install NAME`, `/packages.update NAME` and `/packages.restore NAME` execute explicit operations directly. `/packages.load NAME`, `/packages.unload NAME`, `/packages.retry` and `/packages.cancel` control runtime state. use the view when you want to inspect a plan before applying it.
+
+## automatic startup installation
+
+`install.missing` defaults to `true`. missing git sources install after the host is ready; local sources are never downloaded. set `{ install = { missing = false } }` in setup options for explicit installation. the setting is validated and copied before imports run.
+
+startup validates selected dependencies and lock intent before reserving resources. blocked paths, missing local sources or conflicting source, selector and pin pause initialization. once all sources are available, init runs one remaining package per callback, then eager packages activate in priority order. accepted initialization survives later failures. synchronous imports can initialize available plugins, including imports from their own init callbacks.
+
+early commands, keys, events and explicit loads can wait for startup, up to 16 retained actions. replay preserves arguments and checks lifecycle identity; input-bound actions also check session and target. truncated arguments and oversized contexts are rejected. failed or rejected actions remain pending for `/packages.retry`; duplicate accepted actions are not replayed.
+
+`/packages.retry` reconciles current disk state before fetching again. `/packages.cancel` cancels the current operation and discards queued actions while retaining installed files and accepted initialization. late completion cannot replay cancelled actions. explicit install, update, restore and per-package unload require startup to finish or be cancelled first. the package view shows pending startup; `t` retries it and `x` cancels it. `.status().starting` reports the startup barrier; `.status().pending_actions` counts retained actions, including rejected replay after startup finishes.
+
+receipts last only for the current runtime. reload discards them. arbitrary plugin side effects and poisoned module caches cannot be rolled back by this mechanism. dynamic specification re-evaluation after installation is not implemented.
 
 ## plans and lua control
 

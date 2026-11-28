@@ -81,6 +81,7 @@
 ---@field update? string|false default u
 ---@field restore? string|false default s
 ---@field cancel? string|false default x
+---@field retry? string|false default t
 ---@field close? string|false default q
 ---@field inspect? string|false default <Enter>
 ---@field load? string|false default l
@@ -102,6 +103,7 @@
 ---@field patterns? string[] literal substrings of the declared remote url; default empty
 ---@field fallback? boolean use git when the development directory is absent or not a directory; default false
 ---@class Wraith.PackageManagerOptions
+---@field install? {missing?: boolean} default true; defer init until missing sources become available
 ---@field defaults? Wraith.PackageDefaults
 ---@field dev? Wraith.PackageDevelopment
 ---@field storage? Wraith.PackageStorageOptions
@@ -148,6 +150,8 @@
 ---@field log_truncated? boolean
 ---@field cleanup_warning? string publication succeeded; private cleanup needs inspection
 ---@class Wraith.PackageManagerStatus
+---@field starting boolean startup installation or initialization is pending
+---@field pending_actions integer retained startup actions, including rejected replay
 ---@field packages Wraith.PackageStatus[]
 ---@field operation? Wraith.PackageOperation
 ---@class Wraith.PlannedPackage
@@ -174,7 +178,7 @@
 local manager = {}
 
 -- validates the graph before init; at most 63 enabled specs and available lifecycle capacity.
--- setup reads installed state without fetching. repeated setup requires unloading the manager first.
+-- missing git sources install after ready unless install.missing is false.
 ---@param specs Wraith.PackageDeclarations
 ---@param options? Wraith.PackageManagerOptions
 ---@return Wraith.PackageManager
@@ -203,6 +207,8 @@ function manager.execute(plan_id) end
 ---@param operation_id? string current operation when omitted
 ---@return boolean cancellation_requested
 function manager.cancel(operation_id) end
+-- reconciles pending startup or replays retained actions after rejected publication.
+function manager.retry() end
 ---@return Wraith.PackageRecovery
 function manager.recover() end
 

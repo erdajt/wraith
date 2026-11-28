@@ -110,7 +110,7 @@ func TestManagerDevelopmentFallbackInstallsDeclaredRevision(t *testing.T) {
 	lockfile := filepath.Join(root, "lock.json")
 	r := openManagerRuntime(t, fmt.Sprintf(`local manager=require("shroud")
 manager.setup({{name="tool",url=%q,branch="main",pin=true,dev=true,lazy=true}},
- {dev={path=%q,fallback=true},storage={root=%q,lockfile=%q}})
+ {install={missing=false},dev={path=%q,fallback=true},storage={root=%q,lockfile=%q}})
 local row=manager.status().packages[1]
 assert(row.source.kind=="git" and row.dev==false and row.selector.value=="main" and row.pin)
 local plan=manager.plan("install",{"tool"})

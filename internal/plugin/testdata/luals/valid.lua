@@ -45,6 +45,8 @@ manager.setup({
     opts = { title = "review" },
   },
 }, {
+  install = { missing = true },
+  ui = { keys = { retry = "t" } },
   dev = {
     path = function(spec)
       return "~/projects/" .. spec.name
@@ -53,6 +55,13 @@ manager.setup({
     fallback = true,
   },
 })
+
+---@type boolean
+local starting = manager.status().starting
+---@type integer
+local pending_actions = manager.status().pending_actions
+print(starting, pending_actions)
+manager.retry()
 
 local buffer = wraith.buffers.create({ name = "review", editable = true, lines = { "ready" } })
 local pane = wraith.windows.open(buffer, { kind = "split", position = "right" })
