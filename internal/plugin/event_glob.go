@@ -15,17 +15,24 @@ type eventGlobParser struct {
 	alternatives int
 }
 
-// compileEventGlob translates bounded subject globs without exposing regular expression syntax.
-func compileEventGlob(pattern string) (*regexp.Regexp, error) {
+// validateEventPattern checks text bounds without compiling a pattern.
+func validateEventPattern(pattern string) error {
 	if len(pattern) > 1024 || !utf8.ValidString(pattern) {
-		return nil, errors.New("event pattern requires valid utf-8 within 1024 bytes")
+		return errors.New("event pattern requires valid utf-8 within 1024 bytes")
 	}
 	for _, character := range pattern {
 		if character < 32 || character == 127 {
-			return nil, errors.New("event pattern cannot contain C0 or DEL characters")
+			return errors.New("event pattern cannot contain C0 or DEL characters")
 		}
 	}
+	return nil
+}
 
+// compileEventGlob translates bounded subject globs without exposing regular expression syntax.
+func compileEventGlob(pattern string) (*regexp.Regexp, error) {
+	if err := validateEventPattern(pattern); err != nil {
+		return nil, err
+	}
 	parser := eventGlobParser{input: []rune(pattern), alternatives: 1}
 	body, err := parser.sequence(0)
 	if err != nil {

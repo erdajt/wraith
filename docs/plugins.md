@@ -169,6 +169,8 @@ each emission supplies its own subject. it never inherits the caller's match, ex
 
 `events.matches(pattern, subject)` performs [bounded glob matching](lua/event-patterns.md) on an explicit subject. pass `ctx.match` to test event metadata. it is pure, available during module metadata and hooks, and never registers a listener or reads the current event. pattern descriptors in Shroud remain unsupported.
 
+`events.match_async(patterns, subject, callback)` runs [bounded batches](lua/event-patterns.md#asynchronous-batches) outside the Lua VM and returns an owned resource handle. it preserves input order, reports syntax failures in terminal data and never returns partial matches. it is unavailable in pure hooks, metadata resolution and teardown.
+
 `events.listeners(name)` returns detached, currently registered listener ids in dispatch order. it is available in [module metadata](lua/modules.md#metadata-and-hooks), including staged changes, but not pure hooks. modifying the returned array cannot change registrations.
 
 `events.listeners(name, {owned = true})` limits the result to the calling configuration or plugin owner. nested plugin calls and module resolvers use their own owner; their caller's listeners are excluded. omit the option or set it to false to query all owners. rejected registration changes restore the previous result. check `wraith.capabilities.owned_event_listeners` on older hosts.

@@ -48,6 +48,7 @@ wraith.capabilities = {
   module_providers = true,
   module_preparation = true,
   metadata_event_listeners = true, event_match_metadata = true, event_pattern_matching = true,
+  event_pattern_matching_async = true,
   owned_registration_release = true, owned_event_listeners = true, keymap_replay = true,
   live_registration = true, custom_events = true, plugin_lifecycle = true, plugins_unload_many = true,
   plugins_state = true, ready_replay = true,
@@ -121,6 +122,9 @@ function wraith.commands.delete(name) end
 ---@return boolean released
 function wraith.commands.release(name) end
 
+---@class Wraith.EventMatchResult
+---@field matches boolean[] one result per input pattern, in input order
+
 ---@class Wraith.EventsAPI
 wraith.events = wraith.events or {}
 -- observers run in registration order with individual 50 ms cooperative budgets.
@@ -141,6 +145,12 @@ function wraith.events.emit(name, data, options) end
 ---@param subject? string explicit subject; never inferred from context or payload
 ---@return boolean matched
 function wraith.events.matches(pattern, subject) end
+-- owned worker; structural errors raise now, syntax errors arrive in terminal data.
+---@param patterns string[] at most 512 entries and 64 kib of pattern bytes
+---@param subject string|nil explicit subject; nil still validates every pattern
+---@param callback fun(ctx: Wraith.Context<Wraith.ResourceCompletion<Wraith.EventMatchResult>>)
+---@return string resource_id
+function wraith.events.match_async(patterns, subject, callback) end
 ---@param name Wraith.Event
 ---@param options? {owned?: boolean}
 ---@return string[] listener_ids

@@ -2,6 +2,8 @@
 
 [configuration and plugins](../plugins.md) explains loading, mappings, commands and trust. these services use the same runtime and package ownership. the [package manager](packages.md) uses them for git processes, private staging files and atomic publication.
 
+[asynchronous event matching](event-patterns.md#asynchronous-batches) uses this resource lifecycle to compile and test bounded glob batches outside the Lua VM.
+
 ## resource lifecycle
 
 asynchronous calls return an opaque resource id. setup reserves work; the host activates it after installing the configuration. callback-created work starts after preceding host actions succeed. rejected setup, rejected registration changes and abandoned action chains discard their reservations.

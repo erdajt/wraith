@@ -80,6 +80,7 @@ func load(parent context.Context, directory string, c config.Config, actions []s
 	e.installRegistration(api)
 	e.installEventTargets(api)
 	e.installEventMatcher(api)
+	e.installAsyncEventMatcher(api)
 	e.installReadyReplay(api)
 	e.installHooks(api)
 	e.installExtensions(api)
