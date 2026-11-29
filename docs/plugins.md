@@ -167,6 +167,8 @@ listeners receive `ctx.match == "scope/web"`; `ctx.data` remains the original pa
 
 each emission supplies its own subject. it never inherits the caller's match, extracts `data.match` or derives a path from the workspace. native lifecycle events have no match subject. this API carries metadata; it does not filter subscriptions or add pattern declarations to Shroud.
 
+`events.matches(pattern, subject)` performs [bounded glob matching](lua/event-patterns.md) on an explicit subject. pass `ctx.match` to test event metadata. it is pure, available during module metadata and hooks, and never registers a listener or reads the current event. pattern descriptors in Shroud remain unsupported.
+
 `events.listeners(name)` returns detached, currently registered listener ids in dispatch order. it is available in [module metadata](lua/modules.md#metadata-and-hooks), including staged changes, but not pure hooks. modifying the returned array cannot change registrations.
 
 `events.listeners(name, {owned = true})` limits the result to the calling configuration or plugin owner. nested plugin calls and module resolvers use their own owner; their caller's listeners are excluded. omit the option or set it to false to query all owners. rejected registration changes restore the previous result. check `wraith.capabilities.owned_event_listeners` on older hosts.

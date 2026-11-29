@@ -47,7 +47,7 @@ wraith.capabilities = {
   trusted_lua = true, runtimepath = true, stdpath = true, modules = true, module_sources = true, module_loading = true,
   module_providers = true,
   module_preparation = true,
-  metadata_event_listeners = true, event_match_metadata = true,
+  metadata_event_listeners = true, event_match_metadata = true, event_pattern_matching = true,
   owned_registration_release = true, owned_event_listeners = true, keymap_replay = true,
   live_registration = true, custom_events = true, plugin_lifecycle = true, plugins_unload_many = true,
   plugins_state = true, ready_replay = true,
@@ -136,6 +136,11 @@ function wraith.events.off(listener_id) end
 ---@param data? Wraith.JSON
 ---@param options? {match?: string} explicit subject, at most 4096 utf-8 bytes without C0 or DEL
 function wraith.events.emit(name, data, options) end
+-- pure glob matching; validates the pattern before returning false for an absent subject.
+---@param pattern string bounded, anchored, case-sensitive glob
+---@param subject? string explicit subject; never inferred from context or payload
+---@return boolean matched
+function wraith.events.matches(pattern, subject) end
 ---@param name Wraith.Event
 ---@param options? {owned?: boolean}
 ---@return string[] listener_ids

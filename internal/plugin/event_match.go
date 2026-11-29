@@ -6,6 +6,25 @@ import (
 	lua "github.com/yuin/gopher-lua"
 )
 
+// installEventMatcher exposes bounded glob matching without reading workspace state.
+func (e *engine) installEventMatcher(api *lua.LTable) {
+	events := api.RawGetString("events").(*lua.LTable)
+	events.RawSetString("matches", e.L.NewFunction(func(L *lua.LState) int {
+		pattern, ok := L.Get(1).(lua.LString)
+		if !ok {
+			L.RaiseError("events.matches requires a string pattern")
+		}
+		compiled, err := compileEventGlob(string(pattern))
+		if err != nil {
+			L.RaiseError("events.matches: %v", err)
+		}
+
+		subject := eventMatch(L, L.Get(2))
+		L.Push(lua.LBool(subject != nil && compiled.MatchString(*subject)))
+		return 1
+	}))
+}
+
 // eventMatch validates optional match metadata without converting payload values.
 func eventMatch(L *lua.LState, value lua.LValue) *string {
 	if value == lua.LNil {

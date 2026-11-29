@@ -52,7 +52,7 @@ wraith = wraith or {}
 ---@alias Wraith.CommandHook fun(ctx: Wraith.CommandHookContext): Wraith.CommandHookResult?
 ---@class Wraith.HooksAPI
 wraith.hooks = wraith.hooks or {}
--- pure hooks return data; host APIs except json are unavailable, including captured references.
+-- pure hooks allow json and events.matches; other host APIs remain unavailable, including captured references.
 ---@overload fun(kind: 'before_request', callback: Wraith.RequestHook, options?: Wraith.HookOptions): string
 ---@param kind 'before_command'
 ---@param callback Wraith.CommandHook
