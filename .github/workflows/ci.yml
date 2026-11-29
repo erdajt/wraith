@@ -58,6 +58,12 @@ jobs:
         env:
           GOMAXPROCS: '2'
         run: go test ./internal/plugin -run '^$' -fuzz '^FuzzJSONSurrogateValidation$' -fuzztime=15s -parallel=2
+      - name: fuzz event pattern matching
+        env:
+          GOMAXPROCS: '2'
+        run: |
+          go test ./internal/plugin -run '^$' -fuzz '^FuzzEventGlobMatchesReference$' -fuzztime=15s -parallel=2
+          go test ./internal/plugin -run '^$' -fuzz '^FuzzEventGlobCompiler$' -fuzztime=15s -parallel=2
       - name: build linux targets
         env:
           CGO_ENABLED: '0'
