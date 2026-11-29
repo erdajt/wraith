@@ -15,6 +15,22 @@ func (e *engine) installPlugins(api *lua.LTable) {
 	e.loaded = map[string]bool{}
 	e.packages = map[string]packageRecord{}
 	api.RawSetString("plugins", L.SetFuncs(L.NewTable(), map[string]lua.LGFunction{
+		"identity": func(L *lua.LState) int {
+			if L.GetTop() != 1 {
+				L.RaiseError("plugins.identity requires one string name")
+			}
+			name, ok := L.Get(1).(lua.LString)
+			if !ok {
+				L.RaiseError("plugins.identity requires one string name")
+			}
+
+			if record, exists := e.packages[string(name)]; exists && !record.loading && record.module != nil {
+				L.Push(lua.LString(record.owner))
+			} else {
+				L.Push(lua.LNil)
+			}
+			return 1
+		},
 		"state": func(L *lua.LState) int {
 			name, ok := L.Get(1).(lua.LString)
 			if !ok {

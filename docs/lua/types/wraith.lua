@@ -51,7 +51,7 @@ wraith.capabilities = {
   event_pattern_matching_async = true,
   owned_registration_release = true, owned_event_listeners = true, keymap_replay = true,
   live_registration = true, custom_events = true, plugin_lifecycle = true, plugins_unload_many = true,
-  plugins_state = true, ready_replay = true,
+  plugins_state = true, plugins_identity = true, ready_replay = true,
   scheduling = true, json = true, json_encode_limits = true, filesystem = true, http = true,
   timers = true, managed_resources = true, process = true,
   buffers = true, windows = true, regions = true, dialogs = true,
@@ -172,6 +172,10 @@ function wraith.plugins.list() end
 ---@param module string
 ---@return 'loading'|'loaded'|nil state
 function wraith.plugins.state(module) end
+-- reads an opaque runtime-local identity; loading or absent names return nil.
+---@param module string
+---@return string|nil identity
+function wraith.plugins.identity(module) end
 -- requires a module with setup(options); optional teardown and returned cleanup are owned.
 ---@param module string
 ---@param options? table
