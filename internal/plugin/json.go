@@ -19,6 +19,11 @@ type jsonCodec struct {
 type jsonBudget struct {
 	nodes, bytes int
 	active       map[*lua.LTable]bool
+	limits       *jsonLimits
+}
+
+type jsonLimits struct {
+	depth, nodes, bytes int
 }
 
 // installJSON exposes bounded JSON values without erasing nulls or empty container types.
@@ -30,13 +35,14 @@ func (e *engine) installJSON(api *lua.LTable) {
 	codec.object.RawSetString("__metatable", lua.LFalse)
 	methods := L.SetFuncs(L.NewTable(), map[string]lua.LGFunction{
 		"encode": func(L *lua.LState) int {
-			value, err := codec.toGo(L.Get(1), 0, &jsonBudget{active: map[*lua.LTable]bool{}})
+			limits := jsonEncodeLimits(L)
+			value, err := codec.toGo(L.Get(1), 0, &jsonBudget{active: map[*lua.LTable]bool{}, limits: &limits})
 			if err != nil {
 				L.RaiseError("json.encode: %v", err)
 			}
 			data, err := json.Marshal(value)
-			if err != nil || len(data) > 1<<20 {
-				L.RaiseError("json.encode: result exceeds 1 mib or cannot be encoded")
+			if err != nil || len(data) > limits.bytes {
+				L.RaiseError("json.encode: result exceeds byte limit or cannot be encoded")
 			}
 			L.Push(lua.LString(data))
 			return 1
@@ -73,11 +79,52 @@ func (e *engine) installJSON(api *lua.LTable) {
 	api.RawSetString("json", methods)
 }
 
+// jsonEncodeLimits validates optional bounds without allowing the host limits to increase.
+func jsonEncodeLimits(L *lua.LState) jsonLimits {
+	limits := jsonLimits{depth: 32, nodes: 16384, bytes: 1 << 20}
+	if L.GetTop() < 1 || L.GetTop() > 2 {
+		L.RaiseError("json.encode requires a value and optional limits")
+	}
+	if L.Get(2) == lua.LNil {
+		return limits
+	}
+	options, ok := L.Get(2).(*lua.LTable)
+	if !ok {
+		L.RaiseError("json.encode limits must be a table")
+	}
+
+	options.ForEach(func(key, value lua.LValue) {
+		var target *int
+		var maximum int
+		switch key {
+		case lua.LString("max_depth"):
+			target, maximum = &limits.depth, 32
+		case lua.LString("max_nodes"):
+			target, maximum = &limits.nodes, 16384
+		case lua.LString("max_bytes"):
+			target, maximum = &limits.bytes, 1<<20
+		default:
+			L.RaiseError("unknown json.encode limit: %s", key.String())
+		}
+
+		number, ok := value.(lua.LNumber)
+		if !ok || math.IsNaN(float64(number)) || number < 1 || number > lua.LNumber(maximum) || math.Trunc(float64(number)) != float64(number) {
+			L.RaiseError("json.encode %s must be a positive integer within %d", key.String(), maximum)
+		}
+		*target = int(number)
+	})
+	return limits
+}
+
 // check limits traversal before descending into another JSON value.
 func (b *jsonBudget) check(depth, size int) error {
 	b.nodes++
 	b.bytes += size
-	if depth > 32 || b.nodes > 16384 || b.bytes > 1<<20 {
+	limits := jsonLimits{depth: 32, nodes: 16384, bytes: 1 << 20}
+	if b.limits != nil {
+		limits = *b.limits
+	}
+	if depth > limits.depth || b.nodes > limits.nodes || b.bytes > limits.bytes {
 		return errors.New("value exceeds depth, item or byte limit")
 	}
 	return nil

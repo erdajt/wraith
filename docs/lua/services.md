@@ -53,7 +53,7 @@ local encoded = json.encode({
 
 | API | behavior |
 | --- | --- |
-| `json.encode(value)` | return a JSON string |
+| `json.encode(value, limits?)` | return a JSON string with optional lower traversal and output limits |
 | `json.decode(text)` | return a Lua value, preserving nulls and container kinds |
 | `json.null` | explicit null singleton; use it instead of `nil` |
 | `json.array(table)` | mark a table as an array; omitted table creates an empty array |
@@ -65,7 +65,25 @@ encoding rejects cyclic, mixed or sparse tables, functions, unsupported userdata
 
 numbers use Lua's floating-point representation. integers beyond its exact range can lose precision; store identifiers and large counters as strings. JSON is text, not a binary transport. filesystem, HTTP and process payloads carry exact byte strings separately.
 
-limits: 1 mib input and encoded output, depth 32 and 16,384 traversal items. object keys count toward the item and string-byte budgets. decoding or encoding errors raise Lua errors and can be caught with `pcall`.
+default limits: 1 mib input and encoded output, depth 32 and 16,384 traversal nodes. the root has depth zero and counts as a node. each value and object key counts as a node; object keys also count toward the string-byte budget. decoding or encoding errors raise Lua errors and can be caught with `pcall`.
+
+encoding accepts lower limits when `wraith.capabilities.json_encode_limits` is true:
+
+```lua
+local snapshot = json.encode(value, {
+  max_depth = 16,
+  max_nodes = 4096,
+  max_bytes = 128 * 1024,
+})
+```
+
+| limit | maximum and default | measurement |
+| --- | --- | --- |
+| `max_depth` | 32 | nesting depth from the root at zero |
+| `max_nodes` | 16,384 | values and object keys, including the root |
+| `max_bytes` | 1,048,576 | total utf-8 bytes in strings and keys during traversal, then final encoded bytes |
+
+each supplied limit must be a positive finite integer within its maximum. omitted fields, `nil` options and an empty options table use the defaults. unknown fields, numeric strings, fractions and extra arguments raise errors. limits cannot increase host budgets and do not change `json.decode` limits. native traversal rejects oversized values before returning a string; callers can retain that string and decode it later without copying tables in Lua.
 
 ## filesystem
 

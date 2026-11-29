@@ -52,7 +52,7 @@ wraith.capabilities = {
   owned_registration_release = true, owned_event_listeners = true, keymap_replay = true,
   live_registration = true, custom_events = true, plugin_lifecycle = true, plugins_unload_many = true,
   plugins_state = true, ready_replay = true,
-  scheduling = true, json = true, filesystem = true, http = true,
+  scheduling = true, json = true, json_encode_limits = true, filesystem = true, http = true,
   timers = true, managed_resources = true, process = true,
   buffers = true, windows = true, regions = true, dialogs = true,
   buffer_keymaps = true, hooks = true, providers = true, model_tools = true,
