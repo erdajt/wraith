@@ -14,7 +14,15 @@
 ---@alias Wraith.PackageKeyMode Wraith.KeyMode|'n'|'i'|'v'|'x'|'o'|'c'|'t'
 ---@alias Wraith.PackageKeyEntry string|Wraith.PackageKey
 ---@alias Wraith.PackageKeyGenerator fun(spec: Wraith.NormalizedPackage, keys: Wraith.PackageKey[]): (string|Wraith.PackageKeyEntry[]|nil)
----@alias Wraith.PackageEventGenerator fun(spec: Wraith.NormalizedPackage, events: Wraith.Event[]): (Wraith.Event|Wraith.Event[]|false|nil)
+---@class Wraith.PackageEvent
+---@field event Wraith.Event|Wraith.Event[] exact names; patterns require namespaced custom events
+---@field pattern? string|string[] explicit subject patterns; omitted means unconditional
+---@class Wraith.NormalizedPackageEvent
+---@field event Wraith.Event
+---@field pattern string
+---@alias Wraith.PackageEventEntry Wraith.Event|Wraith.PackageEvent|Wraith.Event[]
+---@alias Wraith.PackageEvents Wraith.Event|Wraith.PackageEvent|Wraith.PackageEventEntry[]
+---@alias Wraith.PackageEventGenerator fun(spec: Wraith.NormalizedPackage, events: (Wraith.Event|Wraith.NormalizedPackageEvent)[]): (Wraith.PackageEvents|false|nil)
 ---@class Wraith.PackageKey
 ---@field [1]? string shorthand for keys
 ---@field [2]? string|false|fun(ctx: Wraith.Context) shorthand for action; false removes the mapping
@@ -38,7 +46,7 @@
 ---@field priority? integer default 50, within -1000000..1000000
 ---@field lazy? boolean defaults to dependency-only declarations or command, event or key triggers
 ---@field cmd? string|string[]
----@field event? Wraith.Event|Wraith.Event[]|false|Wraith.PackageEventGenerator
+---@field event? Wraith.PackageEvents|false|Wraith.PackageEventGenerator
 ---@field keys? string|Wraith.PackageKeyEntry[]|false|Wraith.PackageKeyGenerator
 ---@field init? fun(spec: Wraith.NormalizedPackage): Wraith.PackageCleanup?
 ---@field opts_extend? string[] dotted list paths, inherited by later fragments
@@ -66,7 +74,7 @@
 ---@field priority integer
 ---@field lazy boolean
 ---@field cmd string[]
----@field event Wraith.Event[]
+---@field event (Wraith.Event|Wraith.NormalizedPackageEvent)[]
 ---@field keys {keys: string, action?: string|fun(ctx: Wraith.Context), mode: Wraith.KeyMode, description: string}[]
 ---@field init? fun(spec: Wraith.NormalizedPackage): Wraith.PackageCleanup?
 ---@field opts_extend? string[] dotted list paths, inherited by later fragments
@@ -155,7 +163,7 @@
 ---@field cleanup_warning? string publication succeeded; private cleanup needs inspection
 ---@class Wraith.PackageManagerStatus
 ---@field starting boolean startup installation or initialization is pending
----@field pending_actions integer retained startup actions, including rejected replay
+---@field pending_actions integer retained startup and patterned event actions, including rejected replay
 ---@field packages Wraith.PackageStatus[]
 ---@field operation? Wraith.PackageOperation
 ---@class Wraith.PlannedPackage
@@ -211,7 +219,7 @@ function manager.execute(plan_id) end
 ---@param operation_id? string current operation when omitted
 ---@return boolean cancellation_requested
 function manager.cancel(operation_id) end
--- reconciles pending startup or replays retained actions after rejected publication.
+-- reconciles pending startup and retries retained events without rematching.
 function manager.retry() end
 ---@return Wraith.PackageRecovery
 function manager.recover() end
