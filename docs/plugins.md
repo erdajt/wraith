@@ -98,7 +98,7 @@ end, "prepare a review prompt")
 
 plugin commands receive the raw argument after the command-name separator in `ctx.argument`. internal and trailing whitespace, tabs, multiline text and literal quotes are preserved; arguments are not shell-parsed. native commands keep their existing whitespace trimming. plugin arguments must be valid UTF-8 and at most 8 kib. invalid arguments are rejected before clearing the slash prompt or colon command line. direct `wraith.action("command.NAME", argument)` calls use the same limit, so a command never receives a truncated argument.
 
-options accept `replace`, `arguments` and `bang`, each a boolean defaulting to false. `arguments = true` makes completion insert a space for the argument; it does not enforce argument counts. `bang = true` lets `/review!` or `:review!` invoke a command registered as `review`. exact names take precedence: a registered `review!` wins, and native `q!` still wins over a bang-enabled `q` override. a literal name ending in `!` cannot also enable bang. unsupported or doubled suffixes leave the draft available for correction. tab completes a bang invocation; enter runs it. direct command actions require an exact registered name and do not resolve optional suffixes.
+options accept `replace`, `arguments` and `bang`, each a boolean defaulting to false, plus an optional `aliases` array. options must be a plain table without a metatable; unknown fields and values of the wrong type reject registration. `arguments = true` makes completion insert a space for the argument; it does not enforce argument counts. `bang = true` lets `/review!` or `:review!` invoke a command registered as `review`. exact names take precedence: a registered `review!` wins, and native `q!` still wins over a bang-enabled `q` override. a literal canonical name ending in `!` cannot also enable bang. unsupported or doubled suffixes leave the draft available for correction. tab completes a bang invocation; enter runs it. direct command actions require an exact registered name and do not resolve optional suffixes.
 
 command callbacks receive `ctx.command` with `name`, `typed_name`, `bang`, `origin` and `source_origin`. `name` is the resolved registration; `typed_name` retains the submitted suffix. `bang` is false for literal names ending in `!`. `origin` identifies `colon`, `slash`, `action` or `replay`; `source_origin` retains the initial `colon`, `slash` or `action` origin. generic callback mappings and event callbacks do not receive command metadata. check `wraith.capabilities.command_metadata` before relying on these fields or the bang option.
 
@@ -108,9 +108,31 @@ text commands consume their input only after admission. a missing runtime, full 
 
 slash commands consume the prompt; colon commands consume only the command line. `:q`, `:w` and `:wq` therefore act on the existing draft. accepted text commands enter input history once, before a native handler can switch sessions or quit. environment commands and provider settings stay out of history, including plugin replacements of those commands. direct plugin mappings and `commands.run`/`commands.replay` do not add history.
 
+### command aliases
+
+```lua
+wraith.commands.create("review.note", function(ctx)
+  wraith.prompt.set("review " .. ctx.argument)
+end, "prepare a review prompt", {
+  aliases = { "Review", "Tools.Note" },
+  arguments = true,
+  bang = true,
+})
+```
+
+`/Review`, `:Tools.Note` and `command.Review` select the same callback as `review.note`. aliases are case-sensitive: `Review` does not register `review`. each name starts with an ASCII letter and permits letters, digits, hyphens, dotted children and one trailing `!`, within 80 bytes. provide a plain, dense array of at most eight distinct names. omitted, `nil` or empty aliases register none. replacing your command replaces its alias list too. check `wraith.capabilities.command_aliases` on older hosts.
+
+canonical names remain lowercase. `ctx.command.name` is always canonical; `typed_name` preserves the submitted alias and optional suffix. a literal alias ending in `!` wins over an optional bang and receives `bang = false`. no extra `command.Review!` action is created for optional bang. use `commands.run("Review", {bang = true})` inside a callback instead.
+
+`replace = true` is required to claim an existing alias or native command spelling. a retained canonical name cannot become an alias, and a retained alias cannot become a canonical name, even with replacement. hidden definitions still reserve these identities because unloading their owners can restore them.
+
+`commands.delete` hides the canonical command and its aliases, including lower definitions of that command. `commands.release` removes only the calling owner's definition or deletion; surviving layers can become visible again. a released alias spelling can expose a native command or a claim from a different canonical command. both APIs require the canonical name and reject alias-only names, including aliases retained by hidden definitions.
+
+completion, help and actions expose accepted visible aliases. a proposed registration does not change them until the host accepts it. dispatch checks both the callback identity and the exact alias claim, so stealing an alias cannot redirect a queued call. failed callbacks and rejected publications restore the previous claims. see [plugin lifecycle](#events-and-plugin-lifecycle) and [command limits](#runtime-boundaries).
+
 ### inspect, run and replay commands
 
-`commands.get(name)` reads one exact visible definition, or returns `nil`. the detached table contains `name`, `kind`, `definition` and `bang`. plugin definitions also contain `description`, `arguments`, `owner` and `lease`; native definitions omit those fields. `definition` is a generation-local callback id for plugins and `native:NAME` for native commands. editing the table does not change registration. reads work during setup and module metadata resolution; pure hooks cannot access this API.
+`commands.get(name)` reads one exact visible canonical name or alias, or returns `nil`. the detached table contains `name`, `kind`, `definition` and `bang`. `name` is canonical even when lookup uses an alias. plugin definitions also contain `description`, `arguments`, `owner`, `lease`, `aliases` and `visible_aliases`; native definitions omit those fields. `aliases` retains declaration order; `visible_aliases` includes only spellings still claimed by this definition. `definition` is a generation-local callback id for plugins and `native:NAME` for native commands. editing the table or its arrays does not change registration. reads work during setup and module metadata resolution; pure hooks cannot access this API.
 
 `commands.run(name, {argument = "", bang = false})` queues an exact command from a runtime callback. options may be omitted or `nil`; other fields, non-boolean bang values and non-string arguments are rejected. it does not parse a command line or resolve optional suffixes. use `commands.run("review", {bang = true})` for an opted-in plugin, or `commands.run("q!")` for a native force command. the destination receives `origin = "action"`. raw plugin arguments retain whitespace and use the [command input limits](#mappings-and-commands); native arguments allow up to 64 kib and native handlers trim surrounding whitespace. programmatic calls do not add user input history.
 
@@ -124,6 +146,8 @@ end)
 ```
 
 `commands.replay(name, ctx)` queues the current definition of the original command after a loader has replaced it. pass the original command callback context with `argument_truncated = false`; the canonical name must match `ctx.command.name`. replay retains raw arguments, typed name, bang and source origin. its arguments must be valid utf-8 within 8192 bytes, including replay from a released plugin placeholder to a native command. it requires the original target, session and input mode to match at dispatch. child callbacks finish before the caller's remaining effects. recursion uses the ordinary callback depth limit.
+
+when replaying an alias, the replacement must still claim the original typed alias. removing or redirecting that alias rejects replay even if the canonical command survives. pass the canonical name to `replay`, never the alias.
 
 both APIs freeze the selected destination when called, then validate it against the final staged registry and again at dispatch. if that exact definition is no longer visible when validated, the request is rejected; it does not select a replacement silently. restoring the same original layer before validation remains valid. failed callbacks and rejected registry publications discard queued command effects. input, busy and demo restrictions still apply. setup, teardown, pure hooks and metadata resolution cannot queue execution.
 
@@ -285,8 +309,12 @@ callback deadlines interrupt Lua instructions, not blocking native operations su
 | `init.lua`, required source file or serialized snapshot | 1 mib |
 | retained callbacks / loaded plugins | 512 / 128 |
 | retained canonical command names, including hidden definitions and deletions | 128 |
+| aliases per command / bytes per canonical name or alias | 8 / 80 |
+| distinct retained native, canonical and alias spellings | 512 |
 
 command names keep their slot while any owner retains a definition or deletion. hiding a command does not free its slot because unloading that owner may restore an earlier definition. use `commands.release(name)` to remove your layer; the slot is freed when no layers remain. replacing a definition under the same name does not need another slot. name, collision and command-capacity checks run before allocating callbacks or command leases.
+
+the spelling limit counts native commands, canonical names and aliases once each, including hidden layers. replacing your own definition can reclaim its old aliases; another owner's hidden aliases remain reserved. aliases share their command's callback and lease.
 
 queue overflow is reported. cancellation releases waiting callers immediately. a blocking native call can still delay worker shutdown and teardown. one worker owns the VM; rendering does not wait for Lua execution. initial and required source files must be regular files; direct trusted loaders are unrestricted. these limits protect lifecycle and message handling, but in-process Lua allocation is not a hard memory sandbox. install only local code you trust.
 

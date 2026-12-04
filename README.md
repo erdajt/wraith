@@ -54,7 +54,7 @@ edit prompts with vim motions or your own editor. search and yank conversations.
 | shells | centered and side panes, configurable dimensions, real ptys, persistent shell state and vim scrollback copy mode |
 | providers | ollama, openai-compatible apis, anthropic, deepseek, codex cli and claude cli; configurable profiles and model catalogs |
 | sessions | compressed storage, directory-scoped resume/search, saved draft recovery, interrupted-response retry, archive restore and markdown export |
-| lua | trusted configuration, modular plugins, command overrides, native vim mappings, lifecycle events, owned cleanup and validated reload |
+| lua | trusted configuration, modular plugins, command overrides and aliases, native vim mappings, lifecycle events, owned cleanup and validated reload |
 | custom interfaces | shared editable buffers, independent tiled/floating windows, local mappings, styled text, presentation regions and searchable dialogs |
 | extension services | managed processes, http, filesystem, timers, json and paged conversation/job/output queries |
 | model extensions | request and command hooks, custom providers, streamed replies and schema-validated tools through native approval |
@@ -202,6 +202,8 @@ end, "prepare a review prompt")
 `ctrl+w s` splits above/below; `ctrl+w v` splits side by side. each view navigates the same conversation independently. `/review this package` prepares the example prompt. `/keymaps` lists active bindings. `/reload` replaces a valid configuration and keeps the previous runtime when loading fails.
 
 plugins can build a task picker that prepares prompts, a searchable command-history view, a changed-files pane or a policy that reviews native commands. [working examples](docs/lua/examples.md) use the public APIs and run in the test suite.
+
+[command aliases](docs/plugins.md#command-aliases) give one callback several exact names, including mixed-case and dotted names. completion, help and mappings follow the accepted owner; replacements cannot redirect queued calls.
 
 | build | API guide |
 | --- | --- |

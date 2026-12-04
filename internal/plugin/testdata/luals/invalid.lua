@@ -64,3 +64,7 @@ print(phase, descriptor, invalid_resolver, invalid_activation, invalid_check)
 ---@type Wraith.ModuleResolution
 local invalid_preparation = { plugin = "review", prepare = false, activate = function() end, check = function() end } -- expect: assign-type-mismatch
 print(invalid_preparation)
+
+---@type Wraith.CommandOptions
+local invalid_aliases = { aliases = { false } } -- expect: assign-type-mismatch
+print(invalid_aliases)
