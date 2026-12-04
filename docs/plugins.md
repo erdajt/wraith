@@ -276,7 +276,7 @@ end, { detached = true })
 
 detached callbacks have no `ctx.invocation` and cannot reply to the initiating request. their resources and further schedules do not inherit that request either. they receive fresh workspace state; the original request payload is not copied into it. Lua closures can still capture values explicitly. detachment preserves the plugin owner, callback deadline and input checks. canceling the producer before the host accepts its effects, abandoning the effect chain, unloading the owner or replacing the runtime still discards pending work. detachment does not guarantee delivery.
 
-the options table accepts only boolean `detached` and cannot have a metatable. omitted options, `nil`, `{}` and `{detached = false}` preserve inheritance. check `wraith.capabilities.detached_scheduling` on older hosts. see [managed services](lua/services.md) for owned resources and [model extensions](lua/extensions.md) for invocation replies.
+the options table accepts only boolean `detached` and cannot have a metatable. omitted options, `nil`, `{}` and `{detached = false}` preserve inheritance. check `wraith.capabilities.detached_scheduling` on older hosts. see [managed services](lua/services.md) for owned resources and [model extensions](lua/extensions.md) for invocation replies. use [deferred invocations](lua/extensions.md#deferred-invocations) to retain an original request while shared work prepares its continuation.
 
 ```lua
 wraith.commands.create("prepare", function()

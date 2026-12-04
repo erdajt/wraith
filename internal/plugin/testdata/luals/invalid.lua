@@ -72,3 +72,9 @@ print(invalid_aliases)
 ---@type Wraith.ScheduleOptions
 local invalid_schedule = { detached = "true" } -- expect: assign-type-mismatch
 print(invalid_schedule)
+
+---@type Wraith.DeferredInvocationOptions
+local invalid_deferred = { cleanup = "cancel" } -- expect: assign-type-mismatch
+print(invalid_deferred)
+wraith.invocation.resume(false) -- expect: param-type-mismatch
+wraith.invocation.cancel_deferred(42) -- expect: param-type-mismatch

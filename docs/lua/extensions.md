@@ -164,6 +164,58 @@ managed resources, scheduled callbacks, dialog callbacks, workspace query callba
 
 raw `os.execute`, unmanaged subprocesses and arbitrary external side effects are outside this cleanup mechanism. use [managed services](services.md) for owned asynchronous work.
 
+## deferred invocations
+
+check `wraith.capabilities.deferred_invocations` before using these functions. defer keeps a provider or tool request pending while another callback prepares its continuation. it does not extend the request deadline or block the Lua actor.
+
+| API | behavior |
+| --- | --- |
+| `wraith.invocation.defer(id, callback, options?)` | retain the current request and return an opaque handle |
+| `wraith.invocation.resume(handle)` | queue the held callback once; return whether it was queued |
+| `wraith.invocation.cancel_deferred(handle)` | stage cancellation of held or queued work; return whether it changed |
+
+defer accepts exactly two or three arguments: the current invocation id as a string, a function and optional options. options must be a plain table containing only `cleanup = function`; omitted options, `nil` and `{}` install no cleanup. resume and cancel_deferred each accept exactly one string. numbers are not converted to strings.
+
+handles belong to their creating plugin and runtime. missing, terminal or already consumed handles return false; using a live handle from another owner raises an error. resuming an already queued handle returns false. canceling a queued handle removes its pending receipt. do not parse, persist or pass handles between runtimes.
+
+these functions require runtime callbacks. initial configuration, pure hooks, module metadata and teardown cannot call them. package setup reached from a live runtime callback can defer work transactionally. only one continuation may be held for an invocation at a time, with at most eight accepted captures over its lifetime. held continuations and pending cleanup share the 128-slot scheduler limit with ordinary schedules.
+
+### resuming after shared work
+
+```lua
+local function hold_request(ctx)
+	local id = assert(ctx.invocation).id
+	local handle = wraith.invocation.defer(id, function(current)
+		wraith.invocation.finish(current.invocation.id, {
+			directory = current.session.directory,
+		})
+	end, {
+		cleanup = function(reason)
+			wraith.notify("request stopped: " .. reason)
+		end,
+	})
+
+	wraith.schedule(function()
+		-- shared work can resume this request without inheriting its cancellation.
+		wraith.timer.start(100, function()
+			wraith.invocation.resume(handle)
+		end)
+	end, { detached = true })
+end
+```
+
+use `hold_request` as a model-tool callback. replace the timer with managed shared work when needed. the resumed callback receives the original immutable native request in `ctx.data`, its original `ctx.invocation` identity, and a fresh workspace snapshot. editing the earlier Lua `ctx.data` does not change the retained request. a different invocation may queue the resume, but the resumed callback belongs to the original request.
+
+defer, resume and cancellation take effect only after the host accepts their registration transaction. rejection restores prior accepted reservations. captured Lua tables and upvalues remain mutable; changes to them are not rolled back with host registrations. a resumed callback consumes its reservation before it runs; an error or rejected registration cannot restore that consumed callback. capturing again creates a new reservation. a terminal reply and deferred transition for the same invocation in one transaction are rejected. do not rely on stream effects after a cancellation that ends their parent.
+
+### cleanup and cancellation
+
+cleanup belongs to a pending reservation, not the whole invocation. starting the resumed callback consumes it; completing or failing the resumed callback does not run that old cleanup. while work remains held or queued, native completion, failure, cancellation, timeout or release can queue cleanup once. its only argument is `"completed"`, `"failed"`, `"canceled"`, `"expired"` or `"released"`. releasing the native Go invocation handle can produce `"released"`; closing the runtime discards all pending cleanup.
+
+cleanup has no original invocation authority, request payload or context argument. workspace APIs read its fresh dispatch snapshot. it can schedule managed work owned by its plugin, subject to ordinary callback and input checks. changed input may reject UI mutations. unloading the creator or closing the runtime prevents pending cleanup from running. cleanup errors, timeouts and rejected registration changes do not retry the consumed callback. direct filesystem or process effects from trusted Lua cannot be rolled back.
+
+cleanup is asynchronous. keep critical resource ownership in [managed services](services.md), and use cleanup for pending-request bookkeeping. it is not a guaranteed shutdown hook.
+
 ## limits and failures
 
 | item | limit |
@@ -177,6 +229,8 @@ raw `os.execute`, unmanaged subprocesses and arbitrary external side effects are
 | replacement layers | 32 per name |
 | live invocations | 32 |
 | retained invocation handles | 128 |
+| deferred captures | 8 per invocation, one pending continuation |
+| pending schedules, continuations and cleanup | 128 shared slots |
 | queued stream output | 64 chunks and 1 MiB per invocation |
 | invocation payload | 1 MiB, depth 32, 16384 values |
 | default discovery deadline | 30 seconds |
