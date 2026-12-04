@@ -59,6 +59,9 @@ func (a *App) executePluginCommand(effect plugin.Effect) (tea.Cmd, string, bool)
 		return nil, "", false
 	}
 	if call.Binding.Kind == "native" {
+		if !a.nativeCommandAllowed(call.Binding.Name) {
+			return nil, "", false
+		}
 		return a.runNativeCommand(call.Binding.Name, call.Argument), action, true
 	}
 

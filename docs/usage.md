@@ -16,6 +16,8 @@ write a prompt and press `ctrl+s`. enter inserts a newline. escape enters normal
 
 in insert mode, up/down browse submitted prompts and slash commands from the current directory. returning below the newest entry restores your draft and cursor. when typing a new slash command, arrows select completion candidates instead. enter chooses a completion immediately; no send step is required. argument-taking commands leave room for their argument. tab completes a command name. command names and completion are case-sensitive; unknown names leave the input available for correction.
 
+if a command cannot be accepted, its input and editing state remain available. a full plugin queue or a changed copied view reports the reason so you can retry. after a plugin command is accepted, its callback can still fail; that error does not replace anything you have typed since submission. see [plugin command dispatch](plugins.md#mappings-and-commands).
+
 `/settings.appearance` opens a category directly. subcommands appear in completion only after an exact command name and a dot, such as `/settings.`. settings and model pickers support `/` filtering, arrows or `j/k`, and one enter to select the highlighted result. `?` explains the selected setting.
 
 press tab to focus the conversation. its themed cursor supports motions, visual selection, yanks and search. `/` searches the focused buffer: draft text when the prompt is in normal mode, or saved prompts and replies when the conversation is focused. matches are highlighted, the cursor moves onto the result, and `n`/`N` selects the next/previous match.

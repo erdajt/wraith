@@ -63,13 +63,7 @@ func (a *App) keyDefault(k tea.KeyMsg) tea.Cmd {
 				a.findNext(false)
 				return nil
 			}
-			line := ":" + value
-			if _, valid := a.parseCommand(line); !valid {
-				return nil
-			}
-			a.command = ""
-			a.commandMode = false
-			return a.runCommand(line)
+			return a.submitCommand(":"+value, commandInputColon)
 		}
 
 		if key == "backspace" {

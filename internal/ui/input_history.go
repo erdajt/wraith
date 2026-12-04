@@ -15,8 +15,7 @@ func (a *App) rememberInput(text string) {
 	}
 	if strings.HasPrefix(text, "/") {
 		command := commandline.Parse(text)
-		name := strings.TrimSuffix(command.Name, "!")
-		if strings.HasPrefix(name, "env") || name == "set" && strings.HasPrefix(strings.TrimSpace(command.Argument), "providers") {
+		if commandPrivate(command.Name, command.Argument) {
 			return
 		}
 	}
@@ -41,6 +40,12 @@ func (a *App) rememberInput(text string) {
 	if err := a.Store.SaveInputs(a.Directory, a.inputHistory); err != nil {
 		a.notice = "input history: " + err.Error()
 	}
+}
+
+// commandPrivate excludes private variable and provider configuration from persistent history.
+func commandPrivate(name, argument string) bool {
+	name = strings.TrimSuffix(name, "!")
+	return strings.HasPrefix(name, "env") || name == "set" && strings.HasPrefix(strings.TrimSpace(argument), "providers")
 }
 
 // historyKey navigates input history with arrows and restores the draft when moving past its end.

@@ -4,69 +4,42 @@ import (
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/erdajt/wraith/internal/commandline"
 )
 
-// parseCommand validates plugin arguments before their input or history changes.
-func (a *App) parseCommand(line string) (commandline.Command, bool) {
-	parsed := commandline.Parse(line)
-	if strings.HasPrefix(parsed.Name, "/") || strings.HasPrefix(parsed.Name, ":") {
-		a.notice = "unknown command · /help"
-		return parsed, false
-	}
-
-	command, _, err := a.resolvePluginCommand(parsed.Name)
-	if err != nil {
-		a.notice = err.Error()
-		if a.notice == "unknown command" {
-			a.notice = "unknown command · /help"
-		}
-		return parsed, false
-	}
-	if command.Binding.Kind == "plugin" {
-		if err := commandline.ValidateArgument(parsed.Argument); err != nil {
-			a.notice = err.Error()
-			return parsed, false
-		}
-	}
-	return parsed, true
+// runCommand submits textual commands without consuming an input surface.
+func (a *App) runCommand(line string) tea.Cmd {
+	return a.submitCommand(line, commandInputNone)
 }
 
-// runCommand dispatches a slash command after applying busy and demo restrictions.
-func (a *App) runCommand(line string) tea.Cmd {
-	parsed, valid := a.parseCommand(line)
-	if !valid {
-		return nil
+// nativeCommandAllowed checks operation restrictions before native input is consumed.
+func (a *App) nativeCommandAllowed(name string) bool {
+	if name == "h" || name == "?" {
+		name = "help"
 	}
-	name, arg := parsed.Name, parsed.Argument
-	a.rememberInput(strings.TrimSpace("/" + name + " " + strings.TrimSpace(arg)))
-	command, bang, _ := a.resolvePluginCommand(name)
-	if command.Binding.Kind == "plugin" {
-		if !a.actionAllowed("command." + command.Binding.LookupName) {
-			return nil
-		}
-		origin := "action"
-		submitted := strings.TrimLeft(line, " \t")
-		switch {
-		case strings.HasPrefix(submitted, "/"):
-			origin = "slash"
-		case strings.HasPrefix(submitted, ":"):
-			origin = "colon"
-		}
-		return a.callPluginCommand(command, arg, name, origin, bang)
-	}
-
 	switch name {
-	case "q", "q!", "qa", "qa!", "wq", "w", "w!":
-		if !a.actionAllowed("command." + name) {
-			return nil
+	case "q", "q!", "qa", "qa!", "quit", "wq", "w", "w!":
+		return true
+	}
+	if a.busy && name != "help" && name != "keymaps" && name != "context" && name != "cancel" && name != "jobs" && name != "history" {
+		a.notice = "wait for the current operation or use /cancel"
+		return false
+	}
+	if a.demo {
+		switch name {
+		case "help", "keymaps", "context", "settings", "theme", "think", "thinking", "pins", "blocks":
+		default:
+			a.notice = "this command is disabled in demo mode"
+			return false
 		}
 	}
-	return a.runNativeCommand(name, arg)
+	return true
 }
 
 // runNativeCommand dispatches an admitted native name without resolving plugin overrides.
 func (a *App) runNativeCommand(name, arg string) tea.Cmd {
+	if !a.nativeCommandAllowed(name) {
+		return nil
+	}
 	arg = strings.TrimSpace(arg)
 	if name == "h" || name == "?" {
 		name = "help"
@@ -84,19 +57,6 @@ func (a *App) runNativeCommand(name, arg string) tea.Cmd {
 		return a.closeWorkspace(closeRequest{All: true, Save: true})
 	case "w", "w!":
 		return a.submit()
-	}
-
-	if a.busy && name != "help" && name != "keymaps" && name != "context" && name != "cancel" && name != "jobs" && name != "history" {
-		a.notice = "wait for the current operation or use /cancel"
-		return nil
-	}
-	if a.demo {
-		switch name {
-		case "help", "keymaps", "h", "?", "context", "settings", "theme", "think", "thinking", "pins", "blocks", "quit", "q":
-		default:
-			a.notice = "this command is disabled in demo mode"
-			return nil
-		}
 	}
 
 	if strings.HasPrefix(name, "settings.") {

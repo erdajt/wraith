@@ -104,6 +104,10 @@ command callbacks receive `ctx.command` with `name`, `typed_name`, `bang`, `orig
 
 dispatch binds the visible definition and its plugin lifetime. replacing or unloading it before the queued callback starts rejects that call instead of invoking another definition. metadata is a detached snapshot, not a permission token. changing workspace input after dispatch can discard returned UI effects; it cannot undo files or processes changed directly by trusted Lua code.
 
+text commands consume their input only after admission. a missing runtime, full callback queue, invalid snapshot or changed native view leaves the command, cursor and editing history available for correction or retry. admission publishes the accepted prompt and conversation mirrors together with the queued callback. a later callback failure reports an error without restoring the submitted command over a newer draft.
+
+slash commands consume the prompt; colon commands consume only the command line. `:q`, `:w` and `:wq` therefore act on the existing draft. accepted text commands enter input history once, before a native handler can switch sessions or quit. environment commands and provider settings stay out of history, including plugin replacements of those commands. direct plugin mappings and `commands.run`/`commands.replay` do not add history.
+
 ### inspect, run and replay commands
 
 `commands.get(name)` reads one exact visible definition, or returns `nil`. the detached table contains `name`, `kind`, `definition` and `bang`. plugin definitions also contain `description`, `arguments`, `owner` and `lease`; native definitions omit those fields. `definition` is a generation-local callback id for plugins and `native:NAME` for native commands. editing the table does not change registration. reads work during setup and module metadata resolution; pure hooks cannot access this API.

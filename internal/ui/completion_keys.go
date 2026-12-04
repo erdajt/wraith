@@ -4,7 +4,6 @@ import (
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/erdajt/wraith/internal/vim"
 )
 
 // slashKey handles completion navigation, argument insertion and command selection.
@@ -32,9 +31,7 @@ func (a *App) slashKey(k tea.KeyMsg) (tea.Cmd, bool) {
 		if visible {
 			if len(choices) == 0 {
 				if k.String() == "enter" {
-					if _, valid := a.parseCommand("/" + text); !valid {
-						return nil, true
-					}
+					return a.submitCommand("/"+text, commandInputPrompt), true
 				}
 				a.notice = "no matching command · esc returns to normal mode"
 				return nil, true
@@ -62,15 +59,7 @@ func (a *App) slashKey(k tea.KeyMsg) (tea.Cmd, bool) {
 			return nil, false
 		}
 
-		line := "/" + text
-		_, valid := a.parseCommand(line)
-		if !valid {
-			return nil, true
-		}
-		a.Prompt = vim.New()
-		a.completionQuery = ""
-		a.completionIndex = 0
-		return a.runCommand(line), true
+		return a.submitCommand("/"+text, commandInputPrompt), true
 	}
 	return nil, false
 }

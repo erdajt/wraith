@@ -26,11 +26,7 @@ func (a *App) submit() tea.Cmd {
 	}
 	if strings.HasPrefix(text, "/") {
 		line := strings.TrimLeftFunc(draft, unicode.IsSpace)
-		if _, valid := a.parseCommand(line); !valid {
-			return nil
-		}
-		a.Prompt = vim.New()
-		return a.runCommand(line)
+		return a.submitCommand(line, commandInputPrompt)
 	}
 
 	if name, _, assignment := strings.Cut(text, "="); assignment && !strings.ContainsAny(strings.TrimSpace(name), " \t\n") {

@@ -1,0 +1,155 @@
+package ui
+
+import (
+	"slices"
+	"strings"
+
+	tea "github.com/charmbracelet/bubbletea"
+	"github.com/erdajt/wraith/internal/commandline"
+	"github.com/erdajt/wraith/internal/plugin"
+	"github.com/erdajt/wraith/internal/vim"
+)
+
+type commandInput uint8
+
+const (
+	commandInputNone commandInput = iota
+	commandInputPrompt
+	commandInputColon
+)
+
+type preparedCommand struct {
+	parsed  commandline.Command
+	entry   plugin.CommandEntry
+	origin  string
+	bang    bool
+	private bool
+}
+
+// prepareCommand resolves one destination and its restrictions without changing input or history.
+func (a *App) prepareCommand(line string, source commandInput) (preparedCommand, bool) {
+	prepared := preparedCommand{parsed: commandline.Parse(line), origin: "action"}
+	parsed := prepared.parsed
+	if strings.HasPrefix(parsed.Name, "/") || strings.HasPrefix(parsed.Name, ":") {
+		a.notice = "unknown command · /help"
+		return prepared, false
+	}
+	entry, bang, err := a.resolvePluginCommand(parsed.Name)
+	if err != nil {
+		a.notice = err.Error()
+		if a.notice == "unknown command" {
+			a.notice = "unknown command · /help"
+		}
+		return prepared, false
+	}
+	if entry.Binding.Kind == "plugin" {
+		if err := commandline.ValidateArgument(parsed.Argument); err != nil {
+			a.notice = err.Error()
+			return prepared, false
+		}
+		if a.plugins == nil {
+			a.notice = "lua: command runtime is unavailable"
+			return prepared, false
+		}
+		if a.pluginDepth >= 8 {
+			a.notice = "plugin callback chain limit reached"
+			return prepared, false
+		}
+	}
+	guarded := source != commandInputNone || entry.Binding.Kind == "plugin"
+	if entry.Binding.Kind == "native" {
+		switch entry.Binding.Name {
+		case "q", "q!", "qa", "qa!", "wq", "w", "w!":
+			guarded = true
+		}
+	}
+	if guarded && !a.actionAllowed("command."+entry.Binding.LookupName) || entry.Binding.Kind == "native" && !a.nativeCommandAllowed(entry.Binding.Name) {
+		return prepared, false
+	}
+
+	prepared.entry, prepared.bang = entry, bang
+	prepared.private = commandPrivate(parsed.Name, parsed.Argument) || commandPrivate(entry.Binding.Name, parsed.Argument)
+	submitted := strings.TrimLeft(line, " \t")
+	switch {
+	case strings.HasPrefix(submitted, "/"):
+		prepared.origin = "slash"
+	case strings.HasPrefix(submitted, ":"):
+		prepared.origin = "colon"
+	}
+	return prepared, true
+}
+
+// submitCommand consumes only its originating input after synchronous admission succeeds.
+func (a *App) submitCommand(line string, source commandInput) tea.Cmd {
+	prepared, valid := a.prepareCommand(line, source)
+	if !valid {
+		return nil
+	}
+	next := App{
+		Config: a.Config, Session: a.Session, Directory: a.Directory, Prompt: a.Prompt, plugins: a.plugins,
+		conversationView: a.conversationView, windows: a.windows, windowTree: a.windowTree, windowID: a.windowID,
+		surfaceBuffers: a.surfaceBuffers, surfaceWindows: a.surfaceWindows, surfaceRegions: a.surfaceRegions,
+		width: a.width, height: a.height, panes: a.panes, focus: a.focus, partial: a.partial,
+		command: a.command, commandMode: a.commandMode, searchMode: a.searchMode,
+		inputIndex: a.inputIndex, completionIndex: a.completionIndex, completionQuery: a.completionQuery,
+		keyPending: a.keyPending, keyPendingScope: a.keyPendingScope, keyPendingDefault: a.keyPendingDefault,
+	}
+	switch source {
+	case commandInputPrompt:
+		next.Prompt = vim.New()
+		next.inputIndex, next.completionIndex, next.completionQuery = -1, 0, ""
+	case commandInputColon:
+		next.command, next.commandMode = "", false
+	}
+
+	var command tea.Cmd
+	var deltas []plugin.SurfaceDelta
+	if prepared.entry.Binding.Kind == "plugin" {
+		projections, err := next.prepareCommandProjections()
+		if err != nil {
+			a.notice = "lua: " + err.Error()
+			return nil
+		}
+		call := plugin.CommandCall{
+			Binding: prepared.entry.Binding, Argument: prepared.parsed.Argument, TypedName: prepared.parsed.Name,
+			Origin: prepared.origin, SourceOrigin: prepared.origin, Bang: prepared.bang,
+		}
+		target := next.pluginTargetFor(a.inputReader())
+		snapshot := next.pluginSnapshotState(call.Argument, "", nil, target)
+		m := pluginResultMsg{
+			Runtime: a.plugins, Owner: next.keyOwner(), Draft: next.Prompt.String(), Target: target,
+			Digest: configDigest(a.Config), Keys: keymapDigest(a.Config), Depth: a.pluginDepth + 1, Invocation: a.pluginInvocation,
+		}
+		var result <-chan plugin.Result
+		result, deltas, err = a.plugins.SubmitCommandPrepared(call, snapshot, a.Config, m.Invocation, projections)
+		if err != nil {
+			a.notice = "lua: " + err.Error()
+			return nil
+		}
+		command = a.waitPluginResult(result, m)
+	}
+
+	switch source {
+	case commandInputPrompt:
+		a.Prompt = next.Prompt
+		a.inputIndex, a.completionIndex, a.completionQuery = next.inputIndex, next.completionIndex, next.completionQuery
+	case commandInputColon:
+		a.command, a.commandMode = next.command, next.commandMode
+	}
+	if prepared.entry.Binding.Kind == "plugin" {
+		for _, delta := range deltas {
+			a.applySurfaceDelta(delta, true)
+		}
+		a.nativeProjection = &nativeProjection{
+			runtime: a.plugins, session: a.Session.ID, prompt: a.Prompt.String(), partial: a.partial,
+			messages: slices.Clone(a.Session.Messages), ready: true,
+		}
+	}
+	if !prepared.private {
+		a.rememberInput(strings.TrimSpace("/" + prepared.parsed.Name + " " + strings.TrimSpace(prepared.parsed.Argument)))
+	}
+	if prepared.entry.Binding.Kind == "native" {
+		return a.runNativeCommand(prepared.entry.Binding.Name, prepared.parsed.Argument)
+	}
+	return command
+}
