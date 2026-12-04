@@ -9,6 +9,11 @@ import (
 func (s *SurfaceStore) snapshot() *SurfaceStore {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
+	return s.snapshotLocked()
+}
+
+// snapshotLocked copies metadata while the caller holds the store lock.
+func (s *SurfaceStore) snapshotLocked() *SurfaceStore {
 	copy := &SurfaceStore{
 		prefix: s.prefix, serial: s.serial, closed: s.closed,
 		owners: maps.Clone(s.owners), reserved: maps.Clone(s.reserved),

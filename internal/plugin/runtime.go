@@ -237,16 +237,8 @@ func (r *Runtime) Submit(callback, event string, snapshot any, c config.Config) 
 
 // submit queues detached state while preserving an optional managed resource identity.
 func (r *Runtime) submit(callback, event string, snapshot any, c config.Config, options dispatchOptions) (<-chan Result, error) {
-	data, err := json.Marshal(snapshot)
-	if err != nil || len(data) > 1<<20 {
-		return nil, errors.New("plugin snapshot exceeds value limits")
-	}
-	encoded, err := json.Marshal(c)
+	data, copy, err := encodeRequest(snapshot, c)
 	if err != nil {
-		return nil, err
-	}
-	var copy config.Config
-	if err := json.Unmarshal(encoded, &copy); err != nil {
 		return nil, err
 	}
 	r.mu.Lock()
@@ -283,6 +275,23 @@ func (r *Runtime) submit(callback, event string, snapshot any, c config.Config, 
 	default:
 		return nil, ErrQueueFull
 	}
+}
+
+// encodeRequest detaches callback data before admission acquires runtime locks.
+func encodeRequest(snapshot any, c config.Config) ([]byte, config.Config, error) {
+	data, err := json.Marshal(snapshot)
+	if err != nil || len(data) > 1<<20 {
+		return nil, config.Config{}, errors.New("plugin snapshot exceeds value limits")
+	}
+	encoded, err := json.Marshal(c)
+	if err != nil {
+		return nil, config.Config{}, err
+	}
+	var copy config.Config
+	if err := json.Unmarshal(encoded, &copy); err != nil {
+		return nil, config.Config{}, err
+	}
+	return data, copy, nil
 }
 
 // Close cancels queued and running callbacks; teardown continues on the VM owner.

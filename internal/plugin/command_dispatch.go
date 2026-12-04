@@ -98,20 +98,29 @@ func (c CommandCall) Validate() error {
 
 // SubmitCommand queues a plugin command without resolving a replacement by name.
 func (r *Runtime) SubmitCommand(call CommandCall, snapshot any, c config.Config, invocationID string) (<-chan Result, error) {
-	if err := call.Validate(); err != nil {
+	call, err := r.prepareCommandCall(call, invocationID)
+	if err != nil {
 		return nil, err
 	}
+	return r.submit(call.Binding.Callback, "", snapshot, c, dispatchOptions{command: &call, invocationID: invocationID})
+}
+
+// prepareCommandCall validates and detaches command metadata before queue admission.
+func (r *Runtime) prepareCommandCall(call CommandCall, invocationID string) (CommandCall, error) {
+	if err := call.Validate(); err != nil {
+		return CommandCall{}, err
+	}
 	if call.Binding.Kind != "plugin" {
-		return nil, errors.New("native commands must run on the ui")
+		return CommandCall{}, errors.New("native commands must run on the ui")
 	}
 	if invocationID != "" && !r.InvocationValid(invocationID) {
-		return nil, errors.New("invocation is no longer active")
+		return CommandCall{}, errors.New("invocation is no longer active")
 	}
 	if call.Input != nil {
 		input := *call.Input
 		call.Input = &input
 	}
-	return r.submit(call.Binding.Callback, "", snapshot, c, dispatchOptions{command: &call, invocationID: invocationID})
+	return call, nil
 }
 
 // matchesCommand checks visibility as well as the destination's supported bang behavior.
