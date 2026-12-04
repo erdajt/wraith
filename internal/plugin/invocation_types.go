@@ -1,6 +1,7 @@
 package plugin
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"sync"
@@ -18,11 +19,12 @@ type InvocationBinding struct {
 	Revision uint64 `json:"revision"`
 }
 
-// InvocationRequest starts a detached provider or tool operation with an optional deadline.
+// InvocationRequest starts bound work with original data or a native completion query.
 type InvocationRequest struct {
-	Binding InvocationBinding
-	Data    json.RawMessage
-	Timeout time.Duration
+	Binding    InvocationBinding
+	Data       json.RawMessage
+	Timeout    time.Duration
+	Completion *CommandCompletion
 }
 
 // InvocationDelivery distinguishes original requests from owner-only cleanup notices.
@@ -35,10 +37,21 @@ const (
 
 // InvocationStart asks the host to dispatch owned work with a fresh workspace snapshot.
 type InvocationStart struct {
-	ID       string
-	Binding  InvocationBinding
-	Data     json.RawMessage
-	Delivery InvocationDelivery
+	ID         string
+	Binding    InvocationBinding
+	Data       json.RawMessage
+	Delivery   InvocationDelivery
+	Completion *CommandCompletion
+}
+
+// cloneInvocationStart detaches retained input from notices, captures and rollback snapshots.
+func cloneInvocationStart(start InvocationStart) InvocationStart {
+	start.Data = bytes.Clone(start.Data)
+	if start.Completion != nil {
+		completion := *start.Completion
+		start.Completion = &completion
+	}
+	return start
 }
 
 // InvocationEvent contains one ordered stream delta or the final result.
@@ -64,20 +77,21 @@ type Invocation struct {
 }
 
 type invocationRecord struct {
-	context  context.Context
-	binding  InvocationBinding
-	data     json.RawMessage
-	cancel   context.CancelFunc
-	stop     func() bool
-	wake     chan struct{}
-	queue    []InvocationEvent
-	bytes    int
-	sequence uint64
-	terminal *InvocationEvent
-	reason   string
-	consumed bool
-	started  bool
-	children map[string]bool
+	context    context.Context
+	binding    InvocationBinding
+	data       json.RawMessage
+	completion *CommandCompletion
+	cancel     context.CancelFunc
+	stop       func() bool
+	wake       chan struct{}
+	queue      []InvocationEvent
+	bytes      int
+	sequence   uint64
+	terminal   *InvocationEvent
+	reason     string
+	consumed   bool
+	started    bool
+	children   map[string]bool
 }
 
 type invocationManager struct {

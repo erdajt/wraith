@@ -1,7 +1,6 @@
 package plugin
 
 import (
-	"bytes"
 	"context"
 	"fmt"
 	"maps"
@@ -33,7 +32,7 @@ func (e *engine) cloneScheduler() schedulerState {
 		dispatcher: e.dispatcher, generations: maps.Clone(e.generations),
 	}
 	for id, call := range copy.scheduled {
-		call.deferred.start.Data = bytes.Clone(call.deferred.start.Data)
+		call.deferred.start = cloneInvocationStart(call.deferred.start)
 		copy.scheduled[id] = call
 	}
 	return copy

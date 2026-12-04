@@ -1,7 +1,6 @@
 package plugin
 
 import (
-	"bytes"
 	"context"
 	"errors"
 
@@ -10,7 +9,7 @@ import (
 
 var errInvocationOwnerRetired = errors.New("invocation owner was unloaded")
 
-// BeginInvocation binds new work to the host's accepted provider or tool definition.
+// BeginInvocation binds new work to an accepted provider, tool or command completer.
 func (r *Runtime) BeginInvocation(ctx context.Context, request InvocationRequest) (*Invocation, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -25,6 +24,8 @@ func (r *Runtime) BeginInvocation(ctx context.Context, request InvocationRequest
 		for _, tool := range r.manifest.Tools {
 			matched = matched || binding == (InvocationBinding{"tool", tool.Name, "run", tool.Owner, tool.Lease, tool.Callback, tool.Revision})
 		}
+	} else if binding.Kind == "completion" && request.Completion != nil {
+		matched = request.Completion.matchesCommand(r.manifest)
 	}
 	if !matched || r.ctx.Err() != nil || !r.surfaces.OwnerValid(binding.Owner, binding.Lease) {
 		return nil, errors.New("invocation binding is stale or unavailable")
@@ -105,7 +106,7 @@ func (m *invocationManager) claim(id string) (InvocationStart, error) {
 		return InvocationStart{}, errors.New("invocation is canceled or already dispatched")
 	}
 	record.started = true
-	return InvocationStart{ID: id, Binding: record.binding, Data: bytes.Clone(record.data)}, nil
+	return cloneInvocationStart(InvocationStart{ID: id, Binding: record.binding, Data: record.data, Completion: record.completion}), nil
 }
 
 // references retains frozen callbacks while their accepted invocations can still start.
@@ -164,7 +165,7 @@ func (m *invocationManager) capture(id string) (InvocationStart, error) {
 	if m.closed || record == nil || record.terminal != nil || record.context.Err() != nil {
 		return InvocationStart{}, errors.New("invocation is no longer active")
 	}
-	return InvocationStart{ID: id, Binding: record.binding, Data: bytes.Clone(record.data)}, nil
+	return cloneInvocationStart(InvocationStart{ID: id, Binding: record.binding, Data: record.data, Completion: record.completion}), nil
 }
 
 // settlement reports bounded native outcomes without retaining errors after a handle is released.

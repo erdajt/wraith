@@ -1,8 +1,8 @@
 package plugin
 
 import (
-	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
@@ -18,11 +18,33 @@ func newInvocationManager(prefix string, cancelChildren func([]string)) *invocat
 
 // begin reserves a bounded handle before making its callback visible to the host.
 func (m *invocationManager) begin(parent context.Context, request InvocationRequest) (*Invocation, error) {
-	data, err := invocationPayload(request.Data)
+	var data json.RawMessage
+	var err error
+	timeout := request.Timeout
+	if request.Binding.Kind == "completion" {
+		if request.Completion == nil || len(request.Data) != 0 || timeout != 0 && timeout != 30*time.Second {
+			return nil, errors.New("completion requires native query data and a 30 second deadline")
+		}
+		completion := *request.Completion
+		if err := completion.Validate(); err != nil {
+			return nil, err
+		}
+		binding := completion.Binding
+		if request.Binding != (InvocationBinding{"completion", binding.Name, "complete", binding.Owner, binding.Lease, completion.Callback, 0}) {
+			return nil, errors.New("completion invocation binding does not match its query")
+		}
+		request.Completion = &completion
+		data, err = json.Marshal(completion.Query)
+		timeout = 30 * time.Second
+	} else {
+		if request.Completion != nil {
+			return nil, errors.New("completion query requires a completion invocation")
+		}
+		data, err = invocationPayload(request.Data)
+	}
 	if err != nil {
 		return nil, err
 	}
-	timeout := request.Timeout
 	if timeout == 0 {
 		timeout = 10 * time.Minute
 		if request.Binding.Method == "models" || request.Binding.Method == "show" {
@@ -47,9 +69,9 @@ func (m *invocationManager) begin(parent context.Context, request InvocationRequ
 	}
 	m.serial++
 	id := fmt.Sprintf("%s.invocation.%d", m.prefix, m.serial)
-	record := &invocationRecord{context: ctx, binding: request.Binding, data: bytes.Clone(data), cancel: cancel, wake: make(chan struct{}, 1), children: map[string]bool{}}
+	record := &invocationRecord{context: ctx, binding: request.Binding, data: data, completion: request.Completion, cancel: cancel, wake: make(chan struct{}, 1), children: map[string]bool{}}
 	m.records[id] = record
-	m.startQueue = append(m.startQueue, InvocationStart{ID: id, Binding: request.Binding, Data: data})
+	m.startQueue = append(m.startQueue, cloneInvocationStart(InvocationStart{ID: id, Binding: request.Binding, Data: data, Completion: request.Completion}))
 	m.dispatchOnce.Do(func() { go m.dispatchStarts() })
 	select {
 	case m.startWake <- struct{}{}:
