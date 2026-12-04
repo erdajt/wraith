@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"testing"
 
@@ -56,7 +57,7 @@ end)
 				t.Fatalf("changed target escaped staging: %+v", result)
 			}
 			current := r.Manifest()
-			if !slices.Equal(current.Commands, m.Commands) || !slices.Equal(current.Callbacks, m.Callbacks) {
+			if !reflect.DeepEqual(current.Commands, m.Commands) || !slices.Equal(current.Callbacks, m.Callbacks) {
 				t.Fatal("failed destination change damaged accepted registrations")
 			}
 			call := CommandCall{Binding: current.Commands[0].Binding(), TypedName: "probe", Origin: "action", SourceOrigin: "action"}
@@ -162,7 +163,7 @@ end)
 			}
 			result := receiveResult(t, pending)
 			if override {
-				if result.Err == nil || result.Manifest != nil || len(result.Effects) != 0 || !slices.Equal(r.Manifest().Commands, m.Commands) {
+				if result.Err == nil || result.Manifest != nil || len(result.Effects) != 0 || !reflect.DeepEqual(r.Manifest().Commands, m.Commands) {
 					t.Fatalf("native effect escaped replacement rollback: %+v", result)
 				}
 				return
@@ -171,7 +172,7 @@ end)
 				t.Fatalf("native run failed: %+v", result)
 			}
 			call, ok := result.Effects[0].Data.(CommandCall)
-			if !ok || result.Effects[0].Name != "command.execute" || call.Binding != (CommandBinding{Kind: "native", Name: "q!"}) || call.Argument != "  native  " || call.TypedName != "q!" || call.Bang || call.Origin != "action" || call.SourceOrigin != "action" {
+			if !ok || result.Effects[0].Name != "command.execute" || call.Binding != (CommandBinding{Kind: "native", Name: "q!", LookupName: "q!"}) || call.Argument != "  native  " || call.TypedName != "q!" || call.Bang || call.Origin != "action" || call.SourceOrigin != "action" {
 				t.Fatalf("native run changed exact identity: %+v", result.Effects)
 			}
 		})

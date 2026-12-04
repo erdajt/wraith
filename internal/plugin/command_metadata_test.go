@@ -2,6 +2,7 @@ package plugin
 
 import (
 	"fmt"
+	"reflect"
 	"testing"
 )
 
@@ -127,7 +128,7 @@ end)
 						t.Fatalf("failed callback kept its registration: %+v", change)
 					}
 				} else {
-					if change.Err != nil || change.Manifest == nil || r.Manifest().Commands[0] != before {
+					if change.Err != nil || change.Manifest == nil || !reflect.DeepEqual(r.Manifest().Commands[0], before) {
 						t.Fatalf("registration changed before acceptance: %+v", change)
 					}
 					if err := r.Acknowledge(change.Revision, outcome == "accept"); err != nil {
@@ -145,7 +146,7 @@ end)
 					if current.Callback == before.Callback {
 						t.Fatal("accepted change retained the previous callback")
 					}
-				} else if current != before {
+				} else if !reflect.DeepEqual(current, before) {
 					t.Fatal("rollback did not restore the original definition")
 				}
 				if current.Name != "probe" || current.Description != want || current.Bang != (want == "base") || current.NeedsArgument != (want == "base") {

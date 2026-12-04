@@ -41,7 +41,7 @@ end)
 	for index, size := range []int{9000, 65536} {
 		effect := result.Effects[index]
 		call, ok := effect.Data.(CommandCall)
-		if !ok || effect.Name != "command.execute" || call.Binding != (CommandBinding{Kind: "native", Name: "q"}) || call.Argument != strings.Repeat("x", size) {
+		if !ok || effect.Name != "command.execute" || call.Binding != (CommandBinding{Kind: "native", Name: "q", LookupName: "q"}) || call.Argument != strings.Repeat("x", size) {
 			t.Fatalf("native argument size %d was changed or dropped", size)
 		}
 	}
@@ -88,7 +88,7 @@ end, "placeholder", { replace = true })
 		t.Fatalf("native replay did not respect original argument admission: error=%v effects=%d", result.Err, len(result.Effects))
 	}
 	replay, ok := result.Effects[0].Data.(CommandCall)
-	if !ok || replay.Binding != (CommandBinding{Kind: "native", Name: "q"}) || replay.Argument != argument || replay.Origin != "replay" || replay.SourceOrigin != "colon" || replay.Input == nil {
+	if !ok || replay.Binding != (CommandBinding{Kind: "native", Name: "q", LookupName: "q"}) || replay.Argument != argument || replay.Origin != "replay" || replay.SourceOrigin != "colon" || replay.Input == nil {
 		t.Fatal("native replay lost admitted original context")
 	}
 	if err := r.Acknowledge(result.Revision, true); err != nil {

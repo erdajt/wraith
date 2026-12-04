@@ -17,6 +17,7 @@ import (
 // Command describes a visible command and its generation-local callback.
 type Command struct {
 	Name, Description, Callback string
+	Aliases                     []string
 	Owner, Lease                string
 	NeedsArgument               bool
 	Bang                        bool
@@ -25,18 +26,19 @@ type Command struct {
 var ErrQueueFull = errors.New("plugin callback queue is full")
 
 type Manifest struct {
-	ToolCatalog *modeltool.Catalog `json:"-"`
-	Providers   []ProviderDefinition
-	Tools       []ToolDefinition
-	Hooks       []HookDefinition
-	Surface     []SurfaceMutation
-	Resources   []string
-	Config      config.Config
-	Events      []string
-	Commands    []Command
-	Callbacks   []string
-	Overridden  []string
-	Diagnostics []string
+	ToolCatalog    *modeltool.Catalog `json:"-"`
+	Providers      []ProviderDefinition
+	Tools          []ToolDefinition
+	Hooks          []HookDefinition
+	Surface        []SurfaceMutation
+	Resources      []string
+	Config         config.Config
+	Events         []string
+	Commands       []Command
+	CommandCatalog []CommandEntry
+	Callbacks      []string
+	Overridden     []string
+	Diagnostics    []string
 }
 
 type Effect struct {

@@ -1,0 +1,65 @@
+package plugin
+
+import (
+	"errors"
+	"slices"
+	"strings"
+)
+
+// CommandEntry describes one visible exact token and its shared command definition.
+type CommandEntry struct {
+	Binding       CommandBinding
+	Description   string
+	NeedsArgument bool
+	Bang          bool
+}
+
+// NativeCommandCatalog builds sorted native entries from the host's action names.
+func NativeCommandCatalog(actions []string) []CommandEntry {
+	var names []string
+	for _, action := range actions {
+		name, command := strings.CutPrefix(action, "command.")
+		if command && len(name) <= 80 && (commandName.MatchString(name) || name == "?") {
+			names = append(names, name)
+		}
+	}
+	slices.Sort(names)
+	names = slices.Compact(names)
+	catalog := make([]CommandEntry, 0, len(names))
+	for _, name := range names {
+		catalog = append(catalog, CommandEntry{Binding: CommandBinding{Kind: "native", Name: name, LookupName: name}})
+	}
+	return catalog
+}
+
+// LookupCommand reads an exact token from the sorted accepted catalog.
+func (m Manifest) LookupCommand(token string) (CommandEntry, bool) {
+	index, found := slices.BinarySearchFunc(m.CommandCatalog, token, func(entry CommandEntry, token string) int {
+		return strings.Compare(entry.Binding.LookupName, token)
+	})
+	if !found {
+		return CommandEntry{}, false
+	}
+	return m.CommandCatalog[index], true
+}
+
+// ResolveCommand gives exact names precedence over one optional plugin bang suffix.
+func (m Manifest) ResolveCommand(token string) (CommandEntry, bool, error) {
+	if entry, found := m.LookupCommand(token); found {
+		return entry, false, nil
+	}
+	if !strings.HasSuffix(token, "!") {
+		return CommandEntry{}, false, errors.New("unknown command")
+	}
+	if strings.HasSuffix(token, "!!") {
+		return CommandEntry{}, false, errors.New("command does not accept bang")
+	}
+	entry, found := m.LookupCommand(strings.TrimSuffix(token, "!"))
+	if !found {
+		return CommandEntry{}, false, errors.New("unknown command")
+	}
+	if entry.Binding.Kind != "plugin" || !entry.Bang || strings.HasSuffix(entry.Binding.Name, "!") {
+		return CommandEntry{}, false, errors.New("command does not accept bang")
+	}
+	return entry, true, nil
+}

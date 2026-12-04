@@ -1,6 +1,7 @@
 package plugin
 
 import (
+	"reflect"
 	"testing"
 
 	"github.com/erdajt/wraith/internal/config"
@@ -121,7 +122,7 @@ end
 `); err != nil {
 		t.Fatal(err)
 	}
-	if e.serial != serial || len(e.functions) != callbacks || len(e.manifest.Commands) != 1 || e.manifest.Commands[0] != original || e.surfaceOwners[owner] != "" {
+	if e.serial != serial || len(e.functions) != callbacks || len(e.manifest.Commands) != 1 || !reflect.DeepEqual(e.manifest.Commands[0], original) || e.surfaceOwners[owner] != "" {
 		t.Fatal("retired registration retained a callback, command or lease")
 	}
 }

@@ -1,6 +1,7 @@
 package plugin
 
 import (
+	"reflect"
 	"slices"
 	"testing"
 )
@@ -36,7 +37,7 @@ assert(wraith.keymap.release("prompt.normal", "<enter>"))
 assert(not wraith.commands.release("inspect"))
 assert(not wraith.keymap.release("prompt.normal", "<enter>"))`)
 	e.refreshManifest()
-	if e.manifest.Commands[0] != topCommand || e.manifest.Config.Keymaps[0] != topBinding || len(e.functions) != 4 {
+	if !reflect.DeepEqual(e.manifest.Commands[0], topCommand) || e.manifest.Config.Keymaps[0] != topBinding || len(e.functions) != 4 {
 		t.Fatal("releasing a hidden layer changed its neighbors or retained its callbacks")
 	}
 
@@ -206,7 +207,7 @@ end)`)
 		t.Fatal(err)
 	}
 	current := r.Manifest()
-	if current.Commands[0] != before.Commands[0] || !slices.Equal(current.Config.Keymaps, before.Config.Keymaps) {
+	if !reflect.DeepEqual(current.Commands[0], before.Commands[0]) || !slices.Equal(current.Config.Keymaps, before.Config.Keymaps) {
 		t.Fatal("caught method failure removed the package's registrations")
 	}
 }

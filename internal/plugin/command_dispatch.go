@@ -15,7 +15,7 @@ import (
 
 // CommandBinding identifies one visible native or plugin command definition.
 type CommandBinding struct {
-	Kind, Name, Callback, Owner, Lease string
+	Kind, Name, LookupName, Callback, Owner, Lease string
 }
 
 // CommandInput retains the original workspace constraints for command replay.
@@ -33,7 +33,7 @@ type CommandCall struct {
 
 // Binding captures this plugin command's generation-local destination.
 func (c Command) Binding() CommandBinding {
-	return CommandBinding{Kind: "plugin", Name: c.Name, Callback: c.Callback, Owner: c.Owner, Lease: c.Lease}
+	return CommandBinding{Kind: "plugin", Name: c.Name, LookupName: c.Name, Callback: c.Callback, Owner: c.Owner, Lease: c.Lease}
 }
 
 // Validate rejects malformed command metadata without exposing argument contents.

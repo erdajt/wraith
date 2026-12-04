@@ -15,7 +15,7 @@ func (e *engine) commandDefinition(name string) (CommandBinding, *Command) {
 		}
 	}
 	if e.builtins["command."+name] {
-		return CommandBinding{Kind: "native", Name: name}, nil
+		return CommandBinding{Kind: "native", Name: name, LookupName: name}, nil
 	}
 	return CommandBinding{}, nil
 }

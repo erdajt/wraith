@@ -44,6 +44,9 @@ func (e *engine) cloneOwnership() ownershipLayers {
 	copy := ownershipLayers{owner: e.owner, callbackOwners: maps.Clone(e.callbackOwners), commandLayers: map[string][]ownedCommand{}, bindingLayers: map[string][]ownedBinding{}}
 	for name, layers := range e.commandLayers {
 		copy.commandLayers[name] = slices.Clone(layers)
+		for index := range copy.commandLayers[name] {
+			copy.commandLayers[name][index].command.Aliases = slices.Clone(layers[index].command.Aliases)
+		}
 	}
 	for id, layers := range e.bindingLayers {
 		copy.bindingLayers[id] = slices.Clone(layers)
@@ -62,6 +65,7 @@ func bindingIdentity(binding keymap.Binding) (string, error) {
 
 // setOwnedCommand replaces this owner's definition without losing earlier owners.
 func (e *engine) setOwnedCommand(command Command) {
+	command.Aliases = slices.Clone(command.Aliases)
 	layers := slices.DeleteFunc(e.commandLayers[command.Name], func(layer ownedCommand) bool { return layer.owner == e.owner })
 	e.commandLayers[command.Name] = append(layers, ownedCommand{owner: e.owner, command: command})
 	e.refreshOwnedCommand(command.Name)
@@ -84,6 +88,7 @@ func (e *engine) refreshOwnedCommand(name string) {
 		return
 	}
 	command := layers[len(layers)-1].command
+	command.Aliases = slices.Clone(command.Aliases)
 	if index >= 0 {
 		e.manifest.Commands[index] = command
 	} else {
