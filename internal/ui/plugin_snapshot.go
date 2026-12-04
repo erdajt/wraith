@@ -11,6 +11,11 @@ import (
 // pluginSnapshot detaches bounded workspace state for commands, events and service callbacks.
 func (a *App) pluginSnapshot(argument, event string, data any) map[string]any {
 	a.syncNativeSurfaces()
+	return a.pluginSnapshotState(argument, event, data, a.pluginTarget())
+}
+
+// pluginSnapshotState builds detached callback data without publishing native input.
+func (a *App) pluginSnapshotState(argument, event string, data any, target [32]byte) map[string]any {
 	var windows []map[string]any
 	ids := make([]uint64, 0, len(a.windows))
 	for id := range a.windows {
@@ -44,7 +49,7 @@ func (a *App) pluginSnapshot(argument, event string, data any) map[string]any {
 	if a.plugins != nil {
 		snapshot["surfaces"] = a.plugins.Surfaces().Index()
 	}
-	snapshot["target"] = a.pluginInputTarget()
+	snapshot["target"] = a.pluginInputTargetFor(target)
 	snapshot["prompt_truncated"] = len(a.Prompt.String()) > 32<<10
 	snapshot["argument_truncated"] = len(argument) > 8<<10
 	snapshot["data"] = data
@@ -53,6 +58,11 @@ func (a *App) pluginSnapshot(argument, event string, data any) map[string]any {
 
 // pluginInputTarget identifies editing state independently of accepted mapping changes.
 func (a *App) pluginInputTarget() string {
+	return a.pluginInputTargetFor(a.pluginTarget())
+}
+
+// pluginInputTargetFor binds pending mappings to an already captured editor target.
+func (a *App) pluginInputTargetFor(editor [32]byte) string {
 	var pending []string
 	for _, key := range a.keyPending {
 		pending = append(pending, key.String())
@@ -62,7 +72,7 @@ func (a *App) pluginInputTarget() string {
 	if len(pending) > 0 {
 		scope, defaults = a.keyPendingScope, a.keyPendingDefault
 	}
-	target, _ := json.Marshal([]any{fmt.Sprintf("%p", a.plugins), a.keyOwner(), sha256.Sum256([]byte(a.Prompt.String())), a.pluginTarget(), pending, scope, defaults})
+	target, _ := json.Marshal([]any{fmt.Sprintf("%p", a.plugins), a.keyOwner(), sha256.Sum256([]byte(a.Prompt.String())), editor, pending, scope, defaults})
 	return fmt.Sprintf("%x", sha256.Sum256(target))
 }
 

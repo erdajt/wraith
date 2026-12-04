@@ -107,6 +107,11 @@ func (a *App) queuePluginRequest(request pluginCallbackRequest) (tea.Cmd, error)
 	if err != nil {
 		return nil, err
 	}
+	return a.waitPluginResult(result, m), nil
+}
+
+// waitPluginResult returns one accepted callback result while observing workspace cancellation.
+func (a *App) waitPluginResult(result <-chan plugin.Result, m pluginResultMsg) tea.Cmd {
 	return func() tea.Msg {
 		select {
 		case m.Result = <-result:
@@ -116,7 +121,7 @@ func (a *App) queuePluginRequest(request pluginCallbackRequest) (tea.Cmd, error)
 		case <-a.done:
 			return nil
 		}
-	}, nil
+	}
 }
 
 // applyPluginResult rejects stale targets and routes effects through ordinary workspace guards.
@@ -415,6 +420,11 @@ func (a *App) pluginOwns(m pluginResultMsg) bool {
 
 // pluginTarget binds deferred operations to the selected message and navigation state.
 func (a *App) pluginTarget() [32]byte {
+	return a.pluginTargetFor(a.inputReader())
+}
+
+// pluginTargetFor preserves reader identity when previewing a detached navigation change.
+func (a *App) pluginTargetFor(identity *reader) [32]byte {
 	var message any
 	if a.selected >= 0 && a.selected < len(a.Session.Messages) {
 		message = a.Session.Messages[a.selected]
@@ -423,6 +433,6 @@ func (a *App) pluginTarget() [32]byte {
 	if reader := a.inputReader(); reader != nil {
 		readerDigest = sha256.Sum256([]byte(reader.Buffer.String()))
 	}
-	data, _ := json.Marshal([]any{fmt.Sprintf("%p", a.inputReader()), readerDigest, a.selected, a.chatCursor, a.chatColumn, a.visualMode, a.inputMode(), a.inputSnapshot(), message})
+	data, _ := json.Marshal([]any{fmt.Sprintf("%p", identity), readerDigest, a.selected, a.chatCursor, a.chatColumn, a.visualMode, a.inputMode(), a.inputSnapshot(), message})
 	return sha256.Sum256(data)
 }

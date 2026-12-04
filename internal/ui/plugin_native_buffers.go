@@ -77,6 +77,19 @@ func (a *App) syncNativeSurfaces() {
 		return
 	}
 
+	lines, truncated := a.conversationSurfaceLines()
+	delta, err := a.plugins.Surfaces().HostUpsert("conversation", lines, truncated)
+	if err != nil {
+		a.notice = "lua conversation projection: " + err.Error()
+		return
+	}
+	a.applySurfaceDelta(delta, true)
+	state.session, state.partial, state.ready = a.Session.ID, a.partial, true
+	state.messages = slices.Clone(a.Session.Messages)
+}
+
+// conversationSurfaceLines prepares the bounded conversation mirror without publishing it.
+func (a *App) conversationSurfaceLines() ([]string, bool) {
 	parts, size := []string{}, 0
 	if a.partial.Content != "" {
 		part := a.partial.Role + "\n" + a.partial.Content
@@ -90,14 +103,7 @@ func (a *App) syncNativeSurfaces() {
 	}
 	slices.Reverse(parts)
 	lines, truncated := nativeSurfaceLines(strings.Join(parts, "\n\n"))
-	delta, err := a.plugins.Surfaces().HostUpsert("conversation", lines, truncated || start >= 0)
-	if err != nil {
-		a.notice = "lua conversation projection: " + err.Error()
-		return
-	}
-	a.applySurfaceDelta(delta, true)
-	state.session, state.partial, state.ready = a.Session.ID, a.partial, true
-	state.messages = slices.Clone(a.Session.Messages)
+	return lines, truncated || start >= 0
 }
 
 // adoptNativeSurface applies an explicit revision-checked prompt edit to the native editor.

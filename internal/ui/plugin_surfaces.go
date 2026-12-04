@@ -2,9 +2,11 @@ package ui
 
 import (
 	"errors"
+	"slices"
 	"strings"
 
 	"github.com/erdajt/wraith/internal/plugin"
+	"github.com/erdajt/wraith/internal/vim"
 )
 
 type surfaceView struct {
@@ -94,7 +96,11 @@ func (a *App) applySurfaceDelta(delta plugin.SurfaceDelta, external bool) {
 	}
 	if delta.Buffer != nil || len(delta.ChangedBuffers) > 0 {
 		for _, view := range a.windows {
-			if view.surface != nil {
+			if view.surface == nil {
+				continue
+			}
+			id := view.surface.window.BufferID
+			if delta.Buffer != nil && delta.Buffer.ID == id || slices.ContainsFunc(delta.ChangedBuffers, func(buffer plugin.SurfaceBuffer) bool { return buffer.ID == id }) {
 				a.syncSurfaceCursor(view.surface)
 			}
 		}
@@ -110,16 +116,20 @@ func (a *App) cacheSurfaceBuffer(buffer plugin.SurfaceBuffer, external bool) {
 		if view.surface == nil || view.surface.window.BufferID != buffer.ID {
 			continue
 		}
-		b := view.surface.reader.Buffer
-		lostInsert := !buffer.Editable && b.Mode == "insert"
-		if lostInsert {
-			b.Mode = "normal"
-		}
-		b.SyncText(text, external)
-		if lostInsert && b.Pos == len(b.Text) && b.Pos > 0 && b.Text[b.Pos-1] != '\n' {
-			b.Pos--
-		}
+		syncSurfaceEditor(view.surface.reader.Buffer, text, buffer.Editable, external)
 		view.surface.revision = buffer.Revision
+	}
+}
+
+// syncSurfaceEditor applies native text and editability while preserving independent navigation.
+func syncSurfaceEditor(b *vim.Buffer, text string, editable, external bool) {
+	lostInsert := !editable && b.Mode == "insert"
+	if lostInsert {
+		b.Mode = "normal"
+	}
+	b.SyncText(text, external)
+	if lostInsert && b.Pos == len(b.Text) && b.Pos > 0 && b.Text[b.Pos-1] != '\n' {
+		b.Pos--
 	}
 }
 

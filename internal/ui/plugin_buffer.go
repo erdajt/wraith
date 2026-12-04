@@ -5,6 +5,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/erdajt/wraith/internal/plugin"
+	"github.com/erdajt/wraith/internal/vim"
 )
 
 // pluginBufferKey applies native Vim input to one view and publishes shared text by revision.
@@ -64,19 +65,7 @@ func (a *App) syncSurfaceCursor(view *surfaceView) {
 	if a.surfaceReplay {
 		return
 	}
-	position := plugin.SurfacePosition{}
-	for _, ch := range view.reader.Buffer.Text[:min(view.reader.Buffer.Pos, len(view.reader.Buffer.Text))] {
-		if ch == '\n' {
-			position.Line++
-			position.Column = 0
-		} else {
-			position.Column++
-		}
-	}
-	mode := "normal"
-	if view.reader.Buffer.Mode == "insert" {
-		mode = "insert"
-	}
+	position, mode := surfaceEditorCursor(view.reader.Buffer)
 	if position == view.window.Cursor && mode == view.window.Mode {
 		return
 	}
@@ -88,4 +77,22 @@ func (a *App) syncSurfaceCursor(view *surfaceView) {
 	} else if err != nil {
 		a.notice = "buffer cursor: " + err.Error()
 	}
+}
+
+// surfaceEditorCursor converts local navigation to the store's normal or insert coordinates.
+func surfaceEditorCursor(buffer *vim.Buffer) (plugin.SurfacePosition, string) {
+	position := plugin.SurfacePosition{}
+	for _, ch := range buffer.Text[:max(0, min(buffer.Pos, len(buffer.Text)))] {
+		if ch == '\n' {
+			position.Line++
+			position.Column = 0
+		} else {
+			position.Column++
+		}
+	}
+	mode := "normal"
+	if buffer.Mode == "insert" {
+		mode = "insert"
+	}
+	return position, mode
 }
