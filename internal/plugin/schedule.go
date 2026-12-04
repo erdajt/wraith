@@ -1,6 +1,7 @@
 package plugin
 
 import (
+	"bytes"
 	"fmt"
 	"maps"
 	"slices"
@@ -14,22 +15,33 @@ type scheduledCall struct {
 	owner      string
 	invocation string
 	detached   bool
+	deferred   deferredCall
 }
 
 type schedulerState struct {
-	scheduled  map[string]scheduledCall
-	startup    []string
-	dispatcher string
+	scheduled   map[string]scheduledCall
+	startup     []string
+	dispatcher  string
+	generations map[string]uint8
 }
 
 // cloneScheduler preserves pending work when a callback or package setup is rejected.
 func (e *engine) cloneScheduler() schedulerState {
-	return schedulerState{maps.Clone(e.scheduled), slices.Clone(e.startup), e.dispatcher}
+	copy := schedulerState{
+		scheduled: maps.Clone(e.scheduled), startup: slices.Clone(e.startup),
+		dispatcher: e.dispatcher, generations: maps.Clone(e.generations),
+	}
+	for id, call := range copy.scheduled {
+		call.deferred.start.Data = bytes.Clone(call.deferred.start.Data)
+		copy.scheduled[id] = call
+	}
+	return copy
 }
 
 // installSchedule queues owned callbacks after the current host action batch finishes.
 func (e *engine) installSchedule(api *lua.LTable) {
 	e.scheduled = map[string]scheduledCall{}
+	e.generations = map[string]uint8{}
 	api.RawSetString("schedule", e.L.NewFunction(func(L *lua.LState) int {
 		function := L.CheckFunction(1)
 		detached := false

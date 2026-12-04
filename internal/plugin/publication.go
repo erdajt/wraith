@@ -18,6 +18,7 @@ type publicationDecision struct {
 type registryState struct {
 	moduleProviders []moduleProvider
 	moduleSerial    uint64
+	deferredTouched map[string]bool
 	extensionState
 	ownershipLayers
 	schedulerState
@@ -52,6 +53,7 @@ func (e *engine) captureRegistry() registryState {
 	return registryState{
 		moduleProviders: slices.Clone(e.moduleProviders),
 		moduleSerial:    e.serial,
+		deferredTouched: maps.Clone(e.deferredTouched),
 		extensionState:  e.cloneExtensions(),
 		ownershipLayers: e.cloneOwnership(), schedulerState: e.cloneScheduler(), resourceState: e.cloneResources(), surfaceState: e.cloneSurfaces(),
 		manifest: cloneManifest(e.manifest), functions: maps.Clone(e.functions), events: events,
@@ -89,6 +91,7 @@ func (e *engine) restoreRegistry(s registryState) registryDisposal {
 	e.extensionState = s.extensionState
 	e.resourceState = s.resourceState
 	e.schedulerState = s.schedulerState
+	e.deferredTouched = s.deferredTouched
 	e.packages = s.packages
 	e.moduleProviders = slices.Clone(s.moduleProviders)
 	e.ownershipLayers = s.ownershipLayers

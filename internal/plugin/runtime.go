@@ -129,6 +129,7 @@ type engine struct {
 	runtimeRoots       []string
 	invocations        *invocationManager
 	invocationID       string
+	deferredTouched    map[string]bool
 	acceptedExtensions map[string]bool
 	jsonCodec          jsonCodec
 	extensionState
