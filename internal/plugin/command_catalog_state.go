@@ -34,7 +34,7 @@ func (e *engine) rebuildCommandCatalog() {
 	for _, layer := range visible {
 		command := layer.command
 		entry := CommandEntry{
-			Binding: command.Binding(), Description: command.Description,
+			Binding: command.Binding(), Complete: command.Complete, Description: command.Description,
 			NeedsArgument: command.NeedsArgument, Bang: command.Bang,
 		}
 		entries[command.Name] = entry

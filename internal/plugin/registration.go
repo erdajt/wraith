@@ -160,13 +160,9 @@ func (e *engine) installRegistration(api *lua.LTable) {
 				L.RaiseError("commands.create: %v", err)
 			}
 
-			description := L.OptString(3, "lua command")
+			command.Description = L.OptString(3, "lua command")
 			function := L.CheckFunction(2)
-			lease := e.surfaceLease()
-			callback := e.callback(L, function)
-			command.Description, command.Callback = description, callback
-			command.Owner, command.Lease = e.owner, lease
-			e.setOwnedCommand(command)
+			e.registerCommand(L, command, function, nil)
 			return 0
 		},
 		"delete": func(L *lua.LState) int {

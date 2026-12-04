@@ -120,11 +120,14 @@ func (e *engine) refreshOwnedBinding(id string) {
 }
 
 // retainOwnerCallbacks keeps hidden definitions callable after another package unloads.
-func (e *engine) retainOwnerCallbacks(retained map[string]bool) {
+func (e *engine) retainOwnerCallbacks(retained, private map[string]bool) {
 	for _, layers := range e.commandLayers {
 		for _, layer := range layers {
 			if !layer.deleted {
 				retained[layer.command.Callback] = true
+				if layer.command.Complete != "" {
+					private[layer.command.Complete] = true
+				}
 			}
 		}
 	}

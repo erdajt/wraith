@@ -195,13 +195,17 @@ func (e *engine) pruneCallbacks() {
 			delete(retained, id)
 		}
 	}
-	e.retainOwnerCallbacks(retained)
+	private := e.invocations.references()
+	e.retainOwnerCallbacks(retained, private)
 	e.retainExtensionCallbacks(retained)
 	for _, hook := range e.manifest.Hooks {
 		retained[hook.Callback] = true
 	}
 	for _, command := range e.manifest.Commands {
 		retained[command.Callback] = true
+		if command.Complete != "" {
+			private[command.Complete] = true
+		}
 	}
 	for _, binding := range e.manifest.Config.Keymaps {
 		retained[binding.Action] = true
@@ -217,7 +221,6 @@ func (e *engine) pruneCallbacks() {
 			retained[call.Binding.Callback] = true
 		}
 	}
-	private := e.invocations.references()
 	for id := range e.acceptedExtensions {
 		private[id] = true
 	}

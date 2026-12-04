@@ -9,6 +9,7 @@ import (
 // CommandEntry describes one visible exact token and its shared command definition.
 type CommandEntry struct {
 	Binding       CommandBinding
+	Complete      string
 	Description   string
 	NeedsArgument bool
 	Bang          bool

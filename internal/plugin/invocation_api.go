@@ -130,4 +130,9 @@ func (e *engine) acceptExtensions() {
 	for _, definition := range e.manifest.Tools {
 		e.acceptedExtensions[definition.Callback] = true
 	}
+	for _, command := range e.manifest.Commands {
+		if command.Complete != "" {
+			e.acceptedExtensions[command.Complete] = true
+		}
+	}
 }

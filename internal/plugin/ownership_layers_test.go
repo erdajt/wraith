@@ -61,7 +61,7 @@ func TestOwnerBindingsUseCanonicalKeysAndRetainHiddenCallbacks(t *testing.T) {
 	e.owner = "extension"
 	e.setOwnedBinding(alias, keymap.Binding{Mode: "prompt.normal", Keys: "<enter>", Action: "overlay"})
 	retained := map[string]bool{}
-	e.retainOwnerCallbacks(retained)
+	e.retainOwnerCallbacks(retained, map[string]bool{})
 	if !retained["base"] || !retained["overlay"] {
 		t.Fatal("covered callback was not retained")
 	}
