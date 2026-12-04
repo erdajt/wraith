@@ -2,6 +2,7 @@ package plugin
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"maps"
 	"slices"
@@ -128,14 +129,41 @@ func (r *Runtime) discardScheduled(e *engine) {
 	r.discarded = map[string]bool{}
 	r.mu.Unlock()
 	for id, callback := range e.scheduled {
-		if callback.invocation != "" && !e.invocations.valid(callback.invocation) {
+		if callback.deferred.phase == deferredNone && callback.invocation != "" && !e.invocations.valid(callback.invocation) {
 			ids[id] = true
 		}
 	}
+	var pending []string
 	for id := range ids {
+		call := e.scheduled[id]
+		if e.rollback != nil {
+			prior := e.rollback.scheduled[id]
+			if call.deferred.phase != deferredNone || prior.deferred.phase != deferredNone {
+				pending = append(pending, id)
+				continue
+			}
+		}
+		if call.deferred.phase != deferredNone {
+			if call.deferred.phase == deferredQueued {
+				call.deferred.phase = deferredCanceling
+				e.scheduled[id] = call
+				e.effects = slices.DeleteFunc(e.effects, func(effect Effect) bool {
+					return effect.Name == "schedule.callback" && effect.Argument == id
+				})
+				_ = e.invocations.finish(call.deferred.start.ID, nil, context.Canceled)
+			}
+			continue
+		}
 		delete(e.scheduled, id)
 		if e.rollback != nil {
 			delete(e.rollback.scheduled, id)
 		}
+	}
+	if len(pending) > 0 {
+		r.mu.Lock()
+		for _, id := range pending {
+			r.discarded[id] = true
+		}
+		r.mu.Unlock()
 	}
 }
