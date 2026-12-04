@@ -65,6 +65,7 @@ type invocationRecord struct {
 	bytes    int
 	sequence uint64
 	terminal *InvocationEvent
+	reason   string
 	consumed bool
 	started  bool
 	children map[string]bool

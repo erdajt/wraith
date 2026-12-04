@@ -8,6 +8,8 @@ import (
 	"github.com/erdajt/wraith/internal/config"
 )
 
+var errInvocationOwnerRetired = errors.New("invocation owner was unloaded")
+
 // BeginInvocation binds new work to the host's accepted provider or tool definition.
 func (r *Runtime) BeginInvocation(ctx context.Context, request InvocationRequest) (*Invocation, error) {
 	r.mu.Lock()
@@ -102,7 +104,7 @@ func (m *invocationManager) revokeOwner(owner string) {
 	}
 	m.mu.Unlock()
 	for _, id := range ids {
-		m.finish(id, nil, errors.New("invocation owner was unloaded"))
+		m.finish(id, nil, errInvocationOwnerRetired)
 	}
 }
 
@@ -135,4 +137,24 @@ func (m *invocationManager) capture(id string) (InvocationStart, error) {
 		return InvocationStart{}, errors.New("invocation is no longer active")
 	}
 	return InvocationStart{ID: id, Binding: record.binding, Data: bytes.Clone(record.data)}, nil
+}
+
+// settlement reports bounded native outcomes without retaining errors after a handle is released.
+func (m *invocationManager) settlement(id string) (bool, string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	record := m.records[id]
+	if m.closed || record == nil {
+		return false, "released"
+	}
+	if record.terminal != nil {
+		return false, record.reason
+	}
+	if err := record.context.Err(); err != nil {
+		if errors.Is(err, context.DeadlineExceeded) {
+			return false, "expired"
+		}
+		return false, "canceled"
+	}
+	return true, ""
 }

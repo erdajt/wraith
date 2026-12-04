@@ -26,6 +26,18 @@ func (m *invocationManager) finish(id string, data json.RawMessage, err error) e
 	if err != nil {
 		event.Error = err.Error()
 	}
+	switch {
+	case err == nil:
+		record.reason = "completed"
+	case errors.Is(err, context.DeadlineExceeded):
+		record.reason = "expired"
+	case errors.Is(err, context.Canceled):
+		record.reason = "canceled"
+	case errors.Is(err, errInvocationOwnerRetired):
+		record.reason = "released"
+	default:
+		record.reason = "failed"
+	}
 	m.removeStart(id)
 	record.terminal = &event
 	children := make([]string, 0, len(record.children))
