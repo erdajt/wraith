@@ -125,3 +125,14 @@ func (m *invocationManager) context(id string) context.Context {
 	cancel()
 	return ctx
 }
+
+// capture detaches original request data without consuming its initial dispatch claim.
+func (m *invocationManager) capture(id string) (InvocationStart, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	record := m.records[id]
+	if m.closed || record == nil || record.terminal != nil || record.context.Err() != nil {
+		return InvocationStart{}, errors.New("invocation is no longer active")
+	}
+	return InvocationStart{ID: id, Binding: record.binding, Data: bytes.Clone(record.data)}, nil
+}
