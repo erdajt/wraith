@@ -43,8 +43,15 @@ func (e *engine) unloadPlugin(name string) error {
 		}
 	}
 	for id, call := range e.scheduled {
-		if call.owner == record.owner {
+		if call.owner != record.owner {
+			continue
+		}
+		if call.deferred.phase == deferredNone {
 			delete(e.scheduled, id)
+		} else if call.deferred.phase != deferredCleanup {
+			call.deferred.phase = deferredCanceling
+			call.deferred.reason = "released"
+			e.scheduled[id] = call
 		}
 	}
 	for id, callback := range e.resources {
@@ -95,8 +102,9 @@ func (e *engine) unloadPlugin(name string) error {
 		e.refreshOwnedCommand(key)
 	}
 	e.effects = slices.DeleteFunc(e.effects, func(effect Effect) bool {
-		_, pending := e.scheduled[effect.Argument]
-		return e.callbackOwners[effect.Name] == record.owner || (effect.Name == "schedule.callback" && !pending)
+		call, pending := e.scheduled[effect.Argument]
+		return e.callbackOwners[effect.Name] == record.owner ||
+			(effect.Name == "schedule.callback" && (!pending || call.deferred.phase == deferredCanceling))
 	})
 	e.cleanup = slices.DeleteFunc(e.cleanup, func(hook cleanupHook) bool {
 		if hook.owner != record.owner {
