@@ -1,6 +1,7 @@
 package plugin
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"math"
@@ -141,4 +142,13 @@ func (e *engine) validateDeferredEffects() error {
 		}
 	}
 	return nil
+}
+
+// acceptDeferred settles staged cancellations only after their registry transaction is accepted.
+func (e *engine) acceptDeferred() {
+	for _, call := range e.scheduled {
+		if call.deferred.phase == deferredCanceling {
+			_ = e.invocations.finish(call.deferred.start.ID, nil, context.Canceled)
+		}
+	}
 }

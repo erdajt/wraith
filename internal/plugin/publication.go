@@ -169,6 +169,7 @@ func (r *Runtime) publish(e *engine, revision uint64) bool {
 			e.invocations.revokeOwner(owner)
 		}
 		e.surfaceReleased = nil
+		e.acceptDeferred()
 		e.acceptExtensions()
 		r.mu.Lock()
 		r.manifest, r.revision = cloneManifest(e.manifest), revision
