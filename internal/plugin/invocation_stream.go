@@ -38,7 +38,7 @@ func (m *invocationManager) finish(id string, data json.RawMessage, err error) e
 	default:
 		record.reason = "failed"
 	}
-	m.removeStart(id)
+	m.removeStart(id, InvocationCallback)
 	record.terminal = &event
 	children := make([]string, 0, len(record.children))
 	for child := range record.children {

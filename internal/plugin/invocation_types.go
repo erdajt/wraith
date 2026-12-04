@@ -25,11 +25,20 @@ type InvocationRequest struct {
 	Timeout time.Duration
 }
 
-// InvocationStart asks the host to dispatch a callback with a fresh workspace snapshot.
+// InvocationDelivery distinguishes original requests from owner-only cleanup notices.
+type InvocationDelivery uint8
+
+const (
+	InvocationCallback InvocationDelivery = iota
+	InvocationCleanup
+)
+
+// InvocationStart asks the host to dispatch owned work with a fresh workspace snapshot.
 type InvocationStart struct {
-	ID      string
-	Binding InvocationBinding
-	Data    json.RawMessage
+	ID       string
+	Binding  InvocationBinding
+	Data     json.RawMessage
+	Delivery InvocationDelivery
 }
 
 // InvocationEvent contains one ordered stream delta or the final result.

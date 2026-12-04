@@ -40,7 +40,7 @@ func (m *invocationManager) begin(parent context.Context, request InvocationRequ
 			active++
 		}
 	}
-	if m.closed || ctx.Err() != nil || active >= 32 || len(m.records) >= 128 {
+	if m.closed || ctx.Err() != nil || active >= 32 || len(m.records) >= 128 || len(m.startQueue) >= 160 {
 		m.mu.Unlock()
 		cancel()
 		return nil, errors.New("invocation runtime is closed, canceled or at capacity")
@@ -92,7 +92,7 @@ func (m *invocationManager) discard(id string) {
 		return
 	}
 	delete(m.records, id)
-	m.removeStart(id)
+	m.removeStart(id, InvocationCallback)
 	children := slices.Collect(maps.Keys(record.children))
 	record.queue = nil
 	record.bytes = 0
@@ -121,6 +121,7 @@ func (m *invocationManager) close() {
 		return
 	}
 	m.closed = true
+	m.startQueue = nil
 	close(m.stopped)
 	m.dispatchOnce.Do(func() { close(m.starts) })
 	ids := make([]string, 0, len(m.records))
@@ -138,8 +139,8 @@ func (m *invocationManager) close() {
 }
 
 // removeStart releases pending notices without sharing queue ownership with receivers.
-func (m *invocationManager) removeStart(id string) {
-	m.startQueue = slices.DeleteFunc(m.startQueue, func(start InvocationStart) bool { return start.ID == id })
+func (m *invocationManager) removeStart(id string, delivery InvocationDelivery) {
+	m.startQueue = slices.DeleteFunc(m.startQueue, func(start InvocationStart) bool { return start.ID == id && start.Delivery == delivery })
 	select {
 	case m.startWake <- struct{}{}:
 	default:
@@ -175,11 +176,18 @@ func (m *invocationManager) dispatchStarts() {
 			continue
 		case m.starts <- start:
 			m.mu.Lock()
-			if len(m.startQueue) > 0 && m.startQueue[0].ID == start.ID {
+			removed := len(m.startQueue) > 0 && m.startQueue[0].ID == start.ID && m.startQueue[0].Delivery == start.Delivery
+			if removed {
 				m.startQueue[0] = InvocationStart{}
 				m.startQueue = m.startQueue[1:]
 			}
 			m.mu.Unlock()
+			if removed {
+				select {
+				case m.settled <- struct{}{}:
+				default:
+				}
+			}
 		}
 	}
 }
