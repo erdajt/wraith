@@ -3,6 +3,7 @@ package plugin
 import (
 	"encoding/json"
 	"errors"
+	"maps"
 	"slices"
 
 	"github.com/erdajt/wraith/internal/config"
@@ -13,6 +14,14 @@ type NativeProjection struct {
 	Slot      string
 	Lines     []string
 	Truncated bool
+	Baseline  *NativeProjectionBaseline
+}
+
+// NativeProjectionBaseline records the native buffer and every window observed before admission.
+type NativeProjectionBaseline struct {
+	BufferID string
+	Revision uint64
+	Windows  map[string]uint64
 }
 
 // SubmitCommandPrepared commits native projections only when the command can enter the queue.
@@ -32,6 +41,21 @@ func (r *Runtime) SubmitCommandPrepared(call CommandCall, snapshot any, c config
 		}
 		if _, err := validateSurfaceLines(projection.Lines, 4<<20); err != nil {
 			return nil, nil, err
+		}
+		if baseline := projection.Baseline; baseline != nil {
+			if len(baseline.BufferID) > 256 || len(baseline.Windows) > 64 ||
+				baseline.BufferID == "" && (baseline.Revision != 0 || len(baseline.Windows) != 0) ||
+				baseline.BufferID != "" && baseline.Revision == 0 {
+				return nil, nil, errors.New("invalid native projection baseline")
+			}
+			for id, revision := range baseline.Windows {
+				if id == "" || len(id) > 256 || revision == 0 {
+					return nil, nil, errors.New("invalid native projection window baseline")
+				}
+			}
+			copy := *baseline
+			copy.Windows = maps.Clone(baseline.Windows)
+			projections[index].Baseline = &copy
 		}
 		seen[projection.Slot] = true
 		projections[index].Lines = slices.Clone(projection.Lines)
@@ -71,6 +95,12 @@ func (r *Runtime) SubmitCommandPrepared(call CommandCall, snapshot any, c config
 	if store.closed || store.owners[call.Binding.Owner] != call.Binding.Lease {
 		return nil, nil, errors.New("command definition is stale or unavailable")
 	}
+	for _, projection := range projections {
+		if !store.matchesNativeBaselineLocked(projection.Slot, projection.Baseline) {
+			return nil, nil, errors.New("native projection changed before command admission")
+		}
+	}
+
 	staged := store.snapshotLocked()
 	deltas := make([]SurfaceDelta, 0, len(projections))
 	for _, projection := range projections {
@@ -107,4 +137,36 @@ func (r *Runtime) SubmitCommandPrepared(call CommandCall, snapshot any, c config
 	r.waiting[reply] = struct{}{}
 	r.queue <- req
 	return reply.channel, deltas, nil
+}
+
+// matchesNativeBaselineLocked checks a validated projection baseline while s.mu is held.
+func (s *SurfaceStore) matchesNativeBaselineLocked(slot string, baseline *NativeProjectionBaseline) bool {
+	if baseline == nil {
+		return true
+	}
+	var current *surfaceBufferRecord
+	for _, buffer := range s.buffers {
+		if buffer.Projection == slot {
+			current = buffer
+			break
+		}
+	}
+	if current == nil {
+		return baseline.BufferID == ""
+	}
+	if current.ID != baseline.BufferID || current.Revision != baseline.Revision {
+		return false
+	}
+
+	windows := 0
+	for id, window := range s.windows {
+		if window.BufferID != current.ID {
+			continue
+		}
+		if baseline.Windows[id] != window.Revision {
+			return false
+		}
+		windows++
+	}
+	return windows == len(baseline.Windows)
 }
