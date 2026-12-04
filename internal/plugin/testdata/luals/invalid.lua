@@ -68,3 +68,7 @@ print(invalid_preparation)
 ---@type Wraith.CommandOptions
 local invalid_aliases = { aliases = { false } } -- expect: assign-type-mismatch
 print(invalid_aliases)
+
+---@type Wraith.ScheduleOptions
+local invalid_schedule = { detached = "true" } -- expect: assign-type-mismatch
+print(invalid_schedule)

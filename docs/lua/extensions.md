@@ -160,6 +160,8 @@ replies are host effects. they become visible only after earlier effects in that
 
 managed resources, scheduled callbacks, dialog callbacks, workspace query callbacks and explicitly nested host callbacks inherit their originating invocation. continuations receive `ctx.invocation.id`; resource callbacks also retain their normal `ctx.resource` and `ctx.data` fields. finishing, failing, cancellation, owner unload or runtime close stops managed children and invalidates later effects. cancellation requests process termination; it does not claim that an operating-system process has already been reaped.
 
+`wraith.schedule(callback, {detached = true})` opts a scheduled callback out of that inheritance after the host accepts its scheduling effect. use it for shared work, not for replying to the original request. it retains plugin ownership and ordinary input checks. [detached scheduling](../plugins.md#deferred-callbacks) documents cancellation and delivery boundaries.
+
 raw `os.execute`, unmanaged subprocesses and arbitrary external side effects are outside this cleanup mechanism. use [managed services](services.md) for owned asynchronous work.
 
 ## limits and failures

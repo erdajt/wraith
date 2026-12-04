@@ -266,6 +266,18 @@ setup can register APIs and change candidate configuration. runtime workspace ac
 
 `wraith.schedule(function(ctx) ... end)` runs a function after the current host-effect chain completes. it returns no handle. each scheduled callback receives a fresh workspace snapshot after earlier scheduled callbacks have applied their changes. siblings keep their order across registry updates; a failed callback does not cancel its already queued siblings.
 
+ordinary schedules inherit the creating provider or tool invocation, including its cancellation. use `{detached = true}` for shared work that should outlive that request once the host accepts its scheduling effect:
+
+```lua
+wraith.schedule(function(ctx)
+  wraith.notify("shared work in " .. ctx.session.directory)
+end, { detached = true })
+```
+
+detached callbacks have no `ctx.invocation` and cannot reply to the initiating request. their resources and further schedules do not inherit that request either. they receive fresh workspace state; the original request payload is not copied into it. Lua closures can still capture values explicitly. detachment preserves the plugin owner, callback deadline and input checks. canceling the producer before the host accepts its effects, abandoning the effect chain, unloading the owner or replacing the runtime still discards pending work. detachment does not guarantee delivery.
+
+the options table accepts only boolean `detached` and cannot have a metatable. omitted options, `nil`, `{}` and `{detached = false}` preserve inheritance. check `wraith.capabilities.detached_scheduling` on older hosts. see [managed services](lua/services.md) for owned resources and [model extensions](lua/extensions.md) for invocation replies.
+
 ```lua
 wraith.commands.create("prepare", function()
   wraith.prompt.set("review the current package")

@@ -397,7 +397,9 @@ func (e *engine) invoke(parent context.Context, req request) (result Result) {
 			return Result{}
 		}
 		delete(e.scheduled, req.callback)
-		if deferred.invocation != "" {
+		if deferred.detached {
+			e.invocationID = ""
+		} else if deferred.invocation != "" {
 			e.invocationID = deferred.invocation
 		}
 	}
@@ -458,6 +460,9 @@ func (e *engine) invoke(parent context.Context, req request) (result Result) {
 	}
 	if state, ok := e.snapshot.(map[string]any); ok {
 		delete(state, "command")
+		if deferred.detached {
+			delete(state, "invocation")
+		}
 	}
 	if req.command != nil && !req.command.matchesInput(e.snapshot) {
 		return Result{Err: errors.New("command replay discarded after input changed")}

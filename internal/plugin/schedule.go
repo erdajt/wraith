@@ -13,6 +13,7 @@ type scheduledCall struct {
 	function   *lua.LFunction
 	owner      string
 	invocation string
+	detached   bool
 }
 
 type schedulerState struct {
@@ -31,6 +32,21 @@ func (e *engine) installSchedule(api *lua.LTable) {
 	e.scheduled = map[string]scheduledCall{}
 	api.RawSetString("schedule", e.L.NewFunction(func(L *lua.LState) int {
 		function := L.CheckFunction(1)
+		detached := false
+		if options := L.OptTable(2, nil); options != nil {
+			if options.Metatable != lua.LNil {
+				L.RaiseError("schedule options require a plain table")
+			}
+			options.ForEach(func(key, value lua.LValue) {
+				name, named := key.(lua.LString)
+				flag, boolean := value.(lua.LBool)
+				if !named || name != "detached" || !boolean {
+					L.RaiseError("schedule options require a boolean detached field")
+				}
+				detached = bool(flag)
+			})
+		}
+
 		if e.closing {
 			L.RaiseError("scheduling is disabled during teardown")
 		}
@@ -65,7 +81,11 @@ func (e *engine) installSchedule(api *lua.LTable) {
 		}
 		e.serial++
 		id := fmt.Sprintf("lua.schedule.%d", e.serial)
-		e.scheduled[id] = scheduledCall{function: function, owner: e.owner, invocation: e.invocationID}
+		invocation := e.invocationID
+		if detached {
+			invocation = ""
+		}
+		e.scheduled[id] = scheduledCall{function: function, owner: e.owner, invocation: invocation, detached: detached}
 		if e.setup {
 			e.startup = append(e.startup, id)
 		} else {

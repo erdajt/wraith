@@ -53,7 +53,7 @@ wraith.capabilities = {
   command_metadata = true, command_execution = true, command_replay = true, command_aliases = true,
   live_registration = true, custom_events = true, plugin_lifecycle = true, plugins_unload_many = true,
   plugins_state = true, plugins_identity = true, ready_replay = true,
-  scheduling = true, json = true, json_encode_limits = true, filesystem = true, http = true,
+  scheduling = true, detached_scheduling = true, json = true, json_encode_limits = true, filesystem = true, http = true,
   timers = true, managed_resources = true, process = true,
   buffers = true, windows = true, regions = true, dialogs = true,
   buffer_keymaps = true, hooks = true, providers = true, model_tools = true,
@@ -74,9 +74,13 @@ function wraith.notify(message) end
 ---@param argument? string
 function wraith.action(name, argument) end
 
+---@class Wraith.ScheduleOptions
+---@field detached? boolean do not inherit the creating invocation after host acceptance
+
 -- runs once after the current host batch, with fresh context; 128 pending, 64 at setup.
 ---@param callback fun(ctx: Wraith.Context)
-function wraith.schedule(callback) end
+---@param options? Wraith.ScheduleOptions plain table; omitted or false detached retains invocation inheritance
+function wraith.schedule(callback, options) end
 
 ---@class Wraith.KeymapAPI
 wraith.keymap = wraith.keymap or {}
