@@ -105,3 +105,22 @@ func (m *invocationManager) commitCompletionLocked(effect InvocationEffect, reco
 	}
 	return children, changed, err
 }
+
+// invalidateCompletions marks accepted mismatches without canceling children under registry locks.
+func (m *invocationManager) invalidateCompletions(manifest Manifest, held map[string]bool) []string {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var stale []string
+	for id, record := range m.records {
+		if record.completion == nil {
+			continue
+		}
+		if !record.completion.matchesCommand(manifest) {
+			record.completionInvalidated = true
+		}
+		if record.completionInvalidated && record.terminal == nil && !held[id] {
+			stale = append(stale, id)
+		}
+	}
+	return stale
+}

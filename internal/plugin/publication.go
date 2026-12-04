@@ -171,9 +171,24 @@ func (r *Runtime) publish(e *engine, revision uint64) bool {
 		e.surfaceReleased = nil
 		e.acceptDeferred()
 		e.acceptExtensions()
+
+		held := map[string]bool{}
+		for _, call := range e.scheduled {
+			if call.deferred.phase == deferredHeld || call.deferred.phase == deferredQueued {
+				held[call.deferred.start.ID] = true
+			}
+		}
+
+		accepted := cloneManifest(e.manifest)
 		r.mu.Lock()
-		r.manifest, r.revision = cloneManifest(e.manifest), revision
+		stale := r.invocations.invalidateCompletions(accepted, held)
+		r.manifest, r.revision = accepted, revision
 		r.mu.Unlock()
+
+		for _, id := range stale {
+			_ = r.invocations.finish(id, nil, errCompletionStale)
+		}
+
 		hooks := e.disposing
 		e.disposing = nil
 		close(decision.done)
