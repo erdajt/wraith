@@ -40,6 +40,10 @@ func (m *invocationManager) finish(id string, data json.RawMessage, err error) e
 	default:
 	}
 	m.mu.Unlock()
+	select {
+	case m.settled <- struct{}{}:
+	default:
+	}
 	m.cancelChildren(children)
 	return canceled
 }

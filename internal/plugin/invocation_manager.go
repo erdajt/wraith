@@ -12,7 +12,7 @@ import (
 
 // newInvocationManager separates host waits from the Lua actor and managed worker budget.
 func newInvocationManager(prefix string, cancelChildren func([]string)) *invocationManager {
-	m := &invocationManager{prefix: prefix, records: map[string]*invocationRecord{}, starts: make(chan InvocationStart), startWake: make(chan struct{}, 1), stopped: make(chan struct{}), cancelChildren: cancelChildren}
+	m := &invocationManager{prefix: prefix, records: map[string]*invocationRecord{}, starts: make(chan InvocationStart), startWake: make(chan struct{}, 1), settled: make(chan struct{}, 1), stopped: make(chan struct{}), cancelChildren: cancelChildren}
 	return m
 }
 
@@ -103,6 +103,10 @@ func (m *invocationManager) discard(id string) {
 	default:
 	}
 	m.mu.Unlock()
+	select {
+	case m.settled <- struct{}{}:
+	default:
+	}
 	m.cancelChildren(children)
 }
 
@@ -124,6 +128,10 @@ func (m *invocationManager) close() {
 		ids = append(ids, id)
 	}
 	m.mu.Unlock()
+	select {
+	case m.settled <- struct{}{}:
+	default:
+	}
 	for _, id := range ids {
 		m.discard(id)
 	}

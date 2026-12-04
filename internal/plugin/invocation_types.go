@@ -80,6 +80,7 @@ type invocationManager struct {
 	starts         chan InvocationStart
 	startQueue     []InvocationStart
 	startWake      chan struct{}
+	settled        chan struct{}
 	stopped        chan struct{}
 	cancelChildren func([]string)
 }

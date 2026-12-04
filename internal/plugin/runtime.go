@@ -329,6 +329,8 @@ func (r *Runtime) serve(directory string, c config.Config, actions []string, opt
 		select {
 		case <-r.ctx.Done():
 			return
+		case <-r.invocations.settled:
+			r.discardScheduled(e)
 		case call := <-r.hooks:
 			result, err := e.transform(call.context, call.input)
 			call.reply <- hookReply{result: result, err: err}
