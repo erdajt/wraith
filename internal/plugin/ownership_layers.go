@@ -11,6 +11,7 @@ import (
 type ownedCommand struct {
 	owner   string
 	command Command
+	order   uint64
 	deleted bool
 }
 
@@ -67,7 +68,7 @@ func bindingIdentity(binding keymap.Binding) (string, error) {
 func (e *engine) setOwnedCommand(command Command) {
 	command.Aliases = slices.Clone(command.Aliases)
 	layers := slices.DeleteFunc(e.commandLayers[command.Name], func(layer ownedCommand) bool { return layer.owner == e.owner })
-	e.commandLayers[command.Name] = append(layers, ownedCommand{owner: e.owner, command: command})
+	e.commandLayers[command.Name] = append(layers, ownedCommand{owner: e.owner, command: command, order: e.serial})
 	e.refreshOwnedCommand(command.Name)
 }
 
@@ -82,9 +83,7 @@ func (e *engine) refreshOwnedCommand(name string) {
 		if index >= 0 {
 			e.manifest.Commands = slices.Delete(e.manifest.Commands, index, index+1)
 		}
-		if !e.builtins["command."+name] {
-			delete(e.actions, "command."+name)
-		}
+		e.rebuildCommandCatalog()
 		return
 	}
 	command := layers[len(layers)-1].command
@@ -94,7 +93,7 @@ func (e *engine) refreshOwnedCommand(name string) {
 	} else {
 		e.manifest.Commands = append(e.manifest.Commands, command)
 	}
-	e.actions["command."+name] = true
+	e.rebuildCommandCatalog()
 }
 
 // setOwnedBinding replaces this owner's mapping and exposes it above earlier owners.

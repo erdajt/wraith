@@ -45,6 +45,7 @@ func load(parent context.Context, directory string, c config.Config, actions []s
 		e.actions[name] = true
 		e.builtins[name] = true
 	}
+	e.rebuildCommandCatalog()
 	ok := false
 	defer func() {
 		if !ok {
