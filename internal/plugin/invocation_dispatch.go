@@ -39,6 +39,23 @@ func (r *Runtime) InvocationStarts() <-chan InvocationStart { return r.invocatio
 // InvocationValid rejects effects after completion, cancellation or owner retirement.
 func (r *Runtime) InvocationValid(id string) bool { return r.invocations.valid(id) }
 
+// CompletionValid preserves current terminal diagnostics without granting execution authority.
+func (r *Runtime) CompletionValid(id string, expected CommandCompletion) bool {
+	if expected.Validate() != nil {
+		return false
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.ctx.Err() != nil || !expected.matchesCommand(r.manifest) || !r.surfaces.OwnerValid(expected.Binding.Owner, expected.Binding.Lease) {
+		return false
+	}
+	r.invocations.mu.Lock()
+	defer r.invocations.mu.Unlock()
+	record := r.invocations.records[id]
+	return !r.invocations.closed && record != nil && record.completion != nil && !record.completionInvalidated &&
+		*record.completion == expected && (record.terminal != nil || record.context.Err() == nil)
+}
+
 // SubmitInvocation claims a start once and supplies the current host workspace state.
 func (r *Runtime) SubmitInvocation(start InvocationStart, snapshot any, c config.Config) (<-chan Result, error) {
 	if start.Delivery == InvocationCleanup {

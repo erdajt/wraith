@@ -2,10 +2,13 @@ package plugin
 
 import (
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"strings"
 	"unicode/utf8"
 )
+
+var errCompletionStale = errors.New("command completion is stale or unavailable")
 
 // CompletionInput freezes native input ownership without exposing authority tokens to Lua.
 type CompletionInput struct {
@@ -58,4 +61,47 @@ func (c CommandCompletion) Validate() error {
 func (c CommandCompletion) matchesCommand(manifest Manifest) bool {
 	entry, bang, err := manifest.ResolveCommand(c.Query.TypedName)
 	return err == nil && c.Binding == entry.Binding && c.Callback != "" && c.Callback == entry.Complete && c.Query.Bang == bang
+}
+
+// commitCompletionLocked validates and settles a completion under one manager lock.
+func (m *invocationManager) commitCompletionLocked(effect InvocationEffect, record *invocationRecord) ([]string, bool, error) {
+	if m.closed || record.terminal != nil {
+		return nil, false, errors.New("invocation is already completed or released")
+	}
+	var data json.RawMessage
+	var cause, rejection error
+	if record.completionInvalidated {
+		rejection = errCompletionStale
+	} else {
+		switch effect.Kind {
+		case "finish":
+			var items []CompletionItem
+			items, rejection = DecodeCompletionItems(record.completion.Query, effect.Data)
+			if rejection == nil {
+				data, rejection = EncodeCompletionItems(record.completion.Query, items)
+			}
+		case "fail":
+			_, rejection = invocationPayload(effect.Data)
+			if rejection == nil {
+				if effect.Error == "" || len(effect.Error) > 4096 {
+					rejection = errors.New("invocation failure requires a message within 4096 bytes")
+				} else {
+					cause = errors.New(effect.Error)
+				}
+			}
+		case "emit":
+			rejection = errors.New("command completion cannot emit streaming replies")
+		default:
+			rejection = errors.New("unknown invocation reply kind")
+		}
+	}
+	if rejection != nil {
+		data, cause = nil, rejection
+	}
+
+	children, changed, err := m.finishLocked(effect.ID, record, data, cause)
+	if err == nil && rejection != nil {
+		err = rejection
+	}
+	return children, changed, err
 }

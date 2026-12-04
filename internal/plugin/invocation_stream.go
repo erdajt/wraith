@@ -11,10 +11,22 @@ import (
 // finish retains one terminal result and cancels every managed child.
 func (m *invocationManager) finish(id string, data json.RawMessage, err error) error {
 	m.mu.Lock()
-	record := m.records[id]
+	children, changed, result := m.finishLocked(id, m.records[id], data, err)
+	m.mu.Unlock()
+	if changed {
+		select {
+		case m.settled <- struct{}{}:
+		default:
+		}
+		m.cancelChildren(children)
+	}
+	return result
+}
+
+// finishLocked commits a terminal result while its caller owns the manager lock.
+func (m *invocationManager) finishLocked(id string, record *invocationRecord, data json.RawMessage, err error) ([]string, bool, error) {
 	if record == nil || record.terminal != nil {
-		m.mu.Unlock()
-		return errors.New("invocation is already completed or released")
+		return nil, false, errors.New("invocation is already completed or released")
 	}
 	var canceled error
 	if err == nil && record.context.Err() != nil {
@@ -51,17 +63,26 @@ func (m *invocationManager) finish(id string, data json.RawMessage, err error) e
 	case record.wake <- struct{}{}:
 	default:
 	}
-	m.mu.Unlock()
-	select {
-	case m.settled <- struct{}{}:
-	default:
-	}
-	m.cancelChildren(children)
-	return canceled
+	return children, true, canceled
 }
 
 // commit publishes ordered callback replies without blocking the VM on a slow consumer.
 func (m *invocationManager) commit(effect InvocationEffect) error {
+	m.mu.Lock()
+	if record := m.records[effect.ID]; record != nil && record.completion != nil {
+		children, changed, err := m.commitCompletionLocked(effect, record)
+		m.mu.Unlock()
+		if changed {
+			select {
+			case m.settled <- struct{}{}:
+			default:
+			}
+			m.cancelChildren(children)
+		}
+		return err
+	}
+	m.mu.Unlock()
+
 	data, err := invocationPayload(effect.Data)
 	if err != nil {
 		_ = m.finish(effect.ID, nil, err)

@@ -92,6 +92,8 @@ type invocationRecord struct {
 	consumed   bool
 	started    bool
 	children   map[string]bool
+
+	completionInvalidated bool
 }
 
 type invocationManager struct {
