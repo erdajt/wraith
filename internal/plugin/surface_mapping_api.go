@@ -64,8 +64,8 @@ func (e *engine) installBufferMappings(api *lua.LTable) {
 			}
 			mutation.TargetOwner = e.callbackOwners[binding.Action]
 			if name, ok := strings.CutPrefix(binding.Action, "command."); ok {
-				if layers := e.commandLayers[name]; len(layers) > 0 {
-					mutation.TargetOwner = layers[len(layers)-1].owner
+				if entry, found := e.manifest.LookupCommand(name); found {
+					mutation.TargetOwner = entry.Binding.Owner
 				}
 			}
 			if mutation.TargetOwner != "" {

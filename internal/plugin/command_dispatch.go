@@ -38,7 +38,7 @@ func (c Command) Binding() CommandBinding {
 
 // Validate rejects malformed command metadata without exposing argument contents.
 func (c CommandCall) Validate() error {
-	if !commandName.MatchString(c.Binding.Name) || len(c.Binding.Name) > 80 {
+	if len(c.Binding.Name) > 80 || !commandName.MatchString(c.Binding.Name) && !(c.Binding.Kind == "native" && c.Binding.Name == "?") {
 		return errors.New("invalid command name")
 	}
 	if c.Binding.Kind == "plugin" || c.Origin == "replay" {
@@ -50,17 +50,20 @@ func (c CommandCall) Validate() error {
 	}
 	switch c.Binding.Kind {
 	case "plugin":
+		if len(c.Binding.LookupName) > 80 || !commandAlias.MatchString(c.Binding.LookupName) {
+			return errors.New("invalid command lookup name")
+		}
 		if c.Binding.Callback == "" || c.Binding.Owner == "" || c.Binding.Lease == "" {
 			return errors.New("incomplete command binding")
 		}
 	case "native":
-		if c.Binding.Callback != "" || c.Binding.Owner != "" || c.Binding.Lease != "" || c.Bang {
+		if c.Binding.LookupName != c.Binding.Name || c.Binding.Callback != "" || c.Binding.Owner != "" || c.Binding.Lease != "" || c.Bang {
 			return errors.New("invalid native command binding")
 		}
 	default:
 		return errors.New("invalid command binding kind")
 	}
-	if c.Bang && strings.HasSuffix(c.Binding.Name, "!") {
+	if c.Bang && (strings.HasSuffix(c.Binding.Name, "!") || strings.HasSuffix(c.Binding.LookupName, "!")) {
 		return errors.New("literal bang commands cannot also enable bang")
 	}
 	if !slices.Contains([]string{"colon", "slash", "action"}, c.SourceOrigin) {
@@ -69,7 +72,7 @@ func (c CommandCall) Validate() error {
 	if c.Origin != "replay" && (c.Origin != c.SourceOrigin || c.Input != nil) {
 		return errors.New("invalid command origin or input constraints")
 	}
-	if c.TypedName != c.Binding.Name && !(c.Bang && c.SourceOrigin != "action" && c.TypedName == c.Binding.Name+"!") {
+	if c.TypedName != c.Binding.LookupName && !(c.Bang && c.SourceOrigin != "action" && c.TypedName == c.Binding.LookupName+"!") {
 		return errors.New("invalid typed command name")
 	}
 	if c.Origin != "replay" {
@@ -112,10 +115,9 @@ func (r *Runtime) SubmitCommand(call CommandCall, snapshot any, c config.Config,
 }
 
 // matchesCommand checks visibility as well as the destination's supported bang behavior.
-func (c CommandCall) matchesCommand(commands []Command) bool {
-	return slices.ContainsFunc(commands, func(command Command) bool {
-		return c.Binding == command.Binding() && (!c.Bang || command.Bang)
-	})
+func (c CommandCall) matchesCommand(manifest Manifest) bool {
+	entry, found := manifest.LookupCommand(c.Binding.LookupName)
+	return found && c.Binding == entry.Binding && (!c.Bang || entry.Bang)
 }
 
 // matchesInput compares replay constraints with detached host workspace state.

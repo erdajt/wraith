@@ -254,7 +254,7 @@ func (r *Runtime) submit(callback, event string, snapshot any, c config.Config, 
 	if err := r.ctx.Err(); err != nil {
 		return nil, err
 	}
-	if call := options.command; call != nil && (!call.matchesCommand(r.manifest.Commands) || !r.surfaces.OwnerValid(call.Binding.Owner, call.Binding.Lease)) {
+	if call := options.command; call != nil && (!call.matchesCommand(r.manifest) || !r.surfaces.OwnerValid(call.Binding.Owner, call.Binding.Lease)) {
 		return nil, errors.New("command definition is stale or unavailable")
 	}
 	reply := &completion{channel: make(chan Result, 1)}
@@ -437,7 +437,7 @@ func (e *engine) invoke(parent context.Context, req request) (result Result) {
 			result.Err = errors.Join(result.Err, e.disposeRegistry(disposal))
 		}
 	}()
-	if call := req.command; call != nil && (!call.matchesCommand(e.manifest.Commands) || !e.surfaces.OwnerValid(call.Binding.Owner, call.Binding.Lease)) {
+	if call := req.command; call != nil && (!call.matchesCommand(e.manifest) || !e.surfaces.OwnerValid(call.Binding.Owner, call.Binding.Lease)) {
 		return Result{Err: errors.New("command definition changed before callback dispatch")}
 	}
 	e.L.SetContext(parent)
