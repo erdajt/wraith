@@ -58,6 +58,10 @@ jobs:
         env:
           GOMAXPROCS: '2'
         run: go test ./internal/commandline -run '^$' -fuzz '^FuzzParseCommandArguments$' -fuzztime=15s -parallel=2
+      - name: fuzz command catalog resolution
+        env:
+          GOMAXPROCS: '2'
+        run: go test ./internal/plugin -run '^$' -fuzz '^FuzzCommandCatalogResolution$' -fuzztime=15s -parallel=2
       - name: fuzz lua json validation
         env:
           GOMAXPROCS: '2'
