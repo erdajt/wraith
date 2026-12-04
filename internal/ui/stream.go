@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+	"unicode"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/erdajt/wraith/internal/contextual"
@@ -24,8 +25,12 @@ func (a *App) submit() tea.Cmd {
 		return nil
 	}
 	if strings.HasPrefix(text, "/") {
+		line := strings.TrimLeftFunc(draft, unicode.IsSpace)
+		if _, valid := a.parseCommand(line); !valid {
+			return nil
+		}
 		a.Prompt = vim.New()
-		return a.runCommand(strings.TrimPrefix(text, "/"))
+		return a.runCommand(line)
 	}
 
 	if name, _, assignment := strings.Cut(text, "="); assignment && !strings.ContainsAny(strings.TrimSpace(name), " \t\n") {

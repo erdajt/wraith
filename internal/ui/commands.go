@@ -4,19 +4,44 @@ import (
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/erdajt/wraith/internal/commandline"
 )
+
+// parseCommand validates plugin arguments before their input or history changes.
+func (a *App) parseCommand(line string) (commandline.Command, bool) {
+	parsed := commandline.Parse(line)
+	if strings.HasPrefix(parsed.Name, "/") || strings.HasPrefix(parsed.Name, ":") {
+		a.notice = "unknown command · /help"
+		return parsed, false
+	}
+
+	for _, command := range a.pluginManifest.Commands {
+		if command.Name == parsed.Name {
+			if err := commandline.ValidateArgument(parsed.Argument); err != nil {
+				a.notice = err.Error()
+				return parsed, false
+			}
+			break
+		}
+	}
+	return parsed, true
+}
 
 // runCommand dispatches a slash command after applying busy and demo restrictions.
 func (a *App) runCommand(line string) tea.Cmd {
-	line = strings.TrimSpace(strings.TrimLeft(line, "/:"))
-	a.rememberInput("/" + line)
-	name, arg, _ := strings.Cut(line, " ")
-	arg = strings.TrimSpace(arg)
+	parsed, valid := a.parseCommand(line)
+	if !valid {
+		return nil
+	}
+	name, arg := parsed.Name, parsed.Argument
+	a.rememberInput(strings.TrimSpace("/" + name + " " + strings.TrimSpace(arg)))
 	for _, command := range a.pluginManifest.Commands {
 		if command.Name == name {
 			return a.runAction("command."+name, arg)
 		}
 	}
+
+	arg = strings.TrimSpace(arg)
 	switch name {
 	case "q", "q!", "qa", "qa!", "wq", "w", "w!":
 		return a.runAction("command."+name, arg)

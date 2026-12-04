@@ -96,6 +96,8 @@ end, "prepare a review prompt")
 
 `commands.create(name, callback, description)` registers a slash command and a `command.NAME` action. command names use lowercase letters, digits and hyphens, with optional dotted children. built-in names and namespaces are reserved unless an existing command is explicitly replaced with `{replace = true}`. a trailing `!` is accepted. `commands.delete(name)` hides a custom command and restores any builtin it replaced. command definitions and deletions belong to their configuration or plugin owner. custom commands appear in slash completion and `/help`. a virtual parent expands to its dotted children when selected.
 
+plugin commands receive the raw argument after the command-name separator in `ctx.argument`. internal and trailing whitespace, tabs, multiline text and literal quotes are preserved; arguments are not shell-parsed. native commands keep their existing whitespace trimming. plugin arguments must be valid UTF-8 and at most 8 kib. invalid arguments are rejected before clearing the slash prompt or colon command line. direct `wraith.action("command.NAME", argument)` calls use the same limit, so a command never receives a truncated argument.
+
 `commands.release(name)` and `keymap.release(mode, sequence)` remove only the calling owner's definition or deletion. surviving layers retain their order, including newer overrides. each returns true when it removed a layer and false when that owner had none. key sequences use the same canonical identity as `keymap.set`. failed callbacks and rejected publications restore released layers. use release for temporary overrides; delete/del intentionally hide other owners' definitions. check `wraith.capabilities.owned_registration_release` on older hosts. release is unavailable during teardown, module metadata resolution and pure hooks.
 
 `keymap.replay(sequence, ctx)` queues one complete chord against the accepted mappings, including buffer-local overrides. pass the original callback context after replacing or releasing a temporary mapping. the host installs accepted registrations before replay, then checks the original target, session and input mode. typing, moving the cursor, changing focus or replacing the runtime invalidates the request. the effect retains only those identity fields, not the conversation. check `wraith.capabilities.keymap_replay` on older hosts.
@@ -247,7 +249,8 @@ callback deadlines interrupt Lua instructions, not blocking native operations su
 | ordinary effects per callback or event dispatch | 64 |
 | deferred effects per callback or event dispatch | 128 |
 | pending scheduled callbacks / startup schedules | 128 / 64 |
-| argument or environment value | 64 kib |
+| generic action argument or environment value | 64 kib |
+| plugin command argument | 8 kib, valid UTF-8 |
 | `init.lua`, required source file or serialized snapshot | 1 mib |
 | retained callbacks / commands / loaded plugins | 512 / 128 / 128 |
 

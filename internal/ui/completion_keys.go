@@ -56,16 +56,20 @@ func (a *App) slashKey(k tea.KeyMsg) (tea.Cmd, bool) {
 			return nil, false
 		}
 
-		name, _, _ := strings.Cut(strings.TrimSpace(text), " ")
-		matches := a.pluginCommands(name)
-		if len(matches) == 0 || matches[0].Name != name {
+		line := "/" + text
+		parsed, valid := a.parseCommand(line)
+		if !valid {
+			return nil, true
+		}
+		matches := a.pluginCommands(parsed.Name)
+		if len(matches) == 0 || matches[0].Name != parsed.Name {
 			a.notice = "unknown command · edit the command name or press esc"
 			return nil, true
 		}
 		a.Prompt = vim.New()
 		a.completionQuery = ""
 		a.completionIndex = 0
-		return a.runCommand(text), true
+		return a.runCommand(line), true
 	}
 	return nil, false
 }

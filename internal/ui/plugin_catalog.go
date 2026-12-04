@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/erdajt/wraith/internal/commandline"
 	"github.com/erdajt/wraith/internal/plugin"
 )
 
@@ -38,7 +39,13 @@ func (a *App) pluginActions(m plugin.Manifest) map[string]action {
 		actions[id] = action{"lua callback", func(arg string) tea.Cmd { return a.callPlugin(id, "", arg) }}
 	}
 	for _, command := range m.Commands {
-		actions["command."+command.Name] = action{command.Description, func(arg string) tea.Cmd { return a.callPlugin(command.Callback, "", arg) }}
+		actions["command."+command.Name] = action{command.Description, func(arg string) tea.Cmd {
+			if err := commandline.ValidateArgument(arg); err != nil {
+				a.notice = err.Error()
+				return nil
+			}
+			return a.callPlugin(command.Callback, "", arg)
+		}}
 	}
 	return actions
 }

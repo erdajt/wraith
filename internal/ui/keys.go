@@ -56,13 +56,17 @@ func (a *App) keyDefault(k tea.KeyMsg) tea.Cmd {
 
 		if key == "enter" {
 			value := a.command
-			a.command = ""
 			if a.searchMode {
+				a.command = ""
 				a.search = value
 				a.searchMode = false
 				a.findNext(false)
 				return nil
 			}
+			if _, valid := a.parseCommand(value); !valid {
+				return nil
+			}
+			a.command = ""
 			a.commandMode = false
 			return a.runCommand(value)
 		}
