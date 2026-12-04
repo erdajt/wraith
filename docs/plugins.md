@@ -279,7 +279,10 @@ callback deadlines interrupt Lua instructions, not blocking native operations su
 | generic action argument or environment value | 64 kib |
 | plugin command argument | 8 kib, valid UTF-8 |
 | `init.lua`, required source file or serialized snapshot | 1 mib |
-| retained callbacks / commands / loaded plugins | 512 / 128 / 128 |
+| retained callbacks / loaded plugins | 512 / 128 |
+| retained canonical command names, including hidden definitions and deletions | 128 |
+
+command names keep their slot while any owner retains a definition or deletion. hiding a command does not free its slot because unloading that owner may restore an earlier definition. use `commands.release(name)` to remove your layer; the slot is freed when no layers remain. replacing a definition under the same name does not need another slot. name, collision and command-capacity checks run before allocating callbacks or command leases.
 
 queue overflow is reported. cancellation releases waiting callers immediately. a blocking native call can still delay worker shutdown and teardown. one worker owns the VM; rendering does not wait for Lua execution. initial and required source files must be regular files; direct trusted loaders are unrestricted. these limits protect lifecycle and message handling, but in-process Lua allocation is not a hard memory sandbox. install only local code you trust.
 

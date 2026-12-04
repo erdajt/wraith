@@ -3,7 +3,6 @@ package plugin
 import (
 	"regexp"
 	"slices"
-	"strings"
 
 	"github.com/erdajt/wraith/internal/keymap"
 	lua "github.com/yuin/gopher-lua"
@@ -141,21 +140,18 @@ func (e *engine) installRegistration(api *lua.LTable) {
 					}
 				})
 			}
-			if bang && strings.HasSuffix(name, "!") {
-				L.RaiseError("literal bang commands cannot also enable bang")
+			command := Command{Name: name, NeedsArgument: arguments, Bang: bang}
+			if err := e.validateCommandRegistration(command, replace); err != nil {
+				L.RaiseError("commands.create: %v", err)
 			}
 
-			existing := slices.ContainsFunc(e.manifest.Commands, func(command Command) bool { return command.Name == name })
-			parent, _, dotted := strings.Cut(name, ".")
-			reservedParent := dotted && e.builtins["command."+parent] && !slices.ContainsFunc(e.manifest.Commands, func(command Command) bool { return command.Name == parent })
-			if reservedParent && !(replace && e.builtins["command."+name]) || !commandName.MatchString(name) || len(name) > 80 || e.actions["command."+name] && !replace || !existing && len(e.manifest.Commands) >= 128 {
-				L.RaiseError("invalid, reserved or duplicate command: %s", name)
-			}
 			description := L.OptString(3, "lua command")
 			function := L.CheckFunction(2)
 			lease := e.surfaceLease()
 			callback := e.callback(L, function)
-			e.setOwnedCommand(Command{Name: name, Description: description, Callback: callback, Owner: e.owner, Lease: lease, NeedsArgument: arguments, Bang: bang})
+			command.Description, command.Callback = description, callback
+			command.Owner, command.Lease = e.owner, lease
+			e.setOwnedCommand(command)
 			return 0
 		},
 		"delete": func(L *lua.LState) int {
