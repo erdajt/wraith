@@ -1,0 +1,151 @@
+package ui
+
+import (
+	"fmt"
+	"strings"
+	"testing"
+
+	tea "github.com/charmbracelet/bubbletea"
+)
+
+// TestCommandInputMetadata binds raw input and origins across the real submission paths.
+func TestCommandInputMetadata(t *testing.T) {
+	for _, surface := range []string{"enter", "submit", "colon", "action"} {
+		for _, bang := range []bool{false, true} {
+			if surface == "action" && bang {
+				continue
+			}
+			t.Run(fmt.Sprintf("%s/bang=%t", surface, bang), func(t *testing.T) {
+				origin, typed := "slash", "probe"
+				if surface == "colon" || surface == "action" {
+					origin = surface
+				}
+				if bang {
+					typed += "!"
+				}
+				a := pluginFixture(t, fmt.Sprintf(`
+wraith.commands.create("probe", function(ctx)
+	assert(ctx.command.name == "probe")
+	assert(ctx.command.typed_name == %q)
+	assert(ctx.command.origin == %q)
+	assert(ctx.command.source_origin == %q)
+	assert(ctx.command.bang == %t)
+	wraith.prompt.set(ctx.argument)
+	wraith.notify("complete")
+end, "probe", { bang = true })
+`, typed, origin, origin, bang))
+				argument := "first  'unfinished\t雪  "
+				var cmd tea.Cmd
+				if surface == "action" {
+					cmd = a.runAction("command.probe", argument)
+				} else {
+					cmd = submitArgumentInput(a, surface, typed+"\t"+argument)
+				}
+				if cmd == nil {
+					t.Fatalf("command was not queued: %s", a.notice)
+				}
+				runScheduledProgram(t, a, cmd)
+				if a.notice != "complete" || a.Prompt.String() != argument {
+					t.Fatalf("metadata or argument changed: %s", a.notice)
+				}
+				wantHistory := 1
+				if surface == "action" {
+					wantHistory = 0
+				}
+				if len(a.inputHistory) != wantHistory {
+					t.Fatalf("command history contains %d entries, want %d", len(a.inputHistory), wantHistory)
+				}
+			})
+		}
+	}
+}
+
+// TestCommandBangCompletionExecutesOnlyOnEnter keeps optional punctuation out of action names.
+func TestCommandBangCompletionExecutesOnlyOnEnter(t *testing.T) {
+	a := pluginFixture(t, `
+wraith.commands.create("probe", function(ctx)
+	assert(ctx.command.bang and ctx.command.typed_name == "probe!")
+	wraith.notify("complete")
+end, "probe", { bang = true })
+`)
+	a.Prompt.Set("/probe!")
+	if cmd := a.key(tea.KeyMsg{Type: tea.KeyTab}); cmd != nil || a.Prompt.String() != "/probe! " {
+		t.Fatal("tab executed a command or lost the suffix")
+	}
+	if _, exists := a.actions["command.probe!"]; exists {
+		t.Fatal("bang completion registered a synthetic action")
+	}
+	a.Prompt.Set("/probe!")
+	cmd := a.key(tea.KeyMsg{Type: tea.KeyEnter})
+	if cmd == nil {
+		t.Fatalf("exact bang completion was rejected: %s", a.notice)
+	}
+	runScheduledProgram(t, a, cmd)
+	if a.notice != "complete" {
+		t.Fatalf("bang completion did not reach its command: %s", a.notice)
+	}
+	if cmd := a.runAction("command.probe!", ""); cmd != nil || !strings.HasPrefix(a.notice, "unknown action") {
+		t.Fatal("direct action silently resolved optional bang")
+	}
+}
+
+// TestRejectedBangPreservesDraft keeps unsupported and doubled suffixes out of history.
+func TestRejectedBangPreservesDraft(t *testing.T) {
+	for _, surface := range []string{"enter", "submit", "colon"} {
+		for _, line := range []string{"probe!", "probe! private", "enabled!!", "enabled!! private", "literal!! private", "theme! nord", "q!!"} {
+			t.Run(surface+"/"+line, func(t *testing.T) {
+				a := pluginFixture(t, `
+wraith.commands.create("probe", function()
+	error("must not execute")
+end)
+wraith.commands.create("literal!", function()
+	error("must not execute")
+end)
+wraith.commands.create("enabled", function()
+	error("must not execute")
+end, "enabled", { bang = true })
+`)
+				if cmd := submitArgumentInput(a, surface, line); cmd != nil {
+					t.Fatal("unsupported bang reached dispatch")
+				}
+				if a.notice != "command does not accept bang" || len(a.inputHistory) != 0 {
+					t.Fatalf("invalid bang was not rejected privately: %s", a.notice)
+				}
+				if surface == "colon" {
+					if !a.commandMode || a.command != line {
+						t.Fatal("rejected colon input was cleared")
+					}
+				} else if a.Prompt.String() != "/"+line {
+					t.Fatal("rejected prompt input was cleared")
+				}
+			})
+		}
+	}
+}
+
+// TestCommandLiteralAndNativeBangPrecedence keeps exact definitions ahead of fallback.
+func TestCommandLiteralAndNativeBangPrecedence(t *testing.T) {
+	a := pluginFixture(t, `
+wraith.commands.create("probe", function()
+	error("must not execute")
+end, "probe", { bang = true })
+wraith.commands.create("probe!", function(ctx)
+	assert(ctx.command.name == "probe!" and not ctx.command.bang)
+	wraith.notify("complete")
+end)
+wraith.commands.create("q", function()
+	error("must not override native q!")
+end, "q", { replace = true, bang = true })
+`)
+	runScheduledProgram(t, a, submitArgumentInput(a, "enter", "probe!"))
+	if a.notice != "complete" {
+		t.Fatalf("literal definition lost precedence: %s", a.notice)
+	}
+	cmd := submitArgumentInput(a, "colon", "q!")
+	if cmd == nil {
+		t.Fatalf("native force quit was not dispatched: %s", a.notice)
+	}
+	if _, ok := cmd().(tea.QuitMsg); !ok {
+		t.Fatal("native force quit reached a plugin instead")
+	}
+}

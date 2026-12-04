@@ -82,3 +82,32 @@ end)
 		}
 	}
 }
+
+// TestBangProviderSettingsStayOutOfHistory excludes optional and literal bang overrides.
+func TestBangProviderSettingsStayOutOfHistory(t *testing.T) {
+	for _, surface := range []string{"enter", "submit", "colon"} {
+		for _, declaration := range []string{
+			`"set", { replace = true, bang = true }`,
+			`"set!", {}`,
+		} {
+			t.Run(surface+"/"+declaration, func(t *testing.T) {
+				a := pluginFixture(t, `
+local name, options = `+declaration+`
+wraith.commands.create(name, function(ctx)
+	assert(ctx.argument == "providers.openai.api_key fixture-secret")
+	wraith.notify("complete")
+end, "private settings", options)
+`)
+				cmd := submitArgumentInput(a, surface, "set!\tproviders.openai.api_key fixture-secret")
+				if cmd == nil {
+					t.Fatalf("private command was not dispatched: %s", a.notice)
+				}
+				runScheduledProgram(t, a, cmd)
+				inputs, err := a.Store.Inputs(a.Directory)
+				if err != nil || len(inputs) != 0 || len(a.inputHistory) != 0 {
+					t.Fatalf("private bang command entered history: %v", err)
+				}
+			})
+		}
+	}
+}
