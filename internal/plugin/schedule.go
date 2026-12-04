@@ -111,13 +111,22 @@ func (e *engine) installSchedule(api *lua.LTable) {
 // DiscardScheduled releases abandoned action-chain work before the next VM callback.
 func (r *Runtime) DiscardScheduled(ids []string) {
 	r.mu.Lock()
-	defer r.mu.Unlock()
 	if r.ctx.Err() != nil {
+		r.mu.Unlock()
 		return
 	}
+	recorded := false
 	for _, id := range ids {
 		if strings.HasPrefix(id, "lua.schedule.") && len(id) <= 64 {
 			r.discarded[id] = true
+			recorded = true
+		}
+	}
+	r.mu.Unlock()
+	if recorded {
+		select {
+		case r.invocations.settled <- struct{}{}:
+		default:
 		}
 	}
 }

@@ -40,6 +40,15 @@ func (r *Runtime) InvocationValid(id string) bool { return r.invocations.valid(i
 
 // SubmitInvocation claims a start once and supplies the current host workspace state.
 func (r *Runtime) SubmitInvocation(start InvocationStart, snapshot any, c config.Config) (<-chan Result, error) {
+	if start.Delivery == InvocationCleanup {
+		if !r.invocations.validCleanupID(start.ID) {
+			return nil, errors.New("invalid cleanup notice")
+		}
+		return r.submit("", "", snapshot, c, dispatchOptions{cleanup: start.ID})
+	}
+	if start.Delivery != InvocationCallback {
+		return nil, errors.New("invalid invocation delivery")
+	}
 	claimed, err := r.invocations.claim(start.ID)
 	if err != nil {
 		return nil, err
@@ -53,6 +62,25 @@ func (r *Runtime) SubmitInvocation(start InvocationStart, snapshot any, c config
 		r.invocations.mu.Unlock()
 	}
 	return reply, err
+}
+
+// DiscardInvocationCleanup releases an issued obligation through the actor without a result waiter.
+func (r *Runtime) DiscardInvocationCleanup(start InvocationStart) error {
+	if start.Delivery != InvocationCleanup || !r.invocations.validCleanupID(start.ID) {
+		return errors.New("invalid cleanup notice")
+	}
+
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if err := r.ctx.Err(); err != nil {
+		return err
+	}
+	select {
+	case r.queue <- request{cleanupDiscard: start.ID}:
+		return nil
+	default:
+		return ErrQueueFull
+	}
 }
 
 // CommitInvocation delivers an ordered reply after preceding host effects succeed.

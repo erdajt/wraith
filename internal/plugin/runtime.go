@@ -69,6 +69,8 @@ type request struct {
 	invocationID    string
 	listeners       []string
 	command         *CommandCall
+	cleanup         string
+	cleanupDiscard  string
 }
 
 type dispatchOptions struct {
@@ -77,6 +79,7 @@ type dispatchOptions struct {
 	invocationID string
 	listeners    []string
 	command      *CommandCall
+	cleanup      string
 }
 
 type completion struct {
@@ -254,7 +257,7 @@ func (r *Runtime) submit(callback, event string, snapshot any, c config.Config, 
 	req := request{
 		callback: callback, event: event, data: data, config: copy, reply: reply,
 		revision: r.revision, resource: options.resource, invocation: options.invocation,
-		invocationID: options.invocationID, command: options.command,
+		invocationID: options.invocationID, command: options.command, cleanup: options.cleanup,
 	}
 	if options.listeners != nil {
 		req.listeners = append([]string{}, options.listeners...)
@@ -332,6 +335,7 @@ func (r *Runtime) serve(directory string, c config.Config, actions []string, opt
 			return
 		case <-r.invocations.settled:
 			r.discardScheduled(e)
+			e.maintainDeferred()
 		case call := <-r.hooks:
 			result, err := e.transform(call.context, call.input)
 			call.reply <- hookReply{result: result, err: err}
@@ -342,6 +346,11 @@ func (r *Runtime) serve(directory string, c config.Config, actions []string, opt
 			close(r.startupConsumed)
 		case req := <-r.queue:
 			r.discardScheduled(e)
+			e.maintainDeferred()
+			if req.cleanupDiscard != "" {
+				e.discardCleanup(req.cleanupDiscard)
+				continue
+			}
 			r.mu.Lock()
 			if r.startupInstalled {
 				e.manifest.Surface = nil
@@ -353,8 +362,8 @@ func (r *Runtime) serve(directory string, c config.Config, actions []string, opt
 				delete(r.pending, req.event)
 			}
 			scheduled := strings.HasPrefix(req.callback, "lua.schedule.")
-			stale := req.event == "" && req.resource == nil && req.invocation == nil && req.invocationID == "" && !scheduled && req.revision != r.revision
-			if req.event != "" || scheduled || req.resource != nil || req.invocation != nil || req.invocationID != "" {
+			stale := req.event == "" && req.resource == nil && req.invocation == nil && req.invocationID == "" && !scheduled && req.cleanup == "" && req.revision != r.revision
+			if req.event != "" || scheduled || req.resource != nil || req.invocation != nil || req.invocationID != "" || req.cleanup != "" {
 				req.config.Keymaps = slices.Clone(r.manifest.Config.Keymaps)
 			}
 			r.mu.Unlock()
@@ -380,6 +389,7 @@ func (r *Runtime) serve(directory string, c config.Config, actions []string, opt
 				return
 			}
 			r.discardScheduled(e)
+			e.maintainDeferred()
 		}
 	}
 }
@@ -395,7 +405,23 @@ func (e *engine) invoke(parent context.Context, req request) (result Result) {
 	e.pruneResources()
 	var deferred scheduledCall
 	start := req.invocation
-	if strings.HasPrefix(req.callback, "lua.schedule.") {
+	if req.cleanup != "" {
+		e.invocationID = ""
+		if req.callback != "" || req.event != "" || req.resource != nil || req.command != nil || req.invocation != nil {
+			return Result{}
+		}
+		deferred = e.scheduled[req.cleanup]
+		if deferred.deferred.phase != deferredCleanup {
+			return Result{}
+		}
+		e.invocations.mu.Lock()
+		closed := e.invocations.closed
+		e.invocations.mu.Unlock()
+		e.discardCleanup(req.cleanup)
+		if closed || !e.surfaces.OwnerValid(deferred.owner, deferred.deferred.lease) {
+			return Result{}
+		}
+	} else if strings.HasPrefix(req.callback, "lua.schedule.") {
 		var exists bool
 		deferred, exists = e.scheduled[req.callback]
 		if !exists {
@@ -475,7 +501,7 @@ func (e *engine) invoke(parent context.Context, req request) (result Result) {
 	}
 	if state, ok := e.snapshot.(map[string]any); ok {
 		delete(state, "command")
-		if deferred.detached {
+		if deferred.detached || req.cleanup != "" {
 			delete(state, "invocation")
 		}
 	}
@@ -505,14 +531,20 @@ func (e *engine) invoke(parent context.Context, req request) (result Result) {
 		defer cancel()
 		e.L.SetContext(ctx)
 		e.owner = owner
-		argument, err := e.callbackContext(req.resource)
-		if err == nil {
-			argument, err = e.invocationContext(argument, start)
+		var argument lua.LValue
+		if req.cleanup != "" {
+			argument = lua.LString(deferred.deferred.reason)
+		} else {
+			var err error
+			argument, err = e.callbackContext(req.resource)
+			if err == nil {
+				argument, err = e.invocationContext(argument, start)
+			}
+			if err != nil {
+				return Result{Err: err}
+			}
+			argument = e.commandContext(argument, req.command)
 		}
-		if err != nil {
-			return Result{Err: err}
-		}
-		argument = e.commandContext(argument, req.command)
 		if err := e.L.CallByParam(lua.P{Fn: fn, NRet: 0, Protect: true}, argument); err != nil {
 			return Result{Err: err}
 		}
