@@ -26,8 +26,10 @@ func publishDeferredResult(t *testing.T, e *engine, r *Runtime, accepted bool, p
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
 	defer cancel()
+	r.mu.Lock()
 	previous := r.ctx
 	r.ctx = ctx
+	r.mu.Unlock()
 	r.nextRevision++
 	r.pendingRevision = r.nextRevision
 	revision := r.nextRevision
@@ -44,7 +46,9 @@ func publishDeferredResult(t *testing.T, e *engine, r *Runtime, accepted bool, p
 				return
 			}
 		}
+		r.mu.Lock()
 		r.ctx = previous
+		r.mu.Unlock()
 	}()
 	if pending != nil {
 		pending()
