@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -19,12 +20,17 @@ func TestTUIHelperProcess(t *testing.T) {
 		t.Skip("subprocess entry point")
 	}
 
-	err := run([]string{"--config-dir", root + "/config", "--data-dir", root + "/data", "--cache-dir", root + "/cache"}, os.Stdout)
+	args := []string{"--config-dir", root + "/config", "--data-dir", root + "/data", "--cache-dir", root + "/cache"}
+	if index := slices.Index(os.Args, "--"); index >= 0 {
+		args = append(args, os.Args[index+1:]...)
+	}
+	err := run(args, os.Stdout)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
 
+	fmt.Fprintln(os.Stdout, "wraith-test-complete")
 	os.Exit(0)
 }
 
