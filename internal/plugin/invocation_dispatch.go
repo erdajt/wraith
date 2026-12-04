@@ -42,7 +42,7 @@ func (r *Runtime) SubmitInvocation(start InvocationStart, snapshot any, c config
 	if err != nil {
 		return nil, err
 	}
-	reply, err := r.submit(claimed.Binding.Callback, "", snapshot, c, nil, &claimed, claimed.ID)
+	reply, err := r.submit(claimed.Binding.Callback, "", snapshot, c, dispatchOptions{invocation: &claimed, invocationID: claimed.ID})
 	if err != nil {
 		r.invocations.mu.Lock()
 		if record := r.invocations.records[start.ID]; record != nil {
@@ -111,7 +111,7 @@ func (r *Runtime) SubmitWithinInvocation(id, callback, event string, snapshot an
 	if !r.InvocationValid(id) {
 		return nil, errors.New("invocation is no longer active")
 	}
-	return r.submit(callback, event, snapshot, c, nil, nil, id)
+	return r.submit(callback, event, snapshot, c, dispatchOptions{invocationID: id})
 }
 
 // context provides a cancellation source without exposing mutable invocation records.

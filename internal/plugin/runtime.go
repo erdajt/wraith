@@ -67,6 +67,13 @@ type request struct {
 	listeners       []string
 }
 
+type dispatchOptions struct {
+	resource     *ResourceEvent
+	invocation   *InvocationStart
+	invocationID string
+	listeners    []string
+}
+
 type completion struct {
 	channel chan Result
 	once    sync.Once
@@ -220,11 +227,11 @@ func (r *Runtime) Manifest() Manifest {
 
 // Submit queues a callback or coalesced event without blocking the ui or retaining mutable state.
 func (r *Runtime) Submit(callback, event string, snapshot any, c config.Config) (<-chan Result, error) {
-	return r.submit(callback, event, snapshot, c, nil, nil, "")
+	return r.submit(callback, event, snapshot, c, dispatchOptions{})
 }
 
 // submit queues detached state while preserving an optional managed resource identity.
-func (r *Runtime) submit(callback, event string, snapshot any, c config.Config, resource *ResourceEvent, invocation *InvocationStart, invocationID string, listeners ...[]string) (<-chan Result, error) {
+func (r *Runtime) submit(callback, event string, snapshot any, c config.Config, options dispatchOptions) (<-chan Result, error) {
 	data, err := json.Marshal(snapshot)
 	if err != nil || len(data) > 1<<20 {
 		return nil, errors.New("plugin snapshot exceeds value limits")
@@ -243,11 +250,11 @@ func (r *Runtime) submit(callback, event string, snapshot any, c config.Config, 
 		return nil, err
 	}
 	reply := &completion{channel: make(chan Result, 1)}
-	req := request{callback: callback, event: event, data: data, config: copy, reply: reply, revision: r.revision, resource: resource, invocation: invocation, invocationID: invocationID}
-	if len(listeners) > 0 {
-		req.listeners = append([]string{}, listeners[0]...)
+	req := request{callback: callback, event: event, data: data, config: copy, reply: reply, revision: r.revision, resource: options.resource, invocation: options.invocation, invocationID: options.invocationID}
+	if options.listeners != nil {
+		req.listeners = append([]string{}, options.listeners...)
 	}
-	if previous, ok := r.pending[event]; req.listeners == nil && (event == "window_changed" || event == "session_changed" || event == "buffer_changed") && invocationID == "" && ok {
+	if previous, ok := r.pending[event]; req.listeners == nil && (event == "window_changed" || event == "session_changed" || event == "buffer_changed") && req.invocationID == "" && ok {
 		previous.reply.resolve(Result{})
 		delete(r.waiting, previous.reply)
 		r.waiting[reply] = struct{}{}
@@ -257,7 +264,7 @@ func (r *Runtime) submit(callback, event string, snapshot any, c config.Config, 
 	select {
 	case r.queue <- req:
 		r.waiting[reply] = struct{}{}
-		if req.listeners == nil && invocationID == "" && (event == "window_changed" || event == "session_changed" || event == "buffer_changed") {
+		if req.listeners == nil && req.invocationID == "" && (event == "window_changed" || event == "session_changed" || event == "buffer_changed") {
 			r.pending[event] = req
 		}
 		return reply.channel, nil

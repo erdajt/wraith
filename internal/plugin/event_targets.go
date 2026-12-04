@@ -96,5 +96,5 @@ func (r *Runtime) SubmitEvent(event string, listeners []string, snapshot any, c 
 	if invocation != "" && !r.invocations.valid(invocation) {
 		return nil, errors.New("invocation is no longer active")
 	}
-	return r.submit("", event, snapshot, c, nil, nil, invocation, listeners)
+	return r.submit("", event, snapshot, c, dispatchOptions{invocationID: invocation, listeners: append([]string{}, listeners...)})
 }
