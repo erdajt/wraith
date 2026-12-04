@@ -58,9 +58,17 @@
 ---@field windows Wraith.Window[]
 ---@field regions Wraith.RegionInfo[]
 
+---@class Wraith.CommandContext
+---@field name string resolved canonical name
+---@field typed_name string submitted command name
+---@field bang boolean false for literal names ending in !
+---@field origin 'colon'|'slash'|'action'
+---@field source_origin 'colon'|'slash'|'action'
+
 ---@class Wraith.Context<T>
 ---@field argument string
 ---@field argument_truncated boolean
+---@field command? Wraith.CommandContext present only when dispatching a command
 ---@field event string
 ---@field match? string explicit event subject; nil when omitted, distinct from an empty string
 ---@field prompt string bounded compatibility draft snapshot

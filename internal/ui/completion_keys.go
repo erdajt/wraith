@@ -31,6 +31,11 @@ func (a *App) slashKey(k tea.KeyMsg) (tea.Cmd, bool) {
 	case "enter", "tab":
 		if visible {
 			if len(choices) == 0 {
+				if k.String() == "enter" {
+					if _, valid := a.parseCommand("/" + text); !valid {
+						return nil, true
+					}
+				}
 				a.notice = "no matching command · esc returns to normal mode"
 				return nil, true
 			}

@@ -4,13 +4,21 @@ import (
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/erdajt/wraith/internal/commandline"
 )
 
 // rememberInput persists bounded input history while excluding environment and provider-setting commands.
 func (a *App) rememberInput(text string) {
 	text = strings.TrimSpace(text)
-	if a.demo || text == "" || strings.HasPrefix(text, "/set providers") || strings.HasPrefix(text, "/env") {
+	if a.demo || text == "" {
 		return
+	}
+	if strings.HasPrefix(text, "/") {
+		command := commandline.Parse(text)
+		name := strings.TrimSuffix(command.Name, "!")
+		if strings.HasPrefix(name, "env") || name == "set" && strings.HasPrefix(strings.TrimSpace(command.Argument), "providers") {
+			return
+		}
 	}
 
 	a.inputIndex = -1

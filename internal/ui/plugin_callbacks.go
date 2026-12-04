@@ -33,6 +33,14 @@ type pluginResultMsg struct {
 	Result           plugin.Result
 }
 
+type pluginCallbackRequest struct {
+	Callback, Event, Argument string
+	Data                      any
+	Match                     *string
+	Listeners                 []string
+	Command                   *plugin.CommandCall
+}
+
 // configDigest invalidates pending callback edits after settings change.
 func configDigest(c config.Config) [32]byte {
 	data, _ := json.Marshal(c)
@@ -64,26 +72,37 @@ func (a *App) callPluginData(callback, event, argument string, data any, match *
 
 // queuePluginData lets persistent event sources retain their latest state under queue pressure.
 func (a *App) queuePluginData(callback, event, argument string, data any, match *string, listeners ...[]string) (tea.Cmd, error) {
-	if a.plugins == nil || event != "" && !slices.Contains(a.pluginManifest.Events, event) {
+	request := pluginCallbackRequest{Callback: callback, Event: event, Argument: argument, Data: data, Match: match}
+	if len(listeners) > 0 {
+		request.Listeners = append([]string{}, listeners[0]...)
+	}
+	return a.queuePluginRequest(request)
+}
+
+// queuePluginRequest retains input ownership across ordinary and typed callback dispatch.
+func (a *App) queuePluginRequest(request pluginCallbackRequest) (tea.Cmd, error) {
+	if a.plugins == nil || request.Event != "" && !slices.Contains(a.pluginManifest.Events, request.Event) {
 		return nil, nil
 	}
 	if a.pluginDepth >= 8 {
 		return nil, errors.New("plugin callback chain limit reached")
 	}
-	snapshot := a.pluginSnapshot(argument, event, data)
-	if event != "" && match != nil {
-		snapshot["match"] = *match
+	snapshot := a.pluginSnapshot(request.Argument, request.Event, request.Data)
+	if request.Event != "" && request.Match != nil {
+		snapshot["match"] = *request.Match
 	}
 	m := pluginResultMsg{Runtime: a.plugins, Owner: a.keyOwner(), Draft: a.Prompt.String(), Digest: configDigest(a.Config), Target: a.pluginTarget(), Keys: keymapDigest(a.Config), Depth: a.pluginDepth + 1}
 	var result <-chan plugin.Result
 	var err error
 	m.Invocation = a.pluginInvocation
-	if len(listeners) > 0 {
-		result, err = a.plugins.SubmitEvent(event, listeners[0], snapshot, a.Config, m.Invocation)
+	if request.Command != nil {
+		result, err = a.plugins.SubmitCommand(*request.Command, snapshot, a.Config, m.Invocation)
+	} else if request.Listeners != nil {
+		result, err = a.plugins.SubmitEvent(request.Event, request.Listeners, snapshot, a.Config, m.Invocation)
 	} else if m.Invocation != "" {
-		result, err = a.plugins.SubmitWithinInvocation(m.Invocation, callback, event, snapshot, a.Config)
+		result, err = a.plugins.SubmitWithinInvocation(m.Invocation, request.Callback, request.Event, snapshot, a.Config)
 	} else {
-		result, err = a.plugins.Submit(callback, event, snapshot, a.Config)
+		result, err = a.plugins.Submit(request.Callback, request.Event, snapshot, a.Config)
 	}
 	if err != nil {
 		return nil, err

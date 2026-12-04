@@ -15,13 +15,15 @@ func (a *App) parseCommand(line string) (commandline.Command, bool) {
 		return parsed, false
 	}
 
-	for _, command := range a.pluginManifest.Commands {
-		if command.Name == parsed.Name {
-			if err := commandline.ValidateArgument(parsed.Argument); err != nil {
-				a.notice = err.Error()
-				return parsed, false
-			}
-			break
+	command, _, err := a.resolvePluginCommand(parsed.Name)
+	if err != nil {
+		a.notice = err.Error()
+		return parsed, false
+	}
+	if command.Callback != "" {
+		if err := commandline.ValidateArgument(parsed.Argument); err != nil {
+			a.notice = err.Error()
+			return parsed, false
 		}
 	}
 	return parsed, true
@@ -35,10 +37,20 @@ func (a *App) runCommand(line string) tea.Cmd {
 	}
 	name, arg := parsed.Name, parsed.Argument
 	a.rememberInput(strings.TrimSpace("/" + name + " " + strings.TrimSpace(arg)))
-	for _, command := range a.pluginManifest.Commands {
-		if command.Name == name {
-			return a.runAction("command."+name, arg)
+	command, bang, _ := a.resolvePluginCommand(name)
+	if command.Callback != "" {
+		if !a.actionAllowed("command." + command.Name) {
+			return nil
 		}
+		origin := "action"
+		submitted := strings.TrimLeft(line, " \t")
+		switch {
+		case strings.HasPrefix(submitted, "/"):
+			origin = "slash"
+		case strings.HasPrefix(submitted, ":"):
+			origin = "colon"
+		}
+		return a.callPluginCommand(command, arg, name, origin, bang)
 	}
 
 	arg = strings.TrimSpace(arg)
