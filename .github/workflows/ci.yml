@@ -54,6 +54,10 @@ jobs:
         env:
           GOMAXPROCS: '2'
         run: go test ./internal/vim -run '^$' -fuzz '^FuzzEditing$' -fuzztime=15s -parallel=2
+      - name: fuzz command arguments
+        env:
+          GOMAXPROCS: '2'
+        run: go test ./internal/commandline -run '^$' -fuzz '^FuzzParseCommandArguments$' -fuzztime=15s -parallel=2
       - name: fuzz lua json validation
         env:
           GOMAXPROCS: '2'
