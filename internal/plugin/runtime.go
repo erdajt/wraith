@@ -487,6 +487,9 @@ func (e *engine) invoke(parent context.Context, req request) (result Result) {
 		}
 	}
 	e.owner = "config"
+	if err := e.validateCommandEffects(); err != nil {
+		return Result{Err: err}
+	}
 	if e.dirty {
 		e.refreshManifest()
 		if err := e.validateRegistry(); err != nil {

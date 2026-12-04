@@ -115,6 +115,9 @@ func (e *engine) installRegistration(api *lua.LTable) {
 		},
 	}))
 	api.RawSetString("commands", L.SetFuncs(L.NewTable(), map[string]lua.LGFunction{
+		"get":    e.getCommand,
+		"run":    e.runCommand,
+		"replay": e.replayCommand,
 		"create": func(L *lua.LState) int {
 			e.registration(L)
 			name := L.CheckString(1)

@@ -41,11 +41,15 @@ func (c CommandCall) Validate() error {
 	if !commandName.MatchString(c.Binding.Name) || len(c.Binding.Name) > 80 {
 		return errors.New("invalid command name")
 	}
-	switch c.Binding.Kind {
-	case "plugin":
+	if c.Binding.Kind == "plugin" || c.Origin == "replay" {
 		if err := commandline.ValidateArgument(c.Argument); err != nil {
 			return err
 		}
+	} else if c.Binding.Kind == "native" && len(c.Argument) > 64<<10 {
+		return errors.New("native command argument exceeds 65536 bytes")
+	}
+	switch c.Binding.Kind {
+	case "plugin":
 		if c.Binding.Callback == "" || c.Binding.Owner == "" || c.Binding.Lease == "" {
 			return errors.New("incomplete command binding")
 		}
@@ -65,7 +69,7 @@ func (c CommandCall) Validate() error {
 	if c.Origin != "replay" && (c.Origin != c.SourceOrigin || c.Input != nil) {
 		return errors.New("invalid command origin or input constraints")
 	}
-	if c.TypedName != c.Binding.Name && !(c.Bang && c.Origin != "action" && c.TypedName == c.Binding.Name+"!") {
+	if c.TypedName != c.Binding.Name && !(c.Bang && c.SourceOrigin != "action" && c.TypedName == c.Binding.Name+"!") {
 		return errors.New("invalid typed command name")
 	}
 	if c.Origin != "replay" {

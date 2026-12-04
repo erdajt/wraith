@@ -209,6 +209,9 @@ func (e *engine) pruneCallbacks() {
 	}
 	for _, effect := range e.effects {
 		retained[effect.Name] = true
+		if call, ok := effect.Data.(CommandCall); effect.Name == "command.execute" && ok && call.Binding.Kind == "plugin" {
+			retained[call.Binding.Callback] = true
+		}
 	}
 	private := e.invocations.references()
 	for id := range e.acceptedExtensions {
