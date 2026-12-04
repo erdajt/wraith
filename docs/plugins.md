@@ -100,9 +100,30 @@ plugin commands receive the raw argument after the command-name separator in `ct
 
 options accept `replace`, `arguments` and `bang`, each a boolean defaulting to false. `arguments = true` makes completion insert a space for the argument; it does not enforce argument counts. `bang = true` lets `/review!` or `:review!` invoke a command registered as `review`. exact names take precedence: a registered `review!` wins, and native `q!` still wins over a bang-enabled `q` override. a literal name ending in `!` cannot also enable bang. unsupported or doubled suffixes leave the draft available for correction. tab completes a bang invocation; enter runs it. direct command actions require an exact registered name and do not resolve optional suffixes.
 
-command callbacks receive `ctx.command` with `name`, `typed_name`, `bang`, `origin` and `source_origin`. `name` is the resolved registration; `typed_name` retains the submitted suffix. `bang` is false for literal names ending in `!`. both origin fields identify `colon`, `slash` or `action`. generic callback mappings and event callbacks do not receive command metadata. check `wraith.capabilities.command_metadata` before relying on these fields or the bang option.
+command callbacks receive `ctx.command` with `name`, `typed_name`, `bang`, `origin` and `source_origin`. `name` is the resolved registration; `typed_name` retains the submitted suffix. `bang` is false for literal names ending in `!`. `origin` identifies `colon`, `slash`, `action` or `replay`; `source_origin` retains the initial `colon`, `slash` or `action` origin. generic callback mappings and event callbacks do not receive command metadata. check `wraith.capabilities.command_metadata` before relying on these fields or the bang option.
 
 dispatch binds the visible definition and its plugin lifetime. replacing or unloading it before the queued callback starts rejects that call instead of invoking another definition. metadata is a detached snapshot, not a permission token. changing workspace input after dispatch can discard returned UI effects; it cannot undo files or processes changed directly by trusted Lua code.
+
+### inspect, run and replay commands
+
+`commands.get(name)` reads one exact visible definition, or returns `nil`. the detached table contains `name`, `kind`, `definition` and `bang`. plugin definitions also contain `description`, `arguments`, `owner` and `lease`; native definitions omit those fields. `definition` is a generation-local callback id for plugins and `native:NAME` for native commands. editing the table does not change registration. reads work during setup and module metadata resolution; pure hooks cannot access this API.
+
+`commands.run(name, {argument = "", bang = false})` queues an exact command from a runtime callback. options may be omitted or `nil`; other fields, non-boolean bang values and non-string arguments are rejected. it does not parse a command line or resolve optional suffixes. use `commands.run("review", {bang = true})` for an opted-in plugin, or `commands.run("q!")` for a native force command. the destination receives `origin = "action"`. raw plugin arguments retain whitespace and use the [command input limits](#mappings-and-commands); native arguments allow up to 64 kib and native handlers trim surrounding whitespace. programmatic calls do not add user input history.
+
+```lua
+wraith.commands.create("review.start", function(ctx)
+  local definition = wraith.commands.get("review")
+  if definition then
+    wraith.commands.run(definition.name, {argument = ctx.argument})
+  end
+end)
+```
+
+`commands.replay(name, ctx)` queues the current definition of the original command after a loader has replaced it. pass the original command callback context with `argument_truncated = false`; the canonical name must match `ctx.command.name`. replay retains raw arguments, typed name, bang and source origin. its arguments must be valid utf-8 within 8192 bytes, including replay from a released plugin placeholder to a native command. it requires the original target, session and input mode to match at dispatch. child callbacks finish before the caller's remaining effects. recursion uses the ordinary callback depth limit.
+
+both APIs freeze the selected destination when called, then validate it against the final staged registry and again at dispatch. if that exact definition is no longer visible when validated, the request is rejected; it does not select a replacement silently. restoring the same original layer before validation remains valid. failed callbacks and rejected registry publications discard queued command effects. input, busy and demo restrictions still apply. setup, teardown, pure hooks and metadata resolution cannot queue execution.
+
+replay context is trusted mutable Lua data, not an authorization token. input checks compare state equality, so changing away and back can match again. they cannot undo direct Lua file or process effects after a callback begins. use [managed resources](lua/services.md) for host-owned lifetimes. check `wraith.capabilities.command_execution` and `command_replay` before calling these APIs on older hosts.
 
 `commands.release(name)` and `keymap.release(mode, sequence)` remove only the calling owner's definition or deletion. surviving layers retain their order, including newer overrides. each returns true when it removed a layer and false when that owner had none. key sequences use the same canonical identity as `keymap.set`. failed callbacks and rejected publications restore released layers. use release for temporary overrides; delete/del intentionally hide other owners' definitions. check `wraith.capabilities.owned_registration_release` on older hosts. release is unavailable during teardown, module metadata resolution and pure hooks.
 

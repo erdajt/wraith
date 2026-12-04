@@ -53,12 +53,31 @@ func (a *App) runCommand(line string) tea.Cmd {
 		return a.callPluginCommand(command, arg, name, origin, bang)
 	}
 
-	arg = strings.TrimSpace(arg)
 	switch name {
 	case "q", "q!", "qa", "qa!", "wq", "w", "w!":
-		return a.runAction("command."+name, arg)
-	case "quit":
+		if !a.actionAllowed("command." + name) {
+			return nil
+		}
+	}
+	return a.runNativeCommand(name, arg)
+}
+
+// runNativeCommand dispatches an admitted native name without resolving plugin overrides.
+func (a *App) runNativeCommand(name, arg string) tea.Cmd {
+	arg = strings.TrimSpace(arg)
+	switch name {
+	case "q":
+		return a.closeWorkspace(closeRequest{})
+	case "q!":
+		return a.closeWorkspace(closeRequest{Force: true})
+	case "qa", "quit":
 		return a.quit()
+	case "qa!":
+		return a.closeWorkspace(closeRequest{All: true, Force: true})
+	case "wq":
+		return a.closeWorkspace(closeRequest{All: true, Save: true})
+	case "w", "w!":
+		return a.submit()
 	}
 
 	if a.busy && name != "help" && name != "keymaps" && name != "context" && name != "cancel" && name != "jobs" && name != "history" {

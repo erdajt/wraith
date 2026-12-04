@@ -55,3 +55,53 @@ func (a *App) callPluginCommand(command plugin.Command, argument, typed, origin 
 	}
 	return cmd
 }
+
+// executePluginCommand validates the frozen destination before applying a typed command effect.
+func (a *App) executePluginCommand(effect plugin.Effect) (tea.Cmd, string, bool) {
+	call, ok := effect.Data.(plugin.CommandCall)
+	if !ok {
+		a.notice = "lua command: invalid request"
+		return nil, "", false
+	}
+	if err := call.Validate(); err != nil {
+		a.notice = "lua command: " + err.Error()
+		return nil, "", false
+	}
+	if call.Input != nil && (call.Input.Target != a.pluginInputTarget() || call.Input.Session != a.Session.ID || call.Input.Mode != a.inputMode()) {
+		a.notice = "lua command: replay input changed"
+		return nil, "", false
+	}
+
+	action := "command." + call.Binding.Name
+	var definition *plugin.Command
+	for _, command := range a.pluginManifest.Commands {
+		if command.Name == call.Binding.Name {
+			definition = &command
+			break
+		}
+	}
+	valid := false
+	if call.Binding.Kind == "plugin" {
+		valid = definition != nil && definition.Binding() == call.Binding && (!call.Bang || definition.Bang)
+	} else {
+		_, exists := a.builtinActions()[action]
+		valid = exists && definition == nil
+	}
+	if !valid {
+		a.notice = "lua command: destination changed"
+		return nil, "", false
+	}
+	if !a.actionAllowed(action) {
+		return nil, "", false
+	}
+	if call.Binding.Kind == "native" {
+		return a.runNativeCommand(call.Binding.Name, call.Argument), action, true
+	}
+
+	cmd, err := a.queuePluginRequest(pluginCallbackRequest{Argument: call.Argument, Command: &call})
+	if err != nil {
+		a.notice = "lua command: " + err.Error()
+		return nil, "", false
+	}
+	return cmd, action, cmd != nil
+}

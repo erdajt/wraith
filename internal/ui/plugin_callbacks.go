@@ -190,6 +190,10 @@ func (a *App) applyPluginResult(m pluginResultMsg) (command tea.Cmd) {
 		m.Keys = keymapDigest(a.Config)
 	}
 	for i, effect := range m.Result.Effects {
+		if effect.Lease != "" && !m.Runtime.Surfaces().OwnerValid(effect.Owner, effect.Lease) {
+			a.notice = "lua callback discarded after its plugin unloaded"
+			return nil
+		}
 		invocation := effect.Invocation
 		if invocation == "" {
 			invocation = m.Invocation
@@ -285,12 +289,18 @@ func (a *App) applyPluginResult(m pluginResultMsg) (command tea.Cmd) {
 			m.Scheduled = append(m.Scheduled, effect.Argument)
 			continue
 		}
-		if effect.Name != "keymap.replay" && !a.actionAllowed(effect.Name) {
+		if effect.Name != "keymap.replay" && effect.Name != "command.execute" && !a.actionAllowed(effect.Name) {
 			return nil
 		}
 		var cmd tea.Cmd
 		actionName := effect.Name
 		switch effect.Name {
+		case "command.execute":
+			var ok bool
+			cmd, actionName, ok = a.executePluginCommand(effect)
+			if !ok {
+				return nil
+			}
 		case "keymap.replay":
 			var ok bool
 			cmd, actionName, ok = a.replayPluginKey(effect)
