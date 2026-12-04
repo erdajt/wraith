@@ -118,20 +118,30 @@ func (e *engine) installRegistration(api *lua.LTable) {
 		"create": func(L *lua.LState) int {
 			e.registration(L)
 			name := L.CheckString(1)
-			replace, arguments := false, false
+			replace, arguments, bang := false, false, false
 			if options := L.OptTable(4, nil); options != nil {
 				options.ForEach(func(key, value lua.LValue) {
-					flag, ok := value.(lua.LBool)
-					if !ok || key.String() != "replace" && key.String() != "arguments" {
-						L.RaiseError("command options require boolean replace or arguments")
+					field, named := key.(lua.LString)
+					flag, boolean := value.(lua.LBool)
+					if !named || !boolean {
+						L.RaiseError("command options require named boolean fields")
 					}
-					if key.String() == "replace" {
+					switch field {
+					case "replace":
 						replace = bool(flag)
-					} else {
+					case "arguments":
 						arguments = bool(flag)
+					case "bang":
+						bang = bool(flag)
+					default:
+						L.RaiseError("command options require replace, arguments or bang")
 					}
 				})
 			}
+			if bang && strings.HasSuffix(name, "!") {
+				L.RaiseError("literal bang commands cannot also enable bang")
+			}
+
 			existing := slices.ContainsFunc(e.manifest.Commands, func(command Command) bool { return command.Name == name })
 			parent, _, dotted := strings.Cut(name, ".")
 			reservedParent := dotted && e.builtins["command."+parent] && !slices.ContainsFunc(e.manifest.Commands, func(command Command) bool { return command.Name == parent })
@@ -140,7 +150,7 @@ func (e *engine) installRegistration(api *lua.LTable) {
 			}
 			description := L.OptString(3, "lua command")
 			callback := e.callback(L, L.Get(2))
-			e.setOwnedCommand(Command{Name: name, Description: description, Callback: callback, NeedsArgument: arguments})
+			e.setOwnedCommand(Command{Name: name, Description: description, Callback: callback, NeedsArgument: arguments, Bang: bang})
 			return 0
 		},
 		"delete": func(L *lua.LState) int {

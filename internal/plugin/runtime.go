@@ -14,9 +14,11 @@ import (
 	lua "github.com/yuin/gopher-lua"
 )
 
+// Command describes a visible command and its generation-local callback.
 type Command struct {
 	Name, Description, Callback string
 	NeedsArgument               bool
+	Bang                        bool
 }
 
 var ErrQueueFull = errors.New("plugin callback queue is full")
