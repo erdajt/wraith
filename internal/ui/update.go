@@ -14,6 +14,8 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return a, a.finishOutputRead(m)
 	case pluginInvocationMsg:
 		return a, a.callPluginInvocation(m)
+	case pluginInvocationDiscardMsg:
+		return a, a.discardPluginInvocation(m)
 	case pluginInvocationResultMsg:
 		cmd := a.applyPluginResult(m.Result)
 		if m.Result.Runtime != a.plugins {
