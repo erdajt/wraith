@@ -387,17 +387,29 @@ func (r *Runtime) serve(directory string, c config.Config, actions []string, opt
 // invoke stages command or isolated observer changes for host publication.
 func (e *engine) invoke(parent context.Context, req request) (result Result) {
 	e.observerErrors = nil
+	e.deferredTouched = nil
 	e.invocationID = req.invocationID
 	defer func() { result.Invocation = e.invocationID; e.invocationID = "" }()
 	e.surfacePreview = nil
 	e.surfaceReserved = e.surfaces.pendingReservations(e.surfaceReserved)
 	e.pruneResources()
 	var deferred scheduledCall
+	start := req.invocation
 	if strings.HasPrefix(req.callback, "lua.schedule.") {
 		var exists bool
 		deferred, exists = e.scheduled[req.callback]
 		if !exists {
 			return Result{}
+		}
+		if deferred.deferred.phase != deferredNone {
+			if deferred.deferred.phase != deferredQueued || req.event != "" || req.resource != nil || req.command != nil {
+				return Result{}
+			}
+			e.invocationID = deferred.deferred.start.ID
+			if !e.invocations.valid(e.invocationID) || !e.surfaces.OwnerValid(deferred.owner, deferred.deferred.lease) {
+				return Result{}
+			}
+			start = &deferred.deferred.start
 		}
 		delete(e.scheduled, req.callback)
 		if deferred.detached {
@@ -421,8 +433,8 @@ func (e *engine) invoke(parent context.Context, req request) (result Result) {
 			return Result{}
 		}
 	}
-	if req.invocation != nil {
-		e.invocationID = req.invocation.ID
+	if start != nil {
+		e.invocationID = start.ID
 	}
 	if e.invocationID != "" && !e.invocations.valid(e.invocationID) {
 		return Result{Err: errors.New("invocation is no longer active")}
@@ -495,7 +507,7 @@ func (e *engine) invoke(parent context.Context, req request) (result Result) {
 		e.owner = owner
 		argument, err := e.callbackContext(req.resource)
 		if err == nil {
-			argument, err = e.invocationContext(argument, req.invocation)
+			argument, err = e.invocationContext(argument, start)
 		}
 		if err != nil {
 			return Result{Err: err}

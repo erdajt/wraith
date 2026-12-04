@@ -6,8 +6,11 @@ import (
 	"github.com/erdajt/wraith/internal/modeltool"
 )
 
-// validateRegistry rejects invalid local settings and unresolved mapping targets before publication.
+// validateRegistry rejects conflicting callback effects and invalid registrations before publication.
 func (e *engine) validateRegistry() error {
+	if err := e.validateDeferredEffects(); err != nil {
+		return err
+	}
 	if err := e.manifest.Config.Validate(); err != nil {
 		return err
 	}

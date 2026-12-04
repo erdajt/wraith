@@ -200,5 +200,5 @@ func (e *engine) loadPlugin(L *lua.LState, name string, options *lua.LTable, dep
 		}
 	}
 	e.dirty = !e.setup
-	return nil
+	return e.validateDeferredEffects()
 }
