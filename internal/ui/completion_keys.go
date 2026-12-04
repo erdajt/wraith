@@ -40,11 +40,12 @@ func (a *App) slashKey(k tea.KeyMsg) (tea.Cmd, bool) {
 				return nil, true
 			}
 			choice := choices[index]
-			children := len(subcommands[choice.Name]) > 0
-			for _, command := range a.pluginManifest.Commands {
-				children = children || strings.HasPrefix(command.Name, choice.Name+".")
+			children := false
+			for _, command := range a.pluginManifest.CommandCatalog {
+				children = children || strings.HasPrefix(command.Binding.LookupName, choice.Name+".")
 			}
-			_, executable := a.actions["command."+choice.Name]
+			_, _, lookupErr := a.resolvePluginCommand(choice.Name)
+			executable := lookupErr == nil
 			if children && (k.String() == "tab" || !executable) {
 				a.Prompt.Set("/" + choice.Name + ".")
 				a.completionIndex = 0
@@ -62,13 +63,8 @@ func (a *App) slashKey(k tea.KeyMsg) (tea.Cmd, bool) {
 		}
 
 		line := "/" + text
-		parsed, valid := a.parseCommand(line)
+		_, valid := a.parseCommand(line)
 		if !valid {
-			return nil, true
-		}
-		matches := a.pluginCommands(parsed.Name)
-		if len(matches) == 0 || matches[0].Name != parsed.Name {
-			a.notice = "unknown command · edit the command name or press esc"
 			return nil, true
 		}
 		a.Prompt = vim.New()

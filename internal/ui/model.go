@@ -239,6 +239,7 @@ func New(c config.Config, p config.Paths, s session.Session, demo bool, extensio
 	a.windows = map[uint64]*conversationView{1: a.conversationView}
 	a.windowTree = &windowNode{id: 1}
 	a.actions = a.builtinActions()
+	a.pluginManifest.CommandCatalog = plugin.NativeCommandCatalog(PluginActions())
 	if len(extensions) > 0 && extensions[0] != nil {
 		a.plugins = extensions[0]
 		a.pluginManifest = a.plugins.Manifest()

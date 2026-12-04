@@ -18,9 +18,12 @@ func (a *App) parseCommand(line string) (commandline.Command, bool) {
 	command, _, err := a.resolvePluginCommand(parsed.Name)
 	if err != nil {
 		a.notice = err.Error()
+		if a.notice == "unknown command" {
+			a.notice = "unknown command · /help"
+		}
 		return parsed, false
 	}
-	if command.Callback != "" {
+	if command.Binding.Kind == "plugin" {
 		if err := commandline.ValidateArgument(parsed.Argument); err != nil {
 			a.notice = err.Error()
 			return parsed, false
@@ -38,8 +41,8 @@ func (a *App) runCommand(line string) tea.Cmd {
 	name, arg := parsed.Name, parsed.Argument
 	a.rememberInput(strings.TrimSpace("/" + name + " " + strings.TrimSpace(arg)))
 	command, bang, _ := a.resolvePluginCommand(name)
-	if command.Callback != "" {
-		if !a.actionAllowed("command." + command.Name) {
+	if command.Binding.Kind == "plugin" {
+		if !a.actionAllowed("command." + command.Binding.LookupName) {
 			return nil
 		}
 		origin := "action"
@@ -65,6 +68,9 @@ func (a *App) runCommand(line string) tea.Cmd {
 // runNativeCommand dispatches an admitted native name without resolving plugin overrides.
 func (a *App) runNativeCommand(name, arg string) tea.Cmd {
 	arg = strings.TrimSpace(arg)
+	if name == "h" || name == "?" {
+		name = "help"
+	}
 	switch name {
 	case "q":
 		return a.closeWorkspace(closeRequest{})

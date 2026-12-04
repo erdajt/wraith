@@ -50,7 +50,6 @@ var commandSpecs = []commandSpec{
 
 // matchingCommands returns prefix matches with exact command names first.
 func matchingCommands(query string) []commandSpec {
-	query = strings.ToLower(query)
 	var exact, matches []commandSpec
 	for _, cmd := range commandChoices(query) {
 		if cmd.Name == query {

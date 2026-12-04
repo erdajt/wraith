@@ -102,8 +102,13 @@ func (a *App) builtinActions() map[string]action {
 			return nil
 		}}
 	}
-	for alias, target := range map[string]string{"command.q": "window.close", "command.q!": "window.close_force", "command.qa": "app.quit", "command.qa!": "app.quit_force", "command.wq": "app.save_quit", "command.w!": "prompt.send", "command.h": "command.help", "command.w": "prompt.send"} {
+	for alias, target := range map[string]string{"command.q": "window.close", "command.q!": "window.close_force", "command.qa": "app.quit", "command.qa!": "app.quit_force", "command.wq": "app.save_quit", "command.w!": "prompt.send", "command.w": "prompt.send"} {
 		actions[alias] = actions[target]
+	}
+	for _, name := range []string{"h", "?"} {
+		actions["command."+name] = action{actions["command.help"].description, func(arg string) tea.Cmd {
+			return a.runNativeCommand(name, arg)
+		}}
 	}
 	return actions
 }

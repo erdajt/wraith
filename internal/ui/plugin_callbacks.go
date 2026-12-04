@@ -340,8 +340,9 @@ func (a *App) applyPluginResult(m pluginResultMsg) (command tea.Cmd) {
 			return nil
 		}
 		callback := (effect.Name == "event.emit" || effect.Name == "event.dispatch") && cmd != nil || slices.Contains(a.pluginManifest.Callbacks, actionName)
-		for _, command := range a.pluginManifest.Commands {
-			callback = callback || actionName == "command."+command.Name
+		if name, command := strings.CutPrefix(actionName, "command."); command {
+			entry, found := a.pluginManifest.LookupCommand(name)
+			callback = callback || found && entry.Binding.Kind == "plugin"
 		}
 		if callback {
 			if cmd == nil {

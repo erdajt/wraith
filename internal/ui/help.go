@@ -1,21 +1,11 @@
 package ui
 
-import "slices"
-
 // helpItems builds the command reference with bindings from the active configuration.
 func (a *App) helpItems() []item {
-	items := make([]item, 0, len(commandSpecs)+16)
-	for _, command := range commandSpecs {
+	items := make([]item, 0, len(a.pluginManifest.CommandCatalog)+16)
+	for _, entry := range a.pluginManifest.CommandCatalog {
+		command := a.commandPresentation(entry)
 		items = append(items, item{Label: "/" + command.Name, Value: command.Name, Detail: command.Description})
-	}
-
-	for _, command := range a.pluginManifest.Commands {
-		entry := item{Label: "/" + command.Name, Value: command.Name, Detail: command.Description}
-		if index := slices.IndexFunc(items, func(entry item) bool { return entry.Value == command.Name }); index >= 0 {
-			items[index] = entry
-		} else {
-			items = append(items, entry)
-		}
 	}
 
 	entries := [][3]string{

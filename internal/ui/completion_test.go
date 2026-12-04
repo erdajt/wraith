@@ -17,8 +17,8 @@ func TestCommandMatchesPreferExactNamesAndKeepAliases(t *testing.T) {
 	}
 
 	matches := matchingCommands("MO")
-	if len(matches) != 2 {
-		t.Fatalf("model aliases missing: %v", matches)
+	if len(matches) != 0 {
+		t.Fatalf("uppercase query matched lowercase commands: %v", matches)
 	}
 
 	if len(matchingCommands("missing")) != 0 {
