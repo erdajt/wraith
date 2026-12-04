@@ -6,7 +6,7 @@ import (
 	lua "github.com/yuin/gopher-lua"
 )
 
-// installInvocations stages stream replies without making Lua wait for managed callbacks.
+// installInvocations stages replies and continuations without making Lua wait for managed callbacks.
 func (e *engine) installInvocations(api *lua.LTable) {
 	L := e.L
 	table := L.NewTable()
@@ -44,6 +44,51 @@ func (e *engine) installInvocations(api *lua.LTable) {
 		L.Push(lua.LBool(!e.invocations.valid(L.CheckString(1))))
 		return 1
 	}))
+	table.RawSetString("defer", L.NewFunction(func(L *lua.LState) int {
+		id, named := L.Get(1).(lua.LString)
+		function, callable := L.Get(2).(*lua.LFunction)
+		if L.GetTop() < 2 || L.GetTop() > 3 || !named || !callable {
+			L.RaiseError("invocation.defer requires an id string, a callback and optional cleanup options")
+		}
+		var cleanup *lua.LFunction
+		if value := L.Get(3); value != lua.LNil {
+			options, ok := value.(*lua.LTable)
+			if !ok || options.Metatable != lua.LNil {
+				L.RaiseError("invocation.defer options require a plain table")
+			}
+			options.ForEach(func(key, value lua.LValue) {
+				name, named := key.(lua.LString)
+				callback, callable := value.(*lua.LFunction)
+				if !named || name != "cleanup" || !callable {
+					L.RaiseError("invocation.defer options require a cleanup function")
+				}
+				cleanup = callback
+			})
+		}
+
+		handle, err := e.stageDeferred(string(id), function, cleanup)
+		if err != nil {
+			L.RaiseError("invocation.defer: %v", err)
+		}
+		L.Push(lua.LString(handle))
+		return 1
+	}))
+	for name, transition := range map[string]func(string) (bool, error){
+		"resume": e.resumeDeferred, "cancel_deferred": e.cancelDeferred,
+	} {
+		table.RawSetString(name, L.NewFunction(func(L *lua.LState) int {
+			handle, ok := L.Get(1).(lua.LString)
+			if L.GetTop() != 1 || !ok {
+				L.RaiseError("invocation.%s requires one handle string", name)
+			}
+			changed, err := transition(string(handle))
+			if err != nil {
+				L.RaiseError("invocation.%s: %v", name, err)
+			}
+			L.Push(lua.LBool(changed))
+			return 1
+		}))
+	}
 	api.RawSetString("invocation", table)
 }
 

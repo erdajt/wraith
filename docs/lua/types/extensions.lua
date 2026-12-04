@@ -189,3 +189,24 @@ function wraith.invocation.fail(id, message) end
 ---@param id string
 ---@return boolean
 function wraith.invocation.cancelled(id) end
+
+---@alias Wraith.InvocationCleanupReason 'completed'|'canceled'|'expired'|'failed'|'released'
+---@class Wraith.DeferredInvocationOptions
+---@field cleanup? fun(reason: Wraith.InvocationCleanupReason) pending reservation only; consumed before resume runs
+
+-- holds the current request without extending its deadline; eight captures per invocation.
+---@param id string current ctx.invocation.id
+---@param callback fun(ctx: Wraith.Context) original native data and fresh workspace snapshot
+---@param options? Wraith.DeferredInvocationOptions plain table with only optional cleanup
+---@return string handle opaque owner/runtime handle; do not persist
+function wraith.invocation.defer(id, callback, options) end
+
+-- queues the same owner's held continuation once; changes require host acceptance.
+---@param handle string
+---@return boolean queued
+function wraith.invocation.resume(handle) end
+
+-- stages cancellation of the same owner's held or queued continuation.
+---@param handle string
+---@return boolean canceled
+function wraith.invocation.cancel_deferred(handle) end
