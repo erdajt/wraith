@@ -81,25 +81,3 @@ func TestManifestClonesCommandAliasesAndCatalog(t *testing.T) {
 		t.Fatal("manifest clone shares command metadata")
 	}
 }
-
-// TestAliasesRemainUnavailableBeforeDispatch rejects premature public registration without consuming callbacks.
-func TestAliasesRemainUnavailableBeforeDispatch(t *testing.T) {
-	r := openTestRuntime(t, `
-assert(not pcall(wraith.commands.create, "probe", function() end, "probe", { aliases = { "Probe" } }))
-wraith.commands.create("kept", function()
-	wraith.notify("kept")
-end)
-`)
-	m := r.Manifest()
-	if len(m.Commands) != 1 || len(m.Callbacks) != 1 || m.Commands[0].Name != "kept" || len(m.Commands[0].Aliases) != 0 {
-		t.Fatal("unwired alias option retained registration state")
-	}
-	pending, err := r.Submit(m.Commands[0].Callback, "", nil, m.Config)
-	if err != nil {
-		t.Fatal(err)
-	}
-	result := receiveResult(t, pending)
-	if result.Err != nil || len(result.Effects) != 1 || result.Effects[0].Argument != "kept" {
-		t.Fatalf("alias rejection damaged existing command dispatch: %+v", result)
-	}
-}

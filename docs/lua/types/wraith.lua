@@ -50,7 +50,7 @@ wraith.capabilities = {
   metadata_event_listeners = true, event_match_metadata = true, event_pattern_matching = true,
   event_pattern_matching_async = true,
   owned_registration_release = true, owned_event_listeners = true, keymap_replay = true,
-  command_metadata = true, command_execution = true, command_replay = true,
+  command_metadata = true, command_execution = true, command_replay = true, command_aliases = true,
   live_registration = true, custom_events = true, plugin_lifecycle = true, plugins_unload_many = true,
   plugins_state = true, plugins_identity = true, ready_replay = true,
   scheduling = true, json = true, json_encode_limits = true, filesystem = true, http = true,
@@ -109,6 +109,7 @@ function wraith.keymap.validate(mode, keys) end
 ---@field replace? boolean
 ---@field arguments? boolean
 ---@field bang? boolean allow one optional ! on textual invocation
+---@field aliases? string[] up to eight distinct case-sensitive names; plain dense array
 
 ---@class Wraith.CommandDefinition
 ---@field name string exact canonical name
@@ -119,6 +120,8 @@ function wraith.keymap.validate(mode, keys) end
 ---@field arguments? boolean plugin definitions only
 ---@field owner? string plugin definitions only
 ---@field lease? string plugin definitions only
+---@field aliases? string[] detached declared aliases; plugin definitions only
+---@field visible_aliases? string[] aliases still claimed by this definition; plugin definitions only
 
 ---@class Wraith.CommandRunOptions
 ---@field argument? string raw plugin input; native handlers trim surrounding whitespace
@@ -126,27 +129,27 @@ function wraith.keymap.validate(mode, keys) end
 
 ---@class Wraith.CommandsAPI
 wraith.commands = wraith.commands or {}
----@param name string
+---@param name string canonical lowercase registration name
 ---@param callback fun(ctx: Wraith.Context)
 ---@param description? string
 ---@param options? Wraith.CommandOptions
 function wraith.commands.create(name, callback, description, options) end
----@param name string
+---@param name string canonical registration name; aliases are rejected
 function wraith.commands.delete(name) end
 -- removes this owner's command or deletion, exposing surviving layers.
----@param name string
+---@param name string canonical registration name; aliases are rejected
 ---@return boolean released
 function wraith.commands.release(name) end
 -- reads detached metadata for an exact visible definition, or nil when absent.
----@param name string
+---@param name string exact canonical name or alias
 ---@return Wraith.CommandDefinition? definition
 function wraith.commands.get(name) end
 -- queues the exact current definition; runtime callbacks only.
----@param name string
+---@param name string exact canonical name or alias; optional bang suffixes are not parsed
 ---@param options? Wraith.CommandRunOptions
 function wraith.commands.run(name, options) end
 -- queues the current definition with original command metadata and input constraints.
----@param name string
+---@param name string original canonical name; its typed alias must still select the replacement
 ---@param ctx Wraith.Context
 function wraith.commands.replay(name, ctx) end
 

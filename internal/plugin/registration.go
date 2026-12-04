@@ -120,27 +120,42 @@ func (e *engine) installRegistration(api *lua.LTable) {
 		"create": func(L *lua.LState) int {
 			e.registration(L)
 			name := L.CheckString(1)
-			replace, arguments, bang := false, false, false
+			command := Command{Name: name}
+			replace := false
 			if options := L.OptTable(4, nil); options != nil {
+				if options.Metatable != lua.LNil {
+					L.RaiseError("command options require a plain table")
+				}
 				options.ForEach(func(key, value lua.LValue) {
 					field, named := key.(lua.LString)
+					if !named {
+						L.RaiseError("command options require named fields")
+					}
+					if field == "aliases" {
+						aliases, err := decodeCommandAliases(value)
+						if err != nil {
+							L.RaiseError("commands.create: %v", err)
+						}
+						command.Aliases = aliases
+						return
+					}
+
 					flag, boolean := value.(lua.LBool)
-					if !named || !boolean {
-						L.RaiseError("command options require named boolean fields")
+					if !boolean {
+						L.RaiseError("replace, arguments and bang require boolean values")
 					}
 					switch field {
 					case "replace":
 						replace = bool(flag)
 					case "arguments":
-						arguments = bool(flag)
+						command.NeedsArgument = bool(flag)
 					case "bang":
-						bang = bool(flag)
+						command.Bang = bool(flag)
 					default:
-						L.RaiseError("command options require replace, arguments or bang")
+						L.RaiseError("command options require replace, arguments, bang or aliases")
 					}
 				})
 			}
-			command := Command{Name: name, NeedsArgument: arguments, Bang: bang}
 			if err := e.validateCommandRegistration(command, replace); err != nil {
 				L.RaiseError("commands.create: %v", err)
 			}
@@ -157,6 +172,9 @@ func (e *engine) installRegistration(api *lua.LTable) {
 		"delete": func(L *lua.LState) int {
 			e.registration(L)
 			name := L.CheckString(1)
+			if err := e.validateCanonicalCommand(name); err != nil {
+				L.RaiseError("commands.delete: %v", err)
+			}
 			if layers := e.commandLayers[name]; len(layers) > 0 {
 				layers = slices.DeleteFunc(layers, func(layer ownedCommand) bool { return layer.owner == e.owner })
 				e.commandLayers[name] = append(layers, ownedCommand{owner: e.owner, deleted: true})
@@ -167,8 +185,8 @@ func (e *engine) installRegistration(api *lua.LTable) {
 		"release": func(L *lua.LState) int {
 			e.registration(L)
 			name := L.CheckString(1)
-			if !commandName.MatchString(name) || len(name) > 80 {
-				L.RaiseError("commands.release: invalid command name: %s", name)
+			if err := e.validateCanonicalCommand(name); err != nil {
+				L.RaiseError("commands.release: %v", err)
 			}
 			layers := e.commandLayers[name]
 			remaining := slices.DeleteFunc(layers, func(layer ownedCommand) bool { return layer.owner == e.owner })

@@ -4,12 +4,32 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 
 	lua "github.com/yuin/gopher-lua"
 )
 
 var commandAlias = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9-]*(\.[A-Za-z0-9-]+)*!?$`)
+
+// validateCanonicalCommand prevents alias spellings from addressing owned definitions.
+func (e *engine) validateCanonicalCommand(name string) error {
+	if len(name) > 80 || !commandName.MatchString(name) {
+		return errors.New("invalid canonical command name")
+	}
+	if len(e.commandLayers[name]) > 0 {
+		return nil
+	}
+
+	for _, layers := range e.commandLayers {
+		for _, layer := range layers {
+			if !layer.deleted && slices.Contains(layer.command.Aliases, name) {
+				return errors.New("command mutation requires its canonical name, not an alias")
+			}
+		}
+	}
+	return nil
+}
 
 // decodeCommandAliases reads a dense string array without invoking table hooks.
 func decodeCommandAliases(value lua.LValue) ([]string, error) {
