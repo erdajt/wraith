@@ -17,6 +17,7 @@ import (
 // Command describes a visible command and its generation-local callback.
 type Command struct {
 	Name, Description, Callback string
+	Owner, Lease                string
 	NeedsArgument               bool
 	Bang                        bool
 }
@@ -65,6 +66,7 @@ type request struct {
 	invocation      *InvocationStart
 	invocationID    string
 	listeners       []string
+	command         *CommandCall
 }
 
 type dispatchOptions struct {
@@ -72,6 +74,7 @@ type dispatchOptions struct {
 	invocation   *InvocationStart
 	invocationID string
 	listeners    []string
+	command      *CommandCall
 }
 
 type completion struct {
@@ -249,8 +252,15 @@ func (r *Runtime) submit(callback, event string, snapshot any, c config.Config, 
 	if err := r.ctx.Err(); err != nil {
 		return nil, err
 	}
+	if call := options.command; call != nil && (!call.matchesCommand(r.manifest.Commands) || !r.surfaces.OwnerValid(call.Binding.Owner, call.Binding.Lease)) {
+		return nil, errors.New("command definition is stale or unavailable")
+	}
 	reply := &completion{channel: make(chan Result, 1)}
-	req := request{callback: callback, event: event, data: data, config: copy, reply: reply, revision: r.revision, resource: options.resource, invocation: options.invocation, invocationID: options.invocationID}
+	req := request{
+		callback: callback, event: event, data: data, config: copy, reply: reply,
+		revision: r.revision, resource: options.resource, invocation: options.invocation,
+		invocationID: options.invocationID, command: options.command,
+	}
 	if options.listeners != nil {
 		req.listeners = append([]string{}, options.listeners...)
 	}
@@ -425,12 +435,21 @@ func (e *engine) invoke(parent context.Context, req request) (result Result) {
 			result.Err = errors.Join(result.Err, e.disposeRegistry(disposal))
 		}
 	}()
+	if call := req.command; call != nil && (!call.matchesCommand(e.manifest.Commands) || !e.surfaces.OwnerValid(call.Binding.Owner, call.Binding.Lease)) {
+		return Result{Err: errors.New("command definition changed before callback dispatch")}
+	}
 	e.L.SetContext(parent)
 	e.effects = nil
 	e.syncOwnerBindings(req.config.Keymaps, "config")
 	e.manifest.Config = req.config
 	if err := json.Unmarshal(req.data, &e.snapshot); err != nil {
 		return Result{Err: err}
+	}
+	if state, ok := e.snapshot.(map[string]any); ok {
+		delete(state, "command")
+	}
+	if req.command != nil && !req.command.matchesInput(e.snapshot) {
+		return Result{Err: errors.New("command replay discarded after input changed")}
 	}
 	if req.event != "" {
 		if req.event == "ready" && req.listeners == nil {
@@ -462,6 +481,7 @@ func (e *engine) invoke(parent context.Context, req request) (result Result) {
 		if err != nil {
 			return Result{Err: err}
 		}
+		argument = e.commandContext(argument, req.command)
 		if err := e.L.CallByParam(lua.P{Fn: fn, NRet: 0, Protect: true}, argument); err != nil {
 			return Result{Err: err}
 		}

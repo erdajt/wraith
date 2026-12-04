@@ -16,13 +16,21 @@ func TestReleasePreservesOtherOwners(t *testing.T) {
 		}
 	}
 
-	for _, owner := range []string{"base", "temporary", "newer"} {
-		e.owner = owner
-		run(`wraith.commands.create("inspect", function() end, "layer", {replace=true})
-wraith.keymap.set("prompt.normal", "<C-m>", function() end)`)
-	}
+	run(`
+for _, name in ipairs({ "base", "temporary", "newer" }) do
+	package.preload[name] = function()
+		return {
+			setup = function()
+				wraith.commands.create("inspect", function() end, "layer", { replace = true })
+				wraith.keymap.set("prompt.normal", "<C-m>", function() end)
+			end,
+		}
+	end
+	wraith.plugins.load(name)
+end
+`)
 	topCommand, topBinding := e.manifest.Commands[0], e.manifest.Config.Keymaps[0]
-	e.owner = "temporary"
+	e.owner = e.packages["temporary"].owner
 	run(`assert(wraith.commands.release("inspect"))
 assert(wraith.keymap.release("prompt.normal", "<enter>"))
 assert(not wraith.commands.release("inspect"))
@@ -32,11 +40,11 @@ assert(not wraith.keymap.release("prompt.normal", "<enter>"))`)
 		t.Fatal("releasing a hidden layer changed its neighbors or retained its callbacks")
 	}
 
-	e.removeOwnerRegistrations("newer")
-	if e.callbackOwners[e.manifest.Commands[0].Callback] != "base" || e.callbackOwners[e.manifest.Config.Keymaps[0].Action] != "base" {
+	e.removeOwnerRegistrations(e.packages["newer"].owner)
+	if e.callbackOwners[e.manifest.Commands[0].Callback] != e.packages["base"].owner || e.callbackOwners[e.manifest.Config.Keymaps[0].Action] != e.packages["base"].owner {
 		t.Fatal("newer owner removal did not restore the original layer")
 	}
-	e.owner = "temporary"
+	e.owner = e.packages["temporary"].owner
 	run(`wraith.commands.delete("inspect")
 wraith.keymap.del("prompt.normal", "<enter>")
 assert(wraith.commands.release("inspect"))
@@ -45,7 +53,7 @@ assert(wraith.keymap.release("prompt.normal", "<enter>"))`)
 		t.Fatal("releasing deletion layers did not recover the underlying definitions")
 	}
 
-	e.owner = "base"
+	e.owner = e.packages["base"].owner
 	run(`wraith.keymap.set("chat.normal", "<enter>", function() end)
 assert(wraith.keymap.release("prompt.normal", "<C-m>"))
 assert(wraith.commands.release("inspect"))`)

@@ -6,6 +6,7 @@ import (
 	"github.com/erdajt/wraith/internal/config"
 )
 
+// TestDeleteOverridesAnotherOwnerUntilTheDeletingOwnerLeaves restores hidden registrations after deletion removal.
 func TestDeleteOverridesAnotherOwnerUntilTheDeletingOwnerLeaves(t *testing.T) {
 	e, err := load(t.Context(), t.TempDir(), config.Default(), nil)
 	if err != nil {
@@ -13,10 +14,19 @@ func TestDeleteOverridesAnotherOwnerUntilTheDeletingOwnerLeaves(t *testing.T) {
 	}
 	t.Cleanup(e.L.Close)
 	e.L.SetContext(t.Context())
-	e.owner = "extension"
 	if err := e.L.DoString(`
-wraith.commands.create("inspect", function() wraith.notify("extension") end)
-wraith.keymap.set("prompt.normal", "<C-m>", function() end)`); err != nil {
+package.preload.extension = function()
+	return {
+		setup = function()
+			wraith.commands.create("inspect", function()
+				wraith.notify("extension")
+			end)
+			wraith.keymap.set("prompt.normal", "<C-m>", function() end)
+		end,
+	}
+end
+wraith.plugins.load("extension")
+`); err != nil {
 		t.Fatal(err)
 	}
 	e.owner = "config"
@@ -36,7 +46,7 @@ wraith.keymap.del("prompt.normal", "<enter>")`); err != nil {
 	if len(e.manifest.Commands) != 1 || len(e.manifest.Config.Keymaps) != 1 || !e.actions["command.inspect"] {
 		t.Fatal("removing deletion overrides did not restore the extension")
 	}
-	e.removeOwnerRegistrations("extension")
+	e.removeOwnerRegistrations(e.packages["extension"].owner)
 	e.refreshManifest()
 	if len(e.functions) != 0 {
 		t.Fatal("removed owners retained callbacks")
@@ -76,5 +86,42 @@ for i = 1, 600 do
 end`)
 	if got := len(r.Manifest().Callbacks); got != 32 {
 		t.Fatalf("rejected listeners retained callbacks: got %d want 32", got)
+	}
+}
+
+// TestCommandRegistrationRejectsRetiredOwners rejects caught failures before retaining callbacks.
+func TestCommandRegistrationRejectsRetiredOwners(t *testing.T) {
+	e := moduleProviderFixture(t)
+	e.L.SetContext(t.Context())
+	if err := e.L.DoString(`
+package.preload.extension = function()
+	return {
+		setup = function()
+			create_command = wraith.commands.create
+		end,
+	}
+end
+wraith.plugins.load("extension")
+wraith.commands.create("kept", function() end)
+`); err != nil {
+		t.Fatal(err)
+	}
+	owner := e.packages["extension"].owner
+	if err := e.unloadPlugin("extension"); err != nil {
+		t.Fatal(err)
+	}
+	original, serial, callbacks := e.manifest.Commands[0], e.serial, len(e.functions)
+	e.owner = owner
+
+	if err := e.L.DoString(`
+for _ = 1, 20 do
+	local ok, err = pcall(create_command, "discarded", function() end)
+	assert(not ok and string.find(err, "surface owner is no longer loaded", 1, true))
+end
+`); err != nil {
+		t.Fatal(err)
+	}
+	if e.serial != serial || len(e.functions) != callbacks || len(e.manifest.Commands) != 1 || e.manifest.Commands[0] != original || e.surfaceOwners[owner] != "" {
+		t.Fatal("retired registration retained a callback, command or lease")
 	}
 }

@@ -149,8 +149,10 @@ func (e *engine) installRegistration(api *lua.LTable) {
 				L.RaiseError("invalid, reserved or duplicate command: %s", name)
 			}
 			description := L.OptString(3, "lua command")
-			callback := e.callback(L, L.Get(2))
-			e.setOwnedCommand(Command{Name: name, Description: description, Callback: callback, NeedsArgument: arguments, Bang: bang})
+			function := L.CheckFunction(2)
+			lease := e.surfaceLease()
+			callback := e.callback(L, function)
+			e.setOwnedCommand(Command{Name: name, Description: description, Callback: callback, Owner: e.owner, Lease: lease, NeedsArgument: arguments, Bang: bang})
 			return 0
 		},
 		"delete": func(L *lua.LState) int {

@@ -11,7 +11,8 @@ import (
 func TestModulePreparationReentersThroughItsInitializer(t *testing.T) {
 	for _, imported := range []string{"target", "extra"} {
 		t.Run(imported, func(t *testing.T) {
-			e, _ := moduleRequireFixture(t)
+			e := moduleProviderFixture(t)
+			e.L.SetContext(t.Context())
 			main := e.L
 			var caller *lua.LState
 			main.SetGlobal("audit", main.NewFunction(func(L *lua.LState) int {
@@ -19,7 +20,7 @@ func TestModulePreparationReentersThroughItsInitializer(t *testing.T) {
 					caller = L
 				}
 				phase := L.CheckString(1)
-				owner := "resolver"
+				owner := e.packages["resolver"].owner
 				if phase != "prepare" {
 					owner = e.packages["provider"].owner
 				}
@@ -28,32 +29,60 @@ func TestModulePreparationReentersThroughItsInitializer(t *testing.T) {
 				}
 				return 0
 			}))
-			if err := main.DoString(fmt.Sprintf(`local descriptor = {
- plugin = "provider", check = function() end,
- prepare = function()
-  preparations = (preparations or 0) + 1
-  audit("prepare")
-  wraith.commands.create("prepared", function() end)
-  wraith.plugins.load("initializer", {}, {dependency=false})
- end,
- activate = function()
-  activations = (activations or 0) + 1
-  wraith.plugins.load("provider", {}, {dependency=false})
- end,
+			if err := main.DoString(fmt.Sprintf(`
+local descriptor = {
+	plugin = "provider",
+	check = function() end,
+	prepare = function()
+		preparations = (preparations or 0) + 1
+		audit("prepare")
+		wraith.commands.create("prepared", function() end)
+		wraith.plugins.load("initializer", {}, { dependency = false })
+	end,
+	activate = function()
+		activations = (activations or 0) + 1
+		wraith.plugins.load("provider", {}, { dependency = false })
+	end,
 }
-descriptors.target, descriptors.extra = descriptor, descriptor
-package.preload.initializer = function() return {setup=function() assert(require(%q)) end} end
-package.preload.provider = function() return {setup=function() audit("setup") end} end
-package.preload.target = function()
- audit("source")
- wraith.commands.create("source", function() end)
- runs = (runs or 0) + 1
- return {}
+package.preload.resolver = function()
+	return {
+		setup = function()
+			wraith.modules.provider(function(name)
+				if name == "target" or name == "extra" then
+					return descriptor
+				end
+			end)
+		end,
+	}
 end
-package.preload.extra = function() audit("extra"); return true end
+wraith.plugins.load("resolver")
+package.preload.initializer = function()
+	return {
+		setup = function()
+			assert(require(%q))
+		end,
+	}
+end
+package.preload.provider = function()
+	return {
+		setup = function()
+			audit("setup")
+		end,
+	}
+end
+package.preload.target = function()
+	audit("source")
+	wraith.commands.create("source", function() end)
+	runs = (runs or 0) + 1
+	return {}
+end
+package.preload.extra = function()
+	audit("extra")
+	return true
+end
 local thread = coroutine.create(function()
- local value = require("target")
- assert(require("target") == value and require("extra"))
+	local value = require("target")
+	assert(require("target") == value and require("extra"))
 end)
 local ok, err = coroutine.resume(thread)
 assert(ok, err)
@@ -70,9 +99,9 @@ assert(preparations == 1 and activations == 1 and runs == 1)
 			for _, command := range e.manifest.Commands {
 				want := owner
 				if command.Name == "prepared" {
-					want = "resolver"
+					want = e.packages["resolver"].owner
 				}
-				if e.callbackOwners[command.Callback] != want {
+				if e.callbackOwners[command.Callback] != want || command.Owner != want || !e.surfaces.OwnerValid(command.Owner, command.Lease) {
 					t.Fatalf("%s has the wrong owner", command.Name)
 				}
 			}
