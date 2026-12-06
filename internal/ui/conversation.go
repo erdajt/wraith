@@ -60,6 +60,8 @@ type conversation struct {
 	notice string
 	popup  *menu
 	held   *question
+	// wary marks the next approval as one the user did not open, so it starts on a choice that runs nothing.
+	wary bool
 }
 
 // question is something the assistant needs answered before its conversation can go on.

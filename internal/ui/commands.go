@@ -100,7 +100,12 @@ func (a *App) runNativeCommand(name, arg string) tea.Cmd {
 			a.notice = "nothing is waiting to be asked"
 			return nil
 		}
-		return a.openHeld(true)
+		label := a.held.label
+		cmd := a.openHeld(true)
+		if a.held != nil {
+			a.notice = "the " + label + " opens after the current dialog or operation"
+		}
+		return cmd
 	case "model", "think", "settings", "set", "theme", "context", "compact", "cancel", "thinking":
 		return a.modelCommand(name, arg)
 	case "clear", "resume", "archives", "restore", "export", "retry", "terminal-restart", "quit", "q":

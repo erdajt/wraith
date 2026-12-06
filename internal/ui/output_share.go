@@ -73,6 +73,10 @@ func (a *App) shareRun(r runner.Record) tea.Cmd {
 // a call that cannot start stays owed, and nothing on screen is closed for it.
 func (a *App) continueEvidence() tea.Cmd {
 	a.owe()
+	if a.held != nil {
+		// the waiting question is answered first; the call stays owed and carries what was just added.
+		return nil
+	}
 	if !a.storeRuns() {
 		return nil
 	}

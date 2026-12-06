@@ -126,7 +126,7 @@ func (a *App) inputAvailable() bool {
 	if a.pluginDialog != nil {
 		return true
 	}
-	if a.editing || a.proposal != nil || a.commandMode {
+	if a.editing || a.deciding() || a.commandMode {
 		return false
 	}
 	if a.popup != nil || strings.HasPrefix(a.focus, "terminal") {

@@ -17,6 +17,9 @@ import (
 	"github.com/erdajt/wraith/internal/vim"
 )
 
+// maxQueued bounds the prompts that wait for one model call, so a repeating key or extension cannot grow them without end.
+const maxQueued = 32
+
 // submit dispatches commands or persists a prompt after privacy and context-budget checks.
 func (a *App) submit() tea.Cmd {
 	draft := a.Prompt.String()
@@ -47,6 +50,10 @@ func (a *App) submit() tea.Cmd {
 		return nil
 	}
 	if a.busy {
+		if len(a.queued) >= maxQueued {
+			a.notice = fmt.Sprintf("%d prompts are already queued · draft retained", maxQueued)
+			return nil
+		}
 		// the conversation is taken: the prompt waits its turn and joins the next model call.
 		a.queued = append(a.queued, text)
 		a.rememberInput(text)
@@ -79,6 +86,18 @@ func (a *App) submit() tea.Cmd {
 		return nil
 	}
 
+	probe.Draft = ""
+	if probe.Title == "untitled" {
+		r := []rune(text)
+		probe.Title = string(r[:min(len(r), 60)])
+	}
+	// nothing of the old turn is given up until the new one is saved.
+	if err := a.Store.Save(probe); err != nil {
+		a.notice = err.Error()
+		return nil
+	}
+	original := a.Session
+	a.Session, a.queued = probe, nil
 	a.rememberInput(text)
 	a.Prompt = vim.New()
 	a.agentReads, a.pendingTool = 0, nil
@@ -87,20 +106,6 @@ func (a *App) submit() tea.Cmd {
 	// a new prompt supersedes whatever the assistant was waiting to ask.
 	a.proposal, a.pendingAgent = nil, false
 	a.dropHeld()
-	original, queued := a.Session, a.queued
-	a.queued = nil
-	probe.Draft = ""
-	a.Session = probe
-	if a.Session.Title == "untitled" {
-		r := []rune(text)
-		a.Session.Title = string(r[:min(len(r), 60)])
-	}
-	if err := a.Store.Save(a.Session); err != nil {
-		a.Session, a.queued = original, queued
-		a.Prompt.Set(draft)
-		a.notice = err.Error()
-		return nil
-	}
 	for _, id := range released {
 		delete(a.awaited, id)
 	}
@@ -114,14 +119,12 @@ func (a *App) sendQueued() tea.Cmd {
 	if len(a.queued) == 0 || !a.canContinue() {
 		return nil
 	}
-	if time.Now().Before(a.owedAfter) && a.owedConfig == configDigest(a.Config) {
+	if a.paused() {
 		return nil
 	}
-	// a failure below is retried after a pause or a configuration change, never on every tick.
-	pause := func() { a.owedAfter, a.owedConfig = time.Now().Add(10*time.Second), configDigest(a.Config) }
 	if err := a.refreshVariables(); err != nil {
 		a.notice = err.Error()
-		pause()
+		a.pause()
 		return nil
 	}
 
@@ -133,17 +136,21 @@ func (a *App) sendQueued() tea.Cmd {
 		a.notice = err.Error()
 		var overflow *provider.ContextError
 		if !errors.As(err, &overflow) {
-			pause()
+			a.pause()
 			return nil
 		}
 		if a.Config.Compact.Mode == "auto" {
 			cmd := a.startCompact()
 			if !a.busy {
-				pause()
+				a.pause()
 			}
 			return cmd
 		}
 		return a.raise("compaction", func() tea.Cmd {
+			// the queue may have gone back to the draft while this waited.
+			if len(a.queued) == 0 {
+				return nil
+			}
 			a.popup = &menu{Kind: "overflow", Title: "compact before sending the queued prompt?", Items: []item{{"yes · compact and send", "yes", ""}, {"no · return it to the draft", "no", ""}}}
 			return nil
 		})
@@ -354,6 +361,8 @@ func (a *App) receive(m streamMsg) tea.Cmd {
 	if m.Err != nil {
 		return nil
 	}
+	// a request belongs to the reply that made it, so one that never reached a dialog ends here.
+	a.proposal = nil
 
 	if a.Config.Execution.Mode == "agent" {
 		tool, err := contextual.RequestedTool(m.Chunk.Message.Content)

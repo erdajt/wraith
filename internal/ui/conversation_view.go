@@ -92,6 +92,10 @@ func (anchor textAnchor) locate(rows []rendered) (int, int, bool) {
 			best, distance = i, d
 		}
 	}
+	if !found && anchor.section == "queued" && len(rows) > 0 {
+		// a queued prompt that was sent joined the end of the conversation.
+		best = len(rows) - 1
+	}
 	column := 0
 	if found {
 		column = max(0, min(anchor.cell-rows[best].Cell, ansi.StringWidth(rows[best].Text)-1))

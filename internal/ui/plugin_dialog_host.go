@@ -22,7 +22,7 @@ func (a *App) openPluginDialog(runtime *plugin.Runtime, spec plugin.Dialog) tea.
 		runtime.DiscardScheduled([]string{spec.ID})
 		return nil
 	}
-	if a.pluginDialog != nil || a.popup != nil || a.editing || a.proposal != nil {
+	if a.pluginDialog != nil || a.popup != nil || a.editing || a.deciding() {
 		return a.submitPluginDecision(pluginDecisionMsg{runtime, spec, map[string]any{"cancelled": true, "reason": "busy"}})
 	}
 
@@ -111,7 +111,7 @@ func (a *App) reconcilePluginDialog() tea.Cmd {
 	if d.spec.Invocation != "" && !d.runtime.InvocationValid(d.spec.Invocation) {
 		return a.finishPluginDialog(map[string]any{"cancelled": true, "reason": "invocation ended"})
 	}
-	if a.popup != nil || a.proposal != nil || a.editing {
+	if a.popup != nil || a.deciding() || a.editing {
 		return a.finishPluginDialog(map[string]any{"cancelled": true, "reason": "superseded"})
 	}
 	buffer, err := d.runtime.Surfaces().Buffer(d.buffer.ID)

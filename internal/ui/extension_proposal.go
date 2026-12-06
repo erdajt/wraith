@@ -106,6 +106,7 @@ func (a *App) showExtensionApproval(p proposal) tea.Cmd {
 		{"view full request", "view", "inspect the tool and complete arguments"},
 		{"reject", "cancel", "stop this agent turn"},
 	}}
+	a.cautious()
 	return nil
 }
 

@@ -20,7 +20,12 @@ func (a *App) recoverTransformedBudget(m streamMsg) tea.Cmd {
 		}
 		a.Session = candidate
 		a.Prompt.Set(m.Submission.Draft)
-		a.pendingPrompt = strings.TrimSpace(m.Submission.Draft)
+		// prompts queued behind the one that came back follow it, in the order they were written.
+		if len(a.queued) > 0 {
+			a.Prompt.Set(strings.Join(append([]string{m.Submission.Draft}, a.queued...), "\n\n"))
+			a.queued = nil
+		}
+		a.pendingPrompt = strings.TrimSpace(a.Prompt.String())
 		a.pendingAgent = false
 		restored = true
 	}

@@ -78,7 +78,10 @@ func (a *App) View() string {
 	status := a.noticeText(a.notice, p)
 	if a.held != nil {
 		// shown until the request is answered, so it cannot be overwritten like an ordinary notice.
-		status = a.held.label + " waiting · it opens when your input is free · " + keyHints("/pending opens it now", p)
+		status = a.held.label + " waiting · " + keyHints("/pending opens it now", p)
+		if a.notice != "" {
+			status += " · " + a.noticeText(a.notice, p)
+		}
 	}
 	if a.loading {
 		frames := []string{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"}

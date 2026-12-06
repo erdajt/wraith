@@ -62,6 +62,7 @@ func (a *App) showApproval(p proposal) tea.Cmd {
 	if p.Background {
 		a.popup.Title = "approve background command · " + p.launch.Directory
 	}
+	a.cautious()
 	return nil
 }
 
@@ -315,6 +316,7 @@ func (a *App) storeRuns() bool {
 	}
 	if err := a.Store.Save(candidate); err != nil {
 		a.notice = "command evidence pending: " + err.Error()
+		a.pause()
 		return false
 	}
 	a.Session = candidate
@@ -329,6 +331,17 @@ func (a *App) storeRuns() bool {
 		a.agentReads = 0
 	}
 	return true
+}
+
+// pause rests this conversation's loop after a step that could not be taken,
+// so it is tried again in ten seconds or when the configuration changes, never on every tick.
+func (a *App) pause() {
+	a.owedAfter, a.owedConfig = time.Now().Add(10*time.Second), configDigest(a.Config)
+}
+
+// paused reports whether the loop is resting after a failed step.
+func (a *App) paused() bool {
+	return time.Now().Before(a.owedAfter) && a.owedConfig == configDigest(a.Config)
 }
 
 // owe records that the current turn of this conversation is owed a model call.
@@ -346,10 +359,7 @@ func (a *App) deliverRuns() tea.Cmd {
 	if a.receiptSession != a.Session.ID || a.receiptGeneration != a.generation || a.agentStopped {
 		a.receiptSession, a.receiptGeneration = "", ""
 	}
-	if !a.storeRuns() || a.receiptSession == "" || !a.canContinue() {
-		return nil
-	}
-	if time.Now().Before(a.owedAfter) && a.owedConfig == configDigest(a.Config) {
+	if a.paused() || !a.storeRuns() || a.receiptSession == "" || !a.canContinue() {
 		return nil
 	}
 	return a.continueEvidence()

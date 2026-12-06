@@ -137,14 +137,17 @@ func (a *App) windowTranscript(view *conversationView, w int, focused bool) []re
 		add("", i)
 	}
 	// queued prompts are shown below the live reply; they are not messages yet, so nothing can select or edit them.
+	// every row gets its own source line, so a cursor resting on one stays there when the view is rebuilt.
+	section, sourceLine, sourceCell = "queued", 0, 0
 	for _, text := range a.queued {
-		section, sourceLine, sourceCell = "queued", 0, 0
 		add(ink(p.Muted, "◇ YOU  queued · sent with the next model call"), -1)
-		for n, line := range strings.Split(clean(text), "\n") {
-			sourceLine = n
+		sourceLine++
+		for _, line := range strings.Split(clean(text), "\n") {
 			add(ink(p.Muted, line), -1)
+			sourceLine++
 		}
 		add("", -1)
+		sourceLine++
 	}
 	view.reflow(out)
 	return out

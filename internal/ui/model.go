@@ -249,9 +249,14 @@ func New(c config.Config, p config.Paths, s session.Session, demo bool, extensio
 	a.pendingRuns, a.awaited = map[string]runner.Record{}, map[string]time.Time{}
 	a.jobs = runner.NewManager(a.history(), c.Execution.MaxJobs)
 	if !demo {
-		if recovered, e := a.history().Recover(); e != nil {
+		// what was recovered is reported even when another journal could not be.
+		recovered, e := a.history().Recover()
+		switch {
+		case e != nil && len(recovered) > 0:
+			a.notice = "recovered interrupted commands · /history · command recovery: " + e.Error()
+		case e != nil:
 			a.notice = "command recovery: " + e.Error()
-		} else if len(recovered) > 0 {
+		case len(recovered) > 0:
 			a.notice = "recovered interrupted commands · /history"
 		}
 	}

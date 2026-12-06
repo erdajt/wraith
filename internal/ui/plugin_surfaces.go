@@ -48,7 +48,7 @@ func (a *App) applySurfaceMutation(runtime *plugin.Runtime, mutation plugin.Surf
 			}
 		}
 	}
-	if (mutation.Operation == "window.focus" || mutation.Window != nil && mutation.Window.Focus) && (a.popup != nil || a.pluginDialog != nil || a.editing || a.proposal != nil) {
+	if (mutation.Operation == "window.focus" || mutation.Window != nil && mutation.Window.Focus) && (a.popup != nil || a.pluginDialog != nil || a.editing || a.deciding()) {
 		return errors.New("surface focus is unavailable while a dialog owns input")
 	}
 	delta, err := runtime.Surfaces().Apply(mutation)
