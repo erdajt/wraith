@@ -133,7 +133,8 @@ func (h History) execute(ctx context.Context, r Record, live *liveRun, emit func
 	cmd.Cancel = func() error {
 		err := syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
 		if errors.Is(err, syscall.ESRCH) {
-			return nil
+			// nothing was left to stop, so the wait reports the process's own exit.
+			return os.ErrProcessDone
 		}
 		return err
 	}
@@ -197,11 +198,15 @@ func (h History) finish(ctx context.Context, r Record, live *liveRun, output *ca
 		r.Error = err.Error()
 		r.Status = "failed"
 	}
-	if ctx.Err() != nil {
+	// a job that returned cleanly before a stop landed keeps its own outcome.
+	if ctx.Err() != nil && err != nil {
 		r.Status = "cancelled"
 		r.Error = ctx.Err().Error()
+		var cause stopCause
 		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
 			r.Status = "timed_out"
+		} else if errors.As(context.Cause(ctx), &cause) {
+			r.StopCause = string(cause)
 		}
 	}
 

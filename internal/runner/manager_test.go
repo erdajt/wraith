@@ -101,7 +101,7 @@ func TestManagerCancellationIsScopedToOriginatingTurn(t *testing.T) {
 		}
 	}
 
-	if !m.Cancel(other) {
+	if !m.Stop(other, "user") {
 		t.Fatal("remaining job disappeared")
 	}
 }
@@ -174,13 +174,14 @@ func TestTurnCancellationPreservesManualJobs(t *testing.T) {
 		{"other turn", Record{Session: "chat", Generation: "other", AgentRequested: true}, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			var cause error
 			cancelled := false
 			m := NewManager(History{}, 1)
-			m.jobs["job"] = &jobState{Job: Job{Record: tc.record}, cancel: func() { cancelled = true }}
+			m.jobs["job"] = &jobState{Job: Job{Record: tc.record}, cancel: func(err error) { cancelled, cause = true, err }}
 			m.CancelTurn("chat", "turn")
 
-			if cancelled != tc.want {
-				t.Fatalf("cancelled = %v, want %v", cancelled, tc.want)
+			if cancelled != tc.want || tc.want && cause != stopCause("decline") {
+				t.Fatalf("cancelled = %v by %v, want %v", cancelled, cause, tc.want)
 			}
 		})
 	}

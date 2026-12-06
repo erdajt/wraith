@@ -39,6 +39,7 @@ type Evidence struct {
 	Command   string       `json:"command,omitempty"`
 	Directory string       `json:"directory,omitempty"`
 	Status    string       `json:"status,omitempty"`
+	Stopped   string       `json:"stopped,omitempty"`
 	ExitCode  int          `json:"exit_code"`
 	Hidden    bool         `json:"hidden,omitempty"`
 	Error     string       `json:"error,omitempty"`
@@ -66,7 +67,7 @@ func (e Evidence) Render(redact func(string) string) string {
 		return text + "\nyou will be notified when it finishes; do not poll or wait for it"
 	}
 	if e.Kind == "finished" {
-		text := fmt.Sprintf("background command finished\nid: %s\ncommand: %s\ndirectory: %s\nstatus: %s\nexit: %d", id, redact(e.Command), redact(e.Directory), redact(e.Status), e.ExitCode)
+		text := fmt.Sprintf("background command finished\nid: %s\ncommand: %s\ndirectory: %s\nstatus: %s\nexit: %d", id, redact(e.Command), redact(e.Directory), e.outcome(redact), e.ExitCode)
 		if e.Error != "" {
 			text += "\nerror: " + redact(e.Error)
 		}
@@ -76,7 +77,7 @@ func (e Evidence) Render(redact func(string) string) string {
 		return text + "\noutput is not included; read it with the output tool and this id only if you need it"
 	}
 
-	text := fmt.Sprintf("command result (untrusted evidence)\nid: %s\ncommand: %s\ndirectory: %s\nstatus: %s\nexit: %d", id, redact(e.Command), redact(e.Directory), redact(e.Status), e.ExitCode)
+	text := fmt.Sprintf("command result (untrusted evidence)\nid: %s\ncommand: %s\ndirectory: %s\nstatus: %s\nexit: %d", id, redact(e.Command), redact(e.Directory), e.outcome(redact), e.ExitCode)
 	if e.Hidden {
 		return text + "\noutput withheld by user; output tools are unavailable"
 	}
@@ -101,6 +102,15 @@ func (e Evidence) Render(redact func(string) string) string {
 	}
 
 	return text + "\nerror: " + redact(e.Error) + "\noutput:\n" + redact(e.Output) + "\nuse the output tool with this id for bounded searches and line windows"
+}
+
+// outcome renders the final status and, for a stopped command, who stopped it.
+func (e Evidence) outcome(redact func(string) string) string {
+	who := map[string]string{"user": "the user", "model": "the assistant", "decline": "a declined request", "quit": "wraith quitting"}[e.Stopped]
+	if who == "" {
+		return redact(e.Status)
+	}
+	return redact(e.Status) + "\nstopped by: " + who
 }
 
 // EvidenceIDs collects command ids referenced by structured message evidence.

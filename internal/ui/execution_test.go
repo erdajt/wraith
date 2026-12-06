@@ -48,7 +48,7 @@ func TestFailedLaunchRestoresApprovalAndFrozenCommand(t *testing.T) {
 			if _, err := a.variableStore().Save(a.Directory, variables.Directory, state.Revision, "TARGET=second.example\n"); err != nil {
 				t.Fatal(err)
 			}
-			a.jobs.Cancel(blocker.ID)
+			a.jobs.Stop(blocker.ID, "user")
 			finishJobs(t, a)
 			a.menuKey(tea.KeyMsg{Type: tea.KeyEnter})
 			finishJobs(t, a)

@@ -144,7 +144,7 @@ func (a *App) acceptJob(record runner.Record, continueAgent bool) tea.Cmd {
 		return nil
 	}
 
-	a.cancel = func() { a.jobs.Cancel(record.ID) }
+	a.cancel = func() { a.jobs.Stop(record.ID, "user") }
 	a.busy, a.executing = true, true
 	a.phase = "running command"
 	a.showRun(record, "")
@@ -428,7 +428,7 @@ func (a *App) pendingEvidence() (session.Session, bool) {
 			// a model that already continued past the job gets the outcome and reads output only if it needs it.
 			// its turn has moved on, so the notification wakes the model whichever turn started the job.
 			background := receipted(candidate.Messages, id)
-			evidence := session.Evidence{ID: id, Kind: "finished", Command: a.Variables.Redact(r.Command), Directory: a.Variables.Redact(r.Directory), Status: r.Status, ExitCode: r.ExitCode, Hidden: r.OutputHidden || !r.ShareOutput, Error: a.Variables.Redact(r.Error)}
+			evidence := session.Evidence{ID: id, Kind: "finished", Command: a.Variables.Redact(r.Command), Directory: a.Variables.Redact(r.Directory), Status: r.Status, Stopped: r.StopCause, ExitCode: r.ExitCode, Hidden: r.OutputHidden || !r.ShareOutput, Error: a.Variables.Redact(r.Error)}
 			if !background {
 				evidence = a.commandEvidence(r)
 			}

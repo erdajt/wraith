@@ -17,9 +17,14 @@ type Job struct {
 
 type jobState struct {
 	Job
-	cancel  context.CancelFunc
+	cancel  context.CancelCauseFunc
 	capture capture
 }
+
+// stopCause names who ended a job; it travels as the cancellation cause so the saved record can state it.
+type stopCause string
+
+func (c stopCause) Error() string { return "stopped by " + string(c) }
 
 type Manager struct {
 	mu      sync.Mutex
@@ -89,13 +94,15 @@ func (m *Manager) start(ctx context.Context, record Record, timeout time.Duratio
 		return err
 	}
 
-	child, cancel := context.WithTimeout(ctx, timeout)
+	timed, expire := context.WithTimeout(ctx, timeout)
+	child, cancel := context.WithCancelCause(timed)
 	job := &jobState{Job: Job{Record: record}, cancel: cancel, capture: capture{limit: record.CaptureLimit, tailLimit: record.TailLimit}}
 	m.jobs[record.ID] = job
 	m.workers.Add(1)
 	go func() {
 		defer m.workers.Done()
-		defer cancel()
+		defer expire()
+		defer cancel(nil)
 
 		result, err := execute(child, record, live, func(output string) {
 			m.mu.Lock()
@@ -136,8 +143,9 @@ func (m *Manager) Snapshot() []Job {
 	return out
 }
 
-// Cancel requests cancellation and reports whether the job was still active.
-func (m *Manager) Cancel(id string) bool {
+// Stop requests cancellation on behalf of cause (user or model) and reports whether the job was still active.
+// the saved record names the cause only when the stop is what ended the job.
+func (m *Manager) Stop(id, cause string) bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
@@ -145,7 +153,7 @@ func (m *Manager) Cancel(id string) bool {
 	if job == nil || job.cancel == nil {
 		return false
 	}
-	job.cancel()
+	job.cancel(stopCause(cause))
 	return true
 }
 
@@ -160,7 +168,7 @@ func (m *Manager) CancelTurn(session, generation string) {
 
 	for _, job := range m.jobs {
 		if job.Record.AgentRequested && job.Record.Session == session && job.Record.Generation == generation && job.cancel != nil {
-			job.cancel()
+			job.cancel(stopCause("decline"))
 		}
 	}
 }
@@ -180,7 +188,7 @@ func (m *Manager) Close() {
 	m.closed = true
 	for _, job := range m.jobs {
 		if job.cancel != nil {
-			job.cancel()
+			job.cancel(stopCause("quit"))
 		}
 	}
 	m.mu.Unlock()

@@ -44,5 +44,9 @@ func (h History) executeTask(ctx context.Context, record Record, live *liveRun, 
 	if err != nil {
 		exitCode = 1
 	}
+	if err == nil && ctx.Err() != nil {
+		// a cooperative task that returns quietly after a stop was still stopped.
+		return h.finish(ctx, record, live, output, exitCode, ctx.Err())
+	}
 	return h.finish(ctx, record, live, output, exitCode, err)
 }
