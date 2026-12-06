@@ -152,6 +152,7 @@ type App struct {
 	receiptSession, receiptGeneration string
 	owedAfter                         time.Time
 	owedConfig                        [32]byte
+	queued                            []string
 
 	outputRead  *outputReadState
 	pendingTool *contextual.ToolRequest

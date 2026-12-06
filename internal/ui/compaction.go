@@ -75,6 +75,7 @@ func (a *App) finishCompact(m compactMsg) tea.Cmd {
 		a.pendingPrompt = ""
 		a.pendingAgent = false
 		a.pendingTool, a.agentStopped = nil, true
+		a.restoreQueued()
 		a.notice = "compaction stopped: " + m.Err.Error()
 		return nil
 	}
@@ -85,6 +86,7 @@ func (a *App) finishCompact(m compactMsg) tea.Cmd {
 		a.pendingPrompt = ""
 		a.pendingAgent = false
 		a.pendingTool, a.agentStopped = nil, true
+		a.restoreQueued()
 		a.notice = "could not commit compacted context: " + err.Error()
 		return nil
 	}
@@ -115,6 +117,14 @@ func (a *App) finishCompact(m compactMsg) tea.Cmd {
 		return a.approve(*a.proposal)
 	}
 	return nil
+}
+
+// declineOverflow keeps the context as it is: nothing pending is sent, and queued prompts return to the draft.
+func (a *App) declineOverflow() {
+	a.pendingPrompt = ""
+	a.pendingAgent = false
+	a.pendingTool = nil
+	a.restoreQueued()
 }
 
 // declineCompact persists a decline and starts compaction after the third refusal.

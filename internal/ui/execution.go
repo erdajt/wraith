@@ -270,6 +270,9 @@ func (a *App) syncJobs() tea.Cmd {
 		a.storeRuns()
 		return a.runPendingTool()
 	}
+	if cmd := a.sendQueued(); cmd != nil {
+		return cmd
+	}
 	return a.deliverRuns()
 }
 

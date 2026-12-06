@@ -136,6 +136,16 @@ func (a *App) windowTranscript(view *conversationView, w int, focused bool) []re
 		section, sourceLine, sourceCell = "gap", 0, 0
 		add("", i)
 	}
+	// queued prompts are shown below the live reply; they are not messages yet, so nothing can select or edit them.
+	for _, text := range a.queued {
+		section, sourceLine, sourceCell = "queued", 0, 0
+		add(ink(p.Muted, "◇ YOU  queued · sent with the next model call"), -1)
+		for n, line := range strings.Split(clean(text), "\n") {
+			sourceLine = n
+			add(ink(p.Muted, line), -1)
+		}
+		add("", -1)
+	}
 	view.reflow(out)
 	return out
 }

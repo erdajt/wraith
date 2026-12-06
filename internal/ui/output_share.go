@@ -77,14 +77,20 @@ func (a *App) continueEvidence() tea.Cmd {
 		return nil
 	}
 	candidate := a.Session.Clone()
-	if released := a.releaseAwaited(&candidate); len(released) > 0 {
+	released := a.releaseAwaited(&candidate)
+	if prompts := a.takeQueued(&candidate); prompts || len(released) > 0 {
 		if err := a.Store.Save(candidate); err != nil {
-			a.notice = "job receipt save failed: " + err.Error()
+			a.notice = "conversation save failed: " + err.Error()
+			a.owedAfter, a.owedConfig = time.Now().Add(10*time.Second), configDigest(a.Config)
 			return nil
 		}
 		a.Session = candidate
 		for _, id := range released {
 			delete(a.awaited, id)
+		}
+		if prompts {
+			// a prompt from the user gives the turn fresh budgets, as a submitted one does.
+			a.queued, a.agentSteps, a.agentReads = nil, 0, 0
 		}
 	}
 

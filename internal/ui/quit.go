@@ -12,6 +12,10 @@ func (a *App) quit() tea.Cmd { return a.closeWorkspace(closeRequest{All: true}) 
 
 // closeWorkspace saves a consistent session before closing a view or shutting down.
 func (a *App) closeWorkspace(request closeRequest) tea.Cmd {
+	if request.All || len(a.windows) == 1 {
+		// a queued prompt is unsent input; leaving treats it as the draft it came from.
+		a.restoreQueued()
+	}
 	if a.Prompt.String() != "" && !request.Force && !request.Save {
 		a.notice = "unsent draft · :w sends · :wq saves and quits · :q! closes and discards · :qa! quits and discards"
 		return nil

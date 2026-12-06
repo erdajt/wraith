@@ -83,6 +83,9 @@ func (a *App) View() string {
 	if a.busy {
 		frames := []string{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"}
 		status = frames[a.frame%len(frames)] + " " + a.phase + " · " + keyHints(a.Config.Keys["cancel"]+" cancels", p)
+		if len(a.queued) > 0 {
+			status += fmt.Sprintf(" · %d queued", len(a.queued))
+		}
 	}
 	rows[a.height-3] = base(p, "  "+ink(p.Accent, ansi.Truncate(status, w-4, "…")), w)
 	footer := "  " + keyHints(a.Config.Keys["send"]+" send · "+a.Config.Keys["focus"]+" focus · : commands · /help help · "+a.Config.Keys["quit"]+" quit", p)

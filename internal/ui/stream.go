@@ -42,12 +42,16 @@ func (a *App) submit() tea.Cmd {
 		a.notice = "model is loading · draft retained"
 		return nil
 	}
-	if a.busy {
-		a.notice = "wait for the current operation or press " + a.Config.Keys["cancel"]
-		return nil
-	}
 	if a.demo {
 		a.notice = "demo mode does not send prompts"
+		return nil
+	}
+	if a.busy {
+		// the conversation is taken: the prompt waits its turn and joins the next model call.
+		a.queued = append(a.queued, text)
+		a.rememberInput(text)
+		a.Prompt = vim.New()
+		a.notice = "prompt queued · sent with the next model call · press " + a.Config.Keys["cancel"] + " to edit it"
 		return nil
 	}
 
@@ -58,6 +62,8 @@ func (a *App) submit() tea.Cmd {
 
 	probe, _, _ := a.pendingEvidence()
 	released := a.releaseAwaited(&probe)
+	// prompts still queued were written first, so they are sent first, in the same save.
+	a.takeQueued(&probe)
 	probe.Messages = append(probe.Messages, session.Message{Role: "user", Content: text})
 	if _, err := a.chatBudget(probe); err != nil {
 		a.notice = err.Error()
@@ -79,7 +85,8 @@ func (a *App) submit() tea.Cmd {
 	a.agentSteps = 0
 	a.generation, a.agentStopped = session.ID(), false
 	a.proposal = nil
-	original := a.Session
+	original, queued := a.Session, a.queued
+	a.queued = nil
 	probe.Draft = ""
 	a.Session = probe
 	if a.Session.Title == "untitled" {
@@ -87,7 +94,7 @@ func (a *App) submit() tea.Cmd {
 		a.Session.Title = string(r[:min(len(r), 60)])
 	}
 	if err := a.Store.Save(a.Session); err != nil {
-		a.Session = original
+		a.Session, a.queued = original, queued
 		a.Prompt.Set(draft)
 		a.notice = err.Error()
 		return nil
@@ -96,6 +103,76 @@ func (a *App) submit() tea.Cmd {
 		delete(a.awaited, id)
 	}
 	return a.startChatSubmission(&chatSubmission{Before: original, Draft: draft})
+}
+
+// sendQueued starts a turn for prompts queued while the conversation was taken, once nothing else holds it.
+// an open dialog is answered first, and a tool reply never gets here, because its own model call carries the queue.
+// a request that could not even be shown is superseded, as a submitted prompt supersedes it.
+func (a *App) sendQueued() tea.Cmd {
+	if len(a.queued) == 0 || !a.canContinue() {
+		return nil
+	}
+	if time.Now().Before(a.owedAfter) && a.owedConfig == configDigest(a.Config) {
+		return nil
+	}
+	// a failure below is retried after a pause or a configuration change, never on every tick.
+	pause := func() { a.owedAfter, a.owedConfig = time.Now().Add(10*time.Second), configDigest(a.Config) }
+	if err := a.refreshVariables(); err != nil {
+		a.notice = err.Error()
+		pause()
+		return nil
+	}
+
+	// the prompts stay queued until the context has room, so declining compaction returns them to the draft.
+	probe, _, _ := a.pendingEvidence()
+	a.releaseAwaited(&probe)
+	a.takeQueued(&probe)
+	if _, err := a.chatBudget(probe); err != nil {
+		a.notice = err.Error()
+		var overflow *provider.ContextError
+		if !errors.As(err, &overflow) {
+			pause()
+			return nil
+		}
+		if a.Config.Compact.Mode == "auto" {
+			cmd := a.startCompact()
+			if !a.busy {
+				pause()
+			}
+			return cmd
+		}
+		a.popup = &menu{Kind: "overflow", Title: "compact before sending the queued prompt?", Items: []item{{"yes · compact and send", "yes", ""}, {"no · return it to the draft", "no", ""}}}
+		return nil
+	}
+
+	a.proposal = nil
+	a.generation, a.agentStopped = session.ID(), false
+	return a.continueEvidence()
+}
+
+// takeQueued moves the queued prompts into a conversation as user messages and reports whether there were any.
+func (a *App) takeQueued(candidate *session.Session) bool {
+	for _, text := range a.queued {
+		candidate.Messages = append(candidate.Messages, session.Message{Role: "user", Content: text})
+		if candidate.Title == "untitled" {
+			r := []rune(text)
+			candidate.Title = string(r[:min(len(r), 60)])
+		}
+	}
+	return len(a.queued) > 0
+}
+
+// restoreQueued returns queued prompts to the draft, ahead of anything typed since, so nothing unsent is lost.
+func (a *App) restoreQueued() {
+	if len(a.queued) == 0 {
+		return
+	}
+	text := strings.Join(a.queued, "\n\n")
+	if draft := a.Prompt.String(); draft != "" {
+		text += "\n\n" + draft
+	}
+	a.Prompt.Set(text)
+	a.queued = nil
 }
 
 // startChat prepares session context and starts a cancellable response stream with corrective retries.
@@ -226,6 +303,8 @@ func (a *App) receive(m streamMsg) tea.Cmd {
 			a.partial = m.Chunk.Message
 		}
 		a.partial.Interrupted = true
+		// nothing is sent on top of a reply that failed; the user decides with the text back in the draft.
+		a.restoreQueued()
 		a.notice = m.Err.Error() + " · /retry"
 	} else {
 		a.partial = m.Chunk.Message

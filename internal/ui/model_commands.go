@@ -87,6 +87,7 @@ func (a *App) modelCommand(name, arg string) tea.Cmd {
 		return a.startCompact()
 	case "cancel":
 		a.stopAgent("user")
+		a.restoreQueued()
 		if a.cancel != nil {
 			a.cancel()
 		}

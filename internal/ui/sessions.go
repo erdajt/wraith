@@ -14,6 +14,10 @@ import (
 
 // resume loads a directory-scoped session and resets runtime navigation and agent state.
 func (a *App) resume(id string) tea.Cmd {
+	if len(a.queued) > 0 {
+		a.notice = "a queued prompt is waiting · press " + a.Config.Keys["cancel"] + " to edit it"
+		return nil
+	}
 	override := a.resumePrompt
 	a.resumePrompt = nil
 	s, err := a.Store.LoadDirectory(id, a.Directory)

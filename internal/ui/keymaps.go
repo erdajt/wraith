@@ -211,6 +211,7 @@ func (a *App) cancelInput() tea.Cmd {
 		return a.terminalKey(tea.KeyMsg{Type: tea.KeyCtrlC})
 	}
 	a.stopAgent("user")
+	a.restoreQueued()
 	if a.cancel != nil && a.busy {
 		a.cancel()
 		a.notice = "cancelling…"
