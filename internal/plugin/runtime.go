@@ -448,6 +448,16 @@ func (e *engine) invoke(parent context.Context, req request) (result Result) {
 				return Result{}
 			}
 			start = &deferred.deferred.start
+			if start.Completion != nil {
+				// the error defer is not installed yet, so a stale completion is settled here and its slot stays for cleanup.
+				_, invalidated, ok := e.invocations.completionQuery(start.ID)
+				if invalidated {
+					e.invocations.finish(start.ID, nil, errCompletionStale)
+				}
+				if invalidated || !ok {
+					return Result{}
+				}
+			}
 		}
 		delete(e.scheduled, req.callback)
 		if deferred.detached {
@@ -476,6 +486,13 @@ func (e *engine) invoke(parent context.Context, req request) (result Result) {
 	}
 	if e.invocationID != "" && !e.invocations.valid(e.invocationID) {
 		return Result{Err: errors.New("invocation is no longer active")}
+	}
+	if typed {
+		// a request held before its first claim escapes the publication sweep, so its completer must not start.
+		if _, invalidated, _ := e.invocations.completionQuery(e.invocationID); invalidated {
+			e.invocations.finish(e.invocationID, nil, errCompletionStale)
+			return Result{}
+		}
 	}
 	if e.invocationID != "" {
 		ctx, cancel := context.WithCancel(parent)

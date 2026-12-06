@@ -106,6 +106,18 @@ func (m *invocationManager) commitCompletionLocked(effect InvocationEffect, reco
 	return children, changed, err
 }
 
+// completionQuery reports a request's frozen query and whether an accepted publication invalidated it.
+// ok stays true for terminal records, so a caller can tell a settled completion from another kind of request.
+func (m *invocationManager) completionQuery(id string) (query CompletionQuery, invalidated, ok bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	record := m.records[id]
+	if record == nil || record.completion == nil {
+		return CompletionQuery{}, false, false
+	}
+	return record.completion.Query, record.completionInvalidated, true
+}
+
 // invalidateCompletions marks accepted mismatches without canceling children under registry locks.
 func (m *invocationManager) invalidateCompletions(manifest Manifest, held map[string]bool) []string {
 	m.mu.Lock()
