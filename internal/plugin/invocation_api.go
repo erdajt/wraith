@@ -16,12 +16,29 @@ func (e *engine) installInvocations(api *lua.LTable) {
 			if id != e.invocationID || !e.invocations.valid(id) {
 				L.RaiseError("invocation is canceled or does not belong to this callback")
 			}
+			if e.completion != nil {
+				// a completion settles once, with items checked against its frozen query.
+				if kind == "emit" {
+					L.RaiseError("command completion cannot emit streaming replies")
+				}
+				for _, staged := range e.effects {
+					if reply, ok := staged.Data.(InvocationEffect); staged.Name == "invocation.reply" && ok && reply.ID == id {
+						L.RaiseError("command completion already has a terminal reply")
+					}
+				}
+			}
 			effect := InvocationEffect{ID: id, Kind: kind}
 			if kind == "fail" {
 				effect.Error = L.CheckString(2)
 				if effect.Error == "" || len(effect.Error) > 4096 {
 					L.RaiseError("invocation failure requires a message within 4096 bytes")
 				}
+			} else if e.completion != nil {
+				data, err := completionItems(*e.completion, L.Get(2))
+				if err != nil {
+					L.RaiseError("invocation.finish: %v", err)
+				}
+				effect.Data = data
 			} else {
 				value, err := e.jsonCodec.toGo(L.Get(2), 0, &jsonBudget{active: map[*lua.LTable]bool{}})
 				if err != nil {

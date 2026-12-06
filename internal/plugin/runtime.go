@@ -132,6 +132,7 @@ type engine struct {
 	runtimeRoots       []string
 	invocations        *invocationManager
 	invocationID       string
+	completion         *CompletionQuery
 	deferredTouched    map[string]bool
 	acceptedExtensions map[string]bool
 	jsonCodec          jsonCodec
@@ -401,8 +402,8 @@ func (r *Runtime) serve(directory string, c config.Config, actions []string, opt
 func (e *engine) invoke(parent context.Context, req request) (result Result) {
 	e.observerErrors = nil
 	e.deferredTouched = nil
-	e.invocationID = req.invocationID
-	defer func() { result.Invocation = e.invocationID; e.invocationID = "" }()
+	e.invocationID, e.completion = req.invocationID, nil
+	defer func() { result.Invocation = e.invocationID; e.invocationID, e.completion = "", nil }()
 	e.surfacePreview = nil
 	e.surfaceReserved = e.surfaces.pendingReservations(e.surfaceReserved)
 	e.pruneResources()
@@ -487,11 +488,15 @@ func (e *engine) invoke(parent context.Context, req request) (result Result) {
 	if e.invocationID != "" && !e.invocations.valid(e.invocationID) {
 		return Result{Err: errors.New("invocation is no longer active")}
 	}
-	if typed {
-		// a request held before its first claim escapes the publication sweep, so its completer must not start.
-		if _, invalidated, _ := e.invocations.completionQuery(e.invocationID); invalidated {
-			e.invocations.finish(e.invocationID, nil, errCompletionStale)
-			return Result{}
+	if e.invocationID != "" {
+		// every callback of this call, typed or inherited, answers under the request's frozen query.
+		if query, invalidated, ok := e.invocations.completionQuery(e.invocationID); ok {
+			if typed && invalidated {
+				// a request held before its first claim escapes the publication sweep, so its completer must not start.
+				e.invocations.finish(e.invocationID, nil, errCompletionStale)
+				return Result{}
+			}
+			e.completion = &query
 		}
 	}
 	if e.invocationID != "" {
