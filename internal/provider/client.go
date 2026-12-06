@@ -68,13 +68,8 @@ func (c *Client) Models(ctx context.Context) ([]ollama.Model, error) {
 	}
 
 	if strings.HasSuffix(c.Profile.Kind, "-cli") {
-		names := c.Profile.Models
-		if len(names) == 0 {
-			names = []string{"default"}
-		}
-
 		var models []ollama.Model
-		for _, name := range names {
+		for _, name := range c.Profile.Catalog() {
 			models = append(models, ollama.Model{Name: name})
 		}
 		return models, nil
@@ -102,7 +97,7 @@ func (c *Client) Show(ctx context.Context, model string) (ollama.Info, error) {
 	}
 
 	info := ollama.Info{Capabilities: []string{"completion"}}
-	for _, value := range c.Profile.Thinking {
+	for _, value := range c.Profile.Efforts() {
 		switch value {
 		case "on":
 			info.Thinking.Values = append(info.Thinking.Values, true)

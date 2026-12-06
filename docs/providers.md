@@ -9,7 +9,7 @@
 | `openai` | openai-compatible chat completions and sse | `/models`, or configured ids |
 | `anthropic` | messages api and sse | `/models`, or configured ids |
 | `codex-cli` | installed `codex exec` with json events | native cached catalog, then app-server `model/list`; configurable ids |
-| `claude-cli` | installed `claude -p` with streaming json | configured ids, plus `default` when no catalog is set |
+| `claude-cli` | installed `claude -p` with streaming json | configured ids, or `default` with the cli aliases `fable`, `opus` and `sonnet` |
 
 built-in profiles are `ollama`, `openai`, `anthropic`, `deepseek`, `codex` and `claude`. add any number of named compatible endpoints. model availability and thinking capabilities vary by account and model; configured catalogs are explicit ids, not a claim that the service grants access.
 
@@ -68,7 +68,7 @@ install and authenticate the CLI separately. the default profiles reuse its save
 
 codex discovery reads `$CODEX_HOME/models_cache.json`, or `~/.codex/models_cache.json`. hidden models are excluded. when the cache is absent or unusable, wraith starts the native app server for a bounded `model/list` request; it does not start a conversation or generation. cached entries reflect the last codex catalog refresh and do not guarantee current account access. run codex itself to refresh stale metadata.
 
-an explicit nonempty `models` list replaces discovery. an old codex list containing only `default` now enables discovery; `default` remains available through `/model default`, where it omits the model flag. claude continues to use configured ids, or `default` when none are configured. custom codex wrappers need the app-server protocol for discovery without a cache; otherwise configure their model list.
+an explicit nonempty `models` list replaces discovery. an old codex list containing only `default` now enables discovery; `default` remains available through `/model default`, where it omits the model flag. claude has no discovery: a list that is empty or contains only `default` offers `default`, `fable`, `opus` and `sonnet`, which the cli resolves to its current models, and `/think` offers `low`, `medium`, `high`, `xhigh` and `max` unless the profile sets `thinking`. any other id still works through `/model <id>`. custom codex wrappers need the app-server protocol for discovery without a cache; otherwise configure their model list.
 
 wraith launches an isolated, noninteractive child for each request, sends the active conversation through stdin and reads structured response events. it does not attach to another interactive terminal or import an unrelated CLI conversation. wraith owns session persistence and compaction, so archived turns do not silently return through an independent CLI history.
 
