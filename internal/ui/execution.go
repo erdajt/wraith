@@ -256,37 +256,34 @@ func (a *App) syncJobs() tea.Cmd {
 	return a.deliverRuns()
 }
 
-// deliverRuns persists pending completion evidence before resuming an eligible agent turn.
+// deliverRuns stores pending completion notices, then starts the model call they owe once input is free.
+// storing never waits for a draft or a shell pane; the owed call does, and it stays owed until it starts or its turn ends.
 func (a *App) deliverRuns() tea.Cmd {
 	if a.receiptSession != a.Session.ID || a.receiptGeneration != a.generation || a.agentStopped {
 		a.receiptSession, a.receiptGeneration = "", ""
 	}
 
-	if !a.canContinue() {
-		return nil
-	}
-
-	candidate, continueAgent := a.pendingEvidence()
-	if len(candidate.DeliveredRuns) == len(a.Session.DeliveredRuns) {
-		if a.receiptSession != "" {
-			return a.continueEvidence()
+	if a.canAppend() {
+		candidate, wake := a.pendingEvidence()
+		if len(candidate.DeliveredRuns) != len(a.Session.DeliveredRuns) {
+			if err := a.Store.Save(candidate); err != nil {
+				a.notice = "command evidence pending: " + err.Error()
+				return nil
+			}
+			a.Session = candidate
+			for _, id := range candidate.DeliveredRuns {
+				delete(a.pendingRuns, id)
+			}
+			if wake {
+				a.receiptSession, a.receiptGeneration = a.Session.ID, a.generation
+			}
 		}
-		return nil
 	}
 
-	if err := a.Store.Save(candidate); err != nil {
-		a.notice = "command evidence pending: " + err.Error()
+	if a.receiptSession == "" || !a.canContinue() {
 		return nil
 	}
-	a.Session = candidate
-	for _, id := range candidate.DeliveredRuns {
-		delete(a.pendingRuns, id)
-	}
-
-	if continueAgent || a.receiptSession != "" {
-		return a.continueEvidence()
-	}
-	return nil
+	return a.continueEvidence()
 }
 
 // showRun refreshes the output viewer while preserving frozen text during navigation.
@@ -395,7 +392,13 @@ func receipted(messages []session.Message, id string) bool {
 
 // canContinue reports whether model continuation can proceed without disturbing active user input.
 func (a *App) canContinue() bool {
-	if a.busy || a.loading || a.editing || a.Prompt.String() != "" || a.visualMode != "" || a.focus == "terminal0" || a.focus == "terminal1" {
+	return a.canAppend() && a.Prompt.String() == "" && a.focus != "terminal0" && a.focus != "terminal1"
+}
+
+// canAppend reports whether a notice can join the conversation without disturbing an operation, a selection or a popup.
+// a draft or a focused shell pane does not hold a notice back, because appending leaves both untouched.
+func (a *App) canAppend() bool {
+	if a.busy || a.loading || a.editing || a.visualMode != "" {
 		return false
 	}
 	return a.popup == nil || a.popup.Kind == "run-output" && (a.popup.Reader == nil || !a.popup.Reader.Frozen)

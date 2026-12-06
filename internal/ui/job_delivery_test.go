@@ -3,6 +3,7 @@ package ui
 import (
 	"encoding/json"
 	"net/http"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -12,39 +13,61 @@ import (
 	"github.com/erdajt/wraith/internal/session"
 )
 
-func TestCompletedEvidenceWaitsForDraftAndDoesNotCrossSessions(t *testing.T) {
+// TestCompletionJoinsBesideDraftAndOwesItsModelCall stores a result while a draft is open without touching the draft.
+// the model call it owes starts once when the prompt is free, and a result never reaches another conversation.
+func TestCompletionJoinsBesideDraftAndOwesItsModelCall(t *testing.T) {
 	a := fixture(t)
-	r := runner.Record{ID: session.ID(), Session: a.Session.ID, Agent: true, ShareOutput: true, Output: "evidence", Finished: time.Now()}
+	seen := requests(a)
+	a.generation, a.agentStopped = session.ID(), false
+	r := runner.Record{ID: session.ID(), Session: a.Session.ID, Generation: a.generation, Agent: true, ShareOutput: true, Output: "evidence", Status: "completed", Finished: time.Now()}
 	a.pendingRuns[r.ID] = r
-	a.Prompt.Set("unsent draft")
-	a.deliverRuns()
 
-	if len(a.Session.Messages) != 0 || a.Prompt.String() != "unsent draft" {
-		t.Fatal("completion interrupted draft")
-	}
-
-	a.Prompt.Set("")
 	original := a.Session
 	a.Session = session.New("other")
 	a.deliverRuns()
-
 	if len(a.Session.Messages) != 0 {
 		t.Fatal("output crossed session boundary")
 	}
-
 	a.Session = original
+
+	a.Prompt.Set("unsent draft")
+	draft := *a.Prompt
+	if cmd := a.deliverRuns(); cmd != nil || a.busy || !reflect.DeepEqual(*a.Prompt, draft) || a.Prompt.String() != "unsent draft" {
+		t.Fatal("completion interrupted the draft")
+	}
+	a.pendingRuns[r.ID] = r
+	a.deliverRuns()
+	drain(t, a)
+	if len(a.Session.Messages) != 1 || len(a.Session.DeliveredRuns) != 1 || len(*seen) != 0 {
+		t.Fatalf("result was not stored once beside the draft: %d messages, %d calls", len(a.Session.Messages), len(*seen))
+	}
+	if saved, err := a.Store.Load(original.ID); err != nil || len(saved.DeliveredRuns) != 1 || len(saved.Messages) != 1 {
+		t.Fatal("delivery not durable")
+	}
+
+	a.Prompt.Set("")
+	a.deliverRuns()
+	drain(t, a)
+	a.deliverRuns()
+	drain(t, a)
+	if len(*seen) != 1 || !strings.Contains((*seen)[0], "evidence") {
+		t.Fatalf("owed model call started %d times", len(*seen))
+	}
+}
+
+func TestStoppedTurnStoresItsResultWithoutAModelCall(t *testing.T) {
+	a := fixture(t)
+	seen := requests(a)
 	a.agentStopped = true
+	r := runner.Record{ID: session.ID(), Session: a.Session.ID, Agent: true, ShareOutput: true, Output: "evidence", Finished: time.Now()}
+	a.pendingRuns[r.ID] = r
 	a.deliverRuns()
 	a.pendingRuns[r.ID] = r
 	a.deliverRuns()
+	drain(t, a)
 
-	if len(a.Session.Messages) != 1 || len(a.Session.DeliveredRuns) != 1 || a.busy {
+	if len(a.Session.Messages) != 1 || len(a.Session.DeliveredRuns) != 1 || a.busy || len(*seen) != 0 {
 		t.Fatal("duplicate evidence or stopped turn resumed")
-	}
-
-	saved, err := a.Store.Load(original.ID)
-	if err != nil || len(saved.DeliveredRuns) != 1 {
-		t.Fatal("delivery not durable")
 	}
 }
 

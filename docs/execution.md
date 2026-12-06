@@ -43,13 +43,13 @@ blocks mode retains its existing foreground behavior unless background execution
 
 job receipts, command results, declines and terminal snapshots appear in the conversation as notices written by wraith, not as your messages. a notice cannot be edited or forked from, and exports label it `notice`. the model receives each notice inside a `<wraith-notification>` frame that states it is an automated event the user did not write.
 
-`/jobs` or `<leader>j` shows current-session jobs; `/history` shows saved command records. open a job to view live output, status and exit code. `ctrl+x` cancels the selected job, configurable as `keys.job_cancel`. completion evidence waits while you type, edit or select output. it stays in its original conversation and is delivered once.
+`/jobs` or `<leader>j` shows current-session jobs; `/history` shows saved command records. open a job to view live output, status and exit code. `ctrl+x` cancels the selected job, configurable as `keys.job_cancel`. a finished job's notice joins the conversation even while you type a draft or work in a shell pane, and leaves both untouched. it waits while you edit in the external editor, select text or review a popup. it stays in its original conversation and is delivered once.
 
 a start receipt means the job was accepted; process startup may still fail and produce a failed result. a receipt never asks the model to poll for completion. polls include status and new complete output lines. an empty or throttled poll saves a waiting status and pauses automatic model calls, leaving the chat available. completion or a new user prompt resumes work. hidden-output receipts do not offer polling.
 
 output readers support vim motions, counts, `/` search, visual selection and yanks. selection freezes the visible snapshot so incoming output does not move it. `r` refreshes it. live views show the recent tail; completed views include the retained prefix and tail with gap offsets.
 
-completion evidence waits while you edit, type a draft, select text, use a shell or review a popup. it joins the next safe request without replacing your draft. session delivery ids prevent duplicate insertion after resume. a waited result from an older turn does not restart that turn. a background completion calls the model whichever turn started the job, unless you declined, cancelled, cleared or resumed in the meantime; then it is stored without a call.
+the model call a notice owes waits until the prompt is empty and no shell pane, selection, editor or popup is active; it then starts once. sending your draft first carries the notice with it instead. session delivery ids prevent duplicate insertion after resume. a waited result from an older turn does not restart that turn. a background completion calls the model whichever turn started the job, unless you declined, cancelled, cleared or resumed in the meantime; then it is stored without a call.
 
 ## output access
 
