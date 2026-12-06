@@ -84,3 +84,21 @@ func TestStoppedCommandNamesWhoStoppedIt(t *testing.T) {
 		}
 	}
 }
+
+func TestOutputFileIsNamedOnlyForSharedOutput(t *testing.T) {
+	redact := func(s string) string { return strings.ReplaceAll(s, "secret", "wraith::NAME") }
+	for _, kind := range []string{"started", "finished", "result"} {
+		e := Evidence{ID: strings.Repeat("ab", 12), Kind: kind, Command: "make", Status: "completed", File: "/data/secret/output/abab.log"}
+		if text := e.Render(redact); strings.Count(text, "\noutput file: /data/wraith::NAME/output/abab.log") != 1 {
+			t.Fatalf("%s notice does not name its redacted output file once: %s", kind, text)
+		}
+		e.Hidden = true
+		if text := e.Render(redact); strings.Contains(text, "output file") {
+			t.Fatalf("%s notice names the file of hidden output: %s", kind, text)
+		}
+		e.Hidden, e.File = false, ""
+		if text := e.Render(redact); strings.Contains(text, "output file") {
+			t.Fatalf("%s notice names a file that does not exist: %s", kind, text)
+		}
+	}
+}
