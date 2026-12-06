@@ -67,6 +67,12 @@ wraith.commands.create("queue", function()
 end)
 `
 
+// scriptedCompleter runs the reply script a test installed, so one fixture serves many reply cases.
+const scriptedCompleter = `function(ctx)
+	completer_runs = (completer_runs or 0) + 1
+	reply_script(ctx)
+end`
+
 // queuedRequest is admitted work that left the queue but has not entered Lua.
 type queuedRequest struct {
 	request request
@@ -211,6 +217,39 @@ func runProbeCompletion(t *testing.T, e *engine, r *Runtime, request InvocationR
 	if event := receiveCompletionTerminal(t, call); event.Error != "probe" {
 		t.Fatalf("completer did not settle its request: %+v", event)
 	}
+}
+
+// runCompletionScript sends one fresh request through scriptedCompleter with the given statements as its body.
+// the body is compiled, not run, so no Lua executes outside the actor's own callback.
+func runCompletionScript(t *testing.T, e *engine, r *Runtime, request InvocationRequest, body string) (*Invocation, Result) {
+	t.Helper()
+	script, err := e.L.LoadString("local ctx = ...\n" + body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.L.SetGlobal("reply_script", script)
+	call, err := r.BeginInvocation(t.Context(), request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(call.Close)
+
+	result := invokeQueued(t, e, r, claimCompletion(t, e, r, nil))
+	if result.Invocation != call.ID || result.Manifest != nil {
+		t.Fatalf("scripted completer did not run for its own request: %+v", result)
+	}
+	return call, result
+}
+
+// completionReplies lists the native replies a callback staged, in order.
+func completionReplies(result Result) []InvocationEffect {
+	var replies []InvocationEffect
+	for _, effect := range result.Effects {
+		if reply, ok := effect.Data.(InvocationEffect); ok && effect.Name == "invocation.reply" {
+			replies = append(replies, reply)
+		}
+	}
+	return replies
 }
 
 // requireCompleterPrivate checks a retained id against the public routes its role closes.
