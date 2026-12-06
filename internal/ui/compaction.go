@@ -114,7 +114,7 @@ func (a *App) finishCompact(m compactMsg) tea.Cmd {
 	}
 
 	if a.proposal != nil {
-		return a.approve(*a.proposal)
+		return a.raise("command approval", a.approveProposal)
 	}
 	return nil
 }

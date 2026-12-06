@@ -95,6 +95,12 @@ func (a *App) runNativeCommand(name, arg string) tea.Cmd {
 		return a.openJobs()
 	case "history":
 		return a.openHistory()
+	case "pending":
+		if a.held == nil {
+			a.notice = "nothing is waiting to be asked"
+			return nil
+		}
+		return a.openHeld(true)
 	case "model", "think", "settings", "set", "theme", "context", "compact", "cancel", "thinking":
 		return a.modelCommand(name, arg)
 	case "clear", "resume", "archives", "restore", "export", "retry", "terminal-restart", "quit", "q":

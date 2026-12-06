@@ -45,7 +45,7 @@ func (a *App) runPendingTool() tea.Cmd {
 	if a.pendingTool.Tool == "extension" {
 		request := *a.pendingTool
 		a.pendingTool = nil
-		return a.proposeExtension(request.Name, request.Arguments)
+		return a.raise("tool approval", func() tea.Cmd { return a.proposeExtension(request.Name, request.Arguments) })
 	}
 	if a.agentReads >= a.Config.Execution.MaxReads {
 		// the turn ends here, but it is not stopped: a later completion still calls the model with a fresh budget.
@@ -235,8 +235,10 @@ func (a *App) deferOutputRead() tea.Cmd {
 		return cmd
 	}
 
-	a.popup = &menu{Kind: "overflow", Title: "compact before reading command output?", Items: []item{{"yes", "yes", "archive and compact"}, {"no", "no", "pause without consuming output"}}}
-	return nil
+	return a.raise("compaction", func() tea.Cmd {
+		a.popup = &menu{Kind: "overflow", Title: "compact before reading command output?", Items: []item{{"yes", "yes", "archive and compact"}, {"no", "no", "pause without consuming output"}}}
+		return nil
+	})
 }
 
 // reconcileOutputRead cancels work whose privacy snapshot or conversation owner changed.

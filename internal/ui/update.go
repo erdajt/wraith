@@ -54,7 +54,7 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		a.resizePanes()
 	case tick:
 		a.frame++
-		jobs := a.syncJobs()
+		jobs := tea.Batch(a.openHeld(false), a.syncJobs())
 		if a.Config.Animations {
 			return a, tea.Batch(a.ticker(), jobs)
 		}
@@ -80,6 +80,7 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.MouseMsg:
 		return a, a.mouse(m)
 	case tea.KeyMsg:
+		a.lastKey = time.Now()
 		return a, a.key(m)
 	case restartTerminalMsg:
 		return a, a.restartExitedTerminal(m)

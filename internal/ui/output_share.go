@@ -98,8 +98,8 @@ func (a *App) continueEvidence() tea.Cmd {
 	a.popup = nil
 	cmd := a.startChat()
 	switch {
-	case a.busy || a.popup != nil || a.demo:
-		// a request or its compaction started, or the user is being asked.
+	case a.busy || a.popup != nil || a.held != nil || a.demo:
+		// a request or its compaction started, or the user is being asked or will be.
 		a.receiptSession, a.receiptGeneration = "", ""
 	default:
 		a.popup, a.pendingAgent = popup, false

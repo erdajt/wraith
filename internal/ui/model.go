@@ -153,6 +153,9 @@ type App struct {
 	owedAfter                         time.Time
 	owedConfig                        [32]byte
 	queued                            []string
+	held                              func() tea.Cmd
+	heldLabel                         string
+	lastKey                           time.Time
 
 	outputRead  *outputReadState
 	pendingTool *contextual.ToolRequest

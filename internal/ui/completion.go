@@ -24,6 +24,7 @@ var commandSpecs = []commandSpec{
 	{"context", "inspect context usage", false},
 	{"compact", "archive and compact older turns", false},
 	{"cancel", "cancel model work", false},
+	{"pending", "open the request the assistant is waiting to ask", false},
 	{"instructions", "edit global user instructions", false},
 	{"remember", "append a global instruction", true},
 	{"pin", "preserve an exact fact in this chat", true},

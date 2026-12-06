@@ -36,6 +36,7 @@ func (a *App) sessionCommand(name, arg string) tea.Cmd {
 		a.proposal = nil
 		a.agentSteps, a.agentReads, a.pendingTool = 0, 0, nil
 		a.generation, a.agentStopped = "", true
+		a.dropHeld()
 		a.thinkingExpanded = map[string]bool{}
 		a.resetChatNavigation()
 		a.selected = 0

@@ -84,7 +84,9 @@ func (a *App) submit() tea.Cmd {
 	a.agentReads, a.pendingTool = 0, nil
 	a.agentSteps = 0
 	a.generation, a.agentStopped = session.ID(), false
-	a.proposal = nil
+	// a new prompt supersedes whatever the assistant was waiting to ask.
+	a.proposal, a.pendingAgent = nil, false
+	a.dropHeld()
 	original, queued := a.Session, a.queued
 	a.queued = nil
 	probe.Draft = ""
@@ -141,8 +143,10 @@ func (a *App) sendQueued() tea.Cmd {
 			}
 			return cmd
 		}
-		a.popup = &menu{Kind: "overflow", Title: "compact before sending the queued prompt?", Items: []item{{"yes · compact and send", "yes", ""}, {"no · return it to the draft", "no", ""}}}
-		return nil
+		return a.raise("compaction", func() tea.Cmd {
+			a.popup = &menu{Kind: "overflow", Title: "compact before sending the queued prompt?", Items: []item{{"yes · compact and send", "yes", ""}, {"no · return it to the draft", "no", ""}}}
+			return nil
+		})
 	}
 
 	a.proposal = nil
@@ -200,7 +204,8 @@ func (a *App) startChatSubmission(submission *chatSubmission) tea.Cmd {
 		a.notice = err.Error() + "; /retry after changing /think"
 		return nil
 	}
-	if a.Config.Execution.AutoShare {
+	// a call the user did not just submit never snapshots a shell pane they are typing in.
+	if a.Config.Execution.AutoShare && (submission != nil || !strings.HasPrefix(a.focus, "terminal")) {
 		if err := a.syncTerminalEvidence(); err != nil {
 			a.notice = err.Error()
 			return nil
@@ -216,8 +221,15 @@ func (a *App) startChatSubmission(submission *chatSubmission) tea.Cmd {
 		if a.Config.Compact.Mode == "auto" {
 			return a.startCompact()
 		}
-		a.popup = &menu{Kind: "overflow", Title: "compact before continuing?", Items: []item{{"yes", "yes", "archive and compact"}, {"no", "no", "keep context without sending"}}}
-		return nil
+		ask := func() tea.Cmd {
+			a.popup = &menu{Kind: "overflow", Title: "compact before continuing?", Items: []item{{"yes", "yes", "archive and compact"}, {"no", "no", "keep context without sending"}}}
+			return nil
+		}
+		if submission != nil {
+			// the user's own send is what asks, so the question follows it directly.
+			return ask()
+		}
+		return a.raise("compaction", ask)
 	}
 
 	timeout, _ := time.ParseDuration(a.Config.Timeout)
@@ -364,15 +376,19 @@ func (a *App) receive(m streamMsg) tea.Cmd {
 		}
 	}
 
+	// what the reply leads to is asked once the user's input is free; the approval follows the compaction answer.
 	switch contextual.Decision(a.Config.Compact.Mode, a.Session.Declines, a.chatUsed() >= int(float64(a.contextLimit())*a.Config.Compact.Threshold)) {
 	case "compact":
 		return a.startCompact()
 	case "ask":
-		a.popup = &menu{Kind: "compact", Title: fmt.Sprintf("context threshold reached · %d/3 declines", a.Session.Declines), Items: []item{{"yes · archive and compact", "yes", ""}, {"no · ask after the next response", "no", ""}}}
+		return a.raise("compaction", func() tea.Cmd {
+			a.popup = &menu{Kind: "compact", Title: fmt.Sprintf("context threshold reached · %d/3 declines", a.Session.Declines), Items: []item{{"yes · archive and compact", "yes", ""}, {"no · ask after the next response", "no", ""}}}
+			return nil
+		})
 	}
 
-	if a.popup == nil && a.proposal != nil {
-		return a.approve(*a.proposal)
+	if a.proposal != nil {
+		return a.raise("command approval", a.approveProposal)
 	}
 	return nil
 }

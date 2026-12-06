@@ -76,6 +76,10 @@ func (a *App) View() string {
 
 	rows[inputY+5] = base(p, ink(p.Border, "╰"+strings.Repeat("─", mainW-2)+"╯"), mainW) + base(p, "", w-mainW)
 	status := a.noticeText(a.notice, p)
+	if a.held != nil {
+		// shown until the request is answered, so it cannot be overwritten like an ordinary notice.
+		status = a.heldLabel + " waiting · it opens when your input is free · " + keyHints("/pending opens it now", p)
+	}
 	if a.loading {
 		frames := []string{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"}
 		status = frames[a.frame%len(frames)] + " loading model · " + a.Session.Model

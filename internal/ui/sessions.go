@@ -49,6 +49,7 @@ func (a *App) resume(id string) tea.Cmd {
 	a.resetChatNavigation()
 	a.agentSteps, a.agentReads, a.pendingTool = 0, 0, nil
 	a.generation, a.agentStopped = "", true
+	a.dropHeld()
 	a.pendingAgent = false
 	a.proposal = nil
 	a.Config.Model = s.Model

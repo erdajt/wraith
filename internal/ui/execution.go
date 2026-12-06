@@ -432,9 +432,11 @@ func receipted(messages []session.Message, id string) bool {
 	return false
 }
 
-// canContinue reports whether model continuation can proceed without disturbing active user input.
+// canContinue reports whether a model call may start: nothing else runs and the assistant is not waiting to ask something.
+// a draft or a focused shell pane does not hold a call back, because a call leaves both untouched
+// and anything it needs to ask waits for free input.
 func (a *App) canContinue() bool {
-	return a.canAppend() && a.Prompt.String() == "" && a.focus != "terminal0" && a.focus != "terminal1"
+	return a.canAppend() && a.held == nil
 }
 
 // canAppend reports whether a notice can join the conversation without disturbing an operation, a selection or a popup.

@@ -57,6 +57,7 @@ func (a *App) forkPrompt() tea.Cmd {
 	a.visualMode = ""
 	a.agentSteps, a.agentReads, a.pendingTool = 0, 0, nil
 	a.generation, a.agentStopped = "", true
+	a.dropHeld()
 	a.proposal = nil
 	a.notice = "fork opened · edit the draft, then :w or " + a.Config.Keys["send"] + " sends · original is in /resume"
 

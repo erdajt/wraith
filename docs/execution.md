@@ -8,6 +8,8 @@ in agent mode, approved commands return their input, status and bounded output t
 
 execution requests display the resolved command and its `reason:`. transport markers and json fields are decoded before chat rendering, selection, copying or editor handoff. unresolved placeholders remain suggestions. read the full command before approving; placeholder detection cannot recognize every possible template.
 
+a question the assistant raises never opens under your keys. while you have a draft, a command or search line, a selection, an unfinished key sequence, an open menu or focus in a shell pane or plugin view, or pressed a key within the last second, the approval, its policy check and any compaction question are held: nothing about the request has started. the status line shows what is waiting until it is answered, the question opens by itself once your input is free, and `/pending` opens it at once beside your draft. the assistant makes no further call while a question is held. sending a prompt instead supersedes the request, and the cancel key drops it.
+
 in agent mode, a command object in an ordinary json block or a misplaced request marker triggers a visible correction attempt, up to three retries. the model must clarify whether it wants execution or an example. wraith never promotes the malformed answer itself. plain shell examples remain suggestions; open `/blocks` to act on one manually.
 
 choose with `j/k` or arrows and enter:
@@ -51,7 +53,7 @@ every tracked job whose output you did not hide also keeps its raw captured outp
 
 output readers support vim motions, counts, `/` search, visual selection and yanks. selection freezes the visible snapshot so incoming output does not move it. `r` refreshes it. live views show the recent tail; completed views include the retained prefix and tail with gap offsets.
 
-the model call a notice owes waits until the prompt is empty and no shell pane, selection, editor or popup is active; it then starts once. sending your draft first carries the notice with it instead. session delivery ids prevent duplicate insertion after resume. a waited result from an older turn does not restart that turn. a background completion calls the model whichever turn started the job, unless you declined, cancelled, cleared or resumed in the meantime; then it is stored without a call.
+the model call a notice owes does not wait for you: it starts once, while you keep typing a draft or working in a shell pane, and it changes neither. it waits only for a selection, the external editor or an open menu. a call you did not send yourself never includes a snapshot of a shell pane that has focus. session delivery ids prevent duplicate insertion after resume. a waited result from an older turn does not restart that turn. a background completion calls the model whichever turn started the job, unless you declined, cancelled, cleared or resumed in the meantime; then it is stored without a call.
 
 ## output access
 
