@@ -1,10 +1,12 @@
 package plugin
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -73,7 +75,8 @@ func TestManagedProcessStopsOrdinaryDescendants(t *testing.T) {
 						defer tick.Stop()
 						for {
 							stat, err := os.ReadFile(filepath.Join("/proc", strconv.Itoa(pid), "stat"))
-							if os.IsNotExist(err) {
+							// a process that exits between the open and the read reports ESRCH, not a missing file.
+							if os.IsNotExist(err) || errors.Is(err, syscall.ESRCH) {
 								break
 							}
 							if err != nil {
