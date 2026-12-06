@@ -64,3 +64,23 @@ func TestBackgroundCompletionReportsOutcomeWithoutOutput(t *testing.T) {
 		}
 	}
 }
+
+func TestStoppedCommandNamesWhoStoppedIt(t *testing.T) {
+	plain := func(s string) string { return s }
+	for cause, who := range map[string]string{"user": "the user", "model": "the assistant", "decline": "a declined request", "quit": "wraith quitting"} {
+		for _, kind := range []string{"result", "finished"} {
+			for _, hidden := range []bool{false, true} {
+				e := Evidence{ID: strings.Repeat("ab", 12), Kind: kind, Command: "sleep 30", Status: "cancelled", Stopped: cause, ExitCode: -1, Hidden: hidden}
+				if text := e.Render(plain); !strings.Contains(text, "status: cancelled\nstopped by: "+who+"\nexit: -1") {
+					t.Fatalf("%s %s notice does not name %s: %s", kind, cause, who, text)
+				}
+			}
+		}
+	}
+
+	for _, e := range []Evidence{{Kind: "result", Status: "completed"}, {Kind: "finished", Status: "timed_out"}, {Kind: "result", Status: "cancelled", Stopped: "someone else"}} {
+		if text := e.Render(plain); strings.Contains(text, "stopped by") {
+			t.Fatalf("notice invented a stop: %s", text)
+		}
+	}
+}

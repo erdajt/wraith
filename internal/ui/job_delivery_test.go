@@ -173,3 +173,23 @@ func TestCommandEvidenceKeepsTrustedIdAcrossProviderDispatch(t *testing.T) {
 		t.Fatal("evidence metadata missing")
 	}
 }
+
+func TestStoppedJobNoticeNamesItsCauseWithoutAModelCall(t *testing.T) {
+	for _, receipted := range []bool{false, true} {
+		a := fixture(t)
+		seen := requests(a)
+		a.generation, a.agentStopped = session.ID(), false
+		r := runner.Record{ID: session.ID(), Session: a.Session.ID, Generation: a.generation, Agent: true, ShareOutput: true, Command: "sleep 30", Status: "cancelled", StopCause: "user", ExitCode: -1, Finished: time.Now()}
+		if receipted {
+			a.Session.Messages = append(a.Session.Messages, a.receipt(r, ""))
+		}
+		a.pendingRuns[r.ID] = r
+		a.deliverRuns()
+		drain(t, a)
+
+		last := a.Session.Messages[len(a.Session.Messages)-1]
+		if !last.Notice() || !strings.Contains(last.Content, "status: cancelled\nstopped by: the user") || len(*seen) != 0 {
+			t.Fatalf("receipted=%t: stopped job notice or wake is wrong: %q, %d calls", receipted, last.Content, len(*seen))
+		}
+	}
+}
