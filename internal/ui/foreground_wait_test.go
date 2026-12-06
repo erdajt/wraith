@@ -177,3 +177,76 @@ func TestWaitedResultFromAnOlderTurnDoesNotRestartIt(t *testing.T) {
 		t.Fatalf("older waited result restarted its turn or lost output: %v", *seen)
 	}
 }
+
+func TestOverdueCommandWaitsForAFreeWorkspaceBeforeItsReceipt(t *testing.T) {
+	a := fixture(t)
+	seen := requests(a)
+	a.approve(proposal{Command: "sleep 30", Continue: true})
+	a.runApproved()
+	overdue(a)
+	a.busy = true
+	a.syncJobs()
+
+	if len(a.Session.Messages) != 0 || len(a.awaited) != 1 {
+		t.Fatal("a receipt was saved in the middle of another operation")
+	}
+
+	a.busy = false
+	a.syncJobs()
+	drain(t, a)
+	if len(*seen) != 1 || len(a.awaited) != 0 || !strings.Contains((*seen)[0], "moved to the background") {
+		t.Fatalf("receipt did not follow once the workspace was free: %v", *seen)
+	}
+}
+
+func TestOwedModelCallSurvivesARequestThatCannotStart(t *testing.T) {
+	a := fixture(t)
+	seen := requests(a)
+	a.generation, a.agentStopped = session.ID(), false
+	a.Config.Thinking = "unsupported level"
+	r := runner.Record{ID: session.ID(), Session: a.Session.ID, Generation: a.generation, Agent: true, ShareOutput: true, Command: "id", Status: "completed", Output: "uid=1000\n", Finished: time.Now()}
+	a.pendingRuns[r.ID] = r
+	a.deliverRuns()
+	drain(t, a)
+	a.deliverRuns()
+	drain(t, a)
+
+	if len(*seen) != 0 || len(a.Session.Messages) != 1 || a.receiptSession != a.Session.ID {
+		t.Fatalf("a request that could not start dropped its owed call: %d calls, owed %q", len(*seen), a.receiptSession)
+	}
+
+	a.Config.Thinking = "auto"
+	a.deliverRuns()
+	drain(t, a)
+	a.deliverRuns()
+	drain(t, a)
+	if len(*seen) != 1 || a.receiptSession != "" || !strings.Contains((*seen)[0], "uid=1000") {
+		t.Fatalf("owed call did not start once when the request could: %d calls", len(*seen))
+	}
+}
+
+func TestWakeTellsTheModelAboutCommandsStillWaitedOn(t *testing.T) {
+	a := fixture(t)
+	a.Client.HTTP.Transport = transport(func(r *http.Request) (*http.Response, error) {
+		var body ollama.Request
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			return nil, err
+		}
+		n := len(body.Messages)
+		if n < 3 || !strings.Contains(body.Messages[n-2].Content, "uid=1000") || !strings.Contains(body.Messages[n-1].Content, "moved to the background") {
+			t.Errorf("wake did not carry the result and then the receipt: %+v", body.Messages)
+		}
+		return response(`{"done":true,"message":{"role":"assistant","content":"noted"}}`), nil
+	})
+	a.approve(proposal{Command: "sleep 30", Continue: true})
+	waited := a.proposal.launch.ID
+	a.runApproved()
+	r := runner.Record{ID: session.ID(), Session: a.Session.ID, Generation: a.generation, Agent: true, ShareOutput: true, Command: "id", Status: "completed", Output: "uid=1000\n", Finished: time.Now()}
+	a.pendingRuns[r.ID] = r
+	a.deliverRuns()
+	drain(t, a)
+
+	if len(a.awaited) != 0 || len(a.Session.Messages) != 3 || a.Session.Messages[1].Evidence == nil || a.Session.Messages[1].Evidence.ID != waited {
+		t.Fatalf("waited command was not released before the wake: %+v", a.Session.Messages)
+	}
+}

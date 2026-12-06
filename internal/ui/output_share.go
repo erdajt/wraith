@@ -67,11 +67,30 @@ func (a *App) shareRun(r runner.Record) tea.Cmd {
 	return a.continueEvidence()
 }
 
-// continueEvidence clears receipt state and starts a model response to newly available evidence.
+// continueEvidence starts a model response to newly available evidence.
+// the model learns first about every command still being waited on, and a call that cannot start stays owed.
 func (a *App) continueEvidence() tea.Cmd {
-	a.receiptSession, a.receiptGeneration = "", ""
 	a.popup = nil
-	return a.startChat()
+	a.receiptSession, a.receiptGeneration = a.Session.ID, a.generation
+
+	candidate := a.Session.Clone()
+	if released := a.releaseAwaited(&candidate); len(released) > 0 {
+		if err := a.Store.Save(candidate); err != nil {
+			a.notice = "job receipt save failed: " + err.Error()
+			return nil
+		}
+		a.Session = candidate
+		for _, id := range released {
+			delete(a.awaited, id)
+		}
+	}
+
+	cmd := a.startChat()
+	if a.busy || a.pendingAgent || a.popup != nil || a.demo {
+		// a request started, compaction took the call over, or the user is being asked.
+		a.receiptSession, a.receiptGeneration = "", ""
+	}
+	return cmd
 }
 
 // commandEvidence builds redacted command evidence with bounded head and tail output when sharing permits it.

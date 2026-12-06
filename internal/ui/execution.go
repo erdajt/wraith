@@ -171,6 +171,9 @@ func (a *App) receiptJob(record runner.Record, status string) tea.Cmd {
 // detachAwaited moves a command the agent turn has waited on for too long to the background.
 // only the live turn that asked for it gets the receipt; an older or stopped turn receives the result when it ends.
 func (a *App) detachAwaited() tea.Cmd {
+	if len(a.awaited) == 0 || !a.canAppend() {
+		return nil
+	}
 	wait, _ := time.ParseDuration(a.Config.Execution.ForegroundWait)
 	for _, job := range a.jobs.Snapshot() {
 		r := job.Record
