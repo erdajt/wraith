@@ -29,7 +29,7 @@ var literal = regexp.MustCompile("`[^`\\n]{1,1000}`|https?://[^\\s<>]+|(?:[0-9]{
 func compactAttempt(ctx context.Context, client Chatter, s session.Session, c config.Config, instructions string, think any, progress func(string), feedback string) (session.Session, error) {
 	compactPrompt, auditPrompt := CompactPrompt+feedback, AuditPrompt+feedback
 	cut := len(s.Messages) - c.Compact.KeepTurns*2
-	for cut > 0 && cut < len(s.Messages) && s.Messages[cut].Role != "user" {
+	for cut > 0 && cut < len(s.Messages) && s.Messages[cut].Speaker() != "user" {
 		cut--
 	}
 	if cut <= 0 {
@@ -159,7 +159,7 @@ func Fragments(messages []session.Message, limit int) []string {
 	for index, m := range messages {
 		text := m.Content
 		for part := 1; len(text) > 0; part++ {
-			header := fmt.Sprintf("\nmessage %d, role=%s, part=%d:\n", index+1, m.Role, part)
+			header := fmt.Sprintf("\nmessage %d, role=%s, part=%d:\n", index+1, m.Speaker(), part)
 			room := limit - buf.Len() - len(header)
 			if room < 64 {
 				out = append(out, buf.String())

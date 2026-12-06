@@ -135,6 +135,10 @@ func (a *App) editResponse() tea.Cmd {
 		}
 	}
 
+	if i >= 0 && a.Session.Messages[i].Notice() {
+		a.notice = "notices are written by wraith and cannot be edited"
+		return nil
+	}
 	if i >= 0 && a.Session.Messages[i].Role == "user" {
 		return a.confirmFork(i)
 	}

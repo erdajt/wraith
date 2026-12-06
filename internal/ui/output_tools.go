@@ -129,7 +129,7 @@ func (a *App) finishOutputRead(result outputReadMsg) tea.Cmd {
 	}
 	a.cancelOutputRead()
 	candidate := a.Session.Clone()
-	message := session.Message{Role: "user", Content: a.Variables.Redact(result.text)}
+	message := session.Message{Role: "notice", Content: a.Variables.Redact(result.text)}
 	if result.evidence != nil {
 		message = result.evidence.Message()
 	}

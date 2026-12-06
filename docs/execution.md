@@ -35,6 +35,8 @@ tracked jobs use the configured shell executable with `-c` in `terminal.director
 
 agent mode runs every approved command as a tracked background job, even if the model omits `background` or sets it to false. approval shows this before execution. launching keeps the chat and draft available; it does not open an output popup. the agent receives a job id and can poll its status or search bounded output while it runs. blocks mode retains its existing foreground behavior unless background execution is explicitly requested.
 
+job receipts, command results, declines and terminal snapshots appear in the conversation as notices written by wraith, not as your messages. a notice cannot be edited or forked from, and exports label it `notice`.
+
 `/jobs` or `<leader>j` shows current-session jobs; `/history` shows saved command records. open a job to view live output, status and exit code. `ctrl+x` cancels the selected job, configurable as `keys.job_cancel`. completion evidence waits while you type, edit or select output. it stays in its original conversation and is delivered once.
 
 a start receipt means the job was accepted; process startup may still fail and produce a failed result. polls include status and new complete output lines. an empty or throttled poll saves a waiting status and pauses automatic model calls, leaving the chat available. completion or a new user prompt resumes work. hidden-output receipts do not offer polling.

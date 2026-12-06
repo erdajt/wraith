@@ -17,6 +17,20 @@ type Message struct {
 	Interrupted bool      `json:"interrupted,omitempty"`
 }
 
+// Notice reports whether the application wrote this message: a job receipt, result, decline or snapshot.
+// sessions saved before the notice role stored such rows as user messages with evidence attached.
+func (m Message) Notice() bool {
+	return m.Role == "notice" || m.Role == "user" && m.Evidence != nil
+}
+
+// Speaker returns the role a message has in a model request, where a notice travels as user content.
+func (m Message) Speaker() string {
+	if m.Notice() {
+		return "user"
+	}
+	return m.Role
+}
+
 type Usage struct {
 	Prompt          int     `json:"prompt"`
 	Output          int     `json:"output"`

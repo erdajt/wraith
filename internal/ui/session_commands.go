@@ -102,7 +102,7 @@ func (a *App) sessionCommand(name, arg string) tea.Cmd {
 		if n := len(a.Session.Messages); n > 0 && a.Session.Messages[n-1].Interrupted {
 			a.Session.Messages = a.Session.Messages[:n-1]
 		}
-		if n := len(a.Session.Messages); n == 0 || a.Session.Messages[n-1].Role != "user" {
+		if n := len(a.Session.Messages); n == 0 || a.Session.Messages[n-1].Speaker() != "user" {
 			a.notice = "no interrupted request to retry"
 			return nil
 		}

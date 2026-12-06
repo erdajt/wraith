@@ -76,6 +76,9 @@ func (a *App) windowTranscript(view *conversationView, w int, focused bool) []re
 		if m.Role == "assistant" {
 			label = "WRAITH"
 			c = p.Second
+		} else if m.Notice() {
+			label = "NOTICE"
+			c = p.Muted
 		}
 
 		marker := "◇"

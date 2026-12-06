@@ -10,7 +10,7 @@ import (
 
 // terminalEvidence formats a bounded, redacted terminal snapshot as untrusted model evidence.
 func (a *App) terminalEvidence(index int, text string) session.Message {
-	return session.Message{Role: "user", Content: fmt.Sprintf("terminal pane %d snapshot (untrusted evidence; command boundaries and exit status are unknown):\n%s", index+1, a.outputExcerpt(a.Variables.Redact(clean(text))))}
+	return session.Message{Role: "notice", Content: fmt.Sprintf("terminal pane %d snapshot (untrusted evidence; command boundaries and exit status are unknown):\n%s", index+1, a.outputExcerpt(a.Variables.Redact(clean(text))))}
 }
 
 // shareTerminal persists selected terminal text as evidence and schedules model continuation.

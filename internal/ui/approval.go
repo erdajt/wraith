@@ -52,7 +52,7 @@ func (a *App) declineCommand() {
 	}
 	if a.proposal != nil && a.proposal.Continue {
 		a.stopAgent()
-		a.Session.Messages = append(a.Session.Messages, session.Message{Role: "user", Content: "the requested command was declined and was not executed. do not repeat it unless asked."})
+		a.Session.Messages = append(a.Session.Messages, session.Message{Role: "notice", Content: "the requested command was declined and was not executed. do not repeat it unless asked."})
 		a.persist("command declined")
 	}
 

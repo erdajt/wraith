@@ -120,9 +120,9 @@ func (e *Evidence) Clone() *Evidence {
 	return &copy
 }
 
-// Message wraps evidence in a user message for model context.
+// Message wraps evidence in a notice for model context.
 func (e Evidence) Message() Message {
-	return Message{Role: "user", Content: e.Render(func(s string) string { return strings.ToValidUTF8(s, "�") }), Evidence: &e}
+	return Message{Role: "notice", Content: e.Render(func(s string) string { return strings.ToValidUTF8(s, "�") }), Evidence: &e}
 }
 
 // RunIDs collects command ids from the session's messages and retained evidence.

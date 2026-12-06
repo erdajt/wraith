@@ -71,7 +71,7 @@ continuation tokens are single-use and bind the runtime, package owner, provider
 
 session metadata contains `id`, `title`, `directory`, `model`, `provider`, `created`, `updated`, `message_count`, `draft_bytes` and `revision`. the revision identifies transcript content, roles, edits and interruption flags. it does not track unrelated title or draft changes.
 
-`sessions.messages` uses a zero-based message index in `from`, with 40 entries by default and 100 maximum. its result contains `items`, `revision`, `next` and `complete`. each item has `index`, `id`, `role`, `preview`, `content_bytes`, `thinking_bytes`, `edited` and `interrupted`. previews are at most 1 KiB. append-only updates preserve existing message identities; edits and compaction can replace them.
+`sessions.messages` uses a zero-based message index in `from`, with 40 entries by default and 100 maximum. its result contains `items`, `revision`, `next` and `complete`. each item has `index`, `id`, `role`, `preview`, `content_bytes`, `thinking_bytes`, `edited` and `interrupted`. a role is `user`, `assistant` or `notice`; a notice is a row wraith wrote itself, such as a job receipt, a command result, a decline or a terminal snapshot. previews are at most 1 KiB. append-only updates preserve existing message identities; edits and compaction can replace them.
 
 `sessions.message` requires the expected `revision` and a zero-based `index`. `field` is `content` by default or `thinking`. `from` is a UTF-8 byte offset; `limit` defaults to 16 KiB and allows up to 64 KiB. its result is `{ revision, text, next, complete }`. offsets must fall on UTF-8 boundaries. chunks end on complete runes. a limit too small for the next rune returns an error.
 
