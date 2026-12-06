@@ -228,3 +228,67 @@ func TestFailedPreparationLeavesNoOutputFile(t *testing.T) {
 		t.Fatalf("a refused duplicate disturbed the first job's output file: %q %v", data, err)
 	}
 }
+
+// TestRecoveryNeedsNoWriteAccessToTheOutputFile recovers the record of a file the user made read-only.
+func TestRecoveryNeedsNoWriteAccessToTheOutputFile(t *testing.T) {
+	t.Parallel()
+	if os.Geteuid() == 0 {
+		t.Skip("permissions do not bind the superuser")
+	}
+	history := History{Root: t.TempDir()}
+	record := Record{ID: session.ID(), Command: "never rerun", Status: "running", Started: time.Now()}
+	live, err := history.openLive(record)
+	if err != nil {
+		t.Fatal(err)
+	}
+	output := &capture{sink: live.prefix}
+	_, _ = output.Write([]byte("saved output\n"))
+	if err = live.checkpoint(record, output); err != nil {
+		t.Fatal(err)
+	}
+	live.close()
+	if err = os.Chmod(history.OutputPath(record.ID), 0400); err != nil {
+		t.Fatal(err)
+	}
+
+	recovered, err := history.Recover()
+	if err != nil || len(recovered) != 1 || recovered[0].Output != "saved output\n" {
+		t.Fatalf("a read-only output file blocked recovery: %+v %v", recovered, err)
+	}
+	if data, err := os.ReadFile(history.OutputPath(record.ID)); err != nil || string(data) != "saved output\n" {
+		t.Fatalf("read-only file changed: %q %v", data, err)
+	}
+}
+
+// TestRecoveryFinishesAFileWhoseRecordWasAlreadySaved covers a process that ended between the save and the last write.
+func TestRecoveryFinishesAFileWhoseRecordWasAlreadySaved(t *testing.T) {
+	t.Parallel()
+	history := History{Root: t.TempDir()}
+	record := Record{ID: session.ID(), Command: "never rerun", Status: "running", Started: time.Now(), CaptureLimit: 64 << 10, TailLimit: 4 << 10}
+	live, err := history.openLive(record)
+	if err != nil {
+		t.Fatal(err)
+	}
+	output := &capture{sink: live.prefix, limit: record.CaptureLimit, tailLimit: record.TailLimit}
+	_, _ = output.Write([]byte(strings.Repeat("x", 100000) + "LAST LINE\n"))
+	if err = live.checkpoint(record, output); err != nil {
+		t.Fatal(err)
+	}
+	saved := record
+	saved.Status, saved.Finished, saved.Truncated = "completed", time.Now(), true
+	saved.Output, saved.Tail, saved.TailOffset = output.text.String(), output.tail, output.observed-int64(len(output.tail))
+	if err = history.Save(saved); err != nil {
+		t.Fatal(err)
+	}
+	live.close()
+
+	for range 2 {
+		if _, err = history.Recover(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	data, err := os.ReadFile(history.OutputPath(record.ID))
+	if err != nil || strings.Count(string(data), "bytes omitted here") != 1 || !strings.HasSuffix(string(data), "LAST LINE\n") {
+		t.Fatalf("a saved record's file was left without its tail: %d bytes %v", len(data), err)
+	}
+}

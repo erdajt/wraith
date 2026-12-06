@@ -138,6 +138,17 @@ func completeOutput(file *os.File, record Record) {
 	}
 }
 
+// finishOutput completes the output file of a journal that is being recovered.
+// a file that can no longer be written keeps its record and only goes without its closing lines.
+func finishOutput(directory string, record Record) {
+	file, err := os.OpenFile(filepath.Join(directory, "prefix"), os.O_WRONLY|os.O_APPEND, 0)
+	if err != nil {
+		return
+	}
+	defer file.Close()
+	completeOutput(file, record)
+}
+
 // close closes the prefix file and releases the journal's ownership lock.
 func (l *liveRun) close() {
 	if l.prefix != nil {
@@ -195,6 +206,11 @@ func (h History) recoverRun(directory, id string) (*Record, error) {
 	defer unix.Flock(int(lock.Fd()), unix.LOCK_UN)
 
 	if saved, err := h.Load(id); err == nil && !saved.Finished.IsZero() {
+		// the record was saved but the process may have ended before the output file was finished.
+		if info, err := os.Stat(filepath.Join(directory, "prefix")); err == nil && info.Size() == int64(len(saved.Output)) {
+			saved.Captured = len(saved.Output)
+			finishOutput(directory, saved)
+		}
 		return nil, os.RemoveAll(directory)
 	}
 
@@ -218,14 +234,14 @@ func (h History) recoverRun(directory, id string) (*Record, error) {
 	if record.Captured < 0 || record.Captured > limit {
 		return nil, fmt.Errorf("invalid recovery record for command %s", id)
 	}
-	// the prefix has a public name, so it may have been cut or extended from outside.
+	// the prefix has a public name, so it may have been cut, extended or made read-only from outside.
 	// only the checkpointed bytes are read, and a short file is recovered as far as it goes.
-	file, err := os.OpenFile(filepath.Join(directory, "prefix"), os.O_RDWR|os.O_APPEND, 0)
+	file, err := os.Open(filepath.Join(directory, "prefix"))
 	if err != nil {
 		return nil, err
 	}
-	defer file.Close()
 	prefix, err := io.ReadAll(io.LimitReader(file, int64(record.Captured)))
+	file.Close()
 	if err != nil {
 		return nil, err
 	}
@@ -247,7 +263,7 @@ func (h History) recoverRun(directory, id string) (*Record, error) {
 		return nil, err
 	}
 	if !short {
-		completeOutput(file, record)
+		finishOutput(directory, record)
 	}
 	if err = os.RemoveAll(directory); err != nil {
 		return &record, err
