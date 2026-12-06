@@ -157,6 +157,7 @@ func Load(path string) (Config, error) {
 		return c, errors.New("config has trailing data")
 	}
 
+	c.renameRetiredCommands()
 	if _, explicit := fields["model"]; !explicit && c.Providers[c.Provider].Model != "" {
 		c.Model = c.Providers[c.Provider].Model
 	}

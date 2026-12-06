@@ -4,7 +4,7 @@
 
 **the app cannot connect.** run `wraith doctor` and check the active profile in `config.yaml`. a failed plain-http loopback ollama connection can start the local server; remote endpoints and other connection errors do not. locally started server logs are in `~/.cache/wraith/ollama.log`.
 
-**the model is missing.** `/models` lists installed ollama models or the active provider's catalog. wraith does not download weights. pull an ollama model separately or configure the api/cli model ids your account can use. `/model exact-id` bypasses the picker, not provider access checks.
+**the model is missing.** `/model` lists installed ollama models or the active provider's catalog. wraith does not download weights. pull an ollama model separately or configure the api/cli model ids your account can use. `/model exact-id` bypasses the picker, not provider access checks.
 
 **codex models are stale.** discovery uses the native cache, then a bounded app-server catalog request when needed. refresh the installed cli's catalog or configure `providers.codex.models`. a configured list replaces discovery. a custom wrapper needs the expected native protocol for automatic discovery.
 

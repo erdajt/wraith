@@ -18,7 +18,7 @@ func (a *App) resume(id string) tea.Cmd {
 	a.resumePrompt = nil
 	s, err := a.Store.LoadDirectory(id, a.Directory)
 	if err != nil {
-		cmd := a.sessionCommand("new", "")
+		cmd := a.sessionCommand("clear", "")
 		if err.Error() == "invalid session id" {
 			a.InvalidSession(id)
 		} else {
@@ -121,7 +121,7 @@ func Export(s session.Session) string {
 
 // OpenSessions opens the saved-session picker for the current directory.
 func (a *App) OpenSessions(prompt ...string) {
-	a.sessionCommand("sessions", "")
+	a.sessionCommand("resume", "")
 	if len(prompt) > 0 && a.popup != nil && a.popup.Kind == "sessions" {
 		a.resumePrompt = &prompt[0]
 	}

@@ -16,7 +16,7 @@ func TestDottedCommandsRequireCompleteParent(t *testing.T) {
 		}
 	}
 
-	if len(matchingCommands("sett.")) != 0 || len(matchingCommands("models.")) != 0 {
+	if len(matchingCommands("sett.")) != 0 || len(matchingCommands("model.")) != 0 {
 		t.Fatal("invalid parent exposed children")
 	}
 

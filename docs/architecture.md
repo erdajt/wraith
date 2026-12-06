@@ -30,7 +30,7 @@ ollama uses `/api/chat`, `/api/tags`, `/api/show` and an empty `/api/generate` p
 
 agent mode distinguishes execution requests from ordinary code suggestions. a validated request stops at approval. only an explicit run action creates a tracked process. agent jobs return bounded evidence unless hidden; blocks-mode output requires sharing or auto_share. immutable launch records freeze approvals. the runner manager coalesces updates, and only the event loop appends durable results to the originating session. CLI providers act as text backends with native tools disabled; wraith owns the execution flow. see [execution](execution.md) and [providers](providers.md).
 
-`/models` retains the transcript while selecting a new model and probing its capabilities. selections arriving during an active generation are dismissed. shell reads identify their originating pty, so events from a replaced shell cannot update its replacement.
+`/model` retains the transcript while selecting a new model and probing its capabilities. selections arriving during an active generation are dismissed. shell reads identify their originating pty, so events from a replaced shell cannot update its replacement.
 
 ## persistence
 

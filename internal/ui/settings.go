@@ -143,7 +143,7 @@ func (a *App) settingMenu(key string) tea.Cmd {
 	}
 
 	if key == "model" {
-		return a.modelCommand("models", "")
+		return a.modelCommand("model", "")
 	}
 
 	if key == "theme" {

@@ -22,7 +22,7 @@ ollama pull hf.co/filvyb/Qwen3.5-9B-heretic-v2-GGUF:Q5_K_M
 wraith
 ```
 
-this is the configured default, not a hardware recommendation. `/models` lists installed models. choosing one loads it immediately. wraith starts `ollama serve` only when the configured plain-http loopback connection is refused. an existing server is reused and stays running when wraith exits.
+this is the configured default, not a hardware recommendation. `/model` lists installed models. choosing one loads it immediately. wraith starts `ollama serve` only when the configured plain-http loopback connection is refused. an existing server is reused and stays running when wraith exits.
 
 for another installed model:
 

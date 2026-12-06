@@ -1,6 +1,6 @@
 # sessions and recovery
 
-plain `wraith` creates a new conversation in the current directory. `/clear` and `/new` do the same inside the app, retaining the old session. there is no `--new` flag.
+plain `wraith` creates a new conversation in the current directory. `/clear` does the same inside the app, retaining the old session. there is no `--new` flag.
 
 ## resume
 
@@ -13,8 +13,6 @@ wraith sessions
 ```text
 /resume
 /resume SESSION_ID
-/chats
-/sessions
 ```
 
 without an id, resume opens a picker. use arrows or `j/k`, `/` to filter, and enter to select. only conversations from the current canonical directory appear. launching through a symlink to the same directory still matches.

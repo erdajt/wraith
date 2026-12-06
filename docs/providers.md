@@ -1,6 +1,6 @@
 # providers
 
-`/providers` chooses a configured backend. selecting a profile opens its model catalog unless it has a saved default. `/models` opens the active provider's model picker; `/model exact-model-id` selects an id directly. a session records its provider and model, including when resumed.
+`/provider` chooses a configured backend. selecting a profile opens its model catalog unless it has a saved default. `/model` opens the active provider's model picker; `/model exact-model-id` selects an id directly. a session records its provider and model, including when resumed.
 
 | kind | transport | model discovery |
 | --- | --- | --- |
@@ -64,7 +64,7 @@ calls are converted to ordinary conversation text, and job receipts/results retu
 
 ## cli profiles
 
-install and authenticate the CLI separately. the default profiles reuse its saved login. `command` is an executable-and-arguments array, allowing an absolute path or your own wrapper. `/models` opens the codex catalog and supports `j`/`k`, arrows, filtering and enter. choosing a model saves it as that provider's default and refreshes its context and thinking settings. `/model exact-model-id` also selects directly.
+install and authenticate the CLI separately. the default profiles reuse its saved login. `command` is an executable-and-arguments array, allowing an absolute path or your own wrapper. `/model` opens the codex catalog and supports `j`/`k`, arrows, filtering and enter. choosing a model saves it as that provider's default and refreshes its context and thinking settings. `/model exact-model-id` also selects directly.
 
 codex discovery reads `$CODEX_HOME/models_cache.json`, or `~/.codex/models_cache.json`. hidden models are excluded. when the cache is absent or unusable, wraith starts the native app server for a bounded `model/list` request; it does not start a conversation or generation. cached entries reflect the last codex catalog refresh and do not guarantee current account access. run codex itself to refresh stale metadata.
 

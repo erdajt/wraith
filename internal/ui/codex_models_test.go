@@ -28,7 +28,7 @@ func TestCodexModelPickerSwitchesAndPersistsModelCapabilities(t *testing.T) {
 		p.Command = []string{"sh"}
 		a.Config.Providers["codex"] = p
 		a.activateProvider("codex", "default")
-		a.Update(a.modelCommand("models", "")())
+		a.Update(a.modelCommand("model", "")())
 
 		if a.popup == nil || len(a.popup.Items) != 2 || a.popup.Items[0].Value != "alpha" {
 			t.Fatalf("picker has no native models: %s", a.notice)

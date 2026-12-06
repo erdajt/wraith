@@ -15,7 +15,7 @@ import (
 // sessionCommand handles session navigation, export, retry and terminal restart commands.
 func (a *App) sessionCommand(name, arg string) tea.Cmd {
 	switch name {
-	case "new", "clear":
+	case "clear":
 		if err := a.Store.Save(a.Session); err != nil {
 			a.notice = err.Error()
 			return nil
@@ -41,7 +41,11 @@ func (a *App) sessionCommand(name, arg string) tea.Cmd {
 		a.pendingPrompt = ""
 		a.notice = "new chat · persistent instructions retained"
 		return a.probe()
-	case "chats", "sessions":
+	case "resume":
+		if arg != "" {
+			return a.resume(arg)
+		}
+
 		list, err := a.Store.ListDirectory(a.Directory)
 		if err != nil && len(list) == 0 {
 			a.notice = err.Error()
@@ -57,11 +61,6 @@ func (a *App) sessionCommand(name, arg string) tea.Cmd {
 			a.popup.Hints = "unreadable session files skipped · check the status message"
 			a.notice = err.Error()
 		}
-	case "resume":
-		if arg == "" {
-			return a.sessionCommand("sessions", "")
-		}
-		return a.resume(arg)
 	case "archives":
 		paths, err := filepath.Glob(filepath.Join(a.Paths.Data, "archives", a.Session.ID+"-*.json.gz"))
 		if err != nil {

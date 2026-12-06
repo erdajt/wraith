@@ -55,18 +55,18 @@ this is a modal editor, not a complete embedded neovim instance. macros, plugins
 | --- | --- |
 | `/reload` | validate and replace YAML and Lua configuration; keep the previous runtime on failure |
 | `/help`, `/h`, `/?`, `/keymaps` | show commands, active mappings and action names |
-| `/providers`, `/provider name` | select a backend |
-| `/models`, `/model [id]` | choose or directly set a model |
+| `/provider [name]` | choose or directly select a backend |
+| `/model [id]` | choose or directly set a model |
 | `/think [value]`, `/thinking` | native effort controls and reasoning visibility |
 | `/settings[.category]`, `/set key value`, `/theme [name]` | configure behavior and appearance |
 | `/context`, `/compact`, `/cancel` | inspect, compact or cancel model work |
-| `/instructions`, `/memory`, `/remember text` | persistent preferences across chats |
+| `/instructions`, `/remember text` | persistent preferences across chats |
 | `/pin text`, `/pins`, `/unpin number` | exact per-chat facts; `e` edits and `d` removes in the pins picker |
 | `/blocks`, `/history`, `/jobs` | code actions, saved output and current-session jobs |
 | `/env`, `/env edit`, `/env conversation\|directory\|global` | scoped private variables and attached descriptions |
 | `/edit`, `/edit-response` | editor handoff or user-message fork |
-| `/clear`, `/new` | create a clean conversation while keeping the original |
-| `/resume [id]`, `/chats`, `/sessions` | resume from the current directory |
+| `/clear` | create a clean conversation while keeping the original |
+| `/resume [id]` | resume from the current directory |
 | `/archives`, `/restore filename` | recover an archived source into a new chat |
 | `/export [path]`, `/retry` | export markdown or retry interrupted generation |
 | `/terminal-restart 1\|2`, `/quit`, `/q` | restart a shell or exit |

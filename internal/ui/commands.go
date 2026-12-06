@@ -86,7 +86,7 @@ func (a *App) runNativeCommand(name, arg string) tea.Cmd {
 		return nil
 	case "env":
 		return a.environmentCommand(arg, false)
-	case "provider", "providers":
+	case "provider":
 		if arg != "" {
 			return a.selectProvider(arg)
 		}
@@ -95,11 +95,11 @@ func (a *App) runNativeCommand(name, arg string) tea.Cmd {
 		return a.openJobs()
 	case "history":
 		return a.openHistory()
-	case "model", "models", "think", "settings", "set", "theme", "context", "compact", "cancel", "thinking":
+	case "model", "think", "settings", "set", "theme", "context", "compact", "cancel", "thinking":
 		return a.modelCommand(name, arg)
-	case "new", "clear", "chats", "sessions", "resume", "archives", "restore", "export", "retry", "terminal-restart", "quit", "q":
+	case "clear", "resume", "archives", "restore", "export", "retry", "terminal-restart", "quit", "q":
 		return a.sessionCommand(name, arg)
-	case "help", "h", "?", "instructions", "memory", "remember", "pin", "unpin", "pins", "blocks", "edit", "edit-response":
+	case "help", "h", "?", "instructions", "remember", "pin", "unpin", "pins", "blocks", "edit", "edit-response":
 		return a.memoryCommand(name, arg)
 	}
 	a.notice = "unknown command · /help"
