@@ -18,7 +18,7 @@ import (
 func TestAgentRunLeavesDraftAndChatAvailable(t *testing.T) {
 	a := fixture(t)
 	a.Prompt.Set("work on something else")
-	a.approve(proposal{Command: "printf 'live marker\\n'; sleep 30", Continue: true})
+	a.approve(proposal{Command: "printf 'live marker\\n'; sleep 30", Continue: true, Background: true})
 	id := a.proposal.launch.ID
 	a.runApproved()
 
@@ -107,7 +107,7 @@ func TestBackgroundLaunchFailuresKeepChatAndHistoryAvailable(t *testing.T) {
 				a.Config.Shell = []string{filepath.Join(t.TempDir(), "missing-shell")}
 			}
 
-			a.approve(proposal{Command: "printf evidence", Continue: true})
+			a.approve(proposal{Command: "printf evidence", Continue: true, Background: true})
 			id := a.proposal.launch.ID
 
 			if failure == "receipt" {
@@ -165,7 +165,7 @@ func TestBackgroundReceiptRespectsInteractiveBarriers(t *testing.T) {
 				a.visualMode = "visual"
 			}
 
-			a.approve(proposal{Command: "sleep 30", Continue: true})
+			a.approve(proposal{Command: "sleep 30", Continue: true, Background: true})
 			a.runApproved()
 
 			if a.busy || a.executing || a.popup != nil || len(a.Session.Messages) != 1 {

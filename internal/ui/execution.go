@@ -134,19 +134,12 @@ func (a *App) acceptJob(record runner.Record, continueAgent bool) tea.Cmd {
 		a.popup = nil
 		a.notice = "background job " + record.ID + " · /jobs shows live output"
 
-		if record.Agent {
-			candidate := a.Session.Clone()
-			candidate.Messages = append(candidate.Messages, session.Evidence{ID: record.ID, Kind: "started", Command: a.Variables.Redact(record.Command), Hidden: !record.ShareOutput}.Message())
-			if err := a.Store.Save(candidate); err != nil {
-				a.notice = "job started; receipt save failed: " + err.Error()
-				return nil
-			}
-			a.Session = candidate
-
-			if a.canContinue() {
-				return a.continueEvidence()
-			}
-			a.receiptSession, a.receiptGeneration = record.Session, record.Generation
+		if record.Agent && !record.Detached {
+			// the agent turn waits for this result; a receipt follows only if the job outlives the foreground wait.
+			a.awaited[record.ID] = time.Now()
+			a.notice = "command running · " + record.ID + " · /jobs shows live output"
+		} else if record.Agent {
+			return a.receiptJob(record, "")
 		}
 		return nil
 	}
@@ -156,6 +149,67 @@ func (a *App) acceptJob(record runner.Record, continueAgent bool) tea.Cmd {
 	a.phase = "running command"
 	a.showRun(record, "")
 	return nil
+}
+
+// receiptJob tells the model a job runs in the background and lets the agent turn continue without it.
+func (a *App) receiptJob(record runner.Record, status string) tea.Cmd {
+	candidate := a.Session.Clone()
+	candidate.Messages = append(candidate.Messages, a.receipt(record, status))
+	if err := a.Store.Save(candidate); err != nil {
+		a.notice = "job started; receipt save failed: " + err.Error()
+		return nil
+	}
+	a.Session = candidate
+
+	if a.canContinue() {
+		return a.continueEvidence()
+	}
+	a.receiptSession, a.receiptGeneration = record.Session, record.Generation
+	return nil
+}
+
+// detachAwaited moves a command the agent turn has waited on for too long to the background.
+// only the live turn that asked for it gets the receipt; an older or stopped turn receives the result when it ends.
+func (a *App) detachAwaited() tea.Cmd {
+	wait, _ := time.ParseDuration(a.Config.Execution.ForegroundWait)
+	for _, job := range a.jobs.Snapshot() {
+		r := job.Record
+		since, waiting := a.awaited[r.ID]
+		if !waiting || !r.Finished.IsZero() || time.Since(since) < wait {
+			continue
+		}
+		delete(a.awaited, r.ID)
+		if r.Session == a.Session.ID && r.Generation == a.generation && !a.agentStopped {
+			return a.receiptJob(r, "running")
+		}
+	}
+	return nil
+}
+
+// receipt builds the notice that tells the model a job continues without its turn.
+func (a *App) receipt(record runner.Record, status string) session.Message {
+	return session.Evidence{ID: record.ID, Kind: "started", Status: status, Command: a.Variables.Redact(record.Command), Hidden: record.OutputHidden || !record.ShareOutput}.Message()
+}
+
+// releaseAwaited adds a receipt for every command the current turn still waits on, because a new prompt ends that wait.
+// it returns the released ids so the caller forgets them only once the prompt is saved.
+func (a *App) releaseAwaited(candidate *session.Session) []string {
+	if len(a.awaited) == 0 {
+		return nil
+	}
+	var released []string
+	records := make([]runner.Record, 0, len(a.awaited))
+	for _, job := range a.jobs.Snapshot() {
+		if _, waiting := a.awaited[job.Record.ID]; waiting && job.Record.Finished.IsZero() && job.Record.Session == candidate.ID {
+			records = append(records, job.Record)
+		}
+	}
+	slices.SortFunc(records, func(a, b runner.Record) int { return a.Started.Compare(b.Started) })
+	for _, r := range records {
+		candidate.Messages = append(candidate.Messages, a.receipt(r, "running"))
+		released = append(released, r.ID)
+	}
+	return released
 }
 
 // syncJobs applies job updates to the ui and schedules pending output reads or completion evidence.
@@ -181,6 +235,7 @@ func (a *App) syncJobs() tea.Cmd {
 			}
 
 			if !r.Finished.IsZero() {
+				delete(a.awaited, r.ID)
 				if job.Err != nil {
 					a.notice = "command history: " + job.Err.Error()
 					continue
@@ -192,6 +247,9 @@ func (a *App) syncJobs() tea.Cmd {
 	default:
 	}
 
+	if cmd := a.detachAwaited(); cmd != nil {
+		return cmd
+	}
 	if a.pendingTool != nil {
 		return a.runPendingTool()
 	}
@@ -299,7 +357,9 @@ func (a *App) prepareProposal(p *proposal) error {
 		return err
 	}
 	p.Resolved, p.Variables = resolved, a.Variables
-	p.Background = p.Background || a.Config.Execution.Mode == "agent"
+	agent := a.Config.Execution.Mode == "agent"
+	detached := agent && p.Background
+	p.Background = p.Background || agent
 
 	if a.generation == "" {
 		a.generation = session.ID()
@@ -314,13 +374,23 @@ func (a *App) prepareProposal(p *proposal) error {
 		ID: session.ID(), Session: a.Session.ID, Command: resolved,
 		Directory: a.runDirectory(), Shell: a.Config.Shell[0], Source: p.Source,
 		Environment: append(os.Environ(), a.Variables.Environment()...),
-		Agent:       a.Config.Execution.Mode == "agent", ShareOutput: a.Config.Execution.Mode == "agent" || a.Config.Execution.AutoShare,
-		Background: p.Background, CaptureLimit: a.Config.Execution.CaptureBytes, TailLimit: a.Config.Execution.TailBytes,
+		Agent:       agent, ShareOutput: agent || a.Config.Execution.AutoShare,
+		Background: p.Background, Detached: detached, CaptureLimit: a.Config.Execution.CaptureBytes, TailLimit: a.Config.Execution.TailBytes,
 	}
 	p.launch.Generation = a.generation
 	p.launch.AgentRequested = p.Continue
 	p.prepared = true
 	return nil
+}
+
+// receipted reports whether the conversation already holds a background receipt for a job.
+func receipted(messages []session.Message, id string) bool {
+	for _, message := range messages {
+		if evidence := message.Evidence; evidence != nil && evidence.ID == id && evidence.Kind == "started" {
+			return true
+		}
+	}
+	return false
 }
 
 // canContinue reports whether model continuation can proceed without disturbing active user input.
@@ -352,11 +422,18 @@ func (a *App) pendingEvidence() (session.Session, bool) {
 		}
 		candidate.DeliveredRuns = append(candidate.DeliveredRuns, id)
 		if !slices.Contains(candidate.SharedRuns, id) && (r.Agent || r.ShareOutput && !r.OutputHidden) {
-			candidate.Messages = append(candidate.Messages, a.commandEvidence(r).Message())
+			// a model that already continued past the job gets the outcome and reads output only if it needs it.
+			// its turn has moved on, so the notification wakes the model whichever turn started the job.
+			background := receipted(candidate.Messages, id)
+			evidence := session.Evidence{ID: id, Kind: "finished", Command: a.Variables.Redact(r.Command), Directory: a.Variables.Redact(r.Directory), Status: r.Status, ExitCode: r.ExitCode, Hidden: r.OutputHidden || !r.ShareOutput, Error: a.Variables.Redact(r.Error)}
+			if !background {
+				evidence = a.commandEvidence(r)
+			}
+			candidate.Messages = append(candidate.Messages, evidence.Message())
 			if r.ShareOutput && !r.OutputHidden {
 				candidate.SharedRuns = append(candidate.SharedRuns, id)
 			}
-			continueAgent = continueAgent || r.Generation == a.generation && !a.agentStopped && r.Status != "cancelled"
+			continueAgent = continueAgent || (background || r.Generation == a.generation) && !a.agentStopped && r.Status != "cancelled"
 		}
 	}
 

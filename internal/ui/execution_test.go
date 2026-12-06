@@ -240,7 +240,7 @@ func TestManualRunContinuesExistingConversation(t *testing.T) {
 	a.runApproved()
 	finishJobs(t, a)
 
-	if calls != 2 {
+	if calls != 1 {
 		t.Fatalf("continuations: %d", calls)
 	}
 }

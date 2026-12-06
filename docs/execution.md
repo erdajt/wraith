@@ -33,17 +33,23 @@ while insertion is pending, escape requests cancellation and `ctrl+c` also inter
 
 tracked jobs use the configured shell executable with `-c` in `terminal.directory`, or the launch directory when empty. each job starts a fresh shell with the active private bindings. use a scratch pane for persistent interactive state or programs needing a tty.
 
-agent mode runs every approved command as a tracked background job, even if the model omits `background` or sets it to false. approval shows this before execution. launching keeps the chat and draft available; it does not open an output popup. the agent receives a job id and can poll its status or search bounded output while it runs. blocks mode retains its existing foreground behavior unless background execution is explicitly requested.
+agent mode runs every approved command as a tracked job. launching keeps the chat and draft available; it does not open an output popup. what the model sees depends on how it asked:
+
+- a request without `background` is waited on. the model is not called when the command starts, and it receives one result with the status, exit code and a bounded output excerpt when the command ends.
+- a request with `"background": true` returns a receipt with the job id at once. the model continues with other work and is notified when the job ends. that notification carries the status and exit code but no output; the model reads output by id only if it needs it. approval shows a background request before execution.
+- a waited command still running after `execution.foreground_wait` (default `2m`) moves to the background and the model receives the same receipt. the command itself is not stopped. sending a new prompt while a command is being waited on does the same, so the model always knows what is still running.
+
+blocks mode retains its existing foreground behavior unless background execution is explicitly requested.
 
 job receipts, command results, declines and terminal snapshots appear in the conversation as notices written by wraith, not as your messages. a notice cannot be edited or forked from, and exports label it `notice`. the model receives each notice inside a `<wraith-notification>` frame that states it is an automated event the user did not write.
 
 `/jobs` or `<leader>j` shows current-session jobs; `/history` shows saved command records. open a job to view live output, status and exit code. `ctrl+x` cancels the selected job, configurable as `keys.job_cancel`. completion evidence waits while you type, edit or select output. it stays in its original conversation and is delivered once.
 
-a start receipt means the job was accepted; process startup may still fail and produce a failed result. polls include status and new complete output lines. an empty or throttled poll saves a waiting status and pauses automatic model calls, leaving the chat available. completion or a new user prompt resumes work. hidden-output receipts do not offer polling.
+a start receipt means the job was accepted; process startup may still fail and produce a failed result. a receipt never asks the model to poll for completion. polls include status and new complete output lines. an empty or throttled poll saves a waiting status and pauses automatic model calls, leaving the chat available. completion or a new user prompt resumes work. hidden-output receipts do not offer polling.
 
 output readers support vim motions, counts, `/` search, visual selection and yanks. selection freezes the visible snapshot so incoming output does not move it. `r` refreshes it. live views show the recent tail; completed views include the retained prefix and tail with gap offsets.
 
-completion evidence waits while you edit, type a draft, select text, use a shell or review a popup. it joins the next safe request without replacing your draft. session delivery ids prevent duplicate insertion after resume. jobs from an older turn do not independently restart that turn.
+completion evidence waits while you edit, type a draft, select text, use a shell or review a popup. it joins the next safe request without replacing your draft. session delivery ids prevent duplicate insertion after resume. a waited result from an older turn does not restart that turn. a background completion calls the model whichever turn started the job, unless you declined, cancelled, cleared or resumed in the meantime; then it is stored without a call.
 
 ## output access
 
@@ -69,6 +75,7 @@ searches stop on cancellation or after ten seconds. regex patterns accept at mos
 | --- | --- | --- |
 | `execution.max_jobs` | `4` | 1–32 concurrent jobs |
 | `execution.command_timeout` | `10m` | positive Go duration |
+| `execution.foreground_wait` | `2m` | positive Go duration an agent turn waits before a command moves to the background |
 | `execution.capture_bytes` | `8388608` | 64 kib–256 mib retained prefix |
 | `execution.tail_bytes` | `65536` | 4 kib–1 mib, no larger than the prefix limit |
 | `execution.output_context` | `8192` | 256–65536 bytes, further bounded by context |

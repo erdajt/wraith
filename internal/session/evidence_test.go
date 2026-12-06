@@ -36,8 +36,31 @@ func TestBackgroundReceiptDoesNotPromiseStartupOrPrivateReads(t *testing.T) {
 			t.Fatal("receipt claimed successful process startup")
 		}
 
-		if strings.Contains(text, "poll by id") == hidden {
+		if strings.Contains(text, "output tools are unavailable") != hidden || !strings.Contains(text, "you will be notified when it finishes") {
 			t.Fatal("receipt advertised the wrong output policy")
+		}
+		if strings.Contains(text, "next_poll_ms") || strings.Contains(text, "poll by id") {
+			t.Fatal("receipt asked the model to poll")
+		}
+
+		e.Status = "running"
+		if text := e.Render(func(s string) string { return s }); !strings.Contains(text, "moved to the background") || !strings.Contains(text, "status: running") {
+			t.Fatalf("a command that outlived its wait was not reported as running: %s", text)
+		}
+	}
+}
+
+func TestBackgroundCompletionReportsOutcomeWithoutOutput(t *testing.T) {
+	for _, hidden := range []bool{false, true} {
+		e := Evidence{ID: strings.Repeat("ab", 12), Kind: "finished", Command: "make", Directory: "/work", Status: "failed", ExitCode: 2, Error: "exit status 2", Output: "never rendered", Hidden: hidden}
+		text := e.Render(func(s string) string { return s })
+		for _, want := range []string{"background command finished", "id: " + e.ID, "command: make", "status: failed", "exit: 2", "error: exit status 2"} {
+			if !strings.Contains(text, want) {
+				t.Fatalf("completion lost %q: %s", want, text)
+			}
+		}
+		if strings.Contains(text, "never rendered") || strings.Contains(text, "output withheld") != hidden || strings.Contains(text, "read it with the output tool") == hidden {
+			t.Fatalf("completion carried output or the wrong output policy: %s", text)
 		}
 	}
 }

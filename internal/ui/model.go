@@ -145,6 +145,7 @@ type App struct {
 	jobs          *runner.Manager
 
 	pendingRuns                       map[string]runner.Record
+	awaited                           map[string]time.Time
 	generation                        string
 	agentStopped                      bool
 	editing                           bool
@@ -264,7 +265,7 @@ func New(c config.Config, p config.Paths, s session.Session, demo bool, extensio
 	}
 
 	a.agentStopped = true
-	a.pendingRuns = map[string]runner.Record{}
+	a.pendingRuns, a.awaited = map[string]runner.Record{}, map[string]time.Time{}
 	a.lastPoll = map[string]time.Time{}
 	a.pollNext = map[string]int64{}
 	a.jobs = runner.NewManager(a.history(), c.Execution.MaxJobs)

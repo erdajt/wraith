@@ -57,6 +57,7 @@ func (a *App) submit() tea.Cmd {
 	}
 
 	probe, _ := a.pendingEvidence()
+	released := a.releaseAwaited(&probe)
 	probe.Messages = append(probe.Messages, session.Message{Role: "user", Content: text})
 	if _, err := a.chatBudget(probe); err != nil {
 		a.notice = err.Error()
@@ -90,6 +91,9 @@ func (a *App) submit() tea.Cmd {
 		a.Prompt.Set(draft)
 		a.notice = err.Error()
 		return nil
+	}
+	for _, id := range released {
+		delete(a.awaited, id)
 	}
 	return a.startChatSubmission(&chatSubmission{Before: original, Draft: draft})
 }

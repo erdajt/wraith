@@ -26,6 +26,7 @@ type Execution struct {
 	MaxJobs        int    `json:"max_jobs" yaml:"max_jobs"`
 	MaxReads       int    `json:"max_reads" yaml:"max_reads"`
 	CommandTimeout string `json:"command_timeout" yaml:"command_timeout"`
+	ForegroundWait string `json:"foreground_wait" yaml:"foreground_wait"`
 	AutoShare      bool   `json:"auto_share" yaml:"auto_share"`
 	Mode           string `json:"mode" yaml:"mode"`
 	MaxSteps       int    `json:"max_steps" yaml:"max_steps"`
@@ -95,7 +96,7 @@ type Paths struct{ Config, Data, Cache string }
 
 // Default returns the application's default configuration.
 func Default() Config {
-	return Config{KeyTimeout: 750, Keymaps: []keymap.Binding{}, Environment: Environment{Scope: "directory"}, Provider: "ollama", Providers: DefaultProviders(), Clipboard: []string{"wl-copy"}, Appearance: Appearance{Background: "theme", Mouse: true}, Execution: Execution{CaptureBytes: 8 << 20, TailBytes: 64 << 10, MaxJobs: 4, MaxReads: 16, CommandTimeout: "10m", Mode: "agent", MaxSteps: 8, OutputContext: 8192}, Leader: "space", Bindings: DefaultBindings(), AutoStart: true, Version: 1, Host: "http://127.0.0.1:11434", Model: DefaultModel,
+	return Config{KeyTimeout: 750, Keymaps: []keymap.Binding{}, Environment: Environment{Scope: "directory"}, Provider: "ollama", Providers: DefaultProviders(), Clipboard: []string{"wl-copy"}, Appearance: Appearance{Background: "theme", Mouse: true}, Execution: Execution{CaptureBytes: 8 << 20, TailBytes: 64 << 10, MaxJobs: 4, MaxReads: 16, CommandTimeout: "10m", ForegroundWait: "2m", Mode: "agent", MaxSteps: 8, OutputContext: 8192}, Leader: "space", Bindings: DefaultBindings(), AutoStart: true, Version: 1, Host: "http://127.0.0.1:11434", Model: DefaultModel,
 		Context: 8192, Predict: 2048, Threads: 6, Temperature: 0.3, Thinking: "auto", Theme: "phosphor",
 		Editor: []string{"nvim"}, Shell: []string{"zsh", "-i"}, KeepAlive: "2m", Timeout: "10m",
 		Terminal: Terminal{Background: "inherit", Foreground: "inherit", OverlayWidth: 0.7, OverlayHeight: 0.6, SplitWidth: 0.4, Scrollback: 5000},
@@ -220,6 +221,9 @@ func (c Config) Validate() error {
 	duration, err := time.ParseDuration(c.Execution.CommandTimeout)
 	if err != nil || duration <= 0 || c.Execution.MaxJobs < 1 || c.Execution.MaxJobs > 32 || c.Execution.MaxReads < 1 || c.Execution.MaxReads > 256 {
 		return errors.New("execution requires a positive command timeout, 1-32 jobs and 1-256 reads")
+	}
+	if wait, err := time.ParseDuration(c.Execution.ForegroundWait); err != nil || wait <= 0 {
+		return errors.New("execution.foreground_wait must be a positive duration")
 	}
 
 	if err := c.validateBindings(); err != nil {

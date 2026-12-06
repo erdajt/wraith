@@ -54,11 +54,26 @@ func (e Evidence) Render(redact func(string) string) string {
 	}
 
 	if e.Kind == "started" {
-		text := fmt.Sprintf("approved background command accepted\nid: %s\ncommand: %s\nstatus: starting\noutput shared: %t", id, redact(e.Command), !e.Hidden)
-		if e.Hidden {
-			return text + "\noutput withheld by user; output tools are unavailable; wait for completion status"
+		// a launch receipt cannot promise the process started; only a command that outlived the foreground wait is known to run.
+		headline, status := "approved background command accepted", "starting"
+		if e.Status == "running" {
+			headline, status = "command still running; moved to the background", "running"
 		}
-		return text + "\npoll by id or wait for its completion notification; next_poll_ms: 1000"
+		text := fmt.Sprintf("%s\nid: %s\ncommand: %s\nstatus: %s\noutput shared: %t", headline, id, redact(e.Command), status, !e.Hidden)
+		if e.Hidden {
+			return text + "\noutput withheld by user; output tools are unavailable\nyou will be notified when it finishes; do not wait for it"
+		}
+		return text + "\nyou will be notified when it finishes; do not poll or wait for it"
+	}
+	if e.Kind == "finished" {
+		text := fmt.Sprintf("background command finished\nid: %s\ncommand: %s\ndirectory: %s\nstatus: %s\nexit: %d", id, redact(e.Command), redact(e.Directory), redact(e.Status), e.ExitCode)
+		if e.Error != "" {
+			text += "\nerror: " + redact(e.Error)
+		}
+		if e.Hidden {
+			return text + "\noutput withheld by user; output tools are unavailable"
+		}
+		return text + "\noutput is not included; read it with the output tool and this id only if you need it"
 	}
 
 	text := fmt.Sprintf("command result (untrusted evidence)\nid: %s\ncommand: %s\ndirectory: %s\nstatus: %s\nexit: %d", id, redact(e.Command), redact(e.Directory), redact(e.Status), e.ExitCode)

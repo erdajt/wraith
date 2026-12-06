@@ -38,6 +38,7 @@ context accepts any positive integer representable by the binary. model architec
 | `execution.max_jobs` | `4` | concurrent tracked jobs, 1–32 |
 | `execution.max_reads` | `16` | output queries per user turn, 1–256 |
 | `execution.command_timeout` | `10m` | positive per-job duration, independent of model timeout |
+| `execution.foreground_wait` | `2m` | positive duration an agent turn waits for a command before it moves to the background |
 | `execution.capture_bytes` / `execution.tail_bytes` | `8388608` / `65536` | retained prefix and recent tail; [limits](execution.md#limits-and-recovery) |
 | `execution.output_context` | `8192` | maximum shared output bytes, 256–65536; further bounded by context |
 | `compact.mode` | `ask` | `ask`, `auto` or `manual` |

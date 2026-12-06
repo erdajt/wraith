@@ -23,12 +23,9 @@ func TestAgentApprovesRunsAndContinuesWithEvidence(t *testing.T) {
 		calls++
 		content := "```wraith-run\n{\"command\":\"printf evidence\",\"reason\":\"inspect local output\"}\n```"
 		if calls == 2 {
-			content = "waiting for the background result"
-		}
-
-		if calls == 3 {
-			if !strings.Contains(req.Messages[len(req.Messages)-1].Content, "output:\nevidence") {
-				t.Error("command output not supplied")
+			last := req.Messages[len(req.Messages)-1].Content
+			if !strings.Contains(last, "output:\nevidence") || strings.Contains(last, "background") {
+				t.Errorf("waited command did not return its output as one result: %s", last)
 			}
 			content = "verified the command output"
 		}
@@ -47,7 +44,7 @@ func TestAgentApprovesRunsAndContinuesWithEvidence(t *testing.T) {
 	a.approvalAction("run")
 	finishJobs(t, a)
 
-	if calls != 3 || a.Session.Messages[len(a.Session.Messages)-1].Content != "verified the command output" {
+	if calls != 2 || a.Session.Messages[len(a.Session.Messages)-1].Content != "verified the command output" {
 		t.Fatalf("continuation failed: %s", a.notice)
 	}
 }
@@ -151,7 +148,7 @@ func TestOrdinaryApprovedRunFollowsExecutionMode(t *testing.T) {
 			a.runApproved()
 			finishJobs(t, a)
 
-			if mode == "agent" && (calls != 2 || len(a.Session.SharedRuns) != 1) {
+			if mode == "agent" && (calls != 1 || len(a.Session.SharedRuns) != 1) {
 				t.Fatal("agent mode did not observe ordinary run")
 			}
 
