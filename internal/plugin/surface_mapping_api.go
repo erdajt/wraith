@@ -46,7 +46,7 @@ func (e *engine) installBufferMappings(api *lua.LTable) {
 				L.RaiseError("buffers.set_keymap: %v", err)
 			}
 			mutation.Expected = surfaceRevision(L, 6, buffer.Revision)
-			if callback == nil && binding.Input == "" && !e.actions[binding.Action] && e.functions[binding.Action] == nil {
+			if callback == nil && binding.Input == "" && !e.actions[binding.Action] && (e.functions[binding.Action] == nil || completerID(binding.Action)) {
 				L.RaiseError("unknown buffer mapping action: %s", binding.Action)
 			}
 			callbackID := ""

@@ -19,6 +19,13 @@ func (e *engine) validateRegistry() error {
 			return fmt.Errorf("keymap %q: unknown action %s", binding.Keys, binding.Action)
 		}
 	}
+	for _, layers := range e.bindingLayers {
+		for _, layer := range layers {
+			if !layer.deleted && completerID(layer.binding.Action) {
+				return fmt.Errorf("keymap %q: unknown action %s", layer.binding.Keys, layer.binding.Action)
+			}
+		}
+	}
 	if e.catalogDirty {
 		definitions := make([]modeltool.Definition, 0, len(e.manifest.Tools))
 		for _, tool := range e.manifest.Tools {

@@ -10,6 +10,10 @@ import (
 	"github.com/erdajt/wraith/internal/commandline"
 )
 
+// completerID reports whether a callback id belongs to a command completer.
+// the role lives in the id so it survives every path that retains the callback.
+func completerID(id string) bool { return strings.HasPrefix(id, "lua.complete.") }
+
 // CompletionQuery preserves a command's original argument and byte positions.
 type CompletionQuery struct {
 	Name          string `json:"name"`

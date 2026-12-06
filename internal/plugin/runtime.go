@@ -253,6 +253,9 @@ func (r *Runtime) submit(callback, event string, snapshot any, c config.Config, 
 	if call := options.command; call != nil && (!call.matchesCommand(r.manifest) || !r.surfaces.OwnerValid(call.Binding.Owner, call.Binding.Lease)) {
 		return nil, errors.New("command definition is stale or unavailable")
 	}
+	if start := options.invocation; completerID(callback) && (start == nil || start.Completion == nil || start.Binding.Callback != callback) {
+		return nil, errors.New("command completers run only for their native completion request")
+	}
 	reply := &completion{channel: make(chan Result, 1)}
 	req := request{
 		callback: callback, event: event, data: data, config: copy, reply: reply,
@@ -403,6 +406,15 @@ func (e *engine) invoke(parent context.Context, req request) (result Result) {
 	e.surfacePreview = nil
 	e.surfaceReserved = e.surfaces.pendingReservations(e.surfaceReserved)
 	e.pruneResources()
+	// a completer runs only for its claimed native request; refusing here leaves an ambient request untouched.
+	typed := req.invocation != nil && req.invocation.Completion != nil
+	if typed != completerID(req.callback) {
+		return Result{}
+	}
+	if typed && (req.invocation.Binding.Callback != req.callback || req.event != "" || req.resource != nil || req.command != nil || req.cleanup != "") {
+		return Result{}
+	}
+
 	var deferred scheduledCall
 	start := req.invocation
 	if req.cleanup != "" {

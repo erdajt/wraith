@@ -241,7 +241,7 @@ func (e *engine) pruneCallbacks() {
 	}
 	e.manifest.Callbacks = nil
 	for id := range e.functions {
-		if retained[id] {
+		if retained[id] && !completerID(id) {
 			e.manifest.Callbacks = append(e.manifest.Callbacks, id)
 		} else if !private[id] {
 			delete(e.functions, id)
