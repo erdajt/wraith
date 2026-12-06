@@ -1,0 +1,63 @@
+package ui
+
+import (
+	"encoding/json"
+	"errors"
+	"net/http"
+	"os"
+	"testing"
+
+	"github.com/erdajt/wraith/internal/ollama"
+	"github.com/erdajt/wraith/internal/session"
+)
+
+// TestSavedPromptEditIsSent sends a draft the user saved in the external editor and keeps every other ending unsent.
+func TestSavedPromptEditIsSent(t *testing.T) {
+	for _, test := range []struct {
+		name, saved, draft string
+		fail, sent         bool
+	}{
+		{name: "saved", saved: "edited in the editor", sent: true},
+		{name: "blank", saved: " \n", draft: " \n"},
+		{name: "unsaved", draft: "draft"},
+		{name: "failed", saved: "edited in the editor", fail: true, draft: "draft"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			a := fixture(t)
+			a.Client.HTTP.Transport = transport(func(*http.Request) (*http.Response, error) {
+				b, _ := json.Marshal(ollama.Response{Done: true, Message: session.Message{Role: "assistant", Content: "answer"}})
+				return response(string(b)), nil
+			})
+			a.Prompt.Set("draft")
+			if a.runCommand("edit") == nil || !a.editing || a.editorFile == nil {
+				t.Fatalf("editor did not open: %s", a.notice)
+			}
+
+			result := editedMsg{Kind: "prompt", File: a.editorFile}
+			if test.saved != "" {
+				if err := os.WriteFile(result.File.Path, []byte(test.saved), 0600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if test.fail {
+				result.Err = errors.New("editor failed")
+			}
+			a.Update(result)
+
+			messages := a.Session.Messages
+			if !test.sent {
+				if len(messages) != 0 || a.busy || a.Prompt.String() != test.draft {
+					t.Fatalf("unsent ending changed the chat: %d messages, draft %q, %s", len(messages), a.Prompt.String(), a.notice)
+				}
+				return
+			}
+			if len(messages) == 0 || messages[0].Role != "user" || messages[0].Content != test.saved || a.Prompt.String() != "" {
+				t.Fatalf("saved draft was not sent: %+v, draft %q, %s", messages, a.Prompt.String(), a.notice)
+			}
+			drain(t, a)
+			if last := a.Session.Messages[len(a.Session.Messages)-1]; last.Role != "assistant" || last.Content != "answer" {
+				t.Fatalf("sent draft was not answered: %+v", last)
+			}
+		})
+	}
+}

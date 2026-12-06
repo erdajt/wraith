@@ -141,6 +141,10 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 		}
 		cmd := a.finishEdit(m)
+		if m.Kind == "prompt" && a.editorSucceeded && len(pending) == 0 {
+			// a saved draft is sent as written; plugin effects still waiting on the editor decide for themselves.
+			cmd = a.submit()
+		}
 		cmds := []tea.Cmd{cmd}
 		for _, message := range pending {
 			if effect, ok := message.(pluginResultMsg); ok {

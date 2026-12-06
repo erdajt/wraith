@@ -182,7 +182,10 @@ func (a *App) finishEdit(m editedMsg) tea.Cmd {
 		a.Prompt.Set(text)
 		a.focus = "prompt"
 		applied = true
-		a.notice = "prompt updated · " + a.Config.Keys["send"] + " sends"
+		a.notice = "prompt updated"
+		if strings.TrimSpace(text) != "" {
+			a.notice += " · " + a.Config.Keys["send"] + " sends"
+		}
 	case "instructions":
 		if len(text) > 64<<10 {
 			a.notice = "persistent instructions exceed 64 kib"

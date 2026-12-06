@@ -12,7 +12,7 @@ wraith starts a local ollama server when its configured loopback connection is r
 
 ## input and navigation
 
-write a prompt and press `ctrl+s`. enter inserts a newline. escape enters normal mode; `i` returns to insert mode. normal-mode `:w` sends the draft. `ctrl+e` opens the prompt in your editor; save and exit to return the edited draft without sending it.
+write a prompt and press `ctrl+s`. enter inserts a newline. escape enters normal mode; `i` returns to insert mode. normal-mode `:w` sends the draft. `ctrl+e` or `/edit` opens the prompt in your editor; save and exit to send the edited draft. leaving without saving keeps the draft unsent, and an empty file sends nothing.
 
 in insert mode, up/down browse submitted prompts and slash commands from the current directory. returning below the newest entry restores your draft and cursor. when typing a new slash command, arrows select completion candidates instead. enter chooses a completion immediately; no send step is required. argument-taking commands leave room for their argument. tab completes a command name. command names and completion are case-sensitive; unknown names leave the input available for correction.
 
