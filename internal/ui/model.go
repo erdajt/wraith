@@ -321,6 +321,10 @@ func (a *App) Close() {
 		if a.pluginLoadCancel != nil {
 			a.pluginLoadCancel()
 		}
+		if a.jobs != nil {
+			// jobs stop before plugins close, so an extension task records that quitting ended it.
+			a.jobs.Close()
+		}
 		if a.plugins != nil {
 			a.plugins.Close()
 		}
@@ -334,10 +338,6 @@ func (a *App) Close() {
 			a.policyCancel()
 		}
 		close(a.done)
-
-		if a.jobs != nil {
-			a.jobs.Close()
-		}
 
 		a.workers.Wait()
 

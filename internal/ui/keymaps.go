@@ -210,7 +210,7 @@ func (a *App) cancelInput() tea.Cmd {
 	if a.popup == nil && strings.HasPrefix(a.focus, "terminal") {
 		return a.terminalKey(tea.KeyMsg{Type: tea.KeyCtrlC})
 	}
-	a.stopAgent()
+	a.stopAgent("user")
 	if a.cancel != nil && a.busy {
 		a.cancel()
 		a.notice = "cancelling…"

@@ -157,8 +157,8 @@ func (m *Manager) Stop(id, cause string) bool {
 	return true
 }
 
-// CancelTurn cancels active agent requests belonging to a session generation.
-func (m *Manager) CancelTurn(session, generation string) {
+// CancelTurn stops active agent requests belonging to a session generation on behalf of cause.
+func (m *Manager) CancelTurn(session, generation, cause string) {
 	if generation == "" {
 		return
 	}
@@ -168,7 +168,7 @@ func (m *Manager) CancelTurn(session, generation string) {
 
 	for _, job := range m.jobs {
 		if job.Record.AgentRequested && job.Record.Session == session && job.Record.Generation == generation && job.cancel != nil {
-			job.cancel(stopCause("decline"))
+			job.cancel(stopCause(cause))
 		}
 	}
 }

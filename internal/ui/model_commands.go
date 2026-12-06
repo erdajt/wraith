@@ -86,7 +86,7 @@ func (a *App) modelCommand(name, arg string) tea.Cmd {
 	case "compact":
 		return a.startCompact()
 	case "cancel":
-		a.stopAgent()
+		a.stopAgent("user")
 		if a.cancel != nil {
 			a.cancel()
 		}

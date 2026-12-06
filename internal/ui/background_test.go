@@ -203,7 +203,7 @@ func TestDeferredReceiptInvalidatesOrCoalesces(t *testing.T) {
 			want := 0
 			switch action {
 			case "cancel":
-				a.stopAgent()
+				a.stopAgent("user")
 			case "session":
 				a.Session = session.New("other")
 			case "turn":

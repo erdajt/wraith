@@ -85,7 +85,7 @@ func TestOutputReadRejectsStaleOwners(t *testing.T) {
 			a.runPendingTool()
 			switch change {
 			case "stop":
-				a.stopAgent()
+				a.stopAgent("user")
 			case "session":
 				a.Session.ID = session.ID()
 			case "turn":

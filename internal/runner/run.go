@@ -163,12 +163,22 @@ func (h History) execute(ctx context.Context, r Record, live *liveRun, emit func
 		}
 	}()
 	err := cmd.Start()
+	own := false
 	if err == nil {
 		if started != nil {
 			started()
 		}
 		err = cmd.Wait()
 		_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+
+		own = cmd.ProcessState != nil && cmd.ProcessState.Exited()
+		if own && child.Err() != nil && errors.Is(err, child.Err()) {
+			// the process exited by itself as a stop landed, so its exit status is the outcome.
+			err = nil
+			if !cmd.ProcessState.Success() {
+				err = &exec.ExitError{ProcessState: cmd.ProcessState}
+			}
+		}
 	}
 
 	close(stop)
@@ -181,11 +191,12 @@ func (h History) execute(ctx context.Context, r Record, live *liveRun, emit func
 	if cmd.ProcessState != nil {
 		exitCode = cmd.ProcessState.ExitCode()
 	}
-	return h.finish(ctx, r, live, output, exitCode, err)
+	return h.finish(ctx, r, live, output, exitCode, err, own)
 }
 
 // finish records bounded output and final status before removing the recovery journal.
-func (h History) finish(ctx context.Context, r Record, live *liveRun, output *capture, exitCode int, err error) (Record, error) {
+// own reports that the work ended by itself; a stop or deadline that landed afterwards does not relabel it.
+func (h History) finish(ctx context.Context, r Record, live *liveRun, output *capture, exitCode int, err error, own bool) (Record, error) {
 	r.Finished = time.Now().UTC()
 	r.Output = output.text.String()
 	r.Captured = len(r.Output)
@@ -198,8 +209,7 @@ func (h History) finish(ctx context.Context, r Record, live *liveRun, output *ca
 		r.Error = err.Error()
 		r.Status = "failed"
 	}
-	// a job that returned cleanly before a stop landed keeps its own outcome.
-	if ctx.Err() != nil && err != nil {
+	if ctx.Err() != nil && !own {
 		r.Status = "cancelled"
 		r.Error = ctx.Err().Error()
 		var cause stopCause

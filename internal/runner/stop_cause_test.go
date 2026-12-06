@@ -2,6 +2,7 @@ package runner
 
 import (
 	"context"
+	"errors"
 	"io"
 	"testing"
 	"time"
@@ -46,7 +47,7 @@ func TestStoppedJobRecordsWhoStoppedIt(t *testing.T) {
 
 			switch cause {
 			case "decline":
-				m.CancelTurn("chat", "turn")
+				m.CancelTurn("chat", "turn", "decline")
 			case "quit":
 				m.Close()
 			default:
@@ -84,39 +85,78 @@ func TestDeadlineIsNotRecordedAsAStop(t *testing.T) {
 	}
 }
 
-// TestCleanReturnBeforeAStopKeepsItsOutcome settles a process that had already returned when the stop landed.
-// a cooperative task has no exit status of its own, so a quiet return after a stop is still a stop.
-func TestCleanReturnBeforeAStopKeepsItsOutcome(t *testing.T) {
+func TestStopAfterTheDeadlineStaysTimedOut(t *testing.T) {
+	t.Parallel()
+	history := History{Root: t.TempDir()}
+	expired, expire := context.WithTimeout(t.Context(), time.Nanosecond)
+	defer expire()
+	<-expired.Done()
+	stopped, stop := context.WithCancelCause(expired)
+	stop(stopCause("user"))
+
+	record, live, err := history.prepare(Record{ID: session.ID(), Shell: "/bin/sh", Command: "sleep 30"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer live.close()
+	got, err := history.finish(stopped, record, live, &capture{}, -1, context.DeadlineExceeded, false)
+	if err != nil || got.Status != "timed_out" || got.StopCause != "" {
+		t.Fatalf("a stop after the deadline relabelled it: %q by %q, %v", got.Status, got.StopCause, err)
+	}
+}
+
+// TestWorkThatEndedByItselfKeepsItsOutcome settles work that had already ended when a stop landed.
+// a process keeps its own exit status, zero or not, and a task that returned nil had finished.
+func TestWorkThatEndedByItselfKeepsItsOutcome(t *testing.T) {
 	t.Parallel()
 	history := History{Root: t.TempDir()}
 	stopped, stop := context.WithCancelCause(t.Context())
 	stop(stopCause("model"))
 
-	record, live, err := history.prepare(Record{ID: session.ID(), Shell: "/bin/sh", Command: "true"})
+	for _, test := range []struct {
+		command, status string
+		exit            int
+	}{{"true", "completed", 0}, {"exit 3", "failed", 3}} {
+		got, err := history.Run(stopped, Record{ID: session.ID(), Shell: "/bin/sh", Command: test.command}, nil)
+		if got.Status == "cancelled" && got.ExitCode == -1 {
+			// the stopped context can refuse to start the process at all, which is a real stop.
+			continue
+		}
+		if err != nil || got.Status != test.status || got.ExitCode != test.exit || got.StopCause != "" {
+			t.Fatalf("%q was relabelled: %q exit %d by %q, %v", test.command, got.Status, got.ExitCode, got.StopCause, err)
+		}
+	}
+
+	record, live, err := history.prepare(Record{ID: session.ID(), Shell: "/bin/sh", Command: "exit 3"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer live.close()
-	got, err := history.finish(stopped, record, live, &capture{}, 0, nil)
-	if err != nil || got.Status != "completed" || got.StopCause != "" || got.Error != "" {
-		t.Fatalf("clean exit was relabelled: %q by %q, %v", got.Status, got.StopCause, err)
+	if got, err := history.finish(stopped, record, live, &capture{}, 3, errors.New("exit status 3"), true); err != nil || got.Status != "failed" || got.StopCause != "" {
+		t.Fatalf("a failure of its own was relabelled: %q by %q, %v", got.Status, got.StopCause, err)
 	}
 
-	m := NewManager(history, 1)
+	m := NewManager(history, 2)
 	t.Cleanup(m.Close)
-	entered := make(chan struct{})
-	task := Record{ID: session.ID(), Command: "extension task"}
-	err = m.StartTask(t.Context(), task, time.Minute, func(ctx context.Context, _ io.Writer) error {
-		close(entered)
-		<-ctx.Done()
-		return nil
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	<-entered
-	m.Stop(task.ID, "user")
-	if got := awaitJob(t, m, func(r Record) bool { return !r.Finished.IsZero() }); got.Status != "cancelled" || got.StopCause != "user" {
-		t.Fatalf("stopped task recorded status %q by %q", got.Status, got.StopCause)
+	for _, test := range []struct {
+		status, cause string
+		result        error
+	}{{"completed", "", nil}, {"cancelled", "user", context.Canceled}} {
+		entered := make(chan struct{})
+		task := Record{ID: session.ID(), Command: "extension task"}
+		err := m.StartTask(t.Context(), task, time.Minute, func(ctx context.Context, _ io.Writer) error {
+			close(entered)
+			<-ctx.Done()
+			return test.result
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		<-entered
+		m.Stop(task.ID, "user")
+		got := awaitJob(t, m, func(r Record) bool { return r.ID == task.ID && !r.Finished.IsZero() })
+		if got.Status != test.status || got.StopCause != test.cause {
+			t.Fatalf("task returning %v recorded status %q by %q", test.result, got.Status, got.StopCause)
+		}
 	}
 }

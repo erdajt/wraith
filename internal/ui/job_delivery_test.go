@@ -193,3 +193,20 @@ func TestStoppedJobNoticeNamesItsCauseWithoutAModelCall(t *testing.T) {
 		}
 	}
 }
+
+func TestCancelAndQuitRecordTheirOwnStopCause(t *testing.T) {
+	for _, cause := range []string{"user", "quit"} {
+		a := fixture(t)
+		a.approve(proposal{Command: "sleep 30", Continue: true})
+		a.runApproved()
+		if cause == "user" {
+			a.stopAgent("user")
+		}
+		a.Close()
+
+		records, err := a.history().List()
+		if err != nil || len(records) != 1 || records[0].Status != "cancelled" || records[0].StopCause != cause {
+			t.Fatalf("%s stop was recorded as %+v, %v", cause, records, err)
+		}
+	}
+}

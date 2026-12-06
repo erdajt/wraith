@@ -70,7 +70,7 @@ func TestExtensionTaskCancellationAndFailureAreRecorded(t *testing.T) {
 				t.Fatal(err)
 			}
 			if mode == "cancelled" {
-				manager.CancelTurn("s", "g")
+				manager.CancelTurn("s", "g", "decline")
 			}
 			deadline := time.NewTimer(3 * time.Second)
 			defer deadline.Stop()

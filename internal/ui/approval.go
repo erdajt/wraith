@@ -51,7 +51,7 @@ func (a *App) declineCommand() {
 		a.policyCancel = nil
 	}
 	if a.proposal != nil && a.proposal.Continue {
-		a.stopAgent()
+		a.stopAgent("decline")
 		a.Session.Messages = append(a.Session.Messages, session.Message{Role: "notice", Content: "the requested command was declined and was not executed. do not repeat it unless asked."})
 		a.persist("command declined")
 	}
@@ -60,8 +60,8 @@ func (a *App) declineCommand() {
 	a.notice = "command declined"
 }
 
-// stopAgent clears pending actions and cancels background jobs requested by the current turn.
-func (a *App) stopAgent() {
+// stopAgent clears pending actions and stops jobs requested by the current turn; cause names who ended them.
+func (a *App) stopAgent(cause string) {
 	a.cancelOutputRead()
 	if a.policyCancel != nil {
 		a.policyCancel()
@@ -80,6 +80,6 @@ func (a *App) stopAgent() {
 	a.agentStopped = true
 	a.pendingAgent = false
 	if a.jobs != nil {
-		a.jobs.CancelTurn(a.Session.ID, a.generation)
+		a.jobs.CancelTurn(a.Session.ID, a.generation, cause)
 	}
 }

@@ -107,8 +107,8 @@ func TestBackgroundApprovalReturnsReceiptAndDenialStopsItsTurn(t *testing.T) {
 	}
 
 	records, err := a.history().List()
-	if err != nil || len(records) != 1 || records[0].Status != "cancelled" {
-		t.Fatalf("turn jobs survived denial: %v %v", records, err)
+	if err != nil || len(records) != 1 || records[0].Status != "cancelled" || records[0].StopCause != "decline" {
+		t.Fatalf("turn jobs survived denial or lost its cause: %v %v", records, err)
 	}
 }
 
@@ -120,7 +120,7 @@ func TestCancelledStreamCannotOfferExecutionOrResumeTools(t *testing.T) {
 		t.Run(content, func(t *testing.T) {
 			a := fixture(t)
 			a.busy = true
-			a.stopAgent()
+			a.stopAgent("user")
 			a.receive(streamMsg{Final: true, Chunk: ollama.Response{Done: true, Message: session.Message{Role: "assistant", Content: content}}})
 
 			if a.proposal != nil || a.pendingTool != nil || a.busy || a.agentReads != 0 {
