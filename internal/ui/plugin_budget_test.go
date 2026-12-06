@@ -30,6 +30,13 @@ func TestTransformedBudgetRestoresDraftWithoutCallingProvider(t *testing.T) {
 				a.Prompt.Set("new draft")
 			}
 			a.Update(cmd())
+			if typing {
+				// the question is not about the new draft, so it waits for it and opens on request.
+				if a.popup != nil || a.held == nil {
+					t.Fatal("a dialog opened over input typed since the submission")
+				}
+				a.openHeld(true)
+			}
 			if a.busy || a.popup == nil || a.popup.Kind != "overflow" {
 				t.Fatalf("overflow did not enter recovery: %s", a.notice)
 			}

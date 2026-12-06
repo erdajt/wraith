@@ -13,9 +13,9 @@ import (
 	"github.com/erdajt/wraith/internal/session"
 )
 
-// TestCompletionJoinsBesideDraftAndOwesItsModelCall stores a result while a draft is open without touching the draft.
-// the model call it owes starts once when the prompt is free, and a result never reaches another conversation.
-func TestCompletionJoinsBesideDraftAndOwesItsModelCall(t *testing.T) {
+// TestCompletionJoinsBesideDraftAndCallsTheModel stores a result while a draft is open and calls the model once.
+// the draft is untouched, and a result never reaches another conversation.
+func TestCompletionJoinsBesideDraftAndCallsTheModel(t *testing.T) {
 	a := fixture(t)
 	seen := requests(a)
 	a.generation, a.agentStopped = session.ID(), false
@@ -32,26 +32,20 @@ func TestCompletionJoinsBesideDraftAndOwesItsModelCall(t *testing.T) {
 
 	a.Prompt.Set("unsent draft")
 	draft := *a.Prompt
-	if cmd := a.deliverRuns(); cmd != nil || a.busy || !reflect.DeepEqual(*a.Prompt, draft) || a.Prompt.String() != "unsent draft" {
-		t.Fatal("completion interrupted the draft")
+	a.deliverRuns()
+	if saved, err := a.Store.Load(original.ID); err != nil || len(saved.DeliveredRuns) != 1 || len(saved.Messages) != 1 {
+		t.Fatal("delivery not durable before the call")
 	}
+	drain(t, a)
 	a.pendingRuns[r.ID] = r
 	a.deliverRuns()
 	drain(t, a)
-	if len(a.Session.Messages) != 1 || len(a.Session.DeliveredRuns) != 1 || len(*seen) != 0 {
-		t.Fatalf("result was not stored once beside the draft: %d messages, %d calls", len(a.Session.Messages), len(*seen))
-	}
-	if saved, err := a.Store.Load(original.ID); err != nil || len(saved.DeliveredRuns) != 1 || len(saved.Messages) != 1 {
-		t.Fatal("delivery not durable")
-	}
 
-	a.Prompt.Set("")
-	a.deliverRuns()
-	drain(t, a)
-	a.deliverRuns()
-	drain(t, a)
-	if len(*seen) != 1 || !strings.Contains((*seen)[0], "evidence") {
-		t.Fatalf("owed model call started %d times", len(*seen))
+	if !reflect.DeepEqual(*a.Prompt, draft) || a.popup != nil {
+		t.Fatal("completion disturbed the draft")
+	}
+	if len(a.Session.DeliveredRuns) != 1 || len(*seen) != 1 || !strings.Contains((*seen)[0], "evidence") {
+		t.Fatalf("result was not delivered once beside the draft: %d calls", len(*seen))
 	}
 }
 

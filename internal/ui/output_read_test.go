@@ -41,8 +41,8 @@ func readCompletion(t *testing.T, a *App) outputReadMsg {
 	}
 }
 
-// TestOutputReadDefersForDraft keeps input usable while source capacity is occupied.
-func TestOutputReadDefersForDraft(t *testing.T) {
+// TestOutputReadWaitsForASelectionAndLeavesADraftAlone keeps input usable while source capacity is occupied.
+func TestOutputReadWaitsForASelectionAndLeavesADraftAlone(t *testing.T) {
 	a, _ := outputReadFixture(t)
 	slots := make(chan struct{}, 2)
 	slots <- struct{}{}
@@ -53,11 +53,12 @@ func TestOutputReadDefersForDraft(t *testing.T) {
 		t.Fatal("read blocked chat or consumed output before source access")
 	}
 	a.Prompt.Set("keep this draft")
+	a.visualMode = "visual"
 	<-slots
 	result := readCompletion(t, a)
 	a.Update(result)
 	if a.Prompt.String() != "keep this draft" || a.outputRead == nil || len(a.Session.Messages) != 0 {
-		t.Fatal("completion disturbed input or consumed an uncommitted page")
+		t.Fatal("completion disturbed a selection or consumed an uncommitted page")
 	}
 	a.Client.HTTP.Transport = transport(func(*http.Request) (*http.Response, error) {
 		saved, err := a.Store.Load(a.Session.ID)
@@ -66,11 +67,11 @@ func TestOutputReadDefersForDraft(t *testing.T) {
 		}
 		return response(`{"done":true,"message":{"role":"assistant","content":"received"}}`), nil
 	})
-	a.Prompt.Set("")
+	a.visualMode = ""
 	a.runPendingTool()
 	drain(t, a)
-	if a.agentReads != 1 || len(a.Session.Messages) != 2 || a.Session.Messages[0].Evidence == nil {
-		t.Fatal("deferred page was lost or consumed twice")
+	if a.agentReads != 1 || len(a.Session.Messages) != 2 || a.Session.Messages[0].Evidence == nil || a.Prompt.String() != "keep this draft" {
+		t.Fatal("deferred page was lost or consumed twice, or the draft changed")
 	}
 }
 

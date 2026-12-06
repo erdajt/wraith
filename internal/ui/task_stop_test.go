@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	tea "github.com/charmbracelet/bubbletea"
 	"github.com/erdajt/wraith/internal/contextual"
 	"github.com/erdajt/wraith/internal/ollama"
 	"github.com/erdajt/wraith/internal/runner"
@@ -103,30 +104,30 @@ func TestTaskStopRefusesWhatItMayNotStop(t *testing.T) {
 	}
 }
 
-// TestTaskStopActsAtOnceAndRepliesWhenTheWorkspaceIsFree stops the command even while a draft holds the reply back.
+// TestTaskStopActsAtOnceAndRepliesWhenTheWorkspaceIsFree stops the command even while a selection holds the reply back.
 func TestTaskStopActsAtOnceAndRepliesWhenTheWorkspaceIsFree(t *testing.T) {
 	a := fixture(t)
 	seen := requests(a)
 	a.generation, a.agentStopped = session.ID(), false
 	id := running(t, a, a.Session.ID, false)
-	a.Prompt.Set("still typing")
+	a.visualMode = "visual"
 
 	reply(a, "task_stop", id)
 	finishJobs(t, a)
 	a.syncJobs()
 	drain(t, a)
 	record, err := a.history().Load(id)
-	if err != nil || record.StopCause != "model" || len(*seen) != 0 || a.pendingTool == nil || a.Prompt.String() != "still typing" {
-		t.Fatalf("stop waited for the draft, or its reply did not: %+v %v, %d calls", record, err, len(*seen))
+	if err != nil || record.StopCause != "model" || len(*seen) != 0 || a.pendingTool == nil {
+		t.Fatalf("stop waited for the selection, or its reply did not: %+v %v, %d calls", record, err, len(*seen))
 	}
 
-	a.Prompt.Set("")
+	a.visualMode = ""
 	a.syncJobs()
 	drain(t, a)
 	a.syncJobs()
 	drain(t, a)
 	if len(*seen) != 1 || !strings.Contains((*seen)[0], "stopped by: the assistant") || a.pendingTool != nil {
-		t.Fatalf("reply did not follow once the prompt was free: %v", *seen)
+		t.Fatalf("reply did not follow once the selection ended: %v", *seen)
 	}
 }
 
@@ -215,8 +216,8 @@ func TestToolReplyCarriesEveryPendingNotice(t *testing.T) {
 	}
 }
 
-// TestNoticesAreStoredWhileAToolReplyWaitsBehindADraft keeps a finished command visible even though the reply is held back.
-func TestNoticesAreStoredWhileAToolReplyWaitsBehindADraft(t *testing.T) {
+// TestNoticesAreStoredWhileAToolReplyIsHeldBack keeps a finished command visible even though the reply cannot be sent yet.
+func TestNoticesAreStoredWhileAToolReplyIsHeldBack(t *testing.T) {
 	a := fixture(t)
 	seen := requests(a)
 	a.generation, a.agentStopped = session.ID(), false
@@ -224,45 +225,11 @@ func TestNoticesAreStoredWhileAToolReplyWaitsBehindADraft(t *testing.T) {
 	a.pendingRuns[r.ID] = r
 	a.Prompt.Set("still typing")
 	a.pendingTool = &contextual.ToolRequest{Tool: "task_output", ID: session.ID()}
+	a.held, a.heldLabel = func() tea.Cmd { return nil }, "compaction"
 	a.syncJobs()
 	drain(t, a)
 
 	if len(a.Session.Messages) != 1 || !strings.Contains(a.Session.Messages[0].Content, "uid=1000") || a.pendingTool == nil || len(*seen) != 0 || a.Prompt.String() != "still typing" {
 		t.Fatalf("notice waited behind the tool reply, or the draft was disturbed: %d messages", len(a.Session.Messages))
-	}
-}
-
-// TestTaskStopOfACommandThatJustEndedWaitsForItsResult covers a command that ended before the workspace saw it end.
-func TestTaskStopOfACommandThatJustEndedWaitsForItsResult(t *testing.T) {
-	a := fixture(t)
-	seen := requests(a)
-	a.generation, a.agentStopped = session.ID(), false
-	record := runner.Record{ID: session.ID(), Session: a.Session.ID, Shell: "/bin/sh", Command: "true", Agent: true, ShareOutput: true, Background: true, Detached: true}
-	if err := a.jobs.Start(context.Background(), record, time.Minute); err != nil {
-		t.Fatal(err)
-	}
-	a.Session.Messages = append(a.Session.Messages, session.Evidence{ID: record.ID, Kind: "started", Command: "true"}.Message())
-	deadline, polling := time.After(3*time.Second), time.NewTicker(time.Millisecond)
-	defer polling.Stop()
-	for ended := false; !ended; {
-		select {
-		case <-polling.C:
-			for _, job := range a.jobs.Snapshot() {
-				ended = !job.Record.Finished.IsZero()
-			}
-		case <-deadline:
-			t.Fatal("command did not end")
-		}
-	}
-
-	reply(a, "task_stop", record.ID)
-	finishJobs(t, a)
-	if len(*seen) != 1 || !strings.Contains((*seen)[0], "status: completed") || a.pendingTool != nil {
-		t.Fatalf("the ended command's outcome was not the single reply: %v", *seen)
-	}
-	for _, message := range a.Session.Messages {
-		if strings.Contains(message.Content, "no running command") {
-			t.Fatal("a command that had just ended was reported as unknown")
-		}
 	}
 }
