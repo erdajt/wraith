@@ -11,7 +11,6 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/erdajt/wraith/internal/config"
-	"github.com/erdajt/wraith/internal/contextual"
 	"github.com/erdajt/wraith/internal/editor"
 	"github.com/erdajt/wraith/internal/fsutil"
 	"github.com/erdajt/wraith/internal/keymap"
@@ -104,8 +103,6 @@ type App struct {
 	bufferEventRuntime *plugin.Runtime
 	pluginDepth        int
 	pluginInvocation   string
-	policySerial       uint64
-	policyCancel       context.CancelFunc
 	pluginQueries      map[string]*workspaceQueryState
 	workspaceScans     *workspaceScanStore
 	workspaceEvents    workspaceEventState
@@ -128,6 +125,7 @@ type App struct {
 	actions           map[string]action
 	keymaps           *keymap.Registry
 	*conversationView
+	*conversation
 	windows                       map[uint64]*conversationView
 	windowTree                    *windowNode
 	windowID, nextWindowID        uint64
@@ -140,28 +138,14 @@ type App struct {
 		Revision string
 	}
 
-	streamStopped bool
-	streamSerial  uint64
-	jobs          *runner.Manager
+	jobs *runner.Manager
 
-	pendingRuns                       map[string]runner.Record
-	awaited                           map[string]time.Time
-	generation                        string
-	agentStopped                      bool
-	editing                           bool
-	receiptSession, receiptGeneration string
-	owedAfter                         time.Time
-	owedConfig                        [32]byte
-	queued                            []string
-	held                              func() tea.Cmd
-	heldLabel                         string
-	lastKey                           time.Time
-
-	outputRead  *outputReadState
-	pendingTool *contextual.ToolRequest
-	agentReads  int
-	stopping    string
-	stopReply   string
+	pendingRuns map[string]runner.Record
+	awaited     map[string]time.Time
+	editing     bool
+	held        func() tea.Cmd
+	heldLabel   string
+	lastKey     time.Time
 
 	inputHistory                   []string
 	inputIndex, inputDraftPosition int
@@ -170,19 +154,11 @@ type App struct {
 	forkIndex                      int
 	helpReturn                     *menu
 	thinkingExpanded               map[string]bool
-	agentSteps                     int
-	pendingAgent                   bool
 	selectedBlock                  editor.Block
-	proposal                       *proposal
-	executing                      bool
-	activeRun                      runner.Record
 	workers                        sync.WaitGroup
 	Config                         config.Config
 	Paths                          config.Paths
 	Store                          store.Store
-	Session                        session.Session
-	Client                         *provider.Client
-	Info                           ollama.Info
 	Instructions                   string
 	Prompt                         *vim.Buffer
 	width, height                  int
@@ -193,15 +169,11 @@ type App struct {
 	completionIndex                int
 	commandMode, searchMode        bool
 	panes                          [2]*pane
-	busy, compacting               bool
-	partial                        session.Message
-	cancel                         context.CancelFunc
 	events                         chan tea.Msg
 	done                           chan struct{}
 	once                           sync.Once
 	notice                         string
 	frame                          int
-	phase                          string
 	loadCancel                     context.CancelFunc
 	loadSerial                     uint64
 	catalogSerial                  uint64
@@ -209,7 +181,6 @@ type App struct {
 	connected                      bool
 	demo                           bool
 	showThinking                   bool
-	pendingPrompt                  string
 	resumePrompt                   *string
 }
 
@@ -239,7 +210,7 @@ func New(c config.Config, p config.Paths, s session.Session, demo bool, extensio
 		dir = real
 	}
 
-	a := &App{inputIndex: -1, Directory: dir, Config: c, Paths: p, Store: store.Store{Root: p.Data}, Session: s, Client: provider.New(c), Instructions: string(instructions), Prompt: vim.New(), width: 100, height: 30, conversationView: &conversationView{chatCursor: -1, follow: true}, focus: "prompt", events: make(chan tea.Msg, 128), done: make(chan struct{}), demo: demo, notice: "/help commands · " + c.Keys["send"] + " send · " + c.Keys["editor"] + " editor"}
+	a := &App{inputIndex: -1, Directory: dir, Config: c, Paths: p, Store: store.Store{Root: p.Data}, conversation: &conversation{Session: s, Client: provider.New(c)}, Instructions: string(instructions), Prompt: vim.New(), width: 100, height: 30, conversationView: &conversationView{chatCursor: -1, follow: true}, focus: "prompt", events: make(chan tea.Msg, 128), done: make(chan struct{}), demo: demo, notice: "/help commands · " + c.Keys["send"] + " send · " + c.Keys["editor"] + " editor"}
 
 	a.resetPrompt(s.Draft)
 	a.windowID, a.nextWindowID = 1, 1

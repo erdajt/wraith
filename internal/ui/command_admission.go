@@ -86,10 +86,10 @@ func (a *App) submitCommand(line string, source commandInput) tea.Cmd {
 		return nil
 	}
 	next := App{
-		Config: a.Config, Session: a.Session, Directory: a.Directory, Prompt: a.Prompt, plugins: a.plugins,
+		Config: a.Config, conversation: a.conversation, Directory: a.Directory, Prompt: a.Prompt, plugins: a.plugins,
 		conversationView: a.conversationView, windows: a.windows, windowTree: a.windowTree, windowID: a.windowID,
 		surfaceBuffers: a.surfaceBuffers, surfaceWindows: a.surfaceWindows, surfaceRegions: a.surfaceRegions,
-		width: a.width, height: a.height, panes: a.panes, focus: a.focus, partial: a.partial,
+		width: a.width, height: a.height, panes: a.panes, focus: a.focus,
 		command: a.command, commandMode: a.commandMode, searchMode: a.searchMode,
 		inputIndex: a.inputIndex, completionIndex: a.completionIndex, completionQuery: a.completionQuery,
 		keyPending: a.keyPending, keyPendingScope: a.keyPendingScope, keyPendingDefault: a.keyPendingDefault,

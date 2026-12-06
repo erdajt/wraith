@@ -11,7 +11,7 @@ import (
 
 // PluginActions lists host actions available to configuration without executing them.
 func PluginActions() []string {
-	catalog := (&App{}).builtinActions()
+	catalog := (&App{conversation: &conversation{}}).builtinActions()
 	names := make([]string, 0, len(catalog))
 	for name := range catalog {
 		names = append(names, name)
@@ -25,7 +25,7 @@ func ValidatePlugin(m plugin.Manifest) error {
 	if err := m.Config.Validate(); err != nil {
 		return err
 	}
-	a := &App{}
+	a := &App{conversation: &conversation{}}
 	a.actions = a.pluginActions(m)
 	_, err := a.buildKeymaps(m.Config)
 	return err
