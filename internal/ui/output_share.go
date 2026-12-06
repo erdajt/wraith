@@ -143,6 +143,6 @@ func (a *App) commandEvidence(r runner.Record) session.Evidence {
 		}
 	}
 
-	evidence.Error, evidence.Output = a.Variables.Redact(r.Error), a.outputExcerpt(output)
+	evidence.Error, evidence.Output, evidence.File = a.Variables.Redact(r.Error), a.outputExcerpt(output), a.outputFile(r)
 	return evidence
 }

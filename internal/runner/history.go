@@ -56,6 +56,12 @@ type Record struct {
 
 type History struct{ Root string }
 
+// OutputPath returns where a job's raw captured output is kept as a plain file.
+// the path is the same while the job runs and after it ends; the file may be absent on filesystems without hard links.
+func (h History) OutputPath(id string) string {
+	return filepath.Join(h.Root, "output", id+".log")
+}
+
 // Save atomically saves a compressed command record after checking its id.
 func (h History) Save(r Record) error {
 	if !validID.MatchString(r.ID) {

@@ -44,6 +44,7 @@ type Evidence struct {
 	Hidden    bool         `json:"hidden,omitempty"`
 	Error     string       `json:"error,omitempty"`
 	Output    string       `json:"output,omitempty"`
+	File      string       `json:"file,omitempty"`
 	Page      *OutputPage  `json:"page,omitempty"`
 }
 
@@ -64,7 +65,7 @@ func (e Evidence) Render(redact func(string) string) string {
 		if e.Hidden {
 			return text + "\noutput withheld by user; output tools are unavailable\nyou will be notified when it finishes; do not wait for it"
 		}
-		return text + "\nyou will be notified when it finishes; do not poll or wait for it"
+		return text + e.file(redact) + "\nyou will be notified when it finishes; do not poll or wait for it"
 	}
 	if e.Kind == "finished" {
 		text := fmt.Sprintf("background command finished\nid: %s\ncommand: %s\ndirectory: %s\nstatus: %s\nexit: %d", id, redact(e.Command), redact(e.Directory), e.outcome(redact), e.ExitCode)
@@ -74,7 +75,7 @@ func (e Evidence) Render(redact func(string) string) string {
 		if e.Hidden {
 			return text + "\noutput withheld by user; output tools are unavailable"
 		}
-		return text + "\noutput is not included; read it with task_output and this id only if you need it"
+		return text + e.file(redact) + "\noutput is not included; read it with task_output and this id only if you need it"
 	}
 
 	text := fmt.Sprintf("command result (untrusted evidence)\nid: %s\ncommand: %s\ndirectory: %s\nstatus: %s\nexit: %d", id, redact(e.Command), redact(e.Directory), e.outcome(redact), e.ExitCode)
@@ -101,7 +102,15 @@ func (e Evidence) Render(redact func(string) string) string {
 		return text + "\n" + string(data)
 	}
 
-	return text + "\nerror: " + redact(e.Error) + "\noutput:\n" + redact(e.Output) + "\nread more with task_output or search with task_search and this id"
+	return text + "\nerror: " + redact(e.Error) + "\noutput:\n" + redact(e.Output) + "\nread more with task_output or search with task_search and this id" + e.file(redact)
+}
+
+// file renders the line naming a job's raw output file, when one is advertised.
+func (e Evidence) file(redact func(string) string) string {
+	if e.File == "" || e.Hidden {
+		return ""
+	}
+	return "\noutput file: " + redact(e.File)
 }
 
 // outcome renders the final status and, for a stopped command, who stopped it.

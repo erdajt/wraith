@@ -47,6 +47,8 @@ job receipts, command results, declines and terminal snapshots appear in the con
 
 a start receipt means the job was accepted; process startup may still fail and produce a failed result. a receipt never asks the model to poll for completion, and there is no poll tool: completion is always notified.
 
+every tracked job also keeps its raw captured output as a plain file, `commands/output/<id>.log` under the wraith data directory, readable only by you. the path is the same while the job runs and after it ends, so `tail -f` works on a live job. when capture overflowed, the file holds the retained prefix, one marker line with the number of omitted bytes, then the retained tail. receipts, results and completion notices name the file for the model unless you hid the output; the task tools remain its way to read without approval, and a command that uses the path still needs yours. the file is raw: private values in it are not replaced, and wraith does not delete these files.
+
 output readers support vim motions, counts, `/` search, visual selection and yanks. selection freezes the visible snapshot so incoming output does not move it. `r` refreshes it. live views show the recent tail; completed views include the retained prefix and tail with gap offsets.
 
 the model call a notice owes waits until the prompt is empty and no shell pane, selection, editor or popup is active; it then starts once. sending your draft first carries the notice with it instead. session delivery ids prevent duplicate insertion after resume. a waited result from an older turn does not restart that turn. a background completion calls the model whichever turn started the job, unless you declined, cancelled, cleared or resumed in the meantime; then it is stored without a call.

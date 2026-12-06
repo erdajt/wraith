@@ -33,10 +33,13 @@ func (h History) openLive(record Record) (*liveRun, error) {
 		return nil, err
 	}
 
-	published := false
+	published, linked := false, false
 	defer func() {
 		if !published {
 			_ = os.RemoveAll(directory)
+			if linked {
+				_ = os.Remove(h.OutputPath(record.ID))
+			}
 		}
 	}()
 
@@ -59,6 +62,12 @@ func (h History) openLive(record Record) (*liveRun, error) {
 	if err = live.checkpoint(record, &capture{}); err != nil {
 		live.close()
 		return nil, err
+	}
+
+	// the output file is a second name for the journal's prefix, so it stays readable after the journal is removed.
+	// a filesystem that refuses the link only loses the convenience of a path.
+	if os.MkdirAll(filepath.Dir(h.OutputPath(record.ID)), 0700) == nil {
+		linked = os.Link(filepath.Join(directory, "prefix"), h.OutputPath(record.ID)) == nil
 	}
 
 	destination := filepath.Join(parent, record.ID)
@@ -100,6 +109,26 @@ func (l *liveRun) checkpoint(record Record, output *capture) error {
 		return err
 	}
 	return fsutil.Bytes(filepath.Join(l.directory, "record.json"), data)
+}
+
+// appendTail completes the output file of a capture that overflowed: one marker line, then the retained tail.
+// it runs only after the final record is saved, so recovery never reads past the captured prefix.
+func (l *liveRun) appendTail(record Record) {
+	if !record.Truncated || record.Tail == "" {
+		return
+	}
+	omitted, tail, marker := record.TailOffset-int64(record.Captured), record.Tail, ""
+	if omitted > 0 {
+		marker = fmt.Sprintf("\n[wraith: %d bytes omitted here; the retained tail follows]\n", omitted)
+	} else if -omitted < int64(len(tail)) {
+		// the tail starts inside the prefix, so only the bytes the prefix lacks are added.
+		tail = tail[-omitted:]
+	} else {
+		return
+	}
+	if _, err := l.prefix.WriteString(marker + tail); err == nil {
+		_ = l.prefix.Sync()
+	}
 }
 
 // close closes the prefix file and releases the journal's ownership lock.
