@@ -12,6 +12,7 @@ func (a *App) completionFrame() []string {
 	if !visible {
 		return nil
 	}
+	_, prefix, _ := a.commandDraft()
 	p := a.Config.Palette()
 	w := min(a.mainWidth()-4, 90)
 	count := max(1, min(6, a.bodyHeight()-4))
@@ -26,7 +27,7 @@ func (a *App) completionFrame() []string {
 	}
 	for i := start; i < len(choices) && i < start+count; i++ {
 		choice := choices[i]
-		label := "/" + choice.Name + "  ·  " + choice.Description
+		label := prefix + choice.Name + "  ·  " + choice.Description
 		label = ansi.Truncate(label, w-6, "…")
 		if i == index {
 			content = append(content, bold(p.Accent, "› "+label))

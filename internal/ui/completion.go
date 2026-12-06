@@ -62,9 +62,18 @@ func (a *App) slashDraft() (string, bool) {
 	return strings.TrimPrefix(text, "/"), active
 }
 
+// commandDraft reports the command name being typed on the colon line or after a slash in the prompt.
+func (a *App) commandDraft() (text, prefix string, active bool) {
+	if a.commandMode {
+		return a.command, ":", true
+	}
+	text, active = a.slashDraft()
+	return text, "/", active
+}
+
 // completions resolves visible command choices and a valid selection index.
 func (a *App) completions() ([]commandSpec, int, bool) {
-	query, active := a.slashDraft()
+	query, _, active := a.commandDraft()
 	if !active || strings.ContainsAny(query, " \t") {
 		return nil, 0, false
 	}

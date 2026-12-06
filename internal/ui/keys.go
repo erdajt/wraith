@@ -20,6 +20,7 @@ func (a *App) keyDefault(k tea.KeyMsg) tea.Cmd {
 		}
 		if b.Mode == "normal" && b.Pending == "" && key == ":" {
 			a.commandMode, a.command = true, ""
+			a.completionQuery, a.completionIndex = "", 0
 			return nil
 		}
 		if b.Mode == "normal" && b.Pending == "" && key == "q" {
@@ -54,6 +55,12 @@ func (a *App) keyDefault(k tea.KeyMsg) tea.Cmd {
 			return nil
 		}
 
+		if a.commandMode {
+			if cmd, handled := a.completionKey(k); handled {
+				return cmd
+			}
+		}
+
 		if key == "enter" {
 			value := a.command
 			if a.searchMode {
@@ -74,13 +81,14 @@ func (a *App) keyDefault(k tea.KeyMsg) tea.Cmd {
 		} else if k.Type == tea.KeyRunes || k.Type == tea.KeySpace {
 			a.command += string(k.Runes)
 		}
+		a.completionQuery, a.completionIndex = a.command, 0
 		return nil
 	}
 
 	if a.inputIndex >= 0 && a.historyKey(k) {
 		return nil
 	}
-	if cmd, handled := a.slashKey(k); handled {
+	if cmd, handled := a.completionKey(k); handled {
 		return cmd
 	}
 	if a.historyKey(k) {
@@ -90,6 +98,7 @@ func (a *App) keyDefault(k tea.KeyMsg) tea.Cmd {
 	if (a.focus == "chat" || a.Prompt.Mode == "normal") && a.chatMotionPending == "" && a.Prompt.Pending == "" && key == ":" {
 		a.commandMode = true
 		a.command = ""
+		a.completionQuery, a.completionIndex = "", 0
 		return nil
 	}
 

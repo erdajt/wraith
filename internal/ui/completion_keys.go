@@ -6,11 +6,24 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 )
 
-// slashKey handles completion navigation, argument insertion and command selection.
-func (a *App) slashKey(k tea.KeyMsg) (tea.Cmd, bool) {
-	text, active := a.slashDraft()
+// completionKey handles completion navigation, argument insertion and command selection
+// for a slash draft in the prompt and for the colon line.
+func (a *App) completionKey(k tea.KeyMsg) (tea.Cmd, bool) {
+	text, prefix, active := a.commandDraft()
 	if !active {
 		return nil, false
+	}
+	input := commandInputPrompt
+	if a.commandMode {
+		input = commandInputColon
+	}
+	draft := func(text string) {
+		a.completionIndex = 0
+		if a.commandMode {
+			a.command, a.completionQuery = text, text
+			return
+		}
+		a.Prompt.Set(prefix + text)
 	}
 
 	choices, index, visible := a.completions()
@@ -28,10 +41,14 @@ func (a *App) slashKey(k tea.KeyMsg) (tea.Cmd, bool) {
 		a.completionIndex = index
 		return nil, true
 	case "enter", "tab":
+		if a.commandMode && text == "" && index == 0 && k.String() == "enter" {
+			// an empty colon line keeps its plain meaning unless a suggestion was chosen.
+			return nil, false
+		}
 		if visible {
 			if len(choices) == 0 {
 				if k.String() == "enter" {
-					return a.submitCommand("/"+text, commandInputPrompt), true
+					return a.submitCommand(prefix+text, input), true
 				}
 				a.notice = "no matching command · esc returns to normal mode"
 				return nil, true
@@ -44,13 +61,11 @@ func (a *App) slashKey(k tea.KeyMsg) (tea.Cmd, bool) {
 			_, _, lookupErr := a.resolvePluginCommand(choice.Name)
 			executable := lookupErr == nil
 			if children && (k.String() == "tab" || !executable) {
-				a.Prompt.Set("/" + choice.Name + ".")
-				a.completionIndex = 0
+				draft(choice.Name + ".")
 				return nil, true
 			}
 			if choice.NeedsArgument || k.String() == "tab" {
-				a.Prompt.Set("/" + choice.Name + " ")
-				a.completionIndex = 0
+				draft(choice.Name + " ")
 				a.notice = choice.Description + " · enter runs the command"
 				return nil, true
 			}
@@ -59,7 +74,7 @@ func (a *App) slashKey(k tea.KeyMsg) (tea.Cmd, bool) {
 			return nil, false
 		}
 
-		return a.submitCommand("/"+text, commandInputPrompt), true
+		return a.submitCommand(prefix+text, input), true
 	}
 	return nil, false
 }

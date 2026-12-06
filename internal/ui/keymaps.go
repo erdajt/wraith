@@ -141,7 +141,7 @@ func (a *App) mapKey(k tea.KeyMsg, defaults, expired bool) tea.Cmd {
 	a.keyPending = nil
 	if match.Exact {
 		if match.Action == "focus.next" && len(keys) == 1 {
-			if cmd, handled := a.slashKey(k); handled {
+			if cmd, handled := a.completionKey(k); handled {
 				return cmd
 			}
 		}
@@ -185,7 +185,7 @@ func (a *App) keymapTimeout(serial uint64) tea.Cmd {
 	}
 	if match.Exact {
 		if match.Action == "focus.next" && len(keys) == 1 {
-			if cmd, handled := a.slashKey(keys[0]); handled {
+			if cmd, handled := a.completionKey(keys[0]); handled {
 				return cmd
 			}
 		}
