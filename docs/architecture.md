@@ -48,11 +48,11 @@ the renderer is intentionally text-only. sixel/kitty graphics, arbitrary termina
 
 ## private data and output
 
-all provider requests pass a shared privacy boundary, including CLI discovery, compaction and corrective retries. typed evidence keeps structural ids and schemas separate from redacted values. compaction retains known run-reference provenance, and output tools enforce session ownership and the approved sharing policy. a model request cannot grant itself access to hidden output.
+all provider requests pass a shared privacy boundary, including CLI discovery, compaction and corrective retries. typed evidence keeps structural ids and schemas separate from redacted values. compaction retains known run-reference provenance, and the task tools enforce session ownership and the approved sharing policy. a model request cannot grant itself access to hidden output.
 
 private snapshots are immutable for a request or approval. variable writes use a revision check and locked retained-value journal so rotation does not forget historical literals. parser-backed shell substitution produces literal shell words; non-shell source requires editor review. streamed invalid references cancel the attempt, show a retry status and replace superseded text. discarded attempts are compressed separately from accepted chat history.
 
-live job journals hold an owner lock, retained prefix, independent tail and checkpoints. final persistence precedes automatic completion delivery; session delivery ids make evidence insertion idempotent. output tools pause for compaction when evidence cannot fit, without consuming their cursor. readers freeze during selection so incoming output cannot change a yank.
+live job journals hold an owner lock, retained prefix, independent tail and checkpoints. final persistence precedes automatic completion delivery; session delivery ids make evidence insertion idempotent. an output read pauses for compaction when evidence cannot fit, without consuming its budget. readers freeze during selection so incoming output cannot change a yank.
 
 ## lua ownership
 

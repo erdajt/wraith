@@ -99,7 +99,7 @@ agent mode asks before executing a concrete command. choose **run**, **run with 
 
 ollama models that advertise tools use native function requests automatically. api profiles can enable them with `action_protocol: native`; `text` keeps the fenced protocol. both use the same approval flow. malformed requests get up to three visible corrections, while ordinary shell examples stay suggestions. [action transport](docs/providers.md#action-transport)
 
-approved agent commands run in the background. the chat stays available. `/jobs` shows current jobs and live output; `/history` keeps saved commands, status and results. the agent receives a job id, can search or page authorized output, and gets completion evidence when the chat is ready. empty polls pause automatic calls instead of looping.
+approved agent commands run as tracked jobs. the chat stays available. `/jobs` shows current jobs and live output; `/history` keeps saved commands, status and results. the agent waits for a command's result, or asks for it to run in the background and is notified when it finishes. it can page, search or stop a job by id and never polls.
 
 | execution mode | default output behavior |
 | --- | --- |

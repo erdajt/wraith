@@ -137,7 +137,7 @@ wraith.tools.register("describe_workspace", {
 })
 ```
 
-`approval` defaults to `"required"`. `"read_only"` is a declaration for host policy; current host policy requires approval for both values. native command and output tool names are reserved. model tools enter the agent tool catalog; blocks mode and compaction do not advertise them. the handler receives `{ arguments, job_id, directory }` in `ctx.data`. arguments contain resolved local values after approval. streamed and final results become output in the tracked job.
+`approval` defaults to `"required"`. `"read_only"` is a declaration for host policy; current host policy requires approval for both values. native command and task tool names are reserved, including `task_output`, `task_search` and `task_stop`. model tools enter the agent tool catalog; blocks mode and compaction do not advertise them. the handler receives `{ arguments, job_id, directory }` in `ctx.data`. arguments contain resolved local values after approval. streamed and final results become output in the tracked job.
 
 schemas use the [supported, bounded subset of JSON Schema draft 2020-12](tool-schemas.md). the root must describe an object. remote references, recursive references and unsupported keywords are rejected at registration. schemas and arguments are limited to 32 KiB each. use `wraith.json.array({})`, `wraith.json.object({})` and `wraith.json.null` when empty container types or null values matter. integer values must fit the exact JSON-to-Lua number range, from `-9007199254740991` through `9007199254740991`.
 
