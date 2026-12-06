@@ -175,7 +175,8 @@ func (a *App) takeQueued(candidate *session.Session) bool {
 
 // restoreQueued returns queued prompts to the draft, ahead of anything typed since, so nothing unsent is lost.
 func (a *App) restoreQueued() {
-	if len(a.queued) == 0 {
+	// the draft belongs to the conversation on screen; any other keeps its prompts queued for its next call.
+	if len(a.queued) == 0 || !a.onScreen() {
 		return
 	}
 	text := strings.Join(a.queued, "\n\n")

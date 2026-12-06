@@ -2,6 +2,7 @@ package ui
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strings"
 	"testing"
@@ -213,5 +214,19 @@ func TestReplacedStreamKeepsTheSharedReaderGoing(t *testing.T) {
 	}
 	if a.partial.Content != "" || !a.busy {
 		t.Fatal("a replaced stream changed the current reply")
+	}
+}
+
+// TestBackgroundQueueNeverReachesTheDraft keeps a failed background reply from writing into what the user is typing.
+func TestBackgroundQueueNeverReachesTheDraft(t *testing.T) {
+	a := fixture(t)
+	a.Prompt.Set("draft on screen")
+	other := &conversation{Session: session.New(a.Session.Model), Client: a.Client, busy: true, streamSerial: 3, queued: []string{"queued for the agent"}}
+	other.cancel = func() {}
+	a.background = map[string]*conversation{other.Session.ID: other}
+
+	a.Update(streamMsg{owner: other, Serial: 3, Final: true, Err: errors.New("connection reset")})
+	if a.Prompt.String() != "draft on screen" || len(other.queued) != 1 || other.busy {
+		t.Fatalf("a background failure reached the draft: %q %v", a.Prompt.String(), other.queued)
 	}
 }
