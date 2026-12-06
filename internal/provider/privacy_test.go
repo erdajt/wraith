@@ -353,3 +353,27 @@ func TestThinkingPrivacyPreservesPublicValues(t *testing.T) {
 		})
 	}
 }
+
+// TestRemovedToolNamesAreRenamedOnlyInAssistantHistory keeps the user's own words and the stored request intact.
+func TestRemovedToolNamesAreRenamedOnlyInAssistantHistory(t *testing.T) {
+	client := New(config.Default())
+	block := "```wraith-tool\n{\"tool\":\"poll\",\"id\":\"0123456789abcdef01234567\"}\n```"
+	request := ollama.Request{Model: "test", Messages: []session.Message{
+		{Role: "user", Content: "why did you send this?\n" + block},
+		{Role: "assistant", Content: "checking\n" + block},
+	}}
+	_, prepared, err := client.privateRequest(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if user := prepared.Messages[0].Content; !strings.Contains(user, `"tool":"poll"`) || strings.Contains(user, "task_output") {
+		t.Fatalf("the user's quoted text was renamed: %q", user)
+	}
+	if assistant := prepared.Messages[1].Content; strings.Contains(assistant, `"poll"`) || !strings.Contains(assistant, `{"tool":"task_output","id":"0123456789abcdef01234567"}`) {
+		t.Fatalf("assistant history still shows a removed tool: %q", assistant)
+	}
+	if !strings.Contains(request.Messages[1].Content, `"tool":"poll"`) {
+		t.Fatal("the stored message was rewritten")
+	}
+}

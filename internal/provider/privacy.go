@@ -127,6 +127,9 @@ func (c *Client) privateRequest(request ollama.Request) (*Client, ollama.Request
 			request.Messages[i].Evidence = nil
 		} else {
 			request.Messages[i].Content = contextual.RedactActions(request.Messages[i].Content, c.Variables.Redact, ids)
+			if request.Messages[i].Role == "assistant" {
+				request.Messages[i].Content = contextual.ModernizeTools(request.Messages[i].Content)
+			}
 		}
 		request.Messages[i].Thinking = ""
 	}

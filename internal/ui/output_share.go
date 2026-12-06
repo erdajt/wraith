@@ -3,6 +3,7 @@ package ui
 import (
 	"slices"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -68,11 +69,13 @@ func (a *App) shareRun(r runner.Record) tea.Cmd {
 }
 
 // continueEvidence starts a model response to newly available evidence.
-// the model learns first about every command still being waited on, and a call that cannot start stays owed.
+// every pending notice and a receipt for every command still waited on are stored first, so the model sees the whole state.
+// a call that cannot start stays owed, and nothing on screen is closed for it.
 func (a *App) continueEvidence() tea.Cmd {
-	a.popup = nil
-	a.receiptSession, a.receiptGeneration = a.Session.ID, a.generation
-
+	a.owe()
+	if !a.storeRuns() {
+		return nil
+	}
 	candidate := a.Session.Clone()
 	if released := a.releaseAwaited(&candidate); len(released) > 0 {
 		if err := a.Store.Save(candidate); err != nil {
@@ -85,10 +88,16 @@ func (a *App) continueEvidence() tea.Cmd {
 		}
 	}
 
+	popup := a.popup
+	a.popup = nil
 	cmd := a.startChat()
-	if a.busy || a.pendingAgent || a.popup != nil || a.demo {
-		// a request started, compaction took the call over, or the user is being asked.
+	switch {
+	case a.busy || a.popup != nil || a.demo:
+		// a request or its compaction started, or the user is being asked.
 		a.receiptSession, a.receiptGeneration = "", ""
+	default:
+		a.popup, a.pendingAgent = popup, false
+		a.owedAfter, a.owedConfig = time.Now().Add(10*time.Second), configDigest(a.Config)
 	}
 	return cmd
 }

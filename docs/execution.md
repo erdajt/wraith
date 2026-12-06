@@ -59,7 +59,7 @@ completion evidence uses a bounded excerpt, reserving space for the retained tai
 
 - `task_output` reads a window of lines by `offset` and `limit`. a running job returns what it has produced so far.
 - `task_search` returns lines matching a literal text or regular expression, with context lines and source line numbers. matching occurs after private-value redaction.
-- `task_stop` stops a running job without a new approval, because it only ends work you approved. the reply is the job's own completion notice, which says the assistant stopped it.
+- `task_stop` stops a running job without a new approval, because it only ends work you approved. the reply is the job's own completion notice. it names the assistant when the stop is what ended the job; a job that had already ended by itself reports its own outcome, and an id that is not a running job of the conversation is refused.
 
 `task_output` and `task_search` only access shared jobs; withheld jobs cannot be read. `task_stop` also works on a job whose output is hidden. the older `poll` and `output` requests are refused with a correction, and old conversations show them unchanged. an extension tool named `task_output`, `task_search` or `task_stop` no longer loads, because those names are reserved.
 

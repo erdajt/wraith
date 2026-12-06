@@ -29,7 +29,7 @@ type outputReadMsg struct {
 
 // readToolOutput projects detached output while holding the shared source budget.
 func readToolOutput(ctx context.Context, state *outputReadState, scans *workspaceScanStore, history runner.History, record runner.Record, budget int) outputReadMsg {
-	result := outputReadMsg{state: state, text: "output tool denied: command is not in this session"}
+	result := outputReadMsg{state: state, text: "task tool denied: command is not in this conversation"}
 	err := scans.readSource(ctx, func() error {
 		if record.ID == "" {
 			var err error
@@ -42,7 +42,7 @@ func readToolOutput(ctx context.Context, state *outputReadState, scans *workspac
 			return nil
 		}
 		if !record.ShareOutput || record.OutputHidden {
-			result.text = "output tool denied: output withheld by user"
+			result.text = "task tool denied: output withheld by user"
 			return nil
 		}
 		page, err := runner.ReadOutputContext(ctx, record, state.request.Lines(), state.variables)
@@ -67,7 +67,7 @@ func readToolOutput(ctx context.Context, state *outputReadState, scans *workspac
 		return ctx.Err()
 	})
 	if err != nil {
-		result.text = "output tool rejected: " + err.Error()
+		result.text = "task tool rejected: " + err.Error()
 		result.evidence = nil
 	}
 	return result

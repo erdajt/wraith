@@ -150,6 +150,8 @@ type App struct {
 	agentStopped                      bool
 	editing                           bool
 	receiptSession, receiptGeneration string
+	owedAfter                         time.Time
+	owedConfig                        [32]byte
 
 	outputRead  *outputReadState
 	pendingTool *contextual.ToolRequest

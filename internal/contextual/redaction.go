@@ -56,7 +56,6 @@ func RedactActions(content string, redact func(string) string, ids map[string]bo
 					}
 					request.Arguments = arguments
 				}
-				request.modernize()
 				request.Pattern = redact(request.Pattern)
 				data, _ = json.Marshal(request)
 			}

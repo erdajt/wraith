@@ -163,7 +163,8 @@ func (h History) execute(ctx context.Context, r Record, live *liveRun, emit func
 		}
 	}()
 	err := cmd.Start()
-	own := false
+	// a process that could not start failed by itself, unless the stop is what refused it.
+	own := err != nil && (child.Err() == nil || !errors.Is(err, child.Err()))
 	if err == nil {
 		if started != nil {
 			started()

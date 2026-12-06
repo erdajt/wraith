@@ -50,7 +50,7 @@ func (a *App) runPendingTool() tea.Cmd {
 	if a.agentReads >= a.Config.Execution.MaxReads {
 		// the turn ends here, but it is not stopped: a later completion still calls the model with a fresh budget.
 		a.pendingTool = nil
-		a.toolNotice("task tool limit reached for this turn; nothing was read. a notification arrives when a running command finishes")
+		a.toolNotice("task tool limit reached for this turn; nothing was read and the turn ends here. a command that is still running notifies you when it finishes")
 		a.notice = "task tool limit reached · the assistant continues when a job finishes or you send a prompt"
 		return nil
 	}
@@ -123,11 +123,11 @@ func (a *App) finishOutputRead(result outputReadMsg) tea.Cmd {
 			return nil
 		}
 		if !job.Record.ShareOutput || job.Record.OutputHidden {
-			result.text, result.evidence = "output tool denied: output withheld by user", nil
+			result.text, result.evidence = "task tool denied: output withheld by user", nil
 		}
 	}
 	if record, ok := a.pendingRuns[request.ID]; ok && (!record.ShareOutput || record.OutputHidden) {
-		result.text, result.evidence = "output tool denied: output withheld by user", nil
+		result.text, result.evidence = "task tool denied: output withheld by user", nil
 	}
 	a.cancelOutputRead()
 	candidate := a.Session.Clone()
@@ -181,6 +181,10 @@ func (a *App) requestStop() {
 			return
 		}
 	}
+	if record, finished := a.pendingRuns[a.pendingTool.ID]; finished && record.Session == a.Session.ID {
+		// the command ended before the stop arrived; its own completion notice is the whole reply.
+		return
+	}
 	a.stopReply = "task_stop: no running command with this id in this conversation"
 }
 
@@ -207,17 +211,15 @@ func (a *App) replyStop() tea.Cmd {
 	within := a.agentReads < a.Config.Execution.MaxReads
 	a.agentReads++
 	a.pendingTool = nil
-	if a.stopping == "" {
-		if a.toolNotice(a.stopReply) && within {
-			return a.continueEvidence()
-		}
+	if a.stopReply != "" && !a.toolNotice(a.stopReply) {
 		return nil
 	}
 	a.stopping = ""
-	if within {
-		a.receiptSession, a.receiptGeneration = a.Session.ID, a.generation
+	if !within {
+		a.storeRuns()
+		return nil
 	}
-	return a.deliverRuns()
+	return a.continueEvidence()
 }
 
 // deferOutputRead requests compaction while retaining a pending read or pauses it if compaction cannot start.

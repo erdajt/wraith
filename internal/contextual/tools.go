@@ -65,8 +65,30 @@ func validateTask(r *ToolRequest) error {
 	return nil
 }
 
-// modernize rewrites a block stored by an older build in the current vocabulary.
-// the model then never sees, and so never copies, the removed tool names.
+// ModernizeTools rewrites the tool requests an older build stored in an assistant message in the current vocabulary.
+// it is for the history sent to the model, which then never sees, and so never copies, the removed tool names.
+// stored text, suggestions, incomplete blocks and anything the user wrote are left as they are.
+func ModernizeTools(content string) string {
+	var out strings.Builder
+	position := 0
+	for _, section := range commandSections(content, "wraith-tool") {
+		var request ToolRequest
+		if !section.complete || section.suggestion || decodeObject(section.text, &request) != nil || request.Tool != "poll" && request.Tool != "output" {
+			continue
+		}
+		request.modernize()
+		data, _ := json.Marshal(request)
+		out.WriteString(content[position:section.start] + "```wraith-tool\n" + string(data) + "\n```\n")
+		position = section.end
+	}
+	if position == 0 {
+		return content
+	}
+	out.WriteString(content[position:])
+	return out.String()
+}
+
+// modernize renames a legacy poll or output request and moves its line cursor to offset.
 func (r *ToolRequest) modernize() {
 	if r.Tool != "poll" && r.Tool != "output" {
 		return

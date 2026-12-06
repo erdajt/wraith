@@ -118,10 +118,9 @@ func toolNames(tools []ollama.Tool) string {
 }
 
 // TestStoredBlocksFromOlderBuildsDisplayAndTravelInTheNewVocabulary keeps old transcripts readable.
-// the model is shown the current names, so it has nothing removed to copy.
+// the history sent to the model uses the current names, so it has nothing removed to copy.
 func TestStoredBlocksFromOlderBuildsDisplayAndTravelInTheNewVocabulary(t *testing.T) {
 	t.Parallel()
-	plain := func(s string) string { return s }
 	for _, test := range []struct{ stored, label, sent string }{
 		{`{"tool":"poll","id":"` + taskID + `"}`, "[poll · command " + taskID + "]", `{"tool":"task_output","id":"` + taskID + `"}`},
 		{`{"tool":"output","id":"` + taskID + `","from":41,"limit":20}`, "[output · command " + taskID + "]", `{"tool":"task_output","id":"` + taskID + `","offset":41,"limit":20}`},
@@ -130,12 +129,36 @@ func TestStoredBlocksFromOlderBuildsDisplayAndTravelInTheNewVocabulary(t *testin
 		if display := DisplayContent("before\n" + fenced(test.stored)); !strings.Contains(display, test.label) || strings.Contains(display, "invalid") {
 			t.Fatalf("stored block no longer displays: %q", display)
 		}
-		sent := RedactActions(fenced(test.stored), plain, map[string]bool{taskID: true})
-		if !strings.Contains(sent, test.sent) {
+		sent := ModernizeTools("before\n" + fenced(test.stored) + "\nafter")
+		if !strings.HasPrefix(sent, "before\n```wraith-tool\n"+test.sent+"\n```") || !strings.HasSuffix(sent, "after") {
 			t.Fatalf("stored block travels as %q, want %s", sent, test.sent)
 		}
 		if request, err := RequestedTool(sent); err != nil || request == nil {
 			t.Fatalf("rewritten block is not a valid request: %v", err)
+		}
+		if again := ModernizeTools(sent); again != sent {
+			t.Fatalf("rewriting is not stable: %q", again)
+		}
+	}
+}
+
+// TestOnlyStoredRequestsAreRenamed leaves redaction, suggestions, unfinished blocks and current requests alone.
+func TestOnlyStoredRequestsAreRenamed(t *testing.T) {
+	t.Parallel()
+	poll := `{"tool":"poll","id":"` + taskID + `"}`
+	plain := func(s string) string { return s }
+	if redacted := RedactActions(fenced(poll), plain, map[string]bool{taskID: true}); !strings.Contains(redacted, `"tool":"poll"`) {
+		t.Fatalf("redaction renamed a tool: %q", redacted)
+	}
+	for _, untouched := range []string{
+		"```text\nwraith-tool " + poll + "\n```",
+		"```wraith-tool\n" + poll,
+		fenced(`{"tool":"task_output","id":"` + taskID + `"}`),
+		fenced(`{"tool":"extension","name":"inspect","arguments":{}}`),
+		"plain prose about poll and output",
+	} {
+		if got := ModernizeTools(untouched); got != untouched {
+			t.Errorf("rewrote %q as %q", untouched, got)
 		}
 	}
 }

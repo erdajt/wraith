@@ -2,10 +2,13 @@ package ui
 
 import (
 	"context"
+	"encoding/json"
+	"net/http"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/erdajt/wraith/internal/contextual"
 	"github.com/erdajt/wraith/internal/ollama"
 	"github.com/erdajt/wraith/internal/runner"
 	"github.com/erdajt/wraith/internal/session"
@@ -152,5 +155,79 @@ func TestTaskStopRepliesCountAgainstTheToolBudget(t *testing.T) {
 	last = a.Session.Messages[len(a.Session.Messages)-1]
 	if len(*seen) != 0 || a.pendingTool != nil || !strings.Contains(last.Content, "no running command") {
 		t.Fatalf("over budget a refusal still called the model: %d calls", len(*seen))
+	}
+}
+
+// TestTaskStopOfAnAlreadyFinishedCommandRepliesWithItsCompletion covers a command that ended while the model was answering.
+func TestTaskStopOfAnAlreadyFinishedCommandRepliesWithItsCompletion(t *testing.T) {
+	a := fixture(t)
+	seen := requests(a)
+	a.generation, a.agentStopped = session.ID(), false
+	id := session.ID()
+	a.Session.Messages = append(a.Session.Messages, session.Evidence{ID: id, Kind: "started", Command: "make"}.Message())
+	a.pendingRuns[id] = runner.Record{ID: id, Session: a.Session.ID, Agent: true, ShareOutput: true, Command: "make", Status: "completed", Finished: time.Now()}
+
+	reply(a, "task_stop", id)
+	drain(t, a)
+	a.syncJobs()
+	drain(t, a)
+
+	if len(*seen) != 1 || !strings.Contains((*seen)[0], "background command finished") || !strings.Contains((*seen)[0], "status: completed") {
+		t.Fatalf("the finished command's outcome was not the single reply: %v", *seen)
+	}
+	for _, message := range a.Session.Messages {
+		if strings.Contains(message.Content, "no running command") {
+			t.Fatal("a finished command was reported as unknown")
+		}
+	}
+	if len(a.Session.DeliveredRuns) != 1 || a.pendingTool != nil || len(a.pendingRuns) != 0 {
+		t.Fatal("stop left state behind")
+	}
+}
+
+// TestToolReplyCarriesEveryPendingNotice proves a model call never starts with a finished command left unsaid.
+func TestToolReplyCarriesEveryPendingNotice(t *testing.T) {
+	a := fixture(t)
+	a.generation, a.agentStopped = session.ID(), false
+	finished := runner.Record{ID: session.ID(), Session: a.Session.ID, Agent: true, ShareOutput: true, Command: "make", Status: "cancelled", StopCause: "user", Finished: time.Now()}
+	a.Session.Messages = append(a.Session.Messages, session.Evidence{ID: finished.ID, Kind: "started", Command: "make"}.Message())
+	a.pendingRuns[finished.ID] = finished
+	calls := 0
+	a.Client.HTTP.Transport = transport(func(r *http.Request) (*http.Response, error) {
+		var body ollama.Request
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			return nil, err
+		}
+		calls++
+		n := len(body.Messages)
+		if n < 3 || !strings.Contains(body.Messages[n-2].Content, "no running command") || !strings.Contains(body.Messages[n-1].Content, "stopped by: the user") {
+			t.Errorf("request left a finished command unsaid: %+v", body.Messages)
+		}
+		return response(`{"done":true,"message":{"role":"assistant","content":"noted"}}`), nil
+	})
+
+	reply(a, "task_stop", session.ID())
+	drain(t, a)
+	a.syncJobs()
+	drain(t, a)
+	if calls != 1 || len(a.pendingRuns) != 0 {
+		t.Fatalf("pending notice did not travel with the tool reply: %d calls", calls)
+	}
+}
+
+// TestNoticesAreStoredWhileAToolReplyWaitsBehindADraft keeps a finished command visible even though the reply is held back.
+func TestNoticesAreStoredWhileAToolReplyWaitsBehindADraft(t *testing.T) {
+	a := fixture(t)
+	seen := requests(a)
+	a.generation, a.agentStopped = session.ID(), false
+	r := runner.Record{ID: session.ID(), Session: a.Session.ID, Generation: a.generation, Agent: true, ShareOutput: true, Command: "id", Status: "completed", Output: "uid=1000\n", Finished: time.Now()}
+	a.pendingRuns[r.ID] = r
+	a.Prompt.Set("still typing")
+	a.pendingTool = &contextual.ToolRequest{Tool: "task_output", ID: session.ID()}
+	a.syncJobs()
+	drain(t, a)
+
+	if len(a.Session.Messages) != 1 || !strings.Contains(a.Session.Messages[0].Content, "uid=1000") || a.pendingTool == nil || len(*seen) != 0 || a.Prompt.String() != "still typing" {
+		t.Fatalf("notice waited behind the tool reply, or the draft was disturbed: %d messages", len(a.Session.Messages))
 	}
 }

@@ -164,7 +164,7 @@ func (a *App) receiptJob(record runner.Record, status string) tea.Cmd {
 	if a.canContinue() {
 		return a.continueEvidence()
 	}
-	a.receiptSession, a.receiptGeneration = record.Session, record.Generation
+	a.owe()
 	return nil
 }
 
@@ -254,40 +254,59 @@ func (a *App) syncJobs() tea.Cmd {
 		return cmd
 	}
 	if a.pendingTool != nil {
+		a.storeRuns()
 		return a.runPendingTool()
 	}
 	return a.deliverRuns()
 }
 
+// storeRuns saves pending completion notices as soon as nothing else is running, and records the model call they owe.
+// storing never waits for a draft, a shell pane or a tool reply that is itself held back; it reports false when the save failed.
+func (a *App) storeRuns() bool {
+	if !a.canAppend() {
+		return true
+	}
+	candidate, wake, notified := a.pendingEvidence()
+	if len(candidate.DeliveredRuns) == len(a.Session.DeliveredRuns) {
+		return true
+	}
+	if err := a.Store.Save(candidate); err != nil {
+		a.notice = "command evidence pending: " + err.Error()
+		return false
+	}
+	a.Session = candidate
+	for _, id := range candidate.DeliveredRuns {
+		delete(a.pendingRuns, id)
+	}
+	if wake {
+		a.owe()
+	}
+	if notified {
+		// a notification starts a model turn of its own, with its own budget for reading output.
+		a.agentReads = 0
+	}
+	return true
+}
+
+// owe records that the current turn of this conversation is owed a model call.
+func (a *App) owe() {
+	if a.receiptSession != a.Session.ID || a.receiptGeneration != a.generation {
+		a.owedAfter = time.Time{}
+	}
+	a.receiptSession, a.receiptGeneration = a.Session.ID, a.generation
+}
+
 // deliverRuns stores pending completion notices, then starts the model call they owe once input is free.
-// storing never waits for a draft or a shell pane; the owed call does, and it stays owed until it starts or its turn ends.
+// the owed call stays owed until it starts or its turn ends; a call that could not start is retried
+// when the configuration changes or after a pause, never on every tick.
 func (a *App) deliverRuns() tea.Cmd {
 	if a.receiptSession != a.Session.ID || a.receiptGeneration != a.generation || a.agentStopped {
 		a.receiptSession, a.receiptGeneration = "", ""
 	}
-
-	if a.canAppend() {
-		candidate, wake, notified := a.pendingEvidence()
-		if len(candidate.DeliveredRuns) != len(a.Session.DeliveredRuns) {
-			if err := a.Store.Save(candidate); err != nil {
-				a.notice = "command evidence pending: " + err.Error()
-				return nil
-			}
-			a.Session = candidate
-			for _, id := range candidate.DeliveredRuns {
-				delete(a.pendingRuns, id)
-			}
-			if wake {
-				a.receiptSession, a.receiptGeneration = a.Session.ID, a.generation
-			}
-			if notified {
-				// a notification starts a model turn of its own, with its own budget for reading output.
-				a.agentReads = 0
-			}
-		}
+	if !a.storeRuns() || a.receiptSession == "" || !a.canContinue() {
+		return nil
 	}
-
-	if a.receiptSession == "" || !a.canContinue() {
+	if time.Now().Before(a.owedAfter) && a.owedConfig == configDigest(a.Config) {
 		return nil
 	}
 	return a.continueEvidence()
