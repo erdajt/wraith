@@ -76,8 +76,8 @@ func TestApprovalEscapeRecordsDeclineWithoutExecution(t *testing.T) {
 	a.approve(proposal{Command: "printf x", Text: "printf x", Continue: true})
 	a.key(tea.KeyMsg{Type: tea.KeyEsc})
 
-	if len(a.Session.Messages) != 1 || a.proposal != nil {
-		t.Fatal("decline was not recorded")
+	if len(a.Session.Messages) != 1 || !a.Session.Messages[0].Notice() || a.proposal != nil {
+		t.Fatal("decline was not recorded as a notice")
 	}
 
 	if a.busy {
