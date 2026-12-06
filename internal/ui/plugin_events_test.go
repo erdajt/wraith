@@ -117,7 +117,7 @@ func TestLuaResponseEventSurvivesImmediateToolContinuation(t *testing.T) {
 		return response(`{"message":{"content":"continued"},"done":true}`), nil
 	})
 	a.streamSerial, a.busy, a.agentStopped = 2, true, false
-	request := "```wraith-tool\n{\"tool\":\"poll\",\"id\":\"0123456789abcdef01234567\"}\n```"
+	request := "```wraith-tool\n{\"tool\":\"task_output\",\"id\":\"0123456789abcdef01234567\"}\n```"
 	_, cmd := a.Update(streamMsg{Serial: 2, Final: true, Chunk: ollama.Response{Message: session.Message{Role: "assistant", Content: request}}})
 	if a.busy || a.outputRead == nil || a.streamSerial != 2 {
 		t.Fatalf("tool did not yield to a background read: %s", a.notice)

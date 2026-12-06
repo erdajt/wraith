@@ -59,7 +59,7 @@ func TestBackgroundCompletionReportsOutcomeWithoutOutput(t *testing.T) {
 				t.Fatalf("completion lost %q: %s", want, text)
 			}
 		}
-		if strings.Contains(text, "never rendered") || strings.Contains(text, "output withheld") != hidden || strings.Contains(text, "read it with the output tool") == hidden {
+		if strings.Contains(text, "never rendered") || strings.Contains(text, "output withheld") != hidden || strings.Contains(text, "read it with task_output") == hidden {
 			t.Fatalf("completion carried output or the wrong output policy: %s", text)
 		}
 	}

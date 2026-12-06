@@ -267,7 +267,7 @@ func (a *App) deliverRuns() tea.Cmd {
 	}
 
 	if a.canAppend() {
-		candidate, wake := a.pendingEvidence()
+		candidate, wake, notified := a.pendingEvidence()
 		if len(candidate.DeliveredRuns) != len(a.Session.DeliveredRuns) {
 			if err := a.Store.Save(candidate); err != nil {
 				a.notice = "command evidence pending: " + err.Error()
@@ -279,6 +279,10 @@ func (a *App) deliverRuns() tea.Cmd {
 			}
 			if wake {
 				a.receiptSession, a.receiptGeneration = a.Session.ID, a.generation
+			}
+			if notified {
+				// a notification starts a model turn of its own, with its own budget for reading output.
+				a.agentReads = 0
 			}
 		}
 	}
@@ -407,10 +411,11 @@ func (a *App) canAppend() bool {
 	return a.popup == nil || a.popup.Kind == "run-output" && (a.popup.Reader == nil || !a.popup.Reader.Frozen)
 }
 
-// pendingEvidence assembles undelivered results for the current session and reports whether to continue the agent.
-func (a *App) pendingEvidence() (session.Session, bool) {
-	candidate := a.Session.Clone()
-	continueAgent := false
+// pendingEvidence assembles undelivered results for the current session.
+// wake reports whether the model is owed a call; notified reports that a background completion asks for it,
+// which starts a model turn of its own rather than continuing the one that ran the command.
+func (a *App) pendingEvidence() (candidate session.Session, wake, notified bool) {
+	candidate = a.Session.Clone()
 	records := make([]runner.Record, 0, len(a.pendingRuns))
 	for _, r := range a.pendingRuns {
 		records = append(records, r)
@@ -439,9 +444,11 @@ func (a *App) pendingEvidence() (session.Session, bool) {
 			if r.ShareOutput && !r.OutputHidden {
 				candidate.SharedRuns = append(candidate.SharedRuns, id)
 			}
-			continueAgent = continueAgent || (background || r.Generation == a.generation) && !a.agentStopped && r.Status != "cancelled"
+			live := !a.agentStopped && r.Status != "cancelled"
+			wake = wake || live && (background || r.Generation == a.generation)
+			notified = notified || live && background
 		}
 	}
 
-	return candidate, continueAgent
+	return candidate, wake, notified
 }

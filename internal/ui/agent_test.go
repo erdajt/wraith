@@ -115,7 +115,7 @@ func TestBackgroundApprovalReturnsReceiptAndDenialStopsItsTurn(t *testing.T) {
 func TestCancelledStreamCannotOfferExecutionOrResumeTools(t *testing.T) {
 	for _, content := range []string{
 		"```wraith-run\n{\"command\":\"printf late\",\"reason\":\"queued response\"}\n```",
-		"```wraith-tool\n{\"tool\":\"poll\",\"id\":\"0123456789abcdef01234567\"}\n```",
+		"```wraith-tool\n{\"tool\":\"task_output\",\"id\":\"0123456789abcdef01234567\"}\n```",
 	} {
 		t.Run(content, func(t *testing.T) {
 			a := fixture(t)

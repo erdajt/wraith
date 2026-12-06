@@ -27,7 +27,7 @@ var toolName = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,63}$`)
 
 // ValidName excludes native protocol names from extension registration and dispatch.
 func ValidName(name string) bool {
-	return toolName.MatchString(name) && !slices.Contains([]string{"run", "command", "output", "poll", "request_command", "read_output", "wraith-run", "wraith-tool"}, name)
+	return toolName.MatchString(name) && !slices.Contains([]string{"run", "command", "output", "poll", "request_command", "read_output", "task_output", "task_search", "task_stop", "wraith-run", "wraith-tool"}, name)
 }
 
 // NewCatalog compiles detached definitions once and rejects ambiguous or oversized catalogs.

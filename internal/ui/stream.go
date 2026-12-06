@@ -56,7 +56,7 @@ func (a *App) submit() tea.Cmd {
 		return nil
 	}
 
-	probe, _ := a.pendingEvidence()
+	probe, _, _ := a.pendingEvidence()
 	released := a.releaseAwaited(&probe)
 	probe.Messages = append(probe.Messages, session.Message{Role: "user", Content: text})
 	if _, err := a.chatBudget(probe); err != nil {
@@ -264,6 +264,7 @@ func (a *App) receive(m streamMsg) tea.Cmd {
 		}
 		if tool != nil {
 			a.pendingTool = tool
+			a.requestStop()
 			return a.runPendingTool()
 		}
 	}

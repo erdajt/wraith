@@ -2,7 +2,6 @@ package ui
 
 import (
 	"context"
-	"time"
 
 	"github.com/erdajt/wraith/internal/contextual"
 	"github.com/erdajt/wraith/internal/plugin"
@@ -26,13 +25,11 @@ type outputReadMsg struct {
 	state    *outputReadState
 	text     string
 	evidence *session.Evidence
-	nextLine int64
-	waiting  bool
 }
 
 // readToolOutput projects detached output while holding the shared source budget.
-func readToolOutput(ctx context.Context, state *outputReadState, scans *workspaceScanStore, history runner.History, record runner.Record, budget int, nextLine int64, lastPoll time.Time) outputReadMsg {
-	result := outputReadMsg{state: state, text: "output tool denied: command is not in this session", nextLine: nextLine}
+func readToolOutput(ctx context.Context, state *outputReadState, scans *workspaceScanStore, history runner.History, record runner.Record, budget int) outputReadMsg {
+	result := outputReadMsg{state: state, text: "output tool denied: command is not in this session"}
 	err := scans.readSource(ctx, func() error {
 		if record.ID == "" {
 			var err error
@@ -48,16 +45,7 @@ func readToolOutput(ctx context.Context, state *outputReadState, scans *workspac
 			result.text = "output tool denied: output withheld by user"
 			return nil
 		}
-		request := state.request
-		if request.Tool == "poll" && record.Finished.IsZero() && time.Since(lastPoll) < time.Second {
-			result.waiting = true
-			result.evidence = &session.Evidence{ID: record.ID, Kind: "waiting", Status: record.Status}
-			return nil
-		}
-		if request.Tool == "poll" {
-			request.Limit, request.From = 20, max(1, nextLine)
-		}
-		page, err := runner.ReadOutputContext(ctx, record, request.Query, state.variables)
+		page, err := runner.ReadOutputContext(ctx, record, state.request.Lines(), state.variables)
 		if err != nil {
 			return err
 		}
@@ -75,22 +63,12 @@ func readToolOutput(ctx context.Context, state *outputReadState, scans *workspac
 				break
 			}
 		}
-		if request.Tool == "poll" {
-			if page.Next > 0 {
-				result.nextLine = page.Next
-			} else if len(page.Lines) > 0 {
-				result.nextLine = page.Lines[len(page.Lines)-1].Number + 1
-			}
-		}
 		result.evidence = &session.Evidence{ID: record.ID, Kind: "output", Status: record.Status, ExitCode: record.ExitCode, Page: &page}
-		if request.Tool == "poll" && record.Finished.IsZero() && len(page.Lines) == 0 {
-			result.waiting, result.evidence.Kind = true, "waiting"
-		}
 		return ctx.Err()
 	})
 	if err != nil {
 		result.text = "output tool rejected: " + err.Error()
-		result.evidence, result.waiting = nil, false
+		result.evidence = nil
 	}
 	return result
 }

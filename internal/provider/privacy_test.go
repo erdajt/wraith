@@ -278,8 +278,11 @@ func TestExecutionModeSwitchRebuildsOneSelfContainedPolicy(t *testing.T) {
 			t.Fatalf("%s request schema missing", mode)
 		}
 
-		if mode == "blocks" && strings.Contains(system, `"tool":"poll"`) {
-			t.Fatal("agent polling schema leaked into blocks policy")
+		if mode == "blocks" && strings.Contains(system, `"tool":"task_output"`) {
+			t.Fatal("agent task tool schema leaked into blocks policy")
+		}
+		if strings.Contains(system, `"tool":"poll"`) || strings.Contains(system, "read_output") || mode == "agent" && !strings.Contains(system, `{"tool":"task_stop","id":"job id"}`) {
+			t.Fatalf("%s policy names a removed tool or omits the task tools", mode)
 		}
 
 		if !strings.Contains(system, "wraith::TARGET_DOMAIN") || strings.Contains(system, "private.example") || strings.Contains(prepared.Messages[1].Content, "private.example") {

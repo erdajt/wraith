@@ -21,7 +21,7 @@ func outputReadFixture(t *testing.T) (*App, runner.Record) {
 	if err := a.history().Save(record); err != nil {
 		t.Fatal(err)
 	}
-	a.pendingTool = &contextual.ToolRequest{Tool: "poll", ID: record.ID}
+	a.pendingTool = &contextual.ToolRequest{Tool: "task_output", ID: record.ID}
 	return a, record
 }
 
@@ -43,7 +43,7 @@ func readCompletion(t *testing.T, a *App) outputReadMsg {
 
 // TestOutputReadDefersForDraft keeps input usable while source capacity is occupied.
 func TestOutputReadDefersForDraft(t *testing.T) {
-	a, record := outputReadFixture(t)
+	a, _ := outputReadFixture(t)
 	slots := make(chan struct{}, 2)
 	slots <- struct{}{}
 	slots <- struct{}{}
@@ -56,7 +56,7 @@ func TestOutputReadDefersForDraft(t *testing.T) {
 	<-slots
 	result := readCompletion(t, a)
 	a.Update(result)
-	if a.Prompt.String() != "keep this draft" || a.outputRead == nil || len(a.Session.Messages) != 0 || a.pollNext[record.ID] != 0 {
+	if a.Prompt.String() != "keep this draft" || a.outputRead == nil || len(a.Session.Messages) != 0 {
 		t.Fatal("completion disturbed input or consumed an uncommitted page")
 	}
 	a.Client.HTTP.Transport = transport(func(*http.Request) (*http.Response, error) {
@@ -69,7 +69,7 @@ func TestOutputReadDefersForDraft(t *testing.T) {
 	a.Prompt.Set("")
 	a.runPendingTool()
 	drain(t, a)
-	if a.pollNext[record.ID] != 2 || a.agentReads != 1 {
+	if a.agentReads != 1 || len(a.Session.Messages) != 2 || a.Session.Messages[0].Evidence == nil {
 		t.Fatal("deferred page was lost or consumed twice")
 	}
 }
@@ -133,7 +133,7 @@ func TestOutputReadRefreshesPrivacy(t *testing.T) {
 	})
 	a.Update(current)
 	drain(t, a)
-	if a.pollNext[record.ID] != 0 || a.Session.Messages[0].Evidence != nil || !strings.Contains(a.Session.Messages[0].Content, "withheld") {
+	if a.Session.Messages[0].Evidence != nil || !strings.Contains(a.Session.Messages[0].Content, "withheld") {
 		t.Fatal("withdrawn permission exposed output")
 	}
 }

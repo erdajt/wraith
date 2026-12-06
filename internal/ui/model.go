@@ -154,8 +154,8 @@ type App struct {
 	outputRead  *outputReadState
 	pendingTool *contextual.ToolRequest
 	agentReads  int
-	lastPoll    map[string]time.Time
-	pollNext    map[string]int64
+	stopping    string
+	stopReply   string
 
 	inputHistory                   []string
 	inputIndex, inputDraftPosition int
@@ -266,8 +266,6 @@ func New(c config.Config, p config.Paths, s session.Session, demo bool, extensio
 
 	a.agentStopped = true
 	a.pendingRuns, a.awaited = map[string]runner.Record{}, map[string]time.Time{}
-	a.lastPoll = map[string]time.Time{}
-	a.pollNext = map[string]int64{}
 	a.jobs = runner.NewManager(a.history(), c.Execution.MaxJobs)
 	if !demo {
 		if recovered, e := a.history().Recover(); e != nil {

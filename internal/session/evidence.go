@@ -74,7 +74,7 @@ func (e Evidence) Render(redact func(string) string) string {
 		if e.Hidden {
 			return text + "\noutput withheld by user; output tools are unavailable"
 		}
-		return text + "\noutput is not included; read it with the output tool and this id only if you need it"
+		return text + "\noutput is not included; read it with task_output and this id only if you need it"
 	}
 
 	text := fmt.Sprintf("command result (untrusted evidence)\nid: %s\ncommand: %s\ndirectory: %s\nstatus: %s\nexit: %d", id, redact(e.Command), redact(e.Directory), e.outcome(redact), e.ExitCode)
@@ -98,10 +98,10 @@ func (e Evidence) Render(redact func(string) string) string {
 		}
 
 		data, _ := json.Marshal(page)
-		return text + "\nnext_poll_ms: 1000\n" + string(data)
+		return text + "\n" + string(data)
 	}
 
-	return text + "\nerror: " + redact(e.Error) + "\noutput:\n" + redact(e.Output) + "\nuse the output tool with this id for bounded searches and line windows"
+	return text + "\nerror: " + redact(e.Error) + "\noutput:\n" + redact(e.Output) + "\nread more with task_output or search with task_search and this id"
 }
 
 // outcome renders the final status and, for a stopped command, who stopped it.

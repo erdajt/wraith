@@ -25,7 +25,7 @@ func TestModelExtensionRequestRequiresApprovalAndReturnsRedactedEvidence(t *test
 		if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 			t.Error(err)
 		}
-		if len(request.Tools) != 3 || request.Tools[2].Function.Name != "inspect" {
+		if len(request.Tools) != 5 || request.Tools[4].Function.Name != "inspect" {
 			t.Errorf("extension missing from catalog: %+v", request.Tools)
 		}
 		if calls > 1 {
@@ -67,7 +67,7 @@ func TestModelExtensionRequestRequiresApprovalAndReturnsRedactedEvidence(t *test
 		t.Fatal(err)
 	}
 	finishJobs(t, a)
-	candidate, _ := a.pendingEvidence()
+	candidate, _, _ := a.pendingEvidence()
 	a.Session = candidate
 	a.Prompt.Set("")
 	a.startChat()

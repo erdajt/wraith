@@ -29,6 +29,9 @@ func (a *App) runPendingTool() tea.Cmd {
 		a.cancelOutputRead()
 		return nil
 	}
+	if a.pendingTool != nil && a.pendingTool.Tool == "task_stop" {
+		return a.replyStop()
+	}
 	a.reconcileOutputRead()
 	if a.pendingTool == nil || !a.canContinue() {
 		return nil
@@ -45,8 +48,10 @@ func (a *App) runPendingTool() tea.Cmd {
 		return a.proposeExtension(request.Name, request.Arguments)
 	}
 	if a.agentReads >= a.Config.Execution.MaxReads {
-		a.pendingTool, a.agentStopped = nil, true
-		a.notice = "output read limit reached · send a prompt to continue"
+		// the turn ends here, but it is not stopped: a later completion still calls the model with a fresh budget.
+		a.pendingTool = nil
+		a.toolNotice("task tool limit reached for this turn; nothing was read. a notification arrives when a running command finishes")
+		a.notice = "task tool limit reached · the assistant continues when a job finishes or you send a prompt"
 		return nil
 	}
 
@@ -87,12 +92,11 @@ func (a *App) runPendingTool() tea.Cmd {
 		a.workspaceScans = &workspaceScanStore{}
 	}
 	scans, history := a.workspaceScans, a.history()
-	nextLine, lastPoll := a.pollNext[request.ID], a.lastPoll[request.ID]
 	a.workers.Add(1)
 	go func() {
 		defer a.workers.Done()
 		defer cancel()
-		a.post(readToolOutput(ctx, state, scans, history, record, budget, nextLine, lastPoll))
+		a.post(readToolOutput(ctx, state, scans, history, record, budget))
 	}()
 	return a.next()
 }
@@ -119,13 +123,11 @@ func (a *App) finishOutputRead(result outputReadMsg) tea.Cmd {
 			return nil
 		}
 		if !job.Record.ShareOutput || job.Record.OutputHidden {
-			result.text, result.evidence, result.waiting = "output tool denied: output withheld by user", nil, false
-			result.nextLine = a.pollNext[request.ID]
+			result.text, result.evidence = "output tool denied: output withheld by user", nil
 		}
 	}
 	if record, ok := a.pendingRuns[request.ID]; ok && (!record.ShareOutput || record.OutputHidden) {
-		result.text, result.evidence, result.waiting = "output tool denied: output withheld by user", nil, false
-		result.nextLine = a.pollNext[request.ID]
+		result.text, result.evidence = "output tool denied: output withheld by user", nil
 	}
 	a.cancelOutputRead()
 	candidate := a.Session.Clone()
@@ -150,17 +152,72 @@ func (a *App) finishOutputRead(result outputReadMsg) tea.Cmd {
 	}
 	a.pendingTool = nil
 	a.agentReads++
-	if request.Tool == "poll" {
-		a.pollNext[request.ID] = result.nextLine
-		a.lastPoll[request.ID] = time.Now()
+	a.Session = candidate
+	return a.continueEvidence()
+}
+
+// toolNotice stores a reply the workspace wrote for a tool request and reports whether it was saved.
+func (a *App) toolNotice(text string) bool {
+	candidate := a.Session.Clone()
+	candidate.Messages = append(candidate.Messages, session.Message{Role: "notice", Content: text})
+	if err := a.Store.Save(candidate); err != nil {
+		a.notice = "tool reply not saved: " + err.Error()
+		return false
 	}
 	a.Session = candidate
+	return true
+}
 
-	if result.waiting {
-		a.notice = "waiting for background job " + request.ID + " · /jobs shows live output"
+// requestStop performs a stop the model asked for as soon as its reply is accepted, once.
+// the stop never waits for the workspace, a budget or compaction; only the reply does.
+func (a *App) requestStop() {
+	a.stopping, a.stopReply = "", ""
+	if a.pendingTool == nil || a.pendingTool.Tool != "task_stop" {
+		return
+	}
+	for _, job := range a.jobs.Snapshot() {
+		if job.Record.ID == a.pendingTool.ID && job.Record.Session == a.Session.ID && a.jobs.Stop(job.Record.ID, "model") {
+			a.stopping = job.Record.ID
+			return
+		}
+	}
+	a.stopReply = "task_stop: no running command with this id in this conversation"
+}
+
+// replyStop answers a stop request when the stopped command has ended and the workspace is free.
+// the command's own completion notice is the reply, so the model sees how it really ended.
+func (a *App) replyStop() tea.Cmd {
+	if a.stopping != "" {
+		for _, job := range a.jobs.Snapshot() {
+			if job.Record.ID != a.stopping {
+				continue
+			}
+			if job.Err != nil {
+				a.pendingTool, a.agentStopped = nil, true
+				a.notice = "stopped command is not saved; inspect /jobs before continuing"
+			}
+			return nil
+		}
+	}
+	if !a.canContinue() {
 		return nil
 	}
-	return a.continueEvidence()
+
+	// every reply counts, so a model repeating stops ends its turn; the stop itself already happened.
+	within := a.agentReads < a.Config.Execution.MaxReads
+	a.agentReads++
+	a.pendingTool = nil
+	if a.stopping == "" {
+		if a.toolNotice(a.stopReply) && within {
+			return a.continueEvidence()
+		}
+		return nil
+	}
+	a.stopping = ""
+	if within {
+		a.receiptSession, a.receiptGeneration = a.Session.ID, a.generation
+	}
+	return a.deliverRuns()
 }
 
 // deferOutputRead requests compaction while retaining a pending read or pauses it if compaction cannot start.

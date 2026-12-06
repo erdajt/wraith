@@ -70,7 +70,7 @@ func TestAgentRunLeavesDraftAndChatAvailable(t *testing.T) {
 		}
 	}
 
-	a.pendingTool = &contextual.ToolRequest{Tool: "output", ID: id, Query: runner.Query{Pattern: "^live", Regex: true, Limit: 1}}
+	a.pendingTool = &contextual.ToolRequest{Tool: "task_search", ID: id, Query: runner.Query{Pattern: "^live", Regex: true, Limit: 1}}
 	a.runPendingTool()
 	drain(t, a)
 

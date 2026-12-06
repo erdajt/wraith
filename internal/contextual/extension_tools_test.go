@@ -47,8 +47,8 @@ func TestExtensionProtocolRejectsAmbiguousArgumentsAndMixedFields(t *testing.T) 
 	for _, body := range []string{
 		`{"tool":"extension","name":"inspect","arguments":{},"id":""}`,
 		`{"tool":"extension","name":"inspect","arguments":{},"pattern":"x"}`,
-		`{"tool":"poll","id":"0123456789abcdef01234567","name":"inspect"}`,
-		`{"tool":"output","id":"0123456789abcdef01234567","arguments":{}}`,
+		`{"tool":"task_output","id":"0123456789abcdef01234567","name":"inspect"}`,
+		`{"tool":"task_search","id":"0123456789abcdef01234567","pattern":"x","arguments":{}}`,
 		`{"tool":"extension","name":"request_command","arguments":{}}`,
 		`{"tool":"extension","name":"inspect","arguments":[]}`,
 		`{"tool":"extension","name":"inspect","arguments":{"x":1,"x":2}}`,
