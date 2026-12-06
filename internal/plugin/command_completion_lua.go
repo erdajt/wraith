@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"errors"
 	"math"
+	"slices"
+	"strings"
 
 	lua "github.com/yuin/gopher-lua"
 )
@@ -80,4 +82,54 @@ func completionItem(entry *lua.LTable) (item CompletionItem, err error) {
 		err = errors.New("completion items require text, from and to")
 	}
 	return item, err
+}
+
+// settleCompletion calls a completer or its resumed continuation and requires exactly one outcome:
+// returned items, one explicit terminal reply, or a live hold on the request.
+func (e *engine) settleCompletion(fn *lua.LFunction, argument lua.LValue, id string) error {
+	if e.completion == nil {
+		return errors.New("command completion lost its request")
+	}
+	top := e.L.GetTop()
+	defer e.L.SetTop(top)
+	if err := e.L.CallByParam(lua.P{Fn: fn, NRet: 1, Protect: true}, argument); err != nil {
+		return err
+	}
+	value := e.L.Get(-1)
+
+	// the outcome is checked in a protected call while the callback's owner is still current,
+	// so a refusal fails the callback like any error it raised itself.
+	outcome := e.L.NewFunction(func(L *lua.LState) int {
+		replied := false
+		for _, effect := range e.effects {
+			reply, ok := effect.Data.(InvocationEffect)
+			replied = replied || effect.Name == "invocation.reply" && ok && reply.ID == id
+		}
+		held := false
+		for _, call := range e.scheduled {
+			phase := call.deferred.phase
+			held = held || call.deferred.start.ID == id && (phase == deferredHeld || phase == deferredQueued)
+		}
+
+		switch {
+		case value != lua.LNil && !replied && !held:
+			data, err := completionItems(*e.completion, value)
+			if err != nil {
+				L.RaiseError("command completion: %v", err)
+			}
+			e.emit(L, Effect{Name: "invocation.reply", Argument: id, Data: InvocationEffect{ID: id, Kind: "finish", Data: data}})
+		case value == lua.LNil && replied != held:
+		default:
+			L.RaiseError("command completion must return items, reply once or hold its request")
+		}
+		return 0
+	})
+	return e.L.CallByParam(lua.P{Fn: outcome, NRet: 0, Protect: true})
+}
+
+// completionForbids names the effects that would run an action or change the input a query was frozen with.
+// the literal names keep the rule independent of the host's action list.
+func completionForbids(name string, actions map[string]bool) bool {
+	return slices.Contains([]string{"command.execute", "keymap.replay", "prompt.set", "input.feed", "input.set_mode"}, name) ||
+		strings.HasPrefix(name, "window.") || actions[name]
 }

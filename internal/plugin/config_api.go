@@ -136,6 +136,9 @@ func (e *engine) emit(L *lua.LState, effect Effect) {
 	if e.setup || e.closing {
 		L.RaiseError("runtime operations are disabled during setup and teardown")
 	}
+	if e.completion != nil && completionForbids(effect.Name, e.actions) {
+		L.RaiseError("command completion cannot run actions or change input")
+	}
 	limit := 64
 	if effect.Name == "schedule.callback" {
 		limit = 128

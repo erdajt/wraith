@@ -579,7 +579,11 @@ func (e *engine) invoke(parent context.Context, req request) (result Result) {
 			}
 			argument = e.commandContext(argument, req.command)
 		}
-		if err := e.L.CallByParam(lua.P{Fn: fn, NRet: 0, Protect: true}, argument); err != nil {
+		if start != nil && start.Completion != nil {
+			if err := e.settleCompletion(fn, argument, start.ID); err != nil {
+				return Result{Err: err}
+			}
+		} else if err := e.L.CallByParam(lua.P{Fn: fn, NRet: 0, Protect: true}, argument); err != nil {
 			return Result{Err: err}
 		}
 	}
