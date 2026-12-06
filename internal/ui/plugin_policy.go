@@ -17,6 +17,7 @@ import (
 
 type commandPolicyMsg struct {
 	Runtime  *plugin.Runtime
+	owner    *conversation
 	Serial   uint64
 	Hooks    [32]byte
 	Phase    string
@@ -56,7 +57,7 @@ func (a *App) checkCommandPolicy(p proposal, phase string, execute bool) tea.Cmd
 	ctx, cancel := context.WithCancel(context.Background())
 	a.policyCancel = cancel
 	a.policySerial++
-	m := commandPolicyMsg{Runtime: a.plugins, Serial: a.policySerial, Hooks: identity, Phase: phase, Execute: execute, Before: commandTuple(p), Proposal: p}
+	m := commandPolicyMsg{owner: a.conversation, Runtime: a.plugins, Serial: a.policySerial, Hooks: identity, Phase: phase, Execute: execute, Before: commandTuple(p), Proposal: p}
 	a.proposal = &p
 	a.popup = &menu{Kind: "command-policy", Title: "checking command policy", Hints: "esc rejects this command"}
 	input := plugin.HookRequest{Kind: "before_command", Phase: phase, ID: p.launch.ID, SessionID: p.launch.Session, Directory: a.Directory, Command: &m.Before}

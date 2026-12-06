@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	tea "github.com/charmbracelet/bubbletea"
 	"github.com/erdajt/wraith/internal/contextual"
 	"github.com/erdajt/wraith/internal/ollama"
 	"github.com/erdajt/wraith/internal/provider"
@@ -53,4 +54,64 @@ type conversation struct {
 
 	// prompts the user sent while the conversation was taken.
 	queued []string
+
+	// what the conversation shows when it is on screen: its status line, its open menu,
+	// and the question the assistant is waiting to ask.
+	notice string
+	popup  *menu
+	held   *question
+}
+
+// question is something the assistant needs answered before its conversation can go on.
+// open runs before any dialog of the question exists.
+type question struct {
+	label string
+	open  func() tea.Cmd
+}
+
+// conversations lists the conversation on screen first, then those running in the background.
+func (a *App) conversations() []*conversation {
+	all := []*conversation{a.shown}
+	for _, c := range a.background {
+		all = append(all, c)
+	}
+	return all
+}
+
+// conversationOf finds the live conversation of a session, if it has one.
+func (a *App) conversationOf(session string) *conversation {
+	for _, c := range a.conversations() {
+		if c.Session.ID == session {
+			return c
+		}
+	}
+	return nil
+}
+
+// working reports whether any conversation has a request, a compaction or a direct run in flight.
+func (a *App) working() bool {
+	for _, c := range a.conversations() {
+		if c.busy {
+			return true
+		}
+	}
+	return false
+}
+
+// onScreen reports whether loop code is acting on the conversation the user is looking at.
+// it is false only while a background conversation is being driven.
+func (a *App) onScreen() bool {
+	return a.conversation == a.shown
+}
+
+// within runs fn with c as the conversation loop code acts on, and restores the previous one afterwards.
+// a nil c means the conversation on screen.
+func (a *App) within(c *conversation, fn func() tea.Cmd) tea.Cmd {
+	if c == nil || c == a.conversation {
+		return fn()
+	}
+	previous := a.conversation
+	a.conversation = c
+	defer func() { a.conversation = previous }()
+	return fn()
 }

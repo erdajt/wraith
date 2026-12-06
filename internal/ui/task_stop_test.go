@@ -225,7 +225,7 @@ func TestNoticesAreStoredWhileAToolReplyIsHeldBack(t *testing.T) {
 	a.pendingRuns[r.ID] = r
 	a.Prompt.Set("still typing")
 	a.pendingTool = &contextual.ToolRequest{Tool: "task_output", ID: session.ID()}
-	a.held, a.heldLabel = func() tea.Cmd { return nil }, "compaction"
+	a.held = &question{"compaction", func() tea.Cmd { return nil }}
 	a.syncJobs()
 	drain(t, a)
 

@@ -243,8 +243,8 @@ func TestCompactionQuestionIsHeldAndTheApprovalFollowsIt(t *testing.T) {
 	a.Config.Compact.Mode, a.Config.Compact.Threshold = "ask", 0
 	a.Prompt.Set("half a thought")
 	asks(a, "id")
-	if a.popup != nil || a.heldLabel != "compaction" || a.proposal == nil {
-		t.Fatalf("compaction question was not held first: %q", a.heldLabel)
+	if a.popup != nil || a.held == nil || a.held.label != "compaction" || a.proposal == nil {
+		t.Fatal("compaction question was not held first")
 	}
 	a.Prompt.Set("")
 	a.Update(tick(time.Now()))

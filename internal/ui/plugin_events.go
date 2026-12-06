@@ -27,7 +27,8 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	dialogCommand := a.reconcilePluginDialog()
 	session, window, places := a.Session.ID, a.windowID, a.windowPlaces()
 	stream, streaming := msg.(streamMsg)
-	finished := streaming && stream.Final && stream.Retry == 0 && stream.Serial == a.streamSerial && a.busy && !a.compacting && !a.executing
+	// extensions observe the conversation on screen, so only its replies are announced.
+	finished := streaming && (stream.owner == nil || stream.owner == a.shown) && stream.Final && stream.Retry == 0 && stream.Serial == a.streamSerial && a.busy && !a.compacting && !a.executing
 	model, cmd := a.update(msg)
 	a.observeWorkspaceServices()
 	a.reconcileWorkspaceQueries(false)

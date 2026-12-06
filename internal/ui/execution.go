@@ -181,6 +181,13 @@ func (a *App) detachAwaited() tea.Cmd {
 		if !waiting || !r.Finished.IsZero() || time.Since(since) < wait {
 			continue
 		}
+		if r.Session != a.Session.ID {
+			// another conversation's wait is that conversation's to end; a wait nobody holds any more is forgotten.
+			if a.conversationOf(r.Session) == nil {
+				delete(a.awaited, r.ID)
+			}
+			continue
+		}
 		delete(a.awaited, r.ID)
 		if r.Session == a.Session.ID && r.Generation == a.generation && !a.agentStopped {
 			return a.receiptJob(r, "running")
@@ -228,32 +235,45 @@ func (a *App) releaseAwaited(candidate *session.Session) []string {
 	return released
 }
 
-// syncJobs applies job updates to the ui and schedules pending output reads or completion evidence.
+// syncJobs routes job updates and takes the current conversation's next step.
 func (a *App) syncJobs() tea.Cmd {
+	a.drainJobs()
+	return a.advance()
+}
+
+// drainJobs applies job updates once for the whole workspace: finished jobs are kept by id until
+// the conversation that owns them stores their notice, whichever conversation that is.
+func (a *App) drainJobs() {
 	if a.jobs == nil {
-		return nil
+		return
 	}
 
 	select {
 	case <-a.jobs.Updates:
 		for _, job := range a.jobs.Snapshot() {
 			r := job.Record
-			if a.popup != nil && a.popup.Kind == "run-output" && a.popup.Record.ID == r.ID {
-				a.showRun(r, r.Output)
+			if viewer := a.shown.popup; viewer != nil && viewer.Kind == "run-output" && viewer.Record.ID == r.ID {
+				a.within(a.shown, func() tea.Cmd {
+					a.showRun(r, r.Output)
+					return nil
+				})
 			}
 
-			if r.ID == a.activeRun.ID {
-				a.activeRun = r
-				if a.executing && !r.Finished.IsZero() {
-					a.busy, a.executing, a.cancel = false, false, nil
-					a.notice = fmt.Sprintf("command %s · exit %d · /history", r.Status, r.ExitCode)
+			for _, c := range a.conversations() {
+				if r.ID != c.activeRun.ID {
+					continue
+				}
+				c.activeRun = r
+				if c.executing && !r.Finished.IsZero() {
+					c.busy, c.executing, c.cancel = false, false, nil
+					c.notice = fmt.Sprintf("command %s · exit %d · /history", r.Status, r.ExitCode)
 				}
 			}
 
 			if !r.Finished.IsZero() {
 				delete(a.awaited, r.ID)
 				if job.Err != nil {
-					a.notice = "command history: " + job.Err.Error()
+					a.shown.notice = "command history: " + job.Err.Error()
 					continue
 				}
 				a.pendingRuns[r.ID] = r
@@ -262,7 +282,14 @@ func (a *App) syncJobs() tea.Cmd {
 		}
 	default:
 	}
+}
 
+// advance takes the current conversation's next step: a receipt for a command that outlived its wait,
+// the reply to a tool request, queued prompts, then the notices and model call it is owed.
+func (a *App) advance() tea.Cmd {
+	if a.jobs == nil {
+		return nil
+	}
 	if cmd := a.detachAwaited(); cmd != nil {
 		return cmd
 	}
@@ -442,7 +469,11 @@ func (a *App) canContinue() bool {
 // canAppend reports whether a notice can join the conversation without disturbing an operation, a selection or a popup.
 // a draft or a focused shell pane does not hold a notice back, because appending leaves both untouched.
 func (a *App) canAppend() bool {
-	if a.busy || a.loading || a.editing || a.visualMode != "" {
+	if a.busy || a.loading || a.editing {
+		return false
+	}
+	// a selection is made in the conversation on screen, so it holds back only that one.
+	if a.onScreen() && a.visualMode != "" {
 		return false
 	}
 	return a.popup == nil || a.popup.Kind == "run-output" && (a.popup.Reader == nil || !a.popup.Reader.Frozen)

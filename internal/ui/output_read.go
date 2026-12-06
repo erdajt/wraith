@@ -11,6 +11,7 @@ import (
 )
 
 type outputReadState struct {
+	owner               *conversation
 	pending             *contextual.ToolRequest
 	request             contextual.ToolRequest
 	runtime             *plugin.Runtime

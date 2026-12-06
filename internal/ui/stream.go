@@ -204,8 +204,9 @@ func (a *App) startChatSubmission(submission *chatSubmission) tea.Cmd {
 		a.notice = err.Error() + "; /retry after changing /think"
 		return nil
 	}
-	// a call the user did not just submit never snapshots a shell pane they are typing in.
-	if a.Config.Execution.AutoShare && (submission != nil || !strings.HasPrefix(a.focus, "terminal")) {
+	// a call the user did not just submit never snapshots a shell pane they are typing in,
+	// and the panes belong to the conversation on screen.
+	if a.Config.Execution.AutoShare && a.onScreen() && (submission != nil || !strings.HasPrefix(a.focus, "terminal")) {
 		if err := a.syncTerminalEvidence(); err != nil {
 			a.notice = err.Error()
 			return nil
@@ -237,14 +238,14 @@ func (a *App) startChatSubmission(submission *chatSubmission) tea.Cmd {
 	a.cancel = cancel
 	a.busy = true
 	a.compacting = false
-	if len(a.windows) == 1 {
+	if a.onScreen() && len(a.windows) == 1 {
 		a.follow = true
 	}
 	a.partial = session.Message{Role: "assistant"}
 	a.phase = "connecting"
 
 	req := a.chatRequest(a.Session, think)
-	client := a.Client
+	client, owner := a.Client, a.conversation
 	a.streamStopped = false
 	a.streamSerial++
 	serial := a.streamSerial
@@ -254,12 +255,12 @@ func (a *App) startChatSubmission(submission *chatSubmission) tea.Cmd {
 
 		r, e := client.ChatWithRepair(ctx, req, func(update provider.StreamUpdate) {
 			select {
-			case a.events <- streamMsg{Serial: serial, Chunk: update.Chunk, Retry: update.Retry, Problem: update.Problem, Rejected: update.Rejected}:
+			case a.events <- streamMsg{owner: owner, Serial: serial, Chunk: update.Chunk, Retry: update.Retry, Problem: update.Problem, Rejected: update.Rejected}:
 			case <-ctx.Done():
 			case <-a.done:
 			}
 		})
-		a.post(streamMsg{Serial: serial, Chunk: r, Final: true, Err: e, Submission: submission})
+		a.post(streamMsg{owner: owner, Serial: serial, Chunk: r, Final: true, Err: e, Submission: submission})
 	}()
 	return a.next()
 }
@@ -267,6 +268,11 @@ func (a *App) startChatSubmission(submission *chatSubmission) tea.Cmd {
 // receive applies current stream events, persists completed responses and schedules follow-up actions.
 func (a *App) receive(m streamMsg) tea.Cmd {
 	if m.Serial != a.streamSerial {
+		// every stream has one reader on the shared channel until its final event is read,
+		// so an event of a replaced stream still passes the reader on, or another stream would lose it.
+		if !m.Final {
+			return a.next()
+		}
 		return nil
 	}
 
@@ -330,9 +336,11 @@ func (a *App) receive(m streamMsg) tea.Cmd {
 	a.partial.Thinking = a.Variables.Redact(a.partial.Thinking)
 	if a.partial.Content != "" || a.partial.Thinking != "" {
 		a.Session.Messages = append(a.Session.Messages, a.partial)
-		for _, view := range a.windows {
-			if view.follow {
-				view.selected = len(a.Session.Messages) - 1
+		if a.onScreen() {
+			for _, view := range a.windows {
+				if view.follow {
+					view.selected = len(a.Session.Messages) - 1
+				}
 			}
 		}
 	}

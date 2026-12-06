@@ -55,7 +55,7 @@ func LoadPlugin(ctx context.Context, directory string, c config.Config, location
 
 // reloadPlugins loads yaml and lua on a worker while the active workspace remains usable.
 func (a *App) reloadPlugins() tea.Cmd {
-	if a.busy || a.loading || a.editing || !a.actionAllowed("command.reload") {
+	if a.working() || a.loading || a.editing || !a.actionAllowed("command.reload") {
 		a.notice = "finish the current operation before reloading init.lua"
 		return nil
 	}

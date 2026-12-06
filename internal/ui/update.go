@@ -11,7 +11,11 @@ import (
 func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch m := msg.(type) {
 	case outputReadMsg:
-		return a, a.finishOutputRead(m)
+		var owner *conversation
+		if m.state != nil {
+			owner = m.state.owner
+		}
+		return a, a.within(owner, func() tea.Cmd { return a.finishOutputRead(m) })
 	case pluginInvocationMsg:
 		return a, a.callPluginInvocation(m)
 	case pluginInvocationDiscardMsg:
@@ -25,7 +29,7 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case workspaceQueryMsg:
 		return a, a.deliverWorkspaceQuery(m)
 	case commandPolicyMsg:
-		return a, a.finishCommandPolicy(m)
+		return a, a.within(m.owner, func() tea.Cmd { return a.finishCommandPolicy(m) })
 	case pluginDecisionMsg:
 		return a, a.submitPluginDecision(m)
 	case pluginResourceMsg:
@@ -54,7 +58,13 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		a.resizePanes()
 	case tick:
 		a.frame++
-		jobs := tea.Batch(a.openHeld(false), a.syncJobs())
+		// results are routed once, then every conversation takes its own next step.
+		a.drainJobs()
+		steps := []tea.Cmd{a.openHeld(false)}
+		for _, c := range a.conversations() {
+			steps = append(steps, a.within(c, a.advance))
+		}
+		jobs := tea.Batch(steps...)
 		if a.Config.Animations {
 			return a, tea.Batch(a.ticker(), jobs)
 		}
@@ -108,12 +118,14 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return a, a.readTerminal(m.Index)
 
 	case streamMsg:
-		return a, a.receive(m)
+		return a, a.within(m.owner, func() tea.Cmd { return a.receive(m) })
 	case progressMsg:
-		a.phase = string(m)
-		return a, a.next()
+		return a, a.within(m.owner, func() tea.Cmd {
+			a.phase = m.phase
+			return a.next()
+		})
 	case compactMsg:
-		return a, a.finishCompact(m)
+		return a, a.within(m.owner, func() tea.Cmd { return a.finishCompact(m) })
 	case editedMsg:
 		if !a.editing || a.editorFile != m.File {
 			return a, nil

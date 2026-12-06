@@ -83,7 +83,7 @@ func (a *App) runPendingTool() tea.Cmd {
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	state := &outputReadState{
-		pending: a.pendingTool, request: request, runtime: a.plugins,
+		owner: a.conversation, pending: a.pendingTool, request: request, runtime: a.plugins,
 		session: a.Session.ID, generation: a.generation, mode: a.Config.Execution.Mode,
 		variables: a.Variables, cancel: cancel,
 	}

@@ -65,6 +65,7 @@ type modelsMsg struct {
 	Err    error
 }
 type streamMsg struct {
+	owner      *conversation
 	Submission *chatSubmission
 	Rejected   session.Message
 	Serial     uint64
@@ -80,11 +81,15 @@ type chatSubmission struct {
 	Draft  string
 }
 type compactMsg struct {
+	owner   *conversation
 	Session session.Session
 	Archive string
 	Err     error
 }
-type progressMsg string
+type progressMsg struct {
+	owner *conversation
+	phase string
+}
 type terminalMsg struct {
 	Index int
 	PTY   *terminal.PTY
@@ -126,6 +131,8 @@ type App struct {
 	keymaps           *keymap.Registry
 	*conversationView
 	*conversation
+	shown                         *conversation
+	background                    map[string]*conversation
 	windows                       map[uint64]*conversationView
 	windowTree                    *windowNode
 	windowID, nextWindowID        uint64
@@ -143,8 +150,6 @@ type App struct {
 	pendingRuns map[string]runner.Record
 	awaited     map[string]time.Time
 	editing     bool
-	held        func() tea.Cmd
-	heldLabel   string
 	lastKey     time.Time
 
 	inputHistory                   []string
@@ -163,7 +168,6 @@ type App struct {
 	Prompt                         *vim.Buffer
 	width, height                  int
 	focus                          string
-	popup                          *menu
 	command                        string
 	completionQuery                string
 	completionIndex                int
@@ -172,7 +176,6 @@ type App struct {
 	events                         chan tea.Msg
 	done                           chan struct{}
 	once                           sync.Once
-	notice                         string
 	frame                          int
 	loadCancel                     context.CancelFunc
 	loadSerial                     uint64
@@ -210,8 +213,9 @@ func New(c config.Config, p config.Paths, s session.Session, demo bool, extensio
 		dir = real
 	}
 
-	a := &App{inputIndex: -1, Directory: dir, Config: c, Paths: p, Store: store.Store{Root: p.Data}, conversation: &conversation{Session: s, Client: provider.New(c)}, Instructions: string(instructions), Prompt: vim.New(), width: 100, height: 30, conversationView: &conversationView{chatCursor: -1, follow: true}, focus: "prompt", events: make(chan tea.Msg, 128), done: make(chan struct{}), demo: demo, notice: "/help commands · " + c.Keys["send"] + " send · " + c.Keys["editor"] + " editor"}
+	a := &App{inputIndex: -1, Directory: dir, Config: c, Paths: p, Store: store.Store{Root: p.Data}, conversation: &conversation{Session: s, Client: provider.New(c), notice: "/help commands · " + c.Keys["send"] + " send · " + c.Keys["editor"] + " editor"}, Instructions: string(instructions), Prompt: vim.New(), width: 100, height: 30, conversationView: &conversationView{chatCursor: -1, follow: true}, focus: "prompt", events: make(chan tea.Msg, 128), done: make(chan struct{}), demo: demo}
 
+	a.shown = a.conversation
 	a.resetPrompt(s.Draft)
 	a.windowID, a.nextWindowID = 1, 1
 	a.windows = map[uint64]*conversationView{1: a.conversationView}
@@ -306,11 +310,16 @@ func (a *App) Close() {
 		if a.loadCancel != nil {
 			a.loadCancel()
 		}
-		if a.cancel != nil {
-			a.cancel()
-		}
-		if a.policyCancel != nil {
-			a.policyCancel()
+		for _, c := range a.conversations() {
+			if c.cancel != nil {
+				c.cancel()
+			}
+			if c.policyCancel != nil {
+				c.policyCancel()
+			}
+			if c.outputRead != nil {
+				c.outputRead.cancel()
+			}
 		}
 		close(a.done)
 
