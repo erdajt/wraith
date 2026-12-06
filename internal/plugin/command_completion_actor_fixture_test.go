@@ -68,9 +68,10 @@ end)
 `
 
 // scriptedCompleter runs the reply script a test installed, so one fixture serves many reply cases.
+// it passes the script's results through, so a script settles by returning or by replying.
 const scriptedCompleter = `function(ctx)
 	completer_runs = (completer_runs or 0) + 1
-	reply_script(ctx)
+	return reply_script(ctx)
 end`
 
 // queuedRequest is admitted work that left the queue but has not entered Lua.
@@ -83,7 +84,12 @@ type queuedRequest struct {
 // the provider supplies an unrelated live request, and setup runs before the runtime snapshots its catalog.
 func completionActorFixture(t *testing.T, completer, setup string) (*engine, *Runtime, InvocationRequest) {
 	t.Helper()
-	e := commandAdmissionFixture(t)
+	return completionActorOn(t, commandAdmissionFixture(t), completer, setup)
+}
+
+// completionActorOn builds the same fixture on an engine the test loaded with its own host actions.
+func completionActorOn(t *testing.T, e *engine, completer, setup string) (*engine, *Runtime, InvocationRequest) {
+	t.Helper()
 	installCompletionRegistration(e)
 	installDeferredTestAdapters(e)
 	if err := e.L.DoString(`
@@ -136,7 +142,13 @@ type heldCompletion struct {
 // heldCompletionFixture accepts the completer's hold, leaving the producer free to resume it later.
 func heldCompletionFixture(t *testing.T) heldCompletion {
 	t.Helper()
-	e, r, request := completionActorFixture(t, holdingCompleter, overlayCommands)
+	return heldCompletionWith(t, holdingCompleter)
+}
+
+// heldCompletionWith does the same for any completer that records its hold in held_handle.
+func heldCompletionWith(t *testing.T, completer string) heldCompletion {
+	t.Helper()
+	e, r, request := completionActorFixture(t, completer, overlayCommands)
 	producer, _ := beginTestInvocation(t, r, `{}`)
 	call, err := r.BeginInvocation(t.Context(), request)
 	if err != nil {
@@ -220,22 +232,23 @@ func runProbeCompletion(t *testing.T, e *engine, r *Runtime, request InvocationR
 }
 
 // runCompletionScript sends one fresh request through scriptedCompleter with the given statements as its body.
-// the body is compiled, not run, so no Lua executes outside the actor's own callback.
 func runCompletionScript(t *testing.T, e *engine, r *Runtime, request InvocationRequest, body string) (*Invocation, Result) {
 	t.Helper()
-	script, err := e.L.LoadString("local ctx = ...\n" + body)
-	if err != nil {
-		t.Fatal(err)
-	}
-	e.L.SetGlobal("reply_script", script)
+	return runCompletionScriptIn(t, e, r, request, nil, body)
+}
+
+// runCompletionScriptIn also supplies the workspace snapshot the callback context is built from.
+func runCompletionScriptIn(t *testing.T, e *engine, r *Runtime, request InvocationRequest, snapshot any, body string) (*Invocation, Result) {
+	t.Helper()
+	setLuaScript(t, e, "reply_script", body)
 	call, err := r.BeginInvocation(t.Context(), request)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(call.Close)
 
-	result := invokeQueued(t, e, r, claimCompletion(t, e, r, nil))
-	if result.Invocation != call.ID || result.Manifest != nil {
+	result := invokeQueued(t, e, r, claimCompletion(t, e, r, snapshot))
+	if result.Invocation != call.ID {
 		t.Fatalf("scripted completer did not run for its own request: %+v", result)
 	}
 	return call, result
