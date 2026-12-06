@@ -205,6 +205,9 @@ func TestStructuredEvidenceSurvivesProviderRedaction(t *testing.T) {
 	if message.Evidence != nil || !strings.Contains(message.Content, evidence.ID) || !strings.Contains(message.Content, `"line":1`) || strings.Contains(message.Content, "ab line") {
 		t.Fatalf("evidence boundary: %+v", message)
 	}
+	if message.Content != session.Frame(evidence.Render(client.Variables.Redact)) {
+		t.Fatalf("redacted evidence left the notification frame: %q", message.Content)
+	}
 
 	if request.Messages[0].Evidence == nil {
 		t.Fatal("request was mutated")

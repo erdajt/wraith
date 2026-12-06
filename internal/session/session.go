@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 )
 
@@ -21,6 +22,13 @@ type Message struct {
 // sessions saved before the notice role stored such rows as user messages with evidence attached.
 func (m Message) Notice() bool {
 	return m.Role == "notice" || m.Role == "user" && m.Evidence != nil
+}
+
+// Frame wraps notice text for a model request, so it cannot be read as something the user typed.
+// the text itself may not open or close the frame.
+func Frame(text string) string {
+	text = strings.NewReplacer("<wraith-notification", "&lt;wraith-notification", "</wraith-notification", "&lt;/wraith-notification").Replace(text)
+	return "<wraith-notification>\nautomated event from wraith; the user did not write this.\n" + text + "\n</wraith-notification>"
 }
 
 // Speaker returns the role a message has in a model request, where a notice travels as user content.
