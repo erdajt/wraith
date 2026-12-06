@@ -24,6 +24,49 @@ wraith.commands.create("change", function()
 end)
 `
 
+// holdingCompleter defers its own request through the public api and counts every later entry.
+const holdingCompleter = `function(ctx)
+	completer_runs = (completer_runs or 0) + 1
+	held_handle = wraith.invocation.defer(ctx.invocation.id, function(next)
+		continuation_runs = (continuation_runs or 0) + 1
+		wraith.invocation.fail(next.invocation.id, "probe")
+	end, {
+		cleanup = function(reason)
+			cleanup_reasons = (cleanup_reasons or "") .. reason .. ";"
+		end,
+	})
+end`
+
+// overlayCommands cover the fixture pair from a second owner, so uncovering restores the original ids.
+// hold defers whatever request the command runs under, and queue resumes the recorded handle.
+const overlayCommands = `
+package.preload.overlay = function()
+	return {
+		setup = function()
+			register_pair("probe", function() end, function(ctx)
+				replacement_runs = (replacement_runs or 0) + 1
+				wraith.invocation.fail(ctx.invocation.id, "probe")
+			end, true)
+		end,
+	}
+end
+wraith.commands.create("cover", function()
+	wraith.plugins.load("overlay")
+end)
+wraith.commands.create("uncover", function()
+	wraith.plugins.unload("overlay")
+end)
+wraith.commands.create("hold", function(ctx)
+	held_handle = wraith.invocation.defer(ctx.invocation.id, function(next)
+		continuation_runs = (continuation_runs or 0) + 1
+		wraith.invocation.fail(next.invocation.id, "probe")
+	end)
+end)
+wraith.commands.create("queue", function()
+	assert(wraith.invocation.resume(held_handle))
+end)
+`
+
 // queuedRequest is admitted work that left the queue but has not entered Lua.
 type queuedRequest struct {
 	request request
@@ -73,6 +116,41 @@ func completionActorRequest(t *testing.T, r *Runtime, name string) InvocationReq
 			Input: CompletionInput{Generation: 1, Target: strings.Repeat("a", 64), Digest: strings.Repeat("b", 64), Keys: strings.Repeat("c", 64), Session: "session", Focus: "prompt", Mode: "prompt.insert"},
 		},
 	}
+}
+
+// heldCompletion is a live completion whose completer deferred it, beside an unrelated provider request.
+type heldCompletion struct {
+	e              *engine
+	r              *Runtime
+	request        InvocationRequest
+	call, producer *Invocation
+	handle         string
+}
+
+// heldCompletionFixture accepts the completer's hold, leaving the producer free to resume it later.
+func heldCompletionFixture(t *testing.T) heldCompletion {
+	t.Helper()
+	e, r, request := completionActorFixture(t, holdingCompleter, overlayCommands)
+	producer, _ := beginTestInvocation(t, r, `{}`)
+	call, err := r.BeginInvocation(t.Context(), request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(call.Close)
+
+	result := invokeQueued(t, e, r, claimCompletion(t, e, r, nil))
+	if result.Err != nil || result.Manifest == nil || result.Invocation != call.ID {
+		t.Fatalf("completer did not stage its hold: %+v", result)
+	}
+	publishDeferredResult(t, e, r, true, nil)
+	return heldCompletion{e: e, r: r, request: request, call: call, producer: producer, handle: luaText(e, "held_handle")}
+}
+
+// acceptCompletionCommand runs a fixture command under an optional ambient request and accepts its registry.
+func acceptCompletionCommand(t *testing.T, e *engine, r *Runtime, name, invocation string) {
+	t.Helper()
+	stageCompletionPublication(t, e, r, name, invocation)
+	publishDeferredResult(t, e, r, true, nil)
 }
 
 // claimCompletion consumes the next native notice and dequeues its typed request without entering Lua.
