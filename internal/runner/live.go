@@ -4,8 +4,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/erdajt/wraith/internal/fsutil"
@@ -33,13 +35,10 @@ func (h History) openLive(record Record) (*liveRun, error) {
 		return nil, err
 	}
 
-	published, linked := false, false
+	published := false
 	defer func() {
 		if !published {
 			_ = os.RemoveAll(directory)
-			if linked {
-				_ = os.Remove(h.OutputPath(record.ID))
-			}
 		}
 	}()
 
@@ -64,12 +63,6 @@ func (h History) openLive(record Record) (*liveRun, error) {
 		return nil, err
 	}
 
-	// the output file is a second name for the journal's prefix, so it stays readable after the journal is removed.
-	// a filesystem that refuses the link only loses the convenience of a path.
-	if os.MkdirAll(filepath.Dir(h.OutputPath(record.ID)), 0700) == nil {
-		linked = os.Link(filepath.Join(directory, "prefix"), h.OutputPath(record.ID)) == nil
-	}
-
 	destination := filepath.Join(parent, record.ID)
 	if err = unix.Renameat2(unix.AT_FDCWD, directory, unix.AT_FDCWD, destination, unix.RENAME_NOREPLACE); err != nil {
 		live.close()
@@ -77,6 +70,16 @@ func (h History) openLive(record Record) (*liveRun, error) {
 	}
 	published = true
 	live.directory = destination
+
+	// the output file is a second name for the journal's prefix, so it stays readable after the journal is removed.
+	// it is made once the id is this journal's own. a filesystem that refuses the link only loses the convenience
+	// of a path, output the user hid gets no path at all, and a leftover file under this id is never kept,
+	// because it would be advertised with another run's content.
+	path := h.OutputPath(record.ID)
+	_ = os.Remove(path)
+	if !record.OutputHidden && os.MkdirAll(filepath.Dir(path), 0700) == nil {
+		_ = os.Link(filepath.Join(destination, "prefix"), path)
+	}
 	parentFile, err := os.Open(parent)
 	if err == nil {
 		err = parentFile.Sync()
@@ -111,23 +114,27 @@ func (l *liveRun) checkpoint(record Record, output *capture) error {
 	return fsutil.Bytes(filepath.Join(l.directory, "record.json"), data)
 }
 
-// appendTail completes the output file of a capture that overflowed: one marker line, then the retained tail.
-// it runs only after the final record is saved, so recovery never reads past the captured prefix.
-func (l *liveRun) appendTail(record Record) {
-	if !record.Truncated || record.Tail == "" {
+// completeOutput finishes the output file once its record is saved, so the file never ends without saying why.
+// a capture that overflowed gets one marker line and the retained tail; an interrupted run gets a closing line.
+// it runs only after the save, so recovery never reads past the captured prefix.
+func completeOutput(file *os.File, record Record) {
+	text := ""
+	if omitted, tail := record.TailOffset-int64(record.Captured), record.Tail; record.Truncated && tail != "" {
+		if omitted > 0 {
+			text = fmt.Sprintf("\n[wraith: %d bytes omitted here; the retained tail follows]\n", omitted) + tail
+		} else if -omitted < int64(len(tail)) {
+			// the tail starts inside the prefix, so only the bytes the prefix lacks are added.
+			text = tail[-omitted:]
+		}
+	}
+	if record.Status == "interrupted" {
+		text += "\n[wraith: the process ended without a final result; later output was not retained]\n"
+	}
+	if text == "" {
 		return
 	}
-	omitted, tail, marker := record.TailOffset-int64(record.Captured), record.Tail, ""
-	if omitted > 0 {
-		marker = fmt.Sprintf("\n[wraith: %d bytes omitted here; the retained tail follows]\n", omitted)
-	} else if -omitted < int64(len(tail)) {
-		// the tail starts inside the prefix, so only the bytes the prefix lacks are added.
-		tail = tail[-omitted:]
-	} else {
-		return
-	}
-	if _, err := l.prefix.WriteString(marker + tail); err == nil {
-		_ = l.prefix.Sync()
+	if _, err := file.WriteString(text); err == nil {
+		_ = file.Sync()
 	}
 }
 
@@ -150,22 +157,22 @@ func (h History) Recover() ([]Record, error) {
 	}
 
 	var recovered []Record
+	var failed error
 	for _, directory := range paths {
 		id := filepath.Base(directory)
 		if !validID.MatchString(id) {
 			continue
 		}
 
+		// one damaged journal must not hold back the others, so every journal is tried and the errors are joined.
 		record, err := h.recoverRun(directory, id)
-		if err != nil {
-			return recovered, err
-		}
+		failed = errors.Join(failed, err)
 		if record != nil {
 			recovered = append(recovered, *record)
 		}
 	}
 
-	return recovered, nil
+	return recovered, failed
 }
 
 // recoverRun recovers one unlocked journal, marking unfinished work as interrupted.
@@ -208,14 +215,22 @@ func (h History) recoverRun(directory, id string) (*Record, error) {
 	if limit == 0 {
 		limit = OutputLimit
 	}
-	prefix, err := fsutil.ReadLimit(filepath.Join(directory, "prefix"), int64(limit))
+	if record.Captured < 0 || record.Captured > limit {
+		return nil, fmt.Errorf("invalid recovery record for command %s", id)
+	}
+	// the prefix has a public name, so it may have been cut or extended from outside.
+	// only the checkpointed bytes are read, and a short file is recovered as far as it goes.
+	file, err := os.OpenFile(filepath.Join(directory, "prefix"), os.O_RDWR|os.O_APPEND, 0)
 	if err != nil {
 		return nil, err
 	}
-	if len(prefix) < record.Captured {
-		return nil, fmt.Errorf("incomplete recovery prefix for command %s", id)
+	defer file.Close()
+	prefix, err := io.ReadAll(io.LimitReader(file, int64(record.Captured)))
+	if err != nil {
+		return nil, err
 	}
-	record.Output = string(prefix[:record.Captured])
+	short := len(prefix) < record.Captured
+	record.Output, record.Captured = string(prefix), len(prefix)
 
 	if record.Finished.IsZero() {
 		record.Status, record.ExitCode, record.Finished = "interrupted", -1, time.Now().UTC()
@@ -224,8 +239,15 @@ func (h History) recoverRun(directory, id string) (*Record, error) {
 		return nil, fmt.Errorf("invalid terminal recovery state for command %s", id)
 	}
 
+	if short {
+		record.Error = strings.TrimPrefix(record.Error+"; retained output was shortened outside wraith", "; ")
+	}
+
 	if err = h.Save(record); err != nil {
 		return nil, err
+	}
+	if !short {
+		completeOutput(file, record)
 	}
 	if err = os.RemoveAll(directory); err != nil {
 		return &record, err

@@ -227,7 +227,7 @@ func (h History) finish(ctx context.Context, r Record, live *liveRun, output *ca
 	if saveErr := h.Save(r); saveErr != nil {
 		return r, saveErr
 	}
-	live.appendTail(r)
+	completeOutput(live.prefix, r)
 	return r, os.RemoveAll(live.directory)
 }
 

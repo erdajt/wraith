@@ -21,8 +21,8 @@ func TestNoticesNameTheOutputFileOfSharedJobs(t *testing.T) {
 		finishJobs(t, a)
 
 		path := a.history().OutputPath(id)
-		if data, err := os.ReadFile(path); err != nil || string(data) != "kept\n" {
-			t.Fatalf("output file: %q %v", data, err)
+		if data, err := os.ReadFile(path); hidden != os.IsNotExist(err) || !hidden && string(data) != "kept\n" {
+			t.Fatalf("hidden=%t: output file: %q %v", hidden, data, err)
 		}
 		if len(*seen) != 2 {
 			t.Fatalf("hidden=%t: expected a receipt and a completion, got %d calls", hidden, len(*seen))
