@@ -176,7 +176,8 @@ func (a *App) requestStop() {
 		return
 	}
 	for _, job := range a.jobs.Snapshot() {
-		if job.Record.ID == a.pendingTool.ID && job.Record.Session == a.Session.ID && a.jobs.Stop(job.Record.ID, "model") {
+		// a command that ended a moment ago is still listed; the reply waits for its result like a stopped one's.
+		if job.Record.ID == a.pendingTool.ID && job.Record.Session == a.Session.ID && (a.jobs.Stop(job.Record.ID, "model") || !job.Record.Finished.IsZero()) {
 			a.stopping = job.Record.ID
 			return
 		}

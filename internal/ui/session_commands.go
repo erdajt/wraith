@@ -106,7 +106,7 @@ func (a *App) sessionCommand(name, arg string) tea.Cmd {
 			a.notice = "no interrupted request to retry"
 			return nil
 		}
-		return a.startChat()
+		return a.continueEvidence()
 	case "terminal-restart":
 		n, err := strconv.Atoi(arg)
 		if err != nil || n < 1 || n > 2 {

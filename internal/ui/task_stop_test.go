@@ -231,3 +231,38 @@ func TestNoticesAreStoredWhileAToolReplyWaitsBehindADraft(t *testing.T) {
 		t.Fatalf("notice waited behind the tool reply, or the draft was disturbed: %d messages", len(a.Session.Messages))
 	}
 }
+
+// TestTaskStopOfACommandThatJustEndedWaitsForItsResult covers a command that ended before the workspace saw it end.
+func TestTaskStopOfACommandThatJustEndedWaitsForItsResult(t *testing.T) {
+	a := fixture(t)
+	seen := requests(a)
+	a.generation, a.agentStopped = session.ID(), false
+	record := runner.Record{ID: session.ID(), Session: a.Session.ID, Shell: "/bin/sh", Command: "true", Agent: true, ShareOutput: true, Background: true, Detached: true}
+	if err := a.jobs.Start(context.Background(), record, time.Minute); err != nil {
+		t.Fatal(err)
+	}
+	a.Session.Messages = append(a.Session.Messages, session.Evidence{ID: record.ID, Kind: "started", Command: "true"}.Message())
+	deadline, polling := time.After(3*time.Second), time.NewTicker(time.Millisecond)
+	defer polling.Stop()
+	for ended := false; !ended; {
+		select {
+		case <-polling.C:
+			for _, job := range a.jobs.Snapshot() {
+				ended = !job.Record.Finished.IsZero()
+			}
+		case <-deadline:
+			t.Fatal("command did not end")
+		}
+	}
+
+	reply(a, "task_stop", record.ID)
+	finishJobs(t, a)
+	if len(*seen) != 1 || !strings.Contains((*seen)[0], "status: completed") || a.pendingTool != nil {
+		t.Fatalf("the ended command's outcome was not the single reply: %v", *seen)
+	}
+	for _, message := range a.Session.Messages {
+		if strings.Contains(message.Content, "no running command") {
+			t.Fatal("a command that had just ended was reported as unknown")
+		}
+	}
+}

@@ -117,17 +117,17 @@ func (a *App) startChatSubmission(submission *chatSubmission) tea.Cmd {
 		return nil
 	}
 
+	// checked before anything is added to the conversation, so a call that cannot start leaves no trace when retried.
+	think, err := a.Info.Think(a.Config.Thinking)
+	if err != nil {
+		a.notice = err.Error() + "; /retry after changing /think"
+		return nil
+	}
 	if a.Config.Execution.AutoShare {
 		if err := a.syncTerminalEvidence(); err != nil {
 			a.notice = err.Error()
 			return nil
 		}
-	}
-
-	think, err := a.Info.Think(a.Config.Thinking)
-	if err != nil {
-		a.notice = err.Error() + "; /retry after changing /think"
-		return nil
 	}
 	if _, err = a.chatBudget(a.Session); err != nil {
 		a.notice = err.Error()

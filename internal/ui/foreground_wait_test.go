@@ -266,3 +266,37 @@ func TestWakeTellsTheModelAboutCommandsStillWaitedOn(t *testing.T) {
 		t.Fatalf("waited command was not released before the wake: %+v", a.Session.Messages)
 	}
 }
+
+// TestRetryAndCompactionCallsCarryPendingNotices proves no model call starts with a finished command left unsaid.
+func TestRetryAndCompactionCallsCarryPendingNotices(t *testing.T) {
+	for _, path := range []string{"retry", "compaction"} {
+		a := fixture(t)
+		seen := requests(a)
+		a.generation, a.agentStopped = session.ID(), false
+		a.Session.Messages = []session.Message{{Role: "user", Content: "go on"}}
+		r := runner.Record{ID: session.ID(), Session: a.Session.ID, Agent: true, ShareOutput: true, Command: "id", Status: "completed", Output: "uid=1000\n", Finished: time.Now()}
+		a.pendingRuns[r.ID] = r
+		if path == "retry" {
+			a.sessionCommand("retry", "")
+		} else {
+			a.pendingAgent = true
+			a.finishCompact(compactMsg{Session: a.Session.Clone()})
+		}
+		drain(t, a)
+		if len(*seen) != 1 || !strings.Contains((*seen)[0], "uid=1000") || len(a.pendingRuns) != 0 {
+			t.Fatalf("%s started a call without the pending notice: %d calls", path, len(*seen))
+		}
+	}
+}
+
+// TestCallThatCannotStartAddsNoTerminalSnapshot keeps a paced retry from growing the conversation.
+func TestCallThatCannotStartAddsNoTerminalSnapshot(t *testing.T) {
+	a := fixture(t)
+	a.Config.Execution.AutoShare = true
+	a.Config.Thinking = "unsupported level"
+	a.Session.Messages = []session.Message{{Role: "user", Content: "go on"}}
+	a.startChat()
+	if len(a.Session.Messages) != 1 || !strings.Contains(a.notice, "/think") {
+		t.Fatalf("a call that could not start changed the conversation: %d messages, %q", len(a.Session.Messages), a.notice)
+	}
+}

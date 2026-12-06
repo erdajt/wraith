@@ -106,8 +106,9 @@ func (a *App) finishCompact(m compactMsg) tea.Cmd {
 		return a.runPendingTool()
 	}
 	if a.pendingAgent {
+		// the call compaction made room for is owed like any other, so it survives a start that fails.
 		a.pendingAgent = false
-		return a.startChat()
+		return a.continueEvidence()
 	}
 
 	if a.proposal != nil {
