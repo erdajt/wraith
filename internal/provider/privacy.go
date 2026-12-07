@@ -22,6 +22,10 @@ func (c *Client) privateRequest(request ollama.Request) (*Client, ollama.Request
 		}
 	}
 
+	if effort, ok := request.Think.(string); ok && c.Variables.Contains(effort) {
+		return nil, request, errors.New("private variable collides with provider thinking metadata")
+	}
+
 	for name, value := range c.Profile.Headers {
 		if c.Variables.Contains(name) || c.Variables.Contains(value) {
 			return nil, request, errors.New("private variable collides with a provider header")
@@ -90,6 +94,15 @@ func (c *Client) privateRequest(request ollama.Request) (*Client, ollama.Request
 		policy = contextual.NativePolicy(request.ExecutionMode)
 	}
 
+	extensionPolicy, extensionTools, err := c.extensionPolicy(request, native)
+	if err != nil {
+		return nil, request, err
+	}
+	request.Tools = append(request.Tools, extensionTools...)
+	if extensionPolicy != "" {
+		policy += "\n\n" + extensionPolicy
+	}
+
 	compactPolicy := ""
 	switch request.CompactionTask {
 	case "extract":
@@ -110,17 +123,20 @@ func (c *Client) privateRequest(request ollama.Request) (*Client, ollama.Request
 
 	for i := range request.Messages {
 		if evidence := request.Messages[i].Evidence; evidence != nil {
-			request.Messages[i].Content = evidence.Render(c.Variables.Redact)
+			request.Messages[i].Content = session.Frame(evidence.Render(c.Variables.Redact))
 			request.Messages[i].Evidence = nil
 		} else {
 			request.Messages[i].Content = contextual.RedactActions(request.Messages[i].Content, c.Variables.Redact, ids)
+			if request.Messages[i].Role == "assistant" {
+				request.Messages[i].Content = contextual.ModernizeTools(request.Messages[i].Content)
+			}
 		}
 		request.Messages[i].Thinking = ""
 	}
 
 	correction := (&contextual.ActionProtocolError{Target: request.RepairAction}).Correction()
 	if native && request.RepairAction != "" {
-		correction = "Clarify execution intent. Request execution only through request_command with concrete command and reason strings. Use read_output only for authorized job output in agent mode. For examples, use ordinary shell blocks. Nothing from the rejected answer was executed."
+		correction = "Clarify execution intent. Request execution only through request_command with concrete command and reason strings. Use task_output, task_search and task_stop only for jobs of this conversation in agent mode. For examples, use ordinary shell blocks. Nothing from the rejected answer was executed."
 	}
 	if correction != "" && len(request.Messages) > 0 {
 		request.Messages[len(request.Messages)-1].Content += "\n" + correction

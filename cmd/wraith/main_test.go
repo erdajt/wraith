@@ -6,11 +6,13 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/charmbracelet/x/ansi"
 	"github.com/erdajt/wraith/internal/config"
 	"github.com/erdajt/wraith/internal/session"
 	"github.com/erdajt/wraith/internal/store"
+	"github.com/erdajt/wraith/internal/terminal"
 	"github.com/erdajt/wraith/internal/variables"
 )
 
@@ -81,15 +83,68 @@ func TestExportIncludesRecoveredFacts(t *testing.T) {
 	}
 }
 
+// TestPositionalWordsPopulateDraft checks the initial draft through the interactive cli.
 func TestPositionalWordsPopulateDraft(t *testing.T) {
-	var out bytes.Buffer
-	err := run([]string{"--snapshot", "i", "need", "to", "scan", "192.1.1", "for", "open", "ports"}, &out)
-	if err != nil {
+	root := t.TempDir()
+	t.Setenv("WRAITH_TEST_WORKSPACE", root)
+	t.Setenv("TERM", "xterm-256color")
+	c := config.Default()
+	c.AutoStart = false
+	c.Host = "http://127.0.0.1:1"
+	if err := config.Save(root+"/config/config.yaml", c); err != nil {
 		t.Fatal(err)
 	}
 
-	if !strings.Contains(ansi.Strip(out.String()), "i need to scan 192.1.1 for open ports") {
-		t.Fatal("positional prompt missing")
+	p, err := terminal.Start([]string{os.Args[0], "-test.run=^TestTUIHelperProcess$", "--", "i", "need", "to", "scan", "192.1.1", "for", "open", "ports"}, "", 110, 36)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer p.Close()
+
+	screen := terminal.NewScreen(110, 36, 100)
+	waitFor := func(want string) {
+		t.Helper()
+		deadline := time.After(5 * time.Second)
+		for {
+			select {
+			case event, ok := <-p.Events:
+				if !ok || event.Err != nil {
+					t.Fatalf("tui exited before %q: %v\n%s", want, event.Err, ansi.Strip(strings.Join(screen.Lines(false, "", ""), "\n")))
+				}
+				if reply := screen.Feed(event.Data); len(reply) > 0 {
+					if err := p.Write(reply); err != nil {
+						t.Fatal(err)
+					}
+				}
+				visible := ansi.Strip(strings.Join(screen.Lines(false, "", ""), "\n"))
+				if strings.Contains(visible, want) {
+					return
+				}
+			case <-deadline:
+				t.Fatalf("timed out waiting for %q\n%s", want, ansi.Strip(strings.Join(screen.Lines(false, "", ""), "\n")))
+			}
+		}
+	}
+	waitFor("i need to scan 192.1.1 for open ports")
+	if err := p.Write([]byte("\x1b")); err != nil {
+		t.Fatal(err)
+	}
+	waitFor("NORMAL")
+	if err := p.Write([]byte(":qa!\r")); err != nil {
+		t.Fatal(err)
+	}
+	waitFor("wraith-test-complete")
+
+	deadline := time.After(5 * time.Second)
+	for {
+		select {
+		case _, ok := <-p.Events:
+			if !ok {
+				return
+			}
+		case <-deadline:
+			t.Fatal("tui did not exit")
+		}
 	}
 }
 

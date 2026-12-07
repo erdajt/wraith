@@ -5,12 +5,12 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/erdajt/wraith/internal/config"
-	"github.com/erdajt/wraith/internal/contextual"
 	"github.com/erdajt/wraith/internal/editor"
 	"github.com/erdajt/wraith/internal/fsutil"
 	"github.com/erdajt/wraith/internal/keymap"
@@ -65,20 +65,31 @@ type modelsMsg struct {
 	Err    error
 }
 type streamMsg struct {
-	Rejected session.Message
-	Serial   uint64
-	Retry    int
-	Problem  string
-	Chunk    ollama.Response
-	Final    bool
-	Err      error
+	owner      *conversation
+	Submission *chatSubmission
+	Rejected   session.Message
+	Serial     uint64
+	Retry      int
+	Problem    string
+	Chunk      ollama.Response
+	Final      bool
+	Err        error
+}
+
+type chatSubmission struct {
+	Before session.Session
+	Draft  string
 }
 type compactMsg struct {
+	owner   *conversation
 	Session session.Session
 	Archive string
 	Err     error
 }
-type progressMsg string
+type progressMsg struct {
+	owner *conversation
+	phase string
+}
 type terminalMsg struct {
 	Index int
 	PTY   *terminal.PTY
@@ -87,12 +98,27 @@ type terminalMsg struct {
 }
 
 type App struct {
-	configEditBase   *config.Config
-	pluginLoadCancel context.CancelFunc
-	plugins          *plugin.Runtime
-	pluginManifest   plugin.Manifest
-	pluginSerial     uint64
-	pluginDepth      int
+	configEditBase     *config.Config
+	pluginLoadCancel   context.CancelFunc
+	plugins            *plugin.Runtime
+	pluginManifest     plugin.Manifest
+	pluginDiagnostics  []string
+	pluginSerial       uint64
+	bufferEventPending bool
+	bufferEventRuntime *plugin.Runtime
+	pluginDepth        int
+	pluginInvocation   string
+	pluginQueries      map[string]*workspaceQueryState
+	workspaceScans     *workspaceScanStore
+	workspaceEvents    workspaceEventState
+	surfaceReplay      bool
+	surfaceKeymaps     map[string]surfaceKeymapCache
+	surfaceBuffers     map[string]plugin.SurfaceBuffer
+	surfaceRegions     map[string]plugin.SurfaceRegion
+	surfaceWindows     map[string]uint64
+	surfaceRuntime     *plugin.Runtime
+	pluginDialog       *pluginDialog
+	nativeProjection   *nativeProjection
 
 	editorFile        *editor.File
 	editorSucceeded   bool
@@ -104,6 +130,9 @@ type App struct {
 	actions           map[string]action
 	keymaps           *keymap.Registry
 	*conversationView
+	*conversation
+	shown                         *conversation
+	background                    map[string]*conversation
 	windows                       map[uint64]*conversationView
 	windowTree                    *windowNode
 	windowID, nextWindowID        uint64
@@ -116,20 +145,12 @@ type App struct {
 		Revision string
 	}
 
-	streamStopped bool
-	streamSerial  uint64
-	jobs          *runner.Manager
+	jobs *runner.Manager
 
-	pendingRuns                       map[string]runner.Record
-	generation                        string
-	agentStopped                      bool
-	editing                           bool
-	receiptSession, receiptGeneration string
-
-	pendingTool *contextual.ToolRequest
-	agentReads  int
-	lastPoll    map[string]time.Time
-	pollNext    map[string]int64
+	pendingRuns map[string]runner.Record
+	awaited     map[string]time.Time
+	editing     bool
+	lastKey     time.Time
 
 	inputHistory                   []string
 	inputIndex, inputDraftPosition int
@@ -138,38 +159,24 @@ type App struct {
 	forkIndex                      int
 	helpReturn                     *menu
 	thinkingExpanded               map[string]bool
-	agentSteps                     int
-	pendingAgent                   bool
 	selectedBlock                  editor.Block
-	proposal                       *proposal
-	executing                      bool
-	activeRun                      runner.Record
 	workers                        sync.WaitGroup
 	Config                         config.Config
 	Paths                          config.Paths
 	Store                          store.Store
-	Session                        session.Session
-	Client                         *provider.Client
-	Info                           ollama.Info
 	Instructions                   string
 	Prompt                         *vim.Buffer
 	width, height                  int
 	focus                          string
-	popup                          *menu
 	command                        string
 	completionQuery                string
 	completionIndex                int
 	commandMode, searchMode        bool
 	panes                          [2]*pane
-	busy, compacting               bool
-	partial                        session.Message
-	cancel                         context.CancelFunc
 	events                         chan tea.Msg
 	done                           chan struct{}
 	once                           sync.Once
-	notice                         string
 	frame                          int
-	phase                          string
 	loadCancel                     context.CancelFunc
 	loadSerial                     uint64
 	catalogSerial                  uint64
@@ -177,7 +184,6 @@ type App struct {
 	connected                      bool
 	demo                           bool
 	showThinking                   bool
-	pendingPrompt                  string
 	resumePrompt                   *string
 }
 
@@ -207,18 +213,21 @@ func New(c config.Config, p config.Paths, s session.Session, demo bool, extensio
 		dir = real
 	}
 
-	a := &App{inputIndex: -1, Directory: dir, Config: c, Paths: p, Store: store.Store{Root: p.Data}, Session: s, Client: provider.New(c), Instructions: string(instructions), Prompt: vim.New(), width: 100, height: 30, conversationView: &conversationView{chatCursor: -1, follow: true}, focus: "prompt", events: make(chan tea.Msg, 128), done: make(chan struct{}), demo: demo, notice: "/help commands · " + c.Keys["send"] + " send · " + c.Keys["editor"] + " editor"}
+	a := &App{inputIndex: -1, Directory: dir, Config: c, Paths: p, Store: store.Store{Root: p.Data}, conversation: &conversation{Session: s, Client: provider.New(c), notice: "/help commands · " + c.Keys["send"] + " send · " + c.Keys["editor"] + " editor"}, Instructions: string(instructions), Prompt: vim.New(), width: 100, height: 30, conversationView: &conversationView{chatCursor: -1, follow: true}, focus: "prompt", events: make(chan tea.Msg, 128), done: make(chan struct{}), demo: demo}
 
+	a.shown = a.conversation
 	a.resetPrompt(s.Draft)
 	a.windowID, a.nextWindowID = 1, 1
 	a.windows = map[uint64]*conversationView{1: a.conversationView}
 	a.windowTree = &windowNode{id: 1}
 	a.actions = a.builtinActions()
+	a.pluginManifest.CommandCatalog = plugin.NativeCommandCatalog(PluginActions())
 	if len(extensions) > 0 && extensions[0] != nil {
 		a.plugins = extensions[0]
 		a.pluginManifest = a.plugins.Manifest()
 		a.actions = a.pluginActions(a.pluginManifest)
 	}
+	a.Client = a.providerClient(c)
 	if a.keymaps, err = a.buildKeymaps(c); err != nil {
 		return nil, err
 	}
@@ -237,14 +246,17 @@ func New(c config.Config, p config.Paths, s session.Session, demo bool, extensio
 	}
 
 	a.agentStopped = true
-	a.pendingRuns = map[string]runner.Record{}
-	a.lastPoll = map[string]time.Time{}
-	a.pollNext = map[string]int64{}
+	a.pendingRuns, a.awaited = map[string]runner.Record{}, map[string]time.Time{}
 	a.jobs = runner.NewManager(a.history(), c.Execution.MaxJobs)
 	if !demo {
-		if recovered, e := a.history().Recover(); e != nil {
+		// what was recovered is reported even when another journal could not be.
+		recovered, e := a.history().Recover()
+		switch {
+		case e != nil && len(recovered) > 0:
+			a.notice = "recovered interrupted commands · /history · command recovery: " + e.Error()
+		case e != nil:
 			a.notice = "command recovery: " + e.Error()
-		} else if len(recovered) > 0 {
+		case len(recovered) > 0:
 			a.notice = "recovered interrupted commands · /history"
 		}
 	}
@@ -260,6 +272,15 @@ func New(c config.Config, p config.Paths, s session.Session, demo bool, extensio
 		a.Session.Title = "tls assessment"
 		a.Session.Messages = []session.Message{{Role: "user", Content: "Review the TLS configuration on my isolated lab service. Preserve the hostname and verification steps."}, {Role: "assistant", Content: "Start by inspecting the certificate and negotiated protocol. This checks the service without changing its configuration.\n\n```sh\nopenssl s_client -connect lab.internal:443 \\\n  -servername lab.internal -brief </dev/null\n```\n\nRecord the protocol, cipher suite, issuer, and expiration. A successful handshake alone does not establish that every supported protocol is acceptable.\n\nNext: compare the observed settings with your expected TLS policy."}}
 	}
+	if len(a.pluginManifest.Diagnostics) > 0 {
+		a.notice += " · lua: " + strings.ReplaceAll(clean(strings.Join(a.pluginManifest.Diagnostics, " · ")), "\n", " ")
+	}
+	surfaces, err := preparePluginSurfaces(a.plugins, 1)
+	if err != nil {
+		a.Close()
+		return nil, err
+	}
+	a.installPluginSurfaces(surfaces)
 	return a, nil
 }
 
@@ -268,7 +289,7 @@ func (a *App) Init() tea.Cmd {
 	if a.demo {
 		return a.ticker()
 	}
-	return tea.Batch(a.ticker(), a.probe(), a.callPlugin("", "ready", ""))
+	return tea.Batch(a.ticker(), a.probe(), a.callPlugin("", "ready", ""), a.watchPluginNotices(a.plugins), a.startPluginResources(), a.watchPluginInvocations(a.plugins))
 }
 
 // ticker schedules the next animation and job-update tick.
@@ -279,8 +300,14 @@ func (a *App) ticker() tea.Cmd {
 // Close cancels active work and closes owned shell panes once.
 func (a *App) Close() {
 	a.once.Do(func() {
+		a.cancelOutputRead()
+		a.reconcileWorkspaceQueries(true)
 		if a.pluginLoadCancel != nil {
 			a.pluginLoadCancel()
+		}
+		if a.jobs != nil {
+			// jobs stop before plugins close, so an extension task records that quitting ended it.
+			a.jobs.Close()
 		}
 		if a.plugins != nil {
 			a.plugins.Close()
@@ -288,14 +315,18 @@ func (a *App) Close() {
 		if a.loadCancel != nil {
 			a.loadCancel()
 		}
-		if a.cancel != nil {
-			a.cancel()
+		for _, c := range a.conversations() {
+			if c.cancel != nil {
+				c.cancel()
+			}
+			if c.policyCancel != nil {
+				c.policyCancel()
+			}
+			if c.outputRead != nil {
+				c.outputRead.cancel()
+			}
 		}
 		close(a.done)
-
-		if a.jobs != nil {
-			a.jobs.Close()
-		}
 
 		a.workers.Wait()
 

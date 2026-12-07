@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "packages": [
+    {
+      "name": "shroud",
+      "source": "https://github.com/erdajt/shroud.wraith.git",
+      "commit": "c711f9880bff68db359effc345a02dc478319078",
+      "object_format": "sha1",
+      "artifact": "seeds/shroud-534658e7bab3c08162ece202ff83b1bfac93b08c90a9f3d4e8d11fee8f7b5257.bundle",
+      "sha256": "534658e7bab3c08162ece202ff83b1bfac93b08c90a9f3d4e8d11fee8f7b5257",
+      "size": 714969,
+      "module": "shroud",
+      "api_min": 2,
+      "api_max": 2,
+      "license": "LICENSE"
+    }
+  ]
+}

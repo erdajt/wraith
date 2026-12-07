@@ -3,6 +3,7 @@ package provider
 import (
 	"context"
 	"net/http"
+	"slices"
 	"testing"
 
 	"github.com/erdajt/wraith/internal/config"
@@ -38,5 +39,38 @@ func TestRemoteStartupDoesNotLoadAnOllamaModel(t *testing.T) {
 
 	if calls != 1 {
 		t.Fatalf("startup calls %d", calls)
+	}
+}
+
+func TestClaudePickerListsAliasesAndEffortsWithoutDiscovery(t *testing.T) {
+	c := config.Default()
+	c.Provider = "claude"
+	profile := c.Providers["claude"]
+	profile.Command = []string{"sh"}
+	c.Providers["claude"] = profile
+	client := New(c)
+	client.HTTP.Transport = transport(func(*http.Request) (*http.Response, error) {
+		t.Error("claude catalog used the network")
+		return response(`{}`), nil
+	})
+
+	models, err := client.Models(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, model := range models {
+		names = append(names, model.Name)
+	}
+	if !slices.Equal(names, []string{"default", "fable", "opus", "sonnet"}) {
+		t.Fatalf("models: %v", names)
+	}
+
+	info, err := client.Show(context.Background(), "opus")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(info.Thinking.Values, []any{"low", "medium", "high", "xhigh", "max"}) {
+		t.Fatalf("efforts: %v", info.Thinking.Values)
 	}
 }

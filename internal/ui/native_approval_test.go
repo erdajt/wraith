@@ -29,7 +29,7 @@ func TestNativeRequestRequiresDecisionAndPreservesEvidencePolicy(t *testing.T) {
 				if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 					t.Error(err)
 				}
-				if len(request.Tools) != 2 {
+				if len(request.Tools) != 4 {
 					t.Error("UI omitted model tool capability")
 				}
 				if calls > 1 {
@@ -88,7 +88,7 @@ func TestNativeRequestRequiresDecisionAndPreservesEvidencePolicy(t *testing.T) {
 			if err != nil || record.Command != command || record.Status != "completed" || !record.Background || record.OutputHidden != (decision == "run-hidden") {
 				t.Fatalf("approval policy lost: %+v, %v", record, err)
 			}
-			candidate, _ := a.pendingEvidence()
+			candidate, _, _ := a.pendingEvidence()
 			a.Session = candidate
 			a.Prompt.Set("")
 			a.startChat()

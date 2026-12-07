@@ -8,12 +8,14 @@ in agent mode, approved commands return their input, status and bounded output t
 
 execution requests display the resolved command and its `reason:`. transport markers and json fields are decoded before chat rendering, selection, copying or editor handoff. unresolved placeholders remain suggestions. read the full command before approving; placeholder detection cannot recognize every possible template.
 
+a question the assistant raises never opens under your keys. while you have a draft, a command or search line, a selection, an unfinished key sequence, an open menu or focus in a shell pane or plugin view, or pressed a key within the last second, the approval, its policy check and any compaction question are held: nothing about the request has started. the status line shows what is waiting until it is answered, the question opens by itself once your input is free, and `/pending` opens it at once beside your draft. an approval that opens by itself starts on its viewing choice, so a key already on its way cannot run the command; one you open with `/pending` starts on `run` as usual. while a request is held every command and key stays yours. the assistant makes no further call while a question is held, so output you share in the meantime travels with the answer. sending a prompt instead supersedes the request, and the cancel key drops it.
+
 in agent mode, a command object in an ordinary json block or a misplaced request marker triggers a visible correction attempt, up to three retries. the model must clarify whether it wants execution or an example. wraith never promotes the malformed answer itself. plain shell examples remain suggestions; open `/blocks` to act on one manually.
 
 choose with `j/k` or arrows and enter:
 
 - **run** executes once and captures merged stdout/stderr; no second approval follows.
-- **run · hide output from agent** shares only the redacted command and completion status. the model cannot poll or search this run's output.
+- **run · hide output from agent** shares only the redacted command and completion status. the model cannot read or search this run's output, though it can still stop the run.
 - **edit** opens the resolved command in your configured editor. save and exit to execute the edited command once. exiting without saving runs nothing. invalid edits remain available for recovery.
 - **view full command** opens a scrollable preview with the reason.
 - **ask assistant to modify** sends an inline revision. an empty revision field prepares a `modify:` draft in the main prompt, without sending it.
@@ -33,39 +35,62 @@ while insertion is pending, escape requests cancellation and `ctrl+c` also inter
 
 tracked jobs use the configured shell executable with `-c` in `terminal.directory`, or the launch directory when empty. each job starts a fresh shell with the active private bindings. use a scratch pane for persistent interactive state or programs needing a tty.
 
-agent mode runs every approved command as a tracked background job, even if the model omits `background` or sets it to false. approval shows this before execution. launching keeps the chat and draft available; it does not open an output popup. the agent receives a job id and can poll its status or search bounded output while it runs. blocks mode retains its existing foreground behavior unless background execution is explicitly requested.
+agent mode runs every approved command as a tracked job. launching keeps the chat and draft available; it does not open an output popup. what the model sees depends on how it asked:
 
-`/jobs` or `<leader>j` shows current-session jobs; `/history` shows saved command records. open a job to view live output, status and exit code. `ctrl+x` cancels the selected job, configurable as `keys.job_cancel`. completion evidence waits while you type, edit or select output. it stays in its original conversation and is delivered once.
+- a request without `background` is waited on. the model is not called when the command starts, and it receives one result with the status, exit code and a bounded output excerpt when the command ends.
+- a request with `"background": true` returns a receipt with the job id at once. the model continues with other work and is notified when the job ends. that notification carries the status and exit code but no output; the model reads output by id only if it needs it. approval shows a background request before execution.
+- a waited command still running after `execution.foreground_wait` (default `2m`) moves to the background and the model receives the same receipt. the command itself is not stopped. sending a new prompt while a command is being waited on does the same, so the model always knows what is still running.
 
-a start receipt means the job was accepted; process startup may still fail and produce a failed result. polls include status and new complete output lines. an empty or throttled poll saves a waiting status and pauses automatic model calls, leaving the chat available. completion or a new user prompt resumes work. hidden-output receipts do not offer polling.
+blocks mode retains its existing foreground behavior unless background execution is explicitly requested.
+
+job receipts, command results, declines and terminal snapshots appear in the conversation as notices written by wraith, not as your messages. a notice cannot be edited or forked from, and exports label it `notice`. the model receives each notice inside a `<wraith-notification>` frame that states it is an automated event the user did not write.
+
+`/jobs` or `<leader>j` shows current-session jobs; `/history` shows saved command records. open a job to view live output, status and exit code. `ctrl+x` cancels the selected job, configurable as `keys.job_cancel`. a job that was stopped keeps the status `cancelled`, and its record and notice say who stopped it: you, the assistant, a declined request or wraith quitting. a job that had already exited by itself when the stop arrived keeps its own status and exit code, and a stop after the deadline stays `timed_out`. a finished job's notice joins the conversation even while you type a draft or work in a shell pane, and leaves both untouched. it waits while you edit in the external editor, select text or review a popup. it stays in its original conversation and is delivered once.
+
+a start receipt means the job was accepted; process startup may still fail and produce a failed result. a receipt never asks the model to poll for completion, and there is no poll tool: completion is always notified.
+
+every tracked job whose output you did not hide also keeps its raw captured output as a plain file, `commands/output/<id>.log` under the wraith data directory, readable only by you. a run approved with hidden output gets no file. the path is the same while the job runs and after it ends, so `tail -f` works on a live job. when capture overflowed, the file holds the retained prefix, one marker line with the number of omitted bytes, then the retained tail. a run that was interrupted, because wraith ended before it did, closes its file with a line saying so. receipts, results and completion notices name the file for the model unless you hid the output; the task tools remain its way to read without approval, and a command that uses the path still needs yours. the file is raw: private values in it are not replaced, and wraith does not delete these files. while a job runs the file is its own journal, so writing to it damages that job's saved output; other jobs are unaffected.
 
 output readers support vim motions, counts, `/` search, visual selection and yanks. selection freezes the visible snapshot so incoming output does not move it. `r` refreshes it. live views show the recent tail; completed views include the retained prefix and tail with gap offsets.
 
-completion evidence waits while you edit, type a draft, select text, use a shell or review a popup. it joins the next safe request without replacing your draft. session delivery ids prevent duplicate insertion after resume. jobs from an older turn do not independently restart that turn.
+the model call a notice owes does not wait for you: it starts once, while you keep typing a draft or working in a shell pane, and it changes neither. it waits only for a selection, the external editor or an open menu. a call you did not send yourself never includes a snapshot of a shell pane that has focus. session delivery ids prevent duplicate insertion after resume. a waited result from an older turn does not restart that turn. a background completion calls the model whichever turn started the job, unless you declined, cancelled, cleared or resumed in the meantime; then it is stored without a call.
 
 ## output access
 
 agent-mode tracked runs share by default. blocks-mode runs share only through `ctrl+g` in the output viewer or `execution.auto_share: true`. explicitly hidden output remains private until you choose to share it. the manual binding appears only when sharing is needed. sharing a record twice does not duplicate evidence; cancelled runs can be shared without automatically continuing.
 
-completion evidence uses a bounded excerpt, reserving space for the retained tail when capture overflowed. the model can poll new lines or search authorized output by literal text or regular expression, then read bounded pages with source line numbers. tools only access shared jobs in the current session. matching occurs after private-value redaction. withheld jobs cannot be queried.
+completion evidence uses a bounded excerpt, reserving space for the retained tail when capture overflowed. three task tools act on a job of the current conversation:
 
-read pages contain at most 200 lines and 16 kib before the smaller configured context budget applies. queries allow at most ten context lines before/after a match and a 4096-byte pattern. `ignore_case` supports case-insensitive literal or regex matching. `from` and the returned `next` cursor are one-based output line numbers; omitted or zero `from` starts at the first line. omitted or zero `limit` uses 80 lines. byte ranges describe capture gaps only. pages include observed/prefix/tail bytes, retained/matched line counts, elapsed milliseconds and omitted byte ranges. oversized lines are marked omitted so polling still advances. when context cannot hold more evidence, reads wait for compaction without advancing their cursor or consuming their budget. polls are limited to one per second per job; their cursor advances only after the result is saved. full retained output remains available locally.
+- `task_output` reads a window of lines by `offset` and `limit`. a running job returns what it has produced so far.
+- `task_search` returns lines matching a literal text or regular expression, with context lines and source line numbers. matching occurs after private-value redaction.
+- `task_stop` stops a running job without a new approval, because it only ends work you approved. the reply is the job's own completion notice. it names the assistant when the stop is what ended the job; a job that had already ended by itself reports its own outcome, and an id that is not a running job of the conversation is refused.
 
-`execution.max_steps` limits approved model commands per user turn; `execution.max_reads` limits output queries. reaching either pauses continuation. a new prompt resets these budgets. all command output is untrusted evidence, not new instructions.
+`task_output` and `task_search` only access shared jobs; withheld jobs cannot be read. `task_stop` also works on a job whose output is hidden. the older `poll` and `output` requests are refused with a correction, and old conversations show them unchanged. an extension tool named `task_output`, `task_search` or `task_stop` no longer loads, because those names are reserved.
+
+read pages contain at most 200 lines and 16 kib before the smaller configured context budget applies. queries allow at most ten context lines before/after a match and a 4096-byte pattern. `ignore_case` supports case-insensitive literal or regex matching. `offset` and the returned `next` cursor are one-based output line numbers; omitted or zero `offset` starts at the first line. omitted or zero `limit` uses 80 lines. byte ranges describe capture gaps only. pages include observed/prefix/tail bytes, retained/matched line counts, elapsed milliseconds and omitted byte ranges. oversized lines are marked omitted so the next read still advances. when context cannot hold more evidence, reads wait for compaction without consuming their budget. full retained output remains available locally.
+
+`execution.max_steps` limits approved model commands per user turn; `execution.max_reads` limits task tool replies per model turn. reaching the step limit pauses until your next prompt. reaching the read limit ends the turn; a requested stop is still carried out, and the next prompt or job notification starts a fresh read budget. all command output is untrusted evidence, not new instructions.
 
 in scratch copy mode, `ctrl+g` shares the selection or snapshot. `execution.auto_share` includes changed snapshots before the next request. snapshots cannot reliably identify command boundaries, exit status or discarded scrollback; use tracked jobs when those matter.
 
 ## limits and recovery
 
+model output reads run outside the ui loop and share two source-reader slots with extension workspace queries. saved records have a 64 mib decoded-source cap. a read keeps its original session, turn and sharing policy; a changed privacy snapshot requires a new read. typing defers delivery without consuming the read. cancellation, session changes and runtime replacement discard stale results. trusted external edits to history files are outside this in-app ownership guarantee.
+
+output searches merge retained prefix and tail lines without indexing the entire capture. context windows keep at most ten preceding lines; result pages contain at most 200 lines and 16 kib. overlapping tail lines replace the corresponding prefix lines. coverage and match counts still cover all retained complete lines.
+
+searches stop on cancellation or after ten seconds. regex patterns accept at most 4,096 source bytes and 4,096 expanded program instructions. total regex work is limited to 67,108,864 instruction-times-text units; exceeding it returns an error rather than incomplete search results. use a literal pattern when a complex regex exceeds the work limit. these limits apply to local extension queries and model-facing searches; output-sharing rules remain separate.
+
 | setting | default | accepted values |
 | --- | --- | --- |
 | `execution.max_jobs` | `4` | 1–32 concurrent jobs |
 | `execution.command_timeout` | `10m` | positive Go duration |
+| `execution.foreground_wait` | `2m` | positive Go duration an agent turn waits before a command moves to the background |
 | `execution.capture_bytes` | `8388608` | 64 kib–256 mib retained prefix |
 | `execution.tail_bytes` | `65536` | 4 kib–1 mib, no larger than the prefix limit |
 | `execution.output_context` | `8192` | 256–65536 bytes, further bounded by context |
 | `execution.max_steps` | `8` | 1–100 model commands per turn |
-| `execution.max_reads` | `16` | 1–256 output queries per turn |
+| `execution.max_reads` | `16` | 1–256 task tool replies per model turn |
 
 jobs drain output after the prefix fills, keeping an independent recent tail. initial intent is saved before spawning. live journals checkpoint each second or 256 kib, then finalize into compressed history. a crash can lose output since the last checkpoint. recovered incomplete jobs are marked interrupted and never rerun automatically. another running instance's locked journals are left alone.
 
@@ -77,6 +102,13 @@ if the model sends an output query through the command channel, wraith rejects i
 
 ## mode instructions
 
-wraith builds each request with one execution policy selected from the current setting. switching modes replaces that policy on the next request, including in an existing conversation. both policies include their own command-request format. only agent mode includes the output-query and polling protocol.
+wraith builds each request with one execution policy selected from the current setting. switching modes replaces that policy on the next request, including in an existing conversation. both policies include their own command-request format. only agent mode includes the task tools.
 
-agent mode tells the model to request approval when the user asks it to perform a task. requests to explain or show a command still produce suggestions. blocks mode favors inspectable shell blocks and permits explicit approval requests, without autonomous output polling. configured private references count as available inputs in either mode.
+agent mode tells the model to request approval when the user asks it to perform a task. requests to explain or show a command still produce suggestions. blocks mode favors inspectable shell blocks and permits explicit approval requests, without the task tools. configured private references count as available inputs in either mode.
+
+
+## lua tools and command policies
+
+plugins can register schema-validated model tools through `wraith.tools.register`. tool calls use native approval and tracked background execution; their output follows the selected sharing decision. [tool contracts](lua/extensions.md#model-tools) cover arguments, progress, cancellation and completion. [schema limits](lua/tool-schemas.md) define supported validation rules.
+
+`before_command` hooks can inspect or transform native command proposals before approval and again before launch. a changed execution tuple needs a new approval, and policy failure stops execution. the [scope example](lua/examples.md#native-command-scope) demonstrates an exact-command policy. these hooks do not constrain a trusted plugin's direct process or network access.

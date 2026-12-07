@@ -4,7 +4,7 @@
 
 **the app cannot connect.** run `wraith doctor` and check the active profile in `config.yaml`. a failed plain-http loopback ollama connection can start the local server; remote endpoints and other connection errors do not. locally started server logs are in `~/.cache/wraith/ollama.log`.
 
-**the model is missing.** `/models` lists installed ollama models or the active provider's catalog. wraith does not download weights. pull an ollama model separately or configure the api/cli model ids your account can use. `/model exact-id` bypasses the picker, not provider access checks.
+**the model is missing.** `/model` lists installed ollama models or the active provider's catalog. wraith does not download weights. pull an ollama model separately or configure the api/cli model ids your account can use. `/model exact-id` bypasses the picker, not provider access checks.
 
 **codex models are stale.** discovery uses the native cache, then a bounded app-server catalog request when needed. refresh the installed cli's catalog or configure `providers.codex.models`. a configured list replaces discovery. a custom wrapper needs the expected native protocol for automatic discovery.
 
@@ -38,9 +38,9 @@
 
 **the chat stays available during a command.** this is the default in agent mode. `/jobs` opens current-session jobs and `/history` opens saved output. the agent receives a start receipt and bounded completion evidence. background jobs still end when wraith exits.
 
-**the agent cannot inspect a job.** output tools are restricted to shared jobs in the current conversation. explicit hide-output approval denies reads. use `ctrl+g` in that output reader to share it. blocks-mode and scratch sharing is otherwise off unless `execution.auto_share` is enabled.
+**the agent cannot inspect a job.** `task_output` and `task_search` are restricted to shared jobs in the current conversation. explicit hide-output approval denies reads. use `ctrl+g` in that output reader to share it. blocks-mode and scratch sharing is otherwise off unless `execution.auto_share` is enabled.
 
-**the agent paused after polling.** an empty or throttled poll yields until completion or a new prompt. read and command budgets also stop automatic continuation. completion delivery waits while you type, select, edit, use a shell or review a popup, so it does not replace your draft.
+**the agent stopped in the middle of a task.** reaching `execution.max_reads` ends the current turn; the agent continues when a background job finishes or you send a prompt. reaching `execution.max_steps` pauses until your next prompt. a job notice is stored and the assistant is called while you type; your draft is never replaced. if the status line says a command approval or compaction question is waiting, the assistant is paused on it: it opens when your input is free, or run `/pending`.
 
 **the command needs a password or full-screen interface.** tracked commands are fresh noninteractive shell jobs. use a scratch terminal for programs that require a tty. pane `cd` and shell variables do not change tracked jobs; configure `terminal.directory` and `/env` when appropriate.
 

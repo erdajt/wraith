@@ -12,6 +12,10 @@ func (a *App) drawConversations(rows []string, p palette) {
 	for _, place := range places {
 		view := a.windows[place.id]
 		focused := place.id == a.windowID && a.focus == "chat"
+		if view.surface != nil {
+			a.overlay(rows, a.surfaceFrame(view.surface, place.width, place.height, p, focused), place.x, place.y)
+			continue
+		}
 		lines := a.windowTranscript(view, max(10, place.width-5), focused)
 		start := view.viewportStart(place.height)
 		frame := make([]string, place.height)
@@ -32,6 +36,13 @@ func (a *App) drawConversations(rows []string, p palette) {
 		}
 		if len(a.Session.Messages) == 0 && !a.busy {
 			welcome := a.welcome(place.width, place.height, p)
+			if region, ok := a.surfaceRegion("welcome"); ok {
+				width := place.width
+				if region.Width > 0 {
+					width = min(width, region.Width)
+				}
+				welcome = regionLines(region, width, min(place.height, len(region.Lines)), p)
+			}
 			y := max(0, (place.height-len(welcome))/2)
 			for _, line := range welcome {
 				if y >= len(frame) {

@@ -8,7 +8,6 @@ import (
 	"github.com/erdajt/wraith/internal/config"
 	"github.com/erdajt/wraith/internal/editor"
 	"github.com/erdajt/wraith/internal/fsutil"
-	"github.com/erdajt/wraith/internal/provider"
 	"github.com/erdajt/wraith/internal/terminal"
 )
 
@@ -84,7 +83,7 @@ func (a *App) edit(kind, language, text string, index int) tea.Cmd {
 			return nil
 		}
 		text = a.messageAt(index)
-	case "block", "run", "staged":
+	case "block", "run", "staged", "extension-tool":
 		ext = editor.Extension(language)
 		if kind == "block" || kind == "staged" {
 			if err := a.refreshVariables(); err != nil {
@@ -136,6 +135,10 @@ func (a *App) editResponse() tea.Cmd {
 		}
 	}
 
+	if i >= 0 && a.Session.Messages[i].Notice() {
+		a.notice = "notices are written by wraith and cannot be edited"
+		return nil
+	}
 	if i >= 0 && a.Session.Messages[i].Role == "user" {
 		return a.confirmFork(i)
 	}
@@ -183,7 +186,10 @@ func (a *App) finishEdit(m editedMsg) tea.Cmd {
 		a.Prompt.Set(text)
 		a.focus = "prompt"
 		applied = true
-		a.notice = "prompt updated · " + a.Config.Keys["send"] + " sends"
+		a.notice = "prompt updated"
+		if strings.TrimSpace(text) != "" {
+			a.notice += " · " + a.Config.Keys["send"] + " sends"
+		}
 	case "instructions":
 		if len(text) > 64<<10 {
 			a.notice = "persistent instructions exceed 64 kib"
@@ -223,7 +229,7 @@ func (a *App) finishEdit(m editedMsg) tea.Cmd {
 		c = effective
 		a.configEditBase = nil
 		a.Config, a.keymaps, a.keyPending = c, registry, nil
-		a.Client = provider.New(c)
+		a.Client = a.providerClient(c)
 		a.Session.Model = c.Model
 		a.Session.Provider = c.Provider
 		a.resizePanes()
@@ -268,6 +274,19 @@ func (a *App) finishEdit(m editedMsg) tea.Cmd {
 		applied = true
 		a.Session = candidate
 		a.notice = "response edited · original archived"
+	case "extension-tool":
+		if a.proposal == nil || a.proposal.Extension == nil {
+			a.notice = "tool approval expired"
+			return nil
+		}
+		arguments, err := resolveToolArguments([]byte(text), a.proposal.Variables, a.proposal.Extension.Schema)
+		if err != nil {
+			a.notice = "edited tool arguments: " + err.Error()
+			return nil
+		}
+		a.proposal.Extension.Arguments = arguments
+		applied = true
+		return a.runExtension(*a.proposal)
 	case "run":
 		if a.proposal == nil {
 			a.notice = "command approval expired"
@@ -284,6 +303,7 @@ func (a *App) finishEdit(m editedMsg) tea.Cmd {
 		}
 		a.proposal.Command, a.proposal.Resolved, a.proposal.Text = text, command, text
 		a.proposal.Source += "-edited"
+		a.proposal.policyEdited = true
 		applied = true
 		return a.runApproved()
 	case "block", "staged":

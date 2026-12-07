@@ -155,6 +155,7 @@ func TestExecutionLimitsValidateAndSurvivePartialConfig(t *testing.T) {
 		`{"execution":{"max_jobs":0}}`, `{"execution":{"max_jobs":33}}`,
 		`{"execution":{"max_reads":0}}`, `{"execution":{"max_reads":257}}`,
 		`{"execution":{"command_timeout":"0s"}}`, `{"execution":{"command_timeout":"never"}}`,
+		`{"execution":{"foreground_wait":"0s"}}`, `{"execution":{"foreground_wait":"soon"}}`, `{"execution":{"foreground_wait":""}}`,
 	} {
 		t.Run(input, func(t *testing.T) {
 			path := filepath.Join(t.TempDir(), "config.json")
@@ -174,7 +175,7 @@ func TestExecutionLimitsValidateAndSurvivePartialConfig(t *testing.T) {
 	}
 
 	c, err := Load(path)
-	if err != nil || c.Execution.MaxJobs != 4 || c.Execution.MaxReads != 16 || c.Execution.CommandTimeout != "10m" {
+	if err != nil || c.Execution.MaxJobs != 4 || c.Execution.MaxReads != 16 || c.Execution.CommandTimeout != "10m" || c.Execution.ForegroundWait != "2m" {
 		t.Fatalf("old config lost defaults: %+v %v", c.Execution, err)
 	}
 }

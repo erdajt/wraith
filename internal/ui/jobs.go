@@ -65,7 +65,7 @@ func (a *App) openJobs() tea.Cmd {
 
 // cancelJob requests job cancellation and reports whether the command was still active.
 func (a *App) cancelJob(id string) {
-	if a.jobs.Cancel(id) {
+	if a.jobs.Stop(id, "user") {
 		a.notice = "cancelling command · output remains in history"
 	} else {
 		a.notice = "command has already stopped"

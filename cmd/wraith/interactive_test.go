@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -19,12 +20,17 @@ func TestTUIHelperProcess(t *testing.T) {
 		t.Skip("subprocess entry point")
 	}
 
-	err := run([]string{"--config-dir", root + "/config", "--data-dir", root + "/data", "--cache-dir", root + "/cache"}, os.Stdout)
+	args := []string{"--config-dir", root + "/config", "--data-dir", root + "/data", "--cache-dir", root + "/cache"}
+	if index := slices.Index(os.Args, "--"); index >= 0 {
+		args = append(args, os.Args[index+1:]...)
+	}
+	err := run(args, os.Stdout)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
 
+	fmt.Fprintln(os.Stdout, "wraith-test-complete")
 	os.Exit(0)
 }
 
@@ -134,13 +140,15 @@ wraith.keymap.set("prompt.insert", "jk", {keys="<Esc>"})
 	send("draft with spacesjk")
 	waitFor("NORMAL")
 	send("\x05")
-	waitFor("draft with spaces edited")
+	waitFor("connection refused")
+	send("kept draft")
+	waitFor("kept draft")
 	send("\x1be")
 	waitFor("scratch shell")
 	send("WRAITH_TEST_STATE=yes; printf '\\n%s:%s\\n' retained \"$WRAITH_TEST_STATE\"\r")
 	waitFor("retained:yes")
 	send("\x1be")
-	waitFor("draft with spaces edited")
+	waitFor("kept draft")
 	send("\x1be")
 	waitFor("scratch shell")
 	send("printf '\\n%s:%s\\n' survived \"$WRAITH_TEST_STATE\"\r")
@@ -152,7 +160,7 @@ wraith.keymap.set("prompt.insert", "jk", {keys="<Esc>"})
 	send("\x11")
 	waitFor("unsent draft")
 	send("\x1bs")
-	waitFor("draft with spaces edited")
+	waitFor("kept draft")
 	send("\x1b")
 	waitFor("NORMAL")
 	send(":qa!\r")

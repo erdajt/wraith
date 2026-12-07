@@ -10,7 +10,7 @@ import (
 func TestActionRedactionPreservesKeysAndKnownIds(t *testing.T) {
 	snapshot := variables.NewSnapshot([]variables.Entry{{Name: "TOKEN", Value: "ab"}, {Name: "FIELD", Value: "command"}}, nil)
 	id := strings.Repeat("ab", 12)
-	content := "check ab\n```wraith-tool\n{\"tool\":\"output\",\"id\":\"" + id + "\",\"pattern\":\"ab\"}\n```"
+	content := "check ab\n```wraith-tool\n{\"tool\":\"task_search\",\"id\":\"" + id + "\",\"pattern\":\"ab\"}\n```"
 	redacted := RedactActions(content, snapshot.Redact, map[string]bool{id: true})
 	request, err := RequestedTool(redacted)
 	if err != nil || request == nil || request.ID != id || request.Pattern != "wraith::TOKEN" || !strings.HasPrefix(redacted, "check wraith::TOKEN") {

@@ -3,22 +3,45 @@ package plugin
 import (
 	"regexp"
 	"slices"
-	"strings"
 
 	"github.com/erdajt/wraith/internal/keymap"
 	lua "github.com/yuin/gopher-lua"
 )
 
+var customEventName = regexp.MustCompile(`^[a-z][a-z0-9_-]*(\.[a-z][a-z0-9_-]*)+$`)
+
 var commandName = regexp.MustCompile(`^[a-z][a-z0-9-]*(\.[a-z0-9-]+)*!?$`)
 
-// installRegistration exposes setup-only bindings, commands and event subscriptions.
+// installRegistration exposes live bindings, commands and event subscriptions.
 func (e *engine) installRegistration(api *lua.LTable) {
 	L := e.L
 	api.RawSetString("keymap", L.SetFuncs(L.NewTable(), map[string]lua.LGFunction{
+		"replay": e.replayKeys,
+		"parse": func(L *lua.LState) int {
+			keys, err := keymap.Parse(L.CheckString(1))
+			if err != nil {
+				L.RaiseError("keymap.parse: %v", err)
+			}
+			result := L.NewTable()
+			for _, key := range keys {
+				result.Append(lua.LString(key))
+			}
+			L.Push(result)
+			return 1
+		},
+		"validate": func(L *lua.LState) int {
+			binding := keymap.Binding{Mode: L.CheckString(1), Keys: L.CheckString(2), Action: "validate"}
+			if _, err := keymap.New([]keymap.Binding{binding}); err != nil {
+				L.RaiseError("keymap.validate: %v", err)
+			}
+			L.Push(lua.LTrue)
+			return 1
+		},
 		"set": func(L *lua.LState) int {
 			e.registration(L)
 			mode, keys := L.CheckString(1), L.CheckString(2)
 			binding := keymap.Binding{Mode: mode, Keys: keys, Description: L.OptString(4, "lua mapping")}
+			var callback *lua.LFunction
 			switch target := L.Get(3).(type) {
 			case lua.LString:
 				binding.Action = string(target)
@@ -30,92 +53,191 @@ func (e *engine) installRegistration(api *lua.LTable) {
 					}
 					binding.Input = string(input)
 				})
+			case *lua.LFunction:
+				callback, binding.Action = target, "lua.callback.pending"
 			default:
-				binding.Action = e.callback(L, target)
+				L.RaiseError("keymap.set requires an action, native keys or callback")
 			}
 			if _, err := keymap.New([]keymap.Binding{binding}); err != nil {
 				L.RaiseError("keymap.set: %v", err)
 			}
-			if len(e.manifest.Config.Keymaps) >= 512 {
+			id, _ := bindingIdentity(binding)
+			if len(e.bindingLayers[id]) == 0 && len(e.manifest.Config.Keymaps) >= 512 {
 				L.RaiseError("keymap limit reached")
 			}
-			e.manifest.Config.Keymaps = append(e.manifest.Config.Keymaps, binding)
-			e.manifest.Overridden = append(e.manifest.Overridden, "keymaps")
+			if callback != nil {
+				binding.Action = e.callback(L, callback)
+			}
+			e.setOwnedBinding(id, binding)
+			if !slices.Contains(e.manifest.Overridden, "keymaps") {
+				e.manifest.Overridden = append(e.manifest.Overridden, "keymaps")
+			}
 			return 0
 		},
 		"del": func(L *lua.LState) int {
 			e.registration(L)
 			mode, text := L.CheckString(1), L.CheckString(2)
-			keys, err := keymap.Parse(text)
+			id, err := bindingIdentity(keymap.Binding{Mode: mode, Keys: text})
 			if err != nil {
 				L.RaiseError("keymap.del: %v", err)
 			}
-			e.manifest.Config.Keymaps = slices.DeleteFunc(e.manifest.Config.Keymaps, func(binding keymap.Binding) bool {
-				other, _ := keymap.Parse(binding.Keys)
-				return mode == binding.Mode && slices.Equal(keys, other)
-			})
-			e.manifest.Overridden = append(e.manifest.Overridden, "keymaps")
+			if layers := e.bindingLayers[id]; len(layers) > 0 {
+				layers = slices.DeleteFunc(layers, func(layer ownedBinding) bool { return layer.owner == e.owner })
+				e.bindingLayers[id] = append(layers, ownedBinding{owner: e.owner, deleted: true})
+				e.refreshOwnedBinding(id)
+			}
+			if !slices.Contains(e.manifest.Overridden, "keymaps") {
+				e.manifest.Overridden = append(e.manifest.Overridden, "keymaps")
+			}
 			return 0
+		},
+		"release": func(L *lua.LState) int {
+			e.registration(L)
+			binding := keymap.Binding{Mode: L.CheckString(1), Keys: L.CheckString(2), Action: "validate"}
+			if _, err := keymap.New([]keymap.Binding{binding}); err != nil {
+				L.RaiseError("keymap.release: %v", err)
+			}
+			id, _ := bindingIdentity(binding)
+			layers := e.bindingLayers[id]
+			remaining := slices.DeleteFunc(layers, func(layer ownedBinding) bool { return layer.owner == e.owner })
+			released := len(remaining) != len(layers)
+			if released {
+				e.bindingLayers[id] = remaining
+				e.refreshOwnedBinding(id)
+				if !slices.Contains(e.manifest.Overridden, "keymaps") {
+					e.manifest.Overridden = append(e.manifest.Overridden, "keymaps")
+				}
+			}
+
+			L.Push(lua.LBool(released))
+			return 1
 		},
 	}))
 	api.RawSetString("commands", L.SetFuncs(L.NewTable(), map[string]lua.LGFunction{
+		"get":    e.getCommand,
+		"run":    e.runCommand,
+		"replay": e.replayCommand,
 		"create": func(L *lua.LState) int {
 			e.registration(L)
 			name := L.CheckString(1)
-			replace, arguments := false, false
+			command := Command{Name: name}
+			replace := false
 			if options := L.OptTable(4, nil); options != nil {
+				if options.Metatable != lua.LNil {
+					L.RaiseError("command options require a plain table")
+				}
 				options.ForEach(func(key, value lua.LValue) {
-					flag, ok := value.(lua.LBool)
-					if !ok || key.String() != "replace" && key.String() != "arguments" {
-						L.RaiseError("command options require boolean replace or arguments")
+					field, named := key.(lua.LString)
+					if !named {
+						L.RaiseError("command options require named fields")
 					}
-					if key.String() == "replace" {
+					if field == "aliases" {
+						aliases, err := decodeCommandAliases(value)
+						if err != nil {
+							L.RaiseError("commands.create: %v", err)
+						}
+						command.Aliases = aliases
+						return
+					}
+
+					flag, boolean := value.(lua.LBool)
+					if !boolean {
+						L.RaiseError("replace, arguments and bang require boolean values")
+					}
+					switch field {
+					case "replace":
 						replace = bool(flag)
-					} else {
-						arguments = bool(flag)
+					case "arguments":
+						command.NeedsArgument = bool(flag)
+					case "bang":
+						command.Bang = bool(flag)
+					default:
+						L.RaiseError("command options require replace, arguments, bang or aliases")
 					}
 				})
 			}
-			existing := slices.ContainsFunc(e.manifest.Commands, func(command Command) bool { return command.Name == name })
-			parent, _, dotted := strings.Cut(name, ".")
-			reservedParent := dotted && e.builtins["command."+parent] && !slices.ContainsFunc(e.manifest.Commands, func(command Command) bool { return command.Name == parent })
-			if reservedParent && !(replace && e.builtins["command."+name]) || !commandName.MatchString(name) || len(name) > 80 || e.actions["command."+name] && !replace || !existing && len(e.manifest.Commands) >= 128 {
-				L.RaiseError("invalid, reserved or duplicate command: %s", name)
+			if err := e.validateCommandRegistration(command, replace); err != nil {
+				L.RaiseError("commands.create: %v", err)
 			}
-			callback := e.callback(L, L.Get(2))
-			e.manifest.Commands = slices.DeleteFunc(e.manifest.Commands, func(command Command) bool { return command.Name == name })
-			e.actions["command."+name] = true
-			e.manifest.Commands = append(e.manifest.Commands, Command{Name: name, Description: L.OptString(3, "lua command"), Callback: callback, NeedsArgument: arguments})
+
+			command.Description = L.OptString(3, "lua command")
+			function := L.CheckFunction(2)
+			e.registerCommand(L, command, function, nil)
 			return 0
 		},
 		"delete": func(L *lua.LState) int {
 			e.registration(L)
 			name := L.CheckString(1)
-			for i, command := range e.manifest.Commands {
-				if command.Name == name {
-					e.manifest.Commands = slices.Delete(e.manifest.Commands, i, i+1)
-					if !e.builtins["command."+name] {
-						delete(e.actions, "command."+name)
-					}
-					break
-				}
+			if err := e.validateCanonicalCommand(name); err != nil {
+				L.RaiseError("commands.delete: %v", err)
+			}
+			if layers := e.commandLayers[name]; len(layers) > 0 {
+				layers = slices.DeleteFunc(layers, func(layer ownedCommand) bool { return layer.owner == e.owner })
+				e.commandLayers[name] = append(layers, ownedCommand{owner: e.owner, deleted: true})
+				e.refreshOwnedCommand(name)
 			}
 			return 0
+		},
+		"release": func(L *lua.LState) int {
+			e.registration(L)
+			name := L.CheckString(1)
+			if err := e.validateCanonicalCommand(name); err != nil {
+				L.RaiseError("commands.release: %v", err)
+			}
+			layers := e.commandLayers[name]
+			remaining := slices.DeleteFunc(layers, func(layer ownedCommand) bool { return layer.owner == e.owner })
+			released := len(remaining) != len(layers)
+			if released {
+				e.commandLayers[name] = remaining
+				e.refreshOwnedCommand(name)
+			}
+
+			L.Push(lua.LBool(released))
+			return 1
 		},
 	}))
 	api.RawSetString("events", L.SetFuncs(L.NewTable(), map[string]lua.LGFunction{
 		"on": func(L *lua.LState) int {
 			e.registration(L)
 			name := L.CheckString(1)
-			if !slices.Contains([]string{"ready", "session_changed", "window_changed", "response_finished"}, name) {
+			if !validEventName(name) {
 				L.RaiseError("unknown event: %s", name)
+			}
+			if len(e.events[name]) >= 32 {
+				L.RaiseError("events.on: event listener limit reached")
 			}
 			id := e.callback(L, L.Get(2))
 			e.events[name] = append(e.events[name], id)
 			L.Push(lua.LString(id))
 			return 1
 		},
+		"emit": func(L *lua.LState) int {
+			name := L.CheckString(1)
+			if !customEventName.MatchString(name) || len(name) > 128 {
+				L.RaiseError("events.emit requires a namespaced event")
+			}
+			var match *string
+			if options := L.OptTable(3, nil); options != nil {
+				options.ForEach(func(key, _ lua.LValue) {
+					field, ok := key.(lua.LString)
+					if !ok || field != "match" {
+						L.RaiseError("events.emit: unknown option %s", key)
+					}
+				})
+				match = eventMatch(L, options.RawGetString("match"))
+			}
+
+			value, err := decodeValue(L.Get(2))
+			if err != nil {
+				L.RaiseError("events.emit: %v", err)
+			}
+			e.emit(L, Effect{Name: "event.emit", Argument: name, Data: value, Match: match})
+			return 0
+		},
 		"off": func(L *lua.LState) int {
+			if !e.setup && !e.closing {
+				e.dirty = true
+			}
 			id := L.CheckString(1)
 			for name, ids := range e.events {
 				e.events[name] = slices.DeleteFunc(ids, func(value string) bool { return value == id })
@@ -125,9 +247,10 @@ func (e *engine) installRegistration(api *lua.LTable) {
 	}))
 }
 
-// registration limits structural changes to candidate setup so reload remains atomic.
+// registration stages structural changes for host validation before publication.
 func (e *engine) registration(L *lua.LState) {
-	if !e.setup || e.closing {
-		L.RaiseError("register plugins, commands and keymaps during setup, then reload")
+	if e.closing {
+		L.RaiseError("registrations are disabled during teardown")
 	}
+	e.dirty = !e.setup
 }

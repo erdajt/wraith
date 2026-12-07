@@ -4,14 +4,26 @@ import (
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/erdajt/wraith/internal/vim"
 )
 
-// slashKey handles completion navigation, argument insertion and command selection.
-func (a *App) slashKey(k tea.KeyMsg) (tea.Cmd, bool) {
-	text, active := a.slashDraft()
+// completionKey handles completion navigation, argument insertion and command selection
+// for a slash draft in the prompt and for the colon line.
+func (a *App) completionKey(k tea.KeyMsg) (tea.Cmd, bool) {
+	text, prefix, active := a.commandDraft()
 	if !active {
 		return nil, false
+	}
+	input := commandInputPrompt
+	if a.commandMode {
+		input = commandInputColon
+	}
+	draft := func(text string) {
+		a.completionIndex = 0
+		if a.commandMode {
+			a.command, a.completionQuery = text, text
+			return
+		}
+		a.Prompt.Set(prefix + text)
 	}
 
 	choices, index, visible := a.completions()
@@ -29,25 +41,31 @@ func (a *App) slashKey(k tea.KeyMsg) (tea.Cmd, bool) {
 		a.completionIndex = index
 		return nil, true
 	case "enter", "tab":
+		if a.commandMode && text == "" && index == 0 && k.String() == "enter" {
+			// an empty colon line keeps its plain meaning unless a suggestion was chosen.
+			return nil, false
+		}
 		if visible {
 			if len(choices) == 0 {
+				if k.String() == "enter" {
+					return a.submitCommand(prefix+text, input), true
+				}
 				a.notice = "no matching command · esc returns to normal mode"
 				return nil, true
 			}
 			choice := choices[index]
-			children := len(subcommands[choice.Name]) > 0
-			for _, command := range a.pluginManifest.Commands {
-				children = children || strings.HasPrefix(command.Name, choice.Name+".")
+			children := false
+			for _, command := range a.pluginManifest.CommandCatalog {
+				children = children || strings.HasPrefix(command.Binding.LookupName, choice.Name+".")
 			}
-			_, executable := a.actions["command."+choice.Name]
+			_, _, lookupErr := a.resolvePluginCommand(choice.Name)
+			executable := lookupErr == nil
 			if children && (k.String() == "tab" || !executable) {
-				a.Prompt.Set("/" + choice.Name + ".")
-				a.completionIndex = 0
+				draft(choice.Name + ".")
 				return nil, true
 			}
 			if choice.NeedsArgument || k.String() == "tab" {
-				a.Prompt.Set("/" + choice.Name + " ")
-				a.completionIndex = 0
+				draft(choice.Name + " ")
 				a.notice = choice.Description + " · enter runs the command"
 				return nil, true
 			}
@@ -56,16 +74,7 @@ func (a *App) slashKey(k tea.KeyMsg) (tea.Cmd, bool) {
 			return nil, false
 		}
 
-		name, _, _ := strings.Cut(strings.TrimSpace(text), " ")
-		matches := a.pluginCommands(name)
-		if len(matches) == 0 || matches[0].Name != name {
-			a.notice = "unknown command · edit the command name or press esc"
-			return nil, true
-		}
-		a.Prompt = vim.New()
-		a.completionQuery = ""
-		a.completionIndex = 0
-		return a.runCommand(text), true
+		return a.submitCommand(prefix+text, input), true
 	}
 	return nil, false
 }

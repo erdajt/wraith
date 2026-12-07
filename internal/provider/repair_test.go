@@ -108,7 +108,7 @@ func TestRepairCorrectsOutputQueryChannelOnNextAttempt(t *testing.T) {
 	client := New(config.Default())
 	id := "0123456789abcdef01234567"
 	client.Variables = variables.NewSnapshot([]variables.Entry{{Name: "REFERENCE", Value: "wraith-tool"}, {Name: "TARGET", Value: "private.example"}}, nil)
-	query := `{"tool":"output","id":"` + id + `","pattern":"open","regex":true,"from":1,"limit":40}`
+	query := `{"tool":"task_search","id":"` + id + `","pattern":"open","regex":true,"offset":1,"limit":40}`
 	calls, retries := 0, 0
 	client.HTTP.Transport = transport(func(r *http.Request) (*http.Response, error) {
 		calls++
@@ -138,7 +138,7 @@ func TestRepairCorrectsOutputQueryChannelOnNextAttempt(t *testing.T) {
 		}
 		return response(string(data)), nil
 	})
-	result, err := client.ChatWithRepair(t.Context(), ollama.Request{RunIDs: map[string]bool{id: true}, Messages: []session.Message{{Role: "user", Content: "inspect private.example"}}}, func(update StreamUpdate) {
+	result, err := client.ChatWithRepair(t.Context(), ollama.Request{ExecutionMode: "agent", RunIDs: map[string]bool{id: true}, Messages: []session.Message{{Role: "user", Content: "inspect private.example"}}}, func(update StreamUpdate) {
 		if update.Retry > 0 {
 			retries++
 
@@ -151,7 +151,7 @@ func TestRepairCorrectsOutputQueryChannelOnNextAttempt(t *testing.T) {
 		t.Fatalf("query did not recover: calls=%d retries=%d err=%v", calls, retries, err)
 	}
 
-	if request, err := contextual.RequestedTool(result.Message.Content); err != nil || request == nil || request.From != 1 {
+	if request, err := contextual.RequestedTool(result.Message.Content); err != nil || request == nil || request.Lines().From != 1 {
 		t.Fatalf("corrected output request lost: %+v, %v", request, err)
 	}
 }

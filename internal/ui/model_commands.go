@@ -14,7 +14,7 @@ import (
 // modelCommand dispatches model, thinking, theme and context commands.
 func (a *App) modelCommand(name, arg string) tea.Cmd {
 	switch name {
-	case "model", "models":
+	case "model":
 		if arg != "" {
 			return a.set("model", arg)
 		}
@@ -86,7 +86,8 @@ func (a *App) modelCommand(name, arg string) tea.Cmd {
 	case "compact":
 		return a.startCompact()
 	case "cancel":
-		a.stopAgent()
+		a.stopAgent("user")
+		a.restoreQueued()
 		if a.cancel != nil {
 			a.cancel()
 		}

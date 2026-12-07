@@ -3,6 +3,7 @@ package ui
 import "github.com/charmbracelet/x/ansi"
 
 type conversationView struct {
+	surface                            *surfaceView
 	chatCursor, chatColumn             int
 	offset, selected                   int
 	follow                             bool
@@ -90,6 +91,10 @@ func (anchor textAnchor) locate(rows []rendered) (int, int, bool) {
 		if d < distance {
 			best, distance = i, d
 		}
+	}
+	if !found && anchor.section == "queued" && len(rows) > 0 {
+		// a queued prompt that was sent joined the end of the conversation.
+		best = len(rows) - 1
 	}
 	column := 0
 	if found {

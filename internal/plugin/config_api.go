@@ -104,6 +104,9 @@ func (e *engine) setConfig(L *lua.LState, path string, value any) {
 	} else {
 		e.emit(L, Effect{Name: "config", Config: &next})
 	}
+	if !slices.Equal(e.manifest.Config.Keymaps, next.Keymaps) {
+		e.syncOwnerBindings(next.Keymaps, e.owner)
+	}
 	e.manifest.Config = next
 }
 
@@ -125,10 +128,22 @@ func mergeValue(current, update any) any {
 
 // emit bounds host operations and prevents setup or teardown from changing the live workspace.
 func (e *engine) emit(L *lua.LState, effect Effect) {
+	e.guardModuleMetadata(L, "host.emit")
+	if e.pureHook {
+		e.hookViolation = fmt.Errorf("host operations are unavailable during pure hooks")
+		L.RaiseError("%v", e.hookViolation)
+	}
 	if e.setup || e.closing {
 		L.RaiseError("runtime operations are disabled during setup and teardown")
 	}
-	if len(e.effects) >= 64 || len(effect.Argument) > 64<<10 {
+	if e.completion != nil && completionForbids(effect.Name, e.actions) {
+		L.RaiseError("command completion cannot run actions or change input")
+	}
+	limit := 64
+	if effect.Name == "schedule.callback" {
+		limit = 128
+	}
+	if e.effectCount(effect.Name) >= limit || len(effect.Argument) > 64<<10 {
 		L.RaiseError("plugin action batch exceeds its limit")
 	}
 	if effect.Name == "input.feed" {
@@ -150,6 +165,8 @@ func (e *engine) emit(L *lua.LState, effect Effect) {
 	if effect.Name == "input.set_mode" && !slices.Contains([]string{"normal", "insert", "visual", "visual-line", "search"}, effect.Argument) {
 		L.RaiseError("invalid input mode: %s", effect.Argument)
 	}
+	effect.Owner, effect.Lease = e.owner, e.surfaceLease()
+	effect.Invocation = e.invocationID
 	e.effects = append(e.effects, effect)
 }
 
@@ -160,11 +177,27 @@ func (e *engine) callback(L *lua.LState, value lua.LValue) string {
 		L.RaiseError("callback must be a function")
 	}
 	if len(e.functions) >= 512 {
+		e.pruneCallbacks()
+	}
+	if len(e.functions) >= 512 {
 		L.RaiseError("plugin callback limit reached")
 	}
 	e.serial++
 	id := fmt.Sprintf("lua.callback.%d", e.serial)
 	e.functions[id] = fn
+	e.callbackOwners[id] = e.owner
 	e.manifest.Callbacks = append(e.manifest.Callbacks, id)
 	return id
+}
+
+// effectCount keeps deferred callbacks from consuming the ordinary host action budget.
+func (e *engine) effectCount(name string) int {
+	scheduled := name == "schedule.callback"
+	count := 0
+	for _, effect := range e.effects {
+		if (effect.Name == "schedule.callback") == scheduled {
+			count++
+		}
+	}
+	return count
 }

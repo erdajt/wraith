@@ -7,7 +7,6 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/erdajt/wraith/internal/config"
 	"github.com/erdajt/wraith/internal/ollama"
-	"github.com/erdajt/wraith/internal/provider"
 )
 
 // set validates and persists a setting before applying runtime effects.
@@ -102,12 +101,12 @@ func (a *App) set(key, value string) tea.Cmd {
 
 	if strings.HasPrefix(key, "providers") {
 		a.notice = "saved provider settings"
-		a.Client = provider.New(c)
+		a.Client = a.providerClient(c)
 		return a.probe()
 	}
 
 	if key == "host" {
-		a.Client = provider.New(c)
+		a.Client = a.providerClient(c)
 		a.connected = false
 		return a.probe()
 	}
@@ -144,7 +143,7 @@ func (a *App) settingMenu(key string) tea.Cmd {
 	}
 
 	if key == "model" {
-		return a.modelCommand("models", "")
+		return a.modelCommand("model", "")
 	}
 
 	if key == "theme" {
@@ -155,7 +154,7 @@ func (a *App) settingMenu(key string) tea.Cmd {
 		return a.runCommand("think")
 	}
 
-	values := map[string][]string{"key_timeout": {"250", "500", "750", "1000", "1500"}, "environment.scope": {"conversation", "directory", "global"}, "execution.capture_bytes": {"1048576", "8388608", "33554432", "67108864"}, "execution.tail_bytes": {"16384", "65536", "262144", "1048576"}, "execution.max_jobs": {"1", "2", "4", "8"}, "execution.max_reads": {"4", "8", "16", "32"}, "execution.command_timeout": {"1m", "5m", "10m", "30m"}, "execution.auto_share": {"false", "true"}, "predict": {"512", "1024", "2048", "4096"}, "compact.mode": {"ask", "auto", "manual"}, "compact.threshold": {"0.7", "0.8", "0.9", "0.95"}, "terminal.background": {"inherit", "theme"}, "appearance.background": {"theme", "inherit"}, "appearance.mouse": {"true", "false"}, "appearance.thinking": {"true", "false"}, "animations": {"true", "false"}, "execution.mode": {"agent", "blocks"}, "execution.max_steps": {"1", "4", "8", "16"}, "execution.output_context": {"1024", "4096", "8192", "16384"}, "auto_start": {"true", "false"}, "threads": {"0", "4", "6", "8"}, "terminal.overlay_width": {"0.4", "0.5", "0.6", "0.7", "0.8", "0.9", "0.95"}, "terminal.overlay_height": {"0.3", "0.4", "0.5", "0.6", "0.7", "0.8", "0.9"}, "terminal.split_width": {"0.25", "0.3", "0.4", "0.5", "0.6", "0.7"}}
+	values := map[string][]string{"key_timeout": {"250", "500", "750", "1000", "1500"}, "environment.scope": {"conversation", "directory", "global"}, "execution.capture_bytes": {"1048576", "8388608", "33554432", "67108864"}, "execution.tail_bytes": {"16384", "65536", "262144", "1048576"}, "execution.max_jobs": {"1", "2", "4", "8"}, "execution.max_reads": {"4", "8", "16", "32"}, "execution.command_timeout": {"1m", "5m", "10m", "30m"}, "execution.foreground_wait": {"30s", "1m", "2m", "5m"}, "execution.auto_share": {"false", "true"}, "predict": {"512", "1024", "2048", "4096"}, "compact.mode": {"ask", "auto", "manual"}, "compact.threshold": {"0.7", "0.8", "0.9", "0.95"}, "terminal.background": {"inherit", "theme"}, "appearance.background": {"theme", "inherit"}, "appearance.mouse": {"true", "false"}, "appearance.thinking": {"true", "false"}, "animations": {"true", "false"}, "execution.mode": {"agent", "blocks"}, "execution.max_steps": {"1", "4", "8", "16"}, "execution.output_context": {"1024", "4096", "8192", "16384"}, "auto_start": {"true", "false"}, "threads": {"0", "4", "6", "8"}, "terminal.overlay_width": {"0.4", "0.5", "0.6", "0.7", "0.8", "0.9", "0.95"}, "terminal.overlay_height": {"0.3", "0.4", "0.5", "0.6", "0.7", "0.8", "0.9"}, "terminal.split_width": {"0.25", "0.3", "0.4", "0.5", "0.6", "0.7"}}
 	if len(values[key]) == 0 {
 		return a.edit("config", "", "", -1)
 	}

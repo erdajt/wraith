@@ -11,7 +11,7 @@ import (
 
 // PluginActions lists host actions available to configuration without executing them.
 func PluginActions() []string {
-	catalog := (&App{}).builtinActions()
+	catalog := (&App{conversation: &conversation{}}).builtinActions()
 	names := make([]string, 0, len(catalog))
 	for name := range catalog {
 		names = append(names, name)
@@ -22,7 +22,10 @@ func PluginActions() []string {
 
 // ValidatePlugin checks a complete candidate against the same registry used by the workspace.
 func ValidatePlugin(m plugin.Manifest) error {
-	a := &App{}
+	if err := m.Config.Validate(); err != nil {
+		return err
+	}
+	a := &App{conversation: &conversation{}}
 	a.actions = a.pluginActions(m)
 	_, err := a.buildKeymaps(m.Config)
 	return err
@@ -34,34 +37,50 @@ func (a *App) pluginActions(m plugin.Manifest) map[string]action {
 	for _, id := range m.Callbacks {
 		actions[id] = action{"lua callback", func(arg string) tea.Cmd { return a.callPlugin(id, "", arg) }}
 	}
-	for _, command := range m.Commands {
-		actions["command."+command.Name] = action{command.Description, func(arg string) tea.Cmd { return a.callPlugin(command.Callback, "", arg) }}
+	for _, command := range m.CommandCatalog {
+		if command.Binding.Kind != "plugin" {
+			continue
+		}
+		actions["command."+command.Binding.LookupName] = action{command.Description, func(arg string) tea.Cmd {
+			return a.callPluginCommand(command, arg, command.Binding.LookupName, "action", false)
+		}}
 	}
 	return actions
 }
 
 // pluginCommands merges user commands while preserving dotted-child completion rules.
 func (a *App) pluginCommands(query string) []commandSpec {
-	matches := matchingCommands(query)
+	choices := map[string]commandSpec{}
 	parent, _, dotted := strings.Cut(query, ".")
-	for _, command := range a.pluginManifest.Commands {
-		name := command.Name
+	for _, entry := range a.pluginManifest.CommandCatalog {
+		token := entry.Binding.LookupName
+		name := token
 		if !dotted {
-			name, _, _ = strings.Cut(name, ".")
-		} else if !strings.HasPrefix(name, parent+".") {
+			name, _, _ = strings.Cut(token, ".")
+		} else if !strings.HasPrefix(token, parent+".") {
 			continue
 		}
-		if strings.HasPrefix(name, query) {
-			index := slices.IndexFunc(matches, func(spec commandSpec) bool { return spec.Name == name })
-			choice := commandSpec{name, command.Description, command.NeedsArgument}
-			if index < 0 {
-				matches = append(matches, choice)
-			} else if name == command.Name {
-				matches[index] = choice
-			}
+		if !strings.HasPrefix(name, query) {
+			continue
+		}
+
+		choice := a.commandPresentation(entry)
+		choice.Name = name
+		if _, exists := choices[name]; !exists || name == token {
+			choices[name] = choice
 		}
 	}
+	if command, bang, err := a.resolvePluginCommand(query); err == nil && bang {
+		choices[query] = commandSpec{query, command.Description, command.NeedsArgument}
+	}
+	matches := make([]commandSpec, 0, len(choices))
+	for _, choice := range choices {
+		matches = append(matches, choice)
+	}
 	slices.SortStableFunc(matches, func(a, b commandSpec) int {
+		if a.Name == b.Name {
+			return 0
+		}
 		if a.Name == query {
 			return -1
 		}
@@ -71,6 +90,25 @@ func (a *App) pluginCommands(query string) []commandSpec {
 		return strings.Compare(a.Name, b.Name)
 	})
 	return matches
+}
+
+// commandPresentation combines accepted identity with native display hints.
+func (a *App) commandPresentation(entry plugin.CommandEntry) commandSpec {
+	name := entry.Binding.LookupName
+	choice := commandSpec{name, entry.Description, entry.NeedsArgument}
+	if entry.Binding.Kind != "native" {
+		return choice
+	}
+
+	for _, hint := range matchingCommands(name) {
+		if hint.Name == name {
+			return hint
+		}
+	}
+	if action, found := a.actions["command."+name]; found {
+		choice.Description = action.description
+	}
+	return choice
 }
 
 // PluginError reports a failed startup candidate while keeping yaml configuration active.

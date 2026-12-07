@@ -28,6 +28,27 @@ type Provider struct {
 	Extra          map[string]any    `json:"extra" yaml:"extra"`
 }
 
+// Catalog returns the models a cli profile offers without discovery.
+// a claude profile that lists only its default gains the aliases the claude cli resolves itself,
+// which also reaches saved configurations that persisted the old one-entry list.
+func (p Provider) Catalog() []string {
+	if len(p.Models) > 1 || len(p.Models) == 1 && p.Models[0] != "default" {
+		return p.Models
+	}
+	if p.Kind == "claude-cli" {
+		return []string{"default", "fable", "opus", "sonnet"}
+	}
+	return []string{"default"}
+}
+
+// Efforts returns the thinking levels a profile offers, defaulting to the levels the claude cli accepts.
+func (p Provider) Efforts() []string {
+	if p.Kind == "claude-cli" && len(p.Thinking) == 0 {
+		return []string{"low", "medium", "high", "xhigh", "max"}
+	}
+	return p.Thinking
+}
+
 // DefaultProviders returns the built-in local, api and cli provider profiles.
 func DefaultProviders() map[string]Provider {
 	return map[string]Provider{
@@ -59,7 +80,7 @@ func (c Config) ValidateProviders() error {
 		if strings.TrimSpace(name) == "" {
 			return fmt.Errorf("provider names cannot be empty")
 		}
-		if !slices.Contains([]string{"ollama", "openai", "anthropic", "codex-cli", "claude-cli"}, p.Kind) {
+		if !slices.Contains([]string{"ollama", "openai", "anthropic", "codex-cli", "claude-cli", "plugin"}, p.Kind) {
 			return fmt.Errorf("provider %s has an unsupported kind", name)
 		}
 
@@ -67,7 +88,7 @@ func (c Config) ValidateProviders() error {
 			if len(p.Command) == 0 || strings.TrimSpace(p.Command[0]) == "" {
 				return fmt.Errorf("provider %s needs a command", name)
 			}
-		} else if p.BaseURL != "" || p.Kind != "ollama" {
+		} else if p.Kind != "plugin" && (p.BaseURL != "" || p.Kind != "ollama") {
 			u, err := url.Parse(p.BaseURL)
 			if err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
 				return fmt.Errorf("provider %s needs an http base_url without credentials or query parameters", name)

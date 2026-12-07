@@ -50,6 +50,9 @@ func (a *App) builtinActions() map[string]action {
 		"window.close_force": {"discard draft and close this view", func(string) tea.Cmd { return a.closeWorkspace(closeRequest{Force: true}) }},
 		"prompt.send":        {"send the draft", func(string) tea.Cmd { return a.submit() }},
 		"editor.open": {"edit the focused message or draft", func(string) tea.Cmd {
+			if view := a.focusedSurfaceView(); view != nil {
+				return a.setInputMode("insert")
+			}
 			if a.focus == "chat" {
 				return a.editResponse()
 			}
@@ -63,7 +66,9 @@ func (a *App) builtinActions() map[string]action {
 			} else {
 				a.Prompt.Pending, a.Prompt.Count, a.Prompt.OperatorCount = "", "", ""
 				a.focus = "chat"
-				a.ensureChatCursor()
+				if a.focusedSurfaceView() == nil {
+					a.ensureChatCursor()
+				}
 			}
 			return nil
 		}},
@@ -97,8 +102,13 @@ func (a *App) builtinActions() map[string]action {
 			return nil
 		}}
 	}
-	for alias, target := range map[string]string{"command.q": "window.close", "command.q!": "window.close_force", "command.qa": "app.quit", "command.qa!": "app.quit_force", "command.wq": "app.save_quit", "command.w!": "prompt.send", "command.h": "command.help", "command.w": "prompt.send"} {
+	for alias, target := range map[string]string{"command.q": "window.close", "command.q!": "window.close_force", "command.qa": "app.quit", "command.qa!": "app.quit_force", "command.wq": "app.save_quit", "command.w!": "prompt.send", "command.w": "prompt.send"} {
 		actions[alias] = actions[target]
+	}
+	for _, name := range []string{"h", "?"} {
+		actions["command."+name] = action{actions["command.help"].description, func(arg string) tea.Cmd {
+			return a.runNativeCommand(name, arg)
+		}}
 	}
 	return actions
 }
@@ -130,6 +140,9 @@ func (a *App) buildKeymaps(c config.Config) (*keymap.Registry, error) {
 		for _, mode := range []string{"prompt.insert", "prompt.normal", "prompt.visual", "prompt.operator", "chat.normal", "chat.visual", "chat.operator"} {
 			bindings = append(bindings, keymap.Binding{Mode: mode, Keys: keymap.Notation(c.Keys[setting]), Action: name})
 		}
+	}
+	for _, mode := range []string{"buffer.insert", "buffer.normal", "buffer.visual", "buffer.operator"} {
+		bindings = append(bindings, keymap.Binding{Mode: mode, Keys: keymap.Notation(c.Keys["focus"]), Action: "focus.next"})
 	}
 	for _, spec := range [][2]string{{"terminal_overlay", "terminal.overlay"}, {"terminal_split", "terminal.side"}, {"quit", "app.quit"}, {"cancel", "operation.cancel"}} {
 		setting, name := spec[0], spec[1]
@@ -183,10 +196,10 @@ func (a *App) actionAllowed(name string) bool {
 	if name == "input.feed" || name == "input.set_mode" {
 		return a.inputAvailable()
 	}
-	if name == "noop" || (name == "app.quit" || name == "app.quit_force" || name == "app.save_quit") || name == "operation.cancel" || name == "notify" || strings.HasPrefix(name, "lua.callback.") {
+	if name == "noop" || (name == "app.quit" || name == "app.quit_force" || name == "app.save_quit") || name == "operation.cancel" || name == "notify" || name == "event.emit" || name == "event.dispatch" || strings.HasPrefix(name, "lua.callback.") {
 		return true
 	}
-	if a.editing || a.popup != nil || a.proposal != nil {
+	if a.editing || a.popup != nil || a.pluginDialog != nil || a.deciding() {
 		a.notice = "finish or cancel the current dialog before " + name
 		return false
 	}

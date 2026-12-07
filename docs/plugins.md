@@ -1,6 +1,8 @@
 # lua configuration and plugins
 
-wraith embeds gopher-lua and exposes API version 1. `init.lua` is real lua 5.1-style code, with functions, loops, tables, closures and local modules. luaJIT and neovim's `vim` module are not included.
+wraith embeds gopher-lua and exposes API version 2. `init.lua` is real lua 5.1-style code, with functions, loops, tables, closures and local modules. luaJIT and neovim's `vim` module are not included.
+
+[service APIs](lua/services.md) cover JSON, filesystem operations, HTTP, timers and managed resource lifetimes. [surface APIs](lua/surfaces.md) cover shared buffers, floating and tiled views, presentation regions and modal dialogs. [workspace APIs](lua/workspace.md) page conversations, jobs and local output. [package manager](lua/packages.md) installs locked git revisions and loads modular local configurations. [editor completion](lua/editor.md) documents the LuaLS definitions. [example packages](lua/examples.md) compose these APIs into task selectors, history, Git views and native command policies.
 
 ## start
 
@@ -13,8 +15,10 @@ configuration loads in this order:
 
 resuming a session restores its provider and model unless the corresponding CLI override is supplied. `$XDG_CONFIG_HOME` and `--config-dir` change the configuration root. demo and snapshot modes do not load plugins.
 
+`wraith.paths.stdpath("data")` and `stdpath("cache")` follow `--data-dir` and `--cache-dir`, including after `/reload`. without overrides they use the XDG locations.
+
 ```lua
-assert(wraith.api_version == 1)
+assert(wraith.api_version == 2)
 
 wraith.config.setup({
   theme = "rose-pine",
@@ -86,9 +90,74 @@ end, "prepare a review prompt")
 
 `keymap.set(mode, sequence, action_or_function_or_keys, description)` registers an override. descriptions are optional. use `/keymaps` to inspect active mappings. [keybindings](keybindings.md#mode-specific-mappings) lists notation and modes. numeric prefixes retain the current normal/visual mappings. pending operators and literal arguments have separate modes.
 
-`keymap.del(mode, sequence)` removes configured overrides for that sequence; built-in defaults become available again. map to `noop` to consume a default key. registration happens during setup. edit the configuration and reload to replace mappings or commands.
+`keymap.parse(sequence)` returns canonical key tokens without registering a binding. `keymap.validate(mode, sequence)` returns true for a valid mode and sequence, otherwise raises an error. validation checks mode and notation, not action availability or host-specific binding conflicts. these APIs let a plugin validate configurable bindings before changing the registry.
 
-`commands.create(name, callback, description)` registers a slash command and a `command.NAME` action. command names use lowercase letters, digits and hyphens, with optional dotted children. built-in names and namespaces are reserved unless an existing command is explicitly replaced with `{replace = true}`. a trailing `!` is accepted. `commands.delete(name)` removes a custom command during setup and restores any builtin it replaced. custom commands appear in slash completion and `/help`. a virtual parent expands to its dotted children when selected.
+`keymap.del(mode, sequence)` hides configured overrides for that sequence; built-in defaults become available again. the deletion belongs to the calling configuration or plugin, so user configuration can disable a mapping installed by a plugin. map to `noop` to consume a default key. mappings and commands can be registered during setup or inside callbacks. runtime registrations are validated and installed before their callback effects run. rejected registrations leave the previous host registry active.
+
+`commands.create(name, callback, description, options)` registers a slash command and a `command.NAME` action. command names use lowercase letters, digits and hyphens, with optional dotted children. built-in names and namespaces are reserved unless an existing command is explicitly replaced with `{replace = true}`. a trailing `!` can be part of the registered name. `commands.delete(name)` hides a custom command and restores any builtin it replaced. command definitions and deletions belong to their configuration or plugin owner. custom commands appear in slash completion and `/help`. a virtual parent expands to its dotted children when selected.
+
+plugin commands receive the raw argument after the command-name separator in `ctx.argument`. internal and trailing whitespace, tabs, multiline text and literal quotes are preserved; arguments are not shell-parsed. native commands keep their existing whitespace trimming. plugin arguments must be valid UTF-8 and at most 8 kib. invalid arguments are rejected before clearing the slash prompt or colon command line. direct `wraith.action("command.NAME", argument)` calls use the same limit, so a command never receives a truncated argument.
+
+options accept `replace`, `arguments` and `bang`, each a boolean defaulting to false, plus an optional `aliases` array. options must be a plain table without a metatable; unknown fields and values of the wrong type reject registration. `arguments = true` makes completion insert a space for the argument; it does not enforce argument counts. `bang = true` lets `/review!` or `:review!` invoke a command registered as `review`. exact names take precedence: a registered `review!` wins, and native `q!` still wins over a bang-enabled `q` override. a literal canonical name ending in `!` cannot also enable bang. unsupported or doubled suffixes leave the draft available for correction. tab completes a bang invocation; enter runs it. direct command actions require an exact registered name and do not resolve optional suffixes.
+
+command callbacks receive `ctx.command` with `name`, `typed_name`, `bang`, `origin` and `source_origin`. `name` is the resolved registration; `typed_name` retains the submitted suffix. `bang` is false for literal names ending in `!`. `origin` identifies `colon`, `slash`, `action` or `replay`; `source_origin` retains the initial `colon`, `slash` or `action` origin. generic callback mappings and event callbacks do not receive command metadata. check `wraith.capabilities.command_metadata` before relying on these fields or the bang option.
+
+dispatch binds the visible definition and its plugin lifetime. replacing or unloading it before the queued callback starts rejects that call instead of invoking another definition. metadata is a detached snapshot, not a permission token. changing workspace input after dispatch can discard returned UI effects; it cannot undo files or processes changed directly by trusted Lua code.
+
+text commands consume their input only after admission. a missing runtime, full callback queue, invalid snapshot or changed native view leaves the command, cursor and editing history available for correction or retry. admission publishes the accepted prompt and conversation mirrors together with the queued callback. a later callback failure reports an error without restoring the submitted command over a newer draft.
+
+slash commands consume the prompt; colon commands consume only the command line. `:q`, `:w` and `:wq` therefore act on the existing draft. accepted text commands enter input history once, before a native handler can switch sessions or quit. environment commands and provider settings stay out of history, including plugin replacements of those commands. direct plugin mappings and `commands.run`/`commands.replay` do not add history.
+
+### command aliases
+
+```lua
+wraith.commands.create("review.note", function(ctx)
+  wraith.prompt.set("review " .. ctx.argument)
+end, "prepare a review prompt", {
+  aliases = { "Review", "Tools.Note" },
+  arguments = true,
+  bang = true,
+})
+```
+
+`/Review`, `:Tools.Note` and `command.Review` select the same callback as `review.note`. aliases are case-sensitive: `Review` does not register `review`. each name starts with an ASCII letter and permits letters, digits, hyphens, dotted children and one trailing `!`, within 80 bytes. provide a plain, dense array of at most eight distinct names. omitted, `nil` or empty aliases register none. replacing your command replaces its alias list too. check `wraith.capabilities.command_aliases` on older hosts.
+
+canonical names remain lowercase. `ctx.command.name` is always canonical; `typed_name` preserves the submitted alias and optional suffix. a literal alias ending in `!` wins over an optional bang and receives `bang = false`. no extra `command.Review!` action is created for optional bang. use `commands.run("Review", {bang = true})` inside a callback instead.
+
+`replace = true` is required to claim an existing alias or native command spelling. a retained canonical name cannot become an alias, and a retained alias cannot become a canonical name, even with replacement. hidden definitions still reserve these identities because unloading their owners can restore them.
+
+`commands.delete` hides the canonical command and its aliases, including lower definitions of that command. `commands.release` removes only the calling owner's definition or deletion; surviving layers can become visible again. a released alias spelling can expose a native command or a claim from a different canonical command. both APIs require the canonical name and reject alias-only names, including aliases retained by hidden definitions.
+
+completion, help and actions expose accepted visible aliases. a proposed registration does not change them until the host accepts it. dispatch checks both the callback identity and the exact alias claim, so stealing an alias cannot redirect a queued call. failed callbacks and rejected publications restore the previous claims. see [plugin lifecycle](#events-and-plugin-lifecycle) and [command limits](#runtime-boundaries).
+
+### inspect, run and replay commands
+
+`commands.get(name)` reads one exact visible canonical name or alias, or returns `nil`. the detached table contains `name`, `kind`, `definition` and `bang`. `name` is canonical even when lookup uses an alias. plugin definitions also contain `description`, `arguments`, `owner`, `lease`, `aliases` and `visible_aliases`; native definitions omit those fields. `aliases` retains declaration order; `visible_aliases` includes only spellings still claimed by this definition. `definition` is a generation-local callback id for plugins and `native:NAME` for native commands. editing the table or its arrays does not change registration. reads work during setup and module metadata resolution; pure hooks cannot access this API.
+
+`commands.run(name, {argument = "", bang = false})` queues an exact command from a runtime callback. options may be omitted or `nil`; other fields, non-boolean bang values and non-string arguments are rejected. it does not parse a command line or resolve optional suffixes. use `commands.run("review", {bang = true})` for an opted-in plugin, or `commands.run("q!")` for a native force command. the destination receives `origin = "action"`. raw plugin arguments retain whitespace and use the [command input limits](#mappings-and-commands); native arguments allow up to 64 kib and native handlers trim surrounding whitespace. programmatic calls do not add user input history.
+
+```lua
+wraith.commands.create("review.start", function(ctx)
+  local definition = wraith.commands.get("review")
+  if definition then
+    wraith.commands.run(definition.name, {argument = ctx.argument})
+  end
+end)
+```
+
+`commands.replay(name, ctx)` queues the current definition of the original command after a loader has replaced it. pass the original command callback context with `argument_truncated = false`; the canonical name must match `ctx.command.name`. replay retains raw arguments, typed name, bang and source origin. its arguments must be valid utf-8 within 8192 bytes, including replay from a released plugin placeholder to a native command. it requires the original target, session and input mode to match at dispatch. child callbacks finish before the caller's remaining effects. recursion uses the ordinary callback depth limit.
+
+when replaying an alias, the replacement must still claim the original typed alias. removing or redirecting that alias rejects replay even if the canonical command survives. pass the canonical name to `replay`, never the alias.
+
+both APIs freeze the selected destination when called, then validate it against the final staged registry and again at dispatch. if that exact definition is no longer visible when validated, the request is rejected; it does not select a replacement silently. restoring the same original layer before validation remains valid. failed callbacks and rejected registry publications discard queued command effects. input, busy and demo restrictions still apply. setup, teardown, pure hooks and metadata resolution cannot queue execution.
+
+replay context is trusted mutable Lua data, not an authorization token. input checks compare state equality, so changing away and back can match again. they cannot undo direct Lua file or process effects after a callback begins. use [managed resources](lua/services.md) for host-owned lifetimes. check `wraith.capabilities.command_execution` and `command_replay` before calling these APIs on older hosts.
+
+`commands.release(name)` and `keymap.release(mode, sequence)` remove only the calling owner's definition or deletion. surviving layers retain their order, including newer overrides. each returns true when it removed a layer and false when that owner had none. key sequences use the same canonical identity as `keymap.set`. failed callbacks and rejected publications restore released layers. use release for temporary overrides; delete/del intentionally hide other owners' definitions. check `wraith.capabilities.owned_registration_release` on older hosts. release is unavailable during teardown, module metadata resolution and pure hooks.
+
+`keymap.replay(sequence, ctx)` queues one complete chord against the accepted mappings, including buffer-local overrides. pass the original callback context after replacing or releasing a temporary mapping. the host installs accepted registrations before replay, then checks the original target, session and input mode. typing, moving the cursor, changing focus or replacing the runtime invalidates the request. the effect retains only those identity fields, not the conversation. check `wraith.capabilities.keymap_replay` on older hosts.
+
+replay resolves an exact mapping without waiting for longer prefixes. mapped actions retain their ordinary guards; native mappings use the bounded editor input path. emergency quit and cancel retain precedence over overrides. without an exact mapping, only supported native editing input may run. unmatched chords never write raw keys into a shell or command line; the existing cancel action can still interrupt a shell. existing Vim counts remain in the input state; do not prepend them to the sequence. callback replay chains stop at eight levels and share the ordinary 64-effect batch limit. replay is unavailable during setup, teardown, module metadata resolution and pure hooks. it is separate from `input.feed`, which bypasses mappings.
 
 `wraith.action(name, argument)` queues a named operation from a callback. arguments are optional strings. host actions include `prompt.send`, `editor.open`, `focus.next`, `terminal.overlay`, `terminal.side`, `operation.cancel`, `app.quit`, `noop`, all `command.NAME` actions, and the `window.*` actions listed in [keybindings](keybindings.md). native `input.feed` edits the focused buffer; action calls never synthesize live shell input.
 
@@ -110,13 +179,13 @@ bindings resolve once. an exception consumes the mapping and reports the error. 
 | `wraith.input.set_mode(mode)` | choose normal, insert, visual, visual-line or search |
 | `wraith.notify(text)` | show a notice |
 
-each callback receives `ctx` with `argument`, `event`, `prompt`, `input`, `windows` and `session`. session messages contain role and content, limited to the latest 64 messages and 128 kib of content. `message_count` records the full count. a large message may be truncated. modifying snapshot tables does not change the app.
+each callback receives `ctx` with `argument`, `event`, `data`, `prompt`, `input`, `windows` and `session`. `data` contains a detached payload for custom events. session messages contain role and content, limited to the latest 64 messages and 64 kib of content. `message_count` records the full count. a large message may be truncated. modifying snapshot tables does not change the app.
 
 operations run after the callback returns successfully. snapshot reads within that callback continue to describe its original state. split operations return no new id immediately; inspect a later window event to find it. an exception or timeout discards the callback's effect batch.
 
 effects retain order. a nested custom command finishes its effects before its caller resumes. an empty callback also returns control to its caller; a failed or stale callback stops the chain. editor actions hold the chain until their own saved edit is applied; closing without saving, editor errors and workspace changes stop it. workspace ownership is checked before dispatch. approval dialogs, editors and raw shell input retain control of their surfaces. a later effect can be refused if an earlier operation opened a dialog. plugin effects cannot approve a proposed model command. model requests and approved jobs retain the normal privacy, context and execution paths.
 
-callback results are discarded after runtime replacement or changes to the captured focus, selection, navigation, mode, draft or settings. ids from closed windows are rejected. nested custom-command callbacks stop after eight levels. local code may configure behavior, but it cannot bypass these guards through an event hook.
+implicit workspace effects are discarded after runtime replacement or changes to the captured focus, selection, navigation, mode, draft or settings. [explicit surface effects](lua/surfaces.md#lifecycle-errors-and-limits) instead check their owner, target id and revision, so unrelated typing does not discard a background buffer update. ids from closed windows are rejected. nested custom-command callbacks stop after eight levels. queued host actions follow these guards even from event hooks. trusted code can execute programs directly through Lua libraries; those operations are outside model-command approval.
 
 ## events and plugin lifecycle
 
@@ -135,32 +204,131 @@ end
 | `ready` | initial workspace start or successful reload |
 | `session_changed` | the active session id changes |
 | `window_changed` | view focus or visible window geometry changes |
+| `buffer_changed` | canonical surface text changes |
+| `jobs_changed` | bounded native job metadata changes |
+| `terminals_changed` | scratch terminal lifecycle or dimensions change |
+| `environment_changed` | variable names, redacted comments or scope change |
 | `response_finished` | an active model response stops; compaction is excluded |
 
-`events.on(name, function)` registers during setup and returns an id. `events.off(id)` removes the subscription, including from a callback or teardown. queued events of the same type retain the newest snapshot. superseded event callers are released without effects.
+`events.on(name, function)` registers during setup or a callback and returns an id. `events.off(id)` removes the subscription, including from a callback or teardown. `window_changed`, `session_changed` and `buffer_changed` coalesce to the newest queued snapshot. native workspace service events retain their latest pending resync state under queue pressure; see [lifecycle events](lua/workspace.md#lifecycle-events). completion and custom events retain their order. superseded state-event callers are released without effects.
 
-`wraith.plugins.load("plugins.review", options)` uses `require` to load a local module once. it must return a table with `setup(options)`. setup may return a cleanup function; the table may also provide `teardown()`. successful runtimes run cleanup hooks in reverse registration order when replaced or closed. `init.lua` may itself return a cleanup function. failed candidates are closed without running their runtime actions.
+custom events use dotted lowercase names, such as `review.selected`. `wraith.events.emit("review.selected", {id = "task-1"})` queues delivery after the emitting callback succeeds. listeners read the payload from `ctx.data`. a callback can register a listener and emit its event in the same batch; host registration finishes before delivery. emission cannot impersonate built-in lifecycle events. each observer has its own deadline and registration transaction. a failing observer reports its event and owner, loses its own staged changes, and leaves healthy observers running. removed listeners are skipped; newly registered listeners start with the next event. host-only validation can still reject the final publication.
 
-setup can register APIs and change candidate configuration. runtime workspace actions and snapshot inspection are unavailable during setup. teardown runs with runtime actions and configuration changes disabled. cleanup errors do not prevent VM closure.
+pass an explicit subject separately from the payload:
+
+```lua
+wraith.events.emit("review.selected", { id = "task-1" }, { match = "scope/web" })
+```
+
+listeners receive `ctx.match == "scope/web"`; `ctx.data` remains the original payload. omitted match is nil, distinct from an explicit empty string. subjects accept up to 4096 valid utf-8 bytes without C0 or DEL control characters. numbers are not converted to strings, and unknown options fail. check `wraith.capabilities.event_match_metadata` on older hosts.
+
+each emission supplies its own subject. it never inherits the caller's match, extracts `data.match` or derives a path from the workspace. native lifecycle events have no match subject. this API carries metadata; it does not filter subscriptions or add pattern declarations to Shroud.
+
+`events.matches(pattern, subject)` performs [bounded glob matching](lua/event-patterns.md) on an explicit subject. pass `ctx.match` to test event metadata. it is pure, available during module metadata and hooks, and never registers a listener or reads the current event. pattern descriptors in Shroud remain unsupported.
+
+`events.match_async(patterns, subject, callback)` runs [bounded batches](lua/event-patterns.md#asynchronous-batches) outside the Lua VM and returns an owned resource handle. it preserves input order, reports syntax failures in terminal data and never returns partial matches. it is unavailable in pure hooks, metadata resolution and teardown.
+
+`events.listeners(name)` returns detached, currently registered listener ids in dispatch order. it is available in [module metadata](lua/modules.md#metadata-and-hooks), including staged changes, but not pure hooks. modifying the returned array cannot change registrations.
+
+`events.listeners(name, {owned = true})` limits the result to the calling configuration or plugin owner. nested plugin calls and module resolvers use their own owner; their caller's listeners are excluded. omit the option or set it to false to query all owners. rejected registration changes restore the previous result. check `wraith.capabilities.owned_event_listeners` on older hosts.
+
+`events.dispatch(name, data, {listeners = ids})` delivers to an explicit, unique list of at most 32 current subscribers. it supports native and custom event names, preserves the requested order and does not add later subscribers. removed listeners are skipped. this supports lazy activation without broadcasting a second native event to every observer; it does not change the actual workspace state. ordinary `events.emit` remains restricted to custom names.
+
+targeted dispatch accepts `match` in the same options table. forward `{ listeners = ids, match = ctx.match }` when replaying an event's subject. an explicit subject on a targeted native event is synthetic metadata; ordinary native delivery and `replay_ready` still have none. match metadata follows the same publication, cancellation and stale-context guards as the payload.
+
+`events.replay_ready(ids)` catches up subscribers added after workspace startup. pass a dense array of up to 32 unique current `ready` listener ids. repeated ids across replay calls are delivered once within the same effect batch, in first-request order, with nil data. ordinary `events.dispatch` calls remain independent. before the first full native `ready` event starts, valid requests do nothing because that event will include the subscribers. targeted dispatch does not mark the workspace ready. once native ready starts, that lifecycle fact remains true even if a subscriber fails or its registration changes are rejected.
+
+replay effects follow normal host acceptance and cancellation. failed callbacks or rejected registrations discard their staged replay effects; retry is not suppressed. this does not guarantee delivery if the host abandons an accepted effect chain. empty arrays are a no-op, but malformed lists still fail before startup. teardown, pure hooks and module resolver metadata reject replay, including empty calls. check `wraith.capabilities.ready_replay` on older hosts.
+
+`wraith.plugins.load("plugins.review", options)` uses `require` to load a local module once. it must return a table with `setup(options)`. setup may return a cleanup function; the table may also provide `teardown()`. successful runtimes release dependents before their dependencies when replaced or closed, with reverse registration order within each owner. `init.lua` may itself return a cleanup function. failed candidates are closed without running their runtime actions. failed plugin setup restores its staged registrations even if Lua catches the failure with `pcall`; cleanup releases resources registered by that failed setup. arbitrary Lua globals, module-cache changes and external effects are not rolled back.
+
+`plugins.list()` returns loaded module names in sorted order. `plugins.unload(name)` removes that plugin's commands, mappings and subscriptions, restores covered definitions, and releases its owned resources after the UI accepts the new registry. rejected unloads leave those resources active. callbacks copied from the unloaded plugin are removed too. ordinary module caches remain intact; [module providers](lua/modules.md#module-providers) retire their verified source caches after accepted unload and preserve unverified values.
+
+`plugins.state(name)` returns `"loading"` during module loading or setup, `"loaded"` after setup succeeds, and nil when the exact module name is absent. it reads the current staged host lifecycle, so rejected changes restore the previous state. the result is a snapshot, not a lifetime handle. check `wraith.capabilities.plugins_state` on older hosts.
+
+`plugins.identity(name)` accepts exactly one string and returns an opaque identity for the fully loaded plugin, or nil while loading or absent. it reads the host lifecycle without invoking a module method. the identity changes when the plugin is unloaded and loaded again; rejected changes restore the previous identity. compare it within the current runtime to detect replacement. it grants no access, has no promised format, and must not be persisted across runtime restarts. check `wraith.capabilities.plugins_identity` on older hosts. like `plugins.state`, this read is available to module metadata callbacks and rejects pure hooks.
+
+a plugin that calls `plugins.load` owns a runtime dependency on the loaded plugin. `plugins.load(name, options, {dependency = false})` suppresses that automatic edge when a loader manages dependency order explicitly. `plugins.depend(name)` adds an edge to an already loaded plugin. unload dependents before their dependencies. unloading an initializing plugin or the currently executing plugin is rejected.
+
+`plugins.unload_many(names)` stages a group together using those runtime dependency edges. pass a dense array of up to 128 unique, exact loaded module names. dependents are removed before their dependencies; unrelated targets are planned in lexical order. dependencies outside the requested group are kept. a dependent outside the group prevents the entire unload. unknown names, duplicate names, holes, nonstring values, initializing plugins and executing plugins also reject the group without partial removal. the call returns no values; an empty array is a no-op.
+
+group unload uses the same publication boundary as single unload. accepted changes release resources and run dependency-ordered cleanup, then retire verified module caches; rejected changes restore the entire group without running its cleanup. teardown failures follow the normal cleanup diagnostics. the API is unavailable during teardown, pure hooks and module resolver metadata, including empty calls. check `wraith.capabilities.plugins_unload_many` before using it on older hosts.
+
+`plugins.call(name, method, ...)` invokes a loaded module method under that plugin's owner, returning one Lua value. it accepts at most 16 arguments and does not introduce a method-style `self` argument. registrations and managed work created inside the call belong to the called plugin. calls restore the previous owner on success or error; unloaded plugins and nonfunction methods fail. calls share the current callback deadline and do not provide an asynchronous wait. nesting is limited to 16 calls; `setup` and `teardown` cannot be invoked as exports. a failed export restores its staged registry changes even when the caller catches its error. arbitrary Lua state and external effects remain outside rollback.
+
+`plugins.load` and `plugins.call` execute on the calling lua thread, including nested coroutines. immediate rollback cleanup uses that thread with the cleanup deadline. accepted unload and runtime shutdown use the normal host disposal lifecycle.
+
+these runtime edges describe loaded instances. the [package manager](lua/packages.md) handles installed revisions, dependency specifications and lazy activation through these same APIs.
+
+setup can register APIs and change candidate configuration. runtime workspace actions and snapshot inspection are unavailable during initial configuration setup. teardown runs with runtime actions and configuration changes disabled. cleanup errors do not prevent VM closure. asynchronous failures appear as notices, including errors from the previous configuration after reload. host registry publication does not wait for arbitrary teardown code.
+
+## deferred callbacks
+
+`wraith.schedule(function(ctx) ... end)` runs a function after the current host-effect chain completes. it returns no handle. each scheduled callback receives a fresh workspace snapshot after earlier scheduled callbacks have applied their changes. siblings keep their order across registry updates; a failed callback does not cancel its already queued siblings.
+
+ordinary schedules inherit the creating provider or tool invocation, including its cancellation. use `{detached = true}` for shared work that should outlive that request once the host accepts its scheduling effect:
+
+```lua
+wraith.schedule(function(ctx)
+  wraith.notify("shared work in " .. ctx.session.directory)
+end, { detached = true })
+```
+
+detached callbacks have no `ctx.invocation` and cannot reply to the initiating request. their resources and further schedules do not inherit that request either. they receive fresh workspace state; the original request payload is not copied into it. Lua closures can still capture values explicitly. detachment preserves the plugin owner, callback deadline and input checks. canceling the producer before the host accepts its effects, abandoning the effect chain, unloading the owner or replacing the runtime still discards pending work. detachment does not guarantee delivery.
+
+the options table accepts only boolean `detached` and cannot have a metatable. omitted options, `nil`, `{}` and `{detached = false}` preserve inheritance. check `wraith.capabilities.detached_scheduling` on older hosts. see [managed services](lua/services.md) for owned resources and [model extensions](lua/extensions.md) for invocation replies. use [deferred invocations](lua/extensions.md#deferred-invocations) to retain an original request while shared work prepares its continuation.
+
+```lua
+wraith.commands.create("prepare", function()
+  wraith.prompt.set("review the current package")
+  wraith.schedule(function(ctx)
+    wraith.notify("draft ready: " .. tostring(#ctx.prompt) .. " bytes")
+  end)
+end)
+```
+
+callbacks scheduled during initial setup wait for the workspace's first `ready` event. work belongs to the scheduling plugin and is removed on unload or runtime replacement. an abandoned host-effect chain discards work it has not dispatched. editor actions hold later work until the editor finishes; canceling that editor still releases independent scheduled siblings. a scheduled callback is consumed once, including when it fails.
+
+## module paths
+
+`wraith.paths.stdpath(name)` returns the effective `config`, `data`, `cache` or `state` directory. data and cache honor `--data-dir` and `--cache-dir`, falling back to XDG paths; state follows XDG paths and config honors `--config-dir`. paths are not created by this call.
+
+`wraith.runtimepath.prepend(path)`, `append(path)`, `remove(path)` and `list()` manage ordered roots. each root searches `lua/?.lua`, `lua/?/init.lua`, `?.lua` and `?/init.lua`. paths become absolute; symlinks remain usable. adding an existing root in its current position is idempotent; prepend or append moves it when needed. empty paths and paths containing `;`, `?` or nul are rejected because those characters have module-path syntax.
+
+changing roots preserves explicitly added `package.path` patterns after the managed roots. `list()` returns a copy. `require` retains Lua's module cache: moving or removing a root does not unload modules already in `package.loaded`. clear the module entry explicitly or reload the configuration to resolve it again.
 
 ## runtime boundaries
 
-modules resolve as `NAME.lua` or `NAME/init.lua` below the user configuration root. dots separate path components. traversal and symlinks escaping that root are rejected. changing `package.path` does not add search roots. project directories and assistant responses are never loaded as configuration.
+modules resolve through `package.path`, initially `config/lua/?.lua`, `config/lua/?/init.lua`, `config/?.lua` and `config/?/init.lua`. trusted code can change these paths and use symlinks or `package.preload`. the working directory and `LUA_PATH` are not added automatically. project files and assistant responses are never loaded as configuration.
 
-the VM includes base, string, table, math, coroutine and a controlled package loader. raw `io`, `os`, debug hooks, `dofile`, `loadfile`, binary loaders and stdout printing are unavailable. `wraith.getenv` provides bounded read access to environment variables. suspended coroutines resume under the current callback's deadline.
+the VM includes base, string, table, math, coroutine, package, `io`, `os` and `debug`. plugins run with your user account authority: they can read files and credentials, write files, run programs or exit the process. `dofile` and `loadfile` are available. `print` produces startup diagnostics or callback notices instead of writing into the terminal frame. native Lua modules and LuaJIT are unsupported. `wraith.capabilities` describes available runtime features. `trusted_lua`, `runtimepath`, `stdpath`, `live_registration`, `custom_events`, `plugin_lifecycle` and `scheduling` are true; `luajit` and `native_modules` are false.
+
+callback deadlines interrupt Lua instructions, not blocking native operations such as `os.execute` or file reads. reload and callback failure cannot undo external effects. suspended coroutines resume under the current callback's deadline.
 
 | limit | value |
 | --- | --- |
 | candidate setup | 2 seconds |
-| callback or event batch | 250 milliseconds |
+| command or scheduled callback | 250 milliseconds |
+| individual event observer | 50 milliseconds |
+| listeners per event | 32; startup scheduling uses one ready listener |
 | all teardown hooks together | 200 milliseconds |
 | waiting callback requests | 128 |
-| effects per callback | 64 |
-| argument or environment value | 64 kib |
-| Lua source file or serialized snapshot | 1 mib |
-| retained callbacks / commands / loaded plugins | 512 / 128 / 128 |
+| ordinary effects per callback or event dispatch | 64 |
+| deferred effects per callback or event dispatch | 128 |
+| pending scheduled callbacks / startup schedules | 128 / 64 |
+| generic action argument or environment value | 64 kib |
+| plugin command argument | 8 kib, valid UTF-8 |
+| `init.lua`, required source file or serialized snapshot | 1 mib |
+| retained callbacks / loaded plugins | 512 / 128 |
+| retained canonical command names, including hidden definitions and deletions | 128 |
+| aliases per command / bytes per canonical name or alias | 8 / 80 |
+| distinct retained native, canonical and alias spellings | 512 |
 
-queue overflow is reported. cancellation releases waiting callers. one worker owns the VM; rendering does not wait for Lua execution. source files must be regular files. these limits protect lifecycle and message handling, but in-process Lua allocation is not a hard memory sandbox. install only local code you trust.
+command names keep their slot while any owner retains a definition or deletion. hiding a command does not free its slot because unloading that owner may restore an earlier definition. use `commands.release(name)` to remove your layer; the slot is freed when no layers remain. replacing a definition under the same name does not need another slot. name, collision and command-capacity checks run before allocating callbacks or command leases.
+
+the spelling limit counts native commands, canonical names and aliases once each, including hidden layers. replacing your own definition can reclaim its old aliases; another owner's hidden aliases remain reserved. aliases share their command's callback and lease.
+
+queue overflow is reported. cancellation releases waiting callers immediately. a blocking native call can still delay worker shutdown and teardown. one worker owns the VM; rendering does not wait for Lua execution. initial and required source files must be regular files; direct trusted loaders are unrestricted. these limits protect lifecycle and message handling, but in-process Lua allocation is not a hard memory sandbox. install only local code you trust.
 
 ## command overrides
 

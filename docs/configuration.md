@@ -36,8 +36,9 @@ context accepts any positive integer representable by the binary. model architec
 | `execution.auto_share` | `false` | share blocks-mode output and scratch snapshots automatically |
 | `execution.max_steps` | `8` | approved model commands per user turn, 1–100 |
 | `execution.max_jobs` | `4` | concurrent tracked jobs, 1–32 |
-| `execution.max_reads` | `16` | output queries per user turn, 1–256 |
+| `execution.max_reads` | `16` | task tool replies per model turn, 1–256 |
 | `execution.command_timeout` | `10m` | positive per-job duration, independent of model timeout |
+| `execution.foreground_wait` | `2m` | positive duration an agent turn waits for a command before it moves to the background |
 | `execution.capture_bytes` / `execution.tail_bytes` | `8388608` / `65536` | retained prefix and recent tail; [limits](execution.md#limits-and-recovery) |
 | `execution.output_context` | `8192` | maximum shared output bytes, 256–65536; further bounded by context |
 | `compact.mode` | `ask` | `ask`, `auto` or `manual` |
@@ -76,7 +77,7 @@ keys:
 
 `init.lua` loads after YAML and before CLI overrides. use it for functions, local plugins, custom commands, modal mappings, palettes and lifecycle hooks. `/reload` validates a fresh candidate before replacing the current runtime. settings show which values Lua overrides on reload; editing YAML preserves unrelated active Lua values.
 
-[Lua API and lifecycle](plugins.md) · [tested init.lua](examples/lua/init.lua) · [example plugin](examples/lua/plugins/review.lua)
+[lua API and lifecycle](plugins.md) · [packages and modular imports](lua/packages.md) · [editor completion](lua/editor.md) · [tested init.lua](examples/lua/init.lua) · [example plugin](examples/lua/plugins/review.lua)
 
 ## storage
 
@@ -84,8 +85,10 @@ keys:
 | --- | --- |
 | config: `config.yaml`, `init.lua`, `instructions.md` | settings and global user preferences |
 | data: `sessions/`, `archives/` | compressed active sessions and immutable originals |
+| config: `wraith-lock.json`, `.wraith-packages.lock` | selected git package revisions and persistent publication guard |
+| data: `packages/objects/`, `packages/staging/` | immutable package checkouts and private transaction workspaces; [recovery](lua/packages.md#status-and-recovery) |
 | config: `variables/` | conversation/directory/global bindings and retained-value redaction journal |
-| data: `commands/` | compressed tracked command metadata/output and live recovery journals |
+| data: `commands/` | compressed tracked command metadata/output, live recovery journals and one raw output file per job in `output/` |
 | data: `input/` | bounded compressed prompt/command history per directory |
 | data: `snippets/`, `exports/` | edited source and markdown exports |
 | cache: `compaction/sessions/` | pre-compaction recovery snapshots |

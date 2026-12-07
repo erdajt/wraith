@@ -8,7 +8,7 @@ import (
 
 func TestWrongActionChannelExplainsCorrectionWithoutExposingProtocol(t *testing.T) {
 	t.Parallel()
-	query := `{"tool":"output","id":"0123456789abcdef01234567","pattern":"open","regex":true,"ignore_case":false,"from":1,"before":2,"after":2,"limit":40}`
+	query := `{"tool":"task_search","id":"0123456789abcdef01234567","pattern":"open","regex":true,"ignore_case":false,"offset":1,"before":2,"after":2,"limit":40}`
 	_, err := RequestedCommand("```wraith-run\n" + query + "\n```")
 	var protocol *ActionProtocolError
 	if !errors.As(err, &protocol) || !strings.Contains(protocol.Correction(), "fenced wraith-tool") || !strings.Contains(protocol.Correction(), "one-based output line") {
@@ -20,7 +20,7 @@ func TestWrongActionChannelExplainsCorrectionWithoutExposingProtocol(t *testing.
 	}
 
 	tool, err := RequestedTool("```wraith-tool\n" + query + "\n```")
-	if err != nil || tool == nil || tool.Tool != "output" || tool.From != 1 {
+	if err != nil || tool == nil || tool.Tool != "task_search" || tool.Lines().From != 1 {
 		t.Fatalf("corrected query rejected: %+v, %v", tool, err)
 	}
 

@@ -20,7 +20,7 @@ func (a *App) confirmFork(index int) tea.Cmd {
 // forkPrompt saves the original session and opens the selected prompt in a new branch.
 func (a *App) forkPrompt() tea.Cmd {
 	index := a.forkIndex
-	if a.demo || a.busy || index < 0 || index >= len(a.Session.Messages) || a.Session.Messages[index].Role != "user" {
+	if a.demo || a.busy || len(a.queued) > 0 || index < 0 || index >= len(a.Session.Messages) || a.Session.Messages[index].Role != "user" || a.Session.Messages[index].Notice() {
 		a.notice = "message is no longer available for editing"
 		return nil
 	}
@@ -57,6 +57,7 @@ func (a *App) forkPrompt() tea.Cmd {
 	a.visualMode = ""
 	a.agentSteps, a.agentReads, a.pendingTool = 0, 0, nil
 	a.generation, a.agentStopped = "", true
+	a.dropHeld()
 	a.proposal = nil
 	a.notice = "fork opened · edit the draft, then :w or " + a.Config.Keys["send"] + " sends · original is in /resume"
 

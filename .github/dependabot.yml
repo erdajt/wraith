@@ -8,6 +8,10 @@ updates:
       prefix: chore(deps)
   - package-ecosystem: gomod
     directory: /
+    groups:
+      charmbracelet:
+        patterns:
+          - github.com/charmbracelet/*
     schedule:
       interval: weekly
     commit-message:

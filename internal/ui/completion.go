@@ -11,13 +11,11 @@ var commandSpecs = []commandSpec{
 	{"reload", "reload yaml and init.lua atomically", false},
 	{"keymaps", "inspect active keymaps and action names", false},
 	{"env", "manage private variables and descriptions", false},
-	{"provider", "switch the model backend", false},
-	{"providers", "choose a configured provider", false},
+	{"provider", "choose or switch the model backend", false},
 	{"jobs", "inspect live session commands and cancel jobs", false},
 	{"history", "browse approved commands and saved output", false},
 	{"clear", "start a clean chat and retain saved history", false},
 	{"help", "show commands and key bindings", false},
-	{"models", "choose a model for the active provider", false},
 	{"model", "choose a model for the active provider", false},
 	{"settings", "configure the workspace", false},
 	{"theme", "choose a color theme", false},
@@ -26,8 +24,8 @@ var commandSpecs = []commandSpec{
 	{"context", "inspect context usage", false},
 	{"compact", "archive and compact older turns", false},
 	{"cancel", "cancel model work", false},
+	{"pending", "open the request the assistant is waiting to ask", false},
 	{"instructions", "edit global user instructions", false},
-	{"memory", "edit global user instructions", false},
 	{"remember", "append a global instruction", true},
 	{"pin", "preserve an exact fact in this chat", true},
 	{"pins", "list pinned facts", false},
@@ -35,10 +33,7 @@ var commandSpecs = []commandSpec{
 	{"blocks", "edit and stage a suggested code block", false},
 	{"edit", "edit the draft externally", false},
 	{"edit-response", "edit the selected assistant response", false},
-	{"new", "start a new chat", false},
-	{"chats", "choose a saved chat", false},
-	{"sessions", "choose a saved chat", false},
-	{"resume", "choose a session or resume an id", false},
+	{"resume", "choose a saved chat or resume an id", false},
 	{"archives", "browse original context snapshots", false},
 	{"restore", "restore an archive filename", true},
 	{"export", "export the active context", false},
@@ -50,7 +45,6 @@ var commandSpecs = []commandSpec{
 
 // matchingCommands returns prefix matches with exact command names first.
 func matchingCommands(query string) []commandSpec {
-	query = strings.ToLower(query)
 	var exact, matches []commandSpec
 	for _, cmd := range commandChoices(query) {
 		if cmd.Name == query {
@@ -69,9 +63,18 @@ func (a *App) slashDraft() (string, bool) {
 	return strings.TrimPrefix(text, "/"), active
 }
 
+// commandDraft reports the command name being typed on the colon line or after a slash in the prompt.
+func (a *App) commandDraft() (text, prefix string, active bool) {
+	if a.commandMode {
+		return a.command, ":", true
+	}
+	text, active = a.slashDraft()
+	return text, "/", active
+}
+
 // completions resolves visible command choices and a valid selection index.
 func (a *App) completions() ([]commandSpec, int, bool) {
-	query, active := a.slashDraft()
+	query, _, active := a.commandDraft()
 	if !active || strings.ContainsAny(query, " \t") {
 		return nil, 0, false
 	}

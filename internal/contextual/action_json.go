@@ -27,7 +27,7 @@ func (e *ActionProtocolError) Error() string {
 func (e *ActionProtocolError) Correction() string {
 	switch e.Target {
 	case "output":
-		return "This is an output query, not a shell command. Keep the query object and place it in a fenced wraith-tool block instead of wraith-run. Do not wrap the query in a command or request shell execution. The from field is a one-based output line number, not a byte offset; use 1 to begin at the first line."
+		return "This is a task tool request, not a shell command. Keep the object and place it in a fenced wraith-tool block instead of wraith-run. Do not wrap it in a command or request shell execution. The offset field is a one-based output line number, not a byte offset; use 1 to begin at the first line."
 	case "command":
 		return "A shell command request belongs in a fenced wraith-run block with command and reason strings, not wraith-tool. It still requires user approval; nothing from the rejected response was executed."
 	case "intent":
@@ -91,6 +91,14 @@ func decodeObject(text string, out any) error {
 	d.DisallowUnknownFields()
 	if err = d.Decode(out); err != nil {
 		return errors.New("invalid action fields or value types")
+	}
+	if request, ok := out.(*ToolRequest); ok {
+		for field := range seen {
+			extensionField := field == "name" || field == "arguments"
+			if field != "tool" && ((request.Tool == "extension" && !extensionField) || (request.Tool != "extension" && extensionField)) {
+				return errors.New("extension and output tool fields cannot be mixed")
+			}
+		}
 	}
 	return nil
 }

@@ -23,12 +23,9 @@ func TestAgentApprovesRunsAndContinuesWithEvidence(t *testing.T) {
 		calls++
 		content := "```wraith-run\n{\"command\":\"printf evidence\",\"reason\":\"inspect local output\"}\n```"
 		if calls == 2 {
-			content = "waiting for the background result"
-		}
-
-		if calls == 3 {
-			if !strings.Contains(req.Messages[len(req.Messages)-1].Content, "output:\nevidence") {
-				t.Error("command output not supplied")
+			last := req.Messages[len(req.Messages)-1].Content
+			if !strings.Contains(last, "output:\nevidence") || strings.Contains(last, "background") {
+				t.Errorf("waited command did not return its output as one result: %s", last)
 			}
 			content = "verified the command output"
 		}
@@ -47,7 +44,7 @@ func TestAgentApprovesRunsAndContinuesWithEvidence(t *testing.T) {
 	a.approvalAction("run")
 	finishJobs(t, a)
 
-	if calls != 3 || a.Session.Messages[len(a.Session.Messages)-1].Content != "verified the command output" {
+	if calls != 2 || a.Session.Messages[len(a.Session.Messages)-1].Content != "verified the command output" {
 		t.Fatalf("continuation failed: %s", a.notice)
 	}
 }
@@ -110,20 +107,20 @@ func TestBackgroundApprovalReturnsReceiptAndDenialStopsItsTurn(t *testing.T) {
 	}
 
 	records, err := a.history().List()
-	if err != nil || len(records) != 1 || records[0].Status != "cancelled" {
-		t.Fatalf("turn jobs survived denial: %v %v", records, err)
+	if err != nil || len(records) != 1 || records[0].Status != "cancelled" || records[0].StopCause != "decline" {
+		t.Fatalf("turn jobs survived denial or lost its cause: %v %v", records, err)
 	}
 }
 
 func TestCancelledStreamCannotOfferExecutionOrResumeTools(t *testing.T) {
 	for _, content := range []string{
 		"```wraith-run\n{\"command\":\"printf late\",\"reason\":\"queued response\"}\n```",
-		"```wraith-tool\n{\"tool\":\"poll\",\"id\":\"0123456789abcdef01234567\"}\n```",
+		"```wraith-tool\n{\"tool\":\"task_output\",\"id\":\"0123456789abcdef01234567\"}\n```",
 	} {
 		t.Run(content, func(t *testing.T) {
 			a := fixture(t)
 			a.busy = true
-			a.stopAgent()
+			a.stopAgent("user")
 			a.receive(streamMsg{Final: true, Chunk: ollama.Response{Done: true, Message: session.Message{Role: "assistant", Content: content}}})
 
 			if a.proposal != nil || a.pendingTool != nil || a.busy || a.agentReads != 0 {
@@ -151,7 +148,7 @@ func TestOrdinaryApprovedRunFollowsExecutionMode(t *testing.T) {
 			a.runApproved()
 			finishJobs(t, a)
 
-			if mode == "agent" && (calls != 2 || len(a.Session.SharedRuns) != 1) {
+			if mode == "agent" && (calls != 1 || len(a.Session.SharedRuns) != 1) {
 				t.Fatal("agent mode did not observe ordinary run")
 			}
 

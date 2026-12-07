@@ -36,6 +36,9 @@ func (a *App) View() string {
 		if a.visualMode != "" {
 			mode = strings.ToUpper(a.visualMode)
 		}
+		if view := a.focusedSurfaceView(); view != nil {
+			mode = view.reader.Buffer.Status()
+		}
 	}
 	right := ink(p.Second, mode) + ink(p.Muted, "  "+a.focus+"  ")
 	rows[0] = base(p, logo+strings.Repeat(" ", max(1, w-ansi.StringWidth(logo)-ansi.StringWidth(right)))+right, w)
@@ -60,6 +63,9 @@ func (a *App) View() string {
 	}
 	rows[inputY] = base(p, ink(p.Border, "╭─"+label+strings.Repeat("─", max(0, mainW-ansi.StringWidth(label)-3))+"╮"), mainW) + base(p, "", w-mainW)
 	lines := a.promptLines(mainW - 4)
+	if region, ok := a.surfaceRegion("prompt"); ok {
+		lines = regionLines(region, mainW-4, 4, p)
+	}
 	for y := 0; y < 4; y++ {
 		text := ""
 		if y < len(lines) {
@@ -70,6 +76,13 @@ func (a *App) View() string {
 
 	rows[inputY+5] = base(p, ink(p.Border, "╰"+strings.Repeat("─", mainW-2)+"╯"), mainW) + base(p, "", w-mainW)
 	status := a.noticeText(a.notice, p)
+	if a.held != nil {
+		// shown until the request is answered, so it cannot be overwritten like an ordinary notice.
+		status = a.held.label + " waiting · " + keyHints("/pending opens it now", p)
+		if a.notice != "" {
+			status += " · " + a.noticeText(a.notice, p)
+		}
+	}
 	if a.loading {
 		frames := []string{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"}
 		status = frames[a.frame%len(frames)] + " loading model · " + a.Session.Model
@@ -77,6 +90,9 @@ func (a *App) View() string {
 	if a.busy {
 		frames := []string{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"}
 		status = frames[a.frame%len(frames)] + " " + a.phase + " · " + keyHints(a.Config.Keys["cancel"]+" cancels", p)
+		if len(a.queued) > 0 {
+			status += fmt.Sprintf(" · %d queued", len(a.queued))
+		}
 	}
 	rows[a.height-3] = base(p, "  "+ink(p.Accent, ansi.Truncate(status, w-4, "…")), w)
 	footer := "  " + keyHints(a.Config.Keys["send"]+" send · "+a.Config.Keys["focus"]+" focus · : commands · /help help · "+a.Config.Keys["quit"]+" quit", p)
@@ -87,6 +103,8 @@ func (a *App) View() string {
 	}
 	rows[a.height-2] = base(p, ink(p.Muted, fit(footer, w)), w)
 	rows[a.height-1] = base(p, ink(p.Border, "  "+clean(a.Session.Title)+"  ·  "+a.Session.ID[:8]), w)
+
+	a.drawSurfaceRegions(rows, p)
 
 	if pane := a.panes[1]; pane != nil && pane.Visible {
 		pw, ph := a.paneSize(1)
@@ -103,6 +121,12 @@ func (a *App) View() string {
 		}
 	}
 
+	if a.pluginDialog != nil {
+		box := a.pluginDialogFrame()
+		if len(box) > 0 {
+			a.overlay(rows, box, (w-ansi.StringWidth(box[0]))/2, (a.height-len(box))/2)
+		}
+	}
 	if a.popup != nil {
 		if a.proposal != nil && (a.popup.Kind == "approval" || a.popup.Kind == "modify-command" || a.popup.Kind == "command-preview") {
 			for i := range rows {

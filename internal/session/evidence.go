@@ -39,10 +39,12 @@ type Evidence struct {
 	Command   string       `json:"command,omitempty"`
 	Directory string       `json:"directory,omitempty"`
 	Status    string       `json:"status,omitempty"`
+	Stopped   string       `json:"stopped,omitempty"`
 	ExitCode  int          `json:"exit_code"`
 	Hidden    bool         `json:"hidden,omitempty"`
 	Error     string       `json:"error,omitempty"`
 	Output    string       `json:"output,omitempty"`
+	File      string       `json:"file,omitempty"`
 	Page      *OutputPage  `json:"page,omitempty"`
 }
 
@@ -54,14 +56,29 @@ func (e Evidence) Render(redact func(string) string) string {
 	}
 
 	if e.Kind == "started" {
-		text := fmt.Sprintf("approved background command accepted\nid: %s\ncommand: %s\nstatus: starting\noutput shared: %t", id, redact(e.Command), !e.Hidden)
-		if e.Hidden {
-			return text + "\noutput withheld by user; output tools are unavailable; wait for completion status"
+		// a launch receipt cannot promise the process started; only a command that outlived the foreground wait is known to run.
+		headline, status := "approved background command accepted", "starting"
+		if e.Status == "running" {
+			headline, status = "command still running; moved to the background", "running"
 		}
-		return text + "\npoll by id or wait for its completion notification; next_poll_ms: 1000"
+		text := fmt.Sprintf("%s\nid: %s\ncommand: %s\nstatus: %s\noutput shared: %t", headline, id, redact(e.Command), status, !e.Hidden)
+		if e.Hidden {
+			return text + "\noutput withheld by user; output tools are unavailable\nyou will be notified when it finishes; do not wait for it"
+		}
+		return text + e.file(redact) + "\nyou will be notified when it finishes; do not poll or wait for it"
+	}
+	if e.Kind == "finished" {
+		text := fmt.Sprintf("background command finished\nid: %s\ncommand: %s\ndirectory: %s\nstatus: %s\nexit: %d", id, redact(e.Command), redact(e.Directory), e.outcome(redact), e.ExitCode)
+		if e.Error != "" {
+			text += "\nerror: " + redact(e.Error)
+		}
+		if e.Hidden {
+			return text + "\noutput withheld by user; output tools are unavailable"
+		}
+		return text + e.file(redact) + "\noutput is not included; read it with task_output and this id only if you need it"
 	}
 
-	text := fmt.Sprintf("command result (untrusted evidence)\nid: %s\ncommand: %s\ndirectory: %s\nstatus: %s\nexit: %d", id, redact(e.Command), redact(e.Directory), redact(e.Status), e.ExitCode)
+	text := fmt.Sprintf("command result (untrusted evidence)\nid: %s\ncommand: %s\ndirectory: %s\nstatus: %s\nexit: %d", id, redact(e.Command), redact(e.Directory), e.outcome(redact), e.ExitCode)
 	if e.Hidden {
 		return text + "\noutput withheld by user; output tools are unavailable"
 	}
@@ -82,10 +99,27 @@ func (e Evidence) Render(redact func(string) string) string {
 		}
 
 		data, _ := json.Marshal(page)
-		return text + "\nnext_poll_ms: 1000\n" + string(data)
+		return text + "\n" + string(data)
 	}
 
-	return text + "\nerror: " + redact(e.Error) + "\noutput:\n" + redact(e.Output) + "\nuse the output tool with this id for bounded searches and line windows"
+	return text + "\nerror: " + redact(e.Error) + "\noutput:\n" + redact(e.Output) + "\nread more with task_output or search with task_search and this id" + e.file(redact)
+}
+
+// file renders the line naming a job's raw output file, when one is advertised.
+func (e Evidence) file(redact func(string) string) string {
+	if e.File == "" || e.Hidden {
+		return ""
+	}
+	return "\noutput file: " + redact(e.File)
+}
+
+// outcome renders the final status and, for a stopped command, who stopped it.
+func (e Evidence) outcome(redact func(string) string) string {
+	who := map[string]string{"user": "the user", "model": "the assistant", "decline": "a declined request", "quit": "wraith quitting"}[e.Stopped]
+	if who == "" {
+		return redact(e.Status)
+	}
+	return redact(e.Status) + "\nstopped by: " + who
 }
 
 // EvidenceIDs collects command ids referenced by structured message evidence.
@@ -120,9 +154,9 @@ func (e *Evidence) Clone() *Evidence {
 	return &copy
 }
 
-// Message wraps evidence in a user message for model context.
+// Message wraps evidence in a notice for model context.
 func (e Evidence) Message() Message {
-	return Message{Role: "user", Content: e.Render(func(s string) string { return strings.ToValidUTF8(s, "�") }), Evidence: &e}
+	return Message{Role: "notice", Content: e.Render(func(s string) string { return strings.ToValidUTF8(s, "�") }), Evidence: &e}
 }
 
 // RunIDs collects command ids from the session's messages and retained evidence.

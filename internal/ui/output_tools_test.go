@@ -57,84 +57,79 @@ func TestOutputToolsRespectPrivacyAndSessionOwnership(t *testing.T) {
 
 				return response(`{"done":true,"message":{"role":"assistant","content":"checked"}}`), nil
 			})
-			a.pendingTool = &contextual.ToolRequest{Tool: "output", ID: r.ID, Query: runner.Query{Pattern: "wraith::TARGET"}}
+			a.pendingTool = &contextual.ToolRequest{Tool: "task_search", ID: r.ID, Query: runner.Query{Pattern: "wraith::TARGET"}}
 			a.runPendingTool()
 			drain(t, a)
 		})
 	}
 }
 
-func TestReadBudgetPausesWithoutCancellingJobs(t *testing.T) {
+// TestReadBudgetEndsTheTurnWithoutStoppingIt tells the model why nothing was read and leaves later wakes possible.
+func TestReadBudgetEndsTheTurnWithoutStoppingIt(t *testing.T) {
 	a := fixture(t)
-	a.agentStopped = false
+	seen := requests(a)
+	a.generation, a.agentStopped = session.ID(), false
 	a.agentReads = a.Config.Execution.MaxReads
-	a.pendingTool = &contextual.ToolRequest{Tool: "poll", ID: session.ID()}
+	a.pendingTool = &contextual.ToolRequest{Tool: "task_output", ID: session.ID()}
 
-	if cmd := a.runPendingTool(); cmd != nil || !a.agentStopped || a.pendingTool != nil || a.busy {
-		t.Fatal("read budget did not pause")
+	if cmd := a.runPendingTool(); cmd != nil || a.agentStopped || a.pendingTool != nil || a.busy {
+		t.Fatal("read budget did not end the turn, or stopped it for good")
+	}
+	if !strings.Contains(a.notice, "task tool limit") || len(a.Session.Messages) != 1 || !a.Session.Messages[0].Notice() || !strings.Contains(a.Session.Messages[0].Content, "task tool limit reached") {
+		t.Fatal("the limit was not explained to the user and the model")
 	}
 
-	if !strings.Contains(a.notice, "read limit") {
-		t.Fatal("budget notice missing")
+	id := session.ID()
+	a.Session.Messages = append(a.Session.Messages, session.Evidence{ID: id, Kind: "started", Command: "make"}.Message())
+	a.pendingRuns[id] = runner.Record{ID: id, Session: a.Session.ID, Agent: true, ShareOutput: true, Command: "make", Status: "completed", Finished: time.Now()}
+	a.deliverRuns()
+	drain(t, a)
+	if len(*seen) != 1 || a.agentReads != 0 {
+		t.Fatalf("a later completion did not wake the model with a fresh budget: %d calls, %d reads", len(*seen), a.agentReads)
 	}
 }
 
-func TestPollAdvancesPastPreviouslyDeliveredLines(t *testing.T) {
+func TestTaskOutputFollowsTheNextCursor(t *testing.T) {
 	a := fixture(t)
 	a.agentStopped = false
 	r := runner.Record{ID: session.ID(), Session: a.Session.ID, ShareOutput: true, Finished: time.Now(), Status: "completed"}
 	for i := 1; i <= 25; i++ {
 		r.Output += fmt.Sprintf("line-%02d\n", i)
 	}
-
 	if err := a.history().Save(r); err != nil {
 		t.Fatal(err)
 	}
 
-	calls := 0
+	var seen []string
 	a.Client.HTTP.Transport = transport(func(req *http.Request) (*http.Response, error) {
 		var body ollama.Request
 		if err := json.NewDecoder(req.Body).Decode(&body); err != nil {
 			t.Error(err)
 		}
-		text := body.Messages[len(body.Messages)-1].Content
-		calls++
-
-		if calls == 1 && (!strings.Contains(text, "line-01") || strings.Contains(text, "line-21")) {
-			t.Errorf("first page: %s", text)
-		}
-
-		if calls == 2 && (!strings.Contains(text, "line-26") || strings.Contains(text, "line-01")) {
-			t.Errorf("poll repeated old output: %s", text)
-		}
-
-		if calls == 3 && strings.Contains(text, "line-26") {
-			t.Errorf("empty poll repeated output: %s", text)
-		}
-
+		seen = append(seen, body.Messages[len(body.Messages)-1].Content)
 		return response(`{"done":true,"message":{"role":"assistant","content":"received"}}`), nil
 	})
 
-	for range 3 {
-		a.lastPoll[r.ID] = time.Time{}
-		a.pendingTool = &contextual.ToolRequest{Tool: "poll", ID: r.ID}
-		a.runPendingTool()
-		drain(t, a)
-		r.Output += "line-26\n"
-
-		if calls == 1 {
-			if err := a.history().Save(r); err != nil {
-				t.Fatal(err)
-			}
-		}
+	a.pendingTool = &contextual.ToolRequest{Tool: "task_output", ID: r.ID, Query: runner.Query{Limit: 20}}
+	a.runPendingTool()
+	drain(t, a)
+	first := a.Session.Messages[0].Evidence.Page
+	if first.Next != 21 || len(first.Lines) != 20 {
+		t.Fatalf("first window: next %d, %d lines", first.Next, len(first.Lines))
 	}
 
-	if a.pollNext[r.ID] != 27 {
-		t.Fatalf("cursor: %d", a.pollNext[r.ID])
+	a.pendingTool = &contextual.ToolRequest{Tool: "task_output", ID: r.ID, Offset: first.Next}
+	a.runPendingTool()
+	drain(t, a)
+	if len(seen) != 2 || !strings.Contains(seen[0], "line-01") || strings.Contains(seen[0], "line-21") || !strings.Contains(seen[1], "line-21") || !strings.Contains(seen[1], "line-25") || strings.Contains(seen[1], "line-20") {
+		t.Fatalf("the next cursor did not continue the output: %v", seen)
+	}
+	if strings.Contains(seen[0], "next_poll_ms") || a.agentReads != 2 {
+		t.Fatalf("reply still asks for polling, or reads were not counted: %d", a.agentReads)
 	}
 }
 
-func TestFailedPollSaveDoesNotAdvanceCursor(t *testing.T) {
+func TestFailedReadSaveLeavesTheConversationUnchanged(t *testing.T) {
 	a := fixture(t)
 	a.agentStopped = false
 	r := runner.Record{ID: session.ID(), Session: a.Session.ID, ShareOutput: true, Output: "line\n", Finished: time.Now()}
@@ -148,14 +143,16 @@ func TestFailedPollSaveDoesNotAdvanceCursor(t *testing.T) {
 	}
 
 	a.Store.Root = path
-	a.pendingTool = &contextual.ToolRequest{Tool: "poll", ID: r.ID}
+	a.pendingTool = &contextual.ToolRequest{Tool: "task_output", ID: r.ID}
 
-	if cmd := a.runPendingTool(); cmd != nil || a.pollNext[r.ID] != 0 || len(a.Session.Messages) != 0 {
+	a.runPendingTool()
+	drain(t, a)
+	if len(a.Session.Messages) != 0 || a.agentReads != 0 {
 		t.Fatal("failed save consumed output")
 	}
 }
 
-func TestPollSkipsOversizedLineWithoutStalling(t *testing.T) {
+func TestTaskOutputMarksAnOversizedLineAndContinues(t *testing.T) {
 	a := fixture(t)
 	a.Config.Execution.OutputContext = 512
 	a.agentStopped = false
@@ -167,12 +164,12 @@ func TestPollSkipsOversizedLineWithoutStalling(t *testing.T) {
 	a.Client.HTTP.Transport = transport(func(*http.Request) (*http.Response, error) {
 		return response(`{"done":true,"message":{"role":"assistant","content":"observed"}}`), nil
 	})
-	a.pendingTool = &contextual.ToolRequest{Tool: "poll", ID: r.ID}
+	a.pendingTool = &contextual.ToolRequest{Tool: "task_output", ID: r.ID}
 	a.runPendingTool()
 	drain(t, a)
 	page := a.Session.Messages[0].Evidence.Page
-	if a.pollNext[r.ID] != 3 || len(page.Lines) != 2 || !page.Truncated || !strings.Contains(page.Lines[0].Text, "exceeds") || page.Lines[1].Text != "next" {
-		t.Fatalf("poll failed to advance: %+v, cursor %d", page, a.pollNext[r.ID])
+	if len(page.Lines) != 2 || !page.Truncated || !strings.Contains(page.Lines[0].Text, "exceeds") || page.Lines[1].Text != "next" {
+		t.Fatalf("read stalled on an oversized line: %+v", page)
 	}
 }
 
@@ -199,7 +196,7 @@ func TestOutputToolsWaitForDurableFinalResult(t *testing.T) {
 		t.Fatalf("missing persistence failure: %+v", jobs)
 	}
 
-	a.pendingTool = &contextual.ToolRequest{Tool: "poll", ID: r.ID}
+	a.pendingTool = &contextual.ToolRequest{Tool: "task_output", ID: r.ID}
 
 	if cmd := a.runPendingTool(); cmd != nil || !a.agentStopped || a.pendingTool != nil || len(a.Session.Messages) != 0 {
 		t.Fatal("unsaved final output reached conversation")
@@ -215,10 +212,10 @@ func TestOutputReadDefersBeforeConsumingFullContext(t *testing.T) {
 	a.agentStopped = false
 	a.Session.Messages = []session.Message{{Role: "user", Content: strings.Repeat("long context ", 3000)}}
 	id := session.ID()
-	a.pendingTool = &contextual.ToolRequest{Tool: "poll", ID: id}
+	a.pendingTool = &contextual.ToolRequest{Tool: "task_output", ID: id}
 	a.runPendingTool()
 
-	if a.popup == nil || a.popup.Kind != "overflow" || a.pendingTool == nil || a.agentReads != 0 || a.pollNext[id] != 0 || len(a.Session.Messages) != 1 {
+	if a.popup == nil || a.popup.Kind != "overflow" || a.pendingTool == nil || a.agentReads != 0 || len(a.Session.Messages) != 1 {
 		t.Fatal("read consumed context before compaction")
 	}
 
@@ -232,7 +229,7 @@ func TestOutputReadDefersBeforeConsumingFullContext(t *testing.T) {
 func TestFailedToolCompactionDoesNotRetryEveryTick(t *testing.T) {
 	a := fixture(t)
 	a.agentStopped = false
-	a.pendingTool = &contextual.ToolRequest{Tool: "poll", ID: session.ID()}
+	a.pendingTool = &contextual.ToolRequest{Tool: "task_output", ID: session.ID()}
 	a.finishCompact(compactMsg{Err: context.Canceled})
 
 	if a.pendingTool != nil || !a.agentStopped || a.agentReads != 0 {
@@ -252,7 +249,7 @@ func TestLargeContextDoesNotOverflowOutputBudget(t *testing.T) {
 	a.Client.HTTP.Transport = transport(func(*http.Request) (*http.Response, error) {
 		return response(`{"done":true,"message":{"role":"assistant","content":"observed"}}`), nil
 	})
-	a.pendingTool = &contextual.ToolRequest{Tool: "poll", ID: r.ID}
+	a.pendingTool = &contextual.ToolRequest{Tool: "task_output", ID: r.ID}
 	a.runPendingTool()
 	drain(t, a)
 

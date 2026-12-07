@@ -31,6 +31,15 @@ func (a *App) transcript(w int) []rendered {
 // windowTranscript renders one view without borrowing another window's navigation state.
 func (a *App) windowTranscript(view *conversationView, w int, focused bool) []rendered {
 	p := a.Config.Palette()
+	if view.surface != nil {
+		buffer := a.surfaceBuffers[view.surface.window.BufferID]
+		rows := make([]rendered, len(buffer.Lines))
+		for i, line := range buffer.Lines {
+			rows[i] = rendered{Text: styledSurfaceLine(line, i, buffer.Spans, p), Message: -1, Block: -1, Section: "buffer", Source: i}
+		}
+		view.rows = rows
+		return rows
+	}
 	var out []rendered
 	section, sourceLine, sourceCell := "summary-header", 0, 0
 	add := func(text string, index int) {
@@ -67,6 +76,9 @@ func (a *App) windowTranscript(view *conversationView, w int, focused bool) []re
 		if m.Role == "assistant" {
 			label = "WRAITH"
 			c = p.Second
+		} else if m.Notice() {
+			label = "NOTICE"
+			c = p.Muted
 		}
 
 		marker := "◇"
@@ -123,6 +135,19 @@ func (a *App) windowTranscript(view *conversationView, w int, focused bool) []re
 		}
 		section, sourceLine, sourceCell = "gap", 0, 0
 		add("", i)
+	}
+	// queued prompts are shown below the live reply; they are not messages yet, so nothing can select or edit them.
+	// every row gets its own source line, so a cursor resting on one stays there when the view is rebuilt.
+	section, sourceLine, sourceCell = "queued", 0, 0
+	for _, text := range a.queued {
+		add(ink(p.Muted, "◇ YOU  queued · sent with the next model call"), -1)
+		sourceLine++
+		for _, line := range strings.Split(clean(text), "\n") {
+			add(ink(p.Muted, line), -1)
+			sourceLine++
+		}
+		add("", -1)
+		sourceLine++
 	}
 	view.reflow(out)
 	return out

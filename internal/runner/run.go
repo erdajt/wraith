@@ -133,7 +133,8 @@ func (h History) execute(ctx context.Context, r Record, live *liveRun, emit func
 	cmd.Cancel = func() error {
 		err := syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
 		if errors.Is(err, syscall.ESRCH) {
-			return nil
+			// nothing was left to stop, so the wait reports the process's own exit.
+			return os.ErrProcessDone
 		}
 		return err
 	}
@@ -162,12 +163,23 @@ func (h History) execute(ctx context.Context, r Record, live *liveRun, emit func
 		}
 	}()
 	err := cmd.Start()
+	// a process that could not start failed by itself, unless the stop is what refused it.
+	own := err != nil && (child.Err() == nil || !errors.Is(err, child.Err()))
 	if err == nil {
 		if started != nil {
 			started()
 		}
 		err = cmd.Wait()
 		_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+
+		own = cmd.ProcessState != nil && cmd.ProcessState.Exited()
+		if own && child.Err() != nil && errors.Is(err, child.Err()) {
+			// the process exited by itself as a stop landed, so its exit status is the outcome.
+			err = nil
+			if !cmd.ProcessState.Success() {
+				err = &exec.ExitError{ProcessState: cmd.ProcessState}
+			}
+		}
 	}
 
 	close(stop)
@@ -176,6 +188,16 @@ func (h History) execute(ctx context.Context, r Record, live *liveRun, emit func
 		err = fmt.Errorf("checkpoint output: %w", checkpointErr)
 	}
 
+	exitCode := -1
+	if cmd.ProcessState != nil {
+		exitCode = cmd.ProcessState.ExitCode()
+	}
+	return h.finish(ctx, r, live, output, exitCode, err, own)
+}
+
+// finish records bounded output and final status before removing the recovery journal.
+// own reports that the work ended by itself; a stop or deadline that landed afterwards does not relabel it.
+func (h History) finish(ctx context.Context, r Record, live *liveRun, output *capture, exitCode int, err error, own bool) (Record, error) {
 	r.Finished = time.Now().UTC()
 	r.Output = output.text.String()
 	r.Captured = len(r.Output)
@@ -183,18 +205,19 @@ func (h History) execute(ctx context.Context, r Record, live *liveRun, emit func
 	r.TailOffset, r.TailLine = output.observed-int64(len(output.tail)), output.tailLine+1
 	r.Truncated = output.truncated
 	r.Status = "completed"
-	if cmd.ProcessState != nil {
-		r.ExitCode = cmd.ProcessState.ExitCode()
-	}
+	r.ExitCode = exitCode
 	if err != nil {
 		r.Error = err.Error()
 		r.Status = "failed"
 	}
-	if ctx.Err() != nil {
+	if ctx.Err() != nil && !own {
 		r.Status = "cancelled"
 		r.Error = ctx.Err().Error()
+		var cause stopCause
 		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
 			r.Status = "timed_out"
+		} else if errors.As(context.Cause(ctx), &cause) {
+			r.StopCause = string(cause)
 		}
 	}
 
@@ -204,6 +227,7 @@ func (h History) execute(ctx context.Context, r Record, live *liveRun, emit func
 	if saveErr := h.Save(r); saveErr != nil {
 		return r, saveErr
 	}
+	completeOutput(live.prefix, r)
 	return r, os.RemoveAll(live.directory)
 }
 

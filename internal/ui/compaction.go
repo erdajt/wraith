@@ -35,7 +35,7 @@ func (a *App) startCompact() tea.Cmd {
 	c := a.runtimeConfig()
 	c.Model = s.Model
 	instructions := a.Instructions
-	client := a.Client
+	client, owner := a.Client, a.conversation
 	think, thinkingErr := a.Info.Think("off")
 	if thinkingErr != nil {
 		think, _ = a.Info.Think("low")
@@ -60,8 +60,8 @@ func (a *App) startCompact() tea.Cmd {
 	go func() {
 		defer cancel()
 
-		result, e := contextual.Compact(ctx, client, s, c, instructions, think, func(phase string) { a.post(progressMsg(phase)) })
-		a.post(compactMsg{result, archive, e})
+		result, e := contextual.Compact(ctx, client, s, c, instructions, think, func(phase string) { a.post(progressMsg{owner, phase}) })
+		a.post(compactMsg{owner, result, archive, e})
 	}()
 	return a.next()
 }
@@ -75,6 +75,7 @@ func (a *App) finishCompact(m compactMsg) tea.Cmd {
 		a.pendingPrompt = ""
 		a.pendingAgent = false
 		a.pendingTool, a.agentStopped = nil, true
+		a.restoreQueued()
 		a.notice = "compaction stopped: " + m.Err.Error()
 		return nil
 	}
@@ -85,12 +86,16 @@ func (a *App) finishCompact(m compactMsg) tea.Cmd {
 		a.pendingPrompt = ""
 		a.pendingAgent = false
 		a.pendingTool, a.agentStopped = nil, true
+		a.restoreQueued()
 		a.notice = "could not commit compacted context: " + err.Error()
 		return nil
 	}
-	a.remapConversation(a.Session.Messages, m.Session.Messages)
+	if a.onScreen() {
+		// the windows and their folds show this conversation, so they follow its messages to their new places.
+		a.remapConversation(a.Session.Messages, m.Session.Messages)
+		a.thinkingExpanded = map[string]bool{}
+	}
 	a.Session = m.Session
-	a.thinkingExpanded = map[string]bool{}
 	a.notice = "compacted · original context archived · pins and prior facts retained"
 
 	if a.pendingPrompt != "" {
@@ -106,14 +111,23 @@ func (a *App) finishCompact(m compactMsg) tea.Cmd {
 		return a.runPendingTool()
 	}
 	if a.pendingAgent {
+		// the call compaction made room for is owed like any other, so it survives a start that fails.
 		a.pendingAgent = false
-		return a.startChat()
+		return a.continueEvidence()
 	}
 
 	if a.proposal != nil {
-		return a.approve(*a.proposal)
+		return a.raise("command approval", a.approveProposal)
 	}
 	return nil
+}
+
+// declineOverflow keeps the context as it is: nothing pending is sent, and queued prompts return to the draft.
+func (a *App) declineOverflow() {
+	a.pendingPrompt = ""
+	a.pendingAgent = false
+	a.pendingTool = nil
+	a.restoreQueued()
 }
 
 // declineCompact persists a decline and starts compaction after the third refusal.

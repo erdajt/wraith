@@ -82,13 +82,11 @@ func (a *App) menuKey(k tea.KeyMsg) tea.Cmd {
 		if m.Kind == "command-preview" && a.proposal != nil {
 			return a.approve(*a.proposal)
 		}
-		if m.Kind == "approval" {
+		if m.Kind == "approval" || m.Kind == "command-policy" {
 			a.declineCommand()
 		}
 		if m.Kind == "overflow" {
-			a.pendingPrompt = ""
-			a.pendingAgent = false
-			a.pendingTool = nil
+			a.declineOverflow()
 		}
 		if m.Kind == "compact" {
 			return a.declineCompact()
@@ -123,9 +121,7 @@ func (a *App) menuKey(k tea.KeyMsg) tea.Cmd {
 		}
 
 		if m.Kind == "overflow" {
-			a.pendingPrompt = ""
-			a.pendingAgent = false
-			a.pendingTool = nil
+			a.declineOverflow()
 			a.popup = nil
 			return nil
 		}
@@ -188,9 +184,7 @@ func (a *App) menuKey(k tea.KeyMsg) tea.Cmd {
 			if choice.Value == "yes" {
 				return a.startCompact()
 			}
-			a.pendingPrompt = ""
-			a.pendingAgent = false
-			a.pendingTool = nil
+			a.declineOverflow()
 		case "sessions":
 			return a.resume(choice.Value)
 		case "archives":

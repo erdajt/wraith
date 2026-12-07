@@ -16,7 +16,7 @@ func (a *App) memoryCommand(name, arg string) tea.Cmd {
 	switch name {
 	case "help", "h", "?":
 		a.popup = &menu{Kind: "help", Title: "wraith · command reference", Items: a.helpItems()}
-	case "instructions", "memory":
+	case "instructions":
 		return a.edit("instructions", "", "", -1)
 	case "remember":
 		if arg == "" {

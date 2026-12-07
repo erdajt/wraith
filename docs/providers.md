@@ -1,14 +1,15 @@
 # providers
 
-`/providers` chooses a configured backend. selecting a profile opens its model catalog unless it has a saved default. `/models` opens the active provider's model picker; `/model exact-model-id` selects an id directly. a session records its provider and model, including when resumed.
+`/provider` chooses a configured backend. selecting a profile opens its model catalog unless it has a saved default. `/model` opens the active provider's model picker; `/model exact-model-id` selects an id directly. a session records its provider and model, including when resumed.
 
 | kind | transport | model discovery |
 | --- | --- | --- |
+| `plugin` | registered lua callbacks and streamed invocation replies | extension-defined model catalog |
 | `ollama` | native streaming chat | installed models from `/api/tags` |
 | `openai` | openai-compatible chat completions and sse | `/models`, or configured ids |
 | `anthropic` | messages api and sse | `/models`, or configured ids |
 | `codex-cli` | installed `codex exec` with json events | native cached catalog, then app-server `model/list`; configurable ids |
-| `claude-cli` | installed `claude -p` with streaming json | configured ids, plus `default` when no catalog is set |
+| `claude-cli` | installed `claude -p` with streaming json | configured ids, or `default` with the cli aliases `fable`, `opus` and `sonnet` |
 
 built-in profiles are `ollama`, `openai`, `anthropic`, `deepseek`, `codex` and `claude`. add any number of named compatible endpoints. model availability and thinking capabilities vary by account and model; configured catalogs are explicit ids, not a claim that the service grants access.
 
@@ -51,8 +52,8 @@ wraith --provider codex
 
 `providers.<name>.action_protocol` accepts `auto`, `native` or `text`; an omitted value means `auto`.
 
-- `auto` uses native function calls for ollama models that advertise tools. other providers keep the text request protocol.
-- `native` enables function calls for ollama, openai-compatible or anthropic endpoints. select a model that supports tools; unsupported endpoints report their error without a silent fallback.
+- `auto` uses native function calls for ollama and plugin models that advertise tools. other providers keep the text request protocol.
+- `native` enables function calls for ollama, openai-compatible, anthropic or plugin providers. select a model that supports tools; unsupported endpoints report their error without a silent fallback.
 - `text` uses the existing fenced request protocol. cli providers always use this transport and reject `native`.
 
 both transports use the same approval window. agent mode offers command requests and bounded output reads. blocks mode offers command requests only. compaction and structured extraction requests offer no tools. tool schemas count toward the request budget.
@@ -63,11 +64,11 @@ calls are converted to ordinary conversation text, and job receipts/results retu
 
 ## cli profiles
 
-install and authenticate the CLI separately. the default profiles reuse its saved login. `command` is an executable-and-arguments array, allowing an absolute path or your own wrapper. `/models` opens the codex catalog and supports `j`/`k`, arrows, filtering and enter. choosing a model saves it as that provider's default and refreshes its context and thinking settings. `/model exact-model-id` also selects directly.
+install and authenticate the CLI separately. the default profiles reuse its saved login. `command` is an executable-and-arguments array, allowing an absolute path or your own wrapper. `/model` opens the codex catalog and supports `j`/`k`, arrows, filtering and enter. choosing a model saves it as that provider's default and refreshes its context and thinking settings. `/model exact-model-id` also selects directly.
 
 codex discovery reads `$CODEX_HOME/models_cache.json`, or `~/.codex/models_cache.json`. hidden models are excluded. when the cache is absent or unusable, wraith starts the native app server for a bounded `model/list` request; it does not start a conversation or generation. cached entries reflect the last codex catalog refresh and do not guarantee current account access. run codex itself to refresh stale metadata.
 
-an explicit nonempty `models` list replaces discovery. an old codex list containing only `default` now enables discovery; `default` remains available through `/model default`, where it omits the model flag. claude continues to use configured ids, or `default` when none are configured. custom codex wrappers need the app-server protocol for discovery without a cache; otherwise configure their model list.
+an explicit nonempty `models` list replaces discovery. an old codex list containing only `default` now enables discovery; `default` remains available through `/model default`, where it omits the model flag. claude has no discovery: a list that is empty or contains only `default` offers `default`, `fable`, `opus` and `sonnet`, which the cli resolves to its current models, and `/think` offers `low`, `medium`, `high`, `xhigh` and `max` unless the profile sets `thinking`. any other id still works through `/model <id>`. custom codex wrappers need the app-server protocol for discovery without a cache; otherwise configure their model list.
 
 wraith launches an isolated, noninteractive child for each request, sends the active conversation through stdin and reads structured response events. it does not attach to another interactive terminal or import an unrelated CLI conversation. wraith owns session persistence and compaction, so archived turns do not silently return through an independent CLI history.
 
@@ -91,7 +92,7 @@ for compatible APIs, `reasoning_effort` mode maps `off` to `none` and `on` to `m
 
 | field | purpose |
 | --- | --- |
-| `kind` | `ollama`, `openai`, `anthropic`, `codex-cli` or `claude-cli` |
+| `kind` | `ollama`, `openai`, `anthropic`, `codex-cli`, `claude-cli` or `plugin` |
 | `base_url` | endpoint for http backends; ollama falls back to the root `host` |
 | `model` | saved default selected when activating this profile |
 | `models` | explicit model ids; a nonempty list replaces discovery |
@@ -114,3 +115,10 @@ profile names are local labels. for example, two compatible endpoints can use di
 `/think` lists values supported by the active model/profile. `auto` leaves the backend default intact. `/thinking` and `appearance.thinking` control visibility, independently of generation effort. `za` or a click expands a returned thinking section. reasoning streams separately from the answer and is saved for local display; it is not replayed as ordinary conversation text.
 
 local startup and model switches run discovery/capability checks and preload the selected ollama model. api and cli profiles check their configured backend without downloading local weights. authenticated provider calls are not exercised by the offline fixture tests.
+
+
+## lua providers
+
+register `models`, `show` and `chat` callbacks with `wraith.providers.register`, then select a profile with `kind: plugin`. the host keeps model selection, thinking options, context checks, privacy filtering and tool approval in the native workflow. streaming replies use owned invocation ids; cancellation and reload retire them. provider discovery does not call a model generation callback.
+
+[the provider extension guide](lua/extensions.md#custom-providers) covers callback payloads, streamed deltas, errors and saved profile behavior. [request hooks](lua/extensions.md#request-hooks) transform native request data before final validation. trusted plugins can also access files and make independent network requests, so install only code you trust.

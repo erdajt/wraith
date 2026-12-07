@@ -8,11 +8,15 @@ import (
 
 	"github.com/erdajt/wraith/internal/config"
 	"github.com/erdajt/wraith/internal/contextual"
+	"github.com/erdajt/wraith/internal/modeltool"
 	"github.com/erdajt/wraith/internal/ollama"
 	"github.com/erdajt/wraith/internal/variables"
 )
 
 type Client struct {
+	Tools     *modeltool.Catalog
+	Adapter   Adapter
+	Transform func(context.Context, string, PromptData) (PromptData, error)
 	Variables variables.Snapshot
 	*ollama.Client
 	Profile config.Provider
@@ -39,6 +43,12 @@ func (c *Client) Models(ctx context.Context) ([]ollama.Model, error) {
 		return nil, err
 	}
 	c = private
+	if c.Profile.Kind == "plugin" {
+		if c.Adapter == nil {
+			return nil, fmt.Errorf("plugin provider %s is unavailable", c.Name)
+		}
+		return c.Adapter.Models(ctx)
+	}
 
 	if c.Profile.Kind == "ollama" {
 		return c.Client.Models(ctx)
@@ -58,13 +68,8 @@ func (c *Client) Models(ctx context.Context) ([]ollama.Model, error) {
 	}
 
 	if strings.HasSuffix(c.Profile.Kind, "-cli") {
-		names := c.Profile.Models
-		if len(names) == 0 {
-			names = []string{"default"}
-		}
-
 		var models []ollama.Model
-		for _, name := range names {
+		for _, name := range c.Profile.Catalog() {
 			models = append(models, ollama.Model{Name: name})
 		}
 		return models, nil
@@ -80,13 +85,19 @@ func (c *Client) Show(ctx context.Context, model string) (ollama.Info, error) {
 		return ollama.Info{}, privacyErr
 	}
 	c = private
+	if c.Profile.Kind == "plugin" {
+		if c.Adapter == nil {
+			return ollama.Info{}, fmt.Errorf("plugin provider %s is unavailable", c.Name)
+		}
+		return c.Adapter.Show(ctx, model)
+	}
 
 	if c.Profile.Kind == "ollama" {
 		return c.Client.Show(ctx, model)
 	}
 
 	info := ollama.Info{Capabilities: []string{"completion"}}
-	for _, value := range c.Profile.Thinking {
+	for _, value := range c.Profile.Efforts() {
 		switch value {
 		case "on":
 			info.Thinking.Values = append(info.Thinking.Values, true)
@@ -140,18 +151,31 @@ func (c *Client) Load(ctx context.Context, model, keepAlive string, options olla
 
 // Chat redacts the request, checks its budget and streams it through the selected provider.
 func (c *Client) Chat(ctx context.Context, request ollama.Request, emit func(ollama.Response)) (ollama.Response, error) {
+	request, err := c.transformRequest(ctx, request)
+	if err != nil {
+		return ollama.Response{}, err
+	}
 	private, sanitized, err := c.privateRequest(request)
 	if err != nil {
 		return ollama.Response{}, err
 	}
 	c, request = private, sanitized
 
-	if !requestFits(request) {
-		return ollama.Response{}, fmt.Errorf("redacted request exceeds context budget; compact, shorten private metadata or increase context")
+	input, err := requestTokens(request)
+	if err != nil {
+		return ollama.Response{}, err
+	}
+	if err := CheckContext(input, request.Options.Predict, request.Options.Context); err != nil {
+		return ollama.Response{}, err
 	}
 
 	var result ollama.Response
 	switch c.Profile.Kind {
+	case "plugin":
+		if c.Adapter == nil {
+			return ollama.Response{}, fmt.Errorf("plugin provider %s is unavailable", c.Name)
+		}
+		result, err = c.Adapter.Chat(ctx, request, emit)
 	case "ollama":
 		result, err = c.Client.Chat(ctx, request, emit)
 	case "openai":
@@ -172,7 +196,7 @@ func (c *Client) Chat(ctx context.Context, request ollama.Request, emit func(oll
 	if !result.Done || result.Reason == "length" || len(request.Tools) == 0 {
 		return result, &ollama.ActionError{Problem: "native action was incomplete or unavailable"}
 	}
-	content, err := contextual.NormalizeAction(request.ExecutionMode, result.Message.Content, calls)
+	content, err := contextual.NormalizeAction(request.ExecutionMode, result.Message.Content, calls, c.extensionCatalog(request))
 	if err != nil {
 		return result, &ollama.ActionError{Problem: err.Error()}
 	}

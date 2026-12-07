@@ -4,13 +4,20 @@ import (
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/erdajt/wraith/internal/commandline"
 )
 
 // rememberInput persists bounded input history while excluding environment and provider-setting commands.
 func (a *App) rememberInput(text string) {
 	text = strings.TrimSpace(text)
-	if a.demo || text == "" || strings.HasPrefix(text, "/set providers") || strings.HasPrefix(text, "/env") {
+	if a.demo || text == "" {
 		return
+	}
+	if strings.HasPrefix(text, "/") {
+		command := commandline.Parse(text)
+		if commandPrivate(command.Name, command.Argument) {
+			return
+		}
 	}
 
 	a.inputIndex = -1
@@ -33,6 +40,12 @@ func (a *App) rememberInput(text string) {
 	if err := a.Store.SaveInputs(a.Directory, a.inputHistory); err != nil {
 		a.notice = "input history: " + err.Error()
 	}
+}
+
+// commandPrivate excludes private variable and provider configuration from persistent history.
+func commandPrivate(name, argument string) bool {
+	name = strings.TrimSuffix(name, "!")
+	return strings.HasPrefix(name, "env") || name == "set" && strings.HasPrefix(strings.TrimSpace(argument), "providers")
 }
 
 // historyKey navigates input history with arrows and restores the draft when moving past its end.

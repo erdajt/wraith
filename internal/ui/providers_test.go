@@ -47,7 +47,7 @@ func TestProviderSecretsStayOutOfSettingsAndInputHistory(t *testing.T) {
 
 func TestModelCatalogIgnoresStaleAndDismissedRequests(t *testing.T) {
 	a := fixture(t)
-	a.modelCommand("models", "")
+	a.modelCommand("model", "")
 	old := modelsMsg{Serial: a.catalogSerial, Models: []ollama.Model{{Name: "old-model"}}}
 	a.Config.Providers["remote"] = config.Provider{Kind: "openai", BaseURL: "https://provider.invalid", Model: "new-model"}
 	a.activateProvider("remote", "new-model")
@@ -58,7 +58,7 @@ func TestModelCatalogIgnoresStaleAndDismissedRequests(t *testing.T) {
 		t.Fatal("old catalog replaced provider state")
 	}
 
-	a.modelCommand("models", "")
+	a.modelCommand("model", "")
 	dismissed := modelsMsg{Serial: a.catalogSerial, Models: old.Models}
 	a.popup = nil
 	a.Update(dismissed)
@@ -67,7 +67,7 @@ func TestModelCatalogIgnoresStaleAndDismissedRequests(t *testing.T) {
 		t.Fatal("dismissed catalog reopened")
 	}
 
-	a.modelCommand("models", "")
+	a.modelCommand("model", "")
 	a.Update(modelsMsg{Serial: a.catalogSerial, Models: []ollama.Model{{Name: "valid-model"}}})
 
 	if a.popup == nil || a.popup.Kind != "models" || a.popup.Items[0].Value != "valid-model" {

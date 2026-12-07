@@ -1,0 +1,302 @@
+package ui
+
+import (
+	"encoding/json"
+	"net/http"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/erdajt/wraith/internal/ollama"
+	"github.com/erdajt/wraith/internal/runner"
+	"github.com/erdajt/wraith/internal/session"
+)
+
+// requests records the last message of every model request and answers each with plain text.
+func requests(a *App) *[]string {
+	var seen []string
+	a.Client.HTTP.Transport = transport(func(r *http.Request) (*http.Response, error) {
+		var body ollama.Request
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			return nil, err
+		}
+		seen = append(seen, body.Messages[len(body.Messages)-1].Content)
+		return response(`{"done":true,"message":{"role":"assistant","content":"noted"}}`), nil
+	})
+	return &seen
+}
+
+// overdue makes every awaited command look as if it had outlived the foreground wait.
+func overdue(a *App) {
+	for id := range a.awaited {
+		a.awaited[id] = time.Now().Add(-time.Hour)
+	}
+}
+
+func TestWaitedCommandStartsWithoutReceiptOrModelCall(t *testing.T) {
+	a := fixture(t)
+	seen := requests(a)
+	a.approve(proposal{Command: "sleep 30", Continue: true})
+	id := a.proposal.launch.ID
+	a.runApproved()
+	a.syncJobs()
+	drain(t, a)
+
+	if len(*seen) != 0 || len(a.Session.Messages) != 0 || a.busy || a.executing || a.popup != nil {
+		t.Fatalf("waited command called the model or wrote a receipt at start: %v", *seen)
+	}
+	if _, waiting := a.awaited[id]; !waiting {
+		t.Fatal("turn is not waiting on its command")
+	}
+	if r, err := a.jobRecord(id); err != nil || r.Detached || !r.Background {
+		t.Fatalf("waited command was not tracked as a waited job: %+v %v", r, err)
+	}
+}
+
+func TestCommandOutlivingTheWaitMovesToTheBackgroundOnce(t *testing.T) {
+	a := fixture(t)
+	seen := requests(a)
+	a.approve(proposal{Command: "sleep 30", Continue: true})
+	id := a.proposal.launch.ID
+	a.runApproved()
+	overdue(a)
+	a.syncJobs()
+	drain(t, a)
+	a.syncJobs()
+	drain(t, a)
+
+	if len(*seen) != 1 || !strings.Contains((*seen)[0], "moved to the background") || !strings.Contains((*seen)[0], "id: "+id) || !strings.Contains((*seen)[0], "status: running") {
+		t.Fatalf("overdue command did not hand the turn one running receipt: %v", *seen)
+	}
+	if len(a.awaited) != 0 {
+		t.Fatal("turn still waits on a command it was told about")
+	}
+	if r, err := a.jobRecord(id); err != nil || !r.Finished.IsZero() {
+		t.Fatalf("moving to the background stopped the command: %+v %v", r, err)
+	}
+
+	finished := runner.Record{ID: id, Session: a.Session.ID, Generation: a.generation, Agent: true, ShareOutput: true, Command: "sleep 30", Status: "completed", Output: "never inlined", Finished: time.Now()}
+	a.pendingRuns[id] = finished
+	a.deliverRuns()
+	drain(t, a)
+
+	if len(*seen) != 2 || !strings.Contains((*seen)[1], "background command finished") || !strings.Contains((*seen)[1], "status: completed") || strings.Contains((*seen)[1], "never inlined") {
+		t.Fatalf("background completion was not one output-free notification: %v", *seen)
+	}
+}
+
+func TestStoppedTurnGetsNoReceiptForItsOverdueCommand(t *testing.T) {
+	for _, reason := range []string{"stopped", "newer turn", "other session"} {
+		t.Run(reason, func(t *testing.T) {
+			a := fixture(t)
+			seen := requests(a)
+			a.approve(proposal{Command: "sleep 30", Continue: true})
+			a.runApproved()
+			switch reason {
+			case "stopped":
+				a.agentStopped = true
+			case "newer turn":
+				a.generation = session.ID()
+			case "other session":
+				a.Session = session.New("other")
+			}
+			overdue(a)
+			a.syncJobs()
+			drain(t, a)
+
+			if len(*seen) != 0 || len(a.Session.Messages) != 0 || len(a.awaited) != 0 {
+				t.Fatalf("a turn that no longer waits received a receipt: %v", *seen)
+			}
+		})
+	}
+}
+
+func TestNewPromptReleasesWaitedCommandsWithReceiptsFirst(t *testing.T) {
+	a := fixture(t)
+	a.Client.HTTP.Transport = transport(func(r *http.Request) (*http.Response, error) {
+		var body ollama.Request
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			return nil, err
+		}
+		n := len(body.Messages)
+		if n < 3 || !strings.Contains(body.Messages[n-2].Content, "moved to the background") || body.Messages[n-1].Content != "do something else" {
+			t.Errorf("request did not carry the receipt before the prompt: %+v", body.Messages)
+		}
+		return response(`{"done":true,"message":{"role":"assistant","content":"noted"}}`), nil
+	})
+	a.approve(proposal{Command: "sleep 30", Continue: true})
+	id := a.proposal.launch.ID
+	a.runApproved()
+	a.Prompt.Set("do something else")
+	a.submit()
+	drain(t, a)
+
+	if len(a.awaited) != 0 || len(a.Session.Messages) != 3 || !a.Session.Messages[0].Notice() || a.Session.Messages[0].Evidence.ID != id || a.Session.Messages[1].Content != "do something else" {
+		t.Fatalf("prompt did not release the waited command: %+v", a.Session.Messages)
+	}
+	saved, err := a.Store.Load(a.Session.ID)
+	if err != nil || len(saved.Messages) != 3 || saved.Messages[0].Evidence == nil {
+		t.Fatalf("receipt was not saved with the prompt: %v", err)
+	}
+}
+
+func TestBackgroundCompletionWakesTheModelAcrossTurnsUnlessStopped(t *testing.T) {
+	for _, stopped := range []bool{false, true} {
+		a := fixture(t)
+		seen := requests(a)
+		id := session.ID()
+		a.Session.Messages = append(a.Session.Messages, session.Evidence{ID: id, Kind: "started", Command: "make"}.Message())
+		a.generation, a.agentStopped = session.ID(), stopped
+		a.pendingRuns[id] = runner.Record{ID: id, Session: a.Session.ID, Generation: session.ID(), Agent: true, ShareOutput: true, Command: "make", Status: "failed", ExitCode: 2, Finished: time.Now()}
+		a.deliverRuns()
+		drain(t, a)
+
+		last := a.Session.Messages[len(a.Session.Messages)-1]
+		if stopped {
+			last = a.Session.Messages[1]
+		}
+		if len(a.Session.DeliveredRuns) != 1 || !strings.Contains(a.Session.Messages[1].Content, "exit: 2") {
+			t.Fatalf("completion was not stored: %+v", a.Session.Messages)
+		}
+		if want := map[bool]int{false: 1, true: 0}[stopped]; len(*seen) != want || stopped != last.Notice() {
+			t.Fatalf("stopped=%t: model was called %d times", stopped, len(*seen))
+		}
+	}
+}
+
+func TestWaitedResultFromAnOlderTurnDoesNotRestartIt(t *testing.T) {
+	a := fixture(t)
+	seen := requests(a)
+	a.generation, a.agentStopped = session.ID(), false
+	id := session.ID()
+	a.pendingRuns[id] = runner.Record{ID: id, Session: a.Session.ID, Generation: session.ID(), Agent: true, ShareOutput: true, Command: "id", Status: "completed", Output: "uid=1000\n", Finished: time.Now()}
+	a.deliverRuns()
+	drain(t, a)
+
+	if len(*seen) != 0 || len(a.Session.Messages) != 1 || !strings.Contains(a.Session.Messages[0].Content, "uid=1000") {
+		t.Fatalf("older waited result restarted its turn or lost output: %v", *seen)
+	}
+}
+
+func TestOverdueCommandWaitsForAFreeWorkspaceBeforeItsReceipt(t *testing.T) {
+	a := fixture(t)
+	seen := requests(a)
+	a.approve(proposal{Command: "sleep 30", Continue: true})
+	a.runApproved()
+	overdue(a)
+	a.busy = true
+	a.syncJobs()
+
+	if len(a.Session.Messages) != 0 || len(a.awaited) != 1 {
+		t.Fatal("a receipt was saved in the middle of another operation")
+	}
+
+	a.busy = false
+	a.syncJobs()
+	drain(t, a)
+	if len(*seen) != 1 || len(a.awaited) != 0 || !strings.Contains((*seen)[0], "moved to the background") {
+		t.Fatalf("receipt did not follow once the workspace was free: %v", *seen)
+	}
+}
+
+// TestOwedModelCallSurvivesARequestThatCannotStart keeps the call owed without retrying on every tick.
+// it is retried when the configuration changes or after a pause, and the failed attempt closes nothing on screen.
+func TestOwedModelCallSurvivesARequestThatCannotStart(t *testing.T) {
+	a := fixture(t)
+	seen := requests(a)
+	a.generation, a.agentStopped = session.ID(), false
+	a.Config.Thinking = "unsupported level"
+	r := runner.Record{ID: session.ID(), Session: a.Session.ID, Generation: a.generation, Agent: true, ShareOutput: true, Command: "id", Status: "completed", Output: "uid=1000\n", Finished: time.Now()}
+	a.pendingRuns[r.ID] = r
+	a.showRun(r, r.Output)
+	viewer := a.popup
+	a.deliverRuns()
+	drain(t, a)
+
+	if len(*seen) != 0 || len(a.Session.Messages) != 1 || a.receiptSession != a.Session.ID || a.popup != viewer || !strings.Contains(a.notice, "/think") {
+		t.Fatalf("a request that could not start dropped its owed call or closed the viewer: %d calls, owed %q", len(*seen), a.receiptSession)
+	}
+
+	a.notice = ""
+	a.deliverRuns()
+	drain(t, a)
+	if a.notice != "" || len(*seen) != 0 || a.receiptSession != a.Session.ID {
+		t.Fatal("the failed request was retried at once")
+	}
+
+	a.owedAfter = time.Time{}
+	a.deliverRuns()
+	drain(t, a)
+	if !strings.Contains(a.notice, "/think") || len(*seen) != 0 {
+		t.Fatal("the owed call was not retried after its pause")
+	}
+
+	a.Config.Thinking = "auto"
+	a.deliverRuns()
+	drain(t, a)
+	a.deliverRuns()
+	drain(t, a)
+	if len(*seen) != 1 || a.receiptSession != "" || !strings.Contains((*seen)[0], "uid=1000") {
+		t.Fatalf("owed call did not start once when the configuration changed: %d calls", len(*seen))
+	}
+}
+
+func TestWakeTellsTheModelAboutCommandsStillWaitedOn(t *testing.T) {
+	a := fixture(t)
+	a.Client.HTTP.Transport = transport(func(r *http.Request) (*http.Response, error) {
+		var body ollama.Request
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			return nil, err
+		}
+		n := len(body.Messages)
+		if n < 3 || !strings.Contains(body.Messages[n-2].Content, "uid=1000") || !strings.Contains(body.Messages[n-1].Content, "moved to the background") {
+			t.Errorf("wake did not carry the result and then the receipt: %+v", body.Messages)
+		}
+		return response(`{"done":true,"message":{"role":"assistant","content":"noted"}}`), nil
+	})
+	a.approve(proposal{Command: "sleep 30", Continue: true})
+	waited := a.proposal.launch.ID
+	a.runApproved()
+	r := runner.Record{ID: session.ID(), Session: a.Session.ID, Generation: a.generation, Agent: true, ShareOutput: true, Command: "id", Status: "completed", Output: "uid=1000\n", Finished: time.Now()}
+	a.pendingRuns[r.ID] = r
+	a.deliverRuns()
+	drain(t, a)
+
+	if len(a.awaited) != 0 || len(a.Session.Messages) != 3 || a.Session.Messages[1].Evidence == nil || a.Session.Messages[1].Evidence.ID != waited {
+		t.Fatalf("waited command was not released before the wake: %+v", a.Session.Messages)
+	}
+}
+
+// TestRetryAndCompactionCallsCarryPendingNotices proves no model call starts with a finished command left unsaid.
+func TestRetryAndCompactionCallsCarryPendingNotices(t *testing.T) {
+	for _, path := range []string{"retry", "compaction"} {
+		a := fixture(t)
+		seen := requests(a)
+		a.generation, a.agentStopped = session.ID(), false
+		a.Session.Messages = []session.Message{{Role: "user", Content: "go on"}}
+		r := runner.Record{ID: session.ID(), Session: a.Session.ID, Agent: true, ShareOutput: true, Command: "id", Status: "completed", Output: "uid=1000\n", Finished: time.Now()}
+		a.pendingRuns[r.ID] = r
+		if path == "retry" {
+			a.sessionCommand("retry", "")
+		} else {
+			a.pendingAgent = true
+			a.finishCompact(compactMsg{Session: a.Session.Clone()})
+		}
+		drain(t, a)
+		if len(*seen) != 1 || !strings.Contains((*seen)[0], "uid=1000") || len(a.pendingRuns) != 0 {
+			t.Fatalf("%s started a call without the pending notice: %d calls", path, len(*seen))
+		}
+	}
+}
+
+// TestCallThatCannotStartAddsNoTerminalSnapshot keeps a paced retry from growing the conversation.
+func TestCallThatCannotStartAddsNoTerminalSnapshot(t *testing.T) {
+	a := fixture(t)
+	a.Config.Execution.AutoShare = true
+	a.Config.Thinking = "unsupported level"
+	a.Session.Messages = []session.Message{{Role: "user", Content: "go on"}}
+	a.startChat()
+	if len(a.Session.Messages) != 1 || !strings.Contains(a.notice, "/think") {
+		t.Fatalf("a call that could not start changed the conversation: %d messages, %q", len(a.Session.Messages), a.notice)
+	}
+}

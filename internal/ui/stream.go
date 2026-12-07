@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+	"unicode"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/erdajt/wraith/internal/contextual"
@@ -16,6 +17,9 @@ import (
 	"github.com/erdajt/wraith/internal/vim"
 )
 
+// maxQueued bounds the prompts that wait for one model call, so a repeating key or extension cannot grow them without end.
+const maxQueued = 32
+
 // submit dispatches commands or persists a prompt after privacy and context-budget checks.
 func (a *App) submit() tea.Cmd {
 	draft := a.Prompt.String()
@@ -24,8 +28,8 @@ func (a *App) submit() tea.Cmd {
 		return nil
 	}
 	if strings.HasPrefix(text, "/") {
-		a.Prompt = vim.New()
-		return a.runCommand(strings.TrimPrefix(text, "/"))
+		line := strings.TrimLeftFunc(draft, unicode.IsSpace)
+		return a.submitCommand(line, commandInputPrompt)
 	}
 
 	if name, _, assignment := strings.Cut(text, "="); assignment && !strings.ContainsAny(strings.TrimSpace(name), " \t\n") {
@@ -41,12 +45,20 @@ func (a *App) submit() tea.Cmd {
 		a.notice = "model is loading · draft retained"
 		return nil
 	}
-	if a.busy {
-		a.notice = "wait for the current operation or press " + a.Config.Keys["cancel"]
-		return nil
-	}
 	if a.demo {
 		a.notice = "demo mode does not send prompts"
+		return nil
+	}
+	if a.busy {
+		if len(a.queued) >= maxQueued {
+			a.notice = fmt.Sprintf("%d prompts are already queued · draft retained", maxQueued)
+			return nil
+		}
+		// the conversation is taken: the prompt waits its turn and joins the next model call.
+		a.queued = append(a.queued, text)
+		a.rememberInput(text)
+		a.Prompt = vim.New()
+		a.notice = "prompt queued · sent with the next model call · press " + a.Config.Keys["cancel"] + " to edit it"
 		return nil
 	}
 
@@ -55,7 +67,10 @@ func (a *App) submit() tea.Cmd {
 		return nil
 	}
 
-	probe, _ := a.pendingEvidence()
+	probe, _, _ := a.pendingEvidence()
+	released := a.releaseAwaited(&probe)
+	// prompts still queued were written first, so they are sent first, in the same save.
+	a.takeQueued(&probe)
 	probe.Messages = append(probe.Messages, session.Message{Role: "user", Content: text})
 	if _, err := a.chatBudget(probe); err != nil {
 		a.notice = err.Error()
@@ -71,30 +86,114 @@ func (a *App) submit() tea.Cmd {
 		return nil
 	}
 
+	probe.Draft = ""
+	if probe.Title == "untitled" {
+		r := []rune(text)
+		probe.Title = string(r[:min(len(r), 60)])
+	}
+	// nothing of the old turn is given up until the new one is saved.
+	if err := a.Store.Save(probe); err != nil {
+		a.notice = err.Error()
+		return nil
+	}
+	original := a.Session
+	a.Session, a.queued = probe, nil
 	a.rememberInput(text)
 	a.Prompt = vim.New()
 	a.agentReads, a.pendingTool = 0, nil
 	a.agentSteps = 0
 	a.generation, a.agentStopped = session.ID(), false
-	a.proposal = nil
-	original := a.Session
-	probe.Draft = ""
-	a.Session = probe
-	if a.Session.Title == "untitled" {
-		r := []rune(text)
-		a.Session.Title = string(r[:min(len(r), 60)])
+	// a new prompt supersedes whatever the assistant was waiting to ask.
+	a.proposal, a.pendingAgent = nil, false
+	a.dropHeld()
+	for _, id := range released {
+		delete(a.awaited, id)
 	}
-	if err := a.Store.Save(a.Session); err != nil {
-		a.Session = original
-		a.Prompt.Set(draft)
-		a.notice = err.Error()
+	return a.startChatSubmission(&chatSubmission{Before: original, Draft: draft})
+}
+
+// sendQueued starts a turn for prompts queued while the conversation was taken, once nothing else holds it.
+// an open dialog is answered first, and a tool reply never gets here, because its own model call carries the queue.
+// a request that could not even be shown is superseded, as a submitted prompt supersedes it.
+func (a *App) sendQueued() tea.Cmd {
+	if len(a.queued) == 0 || !a.canContinue() {
 		return nil
 	}
-	return a.startChat()
+	if a.paused() {
+		return nil
+	}
+	if err := a.refreshVariables(); err != nil {
+		a.notice = err.Error()
+		a.pause()
+		return nil
+	}
+
+	// the prompts stay queued until the context has room, so declining compaction returns them to the draft.
+	probe, _, _ := a.pendingEvidence()
+	a.releaseAwaited(&probe)
+	a.takeQueued(&probe)
+	if _, err := a.chatBudget(probe); err != nil {
+		a.notice = err.Error()
+		var overflow *provider.ContextError
+		if !errors.As(err, &overflow) {
+			a.pause()
+			return nil
+		}
+		if a.Config.Compact.Mode == "auto" {
+			cmd := a.startCompact()
+			if !a.busy {
+				a.pause()
+			}
+			return cmd
+		}
+		return a.raise("compaction", func() tea.Cmd {
+			// the queue may have gone back to the draft while this waited.
+			if len(a.queued) == 0 {
+				return nil
+			}
+			a.popup = &menu{Kind: "overflow", Title: "compact before sending the queued prompt?", Items: []item{{"yes · compact and send", "yes", ""}, {"no · return it to the draft", "no", ""}}}
+			return nil
+		})
+	}
+
+	a.proposal = nil
+	a.generation, a.agentStopped = session.ID(), false
+	return a.continueEvidence()
+}
+
+// takeQueued moves the queued prompts into a conversation as user messages and reports whether there were any.
+func (a *App) takeQueued(candidate *session.Session) bool {
+	for _, text := range a.queued {
+		candidate.Messages = append(candidate.Messages, session.Message{Role: "user", Content: text})
+		if candidate.Title == "untitled" {
+			r := []rune(text)
+			candidate.Title = string(r[:min(len(r), 60)])
+		}
+	}
+	return len(a.queued) > 0
+}
+
+// restoreQueued returns queued prompts to the draft, ahead of anything typed since, so nothing unsent is lost.
+func (a *App) restoreQueued() {
+	// the draft belongs to the conversation on screen; any other keeps its prompts queued for its next call.
+	if len(a.queued) == 0 || !a.onScreen() {
+		return
+	}
+	text := strings.Join(a.queued, "\n\n")
+	if draft := a.Prompt.String(); draft != "" {
+		text += "\n\n" + draft
+	}
+	a.Prompt.Set(text)
+	a.queued = nil
 }
 
 // startChat prepares session context and starts a cancellable response stream with corrective retries.
 func (a *App) startChat() tea.Cmd {
+	return a.startChatSubmission(nil)
+}
+
+// startChatSubmission retains the submitted draft until transformed context has passed validation.
+func (a *App) startChatSubmission(submission *chatSubmission) tea.Cmd {
 	if a.loading {
 		a.notice = "model is loading"
 		return nil
@@ -107,17 +206,19 @@ func (a *App) startChat() tea.Cmd {
 		return nil
 	}
 
-	if a.Config.Execution.AutoShare {
-		if err := a.syncTerminalEvidence(); err != nil {
-			a.notice = err.Error()
-			return nil
-		}
-	}
-
+	// checked before anything is added to the conversation, so a call that cannot start leaves no trace when retried.
 	think, err := a.Info.Think(a.Config.Thinking)
 	if err != nil {
 		a.notice = err.Error() + "; /retry after changing /think"
 		return nil
+	}
+	// a call the user did not just submit never snapshots a shell pane they are typing in,
+	// and the panes belong to the conversation on screen.
+	if a.Config.Execution.AutoShare && a.onScreen() && (submission != nil || !strings.HasPrefix(a.focus, "terminal")) {
+		if err := a.syncTerminalEvidence(); err != nil {
+			a.notice = err.Error()
+			return nil
+		}
 	}
 	if _, err = a.chatBudget(a.Session); err != nil {
 		a.notice = err.Error()
@@ -129,8 +230,15 @@ func (a *App) startChat() tea.Cmd {
 		if a.Config.Compact.Mode == "auto" {
 			return a.startCompact()
 		}
-		a.popup = &menu{Kind: "overflow", Title: "compact before continuing?", Items: []item{{"yes", "yes", "archive and compact"}, {"no", "no", "keep context without sending"}}}
-		return nil
+		ask := func() tea.Cmd {
+			a.popup = &menu{Kind: "overflow", Title: "compact before continuing?", Items: []item{{"yes", "yes", "archive and compact"}, {"no", "no", "keep context without sending"}}}
+			return nil
+		}
+		if submission != nil {
+			// the user's own send is what asks, so the question follows it directly.
+			return ask()
+		}
+		return a.raise("compaction", ask)
 	}
 
 	timeout, _ := time.ParseDuration(a.Config.Timeout)
@@ -138,14 +246,14 @@ func (a *App) startChat() tea.Cmd {
 	a.cancel = cancel
 	a.busy = true
 	a.compacting = false
-	if len(a.windows) == 1 {
+	if a.onScreen() && len(a.windows) == 1 {
 		a.follow = true
 	}
 	a.partial = session.Message{Role: "assistant"}
 	a.phase = "connecting"
 
 	req := a.chatRequest(a.Session, think)
-	client := a.Client
+	client, owner := a.Client, a.conversation
 	a.streamStopped = false
 	a.streamSerial++
 	serial := a.streamSerial
@@ -155,12 +263,12 @@ func (a *App) startChat() tea.Cmd {
 
 		r, e := client.ChatWithRepair(ctx, req, func(update provider.StreamUpdate) {
 			select {
-			case a.events <- streamMsg{Serial: serial, Chunk: update.Chunk, Retry: update.Retry, Problem: update.Problem, Rejected: update.Rejected}:
+			case a.events <- streamMsg{owner: owner, Serial: serial, Chunk: update.Chunk, Retry: update.Retry, Problem: update.Problem, Rejected: update.Rejected}:
 			case <-ctx.Done():
 			case <-a.done:
 			}
 		})
-		a.post(streamMsg{Serial: serial, Chunk: r, Final: true, Err: e})
+		a.post(streamMsg{owner: owner, Serial: serial, Chunk: r, Final: true, Err: e, Submission: submission})
 	}()
 	return a.next()
 }
@@ -168,6 +276,11 @@ func (a *App) startChat() tea.Cmd {
 // receive applies current stream events, persists completed responses and schedules follow-up actions.
 func (a *App) receive(m streamMsg) tea.Cmd {
 	if m.Serial != a.streamSerial {
+		// every stream has one reader on the shared channel until its final event is read,
+		// so an event of a replaced stream still passes the reader on, or another stream would lose it.
+		if !m.Final {
+			return a.next()
+		}
 		return nil
 	}
 
@@ -206,12 +319,18 @@ func (a *App) receive(m streamMsg) tea.Cmd {
 
 	a.busy = false
 	a.cancel = nil
+	var overflow *provider.ContextError
+	if errors.As(m.Err, &overflow) && a.partial.Content == "" && a.partial.Thinking == "" && m.Chunk.Message.Content == "" && m.Chunk.Message.Thinking == "" {
+		return a.recoverTransformedBudget(m)
+	}
 
 	if m.Err != nil {
 		if m.Chunk.Message.Content != "" || m.Chunk.Message.Thinking != "" {
 			a.partial = m.Chunk.Message
 		}
 		a.partial.Interrupted = true
+		// nothing is sent on top of a reply that failed; the user decides with the text back in the draft.
+		a.restoreQueued()
 		a.notice = m.Err.Error() + " · /retry"
 	} else {
 		a.partial = m.Chunk.Message
@@ -225,9 +344,11 @@ func (a *App) receive(m streamMsg) tea.Cmd {
 	a.partial.Thinking = a.Variables.Redact(a.partial.Thinking)
 	if a.partial.Content != "" || a.partial.Thinking != "" {
 		a.Session.Messages = append(a.Session.Messages, a.partial)
-		for _, view := range a.windows {
-			if view.follow {
-				view.selected = len(a.Session.Messages) - 1
+		if a.onScreen() {
+			for _, view := range a.windows {
+				if view.follow {
+					view.selected = len(a.Session.Messages) - 1
+				}
 			}
 		}
 	}
@@ -241,6 +362,8 @@ func (a *App) receive(m streamMsg) tea.Cmd {
 	if m.Err != nil {
 		return nil
 	}
+	// a request belongs to the reply that made it, so one that never reached a dialog ends here.
+	a.proposal = nil
 
 	if a.Config.Execution.Mode == "agent" {
 		tool, err := contextual.RequestedTool(m.Chunk.Message.Content)
@@ -250,6 +373,7 @@ func (a *App) receive(m streamMsg) tea.Cmd {
 		}
 		if tool != nil {
 			a.pendingTool = tool
+			a.requestStop()
 			return a.runPendingTool()
 		}
 	}
@@ -270,15 +394,19 @@ func (a *App) receive(m streamMsg) tea.Cmd {
 		}
 	}
 
+	// what the reply leads to is asked once the user's input is free; the approval follows the compaction answer.
 	switch contextual.Decision(a.Config.Compact.Mode, a.Session.Declines, a.chatUsed() >= int(float64(a.contextLimit())*a.Config.Compact.Threshold)) {
 	case "compact":
 		return a.startCompact()
 	case "ask":
-		a.popup = &menu{Kind: "compact", Title: fmt.Sprintf("context threshold reached · %d/3 declines", a.Session.Declines), Items: []item{{"yes · archive and compact", "yes", ""}, {"no · ask after the next response", "no", ""}}}
+		return a.raise("compaction", func() tea.Cmd {
+			a.popup = &menu{Kind: "compact", Title: fmt.Sprintf("context threshold reached · %d/3 declines", a.Session.Declines), Items: []item{{"yes · archive and compact", "yes", ""}, {"no · ask after the next response", "no", ""}}}
+			return nil
+		})
 	}
 
-	if a.popup == nil && a.proposal != nil {
-		return a.approve(*a.proposal)
+	if a.proposal != nil {
+		return a.raise("command approval", a.approveProposal)
 	}
 	return nil
 }

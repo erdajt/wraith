@@ -12,9 +12,13 @@ wraith starts a local ollama server when its configured loopback connection is r
 
 ## input and navigation
 
-write a prompt and press `ctrl+s`. enter inserts a newline. escape enters normal mode; `i` returns to insert mode. normal-mode `:w` sends the draft. `ctrl+e` opens the prompt in your editor; save and exit to return the edited draft without sending it.
+write a prompt and press `ctrl+s`. enter inserts a newline. escape enters normal mode; `i` returns to insert mode. normal-mode `:w` sends the draft. `ctrl+e` or `/edit` opens the prompt in your editor; save and exit to send the edited draft. leaving without saving keeps the draft unsent, and an empty file sends nothing.
 
-in insert mode, up/down browse submitted prompts and slash commands from the current directory. returning below the newest entry restores your draft and cursor. when typing a new slash command, arrows select completion candidates instead. enter chooses a completion immediately; no send step is required. argument-taking commands leave room for their argument. tab completes a command name.
+you can send while the assistant is working. a prompt sent during a reply, a compaction or a running block is queued: it is listed under the live reply, the status line counts it, and it is sent with the next model call, after the answer to any tool the assistant just used. an open approval is answered first. up to 32 prompts can wait at once; a further one stays in the draft. queued prompts are never dropped: the cancel key or `/cancel` returns them to the draft, and so does a failed reply, a failed compaction or declining to compact. `/clear`, `/resume` and editing an earlier message wait until the queue is sent or returned, and quitting treats a queued prompt as an unsent draft.
+
+in insert mode, up/down browse submitted prompts and slash commands from the current directory. returning below the newest entry restores your draft and cursor. when typing a new slash command, arrows select completion candidates instead. enter chooses a completion immediately; no send step is required. the same list follows the `:` command line: it opens with every command, narrows as you type, tab completes the highlighted name and enter runs it. an exact name such as `:q` or `:w` always runs as typed. argument-taking commands leave room for their argument. tab completes a command name. command names and completion are case-sensitive; unknown names leave the input available for correction.
+
+if a command cannot be accepted, its input and editing state remain available. a full plugin queue or a changed copied view reports the reason so you can retry. after a plugin command is accepted, its callback can still fail; that error does not replace anything you have typed since submission. see [plugin command dispatch](plugins.md#mappings-and-commands).
 
 `/settings.appearance` opens a category directly. subcommands appear in completion only after an exact command name and a dot, such as `/settings.`. settings and model pickers support `/` filtering, arrows or `j/k`, and one enter to select the highlighted result. `?` explains the selected setting.
 
@@ -53,18 +57,19 @@ this is a modal editor, not a complete embedded neovim instance. macros, plugins
 | --- | --- |
 | `/reload` | validate and replace YAML and Lua configuration; keep the previous runtime on failure |
 | `/help`, `/h`, `/?`, `/keymaps` | show commands, active mappings and action names |
-| `/providers`, `/provider name` | select a backend |
-| `/models`, `/model [id]` | choose or directly set a model |
+| `/provider [name]` | choose or directly select a backend |
+| `/model [id]` | choose or directly set a model |
 | `/think [value]`, `/thinking` | native effort controls and reasoning visibility |
 | `/settings[.category]`, `/set key value`, `/theme [name]` | configure behavior and appearance |
 | `/context`, `/compact`, `/cancel` | inspect, compact or cancel model work |
-| `/instructions`, `/memory`, `/remember text` | persistent preferences across chats |
+| `/pending` | open the approval or compaction question the assistant is waiting to ask |
+| `/instructions`, `/remember text` | persistent preferences across chats |
 | `/pin text`, `/pins`, `/unpin number` | exact per-chat facts; `e` edits and `d` removes in the pins picker |
 | `/blocks`, `/history`, `/jobs` | code actions, saved output and current-session jobs |
 | `/env`, `/env edit`, `/env conversation\|directory\|global` | scoped private variables and attached descriptions |
 | `/edit`, `/edit-response` | editor handoff or user-message fork |
-| `/clear`, `/new` | create a clean conversation while keeping the original |
-| `/resume [id]`, `/chats`, `/sessions` | resume from the current directory |
+| `/clear` | create a clean conversation while keeping the original |
+| `/resume [id]` | resume from the current directory |
 | `/archives`, `/restore filename` | recover an archived source into a new chat |
 | `/export [path]`, `/retry` | export markdown or retry interrupted generation |
 | `/terminal-restart 1\|2`, `/quit`, `/q` | restart a shell or exit |

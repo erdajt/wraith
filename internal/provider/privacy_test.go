@@ -1,6 +1,8 @@
 package provider
 
 import (
+	"context"
+	"fmt"
 	"io"
 	"net/http"
 	"os"
@@ -203,6 +205,9 @@ func TestStructuredEvidenceSurvivesProviderRedaction(t *testing.T) {
 	if message.Evidence != nil || !strings.Contains(message.Content, evidence.ID) || !strings.Contains(message.Content, `"line":1`) || strings.Contains(message.Content, "ab line") {
 		t.Fatalf("evidence boundary: %+v", message)
 	}
+	if message.Content != session.Frame(evidence.Render(client.Variables.Redact)) {
+		t.Fatalf("redacted evidence left the notification frame: %q", message.Content)
+	}
 
 	if request.Messages[0].Evidence == nil {
 		t.Fatal("request was mutated")
@@ -273,8 +278,11 @@ func TestExecutionModeSwitchRebuildsOneSelfContainedPolicy(t *testing.T) {
 			t.Fatalf("%s request schema missing", mode)
 		}
 
-		if mode == "blocks" && strings.Contains(system, `"tool":"poll"`) {
-			t.Fatal("agent polling schema leaked into blocks policy")
+		if mode == "blocks" && strings.Contains(system, `"tool":"task_output"`) {
+			t.Fatal("agent task tool schema leaked into blocks policy")
+		}
+		if strings.Contains(system, `"tool":"poll"`) || strings.Contains(system, "read_output") || mode == "agent" && !strings.Contains(system, `{"tool":"task_stop","id":"job id"}`) {
+			t.Fatalf("%s policy names a removed tool or omits the task tools", mode)
 		}
 
 		if !strings.Contains(system, "wraith::TARGET_DOMAIN") || strings.Contains(system, "private.example") || strings.Contains(prepared.Messages[1].Content, "private.example") {
@@ -284,5 +292,88 @@ func TestExecutionModeSwitchRebuildsOneSelfContainedPolicy(t *testing.T) {
 		if s.Messages[0].Content != "inspect private.example" {
 			t.Fatal("preparation mutated the conversation")
 		}
+	}
+}
+
+func TestThinkingPrivacyRejectsBeforeEveryTransport(t *testing.T) {
+	for _, kind := range []string{"ollama", "openai", "anthropic", "codex-cli", "claude-cli", "plugin"} {
+		for _, hooked := range []bool{false, true} {
+			for _, effort := range []string{"private.example", "prefix-private.example-suffix"} {
+				t.Run(fmt.Sprintf("%s/hooked=%t/%s", kind, hooked, effort), func(t *testing.T) {
+					client := New(config.Default())
+					client.Profile = config.Provider{Kind: kind, Command: []string{"must-not-launch"}}
+					client.Variables = variables.NewSnapshot([]variables.Entry{{Name: "TARGET", Value: "private.example"}}, nil)
+					client.HTTP.Transport = transport(func(*http.Request) (*http.Response, error) {
+						t.Fatal("private thinking reached http transport")
+						return nil, nil
+					})
+					client.Adapter = adapterFixture{chat: func(context.Context, ollama.Request, func(ollama.Response)) (ollama.Response, error) {
+						t.Fatal("private thinking reached plugin adapter")
+						return ollama.Response{}, nil
+					}}
+					request := ollama.Request{Model: "local", Think: effort}
+					if hooked {
+						request.Think = "high"
+						client.Transform = func(_ context.Context, _ string, data PromptData) (PromptData, error) {
+							data.Think = effort
+							return data, nil
+						}
+					}
+
+					for _, purpose := range []string{"", "extract", "audit"} {
+						request.CompactionTask = purpose
+						_, err := client.ChatWithRepair(t.Context(), request, nil)
+						if err == nil || !strings.Contains(err.Error(), "thinking metadata") || strings.Contains(err.Error(), "private.example") {
+							t.Fatalf("private thinking was not rejected safely: %v", err)
+						}
+					}
+				})
+			}
+		}
+	}
+}
+
+func TestThinkingPrivacyPreservesPublicValues(t *testing.T) {
+	for _, effort := range []any{nil, false, true, "", "high", "custom-effort"} {
+		t.Run(fmt.Sprintf("%T/%v", effort, effort), func(t *testing.T) {
+			client := New(config.Default())
+			client.Profile.Kind = "plugin"
+			client.Variables = variables.NewSnapshot([]variables.Entry{{Name: "TARGET", Value: "private.example"}}, nil)
+			calls := 0
+			client.Adapter = adapterFixture{chat: func(_ context.Context, request ollama.Request, _ func(ollama.Response)) (ollama.Response, error) {
+				calls++
+				if request.Think != effort {
+					t.Fatalf("thinking changed: got %#v, want %#v", request.Think, effort)
+				}
+				return ollama.Response{Done: true}, nil
+			}}
+			if _, err := client.Chat(t.Context(), ollama.Request{Model: "local", Think: effort}, nil); err != nil || calls != 1 {
+				t.Fatalf("public thinking rejected: calls=%d error=%v", calls, err)
+			}
+		})
+	}
+}
+
+// TestRemovedToolNamesAreRenamedOnlyInAssistantHistory keeps the user's own words and the stored request intact.
+func TestRemovedToolNamesAreRenamedOnlyInAssistantHistory(t *testing.T) {
+	client := New(config.Default())
+	block := "```wraith-tool\n{\"tool\":\"poll\",\"id\":\"0123456789abcdef01234567\"}\n```"
+	request := ollama.Request{Model: "test", Messages: []session.Message{
+		{Role: "user", Content: "why did you send this?\n" + block},
+		{Role: "assistant", Content: "checking\n" + block},
+	}}
+	_, prepared, err := client.privateRequest(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if user := prepared.Messages[0].Content; !strings.Contains(user, `"tool":"poll"`) || strings.Contains(user, "task_output") {
+		t.Fatalf("the user's quoted text was renamed: %q", user)
+	}
+	if assistant := prepared.Messages[1].Content; strings.Contains(assistant, `"poll"`) || !strings.Contains(assistant, `{"tool":"task_output","id":"0123456789abcdef01234567"}`) {
+		t.Fatalf("assistant history still shows a removed tool: %q", assistant)
+	}
+	if !strings.Contains(request.Messages[1].Content, `"tool":"poll"`) {
+		t.Fatal("the stored message was rewritten")
 	}
 }

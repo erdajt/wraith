@@ -27,10 +27,15 @@ func Messages(s session.Session, instructions string) []session.Message {
 
 	out := []session.Message{{Role: "system", Content: system}}
 	for _, m := range s.Messages {
-		if m.Role != "user" && m.Role != "assistant" {
+		role := m.Speaker()
+		if role != "user" && role != "assistant" {
 			continue
 		}
-		out = append(out, session.Message{Role: m.Role, Content: m.Content, Evidence: m.Evidence})
+		content := m.Content
+		if m.Notice() {
+			content = session.Frame(content)
+		}
+		out = append(out, session.Message{Role: role, Content: content, Evidence: m.Evidence})
 	}
 
 	return out

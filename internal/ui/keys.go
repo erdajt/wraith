@@ -9,6 +9,25 @@ import (
 // keyDefault routes unmatched input to the focused vim editor, picker or terminal.
 func (a *App) keyDefault(k tea.KeyMsg) tea.Cmd {
 	key := k.String()
+	if a.pluginDialog != nil {
+		return a.pluginDialogKey(k)
+	}
+	if view := a.focusedSurfaceView(); view != nil && !a.commandMode {
+		b := view.reader.Buffer
+		if b.Mode == "normal" && b.Pending == "" && (key == a.Config.Leader || a.Config.Leader == "space" && key == " ") {
+			a.openLeader("")
+			return nil
+		}
+		if b.Mode == "normal" && b.Pending == "" && key == ":" {
+			a.commandMode, a.command = true, ""
+			a.completionQuery, a.completionIndex = "", 0
+			return nil
+		}
+		if b.Mode == "normal" && b.Pending == "" && key == "q" {
+			return a.closeWorkspace(closeRequest{})
+		}
+		return a.pluginBufferKey(k)
+	}
 	if key == a.Config.Keys["quit"] || (key == "q" && a.chatMotionPending == "" && a.Prompt.Pending == "" && a.popup == nil && !a.commandMode && !a.searchMode && ((a.focus == "chat" && a.visualMode == "") || (a.focus == "prompt" && a.Prompt.Mode == "normal"))) {
 		if key == "q" {
 			return a.runAction("window.close", "")
@@ -36,17 +55,22 @@ func (a *App) keyDefault(k tea.KeyMsg) tea.Cmd {
 			return nil
 		}
 
+		if a.commandMode {
+			if cmd, handled := a.completionKey(k); handled {
+				return cmd
+			}
+		}
+
 		if key == "enter" {
 			value := a.command
-			a.command = ""
 			if a.searchMode {
+				a.command = ""
 				a.search = value
 				a.searchMode = false
 				a.findNext(false)
 				return nil
 			}
-			a.commandMode = false
-			return a.runCommand(value)
+			return a.submitCommand(":"+value, commandInputColon)
 		}
 
 		if key == "backspace" {
@@ -57,13 +81,14 @@ func (a *App) keyDefault(k tea.KeyMsg) tea.Cmd {
 		} else if k.Type == tea.KeyRunes || k.Type == tea.KeySpace {
 			a.command += string(k.Runes)
 		}
+		a.completionQuery, a.completionIndex = a.command, 0
 		return nil
 	}
 
 	if a.inputIndex >= 0 && a.historyKey(k) {
 		return nil
 	}
-	if cmd, handled := a.slashKey(k); handled {
+	if cmd, handled := a.completionKey(k); handled {
 		return cmd
 	}
 	if a.historyKey(k) {
@@ -73,6 +98,7 @@ func (a *App) keyDefault(k tea.KeyMsg) tea.Cmd {
 	if (a.focus == "chat" || a.Prompt.Mode == "normal") && a.chatMotionPending == "" && a.Prompt.Pending == "" && key == ":" {
 		a.commandMode = true
 		a.command = ""
+		a.completionQuery, a.completionIndex = "", 0
 		return nil
 	}
 

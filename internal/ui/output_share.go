@@ -3,6 +3,7 @@ package ui
 import (
 	"slices"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -67,16 +68,53 @@ func (a *App) shareRun(r runner.Record) tea.Cmd {
 	return a.continueEvidence()
 }
 
-// continueEvidence clears receipt state and starts a model response to newly available evidence.
+// continueEvidence starts a model response to newly available evidence.
+// every pending notice and a receipt for every command still waited on are stored first, so the model sees the whole state.
+// a call that cannot start stays owed, and nothing on screen is closed for it.
 func (a *App) continueEvidence() tea.Cmd {
-	a.receiptSession, a.receiptGeneration = "", ""
+	a.owe()
+	if a.held != nil {
+		// the waiting question is answered first; the call stays owed and carries what was just added.
+		return nil
+	}
+	if !a.storeRuns() {
+		return nil
+	}
+	candidate := a.Session.Clone()
+	released := a.releaseAwaited(&candidate)
+	if prompts := a.takeQueued(&candidate); prompts || len(released) > 0 {
+		if err := a.Store.Save(candidate); err != nil {
+			a.notice = "conversation save failed: " + err.Error()
+			a.owedAfter, a.owedConfig = time.Now().Add(10*time.Second), configDigest(a.Config)
+			return nil
+		}
+		a.Session = candidate
+		for _, id := range released {
+			delete(a.awaited, id)
+		}
+		if prompts {
+			// a prompt from the user gives the turn fresh budgets, as a submitted one does.
+			a.queued, a.agentSteps, a.agentReads = nil, 0, 0
+		}
+	}
+
+	popup := a.popup
 	a.popup = nil
-	return a.startChat()
+	cmd := a.startChat()
+	switch {
+	case a.busy || a.popup != nil || a.held != nil || a.demo:
+		// a request or its compaction started, or the user is being asked or will be.
+		a.receiptSession, a.receiptGeneration = "", ""
+	default:
+		a.popup, a.pendingAgent = popup, false
+		a.owedAfter, a.owedConfig = time.Now().Add(10*time.Second), configDigest(a.Config)
+	}
+	return cmd
 }
 
 // commandEvidence builds redacted command evidence with bounded head and tail output when sharing permits it.
 func (a *App) commandEvidence(r runner.Record) session.Evidence {
-	evidence := session.Evidence{ID: r.ID, Kind: "result", Command: a.Variables.Redact(r.Command), Directory: a.Variables.Redact(r.Directory), Status: r.Status, ExitCode: r.ExitCode, Hidden: r.OutputHidden || !r.ShareOutput}
+	evidence := session.Evidence{ID: r.ID, Kind: "result", Command: a.Variables.Redact(r.Command), Directory: a.Variables.Redact(r.Directory), Status: r.Status, Stopped: r.StopCause, ExitCode: r.ExitCode, Hidden: r.OutputHidden || !r.ShareOutput}
 	if evidence.Hidden {
 		return evidence
 	}
@@ -115,6 +153,6 @@ func (a *App) commandEvidence(r runner.Record) session.Evidence {
 		}
 	}
 
-	evidence.Error, evidence.Output = a.Variables.Redact(r.Error), a.outputExcerpt(output)
+	evidence.Error, evidence.Output, evidence.File = a.Variables.Redact(r.Error), a.outputExcerpt(output), a.outputFile(r)
 	return evidence
 }

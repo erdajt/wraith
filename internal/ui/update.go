@@ -10,6 +10,40 @@ import (
 // update dispatches ui, provider and terminal events to their state handlers.
 func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch m := msg.(type) {
+	case outputReadMsg:
+		var owner *conversation
+		if m.state != nil {
+			owner = m.state.owner
+		}
+		return a, a.within(owner, func() tea.Cmd { return a.finishOutputRead(m) })
+	case pluginInvocationMsg:
+		return a, a.callPluginInvocation(m)
+	case pluginInvocationDiscardMsg:
+		return a, a.discardPluginInvocation(m)
+	case pluginInvocationResultMsg:
+		cmd := a.applyPluginResult(m.Result)
+		if m.Result.Runtime != a.plugins {
+			return a, cmd
+		}
+		return a, tea.Batch(cmd, a.watchPluginInvocations(m.Result.Runtime))
+	case workspaceQueryMsg:
+		return a, a.deliverWorkspaceQuery(m)
+	case commandPolicyMsg:
+		return a, a.within(m.owner, func() tea.Cmd { return a.finishCommandPolicy(m) })
+	case pluginDecisionMsg:
+		return a, a.submitPluginDecision(m)
+	case pluginResourceMsg:
+		return a, a.callPluginResource(m)
+	case pluginResourceResultMsg:
+		cmd := a.applyPluginResult(m.Result)
+		if m.Result.Runtime != a.plugins {
+			return a, cmd
+		}
+		return a, tea.Batch(cmd, a.watchPluginResources(m.Result.Runtime))
+	case pluginScheduledMsg:
+		return a, a.runPluginSchedule(m)
+	case pluginNoticeMsg:
+		return a, a.applyPluginNotice(m)
 	case pluginReloadMsg:
 		return a, a.finishPluginReload(m)
 	case pluginResultMsg:
@@ -24,7 +58,16 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		a.resizePanes()
 	case tick:
 		a.frame++
-		jobs := a.syncJobs()
+		// results are routed once, then every conversation takes its own next step.
+		a.drainJobs()
+		steps := []tea.Cmd{a.openHeld(false)}
+		for _, c := range a.conversations() {
+			steps = append(steps, a.within(c, a.advance))
+		}
+		for _, c := range a.background {
+			a.within(c, a.settle)
+		}
+		jobs := tea.Batch(steps...)
 		if a.Config.Animations {
 			return a, tea.Batch(a.ticker(), jobs)
 		}
@@ -50,6 +93,7 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.MouseMsg:
 		return a, a.mouse(m)
 	case tea.KeyMsg:
+		a.lastKey = time.Now()
 		return a, a.key(m)
 	case restartTerminalMsg:
 		return a, a.restartExitedTerminal(m)
@@ -77,12 +121,14 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return a, a.readTerminal(m.Index)
 
 	case streamMsg:
-		return a, a.receive(m)
+		return a, a.within(m.owner, func() tea.Cmd { return a.receive(m) })
 	case progressMsg:
-		a.phase = string(m)
-		return a, a.next()
+		return a, a.within(m.owner, func() tea.Cmd {
+			a.phase = m.phase
+			return a.next()
+		})
 	case compactMsg:
-		return a, a.finishCompact(m)
+		return a, a.within(m.owner, func() tea.Cmd { return a.finishCompact(m) })
 	case editedMsg:
 		if !a.editing || a.editorFile != m.File {
 			return a, nil
@@ -93,17 +139,38 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		for _, message := range pending {
 			if effect, ok := message.(pluginResultMsg); ok {
 				if !a.pluginOwns(effect) {
+					var resumes []tea.Cmd
+					for _, queued := range pending {
+						if callback, ok := queued.(pluginResultMsg); ok {
+							discardPluginSchedules(callback)
+							discardPluginResources(callback)
+							discardPluginSurfaces(callback)
+							if next := remainingPluginSchedules(callback); len(next.IDs) > 0 {
+								resumes = append(resumes, func() tea.Msg { return next })
+							}
+						}
+					}
 					a.editing = false
 					a.notice = "editor result discarded after workspace changed · edit retained at " + m.File.Path
-					return a, nil
+					return a, tea.Batch(resumes...)
 				}
 			}
 		}
 		cmd := a.finishEdit(m)
+		if m.Kind == "prompt" && a.editorSucceeded && len(pending) == 0 {
+			// a saved draft is sent as written; plugin effects still waiting on the editor decide for themselves.
+			cmd = a.submit()
+		}
 		cmds := []tea.Cmd{cmd}
 		for _, message := range pending {
 			if effect, ok := message.(pluginResultMsg); ok {
 				if !a.editorSucceeded {
+					discardPluginSchedules(effect)
+					discardPluginResources(effect)
+					discardPluginSurfaces(effect)
+					if next := remainingPluginSchedules(effect); len(next.IDs) > 0 {
+						cmds = append(cmds, func() tea.Msg { return next })
+					}
 					continue
 				}
 				effect.Owner, effect.Draft, effect.Digest, effect.Target = a.keyOwner(), a.Prompt.String(), configDigest(a.Config), a.pluginTarget()

@@ -6,35 +6,57 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 )
 
-// runCommand dispatches a slash command after applying busy and demo restrictions.
+// runCommand submits textual commands without consuming an input surface.
 func (a *App) runCommand(line string) tea.Cmd {
-	line = strings.TrimSpace(strings.TrimLeft(line, "/:"))
-	a.rememberInput("/" + line)
-	name, arg, _ := strings.Cut(line, " ")
-	arg = strings.TrimSpace(arg)
-	for _, command := range a.pluginManifest.Commands {
-		if command.Name == name {
-			return a.runAction("command."+name, arg)
-		}
+	return a.submitCommand(line, commandInputNone)
+}
+
+// nativeCommandAllowed checks operation restrictions before native input is consumed.
+func (a *App) nativeCommandAllowed(name string) bool {
+	if name == "h" || name == "?" {
+		name = "help"
 	}
 	switch name {
-	case "q", "q!", "qa", "qa!", "wq", "w", "w!":
-		return a.runAction("command."+name, arg)
-	case "quit":
-		return a.quit()
+	case "q", "q!", "qa", "qa!", "quit", "wq", "w", "w!":
+		return true
 	}
-
 	if a.busy && name != "help" && name != "keymaps" && name != "context" && name != "cancel" && name != "jobs" && name != "history" {
 		a.notice = "wait for the current operation or use /cancel"
-		return nil
+		return false
 	}
 	if a.demo {
 		switch name {
-		case "help", "keymaps", "h", "?", "context", "settings", "theme", "think", "thinking", "pins", "blocks", "quit", "q":
+		case "help", "keymaps", "context", "settings", "theme", "think", "thinking", "pins", "blocks":
 		default:
 			a.notice = "this command is disabled in demo mode"
-			return nil
+			return false
 		}
+	}
+	return true
+}
+
+// runNativeCommand dispatches an admitted native name without resolving plugin overrides.
+func (a *App) runNativeCommand(name, arg string) tea.Cmd {
+	if !a.nativeCommandAllowed(name) {
+		return nil
+	}
+	arg = strings.TrimSpace(arg)
+	if name == "h" || name == "?" {
+		name = "help"
+	}
+	switch name {
+	case "q":
+		return a.closeWorkspace(closeRequest{})
+	case "q!":
+		return a.closeWorkspace(closeRequest{Force: true})
+	case "qa", "quit":
+		return a.quit()
+	case "qa!":
+		return a.closeWorkspace(closeRequest{All: true, Force: true})
+	case "wq":
+		return a.closeWorkspace(closeRequest{All: true, Save: true})
+	case "w", "w!":
+		return a.submit()
 	}
 
 	if strings.HasPrefix(name, "settings.") {
@@ -64,7 +86,7 @@ func (a *App) runCommand(line string) tea.Cmd {
 		return nil
 	case "env":
 		return a.environmentCommand(arg, false)
-	case "provider", "providers":
+	case "provider":
 		if arg != "" {
 			return a.selectProvider(arg)
 		}
@@ -73,11 +95,22 @@ func (a *App) runCommand(line string) tea.Cmd {
 		return a.openJobs()
 	case "history":
 		return a.openHistory()
-	case "model", "models", "think", "settings", "set", "theme", "context", "compact", "cancel", "thinking":
+	case "pending":
+		if a.held == nil {
+			a.notice = "nothing is waiting to be asked"
+			return nil
+		}
+		label := a.held.label
+		cmd := a.openHeld(true)
+		if a.held != nil {
+			a.notice = "the " + label + " opens after the current dialog or operation"
+		}
+		return cmd
+	case "model", "think", "settings", "set", "theme", "context", "compact", "cancel", "thinking":
 		return a.modelCommand(name, arg)
-	case "new", "clear", "chats", "sessions", "resume", "archives", "restore", "export", "retry", "terminal-restart", "quit", "q":
+	case "clear", "resume", "archives", "restore", "export", "retry", "terminal-restart", "quit", "q":
 		return a.sessionCommand(name, arg)
-	case "help", "h", "?", "instructions", "memory", "remember", "pin", "unpin", "pins", "blocks", "edit", "edit-response":
+	case "help", "h", "?", "instructions", "remember", "pin", "unpin", "pins", "blocks", "edit", "edit-response":
 		return a.memoryCommand(name, arg)
 	}
 	a.notice = "unknown command · /help"

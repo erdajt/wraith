@@ -3,6 +3,7 @@ package ui
 import (
 	"encoding/json"
 	"net/http"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -12,39 +13,55 @@ import (
 	"github.com/erdajt/wraith/internal/session"
 )
 
-func TestCompletedEvidenceWaitsForDraftAndDoesNotCrossSessions(t *testing.T) {
+// TestCompletionJoinsBesideDraftAndCallsTheModel stores a result while a draft is open and calls the model once.
+// the draft is untouched, and a result never reaches another conversation.
+func TestCompletionJoinsBesideDraftAndCallsTheModel(t *testing.T) {
 	a := fixture(t)
-	r := runner.Record{ID: session.ID(), Session: a.Session.ID, Agent: true, ShareOutput: true, Output: "evidence", Finished: time.Now()}
+	seen := requests(a)
+	a.generation, a.agentStopped = session.ID(), false
+	r := runner.Record{ID: session.ID(), Session: a.Session.ID, Generation: a.generation, Agent: true, ShareOutput: true, Output: "evidence", Status: "completed", Finished: time.Now()}
 	a.pendingRuns[r.ID] = r
-	a.Prompt.Set("unsent draft")
-	a.deliverRuns()
 
-	if len(a.Session.Messages) != 0 || a.Prompt.String() != "unsent draft" {
-		t.Fatal("completion interrupted draft")
-	}
-
-	a.Prompt.Set("")
 	original := a.Session
 	a.Session = session.New("other")
 	a.deliverRuns()
-
 	if len(a.Session.Messages) != 0 {
 		t.Fatal("output crossed session boundary")
 	}
-
 	a.Session = original
+
+	a.Prompt.Set("unsent draft")
+	draft := *a.Prompt
+	a.deliverRuns()
+	if saved, err := a.Store.Load(original.ID); err != nil || len(saved.DeliveredRuns) != 1 || len(saved.Messages) != 1 {
+		t.Fatal("delivery not durable before the call")
+	}
+	drain(t, a)
+	a.pendingRuns[r.ID] = r
+	a.deliverRuns()
+	drain(t, a)
+
+	if !reflect.DeepEqual(*a.Prompt, draft) || a.popup != nil {
+		t.Fatal("completion disturbed the draft")
+	}
+	if len(a.Session.DeliveredRuns) != 1 || len(*seen) != 1 || !strings.Contains((*seen)[0], "evidence") {
+		t.Fatalf("result was not delivered once beside the draft: %d calls", len(*seen))
+	}
+}
+
+func TestStoppedTurnStoresItsResultWithoutAModelCall(t *testing.T) {
+	a := fixture(t)
+	seen := requests(a)
 	a.agentStopped = true
+	r := runner.Record{ID: session.ID(), Session: a.Session.ID, Agent: true, ShareOutput: true, Output: "evidence", Finished: time.Now()}
+	a.pendingRuns[r.ID] = r
 	a.deliverRuns()
 	a.pendingRuns[r.ID] = r
 	a.deliverRuns()
+	drain(t, a)
 
-	if len(a.Session.Messages) != 1 || len(a.Session.DeliveredRuns) != 1 || a.busy {
+	if len(a.Session.Messages) != 1 || len(a.Session.DeliveredRuns) != 1 || a.busy || len(*seen) != 0 {
 		t.Fatal("duplicate evidence or stopped turn resumed")
-	}
-
-	saved, err := a.Store.Load(original.ID)
-	if err != nil || len(saved.DeliveredRuns) != 1 {
-		t.Fatal("delivery not durable")
 	}
 }
 
@@ -148,5 +165,42 @@ func TestCommandEvidenceKeepsTrustedIdAcrossProviderDispatch(t *testing.T) {
 
 	if a.Session.Messages[0].Evidence == nil {
 		t.Fatal("evidence metadata missing")
+	}
+}
+
+func TestStoppedJobNoticeNamesItsCauseWithoutAModelCall(t *testing.T) {
+	for _, receipted := range []bool{false, true} {
+		a := fixture(t)
+		seen := requests(a)
+		a.generation, a.agentStopped = session.ID(), false
+		r := runner.Record{ID: session.ID(), Session: a.Session.ID, Generation: a.generation, Agent: true, ShareOutput: true, Command: "sleep 30", Status: "cancelled", StopCause: "user", ExitCode: -1, Finished: time.Now()}
+		if receipted {
+			a.Session.Messages = append(a.Session.Messages, a.receipt(r, ""))
+		}
+		a.pendingRuns[r.ID] = r
+		a.deliverRuns()
+		drain(t, a)
+
+		last := a.Session.Messages[len(a.Session.Messages)-1]
+		if !last.Notice() || !strings.Contains(last.Content, "status: cancelled\nstopped by: the user") || len(*seen) != 0 {
+			t.Fatalf("receipted=%t: stopped job notice or wake is wrong: %q, %d calls", receipted, last.Content, len(*seen))
+		}
+	}
+}
+
+func TestCancelAndQuitRecordTheirOwnStopCause(t *testing.T) {
+	for _, cause := range []string{"user", "quit"} {
+		a := fixture(t)
+		a.approve(proposal{Command: "sleep 30", Continue: true})
+		a.runApproved()
+		if cause == "user" {
+			a.stopAgent("user")
+		}
+		a.Close()
+
+		records, err := a.history().List()
+		if err != nil || len(records) != 1 || records[0].Status != "cancelled" || records[0].StopCause != cause {
+			t.Fatalf("%s stop was recorded as %+v, %v", cause, records, err)
+		}
 	}
 }

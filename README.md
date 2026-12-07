@@ -8,7 +8,7 @@
 
 a terminal workspace for cybersecurity research, code review and lab work.
 
-[install](docs/getting-started.md) · [docs](docs/README.md) · [configuration](docs/configuration.md) · [screenshots](docs/screenshots.md)
+[install](docs/getting-started.md) · [docs](docs/README.md) · [lua](docs/plugins.md) · [packages](docs/lua/packages.md) · [screenshots](docs/screenshots.md)
 
 </div>
 
@@ -29,7 +29,7 @@ ollama pull hf.co/filvyb/Qwen3.5-9B-heretic-v2-GGUF:Q5_K_M
 wraith
 ```
 
-already have a model? use `wraith --model MODEL_ID` or `/models`. wraith starts a refused local ollama connection and preloads your selected model before the first prompt. switching models loads the selection immediately. it does not download weights or force gpu offload.
+already have a model? use `wraith --model MODEL_ID` or `/model`. wraith starts a refused local ollama connection and preloads your selected model before the first prompt. switching models loads the selection immediately. it does not download weights or force gpu offload.
 
 for api and cli backends, configure a profile in `~/.config/wraith/config.yaml`. [setup](docs/getting-started.md) · [providers](docs/providers.md) · [troubleshooting](docs/troubleshooting.md)
 
@@ -45,7 +45,7 @@ edit prompts with vim motions or your own editor. search and yank conversations.
 | prompts | insert, normal and visual modes; counts, motions, operators, undo, search, clipboard yanks and directory-scoped input recall |
 | conversation | shared-buffer horizontal and vertical splits, independent pane navigation, themed cursor, highlighted search, visual selection, complete-command yanks, user-message forks and archived assistant edits |
 | rendering | markdown headings, emphasis, tables, code blocks, streamed replies and expandable thinking |
-| commands | live slash completion, dotted settings categories, searchable pickers, configurable leader sequences and action-colored key hints |
+| commands | live slash and `:` completion, dotted settings categories, searchable pickers, configurable leader sequences and action-colored key hints |
 | execution | command and reason approval; run, hide output, edit, modify or reject; no second approval after selecting run |
 | background work | job ids, live status/output, completion evidence, cancellation, timeouts and per-turn command/read budgets |
 | output | compressed history, retained prefix and tail, bounded literal/regex searches, line windows and explicit sharing |
@@ -54,7 +54,11 @@ edit prompts with vim motions or your own editor. search and yank conversations.
 | shells | centered and side panes, configurable dimensions, real ptys, persistent shell state and vim scrollback copy mode |
 | providers | ollama, openai-compatible apis, anthropic, deepseek, codex cli and claude cli; configurable profiles and model catalogs |
 | sessions | compressed storage, directory-scoped resume/search, saved draft recovery, interrupted-response retry, archive restore and markdown export |
-| extensibility | real Lua configuration, local plugins, custom Ex/slash commands, native vim mappings, input modes, workspace APIs, lifecycle events and atomic reload |
+| lua | trusted configuration, modular plugins, command overrides and aliases, native vim mappings, lifecycle events, owned cleanup and validated reload |
+| custom interfaces | shared editable buffers, independent tiled/floating windows, local mappings, styled text, presentation regions and searchable dialogs |
+| extension services | managed processes, http, filesystem, timers, json and paged conversation/job/output queries |
+| model extensions | request and command hooks, custom providers, streamed replies and schema-validated tools through native approval |
+| packages | Shroud Lua manager, modular specs, dependency ordering, lazy commands/events/keys, frozen plans, pinned revisions and atomic lock publication |
 | appearance | ten themes, custom palettes, inherited backgrounds, themed cursors, an animated hooded mark and reduced motion |
 
 </details>
@@ -95,7 +99,7 @@ agent mode asks before executing a concrete command. choose **run**, **run with 
 
 ollama models that advertise tools use native function requests automatically. api profiles can enable them with `action_protocol: native`; `text` keeps the fenced protocol. both use the same approval flow. malformed requests get up to three visible corrections, while ordinary shell examples stay suggestions. [action transport](docs/providers.md#action-transport)
 
-approved agent commands run in the background. the chat stays available. `/jobs` shows current jobs and live output; `/history` keeps saved commands, status and results. the agent receives a job id, can search or page authorized output, and gets completion evidence when the chat is ready. empty polls pause automatic calls instead of looping.
+approved agent commands run as tracked jobs. the chat stays available. `/jobs` shows current jobs and live output; `/history` keeps saved commands, status and results. the agent waits for a command's result, or asks for it to run in the background and is notified when it finishes. it can page, search or stop a job by id and never polls.
 
 | execution mode | default output behavior |
 | --- | --- |
@@ -177,15 +181,17 @@ keys:
 
 an explicit `bindings` map replaces default leader sequences. direct action keys live under `keys`. quit hints are red, refresh blue, and cancel yellow; custom palettes can override them. [configuration reference](docs/configuration.md) · [complete default yaml](docs/config.example.yaml)
 
-## make it yours with lua
+## build your workspace with lua
 
-`~/.config/wraith/init.lua` loads after YAML. use real Lua functions and local modules to add commands, remap actions, register themes and react to workspace events.
+`~/.config/wraith/init.lua` loads after YAML. split configuration into `require(...)` modules, override commands, remap vim modes, register themes and build interfaces on the same buffers and windows as the app.
 
 ```lua
 wraith.config.setup({ theme = "rose-pine", key_timeout = 500 })
 
-for key, direction in pairs({ h = "left", j = "down", k = "up", l = "right" }) do
-  wraith.keymap.set("chat.normal", "<C-" .. key .. ">", "window." .. direction)
+for _, mode in ipairs({ "prompt.normal", "prompt.insert", "chat.normal", "buffer.normal" }) do
+  for key, direction in pairs({ h = "left", j = "down", k = "up", l = "right" }) do
+    wraith.keymap.set(mode, "<C-" .. key .. ">", "window." .. direction)
+  end
 end
 
 wraith.commands.create("review", function(ctx)
@@ -195,7 +201,39 @@ end, "prepare a review prompt")
 
 `ctrl+w s` splits above/below; `ctrl+w v` splits side by side. each view navigates the same conversation independently. `/review this package` prepares the example prompt. `/keymaps` lists active bindings. `/reload` replaces a valid configuration and keeps the previous runtime when loading fails.
 
-[API reference](docs/plugins.md) · [complete configuration](docs/examples/lua/init.lua) · [tested plugin](docs/examples/lua/plugins/review.lua) · [window controls](docs/keybindings.md#conversation-windows)
+plugins can build a task picker that prepares prompts, a searchable command-history view, a changed-files pane or a policy that reviews native commands. [working examples](docs/lua/examples.md) use the public APIs and run in the test suite.
+
+[command aliases](docs/plugins.md#command-aliases) give one callback several exact names, including mixed-case and dotted names. completion, help and mappings follow the accepted owner; replacements cannot redirect queued calls.
+
+| build | API guide |
+| --- | --- |
+| custom panes, shared editors and dialogs | [buffers, windows and presentation](docs/lua/surfaces.md) |
+| background work with owned cancellation | [processes, http, files and timers](docs/lua/services.md) |
+| history, output and session browsers | [paged workspace queries](docs/lua/workspace.md) |
+| prompt policies, providers and approved model tools | [model extensions](docs/lua/extensions.md) |
+| typed configuration and completion in your editor | [LuaLS setup](docs/lua/editor.md) |
+
+Lua runs with your account's authority, including `io`, `os` and `debug`. install code you trust. managed services add cancellation, ownership and bounds; they do not sandbox plugins. this is a Wraith API with Lua 5.1-style syntax, not compatibility with Neovim plugins, LuaJIT or native C modules. [trust and limits](docs/plugins.md#runtime-boundaries)
+
+### manage packages in lua
+
+Shroud is a separate Lua package using the same public APIs available to your plugins. wraith ships a pinned git bundle and installs it locally before loading your configuration; git is required. copy the [review module](docs/examples/lua/plugins/review.lua) to `~/.config/wraith/plugins/review.lua`, then load it on its first command:
+
+```lua
+require("wraith.manager").setup({
+  {
+    name = "review",
+    dir = wraith.paths.stdpath("config"),
+    main = "plugins.review",
+    cmd = { "review.draft", "review.layout" },
+    opts = { subject = "the current package" },
+  },
+})
+```
+
+`/packages` opens the manager. inspect a package, review its install/update/restore plan, confirm it, and follow progress or search the operation log. specs can use local directories or Git sources, imports, dependencies, pins and lazy triggers. startup never fetches remote packages. updates preserve running code until `/reload`; dirty checkouts are not overwritten.
+
+[package guide and lockfile recovery](docs/lua/packages.md) · [modular package example](docs/examples/lua/packages/init.lua) · [API reference](docs/plugins.md) · [window controls](docs/keybindings.md#conversation-windows)
 
 ## choose your colors
 
@@ -247,7 +285,7 @@ wraith doctor
 
 plain `wraith` opens a new conversation. positional text becomes an unsent draft. `/resume` and `--resume` open the same searchable, directory-scoped picker; an id resumes directly. invalid or different-directory ids report an error and start fresh. `/clear` retains the old chat. editing a user message forks at that point while preserving the original. [sessions, export and backups](docs/sessions.md)
 
-`/providers` switches backends; `/models` selects an installed or configured model. `/think` changes supported native effort; `/thinking` toggles returned reasoning. profiles configure endpoints, credentials, model catalogs, per-model context, thinking and custom instructions. codex discovers its native model catalog. cli providers start isolated child processes with native tools disabled so wraith owns execution approval; they do not attach to an existing interactive session. [provider setup and limits](docs/providers.md)
+`/provider` switches backends; `/model` selects an installed or configured model. `/think` changes supported native effort; `/thinking` toggles returned reasoning. profiles configure endpoints, credentials, model catalogs, per-model context, thinking and custom instructions. codex discovers its native model catalog. cli providers start isolated child processes with native tools disabled so wraith owns execution approval; they do not attach to an existing interactive session. [provider setup and limits](docs/providers.md)
 
 ## build, test and contribute
 
@@ -256,7 +294,7 @@ make build
 make check
 ```
 
-checks cover formatting, vet and race tests. suites exercise real ptys, editor handoff, privacy, approval, concurrent jobs, output queries, provider streams, compaction, recovery, search and modal editing. fixtures need no model credentials or gpu.
+checks cover formatting, vet, race tests and the bundled Lua runtime's upstream tests. suites exercise real ptys, editor handoff, privacy, approval, concurrent jobs, output queries, provider streams, compaction, recovery, search and modal editing. extension tests use real Lua, local Git repositories, rejected UI updates, cancellation and reload. fixtures need no model credentials or gpu.
 
 [ci](.github/workflows/ci.yml) runs on pushes to `main` and pull requests, fuzzes parsers and cross-builds linux amd64/arm64. [release checks](.github/workflows/release.yml) precede checksummed draft packages. [architecture](docs/architecture.md) · [development](docs/development.md) · [documentation index](docs/README.md)
 

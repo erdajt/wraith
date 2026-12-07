@@ -9,7 +9,7 @@ import (
 )
 
 func TestCommandMatchesPreferExactNamesAndKeepAliases(t *testing.T) {
-	for _, query := range []string{"model", "models", "think", "thinking", "edit", "edit-response"} {
+	for _, query := range []string{"model", "think", "thinking", "edit", "edit-response"} {
 		matches := matchingCommands(query)
 		if len(matches) == 0 || matches[0].Name != query {
 			t.Fatalf("exact command %q is not first: %v", query, matches)
@@ -17,8 +17,8 @@ func TestCommandMatchesPreferExactNamesAndKeepAliases(t *testing.T) {
 	}
 
 	matches := matchingCommands("MO")
-	if len(matches) != 2 {
-		t.Fatalf("model aliases missing: %v", matches)
+	if len(matches) != 0 {
+		t.Fatalf("uppercase query matched lowercase commands: %v", matches)
 	}
 
 	if len(matchingCommands("missing")) != 0 {
@@ -41,7 +41,7 @@ func TestCompletionDoesNotInterceptTextSearchOrArguments(t *testing.T) {
 		}
 	}
 
-	a.Prompt.Set("/mod")
+	a.Prompt.Set("/thin")
 
 	if choices, _, active := a.completions(); !active || len(choices) != 2 {
 		t.Fatal("partial command did not complete")

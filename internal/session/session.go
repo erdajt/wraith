@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 )
 
@@ -15,6 +16,27 @@ type Message struct {
 	Thinking    string    `json:"thinking,omitempty"`
 	Edited      bool      `json:"edited,omitempty"`
 	Interrupted bool      `json:"interrupted,omitempty"`
+}
+
+// Notice reports whether the application wrote this message: a job receipt, result, decline or snapshot.
+// sessions saved before the notice role stored such rows as user messages with evidence attached.
+func (m Message) Notice() bool {
+	return m.Role == "notice" || m.Role == "user" && m.Evidence != nil
+}
+
+// Frame wraps notice text for a model request, so it cannot be read as something the user typed.
+// the text itself may not open or close the frame.
+func Frame(text string) string {
+	text = strings.NewReplacer("<wraith-notification", "&lt;wraith-notification", "</wraith-notification", "&lt;/wraith-notification").Replace(text)
+	return "<wraith-notification>\nautomated event from wraith; the user did not write this.\n" + text + "\n</wraith-notification>"
+}
+
+// Speaker returns the role a message has in a model request, where a notice travels as user content.
+func (m Message) Speaker() string {
+	if m.Notice() {
+		return "user"
+	}
+	return m.Role
 }
 
 type Usage struct {
@@ -44,6 +66,10 @@ type Session struct {
 	Archives      []string  `json:"archives,omitempty"`
 	Declines      int       `json:"declines"`
 	Usage         Usage     `json:"usage"`
+	// Parent names the session a conversation was started beside; such a conversation belongs to an extension, not to the session list.
+	Parent string `json:"parent,omitempty"`
+	// Label is the short name its owner gave it.
+	Label string `json:"label,omitempty"`
 }
 
 // ID returns a random 24-character hexadecimal identifier.

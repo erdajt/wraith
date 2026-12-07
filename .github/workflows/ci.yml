@@ -27,6 +27,15 @@ jobs:
           cache: true
       - name: install terminal integration dependency
         run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends neovim zsh
+      - name: install pinned lua language server
+        run: |
+          mkdir -p "$RUNNER_TEMP/luals"
+          curl --fail --location --retry 3 --output "$RUNNER_TEMP/luals.tar.gz" \
+            https://github.com/LuaLS/lua-language-server/releases/download/3.19.1/lua-language-server-3.19.1-linux-x64.tar.gz
+          echo "e9235d2d72ef55bc41cf8c99cda2ed64777682024b4bb81f5dea425060c5cbb8  $RUNNER_TEMP/luals.tar.gz" | sha256sum --check --strict
+          tar -xzf "$RUNNER_TEMP/luals.tar.gz" -C "$RUNNER_TEMP/luals"
+          "$RUNNER_TEMP/luals/bin/lua-language-server" --version
+          echo "WRAITH_LUALS=$RUNNER_TEMP/luals/bin/lua-language-server" >> "$GITHUB_ENV"
       - name: verify dependencies and formatting
         run: |
           go mod download
@@ -34,7 +43,11 @@ jobs:
           test -z "$(gofmt -l cmd internal)"
           go vet ./...
       - name: run race and integration tests
+        env:
+          skip_global_compinit: '1'
         run: go test -race -shuffle=on -count=1 -timeout=3m -coverprofile=coverage.out ./...
+      - name: test patched lua runtime
+        run: go test -race -shuffle=on -count=1 -timeout=2m github.com/yuin/gopher-lua
       - name: fuzz terminal parsing
         env:
           GOMAXPROCS: '2'
@@ -43,6 +56,24 @@ jobs:
         env:
           GOMAXPROCS: '2'
         run: go test ./internal/vim -run '^$' -fuzz '^FuzzEditing$' -fuzztime=15s -parallel=2
+      - name: fuzz command arguments
+        env:
+          GOMAXPROCS: '2'
+        run: go test ./internal/commandline -run '^$' -fuzz '^FuzzParseCommandArguments$' -fuzztime=15s -parallel=2
+      - name: fuzz command catalog resolution
+        env:
+          GOMAXPROCS: '2'
+        run: go test ./internal/plugin -run '^$' -fuzz '^FuzzCommandCatalogResolution$' -fuzztime=15s -parallel=2
+      - name: fuzz lua json validation
+        env:
+          GOMAXPROCS: '2'
+        run: go test ./internal/plugin -run '^$' -fuzz '^FuzzJSONSurrogateValidation$' -fuzztime=15s -parallel=2
+      - name: fuzz event pattern matching
+        env:
+          GOMAXPROCS: '2'
+        run: |
+          go test ./internal/plugin -run '^$' -fuzz '^FuzzEventGlobMatchesReference$' -fuzztime=15s -parallel=2
+          go test ./internal/plugin -run '^$' -fuzz '^FuzzEventGlobCompiler$' -fuzztime=15s -parallel=2
       - name: build linux targets
         env:
           CGO_ENABLED: '0'
@@ -51,7 +82,7 @@ jobs:
           GOARCH=amd64 go build -trimpath -o bin/wraith-amd64 ./cmd/wraith
           GOARCH=arm64 go build -trimpath -o bin/wraith-arm64 ./cmd/wraith
           bin/wraith-amd64 --version
-          bin/wraith-amd64 --snapshot > /dev/null
+          bin/wraith-amd64 --help > /dev/null
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage

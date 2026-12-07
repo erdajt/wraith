@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 )
 
@@ -53,5 +54,45 @@ func TestProviderThinkingValuesAndDefaultModel(t *testing.T) {
 	c, err = Load(path)
 	if err != nil || c.Model != "explicit-model" {
 		t.Fatal("explicit model overridden")
+	}
+}
+
+func TestClaudeProfileOffersCliAliasesAndEfforts(t *testing.T) {
+	saved := Provider{Kind: "claude-cli", Command: []string{"claude"}, Models: []string{"default"}, Model: "default"}
+	if got := saved.Catalog(); !slices.Equal(got, []string{"default", "fable", "opus", "sonnet"}) {
+		t.Fatalf("saved one-entry catalog: %v", got)
+	}
+	if got := saved.Efforts(); !slices.Equal(got, []string{"low", "medium", "high", "xhigh", "max"}) {
+		t.Fatalf("default efforts: %v", got)
+	}
+
+	explicit := Provider{Kind: "claude-cli", Models: []string{"claude-custom", "default"}, Thinking: []string{"low"}}
+	if !slices.Equal(explicit.Catalog(), explicit.Models) || !slices.Equal(explicit.Efforts(), explicit.Thinking) {
+		t.Fatalf("explicit profile replaced: %v %v", explicit.Catalog(), explicit.Efforts())
+	}
+
+	other := Provider{Kind: "codex-cli", Models: []string{"default"}}
+	if !slices.Equal(other.Catalog(), []string{"default"}) || other.Efforts() != nil {
+		t.Fatalf("other cli profile changed: %v %v", other.Catalog(), other.Efforts())
+	}
+
+	c := Default()
+	c.Provider = "claude"
+	for _, effort := range []string{"xhigh", "max"} {
+		c.Thinking = effort
+		if err := c.Validate(); err != nil {
+			t.Fatalf("%s: %v", effort, err)
+		}
+	}
+
+	c.Thinking = "unadvertised"
+	if c.Validate() == nil {
+		t.Fatal("unknown claude effort accepted")
+	}
+
+	c.Thinking = "xhigh"
+	c.Providers["claude"] = explicit
+	if c.Validate() == nil {
+		t.Fatal("explicit thinking list did not replace the defaults")
 	}
 }

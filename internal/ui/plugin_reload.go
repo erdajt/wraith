@@ -2,9 +2,13 @@ package ui
 
 import (
 	"context"
+	"errors"
+	"path/filepath"
+	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/erdajt/wraith/internal/config"
+	"github.com/erdajt/wraith/internal/distribution"
 	"github.com/erdajt/wraith/internal/plugin"
 )
 
@@ -17,8 +21,28 @@ type pluginReloadMsg struct {
 }
 
 // LoadPlugin prepares and validates a candidate without replacing an active runtime.
-func LoadPlugin(ctx context.Context, directory string, c config.Config) (*plugin.Runtime, error) {
-	r, err := plugin.Open(ctx, directory, c, PluginActions())
+func LoadPlugin(ctx context.Context, directory string, c config.Config, locations ...config.Paths) (*plugin.Runtime, error) {
+	if len(locations) > 1 {
+		return nil, errors.New("plugin runtime accepts one location override")
+	}
+	paths, err := config.Locations()
+	if err != nil {
+		return nil, err
+	}
+	if len(locations) == 1 {
+		if locations[0].Data != "" {
+			paths.Data = locations[0].Data
+		}
+		if locations[0].Cache != "" {
+			paths.Cache = locations[0].Cache
+		}
+	}
+	selected, err := distribution.Prepare(ctx, "shroud", filepath.Join(paths.Data, "bootstrap"), 2)
+	if err != nil {
+		return nil, err
+	}
+	options := plugin.Options{Paths: paths, Packages: []plugin.PackageRoot{{Directory: selected.Path, Namespaces: []string{"shroud", "wraith.manager"}}}}
+	r, err := plugin.OpenWithOptions(ctx, directory, c, PluginActions(), options)
 	if err != nil {
 		return nil, err
 	}
@@ -31,7 +55,7 @@ func LoadPlugin(ctx context.Context, directory string, c config.Config) (*plugin
 
 // reloadPlugins loads yaml and lua on a worker while the active workspace remains usable.
 func (a *App) reloadPlugins() tea.Cmd {
-	if a.busy || a.loading || a.editing || !a.actionAllowed("command.reload") {
+	if a.working() || a.loading || a.editing || !a.actionAllowed("command.reload") {
 		a.notice = "finish the current operation before reloading init.lua"
 		return nil
 	}
@@ -42,12 +66,12 @@ func (a *App) reloadPlugins() tea.Cmd {
 	a.pluginLoadCancel = cancel
 	a.pluginSerial++
 	m := pluginReloadMsg{Serial: a.pluginSerial, Owner: a.keyOwner(), Draft: a.Prompt.String(), Digest: configDigest(a.Config)}
-	directory := a.Paths.Config
+	paths := a.Paths
 	a.notice = "loading init.lua"
 	return func() tea.Msg {
-		c, err := config.LoadDirectory(directory)
+		c, err := config.LoadDirectory(paths.Config)
 		if err == nil {
-			m.Runtime, err = LoadPlugin(ctx, directory, c)
+			m.Runtime, err = LoadPlugin(ctx, paths.Config, c, paths)
 		}
 		m.Err = err
 		select {
@@ -90,9 +114,20 @@ func (a *App) finishPluginReload(m pluginReloadMsg) tea.Cmd {
 		return nil
 	}
 	manifest := m.Runtime.Manifest()
+	nativeWindows := 0
+	for _, view := range a.windows {
+		if view.surface == nil {
+			nativeWindows++
+		}
+	}
+	surfaces, err := preparePluginSurfaces(m.Runtime, max(1, nativeWindows))
+	if err != nil {
+		a.PluginError(err)
+		return nil
+	}
 	oldActions := a.actions
 	a.actions = a.pluginActions(manifest)
-	cmd, err := a.applyPluginConfig(manifest.Config)
+	cmd, err := a.applyPluginConfig(manifest.Config, m.Runtime)
 	if err != nil {
 		a.actions = oldActions
 		a.PluginError(err)
@@ -104,6 +139,10 @@ func (a *App) finishPluginReload(m pluginReloadMsg) tea.Cmd {
 	if old != nil {
 		old.Close()
 	}
+	a.installPluginSurfaces(surfaces)
 	a.notice = "init.lua reloaded · pending key sequences cleared"
-	return tea.Batch(cmd, a.callPlugin("", "ready", ""))
+	if len(manifest.Diagnostics) > 0 {
+		a.notice += " · lua: " + strings.ReplaceAll(clean(strings.Join(manifest.Diagnostics, " · ")), "\n", " ")
+	}
+	return tea.Batch(cmd, a.callPlugin("", "ready", ""), a.watchPluginNotices(a.plugins), a.startPluginResources(), a.watchPluginInvocations(a.plugins))
 }

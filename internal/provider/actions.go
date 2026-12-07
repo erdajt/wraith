@@ -19,9 +19,9 @@ func (c *Client) nativeActions(request ollama.Request) (bool, error) {
 	case "text":
 		return false, nil
 	case "", "auto":
-		return c.Profile.Kind == "ollama" && slices.Contains(request.Capabilities, "tools"), nil
+		return (c.Profile.Kind == "ollama" || c.Profile.Kind == "plugin") && slices.Contains(request.Capabilities, "tools"), nil
 	case "native":
-		if c.Profile.Kind == "ollama" || c.Profile.Kind == "openai" || c.Profile.Kind == "anthropic" {
+		if c.Profile.Kind == "ollama" || c.Profile.Kind == "openai" || c.Profile.Kind == "anthropic" || c.Profile.Kind == "plugin" {
 			return true, nil
 		}
 	}
@@ -44,7 +44,7 @@ func CheckContext(input, output, capacity int) error {
 	return nil
 }
 
-// Estimate prepares the same private request used by chat before counting messages and tool schemas.
+// Estimate previews privacy-filtered usage without running request transformations.
 func (c *Client) Estimate(request ollama.Request) (int, error) {
 	_, prepared, err := c.privateRequest(request)
 	if err != nil {

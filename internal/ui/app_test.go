@@ -35,35 +35,31 @@ func fixture(t *testing.T) *App {
 }
 func key(s string) tea.KeyMsg { return tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(s)} }
 
-func TestModelAliasesDiscoverAndSwitchInstalledModels(t *testing.T) {
-	for _, alias := range []string{"model", "models"} {
-		t.Run(alias, func(t *testing.T) {
-			a := fixture(t)
-			a.Client.HTTP.Transport = transport(func(r *http.Request) (*http.Response, error) {
-				if r.Method != "GET" || r.URL.Path != "/api/tags" {
-					t.Errorf("unexpected request: %s %s", r.Method, r.URL.Path)
-				}
+func TestModelCommandDiscoversAndSwitchesInstalledModels(t *testing.T) {
+	a := fixture(t)
+	a.Client.HTTP.Transport = transport(func(r *http.Request) (*http.Response, error) {
+		if r.Method != "GET" || r.URL.Path != "/api/tags" {
+			t.Errorf("unexpected request: %s %s", r.Method, r.URL.Path)
+		}
 
-				return response(`{"models":[{"name":"zeta","size":9000000000},{"name":"alpha","size":1000000000}]}`), nil
-			})
-			cmd := a.runCommand(alias)
-			if cmd == nil {
-				t.Fatal("missing model request")
-			}
+		return response(`{"models":[{"name":"zeta","size":9000000000},{"name":"alpha","size":1000000000}]}`), nil
+	})
+	cmd := a.runCommand("model")
+	if cmd == nil {
+		t.Fatal("missing model request")
+	}
 
-			a.Update(cmd())
+	a.Update(cmd())
 
-			if a.popup.Kind != "models" || a.popup.Items[0].Value != "alpha" {
-				t.Fatal("installed models not sorted")
-			}
+	if a.popup.Kind != "models" || a.popup.Items[0].Value != "alpha" {
+		t.Fatal("installed models not sorted")
+	}
 
-			a.Config.Thinking = "high"
-			a.menuKey(tea.KeyMsg{Type: tea.KeyEnter})
-			saved, err := a.Store.Load(a.Session.ID)
-			if err != nil || saved.Model != "alpha" || a.Config.Thinking != "auto" {
-				t.Fatalf("switch not persisted: %+v, %v", saved, err)
-			}
-		})
+	a.Config.Thinking = "high"
+	a.menuKey(tea.KeyMsg{Type: tea.KeyEnter})
+	saved, err := a.Store.Load(a.Session.ID)
+	if err != nil || saved.Model != "alpha" || a.Config.Thinking != "auto" {
+		t.Fatalf("switch not persisted: %+v, %v", saved, err)
 	}
 }
 
@@ -105,7 +101,7 @@ func TestDemoCommandsCannotWriteUserData(t *testing.T) {
 	a := fixture(t)
 	a.demo = true
 
-	for _, cmd := range []string{"remember change", "new", "export " + filepath.Join(a.Paths.Data, "export.md"), "restore x", "models"} {
+	for _, cmd := range []string{"remember change", "clear", "export " + filepath.Join(a.Paths.Data, "export.md"), "restore x", "model"} {
 		a.runCommand(cmd)
 	}
 

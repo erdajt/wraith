@@ -1,6 +1,7 @@
 package config
 
 import (
+	"maps"
 	"os"
 	"path/filepath"
 	"testing"
@@ -90,5 +91,32 @@ func TestExplicitBindingsReplaceDefaultSequences(t *testing.T) {
 	c, err := Load(path)
 	if err != nil || len(c.Bindings) != 1 || c.Bindings["x y"] != "settings" {
 		t.Fatalf("bindings merged unexpectedly: %v %v", c.Bindings, err)
+	}
+}
+
+func TestSavedBindingsFollowRemovedCommandNames(t *testing.T) {
+	path := File(t.TempDir())
+	text := "bindings:\n  m: models\n  c s: sessions\n  c h: chats\n  n: new\n  i: memory\n  p: providers\n  x: models qwen\n  k: model\n" +
+		"keymaps:\n  - mode: chat.normal\n    keys: gm\n    action: command.models\n  - mode: chat.normal\n    keys: gn\n    action: command.newer\n"
+	if err := os.WriteFile(path, []byte(text), 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	c, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]string{"m": "model", "c s": "resume", "c h": "resume", "n": "clear", "i": "instructions", "p": "provider", "x": "model qwen", "k": "model"}
+	if !maps.Equal(c.Bindings, want) {
+		t.Fatalf("bindings: %v", c.Bindings)
+	}
+	if len(c.Keymaps) != 2 || c.Keymaps[0].Action != "command.model" || c.Keymaps[1].Action != "command.newer" {
+		t.Fatalf("keymaps: %+v", c.Keymaps)
+	}
+
+	for sequence, command := range DefaultBindings() {
+		if _, retired := retiredCommands[command]; retired {
+			t.Fatalf("default binding %q names removed command %q", sequence, command)
+		}
 	}
 }
