@@ -66,6 +66,10 @@ type Session struct {
 	Archives      []string  `json:"archives,omitempty"`
 	Declines      int       `json:"declines"`
 	Usage         Usage     `json:"usage"`
+	// Parent names the session a conversation was started beside; such a conversation belongs to an extension, not to the session list.
+	Parent string `json:"parent,omitempty"`
+	// Label is the short name its owner gave it.
+	Label string `json:"label,omitempty"`
 }
 
 // ID returns a random 24-character hexadecimal identifier.

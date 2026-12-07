@@ -58,9 +58,9 @@ func (a *App) approve(p proposal) tea.Cmd {
 // showApproval presents the exact frozen launch tuple after policy validation.
 func (a *App) showApproval(p proposal) tea.Cmd {
 	a.proposal = &p
-	a.popup = &menu{Kind: "approval", Title: "approve command · " + p.launch.Directory, Items: []item{{"run", "run", "execute and save output"}, {"run · hide output from agent", "run-hidden", "execute without sharing output"}, {"edit", "edit", "save to execute once"}, {"view full command", "view", "scroll before deciding"}, {"ask assistant to modify", "modify", "describe the change"}, {"reject", "cancel", "do not execute"}}}
+	a.popup = &menu{Kind: "approval", Title: a.asker("approve command · " + p.launch.Directory), Items: []item{{"run", "run", "execute and save output"}, {"run · hide output from agent", "run-hidden", "execute without sharing output"}, {"edit", "edit", "save to execute once"}, {"view full command", "view", "scroll before deciding"}, {"ask assistant to modify", "modify", "describe the change"}, {"reject", "cancel", "do not execute"}}}
 	if p.Background {
-		a.popup.Title = "approve background command · " + p.launch.Directory
+		a.popup.Title = a.asker("approve background command · " + p.launch.Directory)
 	}
 	a.cautious()
 	return nil

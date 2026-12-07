@@ -64,6 +64,9 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		for _, c := range a.conversations() {
 			steps = append(steps, a.within(c, a.advance))
 		}
+		for _, c := range a.background {
+			a.within(c, a.settle)
+		}
 		jobs := tea.Batch(steps...)
 		if a.Config.Animations {
 			return a, tea.Batch(a.ticker(), jobs)

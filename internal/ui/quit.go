@@ -49,6 +49,10 @@ func (a *App) closeWorkspace(request closeRequest) tea.Cmd {
 		a.windowAction("c")
 		return nil
 	}
+	// what the other conversations were writing is kept too.
+	for _, c := range a.background {
+		a.within(c, a.keepPartial)
+	}
 	a.Close()
 	return tea.Quit
 }

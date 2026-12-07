@@ -99,7 +99,7 @@ func (a *App) showExtensionApproval(p proposal) tea.Cmd {
 	_ = json.Indent(&pretty, p.Extension.Arguments, "", "  ")
 	p.Resolved = p.Extension.Definition.Name + "\n" + pretty.String()
 	a.proposal = &p
-	a.popup = &menu{Kind: "approval", Title: "approve extension tool", Items: []item{
+	a.popup = &menu{Kind: "approval", Title: a.asker("approve extension tool"), Items: []item{
 		{"run", "run", "execute and share bounded output"},
 		{"run · hide output from agent", "run-hidden", "execute without sharing output"},
 		{"edit arguments", "edit", "save valid json to execute once"},

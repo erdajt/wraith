@@ -173,6 +173,18 @@ func (m *Manager) CancelTurn(session, generation, cause string) {
 	}
 }
 
+// CancelSession stops every job a conversation's assistant started, whichever turn asked for it.
+func (m *Manager) CancelSession(session, cause string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	for _, job := range m.jobs {
+		if job.Record.AgentRequested && job.Record.Session == session && job.cancel != nil {
+			job.cancel(stopCause(cause))
+		}
+	}
+}
+
 // Forget removes a finished job from memory only when persistence succeeded.
 func (m *Manager) Forget(id string) {
 	m.mu.Lock()
