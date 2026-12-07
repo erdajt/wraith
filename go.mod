@@ -6,6 +6,7 @@ require (
 	github.com/charmbracelet/bubbletea v1.3.10
 	github.com/charmbracelet/x/ansi v0.12.0
 	github.com/mattn/go-runewidth v0.0.27
+
 	github.com/yuin/gopher-lua v1.1.2
 	golang.org/x/sys v0.50.0
 	gopkg.in/yaml.v3 v3.0.1
