@@ -134,7 +134,7 @@ func (a *App) finishCompact(m compactMsg) tea.Cmd {
 	}
 
 	if a.proposal != nil {
-		return a.raise("command approval", a.approveProposal)
+		return a.offer()
 	}
 	return nil
 }
@@ -158,7 +158,7 @@ func (a *App) declineCompact() tea.Cmd {
 	}
 	if a.proposal != nil {
 		// the key that answered this question may be followed by another: the approval waits for quiet like any other.
-		return a.raise("command approval", a.approveProposal)
+		return a.offer()
 	}
 	return nil
 }

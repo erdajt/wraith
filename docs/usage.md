@@ -62,6 +62,7 @@ this is a modal editor, not a complete embedded neovim instance. macros, plugins
 | `/think [value]`, `/thinking` | native effort controls and reasoning visibility |
 | `/settings[.category]`, `/set key value`, `/theme [name]` | configure behavior and appearance |
 | `/context`, `/compact`, `/cancel` | inspect, compact or cancel model work |
+| `/mode [manual\|dangerous]` | show or choose who approves the assistant's commands |
 | `/pending` | open the approval or compaction question the assistant is waiting to ask |
 | `/instructions`, `/remember text` | persistent preferences across chats |
 | `/pin text`, `/pins`, `/unpin number` | exact per-chat facts; `e` edits and `d` removes in the pins picker |

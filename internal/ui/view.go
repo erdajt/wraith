@@ -53,6 +53,11 @@ func (a *App) View() string {
 	}
 	usage := ink(barColor, strings.Repeat("━", bar)) + ink(p.Border, strings.Repeat("─", 12-bar)) + ink(p.Muted, fmt.Sprintf(" ~%d/%dk", used, a.contextLimit()/1024))
 	model := ink(p.Muted, "  ") + ink(p.FG, ansi.Truncate(clean(a.Session.Model), max(15, w-ansi.StringWidth(usage)-23), "…")) + ink(p.Second, "  think:"+a.Config.Thinking)
+	if a.dangerous {
+		model += ink(p.Warn, "  mode:dangerous")
+	} else {
+		model += ink(p.Second, "  mode:manual")
+	}
 	rows[1] = base(p, model+strings.Repeat(" ", max(1, w-ansi.StringWidth(model)-ansi.StringWidth(usage)-2))+usage, w)
 	rows[2] = base(p, ink(p.Border, strings.Repeat("─", w)), w)
 	a.drawConversations(rows, p)

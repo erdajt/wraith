@@ -128,6 +128,15 @@ func (a *App) approveProposal() tea.Cmd {
 	if request == nil {
 		return nil
 	}
+	if a.dangerous && request.Continue {
+		// nobody is asked. a command policy still sees the request, and can refuse it or change it.
+		cmd := a.runApproved()
+		if a.proposal == request {
+			a.proposal = nil
+			a.unanswered("the request did not run: "+a.Variables.Redact(a.notice)+".", a.notice)
+		}
+		return cmd
+	}
 	cmd := a.approve(*request)
 	if a.proposal == request {
 		// it could not be shown, so it could never be answered; the status line says why, and so does the conversation.
@@ -154,9 +163,43 @@ func (a *App) reoffer() tea.Cmd {
 		return nil
 	}
 	why := a.notice
-	cmd := a.raise("command approval", a.approveProposal)
+	cmd := a.offer()
 	if a.proposal != nil {
 		a.notice = why
 	}
 	return cmd
+}
+
+// offer puts the assistant's pending request to whoever decides in the current mode.
+// in dangerous mode that is nobody, so there is no dialog to keep away from the user's keys.
+func (a *App) offer() tea.Cmd {
+	if a.dangerous && a.proposal != nil && a.proposal.Continue {
+		return a.approveProposal()
+	}
+	return a.raise("command approval", a.approveProposal)
+}
+
+// modeCommand shows or sets who approves what the assistant asks to run.
+func (a *App) modeCommand(arg string) {
+	switch arg {
+	case "":
+	case "manual":
+		a.dangerous = false
+	case "dangerous":
+		if a.demo {
+			a.notice = "dangerous mode is disabled in demo mode"
+			return
+		}
+		a.dangerous = true
+	case "auto":
+		a.notice = "auto mode is not available yet · manual asks for each command, dangerous asks for none"
+		return
+	default:
+		a.notice = "usage: /mode manual or /mode dangerous"
+		return
+	}
+	a.notice = "mode: manual · you approve each command and tool call"
+	if a.dangerous {
+		a.notice = "mode: dangerous · the assistant's commands and tool calls run without asking, until you quit or /mode manual"
+	}
 }

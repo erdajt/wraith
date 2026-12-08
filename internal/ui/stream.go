@@ -417,7 +417,7 @@ func (a *App) receive(m streamMsg) tea.Cmd {
 	}
 
 	if a.proposal != nil {
-		return a.raise("command approval", a.approveProposal)
+		return a.offer()
 	}
 	return nil
 }

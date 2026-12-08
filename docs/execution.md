@@ -4,6 +4,18 @@
 
 in agent mode, approved commands return their input, status and bounded output to the model, which can continue the task. blocks mode keeps the approval flow but shares output only when requested, unless `execution.auto_share` is enabled. an explicit hide-output choice overrides either mode.
 
+
+## modes
+
+a mode says who approves what the assistant asks to run. the header shows the one in force, and `/mode` reports it.
+
+- **manual**, the default: every command and every tool call that asks opens its approval. agents start without a dialog, and each command an agent asks for still opens one.
+- **dangerous**: nothing opens a dialog. the assistant's commands and tool calls, and those of its agents, run as asked. `/mode dangerous` turns it on and `/mode manual` turns it off. it lasts until wraith quits and is never read from or written to configuration, so a workspace always starts in manual mode.
+
+dangerous mode removes your dialog and nothing else. a `before_command` policy still sees each command and can refuse it or change it, and a changed command returns to an approval. the step limit still ends a long turn. commands you run yourself are unaffected.
+
+an auto mode, in which a separate model call approves what is plainly within your goal and sends the rest to you, is planned and not available yet.
+
 ## approval
 
 execution requests display the resolved command and its `reason:`. transport markers and json fields are decoded before chat rendering, selection, copying or editor handoff. a command that still holds a template slot, such as an unquoted `<target>` or `{{host}}` or a `YOUR_...` stub, remains a suggestion. markup inside quotes or a here-document is the command's own data: `grep '<title>'`, a `{{7*7}}` payload or an `<input.txt` redirection run as written. read the full command before approving; the check cannot recognize every possible template.

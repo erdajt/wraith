@@ -74,8 +74,8 @@ func (a *App) proposeExtension(name string, arguments json.RawMessage) tea.Cmd {
 		Extension: &extensionProposal{Runtime: a.plugins, Definition: definition, Schema: schema, Arguments: resolved},
 		launch:    runner.Record{ID: session.ID(), Session: a.Session.ID, Generation: a.generation, Directory: a.Directory, Source: "extension:" + name, Background: true, Agent: true, AgentRequested: true, Detached: definition.Background, Delegated: definition.Background, ShareOutput: true, CaptureLimit: a.Config.Execution.CaptureBytes, TailLimit: a.Config.Execution.TailBytes},
 	}
-	if definition.Approval == "none" {
-		// the tool declared that calling it is not a decision: whatever it starts asks for its own approvals.
+	if definition.Approval == "none" || a.dangerous {
+		// the tool declared that calling it is not a decision, or the user chose not to be asked.
 		return a.runExtension(p)
 	}
 	return a.showExtensionApproval(p)

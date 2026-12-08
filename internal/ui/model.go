@@ -186,8 +186,11 @@ type App struct {
 	loading                        bool
 	connected                      bool
 	demo                           bool
-	showThinking                   bool
-	resumePrompt                   *string
+	// dangerous runs what the assistant asks for without asking the user. it lasts until the workspace closes
+	// and is never read from or written to configuration.
+	dangerous    bool
+	showThinking bool
+	resumePrompt *string
 }
 
 // New initializes the workspace, loads private context and recovers command history outside demo mode.
