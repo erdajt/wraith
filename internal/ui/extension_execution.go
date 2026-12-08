@@ -7,10 +7,24 @@ import (
 	"io"
 	"reflect"
 	"slices"
+	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/erdajt/wraith/internal/plugin"
+	"github.com/erdajt/wraith/internal/runner"
 )
+
+// delegatedTimeout is the longest an invocation may stay open.
+const delegatedTimeout = 24 * time.Hour
+
+// delegatedText writes a delegated task's text reply as the report it is, not as a json string.
+func delegatedText(record runner.Record, data json.RawMessage) []byte {
+	var text string
+	if record.Delegated && json.Unmarshal(data, &text) == nil {
+		return []byte(text)
+	}
+	return data
+}
 
 // runExtension rechecks the frozen definition before starting a tracked background invocation.
 func (a *App) runExtension(p proposal) tea.Cmd {
@@ -66,7 +80,7 @@ func (a *App) runExtension(p proposal) tea.Cmd {
 			if event.Error != "" {
 				return errors.New(event.Error)
 			}
-			if _, err = output.Write(append(event.Data, '\n')); err != nil {
+			if _, err = output.Write(append(delegatedText(record, event.Data), '\n')); err != nil {
 				return err
 			}
 			if event.Final {

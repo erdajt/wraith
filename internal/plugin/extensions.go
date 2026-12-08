@@ -18,6 +18,7 @@ type ToolDefinition struct {
 	Name, Description, Owner, Lease, Callback, Approval string
 	Parameters                                          json.RawMessage
 	Revision                                            uint64
+	Background                                          bool
 }
 
 type extensionState struct {

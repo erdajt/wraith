@@ -66,11 +66,14 @@ func (a *App) proposeExtension(name string, arguments json.RawMessage) tea.Cmd {
 	if a.generation == "" {
 		a.generation = session.ID()
 	}
+	if definition.Background {
+		timeout = delegatedTimeout
+	}
 	p := proposal{
 		Command: name, Source: "extension:" + name, Reason: definition.Description, Continue: true, Background: true, prepared: true,
 		Variables: a.Variables, timeout: timeout,
 		Extension: &extensionProposal{Runtime: a.plugins, Definition: definition, Schema: schema, Arguments: resolved},
-		launch:    runner.Record{ID: session.ID(), Session: a.Session.ID, Generation: a.generation, Directory: a.Directory, Source: "extension:" + name, Background: true, Agent: true, AgentRequested: true, ShareOutput: true, CaptureLimit: a.Config.Execution.CaptureBytes, TailLimit: a.Config.Execution.TailBytes},
+		launch:    runner.Record{ID: session.ID(), Session: a.Session.ID, Generation: a.generation, Directory: a.Directory, Source: "extension:" + name, Background: true, Agent: true, AgentRequested: true, Detached: definition.Background, Delegated: definition.Background, ShareOutput: true, CaptureLimit: a.Config.Execution.CaptureBytes, TailLimit: a.Config.Execution.TailBytes},
 	}
 	return a.showExtensionApproval(p)
 }
