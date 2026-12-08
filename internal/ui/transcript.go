@@ -6,7 +6,6 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/charmbracelet/x/ansi"
 	"github.com/erdajt/wraith/internal/markdown"
 	"github.com/erdajt/wraith/internal/session"
 	"github.com/mattn/go-runewidth"
@@ -43,13 +42,13 @@ func (a *App) windowTranscript(view *conversationView, w int, focused bool) []re
 	var out []rendered
 	section, sourceLine, sourceCell := "summary-header", 0, 0
 	add := func(text string, index int) {
-		cell := sourceCell
-		for _, line := range strings.Split(ansi.Hardwrap(text, w, true), "\n") {
+		// rows break between words; a body row arrives already wrapped and passes through as it is.
+		rows, cells := markdown.Lines(text, w)
+		for n, line := range rows {
 			if section == "thinking" {
 				line = ink(p.Muted, line)
 			}
-			out = append(out, rendered{Text: line, Message: index, Block: -1, Section: section, Source: sourceLine, Cell: cell})
-			cell += ansi.StringWidth(line)
+			out = append(out, rendered{Text: line, Message: index, Block: -1, Section: section, Source: sourceLine, Cell: sourceCell + cells[n]})
 		}
 	}
 

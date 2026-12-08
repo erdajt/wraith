@@ -43,6 +43,14 @@ func Render(source string, width int, p config.Palette, block int, transforms ..
 	sourceLine := 0
 	add := func(s string) {
 		s = transform(s)
+		rows, cells := Lines(s, width)
+		for i, line := range rows {
+			out = append(out, Row{Text: line, Block: active, Source: sourceLine, Cell: cells[i]})
+		}
+	}
+	// code keeps every character where it is, so it breaks at the edge instead of between words.
+	code := func(s string) {
+		s = transform(s)
 		cell := 0
 		for _, line := range strings.Split(ansi.Hardwrap(s, width, true), "\n") {
 			out = append(out, Row{Text: line, Block: active, Source: sourceLine, Cell: cell})
@@ -64,7 +72,7 @@ func Render(source string, width int, p config.Palette, block int, transforms ..
 				fence = ""
 				active = -1
 			} else {
-				add(paint(p.Border, "│ ") + paint(p.Accent, line))
+				code(paint(p.Border, "│ ") + paint(p.Accent, line))
 			}
 			continue
 		}
@@ -137,6 +145,24 @@ func Render(source string, width int, p config.Palette, block int, transforms ..
 	}
 
 	return out, block
+}
+
+// Lines wraps styled text between words, breaking a word only when it is wider than a row, and reports the cell
+// at which each row starts in the unwrapped text. the spaces a break swallows stay in that count, so a column
+// on screen still finds its character in the source.
+func Lines(text string, width int) (rows []string, cells []int) {
+	plain := ansi.Strip(text)
+	at := 0
+	for _, row := range strings.Split(ansi.Wrap(text, max(1, width), ""), "\n") {
+		shown := ansi.Strip(row)
+		if skip := strings.Index(plain[min(at, len(plain)):], shown); skip > 0 && strings.TrimSpace(plain[at:at+skip]) == "" {
+			at += skip
+		}
+		at = min(at, len(plain))
+		rows, cells = append(rows, row), append(cells, ansi.StringWidth(plain[:at]))
+		at += len(shown)
+	}
+	return rows, cells
 }
 
 // tableSeparator recognizes a table separator with at least two columns.

@@ -45,7 +45,7 @@ func (a *App) approvalFrame() []string {
 	if reason == "" {
 		reason = "no reason supplied"
 	}
-	reasons := strings.Split(ansi.Hardwrap(clean("reason: "+reason), inner, true), "\n")
+	reasons := strings.Split(ansi.Wrap(clean("reason: "+reason), inner, ""), "\n")
 	reasonLimit := 1
 	if roomy {
 		reasonLimit = 3
