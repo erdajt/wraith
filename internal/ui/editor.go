@@ -17,6 +17,7 @@ type stagedEdit struct {
 }
 
 type editedMsg struct {
+	owner          *conversation
 	Staged         *stagedEdit
 	Kind, Language string
 	File           *editor.File
@@ -26,7 +27,7 @@ type editedMsg struct {
 
 // edit prepares an editing file and hands terminal control to the configured editor.
 func (a *App) edit(kind, language, text string, index int) tea.Cmd {
-	if a.busy {
+	if a.busy || a.shown.busy {
 		a.notice = "finish or cancel the current operation before editing"
 		return nil
 	}
@@ -120,8 +121,9 @@ func (a *App) edit(kind, language, text string, index int) tea.Cmd {
 	}
 	a.editorFile = f
 	a.editing = true
+	owner := a.conversation
 	return tea.ExecProcess(cmd, func(err error) tea.Msg {
-		return editedMsg{Kind: kind, Language: language, File: f, Index: index, Err: err, Staged: staged}
+		return editedMsg{owner: owner, Kind: kind, Language: language, File: f, Index: index, Err: err, Staged: staged}
 	})
 }
 

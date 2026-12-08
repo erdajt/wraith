@@ -26,7 +26,7 @@ func (a *App) approvalAction(action string) tea.Cmd {
 		a.proposal.HideOutput = true
 		return a.runApproved()
 	case "edit":
-		return a.edit("run", "sh", a.proposal.Resolved, -1)
+		return a.editRequest("run", "sh", a.proposal.Resolved)
 	case "view":
 		reason, _ := a.proposal.Variables.Expand(a.proposal.Reason)
 		var review strings.Builder
@@ -42,6 +42,18 @@ func (a *App) approvalAction(action string) tea.Cmd {
 		a.declineCommand()
 	}
 	return nil
+}
+
+// editRequest reopens the request when the editor cannot open, so it never loses its dialog.
+func (a *App) editRequest(kind, language, text string) tea.Cmd {
+	cmd := a.edit(kind, language, text, -1)
+	if a.editing || a.proposal == nil {
+		return cmd
+	}
+	why := a.notice
+	cmd = a.approve(*a.proposal)
+	a.notice = why
+	return cmd
 }
 
 // declineCommand records denial and stops the requesting agent turn when applicable.

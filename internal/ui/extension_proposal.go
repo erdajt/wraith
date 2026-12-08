@@ -120,7 +120,7 @@ func (a *App) extensionAction(action string) tea.Cmd {
 	case "edit":
 		var pretty bytes.Buffer
 		_ = json.Indent(&pretty, p.Extension.Arguments, "", "  ")
-		return a.edit("extension-tool", "json", pretty.String(), -1)
+		return a.editRequest("extension-tool", "json", pretty.String())
 	case "view":
 		a.showText("command-preview", "extension request", fmt.Sprintf("%s\n\nreason: %s\nowner: %s\nworking directory: %s\ntimeout: %s", p.Resolved, p.Reason, p.Extension.Definition.Owner, p.launch.Directory, p.timeout))
 		a.popup.Hints = "esc returns to approval"

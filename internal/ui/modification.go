@@ -26,6 +26,14 @@ func (a *App) modificationKey(k tea.KeyMsg) tea.Cmd {
 	if k.String() == "enter" || k.String() == a.Config.Keys["send"] {
 		instructions := strings.TrimSpace(a.popup.Input.String())
 		p := *a.proposal
+		if !a.onScreen() {
+			if instructions == "" {
+				return a.approve(p)
+			}
+			a.popup, a.proposal = nil, nil
+			a.queued = append(a.queued, "command not executed:\n"+p.Command+"\nreason: "+p.Reason+"\n\nmodify: "+instructions)
+			return a.sendQueued()
+		}
 		draft := a.Prompt.String()
 		text := "command not executed:\n" + p.Command + "\nreason: " + p.Reason + "\n\nmodify: " + instructions
 		if draft != "" {

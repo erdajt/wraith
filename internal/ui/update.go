@@ -167,7 +167,8 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				}
 			}
 		}
-		cmd := a.finishEdit(m)
+		cmd := a.within(m.owner, func() tea.Cmd { return a.finishEdit(m) })
+		a.unlend()
 		if m.Kind == "prompt" && a.editorSucceeded && len(pending) == 0 {
 			// a saved draft is sent as written; plugin effects still waiting on the editor decide for themselves.
 			cmd = a.submit()
