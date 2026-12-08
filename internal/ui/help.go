@@ -19,7 +19,7 @@ func (a *App) helpItems() []item {
 		{"h j k l · w b e · 0 ^ $ · { }", "cursor motions; numeric prefixes repeat", "move"},
 		{"v V · y Y · ye · yf,", "visual selection and clipboard yanks", "yank"},
 		{"chat: [ ] · enter", "select a message or open its command", "select"},
-		{a.Config.Keys["thinking_toggle"], "expand or collapse selected thinking", "toggle"},
+		{a.Config.Keys["thinking_toggle"], "expand or collapse thinking or an activity row", "toggle"},
 		{a.Config.Keys["terminal_overlay"] + " · " + a.Config.Keys["terminal_split"], "scratch shell and side shell", "shell"},
 		{"terminal: esc esc esc", "vim copy mode; i returns to live input", "copy"},
 		{a.Config.Keys["output_share"], "share output explicitly when automatic sharing is off", "share"},

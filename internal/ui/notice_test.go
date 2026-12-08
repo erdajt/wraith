@@ -25,8 +25,8 @@ func TestNoticesAreNotUserMessages(t *testing.T) {
 	}
 
 	a.Update(tea.WindowSizeMsg{Width: 100, Height: 80})
-	if view := a.View(); strings.Count(view, "NOTICE") != 3 || strings.Count(view, "YOU") != 1 {
-		t.Fatalf("transcript labelled %d notices and %d user messages", strings.Count(view, "NOTICE"), strings.Count(view, "YOU"))
+	if view := a.View(); strings.Count(view, "⎿") != 3 || strings.Count(view, "YOU") != 1 || !strings.Contains(view, "terminal pane 1 snapshot") {
+		t.Fatalf("transcript drew %d notice rows and %d user messages", strings.Count(view, "⎿"), strings.Count(view, "YOU"))
 	}
 	if text := Export(a.Session); strings.Count(text, "\n## notice\n") != 2 || strings.Count(text, "\n## user\n") != 2 {
 		t.Fatal("export lost the stored roles")

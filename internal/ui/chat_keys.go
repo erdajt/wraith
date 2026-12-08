@@ -153,12 +153,10 @@ func (a *App) chatInput(k tea.KeyMsg) tea.Cmd {
 	case "G":
 		a.chatCursor = max(0, len(lines)-1)
 	case "]":
-		a.selected = min(len(a.Session.Messages)-1, a.selected+1)
-		a.jumpSelected()
+		a.stepMessage(1)
 		return nil
 	case "[":
-		a.selected = max(0, a.selected-1)
-		a.jumpSelected()
+		a.stepMessage(-1)
 		return nil
 	case "/":
 		a.searchMode = true

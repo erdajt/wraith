@@ -39,7 +39,7 @@ press tab to focus the conversation. its themed cursor supports motions, visual 
 | search | `/`, enter, `n`, `N` |
 | counts | prefixes such as `10j`, `100k`, `2ye` |
 | message selection | `[` and `]` |
-| thinking | `za` or click its header |
+| thinking, activity row | `za` or click its header |
 | blocks | `<leader>b`, `/blocks`, or enter on a command under the cursor |
 | leader menu | space; configurable nested sequences with hints |
 | shell panes | `alt+e` centered scratch shell; `alt+s` right shell; `ctrl+\` returns focus |
@@ -123,3 +123,5 @@ see [keybindings](keybindings.md) for leader sequences and remapping, [sessions]
 replies render headings, emphasis, inline code, fenced blocks, lists, quotes, links and tables. fenced commands retain their own selection boundaries and editor actions. long content wraps to the available conversation width, including beside the side shell. terminal control sequences from model text are filtered before rendering.
 
 thinking is a separate section, collapsed by default. `/thinking` toggles visibility across the conversation, while `za` or clicking a header toggles one section. `/think` changes generation effort instead. a provider must return reasoning for it to appear.
+
+what wraith itself adds to a conversation draws as an activity row, never as a message: `⎿ ran nmap -sV 10.0.0.5 · exit 0 · 4.2s`, `⎿ read job 3f2a1c9e · lines 1-80 of 412 · running`, `⎿ job 3f2a1c9e finished · exit 0 · sleep 60`. a row is indented, muted and led by `⎿`, so it cannot be taken for the assistant's words. the answer continues under the same `WRAITH` header after a tool call it made; a reply to a completion that arrived later starts a new one. a command result shows the first lines of its output, an output read shows none; `za` or a click on the row unfolds the rest with the job's id, directory and output file. an error, a non-zero exit, who stopped a command, withheld output and a truncated capture always stay on the row. `[` and `]` pass over a step that draws nothing of its own.

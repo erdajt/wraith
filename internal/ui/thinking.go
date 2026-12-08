@@ -18,7 +18,15 @@ func (a *App) thinkingOpen(index int) bool {
 }
 
 // toggleThinking toggles thinking for a message and keeps its heading in view.
+// on a notice it folds or unfolds the row's detail where it stands.
 func (a *App) toggleThinking(index int) {
+	if index >= 0 && index < len(a.Session.Messages) && a.Session.Messages[index].Notice() {
+		if a.thinkingExpanded == nil {
+			a.thinkingExpanded = map[string]bool{}
+		}
+		a.thinkingExpanded["row:"+a.thinkingKey(index)] = !a.activityOpen(index)
+		return
+	}
 	lines := a.transcript(a.chatWidth())
 	for n, line := range lines {
 		if line.Message == index && line.Thinking {

@@ -1,0 +1,124 @@
+package session
+
+import (
+	"fmt"
+	"strings"
+	"time"
+)
+
+// Activity is how a notice draws in a transcript: one headline, and the detail folded under it.
+// Preview is the number of detail lines that stay visible while it is folded; Facts show only when it is open.
+type Activity struct {
+	Headline string
+	Detail   []string
+	Facts    []string
+	Preview  int
+}
+
+// Activity describes a notice by what happened rather than by the text sent to the model.
+func (m Message) Activity() Activity {
+	e := m.Evidence
+	if e == nil {
+		lines := strings.Split(strings.TrimSpace(m.Content), "\n")
+		return Activity{Headline: lines[0], Detail: lines[1:], Preview: min(8, len(lines)-1)}
+	}
+
+	job := "job " + e.ID
+	if evidenceID.MatchString(e.ID) {
+		job = "job " + e.ID[:8]
+	}
+	command := strings.Join(strings.Fields(e.Command), " ")
+	if cut := []rune(command); len(cut) > 72 {
+		command = string(cut[:71]) + "…"
+	}
+	facts := []string{"id: " + e.ID}
+	if e.Directory != "" {
+		facts = append(facts, "directory: "+e.Directory)
+	}
+	if e.File != "" && !e.Hidden {
+		facts = append(facts, "output file: "+e.File)
+	}
+
+	switch e.Kind {
+	case "started":
+		headline := "started " + job
+		if e.Status == "running" {
+			headline = job + " moved to the background"
+		}
+		return Activity{Headline: e.note(headline + " · " + command), Facts: facts}
+	case "finished":
+		ending := e.ending()
+		if ending == "exit 0" {
+			ending = "finished · exit 0"
+		}
+		return Activity{Headline: e.note(job + " " + ending + " · " + command), Facts: facts}
+	case "waiting":
+		return Activity{Headline: job + " is still running", Facts: facts}
+	case "output":
+		return e.read(job)
+	}
+
+	headline := "ran " + command + " · " + e.ending()
+	if e.Stats != nil && e.Stats.ElapsedMS > 0 {
+		headline += " · " + (time.Duration(e.Stats.ElapsedMS) * time.Millisecond).Round(100*time.Millisecond).String()
+	}
+	activity := Activity{Headline: e.note(headline), Facts: facts}
+	if output := strings.TrimRight(e.Output, "\n"); output != "" && !e.Hidden {
+		activity.Detail = strings.Split(output, "\n")
+		activity.Preview = min(6, len(activity.Detail))
+	}
+	return activity
+}
+
+// read describes one page a task tool returned.
+func (e Evidence) read(job string) Activity {
+	if e.Page == nil || len(e.Page.Lines) == 0 {
+		headline := "read " + job + " · no lines"
+		if e.Error != "" {
+			headline = "read " + job + " · " + e.Error
+		}
+		return Activity{Headline: e.note(headline)}
+	}
+
+	lines := e.Page.Lines
+	headline := fmt.Sprintf("read %s · lines %d-%d", job, lines[0].Number, lines[len(lines)-1].Number)
+	if matched := e.Page.Stats.MatchedLines; matched > 0 {
+		headline = fmt.Sprintf("searched %s · %d matching lines", job, matched)
+	} else if retained := e.Page.Stats.RetainedLines; retained > 0 {
+		headline += fmt.Sprintf(" of %d", retained)
+	}
+	if e.Status == "running" {
+		headline += " · running"
+	}
+	detail := make([]string, len(lines))
+	for i, line := range lines {
+		detail[i] = fmt.Sprintf("%6d  %s", line.Number, line.Text)
+	}
+	return Activity{Headline: e.note(headline), Detail: detail}
+}
+
+// ending words how a command ended, with its exit code when that says more than the status.
+func (e Evidence) ending() string {
+	status := strings.ReplaceAll(e.Status, "_", " ")
+	if who := map[string]string{"user": "you", "model": "the assistant", "decline": "a declined request", "quit": "wraith quitting"}[e.Stopped]; who != "" {
+		status += " by " + who
+	}
+	if e.Status == "completed" && e.ExitCode == 0 {
+		return "exit 0"
+	}
+	return fmt.Sprintf("%s · exit %d", status, e.ExitCode)
+}
+
+// note appends what must stay visible on a folded row: an error, withheld output, a truncated capture.
+func (e Evidence) note(headline string) string {
+	if e.Error != "" && e.Kind != "output" {
+		headline += " · " + strings.Join(strings.Fields(e.Error), " ")
+	}
+	if e.Hidden {
+		headline += " · output withheld"
+	}
+	if e.Page != nil && e.Page.Truncated {
+		headline += " · capture truncated"
+	}
+	return headline
+}

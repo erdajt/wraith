@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -71,6 +72,36 @@ func (a *App) windowTranscript(view *conversationView, w int, focused bool) []re
 
 	block := 0
 	for i, m := range messages {
+		if m.Notice() {
+			activity := m.Activity()
+			glyph := ink(p.Second, "⎿ ")
+			if focused && view.selected == i {
+				glyph = bold(p.Accent, "⎿ ")
+			}
+			section, sourceLine, sourceCell = "activity", 0, 0
+			start := len(out)
+			add("  "+glyph+a.expandStyled(ink(p.Muted, clean(activity.Headline))), i)
+			for j := start; j < len(out); j++ {
+				out[j].Thinking = len(activity.Detail)+len(activity.Facts) > activity.Preview
+			}
+			detail := activity.Detail[:activity.Preview]
+			if a.activityOpen(i) {
+				detail = append(slices.Clone(activity.Detail), activity.Facts...)
+			}
+			section = "activity-detail"
+			for n, line := range detail {
+				sourceLine = n
+				add("    "+a.expandStyled(ink(p.Muted, clean(line))), i)
+			}
+			if folded := len(activity.Detail) - len(detail); folded > 0 && len(detail) > 0 {
+				section, sourceLine = "activity-more", 0
+				add("    "+ink(p.Muted, fmt.Sprintf("… +%d lines · ", folded))+keyHints(a.Config.Keys["thinking_toggle"]+" or click the row", p), i)
+			}
+			section, sourceLine, sourceCell = "gap", 0, 0
+			add("", i)
+			continue
+		}
+
 		label := "YOU"
 		c := p.Accent
 		if m.Role == "assistant" {
@@ -93,8 +124,12 @@ func (a *App) windowTranscript(view *conversationView, w int, focused bool) []re
 		if m.Interrupted {
 			meta += " · interrupted"
 		}
+		continued := continues(messages, i)
+		first := len(out)
 		section, sourceLine, sourceCell = "header", 0, 0
-		add(bold(c, marker+" "+label)+ink(p.Muted, fmt.Sprintf("  %02d%s", i+1, meta)), i)
+		if !continued {
+			add(bold(c, marker+" "+label)+ink(p.Muted, fmt.Sprintf("  %02d%s", i+1, meta)), i)
+		}
 
 		if m.Thinking != "" {
 			expanded := a.thinkingOpen(i)
@@ -118,8 +153,14 @@ func (a *App) windowTranscript(view *conversationView, w int, focused bool) []re
 			}
 		}
 
-		lines, nextBlock := markdown.Render(clean(contextual.DisplayContent(m.Content)), w, p, block, a.expandStyled)
-		block = nextBlock
+		content := contextual.DisplayContent(m.Content)
+		if request := answered(messages, i); request != "" {
+			content = strings.TrimSpace(strings.Replace(content, request, "", 1))
+		}
+		var lines []markdown.Row
+		if !continued || content != "" {
+			lines, block = markdown.Render(clean(content), w, p, block, a.expandStyled)
+		}
 		for _, line := range lines {
 			section, sourceLine, sourceCell = "body", line.Source, line.Cell
 			if line.Region != "" {
@@ -132,6 +173,13 @@ func (a *App) windowTranscript(view *conversationView, w int, focused bool) []re
 				out[j].Spans = line.Spans
 				out[j].Part = line.Part
 			}
+		}
+		if continued && meta != "" && len(out) > first {
+			section, sourceLine, sourceCell = "meta", 0, 0
+			add(ink(p.Muted, strings.TrimPrefix(meta, " · ")), i)
+		}
+		if len(out) == first {
+			continue
 		}
 		section, sourceLine, sourceCell = "gap", 0, 0
 		add("", i)

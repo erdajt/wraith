@@ -1,0 +1,35 @@
+package session
+
+import (
+	"strings"
+	"testing"
+)
+
+// TestActivityKeepsWhatMattersOnTheFoldedRow names the outcome, an error and withheld output in the headline.
+func TestActivityKeepsWhatMattersOnTheFoldedRow(t *testing.T) {
+	id := "3f2a1c9e0b7d4a6f8e1c2d3b"
+	for want, evidence := range map[string]Evidence{
+		"started job 3f2a1c9e · sleep 60 · output withheld":      {ID: id, Kind: "started", Status: "starting", Command: "sleep  60\n", Hidden: true},
+		"job 3f2a1c9e moved to the background · sleep 60":        {ID: id, Kind: "started", Status: "running", Command: "sleep 60"},
+		"job 3f2a1c9e timed out · exit -1 · sleep 60 · deadline": {ID: id, Kind: "finished", Status: "timed_out", ExitCode: -1, Command: "sleep 60", Error: "deadline"},
+		"ran make · failed · exit 2 · 1.5s":                      {ID: id, Kind: "result", Status: "failed", ExitCode: 2, Command: "make", Stats: &OutputStats{ElapsedMS: 1520}},
+		"ran make · cancelled by you · exit -1":                  {ID: id, Kind: "result", Status: "cancelled", Stopped: "user", ExitCode: -1, Command: "make"},
+		"searched job 3f2a1c9e · 3 matching lines":               {ID: id, Kind: "output", Status: "completed", Page: &OutputPage{Lines: []OutputLine{{Number: 7, Text: "open"}}, Stats: OutputStats{MatchedLines: 3}}},
+		"read job 3f2a1c9e · lines 5-5 of 9 · capture truncated": {ID: id, Kind: "output", Status: "completed", Page: &OutputPage{Lines: []OutputLine{{Number: 5, Text: "x"}}, Stats: OutputStats{RetainedLines: 9}, Truncated: true}},
+		"read job 3f2a1c9e · no lines":                           {ID: id, Kind: "output", Status: "completed", Page: &OutputPage{}},
+		"ran " + strings.Repeat("a", 71) + "… · exit 0":          {ID: id, Kind: "result", Status: "completed", Command: strings.Repeat("a", 90)},
+	} {
+		if got := evidence.Message().Activity().Headline; got != want {
+			t.Errorf("headline %q, want %q", got, want)
+		}
+	}
+
+	hidden := Evidence{ID: id, Kind: "result", Status: "completed", Command: "id", Output: "uid=0\n", Hidden: true}.Message().Activity()
+	if hidden.Preview != 0 || strings.Contains(strings.Join(hidden.Detail, "\n"), "uid=0") {
+		t.Fatalf("withheld output reached the row: %+v", hidden)
+	}
+	long := Message{Role: "notice", Content: "snapshot:\n" + strings.Repeat("row\n", 20)}.Activity()
+	if long.Headline != "snapshot:" || long.Preview != 8 || len(long.Detail) != 20 {
+		t.Fatalf("a long notice was not folded after its first rows: %+v", long)
+	}
+}

@@ -56,7 +56,7 @@ read-only buffers accept navigation and yanks, not destructive edits. this is a 
 
 press tab to focus the transcript. `/` searches previous prompts and replies; it highlights matches and moves the cursor to them. `n` and `N` repeat the search. prompt search works on the draft instead when that buffer has focus in normal mode.
 
-`[` and `]` select messages. `za` toggles the selected thinking section; clicking its header does the same. thinking is stored separately from the assistant's answer and uses the theme's muted color.
+`[` and `]` select messages. `za` toggles the selected thinking section or [activity row](usage.md); clicking its header does the same. thinking is stored separately from the assistant's answer and uses the theme's muted color.
 
 visual selection yanks prose character by character. if a selection touches a command block, the whole command is copied without fences or decoration. enter on a command opens its editor. enter on an assistant message offers its blocks. `/blocks` opens the block list directly.
 
