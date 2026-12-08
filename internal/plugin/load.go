@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/erdajt/wraith/internal/config"
@@ -162,9 +163,9 @@ func load(parent context.Context, directory string, c config.Config, actions []s
 // setupDefaults activates official modules the user's init.lua left alone; a failure is reported, not fatal.
 func (e *engine) setupDefaults(modules []string) {
 	L := e.L
-	loaded := L.GetField(L.GetGlobal("package"), "loaded").(*lua.LTable)
+	loaded, _ := L.GetField(L.GetGlobal("package"), "loaded").(*lua.LTable)
 	for _, name := range modules {
-		if loaded.RawGetString(name) != lua.LNil {
+		if loaded == nil || loaded.RawGetString(name) != lua.LNil {
 			continue
 		}
 		err := L.CallByParam(lua.P{Fn: L.GetGlobal("require"), NRet: 1, Protect: true}, lua.LString(name))
@@ -178,7 +179,8 @@ func (e *engine) setupDefaults(modules []string) {
 			}
 		}
 		if err != nil && len(e.manifest.Diagnostics) < 64 {
-			e.manifest.Diagnostics = append(e.manifest.Diagnostics, name+": "+err.Error())
+			reason, _, _ := strings.Cut(err.Error(), "\n")
+			e.manifest.Diagnostics = append(e.manifest.Diagnostics, name+": "+reason)
 		}
 	}
 }
