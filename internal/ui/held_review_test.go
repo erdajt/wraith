@@ -311,6 +311,17 @@ func TestScreenStateHoldsBackOnlyTheConversationOnScreen(t *testing.T) {
 	if a.canAppend() {
 		t.Fatal("a selection did not hold back the conversation on screen")
 	}
+	for name, set := range map[string]func(bool){"model load": func(on bool) { a.loading = on }, "editor": func(on bool) { a.editing = on }} {
+		a.visualMode = ""
+		set(true)
+		held, free := !a.canAppend(), false
+		a.within(other, func() tea.Cmd { free = a.canAppend(); return nil })
+		set(false)
+		if !held || !free {
+			t.Fatalf("%s: held on screen %t, free in the background %t", name, held, free)
+		}
+	}
+	a.visualMode, a.loading = "visual", true
 	free := false
 	a.within(other, func() tea.Cmd {
 		free = a.canAppend()
@@ -323,6 +334,9 @@ func TestScreenStateHoldsBackOnlyTheConversationOnScreen(t *testing.T) {
 		t.Fatal("a background request moved the view on screen")
 	}
 	pump(t, a, "the background reply", func() bool { return !other.busy })
+	if _, _, err := a.startConversation(conversationSpec{Prompt: "go"}); err == nil {
+		t.Fatal("a conversation was started before the model was known")
+	}
 }
 
 // TestPolicyResultReachesTheConversationThatAsked routes a policy decision by its owner.

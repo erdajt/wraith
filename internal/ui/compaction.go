@@ -14,7 +14,7 @@ import (
 
 // startCompact caches and archives the session before starting asynchronous compaction.
 func (a *App) startCompact() tea.Cmd {
-	if a.loading {
+	if a.onScreen() && a.loading {
 		a.notice = "wait for model loading before compacting"
 		return nil
 	}

@@ -479,11 +479,12 @@ func (a *App) canContinue() bool {
 // canAppend reports whether a notice can join the conversation without disturbing an operation, a selection or a popup.
 // a draft or a focused shell pane does not hold a notice back, because appending leaves both untouched.
 func (a *App) canAppend() bool {
-	if a.busy || a.loading || a.editing {
+	if a.busy {
 		return false
 	}
-	// a selection is made in the conversation on screen, so it holds back only that one.
-	if a.onScreen() && a.visualMode != "" {
+	// the model being loaded, the external editor and a selection all belong to the conversation on screen,
+	// so they hold back only that one.
+	if a.onScreen() && (a.loading || a.editing || a.visualMode != "") {
 		return false
 	}
 	return a.popup == nil || a.popup.Kind == "run-output" && (a.popup.Reader == nil || !a.popup.Reader.Frozen)

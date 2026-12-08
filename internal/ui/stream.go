@@ -194,7 +194,7 @@ func (a *App) startChat() tea.Cmd {
 
 // startChatSubmission retains the submitted draft until transformed context has passed validation.
 func (a *App) startChatSubmission(submission *chatSubmission) tea.Cmd {
-	if a.loading {
+	if a.onScreen() && a.loading {
 		a.notice = "model is loading"
 		return nil
 	}

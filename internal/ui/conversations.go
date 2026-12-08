@@ -49,6 +49,9 @@ func (a *App) startConversation(spec conversationSpec) (*conversation, tea.Cmd, 
 	switch {
 	case a.demo:
 		return nil, nil, errors.New("demo mode does not send prompts")
+	case a.loading:
+		// the new conversation takes over what is known about the model, which is not known yet.
+		return nil, nil, errors.New("the model is still loading")
 	case prompt == "":
 		return nil, nil, errors.New("a conversation needs a prompt")
 	case len(a.background) >= maxBackground:
