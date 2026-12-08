@@ -17,13 +17,13 @@ resuming a session restores its provider and model unless the corresponding CLI 
 
 `wraith.paths.stdpath("data")` and `stdpath("cache")` follow `--data-dir` and `--cache-dir`, including after `/reload`. without overrides they use the XDG locations.
 
-wraith ships its own extensions as lua modules and sets each one up after `init.lua` has run. the bundled module is `agents`, described under [agents](execution.md#agents). a module `init.lua` already required is left to it, so configure or disable one there:
+wraith ships its own extensions as lua modules and sets each one up after `init.lua` has run. the bundled module is `wraith.agents`, described under [agents](execution.md#agents). a module `init.lua` already required is left to it, so configure or disable one there:
 
 ```lua
-require("agents").setup({ enabled = false })
+require("wraith.agents").setup({ enabled = false })
 ```
 
-a bundled module that fails to start is reported in the startup notice and does not stop the rest of the configuration.
+a bundled module that fails to start is reported in the startup notice and does not stop the rest of the configuration. `wraith.agents` registers nothing when your configuration already uses one of its names.
 
 ```lua
 assert(wraith.api_version == 2)

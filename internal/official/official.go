@@ -18,7 +18,7 @@ import (
 var sources embed.FS
 
 // Modules are set up after init.lua unless it loaded them itself.
-var Modules = []string{"agents"}
+var Modules = []string{"wraith.agents"}
 
 // Prepare writes the bundled sources below root, once per content, and returns the package directory.
 func Prepare(root string) (string, error) {

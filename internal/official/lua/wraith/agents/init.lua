@@ -26,6 +26,7 @@ local fresh_notice = table.concat({
 local fork_notice = table.concat({
 	"you are now a fork of the conversation above, working in the background on the task below.",
 	"the original conversation continues without you and the user is not reading this one.",
+	"commands the original started are not yours to wait for.",
 	"do the work directly; you cannot start agents. requests for approval reach the user and name you.",
 	"end with a report for the conversation that forked you: what you found or did, with the evidence it needs.",
 }, " ")
@@ -66,12 +67,7 @@ local function list(ctx)
 	end)
 end
 
-function M.setup(opts)
-	opts = opts or {}
-	if opts.enabled == false then
-		return
-	end
-
+local function register(added)
 	wraith.tools.register("agent", {
 		description = agent_description,
 		background = true,
@@ -95,6 +91,7 @@ function M.setup(opts)
 			})
 		end,
 	})
+	added[#added + 1] = "agent"
 
 	wraith.tools.register("send_message", {
 		description = message_description,
@@ -120,8 +117,26 @@ function M.setup(opts)
 			})
 		end,
 	})
+	added[#added + 1] = "send_message"
 
 	wraith.commands.create("agents", list, "list the agents this conversation started")
+end
+
+function M.setup(opts)
+	opts = opts or {}
+	if opts.enabled == false then
+		return
+	end
+
+	local added = {}
+	local ok, reason = pcall(register, added)
+	if not ok then
+		for _, name in ipairs(added) do
+			wraith.tools.unregister(name)
+		end
+
+		error("left out, a name it needs is taken: " .. tostring(reason), 0)
+	end
 end
 
 return M
