@@ -17,6 +17,10 @@ import (
 	"github.com/erdajt/wraith/internal/variables"
 )
 
+// waited reports whether the assistant's turn waits for this request's result: every request of the assistant
+// runs as a tracked job, and only one it asked to run in the background is not waited on.
+func (p proposal) waited() bool { return p.launch.Agent && !p.launch.Detached }
+
 type proposal struct {
 	Extension                               *extensionProposal
 	Command, Language, Text, Source, Reason string
@@ -64,7 +68,7 @@ func (a *App) approve(p proposal) tea.Cmd {
 func (a *App) showApproval(p proposal) tea.Cmd {
 	a.proposal = &p
 	a.popup = &menu{Kind: "approval", Title: a.asker("approve command · " + p.launch.Directory), Items: []item{{"run", "run", "execute and save output"}, {"run · hide output from agent", "run-hidden", "execute without sharing output"}, {"edit", "edit", "save to execute once"}, {"view full command", "view", "scroll before deciding"}, {"ask assistant to modify", "modify", "describe the change"}, {"reject", "cancel", "do not execute"}}}
-	if p.Background {
+	if p.Background && !p.waited() {
 		a.popup.Title = a.asker("approve background command · " + p.launch.Directory)
 	}
 	a.cautious()

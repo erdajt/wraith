@@ -13,7 +13,10 @@ func (a *App) approvalFrame() []string {
 	inner := w - 4
 	roomy := h >= 24
 	mode := "foreground"
-	if request.Background {
+	switch {
+	case request.waited():
+		mode = "the assistant waits for the result"
+	case request.Background:
 		mode = "background"
 	}
 	heading := "◆ APPROVAL REQUIRED"

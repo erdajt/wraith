@@ -8,6 +8,7 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/erdajt/wraith/internal/ollama"
 	"github.com/erdajt/wraith/internal/runner"
@@ -336,5 +337,19 @@ func TestWaitedCommandGoesToTheBackgroundWhenAsked(t *testing.T) {
 	}
 	if r, err := a.jobRecord(id); err != nil || !r.Finished.IsZero() {
 		t.Fatalf("moving to the background stopped the command: %+v %v", r, err)
+	}
+}
+
+// TestApprovalSaysWhetherTheAssistantWaits tells a request the turn waits on from one it asked to run in the background.
+func TestApprovalSaysWhetherTheAssistantWaits(t *testing.T) {
+	a := fixture(t)
+	a.width, a.height = 100, 40
+	a.approve(proposal{Command: "sleep 30", Continue: true})
+	if text := ansi.Strip(strings.Join(a.menuFrame(), "\n")); !strings.Contains(text, "not executed · the assistant waits for the result") || strings.Contains(a.popup.Title, "background") {
+		t.Fatalf("a waited request reads as a background one: %s\n%s", a.popup.Title, text)
+	}
+	a.approve(proposal{Command: "sleep 30", Continue: true, Background: true})
+	if text := ansi.Strip(strings.Join(a.menuFrame(), "\n")); !strings.Contains(text, "not executed · background") || !strings.Contains(a.popup.Title, "approve background command") {
+		t.Fatalf("a background request does not say so: %s\n%s", a.popup.Title, text)
 	}
 }
