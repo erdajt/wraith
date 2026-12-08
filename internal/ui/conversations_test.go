@@ -195,6 +195,14 @@ func TestBackgroundConversationsAreBounded(t *testing.T) {
 			t.Fatalf("a conversation with %s was started", what)
 		}
 	}
+	stranger := session.New(a.Session.Model)
+	stranger.Directory = a.Directory
+	if err := a.Store.Save(stranger); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := a.startConversation(conversationSpec{Prompt: "go", Resume: stranger.ID}, nil); err == nil {
+		t.Fatal("a conversation this one did not start was resumed beside it")
+	}
 	c := begin(t, a, conversationSpec{Prompt: "go"})
 	a.within(c, func() tea.Cmd {
 		if _, _, err := a.startConversation(conversationSpec{Prompt: "go deeper"}, nil); err == nil {

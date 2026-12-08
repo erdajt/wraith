@@ -143,6 +143,49 @@ wraith.tools.register("describe_workspace", {
 
 schemas use the [supported, bounded subset of JSON Schema draft 2020-12](tool-schemas.md). the root must describe an object. remote references, recursive references and unsupported keywords are rejected at registration. schemas and arguments are limited to 32 KiB each. use `wraith.json.array({})`, `wraith.json.object({})` and `wraith.json.null` when empty container types or null values matter. integer values must fit the exact JSON-to-Lua number range, from `-9007199254740991` through `9007199254740991`.
 
+## conversations beside the screen
+
+```lua
+wraith.tools.register("agent", {
+  description = "hand a task to another conversation",
+  background = true,
+  parameters = {
+    type = "object",
+    properties = { prompt = { type = "string" }, label = { type = "string", maxLength = 40 } },
+    required = { "prompt" },
+    additionalProperties = false,
+  },
+  run = function(ctx)
+    wraith.conversations.run(ctx.invocation.id, {
+      prompt = ctx.data.arguments.prompt,
+      label = ctx.data.arguments.label,
+    })
+  end,
+})
+```
+
+`wraith.conversations.run(id, options)` runs a prompt in a conversation of its own, beside the one on screen, on behalf of the tool call. it is accepted once per invocation, only from a tool registered with `background = true`, and only when the conversation on screen made the call: a conversation started this way cannot start another. up to 8 run at once.
+
+| option | meaning |
+| --- | --- |
+| `prompt` | required first user message |
+| `label` | one line of at most 40 characters, shown on approvals and the status line |
+| `notice` | a row written before the prompt in wraith's own voice |
+| `fork` | start from a copy of the calling conversation's saved history instead of an empty one |
+| `resume` | session id of a conversation the caller started earlier; excludes the other options except `prompt` |
+
+the conversation uses the workspace's provider, model, private values, approvals and command limits. its requests for approval are shown over the current view, named with the label, and act only on that conversation. it never asks about context: it compacts when it must.
+
+it ends at its final rest, when it owes no model call and none of its commands run, or when a step fails. the host then finishes the invocation with a plain-text report, so the calling model gets it with the completion notice:
+
+```text
+conversation 0123456789abcdef01234567 replied
+
+the final reply
+```
+
+the first line names the session and `replied`, `ended`, `failed` or `stopped`, followed by the status notice unless it replied. the session id is what `resume` takes. resuming a conversation that is still working queues the prompt for it and finishes the new call at once. stopping the tool call, with `task_stop`, `/jobs`, a reload or unloading the owner, stops the conversation and its commands; what it wrote stays saved. started conversations stay out of `/resume` and appear in `sessions.list` only with `session` set to their parent.
+
 ## replacement and ownership
 
 provider and tool names use lowercase letters, digits, `_` and `-`, beginning with a letter, up to 64 characters. pass `replace = true` to cover an existing definition. unregistering with `wraith.providers.unregister(name)` or `wraith.tools.unregister(name)` removes the caller's definition and reveals any earlier live owner.

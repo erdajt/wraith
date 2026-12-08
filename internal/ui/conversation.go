@@ -71,6 +71,7 @@ type conversation struct {
 	// the rest is used only by a conversation an extension started beside the one on screen.
 	label  string
 	report func(conversationReport)
+	job    string
 	ending string
 	ended  bool
 }

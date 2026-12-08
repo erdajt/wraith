@@ -14,16 +14,35 @@ import (
 const (
 	maxBackground = 8
 	maxLabel      = 40
+	maxReport     = 64 << 10
 )
 
 type conversationSpec struct {
 	Prompt, Notice, Label string
 	Fork                  bool
+	// Resume names a saved conversation the one on screen started earlier.
+	Resume string
 }
 
 // conversationReport is what a background conversation came to; Reason is replied, ended, failed or stopped.
 type conversationReport struct {
 	Session, Reply, Reason, Notice string
+}
+
+// text is what the model that delegated the work reads.
+func (r conversationReport) text() string {
+	text := "conversation " + r.Session + " " + r.Reason
+	if r.Reason != "replied" && r.Notice != "" {
+		text += ": " + r.Notice
+	}
+	reply := []rune(r.Reply)
+	if len(reply) > maxReport {
+		reply = append(reply[:maxReport], []rune("\n[report truncated]")...)
+	}
+	if len(reply) == 0 {
+		return text
+	}
+	return text + "\n\n" + string(reply)
 }
 
 // startConversation runs a prompt beside the conversation on screen and reports once when it ends.
@@ -46,7 +65,14 @@ func (a *App) startConversation(spec conversationSpec, report func(conversationR
 
 	parent := a.shown
 	s := session.New(parent.Session.Model)
-	if spec.Fork {
+	if spec.Resume != "" {
+		saved, err := a.Store.LoadDirectory(spec.Resume, a.Directory)
+		if err != nil || saved.Parent != parent.Session.ID || a.background[saved.ID] != nil {
+			return nil, nil, errors.New("this conversation has no resting conversation " + spec.Resume)
+		}
+		s, spec.Label = saved, saved.Label
+		s.Model = parent.Session.Model
+	} else if spec.Fork {
 		s = parent.Session.Clone()
 		s.ID, s.Created, s.Updated = session.ID(), time.Now().UTC(), time.Now().UTC()
 		s.Draft, s.SharedRuns, s.DeliveredRuns, s.Declines = "", nil, nil, 0
@@ -55,9 +81,11 @@ func (a *App) startConversation(spec conversationSpec, report func(conversationR
 		}
 	}
 	s.Provider, s.Directory = parent.Session.Provider, parent.Session.Directory
-	s.Parent, s.Label, s.Title = parent.Session.ID, spec.Label, "untitled"
-	if spec.Label != "" {
-		s.Title = spec.Label
+	if spec.Resume == "" {
+		s.Parent, s.Label, s.Title = parent.Session.ID, spec.Label, "untitled"
+		if spec.Label != "" {
+			s.Title = spec.Label
+		}
 	}
 	if spec.Notice != "" {
 		s.Messages = append(s.Messages, session.Message{Role: "notice", Content: spec.Notice})
@@ -74,6 +102,9 @@ func (a *App) startConversation(spec conversationSpec, report func(conversationR
 	a.background[s.ID] = c
 	return c, a.within(c, func() tea.Cmd {
 		a.bind()
+		if spec.Resume != "" {
+			a.reconcileJobs()
+		}
 		return a.sendQueued()
 	}), nil
 }
@@ -139,7 +170,13 @@ func (a *App) stopConversation(c *conversation, reason string) {
 // settle ends a background conversation at its final rest, after a failed step, or once a stop has taken effect.
 func (a *App) settle() tea.Cmd {
 	c := a.conversation
-	if c.ended || a.busy {
+	if c.ended {
+		return nil
+	}
+	if c.job != "" && c.ending == "" && a.jobEnded(c.job) {
+		a.stopConversation(c, "its task ended")
+	}
+	if a.busy {
 		return nil
 	}
 	running, rests := a.resting()

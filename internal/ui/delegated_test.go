@@ -11,6 +11,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/erdajt/wraith/internal/ollama"
+	"github.com/erdajt/wraith/internal/runner"
 )
 
 type workspaceProgram struct {
@@ -18,18 +19,43 @@ type workspaceProgram struct {
 	first tea.Cmd
 }
 
+// onLoop is work a test hands to the application loop, which owns the workspace state.
+type onLoop struct {
+	work func() tea.Cmd
+	done chan struct{}
+}
+
 func (p *workspaceProgram) Init() tea.Cmd {
 	return tea.Batch(p.transportProgram.Init(), p.app.ticker(), p.first)
 }
 
-// runWorkspace runs the application loop with its ticks until work returns.
-func runWorkspace(t *testing.T, a *App, first tea.Cmd, work func(context.Context) error) {
+func (p *workspaceProgram) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	if step, ok := msg.(onLoop); ok {
+		cmd := step.work()
+		close(step.done)
+		return p, cmd
+	}
+	_, cmd := p.transportProgram.Update(msg)
+	return p, cmd
+}
+
+// runWorkspace runs the application loop with its ticks until work returns; loop runs a step inside that loop.
+func runWorkspace(t *testing.T, a *App, first tea.Cmd, work func(ctx context.Context, loop func(func() tea.Cmd)) error) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
 	model := &workspaceProgram{first: first}
-	model.app, model.work = a, func() error { return work(ctx) }
 	program := tea.NewProgram(model, tea.WithContext(ctx), tea.WithInput(nil), tea.WithOutput(io.Discard), tea.WithoutRenderer(), tea.WithoutSignalHandler())
+	model.app, model.work = a, func() error {
+		return work(ctx, func(step func() tea.Cmd) {
+			done := make(chan struct{})
+			program.Send(onLoop{step, done})
+			select {
+			case <-done:
+			case <-ctx.Done():
+			}
+		})
+	}
 	if _, err := program.Run(); err != nil || model.err != nil {
 		t.Fatalf("the workspace did not get there: %v %v", err, model.err)
 	}
@@ -89,9 +115,215 @@ func TestBackgroundToolReportsWithItsCompletionNotice(t *testing.T) {
 		t.Fatal("the model was not given a receipt at once")
 	}
 
-	runWorkspace(t, a, first, func(ctx context.Context) error { return sent(ctx, seen, "nothing found") })
+	runWorkspace(t, a, first, func(ctx context.Context, _ func(func() tea.Cmd)) error { return sent(ctx, seen, "nothing found") })
 	record, err := a.history().Load(id)
 	if err != nil || !record.Delegated || !record.Detached || record.Output != "all quiet\nnothing found\n" {
 		t.Fatalf("the report was not kept as plain text: %+v %v", record, err)
+	}
+}
+
+const agentTool = `wraith.tools.register("agent",{
+ description="hand a task to another conversation",background=true,
+ parameters={type="object",properties={prompt={type="string"},resume={type="string"},label={type="string"}},required={"prompt"}},
+ run=function(ctx)
+  wraith.conversations.run(ctx.invocation.id,ctx.data.arguments)
+ end
+})`
+
+// delegate approves one call of the agent tool and returns its job and what must run next.
+func delegate(t *testing.T, a *App, arguments string) (string, tea.Cmd) {
+	t.Helper()
+	a.proposeExtension("agent", []byte(arguments))
+	if a.proposal == nil {
+		t.Errorf("the agent tool was not proposed: %q", a.notice)
+		return "", nil
+	}
+	id := a.proposal.launch.ID
+	return id, a.approvalAction("run")
+}
+
+// idle waits until the conversation on screen has no reply in flight.
+func idle(ctx context.Context, a *App, loop func(func() tea.Cmd)) error {
+	polling := time.NewTicker(5 * time.Millisecond)
+	defer polling.Stop()
+	for {
+		busy := true
+		loop(func() tea.Cmd {
+			busy = a.busy
+			return nil
+		})
+		if !busy {
+			return nil
+		}
+		select {
+		case <-polling.C:
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	}
+}
+
+// finished waits for a job to end and returns its record.
+func finished(ctx context.Context, a *App, id string) (runner.Record, error) {
+	polling := time.NewTicker(5 * time.Millisecond)
+	defer polling.Stop()
+	for {
+		for _, job := range a.jobs.Snapshot() {
+			if job.Record.ID == id && !job.Record.Finished.IsZero() {
+				return job.Record, nil
+			}
+		}
+		select {
+		case <-polling.C:
+		case <-ctx.Done():
+			return runner.Record{}, ctx.Err()
+		}
+	}
+}
+
+// TestDelegatedConversationReportsThroughItsToolCallAndResumes runs a prompt beside the screen for a tool call,
+// hands its reply back as that call's result, and continues the same conversation on a later call.
+func TestDelegatedConversationReportsThroughItsToolCallAndResumes(t *testing.T) {
+	a := pluginFixture(t, agentTool)
+	a.Config.Execution.Mode = "agent"
+	seen := modelCalls(a, func(all string) string {
+		if strings.Contains(all, "background command") {
+			return "waiting for the scout"
+		}
+		if strings.Contains(all, "and then?") {
+			return "still nothing"
+		}
+		return "nothing yet"
+	})
+
+	job, first := delegate(t, a, `{"prompt":"look around"}`)
+	var record, resumed runner.Record
+	var id string
+	runWorkspace(t, a, first, func(ctx context.Context, loop func(func() tea.Cmd)) (err error) {
+		if record, err = finished(ctx, a, job); err != nil {
+			return err
+		}
+		if err = sent(ctx, seen, "replied\n\nnothing yet"); err != nil {
+			return err
+		}
+		id = strings.TrimSuffix(strings.TrimPrefix(strings.SplitN(record.Output, "\n", 2)[0], "conversation "), " replied")
+		if err = idle(ctx, a, loop); err != nil {
+			return err
+		}
+		loop(func() (cmd tea.Cmd) {
+			job, cmd = delegate(t, a, `{"prompt":"and then?","resume":"`+id+`"}`)
+			return cmd
+		})
+		resumed, err = finished(ctx, a, job)
+		return err
+	})
+	if record.Status != "completed" || !strings.HasSuffix(record.Output, "\n\nnothing yet\n") || len(a.background) != 0 {
+		t.Fatalf("the conversation did not report through its tool call: %+v", record)
+	}
+	saved, err := a.Store.Load(id)
+	if err != nil || saved.Parent != a.Session.ID || saved.Title != "look around" {
+		t.Fatalf("the conversation was not saved under its parent: %+v %v", saved, err)
+	}
+	if len(saved.Messages) != 4 || saved.Messages[2].Content != "and then?" || !strings.HasSuffix(resumed.Output, "still nothing\n") {
+		t.Fatalf("the conversation did not continue where it rested: %+v %q", saved.Messages, resumed.Output)
+	}
+}
+
+// TestStoppingTheToolCallEndsItsConversation cancels the request in flight once the job is stopped.
+func TestStoppingTheToolCallEndsItsConversation(t *testing.T) {
+	a := pluginFixture(t, agentTool)
+	a.Config.Execution.Mode = "agent"
+	asked, dropped := make(chan struct{}, 1), make(chan struct{}, 1)
+	a.Client.HTTP.Transport = transport(func(r *http.Request) (*http.Response, error) {
+		body, _ := io.ReadAll(r.Body)
+		if strings.Contains(string(body), "background command") {
+			return response(`{"done":true,"message":{"role":"assistant","content":"waiting"}}`), nil
+		}
+		asked <- struct{}{}
+		<-r.Context().Done()
+		dropped <- struct{}{}
+		return nil, r.Context().Err()
+	})
+	job, first := delegate(t, a, `{"prompt":"work for a long time"}`)
+	runWorkspace(t, a, first, func(ctx context.Context, _ func(func() tea.Cmd)) error {
+		for _, step := range []func(){func() { <-asked }, func() { a.jobs.Stop(job, "user") }, func() { <-dropped }} {
+			done := make(chan struct{})
+			go func() { step(); close(done) }()
+			select {
+			case <-done:
+			case <-ctx.Done():
+				return ctx.Err()
+			}
+		}
+		return nil
+	})
+	pump(t, a, "the conversation to end", func() bool { return len(a.background) == 0 })
+}
+
+// TestConversationRunNeedsADelegatedToolCall fails a call from a tool that was not registered to outlive its turn.
+func TestConversationRunNeedsADelegatedToolCall(t *testing.T) {
+	a := pluginFixture(t, strings.Replace(agentTool, "background=true,", "", 1))
+	a.Config.Execution.Mode = "agent"
+	modelCalls(a, func(string) string { return "noted" })
+	job, first := delegate(t, a, `{"prompt":"look around"}`)
+	var record runner.Record
+	runWorkspace(t, a, first, func(ctx context.Context, _ func(func() tea.Cmd)) (err error) {
+		record, err = finished(ctx, a, job)
+		return err
+	})
+	if record.Status != "failed" || !strings.Contains(record.Error, "background = true") || len(a.background) != 0 {
+		t.Fatalf("a conversation ran for a tool call that cannot wait for it: %+v", record)
+	}
+}
+
+// TestPromptForAWorkingConversationJoinsItsQueue answers the second tool call at once and leaves the report to the first.
+func TestPromptForAWorkingConversationJoinsItsQueue(t *testing.T) {
+	a := pluginFixture(t, agentTool)
+	a.Config.Execution.Mode = "agent"
+	asked, release := make(chan struct{}, 4), make(chan struct{})
+	a.Client.HTTP.Transport = transport(func(r *http.Request) (*http.Response, error) {
+		body, _ := io.ReadAll(r.Body)
+		if strings.Contains(string(body), "background command") {
+			return response(`{"done":true,"message":{"role":"assistant","content":"waiting"}}`), nil
+		}
+		asked <- struct{}{}
+		select {
+		case <-release:
+		case <-r.Context().Done():
+			return nil, r.Context().Err()
+		}
+		return response(`{"done":true,"message":{"role":"assistant","content":"done"}}`), nil
+	})
+	job, first := delegate(t, a, `{"prompt":"work for a long time","label":"scout"}`)
+	var id, second string
+	var queued, report runner.Record
+	runWorkspace(t, a, first, func(ctx context.Context, loop func(func() tea.Cmd)) (err error) {
+		select {
+		case <-asked:
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+		if err = idle(ctx, a, loop); err != nil {
+			return err
+		}
+		loop(func() (cmd tea.Cmd) {
+			for id = range a.background {
+			}
+			second, cmd = delegate(t, a, `{"prompt":"one more thing","resume":"`+id+`"}`)
+			return cmd
+		})
+		if queued, err = finished(ctx, a, second); err != nil {
+			return err
+		}
+		close(release)
+		report, err = finished(ctx, a, job)
+		return err
+	})
+	saved, err := a.Store.Load(id)
+	if err != nil || !strings.Contains(queued.Output, "queued for conversation "+id) || !strings.HasSuffix(report.Output, "done\n") {
+		t.Fatalf("the prompt was not queued for the working conversation: %q %q %v", queued.Output, report.Output, err)
+	}
+	if len(saved.Messages) != 4 || saved.Messages[2].Content != "one more thing" || saved.Label != "scout" {
+		t.Fatalf("the queued prompt was not sent after the reply in flight: %+v", saved.Messages)
 	}
 }
