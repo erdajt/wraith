@@ -1,18 +1,41 @@
 package session
 
 import (
+	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 )
 
-// Activity is how a notice draws in a transcript: one headline, and the detail folded under it.
-// Preview is the number of detail lines that stay visible while it is folded; Facts show only when it is open.
+// Activity is how a notice draws in a transcript: one headline, with the detail and the facts folded under it.
 type Activity struct {
 	Headline string
 	Detail   []string
 	Facts    []string
-	Preview  int
+}
+
+// brief names what a job did: a shell command as it is, and a model tool's call, which is recorded
+// as the tool's name and its json arguments, as the name and what the call is about.
+func (e Evidence) brief() string {
+	encoded, found := strings.CutPrefix(e.Command, e.Tool+" ")
+	var arguments map[string]any
+	if e.Tool == "" || !found || json.Unmarshal([]byte(encoded), &arguments) != nil {
+		return e.Command
+	}
+	name := e.Tool
+	keys := []string{"description", "label", "message", "prompt"}
+	rest := make([]string, 0, len(arguments))
+	for key := range arguments {
+		rest = append(rest, key)
+	}
+	slices.Sort(rest)
+	for _, key := range append(keys, rest...) {
+		if text, ok := arguments[key].(string); ok && strings.TrimSpace(text) != "" {
+			return name + " · " + text
+		}
+	}
+	return name
 }
 
 // Activity describes a notice by what happened rather than by the text sent to the model.
@@ -20,14 +43,14 @@ func (m Message) Activity() Activity {
 	e := m.Evidence
 	if e == nil {
 		lines := strings.Split(strings.TrimSpace(m.Content), "\n")
-		return Activity{Headline: lines[0], Detail: lines[1:], Preview: min(8, len(lines)-1)}
+		return Activity{Headline: lines[0], Detail: lines[1:]}
 	}
 
 	job := "job " + e.ID
 	if evidenceID.MatchString(e.ID) {
 		job = "job " + e.ID[:8]
 	}
-	command := strings.Join(strings.Fields(e.Command), " ")
+	command := strings.Join(strings.Fields(e.brief()), " ")
 	if cut := []rune(command); len(cut) > 72 {
 		command = string(cut[:71]) + "…"
 	}
@@ -65,7 +88,6 @@ func (m Message) Activity() Activity {
 	activity := Activity{Headline: e.note(headline), Facts: facts}
 	if output := strings.TrimRight(e.Output, "\n"); output != "" && !e.Hidden {
 		activity.Detail = strings.Split(output, "\n")
-		activity.Preview = min(6, len(activity.Detail))
 	}
 	return activity
 }

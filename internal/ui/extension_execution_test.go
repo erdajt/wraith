@@ -72,7 +72,7 @@ func TestExtensionApprovalRunsOnceInBackgroundWithPrivateOutputControl(t *testin
 				t.Fatalf("tool output permission: %v", err)
 			}
 			evidence := a.commandEvidence(record)
-			if evidence.Hidden != hidden || hidden && evidence.Output != "" {
+			if evidence.Hidden != hidden || hidden && evidence.Output != "" || evidence.Tool != "inspect" {
 				t.Fatalf("tool evidence leaked: %+v", evidence)
 			}
 		})

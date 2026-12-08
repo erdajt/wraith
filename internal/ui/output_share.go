@@ -114,7 +114,7 @@ func (a *App) continueEvidence() tea.Cmd {
 
 // commandEvidence builds redacted command evidence with bounded head and tail output when sharing permits it.
 func (a *App) commandEvidence(r runner.Record) session.Evidence {
-	evidence := session.Evidence{ID: r.ID, Kind: "result", Command: a.Variables.Redact(r.Command), Directory: a.Variables.Redact(r.Directory), Status: r.Status, Stopped: r.StopCause, ExitCode: r.ExitCode, Hidden: r.OutputHidden || !r.ShareOutput}
+	evidence := session.Evidence{ID: r.ID, Kind: "result", Command: a.Variables.Redact(r.Command), Tool: toolName(r), Directory: a.Variables.Redact(r.Directory), Status: r.Status, Stopped: r.StopCause, ExitCode: r.ExitCode, Hidden: r.OutputHidden || !r.ShareOutput}
 	if evidence.Hidden {
 		return evidence
 	}
@@ -160,4 +160,13 @@ func (a *App) commandEvidence(r runner.Record) session.Evidence {
 
 	evidence.Error, evidence.Output, evidence.File = a.Variables.Redact(r.Error), a.outputExcerpt(output), a.outputFile(r)
 	return evidence
+}
+
+// toolName returns the model tool a job ran for, or nothing for a shell command.
+func toolName(r runner.Record) string {
+	name, _ := strings.CutPrefix(r.Source, "extension:")
+	if name == r.Source {
+		return ""
+	}
+	return name
 }

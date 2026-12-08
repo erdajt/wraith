@@ -18,6 +18,10 @@ func TestActivityKeepsWhatMattersOnTheFoldedRow(t *testing.T) {
 		"read job 3f2a1c9e · lines 5-5 of 9 · capture truncated": {ID: id, Kind: "output", Status: "completed", Page: &OutputPage{Lines: []OutputLine{{Number: 5, Text: "x"}}, Stats: OutputStats{RetainedLines: 9}, Truncated: true}},
 		"read job 3f2a1c9e · no lines":                           {ID: id, Kind: "output", Status: "completed", Page: &OutputPage{}},
 		"ran " + strings.Repeat("a", 71) + "… · exit 0":          {ID: id, Kind: "result", Status: "completed", Command: strings.Repeat("a", 90)},
+		"started job 3f2a1c9e · agent · map the lab":             {ID: id, Kind: "started", Status: "starting", Tool: "agent", Command: `agent {"prompt":"scan 10.0.0.0/24 and list hosts","description":"map the lab"}`},
+		"ran send_message · stop and report · exit 0":            {ID: id, Kind: "result", Status: "completed", Tool: "send_message", Command: `send_message {"interrupt":true,"message":"stop and report","to":"` + id + `"}`},
+		"ran inspect · exit 0":                                   {ID: id, Kind: "result", Status: "completed", Tool: "inspect", Command: `inspect {"depth":2}`},
+		"ran echo {\"a\":1} · exit 0":                            {ID: id, Kind: "result", Status: "completed", Command: `echo {"a":1}`},
 	} {
 		if got := evidence.Message().Activity().Headline; got != want {
 			t.Errorf("headline %q, want %q", got, want)
@@ -25,11 +29,11 @@ func TestActivityKeepsWhatMattersOnTheFoldedRow(t *testing.T) {
 	}
 
 	hidden := Evidence{ID: id, Kind: "result", Status: "completed", Command: "id", Output: "uid=0\n", Hidden: true}.Message().Activity()
-	if hidden.Preview != 0 || strings.Contains(strings.Join(hidden.Detail, "\n"), "uid=0") {
+	if strings.Contains(strings.Join(hidden.Detail, "\n"), "uid=0") {
 		t.Fatalf("withheld output reached the row: %+v", hidden)
 	}
 	long := Message{Role: "notice", Content: "snapshot:\n" + strings.Repeat("row\n", 20)}.Activity()
-	if long.Headline != "snapshot:" || long.Preview != 8 || len(long.Detail) != 20 {
-		t.Fatalf("a long notice was not folded after its first rows: %+v", long)
+	if long.Headline != "snapshot:" || len(long.Detail) != 20 {
+		t.Fatalf("a long notice did not keep its rows under its first line: %+v", long)
 	}
 }

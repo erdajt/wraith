@@ -199,7 +199,7 @@ func (a *App) detachAwaited() tea.Cmd {
 
 // receipt builds the notice that tells the model a job continues without its turn.
 func (a *App) receipt(record runner.Record, status string) session.Message {
-	return session.Evidence{ID: record.ID, Kind: "started", Status: status, Command: a.Variables.Redact(record.Command), Hidden: record.OutputHidden || !record.ShareOutput, File: a.outputFile(record)}.Message()
+	return session.Evidence{ID: record.ID, Kind: "started", Status: status, Command: a.Variables.Redact(record.Command), Tool: toolName(record), Hidden: record.OutputHidden || !record.ShareOutput, File: a.outputFile(record)}.Message()
 }
 
 // outputFile returns the path of a job's raw output file when the model may be told about it.
@@ -521,7 +521,7 @@ func (a *App) pendingEvidence() (candidate session.Session, wake, notified bool)
 			// a model that already continued past the job gets the outcome and reads output only if it needs it.
 			// its turn has moved on, so the notification wakes the model whichever turn started the job.
 			background := receipted(candidate.Messages, id)
-			evidence := session.Evidence{ID: id, Kind: "finished", Command: a.Variables.Redact(r.Command), Directory: a.Variables.Redact(r.Directory), Status: r.Status, Stopped: r.StopCause, ExitCode: r.ExitCode, Hidden: r.OutputHidden || !r.ShareOutput, Error: a.Variables.Redact(r.Error), File: a.outputFile(r)}
+			evidence := session.Evidence{ID: id, Kind: "finished", Command: a.Variables.Redact(r.Command), Tool: toolName(r), Directory: a.Variables.Redact(r.Directory), Status: r.Status, Stopped: r.StopCause, ExitCode: r.ExitCode, Hidden: r.OutputHidden || !r.ShareOutput, Error: a.Variables.Redact(r.Error), File: a.outputFile(r)}
 			if !background || r.Delegated {
 				evidence = a.commandEvidence(r)
 			}

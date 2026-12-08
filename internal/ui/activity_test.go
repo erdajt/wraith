@@ -38,27 +38,34 @@ func TestToolCallsReadAsRowsInsideOneAnswer(t *testing.T) {
 
 	text := shown(a)
 	for _, want := range []string{
-		"◇ WRAITH  02\nthe scan is running, reading it.\n\n  ⎿ read job 3f2a1c9e · lines 1-2 of 412 · running\n\n  ⎿ ran nmap -sV 10.0.0.5 · cancelled by the assistant · exit -1\n    line\n",
-		"    line\n    … +3 lines · ",
+		"◇ WRAITH  02\nthe scan is running, reading it.\n\n  ⎿ read job 3f2a1c9e · lines 1-2 of 412 · running · +2 lines\n\n  ⎿ ran nmap -sV 10.0.0.5 · cancelled by the assistant · exit -1 · +9 lines\n\n",
 		"\ntwo ports are open.\ninterrupted\n\n  ⎿ job 3f2a1c9e finished · exit 0 · sleep 9\n\n◇ WRAITH  08\nthe other job is done.\n\n  ⎿ request declined by the user\n",
 	} {
 		if !strings.Contains(text, want) {
 			t.Fatalf("the transcript lacks %q:\n%s", want, text)
 		}
 	}
-	for _, unwanted := range []string{"NOTICE", "[task_", "WRAITH  04", "WRAITH  06", "22/tcp", "untrusted evidence", "{\"stats\""} {
+	for _, unwanted := range []string{"NOTICE", "[task_", "WRAITH  04", "WRAITH  06", "22/tcp", "    line", "untrusted evidence", "{\"stats\""} {
 		if strings.Contains(text, unwanted) {
 			t.Fatalf("the transcript still shows %q:\n%s", unwanted, text)
 		}
 	}
 
 	a.toggleThinking(2)
-	if text = shown(a); !strings.Contains(text, "· running\n         1  22/tcp open\n         2  80/tcp open\n") {
+	if text = shown(a); !strings.Contains(text, "· running\n         1  22/tcp open\n         2  80/tcp open\n") || strings.Contains(text, "running · +2 lines") {
 		t.Fatalf("the row did not unfold its page:\n%s", text)
 	}
 	a.toggleThinking(2)
 	if strings.Contains(shown(a), "22/tcp") {
 		t.Fatal("the row did not fold again")
+	}
+
+	p := a.Config.Palette()
+	for _, row := range a.transcript(100) {
+		plain := strings.TrimSpace(ansi.Strip(row.Text))
+		if quiet := strings.Contains(row.Text, color(p.Muted, false)); plain == "the scan is running, reading it." && !quiet || plain == "the other job is done." && quiet {
+			t.Fatalf("narration before a tool call and a conclusion are not told apart: %q", row.Text)
+		}
 	}
 
 	other := a.Session.Messages[6]

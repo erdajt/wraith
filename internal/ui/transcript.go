@@ -80,22 +80,24 @@ func (a *App) windowTranscript(view *conversationView, w int, focused bool) []re
 			}
 			section, sourceLine, sourceCell = "activity", 0, 0
 			start := len(out)
-			add("  "+glyph+a.expandStyled(ink(p.Muted, clean(activity.Headline))), i)
-			for j := start; j < len(out); j++ {
-				out[j].Thinking = len(activity.Detail)+len(activity.Facts) > activity.Preview
-			}
-			detail := activity.Detail[:activity.Preview]
+			// a row stays one line until it is opened: output and pages are read on demand, like thinking.
+			var detail []string
+			headline := clean(activity.Headline)
 			if a.activityOpen(i) {
 				detail = append(slices.Clone(activity.Detail), activity.Facts...)
+			} else if folded := len(activity.Detail); folded == 1 {
+				headline += " · +1 line"
+			} else if folded > 1 {
+				headline += fmt.Sprintf(" · +%d lines", folded)
+			}
+			add("  "+glyph+a.expandStyled(ink(p.Muted, headline)), i)
+			for j := start; j < len(out); j++ {
+				out[j].Thinking = len(activity.Detail)+len(activity.Facts) > 0
 			}
 			section = "activity-detail"
 			for n, line := range detail {
 				sourceLine = n
 				add("    "+a.expandStyled(ink(p.Muted, clean(line))), i)
-			}
-			if folded := len(activity.Detail) - len(detail); folded > 0 && len(detail) > 0 {
-				section, sourceLine = "activity-more", 0
-				add("    "+ink(p.Muted, fmt.Sprintf("… +%d lines · ", folded))+keyHints(a.Config.Keys["thinking_toggle"]+" or click the row", p), i)
 			}
 			section, sourceLine, sourceCell = "gap", 0, 0
 			add("", i)
@@ -158,8 +160,13 @@ func (a *App) windowTranscript(view *conversationView, w int, focused bool) []re
 			content = strings.TrimSpace(strings.Replace(content, request, "", 1))
 		}
 		var lines []markdown.Row
+		tone := p
+		if makesRequest(m) {
+			// what an answer says on its way to a tool call is narration: it reads quieter than a conclusion.
+			tone.FG = p.Muted
+		}
 		if !continued || content != "" {
-			lines, block = markdown.Render(clean(content), w, p, block, a.expandStyled)
+			lines, block = markdown.Render(clean(content), w, tone, block, a.expandStyled)
 		}
 		for _, line := range lines {
 			section, sourceLine, sourceCell = "body", line.Source, line.Cell
