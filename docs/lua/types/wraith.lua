@@ -57,7 +57,8 @@ wraith.capabilities = {
   timers = true, managed_resources = true, process = true,
   buffers = true, windows = true, regions = true, dialogs = true,
   buffer_keymaps = true, hooks = true, providers = true, model_tools = true,
-  invocations = true, deferred_invocations = true, workspace_queries = true, luajit = false, native_modules = false,
+  invocations = true, deferred_invocations = true, workspace_queries = true, conversations = true,
+  luajit = false, native_modules = false,
 }
 
 -- reads the process environment. configured private variables use environment.list.

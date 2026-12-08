@@ -86,6 +86,7 @@ func load(parent context.Context, directory string, c config.Config, actions []s
 	e.installHooks(api)
 	e.installExtensions(api)
 	e.installInvocations(api)
+	e.installConversations(api)
 	e.installWorkspace(api)
 	e.installWorkspaceQueries(api)
 	e.installPlugins(api)

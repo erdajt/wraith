@@ -60,7 +60,7 @@ func (e *engine) installDiagnostics(api *lua.LTable) {
 		"command_metadata", "command_execution", "command_replay", "command_aliases",
 		"json", "json_encode_limits", "filesystem", "http", "timers", "managed_resources", "process",
 		"buffers", "windows", "regions", "dialogs", "buffer_keymaps",
-		"hooks", "providers", "model_tools", "invocations", "deferred_invocations", "workspace_queries",
+		"hooks", "providers", "model_tools", "invocations", "deferred_invocations", "workspace_queries", "conversations",
 	} {
 		capabilities.RawSetString(name, lua.LTrue)
 	}

@@ -174,6 +174,19 @@ function wraith.tools.register(name, options) end
 ---@param name string
 function wraith.tools.unregister(name) end
 
+---@class Wraith.ConversationRun
+---@field prompt string first user message, or the next one when resuming
+---@field label? string one line of at most 40 characters, shown wherever the conversation needs the user
+---@field notice? string row written before the prompt in wraith's own voice
+---@field fork? boolean start from a copy of the calling conversation instead of an empty one
+---@field resume? string session id of a conversation the caller started earlier; excludes label, notice and fork
+---@class Wraith.ConversationsAPI
+wraith.conversations = wraith.conversations or {}
+-- only in the run callback of a tool registered with background = true; the conversation's report finishes the invocation.
+---@param id string ctx.invocation.id
+---@param options Wraith.ConversationRun
+function wraith.conversations.run(id, options) end
+
 ---@class Wraith.InvocationAPI
 wraith.invocation = wraith.invocation or {}
 -- replies belong to the current callback lineage; never block lua waiting for a managed reply.
