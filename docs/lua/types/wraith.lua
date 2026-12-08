@@ -55,7 +55,7 @@ wraith.capabilities = {
   plugins_state = true, plugins_identity = true, plugins_official = true, ready_replay = true,
   scheduling = true, detached_scheduling = true, json = true, json_encode_limits = true, filesystem = true, http = true,
   timers = true, managed_resources = true, process = true,
-  buffers = true, windows = true, regions = true, dialogs = true,
+  buffers = true, windows = true, window_center = true, regions = true, dialogs = true,
   buffer_keymaps = true, hooks = true, providers = true, model_tools = true,
   invocations = true, deferred_invocations = true, workspace_queries = true, conversations = true,
   luajit = false, native_modules = false,

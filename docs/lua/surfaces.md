@@ -102,7 +102,7 @@ window options:
 | field | meaning |
 | --- | --- |
 | `kind` | `split` or `float`; default `split` |
-| `position` | `right`, `left`, `above`, `below`; default `right` |
+| `position` | `right`, `left`, `above`, `below` for a split, default `right`; `center` for a float, which the host keeps in the middle of the conversation body at any terminal size, ignoring `row` and `column` |
 | `relative_to` | another live tiled owned window; omitted means current tiled view |
 | `width`, `height` | cell dimensions; zero gives automatic split sizing; floats require positive values |
 | `row`, `column` | nonnegative floating offsets within the conversation body |

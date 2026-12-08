@@ -18,6 +18,10 @@ func (a *App) windowPlaces() []windowPlace {
 	for _, id := range floating {
 		window := a.windows[id].surface.window
 		x, y := min(max(0, window.Column), max(0, a.conversationWidth()-3)), min(max(0, window.Row), max(0, a.bodyHeight()-3))
+		if window.Position == "center" {
+			// a centered float keeps to the middle of the body whatever the terminal's size becomes.
+			x, y = max(0, a.conversationWidth()-max(3, window.Width))/2, max(0, a.bodyHeight()-max(3, window.Height))/2
+		}
 		width, height := min(max(3, window.Width), a.conversationWidth()-x), min(max(3, window.Height), a.bodyHeight()-y)
 		places = append(places, windowPlace{id, windowRect{x, y + 3, width, height}})
 	}

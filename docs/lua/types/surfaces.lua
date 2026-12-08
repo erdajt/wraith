@@ -99,7 +99,7 @@ function wraith.buffers.del_keymap(id, mode, keys, expected) end
 
 ---@class Wraith.WindowOptions
 ---@field kind? 'split'|'float' default split
----@field position? 'left'|'right'|'above'|'below' default right
+---@field position? 'left'|'right'|'above'|'below'|'center' default right; center is for floats, with capability window_center
 ---@field relative_to? string owned tiled window id
 ---@field title? string
 ---@field width? integer
@@ -119,7 +119,7 @@ function wraith.buffers.del_keymap(id, mode, keys, expected) end
 ---@field kind 'split'|'float'
 ---@field mode 'normal'|'insert'
 ---@field cursor Wraith.Position
----@field position? 'left'|'right'|'above'|'below'
+---@field position? 'left'|'right'|'above'|'below'|'center'
 ---@field relative_to? string
 ---@field title? string
 ---@field width? integer

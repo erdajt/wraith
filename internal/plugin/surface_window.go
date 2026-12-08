@@ -69,8 +69,11 @@ func (s *SurfaceStore) applyWindow(m SurfaceMutation) (SurfaceDelta, error) {
 	if window.Position == "" {
 		window.Position = "right"
 	}
-	if !slices.Contains([]string{"split", "float"}, window.Kind) || !slices.Contains([]string{"left", "right", "above", "below"}, window.Position) {
+	if !slices.Contains([]string{"split", "float"}, window.Kind) || !slices.Contains([]string{"left", "right", "above", "below", "center"}, window.Position) {
 		return delta, errors.New("invalid window kind or split position")
+	}
+	if window.Position == "center" && window.Kind != "float" {
+		return delta, errors.New("only a floating window can be centered")
 	}
 	if window.Width < 0 || window.Height < 0 || window.Width > 10000 || window.Height > 10000 || window.Row < 0 || window.Column < 0 || window.Row > 10000 || window.Column > 10000 {
 		return delta, errors.New("window dimensions require integers between 0 and 10000")

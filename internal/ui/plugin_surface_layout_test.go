@@ -255,3 +255,36 @@ end)`, cursor.Line, cursor.Column))
 		})
 	}
 }
+
+// TestCenteredFloatStaysInTheMiddleOfTheBody places a centered float by the body's size, not by its offsets.
+func TestCenteredFloatStaysInTheMiddleOfTheBody(t *testing.T) {
+	a := pluginFixture(t, "")
+	a.width, a.height = 120, 40
+	buffer := surfaceFixture(t, a, false)
+	id := surfaceWindowFixture(t, a, buffer.ID, true)
+	view := a.windows[id].surface
+	configure := func(window plugin.SurfaceWindow) error {
+		return a.applySurfaceMutation(a.plugins, plugin.SurfaceMutation{Operation: "window.configure", ID: window.ID, Owner: window.Owner, Lease: a.plugins.Surfaces().OwnerLease(window.Owner), Expected: view.window.Revision, Window: &window})
+	}
+	window := view.window
+	window.Position = "center"
+	if err := configure(window); err == nil {
+		t.Fatal("a split was accepted as centered")
+	}
+	window.Kind, window.Width, window.Height, window.Row, window.Column = "float", 40, 10, 1, 1
+	if err := configure(window); err != nil {
+		t.Fatal(err)
+	}
+	placed := func() windowPlace {
+		places := a.windowPlaces()
+		return places[len(places)-1]
+	}
+	width, height := a.conversationWidth(), a.bodyHeight()
+	if got := placed(); got.id != id || got.x != (width-40)/2 || got.y != 3+(height-10)/2 || got.width != 40 || got.height != 10 {
+		t.Fatalf("centered placement = %#v in a %dx%d body", got, width, height)
+	}
+	a.width, a.height = 30, 12
+	if got := placed(); got.x != 0 || got.width != a.conversationWidth() || got.y+got.height > 3+a.bodyHeight() {
+		t.Fatalf("a centered float left a small body: %#v", got)
+	}
+}
