@@ -73,7 +73,7 @@ wraith.keymap.set("prompt.insert", "jk", {keys="<Esc>"})
 	screen := terminal.NewScreen(100, 30, 100)
 	waitFor := func(want string) {
 		t.Helper()
-		deadline := time.After(5 * time.Second)
+		deadline := time.After(20 * time.Second)
 		for {
 			select {
 			case event, ok := <-p.Events:
@@ -164,7 +164,7 @@ wraith.keymap.set("prompt.insert", "jk", {keys="<Esc>"})
 	send("\x1b")
 	waitFor("NORMAL")
 	send(":qa!\r")
-	deadline := time.After(5 * time.Second)
+	deadline := time.After(20 * time.Second)
 	for {
 		select {
 		case _, ok := <-p.Events:

@@ -16,7 +16,7 @@ concurrency:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -45,7 +45,9 @@ jobs:
       - name: run race and integration tests
         env:
           skip_global_compinit: '1'
-        run: go test -race -shuffle=on -count=1 -timeout=3m -coverprofile=coverage.out ./...
+        # the extension host suite alone needs several minutes on a hosted runner with the race detector and coverage,
+        # and two packages at a time keeps the timing-sensitive tests within their budgets.
+        run: go test -race -shuffle=on -count=1 -p 2 -timeout=12m -coverprofile=coverage.out ./...
       - name: test patched lua runtime
         run: go test -race -shuffle=on -count=1 -timeout=2m github.com/yuin/gopher-lua
       - name: fuzz terminal parsing
