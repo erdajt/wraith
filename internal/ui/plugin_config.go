@@ -36,6 +36,7 @@ func (a *App) applyPluginConfig(c config.Config, runtimes ...*plugin.Runtime) (t
 	a.Config, a.keymaps, a.keyPending = c, registry, nil
 	a.Client = a.providerClient(c, runtimes...)
 	a.Client.Variables = a.Variables
+	a.rebind(runtimes...)
 	a.jobs.SetLimit(c.Execution.MaxJobs)
 	a.showThinking = c.Appearance.Thinking
 	if before.Appearance.Thinking != c.Appearance.Thinking {

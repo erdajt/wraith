@@ -7,6 +7,7 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/erdajt/wraith/internal/plugin"
 	"github.com/erdajt/wraith/internal/session"
 )
 
@@ -78,7 +79,6 @@ func (a *App) startConversation(spec conversationSpec) (*conversation, tea.Cmd, 
 		s.Messages = append(s.Messages, session.Message{Role: "notice", Content: spec.Notice})
 	}
 
-	// the parent's client is kept as it is now, so a later provider switch on screen does not reach this conversation.
 	c := &conversation{
 		Session: s, Client: parent.Client, Info: parent.Info,
 		Variables: parent.Variables, variableInventory: parent.variableInventory,
@@ -89,7 +89,31 @@ func (a *App) startConversation(spec conversationSpec) (*conversation, tea.Cmd, 
 		a.background = map[string]*conversation{}
 	}
 	a.background[s.ID] = c
-	return c, a.within(c, a.sendQueued), nil
+	return c, a.within(c, func() tea.Cmd {
+		a.bind()
+		return a.sendQueued()
+	}), nil
+}
+
+// bind gives a background conversation a client for its own session and provider on the live runtime.
+func (a *App) bind(runtimes ...*plugin.Runtime) {
+	c := a.Config
+	if a.Session.Provider != "" {
+		c.Provider = a.Session.Provider
+	}
+	client := a.providerClient(c, runtimes...)
+	client.Client = a.Client.Client
+	a.Client = client
+}
+
+// rebind follows a runtime or config change in every background conversation.
+func (a *App) rebind(runtimes ...*plugin.Runtime) {
+	for _, c := range a.background {
+		a.within(c, func() tea.Cmd {
+			a.bind(runtimes...)
+			return nil
+		})
+	}
 }
 
 // sendConversation gives a background conversation another prompt: at once when it rests, with its next call otherwise.

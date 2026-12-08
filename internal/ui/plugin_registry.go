@@ -28,6 +28,7 @@ func (a *App) installPluginRegistry(m pluginResultMsg) error {
 	client := a.providerClient(a.Config)
 	client.Client = a.Client.Client
 	a.Client = client
+	a.rebind()
 	a.keyPending = nil
 	return nil
 }

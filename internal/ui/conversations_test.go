@@ -349,3 +349,26 @@ func TestRunningConversationCannotAlsoBeResumed(t *testing.T) {
 		t.Fatalf("a running conversation was opened a second time: %q", a.notice)
 	}
 }
+
+// TestBackgroundConversationHasItsOwnClient shows request hooks its session and follows a runtime change.
+func TestBackgroundConversationHasItsOwnClient(t *testing.T) {
+	a := pluginFixture(t, `
+wraith.hooks.add("before_request", function(ctx)
+  ctx.request.messages[#ctx.request.messages].content = "from " .. ctx.session_id
+  return {request=ctx.request}
+end)`)
+	a.Client = a.providerClient(a.Config)
+	sent := replies(a, func(string) string { return "ok" })
+	a.Config.Thinking = "high"
+	c := begin(t, a, conversationSpec{Prompt: "go"})
+	event(t, a, c, "turn")
+	if last := (*sent)[len(*sent)-1]; !strings.Contains(last, "from "+c.Session.ID) {
+		t.Fatalf("the request hook saw another session: %q", last)
+	}
+
+	before := c.Client
+	a.rebind()
+	if c.Client == before || c.Client.Client != before.Client || c.Client.Transform == nil {
+		t.Fatal("a runtime change left the conversation on its old client")
+	}
+}
