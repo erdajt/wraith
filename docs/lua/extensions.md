@@ -172,7 +172,7 @@ wraith.tools.register("agent", {
 | `label` | one line of at most 40 characters, shown on approvals and the status line |
 | `notice` | a row written before the prompt in wraith's own voice |
 | `fork` | start from a copy of the calling conversation's saved history up to this tool call, instead of an empty one |
-| `resume` | session id of a conversation the caller started earlier; excludes the other options except `prompt` and `interrupt` |
+| `resume` | session id of a conversation the caller started earlier, or the id of the job that runs it while it works; excludes the other options except `prompt` and `interrupt` |
 | `interrupt` | with `resume`: end what a working conversation is doing and put the prompt in its place, instead of queueing behind it |
 
 the conversation uses the workspace's provider, model, private values, approvals and command limits. its requests for approval are shown over the current view, named with the label, and act only on that conversation. it never asks about context: it compacts when it must.

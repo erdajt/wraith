@@ -445,7 +445,7 @@ func TestInterruptingPromptReplacesWhatAWorkingConversationIsDoing(t *testing.T)
 		loop(func() (cmd tea.Cmd) {
 			for id = range a.background {
 			}
-			second, cmd = delegate(t, a, `{"prompt":"look at the other host","resume":"`+id+`","interrupt":true}`)
+			second, cmd = delegate(t, a, `{"prompt":"look at the other host","resume":"`+job+`","interrupt":true}`)
 			return cmd
 		})
 		if answered, err = finished(ctx, a, second); err != nil {
@@ -455,7 +455,7 @@ func TestInterruptingPromptReplacesWhatAWorkingConversationIsDoing(t *testing.T)
 		return err
 	})
 	saved, err := a.Store.Load(id)
-	if err != nil || !strings.Contains(answered.Output, "was interrupted and given this prompt instead") || !strings.HasSuffix(report.Output, "replied\n\nthe other host is quiet\n") {
+	if err != nil || !strings.Contains(answered.Output, "conversation "+id+" was interrupted and given this prompt instead") || !strings.HasSuffix(report.Output, "replied\n\nthe other host is quiet\n") {
 		t.Fatalf("the working conversation was not redirected: %q %q %v", answered.Output, report.Output, err)
 	}
 	last := saved.Messages[len(saved.Messages)-2]

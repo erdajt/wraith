@@ -36,6 +36,12 @@ func (a *App) runConversation(runtime *plugin.Runtime, invocation string, reques
 		_ = runtime.CommitInvocation(plugin.InvocationEffect{ID: invocation, Kind: kind, Data: data})
 	}
 	redact := a.shown.Variables.Redact
+	for id, c := range a.background {
+		// a working conversation also answers to its job's id, which is all a receipt names.
+		if c.job == request.Resume && !c.ended && c.Session.Parent == a.shown.Session.ID {
+			request.Resume = id
+		}
+	}
 	if live := a.background[request.Resume]; live != nil {
 		if live.Session.Parent != a.shown.Session.ID {
 			return nil, errors.New("this conversation has no conversation " + request.Resume)
