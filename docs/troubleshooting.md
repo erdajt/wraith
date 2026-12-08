@@ -44,7 +44,7 @@
 
 **the command needs a password or full-screen interface.** tracked commands are fresh noninteractive shell jobs. use a scratch terminal for programs that require a tty. pane `cd` and shell variables do not change tracked jobs; configure `terminal.directory` and `/env` when appropriate.
 
-**output has a gap.** capture retains a bounded prefix and independent recent tail. large output continues draining; omitted byte ranges are reported. increasing limits only affects new jobs. `/history` contains the full retained record, which can be larger than the excerpt shared with the agent.
+**output has a gap.** capture retains a bounded prefix and independent recent tail. large output continues draining; omitted byte ranges are reported. increasing limits only affects new jobs. `/history` contains the full retained record, which can be larger than what the agent was given; the agent is told which lines it was not given and reads them with `task_output`.
 
 ## private variables
 

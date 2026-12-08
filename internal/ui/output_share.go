@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"time"
@@ -22,7 +23,7 @@ func (a *App) outputExcerpt(output string) string {
 	for budget > 0 && !utf8.RuneStart(output[budget]) {
 		budget--
 	}
-	return output[:budget] + "\n[excerpt truncated; full tracked output is in /history]"
+	return output[:budget] + "\n[cut here to fit the context]"
 }
 
 // shareRun persists explicit output-sharing permission and adds command evidence to the session.
@@ -130,35 +131,64 @@ func (a *App) commandEvidence(r runner.Record) session.Evidence {
 		return evidence
 	}
 	evidence.Stats = &page.Stats
-	output := ""
-	for _, line := range page.Lines {
-		output += line.Text + "\n"
+
+	// whole lines are kept within the context budget: the start, and the end, which says how the command went.
+	// the line that names a gap is short; its room is set aside so that the end of the output is never cut for it.
+	budget := min(a.Config.Execution.OutputContext, max(256, (a.contextLimit()-a.Config.Predict)/4)) - 48
+	size := func(lines []runner.OutputLine) (n int) {
+		for _, line := range lines {
+			n += len(clean(line.Text)) + 1
+		}
+		return n
 	}
-
-	if r.Truncated && r.TailOffset > 0 {
-		tail, err := runner.ReadOutput(r, runner.Query{From: max(r.TailLine+1, r.TailLine+int64(strings.Count(r.Tail, "\n"))-19), Limit: 20}, a.Variables)
-		if err == nil {
-			recent := ""
-			for _, line := range tail.Lines {
-				recent += line.Text + "\n"
-			}
-
-			gap := "\n[capture gap; retained tail]\n"
-			budget := min(a.Config.Execution.OutputContext, max(256, (a.contextLimit()-a.Config.Predict)/4)) - len(gap)
-			headLimit := min(len(output), budget/2)
-			for headLimit > 0 && headLimit < len(output) && !utf8.RuneStart(output[headLimit]) {
-				headLimit--
-			}
-
-			tailStart := max(0, len(recent)-(budget-headLimit))
-			for tailStart < len(recent) && !utf8.RuneStart(recent[tailStart]) {
-				tailStart++
-			}
-			output = output[:headLimit] + gap + recent[tailStart:]
+	// end is the number of the last line, when it is known.
+	head, tail, end := page.Lines, []runner.OutputLine(nil), int64(0)
+	switch {
+	case r.Delegated:
+		// what follows a conversation's report is read on demand, from where this stops.
+	case page.Next != 0:
+		end = int64(page.Stats.RetainedLines)
+		if r.Truncated && r.TailOffset > 0 {
+			end = r.TailLine + int64(strings.Count(r.Tail, "\n"))
+		}
+		if rest, err := runner.ReadOutput(r, runner.Query{From: max(page.Next, end-19), Limit: 20}, a.Variables); err == nil && len(rest.Lines) > 0 && rest.Next == 0 {
+			tail, end = rest.Lines, rest.Lines[len(rest.Lines)-1].Number
+		}
+	case len(head) > 0:
+		end = head[len(head)-1].Number
+		if size(head) > budget {
+			keep := min(20, len(head)/2)
+			head, tail = head[:len(head)-keep], head[len(head)-keep:]
 		}
 	}
+	for len(head) > 1 && size(head) > budget/2 && size(head)+size(tail) > budget {
+		head = head[:len(head)-1]
+	}
+	for len(tail) > 0 && size(head)+size(tail) > budget {
+		tail = tail[1:]
+	}
 
-	evidence.Error, evidence.Output, evidence.File = a.Variables.Redact(r.Error), a.outputExcerpt(output), a.outputFile(r)
+	var output strings.Builder
+	for _, line := range head {
+		output.WriteString(line.Text + "\n")
+	}
+	if len(head) > 0 {
+		evidence.Lines = end
+		switch from := head[len(head)-1].Number + 1; {
+		case len(tail) > 0 && tail[0].Number > from:
+			evidence.GapFrom, evidence.GapTo = from, tail[0].Number-1
+			fmt.Fprintf(&output, "[lines %d-%d not shown]\n", evidence.GapFrom, evidence.GapTo)
+		case len(tail) == 0 && end >= from:
+			evidence.GapFrom, evidence.GapTo = from, end
+		case r.Delegated && (page.Next != 0 || len(head) < len(page.Lines)):
+			evidence.GapFrom = from
+		}
+	}
+	for _, line := range tail {
+		output.WriteString(line.Text + "\n")
+	}
+
+	evidence.Error, evidence.Output, evidence.File = a.Variables.Redact(r.Error), a.outputExcerpt(output.String()), a.outputFile(r)
 	return evidence
 }
 

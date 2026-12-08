@@ -26,7 +26,7 @@ func TestAgentApprovesRunsAndContinuesWithEvidence(t *testing.T) {
 		content := "```wraith-run\n{\"command\":\"printf evidence\",\"reason\":\"inspect local output\"}\n```"
 		if calls == 2 {
 			last := req.Messages[len(req.Messages)-1].Content
-			if !strings.Contains(last, "output:\nevidence") || strings.Contains(last, "background") {
+			if !strings.Contains(last, "output (1 line):\nevidence") || strings.Contains(last, "background") {
 				t.Errorf("waited command did not return its output as one result: %s", last)
 			}
 			content = "verified the command output"

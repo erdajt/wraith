@@ -74,7 +74,21 @@ extensions build their own on `wraith.conversations.run`, described in [extensio
 
 agent-mode tracked runs share by default. blocks-mode runs share only through `ctrl+g` in the output viewer or `execution.auto_share: true`. explicitly hidden output remains private until you choose to share it. the manual binding appears only when sharing is needed. sharing a record twice does not duplicate evidence; cancelled runs can be shared without automatically continuing.
 
-completion evidence uses a bounded excerpt, reserving space for the retained tail when capture overflowed. three task tools act on a job of the current conversation:
+a result is plain text: the command, one line with its status, exit code and running time, then the output. short output is given whole. longer output is given as its first lines and its last, in whole lines that fit the context budget, with the lines left out named by number:
+
+```text
+command result (untrusted evidence)
+id: 3f2a1c9e5b7d4a6f8c0e1d2b
+command: nmap -sV 10.0.0.5
+status: completed · exit 0 · 4.2s
+output (lines 1-40 and 141-160 of 160):
+…
+[lines 41-140 not shown]
+…
+lines 41-140 are not shown: read them with task_output (offset 41) or find text in them with task_search, using this id
+```
+
+the task tools are mentioned only when something was left out. three task tools act on a job of the current conversation:
 
 - `task_output` reads a window of lines by `offset` and `limit`. a running job returns what it has produced so far.
 - `task_search` returns lines matching a literal text or regular expression, with context lines and source line numbers. matching occurs after private-value redaction.

@@ -97,10 +97,10 @@ func TestNativeRequestRequiresDecisionAndPreservesEvidencePolicy(t *testing.T) {
 				t.Fatal("command input and status did not reach the model")
 			}
 			if decision == "run-hidden" {
-				if strings.Contains(continuation, "output:\noriginal") {
+				if strings.Contains(continuation, "):\noriginal") {
 					t.Fatal("hidden output reached the model")
 				}
-			} else if !strings.Contains(continuation, "output:\n"+record.Output) {
+			} else if !strings.Contains(continuation, "):\n"+strings.TrimRight(record.Output, "\n")) {
 				t.Fatal("approved output did not reach the model")
 			}
 		})

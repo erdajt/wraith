@@ -54,7 +54,7 @@ func TestBackgroundCompletionReportsOutcomeWithoutOutput(t *testing.T) {
 	for _, hidden := range []bool{false, true} {
 		e := Evidence{ID: strings.Repeat("ab", 12), Kind: "finished", Command: "make", Directory: "/work", Status: "failed", ExitCode: 2, Error: "exit status 2", Output: "never rendered", Hidden: hidden}
 		text := e.Render(func(s string) string { return s })
-		for _, want := range []string{"background command finished", "id: " + e.ID, "command: make", "status: failed", "exit: 2", "error: exit status 2"} {
+		for _, want := range []string{"background command finished", "id: " + e.ID, "command: make", "status: failed · exit 2", "error: exit status 2"} {
 			if !strings.Contains(text, want) {
 				t.Fatalf("completion lost %q: %s", want, text)
 			}
@@ -71,7 +71,7 @@ func TestStoppedCommandNamesWhoStoppedIt(t *testing.T) {
 		for _, kind := range []string{"result", "finished"} {
 			for _, hidden := range []bool{false, true} {
 				e := Evidence{ID: strings.Repeat("ab", 12), Kind: kind, Command: "sleep 30", Status: "cancelled", Stopped: cause, ExitCode: -1, Hidden: hidden}
-				if text := e.Render(plain); !strings.Contains(text, "status: cancelled\nstopped by: "+who+"\nexit: -1") {
+				if text := e.Render(plain); !strings.Contains(text, "status: cancelled (stopped by "+who+") · exit -1") {
 					t.Fatalf("%s %s notice does not name %s: %s", kind, cause, who, text)
 				}
 			}
@@ -99,6 +99,42 @@ func TestOutputFileIsNamedOnlyForSharedOutput(t *testing.T) {
 		e.Hidden, e.File = false, ""
 		if text := e.Render(redact); strings.Contains(text, "output file") {
 			t.Fatalf("%s notice names a file that does not exist: %s", kind, text)
+		}
+	}
+}
+
+// TestResultSaysWhichLinesItHolds gives the model plain output with an honest account of what is left out,
+// and offers the tools that read more only when something is.
+func TestResultSaysWhichLinesItHolds(t *testing.T) {
+	plain := func(s string) string { return s }
+	base := Evidence{ID: strings.Repeat("ab", 12), Kind: "result", Command: "make", Directory: "/work", Status: "completed", Stats: &OutputStats{ElapsedMS: 4230, ObservedBytes: 9}}
+	for name, tc := range map[string]struct {
+		change       func(*Evidence)
+		want, absent []string
+	}{
+		"all of it": {func(e *Evidence) { e.Output, e.Lines = "one\ntwo\n", 2 }, []string{"status: completed · exit 0 · 4.2s\noutput (2 lines):\none\ntwo"}, []string{"task_output", "error:", "directory", "observed_bytes"}},
+		"one line":  {func(e *Evidence) { e.Output, e.Lines = "one\n", 1 }, []string{"output (1 line):\none"}, []string{"task_output"}},
+		"nothing":   {func(e *Evidence) {}, []string{"exit 0 · 4.2s\noutput: none"}, []string{"task_output", "output:\n"}},
+		"head and tail": {func(e *Evidence) {
+			e.Output, e.Lines, e.GapFrom, e.GapTo = "first\n[lines 3-98 not shown]\nlast\n", 100, 3, 98
+		}, []string{"output (lines 1-2 and 99-100 of 100):\nfirst", "lines 3-98 are not shown: read them with task_output (offset 3)"}, nil},
+		"head only":  {func(e *Evidence) { e.Output, e.Lines, e.GapFrom, e.GapTo = "first\n", 100, 2, 100 }, []string{"lines 2-100 are not shown", "task_output (offset 2)"}, nil},
+		"open end":   {func(e *Evidence) { e.Output, e.GapFrom = "report\n", 41 }, []string{"output (up to line 40; more follows):\nreport", "task_output (offset 41)"}, nil},
+		"failure":    {func(e *Evidence) { e.Status, e.ExitCode, e.Error = "failed", 2, "exit status 2" }, []string{"status: failed · exit 2 · 4.2s\nerror: exit status 2\noutput: none"}, nil},
+		"old record": {func(e *Evidence) { e.Output = "kept\n" }, []string{"output:\nkept"}, []string{"task_output"}},
+	} {
+		e := base
+		tc.change(&e)
+		text := e.Render(plain)
+		for _, want := range tc.want {
+			if !strings.Contains(text, want) {
+				t.Errorf("%s: missing %q in:\n%s", name, want, text)
+			}
+		}
+		for _, absent := range tc.absent {
+			if strings.Contains(text, absent) {
+				t.Errorf("%s: %q should not appear in:\n%s", name, absent, text)
+			}
 		}
 	}
 }

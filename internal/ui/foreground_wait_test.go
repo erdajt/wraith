@@ -155,7 +155,7 @@ func TestBackgroundCompletionWakesTheModelAcrossTurnsUnlessStopped(t *testing.T)
 		if stopped {
 			last = a.Session.Messages[1]
 		}
-		if len(a.Session.DeliveredRuns) != 1 || !strings.Contains(a.Session.Messages[1].Content, "exit: 2") {
+		if len(a.Session.DeliveredRuns) != 1 || !strings.Contains(a.Session.Messages[1].Content, "exit 2") {
 			t.Fatalf("completion was not stored: %+v", a.Session.Messages)
 		}
 		if want := map[bool]int{false: 1, true: 0}[stopped]; len(*seen) != want || stopped != last.Notice() {

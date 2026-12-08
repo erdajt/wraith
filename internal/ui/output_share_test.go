@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -60,9 +61,46 @@ func TestCompletionEvidenceReservesActualTail(t *testing.T) {
 			a.Config.Execution.OutputContext = 512
 			r := runner.Record{ShareOutput: true, Output: strings.Repeat(prefix+"\n", 40), Tail: "partial\n" + strings.Repeat("earlier tail\n", 30) + "final-error\n", TailOffset: 10000, TailLine: 1000, Truncated: true, Finished: time.Now()}
 			e := a.commandEvidence(r)
-			if !strings.Contains(e.Output, "final-error") || !strings.Contains(e.Output, "capture gap") || len(e.Output) > 512 || !utf8.ValidString(e.Output) {
+			if !strings.HasSuffix(e.Output, "final-error\n") || len(e.Output) > 512 || !utf8.ValidString(e.Output) {
 				t.Fatalf("invalid completion excerpt: %q", e.Output)
 			}
+			// the gap is named by line, and the lines around it are whole.
+			kept := strings.Count(e.Output[:strings.Index(e.Output, "[lines ")], "\n")
+			if e.Lines != 1031 || e.GapFrom != int64(kept)+1 || !strings.Contains(e.Output, fmt.Sprintf("\n[lines %d-%d not shown]\nearlier tail\n", e.GapFrom, e.GapTo)) {
+				t.Fatalf("the gap is not accounted for by line: lines=%d gap=%d-%d kept=%d in %q", e.Lines, e.GapFrom, e.GapTo, kept, e.Output)
+			}
 		})
+	}
+}
+
+// TestResultKeepsTheStartAndTheEndOfLongOutput hands the model whole lines from both ends and the exact
+// lines in between that it would have to ask for.
+func TestResultKeepsTheStartAndTheEndOfLongOutput(t *testing.T) {
+	a := fixture(t)
+	var text strings.Builder
+	for i := 1; i <= 100; i++ {
+		fmt.Fprintf(&text, "line %d\n", i)
+	}
+	for name, tc := range map[string]struct {
+		output          string
+		lines, from, to int64
+		want            string
+	}{
+		"long":  {text.String(), 100, 41, 80, "line 40\n[lines 41-80 not shown]\nline 81\n"},
+		"short": {"only\nthese\n", 2, 0, 0, "only\nthese\n"},
+		"empty": {"", 0, 0, 0, ""},
+	} {
+		e := a.commandEvidence(runner.Record{ShareOutput: true, Output: tc.output, Finished: time.Now()})
+		if e.Lines != tc.lines || e.GapFrom != tc.from || e.GapTo != tc.to || !strings.Contains(e.Output, tc.want) || tc.lines > 2 && !strings.HasSuffix(e.Output, "line 100\n") {
+			t.Errorf("%s: lines=%d gap=%d-%d output=%q", name, e.Lines, e.GapFrom, e.GapTo, e.Output)
+		}
+	}
+
+	// a small context still gets both ends, in whole lines.
+	a.Config.Execution.OutputContext = 256
+	e := a.commandEvidence(runner.Record{ShareOutput: true, Output: text.String(), Finished: time.Now()})
+	if len(e.Output) > 256 || !strings.HasPrefix(e.Output, "line 1\n") || !strings.HasSuffix(e.Output, "line 100\n") || e.GapFrom < 2 || e.GapTo >= 100 ||
+		!strings.Contains(e.Output, fmt.Sprintf("line %d\n[lines %d-%d not shown]\nline %d\n", e.GapFrom-1, e.GapFrom, e.GapTo, e.GapTo+1)) {
+		t.Fatalf("a small budget lost an end or a whole line: gap=%d-%d %q", e.GapFrom, e.GapTo, e.Output)
 	}
 }

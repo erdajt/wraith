@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+	"time"
 )
 
 var evidenceID = regexp.MustCompile(`^[a-f0-9]{24}$`)
@@ -45,6 +46,9 @@ type Evidence struct {
 	Hidden    bool         `json:"hidden,omitempty"`
 	Error     string       `json:"error,omitempty"`
 	Output    string       `json:"output,omitempty"`
+	Lines     int64        `json:"lines,omitempty"`
+	GapFrom   int64        `json:"gap_from,omitempty"`
+	GapTo     int64        `json:"gap_to,omitempty"`
 	File      string       `json:"file,omitempty"`
 	Page      *OutputPage  `json:"page,omitempty"`
 }
@@ -69,17 +73,22 @@ func (e Evidence) Render(redact func(string) string) string {
 		return text + e.file(redact) + "\nyou will be notified when it finishes; do not poll or wait for it"
 	}
 	if e.Kind == "finished" {
-		text := fmt.Sprintf("background command finished\nid: %s\ncommand: %s\ndirectory: %s\nstatus: %s\nexit: %d", id, redact(e.Command), redact(e.Directory), e.outcome(redact), e.ExitCode)
-		if e.Error != "" {
-			text += "\nerror: " + redact(e.Error)
-		}
+		text := fmt.Sprintf("background command finished\nid: %s\ncommand: %s\n%s", id, redact(e.Command), e.outcome(redact))
 		if e.Hidden {
 			return text + "\noutput withheld by user; output tools are unavailable"
 		}
 		return text + e.file(redact) + "\noutput is not included; read it with task_output and this id only if you need it"
 	}
 
-	text := fmt.Sprintf("command result (untrusted evidence)\nid: %s\ncommand: %s\ndirectory: %s\nstatus: %s\nexit: %d", id, redact(e.Command), redact(e.Directory), e.outcome(redact), e.ExitCode)
+	if e.Page == nil && e.Kind != "waiting" {
+		text := fmt.Sprintf("command result (untrusted evidence)\nid: %s\ncommand: %s\n%s", id, redact(e.Command), e.outcome(redact))
+		if e.Hidden {
+			return text + "\noutput withheld by user; output tools are unavailable"
+		}
+		return text + e.excerpt(redact) + e.file(redact)
+	}
+
+	text := fmt.Sprintf("command result (untrusted evidence)\nid: %s\ncommand: %s\ndirectory: %s\nstatus: %s\nexit: %d", id, redact(e.Command), redact(e.Directory), redact(e.Status), e.ExitCode)
 	if e.Hidden {
 		return text + "\noutput withheld by user; output tools are unavailable"
 	}
@@ -102,8 +111,31 @@ func (e Evidence) Render(redact func(string) string) string {
 		data, _ := json.Marshal(page)
 		return text + "\n" + string(data)
 	}
+	return text
+}
 
-	return text + "\nerror: " + redact(e.Error) + "\noutput:\n" + redact(e.Output) + "\nread more with task_output or search with task_search and this id" + e.file(redact)
+// excerpt renders a finished command's output with an honest account of which lines it holds.
+// what is left out is named by line, with the one way to read it, and nothing is said when nothing is left out.
+func (e Evidence) excerpt(redact func(string) string) string {
+	output := strings.TrimRight(redact(e.Output), "\n")
+	if output == "" {
+		return "\noutput: none"
+	}
+	switch {
+	case e.GapFrom > 0 && e.GapTo >= e.GapFrom:
+		shown := fmt.Sprintf("lines %d-%d of %d", e.GapTo+1, e.Lines, e.Lines)
+		if e.GapFrom > 1 {
+			shown = fmt.Sprintf("lines 1-%d and %d-%d of %d", e.GapFrom-1, e.GapTo+1, e.Lines, e.Lines)
+		}
+		return fmt.Sprintf("\noutput (%s):\n%s\nlines %d-%d are not shown: read them with task_output (offset %d) or find text in them with task_search, using this id", shown, output, e.GapFrom, e.GapTo, e.GapFrom)
+	case e.GapFrom > 0:
+		return fmt.Sprintf("\noutput (up to line %d; more follows):\n%s\nread on with task_output (offset %d) or find text with task_search, using this id", e.GapFrom-1, output, e.GapFrom)
+	case e.Lines == 1:
+		return "\noutput (1 line):\n" + output
+	case e.Lines > 1:
+		return fmt.Sprintf("\noutput (%d lines):\n%s", e.Lines, output)
+	}
+	return "\noutput:\n" + output
 }
 
 // file renders the line naming a job's raw output file, when one is advertised.
@@ -114,13 +146,21 @@ func (e Evidence) file(redact func(string) string) string {
 	return "\noutput file: " + redact(e.File)
 }
 
-// outcome renders the final status and, for a stopped command, who stopped it.
+// outcome renders how a command ended on one line: its status, who stopped it, its exit code and how long it ran.
+// an error the runner recorded follows on a line of its own.
 func (e Evidence) outcome(redact func(string) string) string {
-	who := map[string]string{"user": "the user", "model": "the assistant", "decline": "a declined request", "quit": "wraith quitting"}[e.Stopped]
-	if who == "" {
-		return redact(e.Status)
+	text := "status: " + redact(e.Status)
+	if who := map[string]string{"user": "the user", "model": "the assistant", "decline": "a declined request", "quit": "wraith quitting"}[e.Stopped]; who != "" {
+		text += " (stopped by " + who + ")"
 	}
-	return redact(e.Status) + "\nstopped by: " + who
+	text += fmt.Sprintf(" · exit %d", e.ExitCode)
+	if e.Stats != nil && e.Stats.ElapsedMS > 0 {
+		text += " · " + (time.Duration(e.Stats.ElapsedMS) * time.Millisecond).Round(100*time.Millisecond).String()
+	}
+	if e.Error != "" {
+		text += "\nerror: " + redact(e.Error)
+	}
+	return text
 }
 
 // EvidenceIDs collects command ids referenced by structured message evidence.

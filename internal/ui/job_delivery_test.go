@@ -187,7 +187,7 @@ func TestStoppedJobNoticeNamesItsCauseWithoutAModelCall(t *testing.T) {
 		drain(t, a)
 
 		last := a.Session.Messages[len(a.Session.Messages)-1]
-		if !last.Notice() || !strings.Contains(last.Content, "status: cancelled\nstopped by: the user") || len(*seen) != 0 {
+		if !last.Notice() || !strings.Contains(last.Content, "status: cancelled (stopped by the user)") || len(*seen) != 0 {
 			t.Fatalf("receipted=%t: stopped job notice or wake is wrong: %q, %d calls", receipted, last.Content, len(*seen))
 		}
 	}

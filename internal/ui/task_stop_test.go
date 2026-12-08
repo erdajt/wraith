@@ -57,7 +57,7 @@ func TestTaskStopEndsARunningCommandAndRepliesWithItsOutcome(t *testing.T) {
 		}
 		finishJobs(t, a)
 
-		if len(*seen) != 1 || !strings.Contains((*seen)[0], "background command finished") || !strings.Contains((*seen)[0], "id: "+id) || !strings.Contains((*seen)[0], "status: cancelled\nstopped by: the assistant") {
+		if len(*seen) != 1 || !strings.Contains((*seen)[0], "background command finished") || !strings.Contains((*seen)[0], "id: "+id) || !strings.Contains((*seen)[0], "status: cancelled (stopped by the assistant)") {
 			t.Fatalf("hidden=%t: the reply was not the stopped command's own outcome: %v", hidden, *seen)
 		}
 		if a.pendingTool != nil || a.agentReads != 1 || a.agentStopped || len(a.Session.DeliveredRuns) != 1 {
@@ -126,7 +126,7 @@ func TestTaskStopActsAtOnceAndRepliesWhenTheWorkspaceIsFree(t *testing.T) {
 	drain(t, a)
 	a.syncJobs()
 	drain(t, a)
-	if len(*seen) != 1 || !strings.Contains((*seen)[0], "stopped by: the assistant") || a.pendingTool != nil {
+	if len(*seen) != 1 || !strings.Contains((*seen)[0], "stopped by the assistant") || a.pendingTool != nil {
 		t.Fatalf("reply did not follow once the selection ended: %v", *seen)
 	}
 }
@@ -147,7 +147,7 @@ func TestTaskStopRepliesCountAgainstTheToolBudget(t *testing.T) {
 	if record, err := a.history().Load(id); err != nil || record.StopCause != "model" {
 		t.Fatalf("budget refused the stop itself: %+v %v", record, err)
 	}
-	if len(*seen) != 0 || a.pendingTool != nil || a.agentStopped || !last.Notice() || !strings.Contains(last.Content, "stopped by: the assistant") {
+	if len(*seen) != 0 || a.pendingTool != nil || a.agentStopped || !last.Notice() || !strings.Contains(last.Content, "stopped by the assistant") {
 		t.Fatalf("over budget the outcome was not stored without a model call: %d calls", len(*seen))
 	}
 
@@ -201,7 +201,7 @@ func TestToolReplyCarriesEveryPendingNotice(t *testing.T) {
 		}
 		calls++
 		n := len(body.Messages)
-		if n < 3 || !strings.Contains(body.Messages[n-2].Content, "no running command") || !strings.Contains(body.Messages[n-1].Content, "stopped by: the user") {
+		if n < 3 || !strings.Contains(body.Messages[n-2].Content, "no running command") || !strings.Contains(body.Messages[n-1].Content, "stopped by the user") {
 			t.Errorf("request left a finished command unsaid: %+v", body.Messages)
 		}
 		return response(`{"done":true,"message":{"role":"assistant","content":"noted"}}`), nil
