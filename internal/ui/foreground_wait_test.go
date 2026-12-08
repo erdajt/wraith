@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	tea "github.com/charmbracelet/bubbletea"
+
 	"github.com/erdajt/wraith/internal/ollama"
 	"github.com/erdajt/wraith/internal/runner"
 	"github.com/erdajt/wraith/internal/session"
@@ -300,5 +302,39 @@ func TestCallThatCannotStartAddsNoTerminalSnapshot(t *testing.T) {
 	a.startChat()
 	if len(a.Session.Messages) != 1 || !strings.Contains(a.notice, "/think") {
 		t.Fatalf("a call that could not start changed the conversation: %d messages, %q", len(a.Session.Messages), a.notice)
+	}
+}
+
+// TestWaitedCommandGoesToTheBackgroundWhenAsked hands the assistant its receipt as soon as the user asks,
+// by the key or the command, and leaves the key alone while nothing is waited on.
+func TestWaitedCommandGoesToTheBackgroundWhenAsked(t *testing.T) {
+	a := fixture(t)
+	a.width, a.height, a.focus = 100, 40, "chat"
+	seen := requests(a)
+	if a.waitedHere() {
+		t.Fatal("nothing runs, yet the turn is said to wait")
+	}
+	a.backgroundWaited()
+	if a.notice != "the assistant is not waiting on a command" {
+		t.Fatalf("notice %q", a.notice)
+	}
+	a.approve(proposal{Command: "sleep 30", Continue: true})
+	id := a.proposal.launch.ID
+	a.runApproved()
+	a.syncJobs()
+	drain(t, a)
+	if !a.waitedHere() || len(*seen) != 0 {
+		t.Fatalf("the turn does not wait on its command: %v", *seen)
+	}
+	a.key(tea.KeyMsg{Type: tea.KeyCtrlB})
+	drain(t, a)
+	if len(*seen) != 1 || !strings.Contains((*seen)[0], "moved to the background") || !strings.Contains((*seen)[0], "id: "+id[:8]+"\n") {
+		t.Fatalf("the key did not hand the turn its receipt: %v", *seen)
+	}
+	if a.waitedHere() || len(a.awaited) != 0 {
+		t.Fatal("the turn still waits on a command it was told about")
+	}
+	if r, err := a.jobRecord(id); err != nil || !r.Finished.IsZero() {
+		t.Fatalf("moving to the background stopped the command: %+v %v", r, err)
 	}
 }

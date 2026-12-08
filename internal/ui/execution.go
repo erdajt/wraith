@@ -206,6 +206,34 @@ func (a *App) detachAwaited() tea.Cmd {
 	return nil
 }
 
+// waitedHere reports whether the turn of the conversation on screen is waiting on a command that still runs.
+func (a *App) waitedHere() bool {
+	if a.jobs == nil || len(a.awaited) == 0 {
+		return false
+	}
+	return slices.ContainsFunc(a.jobs.Snapshot(), func(job runner.Job) bool {
+		_, waiting := a.awaited[job.Record.ID]
+		return waiting && job.Record.Finished.IsZero() && job.Record.Session == a.Session.ID
+	})
+}
+
+// backgroundWaited hands the command this conversation's turn is waiting on to the background now, as the
+// foreground wait does once it runs out: the assistant gets the receipt and carries on with other work.
+func (a *App) backgroundWaited() tea.Cmd {
+	if !a.waitedHere() {
+		a.notice = "the assistant is not waiting on a command"
+		return nil
+	}
+	for _, job := range a.jobs.Snapshot() {
+		if _, waiting := a.awaited[job.Record.ID]; waiting && job.Record.Finished.IsZero() && job.Record.Session == a.Session.ID {
+			a.awaited[job.Record.ID] = time.Time{}
+		}
+	}
+	cmd := a.detachAwaited()
+	a.notice = "moved to the background · the assistant is told when it finishes"
+	return cmd
+}
+
 // receipt builds the notice that tells the model a job continues without its turn.
 func (a *App) receipt(record runner.Record, status string) session.Message {
 	return session.Evidence{ID: record.ID, Kind: "started", Status: status, Title: record.Title, Command: a.Variables.Redact(record.Command), Tool: toolName(record), Hidden: record.OutputHidden || !record.ShareOutput, File: a.outputFile(record)}.Message()

@@ -20,7 +20,7 @@ func (a *App) nativeCommandAllowed(name string) bool {
 	case "q", "q!", "qa", "qa!", "quit", "wq", "w", "w!":
 		return true
 	}
-	if a.busy && name != "help" && name != "keymaps" && name != "context" && name != "cancel" && name != "jobs" && name != "history" && name != "pending" {
+	if a.busy && name != "help" && name != "keymaps" && name != "context" && name != "cancel" && name != "jobs" && name != "background" && name != "history" && name != "pending" {
 		a.notice = "wait for the current operation or use /cancel"
 		return false
 	}
@@ -93,6 +93,8 @@ func (a *App) runNativeCommand(name, arg string) tea.Cmd {
 		return a.providerMenu()
 	case "jobs":
 		return a.openJobs()
+	case "background":
+		return a.backgroundWaited()
 	case "history":
 		return a.openHistory()
 	case "pending":

@@ -93,6 +93,11 @@ func (a *App) key(k tea.KeyMsg) tea.Cmd {
 		a.keyPending = nil
 		return a.cancelInput()
 	}
+	// the key means this only while the turn on screen waits on a command, so it keeps its other uses the rest of the time.
+	if key == a.Config.Keys["job_background"] && a.popup == nil && a.pluginDialog == nil && !strings.HasPrefix(a.focus, "terminal") && a.waitedHere() {
+		a.keyPending = nil
+		return a.backgroundWaited()
+	}
 	if len(a.keyPending) > 0 && a.keyPendingScope != a.keyScope() {
 		a.keyPending = nil
 		a.notice = "key sequence cancelled after focus changed"

@@ -13,6 +13,7 @@ var commandSpecs = []commandSpec{
 	{"env", "manage private variables and descriptions", false},
 	{"provider", "choose or switch the model backend", false},
 	{"jobs", "inspect live session commands and cancel jobs", false},
+	{"background", "let the command the assistant is waiting on carry on in the background", false},
 	{"history", "browse approved commands and saved output", false},
 	{"clear", "start a clean chat and retain saved history", false},
 	{"help", "show commands and key bindings", false},

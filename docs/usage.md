@@ -67,6 +67,7 @@ this is a modal editor, not a complete embedded neovim instance. macros, plugins
 | `/instructions`, `/remember text` | persistent preferences across chats |
 | `/pin text`, `/pins`, `/unpin number` | exact per-chat facts; `e` edits and `d` removes in the pins picker |
 | `/blocks`, `/history`, `/jobs` | code actions, saved output and current-session jobs |
+| `/background` | let the command the assistant is waiting on carry on in the background |
 | `/env`, `/env edit`, `/env conversation\|directory\|global` | scoped private variables and attached descriptions |
 | `/edit`, `/edit-response` | editor handoff or user-message fork |
 | `/clear` | create a clean conversation while keeping the original |
