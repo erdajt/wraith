@@ -114,6 +114,9 @@ printf '%s\n' '{"type":"turn.completed"}' '{"type":"result","result":"ok"}'
 			if _, err := os.Stat(cwd); !errors.Is(err, os.ErrNotExist) {
 				t.Fatal("temporary context remained on disk")
 			}
+			if input := read("input"); !strings.Contains(input, "not the user's working directory") || strings.Contains(input, cwd) {
+				t.Fatal("the model was not told its process directory is scratch space")
+			}
 
 			args := strings.Split(strings.TrimSuffix(read("args"), "\x00"), "\x00")
 			pair := func(flag, value string) {

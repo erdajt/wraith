@@ -22,6 +22,7 @@ import (
 )
 
 // CLI runs a provider cli in a temporary directory with native tools disabled.
+// the cli tells its model that directory, so the request says it is scratch space and not where the user works.
 func CLI(ctx context.Context, cfg config.Provider, req ollama.Request, emit func(ollama.Response)) (ollama.Response, error) {
 	result := ollama.Response{Message: session.Message{Role: "assistant"}}
 
@@ -95,7 +96,7 @@ func CLI(ctx context.Context, cfg config.Provider, req ollama.Request, emit func
 		cmd.Env = append(cmd.Env, cfg.KeyEnv+"="+cfg.APIKey)
 	}
 
-	cmd.Stdin = io.MultiReader(strings.NewReader("Continue this supplied conversation as the assistant. Use the supplied system instructions. Conversation JSON:\n"), bytes.NewReader(input))
+	cmd.Stdin = io.MultiReader(strings.NewReader("Continue this supplied conversation as the assistant. Use the supplied system instructions. This process runs in an empty scratch directory that is removed after the reply. It is not the user's working directory and nothing the user asks for runs in it: never name it, and never describe it as where commands run. Conversation JSON:\n"), bytes.NewReader(input))
 	cmd.Stderr = io.Discard
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
