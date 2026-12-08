@@ -6,6 +6,7 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/erdajt/wraith/internal/judge"
 )
 
 // inputLive reports whether the user is in the middle of input that a dialog opening now would capture.
@@ -131,13 +132,8 @@ func (a *App) approveProposal() tea.Cmd {
 	// a change request that was given up leaves the request as it was.
 	request.revising = false
 	if a.dangerous && request.Continue {
-		// nobody is asked. a command policy still sees the request, and can refuse it or change it.
-		cmd := a.runApproved()
-		if a.proposal == request {
-			a.proposal = nil
-			a.unanswered("the request did not run: "+a.Variables.Redact(a.notice)+".", a.notice)
-		}
-		return cmd
+		// nobody is asked.
+		return a.runUnasked()
 	}
 	cmd := a.approve(*request)
 	if a.proposal == request {
@@ -175,8 +171,14 @@ func (a *App) reoffer() tea.Cmd {
 // offer puts the assistant's pending request to whoever decides in the current mode.
 // in dangerous mode that is nobody, so there is no dialog to keep away from the user's keys.
 func (a *App) offer() tea.Cmd {
-	if a.dangerous && a.proposal != nil && a.proposal.Continue {
-		return a.approveProposal()
+	if p := a.proposal; p != nil && p.Continue {
+		switch {
+		case a.dangerous:
+			return a.approveProposal()
+		case a.mode() == "auto" && !p.judged && p.Extension == nil:
+			// a request is checked once: one the check sent to the user stays the user's to decide.
+			return a.startJudge(judge.Action{Command: a.Variables.Redact(p.Command), Background: p.Background}, p, nil)
+		}
 	}
 	return a.raise("command approval", a.approveProposal)
 }
@@ -202,7 +204,7 @@ func (a *App) modeCommand(arg string) tea.Cmd {
 	var cmd tea.Cmd
 	switch arg {
 	case "":
-	case "manual", "blocks":
+	case "manual", "blocks", "auto":
 		a.dangerous = false
 		if a.Config.Execution.Mode != arg {
 			cmd = a.set("execution.mode", arg)
@@ -217,16 +219,14 @@ func (a *App) modeCommand(arg string) tea.Cmd {
 			return nil
 		}
 		a.dangerous = true
-	case "auto":
-		a.notice = "auto mode is not available yet · /mode blocks, manual or dangerous"
-		return nil
 	default:
-		a.notice = "usage: /mode blocks, /mode manual or /mode dangerous"
+		a.notice = "usage: /mode blocks, manual, auto or dangerous"
 		return nil
 	}
 	a.notice = map[string]string{
 		"blocks":    "mode: blocks · the assistant suggests and requests commands; you approve each and decide what it sees",
 		"manual":    "mode: manual · the assistant works through the task; you approve each command and tool call",
+		"auto":      "mode: auto · a separate check lets requests that stay inside your task run without asking; the rest come to you",
 		"dangerous": "mode: dangerous · the assistant's commands and tool calls run without asking, until you quit or change the mode",
 	}[a.mode()]
 	return cmd

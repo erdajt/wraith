@@ -42,6 +42,7 @@ type conversation struct {
 	stopReply    string
 	proposal     *proposal
 	policySerial uint64
+	judgeSerial  uint64
 	policyCancel context.CancelFunc
 
 	// work that waits for room in the context.

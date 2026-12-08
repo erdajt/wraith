@@ -24,6 +24,12 @@ type extensionProposal struct {
 
 // proposeExtension freezes a tool definition, validated arguments and private substitutions for approval.
 func (a *App) proposeExtension(name string, arguments json.RawMessage) tea.Cmd {
+	return a.proposeTool(name, arguments, false, "")
+}
+
+// proposeTool proposes a tool call. cleared says auto mode's check let it run unasked; concern is what that
+// check told the user when it did not.
+func (a *App) proposeTool(name string, arguments json.RawMessage, cleared bool, concern string) tea.Cmd {
 	if a.plugins == nil || a.busy || a.demo || a.protocol() != "agent" {
 		a.notice = "extension tools require an idle agent conversation"
 		return nil
@@ -74,8 +80,9 @@ func (a *App) proposeExtension(name string, arguments json.RawMessage) tea.Cmd {
 		Extension: &extensionProposal{Runtime: a.plugins, Definition: definition, Schema: schema, Arguments: resolved},
 		launch:    runner.Record{ID: session.ID(), Session: a.Session.ID, Generation: a.generation, Directory: a.Directory, Source: "extension:" + name, Background: true, Agent: true, AgentRequested: true, Detached: definition.Background, Delegated: definition.Background, ShareOutput: true, CaptureLimit: a.Config.Execution.CaptureBytes, TailLimit: a.Config.Execution.TailBytes},
 	}
-	if definition.Approval == "none" || a.dangerous {
-		// the tool declared that calling it is not a decision, or the user chose not to be asked.
+	p.judged, p.concern = cleared || concern != "", concern
+	if definition.Approval == "none" || a.dangerous || cleared {
+		// the tool declared that calling it is not a decision, the user chose not to be asked, or the check cleared it.
 		return a.runExtension(p)
 	}
 	return a.showExtensionApproval(p)

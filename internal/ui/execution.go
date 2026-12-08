@@ -27,11 +27,14 @@ type proposal struct {
 	Variables                               variables.Snapshot
 	prepared                                bool
 	revising                                bool
-	policyEdited                            bool
-	policyChanges                           []string
-	policyRuntime                           *plugin.Runtime
-	policyHooks                             [32]byte
-	policyChecked                           bool
+	// judged says auto mode's check already looked at this request; concern is what it told the user.
+	judged        bool
+	concern       string
+	policyEdited  bool
+	policyChanges []string
+	policyRuntime *plugin.Runtime
+	policyHooks   [32]byte
+	policyChecked bool
 }
 
 // history returns the command-history store within the application's data directory.

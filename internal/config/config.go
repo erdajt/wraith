@@ -212,8 +212,8 @@ func (c Config) Validate() error {
 		seenEnv[binding] = true
 	}
 
-	if !slices.Contains([]string{"manual", "blocks"}, c.Execution.Mode) || c.Execution.MaxSteps < 1 || c.Execution.MaxSteps > 100 || c.Execution.OutputContext < 256 || c.Execution.OutputContext > 65536 {
-		return errors.New("execution requires manual or blocks mode, 1-100 steps and 256-65536 output bytes")
+	if !slices.Contains([]string{"blocks", "manual", "auto"}, c.Execution.Mode) || c.Execution.MaxSteps < 1 || c.Execution.MaxSteps > 100 || c.Execution.OutputContext < 256 || c.Execution.OutputContext > 65536 {
+		return errors.New("execution requires blocks, manual or auto mode, 1-100 steps and 256-65536 output bytes")
 	}
 	if c.Execution.CaptureBytes < 64<<10 || c.Execution.CaptureBytes > 256<<20 || c.Execution.TailBytes < 4<<10 || c.Execution.TailBytes > 1<<20 || c.Execution.TailBytes > c.Execution.CaptureBytes {
 		return errors.New("capture bytes must be 64 kib–256 mib; tail bytes must be 4 kib–1 mib and within capture size")

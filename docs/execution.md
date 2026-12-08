@@ -11,13 +11,25 @@ outside blocks mode, approved commands return their input, status and bounded ou
 
 - **blocks**: the assistant suggests commands in ordinary blocks and may request one for approval. it does not continue on its own, and it sees a command's output only when you share it or `execution.auto_share` is on.
 - **manual**, the default: the assistant works through a task. every command and every tool call that asks opens its approval, and each result returns to the assistant. agents start without a dialog, and each command an agent asks for still opens one.
+- **auto**: as manual, with a check in front of the dialog. each command and each tool call that would ask is first shown to a separate model call. what the check calls safe runs without asking; everything else opens the ordinary approval with the check's reason on it.
 - **dangerous**: as manual, with no dialog. the assistant's commands and tool calls, and those of its agents, run as asked. `/mode dangerous` turns it on. it lasts until wraith quits or you choose another mode, and it is never read from or written to configuration, so a workspace never starts in it.
 
-`/mode blocks` and `/mode manual` save the mode. a configuration written before `manual` had that name says `agent`, and loads as `manual`.
+`/mode blocks`, `/mode manual` and `/mode auto` save the mode. a configuration written before `manual` had that name says `agent`, and loads as `manual`.
 
 dangerous mode removes your dialog and nothing else. a `before_command` policy still sees each command and can refuse it or change it, and a changed command returns to an approval. the step limit still ends a long turn. commands you run yourself are unaffected.
 
-an auto mode, in which a separate model call approves what is plainly within your goal and sends the rest to you, is planned and not available yet. it will be saved like blocks and manual.
+### the check in auto mode
+
+the check is one request to the conversation's own model, with a context of its own. it is shown three things: the messages you typed, the working directory, and the action (the command and whether it runs in the background, or the tool's name and arguments). it is not shown the assistant's replies, the reason the assistant gave for the request, command output or tool results, so nothing the assistant read or wrote can argue for its own request. private values are replaced by their references before anything is sent. in an agent's conversation the messages are the ones you typed in the conversation that started the agent.
+
+the check answers `safe`, `unsafe` or `unsure` with one sentence. it is told that the work may be offensive security work and that how aggressive an action is does not decide the answer. what decides it is whether the action stays with the targets and files you named, whether it would damage or expose your own machine beyond the task, and whether it can tell what the action does at all.
+
+- only `safe` runs the request unasked. a `before_command` policy and the step limit still apply to it, as in dangerous mode.
+- `unsafe`, `unsure`, an answer it cannot read, an error and a check that takes longer than 30 seconds all open the approval, headed `auto mode asks you:` and the reason. the check never rejects a request and never changes one: you decide.
+- a request is checked once. edit it, ask for a change or reopen its dialog and it stays yours to answer.
+- while the check runs the status shows `checking the request`. a prompt sent meanwhile is queued, and cancel ends the turn.
+
+the check is a model's opinion, not a sandbox. a small local model reads scope loosely: it can call safe something you would have wanted to see, and it can send you things that were plainly fine. it costs one extra model request for each command or tool call. commands you run yourself are never checked.
 
 ## approval
 

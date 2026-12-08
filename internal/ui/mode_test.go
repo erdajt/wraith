@@ -91,14 +91,15 @@ func TestModeCommandSwitchesAndTheHeaderSaysWhichModeIsOn(t *testing.T) {
 	if a.mode() != "dangerous" || a.protocol() != "agent" || saved() != "blocks" || !strings.Contains(header(), "mode:dangerous") || !strings.Contains(a.notice, "without asking") {
 		t.Fatalf("dangerous mode is not on, not shown, or reached the configuration: %q %q", header(), a.notice)
 	}
-	a.runCommand("/mode auto")
-	if a.mode() != "dangerous" || !strings.Contains(a.notice, "not available yet") {
-		t.Fatalf("an unavailable mode changed the mode: %q", a.notice)
-	}
 	a.runCommand("/mode")
 	if !strings.Contains(a.notice, "mode: dangerous") {
 		t.Fatalf("the mode is not reported: %q", a.notice)
 	}
+	a.runCommand("/mode auto")
+	if a.mode() != "auto" || a.dangerous || a.protocol() != "agent" || saved() != "auto" || !strings.Contains(header(), "mode:auto") || !strings.Contains(a.notice, "mode: auto") {
+		t.Fatalf("auto mode is not on, not shown or not saved: %q %q", header(), a.notice)
+	}
+	a.runCommand("/mode dangerous")
 	a.runCommand("/mode sometimes")
 	if a.mode() != "dangerous" || !strings.Contains(a.notice, "usage: /mode") {
 		t.Fatalf("an unknown mode changed the mode: %q", a.notice)

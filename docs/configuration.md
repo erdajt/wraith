@@ -32,7 +32,7 @@ context accepts any positive integer representable by the binary. model architec
 | `threads` / `temperature` | `6` / `0.3` | ollama inference options; API-specific options belong in provider `extra` |
 | `keep_alive` / `timeout` | `2m` / `10m` | ollama idle retention and request/compaction deadline |
 | `environment.scope` | `directory` | default private-variable storage: `conversation`, `directory`, or `global`; existing bindings stay in their scopes |
-| `execution.mode` | `manual` | the assistant works through a task and you approve each command; `blocks` keeps approvals but the assistant does not continue on its own and output is shared on request. `/mode` sets it. `dangerous` is chosen with `/mode dangerous` and is never saved |
+| `execution.mode` | `manual` | the assistant works through a task and you approve each command; `blocks` keeps approvals but the assistant does not continue on its own and output is shared on request; `auto` is manual with a separate model call that lets requests inside your task run unasked and sends the rest to you. `/mode` sets it. `dangerous` is chosen with `/mode dangerous` and is never saved |
 | `execution.auto_share` | `false` | share blocks-mode output and scratch snapshots automatically |
 | `execution.max_steps` | `8` | approved model commands per user turn, 1–100 |
 | `execution.max_jobs` | `4` | concurrent tracked jobs, 1–32 |

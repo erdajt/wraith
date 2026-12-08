@@ -9,6 +9,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/erdajt/wraith/internal/contextual"
+	"github.com/erdajt/wraith/internal/judge"
 	"github.com/erdajt/wraith/internal/provider"
 	"github.com/erdajt/wraith/internal/runner"
 	"github.com/erdajt/wraith/internal/session"
@@ -49,6 +50,10 @@ func (a *App) runPendingTool() tea.Cmd {
 		a.pendingTool = nil
 		if a.unasked(request.Name) || a.dangerous {
 			return a.proposeExtension(request.Name, request.Arguments)
+		}
+		if a.mode() == "auto" {
+			// the check reads the arguments as the model wrote them, with private values still as references.
+			return a.startJudge(judge.Action{Tool: request.Name, Arguments: a.Variables.Redact(string(request.Arguments))}, nil, &request)
 		}
 		return a.raise("tool approval", func() tea.Cmd { return a.proposeExtension(request.Name, request.Arguments) })
 	}

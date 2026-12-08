@@ -56,7 +56,7 @@ wraith --provider codex
 - `native` enables function calls for ollama, openai-compatible, anthropic or plugin providers. select a model that supports tools; unsupported endpoints report their error without a silent fallback.
 - `text` uses the existing fenced request protocol. cli providers always use this transport and reject `native`.
 
-both transports use the same approval window. manual and dangerous modes offer command requests and bounded output reads. blocks mode offers command requests only. compaction and structured extraction requests offer no tools. tool schemas count toward the request budget.
+both transports use the same approval window. manual, auto and dangerous modes offer command requests and bounded output reads. the check auto mode makes is a request of its own and offers no tools. blocks mode offers command requests only. compaction and structured extraction requests offer no tools. tool schemas count toward the request budget.
 
 native arguments stay private to the decoder until a completed response passes validation. multiple calls, mixed text/native requests and malformed arguments are rejected. corrective retries are visible and stop after three attempts. network and authentication failures are not retried as protocol corrections.
 

@@ -28,6 +28,10 @@ func (a *App) approvalFrame() []string {
 	if len(request.policyChanges) > 0 {
 		content = append(content, ink(p.Warn, ansi.Truncate("policy changed: "+strings.Join(request.policyChanges, ", ")+" · view full command", inner, "…")))
 	}
+	if request.concern != "" {
+		// why auto mode's check did not let this one run by itself.
+		content = append(content, ink(p.Warn, ansi.Truncate("auto mode asks you: "+clean(request.concern), inner, "…")))
+	}
 	if roomy {
 		content = append(content, "")
 	}

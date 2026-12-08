@@ -224,7 +224,11 @@ func TestSavedAgentModeLoadsAsManual(t *testing.T) {
 	if c.Execution.Protocol() != "blocks" {
 		t.Fatal("blocks mode is not the blocks protocol")
 	}
-	for _, mode := range []string{"agent", "dangerous", "auto", ""} {
+	c.Execution.Mode = "auto"
+	if c.Validate() != nil || c.Execution.Protocol() != "agent" {
+		t.Fatal("auto mode cannot be saved, or does not drive the steps")
+	}
+	for _, mode := range []string{"agent", "dangerous", ""} {
 		c.Execution.Mode = mode
 		if c.Validate() == nil {
 			t.Fatalf("mode %q was accepted as a saved mode", mode)
