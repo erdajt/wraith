@@ -179,7 +179,7 @@ function wraith.tools.unregister(name) end
 ---@field label? string one line of at most 40 characters, shown wherever the conversation needs the user
 ---@field notice? string row written before the prompt in wraith's own voice
 ---@field fork? boolean start from a copy of the calling conversation instead of an empty one
----@field resume? string session id of a conversation the caller started earlier; excludes label, notice and fork
+---@field resume? string a conversation the caller started earlier, by its name (the label it was started with, made unique), its session id, the id of the job it works under, or six or more leading characters of either id; excludes label, notice and fork
 ---@field interrupt? boolean with resume: end what a working conversation is doing and put the prompt in its place
 ---@class Wraith.ConversationsAPI
 wraith.conversations = wraith.conversations or {}

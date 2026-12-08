@@ -27,14 +27,14 @@ func TestAgentRunLeavesDraftAndChatAvailable(t *testing.T) {
 
 		calls++
 		last := body.Messages[len(body.Messages)-1].Content
-		if calls == 1 && (!strings.Contains(last, "approved background command accepted") || !strings.Contains(last, id)) {
+		if calls == 1 && (!strings.Contains(last, "approved background command accepted") || !strings.Contains(last, "id: "+id[:8]+"\n")) {
 			t.Errorf("receipt did not reach the model beside the draft: %s", last)
 		}
 		if calls == 2 && last != "work on something else" {
 			t.Errorf("new prompt lost: %s", last)
 		}
 
-		if calls == 3 && (!strings.Contains(last, "live marker") || !strings.Contains(last, "status: running") || !strings.Contains(last, id)) {
+		if calls == 3 && (!strings.Contains(last, "live marker") || !strings.Contains(last, "status: running") || !strings.Contains(last, id[:8])) {
 			t.Errorf("live output query lost job identity or status: %s", last)
 		}
 

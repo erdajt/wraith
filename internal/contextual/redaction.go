@@ -9,7 +9,24 @@ import (
 	"github.com/erdajt/wraith/internal/modeltool"
 )
 
-var runReference = regexp.MustCompile(`\bid: ([a-f0-9]{24})\b`)
+var runReference = regexp.MustCompile(`\bid: ([a-f0-9]{6,24})\b`)
+
+// tracked reports whether an id names a known job: whole, or by the leading characters the assistant is shown
+// and may write back.
+func tracked(ids map[string]bool, id string) bool {
+	if ids[id] {
+		return true
+	}
+	if len(id) < 6 {
+		return false
+	}
+	for known := range ids {
+		if strings.HasPrefix(known, id) {
+			return true
+		}
+	}
+	return false
+}
 
 // RedactActions redacts content while preserving action syntax and known command ids.
 func RedactActions(content string, redact func(string) string, ids map[string]bool) string {
@@ -21,7 +38,7 @@ func RedactActions(content string, redact func(string) string, ids map[string]bo
 
 	for _, span := range runReference.FindAllStringSubmatchIndex(content, -1) {
 		id := content[span[2]:span[3]]
-		if ids[id] {
+		if tracked(ids, id) {
 			replacements = append(replacements, replacement{span[2], span[3], id})
 		}
 	}
@@ -45,7 +62,7 @@ func RedactActions(content string, redact func(string) string, ids map[string]bo
 				if err := decodeObject(section.text, &request); err != nil {
 					continue
 				}
-				if !ids[request.ID] {
+				if !tracked(ids, request.ID) {
 					request.ID = redact(request.ID)
 				}
 				if request.Tool == "extension" {

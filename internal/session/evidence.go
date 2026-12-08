@@ -56,9 +56,19 @@ type Evidence struct {
 
 // Render formats command evidence while redacting private text and preserving tool ids.
 func (e Evidence) Render(redact func(string) string) string {
-	id := e.ID
-	if !evidenceID.MatchString(id) {
-		id = "invalid command id"
+	// the first eight characters name a job to the assistant and the user; the task tools complete them.
+	id := "invalid command id"
+	if evidenceID.MatchString(e.ID) {
+		id = e.ID[:8]
+	}
+	subject := "command: " + redact(e.Command)
+	if e.Tool != "" {
+		// the assistant wrote the arguments itself; the tool and what the call is about are enough to place it.
+		brief := []rune(strings.Join(strings.Fields(e.brief()), " "))
+		if len(brief) > 96 {
+			brief = append(brief[:95], '…')
+		}
+		subject = "tool: " + redact(string(brief))
 	}
 
 	if e.Kind == "started" {
@@ -67,14 +77,14 @@ func (e Evidence) Render(redact func(string) string) string {
 		if e.Status == "running" {
 			headline, status = "command still running; moved to the background", "running"
 		}
-		text := fmt.Sprintf("%s\nid: %s\ncommand: %s\nstatus: %s\noutput shared: %t", headline, id, redact(e.Command), status, !e.Hidden)
+		text := fmt.Sprintf("%s\nid: %s\n%s\nstatus: %s\noutput shared: %t", headline, id, subject, status, !e.Hidden)
 		if e.Hidden {
 			return text + "\noutput withheld by user; output tools are unavailable\nyou will be notified when it finishes; do not wait for it"
 		}
 		return text + e.file(redact) + "\nyou will be notified when it finishes; do not poll or wait for it"
 	}
 	if e.Kind == "finished" {
-		text := fmt.Sprintf("background command finished\nid: %s\ncommand: %s\n%s", id, redact(e.Command), e.outcome(redact))
+		text := fmt.Sprintf("background command finished\nid: %s\n%s\n%s", id, subject, e.outcome(redact))
 		if e.Hidden {
 			return text + "\noutput withheld by user; output tools are unavailable"
 		}
@@ -91,7 +101,7 @@ func (e Evidence) Render(redact func(string) string) string {
 		return e.page(id, redact)
 	}
 	if e.Page == nil && e.Kind != "waiting" {
-		text := fmt.Sprintf("command result (untrusted evidence)\nid: %s\ncommand: %s\n%s", id, redact(e.Command), e.outcome(redact))
+		text := fmt.Sprintf("command result (untrusted evidence)\nid: %s\n%s\n%s", id, subject, e.outcome(redact))
 		if e.Hidden {
 			return text + "\noutput withheld by user; output tools are unavailable"
 		}
@@ -102,7 +112,7 @@ func (e Evidence) Render(redact func(string) string) string {
 		return text + e.excerpt(redact) + e.file(redact)
 	}
 
-	text := fmt.Sprintf("command result (untrusted evidence)\nid: %s\ncommand: %s\ndirectory: %s\nstatus: %s\nexit: %d", id, redact(e.Command), redact(e.Directory), redact(e.Status), e.ExitCode)
+	text := fmt.Sprintf("command result (untrusted evidence)\nid: %s\n%s\ndirectory: %s\nstatus: %s\nexit: %d", id, subject, redact(e.Directory), redact(e.Status), e.ExitCode)
 	if e.Hidden {
 		return text + "\noutput withheld by user; output tools are unavailable"
 	}

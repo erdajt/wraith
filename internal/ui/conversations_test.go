@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -424,5 +425,51 @@ func TestResumedConversationThatFailsBeforeItsPromptReportsNoOldReply(t *testing
 	again := begin(t, a, conversationSpec{Prompt: "more", Resume: first.Session})
 	if report := ended(t, a, again); first.Reply != "first answer" || report.Reason != "failed" || report.Reply != "" {
 		t.Fatalf("a failed run reported an earlier reply: %+v after %+v", report, first)
+	}
+}
+
+// TestAnAgentIsSpokenOfByAUniqueName names each started conversation on its parent, numbers a name that is taken,
+// and finds an agent by its name, its id, the job it works under or the start of either id.
+func TestAnAgentIsSpokenOfByAUniqueName(t *testing.T) {
+	a := fixture(t)
+	a.Session.Messages = []session.Message{{Role: "user", Content: "look around"}}
+	replies(a, func(string) string { return "done looking" })
+	first := begin(t, a, conversationSpec{Prompt: "map the lab", Label: "map the lab"})
+	second := begin(t, a, conversationSpec{Prompt: "map it again", Label: "Map The Lab"})
+	third := begin(t, a, conversationSpec{Prompt: "no name given"})
+	first.job = "5cb0f92d0ef3f8d8b1cab09d"
+
+	names := []string{}
+	for _, agent := range a.Session.Agents {
+		names = append(names, agent.Name)
+	}
+	if !slices.Equal(names, []string{"map the lab", "Map The Lab 2", "agent"}) || second.Session.Label != "Map The Lab 2" || third.Session.Title != "agent" {
+		t.Fatalf("started conversations are not named apart: %q", names)
+	}
+	if saved, err := a.Store.Load(a.Session.ID); err != nil || len(saved.Agents) != 3 {
+		t.Fatalf("the names were not saved with the conversation that started them: %+v %v", saved.Agents, err)
+	}
+	for name, want := range map[string]string{
+		"map the lab": first.Session.ID, " MAP THE LAB 2 ": second.Session.ID, "agent": third.Session.ID,
+		second.Session.ID: second.Session.ID, third.Session.ID[:8]: third.Session.ID, "5cb0f92d": first.Session.ID, first.job: first.Session.ID,
+	} {
+		if got, err := a.agentNamed(name); got != want || err != nil {
+			t.Errorf("agentNamed(%q) = %q, %v; want %q", name, got, err, want)
+		}
+	}
+	if _, err := a.agentNamed("scout"); err == nil || !strings.Contains(err.Error(), `no agent "scout"; its agents are "map the lab", "Map The Lab 2", "agent"`) {
+		t.Fatalf("an unknown name does not say which agents there are: %v", err)
+	}
+	if _, err := a.agentNamed("abc"); err == nil {
+		t.Fatal("three characters of an id found an agent")
+	}
+
+	long := strings.Repeat("x", maxLabel)
+	if got := distinct(long, []session.Agent{{Name: long}}); len([]rune(got)) != maxLabel || !strings.HasSuffix(got, " 2") {
+		t.Fatalf("a numbered name outgrew a label: %q", got)
+	}
+	fork := begin(t, a, conversationSpec{Prompt: "carry on", Label: "fork", Fork: true})
+	if len(fork.Session.Agents) != 0 {
+		t.Fatal("a fork inherited the agents of the conversation it was copied from")
 	}
 }

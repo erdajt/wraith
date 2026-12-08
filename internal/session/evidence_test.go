@@ -11,7 +11,7 @@ func TestEvidenceRedactsValuesWithoutCorruptingIdentifiers(t *testing.T) {
 	snapshot := variables.NewSnapshot([]variables.Entry{{Name: "TOKEN", Value: "ab"}, {Name: "FIELD", Value: "line"}}, nil)
 	e := Evidence{ID: strings.Repeat("ab", 12), Command: "echo ab", Page: &OutputPage{Lines: []OutputLine{{Number: 1, Text: "ab line"}}}}
 	rendered := e.Render(snapshot.Redact)
-	if !strings.Contains(rendered, e.ID) || !strings.Contains(rendered, "line 1 of 1:\nwraith::TOKEN wraith::FIELD") {
+	if !strings.Contains(rendered, "id: "+e.ID[:8]+"\n") || !strings.Contains(rendered, "line 1 of 1:\nwraith::TOKEN wraith::FIELD") {
 		t.Fatalf("structural corruption: %s", rendered)
 	}
 
@@ -54,7 +54,7 @@ func TestBackgroundCompletionReportsOutcomeWithoutOutput(t *testing.T) {
 	for _, hidden := range []bool{false, true} {
 		e := Evidence{ID: strings.Repeat("ab", 12), Kind: "finished", Command: "make", Directory: "/work", Status: "failed", ExitCode: 2, Error: "exit status 2", Output: "never rendered", Hidden: hidden}
 		text := e.Render(func(s string) string { return s })
-		for _, want := range []string{"background command finished", "id: " + e.ID, "command: make", "status: failed · exit 2", "error: exit status 2"} {
+		for _, want := range []string{"background command finished", "id: " + e.ID[:8] + "\n", "command: make", "status: failed · exit 2", "error: exit status 2"} {
 			if !strings.Contains(text, want) {
 				t.Fatalf("completion lost %q: %s", want, text)
 			}
@@ -173,5 +173,31 @@ func TestTaskReplyIsPlainTextThatSaysWhichLinesItHolds(t *testing.T) {
 				t.Errorf("%s: %q should not appear in:\n%s", name, absent, text)
 			}
 		}
+	}
+}
+
+// TestToolEvidenceNamesTheCallNotItsArguments tells the assistant which tool call a receipt or result belongs to
+// without repeating the arguments it wrote, and names every job by the first eight characters of its id.
+func TestToolEvidenceNamesTheCallNotItsArguments(t *testing.T) {
+	id := "5cb0f92d0ef3f8d8b1cab09d"
+	call := `agent {"description":"create hi file","prompt":"` + strings.Repeat("a long brief. ", 40) + `"}`
+	plain := func(s string) string { return s }
+	for _, e := range []Evidence{
+		{ID: id, Kind: "started", Status: "starting", Tool: "agent", Command: call},
+		{ID: id, Kind: "result", Status: "completed", Tool: "agent", Command: call, Output: "agent \"create hi file\" replied\n"},
+		{ID: id, Kind: "finished", Status: "completed", Tool: "agent", Command: call},
+	} {
+		text := e.Render(plain)
+		if !strings.Contains(text, "\nid: 5cb0f92d\ntool: agent · create hi file\n") || strings.Contains(text, "a long brief") || strings.Contains(text, id) && !strings.Contains(text, id+".log") {
+			t.Errorf("%s evidence repeats the call's arguments or its whole id:\n%s", e.Kind, text)
+		}
+	}
+	command := Evidence{ID: id, Kind: "result", Status: "completed", Command: "cat hi", Output: "hello\n"}.Render(plain)
+	if !strings.Contains(command, "\nid: 5cb0f92d\ncommand: cat hi\n") {
+		t.Fatalf("a command's evidence lost its command line:\n%s", command)
+	}
+	long := Evidence{ID: id, Kind: "result", Status: "completed", Tool: "send_message", Command: `send_message {"message":"` + strings.Repeat("m", 300) + `"}`}.Render(plain)
+	if !strings.Contains(long, "tool: send_message · "+strings.Repeat("m", 80)+"…\n") {
+		t.Fatalf("a long call is not cut to one line:\n%s", long)
 	}
 }

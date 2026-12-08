@@ -1,8 +1,8 @@
 package plugin
 
 import (
-	"encoding/hex"
 	"strings"
+	"unicode"
 
 	lua "github.com/yuin/gopher-lua"
 )
@@ -33,8 +33,9 @@ func (e *engine) installConversations(api *lua.LTable) {
 			L.RaiseError("conversations.run requires a prompt")
 		}
 		if request.Resume != "" {
-			if raw, err := hex.DecodeString(request.Resume); err != nil || len(raw) != 12 || strings.ToLower(request.Resume) != request.Resume {
-				L.RaiseError("conversations.run: invalid session id")
+			// the host resolves it: an agent's name, its conversation id, the id of the job it works under, or the start of an id.
+			if name := strings.TrimSpace(request.Resume); name == "" || len(name) > 64 || strings.ContainsFunc(name, unicode.IsControl) {
+				L.RaiseError("conversations.run: resume names an agent in one printable line of at most 64 bytes")
 			}
 			if request.Fork || request.Label != "" || request.Notice != "" {
 				L.RaiseError("conversations.run: a resumed conversation keeps its label and history")

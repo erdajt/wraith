@@ -93,7 +93,7 @@ func TestNativeRequestRequiresDecisionAndPreservesEvidencePolicy(t *testing.T) {
 			a.Prompt.Set("")
 			a.startChat()
 			drain(t, a)
-			if continuation == "" || !strings.Contains(continuation, record.ID) || !strings.Contains(continuation, command) {
+			if continuation == "" || !strings.Contains(continuation, "id: "+record.ID[:8]+"\n") || !strings.Contains(continuation, command) {
 				t.Fatal("command input and status did not reach the model")
 			}
 			if decision == "run-hidden" {

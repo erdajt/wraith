@@ -11,7 +11,7 @@ func TestConversationRunIsStagedOncePerInvocation(t *testing.T) {
 		`wraith.conversations.run(ctx.invocation.id,{prompt="look around",label="scout",fork=true})`:                     "",
 		`wraith.conversations.run(ctx.invocation.id,{prompt="  "})`:                                                      "requires a prompt",
 		`wraith.conversations.run("0123456789abcdef01234567",{prompt="go"})`:                                             "does not belong",
-		`wraith.conversations.run(ctx.invocation.id,{prompt="go",resume="nope"})`:                                        "invalid session id",
+		`wraith.conversations.run(ctx.invocation.id,{prompt="go",resume="two\nlines"})`:                                  "resume names an agent in one printable line",
 		`wraith.conversations.run(ctx.invocation.id,{prompt="go",resume="0123456789abcdef01234567",fork=true})`:          "keeps its label",
 		`wraith.conversations.run(ctx.invocation.id,{prompt="go",interrupt=true})`:                                       "only a resumed conversation",
 		`wraith.conversations.run(ctx.invocation.id,{prompt="go",model="other"})`:                                        "unknown field",

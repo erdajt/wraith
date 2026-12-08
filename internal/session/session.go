@@ -70,6 +70,15 @@ type Session struct {
 	Parent string `json:"parent,omitempty"`
 	// Label is the short name its owner gave it.
 	Label string `json:"label,omitempty"`
+	// Agents lists the conversations this one started, by the name each is spoken of.
+	Agents []Agent `json:"agents,omitempty"`
+}
+
+// Agent names a conversation another one started. the name is unique among its siblings, so the assistant
+// and the user can speak of an agent without an id.
+type Agent struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
 }
 
 // ID returns a random 24-character hexadecimal identifier.
@@ -103,5 +112,6 @@ func (s Session) Clone() Session {
 	s.Facts = append([]string(nil), s.Facts...)
 	s.Pins = append([]string(nil), s.Pins...)
 	s.Archives = append([]string(nil), s.Archives...)
+	s.Agents = append([]Agent(nil), s.Agents...)
 	return s
 }

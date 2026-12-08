@@ -99,7 +99,7 @@ func TestShippedAgentsForkBriefContinueAndList(t *testing.T) {
 			var job string
 			loop(func() (cmd tea.Cmd) {
 				if step.tool == "send_message" {
-					step.arguments = `{"to":"` + named(forked) + `","message":"and the versions?"}`
+					step.arguments = `{"to":"Check Other Ports","message":"and the versions?"}`
 				}
 				job, cmd = call(t, a, step.tool, step.arguments)
 				return cmd
@@ -127,7 +127,7 @@ func TestShippedAgentsForkBriefContinueAndList(t *testing.T) {
 		})
 	})
 
-	fork, err := a.Store.Load(named(forked))
+	fork, err := a.Store.Load(started(t, a, forked))
 	if err != nil || fork.Parent != a.Session.ID || fork.Label != "check other ports" || len(fork.Messages) != 7 {
 		t.Fatalf("the fork was not saved under its parent with its label: %+v %v", fork, err)
 	}
@@ -137,7 +137,7 @@ func TestShippedAgentsForkBriefContinueAndList(t *testing.T) {
 	if fork.Messages[5].Content != "and the versions?" || !strings.HasSuffix(continued.Output, "openssh 9.6\n") {
 		t.Fatalf("the message did not continue the fork: %q %+v", continued.Output, fork.Messages)
 	}
-	agent, err := a.Store.Load(named(briefed))
+	agent, err := a.Store.Load(started(t, a, briefed))
 	if err != nil || len(agent.Messages) != 3 || !strings.Contains(agent.Messages[0].Content, "you are an agent") || agent.Messages[1].Content != "count the accounts in /etc/passwd" {
 		t.Fatalf("the agent did not start with its brief alone: %+v %v", agent.Messages, err)
 	}

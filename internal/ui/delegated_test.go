@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -183,7 +184,18 @@ func idle(ctx context.Context, a *App, loop func(func() tea.Cmd)) error {
 // named reads the conversation a tool call's output says it started.
 func named(record runner.Record) string {
 	first, _, _ := strings.Cut(record.Output, "\n")
-	return strings.TrimSuffix(strings.TrimPrefix(first, "conversation "), " started")
+	name, _ := strconv.Unquote(strings.TrimSuffix(strings.TrimPrefix(first, "agent "), " started"))
+	return name
+}
+
+// started returns the id of the conversation a tool call's output names, once the workspace has stopped.
+func started(t *testing.T, a *App, record runner.Record) string {
+	t.Helper()
+	id, err := a.agentNamed(named(record))
+	if err != nil {
+		t.Fatalf("the output %q names no conversation this one started: %v", record.Output, err)
+	}
+	return id
 }
 
 // finished waits for a job to end and returns its saved record.
@@ -241,8 +253,9 @@ func TestDelegatedConversationReportsThroughItsToolCallAndResumes(t *testing.T) 
 	if record.Status != "completed" || !strings.HasSuffix(record.Output, "\n\nnothing yet\n") || len(a.background) != 0 {
 		t.Fatalf("the conversation did not report through its tool call: %+v", record)
 	}
-	saved, err := a.Store.Load(id)
-	if err != nil || saved.Parent != a.Session.ID || saved.Title != "look around" {
+	// the assistant resumed it by the name its report gave, with no id.
+	saved, err := a.Store.Load(started(t, a, record))
+	if id != "agent" || err != nil || saved.Parent != a.Session.ID || saved.Title != "agent" || saved.Label != "agent" {
 		t.Fatalf("the conversation was not saved under its parent: %+v %v", saved, err)
 	}
 	if len(saved.Messages) != 4 || saved.Messages[2].Content != "and then?" || !strings.HasSuffix(resumed.Output, "still nothing\n") {
@@ -281,7 +294,7 @@ func TestStoppingTheToolCallEndsItsConversation(t *testing.T) {
 		return err
 	})
 	pump(t, a, "the conversation to end", func() bool { return len(a.background) == 0 })
-	saved, err := a.Store.Load(named(record))
+	saved, err := a.Store.Load(started(t, a, record))
 	if err != nil || saved.Parent != a.Session.ID || record.Status != "cancelled" || strings.Contains(record.Output, "stopped") {
 		t.Fatalf("the stopped call did not leave its conversation named and saved: %+v %v", record, err)
 	}
@@ -399,7 +412,8 @@ func TestPromptForAWorkingConversationJoinsItsQueue(t *testing.T) {
 		for {
 			select {
 			case notice = <-told:
-				if strings.Contains(notice, id+" replied") {
+				// the notice is read from the request body, where its quotes are escaped.
+				if strings.Contains(notice, `agent \"scout\" replied`) {
 					return nil
 				}
 			case <-ctx.Done():
@@ -408,13 +422,13 @@ func TestPromptForAWorkingConversationJoinsItsQueue(t *testing.T) {
 		}
 	})
 	saved, err := a.Store.Load(id)
-	if err != nil || !strings.Contains(queued.Output, "queued for conversation "+id) || !strings.HasSuffix(report.Output, "done\n") {
+	if err != nil || !strings.Contains(queued.Output, `queued for agent "scout"`) || !strings.HasSuffix(report.Output, "done\n") {
 		t.Fatalf("the prompt was not queued for the working conversation: %q %q %v", queued.Output, report.Output, err)
 	}
 	if len(saved.Messages) != 4 || saved.Messages[2].Content != "one more thing" || saved.Label != "scout" {
 		t.Fatalf("the queued prompt was not sent after the reply in flight: %+v", saved.Messages)
 	}
-	if want := "conversation " + id + " started\n┆ prompt: one more thing\nconversation " + id + " replied\n\ndone\n"; report.Output != want {
+	if want := "agent \"scout\" started\n┆ prompt: one more thing\nagent \"scout\" replied\n\ndone\n"; report.Output != want {
 		t.Fatalf("the job's output does not tell the conversation's steps in order: %q", report.Output)
 	}
 	if strings.Contains(notice, "┆") || !strings.Contains(notice, "done") {
@@ -464,7 +478,7 @@ func TestInterruptingPromptReplacesWhatAWorkingConversationIsDoing(t *testing.T)
 		return err
 	})
 	saved, err := a.Store.Load(id)
-	if err != nil || !strings.Contains(answered.Output, "conversation "+id+" was interrupted and given this prompt instead") || !strings.HasSuffix(report.Output, "replied\n\nthe other host is quiet\n") {
+	if err != nil || !strings.Contains(answered.Output, `agent "scout" was interrupted and given this prompt instead`) || !strings.HasSuffix(report.Output, "replied\n\nthe other host is quiet\n") {
 		t.Fatalf("the working conversation was not redirected: %q %q %v", answered.Output, report.Output, err)
 	}
 	last := saved.Messages[len(saved.Messages)-2]
@@ -504,7 +518,7 @@ func TestDelegatedPromptKeepsPrivateValuesAsReferences(t *testing.T) {
 		record, err = finished(ctx, a, job)
 		return err
 	})
-	saved, err := a.Store.Load(named(record))
+	saved, err := a.Store.Load(started(t, a, record))
 	if err != nil || len(saved.Messages) != 2 || !strings.HasPrefix(saved.Messages[0].Content, "log in with ") || strings.Contains(saved.Messages[0].Content, "hunter2-value") {
 		t.Fatalf("the prompt was stored with a private value: %+v %v", saved.Messages, err)
 	}

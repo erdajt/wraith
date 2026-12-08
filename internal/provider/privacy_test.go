@@ -202,7 +202,7 @@ func TestStructuredEvidenceSurvivesProviderRedaction(t *testing.T) {
 	}
 
 	message := prepared.Messages[0]
-	if message.Evidence != nil || !strings.Contains(message.Content, evidence.ID) || !strings.Contains(message.Content, "line 1 of 1:") || strings.Contains(message.Content, "ab line") {
+	if message.Evidence != nil || !strings.Contains(message.Content, "id: "+evidence.ID[:8]+"\n") || !strings.Contains(message.Content, "line 1 of 1:") || strings.Contains(message.Content, "ab line") {
 		t.Fatalf("evidence boundary: %+v", message)
 	}
 	if message.Content != session.Frame(evidence.Render(client.Variables.Redact)) {

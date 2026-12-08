@@ -72,7 +72,7 @@ func TestModelExtensionRequestRequiresApprovalAndReturnsRedactedEvidence(t *test
 	a.Prompt.Set("")
 	a.startChat()
 	drain(t, a)
-	if continuation == "" || !strings.Contains(continuation, id) || !strings.Contains(continuation, "wraith::TARGET") || strings.Contains(continuation, "private.example") || !strings.Contains(continuation, "progress") {
+	if continuation == "" || !strings.Contains(continuation, "id: "+id[:8]+"\ntool: inspect · wraith::TARGET\n") || !strings.Contains(continuation, "wraith::TARGET") || strings.Contains(continuation, "private.example") || !strings.Contains(continuation, "progress") {
 		t.Fatalf("tool evidence lost identity or privacy: %q", continuation)
 	}
 }

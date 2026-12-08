@@ -45,7 +45,7 @@ func TestCompactionRetainsTrustedRunReferencesAcrossRequests(t *testing.T) {
 			t.Fatal("compaction schema corrupted")
 		}
 
-		if strings.Contains(text, "id: "+id) {
+		if strings.Contains(text, "id: "+id[:8]+"\n") {
 			seen[task] = true
 		}
 

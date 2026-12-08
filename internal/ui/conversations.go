@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -30,12 +31,12 @@ type conversationSpec struct {
 
 // conversationReport is what a background conversation came to; Reason is replied, ended, failed or stopped.
 type conversationReport struct {
-	Session, Reply, Reason, Notice string
+	Session, Name, Reply, Reason, Notice string
 }
 
 // text is what the model that delegated the work reads.
 func (r conversationReport) text() string {
-	text := "conversation " + r.Session + " " + r.Reason
+	text := spoken(r.Name, r.Session) + " " + r.Reason
 	if r.Reason != "replied" && r.Notice != "" {
 		text += ": " + r.Notice
 	}
@@ -80,7 +81,7 @@ func (a *App) startConversation(spec conversationSpec, report func(conversationR
 	} else if spec.Fork {
 		s = parent.Session.Clone()
 		s.ID, s.Created, s.Updated = session.ID(), time.Now().UTC(), time.Now().UTC()
-		s.Draft, s.SharedRuns, s.DeliveredRuns, s.Declines = "", nil, nil, 0
+		s.Draft, s.SharedRuns, s.DeliveredRuns, s.Declines, s.Agents = "", nil, nil, 0, nil
 		own := func(m session.Message) bool { return m.Evidence != nil && m.Evidence.ID == spec.Job }
 		if i := slices.IndexFunc(s.Messages, own); spec.Job != "" && i >= 0 {
 			s.Messages = s.Messages[:i]
@@ -91,9 +92,13 @@ func (a *App) startConversation(spec conversationSpec, report func(conversationR
 	}
 	s.Provider, s.Directory = parent.Session.Provider, parent.Session.Directory
 	if spec.Resume == "" {
-		s.Parent, s.Label, s.Title = parent.Session.ID, spec.Label, "untitled"
-		if spec.Label != "" {
-			s.Title = spec.Label
+		// its name is how the assistant and the user speak of it from here on, so no sibling shares it.
+		spec.Label = distinct(spec.Label, parent.Session.Agents)
+		s.Parent, s.Label, s.Title = parent.Session.ID, spec.Label, spec.Label
+		parent.Session.Agents = append(slices.Clip(parent.Session.Agents), session.Agent{ID: s.ID, Name: spec.Label})
+		if err := a.Store.Save(parent.Session); err != nil {
+			parent.Session.Agents = parent.Session.Agents[:len(parent.Session.Agents)-1]
+			return nil, nil, err
 		}
 	}
 	if spec.Notice != "" {
@@ -222,7 +227,7 @@ func (a *App) settle() tea.Cmd {
 // finish removes the current background conversation and hands its report to whoever started it.
 func (a *App) finish(reason, notice string) {
 	c := a.conversation
-	report := conversationReport{Session: a.Session.ID, Reason: reason, Notice: notice}
+	report := conversationReport{Session: a.Session.ID, Name: a.Session.Label, Reason: reason, Notice: notice}
 	if n := len(a.Session.Messages); n > c.began && a.Session.Messages[n-1].Role == "assistant" {
 		report.Reply = a.Session.Messages[n-1].Content
 	}
@@ -316,4 +321,75 @@ func (a *App) narrate() {
 	if len(lines) > 0 {
 		c.progress(strings.Join(lines, "\n"))
 	}
+}
+
+// spoken is how a started conversation is named to the assistant: by its name, and by the start of its id
+// only when it was saved before conversations had names.
+func spoken(name, id string) string {
+	if name != "" {
+		return "agent " + strconv.Quote(name)
+	}
+	return "conversation " + id[:min(len(id), 8)]
+}
+
+// distinct returns a name no sibling has: the one asked for, numbered when it is taken, "agent" when none was given.
+func distinct(name string, siblings []session.Agent) string {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		name = "agent"
+	}
+	taken := func(candidate string) bool {
+		return slices.ContainsFunc(siblings, func(s session.Agent) bool { return strings.EqualFold(s.Name, candidate) })
+	}
+	candidate := name
+	for n := 2; taken(candidate); n++ {
+		suffix := " " + strconv.Itoa(n)
+		base := []rune(name)
+		candidate = string(base[:min(len(base), maxLabel-len(suffix))]) + suffix
+	}
+	return candidate
+}
+
+// agentNamed finds a conversation this one started by the name it was given, by its id or the id of the job it
+// works under, or by the first characters of either id. it returns the conversation's id.
+func (a *App) agentNamed(name string) (string, error) {
+	name = strings.TrimSpace(name)
+	agents := a.shown.Session.Agents
+	for _, agent := range agents {
+		if strings.EqualFold(agent.Name, name) || agent.ID == name {
+			return agent.ID, nil
+		}
+	}
+	matches := map[string]bool{}
+	prefix := len(name) >= 6 && strings.Trim(name, "0123456789abcdef") == ""
+	for _, agent := range agents {
+		if prefix && strings.HasPrefix(agent.ID, name) {
+			matches[agent.ID] = true
+		}
+	}
+	for id, c := range a.background {
+		// a working conversation also answers to its job's id, which is what a receipt names.
+		if c.Session.Parent == a.shown.Session.ID && !c.ended && (c.job == name || prefix && strings.HasPrefix(c.job, name)) {
+			matches[id] = true
+		}
+	}
+	switch {
+	case len(matches) == 1:
+		for id := range matches {
+			return id, nil
+		}
+	case len(matches) > 1:
+		return "", errors.New("several agents of this conversation match " + strconv.Quote(name) + "; use the agent's name")
+	case len(agents) == 0 && len(name) == 24 && prefix:
+		// a conversation saved before agents had names is still reached by its whole id.
+		return name, nil
+	}
+	names := make([]string, len(agents))
+	for i, agent := range agents {
+		names[i] = strconv.Quote(agent.Name)
+	}
+	if len(names) == 0 {
+		return "", errors.New("this conversation has started no agents")
+	}
+	return "", errors.New("this conversation has no agent " + strconv.Quote(name) + "; its agents are " + strings.Join(names, ", "))
 }

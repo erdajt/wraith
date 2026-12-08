@@ -17,6 +17,17 @@ func TestActionRedactionPreservesKeysAndKnownIds(t *testing.T) {
 		t.Fatalf("tool redaction: %s %v", redacted, err)
 	}
 
+	// the assistant is shown the first eight characters of an id and writes those back: they are kept whole too,
+	// in a request and where prose quotes a receipt, while the same characters of no known job are ordinary text.
+	short := "see id: " + id[:8] + "\n```wraith-tool\n{\"tool\":\"task_output\",\"id\":\"" + id[:8] + "\"}\n```"
+	redacted = RedactActions(short, snapshot.Redact, map[string]bool{id: true})
+	if request, err = RequestedTool(redacted); err != nil || request == nil || request.ID != id[:8] || !strings.HasPrefix(redacted, "see id: "+id[:8]+"\n") {
+		t.Fatalf("the start of a known id was not kept whole: %s %v", redacted, err)
+	}
+	if unknown := RedactActions(short, snapshot.Redact, map[string]bool{strings.Repeat("cd", 12): true}); strings.Contains(unknown, id[:8]) {
+		t.Fatalf("characters that name no known job were kept from redaction: %s", unknown)
+	}
+
 	command := "```wraith-run\n{\"command\":\"printf ab\",\"reason\":\"inspect command\"}\n```"
 	requestCommand, err := RequestedCommand(RedactActions(command, snapshot.Redact, nil))
 	if err != nil || requestCommand == nil || requestCommand.Command != "printf wraith::TOKEN" || requestCommand.Reason != "inspect wraith::FIELD" {

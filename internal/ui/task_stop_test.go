@@ -57,7 +57,7 @@ func TestTaskStopEndsARunningCommandAndRepliesWithItsOutcome(t *testing.T) {
 		}
 		finishJobs(t, a)
 
-		if len(*seen) != 1 || !strings.Contains((*seen)[0], "background command finished") || !strings.Contains((*seen)[0], "id: "+id) || !strings.Contains((*seen)[0], "status: cancelled (stopped by the assistant)") {
+		if len(*seen) != 1 || !strings.Contains((*seen)[0], "background command finished") || !strings.Contains((*seen)[0], "id: "+id[:8]+"\n") || !strings.Contains((*seen)[0], "status: cancelled (stopped by the assistant)") {
 			t.Fatalf("hidden=%t: the reply was not the stopped command's own outcome: %v", hidden, *seen)
 		}
 		if a.pendingTool != nil || a.agentReads != 1 || a.agentStopped || len(a.Session.DeliveredRuns) != 1 {

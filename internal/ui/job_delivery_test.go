@@ -159,7 +159,7 @@ func TestCommandEvidenceKeepsTrustedIdAcrossProviderDispatch(t *testing.T) {
 			t.Error(err)
 		}
 		text := body.Messages[len(body.Messages)-1].Content
-		if !strings.Contains(text, r.ID) || strings.Contains(text, "ab line") || !strings.Contains(text, "wraith::TOKEN wraith::FIELD") {
+		if !strings.Contains(text, "id: "+r.ID[:8]+"\n") || strings.Contains(text, "ab line") || !strings.Contains(text, "wraith::TOKEN wraith::FIELD") {
 			t.Errorf("evidence corrupted: %s", text)
 		}
 

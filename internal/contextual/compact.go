@@ -56,7 +56,7 @@ func compactAttempt(ctx context.Context, client Chatter, s session.Session, c co
 
 	facts := append([]string(nil), s.Facts...)
 	for _, id := range candidate.RunReferences {
-		facts = append(facts, "tracked command id: "+id)
+		facts = append(facts, "tracked command id: "+id[:min(len(id), 8)])
 	}
 	if s.Summary != "" {
 		facts = append(facts, "previous working state: "+s.Summary)

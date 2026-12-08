@@ -65,7 +65,7 @@ func TestCommandOutlivingTheWaitMovesToTheBackgroundOnce(t *testing.T) {
 	a.syncJobs()
 	drain(t, a)
 
-	if len(*seen) != 1 || !strings.Contains((*seen)[0], "moved to the background") || !strings.Contains((*seen)[0], "id: "+id) || !strings.Contains((*seen)[0], "status: running") {
+	if len(*seen) != 1 || !strings.Contains((*seen)[0], "moved to the background") || !strings.Contains((*seen)[0], "id: "+id[:8]+"\n") || !strings.Contains((*seen)[0], "status: running") {
 		t.Fatalf("overdue command did not hand the turn one running receipt: %v", *seen)
 	}
 	if len(a.awaited) != 0 {

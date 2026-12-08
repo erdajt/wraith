@@ -36,23 +36,25 @@ func (a *App) runConversation(runtime *plugin.Runtime, invocation string, reques
 		_ = runtime.CommitInvocation(plugin.InvocationEffect{ID: invocation, Kind: kind, Data: data})
 	}
 	redact := a.shown.Variables.Redact
-	for id, c := range a.background {
-		// a working conversation also answers to its job's id, which is all a receipt names.
-		if c.job == request.Resume && !c.ended && c.Session.Parent == a.shown.Session.ID {
-			request.Resume = id
+	if request.Resume != "" {
+		id, err := a.agentNamed(request.Resume)
+		if err != nil {
+			return nil, err
 		}
+		request.Resume = id
 	}
 	if live := a.background[request.Resume]; live != nil {
 		if live.Session.Parent != a.shown.Session.ID {
 			return nil, errors.New("this conversation has no conversation " + request.Resume)
 		}
+		who := spoken(live.Session.Label, live.Session.ID)
 		cmd, err := a.sendConversation(live, redact(request.Prompt), request.Interrupt)
 		switch {
 		case err != nil:
 		case request.Interrupt:
-			write("finish", "conversation "+request.Resume+" was interrupted and given this prompt instead; its own task reports when it is done")
+			write("finish", who+" was interrupted and given this prompt instead; its own task reports when it is done")
 		default:
-			write("finish", "queued for conversation "+request.Resume+", which is still working; its own task reports when it is done")
+			write("finish", "queued for "+who+", which is still working; its own task reports when it is done")
 		}
 		return cmd, err
 	}
@@ -69,7 +71,7 @@ func (a *App) runConversation(runtime *plugin.Runtime, invocation string, reques
 	if err != nil {
 		return nil, err
 	}
-	write("emit", "conversation "+c.Session.ID+" started")
+	write("emit", spoken(c.Session.Label, c.Session.ID)+" started")
 	c.told, c.progress = len(c.Session.Messages), func(lines string) { write("emit", lines) }
 	return cmd, nil
 }
