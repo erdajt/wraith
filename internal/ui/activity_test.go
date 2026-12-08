@@ -135,3 +135,28 @@ func TestAnAgentRunReadsAsOneAnswer(t *testing.T) {
 		t.Fatalf("/blocks lists something that is not a command still to run: %+v", a.popup)
 	}
 }
+
+// TestJobIDInTheAssistantsWordsCarriesTheJobsName writes what a job is called beside the first mention of its
+// id, and leaves ids in code, ids of nothing in this conversation and the user's own words as they are.
+func TestJobIDInTheAssistantsWordsCarriesTheJobsName(t *testing.T) {
+	scan, agent := "3f2a1c9e0123456789abcdef", "77aa00110123456789abcdef"
+	messages := []session.Message{
+		{Role: "user", Content: "what is 3f2a1c9e doing?"},
+		session.Evidence{ID: scan, Kind: "started", Status: "running", Title: "scan *the* lab", Command: "nmap -sV 10.0.0.5"}.Message(),
+		session.Evidence{ID: agent, Kind: "started", Status: "running", Tool: "agent", Command: `agent {"description":"check ports"}`}.Message(),
+		{Role: "assistant", Content: "job 3f2a1c9e still runs, and so does `77aa0011`. i will read 3f2a1c9e again.\n" +
+			"`task_output 3f2a1c9e 10` reads it; deadbeef is not a job.\n```text\nid: 77aa0011\n```\nthe full id is " + scan + "."},
+	}
+	want := "job **scan \\*the\\* lab** `3f2a1c9e` still runs, and so does **agent · check ports** `77aa0011`. i will read 3f2a1c9e again.\n" +
+		"`task_output 3f2a1c9e 10` reads it; deadbeef is not a job.\n```text\nid: 77aa0011\n```\nthe full id is " + scan + "."
+	if got := display(messages, 3); got != want {
+		t.Fatalf("display:\n%s\nwant:\n%s", got, want)
+	}
+	if got := display(messages, 0); got != "what is 3f2a1c9e doing?" {
+		t.Fatalf("the user's words were rewritten: %s", got)
+	}
+	alone := []session.Message{messages[1], {Role: "assistant", Content: "the full id is " + scan + "."}}
+	if got := display(alone, 1); got != "the full id is **scan \\*the\\* lab** `3f2a1c9e`." {
+		t.Fatalf("a full id was not named: %s", got)
+	}
+}
