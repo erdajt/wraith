@@ -47,7 +47,7 @@ func TestStoppedJobRecordsWhoStoppedIt(t *testing.T) {
 
 			switch cause {
 			case "decline":
-				m.CancelTurn("chat", "turn", "decline")
+				m.CancelTurn("chat", "turn", "decline", func(string) bool { return true })
 			case "quit":
 				m.Close()
 			default:

@@ -74,7 +74,7 @@ func TestManagerCancellationIsScopedToOriginatingTurn(t *testing.T) {
 		t.Fatal("active job limit ignored")
 	}
 
-	m.CancelTurn("first", "turn", "decline")
+	m.CancelTurn("first", "turn", "decline", func(string) bool { return true })
 	deadline := time.NewTimer(5 * time.Second)
 	defer deadline.Stop()
 
@@ -169,6 +169,7 @@ func TestTurnCancellationPreservesManualJobs(t *testing.T) {
 		want   bool
 	}{
 		{"owned", Record{Session: "chat", Generation: "turn", AgentRequested: true}, true},
+		{"in the background", Record{ID: "background", Session: "chat", Generation: "turn", AgentRequested: true}, false},
 		{"manual", Record{Session: "chat", Generation: "turn"}, false},
 		{"other session", Record{Session: "other", Generation: "turn", AgentRequested: true}, false},
 		{"other turn", Record{Session: "chat", Generation: "other", AgentRequested: true}, false},
@@ -178,7 +179,7 @@ func TestTurnCancellationPreservesManualJobs(t *testing.T) {
 			cancelled := false
 			m := NewManager(History{}, 1)
 			m.jobs["job"] = &jobState{Job: Job{Record: tc.record}, cancel: func(err error) { cancelled, cause = true, err }}
-			m.CancelTurn("chat", "turn", "decline")
+			m.CancelTurn("chat", "turn", "decline", func(id string) bool { return id != "background" })
 
 			if cancelled != tc.want || tc.want && cause != stopCause("decline") {
 				t.Fatalf("cancelled = %v by %v, want %v", cancelled, cause, tc.want)

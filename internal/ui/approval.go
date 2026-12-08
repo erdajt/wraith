@@ -72,7 +72,8 @@ func (a *App) declineCommand() {
 	a.notice = "command declined"
 }
 
-// stopAgent clears pending actions and stops jobs requested by the current turn; cause names who ended them.
+// stopAgent clears pending actions and stops the commands the current turn still waits on; cause names who ended them.
+// a job already in the background keeps running: it ends when it is stopped by name.
 func (a *App) stopAgent(cause string) {
 	a.cancelOutputRead()
 	if a.policyCancel != nil {
@@ -93,6 +94,24 @@ func (a *App) stopAgent(cause string) {
 	a.agentStopped = true
 	a.pendingAgent = false
 	if a.jobs != nil {
-		a.jobs.CancelTurn(a.Session.ID, a.generation, cause)
+		a.jobs.CancelTurn(a.Session.ID, a.generation, cause, func(id string) bool {
+			_, waited := a.awaited[id]
+			return waited
+		})
+	}
+}
+
+// interrupt ends what the assistant's turn is doing, for the user. with nothing in flight it changes nothing,
+// so a stray cancel does not keep the completion of a job still running from reaching the assistant.
+func (a *App) interrupt() {
+	engaged := a.busy || a.proposal != nil || a.held != nil || a.pendingTool != nil || a.outputRead != nil || a.pendingAgent || a.policyCancel != nil
+	if !engaged && a.jobs != nil {
+		for _, job := range a.jobs.Snapshot() {
+			_, waited := a.awaited[job.Record.ID]
+			engaged = engaged || waited && job.Record.Session == a.Session.ID && job.Record.Finished.IsZero()
+		}
+	}
+	if engaged {
+		a.stopAgent("user")
 	}
 }

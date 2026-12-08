@@ -5,7 +5,9 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/erdajt/wraith/internal/contextual"
 	"github.com/erdajt/wraith/internal/ollama"
 	"github.com/erdajt/wraith/internal/session"
 )
@@ -69,7 +71,9 @@ func TestAgentStopsAtStepBudget(t *testing.T) {
 	}
 }
 
-func TestBackgroundApprovalReturnsReceiptAndDenialStopsItsTurn(t *testing.T) {
+// TestBackgroundApprovalReturnsReceiptAndDenialSparesItsJob stops the turn and the command it waits on at a
+// denial, and leaves a job already in the background running until it is stopped by name.
+func TestBackgroundApprovalReturnsReceiptAndDenialSparesItsJob(t *testing.T) {
 	a := fixture(t)
 	a.generation = session.ID()
 	a.Client.HTTP.Transport = transport(func(r *http.Request) (*http.Response, error) {
@@ -97,19 +101,32 @@ func TestBackgroundApprovalReturnsReceiptAndDenialStopsItsTurn(t *testing.T) {
 	}
 
 	drain(t, a)
+	a.approve(proposal{Command: "sleep 31", Continue: true})
+	a.runApproved()
+	if len(a.awaited) != 1 {
+		t.Fatalf("the turn does not wait on its second command: %v", a.awaited)
+	}
 	a.approve(proposal{Command: "printf declined", Continue: true})
 	a.declineCommand()
-	a.jobs.Close()
-	a.syncJobs()
-
 	if !a.agentStopped || a.busy {
 		t.Fatal("denial resumed the agent")
 	}
-
-	records, err := a.history().List()
-	if err != nil || len(records) != 1 || records[0].Status != "cancelled" || records[0].StopCause != "decline" {
-		t.Fatalf("turn jobs survived denial or lost its cause: %v %v", records, err)
+	deadline := time.Now().Add(5 * time.Second)
+	for stopped := false; !stopped; {
+		for _, job := range a.jobs.Snapshot() {
+			switch r := job.Record; {
+			case r.Command == "sleep 30" && !r.Finished.IsZero():
+				t.Fatalf("a denial stopped a job already in the background: %+v", r)
+			case r.Command == "sleep 31" && r.Status == "cancelled":
+				stopped = r.StopCause == "decline"
+			}
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the command the turn waited on outlived the denial")
+		}
+		time.Sleep(5 * time.Millisecond)
 	}
+	a.jobs.Close()
 }
 
 func TestCancelledStreamCannotOfferExecutionOrResumeTools(t *testing.T) {
@@ -204,5 +221,22 @@ func TestBarePrivateTargetRepairReachesResolvedApproval(t *testing.T) {
 
 	if len(a.jobs.Snapshot()) != 0 {
 		t.Fatal("repair executed before approval")
+	}
+}
+
+// TestCancelWithNothingInFlightLeavesTheTurnAlone keeps a stray cancel from silencing later completions,
+// while a cancel over a pending tool call still ends the turn.
+func TestCancelWithNothingInFlightLeavesTheTurnAlone(t *testing.T) {
+	a := fixture(t)
+	a.generation, a.agentStopped = session.ID(), false
+	a.cancelInput()
+	a.runCommand("/cancel")
+	if a.agentStopped {
+		t.Fatal("a cancel with nothing in flight stopped the turn")
+	}
+	a.pendingTool = &contextual.ToolRequest{Tool: "task_output", ID: session.ID()}
+	a.cancelInput()
+	if !a.agentStopped || a.pendingTool != nil {
+		t.Fatal("a cancel over a pending tool call did not end the turn")
 	}
 }

@@ -157,8 +157,9 @@ func (m *Manager) Stop(id, cause string) bool {
 	return true
 }
 
-// CancelTurn stops the turn's active agent requests on behalf of cause; a delegated task outlives its turn.
-func (m *Manager) CancelTurn(session, generation, cause string) {
+// CancelTurn stops, on behalf of cause, the agent requests a turn is still waiting on.
+// a job the turn no longer waits on runs in the background until it is stopped by name, and a delegated task outlives its turn.
+func (m *Manager) CancelTurn(session, generation, cause string, waited func(id string) bool) {
 	if generation == "" {
 		return
 	}
@@ -167,7 +168,7 @@ func (m *Manager) CancelTurn(session, generation, cause string) {
 	defer m.mu.Unlock()
 
 	for _, job := range m.jobs {
-		if job.Record.AgentRequested && !job.Record.Delegated && job.Record.Session == session && job.Record.Generation == generation && job.cancel != nil {
+		if job.Record.AgentRequested && !job.Record.Delegated && job.Record.Session == session && job.Record.Generation == generation && job.cancel != nil && waited(job.Record.ID) {
 			job.cancel(stopCause(cause))
 		}
 	}

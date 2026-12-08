@@ -70,7 +70,7 @@ func TestExtensionTaskCancellationAndFailureAreRecorded(t *testing.T) {
 				t.Fatal(err)
 			}
 			if mode == "cancelled" {
-				manager.CancelTurn("s", "g", "decline")
+				manager.CancelTurn("s", "g", "decline", func(string) bool { return true })
 			}
 			deadline := time.NewTimer(3 * time.Second)
 			defer deadline.Stop()
@@ -119,7 +119,7 @@ func TestDelegatedTaskOutlivesItsTurnAndHoldsNoCommandSlot(t *testing.T) {
 		t.Fatalf("a delegated task waited for a command slot: %v", err)
 	}
 
-	manager.CancelTurn("s", "g", "user")
+	manager.CancelTurn("s", "g", "user", func(string) bool { return true })
 	for _, job := range manager.Snapshot() {
 		if job.Record.Delegated {
 			manager.Stop(job.Record.ID, "model")
