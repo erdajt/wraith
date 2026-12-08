@@ -57,15 +57,16 @@ the model call a notice owes does not wait for you: it starts once, while you ke
 
 ## agents
 
-the bundled `agents` extension lets the model hand a task to another conversation that works beside the one on screen. it adds two model tools and one command:
+the `agents` package lets the model hand a task to another conversation that works beside the one on screen. it lives in `erdajt/agents.wraith`, ships with wraith and loads through Shroud, as [packages wraith ships](plugins.md#packages-wraith-ships) describes. it adds three model tools and one command:
 
-- `agent` takes a short `description`, a `prompt` and an optional `fork`. a fresh agent starts empty and knows only its prompt. a fork starts from a copy of the calling conversation's saved history up to the call, so its prompt can be a short directive.
-- `send_message` takes the conversation id from an agent's report and a `message`. a resting agent resumes with its conversation intact and reports again; a working agent takes the message with its next step.
-- `/agents` lists the agents the current conversation started. Enter opens the selected one as an ordinary conversation.
+- `agent` takes a short `description` and a `prompt`. the agent starts empty and knows only that prompt, so the model chooses what context it gets.
+- `fork` takes the same two fields. a fork starts from a copy of the calling conversation's saved history up to the call, so its prompt can be a short directive.
+- `send_message` takes the conversation id from a report and a `message`. a resting agent or fork resumes with its conversation intact and reports again; a working one takes the message with its next step.
+- `/agents` lists the agents and forks the current conversation started. Enter opens the selected one as an ordinary conversation.
 
 each call is a background job. the model gets a receipt at once and the agent's report with the completion notice, in the same `<wraith-notification>` frame as any finished job. the report is the agent's final reply; the full conversation is saved and stays out of `/resume`. stop an agent as you stop any job, from `/jobs` or with the model's `task_stop`; its commands stop with it.
 
-an agent uses the workspace's provider, model, private values and approval rules. its approval requests open over whatever you are doing, headed with the agent's description, and `/pending` brings the next one forward. approving the `agent` call does not approve the commands the agent later asks for. an agent cannot start agents, including after you open its conversation, and only the conversation that started an agent can message it. up to 8 run at once.
+an agent uses the workspace's provider, model, private values and approval rules. its approval requests open over whatever you are doing, headed with the agent's description, and `/pending` brings the next one forward. every `agent`, `fork` and `send_message` call asks for approval, and approving one does not approve the commands the agent later asks for. an agent cannot start agents, including after you open its conversation, and only the conversation that started an agent can message it. up to 8 run at once.
 
 extensions build their own on `wraith.conversations.run`, described in [extensions](lua/extensions.md#conversations-beside-the-screen).
 

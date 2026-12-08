@@ -1,12 +1,14 @@
 package ui
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
 	"testing"
 
+	tea "github.com/charmbracelet/bubbletea"
 	"github.com/erdajt/wraith/internal/config"
 	"github.com/erdajt/wraith/internal/plugin"
 )
@@ -23,6 +25,22 @@ func created(t *testing.T, a *App, name string) string {
 	return ""
 }
 
+// reload applies a configuration reload and, once it is accepted, lets the packages wraith ships start as the running program would.
+// it returns the notice the reload itself left.
+func reload(t *testing.T, a *App) string {
+	t.Helper()
+	before := a.plugins
+	_, next := a.Update(a.reloadPlugins()())
+	notice := a.notice
+	if a.plugins == before {
+		return notice
+	}
+	runWorkspace(t, a, next, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+		return settled(ctx, loop, func() bool { return offered(a, "send_message") })
+	})
+	return notice
+}
+
 func TestLuaReloadRetainsEffectiveDataAndCachePaths(t *testing.T) {
 	a := pluginFixture(t, ``)
 	a.demo = true
@@ -35,7 +53,7 @@ wraith.commands.create("paths",function() wraith.notify("effective paths") end)
 	if err := os.WriteFile(filepath.Join(a.Paths.Config, "init.lua"), []byte(source), 0600); err != nil {
 		t.Fatal(err)
 	}
-	a.Update(a.reloadPlugins()())
+	reload(t, a)
 	if created(t, a, "paths"); a.plugins == before {
 		t.Fatalf("reload lost effective paths: %s", a.notice)
 	}
@@ -77,7 +95,7 @@ func TestLuaReloadReplacesRegistrationsAndDropsOldResults(t *testing.T) {
 		t.Fatal(err)
 	}
 	result := queued()
-	a.Update(a.reloadPlugins()())
+	reload(t, a)
 	a.Update(result)
 	stale := slices.ContainsFunc(a.pluginManifest.Commands, func(command plugin.Command) bool { return command.Name == "old" })
 	if a.plugins == old || stale || a.notice == "old result" {

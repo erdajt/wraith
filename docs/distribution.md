@@ -2,15 +2,17 @@
 
 [development](development.md) · [architecture](architecture.md) · [package manager](lua/packages.md)
 
-Shroud's source lives in `erdajt/shroud.wraith`. wraith distributes a full git bundle of a selected commit, its license and a strict [manifest](../internal/distribution/assets/manifest.json). the bundle is a generated release artifact. edit Lua in the package repository, then export a new pin. do not maintain another editable copy inside wraith.
+wraith's default packages live in their own repositories: the manager, Shroud, in `erdajt/shroud.wraith` and the agents extension in `erdajt/agents.wraith`. for each, wraith distributes a full git bundle of a selected commit, its license and an entry in a strict [manifest](../internal/distribution/assets/manifest.json). the bundle is a generated release artifact. edit Lua in the package repository, then export a new pin. do not maintain another editable copy inside wraith.
 
 ## startup
 
-wraith prepares Shroud before evaluating `init.lua`. git is required; network access is not. checkouts live at `~/.local/share/wraith/bootstrap/objects/shroud/COMMIT`, or below your configured data directory. subsequent starts verify and reuse that checkout. startup does not update the selected revision.
+wraith prepares every pinned package before evaluating `init.lua`. git is required; network access is not. checkouts live at `~/.local/share/wraith/bootstrap/objects/NAME/COMMIT`, or below your configured data directory. subsequent starts verify and reuse that checkout. startup does not update the selected revision.
 
 verification checks the manifest, host API interval, artifact size and checksum, self-contained bundle reference, literal git tree, source URL, commit, license and entry module. files must match the selected tree, including executable bits. untracked, ignored or changed files cause an error. bootstrap does not reset or discard modified sources.
 
-installation stages under the destination filesystem, synchronizes files and publishes without replacing another process's checkout. cancellation and interrupted staging cannot publish an incomplete tree. an existing valid pin remains usable without the seed. a bootstrap error is shown through the configuration error path; the application retains its YAML configuration.
+installation stages under the destination filesystem, synchronizes files and publishes without replacing another process's checkout. cancellation and interrupted staging cannot publish an incomplete tree. an existing valid pin remains usable without the seed. a Shroud bootstrap error is shown through the configuration error path; the application retains its YAML configuration. another package that cannot be prepared is left out and named in the startup notice.
+
+Shroud's namespaces bind to its checkout. the other packages are reported to it through `wraith.plugins.official()` and it declares them as local sources ahead of your own, as [packages wraith ships](plugins.md#packages-wraith-ships) describes.
 
 `require("shroud")` and `require("wraith.manager")` resolve to the same module. selected namespaces bind to the verified checkout, including nested imports. this protects source selection from accidental module shadowing. Lua remains trusted user code with filesystem and process access.
 

@@ -17,13 +17,21 @@ resuming a session restores its provider and model unless the corresponding CLI 
 
 `wraith.paths.stdpath("data")` and `stdpath("cache")` follow `--data-dir` and `--cache-dir`, including after `/reload`. without overrides they use the XDG locations.
 
-wraith ships its own extensions as lua modules and sets each one up after `init.lua` has run. the bundled module is `wraith.agents`, described under [agents](execution.md#agents). a module `init.lua` already required is left to it, so configure or disable one there:
+## packages wraith ships
+
+wraith stays a small core. its own extensions are ordinary packages in their own repositories, pinned by each release and loaded through [Shroud](lua/packages.md) like anything you install. the release ships one: `erdajt/agents.wraith`, described under [agents](execution.md#agents).
+
+Shroud declares each shipped package ahead of your own declarations. when `init.lua` does not load the manager, wraith sets it up with the shipped packages alone, so they work with no configuration. configure or disable one by its repository:
 
 ```lua
-require("wraith.agents").setup({ enabled = false })
+require("shroud").setup({
+	{ "erdajt/agents.wraith", enabled = false },
+})
 ```
 
-a bundled module that fails to start is reported in the startup notice and does not stop the rest of the configuration. `wraith.agents` registers nothing when your configuration already uses one of its names.
+shipped packages are verified local checkouts that work offline; Shroud never installs, updates or locks them. they activate once the workspace is ready, so their tools and commands appear a moment after startup, and typing meanwhile does not undo that. a shipped package that cannot be prepared, cannot join your declarations or fails to start is named in a startup notice and the rest of your configuration loads without it. a name your configuration registered first stays yours: `agents` registers nothing when one of its names is taken.
+
+`wraith.plugins.official()`, behind `wraith.capabilities.plugins_official`, lists the shipped packages for a manager: `name`, `source`, `directory` and `module`. wraith sets the manager up only when `init.lua` has not required it; a configuration that requires it must call `setup` itself.
 
 ```lua
 assert(wraith.api_version == 2)

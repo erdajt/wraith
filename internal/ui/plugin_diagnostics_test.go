@@ -35,9 +35,8 @@ wraith.commands.create("print-test", function() print("callback", 42) end)`
 	if err := os.WriteFile(filepath.Join(a.Paths.Config, "init.lua"), []byte(source), 0600); err != nil {
 		t.Fatal(err)
 	}
-	a.Update(a.reloadPlugins()())
-	if !strings.Contains(a.notice, "lua: reloaded") {
-		t.Fatalf("reload diagnostics missing: %q", a.notice)
+	if notice := reload(t, a); !strings.Contains(notice, "lua: reloaded") {
+		t.Fatalf("reload diagnostics missing: %q", notice)
 	}
 
 	a.Update(a.runCommand("print-test")())

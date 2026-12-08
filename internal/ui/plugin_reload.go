@@ -9,7 +9,6 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/erdajt/wraith/internal/config"
 	"github.com/erdajt/wraith/internal/distribution"
-	"github.com/erdajt/wraith/internal/official"
 	"github.com/erdajt/wraith/internal/plugin"
 )
 
@@ -22,6 +21,8 @@ type pluginReloadMsg struct {
 }
 
 // LoadPlugin prepares and validates a candidate without replacing an active runtime.
+// the manager is bound from its pin and set up by default; the other pinned packages are reported to it as shipped,
+// and one that cannot be prepared is left out with a startup notice.
 func LoadPlugin(ctx context.Context, directory string, c config.Config, locations ...config.Paths) (*plugin.Runtime, error) {
 	if len(locations) > 1 {
 		return nil, errors.New("plugin runtime accepts one location override")
@@ -38,18 +39,27 @@ func LoadPlugin(ctx context.Context, directory string, c config.Config, location
 			paths.Cache = locations[0].Cache
 		}
 	}
-	selected, err := distribution.Prepare(ctx, "shroud", filepath.Join(paths.Data, "bootstrap"), 2)
+	manifest, err := distribution.Defaults(2)
 	if err != nil {
 		return nil, err
 	}
-	bundled, err := official.Prepare(filepath.Join(paths.Data, "bootstrap"))
-	if err != nil {
-		return nil, err
+	options := plugin.Options{Paths: paths, Defaults: []string{"wraith.manager"}}
+	for _, entry := range manifest.Packages {
+		selected, err := distribution.Prepare(ctx, entry.Name, filepath.Join(paths.Data, "bootstrap"), 2)
+		if entry.Name == "shroud" {
+			if err != nil {
+				return nil, err
+			}
+			options.Packages = []plugin.PackageRoot{{Directory: selected.Path, Namespaces: []string{"shroud", "wraith.manager"}}}
+			continue
+		}
+		if err != nil {
+			options.Diagnostics = append(options.Diagnostics, "shipped package left out: "+err.Error())
+			continue
+		}
+		shipped := plugin.OfficialPackage{Name: entry.Name, Source: entry.Source, Directory: selected.Path, Module: entry.Module}
+		options.Official = append(options.Official, shipped)
 	}
-	options := plugin.Options{Paths: paths, Defaults: official.Modules, Packages: []plugin.PackageRoot{
-		{Directory: selected.Path, Namespaces: []string{"shroud", "wraith.manager"}},
-		{Directory: bundled, Namespaces: official.Modules},
-	}}
 	r, err := plugin.OpenWithOptions(ctx, directory, c, PluginActions(), options)
 	if err != nil {
 		return nil, err

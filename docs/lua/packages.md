@@ -2,7 +2,7 @@
 
 wraith ships Shroud, a package manager written in lua from a separate repository. it loads local modules, installs pinned git checkouts, resolves dependencies and activates packages on commands, events or keys. it uses the same [public APIs](../plugins.md) available to your plugins.
 
-startup installs the bundled Shroud revision into a verified local checkout before reading your configuration. it requires git and works offline. Shroud then reads your configuration and lock file. missing git plugins install automatically after the host is ready unless `install.missing = false`; updates require an explicit action. see [distribution maintenance](../distribution.md). packages run as trusted code with your user account's permissions; installing a package does not sandbox it.
+startup installs the bundled Shroud revision into a verified local checkout before reading your configuration. it requires git and works offline. the [packages wraith ships](../plugins.md#packages-wraith-ships) are prepared the same way and declared ahead of yours. Shroud then reads your configuration and lock file. missing git plugins install automatically after the host is ready unless `install.missing = false`; updates require an explicit action. see [distribution maintenance](../distribution.md). packages run as trusted code with your user account's permissions; installing a package does not sandbox it.
 
 ## start with a local package
 

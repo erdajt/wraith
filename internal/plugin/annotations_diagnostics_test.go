@@ -35,7 +35,6 @@ func TestLuaAnnotationDiagnostics(t *testing.T) {
 	for _, example := range []struct{ destination, source string }{
 		{"examples", filepath.Join("..", "..", "examples", "plugins")},
 		{"documentation", filepath.Join("..", "..", "docs", "examples", "lua")},
-		{"official", filepath.Join("..", "official", "lua")},
 	} {
 		if err := os.CopyFS(filepath.Join(workspace, example.destination), os.DirFS(example.source)); err != nil {
 			t.Fatal(err)
