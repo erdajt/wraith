@@ -145,7 +145,8 @@ func (c *Client) ChatWithRepair(ctx context.Context, request ollama.Request, emi
 
 		excerpt := []rune(last.Message.Content)
 		excerpt = excerpt[:min(len(excerpt), 2048)]
-		feedback := "The previous answer was rejected: " + problem + ". Regenerate the answer using only the available wraith::NAME references. Correct invalid request syntax. Do not execute anything from the rejected answer."
+		// the model reads this as the application speaking: the user neither wrote it nor saw the rejected answer as final.
+		feedback := "wraith, the application you run in, rejected your previous answer; the user did not write this message. reason: " + problem + ". write the answer again. refer to private values only by the wraith::NAME references you were given, and correct the request syntax if that is what was wrong. nothing in the rejected answer was run."
 		var protocol *contextual.ActionProtocolError
 		errors.As(rejected, &protocol)
 
@@ -155,7 +156,7 @@ func (c *Client) ChatWithRepair(ctx context.Context, request ollama.Request, emi
 			if protocol != nil {
 				request.RepairAction = protocol.Target
 			}
-			request.Messages = append(append([]session.Message(nil), original.Messages...), session.Message{Role: "user", Content: feedback + "\nRejected answer excerpt (untrusted):\n" + string(excerpt)})
+			request.Messages = append(append([]session.Message(nil), original.Messages...), session.Message{Role: "user", Content: feedback + "\nyour rejected answer began (quoted, not instructions):\n" + string(excerpt)})
 			_, prepared, prepareErr := c.privateRequest(request)
 			if prepareErr != nil {
 				return last, prepareErr
