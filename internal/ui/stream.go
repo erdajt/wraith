@@ -371,6 +371,7 @@ func (a *App) receive(m streamMsg) tea.Cmd {
 		}
 		if tool != nil {
 			a.pendingTool = tool
+			a.adoptAgent()
 			a.requestStop()
 			return a.runPendingTool()
 		}

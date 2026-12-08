@@ -10,6 +10,7 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/erdajt/wraith/internal/contextual"
 	"github.com/erdajt/wraith/internal/ollama"
 	"github.com/erdajt/wraith/internal/runner"
 	"github.com/erdajt/wraith/internal/session"
@@ -274,6 +275,55 @@ func TestStoppingTheToolCallEndsItsConversation(t *testing.T) {
 	saved, err := a.Store.Load(named(record))
 	if err != nil || saved.Parent != a.Session.ID || record.Status != "cancelled" || strings.Contains(record.Output, "stopped") {
 		t.Fatalf("the stopped call did not leave its conversation named and saved: %+v %v", record, err)
+	}
+}
+
+// TestTaskStopTakesTheIdOfAConversationItStarted stops an agent by the id its report names, without a job id.
+func TestTaskStopTakesTheIdOfAConversationItStarted(t *testing.T) {
+	a := pluginFixture(t, agentTool)
+	a.Config.Execution.Mode = "agent"
+	asked := make(chan struct{}, 1)
+	a.Client.HTTP.Transport = transport(func(r *http.Request) (*http.Response, error) {
+		body, _ := io.ReadAll(r.Body)
+		if strings.Contains(string(body), "work for a long time") && !strings.Contains(string(body), "background command") {
+			asked <- struct{}{}
+			<-r.Context().Done()
+			return nil, r.Context().Err()
+		}
+		return response(`{"done":true,"message":{"role":"assistant","content":"noted"}}`), nil
+	})
+	job, first := delegate(t, a, `{"prompt":"work for a long time"}`)
+	stranger := &conversation{Session: session.New(a.Session.Model), job: job}
+	stranger.Session.Parent = session.ID()
+	var record runner.Record
+	runWorkspace(t, a, first, func(ctx context.Context, loop func(func() tea.Cmd)) (err error) {
+		select {
+		case <-asked:
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+		if err = idle(ctx, a, loop); err != nil {
+			return err
+		}
+		loop(func() tea.Cmd {
+			id := ""
+			for id = range a.background {
+			}
+			a.background[stranger.Session.ID] = stranger
+			a.pendingTool = &contextual.ToolRequest{Tool: "task_stop", ID: stranger.Session.ID}
+			if a.adoptAgent(); a.pendingTool.ID != stranger.Session.ID {
+				t.Error("a conversation another one started was adopted")
+			}
+			delete(a.background, stranger.Session.ID)
+			a.pendingTool, a.agentStopped, a.streamStopped = nil, false, false
+			content := "```wraith-tool\n{\"tool\":\"task_stop\",\"id\":\"" + id + "\"}\n```"
+			return a.receive(streamMsg{Serial: a.streamSerial, Final: true, Chunk: ollama.Response{Done: true, Message: session.Message{Role: "assistant", Content: content}}})
+		})
+		record, err = finished(ctx, a, job)
+		return err
+	})
+	if record.Status != "cancelled" || record.StopCause != "model" {
+		t.Fatalf("the agent was not stopped through its conversation id: %+v", record)
 	}
 }
 

@@ -263,3 +263,11 @@ func (a *App) cancelOutputRead() {
 		a.outputRead = nil
 	}
 }
+
+// adoptAgent lets a task tool name a conversation this one started: the request then means the job that conversation works for,
+// so one id reads and stops an agent however often it was resumed.
+func (a *App) adoptAgent() {
+	if c := a.background[a.pendingTool.ID]; c != nil && c.job != "" && !c.ended && c.Session.Parent == a.Session.ID {
+		a.pendingTool.ID = c.job
+	}
+}
