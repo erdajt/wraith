@@ -1,20 +1,22 @@
 package ui
 
 import (
+	"slices"
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/erdajt/wraith/internal/contextual"
 	"github.com/erdajt/wraith/internal/editor"
 )
 
 // messageAt returns user-facing content for a saved or currently streaming message.
 func (a *App) messageAt(index int) string {
-	if index >= 0 && index < len(a.Session.Messages) {
-		return contextual.DisplayContent(a.Session.Messages[index].Content)
+	// the same text the conversation draws, so a block's place in one is its place in the other.
+	messages := a.Session.Messages
+	if index == len(messages) && a.busy {
+		messages = append(slices.Clip(messages), a.partial)
 	}
-	if index == len(a.Session.Messages) && a.busy {
-		return contextual.DisplayContent(a.partial.Content)
+	if index >= 0 && index < len(messages) {
+		return display(messages, index)
 	}
 	return ""
 }

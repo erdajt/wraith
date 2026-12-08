@@ -3,16 +3,31 @@ package ui
 import (
 	"github.com/erdajt/wraith/internal/contextual"
 	"github.com/erdajt/wraith/internal/session"
+	"strings"
 )
 
-// continues reports whether an assistant message carries on the answer above it:
-// the notices before it answer a request that answer made, so the two read as one reply.
+// continues reports whether an assistant message belongs to the answer above it: everything the assistant
+// writes between two of the user's messages reads as one answer under one header.
 func continues(messages []session.Message, i int) bool {
+	if messages[i].Role != "assistant" {
+		return false
+	}
 	j := i - 1
 	for j >= 0 && messages[j].Notice() {
 		j--
 	}
-	return j < i-1 && j >= 0 && messages[i].Role == "assistant" && makesRequest(messages[j])
+	return j >= 0 && messages[j].Role == "assistant"
+}
+
+// concludes reports whether an assistant message is the last word of its answer so far. what comes before it
+// is narration on the way there, and reads quieter.
+func concludes(messages []session.Message, i int) bool {
+	for j := i + 1; j < len(messages); j++ {
+		if !messages[j].Notice() {
+			return messages[j].Role != "assistant"
+		}
+	}
+	return true
 }
 
 // makesRequest reports whether an assistant message requests a command or a tool.
@@ -25,17 +40,65 @@ func makesRequest(m session.Message) bool {
 	return tool != nil || command != nil
 }
 
-// answered returns the task tool label to leave out of a message once the next message is that job's notice,
-// whose row says the same with the result.
-func answered(messages []session.Message, i int) string {
-	if i+1 >= len(messages) || messages[i+1].Evidence == nil || messages[i].Role != "assistant" {
+// answered reports whether the request an assistant message makes has its answer below it: a receipt, a result,
+// a page, or a notice saying it did not run. the completion of some other job is not an answer.
+func answered(messages []session.Message, i int) bool {
+	if messages[i].Role != "assistant" {
+		return false
+	}
+	for j := i + 1; j < len(messages) && messages[j].Notice(); j++ {
+		if e := messages[j].Evidence; e == nil || e.Kind != "finished" {
+			return true
+		}
+	}
+	return false
+}
+
+// display returns a message as the conversation shows it. a request that was answered is left out:
+// the row under it names the command or tool with what came of it.
+func display(messages []session.Message, i int) string {
+	content := contextual.DisplayContent(messages[i].Content)
+	if answered(messages, i) {
+		content = contextual.DisplayAnswered(messages[i].Content)
+	}
+	return strings.Trim(strings.TrimRight(content, " \t\n"), "\n")
+}
+
+// reason returns why the assistant asked for the command a notice answers, for the notice directly under the request.
+func reason(messages []session.Message, i int) string {
+	if i == 0 || messages[i].Evidence == nil || messages[i].Evidence.Tool != "" || messages[i-1].Role != "assistant" {
 		return ""
 	}
-	tool, err := contextual.RequestedTool(messages[i].Content)
-	if err != nil || tool == nil || tool.Tool == "extension" || tool.ID != messages[i+1].Evidence.ID {
-		return ""
+	if request, _ := contextual.RequestedCommand(messages[i-1].Content); request != nil {
+		return strings.Join(strings.Fields(request.Reason), " ")
 	}
-	return "[" + tool.Tool + " · command " + tool.ID + "]\n"
+	return ""
+}
+
+// superseded reports whether a receipt's job has since ended in this conversation, so the row of its result
+// stands for both.
+func superseded(messages []session.Message, i int) bool {
+	e := messages[i].Evidence
+	if e == nil || e.Kind != "started" && e.Kind != "waiting" {
+		return false
+	}
+	for _, later := range messages[i+1:] {
+		if l := later.Evidence; l != nil && l.ID == e.ID && (l.Kind == "result" || l.Kind == "finished") {
+			return true
+		}
+	}
+	return false
+}
+
+// turn numbers the header a message is drawn under, counting headers from the first.
+func turn(messages []session.Message, i int) int {
+	n := 0
+	for j := 0; j <= i && j < len(messages); j++ {
+		if !messages[j].Notice() && !continues(messages, j) {
+			n++
+		}
+	}
+	return n
 }
 
 // activityOpen reports whether a notice's folded detail is shown.

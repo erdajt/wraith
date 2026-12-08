@@ -140,7 +140,7 @@ func RequestedTool(content string) (*ToolRequest, error) {
 }
 
 // displayTools replaces internal output requests with readable status labels.
-func displayTools(content string) string {
+func displayTools(content string, answered bool) string {
 	var out strings.Builder
 	position := 0
 
@@ -150,7 +150,9 @@ func displayTools(content string) string {
 		if section.complete {
 			var request ToolRequest
 			if err := decodeObject(section.text, &request); err == nil {
-				if request.Tool == "extension" {
+				if answered {
+					// said again, with the result, by the row below.
+				} else if request.Tool == "extension" {
 					out.WriteString("[tool · " + request.Name + "]\n")
 				} else {
 					out.WriteString("[" + request.Tool + " · command " + request.ID + "]\n")

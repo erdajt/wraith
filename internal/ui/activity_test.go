@@ -18,7 +18,7 @@ func shown(a *App) string {
 }
 
 // TestToolCallsReadAsRowsInsideOneAnswer draws a poll and a waited command as rows under the answer that asked,
-// keeps the answer under one header, and starts a new one for a reply to a later completion.
+// and keeps everything the assistant writes until the user speaks again under one header.
 func TestToolCallsReadAsRowsInsideOneAnswer(t *testing.T) {
 	a := fixture(t)
 	a.focus = "chat"
@@ -38,14 +38,14 @@ func TestToolCallsReadAsRowsInsideOneAnswer(t *testing.T) {
 
 	text := shown(a)
 	for _, want := range []string{
-		"◇ WRAITH  02\nthe scan is running, reading it.\n\n  ⎿ read job 3f2a1c9e · lines 1-2 of 412 · running · +2 lines\n\n  ⎿ ran nmap -sV 10.0.0.5 · cancelled by the assistant · exit -1 · +9 lines\n\n",
-		"\ntwo ports are open.\ninterrupted\n\n  ⎿ job 3f2a1c9e finished · exit 0 · sleep 9\n\n◇ WRAITH  08\nthe other job is done.\n\n  ⎿ request declined by the user\n",
+		"◇ WRAITH  02\nthe scan is running, reading it.\n  ⎿ read job 3f2a1c9e · lines 1-2 of 412 · running · +2 lines\n  ⎿ ran nmap -sV 10.0.0.5 · cancelled by the assistant · exit -1 · +9 lines\n\n",
+		"\ntwo ports are open.\ninterrupted\n  ⎿ job 3f2a1c9e finished · exit 0 · sleep 9\n\nthe other job is done.\n  ⎿ request declined by the user\n",
 	} {
 		if !strings.Contains(text, want) {
 			t.Fatalf("the transcript lacks %q:\n%s", want, text)
 		}
 	}
-	for _, unwanted := range []string{"NOTICE", "[task_", "WRAITH  04", "WRAITH  06", "22/tcp", "    line", "untrusted evidence", "{\"stats\""} {
+	for _, unwanted := range []string{"NOTICE", "[task_", "WRAITH  03", "WRAITH  04", "WRAITH  06", "WRAITH  08", "22/tcp", "    line", "untrusted evidence", "{\"stats\""} {
 		if strings.Contains(text, unwanted) {
 			t.Fatalf("the transcript still shows %q:\n%s", unwanted, text)
 		}
@@ -63,7 +63,7 @@ func TestToolCallsReadAsRowsInsideOneAnswer(t *testing.T) {
 	p := a.Config.Palette()
 	for _, row := range a.transcript(100) {
 		plain := strings.TrimSpace(ansi.Strip(row.Text))
-		if quiet := strings.Contains(row.Text, color(p.Muted, false)); plain == "the scan is running, reading it." && !quiet || plain == "the other job is done." && quiet {
+		if quiet := strings.Contains(row.Text, color(p.Muted, false)); (plain == "the scan is running, reading it." || plain == "two ports are open.") && !quiet || plain == "the other job is done." && quiet {
 			t.Fatalf("narration before a tool call and a conclusion are not told apart: %q", row.Text)
 		}
 	}
@@ -82,5 +82,56 @@ func TestToolCallsReadAsRowsInsideOneAnswer(t *testing.T) {
 	a.stepMessage(-1)
 	if a.selected != 2 {
 		t.Fatalf("moving back stopped at message %d", a.selected+1)
+	}
+}
+
+// TestAnAgentRunReadsAsOneAnswer draws a run that starts an agent, waits for it and checks its work: one header,
+// one row for each call with its outcome, and no request repeated above the row that answers it.
+func TestAnAgentRunReadsAsOneAnswer(t *testing.T) {
+	a := fixture(t)
+	a.focus = "chat"
+	agent, check := "5cb0f92d0ef3f8d8b1cab09d", "d190c41990900f3bd68dfb3c"
+	call := `agent {"description":"create hi file","prompt":"create a file named hi"}`
+	a.Session.Messages = []session.Message{
+		{Role: "user", Content: "have an agent create hi, then check it"},
+		{Role: "assistant", Content: "starting an agent.\n\n```wraith-tool\n{\"tool\":\"extension\",\"name\":\"agent\",\"arguments\":{\"description\":\"create hi file\",\"prompt\":\"create a file named hi\"}}\n```\n"},
+		session.Evidence{ID: agent, Kind: "started", Status: "starting", Tool: "agent", Command: call}.Message(),
+		{Role: "assistant", Content: "waiting for its report."},
+	}
+	if text := shown(a); !strings.Contains(text, "◇ WRAITH  02\nstarting an agent.\n  ⎿ agent · create hi file · running\n\nwaiting for its report.\n") || strings.Contains(text, "[tool") {
+		t.Fatalf("a running agent is not one row under the text that started it:\n%s", text)
+	}
+
+	a.Session.Messages = append(a.Session.Messages,
+		session.Evidence{ID: agent, Kind: "result", Status: "completed", Tool: "agent", Command: call, Output: "created hi\n", Stats: &session.OutputStats{ElapsedMS: 10700}}.Message(),
+		session.Message{Role: "assistant", Content: "checking.\n\n```wraith-run\n{\"command\":\"cat hi\",\"reason\":\"verify the file\"}\n```\n"},
+		session.Evidence{ID: check, Kind: "result", Status: "completed", Command: "cat hi", Output: "hello\n", Stats: &session.OutputStats{ElapsedMS: 6}}.Message(),
+		session.Message{Role: "assistant", Content: "it holds:\n\n```\nhello\n```"},
+		session.Message{Role: "user", Content: "thanks"},
+		session.Message{Role: "assistant", Content: "to see it again:\n\n```sh\ncat hi\n```\n\n```wraith-run\n{\"command\":\"rm hi\",\"reason\":\"tidy up\"}\n```\n"},
+	)
+	text := shown(a)
+	want := "◇ WRAITH  02\nstarting an agent.\n\nwaiting for its report.\n  ⎿ agent · create hi file · done · 10.7s · +1 line\n\nchecking.\n  ⎿ ran cat hi · exit 0 · +1 line\n\nit holds:\n\n╭─\n│ hello\n╰"
+	if !strings.Contains(text, want) || !strings.Contains(text, "◇ YOU  03\nthanks\n\n◇ WRAITH  04\nto see it again:") {
+		t.Fatalf("the run does not read as one answer:\n%s", text)
+	}
+	for _, unwanted := range []string{"running", "[tool", "reason: verify the file", "│ cat hi\n╰────────────────────────────────────────\n\nreason: verify", "WRAITH  05", "0s"} {
+		if strings.Contains(text, unwanted) {
+			t.Fatalf("the transcript still shows %q:\n%s", unwanted, text)
+		}
+	}
+	// the request that has no answer yet is still shown, with its reason, as a block.
+	if !strings.Contains(text, "block 2 · /blocks\n│ rm hi") || !strings.Contains(text, "reason: tidy up") {
+		t.Fatalf("a request waiting for an answer is not shown:\n%s", text)
+	}
+
+	// an opened row says why the command was asked for; the block list holds only what can still be run.
+	a.toggleThinking(6)
+	if text = shown(a); !strings.Contains(text, "  ⎿ ran cat hi · exit 0\n    hello\n    reason: verify the file\n    id: "+check) {
+		t.Fatalf("the opened row lost the reason the request gave:\n%s", text)
+	}
+	a.runCommand("/blocks")
+	if a.popup == nil || len(a.popup.Items) != 2 || !strings.Contains(a.popup.Items[0].Label, "1 · sh · cat hi") || a.popup.Items[0].Detail != "answer 4" || !strings.Contains(a.popup.Items[1].Label, "2 · sh · rm hi") {
+		t.Fatalf("/blocks lists something that is not a command still to run: %+v", a.popup)
 	}
 }

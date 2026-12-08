@@ -7,7 +7,6 @@ import (
 	"unicode"
 
 	"github.com/charmbracelet/x/ansi"
-	"github.com/erdajt/wraith/internal/contextual"
 	"github.com/erdajt/wraith/internal/markdown"
 	"github.com/erdajt/wraith/internal/session"
 	"github.com/mattn/go-runewidth"
@@ -70,10 +69,21 @@ func (a *App) windowTranscript(view *conversationView, w int, focused bool) []re
 		messages = append(messages, a.partial)
 	}
 
-	block := 0
+	// rows sit directly under the text that led to them, and a blank line opens whatever text comes next.
+	block, turns, before, last := 0, 0, "", -1
+	gap := func() {
+		section, sourceLine, sourceCell = "gap", 0, 0
+		add("", last)
+	}
 	for i, m := range messages {
 		if m.Notice() {
+			if superseded(messages, i) {
+				continue
+			}
 			activity := m.Activity()
+			if why := reason(messages, i); why != "" {
+				activity.Facts = append([]string{"reason: " + why}, activity.Facts...)
+			}
 			glyph := ink(p.Second, "⎿ ")
 			if focused && view.selected == i {
 				glyph = bold(p.Accent, "⎿ ")
@@ -99,8 +109,7 @@ func (a *App) windowTranscript(view *conversationView, w int, focused bool) []re
 				sourceLine = n
 				add("    "+a.expandStyled(ink(p.Muted, clean(line))), i)
 			}
-			section, sourceLine, sourceCell = "gap", 0, 0
-			add("", i)
+			before, last = "row", i
 			continue
 		}
 
@@ -127,10 +136,20 @@ func (a *App) windowTranscript(view *conversationView, w int, focused bool) []re
 			meta += " · interrupted"
 		}
 		continued := continues(messages, i)
+		content := display(messages, i)
+		if continued && content == "" && m.Thinking == "" {
+			// a step that only made a request: the row under it says what was asked and what came of it.
+			continue
+		}
+		if before != "" {
+			gap()
+		}
+		before, last = "text", i
 		first := len(out)
 		section, sourceLine, sourceCell = "header", 0, 0
 		if !continued {
-			add(bold(c, marker+" "+label)+ink(p.Muted, fmt.Sprintf("  %02d%s", i+1, meta)), i)
+			turns++
+			add(bold(c, marker+" "+label)+ink(p.Muted, fmt.Sprintf("  %02d%s", turns, meta)), i)
 		}
 
 		if m.Thinking != "" {
@@ -155,17 +174,13 @@ func (a *App) windowTranscript(view *conversationView, w int, focused bool) []re
 			}
 		}
 
-		content := contextual.DisplayContent(m.Content)
-		if request := answered(messages, i); request != "" {
-			content = strings.TrimSpace(strings.Replace(content, request, "", 1))
-		}
 		var lines []markdown.Row
 		tone := p
-		if makesRequest(m) {
-			// what an answer says on its way to a tool call is narration: it reads quieter than a conclusion.
+		if makesRequest(m) || !concludes(messages, i) {
+			// what an answer says on its way to its last word is narration: it reads quieter than the conclusion.
 			tone.FG = p.Muted
 		}
-		if !continued || content != "" {
+		if content != "" {
 			if m.Role == "assistant" {
 				lines, block = markdown.Render(clean(content), w, tone, block, a.expandStyled)
 			} else {
@@ -190,11 +205,9 @@ func (a *App) windowTranscript(view *conversationView, w int, focused bool) []re
 			section, sourceLine, sourceCell = "meta", 0, 0
 			add(ink(p.Muted, strings.TrimPrefix(meta, " · ")), i)
 		}
-		if len(out) == first {
-			continue
-		}
-		section, sourceLine, sourceCell = "gap", 0, 0
-		add("", i)
+	}
+	if before != "" {
+		gap()
 	}
 	// queued prompts are shown below the live reply; they are not messages yet, so nothing can select or edit them.
 	// every row gets its own source line, so a cursor resting on one stays there when the view is rebuilt.

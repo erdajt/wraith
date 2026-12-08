@@ -51,8 +51,13 @@ func (m Message) Activity() Activity {
 		job = "job " + e.ID[:8]
 	}
 	command := strings.Join(strings.Fields(e.brief()), " ")
-	if cut := []rune(command); len(cut) > 72 {
-		command = string(cut[:71]) + "…"
+	// a tool call is named by a label or the start of a message, which is shorter than a command worth reading.
+	limit := 72
+	if e.Tool != "" {
+		limit = 48
+	}
+	if cut := []rune(command); len(cut) > limit {
+		command = string(cut[:limit-1]) + "…"
 	}
 	facts := []string{"id: " + e.ID}
 	if e.Directory != "" {
@@ -64,6 +69,10 @@ func (m Message) Activity() Activity {
 
 	switch e.Kind {
 	case "started":
+		if e.Tool != "" {
+			// a tool call is named by what it does; its job id is among the facts.
+			return Activity{Headline: e.note(command + " · running"), Facts: facts}
+		}
 		headline := "started " + job
 		if e.Status == "running" {
 			headline = job + " moved to the background"
@@ -82,8 +91,17 @@ func (m Message) Activity() Activity {
 	}
 
 	headline := "ran " + command + " · " + e.ending()
-	if e.Stats != nil && e.Stats.ElapsedMS > 0 {
-		headline += " · " + (time.Duration(e.Stats.ElapsedMS) * time.Millisecond).Round(100*time.Millisecond).String()
+	if e.Tool != "" {
+		headline = command + " · " + e.ending()
+		if e.Status == "completed" && e.ExitCode == 0 {
+			headline = command + " · done"
+		}
+	}
+	// a time too short to read as anything but zero says nothing.
+	if e.Stats != nil {
+		if took := (time.Duration(e.Stats.ElapsedMS) * time.Millisecond).Round(100 * time.Millisecond); took > 0 {
+			headline += " · " + took.String()
+		}
 	}
 	activity := Activity{Headline: e.note(headline), Facts: facts}
 	if output := strings.TrimRight(e.Output, "\n"); output != "" && !e.Hidden {

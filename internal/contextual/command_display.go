@@ -104,14 +104,22 @@ func commandSections(content, marker string) []commandSection {
 }
 
 // DisplayContent replaces internal action syntax with readable commands, reasons and output labels.
-func DisplayContent(content string) string {
+func DisplayContent(content string) string { return display(content, false) }
+
+// DisplayAnswered is DisplayContent for a reply whose request has been answered: the request is left out,
+// because the notice that follows it names the command or tool with its outcome.
+func DisplayAnswered(content string) string { return display(content, true) }
+
+func display(content string, answered bool) string {
 	var out strings.Builder
 	position := 0
 
 	for _, section := range commandSections(content, "wraith-run") {
 		out.WriteString(content[position:section.start])
 		request, err := decodeRequest(section.text)
-		if section.complete && err == nil {
+		if section.complete && err == nil && answered {
+			// said again, with the result, by the row below.
+		} else if section.complete && err == nil {
 			fence := "```"
 			for strings.Contains(request.Command, fence) {
 				fence += "`"
@@ -126,5 +134,5 @@ func DisplayContent(content string) string {
 	}
 
 	out.WriteString(content[position:])
-	return displayTools(out.String())
+	return displayTools(out.String(), answered)
 }

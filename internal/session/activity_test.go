@@ -18,9 +18,12 @@ func TestActivityKeepsWhatMattersOnTheFoldedRow(t *testing.T) {
 		"read job 3f2a1c9e · lines 5-5 of 9 · capture truncated": {ID: id, Kind: "output", Status: "completed", Page: &OutputPage{Lines: []OutputLine{{Number: 5, Text: "x"}}, Stats: OutputStats{RetainedLines: 9}, Truncated: true}},
 		"read job 3f2a1c9e · no lines":                           {ID: id, Kind: "output", Status: "completed", Page: &OutputPage{}},
 		"ran " + strings.Repeat("a", 71) + "… · exit 0":          {ID: id, Kind: "result", Status: "completed", Command: strings.Repeat("a", 90)},
-		"started job 3f2a1c9e · agent · map the lab":             {ID: id, Kind: "started", Status: "starting", Tool: "agent", Command: `agent {"prompt":"scan 10.0.0.0/24 and list hosts","description":"map the lab"}`},
-		"ran send_message · stop and report · exit 0":            {ID: id, Kind: "result", Status: "completed", Tool: "send_message", Command: `send_message {"interrupt":true,"message":"stop and report","to":"` + id + `"}`},
-		"ran inspect · exit 0":                                   {ID: id, Kind: "result", Status: "completed", Tool: "inspect", Command: `inspect {"depth":2}`},
+		"agent · map the lab · running":                          {ID: id, Kind: "started", Status: "starting", Tool: "agent", Command: `agent {"prompt":"scan 10.0.0.0/24 and list hosts","description":"map the lab"}`},
+		"send_message · stop and report · done":                  {ID: id, Kind: "result", Status: "completed", Tool: "send_message", Command: `send_message {"interrupt":true,"message":"stop and report","to":"` + id + `"}`},
+		"inspect · done · 2.3s":                                  {ID: id, Kind: "result", Status: "completed", Tool: "inspect", Command: `inspect {"depth":2}`, Stats: &OutputStats{ElapsedMS: 2300}},
+		"inspect · failed · exit 1":                              {ID: id, Kind: "result", Status: "failed", ExitCode: 1, Tool: "inspect", Command: `inspect {"depth":2}`},
+		"agent · " + strings.Repeat("b", 39) + "… · done":        {ID: id, Kind: "result", Status: "completed", Tool: "agent", Command: `agent {"description":"` + strings.Repeat("b", 60) + `"}`},
+		"ran true · exit 0":                                      {ID: id, Kind: "result", Status: "completed", Command: "true", Stats: &OutputStats{ElapsedMS: 6}},
 		"ran echo {\"a\":1} · exit 0":                            {ID: id, Kind: "result", Status: "completed", Command: `echo {"a":1}`},
 	} {
 		if got := evidence.Message().Activity().Headline; got != want {

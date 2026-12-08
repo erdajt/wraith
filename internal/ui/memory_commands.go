@@ -66,7 +66,7 @@ func (a *App) memoryCommand(name, arg string) tea.Cmd {
 					continue
 				}
 				first, _, _ := strings.Cut(strings.TrimSpace(b.Text), "\n")
-				items = append(items, item{fmt.Sprintf("%d · %s · %s", len(items)+1, b.Language, first), fmt.Sprintf("%d:%d", mi, bi), fmt.Sprintf("message %d", mi+1)})
+				items = append(items, item{fmt.Sprintf("%d · %s · %s", len(items)+1, b.Language, first), fmt.Sprintf("%d:%d", mi, bi), fmt.Sprintf("answer %d", turn(a.Session.Messages, mi))})
 			}
 		}
 		a.popup = &menu{Kind: "blocks", Title: "suggested commands", Hints: "enter chooses edit or run", Items: items}
