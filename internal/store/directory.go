@@ -27,13 +27,13 @@ func SameDirectory(left, right string) bool {
 	return left != "" && right != "" && canonicalDirectory(left) == canonicalDirectory(right)
 }
 
-// ListDirectory filters readable sessions by canonical directory while preserving listing errors.
+// ListDirectory lists the directory's own sessions, without those another session started, and preserves listing errors.
 func (s Store) ListDirectory(directory string) ([]session.Session, error) {
 	all, err := s.List()
 
 	var found []session.Session
 	for _, chat := range all {
-		if SameDirectory(chat.Directory, directory) {
+		if chat.Parent == "" && SameDirectory(chat.Directory, directory) {
 			found = append(found, chat)
 		}
 	}

@@ -202,7 +202,7 @@ func (input workspaceQueryInput) list(ctx context.Context, directory string) (an
 	page, err := input.scans.page(ctx, input.runtime, query, root, filter, budget, func(id string) (any, error) {
 		if query.Kind == "sessions.list" {
 			value, err := input.store.LoadBounded(ctx, id, 16<<20)
-			if err != nil || !store.SameDirectory(value.Directory, directory) {
+			if err != nil || value.Parent != query.Options.Session || !store.SameDirectory(value.Directory, directory) {
 				return nil, err
 			}
 			return workspaceSessionMetadata(value), nil
@@ -225,7 +225,7 @@ func (input workspaceQueryInput) list(ctx context.Context, directory string) (an
 	})
 	active := []any{}
 	if query.Options.Cursor == "" {
-		if query.Kind == "sessions.list" && store.SameDirectory(input.session.Directory, directory) {
+		if query.Kind == "sessions.list" && query.Options.Session == "" && store.SameDirectory(input.session.Directory, directory) {
 			active = append(active, workspaceSessionMetadata(input.session))
 		}
 		if query.Kind == "jobs.list" {

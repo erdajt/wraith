@@ -31,7 +31,7 @@ type WorkspaceOptions struct {
 }
 
 var workspaceFields = map[string]string{
-	"sessions.list":     "cursor limit directory",
+	"sessions.list":     "session cursor limit directory",
 	"sessions.get":      "id directory",
 	"sessions.messages": "id revision from limit",
 	"sessions.message":  "id revision index field from limit",

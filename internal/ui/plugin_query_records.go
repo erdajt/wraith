@@ -30,7 +30,7 @@ func workspaceSessionMetadata(value session.Session) map[string]any {
 		"id": value.ID, "title": value.Title, "directory": value.Directory,
 		"model": value.Model, "provider": value.Provider, "created": value.Created,
 		"updated": value.Updated, "message_count": len(value.Messages), "draft_bytes": len(value.Draft),
-		"revision": workspaceSessionRevision(value),
+		"revision": workspaceSessionRevision(value), "parent": value.Parent, "label": value.Label,
 	}
 }
 

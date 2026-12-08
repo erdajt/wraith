@@ -32,6 +32,8 @@ wraith = wraith or {}
 ---@field message_count integer
 ---@field draft_bytes integer
 ---@field revision string transcript revision
+---@field parent string session that started this one; empty for the user's own
+---@field label string short name given by whoever started it
 ---@class Wraith.StoredMessageInfo
 ---@field index integer zero-based
 ---@field id string
@@ -61,7 +63,7 @@ wraith = wraith or {}
 
 ---@class Wraith.SessionsAPI
 wraith.sessions = wraith.sessions or {}
----@param options {directory?: string, cursor?: string, limit?: integer}
+---@param options {session?: string, directory?: string, cursor?: string, limit?: integer}
 ---@param callback fun(ctx: Wraith.Context<Wraith.QueryResult<Wraith.CatalogResult<Wraith.SessionMetadata>>>)
 ---@return string query_id
 function wraith.sessions.list(options, callback) end

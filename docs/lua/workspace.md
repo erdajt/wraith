@@ -24,7 +24,7 @@ all methods take an options table and callback, then return an opaque query ID. 
 
 | method | options | result |
 | --- | --- | --- |
-| `sessions.list` | `directory`, `cursor`, `limit` | paged session metadata and current session |
+| `sessions.list` | `session`, `directory`, `cursor`, `limit` | paged session metadata and current session |
 | `sessions.get` | `id`, `directory` | one session's metadata |
 | `sessions.messages` | `id`, `revision`, `from`, `limit` | message summaries |
 | `sessions.message` | `id`, `revision`, `index`, `field`, `from`, `limit` | one message text window |
@@ -48,7 +48,7 @@ error codes include `cancelled`, `deadline`, `not_found`, `wrong_directory`, `st
 
 ## catalog pages
 
-`sessions.list` defaults to the current directory. `jobs.list` defaults to the current session, including its commands executed in other directories. explicit `session` and `directory` filters are mutually exclusive. an explicit directory selects commands by their execution directory. comparisons resolve directory aliases when possible.
+`sessions.list` defaults to the current directory and leaves out conversations that another conversation started; pass `session` to list the ones that session started instead. `jobs.list` defaults to the current session, including its commands executed in other directories. explicit `session` and `directory` filters are mutually exclusive. an explicit directory selects commands by their execution directory. comparisons resolve directory aliases when possible.
 
 ```lua
 {

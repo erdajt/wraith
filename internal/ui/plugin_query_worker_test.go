@@ -145,3 +145,38 @@ func TestWorkspaceOversizedProjectionDoesNotEscapeSourceSlot(t *testing.T) {
 		t.Fatalf("oversized projection escaped source slot: %T, %v", result, err)
 	}
 }
+
+// TestStartedSessionsAreListedOnlyUnderTheirParent keeps conversations started by another out of the default catalog.
+func TestStartedSessionsAreListedOnlyUnderTheirParent(t *testing.T) {
+	root, directory := t.TempDir(), t.TempDir()
+	saved := store.Store{Root: root}
+	own := session.Session{Version: 1, ID: "0123456789abcdef01234567", Directory: directory}
+	started := session.Session{Version: 1, ID: "1123456789abcdef01234567", Directory: directory, Parent: own.ID, Label: "scout"}
+	for _, s := range []session.Session{own, started} {
+		if err := saved.Save(s); err != nil {
+			t.Fatal(err)
+		}
+	}
+	input := workspaceQueryInput{store: saved, session: own, directory: directory, scans: &workspaceScanStore{}}
+	t.Cleanup(func() { input.scans.reconcile(nil, true) })
+	listed := func(parent string) []any {
+		input.query = plugin.WorkspaceQuery{Kind: "sessions.list", Options: plugin.WorkspaceOptions{Session: parent}}
+		result, err := input.run(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return append(result.(map[string]any)["active"].([]any), result.(map[string]any)["page"].(workspaceScanPage).Items...)
+	}
+	for _, item := range listed("") {
+		if item.(map[string]any)["id"] == started.ID {
+			t.Fatal("a started conversation appeared among the user's own")
+		}
+	}
+	under := listed(own.ID)
+	if len(under) != 1 || under[0].(map[string]any)["id"] != started.ID || under[0].(map[string]any)["label"] != "scout" {
+		t.Fatalf("the parent's started conversations were not listed: %#v", under)
+	}
+	if list, err := saved.ListDirectory(directory); err != nil || len(list) != 1 || list[0].ID != own.ID {
+		t.Fatalf("a started conversation appeared among the saved chats: %v %v", list, err)
+	}
+}
