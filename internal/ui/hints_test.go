@@ -32,7 +32,7 @@ func TestKeyHintsUseActionColorsWithoutChangingText(t *testing.T) {
 }
 
 func TestActionHintColorsReachRenderedViews(t *testing.T) {
-	for _, name := range []string{"footer", "busy", "reader", "approval", "completion", "terminal", "small"} {
+	for _, name := range []string{"footer", "busy", "reader", "approval", "terminal", "small"} {
 		t.Run(name, func(t *testing.T) {
 			a := fixture(t)
 			a.width, a.height = 120, 40
@@ -56,10 +56,6 @@ func TestActionHintColorsReachRenderedViews(t *testing.T) {
 				a.approve(proposal{Command: "printf test"})
 				view = strings.Join(a.menuFrame(), "\n")
 				want["esc rejects"] = p.HintCancel
-			case "completion":
-				a.Prompt.Set("/sett")
-				view = strings.Join(a.completionFrame(), "\n")
-				want["esc close"] = p.HintQuit
 			case "terminal":
 				a.panes[0] = &pane{Screen: terminal.NewScreen(118, 20, 0), Reader: newReader("shell output")}
 				view = strings.Join(a.terminalFrame(0, 120, 24), "\n")

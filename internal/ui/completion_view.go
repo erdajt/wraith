@@ -2,11 +2,12 @@ package ui
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/charmbracelet/x/ansi"
 )
 
-// completionFrame renders a bounded command list around the current selection.
+// completionFrame renders the few commands around the current selection as a strip above the command line.
 func (a *App) completionFrame() []string {
 	choices, index, visible := a.completions()
 	if !visible {
@@ -14,27 +15,30 @@ func (a *App) completionFrame() []string {
 	}
 	_, prefix, _ := a.commandDraft()
 	p := a.Config.Palette()
-	w := min(a.mainWidth()-4, 90)
-	count := max(1, min(6, a.bodyHeight()-4))
-	start := max(0, min(index-count/2, len(choices)-count))
-	title := "commands"
-	if len(choices) > 0 {
-		title += fmt.Sprintf(" · %d/%d", index+1, len(choices))
-	}
-	content := []string{bold(p.Accent, title)}
+	w := min(a.mainWidth()-4, 72)
 	if len(choices) == 0 {
-		content = append(content, ink(p.Muted, "no matching commands"))
+		return []string{base(p, ink(p.Muted, "  no matching commands"), w)}
 	}
-	for i := start; i < len(choices) && i < start+count; i++ {
-		choice := choices[i]
-		label := prefix + choice.Name + "  ·  " + choice.Description
-		label = ansi.Truncate(label, w-6, "…")
-		if i == index {
-			content = append(content, bold(p.Accent, "› "+label))
-		} else {
-			content = append(content, ink(p.FG, "  "+label))
+
+	count := max(1, min(5, a.bodyHeight()-4))
+	start := max(0, min(index-count/2, len(choices)-count))
+	shown := choices[start:min(len(choices), start+count)]
+	names := 0
+	for _, choice := range shown {
+		names = max(names, ansi.StringWidth(prefix+choice.Name))
+	}
+	rows := make([]string, len(shown))
+	for i, choice := range shown {
+		name := prefix + choice.Name
+		detail := strings.Repeat(" ", names-ansi.StringWidth(name)+2) + ansi.Truncate(choice.Description, max(0, w-names-12), "…")
+		if start+i != index {
+			rows[i] = base(p, ink(p.FG, "  "+name)+ink(p.Muted, detail), w)
+			continue
 		}
+		if len(choices) > len(shown) {
+			detail += fmt.Sprintf("  %d/%d", index+1, len(choices))
+		}
+		rows[i] = base(p, bold(p.Accent, "› "+name)+ink(p.Muted, detail), w)
 	}
-	content = append(content, keyHints("↑/↓ move · enter choose · esc close", p))
-	return frame(content, w, p, false, "", "")
+	return rows
 }

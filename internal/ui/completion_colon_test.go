@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/x/ansi"
 )
 
 // colonLine opens the command line from normal mode and types text on it.
@@ -95,5 +96,21 @@ func TestColonLineKeepsExactAndEmptyInput(t *testing.T) {
 	a.key(tea.KeyMsg{Type: tea.KeyEsc})
 	if _, _, visible := a.completions(); visible || a.commandMode {
 		t.Fatal("suggestions outlived the colon line")
+	}
+}
+
+// TestCommandSuggestionsAreAStripAboveThePrompt keeps the list to five borderless rows around the selection.
+func TestCommandSuggestionsAreAStripAboveThePrompt(t *testing.T) {
+	a := fixture(t)
+	a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
+	a.Prompt.Set("/")
+	rows := a.completionFrame()
+	text := ansi.Strip(strings.Join(rows, "\n"))
+	if len(rows) != 5 || strings.ContainsAny(text, "╭│╰") || !strings.Contains(text, "› /?") || !strings.Contains(text, "  1/") {
+		t.Fatalf("the suggestions are not a five-row strip that names the position:\n%s", text)
+	}
+	a.Prompt.Set("/sett")
+	if rows = a.completionFrame(); len(rows) != 1 || strings.Contains(ansi.Strip(rows[0]), "1/1") {
+		t.Fatalf("a single match did not draw as one plain row: %q", rows)
 	}
 }
