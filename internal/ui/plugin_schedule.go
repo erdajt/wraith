@@ -11,6 +11,7 @@ type pluginScheduledMsg struct {
 }
 
 // runPluginSchedule captures fresh workspace state after the preceding callback's effects finish.
+// nothing the user did started a deferred callback, so what it registers stays when the workspace moves on meanwhile.
 func (a *App) runPluginSchedule(m pluginScheduledMsg) tea.Cmd {
 	if len(m.IDs) == 0 {
 		return nil
@@ -26,6 +27,7 @@ func (a *App) runPluginSchedule(m pluginScheduledMsg) tea.Cmd {
 	}
 	return func() tea.Msg {
 		if result, ok := cmd().(pluginResultMsg); ok {
+			result.Explicit = true
 			result.PendingSchedules = m.IDs[1:]
 			return result
 		}
@@ -56,5 +58,21 @@ func discardPluginSchedules(m pluginResultMsg) {
 		if current.Runtime != nil && len(ids) > 0 {
 			current.Runtime.DiscardScheduled(ids)
 		}
+	}
+}
+
+// announceReady tells extensions the workspace is up; early typing must not undo what they set up in answer.
+func (a *App) announceReady() tea.Cmd {
+	cmd := a.callPlugin("", "ready", "")
+	if cmd == nil {
+		return nil
+	}
+	return func() tea.Msg {
+		result, ok := cmd().(pluginResultMsg)
+		if !ok {
+			return nil
+		}
+		result.Explicit = true
+		return result
 	}
 }
