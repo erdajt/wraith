@@ -66,9 +66,21 @@ outside blocks mode every approved command runs as a tracked job. launching keep
 
 - a request without `background` is waited on. the model is not called when the command starts, and it receives one result with the status, exit code and a bounded output excerpt when the command ends.
 - a request with `"background": true` returns a receipt with the job id at once. the model continues with other work and is notified when the job ends. that notification carries the status, the exit code and the last ten lines of output, which say how the job went; the model reads the rest by id only if it needs it. approval shows a background request before execution.
-- a waited command still running after `execution.foreground_wait` (default `2m`) moves to the background and the model receives the same receipt. the command itself is not stopped. sending a new prompt while a command is being waited on does the same, so the model always knows what is still running.
+- a waited command still running after `execution.foreground_wait` (default `2m`) moves to the background and the model receives the same receipt. the command itself is not stopped. `ctrl+b` (`keys.job_background`) or `/background` does the same at once, and sending a new prompt while a command is being waited on does the same, so the model always knows what is still running.
 
 blocks mode retains its existing foreground behavior unless background execution is explicitly requested.
+
+### what is running
+
+while a command or an agent of the conversation on screen runs, a strip above the prompt names it and counts its time:
+
+```
+● scan the lab · 12s · ctrl+b to run in background
+└ $ nmap -sV 10.0.0.5
+○ agent · check other ports · 1m 04s
+```
+
+the command the assistant is waiting on comes first, under the title the assistant gave it, with the command itself below and the key that hands it to the background. every background command and agent has one row. the strip takes at most six rows from the conversation, counts the jobs that do not fit, and disappears when nothing runs. it is drawn by the `tasks` package, which lives in `erdajt/tasks.wraith`, ships with wraith and loads through Shroud, as [packages wraith ships](plugins.md#packages-wraith-ships) describes; disable it there to keep the rows.
 
 job receipts, command results, declines and terminal snapshots appear in the conversation as notices written by wraith, not as your messages. a notice cannot be edited or forked from, and exports label it `notice`. the model receives each notice inside a `<wraith-notification>` frame that states it is an automated event the user did not write.
 

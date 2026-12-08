@@ -36,7 +36,11 @@ func reload(t *testing.T, a *App) string {
 		return notice
 	}
 	runWorkspace(t, a, next, func(ctx context.Context, loop func(func() tea.Cmd)) error {
-		return settled(ctx, loop, func() bool { return offered(a, "send_message") })
+		// every shipped package has registered: one that is still loading when the loop stops leaves the
+		// runtime waiting for an answer no later call would give it.
+		return settled(ctx, loop, func() bool {
+			return offered(a, "send_message") && len(a.pluginManifest.Listeners["jobs_changed"]) > 0
+		})
 	})
 	return notice
 }

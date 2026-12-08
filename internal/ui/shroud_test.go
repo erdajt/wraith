@@ -30,11 +30,11 @@ func TestShroudManagesPackagesInOneCenteredWindow(t *testing.T) {
 	var alone int
 	var unfolded string
 	runWorkspace(t, a, ready, func(ctx context.Context, loop func(func() tea.Cmd)) error {
-		if err := settled(ctx, loop, func() bool { return offered(a, "send_message") }); err != nil {
+		if err := settled(ctx, loop, func() bool { return offered(a, "send_message") && len(a.pluginManifest.Listeners["jobs_changed"]) > 0 }); err != nil {
 			return err
 		}
 		loop(func() tea.Cmd { return a.runCommand("/Shroud") })
-		if err := settled(ctx, loop, func() bool { return floating() != nil && shown("agents.wraith")() }); err != nil {
+		if err := settled(ctx, loop, func() bool { return floating() != nil && shown("agents.wraith")() && shown("tasks.wraith")() }); err != nil {
 			return err
 		}
 		loop(func() tea.Cmd {
@@ -42,7 +42,7 @@ func TestShroudManagesPackagesInOneCenteredWindow(t *testing.T) {
 			a.feedInput("G")
 			return a.key(tea.KeyMsg{Type: tea.KeyEnter})
 		})
-		if err := settled(ctx, loop, shown("source: https://github.com/erdajt/agents.wraith.git")); err != nil {
+		if err := settled(ctx, loop, shown("source: https://github.com/erdajt/tasks.wraith.git")); err != nil {
 			return err
 		}
 		loop(func() tea.Cmd {
@@ -59,7 +59,7 @@ func TestShroudManagesPackagesInOneCenteredWindow(t *testing.T) {
 	if a.popup != nil || a.pluginDialog != nil || len(a.surfaceWindows) != 0 || !strings.Contains(screen, "S sync") {
 		t.Fatalf("managing a package opened something besides its window:\n%s", screen)
 	}
-	if !strings.Contains(screen, "● agents.wraith  loaded · shipped") || !strings.Contains(screen, "shipped with wraith") {
+	if !strings.Contains(screen, "● agents.wraith  loaded · shipped") || !strings.Contains(screen, "● tasks.wraith   loaded · shipped") || !strings.Contains(screen, "shipped with wraith") {
 		t.Fatalf("the shipped package does not read as shipped:\n%s", screen)
 	}
 }

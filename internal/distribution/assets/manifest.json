@@ -26,6 +26,19 @@
       "api_min": 2,
       "api_max": 2,
       "license": "LICENSE"
+    },
+    {
+      "name": "tasks",
+      "source": "https://github.com/erdajt/tasks.wraith.git",
+      "commit": "8f941916f3fd9fc61c54c8577b8b76ac7d6b5834",
+      "object_format": "sha1",
+      "artifact": "seeds/tasks-26c1748c91fb980888ae3573263efafafc94ca272119b014d40a915efa2524c3.bundle",
+      "sha256": "26c1748c91fb980888ae3573263efafafc94ca272119b014d40a915efa2524c3",
+      "size": 15890,
+      "module": "wraith.tasks",
+      "api_min": 2,
+      "api_max": 2,
+      "license": "LICENSE"
     }
   ]
 }
