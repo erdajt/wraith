@@ -1,0 +1,233 @@
+package ui
+
+import (
+	"os"
+	"slices"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	tea "github.com/charmbracelet/bubbletea"
+	"github.com/erdajt/wraith/internal/session"
+)
+
+// asking starts a background conversation whose assistant requests a command, and waits until the request is held.
+func asking(t *testing.T, a *App, label string) *conversation {
+	t.Helper()
+	held := a.Prompt.String()
+	a.Prompt.Set("typing")
+	c := begin(t, a, conversationSpec{Prompt: "check who we are", Label: label})
+	event(t, a, c, "waiting")
+	a.Prompt.Set(held)
+	return c
+}
+
+// choose moves a lent or open approval onto one of its choices.
+func choose(t *testing.T, popup *menu, value string) {
+	t.Helper()
+	popup.Index = slices.IndexFunc(popup.Items, func(i item) bool { return i.Value == value })
+	if popup.Index < 0 {
+		t.Fatalf("the dialog has no choice %q", value)
+	}
+}
+
+// TestBackgroundApprovalIsLentToTheScreen draws the dialog of a conversation beside the one on screen over it,
+// routes its keys to that conversation and leaves the visible transcript, draft and state alone.
+func TestBackgroundApprovalIsLentToTheScreen(t *testing.T) {
+	a := fixture(t)
+	var asked atomic.Bool
+	replies(a, func(string) string {
+		if asked.Swap(true) {
+			return "we are someone"
+		}
+		return "```wraith-run\n{\"command\":\"id\",\"reason\":\"look\"}\n```"
+	})
+	a.Session.Messages = []session.Message{{Role: "user", Content: "question on screen"}}
+	a.generation, a.agentStopped = session.ID(), false
+	a.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
+	c := asking(t, a, "scout")
+	if !strings.Contains(a.View(), "scout · command approval waiting") {
+		t.Fatal("a question beside the screen is not announced")
+	}
+
+	quiet(a)
+	a.Update(tick(time.Now()))
+	if a.lent != c || c.popup == nil || c.popup.Kind != "approval" || a.popup != nil || c.held != nil {
+		t.Fatalf("the dialog was not lent once input was free: lent=%t", a.lent != nil)
+	}
+	if c.popup.Items[c.popup.Index].Value != "view" {
+		t.Fatal("a dialog lent by the tick starts on a choice that runs something")
+	}
+	if view := a.View(); !strings.Contains(view, "APPROVAL REQUIRED · scout") {
+		t.Fatal("the lent dialog is not drawn")
+	}
+	if !a.inputLive() || a.actionAllowed("prompt.send") {
+		t.Fatal("a lent dialog does not hold back other input")
+	}
+
+	choose(t, c.popup, "run")
+	a.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	if a.lent != nil || c.popup != nil || a.popup != nil || a.busy {
+		t.Fatalf("answering did not give the screen back: %q", c.notice)
+	}
+	for {
+		if turn := event(t, a, c, "turn"); turn.Reply == "we are someone" {
+			break
+		}
+	}
+	if len(a.Session.Messages) != 1 || a.Prompt.String() != "" || len(a.Session.DeliveredRuns) != 0 {
+		t.Fatal("the lent dialog's command reached the conversation on screen")
+	}
+	if n := len(c.Session.Messages); n != 4 || !c.Session.Messages[2].Notice() {
+		t.Fatalf("the command did not run in the conversation that asked: %d messages", n)
+	}
+}
+
+// TestLentDialogDeclineAndCancelEndOnlyThatTurn keeps the conversation on screen running through both.
+func TestLentDialogDeclineAndCancelEndOnlyThatTurn(t *testing.T) {
+	for _, how := range []string{"reject", "cancel key"} {
+		t.Run(how, func(t *testing.T) {
+			a := fixture(t)
+			replies(a, func(string) string { return "```wraith-run\n{\"command\":\"id\",\"reason\":\"look\"}\n```" })
+			a.generation, a.agentStopped = session.ID(), false
+			generation := a.generation
+			stopped := false
+			a.busy, a.streamSerial, a.cancel = true, 9, func() { stopped = true }
+			c := asking(t, a, "scout")
+			a.runCommand("pending")
+			if a.lent != c || c.popup == nil || c.popup.Index != 0 {
+				t.Fatalf("/pending did not lend the dialog at once: %q", a.notice)
+			}
+
+			if how == "reject" {
+				choose(t, c.popup, "cancel")
+				a.Update(tea.KeyMsg{Type: tea.KeyEnter})
+			} else {
+				a.Update(tea.KeyMsg{Type: tea.KeyCtrlC})
+			}
+			turn := event(t, a, c, "turn")
+			if turn.Complete || c.proposal != nil || a.lent != nil {
+				t.Fatalf("the request was not ended: %+v", turn)
+			}
+			if stopped || !a.busy || a.generation != generation || a.agentStopped {
+				t.Fatal("ending a lent request touched the conversation on screen")
+			}
+		})
+	}
+}
+
+// TestOneDialogIsLentAtATimeAndStoppingReturnsTheScreen orders several askers and frees the screen when one ends.
+func TestOneDialogIsLentAtATimeAndStoppingReturnsTheScreen(t *testing.T) {
+	a := fixture(t)
+	replies(a, func(string) string { return "```wraith-run\n{\"command\":\"id\",\"reason\":\"look\"}\n```" })
+	first := asking(t, a, "first")
+	second := asking(t, a, "second")
+	a.held = &question{"compaction", func() tea.Cmd { return nil }}
+
+	a.held = nil
+	quiet(a)
+	a.Update(tick(time.Now()))
+	if a.lent != first || second.popup != nil || second.held == nil {
+		t.Fatal("the longest waiting conversation did not get the screen alone")
+	}
+	// a question of the conversation on screen waits behind a lent dialog.
+	own := false
+	a.held = &question{"compaction", func() tea.Cmd { own = true; return nil }}
+	a.Update(tick(time.Now()))
+	if own || a.lent != first {
+		t.Fatal("a question on screen opened over a lent dialog")
+	}
+	a.held = nil
+
+	second.Session.Created = first.Session.Created.Add(-time.Hour)
+	if a.lend(true); a.lent != first {
+		t.Fatal("a second dialog took the screen from the first")
+	}
+
+	a.stopConversation(first, "done")
+	if a.lent != nil {
+		t.Fatal("stopping the asker kept its dialog on screen")
+	}
+	quiet(a)
+	a.Update(tick(time.Now()))
+	if a.lent != second || second.popup == nil {
+		t.Fatal("the next asker did not get the screen")
+	}
+}
+
+// TestLentModificationGoesToTheConversationThatAsked keeps the user's draft out of another conversation's request.
+func TestLentModificationGoesToTheConversationThatAsked(t *testing.T) {
+	a := fixture(t)
+	var asked atomic.Bool
+	sent := replies(a, func(string) string {
+		if asked.Swap(true) {
+			return "understood"
+		}
+		return "```wraith-run\n{\"command\":\"id\",\"reason\":\"look\"}\n```"
+	})
+	a.Prompt.Set("my own draft")
+	c := asking(t, a, "scout")
+	a.runCommand("pending")
+	if a.lent != c {
+		t.Fatalf("/pending did not lend the dialog: %q", a.notice)
+	}
+	choose(t, c.popup, "modify")
+	a.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	if c.popup == nil || c.popup.Kind != "modify-command" || a.lent != c {
+		t.Fatal("the change request did not stay with the lent dialog")
+	}
+	for _, r := range "use whoami" {
+		a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+	}
+	a.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	for {
+		if turn := event(t, a, c, "turn"); turn.Reply == "understood" {
+			break
+		}
+	}
+	if a.Prompt.String() != "my own draft" || a.lent != nil {
+		t.Fatalf("the change request reached the draft on screen: %q", a.Prompt.String())
+	}
+	if last := (*sent)[len(*sent)-1]; !strings.Contains(last, "modify: use whoami") {
+		t.Fatal("the change request did not reach the conversation that asked")
+	}
+}
+
+// TestLentEditChangesTheRequestOfTheConversationThatAsked applies an editor result to the dialog's owner.
+func TestLentEditChangesTheRequestOfTheConversationThatAsked(t *testing.T) {
+	a := fixture(t)
+	replies(a, func(string) string { return "```wraith-run\n{\"command\":\"id\",\"reason\":\"look\"}\n```" })
+	c := asking(t, a, "scout")
+	a.runCommand("pending")
+	choose(t, c.popup, "edit")
+
+	a.busy = true
+	a.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	if a.editing || !strings.Contains(a.notice, "scout · finish or cancel") {
+		t.Fatalf("the editor opened over a reply that is still arriving: %q", a.notice)
+	}
+	if a.lent != c || c.popup == nil || c.popup.Kind != "approval" {
+		t.Fatal("a request whose editor could not open lost its dialog")
+	}
+	choose(t, c.popup, "edit")
+	a.busy = false
+	a.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	if !a.editing || a.editorFile == nil {
+		t.Fatalf("the editor did not open for the lent request: %q", c.notice)
+	}
+
+	file := a.editorFile
+	if err := os.WriteFile(file.Path, []byte("whoami"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	a.Update(editedMsg{owner: c, Kind: "run", Language: "sh", File: file})
+	if a.editing || a.proposal != nil || len(a.Session.Messages) != 0 {
+		t.Fatal("the edit landed in the conversation on screen")
+	}
+	jobs := a.jobs.Snapshot()
+	if len(jobs) != 1 || jobs[0].Record.Command != "whoami" || jobs[0].Record.Session != c.Session.ID {
+		t.Fatalf("the edited command did not run for the conversation that asked: %+v", jobs)
+	}
+	a.stopConversation(c, "done")
+}
