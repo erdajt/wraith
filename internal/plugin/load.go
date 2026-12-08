@@ -22,6 +22,7 @@ type runtimeHosts struct {
 	invocations *invocationManager
 	paths       config.Paths
 	packages    []PackageRoot
+	defaults    []string
 }
 
 // load initializes trusted user code without sourcing project files or environment module paths.
@@ -130,6 +131,9 @@ func load(parent context.Context, directory string, c config.Config, actions []s
 		}
 		L.Pop(1)
 	}
+	if len(hosts) > 0 {
+		e.setupDefaults(hosts[0].defaults)
+	}
 	if err := e.validateRegistry(); err != nil {
 		return nil, err
 	}
@@ -153,6 +157,30 @@ func load(parent context.Context, directory string, c config.Config, actions []s
 	e.acceptExtensions()
 	e.setup, ok = false, true
 	return e, nil
+}
+
+// setupDefaults activates official modules the user's init.lua left alone; a failure is reported, not fatal.
+func (e *engine) setupDefaults(modules []string) {
+	L := e.L
+	loaded := L.GetField(L.GetGlobal("package"), "loaded").(*lua.LTable)
+	for _, name := range modules {
+		if loaded.RawGetString(name) != lua.LNil {
+			continue
+		}
+		err := L.CallByParam(lua.P{Fn: L.GetGlobal("require"), NRet: 1, Protect: true}, lua.LString(name))
+		if err == nil {
+			module, _ := L.Get(-1).(*lua.LTable)
+			L.Pop(1)
+			if module != nil {
+				if setup, ok := module.RawGetString("setup").(*lua.LFunction); ok {
+					err = L.CallByParam(lua.P{Fn: setup, Protect: true})
+				}
+			}
+		}
+		if err != nil && len(e.manifest.Diagnostics) < 64 {
+			e.manifest.Diagnostics = append(e.manifest.Diagnostics, name+": "+err.Error())
+		}
+	}
 }
 
 // loadFile bounds source reads before compiling a text-only chunk with its path in errors.

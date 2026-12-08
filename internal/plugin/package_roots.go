@@ -21,6 +21,8 @@ type PackageRoot struct {
 type Options struct {
 	Paths    config.Paths
 	Packages []PackageRoot
+	// Defaults are modules set up after init.lua unless it loaded them itself.
+	Defaults []string
 }
 
 var namespaceName = regexp.MustCompile(`^[a-zA-Z_][a-zA-Z0-9_-]*(\.[a-zA-Z_][a-zA-Z0-9_-]*)*$`)
