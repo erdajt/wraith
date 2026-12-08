@@ -18,6 +18,8 @@ func (e *ActionProtocolError) Error() string {
 		return "command sent as an output query"
 	case "intent":
 		return "command object needs an explicit execution or example format"
+	case "tool":
+		return "tool object needs its request block"
 	default:
 		return "action request used the wrong channel"
 	}
@@ -32,6 +34,8 @@ func (e *ActionProtocolError) Correction() string {
 		return "A shell command request belongs in a fenced wraith-run block with command and reason strings, not wraith-tool. It still requires user approval; nothing from the rejected response was executed."
 	case "intent":
 		return "Clarify whether you intend to request execution or only illustrate a command. Nothing from the rejected answer was executed. For an example, use an ordinary sh fence with shell text only. Only when requesting execution, use this exact block structure with your actual command and reason:\n```wraith-run\n{\"command\":\"printf '%s\\n' ready\",\"reason\":\"check shell output\"}\n```\nDo not wrap the request marker in a text, json or shell fence. Do not request execution for hypothetical or incomplete examples."
+	case "tool":
+		return "A tool object outside a request block requests nothing, and nothing from the rejected answer was run. To request the tool, answer with the same object alone in a fenced wraith-tool block, in this exact structure with your actual fields:\n```wraith-tool\n{\"tool\":\"task_output\",\"id\":\"<job id>\"}\n```\nAn extension tool keeps the tool field as the word extension and goes in the same block: {\"tool\":\"extension\",\"name\":\"<advertised name>\",\"arguments\":{}}. Do not wrap the block in a text or json fence. If you meant only to show an example, say so in words instead."
 	default:
 		return ""
 	}

@@ -7,7 +7,8 @@ import (
 	"github.com/erdajt/wraith/internal/editor"
 )
 
-// UnclearCommandIntent identifies command objects that need clarification without making them actionable.
+// UnclearCommandIntent identifies command and tool objects written outside their request block,
+// which need clarification and are never made actionable as they stand.
 func UnclearCommandIntent(content string) error {
 	for _, section := range commandSections(content, "wraith-run") {
 		if section.complete && section.suggestion && !placeholder.MatchString(section.text) {
@@ -33,6 +34,9 @@ func UnclearCommandIntent(content string) error {
 		}
 		if object["command"] != nil && object["reason"] != nil {
 			return &ActionProtocolError{Target: "intent"}
+		}
+		if object["tool"] != nil {
+			return &ActionProtocolError{Target: "tool"}
 		}
 	}
 	return nil

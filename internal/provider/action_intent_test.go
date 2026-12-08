@@ -86,3 +86,33 @@ func TestExamplesAndNonAgentRequestsDoNotTriggerIntentRepair(t *testing.T) {
 		})
 	}
 }
+
+// TestBareToolObjectIsSentBackForItsRequestBlock gives a model that forgot the fence one chance to request the tool.
+func TestBareToolObjectIsSentBackForItsRequestBlock(t *testing.T) {
+	t.Parallel()
+	object := `{"tool":"task_output","id":"0123456789abcdef01234567"}`
+	client := New(config.Default())
+	calls := 0
+	bare := []string{object, `{"tool":"agent","arguments":{"prompt":"look"}}`}
+	client.HTTP.Transport = transport(func(r *http.Request) (*http.Response, error) {
+		calls++
+		var req ollama.Request
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			t.Fatal(err)
+		}
+		content := bare[min(calls, len(bare))-1]
+		if calls > len(bare) {
+			if feedback := req.Messages[len(req.Messages)-1].Content; !strings.Contains(feedback, "fenced wraith-tool block") {
+				t.Fatalf("the repair did not name the request block: %q", feedback)
+			}
+			content = "```wraith-tool\n" + object + "\n```"
+		}
+		data, _ := json.Marshal(ollama.Response{Done: true, Message: session.Message{Role: "assistant", Content: content}})
+		return response(string(data)), nil
+	})
+	result, err := client.ChatWithRepair(t.Context(), ollama.Request{ExecutionMode: "agent"}, nil)
+	request, decodeErr := contextual.RequestedTool(result.Message.Content)
+	if err != nil || decodeErr != nil || calls != 3 || request == nil || request.Tool != "task_output" {
+		t.Fatalf("the bare tool object was not repaired: calls=%d request=%+v err=%v decode=%v", calls, request, err, decodeErr)
+	}
+}
