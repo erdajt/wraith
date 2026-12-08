@@ -58,7 +58,14 @@ func (a *App) editRequest(kind, language, text string) tea.Cmd {
 
 // declineCommand records denial and stops the requesting agent turn when applicable.
 func (a *App) declineCommand() {
-	a.turnDown("the requested command was declined and was not executed. do not repeat it unless asked.")
+	// the notice names what was declined: a row that only says "declined" tells neither reader which request it was.
+	what := "the request"
+	if p := a.proposal; p != nil && p.Extension != nil {
+		what = "the " + p.Extension.Definition.Name + " tool call"
+	} else if p != nil && p.Command != "" {
+		what = "the command " + a.Variables.Redact(strings.Join(strings.Fields(p.Command), " "))
+	}
+	a.turnDown("the user declined " + what + "; it was not executed.")
 }
 
 // turnDown ends a request without running it and tells the model why, in the words of whoever refused it.

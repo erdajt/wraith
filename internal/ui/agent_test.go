@@ -151,6 +151,9 @@ func TestBackgroundApprovalReturnsReceiptAndDenialSparesItsJob(t *testing.T) {
 	if !a.agentStopped || a.busy {
 		t.Fatal("denial resumed the agent")
 	}
+	if last := a.Session.Messages[len(a.Session.Messages)-1]; !last.Notice() || last.Content != "the user declined the command printf declined; it was not executed." {
+		t.Fatalf("the decline does not say what was declined: %q", last.Content)
+	}
 	deadline := time.Now().Add(5 * time.Second)
 	for stopped := false; !stopped; {
 		for _, job := range a.jobs.Snapshot() {
