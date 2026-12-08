@@ -62,11 +62,14 @@ func (a *App) memoryCommand(name, arg string) tea.Cmd {
 				continue
 			}
 			for bi, b := range editor.Blocks(a.messageAt(mi)) {
+				if !b.Suggested() {
+					continue
+				}
 				first, _, _ := strings.Cut(strings.TrimSpace(b.Text), "\n")
 				items = append(items, item{fmt.Sprintf("%d · %s · %s", len(items)+1, b.Language, first), fmt.Sprintf("%d:%d", mi, bi), fmt.Sprintf("message %d", mi+1)})
 			}
 		}
-		a.popup = &menu{Kind: "blocks", Title: "code blocks", Hints: "enter chooses edit or run", Items: items}
+		a.popup = &menu{Kind: "blocks", Title: "suggested commands", Hints: "enter chooses edit or run", Items: items}
 		if len(items) > 0 {
 			a.popup.Index = len(items) - 1
 		}

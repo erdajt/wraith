@@ -69,7 +69,7 @@ manual mode is the default. the model can propose a concrete command with a reas
 
 approved agent commands run in the background. `/jobs` shows live status and output; `/history` keeps saved results. the agent receives a job id and bounded evidence unless you hide the output. it can search and page that output by id. [execution](execution.md) explains approval, cancellation and sharing.
 
-ordinary code blocks are suggestions. use `/blocks` or enter on a command in the conversation to edit or run one. a command appearing in text does not execute it.
+a shell block the assistant writes is a suggestion. use `/blocks` or enter on a command in the conversation to edit or run one; other code blocks, such as example output, are only shown. a command appearing in text does not execute it.
 
 ## keep context
 

@@ -79,6 +79,13 @@ func (f *File) Result(exit error) (string, bool, error) {
 // Remove removes the temporary editing file, ignoring cleanup errors.
 func (f *File) Remove() { _ = os.Remove(f.Path) }
 
+// Suggested reports whether a block is a command the assistant suggests to run: a shell fence,
+// not source in another language, data, or example output.
+func (b Block) Suggested() bool { return Shell(b.Language) }
+
+// Shell reports whether a fence language names a shell.
+func Shell(language string) bool { return Extension(strings.ToLower(language)) == ".sh" }
+
 // Blocks extracts complete markdown fences and their language labels.
 func Blocks(text string) []Block {
 	var out []Block

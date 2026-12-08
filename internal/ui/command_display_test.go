@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/erdajt/wraith/internal/editor"
 	"github.com/erdajt/wraith/internal/ollama"
@@ -82,5 +83,47 @@ func TestSmallApprovalKeepsCommandAndSelectedActionVisible(t *testing.T) {
 	view := ansi.Strip(strings.Join(a.menuFrame(), "\n"))
 	if !strings.Contains(view, "› reject") || !strings.Contains(view, "view full command") {
 		t.Fatal("long preview hid selected action or full preview access")
+	}
+}
+
+// TestOnlySuggestedCommandsAreBlocks offers shell fences the assistant wrote, and leaves example output,
+// other source and anything the user pasted as code to read.
+func TestOnlySuggestedCommandsAreBlocks(t *testing.T) {
+	a := fixture(t)
+	a.focus = "chat"
+	a.Session.Messages = []session.Message{
+		{Role: "user", Content: "what does this do?\n```sh\nrm -rf build\n```"},
+		{Role: "assistant", Content: "the file holds:\n```\nhello\nhello\n```\nas json:\n```json\n{\"a\":1}\n```\nto list it:\n```sh\nls -la\n```\nor:\n```bash\nstat hi\n```"},
+	}
+	text := shown(a)
+	for _, want := range []string{"╭─ sh\n│ rm -rf build", "╭─\n│ hello", "╭─ json\n", "╭─ sh · block 1 · /blocks\n│ ls -la", "╭─ bash · block 2 · /blocks\n│ stat hi"} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("the transcript lacks %q:\n%s", want, text)
+		}
+	}
+	if strings.Count(text, "/blocks") != 2 {
+		t.Fatalf("something that is not a suggested command is offered as a block:\n%s", text)
+	}
+
+	a.runCommand("/blocks")
+	if a.popup == nil || a.popup.Kind != "blocks" || len(a.popup.Items) != 2 || !strings.Contains(a.popup.Items[0].Label, "1 · sh · ls -la") || !strings.Contains(a.popup.Items[1].Label, "2 · bash · stat hi") {
+		t.Fatalf("/blocks does not list exactly the suggested commands: %+v", a.popup)
+	}
+	a.popup.Index = 1
+	a.key(tea.KeyMsg{Type: tea.KeyEnter})
+	if strings.TrimSpace(a.selectedBlock.Text) != "stat hi" {
+		t.Fatalf("a listed block opened another fence: %q", a.selectedBlock.Text)
+	}
+
+	a.popup, a.selected = nil, 1
+	a.selectedBlocks()
+	if a.popup == nil || len(a.popup.Items) != 2 {
+		t.Fatal("the response picker offers something other than its suggested commands")
+	}
+	a.Session.Messages[1].Content = "the file holds:\n```\nhello\n```"
+	a.popup = nil
+	a.selectedBlocks()
+	if a.popup != nil || a.notice != "the selected response suggests no command" {
+		t.Fatalf("example output was offered to run: %q", a.notice)
 	}
 }

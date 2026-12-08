@@ -7,6 +7,7 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 	"github.com/erdajt/wraith/internal/config"
+	"github.com/erdajt/wraith/internal/editor"
 )
 
 var heading = regexp.MustCompile(`^ {0,3}#{1,6}\s+(.+?)\s*#*\s*$`)
@@ -27,6 +28,8 @@ type Row struct {
 }
 
 // Render renders markdown into terminal rows with code-block indices and an updated block count.
+// only a shell fence is numbered and offered through /blocks: it is a command to run, where any other fence
+// is source, data or output to read. a negative block numbers nothing.
 func Render(source string, width int, p config.Palette, block int, transforms ...func(string) string) ([]Row, int) {
 	width = max(4, width)
 	var out []Row
@@ -72,10 +75,16 @@ func Render(source string, width int, p config.Palette, block int, transforms ..
 				n++
 			}
 			fence = trim[:n]
-			block++
 			active = localBlock
 			localBlock++
-			add(paint(p.Border, "╭─ ") + paint(p.Second, fmt.Sprintf("%s · block %d", strings.TrimSpace(trim[n:]), block)) + paint(p.Muted, " · /blocks"))
+			language := strings.TrimSpace(trim[n:])
+			name, _, _ := strings.Cut(language, " ")
+			if block >= 0 && editor.Shell(name) {
+				block++
+				add(paint(p.Border, "╭─ ") + paint(p.Second, fmt.Sprintf("%s · block %d", language, block)) + paint(p.Muted, " · /blocks"))
+			} else {
+				add(paint(p.Border, "╭─ ") + paint(p.Second, language))
+			}
 			continue
 		}
 

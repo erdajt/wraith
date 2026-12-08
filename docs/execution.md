@@ -52,7 +52,7 @@ approval freezes the session, turn, directory, shell, timeout, private bindings 
 
 ## ordinary blocks
 
-`<leader>b` or `/blocks` lists code blocks. enter on a command under the conversation cursor opens it in your editor; enter on an assistant message offers its blocks. selecting run authorizes a tracked run directly.
+`<leader>b` or `/blocks` lists the commands the assistant suggested: its fences marked `sh`, `bash`, `zsh`, `shell` or `console`, each numbered in the conversation. a fence in another language, an unmarked fence and anything you pasted yourself are code to read, not blocks, so example output and file contents never appear in the list. enter on a command under the conversation cursor opens it in your editor; enter on an assistant message offers its blocks. selecting run authorizes a tracked run directly.
 
 saving a shell block inserts its text automatically into an empty integrated zsh edit buffer. enter then executes it; saving alone never does. an occupied input buffer keeps the snippet staged. `ctrl+c` clears shell input, and enter retries the empty-buffer check. other shells keep manual staging: enter inserts and the next enter executes. manual multiline insertion requires bracketed paste support.
 

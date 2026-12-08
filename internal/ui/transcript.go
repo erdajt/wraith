@@ -166,7 +166,12 @@ func (a *App) windowTranscript(view *conversationView, w int, focused bool) []re
 			tone.FG = p.Muted
 		}
 		if !continued || content != "" {
-			lines, block = markdown.Render(clean(content), w, tone, block, a.expandStyled)
+			if m.Role == "assistant" {
+				lines, block = markdown.Render(clean(content), w, tone, block, a.expandStyled)
+			} else {
+				// /blocks offers what the assistant suggested, so a fence the user wrote is not numbered.
+				lines, _ = markdown.Render(clean(content), w, tone, -1, a.expandStyled)
+			}
 		}
 		for _, line := range lines {
 			section, sourceLine, sourceCell = "body", line.Source, line.Cell

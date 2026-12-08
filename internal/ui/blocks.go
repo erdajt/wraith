@@ -60,19 +60,24 @@ func (a *App) selectedBlocks() tea.Cmd {
 		return nil
 	}
 
+	// only a command the assistant suggests is offered; other fences are source, data or output.
 	blocks := editor.Blocks(a.messageAt(index))
-	if len(blocks) == 1 {
-		return a.blockActions(blocks[0])
-	}
-	if len(blocks) == 0 {
-		a.notice = "selected response has no complete code blocks"
-		return nil
-	}
-
 	items := []item{}
+	last := -1
 	for i, b := range blocks {
+		if !b.Suggested() {
+			continue
+		}
 		first, _, _ := strings.Cut(b.Text, "\n")
 		items = append(items, item{Label: b.Language + " · " + first, Value: fmt.Sprintf("%d:%d", index, i)})
+		last = i
+	}
+	if len(items) == 1 {
+		return a.blockActions(blocks[last])
+	}
+	if len(items) == 0 {
+		a.notice = "the selected response suggests no command"
+		return nil
 	}
 	a.popup = &menu{Kind: "blocks", Title: "response blocks · choose edit or run", Items: items}
 	return nil
