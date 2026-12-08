@@ -1,20 +1,23 @@
 # commands and evidence
 
-`execution.mode` selects `agent` or `blocks`. both distinguish concrete execution requests from ordinary markdown examples. neither runs a command merely because it appeared in a response.
+every [mode](#modes) distinguishes concrete execution requests from ordinary markdown examples. none runs a command merely because it appeared in a response.
 
-in agent mode, approved commands return their input, status and bounded output to the model, which can continue the task. blocks mode keeps the approval flow but shares output only when requested, unless `execution.auto_share` is enabled. an explicit hide-output choice overrides either mode.
+outside blocks mode, approved commands return their input, status and bounded output to the model, which can continue the task. blocks mode keeps the approval flow but shares output only when requested, unless `execution.auto_share` is enabled. an explicit hide-output choice overrides either mode.
 
 
 ## modes
 
-a mode says who approves what the assistant asks to run. the header shows the one in force, and `/mode` reports it.
+`execution.mode` is the one setting for how the assistant runs things. the header shows the mode in force, `/mode` reports it and `/mode NAME` changes it.
 
-- **manual**, the default: every command and every tool call that asks opens its approval. agents start without a dialog, and each command an agent asks for still opens one.
-- **dangerous**: nothing opens a dialog. the assistant's commands and tool calls, and those of its agents, run as asked. `/mode dangerous` turns it on and `/mode manual` turns it off. it lasts until wraith quits and is never read from or written to configuration, so a workspace always starts in manual mode.
+- **blocks**: the assistant suggests commands in ordinary blocks and may request one for approval. it does not continue on its own, and it sees a command's output only when you share it or `execution.auto_share` is on.
+- **manual**, the default: the assistant works through a task. every command and every tool call that asks opens its approval, and each result returns to the assistant. agents start without a dialog, and each command an agent asks for still opens one.
+- **dangerous**: as manual, with no dialog. the assistant's commands and tool calls, and those of its agents, run as asked. `/mode dangerous` turns it on. it lasts until wraith quits or you choose another mode, and it is never read from or written to configuration, so a workspace never starts in it.
+
+`/mode blocks` and `/mode manual` save the mode. a configuration written before `manual` had that name says `agent`, and loads as `manual`.
 
 dangerous mode removes your dialog and nothing else. a `before_command` policy still sees each command and can refuse it or change it, and a changed command returns to an approval. the step limit still ends a long turn. commands you run yourself are unaffected.
 
-an auto mode, in which a separate model call approves what is plainly within your goal and sends the rest to you, is planned and not available yet.
+an auto mode, in which a separate model call approves what is plainly within your goal and sends the rest to you, is planned and not available yet. it will be saved like blocks and manual.
 
 ## approval
 
@@ -22,7 +25,7 @@ execution requests display the resolved command and its `reason:`. transport mar
 
 a question the assistant raises never opens under your keys. while you have a draft, a command or search line, a selection, an unfinished key sequence, an open menu or focus in a shell pane or plugin view, or pressed a key within the last second, the approval, its policy check and any compaction question are held: nothing about the request has started. the status line shows what is waiting until it is answered, the question opens by itself once your input is free, and `/pending` opens it at once beside your draft. an approval that opens by itself starts on its viewing choice, so a key already on its way cannot run the command; one you open with `/pending` starts on `run` as usual. while a request is held every command and key stays yours. the assistant makes no further call while a question is held, so output you share in the meantime travels with the answer. sending a prompt instead supersedes the request, and the cancel key drops it.
 
-in agent mode, a command object in an ordinary json block or a misplaced request marker triggers a visible correction attempt, up to three retries. the model must clarify whether it wants execution or an example. wraith never promotes the malformed answer itself. plain shell examples remain suggestions; open `/blocks` to act on one manually.
+outside blocks mode, a command object in an ordinary json block or a misplaced request marker triggers a visible correction attempt, up to three retries. the model must clarify whether it wants execution or an example. wraith never promotes the malformed answer itself. plain shell examples remain suggestions; open `/blocks` to act on one manually.
 
 choose with `j/k` or arrows and enter:
 
@@ -47,7 +50,7 @@ while insertion is pending, escape requests cancellation and `ctrl+c` also inter
 
 tracked jobs use the configured shell executable with `-c` in `terminal.directory`, or the launch directory when empty. each job starts a fresh shell with the active private bindings. use a scratch pane for persistent interactive state or programs needing a tty.
 
-agent mode runs every approved command as a tracked job. launching keeps the chat and draft available; it does not open an output popup. what the model sees depends on how it asked:
+outside blocks mode every approved command runs as a tracked job. launching keeps the chat and draft available; it does not open an output popup. what the model sees depends on how it asked:
 
 - a request without `background` is waited on. the model is not called when the command starts, and it receives one result with the status, exit code and a bounded output excerpt when the command ends.
 - a request with `"background": true` returns a receipt with the job id at once. the model continues with other work and is notified when the job ends. that notification carries the status, the exit code and the last ten lines of output, which say how the job went; the model reads the rest by id only if it needs it. approval shows a background request before execution.
@@ -84,7 +87,7 @@ extensions build their own on `wraith.conversations.run`, described in [extensio
 
 ## output access
 
-agent-mode tracked runs share by default. blocks-mode runs share only through `ctrl+g` in the output viewer or `execution.auto_share: true`. explicitly hidden output remains private until you choose to share it. the manual binding appears only when sharing is needed. sharing a record twice does not duplicate evidence; cancelled runs can be shared without automatically continuing.
+tracked runs outside blocks mode share by default. blocks-mode runs share only through `ctrl+g` in the output viewer or `execution.auto_share: true`. explicitly hidden output remains private until you choose to share it. the manual binding appears only when sharing is needed. sharing a record twice does not duplicate evidence; cancelled runs can be shared without automatically continuing.
 
 a result is plain text: the command, one line with its status, exit code and running time, then the output. short output is given whole. longer output is given as its first lines and its last, in whole lines that fit the context budget, with the lines left out named by number:
 
@@ -144,9 +147,9 @@ if the model sends an output query through the command channel, wraith rejects i
 
 ## mode instructions
 
-wraith builds each request with one execution policy selected from the current setting. switching modes replaces that policy on the next request, including in an existing conversation. both policies include their own command-request format. only agent mode includes the task tools.
+wraith builds each request with one of two execution policies: one for blocks mode, one for the modes in which the assistant drives the steps. switching modes replaces the policy on the next request, including in an existing conversation. both policies include their own command-request format. only the second includes the task tools.
 
-agent mode tells the model to request approval when the user asks it to perform a task. requests to explain or show a command still produce suggestions. blocks mode favors inspectable shell blocks and permits explicit approval requests, without the task tools. configured private references count as available inputs in either mode.
+outside blocks mode the model is told to request approval when the user asks it to perform a task. requests to explain or show a command still produce suggestions. blocks mode favors inspectable shell blocks and permits explicit approval requests, without the task tools. configured private references count as available inputs in either mode.
 
 
 ## lua tools and command policies

@@ -444,7 +444,7 @@ func (a *App) prepareProposal(p *proposal) error {
 		return err
 	}
 	p.Resolved, p.Variables = resolved, a.Variables
-	agent := a.Config.Execution.Mode == "agent"
+	agent := a.protocol() == "agent"
 	detached := agent && p.Background
 	p.Background = p.Background || agent
 

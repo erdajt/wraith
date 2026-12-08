@@ -36,7 +36,7 @@
 
 **a command appeared without an approval panel.** ordinary code is a suggestion. execution requests open approval only after validation. unresolved targets and malformed requests do not launch a process. use `/blocks` to choose a normal block manually.
 
-**the chat stays available during a command.** this is the default in agent mode. `/jobs` opens current-session jobs and `/history` opens saved output. the agent receives a start receipt and bounded completion evidence. background jobs still end when wraith exits.
+**the chat stays available during a command.** this is the default outside blocks mode. `/jobs` opens current-session jobs and `/history` opens saved output. the agent receives a start receipt and bounded completion evidence. background jobs still end when wraith exits.
 
 **the agent cannot inspect a job.** `task_output` and `task_search` are restricted to shared jobs in the current conversation. explicit hide-output approval denies reads. use `ctrl+g` in that output reader to share it. blocks-mode and scratch sharing is otherwise off unless `execution.auto_share` is enabled.
 

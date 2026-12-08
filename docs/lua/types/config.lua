@@ -16,7 +16,7 @@
 ---@field max_reads integer
 ---@field command_timeout string
 ---@field auto_share boolean
----@field mode 'agent'|'blocks'
+---@field mode 'manual'|'blocks'
 ---@field max_steps integer
 ---@field output_context integer
 
@@ -27,7 +27,7 @@
 ---@field max_reads? integer
 ---@field command_timeout? string
 ---@field auto_share? boolean
----@field mode? 'agent'|'blocks'
+---@field mode? 'manual'|'blocks'
 ---@field max_steps? integer
 ---@field output_context? integer
 

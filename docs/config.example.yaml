@@ -122,7 +122,7 @@ execution:
     capture_bytes: 8388608
     tail_bytes: 65536
     auto_share: false
-    mode: agent
+    mode: manual
     max_steps: 8
     output_context: 8192
 themes: {}

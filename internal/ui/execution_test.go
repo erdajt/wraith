@@ -181,7 +181,7 @@ func TestApprovalRetainsDirectoryShellAndSharingPolicy(t *testing.T) {
 	a.approve(proposal{Command: "pwd"})
 	a.Config.Terminal.Directory = "/missing-directory"
 	a.Config.Shell = []string{"/missing-shell"}
-	a.Config.Execution.Mode = "agent"
+	a.Config.Execution.Mode = "manual"
 	a.runApproved()
 	finishJobs(t, a)
 

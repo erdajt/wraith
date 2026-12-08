@@ -112,7 +112,7 @@ func decodeRequest(text string) (*CommandRequest, error) {
 func ForChat(s session.Session, c config.Config, instructions string) []session.Message {
 	messages := Messages(s, instructions)
 	policy := BlocksPrompt
-	if c.Execution.Mode == "agent" {
+	if c.Execution.Protocol() == "agent" {
 		policy = AgentPrompt
 	}
 	messages[0].Content += "\n\n" + policy

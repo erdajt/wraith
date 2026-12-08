@@ -114,7 +114,7 @@ func TestLuaResponseEventsFollowAcceptedFinalChunks(t *testing.T) {
 
 func TestLuaResponseEventSurvivesImmediateToolContinuation(t *testing.T) {
 	a := pluginFixture(t, `wraith.events.on("response_finished", function() wraith.notify("model response event") end)`)
-	a.Config.Execution.Mode, a.Config.Thinking = "agent", "off"
+	a.Config.Execution.Mode, a.Config.Thinking = "manual", "off"
 	a.Client.HTTP.Transport = transport(func(r *http.Request) (*http.Response, error) {
 		return response(`{"message":{"content":"continued"},"done":true}`), nil
 	})

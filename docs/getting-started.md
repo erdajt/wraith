@@ -65,7 +65,7 @@ commands are executable-and-argument arrays. `ctrl+e` opens the focused draft or
 
 ## run a command
 
-agent mode is the default. the model can propose a concrete command with a reason. review it in the approval panel and choose run, hide output, edit, modify, or reject.
+manual mode is the default. the model can propose a concrete command with a reason. review it in the approval panel and choose run, hide output, edit, modify, or reject.
 
 approved agent commands run in the background. `/jobs` shows live status and output; `/history` keeps saved results. the agent receives a job id and bounded evidence unless you hide the output. it can search and page that output by id. [execution](execution.md) explains approval, cancellation and sharing.
 

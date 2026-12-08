@@ -25,7 +25,7 @@ func TestExtensionApprovalRunsOnceInBackgroundWithPrivateOutputControl(t *testin
 	for _, hidden := range []bool{false, true} {
 		t.Run(map[bool]string{false: "shared", true: "hidden"}[hidden], func(t *testing.T) {
 			a := pluginFixture(t, echoExtension)
-			a.Config.Execution.Mode = "agent"
+			a.Config.Execution.Mode = "manual"
 			a.Prompt.Set("draft stays available")
 			a.proposeExtension("inspect", []byte(`{"message":"original"}`))
 			if a.proposal == nil || a.popup == nil || len(a.jobs.Snapshot()) != 0 {
@@ -81,7 +81,7 @@ func TestExtensionApprovalRunsOnceInBackgroundWithPrivateOutputControl(t *testin
 
 func TestExtensionDenialAndInvalidEditsCannotExecute(t *testing.T) {
 	a := pluginFixture(t, echoExtension)
-	a.Config.Execution.Mode = "agent"
+	a.Config.Execution.Mode = "manual"
 	a.proposeExtension("inspect", []byte(`{"message":"original"}`))
 	a.approvalAction("edit")
 	file := a.editorFile
@@ -103,7 +103,7 @@ func TestExtensionDefinitionReplacementRequiresAnotherApproval(t *testing.T) {
 wraith.commands.create("replace",function()
  wraith.tools.register("inspect",{replace=true,description="changed",parameters={type="object"},run=function() error("must not execute") end})
 end)`)
-	a.Config.Execution.Mode = "agent"
+	a.Config.Execution.Mode = "manual"
 	a.proposeExtension("inspect", []byte(`{"message":"original"}`))
 	original := a.proposal.launch.ID
 	applyPluginEvents(t, a, a.callPlugin(a.pluginManifest.Commands[0].Callback, "", ""))
@@ -118,7 +118,7 @@ end)`)
 func TestToolThatAsksNoApprovalStartsAtOnce(t *testing.T) {
 	for policy, asks := range map[string]bool{`approval="none",`: false, ``: true} {
 		a := pluginFixture(t, strings.Replace(echoExtension, `description=`, policy+`description=`, 1))
-		a.Config.Execution.Mode = "agent"
+		a.Config.Execution.Mode = "manual"
 		a.Prompt.Set("draft stays available")
 		a.proposeExtension("inspect", []byte(`{"message":"original"}`))
 		if started := len(a.jobs.Snapshot()) == 1; started == asks || (a.proposal != nil) != asks || (a.popup != nil) != asks || a.unasked("inspect") == asks {

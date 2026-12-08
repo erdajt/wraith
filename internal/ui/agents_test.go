@@ -31,7 +31,7 @@ func shipped(t *testing.T, a *App, configuration string) tea.Cmd {
 	a.plugins, a.pluginManifest = r, r.Manifest()
 	a.Config = a.pluginManifest.Config
 	a.actions = a.pluginActions(a.pluginManifest)
-	a.Config.Execution.Mode = "agent"
+	a.Config.Execution.Mode = "manual"
 	return a.announceReady()
 }
 

@@ -19,6 +19,8 @@ assert(wraith.config.get("appearance.mouse"))
 local colors = wraith.config.get("themes")
 colors.custom = {bg="#101010", fg="#eeeeee", muted="#888888", accent="#00ff00", second="#ff00ff", border="#444444", warn="#ff8800"}
 wraith.config.setup({themes = colors, theme = "custom"})
+wraith.config.setup({execution = {mode = "agent"}})
+assert(wraith.config.get("execution.mode") == "manual", "a script that still says agent gets manual")
 `
 	if err := os.WriteFile(filepath.Join(dir, "init.lua"), []byte(source), 0600); err != nil {
 		t.Fatal(err)

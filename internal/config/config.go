@@ -96,7 +96,7 @@ type Paths struct{ Config, Data, Cache string }
 
 // Default returns the application's default configuration.
 func Default() Config {
-	return Config{KeyTimeout: 750, Keymaps: []keymap.Binding{}, Environment: Environment{Scope: "directory"}, Provider: "ollama", Providers: DefaultProviders(), Clipboard: []string{"wl-copy"}, Appearance: Appearance{Background: "theme", Mouse: true}, Execution: Execution{CaptureBytes: 8 << 20, TailBytes: 64 << 10, MaxJobs: 4, MaxReads: 16, CommandTimeout: "10m", ForegroundWait: "2m", Mode: "agent", MaxSteps: 8, OutputContext: 8192}, Leader: "space", Bindings: DefaultBindings(), AutoStart: true, Version: 1, Host: "http://127.0.0.1:11434", Model: DefaultModel,
+	return Config{KeyTimeout: 750, Keymaps: []keymap.Binding{}, Environment: Environment{Scope: "directory"}, Provider: "ollama", Providers: DefaultProviders(), Clipboard: []string{"wl-copy"}, Appearance: Appearance{Background: "theme", Mouse: true}, Execution: Execution{CaptureBytes: 8 << 20, TailBytes: 64 << 10, MaxJobs: 4, MaxReads: 16, CommandTimeout: "10m", ForegroundWait: "2m", Mode: "manual", MaxSteps: 8, OutputContext: 8192}, Leader: "space", Bindings: DefaultBindings(), AutoStart: true, Version: 1, Host: "http://127.0.0.1:11434", Model: DefaultModel,
 		Context: 8192, Predict: 2048, Threads: 6, Temperature: 0.3, Thinking: "auto", Theme: "phosphor",
 		Editor: []string{"nvim"}, Shell: []string{"zsh", "-i"}, KeepAlive: "2m", Timeout: "10m",
 		Terminal: Terminal{Background: "inherit", Foreground: "inherit", OverlayWidth: 0.7, OverlayHeight: 0.6, SplitWidth: 0.4, Scrollback: 5000},
@@ -158,7 +158,7 @@ func Load(path string) (Config, error) {
 		return c, errors.New("config has trailing data")
 	}
 
-	c.renameRetiredCommands()
+	c.Modernize()
 	if _, explicit := fields["model"]; !explicit && c.Providers[c.Provider].Model != "" {
 		c.Model = c.Providers[c.Provider].Model
 	}
@@ -212,8 +212,8 @@ func (c Config) Validate() error {
 		seenEnv[binding] = true
 	}
 
-	if !slices.Contains([]string{"agent", "blocks"}, c.Execution.Mode) || c.Execution.MaxSteps < 1 || c.Execution.MaxSteps > 100 || c.Execution.OutputContext < 256 || c.Execution.OutputContext > 65536 {
-		return errors.New("execution requires agent or blocks mode, 1-100 steps and 256-65536 output bytes")
+	if !slices.Contains([]string{"manual", "blocks"}, c.Execution.Mode) || c.Execution.MaxSteps < 1 || c.Execution.MaxSteps > 100 || c.Execution.OutputContext < 256 || c.Execution.OutputContext > 65536 {
+		return errors.New("execution requires manual or blocks mode, 1-100 steps and 256-65536 output bytes")
 	}
 	if c.Execution.CaptureBytes < 64<<10 || c.Execution.CaptureBytes > 256<<20 || c.Execution.TailBytes < 4<<10 || c.Execution.TailBytes > 1<<20 || c.Execution.TailBytes > c.Execution.CaptureBytes {
 		return errors.New("capture bytes must be 64 kib–256 mib; tail bytes must be 4 kib–1 mib and within capture size")
@@ -391,4 +391,23 @@ func LoadDirectory(dir string) (Config, error) {
 	}
 
 	return Load(path)
+}
+
+// Protocol names how the assistant takes part in execution, in the words the model-facing layers use:
+// "blocks" when it only suggests and requests, "agent" when it also drives the steps and reads their results.
+// every mode but blocks is an agent protocol; the modes differ in who approves.
+func (e Execution) Protocol() string {
+	if e.Mode == "blocks" {
+		return "blocks"
+	}
+	return "agent"
+}
+
+// Modernize rewrites names an older build accepted into the current ones, so a saved file or a script keeps working.
+func (c *Config) Modernize() {
+	c.renameRetiredCommands()
+	if c.Execution.Mode == "agent" {
+		// the mode once called agent is the one now called manual.
+		c.Execution.Mode = "manual"
+	}
 }

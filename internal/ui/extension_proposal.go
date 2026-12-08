@@ -24,7 +24,7 @@ type extensionProposal struct {
 
 // proposeExtension freezes a tool definition, validated arguments and private substitutions for approval.
 func (a *App) proposeExtension(name string, arguments json.RawMessage) tea.Cmd {
-	if a.plugins == nil || a.busy || a.demo || a.Config.Execution.Mode != "agent" {
+	if a.plugins == nil || a.busy || a.demo || a.protocol() != "agent" {
 		a.notice = "extension tools require an idle agent conversation"
 		return nil
 	}

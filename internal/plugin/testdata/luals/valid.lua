@@ -1,6 +1,6 @@
 local manager = require("wraith.manager")
 
-wraith.config.setup({ theme = "nord", execution = { mode = "agent" } })
+wraith.config.setup({ theme = "nord", execution = { mode = "manual" } })
 wraith.commands.create("review", function(ctx)
   local text = ctx.argument .. ctx.session.directory
   wraith.prompt.set(text)

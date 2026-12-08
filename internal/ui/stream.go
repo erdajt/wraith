@@ -370,7 +370,7 @@ func (a *App) receive(m streamMsg) tea.Cmd {
 	// a request belongs to the reply that made it, so one that never reached a dialog ends here.
 	a.proposal = nil
 
-	if a.Config.Execution.Mode == "agent" {
+	if a.protocol() == "agent" {
 		tool, err := contextual.RequestedTool(m.Chunk.Message.Content)
 		if err != nil {
 			a.notice = "output request rejected: " + err.Error()

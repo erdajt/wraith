@@ -32,7 +32,7 @@ context accepts any positive integer representable by the binary. model architec
 | `threads` / `temperature` | `6` / `0.3` | ollama inference options; API-specific options belong in provider `extra` |
 | `keep_alive` / `timeout` | `2m` / `10m` | ollama idle retention and request/compaction deadline |
 | `environment.scope` | `directory` | default private-variable storage: `conversation`, `directory`, or `global`; existing bindings stay in their scopes |
-| `execution.mode` | `agent` | request approval when execution is useful; `blocks` keeps approvals with optional sharing |
+| `execution.mode` | `manual` | the assistant works through a task and you approve each command; `blocks` keeps approvals but the assistant does not continue on its own and output is shared on request. `/mode` sets it. `dangerous` is chosen with `/mode dangerous` and is never saved |
 | `execution.auto_share` | `false` | share blocks-mode output and scratch snapshots automatically |
 | `execution.max_steps` | `8` | approved model commands per user turn, 1–100 |
 | `execution.max_jobs` | `4` | concurrent tracked jobs, 1–32 |
@@ -100,7 +100,7 @@ roots default to `~/.config/wraith`, `~/.local/share/wraith` and `~/.cache/wrait
 
 wraith does not reserve VRAM or control GPU offload. for ollama, inspect `ollama ps` during generation and adjust model/context size to leave space for desktop work. cloud requests use the selected account and endpoint; CLI backends use their installed authentication.
 
-[private variables](private-variables.md) documents scoped bindings, comments, editor management and provider redaction. agent mode shares tracked evidence by default unless explicitly hidden; `execution.auto_share` controls blocks and scratch snapshots.
+[private variables](private-variables.md) documents scoped bindings, comments, editor management and provider redaction. manual mode shares tracked evidence by default unless explicitly hidden; `execution.auto_share` controls blocks and scratch snapshots.
 
 ## changing values
 

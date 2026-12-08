@@ -195,7 +195,7 @@ func TestCancelledStreamCannotOfferExecutionOrResumeTools(t *testing.T) {
 }
 
 func TestOrdinaryApprovedRunFollowsExecutionMode(t *testing.T) {
-	for _, mode := range []string{"agent", "blocks"} {
+	for _, mode := range []string{"manual", "blocks"} {
 		t.Run(mode, func(t *testing.T) {
 			a := fixture(t)
 			a.Config.Execution.Mode = mode
@@ -208,7 +208,7 @@ func TestOrdinaryApprovedRunFollowsExecutionMode(t *testing.T) {
 			a.runApproved()
 			finishJobs(t, a)
 
-			if mode == "agent" && (calls != 1 || len(a.Session.SharedRuns) != 1) {
+			if mode == "manual" && (calls != 1 || len(a.Session.SharedRuns) != 1) {
 				t.Fatal("agent mode did not observe ordinary run")
 			}
 

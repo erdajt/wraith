@@ -12,7 +12,7 @@ import (
 
 func TestModelExtensionRequestRequiresApprovalAndReturnsRedactedEvidence(t *testing.T) {
 	a := pluginFixture(t, echoExtension)
-	a.Config.Execution.Mode = "agent"
+	a.Config.Execution.Mode = "manual"
 	a.environmentCommand("set TARGET=private.example", false)
 	a.popup = nil
 	a.Client = a.providerClient(a.Config)

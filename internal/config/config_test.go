@@ -209,3 +209,25 @@ func TestEnvironmentScopePersistsAndRejectsUnknownValues(t *testing.T) {
 		t.Fatal("unknown scope accepted")
 	}
 }
+
+// TestSavedAgentModeLoadsAsManual keeps a file written before the mode was renamed working.
+func TestSavedAgentModeLoadsAsManual(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	if err := os.WriteFile(path, []byte("execution:\n  mode: agent\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	c, err := Load(path)
+	if err != nil || c.Execution.Mode != "manual" || c.Execution.Protocol() != "agent" {
+		t.Fatalf("a saved agent mode did not load as manual: %q %v", c.Execution.Mode, err)
+	}
+	c.Execution.Mode = "blocks"
+	if c.Execution.Protocol() != "blocks" {
+		t.Fatal("blocks mode is not the blocks protocol")
+	}
+	for _, mode := range []string{"agent", "dangerous", "auto", ""} {
+		c.Execution.Mode = mode
+		if c.Validate() == nil {
+			t.Fatalf("mode %q was accepted as a saved mode", mode)
+		}
+	}
+}

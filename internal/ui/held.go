@@ -181,27 +181,53 @@ func (a *App) offer() tea.Cmd {
 	return a.raise("command approval", a.approveProposal)
 }
 
-// modeCommand shows or sets who approves what the assistant asks to run.
-func (a *App) modeCommand(arg string) {
+// mode is the execution mode in force: the saved one, or dangerous while that is switched on.
+func (a *App) mode() string {
+	if a.dangerous {
+		return "dangerous"
+	}
+	return a.Config.Execution.Mode
+}
+
+// protocol is how the assistant takes part under the mode in force; dangerous mode always drives the steps.
+func (a *App) protocol() string {
+	if a.dangerous {
+		return "agent"
+	}
+	return a.Config.Execution.Protocol()
+}
+
+// modeCommand shows or sets the execution mode. a saved mode is written to configuration; dangerous is not.
+func (a *App) modeCommand(arg string) tea.Cmd {
+	var cmd tea.Cmd
 	switch arg {
 	case "":
-	case "manual":
+	case "manual", "blocks":
 		a.dangerous = false
+		if a.Config.Execution.Mode != arg {
+			cmd = a.set("execution.mode", arg)
+			if a.Config.Execution.Mode != arg {
+				// the status line already says why the mode could not be saved.
+				return cmd
+			}
+		}
 	case "dangerous":
 		if a.demo {
 			a.notice = "dangerous mode is disabled in demo mode"
-			return
+			return nil
 		}
 		a.dangerous = true
 	case "auto":
-		a.notice = "auto mode is not available yet · manual asks for each command, dangerous asks for none"
-		return
+		a.notice = "auto mode is not available yet · /mode blocks, manual or dangerous"
+		return nil
 	default:
-		a.notice = "usage: /mode manual or /mode dangerous"
-		return
+		a.notice = "usage: /mode blocks, /mode manual or /mode dangerous"
+		return nil
 	}
-	a.notice = "mode: manual · you approve each command and tool call"
-	if a.dangerous {
-		a.notice = "mode: dangerous · the assistant's commands and tool calls run without asking, until you quit or /mode manual"
-	}
+	a.notice = map[string]string{
+		"blocks":    "mode: blocks · the assistant suggests and requests commands; you approve each and decide what it sees",
+		"manual":    "mode: manual · the assistant works through the task; you approve each command and tool call",
+		"dangerous": "mode: dangerous · the assistant's commands and tool calls run without asking, until you quit or change the mode",
+	}[a.mode()]
+	return cmd
 }

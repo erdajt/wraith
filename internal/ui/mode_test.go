@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/charmbracelet/x/ansi"
+	"github.com/erdajt/wraith/internal/config"
 	"github.com/erdajt/wraith/internal/ollama"
 	"github.com/erdajt/wraith/internal/session"
 )
@@ -58,7 +59,7 @@ func TestDangerousModeStillObeysACommandPolicy(t *testing.T) {
 // TestDangerousModeCallsAToolWithoutAsking treats a tool that normally asks like one that does not.
 func TestDangerousModeCallsAToolWithoutAsking(t *testing.T) {
 	a := pluginFixture(t, echoExtension)
-	a.Config.Execution.Mode = "agent"
+	a.Config.Execution.Mode = "manual"
 	a.runCommand("/mode dangerous")
 	a.proposeExtension("inspect", []byte(`{"message":"original"}`))
 	if a.popup != nil || a.proposal != nil || len(a.jobs.Snapshot()) != 1 {
@@ -66,21 +67,32 @@ func TestDangerousModeCallsAToolWithoutAsking(t *testing.T) {
 	}
 }
 
-// TestModeCommandSwitchesAndTheHeaderSaysWhichModeIsOn keeps the mode visible, and dangerous mode out of the configuration.
+// TestModeCommandSwitchesAndTheHeaderSaysWhichModeIsOn keeps one mode, visible in the header: blocks and manual
+// are saved, dangerous is not and always drives the steps.
 func TestModeCommandSwitchesAndTheHeaderSaysWhichModeIsOn(t *testing.T) {
 	a := fixture(t)
 	a.width, a.height = 120, 30
 	header := func() string { return ansi.Strip(strings.Split(a.View(), "\n")[1]) }
-	if a.dangerous || !strings.Contains(header(), "mode:manual") {
+	saved := func() string {
+		c, err := config.LoadDirectory(a.Paths.Config)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return c.Execution.Mode
+	}
+	if a.mode() != "manual" || a.protocol() != "agent" || !strings.Contains(header(), "mode:manual") {
 		t.Fatalf("a workspace does not start in manual mode: %q", header())
 	}
-	saved := a.Config
+	a.runCommand("/mode blocks")
+	if a.mode() != "blocks" || a.protocol() != "blocks" || saved() != "blocks" || !strings.Contains(header(), "mode:blocks") || !strings.Contains(a.notice, "mode: blocks") {
+		t.Fatalf("blocks mode is not on, not shown or not saved: %q %q", header(), a.notice)
+	}
 	a.runCommand("/mode dangerous")
-	if !a.dangerous || !strings.Contains(header(), "mode:dangerous") || !strings.Contains(a.notice, "without asking") || a.Config.Execution != saved.Execution {
+	if a.mode() != "dangerous" || a.protocol() != "agent" || saved() != "blocks" || !strings.Contains(header(), "mode:dangerous") || !strings.Contains(a.notice, "without asking") {
 		t.Fatalf("dangerous mode is not on, not shown, or reached the configuration: %q %q", header(), a.notice)
 	}
 	a.runCommand("/mode auto")
-	if !a.dangerous || !strings.Contains(a.notice, "not available yet") {
+	if a.mode() != "dangerous" || !strings.Contains(a.notice, "not available yet") {
 		t.Fatalf("an unavailable mode changed the mode: %q", a.notice)
 	}
 	a.runCommand("/mode")
@@ -88,11 +100,11 @@ func TestModeCommandSwitchesAndTheHeaderSaysWhichModeIsOn(t *testing.T) {
 		t.Fatalf("the mode is not reported: %q", a.notice)
 	}
 	a.runCommand("/mode sometimes")
-	if !a.dangerous || !strings.Contains(a.notice, "usage: /mode") {
+	if a.mode() != "dangerous" || !strings.Contains(a.notice, "usage: /mode") {
 		t.Fatalf("an unknown mode changed the mode: %q", a.notice)
 	}
 	a.runCommand("/mode manual")
-	if a.dangerous || !strings.Contains(header(), "mode:manual") {
-		t.Fatalf("manual mode did not come back: %q", header())
+	if a.mode() != "manual" || saved() != "manual" || !strings.Contains(header(), "mode:manual") {
+		t.Fatalf("manual mode did not come back or was not saved: %q", header())
 	}
 }

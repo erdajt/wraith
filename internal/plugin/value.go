@@ -161,5 +161,6 @@ func changeConfig(c config.Config, path string, value any) (config.Config, error
 	if err := decoder.Decode(&next); err != nil {
 		return c, err
 	}
+	next.Modernize()
 	return next, next.Validate()
 }

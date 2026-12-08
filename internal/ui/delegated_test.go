@@ -105,7 +105,7 @@ func TestBackgroundToolReportsWithItsCompletionNotice(t *testing.T) {
   wraith.schedule(function() wraith.invocation.finish(id,"all quiet\nnothing found") end)
  end
 })`)
-	a.Config.Execution.Mode = "agent"
+	a.Config.Execution.Mode = "manual"
 	seen := modelCalls(a, func(string) string { return "noted" })
 	a.proposeExtension("survey", []byte(`{}`))
 	if a.proposal == nil || a.proposal.timeout != delegatedTimeout {
@@ -206,7 +206,7 @@ func finished(ctx context.Context, a *App, id string) (runner.Record, error) {
 // hands its reply back as that call's result, and continues the same conversation on a later call.
 func TestDelegatedConversationReportsThroughItsToolCallAndResumes(t *testing.T) {
 	a := pluginFixture(t, agentTool)
-	a.Config.Execution.Mode = "agent"
+	a.Config.Execution.Mode = "manual"
 	seen := modelCalls(a, func(all string) string {
 		if strings.Contains(all, "background command") {
 			return "waiting for the scout"
@@ -253,7 +253,7 @@ func TestDelegatedConversationReportsThroughItsToolCallAndResumes(t *testing.T) 
 // TestStoppingTheToolCallEndsItsConversation cancels the request in flight once the job is stopped.
 func TestStoppingTheToolCallEndsItsConversation(t *testing.T) {
 	a := pluginFixture(t, agentTool)
-	a.Config.Execution.Mode = "agent"
+	a.Config.Execution.Mode = "manual"
 	asked, dropped := make(chan struct{}, 1), make(chan struct{}, 1)
 	a.Client.HTTP.Transport = transport(func(r *http.Request) (*http.Response, error) {
 		body, _ := io.ReadAll(r.Body)
@@ -290,7 +290,7 @@ func TestStoppingTheToolCallEndsItsConversation(t *testing.T) {
 // TestTaskStopTakesTheIdOfAConversationItStarted stops an agent by the id its report names, without a job id.
 func TestTaskStopTakesTheIdOfAConversationItStarted(t *testing.T) {
 	a := pluginFixture(t, agentTool)
-	a.Config.Execution.Mode = "agent"
+	a.Config.Execution.Mode = "manual"
 	asked := make(chan struct{}, 1)
 	a.Client.HTTP.Transport = transport(func(r *http.Request) (*http.Response, error) {
 		body, _ := io.ReadAll(r.Body)
@@ -339,7 +339,7 @@ func TestTaskStopTakesTheIdOfAConversationItStarted(t *testing.T) {
 // TestConversationRunNeedsADelegatedToolCall fails a call from a tool that was not registered to outlive its turn.
 func TestConversationRunNeedsADelegatedToolCall(t *testing.T) {
 	a := pluginFixture(t, strings.Replace(agentTool, "background=true,", "", 1))
-	a.Config.Execution.Mode = "agent"
+	a.Config.Execution.Mode = "manual"
 	modelCalls(a, func(string) string { return "noted" })
 	job, first := delegate(t, a, `{"prompt":"look around"}`)
 	var record runner.Record
@@ -355,7 +355,7 @@ func TestConversationRunNeedsADelegatedToolCall(t *testing.T) {
 // TestPromptForAWorkingConversationJoinsItsQueue answers the second tool call at once and leaves the report to the first.
 func TestPromptForAWorkingConversationJoinsItsQueue(t *testing.T) {
 	a := pluginFixture(t, agentTool)
-	a.Config.Execution.Mode = "agent"
+	a.Config.Execution.Mode = "manual"
 	asked, release, told := make(chan struct{}, 4), make(chan struct{}), make(chan string, 8)
 	a.Client.HTTP.Transport = transport(func(r *http.Request) (*http.Response, error) {
 		body, _ := io.ReadAll(r.Body)
@@ -425,7 +425,7 @@ func TestPromptForAWorkingConversationJoinsItsQueue(t *testing.T) {
 // TestInterruptingPromptReplacesWhatAWorkingConversationIsDoing cuts off the reply in flight and sends the new prompt at once.
 func TestInterruptingPromptReplacesWhatAWorkingConversationIsDoing(t *testing.T) {
 	a := pluginFixture(t, agentTool)
-	a.Config.Execution.Mode = "agent"
+	a.Config.Execution.Mode = "manual"
 	asked := make(chan struct{}, 4)
 	a.Client.HTTP.Transport = transport(func(r *http.Request) (*http.Response, error) {
 		body, _ := io.ReadAll(r.Body)
@@ -476,7 +476,7 @@ func TestInterruptingPromptReplacesWhatAWorkingConversationIsDoing(t *testing.T)
 // TestPromptForAnotherConversationsAgentIsRefused keeps a conversation from steering an agent it did not start.
 func TestPromptForAnotherConversationsAgentIsRefused(t *testing.T) {
 	a := pluginFixture(t, agentTool)
-	a.Config.Execution.Mode = "agent"
+	a.Config.Execution.Mode = "manual"
 	modelCalls(a, func(string) string { return "noted" })
 	stranger := &conversation{Session: session.New(a.Session.Model)}
 	stranger.Session.Parent = session.ID()
@@ -495,7 +495,7 @@ func TestPromptForAnotherConversationsAgentIsRefused(t *testing.T) {
 // TestDelegatedPromptKeepsPrivateValuesAsReferences stores what the tool call said without the values it resolved.
 func TestDelegatedPromptKeepsPrivateValuesAsReferences(t *testing.T) {
 	a := pluginFixture(t, agentTool)
-	a.Config.Execution.Mode = "agent"
+	a.Config.Execution.Mode = "manual"
 	secret(t, a, "TOKEN=hunter2-value")
 	modelCalls(a, func(string) string { return "noted" })
 	job, first := delegate(t, a, `{"prompt":"log in with hunter2-value"}`)

@@ -89,7 +89,7 @@ func (a *App) runPendingTool() tea.Cmd {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	state := &outputReadState{
 		owner: a.conversation, pending: a.pendingTool, request: request, runtime: a.plugins,
-		session: a.Session.ID, generation: a.generation, mode: a.Config.Execution.Mode,
+		session: a.Session.ID, generation: a.generation, mode: a.protocol(),
 		variables: a.Variables, cancel: cancel,
 	}
 	a.outputRead = state
@@ -252,7 +252,7 @@ func (a *App) reconcileOutputRead() {
 	if state == nil {
 		return
 	}
-	ownerChanged := state.session != a.Session.ID || state.generation != a.generation || state.runtime != a.plugins || state.mode != a.Config.Execution.Mode
+	ownerChanged := state.session != a.Session.ID || state.generation != a.generation || state.runtime != a.plugins || state.mode != a.protocol()
 	if ownerChanged && a.pendingTool == state.pending {
 		a.pendingTool = nil
 	}

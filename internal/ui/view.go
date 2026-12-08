@@ -56,7 +56,7 @@ func (a *App) View() string {
 	if a.dangerous {
 		model += ink(p.Warn, "  mode:dangerous")
 	} else {
-		model += ink(p.Second, "  mode:manual")
+		model += ink(p.Second, "  mode:"+a.Config.Execution.Mode)
 	}
 	rows[1] = base(p, model+strings.Repeat(" ", max(1, w-ansi.StringWidth(model)-ansi.StringWidth(usage)-2))+usage, w)
 	rows[2] = base(p, ink(p.Border, strings.Repeat("─", w)), w)

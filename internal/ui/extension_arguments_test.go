@@ -39,7 +39,7 @@ func TestExtensionArgumentsPreserveJSONStructureAcrossPrivateExpansion(t *testin
 
 func TestExtensionApprovalKeepsItsPrivateSnapshotAndRejectsStaleTurns(t *testing.T) {
 	a := pluginFixture(t, echoExtension)
-	a.Config.Execution.Mode = "agent"
+	a.Config.Execution.Mode = "manual"
 	a.environmentCommand("set TARGET=first.example", false)
 	a.popup = nil
 	a.proposeExtension("inspect", []byte(`{"message":"wraith::TARGET"}`))
@@ -60,7 +60,7 @@ func TestExtensionApprovalKeepsItsPrivateSnapshotAndRejectsStaleTurns(t *testing
 
 func TestExtensionRemovedDefinitionExpiresApproval(t *testing.T) {
 	a := pluginFixture(t, echoExtension+`wraith.commands.create("remove",function() wraith.tools.unregister("inspect") end)`)
-	a.Config.Execution.Mode = "agent"
+	a.Config.Execution.Mode = "manual"
 	a.proposeExtension("inspect", []byte(`{"message":"value"}`))
 	applyPluginEvents(t, a, a.callPlugin(a.pluginManifest.Commands[0].Callback, "", ""))
 	a.approvalAction("run")
