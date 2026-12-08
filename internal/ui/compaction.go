@@ -93,7 +93,7 @@ func (a *App) finishCompact(m compactMsg) tea.Cmd {
 		a.restoreQueued()
 		a.notice = "compaction stopped: " + m.Err.Error()
 		a.failUnseen()
-		return nil
+		return a.reoffer()
 	}
 
 	m.Session.Draft = a.Session.Draft
@@ -105,7 +105,7 @@ func (a *App) finishCompact(m compactMsg) tea.Cmd {
 		a.restoreQueued()
 		a.notice = "could not commit compacted context: " + err.Error()
 		a.failUnseen()
-		return nil
+		return a.reoffer()
 	}
 	if a.onScreen() {
 		// the windows and their folds show this conversation, so they follow its messages to their new places.
@@ -157,7 +157,8 @@ func (a *App) declineCompact() tea.Cmd {
 		return a.startCompact()
 	}
 	if a.proposal != nil {
-		return a.approve(*a.proposal)
+		// the key that answered this question may be followed by another: the approval waits for quiet like any other.
+		return a.raise("command approval", a.approveProposal)
 	}
 	return nil
 }

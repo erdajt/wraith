@@ -69,6 +69,46 @@ func TestAgentStopsAtStepBudget(t *testing.T) {
 	if a.proposal != nil || !strings.Contains(a.notice, "step limit") {
 		t.Fatal("step budget bypassed")
 	}
+	last := a.Session.Messages[len(a.Session.Messages)-1]
+	if !last.Notice() || !strings.Contains(last.Content, "did not run: this turn has used its 8 steps") {
+		t.Fatalf("the conversation does not say why the request went nowhere: %+v", last)
+	}
+
+	asked := 0
+	a.Client.HTTP.Transport = transport(func(r *http.Request) (*http.Response, error) {
+		asked++
+		reply, _ := json.Marshal(map[string]any{"done": true, "message": map[string]string{"role": "assistant", "content": "```wraith-run\n{\"command\":\"printf y\",\"reason\":\"test\"}\n```"}})
+		return response(string(reply)), nil
+	})
+	a.runCommand("/retry")
+	if a.agentStopped || a.agentSteps != 0 {
+		t.Fatal("asking again did not give the turn a new allowance")
+	}
+	drain(t, a)
+	if asked != 1 || a.proposal == nil || a.proposal.Command != "printf y" {
+		t.Fatalf("the request made after asking again was dropped: calls=%d proposal=%+v notice=%q", asked, a.proposal, a.notice)
+	}
+}
+
+// TestPromptOverAPendingRequestTellsTheModel records that the request was set aside, ahead of the new prompt.
+func TestPromptOverAPendingRequestTellsTheModel(t *testing.T) {
+	a := fixture(t)
+	a.Client.HTTP.Transport = transport(func(r *http.Request) (*http.Response, error) {
+		return response(`{"done":true,"message":{"role":"assistant","content":"understood"}}`), nil
+	})
+	a.generation, a.agentStopped = session.ID(), false
+	a.Session.Messages = []session.Message{{Role: "user", Content: "look around"}, {Role: "assistant", Content: "```wraith-run\n{\"command\":\"id\",\"reason\":\"test\"}\n```"}}
+	a.proposal = &proposal{Command: "id", Reason: "test", Continue: true}
+	a.Prompt.Set("do something else instead")
+	a.submit()
+	drain(t, a)
+
+	if m := a.Session.Messages; len(m) != 5 || !m[2].Notice() || !strings.Contains(m[2].Content, "the last request was not run") || m[3].Content != "do something else instead" || m[4].Content != "understood" {
+		t.Fatalf("the model is not told its request was set aside: %+v", a.Session.Messages)
+	}
+	if a.proposal != nil {
+		t.Fatal("the set-aside request is still pending")
+	}
 }
 
 // TestBackgroundApprovalReturnsReceiptAndDenialSparesItsJob stops the turn and the command it waits on at a

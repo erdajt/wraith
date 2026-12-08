@@ -58,13 +58,18 @@ func (a *App) editRequest(kind, language, text string) tea.Cmd {
 
 // declineCommand records denial and stops the requesting agent turn when applicable.
 func (a *App) declineCommand() {
+	a.turnDown("the requested command was declined and was not executed. do not repeat it unless asked.")
+}
+
+// turnDown ends a request without running it and tells the model why, in the words of whoever refused it.
+func (a *App) turnDown(why string) {
 	if a.policyCancel != nil {
 		a.policyCancel()
 		a.policyCancel = nil
 	}
 	if a.proposal != nil && a.proposal.Continue {
 		a.stopAgent("decline")
-		a.Session.Messages = append(a.Session.Messages, session.Message{Role: "notice", Content: "the requested command was declined and was not executed. do not repeat it unless asked."})
+		a.Session.Messages = append(a.Session.Messages, session.Message{Role: "notice", Content: why})
 		a.persist("command declined")
 	}
 
@@ -114,4 +119,17 @@ func (a *App) interrupt() {
 	if engaged {
 		a.stopAgent("user")
 	}
+}
+
+// unanswered records why a request the assistant made got no result, so that neither the user nor the
+// model is left with a request that went nowhere. status is what the status line says about it.
+func (a *App) unanswered(reason, status string) {
+	a.Session.Messages = append(a.Session.Messages, session.Message{Role: "notice", Content: reason})
+	a.persist(status)
+}
+
+// overBudget ends a turn that has used its steps and says so in the conversation.
+func (a *App) overBudget(what string) {
+	a.agentStopped = true
+	a.unanswered(fmt.Sprintf("the %s was not offered to the user and did not run: this turn has used its %d steps. the turn has ended and continues when the user sends a prompt.", what, a.Config.Execution.MaxSteps), "step limit reached · send a prompt or /retry to continue")
 }

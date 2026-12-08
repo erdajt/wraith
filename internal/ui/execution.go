@@ -88,6 +88,10 @@ func (a *App) runApproved() tea.Cmd {
 	p := *a.proposal
 	if err := a.prepareProposal(&p); err != nil {
 		a.notice = err.Error()
+		if a.popup == nil && !p.Continue {
+			// a block run by hand has no dialog to return to, so nothing stays pending behind the message.
+			a.proposal = nil
+		}
 		return nil
 	}
 	if p.launch.Session != a.Session.ID || p.launch.Generation != a.generation {

@@ -71,6 +71,10 @@ func (a *App) submit() tea.Cmd {
 	released := a.releaseAwaited(&probe)
 	// prompts still queued were written first, so they are sent first, in the same save.
 	a.takeQueued(&probe)
+	if a.proposal != nil && a.proposal.Continue || a.pendingTool != nil {
+		// the prompt takes the place of what the assistant was waiting to do, and the model is told so.
+		probe.Messages = append(probe.Messages, session.Message{Role: "notice", Content: "the last request was not run: the user sent a new prompt before deciding on it."})
+	}
 	probe.Messages = append(probe.Messages, session.Message{Role: "user", Content: text})
 	if _, err := a.chatBudget(probe); err != nil {
 		a.notice = err.Error()
@@ -385,8 +389,7 @@ func (a *App) receive(m streamMsg) tea.Cmd {
 		}
 		if request != nil {
 			if a.agentSteps >= a.Config.Execution.MaxSteps {
-				a.agentStopped = true
-				a.notice = "command step limit reached · send a prompt to continue"
+				a.overBudget("requested command")
 				return nil
 			}
 			a.proposal = &proposal{Command: request.Command, Reason: request.Reason, Text: request.Command, Language: "sh", Source: "model", Continue: true, Background: request.Background}

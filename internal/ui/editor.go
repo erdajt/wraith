@@ -148,7 +148,20 @@ func (a *App) editResponse() tea.Cmd {
 }
 
 // finishEdit validates and applies saved edits, retaining the temporary file when application fails.
+// a request whose edit came to nothing gets its dialog back.
 func (a *App) finishEdit(m editedMsg) tea.Cmd {
+	cmd := a.applyEdit(m)
+	if m.Kind == "run" || m.Kind == "extension-tool" {
+		// an edit that was not saved, or could not be used, leaves the request as it was: undecided.
+		if again := a.reoffer(); again != nil {
+			return again
+		}
+	}
+	return cmd
+}
+
+// applyEdit applies one finished edit to what it was opened for.
+func (a *App) applyEdit(m editedMsg) tea.Cmd {
 	a.editing = false
 	text, saved, err := m.File.Result(m.Err)
 	applied := false

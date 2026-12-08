@@ -1,11 +1,14 @@
 package ui
 
 import (
+	"context"
+	"os"
 	"strings"
 	"testing"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/erdajt/wraith/internal/editor"
 	"github.com/erdajt/wraith/internal/ollama"
 	"github.com/erdajt/wraith/internal/runner"
 	"github.com/erdajt/wraith/internal/session"
@@ -251,7 +254,13 @@ func TestCompactionQuestionIsHeldAndTheApprovalFollowsIt(t *testing.T) {
 	if a.popup == nil || a.popup.Kind != "compact" {
 		t.Fatal("compaction question did not open")
 	}
+	a.lastKey = time.Now()
 	a.declineCompact()
+	if a.popup != nil || a.held == nil || a.held.label != "command approval" {
+		t.Fatal("the approval opened under the key that answered the compaction question")
+	}
+	a.lastKey = time.Now().Add(-2 * time.Second)
+	a.Update(tick(time.Now()))
 	if a.popup == nil || a.popup.Kind != "approval" {
 		t.Fatal("the approval did not follow the compaction answer")
 	}
@@ -270,5 +279,58 @@ func TestQueuedPromptIsSentBesideADraftTypedSince(t *testing.T) {
 	drain(t, a)
 	if len(*seen) != 1 || len(a.queued) != 0 || a.Prompt.String() != draft.String() || a.Prompt.Pos != draft.Pos || a.Prompt.Mode != draft.Mode {
 		t.Fatalf("queue waited for, or disturbed, the next draft: %d calls", len(*seen))
+	}
+}
+
+// TestRequestKeepsItsDialogWhenItsEditOrCompactionComesToNothing never leaves a request pending with nothing
+// on screen: the dialog returns, and the status line still says what happened.
+func TestRequestKeepsItsDialogWhenItsEditOrCompactionComesToNothing(t *testing.T) {
+	for _, route := range []string{"editor closed", "edit unusable", "compaction failed"} {
+		t.Run(route, func(t *testing.T) {
+			a := fixture(t)
+			a.generation, a.agentStopped = session.ID(), false
+			a.approve(proposal{Command: "printf original", Language: "sh", Source: "model", Continue: true})
+			if a.popup == nil || a.popup.Kind != "approval" {
+				t.Fatal("no approval to start from")
+			}
+			a.popup = nil
+			want := ""
+			switch route {
+			case "compaction failed":
+				a.finishCompact(compactMsg{Err: context.Canceled})
+				want = "compaction stopped"
+			default:
+				file, err := editor.Prepare(a.Paths.Cache, ".sh", a.proposal.Resolved)
+				if err != nil {
+					t.Fatal(err)
+				}
+				want = "editor closed without saving"
+				if route == "edit unusable" {
+					if err = os.WriteFile(file.Path, []byte("  \n"), 0600); err != nil {
+						t.Fatal(err)
+					}
+					want = "edited command is empty"
+				}
+				a.editing = true
+				a.finishEdit(editedMsg{Kind: "run", Language: "sh", File: file})
+			}
+			if a.popup == nil || a.popup.Kind != "approval" || a.proposal == nil || a.proposal.Command != "printf original" {
+				t.Fatalf("the request lost its dialog: popup=%v proposal=%v notice=%q", a.popup, a.proposal, a.notice)
+			}
+			if !strings.Contains(a.notice, want) {
+				t.Fatalf("the status line lost its reason: %q", a.notice)
+			}
+		})
+	}
+}
+
+// TestBlockThatCannotBePreparedLeavesNothingPending keeps a failed manual run from blocking later commands.
+func TestBlockThatCannotBePreparedLeavesNothingPending(t *testing.T) {
+	a := fixture(t)
+	a.Config.Execution.CommandTimeout = "soon"
+	a.proposal = &proposal{Command: "printf x", Source: "block"}
+	a.runApproved()
+	if a.proposal != nil || a.notice == "" {
+		t.Fatalf("a block that could not be prepared stayed pending: %+v notice=%q", a.proposal, a.notice)
 	}
 }

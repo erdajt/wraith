@@ -111,6 +111,8 @@ func (a *App) sessionCommand(name, arg string) tea.Cmd {
 			a.notice = "no interrupted request to retry"
 			return nil
 		}
+		// asking again is the user's word to go on, with a turn's full allowance.
+		a.agentStopped, a.agentSteps, a.agentReads = false, 0, 0
 		return a.continueEvidence()
 	case "terminal-restart":
 		n, err := strconv.Atoi(arg)

@@ -29,15 +29,14 @@ func (a *App) proposeExtension(name string, arguments json.RawMessage) tea.Cmd {
 		return nil
 	}
 	if a.agentSteps >= a.Config.Execution.MaxSteps {
-		a.agentStopped = true
-		a.notice = "tool step limit reached · send a prompt to continue"
+		a.overBudget("requested tool call")
 		return nil
 	}
 	manifest := a.plugins.Manifest()
 	definitions := manifest.Tools
 	index := slices.IndexFunc(definitions, func(d plugin.ToolDefinition) bool { return d.Name == name })
 	if index < 0 {
-		a.notice = "extension tool is unavailable: " + name
+		a.unanswered("the tool call was not made: no tool named "+name+" is available now.", "extension tool is unavailable: "+name)
 		return nil
 	}
 	definition := definitions[index]
@@ -46,7 +45,7 @@ func (a *App) proposeExtension(name string, arguments json.RawMessage) tea.Cmd {
 		err = schema.Validate(arguments)
 	}
 	if err != nil {
-		a.notice = "extension arguments: " + err.Error()
+		a.unanswered("the tool call was not made: its arguments do not fit the tool: "+err.Error(), "extension arguments: "+err.Error())
 		return nil
 	}
 	if err = a.refreshVariables(); err != nil {

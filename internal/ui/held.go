@@ -130,8 +130,11 @@ func (a *App) approveProposal() tea.Cmd {
 	}
 	cmd := a.approve(*request)
 	if a.proposal == request {
-		// it could not be shown, so it could never be answered; the status line says why.
+		// it could not be shown, so it could never be answered; the status line says why, and so does the conversation.
 		a.proposal = nil
+		if request.Continue {
+			a.unanswered("the request was not offered to the user and did not run: "+a.Variables.Redact(a.notice)+".", a.notice)
+		}
 	}
 	return cmd
 }
@@ -142,4 +145,18 @@ func (a *App) cautious() {
 		a.popup.Index = max(0, slices.IndexFunc(a.popup.Items, func(i item) bool { return i.Value == "view" }))
 	}
 	a.wary = false
+}
+
+// reoffer gives a request that has lost its dialog the dialog back and keeps the status line that says why.
+// a request is decided by the user or told to the model; it is never left pending with nothing on screen.
+func (a *App) reoffer() tea.Cmd {
+	if a.proposal == nil || a.held != nil || a.popup != nil || a.busy || a.editing {
+		return nil
+	}
+	why := a.notice
+	cmd := a.raise("command approval", a.approveProposal)
+	if a.proposal != nil {
+		a.notice = why
+	}
+	return cmd
 }

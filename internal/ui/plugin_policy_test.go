@@ -94,6 +94,9 @@ func TestCommandPolicyRejectsDenialCancellationAndInvalidTuple(t *testing.T) {
 			if failure == "deny" && !strings.Contains(a.notice, "outside scope") {
 				t.Fatal("policy denial reason was hidden")
 			}
+			if n := len(a.Session.Messages); failure == "deny" && (n == 0 || !strings.Contains(a.Session.Messages[n-1].Content, "a command policy refused it (denied: outside scope)")) {
+				t.Fatalf("the model is not told the policy refused, and why: %+v", a.Session.Messages)
+			}
 		})
 	}
 }
