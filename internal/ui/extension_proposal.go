@@ -75,7 +75,19 @@ func (a *App) proposeExtension(name string, arguments json.RawMessage) tea.Cmd {
 		Extension: &extensionProposal{Runtime: a.plugins, Definition: definition, Schema: schema, Arguments: resolved},
 		launch:    runner.Record{ID: session.ID(), Session: a.Session.ID, Generation: a.generation, Directory: a.Directory, Source: "extension:" + name, Background: true, Agent: true, AgentRequested: true, Detached: definition.Background, Delegated: definition.Background, ShareOutput: true, CaptureLimit: a.Config.Execution.CaptureBytes, TailLimit: a.Config.Execution.TailBytes},
 	}
+	if definition.Approval == "none" {
+		// the tool declared that calling it is not a decision: whatever it starts asks for its own approvals.
+		return a.runExtension(p)
+	}
 	return a.showExtensionApproval(p)
+}
+
+// unasked reports whether a tool runs without an approval dialog.
+func (a *App) unasked(name string) bool {
+	if a.plugins == nil {
+		return false
+	}
+	return slices.ContainsFunc(a.plugins.Manifest().Tools, func(d plugin.ToolDefinition) bool { return d.Name == name && d.Approval == "none" })
 }
 
 // resolveToolArguments expands string values without turning private data into JSON syntax or field names.

@@ -162,7 +162,7 @@ function wraith.providers.unregister(name) end
 ---@class Wraith.ToolRegistration
 ---@field description? string
 ---@field replace? boolean
----@field approval? 'required'|'read_only' metadata only; both require native approval
+---@field approval? 'required'|'read_only'|'none' required and read_only ask before each call; none starts it without a dialog
 ---@field background? boolean a delegated task: outlives its turn for up to 24 hours and reports with its completion notice
 ---@field parameters Wraith.Schema object root required; references are unsupported
 ---@field run fun(ctx: Wraith.Context<Wraith.ToolInput>) emit and finish arbitrary bounded json

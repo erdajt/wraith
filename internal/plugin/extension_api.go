@@ -94,7 +94,7 @@ func (e *engine) installExtensions(api *lua.LTable) {
 					if slices.Contains([]string{"run", "command", "output", "poll", "request_command", "read_output", "task_output", "task_search", "task_stop", "wraith-run", "wraith-tool"}, name) || len(layers) > 0 && !replace || len(layers) >= 32 || len(layers) == 0 && len(e.toolLayers) >= 64 {
 						L.RaiseError("tool is reserved or registration limit reached")
 					}
-					if callbacks["run"] == nil || !slices.Contains([]string{"required", "read_only"}, approval) {
+					if callbacks["run"] == nil || !slices.Contains([]string{"required", "read_only", "none"}, approval) {
 						L.RaiseError("tool requires a callback and valid approval policy")
 					}
 					if _, err := modeltool.Compile(parameters); err != nil {

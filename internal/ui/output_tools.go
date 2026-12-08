@@ -45,6 +45,9 @@ func (a *App) runPendingTool() tea.Cmd {
 	if a.pendingTool.Tool == "extension" {
 		request := *a.pendingTool
 		a.pendingTool = nil
+		if a.unasked(request.Name) {
+			return a.proposeExtension(request.Name, request.Arguments)
+		}
 		return a.raise("tool approval", func() tea.Cmd { return a.proposeExtension(request.Name, request.Arguments) })
 	}
 	if a.agentReads >= a.Config.Execution.MaxReads {

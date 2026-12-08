@@ -137,7 +137,7 @@ wraith.tools.register("describe_workspace", {
 })
 ```
 
-`approval` defaults to `"required"`. `"read_only"` is a declaration for host policy; current host policy requires approval for both values. native command and task tool names are reserved, including `task_output`, `task_search` and `task_stop`. model tools enter the agent tool catalog; blocks mode and compaction do not advertise them. the handler receives `{ arguments, job_id, directory }` in `ctx.data`. arguments contain resolved local values after approval. streamed and final results become output in the tracked job.
+`approval` defaults to `"required"`. `"read_only"` is a declaration for host policy; current host policy requires approval for both values. `"none"`, behind `wraith.capabilities.tool_approval_none`, starts the call without a dialog: use it for a tool whose call is not itself a decision, because whatever it goes on to start asks for its own approvals. the arguments are then never shown before the call. native command and task tool names are reserved, including `task_output`, `task_search` and `task_stop`. model tools enter the agent tool catalog; blocks mode and compaction do not advertise them. the handler receives `{ arguments, job_id, directory }` in `ctx.data`. arguments contain resolved local values after approval. streamed and final results become output in the tracked job.
 
 `background = true` registers a delegated task. the model gets a receipt at once and the result with the completion notice, so it does not wait or poll. the call may stay open for up to 24 hours, is not stopped when its turn is, and does not count toward `max_jobs`; `task_stop`, `/jobs` and unloading the owner still end it. a text result is written to the job output as plain text.
 

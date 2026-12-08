@@ -138,16 +138,25 @@ func delegate(t *testing.T, a *App, arguments string) (string, tea.Cmd) {
 	return call(t, a, "agent", arguments)
 }
 
-// call approves one call of a model tool and returns its job and what must run next.
+// call makes one call of a model tool, approving it when it asks, and returns its job and what must run next.
 func call(t *testing.T, a *App, tool, arguments string) (string, tea.Cmd) {
 	t.Helper()
-	a.proposeExtension(tool, []byte(arguments))
-	if a.proposal == nil {
-		t.Errorf("%s was not proposed: %q", tool, a.notice)
-		return "", nil
+	known := map[string]bool{}
+	for _, job := range a.jobs.Snapshot() {
+		known[job.Record.ID] = true
 	}
-	id := a.proposal.launch.ID
-	return id, a.approvalAction("run")
+	started := a.proposeExtension(tool, []byte(arguments))
+	if a.proposal != nil {
+		id := a.proposal.launch.ID
+		return id, a.approvalAction("run")
+	}
+	for _, job := range a.jobs.Snapshot() {
+		if !known[job.Record.ID] {
+			return job.Record.ID, started
+		}
+	}
+	t.Errorf("%s was neither proposed nor started: %q", tool, a.notice)
+	return "", nil
 }
 
 // idle waits until the conversation on screen has no reply in flight.
