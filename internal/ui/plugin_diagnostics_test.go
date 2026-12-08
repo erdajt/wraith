@@ -27,6 +27,7 @@ func TestLuaStartupPrintUsesWorkspaceNotice(t *testing.T) {
 
 func TestLuaReloadAndCallbackPrintUseNotices(t *testing.T) {
 	a := pluginFixture(t, "")
+	a.demo = true
 	if err := config.Save(config.File(a.Paths.Config), a.Config); err != nil {
 		t.Fatal(err)
 	}

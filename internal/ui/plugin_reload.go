@@ -60,6 +60,9 @@ func LoadPlugin(ctx context.Context, directory string, c config.Config, location
 		shipped := plugin.OfficialPackage{Name: entry.Name, Source: entry.Source, Directory: selected.Path, Module: entry.Module}
 		options.Official = append(options.Official, shipped)
 	}
+	if len(options.Packages) == 0 {
+		return nil, errors.New("this build pins no package manager")
+	}
 	r, err := plugin.OpenWithOptions(ctx, directory, c, PluginActions(), options)
 	if err != nil {
 		return nil, err
