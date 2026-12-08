@@ -98,7 +98,7 @@ end)
 		}
 	}
 
-	cancelled := submitManagerCommand(t, r, "packages.cancel", "")
+	cancelled := submitManagerCommand(t, r, "shroud", "cancel")
 	if cancelled.Err != nil || cancelled.Manifest == nil {
 		t.Fatalf("combined cancellation failed: %+v", cancelled)
 	}

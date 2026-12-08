@@ -151,7 +151,7 @@ func TestManagerStartupFailedInstallationRequiresExplicitRetry(t *testing.T) {
 	r := openManagerRuntime(t, managerStartupController)
 	drainManagerEvents(t, r, submitManagerCommand(t, r, "wake", ""))
 	notices := drainManagerEvents(t, r, submitManagerCommand(t, r, "finish", "failed"))
-	if len(notices) != 1 || notices[0] != "package startup: fixture failed; use /packages.retry or /packages.cancel" {
+	if len(notices) != 1 || notices[0] != "package startup: fixture failed; use :shroud retry or :shroud cancel" {
 		t.Fatalf("failed operation lacks recovery guidance: %v", notices)
 	}
 	for range 2 {

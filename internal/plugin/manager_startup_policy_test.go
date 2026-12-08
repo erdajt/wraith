@@ -190,7 +190,7 @@ end)
 	if err := os.Mkdir(local, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	drainManagerEvents(t, r, submitManagerCommand(t, r, "packages.retry", ""))
+	drainManagerEvents(t, r, submitManagerCommand(t, r, "shroud", "retry"))
 	managerCommand(t, r, "verify", "repaired")
 	if len(r.Manifest().Resources) != 0 {
 		t.Fatal("local directory repair reserved installation resources")

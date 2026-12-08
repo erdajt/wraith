@@ -81,7 +81,7 @@ end)
 	if err := os.RemoveAll(source); err != nil {
 		t.Fatal(err)
 	}
-	result := submitManagerCommand(t, r, "packages.retry", "")
+	result := submitManagerCommand(t, r, "shroud", "retry")
 	got := driveManagerStartup(t, r, result, "activated")
 	if !slices.Equal(got, []string{"initialized", "activated"}) {
 		t.Fatalf("reconciled startup repeated work: %v", got)

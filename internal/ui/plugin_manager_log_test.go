@@ -3,6 +3,7 @@ package ui
 import (
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	tea "github.com/charmbracelet/bubbletea"
 )
@@ -17,7 +18,7 @@ manager.status=function() return {packages={package},operation={
 	a.width, a.height = 120, 40
 	applyPluginEvents(t, a, a.runCommand("packages"))
 	reader := a.inputReader()
-	if reader == nil || !strings.Contains(reader.Buffer.String(), "active package: example") || !strings.Contains(reader.Buffer.String(), "fetching exact revision") {
+	if reader == nil || !strings.Contains(reader.Buffer.String(), "example: fetching exact revision") {
 		t.Fatalf("operation progress missing: %s", a.notice)
 	}
 	applyPluginEvents(t, a, a.key(key("o")))
@@ -26,9 +27,9 @@ manager.status=function() return {packages={package},operation={
 		t.Fatal("operation log did not open")
 	}
 	text := reader.Buffer.String()
-	for _, want := range []string{"operation: transaction", "state: fetching", "progress", "[log excerpt truncated]"} {
+	for _, want := range []string{"operation transaction · fetching", "package: example", "progress", "[log excerpt truncated]"} {
 		if !strings.Contains(text, want) {
-			t.Fatalf("log missing %q", want)
+			t.Fatalf("log missing %q: %s", want, a.notice)
 		}
 	}
 	if len(text) > 8500 || strings.ContainsRune(text, '\x1b') {
@@ -39,11 +40,11 @@ manager.status=function() return {packages={package},operation={
 		a.key(key(string(char)))
 	}
 	a.key(tea.KeyMsg{Type: tea.KeyEnter})
-	if reader.Buffer.Pos != strings.Index(text, "progress") {
+	if reader.Buffer.Pos != utf8.RuneCountInString(text[:strings.Index(text, "progress")]) {
 		t.Fatal("log search did not move the vim cursor")
 	}
 	applyPluginEvents(t, a, a.key(key("q")))
-	if reader := a.inputReader(); reader == nil || !strings.HasPrefix(reader.Buffer.String(), "packages") {
+	if reader := a.inputReader(); reader == nil || !strings.Contains(reader.Buffer.String(), "○ example  installed") {
 		t.Fatal("closing the log did not return to package status")
 	}
 }
@@ -59,13 +60,13 @@ manager.status=function() return {packages={package},operation={
 	a.width, a.height = 120, 40
 	applyPluginEvents(t, a, a.runCommand("packages"))
 	text := a.inputReader().Buffer.String()
-	if !strings.HasPrefix(text, "packages · installed") || !strings.Contains(text, "cleanup: temporary checkout remains") {
+	if !strings.HasPrefix(text, "1 package · installed") || !strings.Contains(text, "cleanup: temporary checkout remains") {
 		t.Fatalf("publication or cleanup state missing: %s", text)
 	}
 
 	applyPluginEvents(t, a, a.key(key("o")))
 	text = a.inputReader().Buffer.String()
-	if !strings.Contains(text, "state: installed") || !strings.Contains(text, "cleanup: temporary checkout remains") {
+	if !strings.Contains(text, "operation transaction · installed") || !strings.Contains(text, "cleanup: temporary checkout remains") {
 		t.Fatalf("operation details lost cleanup warning: %s", text)
 	}
 }

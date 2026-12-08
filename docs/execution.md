@@ -61,7 +61,7 @@ the `agents` package lets the model hand a task to another conversation that wor
 
 - `agent` takes a short `description` and a `prompt`. the agent starts empty and knows only that prompt, so the model chooses what context it gets.
 - `fork` takes the same two fields. a fork starts from a copy of the calling conversation's saved history up to the call, so its prompt can be a short directive.
-- `send_message` takes the conversation id from a report and a `message`. a resting agent or fork resumes with its conversation intact and reports again; a working one takes the message with its next step.
+- `send_message` takes an agent's id as `to`, either the conversation id from its report or the job id from its receipt while it works, and a `message`. a resting agent or fork resumes with its conversation intact and reports again; a working one takes the message with its next step, or at once when `interrupt` is set, which ends what it was doing.
 - `/agents` lists the agents and forks the current conversation started. Enter opens the selected one as an ordinary conversation.
 
 each call is a background job whose output tells the agent's steps as it takes them, one line each, so `task_output`, `task_search` and `/jobs` show how far a working agent is. the model gets a receipt at once and the agent's report with the completion notice, in the same `<wraith-notification>` frame as any finished job. the report is the agent's final reply; the full conversation is saved and stays out of `/resume`. stop an agent as you stop any job, from `/jobs` or with the model's `task_stop`; its commands stop with it.

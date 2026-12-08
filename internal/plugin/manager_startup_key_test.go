@@ -58,7 +58,7 @@ assert(manager.status().starting)
 			if err := r.Acknowledge(queued.Revision, true); err != nil {
 				t.Fatal(err)
 			}
-			results := []Result{submitManagerCommand(t, r, "packages.retry", "")}
+			results := []Result{submitManagerCommand(t, r, "shroud", "retry")}
 			var completed *Result
 			for step := 0; completed == nil && step < 1024; step++ {
 				if len(results) == 0 {

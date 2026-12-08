@@ -20,50 +20,51 @@ func managerViewApp(t *testing.T, source string) *App {
 }
 
 const managerViewFixture = `local manager={}
-local executed=0
+local ran={}
 local package={name="example",source={kind="git",url="https://example.com/plugin"},installed=true,loaded=false,state="installed",pin=true,commit=string.rep("a",40)}
 manager.status=function() return {packages={package},operation={state="idle"}} end
-manager.plan=function(action,names)
- assert(names[1]=="example")
- return {id="frozen",summary={action=action,packages={{name="dependency",source={kind="git",url="https://example.com/lib"},state="locked",commit=string.rep("a",40)}},pruned={"removed"}}}
+for _, action in ipairs({"install","update","restore"}) do
+ manager[action]=function(names) ran[#ran+1]=action..":"..(names and table.concat(names,",") or "all") end
 end
-manager.execute=function(id) assert(id=="frozen"); executed=executed+1 end
+manager.retry=function() error("no pending package startup or actions") end
 manager.cancel=function() wraith.notify("cancel requested") end
 manager.load=function(name) assert(name=="example"); package.loaded=true; package.loaded_commit=string.rep("b",40) end
 manager.unload=function(name) assert(name=="example"); package.loaded=false end
-local view=require("wraith.manager.view").new(manager,{keys={refresh="R",confirm="a"}})
+local view=require("wraith.manager.view").new(manager,{keys={refresh="R"}})
 wraith.commands.create("packages",view.open)
 wraith.commands.create("refresh-packages",view.refresh)
 wraith.commands.create("close-packages",view.close)
-wraith.commands.create("execution-count",function() wraith.notify(tostring(executed)) end)
+wraith.commands.create("ran",function() wraith.notify(table.concat(ran," ")) end)
 `
 
-func TestManagerViewUsesVimRowsAndExplicitFrozenPlanApproval(t *testing.T) {
+// TestManagerViewActsAtOnceFromItsRows runs each action from the one window, with no plan and no dialog between.
+func TestManagerViewActsAtOnceFromItsRows(t *testing.T) {
 	a := managerViewApp(t, managerViewFixture)
 	a.width, a.height = 120, 40
 	applyPluginEvents(t, a, a.runCommand("packages"))
 	reader := a.inputReader()
-	if reader == nil || !strings.Contains(reader.Buffer.String(), "example · installed") {
-		t.Fatalf("package view missing: %s", a.notice)
+	if reader == nil || !strings.Contains(reader.Buffer.String(), "○ example  installed · pinned · aaaaaaaa") {
+		t.Fatalf("package window missing: %s", a.notice)
 	}
-	a.key(key("3"))
-	a.key(key("j"))
 	applyPluginEvents(t, a, a.key(key("i")))
-	reader = a.inputReader()
-	if reader == nil || !strings.Contains(reader.Buffer.String(), "remove lock entry: removed (files retained)") || !strings.Contains(reader.Buffer.String(), "dependency") {
-		t.Fatalf("frozen plan missing dependencies or pruning: %s", a.notice)
+	if !strings.Contains(a.notice, "put the cursor on a package") {
+		t.Fatalf("an action above the rows was not refused: %s", a.notice)
 	}
-	if a.pluginDialog != nil || a.notice == "executed frozen plan" {
-		t.Fatal("plan executed before review")
+	a.key(key("G"))
+	before := a.plugins.Surfaces().Index()
+	for _, press := range []string{"i", "u", "s", "S"} {
+		applyPluginEvents(t, a, a.key(key(press)))
+		if index := a.plugins.Surfaces().Index(); a.pluginDialog != nil || a.popup != nil || len(index.Windows) != 1 || len(index.Buffers) != len(before.Buffers) {
+			t.Fatalf("%s opened something besides the package window: %+v", press, index.Windows)
+		}
 	}
-	applyPluginEvents(t, a, a.key(key("a")))
-	if a.pluginDialog == nil {
-		t.Fatalf("confirmation missing: %s", a.notice)
+	applyPluginEvents(t, a, a.key(key("t")))
+	if !strings.Contains(a.notice, "shroud: ") || !strings.Contains(a.notice, "no pending package startup or actions") {
+		t.Fatalf("a refused action was not reported: %s", a.notice)
 	}
-	applyPluginEvents(t, a, a.pluginDialogKey(tea.KeyMsg{Type: tea.KeyEnter}))
-	applyPluginEvents(t, a, a.runCommand("execution-count"))
-	if a.notice != "1" {
-		t.Fatalf("approved token not executed exactly once: %s", a.notice)
+	applyPluginEvents(t, a, a.runCommand("ran"))
+	if a.notice != "install:example update:example restore:example update:all" {
+		t.Fatalf("the keys did not run their actions once each: %s", a.notice)
 	}
 }
 
@@ -71,10 +72,9 @@ func TestManagerViewRefreshKeepsFocusAndReopensClosedWindow(t *testing.T) {
 	a := managerViewApp(t, managerViewFixture)
 	a.width, a.height = 120, 40
 	applyPluginEvents(t, a, a.runCommand("packages"))
-	a.key(key("3"))
-	a.key(key("j"))
+	a.key(key("G"))
 	applyPluginEvents(t, a, a.key(key("l")))
-	if reader := a.inputReader(); reader == nil || !strings.Contains(reader.Buffer.String(), "example · loaded") {
+	if reader := a.inputReader(); reader == nil || !strings.Contains(reader.Buffer.String(), "● example  loaded") {
 		t.Fatalf("load status missing: %s", a.notice)
 	}
 	applyPluginEvents(t, a, a.runCommand("close-packages"))
@@ -84,64 +84,36 @@ func TestManagerViewRefreshKeepsFocusAndReopensClosedWindow(t *testing.T) {
 		t.Fatal("background refresh stole focus")
 	}
 	applyPluginEvents(t, a, a.runCommand("packages"))
-	if reader := a.inputReader(); reader == nil || !strings.Contains(reader.Buffer.String(), "example · loaded") {
+	if reader := a.inputReader(); reader == nil || !strings.Contains(reader.Buffer.String(), "● example  loaded") {
 		t.Fatalf("closed view did not reopen: %s", a.notice)
 	}
 }
 
-func TestManagerViewCancelDoesNotExecutePlan(t *testing.T) {
+// TestManagerDetailsUnfoldInPlace shows a package's details below its row and folds them again, in the same buffer.
+func TestManagerDetailsUnfoldInPlace(t *testing.T) {
 	a := managerViewApp(t, managerViewFixture)
 	a.width, a.height = 120, 40
 	applyPluginEvents(t, a, a.runCommand("packages"))
-	a.key(key("3"))
-	a.key(key("j"))
-	applyPluginEvents(t, a, a.key(key("u")))
-	applyPluginEvents(t, a, a.key(key("a")))
-	if a.pluginDialog == nil {
-		t.Fatalf("confirmation missing: %s", a.notice)
-	}
-	applyPluginEvents(t, a, a.pluginDialogKey(tea.KeyMsg{Type: tea.KeyEscape}))
-	applyPluginEvents(t, a, a.runCommand("execution-count"))
-	if a.notice != "0" {
-		t.Fatalf("canceled plan executed: %s", a.notice)
-	}
-}
-
-func TestManagerDetailsRecoverAfterHostRejectsRegistration(t *testing.T) {
-	a := managerViewApp(t, managerViewFixture+`wraith.keymap.set("chat.normal","z","noop")`)
-	a.width, a.height = 120, 40
-	applyPluginEvents(t, a, a.runCommand("packages"))
-	a.key(key("3"))
-	a.key(key("j"))
-	applyPluginEvents(t, a, a.key(tea.KeyMsg{Type: tea.KeyEnter}))
+	a.key(key("G"))
 	before := a.plugins.Surfaces().Index()
-	applyPluginEvents(t, a, a.runCommand("packages"))
-	candidate := a.key(key("i"))().(pluginResultMsg)
-	if candidate.Result.Manifest == nil {
-		t.Fatal("plan did not publish confirmation binding")
-	}
-	previous := a.Config.Keymaps
-	a.Config.Keymaps = append(a.Config.Keymaps, a.Config.Keymaps...)
-	a.Update(candidate)
-	a.Config.Keymaps = previous
-	if !strings.Contains(a.notice, "keymaps changed") {
-		t.Fatalf("host did not reject candidate: %s", a.notice)
-	}
-	applyPluginEvents(t, a, a.key(key("i")))
-	after := a.plugins.Surfaces().Index()
-	if len(after.Buffers) != len(before.Buffers) || len(after.Windows) != len(before.Windows) {
-		t.Fatalf("rejected replacement leaked a pane: before=%+v after=%+v", before, after)
-	}
-	for index, item := range before.Buffers {
-		if after.Buffers[index].ID != item.ID {
-			t.Fatal("details buffer was replaced instead of reused")
-		}
-	}
-	applyPluginEvents(t, a, a.runCommand("packages"))
 	applyPluginEvents(t, a, a.key(tea.KeyMsg{Type: tea.KeyEnter}))
-	applyPluginEvents(t, a, a.key(key("a")))
-	if a.pluginDialog != nil {
-		t.Fatal("inspect retained an old plan confirmation binding")
+	text := a.inputReader().Buffer.String()
+	if !strings.Contains(text, "    source: https://example.com/plugin") || !strings.Contains(text, "    installed commit: "+strings.Repeat("a", 40)) {
+		t.Fatalf("details did not unfold below the row: %s", text)
+	}
+	after := a.plugins.Surfaces().Index()
+	if len(after.Buffers) != len(before.Buffers) || len(after.Windows) != 1 || after.Windows[0].BufferID != before.Windows[0].BufferID {
+		t.Fatalf("details opened another pane: before=%+v after=%+v", before, after)
+	}
+	a.key(key("G"))
+	applyPluginEvents(t, a, a.key(key("u")))
+	applyPluginEvents(t, a, a.key(tea.KeyMsg{Type: tea.KeyEnter}))
+	if text = a.inputReader().Buffer.String(); strings.Contains(text, "source:") {
+		t.Fatalf("details did not fold from one of their own lines: %s", text)
+	}
+	applyPluginEvents(t, a, a.runCommand("ran"))
+	if a.notice != "update:example" {
+		t.Fatalf("a detail line did not stand for its package: %s", a.notice)
 	}
 }
 
@@ -184,12 +156,11 @@ wraith.commands.create("packages",view.open)`)
 		t.Fatalf("package view missing: %s", a.notice)
 	}
 	text := reader.Buffer.String()
-	if !strings.Contains(text, "disabled · excluded · disabled · retained pin aaaaaaaa") || strings.Contains(text, "installed") || strings.HasSuffix(strings.TrimSpace(text), "·") {
+	if !strings.Contains(text, "○ disabled  excluded · disabled · retained pin aaaaaaaa") || strings.Contains(text, "installed") || strings.HasSuffix(strings.TrimSpace(text), "·") {
 		t.Fatalf("excluded row claims installation or has an empty source: %s", text)
 	}
 
-	a.key(key("3"))
-	a.key(key("j"))
+	a.key(key("G"))
 	applyPluginEvents(t, a, a.key(tea.KeyMsg{Type: tea.KeyEnter}))
 	reader = a.inputReader()
 	if reader == nil {

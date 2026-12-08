@@ -94,13 +94,13 @@ func TestManagerPatternActivationRejectsRetiredGenerations(t *testing.T) {
 			managerCommand(t, r, "verify", want)
 			managerCommand(t, r, "invalid-cancel", "")
 			if stage == "before" {
-				cancelled := submitManagerCommand(t, r, "packages.cancel", "")
+				cancelled := submitManagerCommand(t, r, "shroud", "cancel")
 				acceptPatternResult(t, r, cancelled)
 				managerCommand(t, r, "pending", "0")
 				return
 			}
 			managerCommand(t, r, "disarm", "")
-			retried := drivePatternReceipt(t, r, submitManagerCommand(t, r, "packages.retry", ""), current)
+			retried := drivePatternReceipt(t, r, submitManagerCommand(t, r, "shroud", "retry"), current)
 			if retried.Err != nil || retried.Manifest == nil || len(retried.Effects) != 2 || retried.Effects[0].Name != "resource.release" || retried.Effects[1].Name != "event.dispatch" {
 				t.Fatalf("explicit retry did not restore activation: %+v", retried)
 			}
@@ -112,7 +112,7 @@ func TestManagerPatternActivationRejectsRetiredGenerations(t *testing.T) {
 
 // TestManagerPatternControlsPreservePublicationAuthority keeps rejected activations retryable and cancellation final.
 func TestManagerPatternControlsPreservePublicationAuthority(t *testing.T) {
-	for _, control := range []string{"retry", "packages.cancel", "unload"} {
+	for _, control := range []string{"retry", "cancel", "unload"} {
 		t.Run(control, func(t *testing.T) {
 			r := openPatternActivationRuntime(t, "none")
 			observed := submitPatternEvent(t, r, new("subject"), nil)
@@ -128,21 +128,25 @@ func TestManagerPatternControlsPreservePublicationAuthority(t *testing.T) {
 					t.Fatal(err)
 				}
 				managerCommand(t, r, "pending", "1")
-				activation = drivePatternReceipt(t, r, submitManagerCommand(t, r, "packages.retry", ""), current)
+				activation = drivePatternReceipt(t, r, submitManagerCommand(t, r, "shroud", "retry"), current)
 				if activation.Err != nil || activation.Manifest == nil || len(activation.Effects) != 2 || activation.Effects[1].Name != "event.dispatch" {
 					t.Fatalf("rejected publication was not retryable: %+v", activation)
 				}
 				acceptPatternResult(t, r, activation)
 			} else {
 				completion := receiveResource(t, r)
-				cancelled := submitManagerCommand(t, r, control, "")
+				name, argument := control, ""
+				if control == "cancel" {
+					name, argument = "shroud", control
+				}
+				cancelled := submitManagerCommand(t, r, name, argument)
 				acceptPatternResult(t, r, cancelled)
 				if r.ResourceValid(completion) {
 					t.Fatal("cancelled completion retained authority")
 				}
 			}
 			managerCommand(t, r, "pending", "0")
-			empty := submitManagerCommand(t, r, "packages.retry", "")
+			empty := submitManagerCommand(t, r, "shroud", "retry")
 			if empty.Err == nil || !strings.Contains(empty.Err.Error(), "no pending package startup or actions") {
 				t.Fatalf("empty retry unexpectedly succeeded: %+v", empty)
 			}

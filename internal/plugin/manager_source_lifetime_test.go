@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 )
 
@@ -161,7 +160,7 @@ func TestManagerRejectedActivationStillReservesItsModuleSource(t *testing.T) {
 		}
 	}
 	for _, command := range r.Manifest().Commands {
-		if strings.HasPrefix(command.Name, "packages") {
+		if command.Name == "shroud" {
 			t.Fatal("failed reconfiguration retained manager commands")
 		}
 	}

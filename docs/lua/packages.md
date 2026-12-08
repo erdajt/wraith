@@ -42,7 +42,7 @@ require("wraith.manager").setup({
 })
 ```
 
-this URL illustrates the format; it is not a published package. open `/packages`, select the package with vim motions, then press `i`. inspect the plan, press enter and confirm the selection. after installation, `/reload` creates a runtime using the installed revision. `/review` then activates it.
+this URL illustrates the format; it is not a published package. run `:shroud`, move to the package with vim motions, then press `i`; it installs at once. after installation, `/reload` creates a runtime using the installed revision. `/review` then activates it.
 
 ## specification
 
@@ -129,7 +129,7 @@ all raw layers still pass validation. generators run after structural graph chec
 
 event metadata starts with empty events/keys and lazy inference from explicit settings, defaults, dependency policy and commands. key generators see resolved events. condition and development callbacks see the latest raw event layer. aggregate event limits are checked before key generators. Neovim event names are not supported. see [Shroud's event reference](https://github.com/erdajt/shroud/blob/main/docs/events.md).
 
-command triggers activate the package and replay that command with its original argument. the package must register the promised command. key triggers publish plugin mappings, then replay the original key once through the host mapping resolver. counts and pending operators remain intact. original session/input checks reject stale replay; callback chains retain the host depth limit. event triggers deliver the original event only to the newly activated packages' listeners. existing listeners do not receive a duplicate event. patterned activation runs asynchronously and retains original data, subject and candidate identities. selected identities are checked before, during and after activation; stale context or rejected delivery retains the occurrence for explicit retry. matcher errors and empty selections release work. `/packages.retry` reuses completed matches, and `/packages.cancel` releases pending matchers. these activation patterns do not filter a plugin’s later listeners. a package activated after startup also receives `ready` through its newly registered ready listeners.
+command triggers activate the package and replay that command with its original argument. the package must register the promised command. key triggers publish plugin mappings, then replay the original key once through the host mapping resolver. counts and pending operators remain intact. original session/input checks reject stale replay; callback chains retain the host depth limit. event triggers deliver the original event only to the newly activated packages' listeners. existing listeners do not receive a duplicate event. patterned activation runs asynchronously and retains original data, subject and candidate identities. selected identities are checked before, during and after activation; stale context or rejected delivery retains the occurrence for explicit retry. matcher errors and empty selections release work. `:shroud retry` reuses completed matches, and `:shroud cancel` releases pending matchers. these activation patterns do not filter a plugin’s later listeners. a package activated after startup also receives `ready` through its newly registered ready listeners.
 
 manager `defaults.lazy` accepts a boolean and defaults to false. explicit package `lazy = false` requests startup even with global lazy loading, dependency status or triggers. `defaults.lazy = false` preserves ordinary dependency/trigger inference. gate callbacks see declared fields before this final inference.
 
@@ -243,22 +243,25 @@ nested option maps merge; lists replace unless their dotted path is in `opts_ext
 
 the first surviving repository stays selected. remote `.git` suffix variants match, but different repositories or transports conflict. the last surviving `dir` overrides the checkout; removing its scope restores the previous directory or repository. a removed repository cannot supply metadata to a surviving local declaration. choose one revision selector across the merged plugin; unlike lazy.nvim, a later branch does not silently coexist with an earlier commit. merged selectors, trigger counts and option bounds are validated before evaluating gates for that revision. option recipes and callback results have a 4096-entry, depth-16 structural limit; declarations allow 256 fragments and 63 enabled plugins.
 
-## package view
+## package window
 
-`/packages` opens a reusable buffer. ordinary vim navigation, search, selection and yank apply. closing the view does not cancel an installation.
+`:shroud` opens one window in the middle of the conversation; `:Shroud` is the same command. ordinary vim navigation, search, selection and yank apply. every key acts at once: there is no plan to review and no second dialog. closing the window does not cancel an installation.
 
 | key | action |
 | --- | --- |
-| `r` | refresh status |
+| `S` | sync: install what is missing and update the rest |
+| `i` | install the package under the cursor and its dependencies |
+| `u` | update it |
+| `s` | restore it to its locked revision |
+| `l` / `d` | load / unload it |
+| enter | unfold its source, path, revisions and last error below its row; again folds them |
+| `o` | show the current operation and its bounded stderr excerpt in the same window; again returns to the packages |
 | `t` | retry pending startup or queued actions |
-| `i` | plan installation of the selected package and dependencies |
-| `u` | plan an update |
-| `s` | plan restoration of locked revisions |
-| `l` / `d` | load / unload the selected package |
-| enter | inspect a package; in a plan, open its confirmation picker |
-| `o` | inspect the current operation and its bounded stderr excerpt |
 | `x` | request cancellation |
-| `q` | close the view |
+| `r` | refresh status |
+| `q` | close the window |
+
+a package the release ships reads as `shipped`, with its remote as the source.
 
 ```lua
 require("wraith.manager").setup({ { import = "packages" } }, {
@@ -269,9 +272,9 @@ require("wraith.manager").setup({ { import = "packages" } }, {
 })
 ```
 
-positions are `right`, `left`, `above` and `below`. override any action in the table above, plus `confirm`. use `false` to disable a binding except confirmation. confirmation must remain distinct from close; other active bindings cannot collide.
+positions are `center`, the default, and the splits `right`, `left`, `above` and `below`. override any action by its name: `sync`, `install`, `update`, `restore`, `load`, `unload`, `inspect`, `log`, `retry`, `cancel`, `refresh`, `close`. use `false` to disable a binding; active bindings cannot collide.
 
-`/packages.install NAME`, `/packages.update NAME` and `/packages.restore NAME` execute explicit operations directly. `/packages.load NAME`, `/packages.unload NAME`, `/packages.retry` and `/packages.cancel` control runtime state. use the view when you want to inspect a plan before applying it.
+the same actions are arguments of the command: `:shroud sync`, `:shroud install [NAME]`, `:shroud update [NAME]`, `:shroud restore [NAME]`, `:shroud load NAME`, `:shroud unload NAME`, `:shroud retry` and `:shroud cancel`. without a name, install, update and restore take every enabled package. to inspect a plan before applying it, use `plan` and `execute` from [lua](#plans-and-lua-control).
 
 ## automatic startup installation
 
@@ -279,9 +282,9 @@ positions are `right`, `left`, `above` and `below`. override any action in the t
 
 startup validates selected dependencies and lock intent before reserving resources. blocked paths, missing local sources or conflicting source, selector and pin pause initialization. once all sources are available, init runs one remaining package per callback, then eager packages activate in priority order. accepted initialization survives later failures. synchronous imports can initialize available plugins, including imports from their own init callbacks.
 
-early commands, keys, events and explicit loads can wait for startup, up to 16 retained actions. replay preserves arguments and checks lifecycle identity; input-bound actions also check session and target. truncated arguments and oversized contexts are rejected. failed or rejected actions remain pending for `/packages.retry`; duplicate accepted actions are not replayed.
+early commands, keys, events and explicit loads can wait for startup, up to 16 retained actions. replay preserves arguments and checks lifecycle identity; input-bound actions also check session and target. truncated arguments and oversized contexts are rejected. failed or rejected actions remain pending for `:shroud retry`; duplicate accepted actions are not replayed.
 
-`/packages.retry` reconciles current disk state before fetching again. `/packages.cancel` cancels the current operation and discards queued actions while retaining installed files and accepted initialization. late completion cannot replay cancelled actions. explicit install, update, restore and per-package unload require startup to finish or be cancelled first. the package view shows pending startup; `t` retries it and `x` cancels it. `.status().starting` reports the startup barrier; `.status().pending_actions` counts retained actions, including rejected replay after startup finishes and ordinary patterned event receipts. patterned occurrences wait for both matching and startup; failure cleanup does not wait for successful startup.
+`:shroud retry` reconciles current disk state before fetching again. `:shroud cancel` cancels the current operation and discards queued actions while retaining installed files and accepted initialization. late completion cannot replay cancelled actions. explicit install, update, restore and per-package unload require startup to finish or be cancelled first. the package view shows pending startup; `t` retries it and `x` cancels it. `.status().starting` reports the startup barrier; `.status().pending_actions` counts retained actions, including rejected replay after startup finishes and ordinary patterned event receipts. patterned occurrences wait for both matching and startup; failure cleanup does not wait for successful startup.
 
 receipts last only for the current runtime. reload discards them. arbitrary plugin side effects and poisoned module caches cannot be rolled back by this mechanism. dynamic specification re-evaluation after installation is not implemented.
 

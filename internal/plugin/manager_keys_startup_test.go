@@ -71,7 +71,7 @@ end)
 		t.Fatal(err)
 	}
 	paused := false
-	driveManagerStartup(t, r, submitManagerCommand(t, r, "packages.retry", ""), "", func(result Result) bool {
+	driveManagerStartup(t, r, submitManagerCommand(t, r, "shroud", "retry"), "", func(result Result) bool {
 		paused = slices.ContainsFunc(result.Manifest.Commands, func(command Command) bool {
 			return command.Name == "second-init"
 		})
@@ -82,7 +82,7 @@ end)
 	}
 	managerCommand(t, r, "verify-paused", "")
 
-	cancelled := managerCommand(t, r, "packages.cancel", "")
+	cancelled := managerCommand(t, r, "shroud", "cancel")
 	for _, effect := range cancelled.Effects {
 		if effect.Name == "keymap.replay" || effect.Name == "resource.activate" {
 			t.Fatalf("cancellation resumed work: %+v", effect)

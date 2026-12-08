@@ -207,7 +207,7 @@ func TestShippedPackageThatCannotBePreparedIsLeftOut(t *testing.T) {
 	if len(m.Diagnostics) != 1 || !strings.Contains(m.Diagnostics[0], "shipped package left out: prepare agents") {
 		t.Fatalf("the damaged package was not named: %q", m.Diagnostics)
 	}
-	if !slices.ContainsFunc(m.Commands, func(c plugin.Command) bool { return c.Name == "packages" }) {
+	if !slices.ContainsFunc(m.Commands, func(c plugin.Command) bool { return c.Name == "shroud" }) {
 		t.Fatalf("the manager did not load without it: %+v", m.Commands)
 	}
 }

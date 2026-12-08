@@ -57,13 +57,13 @@ func TestDocumentedPackageConfiguration(t *testing.T) {
 		t.Fatalf("documented package did not prepare the draft: %+v", result)
 	}
 
-	invoke("packages.unload", "review")
+	invoke("shroud", "unload review")
 	for _, command := range r.Manifest().Commands {
 		if command.Name == "review" {
 			t.Fatal("package unload retained its command")
 		}
 	}
-	invoke("packages.load", "review")
+	invoke("shroud", "load review")
 	result = invoke("review", "")
 	if len(result.Effects) != 1 || result.Effects[0].Argument != "review the current changes and explain any correctness issues" {
 		t.Fatalf("explicit reload did not restore the documented command: %+v", result)
