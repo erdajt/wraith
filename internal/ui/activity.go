@@ -12,11 +12,16 @@ func continues(messages []session.Message, i int) bool {
 	for j >= 0 && messages[j].Notice() {
 		j--
 	}
-	if j == i-1 || j < 0 || messages[i].Role != "assistant" || messages[j].Role != "assistant" {
+	return j < i-1 && j >= 0 && messages[i].Role == "assistant" && makesRequest(messages[j])
+}
+
+// makesRequest reports whether an assistant message requests a command or a tool.
+func makesRequest(m session.Message) bool {
+	if m.Role != "assistant" {
 		return false
 	}
-	tool, _ := contextual.RequestedTool(messages[j].Content)
-	command, _ := contextual.RequestedCommand(messages[j].Content)
+	tool, _ := contextual.RequestedTool(m.Content)
+	command, _ := contextual.RequestedCommand(m.Content)
 	return tool != nil || command != nil
 }
 

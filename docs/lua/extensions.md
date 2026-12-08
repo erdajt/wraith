@@ -183,10 +183,13 @@ the job's output names the conversation as soon as it starts, so the id is there
 
 ```text
 conversation 0123456789abcdef01234567 started
+┆ ran nmap -sV 10.0.0.5 · exit 0 · 4.2s
 conversation 0123456789abcdef01234567 replied
 
 the final reply
 ```
+
+between the two, the conversation writes one line led by `┆` for each step it takes: a request it made, a result it got, a prompt it was sent. the lines are there for `task_output`, `task_search` and `/jobs` to read while it works. they are capped at 200 characters, come only from what the conversation stored, so private values stay references and withheld output stays out, and they are left out of the completion notice, which carries the report.
 
 the report line names the session and `replied`, `ended`, `failed` or `stopped`, followed by the status notice unless it replied. a reply is reported only when this run produced one. the session id is what `resume` takes, and only the conversation that started it may use it. resuming a conversation that is still working queues the prompt for it and finishes the new call at once. with `interrupt`, the reply it is writing is cut off, a request waiting for approval is dropped and the commands of its current step are stopped; the prompt is then sent ahead of anything already queued. stopping the tool call, with `task_stop`, `/jobs`, a reload or unloading the owner, stops the conversation and its commands; what it wrote stays saved. started conversations stay out of `/resume` and appear in `sessions.list` only with `session` set to their parent.
 

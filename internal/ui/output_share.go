@@ -119,7 +119,12 @@ func (a *App) commandEvidence(r runner.Record) session.Evidence {
 		return evidence
 	}
 
-	page, err := runner.ReadOutput(r, runner.Query{Limit: 40}, a.Variables)
+	query := runner.Query{Limit: 40}
+	if r.Delegated {
+		// a conversation's own progress lines are for reading on demand; its notice carries the report.
+		query.Pattern, query.Regex = "^([^"+strings.TrimSpace(progressMark)+"]|$)", true
+	}
+	page, err := runner.ReadOutput(r, query, a.Variables)
 	if err != nil {
 		evidence.Error = "output unavailable"
 		return evidence

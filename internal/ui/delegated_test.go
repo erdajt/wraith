@@ -347,10 +347,11 @@ func TestConversationRunNeedsADelegatedToolCall(t *testing.T) {
 func TestPromptForAWorkingConversationJoinsItsQueue(t *testing.T) {
 	a := pluginFixture(t, agentTool)
 	a.Config.Execution.Mode = "agent"
-	asked, release := make(chan struct{}, 4), make(chan struct{})
+	asked, release, told := make(chan struct{}, 4), make(chan struct{}), make(chan string, 8)
 	a.Client.HTTP.Transport = transport(func(r *http.Request) (*http.Response, error) {
 		body, _ := io.ReadAll(r.Body)
 		if strings.Contains(string(body), "background command") {
+			told <- string(body)
 			return response(`{"done":true,"message":{"role":"assistant","content":"waiting"}}`), nil
 		}
 		asked <- struct{}{}
@@ -362,7 +363,7 @@ func TestPromptForAWorkingConversationJoinsItsQueue(t *testing.T) {
 		return response(`{"done":true,"message":{"role":"assistant","content":"done"}}`), nil
 	})
 	job, first := delegate(t, a, `{"prompt":"work for a long time","label":"scout"}`)
-	var id, second string
+	var id, second, notice string
 	var queued, report runner.Record
 	runWorkspace(t, a, first, func(ctx context.Context, loop func(func() tea.Cmd)) (err error) {
 		select {
@@ -383,8 +384,19 @@ func TestPromptForAWorkingConversationJoinsItsQueue(t *testing.T) {
 			return err
 		}
 		close(release)
-		report, err = finished(ctx, a, job)
-		return err
+		if report, err = finished(ctx, a, job); err != nil {
+			return err
+		}
+		for {
+			select {
+			case notice = <-told:
+				if strings.Contains(notice, id+" replied") {
+					return nil
+				}
+			case <-ctx.Done():
+				return ctx.Err()
+			}
+		}
 	})
 	saved, err := a.Store.Load(id)
 	if err != nil || !strings.Contains(queued.Output, "queued for conversation "+id) || !strings.HasSuffix(report.Output, "done\n") {
@@ -392,6 +404,12 @@ func TestPromptForAWorkingConversationJoinsItsQueue(t *testing.T) {
 	}
 	if len(saved.Messages) != 4 || saved.Messages[2].Content != "one more thing" || saved.Label != "scout" {
 		t.Fatalf("the queued prompt was not sent after the reply in flight: %+v", saved.Messages)
+	}
+	if want := "conversation " + id + " started\n┆ prompt: one more thing\nconversation " + id + " replied\n\ndone\n"; report.Output != want {
+		t.Fatalf("the job's output does not tell the conversation's steps in order: %q", report.Output)
+	}
+	if strings.Contains(notice, "┆") || !strings.Contains(notice, "done") {
+		t.Fatalf("the completion notice carries the steps or lost the report: %s", notice)
 	}
 }
 

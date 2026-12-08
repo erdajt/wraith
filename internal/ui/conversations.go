@@ -8,6 +8,7 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/erdajt/wraith/internal/contextual"
 	"github.com/erdajt/wraith/internal/plugin"
 	"github.com/erdajt/wraith/internal/session"
 )
@@ -193,6 +194,7 @@ func (a *App) settle() tea.Cmd {
 	if c.ended {
 		return nil
 	}
+	a.narrate()
 	if c.job != "" && c.ending == "" && a.jobEnded(c.job) {
 		a.stopConversation(c, "its task ended")
 	}
@@ -279,4 +281,39 @@ func (a *App) keepPartial() tea.Cmd {
 		a.Session = candidate
 	}
 	return nil
+}
+
+// progressMark starts every line a conversation writes about its own steps, so its report can be told apart from them.
+const progressMark = "┆ "
+
+// narrate writes one line for each new step of a background conversation into its job's output,
+// where the task tools and the jobs list read how far it is. its final reply is left to the report.
+func (a *App) narrate() {
+	c := a.conversation
+	if c.progress == nil || c.told >= len(a.Session.Messages) {
+		return
+	}
+	var lines []string
+	for _, m := range a.Session.Messages[c.told:] {
+		step := ""
+		switch {
+		case m.Notice():
+			step = m.Activity().Headline
+		case m.Role == "user":
+			step = "prompt: " + m.Content
+		case makesRequest(m):
+			step = contextual.DisplayContent(m.Content)
+		}
+		if step = strings.Join(strings.Fields(clean(step)), " "); step == "" {
+			continue
+		}
+		if cut := []rune(step); len(cut) > 200 {
+			step = string(cut[:199]) + "…"
+		}
+		lines = append(lines, progressMark+step)
+	}
+	c.told = len(a.Session.Messages)
+	if len(lines) > 0 {
+		c.progress(strings.Join(lines, "\n"))
+	}
 }

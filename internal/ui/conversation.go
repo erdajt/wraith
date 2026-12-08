@@ -75,6 +75,9 @@ type conversation struct {
 	began  int
 	ending string
 	ended  bool
+	// progress writes into the job's output; told counts the messages already written there.
+	progress func(string)
+	told     int
 }
 
 // question is something the assistant needs answered before its conversation can go on.
