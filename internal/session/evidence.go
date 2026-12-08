@@ -89,6 +89,10 @@ func (e Evidence) Render(redact func(string) string) string {
 		if e.Hidden {
 			return text + "\noutput withheld by user; output tools are unavailable"
 		}
+		if e.GapFrom == 0 {
+			// the whole output is here, so there is nothing a file would add.
+			return text + e.excerpt(redact)
+		}
 		return text + e.excerpt(redact) + e.file(redact)
 	}
 
@@ -110,7 +114,7 @@ func (e Evidence) page(id string, redact func(string) string) string {
 		so = " so far"
 		text += "status: running"
 		if stats.ElapsedMS > 0 {
-			text += " · " + (time.Duration(stats.ElapsedMS) * time.Millisecond).Round(100*time.Millisecond).String()
+			text += " · " + elapsed(stats.ElapsedMS)
 		}
 	} else {
 		e.Stats = &stats
@@ -135,7 +139,11 @@ func (e Evidence) page(id string, redact func(string) string) string {
 			text += fmt.Sprintf("\n%d: %s", line.Number, redact(line.Text))
 		}
 	default:
-		text += fmt.Sprintf("\nlines %d-%d of %d%s:", lines[0].Number, lines[len(lines)-1].Number, total, so)
+		held := fmt.Sprintf("lines %d-%d", lines[0].Number, lines[len(lines)-1].Number)
+		if len(lines) == 1 {
+			held = fmt.Sprintf("line %d", lines[0].Number)
+		}
+		text += fmt.Sprintf("\n%s of %d%s:", held, total, so)
 		for _, line := range lines {
 			text += "\n" + redact(line.Text)
 		}
@@ -162,9 +170,9 @@ func (e Evidence) excerpt(redact func(string) string) string {
 		if e.GapFrom > 1 {
 			shown = fmt.Sprintf("lines 1-%d and %d-%d of %d", e.GapFrom-1, e.GapTo+1, e.Lines, e.Lines)
 		}
-		return fmt.Sprintf("\noutput (%s):\n%s\nlines %d-%d are not shown: read them with task_output (offset %d) or find text in them with task_search, using this id", shown, output, e.GapFrom, e.GapTo, e.GapFrom)
+		return fmt.Sprintf("\noutput (%s):\n%s\nlines %d-%d are not shown: task_output with this id and an offset reads any of them, and task_search finds text in them", shown, output, e.GapFrom, e.GapTo)
 	case e.GapFrom > 0:
-		return fmt.Sprintf("\noutput (up to line %d; more follows):\n%s\nread on with task_output (offset %d) or find text with task_search, using this id", e.GapFrom-1, output, e.GapFrom)
+		return fmt.Sprintf("\noutput (up to line %d; more follows):\n%s\ntask_output with this id and offset %d reads on, and task_search finds text", e.GapFrom-1, output, e.GapFrom)
 	case e.Lines == 1:
 		return "\noutput (1 line):\n" + output
 	case e.Lines > 1:
@@ -190,7 +198,7 @@ func (e Evidence) outcome(redact func(string) string) string {
 	}
 	text += fmt.Sprintf(" · exit %d", e.ExitCode)
 	if e.Stats != nil && e.Stats.ElapsedMS > 0 {
-		text += " · " + (time.Duration(e.Stats.ElapsedMS) * time.Millisecond).Round(100*time.Millisecond).String()
+		text += " · " + elapsed(e.Stats.ElapsedMS)
 	}
 	if e.Error != "" {
 		text += "\nerror: " + redact(e.Error)
@@ -246,4 +254,12 @@ func (s Session) RunIDs() map[string]bool {
 		}
 	}
 	return ids
+}
+
+// elapsed writes a running time the way a person would say it: milliseconds under a second, tenths above.
+func elapsed(ms int64) string {
+	if ms < 1000 {
+		return fmt.Sprintf("%dms", ms)
+	}
+	return (time.Duration(ms) * time.Millisecond).Round(100 * time.Millisecond).String()
 }

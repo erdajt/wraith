@@ -291,7 +291,7 @@ func TestTaskToolCompletesAShortenedID(t *testing.T) {
 		given string
 		want  string
 	}{
-		"one":     {[]string{"aaaaaa111111111111111111", "bbbbbb111111111111111111"}, "aaaaaa11", "lines 1-1 of 1:\nfrom aaaaaa111111111111111111"},
+		"one":     {[]string{"aaaaaa111111111111111111", "bbbbbb111111111111111111"}, "aaaaaa11", "line 1 of 1:\nfrom aaaaaa111111111111111111"},
 		"none":    {[]string{"aaaaaa111111111111111111"}, "cccccc", "no job of this conversation has an id starting with cccccc"},
 		"several": {[]string{"aaaaaa111111111111111111", "aaaaaa222222222222222222"}, "aaaaaa", "several jobs of this conversation have an id starting with aaaaaa; give more of the id"},
 	} {

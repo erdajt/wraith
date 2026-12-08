@@ -11,7 +11,7 @@ func TestEvidenceRedactsValuesWithoutCorruptingIdentifiers(t *testing.T) {
 	snapshot := variables.NewSnapshot([]variables.Entry{{Name: "TOKEN", Value: "ab"}, {Name: "FIELD", Value: "line"}}, nil)
 	e := Evidence{ID: strings.Repeat("ab", 12), Command: "echo ab", Page: &OutputPage{Lines: []OutputLine{{Number: 1, Text: "ab line"}}}}
 	rendered := e.Render(snapshot.Redact)
-	if !strings.Contains(rendered, e.ID) || !strings.Contains(rendered, "lines 1-1 of 1:\nwraith::TOKEN wraith::FIELD") {
+	if !strings.Contains(rendered, e.ID) || !strings.Contains(rendered, "line 1 of 1:\nwraith::TOKEN wraith::FIELD") {
 		t.Fatalf("structural corruption: %s", rendered)
 	}
 
@@ -88,7 +88,8 @@ func TestStoppedCommandNamesWhoStoppedIt(t *testing.T) {
 func TestOutputFileIsNamedOnlyForSharedOutput(t *testing.T) {
 	redact := func(s string) string { return strings.ReplaceAll(s, "secret", "wraith::NAME") }
 	for _, kind := range []string{"started", "finished", "result"} {
-		e := Evidence{ID: strings.Repeat("ab", 12), Kind: kind, Command: "make", Status: "completed", File: "/data/secret/output/abab.log"}
+		// a result names the file only beside output it left out; a whole result has nothing to add.
+		e := Evidence{ID: strings.Repeat("ab", 12), Kind: kind, Command: "make", Status: "completed", File: "/data/secret/output/abab.log", Output: "first\n", Lines: 9, GapFrom: 2, GapTo: 9}
 		if text := e.Render(redact); strings.Count(text, "\noutput file: /data/wraith::NAME/output/abab.log") != 1 {
 			t.Fatalf("%s notice does not name its redacted output file once: %s", kind, text)
 		}
@@ -115,11 +116,14 @@ func TestResultSaysWhichLinesItHolds(t *testing.T) {
 		"all of it": {func(e *Evidence) { e.Output, e.Lines = "one\ntwo\n", 2 }, []string{"status: completed · exit 0 · 4.2s\noutput (2 lines):\none\ntwo"}, []string{"task_output", "error:", "directory", "observed_bytes"}},
 		"one line":  {func(e *Evidence) { e.Output, e.Lines = "one\n", 1 }, []string{"output (1 line):\none"}, []string{"task_output"}},
 		"nothing":   {func(e *Evidence) {}, []string{"exit 0 · 4.2s\noutput: none"}, []string{"task_output", "output:\n"}},
+		"quick whole": {func(e *Evidence) {
+			e.Output, e.Lines, e.File, e.Stats = "one\n", 1, "/data/output/abab.log", &OutputStats{ElapsedMS: 42}
+		}, []string{"exit 0 · 42ms\noutput (1 line):\none"}, []string{"output file"}},
 		"head and tail": {func(e *Evidence) {
 			e.Output, e.Lines, e.GapFrom, e.GapTo = "first\n[lines 3-98 not shown]\nlast\n", 100, 3, 98
-		}, []string{"output (lines 1-2 and 99-100 of 100):\nfirst", "lines 3-98 are not shown: read them with task_output (offset 3)"}, nil},
-		"head only":  {func(e *Evidence) { e.Output, e.Lines, e.GapFrom, e.GapTo = "first\n", 100, 2, 100 }, []string{"lines 2-100 are not shown", "task_output (offset 2)"}, nil},
-		"open end":   {func(e *Evidence) { e.Output, e.GapFrom = "report\n", 41 }, []string{"output (up to line 40; more follows):\nreport", "task_output (offset 41)"}, nil},
+		}, []string{"output (lines 1-2 and 99-100 of 100):\nfirst", "lines 3-98 are not shown: task_output with this id and an offset reads any of them"}, nil},
+		"head only":  {func(e *Evidence) { e.Output, e.Lines, e.GapFrom, e.GapTo = "first\n", 100, 2, 100 }, []string{"lines 2-100 are not shown: task_output with this id"}, nil},
+		"open end":   {func(e *Evidence) { e.Output, e.GapFrom = "report\n", 41 }, []string{"output (up to line 40; more follows):\nreport", "task_output with this id and offset 41 reads on"}, nil},
 		"failure":    {func(e *Evidence) { e.Status, e.ExitCode, e.Error = "failed", 2, "exit status 2" }, []string{"status: failed · exit 2 · 4.2s\nerror: exit status 2\noutput: none"}, nil},
 		"old record": {func(e *Evidence) { e.Output = "kept\n" }, []string{"output:\nkept"}, []string{"task_output"}},
 	} {

@@ -85,10 +85,11 @@ output (lines 1-40 and 141-160 of 160):
 …
 [lines 41-140 not shown]
 …
-lines 41-140 are not shown: read them with task_output (offset 41) or find text in them with task_search, using this id
+lines 41-140 are not shown: task_output with this id and an offset reads any of them, and task_search finds text in them
+output file: …
 ```
 
-the task tools are mentioned only when something was left out. three task tools act on a job of the current conversation:
+the task tools and the output file are mentioned only when something was left out. three task tools act on a job of the current conversation:
 
 - `task_output` reads a window of lines by `offset` and `limit`. a running job returns what it has produced so far.
 - `task_search` returns lines matching a literal text or regular expression, with context lines and source line numbers. matching occurs after private-value redaction.
