@@ -55,6 +55,20 @@ output readers support vim motions, counts, `/` search, visual selection and yan
 
 the model call a notice owes does not wait for you: it starts once, while you keep typing a draft or working in a shell pane, and it changes neither. it waits only for a selection, the external editor or an open menu. a call you did not send yourself never includes a snapshot of a shell pane that has focus. session delivery ids prevent duplicate insertion after resume. a waited result from an older turn does not restart that turn. a background completion calls the model whichever turn started the job, unless you declined, cancelled, cleared or resumed in the meantime; then it is stored without a call.
 
+## agents
+
+the bundled `agents` extension lets the model hand a task to another conversation that works beside the one on screen. it adds two model tools and one command:
+
+- `agent` takes a short `description`, a `prompt` and an optional `fork`. a fresh agent starts empty and knows only its prompt. a fork starts from a copy of the calling conversation's saved history, so its prompt can be a short directive.
+- `send_message` takes the conversation id from an agent's report and a `message`. a resting agent resumes with its conversation intact and reports again; a working agent takes the message with its next step.
+- `/agents` lists the agents the current conversation started. Enter opens the selected one as an ordinary conversation.
+
+each call is a background job. the model gets a receipt at once and the agent's report with the completion notice, in the same `<wraith-notification>` frame as any finished job. the report is the agent's final reply; the full conversation is saved and stays out of `/resume`. stop an agent as you stop any job, from `/jobs` or with the model's `task_stop`; its commands stop with it.
+
+an agent uses the workspace's provider, model, private values and approval rules. its approval requests open over whatever you are doing, headed with the agent's description, and `/pending` brings the next one forward. approving the `agent` call does not approve the commands the agent later asks for. agents cannot start agents, and up to 8 run at once.
+
+extensions build their own on `wraith.conversations.run`, described in [extensions](lua/extensions.md#conversations-beside-the-screen).
+
 ## output access
 
 agent-mode tracked runs share by default. blocks-mode runs share only through `ctrl+g` in the output viewer or `execution.auto_share: true`. explicitly hidden output remains private until you choose to share it. the manual binding appears only when sharing is needed. sharing a record twice does not duplicate evidence; cancelled runs can be shared without automatically continuing.

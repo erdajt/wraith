@@ -133,9 +133,15 @@ const agentTool = `wraith.tools.register("agent",{
 // delegate approves one call of the agent tool and returns its job and what must run next.
 func delegate(t *testing.T, a *App, arguments string) (string, tea.Cmd) {
 	t.Helper()
-	a.proposeExtension("agent", []byte(arguments))
+	return call(t, a, "agent", arguments)
+}
+
+// call approves one call of a model tool and returns its job and what must run next.
+func call(t *testing.T, a *App, tool, arguments string) (string, tea.Cmd) {
+	t.Helper()
+	a.proposeExtension(tool, []byte(arguments))
 	if a.proposal == nil {
-		t.Errorf("the agent tool was not proposed: %q", a.notice)
+		t.Errorf("%s was not proposed: %q", tool, a.notice)
 		return "", nil
 	}
 	id := a.proposal.launch.ID

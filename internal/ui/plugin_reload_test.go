@@ -4,10 +4,24 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/erdajt/wraith/internal/config"
+	"github.com/erdajt/wraith/internal/plugin"
 )
+
+// created returns the callback of a command the loaded configuration registered.
+func created(t *testing.T, a *App, name string) string {
+	t.Helper()
+	for _, command := range a.pluginManifest.Commands {
+		if command.Name == name {
+			return command.Callback
+		}
+	}
+	t.Fatalf("%s was not registered: %s", name, a.notice)
+	return ""
+}
 
 func TestLuaReloadRetainsEffectiveDataAndCachePaths(t *testing.T) {
 	a := pluginFixture(t, ``)
@@ -22,7 +36,7 @@ wraith.commands.create("paths",function() wraith.notify("effective paths") end)
 		t.Fatal(err)
 	}
 	a.Update(a.reloadPlugins()())
-	if a.plugins == before || len(a.pluginManifest.Commands) != 1 {
+	if created(t, a, "paths"); a.plugins == before {
 		t.Fatalf("reload lost effective paths: %s", a.notice)
 	}
 	applyPluginEvents(t, a, a.runCommand("paths"))
@@ -65,10 +79,11 @@ func TestLuaReloadReplacesRegistrationsAndDropsOldResults(t *testing.T) {
 	result := queued()
 	a.Update(a.reloadPlugins()())
 	a.Update(result)
-	if a.plugins == old || len(a.pluginManifest.Commands) != 1 || a.pluginManifest.Commands[0].Name != "current" || a.notice == "old result" {
+	stale := slices.ContainsFunc(a.pluginManifest.Commands, func(command plugin.Command) bool { return command.Name == "old" })
+	if a.plugins == old || stale || a.notice == "old result" {
 		t.Fatal("reload kept old callbacks or accepted stale effects")
 	}
-	a.Update(a.callPlugin(a.pluginManifest.Commands[0].Callback, "", "")())
+	a.Update(a.callPlugin(created(t, a, "current"), "", "")())
 	if a.notice != "current result" {
 		t.Fatalf("new callback failed: %s", a.notice)
 	}
@@ -76,7 +91,7 @@ func TestLuaReloadReplacesRegistrationsAndDropsOldResults(t *testing.T) {
 		t.Fatal(err)
 	}
 	a.Update(a.reloadPlugins()())
-	a.Update(a.callPlugin(a.pluginManifest.Commands[0].Callback, "", "")())
+	a.Update(a.callPlugin(created(t, a, "current"), "", "")())
 	if a.notice != "current result" {
 		t.Fatal("second reload cancelled the installed runtime")
 	}

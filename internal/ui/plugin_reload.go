@@ -9,6 +9,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/erdajt/wraith/internal/config"
 	"github.com/erdajt/wraith/internal/distribution"
+	"github.com/erdajt/wraith/internal/official"
 	"github.com/erdajt/wraith/internal/plugin"
 )
 
@@ -41,7 +42,14 @@ func LoadPlugin(ctx context.Context, directory string, c config.Config, location
 	if err != nil {
 		return nil, err
 	}
-	options := plugin.Options{Paths: paths, Packages: []plugin.PackageRoot{{Directory: selected.Path, Namespaces: []string{"shroud", "wraith.manager"}}}}
+	bundled, err := official.Prepare(filepath.Join(paths.Data, "bootstrap"))
+	if err != nil {
+		return nil, err
+	}
+	options := plugin.Options{Paths: paths, Defaults: official.Modules, Packages: []plugin.PackageRoot{
+		{Directory: selected.Path, Namespaces: []string{"shroud", "wraith.manager"}},
+		{Directory: bundled, Namespaces: official.Modules},
+	}}
 	r, err := plugin.OpenWithOptions(ctx, directory, c, PluginActions(), options)
 	if err != nil {
 		return nil, err
