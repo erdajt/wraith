@@ -244,6 +244,7 @@ func (a *App) syncJobs() tea.Cmd {
 
 // drainJobs applies job updates once for the whole workspace: finished jobs are kept by id until
 // the conversation that owns them stores their notice, whichever conversation that is.
+// a job whose record could not be saved stays with the manager and is still delivered, once.
 func (a *App) drainJobs() {
 	if a.jobs == nil {
 		return
@@ -274,8 +275,11 @@ func (a *App) drainJobs() {
 			if !r.Finished.IsZero() {
 				delete(a.awaited, r.ID)
 				if job.Err != nil {
+					if a.unsaved[r.ID] {
+						continue
+					}
+					a.unsaved[r.ID] = true
 					a.shown.notice = "command history: " + job.Err.Error()
-					continue
 				}
 				a.pendingRuns[r.ID] = r
 				a.jobs.Forget(r.ID)

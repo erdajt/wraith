@@ -1,9 +1,14 @@
 package ui
 
 import (
+	"context"
 	"encoding/json"
+	"io"
 	"net/http"
+	"os"
+	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -202,5 +207,45 @@ func TestCancelAndQuitRecordTheirOwnStopCause(t *testing.T) {
 		if err != nil || len(records) != 1 || records[0].Status != "cancelled" || records[0].StopCause != cause {
 			t.Fatalf("%s stop was recorded as %+v, %v", cause, records, err)
 		}
+	}
+}
+
+// TestResultIsDeliveredOnceWhenItsRecordCannotBeSaved keeps the result of a command whose history write failed.
+func TestResultIsDeliveredOnceWhenItsRecordCannotBeSaved(t *testing.T) {
+	a := fixture(t)
+	release := make(chan struct{})
+	record := runner.Record{ID: session.ID(), Session: a.Session.ID, Command: "probe", Source: "extension", Agent: true, ShareOutput: true}
+	err := a.jobs.StartTask(t.Context(), record, time.Minute, func(ctx context.Context, output io.Writer) error {
+		<-release
+		_, err := io.WriteString(output, "evidence")
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	saved := filepath.Join(a.Paths.Data, "commands", record.ID+".json.gz")
+	if err := os.Remove(saved); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(saved, "held"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	close(release)
+
+	requests(a)
+	reported := false
+	pump(t, a, "the result", func() bool {
+		reported = reported || strings.Contains(a.notice, "command history: ")
+		return slices.Contains(a.Session.DeliveredRuns, record.ID)
+	})
+	if !reported || len(a.Session.Messages) == 0 || !strings.Contains(a.Session.Messages[0].Content, "evidence") {
+		t.Fatalf("the result or the failed save was lost: %v %+v", reported, a.Session.Messages)
+	}
+	select {
+	case a.jobs.Updates <- struct{}{}:
+	default:
+	}
+	if a.drainJobs(); len(a.pendingRuns) != 0 {
+		t.Fatal("the result was offered a second time")
 	}
 }

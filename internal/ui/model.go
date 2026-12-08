@@ -150,6 +150,7 @@ type App struct {
 
 	pendingRuns map[string]runner.Record
 	awaited     map[string]time.Time
+	unsaved     map[string]bool
 	editing     bool
 	lastKey     time.Time
 
@@ -248,7 +249,7 @@ func New(c config.Config, p config.Paths, s session.Session, demo bool, extensio
 	}
 
 	a.agentStopped = true
-	a.pendingRuns, a.awaited = map[string]runner.Record{}, map[string]time.Time{}
+	a.pendingRuns, a.awaited, a.unsaved = map[string]runner.Record{}, map[string]time.Time{}, map[string]bool{}
 	a.jobs = runner.NewManager(a.history(), c.Execution.MaxJobs)
 	if !demo {
 		// what was recovered is reported even when another journal could not be.
