@@ -185,8 +185,15 @@ func TestLentModificationGoesToTheConversationThatAsked(t *testing.T) {
 	if a.Prompt.String() != "my own draft" || a.lent != nil {
 		t.Fatalf("the change request reached the draft on screen: %q", a.Prompt.String())
 	}
-	if last := (*sent)[len(*sent)-1]; !strings.Contains(last, "modify: use whoami") {
+	if last := (*sent)[len(*sent)-1]; !strings.Contains(last, "use whoami") {
 		t.Fatal("the change request did not reach the conversation that asked")
+	}
+	framed := false
+	for i, m := range c.Session.Messages {
+		framed = framed || m.Notice() && strings.Contains(m.Content, "asks for a change to it in the next message") && i+1 < len(c.Session.Messages) && c.Session.Messages[i+1].Content == "use whoami"
+	}
+	if !framed {
+		t.Fatalf("the change request is not a notice followed by the user's words: %+v", c.Session.Messages)
 	}
 }
 

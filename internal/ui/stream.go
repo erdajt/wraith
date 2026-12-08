@@ -71,7 +71,10 @@ func (a *App) submit() tea.Cmd {
 	released := a.releaseAwaited(&probe)
 	// prompts still queued were written first, so they are sent first, in the same save.
 	a.takeQueued(&probe)
-	if a.proposal != nil && a.proposal.Continue || a.pendingTool != nil {
+	switch {
+	case a.proposal != nil && a.proposal.revising:
+		probe.Messages = append(probe.Messages, session.Message{Role: "notice", Content: a.revision(*a.proposal)})
+	case a.proposal != nil && a.proposal.Continue || a.pendingTool != nil:
 		// the prompt takes the place of what the assistant was waiting to do, and the model is told so.
 		probe.Messages = append(probe.Messages, session.Message{Role: "notice", Content: "the last request was not run: the user sent a new prompt before deciding on it."})
 	}

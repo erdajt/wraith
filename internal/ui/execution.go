@@ -26,6 +26,7 @@ type proposal struct {
 	timeout                                 time.Duration
 	Variables                               variables.Snapshot
 	prepared                                bool
+	revising                                bool
 	policyEdited                            bool
 	policyChanges                           []string
 	policyRuntime                           *plugin.Runtime

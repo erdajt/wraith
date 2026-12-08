@@ -128,6 +128,8 @@ func (a *App) approveProposal() tea.Cmd {
 	if request == nil {
 		return nil
 	}
+	// a change request that was given up leaves the request as it was.
+	request.revising = false
 	if a.dangerous && request.Continue {
 		// nobody is asked. a command policy still sees the request, and can refuse it or change it.
 		cmd := a.runApproved()
