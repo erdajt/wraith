@@ -50,7 +50,7 @@ func TestBundledAgentsForkReportAndContinue(t *testing.T) {
 		if err = sent(ctx, seen, "replied\n\nnothing else listens"); err != nil {
 			return err
 		}
-		id = strings.TrimSuffix(strings.TrimPrefix(strings.SplitN(report.Output, "\n", 2)[0], "conversation "), " replied")
+		id = named(report)
 		if err = idle(ctx, a, loop); err != nil {
 			return err
 		}
@@ -89,7 +89,7 @@ func TestBundledAgentsForkReportAndContinue(t *testing.T) {
 	told := slices.IndexFunc(saved.Messages, func(m session.Message) bool {
 		return m.Role == "notice" && strings.Contains(m.Content, "you are now a fork")
 	})
-	if told < 2 || saved.Messages[0].Content != "what listens on the host?" || len(saved.Messages) != told+5 {
+	if told != 2 || saved.Messages[0].Content != "what listens on the host?" || len(saved.Messages) != told+5 {
 		t.Fatalf("the fork did not start from the conversation that made it: %+v", saved.Messages)
 	}
 	rest := saved.Messages[told+1:]

@@ -3,6 +3,7 @@ package ui
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -22,6 +23,8 @@ type conversationSpec struct {
 	Fork                  bool
 	// Resume names a saved conversation the one on screen started earlier.
 	Resume string
+	// Job is the tool call the conversation works for; it ends when that job does.
+	Job string
 }
 
 // conversationReport is what a background conversation came to; Reason is replied, ended, failed or stopped.
@@ -46,17 +49,18 @@ func (r conversationReport) text() string {
 }
 
 // startConversation runs a prompt beside the conversation on screen and reports once when it ends.
+// a fork starts where the tool call that asked for it was made: the receipt for that call and what followed stay with the parent.
 func (a *App) startConversation(spec conversationSpec, report func(conversationReport)) (*conversation, tea.Cmd, error) {
 	prompt := strings.TrimSpace(spec.Prompt)
 	switch {
 	case a.demo:
 		return nil, nil, errors.New("demo mode does not send prompts")
-	case !a.onScreen():
-		return nil, nil, errors.New("a conversation started beside another cannot start one")
+	case !a.onScreen() || a.Session.Parent != "":
+		return nil, nil, errors.New("a conversation another one started cannot start one")
 	case a.loading:
 		return nil, nil, errors.New("the model is still loading")
 	case len([]rune(spec.Label)) > maxLabel || clean(spec.Label) != spec.Label || strings.Contains(spec.Label, "\n"):
-		return nil, nil, fmt.Errorf("a label is one line of at most %d characters", maxLabel)
+		return nil, nil, fmt.Errorf("a label is one printable line of at most %d characters", maxLabel)
 	case prompt == "":
 		return nil, nil, errors.New("a conversation needs a prompt")
 	case len(a.background) >= maxBackground:
@@ -76,6 +80,10 @@ func (a *App) startConversation(spec conversationSpec, report func(conversationR
 		s = parent.Session.Clone()
 		s.ID, s.Created, s.Updated = session.ID(), time.Now().UTC(), time.Now().UTC()
 		s.Draft, s.SharedRuns, s.DeliveredRuns, s.Declines = "", nil, nil, 0
+		own := func(m session.Message) bool { return m.Evidence != nil && m.Evidence.ID == spec.Job }
+		if i := slices.IndexFunc(s.Messages, own); spec.Job != "" && i >= 0 {
+			s.Messages = s.Messages[:i]
+		}
 		if n := len(s.Messages); n > 0 && s.Messages[n-1].Interrupted {
 			s.Messages = s.Messages[:n-1]
 		}
@@ -94,7 +102,7 @@ func (a *App) startConversation(spec conversationSpec, report func(conversationR
 	c := &conversation{
 		Session: s, Client: parent.Client, Info: parent.Info,
 		Variables: parent.Variables, variableInventory: parent.variableInventory,
-		label: spec.Label, report: report, agentStopped: true, queued: []string{prompt},
+		label: spec.Label, report: report, job: spec.Job, began: len(s.Messages), agentStopped: true, queued: []string{prompt},
 	}
 	if a.background == nil {
 		a.background = map[string]*conversation{}
@@ -201,7 +209,7 @@ func (a *App) settle() tea.Cmd {
 func (a *App) finish(reason, notice string) {
 	c := a.conversation
 	report := conversationReport{Session: a.Session.ID, Reason: reason, Notice: notice}
-	if n := len(a.Session.Messages); n > 0 && a.Session.Messages[n-1].Role == "assistant" {
+	if n := len(a.Session.Messages); n > c.began && a.Session.Messages[n-1].Role == "assistant" {
 		report.Reply = a.Session.Messages[n-1].Content
 	}
 	delete(a.background, a.Session.ID)

@@ -12,6 +12,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/erdajt/wraith/internal/ollama"
 	"github.com/erdajt/wraith/internal/runner"
+	"github.com/erdajt/wraith/internal/session"
 )
 
 type workspaceProgram struct {
@@ -169,15 +170,19 @@ func idle(ctx context.Context, a *App, loop func(func() tea.Cmd)) error {
 	}
 }
 
-// finished waits for a job to end and returns its record.
+// named reads the conversation a tool call's output says it started.
+func named(record runner.Record) string {
+	first, _, _ := strings.Cut(record.Output, "\n")
+	return strings.TrimSuffix(strings.TrimPrefix(first, "conversation "), " started")
+}
+
+// finished waits for a job to end and returns its saved record.
 func finished(ctx context.Context, a *App, id string) (runner.Record, error) {
 	polling := time.NewTicker(5 * time.Millisecond)
 	defer polling.Stop()
 	for {
-		for _, job := range a.jobs.Snapshot() {
-			if job.Record.ID == id && !job.Record.Finished.IsZero() {
-				return job.Record, nil
-			}
+		if record, err := a.history().Load(id); err == nil && !record.Finished.IsZero() {
+			return record, nil
 		}
 		select {
 		case <-polling.C:
@@ -212,7 +217,7 @@ func TestDelegatedConversationReportsThroughItsToolCallAndResumes(t *testing.T) 
 		if err = sent(ctx, seen, "replied\n\nnothing yet"); err != nil {
 			return err
 		}
-		id = strings.TrimSuffix(strings.TrimPrefix(strings.SplitN(record.Output, "\n", 2)[0], "conversation "), " replied")
+		id = named(record)
 		if err = idle(ctx, a, loop); err != nil {
 			return err
 		}
@@ -251,7 +256,8 @@ func TestStoppingTheToolCallEndsItsConversation(t *testing.T) {
 		return nil, r.Context().Err()
 	})
 	job, first := delegate(t, a, `{"prompt":"work for a long time"}`)
-	runWorkspace(t, a, first, func(ctx context.Context, _ func(func() tea.Cmd)) error {
+	var record runner.Record
+	runWorkspace(t, a, first, func(ctx context.Context, _ func(func() tea.Cmd)) (err error) {
 		for _, step := range []func(){func() { <-asked }, func() { a.jobs.Stop(job, "user") }, func() { <-dropped }} {
 			done := make(chan struct{})
 			go func() { step(); close(done) }()
@@ -261,9 +267,14 @@ func TestStoppingTheToolCallEndsItsConversation(t *testing.T) {
 				return ctx.Err()
 			}
 		}
-		return nil
+		record, err = finished(ctx, a, job)
+		return err
 	})
 	pump(t, a, "the conversation to end", func() bool { return len(a.background) == 0 })
+	saved, err := a.Store.Load(named(record))
+	if err != nil || saved.Parent != a.Session.ID || record.Status != "cancelled" || strings.Contains(record.Output, "stopped") {
+		t.Fatalf("the stopped call did not leave its conversation named and saved: %+v %v", record, err)
+	}
 }
 
 // TestConversationRunNeedsADelegatedToolCall fails a call from a tool that was not registered to outlive its turn.
@@ -331,5 +342,42 @@ func TestPromptForAWorkingConversationJoinsItsQueue(t *testing.T) {
 	}
 	if len(saved.Messages) != 4 || saved.Messages[2].Content != "one more thing" || saved.Label != "scout" {
 		t.Fatalf("the queued prompt was not sent after the reply in flight: %+v", saved.Messages)
+	}
+}
+
+// TestPromptForAnotherConversationsAgentIsRefused keeps a conversation from steering an agent it did not start.
+func TestPromptForAnotherConversationsAgentIsRefused(t *testing.T) {
+	a := pluginFixture(t, agentTool)
+	a.Config.Execution.Mode = "agent"
+	modelCalls(a, func(string) string { return "noted" })
+	stranger := &conversation{Session: session.New(a.Session.Model)}
+	stranger.Session.Parent = session.ID()
+	a.background = map[string]*conversation{stranger.Session.ID: stranger}
+	job, first := delegate(t, a, `{"prompt":"do as I say","resume":"`+stranger.Session.ID+`"}`)
+	var record runner.Record
+	runWorkspace(t, a, first, func(ctx context.Context, _ func(func() tea.Cmd)) (err error) {
+		record, err = finished(ctx, a, job)
+		return err
+	})
+	if record.Status != "failed" || !strings.Contains(record.Error, "has no conversation") || len(stranger.queued) != 0 {
+		t.Fatalf("a prompt reached an agent another conversation started: %+v %q", record, stranger.queued)
+	}
+}
+
+// TestDelegatedPromptKeepsPrivateValuesAsReferences stores what the tool call said without the values it resolved.
+func TestDelegatedPromptKeepsPrivateValuesAsReferences(t *testing.T) {
+	a := pluginFixture(t, agentTool)
+	a.Config.Execution.Mode = "agent"
+	secret(t, a, "TOKEN=hunter2-value")
+	modelCalls(a, func(string) string { return "noted" })
+	job, first := delegate(t, a, `{"prompt":"log in with hunter2-value"}`)
+	var record runner.Record
+	runWorkspace(t, a, first, func(ctx context.Context, _ func(func() tea.Cmd)) (err error) {
+		record, err = finished(ctx, a, job)
+		return err
+	})
+	saved, err := a.Store.Load(named(record))
+	if err != nil || len(saved.Messages) != 2 || !strings.HasPrefix(saved.Messages[0].Content, "log in with ") || strings.Contains(saved.Messages[0].Content, "hunter2-value") {
+		t.Fatalf("the prompt was stored with a private value: %+v %v", saved.Messages, err)
 	}
 }

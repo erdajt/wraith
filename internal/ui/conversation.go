@@ -72,6 +72,7 @@ type conversation struct {
 	label  string
 	report func(conversationReport)
 	job    string
+	began  int
 	ending string
 	ended  bool
 }

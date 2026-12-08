@@ -195,6 +195,11 @@ func TestBackgroundConversationsAreBounded(t *testing.T) {
 			t.Fatalf("a conversation with %s was started", what)
 		}
 	}
+	a.Session.Parent = session.ID()
+	if _, _, err := a.startConversation(conversationSpec{Prompt: "go"}, nil); err == nil {
+		t.Fatal("a conversation another one started started one of its own")
+	}
+	a.Session.Parent = ""
 	stranger := session.New(a.Session.Model)
 	stranger.Directory = a.Directory
 	if err := a.Store.Save(stranger); err != nil {
@@ -404,5 +409,20 @@ func TestBackgroundConversationCompactsWithoutAsking(t *testing.T) {
 	}
 	if report := ended(t, a, c); report.Reason != "failed" || !strings.Contains(report.Notice, "compaction stopped") {
 		t.Fatalf("a failed compaction was not the end of it: %+v", report)
+	}
+}
+
+// TestResumedConversationThatFailsBeforeItsPromptReportsNoOldReply keeps an earlier run's reply out of a later report.
+func TestResumedConversationThatFailsBeforeItsPromptReportsNoOldReply(t *testing.T) {
+	a := fixture(t)
+	replies(a, func(string) string { return "first answer" })
+	first := ended(t, a, begin(t, a, conversationSpec{Prompt: "go"}))
+	secret(t, a, "TOKEN=hunter2-value")
+	if err := os.WriteFile(a.variableStore().Path(a.Directory, variables.Conversation), []byte("not a binding"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	again := begin(t, a, conversationSpec{Prompt: "more", Resume: first.Session})
+	if report := ended(t, a, again); first.Reply != "first answer" || report.Reason != "failed" || report.Reply != "" {
+		t.Fatalf("a failed run reported an earlier reply: %+v after %+v", report, first)
 	}
 }

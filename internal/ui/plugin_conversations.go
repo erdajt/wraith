@@ -11,6 +11,7 @@ import (
 )
 
 // runConversation starts the conversation a delegated tool call asked for; its report finishes that call.
+// what the call says is stored with private values as references, and the job's output names the conversation at once.
 func (a *App) runConversation(runtime *plugin.Runtime, invocation string, request plugin.ConversationRequest) (tea.Cmd, error) {
 	start, err := runtime.InvocationStart(invocation)
 	if err != nil {
@@ -30,14 +31,18 @@ func (a *App) runConversation(runtime *plugin.Runtime, invocation string, reques
 	if jobs[index].Record.Session != a.shown.Session.ID {
 		return nil, errors.New("only the conversation on screen can start a conversation")
 	}
-	finish := func(text string) {
+	write := func(kind, text string) {
 		data, _ := json.Marshal(text)
-		_ = runtime.CommitInvocation(plugin.InvocationEffect{ID: invocation, Kind: "finish", Data: data})
+		_ = runtime.CommitInvocation(plugin.InvocationEffect{ID: invocation, Kind: kind, Data: data})
 	}
+	redact := a.shown.Variables.Redact
 	if live := a.background[request.Resume]; live != nil {
-		cmd, err := a.sendConversation(live, request.Prompt)
+		if live.Session.Parent != a.shown.Session.ID {
+			return nil, errors.New("this conversation has no conversation " + request.Resume)
+		}
+		cmd, err := a.sendConversation(live, redact(request.Prompt))
 		if err == nil {
-			finish("queued for conversation " + request.Resume + ", which is still working; its own task reports when it is done")
+			write("finish", "queued for conversation "+request.Resume+", which is still working; its own task reports when it is done")
 		}
 		return cmd, err
 	}
@@ -46,12 +51,15 @@ func (a *App) runConversation(runtime *plugin.Runtime, invocation string, reques
 			return nil, errors.New("this tool call already runs a conversation")
 		}
 	}
-	spec := conversationSpec{Prompt: request.Prompt, Notice: request.Notice, Label: request.Label, Fork: request.Fork, Resume: request.Resume}
-	c, cmd, err := a.startConversation(spec, func(report conversationReport) { finish(report.text()) })
+	spec := conversationSpec{
+		Prompt: redact(request.Prompt), Notice: redact(request.Notice), Label: redact(request.Label),
+		Fork: request.Fork, Resume: request.Resume, Job: input.Job,
+	}
+	c, cmd, err := a.startConversation(spec, func(report conversationReport) { write("finish", report.text()) })
 	if err != nil {
 		return nil, err
 	}
-	c.job = input.Job
+	write("emit", "conversation "+c.Session.ID+" started")
 	return cmd, nil
 }
 
