@@ -66,6 +66,21 @@ func (a *App) startCompact() tea.Cmd {
 	return a.next()
 }
 
+// compactMode is always auto beside the screen, where nobody can be asked.
+func (a *App) compactMode() string {
+	if !a.onScreen() {
+		return "auto"
+	}
+	return a.Config.Compact.Mode
+}
+
+// failUnseen ends a background conversation whose queue would otherwise retry the failed step for ever.
+func (a *App) failUnseen() {
+	if !a.onScreen() {
+		a.pause()
+	}
+}
+
 // finishCompact saves accepted compacted context and resumes pending work when still applicable.
 func (a *App) finishCompact(m compactMsg) tea.Cmd {
 	a.busy = false
@@ -77,6 +92,7 @@ func (a *App) finishCompact(m compactMsg) tea.Cmd {
 		a.pendingTool, a.agentStopped = nil, true
 		a.restoreQueued()
 		a.notice = "compaction stopped: " + m.Err.Error()
+		a.failUnseen()
 		return nil
 	}
 
@@ -88,6 +104,7 @@ func (a *App) finishCompact(m compactMsg) tea.Cmd {
 		a.pendingTool, a.agentStopped = nil, true
 		a.restoreQueued()
 		a.notice = "could not commit compacted context: " + err.Error()
+		a.failUnseen()
 		return nil
 	}
 	if a.onScreen() {

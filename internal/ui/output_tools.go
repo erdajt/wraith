@@ -227,7 +227,7 @@ func (a *App) replyStop() tea.Cmd {
 func (a *App) deferOutputRead() tea.Cmd {
 	a.notice = "output read pending; compact context before adding evidence"
 
-	if a.Config.Compact.Mode == "auto" {
+	if a.compactMode() == "auto" {
 		cmd := a.startCompact()
 		if !a.busy {
 			a.pendingTool, a.agentStopped = nil, true

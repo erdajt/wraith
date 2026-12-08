@@ -29,7 +29,7 @@ func (a *App) recoverTransformedBudget(m streamMsg) tea.Cmd {
 		a.pendingAgent = false
 		restored = true
 	}
-	if a.Config.Compact.Mode == "auto" {
+	if a.compactMode() == "auto" {
 		return a.startCompact()
 	}
 	ask := func() tea.Cmd {

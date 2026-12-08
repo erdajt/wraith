@@ -79,7 +79,7 @@ func (a *App) submit() tea.Cmd {
 			return nil
 		}
 		a.pendingPrompt = text
-		if a.Config.Compact.Mode == "auto" {
+		if a.compactMode() == "auto" {
 			return a.startCompact()
 		}
 		a.popup = &menu{Kind: "overflow", Title: "compact before sending?", Items: []item{{"yes · compact and keep this draft", "yes", ""}, {"no · keep draft without sending", "no", ""}}}
@@ -139,7 +139,7 @@ func (a *App) sendQueued() tea.Cmd {
 			a.pause()
 			return nil
 		}
-		if a.Config.Compact.Mode == "auto" {
+		if a.compactMode() == "auto" {
 			cmd := a.startCompact()
 			if !a.busy {
 				a.pause()
@@ -230,7 +230,7 @@ func (a *App) startChatSubmission(submission *chatSubmission) tea.Cmd {
 			return nil
 		}
 		a.pendingAgent = true
-		if a.Config.Compact.Mode == "auto" {
+		if a.compactMode() == "auto" {
 			return a.startCompact()
 		}
 		ask := func() tea.Cmd {
@@ -393,7 +393,7 @@ func (a *App) receive(m streamMsg) tea.Cmd {
 	}
 
 	// what the reply leads to is asked once the user's input is free; the approval follows the compaction answer.
-	switch contextual.Decision(a.Config.Compact.Mode, a.Session.Declines, a.chatUsed() >= int(float64(a.contextLimit())*a.Config.Compact.Threshold)) {
+	switch contextual.Decision(a.compactMode(), a.Session.Declines, a.chatUsed() >= int(float64(a.contextLimit())*a.Config.Compact.Threshold)) {
 	case "compact":
 		return a.startCompact()
 	case "ask":

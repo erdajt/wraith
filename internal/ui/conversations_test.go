@@ -9,8 +9,11 @@ import (
 	"testing"
 	"time"
 
+	"errors"
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/erdajt/wraith/internal/contextual"
 	"github.com/erdajt/wraith/internal/ollama"
+	"github.com/erdajt/wraith/internal/provider"
 	"github.com/erdajt/wraith/internal/session"
 	"github.com/erdajt/wraith/internal/variables"
 )
@@ -367,5 +370,31 @@ func TestBackgroundConversationEndsWhenAStepFailsUnseen(t *testing.T) {
 	c := begin(t, a, conversationSpec{Prompt: "go"})
 	if report := ended(t, a, c); report.Reason != "failed" || report.Notice == "" || len(c.Session.Messages) != 0 {
 		t.Fatalf("a step that failed unseen was not reported: %+v", report)
+	}
+}
+
+// TestBackgroundConversationCompactsWithoutAsking never raises a question about context where nobody answers.
+func TestBackgroundConversationCompactsWithoutAsking(t *testing.T) {
+	a := fixture(t)
+	a.Config.Compact.Mode = "ask"
+	a.Info.Capabilities = []string{"tools"}
+	a.Session.Messages = []session.Message{{Role: "user", Content: "remember the scope"}, {Role: "assistant", Content: "scope retained"}}
+	candidate := a.Session.Clone()
+	candidate.Messages = append(candidate.Messages, session.Message{Role: "user", Content: "continue"})
+	a.Config.Context = contextual.ChatUsed(candidate, a.Config, a.Instructions) + a.Config.Predict + 128
+	var overflow *provider.ContextError
+	if _, err := a.chatBudget(candidate); !errors.As(err, &overflow) {
+		t.Fatalf("fixture did not overflow native budget: %v", err)
+	}
+	a.Client.HTTP.Transport = transport(func(*http.Request) (*http.Response, error) {
+		return nil, errors.New("compaction fixture stopped")
+	})
+
+	c := begin(t, a, conversationSpec{Prompt: "continue", Fork: true})
+	if c.held != nil || c.popup != nil || !c.compacting {
+		t.Fatalf("a background conversation asked about its context: %q", c.notice)
+	}
+	if report := ended(t, a, c); report.Reason != "failed" || !strings.Contains(report.Notice, "compaction stopped") {
+		t.Fatalf("a failed compaction was not the end of it: %+v", report)
 	}
 }
