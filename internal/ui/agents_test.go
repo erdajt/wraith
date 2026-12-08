@@ -141,6 +141,9 @@ func TestShippedAgentsForkBriefContinueAndList(t *testing.T) {
 	if slices.Sort(labels); !slices.Equal(labels, []string{"check other ports", "count accounts"}) {
 		t.Fatalf("the agents list did not name both: %v", labels)
 	}
+	if !a.unasked("agent") || !a.unasked("fork") || !a.unasked("send_message") {
+		t.Fatal("starting or steering an agent still asks for approval")
+	}
 }
 
 // TestShippedAgentsYieldToTheConfiguration leaves the package out when asked to, or when a name it needs is taken.
