@@ -30,6 +30,7 @@ type Record struct {
 	Generation     string   `json:"generation,omitempty"`
 	Background     bool     `json:"background,omitempty"`
 	Detached       bool     `json:"detached,omitempty"`
+	Delegated      bool     `json:"delegated,omitempty"`
 	ShareOutput    bool     `json:"share_output,omitempty"`
 	OutputHidden   bool     `json:"output_hidden,omitempty"`
 	Environment    []string `json:"-"`

@@ -67,11 +67,11 @@ func (m *Manager) start(ctx context.Context, record Record, timeout time.Duratio
 
 	active := 0
 	for _, job := range m.jobs {
-		if job.cancel != nil {
+		if job.cancel != nil && !job.Record.Delegated {
 			active++
 		}
 	}
-	if active >= m.maxJobs || len(m.jobs) >= 128 {
+	if !record.Delegated && active >= m.maxJobs || len(m.jobs) >= 128 {
 		return errors.New("command job limit reached")
 	}
 	if _, exists := m.jobs[record.ID]; exists {
@@ -157,7 +157,7 @@ func (m *Manager) Stop(id, cause string) bool {
 	return true
 }
 
-// CancelTurn stops active agent requests belonging to a session generation on behalf of cause.
+// CancelTurn stops the turn's active agent requests on behalf of cause; a delegated task outlives its turn.
 func (m *Manager) CancelTurn(session, generation, cause string) {
 	if generation == "" {
 		return
@@ -167,7 +167,7 @@ func (m *Manager) CancelTurn(session, generation, cause string) {
 	defer m.mu.Unlock()
 
 	for _, job := range m.jobs {
-		if job.Record.AgentRequested && job.Record.Session == session && job.Record.Generation == generation && job.cancel != nil {
+		if job.Record.AgentRequested && !job.Record.Delegated && job.Record.Session == session && job.Record.Generation == generation && job.cancel != nil {
 			job.cancel(stopCause(cause))
 		}
 	}

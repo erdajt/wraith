@@ -91,3 +91,60 @@ func TestExtensionTaskCancellationAndFailureAreRecorded(t *testing.T) {
 		})
 	}
 }
+
+// TestDelegatedTaskOutlivesItsTurnAndHoldsNoCommandSlot keeps a long task from starving or dying with the turn.
+func TestDelegatedTaskOutlivesItsTurnAndHoldsNoCommandSlot(t *testing.T) {
+	manager := NewManager(History{Root: t.TempDir()}, 1)
+	t.Cleanup(manager.Close)
+	wait := func(ctx context.Context, _ io.Writer) error {
+		<-ctx.Done()
+		return ctx.Err()
+	}
+	start := func(delegated bool) error {
+		record := Record{ID: session.ID(), Command: "extension.agent", Session: "s", Generation: "g", AgentRequested: true, Delegated: delegated}
+		return manager.StartTask(t.Context(), record, time.Minute, wait)
+	}
+	for range 2 {
+		if err := start(true); err != nil {
+			t.Fatalf("a delegated task was held to the command limit: %v", err)
+		}
+	}
+	if err := start(false); err != nil {
+		t.Fatalf("delegated tasks took the only command slot: %v", err)
+	}
+	if err := start(false); err == nil {
+		t.Fatal("the command limit no longer holds")
+	}
+	if err := start(true); err != nil {
+		t.Fatalf("a delegated task waited for a command slot: %v", err)
+	}
+
+	manager.CancelTurn("s", "g", "user")
+	for _, job := range manager.Snapshot() {
+		if job.Record.Delegated {
+			manager.Stop(job.Record.ID, "model")
+		}
+	}
+	deadline := time.NewTimer(3 * time.Second)
+	defer deadline.Stop()
+	for {
+		finished := 0
+		for _, job := range manager.Snapshot() {
+			if job.Record.Finished.IsZero() {
+				continue
+			}
+			finished++
+			if want := map[bool]string{false: "user", true: "model"}[job.Record.Delegated]; job.Record.StopCause != want {
+				t.Fatalf("a turn stop reached the wrong job: delegated=%t stopped by %q", job.Record.Delegated, job.Record.StopCause)
+			}
+		}
+		if finished == 4 {
+			return
+		}
+		select {
+		case <-manager.Updates:
+		case <-deadline.C:
+			t.Fatal("the jobs did not stop")
+		}
+	}
+}
