@@ -38,39 +38,24 @@ func replies(a *App, reply func(all string) string) *[]string {
 	return &seen
 }
 
-// begin starts a background conversation.
+var reports = map[*conversation]*conversationReport{}
+
+// begin starts a background conversation and keeps its report.
 func begin(t *testing.T, a *App, spec conversationSpec) *conversation {
 	t.Helper()
-	c, _, err := a.startConversation(spec)
+	var c *conversation
+	c, _, err := a.startConversation(spec, func(r conversationReport) { reports[c] = &r })
 	if err != nil {
 		t.Fatal(err)
 	}
 	return c
 }
 
-// event pumps the workspace until the conversation reports an event of the given kind.
-func event(t *testing.T, a *App, c *conversation, kind string) conversationEvent {
+// ended pumps the workspace until the conversation reports.
+func ended(t *testing.T, a *App, c *conversation) conversationReport {
 	t.Helper()
-	deadline := time.After(5 * time.Second)
-	polling := time.NewTicker(5 * time.Millisecond)
-	defer polling.Stop()
-	for {
-		select {
-		case e, open := <-c.events:
-			if !open {
-				t.Fatalf("the conversation closed before reporting %s", kind)
-			}
-			if e.Kind == kind {
-				return e
-			}
-		case now := <-polling.C:
-			a.Update(tick(now))
-		case msg := <-a.events:
-			a.Update(msg)
-		case <-deadline:
-			t.Fatalf("timed out waiting for %s", kind)
-		}
-	}
+	pump(t, a, "the report", func() bool { return reports[c] != nil })
+	return *reports[c]
 }
 
 // TestConversationStartedBesideTheScreenReportsItsReply runs an empty conversation to its first rest.
@@ -81,9 +66,9 @@ func TestConversationStartedBesideTheScreenReportsItsReply(t *testing.T) {
 	a.Prompt.Set("draft on screen")
 
 	c := begin(t, a, conversationSpec{Prompt: "look around", Label: "scout"})
-	turn := event(t, a, c, "turn")
-	if turn.Reply != "done looking" || !turn.Complete || turn.Session != c.Session.ID || turn.Running != 0 {
-		t.Fatalf("unexpected turn: %+v", turn)
+	report := ended(t, a, c)
+	if report.Reply != "done looking" || report.Reason != "replied" || report.Session != c.Session.ID || len(a.background) != 0 {
+		t.Fatalf("unexpected report: %+v", report)
 	}
 	if len(*seen) != 1 || strings.Contains((*seen)[0], "question on screen") {
 		t.Fatalf("an empty conversation saw the one on screen: %q", *seen)
@@ -94,16 +79,6 @@ func TestConversationStartedBesideTheScreenReportsItsReply(t *testing.T) {
 	saved, err := a.Store.Load(c.Session.ID)
 	if err != nil || saved.Parent != a.Session.ID || saved.Label != "scout" || saved.Title != "scout" || len(saved.Messages) != 2 {
 		t.Fatalf("the conversation was not saved as its parent's: %+v %v", saved, err)
-	}
-
-	// resting again without anything new is not another turn.
-	for range 3 {
-		a.Update(tick(time.Now()))
-	}
-	select {
-	case again := <-c.events:
-		t.Fatalf("a rest was reported twice: %+v", again)
-	default:
 	}
 }
 
@@ -119,7 +94,7 @@ func TestForkedConversationStartsFromWhatTheParentSaved(t *testing.T) {
 	parent := a.Session.Clone()
 
 	c := begin(t, a, conversationSpec{Prompt: "carry on from here", Notice: "you are a fork", Fork: true})
-	event(t, a, c, "turn")
+	ended(t, a, c)
 	sent := (*seen)[0]
 	if !strings.Contains(sent, "earlier answer") || strings.Contains(sent, "half a rep") || !strings.Contains(sent, "you are a fork") {
 		t.Fatalf("the fork did not start from the parent's complete history: %q", sent)
@@ -151,21 +126,19 @@ func TestPromptSentToABusyConversationJoinsItsNextCall(t *testing.T) {
 	if _, err := a.sendConversation(c, "and another thing"); err != nil || len(c.queued) != 1 {
 		t.Fatalf("a prompt for a busy conversation was not queued: %v", err)
 	}
-	for {
-		if turn := event(t, a, c, "turn"); turn.Reply == "second reply" {
-			break
-		}
+	if _, err := a.sendConversation(c, "  "); err == nil {
+		t.Fatal("an empty prompt was accepted")
+	}
+	if report := ended(t, a, c); report.Reply != "second reply" {
+		t.Fatalf("the conversation reported before its queue was sent: %+v", report)
 	}
 	if len(*seen) != 2 || len(c.Session.Messages) != 4 || len(c.queued) != 0 {
 		t.Fatalf("the queued prompt was not sent once after the first reply: %d calls", len(*seen))
 	}
-	if _, err := a.sendConversation(c, "  "); err == nil {
-		t.Fatal("an empty prompt was accepted")
-	}
 }
 
-// TestStoppedConversationReportsOnceAndKeepsWhatItWrote ends the request and closes the event stream.
-func TestStoppedConversationReportsOnceAndKeepsWhatItWrote(t *testing.T) {
+// TestStoppedConversationReportsAfterItsWorkHasEnded keeps what it wrote and reports only then.
+func TestStoppedConversationReportsAfterItsWorkHasEnded(t *testing.T) {
 	a := fixture(t)
 	release := make(chan struct{})
 	a.Client.HTTP.Transport = transport(func(r *http.Request) (*http.Response, error) {
@@ -181,20 +154,19 @@ func TestStoppedConversationReportsOnceAndKeepsWhatItWrote(t *testing.T) {
 	c.partial = session.Message{Role: "assistant", Content: "so far"}
 
 	a.stopConversation(c, "no longer needed")
-	stopped := event(t, a, c, "stopped")
-	if stopped.Notice != "no longer needed" || len(a.background) != 0 {
+	if a.Update(tick(time.Now())); reports[c] != nil || len(a.background) != 1 {
+		t.Fatal("the stop was reported while the request was still running")
+	}
+	if _, err := a.sendConversation(c, "more"); err == nil {
+		t.Fatal("a stopping conversation accepted a prompt")
+	}
+	stopped := ended(t, a, c)
+	if stopped.Reason != "stopped" || stopped.Notice != "no longer needed" || stopped.Reply != "so far" || c.busy || len(a.background) != 0 {
 		t.Fatalf("unexpected stop: %+v", stopped)
 	}
-	if _, open := <-c.events; open {
-		t.Fatal("the event stream stayed open after the stop")
-	}
-	pump(t, a, "the cancelled request", func() bool { return !c.busy })
 	saved, err := a.Store.Load(c.Session.ID)
 	if err != nil || len(saved.Messages) != 2 || saved.Messages[1].Content != "so far" || !saved.Messages[1].Interrupted {
 		t.Fatalf("the stopped conversation lost what it had written: %+v %v", saved.Messages, err)
-	}
-	if _, err := a.sendConversation(c, "more"); err == nil {
-		t.Fatal("a stopped conversation accepted a prompt")
 	}
 	a.stopConversation(c, "again")
 }
@@ -206,16 +178,31 @@ func TestBackgroundConversationsAreBounded(t *testing.T) {
 	for range maxBackground {
 		begin(t, a, conversationSpec{Prompt: "go"})
 	}
-	if _, _, err := a.startConversation(conversationSpec{Prompt: "one too many"}); err == nil || len(a.background) != maxBackground {
+	if _, _, err := a.startConversation(conversationSpec{Prompt: "one too many"}, nil); err == nil || len(a.background) != maxBackground {
 		t.Fatalf("the bound did not hold: %v", err)
 	}
-	if _, _, err := a.startConversation(conversationSpec{Prompt: " "}); err == nil {
-		t.Fatal("a conversation without a prompt was started")
+	for _, c := range a.background {
+		a.stopConversation(c, "")
+		ended(t, a, c)
 	}
+	for what, spec := range map[string]conversationSpec{
+		"no prompt": {Prompt: " "}, "a long label": {Prompt: "go", Label: strings.Repeat("x", maxLabel+1)}, "a label of two lines": {Prompt: "go", Label: "a\nb"},
+	} {
+		if _, _, err := a.startConversation(spec, nil); err == nil {
+			t.Fatalf("a conversation with %s was started", what)
+		}
+	}
+	c := begin(t, a, conversationSpec{Prompt: "go"})
+	a.within(c, func() tea.Cmd {
+		if _, _, err := a.startConversation(conversationSpec{Prompt: "go deeper"}, nil); err == nil {
+			t.Error("a background conversation started one of its own")
+		}
+		return nil
+	})
 }
 
-// TestBackgroundQuestionIsReportedAndItsDeclineEndsOnlyThatTurn tells the owner a request waits, then what became of it.
-func TestBackgroundQuestionIsReportedAndItsDeclineEndsOnlyThatTurn(t *testing.T) {
+// TestBackgroundQuestionWaitsAndItsDeclineEndsOnlyThatConversation holds the request and reports what became of it.
+func TestBackgroundQuestionWaitsAndItsDeclineEndsOnlyThatConversation(t *testing.T) {
 	a := fixture(t)
 	replies(a, func(string) string { return "```wraith-run\n{\"command\":\"id\",\"reason\":\"look\"}\n```" })
 	a.generation, a.agentStopped = session.ID(), false
@@ -223,25 +210,20 @@ func TestBackgroundQuestionIsReportedAndItsDeclineEndsOnlyThatTurn(t *testing.T)
 	a.Prompt.Set("draft on screen")
 
 	c := begin(t, a, conversationSpec{Prompt: "check who we are", Label: "scout"})
-	waiting := event(t, a, c, "waiting")
-	if waiting.Label != "command approval" || c.held == nil || a.popup != nil || a.held != nil {
-		t.Fatalf("the request was not reported as waiting: %+v", waiting)
-	}
-	select {
-	case early := <-c.events:
-		t.Fatalf("a conversation with a waiting question reported %s", early.Kind)
-	default:
+	pump(t, a, "the request", func() bool { return c.held != nil })
+	if c.held.label != "command approval" || a.popup != nil || a.held != nil || reports[c] != nil {
+		t.Fatal("the request did not wait beside the screen")
 	}
 
 	a.within(c, func() tea.Cmd {
 		a.declineCommand()
 		return nil
 	})
-	turn := event(t, a, c, "turn")
-	if turn.Complete || !strings.Contains(turn.Notice, "declined") || c.held != nil {
-		t.Fatalf("a declined request did not end the turn as incomplete: %+v", turn)
+	report := ended(t, a, c)
+	if report.Reason != "ended" || !strings.Contains(report.Notice, "declined") || c.held != nil {
+		t.Fatalf("a declined request did not end the conversation: %+v", report)
 	}
-	if a.generation != generation || a.agentStopped || len(a.background) != 1 {
+	if a.generation != generation || a.agentStopped {
 		t.Fatal("declining a background request touched the conversation on screen")
 	}
 }
@@ -271,7 +253,7 @@ func TestBackgroundApprovalNamesItsConversation(t *testing.T) {
 	replies(a, func(string) string { return "```wraith-run\n{\"command\":\"id\",\"reason\":\"look\"}\n```" })
 	a.Prompt.Set("draft on screen")
 	c := begin(t, a, conversationSpec{Prompt: "check who we are", Label: "scout"})
-	event(t, a, c, "waiting")
+	pump(t, a, "the request", func() bool { return c.held != nil })
 	a.within(c, func() tea.Cmd {
 		open := a.held.open
 		a.held = nil
@@ -310,9 +292,9 @@ func TestConversationBesideAnotherSharesItsPrivateValues(t *testing.T) {
 	screen := a.Variables
 
 	c := begin(t, a, conversationSpec{Prompt: "say it"})
-	turn := event(t, a, c, "turn")
-	if strings.Contains(turn.Reply, "hunter2-value") || strings.Contains(c.Session.Messages[1].Content, "hunter2-value") {
-		t.Fatalf("a private value of the parent was stored unredacted: %q", turn.Reply)
+	report := ended(t, a, c)
+	if strings.Contains(report.Reply, "hunter2-value") || strings.Contains(c.Session.Messages[1].Content, "hunter2-value") {
+		t.Fatalf("a private value of the parent was stored unredacted: %q", report.Reply)
 	}
 	if a.Variables.Redact("hunter2-value") == "hunter2-value" || a.Variables.Redact("x") != screen.Redact("x") {
 		t.Fatal("the snapshot on screen changed under a background conversation")
@@ -342,7 +324,6 @@ func TestRunningConversationCannotAlsoBeResumed(t *testing.T) {
 	a := fixture(t)
 	replies(a, func(string) string { return "ok" })
 	c := begin(t, a, conversationSpec{Prompt: "go"})
-	event(t, a, c, "turn")
 	mine := a.Session.ID
 	a.resume(c.Session.ID)
 	if a.Session.ID != mine || !strings.Contains(a.notice, "running beside") {
@@ -361,14 +342,30 @@ end)`)
 	sent := replies(a, func(string) string { return "ok" })
 	a.Config.Thinking = "high"
 	c := begin(t, a, conversationSpec{Prompt: "go"})
-	event(t, a, c, "turn")
-	if last := (*sent)[len(*sent)-1]; !strings.Contains(last, "from "+c.Session.ID) {
-		t.Fatalf("the request hook saw another session: %q", last)
-	}
-
 	before := c.Client
 	a.rebind()
 	if c.Client == before || c.Client.Client != before.Client || c.Client.Transform == nil {
 		t.Fatal("a runtime change left the conversation on its old client")
+	}
+	ended(t, a, c)
+	if last := (*sent)[len(*sent)-1]; !strings.Contains(last, "from "+c.Session.ID) {
+		t.Fatalf("the request hook saw another session: %q", last)
+	}
+}
+
+// TestBackgroundConversationEndsWhenAStepFailsUnseen reports the failure instead of retrying where nobody looks.
+func TestBackgroundConversationEndsWhenAStepFailsUnseen(t *testing.T) {
+	a := fixture(t)
+	replies(a, func(string) string { return "never asked" })
+	secret(t, a, "TOKEN=hunter2-value")
+	if err := os.WriteFile(a.variableStore().Path(a.Directory, variables.Conversation), []byte("not a binding"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if a.refreshVariables() == nil {
+		t.Skip("the store accepted the damaged file")
+	}
+	c := begin(t, a, conversationSpec{Prompt: "go"})
+	if report := ended(t, a, c); report.Reason != "failed" || report.Notice == "" || len(c.Session.Messages) != 0 {
+		t.Fatalf("a step that failed unseen was not reported: %+v", report)
 	}
 }

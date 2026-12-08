@@ -69,12 +69,10 @@ type conversation struct {
 	variableInventory string
 
 	// the rest is used only by a conversation an extension started beside the one on screen.
-	label     string
-	events    chan conversationEvent
-	unsent    []conversationEvent
-	reported  int
-	announced *question
-	ended     bool
+	label  string
+	report func(conversationReport)
+	ending string
+	ended  bool
 }
 
 // question is something the assistant needs answered before its conversation can go on.

@@ -18,7 +18,7 @@ func asking(t *testing.T, a *App, label string) *conversation {
 	held := a.Prompt.String()
 	a.Prompt.Set("typing")
 	c := begin(t, a, conversationSpec{Prompt: "check who we are", Label: label})
-	event(t, a, c, "waiting")
+	pump(t, a, "the request", func() bool { return c.held != nil })
 	a.Prompt.Set(held)
 	return c
 }
@@ -71,10 +71,8 @@ func TestBackgroundApprovalIsLentToTheScreen(t *testing.T) {
 	if a.lent != nil || c.popup != nil || a.popup != nil || a.busy {
 		t.Fatalf("answering did not give the screen back: %q", c.notice)
 	}
-	for {
-		if turn := event(t, a, c, "turn"); turn.Reply == "we are someone" {
-			break
-		}
+	if report := ended(t, a, c); report.Reply != "we are someone" || report.Reason != "replied" {
+		t.Fatalf("the conversation did not go on after its command: %+v", report)
 	}
 	if len(a.Session.Messages) != 1 || a.Prompt.String() != "" || len(a.Session.DeliveredRuns) != 0 {
 		t.Fatal("the lent dialog's command reached the conversation on screen")
@@ -106,9 +104,9 @@ func TestLentDialogDeclineAndCancelEndOnlyThatTurn(t *testing.T) {
 			} else {
 				a.Update(tea.KeyMsg{Type: tea.KeyCtrlC})
 			}
-			turn := event(t, a, c, "turn")
-			if turn.Complete || c.proposal != nil || a.lent != nil {
-				t.Fatalf("the request was not ended: %+v", turn)
+			report := ended(t, a, c)
+			if report.Reason != "ended" || c.proposal != nil || a.lent != nil {
+				t.Fatalf("the request was not ended: %+v", report)
 			}
 			if stopped || !a.busy || a.generation != generation || a.agentStopped {
 				t.Fatal("ending a lent request touched the conversation on screen")
@@ -181,10 +179,8 @@ func TestLentModificationGoesToTheConversationThatAsked(t *testing.T) {
 		a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
 	}
 	a.Update(tea.KeyMsg{Type: tea.KeyEnter})
-	for {
-		if turn := event(t, a, c, "turn"); turn.Reply == "understood" {
-			break
-		}
+	if report := ended(t, a, c); report.Reply != "understood" {
+		t.Fatalf("the change request was not answered: %+v", report)
 	}
 	if a.Prompt.String() != "my own draft" || a.lent != nil {
 		t.Fatalf("the change request reached the draft on screen: %q", a.Prompt.String())
@@ -230,4 +226,32 @@ func TestLentEditChangesTheRequestOfTheConversationThatAsked(t *testing.T) {
 		t.Fatalf("the edited command did not run for the conversation that asked: %+v", jobs)
 	}
 	a.stopConversation(c, "done")
+}
+
+// TestStoppedConversationReportsAfterItsCommandHasEnded cancels the command and waits for it.
+func TestStoppedConversationReportsAfterItsCommandHasEnded(t *testing.T) {
+	a := fixture(t)
+	replies(a, func(string) string { return "```wraith-run\n{\"command\":\"sleep 30\",\"reason\":\"wait\"}\n```" })
+	c := asking(t, a, "scout")
+	a.runCommand("pending")
+	choose(t, c.popup, "run")
+	a.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	running := func() int {
+		n := 0
+		for _, job := range a.jobs.Snapshot() {
+			if job.Record.Session == c.Session.ID && job.Record.Finished.IsZero() {
+				n++
+			}
+		}
+		return n
+	}
+	pump(t, a, "the command", func() bool { return running() == 1 })
+
+	a.stopConversation(c, "")
+	if a.Update(tick(time.Now())); running() == 1 && reports[c] != nil {
+		t.Fatal("the stop was reported while the command was still running")
+	}
+	if report := ended(t, a, c); report.Reason != "stopped" || running() != 0 {
+		t.Fatalf("the conversation reported before its command ended: %+v", report)
+	}
 }

@@ -11,48 +11,33 @@ import (
 	"github.com/erdajt/wraith/internal/session"
 )
 
-// maxBackground bounds the conversations that run beside the one on screen.
-const maxBackground = 8
+const (
+	maxBackground = 8
+	maxLabel      = 40
+)
 
-// conversationSpec is what an extension asks for when it starts a conversation beside the one on screen.
 type conversationSpec struct {
-	// Prompt is the first user message.
-	Prompt string
-	// Notice is an optional row written before the prompt in wraith's own voice.
-	Notice string
-	// Label is a short name shown wherever the conversation needs the user.
-	Label string
-	// Fork starts from a copy of the conversation on screen instead of an empty one.
-	Fork bool
+	Prompt, Notice, Label string
+	Fork                  bool
 }
 
-// conversationEvent tells the owner of a background conversation what it came to.
-type conversationEvent struct {
-	// Kind is turn, waiting or stopped.
-	Kind    string
-	Session string
-	// Reply is the last reply of a turn, and Complete says the turn ended on it
-	// rather than on a failure, a declined request or a limit.
-	Reply    string
-	Complete bool
-	// Notice is what that conversation's status line says.
-	Notice string
-	// Label names the question that waits for the user.
-	Label string
-	// Running counts the jobs of the conversation that have not finished.
-	Running int
+// conversationReport is what a background conversation came to; Reason is replied, ended, failed or stopped.
+type conversationReport struct {
+	Session, Reply, Reason, Notice string
 }
 
-// startConversation creates a conversation beside the one on screen and sends its first prompt.
-// it shares the workspace's provider, privacy rules, budget, approvals and jobs, and nothing of the screen.
-func (a *App) startConversation(spec conversationSpec) (*conversation, tea.Cmd, error) {
+// startConversation runs a prompt beside the conversation on screen and reports once when it ends.
+func (a *App) startConversation(spec conversationSpec, report func(conversationReport)) (*conversation, tea.Cmd, error) {
 	prompt := strings.TrimSpace(spec.Prompt)
 	switch {
 	case a.demo:
 		return nil, nil, errors.New("demo mode does not send prompts")
+	case !a.onScreen():
+		return nil, nil, errors.New("a conversation started beside another cannot start one")
 	case a.loading:
-		// the new conversation takes over what is known about the model, which is not known yet.
 		return nil, nil, errors.New("the model is still loading")
+	case len([]rune(spec.Label)) > maxLabel || clean(spec.Label) != spec.Label || strings.Contains(spec.Label, "\n"):
+		return nil, nil, fmt.Errorf("a label is one line of at most %d characters", maxLabel)
 	case prompt == "":
 		return nil, nil, errors.New("a conversation needs a prompt")
 	case len(a.background) >= maxBackground:
@@ -62,7 +47,6 @@ func (a *App) startConversation(spec conversationSpec) (*conversation, tea.Cmd, 
 	parent := a.shown
 	s := session.New(parent.Session.Model)
 	if spec.Fork {
-		// the copy holds what the parent has saved; jobs and their pending results stay the parent's.
 		s = parent.Session.Clone()
 		s.ID, s.Created, s.Updated = session.ID(), time.Now().UTC(), time.Now().UTC()
 		s.Draft, s.SharedRuns, s.DeliveredRuns, s.Declines = "", nil, nil, 0
@@ -82,8 +66,7 @@ func (a *App) startConversation(spec conversationSpec) (*conversation, tea.Cmd, 
 	c := &conversation{
 		Session: s, Client: parent.Client, Info: parent.Info,
 		Variables: parent.Variables, variableInventory: parent.variableInventory,
-		label: spec.Label, events: make(chan conversationEvent, 16), reported: -1,
-		agentStopped: true, queued: []string{prompt},
+		label: spec.Label, report: report, agentStopped: true, queued: []string{prompt},
 	}
 	if a.background == nil {
 		a.background = map[string]*conversation{}
@@ -116,11 +99,11 @@ func (a *App) rebind(runtimes ...*plugin.Runtime) {
 	}
 }
 
-// sendConversation gives a background conversation another prompt: at once when it rests, with its next call otherwise.
+// sendConversation queues another prompt for a background conversation that has not ended.
 func (a *App) sendConversation(c *conversation, text string) (tea.Cmd, error) {
 	text = strings.TrimSpace(text)
 	switch {
-	case c == nil || c.ended:
+	case c == nil || c.ended || c.ending != "":
 		return nil, errors.New("the conversation has ended")
 	case text == "":
 		return nil, errors.New("a prompt is required")
@@ -131,11 +114,13 @@ func (a *App) sendConversation(c *conversation, text string) (tea.Cmd, error) {
 	return a.within(c, a.sendQueued), nil
 }
 
-// stopConversation ends a background conversation for good: its request, the jobs its assistant started
-// and anything it was waiting to ask. what it had written so far stays saved.
+// stopConversation ends a background conversation; settle reports it once nothing of it runs any more.
 func (a *App) stopConversation(c *conversation, reason string) {
-	if c == nil || c.ended {
+	if c == nil || c.ended || c.ending != "" {
 		return
+	}
+	if c.ending = reason; reason == "" {
+		c.ending = "stopped"
 	}
 	a.within(c, func() tea.Cmd {
 		a.stopAgent("extension")
@@ -148,53 +133,57 @@ func (a *App) stopConversation(c *conversation, reason string) {
 		}
 		return nil
 	})
-	delete(a.background, c.Session.ID)
-	c.emit(conversationEvent{Kind: "stopped", Session: c.Session.ID, Notice: reason})
-	c.ended = true
 	a.unlend()
-	c.flush()
-	close(c.events)
 }
 
-// settle reports what a background conversation has come to: a question that waits for the user, once,
-// and each time it comes to rest, the reply it rests on.
+// settle ends a background conversation at its final rest, after a failed step, or once a stop has taken effect.
 func (a *App) settle() tea.Cmd {
 	c := a.conversation
-	if c.events == nil || c.ended {
+	if c.ended || a.busy {
 		return nil
 	}
-	if a.held != c.announced {
-		c.announced = a.held
-		if a.held != nil {
-			c.emit(conversationEvent{Kind: "waiting", Session: a.Session.ID, Label: a.held.label, Notice: a.notice})
-		}
+	running, rests := a.resting()
+	n := len(a.Session.Messages)
+	replied := n > 0 && a.Session.Messages[n-1].Role == "assistant" && !a.Session.Messages[n-1].Interrupted && !a.agentStopped
+	switch {
+	case running > 0:
+		return nil
+	case c.ending != "":
+		a.finish("stopped", c.ending)
+	case a.paused():
+		a.finish("failed", a.notice)
+	case rests && replied:
+		a.finish("replied", a.notice)
+	case rests:
+		a.finish("ended", a.notice)
 	}
-	if running, rests := a.resting(); rests && len(a.Session.Messages) != c.reported {
-		c.reported = len(a.Session.Messages)
-		event := conversationEvent{Kind: "turn", Session: a.Session.ID, Notice: a.notice, Running: running}
-		if n := len(a.Session.Messages); n > 0 && a.Session.Messages[n-1].Role == "assistant" {
-			event.Reply = a.Session.Messages[n-1].Content
-			event.Complete = !a.Session.Messages[n-1].Interrupted && !a.agentStopped
-		}
-		c.emit(event)
-	}
-	c.flush()
 	return nil
 }
 
-// resting reports whether the current conversation has nothing left that would make another model call by itself,
-// and how many of its jobs still run. a job that runs in the background does not keep it from resting:
-// its result starts a new turn when it arrives.
+// finish removes the current background conversation and hands its report to whoever started it.
+func (a *App) finish(reason, notice string) {
+	c := a.conversation
+	report := conversationReport{Session: a.Session.ID, Reason: reason, Notice: notice}
+	if n := len(a.Session.Messages); n > 0 && a.Session.Messages[n-1].Role == "assistant" {
+		report.Reply = a.Session.Messages[n-1].Content
+	}
+	delete(a.background, a.Session.ID)
+	c.ended = true
+	a.unlend()
+	if c.report != nil {
+		c.report(report)
+	}
+}
+
+// resting reports whether the current conversation would make no further model call by itself, and how many of its jobs run.
 func (a *App) resting() (int, bool) {
 	rests := !a.busy && a.pendingTool == nil && a.proposal == nil && a.held == nil && a.outputRead == nil &&
 		len(a.queued) == 0 && !a.pendingAgent && a.pendingPrompt == ""
 	if a.receiptSession == a.Session.ID && a.receiptGeneration == a.generation && !a.agentStopped {
-		// a model call is owed.
 		rests = false
 	}
 	for _, record := range a.pendingRuns {
 		if record.Session == a.Session.ID {
-			// a finished job has not been stored yet.
 			rests = false
 		}
 	}
@@ -213,8 +202,7 @@ func (a *App) resting() (int, bool) {
 	return running, rests
 }
 
-// asker puts the name of a background conversation in front of the title of a dialog it raised,
-// so the user can tell whose request they are answering.
+// asker names the background conversation in the title of a dialog it raised.
 func (a *App) asker(title string) string {
 	if a.label == "" {
 		return title
@@ -234,22 +222,4 @@ func (a *App) keepPartial() tea.Cmd {
 		a.Session = candidate
 	}
 	return nil
-}
-
-// emit queues an event for the owner; flush hands over as many as the owner is ready to take.
-func (c *conversation) emit(event conversationEvent) {
-	if !c.ended {
-		c.unsent = append(c.unsent, event)
-	}
-}
-
-func (c *conversation) flush() {
-	for len(c.unsent) > 0 {
-		select {
-		case c.events <- c.unsent[0]:
-			c.unsent = c.unsent[1:]
-		default:
-			return
-		}
-	}
 }
