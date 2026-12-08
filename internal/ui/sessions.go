@@ -18,6 +18,11 @@ func (a *App) resume(id string) tea.Cmd {
 		a.notice = "a queued prompt is waiting · press " + a.Config.Keys["cancel"] + " to edit it"
 		return nil
 	}
+	if a.background[id] != nil {
+		// one session has one conversation: opening it here as well would give its jobs and its file two owners.
+		a.notice = "that conversation is running beside this one"
+		return nil
+	}
 	override := a.resumePrompt
 	a.resumePrompt = nil
 	s, err := a.Store.LoadDirectory(id, a.Directory)

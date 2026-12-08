@@ -295,7 +295,9 @@ func (a *App) advance() tea.Cmd {
 		return cmd
 	}
 	if a.pendingTool != nil {
-		a.storeRuns()
+		if !a.paused() {
+			a.storeRuns()
+		}
 		return a.runPendingTool()
 	}
 	if cmd := a.sendQueued(); cmd != nil {

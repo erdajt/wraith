@@ -81,6 +81,7 @@ func (a *App) startConversation(spec conversationSpec) (*conversation, tea.Cmd, 
 	// the parent's client is kept as it is now, so a later provider switch on screen does not reach this conversation.
 	c := &conversation{
 		Session: s, Client: parent.Client, Info: parent.Info,
+		Variables: parent.Variables, variableInventory: parent.variableInventory,
 		label: spec.Label, events: make(chan conversationEvent, 16), reported: -1,
 		agentStopped: true, queued: []string{prompt},
 	}

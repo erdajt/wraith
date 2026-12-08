@@ -3,6 +3,7 @@ package ui
 import (
 	"encoding/json"
 	"net/http"
+	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -11,6 +12,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/erdajt/wraith/internal/ollama"
 	"github.com/erdajt/wraith/internal/session"
+	"github.com/erdajt/wraith/internal/variables"
 )
 
 // replies answers every request with what reply returns for the conversation it was sent.
@@ -279,5 +281,69 @@ func TestBackgroundApprovalNamesItsConversation(t *testing.T) {
 	a.proposal = &proposal{Command: "id", Source: "block"}
 	if a.approve(*a.proposal); a.popup == nil || !strings.HasPrefix(a.popup.Title, "approve ") {
 		t.Fatal("an approval on screen gained a label")
+	}
+}
+
+// secret saves one private value in the conversation scope of the current conversation.
+func secret(t *testing.T, a *App, line string) {
+	t.Helper()
+	state, err := a.variableStore().Edit(a.Directory, variables.Conversation)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = a.variableStore().Save(a.Directory, variables.Conversation, state.Revision, line+"\n"); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// TestConversationBesideAnotherSharesItsPrivateValues resolves and redacts the parent's values in a conversation
+// started beside it, and keeps the snapshot on screen untouched by that conversation's reloads.
+func TestConversationBesideAnotherSharesItsPrivateValues(t *testing.T) {
+	a := fixture(t)
+	replies(a, func(string) string { return "the token is hunter2-value" })
+	secret(t, a, "TOKEN=hunter2-value")
+	if err := a.refreshVariables(); err != nil {
+		t.Fatal(err)
+	}
+	screen := a.Variables
+
+	c := begin(t, a, conversationSpec{Prompt: "say it"})
+	turn := event(t, a, c, "turn")
+	if strings.Contains(turn.Reply, "hunter2-value") || strings.Contains(c.Session.Messages[1].Content, "hunter2-value") {
+		t.Fatalf("a private value of the parent was stored unredacted: %q", turn.Reply)
+	}
+	if a.Variables.Redact("hunter2-value") == "hunter2-value" || a.Variables.Redact("x") != screen.Redact("x") {
+		t.Fatal("the snapshot on screen changed under a background conversation")
+	}
+	// a request copied from the parent names its values, so the conversation must be able to resolve them.
+	a.within(c, func() tea.Cmd {
+		if resolved, err := a.Variables.Shell("echo wraith::TOKEN"); err != nil || !strings.Contains(resolved, "hunter2-value") {
+			t.Errorf("the parent's value does not resolve beside it: %q %v", resolved, err)
+		}
+		return nil
+	})
+
+	// a reload that fails keeps what was known, so nothing stored meanwhile goes unredacted.
+	if err := os.WriteFile(a.variableStore().Path(a.Directory, variables.Conversation), []byte("not a binding"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.refreshVariables(); err == nil {
+		t.Skip("the store accepted the damaged file")
+	}
+	if a.Variables.Redact("hunter2-value") == "hunter2-value" {
+		t.Fatal("a failed reload dropped the values used for redaction")
+	}
+}
+
+// TestRunningConversationCannotAlsoBeResumed keeps one session from getting two conversations.
+func TestRunningConversationCannotAlsoBeResumed(t *testing.T) {
+	a := fixture(t)
+	replies(a, func(string) string { return "ok" })
+	c := begin(t, a, conversationSpec{Prompt: "go"})
+	event(t, a, c, "turn")
+	mine := a.Session.ID
+	a.resume(c.Session.ID)
+	if a.Session.ID != mine || !strings.Contains(a.notice, "running beside") {
+		t.Fatalf("a running conversation was opened a second time: %q", a.notice)
 	}
 }

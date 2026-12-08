@@ -10,6 +10,7 @@ import (
 	"github.com/erdajt/wraith/internal/provider"
 	"github.com/erdajt/wraith/internal/runner"
 	"github.com/erdajt/wraith/internal/session"
+	"github.com/erdajt/wraith/internal/variables"
 )
 
 // conversation is one model conversation and the state of the loop that drives it:
@@ -62,6 +63,10 @@ type conversation struct {
 	held   *question
 	// wary marks the next approval as one the user did not open, so it starts on a choice that runs nothing.
 	wary bool
+
+	// Variables is the private-value snapshot of this conversation's scopes; it resolves and redacts for this conversation only.
+	Variables         variables.Snapshot
+	variableInventory string
 
 	// the rest is used only by a conversation an extension started beside the one on screen.
 	label     string

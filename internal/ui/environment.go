@@ -11,13 +11,18 @@ import (
 
 // variableStore returns variable storage bound to the current conversation.
 func (a *App) variableStore() variables.Store {
-	return variables.Store{Root: filepath.Join(a.Paths.Config, "variables"), Conversation: a.Session.ID}
+	// a conversation started beside another shares that one's private values, so what is redacted for the parent stays redacted in it.
+	scope := a.Session.ID
+	if a.Session.Parent != "" {
+		scope = a.Session.Parent
+	}
+	return variables.Store{Root: filepath.Join(a.Paths.Config, "variables"), Conversation: scope}
 }
 
 // refreshVariables reloads scoped bindings and updates the provider's private-variable snapshot.
+// a failed reload keeps the previous snapshot: the call that needed fresh values does not start,
+// and everything stored meanwhile is still redacted with the last values known.
 func (a *App) refreshVariables() error {
-	a.Variables = variables.Snapshot{}
-	a.variableInventory = ""
 	state, err := a.variableStore().Load(a.Directory, variables.Directory)
 	if err != nil {
 		return err

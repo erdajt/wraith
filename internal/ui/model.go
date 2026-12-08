@@ -131,15 +131,14 @@ type App struct {
 	keymaps           *keymap.Registry
 	*conversationView
 	*conversation
-	shown                         *conversation
-	background                    map[string]*conversation
-	windows                       map[uint64]*conversationView
-	windowTree                    *windowNode
-	windowID, nextWindowID        uint64
-	Variables                     variables.Snapshot
-	variableInventory, envPending string
-	envScope                      variables.Scope
-	envEdit                       struct {
+	shown                  *conversation
+	background             map[string]*conversation
+	windows                map[uint64]*conversationView
+	windowTree             *windowNode
+	windowID, nextWindowID uint64
+	envPending             string
+	envScope               variables.Scope
+	envEdit                struct {
 		Store    variables.Store
 		Scope    variables.Scope
 		Revision string
