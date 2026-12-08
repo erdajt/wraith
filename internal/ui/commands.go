@@ -20,7 +20,7 @@ func (a *App) nativeCommandAllowed(name string) bool {
 	case "q", "q!", "qa", "qa!", "quit", "wq", "w", "w!":
 		return true
 	}
-	if a.busy && name != "help" && name != "keymaps" && name != "context" && name != "cancel" && name != "jobs" && name != "history" {
+	if a.busy && name != "help" && name != "keymaps" && name != "context" && name != "cancel" && name != "jobs" && name != "history" && name != "pending" {
 		a.notice = "wait for the current operation or use /cancel"
 		return false
 	}
@@ -96,13 +96,20 @@ func (a *App) runNativeCommand(name, arg string) tea.Cmd {
 	case "history":
 		return a.openHistory()
 	case "pending":
-		if a.held == nil {
+		label := a.waiting()
+		if label == "" {
 			a.notice = "nothing is waiting to be asked"
 			return nil
 		}
-		label := a.held.label
-		cmd := a.openHeld(true)
 		if a.held != nil {
+			cmd := a.openHeld(true)
+			if a.held != nil {
+				a.notice = "the " + label + " opens after the current dialog or operation"
+			}
+			return cmd
+		}
+		cmd := a.lend(true)
+		if a.lent == nil {
 			a.notice = "the " + label + " opens after the current dialog or operation"
 		}
 		return cmd

@@ -132,6 +132,7 @@ type App struct {
 	*conversationView
 	*conversation
 	shown                  *conversation
+	lent                   *conversation
 	background             map[string]*conversation
 	windows                map[uint64]*conversationView
 	windowTree             *windowNode

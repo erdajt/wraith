@@ -16,8 +16,12 @@ func (a *App) approvalFrame() []string {
 	if request.Background {
 		mode = "background"
 	}
+	heading := "◆ APPROVAL REQUIRED"
+	if a.label != "" {
+		heading += " · " + clean(a.label)
+	}
 	content := []string{
-		bold(p.Warn, "◆ APPROVAL REQUIRED"),
+		bold(p.Warn, ansi.Truncate(heading, inner, "…")),
 		ink(p.FG, "not executed · "+mode),
 		ink(p.Muted, ansi.Truncate("cwd: "+clean(request.launch.Directory), inner, "…")),
 	}

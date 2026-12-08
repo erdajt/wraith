@@ -22,7 +22,7 @@ func (a *App) openPluginDialog(runtime *plugin.Runtime, spec plugin.Dialog) tea.
 		runtime.DiscardScheduled([]string{spec.ID})
 		return nil
 	}
-	if a.pluginDialog != nil || a.popup != nil || a.editing || a.deciding() {
+	if a.pluginDialog != nil || a.popup != nil || a.lent != nil || a.editing || a.deciding() {
 		return a.submitPluginDecision(pluginDecisionMsg{runtime, spec, map[string]any{"cancelled": true, "reason": "busy"}})
 	}
 

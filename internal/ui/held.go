@@ -12,7 +12,7 @@ import (
 // a draft, a command line, a selection, a key sequence, an open menu, a shell pane and a plugin surface all count,
 // and so does any key pressed within the last second. it is about the user, so it reads the conversation on screen.
 func (a *App) inputLive() bool {
-	if a.shown.popup != nil || a.pluginDialog != nil || a.editing || a.loading {
+	if a.shown.popup != nil || a.lent != nil || a.pluginDialog != nil || a.editing || a.loading {
 		return true
 	}
 	if a.Prompt.String() != "" || a.commandMode || a.searchMode || a.visualMode != "" || len(a.keyPending) > 0 {
@@ -58,6 +58,63 @@ func (a *App) openHeld(asked bool) tea.Cmd {
 	// an approval nobody asked to see opens on a choice that runs nothing, in case a key was already on its way.
 	a.held, a.wary = nil, !asked
 	return open()
+}
+
+// lend draws the longest waiting background dialog over the screen; its keys act on the conversation that asked.
+func (a *App) lend(asked bool) tea.Cmd {
+	if a.lent != nil || a.shown.popup != nil || a.pluginDialog != nil || a.editing || !asked && a.inputLive() {
+		return nil
+	}
+	var next *conversation
+	for _, c := range a.background {
+		if c.held == nil && c.popup == nil {
+			continue
+		}
+		if next == nil || c.Session.Created.Before(next.Session.Created) || c.Session.Created.Equal(next.Session.Created) && c.Session.ID < next.Session.ID {
+			next = c
+		}
+	}
+	if next == nil {
+		return nil
+	}
+	a.lent = next
+	cmd := a.within(next, func() tea.Cmd {
+		if a.held == nil {
+			return nil
+		}
+		open := a.held.open
+		a.held, a.wary = nil, !asked
+		return open()
+	})
+	a.unlend()
+	return cmd
+}
+
+// unlend gives the screen back once the lent conversation has no dialog left.
+func (a *App) unlend() {
+	if a.lent != nil && (a.lent.popup == nil || a.lent.ended) {
+		a.lent = nil
+	}
+}
+
+// waiting names the first question that waits for the user, on screen or beside it.
+func (a *App) waiting() string {
+	if a.shown.held != nil {
+		return a.shown.held.label
+	}
+	label := ""
+	for _, c := range a.background {
+		asks := "request"
+		if c.held != nil {
+			asks = c.held.label
+		} else if c.popup == nil || c == a.lent {
+			continue
+		}
+		if name := strings.TrimPrefix(c.label+" · "+asks, " · "); label == "" || name < label {
+			label = name
+		}
+	}
+	return label
 }
 
 // dropHeld forgets a held question together with the work it belonged to.

@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"strings"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -60,6 +61,7 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		a.frame++
 		// results are routed once, then every conversation takes its own next step.
 		a.drainJobs()
+		a.unlend()
 		steps := []tea.Cmd{a.openHeld(false)}
 		for _, c := range a.conversations() {
 			steps = append(steps, a.within(c, a.advance))
@@ -67,7 +69,7 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		for _, c := range a.background {
 			a.within(c, a.settle)
 		}
-		jobs := tea.Batch(steps...)
+		jobs := tea.Batch(append(steps, a.lend(false))...)
 		if a.Config.Animations {
 			return a, tea.Batch(a.ticker(), jobs)
 		}
@@ -94,6 +96,15 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return a, a.mouse(m)
 	case tea.KeyMsg:
 		a.lastKey = time.Now()
+		if c := a.lent; c != nil {
+			said := c.notice
+			cmd := a.within(c, func() tea.Cmd { return a.key(m) })
+			if c.notice != said && c.notice != "" {
+				a.notice = strings.TrimPrefix(c.label+" · "+c.notice, " · ")
+			}
+			a.unlend()
+			return a, cmd
+		}
 		return a, a.key(m)
 	case restartTerminalMsg:
 		return a, a.restartExitedTerminal(m)

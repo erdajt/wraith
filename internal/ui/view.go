@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
 )
 
@@ -76,9 +77,9 @@ func (a *App) View() string {
 
 	rows[inputY+5] = base(p, ink(p.Border, "╰"+strings.Repeat("─", mainW-2)+"╯"), mainW) + base(p, "", w-mainW)
 	status := a.noticeText(a.notice, p)
-	if a.held != nil {
+	if waiting := a.waiting(); waiting != "" {
 		// shown until the request is answered, so it cannot be overwritten like an ordinary notice.
-		status = a.held.label + " waiting · " + keyHints("/pending opens it now", p)
+		status = waiting + " waiting · " + keyHints("/pending opens it now", p)
 		if a.notice != "" {
 			status += " · " + a.noticeText(a.notice, p)
 		}
@@ -127,7 +128,10 @@ func (a *App) View() string {
 			a.overlay(rows, box, (w-ansi.StringWidth(box[0]))/2, (a.height-len(box))/2)
 		}
 	}
-	if a.popup != nil {
+	a.within(a.lent, func() tea.Cmd {
+		if a.popup == nil {
+			return nil
+		}
 		if a.proposal != nil && (a.popup.Kind == "approval" || a.popup.Kind == "modify-command" || a.popup.Kind == "command-preview") {
 			for i := range rows {
 				rows[i] = base(p, "", w)
@@ -136,6 +140,7 @@ func (a *App) View() string {
 		}
 		box := a.menuFrame()
 		a.overlay(rows, box, (w-ansi.StringWidth(box[0]))/2, (a.height-len(box))/2)
-	}
+		return nil
+	})
 	return strings.Join(rows, "\n")
 }

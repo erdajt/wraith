@@ -220,6 +220,7 @@ func TestBackgroundQuestionIsReportedAndItsDeclineEndsOnlyThatTurn(t *testing.T)
 	replies(a, func(string) string { return "```wraith-run\n{\"command\":\"id\",\"reason\":\"look\"}\n```" })
 	a.generation, a.agentStopped = session.ID(), false
 	generation := a.generation
+	a.Prompt.Set("draft on screen")
 
 	c := begin(t, a, conversationSpec{Prompt: "check who we are", Label: "scout"})
 	waiting := event(t, a, c, "waiting")
@@ -268,6 +269,7 @@ func TestQuittingKeepsWhatBackgroundConversationsWereWriting(t *testing.T) {
 func TestBackgroundApprovalNamesItsConversation(t *testing.T) {
 	a := fixture(t)
 	replies(a, func(string) string { return "```wraith-run\n{\"command\":\"id\",\"reason\":\"look\"}\n```" })
+	a.Prompt.Set("draft on screen")
 	c := begin(t, a, conversationSpec{Prompt: "check who we are", Label: "scout"})
 	event(t, a, c, "waiting")
 	a.within(c, func() tea.Cmd {

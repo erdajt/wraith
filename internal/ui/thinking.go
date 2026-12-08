@@ -36,7 +36,7 @@ func (a *App) toggleThinking(index int) {
 
 // mouse toggles a clicked thinking heading when no popup or terminal covers it.
 func (a *App) mouse(m tea.MouseMsg) tea.Cmd {
-	if !a.Config.Appearance.Mouse || a.popup != nil || a.pluginDialog != nil || m.X < 0 || m.X >= a.mainWidth() || m.Y < 3 || m.Y >= 3+a.bodyHeight() {
+	if !a.Config.Appearance.Mouse || a.popup != nil || a.lent != nil || a.pluginDialog != nil || m.X < 0 || m.X >= a.mainWidth() || m.Y < 3 || m.Y >= 3+a.bodyHeight() {
 		return nil
 	}
 	if p := a.panes[0]; p != nil && p.Visible {

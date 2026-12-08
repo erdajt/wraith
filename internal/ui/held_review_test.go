@@ -294,9 +294,8 @@ func TestBackgroundQuestionIsHeldEvenWhenInputIsFree(t *testing.T) {
 	a.within(other, func() tea.Cmd {
 		return a.raise("command approval", func() tea.Cmd { opened = true; return nil })
 	})
-	a.Update(tick(time.Now()))
 	if opened || other.held == nil || a.held != nil || a.popup != nil {
-		t.Fatal("a background question opened on screen")
+		t.Fatal("a background question opened by itself")
 	}
 }
 

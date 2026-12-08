@@ -11,7 +11,7 @@ import (
 
 // applyPluginConfig validates live changes before updating session identity and runtime services.
 func (a *App) applyPluginConfig(c config.Config, runtimes ...*plugin.Runtime) (tea.Cmd, error) {
-	if a.working() || a.loading || a.editing || a.popup != nil || a.deciding() || a.pluginDialog != nil {
+	if a.working() || a.loading || a.editing || a.popup != nil || a.lent != nil || a.deciding() || a.pluginDialog != nil {
 		return nil, errors.New("finish the current operation before applying lua configuration")
 	}
 	if err := c.Validate(); err != nil {

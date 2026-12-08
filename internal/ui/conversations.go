@@ -127,6 +127,7 @@ func (a *App) stopConversation(c *conversation, reason string) {
 	delete(a.background, c.Session.ID)
 	c.emit(conversationEvent{Kind: "stopped", Session: c.Session.ID, Notice: reason})
 	c.ended = true
+	a.unlend()
 	c.flush()
 	close(c.events)
 }
