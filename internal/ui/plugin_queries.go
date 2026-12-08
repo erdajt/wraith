@@ -61,6 +61,10 @@ func (a *App) startWorkspaceQuery(runtime *plugin.Runtime, query plugin.Workspac
 	}
 	if a.jobs != nil && strings.HasPrefix(query.Kind, "jobs.") {
 		input.jobs = a.jobs.Snapshot()
+		input.waiting = map[string]bool{}
+		for id := range a.awaited {
+			input.waiting[id] = true
+		}
 	}
 	if query.Kind == "environment.list" {
 		inventory, err := a.Variables.Inventory()

@@ -8,7 +8,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"time"
 
@@ -142,12 +141,7 @@ func load(parent context.Context, directory string, c config.Config, actions []s
 	if err := e.validateRegistry(); err != nil {
 		return nil, err
 	}
-	for event, ids := range e.events {
-		if len(ids) > 0 {
-			e.manifest.Events = append(e.manifest.Events, event)
-		}
-	}
-	slices.Sort(e.manifest.Events)
+	e.subscriptions()
 	e.services.discard(e.released)
 	e.released = nil
 	for _, owner := range e.surfaceReleased {

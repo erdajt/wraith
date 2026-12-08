@@ -43,3 +43,19 @@ func TestActivityKeepsWhatMattersOnTheFoldedRow(t *testing.T) {
 		t.Fatalf("a long notice did not keep its rows under its first line: %+v", long)
 	}
 }
+
+// TestBriefNamesAJobOnOneShortLine names a job by its title, a tool call by the tool and its subject, and any
+// other command by its start.
+func TestBriefNamesAJobOnOneShortLine(t *testing.T) {
+	for want, got := range map[string]string{
+		"scan the lab":                       Brief("scan  the\nlab", "", "nmap -sV 10.0.0.5"),
+		"nmap -sV 10.0.0.5":                  Brief("", "", "nmap -sV\n10.0.0.5"),
+		"agent · check ports":                Brief("ignored for a tool", "agent", `agent {"description":"check ports"}`),
+		strings.Repeat("界", 95) + "…":        Brief("", "", strings.Repeat("界", 11000)),
+		"a " + strings.Repeat("b", 93) + "…": Brief("", "", "a "+strings.Repeat("b", 500)),
+	} {
+		if got != want {
+			t.Errorf("brief %q, want %q", got, want)
+		}
+	}
+}

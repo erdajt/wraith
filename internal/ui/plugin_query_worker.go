@@ -17,13 +17,15 @@ import (
 )
 
 type workspaceQueryInput struct {
-	query     plugin.WorkspaceQuery
-	runtime   *plugin.Runtime
-	scans     *workspaceScanStore
-	store     store.Store
-	history   runner.History
-	session   session.Session
-	jobs      []runner.Job
+	query   plugin.WorkspaceQuery
+	runtime *plugin.Runtime
+	scans   *workspaceScanStore
+	store   store.Store
+	history runner.History
+	session session.Session
+	jobs    []runner.Job
+	// waiting holds the jobs a turn is waiting on: they run in the foreground of their conversation.
+	waiting   map[string]bool
 	directory string
 	data      any
 }
@@ -231,7 +233,9 @@ func (input workspaceQueryInput) list(ctx context.Context, directory string) (an
 		if query.Kind == "jobs.list" {
 			for _, job := range input.jobs {
 				if sessionID != "" && job.Record.Session == sessionID || sessionID == "" && store.SameDirectory(job.Record.Directory, directory) {
-					active = append(active, workspaceJobMetadata(job.Record))
+					metadata := workspaceJobMetadata(job.Record)
+					metadata["waiting"] = input.waiting[job.Record.ID]
+					active = append(active, metadata)
 				}
 			}
 		}

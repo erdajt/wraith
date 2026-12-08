@@ -107,10 +107,17 @@ func (e *engine) restoreRegistry(s registryState) registryDisposal {
 // refreshManifest rebuilds event subscriptions after a successful structural change.
 func (e *engine) refreshManifest() {
 	e.pruneCallbacks()
-	e.manifest.Events = nil
+	e.subscriptions()
+}
+
+// subscriptions writes the events that have listeners, and who listens to each, into the manifest.
+// the table is built anew each time, so a manifest handed out earlier keeps what it said.
+func (e *engine) subscriptions() {
+	e.manifest.Events, e.manifest.Listeners = nil, map[string][]string{}
 	for event, ids := range e.events {
 		if len(ids) > 0 {
 			e.manifest.Events = append(e.manifest.Events, event)
+			e.manifest.Listeners[event] = slices.Clone(ids)
 		}
 	}
 	slices.Sort(e.manifest.Events)

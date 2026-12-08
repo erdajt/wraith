@@ -26,14 +26,16 @@ type Command struct {
 var ErrQueueFull = errors.New("plugin callback queue is full")
 
 type Manifest struct {
-	ToolCatalog    *modeltool.Catalog `json:"-"`
-	Providers      []ProviderDefinition
-	Tools          []ToolDefinition
-	Hooks          []HookDefinition
-	Surface        []SurfaceMutation
-	Resources      []string
-	Config         config.Config
-	Events         []string
+	ToolCatalog *modeltool.Catalog `json:"-"`
+	Providers   []ProviderDefinition
+	Tools       []ToolDefinition
+	Hooks       []HookDefinition
+	Surface     []SurfaceMutation
+	Resources   []string
+	Config      config.Config
+	Events      []string
+	// Listeners names, for each event that has any, the callbacks that listen to it.
+	Listeners      map[string][]string
 	Commands       []Command
 	CommandCatalog []CommandEntry
 	Callbacks      []string

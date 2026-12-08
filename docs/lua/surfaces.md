@@ -138,6 +138,7 @@ wraith.regions.set(header, { lines = { "review workspace · ready" } })
 | `body` | passive overlay with positive `width` and `height`, optional `row` and `column` |
 | `welcome` | centered within empty native conversation views; optional `width` |
 | `prompt` | four presentation lines inside the native prompt frame; input stays native |
+| `activity` | up to six lines between the conversation and the prompt; the conversation gives up as many rows as the region has lines, and gets them back when the lines go |
 
 frames use `lines` and the same typed `spans` as buffers. the newest live region wins a replacement slot; removing it reveals the previous owner. body overlays compose in creation order. sidebar width reduces conversation space without shrinking the prompt or native side shell. frames clip to available space and remain below dialogs and terminal overlays.
 

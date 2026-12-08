@@ -62,7 +62,13 @@ func (a *App) View() string {
 	rows[2] = base(p, ink(p.Border, strings.Repeat("─", w)), w)
 	a.drawConversations(rows, p)
 
-	inputY := 3 + bodyH
+	inputY := a.promptTop()
+	if strip := a.activityHeight(); strip > 0 {
+		region, _ := a.surfaceRegion("activity")
+		for y, line := range regionLines(region, mainW-2, strip, p) {
+			rows[3+bodyH+y] = base(p, " "+line, mainW) + base(p, "", w-mainW)
+		}
+	}
 	label := " prompt "
 	if a.focus == "chat" {
 		label = " prompt · " + keyHints(a.Config.Keys["focus"]+" focus", p) + " "

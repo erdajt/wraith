@@ -153,7 +153,7 @@ func (a *App) focusDirection(direction string) {
 		return
 	}
 
-	places := append(a.windowPlaces(), windowPlace{0, windowRect{0, 3 + a.bodyHeight(), a.mainWidth(), 6}})
+	places := append(a.windowPlaces(), windowPlace{0, windowRect{0, a.promptTop(), a.mainWidth(), 6}})
 	id := neighbor(places, a.windowID, direction)
 	if id != 0 {
 		a.focusWindow(id)

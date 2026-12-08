@@ -85,6 +85,10 @@ function wraith.sessions.message(options, callback) end
 ---@field session string
 ---@field directory string
 ---@field command string
+---@field title string what the assistant called the step, or empty
+---@field tool string the model tool whose call this job is, or empty
+---@field label string one short line naming the job: the title, the tool and its subject, or the start of the command
+---@field waiting? boolean on a running job from jobs.list: a turn is waiting for it to finish
 ---@field shell string
 ---@field source string
 ---@field started string timestamp

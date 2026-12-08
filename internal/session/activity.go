@@ -38,6 +38,27 @@ func (e Evidence) brief() string {
 	return name
 }
 
+// Brief names a job on one short line: its title when it has one, a model tool's call as the tool and what the
+// call is about, and otherwise the start of the command.
+func Brief(title, tool, command string) string {
+	text := title
+	if title == "" || tool != "" {
+		text = Evidence{Tool: tool, Command: command}.brief()
+	}
+	// the cut comes first so that a very long command is not split into words only to be thrown away.
+	if cut := []rune(text); len(cut) > 4*maxBrief {
+		text = string(cut[:4*maxBrief])
+	}
+	text = strings.Join(strings.Fields(text), " ")
+	if cut := []rune(text); len(cut) > maxBrief {
+		text = string(cut[:maxBrief-1]) + "…"
+	}
+	return text
+}
+
+// maxBrief bounds a job's name to what one row of a narrow screen holds.
+const maxBrief = 96
+
 // Activity describes a notice by what happened rather than by the text sent to the model.
 func (m Message) Activity() Activity {
 	e := m.Evidence

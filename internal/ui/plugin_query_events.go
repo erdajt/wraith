@@ -10,6 +10,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/erdajt/wraith/internal/plugin"
+	"github.com/erdajt/wraith/internal/session"
 )
 
 type workspaceEventState struct {
@@ -35,11 +36,20 @@ func (a *App) observeWorkspaceServices() {
 		for _, job := range a.jobs.Snapshot() {
 			record := job.Record
 			ids = append(ids, record.ID)
-			jobs = append(jobs, map[string]any{
+			// enough to draw a running job without a query: what it is called, what it runs, since when,
+			// and whether a turn is waiting for it.
+			_, waiting := a.awaited[record.ID]
+			item := map[string]any{
 				"id": record.ID, "session": record.Session, "status": record.Status,
 				"observed_bytes": record.Observed, "truncated": record.Truncated,
 				"share_output": record.ShareOutput, "output_hidden": record.OutputHidden,
-			})
+				"label": session.Brief(record.Title, toolName(record), record.Command), "tool": toolName(record),
+				"running": record.Finished.IsZero(), "waiting": waiting && record.Finished.IsZero(), "started_ms": record.Started.UnixMilli(),
+			}
+			if toolName(record) == "" {
+				item["command"] = session.Brief("", "", record.Command)
+			}
+			jobs = append(jobs, item)
 		}
 	}
 	slices.Sort(ids)
@@ -76,7 +86,8 @@ func (a *App) observeWorkspaceServices() {
 	groups := map[string]any{"jobs_changed": jobs, "terminals_changed": terminals, "environment_changed": variables}
 	for _, event := range []string{"jobs_changed", "terminals_changed", "environment_changed"} {
 		items := groups[event]
-		encoded, _ := json.Marshal(map[string]any{"items": items, "session": a.Session.ID, "directory": a.Directory})
+		// who listens is part of what is compared, so a listener that registers later is told the state it missed.
+		encoded, _ := json.Marshal(map[string]any{"items": items, "session": a.Session.ID, "directory": a.Directory, "listeners": a.pluginManifest.Listeners[event]})
 		if event == "environment_changed" {
 			encoded = append(encoded, []byte(inventory+a.Config.Environment.Scope)...)
 		}
