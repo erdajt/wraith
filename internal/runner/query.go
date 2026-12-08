@@ -173,6 +173,7 @@ func readOutput(ctx context.Context, record Record, query Query, snapshot variab
 			}
 		}
 		page.Stats.RetainedLines++
+		page.Stats.LastLine = line.Number
 		if regexWeight > 0 {
 			if len(line.Text)+1 > ((64<<20)-work)/regexWeight {
 				return Page{}, errors.New("output search exceeds regex work limit; use a literal pattern")

@@ -47,7 +47,7 @@ func TestOutputToolsRespectPrivacyAndSessionOwnership(t *testing.T) {
 					t.Error("private literal reached provider")
 				}
 
-				if policy == "shared" && (!strings.Contains(text, "wraith::TARGET failed") || !strings.Contains(text, `"line":1`)) {
+				if policy == "shared" && (!strings.Contains(text, "\n1: wraith::TARGET failed")) {
 					t.Errorf("missing searched evidence: %s", text)
 				}
 
@@ -168,7 +168,7 @@ func TestTaskOutputMarksAnOversizedLineAndContinues(t *testing.T) {
 	a.runPendingTool()
 	drain(t, a)
 	page := a.Session.Messages[0].Evidence.Page
-	if len(page.Lines) != 2 || !page.Truncated || !strings.Contains(page.Lines[0].Text, "exceeds") || page.Lines[1].Text != "next" {
+	if len(page.Lines) != 2 || page.Truncated || !strings.Contains(page.Lines[0].Text, "too long") || page.Lines[1].Text != "next" {
 		t.Fatalf("read stalled on an oversized line: %+v", page)
 	}
 }
@@ -258,5 +258,60 @@ func TestLargeContextDoesNotOverflowOutputBudget(t *testing.T) {
 	}
 	if page := a.Session.Messages[0].Evidence.Page; len(page.Lines) != 1 || page.Lines[0].Text != "evidence" {
 		t.Fatalf("lost output evidence: %+v", page)
+	}
+}
+
+// TestTaskOutputReadsTheLastLines answers a negative offset with the end of the output, numbered as it is.
+func TestTaskOutputReadsTheLastLines(t *testing.T) {
+	a := fixture(t)
+	a.agentStopped = false
+	var text strings.Builder
+	for i := 1; i <= 100; i++ {
+		fmt.Fprintf(&text, "line %d\n", i)
+	}
+	r := runner.Record{ID: session.ID(), Session: a.Session.ID, ShareOutput: true, Output: text.String(), Status: "completed", Finished: time.Now()}
+	if err := a.history().Save(r); err != nil {
+		t.Fatal(err)
+	}
+	a.Client.HTTP.Transport = transport(func(*http.Request) (*http.Response, error) {
+		return response(`{"done":true,"message":{"role":"assistant","content":"observed"}}`), nil
+	})
+	a.pendingTool = &contextual.ToolRequest{Tool: "task_output", ID: r.ID, Offset: -3}
+	a.runPendingTool()
+	drain(t, a)
+	if reply := a.Session.Messages[0].Content; !strings.Contains(reply, "lines 98-100 of 100:\nline 98\nline 99\nline 100") || strings.Contains(reply, "more follows") {
+		t.Fatalf("the end of the output was not returned: %s", reply)
+	}
+}
+
+// TestTaskToolCompletesAShortenedID reads the one job a partial id names, and says so when it names none or several.
+func TestTaskToolCompletesAShortenedID(t *testing.T) {
+	for name, tc := range map[string]struct {
+		ids   []string
+		given string
+		want  string
+	}{
+		"one":     {[]string{"aaaaaa111111111111111111", "bbbbbb111111111111111111"}, "aaaaaa11", "lines 1-1 of 1:\nfrom aaaaaa111111111111111111"},
+		"none":    {[]string{"aaaaaa111111111111111111"}, "cccccc", "no job of this conversation has an id starting with cccccc"},
+		"several": {[]string{"aaaaaa111111111111111111", "aaaaaa222222222222222222"}, "aaaaaa", "several jobs of this conversation have an id starting with aaaaaa; give more of the id"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			a := fixture(t)
+			a.generation, a.agentStopped = session.ID(), false
+			for _, id := range tc.ids {
+				r := runner.Record{ID: id, Session: a.Session.ID, ShareOutput: true, Output: "from " + id + "\n", Status: "completed", Finished: time.Now()}
+				if err := a.history().Save(r); err != nil {
+					t.Fatal(err)
+				}
+				a.Session.DeliveredRuns = append(a.Session.DeliveredRuns, id)
+			}
+			seen := requests(a)
+			a.busy = true
+			a.receive(streamMsg{Final: true, Chunk: ollama.Response{Done: true, Message: session.Message{Role: "assistant", Content: "```wraith-tool\n{\"tool\":\"task_output\",\"id\":\"" + tc.given + "\"}\n```"}}})
+			drain(t, a)
+			if len(*seen) != 1 || !strings.Contains((*seen)[0], tc.want) {
+				t.Fatalf("the model was not answered for id %s: %v", tc.given, *seen)
+			}
+		})
 	}
 }

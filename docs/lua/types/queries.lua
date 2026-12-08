@@ -106,6 +106,7 @@ function wraith.sessions.message(options, callback) end
 ---@field tail_bytes integer
 ---@field retained_lines integer
 ---@field matched_lines integer
+---@field last_line? integer number of the last line read
 ---@field elapsed_ms integer
 ---@field gap_from_byte? integer
 ---@field gap_to_byte? integer

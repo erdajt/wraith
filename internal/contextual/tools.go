@@ -21,7 +21,8 @@ type ToolRequest struct {
 	runner.Query
 }
 
-var commandID = regexp.MustCompile(`^[a-f0-9]{24}$`)
+// a job id may be given in part, from six characters on; the workspace completes it when it names one job.
+var commandID = regexp.MustCompile(`^[a-f0-9]{6,24}$`)
 
 // Lines returns the output query a task_output or task_search request describes.
 func (r ToolRequest) Lines() runner.Query {
@@ -33,7 +34,7 @@ func (r ToolRequest) Lines() runner.Query {
 // validateTask checks the name, id, fields and bounds of a task tool request.
 // names removed with polling are refused with the replacement, because the model reads that message as its correction.
 func validateTask(r *ToolRequest) error {
-	search := r.Pattern != "" || r.Regex || r.IgnoreCase || r.Before != 0 || r.After != 0
+	search, tail := r.Pattern != "" || r.Regex || r.IgnoreCase || r.Before != 0 || r.After != 0, false
 	switch r.Tool {
 	case "poll", "output", "read_output":
 		return errors.New(r.Tool + " was removed: a notification arrives when a job finishes, so never poll; read lines with task_output, search with task_search and stop a job with task_stop")
@@ -45,6 +46,10 @@ func validateTask(r *ToolRequest) error {
 		if search {
 			return errors.New("task_output takes id, offset and limit; search with task_search")
 		}
+		if r.Offset < -200 {
+			return errors.New("a negative offset counts back from the last line, at most 200 lines")
+		}
+		tail = r.Offset < 0
 	case "task_search":
 		if r.Pattern == "" {
 			return errors.New("task_search requires a pattern")
@@ -59,7 +64,7 @@ func validateTask(r *ToolRequest) error {
 	if r.From != 0 {
 		return errors.New("task tools take offset, a one-based line number, instead of from")
 	}
-	if len(r.Pattern) > 4096 || r.Offset < 0 || r.Before < 0 || r.Before > 10 || r.After < 0 || r.After > 10 || r.Limit < 0 || r.Limit > 200 {
+	if len(r.Pattern) > 4096 || r.Offset < 0 && !tail || r.Before < 0 || r.Before > 10 || r.After < 0 || r.After > 10 || r.Limit < 0 || r.Limit > 200 {
 		return errors.New("invalid output query bounds")
 	}
 	return nil

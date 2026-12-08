@@ -49,21 +49,22 @@ func TestTaskToolsParseInBothProtocols(t *testing.T) {
 func TestTaskToolsRefuseFieldsThatDoNotBelong(t *testing.T) {
 	t.Parallel()
 	for body, message := range map[string]string{
-		`{"tool":"task_stop","id":"` + taskID + `","limit":1}`:                  "task_stop takes only an id",
-		`{"tool":"task_stop","id":"` + taskID + `","offset":2}`:                 "task_stop takes only an id",
-		`{"tool":"task_stop","id":"` + taskID + `","pattern":"x"}`:              "task_stop takes only an id",
-		`{"tool":"task_output","id":"` + taskID + `","pattern":"x"}`:            "search with task_search",
-		`{"tool":"task_output","id":"` + taskID + `","before":1}`:               "search with task_search",
-		`{"tool":"task_output","id":"` + taskID + `","regex":true}`:             "search with task_search",
-		`{"tool":"task_search","id":"` + taskID + `"}`:                          "task_search requires a pattern",
-		`{"tool":"task_search","id":"` + taskID + `","pattern":""}`:             "task_search requires a pattern",
-		`{"tool":"task_output","id":"` + taskID + `","from":3}`:                 "offset, a one-based line number, instead of from",
-		`{"tool":"task_output","id":"` + taskID + `","offset":-1}`:              "invalid output query bounds",
-		`{"tool":"task_output","id":"` + taskID + `","limit":201}`:              "invalid output query bounds",
-		`{"tool":"task_search","id":"` + taskID + `","pattern":"x","after":11}`: "invalid output query bounds",
-		`{"tool":"task_output","id":"short"}`:                                   "invalid command id",
-		`{"tool":"task_output"}`:                                                "invalid command id",
-		`{"tool":"execute","id":"` + taskID + `"}`:                              "unknown tool",
+		`{"tool":"task_stop","id":"` + taskID + `","limit":1}`:                   "task_stop takes only an id",
+		`{"tool":"task_stop","id":"` + taskID + `","offset":2}`:                  "task_stop takes only an id",
+		`{"tool":"task_stop","id":"` + taskID + `","pattern":"x"}`:               "task_stop takes only an id",
+		`{"tool":"task_output","id":"` + taskID + `","pattern":"x"}`:             "search with task_search",
+		`{"tool":"task_output","id":"` + taskID + `","before":1}`:                "search with task_search",
+		`{"tool":"task_output","id":"` + taskID + `","regex":true}`:              "search with task_search",
+		`{"tool":"task_search","id":"` + taskID + `"}`:                           "task_search requires a pattern",
+		`{"tool":"task_search","id":"` + taskID + `","pattern":""}`:              "task_search requires a pattern",
+		`{"tool":"task_output","id":"` + taskID + `","from":3}`:                  "offset, a one-based line number, instead of from",
+		`{"tool":"task_output","id":"` + taskID + `","offset":-201}`:             "counts back from the last line",
+		`{"tool":"task_search","id":"` + taskID + `","pattern":"x","offset":-1}`: "invalid output query bounds",
+		`{"tool":"task_output","id":"` + taskID + `","limit":201}`:               "invalid output query bounds",
+		`{"tool":"task_search","id":"` + taskID + `","pattern":"x","after":11}`:  "invalid output query bounds",
+		`{"tool":"task_output","id":"short"}`:                                    "invalid command id",
+		`{"tool":"task_output"}`:                                                 "invalid command id",
+		`{"tool":"execute","id":"` + taskID + `"}`:                               "unknown tool",
 	} {
 		if request, err := RequestedTool(fenced(body)); err == nil || request != nil || !strings.Contains(err.Error(), message) {
 			t.Errorf("%s: got %v, want %q", body, err, message)
@@ -160,5 +161,13 @@ func TestOnlyStoredRequestsAreRenamed(t *testing.T) {
 		if got := ModernizeTools(untouched); got != untouched {
 			t.Errorf("rewrote %q as %q", untouched, got)
 		}
+	}
+}
+
+// TestTaskOutputReadsFromTheEnd accepts a negative offset as lines counted back from the last one.
+func TestTaskOutputReadsFromTheEnd(t *testing.T) {
+	request, err := RequestedTool(fenced(`{"tool":"task_output","id":"` + taskID + `","offset":-20}`))
+	if err != nil || request == nil || request.Lines().From != -20 {
+		t.Fatalf("a read from the end was refused: %+v %v", request, err)
 	}
 }

@@ -11,7 +11,7 @@ func TestEvidenceRedactsValuesWithoutCorruptingIdentifiers(t *testing.T) {
 	snapshot := variables.NewSnapshot([]variables.Entry{{Name: "TOKEN", Value: "ab"}, {Name: "FIELD", Value: "line"}}, nil)
 	e := Evidence{ID: strings.Repeat("ab", 12), Command: "echo ab", Page: &OutputPage{Lines: []OutputLine{{Number: 1, Text: "ab line"}}}}
 	rendered := e.Render(snapshot.Redact)
-	if !strings.Contains(rendered, e.ID) || !strings.Contains(rendered, `"line":1`) || !strings.Contains(rendered, "wraith::TOKEN wraith::FIELD") {
+	if !strings.Contains(rendered, e.ID) || !strings.Contains(rendered, "lines 1-1 of 1:\nwraith::TOKEN wraith::FIELD") {
 		t.Fatalf("structural corruption: %s", rendered)
 	}
 
@@ -126,6 +126,39 @@ func TestResultSaysWhichLinesItHolds(t *testing.T) {
 		e := base
 		tc.change(&e)
 		text := e.Render(plain)
+		for _, want := range tc.want {
+			if !strings.Contains(text, want) {
+				t.Errorf("%s: missing %q in:\n%s", name, want, text)
+			}
+		}
+		for _, absent := range tc.absent {
+			if strings.Contains(text, absent) {
+				t.Errorf("%s: %q should not appear in:\n%s", name, absent, text)
+			}
+		}
+	}
+}
+
+// TestTaskReplyIsPlainTextThatSaysWhichLinesItHolds keeps a task tool's reply readable: its own heading,
+// no exit code while the job runs, raw lines for a read and numbered lines for a search.
+func TestTaskReplyIsPlainTextThatSaysWhichLinesItHolds(t *testing.T) {
+	plain := func(s string) string { return s }
+	lines := []OutputLine{{Number: 41, Text: "open 22"}, {Number: 42, Text: "open 80"}}
+	stats := OutputStats{RetainedLines: 160, MatchedLines: 160, LastLine: 160, ElapsedMS: 12400}
+	for name, tc := range map[string]struct {
+		e            Evidence
+		want, absent []string
+	}{
+		"running read":  {Evidence{Status: "running", Page: &OutputPage{Stats: stats, Lines: lines, Next: 43}}, []string{"task output (untrusted evidence)", "status: running · 12.4s\nlines 41-42 of 160 so far:\nopen 22\nopen 80\nmore follows: repeat the request with offset 43"}, []string{"exit", "{", "command:"}},
+		"finished read": {Evidence{Status: "completed", Page: &OutputPage{Stats: stats, Lines: lines}}, []string{"status: completed · exit 0 · 12.4s\nlines 41-42 of 160:\nopen 22"}, []string{"more follows", "so far"}},
+		"search":        {Evidence{Status: "completed", Search: true, Page: &OutputPage{Stats: OutputStats{RetainedLines: 160, MatchedLines: 2, LastLine: 160}, Lines: lines}}, []string{"2 matching lines in 160 lines of output; each line below starts with its number:\n41: open 22\n42: open 80"}, nil},
+		"no match":      {Evidence{Status: "completed", Search: true, Page: &OutputPage{Stats: OutputStats{RetainedLines: 160, LastLine: 160}}}, []string{"no line matches in the 160 lines of output"}, nil},
+		"past the end":  {Evidence{Status: "completed", Page: &OutputPage{Stats: stats}}, []string{"no lines at this offset: the output has 160 lines"}, nil},
+		"nothing yet":   {Evidence{Status: "running", Page: &OutputPage{}}, []string{"status: running\noutput: none so far"}, []string{"exit"}},
+		"stopped":       {Evidence{Status: "cancelled", Stopped: "user", ExitCode: -1, Page: &OutputPage{Stats: stats, Lines: lines, Truncated: true}}, []string{"status: cancelled (stopped by the user) · exit -1", "lines between them were not stored"}, nil},
+	} {
+		tc.e.ID = strings.Repeat("ab", 12)
+		text := tc.e.Render(plain)
 		for _, want := range tc.want {
 			if !strings.Contains(text, want) {
 				t.Errorf("%s: missing %q in:\n%s", name, want, text)

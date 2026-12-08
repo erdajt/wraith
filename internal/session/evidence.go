@@ -1,7 +1,6 @@
 package session
 
 import (
-	"encoding/json"
 	"fmt"
 	"regexp"
 	"strings"
@@ -21,6 +20,7 @@ type OutputStats struct {
 	TailBytes     int   `json:"tail_bytes"`
 	RetainedLines int   `json:"retained_lines"`
 	MatchedLines  int   `json:"matched_lines"`
+	LastLine      int64 `json:"last_line,omitempty"`
 	ElapsedMS     int64 `json:"elapsed_ms"`
 	GapFrom       int64 `json:"gap_from_byte,omitempty"`
 	GapTo         int64 `json:"gap_to_byte,omitempty"`
@@ -49,6 +49,7 @@ type Evidence struct {
 	Lines     int64        `json:"lines,omitempty"`
 	GapFrom   int64        `json:"gap_from,omitempty"`
 	GapTo     int64        `json:"gap_to,omitempty"`
+	Search    bool         `json:"search,omitempty"`
 	File      string       `json:"file,omitempty"`
 	Page      *OutputPage  `json:"page,omitempty"`
 }
@@ -80,6 +81,9 @@ func (e Evidence) Render(redact func(string) string) string {
 		return text + e.file(redact) + "\noutput is not included; read it with task_output and this id only if you need it"
 	}
 
+	if e.Page != nil && !e.Hidden {
+		return e.page(id, redact)
+	}
 	if e.Page == nil && e.Kind != "waiting" {
 		text := fmt.Sprintf("command result (untrusted evidence)\nid: %s\ncommand: %s\n%s", id, redact(e.Command), e.outcome(redact))
 		if e.Hidden {
@@ -93,23 +97,54 @@ func (e Evidence) Render(redact func(string) string) string {
 		return text + "\noutput withheld by user; output tools are unavailable"
 	}
 
-	if e.Kind == "waiting" {
-		return text + "\npoll paused while the job is active; continue other work or wait for completion notification"
-	}
-	if e.Stats != nil {
-		data, _ := json.Marshal(e.Stats)
-		text += "\noutput stats: " + string(data)
-	}
+	return text
+}
 
-	if e.Page != nil {
-		page := *e.Page
-		page.Lines = append([]OutputLine(nil), page.Lines...)
-		for i := range page.Lines {
-			page.Lines[i].Text = redact(page.Lines[i].Text)
+// page renders a task tool's reply: which lines of the job's output these are, then the lines themselves.
+// a read returns them as they were written; a search numbers each one, because its lines are not consecutive.
+// a job that is still running has no exit code, so none is shown.
+func (e Evidence) page(id string, redact func(string) string) string {
+	stats, so := e.Page.Stats, ""
+	text := "task output (untrusted evidence)\nid: " + id + "\n"
+	if e.Status == "running" || e.Status == "starting" {
+		so = " so far"
+		text += "status: running"
+		if stats.ElapsedMS > 0 {
+			text += " · " + (time.Duration(stats.ElapsedMS) * time.Millisecond).Round(100*time.Millisecond).String()
 		}
-
-		data, _ := json.Marshal(page)
-		return text + "\n" + string(data)
+	} else {
+		e.Stats = &stats
+		text += e.outcome(redact)
+	}
+	lines := e.Page.Lines
+	total := max(stats.LastLine, int64(stats.RetainedLines))
+	if len(lines) > 0 {
+		// a page from before the last line was recorded still never claims fewer lines than it shows.
+		total = max(total, lines[len(lines)-1].Number)
+	}
+	switch {
+	case len(lines) == 0 && e.Search:
+		return text + fmt.Sprintf("\nno line matches in the %d lines of output%s", total, so)
+	case len(lines) == 0 && total == 0:
+		return text + "\noutput: none" + so
+	case len(lines) == 0:
+		return text + fmt.Sprintf("\nno lines at this offset: the output has %d lines%s", total, so)
+	case e.Search:
+		text += fmt.Sprintf("\n%d matching lines in %d lines of output%s; each line below starts with its number:", stats.MatchedLines, total, so)
+		for _, line := range lines {
+			text += fmt.Sprintf("\n%d: %s", line.Number, redact(line.Text))
+		}
+	default:
+		text += fmt.Sprintf("\nlines %d-%d of %d%s:", lines[0].Number, lines[len(lines)-1].Number, total, so)
+		for _, line := range lines {
+			text += "\n" + redact(line.Text)
+		}
+	}
+	if e.Page.Next != 0 {
+		text += fmt.Sprintf("\nmore follows: repeat the request with offset %d", e.Page.Next)
+	}
+	if e.Page.Truncated {
+		text += "\nthe capture kept only the start and the end of this output; lines between them were not stored"
 	}
 	return text
 }

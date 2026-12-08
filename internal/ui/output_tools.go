@@ -4,9 +4,11 @@ import (
 	"context"
 	"errors"
 	"reflect"
+	"strings"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/erdajt/wraith/internal/contextual"
 	"github.com/erdajt/wraith/internal/provider"
 	"github.com/erdajt/wraith/internal/runner"
 	"github.com/erdajt/wraith/internal/session"
@@ -273,4 +275,34 @@ func (a *App) adoptAgent() {
 	if c := a.background[a.pendingTool.ID]; c != nil && c.job != "" && !c.ended && c.Session.Parent == a.Session.ID {
 		a.pendingTool.ID = c.job
 	}
+}
+
+// expandID completes a job id the model gave in part, when exactly one job of this conversation begins with it.
+// it returns what to tell the model when none does, or several do.
+func (a *App) expandID(request *contextual.ToolRequest) string {
+	if request.Tool == "extension" || len(request.ID) == 24 {
+		return ""
+	}
+	ids := a.Session.RunIDs()
+	if a.jobs != nil {
+		for _, job := range a.jobs.Snapshot() {
+			if job.Record.Session == a.Session.ID {
+				ids[job.Record.ID] = true
+			}
+		}
+	}
+	matches := []string{}
+	for id := range ids {
+		if strings.HasPrefix(id, request.ID) {
+			matches = append(matches, id)
+		}
+	}
+	switch len(matches) {
+	case 1:
+		request.ID = matches[0]
+		return ""
+	case 0:
+		return "task tool rejected: no job of this conversation has an id starting with " + request.ID
+	}
+	return "task tool rejected: several jobs of this conversation have an id starting with " + request.ID + "; give more of the id"
 }

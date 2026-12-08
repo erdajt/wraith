@@ -46,25 +46,33 @@ func readToolOutput(ctx context.Context, state *outputReadState, scans *workspac
 			result.text = "task tool denied: output withheld by user"
 			return nil
 		}
-		page, err := runner.ReadOutputContext(ctx, record, state.request.Lines(), state.variables)
+		query := state.request.Lines()
+		if query.From < 0 {
+			// a negative offset counts back from the end, which is known only after the output is read once.
+			end, err := runner.ReadOutputContext(ctx, record, runner.Query{Limit: 1}, state.variables)
+			if err != nil {
+				return err
+			}
+			query.From = max(1, end.Stats.LastLine+1+query.From)
+		}
+		page, err := runner.ReadOutputContext(ctx, record, query, state.variables)
 		if err != nil {
 			return err
 		}
 		size := 0
 		for index, line := range page.Lines {
-			if len(line.Text)+40 > budget {
-				page.Lines[index].Text = "[line exceeds output budget; inspect local history]"
+			if len(line.Text)+12 > budget {
+				page.Lines[index].Text = "[line too long to return]"
 				line = page.Lines[index]
-				page.Truncated = true
 			}
-			size += len(line.Text) + 40
+			size += len(line.Text) + 12
 			if size > budget {
-				page.Next, page.Truncated = line.Number, true
+				page.Next = line.Number
 				page.Lines = page.Lines[:index]
 				break
 			}
 		}
-		result.evidence = &session.Evidence{ID: record.ID, Kind: "output", Status: record.Status, ExitCode: record.ExitCode, Page: &page}
+		result.evidence = &session.Evidence{ID: record.ID, Kind: "output", Status: record.Status, Stopped: record.StopCause, ExitCode: record.ExitCode, Error: state.variables.Redact(record.Error), Search: state.request.Tool == "task_search", Page: &page}
 		return ctx.Err()
 	})
 	if err != nil {
