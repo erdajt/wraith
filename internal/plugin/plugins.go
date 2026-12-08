@@ -47,6 +47,19 @@ func (e *engine) installPlugins(api *lua.LTable) {
 			}
 			return 1
 		},
+		"official": func(L *lua.LState) int {
+			packages := L.NewTable()
+			for _, shipped := range e.official {
+				record := L.NewTable()
+				record.RawSetString("name", lua.LString(shipped.Name))
+				record.RawSetString("source", lua.LString(shipped.Source))
+				record.RawSetString("directory", lua.LString(shipped.Directory))
+				record.RawSetString("module", lua.LString(shipped.Module))
+				packages.Append(record)
+			}
+			L.Push(packages)
+			return 1
+		},
 		"list": func(L *lua.LState) int {
 			names := L.NewTable()
 			for _, name := range slices.Sorted(maps.Keys(e.loaded)) {

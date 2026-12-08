@@ -52,7 +52,7 @@ wraith.capabilities = {
   owned_registration_release = true, owned_event_listeners = true, keymap_replay = true,
   command_metadata = true, command_execution = true, command_replay = true, command_aliases = true,
   live_registration = true, custom_events = true, plugin_lifecycle = true, plugins_unload_many = true,
-  plugins_state = true, plugins_identity = true, ready_replay = true,
+  plugins_state = true, plugins_identity = true, plugins_official = true, ready_replay = true,
   scheduling = true, detached_scheduling = true, json = true, json_encode_limits = true, filesystem = true, http = true,
   timers = true, managed_resources = true, process = true,
   buffers = true, windows = true, regions = true, dialogs = true,
@@ -201,6 +201,12 @@ function wraith.events.dispatch(name, data, options) end
 ---@param listeners string[]
 function wraith.events.replay_ready(listeners) end
 
+---@class Wraith.OfficialPackage
+---@field name string
+---@field source string remote the checkout was pinned from
+---@field directory string absolute path of the verified checkout
+---@field module string lua entry module
+
 ---@class Wraith.PluginsAPI
 wraith.plugins = wraith.plugins or {}
 ---@return string[] module_names
@@ -213,6 +219,9 @@ function wraith.plugins.state(module) end
 ---@param module string
 ---@return string|nil identity
 function wraith.plugins.identity(module) end
+-- lists the packages this release ships as verified local checkouts, for a manager to declare by default.
+---@return Wraith.OfficialPackage[] packages detached copies
+function wraith.plugins.official() end
 -- requires a module with setup(options); optional teardown and returned cleanup are owned.
 ---@param module string
 ---@param options? table

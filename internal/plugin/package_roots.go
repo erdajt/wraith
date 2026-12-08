@@ -18,11 +18,20 @@ type PackageRoot struct {
 	Namespaces []string
 }
 
+// OfficialPackage is a package this release ships: a verified checkout a manager can declare by default.
+type OfficialPackage struct {
+	Name, Source, Directory, Module string
+}
+
 type Options struct {
 	Paths    config.Paths
 	Packages []PackageRoot
 	// Defaults are modules set up after init.lua unless it loaded them itself.
 	Defaults []string
+	// Official is what wraith.plugins.official() reports.
+	Official []OfficialPackage
+	// Diagnostics are startup problems the host met before lua ran, shown with lua's own.
+	Diagnostics []string
 }
 
 var namespaceName = regexp.MustCompile(`^[a-zA-Z_][a-zA-Z0-9_-]*(\.[a-zA-Z_][a-zA-Z0-9_-]*)*$`)
