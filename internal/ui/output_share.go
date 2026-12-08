@@ -115,7 +115,7 @@ func (a *App) continueEvidence() tea.Cmd {
 
 // commandEvidence builds redacted command evidence with bounded head and tail output when sharing permits it.
 func (a *App) commandEvidence(r runner.Record) session.Evidence {
-	evidence := session.Evidence{ID: r.ID, Kind: "result", Command: a.Variables.Redact(r.Command), Tool: toolName(r), Directory: a.Variables.Redact(r.Directory), Status: r.Status, Stopped: r.StopCause, ExitCode: r.ExitCode, Hidden: r.OutputHidden || !r.ShareOutput}
+	evidence := session.Evidence{ID: r.ID, Kind: "result", Title: r.Title, Command: a.Variables.Redact(r.Command), Tool: toolName(r), Directory: a.Variables.Redact(r.Directory), Status: r.Status, Stopped: r.StopCause, ExitCode: r.ExitCode, Hidden: r.OutputHidden || !r.ShareOutput}
 	if evidence.Hidden {
 		return evidence
 	}
@@ -195,7 +195,7 @@ func (a *App) commandEvidence(r runner.Record) session.Evidence {
 // finishedEvidence reports the end of a job the model had moved on from, with the last lines of its output:
 // they say how it went, and the rest is read on demand.
 func (a *App) finishedEvidence(r runner.Record) session.Evidence {
-	evidence := session.Evidence{ID: r.ID, Kind: "finished", Command: a.Variables.Redact(r.Command), Tool: toolName(r), Directory: a.Variables.Redact(r.Directory), Status: r.Status, Stopped: r.StopCause, ExitCode: r.ExitCode, Hidden: r.OutputHidden || !r.ShareOutput, Error: a.Variables.Redact(r.Error), File: a.outputFile(r)}
+	evidence := session.Evidence{ID: r.ID, Kind: "finished", Title: r.Title, Command: a.Variables.Redact(r.Command), Tool: toolName(r), Directory: a.Variables.Redact(r.Directory), Status: r.Status, Stopped: r.StopCause, ExitCode: r.ExitCode, Hidden: r.OutputHidden || !r.ShareOutput, Error: a.Variables.Redact(r.Error), File: a.outputFile(r)}
 	if evidence.Hidden {
 		return evidence
 	}

@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"net/http"
 	"strings"
 	"testing"
 
@@ -125,5 +126,28 @@ func TestOnlySuggestedCommandsAreBlocks(t *testing.T) {
 	a.selectedBlocks()
 	if a.popup != nil || a.notice != "the selected response suggests no command" {
 		t.Fatalf("example output was offered to run: %q", a.notice)
+	}
+}
+
+// TestCommandTitleNamesTheStepInTheDialogAndOnItsRow carries the assistant's title for a command from the request
+// to the approval, the job and the row that says how it ended.
+func TestCommandTitleNamesTheStepInTheDialogAndOnItsRow(t *testing.T) {
+	a := fixture(t)
+	a.width, a.height, a.focus = 120, 40, "chat"
+	a.Session.Messages = []session.Message{{Role: "user", Content: "check the file"}}
+	a.generation, a.agentStopped = session.ID(), false
+	a.Client.HTTP.Transport = transport(func(*http.Request) (*http.Response, error) {
+		return response(`{"done":true,"message":{"role":"assistant","content":"it holds hello."}}`), nil
+	})
+	content := "checking.\n\n```wraith-run\n{\"title\":\"verify the file\",\"command\":\"printf hello\",\"reason\":\"see what it holds\"}\n```\n"
+	a.receive(streamMsg{Final: true, Chunk: ollama.Response{Done: true, Message: session.Message{Role: "assistant", Content: content}}})
+	if a.proposal == nil || a.proposal.Title != "verify the file" || !strings.Contains(ansi.Strip(strings.Join(a.menuFrame(), "\n")), "COMMAND · verify the file") {
+		t.Fatalf("the approval does not say what the step is for: %+v", a.proposal)
+	}
+	a.runApproved()
+	finishJobs(t, a)
+	drain(t, a)
+	if text := shown(a); !strings.Contains(text, "checking.\n  ⎿ verify the file · printf hello · exit 0 · +1 line\n\nit holds hello.") {
+		t.Fatalf("the row does not name the step by its title:\n%s", text)
 	}
 }

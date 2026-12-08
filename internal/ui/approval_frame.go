@@ -39,7 +39,11 @@ func (a *App) approvalFrame() []string {
 	if request.Extension != nil {
 		label = "EXTENSION TOOL · " + clean(request.Extension.Definition.Owner)
 	}
-	content = append(content, bold(p.Second, label))
+	if request.Title != "" && request.Extension == nil {
+		// what the step is for, in the assistant's words, above the command that does it.
+		label += " · " + clean(request.Title)
+	}
+	content = append(content, bold(p.Second, ansi.Truncate(label, inner, "…")))
 
 	reason, _ := request.Variables.Expand(request.Reason)
 	if reason == "" {

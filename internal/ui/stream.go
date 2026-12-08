@@ -404,7 +404,7 @@ func (a *App) receive(m streamMsg) tea.Cmd {
 				a.overBudget("requested command")
 				return nil
 			}
-			a.proposal = &proposal{Command: request.Command, Reason: request.Reason, Text: request.Command, Language: "sh", Source: "model", Continue: true, Background: request.Background}
+			a.proposal = &proposal{Command: request.Command, Reason: request.Reason, Title: request.Title, Text: request.Command, Language: "sh", Source: "model", Continue: true, Background: request.Background}
 		}
 	}
 

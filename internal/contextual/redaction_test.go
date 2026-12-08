@@ -44,3 +44,24 @@ func TestRedactionDoesNotTurnSuggestionsIntoActions(t *testing.T) {
 		t.Fatalf("suggestion became actionable: %s", redacted)
 	}
 }
+
+// TestCommandRequestCarriesAShortTitle reads the title of a request, keeps it to one short line and redacts it
+// like the rest of the request, and still takes a request that has none.
+func TestCommandRequestCarriesAShortTitle(t *testing.T) {
+	request, err := RequestedCommand("```wraith-run\n{\"title\":\"verify\\n the   file\",\"command\":\"cat hi\",\"reason\":\"check it\"}\n```")
+	if err != nil || request == nil || request.Title != "verify the file" {
+		t.Fatalf("title: %+v %v", request, err)
+	}
+	long, err := RequestedCommand("```wraith-run\n{\"title\":\"" + strings.Repeat("word ", 30) + "\",\"command\":\"true\",\"reason\":\"r\"}\n```")
+	if err != nil || len([]rune(long.Title)) != 60 || !strings.HasSuffix(long.Title, "…") {
+		t.Fatalf("a long title was not shortened: %+v %v", long, err)
+	}
+	if bare, err := RequestedCommand("```wraith-run\n{\"command\":\"true\",\"reason\":\"r\"}\n```"); err != nil || bare == nil || bare.Title != "" {
+		t.Fatalf("a request without a title was refused: %+v %v", bare, err)
+	}
+	snapshot := variables.NewSnapshot([]variables.Entry{{Name: "HOST", Value: "private.example"}}, nil)
+	redacted := RedactActions("```wraith-run\n{\"title\":\"scan private.example\",\"command\":\"true\",\"reason\":\"r\"}\n```", snapshot.Redact, nil)
+	if strings.Contains(redacted, "private.example") || !strings.Contains(redacted, "scan wraith::HOST") {
+		t.Fatalf("a private value stayed in the title: %s", redacted)
+	}
+}

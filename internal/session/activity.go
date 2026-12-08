@@ -59,6 +59,14 @@ func (m Message) Activity() Activity {
 	if cut := []rune(command); len(cut) > limit {
 		command = string(cut[:limit-1]) + "…"
 	}
+	// a titled command is named by its title, with as much of the command as fits beside it.
+	titled := e.Title != "" && e.Tool == ""
+	if titled {
+		if cut := []rune(command); len(cut) > 40 {
+			command = string(cut[:39]) + "…"
+		}
+		command = strings.Join(strings.Fields(e.Title), " ") + " · " + command
+	}
 	facts := []string{"id: " + e.ID}
 	if e.Directory != "" {
 		facts = append(facts, "directory: "+e.Directory)
@@ -91,6 +99,9 @@ func (m Message) Activity() Activity {
 	}
 
 	headline := "ran " + command + " · " + e.ending()
+	if titled {
+		headline = command + " · " + e.ending()
+	}
 	if e.Tool != "" {
 		headline = command + " · " + e.ending()
 		if e.Status == "completed" && e.ExitCode == 0 {

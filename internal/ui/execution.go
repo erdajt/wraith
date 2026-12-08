@@ -20,6 +20,7 @@ import (
 type proposal struct {
 	Extension                               *extensionProposal
 	Command, Language, Text, Source, Reason string
+	Title                                   string
 	Continue, Background, HideOutput        bool
 	Resolved                                string
 	launch                                  runner.Record
@@ -207,7 +208,7 @@ func (a *App) detachAwaited() tea.Cmd {
 
 // receipt builds the notice that tells the model a job continues without its turn.
 func (a *App) receipt(record runner.Record, status string) session.Message {
-	return session.Evidence{ID: record.ID, Kind: "started", Status: status, Command: a.Variables.Redact(record.Command), Tool: toolName(record), Hidden: record.OutputHidden || !record.ShareOutput, File: a.outputFile(record)}.Message()
+	return session.Evidence{ID: record.ID, Kind: "started", Status: status, Title: record.Title, Command: a.Variables.Redact(record.Command), Tool: toolName(record), Hidden: record.OutputHidden || !record.ShareOutput, File: a.outputFile(record)}.Message()
 }
 
 // outputFile returns the path of a job's raw output file when the model may be told about it.
@@ -467,7 +468,7 @@ func (a *App) prepareProposal(p *proposal) error {
 		Agent:       agent, ShareOutput: agent || a.Config.Execution.AutoShare,
 		Background: p.Background, Detached: detached, CaptureLimit: a.Config.Execution.CaptureBytes, TailLimit: a.Config.Execution.TailBytes,
 	}
-	p.launch.Generation = a.generation
+	p.launch.Generation, p.launch.Title = a.generation, p.Title
 	p.launch.AgentRequested = p.Continue
 	p.prepared = true
 	return nil

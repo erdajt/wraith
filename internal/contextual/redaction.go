@@ -55,7 +55,7 @@ func RedactActions(content string, redact func(string) string, ids map[string]bo
 				if err != nil {
 					continue
 				}
-				request.Command, request.Reason = redact(request.Command), redact(request.Reason)
+				request.Command, request.Reason, request.Title = redact(request.Command), redact(request.Reason), redact(request.Title)
 				data, _ = json.Marshal(request)
 			} else {
 				var request ToolRequest

@@ -29,7 +29,7 @@ func ActionTools(mode string) []ollama.Tool {
 	}
 	tools := []ollama.Tool{{Type: "function", Function: ollama.Function{
 		Name: "request_command", Description: "request user approval for one concrete shell command; this does not execute it",
-		Parameters: json.RawMessage(`{"type":"object","additionalProperties":false,"required":["command","reason"],"properties":{"command":{"type":"string"},"reason":{"type":"string"},"background":{"type":"boolean","description":"true for long-running work: return a receipt at once and notify on completion instead of waiting"}}}`),
+		Parameters: json.RawMessage(`{"type":"object","additionalProperties":false,"required":["command","reason"],"properties":{"title":{"type":"string","maxLength":60,"description":"three to six words naming the step; the user sees it while the command runs"},"command":{"type":"string"},"reason":{"type":"string"},"background":{"type":"boolean","description":"true for long-running work: return a receipt at once and notify on completion instead of waiting"}}}`),
 	}}}
 	if mode == "agent" {
 		id, limit := `"id":{"type":"string","pattern":"^[a-f0-9]{6,24}$"}`, `"limit":{"type":"integer","minimum":0,"maximum":200}`

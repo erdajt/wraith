@@ -225,7 +225,7 @@ func TestPrivateValueCannotCorruptStaticExecutionSchema(t *testing.T) {
 	}
 
 	content := prepared.Messages[0].Content
-	if !strings.Contains(content, `{"command":"the exact shell command"`) || !strings.Contains(content, "private value is wraith::FIELD") {
+	if !strings.Contains(content, `"command":"the exact shell command","reason":"why this step is needed"}`) || !strings.Contains(content, "private value is wraith::FIELD") {
 		t.Fatalf("policy schema corrupted: %s", content)
 	}
 }
@@ -274,7 +274,7 @@ func TestExecutionModeSwitchRebuildsOneSelfContainedPolicy(t *testing.T) {
 			t.Fatalf("%s policy missing, duplicated or mixed", mode)
 		}
 
-		if !strings.Contains(system, `{"command":"the exact shell command","reason":`) {
+		if !strings.Contains(system, `{"title":"three to six words naming the step","command":"the exact shell command","reason":`) {
 			t.Fatalf("%s request schema missing", mode)
 		}
 

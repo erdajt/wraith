@@ -38,6 +38,7 @@ type Evidence struct {
 	ID        string       `json:"id"`
 	Kind      string       `json:"kind"`
 	Command   string       `json:"command,omitempty"`
+	Title     string       `json:"title,omitempty"`
 	Tool      string       `json:"tool,omitempty"`
 	Directory string       `json:"directory,omitempty"`
 	Status    string       `json:"status,omitempty"`
