@@ -68,7 +68,7 @@ func NormalizeAction(mode, content string, calls []ollama.Call, catalogs ...*mod
 		if err != nil {
 			return "", err
 		}
-		if placeholder.MatchString(request.Command) {
+		if unfilled(request.Command) {
 			return "", errors.New("native command contains unresolved placeholders; ask for missing values instead")
 		}
 		marker, value = "wraith-run", request

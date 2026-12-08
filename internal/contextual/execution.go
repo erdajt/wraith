@@ -28,7 +28,43 @@ type CommandRequest struct {
 	Reason     string `json:"reason"`
 }
 
-var placeholder = regexp.MustCompile(`<[/A-Za-z_][^<>\n]*>|\{\{[^{}]+\}\}|\b(?:YOUR_[A-Z_]+|REPLACE_ME|TARGET_IP_OR_HOST)\b`)
+var (
+	slot        = regexp.MustCompile(`<[A-Za-z][A-Za-z0-9_-]*>|\{\{\s*[A-Za-z_][A-Za-z0-9_-]*\s*\}\}`)
+	stub        = regexp.MustCompile(`\b(?:YOUR_[A-Z_]+|REPLACE_ME|TARGET_IP_OR_HOST)\b`)
+	placeholder = regexp.MustCompile(slot.String() + "|" + stub.String())
+)
+
+// unfilled reports whether a command still holds a template slot such as <target> or {{host}}.
+// quoted text and here-document bodies are the command's own data, where a tag or a payload is literal.
+func unfilled(command string) bool {
+	if stub.MatchString(command) {
+		return true
+	}
+	if strings.Contains(command, "<<") {
+		return false
+	}
+	var bare strings.Builder
+	quote := rune(0)
+	escaped := false
+	for _, char := range command {
+		switch {
+		case escaped:
+			escaped = false
+		case char == '\\' && quote != '\'':
+			escaped = true
+		case quote != 0:
+			if char == quote {
+				quote = 0
+			}
+		case char == '\'' || char == '"':
+			quote = char
+			bare.WriteRune(' ')
+		default:
+			bare.WriteRune(char)
+		}
+	}
+	return slot.MatchString(bare.String())
+}
 
 // RequestedCommand extracts one execution request, ignoring examples, incomplete sections and placeholders.
 func RequestedCommand(content string) (*CommandRequest, error) {
@@ -49,7 +85,7 @@ func RequestedCommand(content string) (*CommandRequest, error) {
 		request = r
 	}
 
-	if request != nil && placeholder.MatchString(request.Command) {
+	if request != nil && unfilled(request.Command) {
 		return nil, nil
 	}
 	return request, nil

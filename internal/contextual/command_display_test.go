@@ -1,6 +1,7 @@
 package contextual
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 )
@@ -31,6 +32,36 @@ func TestPlaceholderRequestsStaySuggestions(t *testing.T) {
 
 		if !strings.Contains(DisplayContent(content), command) {
 			t.Fatal("suggestion disappeared")
+		}
+	}
+}
+
+// TestLiteralMarkupIsNotAPlaceholder runs commands whose angle brackets and braces are their own data.
+func TestLiteralMarkupIsNotAPlaceholder(t *testing.T) {
+	for _, command := range []string{
+		`docker ps --format '{{.Names}}'`,
+		`docker ps --format {{.Names}}`,
+		`sort <input.txt >output.txt`,
+		`mysql lab <dump.sql 2>err.log`,
+		`grep -rn '<title>' site/`,
+		`curl "http://lab.test/?q=<script>alert(1)</script>"`,
+		`curl -d 'name={{7*7}}' http://lab.test/render`,
+		`curl -d "user={{name}}" http://lab.test/render`,
+		"cat > page.html <<EOF\n<html>\n<body>{{title}}</body>\nEOF",
+		`echo \<b\>`,
+	} {
+		encoded, err := json.Marshal(CommandRequest{Command: command, Reason: "inspect the lab"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		request, err := RequestedCommand("```wraith-run\n" + string(encoded) + "\n```")
+		if err != nil || request == nil || request.Command != command {
+			t.Fatalf("a literal was taken for a placeholder: %s (%v)", command, err)
+		}
+	}
+	for _, command := range []string{"nmap <target>", "nmap -sV <target-ip> -p <PORT>", "ping {{ target }}", `curl "https://YOUR_HOST"`, `echo 'a' <host>`} {
+		if !unfilled(command) {
+			t.Fatalf("a template slot was taken for a literal: %s", command)
 		}
 	}
 }
