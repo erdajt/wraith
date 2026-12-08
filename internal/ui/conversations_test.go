@@ -126,10 +126,10 @@ func TestPromptSentToABusyConversationJoinsItsNextCall(t *testing.T) {
 	if !c.busy {
 		t.Fatal("the first prompt did not start a request")
 	}
-	if _, err := a.sendConversation(c, "and another thing"); err != nil || len(c.queued) != 1 {
+	if _, err := a.sendConversation(c, "and another thing", false); err != nil || len(c.queued) != 1 {
 		t.Fatalf("a prompt for a busy conversation was not queued: %v", err)
 	}
-	if _, err := a.sendConversation(c, "  "); err == nil {
+	if _, err := a.sendConversation(c, "  ", false); err == nil {
 		t.Fatal("an empty prompt was accepted")
 	}
 	if report := ended(t, a, c); report.Reply != "second reply" {
@@ -160,7 +160,7 @@ func TestStoppedConversationReportsAfterItsWorkHasEnded(t *testing.T) {
 	if a.Update(tick(time.Now())); reports[c] != nil || len(a.background) != 1 {
 		t.Fatal("the stop was reported while the request was still running")
 	}
-	if _, err := a.sendConversation(c, "more"); err == nil {
+	if _, err := a.sendConversation(c, "more", false); err == nil {
 		t.Fatal("a stopping conversation accepted a prompt")
 	}
 	stopped := ended(t, a, c)

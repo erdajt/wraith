@@ -172,7 +172,8 @@ wraith.tools.register("agent", {
 | `label` | one line of at most 40 characters, shown on approvals and the status line |
 | `notice` | a row written before the prompt in wraith's own voice |
 | `fork` | start from a copy of the calling conversation's saved history up to this tool call, instead of an empty one |
-| `resume` | session id of a conversation the caller started earlier; excludes the other options except `prompt` |
+| `resume` | session id of a conversation the caller started earlier; excludes the other options except `prompt` and `interrupt` |
+| `interrupt` | with `resume`: end what a working conversation is doing and put the prompt in its place, instead of queueing behind it |
 
 the conversation uses the workspace's provider, model, private values, approvals and command limits. its requests for approval are shown over the current view, named with the label, and act only on that conversation. it never asks about context: it compacts when it must.
 
@@ -187,7 +188,7 @@ conversation 0123456789abcdef01234567 replied
 the final reply
 ```
 
-the report line names the session and `replied`, `ended`, `failed` or `stopped`, followed by the status notice unless it replied. a reply is reported only when this run produced one. the session id is what `resume` takes, and only the conversation that started it may use it. resuming a conversation that is still working queues the prompt for it and finishes the new call at once. stopping the tool call, with `task_stop`, `/jobs`, a reload or unloading the owner, stops the conversation and its commands; what it wrote stays saved. started conversations stay out of `/resume` and appear in `sessions.list` only with `session` set to their parent.
+the report line names the session and `replied`, `ended`, `failed` or `stopped`, followed by the status notice unless it replied. a reply is reported only when this run produced one. the session id is what `resume` takes, and only the conversation that started it may use it. resuming a conversation that is still working queues the prompt for it and finishes the new call at once. with `interrupt`, the reply it is writing is cut off, a request waiting for approval is dropped and the commands of its current step are stopped; the prompt is then sent ahead of anything already queued. stopping the tool call, with `task_stop`, `/jobs`, a reload or unloading the owner, stops the conversation and its commands; what it wrote stays saved. started conversations stay out of `/resume` and appear in `sessions.list` only with `session` set to their parent.
 
 ## replacement and ownership
 

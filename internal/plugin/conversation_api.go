@@ -14,6 +14,8 @@ type ConversationRequest struct {
 	Notice string `json:"notice"`
 	Resume string `json:"resume"`
 	Fork   bool   `json:"fork"`
+	// Interrupt ends what a working conversation is doing and puts the prompt in its place, instead of queueing behind it.
+	Interrupt bool `json:"interrupt"`
 }
 
 // installConversations stages one run per invocation; the conversation's report settles that invocation.
@@ -37,6 +39,8 @@ func (e *engine) installConversations(api *lua.LTable) {
 			if request.Fork || request.Label != "" || request.Notice != "" {
 				L.RaiseError("conversations.run: a resumed conversation keeps its label and history")
 			}
+		} else if request.Interrupt {
+			L.RaiseError("conversations.run: only a resumed conversation can be interrupted")
 		}
 		for _, staged := range e.effects {
 			if staged.Name == "conversation.run" && staged.Argument == id {

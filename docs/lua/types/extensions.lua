@@ -180,6 +180,7 @@ function wraith.tools.unregister(name) end
 ---@field notice? string row written before the prompt in wraith's own voice
 ---@field fork? boolean start from a copy of the calling conversation instead of an empty one
 ---@field resume? string session id of a conversation the caller started earlier; excludes label, notice and fork
+---@field interrupt? boolean with resume: end what a working conversation is doing and put the prompt in its place
 ---@class Wraith.ConversationsAPI
 wraith.conversations = wraith.conversations or {}
 -- only in the run callback of a tool registered with background = true; the conversation's report finishes the invocation.

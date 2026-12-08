@@ -40,8 +40,12 @@ func (a *App) runConversation(runtime *plugin.Runtime, invocation string, reques
 		if live.Session.Parent != a.shown.Session.ID {
 			return nil, errors.New("this conversation has no conversation " + request.Resume)
 		}
-		cmd, err := a.sendConversation(live, redact(request.Prompt))
-		if err == nil {
+		cmd, err := a.sendConversation(live, redact(request.Prompt), request.Interrupt)
+		switch {
+		case err != nil:
+		case request.Interrupt:
+			write("finish", "conversation "+request.Resume+" was interrupted and given this prompt instead; its own task reports when it is done")
+		default:
 			write("finish", "queued for conversation "+request.Resume+", which is still working; its own task reports when it is done")
 		}
 		return cmd, err

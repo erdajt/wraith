@@ -139,7 +139,8 @@ func (a *App) rebind(runtimes ...*plugin.Runtime) {
 }
 
 // sendConversation queues another prompt for a background conversation that has not ended.
-func (a *App) sendConversation(c *conversation, text string) (tea.Cmd, error) {
+// an interrupting prompt ends the step in progress first and goes ahead of anything queued.
+func (a *App) sendConversation(c *conversation, text string, interrupt bool) (tea.Cmd, error) {
 	text = strings.TrimSpace(text)
 	switch {
 	case c == nil || c.ended || c.ending != "":
@@ -149,8 +150,19 @@ func (a *App) sendConversation(c *conversation, text string) (tea.Cmd, error) {
 	case len(c.queued) >= maxQueued:
 		return nil, fmt.Errorf("%d prompts are already queued", maxQueued)
 	}
-	c.queued = append(c.queued, text)
-	return a.within(c, a.sendQueued), nil
+	if !interrupt {
+		c.queued = append(c.queued, text)
+		return a.within(c, a.sendQueued), nil
+	}
+	c.queued = append([]string{text}, c.queued...)
+	return a.within(c, func() tea.Cmd {
+		a.stopAgent("extension")
+		a.popup = nil
+		if a.cancel != nil && a.busy {
+			a.cancel()
+		}
+		return a.sendQueued()
+	}), nil
 }
 
 // stopConversation ends a background conversation; settle reports it once nothing of it runs any more.

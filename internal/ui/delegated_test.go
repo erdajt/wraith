@@ -125,7 +125,7 @@ func TestBackgroundToolReportsWithItsCompletionNotice(t *testing.T) {
 
 const agentTool = `wraith.tools.register("agent",{
  description="hand a task to another conversation",background=true,
- parameters={type="object",properties={prompt={type="string"},resume={type="string"},label={type="string"}},required={"prompt"}},
+ parameters={type="object",properties={prompt={type="string"},resume={type="string"},label={type="string"},interrupt={type="boolean"}},required={"prompt"}},
  run=function(ctx)
   wraith.conversations.run(ctx.invocation.id,ctx.data.arguments)
  end
@@ -342,6 +342,57 @@ func TestPromptForAWorkingConversationJoinsItsQueue(t *testing.T) {
 	}
 	if len(saved.Messages) != 4 || saved.Messages[2].Content != "one more thing" || saved.Label != "scout" {
 		t.Fatalf("the queued prompt was not sent after the reply in flight: %+v", saved.Messages)
+	}
+}
+
+// TestInterruptingPromptReplacesWhatAWorkingConversationIsDoing cuts off the reply in flight and sends the new prompt at once.
+func TestInterruptingPromptReplacesWhatAWorkingConversationIsDoing(t *testing.T) {
+	a := pluginFixture(t, agentTool)
+	a.Config.Execution.Mode = "agent"
+	asked := make(chan struct{}, 4)
+	a.Client.HTTP.Transport = transport(func(r *http.Request) (*http.Response, error) {
+		body, _ := io.ReadAll(r.Body)
+		switch {
+		case strings.Contains(string(body), "background command"):
+			return response(`{"done":true,"message":{"role":"assistant","content":"waiting"}}`), nil
+		case strings.Contains(string(body), "look at the other host"):
+			return response(`{"done":true,"message":{"role":"assistant","content":"the other host is quiet"}}`), nil
+		}
+		asked <- struct{}{}
+		<-r.Context().Done()
+		return nil, r.Context().Err()
+	})
+	job, first := delegate(t, a, `{"prompt":"work for a long time","label":"scout"}`)
+	var id, second string
+	var answered, report runner.Record
+	runWorkspace(t, a, first, func(ctx context.Context, loop func(func() tea.Cmd)) (err error) {
+		select {
+		case <-asked:
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+		if err = idle(ctx, a, loop); err != nil {
+			return err
+		}
+		loop(func() (cmd tea.Cmd) {
+			for id = range a.background {
+			}
+			second, cmd = delegate(t, a, `{"prompt":"look at the other host","resume":"`+id+`","interrupt":true}`)
+			return cmd
+		})
+		if answered, err = finished(ctx, a, second); err != nil {
+			return err
+		}
+		report, err = finished(ctx, a, job)
+		return err
+	})
+	saved, err := a.Store.Load(id)
+	if err != nil || !strings.Contains(answered.Output, "was interrupted and given this prompt instead") || !strings.HasSuffix(report.Output, "replied\n\nthe other host is quiet\n") {
+		t.Fatalf("the working conversation was not redirected: %q %q %v", answered.Output, report.Output, err)
+	}
+	last := saved.Messages[len(saved.Messages)-2]
+	if last.Content != "look at the other host" || saved.Messages[len(saved.Messages)-1].Content != "the other host is quiet" {
+		t.Fatalf("the interrupting prompt was not what the conversation answered: %+v", saved.Messages)
 	}
 }
 
