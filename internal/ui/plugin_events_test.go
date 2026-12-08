@@ -53,8 +53,10 @@ func applyPluginEvents(t *testing.T, a *App, cmd tea.Cmd) {
 		}
 	case pluginResultMsg:
 		a.Update(msg)
-	case outputReadMsg:
-		a.Update(msg)
+	case workMsg:
+		if _, read := msg.Msg.(outputReadMsg); read {
+			a.Update(msg)
+		}
 	}
 }
 

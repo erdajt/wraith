@@ -10,6 +10,10 @@ import (
 
 // Update records lifecycle transitions and queues plugin events after normal state handling.
 func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	if work, ok := msg.(workMsg); ok {
+		model, cmd := a.Update(work.Msg)
+		return model, tea.Batch(cmd, a.listen())
+	}
 	a.reconcileOutputRead()
 	defer a.reconcileOutputRead()
 	a.reconcileWorkspaceQueries(false)

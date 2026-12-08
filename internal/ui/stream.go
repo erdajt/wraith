@@ -276,11 +276,6 @@ func (a *App) startChatSubmission(submission *chatSubmission) tea.Cmd {
 // receive applies current stream events, persists completed responses and schedules follow-up actions.
 func (a *App) receive(m streamMsg) tea.Cmd {
 	if m.Serial != a.streamSerial {
-		// every stream has one reader on the shared channel until its final event is read,
-		// so an event of a replaced stream still passes the reader on, or another stream would lose it.
-		if !m.Final {
-			return a.next()
-		}
 		return nil
 	}
 
@@ -420,12 +415,21 @@ func (a *App) SessionWithoutLastAssistant() session.Session {
 	return s
 }
 
-// next waits for a model-work event or application shutdown.
+// next arms the one reader of model-work events; a second reader could deliver two events of one reply out of order.
 func (a *App) next() tea.Cmd {
+	if a.reading {
+		return nil
+	}
+	a.reading = true
+	return a.listen()
+}
+
+// listen waits for a model-work event or application shutdown.
+func (a *App) listen() tea.Cmd {
 	return func() tea.Msg {
 		select {
 		case m := <-a.events:
-			return m
+			return workMsg{m}
 		case <-a.done:
 			return nil
 		}

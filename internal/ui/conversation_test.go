@@ -202,18 +202,31 @@ func TestAWaitIsEndedOnlyByItsOwnConversation(t *testing.T) {
 	}
 }
 
-// TestReplacedStreamKeepsTheSharedReaderGoing passes the reader on for every event but a stream's last.
-func TestReplacedStreamKeepsTheSharedReaderGoing(t *testing.T) {
+// TestModelWorkEventsHaveOneReader keeps two chunks of one reply from being delivered out of order.
+func TestModelWorkEventsHaveOneReader(t *testing.T) {
 	a := fixture(t)
-	a.busy, a.streamSerial = true, 2
-	if a.receive(streamMsg{Serial: 1, Chunk: ollama.Response{Message: session.Message{Content: "old"}}}) == nil {
-		t.Fatal("an event of a replaced stream ended the reader another stream depends on")
+	a.busy, a.streamSerial = true, 1
+	chunk := func(text string) streamMsg {
+		return streamMsg{Serial: 1, Chunk: ollama.Response{Message: session.Message{Content: text}}}
 	}
-	if a.receive(streamMsg{Serial: 1, Final: true}) != nil {
-		t.Fatal("the last event of a replaced stream started a reader nothing will feed")
+	reader := a.next()
+	if reader == nil || a.next() != nil {
+		t.Fatal("model work did not get exactly one reader")
 	}
-	if a.partial.Content != "" || !a.busy {
-		t.Fatal("a replaced stream changed the current reply")
+	a.post(chunk("a"))
+	a.post(streamMsg{Serial: 0, Chunk: ollama.Response{Message: session.Message{Content: "old"}}})
+	a.post(chunk("b"))
+	for range 3 {
+		_, cmd := a.Update(reader())
+		if cmd == nil {
+			t.Fatal("the reader was not passed on")
+		}
+		if reader = a.listen(); a.next() != nil {
+			t.Fatal("an event armed a second reader")
+		}
+	}
+	if a.partial.Content != "ab" {
+		t.Fatalf("the reply arrived as %q", a.partial.Content)
 	}
 }
 

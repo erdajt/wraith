@@ -86,6 +86,7 @@ type compactMsg struct {
 	Archive string
 	Err     error
 }
+type workMsg struct{ tea.Msg }
 type progressMsg struct {
 	owner *conversation
 	phase string
@@ -174,6 +175,7 @@ type App struct {
 	commandMode, searchMode        bool
 	panes                          [2]*pane
 	events                         chan tea.Msg
+	reading                        bool
 	done                           chan struct{}
 	once                           sync.Once
 	frame                          int
