@@ -73,6 +73,7 @@ func (a *App) terminalKey(k tea.KeyMsg) tea.Cmd {
 				p.Pending = ""
 				a.notice = "staged command dismissed"
 			} else if key == "r" {
+				a.setAside()
 				return a.approve(proposal{Command: p.Pending, Text: p.Pending, Language: "sh", Source: "edited-block"})
 			} else if key == "e" {
 				return a.editStaged(index)

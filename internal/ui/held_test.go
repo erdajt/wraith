@@ -334,3 +334,24 @@ func TestBlockThatCannotBePreparedLeavesNothingPending(t *testing.T) {
 		t.Fatalf("a block that could not be prepared stayed pending: %+v notice=%q", a.proposal, a.notice)
 	}
 }
+
+// TestBlockRunOverAHeldRequestTellsTheModel records that the user's own command took the request's place.
+func TestBlockRunOverAHeldRequestTellsTheModel(t *testing.T) {
+	a := fixture(t)
+	a.generation, a.agentStopped = session.ID(), false
+	a.Prompt.Set("half a thought")
+	asks(a, "id")
+	if a.held == nil || a.proposal == nil {
+		t.Fatal("no held request to start from")
+	}
+	a.selectedBlock = editor.Block{Language: "sh", Text: "printf mine"}
+	a.blockAction("run")
+	said := false
+	for _, m := range a.Session.Messages {
+		said = said || m.Notice() && strings.Contains(m.Content, "the user ran a command of their own")
+	}
+	if !said || a.held != nil || a.proposal != nil && a.proposal.Continue {
+		t.Fatalf("the replaced request vanished without a word: held=%v proposal=%+v", a.held, a.proposal)
+	}
+	finishJobs(t, a)
+}

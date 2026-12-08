@@ -45,6 +45,7 @@ func (a *App) blockAction(action string) tea.Cmd {
 			a.notice = "saved " + path + "; no interpreter mapped"
 			return nil
 		}
+		a.setAside()
 		a.proposal = &proposal{Command: command, Text: b.Text, Language: b.Language, Source: "block"}
 		return a.runApproved()
 	}

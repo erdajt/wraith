@@ -133,3 +133,14 @@ func (a *App) overBudget(what string) {
 	a.agentStopped = true
 	a.unanswered(fmt.Sprintf("the %s was not offered to the user and did not run: this turn has used its %d steps. the turn has ended and continues when the user sends a prompt.", what, a.Config.Execution.MaxSteps), "step limit reached · send a prompt or /retry to continue")
 }
+
+// setAside ends a request of the assistant's that the user's own command takes the place of, and says so:
+// one request is pending at a time, and what the user runs by hand comes first.
+func (a *App) setAside() {
+	if a.proposal == nil || !a.proposal.Continue {
+		return
+	}
+	a.proposal = nil
+	a.dropHeld()
+	a.unanswered("the last request was not run: the user ran a command of their own before deciding on it.", a.notice)
+}
