@@ -87,3 +87,31 @@ func TestOutputReaderShowsActualTailAndPreservesFrozenSelection(t *testing.T) {
 		t.Fatal("refresh did not reveal latest tail")
 	}
 }
+
+// TestJobsListNamesWorkOfConversationsBesideTheScreen shows an agent's command where it can be read and stopped.
+func TestJobsListNamesWorkOfConversationsBesideTheScreen(t *testing.T) {
+	a := fixture(t)
+	beside := &conversation{Session: session.New(a.Session.Model), label: "scout"}
+	a.background = map[string]*conversation{beside.Session.ID: beside}
+	ids := map[string]string{}
+	for _, owner := range []string{beside.Session.ID, session.ID()} {
+		record := runner.Record{ID: session.ID(), Session: owner, Shell: "/bin/sh", Command: "sleep 30", Agent: true}
+		if err := a.jobs.Start(t.Context(), record, time.Minute); err != nil {
+			t.Fatal(err)
+		}
+		ids[owner] = record.ID
+	}
+	a.runCommand("jobs")
+	if a.popup == nil || len(a.popup.Items) != 1 || a.popup.Items[0].Label != "scout · sleep 30" {
+		t.Fatalf("the jobs list did not name the neighbour's command alone: %+v", a.popup)
+	}
+	a.menuKey(key(a.Config.Keys["job_cancel"]))
+	var stopped runner.Record
+	pump(t, a, "the neighbour's command to stop", func() bool {
+		stopped, _ = a.history().Load(ids[beside.Session.ID])
+		return !stopped.Finished.IsZero()
+	})
+	if running := a.jobs.Snapshot(); stopped.StopCause != "user" || len(running) != 1 || !running[0].Record.Finished.IsZero() {
+		t.Fatalf("the list did not stop the neighbour's command alone: %+v %+v", stopped, running)
+	}
+}

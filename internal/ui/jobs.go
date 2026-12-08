@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 	"sort"
@@ -34,7 +35,7 @@ func (a *App) jobList() ([]runner.Record, error) {
 	return records, nil
 }
 
-// openJobs opens current-session jobs with status and output-sharing indicators.
+// openJobs opens the jobs of this conversation and of those working beside it, with status and output-sharing indicators.
 func (a *App) openJobs() tea.Cmd {
 	records, err := a.jobList()
 	if err != nil {
@@ -44,7 +45,10 @@ func (a *App) openJobs() tea.Cmd {
 
 	items := []item{}
 	for _, r := range records {
-		if r.Session != a.Session.ID {
+		label := r.Command
+		if beside := a.background[r.Session]; beside != nil {
+			label = cmp.Or(beside.label, beside.Session.Title) + " · " + label
+		} else if r.Session != a.Session.ID {
 			continue
 		}
 
@@ -57,7 +61,7 @@ func (a *App) openJobs() tea.Cmd {
 		if r.Background {
 			location = "background"
 		}
-		items = append(items, item{Label: r.Command, Value: r.ID, Detail: fmt.Sprintf("%s · %s · %s · %s", r.Status, location, policy, r.ID[:8])})
+		items = append(items, item{Label: label, Value: r.ID, Detail: fmt.Sprintf("%s · %s · %s · %s", r.Status, location, policy, r.ID[:8])})
 	}
 	a.popup = &menu{Kind: "jobs", Title: "session jobs", Hints: "enter output · " + a.Config.Keys["job_cancel"] + " cancel · r refresh", Items: items}
 	return nil
