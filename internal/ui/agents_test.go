@@ -111,6 +111,13 @@ func TestShippedAgentsForkBriefContinueAndList(t *testing.T) {
 				return err
 			}
 		}
+		// a workspace with many saved conversations: a scan looks at a few of them at a time, in the order the
+		// directory gives them, so the list reaches the agents only by reading every page.
+		for range 40 {
+			if err = a.Store.Save(session.New("test-model")); err != nil {
+				return err
+			}
+		}
 		loop(func() tea.Cmd { return a.runCommand("/agents") })
 		return settled(ctx, loop, func() bool {
 			if a.pluginDialog != nil {
