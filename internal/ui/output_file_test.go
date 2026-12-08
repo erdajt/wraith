@@ -27,10 +27,12 @@ func TestNoticesNameTheOutputFileOfSharedJobs(t *testing.T) {
 		if len(*seen) != 2 {
 			t.Fatalf("hidden=%t: expected a receipt and a completion, got %d calls", hidden, len(*seen))
 		}
-		for index, notice := range *seen {
-			if strings.Contains(notice, "output file: "+path) == hidden {
-				t.Fatalf("hidden=%t: notice %d names the output file wrongly: %s", hidden, index, notice)
-			}
+		// the receipt names the file; the completion holds the whole output, so it has no file to point at.
+		if strings.Contains((*seen)[0], "output file: "+path) == hidden || strings.Contains((*seen)[1], "output file") {
+			t.Fatalf("hidden=%t: a notice names the output file wrongly: %v", hidden, *seen)
+		}
+		if strings.Contains((*seen)[1], "output (1 line):\nkept") == hidden {
+			t.Fatalf("hidden=%t: the completion carries the wrong output: %s", hidden, (*seen)[1])
 		}
 	}
 }

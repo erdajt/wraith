@@ -525,7 +525,7 @@ func (a *App) pendingEvidence() (candidate session.Session, wake, notified bool)
 			// a model that already continued past the job gets the outcome and reads output only if it needs it.
 			// its turn has moved on, so the notification wakes the model whichever turn started the job.
 			background := receipted(candidate.Messages, id)
-			evidence := session.Evidence{ID: id, Kind: "finished", Command: a.Variables.Redact(r.Command), Tool: toolName(r), Directory: a.Variables.Redact(r.Directory), Status: r.Status, Stopped: r.StopCause, ExitCode: r.ExitCode, Hidden: r.OutputHidden || !r.ShareOutput, Error: a.Variables.Redact(r.Error), File: a.outputFile(r)}
+			evidence := a.finishedEvidence(r)
 			if !background || r.Delegated {
 				evidence = a.commandEvidence(r)
 			}

@@ -75,13 +75,15 @@ func TestCommandOutlivingTheWaitMovesToTheBackgroundOnce(t *testing.T) {
 		t.Fatalf("moving to the background stopped the command: %+v %v", r, err)
 	}
 
-	finished := runner.Record{ID: id, Session: a.Session.ID, Generation: a.generation, Agent: true, ShareOutput: true, Command: "sleep 30", Status: "completed", Output: "never inlined", Finished: time.Now()}
+	finished := runner.Record{ID: id, Session: a.Session.ID, Generation: a.generation, Agent: true, ShareOutput: true, Command: "sleep 30", Status: "completed", Output: strings.Repeat("early line\n", 15) + "last line\n", Finished: time.Now()}
 	a.pendingRuns[id] = finished
 	a.deliverRuns()
 	drain(t, a)
 
-	if len(*seen) != 2 || !strings.Contains((*seen)[1], "background command finished") || !strings.Contains((*seen)[1], "status: completed") || strings.Contains((*seen)[1], "never inlined") {
-		t.Fatalf("background completion was not one output-free notification: %v", *seen)
+	// the completion carries how the job ended: its last lines, and where the rest is.
+	if len(*seen) != 2 || !strings.Contains((*seen)[1], "background command finished") || !strings.Contains((*seen)[1], "status: completed") ||
+		!strings.Contains((*seen)[1], "output (lines 7-16 of 16):\nearly line\n") || !strings.Contains((*seen)[1], "last line\nlines 1-6 are not shown: task_output") || strings.Count((*seen)[1], "early line") != 9 {
+		t.Fatalf("background completion was not one notification with the end of the output: %v", *seen)
 	}
 }
 

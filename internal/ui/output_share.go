@@ -192,6 +192,40 @@ func (a *App) commandEvidence(r runner.Record) session.Evidence {
 	return evidence
 }
 
+// finishedEvidence reports the end of a job the model had moved on from, with the last lines of its output:
+// they say how it went, and the rest is read on demand.
+func (a *App) finishedEvidence(r runner.Record) session.Evidence {
+	evidence := session.Evidence{ID: r.ID, Kind: "finished", Command: a.Variables.Redact(r.Command), Tool: toolName(r), Directory: a.Variables.Redact(r.Directory), Status: r.Status, Stopped: r.StopCause, ExitCode: r.ExitCode, Hidden: r.OutputHidden || !r.ShareOutput, Error: a.Variables.Redact(r.Error), File: a.outputFile(r)}
+	if evidence.Hidden {
+		return evidence
+	}
+	end, err := runner.ReadOutput(r, runner.Query{Limit: 1}, a.Variables)
+	if err != nil {
+		return evidence
+	}
+	page, err := runner.ReadOutput(r, runner.Query{From: max(1, end.Stats.LastLine-9), Limit: 10}, a.Variables)
+	if err != nil {
+		return evidence
+	}
+	lines, budget, size := page.Lines, min(2048, a.Config.Execution.OutputContext, max(256, (a.contextLimit()-a.Config.Predict)/4)), 0
+	for _, line := range lines {
+		size += len(clean(line.Text)) + 1
+	}
+	for len(lines) > 1 && size > budget {
+		size -= len(clean(lines[0].Text)) + 1
+		lines = lines[1:]
+	}
+	var output strings.Builder
+	for _, line := range lines {
+		output.WriteString(line.Text + "\n")
+	}
+	evidence.Stats, evidence.Lines, evidence.Output = &page.Stats, end.Stats.LastLine, a.outputExcerpt(output.String())
+	if len(lines) > 0 && lines[0].Number > 1 {
+		evidence.GapFrom, evidence.GapTo = 1, lines[0].Number-1
+	}
+	return evidence
+}
+
 // toolName returns the model tool a job ran for, or nothing for a shell command.
 func toolName(r runner.Record) string {
 	name, _ := strings.CutPrefix(r.Source, "extension:")

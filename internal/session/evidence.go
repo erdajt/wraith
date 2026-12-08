@@ -78,7 +78,13 @@ func (e Evidence) Render(redact func(string) string) string {
 		if e.Hidden {
 			return text + "\noutput withheld by user; output tools are unavailable"
 		}
-		return text + e.file(redact) + "\noutput is not included; read it with task_output and this id only if you need it"
+		if e.Stats == nil {
+			return text + e.file(redact) + "\noutput is not included; read it with task_output and this id only if you need it"
+		}
+		if e.GapFrom == 0 {
+			return text + e.excerpt(redact)
+		}
+		return text + e.excerpt(redact) + e.file(redact)
 	}
 
 	if e.Page != nil && !e.Hidden {
