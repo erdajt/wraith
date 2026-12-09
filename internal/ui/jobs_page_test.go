@@ -70,3 +70,17 @@ func readerText(a *App) string {
 	}
 	return ""
 }
+
+// TestARunningCommandIsNamedByItsShortId says the eight characters a job is known by, not the key it has on disk.
+func TestARunningCommandIsNamedByItsShortId(t *testing.T) {
+	a := fixture(t)
+	a.approve(proposal{Command: "sleep 30", Continue: true})
+	id := a.proposal.launch.ID
+	a.runApproved()
+	drain(t, a)
+	if !strings.Contains(a.notice, "command running · "+id[:8]+" · ") || strings.Contains(a.notice, id) {
+		t.Fatalf("the notice names the job as %q", a.notice)
+	}
+	a.cancelJob(id)
+	finishJobs(t, a)
+}

@@ -142,6 +142,9 @@ func (a *App) launchApproved(p proposal) tea.Cmd {
 	return a.acceptJob(record, p.Continue)
 }
 
+// shortID is the part of an id a job is shown and spoken of by; the whole id stays its key on disk.
+func shortID(id string) string { return id[:min(len(id), 8)] }
+
 // acceptJob records a successful launch and schedules agent evidence without blocking input.
 func (a *App) acceptJob(record runner.Record, continueAgent bool) tea.Cmd {
 	a.agentStopped = false
@@ -154,12 +157,12 @@ func (a *App) acceptJob(record runner.Record, continueAgent bool) tea.Cmd {
 
 	if record.Background {
 		a.popup = nil
-		a.notice = "background job " + record.ID + " · /jobs shows live output"
+		a.notice = "background job " + shortID(record.ID) + " · /jobs shows live output"
 
 		if record.Agent && !record.Detached {
 			// the agent turn waits for this result; a receipt follows only if the job outlives the foreground wait.
 			a.awaited[record.ID] = time.Now()
-			a.notice = "command running · " + record.ID + " · /jobs shows live output"
+			a.notice = "command running · " + shortID(record.ID) + " · /jobs shows live output"
 		} else if record.Agent {
 			return a.receiptJob(record, "")
 		}
