@@ -53,10 +53,10 @@ func (s *SurfaceStore) applyRegion(m SurfaceMutation) (SurfaceDelta, error) {
 	} else {
 		region.ID, region.Owner, region.Revision, region.Order = current.ID, current.Owner, current.Revision, current.Order
 	}
-	if !slices.Contains([]string{"header", "footer", "sidebar", "body", "welcome", "prompt", "activity"}, region.Slot) {
-		return delta, errors.New("region slot must be header, footer, sidebar, body, welcome, prompt or activity")
+	if !slices.Contains([]string{"header", "footer", "status", "sidebar", "body", "welcome", "prompt", "activity"}, region.Slot) {
+		return delta, errors.New("region slot must be header, footer, status, sidebar, body, welcome, prompt or activity")
 	}
-	if region.Slot == "prompt" && len(region.Lines) > 4 || region.Slot == "activity" && len(region.Lines) > 6 || len(region.Lines) > 200 || (region.Slot == "header" || region.Slot == "footer") && len(region.Lines) > 1 {
+	if region.Slot == "prompt" && len(region.Lines) > 4 || region.Slot == "activity" && len(region.Lines) > 6 || len(region.Lines) > 200 || (region.Slot == "header" || region.Slot == "footer") && len(region.Lines) > 1 || region.Slot == "status" && len(region.Lines) > 2 {
 		return delta, errors.New("region exceeds its slot line limit")
 	}
 	if _, err := validateSurfaceLines(region.Lines, 256<<10); err != nil {

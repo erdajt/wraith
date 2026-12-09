@@ -133,7 +133,8 @@ wraith.regions.set(header, { lines = { "review workspace · ready" } })
 | slot | placement |
 | --- | --- |
 | `header` | first application row; one line |
-| `footer` | the last row of the screen; one line. the title moves up into the row above, or the row of keys stays there for a user who wants tips; command and search entry are typed in that row |
+| `footer` | the last row of the screen, in place of the title; one line. the row above stays the row of keys for a user who wants tips, and command and search entry are typed there. [the status](workspace.md#the-status) has the title and the id for an extension that draws them elsewhere |
+| `status` | the right of the two header rows, one or two lines, in place of what the header says of the workspace's state: the editing mode and the focus, the thinking level, the execution mode and the context. the name, the provider and the model stay |
 | `sidebar` | right edge of the conversation body; `width` from 1 to 120 |
 | `body` | passive overlay with positive `width` and `height`, optional `row` and `column` |
 | `welcome` | centered within empty native conversation views; optional `width` |

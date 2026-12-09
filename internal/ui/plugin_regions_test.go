@@ -25,8 +25,6 @@ func regionFixture(t *testing.T, a *App, owner string, region plugin.SurfaceRegi
 func TestSurfaceRegionsReplaceRestoreAndReserveLayout(t *testing.T) {
 	a := pluginFixture(t, "")
 	a.width, a.height = 90, 28
-	// without the row of keys, the title moves up into its row and the footer takes the last one.
-	a.Config.Tips = false
 	regionFixture(t, a, "core", plugin.SurfaceRegion{Slot: "header", Lines: []string{"base header"}})
 	regionFixture(t, a, "config", plugin.SurfaceRegion{Slot: "header", Lines: []string{"owned header"}})
 	regionFixture(t, a, "config", plugin.SurfaceRegion{Slot: "sidebar", Width: 24, Lines: []string{"scope", "local only"}})
@@ -34,7 +32,7 @@ func TestSurfaceRegionsReplaceRestoreAndReserveLayout(t *testing.T) {
 	regionFixture(t, a, "config", plugin.SurfaceRegion{Slot: "welcome", Width: 16, Lines: []string{"custom workspace"}})
 	regionFixture(t, a, "config", plugin.SurfaceRegion{Slot: "prompt", Lines: []string{"custom prompt"}})
 	rows := strings.Split(ansi.Strip(a.View()), "\n")
-	if !strings.HasPrefix(rows[0], "owned header") || !strings.Contains(rows[a.height-1], "owned footer") || !strings.Contains(rows[a.height-2], a.Session.ID[:8]) || !strings.Contains(strings.Join(rows, "\n"), "custom workspace") || !strings.Contains(rows[4+a.bodyHeight()], "custom prompt") {
+	if !strings.HasPrefix(rows[0], "owned header") || !strings.Contains(rows[a.height-1], "owned footer") || strings.Contains(strings.Join(rows, "\n"), a.Session.ID[:8]) || !strings.Contains(strings.Join(rows, "\n"), "custom workspace") || !strings.Contains(rows[4+a.bodyHeight()], "custom prompt") {
 		t.Fatal("replacement regions were not visible in their slots")
 	}
 	if a.mainWidth() != 90 || a.conversationWidth() != 65 || a.windowPlaces()[0].width != 65 || !strings.Contains(rows[3][65:], "scope") {
@@ -48,6 +46,42 @@ func TestSurfaceRegionsReplaceRestoreAndReserveLayout(t *testing.T) {
 	a.reconcileSurfaces()
 	if a.conversationWidth() != a.mainWidth() || !strings.HasPrefix(ansi.Strip(a.View()), "base header") {
 		t.Fatal("unload did not restore previous header and layout width")
+	}
+}
+
+// TestAStatusRegionTakesTheHeadersOwnStateAway puts an extension's two lines at the right of the header, in place
+// of the editing mode, the thinking level, the execution mode and the context, and gives them back when it goes.
+func TestAStatusRegionTakesTheHeadersOwnStateAway(t *testing.T) {
+	a := pluginFixture(t, "")
+	a.width, a.height = 90, 28
+	native := strings.Split(ansi.Strip(a.View()), "\n")
+	regionFixture(t, a, "config", plugin.SurfaceRegion{Slot: "status", Lines: []string{"first of two", "second"}})
+	rows := strings.Split(ansi.Strip(a.View()), "\n")
+	if !strings.HasSuffix(strings.TrimRight(rows[0], " "), "first of two") || !strings.HasSuffix(strings.TrimRight(rows[1], " "), "second") {
+		t.Fatalf("the two lines are not at the right of the header:\n%q\n%q", rows[0], rows[1])
+	}
+	if !strings.Contains(rows[0], "W R A I T H") || !strings.Contains(rows[1], a.Session.Model) {
+		t.Fatalf("the name or the model left the header:\n%q\n%q", rows[0], rows[1])
+	}
+	for _, gone := range []string{"INSERT", "think:", "mode:", "━"} {
+		if strings.Contains(rows[0]+rows[1], gone) {
+			t.Fatalf("the header still says %q:\n%q\n%q", gone, rows[0], rows[1])
+		}
+	}
+	if store := a.plugins.Surfaces(); store != nil {
+		id, err := store.Reserve("config", "region")
+		if err != nil {
+			t.Fatal(err)
+		}
+		three := plugin.SurfaceRegion{Slot: "status", Lines: []string{"one", "two", "three"}}
+		if err := a.applySurfaceMutation(a.plugins, plugin.SurfaceMutation{Operation: "region.create", ID: id, Owner: "config", Lease: store.OwnerLease("config"), Region: &three}); err == nil {
+			t.Fatal("a status region of three lines was taken")
+		}
+	}
+	a.plugins.Surfaces().RevokeOwner("config")
+	a.reconcileSurfaces()
+	if rows = strings.Split(ansi.Strip(a.View()), "\n"); rows[0] != native[0] || rows[1] != native[1] {
+		t.Fatalf("the header did not come back as wraith draws it:\n%q\n%q", rows[0], rows[1])
 	}
 }
 

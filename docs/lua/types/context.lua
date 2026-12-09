@@ -101,6 +101,7 @@
 ---@field agents_asking integer
 ---@field agent string the name of the agent on screen, or empty in the user's own conversation
 ---@field conversation string the id of the user's own conversation
+---@field session string the id of the conversation on screen
 
 ---@class Wraith.Context<T>
 ---@field argument string

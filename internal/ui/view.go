@@ -46,6 +46,18 @@ func (a *App) View() string {
 		}
 	}
 	right := ink(p.Second, mode) + ink(p.Muted, "  "+a.focus+"  ")
+	// an extension that says the workspace's state elsewhere takes the header's own away: the editing mode and
+	// the focus, the thinking level, the execution mode and the context. its one or two lines stand at the right.
+	taken, own := a.surfaceRegion("status")
+	stated := func(line int) string {
+		if line >= len(taken.Lines) || taken.Lines[line] == "" {
+			return ""
+		}
+		return ansi.Truncate(styledSurfaceLine(taken.Lines[line], line, taken.Spans, p), max(0, w/2-2), "…") + reset + "  "
+	}
+	if own {
+		right = stated(0)
+	}
 	rows[0] = base(p, logo+strings.Repeat(" ", max(1, w-ansi.StringWidth(logo)-ansi.StringWidth(right)))+right, w)
 	used := a.chatUsed()
 	ratio := float64(used) / float64(a.contextLimit())
@@ -61,6 +73,10 @@ func (a *App) View() string {
 		model += ink(p.Warn, "  mode:dangerous")
 	} else {
 		model += ink(p.Second, "  mode:"+a.Config.Execution.Mode)
+	}
+	if own {
+		usage = strings.TrimSuffix(stated(1), "  ")
+		model = ink(p.Muted, "  ") + ink(p.FG, ansi.Truncate(clean(a.Session.Model), max(15, w-ansi.StringWidth(usage)-6), "…"))
 	}
 	rows[1] = base(p, model+strings.Repeat(" ", max(1, w-ansi.StringWidth(model)-ansi.StringWidth(usage)-2))+usage, w)
 	rows[2] = base(p, ink(p.Border, strings.Repeat("─", w)), w)

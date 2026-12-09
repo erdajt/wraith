@@ -141,7 +141,7 @@ behind `wraith.capabilities.status`, every callback gets `ctx.status`: what a st
 | `tokens`, `context` | what the conversation on screen takes of its context, estimated, and the limit |
 | `agents` | the agents of your conversation, at most the 64 started last: `id`, `name`, `state` (`working`, `asks you`, `at rest`), `on_screen`, and for one that works `job`, `phase`, `busy`, `messages` |
 | `agents_working`, `agents_asking` | counts of the two |
-| `agent`, `conversation`, `title` | the name of the agent on screen or empty, the id of your own conversation, and the title of the one on screen |
+| `agent`, `conversation`, `session`, `title` | the name of the agent on screen or empty, the id of your own conversation, and the id and the title of the one on screen |
 | `commands_running`, `commands_waited` | commands that still run, and those of them a turn of the assistant waits for |
 | `width`, `tips` | the terminal's columns, and whether the user wants keys named on screen |
 | `palette`, `background` | the theme's colours as hex (`bg`, `fg`, `muted`, `accent`, `second`, `border`, `warn`, `variable`), for a display that mixes its own from them, and `theme` or `inherit`: whether the theme's background is drawn or the terminal's is kept. `bg` is the theme's either way |
