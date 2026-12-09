@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -50,18 +51,28 @@ type Response struct {
 	EvalCount    int             `json:"eval_count"`
 	EvalDuration int64           `json:"eval_duration"`
 }
-type Info struct {
-	ContextWindow int      `json:"context_window"`
-	Capabilities  []string `json:"capabilities"`
-	Thinking      struct {
-		Values  []any `json:"values"`
-		Default any   `json:"default"`
-	} `json:"thinking"`
+type Thinking struct {
+	Values  []any `json:"values"`
+	Default any   `json:"default"`
 }
 
+// Info is what a provider says of one model. ContextWindow is the context to run it with; ContextLimit is the
+// most the model takes when that is more, and Configured is a context the model's own file asks for.
+type Info struct {
+	ContextWindow int      `json:"context_window"`
+	ContextLimit  int      `json:"context_limit"`
+	Configured    int      `json:"-"`
+	Capabilities  []string `json:"capabilities"`
+	Thinking      Thinking `json:"thinking"`
+}
+
+// Model is one entry of a provider's list, with what the list itself says of it.
 type Model struct {
-	Name string `json:"name"`
-	Size int64  `json:"size"`
+	Name     string   `json:"name"`
+	Size     int64    `json:"size"`
+	Label    string   `json:"-"`
+	Context  int      `json:"-"`
+	Thinking Thinking `json:"-"`
 }
 
 // Models lists models installed on the configured server.
@@ -138,10 +149,16 @@ func (c *Client) Show(ctx context.Context, model string) (Info, error) {
 
 	var data struct {
 		Info
-		ModelInfo map[string]json.RawMessage `json:"model_info"`
+		Parameters string                     `json:"parameters"`
+		ModelInfo  map[string]json.RawMessage `json:"model_info"`
 	}
 	err = json.NewDecoder(io.LimitReader(resp.Body, 4<<20)).Decode(&data)
 	info = data.Info
+	for line := range strings.SplitSeq(data.Parameters, "\n") {
+		if fields := strings.Fields(line); len(fields) == 2 && fields[0] == "num_ctx" {
+			info.Configured, _ = strconv.Atoi(fields[1])
+		}
+	}
 
 	for key, raw := range data.ModelInfo {
 		if strings.HasSuffix(key, ".context_length") {
@@ -153,6 +170,7 @@ func (c *Client) Show(ctx context.Context, model string) (Info, error) {
 			}
 		}
 	}
+	info.ContextLimit = info.ContextWindow
 
 	return info, err
 }
