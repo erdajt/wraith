@@ -41,6 +41,8 @@ type Request struct {
 }
 type Response struct {
 	Calls []Call `json:"-"`
+	// Further holds the requests an answer made after its first, in the order it made them.
+	Further []string `json:"-"`
 	// Thinks marks a streamed piece that carries no text and says the model has begun to think.
 	Thinks  bool            `json:"-"`
 	Message session.Message `json:"message"`
@@ -253,8 +255,8 @@ func (c *Client) Chat(ctx context.Context, req Request, emit func(Response)) (Re
 			return result, errors.New(chunk.Error)
 		}
 		for _, call := range wire.Message.Calls {
-			if len(req.Tools) == 0 || len(calls) > 0 || len(call.Function.Name) > 128 || len(call.Function.Arguments) > 32768 {
-				return result, &ActionError{Problem: "native request is unavailable, duplicated or exceeds its size limit"}
+			if len(req.Tools) == 0 || len(calls) >= MaxCalls || len(call.Function.Name) > 128 || len(call.Function.Arguments) > 32768 {
+				return result, &ActionError{Problem: "native request is unavailable, one too many or exceeds its size limit"}
 			}
 			calls = append(calls, Call{Name: call.Function.Name, Arguments: call.Function.Arguments})
 		}

@@ -18,7 +18,10 @@ func TestNativeCallsRemainPrivateUntilSuccessfulCompletion(t *testing.T) {
 		t.Fatalf("native call lost: %+v, %v", result, err)
 	}
 
-	for _, body := range []string{call, call + call + `{"done":true,"done_reason":"stop"}`, call + `{"done":true,"done_reason":"length"}`, call + `{"error":"failed"}`} {
+	if several, err := fixture(call+call+`{"done":true,"done_reason":"stop"}`, 200).Chat(t.Context(), request, nil); err != nil || len(several.Calls) != 2 {
+		t.Fatalf("two calls of one answer: %+v, %v", several, err)
+	}
+	for _, body := range []string{call, strings.Repeat(call, MaxCalls+1) + `{"done":true,"done_reason":"stop"}`, call + `{"done":true,"done_reason":"length"}`, call + `{"error":"failed"}`} {
 		result, err := fixture(body, 200).Chat(t.Context(), request, nil)
 		if err == nil || len(result.Calls) > 0 {
 			t.Fatal("failed stream retained actionable calls")

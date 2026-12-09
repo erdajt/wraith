@@ -156,7 +156,7 @@ func (a *API) Responses(ctx context.Context, req ollama.Request, emit func(ollam
 			_ = json.Unmarshal(tool.Function.Parameters, &schema)
 			space.Tools = append(space.Tools, responses.NamespaceToolToolUnionParam{OfFunction: &responses.NamespaceToolToolFunctionParam{Name: tool.Function.Name, Description: param.NewOpt(tool.Function.Description), Parameters: schema}})
 		}
-		params.Tools, params.ParallelToolCalls = []responses.ToolUnionParam{{OfNamespace: &space}}, param.NewOpt(false)
+		params.Tools = []responses.ToolUnionParam{{OfNamespace: &space}}
 	}
 	if effort, named := req.Think.(string); named {
 		// the summary is asked for: without it the model reasons and shows nothing.
@@ -180,8 +180,7 @@ func (a *API) Responses(ctx context.Context, req ollama.Request, emit func(ollam
 	stream := service.NewStreaming(ctx, params)
 	defer stream.Close()
 
-	var call ollama.Call
-	called := false
+	var calls []ollama.Call
 	take := func(event responses.ResponseStreamEventUnion) error {
 		if result.Done {
 			return errors.New("provider stream continued after completion")
@@ -201,17 +200,17 @@ func (a *API) Responses(ctx context.Context, req ollama.Request, emit func(ollam
 			if event.Item.Type != "function_call" {
 				break
 			}
-			if len(req.Tools) == 0 || called {
-				return &ollama.ActionError{Problem: "native request is unavailable, duplicated or out of order"}
+			if len(req.Tools) == 0 || len(calls) >= ollama.MaxCalls {
+				return &ollama.ActionError{Problem: "native request is unavailable or one too many"}
 			}
 			arguments := event.Item.Arguments.OfString
 			if event.Item.CallID == "" || len(event.Item.CallID) > 256 || len(event.Item.Name) > 128 || len(arguments) > 32768 {
 				return &ollama.ActionError{Problem: "native request exceeds its size limit"}
 			}
-			called, call = true, ollama.Call{Name: event.Item.Name, Arguments: json.RawMessage(arguments)}
+			calls = append(calls, ollama.Call{Name: event.Item.Name, Arguments: json.RawMessage(arguments)})
 		case "response.completed", "response.incomplete":
 			result.Done, result.Reason = true, "stop"
-			if called {
+			if len(calls) > 0 {
 				result.Reason = "tool_calls"
 			}
 			if event.Type == "response.incomplete" {
@@ -247,11 +246,11 @@ func (a *API) Responses(ctx context.Context, req ollama.Request, emit func(ollam
 	if err == nil && !result.Done {
 		err = errors.New("provider stream ended before completion")
 	}
-	if err == nil && called {
+	if err == nil && len(calls) > 0 {
 		if result.Reason != "tool_calls" {
 			err = &ollama.ActionError{Problem: "native request ended without a successful tool completion"}
 		} else {
-			result.Calls = []ollama.Call{call}
+			result.Calls = calls
 		}
 	}
 	return result, err

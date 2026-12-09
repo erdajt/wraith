@@ -8,6 +8,7 @@ import (
 	"unicode/utf8"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/erdajt/wraith/internal/ollama"
 	"github.com/erdajt/wraith/internal/runner"
 	"github.com/erdajt/wraith/internal/session"
 )
@@ -100,7 +101,11 @@ func (a *App) continueEvidence() tea.Cmd {
 		if prompts {
 			// a prompt from the user gives the turn fresh budgets, as a submitted one does.
 			a.queued, a.agentSteps, a.agentReads = nil, 0, 0
+			a.dropFurther("the user sent a new prompt first")
 		}
+	}
+	if cmd, taken := a.takeFurther(); taken {
+		return cmd
 	}
 
 	popup := a.popup
@@ -237,4 +242,32 @@ func toolName(r runner.Record) string {
 		return ""
 	}
 	return name
+}
+
+// takeFurther takes up the next request of an answer that made several: it becomes an answer of its own,
+// as if the assistant had asked for it now, and no model call is spent between the two.
+func (a *App) takeFurther() (tea.Cmd, bool) {
+	if len(a.further) == 0 || a.agentStopped {
+		return nil, false
+	}
+	message := session.Message{Role: "assistant", Content: a.further[0]}
+	candidate := a.Session.Clone()
+	candidate.Messages = append(candidate.Messages, message)
+	if err := a.Store.Save(candidate); err != nil {
+		a.notice = "conversation save failed: " + err.Error()
+		return nil, false
+	}
+	a.Session, a.further = candidate, a.further[1:]
+	// the model is owed nothing yet: its own next request comes before its next answer.
+	a.receiptSession, a.receiptGeneration = "", ""
+	return a.act(streamMsg{Chunk: ollama.Response{Message: message}}), true
+}
+
+// dropFurther forgets the requests of an answer that were not taken up yet and says so in the conversation.
+func (a *App) dropFurther(why string) {
+	dropped := len(a.further)
+	if a.further = nil; dropped == 0 {
+		return
+	}
+	a.unanswered(fmt.Sprintf("%d more of the requests in that answer did not start: %s.", dropped, why), a.notice)
 }

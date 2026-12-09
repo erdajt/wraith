@@ -113,7 +113,7 @@ func (a *App) submit() tea.Cmd {
 	a.Session, a.queued = probe, nil
 	a.rememberInput(text)
 	a.Prompt = vim.New()
-	a.agentReads, a.pendingTool = 0, nil
+	a.agentReads, a.pendingTool, a.further = 0, nil, nil
 	a.agentSteps = 0
 	a.generation, a.agentStopped = session.ID(), false
 	// a new prompt supersedes whatever the assistant was waiting to ask.
@@ -388,6 +388,10 @@ func (a *App) receive(m streamMsg) tea.Cmd {
 	changed := a.applyDeferred(false)
 	if m.Err != nil {
 		return changed
+	}
+	a.further = nil
+	for _, block := range m.Chunk.Further {
+		a.further = append(a.further, contextual.RedactActions(block, a.Variables.Redact, a.Session.RunIDs()))
 	}
 	acted := a.act(m)
 	if !a.busy && a.pendingTool == nil && a.proposal == nil && a.call == nil && a.held == nil {

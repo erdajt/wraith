@@ -104,6 +104,14 @@ func (a *App) stopAgent(cause string) {
 	a.streamStopped = true
 	a.modelWait = ""
 	a.pendingTool = nil
+	switch cause {
+	case "decline":
+		a.dropFurther("the user declined the one before them")
+	case "user":
+		a.dropFurther("the user stopped the turn")
+	default:
+		a.dropFurther("the turn was stopped")
+	}
 	a.agentStopped = true
 	a.pendingAgent = false
 	if a.jobs != nil {
@@ -139,6 +147,7 @@ func (a *App) unanswered(reason, status string) {
 // overBudget ends a turn that has used its steps and says so in the conversation.
 func (a *App) overBudget(what string) {
 	a.agentStopped = true
+	a.dropFurther("this turn has used its steps")
 	a.unanswered(fmt.Sprintf("the %s was not offered to the user and did not run: this turn has used its %d steps. the turn has ended and continues when the user sends a prompt.", what, a.Config.Execution.MaxSteps), "step limit reached · send a prompt or /retry to continue")
 }
 

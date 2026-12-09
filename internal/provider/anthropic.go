@@ -122,9 +122,6 @@ func (a *API) Anthropic(ctx context.Context, req ollama.Request, emit func(ollam
 		}
 		params.Tools = append(params.Tools, anthropic.ToolUnionParam{OfTool: &anthropic.ToolParam{Name: tool.Function.Name, Description: anthropic.String(tool.Function.Description), InputSchema: input}})
 	}
-	if len(params.Tools) > 0 {
-		params.ToolChoice = anthropic.ToolChoiceUnionParam{OfAuto: &anthropic.ToolChoiceAutoParam{DisableParallelToolUse: anthropic.Bool(true)}}
-	}
 	if req.Think == false {
 		params.Thinking = anthropic.ThinkingConfigParamUnion{OfDisabled: &anthropic.ThinkingConfigDisabledParam{}}
 	} else if req.Think != nil {
@@ -154,9 +151,10 @@ func (a *API) Anthropic(ctx context.Context, req ollama.Request, emit func(ollam
 	defer stream.Close()
 	result := ollama.Response{Message: session.Message{Role: "assistant"}}
 
-	var call ollama.Call
+	// calls come one block after another: the last one is open until its block stops.
+	var calls []ollama.Call
 	callIndex := -1
-	callClosed := false
+	callClosed := true
 	take := func(event anthropic.MessageStreamEventUnion) error {
 		if result.Done {
 			return errors.New("anthropic stream continued after completion")
@@ -172,13 +170,13 @@ func (a *API) Anthropic(ctx context.Context, req ollama.Request, emit func(ollam
 			result.PromptCount = int(event.Message.Usage.InputTokens)
 		case "content_block_start":
 			if event.ContentBlock.Type == "tool_use" {
-				if len(req.Tools) == 0 || callIndex >= 0 || event.Index < 0 || event.ContentBlock.ID == "" || len(event.ContentBlock.ID) > 256 || len(event.ContentBlock.Name) > 128 || result.Reason != "" {
-					return &ollama.ActionError{Problem: "native request is unavailable, duplicated or out of order"}
+				if len(req.Tools) == 0 || !callClosed || len(calls) >= ollama.MaxCalls || int(event.Index) <= callIndex || event.ContentBlock.ID == "" || len(event.ContentBlock.ID) > 256 || len(event.ContentBlock.Name) > 128 || result.Reason != "" {
+					return &ollama.ActionError{Problem: "native request is unavailable, one too many or out of order"}
 				}
 				if strings.TrimSpace(event.ContentBlock.JSON.Input.Raw()) != "{}" {
 					return &ollama.ActionError{Problem: "native request must stream arguments after its empty input object"}
 				}
-				callIndex, call.Name = int(event.Index), event.ContentBlock.Name
+				callIndex, callClosed, calls = int(event.Index), false, append(calls, ollama.Call{Name: event.ContentBlock.Name})
 			}
 			text, thinking = event.ContentBlock.Text, event.ContentBlock.Thinking
 		case "content_block_delta":
@@ -186,6 +184,7 @@ func (a *API) Anthropic(ctx context.Context, req ollama.Request, emit func(ollam
 				if callIndex < 0 || int(event.Index) != callIndex || callClosed || result.Reason != "" {
 					return &ollama.ActionError{Problem: "native arguments arrived outside their tool block"}
 				}
+				call := &calls[len(calls)-1]
 				call.Arguments = append(call.Arguments, event.Delta.PartialJSON...)
 				if len(call.Arguments) > 32768 {
 					return &ollama.ActionError{Problem: "native arguments exceed 32 kib"}
@@ -235,11 +234,11 @@ func (a *API) Anthropic(ctx context.Context, req ollama.Request, emit func(ollam
 	if err == nil && !result.Done {
 		err = errors.New("anthropic stream ended before completion")
 	}
-	if err == nil && callIndex >= 0 {
+	if err == nil && len(calls) > 0 {
 		if result.Reason != "tool_use" || !callClosed {
 			err = &ollama.ActionError{Problem: "native request ended without a successful tool completion"}
 		} else {
-			result.Calls = []ollama.Call{call}
+			result.Calls = calls
 		}
 	}
 	return result, err

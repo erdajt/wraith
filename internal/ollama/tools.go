@@ -13,6 +13,9 @@ type Function struct {
 	Parameters  json.RawMessage `json:"parameters"`
 }
 
+// MaxCalls bounds the requests one answer may make.
+const MaxCalls = 8
+
 type Call struct {
 	Name      string
 	Arguments json.RawMessage

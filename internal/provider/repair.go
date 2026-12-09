@@ -86,32 +86,10 @@ func (c *Client) ChatWithRepair(ctx context.Context, request ollama.Request, emi
 				// what was streamed showed the other fence; the answer that is kept shows the right one.
 				result.Message.Content, sent = one, len(one)
 			}
-			_, rejected = c.Variables.Validate(result.Message.Content, true)
-			if rejected == nil {
-				command, decodeErr := contextual.RequestedCommand(result.Message.Content)
-				rejected = decodeErr
-				tool, toolErr := contextual.RequestedTool(result.Message.Content)
-				if rejected == nil {
-					rejected = toolErr
-				}
-				if command != nil && tool != nil {
-					rejected = errors.New("request one command or tool per response")
-				}
-				if rejected == nil && command == nil && tool == nil && request.ExecutionMode == "agent" && request.CompactionTask == "" && request.Format == nil {
-					rejected = contextual.UnclearCommandIntent(result.Message.Content)
-				}
-				if tool != nil && rejected == nil {
-					rejected = contextual.ValidateTool(tool, request.ExecutionMode, c.extensionCatalog(request))
-					if rejected == nil {
-						rejected = c.validateExtensionArguments(tool.Name, tool.Arguments, request)
-					}
-				}
-				if command != nil && rejected == nil {
-					_, rejected = c.Variables.Validate(command.Command+"\n"+command.Reason, true)
-					if rejected == nil {
-						rejected = c.Variables.CheckCommand(command.Command)
-					}
-				}
+			rejected = c.checkRequests(result.Message.Content, request, false)
+			// a request the answer made after its first is held to the same rules before any of them is taken up.
+			for i := 0; i < len(result.Further) && rejected == nil; i++ {
+				rejected = c.checkRequests(result.Further[i], request, true)
 			}
 		}
 
@@ -132,6 +110,9 @@ func (c *Client) ChatWithRepair(ctx context.Context, request ollama.Request, emi
 		}
 
 		result.Message.Content = contextual.RedactActions(result.Message.Content, c.Variables.Redact, ids)
+		for i := range result.Further {
+			result.Further[i] = contextual.RedactActions(result.Further[i], c.Variables.Redact, ids)
+		}
 		result.Message.Thinking = c.Variables.Redact(result.Message.Thinking)
 		last = result
 		if rejected == nil {
@@ -179,4 +160,37 @@ func (c *Client) ChatWithRepair(ctx context.Context, request ollama.Request, emi
 	}
 
 	return last, errors.New("response repair stopped")
+}
+
+// checkRequests holds what an answer asks for to the rules of its references, its request and its tool.
+// further is a request beyond the answer's first: a block of its own that has to be one request.
+func (c *Client) checkRequests(content string, request ollama.Request, further bool) error {
+	if _, err := c.Variables.Validate(content, true); err != nil {
+		return err
+	}
+	command, err := contextual.RequestedCommand(content)
+	if err != nil {
+		return err
+	}
+	tool, err := contextual.RequestedTool(content)
+	if err != nil {
+		return err
+	}
+	switch {
+	case command != nil && tool != nil, further && command == nil && tool == nil:
+		return errors.New("request one command or tool per response")
+	case command == nil && tool == nil && request.ExecutionMode == "agent" && request.CompactionTask == "" && request.Format == nil:
+		return contextual.UnclearCommandIntent(content)
+	case tool != nil:
+		if err := contextual.ValidateTool(tool, request.ExecutionMode, c.extensionCatalog(request)); err != nil {
+			return err
+		}
+		return c.validateExtensionArguments(tool.Name, tool.Arguments, request)
+	case command != nil:
+		if _, err := c.Variables.Validate(command.Command+"\n"+command.Reason, true); err != nil {
+			return err
+		}
+		return c.Variables.CheckCommand(command.Command)
+	}
+	return nil
 }

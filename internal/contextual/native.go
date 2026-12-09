@@ -18,7 +18,11 @@ func NativePolicy(mode string, replayed bool) string {
 	if replayed {
 		stored = storedAsCalls
 	}
-	policy := `call request_command with the exact command and its reason; say first what it does. ` + runs + ` One call per answer, and never the same request as JSON or a block in prose. ` + asking + ` To show a command without running it, use an ordinary sh fence and no call.
+	several := "One call per answer."
+	if mode == "agent" {
+		several = "Several calls in one answer are asked and run one after another, in your order; if one is declined, those after it are dropped and you are told."
+	}
+	policy := `call request_command with the exact command and its reason; say first what it does. ` + runs + ` ` + several + ` Never write the same request as JSON or a block in prose. ` + asking + ` To show a command without running it, use an ordinary sh fence and no call.
 ` + stored
 	if mode == "agent" {
 		return "Execution mode: agent.\n" + acting + "To run a shell command, " + policy + "\n" + waited + "For long work set background to true: " + background + "\n" + closing

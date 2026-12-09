@@ -45,7 +45,10 @@ type conversation struct {
 	agentSteps, agentReads int
 
 	// what the assistant asked for and has not been answered yet.
-	pendingTool  *contextual.ToolRequest
+	pendingTool *contextual.ToolRequest
+	// further holds the requests the last answer made after its first; each is taken up once the one before
+	// it has its result.
+	further      []string
 	call         *toolCall
 	proposal     *proposal
 	policySerial uint64

@@ -59,7 +59,7 @@ func (a *App) forkPrompt() tea.Cmd {
 	a.selected = max(0, index-1)
 	a.chatCursor = -1
 	a.visualMode = ""
-	a.agentSteps, a.agentReads, a.pendingTool = 0, 0, nil
+	a.agentSteps, a.agentReads, a.pendingTool, a.further = 0, 0, nil, nil
 	a.generation, a.agentStopped = "", true
 	a.dropHeld()
 	a.proposal = nil

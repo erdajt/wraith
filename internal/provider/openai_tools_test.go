@@ -25,7 +25,7 @@ func TestOpenAINativeArgumentsStreamIntoOneApprovalRequest(t *testing.T) {
 		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 			t.Fatal(err)
 		}
-		if len(body["tools"]) == 0 || string(body["parallel_tool_calls"]) != "false" {
+		if len(body["tools"]) == 0 || body["parallel_tool_calls"] != nil {
 			t.Fatal("missing serialized tool contract")
 		}
 		return response("data: " + `{"choices":[{"index":0,"delta":{"content":"checking\n","tool_calls":[{"index":0,"id":"call_one","type":"function","function":{"name":"request_command","arguments":"{\"command\":\"printf "}}]}}]}` + "\n\n" +
@@ -90,5 +90,43 @@ func TestOpenAINativeFailuresNeverReturnCalls(t *testing.T) {
 		if err == nil || len(result.Calls) > 0 {
 			t.Fatal("failed stream returned a call")
 		}
+	}
+}
+
+// TestSeveralNativeCallsOfOneAnswerComeInTheirOrder makes the first call the answer's request and keeps the
+// others, each a request of its own, for after it. outside agent mode one answer still makes one request.
+func TestSeveralNativeCallsOfOneAnswerComeInTheirOrder(t *testing.T) {
+	t.Parallel()
+	c := config.Default()
+	c.Provider = "openai"
+	profile := c.Providers[c.Provider]
+	profile.ActionProtocol, profile.APIKey = "native", "key"
+	c.Providers[c.Provider] = profile
+	client := New(c)
+	client.HTTP.Transport = transport(func(r *http.Request) (*http.Response, error) {
+		var stream strings.Builder
+		for _, event := range []string{
+			`{"choices":[{"index":0,"delta":{"content":"two checks\n","tool_calls":[{"index":0,"id":"call_one","type":"function","function":{"name":"request_command","arguments":"{\"command\":\"printf one\","}}]}}]}`,
+			`{"choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"\"reason\":\"first\"}"}}]}}]}`,
+			`{"choices":[{"index":0,"delta":{"tool_calls":[{"index":1,"id":"call_two","type":"function","function":{"name":"request_command","arguments":"{\"command\":\"printf two\",\"reason\":\"second\"}"}}]}}]}`,
+			`{"choices":[{"index":0,"delta":{},"finish_reason":"tool_calls"}]}`,
+			`[DONE]`,
+		} {
+			stream.WriteString("data: " + event + "\n\n")
+		}
+		return response(stream.String()), nil
+	})
+	request := ollama.Request{ExecutionMode: "agent", Options: ollama.Options{Predict: 256, Context: 100000}, Messages: []session.Message{{Role: "user", Content: "check both"}}}
+	result, err := client.ChatWithRepair(t.Context(), request, nil)
+	first, firstErr := contextual.RequestedCommand(result.Message.Content)
+	if err != nil || firstErr != nil || first == nil || first.Command != "printf one" || len(result.Further) != 1 || !strings.HasPrefix(result.Message.Content, "two checks") {
+		t.Fatalf("the first call: %+v %v %v further=%v", first, err, firstErr, result.Further)
+	}
+	if second, err := contextual.RequestedCommand(result.Further[0]); err != nil || second == nil || second.Command != "printf two" {
+		t.Fatalf("the second call: %+v %v", second, err)
+	}
+	request.ExecutionMode = "blocks"
+	if _, err := client.Chat(t.Context(), request, nil); err == nil || !strings.Contains(err.Error(), "exactly one native action") {
+		t.Fatalf("several calls outside agent mode: %v", err)
 	}
 }

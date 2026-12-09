@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -34,7 +35,7 @@ func (a *API) OpenAI(ctx context.Context, req ollama.Request, emit func(ollama.R
 	}
 	body[tokens] = req.Options.Predict
 	if len(req.Tools) > 0 {
-		body["tools"], body["parallel_tool_calls"] = req.Tools, false
+		body["tools"] = req.Tools
 	}
 
 	if req.Format != nil {
@@ -76,9 +77,8 @@ func (a *API) OpenAI(ctx context.Context, req ollama.Request, emit func(ollama.R
 	defer response.Body.Close()
 
 	var content, thinking strings.Builder
-	var call ollama.Call
-	callID := ""
-	called := false
+	var calls []ollama.Call
+	var callIDs []string
 	ended := false
 	err = readSSE(response.Body, func(_ string, data []byte) error {
 		if ended {
@@ -133,19 +133,23 @@ func (a *API) OpenAI(ctx context.Context, req ollama.Request, emit func(ollama.R
 				return &ollama.ActionError{Problem: "provider choice continued after its finish reason"}
 			}
 			for _, delta := range choice.Delta.Tools {
-				if len(req.Tools) == 0 || choice.Index != 0 || delta.Index != 0 || result.Reason != "" || result.Done || delta.Type != "" && delta.Type != "function" {
-					return &ollama.ActionError{Problem: "native request is unavailable, duplicated or out of order"}
+				// calls arrive in order: a piece belongs to the last call or opens the next one.
+				if len(req.Tools) == 0 || choice.Index != 0 || delta.Index < len(calls)-1 || delta.Index > len(calls) || delta.Index >= ollama.MaxCalls || result.Reason != "" || result.Done || delta.Type != "" && delta.Type != "function" {
+					return &ollama.ActionError{Problem: "native request is unavailable, one too many or out of order"}
 				}
+				if delta.Index == len(calls) {
+					calls, callIDs = append(calls, ollama.Call{}), append(callIDs, "")
+				}
+				call, callID := &calls[delta.Index], &callIDs[delta.Index]
 				if delta.ID != "" {
-					if callID != "" && callID != delta.ID {
+					if *callID != "" && *callID != delta.ID {
 						return &ollama.ActionError{Problem: "native request changed its call id"}
 					}
-					callID = delta.ID
+					*callID = delta.ID
 				}
-				called = true
 				call.Name += delta.Function.Name
 				call.Arguments = append(call.Arguments, delta.Function.Arguments...)
-				if len(call.Name) > 128 || len(call.Arguments) > 32768 || len(callID) > 256 {
+				if len(call.Name) > 128 || len(call.Arguments) > 32768 || len(*callID) > 256 {
 					return &ollama.ActionError{Problem: "native request exceeds its size limit"}
 				}
 			}
@@ -171,11 +175,11 @@ func (a *API) OpenAI(ctx context.Context, req ollama.Request, emit func(ollama.R
 	if err == nil && !result.Done {
 		err = errors.New("provider stream ended before completion")
 	}
-	if err == nil && called {
-		if result.Reason != "tool_calls" || callID == "" {
+	if err == nil && len(calls) > 0 {
+		if result.Reason != "tool_calls" || slices.Contains(callIDs, "") {
 			err = &ollama.ActionError{Problem: "native request ended without a successful tool completion"}
 		} else {
-			result.Calls = []ollama.Call{call}
+			result.Calls = calls
 		}
 	}
 	return result, err

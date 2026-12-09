@@ -29,7 +29,7 @@ func TestAnthropicNativeCallUsesCanonicalContinuationWithoutThinkingEnvelope(t *
 		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 			t.Fatal(err)
 		}
-		if !strings.Contains(string(body["tools"]), "input_schema") || !strings.Contains(string(body["tool_choice"]), "disable_parallel_tool_use") {
+		if !strings.Contains(string(body["tools"]), "input_schema") || strings.Contains(string(body["tool_choice"]), "disable_parallel_tool_use") {
 			t.Fatal("native schema missing")
 		}
 		if calls == 2 {
