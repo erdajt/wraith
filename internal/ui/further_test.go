@@ -30,7 +30,15 @@ func TestSeveralRequestsOfOneAnswerRunInTheirOrderBeforeTheModelIsAskedAgain(t *
 	deadline := time.After(5 * time.Second)
 	polling := time.NewTicker(5 * time.Millisecond)
 	defer polling.Stop()
-	for len(*seen) == 0 || a.busy {
+	ran := func() (n int) {
+		for _, m := range a.Session.Messages {
+			if m.Evidence != nil {
+				n++
+			}
+		}
+		return n
+	}
+	for ran() < 3 || a.busy {
 		select {
 		case now := <-polling.C:
 			a.Update(tick(now))
