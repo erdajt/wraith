@@ -22,6 +22,8 @@ func (a *App) approvalFrame() []string {
 	heading := "◆ APPROVAL REQUIRED"
 	if a.label != "" {
 		heading += " · " + clean(a.label)
+	} else if a.conversation == a.home {
+		heading += " · your conversation"
 	}
 	content := []string{
 		bold(p.Warn, ansi.Truncate(heading, inner, "…")),

@@ -111,6 +111,7 @@ space opens hints in normal mode. press the sequence shown in the menu, or `/` t
 
 | sequence | command |
 | --- | --- |
+| space `a` | agents |
 | space `b` | blocks |
 | space `e` | edit |
 | space `h` | help |

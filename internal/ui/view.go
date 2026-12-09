@@ -31,6 +31,10 @@ func (a *App) View() string {
 		state = "demo"
 	}
 	logo := bold(p.Accent, "  ◈ W R A I T H") + ink(p.Muted, "  /  "+state)
+	if place := a.place(); place != "" {
+		// an agent's conversation is never mistaken for the user's own.
+		logo += ink(p.Muted, "  /  ") + bold(p.Second, ansi.Truncate(clean(place), max(12, w-60), "…"))
+	}
 	mode := a.Prompt.Status()
 	if a.focus == "chat" {
 		mode = "NORMAL " + a.chatCount
@@ -70,7 +74,9 @@ func (a *App) View() string {
 		}
 	}
 	label := " prompt "
-	if a.focus == "chat" {
+	if a.home != nil {
+		label = " to " + ansi.Truncate(clean(a.named(a.shown)), 40, "…") + " · " + keyHints(a.Config.Keys["agent_previous"]+" "+a.Config.Keys["agent_next"]+" switch", p) + " "
+	} else if a.focus == "chat" {
 		label = " prompt · " + keyHints(a.Config.Keys["focus"]+" focus", p) + " "
 	}
 	rows[inputY] = base(p, ink(p.Border, "╭─"+label+strings.Repeat("─", max(0, mainW-ansi.StringWidth(label)-3))+"╮"), mainW) + base(p, "", w-mainW)

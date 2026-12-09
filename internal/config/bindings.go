@@ -8,7 +8,7 @@ import (
 
 // DefaultBindings returns the default leader sequences and their actions.
 func DefaultBindings() map[string]string {
-	return map[string]string{"j": "jobs", "v": "thinking", "b": "blocks", "m": "model", "s": "settings", "e": "edit", "h": "help", "c e": "edit-response", "c c": "compact", "c n": "clear", "c s": "resume", "c a": "archives", "i": "instructions", "p": "pins", "t": "think", "r": "history"}
+	return map[string]string{"j": "jobs", "a": "agents", "v": "thinking", "b": "blocks", "m": "model", "s": "settings", "e": "edit", "h": "help", "c e": "edit-response", "c c": "compact", "c n": "clear", "c s": "resume", "c a": "archives", "i": "instructions", "p": "pins", "t": "think", "r": "history"}
 }
 
 // retiredCommands maps removed duplicate names to the command that kept the behaviour.

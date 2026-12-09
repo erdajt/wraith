@@ -57,7 +57,7 @@ func (a *App) startConversation(spec conversationSpec, report func(conversationR
 	switch {
 	case a.demo:
 		return nil, nil, errors.New("demo mode does not send prompts")
-	case !a.onScreen() || a.Session.Parent != "":
+	case a.conversation != a.root() && !a.onScreen() || a.root().Session.Parent != "":
 		return nil, nil, errors.New("a conversation another one started cannot start one")
 	case a.loading:
 		return nil, nil, errors.New("the model is still loading")
@@ -69,7 +69,7 @@ func (a *App) startConversation(spec conversationSpec, report func(conversationR
 		return nil, nil, fmt.Errorf("%d conversations are already running beside this one", maxBackground)
 	}
 
-	parent := a.shown
+	parent := a.root()
 	s := session.New(parent.Session.Model)
 	if spec.Resume != "" {
 		saved, err := a.Store.LoadDirectory(spec.Resume, a.Directory)
@@ -354,7 +354,7 @@ func distinct(name string, siblings []session.Agent) string {
 // works under, or by the first characters of either id. it returns the conversation's id.
 func (a *App) agentNamed(name string) (string, error) {
 	name = strings.TrimSpace(name)
-	agents := a.shown.Session.Agents
+	agents := a.root().Session.Agents
 	for _, agent := range agents {
 		if strings.EqualFold(agent.Name, name) || agent.ID == name {
 			return agent.ID, nil
@@ -369,7 +369,7 @@ func (a *App) agentNamed(name string) (string, error) {
 	}
 	for id, c := range a.background {
 		// a working conversation also answers to its job's id, which is what a receipt names.
-		if c.Session.Parent == a.shown.Session.ID && !c.ended && (c.job == name || prefix && strings.HasPrefix(c.job, name)) {
+		if c.Session.Parent == a.root().Session.ID && !c.ended && (c.job == name || prefix && strings.HasPrefix(c.job, name)) {
 			matches[id] = true
 		}
 	}

@@ -132,7 +132,11 @@ type App struct {
 	keymaps           *keymap.Registry
 	*conversationView
 	*conversation
-	shown                  *conversation
+	shown *conversation
+	// jobsRead is when an open list of jobs was last read from what runs.
+	jobsRead time.Time
+	// home is the user's own conversation while one of its agents is on screen in its place.
+	home                   *conversation
 	lent                   *conversation
 	background             map[string]*conversation
 	windows                map[uint64]*conversationView

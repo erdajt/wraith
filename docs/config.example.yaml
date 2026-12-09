@@ -176,6 +176,8 @@ compact:
     budget: 1536
 keys:
     job_background: ctrl+b
+    agent_next: alt+l
+    agent_previous: alt+h
     job_cancel: ctrl+x
     env_new: n
     env_edit: e

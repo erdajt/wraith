@@ -95,11 +95,7 @@ type question struct {
 
 // conversations lists the conversation on screen first, then those running in the background.
 func (a *App) conversations() []*conversation {
-	all := []*conversation{a.shown}
-	for _, c := range a.background {
-		all = append(all, c)
-	}
-	return all
+	return append([]*conversation{a.shown}, a.beside()...)
 }
 
 // conversationOf finds the live conversation of a session, if it has one.

@@ -335,18 +335,6 @@ func TestConversationBesideAnotherSharesItsPrivateValues(t *testing.T) {
 	}
 }
 
-// TestRunningConversationCannotAlsoBeResumed keeps one session from getting two conversations.
-func TestRunningConversationCannotAlsoBeResumed(t *testing.T) {
-	a := fixture(t)
-	replies(a, func(string) string { return "ok" })
-	c := begin(t, a, conversationSpec{Prompt: "go"})
-	mine := a.Session.ID
-	a.resume(c.Session.ID)
-	if a.Session.ID != mine || !strings.Contains(a.notice, "running beside") {
-		t.Fatalf("a running conversation was opened a second time: %q", a.notice)
-	}
-}
-
 // TestBackgroundConversationHasItsOwnClient shows request hooks its session and follows a runtime change.
 func TestBackgroundConversationHasItsOwnClient(t *testing.T) {
 	a := pluginFixture(t, `

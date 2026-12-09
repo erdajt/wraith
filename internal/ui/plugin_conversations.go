@@ -28,14 +28,14 @@ func (a *App) runConversation(runtime *plugin.Runtime, invocation string, reques
 	if index < 0 || !jobs[index].Record.Delegated || !jobs[index].Record.Finished.IsZero() {
 		return nil, errors.New("a conversation needs a running tool registered with background = true")
 	}
-	if jobs[index].Record.Session != a.shown.Session.ID {
-		return nil, errors.New("only the conversation on screen can start a conversation")
+	if jobs[index].Record.Session != a.root().Session.ID {
+		return nil, errors.New("only the user's own conversation can start a conversation")
 	}
 	write := func(kind, text string) {
 		data, _ := json.Marshal(text)
 		_ = runtime.CommitInvocation(plugin.InvocationEffect{ID: invocation, Kind: kind, Data: data})
 	}
-	redact := a.shown.Variables.Redact
+	redact := a.root().Variables.Redact
 	if request.Resume != "" {
 		id, err := a.agentNamed(request.Resume)
 		if err != nil {
@@ -44,7 +44,7 @@ func (a *App) runConversation(runtime *plugin.Runtime, invocation string, reques
 		request.Resume = id
 	}
 	if live := a.background[request.Resume]; live != nil {
-		if live.Session.Parent != a.shown.Session.ID {
+		if live.Session.Parent != a.root().Session.ID {
 			return nil, errors.New("this conversation has no conversation " + request.Resume)
 		}
 		who := spoken(live.Session.Label, live.Session.ID)

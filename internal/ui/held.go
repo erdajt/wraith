@@ -67,7 +67,7 @@ func (a *App) lend(asked bool) tea.Cmd {
 		return nil
 	}
 	var next *conversation
-	for _, c := range a.background {
+	for _, c := range a.beside() {
 		if c.held == nil && c.popup == nil {
 			continue
 		}
@@ -104,14 +104,14 @@ func (a *App) waiting() string {
 		return a.shown.held.label
 	}
 	label := ""
-	for _, c := range a.background {
+	for _, c := range a.beside() {
 		asks := "request"
 		if c.held != nil {
 			asks = c.held.label
 		} else if c.popup == nil || c == a.lent {
 			continue
 		}
-		if name := strings.TrimPrefix(c.label+" · "+asks, " · "); label == "" || name < label {
+		if name := a.named(c) + " · " + asks; label == "" || name < label {
 			label = name
 		}
 	}

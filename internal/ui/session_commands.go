@@ -58,6 +58,9 @@ func (a *App) sessionCommand(name, arg string) tea.Cmd {
 		if arg != "" {
 			return a.resume(arg)
 		}
+		if a.home != nil {
+			return a.watch("")
+		}
 
 		list, err := a.Store.ListDirectory(a.Directory)
 		if err != nil && len(list) == 0 {

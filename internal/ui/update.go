@@ -2,7 +2,6 @@ package ui
 
 import (
 	"fmt"
-	"strings"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -64,6 +63,10 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// results are routed once, then every conversation takes its own next step.
 		a.drainJobs()
 		a.unlend()
+		if time.Since(a.jobsRead) >= time.Second {
+			// an open list of jobs counts the seconds and loses what has ended by itself.
+			a.within(a.shown, func() tea.Cmd { a.refreshJobs(); return nil })
+		}
 		steps := []tea.Cmd{a.openHeld(false)}
 		for _, c := range a.conversations() {
 			steps = append(steps, a.within(c, a.advance))
@@ -103,7 +106,7 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			said := c.notice
 			cmd := a.within(c, func() tea.Cmd { return a.key(m) })
 			if c.notice != said && c.notice != "" {
-				a.notice = strings.TrimPrefix(c.label+" · "+c.notice, " · ")
+				a.notice = a.named(c) + " · " + c.notice
 			}
 			a.unlend()
 			return a, cmd

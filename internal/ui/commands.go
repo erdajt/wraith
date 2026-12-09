@@ -20,6 +20,9 @@ func (a *App) nativeCommandAllowed(name string) bool {
 	case "q", "q!", "qa", "qa!", "quit", "wq", "w", "w!":
 		return true
 	}
+	if !a.ownOnly(name) {
+		return false
+	}
 	if a.demo {
 		switch name {
 		case "help", "keymaps", "context", "settings", "theme", "think", "thinking", "pins", "blocks":

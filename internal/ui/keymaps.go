@@ -98,6 +98,11 @@ func (a *App) key(k tea.KeyMsg) tea.Cmd {
 		a.keyPending = nil
 		return a.backgroundWaited()
 	}
+	// the next and the previous conversation are one key away from anywhere but a dialog and a shell.
+	if step := a.turnKey(key); step != 0 && a.popup == nil && a.pluginDialog == nil && a.lent == nil && !strings.HasPrefix(a.focus, "terminal") {
+		a.keyPending = nil
+		return a.turnTo(step)
+	}
 	if len(a.keyPending) > 0 && a.keyPendingScope != a.keyScope() {
 		a.keyPending = nil
 		a.notice = "key sequence cancelled after focus changed"

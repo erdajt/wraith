@@ -49,6 +49,9 @@ func (a *App) submit() tea.Cmd {
 		a.notice = "demo mode does not send prompts"
 		return nil
 	}
+	if a.home != nil && a.onScreen() {
+		return a.tell(text)
+	}
 	if a.busy {
 		if len(a.queued) >= maxQueued {
 			a.notice = fmt.Sprintf("%d prompts are already queued · draft retained", maxQueued)

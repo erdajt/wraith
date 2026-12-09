@@ -1,10 +1,10 @@
 package ui
 
 import (
-	"cmp"
 	"fmt"
 	"slices"
 	"sort"
+	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/erdajt/wraith/internal/runner"
@@ -45,20 +45,34 @@ func (a *App) jobList() ([]runner.Record, error) {
 	return records, nil
 }
 
-// openJobs opens the jobs of this conversation and of those working beside it, with status and output-sharing indicators.
+// openJobs opens the commands and agents of the user's conversation and of those working beside it: what still
+// runs first, each with how long it has run, to be opened or stopped from the list.
 func (a *App) openJobs() tea.Cmd {
-	records, err := a.jobList()
+	items, err := a.jobItems()
 	if err != nil {
 		a.notice = err.Error()
 		return nil
 	}
+	a.popup = &menu{Kind: "jobs", Title: "commands and agents", Hints: "enter opens · x stops · " + a.Config.Keys["job_cancel"] + " cancel · r refresh", Items: items}
+	a.jobsRead = time.Now()
+	return nil
+}
+
+// jobItems lists the jobs the way the list shows them.
+func (a *App) jobItems() ([]item, error) {
+	records, err := a.jobList()
+	if err != nil {
+		return nil, err
+	}
+	// what runs is what the user came to stop or to look at.
+	sort.SliceStable(records, func(i, j int) bool { return records[i].Finished.IsZero() && !records[j].Finished.IsZero() })
 
 	items := []item{}
 	for _, r := range records {
 		label := r.Command
-		if beside := a.background[r.Session]; beside != nil {
-			label = cmp.Or(beside.label, beside.Session.Title) + " · " + label
-		} else if r.Session != a.Session.ID {
+		if beside := a.conversationOf(r.Session); beside != nil && beside != a.root() {
+			label = a.named(beside) + " · " + label
+		} else if r.Session != a.root().Session.ID {
 			continue
 		}
 
@@ -71,10 +85,48 @@ func (a *App) openJobs() tea.Cmd {
 		if r.Background {
 			location = "background"
 		}
-		items = append(items, item{Label: label, Value: r.ID, Detail: fmt.Sprintf("%s · %s · %s · %s", r.Status, location, policy, r.ID[:8])})
+		status := r.Status
+		if r.Finished.IsZero() && !r.Started.IsZero() {
+			status += " " + spent(time.Since(r.Started).Milliseconds())
+		}
+		if agent := a.agentOf(r.ID); agent != nil {
+			location, policy = "agent "+a.standing(agent), "enter opens its conversation"
+		}
+		items = append(items, item{Label: label, Value: r.ID, Detail: fmt.Sprintf("%s · %s · %s · %s", status, location, policy, r.ID[:8])})
 	}
-	a.popup = &menu{Kind: "jobs", Title: "session jobs", Hints: "enter output · " + a.Config.Keys["job_cancel"] + " cancel · r refresh", Items: items}
+	return items, nil
+}
+
+// agentOf finds the live agent a task runs, if the job is one.
+func (a *App) agentOf(job string) *conversation {
+	for _, c := range a.background {
+		if c.job == job && !c.ended {
+			return c
+		}
+	}
 	return nil
+}
+
+// refreshJobs redraws an open list of jobs from what runs now, and keeps the cursor on the job it was on.
+func (a *App) refreshJobs() {
+	m := a.popup
+	if m == nil || m.Kind != "jobs" || m.Searching || m.Query != "" {
+		return
+	}
+	items, err := a.jobItems()
+	if err != nil {
+		return
+	}
+	a.jobsRead = time.Now()
+	on := ""
+	if m.Index >= 0 && m.Index < len(m.Items) {
+		on = m.Items[m.Index].Value
+	}
+	m.Items, m.All = items, nil
+	if i := slices.IndexFunc(items, func(entry item) bool { return entry.Value == on }); i >= 0 {
+		m.Index = i
+	}
+	m.Index = max(0, min(m.Index, len(items)-1))
 }
 
 // cancelJob requests job cancellation and reports whether the command was still active.

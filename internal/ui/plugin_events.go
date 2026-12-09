@@ -24,7 +24,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	defer func() { a.pluginDepth = depth }()
 	if a.plugins == nil {
 		model, cmd := a.update(msg)
-		return model, tea.Batch(cmd, a.within(a.shown, a.settleDeferred))
+		return model, tea.Batch(cmd, a.within(a.shown, a.settleDeferred), a.within(a.root(), a.settleDeferred))
 	}
 	before := a.plugins.Surfaces().Index()
 	a.observeWorkspaceServices()
@@ -36,7 +36,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	finished := streaming && (stream.owner == nil || stream.owner == a.shown) && stream.Final && stream.Retry == 0 && stream.Serial == a.streamSerial && a.busy && !a.compacting && !a.executing
 	model, cmd := a.update(msg)
 	// whatever ended the conversation's wait in this step, what the user asked for meanwhile happens now.
-	cmd = tea.Batch(cmd, a.within(a.shown, a.settleDeferred))
+	cmd = tea.Batch(cmd, a.within(a.shown, a.settleDeferred), a.within(a.root(), a.settleDeferred))
 	a.observeWorkspaceServices()
 	a.reconcileWorkspaceQueries(false)
 	select {

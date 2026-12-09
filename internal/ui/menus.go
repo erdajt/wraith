@@ -52,8 +52,14 @@ func (a *App) menuKey(k tea.KeyMsg) tea.Cmd {
 		return nil
 	}
 
+	if m.Kind == "jobs" && key == "x" && m.Index >= 0 && m.Index < len(m.Items) {
+		a.cancelJob(m.Items[m.Index].Value)
+		return nil
+	}
+
 	if m.Kind == "jobs" && key == "r" {
-		return a.openJobs()
+		a.refreshJobs()
+		return nil
 	}
 
 	if len(key) == 1 && key[0] >= '0' && key[0] <= '9' {
@@ -150,6 +156,9 @@ func (a *App) menuKey(k tea.KeyMsg) tea.Cmd {
 				return a.environmentCommand(pending, true)
 			}
 		case "history", "jobs":
+			if agent := a.agentOf(choice.Value); agent != nil && m.Kind == "jobs" {
+				return a.watch(agent.Session.ID)
+			}
 			record, err := a.jobRecord(choice.Value)
 			if err != nil {
 				a.notice = err.Error()
