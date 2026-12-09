@@ -29,7 +29,8 @@ var literal = regexp.MustCompile("`[^`\\n]{1,1000}`|https?://[^\\s<>]+|(?:[0-9]{
 func compactAttempt(ctx context.Context, client Chatter, s session.Session, c config.Config, instructions string, think any, progress func(string), feedback string) (session.Session, error) {
 	compactPrompt, auditPrompt := CompactPrompt+feedback, AuditPrompt+feedback
 	cut := len(s.Messages) - c.Compact.KeepTurns*2
-	for cut > 0 && cut < len(s.Messages) && s.Messages[cut].Speaker() != "user" {
+	// the turns kept start at something the user wrote, never at a notice of the application.
+	for cut > 0 && cut < len(s.Messages) && (s.Messages[cut].Role != "user" || s.Messages[cut].Notice()) {
 		cut--
 	}
 	if cut <= 0 {
@@ -147,6 +148,14 @@ func extract(ctx context.Context, client Chatter, c config.Config, think any, sy
 	return nil
 }
 
+// speaker names who wrote a message for the archivist, which must not take a notice for the user's words.
+func speaker(m session.Message) string {
+	if m.Notice() {
+		return "wraith"
+	}
+	return m.Role
+}
+
 // Fragments splits messages into bounded fragments without breaking utf-8 characters.
 func Fragments(messages []session.Message, limit int) []string {
 	if limit < 128 {
@@ -159,7 +168,7 @@ func Fragments(messages []session.Message, limit int) []string {
 	for index, m := range messages {
 		text := m.Content
 		for part := 1; len(text) > 0; part++ {
-			header := fmt.Sprintf("\nmessage %d, role=%s, part=%d:\n", index+1, m.Speaker(), part)
+			header := fmt.Sprintf("\nmessage %d, role=%s, part=%d:\n", index+1, speaker(m), part)
 			room := limit - buf.Len() - len(header)
 			if room < 64 {
 				out = append(out, buf.String())

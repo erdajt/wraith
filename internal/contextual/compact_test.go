@@ -139,3 +139,23 @@ func TestContextReservesOutputAndKeepsInstructions(t *testing.T) {
 		t.Fatal("overflow was accepted")
 	}
 }
+
+// TestCompactionKeepsANoticeANotice tells the archivist a notice is the application's and never starts the kept turns at one.
+func TestCompactionKeepsANoticeANotice(t *testing.T) {
+	notice := session.Message{Role: "notice", Content: "command finished: exit 0"}
+	if got := Fragments([]session.Message{notice, {Role: "user", Content: "go on"}}, 4096); len(got) != 1 || !strings.Contains(got[0], "message 1, role=wraith") || !strings.Contains(got[0], "message 2, role=user") {
+		t.Fatalf("the fragment names a notice as %q", got)
+	}
+
+	s := longSession()
+	s.Messages[len(s.Messages)-4] = notice
+	c := settled()
+	c.Compact.KeepTurns = 2
+	got, err := Compact(context.Background(), &fakeChat{}, s, c, "", nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first := got.Messages[0]; first.Notice() || first.Role != "user" || len(got.Messages) != 6 {
+		t.Fatalf("the kept turns start at %q of %d", first.Role, len(got.Messages))
+	}
+}
