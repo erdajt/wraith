@@ -67,6 +67,18 @@ func (s *SurfaceStore) Region(id string) (SurfaceRegion, error) {
 	return region, nil
 }
 
+// regionOnItsWay reports whether an owner's region exists or is still being created, whatever a preview taken
+// earlier says: a callback that began before the creation was taken in does not see it yet.
+func (s *SurfaceStore) regionOnItsWay(id, owner string) bool {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	if region, ok := s.regions[id]; ok {
+		return region.Owner == owner
+	}
+	reservation, ok := s.reserved[id]
+	return ok && reservation.kind == "region" && reservation.owner == owner
+}
+
 // Index lists deterministic metadata without copying text frames or invoking Lua.
 func (s *SurfaceStore) Index() SurfaceIndex {
 	s.mu.RLock()

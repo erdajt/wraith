@@ -26,6 +26,15 @@ func (e *engine) installRegions(api *lua.LTable) {
 		methods.RawSetString(kind, L.NewFunction(func(L *lua.LState) int {
 			id := L.CheckString(1)
 			region, err := e.previewSurfaces().Region(id)
+			if err != nil && kind != "get" && !e.setup && L.Get(map[string]int{"set": 3, "delete": 2}[kind]) == lua.LNil && e.surfaces.regionOnItsWay(id, e.owner) {
+				// the region was created by a callback whose work the host has not taken in yet. a frame for it
+				// can wait for the next one; a removal is sent after the creation, so the region is never left
+				// on screen with nobody to redraw or remove it.
+				if kind == "delete" {
+					e.emit(L, Effect{Name: "surface.apply", Argument: id, Data: SurfaceMutation{Operation: "region.delete", ID: id, Latest: true, Owner: e.owner, Lease: e.surfaceLease()}})
+				}
+				return 0
+			}
 			if err != nil {
 				L.RaiseError("regions.%s: %v", kind, err)
 			}

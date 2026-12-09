@@ -45,3 +45,41 @@ wraith.commands.create("done", function() wraith.regions.delete(region) end)
 		})
 	}
 }
+
+// TestRegionRemovedBeforeItWasEverDrawnIsGone creates a region and removes it before the workspace has taken the
+// creation in, the way a command that ends at once does to the strip that announces it. nothing of it is drawn,
+// whichever of the two the workspace takes in first.
+func TestRegionRemovedBeforeItWasEverDrawnIsGone(t *testing.T) {
+	for _, order := range []string{"creation first", "removal first"} {
+		t.Run(order, func(t *testing.T) {
+			a := pluginFixture(t, `
+local region
+wraith.commands.create("make", function() region = wraith.regions.create({ slot = "activity", lines = { "rm · 0s" } }) end)
+wraith.commands.create("done", function()
+  local removed, reason = pcall(wraith.regions.delete, region)
+  if not removed then wraith.notify("refused: " .. tostring(reason)) end
+end)
+`)
+			run := func(name string) any {
+				for _, command := range a.pluginManifest.Commands {
+					if command.Name == name {
+						return a.callPlugin(command.Callback, "", "")()
+					}
+				}
+				t.Fatalf("no command %s", name)
+				return nil
+			}
+			creation, removal := run("make"), run("done")
+			if order == "creation first" {
+				a.Update(creation)
+				a.Update(removal)
+			} else {
+				a.Update(removal)
+				a.Update(creation)
+			}
+			if region, ok := a.surfaceRegion("activity"); ok || strings.Contains(a.notice, "lua") || strings.Contains(a.notice, "refused") {
+				t.Fatalf("a region removed before it was drawn is on screen, or its removal is a fault: %q · %q", region.Lines, a.notice)
+			}
+		})
+	}
+}

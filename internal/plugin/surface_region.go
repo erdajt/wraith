@@ -12,7 +12,16 @@ func (s *SurfaceStore) applyRegion(m SurfaceMutation) (SurfaceDelta, error) {
 	current, exists := s.regions[m.ID]
 	if m.Operation != "region.create" {
 		if !exists && m.Latest {
-			// a frame or a removal that arrives after the region was removed has nothing left to do.
+			// a frame or a removal that arrives after the region was removed has nothing left to do. a removal
+			// that arrives before the creation it follows keeps that creation from ever being drawn.
+			if reservation, pending := s.reserved[m.ID]; pending && reservation.kind == "region" && reservation.owner == m.Owner && m.Operation == "region.delete" {
+				delete(s.reserved, m.ID)
+				if s.buried == nil || len(s.buried) >= 256 {
+					// a creation that never arrives leaves its mark behind; the marks are not kept without bound.
+					s.buried = map[string]struct{}{}
+				}
+				s.buried[m.ID] = struct{}{}
+			}
 			return delta, nil
 		}
 		if !exists {
@@ -31,6 +40,10 @@ func (s *SurfaceStore) applyRegion(m SurfaceMutation) (SurfaceDelta, error) {
 		return delta, errors.New("region mutation requires a frame")
 	}
 	region := *m.Region
+	if _, gone := s.buried[m.ID]; gone && m.Operation == "region.create" {
+		delete(s.buried, m.ID)
+		return delta, nil
+	}
 	if m.Operation == "region.create" {
 		reservation, ok := s.reserved[m.ID]
 		if !ok || reservation.kind != "region" || m.Expected != 0 || exists {
