@@ -88,13 +88,12 @@ end)
 	}
 }
 
-// TestTypedNativeCommandsKeepWorkspaceGuards preserves busy, demo and protected surface restrictions.
+// TestTypedNativeCommandsKeepWorkspaceGuards preserves demo and protected surface restrictions.
 func TestTypedNativeCommandsKeepWorkspaceGuards(t *testing.T) {
 	for _, test := range []struct {
 		name, command, notice string
 		change                func(*App)
 	}{
-		{"busy", "theme", "wait for the current operation", func(a *App) { a.busy = true }},
 		{"demo", "clear", "disabled in demo mode", func(a *App) { a.demo = true }},
 		{"approval", "theme", "finish or cancel", func(a *App) { a.proposal, a.popup = &proposal{Command: "printf approved"}, &menu{Kind: "approval"} }},
 		{"terminal", "theme", "return to the conversation", func(a *App) { a.focus = "terminal0" }},

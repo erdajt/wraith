@@ -205,9 +205,14 @@ func (a *App) modeCommand(arg string) tea.Cmd {
 	switch arg {
 	case "":
 	case "manual", "blocks", "auto":
+		// a mode that changes how the assistant makes requests waits for the reply being written under the
+		// old one; a change of who approves takes effect at once.
+		if a.replying() && (arg == "blocks") != (a.protocol() == "blocks") {
+			return a.later("mode", "mode "+arg, false, func() tea.Cmd { return a.modeCommand(arg) })
+		}
 		a.dangerous = false
 		if a.Config.Execution.Mode != arg {
-			cmd = a.set("execution.mode", arg)
+			cmd = a.change("execution.mode", arg)
 			if a.Config.Execution.Mode != arg {
 				// the status line already says why the mode could not be saved.
 				return cmd
@@ -217,6 +222,9 @@ func (a *App) modeCommand(arg string) tea.Cmd {
 		if a.demo {
 			a.notice = "dangerous mode is disabled in demo mode"
 			return nil
+		}
+		if a.replying() && a.protocol() == "blocks" {
+			return a.later("mode", "mode dangerous", false, func() tea.Cmd { return a.modeCommand(arg) })
 		}
 		a.dangerous = true
 	default:

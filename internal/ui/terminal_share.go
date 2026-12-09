@@ -16,8 +16,7 @@ func (a *App) terminalEvidence(index int, text string) session.Message {
 // shareTerminal persists selected terminal text as evidence and schedules model continuation.
 func (a *App) shareTerminal(index int) tea.Cmd {
 	if a.busy {
-		a.notice = "finish the current operation before sharing"
-		return nil
+		return a.later("share terminal", "sharing the terminal text", true, func() tea.Cmd { return a.shareTerminal(index) })
 	}
 
 	if err := a.refreshVariables(); err != nil {

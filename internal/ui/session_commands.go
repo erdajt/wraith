@@ -15,6 +15,14 @@ import (
 // sessionCommand handles session navigation, export, retry and terminal restart commands.
 func (a *App) sessionCommand(name, arg string) tea.Cmd {
 	switch name {
+	case "clear", "retry":
+		// both replace what the assistant is answering, so an answer under way is stopped first.
+		if a.busy && a.onScreen() {
+			said := map[string]string{"clear": "a new chat", "retry": "asking again"}[name]
+			return a.afterStop(name, said, func() tea.Cmd { return a.sessionCommand(name, arg) })
+		}
+	}
+	switch name {
 	case "clear":
 		if len(a.queued) > 0 {
 			a.notice = "a queued prompt is waiting · press " + a.Config.Keys["cancel"] + " to edit it"

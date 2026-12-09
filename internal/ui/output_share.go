@@ -28,9 +28,13 @@ func (a *App) outputExcerpt(output string) string {
 
 // shareRun persists explicit output-sharing permission and adds command evidence to the session.
 func (a *App) shareRun(r runner.Record) tea.Cmd {
-	if a.busy || r.Finished.IsZero() {
+	if r.Finished.IsZero() {
 		a.notice = "wait for the command to finish before sharing"
 		return nil
+	}
+	if a.busy {
+		// shared output is something new for the assistant to read, so it joins once the answer under way is done.
+		return a.later("share "+r.ID, "sharing the output", true, func() tea.Cmd { return a.shareRun(r) })
 	}
 
 	if err := a.refreshVariables(); err != nil {

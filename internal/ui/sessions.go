@@ -14,6 +14,9 @@ import (
 
 // resume loads a directory-scoped session and resets runtime navigation and agent state.
 func (a *App) resume(id string) tea.Cmd {
+	if a.busy && a.onScreen() {
+		return a.afterStop("resume", "opening the saved chat", func() tea.Cmd { return a.resume(id) })
+	}
 	if len(a.queued) > 0 {
 		a.notice = "a queued prompt is waiting · press " + a.Config.Keys["cancel"] + " to edit it"
 		return nil
@@ -79,6 +82,9 @@ func (a *App) resetPrompt(text string) {
 
 // restore forks an archived session under a new id and resumes it.
 func (a *App) restore(name string) tea.Cmd {
+	if a.busy && a.onScreen() {
+		return a.afterStop("restore", "restoring the archive", func() tea.Cmd { return a.restore(name) })
+	}
 	s, err := a.Store.ReadArchive(name)
 	if err != nil {
 		a.notice = err.Error()

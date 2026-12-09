@@ -20,10 +20,6 @@ func (a *App) nativeCommandAllowed(name string) bool {
 	case "q", "q!", "qa", "qa!", "quit", "wq", "w", "w!":
 		return true
 	}
-	if a.busy && name != "help" && name != "keymaps" && name != "context" && name != "cancel" && name != "jobs" && name != "background" && name != "history" && name != "pending" {
-		a.notice = "wait for the current operation or use /cancel"
-		return false
-	}
 	if a.demo {
 		switch name {
 		case "help", "keymaps", "context", "settings", "theme", "think", "thinking", "pins", "blocks":
@@ -72,7 +68,8 @@ func (a *App) runNativeCommand(name, arg string) tea.Cmd {
 
 	switch name {
 	case "reload":
-		return a.reloadPlugins()
+		// a reload replaces the tools the assistant is offered, so it waits for a turn that is under way.
+		return a.later("reload", "reload of init.lua", true, a.reloadPlugins)
 	case "keymaps":
 		var lines []string
 		for _, binding := range a.keymaps.Bindings() {

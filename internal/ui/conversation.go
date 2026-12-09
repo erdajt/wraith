@@ -23,12 +23,17 @@ type conversation struct {
 
 	// the request, compaction or direct run in flight.
 	busy, compacting, executing bool
-	partial                     session.Message
-	cancel                      context.CancelFunc
-	phase                       string
-	streamSerial                uint64
-	streamStopped               bool
-	activeRun                   runner.Record
+	// deferred holds what the user asked for while the assistant was answering and that waits for the answer.
+	deferred []deferredChange
+	// modelWait names the turn that goes on by itself once the model has loaded: the model was changed in
+	// the middle of it. it is the session and the turn, so a turn that ended meanwhile is not taken up again.
+	modelWait     string
+	partial       session.Message
+	cancel        context.CancelFunc
+	phase         string
+	streamSerial  uint64
+	streamStopped bool
+	activeRun     runner.Record
 
 	// the turn: who started it, whether it was stopped, and what it has spent.
 	generation             string

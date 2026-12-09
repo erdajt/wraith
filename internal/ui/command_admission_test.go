@@ -85,7 +85,6 @@ func TestCommandPreflightKeepsRejectedInput(t *testing.T) {
 		}{
 			{"unknown", "missing-command", "unknown command", func(*App) {}},
 			{"unsupported bang", "theme! nord", "bang", func(*App) {}},
-			{"busy", "theme nord", "wait for the current operation", func(a *App) { a.busy = true }},
 			{"demo", "clear", "disabled in demo mode", func(a *App) { a.demo = true }},
 			{"missing runtime", "probe", "runtime is unavailable", func(a *App) { a.plugins = nil }},
 		} {

@@ -102,6 +102,7 @@ func (a *App) stopAgent(cause string) {
 	}
 
 	a.streamStopped = true
+	a.modelWait = ""
 	a.pendingTool = nil
 	a.agentStopped = true
 	a.pendingAgent = false

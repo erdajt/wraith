@@ -1,0 +1,112 @@
+package ui
+
+import (
+	"slices"
+	"strings"
+
+	tea "github.com/charmbracelet/bubbletea"
+)
+
+// deferredChange is something the user asked for while the assistant was answering and that has to wait for it:
+// a change to what the model is or reads, or a command that replaces the conversation being answered.
+type deferredChange struct {
+	key, said string
+	// rest makes the change wait until nothing of the conversation runs, not only for the request in flight.
+	rest  bool
+	apply func() tea.Cmd
+}
+
+// uiSettings are the settings that only change how wraith looks and is driven. every other setting changes what
+// the model is or is sent, and so waits for a reply that is being written.
+var uiSettings = []string{"theme", "themes", "appearance", "animations", "keys", "keymaps", "key_timeout", "leader", "bindings", "clipboard", "editor", "terminal", "shell"}
+
+// replying reports whether a request to the model is in flight for the conversation: a reply being written,
+// a compaction or the check of a request. a command the turn waits on is not one.
+func (a *App) replying() bool { return a.busy && !a.executing }
+
+// later makes a change to what the model is or reads. while the assistant answers, the change is taken and waits:
+// the request in flight was made under the old state, and the next one is made under the new. with rest the
+// change waits until nothing of the conversation runs. said names the change in the status line.
+func (a *App) later(key, said string, rest bool, apply func() tea.Cmd) tea.Cmd {
+	if !a.onScreen() || !a.busy || !rest && !a.replying() {
+		return apply()
+	}
+	// asking again for the same thing replaces what was asked before.
+	a.deferred = slices.DeleteFunc(a.deferred, func(d deferredChange) bool { return d.key == key })
+	a.deferred = append(a.deferred, deferredChange{key: key, said: said, rest: rest, apply: apply})
+	a.notice = said + " · applies when this response is finished"
+	return nil
+}
+
+// afterStop runs a command that replaces the conversation being answered. the answer is stopped first, the
+// way /cancel stops it, and the command runs as soon as the stop has taken effect.
+func (a *App) afterStop(key, said string, run func() tea.Cmd) tea.Cmd {
+	if !a.onScreen() || !a.busy {
+		return run()
+	}
+	if len(a.queued) > 0 {
+		// a queued prompt is the user's unsent words: they decide what becomes of it before the chat is replaced.
+		a.notice = "a queued prompt is waiting · press " + a.Config.Keys["cancel"] + " to edit it"
+		return nil
+	}
+	a.interrupt()
+	if a.cancel != nil {
+		a.cancel()
+	}
+	a.deferred = slices.DeleteFunc(a.deferred, func(d deferredChange) bool { return d.key == key })
+	a.deferred = append(a.deferred, deferredChange{key: key, said: said, rest: true, apply: run})
+	a.notice = "stopping the response · then " + said
+	return nil
+}
+
+// settleDeferred makes every change whose wait is over; it runs after each step of the workspace.
+func (a *App) settleDeferred() tea.Cmd { return a.applyDeferred(true) }
+
+// applyDeferred makes the changes whose wait is over, in the order they were asked for. a finished reply
+// applies only the changes to what the model is sent, before it takes up what the reply asks for; the ones
+// that wait for the conversation itself follow once that is taken up, so they cannot run ahead of it.
+func (a *App) applyDeferred(rest bool) tea.Cmd {
+	if len(a.deferred) == 0 {
+		return nil
+	}
+	waiting := a.deferred
+	a.deferred = nil
+	var cmds []tea.Cmd
+	var kept []deferredChange
+	for _, change := range waiting {
+		if change.rest && (!rest || a.busy) || !change.rest && a.replying() {
+			kept = append(kept, change)
+			continue
+		}
+		cmds = append(cmds, change.apply())
+	}
+	a.deferred = append(kept, a.deferred...)
+	return tea.Batch(cmds...)
+}
+
+// resumeAfterLoad lets a turn go on that waited for a model changed in the middle of it. a turn that was
+// stopped or replaced while the model loaded stays as it is.
+func (a *App) resumeAfterLoad(loaded bool) tea.Cmd {
+	var cmds []tea.Cmd
+	for _, c := range a.conversations() {
+		cmds = append(cmds, a.within(c, func() tea.Cmd {
+			wait := a.modelWait
+			a.modelWait = ""
+			if wait == "" || wait != a.Session.ID+"/"+a.generation || a.agentStopped || a.busy {
+				return nil
+			}
+			if !loaded {
+				a.notice += " · /retry continues once a model is available"
+				return nil
+			}
+			return a.startChat()
+		}))
+	}
+	return tea.Batch(cmds...)
+}
+
+// modelSetting reports whether a setting changes what the model is or is sent.
+func modelSetting(key string) bool {
+	top, _, _ := strings.Cut(key, ".")
+	return !slices.Contains(uiSettings, top)
+}

@@ -53,7 +53,7 @@ func (a *App) approve(p proposal) tea.Cmd {
 		return a.showExtensionApproval(p)
 	}
 	if a.demo || a.busy {
-		a.notice = "finish the current operation before running commands"
+		a.notice = "a command of yours shares the assistant's turn · run it once the response is finished, or /cancel first"
 		return nil
 	}
 

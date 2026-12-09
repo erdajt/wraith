@@ -63,7 +63,7 @@ func TestInternalCommandAdapterKeepsProtectedInputGuards(t *testing.T) {
 
 // TestNativeAdapterDoesNotRelaxActionOrOperationGuards keeps typed actions and native runtime restrictions intact.
 func TestNativeAdapterDoesNotRelaxActionOrOperationGuards(t *testing.T) {
-	for _, barrier := range []string{"mapped action", "busy", "demo"} {
+	for _, barrier := range []string{"mapped action", "demo"} {
 		t.Run(barrier, func(t *testing.T) {
 			a := admissionFixture(t)
 			a.Prompt.Set("retained draft")
@@ -74,10 +74,6 @@ func TestNativeAdapterDoesNotRelaxActionOrOperationGuards(t *testing.T) {
 			switch barrier {
 			case "mapped action":
 				a.runAction("command.help", "")
-			case "busy":
-				a.busy = true
-				diagnostic = "wait for the current operation"
-				a.runCommand("theme nord")
 			case "demo":
 				a.demo = true
 				diagnostic = "disabled in demo mode"

@@ -207,7 +207,7 @@ func TestLentEditChangesTheRequestOfTheConversationThatAsked(t *testing.T) {
 
 	a.busy = true
 	a.Update(tea.KeyMsg{Type: tea.KeyEnter})
-	if a.editing || !strings.Contains(a.notice, "scout · finish or cancel") {
+	if a.editing || !strings.Contains(a.notice, "scout · the editor takes over the terminal") {
 		t.Fatalf("the editor opened over a reply that is still arriving: %q", a.notice)
 	}
 	if a.lent != c || c.popup == nil || c.popup.Kind != "approval" {

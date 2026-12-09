@@ -87,6 +87,7 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			} else {
 				a.notice = "model loaded · ready"
 			}
+			return a, a.resumeAfterLoad(m.Err == nil)
 		}
 	case copiedMsg:
 		if m.Err != nil {
@@ -200,10 +201,6 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			break
 		}
 		a.popup = nil
-		if a.busy {
-			a.notice = "model list dismissed while a response is running"
-			break
-		}
 		if m.Err != nil {
 			a.notice = m.Err.Error()
 			break

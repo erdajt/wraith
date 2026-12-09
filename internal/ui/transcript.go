@@ -218,6 +218,12 @@ func (a *App) windowTranscript(view *conversationView, w int, focused bool) []re
 		add("", -1)
 		sourceLine++
 	}
+	// what the user asked for while the assistant answers and that waits for the answer is listed with it.
+	section, sourceLine, sourceCell = "deferred", 0, 0
+	for _, change := range a.deferred {
+		add(ink(p.Muted, "◇ after this response · "+clean(change.said)), -1)
+		sourceLine++
+	}
 	view.reflow(out)
 	return out
 }

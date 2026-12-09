@@ -57,9 +57,12 @@ func (a *App) selectProvider(name string) tea.Cmd {
 
 // activateProvider validates and saves a provider selection before probing its model.
 func (a *App) activateProvider(name, model string) tea.Cmd {
-	if a.busy || a.demo {
-		a.notice = "finish the current operation before switching provider"
+	if a.demo {
+		a.notice = "providers cannot be switched in demo mode"
 		return nil
+	}
+	if a.replying() {
+		return a.later("provider", "provider "+name, false, func() tea.Cmd { return a.activateProvider(name, model) })
 	}
 
 	c := a.Config
@@ -87,7 +90,7 @@ func (a *App) activateProvider(name, model string) tea.Cmd {
 
 // providerModels opens a model picker only when its catalog response is still current.
 func (a *App) providerModels(m providerModelsMsg) {
-	if a.busy || m.Serial != a.catalogSerial || a.popup == nil || a.popup.Kind != "provider-loading" {
+	if m.Serial != a.catalogSerial || a.popup == nil || a.popup.Kind != "provider-loading" {
 		return
 	}
 

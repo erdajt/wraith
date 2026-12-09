@@ -46,6 +46,7 @@ func (a *App) chatInstructions() string {
 
 // environmentCommand manages scoped variables, requesting confirmation before global changes.
 func (a *App) environmentCommand(arg string, confirmed bool) tea.Cmd {
+	asked := arg
 	scope := variables.Scope(a.Config.Environment.Scope)
 	prefix, rest, _ := strings.Cut(arg, " ")
 	switch variables.Scope(prefix) {
@@ -83,6 +84,11 @@ func (a *App) environmentCommand(arg string, confirmed bool) tea.Cmd {
 	}
 
 	if strings.HasPrefix(arg, "set ") || strings.HasPrefix(arg, "unset ") {
+		if a.replying() && a.onScreen() {
+			// the reply being written was asked for with the old values; they change once it is finished.
+			name, _, _ := strings.Cut(strings.TrimSpace(strings.TrimPrefix(strings.TrimPrefix(arg, "unset "), "set ")), "=")
+			return a.later("env "+name, "private variable "+name, false, func() tea.Cmd { return a.environmentCommand(asked, confirmed) })
+		}
 		operation, input, _ := strings.Cut(arg, " ")
 		name, value, description := strings.TrimSpace(input), "", ""
 		if operation == "set" {

@@ -84,7 +84,7 @@ func (a *App) modelCommand(name, arg string) tea.Cmd {
 	case "context":
 		a.notice = fmt.Sprintf("~%d / %d context tokens · output reserve %d · %d ledger facts · %d pins · %d archives · measured last prompt %d", a.chatUsed(), a.contextLimit(), a.Config.Predict, len(a.Session.Facts), len(a.Session.Pins), len(a.Session.Archives), a.Session.Usage.Prompt)
 	case "compact":
-		return a.startCompact()
+		return a.later("compact", "compaction", true, a.startCompact)
 	case "cancel":
 		a.interrupt()
 		a.restoreQueued()

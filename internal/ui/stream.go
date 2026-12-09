@@ -33,8 +33,8 @@ func (a *App) submit() tea.Cmd {
 	}
 
 	if name, _, assignment := strings.Cut(text, "="); assignment && !strings.ContainsAny(strings.TrimSpace(name), " \t\n") {
-		if a.busy || a.demo {
-			a.notice = "private variable changes are unavailable during an operation or demo"
+		if a.demo {
+			a.notice = "private variable changes are unavailable in demo mode"
 			return nil
 		}
 		a.Prompt = vim.New()
@@ -206,6 +206,11 @@ func (a *App) startChat() tea.Cmd {
 func (a *App) startChatSubmission(submission *chatSubmission) tea.Cmd {
 	if a.onScreen() && a.loading {
 		a.notice = "model is loading"
+		if submission == nil {
+			// a turn that goes on after the model was changed waits for the new model and continues by itself.
+			a.modelWait = a.Session.ID + "/" + a.generation
+			a.notice = "model is loading · the assistant continues when it is ready"
+		}
 		return nil
 	}
 	if a.demo {
@@ -367,9 +372,17 @@ func (a *App) receive(m streamMsg) tea.Cmd {
 		a.notice = "save failed: " + err.Error()
 		return nil
 	}
+	// the reply is finished and stored: what the user changed while it was written takes effect before
+	// anything the reply leads to, so the next request is made under the new settings.
+	changed := a.applyDeferred(false)
 	if m.Err != nil {
-		return nil
+		return changed
 	}
+	return tea.Batch(changed, a.act(m))
+}
+
+// act takes up what a finished reply asks for: a tool call, a command request, or a compaction that is due.
+func (a *App) act(m streamMsg) tea.Cmd {
 	// a request belongs to the reply that made it, so one that never reached a dialog ends here.
 	a.proposal = nil
 
