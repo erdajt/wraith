@@ -122,14 +122,15 @@ func displayTools(content string, answered bool) string {
 
 		if section.complete {
 			var request ToolRequest
-			if err := decodeObject(section.text, &request); err == nil {
+			err := decodeObject(section.text, &request)
+			if err == nil {
 				request.modernize()
 				if !answered {
 					// an answered request is said again, with what came of it, by the row below.
 					out.WriteString("[tool · " + request.Name + "]\n")
 				}
 			} else {
-				out.WriteString("[invalid tool request]\n")
+				out.WriteString(unrun(section.text, err.Error(), "[invalid tool request]"))
 			}
 		} else {
 			out.WriteString("[tool request is incomplete]\n")
