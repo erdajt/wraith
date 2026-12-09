@@ -23,6 +23,8 @@ func TestShippedTasksDrawWhatRunsAboveThePrompt(t *testing.T) {
 		t.Run(shape.name, func(t *testing.T) {
 			a := fixture(t)
 			a.width, a.height, a.focus = 110, 40, "chat"
+			// the strip names its keys whatever the user's tips say, unless it is told to follow them.
+			a.Config.Tips = false
 			ready := shipped(t, a, shape.configuration)
 			requests(a)
 			body := a.bodyHeight()
@@ -72,12 +74,12 @@ func TestShippedTasksDrawWhatRunsAboveThePrompt(t *testing.T) {
 }
 
 // TestShippedTasksLeaveNothingOfACommandThatEndsAtOnce runs commands that end before the strip that announces
-// them is on screen, and names no key with the user's tips off.
+// them is on screen, and names no key when it follows the user's tips and they are off.
 func TestShippedTasksLeaveNothingOfACommandThatEndsAtOnce(t *testing.T) {
 	a := fixture(t)
 	a.width, a.height, a.focus = 110, 40, "chat"
 	a.Config.Tips = false
-	ready := shipped(t, a, "")
+	ready := shipped(t, a, `require("shroud").setup({ { "erdajt/tasks.wraith", opts = { strip = { hints = "tips" } } } })`)
 	requests(a)
 	strip := func() string {
 		region, _ := a.surfaceRegion("activity")
@@ -129,6 +131,6 @@ func TestShippedTasksLeaveNothingOfACommandThatEndsAtOnce(t *testing.T) {
 		return nil
 	})
 	if !regexp.MustCompile(`^● scan the lab · \d+s\n└ \$ sleep 30$`).MatchString(waited) {
-		t.Fatalf("the strip names a key with tips off, or lost the command:\n%s", waited)
+		t.Fatalf("the strip names a key though it follows tips that are off, or lost the command:\n%s", waited)
 	}
 }

@@ -48,7 +48,7 @@ context accepts any positive integer representable by the binary. model architec
 | `theme` / `themes` | `phosphor` / empty | built-in or custom palette; [details](themes.md) |
 | `appearance.background` | `theme` | theme background or host-terminal inheritance |
 | `appearance.mouse` / `appearance.thinking` | `true` / `false` | mouse events and initial reasoning visibility |
-| `tips` | `false` | name keys and commands on screen: the row of keys under the prompt, the rows of keys in menus, pages and the strip, and the part of a notice that says what to press. off, none of them is drawn anywhere; `/help` and `/keymaps` still list everything |
+| `tips` | `false` | name keys and commands on screen: the row of keys under the prompt, the rows of keys in wraith's own menus and readers, and the part of a notice that says what to press. off, wraith itself draws none of them; `/help` and `/keymaps` still list everything. an extension decides for itself: the shipped pages of agents and jobs, the strip and Shroud name their keys unless their `hints` option is `false`, or `"tips"` to follow this setting |
 | `animations` | `true` | activity indicators, welcome eye glow and moving light across the mark |
 | `clipboard` | `[wl-copy]` | clipboard executable and arguments; empty disables external copying |
 | `leader` | `space` | prefix for command hints |

@@ -146,7 +146,7 @@ behind `wraith.capabilities.status`, every callback gets `ctx.status`: what a st
 | `width`, `tips` | the terminal's columns, and whether the user wants keys named on screen |
 | `palette`, `background` | the theme's colours as hex (`bg`, `fg`, `muted`, `accent`, `second`, `border`, `warn`, `variable`), for a display that mixes its own from them, and `theme` or `inherit`: whether the theme's background is drawn or the terminal's is kept. `bg` is the theme's either way |
 
-`status_changed` is sent when any of it changes; the count of tokens moves in steps of 256, so a reply being written does not announce every word. a display draws from `ctx.status` on `ready`, `session_changed` and `status_changed`. an extension that names keys leaves them out when `ctx.status.tips` is false.
+`status_changed` is sent when any of it changes; the count of tokens moves in steps of 256, so a reply being written does not announce every word. a display draws from `ctx.status` on `ready`, `session_changed` and `status_changed`. `ctx.status.tips` is there for an extension that lets the user tie its own key hints to the setting; the shipped ones name their keys by default and follow it only when asked.
 
 `jobs_changed`, `terminals_changed` and `environment_changed` provide bounded resynchronization data in `ctx.data`: `sequence`, `items`, `session`, `directory` and `resync = true`. environment changes include `scope`; job changes include removed IDs when known. events omit command output and variable values.
 
