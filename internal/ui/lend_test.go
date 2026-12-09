@@ -290,4 +290,11 @@ func TestARequestWithdrawnByANewTaskSaysSo(t *testing.T) {
 	if view := a.View(); strings.Contains(view, "APPROVAL REQUIRED") || !strings.Contains(view, "is withdrawn") {
 		t.Fatal("the screen does not say the request was withdrawn")
 	}
+	kept := false
+	for _, m := range c.Session.Messages {
+		kept = kept || m.Role == "notice" && m.Content == withdrawn
+	}
+	if !kept {
+		t.Fatal("the agent's conversation keeps no word of the request that was withdrawn")
+	}
 }

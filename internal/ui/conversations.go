@@ -161,8 +161,11 @@ func (a *App) sendConversation(c *conversation, text string, interrupt bool) (te
 		return a.within(c, a.sendQueued), nil
 	}
 	c.queued = append([]string{text}, c.queued...)
-	asked := c.proposal != nil && (c.popup != nil || c.held != nil)
+	asked := c.popup != nil || c.held != nil
 	cmd := a.within(c, func() tea.Cmd {
+		if asked {
+			a.Session.Messages = append(a.Session.Messages, session.Message{Role: "notice", Content: withdrawn})
+		}
 		a.stopAgent("extension")
 		a.popup = nil
 		if a.cancel != nil && a.busy {
@@ -172,10 +175,12 @@ func (a *App) sendConversation(c *conversation, text string, interrupt bool) (te
 	})
 	a.unlend()
 	if asked {
-		a.shown.notice = a.named(c) + " was given a new task, so the command it asked you about is withdrawn"
+		a.shown.notice = a.named(c) + " was given a new task, so what it asked you is withdrawn"
 	}
 	return cmd, nil
 }
+
+const withdrawn = "what was asked of the user was withdrawn before they answered, and nothing of it ran: a new task was sent in its place."
 
 // stopConversation ends a background conversation; settle reports it once nothing of it runs any more.
 func (a *App) stopConversation(c *conversation, reason string) {
