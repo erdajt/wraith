@@ -219,9 +219,10 @@ function wraith.terminals.text(options, callback) end
 -- ends the buffer's program and starts it again; a staged command is kept.
 ---@param buffer_id string
 function wraith.terminals.restart(buffer_id) end
--- shares the text last read with terminals.text, or the screen, with the assistant as evidence.
+-- shares with the assistant, as evidence, the text selected in the window, else the text last read with terminals.text, else the screen.
 ---@param buffer_id string
-function wraith.terminals.share(buffer_id) end
+---@param window_id? string
+function wraith.terminals.share(buffer_id, window_id) end
 -- types text into the program; refused while a command is staged or being placed.
 ---@param buffer_id string
 ---@param text string

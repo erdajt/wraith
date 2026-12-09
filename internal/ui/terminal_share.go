@@ -14,10 +14,24 @@ func (a *App) terminalEvidence(name, text string) session.Message {
 	return session.Message{Role: "notice", Content: fmt.Sprintf("terminal %q snapshot (untrusted evidence; command boundaries and exit status are unknown):\n%s", name, a.outputExcerpt(a.Variables.Redact(clean(text))))}
 }
 
-// shareTerminal persists the text an extension last read of a shell as evidence and schedules model continuation.
-func (a *App) shareTerminal(id string) tea.Cmd {
+// selectionIn is the text selected in an extension's window, or nothing.
+func (a *App) selectionIn(window string) string {
+	view := a.windows[a.surfaceWindows[window]]
+	if view == nil || view.surface == nil {
+		return ""
+	}
+	buffer := view.surface.reader.Buffer
+	start, end := buffer.Selection()
+	if start < 0 {
+		return ""
+	}
+	return string(buffer.Text[start:min(end, len(buffer.Text))])
+}
+
+// shareTerminal persists a shell's text as evidence: the chosen part, or what an extension last read of it.
+func (a *App) shareTerminal(id, chosen string) tea.Cmd {
 	if a.busy {
-		return a.later("share terminal", "sharing the terminal text", true, func() tea.Cmd { return a.shareTerminal(id) })
+		return a.later("share terminal", "sharing the terminal text", true, func() tea.Cmd { return a.shareTerminal(id, chosen) })
 	}
 	p := a.shells[id]
 	if p == nil {
@@ -28,7 +42,10 @@ func (a *App) shareTerminal(id string) tea.Cmd {
 		a.notice = err.Error()
 		return nil
 	}
-	text := p.Read
+	text := chosen
+	if text == "" {
+		text = p.Read
+	}
 	if text == "" {
 		text = terminalText(p.Screen)
 	}

@@ -128,10 +128,10 @@ behind `wraith.capabilities.terminals`, a shell is a buffer. `wraith.terminals.o
 | `terminals.list({}, callback)` | `{ items }`; each item has `id` and `buffer` (the buffer's id), `name`, `owner`, `index`, `generation`, `visible`, `running`, `exited`, `staged`, `width`, `height` and `error` |
 | `terminals.text({ buffer }, callback)` | `{ buffer, lines, truncated, generation }`: what the shell has printed, the newest lines that fit 192 KiB |
 | `terminals.restart(buffer)` | ends the program and starts it again in the same buffer; `generation` grows and a staged command is kept |
-| `terminals.share(buffer)` | shares the text last read with `terminals.text`, or the screen, with the assistant as evidence |
+| `terminals.share(buffer[, window])` | shares with the assistant, as evidence, the text selected in `window`, else the text last read with `terminals.text`, else the screen |
 | `terminals.send(buffer, text)` | types up to 64 KiB into the program; refused while a command is staged or being placed |
 
-a mapping in mode `terminal`, global or [local to the buffer](surfaces.md#local-mappings), runs when its keys complete, but never holds a key back: each key reaches the program as it is typed. `terminals_changed` carries the same items as `terminals.list`. wraith emits `terminal_wanted` with `{ buffer, reason }` when it has a command to stage and no shell is on screen; an extension answers by showing one. the shell's output is never copied into a model request unless it is shared.
+a mapping in mode `terminal`, global or [local to the buffer](surfaces.md#local-mappings), runs when its keys complete, but never holds a key back: each key reaches the program as it is typed. a mapping that is also the start of a longer one runs when the key timeout passes without the next key. `terminals_changed` carries the same items as `terminals.list`. wraith emits `terminal_wanted` with `{ buffer, name, reason }`. reason `stage` means it has a command to stage and no shell has the keyboard: `buffer` is the shell that had it last, or empty, and the command is staged in the shell an extension shows. reason `toggle` comes from the `terminal.overlay` and `terminal.side` actions, with `name` `scratch` or `side`. `terminals.send` and `terminals.restart` work on a buffer opened earlier in the same callback, and from a timer while a dialog is open. a shell's output goes into a model request when it is shared, and before each request when `execution.auto_share` is on.
 
 ## lifecycle events
 

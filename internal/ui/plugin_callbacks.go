@@ -335,7 +335,8 @@ func (a *App) applyPluginResult(m pluginResultMsg) (command tea.Cmd) {
 				cmd = a.restartShell(effect.Argument)
 			}
 		case "terminal.share":
-			cmd = a.shareTerminal(effect.Argument)
+			window, _ := effect.Data.(string)
+			cmd = a.shareTerminal(effect.Argument, a.selectionIn(window))
 		case "terminal.send":
 			var shell *pane
 			shell, cmd, _ = a.begun(effect.Argument)

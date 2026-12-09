@@ -21,7 +21,7 @@ func TestTerminalEvidenceRequiresSharingAndDeduplicatesSnapshots(t *testing.T) {
 		t.Fatal("reading shared terminal output")
 	}
 
-	a.shareTerminal(id)
+	a.shareTerminal(id, "")
 	if strings.Contains(a.Session.Messages[0].Content, "written after") {
 		t.Fatal("the share was not the text the extension read")
 	}

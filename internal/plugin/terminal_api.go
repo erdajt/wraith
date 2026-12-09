@@ -39,6 +39,13 @@ func (e *engine) installTerminals(api *lua.LTable) {
 				}
 				effect.Data = text
 			}
+			if name == "share" && L.GetTop() > 1 {
+				window := L.CheckString(2)
+				if _, err := e.previewSurfaces().Window(window); err != nil {
+					L.RaiseError("terminals.share: %s is not a window", window)
+				}
+				effect.Data = window
+			}
 			e.emit(L, effect)
 			return 0
 		}))
