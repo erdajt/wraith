@@ -58,8 +58,17 @@ func Render(source string, width int, p config.Palette, block int, transforms ..
 			cell += ansi.StringWidth(line)
 		}
 	}
+	// a quote keeps its bar on every row it wraps to.
+	quote := func(bar, s string) {
+		rows, cells := Lines(transform(s), max(1, width-2))
+		for i, line := range rows {
+			out = append(out, Row{Text: bar + line, Block: active, Source: sourceLine, Cell: cells[i]})
+		}
+	}
 	lines := strings.Split(source, "\n")
 	fence := ""
+	// noted is the colour of the note the quote being read began with.
+	noted := ""
 
 	for i := 0; i < len(lines); i++ {
 		sourceLine = i
@@ -124,6 +133,9 @@ func Render(source string, width int, p config.Palette, block int, transforms ..
 			continue
 		}
 
+		if !strings.HasPrefix(trim, ">") {
+			noted = ""
+		}
 		if strings.HasPrefix(trim, ">") {
 			quoted := strings.TrimSpace(strings.TrimPrefix(trim, ">"))
 			if m := callout.FindStringSubmatch(quoted); m != nil {
@@ -137,10 +149,15 @@ func Render(source string, width int, p config.Palette, block int, transforms ..
 				if m[2] != "" {
 					text += " " + inline(m[2], p, "", 0)
 				}
-				add(paint(marked.FG, "│ ") + text)
+				noted = marked.FG
+				quote(paint(noted, "│ "), text)
 				continue
 			}
-			add(paint(p.Border, "│ ") + inline(quoted, p, "", 0))
+			bar := p.Border
+			if noted != "" {
+				bar = noted
+			}
+			quote(paint(bar, "│ "), inline(quoted, p, "", 0))
 			continue
 		}
 

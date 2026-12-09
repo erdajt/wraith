@@ -91,7 +91,7 @@ func TestProseBreaksBetweenWordsAndCodeAtTheEdge(t *testing.T) {
 // warning led by its kind.
 func TestStructureReadsAtAGlance(t *testing.T) {
 	p := config.Default().Palette()
-	source := "# findings\n### open ports\n| port | service | hits | risk |\n| --- | :---: | --- | --- |\n| 22 | ssh | 4 | low |\n| 8080 | http | 1200 | critical |\n| 443 | https | 37 | mostly fine |\n> [!WARNING] 8080 serves an admin panel\n> plain quote"
+	source := "# findings\n### open ports\n| port | service | hits | risk |\n| --- | :---: | --- | --- |\n| 22 | ssh | 4 | low |\n| 8080 | http | 1200 | critical |\n| 443 | https | 37 | mostly fine |\n> [!WARNING] 8080 serves an admin panel\n> it asks for no password\n\n> plain quote"
 	rows, _ := Render(source, 80, p, 0)
 	plain := make([]string, len(rows))
 	for i, row := range rows {
@@ -106,7 +106,9 @@ func TestStructureReadsAtAGlance(t *testing.T) {
 			t.Fatalf("the table is not aligned as %q:\n%s", want, strings.Join(plain, "\n"))
 		}
 	}
-	risk := func(row int) string { return rows[row].Text[strings.LastIndex(rows[row].Text[:strings.LastIndex(rows[row].Text, "│")], "│"):] }
+	risk := func(row int) string {
+		return rows[row].Text[strings.LastIndex(rows[row].Text[:strings.LastIndex(rows[row].Text, "│")], "│"):]
+	}
 	if !strings.Contains(risk(5), rgb(p.Muted)) || !strings.Contains(risk(6), rgb(p.Warn)) || strings.Contains(risk(7), rgb(p.Warn)) || strings.Contains(risk(7), rgb(p.Muted)) {
 		t.Fatalf("a verdict is not in the colour of what it says: %q %q %q", risk(5), risk(6), risk(7))
 	}
@@ -114,7 +116,50 @@ func TestStructureReadsAtAGlance(t *testing.T) {
 	if span := rows[5].Spans[0]; span.Column != 4 || span.Width != 2 {
 		t.Fatalf("an aligned cell is not found where it is drawn: %+v", span)
 	}
-	if last := len(rows) - 2; plain[last] != "│ warning 8080 serves an admin panel" || !has(last, p.Warn) || has(last+1, p.Warn) || plain[last+1] != "│ plain quote" {
-		t.Fatalf("a warning is not led by its kind: %q %q", plain[last], plain[last+1])
+	last := len(rows) - 4
+	if plain[last] != "│ warning 8080 serves an admin panel" || !has(last, p.Warn) || plain[last+1] != "│ it asks for no password" || !has(last+1, p.Warn) {
+		t.Fatalf("a warning is not led by its kind, with what it says under it: %q %q", plain[last], plain[last+1])
+	}
+	if plain[last+3] != "│ plain quote" || has(last+3, p.Warn) {
+		t.Fatalf("a quote after a warning is drawn as part of it: %q", plain[last+3])
+	}
+}
+
+// TestTableALittleTooWideKeepsItsShape wraps the cells of the widest columns inside their columns, where a
+// table that cannot be read that way still becomes a list of fields, and a quote keeps its bar on every row.
+func TestTableALittleTooWideKeepsItsShape(t *testing.T) {
+	p := config.Default().Palette()
+	source := "| tool | strength | trade-off |\n| --- | --- | --- |\n| nmap | host discovery and detailed service checks | slower for exhaustive port scans |\n| masscan | **high-speed** scanning across huge ranges | overkill for a /24 |"
+	rows, _ := Render(source, 60, p, 0)
+	plain := strings.Split(plainRows(rows), "\n")
+	for i, row := range rows {
+		if ansi.StringWidth(row.Text) != 60 {
+			t.Fatalf("row %d is %d wide, not the width of the screen:\n%s", i, ansi.StringWidth(row.Text), strings.Join(plain, "\n"))
+		}
+	}
+	text := strings.Join(plain, "\n")
+	if !strings.HasPrefix(plain[0], "┌") || strings.Contains(text, "tool:") || strings.Count(text, "├") != 2 || !strings.Contains(text, "│ nmap    │ host discovery and") {
+		t.Fatalf("the table lost its shape:\n%s", text)
+	}
+	// a cell that continues on a second line is found there, at the place it has in the cell.
+	found := false
+	for _, row := range rows {
+		if row.Source == 3 && row.Part == 1 {
+			found = len(row.Spans) > 0 && row.Spans[0].Field == 1 && row.Spans[0].Cell > 0 && strings.Contains(row.Text, rgb(p.FG))
+		}
+	}
+	if !found {
+		t.Fatalf("the second line of a wrapped cell is not placed in its cell:\n%s", text)
+	}
+
+	if rows, _ = Render(source, 30, p, 0); !strings.Contains(plainRows(rows), "tool: nmap") {
+		t.Fatalf("a table too wide to wrap is not a list of fields:\n%s", plainRows(rows))
+	}
+
+	rows, _ = Render("> one two three four five six seven eight nine ten", 20, p, 0)
+	for i, row := range rows {
+		if !strings.HasPrefix(ansi.Strip(row.Text), "│ ") || ansi.StringWidth(row.Text) > 20 || i > 0 && row.Cell == 0 {
+			t.Fatalf("a quote lost its bar or its place on row %d: %q", i, ansi.Strip(row.Text))
+		}
 	}
 }

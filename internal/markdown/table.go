@@ -44,6 +44,13 @@ func renderTable(lines []string, width int, p config.Palette, transform func(str
 	}
 
 	var out []Row
+	// a table a little too wide keeps its shape: the widest columns give way and their cells wrap.
+	wraps := false
+	if total > width {
+		if narrowed := narrow(widths, width-1-3*len(widths)); narrowed != nil && lowest(rows, narrowed, p, transform) <= tallest {
+			widths, total, wraps = narrowed, width, true
+		}
+	}
 	if total > width {
 		for n, row := range rows[1:] {
 			for i, cell := range row {
@@ -99,6 +106,8 @@ func renderTable(lines []string, width int, p config.Palette, transform func(str
 			// the room a cell leaves goes to the side its column is not aligned to.
 			room, before := widths[i]-ansi.StringWidth(rendered), 0
 			switch {
+			case room < 0:
+				room = 0
 			case i < len(sides) && sides[i] == "right":
 				before = room
 			case i < len(sides) && sides[i] == "center":
@@ -113,7 +122,15 @@ func renderTable(lines []string, width int, p config.Palette, transform func(str
 		if n == 0 {
 			sourceLine = 0
 		}
-		out = append(out, Row{Text: line.String(), Source: sourceLine, Region: "table", Spans: spans})
+		if wraps {
+			// rows of several lines are told apart by a rule between them.
+			if n > 1 {
+				out = append(out, Row{Text: border("├", "┼", "┤"), Source: sourceLine, Region: "table-rule"})
+			}
+			out = append(out, wrapped(row, n, sourceLine, widths, sides, p, transform)...)
+		} else {
+			out = append(out, Row{Text: line.String(), Source: sourceLine, Region: "table", Spans: spans})
+		}
 		if n == 0 {
 			out = append(out, Row{Text: border("├", "┼", "┤"), Source: 1, Region: "table-separator"})
 		}
@@ -171,4 +188,99 @@ func tone(cell string, p config.Palette) string {
 		return p.Muted
 	}
 	return p.FG
+}
+
+// tallest is how many lines a wrapped row may take before the table is better read as a list of fields.
+const tallest = 5
+
+// narrow shares the room among the columns: the widest give way first, and none is left too thin to read.
+func narrow(natural []int, room int) []int {
+	const least = 8
+	if room < least*len(natural) {
+		return nil
+	}
+	widths := append([]int{}, natural...)
+	for {
+		sum, widest := 0, 0
+		for i, w := range widths {
+			sum += w
+			if w > widths[widest] {
+				widest = i
+			}
+		}
+		if sum <= room {
+			return widths
+		}
+		widths[widest]--
+	}
+}
+
+// styled renders one cell: a header in bold, a verdict in the colour of what it says.
+func styled(cell string, n int, p config.Palette, transform func(string) string) (string, string) {
+	toned, flag := p, ""
+	if n == 0 {
+		flag = ";1"
+	} else {
+		toned.FG = tone(cell, p)
+	}
+	return transform(inline(cell, toned, flag, 0)), "\x1b[" + rgb(toned.FG) + flag + "m"
+}
+
+// lowest is the number of lines the tallest row takes at these widths.
+func lowest(rows [][]string, widths []int, p config.Palette, transform func(string) string) int {
+	lines := 1
+	for n, row := range rows {
+		for i, cell := range row {
+			text, _ := styled(cell, n, p, transform)
+			parts, _ := Lines(text, widths[i])
+			lines = max(lines, len(parts))
+		}
+	}
+	return lines
+}
+
+// wrapped draws one table row whose cells wrap inside their columns, as the lines it takes.
+func wrapped(row []string, n, source int, widths []int, sides []string, p config.Palette, transform func(string) string) []Row {
+	type cell struct {
+		lines []string
+		cells []int
+		style string
+	}
+	parts := make([]cell, len(row))
+	height := 1
+	for i, text := range row {
+		rendered, style := styled(text, n, p, transform)
+		lines, cells := Lines(rendered, widths[i])
+		parts[i] = cell{lines, cells, style}
+		height = max(height, len(lines))
+	}
+
+	var out []Row
+	for k := 0; k < height; k++ {
+		var line strings.Builder
+		var spans []Span
+		column := 2
+		line.WriteString(paint(p.Border, "│"))
+		for i, part := range parts {
+			text, at := "", 0
+			if k < len(part.lines) {
+				// a line a cell continues on starts in the cell's own colour again.
+				text, at = part.style+part.lines[k]+reset, part.cells[k]
+			}
+			room, before := max(0, widths[i]-ansi.StringWidth(text)), 0
+			switch {
+			case i < len(sides) && sides[i] == "right":
+				before = room
+			case i < len(sides) && sides[i] == "center":
+				before = room / 2
+			}
+			if k < len(part.lines) {
+				spans = append(spans, Span{Column: column + before, Width: ansi.StringWidth(text), Field: i, Cell: at})
+			}
+			column += widths[i] + 3
+			line.WriteString(" " + strings.Repeat(" ", before) + text + strings.Repeat(" ", room-before+1) + paint(p.Border, "│"))
+		}
+		out = append(out, Row{Text: line.String(), Source: source, Region: "table", Part: k, Spans: spans})
+	}
+	return out
 }
