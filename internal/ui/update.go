@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"slices"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -122,7 +123,10 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return a, a.pasted(m)
 	case pasteTimeoutMsg:
-		p := a.shells[m.Shell]
+		p := a.shells[a.holder(m.Shell, m.PTY)]
+		if at := slices.IndexFunc(a.adrift, func(p *pane) bool { return p.PTY == m.PTY }); at >= 0 {
+			p = a.adrift[at]
+		}
 		if p != nil && p.PTY == m.PTY && p.PasteID == m.ID {
 			p.PTY.CancelPaste(p.PasteID)
 			p.PasteCancelled = true

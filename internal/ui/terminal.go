@@ -81,6 +81,9 @@ func (a *App) settleShells() tea.Cmd {
 		}
 		return gone
 	})
+	if id, shell := a.shell(); shell != nil {
+		commands = append(commands, a.takeSnippet(id))
+	}
 	return tea.Batch(commands...)
 }
 
@@ -106,17 +109,12 @@ func (a *App) startShell(buffer plugin.SurfaceBuffer) tea.Cmd {
 		if p.Owner == buffer.Owner && p.Name == buffer.Name {
 			a.adrift = slices.Delete(a.adrift, i, i+1)
 			a.shells[buffer.ID] = p
-			return nil
+			return a.takeSnippet(buffer.ID)
 		}
 	}
 	p := &pane{Owner: buffer.Owner, Name: buffer.Name, Spec: *buffer.Terminal, Screen: terminal.NewScreen(80, 24, a.scrollback(*buffer.Terminal))}
 	a.shells[buffer.ID] = p
-	cmd := a.launch(buffer.ID, p)
-	if snippet := a.snippet; snippet != nil && p.Err == "" {
-		a.snippet = nil
-		return tea.Batch(cmd, a.stage(buffer.ID, *snippet, false))
-	}
-	return cmd
+	return tea.Batch(a.launch(buffer.ID, p), a.takeSnippet(buffer.ID))
 }
 
 // scrollback is the history a terminal keeps: what it asked for, or the configured depth.

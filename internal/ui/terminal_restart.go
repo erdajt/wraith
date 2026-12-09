@@ -39,6 +39,7 @@ func (a *App) restartShell(id string) tea.Cmd {
 	cmd := a.launch(id, next)
 	if next.Pending != "" && next.Err == "" {
 		a.notice = "shell restarted · saved command retained for manual insertion"
+		return cmd
 	}
-	return cmd
+	return tea.Batch(cmd, a.takeSnippet(id))
 }

@@ -380,34 +380,35 @@ func (a *App) applyEdit(m editedMsg) tea.Cmd {
 func (a *App) stageSnippet(snippet pane) tea.Cmd {
 	id, shell := a.shell()
 	if shell == nil {
-		id = a.lastShell
-		if a.shells[id] == nil {
+		if id = a.lastShell; a.shells[id] == nil {
 			id = ""
-			for other := range a.shells {
-				if id == "" || other < id {
-					id = other
-				}
-			}
 		}
 	}
-	if len(a.pluginManifest.Listeners["terminal_wanted"]) == 0 && (id == "" || !a.shellShown(id)) {
+	if id != "" && a.shellShown(id) {
+		return a.stage(id, snippet, false)
+	}
+	if len(a.pluginManifest.Listeners["terminal_wanted"]) == 0 {
 		a.notice = "saved snippet at " + snippet.Path + " · no extension offers a shell to stage it in"
 		return nil
 	}
-	var wanted tea.Cmd
-	if id == "" || !a.shellShown(id) {
-		var err error
-		if wanted, err = a.queuePluginData("", "terminal_wanted", "", map[string]any{"buffer": id, "reason": "stage"}, nil); err != nil {
-			a.notice = "saved snippet at " + snippet.Path + " · " + err.Error()
-			return nil
-		}
+	wanted, err := a.queuePluginData("", "terminal_wanted", "", map[string]any{"buffer": id, "name": "", "reason": "stage"}, nil)
+	if err != nil {
+		a.notice = "saved snippet at " + snippet.Path + " · " + err.Error()
+		return nil
 	}
-	if id == "" {
-		a.snippet = &snippet
-		a.notice = "saved snippet at " + snippet.Path + " · it is staged once a shell opens"
-		return wanted
+	a.snippet = &snippet
+	a.notice = "saved snippet at " + snippet.Path + " · it is staged once a shell opens"
+	return wanted
+}
+
+// takeSnippet stages the snippet that waits for a shell in this one, once it runs.
+func (a *App) takeSnippet(id string) tea.Cmd {
+	p, snippet := a.shells[id], a.snippet
+	if snippet == nil || p == nil || p.PTY == nil || p.Err != "" {
+		return nil
 	}
-	return tea.Batch(wanted, a.stage(id, snippet, false))
+	a.snippet = nil
+	return a.stage(id, *snippet, false)
 }
 
 // stage places a saved snippet before a shell's prompt, unless an earlier one still waits there.

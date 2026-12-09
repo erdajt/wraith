@@ -196,7 +196,7 @@ func TestSavedBlockStagesWithoutExecutionAndPanesPersist(t *testing.T) {
 		t.Fatal("insertion executed code without shell enter")
 	}
 
-	if _, side := liveShell(t, a, "side"); side.PTY == p.PTY {
-		t.Fatal("a second terminal buffer does not have a shell of its own")
+	if _, side := liveShell(t, a, "side"); side.Pending != "" || len(a.shells) != 2 {
+		t.Fatal("a second terminal buffer took the first one's staged command")
 	}
 }
