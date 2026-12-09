@@ -164,14 +164,14 @@ func (a *App) tell(text string) tea.Cmd {
 	return cmd
 }
 
-// ownOnly refuses, while an agent is on screen, a command that changes a conversation or the model: there it
-// would change the agent, or the user's conversation behind their back.
+// ownOnly refuses, while an agent is on screen, a command that changes a conversation or the provider: there it
+// would change the agent, or the user's conversation behind their back. /model is the agent's own there.
 func (a *App) ownOnly(name string) bool {
 	if a.home == nil {
 		return true
 	}
 	switch name {
-	case "help", "keymaps", "jobs", "history", "background", "pending", "blocks", "theme", "context", "pins", "resume", "cancel", "mode", "export", "edit":
+	case "help", "keymaps", "jobs", "history", "background", "pending", "blocks", "theme", "context", "pins", "resume", "cancel", "mode", "export", "edit", "model":
 		return true
 	}
 	a.notice = "/" + name + " belongs to your own conversation · /resume or gT returns to it"

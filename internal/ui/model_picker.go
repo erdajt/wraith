@@ -48,6 +48,10 @@ func (a *App) modelMenu(kind, provider string, models []ollama.Model) *menu {
 		slices.SortStableFunc(models, func(x, y ollama.Model) int { return strings.Compare(x.Name, y.Name) })
 	}
 	m := &menu{Kind: kind, Prefix: provider, Title: provider + " models", Hints: "h/l thinking level", Levels: map[string][]string{}, Level: map[string]int{}}
+	if a.home != nil {
+		// an agent takes a model of its own and keeps the thinking level of the workspace.
+		m.Title, m.Hints = "a model for "+a.named(a.conversation)+" · "+provider, ""
+	}
 	for i, model := range models {
 		var detail []string
 		for _, part := range []string{model.Label, modelSize(model.Size), capacity(model.Context)} {
@@ -56,7 +60,9 @@ func (a *App) modelMenu(kind, provider string, models []ollama.Model) *menu {
 			}
 		}
 		m.Items = append(m.Items, item{model.Name, model.Name, strings.Join(detail, " · ")})
-		m.Levels[model.Name] = thinkingChoices(model.Thinking)
+		if a.home == nil {
+			m.Levels[model.Name] = thinkingChoices(model.Thinking)
+		}
 		if provider == a.Config.Provider && model.Name == a.Session.Model {
 			m.Index = i
 			m.Level[model.Name] = max(0, slices.Index(m.Levels[model.Name], a.Config.Thinking))
@@ -93,6 +99,9 @@ func (a *App) selectModel(model, level string) tea.Cmd {
 		a.notice = "settings are read-only in demo mode"
 		return nil
 	}
+	if a.home != nil {
+		return a.agentModel(model)
+	}
 	c := a.Config
 	c.Model, c.Thinking = model, level
 	c.Providers = maps.Clone(c.Providers)
@@ -113,5 +122,20 @@ func (a *App) selectModel(model, level string) tea.Cmd {
 		a.notice += " · thinking = " + level
 	}
 	a.persist("model changed")
+	return a.probe()
+}
+
+// agentModel gives the agent on screen a model of its own from the provider in use. the user's conversation and
+// the saved choice keep theirs, and the agent keeps its model when it is woken later.
+func (a *App) agentModel(model string) tea.Cmd {
+	c := a.Config
+	c.Model = model
+	if err := c.Validate(); err != nil {
+		a.notice = err.Error()
+		return nil
+	}
+	a.Session.Model, a.Session.OwnModel, a.Info = model, true, ollama.Info{}
+	a.persist("model changed")
+	a.notice = a.named(a.conversation) + " answers with " + model + " from here on · your own conversation keeps " + a.home.Session.Model
 	return a.probe()
 }

@@ -1,12 +1,16 @@
 package ui
 
 import (
+	"encoding/json"
 	"net/http"
+	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
+	"github.com/erdajt/wraith/internal/ollama"
 	"github.com/erdajt/wraith/internal/session"
 )
 
@@ -170,5 +174,64 @@ func TestExtensionsReadTheStatusAndStopAnAgent(t *testing.T) {
 	}
 	if a.stopNamed("scout"); !strings.Contains(a.notice, "at rest") {
 		t.Fatalf("stopping an agent at rest said %q", a.notice)
+	}
+}
+
+// TestAnAgentOnScreenTakesAModelOfItsOwn gives the agent the model the user picks for it, leaves the user's own
+// conversation and the saved choice alone, and keeps the agent's model when it is woken.
+func TestAnAgentOnScreenTakesAModelOfItsOwn(t *testing.T) {
+	a := fixture(t)
+	a.focus = "chat"
+	var mu sync.Mutex
+	var asked []string
+	a.Client.HTTP.Transport = transport(func(r *http.Request) (*http.Response, error) {
+		var body ollama.Request
+		if r.Body != nil {
+			_ = json.NewDecoder(r.Body).Decode(&body)
+		}
+		switch r.URL.Path {
+		case "/api/show":
+			return response(`{"capabilities":["completion"],"model_info":{"family.context_length":32768}}`), nil
+		case "/api/tags":
+			return response(`{"models":[{"name":"test-model"},{"name":"small-model"}]}`), nil
+		}
+		mu.Lock()
+		asked = append(asked, body.Model)
+		mu.Unlock()
+		return response(`{"done":true,"message":{"role":"assistant","content":"done"}}`), nil
+	})
+	mine, saved := a.conversation, a.Config.Model
+	c := begin(t, a, conversationSpec{Prompt: "first", Label: "scout"})
+	ended(t, a, c)
+	a.runCommand("resume " + c.Session.ID)
+
+	a.Update(a.runCommand("model")())
+	if a.popup == nil || a.popup.Kind != "models" || !strings.Contains(a.popup.Title, "a model for scout") || a.popup.Hints != "" {
+		t.Fatalf("the models are not offered for the agent: %+v · %q", a.popup, a.notice)
+	}
+	a.popup.Index = slices.IndexFunc(a.popup.Items, func(i item) bool { return i.Value == "small-model" })
+	loaded := a.menuKey(tea.KeyMsg{Type: tea.KeyEnter})
+	if a.Session.Model != "small-model" || mine.Session.Model != saved || a.Config.Model != saved || !strings.Contains(a.notice, "scout answers with small-model") {
+		t.Fatalf("the agent's model is %q, the user's %q, the saved one %q: %q", a.Session.Model, mine.Session.Model, a.Config.Model, a.notice)
+	}
+	if loaded != nil {
+		a.Update(loaded())
+	}
+	if a.runCommand("provider"); !strings.Contains(a.notice, "belongs to your own conversation") {
+		t.Fatalf("the provider of the workspace was offered on an agent: %q", a.notice)
+	}
+
+	pump(t, a, "the model", func() bool { return !a.loading })
+	a.Prompt.Set("once more")
+	a.submit()
+	woken := a.shown
+	if woken.Session.ID != c.Session.ID {
+		t.Fatalf("the agent was not woken: %q", a.notice)
+	}
+	pump(t, a, "the woken agent's rest", func() bool { return woken.ended })
+	mu.Lock()
+	defer mu.Unlock()
+	if last := asked[len(asked)-1]; last != "small-model" || woken.Session.Model != "small-model" {
+		t.Fatalf("the woken agent answered with %q", last)
 	}
 }

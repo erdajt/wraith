@@ -77,7 +77,9 @@ func (a *App) startConversation(spec conversationSpec, report func(conversationR
 			return nil, nil, errors.New("this conversation has no resting conversation " + spec.Resume)
 		}
 		s, spec.Label = saved, saved.Label
-		s.Model = parent.Session.Model
+		if !saved.OwnModel || saved.Provider != parent.Session.Provider {
+			s.Model, s.OwnModel = parent.Session.Model, false
+		}
 	} else if spec.Fork {
 		s = parent.Session.Clone()
 		s.ID, s.Created, s.Updated = session.ID(), time.Now().UTC(), time.Now().UTC()
