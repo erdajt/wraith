@@ -20,7 +20,8 @@ func (a *App) readerKey(k tea.KeyMsg) tea.Cmd {
 		return nil
 	}
 
-	if plain := m.Reader.Buffer.Pending == "" && m.Reader.Buffer.Mode == "normal"; plain && k.String() == "f" {
+	// following and the editor have keys of their own, so every motion of the reader stays a motion.
+	if k.String() == a.Config.Keys["output_follow"] {
 		// the output is followed as it is written until a key moves the cursor again.
 		if m.Reader.Follow = !m.Reader.Follow; m.Reader.Follow {
 			m.Reader.Frozen = false
@@ -30,7 +31,7 @@ func (a *App) readerKey(k tea.KeyMsg) tea.Cmd {
 			a.notice = "the output stays where you read it"
 		}
 		return nil
-	} else if plain && k.String() == "e" {
+	} else if k.String() == a.Config.Keys["output_editor"] {
 		return a.edit("output", "", m.Reader.Buffer.String(), -1)
 	}
 

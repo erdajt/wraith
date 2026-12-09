@@ -186,6 +186,8 @@ keys:
     editor: ctrl+e
     focus: tab
     output_share: ctrl+g
+    output_follow: ctrl+t
+    output_editor: ctrl+o
     pin_edit: e
     pin_remove: d
     quit: ctrl+q

@@ -22,7 +22,7 @@ func (a *App) menuFrame() []string {
 	}
 
 	if m.Reader != nil {
-		content := []string{bold(p.Accent, clean(m.Title)), ink(p.Muted, m.Reader.Buffer.Status()) + tip(ink(p.Muted, " · "), "/ search · v select · y yank · f follow · e editor · r refresh · q close", p)}
+		content := []string{bold(p.Accent, clean(m.Title)), ink(p.Muted, m.Reader.Buffer.Status()) + tip(ink(p.Muted, " · "), "/ search · y yank · "+a.Config.Keys["output_follow"]+" follow · "+a.Config.Keys["output_editor"]+" editor · r refresh · q close", p)}
 		if !m.Record.ShareOutput || m.Record.OutputHidden {
 			content[0] += tip(ink(p.Muted, " · "), a.Config.Keys["output_share"]+" share to agent", p)
 		}
