@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"github.com/charmbracelet/x/ansi"
 	"strings"
 	"testing"
 
@@ -169,5 +170,17 @@ wraith.commands.create("packages",view.open)`)
 	text = reader.Buffer.String()
 	if !strings.Contains(text, "excluded: disabled") || !strings.Contains(text, "retained pin: "+strings.Repeat("a", 40)) || strings.Contains(text, "installed commit") || strings.Contains(text, "source:") {
 		t.Fatalf("excluded details claim unverified source state: %s", text)
+	}
+}
+
+// TestShippedShroudOpensFromAPartOfItsName opens the page of packages with the first letters of its command and enter.
+func TestShippedShroudOpensFromAPartOfItsName(t *testing.T) {
+	a := fixture(t)
+	a.width, a.height = 120, 40
+	applyPluginEvents(t, a, shipped(t, a, ""))
+	a.commandMode, a.command, a.completionQuery = true, "shr", "shr"
+	applyPluginEvents(t, a, a.key(tea.KeyMsg{Type: tea.KeyEnter}))
+	if reader := a.inputReader(); reader == nil || !strings.Contains(reader.Buffer.String(), "S sync") || a.commandMode || strings.Contains(a.notice, "conversation window") {
+		t.Fatalf("shroud did not open from a part of its name, or is called a conversation: %q %q\n%s", a.command, a.notice, ansi.Strip(a.View()))
 	}
 }

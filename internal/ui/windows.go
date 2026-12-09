@@ -74,7 +74,8 @@ func (a *App) focusWindow(id uint64) {
 	a.windowID, a.conversationView = id, view
 	a.focus = "chat"
 	a.notice = ""
-	if view.surface == nil || a.surfaceBuffers[view.surface.window.BufferID].Terminal == nil {
+	if view.surface == nil {
+		// an extension's page or shell names itself; only a view of the conversation is announced as one.
 		a.notice = fmt.Sprintf("conversation window %d · %d open", id, len(a.windows))
 	}
 }
