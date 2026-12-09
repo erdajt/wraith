@@ -44,39 +44,38 @@ type Appearance struct {
 }
 
 type Config struct {
-	Keymaps     []keymap.Binding    `json:"keymaps" yaml:"keymaps"`
-	KeyTimeout  int                 `json:"key_timeout" yaml:"key_timeout"`
-	Environment Environment         `json:"environment" yaml:"environment"`
-	Provider    string              `json:"provider" yaml:"provider"`
-	Providers   map[string]Provider `json:"providers" yaml:"providers"`
-	Clipboard   []string            `json:"clipboard" yaml:"clipboard"`
-	Appearance  Appearance          `json:"appearance" yaml:"appearance"`
-	Execution   Execution           `json:"execution" yaml:"execution"`
-	Themes      map[string]Palette  `json:"themes" yaml:"themes"`
-	Leader      string              `json:"leader" yaml:"leader"`
-	Bindings    map[string]string   `json:"bindings" yaml:"bindings"`
-	AutoStart   bool                `json:"auto_start" yaml:"auto_start"`
-	Version     int                 `json:"version" yaml:"version"`
-	Host        string              `json:"host" yaml:"host"`
-	Model       string              `json:"model" yaml:"model"`
-	Context     int                 `json:"context" yaml:"context"`
-	Predict     int                 `json:"predict" yaml:"predict"`
-	Threads     int                 `json:"threads" yaml:"threads"`
-	Temperature float64             `json:"temperature" yaml:"temperature"`
-	Thinking    string              `json:"thinking" yaml:"thinking"`
-	Theme       string              `json:"theme" yaml:"theme"`
-	Editor      []string            `json:"editor" yaml:"editor"`
-	Terminal    Terminal            `json:"terminal" yaml:"terminal"`
-	Shell       []string            `json:"shell" yaml:"shell"`
-	KeepAlive   string              `json:"keep_alive" yaml:"keep_alive"`
-	Timeout     string              `json:"timeout" yaml:"timeout"`
-	Compact     Compact             `json:"compact" yaml:"compact"`
-	Keys        map[string]string   `json:"keys" yaml:"keys"`
-	Animations  bool                `json:"animations" yaml:"animations"`
-	// Tips draws the key tips: the row of keys under the prompt and the keys named beside a title or a status.
-	Tips          bool `json:"tips" yaml:"tips"`
-	EscapeCancels bool `json:"escape_cancels" yaml:"escape_cancels"`
-	Titles        bool `json:"titles" yaml:"titles"`
+	Keymaps       []keymap.Binding    `json:"keymaps" yaml:"keymaps"`
+	KeyTimeout    int                 `json:"key_timeout" yaml:"key_timeout"`
+	Environment   Environment         `json:"environment" yaml:"environment"`
+	Provider      string              `json:"provider" yaml:"provider"`
+	Providers     map[string]Provider `json:"providers" yaml:"providers"`
+	Clipboard     []string            `json:"clipboard" yaml:"clipboard"`
+	Appearance    Appearance          `json:"appearance" yaml:"appearance"`
+	Execution     Execution           `json:"execution" yaml:"execution"`
+	Themes        map[string]Palette  `json:"themes" yaml:"themes"`
+	Leader        string              `json:"leader" yaml:"leader"`
+	Bindings      map[string]string   `json:"bindings" yaml:"bindings"`
+	AutoStart     bool                `json:"auto_start" yaml:"auto_start"`
+	Version       int                 `json:"version" yaml:"version"`
+	Host          string              `json:"host" yaml:"host"`
+	Model         string              `json:"model" yaml:"model"`
+	Context       int                 `json:"context" yaml:"context"`
+	Predict       int                 `json:"predict" yaml:"predict"`
+	Threads       int                 `json:"threads" yaml:"threads"`
+	Temperature   float64             `json:"temperature" yaml:"temperature"`
+	Thinking      string              `json:"thinking" yaml:"thinking"`
+	Theme         string              `json:"theme" yaml:"theme"`
+	Editor        []string            `json:"editor" yaml:"editor"`
+	Terminal      Terminal            `json:"terminal" yaml:"terminal"`
+	Shell         []string            `json:"shell" yaml:"shell"`
+	KeepAlive     string              `json:"keep_alive" yaml:"keep_alive"`
+	Timeout       string              `json:"timeout" yaml:"timeout"`
+	Compact       Compact             `json:"compact" yaml:"compact"`
+	Keys          map[string]string   `json:"keys" yaml:"keys"`
+	Animations    bool                `json:"animations" yaml:"animations"`
+	Tips          bool                `json:"tips" yaml:"tips"`
+	EscapeCancels bool                `json:"escape_cancels" yaml:"escape_cancels"`
+	Titles        bool                `json:"titles" yaml:"titles"`
 }
 
 type Compact struct {
@@ -183,6 +182,7 @@ func Save(path string, c Config) error {
 }
 
 // Validate checks configuration values and dependent settings before activation.
+// with no levels listed, codex-cli, anthropic and chatgpt take a level as given: the provider's list is not at hand.
 func (c Config) Validate() error {
 	if c.KeyTimeout < 50 || c.KeyTimeout > 5000 {
 		return errors.New("key_timeout must be 50-5000 milliseconds")
@@ -266,7 +266,6 @@ func (c Config) Validate() error {
 	thinking := []string{"auto", "off", "on", "low", "medium", "high"}
 	if p := c.Providers[c.Provider]; p.Kind != "ollama" {
 		thinking = append(thinking, p.Efforts()...)
-		// the levels of these come from the provider's own list, which is not at hand here.
 		if (p.Kind == "codex-cli" || p.Kind == "anthropic" || p.Kind == "chatgpt") && len(p.Thinking) == 0 && c.Thinking != "" && strings.TrimSpace(c.Thinking) == c.Thinking {
 			thinking = append(thinking, c.Thinking)
 		}
@@ -418,7 +417,6 @@ func (c *Config) Modernize() {
 		}
 	}
 	if c.Execution.Mode == "agent" {
-		// the mode once called agent is the one now called manual.
 		c.Execution.Mode = "manual"
 	}
 }

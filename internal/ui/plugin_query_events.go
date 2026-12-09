@@ -22,6 +22,7 @@ type workspaceEventState struct {
 }
 
 // observeWorkspaceServices records bounded resync state before native updates can forget completed jobs.
+// who listens is part of what is compared, so a listener that registers later is told the state it missed.
 func (a *App) observeWorkspaceServices() {
 	state := &a.workspaceEvents
 	if state.runtime != a.plugins || state.pending == nil {
@@ -35,8 +36,6 @@ func (a *App) observeWorkspaceServices() {
 		for _, job := range a.jobs.Snapshot() {
 			record := job.Record
 			ids = append(ids, record.ID)
-			// enough to draw a running job without a query: what it is called, what it runs, since when,
-			// and whether a turn is waiting for it.
 			waiting := a.waitsOn(record.ID)
 			item := map[string]any{
 				"id": record.ID, "session": record.Session, "status": record.Status,
@@ -75,7 +74,6 @@ func (a *App) observeWorkspaceServices() {
 	groups := map[string]any{"jobs_changed": jobs, "terminals_changed": terminals, "environment_changed": variables}
 	for _, event := range []string{"jobs_changed", "terminals_changed", "environment_changed"} {
 		items := groups[event]
-		// who listens is part of what is compared, so a listener that registers later is told the state it missed.
 		encoded, _ := json.Marshal(map[string]any{"items": items, "session": a.Session.ID, "directory": a.Directory, "listeners": a.pluginManifest.Listeners[event]})
 		if event == "environment_changed" {
 			encoded = append(encoded, []byte(inventory+a.Config.Environment.Scope)...)

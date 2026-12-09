@@ -9,6 +9,8 @@ import (
 )
 
 // update dispatches ui, provider and terminal events to their state handlers.
+// a terminal that was cleared or resized is handed its pictures again.
+// on a tick results are routed once, then every conversation takes its own next step.
 func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch m := msg.(type) {
 	case toolReplyMsg:
@@ -60,16 +62,13 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		a.width = m.Width
 		a.height = m.Height
-		// a terminal that was cleared or resized is handed its pictures again.
 		a.picturesSent = nil
 	case tick:
 		a.frame++
 		a.sendPictures()
-		// results are routed once, then every conversation takes its own next step.
 		a.drainJobs()
 		a.unlend()
 		if time.Since(a.jobsRead) >= time.Second {
-			// an open list of jobs counts the seconds and loses what has ended by itself.
 			a.within(a.shown, func() tea.Cmd { a.refreshJobs(); return nil })
 		}
 		steps := []tea.Cmd{a.openHeld(false)}
@@ -186,7 +185,6 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		cmd := a.within(m.owner, func() tea.Cmd { return a.finishEdit(m) })
 		a.unlend()
 		if m.Kind == "prompt" && a.editorSucceeded && len(pending) == 0 {
-			// a saved draft is sent as written; plugin effects still waiting on the editor decide for themselves.
 			cmd = a.submit()
 		}
 		cmds := []tea.Cmd{cmd}

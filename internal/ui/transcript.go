@@ -29,6 +29,8 @@ func (a *App) transcript(w int) []rendered {
 }
 
 // windowTranscript renders one view without borrowing another window's navigation state.
+// only thinking is drawn muted, whatever follows the assistant's text; only its fences are numbered for /blocks.
+// every queued row has its own source line, so a cursor resting on one stays there when the view is rebuilt.
 func (a *App) windowTranscript(view *conversationView, w int, focused bool) []rendered {
 	p := a.Config.Palette()
 	if view.surface != nil {
@@ -43,7 +45,6 @@ func (a *App) windowTranscript(view *conversationView, w int, focused bool) []re
 	var out []rendered
 	section, sourceLine, sourceCell := "summary-header", 0, 0
 	add := func(text string, index int) {
-		// rows break between words; a body row arrives already wrapped and passes through as it is.
 		rows, cells := markdown.Lines(text, w)
 		for n, line := range rows {
 			if section == "thinking" {
@@ -66,11 +67,9 @@ func (a *App) windowTranscript(view *conversationView, w int, focused bool) []re
 
 	messages := append([]session.Message(nil), a.Session.Messages...)
 	if a.busy && !a.compacting && !a.executing && a.partial.Role != "" {
-		// only a reply being written is drawn: the check of a request is model work too, and has no message.
 		messages = append(messages, a.partial)
 	}
 
-	// rows sit directly under the text that led to them, and a blank line opens whatever text comes next.
 	block, turns, before, last := 0, 0, "", -1
 	gap := func() {
 		section, sourceLine, sourceCell = "gap", 0, 0
@@ -91,7 +90,6 @@ func (a *App) windowTranscript(view *conversationView, w int, focused bool) []re
 			}
 			section, sourceLine, sourceCell = "activity", 0, 0
 			start := len(out)
-			// a row stays one line until it is opened: output and pages are read on demand, like thinking.
 			var detail []string
 			headline := clean(activity.Headline)
 			if a.activityOpen(i) {
@@ -139,7 +137,6 @@ func (a *App) windowTranscript(view *conversationView, w int, focused bool) []re
 		continued := continues(messages, i)
 		content := display(messages, i)
 		if continued && content == "" && m.Thinking == "" {
-			// a step that only made a request: the row under it says what was asked and what came of it.
 			continue
 		}
 		if before != "" {
@@ -153,10 +150,8 @@ func (a *App) windowTranscript(view *conversationView, w int, focused bool) []re
 			add(bold(c, marker+" "+label)+ink(p.Muted, fmt.Sprintf("  %02d%s", turns, meta)), i)
 		}
 
-		// a reply still being written thinks for as long as it has not said anything yet.
 		thinks := i == len(a.Session.Messages) && a.phase == "thinking" && !a.thinkingSince.IsZero()
 		if m.Thinking == "" && (m.Thought > 0 || thinks) {
-			// the provider says the model thought and keeps the text: the row says so, and has nothing to unfold.
 			section = "thinking-header"
 			start := len(out)
 			said := "◦ thought for " + spent(m.Thought)
@@ -199,14 +194,11 @@ func (a *App) windowTranscript(view *conversationView, w int, focused bool) []re
 			}
 		}
 
-		// only thinking is drawn muted. what the assistant writes keeps its colour whatever follows it: text
-		// that turned gray once a tool call or another sentence came after it read as if it had become thinking.
 		var lines []markdown.Row
 		if content != "" {
 			if m.Role == "assistant" {
 				lines, block = markdown.Render(clean(content), w, p, block, a.expandStyled)
 			} else {
-				// /blocks offers what the assistant suggested, so a fence the user wrote is not numbered.
 				lines, _ = markdown.Render(clean(content), w, p, -1, a.expandStyled)
 			}
 		}
@@ -231,8 +223,6 @@ func (a *App) windowTranscript(view *conversationView, w int, focused bool) []re
 	if before != "" {
 		gap()
 	}
-	// queued prompts are shown below the live reply; they are not messages yet, so nothing can select or edit them.
-	// every row gets its own source line, so a cursor resting on one stays there when the view is rebuilt.
 	section, sourceLine, sourceCell = "queued", 0, 0
 	for _, text := range a.queued {
 		add(ink(p.Muted, "◇ YOU  queued · sent with the next model call"), -1)
@@ -244,7 +234,6 @@ func (a *App) windowTranscript(view *conversationView, w int, focused bool) []re
 		add("", -1)
 		sourceLine++
 	}
-	// what the user asked for while the assistant answers and that waits for the answer is listed with it.
 	section, sourceLine, sourceCell = "deferred", 0, 0
 	for _, change := range a.deferred {
 		add(ink(p.Muted, "◇ after this response · "+clean(change.said)), -1)

@@ -33,7 +33,6 @@ func (a *App) modificationKey(k tea.KeyMsg) tea.Cmd {
 			return nil
 		}
 		if !a.onScreen() {
-			// a conversation off screen has no draft to pass through: the notice and the words are queued together.
 			a.Session.Messages = append(a.Session.Messages, session.Message{Role: "notice", Content: a.revision(*a.proposal)})
 			a.popup, a.proposal = nil, nil
 			a.queued = append(a.queued, instructions)

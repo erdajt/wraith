@@ -25,6 +25,7 @@ type NativeProjectionBaseline struct {
 }
 
 // SubmitCommandPrepared commits native projections only when the command can enter the queue.
+// the capacity check holds until the send: all producers hold r.mu, and the consumer can only free capacity.
 func (r *Runtime) SubmitCommandPrepared(call CommandCall, snapshot any, c config.Config, invocationID string, projections []NativeProjection) (<-chan Result, []SurfaceDelta, error) {
 	call, err := r.prepareCommandCall(call, invocationID)
 	if err != nil {
@@ -84,7 +85,6 @@ func (r *Runtime) SubmitCommandPrepared(call CommandCall, snapshot any, c config
 	if !call.matchesCommand(r.manifest) {
 		return nil, nil, errors.New("command definition is stale or unavailable")
 	}
-	// all producers hold r.mu; the consumer can only free capacity before this send.
 	if len(r.queue) >= cap(r.queue) {
 		return nil, nil, ErrQueueFull
 	}

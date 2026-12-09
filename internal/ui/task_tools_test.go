@@ -56,10 +56,10 @@ func asked(ctx context.Context, loop func(func() tea.Cmd), a *App, name, argumen
 
 // tasked loads the shipped packages, waits for the task tools and for the given jobs to be told to the
 // conversation, then hands the test the application loop.
+// the model's context is made large, so no reply of a test waits for a compaction.
 func tasked(t *testing.T, a *App, jobs []string, work func(ctx context.Context, loop func(func() tea.Cmd)) error) {
 	t.Helper()
 	ready := shipped(t, a, "")
-	// room for every reply of a test, so none of them waits for a compaction.
 	a.Config = a.Config.WithModelContext(a.Session.Model, 1<<17)
 	modelCalls(a, func(string) string { return "noted" })
 	runWorkspace(t, a, ready, func(ctx context.Context, loop func(func() tea.Cmd)) error {
@@ -90,7 +90,6 @@ func TestShippedTaskToolsReadAndSearchAJobsOutput(t *testing.T) {
 			into            *reply
 			tool, arguments string
 		}{
-			// the first characters of the id are enough.
 			{&whole, "task_output", `{"id":"` + id[:8] + `"}`},
 			{&end, "task_output", `{"id":"` + id + `","offset":-3}`},
 			{&window, "task_output", `{"id":"` + id + `","offset":5,"limit":2}`},
@@ -111,14 +110,12 @@ func TestShippedTaskToolsReadAndSearchAJobsOutput(t *testing.T) {
 	if !strings.HasSuffix(end.text, "\nlines 10-12 of 12:\n10\n11\n12") || end.row != "read count the hosts · lines 10-12 of 12" {
 		t.Fatalf("the last lines:\n%s\n%s", end.text, end.row)
 	}
-	// what the tool says, the next offset included, comes before the lines, and nothing comes after them.
 	if !strings.HasSuffix(window.text, "\nlines 5-6 of 12; more follows: repeat the call with offset 7:\n5\n6") {
 		t.Fatalf("a window with a limit:\n%s", window.text)
 	}
 	if !strings.HasSuffix(search.text, "\n4 matching lines in 12 lines of output\neach line below starts with its number:\n1: 1\n10: 10\n11: 11\n12: 12") || search.row != "searched count the hosts · 4 matching lines" {
 		t.Fatalf("a search:\n%s\n%s", search.text, search.row)
 	}
-	// a search that starts after the last match says so, and does not claim that nothing matches.
 	if !strings.HasSuffix(past.text, "\nno line matches at or after line 5; 1 line matches before it in 12 lines of output") || past.row != "searched count the hosts · no matching lines from line 5" {
 		t.Fatalf("a search past the last match:\n%s\n%s", past.text, past.row)
 	}
@@ -129,6 +126,7 @@ func TestShippedTaskToolsReadAndSearchAJobsOutput(t *testing.T) {
 
 // TestShippedTaskToolsKeepToTheConversationAndToWhatTheUserShares refuses withheld output, another conversation's
 // job and an id nothing starts with, and returns a private value as its reference.
+// a search for the reference finds the line that holds the value; a guess at the value finds nothing.
 func TestShippedTaskToolsKeepToTheConversationAndToWhatTheUserShares(t *testing.T) {
 	a := fixture(t)
 	a.environmentCommand("set TARGET=first.example", false)
@@ -149,7 +147,6 @@ func TestShippedTaskToolsKeepToTheConversationAndToWhatTheUserShares(t *testing.
 				return err
 			}
 		}
-		// a search for the reference finds the line that holds the value; a guess at the value finds nothing.
 		if replies["search"], _, err = asked(ctx, loop, a, "task_search", `{"id":"`+shared+`","pattern":"wraith::TARGET"}`); err != nil {
 			return err
 		}
@@ -181,7 +178,6 @@ func TestShippedTaskStopEndsAJobAndSaysHowItEnded(t *testing.T) {
 	a.Session.Messages = append(a.Session.Messages, session.Evidence{ID: live, Kind: "started", Title: "count the hosts", Command: "sleep 30"}.Message())
 	var stopped, again, row, soFar, soFarRow string
 	tasked(t, a, nil, func(ctx context.Context, loop func(func() tea.Cmd)) (err error) {
-		// a job that still runs is read as far as it has written.
 		err = settled(ctx, loop, func() bool {
 			record, err := a.jobRecord(live)
 			return err == nil && strings.Contains(record.Output, "live marker")

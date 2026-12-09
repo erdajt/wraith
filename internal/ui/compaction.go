@@ -82,6 +82,7 @@ func (a *App) failUnseen() {
 }
 
 // finishCompact saves accepted compacted context and resumes pending work when still applicable.
+// the call compaction made room for is owed like any other, so it survives a start that fails.
 func (a *App) finishCompact(m compactMsg) tea.Cmd {
 	a.busy = false
 	a.compacting = false
@@ -108,7 +109,6 @@ func (a *App) finishCompact(m compactMsg) tea.Cmd {
 		return a.reoffer()
 	}
 	if a.onScreen() {
-		// the windows and their folds show this conversation, so they follow its messages to their new places.
 		a.remapConversation(a.Session.Messages, m.Session.Messages)
 		a.thinkingExpanded = map[string]bool{}
 	}
@@ -128,7 +128,6 @@ func (a *App) finishCompact(m compactMsg) tea.Cmd {
 		return a.runPendingTool()
 	}
 	if a.pendingAgent {
-		// the call compaction made room for is owed like any other, so it survives a start that fails.
 		a.pendingAgent = false
 		return a.continueEvidence()
 	}
@@ -144,7 +143,6 @@ func (a *App) declineOverflow() {
 	a.pendingPrompt = ""
 	a.pendingAgent = false
 	if a.call != nil && a.call.result != nil {
-		// the call was made: the assistant is told its reply is gone, not left to think nothing happened.
 		a.toolNotice("the last tool call was made, but its reply was not kept: the conversation had no room for it.")
 		a.cancelCall()
 	}
@@ -153,6 +151,7 @@ func (a *App) declineOverflow() {
 }
 
 // declineCompact persists a decline and starts compaction after the third refusal.
+// an approval still pending is offered again and waits for quiet: another key may follow the one that answered.
 func (a *App) declineCompact() tea.Cmd {
 	a.popup = nil
 	a.Session.Declines++
@@ -162,7 +161,6 @@ func (a *App) declineCompact() tea.Cmd {
 		return a.startCompact()
 	}
 	if a.proposal != nil {
-		// the key that answered this question may be followed by another: the approval waits for quiet like any other.
 		return a.offer()
 	}
 	return nil

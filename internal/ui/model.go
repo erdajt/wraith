@@ -101,6 +101,7 @@ type terminalMsg struct {
 	Open  bool
 }
 
+// App is the workspace. dangerous lasts until it closes and is never read from or written to configuration.
 type App struct {
 	configEditBase     *config.Config
 	pluginLoadCancel   context.CancelFunc
@@ -135,17 +136,12 @@ type App struct {
 	keymaps           *keymap.Registry
 	*conversationView
 	*conversation
-	shown *conversation
-	// statusSeen is the status extensions were last told about.
-	statusSeen string
-	// pictures is the terminal that is handed the pictures extensions place in their text, and picturesSent the
-	// ones it holds for the extensions loaded now.
-	pictures     io.Writer
-	picturesSent map[int]bool
-	picturesOf   *plugin.Runtime
-	// jobsRead is when an open list of jobs was last read from what runs.
-	jobsRead time.Time
-	// home is the user's own conversation while one of its agents is on screen in its place.
+	shown                  *conversation
+	statusSeen             string
+	pictures               io.Writer
+	picturesSent           map[int]bool
+	picturesOf             *plugin.Runtime
+	jobsRead               time.Time
 	home                   *conversation
 	lent                   *conversation
 	background             map[string]*conversation
@@ -206,11 +202,9 @@ type App struct {
 	loading                        bool
 	connected                      bool
 	demo                           bool
-	// dangerous runs what the assistant asks for without asking the user. it lasts until the workspace closes
-	// and is never read from or written to configuration.
-	dangerous    bool
-	showThinking bool
-	resumePrompt *string
+	dangerous                      bool
+	showThinking                   bool
+	resumePrompt                   *string
 }
 
 // New initializes the workspace, loads private context and recovers command history outside demo mode.
@@ -276,7 +270,6 @@ func New(c config.Config, p config.Paths, s session.Session, demo bool, extensio
 	a.pendingRuns, a.awaited, a.unsaved = map[string]runner.Record{}, map[string]time.Time{}, map[string]bool{}
 	a.jobs = runner.NewManager(a.history(), c.Execution.MaxJobs)
 	if !demo {
-		// what was recovered is reported even when another journal could not be.
 		recovered, e := a.history().Recover()
 		switch {
 		case e != nil && len(recovered) > 0:
@@ -325,6 +318,7 @@ func (a *App) ticker() tea.Cmd {
 }
 
 // Close cancels active work and closes owned shell panes once.
+// jobs stop before plugins close, so an extension task records that quitting ended it.
 func (a *App) Close() {
 	a.once.Do(func() {
 		a.cancelCall()
@@ -333,7 +327,6 @@ func (a *App) Close() {
 			a.pluginLoadCancel()
 		}
 		if a.jobs != nil {
-			// jobs stop before plugins close, so an extension task records that quitting ended it.
 			a.jobs.Close()
 		}
 		if a.plugins != nil {

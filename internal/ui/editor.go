@@ -26,9 +26,9 @@ type editedMsg struct {
 }
 
 // edit prepares an editing file and hands terminal control to the configured editor.
+// the editor takes the terminal, so it waits for a reply being written, which could not be read behind it.
 func (a *App) edit(kind, language, text string, index int) tea.Cmd {
 	if a.shown.busy || a.busy && a.conversation == a.root() {
-		// the editor takes the terminal, and a reply that is being written cannot be shown or read behind it.
 		return a.afterTurn("editor", "the editor", func() tea.Cmd { return a.edit(kind, language, text, index) })
 	}
 	if a.busy {
@@ -158,7 +158,6 @@ func (a *App) editResponse() tea.Cmd {
 func (a *App) finishEdit(m editedMsg) tea.Cmd {
 	cmd := a.applyEdit(m)
 	if m.Kind == "run" || m.Kind == "extension-tool" {
-		// an edit that was not saved, or could not be used, leaves the request as it was: undecided.
 		if again := a.reoffer(); again != nil {
 			return again
 		}
@@ -167,6 +166,7 @@ func (a *App) finishEdit(m editedMsg) tea.Cmd {
 }
 
 // applyEdit applies one finished edit to what it was opened for.
+// output is opened only to be read: nothing of it is taken back, saved or not.
 func (a *App) applyEdit(m editedMsg) tea.Cmd {
 	a.editing = false
 	text, saved, err := m.File.Result(m.Err)
@@ -186,7 +186,6 @@ func (a *App) applyEdit(m editedMsg) tea.Cmd {
 		return nil
 	}
 	if m.Kind == "output" {
-		// output is opened to be read: nothing of it is taken back, saved or not.
 		applied = true
 		a.notice = "back from the output"
 		return nil

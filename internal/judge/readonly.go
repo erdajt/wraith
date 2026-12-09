@@ -27,9 +27,8 @@ var writes = map[string][]string{
 var gitReads = []string{"status", "log", "diff", "show", "rev-parse", "ls-files", "blame"}
 
 // ReadOnly reports whether a shell command plainly does nothing but read and print: every program in it is a known
-// reader, nothing is written to a file, and no part of it is computed by running something else. The check's own
-// rules call reading safe anywhere, so such a command needs no model call to be cleared. Anything this cannot see
-// through is not read-only: it goes to the check like every other request.
+// reader, nothing is written to a file, and no part of it is computed by running something else. the check's rules
+// call reading safe anywhere, so it needs no model call; anything this cannot see through goes to the check.
 func ReadOnly(command string) bool {
 	file, err := syntax.NewParser(syntax.Variant(syntax.LangBash)).Parse(strings.NewReader(command), "")
 	if err != nil || len(file.Stmts) == 0 {
@@ -74,6 +73,7 @@ func reads(statement *syntax.Stmt) bool {
 }
 
 // reader reports whether a program and its arguments are one of the known readers used as a reader.
+// git's subcommand comes first, so no option of git itself can change what runs.
 func reader(words []string) bool {
 	name := words[0]
 	if !slices.Contains(readers, name) {
@@ -87,7 +87,6 @@ func reader(words []string) bool {
 		}
 	}
 	if name == "git" {
-		// the subcommand comes first, so no option of git itself can change what runs.
 		return len(words) > 1 && slices.Contains(gitReads, words[1])
 	}
 	return true
@@ -115,6 +114,7 @@ func harmless(redirect *syntax.Redirect) bool {
 
 // literal returns a word's text when the shell computes none of it by running something. A variable may stand
 // in an argument, never in the name of the program.
+// such a variable is a plain $NAME or ${NAME}: no default, no substitution, no indirection.
 func literal(word *syntax.Word, variables bool) (string, bool) {
 	var text strings.Builder
 	var walk func(parts []syntax.WordPart) bool
@@ -133,7 +133,6 @@ func literal(word *syntax.Word, variables bool) (string, bool) {
 					return false
 				}
 			case *syntax.ParamExp:
-				// a plain $NAME or ${NAME}: no default, no substitution, no indirection.
 				if !variables || part.Param == nil || part.Excl || part.Length || part.Width || part.Index != nil ||
 					part.Slice != nil || part.Repl != nil || part.Exp != nil || part.Names != 0 {
 					return false

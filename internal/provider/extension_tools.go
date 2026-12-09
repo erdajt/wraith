@@ -53,6 +53,7 @@ func (c *Client) extensionPolicy(request ollama.Request, native bool) (string, [
 }
 
 // validateExtensionArguments checks both symbolic and redacted values against the frozen schema.
+// the id of a known job travels as the id it is, as it does in the stored request.
 func (c *Client) validateExtensionArguments(name string, arguments json.RawMessage, request ollama.Request) error {
 	catalog := c.extensionCatalog(request)
 	if err := catalog.Validate(name, arguments); err != nil {
@@ -63,7 +64,6 @@ func (c *Client) validateExtensionArguments(name string, arguments json.RawMessa
 			return "", err
 		}
 		if contextual.TrackedID(request.RunIDs, value) {
-			// the id of a known job travels as the id it is, as it does in the stored request.
 			return value, nil
 		}
 		return c.Variables.Redact(value), nil

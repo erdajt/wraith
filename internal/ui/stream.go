@@ -22,6 +22,8 @@ import (
 const maxQueued = 32
 
 // submit dispatches commands or persists a prompt after privacy and context-budget checks.
+// prompts still queued were written first, so they are sent first, in the same save.
+// nothing of the old turn is given up until the new one is saved.
 func (a *App) submit() tea.Cmd {
 	draft := a.Prompt.String()
 	text := strings.TrimSpace(draft)
@@ -58,7 +60,6 @@ func (a *App) submit() tea.Cmd {
 			a.notice = fmt.Sprintf("%d prompts are already queued · draft retained", maxQueued)
 			return nil
 		}
-		// the conversation is taken: the prompt waits its turn and joins the next model call.
 		a.queued = append(a.queued, text)
 		a.rememberInput(text)
 		a.Prompt = vim.New()
@@ -73,16 +74,13 @@ func (a *App) submit() tea.Cmd {
 
 	probe, _, _ := a.pendingEvidence()
 	released := a.releaseAwaited(&probe)
-	// prompts still queued were written first, so they are sent first, in the same save.
 	a.takeQueued(&probe)
 	switch {
 	case a.proposal != nil && a.proposal.revising:
 		probe.Messages = append(probe.Messages, session.Message{Role: "notice", Content: a.revision(*a.proposal)})
 	case a.pendingTool != nil && a.call != nil:
-		// the call is out or its reply is waiting: what it did is done, and only the reply is lost.
 		probe.Messages = append(probe.Messages, session.Message{Role: "notice", Content: "the last tool call was made, but its reply was not kept: the user sent a new prompt first."})
 	case a.proposal != nil && a.proposal.Continue || a.pendingTool != nil:
-		// the prompt takes the place of what the assistant was waiting to do, and the model is told so.
 		probe.Messages = append(probe.Messages, session.Message{Role: "notice", Content: "the last request was not run: the user sent a new prompt before deciding on it."})
 	}
 	probe.Messages = append(probe.Messages, session.Message{Role: "user", Content: text})
@@ -104,7 +102,6 @@ func (a *App) submit() tea.Cmd {
 	if probe.Title == "untitled" {
 		probe.Title = firstWords(text)
 	}
-	// nothing of the old turn is given up until the new one is saved.
 	if err := a.Store.Save(probe); err != nil {
 		a.notice = err.Error()
 		return nil
@@ -116,7 +113,6 @@ func (a *App) submit() tea.Cmd {
 	a.agentReads, a.pendingTool, a.further = 0, nil, nil
 	a.agentSteps = 0
 	a.generation, a.agentStopped = session.ID(), false
-	// a new prompt supersedes whatever the assistant was waiting to ask.
 	a.proposal, a.pendingAgent = nil, false
 	a.dropHeld()
 	for _, id := range released {
@@ -141,7 +137,6 @@ func (a *App) sendQueued() tea.Cmd {
 		return nil
 	}
 
-	// the prompts stay queued until the context has room, so declining compaction returns them to the draft.
 	probe, _, _ := a.pendingEvidence()
 	a.releaseAwaited(&probe)
 	a.takeQueued(&probe)
@@ -160,7 +155,6 @@ func (a *App) sendQueued() tea.Cmd {
 			return cmd
 		}
 		return a.raise("compaction", func() tea.Cmd {
-			// the queue may have gone back to the draft while this waited.
 			if len(a.queued) == 0 {
 				return nil
 			}
@@ -190,8 +184,8 @@ func (a *App) takeQueued(candidate *session.Session) bool {
 }
 
 // restoreQueued returns queued prompts to the draft, ahead of anything typed since, so nothing unsent is lost.
+// only the conversation on screen has a draft; any other keeps its prompts queued for its next call.
 func (a *App) restoreQueued() {
-	// the draft belongs to the conversation on screen; any other keeps its prompts queued for its next call.
 	if len(a.queued) == 0 || !a.onScreen() {
 		return
 	}
@@ -209,11 +203,12 @@ func (a *App) startChat() tea.Cmd {
 }
 
 // startChatSubmission retains the submitted draft until transformed context has passed validation.
+// thinking is checked before anything is added, so a call that cannot start leaves no trace when retried.
+// a call the user did not just submit never snapshots a shell pane they are typing in.
 func (a *App) startChatSubmission(submission *chatSubmission) tea.Cmd {
 	if a.onScreen() && a.loading {
 		a.notice = "model is loading"
 		if submission == nil {
-			// a turn that goes on after the model was changed waits for the new model and continues by itself.
 			a.modelWait = a.Session.ID + "/" + a.generation
 			a.notice = "model is loading · the assistant continues when it is ready"
 		}
@@ -227,7 +222,6 @@ func (a *App) startChatSubmission(submission *chatSubmission) tea.Cmd {
 		return nil
 	}
 
-	// checked before anything is added to the conversation, so a call that cannot start leaves no trace when retried.
 	think, err := a.Info.Think(a.Config.Thinking)
 	if err != nil && !a.onScreen() {
 		think, err = a.Info.Think("auto")
@@ -236,8 +230,6 @@ func (a *App) startChatSubmission(submission *chatSubmission) tea.Cmd {
 		a.notice = err.Error() + "; /retry after changing /think"
 		return nil
 	}
-	// a call the user did not just submit never snapshots a shell pane they are typing in,
-	// and the panes belong to the conversation on screen.
 	if a.Config.Execution.AutoShare && a.onScreen() && (submission != nil || !a.shellFocused()) {
 		if err := a.syncTerminalEvidence(); err != nil {
 			a.notice = err.Error()
@@ -259,7 +251,6 @@ func (a *App) startChatSubmission(submission *chatSubmission) tea.Cmd {
 			return nil
 		}
 		if submission != nil {
-			// the user's own send is what asks, so the question follows it directly.
 			return ask()
 		}
 		return a.raise("compaction", ask)
@@ -295,6 +286,8 @@ func (a *App) startChatSubmission(submission *chatSubmission) tea.Cmd {
 }
 
 // receive applies current stream events, persists completed responses and schedules follow-up actions.
+// what the user changed meanwhile applies once the reply is stored, before anything the reply leads to.
+// nothing is sent on top of a reply that failed: queued prompts return to the draft.
 func (a *App) receive(m streamMsg) tea.Cmd {
 	if m.Serial != a.streamSerial {
 		return nil
@@ -331,10 +324,8 @@ func (a *App) receive(m streamMsg) tea.Cmd {
 			a.phase = "thinking"
 		}
 		if m.Chunk.Thinks {
-			// the provider says the model thinks; whether it shares the text is seen as the pieces arrive.
 			a.partial.Thought, a.thinkingSince = max(a.partial.Thought, 1), time.Now()
 		} else if m.Chunk.Message.Content != "" && !a.thinkingSince.IsZero() {
-			// the first word ends the thinking: until the provider gives its own count, this one stands.
 			a.partial.Thought, a.thinkingSince = max(1, time.Since(a.thinkingSince).Milliseconds()), time.Time{}
 		}
 		return a.next()
@@ -352,7 +343,6 @@ func (a *App) receive(m streamMsg) tea.Cmd {
 			a.partial = m.Chunk.Message
 		}
 		a.partial.Interrupted = true
-		// nothing is sent on top of a reply that failed; the user decides with the text back in the draft.
 		a.restoreQueued()
 		a.notice = m.Err.Error() + " · /retry"
 	} else {
@@ -383,8 +373,6 @@ func (a *App) receive(m streamMsg) tea.Cmd {
 		a.notice = "save failed: " + err.Error()
 		return nil
 	}
-	// the reply is finished and stored: what the user changed while it was written takes effect before
-	// anything the reply leads to, so the next request is made under the new settings.
 	changed := a.applyDeferred(false)
 	if m.Err != nil {
 		return changed
@@ -401,8 +389,9 @@ func (a *App) receive(m streamMsg) tea.Cmd {
 }
 
 // act takes up what a finished reply asks for: a tool call, a command request, or a compaction that is due.
+// a request belongs to the reply that made it, so one that never reached a dialog ends here.
+// what the reply leads to is asked once the user's input is free; the approval follows the compaction answer.
 func (a *App) act(m streamMsg) tea.Cmd {
-	// a request belongs to the reply that made it, so one that never reached a dialog ends here.
 	a.proposal = nil
 
 	if a.protocol() == "agent" {
@@ -432,7 +421,6 @@ func (a *App) act(m streamMsg) tea.Cmd {
 		}
 	}
 
-	// what the reply leads to is asked once the user's input is free; the approval follows the compaction answer.
 	switch contextual.Decision(a.compactMode(), a.Session.Declines, a.chatUsed() >= int(float64(a.contextLimit())*a.Config.Compact.Threshold)) {
 	case "compact":
 		return a.startCompact()

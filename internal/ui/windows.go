@@ -25,7 +25,6 @@ func (a *App) windowPlaces() []windowPlace {
 		}
 		x, y := min(max(0, window.Column), max(0, a.conversationWidth()-3)), min(max(0, window.Row), max(0, a.bodyHeight()-3))
 		if window.Position == "center" {
-			// a centered float keeps to the middle of the body whatever the terminal's size becomes.
 			x, y = max(0, a.conversationWidth()-max(3, window.Width))/2, max(0, a.bodyHeight()-max(3, window.Height))/2
 		}
 		width, height := min(max(3, window.Width), a.conversationWidth()-x), min(max(3, window.Height), a.bodyHeight()-y)
@@ -75,7 +74,6 @@ func (a *App) focusWindow(id uint64) {
 	a.focus = "chat"
 	a.notice = ""
 	if view.surface == nil {
-		// an extension's page or shell names itself; only a view of the conversation is announced as one.
 		a.notice = fmt.Sprintf("conversation window %d · %d open", id, len(a.windows))
 	}
 }

@@ -58,6 +58,7 @@ end)
 }
 
 // TestCompletionRoleRejectsRequestKeymap covers host configuration, which reaches the registry without a Lua call.
+// staged by hand, the binding marks the id retained; the append site must still keep it private.
 func TestCompletionRoleRejectsRequestKeymap(t *testing.T) {
 	e, r, entry := completerMappingFixture(t, "")
 	ordinary, _ := r.Manifest().LookupCommand("ordinary")
@@ -76,7 +77,6 @@ func TestCompletionRoleRejectsRequestKeymap(t *testing.T) {
 		t.Fatal("rejected request keymap changed the registry")
 	}
 
-	// staged by hand, the binding marks the id retained; the append site must still keep it private.
 	e.syncOwnerBindings(forged.Keymaps, "config")
 	e.manifest.Config = forged
 	e.refreshManifest()
@@ -127,7 +127,6 @@ end)
 		t.Fatal("rejected control publication kept its layers")
 	}
 
-	// the nested call validates while the completer layer is hidden under a valid top mapping.
 	setLuaText(e, "mapping_target", entry.Complete)
 	result = invokeDeferredRequest(t, e, r, cover.Binding.Callback, "", nil)
 	if luaText(e, "cover_result") != "refused" {

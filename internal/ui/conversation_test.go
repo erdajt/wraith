@@ -57,7 +57,6 @@ func TestBackgroundConversationRunsWithoutTouchingTheOneOnScreen(t *testing.T) {
 		}
 	})
 
-	// the conversation on screen is mid-reply.
 	shown := a.shown
 	a.Session.Messages = []session.Message{{Role: "user", Content: "question on screen"}}
 	a.generation, a.agentStopped = session.ID(), false
@@ -96,7 +95,6 @@ func TestBackgroundConversationRunsWithoutTouchingTheOneOnScreen(t *testing.T) {
 		t.Fatal("the agent's request was not held with its own conversation")
 	}
 
-	// the user answers it where they can see it; here that is done on the agent's conversation directly.
 	a.within(agent, func() tea.Cmd {
 		open := a.held.open
 		a.held = nil
@@ -108,7 +106,6 @@ func TestBackgroundConversationRunsWithoutTouchingTheOneOnScreen(t *testing.T) {
 	a.within(agent, a.runApproved)
 	untouched("after the agent's command was approved")
 
-	// a job of the conversation on screen finishes while the agent's command does.
 	own := runner.Record{ID: session.ID(), Session: shown.Session.ID, Generation: shown.generation, Agent: true, ShareOutput: true, Command: "id", Status: "completed", Output: "uid=1000\n", Finished: time.Now()}
 	a.pendingRuns[own.ID] = own
 	pump(t, a, "the agent's final reply", func() bool {
@@ -127,7 +124,6 @@ func TestBackgroundConversationRunsWithoutTouchingTheOneOnScreen(t *testing.T) {
 		t.Fatal("the agent's turn took a job of the conversation on screen")
 	}
 
-	// the reply on screen ends; only then does its own job reach it.
 	a.Update(streamMsg{owner: shown, Serial: 1, Final: true, Chunk: ollama.Response{Done: true, Message: session.Message{Role: "assistant", Content: "full reply"}}})
 	a.popup = nil
 	pump(t, a, "the job on screen", func() bool { return len(a.Session.DeliveredRuns) == 1 && !a.busy })

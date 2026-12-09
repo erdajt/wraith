@@ -62,6 +62,7 @@ func returningProvider(t *testing.T, r *Runtime) InvocationBinding {
 }
 
 // TestCompletionOrdinaryCallbacksIgnoreReturns collects a return only for a completion's own start.
+// a hold is no outcome for a provider, so its request stays live until the host closes it.
 func TestCompletionOrdinaryCallbacksIgnoreReturns(t *testing.T) {
 	e, r, _ := completionActorFixture(t, countingCompleter, ordinaryCallbacks)
 	ignored := func(role string, result Result, live ...*Invocation) {
@@ -119,8 +120,6 @@ return { { text = "ignored", from = 7, to = 17 } }`)
 	}
 	publishDeferredResult(t, e, r, true, nil)
 
-	// a provider continuation returns the same table and is still an ordinary callback.
-	// a hold is no outcome for a provider, so its request stays live until the host closes it.
 	ignored("continuation", invokeDeferredRequest(t, e, r, acceptedHandle, tool.ID, nil), provider, tool)
 	provider.Close()
 

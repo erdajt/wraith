@@ -34,7 +34,6 @@ func (a *App) shareRun(r runner.Record) tea.Cmd {
 		return nil
 	}
 	if a.busy {
-		// shared output is something new for the assistant to read, so it joins once the answer under way is done.
 		return a.later("share "+r.ID, "sharing the output", true, func() tea.Cmd { return a.shareRun(r) })
 	}
 
@@ -80,7 +79,6 @@ func (a *App) shareRun(r runner.Record) tea.Cmd {
 func (a *App) continueEvidence() tea.Cmd {
 	a.owe()
 	if a.held != nil {
-		// the waiting question is answered first; the call stays owed and carries what was just added.
 		return nil
 	}
 	if !a.storeRuns() {
@@ -99,7 +97,6 @@ func (a *App) continueEvidence() tea.Cmd {
 			delete(a.awaited, id)
 		}
 		if prompts {
-			// a prompt from the user gives the turn fresh budgets, as a submitted one does.
 			a.queued, a.agentSteps, a.agentReads = nil, 0, 0
 			a.dropFurther("the user sent a new prompt first")
 		}
@@ -113,7 +110,6 @@ func (a *App) continueEvidence() tea.Cmd {
 	cmd := a.startChat()
 	switch {
 	case a.busy || a.popup != nil || a.held != nil || a.demo:
-		// a request or its compaction started, or the user is being asked or will be.
 		a.receiptSession, a.receiptGeneration = "", ""
 	default:
 		a.popup, a.pendingAgent = popup, false
@@ -123,6 +119,8 @@ func (a *App) continueEvidence() tea.Cmd {
 }
 
 // commandEvidence builds redacted command evidence with bounded head and tail output when sharing permits it.
+// lines are kept whole, with room set aside for the line that names a gap so the end is never cut for it.
+// a conversation's progress lines are left out: its notice carries the report and the rest is read on demand.
 func (a *App) commandEvidence(r runner.Record) session.Evidence {
 	evidence := session.Evidence{ID: r.ID, Kind: "result", Title: r.Title, Command: a.Variables.Redact(r.Command), Tool: toolName(r), Directory: a.Variables.Redact(r.Directory), Status: r.Status, Stopped: r.StopCause, ExitCode: r.ExitCode, Hidden: r.OutputHidden || !r.ShareOutput}
 	if evidence.Hidden {
@@ -131,7 +129,6 @@ func (a *App) commandEvidence(r runner.Record) session.Evidence {
 
 	query := runner.Query{Limit: 40}
 	if r.Delegated {
-		// a conversation's own progress lines are for reading on demand; its notice carries the report.
 		query.Pattern, query.Regex = "^([^"+strings.TrimSpace(progressMark)+"]|$)", true
 	}
 	page, err := runner.ReadOutput(r, query, a.Variables)
@@ -141,8 +138,6 @@ func (a *App) commandEvidence(r runner.Record) session.Evidence {
 	}
 	evidence.Stats = &page.Stats
 
-	// whole lines are kept within the context budget: the start, and the end, which says how the command went.
-	// the line that names a gap is short; its room is set aside so that the end of the output is never cut for it.
 	budget := min(a.Config.Execution.OutputContext, max(256, (a.contextLimit()-a.Config.Predict)/4)) - 48
 	size := func(lines []runner.OutputLine) (n int) {
 		for _, line := range lines {
@@ -150,11 +145,9 @@ func (a *App) commandEvidence(r runner.Record) session.Evidence {
 		}
 		return n
 	}
-	// end is the number of the last line, when it is known.
 	head, tail, end := page.Lines, []runner.OutputLine(nil), int64(0)
 	switch {
 	case r.Delegated:
-		// what follows a conversation's report is read on demand, from where this stops.
 	case page.Next != 0:
 		end = int64(page.Stats.RetainedLines)
 		if r.Truncated && r.TailOffset > 0 {
@@ -258,7 +251,6 @@ func (a *App) takeFurther() (tea.Cmd, bool) {
 		return nil, false
 	}
 	a.Session, a.further = candidate, a.further[1:]
-	// the model is owed nothing yet: its own next request comes before its next answer.
 	a.receiptSession, a.receiptGeneration = "", ""
 	return a.act(streamMsg{Chunk: ollama.Response{Message: message}}), true
 }

@@ -129,7 +129,6 @@ func TestOneDialogIsLentAtATimeAndStoppingReturnsTheScreen(t *testing.T) {
 	if a.lent != first || second.popup != nil || second.held == nil {
 		t.Fatal("the longest waiting conversation did not get the screen alone")
 	}
-	// a question of the conversation on screen waits behind a lent dialog.
 	own := false
 	a.held = &question{"compaction", func() tea.Cmd { own = true; return nil }}
 	a.Update(tick(time.Now()))

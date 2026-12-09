@@ -27,6 +27,7 @@ func created(t *testing.T, a *App, name string) string {
 
 // reload applies a configuration reload and, once it is accepted, lets the packages wraith ships start as the running program would.
 // it returns the notice the reload itself left.
+// it waits until every shipped package has registered: one still loading would wait for an answer that never comes.
 func reload(t *testing.T, a *App) string {
 	t.Helper()
 	before := a.plugins
@@ -36,8 +37,6 @@ func reload(t *testing.T, a *App) string {
 		return notice
 	}
 	runWorkspace(t, a, next, func(ctx context.Context, loop func(func() tea.Cmd)) error {
-		// every shipped package has registered: one that is still loading when the loop stops leaves the
-		// runtime waiting for an answer no later call would give it.
 		return settled(ctx, loop, func() bool {
 			return offered(a, "send_message") && len(a.pluginManifest.Listeners["jobs_changed"]) > 0
 		})

@@ -27,10 +27,9 @@ func (a *App) inputLive() bool {
 	return time.Since(a.lastKey) < time.Second
 }
 
-// raise opens a question the assistant caused, or holds it while the user's input is live.
-// open runs before any dialog of the question exists, so nothing of it can be answered by a key meant for something else.
-// a conversation holds one question at a time: its loop makes no model call while one waits, so no second can arise.
-// a conversation that is not on screen always holds, because its question can only be answered where the user can see it.
+// raise opens a question the assistant caused, or holds it while the user's input is live or it is off screen,
+// where nobody could answer it. open runs before any dialog exists, so no key meant for something else answers it.
+// a conversation holds one question at a time: its loop makes no model call while one waits, so no second arises.
 func (a *App) raise(label string, open func() tea.Cmd) tea.Cmd {
 	if !a.onScreen() || a.inputLive() {
 		a.held = &question{label, open}
@@ -47,6 +46,7 @@ func (a *App) deciding() bool {
 }
 
 // openHeld opens the held question of the conversation on screen once input is free, or at once when the user asks.
+// an approval nobody asked to see opens on a choice that runs nothing, in case a key was already on its way.
 func (a *App) openHeld(asked bool) tea.Cmd {
 	if a.held == nil || !a.onScreen() || a.busy || a.loading || a.editing || a.popup != nil || a.pluginDialog != nil {
 		return nil
@@ -55,7 +55,6 @@ func (a *App) openHeld(asked bool) tea.Cmd {
 		return nil
 	}
 	open := a.held.open
-	// an approval nobody asked to see opens on a choice that runs nothing, in case a key was already on its way.
 	a.held, a.wary = nil, !asked
 	return open()
 }
@@ -123,20 +122,18 @@ func (a *App) dropHeld() {
 }
 
 // approveProposal opens the approval of the pending request, if it still exists.
+// one that could not be shown could never be answered: it is dropped, and the conversation is told why.
 func (a *App) approveProposal() tea.Cmd {
 	request := a.proposal
 	if request == nil {
 		return nil
 	}
-	// a change request that was given up leaves the request as it was.
 	request.revising = false
 	if a.dangerous && request.Continue {
-		// nobody is asked.
 		return a.runUnasked()
 	}
 	cmd := a.approve(*request)
 	if a.proposal == request {
-		// it could not be shown, so it could never be answered; the status line says why, and so does the conversation.
 		a.proposal = nil
 		if request.Continue {
 			a.unanswered("the request was not offered to the user and did not run: "+a.Variables.Redact(a.notice)+".", a.notice)
@@ -169,18 +166,16 @@ func (a *App) reoffer() tea.Cmd {
 
 // offer puts the assistant's pending request to whoever decides in the current mode.
 // in dangerous mode that is nobody, so there is no dialog to keep away from the user's keys.
+// auto mode runs a plainly read-only command without the model call a check costs, and checks a request once.
 func (a *App) offer() tea.Cmd {
 	if p := a.proposal; p != nil && p.Continue {
 		switch {
 		case a.dangerous:
 			return a.approveProposal()
 		case a.mode() == "auto" && !p.judged && p.Extension == nil && judge.ReadOnly(p.Command):
-			// a command that plainly only reads is what the check's own rules clear, so it runs without the
-			// seconds a model call takes.
 			p.judged = true
 			return a.runUnasked()
 		case a.mode() == "auto" && !p.judged && p.Extension == nil:
-			// a request is checked once: one the check sent to the user stays the user's to decide.
 			return a.startJudge(judge.Action{Command: a.Variables.Redact(p.Command), Background: p.Background}, p, nil)
 		}
 	}
@@ -204,13 +199,12 @@ func (a *App) protocol() string {
 }
 
 // modeCommand shows or sets the execution mode. a saved mode is written to configuration; dangerous is not.
+// a mode that changes how requests are made waits for the reply being written; who approves changes at once.
 func (a *App) modeCommand(arg string) tea.Cmd {
 	var cmd tea.Cmd
 	switch arg {
 	case "":
 	case "manual", "blocks", "auto":
-		// a mode that changes how the assistant makes requests waits for the reply being written under the
-		// old one; a change of who approves takes effect at once.
 		if a.replying() && (arg == "blocks") != (a.protocol() == "blocks") {
 			return a.later("mode", "mode "+arg, false, func() tea.Cmd { return a.modeCommand(arg) })
 		}
@@ -218,7 +212,6 @@ func (a *App) modeCommand(arg string) tea.Cmd {
 		if a.Config.Execution.Mode != arg {
 			cmd = a.change("execution.mode", arg)
 			if a.Config.Execution.Mode != arg {
-				// the status line already says why the mode could not be saved.
 				return cmd
 			}
 		}

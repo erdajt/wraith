@@ -81,7 +81,6 @@ func TestModelChangedDuringAReplyIsUsedForTheRestOfTheTurn(t *testing.T) {
 		t.Fatalf("the model was not changed when the reply finished: %s, loading %v: %q", a.Session.Model, a.loading, a.notice)
 	}
 
-	// the turn goes on while the new model loads: it waits, and continues by itself.
 	if cmd := a.startChat(); cmd != nil || a.busy || a.modelWait == "" {
 		t.Fatalf("a turn did not wait for the model: %q", a.notice)
 	}

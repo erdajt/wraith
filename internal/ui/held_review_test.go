@@ -60,7 +60,6 @@ func TestApprovalNobodyOpenedStartsOnAChoiceThatRunsNothing(t *testing.T) {
 		t.Fatalf("an approval opened by the tick does not start on viewing: %+v", a.popup)
 	}
 
-	// one that opens the moment the reply ends, under the user's eyes, keeps its usual first choice.
 	b := fixture(t)
 	b.generation, b.agentStopped = session.ID(), false
 	quiet(b)
@@ -69,7 +68,6 @@ func TestApprovalNobodyOpenedStartsOnAChoiceThatRunsNothing(t *testing.T) {
 		t.Fatal("an approval opened at once did not start on its first choice")
 	}
 
-	// a tick that opened a question which was not an approval leaves no caution behind for a later one.
 	c := fixture(t)
 	c.generation, c.agentStopped = session.ID(), false
 	c.held = &question{"compaction", func() tea.Cmd { return nil }}

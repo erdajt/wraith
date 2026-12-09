@@ -36,6 +36,7 @@ func finishCompletionValue(t *testing.T, e *engine, r *Runtime, request Invocati
 }
 
 // TestCompletionReplyLimitsItemCount refuses the 129th entry before reading any of them.
+// malformed entries tell the two checks apart: within the limit an entry is refused, past it the count is.
 func TestCompletionReplyLimitsItemCount(t *testing.T) {
 	e, r, request := completionActorFixture(t, scriptedCompleter, "")
 	const limit = "completion item limit exceeded"
@@ -62,7 +63,6 @@ func TestCompletionReplyLimitsItemCount(t *testing.T) {
 		call, result := finishCompletionValue(t, e, r, request, luaCompletionItems(e, valid(129)))
 		requireCompletionFailure(t, call, result, limit)
 	})
-	// malformed entries tell the two checks apart: within the limit an entry is refused, past it the count is.
 	t.Run("128 malformed entries", func(t *testing.T) {
 		call, result := finishCompletionValue(t, e, r, request, malformed(128))
 		requireCompletionFailure(t, call, result, "completion items require plain tables")
@@ -107,6 +107,7 @@ func TestCompletionReplyLimitsPresentationText(t *testing.T) {
 }
 
 // TestCompletionReplyLimitsEncodedSize measures the canonical array, not the Lua table.
+// every text byte is one encoded byte, so trimming the fixture's last item lands on the exact size.
 func TestCompletionReplyLimitsEncodedSize(t *testing.T) {
 	e, r, request := completionActorFixture(t, scriptedCompleter, "")
 	sized := func(size int) []CompletionItem {
@@ -119,7 +120,6 @@ func TestCompletionReplyLimitsEncodedSize(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		// every text byte is one encoded byte, so trimming the last item lands on the exact size.
 		items[62].Text = items[62].Text[:1024-(len(encoded)-size)]
 		if encoded, err = json.Marshal(items); err != nil || len(encoded) != size {
 			t.Fatalf("fixture encoded %d bytes, want %d: %v", len(encoded), size, err)

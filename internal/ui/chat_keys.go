@@ -90,7 +90,6 @@ func (a *App) chatInput(k tea.KeyMsg) tea.Cmd {
 		return a.moveChatText(key, 1)
 	}
 	if a.chatG && (key == "t" || key == "T") {
-		// the user's conversation and its agents are stepped through the way vim steps through tabs.
 		a.chatG, a.chatCount = false, ""
 		if key == "T" {
 			return a.turnTo(-1)

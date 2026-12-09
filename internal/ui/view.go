@@ -9,6 +9,7 @@ import (
 )
 
 // View composes the workspace frame, including transcript, prompt, status bars and overlays.
+// a waiting request stays in the status line until it is answered: a notice cannot overwrite it.
 func (a *App) View() string {
 	p := a.Config.Palette()
 	if a.width < 50 || a.height < 18 {
@@ -32,7 +33,6 @@ func (a *App) View() string {
 	}
 	logo := bold(p.Accent, "  ◈ W R A I T H") + ink(p.Muted, "  /  "+state)
 	if place := a.place(); place != "" {
-		// an agent's conversation is never mistaken for the user's own.
 		logo += ink(p.Muted, "  /  ") + bold(p.Second, ansi.Truncate(clean(place), max(12, w-60), "…"))
 	}
 	mode, focused := a.modeName(), a.focus
@@ -103,7 +103,6 @@ func (a *App) View() string {
 	rows[inputY+5] = base(p, ink(p.Border, "╰"+strings.Repeat("─", mainW-2)+"╯"), mainW) + base(p, "", w-mainW)
 	status := a.noticeText(a.notice, p)
 	if waiting := a.waiting(); waiting != "" {
-		// shown until the request is answered, so it cannot be overwritten like an ordinary notice.
 		status = waiting + " waiting" + tip(" · ", "/pending opens it now", p)
 		if a.notice != "" {
 			status += " · " + a.noticeText(a.notice, p)

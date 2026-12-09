@@ -26,6 +26,7 @@ var earlier = map[string]string{"poll": "task_output", "output": "task_output", 
 
 // modernize rewrites a request in the shape older builds used, the tool's own name with its fields beside it,
 // as the call to the extension tool of that name. a request already in today's shape is left alone.
+// every field given travels: one the tool does not have is refused by its schema with a correction, not dropped.
 func (r *ToolRequest) modernize() {
 	name, legacy := earlier[r.Tool]
 	if !legacy {
@@ -38,8 +39,6 @@ func (r *ToolRequest) modernize() {
 	if offset == 0 {
 		offset = r.From
 	}
-	// every field that was given travels, whatever the tool: one that does not belong to it is then refused
-	// by the tool's schema with a correction, not dropped without a word.
 	arguments := map[string]any{"id": r.ID}
 	set := func(key string, value any, given bool) {
 		if given {
@@ -113,6 +112,7 @@ func RequestedTool(content string) (*ToolRequest, error) {
 }
 
 // displayTools replaces tool requests with readable status labels.
+// an answered request gets no label: the row below says it again, with what came of it.
 func displayTools(content string, answered bool) string {
 	var out strings.Builder
 	position := 0
@@ -126,7 +126,6 @@ func displayTools(content string, answered bool) string {
 			if err == nil {
 				request.modernize()
 				if !answered {
-					// an answered request is said again, with what came of it, by the row below.
 					out.WriteString("[tool · " + request.Name + "]\n")
 				}
 			} else {

@@ -7,6 +7,7 @@ import (
 )
 
 // recoverTransformedBudget restores an untouched submitted draft before offering compaction.
+// a restored draft is the one the question is about, so it does not hold the question back.
 func (a *App) recoverTransformedBudget(m streamMsg) tea.Cmd {
 	a.notice = m.Err.Error()
 	a.pendingAgent = true
@@ -20,7 +21,6 @@ func (a *App) recoverTransformedBudget(m streamMsg) tea.Cmd {
 		}
 		a.Session = candidate
 		a.Prompt.Set(m.Submission.Draft)
-		// prompts queued behind the one that came back follow it, in the order they were written.
 		if len(a.queued) > 0 {
 			a.Prompt.Set(strings.Join(append([]string{m.Submission.Draft}, a.queued...), "\n\n"))
 			a.queued = nil
@@ -40,7 +40,6 @@ func (a *App) recoverTransformedBudget(m streamMsg) tea.Cmd {
 		return nil
 	}
 	if restored {
-		// the draft in the prompt is the one this very question is about, so it does not hold the question back.
 		return ask()
 	}
 	return a.raise("compaction", ask)

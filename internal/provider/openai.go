@@ -14,6 +14,7 @@ import (
 )
 
 // OpenAI streams a chat-completions response and accumulates content, thinking and usage.
+// native calls arrive in order: a piece belongs to the last call or opens the next one.
 func (a *API) OpenAI(ctx context.Context, req ollama.Request, emit func(ollama.Response)) (ollama.Response, error) {
 	messages := make([]map[string]any, 0, len(req.Messages))
 	for _, m := range req.Messages {
@@ -133,7 +134,6 @@ func (a *API) OpenAI(ctx context.Context, req ollama.Request, emit func(ollama.R
 				return &ollama.ActionError{Problem: "provider choice continued after its finish reason"}
 			}
 			for _, delta := range choice.Delta.Tools {
-				// calls arrive in order: a piece belongs to the last call or opens the next one.
 				if len(req.Tools) == 0 || choice.Index != 0 || delta.Index < len(calls)-1 || delta.Index > len(calls) || delta.Index >= ollama.MaxCalls || result.Reason != "" || result.Done || delta.Type != "" && delta.Type != "function" {
 					return &ollama.ActionError{Problem: "native request is unavailable, one too many or out of order"}
 				}

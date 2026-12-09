@@ -40,20 +40,17 @@ type Request struct {
 	Options          Options           `json:"options"`
 }
 type Response struct {
-	Calls []Call `json:"-"`
-	// Further holds the requests an answer made after its first, in the order it made them.
-	Further []string `json:"-"`
-	// Thinks marks a streamed piece that carries no text and says the model has begun to think.
-	Thinks  bool            `json:"-"`
-	Message session.Message `json:"message"`
-	Done    bool            `json:"done"`
-	Reason  string          `json:"done_reason"`
-	Error   string          `json:"error"`
-	// Window is the context the model has, when the provider says so with its reply.
-	Window       int   `json:"-"`
-	PromptCount  int   `json:"prompt_eval_count"`
-	EvalCount    int   `json:"eval_count"`
-	EvalDuration int64 `json:"eval_duration"`
+	Calls        []Call          `json:"-"`
+	Further      []string        `json:"-"`
+	Thinks       bool            `json:"-"`
+	Message      session.Message `json:"message"`
+	Done         bool            `json:"done"`
+	Reason       string          `json:"done_reason"`
+	Error        string          `json:"error"`
+	Window       int             `json:"-"`
+	PromptCount  int             `json:"prompt_eval_count"`
+	EvalCount    int             `json:"eval_count"`
+	EvalDuration int64           `json:"eval_duration"`
 }
 type Thinking struct {
 	Values  []any `json:"values"`

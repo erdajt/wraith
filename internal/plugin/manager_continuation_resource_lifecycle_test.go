@@ -3,6 +3,7 @@ package plugin
 import "testing"
 
 // TestManagerResourceReceiptPrunesRetiredBirths reuses receipt capacity after rejected and accepted registrations.
+// a final callback prunes the last released callback before the retained registrations are compared.
 func TestManagerResourceReceiptPrunesRetiredBirths(t *testing.T) {
 	r := openManagerRuntime(t, `local receipts = require("wraith.manager.install_continuations")
 local receipt
@@ -69,7 +70,6 @@ end)`)
 		}
 	}
 
-	// a final callback prunes the last released callback before comparing retained registrations.
 	added := submitManagerCommand(t, r, "add", "")
 	if added.Err != nil || added.Manifest == nil {
 		t.Fatalf("final registration: %+v", added)

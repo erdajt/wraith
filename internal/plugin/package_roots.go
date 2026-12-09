@@ -23,14 +23,12 @@ type OfficialPackage struct {
 	Name, Source, Directory, Module string
 }
 
+// Options are what a runtime is opened with. Defaults are modules set up after init.lua unless it loaded them itself.
 type Options struct {
-	Paths    config.Paths
-	Packages []PackageRoot
-	// Defaults are modules set up after init.lua unless it loaded them itself.
-	Defaults []string
-	// Official is what wraith.plugins.official() reports.
-	Official []OfficialPackage
-	// Diagnostics are startup problems the host met before lua ran, shown with lua's own.
+	Paths       config.Paths
+	Packages    []PackageRoot
+	Defaults    []string
+	Official    []OfficialPackage
 	Diagnostics []string
 }
 

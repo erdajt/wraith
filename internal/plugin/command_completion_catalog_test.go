@@ -3,6 +3,7 @@ package plugin
 import "testing"
 
 // TestNativeCompletionChecksCurrentCatalog independently rejects valid envelopes after exact claims change.
+// a fresh receiver represents each accepted catalog, without claiming a publication transition.
 func TestNativeCompletionChecksCurrentCatalog(t *testing.T) {
 	for _, state := range []string{"alias stolen", "literal shadow", "completer removed", "bang disabled", "owner retired"} {
 		t.Run(state, func(t *testing.T) {
@@ -64,7 +65,6 @@ wraith.commands.create("probe", function() end, "ordinary replacement", {
 				e.surfaces.RevokeOwner(request.Binding.Owner)
 			}
 
-			// a fresh receiver represents this accepted catalog, without claiming a publication transition.
 			r := deferredActor(t, e)
 			rejectCompletionRequest(t, r, request)
 		})

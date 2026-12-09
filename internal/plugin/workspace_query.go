@@ -51,6 +51,7 @@ var workspaceFields = map[string]string{
 }
 
 // Validate checks query bounds independently of the Lua caller before host work starts.
+// a job named for a conversation may be given by the start of its id, which the host completes.
 func (q WorkspaceQuery) Validate() error {
 	if _, ok := workspaceFields[q.Kind]; !ok {
 		return errors.New("unknown workspace query")
@@ -60,7 +61,6 @@ func (q WorkspaceQuery) Validate() error {
 	for _, id := range []string{o.ID, o.Session} {
 		if id != "" {
 			if _, err := hex.DecodeString(id); err != nil || len(id) != 24 || strings.ToLower(id) != id {
-				// a job named for a conversation may be given by the start of its id, which the host completes.
 				if job && o.Session != "" && id == o.ID && jobPrefix.MatchString(id) {
 					continue
 				}

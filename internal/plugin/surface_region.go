@@ -7,17 +7,16 @@ import (
 )
 
 // applyRegion validates cached frames without invoking Lua during rendering.
+// a latest edit to a region already removed does nothing; a removal ahead of its creation keeps it from being drawn.
+// a creation that never arrives leaves its mark behind, so the marks are dropped at 256, not kept without bound.
 func (s *SurfaceStore) applyRegion(m SurfaceMutation) (SurfaceDelta, error) {
 	delta := SurfaceDelta{Operation: m.Operation}
 	current, exists := s.regions[m.ID]
 	if m.Operation != "region.create" {
 		if !exists && m.Latest {
-			// a frame or a removal that arrives after the region was removed has nothing left to do. a removal
-			// that arrives before the creation it follows keeps that creation from ever being drawn.
 			if reservation, pending := s.reserved[m.ID]; pending && reservation.kind == "region" && reservation.owner == m.Owner && m.Operation == "region.delete" {
 				delete(s.reserved, m.ID)
 				if s.buried == nil || len(s.buried) >= 256 {
-					// a creation that never arrives leaves its mark behind; the marks are not kept without bound.
 					s.buried = map[string]struct{}{}
 				}
 				s.buried[m.ID] = struct{}{}

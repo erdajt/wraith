@@ -23,6 +23,7 @@ import (
 const inlineTimeout = 30 * time.Second
 
 // toolCall is a call to a tool that is answered in place, from the moment it is made until its reply is stored.
+// budget counts bytes; queries made inside invocation, the extension's side of the call, act for this conversation.
 type toolCall struct {
 	owner               *conversation
 	pending             *contextual.ToolRequest
@@ -33,12 +34,9 @@ type toolCall struct {
 	variables           variables.Snapshot
 	cancel              context.CancelFunc
 	result              *toolReplyMsg
-	// budget is the room, in bytes, the conversation had for the reply when the call was made.
-	budget int
-	// compacted records that the context was already compacted to make room for the reply.
-	compacted bool
-	// invocation is the extension's side of the call; queries made inside it act for this conversation.
-	invocation string
+	budget              int
+	compacted           bool
+	invocation          string
 }
 
 type toolReplyMsg struct {
@@ -62,6 +60,7 @@ func (a *App) inline(name string) (plugin.ToolDefinition, bool) {
 
 // runPendingTool takes the tool call the assistant asked for one step further: a tool that runs as a job goes to
 // its approval, and a tool answered in place is called once the turn has a call left and the context has room.
+// the call never waits for a selection or a menu; the room shrinks when the provider counts more than the estimate.
 func (a *App) runPendingTool() tea.Cmd {
 	if a.agentStopped {
 		a.pendingTool = nil
@@ -88,13 +87,10 @@ func (a *App) runPendingTool() tea.Cmd {
 			return a.proposeExtension(request.Name, request.Arguments)
 		}
 		if a.mode() == "auto" {
-			// the check reads the arguments as the model wrote them, with private values still as references.
 			return a.startJudge(judge.Action{Tool: request.Name, Arguments: a.Variables.Redact(string(request.Arguments))}, nil, &request)
 		}
 		return a.raise("tool approval", func() tea.Cmd { return a.proposeExtension(request.Name, request.Arguments) })
 	}
-	// the call itself never waits for a selection or an open menu, so what it does is done at once; only what
-	// is written into the conversation waits for the workspace to be free.
 	if a.busy {
 		return nil
 	}
@@ -102,7 +98,6 @@ func (a *App) runPendingTool() tea.Cmd {
 		if !a.canContinue() {
 			return nil
 		}
-		// the turn ends here, but it is not stopped: a later completion still calls the model with a fresh budget.
 		a.pendingTool = nil
 		a.toolNotice("tool call limit reached for this turn; the call was not made and the turn ends here. a command that is still running notifies you when it finishes")
 		a.notice = "tool call limit reached · the assistant continues when a job finishes or you send a prompt"
@@ -118,7 +113,6 @@ func (a *App) runPendingTool() tea.Cmd {
 	remaining := a.contextLimit() - a.Config.Predict - 128 - used
 	available := min(a.Config.Execution.OutputContext, max(0, remaining-256))
 	if usage := a.Session.Usage; usage.InputEstimate > 0 && usage.Prompt > usage.InputEstimate {
-		// the provider counts more tokens than the estimate does, and will for the reply too.
 		available = int(float64(available) * float64(usage.InputEstimate) / float64(usage.Prompt))
 	}
 	budget := min(a.Config.Execution.OutputContext, available*3)
@@ -133,6 +127,7 @@ func (a *App) runPendingTool() tea.Cmd {
 
 // callInline makes a call to a tool that is answered in place and leaves its reply to finishCall.
 // budget is the room, in bytes, the conversation has for the reply.
+// the call keeps the snapshot its arguments are resolved with.
 func (a *App) callInline(request contextual.ToolRequest, budget int) tea.Cmd {
 	ctx, cancel := context.WithTimeout(context.Background(), inlineTimeout)
 	call := &toolCall{
@@ -153,7 +148,6 @@ func (a *App) callInline(request contextual.ToolRequest, budget int) tea.Cmd {
 	}
 	var arguments json.RawMessage
 	if err == nil {
-		// the call follows the snapshot its arguments are resolved with.
 		call.variables = a.Variables
 		arguments, err = resolveToolArguments(request.Arguments, a.Variables, schema)
 	}
@@ -226,9 +220,9 @@ func cutReply(text string, limit int) string {
 	return text[:end] + replyCut
 }
 
-// finishCall stores the reply of a call that is still the conversation's, then calls the model.
-// the call was made once and is not made again: a reply the context has no room for waits for compaction,
-// and is shortened if it still does not fit after it.
+// finishCall stores the reply of a call that is still the conversation's, then calls the model. the call is not
+// made again: a reply with no room waits for compaction and is shortened if it still does not fit. the reply is
+// redacted whole before it is cut, so no cut leaves part of a value; a job the call ended gets its notice above it.
 func (a *App) finishCall(result toolReplyMsg) tea.Cmd {
 	a.reconcileCall()
 	call := a.call
@@ -239,8 +233,6 @@ func (a *App) finishCall(result toolReplyMsg) tea.Cmd {
 		call.result = &result
 		return nil
 	}
-	// whatever an extension answers reaches the model with private values as references. it is redacted whole
-	// before anything is cut, so no part of a value is left behind by a cut that splits it.
 	e := *result.evidence
 	e.Output, e.Title, e.Error = a.Variables.Redact(e.Output), a.Variables.Redact(e.Title), a.Variables.Redact(e.Error)
 	if title := []rune(e.Title); len(title) > 96 {
@@ -250,7 +242,6 @@ func (a *App) finishCall(result toolReplyMsg) tea.Cmd {
 		e.Error = string(failure[:1023]) + "…"
 	}
 	e.Output = cutReply(e.Output, call.budget)
-	// a job the call ended has a notice of its own, which belongs above the reply that speaks of it.
 	a.drainJobs()
 	if !a.storeRuns() {
 		a.cancelCall()

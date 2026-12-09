@@ -30,7 +30,6 @@ wraith.commands.create("done", function() wraith.regions.delete(region) end)
 			if region, ok := a.surfaceRegion("activity"); !ok || region.Lines[0] != "agent · 16s" {
 				t.Fatalf("the region was not drawn: %q", a.notice)
 			}
-			// both run before the workspace has taken in what either of them drew.
 			frame, removal := run("tick"), run("done")
 			if order == "frame first" {
 				a.Update(frame)

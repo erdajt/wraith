@@ -40,8 +40,9 @@ func secret() (string, error) {
 	return base64.RawURLEncoding.EncodeToString(raw), nil
 }
 
-// Begin opens the listener the browser answers to and builds the address to sign in at. a profile that signed in
-// before keeps its client; a new one is registered for the user as part of the sign-in.
+// Begin opens the listener the browser answers to, on openai's example port or any free one where that is taken,
+// and builds the address to sign in at. a profile that signed in before keeps its client; a new one is registered
+// as part of the sign-in. an answer that does not carry this attempt's state is not the browser's and ends nothing.
 func (a Account) Begin(app string) (*Attempt, error) {
 	saved, err := a.Record()
 	if err != nil {
@@ -59,7 +60,6 @@ func (a Account) Begin(app string) (*Attempt, error) {
 		}
 	}
 
-	// openai's example port first; any free one where that is taken.
 	listener, err := net.Listen("tcp", "127.0.0.1:1455")
 	if err != nil {
 		if listener, err = net.Listen("tcp", "127.0.0.1:0"); err != nil {
@@ -90,7 +90,6 @@ func (a Account) Begin(app string) (*Attempt, error) {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/auth/callback", func(w http.ResponseWriter, r *http.Request) {
 		answer := r.URL.Query()
-		// an answer that does not carry this attempt's state is not the browser's and ends nothing.
 		if r.Method != http.MethodGet || subtle.ConstantTimeCompare([]byte(answer.Get("state")), []byte(t.state)) != 1 {
 			http.Error(w, "this is not the sign-in wraith is waiting for", http.StatusBadRequest)
 			return

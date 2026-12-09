@@ -10,6 +10,8 @@ import (
 )
 
 // Update records lifecycle transitions and queues plugin events after normal state handling.
+// extensions observe the conversation on screen, so only its replies are announced.
+// who listens is part of the status that is compared, so a status line that loads later draws at once.
 func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if work, ok := msg.(workMsg); ok {
 		model, cmd := a.Update(work.Msg)
@@ -33,10 +35,8 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	dialogCommand := a.reconcilePluginDialog()
 	session, window, places := a.Session.ID, a.windowID, a.windowPlaces()
 	stream, streaming := msg.(streamMsg)
-	// extensions observe the conversation on screen, so only its replies are announced.
 	finished := streaming && (stream.owner == nil || stream.owner == a.shown) && stream.Final && stream.Retry == 0 && stream.Serial == a.streamSerial && a.busy && !a.compacting && !a.executing
 	model, cmd := a.update(msg)
-	// whatever ended the conversation's wait in this step, what the user asked for meanwhile happens now.
 	cmd = tea.Batch(cmd, a.within(a.shown, a.settleDeferred), a.within(a.root(), a.settleDeferred))
 	a.observeWorkspaceServices()
 	a.reconcileWorkspaceQueries(false)
@@ -65,7 +65,6 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		cmds = append(cmds, a.callPlugin("", "response_finished", ""))
 	}
 	if listeners := a.pluginManifest.Listeners["status_changed"]; len(listeners) > 0 {
-		// who listens is part of what is compared, so a status line that loads later draws at once.
 		if mark := a.statusMark() + strings.Join(listeners, ","); mark != a.statusSeen {
 			a.statusSeen = mark
 			cmds = append(cmds, a.callPlugin("", "status_changed", ""))

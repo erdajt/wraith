@@ -3,6 +3,7 @@ package ui
 import tea "github.com/charmbracelet/bubbletea"
 
 // readerKey routes output-viewer navigation, copying, refresh, cancellation and sharing.
+// following and the editor have keys of their own, so every motion of the reader stays a motion.
 func (a *App) readerKey(k tea.KeyMsg) tea.Cmd {
 	m := a.popup
 	if k.String() == a.Config.Keys["job_cancel"] {
@@ -20,9 +21,7 @@ func (a *App) readerKey(k tea.KeyMsg) tea.Cmd {
 		return nil
 	}
 
-	// following and the editor have keys of their own, so every motion of the reader stays a motion.
 	if k.String() == a.Config.Keys["output_follow"] {
-		// the output is followed as it is written until a key moves the cursor again.
 		if m.Reader.Follow = !m.Reader.Follow; m.Reader.Follow {
 			m.Reader.Frozen = false
 			a.showRun(m.Record, m.Record.Output)

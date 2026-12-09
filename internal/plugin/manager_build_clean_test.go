@@ -9,9 +9,8 @@ import (
 )
 
 // TestManagerBuildsOutsideTheCheckoutCleansWhatNothingNamesAndTimesALoad follows one package through an install
-// with a build, an update, a clean and a load: the checkout stays as git made it, the build has a directory of its
-// own per commit, a failed build leaves the package installed, and clean keeps what the lock names and what the
-// running session started with.
+// with a build, an update, a clean and a load: the checkout stays as git made it, a build has its own directory per
+// commit, a failed build leaves the package installed, and clean keeps what the lock names and the session began with.
 func TestManagerBuildsOutsideTheCheckoutCleansWhatNothingNamesAndTimesALoad(t *testing.T) {
 	source, first := managerGitFixture(t)
 	directory := t.TempDir()

@@ -252,7 +252,6 @@ func TestDelegatedConversationReportsThroughItsToolCallAndResumes(t *testing.T) 
 	if record.Status != "completed" || !strings.HasSuffix(record.Output, "\n\nnothing yet\n") || len(a.background) != 0 {
 		t.Fatalf("the conversation did not report through its tool call: %+v", record)
 	}
-	// the assistant resumed it by the name its report gave, with no id.
 	saved, err := a.Store.Load(started(t, a, record))
 	if id != "agent" || err != nil || saved.Parent != a.Session.ID || saved.Title != "agent" || saved.Label != "agent" {
 		t.Fatalf("the conversation was not saved under its parent: %+v %v", saved, err)
@@ -363,6 +362,7 @@ func TestConversationRunNeedsADelegatedToolCall(t *testing.T) {
 }
 
 // TestPromptForAWorkingConversationJoinsItsQueue answers the second tool call at once and leaves the report to the first.
+// the notice is matched in the request body, where its quotes are escaped.
 func TestPromptForAWorkingConversationJoinsItsQueue(t *testing.T) {
 	a := pluginFixture(t, agentTool)
 	a.Config.Execution.Mode = "manual"
@@ -409,7 +409,6 @@ func TestPromptForAWorkingConversationJoinsItsQueue(t *testing.T) {
 		for {
 			select {
 			case notice = <-told:
-				// the notice is read from the request body, where its quotes are escaped.
 				if strings.Contains(notice, `agent \"scout\" replied`) {
 					return nil
 				}

@@ -64,6 +64,7 @@ func inScratch(directory string, emit func(ollama.Response), turn func(string, f
 }
 
 // cliIn runs one turn of a provider cli in the scratch directory it is given.
+// claude is asked for thinking summaries: without them the newer models keep the text and stream empty thinking pieces.
 func cliIn(ctx context.Context, cfg config.Provider, req ollama.Request, dir string, emit func(ollama.Response)) (ollama.Response, error) {
 	result := ollama.Response{Message: session.Message{Role: "assistant"}}
 
@@ -105,7 +106,6 @@ func cliIn(ctx context.Context, cfg config.Provider, req ollama.Request, dir str
 		}
 
 		argv = append(argv, "-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages", "--safe-mode", "--tools", "", "--disallowedTools", "mcp__*", "--disable-slash-commands", "--system-prompt-file", path,
-			// without this the newer models think and keep the text: the stream carries empty thinking pieces.
 			"--settings", `{"showThinkingSummaries":true}`)
 		if req.Model != "" && req.Model != "default" {
 			argv = append(argv, "--model", req.Model)

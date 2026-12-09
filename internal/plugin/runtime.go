@@ -25,11 +25,9 @@ type Command struct {
 	Aliases                               []string
 	Owner, Lease                          string
 	NeedsArgument                         bool
-	// OptionalArgument marks a command that is complete without its argument, so a part of its name runs it.
-	OptionalArgument bool
-	Bang             bool
-	// Choices are the words the command offers for the start of its argument.
-	Choices []CommandChoice
+	OptionalArgument                      bool
+	Bang                                  bool
+	Choices                               []CommandChoice
 }
 
 // CommandChoice is one word a command offers for its argument and what the word does.
@@ -38,15 +36,14 @@ type CommandChoice struct{ Text, Detail string }
 var ErrQueueFull = errors.New("plugin callback queue is full")
 
 type Manifest struct {
-	ToolCatalog *modeltool.Catalog `json:"-"`
-	Providers   []ProviderDefinition
-	Tools       []ToolDefinition
-	Hooks       []HookDefinition
-	Surface     []SurfaceMutation
-	Resources   []string
-	Config      config.Config
-	Events      []string
-	// Listeners names, for each event that has any, the callbacks that listen to it.
+	ToolCatalog    *modeltool.Catalog `json:"-"`
+	Providers      []ProviderDefinition
+	Tools          []ToolDefinition
+	Hooks          []HookDefinition
+	Surface        []SurfaceMutation
+	Resources      []string
+	Config         config.Config
+	Events         []string
 	Listeners      map[string][]string
 	Commands       []Command
 	CommandCatalog []CommandEntry
@@ -416,6 +413,8 @@ func (r *Runtime) serve(directory string, c config.Config, actions []string, opt
 }
 
 // invoke stages command or isolated observer changes for host publication.
+// a completer runs only for its claimed native request, and every callback of the call answers under its frozen query.
+// a stale completion is settled ahead of the error defer, its slot kept for cleanup; one the sweep missed never starts.
 func (e *engine) invoke(parent context.Context, req request) (result Result) {
 	e.observerErrors = nil
 	e.deferredTouched = nil
@@ -424,7 +423,6 @@ func (e *engine) invoke(parent context.Context, req request) (result Result) {
 	e.surfacePreview = nil
 	e.surfaceReserved = e.surfaces.pendingReservations(e.surfaceReserved)
 	e.pruneResources()
-	// a completer runs only for its claimed native request; refusing here leaves an ambient request untouched.
 	typed := req.invocation != nil && req.invocation.Completion != nil
 	if typed != completerID(req.callback) {
 		return Result{}
@@ -467,7 +465,6 @@ func (e *engine) invoke(parent context.Context, req request) (result Result) {
 			}
 			start = &deferred.deferred.start
 			if start.Completion != nil {
-				// the error defer is not installed yet, so a stale completion is settled here and its slot stays for cleanup.
 				_, invalidated, ok := e.invocations.completionQuery(start.ID)
 				if invalidated {
 					e.invocations.finish(start.ID, nil, errCompletionStale)
@@ -506,10 +503,8 @@ func (e *engine) invoke(parent context.Context, req request) (result Result) {
 		return Result{Err: errors.New("invocation is no longer active")}
 	}
 	if e.invocationID != "" {
-		// every callback of this call, typed or inherited, answers under the request's frozen query.
 		if query, invalidated, ok := e.invocations.completionQuery(e.invocationID); ok {
 			if typed && invalidated {
-				// a request held before its first claim escapes the publication sweep, so its completer must not start.
 				e.invocations.finish(e.invocationID, nil, errCompletionStale)
 				return Result{}
 			}

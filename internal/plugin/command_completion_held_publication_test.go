@@ -9,6 +9,7 @@ import (
 )
 
 // TestCompletionPublicationUsesAcceptedReservations preserves held work while permanently revoking stale suggestion authority.
+// the held phase runs the native sweep consumer by hand, without claiming actor consumption of the existing hold.
 func TestCompletionPublicationUsesAcceptedReservations(t *testing.T) {
 	for _, phase := range []string{"held", "queued", "same transaction"} {
 		t.Run(phase, func(t *testing.T) {
@@ -44,7 +45,6 @@ func TestCompletionPublicationUsesAcceptedReservations(t *testing.T) {
 				t.Fatal("restoration cleared sticky state or ended still-protected native work")
 			}
 			if phase == "held" {
-				// exercise the native sweep consumer without claiming actor consumption of the existing hold.
 				ids := r.invocations.invalidateCompletions(r.Manifest(), nil)
 				if !slices.Equal(ids, []string{call.ID}) || !r.InvocationValid(call.ID) {
 					t.Fatal("sticky direct selection depended on a fresh definition mismatch or settled under the sweep lock")

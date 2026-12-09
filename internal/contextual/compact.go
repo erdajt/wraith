@@ -26,10 +26,11 @@ type Memory struct {
 var literal = regexp.MustCompile("`[^`\\n]{1,1000}`|https?://[^\\s<>]+|(?:[0-9]{1,3}\\.){3}[0-9]{1,3}(?::[0-9]+)?|(?:~?/|[A-Za-z]:\\\\)[A-Za-z0-9_./\\\\:@%+-]+|CVE-[0-9]{4}-[0-9]+")
 
 // compactAttempt extracts and audits older turns, accepting only a smaller context that fits its budget.
+// the turns kept start at something the user wrote, never at a notice of the application.
+// a notice without evidence gives no facts: a sentence of wraith's own names its files and ids, nothing of the work.
 func compactAttempt(ctx context.Context, client Chatter, s session.Session, c config.Config, instructions string, think any, progress func(string), feedback string) (session.Session, error) {
 	compactPrompt, auditPrompt := CompactPrompt+feedback, AuditPrompt+feedback
 	cut := len(s.Messages) - c.Compact.KeepTurns*2
-	// the turns kept start at something the user wrote, never at a notice of the application.
 	for cut > 0 && cut < len(s.Messages) && (s.Messages[cut].Role != "user" || s.Messages[cut].Notice()) {
 		cut--
 	}
@@ -114,7 +115,6 @@ func compactAttempt(ctx context.Context, client Chatter, s session.Session, c co
 		summaries = append(summaries, memory.Summary)
 	}
 	for _, m := range s.Messages[:cut] {
-		// a sentence of wraith's own names its files and ids, nothing of the work; a result it carries does.
 		if m.Role == "notice" && m.Evidence == nil {
 			continue
 		}

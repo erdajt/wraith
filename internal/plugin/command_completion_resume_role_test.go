@@ -51,7 +51,6 @@ func TestCompletionResumeWrongRolesSettleNothing(t *testing.T) {
 				t.Fatal("wrong-role receipt entered lua or staged a registry")
 			}
 
-			// the same slot under its own role is still stale, so only the role check protected it above.
 			if slot.deferred.phase != deferredQueued {
 				return
 			}

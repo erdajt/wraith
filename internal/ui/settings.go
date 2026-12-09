@@ -9,14 +9,13 @@ import (
 )
 
 // set validates and persists a setting before applying runtime effects.
+// a provider setting may be a key, so its value is not written on screen.
 func (a *App) set(key, value string) tea.Cmd {
 	if !modelSetting(key) {
 		return a.change(key, value)
 	}
-	// the reply being written was asked for under the old setting; the next request uses the new one.
 	said := key + " = " + value
 	if strings.HasPrefix(key, "providers") {
-		// a provider setting may be a key, so its value is not written on screen.
 		said = key
 	}
 	return a.later("set "+key, said, false, func() tea.Cmd { return a.change(key, value) })

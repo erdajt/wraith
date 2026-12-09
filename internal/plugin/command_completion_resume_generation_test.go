@@ -51,7 +51,6 @@ end`)
 			continue
 		}
 
-		// the eighth continuation is refused a ninth capture, catches it and settles by returning.
 		if !strings.Contains(luaText(e, "capture_error"), "generation limit") || luaCount(e, "captures") != 8 || e.generations[h.call.ID] != 8 || len(e.scheduled) != 0 {
 			t.Fatalf("ninth capture was not refused cleanly: %q", luaText(e, "capture_error"))
 		}

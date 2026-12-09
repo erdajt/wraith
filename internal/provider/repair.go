@@ -20,6 +20,8 @@ type StreamUpdate struct {
 }
 
 // ChatWithRepair streams validated responses with up to three corrective retries for invalid references or actions.
+// every request of an answer is held to the same rules before any is taken up, and the answer kept shows the right
+// fence where the stream showed the other. the correction reads as the application speaking, not the user.
 func (c *Client) ChatWithRepair(ctx context.Context, request ollama.Request, emit func(StreamUpdate)) (ollama.Response, error) {
 	request, err := c.transformRequest(ctx, request)
 	if err != nil {
@@ -83,11 +85,9 @@ func (c *Client) ChatWithRepair(ctx context.Context, request ollama.Request, emi
 			rejected = action
 		} else {
 			if one := contextual.OneFence(result.Message.Content); request.ExecutionMode != "" && request.CompactionTask == "" && request.Format == nil && one != result.Message.Content {
-				// what was streamed showed the other fence; the answer that is kept shows the right one.
 				result.Message.Content, sent = one, len(one)
 			}
 			rejected = c.checkRequests(result.Message.Content, request, false)
-			// a request the answer made after its first is held to the same rules before any of them is taken up.
 			for i := 0; i < len(result.Further) && rejected == nil; i++ {
 				rejected = c.checkRequests(result.Further[i], request, true)
 			}
@@ -127,7 +127,6 @@ func (c *Client) ChatWithRepair(ctx context.Context, request ollama.Request, emi
 
 		excerpt := []rune(last.Message.Content)
 		excerpt = excerpt[:min(len(excerpt), 2048)]
-		// the model reads this as the application speaking: the user neither wrote it nor saw the rejected answer as final.
 		feedback := "wraith, the application you run in, rejected your previous answer; the user did not write this message. reason: " + problem + ". write the answer again. refer to private values only by the wraith::NAME references you were given, and correct the request syntax if that is what was wrong. nothing in the rejected answer was run."
 		var protocol *contextual.ActionProtocolError
 		errors.As(rejected, &protocol)

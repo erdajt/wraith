@@ -65,7 +65,6 @@ func (a *App) jobItems() ([]item, error) {
 	if err != nil {
 		return nil, err
 	}
-	// what runs is what the user came to stop or to look at.
 	sort.SliceStable(records, func(i, j int) bool { return records[i].Finished.IsZero() && !records[j].Finished.IsZero() })
 
 	items := []item{}

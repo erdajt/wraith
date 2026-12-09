@@ -89,7 +89,6 @@ func (a *App) finishCommandPolicy(m commandPolicyMsg) tea.Cmd {
 		m.Err = validateCommandTuple(*m.Result.Command)
 	}
 	if m.Err != nil {
-		// the user never saw this request, so the model is told the policy refused it, not that the user did.
 		a.turnDown("the requested command was not offered to the user and did not run: a command policy refused it (" + a.Variables.Redact(m.Err.Error()) + ").")
 		a.popup = nil
 		a.notice = "command policy: " + m.Err.Error()

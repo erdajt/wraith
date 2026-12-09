@@ -13,9 +13,9 @@ import (
 )
 
 // resume loads a directory-scoped session and resets runtime navigation and agent state.
+// an agent of this conversation comes on screen beside it instead, and the conversation's own id leads back.
+// one session has one conversation: opening a running one here too would give its jobs and its file two owners.
 func (a *App) resume(id string) tea.Cmd {
-	// an agent of this conversation is not opened in its place: it comes on screen beside it, and the
-	// conversation's own id leads back.
 	if agent := a.started(id); a.onScreen() && (agent || a.home != nil) {
 		if !agent && id != a.home.Session.ID {
 			a.notice = "that chat opens from your own conversation · /resume without a name returns to it"
@@ -31,7 +31,6 @@ func (a *App) resume(id string) tea.Cmd {
 		return nil
 	}
 	if a.background[id] != nil {
-		// one session has one conversation: opening it here as well would give its jobs and its file two owners.
 		a.notice = "that conversation is running beside this one"
 		return nil
 	}

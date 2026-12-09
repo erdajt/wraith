@@ -31,7 +31,6 @@ func TestTransformedBudgetRestoresDraftWithoutCallingProvider(t *testing.T) {
 			}
 			a.Update(cmd())
 			if typing {
-				// the question is not about the new draft, so it waits for it and opens on request.
 				if a.popup != nil || a.held == nil {
 					t.Fatal("a dialog opened over input typed since the submission")
 				}

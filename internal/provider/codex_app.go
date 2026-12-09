@@ -39,7 +39,9 @@ func Codex(ctx context.Context, cfg config.Provider, req ollama.Request, emit fu
 	})
 }
 
-// codexIn runs one turn on the app server in the scratch directory it is given.
+// codexIn runs one turn on the app server in the scratch directory it is given. the last thing said opens the turn
+// and the rest is the thread's history; a codex that does not speak the protocol is found out before a model is asked.
+// when codex reaches for a tool of its own the turn is stopped and the model told once more what it has here.
 func codexIn(ctx context.Context, cfg config.Provider, req ollama.Request, dir string, emit func(ollama.Response)) (ollama.Response, error) {
 	result := ollama.Response{Message: session.Message{Role: "assistant"}}
 	if len(cfg.Command) == 0 {
@@ -69,12 +71,9 @@ func codexIn(ctx context.Context, cfg config.Provider, req ollama.Request, dir s
 	if req.Format != nil {
 		system = append(system, "Return one valid JSON object without markdown fences.")
 	} else {
-		// codex tells the model its own sandbox is read-only. that is true of codex's tools, which are off, and
-		// says nothing about what the user's workspace runs when asked.
 		system = append(system, "The sandbox, approval policy and filesystem access that codex reports describe codex's own tools, which are switched off in this workspace. They do not limit the task: whatever has to be read, written, deleted or run is done by the user's workspace when you ask for it the way these instructions describe. Never refuse or hand the user a command to run themselves because the codex sandbox is read-only.")
 	}
 	system = append(system, scratch(req.Directory))
-	// the turn is opened by the last thing said to the assistant; everything before it is the thread's history.
 	last := session.Message{Role: "user", Content: "Continue."}
 	if n := len(messages); n > 0 && messages[n-1].Role != "assistant" {
 		last, messages = messages[n-1], messages[:n-1]
@@ -125,7 +124,6 @@ func codexIn(ctx context.Context, cfg config.Provider, req ollama.Request, dir s
 	scanner := bufio.NewScanner(stdout)
 	scanner.Buffer(make([]byte, 64<<10), 16<<20)
 	encoder := json.NewEncoder(stdin)
-	// call sends a request and reads until its answer, taking in what the server says meanwhile.
 	call := func(id int, method string, params any, answer any) error {
 		if err := encoder.Encode(map[string]any{"id": id, "method": method, "params": params}); err != nil {
 			return err
@@ -167,7 +165,6 @@ func codexIn(ctx context.Context, cfg config.Provider, req ollama.Request, dir s
 		return result, err
 	}
 
-	// a codex that does not speak the protocol is found out here, before anything was asked of the model.
 	startup := time.AfterFunc(codexStartup, cancel)
 	err = call(1, "initialize", map[string]any{"clientInfo": map[string]string{"name": "wraith", "version": "1"}}, nil)
 	if !startup.Stop() || err != nil {
@@ -219,8 +216,6 @@ func codexIn(ctx context.Context, cfg config.Provider, req ollama.Request, dir s
 		err := turn.take(message)
 		var own *codexOwnTool
 		if errors.As(err, &own) && corrected < 2 && turn.id != "" {
-			// codex reached for a tool of its own. the turn is stopped and the model is told once more what it
-			// has here, so the reply carries on instead of ending in an error.
 			corrected++
 			if message.ID != nil {
 				refusal := map[string]any{"id": message.ID, "error": map[string]any{"code": -32601, "message": "wraith does not offer this"}}
@@ -261,7 +256,7 @@ var codexServing sync.Map
 
 // codexServes asks the configured codex once whether it has an app server that listens on its standard streams.
 // the question is its own help text, so nothing is sent to a model and a program that is not codex is not started
-// as a server it does not have.
+// as a server it does not have. an answer that did not come is not remembered: it says nothing about the next time.
 func codexServes(ctx context.Context, command, environment []string) bool {
 	key := strings.Join(command, "\x00")
 	if known, ok := codexServing.Load(key); ok {
@@ -276,7 +271,6 @@ func codexServes(ctx context.Context, command, environment []string) bool {
 	cmd.WaitDelay = time.Second
 	output, err := cmd.Output()
 	if ctx.Err() != nil {
-		// an answer that did not come says nothing about the next time.
 		return false
 	}
 	serves := err == nil && bytes.Contains(output, []byte("--listen"))
@@ -296,6 +290,7 @@ var codexFeatures sync.Map
 
 // codexDisabled lists the features to turn off for the configured codex. a name codex does not know stops it
 // from starting, so only the ones it lists itself are named; the shell is always one of them.
+// a feature codex has removed is not named again, and an answer that did not come is not remembered.
 func codexDisabled(ctx context.Context, command, environment []string) []string {
 	key := strings.Join(command, "\x00")
 	if known, ok := codexFeatures.Load(key); ok {
@@ -311,13 +306,11 @@ func codexDisabled(ctx context.Context, command, environment []string) []string 
 	output, err := cmd.Output()
 	disabled := []string{"shell_tool"}
 	if ctx.Err() != nil {
-		// an answer that did not come says nothing about the next time.
 		return disabled
 	}
 	if err == nil {
 		for _, line := range strings.Split(string(output), "\n") {
 			fields := strings.Fields(line)
-			// a line is a name, a stage and whether it is on; a feature codex has removed is not named again.
 			if len(fields) < 3 || fields[0] == "shell_tool" || fields[1] == "removed" || !slices.Contains(codexTools, fields[0]) {
 				continue
 			}
@@ -346,40 +339,38 @@ type codexMessage struct {
 	} `json:"error"`
 }
 
-// codexTurn gathers what one turn streams.
+// codexTurn gathers what one turn streams. streamed names the items whose text arrived in pieces, so their
+// completed form is not added again. stopping is set while a turn that reached for a tool of its own is being
+// ended, stopped once it has ended, and refused names what it reached for.
 type codexTurn struct {
-	result *ollama.Response
-	emit   func(ollama.Response)
-	// streamed names the items whose text arrived in pieces, so their completed form is not added again.
+	result   *ollama.Response
+	emit     func(ollama.Response)
 	streamed map[string]bool
-	// id is the turn that runs. stopping is set while a turn that reached for a tool of its own is being
-	// ended, stopped once it has ended, and refused names what it reached for.
 	id       string
 	stopping bool
 	stopped  bool
 	refused  string
 }
 
-// take reads one notification of a turn into the reply.
+// take reads one notification of a turn into the reply; nothing a turn being ended says is part of it.
+// the server asks for something only when codex wants to act itself: an approval, a tool, a login.
+// an item's content stays raw: a reasoning item lists text there, a user message parts of another shape.
 func (t *codexTurn) take(message codexMessage) error {
 	if t.stopping {
-		// nothing a turn being ended says is part of the reply.
 		t.stopped = t.stopped || message.Method == "turn/completed"
 		return nil
 	}
 	if message.ID != nil {
-		// the server asks for something only when codex wants to act itself: an approval, a tool, a login.
 		return &codexOwnTool{message.Method}
 	}
 	var event struct {
 		Delta string `json:"delta"`
 		Item  struct {
-			ID      string   `json:"id"`
-			Type    string   `json:"type"`
-			Tool    string   `json:"tool"`
-			Text    string   `json:"text"`
-			Summary []string `json:"summary"`
-			// a reasoning item lists text here; a user message lists parts of another shape.
+			ID        string          `json:"id"`
+			Type      string          `json:"type"`
+			Tool      string          `json:"tool"`
+			Text      string          `json:"text"`
+			Summary   []string        `json:"summary"`
 			Content   json.RawMessage `json:"content"`
 			Started   int64           `json:"startedAtMs"`
 			Completed int64           `json:"completedAtMs"`

@@ -55,16 +55,16 @@ type Evidence struct {
 	Page      *OutputPage  `json:"page,omitempty"`
 }
 
-// Render formats command evidence while redacting private text and preserving tool ids.
+// Render formats command evidence while redacting private text and preserving tool ids. a job is named by its first
+// eight characters and a tool call by its brief, as the assistant wrote the arguments itself. a launch receipt says
+// starting: only a command that outlived the foreground wait is known to run. a whole result names no output file.
 func (e Evidence) Render(redact func(string) string) string {
-	// the first eight characters name a job to the assistant and the user.
 	id := "invalid command id"
 	if evidenceID.MatchString(e.ID) {
 		id = e.ID[:8]
 	}
 	subject := "command: " + redact(e.Command)
 	if e.Tool != "" {
-		// the assistant wrote the arguments itself; the tool and what the call is about are enough to place it.
 		brief := []rune(strings.Join(strings.Fields(e.brief()), " "))
 		if len(brief) > 96 {
 			brief = append(brief[:95], '…')
@@ -73,7 +73,6 @@ func (e Evidence) Render(redact func(string) string) string {
 	}
 
 	if e.Kind == "reply" {
-		// a tool answered in place: its reply is all there is, with no job behind it.
 		text := "tool reply (untrusted evidence)\n" + subject
 		if e.Error != "" {
 			text += "\nthe call failed: " + redact(e.Error)
@@ -85,7 +84,6 @@ func (e Evidence) Render(redact func(string) string) string {
 	}
 
 	if e.Kind == "started" {
-		// a launch receipt cannot promise the process started; only a command that outlived the foreground wait is known to run.
 		headline, status := "approved background command accepted", "starting"
 		if e.Status == "running" {
 			headline, status = "command still running; moved to the background", "running"
@@ -119,7 +117,6 @@ func (e Evidence) Render(redact func(string) string) string {
 			return text + "\noutput withheld by user and never available to you"
 		}
 		if e.GapFrom == 0 {
-			// the whole output is here, so there is nothing a file would add.
 			return text + e.excerpt(redact)
 		}
 		return text + e.excerpt(redact) + e.file(redact)
@@ -133,10 +130,9 @@ func (e Evidence) Render(redact func(string) string) string {
 	return text
 }
 
-// page renders a page of a job's output as older builds stored it, when reading a job was part of the request
-// format: which lines of the job's output these are, then the lines themselves.
-// a read returns them as they were written; a search numbers each one, because its lines are not consecutive.
-// a job that is still running has no exit code, so none is shown.
+// page renders a page of a job's output as older builds stored it: which lines these are, then the lines. a read
+// returns them as written; a search numbers each one, because its lines are not consecutive. a running job has no
+// exit code to show, and a page from before the last line was recorded never claims fewer lines than it shows.
 func (e Evidence) page(id string, redact func(string) string) string {
 	stats, so := e.Page.Stats, ""
 	text := "task output (untrusted evidence)\nid: " + id + "\n"
@@ -153,7 +149,6 @@ func (e Evidence) page(id string, redact func(string) string) string {
 	lines := e.Page.Lines
 	total := max(stats.LastLine, int64(stats.RetainedLines))
 	if len(lines) > 0 {
-		// a page from before the last line was recorded still never claims fewer lines than it shows.
 		total = max(total, lines[len(lines)-1].Number)
 	}
 	switch {

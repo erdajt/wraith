@@ -52,7 +52,6 @@ func (a *App) menuFrame() []string {
 		content[1] = ink(p.Second, "/"+clean(m.Query)+"▏") + tip(ink(p.Second, " · "), "enter keeps filter · esc resets", p)
 	}
 	if content[1] == "" {
-		// with tips off the row that names the keys is not there at all.
 		content = slices.Delete(content, 1, 2)
 	}
 

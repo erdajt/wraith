@@ -9,16 +9,17 @@ import (
 
 // ConversationRequest asks the host to run a prompt beside the conversation whose tool call this is.
 type ConversationRequest struct {
-	Prompt string `json:"prompt"`
-	Label  string `json:"label"`
-	Notice string `json:"notice"`
-	Resume string `json:"resume"`
-	Fork   bool   `json:"fork"`
-	// Interrupt ends what a working conversation is doing and puts the prompt in its place, instead of queueing behind it.
-	Interrupt bool `json:"interrupt"`
+	Prompt    string `json:"prompt"`
+	Label     string `json:"label"`
+	Notice    string `json:"notice"`
+	Resume    string `json:"resume"`
+	Fork      bool   `json:"fork"`
+	Interrupt bool   `json:"interrupt"`
 }
 
 // installConversations stages one run per invocation; the conversation's report settles that invocation.
+// a resume or stop name is only bounded here: the host resolves it as an agent's name, its conversation id, the id
+// of the job it works under or the start of an id, and a stop only for the user's own conversation.
 func (e *engine) installConversations(api *lua.LTable) {
 	L := e.L
 	table := L.NewTable()
@@ -33,7 +34,6 @@ func (e *engine) installConversations(api *lua.LTable) {
 			L.RaiseError("conversations.run requires a prompt")
 		}
 		if request.Resume != "" {
-			// the host resolves it: an agent's name, its conversation id, the id of the job it works under, or the start of an id.
 			if name := strings.TrimSpace(request.Resume); name == "" || len(name) > 64 || strings.ContainsFunc(name, unicode.IsControl) {
 				L.RaiseError("conversations.run: resume names an agent in one printable line of at most 64 bytes")
 			}
@@ -52,7 +52,6 @@ func (e *engine) installConversations(api *lua.LTable) {
 		return 0
 	}))
 	table.RawSetString("stop", L.NewFunction(func(L *lua.LState) int {
-		// the host resolves the name as it does for resume, and only for the user's own conversation.
 		name := strings.TrimSpace(L.CheckString(1))
 		if name == "" || len(name) > 64 || strings.ContainsFunc(name, unicode.IsControl) {
 			L.RaiseError("conversations.stop names an agent in one printable line of at most 64 bytes")

@@ -57,8 +57,8 @@ func (a *App) editRequest(kind, language, text string) tea.Cmd {
 }
 
 // declineCommand records denial and stops the requesting agent turn when applicable.
+// the notice names what was declined, so both readers know which request it was.
 func (a *App) declineCommand() {
-	// the notice names what was declined: a row that only says "declined" tells neither reader which request it was.
 	what := "the request"
 	if p := a.proposal; p != nil && p.Extension != nil {
 		what = "the " + p.Extension.Definition.Name + " tool call"

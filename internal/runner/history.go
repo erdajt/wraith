@@ -22,7 +22,6 @@ const MaxOutputLimit = 256 << 20
 var validID = regexp.MustCompile(`^[a-f0-9]{24}$`)
 
 type Record struct {
-	// Title says in a few words what the job is for, when whoever asked for it said so.
 	Title          string   `json:"title,omitempty"`
 	CaptureLimit   int      `json:"capture_limit,omitempty"`
 	TailLimit      int      `json:"tail_limit,omitempty"`

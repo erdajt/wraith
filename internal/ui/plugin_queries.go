@@ -30,6 +30,8 @@ type workspaceQueryMsg struct {
 }
 
 // startWorkspaceQuery captures immutable inputs and starts host reads outside the UI loop.
+// a jobs query from a tool answered in place reads for the assistant, whatever the extension asked for:
+// only the calling conversation's jobs, never output the user withheld, and private values as references.
 func (a *App) startWorkspaceQuery(runtime *plugin.Runtime, query plugin.WorkspaceQuery) tea.Cmd {
 	if runtime != a.plugins || !workspaceQueryLive(runtime, query) {
 		runtime.DiscardScheduled([]string{query.ID})
@@ -67,8 +69,6 @@ func (a *App) startWorkspaceQuery(runtime *plugin.Runtime, query plugin.Workspac
 		}
 	}
 	if call := a.callOf(query); call != nil && strings.HasPrefix(query.Kind, "jobs.") {
-		// a tool answered in place reads for the assistant: only the calling conversation's jobs, never output
-		// the user withheld, and everything with private values as references, whatever the extension asked for.
 		input.query.Options.Session, input.query.Options.Directory = call.session, ""
 		input.assistant, input.variables = true, call.variables
 	}

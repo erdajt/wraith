@@ -116,7 +116,6 @@ func TestLuaResponseEventSurvivesImmediateToolContinuation(t *testing.T) {
 	a := pluginFixture(t, `wraith.events.on("response_finished", function() wraith.notify("model response event") end)`+"\n"+inlineTools)
 	a.Config.Execution.Mode, a.Config.Thinking = "manual", "off"
 	a.Client.HTTP.Transport = transport(func(r *http.Request) (*http.Response, error) {
-		// the continuation stays in flight, so the only response that has finished is the one that made the call.
 		<-r.Context().Done()
 		return nil, r.Context().Err()
 	})

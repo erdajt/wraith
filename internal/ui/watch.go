@@ -83,7 +83,6 @@ func (a *App) watch(name string) tea.Cmd {
 		return nil
 	}
 	if c == nil {
-		// an agent at rest is read from where it was saved; a prompt wakes it.
 		saved, err := a.Store.LoadDirectory(id, a.Directory)
 		if err != nil || saved.Parent != root.Session.ID {
 			a.notice = "this conversation has no agent " + name
@@ -129,6 +128,7 @@ func (a *App) turnTo(step int) tea.Cmd {
 
 // tell gives the agent on screen what the user typed. a working agent takes it with its next model call, as
 // the user's own conversation does; one at rest is woken with it.
+// direct has a working agent told that the user now writes to it; a woken one reports to nobody but the user.
 func (a *App) tell(text string) tea.Cmd {
 	resting := a.shown
 	if !resting.ended && resting.ending == "" {
@@ -136,7 +136,6 @@ func (a *App) tell(text string) tea.Cmd {
 			a.notice = fmt.Sprintf("%d prompts are already queued · draft retained", maxQueued)
 			return nil
 		}
-		// it was told that nobody reads it and that its prompts come from an assistant.
 		a.direct = true
 		a.queued = append(a.queued, text)
 		a.rememberInput(text)
@@ -146,7 +145,6 @@ func (a *App) tell(text string) tea.Cmd {
 	}
 	var woken *conversation
 	var err error
-	// what it answers the user reads here; the assistant that started it is not waiting for a report.
 	cmd := a.within(a.home, func() tea.Cmd {
 		var start tea.Cmd
 		woken, start, err = a.startConversation(conversationSpec{Prompt: text, Resume: resting.Session.ID, Notice: userSpeaks}, nil)
@@ -262,6 +260,7 @@ func (a *App) modeName() string {
 
 // statusSnapshot is what an extension that draws a status line or a page of agents reads: where the user is,
 // what the model is and has used, and what every agent of the user's conversation is doing.
+// only the newest 64 agents are listed, so a long history is not sent with every callback.
 func (a *App) statusSnapshot() map[string]any {
 	root := a.root()
 	mode := a.modeName()
@@ -272,7 +271,6 @@ func (a *App) statusSnapshot() map[string]any {
 	agents := []map[string]any{}
 	working, asking := 0, 0
 	listed := root.Session.Agents
-	// the newest are the ones still at work; a long history of agents is not sent with every callback.
 	listed = listed[max(0, len(listed)-64):]
 	for _, agent := range listed {
 		entry := map[string]any{"id": agent.ID, "name": agent.Name, "state": "at rest", "on_screen": a.shown.Session.ID == agent.ID}

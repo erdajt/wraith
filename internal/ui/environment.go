@@ -10,8 +10,8 @@ import (
 )
 
 // variableStore returns variable storage bound to the current conversation.
+// a conversation started beside another shares that one's values, so what the parent redacts stays redacted in it.
 func (a *App) variableStore() variables.Store {
-	// a conversation started beside another shares that one's private values, so what is redacted for the parent stays redacted in it.
 	scope := a.Session.ID
 	if a.Session.Parent != "" {
 		scope = a.Session.Parent
@@ -85,7 +85,6 @@ func (a *App) environmentCommand(arg string, confirmed bool) tea.Cmd {
 
 	if strings.HasPrefix(arg, "set ") || strings.HasPrefix(arg, "unset ") {
 		if a.replying() && a.onScreen() {
-			// the reply being written was asked for with the old values; they change once it is finished.
 			name, _, _ := strings.Cut(strings.TrimSpace(strings.TrimPrefix(strings.TrimPrefix(arg, "unset "), "set ")), "=")
 			return a.later("env "+name, "private variable "+name, false, func() tea.Cmd { return a.environmentCommand(asked, confirmed) })
 		}

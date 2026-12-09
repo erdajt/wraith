@@ -7,6 +7,7 @@ import (
 )
 
 // installInvocations stages replies and continuations without making Lua wait for managed callbacks.
+// a completion settles once, with items checked against its frozen query.
 func (e *engine) installInvocations(api *lua.LTable) {
 	L := e.L
 	table := L.NewTable()
@@ -17,7 +18,6 @@ func (e *engine) installInvocations(api *lua.LTable) {
 				L.RaiseError("invocation is canceled or does not belong to this callback")
 			}
 			if e.completion != nil {
-				// a completion settles once, with items checked against its frozen query.
 				if kind == "emit" {
 					L.RaiseError("command completion cannot emit streaming replies")
 				}

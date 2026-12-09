@@ -7,22 +7,22 @@ import (
 )
 
 // ProviderDefinition declares callbacks selected by an explicit plugin provider profile.
+// Calls says the provider takes a conversation's earlier calls as calls, each followed by its tool result.
 type ProviderDefinition struct {
 	Name, Description, Owner, Lease string
 	Models, Show, Chat              string
 	Revision                        uint64
-	// Calls says the provider takes a conversation's earlier calls as calls, each followed by its tool result.
-	Calls bool
+	Calls                           bool
 }
 
 // ToolDefinition binds a model-visible schema to one approved asynchronous handler.
+// an Inline tool is answered in place: no approval, no job, and its result is the reply the model reads.
 type ToolDefinition struct {
 	Name, Description, Owner, Lease, Callback, Approval string
 	Parameters                                          json.RawMessage
 	Revision                                            uint64
 	Background                                          bool
-	// Inline marks a tool answered in place: no approval, no job, and its result is the reply the model reads.
-	Inline bool
+	Inline                                              bool
 }
 
 type extensionState struct {

@@ -20,6 +20,8 @@ type liveRun struct {
 }
 
 // openLive creates and locks a recovery journal before publishing its command id.
+// the output file is a second name for the prefix, made once the id is the journal's own, and outlives the journal.
+// a refused link only loses the path, hidden output gets none, and a leftover is removed: it would show another run.
 func (h History) openLive(record Record) (*liveRun, error) {
 	if !validID.MatchString(record.ID) {
 		return nil, errors.New("invalid command id")
@@ -71,10 +73,6 @@ func (h History) openLive(record Record) (*liveRun, error) {
 	published = true
 	live.directory = destination
 
-	// the output file is a second name for the journal's prefix, so it stays readable after the journal is removed.
-	// it is made once the id is this journal's own. a filesystem that refuses the link only loses the convenience
-	// of a path, output the user hid gets no path at all, and a leftover file under this id is never kept,
-	// because it would be advertised with another run's content.
 	path := h.OutputPath(record.ID)
 	_ = os.Remove(path)
 	if !record.OutputHidden && os.MkdirAll(filepath.Dir(path), 0700) == nil {
@@ -114,16 +112,15 @@ func (l *liveRun) checkpoint(record Record, output *capture) error {
 	return fsutil.Bytes(filepath.Join(l.directory, "record.json"), data)
 }
 
-// completeOutput finishes the output file once its record is saved, so the file never ends without saying why.
-// a capture that overflowed gets one marker line and the retained tail; an interrupted run gets a closing line.
-// it runs only after the save, so recovery never reads past the captured prefix.
+// completeOutput finishes the output file once its record is saved, so the file never ends without saying why
+// and recovery never reads past the captured prefix. an overflowed capture gets one marker line and the retained
+// tail, or only the bytes the prefix lacks when the tail starts inside it; an interrupted run gets a closing line.
 func completeOutput(file *os.File, record Record) {
 	text := ""
 	if omitted, tail := record.TailOffset-int64(record.Captured), record.Tail; record.Truncated && tail != "" {
 		if omitted > 0 {
 			text = fmt.Sprintf("\n[wraith: %d bytes omitted here; the retained tail follows]\n", omitted) + tail
 		} else if -omitted < int64(len(tail)) {
-			// the tail starts inside the prefix, so only the bytes the prefix lacks are added.
 			text = tail[-omitted:]
 		}
 	}
@@ -161,6 +158,7 @@ func (l *liveRun) close() {
 }
 
 // Recover archives abandoned command journals while skipping records still owned by a process.
+// one damaged journal must not hold back the others, so every journal is tried and the errors are joined.
 func (h History) Recover() ([]Record, error) {
 	paths, err := filepath.Glob(filepath.Join(h.Root, "live", "*"))
 	if err != nil {
@@ -175,7 +173,6 @@ func (h History) Recover() ([]Record, error) {
 			continue
 		}
 
-		// one damaged journal must not hold back the others, so every journal is tried and the errors are joined.
 		record, err := h.recoverRun(directory, id)
 		failed = errors.Join(failed, err)
 		if record != nil {
@@ -187,6 +184,8 @@ func (h History) Recover() ([]Record, error) {
 }
 
 // recoverRun recovers one unlocked journal, marking unfinished work as interrupted.
+// a record saved before its output file was finished has the file completed. the prefix has a public name and may be
+// cut, extended or read-only: only the checkpointed bytes are read, and a short file is recovered as far as it goes.
 func (h History) recoverRun(directory, id string) (*Record, error) {
 	lock, err := os.OpenFile(filepath.Join(directory, "owner.lock"), os.O_RDWR, 0600)
 	if errors.Is(err, os.ErrNotExist) {
@@ -206,7 +205,6 @@ func (h History) recoverRun(directory, id string) (*Record, error) {
 	defer unix.Flock(int(lock.Fd()), unix.LOCK_UN)
 
 	if saved, err := h.Load(id); err == nil && !saved.Finished.IsZero() {
-		// the record was saved but the process may have ended before the output file was finished.
 		if info, err := os.Stat(filepath.Join(directory, "prefix")); err == nil && info.Size() == int64(len(saved.Output)) {
 			saved.Captured = len(saved.Output)
 			finishOutput(directory, saved)
@@ -234,8 +232,6 @@ func (h History) recoverRun(directory, id string) (*Record, error) {
 	if record.Captured < 0 || record.Captured > limit {
 		return nil, fmt.Errorf("invalid recovery record for command %s", id)
 	}
-	// the prefix has a public name, so it may have been cut, extended or made read-only from outside.
-	// only the checkpointed bytes are read, and a short file is recovered as far as it goes.
 	file, err := os.Open(filepath.Join(directory, "prefix"))
 	if err != nil {
 		return nil, err

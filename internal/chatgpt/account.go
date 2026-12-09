@@ -39,8 +39,7 @@ const (
 	planScope    = "chatgpt.tokens.use.direct"
 	scopes       = "openid profile email offline_access resource.invoke " + planScope
 	registration = "dynamic_agent_client"
-	// Usage is where a user sees and limits what an app spends of their plan.
-	Usage = "https://chatgpt.com/settings/usage"
+	Usage        = "https://chatgpt.com/settings/usage"
 )
 
 // ErrSignedOut says a profile holds no usable sign-in.
@@ -181,6 +180,7 @@ func (e *refused) Error() string {
 }
 
 // post sends a form to the sign-in service and reads a json answer.
+// a transport's error is replaced whole: it can carry the address and nothing of the form, which holds the tokens.
 func (a Account) post(ctx context.Context, address string, form url.Values, answer any) error {
 	request, err := http.NewRequestWithContext(ctx, http.MethodPost, address, strings.NewReader(form.Encode()))
 	if err != nil {
@@ -192,7 +192,6 @@ func (a Account) post(ctx context.Context, address string, form url.Values, answ
 	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 	response, err := client.Do(request)
 	if err != nil {
-		// the error of a transport can carry the address and nothing of the form, which holds the tokens.
 		return errors.New("chatgpt sign-in service could not be reached")
 	}
 	defer response.Body.Close()

@@ -111,6 +111,8 @@ func DisplayContent(content string) string { return display(content, false) }
 // because the notice that follows it names the command or tool with its outcome.
 func DisplayAnswered(content string) string { return display(content, true) }
 
+// display shows a run request as its command and reason. an answered one is left out:
+// the row below says it again, with the result.
 func display(content string, answered bool) string {
 	var out strings.Builder
 	position := 0
@@ -119,7 +121,6 @@ func display(content string, answered bool) string {
 		out.WriteString(content[position:section.start])
 		request, err := decodeRequest(section.text)
 		if section.complete && err == nil && answered {
-			// said again, with the result, by the row below.
 		} else if section.complete && err == nil {
 			fence := "```"
 			for strings.Contains(request.Command, fence) {

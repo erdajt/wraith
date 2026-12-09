@@ -88,6 +88,7 @@ end)
 }
 
 // TestCompletionRoleSurvivesFailedSetup rolls a replacement pair back through a real package savepoint.
+// a failed load may still propose a registry; whatever it proposes must keep the accepted pair.
 func TestCompletionRoleSurvivesFailedSetup(t *testing.T) {
 	e, r, request := completionActorFixture(t, countingCompleter, `
 package.preload.broken = function()
@@ -118,7 +119,6 @@ end)
 	if result.Err != nil || luaText(e, "break_result") != "refused" || e.serial < serial+2 {
 		t.Fatalf("fixture did not fail a setup that allocated a pair: %+v", result)
 	}
-	// a failed load may still propose a registry; whatever it proposes must keep the accepted pair.
 	if result.Manifest != nil {
 		if entry, _ := result.Manifest.LookupCommand("probe"); !reflect.DeepEqual(entry, original) {
 			t.Fatalf("failed setup proposed its pair: %+v", entry)

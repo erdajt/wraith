@@ -32,14 +32,13 @@ type proposal struct {
 	Variables                               variables.Snapshot
 	prepared                                bool
 	revising                                bool
-	// judged says auto mode's check already looked at this request; concern is what it told the user.
-	judged        bool
-	concern       string
-	policyEdited  bool
-	policyChanges []string
-	policyRuntime *plugin.Runtime
-	policyHooks   [32]byte
-	policyChecked bool
+	judged                                  bool
+	concern                                 string
+	policyEdited                            bool
+	policyChanges                           []string
+	policyRuntime                           *plugin.Runtime
+	policyHooks                             [32]byte
+	policyChecked                           bool
 }
 
 // history returns the command-history store within the application's data directory.
@@ -48,6 +47,7 @@ func (a *App) history() runner.History {
 }
 
 // approve prepares a command and opens its approval menu without executing it.
+// while a turn runs it waits: a conversation has one approval, and the assistant's turn may need it next.
 func (a *App) approve(p proposal) tea.Cmd {
 	if p.Extension != nil {
 		return a.showExtensionApproval(p)
@@ -57,7 +57,6 @@ func (a *App) approve(p proposal) tea.Cmd {
 		return nil
 	}
 	if a.busy && (a.onScreen() || a.conversation == a.root()) {
-		// the approval of a conversation is one place, and the assistant's turn may need it next.
 		return a.afterTurn("run", "your command", func() tea.Cmd { return a.approve(p) })
 	}
 	if a.busy {
@@ -97,6 +96,7 @@ func (a *App) runDirectory() string {
 }
 
 // runApproved launches an approved proposal and records its receipt or opens its output view.
+// a block run by hand has no dialog to return to, so one that cannot be prepared does not stay pending.
 func (a *App) runApproved() tea.Cmd {
 	if a.proposal == nil || a.busy || a.demo {
 		return nil
@@ -106,7 +106,6 @@ func (a *App) runApproved() tea.Cmd {
 	if err := a.prepareProposal(&p); err != nil {
 		a.notice = err.Error()
 		if a.popup == nil && !p.Continue {
-			// a block run by hand has no dialog to return to, so nothing stays pending behind the message.
 			a.proposal = nil
 		}
 		return nil
@@ -160,7 +159,6 @@ func (a *App) acceptJob(record runner.Record, continueAgent bool) tea.Cmd {
 		a.notice = "background job " + shortID(record.ID) + " · /jobs shows live output"
 
 		if record.Agent && !record.Detached {
-			// the agent turn waits for this result; a receipt follows only if the job outlives the foreground wait.
 			a.awaited[record.ID] = time.Now()
 			a.notice = "command running · " + shortID(record.ID) + " · /jobs shows live output"
 		} else if record.Agent {
@@ -207,7 +205,6 @@ func (a *App) detachAwaited() tea.Cmd {
 			continue
 		}
 		if r.Session != a.Session.ID {
-			// another conversation's wait is that conversation's to end; a wait nobody holds any more is forgotten.
 			if a.conversationOf(r.Session) == nil {
 				delete(a.awaited, r.ID)
 			}
@@ -391,7 +388,6 @@ func (a *App) storeRuns() bool {
 		a.owe()
 	}
 	if notified {
-		// a notification starts a model turn of its own, with its own budget for reading output.
 		a.agentReads = 0
 	}
 	return true
@@ -545,21 +541,20 @@ func (a *App) canContinue() bool {
 
 // canAppend reports whether a notice can join the conversation without disturbing an operation, a selection or a popup.
 // a draft or a focused shell pane does not hold a notice back, because appending leaves both untouched.
+// loading, the editor and a selection belong to the conversation on screen, so they hold back only that one.
 func (a *App) canAppend() bool {
 	if a.busy {
 		return false
 	}
-	// the model being loaded, the external editor and a selection all belong to the conversation on screen,
-	// so they hold back only that one.
 	if a.onScreen() && (a.loading || a.editing || a.visualMode != "") {
 		return false
 	}
 	return a.popup == nil || a.popup.Kind == "run-output" && (a.popup.Reader == nil || !a.popup.Reader.Frozen)
 }
 
-// pendingEvidence assembles undelivered results for the current session.
-// wake reports whether the model is owed a call; notified reports that a background completion asks for it,
-// which starts a model turn of its own rather than continuing the one that ran the command.
+// pendingEvidence assembles undelivered results for the current session. wake reports whether the model is owed
+// a call; notified that a background completion asks for it, which starts a model turn of its own. a model that
+// continued past a job gets the outcome, reads output only if it needs it, and is woken whichever turn started it.
 func (a *App) pendingEvidence() (candidate session.Session, wake, notified bool) {
 	candidate = a.Session.Clone()
 	records := make([]runner.Record, 0, len(a.pendingRuns))
@@ -579,8 +574,6 @@ func (a *App) pendingEvidence() (candidate session.Session, wake, notified bool)
 		}
 		candidate.DeliveredRuns = append(candidate.DeliveredRuns, id)
 		if !slices.Contains(candidate.SharedRuns, id) && (r.Agent || r.ShareOutput && !r.OutputHidden) {
-			// a model that already continued past the job gets the outcome and reads output only if it needs it.
-			// its turn has moved on, so the notification wakes the model whichever turn started the job.
 			background := receipted(candidate.Messages, id)
 			evidence := a.finishedEvidence(r)
 			if !background || r.Delegated {

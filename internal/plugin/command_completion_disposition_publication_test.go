@@ -7,6 +7,7 @@ import (
 
 // TestCompletionDispositionFollowsPublicationOrder covers a completer that replaces its own definition while returning items.
 // the actor does not recheck the staged definition, so the host's order of acknowledgement and commit decides the outcome.
+// only a rejected replacement leaves the answer usable; the host must check before display.
 func TestCompletionDispositionFollowsPublicationOrder(t *testing.T) {
 	for _, order := range []string{"accepted then commit", "commit then accepted", "rejected then commit"} {
 		t.Run(order, func(t *testing.T) {
@@ -67,7 +68,6 @@ end`, "")
 				}
 			}
 
-			// only a rejected replacement leaves the answer usable; the host must check before display.
 			if r.CompletionValid(call.ID, *request.Completion) != (order == "rejected then commit") {
 				t.Fatalf("completion validity does not match the %s order", order)
 			}

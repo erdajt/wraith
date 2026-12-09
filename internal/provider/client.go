@@ -184,6 +184,8 @@ func (c *Client) Load(ctx context.Context, model, keepAlive string, options olla
 }
 
 // Chat redacts the request, checks its budget and streams it through the selected provider.
+// codex streams through its app server; one too old to have it answers through exec, whole messages at a time.
+// several native calls are an agent's: the first is the answer's request, and the rest follow it one by one.
 func (c *Client) Chat(ctx context.Context, request ollama.Request, emit func(ollama.Response)) (ollama.Response, error) {
 	request, err := c.transformRequest(ctx, request)
 	if err != nil {
@@ -223,8 +225,6 @@ func (c *Client) Chat(ctx context.Context, request ollama.Request, emit func(oll
 	case "chatgpt":
 		result, err = c.api().Responses(ctx, request, emit)
 	case "codex-cli":
-		// the app server streams the reply and takes wraith's instructions as its own; a codex too old to
-		// have one still answers through exec, whole messages at a time.
 		result, err := Codex(ctx, c.Profile, request, emit)
 		if errors.Is(err, errNoAppServer) {
 			return CLI(ctx, c.Profile, request, emit)
@@ -244,7 +244,6 @@ func (c *Client) Chat(ctx context.Context, request ollama.Request, emit func(oll
 	if !result.Done || result.Reason == "length" || len(request.Tools) == 0 {
 		return result, &ollama.ActionError{Problem: "native action was incomplete or unavailable"}
 	}
-	// several calls are an agent's: the first is the answer's request, and the rest follow it one by one.
 	if len(calls) > 1 && request.ExecutionMode != "agent" {
 		return result, &ollama.ActionError{Problem: "request exactly one native action per response"}
 	}

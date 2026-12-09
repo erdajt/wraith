@@ -17,12 +17,12 @@ func terminalOutput() io.Writer {
 
 // sendPictures hands the terminal every picture an extension placed in its text that it does not hold yet. a
 // picture goes out in one write, so it never lands inside a frame being drawn.
+// a reload numbers its pictures anew, so the record of what was sent starts over.
 func (a *App) sendPictures() {
 	if a.pictures == nil || a.plugins == nil {
 		return
 	}
 	if a.picturesOf != a.plugins {
-		// a reload numbers its pictures anew.
 		a.picturesOf, a.picturesSent = a.plugins, nil
 	}
 	for _, picture := range a.plugins.Surfaces().Images() {

@@ -107,6 +107,7 @@ func TestStopAfterTheDeadlineStaysTimedOut(t *testing.T) {
 
 // TestWorkThatEndedByItselfKeepsItsOutcome settles work that had already ended when a stop landed.
 // a process keeps its own exit status, zero or not, and a task that returned nil had finished.
+// the stopped context can refuse to start the process at all, which is a real stop.
 func TestWorkThatEndedByItselfKeepsItsOutcome(t *testing.T) {
 	t.Parallel()
 	history := History{Root: t.TempDir()}
@@ -119,7 +120,6 @@ func TestWorkThatEndedByItselfKeepsItsOutcome(t *testing.T) {
 	}{{"true", "completed", 0}, {"exit 3", "failed", 3}} {
 		got, err := history.Run(stopped, Record{ID: session.ID(), Shell: "/bin/sh", Command: test.command}, nil)
 		if got.Status == "cancelled" && got.ExitCode == -1 {
-			// the stopped context can refuse to start the process at all, which is a real stop.
 			continue
 		}
 		if err != nil || got.Status != test.status || got.ExitCode != test.exit || got.StopCause != "" {

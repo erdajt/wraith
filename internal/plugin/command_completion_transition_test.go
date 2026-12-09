@@ -11,6 +11,7 @@ import (
 )
 
 // TestCompletionSettlementReleasesLocksBeforeCancelingChildren permits native cancellation dependencies to read current host state.
+// the observer times out and returns, so a regression holding a lock can unwind instead of hanging test cleanup.
 func TestCompletionSettlementReleasesLocksBeforeCancelingChildren(t *testing.T) {
 	_, r, request := nativeCompletionFixture(t)
 	var call *Invocation
@@ -39,7 +40,6 @@ func TestCompletionSettlementReleasesLocksBeforeCancelingChildren(t *testing.T) 
 				observed <- nil
 			}
 		case <-time.After(time.Second):
-			// return so a regression holding a lock can unwind instead of hanging test cleanup.
 			observed <- errors.New("child cancellation could not reenter native reads")
 		}
 	}

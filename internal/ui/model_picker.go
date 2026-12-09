@@ -39,9 +39,9 @@ func capacity(tokens int) string {
 	return ""
 }
 
-// modelMenu lists a provider's models with the thinking levels each one takes, chosen sideways on its row.
-// the model in use opens selected, at the level in use. a cli's list and anthropic's keep the order they come in,
-// which puts the default or the newest first; other lists are sorted by name.
+// modelMenu lists a provider's models with the thinking levels each one takes, chosen sideways on its row; the
+// one in use opens selected, at its level. a cli's list and anthropic's keep their order, default or newest first,
+// and others are sorted by name. an agent gets no levels: it keeps the thinking level of the workspace.
 func (a *App) modelMenu(kind, provider string, models []ollama.Model) *menu {
 	if !slices.Contains([]string{"claude-cli", "codex-cli", "anthropic", "chatgpt"}, a.Config.Providers[provider].Kind) {
 		models = slices.Clone(models)
@@ -49,7 +49,6 @@ func (a *App) modelMenu(kind, provider string, models []ollama.Model) *menu {
 	}
 	m := &menu{Kind: kind, Prefix: provider, Title: provider + " models", Hints: "h/l thinking level", Levels: map[string][]string{}, Level: map[string]int{}}
 	if a.home != nil {
-		// an agent takes a model of its own and keeps the thinking level of the workspace.
 		m.Title, m.Hints = "a model for "+a.named(a.conversation)+" · "+provider, ""
 	}
 	for i, model := range models {

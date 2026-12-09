@@ -83,6 +83,7 @@ func (i SurfaceImage) Transmission() string {
 }
 
 // image keeps one picture and gives it an id. the same picture at the same size is kept once.
+// ids start away from zero, which the protocol keeps for itself, and from the colours a theme is likely to use.
 func (s *SurfaceStore) image(data string, columns, rows int) (SurfaceImage, error) {
 	raw, err := base64.StdEncoding.DecodeString(data)
 	if err != nil || len(raw) > 64<<10 {
@@ -106,7 +107,6 @@ func (s *SurfaceStore) image(data string, columns, rows int) (SurfaceImage, erro
 	if len(s.images) >= 32 {
 		return SurfaceImage{}, errors.New("image limit reached")
 	}
-	// ids start away from zero, which the protocol keeps for itself, and from the colours a theme is likely to use.
 	kept := SurfaceImage{ID: 0x570a00 + len(s.images) + 1, Data: base64.StdEncoding.EncodeToString(raw), Columns: columns, Rows: rows}
 	s.images[key] = kept
 	return kept, nil
@@ -124,6 +124,7 @@ func (s *SurfaceStore) Images() []SurfaceImage {
 }
 
 // installImages lets an extension place a small picture in its text where the terminal draws pictures.
+// where it draws none, create returns nil and the caller draws a glyph in its place.
 func (e *engine) installImages(api *lua.LTable) {
 	L := e.L
 	table := L.NewTable()
@@ -136,7 +137,6 @@ func (e *engine) installImages(api *lua.LTable) {
 			rows = 1
 		}
 		if !PicturesShown() {
-			// the caller draws a glyph in its place.
 			L.Push(lua.LNil)
 			return 1
 		}

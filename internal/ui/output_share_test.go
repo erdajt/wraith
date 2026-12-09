@@ -64,7 +64,6 @@ func TestCompletionEvidenceReservesActualTail(t *testing.T) {
 			if !strings.HasSuffix(e.Output, "final-error\n") || len(e.Output) > 512 || !utf8.ValidString(e.Output) {
 				t.Fatalf("invalid completion excerpt: %q", e.Output)
 			}
-			// the gap is named by line, and the lines around it are whole.
 			kept := strings.Count(e.Output[:strings.Index(e.Output, "[lines ")], "\n")
 			if e.Lines != 1031 || e.GapFrom != int64(kept)+1 || !strings.Contains(e.Output, fmt.Sprintf("\n[lines %d-%d not shown]\nearlier tail\n", e.GapFrom, e.GapTo)) {
 				t.Fatalf("the gap is not accounted for by line: lines=%d gap=%d-%d kept=%d in %q", e.Lines, e.GapFrom, e.GapTo, kept, e.Output)
@@ -96,7 +95,6 @@ func TestResultKeepsTheStartAndTheEndOfLongOutput(t *testing.T) {
 		}
 	}
 
-	// a small context still gets both ends, in whole lines.
 	a.Config.Execution.OutputContext = 256
 	e := a.commandEvidence(runner.Record{ShareOutput: true, Output: text.String(), Finished: time.Now()})
 	if len(e.Output) > 256 || !strings.HasPrefix(e.Output, "line 1\n") || !strings.HasSuffix(e.Output, "line 100\n") || e.GapFrom < 2 || e.GapTo >= 100 ||

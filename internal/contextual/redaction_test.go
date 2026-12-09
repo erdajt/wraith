@@ -7,6 +7,9 @@ import (
 	"github.com/erdajt/wraith/internal/variables"
 )
 
+// TestActionRedactionPreservesKeysAndKnownIds keeps the first eight characters of a known id whole too, in a request
+// and where prose quotes a receipt: the assistant is shown those and writes them back. the same characters of no
+// known job are ordinary text.
 func TestActionRedactionPreservesKeysAndKnownIds(t *testing.T) {
 	snapshot := variables.NewSnapshot([]variables.Entry{{Name: "TOKEN", Value: "ab"}, {Name: "FIELD", Value: "command"}}, nil)
 	id := strings.Repeat("ab", 12)
@@ -20,8 +23,6 @@ func TestActionRedactionPreservesKeysAndKnownIds(t *testing.T) {
 		t.Fatalf("tool redaction: %s %v", redacted, err)
 	}
 
-	// the assistant is shown the first eight characters of an id and writes those back: they are kept whole too,
-	// in a request and where prose quotes a receipt, while the same characters of no known job are ordinary text.
 	short := "see id: " + id[:8] + "\n" + call(`{"id":"`+id[:8]+`"}`)
 	redacted = RedactActions(short, snapshot.Redact, map[string]bool{id: true})
 	if request, err = RequestedTool(redacted); err != nil || request == nil || string(request.Arguments) != `{"id":"`+id[:8]+`"}` || !strings.HasPrefix(redacted, "see id: "+id[:8]+"\n") {

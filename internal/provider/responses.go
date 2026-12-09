@@ -107,6 +107,7 @@ func responsesError(err error) error {
 
 // Responses streams a reply from the responses api on the user's chatgpt plan, through openai's own sdk.
 // the route keeps nothing between requests, so each one carries the whole conversation.
+// the reasoning summary is asked for, or the model shows nothing; it comes in parts, each a paragraph of its own.
 func (a *API) Responses(ctx context.Context, req ollama.Request, emit func(ollama.Response)) (ollama.Response, error) {
 	result := ollama.Response{Message: session.Message{Role: "assistant"}}
 	token, err := a.token(ctx)
@@ -159,7 +160,6 @@ func (a *API) Responses(ctx context.Context, req ollama.Request, emit func(ollam
 		params.Tools = []responses.ToolUnionParam{{OfNamespace: &space}}
 	}
 	if effort, named := req.Think.(string); named {
-		// the summary is asked for: without it the model reasons and shows nothing.
 		params.Reasoning = responses.ReasoningParam{Effort: responses.ReasoningEffort(effort), Summary: responses.ReasoningSummaryAuto}
 	} else if req.Think == true {
 		params.Reasoning = responses.ReasoningParam{Summary: responses.ReasoningSummaryAuto}
@@ -192,7 +192,6 @@ func (a *API) Responses(ctx context.Context, req ollama.Request, emit func(ollam
 		case "response.reasoning_summary_text.delta", "response.reasoning_text.delta":
 			thinking = event.Delta
 		case "response.reasoning_summary_part.added":
-			// a summary comes in parts, each a paragraph of its own.
 			if result.Message.Thinking != "" {
 				thinking = "\n\n"
 			}

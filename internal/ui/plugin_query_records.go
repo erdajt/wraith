@@ -42,7 +42,6 @@ func workspaceJobMetadata(value runner.Record) map[string]any {
 		"started": value.Started, "finished": value.Finished, "status": value.Status,
 		"exit_code": value.ExitCode, "error": value.Error, "stopped": value.StopCause, "background": value.Background,
 		"agent": value.Agent, "share_output": value.ShareOutput, "output_hidden": value.OutputHidden,
-		// label is what the job is called on screen: its title, or a tool call's name and subject.
 		"title": value.Title, "tool": toolName(value), "label": session.Brief(value.Title, toolName(value), value.Command),
 		"observed_bytes": value.Observed, "captured_bytes": value.Captured, "truncated": value.Truncated,
 	}

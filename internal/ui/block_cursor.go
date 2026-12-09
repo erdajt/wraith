@@ -9,8 +9,8 @@ import (
 )
 
 // messageAt returns user-facing content for a saved or currently streaming message.
+// it is the text the conversation draws, so a block's place in one is its place in the other.
 func (a *App) messageAt(index int) string {
-	// the same text the conversation draws, so a block's place in one is its place in the other.
 	messages := a.Session.Messages
 	if index == len(messages) && a.busy {
 		messages = append(slices.Clip(messages), a.partial)

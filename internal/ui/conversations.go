@@ -20,13 +20,13 @@ const (
 	maxReport     = 64 << 10
 )
 
+// conversationSpec says how a conversation beside the one on screen starts. Resume names a saved one the
+// conversation on screen started earlier; Job is the tool call it works for, and it ends when that job does.
 type conversationSpec struct {
 	Prompt, Notice, Label string
 	Fork                  bool
-	// Resume names a saved conversation the one on screen started earlier.
-	Resume string
-	// Job is the tool call the conversation works for; it ends when that job does.
-	Job string
+	Resume                string
+	Job                   string
 }
 
 // conversationReport is what a background conversation came to; Reason is replied, ended, failed or stopped.
@@ -52,6 +52,7 @@ func (r conversationReport) text() string {
 
 // startConversation runs a prompt beside the conversation on screen and reports once when it ends.
 // a fork starts where the tool call that asked for it was made: the receipt for that call and what followed stay with the parent.
+// a new one gets a name no sibling has, because the name is how the assistant and the user speak of it.
 func (a *App) startConversation(spec conversationSpec, report func(conversationReport)) (*conversation, tea.Cmd, error) {
 	prompt := strings.TrimSpace(spec.Prompt)
 	switch {
@@ -94,7 +95,6 @@ func (a *App) startConversation(spec conversationSpec, report func(conversationR
 	}
 	s.Provider, s.Directory = parent.Session.Provider, parent.Session.Directory
 	if spec.Resume == "" {
-		// its name is how the assistant and the user speak of it from here on, so no sibling shares it.
 		spec.Label = distinct(spec.Label, parent.Session.Agents)
 		s.Parent, s.Label, s.Title = parent.Session.ID, spec.Label, spec.Label
 		parent.Session.Agents = append(slices.Clip(parent.Session.Agents), session.Agent{ID: s.ID, Name: spec.Label})
@@ -369,6 +369,7 @@ func distinct(name string, siblings []session.Agent) string {
 
 // agentNamed finds a conversation this one started by the name it was given, by its id or the id of the job it
 // works under, or by the first characters of either id. it returns the conversation's id.
+// a conversation saved before agents had names is still reached by its whole id.
 func (a *App) agentNamed(name string) (string, error) {
 	name = strings.TrimSpace(name)
 	agents := a.root().Session.Agents
@@ -385,7 +386,6 @@ func (a *App) agentNamed(name string) (string, error) {
 		}
 	}
 	for id, c := range a.background {
-		// a working conversation also answers to its job's id, which is what a receipt names.
 		if c.Session.Parent == a.root().Session.ID && !c.ended && (c.job == name || prefix && strings.HasPrefix(c.job, name)) {
 			matches[id] = true
 		}
@@ -398,7 +398,6 @@ func (a *App) agentNamed(name string) (string, error) {
 	case len(matches) > 1:
 		return "", errors.New("several agents of this conversation match " + strconv.Quote(name) + "; use the agent's name")
 	case len(agents) == 0 && len(name) == 24 && prefix:
-		// a conversation saved before agents had names is still reached by its whole id.
 		return name, nil
 	}
 	names := make([]string, len(agents))

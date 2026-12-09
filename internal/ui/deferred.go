@@ -9,14 +9,12 @@ import (
 
 // deferredChange is something the user asked for while the assistant was answering and that has to wait for it:
 // a change to what the model is or reads, or a command that replaces the conversation being answered.
+// rest waits until nothing of the conversation runs; free also waits for an open request and any dialog.
 type deferredChange struct {
 	key, said string
-	// rest makes the change wait until nothing of the conversation runs, not only for the request in flight.
-	rest bool
-	// free makes it wait for the terminal and the approval of the conversation too: no request of the assistant's
-	// stands open and no dialog is up.
-	free  bool
-	apply func() tea.Cmd
+	rest      bool
+	free      bool
+	apply     func() tea.Cmd
 }
 
 // uiSettings are the settings that only change how wraith looks and is driven. every other setting changes what
@@ -34,7 +32,6 @@ func (a *App) later(key, said string, rest bool, apply func() tea.Cmd) tea.Cmd {
 	if !a.onScreen() || !a.busy || !rest && !a.replying() {
 		return apply()
 	}
-	// asking again for the same thing replaces what was asked before.
 	a.deferred = slices.DeleteFunc(a.deferred, func(d deferredChange) bool { return d.key == key })
 	a.deferred = append(a.deferred, deferredChange{key: key, said: said, rest: rest, apply: apply})
 	a.notice = said + " · applies when this response is finished"
@@ -43,12 +40,12 @@ func (a *App) later(key, said string, rest bool, apply func() tea.Cmd) tea.Cmd {
 
 // afterStop runs a command that replaces the conversation being answered. the answer is stopped first, the
 // way /cancel stops it, and the command runs as soon as the stop has taken effect.
+// a queued prompt is the user's unsent words, so they decide what becomes of it before the chat is replaced.
 func (a *App) afterStop(key, said string, run func() tea.Cmd) tea.Cmd {
 	if !a.onScreen() || !a.busy {
 		return run()
 	}
 	if len(a.queued) > 0 {
-		// a queued prompt is the user's unsent words: they decide what becomes of it before the chat is replaced.
 		a.notice = "a queued prompt is waiting · press " + a.Config.Keys["cancel"] + " to edit it"
 		return nil
 	}

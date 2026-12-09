@@ -404,7 +404,6 @@ func TestExtensionStopsAJobOfTheCallingConversation(t *testing.T) {
 	id := running(t, a, a.Session.ID, false)
 	a.Session.Messages = append(a.Session.Messages, session.Evidence{ID: id, Kind: "started", Command: "sleep 30"}.Message())
 
-	// the start of the id is enough for a job of the conversation.
 	first := calls(a, "halt", `{"id":"`+id[:8]+`"}`)
 	runWorkspace(t, a, first, func(ctx context.Context, _ func(func() tea.Cmd)) error {
 		return sent(ctx, seen, "stopped=true status=cancelled by=model")

@@ -135,6 +135,7 @@ end)
 }
 
 // TestCompletionRoleRefusesCommandDispatch keeps a completer out of both command admission paths.
+// prepared admission bypasses submit, so the actor guard is the backstop for an internal request.
 func TestCompletionRoleRefusesCommandDispatch(t *testing.T) {
 	e, r, _ := completionActorFixture(t, countingCompleter, "")
 	entry, _ := r.Manifest().LookupCommand("probe")
@@ -155,7 +156,6 @@ func TestCompletionRoleRefusesCommandDispatch(t *testing.T) {
 	if len(r.queue) != 0 || len(r.waiting) != 0 {
 		t.Fatal("refused command queued work")
 	}
-	// prepared admission bypasses submit, so the actor guard is the backstop for an internal request.
 	if result := e.invoke(t.Context(), request{callback: entry.Complete, command: &forged, data: []byte(`{}`), config: config}); result.Err != nil || len(result.Effects) != 0 || luaCount(e, "completer_runs") != 0 {
 		t.Fatalf("actor ran a completer as a command: %+v", result)
 	}

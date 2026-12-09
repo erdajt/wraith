@@ -24,7 +24,6 @@ func (a *App) blockAction(action string) tea.Cmd {
 			return nil
 		}
 		if a.busy {
-			// a block run by hand takes the turn while it runs, so it starts once the assistant's turn is over.
 			return a.afterTurn("run", "your block", func() tea.Cmd {
 				a.selectedBlock = b
 				return a.blockAction("run")

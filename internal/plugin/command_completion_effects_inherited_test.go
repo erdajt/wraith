@@ -94,6 +94,7 @@ end)`)
 }
 
 // TestCompletionEffectsInheritedRepliesSettleTheRequest lets an inherited callback answer or resume the held request.
+// a hold the reply left behind is owed its cleanup; a consumed continuation is owed nothing.
 func TestCompletionEffectsInheritedRepliesSettleTheRequest(t *testing.T) {
 	const conflict = "terminal invocation reply conflicts with a deferred transition"
 	for _, test := range []struct{ name, script, cleanup string }{
@@ -136,7 +137,6 @@ func TestCompletionEffectsInheritedRepliesSettleTheRequest(t *testing.T) {
 				}
 			}
 
-			// a hold the reply left behind is owed its cleanup; a consumed continuation is owed nothing.
 			if test.cleanup != "" {
 				drainCompletionCleanup(t, e, r)
 			}

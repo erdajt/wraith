@@ -32,7 +32,6 @@ wraith.commands.create("agents",page.toggle)`, plugin.PackageRoot{Directory: dir
 // floating window, stops the one under the cursor, goes into it and leads back.
 func TestThePageOfAgentsListsOpensAndStopsThem(t *testing.T) {
 	a := agentsPageApp(t)
-	// the agent's request stays out until it is stopped.
 	a.Client.HTTP.Transport = transport(func(r *http.Request) (*http.Response, error) {
 		<-r.Context().Done()
 		return nil, r.Context().Err()

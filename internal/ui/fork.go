@@ -21,7 +21,6 @@ func (a *App) confirmFork(index int) tea.Cmd {
 func (a *App) forkPrompt() tea.Cmd {
 	index := a.forkIndex
 	if a.busy && a.onScreen() && !a.demo {
-		// the fork replaces what the assistant is answering, so the answer is stopped first.
 		return a.afterStop("fork", "editing the message", a.forkPrompt)
 	}
 	if a.demo || a.busy || len(a.queued) > 0 || index < 0 || index >= len(a.Session.Messages) || a.Session.Messages[index].Role != "user" || a.Session.Messages[index].Notice() {

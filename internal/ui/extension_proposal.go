@@ -82,7 +82,6 @@ func (a *App) proposeTool(name string, arguments json.RawMessage, cleared bool, 
 	}
 	p.judged, p.concern = cleared || concern != "", concern
 	if definition.Approval == "none" || a.dangerous || cleared {
-		// the tool declared that calling it is not a decision, the user chose not to be asked, or the check cleared it.
 		return a.runExtension(p)
 	}
 	return a.showExtensionApproval(p)

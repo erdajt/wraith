@@ -13,41 +13,32 @@ import (
 	"github.com/erdajt/wraith/internal/variables"
 )
 
-// conversation is one model conversation and the state of the loop that drives it:
-// its messages, the request in flight, the turn's budgets and whatever the assistant last asked for.
-// the workspace embeds the conversation it shows, so loop code reads these fields without naming it.
+// conversation is one model conversation and the state of the loop that drives it. the workspace embeds the
+// one it shows, so loop code reads these fields without naming it. modelWait names the session and the turn, so
+// a turn that ended meanwhile is not taken up again; Variables resolves and redacts for this conversation only.
 type conversation struct {
 	Session session.Session
 	Client  *provider.Client
 	Info    ollama.Info
 
-	// the request, compaction or direct run in flight.
 	busy, compacting, executing bool
 	titling, titledFor          string
 	titled                      int
-	// deferred holds what the user asked for while the assistant was answering and that waits for the answer.
-	deferred []deferredChange
-	// thinkingSince is when the reply being written last began to think, for the time shown beside it.
-	thinkingSince time.Time
-	// modelWait names the turn that goes on by itself once the model has loaded: the model was changed in
-	// the middle of it. it is the session and the turn, so a turn that ended meanwhile is not taken up again.
-	modelWait     string
-	partial       session.Message
-	cancel        context.CancelFunc
-	phase         string
-	streamSerial  uint64
-	streamStopped bool
-	activeRun     runner.Record
+	deferred                    []deferredChange
+	thinkingSince               time.Time
+	modelWait                   string
+	partial                     session.Message
+	cancel                      context.CancelFunc
+	phase                       string
+	streamSerial                uint64
+	streamStopped               bool
+	activeRun                   runner.Record
 
-	// the turn: who started it, whether it was stopped, and what it has spent.
 	generation             string
 	agentStopped           bool
 	agentSteps, agentReads int
 
-	// what the assistant asked for and has not been answered yet.
-	pendingTool *contextual.ToolRequest
-	// further holds the requests the last answer made after its first; each is taken up once the one before
-	// it has its result.
+	pendingTool  *contextual.ToolRequest
 	further      []string
 	call         *toolCall
 	proposal     *proposal
@@ -55,40 +46,30 @@ type conversation struct {
 	judgeSerial  uint64
 	policyCancel context.CancelFunc
 
-	// work that waits for room in the context.
 	pendingAgent  bool
 	pendingPrompt string
 
-	// the model call this conversation is owed, and the pause after an attempt that could not start.
 	receiptSession, receiptGeneration string
 	owedAfter                         time.Time
 	owedConfig                        [32]byte
 
-	// prompts the user sent while the conversation was taken.
 	queued []string
 
-	// what the conversation shows when it is on screen: its status line, its open menu,
-	// and the question the assistant is waiting to ask.
 	notice string
 	popup  *menu
 	held   *question
-	// wary marks the next approval as one the user did not open, so it starts on a choice that runs nothing.
-	wary bool
+	wary   bool
 
-	// Variables is the private-value snapshot of this conversation's scopes; it resolves and redacts for this conversation only.
 	Variables         variables.Snapshot
 	variableInventory string
 
-	// the rest is used only by a conversation an extension started beside the one on screen.
-	label  string
-	report func(conversationReport)
-	job    string
-	began  int
-	ending string
-	ended  bool
-	// direct marks an agent the user wrote to themselves; it is told so before the first such prompt.
-	direct bool
-	// progress writes into the job's output; told counts the messages already written there.
+	label    string
+	report   func(conversationReport)
+	job      string
+	began    int
+	ending   string
+	ended    bool
+	direct   bool
 	progress func(string)
 	told     int
 }

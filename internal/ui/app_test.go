@@ -24,7 +24,6 @@ func fixture(t *testing.T) *App {
 	t.Helper()
 	root := t.TempDir()
 	c := config.Default()
-	// the tests read the tips as a user who turned them on sees them; with them off nothing of them is drawn.
 	c.Tips = true
 	c.Shell = []string{"/bin/sh", "-i"}
 	a, err := New(c, config.Paths{Config: root + "/config", Data: root + "/data", Cache: root + "/cache"}, session.New("test-model"), false)

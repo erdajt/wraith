@@ -25,6 +25,7 @@ var earlierShapes = []struct{ stored, name, arguments string }{
 
 // TestRequestsInAnEarlierShapeAreCallsToTheToolOfThatName reads a request written the way older builds asked to
 // read or stop a job as the call to the extension tool that took the name over.
+// a field that does not belong to the tool travels with the call, where the tool's schema refuses it.
 func TestRequestsInAnEarlierShapeAreCallsToTheToolOfThatName(t *testing.T) {
 	t.Parallel()
 	for _, shape := range earlierShapes {
@@ -36,7 +37,6 @@ func TestRequestsInAnEarlierShapeAreCallsToTheToolOfThatName(t *testing.T) {
 			t.Fatalf("%s became an execution request", shape.stored)
 		}
 	}
-	// a field that does not belong to the tool travels with the call, where the tool's schema refuses it.
 	for stored, arguments := range map[string]string{
 		`{"tool":"task_stop","id":"` + taskID + `","limit":5,"pattern":"x"}`:      `{"id":"` + taskID + `","limit":5,"pattern":"x"}`,
 		`{"tool":"task_output","id":"` + taskID + `","pattern":"x","regex":true}`: `{"id":"` + taskID + `","pattern":"x","regex":true}`,

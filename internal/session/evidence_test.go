@@ -85,10 +85,11 @@ func TestStoppedCommandNamesWhoStoppedIt(t *testing.T) {
 	}
 }
 
+// TestOutputFileIsNamedOnlyForSharedOutput names the redacted file once, and never for hidden output or no file.
+// a result names the file only beside output it left out, so the fixture has a gap.
 func TestOutputFileIsNamedOnlyForSharedOutput(t *testing.T) {
 	redact := func(s string) string { return strings.ReplaceAll(s, "secret", "wraith::NAME") }
 	for _, kind := range []string{"started", "finished", "result"} {
-		// a result names the file only beside output it left out; a whole result has nothing to add.
 		e := Evidence{ID: strings.Repeat("ab", 12), Kind: kind, Command: "make", Status: "completed", File: "/data/secret/output/abab.log", Output: "first\n", Lines: 9, GapFrom: 2, GapTo: 9}
 		if text := e.Render(redact); strings.Count(text, "\noutput file: /data/wraith::NAME/output/abab.log") != 1 {
 			t.Fatalf("%s notice does not name its redacted output file once: %s", kind, text)

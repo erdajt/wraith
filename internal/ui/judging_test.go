@@ -110,7 +110,6 @@ func TestAutoModeAsksTheUserUnlessTheCheckIsClearlySafe(t *testing.T) {
 				t.Fatalf("the user is not told what the check said: %q", a.notice)
 			}
 
-			// a dialog that is lost and brought back is the user's to answer, not the check's to look at again.
 			a.popup = nil
 			a.reoffer()
 			if len(*checks) != 1 || a.busy || a.popup == nil || a.popup.Kind != "approval" {
@@ -127,6 +126,7 @@ func TestAutoModeAsksTheUserUnlessTheCheckIsClearlySafe(t *testing.T) {
 }
 
 // TestCancelDuringTheCheckEndsTheTurn drops a request whose check the user cancelled, whatever the check then says.
+// a tool call is pending nowhere while it is checked, so the stopped turn is what drops it.
 func TestCancelDuringTheCheckEndsTheTurn(t *testing.T) {
 	a := fixture(t)
 	_, calls := judged(t, a, `{"verdict":"safe","reason":"prints text"}`)
@@ -138,7 +138,6 @@ func TestCancelDuringTheCheckEndsTheTurn(t *testing.T) {
 		t.Fatalf("a cancelled check still ran or asked: popup=%v jobs=%d", a.popup, len(a.jobs.Snapshot()))
 	}
 
-	// a tool call is not pending anywhere while it is checked, so the stopped turn is what drops it.
 	b := pluginFixture(t, echoExtension)
 	judged(t, b, `{"verdict":"safe","reason":"said so"}`)
 	auto(t, b)

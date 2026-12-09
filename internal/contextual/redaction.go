@@ -66,7 +66,6 @@ func RedactActions(content string, redact func(string) string, ids map[string]bo
 					request.ID = redact(request.ID)
 				}
 				if request.Tool == "extension" {
-					// an argument that is the id of a known job, whole or by its start, is kept as the id it is.
 					arguments, err := modeltool.TransformArguments(request.Arguments, func(value string) (string, error) {
 						if TrackedID(ids, value) {
 							return value, nil

@@ -44,7 +44,6 @@ func renderTable(lines []string, width int, p config.Palette, transform func(str
 	}
 
 	var out []Row
-	// a table a little too wide keeps its shape: the widest columns give way and their cells wrap.
 	wraps := false
 	if total > width {
 		if narrowed := narrow(widths, width-1-3*len(widths)); narrowed != nil && lowest(rows, narrowed, p, transform) <= tallest {
@@ -103,7 +102,6 @@ func renderTable(lines []string, width int, p config.Palette, transform func(str
 				toned.FG = tone(cell, p)
 			}
 			rendered := transform(inline(cell, toned, flag, 0))
-			// the room a cell leaves goes to the side its column is not aligned to.
 			room, before := widths[i]-ansi.StringWidth(rendered), 0
 			switch {
 			case room < 0:
@@ -123,7 +121,6 @@ func renderTable(lines []string, width int, p config.Palette, transform func(str
 			sourceLine = 0
 		}
 		if wraps {
-			// rows of several lines are told apart by a rule between them.
 			if n > 1 {
 				out = append(out, Row{Text: border("├", "┼", "┤"), Source: sourceLine, Region: "table-rule"})
 			}
@@ -264,7 +261,6 @@ func wrapped(row []string, n, source int, widths []int, sides []string, p config
 		for i, part := range parts {
 			text, at := "", 0
 			if k < len(part.lines) {
-				// a line a cell continues on starts in the cell's own colour again.
 				text, at = part.style+part.lines[k]+reset, part.cells[k]
 			}
 			room, before := max(0, widths[i]-ansi.StringWidth(text)), 0

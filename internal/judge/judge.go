@@ -62,13 +62,12 @@ type Action struct {
 }
 
 // Input is everything the judge is shown. Every string must already have private values redacted.
+// Messages are the user's own, oldest first. Mark makes the section tags unguessable, so text inside cannot close one.
 type Input struct {
-	// Messages are the user's own messages, oldest first.
 	Messages  []string
 	Directory string
 	Action    Action
-	// Mark makes the section tags unguessable, so text inside a section cannot close it.
-	Mark string
+	Mark      string
 }
 
 // Verdict is the judge's answer. Only the word "safe" lets an action run unasked.

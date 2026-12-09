@@ -34,7 +34,6 @@ func (a *App) approvalFrame() []string {
 		content = append(content, ink(p.Warn, ansi.Truncate("policy changed: "+strings.Join(request.policyChanges, ", ")+" · view full command", inner, "…")))
 	}
 	if request.concern != "" {
-		// why auto mode's check did not let this one run by itself.
 		content = append(content, ink(p.Warn, ansi.Truncate("auto mode asks you: "+clean(request.concern), inner, "…")))
 	}
 	if roomy {
@@ -45,7 +44,6 @@ func (a *App) approvalFrame() []string {
 		label = "EXTENSION TOOL · " + clean(request.Extension.Definition.Owner)
 	}
 	if request.Title != "" && request.Extension == nil {
-		// what the step is for, in the assistant's words, above the command that does it.
 		label += " · " + clean(request.Title)
 	}
 	content = append(content, bold(p.Second, ansi.Truncate(label, inner, "…")))

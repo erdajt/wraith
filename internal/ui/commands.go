@@ -35,6 +35,7 @@ func (a *App) nativeCommandAllowed(name string) bool {
 }
 
 // runNativeCommand dispatches an admitted native name without resolving plugin overrides.
+// a reload replaces the tools the assistant is offered, so it waits for a turn that is under way.
 func (a *App) runNativeCommand(name, arg string) tea.Cmd {
 	if !a.nativeCommandAllowed(name) {
 		return nil
@@ -71,7 +72,6 @@ func (a *App) runNativeCommand(name, arg string) tea.Cmd {
 
 	switch name {
 	case "reload":
-		// a reload replaces the tools the assistant is offered, so it waits for a turn that is under way.
 		return a.later("reload", "reload of init.lua", true, a.reloadPlugins)
 	case "keymaps":
 		var lines []string

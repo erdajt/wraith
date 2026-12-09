@@ -14,9 +14,8 @@ type Palette struct {
 	Second      string `json:"second" yaml:"second"`
 	Border      string `json:"border" yaml:"border"`
 	Warn        string `json:"warn" yaml:"warn"`
-	// Tips says whether key tips are drawn; it follows the tips setting and is not part of a theme.
-	Tips bool   `json:"-" yaml:"-"`
-	Ink  string `json:"-" yaml:"-"`
+	Tips        bool   `json:"-" yaml:"-"`
+	Ink         string `json:"-" yaml:"-"`
 }
 
 // BuiltinThemes returns the built-in named color palettes.

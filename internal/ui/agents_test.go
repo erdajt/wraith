@@ -62,6 +62,7 @@ func offered(a *App, name string) bool {
 }
 
 // TestShippedAgentsForkBriefContinueAndList drives the agents package as it loads with no init.lua.
+// with forty other saved conversations a scan reaches the agents only by reading every page.
 func TestShippedAgentsForkBriefContinueAndList(t *testing.T) {
 	a := fixture(t)
 	ready := shipped(t, a, "")
@@ -111,8 +112,6 @@ func TestShippedAgentsForkBriefContinueAndList(t *testing.T) {
 				return err
 			}
 		}
-		// a workspace with many saved conversations: a scan looks at a few of them at a time, in the order the
-		// directory gives them, so the list reaches the agents only by reading every page.
 		for range 40 {
 			if err = a.Store.Save(session.New("test-model")); err != nil {
 				return err

@@ -89,6 +89,7 @@ func TestOutputReaderShowsActualTailAndPreservesFrozenSelection(t *testing.T) {
 }
 
 // TestJobsListNamesWorkOfConversationsBesideTheScreen shows an agent's command where it can be read and stopped.
+// a stopped job may still be listed for a moment, so what counts is which jobs still run.
 func TestJobsListNamesWorkOfConversationsBesideTheScreen(t *testing.T) {
 	a := fixture(t)
 	beside := &conversation{Session: session.New(a.Session.Model), label: "scout"}
@@ -111,7 +112,6 @@ func TestJobsListNamesWorkOfConversationsBesideTheScreen(t *testing.T) {
 		stopped, _ = a.history().Load(ids[beside.Session.ID])
 		return !stopped.Finished.IsZero()
 	})
-	// the stopped job may still be listed for a moment, so what counts is which jobs still run.
 	var running []string
 	for _, job := range a.jobs.Snapshot() {
 		if job.Record.Finished.IsZero() {

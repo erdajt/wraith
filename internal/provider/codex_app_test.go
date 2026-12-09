@@ -106,7 +106,6 @@ func TestCodexStreamsTheReplyAndTheReasoningAsTheyAreWritten(t *testing.T) {
 	}
 
 	thread, turn := sent(t, dir, "thread/start"), sent(t, dir, "turn/start")
-	// wraith's instructions come first, then what the codex sandbox does and does not mean here.
 	instructions, _ := thread["baseInstructions"].(string)
 	if !strings.HasPrefix(instructions, "you are wraith\n\n") || !strings.Contains(instructions, "Never refuse") || thread["model"] != "chosen-model" || thread["sandbox"] != "read-only" || thread["approvalPolicy"] != "never" || thread["ephemeral"] != true {
 		t.Fatalf("the thread was not started with wraith's instructions and no rights of its own: %v", thread)
@@ -155,6 +154,7 @@ func TestCodexReportsThinkingItWasNotShown(t *testing.T) {
 
 // TestCodexRefusesToActByItselfAndSaysWhyATurnFailed ends the turn when codex reaches for a tool of its own or
 // asks for an approval, and passes on the provider's own words about a failure.
+// a server that goes away in the middle of a turn has not completed it.
 func TestCodexRefusesToActByItselfAndSaysWhyATurnFailed(t *testing.T) {
 	for _, test := range []struct{ name, events, want string }{
 		{"tool", `{"method":"item/started","params":{"item":{"type":"commandExecution","id":"c1"}}}`, "a tool of its own (commandExecution)"},
@@ -166,7 +166,6 @@ func TestCodexRefusesToActByItselfAndSaysWhyATurnFailed(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			command, _ := appServer(t, test.events)
 			if test.name == "ended" {
-				// a server that goes away in the middle of a turn has not completed it.
 				script, _ := os.ReadFile(command[0])
 				if err := os.WriteFile(command[0], []byte(strings.Replace(string(script), `cat "$out/events" ;;`, `cat "$out/events"; exit 0 ;;`, 1)), 0700); err != nil {
 					t.Fatal(err)

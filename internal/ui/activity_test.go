@@ -63,8 +63,6 @@ func TestToolCallsReadAsRowsInsideOneAnswer(t *testing.T) {
 	p := a.Config.Palette()
 	for _, row := range a.transcript(100) {
 		plain := strings.TrimSpace(ansi.Strip(row.Text))
-		// only thinking and rows are muted: what the user or the assistant wrote keeps its colour, whether a
-		// tool call or more of the answer follows it or not.
 		for _, written := range []string{"scan the host", "the scan is running, reading it.", "two ports are open.", "the other job is done."} {
 			if plain == written && strings.Contains(row.Text, color(p.Muted, false)) {
 				t.Fatalf("a message is drawn like thinking: %q", row.Text)
@@ -124,12 +122,10 @@ func TestAnAgentRunReadsAsOneAnswer(t *testing.T) {
 			t.Fatalf("the transcript still shows %q:\n%s", unwanted, text)
 		}
 	}
-	// the request that has no answer yet is still shown, with its reason, as a block.
 	if !strings.Contains(text, "block 2 · /blocks\n│ rm hi") || !strings.Contains(text, "reason: tidy up") {
 		t.Fatalf("a request waiting for an answer is not shown:\n%s", text)
 	}
 
-	// an opened row says why the command was asked for; the block list holds only what can still be run.
 	a.toggleThinking(6)
 	if text = shown(a); !strings.Contains(text, "  ⎿ ran cat hi · exit 0\n    hello\n    reason: verify the file\n    id: "+check) {
 		t.Fatalf("the opened row lost the reason the request gave:\n%s", text)

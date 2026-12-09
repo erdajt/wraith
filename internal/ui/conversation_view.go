@@ -39,6 +39,7 @@ func anchorAt(rows []rendered, row, column int) textAnchor {
 }
 
 // locate resolves a source anchor, falling back to the nearest retained message or section.
+// a queued prompt that was sent joined the end of the conversation, so its anchor falls back to the last row.
 func (anchor textAnchor) locate(rows []rendered) (int, int, bool) {
 	if anchor.field >= 0 {
 		best, column, distance := -1, 0, int(^uint(0)>>1)
@@ -94,7 +95,6 @@ func (anchor textAnchor) locate(rows []rendered) (int, int, bool) {
 		}
 	}
 	if !found && anchor.section == "queued" && len(rows) > 0 {
-		// a queued prompt that was sent joined the end of the conversation.
 		best = len(rows) - 1
 	}
 	column := 0

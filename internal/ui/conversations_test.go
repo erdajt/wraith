@@ -20,7 +20,6 @@ import (
 
 // replies answers every request with what reply returns for the conversation it was sent.
 func replies(a *App, reply func(all string) string) *[]string {
-	// several conversations may ask at once, so what they sent is collected under a lock.
 	var seen []string
 	var mu sync.Mutex
 	a.Client.HTTP.Transport = transport(func(r *http.Request) (*http.Response, error) {
@@ -298,6 +297,7 @@ func secret(t *testing.T, a *App, line string) {
 
 // TestConversationBesideAnotherSharesItsPrivateValues resolves and redacts the parent's values in a conversation
 // started beside it, and keeps the snapshot on screen untouched by that conversation's reloads.
+// a reload that fails keeps what was known, so nothing stored meanwhile goes unredacted.
 func TestConversationBesideAnotherSharesItsPrivateValues(t *testing.T) {
 	a := fixture(t)
 	replies(a, func(string) string { return "the token is hunter2-value" })
@@ -315,7 +315,6 @@ func TestConversationBesideAnotherSharesItsPrivateValues(t *testing.T) {
 	if a.Variables.Redact("hunter2-value") == "hunter2-value" || a.Variables.Redact("x") != screen.Redact("x") {
 		t.Fatal("the snapshot on screen changed under a background conversation")
 	}
-	// a request copied from the parent names its values, so the conversation must be able to resolve them.
 	a.within(c, func() tea.Cmd {
 		if resolved, err := a.Variables.Shell("echo wraith::TOKEN"); err != nil || !strings.Contains(resolved, "hunter2-value") {
 			t.Errorf("the parent's value does not resolve beside it: %q %v", resolved, err)
@@ -323,7 +322,6 @@ func TestConversationBesideAnotherSharesItsPrivateValues(t *testing.T) {
 		return nil
 	})
 
-	// a reload that fails keeps what was known, so nothing stored meanwhile goes unredacted.
 	if err := os.WriteFile(a.variableStore().Path(a.Directory, variables.Conversation), []byte("not a binding"), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -382,7 +380,6 @@ func TestBackgroundConversationCompactsWithoutAsking(t *testing.T) {
 	a.Session.Messages = []session.Message{{Role: "user", Content: "remember the scope"}, {Role: "assistant", Content: "scope retained"}}
 	candidate := a.Session.Clone()
 	candidate.Messages = append(candidate.Messages, session.Message{Role: "user", Content: "continue"})
-	// one token short of what the request needs.
 	used, err := a.chatBudget(candidate)
 	if err != nil {
 		t.Fatal(err)

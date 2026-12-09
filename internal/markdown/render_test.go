@@ -112,7 +112,6 @@ func TestStructureReadsAtAGlance(t *testing.T) {
 	if !strings.Contains(risk(5), rgb(p.Muted)) || !strings.Contains(risk(6), rgb(p.Warn)) || strings.Contains(risk(7), rgb(p.Warn)) || strings.Contains(risk(7), rgb(p.Muted)) {
 		t.Fatalf("a verdict is not in the colour of what it says: %q %q %q", risk(5), risk(6), risk(7))
 	}
-	// the place a cell is drawn at is where it is found again when it is selected.
 	if span := rows[5].Spans[0]; span.Column != 4 || span.Width != 2 {
 		t.Fatalf("an aligned cell is not found where it is drawn: %+v", span)
 	}
@@ -141,7 +140,6 @@ func TestTableALittleTooWideKeepsItsShape(t *testing.T) {
 	if !strings.HasPrefix(plain[0], "┌") || strings.Contains(text, "tool:") || strings.Count(text, "├") != 2 || !strings.Contains(text, "│ nmap    │ host discovery and") {
 		t.Fatalf("the table lost its shape:\n%s", text)
 	}
-	// a cell that continues on a second line is found there, at the place it has in the cell.
 	found := false
 	for _, row := range rows {
 		if row.Source == 3 && row.Part == 1 {

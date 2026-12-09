@@ -42,7 +42,6 @@ func (a *App) completionKey(k tea.KeyMsg) (tea.Cmd, bool) {
 		return nil, true
 	case "enter", "tab":
 		if a.commandMode && text == "" && index == 0 && k.String() == "enter" {
-			// an empty colon line keeps its plain meaning unless a suggestion was chosen.
 			return nil, false
 		}
 		if visible {
@@ -55,8 +54,6 @@ func (a *App) completionKey(k tea.KeyMsg) (tea.Cmd, bool) {
 			}
 			choice := choices[index]
 			if _, argument, spaced := strings.Cut(text, " "); spaced {
-				// a word the command offers for its argument: tab writes it, enter runs it. a bare argument runs
-				// as it is unless a word was chosen.
 				if k.String() == "tab" {
 					draft(choice.Name)
 					return nil, true
@@ -77,7 +74,6 @@ func (a *App) completionKey(k tea.KeyMsg) (tea.Cmd, bool) {
 				draft(choice.Name + ".")
 				return nil, true
 			}
-			// a command that is complete without its argument runs from a part of its name too.
 			whole := text == choice.Name || executable && command.Optional
 			if choice.NeedsArgument && (!whole || native) || k.String() == "tab" {
 				draft(choice.Name + " ")

@@ -34,6 +34,8 @@ func awaitProcessDone(t *testing.T, manager *resourceManager, id string) {
 	}
 }
 
+// TestManagedProcessStopsOrdinaryDescendants ends a process each way and waits for its descendant to leave /proc.
+// a process that exits between the open and the read reports ESRCH, not a missing file.
 func TestManagedProcessStopsOrdinaryDescendants(t *testing.T) {
 	for _, ending := range []string{"cancel", "timeout", "parent exit"} {
 		t.Run(ending, func(t *testing.T) {
@@ -75,7 +77,6 @@ func TestManagedProcessStopsOrdinaryDescendants(t *testing.T) {
 						defer tick.Stop()
 						for {
 							stat, err := os.ReadFile(filepath.Join("/proc", strconv.Itoa(pid), "stat"))
-							// a process that exits between the open and the read reports ESRCH, not a missing file.
 							if os.IsNotExist(err) || errors.Is(err, syscall.ESRCH) {
 								break
 							}

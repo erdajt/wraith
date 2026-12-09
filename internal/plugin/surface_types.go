@@ -84,25 +84,24 @@ type SurfaceRegion struct {
 }
 
 // SurfaceMutation carries an ordered edit and the caller lease that created it.
+// Latest applies a region edit to the current revision: a caller that names none may have observed one that predates
+// a frame of its own the workspace has not taken in yet.
 type SurfaceMutation struct {
-	TargetOwner string `json:"target_owner,omitempty"`
-	Operation   string `json:"operation"`
-	ID          string `json:"id"`
-	Owner       string `json:"owner"`
-	Lease       string `json:"lease"`
-	Expected    uint64 `json:"expected"`
-	// Latest applies a region edit to whatever revision is current. a caller that names no revision means the
-	// region as it is: the revision it could observe may predate a frame of its own that the workspace has not
-	// taken in yet.
-	Latest  bool            `json:"latest,omitempty"`
-	Buffer  *SurfaceBuffer  `json:"buffer,omitempty"`
-	Window  *SurfaceWindow  `json:"window,omitempty"`
-	Region  *SurfaceRegion  `json:"region,omitempty"`
-	Start   int             `json:"start,omitempty"`
-	End     int             `json:"end,omitempty"`
-	Lines   []string        `json:"lines,omitempty"`
-	Spans   []SurfaceSpan   `json:"spans"`
-	Binding *keymap.Binding `json:"binding,omitempty"`
+	TargetOwner string          `json:"target_owner,omitempty"`
+	Operation   string          `json:"operation"`
+	ID          string          `json:"id"`
+	Owner       string          `json:"owner"`
+	Lease       string          `json:"lease"`
+	Expected    uint64          `json:"expected"`
+	Latest      bool            `json:"latest,omitempty"`
+	Buffer      *SurfaceBuffer  `json:"buffer,omitempty"`
+	Window      *SurfaceWindow  `json:"window,omitempty"`
+	Region      *SurfaceRegion  `json:"region,omitempty"`
+	Start       int             `json:"start,omitempty"`
+	End         int             `json:"end,omitempty"`
+	Lines       []string        `json:"lines,omitempty"`
+	Spans       []SurfaceSpan   `json:"spans"`
+	Binding     *keymap.Binding `json:"binding,omitempty"`
 }
 
 // SurfaceDelta reports committed changes for the UI cache without executing renderer callbacks.

@@ -72,6 +72,7 @@ func (a *App) signInProfile(arg string) (string, bool) {
 }
 
 // login starts a sign-in with chatgpt in the browser and waits for its answer beside whatever else goes on.
+// the address goes to the clipboard alone, so the user's register keeps what they yanked.
 func (a *App) login(arg string) tea.Cmd {
 	name, ok := a.signInProfile(arg)
 	if !ok {
@@ -110,7 +111,6 @@ func (a *App) login(arg string) tea.Cmd {
 	if len(argv) == 0 {
 		return wait
 	}
-	// the clipboard alone takes the address: the user's register keeps what they yanked.
 	copied := func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 		defer cancel()

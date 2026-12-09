@@ -158,6 +158,7 @@ func TestManagerPatternEventBoundsCaptureNodes(t *testing.T) {
 }
 
 // TestManagerPatternEventCaptureWithRetainedResources accounts for receipt cleanup metadata at host capacity.
+// release is left unapplied to reproduce cleanup abandoned after accepted publication.
 func TestManagerPatternEventCaptureWithRetainedResources(t *testing.T) {
 	r := openManagerRuntime(t, patternLimitsFixture)
 	for range 127 {
@@ -175,7 +176,6 @@ func TestManagerPatternEventCaptureWithRetainedResources(t *testing.T) {
 		if completed.ID != result.Effects[0].Argument || completed.Data["state"] != "completed" {
 			t.Fatalf("retained work did not finish: %+v", completed)
 		}
-		// leave release unapplied to reproduce cleanup abandoned after accepted publication.
 	}
 	managerCommand(t, r, "inspect", "0")
 	subject := "absent"

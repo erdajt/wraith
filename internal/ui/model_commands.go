@@ -12,6 +12,7 @@ import (
 )
 
 // modelCommand dispatches model, thinking, theme and context commands.
+// think without a level opens the model list, where the level is chosen on the model's own row.
 func (a *App) modelCommand(name, arg string) tea.Cmd {
 	switch name {
 	case "model":
@@ -34,7 +35,6 @@ func (a *App) modelCommand(name, arg string) tea.Cmd {
 			return a.set("thinking", arg)
 		}
 
-		// the level is chosen on the model's own row.
 		return a.modelCommand("model", "")
 	case "settings":
 		return a.settingsMenu()

@@ -8,6 +8,8 @@ import (
 )
 
 // installRegions stages cached presentation frames and exposes explicit byte-to-text conversion.
+// a region whose creation the host has not taken in yet lets a frame wait and sends a removal after the creation,
+// so it is never left on screen unowned. a frame or removal that names no revision does not depend on what was there.
 func (e *engine) installRegions(api *lua.LTable) {
 	L := e.L
 	methods := L.NewTable()
@@ -27,9 +29,6 @@ func (e *engine) installRegions(api *lua.LTable) {
 			id := L.CheckString(1)
 			region, err := e.previewSurfaces().Region(id)
 			if err != nil && kind != "get" && !e.setup && L.Get(map[string]int{"set": 3, "delete": 2}[kind]) == lua.LNil && e.surfaces.regionOnItsWay(id, e.owner) {
-				// the region was created by a callback whose work the host has not taken in yet. a frame for it
-				// can wait for the next one; a removal is sent after the creation, so the region is never left
-				// on screen with nobody to redraw or remove it.
 				if kind == "delete" {
 					e.emit(L, Effect{Name: "surface.apply", Argument: id, Data: SurfaceMutation{Operation: "region.delete", ID: id, Latest: true, Owner: e.owner, Lease: e.surfaceLease()}})
 				}
@@ -45,7 +44,6 @@ func (e *engine) installRegions(api *lua.LTable) {
 			if kind == "set" {
 				decodeTypedValue(L, L.CheckTable(2), &region)
 				mutation.Region = &region
-				// a frame replaces the whole region and a removal ends it, so neither depends on what was there.
 				mutation.Latest = L.Get(3) == lua.LNil
 				mutation.Expected = surfaceRevision(L, 3, mutation.Expected)
 			} else {

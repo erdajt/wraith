@@ -12,10 +12,10 @@ import (
 )
 
 // sessionCommand handles session navigation, export, retry and terminal restart commands.
+// retry is the user's word to go on, so the turn gets its full allowance again.
 func (a *App) sessionCommand(name, arg string) tea.Cmd {
 	switch name {
 	case "clear", "retry":
-		// both replace what the assistant is answering, so an answer under way is stopped first.
 		if a.busy && a.onScreen() {
 			said := map[string]string{"clear": "a new chat", "retry": "asking again"}[name]
 			return a.afterStop(name, said, func() tea.Cmd { return a.sessionCommand(name, arg) })
@@ -121,7 +121,6 @@ func (a *App) sessionCommand(name, arg string) tea.Cmd {
 			a.notice = "no interrupted request to retry"
 			return nil
 		}
-		// asking again is the user's word to go on, with a turn's full allowance.
 		a.agentStopped, a.agentSteps, a.agentReads = false, 0, 0
 		return a.continueEvidence()
 	case "quit", "q":

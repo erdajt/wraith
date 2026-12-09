@@ -120,6 +120,8 @@ func (h History) Run(ctx context.Context, r Record, emit func(string)) (Record, 
 }
 
 // execute runs a process group with output checkpoints and records its final status.
+// a kill that finds nothing left reports os.ErrProcessDone, so the wait gives the process's own exit: that is the
+// outcome when it exited as a stop landed. a process that could not start failed by itself, unless the stop refused it.
 func (h History) execute(ctx context.Context, r Record, live *liveRun, emit func(string), started func()) (Record, error) {
 	defer live.close()
 
@@ -133,7 +135,6 @@ func (h History) execute(ctx context.Context, r Record, live *liveRun, emit func
 	cmd.Cancel = func() error {
 		err := syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
 		if errors.Is(err, syscall.ESRCH) {
-			// nothing was left to stop, so the wait reports the process's own exit.
 			return os.ErrProcessDone
 		}
 		return err
@@ -163,7 +164,6 @@ func (h History) execute(ctx context.Context, r Record, live *liveRun, emit func
 		}
 	}()
 	err := cmd.Start()
-	// a process that could not start failed by itself, unless the stop is what refused it.
 	own := err != nil && (child.Err() == nil || !errors.Is(err, child.Err()))
 	if err == nil {
 		if started != nil {
@@ -174,7 +174,6 @@ func (h History) execute(ctx context.Context, r Record, live *liveRun, emit func
 
 		own = cmd.ProcessState != nil && cmd.ProcessState.Exited()
 		if own && child.Err() != nil && errors.Is(err, child.Err()) {
-			// the process exited by itself as a stop landed, so its exit status is the outcome.
 			err = nil
 			if !cmd.ProcessState.Success() {
 				err = &exec.ExitError{ProcessState: cmd.ProcessState}

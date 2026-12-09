@@ -86,6 +86,7 @@ func completionItem(entry *lua.LTable) (item CompletionItem, err error) {
 
 // settleCompletion calls a completer or its resumed continuation and requires exactly one outcome:
 // returned items, one explicit terminal reply, or a live hold on the request.
+// the outcome is checked in a protected call under the callback's owner, so a refusal fails it like its own error.
 func (e *engine) settleCompletion(fn *lua.LFunction, argument lua.LValue, id string) error {
 	if e.completion == nil {
 		return errors.New("command completion lost its request")
@@ -97,8 +98,6 @@ func (e *engine) settleCompletion(fn *lua.LFunction, argument lua.LValue, id str
 	}
 	value := e.L.Get(-1)
 
-	// the outcome is checked in a protected call while the callback's owner is still current,
-	// so a refusal fails the callback like any error it raised itself.
 	outcome := e.L.NewFunction(func(L *lua.LState) int {
 		replied := false
 		for _, effect := range e.effects {

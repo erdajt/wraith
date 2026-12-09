@@ -19,23 +19,21 @@ import (
 	"github.com/erdajt/wraith/internal/variables"
 )
 
+// workspaceQueryInput is what a workspace query reads outside the ui loop. assistant marks a query made by a tool
+// answered in place: the model reads its result, so it is held to what the model may read, values as references.
 type workspaceQueryInput struct {
-	query   plugin.WorkspaceQuery
-	runtime *plugin.Runtime
-	scans   *workspaceScanStore
-	store   store.Store
-	history runner.History
-	session session.Session
-	jobs    []runner.Job
-	// waiting holds the jobs a turn is waiting on: they run in the foreground of their conversation.
+	query     plugin.WorkspaceQuery
+	runtime   *plugin.Runtime
+	scans     *workspaceScanStore
+	store     store.Store
+	history   runner.History
+	session   session.Session
+	jobs      []runner.Job
 	waiting   map[string]bool
 	directory string
 	data      any
-	// manager and stopped belong to jobs.stop: where the job is watched until it ends, and whether it was asked to.
-	manager *runner.Manager
-	stopped bool
-	// assistant marks a query a tool answered in place makes: what it returns is read by the model, so it is
-	// held to what the model may read, with private values of this snapshot as references.
+	manager   *runner.Manager
+	stopped   bool
 	assistant bool
 	variables variables.Snapshot
 }
@@ -50,9 +48,9 @@ func (input workspaceQueryInput) metadata(record runner.Record) map[string]any {
 }
 
 // run retains a source slot through decoding, matching and bounded projection.
+// a stop waits for the job to end, so it runs without one of the slots that bound disk reads.
 func (input workspaceQueryInput) run(ctx context.Context) (any, error) {
 	if input.data != nil || input.query.Kind == "jobs.stop" {
-		// a stop waits for the job to end, which must not hold one of the slots that bound disk reads.
 		return input.read(ctx)
 	}
 	var result any
@@ -169,6 +167,8 @@ func (input workspaceQueryInput) read(ctx context.Context) (any, error) {
 }
 
 // job resolves live records before disk and keeps local reads separate from model evidence.
+// a saved job's small record decides who may read before any of its output is loaded.
+// the assistant's pattern is matched after values became references, so it cannot test a guess at a value.
 func (input workspaceQueryInput) job(ctx context.Context, directory string) (any, error) {
 	options := input.query.Options
 	var record runner.Record
@@ -178,10 +178,8 @@ func (input workspaceQueryInput) job(ctx context.Context, directory string) (any
 			break
 		}
 	}
-	// a live job carries what it has captured; a saved one is loaded whole only once it may be read.
 	loaded := record.ID != ""
 	if !loaded {
-		// the small record decides who may read before any output is loaded.
 		saved, err := input.history.Metadata(ctx, options.ID)
 		if errors.Is(err, os.ErrNotExist) {
 			if options.Session != "" {
@@ -226,8 +224,6 @@ func (input workspaceQueryInput) job(ctx context.Context, directory string) (any
 	var page runner.Page
 	var err error
 	if input.assistant {
-		// the assistant searches what it is shown: lines are matched after private values became references,
-		// so a pattern cannot test a guess at a value, and a reference in a pattern finds its lines.
 		query.Pattern = input.variables.Redact(query.Pattern)
 		page, err = runner.ReadOutputContext(ctx, record, query, input.variables)
 	} else {
@@ -240,6 +236,7 @@ func (input workspaceQueryInput) job(ctx context.Context, directory string) (any
 }
 
 // ended waits for a job that was asked to stop to end, for at most eight seconds, and reports the record it has then.
+// a job no longer live was taken over by the workspace; its saved record says how it ended.
 func (input workspaceQueryInput) ended(ctx context.Context, record runner.Record) (any, error) {
 	limit := time.After(8 * time.Second)
 	for input.stopped && record.Finished.IsZero() {
@@ -257,7 +254,6 @@ func (input workspaceQueryInput) ended(ctx context.Context, record runner.Record
 			}
 		}
 		if !live {
-			// the workspace took the finished job over; its saved record says how it ended.
 			saved, err := input.history.Metadata(ctx, record.ID)
 			if err != nil {
 				return nil, err

@@ -49,7 +49,6 @@ func Render(source string, width int, p config.Palette, block int, transforms ..
 			out = append(out, Row{Text: line, Block: active, Source: sourceLine, Cell: cells[i]})
 		}
 	}
-	// code keeps every character where it is, so it breaks at the edge instead of between words.
 	code := func(s string) {
 		s = transform(s)
 		cell := 0
@@ -58,7 +57,6 @@ func Render(source string, width int, p config.Palette, block int, transforms ..
 			cell += ansi.StringWidth(line)
 		}
 	}
-	// a quote keeps its bar on every row it wraps to.
 	quote := func(bar, s string) {
 		rows, cells := Lines(transform(s), max(1, width-2))
 		for i, line := range rows {
@@ -67,7 +65,6 @@ func Render(source string, width int, p config.Palette, block int, transforms ..
 	}
 	lines := strings.Split(source, "\n")
 	fence := ""
-	// noted is the colour of the note the quote being read began with.
 	noted := ""
 
 	for i := 0; i < len(lines); i++ {
@@ -122,7 +119,6 @@ func Render(source string, width int, p config.Palette, block int, transforms ..
 		}
 
 		if m := heading.FindStringSubmatch(line); m != nil {
-			// a title stands out from the sections under it, and both from the text.
 			titled := p
 			titled.FG = p.Second
 			if len(m[1]) <= 2 {
@@ -143,7 +139,6 @@ func Render(source string, width int, p config.Palette, block int, transforms ..
 		if strings.HasPrefix(trim, ">") {
 			quoted := strings.TrimSpace(strings.TrimPrefix(trim, ">"))
 			if m := callout.FindStringSubmatch(quoted); m != nil {
-				// a note the reader should not miss is led by its kind, a warning in the warning colour.
 				marked := p
 				marked.FG = p.Accent
 				if m[1] == "WARNING" || m[1] == "CAUTION" {

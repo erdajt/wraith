@@ -35,7 +35,6 @@ end`, replacingCommand)
 	publishDeferredResult(t, e, r, true, nil)
 	e.pruneCallbacks()
 
-	// the accepted catalog and the extension ledger no longer name the old id; the held request alone keeps it.
 	if !r.InvocationValid(call.ID) || e.acceptedExtensions[retired] || r.CompletionValid(call.ID, *request.Completion) {
 		t.Fatal("held completion was swept or kept its catalog authority")
 	}

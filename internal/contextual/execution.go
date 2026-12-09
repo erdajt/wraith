@@ -35,8 +35,7 @@ type CommandRequest struct {
 	Background bool   `json:"background,omitempty"`
 	Command    string `json:"command"`
 	Reason     string `json:"reason"`
-	// Title says in a few words what the step does; the user reads it where the command is too long to.
-	Title string `json:"title,omitempty"`
+	Title      string `json:"title,omitempty"`
 }
 
 // maxTitle bounds a title to what fits beside a command on one row.
@@ -106,6 +105,7 @@ func RequestedCommand(content string) (*CommandRequest, error) {
 }
 
 // decodeRequest validates command text and its required reason.
+// a title that is not one short line is shortened, never a reason to refuse the command.
 func decodeRequest(text string) (*CommandRequest, error) {
 	var r CommandRequest
 	if err := decodeObject(text, &r); err != nil {
@@ -119,7 +119,6 @@ func decodeRequest(text string) (*CommandRequest, error) {
 			return nil, errors.New("command request is empty or contains terminal controls")
 		}
 	}
-	// a title is one short line; one that is not is shortened, never a reason to refuse the command.
 	title := []rune(strings.Join(strings.FieldsFunc(r.Title, func(c rune) bool { return unicode.IsControl(c) || unicode.IsSpace(c) }), " "))
 	if len(title) > maxTitle {
 		title = append(title[:maxTitle-1], '…')
@@ -129,6 +128,7 @@ func decodeRequest(text string) (*CommandRequest, error) {
 }
 
 // ForChat adds the selected execution policy and provider instructions to session context.
+// the limits of a turn are the user's settings, so they stand apart from the policy the provider may rewrite.
 func ForChat(s session.Session, c config.Config, instructions string) []session.Message {
 	messages := Messages(s, instructions)
 	policy := BlocksPrompt
@@ -137,7 +137,6 @@ func ForChat(s session.Session, c config.Config, instructions string) []session.
 	}
 	messages[0].Content += "\n\n" + policy
 	if e := c.Execution; e.Protocol() == "agent" && e.MaxSteps > 0 {
-		// the limits are the user's settings, so they stand apart from the policy the provider may rewrite.
 		messages[0].Content += fmt.Sprintf("\nLimits of one turn: %d requests, %d reads of command output, %d commands running at once. A waited command moves to the background after %s and is stopped after %s.", e.MaxSteps, e.MaxReads, e.MaxJobs, e.ForegroundWait, e.CommandTimeout)
 	}
 

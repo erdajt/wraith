@@ -104,7 +104,6 @@ func TestShippedTasksLeaveNothingOfACommandThatEndsAtOnce(t *testing.T) {
 			return err
 		}
 		for range 6 {
-			// the reply to the command before has ended, so this one is the turn's to ask for.
 			if err = settled(ctx, loop, func() bool { return !a.busy && a.proposal == nil && a.popup == nil }); err != nil {
 				return fmt.Errorf("the turn before did not come to rest: %q: %w", a.notice, err)
 			}

@@ -50,6 +50,7 @@ func TestCompletionDispositionAcceptsOneOutcome(t *testing.T) {
 }
 
 // TestCompletionDispositionRejectsOtherOutcomes fails the request once and restores what the callback staged.
+// a canceled capture is no live hold, so those cases pass the outcome rule and meet the deferred check instead.
 func TestCompletionDispositionRejectsOtherOutcomes(t *testing.T) {
 	e, r, request := completionActorFixture(t, scriptedCompleter, "")
 	const outcome, conflict = "command completion must return items, reply once or hold its request", "terminal invocation reply conflicts with a deferred transition"
@@ -66,7 +67,6 @@ func TestCompletionDispositionRejectsOtherOutcomes(t *testing.T) {
 		{"return and queued hold", "assert(reply.resume(hold()))\nreturn items", outcome},
 		{"finish and hold", "hold()\nreply.finish(id, items)", outcome},
 		{"fail and hold", "reply.fail(id, \"probe\")\nhold()", outcome},
-		// a canceled capture is no live hold, so these pass the outcome rule and meet the deferred check instead.
 		{"return after capture and cancel", "assert(reply.cancel_deferred(hold()))\nreturn items", conflict},
 		{"finish after capture and cancel", "assert(reply.cancel_deferred(hold()))\nreply.finish(id, items)", conflict},
 	} {
@@ -103,7 +103,6 @@ func TestCompletionDispositionCountsOnlyItsOwnRequest(t *testing.T) {
 	call, result = runCompletionScript(t, e, r, request, `wraith.notify("working")`)
 	requireCompletionFailure(t, call, result, "command completion must return items, reply once or hold its request")
 
-	// the other request's reply is out of the completer's reach, so no foreign reply can stand in for its own.
 	call, result = runCompletionScript(t, e, r, request, "assert(not pcall(wraith.invocation.fail, other_id, \"probe\"))\nreturn { { text = \"kept\", from = 7, to = 17 } }")
 	requireCompletionItems(t, r, call, result, request.Completion.Query, kept)
 	if !r.InvocationValid(other.ID) {

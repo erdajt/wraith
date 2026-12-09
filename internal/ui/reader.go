@@ -15,7 +15,6 @@ type reader struct {
 	Buffer *vim.Buffer
 	Offset int
 	Frozen bool
-	// Follow keeps the cursor at the end of text that still grows, the way tail -f does.
 	Follow bool
 }
 
@@ -30,7 +29,6 @@ func newReader(text string) *reader {
 // key handles reader motions and returns copied text or a request to leave the viewer.
 func (r *reader) key(k tea.KeyMsg, height int) (string, bool) {
 	b := r.Buffer
-	// a key moves the cursor, so the text stays where the user is reading it.
 	r.Frozen, r.Follow = true, false
 
 	if k.Type == tea.KeyRunes && len(k.Runes) > 1 && !k.Paste {

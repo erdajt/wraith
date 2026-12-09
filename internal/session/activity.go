@@ -40,12 +40,12 @@ func (e Evidence) brief() string {
 
 // Brief names a job on one short line: its title when it has one, a model tool's call as the tool and what the
 // call is about, and otherwise the start of the command.
+// the text is cut before its words are joined, so a very long command is not split only to be thrown away.
 func Brief(title, tool, command string) string {
 	text := title
 	if title == "" || tool != "" {
 		text = Evidence{Tool: tool, Command: command}.brief()
 	}
-	// the cut comes first so that a very long command is not split into words only to be thrown away.
 	if cut := []rune(text); len(cut) > 4*maxBrief {
 		text = string(cut[:4*maxBrief])
 	}
@@ -60,6 +60,8 @@ func Brief(title, tool, command string) string {
 const maxBrief = 96
 
 // Activity describes a notice by what happened rather than by the text sent to the model.
+// a tool call gets a shorter line than a command worth reading and is named by what it does, its job id among the
+// facts. a time too short to read as anything but zero is left out.
 func (m Message) Activity() Activity {
 	e := m.Evidence
 	if e == nil {
@@ -72,7 +74,6 @@ func (m Message) Activity() Activity {
 		job = "job " + e.ID[:8]
 	}
 	command := strings.Join(strings.Fields(e.brief()), " ")
-	// a tool call is named by a label or the start of a message, which is shorter than a command worth reading.
 	limit := 72
 	if e.Tool != "" {
 		limit = 48
@@ -80,7 +81,6 @@ func (m Message) Activity() Activity {
 	if cut := []rune(command); len(cut) > limit {
 		command = string(cut[:limit-1]) + "…"
 	}
-	// a titled command is named by its title, with as much of the command as fits beside it.
 	titled := e.Title != "" && e.Tool == ""
 	if titled {
 		if cut := []rune(command); len(cut) > 40 {
@@ -89,7 +89,6 @@ func (m Message) Activity() Activity {
 		command = strings.Join(strings.Fields(e.Title), " ") + " · " + command
 	}
 	if e.Kind == "reply" {
-		// a tool answered in place names its own row when it can; otherwise the call does.
 		headline := command
 		if e.Title != "" {
 			headline = strings.Join(strings.Fields(e.Title), " ")
@@ -111,7 +110,6 @@ func (m Message) Activity() Activity {
 	switch e.Kind {
 	case "started":
 		if e.Tool != "" {
-			// a tool call is named by what it does; its job id is among the facts.
 			return Activity{Headline: e.note(command + " · running"), Facts: facts}
 		}
 		headline := "started " + job
@@ -141,7 +139,6 @@ func (m Message) Activity() Activity {
 			headline = command + " · done"
 		}
 	}
-	// a time too short to read as anything but zero says nothing.
 	if e.Stats != nil {
 		if took := (time.Duration(e.Stats.ElapsedMS) * time.Millisecond).Round(100 * time.Millisecond); took > 0 {
 			headline += " · " + took.String()

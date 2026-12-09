@@ -44,9 +44,8 @@ func UnclearCommandIntent(content string) error {
 }
 
 // OneFence gives a request the block of its kind, so a slip in how it is written costs no second answer:
-// a tool object in a wraith-run block or a command object in a wraith-tool block changes fence, a marker
-// written on a line of its own above a json fence becomes the block it names, and an answer that ends with
-// a request object in a plain or json fence ends with that request.
+// an object in the other kind's block changes fence, a marker on a line of its own above a json fence becomes
+// the block it names, and an answer that ends with a request object in a plain or json fence ends with that request.
 func OneFence(content string) string {
 	content = closed(hoisted(content))
 	for _, fences := range [][2]string{{"wraith-run", "wraith-tool"}, {"wraith-tool", "wraith-run"}} {
@@ -111,6 +110,7 @@ func hoisted(content string) string {
 
 // closed names the fence an answer ends with when its body is a request object and nothing else: the fields
 // of a command request with its command and reason, or those of a tool request with its tool.
+// a body with a slot left to fill, or under a fence opened earlier and never closed, is an example and is left alone.
 func closed(content string) string {
 	lines := strings.SplitAfter(strings.TrimRight(content, " \t\r\n"), "\n")
 	last := len(lines) - 1
@@ -126,7 +126,6 @@ func closed(content string) string {
 	}
 	var object map[string]json.RawMessage
 	body := strings.Join(lines[open+1:last], "")
-	// a command with a slot left to fill is an example, whatever it is written in.
 	if json.Unmarshal([]byte(body), &object) != nil || placeholder.MatchString(body) {
 		return content
 	}
@@ -141,7 +140,6 @@ func closed(content string) string {
 			return content
 		}
 	}
-	// a fence opened before this one and never closed makes the block part of an example.
 	fences := 0
 	for _, line := range lines[:open] {
 		if strings.HasPrefix(strings.TrimSpace(line), "```") {

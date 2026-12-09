@@ -44,7 +44,6 @@ func TestCompletionResumeSettlesStaleContinuation(t *testing.T) {
 				t.Fatal("stale receipt settled its producer or queued work")
 			}
 
-			// the settled request now stops a repeated receipt at the liveness check.
 			duplicate := invokeDeferredRequest(t, e, r, h.handle, h.producer.ID, nil)
 			if duplicate.Err != nil || len(duplicate.Effects) != 0 || duplicate.Invocation != h.call.ID || luaCount(e, "continuation_runs") != 0 {
 				t.Fatalf("repeated receipt ran or failed: %+v", duplicate)
@@ -111,6 +110,8 @@ func TestCompletionResumeStaleSlotBecomesCleanupDebt(t *testing.T) {
 }
 
 // TestCompletionResumeKeepsSlotWithoutCompletionRecord leaves a receipt unconsumed when no completion backs it.
+// the liveness check hides a missing record from a sequential test, so the unbacked slot's retained start is
+// forged to claim a completion that its live provider record does not have.
 func TestCompletionResumeKeepsSlotWithoutCompletionRecord(t *testing.T) {
 	t.Run("released", func(t *testing.T) {
 		h := heldCompletionFixture(t)
@@ -131,8 +132,6 @@ func TestCompletionResumeKeepsSlotWithoutCompletionRecord(t *testing.T) {
 		}
 	})
 
-	// the liveness check hides a missing record from a sequential test, so this slot's retained start is
-	// forged to claim a completion that its live provider record does not have.
 	t.Run("unbacked", func(t *testing.T) {
 		e, r, request := completionActorFixture(t, countingCompleter, overlayCommands)
 		producer, _ := beginTestInvocation(t, r, `{}`)

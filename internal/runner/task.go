@@ -8,6 +8,7 @@ import (
 )
 
 // executeTask journals cooperative extension output and finalizes the ordinary job record.
+// a task returns nil only when it finished, so a stop that landed afterwards does not relabel it.
 func (h History) executeTask(ctx context.Context, record Record, live *liveRun, emit func(string), started func(), task func(context.Context, io.Writer) error) (Record, error) {
 	defer live.close()
 	child, cancel := context.WithCancel(ctx)
@@ -44,6 +45,5 @@ func (h History) executeTask(ctx context.Context, record Record, live *liveRun, 
 	if err != nil {
 		exitCode = 1
 	}
-	// a task returns nil only when it finished, so a stop that landed afterwards does not relabel it.
 	return h.finish(ctx, record, live, output, exitCode, err, err == nil)
 }

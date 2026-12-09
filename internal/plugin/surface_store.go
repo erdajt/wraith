@@ -25,6 +25,7 @@ type surfaceBufferRecord struct {
 }
 
 // SurfaceStore owns committed display data without holding Lua values or running callbacks.
+// buried holds regions removed while their creation was still on its way; the creation is dropped when it arrives.
 type SurfaceStore struct {
 	mu       sync.RWMutex
 	prefix   string
@@ -35,10 +36,8 @@ type SurfaceStore struct {
 	buffers  map[string]*surfaceBufferRecord
 	windows  map[string]SurfaceWindow
 	regions  map[string]SurfaceRegion
-	// images holds the pictures extensions place in their text, by content and size.
-	images map[string]SurfaceImage
-	// buried holds regions removed while their creation was still on its way; the creation is dropped when it arrives.
-	buried map[string]struct{}
+	images   map[string]SurfaceImage
+	buried   map[string]struct{}
 }
 
 // newSurfaceStore separates persistent display resources from managed worker capacity.

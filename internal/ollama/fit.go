@@ -44,10 +44,9 @@ func (c *Client) whole(ctx context.Context, model string) bool {
 	return false
 }
 
-// Fit loads a model with the largest context it can be given and returns that context. A model whose file names
-// a context gets it. Any other grows from FitFloor towards its own limit by doubling, for as long as it still
-// sits entirely on the graphics card; one that does not sit there at the floor stays at the floor. A context
-// remembered from an earlier fit is tried first and kept when it still fits.
+// Fit loads a model with the largest context it can be given and returns that context. a model whose file names
+// a context gets it; any other doubles from FitFloor towards its own limit while it still sits entirely on the
+// graphics card, or stays at the floor. a context remembered from an earlier fit is tried first and kept when it fits.
 func (c *Client) Fit(ctx context.Context, model, keepAlive string, info Info, options Options, remembered int) (int, error) {
 	load := func(capacity int) error {
 		options.Context = capacity

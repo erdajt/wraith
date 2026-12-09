@@ -8,6 +8,7 @@ import (
 
 // TestCompletionEntrySkipsRequestSweptAfterClaim covers a typed request that left the queue before the catalog changed.
 // the accepted sweep settles it, so the existing liveness check keeps it out of Lua.
+// one final event proves the dispatch error did not settle the request a second time.
 func TestCompletionEntrySkipsRequestSweptAfterClaim(t *testing.T) {
 	e, r, request := completionActorFixture(t, countingCompleter, replacingCommand)
 	call, err := r.BeginInvocation(t.Context(), request)
@@ -32,7 +33,6 @@ func TestCompletionEntrySkipsRequestSweptAfterClaim(t *testing.T) {
 	if luaCount(e, "completer_runs") != 0 || luaCount(e, "replacement_runs") != 0 {
 		t.Fatal("swept request entered a completer")
 	}
-	// one final event proves the dispatch error did not settle the request a second time.
 	if event := receiveCompletionTerminal(t, call); event.Error != errCompletionStale.Error() || len(event.Data) != 0 {
 		t.Fatalf("sweep did not own the terminal reply: %+v", event)
 	}
@@ -92,6 +92,7 @@ func TestCompletionEntrySettlesRequestHeldBeforeClaim(t *testing.T) {
 }
 
 // TestCompletionQueryAccessorReportsRecordState pins what the actor may conclude from each kind of record.
+// the flag also reaches records that settled earlier, so a delivered reply can still be told stale.
 func TestCompletionQueryAccessorReportsRecordState(t *testing.T) {
 	e, r, request := completionActorFixture(t, countingCompleter, replacingCommand)
 	producer, _ := beginTestInvocation(t, r, `{}`)
@@ -129,7 +130,6 @@ func TestCompletionQueryAccessorReportsRecordState(t *testing.T) {
 	if r.InvocationValid(swept.ID) {
 		t.Fatal("accepted replacement left a direct request live")
 	}
-	// the flag also reaches records that settled earlier, so a delivered reply can still be told stale.
 	expect("swept", swept.ID, query, true, true)
 	expect("terminal before the sweep", replied.ID, query, true, true)
 

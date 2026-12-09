@@ -48,10 +48,10 @@ func answered(messages []session.Message, i int) bool {
 
 // display returns a message as the conversation shows it. a request that was answered is left out:
 // the row under it names the command or tool with what came of it.
+// job names are written in before a request fence becomes the label that stands for it.
 func display(messages []session.Message, i int) string {
 	written := messages[i].Content
 	if messages[i].Role == "assistant" {
-		// names go into the assistant's own words, before a request fence becomes the label that stands for it.
 		written = mentioned(messages, written)
 	}
 	content := contextual.DisplayContent(written)
@@ -66,6 +66,7 @@ var mention = regexp.MustCompile("`?\\b[0-9a-f]{8}(?:[0-9a-f]{16})?\\b`?")
 
 // mentioned writes, where the assistant's words first give the id of a job of this conversation, what that
 // job is called, so the user reads a name beside the eight characters. ids in code are left as they are.
+// an id that touches a backtick or follows an odd number of them is part of a longer code span.
 func mentioned(messages []session.Message, content string) string {
 	if !mention.MatchString(content) {
 		return content
@@ -92,7 +93,6 @@ func mentioned(messages []session.Message, content string) string {
 			found := line[at[0]:at[1]]
 			id := strings.Trim(found, "`")
 			spanned := strings.HasPrefix(found, "`") && strings.HasSuffix(found, "`")
-			// an id that only touches a backtick, or stands after an odd number of them, is part of a longer code span.
 			inside := !spanned && (len(found) != len(id) || strings.Count(line[:at[0]], "`")%2 == 1)
 			name := names[id[:8]]
 			if name == "" || inside || seen[id[:8]] {

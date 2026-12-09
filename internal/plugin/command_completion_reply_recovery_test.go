@@ -6,6 +6,7 @@ import (
 )
 
 // TestCompletionReplyRecoversFromCaughtErrors shows every refusal raises before staging anything.
+// after a staged failure the first reply still wins, so the only valid ending is to stop.
 func TestCompletionReplyRecoversFromCaughtErrors(t *testing.T) {
 	e, r, request := completionActorFixture(t, scriptedCompleter, "")
 	items := []CompletionItem{{Text: "kept", From: 7, To: 17}}
@@ -35,7 +36,6 @@ local kept = { { text = "kept", from = 7, to = 17 } }`+test.script)
 		})
 	}
 
-	// after a staged failure the first reply still wins, so the only valid ending is to stop.
 	t.Run("caught duplicate after failure", func(t *testing.T) {
 		call, result := runCompletionScript(t, e, r, request, `
 local reply, id = wraith.invocation, ctx.invocation.id

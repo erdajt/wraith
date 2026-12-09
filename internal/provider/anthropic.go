@@ -17,13 +17,12 @@ import (
 )
 
 // anthropicClient builds the official client for a profile. a key the profile holds or names is used as it is;
-// without one the client finds the credential itself: ANTHROPIC_API_KEY, ANTHROPIC_AUTH_TOKEN, then the console
-// sign-in that ` + "`ant auth login`" + ` leaves on this machine, which it also keeps fresh.
+// without one the client finds ANTHROPIC_API_KEY, ANTHROPIC_AUTH_TOKEN, then the console sign-in of `ant auth login`,
+// which it keeps fresh. the sdk names its routes from the api's root, so a base ending at its version loses that part.
 func (a *API) anthropicClient() anthropic.Client {
 	client := *a.HTTP
 	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 	opts := []option.RequestOption{option.WithHTTPClient(&client)}
-	// the sdk names its routes from the root of the api, so a base that ends at its version loses that part.
 	if base := strings.TrimSuffix(strings.TrimRight(a.Config.BaseURL, "/"), "/v1"); base != "" {
 		opts = append(opts, option.WithBaseURL(base))
 	}
@@ -67,6 +66,8 @@ func anthropicError(err error) error {
 }
 
 // Anthropic streams a messages response through the official sdk and accumulates content, thinking and usage.
+// the text of adaptive thinking is asked for: without it the newer models think and show nothing.
+// calls come one block after another: the last one is open until its block stops.
 func (a *API) Anthropic(ctx context.Context, req ollama.Request, emit func(ollama.Response)) (ollama.Response, error) {
 	var system []string
 	var messages []anthropic.MessageParam
@@ -102,8 +103,6 @@ func (a *API) Anthropic(ctx context.Context, req ollama.Request, emit func(ollam
 		params.System = []anthropic.TextBlockParam{{Text: text}}
 	}
 	for _, tool := range req.Tools {
-		// the schema is the tool's own: its properties and required names go where the sdk has fields for them,
-		// and whatever else it says goes along beside them.
 		var schema map[string]any
 		_ = json.Unmarshal(tool.Function.Parameters, &schema)
 		input := anthropic.ToolInputSchemaParam{Properties: schema["properties"], ExtraFields: map[string]any{}}
@@ -127,7 +126,6 @@ func (a *API) Anthropic(ctx context.Context, req ollama.Request, emit func(ollam
 	} else if req.Think != nil {
 		effort, named := req.Think.(string)
 		if a.Config.ThinkingMode == "adaptive" || a.Config.ThinkingMode == "" && named {
-			// the text of the thinking is asked for: without it the newer models think and show nothing.
 			params.Thinking = anthropic.ThinkingConfigParamUnion{OfAdaptive: &anthropic.ThinkingConfigAdaptiveParam{Display: anthropic.ThinkingConfigAdaptiveDisplaySummarized}}
 			if named {
 				params.OutputConfig = anthropic.OutputConfigParam{Effort: anthropic.OutputConfigEffort(effort)}
@@ -151,7 +149,6 @@ func (a *API) Anthropic(ctx context.Context, req ollama.Request, emit func(ollam
 	defer stream.Close()
 	result := ollama.Response{Message: session.Message{Role: "assistant"}}
 
-	// calls come one block after another: the last one is open until its block stops.
 	var calls []ollama.Call
 	callIndex := -1
 	callClosed := true
