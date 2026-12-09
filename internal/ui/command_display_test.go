@@ -1,11 +1,11 @@
 package ui
 
 import (
+	"fmt"
 	"net/http"
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/erdajt/wraith/internal/editor"
 	"github.com/erdajt/wraith/internal/ollama"
@@ -35,7 +35,9 @@ func TestCommandRequestKeepsReasonAcrossChatApprovalAndBlocks(t *testing.T) {
 	}
 
 	a.selected = 0
-	a.selectedBlocks()
+	if found := a.suggested(); len(found) == 1 {
+		a.actOnBlock(found[0].(map[string]any)["id"].(string), "view")
+	}
 
 	if a.selectedBlock.Language != "sh" || strings.TrimSpace(a.selectedBlock.Text) != "printf evidence" {
 		t.Fatal("block selection exposed protocol")
@@ -106,26 +108,33 @@ func TestOnlySuggestedCommandsAreBlocks(t *testing.T) {
 		t.Fatalf("something that is not a suggested command is offered as a block:\n%s", text)
 	}
 
-	a.runCommand("/blocks")
-	if a.popup == nil || a.popup.Kind != "blocks" || len(a.popup.Items) != 2 || !strings.Contains(a.popup.Items[0].Label, "1 · sh · ls -la") || !strings.Contains(a.popup.Items[1].Label, "2 · bash · stat hi") {
-		t.Fatalf("/blocks does not list exactly the suggested commands: %+v", a.popup)
+	listed := func() (rows []string, here int) {
+		for _, entry := range a.suggested() {
+			block := entry.(map[string]any)
+			rows = append(rows, fmt.Sprintf("%v · %v · %v", block["number"], block["language"], block["first"]))
+			if block["selected"] == true {
+				here++
+			}
+		}
+		return rows, here
 	}
-	a.popup.Index = 1
-	a.key(tea.KeyMsg{Type: tea.KeyEnter})
+	a.selected = 1
+	rows, here := listed()
+	if strings.Join(rows, "|") != "1 · sh · ls -la|2 · bash · stat hi" || here != 2 {
+		t.Fatalf("the suggested commands are not exactly the ones listed: %v, %d of the selected response", rows, here)
+	}
+	a.actOnBlock(a.suggested()[1].(map[string]any)["id"].(string), "view")
 	if strings.TrimSpace(a.selectedBlock.Text) != "stat hi" {
 		t.Fatalf("a listed block opened another fence: %q", a.selectedBlock.Text)
 	}
 
-	a.popup, a.selected = nil, 1
-	a.selectedBlocks()
-	if a.popup == nil || len(a.popup.Items) != 2 {
-		t.Fatal("the response picker offers something other than its suggested commands")
-	}
-	a.Session.Messages[1].Content = "the file holds:\n```\nhello\n```"
 	a.popup = nil
-	a.selectedBlocks()
-	if a.popup != nil || a.notice != "the selected response suggests no command" {
-		t.Fatalf("example output was offered to run: %q", a.notice)
+	a.Session.Messages[1].Content = "the file holds:\n```\nhello\n```"
+	if rows, _ := listed(); len(rows) != 0 {
+		t.Fatalf("example output was offered to run: %v", rows)
+	}
+	if a.actOnBlock("1:0", "run"); a.proposal != nil || a.notice != "that command is no longer in the conversation" {
+		t.Fatalf("a fence that is not a suggestion was run by its id: %q", a.notice)
 	}
 }
 

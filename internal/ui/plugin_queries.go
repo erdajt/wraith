@@ -96,6 +96,9 @@ func (a *App) startWorkspaceQuery(runtime *plugin.Runtime, query plugin.Workspac
 		}
 		input.data = map[string]any{"items": items, "directory": a.Directory, "session": a.Session.ID, "scope": a.Config.Environment.Scope}
 	}
+	if query.Kind == "blocks.list" {
+		input.data = map[string]any{"items": a.suggested()}
+	}
 	if query.Kind == "terminals.list" {
 		input.data = map[string]any{"items": a.terminalItems()}
 	}

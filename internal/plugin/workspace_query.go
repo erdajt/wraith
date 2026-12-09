@@ -47,6 +47,7 @@ var workspaceFields = map[string]string{
 	"environment.list":  "",
 	"terminals.list":    "",
 	"terminals.text":    "buffer",
+	"blocks.list":       "",
 }
 
 // Validate checks query bounds independently of the Lua caller before host work starts.

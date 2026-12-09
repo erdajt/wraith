@@ -228,6 +228,27 @@ function wraith.terminals.share(buffer_id, window_id) end
 ---@param text string
 function wraith.terminals.send(buffer_id, text) end
 
+---@class Wraith.SuggestedBlock
+---@field id string names the block to blocks.act while the conversation is unchanged
+---@field number integer its number among the suggested commands, as the conversation shows it
+---@field language string
+---@field first string the first line of the command
+---@field text string the whole command
+---@field message integer zero-based index of the answer that suggested it
+---@field answer integer the turn that answer belongs to, as the conversation counts them
+---@field selected boolean the answer is the one selected in the conversation
+---@class Wraith.BlocksAPI
+wraith.blocks = wraith.blocks or {}
+-- the commands the assistant suggested and that can still be run, oldest first. behind wraith.capabilities.blocks.
+---@param options table empty options table
+---@param callback fun(ctx: Wraith.Context<Wraith.QueryResult<{items: Wraith.SuggestedBlock[]}>>)
+---@return string query_id
+function wraith.blocks.list(options, callback) end
+-- edit opens the command in the editor, run asks for approval and runs it, view shows it whole.
+---@param id string
+---@param action 'edit'|'run'|'view'
+function wraith.blocks.act(id, action) end
+
 ---@class Wraith.WorkspaceAPI
 wraith.workspace = wraith.workspace or {}
 -- closes owned pending work and its unconsumed cursor; cancel the latest page's query id.

@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/erdajt/wraith/internal/editor"
 	"github.com/erdajt/wraith/internal/fsutil"
 )
 
@@ -55,24 +54,6 @@ func (a *App) memoryCommand(name, arg string) tea.Cmd {
 			items = append(items, item{fmt.Sprintf("%d · %s", i+1, p), strconv.Itoa(i), ""})
 		}
 		a.popup = &menu{Kind: "pins", Title: "exact pins", Hints: a.Config.Keys["pin_edit"] + " edit · " + a.Config.Keys["pin_remove"] + " unpin", Items: items}
-	case "blocks":
-		items := []item{}
-		for mi := range a.Session.Messages {
-			if a.Session.Messages[mi].Role != "assistant" {
-				continue
-			}
-			for bi, b := range editor.Blocks(a.messageAt(mi)) {
-				if !b.Suggested() {
-					continue
-				}
-				first, _, _ := strings.Cut(strings.TrimSpace(b.Text), "\n")
-				items = append(items, item{fmt.Sprintf("%d · %s · %s", len(items)+1, b.Language, first), fmt.Sprintf("%d:%d", mi, bi), fmt.Sprintf("answer %d", turn(a.Session.Messages, mi))})
-			}
-		}
-		a.popup = &menu{Kind: "blocks", Title: "suggested commands", Hints: "enter chooses edit or run", Items: items}
-		if len(items) > 0 {
-			a.popup.Index = len(items) - 1
-		}
 	case "edit":
 		return a.edit("prompt", "", "", -1)
 	case "edit-response":

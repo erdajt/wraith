@@ -9,13 +9,6 @@ import (
 	"github.com/erdajt/wraith/internal/editor"
 )
 
-// blockActions opens edit, run and preview actions for a selected code block.
-func (a *App) blockActions(block editor.Block) tea.Cmd {
-	a.selectedBlock = block
-	a.popup = &menu{Kind: "block-actions", Title: "code block · " + block.Language, Items: []item{{"edit", "edit", "save to stage in scratch shell"}, {"run", "run", "review and capture output"}, {"view", "view", "show the full block"}}}
-	return nil
-}
-
 // blockAction edits, previews or runs the selected block after an explicit user choice.
 func (a *App) blockAction(action string) tea.Cmd {
 	b := a.selectedBlock
@@ -59,33 +52,40 @@ func (a *App) blockAction(action string) tea.Cmd {
 	return nil
 }
 
-// selectedBlocks opens actions for a single code block or a picker for multiple blocks.
-func (a *App) selectedBlocks() tea.Cmd {
-	index := a.selected
-	if index < 0 || index >= len(a.Session.Messages) || a.Session.Messages[index].Role != "assistant" {
-		a.notice = "select an assistant response containing code"
-		return nil
-	}
-
-	// only a command the assistant suggests is offered; other fences are source, data or output.
-	blocks := editor.Blocks(a.messageAt(index))
-	items := []item{}
-	last := -1
-	for i, b := range blocks {
-		if !b.Suggested() {
+// suggested lists the commands the assistant suggested and that can still be run, oldest first.
+// other fences are source, data or output and are never offered.
+func (a *App) suggested() []any {
+	items := []any{}
+	for mi := range a.Session.Messages {
+		if a.Session.Messages[mi].Role != "assistant" {
 			continue
 		}
-		first, _, _ := strings.Cut(b.Text, "\n")
-		items = append(items, item{Label: b.Language + " · " + first, Value: fmt.Sprintf("%d:%d", index, i)})
-		last = i
+		for bi, b := range editor.Blocks(a.messageAt(mi)) {
+			if !b.Suggested() {
+				continue
+			}
+			first, _, _ := strings.Cut(strings.TrimSpace(b.Text), "\n")
+			items = append(items, map[string]any{
+				"id": fmt.Sprintf("%d:%d", mi, bi), "number": len(items) + 1, "language": b.Language, "first": first, "text": b.Text,
+				"message": mi, "answer": turn(a.Session.Messages, mi), "selected": mi == a.selected,
+			})
+		}
 	}
-	if len(items) == 1 {
-		return a.blockActions(blocks[last])
-	}
-	if len(items) == 0 {
-		a.notice = "the selected response suggests no command"
+	return items
+}
+
+// actOnBlock edits, runs or shows the suggested command an extension named by its id.
+func (a *App) actOnBlock(id, action string) tea.Cmd {
+	var mi, bi int
+	if _, err := fmt.Sscanf(id, "%d:%d", &mi, &bi); err != nil || mi < 0 || mi >= len(a.Session.Messages) {
+		a.notice = "that command is no longer in the conversation"
 		return nil
 	}
-	a.popup = &menu{Kind: "blocks", Title: "response blocks · choose edit or run", Items: items}
-	return nil
+	blocks := editor.Blocks(a.messageAt(mi))
+	if bi < 0 || bi >= len(blocks) || !blocks[bi].Suggested() {
+		a.notice = "that command is no longer in the conversation"
+		return nil
+	}
+	a.selectedBlock = blocks[bi]
+	return a.blockAction(action)
 }

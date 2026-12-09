@@ -72,7 +72,7 @@ func (a *App) chatKey(k tea.KeyMsg) tea.Cmd {
 			if len(lines) > 0 && lines[a.chatCursor].Block >= 0 {
 				return a.editCursorBlock(lines[a.chatCursor])
 			}
-			return a.selectedBlocks()
+			return a.runCommand("blocks here")
 		case "i":
 			a.focus, a.Prompt.Mode = "prompt", "insert"
 			return nil

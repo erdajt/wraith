@@ -36,6 +36,7 @@
 ---@field sessions Wraith.SessionsAPI
 ---@field jobs Wraith.JobsAPI
 ---@field terminals Wraith.TerminalsAPI
+---@field blocks Wraith.BlocksAPI
 ---@field environment Wraith.EnvironmentAPI
 ---@field workspace Wraith.WorkspaceAPI
 ---@field hooks Wraith.HooksAPI
@@ -57,7 +58,7 @@ wraith.capabilities = {
   scheduling = true, detached_scheduling = true, json = true, json_encode_limits = true, filesystem = true, http = true,
   timers = true, managed_resources = true, process = true,
   buffers = true, windows = true, window_center = true, tool_approval_none = true, tool_inline = true, job_stop = true, assistant_queries = true, regions = true, activity_region = true, job_event_labels = true, dialogs = true,
-  window_ratios = true, terminals = true,
+  window_ratios = true, terminals = true, blocks = true,
   buffer_keymaps = true, hooks = true, providers = true, model_tools = true,
   invocations = true, deferred_invocations = true, workspace_queries = true, conversations = true, conversation_stop = true, status = true, images = true,
   luajit = false, native_modules = false,

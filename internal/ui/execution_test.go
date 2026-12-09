@@ -67,7 +67,7 @@ func TestBlockNeedsApprovalAndSavesOutput(t *testing.T) {
 	a := fixture(t)
 	marker := filepath.Join(t.TempDir(), "approved")
 	command := "printf evidence; touch " + editor.Quote(marker)
-	a.blockActions(editor.Block{Language: "sh", Text: command})
+	a.selectedBlock = editor.Block{Language: "sh", Text: command}
 
 	if _, err := os.Stat(marker); !os.IsNotExist(err) {
 		t.Fatal("block executed before approval")

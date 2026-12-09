@@ -1,13 +1,11 @@
 package ui
 
 import (
-	"fmt"
 	"slices"
 	"strconv"
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/erdajt/wraith/internal/editor"
 )
 
 // menuKey routes popup input and dispatches the selected menu action.
@@ -87,9 +85,6 @@ func (a *App) menuKey(k tea.KeyMsg) tea.Cmd {
 			a.popup = a.helpReturn
 			a.helpReturn = nil
 			return nil
-		}
-		if m.Kind == "block-preview" {
-			return a.blockActions(a.selectedBlock)
 		}
 		if m.Kind == "command-preview" && a.proposal != nil {
 			return a.approve(*a.proposal)
@@ -171,8 +166,6 @@ func (a *App) menuKey(k tea.KeyMsg) tea.Cmd {
 				return nil
 			}
 			a.showRun(record, record.Output)
-		case "block-actions":
-			return a.blockAction(choice.Value)
 		case "approval":
 			return a.approvalAction(choice.Value)
 		case "providers":
@@ -202,11 +195,6 @@ func (a *App) menuKey(k tea.KeyMsg) tea.Cmd {
 			return a.resume(choice.Value)
 		case "archives":
 			return a.restore(choice.Value)
-		case "blocks":
-			var mi, bi int
-			_, _ = fmt.Sscanf(choice.Value, "%d:%d", &mi, &bi)
-			blocks := editor.Blocks(a.messageAt(mi))
-			return a.blockActions(blocks[bi])
 		}
 	}
 	return nil

@@ -329,6 +329,9 @@ func (a *App) applyPluginResult(m pluginResultMsg) (command tea.Cmd) {
 			if !ok {
 				return nil
 			}
+		case "blocks.act":
+			action, _ := effect.Data.(string)
+			cmd = a.actOnBlock(effect.Argument, action)
 		case "terminal.restart":
 			var fresh bool
 			if _, cmd, fresh = a.begun(effect.Argument); !fresh {

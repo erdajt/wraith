@@ -128,7 +128,7 @@ func (a *App) runNativeCommand(name, arg string) tea.Cmd {
 		return a.modelCommand(name, arg)
 	case "clear", "resume", "archives", "restore", "export", "retry", "quit", "q":
 		return a.sessionCommand(name, arg)
-	case "help", "h", "?", "instructions", "remember", "pin", "unpin", "pins", "blocks", "edit", "edit-response":
+	case "help", "h", "?", "instructions", "remember", "pin", "unpin", "pins", "edit", "edit-response":
 		return a.memoryCommand(name, arg)
 	}
 	a.notice = "unknown command · /help"

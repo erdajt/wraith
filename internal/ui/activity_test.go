@@ -134,9 +134,9 @@ func TestAnAgentRunReadsAsOneAnswer(t *testing.T) {
 	if text = shown(a); !strings.Contains(text, "  ⎿ ran cat hi · exit 0\n    hello\n    reason: verify the file\n    id: "+check) {
 		t.Fatalf("the opened row lost the reason the request gave:\n%s", text)
 	}
-	a.runCommand("/blocks")
-	if a.popup == nil || len(a.popup.Items) != 2 || !strings.Contains(a.popup.Items[0].Label, "1 · sh · cat hi") || a.popup.Items[0].Detail != "answer 4" || !strings.Contains(a.popup.Items[1].Label, "2 · sh · rm hi") {
-		t.Fatalf("/blocks lists something that is not a command still to run: %+v", a.popup)
+	blocks := a.suggested()
+	if len(blocks) != 2 || blocks[0].(map[string]any)["first"] != "cat hi" || blocks[0].(map[string]any)["answer"] != 4 || blocks[1].(map[string]any)["first"] != "rm hi" {
+		t.Fatalf("the suggested commands hold something that is not a command still to run: %+v", blocks)
 	}
 }
 

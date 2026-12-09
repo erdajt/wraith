@@ -33,7 +33,6 @@ var commandSpecs = []commandSpec{
 	{"pin", "preserve an exact fact in this chat", true},
 	{"pins", "list pinned facts", false},
 	{"unpin", "remove a numbered pin", true},
-	{"blocks", "edit and stage a suggested code block", false},
 	{"edit", "edit the draft externally", false},
 	{"edit-response", "edit the selected assistant response", false},
 	{"resume", "choose a saved chat or resume an id", false},

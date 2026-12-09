@@ -28,6 +28,19 @@
       "license": "LICENSE"
     },
     {
+      "name": "rune",
+      "source": "https://github.com/erdajt/rune.wraith.git",
+      "commit": "109618095462d8a3762ef33daa6f08912eda7026",
+      "object_format": "sha1",
+      "artifact": "seeds/rune-d429279b397c2e7122ca4a87ed0391753077491166b8bb3727c35b19df710713.bundle",
+      "sha256": "d429279b397c2e7122ca4a87ed0391753077491166b8bb3727c35b19df710713",
+      "size": 14834,
+      "module": "rune",
+      "api_min": 2,
+      "api_max": 2,
+      "license": "LICENSE"
+    },
+    {
       "name": "shroud",
       "source": "https://github.com/erdajt/shroud.wraith.git",
       "commit": "5ff23326b3229f4efb5445c2e7410bed8707102d",

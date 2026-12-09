@@ -66,9 +66,6 @@ func (a *App) menuFrame() []string {
 		preview = clean(preview)
 		preview = a.styleVariableSpans(preview, a.proposal.Variables.LiteralSpans(preview))
 	}
-	if m.Kind == "block-actions" {
-		preview = a.expandStyled(clean(a.selectedBlock.Text))
-	}
 	if preview != "" {
 		limit := max(2, height-len(content)-min(len(m.Items), 5)-2)
 		lines := strings.Split(ansi.Hardwrap(preview, w-6, true), "\n")
