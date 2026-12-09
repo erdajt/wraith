@@ -2,6 +2,7 @@ package contextual
 
 import (
 	"encoding/json"
+	"slices"
 	"strings"
 
 	"github.com/erdajt/wraith/internal/editor"
@@ -40,4 +41,116 @@ func UnclearCommandIntent(content string) error {
 		}
 	}
 	return nil
+}
+
+// OneFence gives a request the block of its kind, so a slip in how it is written costs no second answer:
+// a tool object in a wraith-run block or a command object in a wraith-tool block changes fence, a marker
+// written on a line of its own above a json fence becomes the block it names, and an answer that ends with
+// a request object in a plain or json fence ends with that request.
+func OneFence(content string) string {
+	content = closed(hoisted(content))
+	for _, fences := range [][2]string{{"wraith-run", "wraith-tool"}, {"wraith-tool", "wraith-run"}} {
+		sections := commandSections(content, fences[0])
+		for i := len(sections) - 1; i >= 0; i-- {
+			section := sections[i]
+			var object map[string]json.RawMessage
+			if !section.complete || section.suggestion || json.Unmarshal([]byte(section.text), &object) != nil {
+				continue
+			}
+			other := "command"
+			if fences[0] == "wraith-run" {
+				other = "tool"
+			}
+			if own := map[string]string{"tool": "command", "command": "tool"}[other]; object[other] != nil && object[own] == nil {
+				block := strings.Replace(content[section.start:section.end], fences[0], fences[1], 1)
+				content = content[:section.start] + block + content[section.end:]
+			}
+		}
+	}
+	return content
+}
+
+// hoisted moves a marker that stands alone on the line above a plain or json fence onto that fence.
+func hoisted(content string) string {
+	lines := strings.SplitAfter(content, "\n")
+	var out strings.Builder
+	fence := ""
+	for i := 0; i < len(lines); i++ {
+		line := strings.TrimSpace(lines[i])
+		switch {
+		case fence != "":
+			if line == fence {
+				fence = ""
+			}
+		case line == "wraith-run" || line == "wraith-tool":
+			open := i + 1
+			for open < len(lines) && strings.TrimSpace(lines[open]) == "" {
+				open++
+			}
+			if open == len(lines) || !slices.Contains([]string{"```", "```json", "```text"}, strings.TrimSpace(lines[open])) {
+				break
+			}
+			end := open + 1
+			for end < len(lines) && strings.TrimSpace(lines[end]) != "```" {
+				end++
+			}
+			var object map[string]json.RawMessage
+			if end == len(lines) || json.Unmarshal([]byte(strings.Join(lines[open+1:end], "")), &object) != nil {
+				break
+			}
+			out.WriteString("```" + line + "\n" + strings.Join(lines[open+1:end+1], ""))
+			i = end
+			continue
+		case strings.HasPrefix(line, "```") || strings.HasPrefix(line, "~~~"):
+			fence = line[:len(line)-len(strings.TrimLeft(line, line[:1]))]
+		}
+		out.WriteString(lines[i])
+	}
+	return out.String()
+}
+
+// closed names the fence an answer ends with when its body is a request object and nothing else: the fields
+// of a command request with its command and reason, or those of a tool request with its tool.
+func closed(content string) string {
+	lines := strings.SplitAfter(strings.TrimRight(content, " \t\r\n"), "\n")
+	last := len(lines) - 1
+	if last < 2 || strings.TrimSpace(lines[last]) != "```" {
+		return content
+	}
+	open := last - 1
+	for open >= 0 && !strings.HasPrefix(strings.TrimSpace(lines[open]), "```") {
+		open--
+	}
+	if open < 0 || !slices.Contains([]string{"```", "```json"}, strings.TrimSpace(lines[open])) {
+		return content
+	}
+	var object map[string]json.RawMessage
+	body := strings.Join(lines[open+1:last], "")
+	// a command with a slot left to fill is an example, whatever it is written in.
+	if json.Unmarshal([]byte(body), &object) != nil || placeholder.MatchString(body) {
+		return content
+	}
+	marker, fields := "wraith-run", []string{"title", "command", "reason", "background"}
+	if object["tool"] != nil {
+		marker, fields = "wraith-tool", []string{"tool", "name", "arguments"}
+	} else if object["command"] == nil || object["reason"] == nil {
+		return content
+	}
+	for field := range object {
+		if !slices.Contains(fields, field) {
+			return content
+		}
+	}
+	// a fence opened before this one and never closed makes the block part of an example.
+	fences := 0
+	for _, line := range lines[:open] {
+		if strings.HasPrefix(strings.TrimSpace(line), "```") {
+			fences++
+		}
+	}
+	if fences%2 != 0 {
+		return content
+	}
+	lines[open] = strings.Replace(lines[open], strings.TrimSpace(lines[open]), "```"+marker, 1)
+	return strings.Join(lines, "") + "\n"
 }

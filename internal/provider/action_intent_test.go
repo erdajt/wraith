@@ -15,7 +15,7 @@ import (
 func TestAmbiguousCommandRepairRequiresModelToChooseIntent(t *testing.T) {
 	t.Parallel()
 	object := `{"command":"printf ready","reason":"check output"}`
-	for _, malformed := range []string{object, "```json\n" + object + "\n```", "```text\nwraith-run " + object + "\n```"} {
+	for _, malformed := range []string{object, "the object is\n```json\n" + object + "\n```\nwhich asks for nothing yet.", "```text\nwraith-run " + object + "\n```"} {
 		for _, execute := range []bool{false, true} {
 			t.Run(malformed+"/"+map[bool]string{false: "example", true: "execution"}[execute], func(t *testing.T) {
 				t.Parallel()

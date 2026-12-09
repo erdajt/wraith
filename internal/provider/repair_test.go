@@ -103,56 +103,42 @@ func TestRepairDoesNotRetryTransportFailuresOrOverflow(t *testing.T) {
 	}
 }
 
-func TestRepairCorrectsOutputQueryChannelOnNextAttempt(t *testing.T) {
-	t.Parallel()
+// TestARequestInTheOtherFenceIsTakenAsTheRequestItIs spends no second answer on a tool object written in the
+// command fence, on a command object written in the tool fence, or on a request object that ends the answer
+// in a json fence.
+func TestARequestInTheOtherFenceIsTakenAsTheRequestItIs(t *testing.T) {
 	client := extensionClient(t)
-	id := "0123456789abcdef01234567"
-	client.Variables = variables.NewSnapshot([]variables.Entry{{Name: "REFERENCE", Value: "wraith-tool"}, {Name: "TARGET", Value: "private.example"}}, nil)
-	query := `{"tool":"extension","name":"inspect","arguments":{"path":"open"}}`
 	calls, retries := 0, 0
+	answer := "```wraith-run\n" + `{"tool":"extension","name":"inspect","arguments":{"path":"open"}}` + "\n```"
 	client.HTTP.Transport = transport(func(r *http.Request) (*http.Response, error) {
 		calls++
-		var req ollama.Request
-		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-			t.Fatal(err)
-		}
-
-		channel := "wraith-run"
-		if calls > 1 {
-			feedback := req.Messages[len(req.Messages)-1].Content
-			if strings.Contains(feedback, "private.example") {
-				t.Fatal("repair leaked private user content")
-			}
-
-			for _, want := range []string{"tool request sent as a command request", "fenced wraith-tool block instead of wraith-run", "not a shell command"} {
-				if !strings.Contains(feedback, want) {
-					t.Fatalf("repair omitted %q", want)
-				}
-			}
-			channel = "wraith-tool"
-		}
-
-		data, err := json.Marshal(ollama.Response{Done: true, Message: session.Message{Role: "assistant", Content: "```" + channel + "\n" + query + "\n```"}})
+		data, err := json.Marshal(ollama.Response{Done: true, Message: session.Message{Role: "assistant", Content: answer}})
 		if err != nil {
 			t.Fatal(err)
 		}
 		return response(string(data)), nil
 	})
-	result, err := client.ChatWithRepair(t.Context(), ollama.Request{ExecutionMode: "agent", RunIDs: map[string]bool{id: true}, Messages: []session.Message{{Role: "user", Content: "inspect private.example"}}}, func(update StreamUpdate) {
-		if update.Retry > 0 {
-			retries++
-
-			if strings.Contains(update.Problem, "wraith-") {
-				t.Fatal("retry status exposed internal protocol")
+	ask := func() ollama.Response {
+		result, err := client.ChatWithRepair(t.Context(), ollama.Request{ExecutionMode: "agent", Messages: []session.Message{{Role: "user", Content: "inspect it"}}}, func(update StreamUpdate) {
+			if update.Retry > 0 {
+				retries++
 			}
+		})
+		if err != nil || retries != 0 || result.Message.Interrupted {
+			t.Fatalf("the request cost a second answer: calls=%d retries=%d err=%v", calls, retries, err)
 		}
-	})
-	if err != nil || calls != 2 || retries != 1 || result.Message.Interrupted {
-		t.Fatalf("query did not recover: calls=%d retries=%d err=%v", calls, retries, err)
+		return result
 	}
-
-	if request, err := contextual.RequestedTool(result.Message.Content); err != nil || request == nil || request.Name != "inspect" {
-		t.Fatalf("corrected tool request lost: %+v, %v", request, err)
+	if request, err := contextual.RequestedTool(ask().Message.Content); err != nil || request == nil || request.Name != "inspect" || calls != 1 {
+		t.Fatalf("a tool object in the command fence: %+v, %v", request, err)
+	}
+	answer = "```wraith-tool\n" + `{"command":"printf ready","reason":"check"}` + "\n```"
+	if request, err := contextual.RequestedCommand(ask().Message.Content); err != nil || request == nil || request.Command != "printf ready" || calls != 2 {
+		t.Fatalf("a command object in the tool fence: %+v, %v", request, err)
+	}
+	answer = "I will check.\n```json\n" + `{"title":"Print it","command":"printf ready","reason":"check"}` + "\n```"
+	if request, err := contextual.RequestedCommand(ask().Message.Content); err != nil || request == nil || request.Command != "printf ready" || calls != 3 {
+		t.Fatalf("an answer that ends with the request object in a json fence: %+v, %v", request, err)
 	}
 }
 

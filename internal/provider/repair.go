@@ -82,6 +82,10 @@ func (c *Client) ChatWithRepair(ctx context.Context, request ollama.Request, emi
 			}
 			rejected = action
 		} else {
+			if one := contextual.OneFence(result.Message.Content); request.ExecutionMode != "" && request.CompactionTask == "" && request.Format == nil && one != result.Message.Content {
+				// what was streamed showed the other fence; the answer that is kept shows the right one.
+				result.Message.Content, sent = one, len(one)
+			}
 			_, rejected = c.Variables.Validate(result.Message.Content, true)
 			if rejected == nil {
 				command, decodeErr := contextual.RequestedCommand(result.Message.Content)

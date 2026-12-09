@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/erdajt/wraith/internal/config"
 	"github.com/erdajt/wraith/internal/session"
 )
 
@@ -62,5 +63,34 @@ func TestContextBudgetCannotOverflowWithLargeCapacities(t *testing.T) {
 
 	if err := Fits(session.Session{}, c, ""); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// TestARequestWrittenWithASlipIsTheRequestItNames covers the marker above a json fence and the wrong fence, and
+// leaves an example in a fence of its own alone.
+func TestARequestWrittenWithASlipIsTheRequestItNames(t *testing.T) {
+	above := "I will check.\n\nwraith-run\n```json\n{\n  \"command\": \"pwd\",\n  \"reason\": \"see where we are\"\n}\n```\n"
+	if request, err := RequestedCommand(OneFence(above)); err != nil || request == nil || request.Command != "pwd" {
+		t.Fatalf("a marker above a json fence: %+v %v\n%s", request, err, OneFence(above))
+	}
+	tool := "```wraith-run\n{\"tool\":\"extension\",\"name\":\"inspect\",\"arguments\":{}}\n```\n"
+	if request, err := RequestedTool(OneFence(tool)); err != nil || request == nil || request.Name != "inspect" {
+		t.Fatalf("a tool object in the command fence: %+v %v", request, err)
+	}
+	ending := "I will look.\n\n```json\n{\"title\":\"Print working directory\",\"command\":\"pwd\",\"reason\":\"see where we are\"}\n```"
+	if request, err := RequestedCommand(OneFence(ending)); err != nil || request == nil || request.Command != "pwd" {
+		t.Fatalf("an answer that ends with the request object: %+v %v\n%s", request, err, OneFence(ending))
+	}
+	for _, kept := range []string{"```json\n{\"command\":\"pwd\",\"reason\":\"x\",\"shell\":\"zsh\"}\n```\n", "```json\n{\"command\":\"pwd\",\"reason\":\"x\"}\n```\nand this is what a request looks like.\n", "```json\n{\"command\":\"pwd\"}\n```\n", "```sh\nwraith-run\n```json\n{}\n```\n```\n", "the word is\nwraith-run\nand then prose\n"} {
+		if OneFence(kept) != kept {
+			t.Fatalf("an answer without a slip was rewritten:\n%s\n->\n%s", kept, OneFence(kept))
+		}
+	}
+	if len(AgentPrompt) > 2000 || len(NativePolicy("agent", true)) > 2200 {
+		t.Fatalf("the policy grew back: %d and %d bytes", len(AgentPrompt), len(NativePolicy("agent", true)))
+	}
+	c := config.Default()
+	if said := ForChat(session.New("m"), c, "")[0].Content; !strings.Contains(said, "Limits of one turn: 8 requests, 16 reads of command output, 4 commands running at once.") {
+		t.Fatalf("the limits of a turn are not stated:\n%s", said)
 	}
 }
