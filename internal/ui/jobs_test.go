@@ -111,7 +111,14 @@ func TestJobsListNamesWorkOfConversationsBesideTheScreen(t *testing.T) {
 		stopped, _ = a.history().Load(ids[beside.Session.ID])
 		return !stopped.Finished.IsZero()
 	})
-	if running := a.jobs.Snapshot(); stopped.StopCause != "user" || len(running) != 1 || !running[0].Record.Finished.IsZero() {
-		t.Fatalf("the list did not stop the neighbour's command alone: %+v %+v", stopped, running)
+	// the stopped job may still be listed for a moment, so what counts is which jobs still run.
+	var running []string
+	for _, job := range a.jobs.Snapshot() {
+		if job.Record.Finished.IsZero() {
+			running = append(running, job.Record.Session)
+		}
+	}
+	if stopped.StopCause != "user" || len(running) != 1 || running[0] == beside.Session.ID {
+		t.Fatalf("the list did not stop the neighbour's command alone: %+v %v", stopped, running)
 	}
 }
