@@ -4,36 +4,92 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
+	"os"
 	"strings"
 	"time"
 
+	"github.com/anthropics/anthropic-sdk-go/v2"
+	"github.com/anthropics/anthropic-sdk-go/v2/option"
 	"github.com/erdajt/wraith/internal/ollama"
 	"github.com/erdajt/wraith/internal/session"
 )
 
-// Anthropic streams a messages response and accumulates content, thinking and usage.
+// anthropicClient builds the official client for a profile. a key the profile holds or names is used as it is;
+// without one the client finds the credential itself: ANTHROPIC_API_KEY, ANTHROPIC_AUTH_TOKEN, then the console
+// sign-in that ` + "`ant auth login`" + ` leaves on this machine, which it also keeps fresh.
+func (a *API) anthropicClient() anthropic.Client {
+	client := *a.HTTP
+	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	opts := []option.RequestOption{option.WithHTTPClient(&client)}
+	// the sdk names its routes from the root of the api, so a base that ends at its version loses that part.
+	if base := strings.TrimSuffix(strings.TrimRight(a.Config.BaseURL, "/"), "/v1"); base != "" {
+		opts = append(opts, option.WithBaseURL(base))
+	}
+	key := a.Config.APIKey
+	if a.Config.KeyEnv != "" {
+		if value := os.Getenv(a.Config.KeyEnv); value != "" {
+			key = value
+		}
+	}
+	if key != "" {
+		opts = append(opts, option.WithAPIKey(key))
+	}
+	for name, value := range a.Config.Headers {
+		opts = append(opts, option.WithHeader(name, value))
+	}
+	return anthropic.NewClient(opts...)
+}
+
+// anthropicError says what a failed call means to the user without the request it carried.
+func anthropicError(err error) error {
+	var failed *anthropic.Error
+	switch {
+	case err == nil:
+		return nil
+	case errors.As(err, &failed):
+		var body struct {
+			Error struct {
+				Message string `json:"message"`
+			} `json:"error"`
+		}
+		_ = json.Unmarshal([]byte(failed.RawJSON()), &body)
+		said := fmt.Sprintf("provider returned http %d; check credentials, model and request settings", failed.StatusCode)
+		if message := strings.Join(strings.Fields(body.Error.Message), " "); message != "" {
+			said += ": " + message[:min(len(message), 300)]
+		}
+		return errors.New(said)
+	case strings.Contains(err.Error(), "no Anthropic credentials found"):
+		return errors.New("no anthropic credential: set " + "ANTHROPIC_API_KEY" + " or the profile's key, or sign in to the console with `ant auth login`")
+	}
+	return err
+}
+
+// Anthropic streams a messages response through the official sdk and accumulates content, thinking and usage.
 func (a *API) Anthropic(ctx context.Context, req ollama.Request, emit func(ollama.Response)) (ollama.Response, error) {
 	var system []string
-	var messages []map[string]any
+	var messages []anthropic.MessageParam
 	for _, m := range req.Messages {
 		switch {
 		case m.Role == "system":
 			system = append(system, m.Content)
+		case m.Call == nil && m.Role == "assistant":
+			messages = append(messages, anthropic.NewAssistantMessage(anthropic.NewTextBlock(m.Content)))
 		case m.Call == nil:
-			messages = append(messages, map[string]any{"role": m.Role, "content": m.Content})
+			messages = append(messages, anthropic.NewUserMessage(anthropic.NewTextBlock(m.Content)))
 		case m.Role == "tool":
-			messages = append(messages, map[string]any{"role": "user", "content": []map[string]any{{"type": "tool_result", "tool_use_id": m.Call.ID, "content": m.Content}}})
+			messages = append(messages, anthropic.NewUserMessage(anthropic.NewToolResultBlock(m.Call.ID, m.Content, false)))
 		default:
-			var blocks []map[string]any
+			var blocks []anthropic.ContentBlockParamUnion
 			if strings.TrimSpace(m.Content) != "" {
-				blocks = append(blocks, map[string]any{"type": "text", "text": m.Content})
+				blocks = append(blocks, anthropic.NewTextBlock(m.Content))
 			}
 			input := m.Call.Arguments
 			if !json.Valid(input) || len(input) == 0 || input[0] != '{' {
 				input = json.RawMessage("{}")
 			}
-			messages = append(messages, map[string]any{"role": "assistant", "content": append(blocks, map[string]any{"type": "tool_use", "id": m.Call.ID, "name": m.Call.Name, "input": input})})
+			messages = append(messages, anthropic.NewAssistantMessage(append(blocks, anthropic.NewToolUseBlock(m.Call.ID, input, m.Call.Name))...))
 		}
 	}
 
@@ -41,127 +97,114 @@ func (a *API) Anthropic(ctx context.Context, req ollama.Request, emit func(ollam
 		system = append(system, "Return a single valid JSON object without markdown fences.")
 	}
 
-	body := map[string]any{"model": req.Model, "system": strings.Join(system, "\n\n"), "messages": messages, "max_tokens": req.Options.Predict, "stream": true}
-	if len(req.Tools) > 0 {
-		var tools []map[string]any
-		for _, tool := range req.Tools {
-			tools = append(tools, map[string]any{"name": tool.Function.Name, "description": tool.Function.Description, "input_schema": tool.Function.Parameters})
+	params := anthropic.MessageNewParams{Model: anthropic.Model(req.Model), Messages: messages, MaxTokens: int64(req.Options.Predict)}
+	if text := strings.Join(system, "\n\n"); text != "" {
+		params.System = []anthropic.TextBlockParam{{Text: text}}
+	}
+	for _, tool := range req.Tools {
+		// the schema is the tool's own: its properties and required names go where the sdk has fields for them,
+		// and whatever else it says goes along beside them.
+		var schema map[string]any
+		_ = json.Unmarshal(tool.Function.Parameters, &schema)
+		input := anthropic.ToolInputSchemaParam{Properties: schema["properties"], ExtraFields: map[string]any{}}
+		for name, value := range schema {
+			switch name {
+			case "type", "properties":
+			case "required":
+				for _, field := range value.([]any) {
+					if text, ok := field.(string); ok {
+						input.Required = append(input.Required, text)
+					}
+				}
+			default:
+				input.ExtraFields[name] = value
+			}
 		}
-		body["tools"] = tools
-		body["tool_choice"] = map[string]any{"type": "auto", "disable_parallel_tool_use": true}
+		params.Tools = append(params.Tools, anthropic.ToolUnionParam{OfTool: &anthropic.ToolParam{Name: tool.Function.Name, Description: anthropic.String(tool.Function.Description), InputSchema: input}})
+	}
+	if len(params.Tools) > 0 {
+		params.ToolChoice = anthropic.ToolChoiceUnionParam{OfAuto: &anthropic.ToolChoiceAutoParam{DisableParallelToolUse: anthropic.Bool(true)}}
 	}
 	if req.Think == false {
-		body["thinking"] = map[string]string{"type": "disabled"}
+		params.Thinking = anthropic.ThinkingConfigParamUnion{OfDisabled: &anthropic.ThinkingConfigDisabledParam{}}
 	} else if req.Think != nil {
 		effort, named := req.Think.(string)
 		if a.Config.ThinkingMode == "adaptive" || a.Config.ThinkingMode == "" && named {
-			body["thinking"] = map[string]string{"type": "adaptive", "display": "summarized"}
+			// the text of the thinking is asked for: without it the newer models think and show nothing.
+			params.Thinking = anthropic.ThinkingConfigParamUnion{OfAdaptive: &anthropic.ThinkingConfigAdaptiveParam{Display: anthropic.ThinkingConfigAdaptiveDisplaySummarized}}
 			if named {
-				body["output_config"] = map[string]string{"effort": effort}
+				params.OutputConfig = anthropic.OutputConfigParam{Effort: anthropic.OutputConfigEffort(effort)}
 			}
 		} else {
 			if req.Options.Predict <= 1024 {
 				return ollama.Response{}, errors.New("anthropic thinking requires predict greater than 1024")
 			}
-			body["thinking"] = map[string]any{"type": "enabled", "budget_tokens": max(1024, req.Options.Predict/2)}
+			params.Thinking = anthropic.ThinkingConfigParamOfEnabled(int64(max(1024, req.Options.Predict/2)))
 		}
 	}
 
+	var extra []option.RequestOption
 	for key, value := range a.Config.Extra {
-		body[key] = value
+		extra = append(extra, option.WithJSONSet(key, value))
 	}
 
 	start := time.Now()
-	response, err := a.request(ctx, http.MethodPost, "/messages", body)
+	client := a.anthropicClient()
+	stream := client.Messages.NewStreaming(ctx, params, extra...)
+	defer stream.Close()
 	result := ollama.Response{Message: session.Message{Role: "assistant"}}
-	if err != nil {
-		return result, err
-	}
-	defer response.Body.Close()
 
 	var call ollama.Call
 	callIndex := -1
 	callClosed := false
-	err = readSSE(response.Body, func(_ string, data []byte) error {
-		var event struct {
-			Type    string `json:"type"`
-			Index   int    `json:"index"`
-			Message struct {
-				Usage struct {
-					Input int `json:"input_tokens"`
-				} `json:"usage"`
-			} `json:"message"`
-			Block struct {
-				ID       string          `json:"id"`
-				Name     string          `json:"name"`
-				Input    json.RawMessage `json:"input"`
-				Type     string          `json:"type"`
-				Text     string          `json:"text"`
-				Thinking string          `json:"thinking"`
-			} `json:"content_block"`
-			Delta struct {
-				JSON     string `json:"partial_json"`
-				Type     string `json:"type"`
-				Text     string `json:"text"`
-				Thinking string `json:"thinking"`
-				Stop     string `json:"stop_reason"`
-			} `json:"delta"`
-			Usage struct {
-				Output int `json:"output_tokens"`
-			} `json:"usage"`
-		}
-		if err := json.Unmarshal(data, &event); err != nil {
-			return err
-		}
+	take := func(event anthropic.MessageStreamEventUnion) error {
 		if result.Done {
 			return errors.New("anthropic stream continued after completion")
 		}
 
-		if result.Reason != "" && (event.Type == "message_start" || strings.HasPrefix(event.Type, "content_block_") || event.Delta.Stop != "") {
+		if result.Reason != "" && (event.Type == "message_start" || strings.HasPrefix(event.Type, "content_block_") || event.Delta.StopReason != "") {
 			return &ollama.ActionError{Problem: "anthropic message continued after its stop reason"}
 		}
 
 		text, thinking := "", ""
 		switch event.Type {
-		case "error":
-			return errors.New("anthropic reported a stream error")
 		case "message_start":
-			result.PromptCount = event.Message.Usage.Input
+			result.PromptCount = int(event.Message.Usage.InputTokens)
 		case "content_block_start":
-			if event.Block.Type == "tool_use" {
-				if len(req.Tools) == 0 || callIndex >= 0 || event.Index < 0 || event.Block.ID == "" || len(event.Block.ID) > 256 || len(event.Block.Name) > 128 || result.Reason != "" {
+			if event.ContentBlock.Type == "tool_use" {
+				if len(req.Tools) == 0 || callIndex >= 0 || event.Index < 0 || event.ContentBlock.ID == "" || len(event.ContentBlock.ID) > 256 || len(event.ContentBlock.Name) > 128 || result.Reason != "" {
 					return &ollama.ActionError{Problem: "native request is unavailable, duplicated or out of order"}
 				}
-				if strings.TrimSpace(string(event.Block.Input)) != "{}" {
+				if strings.TrimSpace(event.ContentBlock.JSON.Input.Raw()) != "{}" {
 					return &ollama.ActionError{Problem: "native request must stream arguments after its empty input object"}
 				}
-				callIndex, call.Name = event.Index, event.Block.Name
+				callIndex, call.Name = int(event.Index), event.ContentBlock.Name
 			}
-			text, thinking = event.Block.Text, event.Block.Thinking
+			text, thinking = event.ContentBlock.Text, event.ContentBlock.Thinking
 		case "content_block_delta":
 			if event.Delta.Type == "input_json_delta" {
-				if callIndex < 0 || event.Index != callIndex || callClosed || result.Reason != "" {
+				if callIndex < 0 || int(event.Index) != callIndex || callClosed || result.Reason != "" {
 					return &ollama.ActionError{Problem: "native arguments arrived outside their tool block"}
 				}
-				call.Arguments = append(call.Arguments, event.Delta.JSON...)
+				call.Arguments = append(call.Arguments, event.Delta.PartialJSON...)
 				if len(call.Arguments) > 32768 {
 					return &ollama.ActionError{Problem: "native arguments exceed 32 kib"}
 				}
 			}
 			text, thinking = event.Delta.Text, event.Delta.Thinking
 		case "content_block_stop":
-			if callIndex >= 0 && event.Index == callIndex {
+			if callIndex >= 0 && int(event.Index) == callIndex {
 				if callClosed {
 					return &ollama.ActionError{Problem: "native tool block closed more than once"}
 				}
 				callClosed = true
 			}
 		case "message_delta":
-			if event.Delta.Stop != "" {
-				result.Reason = event.Delta.Stop
+			if event.Delta.StopReason != "" {
+				result.Reason = string(event.Delta.StopReason)
 			}
-			if event.Usage.Output > 0 {
-				result.EvalCount = event.Usage.Output
+			if event.Usage.OutputTokens > 0 {
+				result.EvalCount = int(event.Usage.OutputTokens)
 			}
 		case "message_stop":
 			result.Done = true
@@ -177,7 +220,14 @@ func (a *API) Anthropic(ctx context.Context, req ollama.Request, emit func(ollam
 			emit(ollama.Response{Message: session.Message{Role: "assistant", Content: text, Thinking: thinking}})
 		}
 		return nil
-	})
+	}
+	var err error
+	for err == nil && stream.Next() {
+		err = take(stream.Current())
+	}
+	if err == nil {
+		err = anthropicError(stream.Err())
+	}
 	result.EvalDuration = time.Since(start).Nanoseconds()
 	if result.Reason == "max_tokens" {
 		result.Reason = "length"
@@ -193,4 +243,37 @@ func (a *API) Anthropic(ctx context.Context, req ollama.Request, emit func(ollam
 		}
 	}
 	return result, err
+}
+
+// anthropicModels lists every model the credential can use, each with its capacity and the effort levels it takes.
+func (a *API) anthropicModels(ctx context.Context) ([]ollama.Model, error) {
+	client := a.anthropicClient()
+	var models []ollama.Model
+	pages := client.Models.ListAutoPaging(ctx, anthropic.ModelListParams{Limit: anthropic.Int(1000)})
+	for pages.Next() {
+		listed := pages.Current()
+		if listed.ID == "" {
+			continue
+		}
+		entry := ollama.Model{Name: listed.ID, Label: listed.DisplayName, Context: int(listed.MaxInputTokens)}
+		entry.Thinking.Values = thinkingLevels(a.Config.Thinking)
+		if effort := listed.Capabilities.Effort; len(a.Config.Thinking) == 0 {
+			for _, level := range []struct {
+				name string
+				has  bool
+			}{{"low", effort.Low.Supported}, {"medium", effort.Medium.Supported}, {"high", effort.High.Supported}, {"xhigh", effort.Xhigh.Supported}, {"max", effort.Max.Supported}} {
+				if level.has {
+					entry.Thinking.Values = append(entry.Thinking.Values, level.name)
+				}
+			}
+		}
+		models = append(models, entry)
+	}
+	if err := anthropicError(pages.Err()); err != nil {
+		return nil, err
+	}
+	if len(models) == 0 {
+		return nil, errors.New("provider returned no models; configure providers.<name>.models or select a model id directly")
+	}
+	return models, nil
 }

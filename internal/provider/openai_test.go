@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"os"
 	"strings"
 	"testing"
 
@@ -15,7 +16,38 @@ import (
 
 type transport func(*http.Request) (*http.Response, error)
 
-func (t transport) RoundTrip(r *http.Request) (*http.Response, error) { return t(r) }
+// RoundTrip answers with the test's reply. anthropic names each event of a stream on a line before its data,
+// and its sdk reads events by that name, so a reply to its messages route is given the names its data carries.
+func (t transport) RoundTrip(r *http.Request) (*http.Response, error) {
+	reply, err := t(r)
+	if err == nil && reply != nil && strings.HasSuffix(r.URL.Path, "/v1/models") && reply.Header.Get("Content-Type") == "" {
+		reply.Header.Set("Content-Type", "application/json")
+	}
+	if err != nil || reply == nil || !strings.HasSuffix(r.URL.Path, "/v1/messages") {
+		return reply, err
+	}
+	body, _ := io.ReadAll(reply.Body)
+	var named strings.Builder
+	for _, block := range strings.SplitAfter(string(body), "\n\n") {
+		var event struct {
+			Type string `json:"type"`
+		}
+		if data, found := strings.CutPrefix(strings.TrimSpace(block), "data: "); found && json.Unmarshal([]byte(data), &event) == nil && event.Type != "" {
+			named.WriteString("event: " + event.Type + "\n")
+		}
+		named.WriteString(block)
+	}
+	reply.Body, reply.Request = io.NopCloser(strings.NewReader(named.String())), r
+	return reply, nil
+}
+
+// TestMain gives the tests a key of their own, so none of them reads a credential of this machine.
+func TestMain(m *testing.M) {
+	os.Setenv("ANTHROPIC_API_KEY", "test-key")
+	os.Unsetenv("ANTHROPIC_AUTH_TOKEN")
+	os.Unsetenv("ANTHROPIC_PROFILE")
+	os.Exit(m.Run())
+}
 func response(body string) *http.Response {
 	return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(body)), Header: http.Header{}}
 }

@@ -7,11 +7,24 @@
 | `plugin` | registered lua callbacks and streamed invocation replies | extension-defined model catalog |
 | `ollama` | native streaming chat | installed models from `/api/tags` |
 | `openai` | openai-compatible chat completions and sse | `/models`, or configured ids |
-| `anthropic` | messages api and sse | `/models`, or configured ids |
+| `anthropic` | messages api through anthropic's own go sdk, streamed | the sdk's model list, or configured ids |
 | `codex-cli` | installed codex through its app server, streamed; `codex exec` when it has none | native cached catalog, then app-server `model/list`; configurable ids |
 | `claude-cli` | installed `claude -p` with streaming json | configured ids, or the list the cli itself gives |
 
 built-in profiles are `ollama`, `openai`, `anthropic`, `deepseek`, `codex` and `claude`. add any number of named compatible endpoints. model availability and thinking capabilities vary by account and model; configured catalogs are explicit ids, not a claim that the service grants access.
+
+## signing in to anthropic
+
+the `anthropic` profile talks to the api through anthropic's own go sdk, with real turns, wraith's instructions and its tools. it needs no key in wraith's configuration: where the profile holds or names none, the sdk finds the credential itself, in this order: `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, then the console sign-in on this machine.
+
+```sh
+ant auth login        # once, in a terminal of your own; opens the console in a browser
+wraith --provider anthropic --model claude-opus-5-5
+```
+
+`ant` is anthropic's cli (`go install github.com/anthropics/anthropic-cli/v2/cmd/ant@latest`, or `brew install anthropics/tap/ant`). the sign-in is a console account, separate from a claude.ai plan and billed to the console organization you pick; the sdk keeps its token fresh, and `ant auth logout` removes it. a key works as before: `key_env` or `api_key` on the profile win over everything the sdk would find. `base_url` names the api with or without its `/v1`.
+
+a claude.ai subscription is used through the `claude` profile, which runs the unmodified `claude` program you signed in to: anthropic allows a subscription in its own applications only, so wraith does not sign in to claude.ai itself.
 
 ## api profiles
 

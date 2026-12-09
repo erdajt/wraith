@@ -77,15 +77,16 @@ func TestAnthropicNativeCallUsesCanonicalContinuationWithoutThinkingEnvelope(t *
 			t.Fatal(err)
 		}
 		var called, answered []struct {
-			Type, ID, Name, Content string
-			Input                   json.RawMessage
-			Answers                 string `json:"tool_use_id"`
+			Type, ID, Name string
+			Content        json.RawMessage
+			Input          json.RawMessage
+			Answers        string `json:"tool_use_id"`
 		}
 		if len(body.Messages) != 3 || json.Unmarshal(body.Messages[1].Content, &called) != nil || json.Unmarshal(body.Messages[2].Content, &answered) != nil {
 			t.Fatalf("an answered call is not sent as blocks: %+v", body.Messages)
 		}
 		if call := called[len(called)-1]; body.Messages[1].Role != "assistant" || call.Type != "tool_use" || call.Name != "request_command" || string(call.Input) != `{"command":"printf ready","reason":"check"}` ||
-			body.Messages[2].Role != "user" || len(answered) != 1 || answered[0].Type != "tool_result" || answered[0].Answers != call.ID || answered[0].Content != "ready" {
+			body.Messages[2].Role != "user" || len(answered) != 1 || answered[0].Type != "tool_result" || answered[0].Answers != call.ID || !strings.Contains(string(answered[0].Content), `"text":"ready"`) {
 			t.Errorf("the call and its answer went back as %s and %s", body.Messages[1].Content, body.Messages[2].Content)
 		}
 		if strings.Contains(string(body.Messages[1].Content), "signed") || strings.Contains(string(body.Messages[1].Content), "private thinking") {
