@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/erdajt/wraith/internal/terminal"
 )
 
 func TestCancelInvalidatesPendingApproval(t *testing.T) {
@@ -54,7 +55,7 @@ func TestCancelReachesActiveOperationFromOutputPopup(t *testing.T) {
 
 func TestCancelInScratchShellDoesNotStopAgent(t *testing.T) {
 	a := fixture(t)
-	a.focus = "terminal0"
+	shellFixture(a, "scratch", terminal.NewScreen(20, 6, 0))
 	a.agentStopped = false
 	a.key(tea.KeyMsg{Type: tea.KeyCtrlC})
 

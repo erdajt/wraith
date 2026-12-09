@@ -42,7 +42,6 @@ func (a *App) applyPluginConfig(c config.Config, runtimes ...*plugin.Runtime) (t
 	if before.Appearance.Thinking != c.Appearance.Thinking {
 		a.thinkingExpanded = map[string]bool{}
 	}
-	a.resizePanes()
 	var cmds []tea.Cmd
 	if before.Appearance.Mouse != c.Appearance.Mouse {
 		if c.Appearance.Mouse {

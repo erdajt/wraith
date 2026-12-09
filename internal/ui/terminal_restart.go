@@ -2,64 +2,43 @@ package ui
 
 import (
 	"errors"
-	"fmt"
 	"io"
-	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/erdajt/wraith/internal/terminal"
 )
 
-type restartTerminalMsg struct {
-	Index int
-	PTY   *terminal.PTY
-}
-
-// terminalExited schedules a shell restart unless an error or rapid-restart limit blocks it.
+// terminalExited leaves an ended shell on screen saying so; the extension that opened it decides what follows.
 func (a *App) terminalExited(m terminalMsg) tea.Cmd {
-	p := a.panes[m.Index]
-	if time.Since(p.Started) > 2*time.Second {
-		p.Restarts = 0
+	p := a.shells[m.ID]
+	p.Err, p.Exited = "shell exited", true
+	if m.Event.Err != nil && !errors.Is(m.Event.Err, io.EOF) {
+		p.Err, p.Exited = "shell stopped: "+m.Event.Err.Error(), false
 	}
-	if (m.Event.Err != nil && !errors.Is(m.Event.Err, io.EOF)) || p.Restarts >= 3 {
-		p.Err = "shell stopped · /terminal-restart " + fmt.Sprint(m.Index+1)
-		return nil
+	if p.PasteID != "" {
+		p.PasteID, p.PasteCancelled = "", false
+		a.notice = "shell ended before it acknowledged the insertion · saved command retained"
 	}
-	p.Err = "restarting shell…"
-	return tea.Tick(150*time.Millisecond, func(time.Time) tea.Msg { return restartTerminalMsg{m.Index, m.PTY} })
+	return nil
 }
 
-// restartExitedTerminal replaces an exited shell while preserving pane visibility and application focus.
-func (a *App) restartExitedTerminal(m restartTerminalMsg) tea.Cmd {
-	select {
-	case <-a.done:
-		return nil
-	default:
-	}
-
-	p := a.panes[m.Index]
-	if p == nil || p.PTY != m.PTY {
+// restartShell replaces a terminal buffer's shell and keeps the buffer, its windows and a staged command.
+func (a *App) restartShell(id string) tea.Cmd {
+	p := a.shells[id]
+	if p == nil {
+		a.notice = "that terminal is no longer open"
 		return nil
 	}
-	focus, visible, attempts := a.focus, p.Visible, p.Restarts+1
-	p.PTY.Close()
-	p.PasteID, p.PasteCancelled = "", false
-	a.panes[m.Index] = nil
-	cmd := a.openTerminal(m.Index)
-	if replacement := a.panes[m.Index]; replacement != nil {
-		replacement.Visible, replacement.Restarts = visible, attempts
-		replacement.Pending, replacement.Path, replacement.Language = p.Pending, p.Path, p.Language
-		if replacement.Pending != "" {
-			a.notice = "shell restarted · saved command retained for manual insertion"
-		}
-	} else {
-		p.Err = a.notice + " · /terminal-restart " + fmt.Sprint(m.Index+1)
-		p.Restarts = 3
-		a.panes[m.Index] = p
-		if p.Path != "" {
-			a.notice += " · saved snippet at " + p.Path
-		}
+	if p.PTY != nil {
+		p.PTY.Close()
 	}
-	a.focus = focus
+	width, height := p.Screen.Width, p.Screen.Height
+	next := &pane{Owner: p.Owner, Name: p.Name, Spec: p.Spec, Restarts: p.Restarts + 1, Pending: p.Pending, Path: p.Path, Language: p.Language}
+	next.Screen = terminal.NewScreen(width, height, a.scrollback(p.Spec))
+	a.shells[id] = next
+	cmd := a.launch(id, next)
+	if next.Pending != "" && next.Err == "" {
+		a.notice = "shell restarted · saved command retained for manual insertion"
+	}
 	return cmd
 }

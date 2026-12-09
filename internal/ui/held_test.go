@@ -38,7 +38,10 @@ func live(a *App, kind string) func() {
 		a.keyPending = []tea.KeyMsg{{Type: tea.KeyRunes, Runes: []rune{'g'}}}
 		return func() { a.keyPending = nil }
 	case "shell pane":
-		a.focus = "terminal0"
+		if a.shells["buffer:test:scratch"] == nil {
+			shellFixture(a, "scratch", terminal.NewScreen(20, 6, 0))
+		}
+		a.focusWindow(a.surfaceWindows["window:test:scratch"])
 		return func() { a.focus = "prompt" }
 	case "open menu":
 		a.popup = &menu{Kind: "settings", Title: "settings"}
@@ -196,7 +199,8 @@ func TestModelCallStartsBesideLiveInput(t *testing.T) {
 			a.Config.Execution.AutoShare = true
 			screen := terminal.NewScreen(40, 4, 50)
 			screen.Feed([]byte("half typed command"))
-			a.panes[0] = &pane{Screen: screen}
+			shellFixture(a, "scratch", screen)
+			a.focus = "prompt"
 			a.generation, a.agentStopped = session.ID(), false
 			live(a, kind)
 			draft, focus := *a.Prompt, a.focus

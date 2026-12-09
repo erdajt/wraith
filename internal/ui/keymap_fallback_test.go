@@ -16,7 +16,7 @@ func TestFailedPrefixRetainsConfiguredWorkspaceActions(t *testing.T) {
 		alt  rune
 	}{
 		{"focus", tea.KeyTab, 0}, {"send", tea.KeyCtrlS, 0}, {"editor", tea.KeyCtrlE, 0},
-		{"overlay", 0, 'e'}, {"side", 0, 's'}, {"configured-focus", tea.KeyCtrlF, 0},
+		{"configured-focus", tea.KeyCtrlF, 0},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			a := fixture(t)
@@ -51,14 +51,6 @@ func TestFailedPrefixRetainsConfiguredWorkspaceActions(t *testing.T) {
 			case "editor":
 				if !a.editing || a.Prompt.String() != "j" {
 					t.Fatal("editor swallowed")
-				}
-			case "overlay":
-				if a.panes[0] == nil || a.focus != "terminal0" {
-					t.Fatal("overlay swallowed")
-				}
-			case "side":
-				if a.panes[1] == nil || a.focus != "terminal1" {
-					t.Fatal("side shell swallowed")
 				}
 			}
 		})
@@ -191,11 +183,11 @@ func TestAsyncSendDoesNotReorderFollowingInput(t *testing.T) {
 	}
 }
 
-func TestBatchedQuitDoesNotOpenAnotherShell(t *testing.T) {
+func TestBatchedQuitRunsNothingAfterIt(t *testing.T) {
 	a := fixture(t)
 	a.Config.Keymaps = []keymap.Binding{
 		{Mode: "prompt.insert", Keys: "x", Action: "app.quit"},
-		{Mode: "prompt.insert", Keys: "z", Action: "terminal.overlay"},
+		{Mode: "prompt.insert", Keys: "z", Action: "focus.next"},
 	}
 	var err error
 	a.keymaps, err = a.buildKeymaps(a.Config)
@@ -203,7 +195,7 @@ func TestBatchedQuitDoesNotOpenAnotherShell(t *testing.T) {
 		t.Fatal(err)
 	}
 	a.key(key("xz"))
-	if a.panes[0] != nil {
-		t.Fatal("batched input started a shell after shutdown")
+	if a.focus != "prompt" {
+		t.Fatal("batched input ran an action after shutdown")
 	}
 }

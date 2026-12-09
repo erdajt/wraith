@@ -23,7 +23,6 @@ func TestCommandAdmissionGuardsKeepOwnedInput(t *testing.T) {
 			{"native dialog", "theme nord", "current dialog", func(a *App) { a.popup = &menu{Kind: "help"} }},
 			{"editing", "probe", "current dialog", func(a *App) { a.editing = true }},
 			{"approval", "probe", "current dialog", func(a *App) { a.proposal = &proposal{Command: "printf approved"} }},
-			{"terminal", "probe", "return to the conversation", func(a *App) { a.focus = "terminal0" }},
 		} {
 			t.Run(route+"/"+test.name, func(t *testing.T) {
 				a := admissionFixture(t)

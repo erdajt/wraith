@@ -98,17 +98,19 @@ exec /bin/sh -i
 	send("printf '%s%s\\n' restarted- shell\r")
 	wait("restarted-shell")
 
-	for range 3 {
+	for range 2 {
 		send("\x1b")
 		time.Sleep(100 * time.Millisecond)
 	}
 
-	wait("share to agent")
+	wait("side shell · normal")
 	send("/restarted-shell\r")
 	time.Sleep(100 * time.Millisecond)
 	send("Y")
 	wait("copied to wraith register")
-	send("i\x1bs")
+	send("i")
+	time.Sleep(100 * time.Millisecond)
+	send("\x1bs")
 	time.Sleep(100 * time.Millisecond)
 	send("\x1b")
 	time.Sleep(100 * time.Millisecond)

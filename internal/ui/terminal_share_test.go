@@ -13,14 +13,19 @@ func TestTerminalEvidenceRequiresSharingAndDeduplicatesSnapshots(t *testing.T) {
 	a.loading = true
 	s := terminal.NewScreen(40, 4, 50)
 	s.Feed([]byte("private terminal output"))
-	a.panes[0] = &pane{Screen: s, Reader: newReader(terminalText(s))}
-	a.terminalReaderKey(0, key("Y"))
+	id, p := shellFixture(a, "scratch", s)
+	p.Read = terminalText(s)
+	s.Feed([]byte(" written after it was read"))
 
 	if len(a.Session.Messages) != 0 {
-		t.Fatal("copy shared terminal output")
+		t.Fatal("reading shared terminal output")
 	}
 
-	a.terminalReaderKey(0, key(a.Config.Keys["output_share"]))
+	a.shareTerminal(id)
+	if strings.Contains(a.Session.Messages[0].Content, "written after") {
+		t.Fatal("the share was not the text the extension read")
+	}
+	p.Read = ""
 
 	if len(a.Session.Messages) != 1 || !strings.Contains(a.Session.Messages[0].Content, "private terminal output") {
 		t.Fatal("share lost terminal evidence")
@@ -30,7 +35,10 @@ func TestTerminalEvidenceRequiresSharingAndDeduplicatesSnapshots(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if len(a.Session.Messages) != 1 {
+	if len(a.Session.Messages) != 2 {
+		t.Fatal("a snapshot with new output was not shared once")
+	}
+	if err := a.syncTerminalEvidence(); err != nil || len(a.Session.Messages) != 2 {
 		t.Fatal("unchanged terminal snapshot duplicated")
 	}
 
@@ -40,7 +48,7 @@ func TestTerminalEvidenceRequiresSharingAndDeduplicatesSnapshots(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if len(a.Session.Messages) != 2 {
+	if len(a.Session.Messages) != 3 {
 		t.Fatal("changed snapshot was not shared")
 	}
 }
@@ -52,14 +60,15 @@ func TestAutomaticTerminalEvidenceOffersCompactionBeforeRequest(t *testing.T) {
 	a.Config.Context = contextual.ChatUsed(a.Session, a.Config, a.Instructions) + a.Config.Predict + 180
 	s := terminal.NewScreen(80, 10, 100)
 	s.Feed([]byte(strings.Repeat("evidence ", 200)))
-	a.panes[0] = &pane{Screen: s}
+	shellFixture(a, "scratch", s)
+	a.focus = "prompt"
 	a.submit()
 
 	if a.busy || a.popup == nil || a.popup.Kind != "overflow" || !a.pendingAgent {
 		t.Fatal("shared terminal evidence bypassed overflow handling")
 	}
 
-	if len(a.Session.Messages) != 2 || !strings.Contains(a.Session.Messages[1].Content, "terminal pane") {
+	if len(a.Session.Messages) != 2 || !strings.Contains(a.Session.Messages[1].Content, `terminal "scratch" snapshot`) {
 		t.Fatal("prompt or terminal evidence was lost")
 	}
 }
@@ -68,7 +77,7 @@ func TestTerminalEvidenceRedactsBeforeExcerptCutsPrivateValue(t *testing.T) {
 	a := fixture(t)
 	a.environmentCommand("set TARGET=private.example", false)
 	a.Config.Execution.OutputContext = 256
-	evidence := a.terminalEvidence(0, strings.Repeat("x", 250)+"private.example")
+	evidence := a.terminalEvidence("scratch", strings.Repeat("x", 250)+"private.example")
 	if strings.Contains(evidence.Content, "private") {
 		t.Fatal("excerpt exposed a private value prefix")
 	}

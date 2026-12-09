@@ -4,89 +4,253 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/erdajt/wraith/internal/plugin"
 	"github.com/erdajt/wraith/internal/terminal"
 )
 
-// toggleTerminal hides a visible pane or opens and focuses it.
-func (a *App) toggleTerminal(index int) tea.Cmd {
-	p := a.panes[index]
-	if p != nil && p.Visible {
-		p.Visible = false
-		a.focus = "prompt"
-		return nil
+// shell is the terminal whose window has the keys, and the buffer it runs for.
+func (a *App) shell() (string, *pane) {
+	view := a.focusedSurfaceView()
+	if view == nil || a.commandMode {
+		return "", nil
 	}
-	return a.openTerminal(index)
+	return view.window.BufferID, a.shells[view.window.BufferID]
 }
 
-// openTerminal shows an existing shell or starts one with the current private-variable environment.
-func (a *App) openTerminal(index int) tea.Cmd {
+// shellFocused reports whether a shell has the keys.
+func (a *App) shellFocused() bool {
+	id, p := a.shell()
+	if p != nil {
+		a.lastShell = id
+	}
+	return p != nil
+}
+
+// leaveSideShell gives the focus key back to the conversation when the keys leave a shell beside it.
+func (a *App) leaveSideShell() {
+	view := a.focusedSurfaceView()
+	if _, shell := a.shell(); shell == nil || view.window.Kind != "split" {
+		return
+	}
+	var first uint64
+	for id, other := range a.windows {
+		if other.surface == nil && (first == 0 || id < first) {
+			first = id
+		}
+	}
+	if first != 0 {
+		a.windowID, a.conversationView = first, a.windows[first]
+	}
+}
+
+// settleShells runs a shell for every terminal buffer and ends the ones whose buffer is gone.
+func (a *App) settleShells() tea.Cmd {
+	var commands []tea.Cmd
+	for id, p := range a.shells {
+		if buffer, ok := a.surfaceBuffers[id]; !ok || buffer.Terminal == nil {
+			delete(a.shells, id)
+			if p.PTY != nil {
+				p.PTY.Close()
+			}
+		}
+	}
+	ids := make([]string, 0, len(a.surfaceBuffers))
+	for id, buffer := range a.surfaceBuffers {
+		if buffer.Terminal != nil && a.shells[id] == nil {
+			ids = append(ids, id)
+		}
+	}
+	slices.Sort(ids)
+	for _, id := range ids {
+		commands = append(commands, a.startShell(a.surfaceBuffers[id]))
+	}
+	a.adrift = slices.DeleteFunc(a.adrift, func(p *pane) bool {
+		gone := a.plugins == nil || time.Since(p.Adrift) > 5*time.Second && a.plugins.Surfaces().OwnerLease(p.Owner) == ""
+		if gone {
+			p.PTY.Close()
+		}
+		return gone
+	})
+	return tea.Batch(commands...)
+}
+
+// castAdrift keeps the running shells of a runtime that is being replaced, for the buffers that name them again.
+func (a *App) castAdrift() {
+	for id, p := range a.shells {
+		delete(a.shells, id)
+		if p.PTY != nil && p.Err == "" {
+			p.Adrift = time.Now()
+			a.adrift = append(a.adrift, p)
+		} else if p.PTY != nil {
+			p.PTY.Close()
+		}
+	}
+}
+
+// startShell gives a terminal buffer its shell: the one a reload set adrift under that name, or a new one.
+func (a *App) startShell(buffer plugin.SurfaceBuffer) tea.Cmd {
+	if a.shells == nil {
+		a.shells = map[string]*pane{}
+	}
+	for i, p := range a.adrift {
+		if p.Owner == buffer.Owner && p.Name == buffer.Name {
+			a.adrift = slices.Delete(a.adrift, i, i+1)
+			a.shells[buffer.ID] = p
+			return nil
+		}
+	}
+	p := &pane{Owner: buffer.Owner, Name: buffer.Name, Spec: *buffer.Terminal, Screen: terminal.NewScreen(80, 24, a.scrollback(*buffer.Terminal))}
+	a.shells[buffer.ID] = p
+	cmd := a.launch(buffer.ID, p)
+	if snippet := a.snippet; snippet != nil && p.Err == "" {
+		a.snippet = nil
+		return tea.Batch(cmd, a.stage(buffer.ID, *snippet, false))
+	}
+	return cmd
+}
+
+// scrollback is the history a terminal keeps: what it asked for, or the configured depth.
+func (a *App) scrollback(spec plugin.SurfaceTerminal) int {
+	if spec.Scrollback > 0 {
+		return spec.Scrollback
+	}
+	return a.Config.Terminal.Scrollback
+}
+
+// launch starts a pane's process with the private-variable environment, or leaves the pane saying why it could not.
+func (a *App) launch(id string, p *pane) tea.Cmd {
 	if a.demo {
-		a.notice = "shells are disabled in demo mode"
+		p.Err = "shells are disabled in demo mode"
 		return nil
 	}
-
-	a.closePages()
-	if p := a.panes[index]; p != nil {
-		p.Visible = true
-		a.focus = fmt.Sprintf("terminal%d", index)
-		a.resizePanes()
-		return nil
-	}
-
 	if err := a.refreshVariables(); err != nil {
-		a.notice = err.Error()
+		p.Err = err.Error()
 		return nil
 	}
-	a.panes[index] = &pane{Visible: true}
-	w, h := a.paneSize(index)
-	dir := a.Config.Terminal.Directory
+	command, dir := p.Spec.Command, p.Spec.Directory
+	if len(command) == 0 {
+		command = a.Config.Shell
+	}
+	if dir == "" {
+		dir = a.Config.Terminal.Directory
+	}
 	if strings.HasPrefix(dir, "~/") {
 		home, _ := os.UserHomeDir()
 		dir = filepath.Join(home, dir[2:])
 	}
-	p, err := terminal.Start(a.Config.Shell, dir, w-2, h-2, a.Variables.Environment()...)
+	process, err := terminal.Start(command, dir, p.Screen.Width, p.Screen.Height, a.Variables.Environment()...)
 	if err != nil {
-		a.panes[index] = nil
-		a.notice = "shell: " + err.Error()
+		p.Err = "shell: " + err.Error()
 		return nil
 	}
-	a.panes[index].Started = time.Now()
-	a.panes[index].PTY = p
-	a.panes[index].Screen = terminal.NewScreen(w-2, h-2, a.Config.Terminal.Scrollback)
-	a.focus = fmt.Sprintf("terminal%d", index)
-	a.notice = "shell active · " + a.Config.Keys["terminal_unfocus"] + " returns focus · shift+pgup scrolls"
-	return a.readTerminal(index)
+	p.PTY, p.Started, p.Err = process, time.Now(), ""
+	return a.readTerminal(id)
 }
 
 // readTerminal waits for one terminal event or application shutdown.
-func (a *App) readTerminal(index int) tea.Cmd {
-	p := a.panes[index].PTY
+func (a *App) readTerminal(id string) tea.Cmd {
+	return a.readShell(id, a.shells[id].PTY)
+}
+
+// holder is the buffer a running shell belongs to now, which a reload changes; none while the shell is adrift.
+func (a *App) holder(id string, running *terminal.PTY) string {
+	if p := a.shells[id]; p != nil && p.PTY == running {
+		return id
+	}
+	for id, p := range a.shells {
+		if p.PTY == running {
+			return id
+		}
+	}
+	return ""
+}
+
+// drifted keeps an adrift shell's screen and staged command current, so the buffer that adopts it misses nothing.
+func (a *App) drifted(running *terminal.PTY, output *terminalMsg, paste *pasteMsg) tea.Cmd {
+	at := slices.IndexFunc(a.adrift, func(p *pane) bool { return p.PTY == running })
+	if at < 0 {
+		return nil
+	}
+	p := a.adrift[at]
+	switch {
+	case output != nil && (!output.Open || output.Event.Err != nil):
+		a.adrift = slices.Delete(a.adrift, at, at+1)
+		running.Close()
+		return nil
+	case output != nil:
+		if reply := p.Screen.Feed(output.Event.Data); len(reply) > 0 {
+			_ = running.Write(reply)
+		}
+	case !paste.Open:
+		running.Pastes = nil
+	case paste.Event.ID == p.PasteID:
+		if p.PasteID = ""; paste.Event.Status == "inserted" {
+			p.Pending = ""
+		}
+	}
+	return a.readShell("", running)
+}
+
+// readShell waits for what a shell prints or acknowledges next.
+func (a *App) readShell(id string, p *terminal.PTY) tea.Cmd {
+	if p == nil {
+		return nil
+	}
 	return func() tea.Msg {
 		select {
 		case event, ok := <-p.Pastes:
-			return pasteMsg{Index: index, PTY: p, Event: event, Open: ok}
+			return pasteMsg{ID: id, PTY: p, Event: event, Open: ok}
 		case event, ok := <-p.Events:
-			return terminalMsg{Index: index, PTY: p, Event: event, Open: ok}
+			return terminalMsg{ID: id, PTY: p, Event: event, Open: ok}
 		case <-a.done:
 			return nil
 		}
 	}
 }
 
-// resizePanes updates active screen buffers and pseudo-terminal dimensions.
-func (a *App) resizePanes() {
-	for i, p := range a.panes {
-		if p == nil || p.PTY == nil {
-			continue
-		}
-		w, h := a.paneSize(i)
-		p.Screen.Resize(w-2, h-2)
-		if err := p.PTY.Resize(w-2, h-2); err != nil && p.Err == "" {
+// fitShell gives a shell the size of the window that shows it.
+func (a *App) fitShell(p *pane, width, height int) {
+	if width < 2 || height < 1 || p.Screen.Width == width && p.Screen.Height == height {
+		return
+	}
+	p.Screen.Resize(width, height)
+	if p.PTY != nil {
+		if err := p.PTY.Resize(width, height); err != nil && p.Err == "" {
 			a.notice = err.Error()
 		}
 	}
+}
+
+// shellShown reports whether a window shows the terminal buffer.
+func (a *App) shellShown(id string) bool {
+	for _, view := range a.windows {
+		if view.surface != nil && view.surface.window.BufferID == id {
+			return true
+		}
+	}
+	return false
+}
+
+// terminalItems lists every shell for an extension: its buffer, whether it runs and what it last said of itself.
+func (a *App) terminalItems() []any {
+	ids := make([]string, 0, len(a.shells))
+	for id := range a.shells {
+		ids = append(ids, id)
+	}
+	slices.Sort(ids)
+	items := []any{}
+	for index, id := range ids {
+		p := a.shells[id]
+		items = append(items, map[string]any{
+			"id": fmt.Sprintf("terminal:%s:%d:%d", id, p.Started.UnixNano(), p.Restarts), "buffer": id, "name": p.Name, "owner": p.Owner,
+			"index": index, "generation": p.Restarts, "visible": a.shellShown(id), "running": p.PTY != nil && p.Err == "",
+			"width": p.Screen.Width, "height": p.Screen.Height, "error": p.Err, "exited": p.Exited, "staged": p.Pending != "",
+		})
+	}
+	return items
 }

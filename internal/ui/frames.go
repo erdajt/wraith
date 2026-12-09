@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"fmt"
 	"slices"
 	"strings"
 
@@ -128,10 +127,9 @@ func frame(content []string, w int, p palette, inherit bool, fg, bg string) []st
 	return append(rows, wrap(ink(p.Border, "╰"+strings.Repeat("─", w-2)+"╯")))
 }
 
-// terminalFrame renders a shell pane with its reader, staging and status overlays.
-func (a *App) terminalFrame(index, w, h int) []string {
+// shellLines draws a shell's screen for a window's inside, under what is staged for it and what ended it.
+func (a *App) shellLines(pane *pane, w, h int, focused bool) []string {
 	p := a.Config.Palette()
-	pane := a.panes[index]
 	cfg := a.Config.Terminal
 	fg, bg := "", ""
 	if cfg.Foreground == "theme" {
@@ -144,41 +142,26 @@ func (a *App) terminalFrame(index, w, h int) []string {
 	} else if cfg.Background != "inherit" {
 		bg = color(cfg.Background, true)
 	}
-
-	lines := pane.Screen.Lines(a.focus == fmt.Sprintf("terminal%d", index) && pane.Pending == "", fg, bg)
-	if pane.Reader != nil {
-		lines = pane.Reader.lines(w-2, h-3, p)
-		hint := "/ search · v select · y yank · r refresh · i shell"
-		if !a.Config.Execution.AutoShare {
-			hint = a.Config.Keys["output_share"] + " share to agent · " + hint
-		}
-		lines = append(lines, ink(p.Muted, pane.Reader.Buffer.Status())+tip(ink(p.Muted, " · "), hint, p))
-	}
-
-	if pane.Pending != "" {
+	a.fitShell(pane, w, h)
+	lines := pane.Screen.Lines(focused && pane.Pending == "" && pane.Err == "", fg, bg)
+	if pane.Pending != "" && len(lines) >= 2 {
 		lines[len(lines)-2] = " " + keyHints("enter inserts · r tracked run · e edits · esc dismisses", p)
-		lines[len(lines)-1] = ink(p.Accent, ansi.Truncate(pane.Pending, w-2, "…"))
+		lines[len(lines)-1] = ink(p.Accent, ansi.Truncate(pane.Pending, w, "…"))
 	}
-
-	if pane.Err != "" {
+	if pane.Err != "" && len(lines) > 0 {
 		lines[len(lines)-1] = ink(p.Warn, a.noticeText(pane.Err, p))
 	}
-
-	fgArg, bgArg := "", ""
+	style := "\x1b[0"
 	if fg != "" {
-		fgArg = ";" + fg
+		style += ";" + fg
 	}
 	if bg != "" {
-		bgArg = ";" + bg
+		style += ";" + bg
 	}
-	box := frame(lines, w, p, cfg.Background == "inherit", fgArg, bgArg)
-	label := ink(p.Accent, " scratch shell") + tip(ink(p.Accent, " · "), a.Config.Keys["terminal_overlay"]+" toggle", p) + " "
-	if index == 1 {
-		label = ink(p.Accent, " side shell") + tip(ink(p.Accent, " · "), a.Config.Keys["terminal_split"]+" toggle", p) + " "
+	for i, line := range lines {
+		lines[i] = style + "m" + fit(line, w) + reset
 	}
-	label = ansi.Truncate(label, w-3, "…")
-	box[0] = reset + ink(p.Border, "╭─") + ink(p.Accent, label) + ink(p.Border, strings.Repeat("─", max(0, w-ansi.StringWidth(label)-3))+"╮") + reset
-	return box[:min(h, len(box))]
+	return lines
 }
 
 // overlay composites a box over application rows without retaining covered background text.

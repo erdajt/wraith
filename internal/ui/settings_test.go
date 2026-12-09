@@ -8,9 +8,8 @@ import (
 	"github.com/erdajt/wraith/internal/session"
 )
 
-func TestPaneSettingsPersistAndResizeGeometry(t *testing.T) {
+func TestShellSizeSettingsPersist(t *testing.T) {
 	a := fixture(t)
-	beforeW, beforeH := a.paneSize(0)
 	a.settingMenu("terminal.overlay_width")
 
 	if len(a.popup.Items) == 0 {
@@ -19,11 +18,6 @@ func TestPaneSettingsPersistAndResizeGeometry(t *testing.T) {
 
 	a.set("terminal.overlay_width", "0.9")
 	a.set("terminal.overlay_height", "0.9")
-	afterW, afterH := a.paneSize(0)
-	if afterW <= beforeW || afterH <= beforeH {
-		t.Fatal("pane geometry did not grow")
-	}
-
 	c, err := config.Load(a.Paths.Config + "/config.yaml")
 	if err != nil || c.Terminal.OverlayWidth != 0.9 || c.Terminal.OverlayHeight != 0.9 {
 		t.Fatalf("not persisted: %+v %v", c, err)

@@ -180,17 +180,10 @@ func TestSavedBlockStagesWithoutExecutionAndPanesPersist(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	_, p := liveShell(t, a, "scratch")
 	a.finishEdit(editedMsg{Kind: "block", Language: "sh", File: f})
-	p := a.panes[0]
-	if p == nil || p.Pending == "" {
+	if p.Pending == "" {
 		t.Fatalf("block not staged: %s", a.notice)
-	}
-
-	a.toggleTerminal(0)
-	a.toggleTerminal(0)
-
-	if a.panes[0].PTY != p.PTY {
-		t.Fatal("hiding pane replaced shell")
 	}
 
 	a.terminalKey(tea.KeyMsg{Type: tea.KeyEnter})
@@ -203,9 +196,7 @@ func TestSavedBlockStagesWithoutExecutionAndPanesPersist(t *testing.T) {
 		t.Fatal("insertion executed code without shell enter")
 	}
 
-	a.toggleTerminal(1)
-
-	if a.panes[1] == nil || a.panes[1].PTY == p.PTY {
-		t.Fatal("side pane does not have an independent shell")
+	if _, side := liveShell(t, a, "side"); side.PTY == p.PTY {
+		t.Fatal("a second terminal buffer does not have a shell of its own")
 	}
 }

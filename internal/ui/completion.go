@@ -41,7 +41,6 @@ var commandSpecs = []commandSpec{
 	{"export", "export the active context", false},
 	{"retry", "retry an interrupted request", false},
 	{"set", "set a configuration key and value", true},
-	{"terminal-restart", "restart shell 1 or 2", true},
 	{"quit", "save and exit", false},
 }
 

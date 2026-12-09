@@ -62,6 +62,7 @@ func (a *App) builtinActions() map[string]action {
 			a.chatCount, a.chatMotionPending, a.chatMotionCount = "", "", ""
 			a.chatG, a.chatZ = false, false
 			if a.focus == "chat" {
+				a.leaveSideShell()
 				a.focus = "prompt"
 			} else {
 				a.Prompt.Pending, a.Prompt.Count, a.Prompt.OperatorCount = "", "", ""
@@ -72,8 +73,6 @@ func (a *App) builtinActions() map[string]action {
 			}
 			return nil
 		}},
-		"terminal.overlay": {"toggle the centered shell", func(string) tea.Cmd { return a.toggleTerminal(0) }},
-		"terminal.side":    {"toggle the side shell", func(string) tea.Cmd { return a.toggleTerminal(1) }},
 	}
 	for name, direction := range map[string]string{"left": "h", "down": "j", "up": "k", "right": "l"} {
 		actions["focus."+name] = action{"focus " + name + " across conversation and prompt", func(string) tea.Cmd {
@@ -144,7 +143,7 @@ func (a *App) buildKeymaps(c config.Config) (*keymap.Registry, error) {
 	for _, mode := range []string{"buffer.insert", "buffer.normal", "buffer.visual", "buffer.operator"} {
 		bindings = append(bindings, keymap.Binding{Mode: mode, Keys: keymap.Notation(c.Keys["focus"]), Action: "focus.next"})
 	}
-	for _, spec := range [][2]string{{"terminal_overlay", "terminal.overlay"}, {"terminal_split", "terminal.side"}, {"quit", "app.quit"}, {"cancel", "operation.cancel"}} {
+	for _, spec := range [][2]string{{"quit", "app.quit"}, {"cancel", "operation.cancel"}} {
 		setting, name := spec[0], spec[1]
 		bindings = append(bindings, keymap.Binding{Mode: "*", Keys: keymap.Notation(c.Keys[setting]), Action: name})
 	}
@@ -201,10 +200,6 @@ func (a *App) actionAllowed(name string) bool {
 	}
 	if a.editing || a.popup != nil || a.lent != nil || a.pluginDialog != nil || a.deciding() {
 		a.notice = "finish or cancel the current dialog before " + name
-		return false
-	}
-	if strings.HasPrefix(a.focus, "terminal") && name != "terminal.overlay" && name != "terminal.side" {
-		a.notice = "return to the conversation before " + name
 		return false
 	}
 	return true

@@ -38,6 +38,7 @@ func preparePluginSurfaces(runtime *plugin.Runtime, nativeWindows int) ([]plugin
 // installPluginSurfaces publishes accepted startup views before ready callbacks or workers run.
 func (a *App) installPluginSurfaces(deltas []plugin.SurfaceDelta) {
 	if a.surfaceRuntime != a.plugins {
+		a.castAdrift()
 		for id := range a.surfaceWindows {
 			a.removeSurfaceWindow(id)
 		}

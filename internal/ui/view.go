@@ -35,17 +35,11 @@ func (a *App) View() string {
 		// an agent's conversation is never mistaken for the user's own.
 		logo += ink(p.Muted, "  /  ") + bold(p.Second, ansi.Truncate(clean(place), max(12, w-60), "…"))
 	}
-	mode := a.Prompt.Status()
-	if a.focus == "chat" {
-		mode = "NORMAL " + a.chatCount
-		if a.visualMode != "" {
-			mode = strings.ToUpper(a.visualMode)
-		}
-		if view := a.focusedSurfaceView(); view != nil {
-			mode = view.reader.Buffer.Status()
-		}
+	mode, focused := a.modeName(), a.focus
+	if _, shell := a.shell(); shell != nil {
+		focused = clean(shell.Name)
 	}
-	right := ink(p.Second, mode) + ink(p.Muted, "  "+a.focus+"  ")
+	right := ink(p.Second, mode) + ink(p.Muted, "  "+focused+"  ")
 	taken, own := a.surfaceRegion("status")
 	stated := func(line, room int) string {
 		if line >= len(taken.Lines) || taken.Lines[line] == "" {
@@ -137,15 +131,6 @@ func (a *App) View() string {
 	rows[a.height-1] = base(p, ink(p.Border, "  "+clean(a.Session.Title)+"  ·  "+a.Session.ID[:8]), w)
 
 	a.drawSurfaceRegions(rows, p)
-
-	if pane := a.panes[1]; pane != nil && pane.Visible {
-		pw, ph := a.paneSize(1)
-		a.overlay(rows, a.terminalFrame(1, pw, ph), w-pw, 3)
-	}
-	if pane := a.panes[0]; pane != nil && pane.Visible {
-		pw, ph := a.paneSize(0)
-		a.overlay(rows, a.terminalFrame(0, pw, ph), (w-pw)/2, (a.height-ph)/2)
-	}
 
 	if a.popup == nil {
 		if box := a.completionFrame(); len(box) > 0 {

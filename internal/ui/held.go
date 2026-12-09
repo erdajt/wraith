@@ -2,7 +2,6 @@ package ui
 
 import (
 	"slices"
-	"strings"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -22,7 +21,7 @@ func (a *App) inputLive() bool {
 	if a.chatCount != "" || a.chatG || a.chatZ || a.chatMotionPending != "" {
 		return true
 	}
-	if strings.HasPrefix(a.focus, "terminal") || a.focusedSurfaceView() != nil {
+	if a.focusedSurfaceView() != nil {
 		return true
 	}
 	return time.Since(a.lastKey) < time.Second

@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -98,18 +97,22 @@ func (a *App) startWorkspaceQuery(runtime *plugin.Runtime, query plugin.Workspac
 		input.data = map[string]any{"items": items, "directory": a.Directory, "session": a.Session.ID, "scope": a.Config.Environment.Scope}
 	}
 	if query.Kind == "terminals.list" {
-		items := []any{}
-		for index, pane := range a.panes {
-			if pane == nil || pane.Screen == nil {
-				continue
-			}
-			items = append(items, map[string]any{
-				"id":    fmt.Sprintf("terminal:%d:%d:%d", index, pane.Started.UnixNano(), pane.Restarts),
-				"index": index, "generation": pane.Restarts, "visible": pane.Visible,
-				"running": pane.PTY != nil && pane.Err == "", "width": pane.Screen.Width, "height": pane.Screen.Height, "error": pane.Err,
-			})
+		input.data = map[string]any{"items": a.terminalItems()}
+	}
+	if query.Kind == "terminals.text" {
+		shell := a.shells[query.Options.Buffer]
+		if shell == nil {
+			cancel()
+			return a.deliverWorkspaceQuery(workspaceQueryMsg{state: state, data: workspaceQueryResult(query, nil, errors.New("that terminal is no longer open"))})
 		}
-		input.data = map[string]any{"items": items}
+		lines, size := strings.Split(clean(terminalText(shell.Screen)), "\n"), 0
+		first := len(lines)
+		for first > 0 && size+len(lines[first-1]) < 192<<10 {
+			first--
+			size += len(lines[first]) + 4
+		}
+		shell.Read = strings.Join(lines[first:], "\n")
+		input.data = map[string]any{"buffer": query.Options.Buffer, "lines": lines[first:], "truncated": first > 0, "generation": shell.Restarts}
 	}
 	return func() tea.Msg {
 		result, err := input.run(ctx)

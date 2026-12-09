@@ -209,15 +209,23 @@ func (a *App) cacheSurfaceWindow(window plugin.SurfaceWindow, focus bool) {
 	view.surface.window = window
 	if window.Kind == "split" {
 		rect := windowRect{width: a.conversationWidth(), height: a.bodyHeight()}
-		if old.Width != window.Width || old.Kind != window.Kind {
+		placed := old.Kind != window.Kind
+		if window.WidthRatio > 0 && (placed || old.WidthRatio != window.WidthRatio) {
+			a.windowTree.setExtent(id, true, int(window.WidthRatio*float64(rect.width)), rect)
+		} else if window.WidthRatio == 0 && (placed || old.Width != window.Width) {
 			a.windowTree.setExtent(id, true, window.Width, rect)
 		}
-		if old.Height != window.Height || old.Kind != window.Kind {
+		if window.HeightRatio > 0 && (placed || old.HeightRatio != window.HeightRatio) {
+			a.windowTree.setExtent(id, false, int(window.HeightRatio*float64(rect.height)), rect)
+		} else if window.HeightRatio == 0 && (placed || old.HeightRatio != window.HeightRatio || old.Height != window.Height) {
 			a.windowTree.setExtent(id, false, window.Height, rect)
 		}
 	}
 	if focus {
 		a.focusWindow(id)
+	}
+	if old.ID == "" && window.Kind == "float" && a.surfaceBuffers[window.BufferID].Terminal != nil {
+		a.closePages(window.ID)
 	}
 }
 
@@ -227,15 +235,22 @@ func (a *App) removeSurfaceWindow(handle string) {
 	if id == 0 {
 		return
 	}
+	shell := false
+	if view := a.windows[id]; view != nil && view.surface != nil {
+		shell = a.surfaceBuffers[view.surface.window.BufferID].Terminal != nil
+	}
 	delete(a.surfaceWindows, handle)
 	delete(a.windows, id)
 	a.detachSurfaceWindow(id)
 	a.ensureSurfaceFallback()
 	if a.windowID == id {
-		focus := a.focus
+		focus, notice := a.focus, a.notice
 		a.focusWindow(a.windowTree.layout(windowRect{width: 100, height: 100}, 0)[0].id)
 		if focus != "chat" {
 			a.focus = focus
+		}
+		if shell {
+			a.focus, a.notice = "prompt", notice
 		}
 	}
 }
@@ -268,6 +283,7 @@ func (a *App) reconcileSurfaces() {
 	a.surfaceReplay = true
 	defer func() { a.surfaceReplay = paused }()
 	if a.surfaceRuntime != a.plugins {
+		a.castAdrift()
 		for id := range a.surfaceWindows {
 			a.removeSurfaceWindow(id)
 		}

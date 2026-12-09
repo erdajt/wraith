@@ -23,7 +23,11 @@ func (a *App) surfaceFrame(view *surfaceView, width, height int, p palette, focu
 	if height == 1 {
 		return frame
 	}
-	for _, line := range renderSurfaceBuffer(buffer, view.reader, max(0, width-2), max(0, height-2), p, focused) {
+	lines := renderSurfaceBuffer(buffer, view.reader, max(0, width-2), max(0, height-2), p, focused)
+	if shell := a.shells[buffer.ID]; shell != nil && buffer.Terminal != nil {
+		lines = a.shellLines(shell, max(0, width-2), max(0, height-2), focused)
+	}
+	for _, line := range lines {
 		frame = append(frame, base(p, ink(border, "│")+line+ink(border, "│"), width))
 	}
 	frame = append(frame, base(p, ink(border, "╰"+strings.Repeat("─", max(0, width-2))+"╯"), width))

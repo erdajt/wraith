@@ -57,9 +57,10 @@ func TestActionHintColorsReachRenderedViews(t *testing.T) {
 				view = strings.Join(a.menuFrame(), "\n")
 				want["esc rejects"] = p.HintCancel
 			case "terminal":
-				a.panes[0] = &pane{Screen: terminal.NewScreen(118, 20, 0), Reader: newReader("shell output")}
-				view = strings.Join(a.terminalFrame(0, 120, 24), "\n")
-				want["r refresh"] = p.HintRefresh
+				_, shell := shellFixture(a, "scratch", terminal.NewScreen(118, 20, 0))
+				shell.Pending = "printf staged"
+				view = a.View()
+				want["esc dismisses"] = p.HintCancel
 			case "small":
 				a.width = 40
 				view = a.View()
@@ -121,7 +122,7 @@ func TestPickerAndHelpHintsUseActionColors(t *testing.T) {
 				a.popup.Index = len(a.popup.Items) - 1
 				want["normal: q · "+a.Config.Keys["quit"]] = p.HintQuit
 			case "leader":
-				a.Config.Bindings = map[string]string{"x": "quit", "c": "cancel", "r": "terminal-restart 1"}
+				a.Config.Bindings = map[string]string{"x": "quit", "c": "cancel", "r": "retry"}
 				a.openLeader("")
 				want["x"], want["c"], want["r"] = p.HintQuit, p.HintCancel, p.HintRefresh
 				view := strings.Join(a.menuFrame(), "\n")
@@ -161,10 +162,8 @@ func TestNoticeHintsFollowRemappedKeysAndPreserveText(t *testing.T) {
 	for _, tc := range []struct{ text, hint, color string }{
 		{"prompt updated · f7 sends", "f7 sends", p.Accent},
 		{"wait for the current operation or press f8", "press f8", p.HintCancel},
-		{"shell active · f9 returns focus · shift+pgup scrolls", "f9 returns focus", p.Accent},
 		{"provider failed · /retry", "/retry", p.HintRefresh},
 		{"wait or use /cancel", "/cancel", p.HintCancel},
-		{"shell stopped · /terminal-restart 1", "/terminal-restart", p.HintRefresh},
 		{"no matching command · esc returns to normal mode", "esc returns to normal mode", p.Accent},
 	} {
 		t.Run(tc.text, func(t *testing.T) {

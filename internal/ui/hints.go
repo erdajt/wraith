@@ -33,7 +33,7 @@ func hintColor(action string, p palette) string {
 	switch strings.TrimPrefix(words[0], "/") {
 	case "quit", "q", "exit", "close", "closes":
 		return p.HintQuit
-	case "refresh", "reload", "retry", "terminal-restart":
+	case "refresh", "reload", "retry":
 		return p.HintRefresh
 	case "cancel", "cancels", "reject", "rejects", "reset", "resets", "dismisses", "clear", "clears", "remove", "unpin", "normal/cancel":
 		return p.HintCancel
@@ -71,12 +71,11 @@ func (a *App) noticeText(text string, p palette) string {
 		{a.Config.Keys["send"] + " send", "send"},
 		{a.Config.Keys["editor"] + " editor", "edit"},
 		{"press " + a.Config.Keys["cancel"], "cancel"},
-		{a.Config.Keys["terminal_unfocus"] + " returns focus", "focus"},
 		{"shift+pgup scrolls", "scroll"}, {"enter to execute", "run"},
 		{"enter runs the command", "run"}, {"enter inserts the command", "run"},
 		{"enter executes", "run"}, {"esc returns to normal mode", "return"},
 		{"press esc", "return"}, {":w", "send"},
-		{"/retry", "retry"}, {"/terminal-restart", "terminal-restart"},
+		{"/retry", "retry"},
 		{"/cancel", "cancel"}, {"/help", "help"}, {"/resume", "resume"}, {"/think", "think"}, {"/jobs", "jobs"},
 	}
 	replacements := make([]string, 0, len(phrases)*2)

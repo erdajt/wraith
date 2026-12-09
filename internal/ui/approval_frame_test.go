@@ -20,12 +20,10 @@ func TestApprovalClearsWorkspaceAndKeepsAllActionsReachable(t *testing.T) {
 				a.Session.Messages = []session.Message{{Role: "assistant", Content: strings.Repeat("chat-underlay ", 50)}}
 				a.Prompt.Set("draft-underlay")
 
-				for i := range a.panes {
-					a.panes[i] = &pane{Visible: true}
-					w, h := a.paneSize(i)
-					a.panes[i].Screen = terminal.NewScreen(w-2, h-2, 10)
-					a.panes[i].Screen.Feed([]byte("shell-underlay"))
-				}
+				_, shell := shellFixture(a, "scratch", terminal.NewScreen(20, 6, 10))
+				shell.Screen.Feed([]byte("shell-underlay"))
+				a.View()
+				a.focus = "prompt"
 
 				command := strings.Repeat("printf 'a long command argument'\n", 12)
 				a.approve(proposal{Command: command, Reason: strings.Repeat("inspect local output ", 15), Background: true})

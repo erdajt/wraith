@@ -21,21 +21,14 @@ func TestLayoutsStayInsideTerminalAndStripControlPayloads(t *testing.T) {
 			a.Config.Theme = theme
 			a.Update(tea.WindowSizeMsg{Width: size[0], Height: size[1]})
 
-			for _, layout := range []string{"chat", "split", "overlay", "menu"} {
-				a.panes = [2]*pane{}
+			for _, layout := range []string{"chat", "shell", "menu"} {
+				dropShells(a)
 				a.popup = nil
 
 				switch layout {
-				case "split", "overlay":
-					index := 0
-					if layout == "split" {
-						index = 1
-					}
-
-					a.panes[index] = &pane{Visible: true}
-					w, h := a.paneSize(index)
-					a.panes[index].Screen = terminal.NewScreen(w-2, h-2, 10)
-					a.panes[index].Screen.Feed([]byte("$ ready"))
+				case "shell":
+					_, shell := shellFixture(a, "scratch", terminal.NewScreen(20, 6, 10))
+					shell.Screen.Feed([]byte("$ ready"))
 				case "menu":
 					a.popup = &menu{Title: "settings", Items: []item{{Label: "multi\nline"}}}
 				}
@@ -114,12 +107,11 @@ func TestThemedRowsRetainBackgroundAcrossNestedStyles(t *testing.T) {
 
 func TestInheritedPaneKeepsDefaultBackground(t *testing.T) {
 	a := fixture(t)
-	a.panes[0] = &pane{Visible: true}
-	w, h := a.paneSize(0)
-	a.panes[0].Screen = terminal.NewScreen(w-2, h-2, 10)
+	shellFixture(a, "scratch", terminal.NewScreen(20, 6, 10))
 	screen := terminal.NewScreen(a.width, a.height, 0)
 	screen.Feed([]byte(strings.ReplaceAll(a.View(), "\n", "\r\n")))
-	x, y := (a.width-w)/2, (a.height-h)/2
+	place := a.windowPlaces()[len(a.windowPlaces())-1]
+	x, y := place.x, place.y
 	if screen.Cells[y+1][x+1].Style.BG != "" {
 		t.Fatal("inherited shell lost its host background")
 	}

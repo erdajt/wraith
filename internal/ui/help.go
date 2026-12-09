@@ -20,8 +20,6 @@ func (a *App) helpItems() []item {
 		{"v V · y Y · ye · yf,", "visual selection and clipboard yanks", "yank"},
 		{"chat: [ ] · enter", "select a message or open its command", "select"},
 		{a.Config.Keys["thinking_toggle"], "expand or collapse thinking or an activity row", "toggle"},
-		{a.Config.Keys["terminal_overlay"] + " · " + a.Config.Keys["terminal_split"], "scratch shell and side shell", "shell"},
-		{"terminal: esc esc", "normal mode over the shell's text; i returns to live input", "copy"},
 		{a.Config.Keys["output_share"], "share output explicitly when automatic sharing is off", "share"},
 		{a.Config.Keys["job_background"], "let the command the assistant is waiting on carry on in the background", "background"},
 		{a.Config.Keys["agent_next"] + " · " + a.Config.Keys["agent_previous"] + " · chat: gt gT", "step through your conversation and its agents; what you send goes to the one on screen", "agents"},

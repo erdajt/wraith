@@ -96,7 +96,6 @@ func TestTypedNativeCommandsKeepWorkspaceGuards(t *testing.T) {
 	}{
 		{"demo", "clear", "disabled in demo mode", func(a *App) { a.demo = true }},
 		{"approval", "theme", "finish or cancel", func(a *App) { a.proposal, a.popup = &proposal{Command: "printf approved"}, &menu{Kind: "approval"} }},
-		{"terminal", "theme", "return to the conversation", func(a *App) { a.focus = "terminal0" }},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			a := pluginFixture(t, `

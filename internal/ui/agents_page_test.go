@@ -79,7 +79,7 @@ func TestThePageOfAgentsListsOpensAndStopsThem(t *testing.T) {
 	}
 
 	applyPluginEvents(t, a, a.runCommand("agents"))
-	if a.closePages(); len(a.plugins.Surfaces().Index().Windows) != 0 || a.inputReader() != nil {
+	if a.closePages(""); len(a.plugins.Surfaces().Index().Windows) != 0 || a.inputReader() != nil {
 		t.Fatal("a shell that opens does not close the page under it")
 	}
 }

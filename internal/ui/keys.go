@@ -12,6 +12,9 @@ func (a *App) keyDefault(k tea.KeyMsg) tea.Cmd {
 	if a.pluginDialog != nil {
 		return a.pluginDialogKey(k)
 	}
+	if a.popup == nil && a.shellFocused() {
+		return a.terminalKey(k)
+	}
 	if view := a.focusedSurfaceView(); view != nil && !a.commandMode {
 		b := view.reader.Buffer
 		if b.Mode == "normal" && b.Pending == "" && (key == a.Config.Leader || a.Config.Leader == "space" && key == " ") {
@@ -37,10 +40,6 @@ func (a *App) keyDefault(k tea.KeyMsg) tea.Cmd {
 
 	if a.popup != nil {
 		return a.menuKey(k)
-	}
-
-	if strings.HasPrefix(a.focus, "terminal") {
-		return a.terminalKey(k)
 	}
 
 	if a.chatMotionPending == "" && a.Prompt.Pending == "" && !a.commandMode && !a.searchMode && (a.focus == "chat" || a.Prompt.Mode == "normal") && (key == a.Config.Leader || a.Config.Leader == "space" && key == " ") {

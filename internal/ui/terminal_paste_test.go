@@ -30,18 +30,18 @@ func TestSavedZshBlockIsInsertedWithoutAnExtraEnter(t *testing.T) {
 	if err := os.WriteFile(file.Path, []byte(command), 0600); err != nil {
 		t.Fatal(err)
 	}
+	id, p := liveShell(t, a, "scratch")
 	a.finishEdit(editedMsg{Kind: "block", Language: "sh", File: file})
-	p := a.panes[0]
-	if p == nil || p.PasteID == "" || p.Pending != command {
+	if p.PasteID == "" || p.Pending != command {
 		t.Fatalf("save did not queue insertion: %s", a.notice)
 	}
 	deadline := time.After(3 * time.Second)
 	for p.PasteID != "" {
 		select {
 		case event, ok := <-p.PTY.Pastes:
-			a.Update(pasteMsg{Index: 0, PTY: p.PTY, Event: event, Open: ok})
+			a.Update(pasteMsg{ID: id, PTY: p.PTY, Event: event, Open: ok})
 		case event, ok := <-p.PTY.Events:
-			a.Update(terminalMsg{Index: 0, PTY: p.PTY, Event: event, Open: ok})
+			a.Update(terminalMsg{ID: id, PTY: p.PTY, Event: event, Open: ok})
 		case <-deadline:
 			t.Fatalf("saved command was not inserted: %s", a.notice)
 		}
@@ -75,21 +75,20 @@ func TestSavedZshBlockIsInsertedWithoutAnExtraEnter(t *testing.T) {
 
 func TestUncertainInsertionCannotBeRepeatedOrExecuted(t *testing.T) {
 	a := fixture(t)
-	a.openTerminal(0)
-	p := a.panes[0]
+	id, p := liveShell(t, a, "scratch")
 	p.Pending, p.PasteID = "printf retained", "pending"
-	a.Update(pasteTimeoutMsg{Index: 0, PTY: p.PTY, ID: p.PasteID})
+	a.Update(pasteTimeoutMsg{Shell: id, PTY: p.PTY, ID: p.PasteID})
 	for _, key := range []tea.KeyMsg{{Type: tea.KeyEnter}, {Type: tea.KeyEsc}, {Type: tea.KeyRunes, Runes: []rune("r")}} {
 		a.terminalKey(key)
 		if p.Pending != "printf retained" || p.PasteID != "pending" || a.proposal != nil || len(a.jobs.Snapshot()) != 0 {
 			t.Fatal("uncertain insertion was discarded, repeated or executed")
 		}
 	}
-	a.pasted(pasteMsg{Index: 0, PTY: p.PTY, Open: false})
+	a.pasted(pasteMsg{ID: id, PTY: p.PTY, Open: false})
 	if p.PasteID == "" {
 		t.Fatal("lost acknowledgement was treated as cancellation")
 	}
-	a.pasted(pasteMsg{Index: 0, PTY: p.PTY, Open: true, Event: terminal.PasteEvent{ID: "pending", Status: "inserted"}})
+	a.pasted(pasteMsg{ID: id, PTY: p.PTY, Open: true, Event: terminal.PasteEvent{ID: "pending", Status: "inserted"}})
 	if p.Pending != "" || p.PasteID != "" || !strings.Contains(a.notice, "before cancellation") {
 		t.Fatal("late insertion acknowledgement lost")
 	}
@@ -97,39 +96,38 @@ func TestUncertainInsertionCannotBeRepeatedOrExecuted(t *testing.T) {
 
 func TestStalePasteEventsAndRestartPreserveSavedCommands(t *testing.T) {
 	a := fixture(t)
-	a.openTerminal(0)
-	p := a.panes[0]
+	id, p := liveShell(t, a, "scratch")
 	p.Pending, p.Path, p.Language, p.PasteID = "printf retained", "saved.sh", "sh", "old"
-	a.restartExitedTerminal(restartTerminalMsg{Index: 0, PTY: p.PTY})
-	replacement := a.panes[0]
-	a.pasted(pasteMsg{Index: 0, PTY: p.PTY, Open: true, Event: terminal.PasteEvent{ID: "old", Status: "inserted"}})
-	a.Update(pasteTimeoutMsg{Index: 0, PTY: p.PTY, ID: "old"})
+	a.restartShell(id)
+	replacement := a.shells[id]
+	t.Cleanup(replacement.PTY.Close)
+	a.pasted(pasteMsg{ID: id, PTY: p.PTY, Open: true, Event: terminal.PasteEvent{ID: "old", Status: "inserted"}})
+	a.Update(pasteTimeoutMsg{Shell: id, PTY: p.PTY, ID: "old"})
 	if replacement.Pending != "printf retained" || replacement.Path != "saved.sh" || replacement.PasteID != "" {
 		t.Fatal("stale event changed the replacement shell")
 	}
 }
 
-func TestManualRestartRetainsSnippetWhenStartupFails(t *testing.T) {
+func TestRestartRetainsSnippetWhenStartupFails(t *testing.T) {
 	a := fixture(t)
-	a.openTerminal(0)
-	p := a.panes[0]
+	id, p := liveShell(t, a, "scratch")
 	p.Pending, p.Path, p.Language, p.PasteID = "printf retained", "saved.sh", "sh", "uncertain"
 	a.Config.Shell = []string{filepath.Join(t.TempDir(), "missing-shell")}
-	a.runCommand("terminal-restart 1")
-	if a.panes[0] == nil || a.panes[0].Pending != "printf retained" || a.panes[0].Path != "saved.sh" || a.panes[0].PasteID != "" {
-		t.Fatal("failed manual restart discarded the saved snippet")
+	a.restartShell(id)
+	if failed := a.shells[id]; failed.PTY != nil || failed.Err == "" || failed.Pending != "printf retained" || failed.Path != "saved.sh" || failed.PasteID != "" {
+		t.Fatal("failed restart discarded the saved snippet or hid the failure")
 	}
 	a.Config.Shell = []string{"/bin/sh", "-i"}
-	a.runCommand("terminal-restart 1")
-	if a.panes[0].PTY == p.PTY || a.panes[0].Pending != "printf retained" || a.panes[0].Path != "saved.sh" {
-		t.Fatal("manual recovery lost the saved command")
+	a.restartShell(id)
+	t.Cleanup(a.shells[id].PTY.Close)
+	if a.shells[id].PTY == p.PTY || a.shells[id].Err != "" || a.shells[id].Pending != "printf retained" || a.shells[id].Path != "saved.sh" {
+		t.Fatal("recovery lost the saved command")
 	}
 }
 
 func TestSecondSavedSnippetCannotOverwritePendingInsertion(t *testing.T) {
 	a := fixture(t)
-	a.openTerminal(0)
-	p := a.panes[0]
+	_, p := liveShell(t, a, "scratch")
 	p.Pending, p.Path, p.Language = "printf first", "first.sh", "sh"
 	file, err := editor.Prepare(a.Paths.Cache, ".sh", "printf original")
 	if err != nil {
@@ -160,8 +158,7 @@ func TestOccupiedIntegratedShellRetriesThroughTheEditor(t *testing.T) {
 	t.Setenv("ZDOTDIR", t.TempDir())
 	a := fixture(t)
 	a.Config.Shell = []string{shell}
-	a.openTerminal(0)
-	p := a.panes[0]
+	_, p := liveShell(t, a, "scratch")
 	deadline := time.After(3 * time.Second)
 	ready := false
 	for !ready {

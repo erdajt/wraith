@@ -4,7 +4,6 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"slices"
 	"strings"
 
@@ -62,17 +61,7 @@ func (a *App) observeWorkspaceServices() {
 		}
 	}
 	state.jobIDs = ids
-	terminals := []any{}
-	for index, pane := range a.panes {
-		if pane == nil || pane.Screen == nil {
-			continue
-		}
-		terminals = append(terminals, map[string]any{
-			"id":      fmt.Sprintf("terminal:%d:%d:%d", index, pane.Started.UnixNano(), pane.Restarts),
-			"visible": pane.Visible, "running": pane.PTY != nil && pane.Err == "",
-			"width": pane.Screen.Width, "height": pane.Screen.Height,
-		})
-	}
+	terminals := a.terminalItems()
 	inventory, err := a.Variables.Inventory()
 	variables := []any{}
 	if err == nil {

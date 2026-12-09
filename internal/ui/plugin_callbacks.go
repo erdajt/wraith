@@ -238,7 +238,7 @@ func (a *App) applyPluginResult(m pluginResultMsg) (command tea.Cmd) {
 		owned := a.pluginOwns(m)
 		if background && !owned {
 			switch effect.Name {
-			case "notify", "event.emit", "event.dispatch", "schedule.callback", "resource.activate", "resource.release", "surface.apply", "dialog.open", "workspace.query", "workspace.cancel", "keymap.replay":
+			case "notify", "event.emit", "event.dispatch", "schedule.callback", "resource.activate", "resource.release", "surface.apply", "dialog.open", "workspace.query", "workspace.cancel", "keymap.replay", "terminal.restart", "terminal.send":
 			default:
 				a.notice = "lua input effect discarded after workspace changed"
 				continue
@@ -328,6 +328,17 @@ func (a *App) applyPluginResult(m pluginResultMsg) (command tea.Cmd) {
 			cmd, actionName, ok = a.replayPluginKey(effect)
 			if !ok {
 				return nil
+			}
+		case "terminal.restart":
+			cmd = a.restartShell(effect.Argument)
+		case "terminal.share":
+			cmd = a.shareTerminal(effect.Argument)
+		case "terminal.send":
+			text, _ := effect.Data.(string)
+			if shell := a.shells[effect.Argument]; shell == nil || shell.PTY == nil || shell.Err != "" || shell.Pending != "" || shell.PasteID != "" {
+				a.notice = "that terminal takes no input now"
+			} else if err := shell.PTY.Write([]byte(text)); err != nil {
+				a.notice = err.Error()
 			}
 		case "event.emit":
 			cmd = a.callPluginData("", effect.Argument, "", effect.Data, effect.Match)

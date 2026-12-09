@@ -47,7 +47,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	}
 	a.reconcileSurfaces()
 	a.syncNativeSurfaces()
-	cmds := []tea.Cmd{cmd, dialogCommand, a.reconcilePluginDialog()}
+	cmds := []tea.Cmd{cmd, dialogCommand, a.reconcilePluginDialog(), a.settleShells()}
 	cmds = append(cmds, a.flushWorkspaceEvents())
 	if session != a.Session.ID {
 		cmds = append(cmds, a.callPlugin("", "session_changed", ""))

@@ -9,21 +9,21 @@ import (
 )
 
 type pasteMsg struct {
-	Index int
+	ID    string
 	PTY   *terminal.PTY
 	Event terminal.PasteEvent
 	Open  bool
 }
 
 type pasteTimeoutMsg struct {
-	Index int
+	Shell string
 	PTY   *terminal.PTY
 	ID    string
 }
 
 // insertSaved queues one saved snippet while retaining manual recovery until acknowledgement.
-func (a *App) insertSaved(index int) tea.Cmd {
-	p := a.panes[index]
+func (a *App) insertSaved(shell string) tea.Cmd {
+	p := a.shells[shell]
 	if p == nil || p.Pending == "" || p.PasteID != "" {
 		return nil
 	}
@@ -35,12 +35,12 @@ func (a *App) insertSaved(index int) tea.Cmd {
 	p.PasteID, p.PasteCancelled = id, false
 	a.notice = "waiting for an empty shell prompt · esc cancels insertion"
 	pty := p.PTY
-	return tea.Tick(3*time.Second, func(time.Time) tea.Msg { return pasteTimeoutMsg{Index: index, PTY: pty, ID: id} })
+	return tea.Tick(3*time.Second, func(time.Time) tea.Msg { return pasteTimeoutMsg{Shell: shell, PTY: pty, ID: id} })
 }
 
 // pasted applies acknowledgements only to the matching pane and saved payload.
 func (a *App) pasted(m pasteMsg) tea.Cmd {
-	p := a.panes[m.Index]
+	p := a.shells[m.ID]
 	if p == nil || p.PTY != m.PTY {
 		return nil
 	}
@@ -50,10 +50,10 @@ func (a *App) pasted(m pasteMsg) tea.Cmd {
 			p.PTY.CancelPaste(p.PasteID)
 			a.notice = "shell insertion outcome is unknown · restart the shell before reinserting; saved command retained"
 		}
-		return a.readTerminal(m.Index)
+		return a.readTerminal(m.ID)
 	}
 	if m.Event.ID != p.PasteID {
-		return a.readTerminal(m.Index)
+		return a.readTerminal(m.ID)
 	}
 	p.PasteID = ""
 	switch m.Event.Status {
@@ -70,5 +70,5 @@ func (a *App) pasted(m pasteMsg) tea.Cmd {
 	default:
 		a.notice = fmt.Sprintf("shell insertion failed (%s) · saved command retained", m.Event.Status)
 	}
-	return a.readTerminal(m.Index)
+	return a.readTerminal(m.ID)
 }

@@ -122,7 +122,7 @@ func (a *App) runNativeCommand(name, arg string) tea.Cmd {
 		return a.modeCommand(strings.TrimSpace(arg))
 	case "model", "think", "settings", "set", "theme", "context", "compact", "cancel", "thinking":
 		return a.modelCommand(name, arg)
-	case "clear", "resume", "archives", "restore", "export", "retry", "terminal-restart", "quit", "q":
+	case "clear", "resume", "archives", "restore", "export", "retry", "quit", "q":
 		return a.sessionCommand(name, arg)
 	case "help", "h", "?", "instructions", "remember", "pin", "unpin", "pins", "blocks", "edit", "edit-response":
 		return a.memoryCommand(name, arg)

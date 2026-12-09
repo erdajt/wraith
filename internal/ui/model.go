@@ -39,15 +39,14 @@ type menu struct {
 	Index                int
 }
 type pane struct {
-	SharedText              string
-	Reader                  *reader
-	Escapes                 int
-	EscapedAt               time.Time
-	Started                 time.Time
+	Owner, Name             string
+	Spec                    plugin.SurfaceTerminal
+	SharedText, Read        string
+	Started, Adrift         time.Time
 	Restarts                int
+	Exited                  bool
 	PTY                     *terminal.PTY
 	Screen                  *terminal.Screen
-	Visible                 bool
 	Pending, Path, Language string
 	PasteID                 string
 	PasteCancelled          bool
@@ -93,7 +92,7 @@ type progressMsg struct {
 	phase string
 }
 type terminalMsg struct {
-	Index int
+	ID    string
 	PTY   *terminal.PTY
 	Event terminal.Event
 	Open  bool
@@ -187,7 +186,10 @@ type App struct {
 	completionQuery                string
 	completionIndex                int
 	commandMode, searchMode        bool
-	panes                          [2]*pane
+	shells                         map[string]*pane
+	adrift                         []*pane
+	lastShell                      string
+	snippet                        *pane
 	events                         chan tea.Msg
 	reading                        bool
 	done                           chan struct{}
@@ -350,8 +352,13 @@ func (a *App) Close() {
 
 		a.workers.Wait()
 
-		for _, p := range a.panes {
-			if p != nil && p.PTY != nil {
+		for _, p := range a.shells {
+			if p.PTY != nil {
+				p.PTY.Close()
+			}
+		}
+		for _, p := range a.adrift {
+			if p.PTY != nil {
 				p.PTY.Close()
 			}
 		}

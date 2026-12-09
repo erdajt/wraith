@@ -13,14 +13,13 @@ func TestStagedEditReplacesOnlyItsOriginalPendingCommand(t *testing.T) {
 	for _, name := range []string{"saved", "cancelled", "empty", "changed", "inserted", "unacknowledged", "restarted"} {
 		t.Run(name, func(t *testing.T) {
 			a := fixture(t)
-			a.openTerminal(1)
-			p := a.panes[1]
+			id, p := liveShell(t, a, "side")
 			path, command, err := editor.Stage(filepath.Join(a.Paths.Data, "snippets"), "sh", "printf original")
 			if err != nil {
 				t.Fatal(err)
 			}
 			p.Path, p.Pending, p.Language = path, command, "sh"
-			origin := &stagedEdit{PTY: p.PTY, Path: path, Pending: command}
+			origin := &stagedEdit{PTY: p.PTY, Shell: id, Path: path, Pending: command}
 			f, err := editor.Prepare(a.Paths.Cache, ".sh", command)
 			if err != nil {
 				t.Fatal(err)
@@ -43,13 +42,14 @@ func TestStagedEditReplacesOnlyItsOriginalPendingCommand(t *testing.T) {
 			case "unacknowledged":
 				p.PasteID = "in-flight"
 			case "restarted":
-				a.restartExitedTerminal(restartTerminalMsg{Index: 1, PTY: p.PTY})
-				p = a.panes[1]
+				a.restartShell(id)
+				p = a.shells[id]
+				t.Cleanup(p.PTY.Close)
 			}
 			pending := p.Pending
-			a.finishEdit(editedMsg{Kind: "staged", Language: "sh", File: f, Index: 1, Staged: origin})
+			a.finishEdit(editedMsg{Kind: "staged", Language: "sh", File: f, Staged: origin})
 			if name == "saved" {
-				if p.Pending != "printf edited" || a.panes[0] != nil {
+				if p.Pending != "printf edited" || len(a.shells) != 1 {
 					t.Fatalf("edit staged in wrong place: %q %s", p.Pending, a.notice)
 				}
 				data, err := os.ReadFile(p.Path)
@@ -70,14 +70,13 @@ func TestStagedEditReplacesOnlyItsOriginalPendingCommand(t *testing.T) {
 
 func TestStagedEditWaitsForPasteAcknowledgement(t *testing.T) {
 	a := fixture(t)
-	a.openTerminal(0)
-	p := a.panes[0]
+	id, p := liveShell(t, a, "scratch")
 	path, _, err := editor.Stage(a.Paths.Cache, "sh", "printf original")
 	if err != nil {
 		t.Fatal(err)
 	}
 	p.Path, p.Pending, p.Language, p.PasteID = path, "printf original", "sh", "in-flight"
-	if cmd := a.editStaged(0); cmd != nil || a.editing || !strings.Contains(a.notice, "acknowledgement") {
+	if cmd := a.editStaged(id); cmd != nil || a.editing || !strings.Contains(a.notice, "acknowledgement") {
 		t.Fatalf("unacknowledged insertion entered editor: %s", a.notice)
 	}
 	if p.PasteID != "in-flight" {

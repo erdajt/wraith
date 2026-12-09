@@ -15,6 +15,19 @@
       "license": "LICENSE"
     },
     {
+      "name": "rift",
+      "source": "https://github.com/erdajt/rift.wraith.git",
+      "commit": "3f09eced2cd42a85b6f63cdd03b9104f2ccc065a",
+      "object_format": "sha1",
+      "artifact": "seeds/rift-d50c0ac54c0b260b5c03906d5e2c6698f979c5056f1a5be75a92270da0754530.bundle",
+      "sha256": "d50c0ac54c0b260b5c03906d5e2c6698f979c5056f1a5be75a92270da0754530",
+      "size": 26654,
+      "module": "rift",
+      "api_min": 2,
+      "api_max": 2,
+      "license": "LICENSE"
+    },
+    {
       "name": "shroud",
       "source": "https://github.com/erdajt/shroud.wraith.git",
       "commit": "df49bd4014e98905d747375ee322a420bf25fd3a",

@@ -6,11 +6,12 @@ import (
 
 	"github.com/erdajt/wraith/internal/keymap"
 	"github.com/erdajt/wraith/internal/session"
+	"github.com/erdajt/wraith/internal/terminal"
 )
 
 func TestNativeCompoundYanksAcrossInputSurfaces(t *testing.T) {
 	const text = "one two three four five six seven eight"
-	for _, surface := range []string{"prompt", "chat", "output", "terminal.copy"} {
+	for _, surface := range []string{"prompt", "chat", "output"} {
 		t.Run(surface, func(t *testing.T) {
 			a := fixture(t)
 			a.Config.Clipboard = nil
@@ -33,9 +34,6 @@ func TestNativeCompoundYanksAcrossInputSurfaces(t *testing.T) {
 				}
 			case "output":
 				a.popup = &menu{Kind: "output", Reader: r}
-			case "terminal.copy":
-				a.focus = "terminal0"
-				a.panes[0] = &pane{Reader: r}
 			}
 			a.feedInput("2y3w")
 			if got := string(a.Prompt.Register); got != "one two three four five six " {
@@ -80,19 +78,15 @@ func TestNativeMappingsRetainCountsOperatorsAndLiteralTargets(t *testing.T) {
 }
 
 func TestNativeInputCannotExecuteOrEscapeReadOnlyBuffers(t *testing.T) {
-	for _, surface := range []string{"output", "terminal.copy", "terminal", "approval", "chat"} {
+	for _, surface := range []string{"output", "terminal", "approval", "chat"} {
 		t.Run(surface, func(t *testing.T) {
 			a := fixture(t)
 			r := newReader("read only evidence")
 			switch surface {
 			case "output":
 				a.popup = &menu{Kind: "output", Reader: r}
-			case "terminal.copy", "terminal":
-				a.focus = "terminal0"
-				a.panes[0] = &pane{}
-				if surface == "terminal.copy" {
-					a.panes[0].Reader = r
-				}
+			case "terminal":
+				shellFixture(a, "scratch", terminal.NewScreen(20, 6, 0))
 			case "approval":
 				a.popup = &menu{Kind: "approval"}
 			case "chat":

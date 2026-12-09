@@ -17,14 +17,8 @@ func (a *App) inputReader() *reader {
 	if a.popup != nil {
 		return a.popup.Reader
 	}
-	if strings.HasPrefix(a.focus, "terminal") {
-		index := 0
-		if a.focus == "terminal1" {
-			index = 1
-		}
-		if p := a.panes[index]; p != nil {
-			return p.Reader
-		}
+	if _, shell := a.shell(); shell != nil {
+		return nil
 	}
 	if view := a.focusedSurfaceView(); view != nil {
 		return view.reader
@@ -129,7 +123,7 @@ func (a *App) inputAvailable() bool {
 	if a.editing || a.deciding() || a.commandMode {
 		return false
 	}
-	if a.popup != nil || strings.HasPrefix(a.focus, "terminal") {
+	if _, shell := a.shell(); a.popup != nil || shell != nil {
 		return a.inputReader() != nil
 	}
 	return a.focus == "chat" || a.focus == "prompt"

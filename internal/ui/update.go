@@ -59,7 +59,6 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		a.width = m.Width
 		a.height = m.Height
-		a.resizePanes()
 		// a terminal that was cleared or resized is handed its pictures again.
 		a.picturesSent = nil
 	case tick:
@@ -117,30 +116,31 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return a, cmd
 		}
 		return a, a.key(m)
-	case restartTerminalMsg:
-		return a, a.restartExitedTerminal(m)
 	case pasteMsg:
+		if m.ID = a.holder(m.ID, m.PTY); m.ID == "" {
+			return a, a.drifted(m.PTY, nil, &m)
+		}
 		return a, a.pasted(m)
 	case pasteTimeoutMsg:
-		p := a.panes[m.Index]
+		p := a.shells[m.Shell]
 		if p != nil && p.PTY == m.PTY && p.PasteID == m.ID {
 			p.PTY.CancelPaste(p.PasteID)
 			p.PasteCancelled = true
-			a.notice = "shell did not acknowledge insertion · command retained; ctrl+c interrupts, /terminal-restart resets"
+			a.notice = "shell did not acknowledge insertion · command retained; ctrl+c interrupts, restarting the shell resets it"
 		}
 		return a, nil
 	case terminalMsg:
-		p := a.panes[m.Index]
-		if p == nil || p.PTY != m.PTY {
-			break
+		if m.ID = a.holder(m.ID, m.PTY); m.ID == "" {
+			return a, a.drifted(m.PTY, &m, nil)
 		}
+		p := a.shells[m.ID]
 		if !m.Open || m.Event.Err != nil {
 			return a, a.terminalExited(m)
 		}
 		if reply := p.Screen.Feed(m.Event.Data); len(reply) > 0 {
 			_ = p.PTY.Write(reply)
 		}
-		return a, a.readTerminal(m.Index)
+		return a, a.readTerminal(m.ID)
 
 	case streamMsg:
 		return a, a.within(m.owner, func() tea.Cmd { return a.receive(m) })

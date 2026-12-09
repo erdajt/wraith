@@ -53,7 +53,7 @@ end)`)
 			a.Prompt.Set("draft")
 			switch surface {
 			case "terminal":
-				a.focus = "terminal0"
+				storeShell(t, a, "scratch")
 			case "command":
 				a.commandMode, a.command = true, "saved"
 			case "approval":

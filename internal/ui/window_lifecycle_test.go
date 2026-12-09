@@ -14,7 +14,6 @@ func TestWindowMouseCoordinatesAndSideShellBounds(t *testing.T) {
 	a.Session.Messages = []session.Message{{Role: "assistant", Content: strings.Repeat("row\n", 40)}}
 	a.windowAction("v")
 	a.windowAction("s")
-	a.panes[1] = &pane{Visible: true}
 	places := a.windowPlaces()
 	for _, place := range places {
 		if place.x+place.width > a.mainWidth() || place.y+place.height > 3+a.bodyHeight() {

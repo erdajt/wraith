@@ -17,6 +17,12 @@ func (a *App) windowPlaces() []windowPlace {
 	slices.Sort(floating)
 	for _, id := range floating {
 		window := a.windows[id].surface.window
+		if window.WidthRatio > 0 {
+			window.Width = int(window.WidthRatio * float64(a.conversationWidth()))
+		}
+		if window.HeightRatio > 0 {
+			window.Height = int(window.HeightRatio * float64(a.bodyHeight()))
+		}
 		x, y := min(max(0, window.Column), max(0, a.conversationWidth()-3)), min(max(0, window.Row), max(0, a.bodyHeight()-3))
 		if window.Position == "center" {
 			// a centered float keeps to the middle of the body whatever the terminal's size becomes.
@@ -67,7 +73,10 @@ func (a *App) focusWindow(id uint64) {
 	a.searchMode, a.commandMode = false, false
 	a.windowID, a.conversationView = id, view
 	a.focus = "chat"
-	a.notice = fmt.Sprintf("conversation window %d · %d open", id, len(a.windows))
+	a.notice = ""
+	if view.surface == nil || a.surfaceBuffers[view.surface.window.BufferID].Terminal == nil {
+		a.notice = fmt.Sprintf("conversation window %d · %d open", id, len(a.windows))
+	}
 }
 
 // windowAction applies a split, focus, close or proportion change to conversation windows.

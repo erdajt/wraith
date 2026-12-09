@@ -171,7 +171,7 @@ func (a *App) ownOnly(name string) bool {
 		return true
 	}
 	switch name {
-	case "help", "keymaps", "jobs", "history", "background", "pending", "blocks", "thinking", "theme", "context", "pins", "resume", "cancel", "mode", "export", "edit", "terminal-restart":
+	case "help", "keymaps", "jobs", "history", "background", "pending", "blocks", "thinking", "theme", "context", "pins", "resume", "cancel", "mode", "export", "edit":
 		return true
 	}
 	a.notice = "/" + name + " belongs to your own conversation · /resume or gT returns to it"
@@ -231,10 +231,10 @@ func (a *App) stopNamed(name string) {
 	a.notice = "stopping " + a.named(c)
 }
 
-// closePages closes the floating pages extensions opened, so a shell that opens is on top and has the keys.
-func (a *App) closePages() {
+// closePages closes the floating pages extensions opened but one, so a shell that opens is on top and has the keys.
+func (a *App) closePages(keep string) {
 	for handle, id := range a.surfaceWindows {
-		if view := a.windows[id]; view != nil && view.surface != nil && view.surface.window.Kind == "float" {
+		if view := a.windows[id]; handle != keep && view != nil && view.surface != nil && view.surface.window.Kind == "float" {
 			if err := a.closeSurfaceWindow(handle); err != nil {
 				a.notice = err.Error()
 			}
@@ -242,22 +242,28 @@ func (a *App) closePages() {
 	}
 }
 
+// modeName is the editing mode as the top row names it.
+func (a *App) modeName() string {
+	if a.focus != "chat" {
+		return a.Prompt.Status()
+	}
+	if _, shell := a.shell(); shell != nil {
+		return "TERMINAL"
+	}
+	if view := a.focusedSurfaceView(); view != nil {
+		return view.reader.Buffer.Status()
+	}
+	if a.visualMode != "" {
+		return strings.ToUpper(a.visualMode)
+	}
+	return "NORMAL " + a.chatCount
+}
+
 // statusSnapshot is what an extension that draws a status line or a page of agents reads: where the user is,
 // what the model is and has used, and what every agent of the user's conversation is doing.
 func (a *App) statusSnapshot() map[string]any {
 	root := a.root()
-	mode := a.Prompt.Status()
-	if a.focus == "chat" {
-		mode = "NORMAL " + a.chatCount
-		if a.visualMode != "" {
-			mode = strings.ToUpper(a.visualMode)
-		}
-		if view := a.focusedSurfaceView(); view != nil {
-			mode = view.reader.Buffer.Status()
-		}
-	} else if strings.HasPrefix(a.focus, "terminal") {
-		mode = "TERMINAL"
-	}
+	mode := a.modeName()
 	execution := a.Config.Execution.Mode
 	if a.dangerous {
 		execution = "dangerous"

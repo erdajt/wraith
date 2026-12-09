@@ -6,6 +6,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/erdajt/wraith/internal/keymap"
 	"github.com/erdajt/wraith/internal/session"
+	"github.com/erdajt/wraith/internal/terminal"
 )
 
 func TestMappingsConsumeChordsAndPreserveVimCounts(t *testing.T) {
@@ -76,11 +77,12 @@ func TestPendingMappingCannotCrossFocusOrInterceptTerminalInput(t *testing.T) {
 	if a.Prompt.String() != "draft" || len(a.keyPending) != 0 {
 		t.Fatal("pending chord entered another buffer")
 	}
-	a.focus = "terminal0"
+	shellFixture(a, "scratch", terminal.NewScreen(20, 6, 0))
 	a.key(tea.KeyMsg{Type: tea.KeyCtrlW})
 	if len(a.keyPending) != 0 {
 		t.Fatal("chat mapping delayed raw terminal input")
 	}
+	dropShells(a)
 	a.focus = "chat"
 	a.key(tea.KeyMsg{Type: tea.KeyCtrlW})
 	a.key(tea.KeyMsg{Type: tea.KeyEsc})

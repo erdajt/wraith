@@ -110,7 +110,6 @@ func (a *App) change(key, value string) tea.Cmd {
 		return tea.DisableMouse
 	}
 
-	a.resizePanes()
 	a.notice = "saved " + key + " = " + value
 
 	if strings.HasPrefix(key, "providers") {

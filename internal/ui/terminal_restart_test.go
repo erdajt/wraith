@@ -1,52 +1,36 @@
 package ui
 
 import (
-	"io"
 	"testing"
 	"time"
-
-	"github.com/erdajt/wraith/internal/terminal"
 )
 
-func TestExitedShellRestartsAndKeepsFocus(t *testing.T) {
+// TestAShellThatEndedIsRestartedInItsBuffer leaves an ended shell saying so until an extension restarts it in place.
+func TestAShellThatEndedIsRestartedInItsBuffer(t *testing.T) {
 	a := fixture(t)
 	a.Config.Shell = []string{"/bin/sh", "-i"}
-	a.openTerminal(1)
-	old := a.panes[1].PTY
-
+	id, p := liveShell(t, a, "side")
+	old := p.PTY
+	p.Pending, p.Path = "printf kept", "/tmp/kept.sh"
 	if err := old.Write([]byte("exit\n")); err != nil {
 		t.Fatal(err)
 	}
-
 	deadline := time.After(3 * time.Second)
-	for {
+	for !p.Exited {
 		select {
 		case event, ok := <-old.Events:
-			_, cmd := a.Update(terminalMsg{Index: 1, PTY: old, Event: event, Open: ok})
-			if !ok || event.Err != nil {
-				if cmd == nil {
-					t.Fatal("exit did not schedule a restart")
-				}
-
-				a.Update(cmd())
-
-				if a.panes[1].PTY == old || !a.panes[1].Visible || a.focus != "terminal1" {
-					t.Fatal("shell replacement lost pane state")
-				}
-
-				return
-			}
+			a.Update(terminalMsg{ID: id, PTY: old, Event: event, Open: ok})
 		case <-deadline:
 			t.Fatal("shell did not exit")
 		}
 	}
-}
-
-func TestRapidShellFailuresStopRestarting(t *testing.T) {
-	a := fixture(t)
-	a.panes[0] = &pane{Started: time.Now(), Restarts: 3}
-
-	if a.terminalExited(terminalMsg{Index: 0, Event: terminal.Event{Err: io.EOF}}) != nil {
-		t.Fatal("restart loop was not stopped")
+	if items := a.terminalItems(); len(items) != 1 || items[0].(map[string]any)["running"] != false || items[0].(map[string]any)["exited"] != true {
+		t.Fatalf("an extension is not told the shell ended: %+v", items)
+	}
+	a.restartShell(id)
+	next := a.shells[id]
+	t.Cleanup(next.PTY.Close)
+	if next.PTY == nil || next.PTY == old || next.Err != "" || next.Restarts != 1 || next.Pending != "printf kept" || !a.shellFocused() {
+		t.Fatalf("the restarted shell lost its place or its staged command: %+v %q", next, a.notice)
 	}
 }

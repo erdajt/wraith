@@ -12,8 +12,8 @@ import (
 )
 
 type stagedEdit struct {
-	PTY           *terminal.PTY
-	Path, Pending string
+	PTY                  *terminal.PTY
+	Shell, Path, Pending string
 }
 
 type editedMsg struct {
@@ -38,16 +38,16 @@ func (a *App) edit(kind, language, text string, index int) tea.Cmd {
 
 	var staged *stagedEdit
 	if kind == "staged" {
-		if index < 0 || index >= len(a.panes) || a.panes[index] == nil {
+		p := a.shells[a.lastShell]
+		if p == nil {
 			a.notice = "staged shell no longer exists"
 			return nil
 		}
-		p := a.panes[index]
 		if p.Pending == "" || p.PasteID != "" {
 			a.notice = "wait for insertion acknowledgement before editing the staged command"
 			return nil
 		}
-		staged = &stagedEdit{PTY: p.PTY, Path: p.Path, Pending: p.Pending}
+		staged = &stagedEdit{PTY: p.PTY, Shell: a.lastShell, Path: p.Path, Pending: p.Pending}
 	}
 
 	ext := ".md"
@@ -255,8 +255,7 @@ func (a *App) applyEdit(m editedMsg) tea.Cmd {
 		a.Client = a.providerClient(c)
 		a.Session.Model = c.Model
 		a.Session.Provider = c.Provider
-		a.resizePanes()
-		a.persist("settings saved · shell changes apply to new panes")
+		a.persist("settings saved · shell changes apply to new shells")
 		return a.probe()
 	case "pin":
 		if m.Index < 0 || m.Index >= len(a.Session.Pins) || len(text) > 64<<10 {
@@ -330,14 +329,12 @@ func (a *App) applyEdit(m editedMsg) tea.Cmd {
 		applied = true
 		return a.runApproved()
 	case "block", "staged":
-		index := 0
 		if m.Kind == "staged" {
-			index = m.Index
-			if m.Staged == nil || index < 0 || index >= len(a.panes) {
+			if m.Staged == nil {
 				a.notice = "staged edit has no shell target"
 				return nil
 			}
-			p := a.panes[index]
+			p := a.shells[m.Staged.Shell]
 			if p == nil || p.PTY != m.Staged.PTY || p.Path != m.Staged.Path || p.Pending != m.Staged.Pending || p.PasteID != "" {
 				a.notice = "staged command changed while the editor was open"
 				return nil
@@ -370,40 +367,81 @@ func (a *App) applyEdit(m editedMsg) tea.Cmd {
 		}
 
 		applied = true
-		cmd := a.openTerminal(index)
-		if a.panes[index] == nil {
-			a.notice = "saved snippet at " + path + "; shell could not start"
-			return cmd
+		snippet := pane{Path: path, Language: m.Language, Pending: command}
+		if m.Kind == "staged" {
+			return a.stage(m.Staged.Shell, snippet, true)
 		}
-		p := a.panes[index]
-		if m.Kind != "staged" && (p.Pending != "" || p.PasteID != "") {
-			a.notice = "previous command is still staged · new snippet saved at " + path
-			return cmd
-		}
-		p.Path = path
-		p.Language = m.Language
-		if command == "" {
-			a.notice = "saved " + path + " · no interpreter mapped for " + m.Language
-		} else {
-			p.Pending = command
-			return tea.Batch(cmd, a.insertSaved(index))
-		}
-		return cmd
+		return a.stageSnippet(snippet)
 	}
 	return nil
 }
 
+// stageSnippet hands an edited snippet to the shell the user works in, and asks an extension for one when none is shown.
+func (a *App) stageSnippet(snippet pane) tea.Cmd {
+	id, shell := a.shell()
+	if shell == nil {
+		id = a.lastShell
+		if a.shells[id] == nil {
+			id = ""
+			for other := range a.shells {
+				if id == "" || other < id {
+					id = other
+				}
+			}
+		}
+	}
+	if len(a.pluginManifest.Listeners["terminal_wanted"]) == 0 && (id == "" || !a.shellShown(id)) {
+		a.notice = "saved snippet at " + snippet.Path + " · no extension offers a shell to stage it in"
+		return nil
+	}
+	var wanted tea.Cmd
+	if id == "" || !a.shellShown(id) {
+		var err error
+		if wanted, err = a.queuePluginData("", "terminal_wanted", "", map[string]any{"buffer": id, "reason": "stage"}, nil); err != nil {
+			a.notice = "saved snippet at " + snippet.Path + " · " + err.Error()
+			return nil
+		}
+	}
+	if id == "" {
+		a.snippet = &snippet
+		a.notice = "saved snippet at " + snippet.Path + " · it is staged once a shell opens"
+		return wanted
+	}
+	return tea.Batch(wanted, a.stage(id, snippet, false))
+}
+
+// stage places a saved snippet before a shell's prompt, unless an earlier one still waits there.
+func (a *App) stage(id string, snippet pane, replace bool) tea.Cmd {
+	p := a.shells[id]
+	if p == nil || p.PTY == nil {
+		a.notice = "saved snippet at " + snippet.Path + "; shell could not start"
+		return nil
+	}
+	if !replace && (p.Pending != "" || p.PasteID != "") {
+		a.notice = "previous command is still staged · new snippet saved at " + snippet.Path
+		return nil
+	}
+	p.Path, p.Language = snippet.Path, snippet.Language
+	if snippet.Pending == "" {
+		a.notice = "saved " + snippet.Path + " · no interpreter mapped for " + snippet.Language
+		return nil
+	}
+	p.Pending = snippet.Pending
+	return a.insertSaved(id)
+}
+
 // editStaged reopens a staged snippet using its saved language and contents.
-func (a *App) editStaged(index int) tea.Cmd {
-	p := a.panes[index]
+func (a *App) editStaged(id string) tea.Cmd {
+	p := a.shells[id]
 	if p == nil || p.Path == "" {
 		return nil
 	}
+	a.lastShell = id
 
 	b, err := fsutil.ReadLimit(p.Path, 4<<20)
 	if err != nil {
 		a.notice = err.Error()
 		return nil
 	}
-	return a.edit("staged", p.Language, string(b), index)
+	return a.edit("staged", p.Language, string(b), -1)
 }

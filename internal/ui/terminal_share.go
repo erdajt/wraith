@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -9,34 +10,35 @@ import (
 )
 
 // terminalEvidence formats a bounded, redacted terminal snapshot as untrusted model evidence.
-func (a *App) terminalEvidence(index int, text string) session.Message {
-	return session.Message{Role: "notice", Content: fmt.Sprintf("terminal pane %d snapshot (untrusted evidence; command boundaries and exit status are unknown):\n%s", index+1, a.outputExcerpt(a.Variables.Redact(clean(text))))}
+func (a *App) terminalEvidence(name, text string) session.Message {
+	return session.Message{Role: "notice", Content: fmt.Sprintf("terminal %q snapshot (untrusted evidence; command boundaries and exit status are unknown):\n%s", name, a.outputExcerpt(a.Variables.Redact(clean(text))))}
 }
 
-// shareTerminal persists selected terminal text as evidence and schedules model continuation.
-func (a *App) shareTerminal(index int) tea.Cmd {
+// shareTerminal persists the text an extension last read of a shell as evidence and schedules model continuation.
+func (a *App) shareTerminal(id string) tea.Cmd {
 	if a.busy {
-		return a.later("share terminal", "sharing the terminal text", true, func() tea.Cmd { return a.shareTerminal(index) })
+		return a.later("share terminal", "sharing the terminal text", true, func() tea.Cmd { return a.shareTerminal(id) })
 	}
-
+	p := a.shells[id]
+	if p == nil {
+		a.notice = "that terminal is no longer open"
+		return nil
+	}
 	if err := a.refreshVariables(); err != nil {
 		a.notice = err.Error()
 		return nil
 	}
-
-	p := a.panes[index]
-	text := p.Reader.Buffer.String()
-	start, end := p.Reader.Buffer.Selection()
-	if start >= 0 {
-		text = string(p.Reader.Buffer.Text[start:min(end, len(p.Reader.Buffer.Text))])
+	text := p.Read
+	if text == "" {
+		text = terminalText(p.Screen)
 	}
 	if strings.TrimSpace(text) == "" {
-		a.notice = "no terminal output selected"
+		a.notice = "the terminal has no output to share"
 		return nil
 	}
 
 	candidate := a.Session.Clone()
-	candidate.Messages = append(candidate.Messages, a.terminalEvidence(index, text))
+	candidate.Messages = append(candidate.Messages, a.terminalEvidence(p.Name, text))
 	if err := a.Store.Save(candidate); err != nil {
 		a.notice = err.Error()
 		return nil
@@ -51,17 +53,20 @@ func (a *App) shareTerminal(index int) tea.Cmd {
 // syncTerminalEvidence persists changed terminal snapshots before marking them as shared.
 func (a *App) syncTerminalEvidence() error {
 	candidate := a.Session.Clone()
-	changed := map[int]string{}
-	for i, p := range a.panes {
-		if p == nil || p.Screen == nil {
-			continue
-		}
+	changed := map[string]string{}
+	ids := make([]string, 0, len(a.shells))
+	for id := range a.shells {
+		ids = append(ids, id)
+	}
+	slices.Sort(ids)
+	for _, id := range ids {
+		p := a.shells[id]
 		text := terminalText(p.Screen)
 		if strings.TrimSpace(text) == "" || text == p.SharedText {
 			continue
 		}
-		changed[i] = text
-		candidate.Messages = append(candidate.Messages, a.terminalEvidence(i, text))
+		changed[id] = text
+		candidate.Messages = append(candidate.Messages, a.terminalEvidence(p.Name, text))
 	}
 	if len(changed) == 0 {
 		return nil
@@ -70,8 +75,8 @@ func (a *App) syncTerminalEvidence() error {
 		return err
 	}
 	a.Session = candidate
-	for i, text := range changed {
-		a.panes[i].SharedText = text
+	for id, text := range changed {
+		a.shells[id].SharedText = text
 	}
 	return nil
 }

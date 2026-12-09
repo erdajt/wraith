@@ -238,7 +238,7 @@ func (a *App) startChatSubmission(submission *chatSubmission) tea.Cmd {
 	}
 	// a call the user did not just submit never snapshots a shell pane they are typing in,
 	// and the panes belong to the conversation on screen.
-	if a.Config.Execution.AutoShare && a.onScreen() && (submission != nil || !strings.HasPrefix(a.focus, "terminal")) {
+	if a.Config.Execution.AutoShare && a.onScreen() && (submission != nil || !a.shellFocused()) {
 		if err := a.syncTerminalEvidence(); err != nil {
 			a.notice = err.Error()
 			return nil

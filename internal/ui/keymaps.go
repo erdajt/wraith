@@ -25,18 +25,11 @@ func (a *App) inputMode() string {
 		}
 		return "picker"
 	}
-	if strings.HasPrefix(a.focus, "terminal") {
-		index := 0
-		if a.focus == "terminal1" {
-			index = 1
-		}
-		if p := a.panes[index]; p != nil && p.Reader != nil {
-			return "terminal.copy." + editorMode(p.Reader.Buffer.Mode, p.Reader.Buffer.Pending)
-		}
-		return "terminal"
-	}
 	if a.commandMode {
 		return "command"
+	}
+	if a.shellFocused() {
+		return "terminal"
 	}
 	if a.searchMode {
 		return "chat.search"
@@ -102,13 +95,11 @@ func (a *App) key(k tea.KeyMsg) tea.Cmd {
 	} else {
 		a.lastEscape = time.Now()
 	}
-	// the key means this only while the turn on screen waits on a command, so it keeps its other uses the rest of the time.
-	if key == a.Config.Keys["job_background"] && a.popup == nil && a.pluginDialog == nil && !strings.HasPrefix(a.focus, "terminal") && a.waitedHere() {
+	if key == a.Config.Keys["job_background"] && a.popup == nil && a.pluginDialog == nil && !a.shellFocused() && a.waitedHere() {
 		a.keyPending = nil
 		return a.backgroundWaited()
 	}
-	// the next and the previous conversation are one key away from anywhere but a dialog and a shell.
-	if step := a.turnKey(key); step != 0 && a.popup == nil && a.pluginDialog == nil && a.lent == nil && !strings.HasPrefix(a.focus, "terminal") {
+	if step := a.turnKey(key); step != 0 && a.popup == nil && a.pluginDialog == nil && a.lent == nil && !a.shellFocused() {
 		a.keyPending = nil
 		return a.turnTo(step)
 	}
@@ -132,7 +123,8 @@ func (a *App) mapKey(k tea.KeyMsg, defaults, expired bool) tea.Cmd {
 		a.keyPending = nil
 		a.notice = "key sequence cancelled after focus changed"
 	}
-	if len(a.keyPending) > 0 && key == "esc" {
+	live := a.popup == nil && a.shellFocused()
+	if len(a.keyPending) > 0 && key == "esc" && !live {
 		a.keyPending = nil
 		a.notice = "key sequence cancelled"
 		return nil
@@ -150,6 +142,9 @@ func (a *App) mapKey(k tea.KeyMsg, defaults, expired bool) tea.Cmd {
 		a.keyPending, a.keyPendingScope, a.keyPendingDefault = keys, scope, defaults
 		a.keySerial++
 		serial := a.keySerial
+		if live {
+			return tea.Batch(a.terminalKey(k), tea.Tick(time.Duration(a.Config.KeyTimeout)*time.Millisecond, func(time.Time) tea.Msg { return keymapTimeoutMsg(serial) }))
+		}
 		var hints []string
 		for _, hint := range match.Hints {
 			hints = append(hints, hint.Keys+" "+hint.Description)
@@ -168,6 +163,9 @@ func (a *App) mapKey(k tea.KeyMsg, defaults, expired bool) tea.Cmd {
 			return a.feedInput(match.Input)
 		}
 		return a.runAction(match.Action, "")
+	}
+	if live && len(keys) > 1 {
+		return a.mapKey(k, false, false)
 	}
 	if defaults {
 		return a.dispatchKeys(queuedKeysMsg{Keys: keys, Owner: a.keyOwner(), Raw: true})
@@ -192,6 +190,9 @@ func (a *App) keymapTimeout(serial uint64) tea.Cmd {
 	a.keyPending = nil
 	if a.keyScope() != scope {
 		a.notice = "key sequence cancelled after focus changed"
+		return nil
+	}
+	if a.popup == nil && a.shellFocused() {
 		return nil
 	}
 	names := make([]string, len(keys))
@@ -269,13 +270,13 @@ func (a *App) cancelInput() tea.Cmd {
 	if a.pluginDialog != nil {
 		return a.finishPluginDialog(map[string]any{"cancelled": true, "reason": "cancelled"})
 	}
+	if a.popup == nil && a.shellFocused() {
+		return a.terminalKey(tea.KeyMsg{Type: tea.KeyCtrlC})
+	}
 	if view := a.focusedSurfaceView(); view != nil {
 		view.reader.Buffer.Key("esc", "")
 		a.commandMode = false
 		return nil
-	}
-	if a.popup == nil && strings.HasPrefix(a.focus, "terminal") {
-		return a.terminalKey(tea.KeyMsg{Type: tea.KeyCtrlC})
 	}
 	a.interrupt()
 	a.restoreQueued()

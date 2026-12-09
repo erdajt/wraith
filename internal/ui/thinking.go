@@ -47,13 +47,6 @@ func (a *App) mouse(m tea.MouseMsg) tea.Cmd {
 	if !a.Config.Appearance.Mouse || a.popup != nil || a.lent != nil || a.pluginDialog != nil || m.X < 0 || m.X >= a.mainWidth() || m.Y < 3 || m.Y >= 3+a.bodyHeight() {
 		return nil
 	}
-	if p := a.panes[0]; p != nil && p.Visible {
-		w, h := a.paneSize(0)
-		x, y := (a.width-w)/2, (a.height-h)/2
-		if m.X >= x && m.X < x+w && m.Y >= y && m.Y < y+h {
-			return nil
-		}
-	}
 
 	if m.Action != tea.MouseActionPress || m.Button != tea.MouseButtonLeft {
 		return nil

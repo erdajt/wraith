@@ -3,7 +3,6 @@ package ui
 import (
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"time"
 
@@ -125,18 +124,6 @@ func (a *App) sessionCommand(name, arg string) tea.Cmd {
 		// asking again is the user's word to go on, with a turn's full allowance.
 		a.agentStopped, a.agentSteps, a.agentReads = false, 0, 0
 		return a.continueEvidence()
-	case "terminal-restart":
-		n, err := strconv.Atoi(arg)
-		if err != nil || n < 1 || n > 2 {
-			a.notice = "usage: /terminal-restart 1 or 2"
-			return nil
-		}
-		if p := a.panes[n-1]; p != nil && p.PTY != nil {
-			p.Restarts = 0
-			return a.restartExitedTerminal(restartTerminalMsg{Index: n - 1, PTY: p.PTY})
-		}
-		a.panes[n-1] = nil
-		return a.toggleTerminal(n - 1)
 	case "quit", "q":
 		return a.quit()
 	}
