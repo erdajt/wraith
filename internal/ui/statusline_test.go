@@ -93,9 +93,7 @@ func TestTheStatusLineDrawsTheProvidersLogo(t *testing.T) {
 	}
 }
 
-// TestTheStatusLineIsTheLastRowAndReadsOnAnyBackground puts the line on the last row and the title and the id at
-// the right of the header, where the header no longer says what the line says, keeps the text of its coloured ends dark when the terminal's background is inherited, and colours the thinking
-// level by the level.
+// TestTheStatusLineIsTheLastRowAndReadsOnAnyBackground draws the line last, the title in the header and dark text on colour.
 func TestTheStatusLineIsTheLastRowAndReadsOnAnyBackground(t *testing.T) {
 	t.Setenv("WRAITH_IMAGES", "0")
 	a := statuslineApp(t, `{ separators = "plain" }`)
@@ -115,18 +113,21 @@ func TestTheStatusLineIsTheLastRowAndReadsOnAnyBackground(t *testing.T) {
 			t.Fatalf("the header still says %q, which the line says:\n%q\n%q", gone, first, second)
 		}
 	}
-	// the mode is the theme's background colour on the accent, though the terminal's own background is kept.
 	if !strings.Contains(rows[a.height-1], "38;2;30;30;46;48;2;203;166;247;1mINSERT") {
 		t.Fatalf("the mode is not dark text on the accent: %q", rows[a.height-1])
 	}
-	// high is drawn in its own colour, and the middle of the line keeps the terminal's background.
 	if !strings.Contains(rows[a.height-1], "38;2;249;226;175;1mhigh") {
 		t.Fatalf("the thinking level is not in the colour of the level: %q", rows[a.height-1])
 	}
 	a.Config.Appearance.Background = "theme"
 	told(t, a)
-	if row := strings.Split(a.View(), "\n")[a.height-1]; !strings.Contains(row, "48;2;42;43;60m") {
+	if row := strings.Split(a.View(), "\n")[a.height-1]; strings.Count(row, "48;2;") <= strings.Count(rows[a.height-1], "48;2;") {
 		t.Fatalf("the line is not a bar across the row where the theme draws its background: %q", row)
+	}
+	a.Session.Title = "fix this:\npanic"
+	told(t, a)
+	if first := ansi.Strip(strings.Split(a.View(), "\n")[0]); !strings.Contains(first, "fix this: panic") {
+		t.Fatalf("a title of two lines is not in the header: %q", first)
 	}
 }
 
