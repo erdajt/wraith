@@ -55,7 +55,7 @@ func (c *Client) Models(ctx context.Context) ([]ollama.Model, error) {
 		return c.Client.Models(ctx)
 	}
 
-	if c.Profile.Kind == "codex-cli" && (len(c.Profile.Models) == 0 || len(c.Profile.Models) == 1 && c.Profile.Models[0] == "default") {
+	if c.Profile.Kind == "codex-cli" && c.Profile.Listed() {
 		catalog, err := codexCatalog(ctx, c.Profile)
 		if err != nil {
 			return nil, err
@@ -63,15 +63,22 @@ func (c *Client) Models(ctx context.Context) ([]ollama.Model, error) {
 
 		models := make([]ollama.Model, 0, len(catalog))
 		for _, model := range catalog {
-			models = append(models, ollama.Model{Name: model.Name})
+			entry := ollama.Model{Name: model.Name, Context: model.Context}
+			entry.Thinking.Values, entry.Thinking.Default = thinkingLevels(model.Efforts), model.Default
+			models = append(models, entry)
 		}
 		return models, nil
 	}
 
 	if strings.HasSuffix(c.Profile.Kind, "-cli") {
+		if c.Profile.Kind == "claude-cli" && c.Profile.Listed() {
+			if catalog, err := claudeCatalog(ctx, c.Profile); err == nil {
+				return claudeEntries(catalog), nil
+			}
+		}
 		var models []ollama.Model
 		for _, name := range c.Profile.Catalog() {
-			models = append(models, ollama.Model{Name: name})
+			models = append(models, ollama.Model{Name: name, Thinking: ollama.Thinking{Values: thinkingLevels(c.Profile.Efforts())}})
 		}
 		return models, nil
 	}
@@ -98,16 +105,7 @@ func (c *Client) Show(ctx context.Context, model string) (ollama.Info, error) {
 	}
 
 	info := ollama.Info{Capabilities: []string{"completion"}}
-	for _, value := range c.Profile.Efforts() {
-		switch value {
-		case "on":
-			info.Thinking.Values = append(info.Thinking.Values, true)
-		case "off":
-			info.Thinking.Values = append(info.Thinking.Values, false)
-		default:
-			info.Thinking.Values = append(info.Thinking.Values, value)
-		}
-	}
+	info.Thinking.Values = thinkingLevels(c.Profile.Efforts())
 
 	if strings.HasSuffix(c.Profile.Kind, "-cli") {
 		if len(c.Profile.Command) == 0 {
@@ -119,10 +117,26 @@ func (c *Client) Show(ctx context.Context, model string) (ollama.Info, error) {
 			catalog, _ := codexCatalog(ctx, c.Profile)
 			info = codexInfo(catalog, model, info)
 		}
+		if err == nil && c.Profile.Kind == "claude-cli" && len(c.Profile.Thinking) == 0 {
+			catalog, _ := claudeCatalog(ctx, c.Profile)
+			for _, entry := range catalog {
+				if entry.Name == model {
+					info.Thinking.Values = thinkingLevels(entry.Efforts)
+				}
+			}
+		}
 		return info, err
 	}
 
-	_, err := c.Models(ctx)
+	models, err := c.Models(ctx)
+	for _, entry := range models {
+		if entry.Name != model {
+			continue
+		}
+		if info.ContextWindow = entry.Context; len(info.Thinking.Values) == 0 {
+			info.Thinking = entry.Thinking
+		}
+	}
 	return info, err
 }
 

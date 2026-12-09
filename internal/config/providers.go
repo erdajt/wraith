@@ -28,15 +28,20 @@ type Provider struct {
 	Extra          map[string]any    `json:"extra" yaml:"extra"`
 }
 
-// Catalog returns the models a cli profile offers without discovery.
-// a claude profile that lists only its default gains the aliases the claude cli resolves itself,
-// which also reaches saved configurations that persisted the old one-entry list.
+// Listed reports whether a profile leaves its models to the provider: it names none, or only the default
+// an older build saved.
+func (p Provider) Listed() bool {
+	return len(p.Models) == 0 || len(p.Models) == 1 && p.Models[0] == "default"
+}
+
+// Catalog returns the models a cli profile offers when the cli itself cannot be asked.
+// a claude profile that names none gets the aliases the claude cli resolves itself.
 func (p Provider) Catalog() []string {
-	if len(p.Models) > 1 || len(p.Models) == 1 && p.Models[0] != "default" {
+	if !p.Listed() {
 		return p.Models
 	}
 	if p.Kind == "claude-cli" {
-		return []string{"default", "fable", "opus", "sonnet"}
+		return []string{"default", "fable", "opus", "sonnet", "haiku"}
 	}
 	return []string{"default"}
 }

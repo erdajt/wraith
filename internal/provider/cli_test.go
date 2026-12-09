@@ -23,7 +23,7 @@ func TestCLIAdaptersReadNativeEventsWithoutDuplicateText(t *testing.T) {
 {"type":"turn.completed","usage":{"input_tokens":10,"output_tokens":2}}`},
 		{"claude-cli", `{"type":"stream_event","event":{"delta":{"thinking":"check"}}}
 {"type":"stream_event","event":{"delta":{"text":"answer"}}}
-{"type":"result","result":"answer","usage":{"input_tokens":10,"output_tokens":2}}`},
+{"type":"result","result":"answer","usage":{"input_tokens":10,"output_tokens":2},"modelUsage":{"claude-opus-5-5":{"contextWindow":1000000}}}`},
 	} {
 		t.Run(tt.kind, func(t *testing.T) {
 			script := filepath.Join(t.TempDir(), "cli")
@@ -34,6 +34,9 @@ func TestCLIAdaptersReadNativeEventsWithoutDuplicateText(t *testing.T) {
 			result, err := CLI(context.Background(), config.Provider{Kind: tt.kind, Command: []string{script}}, ollama.Request{Model: "default", Messages: []session.Message{{Role: "user", Content: "literal $(not executed)"}}}, nil)
 			if err != nil || !result.Done || result.Message.Content != "answer" || result.Message.Thinking != "check" || result.PromptCount != 10 {
 				t.Fatalf("result %+v %v", result, err)
+			}
+			if tt.kind == "claude-cli" && result.Window != 1000000 {
+				t.Fatalf("the context the cli reported for its model is lost: %d", result.Window)
 			}
 		})
 	}

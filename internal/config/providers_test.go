@@ -59,7 +59,7 @@ func TestProviderThinkingValuesAndDefaultModel(t *testing.T) {
 
 func TestClaudeProfileOffersCliAliasesAndEfforts(t *testing.T) {
 	saved := Provider{Kind: "claude-cli", Command: []string{"claude"}, Models: []string{"default"}, Model: "default"}
-	if got := saved.Catalog(); !slices.Equal(got, []string{"default", "fable", "opus", "sonnet"}) {
+	if got := saved.Catalog(); !slices.Equal(got, []string{"default", "fable", "opus", "sonnet", "haiku"}) {
 		t.Fatalf("saved one-entry catalog: %v", got)
 	}
 	if got := saved.Efforts(); !slices.Equal(got, []string{"low", "medium", "high", "xhigh", "max"}) {

@@ -66,6 +66,9 @@ func cliEvent(kind string, data []byte, result *ollama.Response, emit func(ollam
 			Input  int `json:"input_tokens"`
 			Output int `json:"output_tokens"`
 		} `json:"usage"`
+		Models map[string]struct {
+			Window int `json:"contextWindow"`
+		} `json:"modelUsage"`
 	}
 	if err := json.Unmarshal(data, &event); err != nil {
 		return err
@@ -113,6 +116,9 @@ func cliEvent(kind string, data []byte, result *ollama.Response, emit func(ollam
 			result.Reason = "stop"
 			result.PromptCount = event.Usage.Input
 			result.EvalCount = event.Usage.Output
+			for _, used := range event.Models {
+				result.Window = max(result.Window, used.Window)
+			}
 		}
 	}
 

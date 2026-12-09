@@ -40,9 +40,10 @@ func (a *API) Anthropic(ctx context.Context, req ollama.Request, emit func(ollam
 	if req.Think == false {
 		body["thinking"] = map[string]string{"type": "disabled"}
 	} else if req.Think != nil {
-		if a.Config.ThinkingMode == "adaptive" {
-			body["thinking"] = map[string]string{"type": "adaptive"}
-			if effort, ok := req.Think.(string); ok {
+		effort, named := req.Think.(string)
+		if a.Config.ThinkingMode == "adaptive" || a.Config.ThinkingMode == "" && named {
+			body["thinking"] = map[string]string{"type": "adaptive", "display": "summarized"}
+			if named {
 				body["output_config"] = map[string]string{"effort": effort}
 			}
 		} else {

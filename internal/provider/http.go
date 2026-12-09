@@ -78,16 +78,18 @@ func (a *API) Models(ctx context.Context) ([]ollama.Model, error) {
 		return models, nil
 	}
 
-	response, err := a.request(ctx, http.MethodGet, "/models", nil)
+	path := "/models"
+	if a.Config.Kind == "anthropic" {
+		path += "?limit=1000"
+	}
+	response, err := a.request(ctx, http.MethodGet, path, nil)
 	if err != nil {
 		return nil, err
 	}
 	defer response.Body.Close()
 
 	var result struct {
-		Data []struct {
-			ID string `json:"id"`
-		} `json:"data"`
+		Data []listedModel `json:"data"`
 	}
 	if err := json.NewDecoder(io.LimitReader(response.Body, 4<<20)).Decode(&result); err != nil {
 		return nil, err
@@ -96,11 +98,48 @@ func (a *API) Models(ctx context.Context) ([]ollama.Model, error) {
 	var models []ollama.Model
 	for _, entry := range result.Data {
 		if entry.ID != "" {
-			models = append(models, ollama.Model{Name: entry.ID})
+			models = append(models, entry.model(a.Config))
 		}
 	}
 	if len(models) == 0 {
 		return nil, errors.New("provider returned no models; configure providers.<name>.models or select a model id directly")
 	}
 	return models, nil
+}
+
+// listedModel is one entry of a provider's model list, with the fields the services in use name a capacity by.
+type listedModel struct {
+	ID           string `json:"id"`
+	Name         string `json:"display_name"`
+	Input        int    `json:"max_input_tokens"`
+	Window       int    `json:"context_window"`
+	Length       int    `json:"context_length"`
+	Longest      int    `json:"max_model_len"`
+	Limit        int    `json:"inputTokenLimit"`
+	Capabilities struct {
+		Effort map[string]json.RawMessage `json:"effort"`
+	} `json:"capabilities"`
+}
+
+// model keeps the capacity the list reports and the effort levels an anthropic entry says it takes.
+func (m listedModel) model(profile config.Provider) ollama.Model {
+	entry := ollama.Model{Name: m.ID, Label: m.Name}
+	for _, capacity := range []int{m.Input, m.Window, m.Length, m.Longest, m.Limit} {
+		if entry.Context == 0 && capacity > 0 {
+			entry.Context = capacity
+		}
+	}
+	entry.Thinking.Values = thinkingLevels(profile.Thinking)
+	if len(profile.Thinking) > 0 || profile.Kind != "anthropic" {
+		return entry
+	}
+	for _, level := range []string{"low", "medium", "high", "xhigh", "max"} {
+		var leaf struct {
+			Supported bool `json:"supported"`
+		}
+		if json.Unmarshal(m.Capabilities.Effort[level], &leaf) == nil && leaf.Supported {
+			entry.Thinking.Values = append(entry.Thinking.Values, level)
+		}
+	}
+	return entry
 }
