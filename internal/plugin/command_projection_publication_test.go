@@ -50,12 +50,12 @@ end)
 				want, text = staged, "changed"
 			}
 			current := r.Manifest()
-			if got, ok := current.LookupCommand("probe"); !ok || got != want {
+			if got, ok := current.LookupCommand("probe"); !ok || !reflect.DeepEqual(got, want) {
 				t.Fatal("publication decision selected the wrong catalog identity")
 			}
 			index := slices.IndexFunc(current.CommandCatalog, func(entry CommandEntry) bool { return entry.Binding.Name == "probe" })
 			current.CommandCatalog[index].Binding.Callback = "mutated"
-			if got, _ := r.Manifest().LookupCommand("probe"); got != want {
+			if got, _ := r.Manifest().LookupCommand("probe"); !reflect.DeepEqual(got, want) {
 				t.Fatal("returned manifest shares catalog storage with runtime")
 			}
 

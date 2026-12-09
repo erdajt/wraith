@@ -68,7 +68,7 @@ end)
 			if err != nil || bang || force.Binding.Kind != "native" || force.Binding.Name != "q!" {
 				t.Fatal("restored native literal lost precedence over the bang-enabled q alias")
 			}
-		} else if entry != claimant {
+		} else if !reflect.DeepEqual(entry, claimant) {
 			t.Fatal("rejected unload retired the claimant's accepted alias")
 		}
 		pending, err = r.SubmitCommand(CommandCall{Binding: entry.Binding, TypedName: "Probe", Origin: "action", SourceOrigin: "action"}, nil, current.Config, "")

@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"reflect"
 	"testing"
 
 	"github.com/erdajt/wraith/internal/plugin"
@@ -34,7 +35,7 @@ end)
 				t.Fatalf("replacement failed to stage: %+v", message.Result)
 			}
 			staged, _ := message.Result.Manifest.LookupCommand("probe")
-			if current, _, err := a.resolvePluginCommand("probe"); err != nil || current != original || a.pluginCommands("probe")[0].Description != "original" || a.actions["command.probe"].description != "original" {
+			if current, _, err := a.resolvePluginCommand("probe"); err != nil || !reflect.DeepEqual(current, original) || a.pluginCommands("probe")[0].Description != "original" || a.actions["command.probe"].description != "original" {
 				t.Fatal("staged replacement escaped into consumer views")
 			}
 			if !accepted {
@@ -47,7 +48,7 @@ end)
 			}
 			current, _, err := a.resolvePluginCommand("probe")
 			choices := a.pluginCommands("probe")
-			if err != nil || current != want || len(choices) != 1 || choices[0].Description != text || choices[0].NeedsArgument != accepted || a.actions["command.probe"].description != text {
+			if err != nil || !reflect.DeepEqual(current, want) || len(choices) != 1 || choices[0].Description != text || choices[0].NeedsArgument != accepted || a.actions["command.probe"].description != text {
 				t.Fatalf("consumer views diverged after publication: %+v, %+v, %s", current, choices, a.notice)
 			}
 			if _, bang, err := a.resolvePluginCommand("probe!"); accepted && err == nil || !accepted && (err != nil || !bang) {

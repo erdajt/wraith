@@ -28,7 +28,12 @@ type Command struct {
 	// OptionalArgument marks a command that is complete without its argument, so a part of its name runs it.
 	OptionalArgument bool
 	Bang             bool
+	// Choices are the words the command offers for the start of its argument.
+	Choices []CommandChoice
 }
+
+// CommandChoice is one word a command offers for its argument and what the word does.
+type CommandChoice struct{ Text, Detail string }
 
 var ErrQueueFull = errors.New("plugin callback queue is full")
 

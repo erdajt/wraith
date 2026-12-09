@@ -200,3 +200,65 @@ end, "open the workshop", { arguments = "optional" })
 		a.Prompt.Set("")
 	}
 }
+
+// TestACommandOffersWordsForItsArgument shows the words a command declares once its name is typed, narrows them by
+// what follows, writes one with tab, runs one with enter, and leaves an argument of the user's own alone.
+func TestACommandOffersWordsForItsArgument(t *testing.T) {
+	a := pluginFixture(t, `
+wraith.commands.create("workshop", function(ctx)
+	wraith.notify("workshop with [" .. ctx.argument .. "]")
+end, "open the workshop", { arguments = "optional", complete = { { "sync", "fetch what is pinned" }, "sweep", "clean" } })
+assert(not pcall(wraith.commands.create, "broken", function() end, "", { complete = { "two words" } }))
+`)
+	for _, colon := range []bool{true, false} {
+		begin := func(text string) {
+			a.notice, a.completionIndex = "", 0
+			if colon {
+				a.commandMode, a.command, a.completionQuery = true, text, text
+				return
+			}
+			a.Prompt.Set("/" + text)
+		}
+		draft := func() string {
+			if colon {
+				return a.command
+			}
+			return strings.TrimPrefix(a.Prompt.String(), "/")
+		}
+		begin("workshop s")
+		choices, _, visible := a.completions()
+		if !visible || len(choices) != 2 || choices[0] != (commandSpec{"workshop sync", "fetch what is pinned", false}) || choices[1].Name != "workshop sweep" {
+			t.Fatalf("the words that begin with what is typed are not offered (colon %v): %+v", colon, choices)
+		}
+		if strip := strings.Join(a.completionFrame(), "\n"); !strings.Contains(strip, "workshop sync") || !strings.Contains(strip, "fetch what is pinned") {
+			t.Fatalf("the strip does not show the words (colon %v): %q", colon, strip)
+		}
+		a.key(tea.KeyMsg{Type: tea.KeyDown})
+		if cmd := a.key(tea.KeyMsg{Type: tea.KeyTab}); cmd != nil || draft() != "workshop sweep" {
+			t.Fatalf("tab did not write the chosen word (colon %v): %q", colon, draft())
+		}
+		begin("workshop sy")
+		applyPluginEvents(t, a, a.key(tea.KeyMsg{Type: tea.KeyEnter}))
+		if a.notice != "workshop with [sync]" {
+			t.Fatalf("enter did not run the word (colon %v): %q", colon, a.notice)
+		}
+		begin("workshop ")
+		if choices, _, _ = a.completions(); len(choices) != 3 {
+			t.Fatalf("a bare argument does not offer every word (colon %v): %+v", colon, choices)
+		}
+		applyPluginEvents(t, a, a.key(tea.KeyMsg{Type: tea.KeyEnter}))
+		if a.notice != "workshop with []" {
+			t.Fatalf("a bare argument did not run as it is (colon %v): %q", colon, a.notice)
+		}
+		begin("workshop my own")
+		if _, _, visible = a.completions(); visible {
+			t.Fatalf("words are offered past the first of the argument (colon %v)", colon)
+		}
+		applyPluginEvents(t, a, a.key(tea.KeyMsg{Type: tea.KeyEnter}))
+		if a.notice != "workshop with [my own]" {
+			t.Fatalf("the user's own argument did not run as typed (colon %v): %q", colon, a.notice)
+		}
+		a.commandMode, a.command = false, ""
+		a.Prompt.Set("")
+	}
+}

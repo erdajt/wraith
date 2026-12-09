@@ -54,6 +54,18 @@ func (a *App) completionKey(k tea.KeyMsg) (tea.Cmd, bool) {
 				return nil, true
 			}
 			choice := choices[index]
+			if _, argument, spaced := strings.Cut(text, " "); spaced {
+				// a word the command offers for its argument: tab writes it, enter runs it. a bare argument runs
+				// as it is unless a word was chosen.
+				if k.String() == "tab" {
+					draft(choice.Name)
+					return nil, true
+				}
+				if argument != "" || index > 0 {
+					text = choice.Name
+				}
+				return a.submitCommand(prefix+text, input), true
+			}
 			children := false
 			for _, command := range a.pluginManifest.CommandCatalog {
 				children = children || strings.HasPrefix(command.Binding.LookupName, choice.Name+".")

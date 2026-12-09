@@ -72,7 +72,7 @@ assert(not pcall(wraith.action, complete_id))
 	if e.manifest.Commands[0].Complete != command.Complete || e.commandLayers["probe"][0].command.Complete != command.Complete {
 		t.Fatal("metadata copies changed live completion identity")
 	}
-	if entry, ok := e.manifest.LookupCommand(originalEntry.Binding.LookupName); !ok || entry != originalEntry {
+	if entry, ok := e.manifest.LookupCommand(originalEntry.Binding.LookupName); !ok || !reflect.DeepEqual(entry, originalEntry) {
 		t.Fatal("catalog copy changed the original projected identity")
 	}
 	for _, entry := range e.manifest.CommandCatalog {

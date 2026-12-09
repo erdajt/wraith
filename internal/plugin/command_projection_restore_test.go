@@ -51,7 +51,7 @@ delete_original = %t
 				if err := e.L.DoString(`wraith.plugins.load("cover")`); err != nil {
 					t.Fatal(err)
 				}
-				if got, ok := e.manifest.LookupCommand("Scan"); !ok || got != claimant {
+				if got, ok := e.manifest.LookupCommand("Scan"); !ok || !reflect.DeepEqual(got, claimant) {
 					t.Fatal("covering one canonical definition displaced another owner's alias")
 				}
 
@@ -62,7 +62,7 @@ delete_original = %t
 				if first == "claimant" && (ok || e.actions["command.Scan"]) {
 					t.Fatal("hidden alias became eligible before its covering owner left")
 				}
-				if first == "cover" && (!ok || got != claimant) {
+				if first == "cover" && (!ok || !reflect.DeepEqual(got, claimant)) {
 					t.Fatal("restoration displaced a newer eligible claim")
 				}
 				last := "claimant"
@@ -72,7 +72,7 @@ delete_original = %t
 				if err := e.unloadPlugin(last); err != nil {
 					t.Fatal(err)
 				}
-				if got, ok := e.manifest.LookupCommand("Scan"); !ok || got != original || !e.actions["command.Scan"] {
+				if got, ok := e.manifest.LookupCommand("Scan"); !ok || !reflect.DeepEqual(got, original) || !e.actions["command.Scan"] {
 					t.Fatal("last owner removal did not restore the original alias identity")
 				}
 			})

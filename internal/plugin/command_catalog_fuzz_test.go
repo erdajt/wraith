@@ -32,7 +32,7 @@ func FuzzCommandCatalogResolution(f *testing.F) {
 		exact, exists := manifest.LookupCommand(token)
 		resolved, optional, err := manifest.ResolveCommand(token)
 		if exists {
-			if err != nil || optional || resolved != exact {
+			if err != nil || optional || !reflect.DeepEqual(resolved, exact) {
 				t.Fatal("exact token lost precedence")
 			}
 		} else if err == nil {
@@ -40,10 +40,10 @@ func FuzzCommandCatalogResolution(f *testing.F) {
 				t.Fatal("unresolved token escaped one optional suffix")
 			}
 			admitted, ok := manifest.LookupCommand(resolved.Binding.LookupName)
-			if !ok || admitted != resolved {
+			if !ok || !reflect.DeepEqual(admitted, resolved) {
 				t.Fatal("optional suffix invented a destination")
 			}
-		} else if optional || resolved != (CommandEntry{}) {
+		} else if optional || !reflect.DeepEqual(resolved, (CommandEntry{})) {
 			t.Fatal("rejected token retained a destination")
 		}
 		if !reflect.DeepEqual(entries, before) {

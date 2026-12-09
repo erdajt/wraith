@@ -14,6 +14,7 @@ type CommandEntry struct {
 	NeedsArgument bool
 	Optional      bool
 	Bang          bool
+	Choices       []CommandChoice
 }
 
 // NativeCommandCatalog builds sorted native entries from the host's action names.

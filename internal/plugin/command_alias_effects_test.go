@@ -153,7 +153,7 @@ end)
 			if result.Err == nil || !strings.Contains(result.Err.Error(), "command destination changed") || result.Manifest != nil || len(result.Effects) != 0 {
 				t.Fatalf("retired alias destination escaped publication: %+v", result)
 			}
-			if restored, ok := e.manifest.LookupCommand("Probe"); !ok || restored != original {
+			if restored, ok := e.manifest.LookupCommand("Probe"); !ok || !reflect.DeepEqual(restored, original) {
 				t.Fatal("rejected command batch lost the original alias destination")
 			}
 		})

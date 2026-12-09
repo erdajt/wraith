@@ -76,7 +76,7 @@ func TestCommandCatalogResolvesExactTokensBeforeBang(t *testing.T) {
 		t.Run(test.token, func(t *testing.T) {
 			entry, bang, err := manifest.ResolveCommand(test.token)
 			if test.denied {
-				if err == nil || entry != (CommandEntry{}) || bang {
+				if err == nil || !reflect.DeepEqual(entry, (CommandEntry{})) || bang {
 					t.Fatalf("unresolved token produced a destination: %+v bang=%t error=%v", entry, bang, err)
 				}
 				return
@@ -85,7 +85,7 @@ func TestCommandCatalogResolvesExactTokensBeforeBang(t *testing.T) {
 				t.Fatalf("unexpected command resolution: %+v bang=%t error=%v", entry, bang, err)
 			}
 			exact, exists := manifest.LookupCommand(test.token)
-			if exists != !test.bang || exists && exact != entry {
+			if exists != !test.bang || exists && !reflect.DeepEqual(exact, entry) {
 				t.Fatal("exact lookup parsed an optional suffix or selected a different definition")
 			}
 		})

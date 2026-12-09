@@ -36,6 +36,7 @@ func (e *engine) rebuildCommandCatalog() {
 		entry := CommandEntry{
 			Binding: command.Binding(), Complete: command.Complete, Description: command.Description,
 			NeedsArgument: command.NeedsArgument, Optional: command.OptionalArgument, Bang: command.Bang,
+			Choices: command.Choices,
 		}
 		entries[command.Name] = entry
 		for _, alias := range command.Aliases {

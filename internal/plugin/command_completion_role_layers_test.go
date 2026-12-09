@@ -1,6 +1,7 @@
 package plugin
 
 import (
+	"reflect"
 	"slices"
 	"testing"
 )
@@ -119,14 +120,14 @@ end)
 	}
 	// a failed load may still propose a registry; whatever it proposes must keep the accepted pair.
 	if result.Manifest != nil {
-		if entry, _ := result.Manifest.LookupCommand("probe"); entry != original {
+		if entry, _ := result.Manifest.LookupCommand("probe"); !reflect.DeepEqual(entry, original) {
 			t.Fatalf("failed setup proposed its pair: %+v", entry)
 		}
 		publishDeferredResult(t, e, r, true, nil)
 	}
 	e.pruneCallbacks()
 
-	if entry, ok := e.manifest.LookupCommand("probe"); !ok || entry != original || len(e.commandLayers["probe"]) != 1 {
+	if entry, ok := e.manifest.LookupCommand("probe"); !ok || !reflect.DeepEqual(entry, original) || len(e.commandLayers["probe"]) != 1 {
 		t.Fatalf("failed setup changed the accepted pair: %+v", entry)
 	}
 	if _, loaded := e.packages["broken"]; loaded || !slices.Equal(retainedCompleters(e), []string{original.Complete}) {
@@ -163,7 +164,7 @@ func TestCompletionRoleSurvivesRejectedPublication(t *testing.T) {
 	e.pruneCallbacks()
 
 	staged, _ := e.manifest.LookupCommand("probe")
-	if entry, ok := r.Manifest().LookupCommand("probe"); !ok || entry != original || staged != original {
+	if entry, ok := r.Manifest().LookupCommand("probe"); !ok || !reflect.DeepEqual(entry, original) || !reflect.DeepEqual(staged, original) {
 		t.Fatalf("rejected publication changed the accepted pair: %+v", entry)
 	}
 	if !slices.Equal(retainedCompleters(e), []string{original.Complete}) || !r.InvocationValid(call.ID) || !r.CompletionValid(call.ID, *request.Completion) {

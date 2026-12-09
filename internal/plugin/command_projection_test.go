@@ -69,7 +69,7 @@ wraith.plugins.load("first")
 	canonical, _ := e.manifest.LookupCommand("zulu")
 	expected := canonical
 	expected.Binding.LookupName = "Shared"
-	if first != expected || !first.Bang || !first.NeedsArgument || first.Description != "first command" {
+	if !reflect.DeepEqual(first, expected) || !first.Bang || !first.NeedsArgument || first.Description != "first command" {
 		t.Fatal("alias projection changed canonical identity or metadata")
 	}
 	if err := e.L.DoString(`wraith.plugins.load("second")`); err != nil {
@@ -92,7 +92,7 @@ wraith.plugins.load("first")
 		t.Fatal(err)
 	}
 	restored, ok := e.manifest.LookupCommand("Shared")
-	if !ok || restored != first {
+	if !ok || !reflect.DeepEqual(restored, first) {
 		t.Fatal("unloading latest claimant did not restore earlier alias")
 	}
 	if err := e.unloadPlugin("first"); err != nil {

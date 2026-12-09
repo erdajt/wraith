@@ -75,13 +75,35 @@ func (a *App) commandDraft() (text, prefix string, active bool) {
 // completions resolves visible command choices and a valid selection index.
 func (a *App) completions() ([]commandSpec, int, bool) {
 	query, _, active := a.commandDraft()
-	if !active || strings.ContainsAny(query, " \t") {
+	if !active || strings.ContainsRune(query, '\t') {
 		return nil, 0, false
 	}
 	matches := a.pluginCommands(query)
+	if strings.ContainsRune(query, ' ') {
+		if matches = a.argumentChoices(query); len(matches) == 0 {
+			return nil, 0, false
+		}
+	}
 	index := 0
 	if query == a.completionQuery {
 		index = min(a.completionIndex, max(0, len(matches)-1))
 	}
 	return matches, index, true
+}
+
+// argumentChoices are the words a command offers for the start of its argument that begin with what is typed.
+// each is the whole line it makes, so choosing one is choosing what runs.
+func (a *App) argumentChoices(query string) []commandSpec {
+	name, argument, _ := strings.Cut(query, " ")
+	command, _, err := a.resolvePluginCommand(name)
+	if err != nil || strings.ContainsRune(argument, ' ') {
+		return nil
+	}
+	var matches []commandSpec
+	for _, choice := range command.Choices {
+		if strings.HasPrefix(choice.Text, argument) {
+			matches = append(matches, commandSpec{name + " " + choice.Text, choice.Detail, false})
+		}
+	}
+	return matches
 }

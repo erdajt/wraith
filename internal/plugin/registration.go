@@ -140,6 +140,15 @@ func (e *engine) installRegistration(api *lua.LTable) {
 						return
 					}
 
+					if field == "complete" {
+						choices, err := decodeCommandChoices(value)
+						if err != nil {
+							L.RaiseError("commands.create: %v", err)
+						}
+						command.Choices = choices
+						return
+					}
+
 					if field == "arguments" && value == lua.LString("optional") {
 						command.NeedsArgument, command.OptionalArgument = true, true
 						return
@@ -157,7 +166,7 @@ func (e *engine) installRegistration(api *lua.LTable) {
 					case "bang":
 						command.Bang = bool(flag)
 					default:
-						L.RaiseError("command options require replace, arguments, bang or aliases")
+						L.RaiseError("command options require replace, arguments, bang, aliases or complete")
 					}
 				})
 			}

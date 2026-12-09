@@ -2,6 +2,7 @@ package plugin
 
 import (
 	"fmt"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -56,7 +57,7 @@ end)
 				}
 				visible, _ := r.Manifest().LookupCommand("Probe")
 				kept, _ := staged.Manifest.LookupCommand("probe")
-				if visible != original || kept != canonical {
+				if !reflect.DeepEqual(visible, original) || !reflect.DeepEqual(kept, canonical) {
 					t.Fatal("pending alias theft changed acceptance or covered the canonical callback")
 				}
 				proposedName := "Probe"

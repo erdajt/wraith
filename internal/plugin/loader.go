@@ -57,7 +57,7 @@ func (e *engine) installDiagnostics(api *lua.LTable) {
 	for _, name := range []string{
 		"live_registration", "custom_events", "plugin_lifecycle", "plugins_unload_many", "plugins_state", "plugins_identity", "plugins_official", "window_center", "tool_approval_none", "tool_inline", "job_stop", "assistant_queries", "ready_replay", "scheduling", "detached_scheduling",
 		"metadata_event_listeners", "owned_registration_release", "owned_event_listeners", "event_match_metadata", "event_pattern_matching", "event_pattern_matching_async", "keymap_replay",
-		"command_metadata", "command_execution", "command_replay", "command_aliases", "command_optional_arguments",
+		"command_metadata", "command_execution", "command_replay", "command_aliases", "command_optional_arguments", "command_completions",
 		"json", "json_encode_limits", "filesystem", "http", "timers", "managed_resources", "process",
 		"buffers", "windows", "window_ratios", "terminals", "regions", "activity_region", "job_event_labels", "dialogs", "buffer_keymaps",
 		"hooks", "providers", "model_tools", "invocations", "deferred_invocations", "workspace_queries", "conversations", "conversation_stop", "status", "images",

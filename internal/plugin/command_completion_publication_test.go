@@ -2,6 +2,7 @@ package plugin
 
 import (
 	"fmt"
+	"reflect"
 	"slices"
 	"testing"
 )
@@ -47,7 +48,7 @@ end)
 				t.Fatal("staged pruning lost or exposed accepted private callbacks")
 			}
 			publishDeferredResult(t, e, r, accepted, func() {
-				if entry, ok := r.Manifest().LookupCommand("probe"); !ok || entry != original {
+				if entry, ok := r.Manifest().LookupCommand("probe"); !ok || !reflect.DeepEqual(entry, original) {
 					t.Fatal("unacknowledged metadata replaced the accepted snapshot")
 				}
 			})
@@ -57,7 +58,7 @@ end)
 				want, removed, marker = candidate, original.Complete, "replacement"
 			}
 			e.pruneCallbacks()
-			if entry, ok := r.Manifest().LookupCommand("probe"); !ok || entry != want || e.functions[want.Complete] == nil || e.functions[removed] != nil || slices.Contains(e.manifest.Callbacks, want.Complete) {
+			if entry, ok := r.Manifest().LookupCommand("probe"); !ok || !reflect.DeepEqual(entry, want) || e.functions[want.Complete] == nil || e.functions[removed] != nil || slices.Contains(e.manifest.Callbacks, want.Complete) {
 				t.Fatal("publication did not restore or retire the correct private generation")
 			}
 			alias, found := r.Manifest().LookupCommand("Probe")
@@ -98,7 +99,7 @@ end)
 		t.Fatal("failed callback published private completion metadata")
 	}
 	e.pruneCallbacks()
-	if entry, ok := e.manifest.LookupCommand("probe"); !ok || entry != original || e.functions[original.Complete] == nil || len(e.functions) != functions || slices.Contains(e.manifest.Callbacks, original.Complete) {
+	if entry, ok := e.manifest.LookupCommand("probe"); !ok || !reflect.DeepEqual(entry, original) || e.functions[original.Complete] == nil || len(e.functions) != functions || slices.Contains(e.manifest.Callbacks, original.Complete) {
 		t.Fatal("failed callback changed the accepted pair or leaked a private function")
 	}
 }

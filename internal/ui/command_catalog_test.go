@@ -2,6 +2,7 @@ package ui
 
 import (
 	"errors"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -69,7 +70,7 @@ func TestCommandCatalogResolvesExactVisibleClaims(t *testing.T) {
 	} {
 		entry, bang, err := a.resolvePluginCommand(test.token)
 		want, _ := a.pluginManifest.LookupCommand(test.lookup)
-		if err != nil || entry != want || entry.Binding.Name != test.canonical || entry.Binding.Kind != test.kind || bang != test.bang {
+		if err != nil || !reflect.DeepEqual(entry, want) || entry.Binding.Name != test.canonical || entry.Binding.Kind != test.kind || bang != test.bang {
 			t.Fatalf("lookup %q changed destination: %+v, bang=%t, %v", test.token, entry, bang, err)
 		}
 	}
