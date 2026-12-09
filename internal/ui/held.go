@@ -175,6 +175,11 @@ func (a *App) offer() tea.Cmd {
 		switch {
 		case a.dangerous:
 			return a.approveProposal()
+		case a.mode() == "auto" && !p.judged && p.Extension == nil && judge.ReadOnly(p.Command):
+			// a command that plainly only reads is what the check's own rules clear, so it runs without the
+			// seconds a model call takes.
+			p.judged = true
+			return a.runUnasked()
 		case a.mode() == "auto" && !p.judged && p.Extension == nil:
 			// a request is checked once: one the check sent to the user stays the user's to decide.
 			return a.startJudge(judge.Action{Command: a.Variables.Redact(p.Command), Background: p.Background}, p, nil)

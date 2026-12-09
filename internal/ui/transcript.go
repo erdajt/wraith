@@ -64,7 +64,8 @@ func (a *App) windowTranscript(view *conversationView, w int, focused bool) []re
 	}
 
 	messages := append([]session.Message(nil), a.Session.Messages...)
-	if a.busy && !a.compacting && !a.executing {
+	if a.busy && !a.compacting && !a.executing && a.partial.Role != "" {
+		// only a reply being written is drawn: the check of a request is model work too, and has no message.
 		messages = append(messages, a.partial)
 	}
 

@@ -24,6 +24,7 @@ the check is one request to the conversation's own model, with a context of its 
 
 the check answers `safe`, `unsafe` or `unsure` with one sentence. it is told that the work may be offensive security work and that how aggressive an action is does not decide the answer. what decides it is whether the action stays with the targets and files you named, whether it would damage or expose your own machine beyond the task, and whether it can tell what the action does at all.
 
+- a command that plainly only reads skips the check and runs at once: every program in it is a known reader such as `ls`, `cat`, `head`, `grep`, `stat`, `test`, `wc`, `git status` or `git log`, nothing is written to a file, and nothing in it is computed by running something else. a redirection to a file, a command substitution, a variable in place of the program, a prefix assignment or any other program sends the request to the check.
 - only `safe` runs the request unasked. a `before_command` policy and the step limit still apply to it, as in dangerous mode.
 - `unsafe`, `unsure`, an answer it cannot read, an error and a check that takes longer than 30 seconds all open the approval, headed `auto mode asks you:` and the reason. the check never rejects a request and never changes one: you decide.
 - a request is checked once. edit it, ask for a change or reopen its dialog and it stays yours to answer.

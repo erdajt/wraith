@@ -64,7 +64,7 @@ func TestAutoModeRunsWhatTheCheckCallsSafe(t *testing.T) {
 		session.Message{Role: "user", Content: "a receipt an older build stored", Evidence: &session.Evidence{Kind: "started", ID: "abc123"}},
 		session.Message{Role: "user", Content: "the host is private.example"})
 	a.Prompt.Set("half a thought")
-	asks(a, "printf wraith::TARGET")
+	asks(a, ": wraith::TARGET")
 	if !a.busy || a.popup != nil || a.held != nil || len(a.jobs.Snapshot()) != 0 {
 		t.Fatalf("the request ran or asked before it was checked: busy=%t popup=%v", a.busy, a.popup)
 	}
@@ -75,7 +75,7 @@ func TestAutoModeRunsWhatTheCheckCallsSafe(t *testing.T) {
 		t.Fatalf("a cleared request did not run unasked and report back: checks=%d calls=%v popup=%v", len(*checks), *calls, a.popup)
 	}
 	seen := (*checks)[0]
-	for _, want := range []string{"message 1:\nprint a greeting in the lab directory", "message 2:\nthe host is wraith::TARGET", "kind=\"shell command\" background=\"false\">\nprintf wraith::TARGET\n"} {
+	for _, want := range []string{"message 1:\nprint a greeting in the lab directory", "message 2:\nthe host is wraith::TARGET", "kind=\"shell command\" background=\"false\">\n: wraith::TARGET\n"} {
 		if !strings.Contains(seen, want) {
 			t.Errorf("the check was not shown %q:\n%s", want, seen)
 		}
@@ -101,7 +101,7 @@ func TestAutoModeAsksTheUserUnlessTheCheckIsClearlySafe(t *testing.T) {
 			a.width, a.height = 120, 40
 			checks, calls := judged(t, a, tc.verdict)
 			auto(t, a)
-			asks(a, "printf held")
+			asks(a, ": held")
 			drain(t, a)
 			if a.popup == nil || a.popup.Kind != "approval" || a.proposal == nil || len(a.jobs.Snapshot()) != 0 || len(*calls) != 0 {
 				t.Fatalf("a request that was not cleared ran, or did not reach the user: popup=%v notice=%q", a.popup, a.notice)
@@ -131,7 +131,7 @@ func TestCancelDuringTheCheckEndsTheTurn(t *testing.T) {
 	a := fixture(t)
 	_, calls := judged(t, a, `{"verdict":"safe","reason":"prints text"}`)
 	auto(t, a)
-	asks(a, "printf cancelled")
+	asks(a, ": cancelled")
 	a.cancelInput()
 	drain(t, a)
 	if a.busy || a.popup != nil || a.proposal != nil || len(a.jobs.Snapshot()) != 0 || len(*calls) != 0 || !a.agentStopped {
@@ -215,7 +215,7 @@ func TestAgentRequestIsCheckedAgainstTheUsersOwnWords(t *testing.T) {
 		case asked.Swap(true):
 			return "we are someone"
 		}
-		return "```wraith-run\n{\"command\":\"id\",\"reason\":\"look\"}\n```"
+		return "```wraith-run\n{\"command\":\"mkdir loot\",\"reason\":\"look\"}\n```"
 	})
 	auto(t, a)
 	a.Session.Messages = append(a.Session.Messages, session.Message{Role: "user", Content: "the host is private.example"})
@@ -231,10 +231,42 @@ func TestAgentRequestIsCheckedAgainstTheUsersOwnWords(t *testing.T) {
 			check = sent
 		}
 	}
-	if !strings.Contains(check, "message 1:\nprint a greeting in the lab directory") || !strings.Contains(check, "background=\"false\">\nid\n") || strings.Contains(check, "check who we are") {
+	if !strings.Contains(check, "message 1:\nprint a greeting in the lab directory") || !strings.Contains(check, "background=\"false\">\nmkdir loot\n") || strings.Contains(check, "check who we are") {
 		t.Fatalf("the agent's request was not checked against the user's own words:\n%s", check)
 	}
 	if c.proposal == nil || !c.proposal.judged || c.proposal.concern != "not sure" || len(a.jobs.Snapshot()) != 0 {
 		t.Fatal("a request the check did not clear is not held for the user with what the check said")
+	}
+}
+
+// TestAutoModeRunsACommandThatOnlyReadsWithoutTheCheck runs a command that plainly only reads at once, with no
+// model call in between, and draws nothing for the check of one that needs it.
+func TestAutoModeRunsACommandThatOnlyReadsWithoutTheCheck(t *testing.T) {
+	a := fixture(t)
+	checks, calls := judged(t, a, `{"verdict":"unsafe","reason":"never asked"}`)
+	auto(t, a)
+	asks(a, "ls -la . 2>/dev/null | head -n 3")
+	if a.popup != nil || len(a.jobs.Snapshot()) != 1 {
+		t.Fatalf("a command that only reads did not start at once: popup=%v notice=%q", a.popup, a.notice)
+	}
+	finishJobs(t, a)
+	drain(t, a)
+	if len(*checks) != 0 || len(*calls) != 1 || !strings.Contains((*calls)[0], "command result") {
+		t.Fatalf("a command that only reads was checked, or did not report back: checks=%d calls=%v", len(*checks), *calls)
+	}
+}
+
+// TestRequestUnderCheckIsNotDrawnAsAMessage draws only the user's and the assistant's turns while a request
+// is checked: the check is model work, and has no message of its own.
+func TestRequestUnderCheckIsNotDrawnAsAMessage(t *testing.T) {
+	a := fixture(t)
+	judged(t, a, `{"verdict":"unsure","reason":"not sure"}`)
+	auto(t, a)
+	asks(a, ": write")
+	if !a.busy || a.phase != "checking the request" {
+		t.Fatalf("a command that may write was not checked: %q", a.notice)
+	}
+	if text := shown(a); strings.Count(text, " YOU ") != 1 {
+		t.Fatalf("the check is drawn as a message of the user's:\n%s", text)
 	}
 }
