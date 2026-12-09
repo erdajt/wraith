@@ -1,6 +1,7 @@
 package markdown
 
 import (
+	"regexp"
 	"strings"
 
 	"github.com/charmbracelet/x/ansi"
@@ -35,6 +36,7 @@ func renderTable(lines []string, width int, p config.Palette, transform func(str
 			widths[i] = max(widths[i], ansi.StringWidth(transform(inline(cell, p, "", 0))))
 		}
 	}
+	sides := alignment(cells(lines[1]), rows)
 
 	total := 1
 	for _, w := range widths {
@@ -89,10 +91,22 @@ func renderTable(lines []string, width int, p config.Palette, transform func(str
 			if n == 0 {
 				flag = ";1"
 			}
-			rendered := transform(inline(cell, p, flag, 0))
-			spans = append(spans, Span{Column: column, Width: ansi.StringWidth(rendered), Field: i})
+			toned := p
+			if n > 0 {
+				toned.FG = tone(cell, p)
+			}
+			rendered := transform(inline(cell, toned, flag, 0))
+			// the room a cell leaves goes to the side its column is not aligned to.
+			room, before := widths[i]-ansi.StringWidth(rendered), 0
+			switch {
+			case i < len(sides) && sides[i] == "right":
+				before = room
+			case i < len(sides) && sides[i] == "center":
+				before = room / 2
+			}
+			spans = append(spans, Span{Column: column + before, Width: ansi.StringWidth(rendered), Field: i})
 			column += widths[i] + 3
-			line.WriteString(" " + rendered + strings.Repeat(" ", widths[i]-ansi.StringWidth(rendered)+1) + paint(p.Border, "│"))
+			line.WriteString(" " + strings.Repeat(" ", before) + rendered + strings.Repeat(" ", room-before+1) + paint(p.Border, "│"))
 		}
 
 		sourceLine := n + 1
@@ -107,4 +121,54 @@ func renderTable(lines []string, width int, p config.Palette, transform func(str
 
 	out = append(out, Row{Text: border("└", "┴", "┘"), Source: consumed - 1, Region: "table-bottom"})
 	return out, consumed
+}
+
+// numeric matches a cell that is a count, an amount or a share: such columns read best aligned to the right.
+var numeric = regexp.MustCompile(`^[+-]?[0-9][0-9.,_]*\s?(%|[kKmMgGtT]?i?[bB]|ms|s|m|h|x)?$`)
+
+// alignment says which side each column is aligned to: the side its separator names, or the right for a column
+// of numbers that names none.
+func alignment(separator []string, rows [][]string) []string {
+	sides := make([]string, len(rows[0]))
+	for i := range sides {
+		mark := ""
+		if i < len(separator) {
+			mark = separator[i]
+		}
+		switch left, right := strings.HasPrefix(mark, ":"), strings.HasSuffix(mark, ":"); {
+		case left && right:
+			sides[i] = "center"
+		case right:
+			sides[i] = "right"
+		case left:
+			sides[i] = "left"
+		default:
+			sides[i] = "right"
+			for _, row := range rows[1:] {
+				if cell := strings.TrimSpace(row[i]); cell != "" && cell != "-" && !numeric.MatchString(cell) {
+					sides[i] = "left"
+				}
+			}
+			if len(rows) < 2 {
+				sides[i] = "left"
+			}
+		}
+	}
+	return sides
+}
+
+// tone colours a cell that is nothing but a verdict, so a column of them reads at a glance. a cell that says
+// more than the one word keeps the text colour.
+func tone(cell string, p config.Palette) string {
+	switch strings.ToLower(strings.Trim(strings.TrimSpace(cell), "*_`")) {
+	case "critical", "high", "fail", "failed", "error", "no", "vulnerable", "✗", "✘":
+		return p.Warn
+	case "ok", "pass", "passed", "yes", "done", "fixed", "✓", "✔":
+		return p.Accent
+	case "medium", "partial", "warning", "⚠":
+		return p.Second
+	case "low", "info", "none", "n/a", "unknown", "-", "—":
+		return p.Muted
+	}
+	return p.FG
 }

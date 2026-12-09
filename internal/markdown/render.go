@@ -10,7 +10,8 @@ import (
 	"github.com/erdajt/wraith/internal/editor"
 )
 
-var heading = regexp.MustCompile(`^ {0,3}#{1,6}\s+(.+?)\s*#*\s*$`)
+var heading = regexp.MustCompile(`^ {0,3}(#{1,6})\s+(.+?)\s*#*\s*$`)
+var callout = regexp.MustCompile(`^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*(.*)$`)
 var list = regexp.MustCompile(`^(\s*)(?:[-+*]|([0-9]+)[.)])\s+(.*)$`)
 var rule = regexp.MustCompile(`^ {0,3}(?:\*\s*){3,}$|^ {0,3}(?:-\s*){3,}$|^ {0,3}(?:_\s*){3,}$`)
 
@@ -108,7 +109,13 @@ func Render(source string, width int, p config.Palette, block int, transforms ..
 		}
 
 		if m := heading.FindStringSubmatch(line); m != nil {
-			add(inline(m[1], p, ";1", 0))
+			// a title stands out from the sections under it, and both from the text.
+			titled := p
+			titled.FG = p.Second
+			if len(m[1]) <= 2 {
+				titled.FG = p.Accent
+			}
+			add(inline(m[2], titled, ";1", 0))
 			continue
 		}
 
@@ -118,7 +125,22 @@ func Render(source string, width int, p config.Palette, block int, transforms ..
 		}
 
 		if strings.HasPrefix(trim, ">") {
-			add(paint(p.Border, "│ ") + inline(strings.TrimSpace(strings.TrimPrefix(trim, ">")), p, "", 0))
+			quoted := strings.TrimSpace(strings.TrimPrefix(trim, ">"))
+			if m := callout.FindStringSubmatch(quoted); m != nil {
+				// a note the reader should not miss is led by its kind, a warning in the warning colour.
+				marked := p
+				marked.FG = p.Accent
+				if m[1] == "WARNING" || m[1] == "CAUTION" {
+					marked.FG = p.Warn
+				}
+				text := inline(strings.ToLower(m[1]), marked, ";1", 0)
+				if m[2] != "" {
+					text += " " + inline(m[2], p, "", 0)
+				}
+				add(paint(marked.FG, "│ ") + text)
+				continue
+			}
+			add(paint(p.Border, "│ ") + inline(quoted, p, "", 0))
 			continue
 		}
 
