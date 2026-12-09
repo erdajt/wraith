@@ -12,7 +12,10 @@ import (
 type deferredChange struct {
 	key, said string
 	// rest makes the change wait until nothing of the conversation runs, not only for the request in flight.
-	rest  bool
+	rest bool
+	// free makes it wait for the terminal and the approval of the conversation too: no request of the assistant's
+	// stands open and no dialog is up.
+	free  bool
 	apply func() tea.Cmd
 }
 
@@ -59,6 +62,19 @@ func (a *App) afterStop(key, said string, run func() tea.Cmd) tea.Cmd {
 	return nil
 }
 
+// afterTurn takes something of the user's that needs the terminal or the approval of the conversation, and does it
+// once the turn on screen has left both free. it may be asked for in one conversation and wait on another's reply.
+func (a *App) afterTurn(key, said string, apply func() tea.Cmd) tea.Cmd {
+	owner, waits := a.conversation, a.shown
+	if !waits.busy {
+		waits = owner
+	}
+	waits.deferred = slices.DeleteFunc(waits.deferred, func(d deferredChange) bool { return d.key == key })
+	waits.deferred = append(waits.deferred, deferredChange{key: key, said: said, rest: true, free: true, apply: func() tea.Cmd { return a.within(owner, apply) }})
+	a.notice = said + " · opens when this response is finished"
+	return nil
+}
+
 // settleDeferred makes every change whose wait is over; it runs after each step of the workspace.
 func (a *App) settleDeferred() tea.Cmd { return a.applyDeferred(true) }
 
@@ -74,7 +90,8 @@ func (a *App) applyDeferred(rest bool) tea.Cmd {
 	var cmds []tea.Cmd
 	var kept []deferredChange
 	for _, change := range waiting {
-		if change.rest && (!rest || a.busy) || !change.rest && a.replying() {
+		taken := a.proposal != nil || a.held != nil || a.pendingTool != nil || a.call != nil || a.policyCancel != nil || a.popup != nil
+		if change.rest && (!rest || a.busy) || !change.rest && a.replying() || change.free && taken {
 			kept = append(kept, change)
 			continue
 		}

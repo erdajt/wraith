@@ -30,6 +30,13 @@ func (a *App) blockAction(action string) tea.Cmd {
 			a.notice = "command execution is disabled in demo mode"
 			return nil
 		}
+		if a.busy {
+			// a block run by hand takes the turn while it runs, so it starts once the assistant's turn is over.
+			return a.afterTurn("run", "your block", func() tea.Cmd {
+				a.selectedBlock = b
+				return a.blockAction("run")
+			})
+		}
 
 		if strings.Contains(b.Text, "wraith::") && editor.Extension(b.Language) != ".sh" {
 			a.notice = "review substituted source in your editor before staging"

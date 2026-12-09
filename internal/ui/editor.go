@@ -27,7 +27,11 @@ type editedMsg struct {
 
 // edit prepares an editing file and hands terminal control to the configured editor.
 func (a *App) edit(kind, language, text string, index int) tea.Cmd {
-	if a.busy || a.shown.busy {
+	if a.shown.busy || a.busy && a.conversation == a.root() {
+		// the editor takes the terminal, and a reply that is being written cannot be shown or read behind it.
+		return a.afterTurn("editor", "the editor", func() tea.Cmd { return a.edit(kind, language, text, index) })
+	}
+	if a.busy {
 		a.notice = "the editor takes over the terminal · it opens once the response is finished or cancelled"
 		return nil
 	}

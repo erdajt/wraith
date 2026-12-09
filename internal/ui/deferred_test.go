@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/erdajt/wraith/internal/editor"
 	"github.com/erdajt/wraith/internal/ollama"
 	"github.com/erdajt/wraith/internal/session"
 )
@@ -182,5 +183,26 @@ func TestCompactionAskedForDuringAReplyStartsAfterIt(t *testing.T) {
 	}
 	if last := a.Session.Messages[len(a.Session.Messages)-1]; last.Content != "nothing here." {
 		t.Fatalf("the reply was not stored before the compaction: %+v", last)
+	}
+}
+
+// TestTheUsersOwnBlockAndTheEditorWaitForTheReply takes a block the user runs and the editor they ask for while a
+// reply is written, and starts both once the reply is finished.
+func TestTheUsersOwnBlockAndTheEditorWaitForTheReply(t *testing.T) {
+	a, stopped := answering(t)
+	a.selectedBlock = editor.Block{Language: "sh", Text: "printf ready"}
+	a.blockAction("run")
+	a.edit("prompt", "", "", -1)
+	if a.proposal != nil || a.editing || len(a.deferred) != 2 || len(a.jobs.Snapshot()) != 0 || *stopped {
+		t.Fatalf("the block or the editor did not wait for the reply: %q", a.notice)
+	}
+	if text := shown(a); !strings.Contains(text, "◇ after this response · your block") || !strings.Contains(text, "◇ after this response · the editor") {
+		t.Fatalf("what waits for the reply is not listed:\n%s", text)
+	}
+
+	finish(a, "nothing to run.", nil)
+	jobs := a.jobs.Snapshot()
+	if len(jobs) != 1 || !strings.Contains(jobs[0].Record.Command, "printf ready") || !a.editing || len(a.deferred) != 0 {
+		t.Fatalf("the block and the editor did not follow the reply: %d jobs, editing %v, %d waiting: %q", len(jobs), a.editing, len(a.deferred), a.notice)
 	}
 }

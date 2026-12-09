@@ -52,7 +52,15 @@ func (a *App) approve(p proposal) tea.Cmd {
 	if p.Extension != nil {
 		return a.showExtensionApproval(p)
 	}
-	if a.demo || a.busy {
+	if a.demo {
+		a.notice = "commands do not run in demo mode"
+		return nil
+	}
+	if a.busy && (a.onScreen() || a.conversation == a.root()) {
+		// the approval of a conversation is one place, and the assistant's turn may need it next.
+		return a.afterTurn("run", "your command", func() tea.Cmd { return a.approve(p) })
+	}
+	if a.busy {
 		a.notice = "a command of yours shares the assistant's turn · run it once the response is finished, or /cancel first"
 		return nil
 	}

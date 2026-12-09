@@ -98,8 +98,8 @@ func TestNestedEditorStartupFailureStopsCaller(t *testing.T) {
 			if next != nil || a.editing || a.Prompt.String() != "before" || len(a.editorDeferred) != 0 {
 				t.Fatalf("failed startup resumed caller: %s", a.notice)
 			}
-			if name == "busy" && !strings.Contains(a.notice, "takes over the terminal") {
-				t.Fatalf("missing startup failure: %s", a.notice)
+			if name == "busy" && !strings.Contains(a.notice, "the editor · opens when this response is finished") {
+				t.Fatalf("an editor that waits for the reply does not say so: %s", a.notice)
 			}
 		})
 	}

@@ -207,15 +207,14 @@ func TestLentEditChangesTheRequestOfTheConversationThatAsked(t *testing.T) {
 
 	a.busy = true
 	a.Update(tea.KeyMsg{Type: tea.KeyEnter})
-	if a.editing || !strings.Contains(a.notice, "scout · the editor takes over the terminal") {
-		t.Fatalf("the editor opened over a reply that is still arriving: %q", a.notice)
+	if a.editing || !strings.Contains(a.notice, "scout · the editor · opens when this response is finished") {
+		t.Fatalf("the editor opened over a reply that is still arriving, or was refused: %q", a.notice)
 	}
 	if a.lent != c || c.popup == nil || c.popup.Kind != "approval" {
-		t.Fatal("a request whose editor could not open lost its dialog")
+		t.Fatal("a request whose editor waits lost its dialog")
 	}
-	choose(t, c.popup, "edit")
 	a.busy = false
-	a.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	a.Update(tea.WindowSizeMsg{Width: a.width, Height: a.height})
 	if !a.editing || a.editorFile == nil {
 		t.Fatalf("the editor did not open for the lent request: %q", c.notice)
 	}
