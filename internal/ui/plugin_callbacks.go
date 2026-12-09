@@ -330,12 +330,17 @@ func (a *App) applyPluginResult(m pluginResultMsg) (command tea.Cmd) {
 				return nil
 			}
 		case "terminal.restart":
-			cmd = a.restartShell(effect.Argument)
+			var fresh bool
+			if _, cmd, fresh = a.begun(effect.Argument); !fresh {
+				cmd = a.restartShell(effect.Argument)
+			}
 		case "terminal.share":
 			cmd = a.shareTerminal(effect.Argument)
 		case "terminal.send":
+			var shell *pane
+			shell, cmd, _ = a.begun(effect.Argument)
 			text, _ := effect.Data.(string)
-			if shell := a.shells[effect.Argument]; shell == nil || shell.PTY == nil || shell.Err != "" || shell.Pending != "" || shell.PasteID != "" {
+			if shell == nil || shell.PTY == nil || shell.Err != "" || shell.Pending != "" || shell.PasteID != "" {
 				a.notice = "that terminal takes no input now"
 			} else if err := shell.PTY.Write([]byte(text)); err != nil {
 				a.notice = err.Error()

@@ -87,6 +87,19 @@ func (a *App) settleShells() tea.Cmd {
 	return tea.Batch(commands...)
 }
 
+// begun is a terminal buffer's shell, started now when its buffer was opened by the callback that asks for it.
+func (a *App) begun(id string) (*pane, tea.Cmd, bool) {
+	if p := a.shells[id]; p != nil {
+		return p, nil, false
+	}
+	buffer, ok := a.surfaceBuffers[id]
+	if !ok || buffer.Terminal == nil {
+		return nil, nil, false
+	}
+	cmd := a.startShell(buffer)
+	return a.shells[id], cmd, true
+}
+
 // castAdrift keeps the running shells of a runtime that is being replaced, for the buffers that name them again.
 func (a *App) castAdrift() {
 	for id, p := range a.shells {

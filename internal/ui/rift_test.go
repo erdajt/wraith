@@ -37,14 +37,15 @@ func riftApp(t *testing.T, options string) *riftLoop {
 	a := pluginFixture(t, `require("rift").setup(`+options+`)`, root)
 	a.width, a.height = 120, 40
 	a.Config.Shell, a.Config.Clipboard = []string{"/bin/sh"}, nil
-	t.Cleanup(func() {
-		for _, shell := range a.shells {
-			if shell.PTY != nil {
-				shell.PTY.Close()
-			}
-		}
-	})
-	l := &riftLoop{t: t, a: a, inbox: make(chan tea.Msg, 256), root: root}
+	t.Cleanup(func() { a.Close() })
+	l := loopOver(t, a)
+	l.root = root
+	return l
+}
+
+// loopOver delivers an app's commands and timers back to it, as the program does.
+func loopOver(t *testing.T, a *App) *riftLoop {
+	l := &riftLoop{t: t, a: a, inbox: make(chan tea.Msg, 256)}
 	l.run(a.watchPluginResources(a.plugins))
 	return l
 }

@@ -195,7 +195,7 @@ func (a *App) actionAllowed(name string) bool {
 	if name == "input.feed" || name == "input.set_mode" {
 		return a.inputAvailable()
 	}
-	if name == "noop" || (name == "app.quit" || name == "app.quit_force" || name == "app.save_quit") || name == "operation.cancel" || name == "notify" || name == "event.emit" || name == "event.dispatch" || strings.HasPrefix(name, "lua.callback.") {
+	if name == "noop" || (name == "app.quit" || name == "app.quit_force" || name == "app.save_quit") || name == "operation.cancel" || name == "notify" || name == "event.emit" || name == "event.dispatch" || name == "terminal.restart" || name == "terminal.send" || strings.HasPrefix(name, "lua.callback.") {
 		return true
 	}
 	if a.editing || a.popup != nil || a.lent != nil || a.pluginDialog != nil || a.deciding() {
