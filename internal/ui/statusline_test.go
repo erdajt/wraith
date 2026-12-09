@@ -148,3 +148,24 @@ func TestTheStatusLineLeavesTheHeaderToWraithWhenAsked(t *testing.T) {
 		t.Fatalf("the corner does not hold the user's own components:\n%q\n%q", rows[0], rows[1])
 	}
 }
+
+// TestTheStatusLineTakesAProvidersColoursAndASectionsOwn colours a level by the provider that names it, gives a level
+// no colour is named for the accent, and draws a section in the colours the user gave it.
+func TestTheStatusLineTakesAProvidersColoursAndASectionsOwn(t *testing.T) {
+	t.Setenv("WRAITH_IMAGES", "0")
+	a := statuslineApp(t, `{ separators = "plain", providers = { ollama = { high = "#010203" } }, styles = { b = { foreground = "#040506", background = "#070809" } } }`)
+	a.Config.Theme, a.Config.Thinking, a.Config.Appearance.Background = "catppuccin-mocha", "high", "inherit"
+	told(t, a)
+	row := strings.Split(a.View(), "\n")[a.height-1]
+	if !strings.Contains(row, "38;2;1;2;3;1mhigh") {
+		t.Fatalf("the level is not in the provider's own colour: %q", row)
+	}
+	if !strings.Contains(row, "38;2;4;5;6;48;2;7;8;9") {
+		t.Fatalf("the section is not in the colours given: %q", row)
+	}
+	a.Config.Thinking = "medium"
+	told(t, a)
+	if row = strings.Split(a.View(), "\n")[a.height-1]; !strings.Contains(row, "38;2;203;166;247;1mmedium") {
+		t.Fatalf("a level the provider names no colour for lost the colour of the level: %q", row)
+	}
+}
