@@ -9,6 +9,7 @@ import (
 	"github.com/erdajt/wraith/internal/config"
 	"github.com/erdajt/wraith/internal/contextual"
 	"github.com/erdajt/wraith/internal/ollama"
+	"github.com/erdajt/wraith/internal/session"
 )
 
 func TestOpenAINativeArgumentsStreamIntoOneApprovalRequest(t *testing.T) {
@@ -38,6 +39,34 @@ func TestOpenAINativeArgumentsStreamIntoOneApprovalRequest(t *testing.T) {
 	}
 	if !strings.HasPrefix(streamed.String(), "checking\n\n\n") {
 		t.Fatal("normalization changed an already streamed prefix")
+	}
+
+	client.HTTP.Transport = transport(func(r *http.Request) (*http.Response, error) {
+		var body struct {
+			Messages []struct {
+				Role, Content string
+				ID            string `json:"tool_call_id"`
+				Calls         []struct {
+					ID, Type string
+					Function struct{ Name, Arguments string }
+				} `json:"tool_calls"`
+			}
+		}
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Fatal(err)
+		}
+		called, answered := body.Messages[len(body.Messages)-2], body.Messages[len(body.Messages)-1]
+		if len(called.Calls) != 1 || called.Calls[0].Type != "function" || called.Calls[0].Function.Name != "request_command" || called.Calls[0].Function.Arguments != `{"command":"printf ready","reason":"check"}` {
+			t.Errorf("the call was not sent back as a call: %+v", called)
+		}
+		if answered.Role != "tool" || answered.ID == "" || answered.ID != called.Calls[0].ID || answered.Content != "ready" {
+			t.Errorf("wraith's answer was not sent as the call's result: %+v", answered)
+		}
+		return response("data: " + `{"choices":[{"index":0,"delta":{"content":"done"},"finish_reason":"stop"}]}` + "\n\ndata: [DONE]\n\n"), nil
+	})
+	history := []session.Message{{Role: "user", Content: "print it"}, result.Message, {Role: "user", Automated: true, Content: "ready"}}
+	if _, err := client.ChatWithRepair(t.Context(), ollama.Request{ExecutionMode: "agent", Messages: history}, nil); err != nil {
+		t.Fatal(err)
 	}
 }
 

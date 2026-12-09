@@ -13,7 +13,9 @@ import (
 	"github.com/erdajt/wraith/internal/variables"
 )
 
-func TestOllamaNativeActionContinuesWithPrivateCanonicalHistory(t *testing.T) {
+// TestOllamaNativeActionContinuesWithItsCallAndResult stores a native call as text and sends it back as the call
+// it was, followed by wraith's answer as the tool's result, with private values kept out of both.
+func TestOllamaNativeActionContinuesWithItsCallAndResult(t *testing.T) {
 	t.Parallel()
 	client := New(config.Default())
 	client.Variables = variables.NewSnapshot([]variables.Entry{{Name: "TARGET", Value: "private.example"}}, nil)
@@ -29,13 +31,31 @@ func TestOllamaNativeActionContinuesWithPrivateCanonicalHistory(t *testing.T) {
 			t.Fatal("missing tools or private value leaked")
 		}
 		if calls == 2 {
-			for _, forbidden := range []string{"tool_calls", `\"role\":\"tool\"`, "internal thinking"} {
-				if strings.Contains(string(body["messages"]), forbidden) {
-					t.Fatalf("native history retained %q", forbidden)
-				}
+			var messages []struct {
+				Role, Content string
+				Tool          string `json:"tool_name"`
+				Calls         []struct {
+					Function struct {
+						Name      string
+						Arguments map[string]any
+					}
+				} `json:"tool_calls"`
 			}
-			if !strings.Contains(string(body["messages"]), "wraith-run") || !strings.Contains(string(body["messages"]), "completed") {
-				t.Fatal("canonical action and evidence missing")
+			if err := json.Unmarshal(body["messages"], &messages); err != nil || len(messages) != 6 {
+				t.Fatalf("history: %v %s", err, body["messages"])
+			}
+			called, result := messages[2], messages[3]
+			if len(called.Calls) != 1 || called.Calls[0].Function.Name != "request_command" || called.Calls[0].Function.Arguments["command"] != "printf wraith::TARGET" || strings.Contains(called.Content, "wraith-run") {
+				t.Fatalf("the call was not sent back as a call: %+v", called)
+			}
+			if result.Role != "tool" || result.Tool != "request_command" || !strings.Contains(result.Content, "completed") {
+				t.Fatalf("wraith's answer was not sent as the tool's result: %+v", result)
+			}
+			if len(messages[4].Calls) != 0 || !strings.Contains(messages[4].Content, "wraith-run") || messages[5].Role != "user" {
+				t.Fatalf("a request wraith never answered was made a call without a result: %+v", messages[4])
+			}
+			if strings.Contains(string(body["messages"]), "internal thinking") || !strings.Contains(string(body["messages"]), "call the function") {
+				t.Fatal("the history keeps thinking or the instructions do not say how earlier calls are shown")
 			}
 			return response(`{"done":true,"done_reason":"stop","message":{"content":"finished"}}`), nil
 		}
@@ -49,7 +69,7 @@ func TestOllamaNativeActionContinuesWithPrivateCanonicalHistory(t *testing.T) {
 	if err != nil || decodeErr != nil || command == nil || command.Command != "printf wraith::TARGET" || streamed.String() != result.Message.Content || len(result.Calls) > 0 {
 		t.Fatalf("native approval request failed: %+v, %v, %v", result, err, decodeErr)
 	}
-	request.Messages = append(request.Messages, result.Message, session.Message{Role: "user", Content: "command completed: private.example"})
+	request.Messages = append(request.Messages, result.Message, session.Message{Role: "user", Automated: true, Content: "command completed: private.example"}, session.Message{Role: "assistant", Content: "```wraith-run\n{\"command\":\"id\",\"reason\":\"never answered\"}\n```"}, session.Message{Role: "user", Content: "stop"})
 	if _, err := client.ChatWithRepair(t.Context(), request, nil); err != nil || calls != 2 {
 		t.Fatalf("canonical continuation failed: %v", err)
 	}

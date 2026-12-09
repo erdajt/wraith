@@ -3,6 +3,7 @@ package session
 import (
 	"crypto/rand"
 	"encoding/hex"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -19,6 +20,14 @@ type Message struct {
 	Thought     int64 `json:"thought_ms,omitempty"`
 	Edited      bool  `json:"edited,omitempty"`
 	Interrupted bool  `json:"interrupted,omitempty"`
+	Automated   bool  `json:"-"`
+	Call        *Call `json:"-"`
+}
+
+// Call is a native function call in a model request: the one an assistant message made or a tool message answers.
+type Call struct {
+	ID, Name  string
+	Arguments json.RawMessage
 }
 
 // Notice reports whether the application wrote this message: a job receipt, result, decline or snapshot.

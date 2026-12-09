@@ -7,6 +7,8 @@ import (
 
 	"github.com/erdajt/wraith/internal/modeltool"
 	"github.com/erdajt/wraith/internal/ollama"
+
+	"github.com/erdajt/wraith/internal/session"
 )
 
 func TestNativeRequestsUseCanonicalActionValidation(t *testing.T) {
@@ -70,5 +72,35 @@ func TestMixedOrMultipleNativeRequestsAreRejected(t *testing.T) {
 		if _, err := NormalizeAction("agent", content, []ollama.Call{call}); err == nil {
 			t.Fatal("accepted mixed actions")
 		}
+	}
+}
+
+// TestNativeHistoryShowsOnlyAnsweredRequestsAsCalls leaves a request as text when wraith did not answer it, when
+// its function is not offered now, and when it is an example inside another block.
+func TestNativeHistoryShowsOnlyAnsweredRequestsAsCalls(t *testing.T) {
+	run := "looking.\n\n```wraith-run\n{\"command\":\"id\",\"reason\":\"look\"}\n```\n"
+	tool := "```wraith-tool\n{\"tool\":\"extension\",\"name\":\"agent\",\"arguments\":{\"prompt\":\"p\"}}\n```\n"
+	shown := "an example:\n\n````text\n```wraith-run\n{\"command\":\"id\",\"reason\":\"look\"}\n```\n````\n"
+	answer := session.Message{Role: "user", Automated: true, Content: "done"}
+	messages := []session.Message{
+		{Role: "assistant", Content: run}, answer,
+		{Role: "assistant", Content: tool}, answer,
+		{Role: "assistant", Content: shown}, answer,
+		{Role: "assistant", Content: run}, {Role: "user", Content: "stop"},
+	}
+	out := NativeHistory(messages, ActionTools("agent"))
+	if out[0].Call == nil || out[0].Call.Name != "request_command" || out[0].Content != "looking." || string(out[0].Call.Arguments) != `{"command":"id","reason":"look"}` {
+		t.Fatalf("an answered command request is not a call: %+v", out[0])
+	}
+	if out[1].Role != "tool" || out[1].Call == nil || out[1].Call.ID != out[0].Call.ID || out[1].Content != "done" {
+		t.Fatalf("the answer is not the call's result: %+v", out[1])
+	}
+	for _, i := range []int{2, 3, 4, 5, 6, 7} {
+		if out[i].Call != nil || out[i].Role == "tool" || out[i].Content != messages[i].Content {
+			t.Fatalf("message %d was changed: %+v", i, out[i])
+		}
+	}
+	if messages[0].Call != nil || messages[1].Role != "user" {
+		t.Fatal("the messages given were changed in place")
 	}
 }

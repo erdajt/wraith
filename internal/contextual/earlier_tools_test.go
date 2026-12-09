@@ -63,7 +63,7 @@ func TestTheCoreOffersOnlyTheCommandRequest(t *testing.T) {
 			t.Fatalf("%s tools: %+v", mode, tools)
 		}
 	}
-	for _, text := range []string{NativePolicy("agent"), AgentPrompt} {
+	for _, text := range []string{NativePolicy("agent", false), NativePolicy("agent", true), AgentPrompt} {
 		for _, name := range []string{"task_output", "task_search", "task_stop"} {
 			if strings.Contains(text, name) {
 				t.Fatalf("the core's instructions still name %s", name)

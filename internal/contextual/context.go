@@ -35,7 +35,7 @@ func Messages(s session.Session, instructions string) []session.Message {
 		if m.Notice() {
 			content = session.Frame(content)
 		}
-		out = append(out, session.Message{Role: role, Content: content, Evidence: m.Evidence})
+		out = append(out, session.Message{Role: role, Content: content, Evidence: m.Evidence, Automated: m.Notice()})
 	}
 
 	return out
@@ -46,6 +46,9 @@ func Estimate(messages []session.Message) int {
 	n := 16
 	for _, m := range messages {
 		n += 12 + (len(m.Content)+2)/3
+		if m.Call != nil {
+			n += (len(m.Call.Name)+len(m.Call.Arguments)+2)/3 + 8
+		}
 	}
 	return n
 }

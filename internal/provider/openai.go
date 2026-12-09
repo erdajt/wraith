@@ -14,9 +14,17 @@ import (
 
 // OpenAI streams a chat-completions response and accumulates content, thinking and usage.
 func (a *API) OpenAI(ctx context.Context, req ollama.Request, emit func(ollama.Response)) (ollama.Response, error) {
-	messages := make([]map[string]string, 0, len(req.Messages))
+	messages := make([]map[string]any, 0, len(req.Messages))
 	for _, m := range req.Messages {
-		messages = append(messages, map[string]string{"role": m.Role, "content": m.Content})
+		message := map[string]any{"role": m.Role, "content": m.Content}
+		switch {
+		case m.Call == nil:
+		case m.Role == "tool":
+			message["tool_call_id"] = m.Call.ID
+		default:
+			message["tool_calls"] = []map[string]any{{"id": m.Call.ID, "type": "function", "function": map[string]string{"name": m.Call.Name, "arguments": string(m.Call.Arguments)}}}
+		}
+		messages = append(messages, message)
 	}
 
 	body := map[string]any{"model": req.Model, "messages": messages, "stream": true}

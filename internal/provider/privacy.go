@@ -89,9 +89,10 @@ func (c *Client) privateRequest(request ollama.Request) (*Client, ollama.Request
 		return nil, request, err
 	}
 	request.Tools = nil
+	replayed := native && (c.Profile.Kind == "ollama" || c.Profile.Kind == "openai")
 	if native {
 		request.Tools = contextual.ActionTools(request.ExecutionMode)
-		policy = contextual.NativePolicy(request.ExecutionMode)
+		policy = contextual.NativePolicy(request.ExecutionMode, replayed)
 	}
 
 	extensionPolicy, extensionTools, err := c.extensionPolicy(request, native)
@@ -132,6 +133,9 @@ func (c *Client) privateRequest(request ollama.Request) (*Client, ollama.Request
 			}
 		}
 		request.Messages[i].Thinking, request.Messages[i].Thought = "", 0
+	}
+	if replayed {
+		request.Messages = contextual.NativeHistory(request.Messages, request.Tools)
 	}
 
 	correction := (&contextual.ActionProtocolError{Target: request.RepairAction}).Correction()

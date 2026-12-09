@@ -157,10 +157,45 @@ func (c *Client) Show(ctx context.Context, model string) (Info, error) {
 	return info, err
 }
 
+type wireMessage struct {
+	Role     string     `json:"role"`
+	Content  string     `json:"content"`
+	Thinking string     `json:"thinking,omitempty"`
+	Calls    []wireCall `json:"tool_calls,omitempty"`
+	Tool     string     `json:"tool_name,omitempty"`
+}
+
+type wireCall struct {
+	Function struct {
+		Name      string          `json:"name"`
+		Arguments json.RawMessage `json:"arguments"`
+	} `json:"function"`
+}
+
+// wire writes messages as the chat endpoint reads them, a call as a call and its result as a tool's.
+func wire(messages []session.Message) []wireMessage {
+	out := make([]wireMessage, len(messages))
+	for i, m := range messages {
+		out[i] = wireMessage{Role: m.Role, Content: m.Content, Thinking: m.Thinking}
+		switch {
+		case m.Call == nil:
+		case m.Role == "tool":
+			out[i].Tool = m.Call.Name
+		default:
+			out[i].Calls = make([]wireCall, 1)
+			out[i].Calls[0].Function.Name, out[i].Calls[0].Function.Arguments = m.Call.Name, m.Call.Arguments
+		}
+	}
+	return out
+}
+
 // Chat streams response chunks and returns the accumulated answer and usage.
 func (c *Client) Chat(ctx context.Context, req Request, emit func(Response)) (Response, error) {
 	req.Stream = true
-	resp, err := c.do(ctx, "/api/chat", req)
+	resp, err := c.do(ctx, "/api/chat", struct {
+		Request
+		Messages []wireMessage `json:"messages"`
+	}{req, wire(req.Messages)})
 	if err != nil {
 		return Response{}, err
 	}
