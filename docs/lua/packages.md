@@ -253,13 +253,17 @@ the first surviving repository stays selected. remote `.git` suffix variants mat
 | `i` | install the package under the cursor and its dependencies |
 | `u` | update it |
 | `s` | restore it to its locked revision |
+| `b` | run its build again |
+| `c` | clean: remove checkouts and builds nothing names any more |
 | `l` / `d` | load / unload it |
-| enter | unfold its source, path, revisions and last error below its row; again folds them |
+| enter | unfold its source, path, revisions, build, load time and last error below its row; again folds them |
+| `f` | ask for words and show only the packages whose name, state or source holds them |
+| `p` | profile: the loaded packages by the time each took to load, slowest first |
 | `o` | show the current operation and its bounded stderr excerpt in the same window; again returns to the packages |
 | `t` | retry pending startup or queued actions |
 | `x` | request cancellation |
 | `r` | refresh status |
-| `q` | close the window |
+| `q` | leave the log, the profile or a filter; otherwise close the window |
 
 a package the release ships reads as `shipped`, with its remote as the source.
 
@@ -272,9 +276,11 @@ require("wraith.manager").setup({ { import = "packages" } }, {
 })
 ```
 
-positions are `center`, the default, and the splits `right`, `left`, `above` and `below`. override any action by its name: `sync`, `install`, `update`, `restore`, `load`, `unload`, `inspect`, `log`, `retry`, `cancel`, `refresh`, `close`. use `false` to disable a binding; active bindings cannot collide.
+positions are `center`, the default, and the splits `right`, `left`, `above` and `below`. override any action by its name: `sync`, `install`, `update`, `restore`, `build`, `clean`, `load`, `unload`, `inspect`, `filter`, `profile`, `log`, `retry`, `cancel`, `refresh`, `close`. use `false` to disable a binding; active bindings cannot collide.
 
-the same actions are arguments of the command: `:shroud sync`, `:shroud install [NAME]`, `:shroud update [NAME]`, `:shroud restore [NAME]`, `:shroud load NAME`, `:shroud unload NAME`, `:shroud retry` and `:shroud cancel`. without a name, install, update and restore take every enabled package. to inspect a plan before applying it, use `plan` and `execute` from [lua](#plans-and-lua-control).
+the same actions are arguments of the command: `:shroud sync`, `:shroud install [NAME]`, `:shroud update [NAME]`, `:shroud restore [NAME]`, `:shroud build [NAME]`, `:shroud clean`, `:shroud profile`, `:shroud filter [WORDS]`, `:shroud load NAME`, `:shroud unload NAME`, `:shroud retry` and `:shroud cancel`. without a name, install, update and restore take every enabled package and build takes every package that declares one.
+
+`build` in a declaration is a function, a shell line or a list of arguments that runs after the package is installed or its revision changes. a checkout stays as git made it: a command starts in `builds/NAME/COMMIT` under the package root with `WRAITH_PACKAGE_DIR` and `WRAITH_BUILD_DIR` set, and `require("shroud").build_dir(NAME)` returns that directory once the build has finished. a failed build leaves the package installed and reads `not built` until it is run again. clean keeps the checkout the lock names for each declared package and the one the session started with, and removes the rest; it leaves the lock alone. to inspect a plan before applying it, use `plan` and `execute` from [lua](#plans-and-lua-control).
 
 ## automatic startup installation
 

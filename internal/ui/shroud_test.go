@@ -64,3 +64,57 @@ func TestShroudManagesPackagesInOneCenteredWindow(t *testing.T) {
 		t.Fatalf("the shipped package does not read as shipped:\n%s", screen)
 	}
 }
+
+// TestShroudFiltersAndProfilesInItsWindow narrows the rows to the words given and lists what loaded by its time.
+func TestShroudFiltersAndProfilesInItsWindow(t *testing.T) {
+	a := fixture(t)
+	a.Update(tea.WindowSizeMsg{Width: 140, Height: 44})
+	ready := shipped(t, a, "")
+	shown := func(text string) func() bool {
+		return func() bool { return strings.Contains(ansi.Strip(a.View()), text) }
+	}
+	var filtered, asked, profiled string
+	runWorkspace(t, a, ready, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+		if err := settled(ctx, loop, func() bool { return offered(a, "send_message") && len(a.pluginManifest.Listeners["jobs_changed"]) > 0 }); err != nil {
+			return err
+		}
+		loop(func() tea.Cmd { return a.runCommand("/shroud filter tasks") })
+		if err := settled(ctx, loop, shown("matching tasks: 1 of ")); err != nil {
+			return err
+		}
+		loop(func() tea.Cmd {
+			filtered = ansi.Strip(a.View())
+			return a.key(key("f"))
+		})
+		if err := settled(ctx, loop, shown("show packages matching")); err != nil {
+			return err
+		}
+		loop(func() tea.Cmd {
+			asked = ansi.Strip(a.View())
+			return a.key(tea.KeyMsg{Type: tea.KeyEsc})
+		})
+		loop(func() tea.Cmd { return a.key(tea.KeyMsg{Type: tea.KeyEsc}) })
+		if err := settled(ctx, loop, func() bool { return a.pluginDialog == nil }); err != nil {
+			return err
+		}
+		loop(func() tea.Cmd { return a.runCommand("/shroud profile") })
+		if err := settled(ctx, loop, shown("slowest first")); err != nil {
+			return err
+		}
+		loop(func() tea.Cmd {
+			profiled = ansi.Strip(a.View())
+			return nil
+		})
+		return nil
+	})
+
+	if !strings.Contains(filtered, "tasks.wraith") || strings.Contains(filtered, "agents.wraith") || !strings.Contains(filtered, "f filter") {
+		t.Fatalf("the filter did not narrow the rows:\n%s", filtered)
+	}
+	if !strings.Contains(asked, "tasks") {
+		t.Fatalf("the filter key did not ask with the words in force:\n%s", asked)
+	}
+	if !regexp.MustCompile(`\d+ loaded in \d+\.\d ms · slowest first`).MatchString(profiled) || !regexp.MustCompile(`● agents\.wraith +\d+\.\d ms +with what it pulled in \d+\.\d ms +loaded #\d`).MatchString(profiled) {
+		t.Fatalf("the profile does not list the loaded packages by their time:\n%s", profiled)
+	}
+}

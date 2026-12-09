@@ -56,6 +56,7 @@
 ---@field tag? string
 ---@field commit? string full lowercase commit id
 ---@field pin? boolean
+---@field build? string|string[]|fun(plugin: {name: string, dir: string, build_dir: string, commit?: string}) runs after an install or a changed revision, in a directory of its own
 ---@field import? Wraith.PackageImportSource collects specs after this explicit source declaration
 ---@field cond? boolean|fun(spec: Wraith.PackageSpec): boolean excludes activation while retaining existing dependency pins
 ---@class Wraith.NormalizedPackage
@@ -120,6 +121,7 @@
 ---@field dev? Wraith.PackageDevelopment
 ---@field storage? Wraith.PackageStorageOptions
 ---@field ui? Wraith.PackageViewOptions
+---@field shipped? {follow?: boolean|string[]} shipped packages that track their remote instead of the release's copy
 
 ---@class Wraith.PackageStatus
 ---@field name string
@@ -139,6 +141,11 @@
 ---@field installed? boolean
 ---@field lazy? boolean
 ---@field loaded_commit? string commit chosen by the active runtime
+---@field build? true the package declares a build
+---@field built? boolean the build of the installed revision finished
+---@field load_order? integer position among the packages loaded in this runtime
+---@field load_ms? number time the load took, with the packages it pulled in
+---@field own_ms? number time the load took without them
 ---@field requested_main? string explicitly declared entrypoint
 ---@field selected_main? string bound entrypoint, retained after unload or failure
 ---@field loaded_main? string entrypoint of active automatic setup
@@ -150,7 +157,7 @@
 ---@field origins? {index: integer, module?: string, path?: string}[] surviving declaration origins before exclusion
 ---@class Wraith.PackageOperation
 ---@field id string
----@field state 'preparing'|'fetching'|'verifying'|'publishing'|'cleaning'|'installed'|'failed'|'cancelled'|'conflict'|'uncertain'
+---@field state 'preparing'|'fetching'|'verifying'|'publishing'|'building'|'cleaning'|'installed'|'cleaned'|'failed'|'cancelled'|'conflict'|'uncertain'
 ---@field phase string latest progress phase; retained after completion
 ---@field restart_required string[]
 ---@field name? string package being processed
@@ -161,6 +168,8 @@
 ---@field log? string at most 8 kib of stderr
 ---@field log_truncated? boolean
 ---@field cleanup_warning? string publication succeeded; private cleanup needs inspection
+---@field build_errors? table<string, string> packages that were installed and whose build failed
+---@field removed? integer directories a clean removed
 ---@class Wraith.PackageManagerStatus
 ---@field starting boolean startup installation or initialization is pending
 ---@field pending_actions integer retained startup and patterned event actions, including rejected replay
@@ -234,7 +243,18 @@ function manager.update(names) end
 ---@param names? string|string[]
 ---@return string operation_id
 function manager.restore(names) end
--- the package pane previews frozen install/update/restore plans before confirmation.
+-- runs the build of the packages named, or of every package that declares one, after verifying their checkouts.
+---@param names? string|string[]
+---@return string operation_id
+function manager.build(names) end
+-- where the build of a package's installed revision wrote; nil until that build has finished.
+---@param name string
+---@return string? directory
+function manager.build_dir(name) end
+-- removes every checkout and build directory that neither the lock nor this runtime names.
+---@return string operation_id
+function manager.clean() end
+-- opens the one window every package action runs from.
 function manager.open() end
 
 return manager

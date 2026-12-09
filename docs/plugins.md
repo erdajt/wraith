@@ -29,7 +29,7 @@ require("shroud").setup({
 })
 ```
 
-shipped packages are verified local checkouts that work offline; Shroud never installs, updates or locks them. they activate once the workspace is ready, so their tools and commands appear a moment after startup, and typing meanwhile does not undo that. a shipped package that cannot be prepared, cannot join your declarations or fails to start is named in a startup notice and the rest of your configuration loads without it. a name your configuration registered first stays yours: `agents` registers nothing when one of its names is taken.
+shipped packages are verified local checkouts that work offline; Shroud never installs, updates or locks them unless you ask it to follow one: `require("shroud").setup({}, { shipped = { follow = { "agents" } } })` declares that package by its remote alone, so it is installed, locked and updated like any other and needs the network the first time. Shroud itself always comes from the commit the release pins. they activate once the workspace is ready, so their tools and commands appear a moment after startup, and typing meanwhile does not undo that. a shipped package that cannot be prepared, cannot join your declarations or fails to start is named in a startup notice and the rest of your configuration loads without it. a name your configuration registered first stays yours: `agents` registers nothing when one of its names is taken.
 
 `wraith.plugins.official()`, behind `wraith.capabilities.plugins_official`, lists the shipped packages for a manager: `name`, `source`, `directory` and `module`. wraith sets the manager up only when `init.lua` has not required it; a configuration that requires it must call `setup` itself.
 

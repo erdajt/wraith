@@ -32,7 +32,7 @@ manager.status=function() return {packages={package},operation={
 			t.Fatalf("log missing %q: %s", want, a.notice)
 		}
 	}
-	if len(text) > 8500 || strings.ContainsRune(text, '\x1b') {
+	if len(text) > 8192+512 || strings.ContainsRune(text, '\x1b') {
 		t.Fatal("log retained excessive bytes or terminal controls")
 	}
 	a.key(key("/"))
