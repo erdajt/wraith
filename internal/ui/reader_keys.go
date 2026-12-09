@@ -20,6 +20,20 @@ func (a *App) readerKey(k tea.KeyMsg) tea.Cmd {
 		return nil
 	}
 
+	if plain := m.Reader.Buffer.Pending == "" && m.Reader.Buffer.Mode == "normal"; plain && k.String() == "f" {
+		// the output is followed as it is written until a key moves the cursor again.
+		if m.Reader.Follow = !m.Reader.Follow; m.Reader.Follow {
+			m.Reader.Frozen = false
+			a.showRun(m.Record, m.Record.Output)
+			a.notice = "following the output"
+		} else {
+			a.notice = "the output stays where you read it"
+		}
+		return nil
+	} else if plain && k.String() == "e" {
+		return a.edit("output", "", m.Reader.Buffer.String(), -1)
+	}
+
 	text, exit := m.Reader.key(k, min(a.height-8, 18)-3)
 	if exit {
 		a.popup = nil

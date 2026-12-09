@@ -216,9 +216,15 @@ func (a *App) waitedHere() bool {
 		return false
 	}
 	return slices.ContainsFunc(a.jobs.Snapshot(), func(job runner.Job) bool {
-		_, waiting := a.awaited[job.Record.ID]
-		return waiting && job.Record.Finished.IsZero() && job.Record.Session == a.Session.ID
+		return a.waitsOn(job.Record.ID) && job.Record.Finished.IsZero() && job.Record.Session == a.Session.ID
 	})
+}
+
+// waitsOn reports whether a turn still waits on a job. one the user has handed to the background is not waited
+// on any more, even while its receipt has yet to be written.
+func (a *App) waitsOn(id string) bool {
+	since, waiting := a.awaited[id]
+	return waiting && !since.IsZero()
 }
 
 // backgroundWaited hands the command this conversation's turn is waiting on to the background now, as the
@@ -229,7 +235,7 @@ func (a *App) backgroundWaited() tea.Cmd {
 		return nil
 	}
 	for _, job := range a.jobs.Snapshot() {
-		if _, waiting := a.awaited[job.Record.ID]; waiting && job.Record.Finished.IsZero() && job.Record.Session == a.Session.ID {
+		if a.waitsOn(job.Record.ID) && job.Record.Finished.IsZero() && job.Record.Session == a.Session.ID {
 			a.awaited[job.Record.ID] = time.Time{}
 		}
 	}
@@ -437,6 +443,9 @@ func (a *App) showRun(r runner.Record, output string) {
 		a.popup.Reader.Buffer.Text = []rune(text)
 	} else {
 		a.popup.Reader = newReader(text)
+	}
+	if reader := a.popup.Reader; reader.Follow {
+		reader.Buffer.Pos = max(0, len(reader.Buffer.Text)-1)
 	}
 }
 

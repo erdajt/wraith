@@ -64,7 +64,7 @@ func (a *App) startWorkspaceQuery(runtime *plugin.Runtime, query plugin.Workspac
 		input.jobs = a.jobs.Snapshot()
 		input.waiting = map[string]bool{}
 		for id := range a.awaited {
-			input.waiting[id] = true
+			input.waiting[id] = a.waitsOn(id)
 		}
 	}
 	if call := a.callOf(query); call != nil && strings.HasPrefix(query.Kind, "jobs.") {

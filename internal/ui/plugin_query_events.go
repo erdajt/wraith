@@ -38,7 +38,7 @@ func (a *App) observeWorkspaceServices() {
 			ids = append(ids, record.ID)
 			// enough to draw a running job without a query: what it is called, what it runs, since when,
 			// and whether a turn is waiting for it.
-			_, waiting := a.awaited[record.ID]
+			waiting := a.waitsOn(record.ID)
 			item := map[string]any{
 				"id": record.ID, "session": record.Session, "status": record.Status,
 				"observed_bytes": record.Observed, "truncated": record.Truncated,

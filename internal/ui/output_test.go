@@ -1,0 +1,29 @@
+package ui
+
+import "testing"
+
+// TestAnOutputOpensByItsJob opens one job's output without the list: to read, and to follow.
+func TestAnOutputOpensByItsJob(t *testing.T) {
+	a := fixture(t)
+	a.approve(proposal{Command: "printf first; sleep 30", Title: "scan the lab"})
+	a.runApproved()
+	drain(t, a)
+	id := a.activeRun.ID
+	a.popup = nil
+	if a.runCommand("history " + id[:8]); a.popup == nil || a.popup.Kind != "run-output" || a.popup.Record.ID != id || a.popup.Reader.Follow {
+		t.Fatalf("the output did not open by the start of its id: %q", a.notice)
+	}
+	a.popup = nil
+	if a.runCommand("history " + id + " follow"); a.popup == nil || !a.popup.Reader.Follow || a.popup.Reader.Buffer.Pos != len(a.popup.Reader.Buffer.Text)-1 {
+		t.Fatalf("the output is not followed from its end: %q", a.notice)
+	}
+	if a.readerKey(key("f")); a.popup.Reader.Follow {
+		t.Fatal("f did not end the following")
+	}
+	a.popup = nil
+	if a.runCommand("history 000000"); a.popup != nil || a.notice != "no job 000000" {
+		t.Fatalf("a job nobody started was opened: %q", a.notice)
+	}
+	a.cancelJob(id)
+	finishJobs(t, a)
+}

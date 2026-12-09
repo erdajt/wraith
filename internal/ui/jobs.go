@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"slices"
 	"sort"
+	"strings"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -159,4 +160,48 @@ func (a *App) reconcileJobs() {
 		}
 		a.pendingRuns[record.ID] = record
 	}
+}
+
+// openOutput opens one job's output by its id, or the start of it: to read, to follow as it is written, or in
+// the editor.
+func (a *App) openOutput(id, how string) tea.Cmd {
+	if how != "" && how != "follow" && how != "edit" {
+		a.notice = "/history <id> opens output · add follow or edit"
+		return nil
+	}
+	records, err := a.jobList()
+	if err != nil {
+		a.notice = err.Error()
+		return nil
+	}
+	found := ""
+	for _, r := range records {
+		if strings.HasPrefix(r.ID, id) && len(id) >= 6 {
+			if found != "" {
+				a.notice = "several jobs match " + id
+				return nil
+			}
+			found = r.ID
+		}
+	}
+	if found == "" {
+		a.notice = "no job " + id
+		return nil
+	}
+	record, err := a.jobRecord(found)
+	if err != nil {
+		a.notice = err.Error()
+		return nil
+	}
+	a.showRun(record, record.Output)
+	switch how {
+	case "follow":
+		a.popup.Reader.Follow = true
+		a.showRun(record, record.Output)
+	case "edit":
+		text := a.popup.Reader.Buffer.String()
+		a.popup = nil
+		return a.edit("output", "", text, -1)
+	}
+	return nil
 }

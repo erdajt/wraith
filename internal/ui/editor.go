@@ -54,6 +54,8 @@ func (a *App) edit(kind, language, text string, index int) tea.Cmd {
 	switch kind {
 	case "environment":
 		ext = ".env"
+	case "output":
+		ext = ".log"
 	case "prompt":
 		text = a.Prompt.String()
 	case "instructions":
@@ -177,6 +179,12 @@ func (a *App) applyEdit(m editedMsg) tea.Cmd {
 
 	if err != nil {
 		a.notice = "editor: " + err.Error()
+		return nil
+	}
+	if m.Kind == "output" {
+		// output is opened to be read: nothing of it is taken back, saved or not.
+		applied = true
+		a.notice = "back from the output"
 		return nil
 	}
 	if !saved {
