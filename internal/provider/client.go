@@ -202,16 +202,20 @@ func (c *Client) Chat(ctx context.Context, request ollama.Request, emit func(oll
 	}
 
 	var result ollama.Response
+	thoughts := thoughtSplit{emit: emit}
 	switch c.Profile.Kind {
 	case "plugin":
 		if c.Adapter == nil {
 			return ollama.Response{}, fmt.Errorf("plugin provider %s is unavailable", c.Name)
 		}
-		result, err = c.Adapter.Chat(ctx, request, emit)
+		result, err = c.Adapter.Chat(ctx, request, thoughts.take)
+		thoughts.settle(&result)
 	case "ollama":
-		result, err = c.Client.Chat(ctx, request, emit)
+		result, err = c.Client.Chat(ctx, request, thoughts.take)
+		thoughts.settle(&result)
 	case "openai":
-		result, err = c.api().OpenAI(ctx, request, emit)
+		result, err = c.api().OpenAI(ctx, request, thoughts.take)
+		thoughts.settle(&result)
 	case "anthropic":
 		result, err = c.api().Anthropic(ctx, request, emit)
 	case "codex-cli":
