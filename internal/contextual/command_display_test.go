@@ -102,13 +102,13 @@ func TestWrappedSuggestionsDisplayOnlyCommandAndReason(t *testing.T) {
 // the command and the fields it holds, with the reason it was not run, instead of its JSON.
 func TestARequestThatWasNotTakenIsShownAsWhatItSaid(t *testing.T) {
 	for name, test := range map[string]struct{ content, want string }{
-		"a surplus brace in a command request": {
-			"checking.\n\n```wraith-run\n{\"command\":\"cat hi\",\"reason\":\"verify one line\",\"title\":\"verify first line\"}}\n```\n",
-			"checking.\n\nrequest not run: action request has trailing data\n\n```sh\ncat hi\n```\n\n- title: verify first line\n- reason: verify one line\n",
+		"surplus braces in a command request": {
+			"checking.\n\n```wraith-run\n{\"command\":\"cat hi\",\"reason\":\"verify one line\",\"title\":\"verify first line\"}}}\n```\n",
+			"checking.\n\nrequest not run: action request has trailing data: the object is complete, and 2 closing braces follow it; remove them\n\n```sh\ncat hi\n```\n\n- title: verify first line\n- reason: verify one line\n",
 		},
-		"a surplus brace in a tool request": {
-			"```wraith-tool\n{\"tool\":\"extension\",\"name\":\"agent\",\"arguments\":{\"prompt\":\"run\\none command\",\"description\":\"create hi\"}}}\n```\n",
-			"request not run: action request has trailing data\n\n- tool: agent\n- description: create hi\n- prompt: run one command\n",
+		"surplus braces in a tool request": {
+			"```wraith-tool\n{\"tool\":\"extension\",\"name\":\"agent\",\"arguments\":{\"prompt\":\"run\\none command\",\"description\":\"create hi\"}}}}\n```\n",
+			"request not run: action request has trailing data: the object is complete, and 2 closing braces follow it; remove them\n\n- tool: agent\n- description: create hi\n- prompt: run one command\n",
 		},
 		"a block with a missed name": {
 			"```wraith_run\n{\"command\":\"cat hi\",\"reason\":\"look\"}\n```\n",

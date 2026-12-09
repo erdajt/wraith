@@ -1,9 +1,13 @@
 package contextual
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
-	"io"
+	"fmt"
+	"maps"
+	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -74,10 +78,16 @@ func decodeObject(text string, out any) error {
 	}
 
 	if _, err = d.Token(); err != nil {
-		return errors.New("unterminated action request")
+		return errors.New("unterminated action request: the object is not closed")
 	}
-	if _, err = d.Token(); err != io.EOF {
-		return errors.New("action request has trailing data")
+	rest := strings.TrimSpace(text[d.InputOffset():])
+	text = text[:d.InputOffset()]
+	switch braces := strings.Count(rest, "}"); {
+	case rest == "" || rest == "}":
+	case strings.Trim(rest, "} \t\r\n") == "":
+		return fmt.Errorf("action request has trailing data: the object is complete, and %d closing braces follow it; remove them", braces)
+	default:
+		return errors.New("action request has trailing data: the block holds the one object and nothing after its closing brace")
 	}
 
 	switch out.(type) {
@@ -94,7 +104,7 @@ func decodeObject(text string, out any) error {
 	d = json.NewDecoder(strings.NewReader(text))
 	d.DisallowUnknownFields()
 	if err = d.Decode(out); err != nil {
-		return errors.New("invalid action fields or value types")
+		return errors.New("invalid action fields or value types" + misfit(text, out))
 	}
 	if request, ok := out.(*ToolRequest); ok {
 		for field := range seen {
@@ -105,4 +115,33 @@ func decodeObject(text string, out any) error {
 		}
 	}
 	return nil
+}
+
+// misfit names the fields that keep a request object from its kind, and the fields the kind takes.
+func misfit(text string, out any) string {
+	var fields map[string]json.RawMessage
+	if json.Unmarshal([]byte(text), &fields) != nil {
+		return ""
+	}
+	var wrong []string
+	for _, name := range slices.Sorted(maps.Keys(fields)) {
+		var fresh any = &CommandRequest{}
+		if _, tool := out.(*ToolRequest); tool {
+			fresh = &ToolRequest{}
+		}
+		one, _ := json.Marshal(map[string]json.RawMessage{name: fields[name]})
+		d := json.NewDecoder(bytes.NewReader(one))
+		d.DisallowUnknownFields()
+		if d.Decode(fresh) != nil {
+			wrong = append(wrong, strconv.Quote(name))
+		}
+	}
+	if len(wrong) == 0 {
+		return ""
+	}
+	takes := "title, command, reason and background"
+	if _, tool := out.(*ToolRequest); tool {
+		takes = "tool, name and arguments"
+	}
+	return ": " + strings.Join(wrong, ", ") + " is not a field of the request or has a value of the wrong type. the request takes " + takes
 }

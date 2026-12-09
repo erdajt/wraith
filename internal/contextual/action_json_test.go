@@ -34,3 +34,22 @@ func TestWrongActionChannelExplainsCorrectionWithoutExposingProtocol(t *testing.
 		t.Fatalf("wrong command channel not explained: %v", err)
 	}
 }
+
+// TestARequestThatDoesNotFitIsToldWhatIsWrong takes a request with one closing brace too many and names what
+// keeps any other from being read.
+func TestARequestThatDoesNotFitIsToldWhatIsWrong(t *testing.T) {
+	request, err := RequestedCommand("```wraith-run\n{\"command\":\"cat hi\",\"reason\":\"look\"}}\n```\n")
+	if err != nil || request == nil || request.Command != "cat hi" {
+		t.Fatalf("one closing brace too many kept the request from being taken: %v", err)
+	}
+	for content, want := range map[string]string{
+		"```wraith-run\n{\"command\":\"cat hi\",\"reason\":\"look\"}}}\n```\n":            "2 closing braces follow it",
+		"```wraith-run\n{\"command\":\"cat hi\",\"reason\":\"look\"} then\n```\n":         "nothing after its closing brace",
+		"```wraith-run\n{\"command\":\"cat hi\",\"reason\":\"look\",\"to\":\"x\"}\n```\n": `"to" is not a field of the request or has a value of the wrong type. the request takes title, command, reason and background`,
+		"```wraith-run\n{\"command\":\"cat hi\",\"reason\":7}\n```\n":                     `"reason" is not a field`,
+	} {
+		if _, err := RequestedCommand(content); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%q: %v", content, err)
+		}
+	}
+}

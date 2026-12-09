@@ -58,7 +58,7 @@ wraith --provider codex
 
 both transports use the same approval window. manual, auto and dangerous modes offer command requests and the tools extensions register, among them the ones that read and stop a job. the check auto mode makes is a request of its own and offers no tools. blocks mode offers command requests only. compaction and structured extraction requests offer no tools. tool schemas count toward the request budget.
 
-native arguments stay private to the decoder until a completed response passes validation. multiple calls, mixed text/native requests and malformed arguments are rejected. corrective retries are visible and stop after three attempts. network and authentication failures are not retried as protocol corrections.
+native arguments stay private to the decoder until a completed response passes validation. multiple calls, mixed text/native requests and malformed arguments are rejected. corrective retries are visible and stop after three attempts. each tells the model what was wrong by name, never by value: the argument a tool does not take, the required one that is missing, the one of the wrong kind and the ones the tool does take, or the field a request does not have. one closing brace too many after a complete request object is taken as the slip it is; more than one, or text after the object, is rejected and said. network and authentication failures are not retried as protocol corrections.
 
 calls are converted to ordinary conversation text, and job receipts/results return as user evidence. provider call ids, native tool-result envelopes and signed thinking blocks are not replayed. wraith's durable job ids remain valid across compaction and resume. historical calls never execute on resume.
 
