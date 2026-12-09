@@ -161,14 +161,20 @@ func (a *App) sendConversation(c *conversation, text string, interrupt bool) (te
 		return a.within(c, a.sendQueued), nil
 	}
 	c.queued = append([]string{text}, c.queued...)
-	return a.within(c, func() tea.Cmd {
+	asked := c.proposal != nil && (c.popup != nil || c.held != nil)
+	cmd := a.within(c, func() tea.Cmd {
 		a.stopAgent("extension")
 		a.popup = nil
 		if a.cancel != nil && a.busy {
 			a.cancel()
 		}
 		return a.sendQueued()
-	}), nil
+	})
+	a.unlend()
+	if asked {
+		a.shown.notice = a.named(c) + " was given a new task, so the command it asked you about is withdrawn"
+	}
+	return cmd, nil
 }
 
 // stopConversation ends a background conversation; settle reports it once nothing of it runs any more.

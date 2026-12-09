@@ -262,3 +262,32 @@ func TestStoppedConversationReportsAfterItsCommandHasEnded(t *testing.T) {
 		t.Fatalf("the conversation reported before its command ended: %+v", report)
 	}
 }
+
+// TestARequestWithdrawnByANewTaskSaysSo tells the user why an approval left the screen when the assistant gave
+// the agent that asked a new task in its place.
+func TestARequestWithdrawnByANewTaskSaysSo(t *testing.T) {
+	a := fixture(t)
+	var asked atomic.Bool
+	replies(a, func(string) string {
+		if asked.Swap(true) {
+			return "done differently"
+		}
+		return "```wraith-run\n{\"command\":\"id\",\"reason\":\"look\"}\n```"
+	})
+	a.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
+	c := asking(t, a, "scout")
+	quiet(a)
+	a.Update(tick(time.Now()))
+	if a.lent != c || c.popup == nil {
+		t.Fatal("the dialog was not lent")
+	}
+	if _, err := a.sendConversation(c, "do it another way", true); err != nil {
+		t.Fatal(err)
+	}
+	if a.lent != nil || c.popup != nil || c.proposal != nil || !strings.Contains(a.notice, "scout was given a new task") {
+		t.Fatalf("the approval left the screen without a word: lent=%t %q", a.lent != nil, a.notice)
+	}
+	if view := a.View(); strings.Contains(view, "APPROVAL REQUIRED") || !strings.Contains(view, "is withdrawn") {
+		t.Fatal("the screen does not say the request was withdrawn")
+	}
+}
