@@ -13,6 +13,11 @@ import (
 	"github.com/erdajt/wraith/internal/terminal"
 )
 
+const (
+	adriftGrace       = 5 * time.Second
+	terminalTextLimit = 192 << 10
+)
+
 // shell is the terminal whose window has the keys, and the buffer it runs for.
 func (a *App) shell() (string, *pane) {
 	view := a.focusedSurfaceView()
@@ -70,7 +75,7 @@ func (a *App) settleShells() tea.Cmd {
 		commands = append(commands, a.startShell(a.surfaceBuffers[id]))
 	}
 	a.adrift = slices.DeleteFunc(a.adrift, func(p *pane) bool {
-		gone := a.plugins == nil || time.Since(p.Adrift) > 5*time.Second && a.plugins.Surfaces().OwnerLease(p.Owner) == ""
+		gone := a.plugins == nil || time.Since(p.Adrift) > adriftGrace && a.plugins.Surfaces().OwnerLease(p.Owner) == ""
 		if gone {
 			p.PTY.Close()
 		}

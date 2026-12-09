@@ -107,7 +107,7 @@ func (a *App) startWorkspaceQuery(runtime *plugin.Runtime, query plugin.Workspac
 		}
 		lines, size := strings.Split(clean(terminalText(shell.Screen)), "\n"), 0
 		first := len(lines)
-		for first > 0 && size+len(lines[first-1]) < 192<<10 {
+		for first > 0 && size+len(lines[first-1]) < terminalTextLimit {
 			first--
 			size += len(lines[first]) + 4
 		}

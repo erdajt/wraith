@@ -33,6 +33,9 @@ func (s *SurfaceStore) HostApply(mutation SurfaceMutation) (SurfaceDelta, error)
 	return s.apply(mutation)
 }
 
+// MaxTerminals is how many shells run at once.
+const MaxTerminals = 8
+
 // admitTerminal checks what a terminal buffer asks the host to run, and that the store holds few enough shells.
 func (s *SurfaceStore) admitTerminal(buffer SurfaceBuffer) error {
 	terminal := buffer.Terminal
@@ -56,8 +59,8 @@ func (s *SurfaceStore) admitTerminal(buffer SurfaceBuffer) error {
 			shells++
 		}
 	}
-	if shells >= 8 {
-		return errors.New("terminal limit reached: 8 shells are open")
+	if shells >= MaxTerminals {
+		return fmt.Errorf("terminal limit reached: %d shells are open", MaxTerminals)
 	}
 	return nil
 }

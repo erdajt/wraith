@@ -2,6 +2,8 @@ package plugin
 
 import lua "github.com/yuin/gopher-lua"
 
+const terminalSendLimit = 64 << 10
+
 // installTerminals lets an extension open a shell as a buffer and ask the host to act on one.
 func (e *engine) installTerminals(api *lua.LTable) {
 	L := e.L
@@ -32,7 +34,7 @@ func (e *engine) installTerminals(api *lua.LTable) {
 			effect := Effect{Name: "terminal." + name, Argument: id}
 			if name == "send" {
 				text := L.CheckString(2)
-				if len(text) == 0 || len(text) > 64<<10 {
+				if len(text) == 0 || len(text) > terminalSendLimit {
 					L.RaiseError("terminals.send takes 1 byte to 64 kib of input")
 				}
 				effect.Data = text
