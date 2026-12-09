@@ -25,6 +25,8 @@ func regionFixture(t *testing.T, a *App, owner string, region plugin.SurfaceRegi
 func TestSurfaceRegionsReplaceRestoreAndReserveLayout(t *testing.T) {
 	a := pluginFixture(t, "")
 	a.width, a.height = 90, 28
+	// without the row of keys, the title moves up into its row and the footer takes the last one.
+	a.Config.Tips = false
 	regionFixture(t, a, "core", plugin.SurfaceRegion{Slot: "header", Lines: []string{"base header"}})
 	regionFixture(t, a, "config", plugin.SurfaceRegion{Slot: "header", Lines: []string{"owned header"}})
 	regionFixture(t, a, "config", plugin.SurfaceRegion{Slot: "sidebar", Width: 24, Lines: []string{"scope", "local only"}})
@@ -32,14 +34,14 @@ func TestSurfaceRegionsReplaceRestoreAndReserveLayout(t *testing.T) {
 	regionFixture(t, a, "config", plugin.SurfaceRegion{Slot: "welcome", Width: 16, Lines: []string{"custom workspace"}})
 	regionFixture(t, a, "config", plugin.SurfaceRegion{Slot: "prompt", Lines: []string{"custom prompt"}})
 	rows := strings.Split(ansi.Strip(a.View()), "\n")
-	if !strings.HasPrefix(rows[0], "owned header") || !strings.Contains(rows[a.height-2], "owned footer") || !strings.Contains(strings.Join(rows, "\n"), "custom workspace") || !strings.Contains(rows[4+a.bodyHeight()], "custom prompt") {
+	if !strings.HasPrefix(rows[0], "owned header") || !strings.Contains(rows[a.height-1], "owned footer") || !strings.Contains(rows[a.height-2], a.Session.ID[:8]) || !strings.Contains(strings.Join(rows, "\n"), "custom workspace") || !strings.Contains(rows[4+a.bodyHeight()], "custom prompt") {
 		t.Fatal("replacement regions were not visible in their slots")
 	}
 	if a.mainWidth() != 90 || a.conversationWidth() != 65 || a.windowPlaces()[0].width != 65 || !strings.Contains(rows[3][65:], "scope") {
 		t.Fatal("sidebar did not reserve only the conversation body")
 	}
 	a.commandMode, a.command = true, "settings"
-	if rows = strings.Split(ansi.Strip(a.View()), "\n"); !strings.Contains(rows[a.height-2], ":settings") {
+	if rows = strings.Split(ansi.Strip(a.View()), "\n"); !strings.Contains(rows[a.height-2], ":settings") || !strings.Contains(rows[a.height-1], "owned footer") {
 		t.Fatal("footer replacement hid active command entry")
 	}
 	a.plugins.Surfaces().RevokeOwner("config")

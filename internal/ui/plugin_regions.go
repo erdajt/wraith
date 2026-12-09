@@ -44,12 +44,13 @@ func (a *App) drawSurfaceRegions(rows []string, p palette) {
 	if region, ok := a.surfaceRegion("header"); ok {
 		rows[0] = regionLines(region, a.width, 1, p)[0]
 	}
-	if region, ok := a.surfaceRegion("footer"); ok && !a.commandMode && !a.searchMode {
-		if p.Tips {
-			// a user who wants the row of keys keeps it: it moves down a row to make room.
-			rows[a.height-1] = rows[a.height-2]
+	if region, ok := a.surfaceRegion("footer"); ok {
+		if !p.Tips && !a.commandMode && !a.searchMode {
+			// the footer is the last row of the screen. the title moves up into the row the keys left free;
+			// a user who wants the row of keys keeps that instead.
+			rows[a.height-2] = rows[a.height-1]
 		}
-		rows[a.height-2] = regionLines(region, a.width, 1, p)[0]
+		rows[a.height-1] = regionLines(region, a.width, 1, p)[0]
 	}
 	if region, ok := a.surfaceRegion("sidebar"); ok {
 		start := a.conversationWidth()

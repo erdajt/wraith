@@ -144,6 +144,7 @@ behind `wraith.capabilities.status`, every callback gets `ctx.status`: what a st
 | `agent`, `conversation`, `title` | the name of the agent on screen or empty, the id of your own conversation, and the title of the one on screen |
 | `commands_running`, `commands_waited` | commands that still run, and those of them a turn of the assistant waits for |
 | `width`, `tips` | the terminal's columns, and whether the user wants keys named on screen |
+| `palette`, `background` | the theme's colours as hex (`bg`, `fg`, `muted`, `accent`, `second`, `border`, `warn`, `variable`), for a display that mixes its own from them, and `theme` or `inherit`: whether the theme's background is drawn or the terminal's is kept. `bg` is the theme's either way |
 
 `status_changed` is sent when any of it changes; the count of tokens moves in steps of 256, so a reply being written does not announce every word. a display draws from `ctx.status` on `ready`, `session_changed` and `status_changed`. an extension that names keys leaves them out when `ctx.status.tips` is false.
 

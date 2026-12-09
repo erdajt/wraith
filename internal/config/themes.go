@@ -16,6 +16,9 @@ type Palette struct {
 	Warn        string `json:"warn" yaml:"warn"`
 	// Tips says whether key tips are drawn; it follows the tips setting and is not part of a theme.
 	Tips bool `json:"-" yaml:"-"`
+	// Ink is the theme's own background. it stays when the terminal's background is inherited, so text drawn
+	// on a block of colour is still as dark as the theme means it to be.
+	Ink string `json:"-" yaml:"-"`
 }
 
 // BuiltinThemes returns the built-in named color palettes.
@@ -105,6 +108,7 @@ func (c Config) Palette() Palette {
 		p.HintCancel = "#f9e2af"
 	}
 
+	p.Ink = p.BG
 	if c.Appearance.Background == "inherit" {
 		p.BG = ""
 	}

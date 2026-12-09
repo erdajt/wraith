@@ -133,7 +133,7 @@ wraith.regions.set(header, { lines = { "review workspace · ready" } })
 | slot | placement |
 | --- | --- |
 | `header` | first application row; one line |
-| `footer` | key-hint row; one line; active command and search entry remain visible |
+| `footer` | the last row of the screen; one line. the title moves up into the row above, or the row of keys stays there for a user who wants tips; command and search entry are typed in that row |
 | `sidebar` | right edge of the conversation body; `width` from 1 to 120 |
 | `body` | passive overlay with positive `width` and `height`, optional `row` and `column` |
 | `welcome` | centered within empty native conversation views; optional `width` |

@@ -93,6 +93,8 @@
 ---@field width integer the terminal's columns
 ---@field tips boolean whether the user wants key tips drawn
 ---@field agents Wraith.AgentStatus[] the agents of the user's conversation, at most the 64 started last
+---@field palette table<string, string> the theme's colours as hex: bg, fg, muted, accent, second, border, warn, variable
+---@field background 'theme'|'inherit' whether the theme's background is drawn or the terminal's is kept
 ---@field agents_working integer
 ---@field commands_running integer the commands that still run, in the background or with a turn waiting
 ---@field commands_waited integer those of them a turn of the assistant waits for
