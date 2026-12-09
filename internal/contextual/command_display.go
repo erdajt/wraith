@@ -138,17 +138,14 @@ func display(content string, answered bool) string {
 	return displayMisnamed(displayTools(out.String(), answered))
 }
 
-// misnamed are the names a model gives a request block when it misses the name. such a block requests nothing.
-var misnamed = map[string]string{"wraith_run": "wraith-run", "wraith_tool": "wraith-tool"}
-
-// displayMisnamed shows a block with a missed name as the request it was meant to be and says it was not taken.
+// displayMisnamed shows a block whose name misses a request's as what it said, and says it was not taken.
 func displayMisnamed(content string) string {
 	for _, name := range []string{"wraith_run", "wraith_tool"} {
 		var out strings.Builder
 		position := 0
 		for _, section := range commandSections(content, name) {
 			out.WriteString(content[position:section.start])
-			out.WriteString(unrun(section.text, "the block is named "+name+", and a request is named "+misnamed[name], "[invalid request; nothing was run]"))
+			out.WriteString(unrun(section.text, "the block is named "+name+", and a request is named "+strings.ReplaceAll(name, "_", "-"), "[invalid request; nothing was run]"))
 			position = section.end
 		}
 		out.WriteString(content[position:])
@@ -159,8 +156,7 @@ func displayMisnamed(content string) string {
 
 const unrunValue = 400
 
-// unrun shows what can still be read of a request that was not taken: the command as a command, and every
-// other field on a line of its own. unreadable is what is shown when nothing can be read.
+// unrun shows the command and the fields that can be read of a request that was not taken, or unreadable.
 func unrun(text, why, unreadable string) string {
 	fields := looseFields(text)
 	if len(fields) == 0 {
@@ -192,8 +188,7 @@ func unrun(text, why, unreadable string) string {
 	return out.String()
 }
 
-// looseFields reads the fields of a request object that may have surplus closing braces: its own in a fixed
-// order, then those of its arguments.
+// looseFields reads a request's fields, then its arguments', through surplus closing braces.
 func looseFields(text string) [][2]string {
 	text = strings.TrimSpace(text)
 	var object map[string]json.RawMessage

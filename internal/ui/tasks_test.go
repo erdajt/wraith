@@ -23,7 +23,6 @@ func TestShippedTasksDrawWhatRunsAboveThePrompt(t *testing.T) {
 		t.Run(shape.name, func(t *testing.T) {
 			a := fixture(t)
 			a.width, a.height, a.focus = 110, 40, "chat"
-			// the strip names its keys whatever the user's tips say, unless it is told to follow them.
 			a.Config.Tips = false
 			ready := shipped(t, a, shape.configuration)
 			requests(a)

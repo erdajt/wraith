@@ -32,10 +32,7 @@ var codexStartup = 10 * time.Second
 // does not allow: the assistant acts only through the requests wraith shows the user.
 var codexItems = []string{"userMessage", "agentMessage", "reasoning", "plan", "contextCompaction"}
 
-// Codex runs one turn through the installed codex's app server. the instructions are wraith's own and replace
-// codex's, the conversation is given as the messages it is made of, and the reply and the reasoning arrive
-// piece by piece as the model writes them. a turn may hold several messages; each starts a paragraph of
-// the reply, so a request block that follows a remark begins on a line of its own.
+// Codex runs one turn through the installed codex's app server under wraith's instructions, piece by piece.
 func Codex(ctx context.Context, cfg config.Provider, req ollama.Request, emit func(ollama.Response)) (ollama.Response, error) {
 	result := ollama.Response{Message: session.Message{Role: "assistant"}}
 	if len(cfg.Command) == 0 {

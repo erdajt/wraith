@@ -50,27 +50,26 @@ type Usage struct {
 }
 
 type Session struct {
-	RunReferences []string `json:"run_references,omitempty"`
-	DeliveredRuns []string `json:"delivered_runs,omitempty"`
-	Provider      string   `json:"provider,omitempty"`
-	Directory     string   `json:"directory,omitempty"`
-	SharedRuns    []string `json:"shared_runs,omitempty"`
-	Version       int      `json:"version"`
-	ID            string   `json:"id"`
-	Title         string   `json:"title"`
-	// Named says the title was written for the conversation, not cut from the user's first words.
-	Named    bool      `json:"named,omitempty"`
-	Model    string    `json:"model"`
-	Created  time.Time `json:"created"`
-	Updated  time.Time `json:"updated"`
-	Messages []Message `json:"messages"`
-	Draft    string    `json:"draft,omitempty"`
-	Summary  string    `json:"summary,omitempty"`
-	Facts    []string  `json:"facts,omitempty"`
-	Pins     []string  `json:"pins,omitempty"`
-	Archives []string  `json:"archives,omitempty"`
-	Declines int       `json:"declines"`
-	Usage    Usage     `json:"usage"`
+	RunReferences []string  `json:"run_references,omitempty"`
+	DeliveredRuns []string  `json:"delivered_runs,omitempty"`
+	Provider      string    `json:"provider,omitempty"`
+	Directory     string    `json:"directory,omitempty"`
+	SharedRuns    []string  `json:"shared_runs,omitempty"`
+	Version       int       `json:"version"`
+	ID            string    `json:"id"`
+	Title         string    `json:"title"`
+	Named         bool      `json:"named,omitempty"`
+	Model         string    `json:"model"`
+	Created       time.Time `json:"created"`
+	Updated       time.Time `json:"updated"`
+	Messages      []Message `json:"messages"`
+	Draft         string    `json:"draft,omitempty"`
+	Summary       string    `json:"summary,omitempty"`
+	Facts         []string  `json:"facts,omitempty"`
+	Pins          []string  `json:"pins,omitempty"`
+	Archives      []string  `json:"archives,omitempty"`
+	Declines      int       `json:"declines"`
+	Usage         Usage     `json:"usage"`
 	// Parent names the session a conversation was started beside; such a conversation belongs to an extension, not to the session list.
 	Parent string `json:"parent,omitempty"`
 	// Label is the short name its owner gave it.

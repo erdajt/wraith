@@ -98,7 +98,6 @@ func surfaceStyle(text string, style plugin.SurfaceStyle, p palette) string {
 			foreground = resolved
 		}
 		if style.Foreground == "bg" && foreground == "" {
-			// the terminal's background is inherited: text on a block of colour takes the theme's own.
 			foreground = p.Ink
 		}
 	}
