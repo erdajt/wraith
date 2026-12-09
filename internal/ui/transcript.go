@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 	"unicode"
 
 	"github.com/erdajt/wraith/internal/markdown"
@@ -152,6 +153,21 @@ func (a *App) windowTranscript(view *conversationView, w int, focused bool) []re
 			add(bold(c, marker+" "+label)+ink(p.Muted, fmt.Sprintf("  %02d%s", turns, meta)), i)
 		}
 
+		// a reply still being written thinks for as long as it has not said anything yet.
+		thinks := i == len(a.Session.Messages) && a.phase == "thinking" && !a.thinkingSince.IsZero()
+		if m.Thinking == "" && (m.Thought > 0 || thinks) {
+			// the provider says the model thought and keeps the text: the row says so, and has nothing to unfold.
+			section = "thinking-header"
+			start := len(out)
+			said := "◦ thought for " + spent(m.Thought)
+			if thinks {
+				said = "◦ thinking · " + spent(time.Since(a.thinkingSince).Milliseconds())
+			}
+			add(ink(p.Muted, said), i)
+			for j := start; j < len(out); j++ {
+				out[j].Thinking = true
+			}
+		}
 		if m.Thinking != "" {
 			expanded := a.thinkingOpen(i)
 			arrow := "▸"
@@ -160,7 +176,13 @@ func (a *App) windowTranscript(view *conversationView, w int, focused bool) []re
 			}
 			section = "thinking-header"
 			start := len(out)
-			add(ink(p.Muted, arrow+" thinking · ")+keyHints(a.Config.Keys["thinking_toggle"]+" or click to toggle", p), i)
+			said := arrow + " thinking · "
+			if thinks {
+				said += spent(time.Since(a.thinkingSince).Milliseconds()) + " · "
+			} else if m.Thought > 1 {
+				said = arrow + " thought for " + spent(m.Thought) + " · "
+			}
+			add(ink(p.Muted, said)+keyHints(a.Config.Keys["thinking_toggle"]+" or click to toggle", p), i)
 			for j := start; j < len(out); j++ {
 				out[j].Thinking = true
 			}

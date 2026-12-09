@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"fmt"
 	"regexp"
 	"strings"
 
@@ -178,4 +179,13 @@ func (a *App) stepMessage(direction int) {
 		}
 	}
 	a.jumpSelected()
+}
+
+// spent says how long something took the way a person would, from milliseconds.
+func spent(milliseconds int64) string {
+	seconds := max(1, (milliseconds+500)/1000)
+	if seconds < 60 {
+		return fmt.Sprintf("%ds", seconds)
+	}
+	return fmt.Sprintf("%dm %02ds", seconds/60, seconds%60)
 }

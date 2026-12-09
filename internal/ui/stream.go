@@ -324,8 +324,15 @@ func (a *App) receive(m streamMsg) tea.Cmd {
 		a.partial.Content += m.Chunk.Message.Content
 		a.partial.Thinking += m.Chunk.Message.Thinking
 		a.phase = "responding"
-		if m.Chunk.Message.Thinking != "" {
+		if m.Chunk.Message.Thinking != "" || m.Chunk.Thinks {
 			a.phase = "thinking"
+		}
+		if m.Chunk.Thinks {
+			// the provider says the model thinks; whether it shares the text is seen as the pieces arrive.
+			a.partial.Thought, a.thinkingSince = max(a.partial.Thought, 1), time.Now()
+		} else if m.Chunk.Message.Content != "" && !a.thinkingSince.IsZero() {
+			// the first word ends the thinking: until the provider gives its own count, this one stands.
+			a.partial.Thought, a.thinkingSince = max(1, time.Since(a.thinkingSince).Milliseconds()), time.Time{}
 		}
 		return a.next()
 	}

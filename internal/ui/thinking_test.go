@@ -3,44 +3,46 @@ package ui
 import (
 	"strings"
 	"testing"
+	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	"github.com/erdajt/wraith/internal/ollama"
 	"github.com/erdajt/wraith/internal/session"
 )
 
-func TestThinkingExpandsWithVimKeyAndMouse(t *testing.T) {
+// TestThinkingIsShownAsTheProviderReportsIt draws thinking only where the provider marked it: text it shared folds
+// under a row with the time it took, thinking it kept to itself is one row that says so, and a reply still being
+// written says that the model thinks before it has a word of it.
+func TestThinkingIsShownAsTheProviderReportsIt(t *testing.T) {
 	a := fixture(t)
-	a.Session.Messages = []session.Message{{Role: "assistant", Content: "answer", Thinking: "visible reasoning"}}
 	a.focus = "chat"
-	a.selected = 0
-	a.follow = false
-
-	if strings.Contains(a.View(), "visible reasoning") {
-		t.Fatal("thinking should start collapsed")
+	a.Session.Messages = []session.Message{
+		{Role: "user", Content: "what listens?"},
+		{Role: "assistant", Content: "ssh and http.", Thinking: "two ports answered", Thought: 2400},
+		{Role: "user", Content: "and the versions?"},
+		{Role: "assistant", Content: "openssh 9.6.", Thought: 7300},
+		{Role: "user", Content: "thanks"},
+		{Role: "assistant", Content: "any time."},
 	}
-
-	a.key(key("za"))
-
-	if !strings.Contains(a.View(), "visible reasoning") {
-		t.Fatal("vim toggle did not expand")
-	}
-
-	lines := a.transcript(a.mainWidth() - 5)
-	for i, line := range lines {
-		if line.Thinking {
-			a.Update(tea.MouseMsg{X: 4, Y: 3 + i, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
-			break
+	text := shown(a)
+	for _, want := range []string{"▸ thought for 2s · ", "◦ thought for 7s\nopenssh 9.6."} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("thinking is not drawn with what the provider reported (%q):\n%s", want, text)
 		}
 	}
-
-	if strings.Contains(a.View(), "visible reasoning") {
-		t.Fatal("mouse did not collapse")
+	if strings.Count(text, "thought for")+strings.Count(text, "thinking") != 2 {
+		t.Fatalf("a reply the provider reported no thinking for is drawn with some:\n%s", text)
 	}
 
-	a.Config.Appearance.Mouse = false
-	a.Update(tea.MouseMsg{X: 4, Y: 4, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
-
-	if a.thinkingOpen(0) {
-		t.Fatal("disabled mouse still toggles")
+	a.Session.Messages = a.Session.Messages[:1]
+	a.busy, a.streamSerial = true, 3
+	a.partial = session.Message{Role: "assistant"}
+	a.receive(streamMsg{Serial: 3, Chunk: ollama.Response{Thinks: true}})
+	a.thinkingSince = time.Now().Add(-4 * time.Second)
+	if text = shown(a); !strings.Contains(text, "◦ thinking · 4s") || a.phase != "thinking" {
+		t.Fatalf("a reply that thinks before its first word does not say so:\n%s", text)
+	}
+	a.receive(streamMsg{Serial: 3, Chunk: ollama.Response{Message: session.Message{Content: "ssh "}}})
+	if text = shown(a); strings.Contains(text, "thinking · ") || !strings.Contains(text, "◦ thought for 4s\nssh") || a.phase != "responding" {
+		t.Fatalf("a reply that has begun to answer still reads as thinking:\n%s", text)
 	}
 }

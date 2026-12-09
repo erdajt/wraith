@@ -69,7 +69,9 @@ func CLI(ctx context.Context, cfg config.Provider, req ollama.Request, emit func
 			return result, err
 		}
 
-		argv = append(argv, "-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages", "--safe-mode", "--tools", "", "--disallowedTools", "mcp__*", "--disable-slash-commands", "--system-prompt-file", path)
+		argv = append(argv, "-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages", "--safe-mode", "--tools", "", "--disallowedTools", "mcp__*", "--disable-slash-commands", "--system-prompt-file", path,
+			// without this the newer models think and keep the text: the stream carries empty thinking pieces.
+			"--settings", `{"showThinkingSummaries":true}`)
 		if req.Model != "" && req.Model != "default" {
 			argv = append(argv, "--model", req.Model)
 		}
@@ -113,12 +115,16 @@ func CLI(ctx context.Context, cfg config.Provider, req ollama.Request, emit func
 
 	scanner := bufio.NewScanner(stdout)
 	scanner.Buffer(make([]byte, 64<<10), 4<<20)
+	thinking := thoughtClock{emit: emit}
 	for scanner.Scan() {
 		if len(bytes.TrimSpace(scanner.Bytes())) == 0 {
 			continue
 		}
 
-		if err = cliEvent(cfg.Kind, scanner.Bytes(), &result, emit); err != nil {
+		if err = cliEvent(cfg.Kind, scanner.Bytes(), &result, emit); err == nil {
+			thinking.observe(scanner.Bytes(), &result)
+		}
+		if err != nil {
 			cancel()
 			break
 		}

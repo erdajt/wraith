@@ -38,7 +38,9 @@ type Request struct {
 	Options          Options           `json:"options"`
 }
 type Response struct {
-	Calls        []Call          `json:"-"`
+	Calls []Call `json:"-"`
+	// Thinks marks a streamed piece that carries no text and says the model has begun to think.
+	Thinks       bool            `json:"-"`
 	Message      session.Message `json:"message"`
 	Done         bool            `json:"done"`
 	Reason       string          `json:"done_reason"`

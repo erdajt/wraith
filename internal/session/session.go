@@ -10,12 +10,15 @@ import (
 )
 
 type Message struct {
-	Evidence    *Evidence `json:"evidence,omitempty"`
-	Role        string    `json:"role"`
-	Content     string    `json:"content"`
-	Thinking    string    `json:"thinking,omitempty"`
-	Edited      bool      `json:"edited,omitempty"`
-	Interrupted bool      `json:"interrupted,omitempty"`
+	Evidence *Evidence `json:"evidence,omitempty"`
+	Role     string    `json:"role"`
+	Content  string    `json:"content"`
+	Thinking string    `json:"thinking,omitempty"`
+	// Thought is how long the model thought before or between its words, in milliseconds, as the provider
+	// reports it. a provider may report that the model thought and keep the text to itself.
+	Thought     int64 `json:"thought_ms,omitempty"`
+	Edited      bool  `json:"edited,omitempty"`
+	Interrupted bool  `json:"interrupted,omitempty"`
 }
 
 // Notice reports whether the application wrote this message: a job receipt, result, decline or snapshot.

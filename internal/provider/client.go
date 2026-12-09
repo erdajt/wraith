@@ -2,6 +2,7 @@ package provider
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os/exec"
 	"strings"
@@ -182,7 +183,15 @@ func (c *Client) Chat(ctx context.Context, request ollama.Request, emit func(oll
 		result, err = c.api().OpenAI(ctx, request, emit)
 	case "anthropic":
 		result, err = c.api().Anthropic(ctx, request, emit)
-	case "codex-cli", "claude-cli":
+	case "codex-cli":
+		// the app server streams the reply and takes wraith's instructions as its own; a codex too old to
+		// have one still answers through exec, whole messages at a time.
+		result, err := Codex(ctx, c.Profile, request, emit)
+		if errors.Is(err, errNoAppServer) {
+			return CLI(ctx, c.Profile, request, emit)
+		}
+		return result, err
+	case "claude-cli":
 		return CLI(ctx, c.Profile, request, emit)
 	default:
 		return ollama.Response{}, fmt.Errorf("unsupported provider kind: %s", c.Profile.Kind)

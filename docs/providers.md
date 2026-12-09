@@ -8,7 +8,7 @@
 | `ollama` | native streaming chat | installed models from `/api/tags` |
 | `openai` | openai-compatible chat completions and sse | `/models`, or configured ids |
 | `anthropic` | messages api and sse | `/models`, or configured ids |
-| `codex-cli` | installed `codex exec` with json events | native cached catalog, then app-server `model/list`; configurable ids |
+| `codex-cli` | installed codex through its app server, streamed; `codex exec` when it has none | native cached catalog, then app-server `model/list`; configurable ids |
 | `claude-cli` | installed `claude -p` with streaming json | configured ids, or `default` with the cli aliases `fable`, `opus` and `sonnet` |
 
 built-in profiles are `ollama`, `openai`, `anthropic`, `deepseek`, `codex` and `claude`. add any number of named compatible endpoints. model availability and thinking capabilities vary by account and model; configured catalogs are explicit ids, not a claim that the service grants access.
@@ -65,6 +65,10 @@ calls are converted to ordinary conversation text, and job receipts/results retu
 ## cli profiles
 
 install and authenticate the CLI separately. the default profiles reuse its saved login. `command` is an executable-and-arguments array, allowing an absolute path or your own wrapper. `/model` opens the codex catalog and supports `j`/`k`, arrows, filtering and enter. choosing a model saves it as that provider's default and refreshes its context and thinking settings. `/model exact-model-id` also selects directly.
+
+a codex turn runs on the app server of the installed codex (`codex app-server`), one short-lived process per request. wraith's instructions are given as the thread's base instructions, so they replace codex's own instead of sitting under them; the earlier conversation is given as the user and assistant messages it is made of, and the last message opens the turn. the reply arrives word by word, and so does the reasoning when the model shares a summary. the thread is ephemeral, read-only and never asks for approval, with the shell, web search and apps switched off; an item that is codex using a tool of its own ends the turn with an error. a codex without an app server answers through `codex exec`, which delivers whole messages.
+
+a claude turn runs `claude -p` with streaming json and partial messages, so text arrives word by word. wraith passes `--settings '{"showThinkingSummaries":true}'`: without it the newer models think and the stream carries empty thinking pieces.
 
 codex discovery reads `$CODEX_HOME/models_cache.json`, or `~/.codex/models_cache.json`. hidden models are excluded. when the cache is absent or unusable, wraith starts the native app server for a bounded `model/list` request; it does not start a conversation or generation. cached entries reflect the last codex catalog refresh and do not guarantee current account access. run codex itself to refresh stale metadata.
 

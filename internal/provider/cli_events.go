@@ -3,9 +3,45 @@ package provider
 import (
 	"encoding/json"
 	"errors"
+	"time"
 
 	"github.com/erdajt/wraith/internal/ollama"
 )
+
+// thoughtClock times the thinking blocks of a claude stream: the stream says where one opens and closes, and
+// often nothing else about it.
+type thoughtClock struct {
+	emit  func(ollama.Response)
+	since time.Time
+	block int
+}
+
+// observe notes a thinking block that opens or closes, and adds the time it took to the reply.
+func (c *thoughtClock) observe(data []byte, result *ollama.Response) {
+	var event struct {
+		Type  string `json:"type"`
+		Event struct {
+			Type  string `json:"type"`
+			Index int    `json:"index"`
+			Block struct {
+				Type string `json:"type"`
+			} `json:"content_block"`
+		} `json:"event"`
+	}
+	if json.Unmarshal(data, &event) != nil || event.Type != "stream_event" {
+		return
+	}
+	switch {
+	case event.Event.Type == "content_block_start" && (event.Event.Block.Type == "thinking" || event.Event.Block.Type == "redacted_thinking"):
+		c.since, c.block = time.Now(), event.Event.Index
+		if c.emit != nil {
+			c.emit(ollama.Response{Thinks: true})
+		}
+	case event.Event.Type == "content_block_stop" && !c.since.IsZero() && event.Event.Index == c.block:
+		result.Message.Thought += max(1, time.Since(c.since).Milliseconds())
+		c.since = time.Time{}
+	}
+}
 
 // cliEvent accumulates cli response events and rejects native tool execution events.
 func cliEvent(kind string, data []byte, result *ollama.Response, emit func(ollama.Response)) error {

@@ -142,6 +142,7 @@ printf '%s\n' '{"type":"turn.completed"}' '{"type":"result","result":"ok"}'
 				pair("--disallowedTools", "mcp__*")
 				pair("--effort", "high")
 				pair("--output-format", "stream-json")
+				pair("--settings", `{"showThinkingSummaries":true}`)
 
 				if !slices.Contains(args, "--safe-mode") || read("system") != "custom instructions" || strings.TrimSpace(read("mode")) != "600" {
 					t.Fatal("system context or restrictions missing")
@@ -165,5 +166,33 @@ func TestCLIRejectsNativeToolsAtStart(t *testing.T) {
 		if err := cliEvent(test.kind, []byte(test.event), &ollama.Response{}, nil); err == nil {
 			t.Fatal("native tool event ignored")
 		}
+	}
+}
+
+// TestClaudeStreamSaysWhenTheModelThinksAndForHowLong hands on the opening of a thinking block before any of its
+// text, and counts the time the block took whether or not the provider shared what was thought.
+func TestClaudeStreamSaysWhenTheModelThinksAndForHowLong(t *testing.T) {
+	script := filepath.Join(t.TempDir(), "claude")
+	events := `{"type":"stream_event","event":{"type":"content_block_start","index":0,"content_block":{"type":"thinking","thinking":""}}}
+{"type":"stream_event","event":{"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":""}}}
+{"type":"stream_event","event":{"type":"content_block_delta","index":0,"delta":{"type":"signature_delta","signature":"abc"}}}
+{"type":"stream_event","event":{"type":"content_block_stop","index":0}}
+{"type":"stream_event","event":{"type":"content_block_start","index":1,"content_block":{"type":"text","text":""}}}
+{"type":"stream_event","event":{"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":"391"}}}
+{"type":"stream_event","event":{"type":"content_block_stop","index":1}}
+{"type":"result","result":"391","usage":{"input_tokens":4,"output_tokens":2}}`
+	if err := os.WriteFile(script, []byte("#!/bin/sh\ncat >/dev/null\ncat <<'EVENTS'\n"+events+"\nEVENTS\n"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	var pieces []string
+	result, err := CLI(context.Background(), config.Provider{Kind: "claude-cli", Command: []string{script}}, ollama.Request{Messages: []session.Message{{Role: "user", Content: "17*23"}}}, func(chunk ollama.Response) {
+		if chunk.Thinks {
+			pieces = append(pieces, "<thinks>")
+		} else {
+			pieces = append(pieces, chunk.Message.Thinking+chunk.Message.Content)
+		}
+	})
+	if err != nil || result.Message.Content != "391" || result.Message.Thinking != "" || result.Message.Thought < 1 || !slices.Equal(pieces, []string{"<thinks>", "391"}) {
+		t.Fatalf("thinking was not reported: %+v %q %v", result.Message, pieces, err)
 	}
 }

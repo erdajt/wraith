@@ -25,6 +25,8 @@ type conversation struct {
 	busy, compacting, executing bool
 	// deferred holds what the user asked for while the assistant was answering and that waits for the answer.
 	deferred []deferredChange
+	// thinkingSince is when the reply being written last began to think, for the time shown beside it.
+	thinkingSince time.Time
 	// modelWait names the turn that goes on by itself once the model has loaded: the model was changed in
 	// the middle of it. it is the session and the turn, so a turn that ended meanwhile is not taken up again.
 	modelWait     string
