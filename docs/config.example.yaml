@@ -198,4 +198,5 @@ keys:
     thinking_toggle: za
 animations: true
 tips: false
+escape_cancels: true
 

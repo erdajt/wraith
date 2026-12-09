@@ -25,7 +25,7 @@ var commandSpecs = []commandSpec{
 	{"thinking", "toggle reasoning display", false},
 	{"context", "inspect context usage", false},
 	{"compact", "archive and compact older turns", false},
-	{"cancel", "cancel model work", false},
+	{"cancel", "end the reply and stop the agents", false},
 	{"pending", "open the request the assistant is waiting to ask", false},
 	{"instructions", "edit global user instructions", false},
 	{"remember", "append a global instruction", true},

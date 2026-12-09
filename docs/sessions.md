@@ -43,7 +43,7 @@ new chats, forks and archive restores receive new ids and do not copy conversati
 
 ## interrupted responses
 
-received text is saved when generation is interrupted. `/retry` repeats an interrupted request; `/cancel` stops model work and invalidates pending approval. rejecting a model command stops that agent turn. tracked commands have separate lifecycle and recovery rules in [execution](execution.md).
+received text is saved when generation is interrupted. `/retry` repeats an interrupted request; `/cancel` stops model work, stops every agent the conversation started and invalidates pending approval; escape pressed twice in normal mode does the same unless `escape_cancels` is off. the cancel key ends the reply on screen alone. rejecting a model command stops that agent turn. tracked commands have separate lifecycle and recovery rules in [execution](execution.md).
 
 ## export
 

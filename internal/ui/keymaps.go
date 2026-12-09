@@ -93,6 +93,15 @@ func (a *App) key(k tea.KeyMsg) tea.Cmd {
 		a.keyPending = nil
 		return a.cancelInput()
 	}
+	if key != "esc" || !a.Config.EscapeCancels || !a.normal() {
+		a.lastEscape = time.Time{}
+	} else if since := time.Since(a.lastEscape); since < time.Duration(a.Config.KeyTimeout)*time.Millisecond {
+		a.keyPending, a.lastEscape = nil, time.Time{}
+		a.cancelAll()
+		return nil
+	} else {
+		a.lastEscape = time.Now()
+	}
 	// the key means this only while the turn on screen waits on a command, so it keeps its other uses the rest of the time.
 	if key == a.Config.Keys["job_background"] && a.popup == nil && a.pluginDialog == nil && !strings.HasPrefix(a.focus, "terminal") && a.waitedHere() {
 		a.keyPending = nil
@@ -205,6 +214,52 @@ func (a *App) keymapTimeout(serial uint64) tea.Cmd {
 		return a.runAction(match.Action, "")
 	}
 	return a.dispatchKeys(queuedKeysMsg{Keys: keys, Owner: a.keyOwner(), Raw: defaults, Expired: true})
+}
+
+// normal reports whether the keys go to the prompt or the conversation in normal mode, with nothing begun.
+func (a *App) normal() bool {
+	if a.popup != nil || a.lent != nil || a.pluginDialog != nil || a.editing || a.commandMode || a.searchMode || len(a.keyPending) > 0 || a.focusedSurfaceView() != nil {
+		return false
+	}
+	switch a.focus {
+	case "chat":
+		return a.visualMode == "" && a.chatMotionPending == "" && a.chatCount == ""
+	case "prompt":
+		return a.Prompt.Mode == "normal" && a.Prompt.Pending == "" && a.Prompt.Count == ""
+	}
+	return false
+}
+
+// cancelAll ends the reply being written and stops every agent the user's conversation started.
+func (a *App) cancelAll() {
+	root, stopped := a.root(), 0
+	for _, c := range a.background {
+		if c.Session.Parent == root.Session.ID && !c.ended && c.ending == "" {
+			a.stopConversation(c, "stopped by the user")
+			stopped++
+		}
+	}
+	a.within(root, func() tea.Cmd {
+		// agents that were stopped report to a turn that has ended, so their reports do not start it again.
+		if stopped > 0 {
+			a.stopAgent("user")
+		} else {
+			a.interrupt()
+		}
+		a.restoreQueued()
+		if a.cancel != nil {
+			a.cancel()
+		}
+		return nil
+	})
+	switch {
+	case stopped == 1:
+		a.shown.notice = "cancelled · 1 agent stopped"
+	case stopped > 1:
+		a.shown.notice = fmt.Sprintf("cancelled · %d agents stopped", stopped)
+	case root.busy:
+		a.shown.notice = "cancelling…"
+	}
 }
 
 // cancelInput keeps cancellation available even when the configurable binding changes.

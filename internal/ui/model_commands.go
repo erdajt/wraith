@@ -86,11 +86,7 @@ func (a *App) modelCommand(name, arg string) tea.Cmd {
 	case "compact":
 		return a.later("compact", "compaction", true, a.startCompact)
 	case "cancel":
-		a.interrupt()
-		a.restoreQueued()
-		if a.cancel != nil {
-			a.cancel()
-		}
+		a.cancelAll()
 	case "thinking":
 		a.showThinking = !a.showThinking
 		a.thinkingExpanded = map[string]bool{}

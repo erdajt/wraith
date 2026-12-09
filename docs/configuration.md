@@ -49,6 +49,7 @@ context accepts any positive integer representable by the binary. model architec
 | `appearance.background` | `theme` | theme background or host-terminal inheritance |
 | `appearance.mouse` / `appearance.thinking` | `true` / `false` | mouse events and initial reasoning visibility |
 | `tips` | `false` | name keys and commands on screen: the row of keys under the prompt, the rows of keys in wraith's own menus and readers, and the part of a notice that says what to press. off, wraith itself draws none of them; `/help` and `/keymaps` still list everything. an extension decides for itself: the shipped pages of agents and jobs, the strip and Shroud name their keys unless their `hints` option is `false`, or `"tips"` to follow this setting |
+| `escape_cancels` | `true` | escape pressed twice in normal mode, within `key_timeout`, ends the reply being written and stops every agent the conversation started, as `/cancel` does. the escape that leaves insert mode does not count as the first |
 | `animations` | `true` | activity indicators, welcome eye glow and moving light across the mark |
 | `clipboard` | `[wl-copy]` | clipboard executable and arguments; empty disables external copying |
 | `leader` | `space` | prefix for command hints |

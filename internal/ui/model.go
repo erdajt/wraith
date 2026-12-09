@@ -165,6 +165,7 @@ type App struct {
 	unsaved     map[string]bool
 	editing     bool
 	lastKey     time.Time
+	lastEscape  time.Time
 
 	inputHistory                   []string
 	inputIndex, inputDraftPosition int
