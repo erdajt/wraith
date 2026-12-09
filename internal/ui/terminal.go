@@ -29,6 +29,7 @@ func (a *App) openTerminal(index int) tea.Cmd {
 		return nil
 	}
 
+	a.closePages()
 	if p := a.panes[index]; p != nil {
 		p.Visible = true
 		a.focus = fmt.Sprintf("terminal%d", index)

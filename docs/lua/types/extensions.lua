@@ -190,6 +190,9 @@ wraith.conversations = wraith.conversations or {}
 ---@param id string ctx.invocation.id
 ---@param options Wraith.ConversationRun
 function wraith.conversations.run(id, options) end
+-- stops a working agent of the user's own conversation; one at rest has nothing to stop.
+---@param name string the agent's name, its conversation id, the id of the job it works under, or the start of an id
+function wraith.conversations.stop(name) end
 
 ---@class Wraith.InvocationAPI
 wraith.invocation = wraith.invocation or {}

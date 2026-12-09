@@ -128,6 +128,25 @@ wraith.events.on("jobs_changed", function(ctx)
 end)
 ```
 
+## the status
+
+behind `wraith.capabilities.status`, every callback gets `ctx.status`: what a status line, a page of agents or any other display needs, without a query.
+
+| field | meaning |
+| --- | --- |
+| `mode`, `focus` | the editing mode as the top row names it (`INSERT`, `NORMAL`, `VISUAL`, `TERMINAL`) and what has the focus |
+| `provider`, `provider_kind`, `model`, `thinking` | the profile's name, its kind (`ollama`, `openai`, `anthropic`, `codex-cli`, `claude-cli`, `plugin`), the model and the thinking level |
+| `execution_mode` | `manual`, `blocks`, `auto` or `dangerous` |
+| `connected`, `busy`, `phase`, `queued` | whether the provider answered, whether a reply is being written, what it is doing, and how many prompts wait |
+| `tokens`, `context` | what the conversation on screen takes of its context, estimated, and the limit |
+| `agents` | the agents of your conversation, at most the 64 started last: `id`, `name`, `state` (`working`, `asks you`, `at rest`), `on_screen`, and for one that works `job`, `phase`, `busy`, `messages` |
+| `agents_working`, `agents_asking` | counts of the two |
+| `agent`, `conversation`, `title` | the name of the agent on screen or empty, the id of your own conversation, and the title of the one on screen |
+| `commands_running`, `commands_waited` | commands that still run, and those of them a turn of the assistant waits for |
+| `width`, `tips` | the terminal's columns, and whether the user wants keys named on screen |
+
+`status_changed` is sent when any of it changes; the count of tokens moves in steps of 256, so a reply being written does not announce every word. a display draws from `ctx.status` on `ready`, `session_changed` and `status_changed`. an extension that names keys leaves them out when `ctx.status.tips` is false.
+
 `jobs_changed`, `terminals_changed` and `environment_changed` provide bounded resynchronization data in `ctx.data`: `sequence`, `items`, `session`, `directory` and `resync = true`. environment changes include `scope`; job changes include removed IDs when known. events omit command output and variable values.
 
 behind `wraith.capabilities.job_event_labels`, each item of `jobs_changed` also says enough to draw the job without a query: `label` (its title, a tool call's name and subject, or the start of the command, on one line of at most 96 characters), `command` (the start of a shell command; absent for a tool call), `tool`, `running`, `waiting` (a turn is waiting for it to finish) and `started_ms` (unix milliseconds).

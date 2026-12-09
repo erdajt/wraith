@@ -3,6 +3,7 @@ package ui
 import (
 	"errors"
 	"reflect"
+	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/erdajt/wraith/internal/plugin"
@@ -62,6 +63,13 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	cmds = append(cmds, a.flushBufferEvent())
 	if finished {
 		cmds = append(cmds, a.callPlugin("", "response_finished", ""))
+	}
+	if listeners := a.pluginManifest.Listeners["status_changed"]; len(listeners) > 0 {
+		// who listens is part of what is compared, so a status line that loads later draws at once.
+		if mark := a.statusMark() + strings.Join(listeners, ","); mark != a.statusSeen {
+			a.statusSeen = mark
+			cmds = append(cmds, a.callPlugin("", "status_changed", ""))
+		}
 	}
 	return model, tea.Batch(cmds...)
 }

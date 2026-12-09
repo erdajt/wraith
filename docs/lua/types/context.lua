@@ -65,6 +65,41 @@
 ---@field origin 'colon'|'slash'|'action'|'replay'
 ---@field source_origin 'colon'|'slash'|'action'
 
+---@class Wraith.AgentStatus
+---@field id string the agent's conversation id
+---@field name string the name it was started with
+---@field state 'working'|'asks you'|'at rest'
+---@field on_screen boolean
+---@field job? string the id of the job it works under, when it works for a tool call
+---@field phase? string what its model call is doing
+---@field busy? boolean
+---@field messages? integer
+
+---@class Wraith.Status
+---@field mode string the editing mode as the top row names it, such as NORMAL, INSERT or TERMINAL
+---@field focus string
+---@field provider string the profile's name
+---@field provider_kind string ollama, openai, anthropic, codex-cli, claude-cli or plugin
+---@field model string
+---@field thinking string
+---@field execution_mode 'manual'|'blocks'|'auto'|'dangerous'
+---@field connected boolean
+---@field tokens integer what the conversation on screen takes of its context, estimated
+---@field context integer the context limit
+---@field busy boolean
+---@field phase string
+---@field queued integer
+---@field title string
+---@field width integer the terminal's columns
+---@field tips boolean whether the user wants key tips drawn
+---@field agents Wraith.AgentStatus[] the agents of the user's conversation, at most the 64 started last
+---@field agents_working integer
+---@field commands_running integer the commands that still run, in the background or with a turn waiting
+---@field commands_waited integer those of them a turn of the assistant waits for
+---@field agents_asking integer
+---@field agent string the name of the agent on screen, or empty in the user's own conversation
+---@field conversation string the id of the user's own conversation
+
 ---@class Wraith.Context<T>
 ---@field argument string
 ---@field argument_truncated boolean
@@ -76,6 +111,7 @@
 ---@field input Wraith.InputSnapshot
 ---@field session Wraith.SessionSnapshot
 ---@field windows Wraith.NativeWindow[]
+---@field status Wraith.Status
 ---@field surfaces Wraith.SurfaceIndex
 ---@field target string opaque original-input receipt; compare for equality only
 ---@field data? T

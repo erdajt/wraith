@@ -225,6 +225,7 @@ end
 | `terminals_changed` | scratch terminal lifecycle or dimensions change |
 | `environment_changed` | variable names, redacted comments or scope change |
 | `response_finished` | an active model response stops; compaction is excluded |
+| `status_changed` | what [`ctx.status`](lua/workspace.md#the-status) says has changed: mode, focus, provider, model, agents, running commands, or the count of tokens by a step of 256 |
 
 `events.on(name, function)` registers during setup or a callback and returns an id. `events.off(id)` removes the subscription, including from a callback or teardown. `window_changed`, `session_changed` and `buffer_changed` coalesce to the newest queued snapshot. native workspace service events retain their latest pending resync state under queue pressure; see [lifecycle events](lua/workspace.md#lifecycle-events). completion and custom events retain their order. superseded state-event callers are released without effects.
 

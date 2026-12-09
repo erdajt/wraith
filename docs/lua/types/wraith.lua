@@ -4,7 +4,7 @@
 ---@alias Wraith.JSON nil|boolean|number|string|Wraith.JSON[]|table<string, Wraith.JSON>|userdata
 ---@alias Wraith.InputMode 'normal'|'insert'|'visual'|'visual-line'|'search'
 ---@alias Wraith.KeyMode '*'|'command'|'search'|'picker'|'output'|'buffer'|'terminal'|'terminal.copy'|'prompt.insert'|'buffer.insert'|'prompt.normal'|'prompt.visual'|'prompt.operator'|'prompt.argument'|'prompt.search'|'chat.normal'|'chat.visual'|'chat.operator'|'chat.argument'|'chat.search'|'output.normal'|'output.visual'|'output.operator'|'output.argument'|'output.search'|'buffer.normal'|'buffer.visual'|'buffer.operator'|'buffer.argument'|'buffer.search'|'terminal.copy.normal'|'terminal.copy.visual'|'terminal.copy.operator'|'terminal.copy.argument'|'terminal.copy.search'
----@alias Wraith.Event 'ready'|'session_changed'|'window_changed'|'buffer_changed'|'response_finished'|'jobs_changed'|'terminals_changed'|'environment_changed'|string
+---@alias Wraith.Event 'ready'|'session_changed'|'window_changed'|'buffer_changed'|'response_finished'|'jobs_changed'|'terminals_changed'|'environment_changed'|'status_changed'|string
 ---@alias Wraith.Mapping string|fun(ctx: Wraith.Context)|{keys: string}
 
 ---@class Wraith
@@ -57,7 +57,7 @@ wraith.capabilities = {
   timers = true, managed_resources = true, process = true,
   buffers = true, windows = true, window_center = true, tool_approval_none = true, tool_inline = true, job_stop = true, assistant_queries = true, regions = true, activity_region = true, job_event_labels = true, dialogs = true,
   buffer_keymaps = true, hooks = true, providers = true, model_tools = true,
-  invocations = true, deferred_invocations = true, workspace_queries = true, conversations = true,
+  invocations = true, deferred_invocations = true, workspace_queries = true, conversations = true, conversation_stop = true, status = true,
   luajit = false, native_modules = false,
 }
 

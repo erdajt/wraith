@@ -229,6 +229,10 @@ func (a *App) applyPluginResult(m pluginResultMsg) (command tea.Cmd) {
 			transferred = true
 			return tea.Batch(cmd, func() tea.Msg { return m })
 		}
+		if effect.Name == "conversation.stop" {
+			a.stopNamed(effect.Argument)
+			continue
+		}
 		owned := a.pluginOwns(m)
 		if background && !owned {
 			switch effect.Name {

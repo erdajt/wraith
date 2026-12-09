@@ -49,6 +49,7 @@ func (a *App) pluginSnapshotState(argument, event string, data any, target [32]b
 	if a.plugins != nil {
 		snapshot["surfaces"] = a.plugins.Surfaces().Index()
 	}
+	snapshot["status"] = a.statusSnapshot()
 	snapshot["target"] = a.pluginInputTargetFor(target)
 	snapshot["prompt_truncated"] = len(a.Prompt.String()) > 32<<10
 	snapshot["argument_truncated"] = len(argument) > 8<<10

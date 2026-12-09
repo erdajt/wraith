@@ -81,6 +81,8 @@ type conversation struct {
 	began  int
 	ending string
 	ended  bool
+	// direct marks an agent the user wrote to themselves; it is told so before the first such prompt.
+	direct bool
 	// progress writes into the job's output; told counts the messages already written there.
 	progress func(string)
 	told     int

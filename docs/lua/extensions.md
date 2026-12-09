@@ -206,6 +206,8 @@ the conversation uses the workspace's provider, model, private values, approvals
 
 private values the host resolved in the tool's arguments are stored in the conversation as references again, never as values.
 
+`wraith.conversations.stop(name)`, behind `wraith.capabilities.conversation_stop`, stops a working agent of the user's own conversation from any callback: by its name, its conversation id, the id of the job it works under, or the start of an id. it is what the user's own stop does, so the agent's commands stop with it; an agent at rest has nothing to stop and the user is told so.
+
 the job's output names the conversation as soon as it starts, so the id is there even when the call is stopped. the conversation ends at its final rest, when it owes no model call and none of its commands run, or when a step fails. the host then finishes the invocation with a plain-text report, so the calling model gets it with the completion notice:
 
 ```text

@@ -82,7 +82,7 @@ func TestShippedAgentsForkBriefContinueAndList(t *testing.T) {
 	}
 	modelCalls(a, reply)
 	var forked, continued, briefed runner.Record
-	var listed []plugin.DialogItem
+	var listed string
 	runWorkspace(t, a, ready, func(ctx context.Context, loop func(func() tea.Cmd)) (err error) {
 		if err = settled(ctx, loop, func() bool { return offered(a, "agent") && offered(a, "fork") && offered(a, "send_message") }); err != nil {
 			return err
@@ -120,10 +120,10 @@ func TestShippedAgentsForkBriefContinueAndList(t *testing.T) {
 		}
 		loop(func() tea.Cmd { return a.runCommand("/agents") })
 		return settled(ctx, loop, func() bool {
-			if a.pluginDialog != nil {
-				listed = a.pluginDialog.spec.Items
+			if reader := a.inputReader(); reader != nil {
+				listed = reader.Buffer.String()
 			}
-			return listed != nil
+			return listed != ""
 		})
 	})
 
@@ -141,12 +141,11 @@ func TestShippedAgentsForkBriefContinueAndList(t *testing.T) {
 	if err != nil || len(agent.Messages) != 3 || !strings.Contains(agent.Messages[0].Content, "you are an agent") || agent.Messages[1].Content != "count the accounts in /etc/passwd" {
 		t.Fatalf("the agent did not start with its brief alone: %+v %v", agent.Messages, err)
 	}
-	if !strings.HasSuffix(briefed.Output, "three accounts\n") || len(listed) != 2 {
-		t.Fatalf("the agent did not report or the list is short: %q %+v", briefed.Output, listed)
+	if !strings.HasSuffix(briefed.Output, "three accounts\n") {
+		t.Fatalf("the agent did not report: %q", briefed.Output)
 	}
-	labels := []string{listed[0].Label, listed[1].Label}
-	if slices.Sort(labels); !slices.Equal(labels, []string{"check other ports", "count accounts"}) {
-		t.Fatalf("the agents list did not name both: %v", labels)
+	if !strings.Contains(listed, "○ check other ports  at rest") || !strings.Contains(listed, "○ count accounts     at rest") || !strings.Contains(listed, "2 agents") {
+		t.Fatalf("the page of agents did not name both: %q", listed)
 	}
 	if !a.unasked("agent") || !a.unasked("fork") || !a.unasked("send_message") {
 		t.Fatal("starting or steering an agent still asks for approval")

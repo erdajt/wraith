@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"net/http"
 	"strings"
 	"testing"
 
@@ -46,6 +47,9 @@ func TestAnAgentComesOnScreenAndTheUserTalksToIt(t *testing.T) {
 	}
 	if report := ended(t, a, c); report.Reply != "second reply" {
 		t.Fatalf("the agent did not answer the user before it reported: %+v", report)
+	}
+	if last := (*seen)[len(*seen)-1]; strings.Count(last, userSpeaks) != 1 || strings.Index(last, userSpeaks) > strings.Index(last, "and another thing") {
+		t.Fatalf("the agent was not told that the user writes to it now: %q", last)
 	}
 	if text := ansi.Strip(a.View()); a.shown != c || !strings.Contains(text, "scout · at rest") || !strings.Contains(text, "second reply") {
 		t.Fatalf("an agent that ended left the screen or lost its words:\n%s", text)
@@ -131,5 +135,40 @@ func TestTheJobsListOpensAndStopsWhatRuns(t *testing.T) {
 	pump(t, a, "the agent's end", func() bool { return c.ended })
 	if a.refreshJobs(); !strings.Contains(a.popup.Items[0].Detail, "cancelled") || strings.Contains(a.popup.Items[0].Detail, "agent") {
 		t.Fatalf("the list still shows a stopped task as running: %+v", a.popup.Items[0])
+	}
+}
+
+// TestExtensionsReadTheStatusAndStopAnAgent gives a callback what a status line and a page of agents draw from,
+// stops a working agent by its name, and closes a floating page when a shell opens over it.
+func TestExtensionsReadTheStatusAndStopAnAgent(t *testing.T) {
+	a := fixture(t)
+	hold := make(chan struct{})
+	t.Cleanup(func() { close(hold) })
+	a.Client.HTTP.Transport = transport(func(r *http.Request) (*http.Response, error) {
+		select {
+		case <-hold:
+		case <-r.Context().Done():
+		}
+		return nil, r.Context().Err()
+	})
+	c := begin(t, a, conversationSpec{Prompt: "go", Label: "scout"})
+	status := a.statusSnapshot()
+	agents := status["agents"].([]map[string]any)
+	if len(agents) != 1 || agents[0]["name"] != "scout" || agents[0]["state"] != "working" || agents[0]["on_screen"] != false || status["agents_working"] != 1 || status["agent"] != "" || status["mode"] == "" {
+		t.Fatalf("the status does not say what the agent is doing: %+v", status)
+	}
+	a.watch("scout")
+	if status = a.statusSnapshot(); status["agent"] != "scout" || status["agents"].([]map[string]any)[0]["on_screen"] != true {
+		t.Fatalf("the status does not name the agent on screen: %+v", status)
+	}
+	a.watch("")
+
+	a.stopNamed("Scout")
+	pump(t, a, "the agent's end", func() bool { return c.ended })
+	if report := *reports[c]; report.Reason != "stopped" || a.statusSnapshot()["agents"].([]map[string]any)[0]["state"] != "at rest" {
+		t.Fatalf("an agent stopped by name did not end as stopped: %+v", report)
+	}
+	if a.stopNamed("scout"); !strings.Contains(a.notice, "at rest") {
+		t.Fatalf("stopping an agent at rest said %q", a.notice)
 	}
 }

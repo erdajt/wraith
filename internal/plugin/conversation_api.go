@@ -51,6 +51,15 @@ func (e *engine) installConversations(api *lua.LTable) {
 		e.emit(L, Effect{Name: "conversation.run", Argument: id, Data: request})
 		return 0
 	}))
+	table.RawSetString("stop", L.NewFunction(func(L *lua.LState) int {
+		// the host resolves the name as it does for resume, and only for the user's own conversation.
+		name := strings.TrimSpace(L.CheckString(1))
+		if name == "" || len(name) > 64 || strings.ContainsFunc(name, unicode.IsControl) {
+			L.RaiseError("conversations.stop names an agent in one printable line of at most 64 bytes")
+		}
+		e.emit(L, Effect{Name: "conversation.stop", Argument: name})
+		return 0
+	}))
 	api.RawSetString("conversations", table)
 }
 
