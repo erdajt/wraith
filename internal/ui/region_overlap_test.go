@@ -1,0 +1,47 @@
+package ui
+
+import (
+	"strings"
+	"testing"
+)
+
+// TestRegionRemovedWhileAnEarlierFrameIsOnItsWayIsGone draws a frame and removes the region before the workspace
+// has taken the frame in, the way a clock that ticks beside an event does. the region goes, whichever of the two
+// the workspace takes in first: one left behind stays on screen with nobody to redraw or remove it.
+func TestRegionRemovedWhileAnEarlierFrameIsOnItsWayIsGone(t *testing.T) {
+	for _, order := range []string{"frame first", "removal first"} {
+		t.Run(order, func(t *testing.T) {
+			a := pluginFixture(t, `
+local region
+wraith.commands.create("make", function() region = wraith.regions.create({ slot = "activity", lines = { "agent · 16s" } }) end)
+wraith.commands.create("tick", function() wraith.regions.set(region, { lines = { "agent · 17s" } }) end)
+wraith.commands.create("done", function() wraith.regions.delete(region) end)
+`)
+			run := func(name string) any {
+				for _, command := range a.pluginManifest.Commands {
+					if command.Name == name {
+						return a.callPlugin(command.Callback, "", "")()
+					}
+				}
+				t.Fatalf("no command %s", name)
+				return nil
+			}
+			a.Update(run("make"))
+			if region, ok := a.surfaceRegion("activity"); !ok || region.Lines[0] != "agent · 16s" {
+				t.Fatalf("the region was not drawn: %q", a.notice)
+			}
+			// both run before the workspace has taken in what either of them drew.
+			frame, removal := run("tick"), run("done")
+			if order == "frame first" {
+				a.Update(frame)
+				a.Update(removal)
+			} else {
+				a.Update(removal)
+				a.Update(frame)
+			}
+			if region, ok := a.surfaceRegion("activity"); ok || strings.Contains(a.notice, "lua") {
+				t.Fatalf("a removed region is still on screen, or its late frame is reported as a fault: %q · %q", region.Lines, a.notice)
+			}
+		})
+	}
+}

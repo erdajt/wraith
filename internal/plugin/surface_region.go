@@ -11,10 +11,14 @@ func (s *SurfaceStore) applyRegion(m SurfaceMutation) (SurfaceDelta, error) {
 	delta := SurfaceDelta{Operation: m.Operation}
 	current, exists := s.regions[m.ID]
 	if m.Operation != "region.create" {
+		if !exists && m.Latest {
+			// a frame or a removal that arrives after the region was removed has nothing left to do.
+			return delta, nil
+		}
 		if !exists {
 			return delta, fmt.Errorf("region is no longer available: %s", m.ID)
 		}
-		if m.Expected != current.Revision {
+		if !m.Latest && m.Expected != current.Revision {
 			return delta, fmt.Errorf("region %s changed: expected revision %d, current %d", m.ID, m.Expected, current.Revision)
 		}
 	}

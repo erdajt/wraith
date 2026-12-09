@@ -128,7 +128,7 @@ local header = wraith.regions.create({
 wraith.regions.set(header, { lines = { "review workspace · ready" } })
 ```
 
-`regions.create(options)` returns an id. `regions.get(id)` returns its frame. `regions.list()` returns metadata. `regions.set(id, options, revision)` merges frame fields; `regions.delete(id, revision)` removes it.
+`regions.create(options)` returns an id. `regions.get(id)` returns its frame. `regions.list()` returns metadata. `regions.set(id, options, revision)` merges frame fields; `regions.delete(id, revision)` removes it. without a revision both apply to the region as it is when the host takes them in, so a frame drawn by a timer and a removal made by an event cannot reject one another; a frame that arrives after the removal is dropped. pass a revision only to refuse the edit when the region changed since you read it.
 
 | slot | placement |
 | --- | --- |

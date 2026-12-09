@@ -36,8 +36,11 @@ func (e *engine) installRegions(api *lua.LTable) {
 			if kind == "set" {
 				decodeTypedValue(L, L.CheckTable(2), &region)
 				mutation.Region = &region
+				// a frame replaces the whole region and a removal ends it, so neither depends on what was there.
+				mutation.Latest = L.Get(3) == lua.LNil
 				mutation.Expected = surfaceRevision(L, 3, mutation.Expected)
 			} else {
+				mutation.Latest = L.Get(2) == lua.LNil
 				mutation.Expected = surfaceRevision(L, 2, mutation.Expected)
 			}
 			delta := e.stageSurface(mutation)
