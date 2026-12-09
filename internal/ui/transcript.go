@@ -175,8 +175,9 @@ func (a *App) windowTranscript(view *conversationView, w int, focused bool) []re
 
 		var lines []markdown.Row
 		tone := p
-		if makesRequest(m) || !concludes(messages, i) {
+		if m.Role == "assistant" && (makesRequest(m) || !concludes(messages, i)) {
 			// what an answer says on its way to its last word is narration: it reads quieter than the conclusion.
+			// only the assistant narrates: the user's own message keeps its colour whatever follows it.
 			tone.FG = p.Muted
 		}
 		if content != "" {
