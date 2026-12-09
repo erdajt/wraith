@@ -21,17 +21,6 @@ func continues(messages []session.Message, i int) bool {
 	return j >= 0 && messages[j].Role == "assistant"
 }
 
-// concludes reports whether an assistant message is the last word of its answer so far. what comes before it
-// is narration on the way there, and reads quieter.
-func concludes(messages []session.Message, i int) bool {
-	for j := i + 1; j < len(messages); j++ {
-		if !messages[j].Notice() {
-			return messages[j].Role != "assistant"
-		}
-	}
-	return true
-}
-
 // makesRequest reports whether an assistant message requests a command or a tool.
 func makesRequest(m session.Message) bool {
 	if m.Role != "assistant" {

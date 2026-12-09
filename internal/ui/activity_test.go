@@ -63,12 +63,12 @@ func TestToolCallsReadAsRowsInsideOneAnswer(t *testing.T) {
 	p := a.Config.Palette()
 	for _, row := range a.transcript(100) {
 		plain := strings.TrimSpace(ansi.Strip(row.Text))
-		if quiet := strings.Contains(row.Text, color(p.Muted, false)); (plain == "the scan is running, reading it." || plain == "two ports are open.") && !quiet || plain == "the other job is done." && quiet {
-			t.Fatalf("narration before a tool call and a conclusion are not told apart: %q", row.Text)
-		}
-		// what the user wrote is never narration, however much the assistant says after it.
-		if plain == "scan the host" && strings.Contains(row.Text, color(p.Muted, false)) {
-			t.Fatalf("the user's message is drawn as narration: %q", row.Text)
+		// only thinking and rows are muted: what the user or the assistant wrote keeps its colour, whether a
+		// tool call or more of the answer follows it or not.
+		for _, written := range []string{"scan the host", "the scan is running, reading it.", "two ports are open.", "the other job is done."} {
+			if plain == written && strings.Contains(row.Text, color(p.Muted, false)) {
+				t.Fatalf("a message is drawn like thinking: %q", row.Text)
+			}
 		}
 	}
 

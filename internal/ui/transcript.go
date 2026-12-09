@@ -173,19 +173,15 @@ func (a *App) windowTranscript(view *conversationView, w int, focused bool) []re
 			}
 		}
 
+		// only thinking is drawn muted. what the assistant writes keeps its colour whatever follows it: text
+		// that turned gray once a tool call or another sentence came after it read as if it had become thinking.
 		var lines []markdown.Row
-		tone := p
-		if m.Role == "assistant" && (makesRequest(m) || !concludes(messages, i)) {
-			// what an answer says on its way to its last word is narration: it reads quieter than the conclusion.
-			// only the assistant narrates: the user's own message keeps its colour whatever follows it.
-			tone.FG = p.Muted
-		}
 		if content != "" {
 			if m.Role == "assistant" {
-				lines, block = markdown.Render(clean(content), w, tone, block, a.expandStyled)
+				lines, block = markdown.Render(clean(content), w, p, block, a.expandStyled)
 			} else {
 				// /blocks offers what the assistant suggested, so a fence the user wrote is not numbered.
-				lines, _ = markdown.Render(clean(content), w, tone, -1, a.expandStyled)
+				lines, _ = markdown.Render(clean(content), w, p, -1, a.expandStyled)
 			}
 		}
 		for _, line := range lines {
