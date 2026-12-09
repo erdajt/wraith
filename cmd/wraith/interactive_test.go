@@ -92,7 +92,7 @@ wraith.keymap.set("prompt.insert", "jk", {keys="<Esc>"})
 					return
 				}
 			case <-deadline:
-				t.Fatalf("timed out waiting for %q", want)
+				t.Fatalf("timed out waiting for %q:\n%s", want, ansi.Strip(strings.Join(screen.Lines(false, "", ""), "\n")))
 			}
 		}
 	}
