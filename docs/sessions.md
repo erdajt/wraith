@@ -2,6 +2,10 @@
 
 plain `wraith` creates a new conversation in the current directory. `/clear` does the same inside the app, retaining the old session. there is no `--new` flag.
 
+## titles
+
+a conversation is listed under the first words you wrote until the model has named it. after a reply wraith asks the model for a title of three to six words from what was said so far, in a short request beside the conversation that does not hold it up. a conversation with nothing to name yet, such as a greeting, is asked about again after the next reply, three times at most. when the request fails the first words stay. agents keep the name the assistant gave them, and a fork or a restored conversation keeps the title it was made from.
+
 ## resume
 
 ```sh

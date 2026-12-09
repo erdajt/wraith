@@ -393,6 +393,7 @@ func (a *App) receive(m streamMsg) tea.Cmd {
 	if m.Err != nil {
 		return changed
 	}
+	a.startTitle()
 	return tea.Batch(changed, a.act(m))
 }
 

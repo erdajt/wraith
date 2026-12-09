@@ -101,7 +101,7 @@ func (a *App) restore(name string) tea.Cmd {
 	}
 
 	s.ID = session.ID()
-	s.Title = "restored · " + s.Title
+	s.Title, s.Named = "restored · "+s.Title, true
 	s.Created = time.Now().UTC()
 	s.Archives = append(s.Archives, name)
 	if err = a.Store.Save(s); err != nil {

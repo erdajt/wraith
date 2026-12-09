@@ -32,6 +32,8 @@ func fixture(t *testing.T) *App {
 		t.Fatal(err)
 	}
 
+	// a conversation that has its title asks the model for none; the tests of titles take this back.
+	a.Session.Named = true
 	t.Cleanup(a.Close)
 	return a
 }

@@ -23,6 +23,9 @@ type conversation struct {
 
 	// the request, compaction or direct run in flight.
 	busy, compacting, executing bool
+	// a title is being asked for, and how often one was.
+	titling bool
+	titled  int
 	// deferred holds what the user asked for while the assistant was answering and that waits for the answer.
 	deferred []deferredChange
 	// thinkingSince is when the reply being written last began to think, for the time shown beside it.

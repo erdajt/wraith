@@ -30,6 +30,8 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return a, a.deliverWorkspaceQuery(m)
 	case judgeMsg:
 		return a, a.within(m.owner, func() tea.Cmd { return a.finishJudge(m) })
+	case titleMsg:
+		return a, a.within(m.owner, func() tea.Cmd { return a.finishTitle(m) })
 	case commandPolicyMsg:
 		return a, a.within(m.owner, func() tea.Cmd { return a.finishCommandPolicy(m) })
 	case pluginDecisionMsg:
