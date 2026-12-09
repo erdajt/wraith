@@ -149,3 +149,38 @@ end, "q", { replace = true, bang = true })
 		t.Fatal("native force quit reached a plugin instead")
 	}
 }
+
+// TestANameTypedInFullRunsOnEnter runs a command that takes an argument as soon as its whole name is typed and
+// enter is pressed, and completes a name that is only begun.
+func TestANameTypedInFullRunsOnEnter(t *testing.T) {
+	a := pluginFixture(t, `
+wraith.commands.create("packages", function(ctx)
+	wraith.notify("opened with [" .. ctx.argument .. "]")
+end, "manage packages", { arguments = true })
+`)
+	for _, colon := range []bool{true, false} {
+		begin := func(text string) {
+			a.notice = ""
+			if colon {
+				a.commandMode, a.command, a.completionQuery = true, text, text
+				return
+			}
+			a.Prompt.Set("/" + text)
+		}
+		begin("packages")
+		cmd := a.key(tea.KeyMsg{Type: tea.KeyEnter})
+		if cmd == nil {
+			t.Fatalf("a name typed in full waited for an argument (colon %v): %q %q", colon, a.command, a.Prompt.String())
+		}
+		applyPluginEvents(t, a, cmd)
+		if a.notice != "opened with []" {
+			t.Fatalf("the command did not run without an argument (colon %v): %q", colon, a.notice)
+		}
+		begin("packa")
+		if cmd := a.key(tea.KeyMsg{Type: tea.KeyEnter}); cmd != nil || colon && a.command != "packages " || !colon && a.Prompt.String() != "/packages " {
+			t.Fatalf("a name only begun was not completed (colon %v): %q %q", colon, a.command, a.Prompt.String())
+		}
+		a.commandMode, a.command = false, ""
+		a.Prompt.Set("")
+	}
+}

@@ -94,10 +94,11 @@ func TestLuaOverridesExAndSlashCommandsExplicitly(t *testing.T) {
 			if len(choices) == 0 || choices[0].Name != name || choices[0].Description != "custom behavior" || !choices[0].NeedsArgument {
 				t.Fatal("override lost completion metadata")
 			}
+			// tab makes room for the argument. enter on the whole name runs the command without one.
 			a.Prompt.Set("/" + name)
-			a.key(tea.KeyMsg{Type: tea.KeyEnter})
+			a.key(tea.KeyMsg{Type: tea.KeyTab})
 			if a.Prompt.String() != "/"+name+" " {
-				t.Fatal("argument command ran before receiving input")
+				t.Fatal("tab did not make room for the argument")
 			}
 			for _, prefix := range []string{":", "/"} {
 				cmd := a.runCommand(prefix + name + " preserve spaces here")

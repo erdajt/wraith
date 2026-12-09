@@ -64,7 +64,9 @@ func (a *App) completionKey(k tea.KeyMsg) (tea.Cmd, bool) {
 				draft(choice.Name + ".")
 				return nil, true
 			}
-			if choice.NeedsArgument || k.String() == "tab" {
+			// a name typed in full is a command to run: enter does not stop to wait for an argument the user
+			// chose not to give. a name still being typed is completed first.
+			if choice.NeedsArgument && text != choice.Name || k.String() == "tab" {
 				draft(choice.Name + " ")
 				a.notice = choice.Description + " · enter runs the command"
 				return nil, true
