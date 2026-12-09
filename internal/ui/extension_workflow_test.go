@@ -25,7 +25,7 @@ func TestModelExtensionRequestRequiresApprovalAndReturnsRedactedEvidence(t *test
 		if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 			t.Error(err)
 		}
-		if len(request.Tools) != 5 || request.Tools[4].Function.Name != "inspect" {
+		if len(request.Tools) != 2 || request.Tools[1].Function.Name != "inspect" {
 			t.Errorf("extension missing from catalog: %+v", request.Tools)
 		}
 		if calls > 1 {

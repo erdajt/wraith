@@ -33,7 +33,7 @@ func TestCatalogDetachesMetadataAndRetainsCompiledSchema(t *testing.T) {
 
 func TestCatalogRejectsReservedRepeatedAndInvalidDefinitions(t *testing.T) {
 	valid := Definition{Name: "metadata", Parameters: json.RawMessage(`{"type":"object"}`)}
-	for _, name := range []string{"request_command", "read_output", "task_output", "task_search", "task_stop", "wraith-run", "wraith-tool", "run", "output", "poll", "UPPER", "bad name", ""} {
+	for _, name := range []string{"request_command", "read_output", "extension", "wraith-run", "wraith-tool", "run", "output", "poll", "UPPER", "bad name", ""} {
 		definition := valid
 		definition.Name = name
 		if _, err := NewCatalog([]Definition{definition}); err == nil {

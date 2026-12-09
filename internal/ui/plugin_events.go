@@ -14,8 +14,8 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		model, cmd := a.Update(work.Msg)
 		return model, tea.Batch(cmd, a.listen())
 	}
-	a.reconcileOutputRead()
-	defer a.reconcileOutputRead()
+	a.reconcileCall()
+	defer a.reconcileCall()
 	a.reconcileWorkspaceQueries(false)
 	depth := a.pluginDepth
 	if result, ok := msg.(pluginResultMsg); ok {

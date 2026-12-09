@@ -306,7 +306,7 @@ func (a *App) ticker() tea.Cmd {
 // Close cancels active work and closes owned shell panes once.
 func (a *App) Close() {
 	a.once.Do(func() {
-		a.cancelOutputRead()
+		a.cancelCall()
 		a.reconcileWorkspaceQueries(true)
 		if a.pluginLoadCancel != nil {
 			a.pluginLoadCancel()
@@ -328,8 +328,8 @@ func (a *App) Close() {
 			if c.policyCancel != nil {
 				c.policyCancel()
 			}
-			if c.outputRead != nil {
-				c.outputRead.cancel()
+			if c.call != nil {
+				c.call.cancel()
 			}
 		}
 		close(a.done)

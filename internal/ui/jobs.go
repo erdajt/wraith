@@ -10,6 +10,16 @@ import (
 	"github.com/erdajt/wraith/internal/runner"
 )
 
+// jobRecord finds a live job snapshot or loads its saved command record.
+func (a *App) jobRecord(id string) (runner.Record, error) {
+	for _, job := range a.jobs.Snapshot() {
+		if job.Record.ID == id {
+			return job.Record, nil
+		}
+	}
+	return a.history().Load(id)
+}
+
 // jobList merges saved command metadata with live job snapshots, newest first.
 func (a *App) jobList() ([]runner.Record, error) {
 	records, err := a.history().List()

@@ -1,0 +1,422 @@
+package ui
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	tea "github.com/charmbracelet/bubbletea"
+	"github.com/erdajt/wraith/internal/contextual"
+	"github.com/erdajt/wraith/internal/ollama"
+	"github.com/erdajt/wraith/internal/runner"
+	"github.com/erdajt/wraith/internal/session"
+)
+
+const inlineTools = `wraith.tools.register("lookup",{
+ description="look up a key",inline=true,
+ parameters={type="object",additionalProperties=false,required={"key"},properties={key={type="string"}}},
+ run=function(ctx)
+  assert(ctx.data.session and ctx.data.directory and ctx.data.budget > 0 and ctx.data.job_id == nil)
+  local key=ctx.data.arguments.key
+  if key=="broken" then error("the shelf fell over") end
+  wraith.invocation.finish(ctx.invocation.id,{text="value of "..key.."\nsecond line",summary="looked up "..key})
+ end
+})
+wraith.tools.register("halt",{
+ description="stop a job",inline=true,
+ parameters={type="object",additionalProperties=false,required={"id"},properties={id={type="string"}}},
+ run=function(ctx)
+  local call=ctx.invocation.id
+  wraith.jobs.stop({id=ctx.data.arguments.id,session=ctx.data.session},function(done)
+   if not done.data.ok then wraith.invocation.finish(call,"refused: "..done.data.error.message) return end
+   local record=done.data.result.record
+   wraith.invocation.finish(call,"stopped="..tostring(done.data.result.stopped).." status="..record.status.." by="..record.stopped)
+  end)
+ end
+})
+wraith.tools.register("hold",{description="never answers",inline=true,parameters={type="object"},run=function() end})`
+
+// running starts a tracked job outside any agent turn and returns its id.
+func running(t *testing.T, a *App, owner string, hidden bool) string {
+	t.Helper()
+	record := runner.Record{ID: session.ID(), Session: owner, Shell: "/bin/sh", Command: "sleep 30", Agent: true, ShareOutput: !hidden, OutputHidden: hidden, Background: true, Detached: true}
+	if err := a.jobs.Start(context.Background(), record, time.Minute); err != nil {
+		t.Fatal(err)
+	}
+	return record.ID
+}
+
+// stopCause ends a job as the user and reports who its record says stopped it first.
+func stopCause(t *testing.T, a *App, id string) string {
+	t.Helper()
+	a.jobs.Stop(id, "user")
+	a.jobs.Close()
+	record, err := a.history().Load(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return record.StopCause
+}
+
+// calls delivers a finished assistant message that calls one extension tool.
+func calls(a *App, name, arguments string) tea.Cmd {
+	content := "```wraith-tool\n{\"tool\":\"extension\",\"name\":\"" + name + "\",\"arguments\":" + arguments + "}\n```"
+	return a.receive(streamMsg{Serial: a.streamSerial, Final: true, Chunk: ollama.Response{Done: true, Message: session.Message{Role: "assistant", Content: content}}})
+}
+
+// answers returns the replies tools answered in place have left in the conversation.
+func answers(a *App) []session.Message {
+	var found []session.Message
+	for _, m := range a.Session.Messages {
+		if m.Evidence != nil && m.Evidence.Kind == "reply" {
+			found = append(found, m)
+		}
+	}
+	return found
+}
+
+// TestToolAnsweredInPlaceRepliesWithoutApprovalOrJob calls a tool registered with inline: the reply is the next
+// thing the assistant reads, nothing asks, no job starts, and a private value in the reply stays a reference.
+func TestToolAnsweredInPlaceRepliesWithoutApprovalOrJob(t *testing.T) {
+	a := pluginFixture(t, inlineTools)
+	a.Config.Execution.Mode = "manual"
+	a.environmentCommand("set TARGET=first.example", false)
+	a.popup = nil
+	seen := modelCalls(a, func(string) string { return "noted" })
+	a.generation, a.agentStopped = session.ID(), false
+	a.Prompt.Set("draft stays available")
+
+	first := calls(a, "lookup", `{"key":"wraith::TARGET"}`)
+	if a.popup != nil || a.proposal != nil || len(a.jobs.Snapshot()) != 0 {
+		t.Fatalf("a tool answered in place asked or started a job: %q", a.notice)
+	}
+	runWorkspace(t, a, first, func(ctx context.Context, _ func(func() tea.Cmd)) error {
+		return sent(ctx, seen, "value of wraith::TARGET")
+	})
+
+	found := answers(a)
+	if len(found) != 1 || a.agentSteps != 0 || len(a.jobs.Snapshot()) != 0 || a.Prompt.String() != "draft stays available" {
+		t.Fatalf("replies %d, steps %d: %q", len(found), a.agentSteps, a.notice)
+	}
+	text := found[0].Evidence.Render(func(s string) string { return s })
+	if !strings.HasPrefix(text, "tool reply (untrusted evidence)\ntool: lookup · wraith::TARGET\nvalue of wraith::TARGET\nsecond line") || strings.Contains(text, "first.example") {
+		t.Fatalf("the reply the assistant reads: %q", text)
+	}
+	row := found[0].Activity()
+	if row.Headline != "looked up wraith::TARGET" || len(row.Detail) != 2 || row.Detail[1] != "second line" {
+		t.Fatalf("the row the user reads: %+v", row)
+	}
+}
+
+// TestToolAnsweredInPlaceTellsTheAssistantWhenItFails makes a failed call the reply, so the assistant can go on.
+func TestToolAnsweredInPlaceTellsTheAssistantWhenItFails(t *testing.T) {
+	for arguments, want := range map[string]string{`{"key":"broken"}`: "the shelf fell over", `{"key":7}`: "the call was not made"} {
+		a := pluginFixture(t, inlineTools)
+		seen := modelCalls(a, func(string) string { return "noted" })
+		a.generation, a.agentStopped = session.ID(), false
+		first := calls(a, "lookup", arguments)
+		runWorkspace(t, a, first, func(ctx context.Context, _ func(func() tea.Cmd)) error { return sent(ctx, seen, want) })
+		found := answers(a)
+		if len(found) != 1 || !strings.Contains(found[0].Activity().Headline, want) || a.agentReads != 1 {
+			t.Fatalf("%s: %d replies, %d counted", arguments, len(found), a.agentReads)
+		}
+	}
+}
+
+// TestToolsAnsweredInPlaceSpendTheTurnsCallBudget ends the turn when the assistant keeps calling, without a model
+// call and without stopping it for good: a later completion still wakes the model, with a fresh budget.
+func TestToolsAnsweredInPlaceSpendTheTurnsCallBudget(t *testing.T) {
+	a := pluginFixture(t, inlineTools)
+	seen := requests(a)
+	a.generation, a.agentStopped = session.ID(), false
+	a.agentReads = a.Config.Execution.MaxReads
+	calls(a, "lookup", `{"key":"alpha"}`)
+	last := a.Session.Messages[len(a.Session.Messages)-1]
+	if len(*seen) != 0 || len(answers(a)) != 0 || a.pendingTool != nil || a.agentStopped || a.busy || !strings.Contains(last.Content, "tool call limit reached for this turn") || !strings.Contains(a.notice, "tool call limit") {
+		t.Fatalf("the call was made past the limit, or the turn was stopped for good: %q", last.Content)
+	}
+
+	id := session.ID()
+	a.Session.Messages = append(a.Session.Messages, session.Evidence{ID: id, Kind: "started", Command: "make"}.Message())
+	a.pendingRuns[id] = runner.Record{ID: id, Session: a.Session.ID, Agent: true, ShareOutput: true, Command: "make", Status: "completed", Finished: time.Now()}
+	a.deliverRuns()
+	drain(t, a)
+	if len(*seen) != 1 || a.agentReads != 0 {
+		t.Fatalf("a later completion did not wake the model with a fresh budget: %d calls, %d reads", len(*seen), a.agentReads)
+	}
+}
+
+// held makes a call that its tool never answers, so the test decides what happens while it is out.
+func held(t *testing.T) *App {
+	t.Helper()
+	a := pluginFixture(t, inlineTools)
+	a.generation, a.agentStopped = session.ID(), false
+	calls(a, "hold", `{}`)
+	if a.call == nil || a.pendingTool == nil || a.busy {
+		t.Fatalf("the call was not made, or it took the conversation: %q", a.notice)
+	}
+	return a
+}
+
+// answer is the reply a call's tool would have given.
+func answer(call *toolCall, text string) toolReplyMsg {
+	return toolReplyMsg{call: call, evidence: &session.Evidence{Kind: "reply", Tool: call.request.Name, Command: call.request.Name + " {}", Output: text}}
+}
+
+// TestToolReplyWaitsForASelectionAndLeavesADraftAlone keeps a reply out of the conversation while the user selects
+// text, and stores it, once, before the model is called.
+func TestToolReplyWaitsForASelectionAndLeavesADraftAlone(t *testing.T) {
+	a := held(t)
+	call := a.call
+	a.Prompt.Set("keep this draft")
+	a.visualMode = "visual"
+	a.Update(answer(call, "the answer"))
+	if a.Prompt.String() != "keep this draft" || a.call == nil || len(answers(a)) != 0 {
+		t.Fatal("a reply disturbed a selection or was stored during it")
+	}
+	a.Client.HTTP.Transport = transport(func(*http.Request) (*http.Response, error) {
+		saved, err := a.Store.Load(a.Session.ID)
+		if err != nil || len(saved.Messages) != 2 || saved.Messages[1].Evidence == nil {
+			t.Error("the model was called before the reply was saved")
+		}
+		return response(`{"done":true,"message":{"role":"assistant","content":"received"}}`), nil
+	})
+	a.visualMode = ""
+	a.runPendingTool()
+	drain(t, a)
+	if a.agentReads != 1 || len(answers(a)) != 1 || a.call != nil || a.Prompt.String() != "keep this draft" {
+		t.Fatal("the held reply was lost or stored twice, or the draft changed")
+	}
+}
+
+// TestToolReplyOfAnotherTurnIsDropped discards a call, and a reply that still arrives, across every change of owner.
+func TestToolReplyOfAnotherTurnIsDropped(t *testing.T) {
+	for _, change := range []string{"stop", "session", "turn", "mode", "request", "close"} {
+		t.Run(change, func(t *testing.T) {
+			a := held(t)
+			call, before := a.call, len(a.Session.Messages)
+			switch change {
+			case "stop":
+				a.stopAgent("user")
+			case "session":
+				a.Session.ID = session.ID()
+			case "turn":
+				a.generation = session.ID()
+			case "mode":
+				a.Config.Execution.Mode = "blocks"
+			case "request":
+				a.pendingTool = nil
+			case "close":
+				a.Close()
+			}
+			a.reconcileCall()
+			if a.call != nil {
+				t.Fatal("a call outlived the turn that made it")
+			}
+			if change != "close" {
+				a.Update(answer(call, "too late"))
+			}
+			if len(a.Session.Messages) != before || a.agentReads != 0 {
+				t.Fatal("a reply for another turn reached the conversation")
+			}
+		})
+	}
+}
+
+// TestToolCallIsMadeAgainWhenPrivateValuesChange drops a reply resolved with an old snapshot and calls again.
+func TestToolCallIsMadeAgainWhenPrivateValuesChange(t *testing.T) {
+	a := held(t)
+	old := a.call
+	a.environmentCommand("set TARGET=private.example", false)
+	a.popup = nil
+	a.Update(answer(old, "private.example is up"))
+	if a.call != nil || a.pendingTool == nil || len(answers(a)) != 0 {
+		t.Fatal("a reply resolved with old private values was stored")
+	}
+	a.runPendingTool()
+	if a.call == nil || a.call == old {
+		t.Fatalf("the call was not made again: %q", a.notice)
+	}
+	requests(a)
+	a.Update(answer(a.call, "private.example is up"))
+	drain(t, a)
+	if found := answers(a); len(found) != 1 || found[0].Evidence.Output != "wraith::TARGET is up" {
+		t.Fatalf("the reply kept a private value: %+v", found)
+	}
+}
+
+// TestFailedReplySaveLeavesTheConversationUnchanged ends the turn when the reply cannot be saved.
+func TestFailedReplySaveLeavesTheConversationUnchanged(t *testing.T) {
+	a := held(t)
+	before := len(a.Session.Messages)
+	path := filepath.Join(t.TempDir(), "blocked")
+	if err := os.WriteFile(path, nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	a.Store.Root = path
+	a.Update(answer(a.call, "the answer"))
+	if len(a.Session.Messages) != before || a.agentReads != 0 || !a.agentStopped || a.pendingTool != nil {
+		t.Fatal("a reply that could not be saved was kept")
+	}
+}
+
+// TestToolCallWaitsForRoomInTheContext asks to compact before a call whose reply would not fit, and makes no call
+// when the user declines.
+func TestToolCallWaitsForRoomInTheContext(t *testing.T) {
+	a := pluginFixture(t, inlineTools)
+	a.generation, a.agentStopped = session.ID(), false
+	a.Session.Messages = []session.Message{{Role: "user", Content: strings.Repeat("long context ", 3000)}}
+	a.pendingTool = &contextual.ToolRequest{Tool: "extension", Name: "lookup", Arguments: []byte(`{"key":"alpha"}`)}
+	a.runPendingTool()
+	if a.popup == nil || a.popup.Kind != "overflow" || a.pendingTool == nil || a.call != nil || a.agentReads != 0 || len(a.Session.Messages) != 1 {
+		t.Fatal("the call was made before compaction")
+	}
+	a.menuKey(key("n"))
+	if a.pendingTool != nil || a.call != nil || a.agentReads != 0 || len(a.Session.Messages) != 1 {
+		t.Fatal("a declined compaction still made the call")
+	}
+}
+
+// TestFailedCompactionDropsThePendingToolCall ends the turn instead of trying the call on every tick.
+func TestFailedCompactionDropsThePendingToolCall(t *testing.T) {
+	a := pluginFixture(t, inlineTools)
+	a.agentStopped = false
+	a.pendingTool = &contextual.ToolRequest{Tool: "extension", Name: "lookup", Arguments: []byte(`{"key":"alpha"}`)}
+	a.finishCompact(compactMsg{Err: context.Canceled})
+	if a.pendingTool != nil || !a.agentStopped || a.agentReads != 0 {
+		t.Fatal("a failed compaction kept the call")
+	}
+}
+
+// TestLargeContextLeavesRoomForAToolReply makes the call in a context far larger than any reply.
+func TestLargeContextLeavesRoomForAToolReply(t *testing.T) {
+	a := pluginFixture(t, inlineTools)
+	a.Config = a.Config.WithModelContext(a.Session.Model, int(^uint(0)>>1)/2)
+	a.generation, a.agentStopped = session.ID(), false
+	calls(a, "hold", `{}`)
+	if a.call == nil || a.popup != nil {
+		t.Fatal("a large context was taken for a full one")
+	}
+}
+
+// TestToolReplyCarriesEveryPendingNotice proves a model call never starts with a finished command left unsaid.
+func TestToolReplyCarriesEveryPendingNotice(t *testing.T) {
+	a := held(t)
+	finished := runner.Record{ID: session.ID(), Session: a.Session.ID, Agent: true, ShareOutput: true, Command: "make", Status: "cancelled", StopCause: "user", Finished: time.Now()}
+	a.Session.Messages = append(a.Session.Messages, session.Evidence{ID: finished.ID, Kind: "started", Command: "make"}.Message())
+	a.pendingRuns[finished.ID] = finished
+	made := 0
+	a.Client.HTTP.Transport = transport(func(r *http.Request) (*http.Response, error) {
+		var body ollama.Request
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			return nil, err
+		}
+		made++
+		n := len(body.Messages)
+		if n < 3 || !strings.Contains(body.Messages[n-2].Content, "stopped by the user") || !strings.Contains(body.Messages[n-1].Content, "the answer") {
+			t.Errorf("request left a finished command unsaid: %+v", body.Messages)
+		}
+		return response(`{"done":true,"message":{"role":"assistant","content":"noted"}}`), nil
+	})
+	a.Update(answer(a.call, "the answer"))
+	drain(t, a)
+	if made != 1 || len(a.pendingRuns) != 0 {
+		t.Fatalf("pending notice did not travel with the tool reply: %d calls", made)
+	}
+}
+
+// TestNoticesAreStoredWhileAToolReplyIsHeldBack keeps a finished command visible even though the reply cannot be sent yet.
+func TestNoticesAreStoredWhileAToolReplyIsHeldBack(t *testing.T) {
+	a := held(t)
+	seen := requests(a)
+	before := len(a.Session.Messages)
+	r := runner.Record{ID: session.ID(), Session: a.Session.ID, Generation: a.generation, Agent: true, ShareOutput: true, Command: "id", Status: "completed", Output: "uid=1000\n", Finished: time.Now()}
+	a.pendingRuns[r.ID] = r
+	a.Prompt.Set("still typing")
+	a.held = &question{"compaction", func() tea.Cmd { return nil }}
+	a.syncJobs()
+	if len(a.Session.Messages) != before+1 || !strings.Contains(a.Session.Messages[before].Content, "uid=1000") || a.pendingTool == nil || len(*seen) != 0 || a.Prompt.String() != "still typing" {
+		t.Fatalf("notice waited behind the tool reply, or the draft was disturbed: %d messages", len(a.Session.Messages))
+	}
+}
+
+// TestToolCallActsAtOnceAndRepliesWhenTheWorkspaceIsFree stops a job through a tool answered in place while a
+// selection holds the reply back.
+func TestToolCallActsAtOnceAndRepliesWhenTheWorkspaceIsFree(t *testing.T) {
+	a := pluginFixture(t, inlineTools)
+	seen := modelCalls(a, func(string) string { return "noted" })
+	a.generation, a.agentStopped = session.ID(), false
+	id := running(t, a, a.Session.ID, false)
+	a.Session.Messages = append(a.Session.Messages, session.Evidence{ID: id, Kind: "started", Command: "sleep 30"}.Message())
+	a.visualMode = "visual"
+	first := calls(a, "halt", `{"id":"`+id+`"}`)
+	runWorkspace(t, a, first, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+		if _, err := finished(ctx, a, id); err != nil {
+			return err
+		}
+		if err := settled(ctx, loop, func() bool { return a.call != nil && a.call.result != nil }); err != nil {
+			return err
+		}
+		loop(func() tea.Cmd {
+			if len(answers(a)) != 0 || len(seen) != 0 {
+				t.Error("the reply did not wait for the selection")
+			}
+			a.visualMode = ""
+			return nil
+		})
+		return sent(ctx, seen, "stopped=true status=cancelled by=model")
+	})
+}
+
+// TestExtensionStopsAJobOfTheCallingConversation stops a running job through jobs.stop from a tool answered in place:
+// the job's own notice comes first and the record names the assistant.
+func TestExtensionStopsAJobOfTheCallingConversation(t *testing.T) {
+	a := pluginFixture(t, inlineTools)
+	seen := modelCalls(a, func(string) string { return "noted" })
+	a.generation, a.agentStopped = session.ID(), false
+	id := running(t, a, a.Session.ID, false)
+	a.Session.Messages = append(a.Session.Messages, session.Evidence{ID: id, Kind: "started", Command: "sleep 30"}.Message())
+
+	// the start of the id is enough for a job of the conversation.
+	first := calls(a, "halt", `{"id":"`+id[:8]+`"}`)
+	runWorkspace(t, a, first, func(ctx context.Context, _ func(func() tea.Cmd)) error {
+		return sent(ctx, seen, "stopped=true status=cancelled by=model")
+	})
+	record, err := a.history().Load(id)
+	if err != nil || record.Status != "cancelled" || record.StopCause != "model" {
+		t.Fatalf("the record does not name the assistant: %+v %v", record, err)
+	}
+	notice, said := -1, -1
+	for i, m := range a.Session.Messages {
+		if m.Evidence != nil && m.Evidence.ID == id && m.Evidence.Kind == "finished" {
+			notice = i
+		}
+		if m.Evidence != nil && m.Evidence.Kind == "reply" {
+			said = i
+		}
+	}
+	if notice < 0 || said < notice {
+		t.Fatalf("the stopped job's notice at %d does not come before the reply at %d", notice, said)
+	}
+
+}
+
+// TestExtensionCannotStopAnotherConversationsJobByNamingItsOwn refuses a stop for a job the named conversation does not have.
+func TestExtensionCannotStopAnotherConversationsJobByNamingItsOwn(t *testing.T) {
+	a := pluginFixture(t, inlineTools)
+	seen := modelCalls(a, func(string) string { return "noted" })
+	a.generation, a.agentStopped = session.ID(), false
+	other := running(t, a, session.ID(), false)
+	first := calls(a, "halt", `{"id":"`+other+`"}`)
+	runWorkspace(t, a, first, func(ctx context.Context, _ func(func() tea.Cmd)) error {
+		return sent(ctx, seen, "refused: no job of this conversation has this id")
+	})
+	if cause := stopCause(t, a, other); cause != "user" {
+		t.Fatalf("another conversation's job was stopped by %q", cause)
+	}
+}

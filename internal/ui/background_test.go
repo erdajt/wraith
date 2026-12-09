@@ -9,7 +9,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/erdajt/wraith/internal/contextual"
 	"github.com/erdajt/wraith/internal/ollama"
 	"github.com/erdajt/wraith/internal/runner"
 	"github.com/erdajt/wraith/internal/session"
@@ -32,10 +31,6 @@ func TestAgentRunLeavesDraftAndChatAvailable(t *testing.T) {
 		}
 		if calls == 2 && last != "work on something else" {
 			t.Errorf("new prompt lost: %s", last)
-		}
-
-		if calls == 3 && (!strings.Contains(last, "live marker") || !strings.Contains(last, "status: running") || !strings.Contains(last, id[:8])) {
-			t.Errorf("live output query lost job identity or status: %s", last)
 		}
 
 		return response(`{"done":true,"message":{"role":"assistant","content":"received"}}`), nil
@@ -77,12 +72,8 @@ func TestAgentRunLeavesDraftAndChatAvailable(t *testing.T) {
 		}
 	}
 
-	a.pendingTool = &contextual.ToolRequest{Tool: "task_search", ID: id, Query: runner.Query{Pattern: "^live", Regex: true, Limit: 1}}
-	a.runPendingTool()
-	drain(t, a)
-
-	if calls != 3 || a.executing || a.popup != nil {
-		t.Fatalf("output query blocked chat: calls=%d", calls)
+	if calls != 2 || a.executing || a.popup != nil {
+		t.Fatalf("the running job blocked chat: calls=%d", calls)
 	}
 }
 

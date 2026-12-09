@@ -54,7 +54,7 @@ func applyPluginEvents(t *testing.T, a *App, cmd tea.Cmd) {
 	case pluginResultMsg:
 		a.Update(msg)
 	case workMsg:
-		if _, read := msg.Msg.(outputReadMsg); read {
+		if _, replied := msg.Msg.(toolReplyMsg); replied {
 			a.Update(msg)
 		}
 	}
@@ -113,22 +113,20 @@ func TestLuaResponseEventsFollowAcceptedFinalChunks(t *testing.T) {
 }
 
 func TestLuaResponseEventSurvivesImmediateToolContinuation(t *testing.T) {
-	a := pluginFixture(t, `wraith.events.on("response_finished", function() wraith.notify("model response event") end)`)
+	a := pluginFixture(t, `wraith.events.on("response_finished", function() wraith.notify("model response event") end)`+"\n"+inlineTools)
 	a.Config.Execution.Mode, a.Config.Thinking = "manual", "off"
 	a.Client.HTTP.Transport = transport(func(r *http.Request) (*http.Response, error) {
-		return response(`{"message":{"content":"continued"},"done":true}`), nil
+		// the continuation stays in flight, so the only response that has finished is the one that made the call.
+		<-r.Context().Done()
+		return nil, r.Context().Err()
 	})
 	a.streamSerial, a.busy, a.agentStopped = 2, true, false
-	request := "```wraith-tool\n{\"tool\":\"task_output\",\"id\":\"0123456789abcdef01234567\"}\n```"
+	request := "```wraith-tool\n{\"tool\":\"extension\",\"name\":\"lookup\",\"arguments\":{\"key\":\"alpha\"}}\n```"
 	_, cmd := a.Update(streamMsg{Serial: 2, Final: true, Chunk: ollama.Response{Message: session.Message{Role: "assistant", Content: request}}})
-	if a.busy || a.outputRead == nil || a.streamSerial != 2 {
-		t.Fatalf("tool did not yield to a background read: %s", a.notice)
+	if a.busy || a.call == nil || a.streamSerial != 2 {
+		t.Fatalf("the tool call did not leave the conversation free: %s", a.notice)
 	}
-	applyPluginEvents(t, a, cmd)
-	if !a.busy || a.streamSerial != 3 {
-		t.Fatalf("completed read did not start another response: %s", a.notice)
-	}
-	if a.notice != "model response event" {
-		t.Fatalf("response event omitted during continuation: %s", a.notice)
-	}
+	runWorkspace(t, a, cmd, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+		return settled(ctx, loop, func() bool { return a.busy && a.streamSerial == 3 && a.notice == "model response event" })
+	})
 }

@@ -105,10 +105,10 @@ func TestRepairDoesNotRetryTransportFailuresOrOverflow(t *testing.T) {
 
 func TestRepairCorrectsOutputQueryChannelOnNextAttempt(t *testing.T) {
 	t.Parallel()
-	client := New(config.Default())
+	client := extensionClient(t)
 	id := "0123456789abcdef01234567"
 	client.Variables = variables.NewSnapshot([]variables.Entry{{Name: "REFERENCE", Value: "wraith-tool"}, {Name: "TARGET", Value: "private.example"}}, nil)
-	query := `{"tool":"task_search","id":"` + id + `","pattern":"open","regex":true,"offset":1,"limit":40}`
+	query := `{"tool":"extension","name":"inspect","arguments":{"path":"open"}}`
 	calls, retries := 0, 0
 	client.HTTP.Transport = transport(func(r *http.Request) (*http.Response, error) {
 		calls++
@@ -124,7 +124,7 @@ func TestRepairCorrectsOutputQueryChannelOnNextAttempt(t *testing.T) {
 				t.Fatal("repair leaked private user content")
 			}
 
-			for _, want := range []string{"output query sent as a command request", "fenced wraith-tool block instead of wraith-run", "one-based output line number"} {
+			for _, want := range []string{"tool request sent as a command request", "fenced wraith-tool block instead of wraith-run", "not a shell command"} {
 				if !strings.Contains(feedback, want) {
 					t.Fatalf("repair omitted %q", want)
 				}
@@ -151,8 +151,8 @@ func TestRepairCorrectsOutputQueryChannelOnNextAttempt(t *testing.T) {
 		t.Fatalf("query did not recover: calls=%d retries=%d err=%v", calls, retries, err)
 	}
 
-	if request, err := contextual.RequestedTool(result.Message.Content); err != nil || request == nil || request.Lines().From != 1 {
-		t.Fatalf("corrected output request lost: %+v, %v", request, err)
+	if request, err := contextual.RequestedTool(result.Message.Content); err != nil || request == nil || request.Name != "inspect" {
+		t.Fatalf("corrected tool request lost: %+v, %v", request, err)
 	}
 }
 

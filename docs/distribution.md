@@ -2,7 +2,7 @@
 
 [development](development.md) · [architecture](architecture.md) · [package manager](lua/packages.md)
 
-wraith's default packages live in their own repositories: the manager, Shroud, in `erdajt/shroud.wraith`, the agents extension in `erdajt/agents.wraith` and the running strip in `erdajt/tasks.wraith`. for each, wraith distributes a full git bundle of a selected commit, its license and an entry in a strict [manifest](../internal/distribution/assets/manifest.json). the bundle is a generated release artifact. edit Lua in the package repository, then export a new pin. do not maintain another editable copy inside wraith.
+wraith's default packages live in their own repositories: the manager, Shroud, in `erdajt/shroud.wraith`, the agents extension in `erdajt/agents.wraith` and the running strip and task tools in `erdajt/tasks.wraith`. for each, wraith distributes a full git bundle of a selected commit, its license and an entry in a strict [manifest](../internal/distribution/assets/manifest.json). the bundle is a generated release artifact. edit Lua in the package repository, then export a new pin. do not maintain another editable copy inside wraith.
 
 ## startup
 

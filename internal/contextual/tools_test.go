@@ -5,20 +5,20 @@ import (
 	"testing"
 )
 
-func TestOutputToolRequestsRemainSeparateFromCommandRequests(t *testing.T) {
+func TestToolRequestsRemainSeparateFromCommandRequests(t *testing.T) {
 	t.Parallel()
-	text := "```wraith-tool\n{\"tool\":\"task_search\",\"id\":\"0123456789abcdef01234567\",\"pattern\":\"wraith::TARGET\",\"before\":1}\n```"
+	text := "```wraith-tool\n{\"tool\":\"extension\",\"name\":\"lookup\",\"arguments\":{\"key\":\"wraith::TARGET\"}}\n```"
 	tool, err := RequestedTool(text)
-	if err != nil || tool == nil || tool.Before != 1 || tool.Pattern != "wraith::TARGET" {
+	if err != nil || tool == nil || tool.Name != "lookup" || string(tool.Arguments) != `{"key":"wraith::TARGET"}` {
 		t.Fatalf("invalid tool parse: %+v %v", tool, err)
 	}
 
 	if command, err := RequestedCommand(text); err != nil || command != nil {
-		t.Fatal("read tool became executable")
+		t.Fatal("a tool request became executable")
 	}
 
 	display := DisplayContent(text)
-	if strings.Contains(display, "wraith-tool") || !strings.Contains(display, "task_search · command") {
+	if strings.Contains(display, "wraith-tool") || !strings.Contains(display, "[tool · lookup]") {
 		t.Fatal("protocol marker exposed")
 	}
 }
@@ -38,7 +38,8 @@ func TestActionDecodingRejectsDuplicatesUnknownFieldsAndWrongTypes(t *testing.T)
 	}
 
 	for _, body := range []string{
-		`{"tool":"task_output","id":"../file"}`,
+		`{"tool":"extension","name":"../file","arguments":{}}`,
+		`{"tool":"extension","name":"lookup","arguments":[]}`,
 		`{"tool":"execute","id":"0123456789abcdef01234567"}`,
 		`{"tool":"task_output","id":"0123456789abcdef01234567","id":"other"}`,
 	} {

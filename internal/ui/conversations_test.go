@@ -12,7 +12,6 @@ import (
 
 	"errors"
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/erdajt/wraith/internal/contextual"
 	"github.com/erdajt/wraith/internal/ollama"
 	"github.com/erdajt/wraith/internal/provider"
 	"github.com/erdajt/wraith/internal/session"
@@ -395,7 +394,12 @@ func TestBackgroundConversationCompactsWithoutAsking(t *testing.T) {
 	a.Session.Messages = []session.Message{{Role: "user", Content: "remember the scope"}, {Role: "assistant", Content: "scope retained"}}
 	candidate := a.Session.Clone()
 	candidate.Messages = append(candidate.Messages, session.Message{Role: "user", Content: "continue"})
-	a.Config.Context = contextual.ChatUsed(candidate, a.Config, a.Instructions) + a.Config.Predict + 128
+	// one token short of what the request needs.
+	used, err := a.chatBudget(candidate)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.Config.Context = used + a.Config.Predict + 127
 	var overflow *provider.ContextError
 	if _, err := a.chatBudget(candidate); !errors.As(err, &overflow) {
 		t.Fatalf("fixture did not overflow native budget: %v", err)

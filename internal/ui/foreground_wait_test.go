@@ -85,7 +85,7 @@ func TestCommandOutlivingTheWaitMovesToTheBackgroundOnce(t *testing.T) {
 
 	// the completion carries how the job ended: its last lines, and where the rest is.
 	if len(*seen) != 2 || !strings.Contains((*seen)[1], "background command finished") || !strings.Contains((*seen)[1], "status: completed") ||
-		!strings.Contains((*seen)[1], "output (lines 7-16 of 16):\nearly line\n") || !strings.Contains((*seen)[1], "last line\nlines 1-6 are not shown: task_output") || strings.Count((*seen)[1], "early line") != 9 {
+		!strings.Contains((*seen)[1], "output (lines 7-16 of 16; lines 1-6 are not shown):\nearly line\n") || !strings.Contains((*seen)[1], "last line\noutput file: ") || strings.Count((*seen)[1], "early line") != 9 {
 		t.Fatalf("background completion was not one notification with the end of the output: %v", *seen)
 	}
 }

@@ -166,7 +166,7 @@ func (a *App) resolveJob(owner, id string) (string, error) {
 func (a *App) stopJob(query plugin.WorkspaceQuery) bool {
 	cause := "extension"
 	for _, c := range a.conversations() {
-		if query.Invocation != "" && c.outputRead != nil && c.outputRead.invocation == query.Invocation {
+		if query.Invocation != "" && c.call != nil && c.call.invocation == query.Invocation {
 			cause = "model"
 		}
 	}

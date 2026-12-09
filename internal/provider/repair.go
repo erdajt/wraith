@@ -98,11 +98,8 @@ func (c *Client) ChatWithRepair(ctx context.Context, request ollama.Request, emi
 				}
 				if tool != nil && rejected == nil {
 					rejected = contextual.ValidateTool(tool, request.ExecutionMode, c.extensionCatalog(request))
-					if rejected == nil && tool.Tool == "extension" {
-						rejected = c.validateExtensionArguments(tool.Name, tool.Arguments, request)
-					}
 					if rejected == nil {
-						_, rejected = c.Variables.Validate(tool.Pattern, true)
+						rejected = c.validateExtensionArguments(tool.Name, tool.Arguments, request)
 					}
 				}
 				if command != nil && rejected == nil {

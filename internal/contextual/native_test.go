@@ -5,11 +5,16 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/erdajt/wraith/internal/modeltool"
 	"github.com/erdajt/wraith/internal/ollama"
 )
 
 func TestNativeRequestsUseCanonicalActionValidation(t *testing.T) {
 	t.Parallel()
+	catalog, err := modeltool.NewCatalog([]modeltool.Definition{{Name: "lookup", Parameters: json.RawMessage(`{"type":"object","required":["key"],"properties":{"key":{"type":"string"}},"additionalProperties":false}`)}})
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, tc := range []struct {
 		name, mode, tool, arguments string
 		valid                       bool
@@ -22,20 +27,16 @@ func TestNativeRequestsUseCanonicalActionValidation(t *testing.T) {
 		{"unknown field", "agent", "request_command", `{"command":"true","reason":"check","execute":true}`, false},
 		{"null background", "agent", "request_command", `{"command":"true","reason":"check","background":null}`, false},
 		{"control", "agent", "request_command", `{"command":"printf \u001b","reason":"check"}`, false},
-		{"read", "agent", "task_output", `{"id":"0123456789abcdef01234567","offset":41}`, true},
-		{"query", "agent", "task_search", `{"id":"0123456789abcdef01234567","pattern":"ready","limit":20}`, true},
-		{"stop", "agent", "task_stop", `{"id":"0123456789abcdef01234567"}`, true},
-		{"bounds", "agent", "task_output", `{"id":"0123456789abcdef01234567","limit":201}`, false},
-		{"null limit", "agent", "task_output", `{"id":"0123456789abcdef01234567","limit":null}`, false},
-		{"other tool named", "agent", "task_output", `{"tool":"task_stop","id":"0123456789abcdef01234567"}`, false},
-		{"blocks output", "blocks", "task_output", `{"id":"0123456789abcdef01234567"}`, false},
+		{"extension", "agent", "lookup", `{"key":"alpha"}`, true},
+		{"extension arguments", "agent", "lookup", `{"key":7}`, false},
+		{"extension in blocks", "blocks", "lookup", `{"key":"alpha"}`, false},
 		{"removed function", "agent", "read_output", `{"tool":"poll","id":"0123456789abcdef01234567"}`, false},
 		{"unknown function", "agent", "exec", `{}`, false},
 		{"no mode", "", "request_command", `{"command":"true","reason":"check"}`, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			content, err := NormalizeAction(tc.mode, "checking", []ollama.Call{{Name: tc.tool, Arguments: json.RawMessage(tc.arguments)}})
+			content, err := NormalizeAction(tc.mode, "checking", []ollama.Call{{Name: tc.tool, Arguments: json.RawMessage(tc.arguments)}}, catalog)
 			if (err == nil) != tc.valid {
 				t.Fatalf("unexpected validation: %v", err)
 			}
@@ -51,7 +52,7 @@ func TestNativeRequestsUseCanonicalActionValidation(t *testing.T) {
 					t.Fatal("native command did not enter the existing approval format")
 				}
 			} else if request, err := RequestedTool(content); err != nil || request == nil {
-				t.Fatal("native output request did not enter the existing evidence format")
+				t.Fatal("native tool call did not enter the existing request format")
 			}
 		})
 	}

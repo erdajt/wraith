@@ -29,7 +29,7 @@ func TestNativeRequestRequiresDecisionAndPreservesEvidencePolicy(t *testing.T) {
 				if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 					t.Error(err)
 				}
-				if len(request.Tools) != 4 {
+				if len(request.Tools) != 1 {
 					t.Error("UI omitted model tool capability")
 				}
 				if calls > 1 {

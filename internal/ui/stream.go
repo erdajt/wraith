@@ -373,22 +373,11 @@ func (a *App) receive(m streamMsg) tea.Cmd {
 	if a.protocol() == "agent" {
 		tool, err := contextual.RequestedTool(m.Chunk.Message.Content)
 		if err != nil {
-			a.notice = "output request rejected: " + err.Error()
+			a.notice = "tool request rejected: " + err.Error()
 			return nil
 		}
 		if tool != nil {
 			a.pendingTool = tool
-			a.adoptAgent()
-			if why := a.expandID(tool); why != "" {
-				// the model is told at once, and the reply counts like any other so a repeated mistake ends the turn.
-				a.pendingTool = nil
-				a.agentReads++
-				if a.agentReads > a.Config.Execution.MaxReads || !a.toolNotice(why) {
-					return nil
-				}
-				return a.continueEvidence()
-			}
-			a.requestStop()
 			return a.runPendingTool()
 		}
 	}

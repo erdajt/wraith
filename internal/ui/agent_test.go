@@ -175,7 +175,7 @@ func TestBackgroundApprovalReturnsReceiptAndDenialSparesItsJob(t *testing.T) {
 func TestCancelledStreamCannotOfferExecutionOrResumeTools(t *testing.T) {
 	for _, content := range []string{
 		"```wraith-run\n{\"command\":\"printf late\",\"reason\":\"queued response\"}\n```",
-		"```wraith-tool\n{\"tool\":\"task_output\",\"id\":\"0123456789abcdef01234567\"}\n```",
+		"```wraith-tool\n{\"tool\":\"extension\",\"name\":\"lookup\",\"arguments\":{}}\n```",
 	} {
 		t.Run(content, func(t *testing.T) {
 			a := fixture(t)
@@ -277,7 +277,7 @@ func TestCancelWithNothingInFlightLeavesTheTurnAlone(t *testing.T) {
 	if a.agentStopped {
 		t.Fatal("a cancel with nothing in flight stopped the turn")
 	}
-	a.pendingTool = &contextual.ToolRequest{Tool: "task_output", ID: session.ID()}
+	a.pendingTool = &contextual.ToolRequest{Tool: "extension", Name: "lookup", Arguments: []byte(`{}`)}
 	a.cancelInput()
 	if !a.agentStopped || a.pendingTool != nil {
 		t.Fatal("a cancel over a pending tool call did not end the turn")

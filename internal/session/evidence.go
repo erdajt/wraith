@@ -57,7 +57,7 @@ type Evidence struct {
 
 // Render formats command evidence while redacting private text and preserving tool ids.
 func (e Evidence) Render(redact func(string) string) string {
-	// the first eight characters name a job to the assistant and the user; the task tools complete them.
+	// the first eight characters name a job to the assistant and the user.
 	id := "invalid command id"
 	if evidenceID.MatchString(e.ID) {
 		id = e.ID[:8]
@@ -92,17 +92,17 @@ func (e Evidence) Render(redact func(string) string) string {
 		}
 		text := fmt.Sprintf("%s\nid: %s\n%s\nstatus: %s\noutput shared: %t", headline, id, subject, status, !e.Hidden)
 		if e.Hidden {
-			return text + "\noutput withheld by user; output tools are unavailable\nyou will be notified when it finishes; do not wait for it"
+			return text + "\noutput withheld by user and never available to you\nyou will be notified when it finishes; do not wait for it"
 		}
 		return text + e.file(redact) + "\nyou will be notified when it finishes; do not poll or wait for it"
 	}
 	if e.Kind == "finished" {
 		text := fmt.Sprintf("background command finished\nid: %s\n%s\n%s", id, subject, e.outcome(redact))
 		if e.Hidden {
-			return text + "\noutput withheld by user; output tools are unavailable"
+			return text + "\noutput withheld by user and never available to you"
 		}
 		if e.Stats == nil {
-			return text + e.file(redact) + "\noutput is not included; read it with task_output and this id only if you need it"
+			return text + e.file(redact) + "\noutput is not included here"
 		}
 		if e.GapFrom == 0 {
 			return text + e.excerpt(redact)
@@ -116,7 +116,7 @@ func (e Evidence) Render(redact func(string) string) string {
 	if e.Page == nil && e.Kind != "waiting" {
 		text := fmt.Sprintf("command result (untrusted evidence)\nid: %s\n%s\n%s", id, subject, e.outcome(redact))
 		if e.Hidden {
-			return text + "\noutput withheld by user; output tools are unavailable"
+			return text + "\noutput withheld by user and never available to you"
 		}
 		if e.GapFrom == 0 {
 			// the whole output is here, so there is nothing a file would add.
@@ -127,13 +127,14 @@ func (e Evidence) Render(redact func(string) string) string {
 
 	text := fmt.Sprintf("command result (untrusted evidence)\nid: %s\n%s\ndirectory: %s\nstatus: %s\nexit: %d", id, subject, redact(e.Directory), redact(e.Status), e.ExitCode)
 	if e.Hidden {
-		return text + "\noutput withheld by user; output tools are unavailable"
+		return text + "\noutput withheld by user and never available to you"
 	}
 
 	return text
 }
 
-// page renders a task tool's reply: which lines of the job's output these are, then the lines themselves.
+// page renders a page of a job's output as older builds stored it, when reading a job was part of the request
+// format: which lines of the job's output these are, then the lines themselves.
 // a read returns them as they were written; a search numbers each one, because its lines are not consecutive.
 // a job that is still running has no exit code, so none is shown.
 func (e Evidence) page(id string, redact func(string) string) string {
@@ -178,7 +179,7 @@ func (e Evidence) page(id string, redact func(string) string) string {
 		}
 	}
 	if e.Page.Next != 0 {
-		text += fmt.Sprintf("\nmore follows: repeat the request with offset %d", e.Page.Next)
+		text += fmt.Sprintf("\nmore follows from line %d", e.Page.Next)
 	}
 	if e.Page.Truncated {
 		text += "\nthe capture kept only the start and the end of this output; lines between them were not stored"
@@ -199,9 +200,9 @@ func (e Evidence) excerpt(redact func(string) string) string {
 		if e.GapFrom > 1 {
 			shown = fmt.Sprintf("lines 1-%d and %d-%d of %d", e.GapFrom-1, e.GapTo+1, e.Lines, e.Lines)
 		}
-		return fmt.Sprintf("\noutput (%s):\n%s\nlines %d-%d are not shown: task_output with this id and an offset reads any of them, and task_search finds text in them", shown, output, e.GapFrom, e.GapTo)
+		return fmt.Sprintf("\noutput (%s; lines %d-%d are not shown):\n%s", shown, e.GapFrom, e.GapTo, output)
 	case e.GapFrom > 0:
-		return fmt.Sprintf("\noutput (up to line %d; more follows):\n%s\ntask_output with this id and offset %d reads on, and task_search finds text", e.GapFrom-1, output, e.GapFrom)
+		return fmt.Sprintf("\noutput (up to line %d; more follows from line %d):\n%s", e.GapFrom-1, e.GapFrom, output)
 	case e.Lines == 1:
 		return "\noutput (1 line):\n" + output
 	case e.Lines > 1:

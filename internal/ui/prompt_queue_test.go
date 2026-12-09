@@ -72,7 +72,7 @@ func TestPromptSubmittedWhileBusyIsQueuedAndSentOnce(t *testing.T) {
 
 // TestQueuedPromptTravelsWithTheToolReply keeps the order the model needs: its tool's answer, then what the user said.
 func TestQueuedPromptTravelsWithTheToolReply(t *testing.T) {
-	a := fixture(t)
+	a := pluginFixture(t, inlineTools)
 	seen := requests(a)
 	a.generation, a.agentStopped = session.ID(), false
 	generation := a.generation
@@ -81,12 +81,13 @@ func TestQueuedPromptTravelsWithTheToolReply(t *testing.T) {
 	a.busy = false
 	a.agentReads = 0
 
-	reply(a, "task_stop", session.ID())
+	calls(a, "hold", `{}`)
+	a.Update(answer(a.call, "the answer"))
 	a.syncJobs()
 	drain(t, a)
 
 	n := len(a.Session.Messages)
-	if n < 3 || !strings.Contains(a.Session.Messages[n-3].Content, "no running command") || a.Session.Messages[n-2].Content != "use the other host" || a.Session.Messages[n-1].Role != "assistant" {
+	if n < 3 || !strings.Contains(a.Session.Messages[n-3].Content, "the answer") || a.Session.Messages[n-2].Content != "use the other host" || a.Session.Messages[n-1].Role != "assistant" {
 		t.Fatalf("tool reply and queued prompt are out of order: %+v", a.Session.Messages)
 	}
 	if len(*seen) != 1 || a.generation != generation || len(a.queued) != 0 {

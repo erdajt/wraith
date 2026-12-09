@@ -11,12 +11,12 @@ import (
 // update dispatches ui, provider and terminal events to their state handlers.
 func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch m := msg.(type) {
-	case outputReadMsg:
+	case toolReplyMsg:
 		var owner *conversation
-		if m.state != nil {
-			owner = m.state.owner
+		if m.call != nil {
+			owner = m.call.owner
 		}
-		return a, a.within(owner, func() tea.Cmd { return a.finishOutputRead(m) })
+		return a, a.within(owner, func() tea.Cmd { return a.finishCall(m) })
 	case pluginInvocationMsg:
 		return a, a.callPluginInvocation(m)
 	case pluginInvocationDiscardMsg:

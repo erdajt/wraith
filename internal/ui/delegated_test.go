@@ -11,7 +11,6 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/erdajt/wraith/internal/contextual"
 	"github.com/erdajt/wraith/internal/ollama"
 	"github.com/erdajt/wraith/internal/runner"
 	"github.com/erdajt/wraith/internal/session"
@@ -300,9 +299,9 @@ func TestStoppingTheToolCallEndsItsConversation(t *testing.T) {
 	}
 }
 
-// TestTaskStopTakesTheIdOfAConversationItStarted stops an agent by the id its report names, without a job id.
-func TestTaskStopTakesTheIdOfAConversationItStarted(t *testing.T) {
-	a := pluginFixture(t, agentTool)
+// TestStopTakesTheIdOfAConversationItStarted stops an agent by the id its report names, without a job id.
+func TestStopTakesTheIdOfAConversationItStarted(t *testing.T) {
+	a := pluginFixture(t, agentTool+"\n"+inlineTools)
 	a.Config.Execution.Mode = "manual"
 	asked := make(chan struct{}, 1)
 	a.Client.HTTP.Transport = transport(func(r *http.Request) (*http.Response, error) {
@@ -332,14 +331,12 @@ func TestTaskStopTakesTheIdOfAConversationItStarted(t *testing.T) {
 			for id = range a.background {
 			}
 			a.background[stranger.Session.ID] = stranger
-			a.pendingTool = &contextual.ToolRequest{Tool: "task_stop", ID: stranger.Session.ID}
-			if a.adoptAgent(); a.pendingTool.ID != stranger.Session.ID {
-				t.Error("a conversation another one started was adopted")
+			if named, err := a.resolveJob(a.Session.ID, stranger.Session.ID); err != nil || named != stranger.Session.ID {
+				t.Errorf("a conversation another one started was adopted: %q %v", named, err)
 			}
 			delete(a.background, stranger.Session.ID)
-			a.pendingTool, a.agentStopped, a.streamStopped = nil, false, false
-			content := "```wraith-tool\n{\"tool\":\"task_stop\",\"id\":\"" + id + "\"}\n```"
-			return a.receive(streamMsg{Serial: a.streamSerial, Final: true, Chunk: ollama.Response{Done: true, Message: session.Message{Role: "assistant", Content: content}}})
+			a.agentStopped, a.streamStopped = false, false
+			return calls(a, "halt", `{"id":"`+id+`"}`)
 		})
 		record, err = finished(ctx, a, job)
 		return err

@@ -136,7 +136,7 @@ func (c *Client) privateRequest(request ollama.Request) (*Client, ollama.Request
 
 	correction := (&contextual.ActionProtocolError{Target: request.RepairAction}).Correction()
 	if native && request.RepairAction != "" {
-		correction = "Clarify execution intent. Request execution only through request_command with concrete command and reason strings. Use task_output, task_search and task_stop only for jobs of this conversation in agent mode. For examples, use ordinary shell blocks. Nothing from the rejected answer was executed."
+		correction = "Clarify execution intent. Request execution only through request_command with concrete command and reason strings. For examples, use ordinary shell blocks. Nothing from the rejected answer was executed."
 	}
 	if correction != "" && len(request.Messages) > 0 {
 		request.Messages[len(request.Messages)-1].Content += "\n" + correction

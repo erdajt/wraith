@@ -37,9 +37,7 @@ type conversation struct {
 
 	// what the assistant asked for and has not been answered yet.
 	pendingTool  *contextual.ToolRequest
-	outputRead   *outputReadState
-	stopping     string
-	stopReply    string
+	call         *toolCall
 	proposal     *proposal
 	policySerial uint64
 	judgeSerial  uint64

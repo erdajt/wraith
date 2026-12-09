@@ -13,9 +13,9 @@ type ActionProtocolError struct{ Target string }
 func (e *ActionProtocolError) Error() string {
 	switch e.Target {
 	case "output":
-		return "output query sent as a command request"
+		return "tool request sent as a command request"
 	case "command":
-		return "command sent as an output query"
+		return "command sent as a tool request"
 	case "intent":
 		return "command object needs an explicit execution or example format"
 	case "tool":
@@ -29,13 +29,13 @@ func (e *ActionProtocolError) Error() string {
 func (e *ActionProtocolError) Correction() string {
 	switch e.Target {
 	case "output":
-		return "This is a task tool request, not a shell command. Keep the object and place it in a fenced wraith-tool block instead of wraith-run. Do not wrap it in a command or request shell execution. The offset field is a one-based output line number, not a byte offset; use 1 to begin at the first line."
+		return "This is a tool request, not a shell command. Keep the object and place it in a fenced wraith-tool block instead of wraith-run. Do not wrap it in a command or request shell execution."
 	case "command":
 		return "A shell command request belongs in a fenced wraith-run block with command and reason strings, not wraith-tool. It still requires user approval; nothing from the rejected response was executed."
 	case "intent":
 		return "Clarify whether you intend to request execution or only illustrate a command. Nothing from the rejected answer was executed. For an example, use an ordinary sh fence with shell text only. Only when requesting execution, use this exact block structure with your actual command and reason:\n```wraith-run\n{\"command\":\"printf '%s\\n' ready\",\"reason\":\"check shell output\"}\n```\nDo not wrap the request marker in a text, json or shell fence. Do not request execution for hypothetical or incomplete examples."
 	case "tool":
-		return "A tool object outside a request block requests nothing, and nothing from the rejected answer was run. To request the tool, answer with the same object alone in a fenced wraith-tool block, in this exact structure with your actual fields:\n```wraith-tool\n{\"tool\":\"task_output\",\"id\":\"<job id>\"}\n```\nAn extension tool keeps the tool field as the word extension and goes in the same block: {\"tool\":\"extension\",\"name\":\"<advertised name>\",\"arguments\":{}}. Do not wrap the block in a text or json fence. If you meant only to show an example, say so in words instead."
+		return "A tool object outside a request block requests nothing, and nothing from the rejected answer was run. To request the tool, answer with the object alone in a fenced wraith-tool block, in this exact structure with the advertised name and your actual arguments:\n```wraith-tool\n{\"tool\":\"extension\",\"name\":\"<advertised name>\",\"arguments\":{}}\n```\nDo not wrap the block in a text or json fence. If you meant only to show an example, say so in words instead."
 	default:
 		return ""
 	}
@@ -100,7 +100,7 @@ func decodeObject(text string, out any) error {
 		for field := range seen {
 			extensionField := field == "name" || field == "arguments"
 			if field != "tool" && ((request.Tool == "extension" && !extensionField) || (request.Tool != "extension" && extensionField)) {
-				return errors.New("extension and output tool fields cannot be mixed")
+				return errors.New("a tool request takes name and arguments beside tool, and nothing else")
 			}
 		}
 	}

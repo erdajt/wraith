@@ -17,7 +17,7 @@ func shown(a *App) string {
 	return strings.Join(rows, "\n")
 }
 
-// TestToolCallsReadAsRowsInsideOneAnswer draws a poll and a waited command as rows under the answer that asked,
+// TestToolCallsReadAsRowsInsideOneAnswer draws a read an older build stored and a waited command as rows under the answer that asked,
 // and keeps everything the assistant writes until the user speaks again under one header.
 func TestToolCallsReadAsRowsInsideOneAnswer(t *testing.T) {
 	a := fixture(t)
@@ -45,7 +45,7 @@ func TestToolCallsReadAsRowsInsideOneAnswer(t *testing.T) {
 			t.Fatalf("the transcript lacks %q:\n%s", want, text)
 		}
 	}
-	for _, unwanted := range []string{"NOTICE", "[task_", "WRAITH  03", "WRAITH  04", "WRAITH  06", "WRAITH  08", "22/tcp", "    line", "untrusted evidence", "{\"stats\""} {
+	for _, unwanted := range []string{"NOTICE", "[tool ·", "WRAITH  03", "WRAITH  04", "WRAITH  06", "WRAITH  08", "22/tcp", "    line", "untrusted evidence", "{\"stats\""} {
 		if strings.Contains(text, unwanted) {
 			t.Fatalf("the transcript still shows %q:\n%s", unwanted, text)
 		}
@@ -70,7 +70,7 @@ func TestToolCallsReadAsRowsInsideOneAnswer(t *testing.T) {
 
 	other := a.Session.Messages[6]
 	a.Session.Messages = append(a.Session.Messages, a.Session.Messages[3], session.Evidence{ID: "aaaaaaaaaaaaaaaaaaaaaaaa", Kind: "finished", Command: "true", Status: "completed"}.Message(), other)
-	if text = shown(a); strings.Count(text, "[task_stop · command "+job+"]") != 1 {
+	if text = shown(a); strings.Count(text, "[tool · task_stop]") != 1 {
 		t.Fatalf("a request answered by another job's notice lost its label:\n%s", text)
 	}
 

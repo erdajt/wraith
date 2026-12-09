@@ -278,11 +278,8 @@ func TestExecutionModeSwitchRebuildsOneSelfContainedPolicy(t *testing.T) {
 			t.Fatalf("%s request schema missing", mode)
 		}
 
-		if mode == "blocks" && strings.Contains(system, `"tool":"task_output"`) {
-			t.Fatal("agent task tool schema leaked into blocks policy")
-		}
-		if strings.Contains(system, `"tool":"poll"`) || strings.Contains(system, "read_output") || mode == "agent" && !strings.Contains(system, `{"tool":"task_stop","id":"job id"}`) {
-			t.Fatalf("%s policy names a removed tool or omits the task tools", mode)
+		if strings.Contains(system, `"tool":"poll"`) || strings.Contains(system, "read_output") || strings.Contains(system, "task_") {
+			t.Fatalf("%s policy names a tool the core does not have", mode)
 		}
 
 		if !strings.Contains(system, "wraith::TARGET_DOMAIN") || strings.Contains(system, "private.example") || strings.Contains(prepared.Messages[1].Content, "private.example") {
@@ -370,7 +367,7 @@ func TestRemovedToolNamesAreRenamedOnlyInAssistantHistory(t *testing.T) {
 	if user := prepared.Messages[0].Content; !strings.Contains(user, `"tool":"poll"`) || strings.Contains(user, "task_output") {
 		t.Fatalf("the user's quoted text was renamed: %q", user)
 	}
-	if assistant := prepared.Messages[1].Content; strings.Contains(assistant, `"poll"`) || !strings.Contains(assistant, `{"tool":"task_output","id":"0123456789abcdef01234567"}`) {
+	if assistant := prepared.Messages[1].Content; strings.Contains(assistant, `"poll"`) || !strings.Contains(assistant, `{"tool":"extension","name":"task_output","arguments":{"id":"0123456789abcdef01234567"}}`) {
 		t.Fatalf("assistant history still shows a removed tool: %q", assistant)
 	}
 	if !strings.Contains(request.Messages[1].Content, `"tool":"poll"`) {

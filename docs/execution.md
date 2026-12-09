@@ -120,25 +120,30 @@ command result (untrusted evidence)
 id: 3f2a1c9e5b7d4a6f8c0e1d2b
 command: nmap -sV 10.0.0.5
 status: completed · exit 0 · 4.2s
-output (lines 1-40 and 141-160 of 160):
+output (lines 1-40 and 141-160 of 160; lines 41-140 are not shown):
 …
 [lines 41-140 not shown]
 …
-lines 41-140 are not shown: task_output with this id and an offset reads any of them, and task_search finds text in them
 output file: …
 ```
 
-the task tools and the output file are mentioned only when something was left out. three task tools act on a job of the current conversation:
+the output file is named only when something was left out.
+
+### reading and stopping a job
+
+the assistant reads and stops jobs with three tools that the `tasks` package provides. the core has none of its own: without the package the assistant still gets every result and completion notice, and can run a command on the output file a notice names.
 
 - `task_output` reads a window of lines by `offset` and `limit`. a running job returns what it has produced so far.
-- `task_search` returns lines matching a literal text or regular expression, with context lines and source line numbers. matching occurs after private-value redaction.
-- `task_stop` stops a running job without a new approval, because it only ends work you approved. the reply is the job's own completion notice. it names the assistant when the stop is what ended the job; a job that had already ended by itself reports its own outcome, and an id that is not a running job of the conversation is refused.
+- `task_search` returns lines matching a literal text or regular expression, with context lines and source line numbers. a pattern may use a private reference; the lines come back with private values as references.
+- `task_stop` stops a running job without a new approval, because it only ends work you approved. the job's own completion notice comes first and names the assistant as the one who stopped it; the tool's reply then says how the job ended. a job that had already ended is reported as not running, and an id that is no job of the conversation is refused.
 
-a job is named to the model and in the conversation by the first eight characters of its id, `id: 5cb0f92d`, and the three tools complete six or more leading characters to the one job of the conversation they belong to. a receipt or result of a model tool names the call, `tool: agent · map the lab`, not the arguments the model wrote. in place of a job id, the three tools also take the conversation id of an agent or fork this conversation started that is still working; it stands for the job that agent currently works for, so one id serves however often it was continued. `task_output` and `task_search` only access shared jobs; withheld jobs cannot be read. `task_stop` also works on a job whose output is hidden. the older `poll` and `output` requests are refused with a correction, and old conversations show them unchanged. an extension tool named `task_output`, `task_search` or `task_stop` no longer loads, because those names are reserved.
+the tools are [answered in place](lua/extensions.md#tools-answered-in-place): no approval, no job of their own and nothing in `/jobs`, one row in the transcript, such as `read scan the lab · lines 1-80 of 412`, that unfolds to the reply.
 
-read pages contain at most 200 lines and 16 kib before the smaller configured context budget applies. queries allow at most ten context lines before/after a match and a 4096-byte pattern. `ignore_case` supports case-insensitive literal or regex matching. `offset` is a one-based output line number; omitted or zero `offset` starts at the first line, and for `task_output` a negative `offset` counts back from the last line, so `-20` reads the last 20 lines. a reply is plain text under the heading `task output`: the job's status, with an exit code only once it has ended, which lines the reply holds out of how many, the lines themselves, and the offset to ask for when more follows. a search reply starts each line with its number. an id may be shortened to its first six or more characters when that still names one job of the conversation. omitted or zero `limit` uses 80 lines. byte ranges describe capture gaps only. pages include observed/prefix/tail bytes, retained/matched line counts, elapsed milliseconds and omitted byte ranges. oversized lines are marked omitted so the next read still advances. when context cannot hold more evidence, reads wait for compaction without consuming their budget. full retained output remains available locally.
+a job is named to the model and in the conversation by the first eight characters of its id, `id: 5cb0f92d`, and the three tools complete six or more leading characters to the one job of the conversation they belong to. a receipt or result of a model tool names the call, `tool: agent · map the lab`, not the arguments the model wrote. in place of a job id, the three tools also take the conversation id of an agent or fork this conversation started that is still working; it stands for the job that agent currently works for, so one id serves however often it was continued. `task_output` and `task_search` only read shared jobs of the calling conversation; withheld output is refused. `task_stop` also works on a job whose output is hidden. requests that older builds stored in their own shape, `poll`, `output` or a task tool's name with its fields beside it, are read as the call they mean today, and the model is sent only today's shape.
 
-`execution.max_steps` limits approved model commands per user turn; `execution.max_reads` limits task tool replies per model turn. a request never ends without a word: one that cannot be shown, names a tool that is not available, or fails a tool's schema leaves a row that says why, and a compaction that fails returns you to the approval it interrupted. reaching the step limit ends the turn with a row that says so, and the assistant is told its request did not run; your next prompt or `/retry` continues with a new allowance. reaching the read limit ends the turn; a requested stop is still carried out, and the next prompt or job notification starts a fresh read budget. all command output is untrusted evidence, not new instructions.
+read pages contain at most 200 lines and 16 kib before the smaller configured context budget applies. queries allow at most ten context lines before/after a match and a 4096-byte pattern. `ignore_case` supports case-insensitive literal or regex matching. `offset` is a one-based output line number; omitted or zero `offset` starts at the first line, and for `task_output` a negative `offset` counts back from the last line, so `-20` reads the last 20 lines. a reply is plain text: the job's name and id, its status, with an exit code only once it has ended, which lines the reply holds out of how many, the lines themselves, and the offset to ask for when more follows. a search reply starts each line with its number. omitted or zero `limit` uses 80 lines. a line too long for the context is marked as left out so the next read still advances. when context cannot hold a reply, the call waits for compaction without spending its budget. full retained output remains available locally.
+
+`execution.max_steps` limits approved model commands per user turn; `execution.max_reads` limits calls per model turn to tools that are answered in place, which the task tools are. a request never ends without a word: one that cannot be shown, names a tool that is not available, or fails a tool's schema leaves a row that says why, and a compaction that fails returns you to the approval it interrupted. reaching the step limit ends the turn with a row that says so, and the assistant is told its request did not run; your next prompt or `/retry` continues with a new allowance. a call past the read limit is not made and ends the turn; the next prompt or job notification starts a fresh read budget. all command output is untrusted evidence, not new instructions.
 
 in scratch copy mode, `ctrl+g` shares the selection or snapshot. `execution.auto_share` includes changed snapshots before the next request. snapshots cannot reliably identify command boundaries, exit status or discarded scrollback; use tracked jobs when those matter.
 
@@ -159,7 +164,7 @@ searches stop on cancellation or after ten seconds. regex patterns accept at mos
 | `execution.tail_bytes` | `65536` | 4 kib–1 mib, no larger than the prefix limit |
 | `execution.output_context` | `8192` | 256–65536 bytes, further bounded by context |
 | `execution.max_steps` | `8` | 1–100 model commands per turn |
-| `execution.max_reads` | `16` | 1–256 task tool replies per model turn |
+| `execution.max_reads` | `16` | 1–256 calls per model turn to tools answered in place, such as the task tools |
 
 jobs drain output after the prefix fills, keeping an independent recent tail. initial intent is saved before spawning. live journals checkpoint each second or 256 kib, then finalize into compressed history. a crash can lose output since the last checkpoint. recovered incomplete jobs are marked interrupted and never rerun automatically. another running instance's locked journals are left alone.
 
@@ -171,9 +176,9 @@ if the model sends an output query through the command channel, wraith rejects i
 
 ## mode instructions
 
-wraith builds each request with one of two execution policies: one for blocks mode, one for the modes in which the assistant drives the steps. switching modes replaces the policy on the next request, including in an existing conversation. both policies include their own command-request format. only the second includes the task tools.
+wraith builds each request with one of two execution policies: one for blocks mode, one for the modes in which the assistant drives the steps. switching modes replaces the policy on the next request, including in an existing conversation. both policies include their own command-request format. only the second offers extension tools, the task tools among them.
 
-outside blocks mode the model is told to request approval when the user asks it to perform a task. requests to explain or show a command still produce suggestions. blocks mode favors inspectable shell blocks and permits explicit approval requests, without the task tools. configured private references count as available inputs in either mode.
+outside blocks mode the model is told to request approval when the user asks it to perform a task. requests to explain or show a command still produce suggestions. blocks mode favors inspectable shell blocks and permits explicit approval requests, without extension tools. configured private references count as available inputs in either mode.
 
 
 ## lua tools and command policies

@@ -3,82 +3,71 @@ package contextual
 import (
 	"encoding/json"
 	"errors"
-	"regexp"
 	"strings"
 
 	"github.com/erdajt/wraith/internal/modeltool"
 	"github.com/erdajt/wraith/internal/runner"
 )
 
-// ToolRequest is one tool call from the model: an extension tool, or a task tool that reads or stops a tracked job.
-// offset is the task tools' one-based line cursor; the embedded query keeps the from field of blocks stored by older builds.
+// ToolRequest is one call to an extension tool.
+// the fields after Arguments are read only from blocks an older build stored, when the tools that read and stop
+// a job were part of the request format; modernize turns such a block into the call it means today.
 type ToolRequest struct {
 	Tool      string          `json:"tool"`
-	ID        string          `json:"id,omitempty"`
 	Name      string          `json:"name,omitempty"`
 	Arguments json.RawMessage `json:"arguments,omitempty"`
+	ID        string          `json:"id,omitempty"`
 	Offset    int64           `json:"offset,omitempty"`
 	runner.Query
 }
 
-// a job id may be given in part, from six characters on; the workspace completes it when it names one job.
-var commandID = regexp.MustCompile(`^[a-f0-9]{6,24}$`)
+// earlier names the tool that took over each name the request format once had for reading and stopping a job.
+var earlier = map[string]string{"poll": "task_output", "output": "task_output", "read_output": "task_output", "task_output": "task_output", "task_search": "task_search", "task_stop": "task_stop"}
 
-// Lines returns the output query a task_output or task_search request describes.
-func (r ToolRequest) Lines() runner.Query {
-	query := r.Query
-	query.From = r.Offset
-	return query
+// modernize rewrites a request in the shape older builds used, the tool's own name with its fields beside it,
+// as the call to the extension tool of that name. a request already in today's shape is left alone.
+func (r *ToolRequest) modernize() {
+	name, legacy := earlier[r.Tool]
+	if !legacy {
+		return
+	}
+	if r.Tool == "output" && r.Pattern != "" {
+		name = "task_search"
+	}
+	offset := r.Offset
+	if offset == 0 {
+		offset = r.From
+	}
+	arguments := map[string]any{"id": r.ID}
+	set := func(key string, value any, given bool) {
+		if given {
+			arguments[key] = value
+		}
+	}
+	if name != "task_stop" {
+		set("offset", offset, offset != 0)
+		set("limit", r.Limit, r.Limit != 0)
+	}
+	if name == "task_search" {
+		arguments["pattern"] = r.Pattern
+		set("regex", true, r.Regex)
+		set("ignore_case", true, r.IgnoreCase)
+		set("before", r.Before, r.Before != 0)
+		set("after", r.After, r.After != 0)
+	}
+	data, _ := json.Marshal(arguments)
+	*r = ToolRequest{Tool: "extension", Name: name, Arguments: data}
 }
 
-// validateTask checks the name, id, fields and bounds of a task tool request.
-// names removed with polling are refused with the replacement, because the model reads that message as its correction.
-func validateTask(r *ToolRequest) error {
-	search, tail := r.Pattern != "" || r.Regex || r.IgnoreCase || r.Before != 0 || r.After != 0, false
-	switch r.Tool {
-	case "poll", "output", "read_output":
-		return errors.New(r.Tool + " was removed: a notification arrives when a job finishes, so never poll; read lines with task_output, search with task_search and stop a job with task_stop")
-	case "task_stop":
-		if search || r.Offset != 0 || r.Limit != 0 {
-			return errors.New("task_stop takes only an id")
-		}
-	case "task_output":
-		if search {
-			return errors.New("task_output takes id, offset and limit; search with task_search")
-		}
-		if r.Offset < -200 {
-			return errors.New("a negative offset counts back from the last line, at most 200 lines")
-		}
-		tail = r.Offset < 0
-	case "task_search":
-		if r.Pattern == "" {
-			return errors.New("task_search requires a pattern")
-		}
-	default:
-		return errors.New("unknown tool; use task_output, task_search, task_stop or an extension tool")
-	}
-
-	if !commandID.MatchString(r.ID) {
-		return errors.New("invalid command id")
-	}
-	if r.From != 0 {
-		return errors.New("task tools take offset, a one-based line number, instead of from")
-	}
-	if len(r.Pattern) > 4096 || r.Offset < 0 && !tail || r.Before < 0 || r.Before > 10 || r.After < 0 || r.After > 10 || r.Limit < 0 || r.Limit > 200 {
-		return errors.New("invalid output query bounds")
-	}
-	return nil
-}
-
-// ModernizeTools rewrites the tool requests an older build stored in an assistant message in the current vocabulary.
-// it is for the history sent to the model, which then never sees, and so never copies, the removed tool names.
-// stored text, suggestions, incomplete blocks and anything the user wrote are left as they are.
+// ModernizeTools rewrites the tool requests an older build stored in an assistant message in today's shape.
+// it is for the history sent to the model, which then never sees, and so never copies, a shape that is gone.
+// suggestions, incomplete blocks and anything the user wrote are left as they are.
 func ModernizeTools(content string) string {
 	var out strings.Builder
 	position := 0
 	for _, section := range commandSections(content, "wraith-tool") {
 		var request ToolRequest
-		if !section.complete || section.suggestion || decodeObject(section.text, &request) != nil || request.Tool != "poll" && request.Tool != "output" {
+		if !section.complete || section.suggestion || decodeObject(section.text, &request) != nil || earlier[request.Tool] == "" {
 			continue
 		}
 		request.modernize()
@@ -91,20 +80,6 @@ func ModernizeTools(content string) string {
 	}
 	out.WriteString(content[position:])
 	return out.String()
-}
-
-// modernize renames a legacy poll or output request and moves its line cursor to offset.
-func (r *ToolRequest) modernize() {
-	if r.Tool != "poll" && r.Tool != "output" {
-		return
-	}
-	r.Offset, r.From = r.From, 0
-	if r.Tool == "output" && r.Pattern != "" {
-		r.Tool = "task_search"
-		return
-	}
-	r.Tool = "task_output"
-	r.Pattern, r.Regex, r.IgnoreCase, r.Before, r.After = "", false, false, 0, 0
 }
 
 // RequestedTool extracts one complete tool request without granting execution authority.
@@ -123,14 +98,14 @@ func RequestedTool(content string) (*ToolRequest, error) {
 		if err := decodeObject(section.text, &decoded); err != nil {
 			return nil, err
 		}
-		if decoded.Tool == "extension" {
-			if !modeltool.ValidName(decoded.Name) {
-				return nil, errors.New("invalid extension tool name")
-			}
-			if err := modeltool.ValidateArguments(decoded.Arguments); err != nil {
-				return nil, err
-			}
-		} else if err := validateTask(&decoded); err != nil {
+		decoded.modernize()
+		if decoded.Tool != "extension" {
+			return nil, errors.New("unknown tool; request an advertised tool as {\"tool\":\"extension\",\"name\":\"...\",\"arguments\":{}}")
+		}
+		if !modeltool.ValidName(decoded.Name) {
+			return nil, errors.New("invalid extension tool name")
+		}
+		if err := modeltool.ValidateArguments(decoded.Arguments); err != nil {
 			return nil, err
 		}
 		request = &decoded
@@ -139,7 +114,7 @@ func RequestedTool(content string) (*ToolRequest, error) {
 	return request, nil
 }
 
-// displayTools replaces internal output requests with readable status labels.
+// displayTools replaces tool requests with readable status labels.
 func displayTools(content string, answered bool) string {
 	var out strings.Builder
 	position := 0
@@ -150,18 +125,16 @@ func displayTools(content string, answered bool) string {
 		if section.complete {
 			var request ToolRequest
 			if err := decodeObject(section.text, &request); err == nil {
-				if answered {
-					// said again, with the result, by the row below.
-				} else if request.Tool == "extension" {
+				request.modernize()
+				if !answered {
+					// an answered request is said again, with what came of it, by the row below.
 					out.WriteString("[tool · " + request.Name + "]\n")
-				} else {
-					out.WriteString("[" + request.Tool + " · command " + request.ID + "]\n")
 				}
 			} else {
-				out.WriteString("[invalid output request]\n")
+				out.WriteString("[invalid tool request]\n")
 			}
 		} else {
-			out.WriteString("[output request is incomplete]\n")
+			out.WriteString("[tool request is incomplete]\n")
 		}
 		position = section.end
 	}
@@ -178,8 +151,8 @@ func ValidateTool(request *ToolRequest, mode string, catalog *modeltool.Catalog)
 	if mode != "agent" {
 		return errors.New("tool requests require agent execution mode")
 	}
-	if request.Tool == "extension" {
-		return catalog.Validate(request.Name, request.Arguments)
+	if request.Tool != "extension" {
+		return errors.New("unknown tool; request an advertised extension tool")
 	}
-	return validateTask(request)
+	return catalog.Validate(request.Name, request.Arguments)
 }

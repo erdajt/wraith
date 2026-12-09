@@ -241,7 +241,7 @@ func (a *App) finish(reason, notice string) {
 
 // resting reports whether the current conversation would make no further model call by itself, and how many of its jobs run.
 func (a *App) resting() (int, bool) {
-	rests := !a.busy && a.pendingTool == nil && a.proposal == nil && a.held == nil && a.outputRead == nil &&
+	rests := !a.busy && a.pendingTool == nil && a.proposal == nil && a.held == nil && a.call == nil &&
 		len(a.queued) == 0 && !a.pendingAgent && a.pendingPrompt == ""
 	if a.receiptSession == a.Session.ID && a.receiptGeneration == a.generation && !a.agentStopped {
 		rests = false
@@ -292,7 +292,7 @@ func (a *App) keepPartial() tea.Cmd {
 const progressMark = "┆ "
 
 // narrate writes one line for each new step of a background conversation into its job's output,
-// where the task tools and the jobs list read how far it is. its final reply is left to the report.
+// where tools and the jobs list read how far it is. its final reply is left to the report.
 func (a *App) narrate() {
 	c := a.conversation
 	if c.progress == nil || c.told >= len(a.Session.Messages) {

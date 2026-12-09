@@ -154,7 +154,7 @@ func (m Message) Activity() Activity {
 	return activity
 }
 
-// read describes one page a task tool returned.
+// read describes one page of a job's output as an older build stored it.
 func (e Evidence) read(job string) Activity {
 	if e.Page == nil || len(e.Page.Lines) == 0 {
 		headline := "read " + job + " · no lines"

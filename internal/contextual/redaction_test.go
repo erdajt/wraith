@@ -10,18 +10,21 @@ import (
 func TestActionRedactionPreservesKeysAndKnownIds(t *testing.T) {
 	snapshot := variables.NewSnapshot([]variables.Entry{{Name: "TOKEN", Value: "ab"}, {Name: "FIELD", Value: "command"}}, nil)
 	id := strings.Repeat("ab", 12)
-	content := "check ab\n```wraith-tool\n{\"tool\":\"task_search\",\"id\":\"" + id + "\",\"pattern\":\"ab\"}\n```"
+	call := func(arguments string) string {
+		return "```wraith-tool\n{\"tool\":\"extension\",\"name\":\"task_search\",\"arguments\":" + arguments + "}\n```"
+	}
+	content := "check ab\n" + call(`{"id":"`+id+`","pattern":"ab"}`)
 	redacted := RedactActions(content, snapshot.Redact, map[string]bool{id: true})
 	request, err := RequestedTool(redacted)
-	if err != nil || request == nil || request.ID != id || request.Pattern != "wraith::TOKEN" || !strings.HasPrefix(redacted, "check wraith::TOKEN") {
+	if err != nil || request == nil || string(request.Arguments) != `{"id":"`+id+`","pattern":"wraith::TOKEN"}` || !strings.HasPrefix(redacted, "check wraith::TOKEN") {
 		t.Fatalf("tool redaction: %s %v", redacted, err)
 	}
 
 	// the assistant is shown the first eight characters of an id and writes those back: they are kept whole too,
 	// in a request and where prose quotes a receipt, while the same characters of no known job are ordinary text.
-	short := "see id: " + id[:8] + "\n```wraith-tool\n{\"tool\":\"task_output\",\"id\":\"" + id[:8] + "\"}\n```"
+	short := "see id: " + id[:8] + "\n" + call(`{"id":"`+id[:8]+`"}`)
 	redacted = RedactActions(short, snapshot.Redact, map[string]bool{id: true})
-	if request, err = RequestedTool(redacted); err != nil || request == nil || request.ID != id[:8] || !strings.HasPrefix(redacted, "see id: "+id[:8]+"\n") {
+	if request, err = RequestedTool(redacted); err != nil || request == nil || string(request.Arguments) != `{"id":"`+id[:8]+`"}` || !strings.HasPrefix(redacted, "see id: "+id[:8]+"\n") {
 		t.Fatalf("the start of a known id was not kept whole: %s %v", redacted, err)
 	}
 	if unknown := RedactActions(short, snapshot.Redact, map[string]bool{strings.Repeat("cd", 12): true}); strings.Contains(unknown, id[:8]) {

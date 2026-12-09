@@ -66,7 +66,13 @@ func RedactActions(content string, redact func(string) string, ids map[string]bo
 					request.ID = redact(request.ID)
 				}
 				if request.Tool == "extension" {
-					arguments, err := modeltool.TransformArguments(request.Arguments, func(value string) (string, error) { return redact(value), nil })
+					// an argument that is the id of a known job, whole or by its start, is kept as the id it is.
+					arguments, err := modeltool.TransformArguments(request.Arguments, func(value string) (string, error) {
+						if tracked(ids, value) {
+							return value, nil
+						}
+						return redact(value), nil
+					})
 					if err != nil {
 						replacements = append(replacements, replacement{section.start, section.end, "[invalid private extension arguments]\n"})
 						continue

@@ -36,7 +36,7 @@ context accepts any positive integer representable by the binary. model architec
 | `execution.auto_share` | `false` | share blocks-mode output and scratch snapshots automatically |
 | `execution.max_steps` | `8` | approved model commands per user turn, 1–100 |
 | `execution.max_jobs` | `4` | concurrent tracked jobs, 1–32 |
-| `execution.max_reads` | `16` | task tool replies per model turn, 1–256 |
+| `execution.max_reads` | `16` | calls per model turn to tools answered in place, such as the task tools, 1–256 |
 | `execution.command_timeout` | `10m` | positive per-job duration, independent of model timeout |
 | `execution.foreground_wait` | `2m` | positive duration an agent turn waits for a command before it moves to the background |
 | `execution.capture_bytes` / `execution.tail_bytes` | `8388608` / `65536` | retained prefix and recent tail; [limits](execution.md#limits-and-recovery) |

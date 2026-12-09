@@ -90,8 +90,8 @@ func TestExamplesAndNonAgentRequestsDoNotTriggerIntentRepair(t *testing.T) {
 // TestBareToolObjectIsSentBackForItsRequestBlock gives a model that forgot the fence one chance to request the tool.
 func TestBareToolObjectIsSentBackForItsRequestBlock(t *testing.T) {
 	t.Parallel()
-	object := `{"tool":"task_output","id":"0123456789abcdef01234567"}`
-	client := New(config.Default())
+	object := `{"tool":"extension","name":"inspect","arguments":{"path":"notes"}}`
+	client := extensionClient(t)
 	calls := 0
 	bare := []string{object, `{"tool":"agent","arguments":{"prompt":"look"}}`}
 	client.HTTP.Transport = transport(func(r *http.Request) (*http.Response, error) {
@@ -112,7 +112,7 @@ func TestBareToolObjectIsSentBackForItsRequestBlock(t *testing.T) {
 	})
 	result, err := client.ChatWithRepair(t.Context(), ollama.Request{ExecutionMode: "agent"}, nil)
 	request, decodeErr := contextual.RequestedTool(result.Message.Content)
-	if err != nil || decodeErr != nil || calls != 3 || request == nil || request.Tool != "task_output" {
+	if err != nil || decodeErr != nil || calls != 3 || request == nil || request.Name != "inspect" {
 		t.Fatalf("the bare tool object was not repaired: calls=%d request=%+v err=%v decode=%v", calls, request, err, decodeErr)
 	}
 }
