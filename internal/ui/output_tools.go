@@ -45,7 +45,7 @@ func (a *App) runPendingTool() tea.Cmd {
 		}
 		return nil
 	}
-	if a.pendingTool.Tool == "extension" {
+	if _, inline := a.inline(a.pendingTool.Name); a.pendingTool.Tool == "extension" && !inline {
 		request := *a.pendingTool
 		a.pendingTool = nil
 		if a.unasked(request.Name) || a.dangerous {
@@ -60,8 +60,8 @@ func (a *App) runPendingTool() tea.Cmd {
 	if a.agentReads >= a.Config.Execution.MaxReads {
 		// the turn ends here, but it is not stopped: a later completion still calls the model with a fresh budget.
 		a.pendingTool = nil
-		a.toolNotice("task tool limit reached for this turn; nothing was read and the turn ends here. a command that is still running notifies you when it finishes")
-		a.notice = "task tool limit reached · the assistant continues when a job finishes or you send a prompt"
+		a.toolNotice("tool call limit reached for this turn; the call was not made and the turn ends here. a command that is still running notifies you when it finishes")
+		a.notice = "tool call limit reached · the assistant continues when a job finishes or you send a prompt"
 		return nil
 	}
 
@@ -89,6 +89,10 @@ func (a *App) runPendingTool() tea.Cmd {
 	budget := min(a.Config.Execution.OutputContext, available*3)
 	if budget < 256 {
 		return a.deferOutputRead()
+	}
+
+	if request.Tool == "extension" {
+		return a.callInline(request, budget)
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -140,6 +144,16 @@ func (a *App) finishOutputRead(result outputReadMsg) tea.Cmd {
 		result.text, result.evidence = "task tool denied: output withheld by user", nil
 	}
 	a.cancelOutputRead()
+	if e := result.evidence; e != nil && e.Kind == "reply" {
+		// whatever an extension answers reaches the model with private values as references.
+		e.Output, e.Title, e.Error = a.Variables.Redact(e.Output), a.Variables.Redact(e.Title), a.Variables.Redact(e.Error)
+		// a job the call ended has a notice of its own, which belongs above the reply that speaks of it.
+		a.drainJobs()
+		if !a.storeRuns() {
+			a.pendingTool, a.agentStopped = nil, true
+			return nil
+		}
+	}
 	candidate := a.Session.Clone()
 	message := session.Message{Role: "notice", Content: a.Variables.Redact(result.text)}
 	if result.evidence != nil {

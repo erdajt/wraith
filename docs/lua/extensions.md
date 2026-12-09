@@ -141,6 +141,33 @@ wraith.tools.register("describe_workspace", {
 
 `background = true` registers a delegated task. the model gets a receipt at once and the result with the completion notice, so it does not wait or poll. the call may stay open for up to 24 hours, is not stopped when its turn is, and does not count toward `max_jobs`; `task_stop`, `/jobs` and unloading the owner still end it. a text result is written to the job output as plain text.
 
+### tools answered in place
+
+```lua
+wraith.tools.register("lookup", {
+  description = "look up a key in the notes",
+  inline = true,
+  parameters = {
+    type = "object",
+    properties = { key = { type = "string" } },
+    required = { "key" },
+    additionalProperties = false,
+  },
+  run = function(ctx)
+    wraith.invocation.finish(ctx.invocation.id, {
+      text = "value of " .. ctx.data.arguments.key,
+      summary = "looked up " .. ctx.data.arguments.key,
+    })
+  end,
+})
+```
+
+`inline = true`, behind `wraith.capabilities.tool_inline`, registers a tool that is answered in place. the call asks for no approval, starts no job and leaves nothing in `/jobs`: the handler's final result is the reply, stored in the conversation, and the assistant reads it and goes on. use it for a quick lookup or a small act on something the conversation already owns, never for work the user should decide on. it excludes `background` and an approval policy.
+
+the handler receives `{ arguments, session, directory, budget }` in `ctx.data`: `session` is the conversation that made the call, and `budget` is the number of bytes it has room for. the final result is text, or `{ text, summary }`, where `summary` is one line of at most 96 characters that names the call on its row in the transcript; without one the row shows the tool's name and its first argument. streamed results are ignored. the reply must arrive within 30 seconds. the host writes private values in the reply as references again and cuts text beyond the budget. a failed call, or one whose arguments do not fit the schema, is answered with the failure, so the assistant can correct itself.
+
+each call counts toward `execution.max_reads` for the turn, not toward `max_steps` or `max_jobs`; a call past the limit is not made and ends the turn. when the context has no room for a reply, the conversation compacts first, or asks to.
+
 schemas use the [supported, bounded subset of JSON Schema draft 2020-12](tool-schemas.md). the root must describe an object. remote references, recursive references and unsupported keywords are rejected at registration. schemas and arguments are limited to 32 KiB each. use `wraith.json.array({})`, `wraith.json.object({})` and `wraith.json.null` when empty container types or null values matter. integer values must fit the exact JSON-to-Lua number range, from `-9007199254740991` through `9007199254740991`.
 
 ## conversations beside the screen

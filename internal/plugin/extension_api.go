@@ -24,7 +24,7 @@ func (e *engine) installExtensions(api *lua.LTable) {
 					L.RaiseError("invalid extension name")
 				}
 				var description string
-				var replace, background bool
+				var replace, background, inline bool
 				approval := "required"
 				var parameters json.RawMessage
 				callbacks := map[string]*lua.LFunction{}
@@ -44,6 +44,11 @@ func (e *engine) installExtensions(api *lua.LTable) {
 							L.RaiseError("provider does not accept background")
 						}
 						decodeTypedValue(L, value, &background)
+					case "inline":
+						if kind != "tools" {
+							L.RaiseError("provider does not accept inline")
+						}
+						decodeTypedValue(L, value, &inline)
 					case "parameters":
 						if kind != "tools" {
 							L.RaiseError("provider does not accept parameters")
@@ -97,11 +102,17 @@ func (e *engine) installExtensions(api *lua.LTable) {
 					if callbacks["run"] == nil || !slices.Contains([]string{"required", "read_only", "none"}, approval) {
 						L.RaiseError("tool requires a callback and valid approval policy")
 					}
+					if inline && (background || approval == "read_only") {
+						L.RaiseError("an inline tool is answered in place: it takes neither background nor an approval policy")
+					}
+					if inline {
+						approval = "none"
+					}
 					if _, err := modeltool.Compile(parameters); err != nil {
 						L.RaiseError("%v", err)
 					}
 					callback := e.callback(L, callbacks["run"])
-					definition := ToolDefinition{Name: name, Description: description, Owner: owner, Lease: lease, Callback: callback, Approval: approval, Parameters: parameters, Revision: e.serial, Background: background}
+					definition := ToolDefinition{Name: name, Description: description, Owner: owner, Lease: lease, Callback: callback, Approval: approval, Parameters: parameters, Revision: e.serial, Background: background, Inline: inline}
 					layers = slices.DeleteFunc(layers, func(old ToolDefinition) bool { return old.Owner == owner })
 					e.toolLayers[name] = append(layers, definition)
 				}

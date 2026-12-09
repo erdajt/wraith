@@ -17,8 +17,8 @@ func TestDocumentedExtensionSetupLoadsAsOneConfiguration(t *testing.T) {
 		t.Fatal(err)
 	}
 	blocks := regexp.MustCompile("(?s)```lua\\n(.*?)\\n```").FindAllSubmatch(data, -1)
-	if len(blocks) != 7 {
-		t.Fatalf("expected seven runnable extension examples, found %d", len(blocks))
+	if len(blocks) != 8 {
+		t.Fatalf("expected eight runnable extension examples, found %d", len(blocks))
 	}
 	var source strings.Builder
 	for _, block := range blocks {
@@ -31,7 +31,7 @@ func TestDocumentedExtensionSetupLoadsAsOneConfiguration(t *testing.T) {
 })`)
 	runtime := openTestRuntime(t, source.String())
 	manifest := runtime.Manifest()
-	if len(manifest.Providers) != 1 || len(manifest.Tools) != 3 || len(manifest.Hooks) != 1 {
+	if len(manifest.Providers) != 1 || len(manifest.Tools) != 4 || len(manifest.Hooks) != 1 {
 		t.Fatalf("documentation omitted extension registrations: %+v", manifest)
 	}
 	if manifest.Config.Provider != "local_example" || manifest.Config.Model != "example-model" || manifest.Config.Providers["local_example"].Kind != "plugin" {
@@ -111,5 +111,27 @@ func TestDocumentedExtensionSetupLoadsAsOneConfiguration(t *testing.T) {
 	final, err := call.Next(ctx)
 	if err != nil || !final.Final || final.Error != "" || string(final.Data) != `{"directory":"/current"}` || runtime.InvocationValid(call.ID) {
 		t.Fatalf("documented deferred tool completion: %+v, %v", final, err)
+	}
+}
+
+// TestToolAnsweredInPlaceIsRegisteredWithoutApprovalOrBackground accepts inline alone and refuses it beside
+// the options it excludes.
+func TestToolAnsweredInPlaceIsRegisteredWithoutApprovalOrBackground(t *testing.T) {
+	runtime := openTestRuntime(t, `assert(wraith.capabilities.tool_inline and wraith.capabilities.job_stop)
+wraith.tools.register("lookup",{inline=true,parameters={type="object"},run=function() end})
+for _, extra in ipairs({{background=true},{approval="read_only"}}) do
+ local options={inline=true,parameters={type="object"},run=function() end}
+ for key,value in pairs(extra) do options[key]=value end
+ assert(not pcall(wraith.tools.register,"refused",options))
+end
+assert(not pcall(wraith.jobs.stop,{id="abc"},function() end))
+assert(not pcall(wraith.jobs.get,{id="abcdef"},function() end))`)
+	tools := runtime.Manifest().Tools
+	if len(tools) != 1 || !tools[0].Inline || tools[0].Approval != "none" || tools[0].Background {
+		t.Fatalf("inline tool registered as %+v", tools)
+	}
+	short := WorkspaceQuery{Kind: "jobs.stop", Options: WorkspaceOptions{ID: "abcdef", Session: "0123456789abcdef01234567"}}
+	if err := short.Validate(); err != nil {
+		t.Fatalf("the start of an id was refused for a named conversation: %v", err)
 	}
 }

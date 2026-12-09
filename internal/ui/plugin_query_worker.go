@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/erdajt/wraith/internal/plugin"
@@ -28,11 +29,15 @@ type workspaceQueryInput struct {
 	waiting   map[string]bool
 	directory string
 	data      any
+	// manager and stopped belong to jobs.stop: where the job is watched until it ends, and whether it was asked to.
+	manager *runner.Manager
+	stopped bool
 }
 
 // run retains a source slot through decoding, matching and bounded projection.
 func (input workspaceQueryInput) run(ctx context.Context) (any, error) {
-	if input.data != nil {
+	if input.data != nil || input.query.Kind == "jobs.stop" {
+		// a stop waits for the job to end, which must not hold one of the slots that bound disk reads.
 		return input.read(ctx)
 	}
 	var result any
@@ -160,7 +165,7 @@ func (input workspaceQueryInput) job(ctx context.Context, directory string) (any
 	}
 	if record.ID == "" {
 		var err error
-		if input.query.Kind == "jobs.get" {
+		if input.query.Kind != "jobs.output" {
 			record, err = input.history.Metadata(ctx, options.ID)
 		} else {
 			record, err = input.history.LoadBounded(ctx, options.ID, 64<<20)
@@ -169,8 +174,14 @@ func (input workspaceQueryInput) job(ctx context.Context, directory string) (any
 			return nil, err
 		}
 	}
-	if record.Session != input.session.ID && !store.SameDirectory(record.Directory, directory) {
+	if options.Session != "" && record.Session != options.Session {
+		return nil, missing("no job of this conversation has this id")
+	}
+	if options.Session == "" && record.Session != input.session.ID && !store.SameDirectory(record.Directory, directory) {
 		return nil, fmt.Errorf("wrong_directory: command ran at %s", record.Directory)
+	}
+	if input.query.Kind == "jobs.stop" {
+		return input.ended(ctx, record)
 	}
 	metadata := workspaceJobMetadata(record)
 	if input.query.Kind == "jobs.get" {
@@ -187,6 +198,35 @@ func (input workspaceQueryInput) job(ctx context.Context, directory string) (any
 		return nil, err
 	}
 	return map[string]any{"revision": metadata["revision"], "page": page, "record": metadata}, ctx.Err()
+}
+
+// ended waits for a job that was asked to stop to end, for at most eight seconds, and reports the record it has then.
+func (input workspaceQueryInput) ended(ctx context.Context, record runner.Record) (any, error) {
+	limit := time.After(8 * time.Second)
+	for input.stopped && record.Finished.IsZero() {
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-limit:
+			return map[string]any{"stopped": true, "record": workspaceJobMetadata(record)}, nil
+		case <-time.After(40 * time.Millisecond):
+		}
+		live := false
+		for _, job := range input.manager.Snapshot() {
+			if job.Record.ID == record.ID {
+				record, live = job.Record, true
+			}
+		}
+		if !live {
+			// the workspace took the finished job over; its saved record says how it ended.
+			saved, err := input.history.Metadata(ctx, record.ID)
+			if err != nil {
+				return nil, err
+			}
+			record = saved
+		}
+	}
+	return map[string]any{"stopped": input.stopped, "record": workspaceJobMetadata(record)}, nil
 }
 
 // list scans bounded source pages and keeps active state separate from persisted ordering.

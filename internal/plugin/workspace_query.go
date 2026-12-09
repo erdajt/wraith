@@ -4,6 +4,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"regexp"
 	"strings"
 )
 
@@ -30,14 +31,18 @@ type WorkspaceOptions struct {
 	IgnoreCase bool   `json:"ignore_case"`
 }
 
+// jobPrefix is the start of a job id, long enough to name one job of a conversation.
+var jobPrefix = regexp.MustCompile(`^[a-f0-9]{6,24}$`)
+
 var workspaceFields = map[string]string{
 	"sessions.list":     "session cursor limit directory",
 	"sessions.get":      "id directory",
 	"sessions.messages": "id revision from limit",
 	"sessions.message":  "id revision index field from limit",
 	"jobs.list":         "session directory cursor limit",
-	"jobs.get":          "id",
-	"jobs.output":       "id revision from pattern regex ignore_case before after limit",
+	"jobs.get":          "id session",
+	"jobs.output":       "id session revision from pattern regex ignore_case before after limit",
+	"jobs.stop":         "id session",
 	"environment.list":  "",
 	"terminals.list":    "",
 }
@@ -48,14 +53,19 @@ func (q WorkspaceQuery) Validate() error {
 		return errors.New("unknown workspace query")
 	}
 	o := q.Options
+	job := q.Kind == "jobs.get" || q.Kind == "jobs.output" || q.Kind == "jobs.stop"
 	for _, id := range []string{o.ID, o.Session} {
 		if id != "" {
 			if _, err := hex.DecodeString(id); err != nil || len(id) != 24 || strings.ToLower(id) != id {
+				// a job named for a conversation may be given by the start of its id, which the host completes.
+				if job && o.Session != "" && id == o.ID && jobPrefix.MatchString(id) {
+					continue
+				}
 				return errors.New("invalid session or command id")
 			}
 		}
 	}
-	if (q.Kind == "jobs.get" || q.Kind == "jobs.output") && o.ID == "" {
+	if job && o.ID == "" {
 		return errors.New("command id is required")
 	}
 	if o.Session != "" && o.Directory != "" {

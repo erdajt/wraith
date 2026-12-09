@@ -75,7 +75,7 @@ func TestReadBudgetEndsTheTurnWithoutStoppingIt(t *testing.T) {
 	if cmd := a.runPendingTool(); cmd != nil || a.agentStopped || a.pendingTool != nil || a.busy {
 		t.Fatal("read budget did not end the turn, or stopped it for good")
 	}
-	if !strings.Contains(a.notice, "task tool limit") || len(a.Session.Messages) != 1 || !a.Session.Messages[0].Notice() || !strings.Contains(a.Session.Messages[0].Content, "task tool limit reached") {
+	if !strings.Contains(a.notice, "tool call limit") || len(a.Session.Messages) != 1 || !a.Session.Messages[0].Notice() || !strings.Contains(a.Session.Messages[0].Content, "tool call limit reached") {
 		t.Fatal("the limit was not explained to the user and the model")
 	}
 

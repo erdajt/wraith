@@ -20,6 +20,8 @@ type outputReadState struct {
 	variables           variables.Snapshot
 	cancel              context.CancelFunc
 	result              *outputReadMsg
+	// invocation is the call a tool answered in place is making; queries made inside it act for this conversation.
+	invocation string
 }
 
 type outputReadMsg struct {

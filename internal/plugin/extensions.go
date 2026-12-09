@@ -19,6 +19,8 @@ type ToolDefinition struct {
 	Parameters                                          json.RawMessage
 	Revision                                            uint64
 	Background                                          bool
+	// Inline marks a tool answered in place: no approval, no job, and its result is the reply the model reads.
+	Inline bool
 }
 
 type extensionState struct {

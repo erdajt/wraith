@@ -96,6 +96,7 @@ function wraith.sessions.message(options, callback) end
 ---@field status string
 ---@field exit_code integer
 ---@field error string
+---@field stopped string who stopped the job: user, model, extension, decline or quit; empty when nobody did
 ---@field background boolean
 ---@field agent boolean
 ---@field share_output boolean
@@ -123,8 +124,15 @@ function wraith.sessions.message(options, callback) end
 ---@field revision string
 ---@field page Wraith.OutputPage
 ---@field record Wraith.JobMetadata
+---@class Wraith.JobStop
+---@field stopped boolean the job was running and was asked to stop
+---@field record Wraith.JobMetadata the job as it ended, or still running when it took more than eight seconds
+---@class Wraith.JobQuery
+---@field id string native 24-character lowercase hexadecimal job id; with session, its first six characters or more, or the session id of a conversation that one started
+---@field session? string the conversation the job must belong to
 ---@class Wraith.OutputQuery
----@field id string native 24-character lowercase hexadecimal job id
+---@field id string native 24-character lowercase hexadecimal job id; with session, its first six characters or more, or the session id of a conversation that one started
+---@field session? string the conversation the job must belong to
 ---@field revision? string rejects changed status or output extent
 ---@field from? integer minimum native line number; 0 starts at the beginning
 ---@field pattern? string literal by default
@@ -140,10 +148,15 @@ wraith.jobs = wraith.jobs or {}
 ---@param callback fun(ctx: Wraith.Context<Wraith.QueryResult<Wraith.CatalogResult<Wraith.JobMetadata>>>)
 ---@return string query_id
 function wraith.jobs.list(options, callback) end
----@param options {id: string}
+---@param options Wraith.JobQuery
 ---@param callback fun(ctx: Wraith.Context<Wraith.QueryResult<Wraith.JobMetadata>>)
 ---@return string query_id
 function wraith.jobs.get(options, callback) end
+-- stops a running job and answers once it has ended. behind wraith.capabilities.job_stop.
+---@param options Wraith.JobQuery
+---@param callback fun(ctx: Wraith.Context<Wraith.QueryResult<Wraith.JobStop>>)
+---@return string query_id
+function wraith.jobs.stop(options, callback) end
 -- trusted local reads can inspect hidden output but never change model sharing flags.
 ---@param options Wraith.OutputQuery
 ---@param callback fun(ctx: Wraith.Context<Wraith.QueryResult<Wraith.JobOutput>>)

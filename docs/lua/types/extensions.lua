@@ -157,13 +157,16 @@ function wraith.providers.unregister(name) end
 
 ---@class Wraith.ToolInput
 ---@field arguments table<string, Wraith.JSON> resolved local values after approval
----@field job_id string native background job id
+---@field job_id? string native background job id; absent for a tool answered in place
 ---@field directory string
+---@field session? string for a tool answered in place: the conversation that made the call
+---@field budget? integer for a tool answered in place: the bytes the conversation has room for in the reply
 ---@class Wraith.ToolRegistration
 ---@field description? string
 ---@field replace? boolean
 ---@field approval? 'required'|'read_only'|'none' required and read_only ask before each call; none starts it without a dialog
 ---@field background? boolean a delegated task: outlives its turn for up to 24 hours and reports with its completion notice
+---@field inline? boolean answered in place: no approval and no job; the final result, text or { text, summary }, is the reply the model reads
 ---@field parameters Wraith.Schema object root required; references are unsupported
 ---@field run fun(ctx: Wraith.Context<Wraith.ToolInput>) emit and finish arbitrary bounded json
 ---@class Wraith.ToolsAPI

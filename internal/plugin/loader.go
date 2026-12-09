@@ -55,7 +55,7 @@ func (e *engine) installDiagnostics(api *lua.LTable) {
 		capabilities.RawSetString(name, lua.LBool(name == "trusted_lua"))
 	}
 	for _, name := range []string{
-		"live_registration", "custom_events", "plugin_lifecycle", "plugins_unload_many", "plugins_state", "plugins_identity", "plugins_official", "window_center", "tool_approval_none", "ready_replay", "scheduling", "detached_scheduling",
+		"live_registration", "custom_events", "plugin_lifecycle", "plugins_unload_many", "plugins_state", "plugins_identity", "plugins_official", "window_center", "tool_approval_none", "tool_inline", "job_stop", "ready_replay", "scheduling", "detached_scheduling",
 		"metadata_event_listeners", "owned_registration_release", "owned_event_listeners", "event_match_metadata", "event_pattern_matching", "event_pattern_matching_async", "keymap_replay",
 		"command_metadata", "command_execution", "command_replay", "command_aliases",
 		"json", "json_encode_limits", "filesystem", "http", "timers", "managed_resources", "process",

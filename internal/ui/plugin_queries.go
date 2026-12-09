@@ -14,6 +14,7 @@ import (
 	"github.com/erdajt/wraith/internal/plugin"
 	"github.com/erdajt/wraith/internal/runner"
 	"github.com/erdajt/wraith/internal/session"
+	"github.com/erdajt/wraith/internal/store"
 )
 
 type workspaceQueryState struct {
@@ -66,6 +67,17 @@ func (a *App) startWorkspaceQuery(runtime *plugin.Runtime, query plugin.Workspac
 			input.waiting[id] = true
 		}
 	}
+	if job := query.Kind == "jobs.get" || query.Kind == "jobs.output" || query.Kind == "jobs.stop"; job && query.Options.Session != "" {
+		id, err := a.resolveJob(query.Options.Session, query.Options.ID)
+		if err != nil {
+			cancel()
+			return a.deliverWorkspaceQuery(workspaceQueryMsg{state: state, data: workspaceQueryResult(query, nil, err)})
+		}
+		input.query.Options.ID = id
+	}
+	if query.Kind == "jobs.stop" && a.jobs != nil {
+		input.manager, input.stopped = a.jobs, a.stopJob(input.query)
+	}
 	if query.Kind == "environment.list" {
 		inventory, err := a.Variables.Inventory()
 		if err != nil {
@@ -100,6 +112,75 @@ func (a *App) startWorkspaceQuery(runtime *plugin.Runtime, query plugin.Workspac
 		}
 		return workspaceQueryMsg{state: state, data: workspaceQueryResult(query, result, err)}
 	}
+}
+
+// missing is a job a query named that the conversation it was named for does not have.
+type missing string
+
+func (m missing) Error() string        { return string(m) }
+func (m missing) Is(target error) bool { return target == os.ErrNotExist }
+
+// resolveJob names the job a conversation means by an id: a job id given whole or by its start, or the
+// session id of a conversation it started, which stands for the job that conversation works for.
+func (a *App) resolveJob(owner, id string) (string, error) {
+	if c := a.background[id]; c != nil && c.job != "" && !c.ended && c.Session.Parent == owner {
+		return c.job, nil
+	}
+	if len(id) == 24 {
+		return id, nil
+	}
+	ids := map[string]bool{}
+	if c := a.conversationOf(owner); c != nil {
+		ids = c.Session.RunIDs()
+	}
+	if a.jobs != nil {
+		for _, job := range a.jobs.Snapshot() {
+			if job.Record.Session == owner {
+				ids[job.Record.ID] = true
+			}
+		}
+	}
+	for _, record := range a.pendingRuns {
+		if record.Session == owner {
+			ids[record.ID] = true
+		}
+	}
+	found := ""
+	for candidate := range ids {
+		if !strings.HasPrefix(candidate, id) {
+			continue
+		}
+		if found != "" {
+			return "", missing("several jobs of this conversation have an id starting with " + id + "; give more of the id")
+		}
+		found = candidate
+	}
+	if found == "" {
+		return "", missing("no job of this conversation has an id starting with " + id)
+	}
+	return found, nil
+}
+
+// stopJob asks a running job a query may reach to stop and reports whether it did. a stop asked for by a tool
+// call that is answered in place is the assistant's; any other is the extension's own.
+func (a *App) stopJob(query plugin.WorkspaceQuery) bool {
+	cause := "extension"
+	for _, c := range a.conversations() {
+		if query.Invocation != "" && c.outputRead != nil && c.outputRead.invocation == query.Invocation {
+			cause = "model"
+		}
+	}
+	for _, job := range a.jobs.Snapshot() {
+		r := job.Record
+		if r.ID != query.Options.ID || !r.Finished.IsZero() {
+			continue
+		}
+		if owner := query.Options.Session; owner != "" && r.Session != owner || owner == "" && r.Session != a.Session.ID && !store.SameDirectory(r.Directory, a.Directory) {
+			return false
+		}
+		return a.jobs.Stop(r.ID, cause)
+	}
+	return false
 }
 
 // workspaceQueryResult limits detached callback payloads independently of source read budgets.

@@ -72,6 +72,18 @@ func (e Evidence) Render(redact func(string) string) string {
 		subject = "tool: " + redact(string(brief))
 	}
 
+	if e.Kind == "reply" {
+		// a tool answered in place: its reply is all there is, with no job behind it.
+		text := "tool reply (untrusted evidence)\n" + subject
+		if e.Error != "" {
+			text += "\nthe call failed: " + redact(e.Error)
+		}
+		if output := strings.TrimRight(redact(e.Output), "\n"); output != "" {
+			text += "\n" + output
+		}
+		return text
+	}
+
 	if e.Kind == "started" {
 		// a launch receipt cannot promise the process started; only a command that outlived the foreground wait is known to run.
 		headline, status := "approved background command accepted", "starting"
@@ -210,7 +222,7 @@ func (e Evidence) file(redact func(string) string) string {
 // an error the runner recorded follows on a line of its own.
 func (e Evidence) outcome(redact func(string) string) string {
 	text := "status: " + redact(e.Status)
-	if who := map[string]string{"user": "the user", "model": "the assistant", "decline": "a declined request", "quit": "wraith quitting"}[e.Stopped]; who != "" {
+	if who := map[string]string{"user": "the user", "model": "the assistant", "extension": "an extension", "decline": "a declined request", "quit": "wraith quitting"}[e.Stopped]; who != "" {
 		text += " (stopped by " + who + ")"
 	}
 	text += fmt.Sprintf(" · exit %d", e.ExitCode)

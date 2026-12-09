@@ -88,6 +88,18 @@ func (m Message) Activity() Activity {
 		}
 		command = strings.Join(strings.Fields(e.Title), " ") + " · " + command
 	}
+	if e.Kind == "reply" {
+		// a tool answered in place names its own row when it can; otherwise the call does.
+		headline := command
+		if e.Title != "" {
+			headline = strings.Join(strings.Fields(e.Title), " ")
+		}
+		activity := Activity{Headline: e.note(headline)}
+		if output := strings.TrimRight(e.Output, "\n"); output != "" {
+			activity.Detail = strings.Split(output, "\n")
+		}
+		return activity
+	}
 	facts := []string{"id: " + e.ID}
 	if e.Directory != "" {
 		facts = append(facts, "directory: "+e.Directory)
@@ -172,7 +184,7 @@ func (e Evidence) read(job string) Activity {
 // ending words how a command ended, with its exit code when that says more than the status.
 func (e Evidence) ending() string {
 	status := strings.ReplaceAll(e.Status, "_", " ")
-	if who := map[string]string{"user": "you", "model": "the assistant", "decline": "a declined request", "quit": "wraith quitting"}[e.Stopped]; who != "" {
+	if who := map[string]string{"user": "you", "model": "the assistant", "extension": "an extension", "decline": "a declined request", "quit": "wraith quitting"}[e.Stopped]; who != "" {
 		status += " by " + who
 	}
 	if e.Status == "completed" && e.ExitCode == 0 {
