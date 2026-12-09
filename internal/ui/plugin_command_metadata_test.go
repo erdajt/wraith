@@ -180,6 +180,10 @@ end, "manage packages", { arguments = true })
 		if cmd := a.key(tea.KeyMsg{Type: tea.KeyEnter}); cmd != nil || colon && a.command != "packages " || !colon && a.Prompt.String() != "/packages " {
 			t.Fatalf("a name only begun was not completed (colon %v): %q %q", colon, a.command, a.Prompt.String())
 		}
+		begin("pin")
+		if cmd := a.key(tea.KeyMsg{Type: tea.KeyEnter}); cmd != nil || colon && a.command != "pin " || !colon && a.Prompt.String() != "/pin " {
+			t.Fatalf("a command of wraith's that needs an argument ran without one (colon %v): %q %q", colon, a.command, a.Prompt.String())
+		}
 		a.commandMode, a.command = false, ""
 		a.Prompt.Set("")
 	}

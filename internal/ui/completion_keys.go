@@ -58,15 +58,14 @@ func (a *App) completionKey(k tea.KeyMsg) (tea.Cmd, bool) {
 			for _, command := range a.pluginManifest.CommandCatalog {
 				children = children || strings.HasPrefix(command.Binding.LookupName, choice.Name+".")
 			}
-			_, _, lookupErr := a.resolvePluginCommand(choice.Name)
+			command, _, lookupErr := a.resolvePluginCommand(choice.Name)
 			executable := lookupErr == nil
+			native := executable && command.Binding.Kind == "native"
 			if children && (k.String() == "tab" || !executable) {
 				draft(choice.Name + ".")
 				return nil, true
 			}
-			// a name typed in full is a command to run: enter does not stop to wait for an argument the user
-			// chose not to give. a name still being typed is completed first.
-			if choice.NeedsArgument && text != choice.Name || k.String() == "tab" {
+			if choice.NeedsArgument && (text != choice.Name || native) || k.String() == "tab" {
 				draft(choice.Name + " ")
 				a.notice = choice.Description + " · enter runs the command"
 				return nil, true
