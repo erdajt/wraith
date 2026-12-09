@@ -75,6 +75,7 @@ func Codex(ctx context.Context, cfg config.Provider, req ollama.Request, emit fu
 		// says nothing about what the user's workspace runs when asked.
 		system = append(system, "The sandbox, approval policy and filesystem access that codex reports describe codex's own tools, which are switched off in this workspace. They do not limit the task: whatever has to be read, written, deleted or run is done by the user's workspace when you ask for it the way these instructions describe. Never refuse or hand the user a command to run themselves because the codex sandbox is read-only.")
 	}
+	system = append(system, scratch(req.Directory))
 	// the turn is opened by the last thing said to the assistant; everything before it is the thread's history.
 	last := session.Message{Role: "user", Content: "Continue."}
 	if n := len(messages); n > 0 && messages[n-1].Role != "assistant" {
@@ -93,8 +94,6 @@ func Codex(ctx context.Context, cfg config.Provider, req ollama.Request, emit fu
 	for _, feature := range codexDisabled(ctx, cfg.Command, environment) {
 		argv = append(argv, "--disable", feature)
 	}
-	// no connector of the user's own codex is started either: what the assistant does goes through wraith.
-	// nor are the instruction files of the user's directory read in: the instructions are wraith's.
 	argv = append(argv, "-c", "web_search=\"disabled\"", "-c", "apps._default.enabled=false", "-c", "mcp_servers={}", "-c", "project_doc_max_bytes=0")
 	if req.Options.Context > 0 {
 		argv = append(argv, "-c", "model_context_window="+strconv.Itoa(req.Options.Context))
@@ -183,14 +182,7 @@ func Codex(ctx context.Context, cfg config.Provider, req ollama.Request, emit fu
 		return fail(err)
 	}
 
-	// codex tells the model the thread's directory. it is where the user's commands run, the same in every turn:
-	// the scratch directory this process runs in is new each time, and a model told of it takes it for the
-	// user's and corrects itself with every reply.
-	where := req.Directory
-	if where == "" {
-		where = dir
-	}
-	thread := map[string]any{"ephemeral": true, "cwd": where, "sandbox": "read-only", "approvalPolicy": "never", "baseInstructions": strings.Join(system, "\n\n")}
+	thread := map[string]any{"ephemeral": true, "cwd": dir, "sandbox": "read-only", "approvalPolicy": "never", "baseInstructions": strings.Join(system, "\n\n")}
 	if req.Model != "" && req.Model != "default" {
 		thread["model"] = req.Model
 	}

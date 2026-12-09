@@ -98,11 +98,7 @@ func CLI(ctx context.Context, cfg config.Provider, req ollama.Request, emit func
 		cmd.Env = append(cmd.Env, cfg.KeyEnv+"="+cfg.APIKey)
 	}
 
-	where := ""
-	if req.Directory != "" {
-		where = " The user's working directory, where what they ask for runs, is " + strconv.Quote(req.Directory) + "."
-	}
-	cmd.Stdin = io.MultiReader(strings.NewReader("Continue this supplied conversation as the assistant. Use the supplied system instructions. This process runs in an empty scratch directory that is removed after the reply. It is not the user's working directory and nothing the user asks for runs in it: never name it, and never describe it as where commands run."+where+" Conversation JSON:\n"), bytes.NewReader(input))
+	cmd.Stdin = io.MultiReader(strings.NewReader("Continue this supplied conversation as the assistant. Use the supplied system instructions. "+scratch(req.Directory)+" Conversation JSON:\n"), bytes.NewReader(input))
 	cmd.Stderr = io.Discard
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
@@ -153,4 +149,13 @@ func CLI(ctx context.Context, cfg config.Provider, req ollama.Request, emit func
 	}
 	result.EvalDuration = time.Since(start).Nanoseconds()
 	return result, err
+}
+
+// scratch tells a cli model that the directory it is started in is not the user's, and which one is.
+func scratch(directory string) string {
+	note := "The directory this session reports as its own is an empty scratch directory that is new for every reply and removed after it. It is not the user's working directory and nothing the user asks for runs in it: never name it, and never describe it as where commands run."
+	if directory != "" {
+		note += " The user's working directory, where what they ask for runs, is " + strconv.Quote(directory) + "."
+	}
+	return note
 }

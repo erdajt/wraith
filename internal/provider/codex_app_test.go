@@ -129,9 +129,9 @@ func TestCodexStreamsTheReplyAndTheReasoningAsTheyAreWritten(t *testing.T) {
 	if _, err := os.Stat(strings.TrimSpace(string(cwd))); !os.IsNotExist(err) || !strings.HasPrefix(filepath.Base(strings.TrimSpace(string(cwd))), "wraith-provider-") {
 		t.Fatalf("codex did not run in a scratch directory that is gone afterwards: %s", cwd)
 	}
-	// the model is told where the user's commands run, the same in every turn, and never the scratch directory.
-	if thread["cwd"] != "/home/user/work" {
-		t.Fatalf("the thread was not told the user's directory: %v", thread["cwd"])
+	said, _ := thread["baseInstructions"].(string)
+	if thread["cwd"] != strings.TrimSpace(string(cwd)) || !strings.Contains(said, `where what they ask for runs, is "/home/user/work".`) {
+		t.Fatalf("the thread does not stay in scratch space and name the user's directory: %v %q", thread["cwd"], said)
 	}
 }
 
