@@ -411,6 +411,19 @@ func (a *App) takeSnippet(id string) tea.Cmd {
 	return a.stage(id, *snippet, false)
 }
 
+// wantShell asks the extension that owns the shells for one by name, for a key bound before shells were an extension.
+func (a *App) wantShell(name string) tea.Cmd {
+	if len(a.pluginManifest.Listeners["terminal_wanted"]) == 0 {
+		a.notice = "no extension offers a shell"
+		return nil
+	}
+	wanted, err := a.queuePluginData("", "terminal_wanted", "", map[string]any{"buffer": "", "name": name, "reason": "toggle"}, nil)
+	if err != nil {
+		a.notice = err.Error()
+	}
+	return wanted
+}
+
 // stage places a saved snippet before a shell's prompt, unless an earlier one still waits there.
 func (a *App) stage(id string, snippet pane, replace bool) tea.Cmd {
 	p := a.shells[id]
