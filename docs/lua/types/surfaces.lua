@@ -159,7 +159,7 @@ function wraith.windows.split(axis) end
 ---@alias Wraith.RegionSlot 'header'|'footer'|'status'|'sidebar'|'body'|'welcome'|'prompt'|'activity'
 ---@class Wraith.RegionOptions
 ---@field slot Wraith.RegionSlot
----@field lines? string[] at most 1 for header and footer, 4 for prompt, 6 for activity
+---@field lines? string[] at most 1 for header and footer, 2 for status, 4 for prompt, 6 for activity
 ---@field spans? Wraith.Span[]
 ---@field width? integer sidebar width at most 120
 ---@field height? integer

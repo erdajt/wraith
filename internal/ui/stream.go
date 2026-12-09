@@ -102,8 +102,7 @@ func (a *App) submit() tea.Cmd {
 
 	probe.Draft = ""
 	if probe.Title == "untitled" {
-		r := []rune(text)
-		probe.Title = string(r[:min(len(r), 60)])
+		probe.Title = firstWords(text)
 	}
 	// nothing of the old turn is given up until the new one is saved.
 	if err := a.Store.Save(probe); err != nil {
@@ -184,8 +183,7 @@ func (a *App) takeQueued(candidate *session.Session) bool {
 	for _, text := range a.queued {
 		candidate.Messages = append(candidate.Messages, session.Message{Role: "user", Content: text})
 		if candidate.Title == "untitled" {
-			r := []rune(text)
-			candidate.Title = string(r[:min(len(r), 60)])
+			candidate.Title = firstWords(text)
 		}
 	}
 	return len(a.queued) > 0

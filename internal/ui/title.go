@@ -84,6 +84,12 @@ func (a *App) finishTitle(m titleMsg) tea.Cmd {
 	return nil
 }
 
+// firstWords is the title a conversation has until the model names it: the start of the prompt, on one line.
+func firstWords(text string) string {
+	r := []rune(strings.Join(strings.Fields(text), " "))
+	return string(r[:min(len(r), titleLength)])
+}
+
 // titleFrom reads a title out of a model's answer; none and anything that is not a short line are no title.
 func titleFrom(reply string) string {
 	line, _, _ := strings.Cut(strings.TrimSpace(reply), "\n")

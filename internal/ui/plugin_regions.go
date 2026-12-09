@@ -45,8 +45,6 @@ func (a *App) drawSurfaceRegions(rows []string, p palette) {
 		rows[0] = regionLines(region, a.width, 1, p)[0]
 	}
 	if region, ok := a.surfaceRegion("footer"); ok {
-		// the footer is the last row of the screen, in place of the title. the status has the title and the id
-		// for an extension that draws them elsewhere.
 		rows[a.height-1] = regionLines(region, a.width, 1, p)[0]
 	}
 	if region, ok := a.surfaceRegion("sidebar"); ok {

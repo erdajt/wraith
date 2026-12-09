@@ -102,3 +102,16 @@ func TestTitleFrom(t *testing.T) {
 		}
 	}
 }
+
+// TestATitleIsOneLine keeps a prompt of several lines from giving the conversation a title with a line break,
+// which a region that shows the title cannot hold.
+func TestATitleIsOneLine(t *testing.T) {
+	a := fixture(t)
+	a.Session.Title = "fix this:\n\tpanic: nil map"
+	if got := firstWords("fix this:\n\tpanic: nil map"); got != "fix this: panic: nil map" {
+		t.Fatalf("the first words kept their break: %q", got)
+	}
+	if got := a.statusSnapshot()["title"]; got != "fix this: panic: nil map" {
+		t.Fatalf("an extension is told a title with a break: %q", got)
+	}
+}

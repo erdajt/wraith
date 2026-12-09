@@ -300,8 +300,6 @@ func (a *App) statusSnapshot() map[string]any {
 		background = "inherit"
 	}
 	return map[string]any{
-		// the colours of the theme, for a display that mixes its own from them. bg is the theme's even when the
-		// terminal's background is inherited, which background says.
 		"palette":          map[string]any{"bg": p.Ink, "fg": p.FG, "muted": p.Muted, "accent": p.Accent, "second": p.Second, "border": p.Border, "warn": p.Warn, "variable": p.Variable},
 		"background":       background,
 		"commands_running": running, "commands_waited": waited,
@@ -309,7 +307,7 @@ func (a *App) statusSnapshot() map[string]any {
 		"thinking": a.Config.Thinking, "execution_mode": execution, "connected": a.connected,
 		"tokens": a.chatUsed(), "context": a.contextLimit(), "busy": a.busy, "phase": a.phase, "queued": len(a.queued),
 		"provider_kind": a.Config.Providers[a.Config.Provider].Kind, "width": a.width, "tips": a.Config.Tips,
-		"title": a.Session.Title, "agents": agents, "agents_working": working, "agents_asking": asking,
+		"title": strings.Join(strings.Fields(clean(a.Session.Title)), " "), "agents": agents, "agents_working": working, "agents_asking": asking,
 		"agent": on, "conversation": root.Session.ID, "session": a.Session.ID,
 	}
 }
