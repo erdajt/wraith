@@ -224,7 +224,7 @@ func (a *App) cacheSurfaceWindow(window plugin.SurfaceWindow, focus bool) {
 	if focus {
 		a.focusWindow(id)
 	}
-	if old.ID == "" && window.Kind == "float" && a.surfaceBuffers[window.BufferID].Terminal != nil {
+	if old.ID == "" && a.surfaceBuffers[window.BufferID].Terminal != nil {
 		a.closePages(window.ID)
 	}
 }

@@ -138,8 +138,8 @@ func TestTheJobsListOpensAndStopsWhatRuns(t *testing.T) {
 	}
 }
 
-// TestExtensionsReadTheStatusAndStopAnAgent gives a callback what a status line and a page of agents draw from,
-// stops a working agent by its name, and closes a floating page when a shell opens over it.
+// TestExtensionsReadTheStatusAndStopAnAgent gives a callback what a status line and a page of agents draw from
+// and stops a working agent by its name.
 func TestExtensionsReadTheStatusAndStopAnAgent(t *testing.T) {
 	a := fixture(t)
 	hold := make(chan struct{})

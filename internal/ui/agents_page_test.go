@@ -29,7 +29,7 @@ wraith.commands.create("agents",page.toggle)`, plugin.PackageRoot{Directory: dir
 }
 
 // TestThePageOfAgentsListsOpensAndStopsThem shows every agent of the conversation with what it is doing in one
-// floating window, stops the one under the cursor, goes into it and leads back, and gives way to a shell.
+// floating window, stops the one under the cursor, goes into it and leads back.
 func TestThePageOfAgentsListsOpensAndStopsThem(t *testing.T) {
 	a := agentsPageApp(t)
 	// the agent's request stays out until it is stopped.
@@ -76,10 +76,5 @@ func TestThePageOfAgentsListsOpensAndStopsThem(t *testing.T) {
 	applyPluginEvents(t, a, a.key(tea.KeyMsg{Type: tea.KeyEnter}))
 	if a.shown != mine || a.home != nil {
 		t.Fatalf("the row of the user's conversation did not lead back: %q", a.notice)
-	}
-
-	applyPluginEvents(t, a, a.runCommand("agents"))
-	if a.closePages(""); len(a.plugins.Surfaces().Index().Windows) != 0 || a.inputReader() != nil {
-		t.Fatal("a shell that opens does not close the page under it")
 	}
 }

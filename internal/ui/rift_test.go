@@ -305,3 +305,34 @@ func TestASnippetWaitsForTheShellThatIsShown(t *testing.T) {
 		t.Fatalf("the snippet did not reach the shell with its reason: %q", a.notice)
 	}
 }
+
+// TestAShellBesideTheConversationClosesThePageOverIt opens a side shell while an extension's page floats: the page goes.
+func TestAShellBesideTheConversationClosesThePageOverIt(t *testing.T) {
+	directory := os.Getenv("WRAITH_RIFT_SOURCE")
+	if directory == "" {
+		selected, err := distribution.Prepare(t.Context(), "rift", t.TempDir(), 2)
+		if err != nil {
+			t.Fatal(err)
+		}
+		directory = selected.Path
+	}
+	a := pluginFixture(t, `require("rift").setup({})
+wraith.commands.create("page", function()
+	local page = wraith.buffers.create({ lines = { "a page" } })
+	wraith.windows.open(page, { kind = "float", position = "center", width_ratio = 0.5, height_ratio = 0.5, focus = true })
+end)`, plugin.PackageRoot{Directory: directory, Namespaces: []string{"rift"}})
+	a.width, a.height = 120, 40
+	a.Config.Shell, a.Config.Clipboard = []string{"/bin/sh"}, nil
+	t.Cleanup(func() { a.Close() })
+	l := loopOver(t, a)
+	applyPluginEvents(t, a, a.runCommand("page"))
+	if len(a.plugins.Surfaces().Index().Windows) != 1 {
+		t.Fatalf("the page is not open: %s", a.notice)
+	}
+
+	l.step(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'s'}, Alt: true})
+	l.until("the side shell", func() bool { return l.shell() != nil && l.shell().PTY != nil })
+	if windows := a.plugins.Surfaces().Index().Windows; len(windows) != 1 || windows[0].Kind != "split" {
+		t.Fatalf("the page stays over the shell beside the conversation: %+v", windows)
+	}
+}

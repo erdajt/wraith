@@ -231,7 +231,8 @@ func (a *App) stopNamed(name string) {
 	a.notice = "stopping " + a.named(c)
 }
 
-// closePages closes the floating pages extensions opened but one, so a shell that opens is on top and has the keys.
+// closePages closes the floating pages extensions opened but one, so a shell that opens, floating or beside the
+// conversation, has nothing over it and has the keys.
 func (a *App) closePages(keep string) {
 	for handle, id := range a.surfaceWindows {
 		if view := a.windows[id]; handle != keep && view != nil && view.surface != nil && view.surface.window.Kind == "float" {
