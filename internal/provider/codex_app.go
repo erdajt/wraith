@@ -34,6 +34,13 @@ var codexItems = []string{"userMessage", "agentMessage", "reasoning", "plan", "c
 
 // Codex runs one turn through the installed codex's app server under wraith's instructions, piece by piece.
 func Codex(ctx context.Context, cfg config.Provider, req ollama.Request, emit func(ollama.Response)) (ollama.Response, error) {
+	return inScratch(req.Directory, emit, func(dir string, emit func(ollama.Response)) (ollama.Response, error) {
+		return codexIn(ctx, cfg, req, dir, emit)
+	})
+}
+
+// codexIn runs one turn on the app server in the scratch directory it is given.
+func codexIn(ctx context.Context, cfg config.Provider, req ollama.Request, dir string, emit func(ollama.Response)) (ollama.Response, error) {
 	result := ollama.Response{Message: session.Message{Role: "assistant"}}
 	if len(cfg.Command) == 0 {
 		return result, errors.New("cli command is empty")
@@ -49,12 +56,6 @@ func Codex(ctx context.Context, cfg config.Provider, req ollama.Request, emit fu
 	if !codexServes(ctx, cfg.Command, environment) {
 		return result, errNoAppServer
 	}
-
-	dir, err := os.MkdirTemp("", "wraith-provider-")
-	if err != nil {
-		return result, err
-	}
-	defer os.RemoveAll(dir)
 
 	var system []string
 	var messages []session.Message

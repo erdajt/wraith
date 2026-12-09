@@ -22,19 +22,54 @@ import (
 )
 
 // CLI runs a provider cli in a temporary directory with native tools disabled.
-// the cli tells its model that directory, so the request says it is scratch space and not where the user works.
+// the cli tells its model that directory, so the request says it is scratch space and not where the user works,
+// and a reply that names it all the same is given the user's directory in its place.
 func CLI(ctx context.Context, cfg config.Provider, req ollama.Request, emit func(ollama.Response)) (ollama.Response, error) {
+	return inScratch(req.Directory, emit, func(dir string, emit func(ollama.Response)) (ollama.Response, error) {
+		return cliIn(ctx, cfg, req, dir, emit)
+	})
+}
+
+// inScratch runs a cli's turn in a directory that is new for the reply and removed after it. wherever the reply
+// names that directory, the user's own stands instead: a path the model took from its surroundings never reaches
+// a command or an agent.
+func inScratch(directory string, emit func(ollama.Response), turn func(string, func(ollama.Response)) (ollama.Response, error)) (ollama.Response, error) {
+	dir, err := os.MkdirTemp("", "wraith-provider-")
+	if err != nil {
+		return ollama.Response{Message: session.Message{Role: "assistant"}}, err
+	}
+	defer os.RemoveAll(dir)
+
+	if directory == "" {
+		directory = "."
+	}
+	names := []string{dir}
+	if real, err := filepath.EvalSymlinks(dir); err == nil && real != dir {
+		names = append([]string{real}, names...)
+	}
+	home := func(text string) string {
+		for _, name := range names {
+			text = strings.ReplaceAll(text, name, directory)
+		}
+		return text
+	}
+	result, err := turn(dir, func(piece ollama.Response) {
+		piece.Message.Content, piece.Message.Thinking = home(piece.Message.Content), home(piece.Message.Thinking)
+		if emit != nil {
+			emit(piece)
+		}
+	})
+	result.Message.Content, result.Message.Thinking = home(result.Message.Content), home(result.Message.Thinking)
+	return result, err
+}
+
+// cliIn runs one turn of a provider cli in the scratch directory it is given.
+func cliIn(ctx context.Context, cfg config.Provider, req ollama.Request, dir string, emit func(ollama.Response)) (ollama.Response, error) {
 	result := ollama.Response{Message: session.Message{Role: "assistant"}}
 
 	if len(cfg.Command) == 0 {
 		return result, errors.New("cli command is empty")
 	}
-
-	dir, err := os.MkdirTemp("", "wraith-provider-")
-	if err != nil {
-		return result, err
-	}
-	defer os.RemoveAll(dir)
 
 	var system []string
 	var messages []session.Message

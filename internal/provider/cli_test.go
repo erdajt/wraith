@@ -199,3 +199,24 @@ func TestClaudeStreamSaysWhenTheModelThinksAndForHowLong(t *testing.T) {
 		t.Fatalf("thinking was not reported: %+v %q %v", result.Message, pieces, err)
 	}
 }
+
+// TestAReplyThatNamesTheScratchDirectoryIsGivenTheUsersOwn rewrites a path a model took from where its cli ran, in
+// what is written as it arrives and in the reply that is kept.
+func TestAReplyThatNamesTheScratchDirectoryIsGivenTheUsersOwn(t *testing.T) {
+	script := filepath.Join(t.TempDir(), "cli")
+	body := "#!/bin/sh\ncat >/dev/null\n" +
+		`printf '{"type":"stream_event","event":{"delta":{"text":"save it to %s/out.txt"}}}\n' "$PWD"` + "\n" +
+		`printf '{"type":"result","result":"save it to %s/out.txt","usage":{"input_tokens":1,"output_tokens":1}}\n' "$PWD"` + "\n"
+	if err := os.WriteFile(script, []byte(body), 0700); err != nil {
+		t.Fatal(err)
+	}
+	var written strings.Builder
+	result, err := CLI(context.Background(), config.Provider{Kind: "claude-cli", Command: []string{script}}, ollama.Request{Model: "default", Directory: "/home/user/work", Messages: []session.Message{{Role: "user", Content: "save it"}}}, func(piece ollama.Response) {
+		written.WriteString(piece.Message.Content)
+	})
+	for _, text := range []string{result.Message.Content, written.String()} {
+		if err != nil || text != "save it to /home/user/work/out.txt" {
+			t.Fatalf("the reply names %q: %v", text, err)
+		}
+	}
+}
