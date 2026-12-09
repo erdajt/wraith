@@ -112,6 +112,10 @@ func (a *App) startShell(buffer plugin.SurfaceBuffer) tea.Cmd {
 			return a.takeSnippet(buffer.ID)
 		}
 	}
+	for len(a.adrift) > 0 && len(a.shells)+len(a.adrift) >= plugin.MaxTerminals {
+		a.adrift[0].PTY.Close()
+		a.adrift = a.adrift[1:]
+	}
 	p := &pane{Owner: buffer.Owner, Name: buffer.Name, Spec: *buffer.Terminal, Screen: terminal.NewScreen(80, 24, a.scrollback(*buffer.Terminal))}
 	a.shells[buffer.ID] = p
 	return tea.Batch(a.launch(buffer.ID, p), a.takeSnippet(buffer.ID))
