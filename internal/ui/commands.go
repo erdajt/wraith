@@ -25,7 +25,7 @@ func (a *App) nativeCommandAllowed(name string) bool {
 	}
 	if a.demo {
 		switch name {
-		case "help", "keymaps", "context", "settings", "theme", "think", "thinking", "pins", "blocks":
+		case "help", "keymaps", "context", "settings", "theme", "think", "pins", "blocks":
 		default:
 			a.notice = "this command is disabled in demo mode"
 			return false
@@ -120,7 +120,7 @@ func (a *App) runNativeCommand(name, arg string) tea.Cmd {
 		return cmd
 	case "mode":
 		return a.modeCommand(strings.TrimSpace(arg))
-	case "model", "think", "settings", "set", "theme", "context", "compact", "cancel", "thinking":
+	case "model", "think", "settings", "set", "theme", "context", "compact", "cancel":
 		return a.modelCommand(name, arg)
 	case "clear", "resume", "archives", "restore", "export", "retry", "quit", "q":
 		return a.sessionCommand(name, arg)

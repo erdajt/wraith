@@ -4,6 +4,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 )
 
@@ -96,8 +97,8 @@ func TestExplicitBindingsReplaceDefaultSequences(t *testing.T) {
 
 func TestSavedBindingsFollowRemovedCommandNames(t *testing.T) {
 	path := File(t.TempDir())
-	text := "bindings:\n  m: models\n  c s: sessions\n  c h: chats\n  n: new\n  i: memory\n  p: providers\n  x: models qwen\n  k: model\n" +
-		"keymaps:\n  - mode: chat.normal\n    keys: gm\n    action: command.models\n  - mode: chat.normal\n    keys: gn\n    action: command.newer\n"
+	text := "bindings:\n  m: models\n  c s: sessions\n  c h: chats\n  n: new\n  i: memory\n  p: providers\n  x: models qwen\n  k: model\n  v: thinking\n" +
+		"keymaps:\n  - mode: chat.normal\n    keys: gv\n    action: command.thinking\n  - mode: chat.normal\n    keys: gm\n    action: command.models\n  - mode: chat.normal\n    keys: gn\n    action: command.newer\n"
 	if err := os.WriteFile(path, []byte(text), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -115,7 +116,7 @@ func TestSavedBindingsFollowRemovedCommandNames(t *testing.T) {
 	}
 
 	for sequence, command := range DefaultBindings() {
-		if _, retired := retiredCommands[command]; retired {
+		if _, retired := retiredCommands[command]; retired || slices.Contains(removedCommands, command) {
 			t.Fatalf("default binding %q names removed command %q", sequence, command)
 		}
 	}

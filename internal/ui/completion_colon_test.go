@@ -25,15 +25,16 @@ func TestColonLineSuggestsCommands(t *testing.T) {
 		t.Fatal("an empty colon line did not list the commands")
 	}
 
-	colonLine(a, "thi")
-	if choices, index, visible := a.completions(); !visible || len(choices) != 2 || index != 0 || !strings.Contains(a.View(), ":thinking") {
+	colonLine(a, "mo")
+	if choices, index, visible := a.completions(); !visible || len(choices) != 2 || index != 0 || !strings.Contains(a.View(), ":model") {
 		t.Fatalf("matching commands were not suggested: %v", choices)
 	}
 	a.key(tea.KeyMsg{Type: tea.KeyDown})
 	a.key(tea.KeyMsg{Type: tea.KeyEnter})
-	if !a.showThinking || a.commandMode || a.command != "" {
-		t.Fatal("enter did not run the selected suggestion")
+	if a.popup == nil || a.popup.Kind != "models-loading" || a.commandMode || a.command != "" {
+		t.Fatalf("enter did not run the selected suggestion: %q", a.notice)
 	}
+	a.popup = nil
 
 	colonLine(a, "rem")
 	a.key(tea.KeyMsg{Type: tea.KeyTab})

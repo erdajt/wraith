@@ -20,7 +20,7 @@
 
 **compaction failed after retries.** the original session and archive remain intact. retries include the rejected result and validation error, but protected facts are never dropped just to make a replacement smaller. a full ledger can prevent further reduction. inspect `/archives` and [context](context.md) before changing the budget.
 
-**no thinking is visible.** `/think` changes supported generation effort; `/thinking` changes display. expand a returned section with `za` or its header. a provider that does not return reasoning cannot display it. thinking can also consume the response's output budget before the answer is complete.
+**no thinking is visible.** `/think` changes supported generation effort; the `appearance.thinking` setting changes display. expand a returned section with `za` or its header. a provider that does not return reasoning cannot display it. thinking can also consume the response's output budget before the answer is complete.
 
 ## keys, editor and clipboard
 

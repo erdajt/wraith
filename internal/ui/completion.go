@@ -22,7 +22,6 @@ var commandSpecs = []commandSpec{
 	{"settings", "configure the workspace", false},
 	{"theme", "choose a color theme", false},
 	{"think", "set native model thinking", false},
-	{"thinking", "toggle reasoning display", false},
 	{"context", "inspect context usage", false},
 	{"compact", "archive and compact older turns", false},
 	{"cancel", "end the reply and stop the agents", false},

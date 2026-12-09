@@ -9,7 +9,7 @@ import (
 )
 
 func TestCommandMatchesPreferExactNamesAndKeepAliases(t *testing.T) {
-	for _, query := range []string{"model", "think", "thinking", "edit", "edit-response"} {
+	for _, query := range []string{"model", "think", "edit", "edit-response"} {
 		matches := matchingCommands(query)
 		if len(matches) == 0 || matches[0].Name != query {
 			t.Fatalf("exact command %q is not first: %v", query, matches)
@@ -41,7 +41,7 @@ func TestCompletionDoesNotInterceptTextSearchOrArguments(t *testing.T) {
 		}
 	}
 
-	a.Prompt.Set("/thin")
+	a.Prompt.Set("/mo")
 
 	if choices, _, active := a.completions(); !active || len(choices) != 2 {
 		t.Fatal("partial command did not complete")
@@ -64,9 +64,9 @@ func TestCompletionDoesNotInterceptTextSearchOrArguments(t *testing.T) {
 func TestSlashPickerRunsWithoutSendingChat(t *testing.T) {
 	a := fixture(t)
 	a.key(key("/"))
-	a.key(key("thi"))
+	a.key(key("mo"))
 
-	if !strings.Contains(a.View(), "/thinking") {
+	if !strings.Contains(a.View(), "/model") {
 		t.Fatal("matching command list was not rendered")
 	}
 
@@ -75,7 +75,7 @@ func TestSlashPickerRunsWithoutSendingChat(t *testing.T) {
 	a.key(tea.KeyMsg{Type: tea.KeyDown})
 	a.key(tea.KeyMsg{Type: tea.KeyEnter})
 
-	if !a.showThinking || a.Prompt.String() != "" || len(a.Session.Messages) != 0 {
+	if a.popup == nil || a.popup.Kind != "models-loading" || a.Prompt.String() != "" || len(a.Session.Messages) != 0 {
 		t.Fatal("enter did not run the selected command locally")
 	}
 }

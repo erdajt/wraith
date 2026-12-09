@@ -2,6 +2,7 @@ package ui
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -34,7 +35,7 @@ func TestCommandsAreTakenWhileTheAssistantAnswers(t *testing.T) {
 	a, stopped := answering(t)
 	shows := a.showThinking
 	a.runCommand("theme nord")
-	a.runCommand("thinking")
+	a.runCommand(fmt.Sprintf("set appearance.thinking %t", !shows))
 	if a.Config.Theme != "nord" || a.showThinking == shows || len(a.deferred) != 0 {
 		t.Fatalf("a command that only concerns the user waited: %q", a.notice)
 	}

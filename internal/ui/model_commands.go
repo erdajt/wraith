@@ -87,10 +87,6 @@ func (a *App) modelCommand(name, arg string) tea.Cmd {
 		return a.later("compact", "compaction", true, a.startCompact)
 	case "cancel":
 		a.cancelAll()
-	case "thinking":
-		a.showThinking = !a.showThinking
-		a.thinkingExpanded = map[string]bool{}
-		a.notice = fmt.Sprintf("thinking display: %t", a.showThinking)
 	}
 	return nil
 }

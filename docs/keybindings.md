@@ -127,7 +127,6 @@ space opens hints in normal mode. press the sequence shown in the menu, or `/` t
 | space `r` | history |
 | space `s` | settings |
 | space `t` | think |
-| space `v` | thinking |
 | space `c a` | archives |
 | space `c c` | compact |
 | space `c e` | edit-response |

@@ -143,7 +143,6 @@ bindings:
     r: history
     s: settings
     t: think
-    v: thinking
 auto_start: true
 version: 1
 host: http://127.0.0.1:11434

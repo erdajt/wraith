@@ -171,7 +171,7 @@ func (a *App) ownOnly(name string) bool {
 		return true
 	}
 	switch name {
-	case "help", "keymaps", "jobs", "history", "background", "pending", "blocks", "thinking", "theme", "context", "pins", "resume", "cancel", "mode", "export", "edit":
+	case "help", "keymaps", "jobs", "history", "background", "pending", "blocks", "theme", "context", "pins", "resume", "cancel", "mode", "export", "edit":
 		return true
 	}
 	a.notice = "/" + name + " belongs to your own conversation · /resume or gT returns to it"
