@@ -2,6 +2,8 @@
 
 these are captures of the running app in ghostty on hyprland. full captures are cropped to the complete terminal grid: 130 columns by 36 rows. host padding is removed. panel details are tighter crops of those same captures. click a detail to open its full frame. app content is not redrawn, recolored or rearranged.
 
+the captures were taken on 2026-11-17 from commit `fca613e`. what they show still works that way, with these differences in the current build: the last row of the screen is now the status line of the `statusline` package, a strip above the prompt lists what is running, the header names the mode, and `/blocks` opens the pickers of the `rune` package in place of the one pictured. the agents page, the Shroud window and the model picker with its thinking levels are not pictured yet.
+
 the `sample` provider returns fixed documentation content. the report command really runs local `cat`, `sleep` and `printf`; it does not contact a target. model names, reasoning, tables and report text are fixtures. the fixture reports no token usage; zero counters are not model benchmarks. no api credentials or existing conversations are used.
 
 ## workspace

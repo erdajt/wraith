@@ -46,7 +46,8 @@ edit prompts with vim motions or your own editor. search and yank conversations.
 | conversation | shared-buffer horizontal and vertical splits, independent pane navigation, themed cursor, highlighted search, visual selection, complete-command yanks, user-message forks and archived assistant edits |
 | rendering | markdown headings, emphasis, tables, code blocks, streamed replies and expandable thinking |
 | commands | live slash and `:` completion, dotted settings categories, searchable pickers, configurable leader sequences and action-colored key hints |
-| execution | command and reason approval; run, hide output, edit, modify or reject; no second approval after selecting run |
+| execution | one mode setting: `manual` asks for each command with its reason, `auto` lets a check by the conversation's model approve what is safe and asks you for the rest, `dangerous` runs without asking and is never saved, `blocks` only suggests; run, hide output, edit, modify or reject |
+| agents | separate conversations the assistant starts, messages and stops, each on a page of its own, from the `agents` extension |
 | background work | job ids, live status/output, completion evidence, cancellation, timeouts and per-turn command/read budgets |
 | output | compressed history, retained prefix and tail, bounded literal/regex searches, line windows and explicit sharing |
 | private variables | conversation, directory or global scope; comments, editor management, green substitution and provider-bound redaction |
@@ -58,7 +59,8 @@ edit prompts with vim motions or your own editor. search and yank conversations.
 | custom interfaces | shared editable buffers, independent tiled/floating windows, local mappings, styled text, presentation regions and searchable dialogs |
 | extension services | managed processes, http, filesystem, timers, json and paged conversation/job/output queries |
 | model extensions | request and command hooks, custom providers, streamed replies and schema-validated tools through native approval |
-| packages | Shroud Lua manager, modular specs, dependency ordering, lazy commands/events/keys, frozen plans, pinned revisions and atomic lock publication |
+| packages | Shroud Lua manager, modular specs, dependency ordering, lazy commands/events/keys, builds, pinned revisions, atomic lock publication, clean and a load profile |
+| shipped extensions | `agents`, `rift` (shells), `tasks` (what is running), `statusline` and `rune` (suggested commands), each its own repository, pinned by the release and loaded through Shroud |
 | appearance | ten themes, custom palettes, inherited backgrounds, themed cursors, an animated hooded mark and reduced motion |
 
 </details>
@@ -95,7 +97,7 @@ pickers accept arrows, `j/k`, `/` filtering and enter. `?` explains a selected s
 
 [![command approval with run, hide-output, edit, modify and reject choices](docs/assets/screenshots/approval-detail.png)](docs/assets/screenshots/approval.png)
 
-agent mode asks before executing a concrete command. choose **run**, **run with output hidden**, **edit**, **view full command**, **ask assistant to modify**, or **reject**. editing and saving authorizes that command once. an empty modification field prepares a `modify:` draft for your next prompt. unresolved placeholders remain suggestions.
+manual mode asks before executing a concrete command. `/mode auto` hands the question to a check by the conversation's model, which approves what it judges safe and passes the rest to you; `/mode dangerous` runs without asking until you change the mode or wraith exits, and is never saved. in a dialog, choose **run**, **run with output hidden**, **edit**, **view full command**, **ask assistant to modify**, or **reject**. editing and saving authorizes that command once. an empty modification field prepares a `modify:` draft for your next prompt. unresolved placeholders remain suggestions.
 
 ollama models that advertise tools use native function requests automatically. api profiles can enable them with `action_protocol: native`; `text` keeps the fenced protocol. both use the same approval flow. malformed requests get up to three visible corrections, while ordinary shell examples stay suggestions. [action transport](docs/providers.md#action-transport)
 
@@ -103,9 +105,9 @@ approved agent commands run as tracked jobs. the chat stays available. `/jobs` s
 
 | execution mode | default output behavior |
 | --- | --- |
-| `agent` | approved commands run in the background and share bounded evidence |
+| `manual`, `auto`, `dangerous` | approved commands run as tracked jobs and share bounded evidence |
 | `blocks` | approval remains available; output shares only on request or with auto sharing enabled |
-| either, explicit hide-output approval | command/status can be shared; output reads are denied until you share it |
+| any, explicit hide-output approval | command/status can be shared; output reads are denied until you share it |
 
 [![live output with a search match, vim cursor and reader controls](docs/assets/screenshots/output-detail.png)](docs/assets/screenshots/output.png)
 
@@ -285,7 +287,7 @@ wraith doctor
 
 plain `wraith` opens a new conversation. positional text becomes an unsent draft. `/resume` and `--resume` open the same searchable, directory-scoped picker; an id resumes directly. invalid or different-directory ids report an error and start fresh. `/clear` retains the old chat. editing a user message forks at that point while preserving the original. [sessions, export and backups](docs/sessions.md)
 
-`/provider` switches backends; `/model` selects an installed or configured model. `/think` changes supported native effort; the `appearance.thinking` setting shows or hides returned reasoning. profiles configure endpoints, credentials, model catalogs, per-model context, thinking and custom instructions. codex discovers its native model catalog. cli providers start isolated child processes with native tools disabled so wraith owns execution approval; they do not attach to an existing interactive session. [provider setup and limits](docs/providers.md)
+`/provider` switches backends; `/model` selects an installed or configured model, and in its picker `h`/`l` or the arrows choose that model's thinking level. `/think VALUE` sets the level directly; the `appearance.thinking` setting shows or hides returned reasoning. profiles configure endpoints, credentials, model catalogs, per-model context, thinking and custom instructions. codex discovers its native model catalog. cli providers start isolated child processes with native tools disabled so wraith owns execution approval; they do not attach to an existing interactive session. [provider setup and limits](docs/providers.md)
 
 ## build, test and contribute
 
