@@ -22,20 +22,22 @@ type Options struct {
 	Threads     int     `json:"num_thread,omitempty"`
 }
 type Request struct {
-	Capabilities     []string          `json:"-"`
-	Tools            []Tool            `json:"tools,omitempty"`
-	RepairAction     string            `json:"-"`
-	RunIDs           map[string]bool   `json:"-"`
-	CompactionTask   string            `json:"-"`
-	ExecutionMode    string            `json:"-"`
-	PrivateInventory bool              `json:"-"`
-	Model            string            `json:"model"`
-	Messages         []session.Message `json:"messages"`
-	Think            any               `json:"think,omitempty"`
-	Stream           bool              `json:"stream"`
-	Format           any               `json:"format,omitempty"`
-	KeepAlive        string            `json:"keep_alive"`
-	Options          Options           `json:"options"`
+	Capabilities     []string        `json:"-"`
+	Tools            []Tool          `json:"tools,omitempty"`
+	RepairAction     string          `json:"-"`
+	RunIDs           map[string]bool `json:"-"`
+	CompactionTask   string          `json:"-"`
+	ExecutionMode    string          `json:"-"`
+	PrivateInventory bool            `json:"-"`
+	// Directory is where the user's commands run. a provider that tells its model a directory tells it this one.
+	Directory string            `json:"-"`
+	Model     string            `json:"model"`
+	Messages  []session.Message `json:"messages"`
+	Think     any               `json:"think,omitempty"`
+	Stream    bool              `json:"stream"`
+	Format    any               `json:"format,omitempty"`
+	KeepAlive string            `json:"keep_alive"`
+	Options   Options           `json:"options"`
 }
 type Response struct {
 	Calls []Call `json:"-"`

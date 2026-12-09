@@ -93,7 +93,7 @@ printf '%s\n' '{"type":"turn.completed"}' '{"type":"result","result":"ok"}'
 				t.Fatal(err)
 			}
 
-			req := ollama.Request{Model: "chosen-model", Think: "high", Options: ollama.Options{Context: 1000000}, Messages: []session.Message{{Role: "system", Content: "custom instructions"}, {Role: "user", Content: "literal $(no execution)"}}}
+			req := ollama.Request{Model: "chosen-model", Think: "high", Directory: "/home/user/work", Options: ollama.Options{Context: 1000000}, Messages: []session.Message{{Role: "system", Content: "custom instructions"}, {Role: "user", Content: "literal $(no execution)"}}}
 			if _, err := CLI(context.Background(), config.Provider{Kind: kind, Command: []string{script, dir}}, req, nil); err != nil {
 				t.Fatal(err)
 			}
@@ -114,8 +114,8 @@ printf '%s\n' '{"type":"turn.completed"}' '{"type":"result","result":"ok"}'
 			if _, err := os.Stat(cwd); !errors.Is(err, os.ErrNotExist) {
 				t.Fatal("temporary context remained on disk")
 			}
-			if input := read("input"); !strings.Contains(input, "not the user's working directory") || strings.Contains(input, cwd) {
-				t.Fatal("the model was not told its process directory is scratch space")
+			if input := read("input"); !strings.Contains(input, "not the user's working directory") || strings.Contains(input, cwd) || !strings.Contains(input, `where what they ask for runs, is "/home/user/work".`) {
+				t.Fatal("the model was not told its process directory is scratch space and where the user works")
 			}
 
 			args := strings.Split(strings.TrimSuffix(read("args"), "\x00"), "\x00")

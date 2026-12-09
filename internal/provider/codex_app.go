@@ -93,7 +93,8 @@ func Codex(ctx context.Context, cfg config.Provider, req ollama.Request, emit fu
 		argv = append(argv, "--disable", feature)
 	}
 	// no connector of the user's own codex is started either: what the assistant does goes through wraith.
-	argv = append(argv, "-c", "web_search=\"disabled\"", "-c", "apps._default.enabled=false", "-c", "mcp_servers={}")
+	// nor are the instruction files of the user's directory read in: the instructions are wraith's.
+	argv = append(argv, "-c", "web_search=\"disabled\"", "-c", "apps._default.enabled=false", "-c", "mcp_servers={}", "-c", "project_doc_max_bytes=0")
 	if req.Options.Context > 0 {
 		argv = append(argv, "-c", "model_context_window="+strconv.Itoa(req.Options.Context))
 	}
@@ -181,7 +182,14 @@ func Codex(ctx context.Context, cfg config.Provider, req ollama.Request, emit fu
 		return fail(err)
 	}
 
-	thread := map[string]any{"ephemeral": true, "cwd": dir, "sandbox": "read-only", "approvalPolicy": "never", "baseInstructions": strings.Join(system, "\n\n")}
+	// codex tells the model the thread's directory. it is where the user's commands run, the same in every turn:
+	// the scratch directory this process runs in is new each time, and a model told of it takes it for the
+	// user's and corrects itself with every reply.
+	where := req.Directory
+	if where == "" {
+		where = dir
+	}
+	thread := map[string]any{"ephemeral": true, "cwd": where, "sandbox": "read-only", "approvalPolicy": "never", "baseInstructions": strings.Join(system, "\n\n")}
 	if req.Model != "" && req.Model != "default" {
 		thread["model"] = req.Model
 	}

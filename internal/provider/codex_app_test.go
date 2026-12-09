@@ -81,7 +81,7 @@ func TestCodexStreamsTheReplyAndTheReasoningAsTheyAreWritten(t *testing.T) {
 {"method":"item/completed","params":{"item":{"type":"agentMessage","id":"m1","text":"ssh and http"}}}
 {"method":"thread/tokenUsage/updated","params":{"tokenUsage":{"last":{"inputTokens":120,"outputTokens":9}}}}
 {"method":"turn/completed","params":{"turn":{"status":"completed","error":null}}}`)
-	request := ollama.Request{Model: "chosen-model", Think: "high", Options: ollama.Options{Context: 200000}, Messages: []session.Message{
+	request := ollama.Request{Model: "chosen-model", Think: "high", Directory: "/home/user/work", Options: ollama.Options{Context: 200000}, Messages: []session.Message{
 		{Role: "system", Content: "you are wraith"},
 		{Role: "user", Content: "what listens?"},
 		{Role: "assistant", Content: "let me look"},
@@ -120,7 +120,7 @@ func TestCodexStreamsTheReplyAndTheReasoningAsTheyAreWritten(t *testing.T) {
 	}
 	data, _ := os.ReadFile(filepath.Join(dir, "args"))
 	args := strings.Split(strings.TrimSuffix(string(data), "\x00"), "\x00")
-	for _, want := range []string{"app-server", "shell_tool", `web_search="disabled"`, "apps._default.enabled=false", "model_context_window=200000", "stdio://"} {
+	for _, want := range []string{"app-server", "shell_tool", `web_search="disabled"`, "apps._default.enabled=false", "model_context_window=200000", "project_doc_max_bytes=0", "stdio://"} {
 		if !slices.Contains(args, want) {
 			t.Fatalf("codex was started without %s: %q", want, args)
 		}
@@ -128,6 +128,10 @@ func TestCodexStreamsTheReplyAndTheReasoningAsTheyAreWritten(t *testing.T) {
 	cwd, _ := os.ReadFile(filepath.Join(dir, "cwd"))
 	if _, err := os.Stat(strings.TrimSpace(string(cwd))); !os.IsNotExist(err) || !strings.HasPrefix(filepath.Base(strings.TrimSpace(string(cwd))), "wraith-provider-") {
 		t.Fatalf("codex did not run in a scratch directory that is gone afterwards: %s", cwd)
+	}
+	// the model is told where the user's commands run, the same in every turn, and never the scratch directory.
+	if thread["cwd"] != "/home/user/work" {
+		t.Fatalf("the thread was not told the user's directory: %v", thread["cwd"])
 	}
 }
 
