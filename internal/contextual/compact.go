@@ -62,6 +62,9 @@ func compactAttempt(ctx context.Context, client Chatter, s session.Session, c co
 	if s.Summary != "" {
 		facts = append(facts, "previous working state: "+s.Summary)
 	}
+	if goal := opening(s.Messages[:cut]); goal != "" && !slices.ContainsFunc(facts, func(f string) bool { return strings.HasPrefix(f, openingFact) }) {
+		facts = append(facts, openingFact+goal)
+	}
 
 	var summaries []string
 	for i, chunk := range chunks {
@@ -108,10 +111,16 @@ func compactAttempt(ctx context.Context, client Chatter, s session.Session, c co
 
 		facts = append(facts, memory.Facts...)
 		facts = append(facts, audit.Missing...)
-		for _, value := range literal.FindAllString(chunk, -1) {
+		summaries = append(summaries, memory.Summary)
+	}
+	for _, m := range s.Messages[:cut] {
+		// a sentence of wraith's own names its files and ids, nothing of the work; a result it carries does.
+		if m.Role == "notice" && m.Evidence == nil {
+			continue
+		}
+		for _, value := range literal.FindAllString(m.Content, -1) {
 			facts = append(facts, "source literal (refer to archive for surrounding evidence): "+value)
 		}
-		summaries = append(summaries, memory.Summary)
 	}
 
 	candidate.Summary = strings.Join(summaries, "\n")
@@ -146,6 +155,27 @@ func extract(ctx context.Context, client Chatter, c config.Config, think any, sy
 		return fmt.Errorf("invalid compaction json: %w", err)
 	}
 	return nil
+}
+
+// openingFact heads the fact that keeps what the user first asked for, in their words.
+const openingFact = "the user's opening request, in their own words: "
+
+// goalBytes bounds the opening request a compaction keeps word for word.
+const goalBytes = 1500
+
+// opening is the first thing the user wrote among the messages, cut to a bounded length at a whole character.
+func opening(messages []session.Message) string {
+	for _, m := range messages {
+		if m.Role != "user" || m.Notice() {
+			continue
+		}
+		text := strings.TrimSpace(m.Content)
+		if len(text) > goalBytes {
+			text = strings.ToValidUTF8(text[:goalBytes], "") + " …"
+		}
+		return text
+	}
+	return ""
 }
 
 // speaker names who wrote a message for the archivist, which must not take a notice for the user's words.

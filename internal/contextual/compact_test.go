@@ -3,6 +3,7 @@ package contextual
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -157,5 +158,45 @@ func TestCompactionKeepsANoticeANotice(t *testing.T) {
 	}
 	if first := got.Messages[0]; first.Notice() || first.Role != "user" || len(got.Messages) != 6 {
 		t.Fatalf("the kept turns start at %q of %d", first.Role, len(got.Messages))
+	}
+}
+
+// TestCompactionKeepsTheOpeningRequestAndNoLiteralOfANotice keeps what the user first asked for word for word through
+// one compaction and the next, and takes no path or address from a sentence wraith wrote itself.
+func TestCompactionKeepsTheOpeningRequestAndNoLiteralOfANotice(t *testing.T) {
+	s := longSession()
+	s.Messages[0] = session.Message{Role: "user", Content: "map the lab at 10.0.0.7 and keep notes"}
+	s.Messages[1] = session.Message{Role: "notice", Content: "output saved to /tmp/wraith-output/abc.log"}
+	c := settled()
+	got, err := Compact(context.Background(), &fakeChat{}, s, c, "", nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	goal := openingFact + "map the lab at 10.0.0.7 and keep notes"
+	if !slices.Contains(got.Facts, goal) {
+		t.Fatalf("the opening request was not kept: %q", got.Facts)
+	}
+	for _, fact := range got.Facts {
+		if strings.Contains(fact, "/tmp/wraith-output") {
+			t.Fatalf("a literal was taken from a notice: %q", fact)
+		}
+	}
+	if !slices.ContainsFunc(got.Facts, func(f string) bool { return strings.HasSuffix(f, ": 10.0.0.7") }) {
+		t.Fatalf("a literal of the user's was lost: %q", got.Facts)
+	}
+
+	got.Messages = append(longSession().Messages, got.Messages...)
+	again, err := Compact(context.Background(), &fakeChat{}, got, c, "", nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	kept := 0
+	for _, fact := range again.Facts {
+		if strings.HasPrefix(fact, openingFact) {
+			kept++
+		}
+	}
+	if kept != 1 || !slices.Contains(again.Facts, goal) {
+		t.Fatalf("a second compaction kept %d opening requests: %q", kept, again.Facts)
 	}
 }
