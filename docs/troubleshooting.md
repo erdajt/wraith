@@ -8,6 +8,8 @@
 
 **codex models are stale.** discovery uses the native cache, then a bounded app-server catalog request when needed. refresh the installed cli's catalog or configure `providers.codex.models`. a configured list replaces discovery. a custom wrapper needs the expected native protocol for automatic discovery.
 
+**`codex used a tool of its own (...)`.** codex called one of its own tools or connectors three times in one reply, though wraith had stopped it twice and told the model what it has. the name in brackets is the tool. `/retry` usually gets a reply that asks through wraith; if one tool keeps coming back, it belongs to a codex feature wraith does not know to turn off yet, and `codex features list` shows what your codex has enabled.
+
 **the cli exits with an error.** verify that it is installed and authenticated outside wraith. cli adapters expect structured noninteractive events and disable native tools. a wrapper that prints terminal prose instead of the expected events cannot serve as a provider. wraith starts a separate child per request; it does not attach to an existing interactive cli.
 
 **local generation is slow.** run `ollama ps` during generation to inspect cpu/gpu placement. wraith passes model options but does not install drivers, reserve vram or force offload. lower context, output budget or thinking effort when needed; select a model that fits your available memory.

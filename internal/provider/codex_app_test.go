@@ -106,7 +106,9 @@ func TestCodexStreamsTheReplyAndTheReasoningAsTheyAreWritten(t *testing.T) {
 	}
 
 	thread, turn := sent(t, dir, "thread/start"), sent(t, dir, "turn/start")
-	if thread["baseInstructions"] != "you are wraith" || thread["model"] != "chosen-model" || thread["sandbox"] != "read-only" || thread["approvalPolicy"] != "never" || thread["ephemeral"] != true {
+	// wraith's instructions come first, then what the codex sandbox does and does not mean here.
+	instructions, _ := thread["baseInstructions"].(string)
+	if !strings.HasPrefix(instructions, "you are wraith\n\n") || !strings.Contains(instructions, "Never refuse") || thread["model"] != "chosen-model" || thread["sandbox"] != "read-only" || thread["approvalPolicy"] != "never" || thread["ephemeral"] != true {
 		t.Fatalf("the thread was not started with wraith's instructions and no rights of its own: %v", thread)
 	}
 	history, _ := json.Marshal(sent(t, dir, "thread/inject_items")["items"])
@@ -151,8 +153,8 @@ func TestCodexReportsThinkingItWasNotShown(t *testing.T) {
 // asks for an approval, and passes on the provider's own words about a failure.
 func TestCodexRefusesToActByItselfAndSaysWhyATurnFailed(t *testing.T) {
 	for _, test := range []struct{ name, events, want string }{
-		{"tool", `{"method":"item/started","params":{"item":{"type":"commandExecution","id":"c1"}}}`, "native tools"},
-		{"approval", `{"id":9,"method":"item/commandExecution/requestApproval","params":{}}`, "native tools"},
+		{"tool", `{"method":"item/started","params":{"item":{"type":"commandExecution","id":"c1"}}}`, "a tool of its own (commandExecution)"},
+		{"approval", `{"id":9,"method":"item/commandExecution/requestApproval","params":{}}`, "a tool of its own (item/commandExecution/requestApproval)"},
 		{"failure", `{"method":"error","params":{"willRetry":true,"error":{"message":"reconnecting"}}}
 {"method":"turn/completed","params":{"turn":{"status":"failed","error":{"message":"you have hit\nyour usage limit"}}}}`, "codex: you have hit your usage limit"},
 		{"ended", `{"method":"item/agentMessage/delta","params":{"itemId":"m1","delta":"half"}}`, ""},
@@ -189,5 +191,63 @@ func TestCodexWithoutAnAppServerAnswersThroughExec(t *testing.T) {
 	result, err := client.Chat(t.Context(), ollama.Request{Messages: []session.Message{{Role: "user", Content: "go"}}}, nil)
 	if err != nil || result.Message.Content != "answer" {
 		t.Fatalf("a codex without an app server did not answer: %+v %v", result, err)
+	}
+}
+
+// TestCodexIsStoppedAndToldWhenItReachesForAToolOfItsOwn ends a turn in which codex calls a connector of its own,
+// tells the model what it has here, and returns the reply of the turn that follows instead of an error. the
+// features that give codex such tools are turned off where the installed codex names them.
+func TestCodexIsStoppedAndToldWhenItReachesForAToolOfItsOwn(t *testing.T) {
+	dir := t.TempDir()
+	script := filepath.Join(dir, "codex")
+	source := `#!/bin/sh
+out="$1"
+shift
+case "$*" in
+  *--help*) echo '      --listen <URL>'; exit 0 ;;
+  'features list') printf '%s\n' 'apps   stable   true' 'browser_use   stable   true' 'js_repl   removed   false' 'fast_mode   stable   true' 'shell_tool   stable   true' 'goals   under development   false'; exit 0 ;;
+esac
+printf '%s\0' "$@" > "$out/args"
+turns=0
+while IFS= read -r line; do
+  printf '%s\n' "$line" >> "$out/input"
+  case "$line" in
+    *'"method":"initialize"'*) echo '{"id":1,"result":{}}' ;;
+    *'"method":"thread/start"'*) echo '{"id":2,"result":{"thread":{"id":"thread-1"}}}' ;;
+    *'"method":"turn/interrupt"'*) echo '{"method":"item/agentMessage/delta","params":{"itemId":"m9","delta":"lost"}}'; echo '{"method":"turn/completed","params":{"turn":{"id":"turn-1","status":"interrupted"}}}' ;;
+    *'"method":"turn/start"'*)
+      turns=$((turns + 1))
+      [ "$turns" = 1 ] && echo '{"id":4,"result":{"turn":{"id":"turn-1"}}}'
+      echo "{\"method\":\"turn/started\",\"params\":{\"turn\":{\"id\":\"turn-$turns\"}}}"
+      if [ "$turns" = 1 ]; then
+        echo '{"method":"item/agentMessage/delta","params":{"itemId":"m1","delta":"checking. "}}'
+        echo '{"method":"item/started","params":{"item":{"type":"mcpToolCall","id":"x1","server":"codex","tool":"list_mcp_resources"}}}'
+      else
+        echo '{"method":"item/agentMessage/delta","params":{"itemId":"m2","delta":"run curl yourself"}}'
+        echo '{"method":"turn/completed","params":{"turn":{"id":"turn-2","status":"completed"}}}'
+      fi ;;
+  esac
+done
+`
+	if err := os.WriteFile(script, []byte(source), 0700); err != nil {
+		t.Fatal(err)
+	}
+	result, err := Codex(t.Context(), config.Provider{Kind: "codex-cli", Command: []string{script, dir}}, ollama.Request{Messages: []session.Message{{Role: "user", Content: "check online"}}}, nil)
+	if err != nil || result.Message.Content != "checking. run curl yourself" {
+		t.Fatalf("the reply did not carry on after the tool call was stopped: %q %v", result.Message.Content, err)
+	}
+	input, _ := os.ReadFile(filepath.Join(dir, "input"))
+	if !strings.Contains(string(input), `"method":"turn/interrupt","params":{"threadId":"thread-1","turnId":"turn-1"}`) || !strings.Contains(string(input), "wraith stopped a tool call (mcpToolCall list_mcp_resources)") {
+		t.Fatalf("the turn was not stopped, or the model was not told why:\n%s", input)
+	}
+	arguments, _ := os.ReadFile(filepath.Join(dir, "args"))
+	listed := strings.Split(string(arguments), "\x00")
+	for _, feature := range []string{"shell_tool", "apps", "browser_use", "goals"} {
+		if !slices.Contains(listed, feature) {
+			t.Fatalf("%s was not turned off: %q", feature, listed)
+		}
+	}
+	if slices.Contains(listed, "js_repl") || slices.Contains(listed, "fast_mode") || slices.Contains(listed, "computer_use") || !slices.Contains(listed, "mcp_servers={}") {
+		t.Fatalf("a feature codex does not name was turned off, or its connectors were left on: %q", listed)
 	}
 }

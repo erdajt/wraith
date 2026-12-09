@@ -10,6 +10,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -68,6 +69,10 @@ func Codex(ctx context.Context, cfg config.Provider, req ollama.Request, emit fu
 	}
 	if req.Format != nil {
 		system = append(system, "Return one valid JSON object without markdown fences.")
+	} else {
+		// codex tells the model its own sandbox is read-only. that is true of codex's tools, which are off, and
+		// says nothing about what the user's workspace runs when asked.
+		system = append(system, "The sandbox, approval policy and filesystem access that codex reports describe codex's own tools, which are switched off in this workspace. They do not limit the task: whatever has to be read, written, deleted or run is done by the user's workspace when you ask for it the way these instructions describe. Never refuse or hand the user a command to run themselves because the codex sandbox is read-only.")
 	}
 	// the turn is opened by the last thing said to the assistant; everything before it is the thread's history.
 	last := session.Message{Role: "user", Content: "Continue."}
@@ -83,7 +88,12 @@ func Codex(ctx context.Context, cfg config.Provider, req ollama.Request, emit fu
 		history = append(history, map[string]any{"type": "message", "role": role, "content": []map[string]string{{"type": kind, "text": m.Content}}})
 	}
 
-	argv := append(append([]string(nil), cfg.Command[1:]...), "app-server", "--disable", "shell_tool", "-c", "web_search=\"disabled\"", "-c", "apps._default.enabled=false")
+	argv := append(append([]string(nil), cfg.Command[1:]...), "app-server")
+	for _, feature := range codexDisabled(ctx, cfg.Command, environment) {
+		argv = append(argv, "--disable", feature)
+	}
+	// no connector of the user's own codex is started either: what the assistant does goes through wraith.
+	argv = append(argv, "-c", "web_search=\"disabled\"", "-c", "apps._default.enabled=false", "-c", "mcp_servers={}")
 	if req.Options.Context > 0 {
 		argv = append(argv, "-c", "model_context_window="+strconv.Itoa(req.Options.Context))
 	}
@@ -195,6 +205,7 @@ func Codex(ctx context.Context, cfg config.Provider, req ollama.Request, emit fu
 	if err := call(4, "turn/start", input, nil); err != nil {
 		return fail(err)
 	}
+	corrected := 0
 	for !result.Done && scanner.Scan() {
 		var message codexMessage
 		if len(bytes.TrimSpace(scanner.Bytes())) == 0 {
@@ -206,8 +217,34 @@ func Codex(ctx context.Context, cfg config.Provider, req ollama.Request, emit fu
 		if message.Method == "" {
 			continue
 		}
-		if err := turn.take(message); err != nil {
+		err := turn.take(message)
+		var own *codexOwnTool
+		if errors.As(err, &own) && corrected < 2 && turn.id != "" {
+			// codex reached for a tool of its own. the turn is stopped and the model is told once more what it
+			// has here, so the reply carries on instead of ending in an error.
+			corrected++
+			if message.ID != nil {
+				refusal := map[string]any{"id": message.ID, "error": map[string]any{"code": -32601, "message": "wraith does not offer this"}}
+				if err := encoder.Encode(refusal); err != nil {
+					return fail(err)
+				}
+			}
+			turn.stopping, turn.refused = true, own.name
+			stop := map[string]any{"id": 10 + corrected, "method": "turn/interrupt", "params": map[string]string{"threadId": started.Thread.ID, "turnId": turn.id}}
+			if err := encoder.Encode(stop); err != nil {
+				return fail(err)
+			}
+			continue
+		}
+		if err != nil {
 			return fail(err)
+		}
+		if turn.stopped {
+			turn.stopping, turn.stopped, turn.id = false, false, ""
+			input["input"] = []map[string]string{{"type": "text", "text": session.Frame("wraith stopped a tool call (" + turn.refused + "): codex's own tools and connectors are not available in this workspace, and nothing was done. carry on with the task using only what wraith offers. to run a command, write a wraith command request.")}}
+			if err := encoder.Encode(map[string]any{"id": 20 + corrected, "method": "turn/start", "params": input}); err != nil {
+				return fail(err)
+			}
 		}
 	}
 	if !result.Done {
@@ -248,6 +285,57 @@ func codexServes(ctx context.Context, command, environment []string) bool {
 	return serves
 }
 
+// codexTools are the features that give codex a tool, a connector or code of its own to run. wraith turns off
+// the ones the installed codex knows, so the assistant acts only through wraith.
+var codexTools = []string{
+	"shell_tool", "unified_exec", "apps", "plugins", "remote_plugin", "browser_use", "browser_use_external", "in_app_browser",
+	"in_app_local_automation", "computer_use", "image_generation", "multi_agent", "goals", "sleep_tool", "hooks", "js_repl",
+}
+
+// codexFeatures remembers, for each configured command, which of those features it has.
+var codexFeatures sync.Map
+
+// codexDisabled lists the features to turn off for the configured codex. a name codex does not know stops it
+// from starting, so only the ones it lists itself are named; the shell is always one of them.
+func codexDisabled(ctx context.Context, command, environment []string) []string {
+	key := strings.Join(command, "\x00")
+	if known, ok := codexFeatures.Load(key); ok {
+		return known.([]string)
+	}
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, command[0], append(append([]string(nil), command[1:]...), "features", "list")...)
+	cmd.Env = environment
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
+	cmd.WaitDelay = time.Second
+	output, err := cmd.Output()
+	disabled := []string{"shell_tool"}
+	if ctx.Err() != nil {
+		// an answer that did not come says nothing about the next time.
+		return disabled
+	}
+	if err == nil {
+		for _, line := range strings.Split(string(output), "\n") {
+			fields := strings.Fields(line)
+			// a line is a name, a stage and whether it is on; a feature codex has removed is not named again.
+			if len(fields) < 3 || fields[0] == "shell_tool" || fields[1] == "removed" || !slices.Contains(codexTools, fields[0]) {
+				continue
+			}
+			disabled = append(disabled, fields[0])
+		}
+	}
+	codexFeatures.Store(key, disabled)
+	return disabled
+}
+
+// codexOwnTool is codex reaching for something of its own: a tool, a connector, an approval.
+type codexOwnTool struct{ name string }
+
+func (e *codexOwnTool) Error() string {
+	return "codex used a tool of its own (" + e.name + ") that wraith does not offer; use wraith command requests instead"
+}
+
 // codexMessage is one line of the app server: an answer to a request, a notification, or a request of its own.
 type codexMessage struct {
 	ID     *json.RawMessage `json:"id"`
@@ -265,19 +353,31 @@ type codexTurn struct {
 	emit   func(ollama.Response)
 	// streamed names the items whose text arrived in pieces, so their completed form is not added again.
 	streamed map[string]bool
+	// id is the turn that runs. stopping is set while a turn that reached for a tool of its own is being
+	// ended, stopped once it has ended, and refused names what it reached for.
+	id       string
+	stopping bool
+	stopped  bool
+	refused  string
 }
 
 // take reads one notification of a turn into the reply.
 func (t *codexTurn) take(message codexMessage) error {
+	if t.stopping {
+		// nothing a turn being ended says is part of the reply.
+		t.stopped = t.stopped || message.Method == "turn/completed"
+		return nil
+	}
 	if message.ID != nil {
 		// the server asks for something only when codex wants to act itself: an approval, a tool, a login.
-		return errors.New("cli attempted native tools; use wraith command requests instead")
+		return &codexOwnTool{message.Method}
 	}
 	var event struct {
 		Delta string `json:"delta"`
 		Item  struct {
 			ID      string   `json:"id"`
 			Type    string   `json:"type"`
+			Tool    string   `json:"tool"`
 			Text    string   `json:"text"`
 			Summary []string `json:"summary"`
 			// a reasoning item lists text here; a user message lists parts of another shape.
@@ -297,6 +397,7 @@ func (t *codexTurn) take(message codexMessage) error {
 			} `json:"last"`
 		} `json:"tokenUsage"`
 		Turn struct {
+			ID     string `json:"id"`
 			Status string `json:"status"`
 			Error  *struct {
 				Message string `json:"message"`
@@ -311,9 +412,11 @@ func (t *codexTurn) take(message codexMessage) error {
 
 	chunk := ollama.Response{}
 	switch message.Method {
+	case "turn/started":
+		t.id = event.Turn.ID
 	case "item/started":
 		if !known(event.Item.Type) {
-			return errors.New("cli attempted native tools; use wraith command requests instead")
+			return &codexOwnTool{strings.TrimSpace(event.Item.Type + " " + event.Item.Tool)}
 		}
 		chunk.Thinks = event.Item.Type == "reasoning"
 	case "item/agentMessage/delta":
@@ -328,7 +431,7 @@ func (t *codexTurn) take(message codexMessage) error {
 		}
 	case "item/completed":
 		if !known(event.Item.Type) {
-			return errors.New("cli attempted native tools; use wraith command requests instead")
+			return &codexOwnTool{strings.TrimSpace(event.Item.Type + " " + event.Item.Tool)}
 		}
 		switch event.Item.Type {
 		case "agentMessage":
