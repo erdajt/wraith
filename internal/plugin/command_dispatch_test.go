@@ -154,3 +154,34 @@ wraith.events.on("plugin.probe", check)
 		}
 	}
 }
+
+// TestQueuedKeyCallbackRunsUnderTheNewKeyTable runs a key's callback queued across another callback's registration.
+func TestQueuedKeyCallbackRunsUnderTheNewKeyTable(t *testing.T) {
+	r := openTestRuntime(t, `
+wraith.keymap.set("*", "<F1>", function() wraith.notify("pressed") end)
+wraith.keymap.set("*", "<F2>", function() wraith.keymap.set("prompt.normal", "<F3>", function() end) end)
+`)
+	m := r.Manifest()
+	registering, err := r.Submit(m.Callbacks[1], "", nil, m.Config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	change := receiveResult(t, registering)
+	if change.Err != nil || change.Manifest == nil {
+		t.Fatalf("the registration did not stage: %+v", change)
+	}
+	queued, err := r.Submit(m.Callbacks[0], "", nil, m.Config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Acknowledge(change.Revision, true); err != nil {
+		t.Fatal(err)
+	}
+	result := receiveResult(t, queued)
+	if result.Err != nil || len(result.Effects) != 1 || result.Effects[0].Argument != "pressed" {
+		t.Fatalf("the queued key did not run: %+v", result)
+	}
+	if result.Manifest != nil || len(r.Manifest().Config.Keymaps) != len(m.Config.Keymaps)+1 {
+		t.Fatalf("the queued key's old key table replaced the new one: %d mappings", len(r.Manifest().Config.Keymaps))
+	}
+}

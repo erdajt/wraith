@@ -3,6 +3,7 @@ package ui
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -61,6 +62,46 @@ func TestLuaResultCannotOverwriteNewInputOrApproval(t *testing.T) {
 	a.Update(a.callPlugin(id, "", "")())
 	if a.Prompt.String() != "new input" || a.popup.Kind != "approval" || a.proposal == nil {
 		t.Fatal("callback bypassed approval ownership")
+	}
+}
+
+// TestKeyCallbacksSurviveAnotherExtensionsRegistration applies what keys asked for when a mapping was registered meanwhile.
+func TestKeyCallbacksSurviveAnotherExtensionsRegistration(t *testing.T) {
+	a := pluginFixture(t, `
+wraith.keymap.set("*", "<F1>", function() wraith.prompt.set("applied") end)
+wraith.keymap.set("*", "<F2>", function() wraith.keymap.set("prompt.normal", "<F3>", function() end) end)
+wraith.keymap.set("*", "<F4>", function()
+	local buffer = wraith.buffers.create({ lines = { "page" } })
+	wraith.buffers.set_keymap(buffer, "buffer.normal", "q", function() end)
+end)`)
+	callbacks := a.pluginManifest.Callbacks
+	registering, typing, opening := a.callPlugin(callbacks[1], "", ""), a.callPlugin(callbacks[0], "", ""), a.callPlugin(callbacks[2], "", "")
+	for _, cmd := range []tea.Cmd{registering, typing, opening} {
+		a.Update(cmd())
+		if strings.Contains(a.notice, "discarded") {
+			t.Fatalf("a callback was discarded: %q", a.notice)
+		}
+	}
+	pages := 0
+	for _, buffer := range a.surfaceBuffers {
+		if buffer.Lines[0] == "page" {
+			pages++
+		}
+	}
+	if a.Prompt.String() != "applied" || pages != 1 || len(a.pluginManifest.Callbacks) != 5 {
+		t.Fatalf("draft %q, %d pages, %d callbacks: %q", a.Prompt.String(), pages, len(a.pluginManifest.Callbacks), a.notice)
+	}
+}
+
+// TestAPendingChordSurvivesAnExtensionsRegistration finishes a key sequence begun before a mapping was registered.
+func TestAPendingChordSurvivesAnExtensionsRegistration(t *testing.T) {
+	a := pluginFixture(t, `wraith.keymap.set("*", "<F2>", function() wraith.keymap.set("prompt.normal", "<F3>", function() end) end)`)
+	a.focus = "chat"
+	a.key(tea.KeyMsg{Type: tea.KeyCtrlW})
+	a.Update(a.callPlugin(a.pluginManifest.Callbacks[0], "", "")())
+	a.key(key("s"))
+	if len(a.windows) != 2 || len(a.pluginManifest.Callbacks) != 2 {
+		t.Fatalf("the chord was dropped: %d windows, %q", len(a.windows), a.notice)
 	}
 }
 

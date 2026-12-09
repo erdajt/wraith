@@ -11,6 +11,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/erdajt/wraith/internal/config"
+	"github.com/erdajt/wraith/internal/keymap"
 	"github.com/erdajt/wraith/internal/plugin"
 )
 
@@ -41,15 +42,16 @@ type pluginCallbackRequest struct {
 	Command                   *plugin.CommandCall
 }
 
-// configDigest invalidates pending callback edits after settings change.
+// configDigest identifies the settings a callback ran under; key mappings have their own digest.
 func configDigest(c config.Config) [32]byte {
+	c.Keymaps = nil
 	data, _ := json.Marshal(c)
 	return sha256.Sum256(data)
 }
 
 // keymapDigest isolates registry conflicts from unrelated settings and input changes.
 func keymapDigest(c config.Config) [32]byte {
-	data, _ := json.Marshal(c.Keymaps)
+	data, _ := json.Marshal(append([]keymap.Binding{}, c.Keymaps...))
 	return sha256.Sum256(data)
 }
 
@@ -179,7 +181,7 @@ func (a *App) applyPluginResult(m pluginResultMsg) (command tea.Cmd) {
 		}
 	}
 	if m.Result.Manifest != nil {
-		if background && m.Keys != keymapDigest(a.Config) {
+		if background && keymapDigest(config.Config{Keymaps: m.Result.Base}) != keymapDigest(a.Config) {
 			a.notice = "lua registrations discarded after keymaps changed"
 			return nil
 		}

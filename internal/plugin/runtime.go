@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/erdajt/wraith/internal/config"
+	"github.com/erdajt/wraith/internal/keymap"
 	"github.com/erdajt/wraith/internal/modeltool"
 	lua "github.com/yuin/gopher-lua"
 )
@@ -62,6 +63,7 @@ type Result struct {
 	Err        error
 	Manifest   *Manifest
 	Revision   uint64
+	Base       []keymap.Binding
 }
 
 type request struct {
@@ -373,8 +375,8 @@ func (r *Runtime) serve(directory string, c config.Config, actions []string, opt
 				delete(r.pending, req.event)
 			}
 			scheduled := strings.HasPrefix(req.callback, "lua.schedule.")
-			stale := req.event == "" && req.resource == nil && req.invocation == nil && req.invocationID == "" && !scheduled && req.cleanup == "" && req.revision != r.revision
-			if req.event != "" || scheduled || req.resource != nil || req.invocation != nil || req.invocationID != "" || req.cleanup != "" {
+			stale := req.command != nil && req.invocationID == "" && req.revision != r.revision
+			if req.event != "" || scheduled || req.resource != nil || req.invocation != nil || req.invocationID != "" || req.cleanup != "" || req.revision != r.revision {
 				req.config.Keymaps = slices.Clone(r.manifest.Config.Keymaps)
 			}
 			r.mu.Unlock()
@@ -392,6 +394,7 @@ func (r *Runtime) serve(directory string, c config.Config, actions []string, opt
 			if result.Manifest != nil {
 				r.nextRevision++
 				result.Revision, r.pendingRevision = r.nextRevision, r.nextRevision
+				result.Base = req.config.Keymaps
 			}
 			req.reply.resolve(result)
 			delete(r.waiting, req.reply)
