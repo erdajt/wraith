@@ -27,10 +27,12 @@ type titleMsg struct {
 	err   error
 }
 
-// startTitle asks the model to name the user's conversation after a reply. the user's first words stand in
-// until it answers, and stay when it cannot.
+// startTitle asks the model to name the user's conversation; the user's first words stand in until it does.
 func (a *App) startTitle() {
-	if a.demo || a.Session.Named || a.Session.Parent != "" || a.titling || a.titled >= titleAttempts {
+	if a.titledFor != a.Session.ID {
+		a.titledFor, a.titled = a.Session.ID, 0
+	}
+	if a.demo || !a.Config.Titles || a.Session.Named || a.Session.Parent != "" || a.titling == a.Session.ID || a.titled >= titleAttempts {
 		return
 	}
 	excerpt := func(text string) string {
@@ -39,20 +41,22 @@ func (a *App) startTitle() {
 	}
 	var said []string
 	for _, m := range a.Session.Messages {
-		if (m.Role == "user" || m.Role == "assistant") && m.Content != "" && len(said) < 6 {
+		if (m.Role == "user" || m.Role == "assistant") && !m.Notice() && m.Content != "" && len(said) < 6 {
 			said = append(said, m.Role+": "+excerpt(m.Content))
 		}
 	}
 	think, err := a.Info.Think("off")
+	predict := 32
 	if err != nil {
 		think, _ = a.Info.Think("low")
+		predict = 512
 	}
 	call := ollama.Request{
 		Model: a.Session.Model, Think: think, KeepAlive: a.Config.KeepAlive,
 		Messages: []session.Message{{Role: "system", Content: titleTask}, {Role: "user", Content: strings.Join(said, "\n\n")}},
-		Options:  ollama.Options{Context: a.contextLimit(), Predict: 32, Threads: a.Config.Threads},
+		Options:  ollama.Options{Context: a.contextLimit(), Predict: predict, Threads: a.Config.Threads},
 	}
-	a.titling = true
+	a.titling = a.Session.ID
 	a.titled++
 	client, m := a.Client, titleMsg{owner: a.conversation, id: a.Session.ID}
 	go func() {
@@ -66,7 +70,9 @@ func (a *App) startTitle() {
 
 // finishTitle keeps a usable answer as the title of the conversation it was asked about.
 func (a *App) finishTitle(m titleMsg) tea.Cmd {
-	a.titling = false
+	if a.titling == m.id {
+		a.titling = ""
+	}
 	title := titleFrom(m.reply)
 	if m.err != nil || title == "" || a.Session.ID != m.id || a.Session.Named {
 		return nil

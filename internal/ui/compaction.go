@@ -96,7 +96,7 @@ func (a *App) finishCompact(m compactMsg) tea.Cmd {
 		return a.reoffer()
 	}
 
-	m.Session.Draft = a.Session.Draft
+	m.Session.Draft, m.Session.Title, m.Session.Named = a.Session.Draft, a.Session.Title, a.Session.Named
 	m.Session.Archives = append(m.Session.Archives, m.Archive)
 	if err := a.Store.Save(m.Session); err != nil {
 		a.pendingPrompt = ""

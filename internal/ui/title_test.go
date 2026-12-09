@@ -4,6 +4,8 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+
+	"github.com/erdajt/wraith/internal/session"
 )
 
 // TestAConversationIsNamedByTheModel keeps the user's first words as the title until the model names the
@@ -26,7 +28,7 @@ func TestAConversationIsNamedByTheModel(t *testing.T) {
 		replied := len(a.Session.Messages) + 2
 		a.Prompt.Set(text)
 		a.submit()
-		pump(t, a, "the reply", func() bool { return len(a.Session.Messages) == replied && !a.busy && !a.titling })
+		pump(t, a, "the reply", func() bool { return len(a.Session.Messages) == replied && !a.busy && a.titling == "" })
 	}
 	say("hi")
 	if a.Session.Title != "hi" || a.Session.Named {
@@ -45,6 +47,44 @@ func TestAConversationIsNamedByTheModel(t *testing.T) {
 	say("and the mail hosts")
 	if asked.Load() != 2 {
 		t.Fatalf("a conversation that has its title was named again: %d", asked.Load())
+	}
+}
+
+// TestTitleAttemptsAreCountedForEachConversation asks about a new conversation after another used its attempts.
+func TestTitleAttemptsAreCountedForEachConversation(t *testing.T) {
+	a := fixture(t)
+	a.Session.Named = false
+	var asked atomic.Int32
+	replies(a, func(all string) string {
+		if strings.Contains(all, titleTask) {
+			asked.Add(1)
+			return "none"
+		}
+		return "an answer"
+	})
+	say := func() {
+		t.Helper()
+		replied := len(a.Session.Messages) + 2
+		a.Prompt.Set("hi")
+		a.submit()
+		pump(t, a, "the reply", func() bool { return len(a.Session.Messages) == replied && !a.busy && a.titling == "" })
+	}
+	for range titleAttempts + 1 {
+		say()
+	}
+	if asked.Load() != titleAttempts {
+		t.Fatalf("one conversation was asked about %d times", asked.Load())
+	}
+	a.Session = session.New("test-model")
+	say()
+	if asked.Load() != titleAttempts+1 {
+		t.Fatalf("the next conversation was not asked about: %d", asked.Load())
+	}
+	a.Config.Titles = false
+	a.Session = session.New("test-model")
+	say()
+	if asked.Load() != titleAttempts+1 {
+		t.Fatal("a title was asked for with titles off")
 	}
 }
 

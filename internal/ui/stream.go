@@ -390,8 +390,11 @@ func (a *App) receive(m streamMsg) tea.Cmd {
 	if m.Err != nil {
 		return changed
 	}
-	a.startTitle()
-	return tea.Batch(changed, a.act(m))
+	acted := a.act(m)
+	if !a.busy && a.pendingTool == nil && a.proposal == nil && a.call == nil && a.held == nil {
+		a.startTitle()
+	}
+	return tea.Batch(changed, acted)
 }
 
 // act takes up what a finished reply asks for: a tool call, a command request, or a compaction that is due.
