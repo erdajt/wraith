@@ -113,3 +113,33 @@ func TestOfSplitWindowsTheOldestWithoutTheCursorGoesDown(t *testing.T) {
 		t.Fatal("the newest window at the end stopped going on, or the oldest stayed behind")
 	}
 }
+
+// TestAWindowThatShowsTheEndFollowsWhateverLeftItThere follows after a yank at the end, which ends the selection
+// without moving, and takes a click on the mark of a window that holds a selection to the end.
+func TestAWindowThatShowsTheEndFollowsWhateverLeftItThere(t *testing.T) {
+	a := long(t)
+	a.focus = "chat"
+	a.ensureChatCursor()
+	a.chatCursor = len(a.rows) - 1
+	a.revealCursor(len(a.rows))
+	a.visualMode, a.visualRow = "v", a.chatCursor
+	a.View()
+	if a.follow {
+		t.Fatal("a window with a selection follows")
+	}
+	a.visualMode = ""
+	a.View()
+	if screen := grow(a); !a.follow || strings.Contains(screen, "↓ new") {
+		t.Fatal("a window at the end did not follow once its selection ended")
+	}
+
+	up(a)
+	a.visualMode, a.visualRow = "v", 0
+	a.focus = "prompt"
+	grow(a)
+	_, x, y := a.unseenMark(a.windowPlaces()[0])
+	a.mouse(tea.MouseMsg{X: x + 1, Y: y, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
+	if screen := ansi.Strip(a.View()); !a.follow || a.visualMode != "" || strings.Contains(screen, "↓ new") {
+		t.Fatalf("a click on the mark left the window with its selection where it was: follow=%v", a.follow)
+	}
+}

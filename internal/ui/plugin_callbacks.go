@@ -448,6 +448,10 @@ func (a *App) pluginTargetFor(identity *reader) [32]byte {
 	if reader := a.inputReader(); reader != nil {
 		readerDigest = sha256.Sum256([]byte(reader.Buffer.String()))
 	}
-	data, _ := json.Marshal([]any{fmt.Sprintf("%p", identity), readerDigest, a.selected, a.chatCursor, a.chatColumn, a.visualMode, a.inputMode(), a.inputSnapshot(), message})
+	cursor, column := a.chatCursor, a.chatColumn
+	if a.follow {
+		cursor, column = -1, 0
+	}
+	data, _ := json.Marshal([]any{fmt.Sprintf("%p", identity), readerDigest, a.selected, cursor, column, a.visualMode, a.inputMode(), a.inputSnapshot(), message})
 	return sha256.Sum256(data)
 }

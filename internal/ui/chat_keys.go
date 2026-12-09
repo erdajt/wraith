@@ -34,7 +34,6 @@ func (a *App) revealCursor(count int) {
 	}
 	end := max(0, count-a.chatHeight())
 	a.offset = max(0, min(a.offset, end))
-	// a window that shows the end goes on with what is written; a selection holds it still.
 	a.follow = a.offset >= end && a.visualMode == ""
 	if a.follow {
 		a.unseen = false

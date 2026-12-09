@@ -150,5 +150,8 @@ func (v *conversationView) viewportStart(height int) int {
 		}
 	}
 	v.offset = max(0, min(start, end))
+	if v.offset >= end && v.visualMode == "" {
+		v.follow, v.unseen = true, false
+	}
 	return v.offset
 }

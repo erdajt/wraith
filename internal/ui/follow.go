@@ -10,14 +10,12 @@ func (a *App) cursorIn(id uint64) bool {
 	return id == a.windowID && a.focus == "chat"
 }
 
-// settleViews decides which windows go down with a conversation that grew. one that shows the end stays at
-// the end. of the rest, the oldest without the cursor is brought down; any other keeps its place and is marked,
-// and so does one that holds a selection.
-func (a *App) settleViews() {
+// settleViews brings the oldest window without the cursor down when the conversation grew and marks the rest.
+func (a *App) settleViews(places []windowPlace) {
 	tail, oldest := a.tail(), uint64(0)
-	for id, view := range a.windows {
-		if view.surface == nil && !a.cursorIn(id) && (oldest == 0 || id < oldest) {
-			oldest = id
+	for _, place := range places {
+		if view := a.windows[place.id]; view.surface == nil && !a.cursorIn(place.id) && (oldest == 0 || place.id < oldest) {
+			oldest = place.id
 		}
 	}
 	for id, view := range a.windows {
@@ -61,7 +59,7 @@ func (a *App) unseenMark(place windowPlace) (label string, x, y int) {
 // toEnd takes a window to the end of the conversation, where it goes on with what is written.
 func (a *App) toEnd(id uint64) {
 	view := a.windows[id]
-	view.follow, view.unseen, view.chatCursor = true, false, -1
+	view.follow, view.unseen, view.chatCursor, view.visualMode = true, false, -1, ""
 	if a.cursorIn(id) {
 		a.ensureChatCursor()
 	}

@@ -10,7 +10,7 @@ import (
 // drawConversations renders each leaf with its own viewport, search and selection.
 func (a *App) drawConversations(rows []string, p palette) {
 	places := a.windowPlaces()
-	a.settleViews()
+	a.settleViews(places)
 	for _, place := range places {
 		view := a.windows[place.id]
 		focused := place.id == a.windowID && a.focus == "chat"
@@ -21,7 +21,6 @@ func (a *App) drawConversations(rows []string, p palette) {
 		lines := a.windowTranscript(view, max(10, place.width-5), focused)
 		start := view.viewportStart(place.height)
 		if focused && view.follow && view.chatCursor >= 0 && view.chatCursor < start {
-			// the cursor of a window that goes on with the conversation stays in sight.
 			view.chatCursor, view.chatColumn = start, 0
 		}
 		frame := make([]string, place.height)
