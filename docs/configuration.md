@@ -74,7 +74,7 @@ keys:
   setting_help: '?'
 ```
 
-[config.example.yaml](config.example.yaml) is generated from the defaults. [terminal settings](terminals.md) cover pane dimensions, colors, shell and scrollback. fonts, numerical opacity and blur belong to the host terminal; wraith can inherit its background but cannot assign independent pane alpha.
+[config.example.yaml](config.example.yaml) is generated from the defaults. [shell settings](terminals.md) cover dimensions, colors, shell and scrollback; the `keys.terminal_*` and `terminal.*_width`/`_height` values are the defaults the `rift` package reads. fonts, numerical opacity and blur belong to the host terminal; wraith can inherit its background but cannot assign independent window alpha.
 
 ## lua configuration
 
@@ -120,7 +120,7 @@ wraith does not reserve VRAM or control GPU offload. for ollama, inspect `ollama
 
 the active provider/model capacity is special: `/set context` saves a model-specific override, while the root `context` field in the file remains the automatic local budget. `/set model` changes the current model; `/model` also exposes the picker. use `/think` to choose only capabilities advertised by the current backend.
 
-settings are applied after validation. shell executable, initial directory, environment and scrollback changes take effect when a pane starts; restart an existing pane to apply them. approved jobs retain the launch settings shown at approval. changing a default does not rewrite past sessions or migrate variable files.
+settings are applied after validation. shell executable, initial directory, environment and scrollback changes take effect when a shell starts; restart a running one to apply them. shell sizes apply the next time a shell is shown, and shell keys after `/reload`. approved jobs retain the launch settings shown at approval. changing a default does not rewrite past sessions or migrate variable files.
 
 ## bounds
 

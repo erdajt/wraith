@@ -21,7 +21,7 @@
 | [configuration](configuration.md) | settings categories, validation, defaults and storage |
 | [full default config](config.example.yaml) | every serialized setting, provider field and default binding |
 | [themes](themes.md) | built-in themes, custom palettes, hint colors and backgrounds |
-| [terminals](terminals.md) | pane sizing, shell lifecycle, staging, copy mode and terminal limits |
+| [shells](terminals.md) | the rift package, shell sizing and lifecycle, staging, normal mode and terminal limits |
 | [troubleshooting](troubleshooting.md) | connection, model, clipboard, rendering and execution failures |
 | [screenshots](screenshots.md) | app captures, fixture provenance and reproduction |
 | [architecture](architecture.md) | packages, event loop, persistence, privacy and execution boundaries |

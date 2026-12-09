@@ -51,7 +51,7 @@ edit prompts with vim motions or your own editor. search and yank conversations.
 | output | compressed history, retained prefix and tail, bounded literal/regex searches, line windows and explicit sharing |
 | private variables | conversation, directory or global scope; comments, editor management, green substitution and provider-bound redaction |
 | context | per-model capacity, persistent instructions, exact pins, prompted/automatic/manual compaction, corrective retries and original archives |
-| shells | centered and side panes, configurable dimensions, real ptys, persistent shell state and vim scrollback copy mode |
+| shells | a floating shell and one beside the conversation, configurable dimensions, real ptys, persistent shell state and a vim normal mode over what they print, from the `rift` extension |
 | providers | ollama, openai-compatible apis, anthropic, deepseek, codex cli and claude cli; configurable profiles and model catalogs |
 | sessions | compressed storage, directory-scoped resume/search, saved draft recovery, interrupted-response retry, archive restore and markdown export |
 | lua | trusted configuration, modular plugins, command overrides and aliases, native vim mappings, lifecycle events, owned cleanup and validated reload |
@@ -149,9 +149,9 @@ by default, the app asks at 90% estimated usage. the third decline compacts auto
 
 ![vim search and selection inside terminal scrollback](docs/assets/screenshots/terminal-copy.png)
 
-`alt+e` opens a centered scratch shell. `alt+s` opens an independent side shell above the footer. hidden panes retain their process, cwd and scrollback. `exit` restarts the pane, with a limit for repeated startup failures.
+`alt+e` opens a scratch shell in the middle of the conversation. `alt+s` opens an independent shell beside it. a hidden shell retains its process, cwd and scrollback. `exit` restarts the shell, with a limit for repeated startup failures. the shells, their keys and their normal mode are the `rift` extension, which ships with wraith; wraith itself runs the pty and draws the screen.
 
-three escapes expose a stable vim cursor for scrolling, `/` search, visual selection and yanks. `i` returns to live input. `ctrl+g` shares the selected output when sharing is manual. sizes, shell, cwd, colors and scrollback are configurable. font, opacity and blur belong to the host terminal; inherited backgrounds can expose its transparency. [terminal configuration](docs/terminals.md)
+escape twice exposes a vim cursor over what the shell printed, for scrolling, `/` search, visual selection and yanks. `i` returns to the shell. `ctrl+g` shares the text with the assistant. sizes, shell, cwd, colors and scrollback are configurable. font, opacity and blur belong to the host terminal; inherited backgrounds can expose its transparency. [terminal configuration](docs/terminals.md)
 
 ## configure the workspace
 

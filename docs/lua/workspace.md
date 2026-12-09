@@ -33,7 +33,8 @@ all methods take an options table and callback, then return an opaque query ID. 
 | `jobs.output` | `id`, `session`, `revision`, `from`, `pattern`, `regex`, `ignore_case`, `before`, `after`, `limit` | bounded output page and command metadata |
 | `jobs.stop` | `id`, `session` | whether a running job was asked to stop, and its metadata once it ended |
 | `environment.list` | none | variable names, redacted comments and scope |
-| `terminals.list` | none | scratch terminal identities, dimensions and status |
+| `terminals.list` | none | every shell's buffer, name, dimensions and status |
+| `terminals.text` | `buffer` | what a shell has printed, as lines |
 
 prefix each method with `wraith.`. pass `{}` when no options are needed. unknown fields are rejected. session and command IDs use the native 24-character lowercase hexadecimal format. omission of a session ID selects the current conversation; command IDs are required for direct command reads.
 
@@ -118,7 +119,19 @@ a callback that outlives the call, such as one fired by a timer after the tool h
 
 `environment.list` returns `{ items, directory, session, scope }`. items contain variable names and comments with configured values redacted. values and process environment assignments are omitted. `scope` describes the configured retention policy.
 
-`terminals.list` returns `{ items }`. each item contains `id`, `index`, `generation`, `visible`, `running`, `width`, `height` and `error`. restarting a terminal changes its identity. this method does not expose a PTY writer or copy terminal contents into a model request.
+### terminals
+
+behind `wraith.capabilities.terminals`, a shell is a buffer. `wraith.terminals.open({ name, command, directory, scrollback })` returns the id of a buffer that shows a shell; every option is optional and the configured shell and directory are the defaults. show it with [`wraith.windows.open`](surfaces.md#windows) like any buffer: the window gives the shell its size, and while the window has the keyboard the mode is `terminal` and every key goes to the program. deleting the buffer ends the shell; closing its window does not. a terminal buffer takes no text or spans, at most eight exist at once, and a shell outlives a reload when a buffer of the same owner and name is opened again.
+
+| call | effect |
+| --- | --- |
+| `terminals.list({}, callback)` | `{ items }`; each item has `id` and `buffer` (the buffer's id), `name`, `owner`, `index`, `generation`, `visible`, `running`, `exited`, `staged`, `width`, `height` and `error` |
+| `terminals.text({ buffer }, callback)` | `{ buffer, lines, truncated, generation }`: what the shell has printed, the newest lines that fit 192 KiB |
+| `terminals.restart(buffer)` | ends the program and starts it again in the same buffer; `generation` grows and a staged command is kept |
+| `terminals.share(buffer)` | shares the text last read with `terminals.text`, or the screen, with the assistant as evidence |
+| `terminals.send(buffer, text)` | types up to 64 KiB into the program; refused while a command is staged or being placed |
+
+a mapping in mode `terminal`, global or [local to the buffer](surfaces.md#local-mappings), runs when its keys complete, but never holds a key back: each key reaches the program as it is typed. `terminals_changed` carries the same items as `terminals.list`. wraith emits `terminal_wanted` with `{ buffer, reason }` when it has a command to stage and no shell is on screen; an extension answers by showing one. the shell's output is never copied into a model request unless it is shared.
 
 ## lifecycle events
 

@@ -56,17 +56,17 @@ type a revision here or leave it empty to prepare the next prompt.
 
 these views come from the local sample job. `/jobs` opens status; enter opens output. the reader supports navigation, search, selection, copying, refresh and cancellation.
 
-## terminal panes
+## shells
 
 ![side shell with a separate prompt and conversation](assets/screenshots/workspace.png)
 
-`alt+s` opens the side shell. it stops above the app footer.
+`alt+s` opens the side shell beside the conversation, above the prompt. the capture predates the move of the shells into the `rift` package, where the side shell was drawn the full height of the screen.
 
-| scratch shell | terminal copy mode |
+| scratch shell | shell normal mode |
 | --- | --- |
 | [![centered scratch shell](assets/screenshots/scratch-shell.png)](assets/screenshots/scratch-shell.png) | [![terminal snapshot with copy and search controls](assets/screenshots/terminal-copy.png)](assets/screenshots/terminal-copy.png) |
 
-`alt+e` opens the centered shell. three escapes switch its scrollback to a stable vim reader.
+`alt+e` opens the centered shell. escape twice switches it to a vim reader over what it printed.
 
 ## variables, pins and context
 

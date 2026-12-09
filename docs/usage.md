@@ -54,9 +54,9 @@ it is drawn by the `statusline` package, which ships with wraith and loads throu
 | thinking, activity row | `za` or click its header |
 | blocks | `<leader>b`, `/blocks`, or enter on a command under the cursor |
 | leader menu | space; configurable nested sequences with hints |
-| shell panes | `alt+e` centered scratch shell; `alt+s` right shell; `ctrl+\` returns focus |
-| terminal normal mode | escape twice; vim motions, visual selection and search; `i` returns live input |
-| output sharing | `ctrl+g` in tracked output or terminal copy mode; hidden when auto sharing is enabled |
+| shells | `alt+e` scratch shell in the middle; `alt+s` shell beside the conversation; `ctrl+\` returns focus; from the `rift` package |
+| shell normal mode | escape twice; vim motions, visual selection and search; `i` returns to the shell |
+| output sharing | `ctrl+g` in tracked output or a shell's normal mode; hidden in tracked output when auto sharing is enabled |
 | quit | `q` in normal mode, or `ctrl+q` globally |
 
 visual selection in prose copies the selected text. touching a command block selects and copies the entire command, without its frame or markdown fence. yanks populate the prompt register and call the configured clipboard helper. the default is `wl-copy`; use `xclip -selection clipboard` on X11 or an empty array for internal-register-only copies.
@@ -86,7 +86,8 @@ this is a modal editor, not a complete embedded neovim instance. macros, plugins
 | `/resume [id]` | resume from the current directory |
 | `/archives`, `/restore filename` | recover an archived source into a new chat |
 | `/export [path]`, `/retry` | export markdown or retry interrupted generation |
-| `/terminal-restart 1\|2`, `/quit`, `/q` | restart a shell or exit |
+| `/terminal scratch\|side`, `/terminal-restart scratch\|side` | show or hide a shell, or restart it; from the `rift` package |
+| `/quit`, `/q` | exit |
 
 ## sessions and launch arguments
 

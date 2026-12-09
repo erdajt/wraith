@@ -52,7 +52,7 @@
 
 **the wrong scope is visible.** active precedence is global, then directory, then conversation. `/env conversation`, `/env directory` and `/env global` inspect each scope. changing `environment.scope` affects new assignments; it does not move existing entries.
 
-**a shell has an old value.** existing scratch shells retain their starting environment. restart the pane after changing bindings. approvals freeze their bindings at review time, so later edits cannot silently change an already approved command.
+**a shell has an old value.** existing scratch shells retain their starting environment. restart the shell after changing bindings. approvals freeze their bindings at review time, so later edits cannot silently change an already approved command.
 
 **a marker keeps retrying.** inspect its name in `/env`. names are case-sensitive and follow `[A-Z_][A-Z0-9_]*`. the model gets a correction and up to three retries. exhausted responses remain visible without automatic execution. non-shell source and unsupported shell syntax may require editor review.
 
@@ -64,11 +64,11 @@
 
 **another writer owns the data directory.** close the other instance or use separate `--data-dir`, `--config-dir` and `--cache-dir` paths. do not remove a live writer's lock.
 
-**the interface is cramped.** the minimum is 50 columns by 18 rows. use a larger terminal for long commands, tables and two panes. the side pane stops above the footer. reduce `terminal.split_width` if the conversation needs more width.
+**the interface is cramped.** the minimum is 50 columns by 18 rows. use a larger terminal for long commands, tables and a shell beside the conversation. reduce `terminal.split_width` if the conversation needs more width.
 
 **transparency or fonts look different.** wraith controls cell colors and can inherit the host background. actual opacity, blur and fonts belong to the terminal/compositor. an inherited background does not make an opaque host transparent. screenshots use the documented terminal setup, not a claim that every host looks identical.
 
-**a scratch shell keeps restarting.** `exit` starts a replacement. repeated immediate failures stop after the restart limit. fix `shell` or `terminal.directory`, then use `/terminal-restart 1` or `/terminal-restart 2`.
+**a scratch shell keeps restarting.** `exit` starts a replacement. repeated immediate failures stop after the restart limit. fix `shell` or `terminal.directory`, then use `/terminal-restart scratch` or `/terminal-restart side`.
 
 ## useful checks
 

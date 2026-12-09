@@ -19,7 +19,7 @@ resuming a session restores its provider and model unless the corresponding CLI 
 
 ## packages wraith ships
 
-wraith stays a small core. its own extensions are ordinary packages in their own repositories, pinned by each release and loaded through [Shroud](lua/packages.md) like anything you install. the release ships three: `erdajt/agents.wraith`, described under [agents](execution.md#agents), `erdajt/tasks.wraith`, which draws [what is running](execution.md#what-is-running) above the prompt, opens the page of jobs and gives the assistant the tools that [read and stop a job](execution.md#reading-and-stopping-a-job), and `erdajt/statusline.wraith`, the [status line](usage.md#the-status-line) on the last row of the screen.
+wraith stays a small core. its own extensions are ordinary packages in their own repositories, pinned by each release and loaded through [Shroud](lua/packages.md) like anything you install. the release ships four: `erdajt/agents.wraith`, described under [agents](execution.md#agents), `erdajt/rift.wraith`, the [shells](terminals.md) and their normal mode, `erdajt/tasks.wraith`, which draws [what is running](execution.md#what-is-running) above the prompt, opens the page of jobs and gives the assistant the tools that [read and stop a job](execution.md#reading-and-stopping-a-job), and `erdajt/statusline.wraith`, the [status line](usage.md#the-status-line) on the last row of the screen.
 
 Shroud declares each shipped package ahead of your own declarations. when `init.lua` does not load the manager, wraith sets it up with the shipped packages alone, so they work with no configuration. configure or disable one by its repository:
 
@@ -175,7 +175,7 @@ replay context is trusted mutable Lua data, not an authorization token. input ch
 
 replay resolves an exact mapping without waiting for longer prefixes. mapped actions retain their ordinary guards; native mappings use the bounded editor input path. emergency quit and cancel retain precedence over overrides. without an exact mapping, only supported native editing input may run. unmatched chords never write raw keys into a shell or command line; the existing cancel action can still interrupt a shell. existing Vim counts remain in the input state; do not prepend them to the sequence. callback replay chains stop at eight levels and share the ordinary 64-effect batch limit. replay is unavailable during setup, teardown, module metadata resolution and pure hooks. it is separate from `input.feed`, which bypasses mappings.
 
-`wraith.action(name, argument)` queues a named operation from a callback. arguments are optional strings. host actions include `prompt.send`, `editor.open`, `focus.next`, `terminal.overlay`, `terminal.side`, `operation.cancel`, `app.quit`, `noop`, all `command.NAME` actions, and the `window.*` actions listed in [keybindings](keybindings.md). native `input.feed` edits the focused buffer; action calls never synthesize live shell input.
+`wraith.action(name, argument)` queues a named operation from a callback. arguments are optional strings. host actions include `prompt.send`, `editor.open`, `focus.next`, `operation.cancel`, `app.quit`, `noop`, all `command.NAME` actions, and the `window.*` actions listed in [keybindings](keybindings.md). native `input.feed` edits the focused buffer; action calls never synthesize live shell input.
 
 bindings resolve once. an exception consumes the mapping and reports the error. ambiguous sequences use `key_timeout`; escape cancels the prefix. failed prefixes replay once into the same input owner. direct `ctrl+c` and `ctrl+q` remain available.
 
@@ -222,7 +222,8 @@ end
 | `window_changed` | view focus or visible window geometry changes |
 | `buffer_changed` | canonical surface text changes |
 | `jobs_changed` | bounded native job metadata changes |
-| `terminals_changed` | scratch terminal lifecycle or dimensions change |
+| `terminals_changed` | a shell starts, ends, is shown, hidden, resized or has a command staged |
+| `terminal_wanted` | wraith has a command to stage and no shell is on screen; `ctx.data.buffer` names the shell it was staged in, or is empty |
 | `environment_changed` | variable names, redacted comments or scope change |
 | `response_finished` | an active model response stops; compaction is excluded |
 | `status_changed` | what [`ctx.status`](lua/workspace.md#the-status) says has changed: mode, focus, provider, model, agents, running commands, or the count of tokens by a step of 256 |
@@ -375,11 +376,10 @@ for _, mode in ipairs({ "prompt.normal", "prompt.visual", "chat.normal", "chat.v
 end
 wraith.keymap.set("prompt.operator", "H", { keys = "^" })
 wraith.keymap.set("output.normal", "J", { keys = "5j" })
-wraith.keymap.set("terminal.copy.normal", "J", { keys = "5j" })
 ```
 
 native sequences bypass mappings and workspace actions. `2H` keeps its count; pending `d`, `c` and `y` use operator mappings. `f`, `t`, `r` and text-object selectors use argument mappings, so a normal-mode mapping cannot replace a literal target. each sequence allows 16 keys and 256 bytes; callback batches allow 128 native keys. unsupported native controls reject the entire sequence before editing. callbacks can use `wraith.input.feed("0dw")` or change modes with `wraith.input.set_mode("visual")`.
 
-prompt editing supports insert, normal, visual, visual-line and search. conversations, command output and terminal copy buffers remain read-only. native input cannot open a command editor, approve a command, send the prompt, close the app or write into a live shell. invoke the corresponding named action for workspace operations. raw shells, approval dialogs, ordinary pickers and the Ex command line reject native editor input.
+prompt editing supports insert, normal, visual, visual-line and search. conversations, command output and a shell's normal mode remain read-only. native input cannot open a command editor, approve a command, send the prompt, close the app or write into a live shell. invoke the corresponding named action for workspace operations. raw shells, approval dialogs, ordinary pickers and the Ex command line reject native editor input.
 
 `input.get().mode` includes the surface, such as `prompt.operator` or `output.visual`. `cursor`, `selection_start` and `selection_end` are zero-based rune offsets; selection end is exclusive and inactive bounds are `-1`. chat uses zero-based `row` and display-cell `column`, plus `anchor_row` and `anchor_column`. `count`, `pending`, `search` and chat `operator_count` describe queued intent. `available` identifies a surface that accepts native input. snapshots describe callback-start state, not earlier queued effects. changed readers, text, cursors, search or pending operators invalidate delayed callbacks.

@@ -26,7 +26,7 @@ themes:
 
 keybinding hints use red for quit and close, blue for refresh, and yellow for cancel, reject and reset. other bindings use `accent`. optional `hint_quit`, `hint_refresh` and `hint_cancel` colors override these defaults in a custom palette. existing palettes without these fields keep the default hint colors. the action determines its color, including when its key is rebound.
 
-`appearance.background: inherit` uses the host terminal background for the app. `terminal.background: inherit` does the same for shell panes and clears the covered app cells. actual wallpaper visibility depends on the host's transparency. font, alpha percentage and blur must be configured in the terminal or compositor.
+`appearance.background: inherit` uses the host terminal background for the app. `terminal.background: inherit` does the same for shells and clears the covered app cells. actual wallpaper visibility depends on the host's transparency. font, alpha percentage and blur must be configured in the terminal or compositor.
 
 upstream palette references: [rose pine](https://rosepinetheme.com/palette/), [dracula](https://github.com/dracula/dracula-theme), [everforest](https://github.com/sainnhe/everforest/blob/master/palette.md), [nord](https://github.com/nordtheme/nord), and [catppuccin](https://github.com/catppuccin/palette).
 

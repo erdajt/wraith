@@ -104,11 +104,11 @@ streaming leaves frozen views in place. wrapping and thinking expansion retain s
 | page of jobs | `alt+j` toggle; `enter` output, `f` follow, `e` editor, `x` stop, `b` background, `r` refresh, `q` close |
 | scratch shell | `alt+e` toggle |
 | side shell | `alt+s` toggle |
-| live terminal | `ctrl+\` return focus to the prompt |
-| terminal scrollback | `shift+pageup`, `shift+pagedown` |
-| terminal copy mode | three escapes within a second; `i`, `q` or escape returns to live input |
+| live shell | `ctrl+\` return focus to the prompt |
+| shell scrollback | `shift+pageup`, `shift+pagedown` |
+| shell normal mode | escape twice within the key timeout; `i`, `a`, `q` or escape returns to the shell |
 
-live terminal keys go to the shell except reserved app bindings. in copy mode, text is a stable snapshot; `r` refreshes it. see [terminals](terminals.md) for staging and lifecycle details.
+the shell keys come from the `rift` package, which ships with wraith; its options rename or remove them. live keys go to the shell except the quit key and rift's own. a mapping in mode `terminal` is tried first and never delays a key: every key reaches the program at once, and a sequence that completes then runs its mapping. in normal mode the text is a snapshot; `r` reads it again. see [shells](terminals.md) for staging and lifecycle details.
 
 ## leader sequences
 
@@ -171,7 +171,7 @@ keymaps:
   - {mode: chat.normal, keys: '<Space>sa', action: command.settings.appearance}
 ```
 
-editor modes use a surface and state, such as `prompt.insert`, `chat.normal` or `output.visual`; the full list is below. `command`, `search`, `picker`, `output`, `terminal` and `terminal.copy` are also accepted. `*` explicitly applies everywhere. counts retain the current normal or visual mode, so `2H` can apply a mapped motion twice. pending operators and literal targets use their own modes. raw shells and insert mode have no window-chord delay unless you map keys there.
+editor modes use a surface and state, such as `prompt.insert`, `chat.normal` or `output.visual`; the full list is below. `command`, `search`, `picker`, `output` and `terminal` are also accepted; `terminal.copy` still loads and no longer fires, since a shell's normal mode is a `buffer`. `*` explicitly applies everywhere. counts retain the current normal or visual mode, so `2H` can apply a mapped motion twice. pending operators and literal targets use their own modes. raw shells and insert mode have no window-chord delay unless you map keys there.
 
 `<C-w>v` means control-w followed by v. `<A-e>`, `<S-Tab>`, `<Space>`, `<CR>`, `<Esc>`, arrows and function keys are supported. literal characters retain case; `<lt>` means a literal less-than sign. a sequence can contain up to 16 keys. terminals may send control-h for Backspace, control-i for Tab and control-m for Enter, so some combinations cannot be distinguished.
 
@@ -187,4 +187,4 @@ conflicting legacy `keys` entries are rejected after normalizing key names. expl
 
 Lua mappings can use `{keys = "<Esc>"}` or another native sequence instead of an action. YAML uses `input: "<Esc>"` with no `action` field. these mappings preserve counts and bypass recursive mapping lookup. full examples and input APIs are in [plugins](plugins.md#native-vim-mappings).
 
-`prompt`, `chat`, `output`, `terminal.copy` and plugin `buffer` surfaces support `.normal`, `.visual`, `.operator`, `.argument` and `.search`. prompt and editable plugin buffers also support `.insert`. [buffer-local mappings](lua/surfaces.md#local-mappings) take precedence over global buffer modes and follow their package owner's lifetime. pending counts remain in normal or visual mode. literal find/replace targets and text-object selectors use argument mode. legacy `output`, `terminal.copy` and `search` mappings remain fallbacks; exact surface modes take precedence. raw shell input uses `terminal` and never accepts native editor sequences.
+`prompt`, `chat`, `output` and plugin `buffer` surfaces support `.normal`, `.visual`, `.operator`, `.argument` and `.search`. prompt and editable plugin buffers also support `.insert`. [buffer-local mappings](lua/surfaces.md#local-mappings) take precedence over global buffer modes and follow their package owner's lifetime. pending counts remain in normal or visual mode. literal find/replace targets and text-object selectors use argument mode. legacy `output`, `terminal.copy` and `search` mappings remain fallbacks; exact surface modes take precedence. raw shell input uses `terminal` and never accepts native editor sequences.

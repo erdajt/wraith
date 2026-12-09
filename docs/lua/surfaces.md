@@ -104,7 +104,8 @@ window options:
 | `kind` | `split` or `float`; default `split` |
 | `position` | `right`, `left`, `above`, `below` for a split, default `right`; `center` for a float, which the host keeps in the middle of the conversation body at any terminal size, ignoring `row` and `column` |
 | `relative_to` | another live tiled owned window; omitted means current tiled view |
-| `width`, `height` | cell dimensions; zero gives automatic split sizing; floats require positive values |
+| `width`, `height` | cell dimensions; zero gives automatic split sizing; a float needs each, or its ratio |
+| `width_ratio`, `height_ratio` | behind `wraith.capabilities.window_ratios`, a share of the conversation body between 0 and 1: a float keeps that share at any terminal size, a split takes it when it is placed and keeps what the user resizes it to |
 | `row`, `column` | nonnegative floating offsets within the conversation body |
 | `title` | frame label; otherwise use the buffer name |
 | `focus` | request focus for this operation |
@@ -141,7 +142,7 @@ wraith.regions.set(header, { lines = { "review workspace · ready" } })
 | `prompt` | four presentation lines inside the native prompt frame; input stays native |
 | `activity` | up to six lines between the conversation and the prompt; the conversation gives up as many rows as the region has lines, and gets them back when the lines go |
 
-frames use `lines` and the same typed `spans` as buffers. the newest live region wins a replacement slot; removing it reveals the previous owner. body overlays compose in creation order. sidebar width reduces conversation space without shrinking the prompt or native side shell. frames clip to available space and remain below dialogs and terminal overlays.
+frames use `lines` and the same typed `spans` as buffers. the newest live region wins a replacement slot; removing it reveals the previous owner. body overlays compose in creation order. sidebar width reduces conversation space without shrinking the prompt. frames clip to available space and remain below dialogs and floating windows.
 
 ## pictures in text
 
