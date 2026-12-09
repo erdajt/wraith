@@ -15,12 +15,25 @@ import (
 // Anthropic streams a messages response and accumulates content, thinking and usage.
 func (a *API) Anthropic(ctx context.Context, req ollama.Request, emit func(ollama.Response)) (ollama.Response, error) {
 	var system []string
-	var messages []map[string]string
+	var messages []map[string]any
 	for _, m := range req.Messages {
-		if m.Role == "system" {
+		switch {
+		case m.Role == "system":
 			system = append(system, m.Content)
-		} else {
-			messages = append(messages, map[string]string{"role": m.Role, "content": m.Content})
+		case m.Call == nil:
+			messages = append(messages, map[string]any{"role": m.Role, "content": m.Content})
+		case m.Role == "tool":
+			messages = append(messages, map[string]any{"role": "user", "content": []map[string]any{{"type": "tool_result", "tool_use_id": m.Call.ID, "content": m.Content}}})
+		default:
+			var blocks []map[string]any
+			if strings.TrimSpace(m.Content) != "" {
+				blocks = append(blocks, map[string]any{"type": "text", "text": m.Content})
+			}
+			input := m.Call.Arguments
+			if !json.Valid(input) || len(input) == 0 || input[0] != '{' {
+				input = json.RawMessage("{}")
+			}
+			messages = append(messages, map[string]any{"role": "assistant", "content": append(blocks, map[string]any{"type": "tool_use", "id": m.Call.ID, "name": m.Call.Name, "input": input})})
 		}
 	}
 

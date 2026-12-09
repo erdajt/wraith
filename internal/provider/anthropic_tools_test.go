@@ -12,6 +12,8 @@ import (
 	"github.com/erdajt/wraith/internal/session"
 )
 
+// TestAnthropicNativeCallUsesCanonicalContinuationWithoutThinkingEnvelope leaves a call wraith never answered as text,
+// sends an answered one back as the tool use and tool result it was, and never sends earlier thinking back.
 func TestAnthropicNativeCallUsesCanonicalContinuationWithoutThinkingEnvelope(t *testing.T) {
 	t.Parallel()
 	c := config.Default()
@@ -62,6 +64,38 @@ func TestAnthropicNativeCallUsesCanonicalContinuationWithoutThinkingEnvelope(t *
 	request.Messages = []session.Message{result.Message, {Role: "user", Content: "command completed"}}
 	if _, err := client.ChatWithRepair(t.Context(), request, nil); err != nil || calls != 2 {
 		t.Fatalf("canonical continuation failed: %v", err)
+	}
+
+	client.HTTP.Transport = transport(func(r *http.Request) (*http.Response, error) {
+		var body struct {
+			Messages []struct {
+				Role    string
+				Content json.RawMessage
+			}
+		}
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Fatal(err)
+		}
+		var called, answered []struct {
+			Type, ID, Name, Content string
+			Input                   json.RawMessage
+			Answers                 string `json:"tool_use_id"`
+		}
+		if len(body.Messages) != 3 || json.Unmarshal(body.Messages[1].Content, &called) != nil || json.Unmarshal(body.Messages[2].Content, &answered) != nil {
+			t.Fatalf("an answered call is not sent as blocks: %+v", body.Messages)
+		}
+		if call := called[len(called)-1]; body.Messages[1].Role != "assistant" || call.Type != "tool_use" || call.Name != "request_command" || string(call.Input) != `{"command":"printf ready","reason":"check"}` ||
+			body.Messages[2].Role != "user" || len(answered) != 1 || answered[0].Type != "tool_result" || answered[0].Answers != call.ID || answered[0].Content != "ready" {
+			t.Errorf("the call and its answer went back as %s and %s", body.Messages[1].Content, body.Messages[2].Content)
+		}
+		if strings.Contains(string(body.Messages[1].Content), "signed") || strings.Contains(string(body.Messages[1].Content), "private thinking") {
+			t.Error("thinking of an earlier turn was sent back")
+		}
+		return response("data: " + `{"type":"content_block_delta","delta":{"type":"text_delta","text":"finished"}}` + "\n\ndata: " + `{"type":"message_stop"}` + "\n\n"), nil
+	})
+	request.Messages = []session.Message{{Role: "user", Content: "print it"}, result.Message, {Role: "user", Automated: true, Content: "ready"}}
+	if _, err := client.ChatWithRepair(t.Context(), request, nil); err != nil {
+		t.Fatalf("an answered call was not continued: %v", err)
 	}
 }
 
