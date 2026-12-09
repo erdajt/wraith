@@ -255,3 +255,22 @@ done
 		t.Fatalf("a feature codex does not name was turned off, or its connectors were left on: %q", listed)
 	}
 }
+
+// TestCodexStartsEachMessageOfATurnOnItsOwnParagraph keeps a request block that codex writes as a second message
+// from running into the remark before it, where it would not be read as a request.
+func TestCodexStartsEachMessageOfATurnOnItsOwnParagraph(t *testing.T) {
+	command, _ := appServer(t, `{"method":"item/started","params":{"item":{"type":"agentMessage","id":"m1"}}}
+{"method":"item/agentMessage/delta","params":{"itemId":"m1","delta":"i'll check the file."}}
+{"method":"item/completed","params":{"item":{"type":"agentMessage","id":"m1","text":"i'll check the file."}}}
+{"method":"item/started","params":{"item":{"type":"agentMessage","id":"m2"}}}
+{"method":"item/completed","params":{"item":{"type":"agentMessage","id":"m2","text":"`+"```"+`wraith-run\n{}\n`+"```"+`"}}}
+{"method":"turn/completed","params":{"turn":{"status":"completed","error":null}}}`)
+	var streamed strings.Builder
+	result, err := Codex(t.Context(), config.Provider{Kind: "codex-cli", Command: command}, ollama.Request{Messages: []session.Message{{Role: "user", Content: "check"}}}, func(chunk ollama.Response) {
+		streamed.WriteString(chunk.Message.Content)
+	})
+	want := "i'll check the file.\n\n```wraith-run\n{}\n```"
+	if err != nil || result.Message.Content != want || streamed.String() != want {
+		t.Fatalf("the two messages were not kept apart: %q %q %v", result.Message.Content, streamed.String(), err)
+	}
+}

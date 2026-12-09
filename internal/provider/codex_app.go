@@ -34,7 +34,8 @@ var codexItems = []string{"userMessage", "agentMessage", "reasoning", "plan", "c
 
 // Codex runs one turn through the installed codex's app server. the instructions are wraith's own and replace
 // codex's, the conversation is given as the messages it is made of, and the reply and the reasoning arrive
-// piece by piece as the model writes them.
+// piece by piece as the model writes them. a turn may hold several messages; each starts a paragraph of
+// the reply, so a request block that follows a remark begins on a line of its own.
 func Codex(ctx context.Context, cfg config.Provider, req ollama.Request, emit func(ollama.Response)) (ollama.Response, error) {
 	result := ollama.Response{Message: session.Message{Role: "assistant"}}
 	if len(cfg.Command) == 0 {
@@ -427,6 +428,9 @@ func (t *codexTurn) take(message codexMessage) error {
 			return &codexOwnTool{strings.TrimSpace(event.Item.Type + " " + event.Item.Tool)}
 		}
 		chunk.Thinks = event.Item.Type == "reasoning"
+		if event.Item.Type == "agentMessage" && t.result.Message.Content != "" && !strings.HasSuffix(t.result.Message.Content, "\n\n") {
+			chunk.Message.Content = "\n\n"
+		}
 	case "item/agentMessage/delta":
 		t.streamed[event.ItemID] = true
 		chunk.Message.Content = event.Delta
