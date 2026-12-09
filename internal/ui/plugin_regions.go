@@ -45,6 +45,10 @@ func (a *App) drawSurfaceRegions(rows []string, p palette) {
 		rows[0] = regionLines(region, a.width, 1, p)[0]
 	}
 	if region, ok := a.surfaceRegion("footer"); ok && !a.commandMode && !a.searchMode {
+		if p.Tips {
+			// a user who wants the row of keys keeps it: it moves down a row to make room.
+			rows[a.height-1] = rows[a.height-2]
+		}
 		rows[a.height-2] = regionLines(region, a.width, 1, p)[0]
 	}
 	if region, ok := a.surfaceRegion("sidebar"); ok {

@@ -28,6 +28,16 @@ press tab to focus the conversation. its themed cursor supports motions, visual 
 
 `ctrl+e` on a user message asks to fork before editing. accepting retains the earlier turns in a new session and puts that message back in the draft. newer messages disappear from the fork; the original conversation remains saved. editing an assistant response archives its original text first.
 
+## the status line
+
+the row under the prompt says what the workspace is doing, in the manner of lualine: the mode, your conversation or the agent you went into, agents at work and those that ask you, what the reply is doing, commands that still run, the execution mode, the thinking level, the provider with its logo, the model, and how much of the context is taken and left.
+
+```
+ INSERT  ⌂ main │ agents 1/2  thinking            auto │ think high  ✻ claude │ fable-5  2.7k/200k · 99% left
+```
+
+it is drawn by the `statusline` package, which ships with wraith and loads through Shroud. its sections, components, separators, colours and position are options, a component can be a function of your own, and `enabled = false` leaves the line out; its readme has all of it. the provider's logo is a picture in kitty and ghostty and a glyph in any other terminal; `logos = "glyph"` keeps it a glyph everywhere. with `tips` on, the row of keys moves down a row to make room.
+
 ## keys
 
 | area | defaults |

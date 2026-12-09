@@ -2,6 +2,7 @@ package ui
 
 import (
 	"context"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -59,7 +60,7 @@ func TestShroudManagesPackagesInOneCenteredWindow(t *testing.T) {
 	if a.popup != nil || a.pluginDialog != nil || len(a.surfaceWindows) != 0 || !strings.Contains(screen, "S sync") {
 		t.Fatalf("managing a package opened something besides its window:\n%s", screen)
 	}
-	if !strings.Contains(screen, "● agents.wraith  loaded · shipped") || !strings.Contains(screen, "● tasks.wraith   loaded · shipped") || !strings.Contains(screen, "shipped with wraith") {
+	if !regexp.MustCompile(`● agents\.wraith +loaded · shipped`).MatchString(screen) || !regexp.MustCompile(`● statusline\.wraith +loaded · shipped`).MatchString(screen) || !regexp.MustCompile(`● tasks\.wraith +loaded · shipped`).MatchString(screen) || !strings.Contains(screen, "shipped with wraith") {
 		t.Fatalf("the shipped package does not read as shipped:\n%s", screen)
 	}
 }

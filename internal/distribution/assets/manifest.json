@@ -28,6 +28,19 @@
       "license": "LICENSE"
     },
     {
+      "name": "statusline",
+      "source": "https://github.com/erdajt/statusline.wraith.git",
+      "commit": "1efff85165cc576df9f8610d98d9a723eb3d8d95",
+      "object_format": "sha1",
+      "artifact": "seeds/statusline-9ae4cd51178522e919b2c214dcea23351d39d7fc8f5212e77fd0acf478387a14.bundle",
+      "sha256": "9ae4cd51178522e919b2c214dcea23351d39d7fc8f5212e77fd0acf478387a14",
+      "size": 32942,
+      "module": "wraith.statusline",
+      "api_min": 2,
+      "api_max": 2,
+      "license": "LICENSE"
+    },
+    {
       "name": "tasks",
       "source": "https://github.com/erdajt/tasks.wraith.git",
       "commit": "eab0e39f5e85bd1b405b50b90f371b4f61023558",

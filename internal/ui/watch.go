@@ -309,7 +309,7 @@ func (a *App) statusSnapshot() map[string]any {
 // reply being written does not announce every word.
 func (a *App) statusMark() string {
 	status := a.statusSnapshot()
-	status["tokens"] = a.chatUsed() / 256
+	status["tokens"] = status["tokens"].(int) / 256
 	encoded, _ := json.Marshal(status)
 	return string(encoded)
 }
