@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/charmbracelet/x/ansi"
@@ -22,12 +23,12 @@ func (a *App) menuFrame() []string {
 	}
 
 	if m.Reader != nil {
-		content := []string{bold(p.Accent, clean(m.Title)), ink(p.Muted, m.Reader.Buffer.Status()+" · ") + keyHints("/ search · v select · y yank · r refresh · q close", p)}
+		content := []string{bold(p.Accent, clean(m.Title)), ink(p.Muted, m.Reader.Buffer.Status()) + tip(ink(p.Muted, " · "), "/ search · v select · y yank · f follow · e editor · r refresh · q close", p)}
 		if !m.Record.ShareOutput || m.Record.OutputHidden {
-			content[0] += ink(p.Muted, " · ") + keyHints(a.Config.Keys["output_share"]+" share to agent", p)
+			content[0] += tip(ink(p.Muted, " · "), a.Config.Keys["output_share"]+" share to agent", p)
 		}
 		if m.Record.Finished.IsZero() {
-			content[0] += ink(p.Muted, " · ") + keyHints(a.Config.Keys["job_cancel"]+" cancel", p)
+			content[0] += tip(ink(p.Muted, " · "), a.Config.Keys["job_cancel"]+" cancel", p)
 		}
 		content = append(content, m.Reader.lines(w-2, height-3, p)...)
 		return frame(content, w, p, false, "", "")
@@ -49,7 +50,11 @@ func (a *App) menuFrame() []string {
 		content[1] = keyHints("j/k move · / search · "+a.Config.Keys["setting_help"]+" explain · enter select", p)
 	}
 	if m.Searching || m.Query != "" {
-		content[1] = ink(p.Second, "/"+clean(m.Query)+"▏ · ") + keyHints("enter keeps filter · esc resets", p)
+		content[1] = ink(p.Second, "/"+clean(m.Query)+"▏") + tip(ink(p.Second, " · "), "enter keeps filter · esc resets", p)
+	}
+	if content[1] == "" {
+		// with tips off the row that names the keys is not there at all.
+		content = slices.Delete(content, 1, 2)
 	}
 
 	preview := ""
@@ -147,7 +152,7 @@ func (a *App) terminalFrame(index, w, h int) []string {
 		if !a.Config.Execution.AutoShare {
 			hint = a.Config.Keys["output_share"] + " share to agent · " + hint
 		}
-		lines = append(lines, ink(p.Muted, pane.Reader.Buffer.Status()+" · ")+keyHints(hint, p))
+		lines = append(lines, ink(p.Muted, pane.Reader.Buffer.Status())+tip(ink(p.Muted, " · "), hint, p))
 	}
 
 	if pane.Pending != "" {
@@ -167,9 +172,9 @@ func (a *App) terminalFrame(index, w, h int) []string {
 		bgArg = ";" + bg
 	}
 	box := frame(lines, w, p, cfg.Background == "inherit", fgArg, bgArg)
-	label := ink(p.Accent, " scratch shell · ") + keyHints(a.Config.Keys["terminal_overlay"]+" toggle", p) + " "
+	label := ink(p.Accent, " scratch shell") + tip(ink(p.Accent, " · "), a.Config.Keys["terminal_overlay"]+" toggle", p) + " "
 	if index == 1 {
-		label = ink(p.Accent, " side shell · ") + keyHints(a.Config.Keys["terminal_split"]+" toggle", p) + " "
+		label = ink(p.Accent, " side shell") + tip(ink(p.Accent, " · "), a.Config.Keys["terminal_split"]+" toggle", p) + " "
 	}
 	label = ansi.Truncate(label, w-3, "…")
 	box[0] = reset + ink(p.Border, "╭─") + ink(p.Accent, label) + ink(p.Border, strings.Repeat("─", max(0, w-ansi.StringWidth(label)-3))+"╮") + reset

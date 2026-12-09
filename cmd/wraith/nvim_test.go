@@ -36,6 +36,7 @@ printf 'shell-ready-%s\n' "$count"
 exec /bin/sh -i
 `, "wraith-test-shell", filepath.Join(root, "shell-starts")}
 
+	c.Tips = true
 	if err := config.Save(root+"/config/config.yaml", c); err != nil {
 		t.Fatal(err)
 	}

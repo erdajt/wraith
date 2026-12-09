@@ -73,6 +73,8 @@ type Config struct {
 	Compact     Compact             `json:"compact" yaml:"compact"`
 	Keys        map[string]string   `json:"keys" yaml:"keys"`
 	Animations  bool                `json:"animations" yaml:"animations"`
+	// Tips draws the key tips: the row of keys under the prompt and the keys named beside a title or a status.
+	Tips bool `json:"tips" yaml:"tips"`
 }
 
 type Compact struct {

@@ -12,7 +12,7 @@ import (
 func (a *App) View() string {
 	p := a.Config.Palette()
 	if a.width < 50 || a.height < 18 {
-		return "wraith needs a terminal at least 50 columns × 18 rows.\nresize the terminal · " + keyHints(a.Config.Keys["quit"]+" quit", p)
+		return "wraith needs a terminal at least 50 columns × 18 rows.\nresize the terminal" + tip(" · ", a.Config.Keys["quit"]+" quit", p)
 	}
 
 	w := a.width
@@ -75,9 +75,9 @@ func (a *App) View() string {
 	}
 	label := " prompt "
 	if a.home != nil {
-		label = " to " + ansi.Truncate(clean(a.named(a.shown)), 40, "…") + " · " + keyHints(a.Config.Keys["agent_previous"]+" "+a.Config.Keys["agent_next"]+" switch", p) + " "
+		label = " to " + ansi.Truncate(clean(a.named(a.shown)), 40, "…") + tip(" · ", a.Config.Keys["agent_previous"]+" "+a.Config.Keys["agent_next"]+" switch", p) + " "
 	} else if a.focus == "chat" {
-		label = " prompt · " + keyHints(a.Config.Keys["focus"]+" focus", p) + " "
+		label = " prompt" + tip(" · ", a.Config.Keys["focus"]+" focus", p) + " "
 	}
 	rows[inputY] = base(p, ink(p.Border, "╭─"+label+strings.Repeat("─", max(0, mainW-ansi.StringWidth(label)-3))+"╮"), mainW) + base(p, "", w-mainW)
 	lines := a.promptLines(mainW - 4)
@@ -96,7 +96,7 @@ func (a *App) View() string {
 	status := a.noticeText(a.notice, p)
 	if waiting := a.waiting(); waiting != "" {
 		// shown until the request is answered, so it cannot be overwritten like an ordinary notice.
-		status = waiting + " waiting · " + keyHints("/pending opens it now", p)
+		status = waiting + " waiting" + tip(" · ", "/pending opens it now", p)
 		if a.notice != "" {
 			status += " · " + a.noticeText(a.notice, p)
 		}
@@ -107,7 +107,7 @@ func (a *App) View() string {
 	}
 	if a.busy {
 		frames := []string{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"}
-		status = frames[a.frame%len(frames)] + " " + a.phase + " · " + keyHints(a.Config.Keys["cancel"]+" cancels", p)
+		status = frames[a.frame%len(frames)] + " " + a.phase + tip(" · ", a.Config.Keys["cancel"]+" cancels", p)
 		if len(a.queued) > 0 {
 			status += fmt.Sprintf(" · %d queued", len(a.queued))
 		}

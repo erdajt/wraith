@@ -18,7 +18,7 @@ type deferredChange struct {
 
 // uiSettings are the settings that only change how wraith looks and is driven. every other setting changes what
 // the model is or is sent, and so waits for a reply that is being written.
-var uiSettings = []string{"theme", "themes", "appearance", "animations", "keys", "keymaps", "key_timeout", "leader", "bindings", "clipboard", "editor", "terminal", "shell"}
+var uiSettings = []string{"theme", "themes", "appearance", "animations", "tips", "keys", "keymaps", "key_timeout", "leader", "bindings", "clipboard", "editor", "terminal", "shell"}
 
 // replying reports whether a request to the model is in flight for the conversation: a reply being written,
 // a compaction or the check of a request. a command the turn waits on is not one.

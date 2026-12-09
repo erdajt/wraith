@@ -111,9 +111,11 @@ func (a *App) approvalFrame() []string {
 
 	hint := keyHints("j/k or ↑/↓ · enter selects · esc rejects", p)
 	if m.Searching || m.Query != "" {
-		hint = ink(p.Second, "/"+clean(m.Query)+"▏ · ") + keyHints("enter selects · esc resets", p)
+		hint = ink(p.Second, "/"+clean(m.Query)+"▏") + tip(ink(p.Second, " · "), "enter selects · esc resets", p)
 	}
-	content = append(content, ansi.Truncate(hint, inner, "…"))
+	if hint != "" {
+		content = append(content, ansi.Truncate(hint, inner, "…"))
+	}
 
 	for i := range content {
 		content[i] = " " + fit(content[i], inner) + " "

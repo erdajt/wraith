@@ -133,6 +133,8 @@ type App struct {
 	*conversationView
 	*conversation
 	shown *conversation
+	// statusSeen is the status extensions were last told about.
+	statusSeen string
 	// jobsRead is when an open list of jobs was last read from what runs.
 	jobsRead time.Time
 	// home is the user's own conversation while one of its agents is on screen in its place.
@@ -223,7 +225,7 @@ func New(c config.Config, p config.Paths, s session.Session, demo bool, extensio
 		dir = real
 	}
 
-	a := &App{inputIndex: -1, Directory: dir, Config: c, Paths: p, Store: store.Store{Root: p.Data}, conversation: &conversation{Session: s, Client: provider.New(c), notice: "/help commands · " + c.Keys["send"] + " send · " + c.Keys["editor"] + " editor"}, Instructions: string(instructions), Prompt: vim.New(), width: 100, height: 30, conversationView: &conversationView{chatCursor: -1, follow: true}, focus: "prompt", events: make(chan tea.Msg, 128), done: make(chan struct{}), demo: demo}
+	a := &App{inputIndex: -1, Directory: dir, Config: c, Paths: p, Store: store.Store{Root: p.Data}, conversation: &conversation{Session: s, Client: provider.New(c), notice: opening(c)}, Instructions: string(instructions), Prompt: vim.New(), width: 100, height: 30, conversationView: &conversationView{chatCursor: -1, follow: true}, focus: "prompt", events: make(chan tea.Msg, 128), done: make(chan struct{}), demo: demo}
 
 	a.shown = a.conversation
 	a.resetPrompt(s.Draft)

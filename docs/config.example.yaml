@@ -197,4 +197,5 @@ keys:
     terminal_unfocus: ctrl+\
     thinking_toggle: za
 animations: true
+tips: false
 

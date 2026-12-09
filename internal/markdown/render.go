@@ -99,7 +99,11 @@ func Render(source string, width int, p config.Palette, block int, transforms ..
 			name, _, _ := strings.Cut(language, " ")
 			if block >= 0 && editor.Shell(name) {
 				block++
-				add(paint(p.Border, "╭─ ") + paint(p.Second, fmt.Sprintf("%s · block %d", language, block)) + paint(p.Muted, " · /blocks"))
+				tip := ""
+				if p.Tips {
+					tip = paint(p.Muted, " · /blocks")
+				}
+				add(paint(p.Border, "╭─ ") + paint(p.Second, fmt.Sprintf("%s · block %d", language, block)) + tip)
 			} else {
 				add(paint(p.Border, "╭─ ") + paint(p.Second, language))
 			}

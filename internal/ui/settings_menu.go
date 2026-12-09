@@ -30,7 +30,7 @@ func (a *App) settingsCategory(category string) {
 		"model":       {"provider", "model", "thinking", "context", "predict", "threads", "auto_start", "providers"},
 		"execution":   {"execution.mode", "execution.auto_share", "execution.max_steps", "execution.max_jobs", "execution.max_reads", "execution.command_timeout", "execution.foreground_wait", "execution.output_context", "execution.capture_bytes", "execution.tail_bytes"},
 		"context":     {"context", "compact.mode", "compact.threshold", "compact.keep_turns", "compact.budget"},
-		"appearance":  {"theme", "appearance.background", "appearance.thinking", "appearance.mouse", "animations", "themes"},
+		"appearance":  {"theme", "appearance.background", "appearance.thinking", "appearance.mouse", "animations", "tips", "themes"},
 		"terminals":   {"terminal.overlay_width", "terminal.overlay_height", "terminal.split_width", "terminal.background", "terminal.foreground", "terminal.scrollback", "terminal.directory", "shell"},
 		"keys":        {"leader", "bindings", "keys", "keymaps", "key_timeout", "editor", "clipboard"},
 	}

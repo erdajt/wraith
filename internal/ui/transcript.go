@@ -54,7 +54,7 @@ func (a *App) windowTranscript(view *conversationView, w int, focused bool) []re
 	}
 
 	if a.Session.Summary != "" {
-		add(ink(p.Second, "◌ compacted memory · ")+keyHints("/archives restores originals", p), -1)
+		add(ink(p.Second, "◌ compacted memory")+tip(ink(p.Second, " · "), "/archives restores originals", p), -1)
 		section = "summary"
 		for i, line := range strings.Split(a.expandStyled(ink(p.Muted, clean(a.Session.Summary))), "\n") {
 			sourceLine = i
@@ -181,6 +181,9 @@ func (a *App) windowTranscript(view *conversationView, w int, focused bool) []re
 				said += spent(time.Since(a.thinkingSince).Milliseconds()) + " · "
 			} else if m.Thought > 1 {
 				said = arrow + " thought for " + spent(m.Thought) + " · "
+			}
+			if !p.Tips {
+				said = strings.TrimSuffix(said, " · ")
 			}
 			add(ink(p.Muted, said)+keyHints(a.Config.Keys["thinking_toggle"]+" or click to toggle", p), i)
 			for j := start; j < len(out); j++ {

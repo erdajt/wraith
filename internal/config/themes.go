@@ -14,6 +14,8 @@ type Palette struct {
 	Second      string `json:"second" yaml:"second"`
 	Border      string `json:"border" yaml:"border"`
 	Warn        string `json:"warn" yaml:"warn"`
+	// Tips says whether key tips are drawn; it follows the tips setting and is not part of a theme.
+	Tips bool `json:"-" yaml:"-"`
 }
 
 // BuiltinThemes returns the built-in named color palettes.
@@ -89,6 +91,7 @@ func (c Config) Palette() Palette {
 		p = BuiltinThemes()[c.Theme]
 	}
 
+	p.Tips = c.Tips
 	if p.Variable == "" {
 		p.Variable = "#73f5bd"
 	}
