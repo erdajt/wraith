@@ -27,7 +27,7 @@ func TestCodexModelPickerSwitchesAndPersistsModelCapabilities(t *testing.T) {
 		p := a.Config.Providers["codex"]
 		p.Command = []string{"sh"}
 		a.Config.Providers["codex"] = p
-		a.activateProvider("codex", "default")
+		a.activateProvider("codex", "default", "auto")
 		a.Update(a.modelCommand("model", "")())
 
 		if a.popup == nil || len(a.popup.Items) != 2 || a.popup.Items[0].Value != "alpha" {

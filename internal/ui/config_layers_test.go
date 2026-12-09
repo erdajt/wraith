@@ -21,11 +21,11 @@ wraith.config.setup({providers={proof={kind="plugin",model="first",api_key="priv
 			}
 			switch change {
 			case "model":
-				a.activateProvider("proof", "second")
+				a.activateProvider("proof", "second", "auto")
 			case "context":
 				a.setContext("32768")
 			case "provider":
-				a.activateProvider("proof", "first")
+				a.activateProvider("proof", "first", "auto")
 			}
 			saved, err := config.LoadDirectory(a.Paths.Config)
 			if err != nil {

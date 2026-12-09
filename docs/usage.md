@@ -70,8 +70,8 @@ this is a modal editor, not a complete embedded neovim instance. macros, plugins
 | `/reload` | validate and replace YAML and Lua configuration; keep the previous runtime on failure |
 | `/help`, `/h`, `/?`, `/keymaps` | show commands, active mappings and action names |
 | `/provider [name]` | choose or directly select a backend |
-| `/model [id]` | choose or directly set a model |
-| `/think [value]` | native effort controls |
+| `/model [id]` | choose a model and, sideways on its row, its thinking level; or set a model directly |
+| `/think [value]` | set the thinking level; without a value it opens the models, where the level is chosen |
 | `/settings[.category]`, `/set key value`, `/theme [name]` | configure behavior and appearance |
 | `/context`, `/compact`, `/cancel` | inspect, compact, or cancel model work and stop the agents |
 | `/mode [blocks\|manual\|auto\|dangerous]` | show or choose how the assistant runs things |

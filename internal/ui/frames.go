@@ -102,6 +102,11 @@ func (a *App) menuFrame() []string {
 		if (m.Kind == "leader" || m.Kind == "help") && it.Value != "" {
 			label = bold(hintColor(it.Value, p), clean(it.Label)) + ink(p.Muted, "  ·  "+clean(it.Detail))
 		}
+		if levels := m.Levels[it.Value]; len(levels) > 1 && i == m.Index {
+			label += "  ‹ " + m.level(it.Value) + " ›"
+		} else if level := m.level(it.Value); level != "auto" {
+			label += "  " + level
+		}
 		label = ansi.Truncate(label, w-6, "…")
 		if i == m.Index {
 			content = append(content, bold(p.Accent, "› "+label))

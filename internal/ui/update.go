@@ -219,12 +219,8 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			break
 		}
 
-		items := make([]item, 0, len(m.Models))
-		for _, model := range m.Models {
-			items = append(items, item{model.Name, model.Name, modelSize(model.Size)})
-		}
-		a.popup = &menu{Kind: "models", Title: a.Config.Provider + " models", Items: items}
-		if len(items) == 0 {
+		a.popup = a.modelMenu("models", a.Config.Provider, m.Models)
+		if len(m.Models) == 0 {
 			a.notice = "no models found; configure a model catalog or choose a model id"
 		}
 	}

@@ -50,7 +50,7 @@ func TestModelCatalogIgnoresStaleAndDismissedRequests(t *testing.T) {
 	a.modelCommand("model", "")
 	old := modelsMsg{Serial: a.catalogSerial, Models: []ollama.Model{{Name: "old-model"}}}
 	a.Config.Providers["remote"] = config.Provider{Kind: "openai", BaseURL: "https://provider.invalid", Model: "new-model"}
-	a.activateProvider("remote", "new-model")
+	a.activateProvider("remote", "new-model", "auto")
 	a.popup = &menu{Kind: "settings", Title: "settings"}
 	a.Update(old)
 

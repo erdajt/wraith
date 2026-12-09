@@ -23,11 +23,10 @@ func (a *App) modelCommand(name, arg string) tea.Cmd {
 		serial, client := a.catalogSerial, a.Client
 		a.popup = &menu{Kind: "models-loading", Title: "loading models", Hints: "esc closes"}
 		return func() tea.Msg {
-			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+			ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
 			defer cancel()
 
 			models, err := client.Models(ctx)
-			sort.Slice(models, func(i, j int) bool { return models[i].Name < models[j].Name })
 			return modelsMsg{Serial: serial, Models: models, Err: err}
 		}
 	case "think":
@@ -35,27 +34,8 @@ func (a *App) modelCommand(name, arg string) tea.Cmd {
 			return a.set("thinking", arg)
 		}
 
-		items := []item{{"auto · model default", "auto", ""}}
-		for _, v := range a.Info.Thinking.Values {
-			switch v {
-			case true:
-				items = append(items, item{"on", "on", ""})
-			case false:
-				items = append(items, item{"off", "off", ""})
-			default:
-				if s, ok := v.(string); ok {
-					items = append(items, item{s, s, ""})
-				}
-			}
-		}
-		if len(items) == 1 {
-			for _, c := range a.Info.Capabilities {
-				if c == "thinking" {
-					items = append(items, item{"on", "on", ""}, item{"off", "off", ""})
-				}
-			}
-		}
-		a.popup = &menu{Kind: "thinking", Title: "native model thinking", Items: items}
+		// the level is chosen on the model's own row.
+		return a.modelCommand("model", "")
 	case "settings":
 		return a.settingsMenu()
 	case "set":

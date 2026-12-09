@@ -6,7 +6,6 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/erdajt/wraith/internal/config"
-	"github.com/erdajt/wraith/internal/ollama"
 )
 
 // set validates and persists a setting before applying runtime effects.
@@ -38,6 +37,10 @@ func (a *App) change(key, value string) tea.Cmd {
 		return a.setContext(value)
 	}
 
+	if key == "model" {
+		return a.selectModel(value, "auto")
+	}
+
 	b, _ := json.Marshal(a.Config)
 	var data map[string]any
 	_ = json.Unmarshal(b, &data)
@@ -67,13 +70,6 @@ func (a *App) change(key, value string) tea.Cmd {
 	if err := json.Unmarshal(b, &c); err != nil {
 		a.notice = err.Error()
 		return nil
-	}
-
-	if key == "model" {
-		p := c.Providers[c.Provider]
-		p.Model = c.Model
-		c.Providers[c.Provider] = p
-		c.Thinking = "auto"
 	}
 
 	if err := c.Validate(); err != nil {
@@ -124,12 +120,7 @@ func (a *App) change(key, value string) tea.Cmd {
 		return a.probe()
 	}
 
-	if key == "model" || key == "threads" {
-		if key == "model" {
-			a.Info = ollama.Info{}
-		}
-		a.Session.Model = c.Model
-		a.persist("model changed")
+	if key == "threads" {
 		return a.probe()
 	}
 	return nil

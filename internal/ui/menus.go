@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -59,6 +60,11 @@ func (a *App) menuKey(k tea.KeyMsg) tea.Cmd {
 
 	if m.Kind == "jobs" && key == "r" {
 		a.refreshJobs()
+		return nil
+	}
+
+	if m.Levels != nil && !m.Searching && slices.Contains([]string{"h", "left", "l", "right"}, key) {
+		m.turnLevel(map[bool]int{true: -1, false: 1}[key == "h" || key == "left"])
 		return nil
 	}
 
@@ -172,13 +178,11 @@ func (a *App) menuKey(k tea.KeyMsg) tea.Cmd {
 		case "providers":
 			return a.selectProvider(choice.Value)
 		case "provider-models":
-			return a.activateProvider(m.Prefix, choice.Value)
+			return a.activateProvider(m.Prefix, choice.Value, m.level(choice.Value))
 		case "models":
-			return a.set("model", choice.Value)
+			return a.pickModel(choice.Value, m.level(choice.Value))
 		case "theme":
 			return a.set("theme", choice.Value)
-		case "thinking":
-			return a.set("thinking", choice.Value)
 		case "value":
 			key, value, _ := strings.Cut(choice.Value, "=")
 			return a.set(key, value)

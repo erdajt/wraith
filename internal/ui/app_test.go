@@ -41,6 +41,9 @@ func key(s string) tea.KeyMsg { return tea.KeyMsg{Type: tea.KeyRunes, Runes: []r
 func TestModelCommandDiscoversAndSwitchesInstalledModels(t *testing.T) {
 	a := fixture(t)
 	a.Client.HTTP.Transport = transport(func(r *http.Request) (*http.Response, error) {
+		if r.URL.Path == "/api/show" {
+			return response(`{"capabilities":["completion","thinking"],"model_info":{"family.context_length":32768}}`), nil
+		}
 		if r.Method != "GET" || r.URL.Path != "/api/tags" {
 			t.Errorf("unexpected request: %s %s", r.Method, r.URL.Path)
 		}
@@ -63,6 +66,42 @@ func TestModelCommandDiscoversAndSwitchesInstalledModels(t *testing.T) {
 	saved, err := a.Store.Load(a.Session.ID)
 	if err != nil || saved.Model != "alpha" || a.Config.Thinking != "auto" {
 		t.Fatalf("switch not persisted: %+v, %v", saved, err)
+	}
+}
+
+// TestTheModelPickerTakesAThinkingLevelSideways chooses the level on the model's own row, with vim keys and arrows.
+func TestTheModelPickerTakesAThinkingLevelSideways(t *testing.T) {
+	a := fixture(t)
+	a.width, a.height = 100, 30
+	a.Client.HTTP.Transport = transport(func(r *http.Request) (*http.Response, error) {
+		if r.URL.Path == "/api/show" {
+			return response(`{"capabilities":["completion","thinking"],"model_info":{"family.context_length":32768}}`), nil
+		}
+		return response(`{"models":[{"name":"zeta"},{"name":"alpha"}]}`), nil
+	})
+	a.Update(a.runCommand("think")())
+	if a.popup == nil || a.popup.Kind != "models" || !strings.Contains(a.popup.Items[0].Detail, "32k context") {
+		t.Fatalf("think does not open the models with what each one takes: %+v", a.popup)
+	}
+
+	for _, step := range []struct {
+		key  tea.KeyMsg
+		want string
+	}{{key("h"), "auto"}, {key("l"), "on"}, {tea.KeyMsg{Type: tea.KeyRight}, "off"}, {key("l"), "off"}, {tea.KeyMsg{Type: tea.KeyLeft}, "on"}} {
+		a.menuKey(step.key)
+		if got := a.popup.level("alpha"); got != step.want {
+			t.Fatalf("after %s the level is %s, not %s", step.key, got, step.want)
+		}
+	}
+	if view := a.View(); !strings.Contains(view, "‹ on ›") {
+		t.Fatalf("the level chosen is not on the row:\n%s", view)
+	}
+
+	a.menuKey(key("j"))
+	a.menuKey(key("k"))
+	a.menuKey(tea.KeyMsg{Type: tea.KeyEnter})
+	if a.Config.Model != "alpha" || a.Config.Thinking != "on" || a.Config.Providers["ollama"].Model != "alpha" {
+		t.Fatalf("the model and its level are not taken together: %s %s", a.Config.Model, a.Config.Thinking)
 	}
 }
 

@@ -21,7 +21,7 @@ var commandSpecs = []commandSpec{
 	{"model", "choose a model for the active provider", false},
 	{"settings", "configure the workspace", false},
 	{"theme", "choose a color theme", false},
-	{"think", "set native model thinking", false},
+	{"think", "set the thinking level of the model", false},
 	{"context", "inspect context usage", false},
 	{"compact", "archive and compact older turns", false},
 	{"cancel", "end the reply and stop the agents", false},

@@ -37,6 +37,8 @@ type menu struct {
 	Kind, Title, Hints   string
 	Items                []item
 	Index                int
+	Levels               map[string][]string
+	Level                map[string]int
 }
 type pane struct {
 	Owner, Name             string

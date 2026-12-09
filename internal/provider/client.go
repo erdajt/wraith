@@ -5,7 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"os/exec"
+	"slices"
 	"strings"
+	"sync"
 
 	"github.com/erdajt/wraith/internal/config"
 	"github.com/erdajt/wraith/internal/contextual"
@@ -52,7 +54,9 @@ func (c *Client) Models(ctx context.Context) ([]ollama.Model, error) {
 	}
 
 	if c.Profile.Kind == "ollama" {
-		return c.Client.Models(ctx)
+		models, err := c.Client.Models(ctx)
+		c.describe(ctx, models)
+		return models, err
 	}
 
 	if c.Profile.Kind == "codex-cli" && c.Profile.Listed() {
@@ -241,4 +245,28 @@ func (c *Client) Chat(ctx context.Context, request ollama.Request, emit func(oll
 	}
 	result.Message.Content = content
 	return result, nil
+}
+
+// describe adds what each local model says of itself to its entry: the context it takes and whether it thinks.
+// a model that cannot be asked keeps its bare entry.
+func (c *Client) describe(ctx context.Context, models []ollama.Model) {
+	var asked sync.WaitGroup
+	slots := make(chan struct{}, 8)
+	for i := range models[:min(len(models), 64)] {
+		asked.Add(1)
+		go func(entry *ollama.Model) {
+			defer asked.Done()
+			slots <- struct{}{}
+			defer func() { <-slots }()
+			info, err := c.Client.Show(ctx, entry.Name)
+			if err != nil {
+				return
+			}
+			entry.Context, entry.Thinking = info.ContextLimit, info.Thinking
+			if len(entry.Thinking.Values) == 0 && slices.Contains(info.Capabilities, "thinking") {
+				entry.Thinking.Values = []any{true, false}
+			}
+		}(&models[i])
+	}
+	asked.Wait()
 }

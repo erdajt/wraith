@@ -118,7 +118,7 @@ profile names are local labels. for example, two compatible endpoints can use di
 
 ## thinking and display
 
-`/think` lists values supported by the active model/profile. `auto` leaves the backend default intact. the `appearance.thinking` setting controls visibility, independently of generation effort. `za` or a click expands a returned thinking section. reasoning streams separately from the answer and is saved for local display; it is not replayed as ordinary conversation text.
+`/model` lists the models with the thinking levels each one takes: `j`/`k` move between models, `h`/`l` or the left and right arrows choose the level on the selected row, and enter takes the model and the level together. `/think <value>` sets a level for the model in use, and `/think` alone opens the same list. `auto` leaves the backend default intact. the `appearance.thinking` setting controls visibility, independently of generation effort. `za` or a click expands a returned thinking section. reasoning streams separately from the answer and is saved for local display; it is not replayed as ordinary conversation text.
 
 local startup and model switches run discovery/capability checks and preload the selected ollama model. api and cli profiles check their configured backend without downloading local weights. authenticated provider calls are not exercised by the offline fixture tests.
 

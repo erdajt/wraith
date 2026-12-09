@@ -36,7 +36,7 @@ func (a *App) selectProvider(name string) tea.Cmd {
 		return nil
 	}
 	if p.Model != "" {
-		return a.activateProvider(name, p.Model)
+		return a.activateProvider(name, p.Model, "auto")
 	}
 
 	c := a.Config
@@ -56,17 +56,17 @@ func (a *App) selectProvider(name string) tea.Cmd {
 }
 
 // activateProvider validates and saves a provider selection before probing its model.
-func (a *App) activateProvider(name, model string) tea.Cmd {
+func (a *App) activateProvider(name, model, level string) tea.Cmd {
 	if a.demo {
 		a.notice = "providers cannot be switched in demo mode"
 		return nil
 	}
 	if a.replying() {
-		return a.later("provider", "provider "+name, false, func() tea.Cmd { return a.activateProvider(name, model) })
+		return a.later("provider", "provider "+name, false, func() tea.Cmd { return a.activateProvider(name, model, level) })
 	}
 
 	c := a.Config
-	c.Provider, c.Model, c.Thinking = name, model, "auto"
+	c.Provider, c.Model, c.Thinking = name, model, level
 	c.Providers = maps.Clone(c.Providers)
 	p := c.Providers[name]
 	p.Model = model
@@ -100,10 +100,6 @@ func (a *App) providerModels(m providerModelsMsg) {
 		return
 	}
 
-	var items []item
-	for _, model := range m.Models {
-		items = append(items, item{Label: model.Name, Value: model.Name})
-	}
-	sort.Slice(items, func(i, j int) bool { return items[i].Label < items[j].Label })
-	a.popup = &menu{Kind: "provider-models", Prefix: m.Name, Title: m.Name + " · choose model", Items: items}
+	a.popup = a.modelMenu("provider-models", m.Name, m.Models)
+	a.popup.Title = m.Name + " · choose model"
 }

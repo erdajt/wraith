@@ -266,7 +266,8 @@ func (c Config) Validate() error {
 	thinking := []string{"auto", "off", "on", "low", "medium", "high"}
 	if p := c.Providers[c.Provider]; p.Kind != "ollama" {
 		thinking = append(thinking, p.Efforts()...)
-		if p.Kind == "codex-cli" && len(p.Thinking) == 0 && c.Thinking != "" && strings.TrimSpace(c.Thinking) == c.Thinking {
+		// the levels of these come from the provider's own list, which is not at hand here.
+		if (p.Kind == "codex-cli" || p.Kind == "anthropic") && len(p.Thinking) == 0 && c.Thinking != "" && strings.TrimSpace(c.Thinking) == c.Thinking {
 			thinking = append(thinking, c.Thinking)
 		}
 	}
