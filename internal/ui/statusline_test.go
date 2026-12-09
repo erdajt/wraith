@@ -34,10 +34,10 @@ func told(t *testing.T, a *App) {
 	applyPluginEvents(t, a, cmd)
 }
 
-// footer is the row under the prompt, where the status line is drawn.
+// footer is the last row of the screen, where the status line is drawn.
 func footer(a *App) string {
 	rows := strings.Split(ansi.Strip(a.View()), "\n")
-	return strings.TrimRight(rows[a.height-2], " ")
+	return strings.TrimRight(rows[a.height-1], " ")
 }
 
 // TestTheStatusLineSaysWhatTheWorkspaceIsDoing draws the line from the status the host gives, keeps it current
@@ -48,8 +48,8 @@ func TestTheStatusLineSaysWhatTheWorkspaceIsDoing(t *testing.T) {
 	a.Config.Execution.Mode = "manual"
 	told(t, a)
 	line := footer(a)
-	if rows := strings.Split(ansi.Strip(a.View()), "\n"); !strings.Contains(rows[a.height-1], "/help help") {
-		t.Fatalf("the row of keys of a user who wants tips did not move below the line: %q", rows[a.height-1])
+	if rows := strings.Split(ansi.Strip(a.View()), "\n"); !strings.Contains(rows[a.height-2], "/help help") {
+		t.Fatalf("the row of keys of a user who wants tips is not above the line: %q", rows[a.height-2])
 	}
 	for _, part := range []string{" INSERT  ⌂ main", "manual", "◉ ", "test-model", "% left"} {
 		if !strings.Contains(line, part) {
@@ -89,5 +89,33 @@ func TestTheStatusLineDrawsTheProvidersLogo(t *testing.T) {
 	}
 	if line := footer(a); strings.Contains(line, "manual") || strings.Contains(line, "% left") {
 		t.Fatalf("a section the user emptied is still drawn: %q", line)
+	}
+}
+
+// TestTheStatusLineIsTheLastRowAndReadsOnAnyBackground puts the line on the last row with the title above it,
+// keeps the text of its coloured ends dark when the terminal's background is inherited, and colours the thinking
+// level by the level.
+func TestTheStatusLineIsTheLastRowAndReadsOnAnyBackground(t *testing.T) {
+	t.Setenv("WRAITH_IMAGES", "0")
+	a := statuslineApp(t, `{ separators = "plain" }`)
+	a.Config.Tips, a.Config.Theme, a.Config.Thinking = false, "catppuccin-mocha", "high"
+	a.Config.Appearance.Background = "inherit"
+	told(t, a)
+	rows := strings.Split(a.View(), "\n")
+	if plain := ansi.Strip(rows[a.height-1]); !strings.HasPrefix(plain, " INSERT ") || !strings.Contains(ansi.Strip(rows[a.height-2]), a.Session.ID[:8]) {
+		t.Fatalf("the line is not the last row with the title above it:\n%q\n%q", ansi.Strip(rows[a.height-2]), plain)
+	}
+	// the mode is the theme's background colour on the accent, though the terminal's own background is kept.
+	if !strings.Contains(rows[a.height-1], "38;2;30;30;46;48;2;203;166;247;1mINSERT") {
+		t.Fatalf("the mode is not dark text on the accent: %q", rows[a.height-1])
+	}
+	// high is drawn in its own colour, and the middle of the line keeps the terminal's background.
+	if !strings.Contains(rows[a.height-1], "38;2;249;226;175;1mhigh") {
+		t.Fatalf("the thinking level is not in the colour of the level: %q", rows[a.height-1])
+	}
+	a.Config.Appearance.Background = "theme"
+	told(t, a)
+	if row := strings.Split(a.View(), "\n")[a.height-1]; !strings.Contains(row, "48;2;42;43;60m") {
+		t.Fatalf("the line is not a bar across the row where the theme draws its background: %q", row)
 	}
 }

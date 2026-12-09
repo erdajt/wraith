@@ -19,7 +19,7 @@ resuming a session restores its provider and model unless the corresponding CLI 
 
 ## packages wraith ships
 
-wraith stays a small core. its own extensions are ordinary packages in their own repositories, pinned by each release and loaded through [Shroud](lua/packages.md) like anything you install. the release ships three: `erdajt/agents.wraith`, described under [agents](execution.md#agents), `erdajt/tasks.wraith`, which draws [what is running](execution.md#what-is-running) above the prompt, opens the page of jobs and gives the assistant the tools that [read and stop a job](execution.md#reading-and-stopping-a-job), and `erdajt/statusline.wraith`, the [status line](usage.md#the-status-line) under the prompt.
+wraith stays a small core. its own extensions are ordinary packages in their own repositories, pinned by each release and loaded through [Shroud](lua/packages.md) like anything you install. the release ships three: `erdajt/agents.wraith`, described under [agents](execution.md#agents), `erdajt/tasks.wraith`, which draws [what is running](execution.md#what-is-running) above the prompt, opens the page of jobs and gives the assistant the tools that [read and stop a job](execution.md#reading-and-stopping-a-job), and `erdajt/statusline.wraith`, the [status line](usage.md#the-status-line) on the last row of the screen.
 
 Shroud declares each shipped package ahead of your own declarations. when `init.lua` does not load the manager, wraith sets it up with the shipped packages alone, so they work with no configuration. configure or disable one by its repository:
 
