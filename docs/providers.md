@@ -8,10 +8,11 @@
 | `ollama` | native streaming chat | installed models from `/api/tags` |
 | `openai` | openai-compatible chat completions and sse | `/models`, or configured ids |
 | `anthropic` | messages api through anthropic's own go sdk, streamed | the sdk's model list, or configured ids |
+| `chatgpt` | responses api through openai's own go sdk, streamed, on the chatgpt plan you sign in with | the account's own model list, or configured ids |
 | `codex-cli` | installed codex through its app server, streamed; `codex exec` when it has none | native cached catalog, then app-server `model/list`; configurable ids |
 | `claude-cli` | installed `claude -p` with streaming json | configured ids, or the list the cli itself gives |
 
-built-in profiles are `ollama`, `openai`, `anthropic`, `deepseek`, `codex` and `claude`. add any number of named compatible endpoints. model availability and thinking capabilities vary by account and model; configured catalogs are explicit ids, not a claim that the service grants access.
+built-in profiles are `ollama`, `openai`, `anthropic`, `chatgpt`, `deepseek`, `codex` and `claude`. add any number of named compatible endpoints. model availability and thinking capabilities vary by account and model; configured catalogs are explicit ids, not a claim that the service grants access.
 
 ## signing in to anthropic
 
@@ -25,6 +26,22 @@ wraith --provider anthropic --model claude-opus-5-5
 `ant` is anthropic's cli (`go install github.com/anthropics/anthropic-cli/v2/cmd/ant@latest`, or `brew install anthropics/tap/ant`). the sign-in is a console account, separate from a claude.ai plan and billed to the console organization you pick; the sdk keeps its token fresh, and `ant auth logout` removes it. a key works as before: `key_env` or `api_key` on the profile win over everything the sdk would find. `base_url` names the api with or without its `/v1`.
 
 a claude.ai subscription is used through the `claude` profile, which runs the unmodified `claude` program you signed in to: anthropic allows a subscription in its own applications only, so wraith does not sign in to claude.ai itself.
+
+## signing in with chatgpt
+
+the `chatgpt` profile spends your chatgpt plan instead of api credit, the way openai documents for open source apps ([sign in with chatgpt](https://developers.openai.com/siwc/token-sharing-open-source)): wraith talks to `api.openai.com/v1/responses` through openai's own go sdk, with real turns, its own instructions and its own tools. no codex or other program sits in between.
+
+```
+/login chatgpt        opens the browser; agree there, and the profile is signed in
+/provider chatgpt     choose one of the models your account lists
+/logout chatgpt       ends the session at openai and forgets the tokens here
+```
+
+`/login` alone signs in the profile in use, or the first `chatgpt` profile there is. the browser answers to `127.0.0.1` on this machine; where no browser opens, the address is shown and put on the clipboard. on the first sign-in openai registers a client for you and names it after wraith, and you can rename it there. what wraith may use of the plan is yours to see and limit at <https://chatgpt.com/settings/usage>; a plus plan's five-hour limit is shared with every other app that uses it.
+
+the sign-in is kept in `~/.local/share/wraith/chatgpt/`, one file per profile that only you can read, and is renewed by itself. a second account takes a second profile of `kind: chatgpt`. the route keeps nothing at openai between requests (`store: false`), takes no output or temperature limit, and offers wraith's tools in one namespace when `action_protocol: native` is set; without it the profile uses wraith's text requests like any other api profile. a refusal is shown with openai's own code for it, such as a plan limit that is reached.
+
+an api key still works through the `openai` profile, and the `codex` profile still runs the codex program with its own sign-in.
 
 ## api profiles
 
@@ -111,7 +128,7 @@ for compatible APIs, `reasoning_effort` mode maps `off` to `none` and `on` to `m
 
 | field | purpose |
 | --- | --- |
-| `kind` | `ollama`, `openai`, `anthropic`, `codex-cli`, `claude-cli` or `plugin` |
+| `kind` | `ollama`, `openai`, `anthropic`, `chatgpt`, `codex-cli`, `claude-cli` or `plugin` |
 | `base_url` | endpoint for http backends; ollama falls back to the root `host` |
 | `model` | saved default selected when activating this profile |
 | `models` | explicit model ids; a nonempty list replaces discovery |

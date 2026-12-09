@@ -11,6 +11,7 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/erdajt/wraith/internal/chatgpt"
 	"github.com/erdajt/wraith/internal/config"
 	"github.com/erdajt/wraith/internal/editor"
 	"github.com/erdajt/wraith/internal/fsutil"
@@ -200,6 +201,8 @@ type App struct {
 	loadCancel                     context.CancelFunc
 	loadSerial                     uint64
 	catalogSerial                  uint64
+	signIn                         *chatgpt.Attempt
+	signInSerial                   uint64
 	loading                        bool
 	connected                      bool
 	demo                           bool

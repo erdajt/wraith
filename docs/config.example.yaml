@@ -21,6 +21,23 @@ providers:
         thinking_mode: ""
         token_field: ""
         extra: {}
+    chatgpt:
+        context: 0
+        model_contexts: {}
+        action_protocol: ""
+        kind: chatgpt
+        base_url: https://api.openai.com/v1
+        api_key: ""
+        key_env: ""
+        headers: {}
+        model: ""
+        models: []
+        command: []
+        system_prompt: ""
+        thinking: []
+        thinking_mode: ""
+        token_field: ""
+        extra: {}
     claude:
         context: 0
         model_contexts: {}

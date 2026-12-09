@@ -43,7 +43,7 @@ func capacity(tokens int) string {
 // the model in use opens selected, at the level in use. a cli's list and anthropic's keep the order they come in,
 // which puts the default or the newest first; other lists are sorted by name.
 func (a *App) modelMenu(kind, provider string, models []ollama.Model) *menu {
-	if !slices.Contains([]string{"claude-cli", "codex-cli", "anthropic"}, a.Config.Providers[provider].Kind) {
+	if !slices.Contains([]string{"claude-cli", "codex-cli", "anthropic", "chatgpt"}, a.Config.Providers[provider].Kind) {
 		models = slices.Clone(models)
 		slices.SortStableFunc(models, func(x, y ollama.Model) int { return strings.Compare(x.Name, y.Name) })
 	}

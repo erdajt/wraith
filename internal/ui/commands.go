@@ -91,6 +91,10 @@ func (a *App) runNativeCommand(name, arg string) tea.Cmd {
 			return a.selectProvider(arg)
 		}
 		return a.providerMenu()
+	case "login":
+		return a.login(arg)
+	case "logout":
+		return a.logout(arg)
 	case "jobs":
 		return a.openJobs()
 	case "background":

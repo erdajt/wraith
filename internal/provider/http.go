@@ -18,6 +18,9 @@ import (
 type API struct {
 	Config config.Provider
 	HTTP   *http.Client
+	Name   string
+	// Data is where a sign-in is kept; empty means the user's own data directory.
+	Data string
 }
 
 // request sends an authenticated json request without following redirects.
@@ -75,6 +78,9 @@ func (a *API) Models(ctx context.Context) ([]ollama.Model, error) {
 
 	if a.Config.Kind == "anthropic" {
 		return a.anthropicModels(ctx)
+	}
+	if a.Config.Kind == "chatgpt" {
+		return a.responsesModels(ctx)
 	}
 	response, err := a.request(ctx, http.MethodGet, "/models", nil)
 	if err != nil {

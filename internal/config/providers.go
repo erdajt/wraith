@@ -60,6 +60,7 @@ func DefaultProviders() map[string]Provider {
 		"ollama":    {Kind: "ollama"},
 		"openai":    {Kind: "openai", BaseURL: "https://api.openai.com/v1", KeyEnv: "OPENAI_API_KEY", TokenField: "max_completion_tokens"},
 		"anthropic": {Kind: "anthropic", BaseURL: "https://api.anthropic.com/v1", KeyEnv: "ANTHROPIC_API_KEY"},
+		"chatgpt":   {Kind: "chatgpt", BaseURL: "https://api.openai.com/v1"},
 		"deepseek":  {Kind: "openai", BaseURL: "https://api.deepseek.com", KeyEnv: "DEEPSEEK_API_KEY", TokenField: "max_tokens"},
 		"codex":     {Kind: "codex-cli", Command: []string{"codex"}, Model: "default"},
 		"claude":    {Kind: "claude-cli", Command: []string{"claude"}, Models: []string{"default"}, Model: "default"},
@@ -85,7 +86,7 @@ func (c Config) ValidateProviders() error {
 		if strings.TrimSpace(name) == "" {
 			return fmt.Errorf("provider names cannot be empty")
 		}
-		if !slices.Contains([]string{"ollama", "openai", "anthropic", "codex-cli", "claude-cli", "plugin"}, p.Kind) {
+		if !slices.Contains([]string{"ollama", "openai", "anthropic", "chatgpt", "codex-cli", "claude-cli", "plugin"}, p.Kind) {
 			return fmt.Errorf("provider %s has an unsupported kind", name)
 		}
 

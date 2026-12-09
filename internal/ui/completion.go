@@ -12,6 +12,8 @@ var commandSpecs = []commandSpec{
 	{"keymaps", "inspect active keymaps and action names", false},
 	{"env", "manage private variables and descriptions", false},
 	{"provider", "choose or switch the model backend", false},
+	{"login", "sign a provider profile in with chatgpt", false},
+	{"logout", "sign a provider profile out of chatgpt", false},
 	{"jobs", "inspect live session commands and cancel jobs", false},
 	{"background", "let the command the assistant is waiting on carry on in the background", false},
 	{"history", "browse approved commands and saved output", false},

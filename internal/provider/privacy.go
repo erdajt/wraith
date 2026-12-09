@@ -89,7 +89,7 @@ func (c *Client) privateRequest(request ollama.Request) (*Client, ollama.Request
 		return nil, request, err
 	}
 	request.Tools = nil
-	replayed := native && (c.Profile.Kind == "ollama" || c.Profile.Kind == "openai" || c.Profile.Kind == "anthropic")
+	replayed := native && (c.Profile.Kind == "ollama" || c.Profile.Kind == "openai" || c.Profile.Kind == "anthropic" || c.Profile.Kind == "chatgpt")
 	if adapter, ok := c.Adapter.(Replayer); ok && native && c.Profile.Kind == "plugin" {
 		replayed = adapter.Replays()
 	}

@@ -209,6 +209,10 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return a, tea.Sequence(cmds...)
 	case providerModelsMsg:
 		a.providerModels(m)
+	case signedInMsg:
+		return a, a.signedIn(m)
+	case signedOutMsg:
+		a.signedOut(m)
 	case modelsMsg:
 		if m.Serial != a.catalogSerial || a.popup == nil || a.popup.Kind != "models-loading" {
 			break

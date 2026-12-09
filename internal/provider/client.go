@@ -24,6 +24,8 @@ type Client struct {
 	*ollama.Client
 	Profile config.Provider
 	Name    string
+	// Data is where a profile's sign-in is kept; empty means the user's own data directory.
+	Data string
 }
 
 // New creates a client for the selected provider profile.
@@ -37,7 +39,7 @@ func New(c config.Config) *Client {
 }
 
 // api builds an api transport with the client's profile and http client.
-func (c *Client) api() *API { return &API{Config: c.Profile, HTTP: c.HTTP} }
+func (c *Client) api() *API { return &API{Config: c.Profile, HTTP: c.HTTP, Name: c.Name, Data: c.Data} }
 
 // Models discovers models through the selected provider after checking private metadata.
 func (c *Client) Models(ctx context.Context) ([]ollama.Model, error) {
@@ -218,6 +220,8 @@ func (c *Client) Chat(ctx context.Context, request ollama.Request, emit func(oll
 		thoughts.settle(&result)
 	case "anthropic":
 		result, err = c.api().Anthropic(ctx, request, emit)
+	case "chatgpt":
+		result, err = c.api().Responses(ctx, request, emit)
 	case "codex-cli":
 		// the app server streams the reply and takes wraith's instructions as its own; a codex too old to
 		// have one still answers through exec, whole messages at a time.

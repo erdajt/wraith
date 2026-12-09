@@ -21,7 +21,7 @@ func (c *Client) nativeActions(request ollama.Request) (bool, error) {
 	case "", "auto":
 		return (c.Profile.Kind == "ollama" || c.Profile.Kind == "plugin") && slices.Contains(request.Capabilities, "tools"), nil
 	case "native":
-		if c.Profile.Kind == "ollama" || c.Profile.Kind == "openai" || c.Profile.Kind == "anthropic" || c.Profile.Kind == "plugin" {
+		if c.Profile.Kind == "ollama" || c.Profile.Kind == "openai" || c.Profile.Kind == "anthropic" || c.Profile.Kind == "chatgpt" || c.Profile.Kind == "plugin" {
 			return true, nil
 		}
 	}

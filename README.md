@@ -52,7 +52,7 @@ edit prompts with vim motions or your own editor. search and yank conversations.
 | private variables | conversation, directory or global scope; comments, editor management, green substitution and provider-bound redaction |
 | context | per-model capacity, persistent instructions, exact pins, prompted/automatic/manual compaction, corrective retries and original archives |
 | shells | a floating shell and one beside the conversation, configurable dimensions, real ptys, persistent shell state and a vim normal mode over what they print, from the `rift` extension |
-| providers | ollama, openai-compatible apis, anthropic, deepseek, codex cli and claude cli; configurable profiles and model catalogs |
+| providers | ollama, openai-compatible apis, anthropic, chatgpt sign-in, deepseek, codex cli and claude cli; configurable profiles and model catalogs |
 | sessions | compressed storage, directory-scoped resume/search, saved draft recovery, interrupted-response retry, archive restore and markdown export |
 | lua | trusted configuration, modular plugins, command overrides and aliases, native vim mappings, lifecycle events, owned cleanup and validated reload |
 | custom interfaces | shared editable buffers, independent tiled/floating windows, local mappings, styled text, presentation regions and searchable dialogs |
