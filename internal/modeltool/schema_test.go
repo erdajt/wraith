@@ -192,3 +192,20 @@ func BenchmarkSchemaRejectsRegexExpansion(b *testing.B) {
 		}
 	}
 }
+
+// TestSchemaNamesTheArgumentsThatDoNotFit says which arguments are unknown, missing or of the wrong kind, and
+// which the tool takes, without repeating a value.
+func TestSchemaNamesTheArgumentsThatDoNotFit(t *testing.T) {
+	schema, err := Compile([]byte(`{"type":"object","additionalProperties":false,"required":["prompt"],"properties":{"prompt":{"type":"string"},"count":{"type":"integer"}}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for arguments, want := range map[string]string{
+		`{"prompt":"p","to":"secret value"}`: `tool arguments do not match schema: "to" is not an argument of this tool. the tool takes count, prompt`,
+		`{"count":"secret value"}`:           `tool arguments do not match schema: required argument "prompt" is missing; argument "count" has a value the tool does not accept. the tool takes count, prompt`,
+	} {
+		if err := schema.Validate([]byte(arguments)); err == nil || err.Error() != want {
+			t.Errorf("%s: %v", arguments, err)
+		}
+	}
+}

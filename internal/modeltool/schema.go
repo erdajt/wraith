@@ -4,6 +4,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
+	"reflect"
+	"slices"
+	"strconv"
+	"strings"
 
 	"github.com/erdajt/wraith/internal/regexutil"
 	"github.com/google/jsonschema-go/jsonschema"
@@ -46,7 +51,7 @@ func Compile(raw []byte) (*Schema, error) {
 	return &Schema{resolved: resolved, weight: size.nodes + patterns.instructions, nodes: size.nodes}, nil
 }
 
-// Validate checks bounded arguments without including their contents in errors.
+// Validate checks bounded arguments and names the ones that do not fit, without their values.
 func (s *Schema) Validate(raw []byte) error {
 	if s == nil || s.resolved == nil {
 		return errors.New("tool schema is unavailable")
@@ -62,9 +67,36 @@ func (s *Schema) Validate(raw []byte) error {
 		return errors.New("tool schema and arguments exceed validation work limit")
 	}
 	if err := s.resolved.Validate(value); err != nil {
-		return errors.New("tool arguments do not match schema")
+		return errors.New("tool arguments do not match schema" + s.mismatch(value.(map[string]any)))
 	}
 	return nil
+}
+
+// mismatch names the arguments that keep an object from its schema and the ones the tool takes, never a value.
+func (s *Schema) mismatch(arguments map[string]any) string {
+	schema := s.resolved.Schema()
+	rest := schema.AdditionalProperties
+	closed := len(schema.PatternProperties) == 0 && rest != nil && rest.Not != nil && reflect.ValueOf(*rest.Not).IsZero()
+	var said []string
+	for _, name := range schema.Required {
+		if _, given := arguments[name]; !given {
+			said = append(said, "required argument "+strconv.Quote(name)+" is missing")
+		}
+	}
+	for _, name := range slices.Sorted(maps.Keys(arguments)) {
+		property, quoted := schema.Properties[name], strconv.Quote(string([]rune(name)[:min(len([]rune(name)), 64)]))
+		if property == nil {
+			if closed {
+				said = append(said, quoted+" is not an argument of this tool")
+			}
+		} else if own, err := property.CloneSchemas().Resolve(nil); err == nil && own.Validate(arguments[name]) != nil {
+			said = append(said, "argument "+quoted+" has a value the tool does not accept")
+		}
+	}
+	if len(said) == 0 {
+		return ""
+	}
+	return ": " + strings.Join(said[:min(len(said), 8)], "; ") + ". the tool takes " + strings.Join(slices.Sorted(maps.Keys(schema.Properties)), ", ")
 }
 
 // checkSchema restricts schema locations while allowing arbitrary property names and data values.
