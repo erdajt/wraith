@@ -240,3 +240,68 @@ func TestRiftShellOutlivesAReload(t *testing.T) {
 	l.step(tea.KeyMsg{Type: tea.KeyEnter})
 	l.until("the adopted shell to answer", func() bool { return strings.Contains(terminalText(shell.Screen), "\nafter") })
 }
+
+// TestRiftSharesTheSelectionAndTakesTwoEscapesReadAsOne selects a line of a shell's text and shares only that.
+func TestRiftSharesTheSelectionAndTakesTwoEscapesReadAsOne(t *testing.T) {
+	l := riftApp(t, `{}`)
+	a := l.a
+	a.loading = true
+	l.step(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'e'}, Alt: true})
+	l.until("the scratch shell", func() bool { return l.shell() != nil && l.shell().PTY != nil })
+	shell := l.shell()
+	l.keys("printf 'ma''rk\\n'")
+	l.step(tea.KeyMsg{Type: tea.KeyEnter})
+	l.until("the program's output", func() bool { return strings.Contains(terminalText(shell.Screen), "\nmark") })
+
+	l.step(tea.KeyMsg{Type: tea.KeyEsc, Alt: true})
+	l.until("normal mode from two escapes read at once", func() bool { return a.inputMode() == "buffer.normal" })
+	l.keys("ggV")
+	l.step(tea.KeyMsg{Type: tea.KeyCtrlG})
+	l.until("the shared selection", func() bool { return len(a.Session.Messages) == 1 })
+	if shared := a.Session.Messages[0].Content; !strings.Contains(shared, "ma''rk") || strings.Contains(shared, "\nmark") {
+		t.Fatalf("the share is not the selected line: %q", shared)
+	}
+}
+
+// TestRiftStopsRestartingAShellThatKeepsEndingHoweverLongItWaits holds the limit when the delay is longer than the window it counts in.
+func TestRiftStopsRestartingAShellThatKeepsEndingHoweverLongItWaits(t *testing.T) {
+	l := riftApp(t, `{ command = { "/bin/sh", "-c", "exit 0" }, restart = { limit = 1, delay = 3000 } }`)
+	a := l.a
+	l.step(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'e'}, Alt: true})
+	l.until("the shell to be left stopped", func() bool { return strings.Contains(a.notice, "scratch shell stopped") })
+	if _, shell := a.shell(); shell == nil || shell.Restarts != 1 {
+		t.Fatalf("the shell was not restarted once: %+v", shell)
+	}
+}
+
+// TestRiftWithoutShellsSaysSo answers its commands when both shells are turned off.
+func TestRiftWithoutShellsSaysSo(t *testing.T) {
+	l := riftApp(t, `{ scratch = false, side = false }`)
+	l.run(l.a.runCommand("terminal"))
+	l.until("the answer", func() bool { return strings.Contains(l.a.notice, "rift has no shell to show") })
+}
+
+// TestASnippetWaitsForTheShellThatIsShown stages a saved command in a shell kept across a reload, and keeps the word on it.
+func TestASnippetWaitsForTheShellThatIsShown(t *testing.T) {
+	l := riftApp(t, `{}`)
+	a := l.a
+	toggle := tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'e'}, Alt: true}
+	l.step(toggle)
+	l.until("the scratch shell", func() bool { return l.shell() != nil && l.shell().PTY != nil })
+	shell := l.shell()
+	l.step(toggle)
+	l.until("the shell to hide", func() bool { return l.shell() == nil })
+	next, err := plugin.OpenWithOptions(t.Context(), a.Paths.Config, a.Config, PluginActions(), plugin.Options{Paths: a.Paths, Packages: []plugin.PackageRoot{l.root}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(next.Close)
+	a.pluginSerial++
+	l.step(pluginReloadMsg{Serial: a.pluginSerial, Owner: a.keyOwner(), Draft: a.Prompt.String(), Digest: configDigest(a.Config), Runtime: next})
+
+	l.run(a.stageSnippet(pane{Path: "/tmp/notes.txt", Language: "txt"}))
+	l.until("the kept shell shown for the snippet", func() bool { return l.shell() == shell })
+	if a.snippet != nil || shell.Path != "/tmp/notes.txt" || !strings.Contains(a.notice, "no interpreter mapped for txt") {
+		t.Fatalf("the snippet did not reach the shell with its reason: %q", a.notice)
+	}
+}
