@@ -100,8 +100,8 @@ type Paths struct{ Config, Data, Cache string }
 
 // Default returns the application's default configuration.
 func Default() Config {
-	return Config{EscapeCancels: true, Titles: true, KeyTimeout: 750, Keymaps: []keymap.Binding{}, Environment: Environment{Scope: "directory"}, Provider: "ollama", Providers: DefaultProviders(), Clipboard: []string{"wl-copy"}, Appearance: Appearance{Background: "theme", Mouse: true}, Execution: Execution{CaptureBytes: 8 << 20, TailBytes: 64 << 10, MaxJobs: 4, MaxReads: 16, CommandTimeout: "10m", ForegroundWait: "2m", Mode: "manual", MaxSteps: 8, OutputContext: 8192}, Leader: "space", Bindings: DefaultBindings(), AutoStart: true, Version: 1, Host: "http://127.0.0.1:11434", Model: DefaultModel,
-		Context: 8192, Predict: 2048, Threads: 6, Temperature: 0.3, Thinking: "auto", Theme: "phosphor",
+	return Config{EscapeCancels: true, Titles: true, KeyTimeout: 750, Keymaps: []keymap.Binding{}, Environment: Environment{Scope: "directory"}, Provider: "ollama", Providers: DefaultProviders(), Clipboard: []string{"wl-copy"}, Appearance: Appearance{Background: "theme", Mouse: true}, Execution: Execution{CaptureBytes: 8 << 20, TailBytes: 64 << 10, MaxJobs: 4, MaxReads: 16, CommandTimeout: "10m", ForegroundWait: "2m", Mode: "manual", MaxSteps: 8, OutputContext: 8192}, Leader: "space", Bindings: DefaultBindings(), AutoStart: true, Version: 2, Host: "http://127.0.0.1:11434", Model: DefaultModel,
+		Predict: 2048, Threads: 6, Temperature: 0.3, Thinking: "auto", Theme: "phosphor",
 		Editor: []string{"nvim"}, Shell: []string{"zsh", "-i"}, KeepAlive: "2m", Timeout: "10m",
 		Terminal: Terminal{Background: "inherit", Foreground: "inherit", OverlayWidth: 0.7, OverlayHeight: 0.6, SplitWidth: 0.4, Scrollback: 5000},
 		Compact:  Compact{Mode: "ask", Threshold: 0.9, KeepTurns: 2, Budget: 1536},
@@ -238,7 +238,7 @@ func (c Config) Validate() error {
 		return errors.New("clipboard executable is empty")
 	}
 
-	if c.Version != 1 {
+	if c.Version != 2 {
 		return errors.New("unsupported config version")
 	}
 
@@ -250,8 +250,8 @@ func (c Config) Validate() error {
 	if strings.TrimSpace(c.Model) == "" {
 		return errors.New("model is empty")
 	}
-	if c.Context < 1 {
-		return errors.New("context must be a positive integer")
+	if c.Context < 0 {
+		return errors.New("context must be zero for the model's own or a positive integer")
 	}
 	if c.Predict < 1 {
 		return errors.New("predict must be a positive integer")
@@ -407,9 +407,15 @@ func (e Execution) Protocol() string {
 	return "agent"
 }
 
-// Modernize rewrites names an older build accepted into the current ones, so a saved file or a script keeps working.
+// Modernize rewrites what an older build wrote into the current form, so a saved file or a script keeps working.
+// version 1 wrote a context of 8192 for every model; version 2 leaves the context to the model unless one is named.
 func (c *Config) Modernize() {
 	c.renameRetiredCommands()
+	if c.Version == 1 {
+		if c.Version = 2; c.Context == 8192 {
+			c.Context = 0
+		}
+	}
 	if c.Execution.Mode == "agent" {
 		// the mode once called agent is the one now called manual.
 		c.Execution.Mode = "manual"

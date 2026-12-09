@@ -32,7 +32,7 @@ assert(wraith.config.get("execution.mode") == "manual", "a script that still say
 	}
 	t.Cleanup(r.Close)
 	got := r.Manifest().Config
-	if got.Context != 32768 || got.Theme != "custom" || got.Appearance.Background != "inherit" || !got.Appearance.Mouse || base.Context != 8192 {
+	if got.Context != 32768 || got.Theme != "custom" || got.Appearance.Background != "inherit" || !got.Appearance.Mouse || base.Context != 0 {
 		t.Fatalf("unexpected effective configuration: %+v", got)
 	}
 	got.Themes["custom"] = config.Palette{}

@@ -64,14 +64,14 @@ func TestContextOverridesFollowProviderAndModel(t *testing.T) {
 	original := a.Session.Model
 	a.set("context", "1000000")
 
-	if a.Config.Context != 8192 || a.runtimeConfig().Context != 1000000 {
+	if a.Config.Context != 0 || a.runtimeConfig().Context != 1000000 {
 		t.Fatal("model override replaced the local fallback or missed runtime configuration")
 	}
 
 	a.Session.Model = "second"
 
-	if a.contextLimit() != 8192 {
-		t.Fatal("override leaked across models")
+	if a.contextLimit() != 131072 {
+		t.Fatal("override leaked across models, or a model without one does not get its own capacity")
 	}
 
 	a.Config.Provider = "codex"

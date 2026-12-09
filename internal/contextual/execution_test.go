@@ -4,7 +4,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/erdajt/wraith/internal/config"
 	"github.com/erdajt/wraith/internal/session"
 )
 
@@ -29,7 +28,7 @@ func TestOnlyExplicitWellFormedRequestsAreActionable(t *testing.T) {
 }
 
 func TestExecutionPolicyIsIsolatedFromCompaction(t *testing.T) {
-	c := config.Default()
+	c := settled()
 	s := session.New("test")
 	if !strings.Contains(ForChat(s, c, "")[0].Content, AgentPrompt) {
 		t.Fatal("agent policy missing")
@@ -51,7 +50,7 @@ func TestExecutionPolicyIsIsolatedFromCompaction(t *testing.T) {
 }
 
 func TestContextBudgetCannotOverflowWithLargeCapacities(t *testing.T) {
-	c := config.Default()
+	c := settled()
 	c.Context = int(^uint(0) >> 1)
 	c.Predict = c.Context
 

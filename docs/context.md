@@ -12,10 +12,11 @@ the resolution order is:
 
 1. `providers.<name>.model_contexts.<model-id>` when set.
 2. the provider's positive `context` value.
-3. discovered model capacity. ollama's automatic capacity is capped by the global `context` budget, 8192 by default; codex uses its cached model metadata.
-4. when metadata is absent, the global budget for ollama, 272000 for codex CLI, 200000 for Anthropic or claude CLI, and 128000 for compatible APIs.
+3. for ollama, the global `context` when it is set. it is zero by default, which leaves the capacity to the model; a positive value caps what the model reports.
+4. the model's own capacity, as its provider reports it. codex uses its cached model metadata. an ollama model whose file sets `num_ctx` gets that; any other is loaded at 8192 and grown by doubling towards its own limit for as long as ollama keeps it entirely on the graphics card, because a context the card cannot hold moves the model to the processor. the size found is kept in `contexts.json` in wraith's cache directory and tried first at the next start; `/context` says what the model itself takes when that is more.
+5. when the provider says nothing: 8192 for ollama, 272000 for codex CLI, 200000 for Anthropic or claude CLI, and 128000 for compatible APIs.
 
-these fallback values are application budgets, not assertions that every backend model supports them. explicit overrides accept any positive integer and are never clamped to the discovered value. set a provider default or a model override when its service documents a different capacity.
+the values of step 5 are application budgets, not assertions that every backend model supports them. explicit overrides accept any positive integer and are never clamped to the discovered value. set a provider default or a model override when its service documents a different capacity.
 
 ```yaml
 providers:

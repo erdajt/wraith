@@ -2,36 +2,38 @@ package config
 
 import "maps"
 
-// ContextFor resolves capacity from explicit, model, provider and reported limits.
+// unsaidContext is the capacity assumed for a model whose provider has not said what it takes.
+var unsaidContext = map[string]int{"ollama": 8192, "anthropic": 200000, "claude-cli": 200000, "codex-cli": 272000, "": 128000}
+
+// ContextSet reports whether the configuration names a capacity for the model, so none is worked out for it.
+func (c Config) ContextSet(model string) bool {
+	p := c.Providers[c.Provider]
+	return p.ModelContexts[model] > 0 || p.Context > 0 || p.Kind == "ollama" && c.Context > 0
+}
+
+// ContextFor resolves capacity: what the configuration names for the model, the provider or ollama, else what
+// the model itself reports, else an assumption for the kind of provider.
 func (c Config) ContextFor(model string, reported int) int {
 	p := c.Providers[c.Provider]
 	if capacity := p.ModelContexts[model]; capacity > 0 {
 		return capacity
 	}
-
 	if p.Context > 0 {
 		return p.Context
 	}
-
-	if p.Kind == "ollama" {
+	if p.Kind == "ollama" && c.Context > 0 {
 		if reported > 0 {
 			return min(c.Context, reported)
 		}
 		return c.Context
 	}
-
 	if reported > 0 {
 		return reported
 	}
-
-	switch p.Kind {
-	case "anthropic", "claude-cli":
-		return 200000
-	case "codex-cli":
-		return 272000
-	default:
-		return 128000
+	if capacity, ok := unsaidContext[p.Kind]; ok {
+		return capacity
 	}
+	return unsaidContext[""]
 }
 
 // WithModelContext copies configuration with a context override for the selected model.

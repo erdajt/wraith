@@ -144,10 +144,10 @@ bindings:
     s: settings
     t: think
 auto_start: true
-version: 1
+version: 2
 host: http://127.0.0.1:11434
 model: hf.co/filvyb/Qwen3.5-9B-heretic-v2-GGUF:Q5_K_M
-context: 8192
+context: 0
 predict: 2048
 threads: 6
 temperature: 0.3

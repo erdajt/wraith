@@ -121,3 +121,16 @@ func TestSavedBindingsFollowRemovedCommandNames(t *testing.T) {
 		}
 	}
 }
+
+// TestAConfigurationOfTheFirstVersionLeavesTheContextToTheModel drops the 8192 every old file carried and keeps a chosen size.
+func TestAConfigurationOfTheFirstVersionLeavesTheContextToTheModel(t *testing.T) {
+	for text, want := range map[string]int{"version: 1\ncontext: 8192\n": 0, "version: 1\ncontext: 16384\n": 16384, "version: 2\ncontext: 8192\n": 8192} {
+		path := File(t.TempDir())
+		if err := os.WriteFile(path, []byte(text), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if c, err := Load(path); err != nil || c.Context != want || c.Version != 2 {
+			t.Fatalf("%q loaded as context %d, version %d: %v", text, c.Context, c.Version, err)
+		}
+	}
+}

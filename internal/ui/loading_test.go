@@ -2,8 +2,11 @@ package ui
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"reflect"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/erdajt/wraith/internal/ollama"
@@ -95,5 +98,48 @@ func TestPreloadUsesModelCapacity(t *testing.T) {
 		if loaded != want || a.contextLimit() != want {
 			t.Fatalf("loaded %d, displayed %d, want %d", loaded, a.contextLimit(), want)
 		}
+	}
+}
+
+// TestALocalModelIsLoadedWithTheContextItsCardHolds gives a model with no context named the largest one that
+// stays on the graphics card, says what the model itself takes, and starts from the remembered size next time.
+func TestALocalModelIsLoadedWithTheContextItsCardHolds(t *testing.T) {
+	a := fixture(t)
+	var loads []int
+	a.Client.HTTP.Transport = transport(func(r *http.Request) (*http.Response, error) {
+		switch r.URL.Path {
+		case "/api/tags":
+			return response(`{"models":[]}`), nil
+		case "/api/show":
+			return response(`{"model_info":{"test.context_length":262144}}`), nil
+		case "/api/ps":
+			on := 100
+			if loads[len(loads)-1] > 40000 {
+				on = 70
+			}
+			return response(fmt.Sprintf(`{"models":[{"name":%q,"size":100,"size_vram":%d}]}`, a.Session.Model, on)), nil
+		}
+		var req struct {
+			Options ollama.Options `json:"options"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			t.Fatal(err)
+		}
+		loads = append(loads, req.Options.Context)
+		return response(`{"done":true}`), nil
+	})
+	a.Update(a.probe()())
+	if a.contextLimit() != 32768 || a.Info.ContextLimit != 262144 || !slices.Equal(loads, []int{8192, 16384, 32768, 65536, 32768}) {
+		t.Fatalf("context %d of %d after loads %v: %q", a.contextLimit(), a.Info.ContextLimit, loads, a.notice)
+	}
+	a.runCommand("context")
+	if !strings.Contains(a.notice, "the model takes up to 262144") {
+		t.Fatalf("the model's own limit is not said: %q", a.notice)
+	}
+
+	loads = nil
+	a.Update(a.probe()())
+	if a.contextLimit() != 32768 || !slices.Equal(loads, []int{32768}) {
+		t.Fatalf("the remembered context was not tried first: %v", loads)
 	}
 }

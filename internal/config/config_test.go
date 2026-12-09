@@ -139,13 +139,9 @@ func TestContextHasNoApplicationCeiling(t *testing.T) {
 		}
 	}
 
-	for _, size := range []int{0, -1} {
-		c := Default()
-		c.Context = size
-
-		if c.Validate() == nil {
-			t.Fatalf("accepted context %d", size)
-		}
+	c := Default()
+	if c.Context = -1; c.Validate() == nil {
+		t.Fatal("accepted a negative context")
 	}
 }
 

@@ -7,7 +7,6 @@ import (
 	"testing"
 	"unicode/utf8"
 
-	"github.com/erdajt/wraith/internal/config"
 	"github.com/erdajt/wraith/internal/ollama"
 	"github.com/erdajt/wraith/internal/session"
 )
@@ -52,7 +51,7 @@ func longSession() session.Session {
 
 func TestCompactionPreservesLedgerPinsRecentTurnsAndAudit(t *testing.T) {
 	s := longSession()
-	c := config.Default()
+	c := settled()
 	f := &fakeChat{}
 	got, err := Compact(context.Background(), f, s, c, "", nil, nil)
 	if err != nil {
@@ -86,7 +85,7 @@ func TestCompactionPreservesLedgerPinsRecentTurnsAndAudit(t *testing.T) {
 func TestFailedCompactionLeavesOriginal(t *testing.T) {
 	for _, f := range []*fakeChat{{fail: true}, {truncated: true}} {
 		s := longSession()
-		got, err := Compact(context.Background(), f, s, config.Default(), "", nil, nil)
+		got, err := Compact(context.Background(), f, s, settled(), "", nil, nil)
 		if err == nil || len(got.Messages) != len(s.Messages) || got.Summary != "" {
 			t.Fatal("failed compaction replaced context")
 		}
@@ -136,7 +135,7 @@ func TestContextReservesOutputAndKeepsInstructions(t *testing.T) {
 
 	s.Messages = []session.Message{{Role: "user", Content: strings.Repeat("a", 30000)}}
 
-	if Fits(s, config.Default(), "") == nil {
+	if Fits(s, settled(), "") == nil {
 		t.Fatal("overflow was accepted")
 	}
 }

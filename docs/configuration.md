@@ -25,7 +25,7 @@ context accepts any positive integer representable by the binary. model architec
 | `host` | `http://127.0.0.1:11434` | fallback ollama endpoint |
 | `auto_start` | `true` | start a refused local ollama endpoint |
 | `model` | qwen3.5 heretic 9b q5 | initial model |
-| `context` / `predict` | `8192` / `2048` | automatic local-inference context budget and generated-token budget |
+| `context` / `predict` | `0` / `2048` | local-inference context, zero for [the model's own](context.md), and generated-token budget |
 | `providers.<name>.context` | `0` | provider capacity override; zero uses automatic defaults |
 | `providers.<name>.model_contexts` | empty | capacity overrides keyed by exact model id |
 | `thinking` | `auto` | native model default or supported effort value |

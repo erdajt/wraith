@@ -4,9 +4,14 @@ import "testing"
 
 func TestContextResolutionKeepsProviderAndModelOverridesSeparate(t *testing.T) {
 	c := Default()
-	if c.ContextFor("local", 262144) != 8192 || c.ContextFor("small", 4096) != 4096 {
-		t.Fatal("local automatic context ignored memory budget or model capacity")
+	if c.ContextSet("local") || c.ContextFor("local", 262144) != 262144 || c.ContextFor("unsaid", 0) != 8192 {
+		t.Fatal("a local model's own context is not the default")
 	}
+	c.Context = 8192
+	if !c.ContextSet("local") || c.ContextFor("local", 262144) != 8192 || c.ContextFor("small", 4096) != 4096 {
+		t.Fatal("a named local context ignored the memory budget or the model's capacity")
+	}
+	c.Context = 0
 
 	c.Provider = "codex"
 

@@ -138,6 +138,19 @@ func (c *Client) EnsureServer(ctx context.Context, auto bool, path string) error
 	return nil
 }
 
+// Fit loads an ollama model with the largest context its graphics card holds and returns that context;
+// other providers need no preload and keep the window their model reports.
+func (c *Client) Fit(ctx context.Context, model, keepAlive string, info ollama.Info, options ollama.Options, remembered int) (int, error) {
+	if c.Profile.Kind != "ollama" {
+		return info.ContextWindow, nil
+	}
+	private, _, err := c.privateRequest(ollama.Request{Model: model})
+	if err != nil {
+		return 0, err
+	}
+	return private.Client.Fit(ctx, model, keepAlive, info, options, remembered)
+}
+
 // Load warms an ollama model; other providers need no preload.
 func (c *Client) Load(ctx context.Context, model, keepAlive string, options ollama.Options) error {
 	if c.Profile.Kind == "ollama" {

@@ -85,7 +85,7 @@ func TestInvalidSavedConfigRetainsEditedFile(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err = os.WriteFile(f.Path, []byte(`{"context":0}`), 0600); err != nil {
+	if err = os.WriteFile(f.Path, []byte(`{"context":-1}`), 0600); err != nil {
 		t.Fatal(err)
 	}
 
@@ -95,7 +95,7 @@ func TestInvalidSavedConfigRetainsEditedFile(t *testing.T) {
 		t.Fatal("invalid edits were deleted")
 	}
 
-	if a.Config.Context != 8192 || !strings.Contains(a.notice, f.Path) {
+	if a.Config.Context != 0 || !strings.Contains(a.notice, f.Path) {
 		t.Fatal("invalid config replaced settings or recovery path missing")
 	}
 }

@@ -83,6 +83,9 @@ func (a *App) modelCommand(name, arg string) tea.Cmd {
 		a.popup = &menu{Kind: "theme", Title: "choose a theme", Items: items}
 	case "context":
 		a.notice = fmt.Sprintf("~%d / %d context tokens · output reserve %d · %d ledger facts · %d pins · %d archives · measured last prompt %d", a.chatUsed(), a.contextLimit(), a.Config.Predict, len(a.Session.Facts), len(a.Session.Pins), len(a.Session.Archives), a.Session.Usage.Prompt)
+		if limit := a.Info.ContextLimit; limit > a.contextLimit() {
+			a.notice += fmt.Sprintf(" · the model takes up to %d · /set context", limit)
+		}
 	case "compact":
 		return a.later("compact", "compaction", true, a.startCompact)
 	case "cancel":

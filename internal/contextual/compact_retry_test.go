@@ -5,7 +5,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/erdajt/wraith/internal/config"
 	"github.com/erdajt/wraith/internal/ollama"
 	"github.com/erdajt/wraith/internal/session"
 )
@@ -37,7 +36,7 @@ func (f *retryChat) Chat(_ context.Context, r ollama.Request, _ func(ollama.Resp
 func TestCompactionRetriesWithFailureFeedback(t *testing.T) {
 	f := &retryChat{repair: true}
 	s := longSession()
-	result, err := Compact(context.Background(), f, s, config.Default(), "", nil, nil)
+	result, err := Compact(context.Background(), f, s, settled(), "", nil, nil)
 	if err != nil || !f.feedback || len(result.Messages) >= len(s.Messages) {
 		t.Fatalf("retry: %v, feedback %v", err, f.feedback)
 	}
@@ -46,7 +45,7 @@ func TestCompactionRetriesWithFailureFeedback(t *testing.T) {
 func TestCompactionStopsAfterThreeRetriesWithoutMutation(t *testing.T) {
 	f := &retryChat{}
 	s := longSession()
-	result, err := Compact(context.Background(), f, s, config.Default(), "", nil, nil)
+	result, err := Compact(context.Background(), f, s, settled(), "", nil, nil)
 	if err == nil || f.calls != 4 || result.Summary != s.Summary || len(result.Messages) != len(s.Messages) {
 		t.Fatalf("calls %d error %v", f.calls, err)
 	}
