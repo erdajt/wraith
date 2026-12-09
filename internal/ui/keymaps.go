@@ -70,6 +70,10 @@ func (a *App) keyScope() string { return a.keyOwner() + ":" + a.inputMode() }
 
 // key resolves user mappings before forwarding unmatched input to its original editor.
 func (a *App) key(k tea.KeyMsg) tea.Cmd {
+	if k.Type == tea.KeyEsc && k.Alt {
+		k.Alt = false
+		return tea.Batch(a.key(k), a.key(k))
+	}
 	if k.Type == tea.KeyRunes && len(k.Runes) > 1 && !k.Paste && !k.Alt {
 		keys := make([]tea.KeyMsg, 0, len(k.Runes))
 		for _, r := range k.Runes {
@@ -109,6 +113,9 @@ func (a *App) key(k tea.KeyMsg) tea.Cmd {
 	}
 	if k.Paste {
 		keys := append(append([]tea.KeyMsg(nil), a.keyPending...), k)
+		if a.popup == nil && a.shellFocused() {
+			keys = []tea.KeyMsg{k}
+		}
 		a.keyPending = nil
 		return a.replayKeys(keys, a.keyScope())
 	}
@@ -192,9 +199,6 @@ func (a *App) keymapTimeout(serial uint64) tea.Cmd {
 		a.notice = "key sequence cancelled after focus changed"
 		return nil
 	}
-	if a.popup == nil && a.shellFocused() {
-		return nil
-	}
 	names := make([]string, len(keys))
 	for i, key := range keys {
 		names[i] = key.String()
@@ -202,6 +206,9 @@ func (a *App) keymapTimeout(serial uint64) tea.Cmd {
 	match := a.lookupSurfaceKeys(names)
 	if defaults {
 		match = a.keymaps.LookupDefault(a.inputMode(), names)
+	}
+	if a.popup == nil && a.shellFocused() && !match.Exact {
+		return nil
 	}
 	if match.Exact {
 		if match.Action == "focus.next" && len(keys) == 1 {
