@@ -6,7 +6,7 @@ inside a terminal, ordinary keys and `ctrl+c` go to the shell. wraith reserves i
 
 ## copy mode
 
-press escape three times within a second to open a stable scrollback snapshot. use vim motions, counts, `/`, `n`/`N`, `v`/`V`, `y`, `Y`, `ye` and `yf<char>` to browse and copy. search highlights matches and moves the cursor to them. `r` refreshes the snapshot; `i`, `q` or escape returns to live input. the first two escape keys still reach the foreground program.
+press escape twice within a second to enter normal mode over a stable scrollback snapshot. use vim motions, counts, `/`, `n`/`N`, `v`/`V`, `y`, `Y`, `ye` and `yf<char>` to browse and copy. search highlights matches and moves the cursor to them. `r` refreshes the snapshot; `i`, `q` or escape returns to live input. the first escape still reaches the foreground program.
 
 ## appearance
 

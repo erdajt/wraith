@@ -55,7 +55,7 @@ it is drawn by the `statusline` package, which ships with wraith and loads throu
 | blocks | `<leader>b`, `/blocks`, or enter on a command under the cursor |
 | leader menu | space; configurable nested sequences with hints |
 | shell panes | `alt+e` centered scratch shell; `alt+s` right shell; `ctrl+\` returns focus |
-| terminal copy mode | triple escape; vim motions, visual selection and search; `i` returns live input |
+| terminal normal mode | escape twice; vim motions, visual selection and search; `i` returns live input |
 | output sharing | `ctrl+g` in tracked output or terminal copy mode; hidden when auto sharing is enabled |
 | quit | `q` in normal mode, or `ctrl+q` globally |
 

@@ -13,11 +13,19 @@ func TestTerminalCopyModeSnapshotsSearchesAndYanks(t *testing.T) {
 	s := terminal.NewScreen(40, 4, 50)
 	s.Feed([]byte("first\r\ncall(a, bee)\r\nlast"))
 	a.panes[1] = &pane{Screen: s}
-	a.terminalReaderKey(1, tea.KeyMsg{Type: tea.KeyEsc, Alt: true})
+	if handled, _ := a.terminalReaderKey(1, tea.KeyMsg{Type: tea.KeyEsc}); handled || a.panes[1].Reader != nil {
+		t.Fatal("the first escape did not reach the shell")
+	}
 	a.terminalReaderKey(1, tea.KeyMsg{Type: tea.KeyEsc})
 	r := a.panes[1].Reader
 	if r == nil {
-		t.Fatal("triple escape did not enter copy mode")
+		t.Fatal("escape pressed twice did not enter normal mode")
+	}
+	for _, named := range []tea.KeyType{tea.KeyUp, tea.KeyLeft, tea.KeyDown, tea.KeyRight, tea.KeyHome, tea.KeyEnd} {
+		a.terminalReaderKey(1, tea.KeyMsg{Type: named})
+	}
+	if r.Buffer.String() != "first\ncall(a, bee)\nlast" {
+		t.Fatalf("a named key was typed into the snapshot: %q", r.Buffer.String())
 	}
 
 	a.terminalReaderKey(1, key("/call"))

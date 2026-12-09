@@ -84,11 +84,19 @@ func (r *reader) key(k tea.KeyMsg, height int) (string, bool) {
 		}
 	}
 
-	b.Key(key, key)
+	b.Key(key, typed(key))
 	if b.Yanked && len(b.Register) > 0 {
 		return string(b.Register), false
 	}
 	return "", false
+}
+
+// typed is the character a key types, and nothing for a key that has a name instead.
+func typed(key string) string {
+	if utf8.RuneCountInString(key) != 1 {
+		return ""
+	}
+	return key
 }
 
 // lines renders the cursor's viewport with search and visual-selection highlights.

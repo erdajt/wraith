@@ -82,7 +82,7 @@ edit prompts with vim motions or your own editor. search and yank conversations.
 | space | leader hints; sequences are configurable |
 | space `b`, space `j` | blocks or jobs |
 | `alt+e`, `alt+s` | scratch shell or side shell |
-| `ctrl+\`, triple escape in a shell | return focus, or enter copy mode |
+| `ctrl+\`, escape twice in a shell | return focus, or enter normal mode over its text |
 | `q` or `:q` in normal mode | close one conversation window, exit the last |
 | `:qa`, `ctrl+q` | quit all windows; warn on an unsent draft |
 | `:wq`, `:q!`, `:qa!` | save draft and quit, or explicitly discard it |

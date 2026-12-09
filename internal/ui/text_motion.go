@@ -43,7 +43,7 @@ func (a *App) moveChatText(key string, count int) tea.Cmd {
 	if b.Pending == "" && count > 1 {
 		b.Count = strconv.Itoa(count)
 	}
-	b.Key(key, key)
+	b.Key(key, typed(key))
 	a.chatMotionPending, a.chatCount, a.chatMotionCount = b.Pending, b.Count, b.OperatorCount
 	a.chatCursor, a.chatColumn = 0, 0
 	for _, r := range b.Text[:b.Pos] {

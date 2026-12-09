@@ -30,7 +30,7 @@ func terminalText(s *terminal.Screen) string {
 	return strings.TrimRight(strings.Join(lines, "\n"), "\n")
 }
 
-// terminalReaderKey handles read-only terminal navigation and the triple-escape entry sequence.
+// terminalReaderKey handles read-only terminal navigation and enters it on escape pressed twice.
 func (a *App) terminalReaderKey(index int, k tea.KeyMsg) (bool, tea.Cmd) {
 	p := a.panes[index]
 	if p.Reader != nil {
@@ -64,7 +64,7 @@ func (a *App) terminalReaderKey(index int, k tea.KeyMsg) (bool, tea.Cmd) {
 		if k.Alt {
 			p.Escapes++
 		}
-		if p.Escapes >= 3 {
+		if p.Escapes >= 2 {
 			p.Escapes = 0
 			p.Reader = newReader(terminalText(p.Screen))
 			p.Reader.Buffer.Key("G", "G")
