@@ -100,6 +100,9 @@ func (a *App) copyText(text string, linewise bool) tea.Cmd {
 		defer cancel()
 
 		cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
+		if linewise {
+			text = strings.TrimSuffix(text, "\n")
+		}
 		cmd.Stdin = strings.NewReader(text)
 		return copiedMsg{Err: cmd.Run()}
 	}

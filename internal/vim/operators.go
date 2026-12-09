@@ -76,8 +76,6 @@ func (b *Buffer) pendingKey(key, text string, n int) bool {
 					z = b.lineEnd(z + 1)
 				}
 			}
-			// the lines go with the break that ends them, and the last line of the text with the one before it,
-			// so an empty last line is a line like any other. a change keeps the line and empties it.
 			before := false
 			if op != "c" {
 				if z < len(b.Text) {
@@ -87,13 +85,11 @@ func (b *Buffer) pendingKey(key, text string, n int) bool {
 				}
 			}
 			b.apply(op, a, z, true)
+			if before {
+				b.Register = b.Register[1:]
+			}
 			if op != "c" {
-				// a register of whole lines is the lines, each with its break, wherever they stood.
-				if before {
-					b.Register = append(b.Register[1:], '\n')
-				} else if len(b.Register) == 0 || b.Register[len(b.Register)-1] != '\n' {
-					b.Register = append(b.Register, '\n')
-				}
+				b.wholeLines()
 			}
 			if op == "d" {
 				b.Pos = b.lineStart(b.Pos)
@@ -138,4 +134,11 @@ func (b *Buffer) pendingKey(key, text string, n int) bool {
 	}
 
 	return false
+}
+
+// wholeLines ends a register of lines with a break, wherever the lines stood.
+func (b *Buffer) wholeLines() {
+	if n := len(b.Register); n == 0 || b.Register[n-1] != '\n' {
+		b.Register = append(b.Register, '\n')
+	}
 }

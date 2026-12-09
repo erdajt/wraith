@@ -39,7 +39,7 @@ func TestSharedBufferEditingUndoAndReadonlyMotions(t *testing.T) {
 		t.Fatal("read-only input changed buffer text")
 	}
 	a.feedInput("G0Y")
-	if got := string(a.focusedSurfaceView().reader.Buffer.Register); got != "last" {
+	if got := string(a.focusedSurfaceView().reader.Buffer.Register); got != "last\n" {
 		t.Fatalf("read-only line yank = %q", got)
 	}
 }

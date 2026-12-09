@@ -27,8 +27,12 @@ func TestPromptYanksReachClipboardAndRegister(t *testing.T) {
 				t.Fatal("yank did not invoke clipboard")
 			}
 
+			want := string(a.Prompt.Register)
+			if a.Prompt.Linewise {
+				want = "call(args)"
+			}
 			got, err := os.ReadFile(path)
-			if err != nil || string(got) != string(a.Prompt.Register) {
+			if err != nil || string(got) != want {
 				t.Fatalf("clipboard %q: %v", got, err)
 			}
 

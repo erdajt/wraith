@@ -106,6 +106,9 @@ func TestLinesAreDeletedAndPutBackWhole(t *testing.T) {
 		{"the last line yanked and put above the first", "one\ntwo", 5, "yyggP", "two\none\ntwo", "two\n", 0},
 		{"a line yanked and put below twice", "one\ntwo", 0, "yy2p", "one\none\none\ntwo", "one\n", 4},
 		{"a line changed keeps its place", "one\ntwo\nthree", 5, "cc", "one\n\nthree", "two", 4},
+		{"the last line selected whole", "one\ntwo", 5, "Vd", "one", "two\n", 0},
+		{"an empty last line selected whole", "one\n", 4, "Vd", "one", "\n", 0},
+		{"the last line yanked with Y", "one\ntwo", 5, "Y", "one\ntwo", "two\n", 4},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			b := New()

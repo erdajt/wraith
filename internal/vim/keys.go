@@ -126,11 +126,24 @@ func (b *Buffer) Key(key, text string) {
 		if key == "d" || key == "c" || key == "y" {
 			a, z := min(b.Anchor, b.Pos), max(b.Anchor, b.Pos)+1
 			line := b.Mode == "visual-line"
+			before := false
 			if line {
+				before = key == "d" && b.lineEnd(z-1) == len(b.Text)
 				a = b.lineStart(a)
 				z = min(len(b.Text), b.lineEnd(z-1)+1)
+				if before = before && a > 0; before {
+					a--
+				}
 			}
 			b.apply(key, a, z, line)
+			if before {
+				b.Register = b.Register[1:]
+				b.Pos = b.lineStart(b.Pos)
+				b.clamp()
+			}
+			if line && key != "c" {
+				b.wholeLines()
+			}
 			return
 		}
 	}
@@ -192,6 +205,7 @@ func (b *Buffer) Key(key, text string) {
 			}
 		}
 		b.apply("y", start, min(len(b.Text), end+1), true)
+		b.wholeLines()
 	case "D", "C":
 		op := "d"
 		if key == "C" {
@@ -205,7 +219,6 @@ func (b *Buffer) Key(key, text string) {
 			r := append([]rune(nil), b.Register...)
 
 			if b.Linewise {
-				// whole lines go below or above the line of the cursor, each with its break.
 				if !strings.HasSuffix(string(r), "\n") {
 					r = append(r, '\n')
 				}
@@ -215,7 +228,6 @@ func (b *Buffer) Key(key, text string) {
 					if b.Pos < len(b.Text) {
 						b.Pos++
 					} else {
-						// below the last line: the break goes before the lines, not after them.
 						lines = "\n" + strings.TrimSuffix(lines, "\n")
 					}
 				} else {
@@ -229,7 +241,8 @@ func (b *Buffer) Key(key, text string) {
 				}
 				b.clamp()
 				break
-			} else if key == "p" {
+			}
+			if key == "p" {
 				b.Pos = min(len(b.Text), b.Pos+1)
 			}
 

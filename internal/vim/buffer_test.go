@@ -151,7 +151,7 @@ func TestVisualDeletesAndUndoClearSelection(t *testing.T) {
 		text, register string
 	}{
 		{[]string{"v", "l", "x"}, "pha beta", "al"},
-		{[]string{"v", "l", "X"}, "", "alpha beta"},
+		{[]string{"v", "l", "X"}, "", "alpha beta\n"},
 		{[]string{"A", "runes", "esc", "v", "u"}, "alpha beta", ""},
 	} {
 		b := normal("alpha beta")
@@ -292,7 +292,7 @@ func TestReverseLineSelectionAndNestedPairMotions(t *testing.T) {
 		t.Fatalf("reverse line selection lost complete lines: %d:%d", left, right)
 	}
 	keys(b, "y")
-	if string(b.Register) != "two\nthree" || !b.Linewise || b.Pos != 4 || b.Mode != "normal" {
+	if string(b.Register) != "two\nthree\n" || !b.Linewise || b.Pos != 4 || b.Mode != "normal" {
 		t.Fatal("line yank lost selection or register type")
 	}
 
