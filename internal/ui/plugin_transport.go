@@ -7,10 +7,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 
 	"github.com/erdajt/wraith/internal/ollama"
 	"github.com/erdajt/wraith/internal/plugin"
+	"github.com/erdajt/wraith/internal/session"
 )
 
 type luaProvider struct {
@@ -33,6 +35,66 @@ type providerCall struct {
 	Arguments json.RawMessage `json:"arguments"`
 }
 
+// providerModel is an entry of an extension's model list; all but the name is optional.
+type providerModel struct {
+	Name     string          `json:"name"`
+	Size     int64           `json:"size"`
+	Label    string          `json:"label"`
+	Context  int             `json:"context_window"`
+	Thinking ollama.Thinking `json:"thinking"`
+}
+
+// providerMessage is a message as an extension reads it: an earlier call stands on the assistant message that
+// made it and on the tool message that answers it.
+type providerMessage struct {
+	session.Message
+	Call *providerEarlier `json:"call,omitempty"`
+}
+
+type providerEarlier struct {
+	ID        string          `json:"id"`
+	Name      string          `json:"name"`
+	Arguments json.RawMessage `json:"arguments,omitempty"`
+}
+
+// Replays reports whether the extension asked for earlier calls as calls.
+func (p *luaProvider) Replays() bool { return p.definition.Calls }
+
+// wire is a request as an extension reads it.
+func wire(request ollama.Request) any {
+	messages := make([]providerMessage, 0, len(request.Messages))
+	for _, m := range request.Messages {
+		message := providerMessage{Message: m}
+		if m.Call != nil {
+			message.Call = &providerEarlier{ID: m.Call.ID, Name: m.Call.Name, Arguments: m.Call.Arguments}
+		}
+		messages = append(messages, message)
+	}
+	return struct {
+		ollama.Request
+		Messages []providerMessage `json:"messages"`
+	}{request, messages}
+}
+
+// thinkingValues checks that the thinking levels an extension names are booleans or short text.
+func thinkingValues(thinking ollama.Thinking) error {
+	if len(thinking.Values) > 32 {
+		return errors.New("extension provider returned invalid model limits")
+	}
+	for _, value := range append(slices.Clone(thinking.Values), thinking.Default) {
+		switch value := value.(type) {
+		case nil, bool:
+		case string:
+			if len(value) > 128 {
+				return errors.New("extension provider thinking value exceeds 128 bytes")
+			}
+		default:
+			return errors.New("extension provider thinking values must be boolean or text")
+		}
+	}
+	return nil
+}
+
 // begin freezes the accepted implementation and lets the ui dispatch its asynchronous callback.
 func (p *luaProvider) begin(ctx context.Context, method string, data any) (*plugin.Invocation, error) {
 	encoded, err := json.Marshal(data)
@@ -51,7 +113,7 @@ func (p *luaProvider) begin(ctx context.Context, method string, data any) (*plug
 func decodeProviderValue(data []byte, target any) error {
 	data = bytes.TrimSpace(data)
 	expected := byte('{')
-	if _, models := target.(*[]ollama.Model); models {
+	if _, models := target.(*[]providerModel); models {
 		expected = '['
 	}
 	if len(data) == 0 || data[0] != expected {
@@ -90,19 +152,24 @@ func (p *luaProvider) metadata(ctx context.Context, method string, request, targ
 
 // Models validates model identifiers before exposing them in the native picker.
 func (p *luaProvider) Models(ctx context.Context) ([]ollama.Model, error) {
-	var models []ollama.Model
-	if err := p.metadata(ctx, "models", map[string]any{}, &models); err != nil {
+	var listed []providerModel
+	if err := p.metadata(ctx, "models", map[string]any{}, &listed); err != nil {
 		return nil, err
 	}
-	if len(models) > 1024 {
+	if len(listed) > 1024 {
 		return nil, errors.New("extension provider returned more than 1024 models")
 	}
 	seen := map[string]bool{}
-	for _, model := range models {
-		if strings.TrimSpace(model.Name) == "" || len(model.Name) > 512 || strings.ContainsAny(model.Name, "\x00\r\n\x1b") || model.Size < 0 || seen[model.Name] {
+	models := make([]ollama.Model, 0, len(listed))
+	for _, model := range listed {
+		if strings.TrimSpace(model.Name) == "" || len(model.Name) > 512 || strings.ContainsAny(model.Name+model.Label, "\x00\r\n\x1b") || len(model.Label) > 128 || model.Size < 0 || model.Context < 0 || seen[model.Name] {
 			return nil, errors.New("extension provider returned an invalid or repeated model")
 		}
+		if err := thinkingValues(model.Thinking); err != nil {
+			return nil, err
+		}
 		seen[model.Name] = true
+		models = append(models, ollama.Model{Name: model.Name, Size: model.Size, Label: model.Label, Context: model.Context, Thinking: model.Thinking})
 	}
 	return models, nil
 }
@@ -113,7 +180,7 @@ func (p *luaProvider) Show(ctx context.Context, model string) (ollama.Info, erro
 	if err := p.metadata(ctx, "show", map[string]string{"model": model}, &info); err != nil {
 		return info, err
 	}
-	if info.ContextWindow < 0 || len(info.Capabilities) > 32 || len(info.Thinking.Values) > 32 {
+	if info.ContextWindow < 0 || len(info.Capabilities) > 32 {
 		return ollama.Info{}, errors.New("extension provider returned invalid model limits")
 	}
 	for _, capability := range info.Capabilities {
@@ -121,23 +188,15 @@ func (p *luaProvider) Show(ctx context.Context, model string) (ollama.Info, erro
 			return ollama.Info{}, errors.New("extension provider returned an invalid capability")
 		}
 	}
-	for _, value := range append(info.Thinking.Values, info.Thinking.Default) {
-		switch value := value.(type) {
-		case nil, bool:
-		case string:
-			if len(value) > 128 {
-				return ollama.Info{}, errors.New("extension provider thinking value exceeds 128 bytes")
-			}
-		default:
-			return ollama.Info{}, errors.New("extension provider thinking values must be boolean or text")
-		}
+	if err := thinkingValues(info.Thinking); err != nil {
+		return ollama.Info{}, err
 	}
 	return info, nil
 }
 
 // Chat forwards ordered deltas while retaining native privacy, repair and action normalization.
 func (p *luaProvider) Chat(ctx context.Context, request ollama.Request, emit func(ollama.Response)) (result ollama.Response, err error) {
-	invocation, err := p.begin(ctx, "chat", request)
+	invocation, err := p.begin(ctx, "chat", wire(request))
 	if err != nil {
 		return result, err
 	}

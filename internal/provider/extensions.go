@@ -19,6 +19,9 @@ type Adapter interface {
 	Chat(context.Context, ollama.Request, func(ollama.Response)) (ollama.Response, error)
 }
 
+// Replayer is an adapter whose provider takes a conversation's earlier calls as calls.
+type Replayer interface{ Replays() bool }
+
 // PromptMessage keeps protected evidence behind an immutable request-local reference.
 type PromptMessage struct {
 	Role      string `json:"role"`

@@ -3,6 +3,7 @@ package ui
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"strings"
 	"testing"
@@ -99,6 +100,53 @@ func TestLuaProviderDiscoveryStreamingAndNativeActions(t *testing.T) {
 	command, err := contextual.RequestedCommand(response.Message.Content)
 	if err != nil || command == nil || command.Command != "printf wraith::TARGET" || !strings.HasPrefix(response.Message.Content, "ready") || response.Message.Thinking != "checking" || response.PromptCount != 40 || len(models) != 1 || models[0].Name != "local" || info.ContextWindow != 32768 || streamed.String() != response.Message.Content {
 		t.Fatalf("provider contract mismatch: models=%+v info=%+v response=%+v streamed=%q command=%+v err=%v", models, info, response, streamed.String(), command, err)
+	}
+}
+
+// TestLuaProviderTakesEarlierCallsAsCallsWhenItAsks gives a provider that asked for it each answered call as a call
+// with its tool result, leaves one that did not ask on the stored text, and reads what a list says of a model.
+func TestLuaProviderTakesEarlierCallsAsCallsWhenItAsks(t *testing.T) {
+	a := pluginFixture(t, `local function provider(calls)
+ return {
+  calls=calls,
+  models=function(ctx) wraith.invocation.finish(ctx.invocation.id,{{name="local",label="Local One",context_window=65536,thinking={values={"low","high"}}}}) end,
+  show=function(ctx) wraith.invocation.finish(ctx.invocation.id,{context_window=65536,capabilities={"tools"}}) end,
+  chat=function(ctx)
+   local messages=ctx.data.messages
+   local called,answered=messages[#messages-1],messages[#messages]
+   local right
+   if calls then
+    right=called.role=="assistant" and called.call.name=="request_command" and called.call.arguments.command=="printf ready"
+     and answered.role=="tool" and answered.call.id==called.call.id and answered.content:find("ready",1,true)~=nil
+   else
+    right=called.call==nil and answered.call==nil and answered.role=="user"
+   end
+   wraith.invocation.finish(ctx.invocation.id,{content=right and "done" or wraith.json.encode(messages),reason="stop"})
+  end,
+ }
+end
+wraith.providers.register("replaying",provider(true))
+wraith.providers.register("plain",provider(false))`)
+	request, _ := contextual.NormalizeAction("agent", "", []ollama.Call{{Name: "request_command", Arguments: []byte(`{"command":"printf ready","reason":"check"}`)}})
+	history := []session.Message{{Role: "user", Content: "print it"}, {Role: "assistant", Content: request}, {Role: "user", Automated: true, Content: "ready"}}
+	err := runTransport(t, a, func() error {
+		for _, name := range []string{"replaying", "plain"} {
+			c := a.Config
+			c.Provider, c.Providers = name, map[string]config.Provider{name: {Kind: "plugin", Model: "local", ActionProtocol: "native"}}
+			client := a.providerClient(c)
+			models, err := client.Models(t.Context())
+			if err != nil || len(models) != 1 || models[0].Label != "Local One" || models[0].Context != 65536 || len(models[0].Thinking.Values) != 2 {
+				return fmt.Errorf("%s lists %+v: %v", name, models, err)
+			}
+			reply, err := client.ChatWithRepair(t.Context(), ollama.Request{Model: "local", ExecutionMode: "agent", Capabilities: []string{"tools"}, Options: ollama.Options{Context: 32768}, Messages: history}, nil)
+			if err != nil || reply.Message.Content != "done" {
+				return fmt.Errorf("%s read its history as %s: %v", name, reply.Message.Content, err)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
 }
 

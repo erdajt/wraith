@@ -90,6 +90,9 @@ func (c *Client) privateRequest(request ollama.Request) (*Client, ollama.Request
 	}
 	request.Tools = nil
 	replayed := native && (c.Profile.Kind == "ollama" || c.Profile.Kind == "openai" || c.Profile.Kind == "anthropic")
+	if adapter, ok := c.Adapter.(Replayer); ok && native && c.Profile.Kind == "plugin" {
+		replayed = adapter.Replays()
+	}
 	if native {
 		request.Tools = contextual.ActionTools(request.ExecutionMode)
 		policy = contextual.NativePolicy(request.ExecutionMode, replayed)

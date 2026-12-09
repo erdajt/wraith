@@ -104,13 +104,15 @@ all three callbacks are required. `ctx.invocation` contains `id`, `kind`, `name`
 
 | callback | input | final result |
 | --- | --- | --- |
-| `models` | `{}` | array of `{ name, size }` |
+| `models` | `{}` | array of `{ name, size?, label?, context_window?, thinking? }` |
 | `show` | `{ model = "selected-model" }` | `{ context_window, capabilities, thinking? }` |
 | `chat` | prepared request described below | final text, tool calls and usage metadata |
 
 the chat request contains `model`, `messages`, `options`, `stream` and `keep_alive`, plus `think`, `tools` and `format` when applicable. messages use the native request shape; options use the fields listed under [request hooks](#request-hooks). tool entries contain `type = "function"` and `function = { name, description, parameters }`. transport callbacks receive the request after host instructions and privacy filtering.
 
-discovery callbacks finish once without streaming. `models` returns an array, including `wraith.json.array({})` for no models; names must be unique and sizes nonnegative, with at most 1024 entries. `show` returns an object with nonnegative `context_window`, up to 32 capability strings and optional `thinking = { values = { ... }, default = ... }`; thinking values are boolean or text. null or a wrong container type is rejected.
+a provider registered with `calls = true` reads the conversation's earlier calls as calls: the assistant message that made one carries `call = { id, name, arguments }`, and wraith's answer follows as a message with `role = "tool"` and `call = { id, name }`. without the option the same history arrives as the stored text, with the answer as a user message.
+
+discovery callbacks finish once without streaming. `models` returns an array, including `wraith.json.array({})` for no models; names must be unique and sizes nonnegative, with at most 1024 entries. an entry may say what the model picker shows beside the name: a `label`, the `context_window` the model takes and its `thinking = { values = { ... } }` levels, which are then chosen sideways on the model's row. `show` returns an object with nonnegative `context_window`, up to 32 capability strings and optional `thinking = { values = { ... }, default = ... }`; thinking values are boolean or text. null or a wrong container type is rejected.
 
 chat emits `{ content = "...", thinking = "..." }` deltas. either field may be omitted. its final result may contain `content`, `thinking`, `calls`, `reason`, `prompt_tokens`, `output_tokens` and `duration_ns`. `calls` contains `{ name, arguments }` entries. `reason` is `"stop"` or `"length"`. chat results must be objects. at most one final call is accepted, with an object argument payload of at most 32 KiB; a `"length"` result cannot contain a call. total content and thinking are limited to 16 MiB across all deltas and the final result. usage counts and duration must be nonnegative. the host validates provider results before they enter the conversation pipeline.
 

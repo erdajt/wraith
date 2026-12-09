@@ -113,6 +113,9 @@ function wraith.hooks.remove(id) end
 ---@class Wraith.ProviderModel
 ---@field name string
 ---@field size? integer
+---@field label? string shown beside the name in the model picker
+---@field context_window? integer
+---@field thinking? {values?: (boolean|string)[], default?: boolean|string}
 ---@class Wraith.ProviderInfo
 ---@field context_window? integer
 ---@field capabilities? string[]
@@ -123,6 +126,7 @@ function wraith.hooks.remove(id) end
 ---@field thinking? string
 ---@field edited? boolean
 ---@field interrupted? boolean
+---@field call? {id: string, name: string, arguments?: table<string, Wraith.JSON>} with calls = true: the call an assistant message made, or the one a tool message answers
 ---@class Wraith.ProviderRequest
 ---@field model string
 ---@field messages Wraith.ProviderMessage[] final private, policy-composed messages
@@ -144,6 +148,7 @@ function wraith.hooks.remove(id) end
 ---@class Wraith.ProviderRegistration
 ---@field description? string
 ---@field replace? boolean
+---@field calls? boolean read earlier calls as calls, each followed by a tool message
 ---@field models fun(ctx: Wraith.Context<table>) finish with ProviderModel[]; no stream
 ---@field show fun(ctx: Wraith.Context<{model: string}>) finish with ProviderInfo; no stream
 ---@field chat fun(ctx: Wraith.Context<Wraith.ProviderRequest>) emit ProviderDelta, finish ProviderResult

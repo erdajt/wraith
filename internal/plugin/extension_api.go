@@ -24,7 +24,7 @@ func (e *engine) installExtensions(api *lua.LTable) {
 					L.RaiseError("invalid extension name")
 				}
 				var description string
-				var replace, background, inline bool
+				var replace, background, inline, calls bool
 				approval, decided := "required", false
 				var parameters json.RawMessage
 				callbacks := map[string]*lua.LFunction{}
@@ -45,6 +45,11 @@ func (e *engine) installExtensions(api *lua.LTable) {
 							L.RaiseError("provider does not accept background")
 						}
 						decodeTypedValue(L, value, &background)
+					case "calls":
+						if kind != "providers" {
+							L.RaiseError("tool does not accept calls")
+						}
+						decodeTypedValue(L, value, &calls)
 					case "inline":
 						if kind != "tools" {
 							L.RaiseError("provider does not accept inline")
@@ -88,7 +93,7 @@ func (e *engine) installExtensions(api *lua.LTable) {
 					if len(e.functions)+3 > 512 {
 						L.RaiseError("provider callbacks exceed runtime limit")
 					}
-					definition := ProviderDefinition{Name: name, Description: description, Owner: owner, Lease: lease}
+					definition := ProviderDefinition{Name: name, Description: description, Owner: owner, Lease: lease, Calls: calls}
 					definition.Models = e.callback(L, callbacks["models"])
 					definition.Show = e.callback(L, callbacks["show"])
 					definition.Chat = e.callback(L, callbacks["chat"])

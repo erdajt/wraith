@@ -11,6 +11,8 @@ type ProviderDefinition struct {
 	Name, Description, Owner, Lease string
 	Models, Show, Chat              string
 	Revision                        uint64
+	// Calls says the provider takes a conversation's earlier calls as calls, each followed by its tool result.
+	Calls bool
 }
 
 // ToolDefinition binds a model-visible schema to one approved asynchronous handler.
