@@ -90,6 +90,7 @@ func load(parent context.Context, directory string, c config.Config, actions []s
 	e.installExtensions(api)
 	e.installInvocations(api)
 	e.installConversations(api)
+	e.installImages(api)
 	e.installWorkspace(api)
 	e.installWorkspaceQueries(api)
 	e.installPlugins(api)

@@ -58,8 +58,11 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		a.width = m.Width
 		a.height = m.Height
 		a.resizePanes()
+		// a terminal that was cleared or resized is handed its pictures again.
+		a.picturesSent = nil
 	case tick:
 		a.frame++
+		a.sendPictures()
 		// results are routed once, then every conversation takes its own next step.
 		a.drainJobs()
 		a.unlend()
@@ -151,6 +154,7 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return a, nil
 		}
 		a.editorFile = nil
+		a.picturesSent = nil
 		pending := a.editorDeferred
 		a.editorDeferred = nil
 		for _, message := range pending {

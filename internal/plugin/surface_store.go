@@ -35,6 +35,8 @@ type SurfaceStore struct {
 	buffers  map[string]*surfaceBufferRecord
 	windows  map[string]SurfaceWindow
 	regions  map[string]SurfaceRegion
+	// images holds the pictures extensions place in their text, by content and size.
+	images map[string]SurfaceImage
 	// buried holds regions removed while their creation was still on its way; the creation is dropped when it arrives.
 	buried map[string]struct{}
 }

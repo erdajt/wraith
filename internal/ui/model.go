@@ -3,6 +3,7 @@ package ui
 import (
 	"context"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -135,6 +136,11 @@ type App struct {
 	shown *conversation
 	// statusSeen is the status extensions were last told about.
 	statusSeen string
+	// pictures is the terminal that is handed the pictures extensions place in their text, and picturesSent the
+	// ones it holds for the extensions loaded now.
+	pictures     io.Writer
+	picturesSent map[int]bool
+	picturesOf   *plugin.Runtime
 	// jobsRead is when an open list of jobs was last read from what runs.
 	jobsRead time.Time
 	// home is the user's own conversation while one of its agents is on screen in its place.
@@ -228,6 +234,7 @@ func New(c config.Config, p config.Paths, s session.Session, demo bool, extensio
 	a := &App{inputIndex: -1, Directory: dir, Config: c, Paths: p, Store: store.Store{Root: p.Data}, conversation: &conversation{Session: s, Client: provider.New(c), notice: opening(c)}, Instructions: string(instructions), Prompt: vim.New(), width: 100, height: 30, conversationView: &conversationView{chatCursor: -1, follow: true}, focus: "prompt", events: make(chan tea.Msg, 128), done: make(chan struct{}), demo: demo}
 
 	a.shown = a.conversation
+	a.pictures = terminalOutput()
 	a.resetPrompt(s.Draft)
 	a.windowID, a.nextWindowID = 1, 1
 	a.windows = map[uint64]*conversationView{1: a.conversationView}

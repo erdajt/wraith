@@ -197,6 +197,24 @@ function wraith.windows.split(axis) end
 ---@field lines string[]
 ---@field spans Wraith.Span[]
 
+---@class Wraith.Image
+---@field id integer
+---@field text string the cells that stand for the picture's first row; draw them with the foreground below
+---@field lines string[] the cells of every row
+---@field foreground string the colour the cells are drawn in: the terminal reads the picture's id from it
+
+---@class Wraith.ImageOptions
+---@field data string base64 of a png of at most 64 kib and 1024 by 1024
+---@field columns integer the cells it is drawn across, 1 to 8
+---@field rows? integer the cells it is drawn down, 1 to 8; 1 unless given
+
+---@class Wraith.ImagesAPI
+wraith.images = wraith.images or {}
+-- places a small picture in text where the terminal draws pictures; nil where it does not, and the caller draws a glyph.
+---@param options Wraith.ImageOptions
+---@return Wraith.Image?
+function wraith.images.create(options) end
+
 ---@class Wraith.RegionsAPI
 wraith.regions = wraith.regions or {}
 ---@param options Wraith.RegionOptions

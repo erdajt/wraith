@@ -142,6 +142,20 @@ wraith.regions.set(header, { lines = { "review workspace · ready" } })
 
 frames use `lines` and the same typed `spans` as buffers. the newest live region wins a replacement slot; removing it reveals the previous owner. body overlays compose in creation order. sidebar width reduces conversation space without shrinking the prompt or native side shell. frames clip to available space and remain below dialogs and terminal overlays.
 
+## pictures in text
+
+behind `wraith.capabilities.images`, `wraith.images.create({ data, columns, rows })` places a small picture, such as a logo, in the text of a region or a buffer. `data` is base64 of a png of at most 64 kib and 1024 by 1024; `columns` and `rows` are the cells it is drawn across and down, 1 to 8, and `rows` is 1 unless given. the answer has `text`, the cells that stand for the picture's first row, `lines` for every row, and `foreground`: put the cells in your text and draw them with a span in that colour, which is how the terminal knows which picture they are.
+
+```lua
+local picture = wraith.images.create({ data = logo, columns = 2 })
+local mark = picture and picture.text or "◇"
+wraith.regions.create({ slot = "footer", lines = { mark .. " claude" }, spans = picture and {
+  { start = { line = 0, column = 0 }, ["end"] = { line = 0, column = 6 }, style = { foreground = picture.foreground } },
+} or {} })
+```
+
+the answer is nil in a terminal that draws no pictures, so draw a glyph there. wraith draws pictures in kitty and ghostty, through the kitty graphics protocol and its unicode placeholders, and not under tmux; `WRAITH_IMAGES=1` turns them on in another terminal that supports both, `WRAITH_IMAGES=0` turns them off. a cell of a picture is three characters, the placeholder and two marks, so a span over two cells covers six. the same picture at the same size is kept once, and a workspace holds at most 32.
+
 ## select and input
 
 ```lua
