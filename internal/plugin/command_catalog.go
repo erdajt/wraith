@@ -12,6 +12,7 @@ type CommandEntry struct {
 	Complete      string
 	Description   string
 	NeedsArgument bool
+	Optional      bool
 	Bang          bool
 }
 

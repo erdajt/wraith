@@ -25,7 +25,9 @@ type Command struct {
 	Aliases                               []string
 	Owner, Lease                          string
 	NeedsArgument                         bool
-	Bang                                  bool
+	// OptionalArgument marks a command that is complete without its argument, so a part of its name runs it.
+	OptionalArgument bool
+	Bang             bool
 }
 
 var ErrQueueFull = errors.New("plugin callback queue is full")

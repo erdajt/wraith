@@ -151,12 +151,15 @@ end, "q", { replace = true, bang = true })
 }
 
 // TestANameTypedInFullRunsOnEnter runs a command that takes an argument as soon as its whole name is typed and
-// enter is pressed, and completes a name that is only begun.
+// enter is pressed, completes a name that is only begun, and runs one whose argument is optional from a part of it.
 func TestANameTypedInFullRunsOnEnter(t *testing.T) {
 	a := pluginFixture(t, `
 wraith.commands.create("packages", function(ctx)
 	wraith.notify("opened with [" .. ctx.argument .. "]")
 end, "manage packages", { arguments = true })
+wraith.commands.create("workshop", function(ctx)
+	wraith.notify("workshop with [" .. ctx.argument .. "]")
+end, "open the workshop", { arguments = "optional" })
 `)
 	for _, colon := range []bool{true, false} {
 		begin := func(text string) {
@@ -179,6 +182,15 @@ end, "manage packages", { arguments = true })
 		begin("packa")
 		if cmd := a.key(tea.KeyMsg{Type: tea.KeyEnter}); cmd != nil || colon && a.command != "packages " || !colon && a.Prompt.String() != "/packages " {
 			t.Fatalf("a name only begun was not completed (colon %v): %q %q", colon, a.command, a.Prompt.String())
+		}
+		begin("worksh")
+		applyPluginEvents(t, a, a.key(tea.KeyMsg{Type: tea.KeyEnter}))
+		if a.notice != "workshop with []" {
+			t.Fatalf("a command whose argument is optional did not run from a part of its name (colon %v): %q %q", colon, a.notice, a.command)
+		}
+		begin("worksh")
+		if cmd := a.key(tea.KeyMsg{Type: tea.KeyTab}); cmd != nil || colon && a.command != "workshop " || !colon && a.Prompt.String() != "/workshop " {
+			t.Fatalf("tab did not complete the name for an argument (colon %v): %q %q", colon, a.command, a.Prompt.String())
 		}
 		begin("pin")
 		if cmd := a.key(tea.KeyMsg{Type: tea.KeyEnter}); cmd != nil || colon && a.command != "pin " || !colon && a.Prompt.String() != "/pin " {

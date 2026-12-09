@@ -51,7 +51,7 @@ wraith.capabilities = {
   metadata_event_listeners = true, event_match_metadata = true, event_pattern_matching = true,
   event_pattern_matching_async = true,
   owned_registration_release = true, owned_event_listeners = true, keymap_replay = true,
-  command_metadata = true, command_execution = true, command_replay = true, command_aliases = true,
+  command_metadata = true, command_execution = true, command_replay = true, command_aliases = true, command_optional_arguments = true,
   live_registration = true, custom_events = true, plugin_lifecycle = true, plugins_unload_many = true,
   plugins_state = true, plugins_identity = true, plugins_official = true, ready_replay = true,
   scheduling = true, detached_scheduling = true, json = true, json_encode_limits = true, filesystem = true, http = true,
@@ -114,7 +114,7 @@ function wraith.keymap.validate(mode, keys) end
 
 ---@class Wraith.CommandOptions
 ---@field replace? boolean
----@field arguments? boolean
+---@field arguments? boolean|'optional' true waits for input when the name is completed from a part; 'optional' runs from a part too
 ---@field bang? boolean allow one optional ! on textual invocation
 ---@field aliases? string[] up to eight distinct case-sensitive names; plain dense array
 

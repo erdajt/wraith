@@ -140,6 +140,11 @@ func (e *engine) installRegistration(api *lua.LTable) {
 						return
 					}
 
+					if field == "arguments" && value == lua.LString("optional") {
+						command.NeedsArgument, command.OptionalArgument = true, true
+						return
+					}
+
 					flag, boolean := value.(lua.LBool)
 					if !boolean {
 						L.RaiseError("replace, arguments and bang require boolean values")

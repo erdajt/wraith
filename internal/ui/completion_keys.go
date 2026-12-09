@@ -65,7 +65,9 @@ func (a *App) completionKey(k tea.KeyMsg) (tea.Cmd, bool) {
 				draft(choice.Name + ".")
 				return nil, true
 			}
-			if choice.NeedsArgument && (text != choice.Name || native) || k.String() == "tab" {
+			// a command that is complete without its argument runs from a part of its name too.
+			whole := text == choice.Name || executable && command.Optional
+			if choice.NeedsArgument && (!whole || native) || k.String() == "tab" {
 				draft(choice.Name + " ")
 				a.notice = choice.Description + " · enter runs the command"
 				return nil, true
