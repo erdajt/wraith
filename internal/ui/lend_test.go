@@ -262,13 +262,16 @@ func TestStoppedConversationReportsAfterItsCommandHasEnded(t *testing.T) {
 	}
 }
 
-// TestARequestWithdrawnByANewTaskSaysSo tells the user why an approval left the screen when the assistant gave
-// the agent that asked a new task in its place.
-func TestARequestWithdrawnByANewTaskSaysSo(t *testing.T) {
+// TestARequestTheUserIsLookingAtIsNotTakenByANewTask keeps an approval on the screen when the assistant gives the
+// agent that asked a new task: the task waits first in line and is read once the user has answered. a request that
+// has no dialog yet is withdrawn, and the user is told why it stopped waiting.
+func TestARequestTheUserIsLookingAtIsNotTakenByANewTask(t *testing.T) {
 	a := fixture(t)
 	var asked atomic.Bool
-	replies(a, func(string) string {
+	var heard atomic.Value
+	replies(a, func(prompt string) string {
 		if asked.Swap(true) {
+			heard.Store(prompt)
 			return "done differently"
 		}
 		return "```wraith-run\n{\"command\":\"id\",\"reason\":\"look\"}\n```"
@@ -283,14 +286,31 @@ func TestARequestWithdrawnByANewTaskSaysSo(t *testing.T) {
 	if _, err := a.sendConversation(c, "do it another way", true); err != nil {
 		t.Fatal(err)
 	}
-	if a.lent != nil || c.popup != nil || c.proposal != nil || !strings.Contains(a.notice, "scout was given a new task") {
-		t.Fatalf("the approval left the screen without a word: lent=%t %q", a.lent != nil, a.notice)
+	if a.lent != c || c.popup == nil || c.proposal == nil || !strings.Contains(a.View(), "APPROVAL REQUIRED") {
+		t.Fatalf("a new task took the approval from the user: lent=%t %q", a.lent != nil, a.notice)
 	}
-	if view := a.View(); strings.Contains(view, "APPROVAL REQUIRED") || !strings.Contains(view, "is withdrawn") {
-		t.Fatal("the screen does not say the request was withdrawn")
+	if len(c.queued) != 1 || c.queued[0] != "do it another way" {
+		t.Fatalf("the new task is not first in line: %q", c.queued)
+	}
+	choose(t, c.popup, "cancel")
+	a.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	if report := ended(t, a, c); report.Reply != "done differently" {
+		t.Fatalf("the agent did not go on with the new task: %+v", report)
+	}
+	if prompt, _ := heard.Load().(string); !strings.Contains(prompt, "do it another way") {
+		t.Fatalf("the agent never read the new task: %q", prompt)
+	}
+
+	asked.Store(false)
+	held := asking(t, a, "second")
+	if _, err := a.sendConversation(held, "do it another way", true); err != nil {
+		t.Fatal(err)
+	}
+	if held.held != nil || held.proposal != nil || !strings.Contains(a.notice, "second was given a new task") {
+		t.Fatalf("a request with no dialog yet stopped waiting without a word: %q", a.notice)
 	}
 	kept := false
-	for _, m := range c.Session.Messages {
+	for _, m := range held.Session.Messages {
 		kept = kept || m.Role == "notice" && m.Content == withdrawn
 	}
 	if !kept {

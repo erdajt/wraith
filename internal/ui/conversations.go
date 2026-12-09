@@ -145,7 +145,8 @@ func (a *App) rebind(runtimes ...*plugin.Runtime) {
 }
 
 // sendConversation queues another prompt for a background conversation that has not ended.
-// an interrupting prompt ends the step in progress first and goes ahead of anything queued.
+// an interrupting prompt ends the step in progress first and goes ahead of anything queued. a dialog the user is
+// looking at is theirs to answer: the prompt waits at the head of the queue and is read once they have.
 func (a *App) sendConversation(c *conversation, text string, interrupt bool) (tea.Cmd, error) {
 	text = strings.TrimSpace(text)
 	switch {
@@ -161,7 +162,10 @@ func (a *App) sendConversation(c *conversation, text string, interrupt bool) (te
 		return a.within(c, a.sendQueued), nil
 	}
 	c.queued = append([]string{text}, c.queued...)
-	asked := c.popup != nil || c.held != nil
+	if c.popup != nil {
+		return nil, nil
+	}
+	asked := c.held != nil
 	cmd := a.within(c, func() tea.Cmd {
 		if asked {
 			a.Session.Messages = append(a.Session.Messages, session.Message{Role: "notice", Content: withdrawn})

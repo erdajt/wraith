@@ -48,10 +48,12 @@ func (a *App) runConversation(runtime *plugin.Runtime, invocation string, reques
 			return nil, errors.New("this conversation has no conversation " + request.Resume)
 		}
 		who := spoken(live.Session.Label, live.Session.ID)
-		asked := live.popup != nil || live.held != nil
+		deciding, asked := live.popup != nil, live.held != nil
 		cmd, err := a.sendConversation(live, redact(request.Prompt), request.Interrupt)
 		switch {
 		case err != nil:
+		case request.Interrupt && deciding:
+			write("finish", who+" has a request before the user, who is deciding on it now; nothing takes that from them. this prompt is first in line and "+who+" reads it as soon as the user has answered; its own task reports when it is done")
 		case request.Interrupt && asked:
 			write("finish", who+" was waiting for the user to answer a request, which is now withdrawn and did not run; it was given this prompt instead, and its own task reports when it is done")
 		case request.Interrupt:
