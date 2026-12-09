@@ -377,6 +377,7 @@ func (a *App) receive(m streamMsg) tea.Cmd {
 	}
 	inputEstimate, _ := a.Client.Estimate(a.chatRequest(a.SessionWithoutLastAssistant(), nil))
 	a.Session.Usage = m.Chunk.Usage(inputEstimate)
+	a.learnWindow(m.Chunk.Window)
 	a.partial = session.Message{}
 	if err := a.Store.Save(a.Session); err != nil {
 		a.notice = "save failed: " + err.Error()

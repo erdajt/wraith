@@ -49,6 +49,9 @@ func (a *App) probe() tea.Cmd {
 		if result.Err != nil {
 			return result
 		}
+		if result.Info.ContextWindow == 0 {
+			result.Info.ContextWindow = rememberedContexts(fitted)[contextKey(cfg, model)]
+		}
 		options := ollama.Options{Context: cfg.ContextFor(model, result.Info.ContextWindow), Threads: cfg.Threads, Predict: cfg.Predict, Temperature: cfg.Temperature}
 		if cfg.Providers[cfg.Provider].Kind != "ollama" || cfg.ContextSet(model) {
 			result.Err = client.Load(ctx, model, cfg.KeepAlive, options)
@@ -62,18 +65,44 @@ func (a *App) probe() tea.Cmd {
 // fitContext loads a local model with the largest context its graphics card holds, starting from the size
 // found for it before, and keeps the size it settles on in a file for the next start.
 func fitContext(ctx context.Context, client *provider.Client, cfg config.Config, model string, info ollama.Info, options ollama.Options, path string) (int, error) {
-	key := cfg.Provider + " " + cfg.Host + " " + model
+	capacity, err := client.Fit(ctx, model, cfg.KeepAlive, info, options, rememberedContexts(path)[contextKey(cfg, model)])
+	if err == nil {
+		rememberContext(path, contextKey(cfg, model), capacity)
+	}
+	return capacity, err
+}
+
+// contextKey names a model of a provider in the file of remembered contexts.
+func contextKey(cfg config.Config, model string) string {
+	return cfg.Provider + " " + cfg.Host + " " + model
+}
+
+// rememberedContexts reads the contexts found for models before: fitted for a local one, reported with a reply for others.
+func rememberedContexts(path string) map[string]int {
 	remembered := map[string]int{}
 	if data, err := fsutil.ReadLimit(path, 1<<20); err == nil {
 		_ = json.Unmarshal(data, &remembered)
 	}
-	capacity, err := client.Fit(ctx, model, cfg.KeepAlive, info, options, remembered[key])
-	if err != nil || capacity == remembered[key] {
-		return capacity, err
+	return remembered
+}
+
+// rememberContext keeps a model's context for the next start, when it is not the one already kept.
+func rememberContext(path, key string, capacity int) {
+	remembered := rememberedContexts(path)
+	if capacity <= 0 || remembered[key] == capacity {
+		return
 	}
 	remembered[key] = capacity
 	if data, err := json.Marshal(remembered); err == nil {
 		_ = fsutil.Bytes(path, data)
 	}
-	return capacity, nil
+}
+
+// learnWindow takes the context a provider reported with a reply as the model's own, for a model no context is named for.
+func (a *App) learnWindow(window int) {
+	if window <= 0 || window == a.Info.ContextWindow || a.Config.Providers[a.Config.Provider].Kind == "ollama" {
+		return
+	}
+	a.Info.ContextWindow = window
+	rememberContext(filepath.Join(a.Paths.Cache, "contexts.json"), contextKey(a.Config, a.Session.Model), window)
 }

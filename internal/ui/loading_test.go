@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
@@ -141,5 +142,23 @@ func TestALocalModelIsLoadedWithTheContextItsCardHolds(t *testing.T) {
 	a.Update(a.probe()())
 	if a.contextLimit() != 32768 || !slices.Equal(loads, []int{32768}) {
 		t.Fatalf("the remembered context was not tried first: %v", loads)
+	}
+}
+
+// TestAContextReportedWithAReplyIsTheModelsFromThenOn takes the window a cli names for its model and has it at the next start.
+func TestAContextReportedWithAReplyIsTheModelsFromThenOn(t *testing.T) {
+	a := fixture(t)
+	a.Config.Provider = "claude"
+	a.Client = a.providerClient(a.Config)
+	if a.contextLimit() != 200000 {
+		t.Fatalf("a model that has said nothing is given %d", a.contextLimit())
+	}
+	a.learnWindow(1000000)
+	if a.contextLimit() != 1000000 {
+		t.Fatalf("the reported context is not used: %d", a.contextLimit())
+	}
+	a.Info = ollama.Info{}
+	if remembered := rememberedContexts(filepath.Join(a.Paths.Cache, "contexts.json"))[contextKey(a.Config, a.Session.Model)]; remembered != 1000000 {
+		t.Fatalf("the reported context is not kept for the next start: %d", remembered)
 	}
 }
