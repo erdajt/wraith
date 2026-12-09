@@ -36,6 +36,16 @@ func TestRequestsInAnEarlierShapeAreCallsToTheToolOfThatName(t *testing.T) {
 			t.Fatalf("%s became an execution request", shape.stored)
 		}
 	}
+	// a field that does not belong to the tool travels with the call, where the tool's schema refuses it.
+	for stored, arguments := range map[string]string{
+		`{"tool":"task_stop","id":"` + taskID + `","limit":5,"pattern":"x"}`:      `{"id":"` + taskID + `","limit":5,"pattern":"x"}`,
+		`{"tool":"task_output","id":"` + taskID + `","pattern":"x","regex":true}`: `{"id":"` + taskID + `","pattern":"x","regex":true}`,
+		`{"tool":"task_search","id":"` + taskID + `"}`:                            `{"id":"` + taskID + `"}`,
+	} {
+		if request, err := RequestedTool(fenced(stored)); err != nil || request == nil || string(request.Arguments) != arguments {
+			t.Fatalf("%s lost a field: %+v %v", stored, request, err)
+		}
+	}
 	for _, body := range []string{`{"tool":"execute","id":"` + taskID + `"}`, `{"tool":"task_output","id":"` + taskID + `","name":"other"}`, `{"tool":"extension","name":"inspect","arguments":{},"id":"` + taskID + `"}`} {
 		if request, err := RequestedTool(fenced(body)); err == nil || request != nil {
 			t.Errorf("%s was accepted as %+v", body, request)

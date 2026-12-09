@@ -11,9 +11,9 @@ import (
 
 var runReference = regexp.MustCompile(`\bid: ([a-f0-9]{6,24})\b`)
 
-// tracked reports whether an id names a known job: whole, or by the leading characters the assistant is shown
+// TrackedID reports whether an id names a known job: whole, or by the leading characters the assistant is shown
 // and may write back.
-func tracked(ids map[string]bool, id string) bool {
+func TrackedID(ids map[string]bool, id string) bool {
 	if ids[id] {
 		return true
 	}
@@ -38,7 +38,7 @@ func RedactActions(content string, redact func(string) string, ids map[string]bo
 
 	for _, span := range runReference.FindAllStringSubmatchIndex(content, -1) {
 		id := content[span[2]:span[3]]
-		if tracked(ids, id) {
+		if TrackedID(ids, id) {
 			replacements = append(replacements, replacement{span[2], span[3], id})
 		}
 	}
@@ -62,13 +62,13 @@ func RedactActions(content string, redact func(string) string, ids map[string]bo
 				if err := decodeObject(section.text, &request); err != nil {
 					continue
 				}
-				if !tracked(ids, request.ID) {
+				if !TrackedID(ids, request.ID) {
 					request.ID = redact(request.ID)
 				}
 				if request.Tool == "extension" {
 					// an argument that is the id of a known job, whole or by its start, is kept as the id it is.
 					arguments, err := modeltool.TransformArguments(request.Arguments, func(value string) (string, error) {
-						if tracked(ids, value) {
+						if TrackedID(ids, value) {
 							return value, nil
 						}
 						return redact(value), nil

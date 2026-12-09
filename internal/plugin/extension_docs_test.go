@@ -119,7 +119,7 @@ func TestDocumentedExtensionSetupLoadsAsOneConfiguration(t *testing.T) {
 func TestToolAnsweredInPlaceIsRegisteredWithoutApprovalOrBackground(t *testing.T) {
 	runtime := openTestRuntime(t, `assert(wraith.capabilities.tool_inline and wraith.capabilities.job_stop)
 wraith.tools.register("lookup",{inline=true,parameters={type="object"},run=function() end})
-for _, extra in ipairs({{background=true},{approval="read_only"}}) do
+for _, extra in ipairs({{background=true},{approval="read_only"},{approval="required"},{approval="none"}}) do
  local options={inline=true,parameters={type="object"},run=function() end}
  for key,value in pairs(extra) do options[key]=value end
  assert(not pcall(wraith.tools.register,"refused",options))

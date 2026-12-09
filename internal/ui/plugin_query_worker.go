@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -15,6 +16,7 @@ import (
 	"github.com/erdajt/wraith/internal/runner"
 	"github.com/erdajt/wraith/internal/session"
 	"github.com/erdajt/wraith/internal/store"
+	"github.com/erdajt/wraith/internal/variables"
 )
 
 type workspaceQueryInput struct {
@@ -32,6 +34,19 @@ type workspaceQueryInput struct {
 	// manager and stopped belong to jobs.stop: where the job is watched until it ends, and whether it was asked to.
 	manager *runner.Manager
 	stopped bool
+	// assistant marks a query a tool answered in place makes: what it returns is read by the model, so it is
+	// held to what the model may read, with private values of this snapshot as references.
+	assistant bool
+	variables variables.Snapshot
+}
+
+// metadata describes a job to the query's reader.
+func (input workspaceQueryInput) metadata(record runner.Record) map[string]any {
+	if input.assistant {
+		redact := input.variables.Redact
+		record.Command, record.Title, record.Error, record.Directory = redact(record.Command), redact(record.Title), redact(record.Error), redact(record.Directory)
+	}
+	return workspaceJobMetadata(record)
 }
 
 // run retains a source slot through decoding, matching and bounded projection.
@@ -163,16 +178,21 @@ func (input workspaceQueryInput) job(ctx context.Context, directory string) (any
 			break
 		}
 	}
-	if record.ID == "" {
-		var err error
-		if input.query.Kind != "jobs.output" {
-			record, err = input.history.Metadata(ctx, options.ID)
-		} else {
-			record, err = input.history.LoadBounded(ctx, options.ID, 64<<20)
+	// a live job carries what it has captured; a saved one is loaded whole only once it may be read.
+	loaded := record.ID != ""
+	if !loaded {
+		// the small record decides who may read before any output is loaded.
+		saved, err := input.history.Metadata(ctx, options.ID)
+		if errors.Is(err, os.ErrNotExist) {
+			if options.Session != "" {
+				return nil, missing("no job of this conversation has this id")
+			}
+			return nil, missing("no job has this id")
 		}
 		if err != nil {
 			return nil, err
 		}
+		record = saved
 	}
 	if options.Session != "" && record.Session != options.Session {
 		return nil, missing("no job of this conversation has this id")
@@ -183,17 +203,36 @@ func (input workspaceQueryInput) job(ctx context.Context, directory string) (any
 	if input.query.Kind == "jobs.stop" {
 		return input.ended(ctx, record)
 	}
-	metadata := workspaceJobMetadata(record)
+	metadata := input.metadata(record)
 	if input.query.Kind == "jobs.get" {
 		return metadata, nil
+	}
+	if input.assistant && (!record.ShareOutput || record.OutputHidden) {
+		return nil, errWithheld
 	}
 	if options.Revision != "" && options.Revision != metadata["revision"] {
 		return nil, errors.New("stale_revision: command output changed")
 	}
-	page, err := runner.ReadLocalOutputContext(ctx, record, runner.Query{
+	if !loaded {
+		var err error
+		if record, err = input.history.LoadBounded(ctx, options.ID, 64<<20); err != nil {
+			return nil, err
+		}
+	}
+	query := runner.Query{
 		From: options.From, Pattern: options.Pattern, Regex: options.Regex, IgnoreCase: options.IgnoreCase,
 		Before: options.Before, After: options.After, Limit: options.Limit,
-	})
+	}
+	var page runner.Page
+	var err error
+	if input.assistant {
+		// the assistant searches what it is shown: lines are matched after private values became references,
+		// so a pattern cannot test a guess at a value, and a reference in a pattern finds its lines.
+		query.Pattern = input.variables.Redact(query.Pattern)
+		page, err = runner.ReadOutputContext(ctx, record, query, input.variables)
+	} else {
+		page, err = runner.ReadLocalOutputContext(ctx, record, query)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -208,7 +247,7 @@ func (input workspaceQueryInput) ended(ctx context.Context, record runner.Record
 		case <-ctx.Done():
 			return nil, ctx.Err()
 		case <-limit:
-			return map[string]any{"stopped": true, "record": workspaceJobMetadata(record)}, nil
+			return map[string]any{"stopped": true, "record": input.metadata(record)}, nil
 		case <-time.After(40 * time.Millisecond):
 		}
 		live := false
@@ -226,7 +265,7 @@ func (input workspaceQueryInput) ended(ctx context.Context, record runner.Record
 			record = saved
 		}
 	}
-	return map[string]any{"stopped": input.stopped, "record": workspaceJobMetadata(record)}, nil
+	return map[string]any{"stopped": input.stopped, "record": input.metadata(record)}, nil
 }
 
 // list scans bounded source pages and keeps active state separate from persisted ordering.
@@ -253,7 +292,7 @@ func (input workspaceQueryInput) list(ctx context.Context, directory string) (an
 		if err != nil || sessionID != "" && value.Session != sessionID || sessionID == "" && !store.SameDirectory(value.Directory, directory) {
 			return nil, err
 		}
-		return workspaceJobMetadata(value), nil
+		return input.metadata(value), nil
 	})
 	if err != nil {
 		return nil, err
@@ -273,7 +312,7 @@ func (input workspaceQueryInput) list(ctx context.Context, directory string) (an
 		if query.Kind == "jobs.list" {
 			for _, job := range input.jobs {
 				if sessionID != "" && job.Record.Session == sessionID || sessionID == "" && store.SameDirectory(job.Record.Directory, directory) {
-					metadata := workspaceJobMetadata(job.Record)
+					metadata := input.metadata(job.Record)
 					metadata["waiting"] = input.waiting[job.Record.ID]
 					active = append(active, metadata)
 				}

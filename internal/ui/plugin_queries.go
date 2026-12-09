@@ -67,8 +67,14 @@ func (a *App) startWorkspaceQuery(runtime *plugin.Runtime, query plugin.Workspac
 			input.waiting[id] = true
 		}
 	}
-	if job := query.Kind == "jobs.get" || query.Kind == "jobs.output" || query.Kind == "jobs.stop"; job && query.Options.Session != "" {
-		id, err := a.resolveJob(query.Options.Session, query.Options.ID)
+	if call := a.callOf(query); call != nil && strings.HasPrefix(query.Kind, "jobs.") {
+		// a tool answered in place reads for the assistant: only the calling conversation's jobs, never output
+		// the user withheld, and everything with private values as references, whatever the extension asked for.
+		input.query.Options.Session, input.query.Options.Directory = call.session, ""
+		input.assistant, input.variables = true, call.variables
+	}
+	if job := query.Kind == "jobs.get" || query.Kind == "jobs.output" || query.Kind == "jobs.stop"; job && input.query.Options.Session != "" {
+		id, err := a.resolveJob(input.query.Options.Session, query.Options.ID)
 		if err != nil {
 			cancel()
 			return a.deliverWorkspaceQuery(workspaceQueryMsg{state: state, data: workspaceQueryResult(query, nil, err)})
@@ -113,6 +119,9 @@ func (a *App) startWorkspaceQuery(runtime *plugin.Runtime, query plugin.Workspac
 		return workspaceQueryMsg{state: state, data: workspaceQueryResult(query, result, err)}
 	}
 }
+
+// errWithheld refuses a read made for the assistant of output the user did not share.
+var errWithheld = errors.New("output withheld by user")
 
 // missing is a job a query named that the conversation it was named for does not have.
 type missing string
@@ -161,14 +170,22 @@ func (a *App) resolveJob(owner, id string) (string, error) {
 	return found, nil
 }
 
+// callOf finds the call to a tool answered in place that a query was made inside of.
+func (a *App) callOf(query plugin.WorkspaceQuery) *toolCall {
+	for _, c := range a.conversations() {
+		if query.Invocation != "" && c.call != nil && c.call.invocation == query.Invocation {
+			return c.call
+		}
+	}
+	return nil
+}
+
 // stopJob asks a running job a query may reach to stop and reports whether it did. a stop asked for by a tool
 // call that is answered in place is the assistant's; any other is the extension's own.
 func (a *App) stopJob(query plugin.WorkspaceQuery) bool {
 	cause := "extension"
-	for _, c := range a.conversations() {
-		if query.Invocation != "" && c.call != nil && c.call.invocation == query.Invocation {
-			cause = "model"
-		}
+	if a.callOf(query) != nil {
+		cause = "model"
 	}
 	for _, job := range a.jobs.Snapshot() {
 		r := job.Record
@@ -208,6 +225,8 @@ func workspaceQueryResult(query plugin.WorkspaceQuery, result any, err error) ma
 			code = "cancelled"
 		case errors.Is(err, context.DeadlineExceeded):
 			code = "deadline"
+		case errors.Is(err, errWithheld):
+			code = "withheld"
 		case errors.Is(err, os.ErrNotExist):
 			code = "not_found"
 		case strings.Contains(err.Error(), "wrong_directory"):

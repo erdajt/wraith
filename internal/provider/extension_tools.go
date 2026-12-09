@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 
+	"github.com/erdajt/wraith/internal/contextual"
 	"github.com/erdajt/wraith/internal/modeltool"
 	"github.com/erdajt/wraith/internal/ollama"
 )
@@ -60,6 +61,10 @@ func (c *Client) validateExtensionArguments(name string, arguments json.RawMessa
 	redacted, err := modeltool.TransformArguments(arguments, func(value string) (string, error) {
 		if _, err := c.Variables.Validate(value, true); err != nil {
 			return "", err
+		}
+		if contextual.TrackedID(request.RunIDs, value) {
+			// the id of a known job travels as the id it is, as it does in the stored request.
+			return value, nil
 		}
 		return c.Variables.Redact(value), nil
 	})

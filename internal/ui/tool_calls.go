@@ -33,6 +33,10 @@ type toolCall struct {
 	variables           variables.Snapshot
 	cancel              context.CancelFunc
 	result              *toolReplyMsg
+	// budget is the room, in bytes, the conversation had for the reply when the call was made.
+	budget int
+	// compacted records that the context was already compacted to make room for the reply.
+	compacted bool
 	// invocation is the extension's side of the call; queries made inside it act for this conversation.
 	invocation string
 }
@@ -113,6 +117,10 @@ func (a *App) runPendingTool() tea.Cmd {
 	}
 	remaining := a.contextLimit() - a.Config.Predict - 128 - used
 	available := min(a.Config.Execution.OutputContext, max(0, remaining-256))
+	if usage := a.Session.Usage; usage.InputEstimate > 0 && usage.Prompt > usage.InputEstimate {
+		// the provider counts more tokens than the estimate does, and will for the reply too.
+		available = int(float64(available) * float64(usage.InputEstimate) / float64(usage.Prompt))
+	}
 	budget := min(a.Config.Execution.OutputContext, available*3)
 	if budget < 256 {
 		if !a.canContinue() {
@@ -130,7 +138,7 @@ func (a *App) callInline(request contextual.ToolRequest, budget int) tea.Cmd {
 	call := &toolCall{
 		owner: a.conversation, pending: a.pendingTool, request: request, runtime: a.plugins,
 		session: a.Session.ID, generation: a.generation, mode: a.protocol(),
-		variables: a.Variables, cancel: cancel,
+		variables: a.Variables, cancel: cancel, budget: budget,
 	}
 	a.call = call
 	command := request.Name + " " + a.Variables.Redact(string(request.Arguments))
@@ -178,7 +186,7 @@ func (a *App) callInline(request contextual.ToolRequest, budget int) tea.Cmd {
 				return
 			}
 			if event.Final {
-				text, summary := inlineReply(event.Data, budget)
+				text, summary := inlineReply(event.Data)
 				a.post(reply(text, summary, ""))
 				return
 			}
@@ -188,8 +196,7 @@ func (a *App) callInline(request contextual.ToolRequest, budget int) tea.Cmd {
 }
 
 // inlineReply reads what a tool answered in place: text, or text with the one line that names it on its row.
-// the text is cut to the room the conversation has for it.
-func inlineReply(data json.RawMessage, budget int) (text, summary string) {
+func inlineReply(data json.RawMessage) (text, summary string) {
 	var shaped struct {
 		Text    *string `json:"text"`
 		Summary string  `json:"summary"`
@@ -201,48 +208,73 @@ func inlineReply(data json.RawMessage, budget int) (text, summary string) {
 	default:
 		text = string(data)
 	}
-	if cut := []rune(summary); len(cut) > 96 {
-		summary = string(cut[:95]) + "…"
+	return strings.ToValidUTF8(text, "�"), strings.ToValidUTF8(summary, "�")
+}
+
+// replyCut ends a reply the conversation had no room to hold whole.
+const replyCut = "\n[reply cut: the conversation has no room for the rest]"
+
+// cutReply shortens a reply to a number of bytes and says that it did.
+func cutReply(text string, limit int) string {
+	if len(text) <= limit {
+		return text
 	}
-	text = strings.ToValidUTF8(text, "�")
-	if len(text) > budget {
-		end := budget
-		for end > 0 && !utf8.RuneStart(text[end]) {
-			end--
-		}
-		text = text[:end] + "\n[reply cut: the conversation has no room for the rest]"
+	end := max(0, limit)
+	for end > 0 && !utf8.RuneStart(text[end]) {
+		end--
 	}
-	return text, summary
+	return text[:end] + replyCut
 }
 
 // finishCall stores the reply of a call that is still the conversation's, then calls the model.
+// the call was made once and is not made again: a reply the context has no room for waits for compaction,
+// and is shortened if it still does not fit after it.
 func (a *App) finishCall(result toolReplyMsg) tea.Cmd {
 	a.reconcileCall()
-	if a.call != result.call {
+	call := a.call
+	if call == nil || call != result.call {
 		return nil
 	}
 	if !a.canContinue() {
-		a.call.result = &result
+		call.result = &result
 		return nil
 	}
-	a.cancelCall()
-	// whatever an extension answers reaches the model with private values as references.
-	e := result.evidence
+	// whatever an extension answers reaches the model with private values as references. it is redacted whole
+	// before anything is cut, so no part of a value is left behind by a cut that splits it.
+	e := *result.evidence
 	e.Output, e.Title, e.Error = a.Variables.Redact(e.Output), a.Variables.Redact(e.Title), a.Variables.Redact(e.Error)
+	if title := []rune(e.Title); len(title) > 96 {
+		e.Title = string(title[:95]) + "…"
+	}
+	if failure := []rune(e.Error); len(failure) > 1024 {
+		e.Error = string(failure[:1023]) + "…"
+	}
+	e.Output = cutReply(e.Output, call.budget)
 	// a job the call ended has a notice of its own, which belongs above the reply that speaks of it.
 	a.drainJobs()
 	if !a.storeRuns() {
+		a.cancelCall()
 		a.pendingTool, a.agentStopped = nil, true
 		return nil
 	}
 	candidate := a.Session.Clone()
 	candidate.Messages = append(candidate.Messages, e.Message())
-	if _, err := a.chatBudget(candidate); err != nil {
-		var overflow *provider.ContextError
-		if errors.As(err, &overflow) {
-			return a.deferCall()
-		}
+	_, err := a.chatBudget(candidate)
+	var overflow *provider.ContextError
+	if errors.As(err, &overflow) && !call.compacted {
+		call.compacted, call.result = true, &result
+		return a.deferCall()
+	}
+	for errors.As(err, &overflow) && len(e.Output) > 256 {
+		whole := strings.TrimSuffix(e.Output, replyCut)
+		e.Output = cutReply(whole, len(whole)/2)
+		candidate.Messages[len(candidate.Messages)-1] = e.Message()
+		_, err = a.chatBudget(candidate)
+	}
+	a.cancelCall()
+	if err != nil {
 		a.notice = err.Error()
+		a.pendingTool, a.agentStopped = nil, true
 		return nil
 	}
 
@@ -272,6 +304,10 @@ func (a *App) toolNotice(text string) bool {
 // deferCall requests compaction while keeping the pending call, or pauses the turn if compaction cannot start.
 func (a *App) deferCall() tea.Cmd {
 	a.notice = "tool call pending; compact context before adding its reply"
+	decline := "pause without making the call"
+	if a.call != nil {
+		decline = "pause; the call was made and its reply is not kept"
+	}
 
 	if a.compactMode() == "auto" {
 		cmd := a.startCompact()
@@ -282,7 +318,7 @@ func (a *App) deferCall() tea.Cmd {
 	}
 
 	return a.raise("compaction", func() tea.Cmd {
-		a.popup = &menu{Kind: "overflow", Title: "compact before the tool's reply?", Items: []item{{"yes", "yes", "archive and compact"}, {"no", "no", "pause without making the call"}}}
+		a.popup = &menu{Kind: "overflow", Title: "compact before the tool's reply?", Items: []item{{"yes", "yes", "archive and compact"}, {"no", "no", decline}}}
 		return nil
 	})
 }

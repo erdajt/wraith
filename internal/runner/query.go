@@ -169,7 +169,7 @@ func readOutput(ctx context.Context, record Record, query Query, snapshot variab
 			}, line.Text)
 			line.Text = snapshot.Redact(line.Text)
 			if len(line.Text) > 16<<10 {
-				line.Text = "[line exceeds response budget; inspect local history]"
+				line.Text = "[line longer than 16 kib left out; the job's output file holds it]"
 			}
 		}
 		page.Stats.RetainedLines++

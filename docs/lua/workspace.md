@@ -2,7 +2,7 @@
 
 [Lua configuration](../plugins.md) · [buffers and views](surfaces.md) · [managed services](services.md) · [example packages](examples.md) · [package manager](packages.md)
 
-workspace queries read native conversations, commands and metadata without blocking the interface. callbacks run on the Lua worker with a fresh workspace snapshot. these APIs are for trusted local plugins. reading command output does not share it with the model.
+workspace queries read native conversations, commands and metadata without blocking the interface. callbacks run on the Lua worker with a fresh workspace snapshot. these APIs are for trusted local plugins. reading command output does not share it with the model, with one exception the host polices itself: a query made [for the assistant](#queries-made-for-the-assistant).
 
 ## queries
 
@@ -45,7 +45,7 @@ ctx.data = { id = query_id, kind = "jobs.list", ok = false,
   error = { code = "stale_revision", message = "..." } }
 ```
 
-error codes include `cancelled`, `deadline`, `not_found`, `wrong_directory`, `stale_revision`, `limit` and `io`. inspect the message for the failed record or bound. unreadable catalog records appear in `page.errors`; they do not silently disappear or stop later pages.
+error codes include `cancelled`, `deadline`, `not_found`, `withheld`, `wrong_directory`, `stale_revision`, `limit` and `io`. inspect the message for the failed record or bound. unreadable catalog records appear in `page.errors`; they do not silently disappear or stop later pages.
 
 ## catalog pages
 
@@ -102,6 +102,17 @@ end)
 output pages use native line numbers. `from = 0` starts from the beginning; `next` continues the window. patterns match literals by default or bounded RE2 expressions with `regex = true`. `before` and `after` allow 0 through 10 lines; `limit` defaults to 80 and allows up to 200. returned text is capped at 16 KiB. the page reports matching, retained and observed output statistics, truncation and continuation. captured prefix/tail gaps remain gaps; a plugin cannot retrieve discarded bytes.
 
 `revision` is optional for output reads. provide a previously received command revision to reject a changed status or output extent. trusted local reads may inspect hidden output, but never change sharing flags, insert model evidence or resume an agent. [native output sharing](../execution.md) remains separate.
+
+### queries made for the assistant
+
+behind `wraith.capabilities.assistant_queries`, a job query made inside a tool that is [answered in place](extensions.md#tools-answered-in-place) is made for the assistant, because the tool's reply is what the model reads. the host holds such a query to what the assistant may read, whatever options it was given:
+
+- it reaches only jobs of the conversation that made the call. `session` and `directory` are replaced with that conversation.
+- `jobs.output` of a job whose output the user withheld answers `withheld`, before anything is read.
+- private values come back as references, in the output lines and in the record's `command`, `title`, `label`, `error` and `directory`.
+- a pattern is matched against the lines as the assistant is shown them, after private values became references. a reference in the pattern finds its lines, and a pattern cannot test a guess at a private value.
+
+a callback that outlives the call, such as one fired by a timer after the tool has answered, is an ordinary local read again.
 
 ## environment and terminals
 

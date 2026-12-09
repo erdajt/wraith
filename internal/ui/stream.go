@@ -74,6 +74,9 @@ func (a *App) submit() tea.Cmd {
 	switch {
 	case a.proposal != nil && a.proposal.revising:
 		probe.Messages = append(probe.Messages, session.Message{Role: "notice", Content: a.revision(*a.proposal)})
+	case a.pendingTool != nil && a.call != nil:
+		// the call is out or its reply is waiting: what it did is done, and only the reply is lost.
+		probe.Messages = append(probe.Messages, session.Message{Role: "notice", Content: "the last tool call was made, but its reply was not kept: the user sent a new prompt first."})
 	case a.proposal != nil && a.proposal.Continue || a.pendingTool != nil:
 		// the prompt takes the place of what the assistant was waiting to do, and the model is told so.
 		probe.Messages = append(probe.Messages, session.Message{Role: "notice", Content: "the last request was not run: the user sent a new prompt before deciding on it."})

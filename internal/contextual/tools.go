@@ -38,23 +38,21 @@ func (r *ToolRequest) modernize() {
 	if offset == 0 {
 		offset = r.From
 	}
+	// every field that was given travels, whatever the tool: one that does not belong to it is then refused
+	// by the tool's schema with a correction, not dropped without a word.
 	arguments := map[string]any{"id": r.ID}
 	set := func(key string, value any, given bool) {
 		if given {
 			arguments[key] = value
 		}
 	}
-	if name != "task_stop" {
-		set("offset", offset, offset != 0)
-		set("limit", r.Limit, r.Limit != 0)
-	}
-	if name == "task_search" {
-		arguments["pattern"] = r.Pattern
-		set("regex", true, r.Regex)
-		set("ignore_case", true, r.IgnoreCase)
-		set("before", r.Before, r.Before != 0)
-		set("after", r.After, r.After != 0)
-	}
+	set("offset", offset, offset != 0)
+	set("limit", r.Limit, r.Limit != 0)
+	set("pattern", r.Pattern, r.Pattern != "")
+	set("regex", true, r.Regex)
+	set("ignore_case", true, r.IgnoreCase)
+	set("before", r.Before, r.Before != 0)
+	set("after", r.After, r.After != 0)
 	data, _ := json.Marshal(arguments)
 	*r = ToolRequest{Tool: "extension", Name: name, Arguments: data}
 }

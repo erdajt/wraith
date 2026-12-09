@@ -143,6 +143,11 @@ func (a *App) finishCompact(m compactMsg) tea.Cmd {
 func (a *App) declineOverflow() {
 	a.pendingPrompt = ""
 	a.pendingAgent = false
+	if a.call != nil && a.call.result != nil {
+		// the call was made: the assistant is told its reply is gone, not left to think nothing happened.
+		a.toolNotice("the last tool call was made, but its reply was not kept: the conversation had no room for it.")
+		a.cancelCall()
+	}
 	a.pendingTool = nil
 	a.restoreQueued()
 }

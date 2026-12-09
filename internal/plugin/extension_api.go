@@ -25,7 +25,7 @@ func (e *engine) installExtensions(api *lua.LTable) {
 				}
 				var description string
 				var replace, background, inline bool
-				approval := "required"
+				approval, decided := "required", false
 				var parameters json.RawMessage
 				callbacks := map[string]*lua.LFunction{}
 				options.ForEach(func(key, value lua.LValue) {
@@ -39,6 +39,7 @@ func (e *engine) installExtensions(api *lua.LTable) {
 							L.RaiseError("provider does not accept approval")
 						}
 						decodeTypedValue(L, value, &approval)
+						decided = true
 					case "background":
 						if kind != "tools" {
 							L.RaiseError("provider does not accept background")
@@ -102,7 +103,7 @@ func (e *engine) installExtensions(api *lua.LTable) {
 					if callbacks["run"] == nil || !slices.Contains([]string{"required", "read_only", "none"}, approval) {
 						L.RaiseError("tool requires a callback and valid approval policy")
 					}
-					if inline && (background || approval == "read_only") {
+					if inline && (background || decided) {
 						L.RaiseError("an inline tool is answered in place: it takes neither background nor an approval policy")
 					}
 					if inline {

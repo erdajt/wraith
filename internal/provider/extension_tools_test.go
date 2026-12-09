@@ -104,3 +104,27 @@ func TestExtensionResponseRepairValidatesFrozenSchemaAndPrivateArguments(t *test
 		t.Fatalf("private arguments lost structure: %+v, %v", tool, err)
 	}
 }
+
+// TestKnownJobIdIsNotTakenForAPrivateValue accepts a call whose id happens to contain a short private value: the
+// id of a job the conversation knows is checked against the schema as the id it is.
+func TestKnownJobIdIsNotTakenForAPrivateValue(t *testing.T) {
+	client := New(config.Default())
+	catalog, err := modeltool.NewCatalog([]modeltool.Definition{{Name: "read_job", Parameters: json.RawMessage(`{"type":"object","properties":{"id":{"type":"string","pattern":"^[a-f0-9]{6,24}$"}},"required":["id"],"additionalProperties":false}`)}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	client.Tools = catalog
+	client.Variables = variables.NewSnapshot([]variables.Entry{{Name: "PORT", Value: "80"}}, nil)
+	id := "3f80a1c2" + strings.Repeat("0", 16)
+	request := ollama.Request{ExecutionMode: "agent", RunIDs: map[string]bool{id: true}}
+	if err := client.validateExtensionArguments("read_job", json.RawMessage(`{"id":"3f80a1c2"}`), request); err != nil {
+		t.Fatalf("the start of a known id was refused: %v", err)
+	}
+	if err := client.validateExtensionArguments("read_job", json.RawMessage(`{"id":"`+id+`"}`), request); err != nil {
+		t.Fatalf("a known id was refused: %v", err)
+	}
+	request.RunIDs = nil
+	if err := client.validateExtensionArguments("read_job", json.RawMessage(`{"id":"3f80a1c2"}`), request); err == nil {
+		t.Fatal("characters that name no known job were kept from redaction")
+	}
+}

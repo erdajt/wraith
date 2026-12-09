@@ -39,6 +39,28 @@ wraith.tools.register("halt",{
   end)
  end
 })
+wraith.tools.register("pad",{
+ description="fill the reply to its last byte",inline=true,
+ parameters={type="object",additionalProperties=false,required={"tail"},properties={tail={type="string"}}},
+ run=function(ctx)
+  local tail=ctx.data.arguments.tail
+  wraith.invocation.finish(ctx.invocation.id,{text=string.rep("x",ctx.data.budget-6)..tail.." after",summary=string.rep("s",90)..tail})
+ end
+})
+wraith.tools.register("peek",{
+ description="read a job",inline=true,
+ parameters={type="object",additionalProperties=false,required={"id"},properties={id={type="string"},session={type="string"},pattern={type="string"},regex={type="boolean"}}},
+ run=function(ctx)
+  local call,args=ctx.invocation.id,ctx.data.arguments
+  wraith.jobs.output({id=args.id,session=args.session,pattern=args.pattern,regex=args.regex},function(done)
+   if not done.data.ok then wraith.invocation.finish(call,"refused "..done.data.error.code..": "..done.data.error.message) return end
+   local result,lines=done.data.result,{}
+   for _,line in ipairs(result.page.lines) do lines[#lines+1]=line.text end
+   local raw=(result.record.command..result.record.label..table.concat(lines)):find("first.example",1,true)~=nil
+   wraith.invocation.finish(call,"matched="..result.page.stats.matched_lines.." raw="..tostring(raw).." label="..result.record.label.." lines="..table.concat(lines,"|"))
+  end)
+ end
+})
 wraith.tools.register("hold",{description="never answers",inline=true,parameters={type="object"},run=function() end})`
 
 // running starts a tracked job outside any agent turn and returns its id.
@@ -418,5 +440,140 @@ func TestExtensionCannotStopAnotherConversationsJobByNamingItsOwn(t *testing.T) 
 	})
 	if cause := stopCause(t, a, other); cause != "user" {
 		t.Fatalf("another conversation's job was stopped by %q", cause)
+	}
+}
+
+// TestToolReplyIsRedactedBeforeItIsCut leaves no part of a private value where a cut falls inside it, in the
+// reply or in the line that names it.
+func TestToolReplyIsRedactedBeforeItIsCut(t *testing.T) {
+	a := pluginFixture(t, inlineTools)
+	a.environmentCommand("set TARGET=first.example", false)
+	a.popup = nil
+	seen := modelCalls(a, func(string) string { return "noted" })
+	a.generation, a.agentStopped = session.ID(), false
+	first := calls(a, "pad", `{"tail":"wraith::TARGET"}`)
+	runWorkspace(t, a, first, func(ctx context.Context, _ func(func() tea.Cmd)) error { return sent(ctx, seen, "reply cut") })
+	found := answers(a)
+	if len(found) != 1 {
+		t.Fatalf("%d replies: %q", len(found), a.notice)
+	}
+	e := found[0].Evidence
+	if strings.Contains(e.Output, "first") || strings.Contains(e.Title, "first") || !strings.HasSuffix(e.Output, "xwraith"+replyCut) || !strings.HasSuffix(e.Title, "swrait…") {
+		t.Fatalf("a cut left part of a private value: title %q, end of reply %q", e.Title, e.Output[max(0, len(e.Output)-90):])
+	}
+}
+
+// TestQueriesInsideAToolCallReadWhatTheAssistantMayRead holds a tool answered in place to what the assistant may
+// read, whatever the tool asks for: a search matches the lines as the assistant is shown them, so it cannot test
+// a guess at a private value, output the user withheld is refused, and so is another conversation's job.
+func TestQueriesInsideAToolCallReadWhatTheAssistantMayRead(t *testing.T) {
+	a := pluginFixture(t, inlineTools)
+	a.environmentCommand("set TARGET=first.example", false)
+	a.popup = nil
+	modelCalls(a, func(string) string { return "noted" })
+	elsewhere := session.ID()
+	start := func(owner string, hidden bool) string {
+		record := runner.Record{ID: session.ID(), Session: owner, Shell: "/bin/sh", Command: "echo host first.example is up", Agent: true, ShareOutput: !hidden, OutputHidden: hidden, Background: true, Detached: true, CaptureLimit: 1 << 20, TailLimit: 64 << 10}
+		if err := a.jobs.Start(context.Background(), record, time.Minute); err != nil {
+			t.Fatal(err)
+		}
+		return record.ID
+	}
+	shared, hidden, other := start(a.Session.ID, false), start(a.Session.ID, true), start(elsewhere, false)
+	replies := map[string]string{}
+	runWorkspace(t, a, nil, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+		for _, id := range []string{shared, hidden, other} {
+			if _, err := finished(ctx, a, id); err != nil {
+				return err
+			}
+		}
+		for name, arguments := range map[string]string{
+			"guess":     `{"id":"` + shared + `","pattern":"host fir"}`,
+			"class":     `{"id":"` + shared + `","pattern":"host f[a-m]","regex":true}`,
+			"reference": `{"id":"` + shared + `","pattern":"wraith::TARGET is up"}`,
+			"hidden":    `{"id":"` + hidden + `"}`,
+			"other":     `{"id":"` + other + `","session":"` + elsewhere + `"}`,
+		} {
+			text, _, err := asked(ctx, loop, a, "peek", arguments)
+			if err != nil {
+				return err
+			}
+			replies[name] = text
+		}
+		return nil
+	})
+	for name, want := range map[string]string{
+		"guess":     "matched=0 raw=false",
+		"class":     "matched=0 raw=false",
+		"reference": "matched=1 raw=false label=echo host wraith::TARGET is up lines=host wraith::TARGET is up",
+		"hidden":    "refused withheld: output withheld by user",
+		"other":     "refused not_found: no job of this conversation has this id",
+	} {
+		if !strings.Contains(replies[name], want) {
+			t.Errorf("%s: %q, want %q", name, replies[name], want)
+		}
+	}
+}
+
+// TestReplyWithoutRoomWaitsForCompactionAndTheCallIsNotMadeAgain keeps the reply of a call that was made while
+// the context is compacted to hold it: what the tool did is done once, and its own account of it is what is stored.
+func TestReplyWithoutRoomWaitsForCompactionAndTheCallIsNotMadeAgain(t *testing.T) {
+	a := held(t)
+	call := a.call
+	a.Session.Messages = append(a.Session.Messages, session.Message{Role: "notice", Content: strings.Repeat("long context ", 3000)})
+	a.Update(answer(call, "the answer"))
+	a.runPendingTool()
+	if a.popup == nil || a.popup.Kind != "overflow" || a.call != call || call.result == nil || a.pendingTool == nil || a.agentReads != 0 || len(answers(a)) != 0 {
+		t.Fatalf("the reply was not held for compaction: popup %+v, call kept %v", a.popup, a.call == call)
+	}
+	if !strings.Contains(a.popup.Items[1].Detail, "the call was made") {
+		t.Fatalf("declining is described as %q", a.popup.Items[1].Detail)
+	}
+
+	a.popup = nil
+	a.Session.Messages = a.Session.Messages[:len(a.Session.Messages)-1]
+	a.runPendingTool()
+	if found := answers(a); len(found) != 1 || found[0].Evidence.Output != "the answer" || a.agentReads != 1 || a.call != nil || a.pendingTool != nil {
+		t.Fatalf("the held reply was not stored once there was room: %d replies, %d counted", len(found), a.agentReads)
+	}
+}
+
+// TestDecliningCompactionTellsTheAssistantTheCallWasMade does not leave the assistant to think nothing happened.
+func TestDecliningCompactionTellsTheAssistantTheCallWasMade(t *testing.T) {
+	a := held(t)
+	a.Session.Messages = append(a.Session.Messages, session.Message{Role: "notice", Content: strings.Repeat("long context ", 3000)})
+	a.Update(answer(a.call, "the answer"))
+	a.menuKey(key("n"))
+	last := a.Session.Messages[len(a.Session.Messages)-1]
+	if a.call != nil || a.pendingTool != nil || len(answers(a)) != 0 || !last.Notice() || !strings.Contains(last.Content, "was made, but its reply was not kept") {
+		t.Fatalf("after declining: %q", last.Content)
+	}
+}
+
+// TestReplyThatStillDoesNotFitAfterCompactionIsShortened stores what fits and says that the rest was cut.
+func TestReplyThatStillDoesNotFitAfterCompactionIsShortened(t *testing.T) {
+	a := held(t)
+	a.call.compacted, a.call.budget = true, 1<<20
+	a.Update(answer(a.call, strings.Repeat("a line of output\n", 6000)))
+	found := answers(a)
+	if len(found) != 1 || a.agentReads != 1 || a.popup != nil || !strings.HasSuffix(found[0].Evidence.Output, replyCut) || len(found[0].Evidence.Output) < 256 {
+		t.Fatalf("%d replies, popup %+v: %q", len(found), a.popup, a.notice)
+	}
+}
+
+// TestPromptSentWhileACallIsOutSaysTheCallWasMade tells the assistant the truth about a call the prompt overtook.
+func TestPromptSentWhileACallIsOutSaysTheCallWasMade(t *testing.T) {
+	a := held(t)
+	a.Prompt.Set("something else")
+	a.submit()
+	said := false
+	for _, m := range a.Session.Messages {
+		if m.Notice() && strings.Contains(m.Content, "request was not run") {
+			t.Fatalf("the assistant is told the call was not made: %q", m.Content)
+		}
+		said = said || m.Notice() && strings.Contains(m.Content, "the last tool call was made, but its reply was not kept")
+	}
+	if !said || a.pendingTool != nil {
+		t.Fatalf("the overtaken call was not accounted for: %q", a.notice)
 	}
 }
