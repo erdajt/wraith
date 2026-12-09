@@ -205,16 +205,30 @@ func (b *Buffer) Key(key, text string) {
 			r := append([]rune(nil), b.Register...)
 
 			if b.Linewise {
+				// whole lines go below or above the line of the cursor, each with its break.
+				if !strings.HasSuffix(string(r), "\n") {
+					r = append(r, '\n')
+				}
+				lines := strings.Repeat(string(r), n)
 				if key == "p" {
 					b.Pos = b.lineEnd(b.Pos)
 					if b.Pos < len(b.Text) {
 						b.Pos++
 					} else {
-						b.Insert("\n")
+						// below the last line: the break goes before the lines, not after them.
+						lines = "\n" + strings.TrimSuffix(lines, "\n")
 					}
 				} else {
 					b.Pos = b.lineStart(b.Pos)
 				}
+				at := b.Pos
+				b.Insert(lines)
+				b.Pos = at
+				if strings.HasPrefix(lines, "\n") {
+					b.Pos++
+				}
+				b.clamp()
+				break
 			} else if key == "p" {
 				b.Pos = min(len(b.Text), b.Pos+1)
 			}

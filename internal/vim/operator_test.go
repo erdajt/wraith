@@ -83,3 +83,39 @@ func TestWordOperatorsIncludeTheEndOfBuffer(t *testing.T) {
 		})
 	}
 }
+
+// TestLinesAreDeletedAndPutBackWhole deletes any line with dd, the last and an empty one too, keeps a line that
+// cc empties, and puts whole lines back below or above the cursor.
+func TestLinesAreDeletedAndPutBackWhole(t *testing.T) {
+	for _, tt := range []struct {
+		name, from string
+		at         int
+		keys, text string
+		register   string
+		pos        int
+	}{
+		{"an empty last line", "one\n", 4, "dd", "one", "\n", 0},
+		{"empty lines at the end, one by one", "one\n\n\n", 6, "dddd", "one\n", "\n", 4},
+		{"an empty line in the middle", "one\n\ntwo", 4, "dd", "one\ntwo", "\n", 4},
+		{"two empty lines at once", "one\n\n\ntwo", 4, "2dd", "one\ntwo", "\n\n", 4},
+		{"the last line", "one\ntwo", 5, "dd", "one", "two\n", 0},
+		{"the only line", "one", 1, "dd", "", "one\n", 0},
+		{"the only line, empty", "", 0, "dd", "", "\n", 0},
+		{"the last line, put back above", "one\ntwo", 5, "ddP", "two\none", "two\n", 0},
+		{"the last line, put back below", "one\ntwo", 5, "ddp", "one\ntwo", "two\n", 4},
+		{"the last line yanked and put above the first", "one\ntwo", 5, "yyggP", "two\none\ntwo", "two\n", 0},
+		{"a line yanked and put below twice", "one\ntwo", 0, "yy2p", "one\none\none\ntwo", "one\n", 4},
+		{"a line changed keeps its place", "one\ntwo\nthree", 5, "cc", "one\n\nthree", "two", 4},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			b := New()
+			b.Text, b.Pos, b.Mode = []rune(tt.from), tt.at, "normal"
+			for _, r := range tt.keys {
+				b.Key(string(r), string(r))
+			}
+			if b.String() != tt.text || string(b.Register) != tt.register || b.Pos != tt.pos {
+				t.Fatalf("text %q register %q at %d", b.String(), string(b.Register), b.Pos)
+			}
+		})
+	}
+}

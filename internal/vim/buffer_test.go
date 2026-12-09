@@ -60,7 +60,8 @@ func TestMotionsOperatorsUndoAndPaste(t *testing.T) {
 
 	keys(b, "g", "g", "y", "y", "G", "p")
 
-	if b.String() != "alpha new\ngamma delta\nalpha new\n" {
+	// a line put below the last line adds that line and no empty one after it.
+	if b.String() != "alpha new\ngamma delta\nalpha new" {
 		t.Fatalf("line paste: %q", b.String())
 	}
 }
