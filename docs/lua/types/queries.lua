@@ -179,20 +179,53 @@ wraith.environment = wraith.environment or {}
 function wraith.environment.list(options, callback) end
 
 ---@class Wraith.TerminalInfo
----@field id string
+---@field id string the terminal buffer's id
+---@field buffer string the same id
+---@field name string
+---@field owner string
 ---@field index integer
----@field generation integer
----@field visible boolean
+---@field generation integer how often the shell was restarted
+---@field visible boolean a window shows the buffer
 ---@field running boolean
+---@field exited boolean the program ended by itself
+---@field staged boolean a command waits before the prompt
 ---@field width integer
 ---@field height integer
 ---@field error string
+---@class Wraith.TerminalOptions
+---@field name? string
+---@field command? string[] the configured shell when omitted
+---@field directory? string
+---@field scrollback? integer lines kept above the screen, at most 100000
+---@class Wraith.TerminalText
+---@field buffer string
+---@field lines string[] what the shell has printed, the newest lines when it is long
+---@field truncated boolean
+---@field generation integer
 ---@class Wraith.TerminalsAPI
 wraith.terminals = wraith.terminals or {}
 ---@param options table empty options table
 ---@param callback fun(ctx: Wraith.Context<Wraith.QueryResult<{items: Wraith.TerminalInfo[]}>>)
 ---@return string query_id
 function wraith.terminals.list(options, callback) end
+-- a buffer that shows a shell; a window on it gives the shell its size and the keys. behind wraith.capabilities.terminals.
+---@param options? Wraith.TerminalOptions
+---@return string buffer_id
+function wraith.terminals.open(options) end
+---@param options {buffer: string}
+---@param callback fun(ctx: Wraith.Context<Wraith.QueryResult<Wraith.TerminalText>>)
+---@return string query_id
+function wraith.terminals.text(options, callback) end
+-- ends the buffer's program and starts it again; a staged command is kept.
+---@param buffer_id string
+function wraith.terminals.restart(buffer_id) end
+-- shares the text last read with terminals.text, or the screen, with the assistant as evidence.
+---@param buffer_id string
+function wraith.terminals.share(buffer_id) end
+-- types text into the program; refused while a command is staged or being placed.
+---@param buffer_id string
+---@param text string
+function wraith.terminals.send(buffer_id, text) end
 
 ---@class Wraith.WorkspaceAPI
 wraith.workspace = wraith.workspace or {}

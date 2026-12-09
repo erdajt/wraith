@@ -17,6 +17,7 @@ type WorkspaceQuery struct {
 type WorkspaceOptions struct {
 	ID         string `json:"id"`
 	Session    string `json:"session"`
+	Buffer     string `json:"buffer"`
 	Directory  string `json:"directory"`
 	Cursor     string `json:"cursor"`
 	Revision   string `json:"revision"`
@@ -45,6 +46,7 @@ var workspaceFields = map[string]string{
 	"jobs.stop":         "id session",
 	"environment.list":  "",
 	"terminals.list":    "",
+	"terminals.text":    "buffer",
 }
 
 // Validate checks query bounds independently of the Lua caller before host work starts.
@@ -67,6 +69,9 @@ func (q WorkspaceQuery) Validate() error {
 	}
 	if job && o.ID == "" {
 		return errors.New("command id is required")
+	}
+	if (q.Kind == "terminals.text") != (o.Buffer != "") || len(o.Buffer) > 256 {
+		return errors.New("a terminal's text is read by its buffer id")
 	}
 	if o.Session != "" && o.Directory != "" {
 		return errors.New("choose session or directory scope")

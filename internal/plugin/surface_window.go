@@ -78,7 +78,10 @@ func (s *SurfaceStore) applyWindow(m SurfaceMutation) (SurfaceDelta, error) {
 	if window.Width < 0 || window.Height < 0 || window.Width > 10000 || window.Height > 10000 || window.Row < 0 || window.Column < 0 || window.Row > 10000 || window.Column > 10000 {
 		return delta, errors.New("window dimensions require integers between 0 and 10000")
 	}
-	if window.Kind == "float" && (window.Width == 0 || window.Height == 0) {
+	if window.WidthRatio < 0 || window.WidthRatio > 1 || window.HeightRatio < 0 || window.HeightRatio > 1 {
+		return delta, errors.New("window ratios are fractions between 0 and 1")
+	}
+	if window.Kind == "float" && (window.Width == 0 && window.WidthRatio == 0 || window.Height == 0 && window.HeightRatio == 0) {
 		return delta, errors.New("floating windows require positive width and height")
 	}
 	if len(window.Title) > 256 || len(window.RelativeTo) > 256 {

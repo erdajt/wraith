@@ -24,8 +24,16 @@ type SurfaceSpan struct {
 	Style SurfaceStyle    `json:"style"`
 }
 
+// SurfaceTerminal makes a buffer a shell the host runs: its views show the shell's screen and it takes no text.
+type SurfaceTerminal struct {
+	Command    []string `json:"command,omitempty"`
+	Directory  string   `json:"directory,omitempty"`
+	Scrollback int      `json:"scrollback,omitempty"`
+}
+
 // SurfaceBuffer contains detached canonical text shared by independent views.
 type SurfaceBuffer struct {
+	Terminal     *SurfaceTerminal `json:"terminal,omitempty"`
 	Projection   string           `json:"projection,omitempty"`
 	Truncated    bool             `json:"truncated,omitempty"`
 	ID           string           `json:"id"`
@@ -41,21 +49,23 @@ type SurfaceBuffer struct {
 
 // SurfaceWindow describes an owned view; cursor coordinates remain independent of other views.
 type SurfaceWindow struct {
-	Mode       string          `json:"mode"`
-	ID         string          `json:"id"`
-	Owner      string          `json:"owner"`
-	BufferID   string          `json:"buffer_id"`
-	Revision   uint64          `json:"revision"`
-	Kind       string          `json:"kind"`
-	Position   string          `json:"position,omitempty"`
-	RelativeTo string          `json:"relative_to,omitempty"`
-	Title      string          `json:"title,omitempty"`
-	Width      int             `json:"width,omitempty"`
-	Height     int             `json:"height,omitempty"`
-	Row        int             `json:"row,omitempty"`
-	Column     int             `json:"column,omitempty"`
-	Focus      bool            `json:"focus,omitempty"`
-	Cursor     SurfacePosition `json:"cursor"`
+	Mode        string          `json:"mode"`
+	ID          string          `json:"id"`
+	Owner       string          `json:"owner"`
+	BufferID    string          `json:"buffer_id"`
+	Revision    uint64          `json:"revision"`
+	Kind        string          `json:"kind"`
+	Position    string          `json:"position,omitempty"`
+	RelativeTo  string          `json:"relative_to,omitempty"`
+	Title       string          `json:"title,omitempty"`
+	Width       int             `json:"width,omitempty"`
+	Height      int             `json:"height,omitempty"`
+	Row         int             `json:"row,omitempty"`
+	Column      int             `json:"column,omitempty"`
+	WidthRatio  float64         `json:"width_ratio,omitempty"`
+	HeightRatio float64         `json:"height_ratio,omitempty"`
+	Focus       bool            `json:"focus,omitempty"`
+	Cursor      SurfacePosition `json:"cursor"`
 }
 
 // SurfaceRegion places a bounded text frame beneath interactive dialogs.
@@ -110,6 +120,7 @@ type SurfaceDelta struct {
 
 // SurfaceBufferInfo lists text metadata without copying the buffer contents.
 type SurfaceBufferInfo struct {
+	Terminal     bool   `json:"terminal,omitempty"`
 	Projection   string `json:"projection,omitempty"`
 	Truncated    bool   `json:"truncated,omitempty"`
 	ID           string `json:"id"`

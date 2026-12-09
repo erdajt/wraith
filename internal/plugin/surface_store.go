@@ -212,5 +212,10 @@ func cloneSurfaceBuffer(buffer SurfaceBuffer) SurfaceBuffer {
 	buffer.Lines = slices.Clone(buffer.Lines)
 	buffer.Spans = slices.Clone(buffer.Spans)
 	buffer.Keymaps = slices.Clone(buffer.Keymaps)
+	if buffer.Terminal != nil {
+		terminal := *buffer.Terminal
+		terminal.Command = slices.Clone(terminal.Command)
+		buffer.Terminal = &terminal
+	}
 	return buffer
 }

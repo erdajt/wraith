@@ -33,6 +33,35 @@ func (s *SurfaceStore) HostApply(mutation SurfaceMutation) (SurfaceDelta, error)
 	return s.apply(mutation)
 }
 
+// admitTerminal checks what a terminal buffer asks the host to run, and that the store holds few enough shells.
+func (s *SurfaceStore) admitTerminal(buffer SurfaceBuffer) error {
+	terminal := buffer.Terminal
+	if terminal == nil {
+		return nil
+	}
+	if buffer.Editable || len(buffer.Lines) > 0 || len(buffer.Spans) > 0 {
+		return errors.New("a terminal buffer shows its shell and takes no text")
+	}
+	if len(terminal.Command) > 64 || len(terminal.Directory) > 4096 || strings.ContainsRune(terminal.Directory, 0) || terminal.Scrollback < 0 || terminal.Scrollback > 100000 {
+		return errors.New("terminal command, directory or scrollback is out of range")
+	}
+	for i, part := range terminal.Command {
+		if len(part) > 4096 || strings.ContainsRune(part, 0) || i == 0 && part == "" {
+			return errors.New("terminal command, directory or scrollback is out of range")
+		}
+	}
+	shells := 0
+	for _, existing := range s.buffers {
+		if existing.Terminal != nil {
+			shells++
+		}
+	}
+	if shells >= 8 {
+		return errors.New("terminal limit reached: 8 shells are open")
+	}
+	return nil
+}
+
 // apply dispatches validated host mutations while the store holds its write lock.
 func (s *SurfaceStore) apply(m SurfaceMutation) (SurfaceDelta, error) {
 	if strings.HasPrefix(m.Operation, "region.") {
@@ -59,6 +88,9 @@ func (s *SurfaceStore) apply(m SurfaceMutation) (SurfaceDelta, error) {
 			return delta, errors.New("native projections can only be created by the host")
 		}
 		buffer.ID, buffer.Owner, buffer.Revision, buffer.TextRevision = m.ID, reservation.owner, 1, 1
+		if err := s.admitTerminal(buffer); err != nil {
+			return delta, err
+		}
 		if len(buffer.Lines) == 0 {
 			buffer.Lines = []string{""}
 		}
@@ -123,6 +155,9 @@ func (s *SurfaceStore) apply(m SurfaceMutation) (SurfaceDelta, error) {
 		slices.Sort(delta.RemovedWindows)
 		return delta, nil
 	case "buffer.set_lines":
+		if current.Terminal != nil {
+			return delta, errors.New("a terminal buffer shows its shell and takes no text")
+		}
 		if current.Projection == "conversation" || current.Projection != "" && current.Truncated {
 			return delta, errors.New("conversation and incomplete prompt projections are read-only")
 		}

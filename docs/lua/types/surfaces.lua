@@ -28,6 +28,7 @@ wraith = wraith or {}
 ---@field revision integer text, decoration or mapping revision
 ---@field text_revision integer changes only with canonical text
 ---@field editable boolean
+---@field terminal? boolean the buffer shows a shell
 ---@field line_count integer
 ---@field byte_count integer
 ---@field projection? 'prompt'|'conversation'
@@ -104,6 +105,8 @@ function wraith.buffers.del_keymap(id, mode, keys, expected) end
 ---@field title? string
 ---@field width? integer
 ---@field height? integer
+---@field width_ratio? number between 0 and 1: a split's share of the conversation when it is placed, a float's share of it always; with capability window_ratios
+---@field height_ratio? number
 ---@field row? integer
 ---@field column? integer
 ---@field focus? boolean transient focus request
@@ -124,6 +127,8 @@ function wraith.buffers.del_keymap(id, mode, keys, expected) end
 ---@field title? string
 ---@field width? integer
 ---@field height? integer
+---@field width_ratio? number
+---@field height_ratio? number
 ---@field row? integer
 ---@field column? integer
 ---@field focus? boolean stored state never replays a focus request
