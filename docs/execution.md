@@ -154,7 +154,7 @@ read pages contain at most 200 lines and 16 kib before the smaller configured co
 
 `execution.max_steps` limits approved model commands per user turn; `execution.max_reads` limits calls per model turn to tools that are answered in place, which the task tools are. a request never ends without a word: one that cannot be shown, names a tool that is not available, or fails a tool's schema leaves a row that says why, and a compaction that fails returns you to the approval it interrupted. reaching the step limit ends the turn with a row that says so, and the assistant is told its request did not run; your next prompt or `/retry` continues with a new allowance. a call past the read limit is not made and ends the turn; the next prompt or job notification starts a fresh read budget. all command output is untrusted evidence, not new instructions.
 
-in scratch copy mode, `ctrl+g` shares the selection or snapshot. `execution.auto_share` includes changed snapshots before the next request. snapshots cannot reliably identify command boundaries, exit status or discarded scrollback; use tracked jobs when those matter.
+in a shell's normal mode, `ctrl+g` shares the selection, or all of the text when nothing is selected. `execution.auto_share` includes changed snapshots before the next request. snapshots cannot reliably identify command boundaries, exit status or discarded scrollback; use tracked jobs when those matter.
 
 ## limits and recovery
 

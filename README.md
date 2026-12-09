@@ -231,7 +231,7 @@ require("wraith.manager").setup({
 })
 ```
 
-`/packages` opens the manager. inspect a package, review its install/update/restore plan, confirm it, and follow progress or search the operation log. specs can use local directories or Git sources, imports, dependencies, pins and lazy triggers. startup never fetches remote packages. updates preserve running code until `/reload`; dirty checkouts are not overwritten.
+`/shroud` opens the manager. inspect a package, review its install/update/restore plan, confirm it, and follow progress or search the operation log. specs can use local directories or Git sources, imports, dependencies, pins and lazy triggers. startup never fetches remote packages. updates preserve running code until `/reload`; dirty checkouts are not overwritten.
 
 [package guide and lockfile recovery](docs/lua/packages.md) · [modular package example](docs/examples/lua/packages/init.lua) · [API reference](docs/plugins.md) · [window controls](docs/keybindings.md#conversation-windows)
 

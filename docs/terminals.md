@@ -36,7 +36,7 @@ fonts, font size, opacity, blur and wallpaper compositing belong to the host ter
 
 shells start in the launch directory unless `terminal.directory` is configured. a `~/` prefix is expanded. changing the shell or directory applies when a shell starts; `/terminal-restart scratch` or `/terminal-restart side` replaces a running one. typing `exit` starts a replacement shell in the same window after a moment. three exits in quick succession stop the loop if shell startup keeps failing; use `/terminal-restart` after correcting the shell configuration. a hidden shell stays hidden during replacement. the size settings apply the next time a shell is shown.
 
-a shell outlives `/reload`: its program keeps running and printing, and the shell of the same name takes it up again when it is next shown. a shell whose extension is gone after a reload is closed. at most eight shells run at once.
+a shell outlives `/reload`: its program keeps running and printing, and the shell of the same name takes it up again when it is next shown. a shell whose extension is gone after a reload is closed; one whose extension is still loaded but no longer asks for it keeps running unseen until wraith quits or a new shell needs its place. at most eight shells run at once, kept ones included.
 
 exiting wraith closes every pty and terminates its shell process group.
 
@@ -44,7 +44,7 @@ these are linux ptys with a built-in vt screen renderer. cursor movement, altern
 
 ## saved-command insertion
 
-a saved command is staged in the shell that has the keyboard, or the one that had it last. when no shell is on screen wraith asks for one with the `terminal_wanted` event, which rift answers by showing the scratch shell. with no extension listening, the snippet is saved and its path reported.
+a saved command is staged in the shell that has the keyboard. when no shell has it wraith asks for one with the `terminal_wanted` event, which rift answers by showing the shell that had the keyboard last, or the scratch shell; the command is staged in the shell that is shown. with no extension listening, the snippet is saved and its path reported.
 
 `shell: ["zsh"]` and `shell: ["zsh", "-i"]` support automatic insertion. a temporary startup proxy loads your existing `.zshenv`, honors its `ZDOTDIR` changes and leaves subsequent startup files in their normal order. it registers a zsh line-editor widget through `precmd_functions`; a startup configuration that replaces that hook can disable integration. no persistent shell files are edited.
 
