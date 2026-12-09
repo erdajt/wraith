@@ -6,7 +6,8 @@ type conversationView struct {
 	surface                            *surfaceView
 	chatCursor, chatColumn             int
 	offset, selected                   int
-	follow                             bool
+	follow, unseen                     bool
+	tail                               uint64
 	search, visualMode                 string
 	visualRow, visualColumn            int
 	chatMotionPending, chatMotionCount string
@@ -136,6 +137,7 @@ func (v *conversationView) reflow(rows []rendered) {
 func (v *conversationView) viewportStart(height int) int {
 	end := max(0, len(v.rows)-height)
 	if v.follow {
+		v.offset = end
 		return end
 	}
 	start := max(0, min(v.offset, end))

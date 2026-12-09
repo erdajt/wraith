@@ -1,0 +1,115 @@
+package ui
+
+import (
+	"strings"
+	"testing"
+
+	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/x/ansi"
+	"github.com/erdajt/wraith/internal/session"
+)
+
+// long gives a conversation more rows than a window shows and draws it once.
+func long(t *testing.T) *App {
+	t.Helper()
+	a := fixture(t)
+	a.width, a.height = 120, 40
+	a.Session.Messages = []session.Message{{Role: "user", Content: "start"}, {Role: "assistant", Content: strings.Repeat("old\n", 120)}}
+	a.View()
+	return a
+}
+
+// grow adds a reply and draws the screen.
+func grow(a *App) string {
+	a.Session.Messages = append(a.Session.Messages, session.Message{Role: "assistant", Content: strings.Repeat("new\n", 30)})
+	return ansi.Strip(a.View())
+}
+
+// up scrolls the window with the cursor to the start of the conversation.
+func up(a *App) {
+	a.focus = "chat"
+	a.ensureChatCursor()
+	a.chatCursor = 0
+	a.revealCursor(len(a.rows))
+}
+
+func TestAWindowWithoutTheCursorGoesDownWithTheConversation(t *testing.T) {
+	a := long(t)
+	up(a)
+	a.focus = "prompt"
+	if a.follow {
+		t.Fatal("the window was not scrolled up")
+	}
+	if screen := grow(a); !a.follow || strings.Contains(screen, "↓ new") {
+		t.Fatal("the only window did not go down with the reply while the cursor was in the prompt")
+	}
+}
+
+func TestAWindowWithTheCursorKeepsItsPlaceAndSaysThereIsMore(t *testing.T) {
+	a := long(t)
+	up(a)
+	screen := grow(a)
+	if a.follow || a.offset != 0 || !strings.Contains(screen, "↓ new response") {
+		t.Fatalf("the window under the cursor moved or does not say there is more: follow=%v offset=%d", a.follow, a.offset)
+	}
+	label, x, y := a.unseenMark(a.windowPlaces()[0])
+	a.mouse(tea.MouseMsg{X: x + 1, Y: y, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
+	if screen = ansi.Strip(a.View()); label == "" || !a.follow || a.unseen || strings.Contains(screen, "↓ new") || a.chatCursor < a.offset {
+		t.Fatalf("a click on the mark did not take the window to the end: follow=%v unseen=%v", a.follow, a.unseen)
+	}
+
+	up(a)
+	grow(a)
+	a.chatCursor = len(a.rows) - 1
+	a.revealCursor(len(a.rows))
+	if screen = ansi.Strip(a.View()); !a.follow || strings.Contains(screen, "↓ new") {
+		t.Fatal("moving to the end by key did not take the mark away")
+	}
+	if grow(a); !a.follow || a.chatCursor < a.offset {
+		t.Fatal("a window at the end did not go on with the reply under the cursor")
+	}
+}
+
+func TestOfSplitWindowsTheOldestWithoutTheCursorGoesDown(t *testing.T) {
+	for _, test := range []struct {
+		name          string
+		cursor        uint64
+		first, second bool
+	}{
+		{"the cursor in the prompt", 0, true, false},
+		{"the cursor in the oldest", 1, false, true},
+		{"the cursor in the newest", 2, true, false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			a := long(t)
+			a.focus = "chat"
+			a.windowAction("v")
+			for _, id := range []uint64{1, 2} {
+				a.focusWindow(id)
+				up(a)
+			}
+			a.focus = "prompt"
+			if test.cursor != 0 {
+				a.focusWindow(test.cursor)
+				a.focus = "chat"
+			}
+			a.View()
+			grow(a)
+			first, second := a.windows[1], a.windows[2]
+			if first.follow != test.first || second.follow != test.second || first.unseen == test.first || second.unseen == test.second {
+				t.Fatalf("first follows=%v marked=%v, second follows=%v marked=%v", first.follow, first.unseen, second.follow, second.unseen)
+			}
+		})
+	}
+	a := long(t)
+	a.focus = "chat"
+	a.windowAction("v")
+	a.focusWindow(1)
+	up(a)
+	a.focus = "prompt"
+	a.View()
+	grow(a)
+	if !a.windows[1].follow || !a.windows[2].follow || a.windows[1].unseen || a.windows[2].unseen {
+		t.Fatal("the newest window at the end stopped going on, or the oldest stayed behind")
+	}
+}

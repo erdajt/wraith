@@ -21,7 +21,7 @@ func TestWindowMouseCoordinatesAndSideShellBounds(t *testing.T) {
 			t.Fatal("conversation crossed shared prompt or side shell")
 		}
 		a.mouse(tea.MouseMsg{X: place.x + 3, Y: place.y + 1, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
-		if a.windowID != place.id || a.chatColumn != 1 || a.follow {
+		if a.windowID != place.id || a.chatColumn != 1 {
 			t.Fatalf("mouse did not focus leaf %d", place.id)
 		}
 	}

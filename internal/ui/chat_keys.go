@@ -26,14 +26,19 @@ func (a *App) ensureChatCursor() {
 
 // revealCursor adjusts the conversation viewport to keep the cursor visible.
 func (a *App) revealCursor(count int) {
-	a.follow = false
 	if a.chatCursor < a.offset {
 		a.offset = a.chatCursor
 	}
 	if a.chatCursor >= a.offset+a.chatHeight() {
 		a.offset = a.chatCursor - a.chatHeight() + 1
 	}
-	a.offset = max(0, min(a.offset, max(0, count-a.chatHeight())))
+	end := max(0, count-a.chatHeight())
+	a.offset = max(0, min(a.offset, end))
+	// a window that shows the end goes on with what is written; a selection holds it still.
+	a.follow = a.offset >= end && a.visualMode == ""
+	if a.follow {
+		a.unseen = false
+	}
 }
 
 // chatKey handles counted conversation motions, selection and message actions.

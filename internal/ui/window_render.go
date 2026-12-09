@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"cmp"
 	"strings"
 
 	"github.com/charmbracelet/x/ansi"
@@ -9,6 +10,7 @@ import (
 // drawConversations renders each leaf with its own viewport, search and selection.
 func (a *App) drawConversations(rows []string, p palette) {
 	places := a.windowPlaces()
+	a.settleViews()
 	for _, place := range places {
 		view := a.windows[place.id]
 		focused := place.id == a.windowID && a.focus == "chat"
@@ -18,6 +20,10 @@ func (a *App) drawConversations(rows []string, p palette) {
 		}
 		lines := a.windowTranscript(view, max(10, place.width-5), focused)
 		start := view.viewportStart(place.height)
+		if focused && view.follow && view.chatCursor >= 0 && view.chatCursor < start {
+			// the cursor of a window that goes on with the conversation stays in sight.
+			view.chatCursor, view.chatColumn = start, 0
+		}
 		frame := make([]string, place.height)
 		for y := range frame {
 			content := ""
@@ -54,6 +60,9 @@ func (a *App) drawConversations(rows []string, p palette) {
 			}
 		}
 		a.overlay(rows, frame, place.x, place.y)
+		if label, x, y := a.unseenMark(place); label != "" {
+			a.overlay(rows, []string{"\x1b[0;" + color(cmp.Or(p.Ink, "#000000"), false) + ";" + color(p.Accent, true) + ";1m" + label + reset}, x, y)
+		}
 
 		border := p.Border
 		if focused {

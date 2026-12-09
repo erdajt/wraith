@@ -272,9 +272,6 @@ func (a *App) startChatSubmission(submission *chatSubmission) tea.Cmd {
 	a.cancel = cancel
 	a.busy = true
 	a.compacting = false
-	if a.onScreen() && len(a.windows) == 1 {
-		a.follow = true
-	}
 	a.partial = session.Message{Role: "assistant"}
 	a.phase = "connecting"
 

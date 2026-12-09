@@ -65,6 +65,10 @@ func (a *App) mouse(m tea.MouseMsg) tea.Cmd {
 		if m.X < place.x || m.X >= place.x+place.width || m.Y < place.y || m.Y >= place.y+place.height {
 			continue
 		}
+		if label, x, y := a.unseenMark(place); label != "" && m.Y == y && m.X >= x {
+			a.toEnd(place.id)
+			break
+		}
 		a.focusWindow(place.id)
 		if a.windows[place.id].surface != nil {
 			a.surfaceMouse(place, m.X, m.Y)

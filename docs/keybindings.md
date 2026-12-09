@@ -82,6 +82,8 @@ with conversation focus or the prompt in normal mode, press `ctrl+w`, then a key
 
 these windows show the same conversation. each keeps its own cursor, scroll, search and selection. the prompt, thinking expansion and messages remain shared. `ctrl+w c` and `:q` close the focused window; `:qa` closes all windows. raw terminals and prompt insert mode keep their own `ctrl+w` behavior.
 
+a window that shows the end of the conversation goes on with what is written, with or without the cursor in it. one that is scrolled up keeps its place while the cursor is in it or it holds a selection, and shows a small `↓ new response` mark at its foot: a click on the mark or `G` takes it to the end. with the cursor elsewhere, the oldest window is brought down to a new reply and the other scrolled-up windows keep their place and show the mark.
+
 splits need at least 24 columns and 4 rows per window. resizing can temporarily hide siblings while keeping the focused window visible; expanding restores their layout. there can be at most 32 windows. clicking conversation text focuses that window and positions its cursor.
 
 streaming leaves frozen views in place. wrapping and thinking expansion retain source positions. forks and compaction move removed positions to the nearest retained message and clear selections that include removed content. clearing or resuming a session resets every window's navigation. table values retain their cell positions when a table becomes a narrow field list.
