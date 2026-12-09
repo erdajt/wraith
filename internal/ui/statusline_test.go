@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"fmt"
 	"os"
 	"strings"
 	"testing"
@@ -51,12 +52,12 @@ func TestTheStatusLineSaysWhatTheWorkspaceIsDoing(t *testing.T) {
 	if rows := strings.Split(ansi.Strip(a.View()), "\n"); !strings.Contains(rows[a.height-2], "/help help") {
 		t.Fatalf("the row of keys of a user who wants tips is not above the line: %q", rows[a.height-2])
 	}
-	for _, part := range []string{" INSERT  ⌂ main", "manual", "◉ ", "test-model", "% left"} {
+	for _, part := range []string{" INSERT  ⌂ main", "MANUAL", "◉ ", "test-model", "% left"} {
 		if !strings.Contains(line, part) {
 			t.Fatalf("the line does not say %q: %q · %q", part, line, a.notice)
 		}
 	}
-	if strings.Index(line, "INSERT") > strings.Index(line, "manual") || strings.Index(line, "manual") > strings.Index(line, "% left") {
+	if strings.Index(line, "INSERT") > strings.Index(line, "MANUAL") || strings.Index(line, "MANUAL") > strings.Index(line, "% left") {
 		t.Fatalf("the sections are out of order: %q", line)
 	}
 
@@ -92,8 +93,8 @@ func TestTheStatusLineDrawsTheProvidersLogo(t *testing.T) {
 	}
 }
 
-// TestTheStatusLineIsTheLastRowAndReadsOnAnyBackground puts the line on the last row with the title above it,
-// keeps the text of its coloured ends dark when the terminal's background is inherited, and colours the thinking
+// TestTheStatusLineIsTheLastRowAndReadsOnAnyBackground puts the line on the last row and the title and the id at
+// the right of the header, where the header no longer says what the line says, keeps the text of its coloured ends dark when the terminal's background is inherited, and colours the thinking
 // level by the level.
 func TestTheStatusLineIsTheLastRowAndReadsOnAnyBackground(t *testing.T) {
 	t.Setenv("WRAITH_IMAGES", "0")
@@ -102,8 +103,17 @@ func TestTheStatusLineIsTheLastRowAndReadsOnAnyBackground(t *testing.T) {
 	a.Config.Appearance.Background = "inherit"
 	told(t, a)
 	rows := strings.Split(a.View(), "\n")
-	if plain := ansi.Strip(rows[a.height-1]); !strings.HasPrefix(plain, " INSERT ") || !strings.Contains(ansi.Strip(rows[a.height-2]), a.Session.ID[:8]) {
-		t.Fatalf("the line is not the last row with the title above it:\n%q\n%q", ansi.Strip(rows[a.height-2]), plain)
+	if plain := ansi.Strip(rows[a.height-1]); !strings.HasPrefix(plain, " INSERT ") || strings.Contains(strings.Join(rows[a.height-3:], ""), a.Session.ID[:8]) {
+		t.Fatalf("the line is not the last row, or the title is still beside it:\n%q\n%q", ansi.Strip(rows[a.height-2]), plain)
+	}
+	first, second := strings.TrimRight(ansi.Strip(rows[0]), " "), strings.TrimRight(ansi.Strip(rows[1]), " ")
+	if !strings.HasSuffix(first, a.Session.Title) || !strings.HasSuffix(second, a.Session.ID[:8]) || !strings.Contains(second, a.Session.Model) {
+		t.Fatalf("the title and the id are not at the right of the header:\n%q\n%q", first, second)
+	}
+	for _, gone := range []string{"INSERT", "think:", "mode:", "━", "/8k"} {
+		if strings.Contains(first+second, gone) {
+			t.Fatalf("the header still says %q, which the line says:\n%q\n%q", gone, first, second)
+		}
 	}
 	// the mode is the theme's background colour on the accent, though the terminal's own background is kept.
 	if !strings.Contains(rows[a.height-1], "38;2;30;30;46;48;2;203;166;247;1mINSERT") {
@@ -117,5 +127,23 @@ func TestTheStatusLineIsTheLastRowAndReadsOnAnyBackground(t *testing.T) {
 	told(t, a)
 	if row := strings.Split(a.View(), "\n")[a.height-1]; !strings.Contains(row, "48;2;42;43;60m") {
 		t.Fatalf("the line is not a bar across the row where the theme draws its background: %q", row)
+	}
+}
+
+// TestTheStatusLineLeavesTheHeaderToWraithWhenAsked keeps the header as wraith draws it for a user who turns the
+// corner off, and for one who puts the line in the top row.
+func TestTheStatusLineLeavesTheHeaderToWraithWhenAsked(t *testing.T) {
+	t.Setenv("WRAITH_IMAGES", "0")
+	a := statuslineApp(t, `{ corner = false }`)
+	told(t, a)
+	rows := strings.Split(ansi.Strip(a.View()), "\n")
+	if !strings.Contains(rows[0], "INSERT") || !strings.Contains(rows[1], "think:") || !strings.Contains(rows[1], "mode:") || !strings.Contains(rows[1], "━") {
+		t.Fatalf("the header is not wraith's own:\n%q\n%q", rows[0], rows[1])
+	}
+	a = statuslineApp(t, `{ corner = { "id", function(status) return "width " .. status.width, { foreground = "warn" } end } }`)
+	told(t, a)
+	rows = strings.Split(ansi.Strip(a.View()), "\n")
+	if !strings.HasSuffix(strings.TrimRight(rows[0], " "), a.Session.ID[:8]) || !strings.HasSuffix(strings.TrimRight(rows[1], " "), fmt.Sprintf("width %d", a.width)) {
+		t.Fatalf("the corner does not hold the user's own components:\n%q\n%q", rows[0], rows[1])
 	}
 }

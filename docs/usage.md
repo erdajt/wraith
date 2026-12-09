@@ -36,7 +36,7 @@ the last row of the screen says what the workspace is doing, in the manner of lu
  INSERT  ⌂ main │ agents 1/2  thinking            auto │ think high  ✻ claude │ fable-5  2.7k/200k · 99% left
 ```
 
-it is drawn by the `statusline` package, which ships with wraith and loads through Shroud. its sections, components, separators, colours and position are options, a component can be a function of your own, and `enabled = false` leaves the line out; its readme has all of it. the provider's logo is a picture in kitty and ghostty and a glyph in any other terminal; `logos = "glyph"` keeps it a glyph everywhere. the thinking level and the execution mode each have a colour. the conversation's title sits in the row above the line; with `tips` on, the row of keys is there instead.
+it is drawn by the `statusline` package, which ships with wraith and loads through Shroud. its sections, components, separators, colours and position are options, a component can be a function of your own, and `enabled = false` leaves the line out; its readme has all of it. the provider's logo is a picture in kitty and ghostty and a glyph in any other terminal; `logos = "glyph"` keeps it a glyph everywhere. the thinking level and the execution mode each have a colour. what the line says, the header no longer says: the editing mode, the thinking level, the execution mode and the context leave it, and the conversation's title and id stand at its right. `corner = false` in the package's options keeps the header as wraith draws it. with `tips` on, the row of keys is in the row above the line.
 
 ## keys
 
