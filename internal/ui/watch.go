@@ -248,9 +248,12 @@ func (a *App) statusSnapshot() map[string]any {
 	root := a.root()
 	mode := a.Prompt.Status()
 	if a.focus == "chat" {
-		mode = "NORMAL"
+		mode = "NORMAL " + a.chatCount
 		if a.visualMode != "" {
 			mode = strings.ToUpper(a.visualMode)
+		}
+		if view := a.focusedSurfaceView(); view != nil {
+			mode = view.reader.Buffer.Status()
 		}
 	} else if strings.HasPrefix(a.focus, "terminal") {
 		mode = "TERMINAL"

@@ -233,6 +233,7 @@ func (a *App) normal() bool {
 // cancelAll ends the reply being written and stops every agent the user's conversation started.
 func (a *App) cancelAll() {
 	root, stopped := a.root(), 0
+	asked := root.proposal != nil || root.held != nil || root.pendingTool != nil
 	for _, c := range a.background {
 		if c.Session.Parent == root.Session.ID && !c.ended && c.ending == "" {
 			a.stopConversation(c, "stopped by the user")
@@ -240,7 +241,6 @@ func (a *App) cancelAll() {
 		}
 	}
 	a.within(root, func() tea.Cmd {
-		// agents that were stopped report to a turn that has ended, so their reports do not start it again.
 		if stopped > 0 {
 			a.stopAgent("user")
 		} else {
@@ -259,6 +259,8 @@ func (a *App) cancelAll() {
 		a.shown.notice = fmt.Sprintf("cancelled · %d agents stopped", stopped)
 	case root.busy:
 		a.shown.notice = "cancelling…"
+	case asked:
+		a.shown.notice = "cancelled"
 	}
 }
 
