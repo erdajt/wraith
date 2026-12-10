@@ -404,6 +404,7 @@ func (t *codexTurn) take(message codexMessage) error {
 	switch message.Method {
 	case "turn/started":
 		t.id = event.Turn.ID
+		chunk.Stage = "waiting for the model"
 	case "item/started":
 		if !known(event.Item.Type) {
 			return &codexOwnTool{strings.TrimSpace(event.Item.Type + " " + event.Item.Tool)}
@@ -462,7 +463,7 @@ func (t *codexTurn) take(message codexMessage) error {
 	if len(t.result.Message.Content)+len(t.result.Message.Thinking) > 16<<20 {
 		return errors.New("cli response exceeds 16 mib")
 	}
-	if t.emit != nil && (chunk.Message.Content != "" || chunk.Message.Thinking != "" || chunk.Thinks) {
+	if t.emit != nil && (chunk.Message.Content != "" || chunk.Message.Thinking != "" || chunk.Thinks || chunk.Stage != "") {
 		t.emit(chunk)
 	}
 	return nil

@@ -54,7 +54,7 @@ it is drawn by the `statusline` package, which ships with wraith and loads throu
 | thinking, activity row | `za` or click its header |
 | blocks | `<leader>b`, `/blocks`, or enter on a command under the cursor |
 | leader menu | space; configurable nested sequences with hints |
-| shells | `alt+e` scratch shell in the middle; `alt+s` shell beside the conversation; `ctrl+\` returns focus; from the `rift` package |
+| shells | `alt+e` scratch shell in the middle of the screen, sized from the whole window; `alt+s` shell beside the conversation; `ctrl+\` returns focus; from the `rift` package |
 | shell normal mode | escape twice; vim motions, visual selection and search; `i` returns to the shell |
 | output sharing | `ctrl+g` in tracked output or a shell's normal mode; hidden in tracked output when auto sharing is enabled |
 | quit | `q` in normal mode, or `ctrl+q` globally |
@@ -137,6 +137,8 @@ see [keybindings](keybindings.md) for leader sequences and remapping, [sessions]
 ## rendered replies
 
 replies render headings, emphasis, inline code, fenced blocks, lists, quotes, links and tables. a title is coloured apart from the sections under it. a table column is aligned as its separator row says (`:---`, `:---:`, `---:`), a column of numbers is aligned to the right by itself, and a cell that is nothing but a verdict (`critical`, `high`, `medium`, `low`, `yes`, `no`, `pass`, `fail` and the like) is coloured by what it says. a quote that starts with `[!WARNING]`, `[!CAUTION]`, `[!NOTE]`, `[!TIP]` or `[!IMPORTANT]` is led by that word in colour. the assistant is told to use these when several things share attributes or are compared, and to answer a short question plainly. fenced commands retain their own selection boundaries and editor actions. long content wraps to the available conversation width, including beside the side shell. terminal control sequences from model text are filtered before rendering.
+
+while a reply has not begun, the row under the prompt and the status line say what it waits for: `connecting` until the request is delivered, then `waiting for the model`; a local ollama says `loading the model` or `reading the prompt`, whichever it is doing. `thinking` shows as soon as the provider says the model reasons, also where it sends no text of it.
 
 thinking is a separate section, collapsed by default. the `appearance.thinking` setting shows or hides it across the conversation, while `za` or clicking a header toggles one section. `/think` changes generation effort instead. thinking is only what the provider marks as thinking in the stream: a thinking block of claude, a reasoning item of codex, the reasoning field of ollama and of compatible endpoints. nothing in the answer's own text is ever taken for it. when the provider shares the text, the row reads `▸ thought for 12s` and unfolds; when it reports that the model thought and keeps the text, the row reads `◦ thought for 12s` and has nothing to unfold; while a reply still thinks, it reads `◦ thinking · 4s`.
 

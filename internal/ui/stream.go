@@ -319,9 +319,13 @@ func (a *App) receive(m streamMsg) tea.Cmd {
 	if !m.Final {
 		a.partial.Content += m.Chunk.Message.Content
 		a.partial.Thinking += m.Chunk.Message.Thinking
-		a.phase = "responding"
-		if m.Chunk.Message.Thinking != "" || m.Chunk.Thinks {
+		switch {
+		case m.Chunk.Message.Thinking != "" || m.Chunk.Thinks:
 			a.phase = "thinking"
+		case m.Chunk.Stage == "":
+			a.phase = "responding"
+		case !strings.HasPrefix(a.phase, "retrying"):
+			a.phase = m.Chunk.Stage
 		}
 		if m.Chunk.Thinks {
 			a.partial.Thought, a.thinkingSince = max(a.partial.Thought, 1), time.Now()

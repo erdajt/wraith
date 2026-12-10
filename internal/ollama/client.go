@@ -43,6 +43,7 @@ type Response struct {
 	Calls        []Call          `json:"-"`
 	Further      []string        `json:"-"`
 	Thinks       bool            `json:"-"`
+	Stage        string          `json:"-"`
 	Message      session.Message `json:"message"`
 	Done         bool            `json:"done"`
 	Reason       string          `json:"done_reason"`

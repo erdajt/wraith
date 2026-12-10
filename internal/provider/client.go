@@ -205,6 +205,9 @@ func (c *Client) Chat(ctx context.Context, request ollama.Request, emit func(oll
 		return ollama.Response{}, err
 	}
 
+	ctx, emit, settled := c.staged(ctx, request.Model, emit)
+	defer settled()
+
 	var result ollama.Response
 	thoughts := thoughtSplit{emit: emit}
 	switch c.Profile.Kind {

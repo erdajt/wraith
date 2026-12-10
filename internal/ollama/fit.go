@@ -13,13 +13,26 @@ const FitFloor = 8192
 
 // whole reports whether the loaded model sits entirely on the graphics card.
 func (c *Client) whole(ctx context.Context, model string) bool {
+	size, card, loaded := c.running(ctx, model)
+	return loaded && size > 0 && card >= size
+}
+
+// Loaded reports whether the server holds the model in memory, which says what a request that has no answer
+// yet is waiting for: the model to load, or the model to read the prompt.
+func (c *Client) Loaded(ctx context.Context, model string) bool {
+	_, _, loaded := c.running(ctx, model)
+	return loaded
+}
+
+// running reads how large a loaded model is and how much of it is on the graphics card.
+func (c *Client) running(ctx context.Context, model string) (size, card int64, loaded bool) {
 	r, err := http.NewRequestWithContext(ctx, http.MethodGet, c.Base+"/api/ps", nil)
 	if err != nil {
-		return false
+		return 0, 0, false
 	}
 	resp, err := c.HTTP.Do(r)
 	if err != nil {
-		return false
+		return 0, 0, false
 	}
 	defer resp.Body.Close()
 
@@ -32,16 +45,16 @@ func (c *Client) whole(ctx context.Context, model string) bool {
 		} `json:"models"`
 	}
 	if resp.StatusCode != http.StatusOK || json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&data) != nil {
-		return false
+		return 0, 0, false
 	}
-	for _, loaded := range data.Models {
-		for _, name := range []string{loaded.Name, loaded.Model} {
+	for _, held := range data.Models {
+		for _, name := range []string{held.Name, held.Model} {
 			if name == model || name == model+":latest" {
-				return loaded.Size > 0 && loaded.Card >= loaded.Size
+				return held.Size, held.Card, true
 			}
 		}
 	}
-	return false
+	return 0, 0, false
 }
 
 // Fit loads a model with the largest context it can be given and returns that context. a model whose file names

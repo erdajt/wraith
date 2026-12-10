@@ -176,6 +176,9 @@ func (a *API) Anthropic(ctx context.Context, req ollama.Request, emit func(ollam
 				callIndex, callClosed, calls = int(event.Index), false, append(calls, ollama.Call{Name: event.ContentBlock.Name})
 			}
 			text, thinking = event.ContentBlock.Text, event.ContentBlock.Thinking
+			if kind := event.ContentBlock.Type; (kind == "thinking" || kind == "redacted_thinking") && thinking == "" && emit != nil {
+				emit(ollama.Response{Thinks: true})
+			}
 		case "content_block_delta":
 			if event.Delta.Type == "input_json_delta" {
 				if callIndex < 0 || int(event.Index) != callIndex || callClosed || result.Reason != "" {

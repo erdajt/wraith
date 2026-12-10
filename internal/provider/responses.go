@@ -187,6 +187,10 @@ func (a *API) Responses(ctx context.Context, req ollama.Request, emit func(ollam
 		}
 		text, thinking := "", ""
 		switch event.Type {
+		case "response.output_item.added":
+			if event.Item.Type == "reasoning" && emit != nil {
+				emit(ollama.Response{Thinks: true})
+			}
 		case "response.output_text.delta":
 			text = event.Delta
 		case "response.reasoning_summary_text.delta", "response.reasoning_text.delta":
