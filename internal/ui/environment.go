@@ -44,6 +44,9 @@ func (a *App) chatInstructions() string {
 	return a.Instructions + a.variableInventory
 }
 
+// variableStarter opens an empty scope in the editor: it says how a variable is written and holds none.
+const variableStarter = "# one variable a line: NAME=value # what it is\n# the assistant is given the names and what you say they are, never the values\n\n"
+
 // environmentCommand manages scoped variables, requesting confirmation before global changes.
 func (a *App) environmentCommand(arg string, confirmed bool) tea.Cmd {
 	asked := arg
@@ -74,7 +77,11 @@ func (a *App) environmentCommand(arg string, confirmed bool) tea.Cmd {
 		}
 		a.envEdit.Store, a.envEdit.Scope, a.envEdit.Revision = a.variableStore(), scope, state.Revision
 		a.envScope = scope
-		return a.edit("environment", "", state.Text, -1)
+		text := state.Text
+		if strings.TrimSpace(text) == "" {
+			text = variableStarter
+		}
+		return a.edit("environment", "", text, -1)
 	}
 
 	state, err := a.variableStore().Load(a.Directory, scope)
@@ -151,7 +158,8 @@ func (a *App) environmentCommand(arg string, confirmed bool) tea.Cmd {
 	}
 	label := string(scope)
 	a.envScope = scope
-	a.popup = &menu{Kind: "environment", Title: "private variables · " + label, Hints: a.Config.Keys["env_new"] + "/" + a.Config.Keys["env_edit"] + " editor · " + a.Config.Keys["env_scope"] + " scope · " + a.Config.Keys["env_remove"] + " remove", Items: items}
+	a.popup = &menu{Kind: "environment", Title: "private variables · " + label, Hints: a.Config.Keys["env_new"] + "/" + a.Config.Keys["env_edit"] + " add or edit in your editor · " + a.Config.Keys["env_scope"] + " scope · " + a.Config.Keys["env_remove"] + " remove · enter details",
+		Empty: "no variables in this scope · " + a.Config.Keys["env_new"] + " writes one in your editor, or type /env set NAME=value", Items: items}
 	return nil
 }
 

@@ -109,12 +109,18 @@ func TestVariablePickerUsesConfiguredBindings(t *testing.T) {
 	a.environmentCommand("set TARGET=local.example", false)
 	a.environmentCommand("", false)
 
-	if !strings.Contains(a.popup.Hints, "a/o editor · s scope · x remove") {
+	if !strings.Contains(a.popup.Hints, "a/o add or edit in your editor · s scope · x remove") {
 		t.Fatalf("stale binding hints: %s", a.popup.Hints)
 	}
 
 	if _, handled := a.environmentKey(key("x")); !handled || len(a.popup.Items) != 0 {
 		t.Fatal("configured remove binding did not remove variable")
+	}
+	if !strings.Contains(a.popup.Empty, "a writes one in your editor") || !strings.Contains(a.popup.Empty, "/env set NAME=value") {
+		t.Fatalf("an empty list does not say how a variable is added: %q", a.popup.Empty)
+	}
+	if entries, err := variables.Parse(variableStarter); err != nil || len(entries) != 0 {
+		t.Fatalf("the text an empty scope opens with is not a file without variables: %v %v", entries, err)
 	}
 }
 

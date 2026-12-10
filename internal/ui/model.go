@@ -36,6 +36,7 @@ type menu struct {
 	Query, Prefix, Count string
 	Searching            bool
 	Kind, Title, Hints   string
+	Empty                string
 	Items                []item
 	Index                int
 	Levels               map[string][]string

@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"cmp"
 	"slices"
 	"strings"
 
@@ -87,7 +88,7 @@ func (a *App) menuFrame() []string {
 	start := max(0, m.Index-slots/2)
 	start = min(start, max(0, len(m.Items)-slots))
 	if len(m.Items) == 0 {
-		content = append(content, ink(p.Muted, "nothing here yet"))
+		content = append(content, ink(p.Muted, cmp.Or(m.Empty, "nothing here yet")))
 	}
 	for i := start; i < len(m.Items) && len(content) < height-1; i++ {
 		it := m.Items[i]
