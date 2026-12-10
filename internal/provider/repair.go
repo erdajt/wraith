@@ -55,13 +55,7 @@ func (c *Client) ChatWithRepair(ctx context.Context, request ollama.Request, emi
 			}
 
 			content.WriteString(chunk.Message.Content)
-			end, validation := c.Variables.Validate(content.String(), false)
-			if validation != nil {
-				rejected = validation
-				cancel()
-				return
-			}
-
+			end := c.Variables.Streamed(content.String())
 			chunk.Message.Content = content.String()[sent:end]
 			sent = end
 			if emit != nil {
@@ -127,7 +121,10 @@ func (c *Client) ChatWithRepair(ctx context.Context, request ollama.Request, emi
 
 		excerpt := []rune(last.Message.Content)
 		excerpt = excerpt[:min(len(excerpt), 2048)]
-		feedback := "wraith, the application you run in, rejected your previous answer; the user did not write this message. reason: " + problem + ". write the answer again. refer to private values only by the wraith::NAME references you were given, and correct the request syntax if that is what was wrong. nothing in the rejected answer was run."
+		feedback := "wraith, the application you run in, rejected your previous answer; the user did not write this message. reason: " + problem + ". write the answer again, and correct the request syntax if that is what was wrong. nothing in the rejected answer was run."
+		if c.Variables.Any() {
+			feedback += " refer to a private value only by the wraith:: reference you were given for it."
+		}
 		var protocol *contextual.ActionProtocolError
 		errors.As(rejected, &protocol)
 
@@ -164,9 +161,6 @@ func (c *Client) ChatWithRepair(ctx context.Context, request ollama.Request, emi
 // checkRequests holds what an answer asks for to the rules of its references, its request and its tool.
 // further is a request beyond the answer's first: a block of its own that has to be one request.
 func (c *Client) checkRequests(content string, request ollama.Request, further bool) error {
-	if _, err := c.Variables.Validate(content, true); err != nil {
-		return err
-	}
 	command, err := contextual.RequestedCommand(content)
 	if err != nil {
 		return err

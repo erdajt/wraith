@@ -52,6 +52,8 @@ names match `[A-Z_][A-Z0-9_]*`, at most 64 bytes. each scope allows 128 bindings
 
 ## commands and model requests
 
+the model is told about `wraith::` references only when a variable is set, and then by the names you gave: with none set it hears nothing of them. a request that names a variable nobody set is not run, and the model is told which variables there are, or that there are none and that it should write the real value or ask you. a reply that only mentions such a name in prose is shown as written.
+
 approved shell commands resolve markers as literal arguments, assignments or supported redirection words. the shell parser rejects unsafe locations such as an executable name, heredoc or ambiguous expansion. metacharacters inside a value cannot become new shell syntax. copying a shell block resolves private arguments with shell quoting while the stored conversation keeps markers. approval freezes the resolved command and bindings; editing sees plain command text, and saving authorizes that edited command.
 
 new scratch shells and approved tracked jobs receive active bindings in their environment. existing scratch shells retain their original environment until restarted. non-shell source blocks resolve references for editor review rather than guessing the source language's quoting rules.

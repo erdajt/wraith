@@ -53,7 +53,7 @@ func TestExtensionRequestIsFrozenBeforeRepairAndRedactedAfterHook(t *testing.T) 
 			t.Fatal("transformed request bypassed privacy, evidence or execution policy")
 		}
 		if calls == 1 {
-			return ollama.Response{Done: true, Message: session.Message{Content: "wraith::MISSING"}}, nil
+			return ollama.Response{Done: true, Message: session.Message{Content: missingRequest}}, nil
 		}
 		if !strings.Contains(text, "wraith, the application you run in, rejected your previous answer; the user did not write this message.") {
 			t.Fatal("hook erased corrective feedback")

@@ -68,11 +68,36 @@ func (s Snapshot) Validate(text string, final bool) (int, error) {
 	refs, end, err := references(text, final)
 	for _, ref := range refs {
 		if _, ok := s.values[ref.name]; !ok {
-			return ref.start, fmt.Errorf("unknown variable %s", ref.name)
+			return ref.start, s.missing(ref.name)
 		}
 	}
 	return end, err
 }
+
+// missing says no variable has the name and names the ones there are, so a model stops reaching for one it made up.
+func (s Snapshot) missing(name string) error {
+	if len(s.entries) == 0 {
+		return fmt.Errorf("there is no variable %s: no variables are set, so write the real value or ask the user for it", name)
+	}
+	names := make([]string, 0, len(s.entries))
+	for _, entry := range s.entries[:min(len(s.entries), 16)] {
+		names = append(names, "wraith::"+entry.Name)
+	}
+	return fmt.Errorf("there is no variable %s: the only variables are %s", name, strings.Join(names, ", "))
+}
+
+// Streamed is how much of a reply being written can be shown: a reference still being written is held back.
+// a name no variable has is the model's own text and is shown as written; only a request is refused for one.
+func (s Snapshot) Streamed(text string) int {
+	_, end, err := references(text, false)
+	if err != nil {
+		return len(text)
+	}
+	return end
+}
+
+// Any reports whether a variable is set, so nothing is said about references where there is none to make.
+func (s Snapshot) Any() bool { return len(s.entries) > 0 }
 
 // Expand resolves known references and returns rune spans for highlighting.
 func (s Snapshot) Expand(text string) (string, []Span) {

@@ -15,6 +15,30 @@ import (
 	"github.com/erdajt/wraith/internal/variables"
 )
 
+// missingRequest asks for a command that names a variable nobody set.
+const missingRequest = "```wraith-run\n{\"title\":\"scan the host\",\"command\":\"nmap wraith::MISSING\",\"reason\":\"find open ports\"}\n```"
+
+// missingStream is an ollama reply that makes that request.
+func missingStream() string {
+	data, _ := json.Marshal(ollama.Response{Message: session.Message{Role: "assistant", Content: missingRequest}})
+	return string(data) + "\n{\"done\":true}\n"
+}
+
+// TestAnUnknownNameInProseIsLeftAsWritten spends no second answer on a reply that only mentions a name no variable has.
+func TestAnUnknownNameInProseIsLeftAsWritten(t *testing.T) {
+	t.Parallel()
+	client := New(config.Default())
+	calls := 0
+	client.HTTP.Transport = transport(func(r *http.Request) (*http.Response, error) {
+		calls++
+		return response("{\"message\":{\"role\":\"assistant\",\"content\":\"wraith::MISSING is not set, which host do you mean?\"}}\n{\"done\":true}\n"), nil
+	})
+	result, err := client.ChatWithRepair(t.Context(), ollama.Request{}, nil)
+	if err != nil || calls != 1 || !strings.Contains(result.Message.Content, "wraith::MISSING is not set") {
+		t.Fatalf("a mention of an unknown name was not left as written: calls=%d result=%q err=%v", calls, result.Message.Content, err)
+	}
+}
+
 func TestRepairStreamsReplacementsAndExplainsRejection(t *testing.T) {
 	t.Parallel()
 	client := New(config.Default())
@@ -32,11 +56,11 @@ func TestRepairStreamsReplacementsAndExplainsRejection(t *testing.T) {
 			t.Fatal("private value transmitted")
 		}
 
-		if calls > 1 && !strings.Contains(string(body), "unknown variable MISSING") {
-			t.Fatal("repair omitted failure")
+		if calls > 1 && !strings.Contains(string(body), "there is no variable MISSING: the only variables are wraith::TARGET") {
+			t.Fatal("repair omitted the failure or the variables there are")
 		}
 
-		chunks := []string{"checking ", "wraith::MIS", "SING "}
+		chunks := []string{missingRequest}
 		if calls > 1 {
 			chunks = []string{"inspect ", "wraith:", ":TARGET", " now"}
 		}
@@ -59,7 +83,7 @@ func TestRepairStreamsReplacementsAndExplainsRejection(t *testing.T) {
 
 		streamed.WriteString(update.Chunk.Message.Content)
 
-		if strings.Contains(streamed.String(), "wraith::MIS") {
+		if strings.HasSuffix(streamed.String(), "wraith:") {
 			t.Fatal("incomplete marker emitted")
 		}
 	})
@@ -74,7 +98,7 @@ func TestRepairStopsAfterThreeRetriesAndRetainsInvalidAnswer(t *testing.T) {
 	calls := 0
 	client.HTTP.Transport = transport(func(r *http.Request) (*http.Response, error) {
 		calls++
-		return response("{\"message\":{\"role\":\"assistant\",\"content\":\"wraith::MISSING \"}}\n{\"done\":true}\n"), nil
+		return response(missingStream()), nil
 	})
 	result, err := client.ChatWithRepair(t.Context(), ollama.Request{}, nil)
 	if calls != 4 || err == nil || !strings.Contains(err.Error(), "3 retries") || !strings.Contains(result.Message.Content, "wraith::MISSING") || !result.Message.Interrupted {
@@ -94,7 +118,7 @@ func TestRepairDoesNotRetryTransportFailuresOrOverflow(t *testing.T) {
 			if transportFailure {
 				return &http.Response{StatusCode: 401, Body: io.NopCloser(strings.NewReader("unauthorized"))}, nil
 			}
-			return response("{\"message\":{\"content\":\"wraith::MISSING \"}}\n{\"done\":true}\n"), nil
+			return response(missingStream()), nil
 		})
 		_, err := client.ChatWithRepair(t.Context(), ollama.Request{Options: ollama.Options{Context: 240, Predict: 64}}, nil)
 		if err == nil || calls != 1 {

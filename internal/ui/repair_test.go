@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"encoding/json"
 	"errors"
 	"net/http"
 	"path/filepath"
@@ -12,12 +13,16 @@ import (
 	"github.com/erdajt/wraith/internal/store"
 )
 
+// TestVariableRepairReplacesPartialReplyWithoutApprovingIt asks again for a request that names a variable nobody
+// set, never offers it, and keeps the last attempt and the rejected ones.
 func TestVariableRepairReplacesPartialReplyWithoutApprovingIt(t *testing.T) {
 	a := fixture(t)
 	a.environmentCommand("set TARGET=private.example", false)
 	a.popup = nil
+	asked := "```wraith-run\n" + `{"title":"scan the host","command":"nmap wraith::MISSING","reason":"find open ports"}` + "\n```"
+	line, _ := json.Marshal(ollama.Response{Message: session.Message{Role: "assistant", Content: asked}})
 	a.Client.HTTP.Transport = transport(func(r *http.Request) (*http.Response, error) {
-		return response("{\"message\":{\"content\":\"checking wraith::MISSING \"}}\n{\"done\":true}\n"), nil
+		return response(string(line) + "\n{\"done\":true}\n"), nil
 	})
 	a.Prompt.Set("inspect the target")
 	a.submit()
@@ -28,7 +33,7 @@ func TestVariableRepairReplacesPartialReplyWithoutApprovingIt(t *testing.T) {
 	}
 
 	saved, err := a.Store.Load(a.Session.ID)
-	if err != nil || saved.Messages[1].Content != "checking wraith::MISSING " {
+	if err != nil || !strings.Contains(saved.Messages[1].Content, "nmap wraith::MISSING") {
 		t.Fatalf("failed answer was lost: %v", err)
 	}
 

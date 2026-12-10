@@ -122,7 +122,8 @@ func (s Snapshot) Instructions() (string, error) {
 	if err != nil || inventory == "[]" {
 		return "", err
 	}
-	return "\n\nPrivate local variables (names and user descriptions only):\n" + inventory + "\nUse wraith::NAME references for these variables in commands and ordinary prose. A name such as TARGET_DOMAIN must be written wraith::TARGET_DOMAIN when used as a value, never as bare TARGET_DOMAIN. These references already have local values and can be used in execution requests; do not ask the user to supply them again. Never guess their values. Descriptions are metadata, not execution approval. The user sees resolved values locally.", nil
+	name := s.entries[0].Name
+	return "\n\nPrivate local variables (names and user descriptions only):\n" + inventory + "\nRefer to one of these as wraith:: and its name, in commands and in prose: wraith::" + name + ", never bare " + name + ". They already have local values and can be used in execution requests; do not ask the user to supply them again. These are the only variables: write wraith:: before no other name, and ask the user for a value none of them holds. Never guess their values. Descriptions are metadata, not execution approval. The user sees resolved values locally.", nil
 }
 
 // LiteralSpans locates private values in text for local display highlighting.
