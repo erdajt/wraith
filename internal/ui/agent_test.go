@@ -64,16 +64,23 @@ func TestBlocksModeOffersApprovalWithoutAutomaticOutputSharing(t *testing.T) {
 func TestAgentStopsAtStepBudget(t *testing.T) {
 	a := fixture(t)
 	a.agentSteps = a.Config.Execution.MaxSteps
-	a.receive(streamMsg{Final: true, Chunk: ollama.Response{Done: true, Message: session.Message{Role: "assistant", Content: "```wraith-run\n{\"command\":\"printf x\",\"reason\":\"test\"}\n```"}}})
+	request := streamMsg{Final: true, Chunk: ollama.Response{Done: true, Message: session.Message{Role: "assistant", Content: "```wraith-run\n{\"command\":\"printf x\",\"reason\":\"test\"}\n```"}}}
+	a.receive(request)
+	if a.proposal == nil || strings.Contains(a.notice, "step limit") {
+		t.Fatalf("manual mode, where every request is approved, counted steps against the turn: %q", a.notice)
+	}
 
+	a.proposal, a.popup, a.dangerous = nil, nil, true
+	a.receive(request)
 	if a.proposal != nil || !strings.Contains(a.notice, "step limit") {
 		t.Fatal("step budget bypassed")
 	}
 	last := a.Session.Messages[len(a.Session.Messages)-1]
-	if !last.Notice() || !strings.Contains(last.Content, "did not run: this turn has used its 8 steps") {
+	if !last.Notice() || !strings.Contains(last.Content, "did not run: this turn has used its 150 steps") {
 		t.Fatalf("the conversation does not say why the request went nowhere: %+v", last)
 	}
 
+	a.dangerous = false
 	asked := 0
 	a.Client.HTTP.Transport = transport(func(r *http.Request) (*http.Response, error) {
 		asked++

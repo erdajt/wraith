@@ -140,7 +140,7 @@ execution:
     tail_bytes: 65536
     auto_share: false
     mode: manual
-    max_steps: 8
+    max_steps: 150
     output_context: 8192
 themes: {}
 leader: space
@@ -161,7 +161,7 @@ bindings:
     s: settings
     t: think
 auto_start: true
-version: 2
+version: 3
 host: http://127.0.0.1:11434
 model: hf.co/filvyb/Qwen3.5-9B-heretic-v2-GGUF:Q5_K_M
 context: 0

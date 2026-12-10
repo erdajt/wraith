@@ -144,6 +144,12 @@ func (a *App) unanswered(reason, status string) {
 	a.persist(status)
 }
 
+// outOfSteps reports a turn that has used its steps. manual mode counts none against a turn: the user approves
+// every request there, and ends the turn by declining one.
+func (a *App) outOfSteps() bool {
+	return a.mode() != "manual" && a.agentSteps >= a.Config.Execution.MaxSteps
+}
+
 // overBudget ends a turn that has used its steps and says so in the conversation.
 func (a *App) overBudget(what string) {
 	a.agentStopped = true

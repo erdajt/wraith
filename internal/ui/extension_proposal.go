@@ -34,7 +34,7 @@ func (a *App) proposeTool(name string, arguments json.RawMessage, cleared bool, 
 		a.notice = "extension tools require an idle agent conversation"
 		return nil
 	}
-	if a.agentSteps >= a.Config.Execution.MaxSteps {
+	if a.outOfSteps() {
 		a.overBudget("requested tool call")
 		return nil
 	}

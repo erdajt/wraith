@@ -19,7 +19,7 @@ context accepts any positive integer representable by the binary. model architec
 
 | setting | default | effect |
 | --- | --- | --- |
-| `version` | `1` | configuration schema version; keep the supported version |
+| `version` | `3` | configuration schema version; an older file is brought up to date when it is loaded |
 | `provider` | `ollama` | active backend profile |
 | `providers` | six named profiles | endpoints, credentials, cli commands and model options; [details](providers.md) |
 | `host` | `http://127.0.0.1:11434` | fallback ollama endpoint |
@@ -34,7 +34,7 @@ context accepts any positive integer representable by the binary. model architec
 | `environment.scope` | `directory` | default private-variable storage: `conversation`, `directory`, or `global`; existing bindings stay in their scopes |
 | `execution.mode` | `manual` | the assistant works through a task and you approve each command; `blocks` keeps approvals but the assistant does not continue on its own and output is shared on request; `auto` is manual with a separate model call that lets requests inside your task run unasked and sends the rest to you. `/mode` sets it. `dangerous` is chosen with `/mode dangerous` and is never saved |
 | `execution.auto_share` | `false` | share blocks-mode output and scratch snapshots automatically |
-| `execution.max_steps` | `8` | approved model commands per user turn, 1–100 |
+| `execution.max_steps` | `150` | model commands and tool calls per user turn outside manual mode, 1–1000; manual mode has no limit |
 | `execution.max_jobs` | `4` | concurrent tracked jobs, 1–32 |
 | `execution.max_reads` | `16` | calls per model turn to tools answered in place, such as the task tools, 1–256 |
 | `execution.command_timeout` | `10m` | positive per-job duration, independent of model timeout |

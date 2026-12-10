@@ -417,7 +417,7 @@ func (a *App) act(m streamMsg) tea.Cmd {
 			return nil
 		}
 		if request != nil {
-			if a.agentSteps >= a.Config.Execution.MaxSteps {
+			if a.outOfSteps() {
 				a.overBudget("requested command")
 				return nil
 			}

@@ -99,7 +99,7 @@ type Paths struct{ Config, Data, Cache string }
 
 // Default returns the application's default configuration.
 func Default() Config {
-	return Config{EscapeCancels: true, Titles: true, KeyTimeout: 750, Keymaps: []keymap.Binding{}, Environment: Environment{Scope: "directory"}, Provider: "ollama", Providers: DefaultProviders(), Clipboard: []string{"wl-copy"}, Appearance: Appearance{Background: "theme", Mouse: true}, Execution: Execution{CaptureBytes: 8 << 20, TailBytes: 64 << 10, MaxJobs: 4, MaxReads: 16, CommandTimeout: "10m", ForegroundWait: "2m", Mode: "manual", MaxSteps: 8, OutputContext: 8192}, Leader: "space", Bindings: DefaultBindings(), AutoStart: true, Version: 2, Host: "http://127.0.0.1:11434", Model: DefaultModel,
+	return Config{EscapeCancels: true, Titles: true, KeyTimeout: 750, Keymaps: []keymap.Binding{}, Environment: Environment{Scope: "directory"}, Provider: "ollama", Providers: DefaultProviders(), Clipboard: []string{"wl-copy"}, Appearance: Appearance{Background: "theme", Mouse: true}, Execution: Execution{CaptureBytes: 8 << 20, TailBytes: 64 << 10, MaxJobs: 4, MaxReads: 16, CommandTimeout: "10m", ForegroundWait: "2m", Mode: "manual", MaxSteps: 150, OutputContext: 8192}, Leader: "space", Bindings: DefaultBindings(), AutoStart: true, Version: 3, Host: "http://127.0.0.1:11434", Model: DefaultModel,
 		Predict: 2048, Threads: 6, Temperature: 0.3, Thinking: "auto", Theme: "phosphor",
 		Editor: []string{"nvim"}, Shell: []string{"zsh", "-i"}, KeepAlive: "2m", Timeout: "10m",
 		Terminal: Terminal{Background: "inherit", Foreground: "inherit", OverlayWidth: 0.7, OverlayHeight: 0.6, SplitWidth: 0.4, Scrollback: 5000},
@@ -216,8 +216,8 @@ func (c Config) Validate() error {
 		seenEnv[binding] = true
 	}
 
-	if !slices.Contains([]string{"blocks", "manual", "auto"}, c.Execution.Mode) || c.Execution.MaxSteps < 1 || c.Execution.MaxSteps > 100 || c.Execution.OutputContext < 256 || c.Execution.OutputContext > 65536 {
-		return errors.New("execution requires blocks, manual or auto mode, 1-100 steps and 256-65536 output bytes")
+	if !slices.Contains([]string{"blocks", "manual", "auto"}, c.Execution.Mode) || c.Execution.MaxSteps < 1 || c.Execution.MaxSteps > 1000 || c.Execution.OutputContext < 256 || c.Execution.OutputContext > 65536 {
+		return errors.New("execution requires blocks, manual or auto mode, 1-1000 steps and 256-65536 output bytes")
 	}
 	if c.Execution.CaptureBytes < 64<<10 || c.Execution.CaptureBytes > 256<<20 || c.Execution.TailBytes < 4<<10 || c.Execution.TailBytes > 1<<20 || c.Execution.TailBytes > c.Execution.CaptureBytes {
 		return errors.New("capture bytes must be 64 kib–256 mib; tail bytes must be 4 kib–1 mib and within capture size")
@@ -238,7 +238,7 @@ func (c Config) Validate() error {
 		return errors.New("clipboard executable is empty")
 	}
 
-	if c.Version != 2 {
+	if c.Version != 3 {
 		return errors.New("unsupported config version")
 	}
 
@@ -409,11 +409,17 @@ func (e Execution) Protocol() string {
 
 // Modernize rewrites what an older build wrote into the current form, so a saved file or a script keeps working.
 // version 1 wrote a context of 8192 for every model; version 2 leaves the context to the model unless one is named.
+// version 2 wrote 8 steps for every turn; version 3 allows 150 unless another count is named.
 func (c *Config) Modernize() {
 	c.renameRetiredCommands()
 	if c.Version == 1 {
 		if c.Version = 2; c.Context == 8192 {
 			c.Context = 0
+		}
+	}
+	if c.Version == 2 {
+		if c.Version = 3; c.Execution.MaxSteps == 8 {
+			c.Execution.MaxSteps = 150
 		}
 	}
 	if c.Execution.Mode == "agent" {

@@ -124,13 +124,26 @@ func TestSavedBindingsFollowRemovedCommandNames(t *testing.T) {
 
 // TestAConfigurationOfTheFirstVersionLeavesTheContextToTheModel drops the 8192 every old file carried and keeps a chosen size.
 func TestAConfigurationOfTheFirstVersionLeavesTheContextToTheModel(t *testing.T) {
-	for text, want := range map[string]int{"version: 1\ncontext: 8192\n": 0, "version: 1\ncontext: 16384\n": 16384, "version: 2\ncontext: 8192\n": 8192} {
+	for text, want := range map[string]int{"version: 1\ncontext: 8192\n": 0, "version: 1\ncontext: 16384\n": 16384, "version: 2\ncontext: 8192\n": 8192, "version: 3\ncontext: 8192\n": 8192} {
 		path := File(t.TempDir())
 		if err := os.WriteFile(path, []byte(text), 0600); err != nil {
 			t.Fatal(err)
 		}
-		if c, err := Load(path); err != nil || c.Context != want || c.Version != 2 {
+		if c, err := Load(path); err != nil || c.Context != want || c.Version != 3 {
 			t.Fatalf("%q loaded as context %d, version %d: %v", text, c.Context, c.Version, err)
+		}
+	}
+}
+
+// TestAConfigurationOfTheSecondVersionTakesTheNewStepLimit raises the 8 steps every older file carried and keeps a chosen count.
+func TestAConfigurationOfTheSecondVersionTakesTheNewStepLimit(t *testing.T) {
+	for text, want := range map[string]int{"version: 2\nexecution:\n  max_steps: 8\n": 150, "version: 1\nexecution:\n  max_steps: 8\n": 150, "version: 2\nexecution:\n  max_steps: 16\n": 16, "version: 3\nexecution:\n  max_steps: 8\n": 8} {
+		path := File(t.TempDir())
+		if err := os.WriteFile(path, []byte(text), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if c, err := Load(path); err != nil || c.Execution.MaxSteps != want || c.Version != 3 {
+			t.Fatalf("%q loaded as %d steps, version %d: %v", text, c.Execution.MaxSteps, c.Version, err)
 		}
 	}
 }
