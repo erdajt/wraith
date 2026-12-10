@@ -190,9 +190,10 @@ func Render(source string, width int, p config.Palette, block int, transforms ..
 // on screen still finds its character in the source.
 func Lines(text string, width int) (rows []string, cells []int) {
 	plain := ansi.Strip(text)
-	at := 0
+	at, worn := 0, ""
 	for _, row := range strings.Split(ansi.Wrap(text, max(1, width), ""), "\n") {
 		shown := ansi.Strip(row)
+		row, worn = carried(row, worn)
 		if skip := strings.Index(plain[min(at, len(plain)):], shown); skip > 0 && strings.TrimSpace(plain[at:at+skip]) == "" {
 			at += skip
 		}
@@ -201,6 +202,34 @@ func Lines(text string, width int) (rows []string, cells []int) {
 		at += len(shown)
 	}
 	return rows, cells
+}
+
+// carried gives a row the colours the row before it ended in, closes the ones it ends in itself, and
+// returns those for the next row, so text wrapped in the middle of a colour keeps it on every row.
+func carried(row, worn string) (string, string) {
+	after := worn
+	for rest := row; ; {
+		start := strings.Index(rest, "\x1b[")
+		if start < 0 {
+			break
+		}
+		end := strings.IndexFunc(rest[start+2:], func(r rune) bool { return r >= 0x40 && r <= 0x7e })
+		if end < 0 {
+			break
+		}
+		code := rest[start : start+end+3]
+		switch {
+		case code == "\x1b[0m" || code == "\x1b[m":
+			after = ""
+		case strings.HasSuffix(code, "m"):
+			after += code
+		}
+		rest = rest[start+end+3:]
+	}
+	if after != "" {
+		row += "\x1b[0m"
+	}
+	return worn + row, after
 }
 
 // tableSeparator recognizes a table separator with at least two columns.

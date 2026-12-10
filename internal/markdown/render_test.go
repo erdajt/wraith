@@ -161,3 +161,14 @@ func TestTableALittleTooWideKeepsItsShape(t *testing.T) {
 		}
 	}
 }
+
+// TestAWrappedLineKeepsItsColourOnEveryRow carries a colour over a break and ends it where the text ends it.
+func TestAWrappedLineKeepsItsColourOnEveryRow(t *testing.T) {
+	rows, _ := Lines("\x1b[90mran a command that is long\x1b[0m and plain after", 12)
+	if len(rows) < 4 || rows[0] != "\x1b[90mran a\x1b[0m" || !strings.HasPrefix(rows[1], "\x1b[90m") || !strings.HasSuffix(rows[1], "\x1b[0m") {
+		t.Fatalf("the colour did not reach the second row: %q", rows)
+	}
+	if last := rows[len(rows)-1]; strings.Contains(last, "\x1b[") {
+		t.Fatalf("the colour ran past its end: %q", rows)
+	}
+}
