@@ -121,6 +121,14 @@ func TestRiftOwnsTheShellsAndTheirNormalMode(t *testing.T) {
 	if a.inputMode() != "terminal" || !strings.Contains(ansi.Strip(a.View()), "scratch shell · alt+e toggle · esc esc normal") {
 		t.Fatalf("the shell does not have the keys under its name: %s", a.inputMode())
 	}
+	for _, place := range a.windowPlaces() {
+		if a.overScreen(place.id) && (place.height != 24 || place.y != 8 || place.width != 84) {
+			t.Fatalf("the scratch shell is not six tenths of the whole screen, in its middle: %+v", place)
+		}
+	}
+	if rows := strings.Split(ansi.Strip(a.View()), "\n"); !a.overScreen(a.windowID) || !strings.Contains(rows[a.promptTop()], "╰") {
+		t.Fatalf("the scratch shell does not float over the prompt: %q", rows[a.promptTop()])
+	}
 	l.keys("printf 'ma''rk\\n'")
 	l.step(tea.KeyMsg{Type: tea.KeyEnter})
 	l.until("the program's output", func() bool { return strings.Contains(terminalText(shell.Screen), "\nmark") })

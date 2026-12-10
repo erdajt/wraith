@@ -107,6 +107,7 @@ function wraith.buffers.del_keymap(id, mode, keys, expected) end
 ---@field height? integer
 ---@field width_ratio? number between 0 and 1: a split's share of the conversation when it is placed, a float's share of it always; with capability window_ratios
 ---@field height_ratio? number
+---@field area? 'conversation'|'screen' what a float is measured in and centred on: the conversation by default, the whole screen over the prompt too; with capability window_area
 ---@field row? integer
 ---@field column? integer
 ---@field focus? boolean transient focus request

@@ -64,6 +64,7 @@ type SurfaceWindow struct {
 	Column      int             `json:"column,omitempty"`
 	WidthRatio  float64         `json:"width_ratio,omitempty"`
 	HeightRatio float64         `json:"height_ratio,omitempty"`
+	Area        string          `json:"area,omitempty"`
 	Focus       bool            `json:"focus,omitempty"`
 	Cursor      SurfacePosition `json:"cursor"`
 }

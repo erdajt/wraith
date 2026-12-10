@@ -106,7 +106,8 @@ window options:
 | `relative_to` | another live tiled owned window; omitted means current tiled view |
 | `width`, `height` | cell dimensions; zero gives automatic split sizing; a float needs each, or its ratio |
 | `width_ratio`, `height_ratio` | behind `wraith.capabilities.window_ratios`, a share of the conversation body between 0 and 1: a float keeps that share at any terminal size, a split takes it when it is placed and keeps what the user resizes it to |
-| `row`, `column` | nonnegative floating offsets within the conversation body |
+| `area` | behind `wraith.capabilities.window_area`, what a float is measured in and centred on: `conversation`, the default, or `screen`, the whole screen, where the float is drawn over the prompt and the rows under it as well |
+| `row`, `column` | nonnegative floating offsets within the conversation body, or within the screen for a float of that area |
 | `title` | frame label; otherwise use the buffer name |
 | `focus` | request focus for this operation |
 | `cursor` | `{line = 0, column = 0}` in rune coordinates |

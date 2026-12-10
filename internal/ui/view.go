@@ -130,6 +130,7 @@ func (a *App) View() string {
 	rows[a.height-1] = base(p, ink(p.Border, "  "+clean(a.Session.Title)+"  ·  "+a.Session.ID[:8]), w)
 
 	a.drawSurfaceRegions(rows, p)
+	a.drawScreenFloats(rows, p)
 
 	if a.popup == nil {
 		if box := a.completionFrame(); len(box) > 0 {

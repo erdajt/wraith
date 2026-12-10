@@ -17,20 +17,30 @@ func (a *App) windowPlaces() []windowPlace {
 	slices.Sort(floating)
 	for _, id := range floating {
 		window := a.windows[id].surface.window
+		top, across, down := 3, a.conversationWidth(), a.bodyHeight()
+		if window.Area == "screen" {
+			top, across, down = 0, a.width, a.height
+		}
 		if window.WidthRatio > 0 {
-			window.Width = int(window.WidthRatio * float64(a.conversationWidth()))
+			window.Width = int(window.WidthRatio * float64(across))
 		}
 		if window.HeightRatio > 0 {
-			window.Height = int(window.HeightRatio * float64(a.bodyHeight()))
+			window.Height = int(window.HeightRatio * float64(down))
 		}
-		x, y := min(max(0, window.Column), max(0, a.conversationWidth()-3)), min(max(0, window.Row), max(0, a.bodyHeight()-3))
+		x, y := min(max(0, window.Column), max(0, across-3)), min(max(0, window.Row), max(0, down-3))
 		if window.Position == "center" {
-			x, y = max(0, a.conversationWidth()-max(3, window.Width))/2, max(0, a.bodyHeight()-max(3, window.Height))/2
+			x, y = max(0, across-max(3, window.Width))/2, max(0, down-max(3, window.Height))/2
 		}
-		width, height := min(max(3, window.Width), a.conversationWidth()-x), min(max(3, window.Height), a.bodyHeight()-y)
-		places = append(places, windowPlace{id, windowRect{x, y + 3, width, height}})
+		width, height := min(max(3, window.Width), across-x), min(max(3, window.Height), down-y)
+		places = append(places, windowPlace{id, windowRect{x, y + top, width, height}})
 	}
 	return places
+}
+
+// overScreen reports whether a window floats over the whole screen and not only over the conversation.
+func (a *App) overScreen(id uint64) bool {
+	view := a.windows[id]
+	return view != nil && view.surface != nil && view.surface.window.Kind == "float" && view.surface.window.Area == "screen"
 }
 
 // chatSize returns the focused conversation leaf's current dimensions.

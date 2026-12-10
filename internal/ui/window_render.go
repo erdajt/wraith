@@ -8,12 +8,16 @@ import (
 )
 
 // drawConversations renders each leaf with its own viewport, search and selection.
+// a window that floats over the whole screen is left out: it is drawn once the prompt and the rows under it are.
 func (a *App) drawConversations(rows []string, p palette) {
 	places := a.windowPlaces()
 	a.settleViews(places)
 	for _, place := range places {
 		view := a.windows[place.id]
 		focused := place.id == a.windowID && a.focus == "chat"
+		if a.overScreen(place.id) {
+			continue
+		}
 		if view.surface != nil {
 			a.overlay(rows, a.surfaceFrame(view.surface, place.width, place.height, p, focused), place.x, place.y)
 			continue
@@ -74,6 +78,16 @@ func (a *App) drawConversations(rows []string, p palette) {
 		}
 		if place.y > 3 {
 			a.overlay(rows, []string{ink(border, strings.Repeat("─", place.width))}, place.x, place.y-1)
+		}
+	}
+}
+
+// drawScreenFloats draws the windows that float over the whole screen, above the prompt and what is under it.
+func (a *App) drawScreenFloats(rows []string, p palette) {
+	for _, place := range a.windowPlaces() {
+		if a.overScreen(place.id) {
+			focused := place.id == a.windowID && a.focus == "chat"
+			a.overlay(rows, a.surfaceFrame(a.windows[place.id].surface, place.width, place.height, p, focused), place.x, place.y)
 		}
 	}
 }

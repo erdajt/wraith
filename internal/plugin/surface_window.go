@@ -81,6 +81,9 @@ func (s *SurfaceStore) applyWindow(m SurfaceMutation) (SurfaceDelta, error) {
 	if window.WidthRatio < 0 || window.WidthRatio > 1 || window.HeightRatio < 0 || window.HeightRatio > 1 {
 		return delta, errors.New("window ratios are fractions between 0 and 1")
 	}
+	if window.Area != "" && window.Area != "conversation" && !(window.Area == "screen" && window.Kind == "float") {
+		return delta, errors.New("window area is conversation, or screen for a floating window")
+	}
 	if window.Kind == "float" && (window.Width == 0 && window.WidthRatio == 0 || window.Height == 0 && window.HeightRatio == 0) {
 		return delta, errors.New("floating windows require positive width and height")
 	}
