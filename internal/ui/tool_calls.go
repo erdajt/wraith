@@ -39,9 +39,12 @@ type toolCall struct {
 	invocation          string
 }
 
+// toolReplyMsg is what a tool answered in place came back with: its reply, and the change to a file when it
+// proposes one for the workspace to make.
 type toolReplyMsg struct {
 	call     *toolCall
 	evidence *session.Evidence
+	change   *fileChange
 }
 
 // inline finds the definition of a tool that is answered in place: no approval, no job, and its reply is
@@ -180,8 +183,10 @@ func (a *App) callInline(request contextual.ToolRequest, budget int) tea.Cmd {
 				return
 			}
 			if event.Final {
-				text, summary := inlineReply(event.Data)
-				a.post(reply(text, summary, ""))
+				text, summary, change := inlineReply(event.Data)
+				answer := reply(text, summary, "")
+				answer.change = change
+				a.post(answer)
 				return
 			}
 		}
@@ -189,20 +194,22 @@ func (a *App) callInline(request contextual.ToolRequest, budget int) tea.Cmd {
 	return a.next()
 }
 
-// inlineReply reads what a tool answered in place: text, or text with the one line that names it on its row.
-func inlineReply(data json.RawMessage) (text, summary string) {
+// inlineReply reads what a tool answered in place: text, or text with the one line that names it on its row
+// and, for a tool that changes a file, the change it leaves to the workspace.
+func inlineReply(data json.RawMessage) (text, summary string, change *fileChange) {
 	var shaped struct {
-		Text    *string `json:"text"`
-		Summary string  `json:"summary"`
+		Text    *string     `json:"text"`
+		Summary string      `json:"summary"`
+		Change  *fileChange `json:"change"`
 	}
 	switch {
 	case json.Unmarshal(data, &text) == nil:
 	case json.Unmarshal(data, &shaped) == nil && shaped.Text != nil:
-		text, summary = *shaped.Text, strings.Join(strings.Fields(shaped.Summary), " ")
+		text, summary, change = *shaped.Text, strings.Join(strings.Fields(shaped.Summary), " "), shaped.Change
 	default:
 		text = string(data)
 	}
-	return strings.ToValidUTF8(text, "�"), strings.ToValidUTF8(summary, "�")
+	return strings.ToValidUTF8(text, "�"), strings.ToValidUTF8(summary, "�"), change
 }
 
 // replyCut ends a reply the conversation had no room to hold whole.
@@ -221,7 +228,8 @@ func cutReply(text string, limit int) string {
 }
 
 // finishCall stores the reply of a call that is still the conversation's, then calls the model. the call is not
-// made again: a reply with no room waits for compaction and is shortened if it still does not fit. the reply is
+// made again: a reply with no room waits for compaction and is shortened if it still does not fit. a change to a
+// file the call proposes is decided and made first, and only once. the reply is
 // redacted whole before it is cut, so no cut leaves part of a value; a job the call ended gets its notice above it.
 func (a *App) finishCall(result toolReplyMsg) tea.Cmd {
 	a.reconcileCall()
@@ -233,8 +241,12 @@ func (a *App) finishCall(result toolReplyMsg) tea.Cmd {
 		call.result = &result
 		return nil
 	}
+	if result.change != nil && !result.change.settled {
+		return a.offerChange(result)
+	}
 	e := *result.evidence
 	e.Output, e.Title, e.Error = a.Variables.Redact(e.Output), a.Variables.Redact(e.Title), a.Variables.Redact(e.Error)
+	e.Diff = a.Variables.Redact(e.Diff)
 	if title := []rune(e.Title); len(title) > 96 {
 		e.Title = string(title[:95]) + "…"
 	}

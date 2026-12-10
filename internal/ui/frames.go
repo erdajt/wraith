@@ -13,6 +13,9 @@ func (a *App) menuFrame() []string {
 	if a.popup.Kind == "approval" && a.proposal != nil {
 		return a.approvalFrame()
 	}
+	if a.popup.Kind == "change" && a.offered() != nil {
+		return a.changeFrame()
+	}
 
 	p := a.Config.Palette()
 	m := a.popup
@@ -109,7 +112,9 @@ func (a *App) menuFrame() []string {
 			label += "  " + level
 		}
 		label = ansi.Truncate(label, w-6, "…")
-		if i == m.Index {
+		if m.Kind == "change-preview" {
+			content = append(content, "  "+diffLine(p, label))
+		} else if i == m.Index {
 			content = append(content, bold(p.Accent, "› "+label))
 		} else {
 			content = append(content, ink(p.FG, "  "+label))

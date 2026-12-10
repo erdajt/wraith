@@ -96,7 +96,7 @@ func (a *App) stopAgent(cause string) {
 	a.dropHeld()
 	if a.popup != nil {
 		switch a.popup.Kind {
-		case "approval", "command-preview", "modify-command", "command-policy":
+		case "approval", "command-preview", "modify-command", "command-policy", "change", "change-preview":
 			a.popup = nil
 		}
 	}

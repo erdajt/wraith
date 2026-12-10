@@ -148,7 +148,7 @@ func (a *App) View() string {
 		if a.popup == nil {
 			return nil
 		}
-		if a.proposal != nil && (a.popup.Kind == "approval" || a.popup.Kind == "modify-command" || a.popup.Kind == "command-preview") {
+		if a.proposal != nil && (a.popup.Kind == "approval" || a.popup.Kind == "modify-command" || a.popup.Kind == "command-preview") || a.popup.Kind == "change" || a.popup.Kind == "change-preview" {
 			for i := range rows {
 				rows[i] = base(p, "", w)
 			}

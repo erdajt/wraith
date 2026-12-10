@@ -56,6 +56,10 @@ func (a *App) edit(kind, language, text string, index int) tea.Cmd {
 
 	ext := ".md"
 	switch kind {
+	case "change":
+		if c := a.offered(); c != nil && filepath.Ext(c.target) != "" {
+			ext = filepath.Ext(c.target)
+		}
 	case "environment":
 		ext = ".env"
 	case "output":
@@ -189,6 +193,10 @@ func (a *App) applyEdit(m editedMsg) tea.Cmd {
 		applied = true
 		a.notice = "back from the output"
 		return nil
+	}
+	if m.Kind == "change" {
+		applied = true
+		return a.changeEdited(text)
 	}
 	if !saved {
 		a.notice = "editor closed without saving"

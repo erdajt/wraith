@@ -92,6 +92,10 @@ func (a *App) menuKey(k tea.KeyMsg) tea.Cmd {
 		if m.Kind == "command-preview" && a.proposal != nil {
 			return a.approve(*a.proposal)
 		}
+		if m.Kind == "change" {
+			a.declineChange()
+			return nil
+		}
 		if m.Kind == "approval" || m.Kind == "command-policy" {
 			a.declineCommand()
 		}
@@ -171,6 +175,8 @@ func (a *App) menuKey(k tea.KeyMsg) tea.Cmd {
 			a.showRun(record, record.Output)
 		case "approval":
 			return a.approvalAction(choice.Value)
+		case "change":
+			return a.changeAction(choice.Value)
 		case "providers":
 			return a.selectProvider(choice.Value)
 		case "provider-models":

@@ -170,6 +170,20 @@ the handler receives `{ arguments, session, directory, budget }` in `ctx.data`: 
 
 each call counts toward `execution.max_reads` for the turn, not toward `max_steps` or `max_jobs`; a call past the limit is not made and ends the turn. when the context has no room for a reply, the conversation compacts first, or asks to. the handler is called once: a reply that arrives to a context that has filled up meanwhile is kept through the compaction, and shortened if it still does not fit.
 
+### a change to a file
+
+a tool answered in place does not write a file of the user's itself. behind `wraith.capabilities.tool_changes` it finishes with the change and leaves it to the workspace:
+
+```lua
+wraith.invocation.finish(ctx.invocation.id, {
+  text = "replaced 1 occurrence in notes.txt",
+  summary = "edit notes.txt",
+  change = { path = "notes.txt", content = whole_new_text },
+})
+```
+
+`path` is absolute or relative to the conversation's directory, and `content` is the whole file as it would be, at most 1 MiB. the workspace reads the file, works out the diff and decides who is asked by the [mode](../execution.md#changes-to-files): the user with the diff in front of them, or nobody. a change that is made is written atomically over exactly the file the diff was made from, with the file's mode kept, 0644 for a new file and missing directories made. `text` is then the reply the assistant reads, and the row shows `summary` with the lines added and removed and keeps the diff. a change that cannot be made, because the file changed meanwhile, is not a regular file, is too large or already holds the text, is answered as a failed call with the reason. a change the user declines ends the turn. the handler is not called again for any of this, and the 30 seconds end when it finishes, not when the user decides.
+
 `free_text = true`, behind `wraith.capabilities.tool_free_text`, is for a tool whose arguments carry text that is not the model's own, such as a file's. references to the user's variables are resolved in its arguments as in any other tool's, but `wraith::NAME` with no such variable is left as written, where any other call is refused for it: in a file it is text like any other.
 
 schemas use the [supported, bounded subset of JSON Schema draft 2020-12](tool-schemas.md). the root must describe an object. remote references, recursive references and unsupported keywords are rejected at registration. a schema is limited to 32 KiB and the arguments of a call to 256 KiB. use `wraith.json.array({})`, `wraith.json.object({})` and `wraith.json.null` when empty container types or null values matter. integer values must fit the exact JSON-to-Lua number range, from `-9007199254740991` through `9007199254740991`.
