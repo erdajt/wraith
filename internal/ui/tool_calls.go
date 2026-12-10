@@ -149,7 +149,7 @@ func (a *App) callInline(request contextual.ToolRequest, budget int) tea.Cmd {
 	var arguments json.RawMessage
 	if err == nil {
 		call.variables = a.Variables
-		arguments, err = resolveToolArguments(request.Arguments, a.Variables, schema)
+		arguments, err = resolveToolArguments(request.Arguments, a.Variables, schema, definition.FreeText)
 	}
 	var data []byte
 	if err == nil {

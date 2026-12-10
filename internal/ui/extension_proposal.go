@@ -58,7 +58,7 @@ func (a *App) proposeTool(name string, arguments json.RawMessage, cleared bool, 
 		a.notice = err.Error()
 		return nil
 	}
-	resolved, err := resolveToolArguments(arguments, a.Variables, schema)
+	resolved, err := resolveToolArguments(arguments, a.Variables, schema, definition.FreeText)
 	if err != nil {
 		a.notice = "extension arguments: " + err.Error()
 		return nil
@@ -96,12 +96,14 @@ func (a *App) unasked(name string) bool {
 }
 
 // resolveToolArguments expands string values without turning private data into JSON syntax or field names.
-func resolveToolArguments(arguments json.RawMessage, snapshot variables.Snapshot, schema *modeltool.Schema) (json.RawMessage, error) {
+// a reference to a variable nobody set refuses the call, unless the tool takes free text: there it is text like
+// any other and stays as written.
+func resolveToolArguments(arguments json.RawMessage, snapshot variables.Snapshot, schema *modeltool.Schema, free bool) (json.RawMessage, error) {
 	if err := schema.Validate(arguments); err != nil {
 		return nil, err
 	}
 	encoded, err := modeltool.TransformArguments(arguments, func(value string) (string, error) {
-		if _, err := snapshot.Validate(value, true); err != nil {
+		if _, err := snapshot.Validate(value, true); err != nil && !free {
 			return "", err
 		}
 		resolved, _ := snapshot.Expand(value)

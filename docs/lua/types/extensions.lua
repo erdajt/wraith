@@ -172,6 +172,7 @@ function wraith.providers.unregister(name) end
 ---@field approval? 'required'|'read_only'|'none' required and read_only ask before each call; none starts it without a dialog
 ---@field background? boolean a delegated task: outlives its turn for up to 24 hours and reports with its completion notice
 ---@field inline? boolean answered in place: no approval and no job; the final result, text or { text, summary }, is the reply the model reads
+---@field free_text? boolean the arguments carry text that is not the model's own, such as a file's: a reference to a variable nobody set stays as written
 ---@field parameters Wraith.Schema object root required; references are unsupported
 ---@field run fun(ctx: Wraith.Context<Wraith.ToolInput>) emit and finish arbitrary bounded json
 ---@class Wraith.ToolsAPI

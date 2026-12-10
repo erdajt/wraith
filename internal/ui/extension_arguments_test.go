@@ -15,7 +15,7 @@ func TestExtensionArgumentsPreserveJSONStructureAcrossPrivateExpansion(t *testin
 		t.Fatal(err)
 	}
 	snapshot := variables.NewSnapshot([]variables.Entry{{Name: "TARGET", Value: "quote\"\nline"}}, nil)
-	data, err := resolveToolArguments([]byte(`{"items":["wraith::TARGET",null,{},[]],"number":9007199254740991}`), snapshot, schema)
+	data, err := resolveToolArguments([]byte(`{"items":["wraith::TARGET",null,{},[]],"number":9007199254740991}`), snapshot, schema, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -31,9 +31,14 @@ func TestExtensionArgumentsPreserveJSONStructureAcrossPrivateExpansion(t *testin
 		t.Fatalf("argument structure changed: %s, %v", data, err)
 	}
 	for _, invalid := range []string{`{"wraith::TARGET":"value"}`, `{"value":"wraith::UNKNOWN"}`, `{"value":1,"value":2}`} {
-		if _, err = resolveToolArguments([]byte(invalid), snapshot, schema); err == nil {
+		if _, err = resolveToolArguments([]byte(invalid), snapshot, schema, false); err == nil {
 			t.Fatalf("invalid argument accepted: %s", invalid)
 		}
+	}
+	// a tool that takes free text keeps a reference nobody set as it is written, and still resolves the ones set.
+	data, err = resolveToolArguments([]byte(`{"value":"wraith::UNKNOWN at wraith::TARGET"}`), snapshot, schema, true)
+	if err != nil || string(data) != `{"value":"wraith::UNKNOWN at quote\"\nline"}` {
+		t.Fatalf("free text: %s, %v", data, err)
 	}
 }
 

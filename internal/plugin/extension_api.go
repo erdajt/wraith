@@ -24,7 +24,7 @@ func (e *engine) installExtensions(api *lua.LTable) {
 					L.RaiseError("invalid extension name")
 				}
 				var description string
-				var replace, background, inline, calls bool
+				var replace, background, inline, freeText, calls bool
 				approval, decided := "required", false
 				var parameters json.RawMessage
 				callbacks := map[string]*lua.LFunction{}
@@ -55,6 +55,11 @@ func (e *engine) installExtensions(api *lua.LTable) {
 							L.RaiseError("provider does not accept inline")
 						}
 						decodeTypedValue(L, value, &inline)
+					case "free_text":
+						if kind != "tools" {
+							L.RaiseError("provider does not accept free_text")
+						}
+						decodeTypedValue(L, value, &freeText)
 					case "parameters":
 						if kind != "tools" {
 							L.RaiseError("provider does not accept parameters")
@@ -118,7 +123,7 @@ func (e *engine) installExtensions(api *lua.LTable) {
 						L.RaiseError("%v", err)
 					}
 					callback := e.callback(L, callbacks["run"])
-					definition := ToolDefinition{Name: name, Description: description, Owner: owner, Lease: lease, Callback: callback, Approval: approval, Parameters: parameters, Revision: e.serial, Background: background, Inline: inline}
+					definition := ToolDefinition{Name: name, Description: description, Owner: owner, Lease: lease, Callback: callback, Approval: approval, Parameters: parameters, Revision: e.serial, Background: background, Inline: inline, FreeText: freeText}
 					layers = slices.DeleteFunc(layers, func(old ToolDefinition) bool { return old.Owner == owner })
 					e.toolLayers[name] = append(layers, definition)
 				}

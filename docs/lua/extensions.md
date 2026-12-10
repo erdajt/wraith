@@ -170,7 +170,9 @@ the handler receives `{ arguments, session, directory, budget }` in `ctx.data`: 
 
 each call counts toward `execution.max_reads` for the turn, not toward `max_steps` or `max_jobs`; a call past the limit is not made and ends the turn. when the context has no room for a reply, the conversation compacts first, or asks to. the handler is called once: a reply that arrives to a context that has filled up meanwhile is kept through the compaction, and shortened if it still does not fit.
 
-schemas use the [supported, bounded subset of JSON Schema draft 2020-12](tool-schemas.md). the root must describe an object. remote references, recursive references and unsupported keywords are rejected at registration. schemas and arguments are limited to 32 KiB each. use `wraith.json.array({})`, `wraith.json.object({})` and `wraith.json.null` when empty container types or null values matter. integer values must fit the exact JSON-to-Lua number range, from `-9007199254740991` through `9007199254740991`.
+`free_text = true`, behind `wraith.capabilities.tool_free_text`, is for a tool whose arguments carry text that is not the model's own, such as a file's. references to the user's variables are resolved in its arguments as in any other tool's, but `wraith::NAME` with no such variable is left as written, where any other call is refused for it: in a file it is text like any other.
+
+schemas use the [supported, bounded subset of JSON Schema draft 2020-12](tool-schemas.md). the root must describe an object. remote references, recursive references and unsupported keywords are rejected at registration. a schema is limited to 32 KiB and the arguments of a call to 256 KiB. use `wraith.json.array({})`, `wraith.json.object({})` and `wraith.json.null` when empty container types or null values matter. integer values must fit the exact JSON-to-Lua number range, from `-9007199254740991` through `9007199254740991`.
 
 ## conversations beside the screen
 

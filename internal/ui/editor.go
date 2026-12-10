@@ -304,7 +304,7 @@ func (a *App) applyEdit(m editedMsg) tea.Cmd {
 			a.notice = "tool approval expired"
 			return nil
 		}
-		arguments, err := resolveToolArguments([]byte(text), a.proposal.Variables, a.proposal.Extension.Schema)
+		arguments, err := resolveToolArguments([]byte(text), a.proposal.Variables, a.proposal.Extension.Schema, a.proposal.Extension.Definition.FreeText)
 		if err != nil {
 			a.notice = "edited tool arguments: " + err.Error()
 			return nil
