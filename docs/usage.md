@@ -81,6 +81,7 @@ this is a modal editor, not a complete embedded neovim instance. macros, plugins
 | `/pin text`, `/pins`, `/unpin number` | exact per-chat facts; `e` edits and `d` removes in the pins picker |
 | `/blocks`, `/history`, `/jobs` | code actions, saved output and current-session jobs |
 | `/background` | let the command the assistant is waiting on carry on in the background |
+| `/undo` | give the files the assistant changed in its last turn back what they held before |
 | `/todo`, `/todo add text`, `/todo clear` | open the assistant's task list, add a task to it or empty it; from the `tasks` package |
 | `/env`, `/env edit`, `/env conversation\|directory\|global` | scoped private variables and attached descriptions |
 | `/edit`, `/edit-response` | editor handoff or user-message fork |

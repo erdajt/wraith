@@ -44,9 +44,10 @@ func offeredChange(ctx context.Context, loop func(func() tea.Cmd), a *App) error
 	return settled(ctx, loop, func() bool { return a.popup != nil && a.popup.Kind == "change" })
 }
 
-// TestAChangeToAFileAsksWithItsDiffInManualMode offers the change with its diff and writes nothing until the
-// user applies it. the row keeps the diff and the assistant reads the tool's own words.
-func TestAChangeToAFileAsksWithItsDiffInManualMode(t *testing.T) {
+// TestAChangeToAFileAsksWithItsDiffInManualModeAndIsUndone offers the change with its diff and writes nothing
+// until the user applies it. the row keeps the diff, the assistant reads the tool's own words, and /undo gives
+// the file back what it held and tells the assistant.
+func TestAChangeToAFileAsksWithItsDiffInManualModeAndIsUndone(t *testing.T) {
 	a, seen := changing(t, "manual")
 	file := filepath.Join(a.Directory, "notes.txt")
 	if err := os.WriteFile(file, []byte("one\ntwo\n"), 0640); err != nil {
@@ -83,6 +84,15 @@ func TestAChangeToAFileAsksWithItsDiffInManualMode(t *testing.T) {
 		t.Fatalf("the row of the change: %+v", found)
 	}
 
+	a.runCommand("undo")
+	now, _ = os.ReadFile(file)
+	last := a.Session.Messages[len(a.Session.Messages)-1]
+	if string(now) != "one\ntwo\n" || last.Role != "notice" || !strings.Contains(last.Content, "the user undid the file changes of the last turn: notes.txt") {
+		t.Fatalf("after the undo the file holds %q and the conversation ends with %q", now, last.Content)
+	}
+	if a.runCommand("undo"); !strings.Contains(a.notice, "changed no file") {
+		t.Fatalf("a second undo: %q", a.notice)
+	}
 }
 
 // TestADeclinedChangeLeavesTheFileAndEndsTheTurn writes nothing for a change the user rejects, and says so.
@@ -192,7 +202,7 @@ func TestAChangeIsNotWrittenOverAFileThatChangedMeanwhile(t *testing.T) {
 		})
 		return sent(ctx, seen, "the call failed: notes.txt changed while the change waited: read it again before you change it")
 	})
-	if now, _ := os.ReadFile(file); string(now) != "someone else\n" {
+	if now, _ := os.ReadFile(file); string(now) != "someone else\n" || len(a.changed) != 0 {
 		t.Fatalf("the file holds %q", now)
 	}
 }

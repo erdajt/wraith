@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -38,6 +39,15 @@ type fileChange struct {
 	concern        string
 
 	prepared, edited, settled bool
+}
+
+// kept is what a file held before a turn changed it, and what the turn last wrote to it.
+type kept struct {
+	path    string
+	before  []byte
+	existed bool
+	mode    os.FileMode
+	after   [sha256.Size]byte
 }
 
 // resolved follows the links of a path as far as it exists, so a file is judged by where it really is.
@@ -171,7 +181,8 @@ func (a *App) refuseChange(result toolReplyMsg, why string) tea.Cmd {
 }
 
 // applyChange writes a change over the file it was proposed for and answers the tool call with what was done.
-// a file that no longer holds what the change was made from is left alone. the row keeps the diff.
+// a file that no longer holds what the change was made from is left alone. the row keeps the diff, and the
+// conversation what the file held before the turn, for /undo.
 func (a *App) applyChange(result toolReplyMsg) tea.Cmd {
 	c := result.change
 	now, err := os.ReadFile(c.target)
@@ -182,6 +193,16 @@ func (a *App) applyChange(result toolReplyMsg) tea.Cmd {
 		return a.refuseChange(result, "the file was not written: "+err.Error())
 	}
 	c.settled = true
+
+	if a.changedIn != a.generation {
+		a.changedIn, a.changed = a.generation, nil
+	}
+	index := slices.IndexFunc(a.changed, func(k kept) bool { return k.path == c.target })
+	if index < 0 {
+		a.changed = append(a.changed, kept{path: c.target, before: c.before, existed: c.existed, mode: c.mode})
+		index = len(a.changed) - 1
+	}
+	a.changed[index].after = sha256.Sum256([]byte(c.Content))
 
 	// the row names the file; the text the call carried is in the file now and in the diff.
 	done := *result.evidence
@@ -257,4 +278,50 @@ func (a *App) declineChange() {
 	a.popup = nil
 	a.stopAgent("decline")
 	a.unanswered("the user declined "+what+"; the file was not changed.", "change declined")
+}
+
+// undoChanges gives every file the last turn changed back what it held before that turn, and tells the model.
+// a file that no longer holds what the turn wrote was changed since by someone else, and is left alone.
+func (a *App) undoChanges() tea.Cmd {
+	if a.busy {
+		return a.afterTurn("undo", "the undo", a.undoChanges)
+	}
+	if len(a.changed) == 0 {
+		a.notice = "the assistant changed no file in its last turn"
+		return nil
+	}
+	var back, left []string
+	for _, k := range a.changed {
+		now, err := os.ReadFile(k.path)
+		if err == nil && sha256.Sum256(now) == k.after {
+			if k.existed {
+				err = fsutil.Replace(k.path, k.before, k.mode)
+			} else {
+				err = os.Remove(k.path)
+			}
+		} else {
+			err = errors.New("changed since")
+		}
+		if err != nil {
+			left = append(left, a.pathShown(k.path))
+			continue
+		}
+		back = append(back, a.pathShown(k.path))
+	}
+	a.changed = nil
+	if len(back) == 0 {
+		a.notice = "nothing undone · changed since the assistant wrote them: " + strings.Join(left, ", ")
+		return nil
+	}
+	said := "the user undid the file changes of the last turn: " + strings.Join(back, ", ") + " hold again what they held before it."
+	status := fmt.Sprintf("%d files hold what they held before the last turn", len(back))
+	if len(back) == 1 {
+		status = back[0] + " holds what it held before the last turn"
+	}
+	if len(left) > 0 {
+		said += " not undone, because they were changed again since: " + strings.Join(left, ", ") + "."
+		status += " · left alone, changed since: " + strings.Join(left, ", ")
+	}
+	a.unanswered(said, status)
+	return nil
 }

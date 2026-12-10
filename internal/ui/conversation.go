@@ -42,6 +42,8 @@ type conversation struct {
 	pendingTool  *contextual.ToolRequest
 	further      []string
 	call         *toolCall
+	changedIn    string
+	changed      []kept
 	proposal     *proposal
 	policySerial uint64
 	judgeSerial  uint64

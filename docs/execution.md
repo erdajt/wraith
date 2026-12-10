@@ -62,6 +62,8 @@ the assistant changes files with the tools of the `quill` package: `read`, `edit
 
 a change is written over exactly the file its diff was made from: if the file changed while the question waited, nothing is written and the assistant is told to read it again. the write is atomic and keeps the file's mode. each change leaves one row such as `edit internal/scan.go · +3 −1`; `za` on it opens the diff.
 
+`/undo` gives every file the assistant changed in its last turn back what it held before that turn, removes the ones the turn created, and tells the assistant. a file that no longer holds what the assistant wrote, because you or a command changed it since, is left alone and named. what a turn's files held is kept in memory for the conversation while wraith runs, and only for the last turn that changed a file.
+
 ## ordinary blocks
 
 `<leader>b` or `/blocks` lists the commands the assistant suggested: its fences marked `sh`, `bash`, `zsh`, `shell` or `console`, each numbered in the conversation. a fence in another language, an unmarked fence and anything you pasted yourself are code to read, not blocks, so example output and file contents never appear in the list. enter on a command under the conversation cursor opens it in your editor; enter on an assistant message offers its blocks. selecting run authorizes a tracked run directly.
