@@ -94,9 +94,9 @@ func (a *App) windowTranscript(view *conversationView, w int, focused bool) []re
 			headline := clean(activity.Headline)
 			if a.activityOpen(i) {
 				detail = append(slices.Clone(activity.Detail), activity.Facts...)
-			} else if folded := len(activity.Detail); folded == 1 {
+			} else if folded := len(activity.Detail); folded == 1 && !activity.Diff {
 				headline += " · +1 line"
-			} else if folded > 1 {
+			} else if folded > 1 && !activity.Diff {
 				headline += fmt.Sprintf(" · +%d lines", folded)
 			}
 			add("  "+glyph+a.expandStyled(ink(p.Muted, headline)), i)
@@ -106,7 +106,11 @@ func (a *App) windowTranscript(view *conversationView, w int, focused bool) []re
 			section = "activity-detail"
 			for n, line := range detail {
 				sourceLine = n
-				add("    "+a.expandStyled(ink(p.Muted, clean(line))), i)
+				styled := ink(p.Muted, clean(line))
+				if activity.Diff && n < len(activity.Detail) {
+					styled = diffLine(p, clean(line))
+				}
+				add("    "+a.expandStyled(styled), i)
 			}
 			before, last = "row", i
 			continue

@@ -13,6 +13,7 @@ type Activity struct {
 	Headline string
 	Detail   []string
 	Facts    []string
+	Diff     bool
 }
 
 // brief names what a job did: a shell command as it is, and a model tool's call, which is recorded
@@ -24,7 +25,7 @@ func (e Evidence) brief() string {
 		return e.Command
 	}
 	name := e.Tool
-	keys := []string{"description", "label", "message", "prompt"}
+	keys := []string{"description", "label", "message", "prompt", "path"}
 	rest := make([]string, 0, len(arguments))
 	for key := range arguments {
 		rest = append(rest, key)
@@ -94,7 +95,9 @@ func (m Message) Activity() Activity {
 			headline = strings.Join(strings.Fields(e.Title), " ")
 		}
 		activity := Activity{Headline: e.note(headline)}
-		if output := strings.TrimRight(e.Output, "\n"); output != "" {
+		if e.Diff != "" {
+			activity.Detail, activity.Diff = strings.Split(e.Diff, "\n"), true
+		} else if output := strings.TrimRight(e.Output, "\n"); output != "" {
 			activity.Detail = strings.Split(output, "\n")
 		}
 		return activity

@@ -38,6 +38,20 @@ func ink(c, text string) string { return "\x1b[" + color(c, false) + "m" + text 
 // bold wraps text in bold foreground styling followed by a reset.
 func bold(c, text string) string { return "\x1b[1;" + color(c, false) + "m" + text + reset }
 
+// diffLine colours one line of a unified diff with the terminal's own green and red: what is added, what is
+// removed, and muted for the rest.
+func diffLine(p palette, line string) string {
+	switch {
+	case strings.HasPrefix(line, "+"):
+		return "\x1b[32m" + line + reset
+	case strings.HasPrefix(line, "-"):
+		return "\x1b[31m" + line + reset
+	case strings.HasPrefix(line, "@@"):
+		return ink(p.Second, line)
+	}
+	return ink(p.Muted, line)
+}
+
 // clean removes terminal controls and bidirectional overrides while preserving line breaks.
 func clean(s string) string {
 	s = ansi.Strip(s)

@@ -47,6 +47,7 @@ type Evidence struct {
 	Hidden    bool         `json:"hidden,omitempty"`
 	Error     string       `json:"error,omitempty"`
 	Output    string       `json:"output,omitempty"`
+	Diff      string       `json:"diff,omitempty"`
 	Lines     int64        `json:"lines,omitempty"`
 	GapFrom   int64        `json:"gap_from,omitempty"`
 	GapTo     int64        `json:"gap_to,omitempty"`
