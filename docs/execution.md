@@ -175,7 +175,7 @@ searches stop on cancellation or after ten seconds. regex patterns accept at mos
 | `execution.tail_bytes` | `65536` | 4 kib–1 mib, no larger than the prefix limit |
 | `execution.output_context` | `8192` | 256–65536 bytes, further bounded by context |
 | `execution.max_steps` | `150` | 1–1000 model commands per turn |
-| `execution.max_reads` | `16` | 1–256 calls per model turn to tools answered in place, such as the task tools |
+| `execution.max_reads` | `150` | 1–1000 calls per model turn to tools answered in place, such as the task tools |
 
 jobs drain output after the prefix fills, keeping an independent recent tail. initial intent is saved before spawning. live journals checkpoint each second or 256 kib, then finalize into compressed history. a crash can lose output since the last checkpoint. recovered incomplete jobs are marked interrupted and never rerun automatically. another running instance's locked journals are left alone.
 

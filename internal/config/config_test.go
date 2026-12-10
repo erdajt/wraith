@@ -149,7 +149,7 @@ func TestExecutionLimitsValidateAndSurvivePartialConfig(t *testing.T) {
 	for _, input := range []string{
 		`{"execution":{"capture_bytes":65535}}`, `{"execution":{"capture_bytes":268435457}}`, `{"execution":{"tail_bytes":4095}}`, `{"execution":{"capture_bytes":65536,"tail_bytes":1048576}}`,
 		`{"execution":{"max_jobs":0}}`, `{"execution":{"max_jobs":33}}`,
-		`{"execution":{"max_reads":0}}`, `{"execution":{"max_reads":257}}`,
+		`{"execution":{"max_reads":0}}`, `{"execution":{"max_reads":1001}}`,
 		`{"execution":{"command_timeout":"0s"}}`, `{"execution":{"command_timeout":"never"}}`,
 		`{"execution":{"foreground_wait":"0s"}}`, `{"execution":{"foreground_wait":"soon"}}`, `{"execution":{"foreground_wait":""}}`,
 	} {
@@ -171,7 +171,7 @@ func TestExecutionLimitsValidateAndSurvivePartialConfig(t *testing.T) {
 	}
 
 	c, err := Load(path)
-	if err != nil || c.Execution.MaxJobs != 4 || c.Execution.MaxReads != 16 || c.Execution.CommandTimeout != "10m" || c.Execution.ForegroundWait != "2m" {
+	if err != nil || c.Execution.MaxJobs != 4 || c.Execution.MaxReads != 150 || c.Execution.CommandTimeout != "10m" || c.Execution.ForegroundWait != "2m" {
 		t.Fatalf("old config lost defaults: %+v %v", c.Execution, err)
 	}
 }

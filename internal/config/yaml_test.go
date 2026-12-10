@@ -135,15 +135,22 @@ func TestAConfigurationOfTheFirstVersionLeavesTheContextToTheModel(t *testing.T)
 	}
 }
 
-// TestAConfigurationOfTheSecondVersionTakesTheNewStepLimit raises the 8 steps every older file carried and keeps a chosen count.
-func TestAConfigurationOfTheSecondVersionTakesTheNewStepLimit(t *testing.T) {
-	for text, want := range map[string]int{"version: 2\nexecution:\n  max_steps: 8\n": 150, "version: 1\nexecution:\n  max_steps: 8\n": 150, "version: 2\nexecution:\n  max_steps: 16\n": 16, "version: 3\nexecution:\n  max_steps: 8\n": 8} {
+// TestAConfigurationOfTheSecondVersionTakesTheNewTurnLimits raises the 8 steps and the 16 calls answered in
+// place that every older file carried, and keeps a chosen count.
+func TestAConfigurationOfTheSecondVersionTakesTheNewTurnLimits(t *testing.T) {
+	for text, want := range map[string][2]int{
+		"version: 2\nexecution:\n  max_steps: 8\n  max_reads: 16\n":  {150, 150},
+		"version: 1\nexecution:\n  max_steps: 8\n":                   {150, 150},
+		"version: 2\nexecution:\n  max_steps: 16\n  max_reads: 32\n": {16, 32},
+		"version: 3\nexecution:\n  max_steps: 8\n  max_reads: 16\n":  {8, 16},
+	} {
 		path := File(t.TempDir())
 		if err := os.WriteFile(path, []byte(text), 0600); err != nil {
 			t.Fatal(err)
 		}
-		if c, err := Load(path); err != nil || c.Execution.MaxSteps != want || c.Version != 3 {
-			t.Fatalf("%q loaded as %d steps, version %d: %v", text, c.Execution.MaxSteps, c.Version, err)
+		c, err := Load(path)
+		if got := [2]int{c.Execution.MaxSteps, c.Execution.MaxReads}; err != nil || got != want || c.Version != 3 {
+			t.Fatalf("%q loaded as %v steps and calls, version %d: %v", text, got, c.Version, err)
 		}
 	}
 }

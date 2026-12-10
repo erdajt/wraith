@@ -141,7 +141,7 @@ func ForChat(s session.Session, c config.Config, instructions string) []session.
 		if e.Mode != "manual" {
 			requests = fmt.Sprintf("%d requests, ", e.MaxSteps)
 		}
-		messages[0].Content += fmt.Sprintf("\nLimits of one turn: %s%d reads of command output, %d commands running at once. A waited command moves to the background after %s and is stopped after %s.", requests, e.MaxReads, e.MaxJobs, e.ForegroundWait, e.CommandTimeout)
+		messages[0].Content += fmt.Sprintf("\nLimits of one turn: %s%d calls to tools that answer at once, %d commands running at once. A waited command moves to the background after %s and is stopped after %s.", requests, e.MaxReads, e.MaxJobs, e.ForegroundWait, e.CommandTimeout)
 	}
 
 	if prompt := c.Providers[c.Provider].SystemPrompt; prompt != "" {

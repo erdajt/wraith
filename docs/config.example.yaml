@@ -134,7 +134,7 @@ appearance:
     thinking: false
 execution:
     max_jobs: 4
-    max_reads: 16
+    max_reads: 150
     command_timeout: 10m
     capture_bytes: 8388608
     tail_bytes: 65536

@@ -90,11 +90,11 @@ func TestARequestWrittenWithASlipIsTheRequestItNames(t *testing.T) {
 		t.Fatalf("the policy grew back: %d and %d bytes", len(AgentPrompt), len(NativePolicy("agent", true)))
 	}
 	c := config.Default()
-	if said := ForChat(session.New("m"), c, "")[0].Content; !strings.Contains(said, "Limits of one turn: 16 reads of command output, 4 commands running at once.") {
+	if said := ForChat(session.New("m"), c, "")[0].Content; !strings.Contains(said, "Limits of one turn: 150 calls to tools that answer at once, 4 commands running at once.") {
 		t.Fatalf("manual mode states a limit on requests, or not the others:\n%s", said)
 	}
 	c.Execution.Mode = "auto"
-	if said := ForChat(session.New("m"), c, "")[0].Content; !strings.Contains(said, "Limits of one turn: 150 requests, 16 reads of command output, 4 commands running at once.") {
+	if said := ForChat(session.New("m"), c, "")[0].Content; !strings.Contains(said, "Limits of one turn: 150 requests, 150 calls to tools that answer at once, 4 commands running at once.") {
 		t.Fatalf("the limits of a turn are not stated:\n%s", said)
 	}
 }

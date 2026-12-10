@@ -99,7 +99,7 @@ type Paths struct{ Config, Data, Cache string }
 
 // Default returns the application's default configuration.
 func Default() Config {
-	return Config{EscapeCancels: true, Titles: true, KeyTimeout: 750, Keymaps: []keymap.Binding{}, Environment: Environment{Scope: "directory"}, Provider: "ollama", Providers: DefaultProviders(), Clipboard: []string{"wl-copy"}, Appearance: Appearance{Background: "theme", Mouse: true}, Execution: Execution{CaptureBytes: 8 << 20, TailBytes: 64 << 10, MaxJobs: 4, MaxReads: 16, CommandTimeout: "10m", ForegroundWait: "2m", Mode: "manual", MaxSteps: 150, OutputContext: 8192}, Leader: "space", Bindings: DefaultBindings(), AutoStart: true, Version: 3, Host: "http://127.0.0.1:11434", Model: DefaultModel,
+	return Config{EscapeCancels: true, Titles: true, KeyTimeout: 750, Keymaps: []keymap.Binding{}, Environment: Environment{Scope: "directory"}, Provider: "ollama", Providers: DefaultProviders(), Clipboard: []string{"wl-copy"}, Appearance: Appearance{Background: "theme", Mouse: true}, Execution: Execution{CaptureBytes: 8 << 20, TailBytes: 64 << 10, MaxJobs: 4, MaxReads: 150, CommandTimeout: "10m", ForegroundWait: "2m", Mode: "manual", MaxSteps: 150, OutputContext: 8192}, Leader: "space", Bindings: DefaultBindings(), AutoStart: true, Version: 3, Host: "http://127.0.0.1:11434", Model: DefaultModel,
 		Threads: 6, Temperature: 0.3, Thinking: "auto", Theme: "phosphor",
 		Editor: []string{"nvim"}, Shell: []string{"zsh", "-i"}, KeepAlive: "2m", Timeout: "10m",
 		Terminal: Terminal{Background: "inherit", Foreground: "inherit", OverlayWidth: 0.7, OverlayHeight: 0.6, SplitWidth: 0.4, Scrollback: 5000},
@@ -251,8 +251,8 @@ func (c Config) Validate() error {
 		return errors.New("capture bytes must be 64 kib–256 mib; tail bytes must be 4 kib–1 mib and within capture size")
 	}
 	duration, err := time.ParseDuration(c.Execution.CommandTimeout)
-	if err != nil || duration <= 0 || c.Execution.MaxJobs < 1 || c.Execution.MaxJobs > 32 || c.Execution.MaxReads < 1 || c.Execution.MaxReads > 256 {
-		return errors.New("execution requires a positive command timeout, 1-32 jobs and 1-256 reads")
+	if err != nil || duration <= 0 || c.Execution.MaxJobs < 1 || c.Execution.MaxJobs > 32 || c.Execution.MaxReads < 1 || c.Execution.MaxReads > 1000 {
+		return errors.New("execution requires a positive command timeout, 1-32 jobs and 1-1000 reads")
 	}
 	if wait, err := time.ParseDuration(c.Execution.ForegroundWait); err != nil || wait <= 0 {
 		return errors.New("execution.foreground_wait must be a positive duration")
@@ -437,7 +437,8 @@ func (e Execution) Protocol() string {
 
 // Modernize rewrites what an older build wrote into the current form, so a saved file or a script keeps working.
 // version 1 wrote a context of 8192 for every model; version 2 leaves the context to the model unless one is named.
-// version 2 wrote 8 steps for every turn; version 3 allows 150 unless another count is named.
+// version 2 wrote 8 steps and 16 calls answered in place for every turn; version 3 allows 150 of each unless
+// another count is named.
 func (c *Config) Modernize() {
 	c.renameRetiredCommands()
 	if c.Version == 1 {
@@ -448,6 +449,9 @@ func (c *Config) Modernize() {
 	if c.Version == 2 {
 		if c.Version = 3; c.Execution.MaxSteps == 8 {
 			c.Execution.MaxSteps = 150
+		}
+		if c.Execution.MaxReads == 16 {
+			c.Execution.MaxReads = 150
 		}
 	}
 	if c.Execution.Mode == "agent" {
