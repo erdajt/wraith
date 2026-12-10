@@ -182,6 +182,17 @@ func TestTheStatusLineTakesItsColoursFromTheTheme(t *testing.T) {
 	}
 }
 
+// TestTheStatusLineNamesAModelInBrief leaves the publisher, the file format and the quantisation out of a long id.
+func TestTheStatusLineNamesAModelInBrief(t *testing.T) {
+	t.Setenv("WRAITH_IMAGES", "0")
+	a := statuslineApp(t, `{ separators = "plain" }`)
+	a.Session.Model = "hf.co/filvyb/Qwen3.5-9B-heretic-v2-GGUF:Q5_K_M"
+	told(t, a)
+	if line := footer(a); !strings.Contains(line, " Qwen3.5-9B-heretic-v2 ") || strings.Contains(line, "hf.co") || strings.Contains(line, "GGUF") {
+		t.Fatalf("the model is not named by what tells it apart: %q", line)
+	}
+}
+
 // TestTheStatusLineLeavesTheHeaderToWraithWhenAsked keeps the header as wraith draws it for a user who turns the
 // corner off, and for one who puts the line in the top row.
 func TestTheStatusLineLeavesTheHeaderToWraithWhenAsked(t *testing.T) {
