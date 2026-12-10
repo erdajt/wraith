@@ -8,8 +8,10 @@ import (
 	inks "image/color"
 	"image/png"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/charmbracelet/x/ansi"
 
@@ -52,12 +54,24 @@ func TestTheStatusLineSaysWhatTheWorkspaceIsDoing(t *testing.T) {
 	t.Setenv("WRAITH_IMAGES", "0")
 	a := statuslineApp(t, `{ separators = "plain" }`)
 	a.Config.Execution.Mode = "manual"
+	a.Directory = t.TempDir()
+	told(t, a)
+	if line := footer(a); !strings.Contains(line, " INSERT  \ue0a0 [No Name]") {
+		t.Fatalf("a directory with no repository is not named as one: %q", line)
+	}
+	if err := os.MkdirAll(filepath.Join(a.Directory, ".git"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(a.Directory, ".git", "HEAD"), []byte("ref: refs/heads/feat/recon\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	a.branchRead = time.Time{}
 	told(t, a)
 	line := footer(a)
 	if rows := strings.Split(ansi.Strip(a.View()), "\n"); !strings.Contains(rows[a.height-2], "/help help") {
 		t.Fatalf("the row of keys of a user who wants tips is not above the line: %q", rows[a.height-2])
 	}
-	for _, part := range []string{" INSERT  ⌂ main", "MANUAL", "◉ ", "test-model", "% left"} {
+	for _, part := range []string{" INSERT  \ue0a0 feat/recon", "MANUAL", "◉ ", "test-model", "% left"} {
 		if !strings.Contains(line, part) {
 			t.Fatalf("the line does not say %q: %q · %q", part, line, a.notice)
 		}

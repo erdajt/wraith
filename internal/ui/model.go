@@ -139,6 +139,8 @@ type App struct {
 	*conversation
 	shown                  *conversation
 	statusSeen             string
+	branch                 string
+	branchRead             time.Time
 	pictures               io.Writer
 	picturesSent           map[int]bool
 	picturesOf             *plugin.Runtime
