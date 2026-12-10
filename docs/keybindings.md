@@ -101,6 +101,7 @@ streaming leaves frozen views in place. wrapping and thinking expansion retain s
 | private output | `ctrl+g` share with the agent |
 | job output | `ctrl+t` follow as it is written, `ctrl+o` open in the editor (`keys.output_follow`, `keys.output_editor`); every vim motion keeps its meaning |
 | page of agents | `alt+a` toggle; `enter` open, `x` stop, `r` refresh, `q` close |
+| task list | `alt+t` toggle; `a` add, `e` edit, `x` done or pending, `s` active or pending, `dd` delete, `J`/`K` move, `C` clear done, `q` close |
 | page of jobs | `alt+j` toggle; `enter` output, `f` follow, `e` editor, `x` stop, `b` background, `r` refresh, `q` close |
 | scratch shell | `alt+e` toggle |
 | side shell | `alt+s` toggle |
