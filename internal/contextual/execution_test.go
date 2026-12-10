@@ -53,13 +53,13 @@ func TestExecutionPolicyIsIsolatedFromCompaction(t *testing.T) {
 func TestContextBudgetCannotOverflowWithLargeCapacities(t *testing.T) {
 	c := settled()
 	c.Context = int(^uint(0) >> 1)
-	c.Predict = c.Context
+	c.ReplyLimit = c.Context
 
 	if Fits(session.Session{}, c, "") == nil {
 		t.Fatal("overflow allowed an impossible output reservation")
 	}
 
-	c.Predict = 2048
+	c.ReplyLimit = 2048
 
 	if err := Fits(session.Session{}, c, ""); err != nil {
 		t.Fatal(err)

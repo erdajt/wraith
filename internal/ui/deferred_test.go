@@ -41,14 +41,14 @@ func TestCommandsAreTakenWhileTheAssistantAnswers(t *testing.T) {
 		t.Fatalf("a command that only concerns the user waited: %q", a.notice)
 	}
 
-	temperature, predict := a.Config.Temperature, a.Config.Predict
+	temperature, limit := a.Config.Temperature, a.Config.ReplyLimit
 	a.runCommand("set temperature 0.3")
-	a.runCommand("set predict 512")
+	a.runCommand("set reply_limit 512")
 	a.runCommand("set temperature 0.4")
-	if a.Config.Temperature != temperature || a.Config.Predict != predict || len(a.deferred) != 2 || !strings.Contains(a.notice, "applies when this response is finished") {
+	if a.Config.Temperature != temperature || a.Config.ReplyLimit != limit || len(a.deferred) != 2 || !strings.Contains(a.notice, "applies when this response is finished") {
 		t.Fatalf("a model setting changed under the reply being written, or was refused: %q", a.notice)
 	}
-	if text := shown(a); !strings.Contains(text, "◇ after this response · temperature = 0.4") || !strings.Contains(text, "◇ after this response · predict = 512") || strings.Contains(text, "0.3") {
+	if text := shown(a); !strings.Contains(text, "◇ after this response · temperature = 0.4") || !strings.Contains(text, "◇ after this response · reply_limit = 512") || strings.Contains(text, "0.3") {
 		t.Fatalf("what waits for the reply is not listed:\n%s", text)
 	}
 	a.runCommand("compact")
@@ -58,8 +58,8 @@ func TestCommandsAreTakenWhileTheAssistantAnswers(t *testing.T) {
 
 	a.deferred = a.deferred[:2]
 	finish(a, "nothing here.", nil)
-	if a.Config.Temperature != 0.4 || a.Config.Predict != 512 || len(a.deferred) != 0 {
-		t.Fatalf("the settings were not applied when the reply finished: %v %d, %d waiting", a.Config.Temperature, a.Config.Predict, len(a.deferred))
+	if a.Config.Temperature != 0.4 || a.Config.ReplyLimit != 512 || len(a.deferred) != 0 {
+		t.Fatalf("the settings were not applied when the reply finished: %v %d, %d waiting", a.Config.Temperature, a.Config.ReplyLimit, len(a.deferred))
 	}
 	if last := a.Session.Messages[len(a.Session.Messages)-1]; last.Content != "nothing here." || last.Interrupted || *stopped {
 		t.Fatalf("the reply did not finish undisturbed: %+v", last)

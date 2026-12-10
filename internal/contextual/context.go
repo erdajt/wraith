@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/erdajt/wraith/internal/config"
+	"github.com/erdajt/wraith/internal/ollama"
 	"github.com/erdajt/wraith/internal/session"
 )
 
@@ -70,8 +71,9 @@ func NeedsCompact(s session.Session, c config.Config, instructions string) bool 
 // Fits checks that input, reserved output and overhead fit the context window.
 func Fits(s session.Session, c config.Config, instructions string) error {
 	n := ChatUsed(s, c, instructions)
-	if c.Context < 128 || n > c.Context-128 || c.Predict > c.Context-128-n {
-		return fmt.Errorf("context budget: about %d input + %d output tokens exceeds %d; compact, trim the prompt, or increase context", n, c.Predict, c.Context)
+	reserve := ollama.Options{Context: c.Context, Predict: c.ReplyLimit}.Reserve()
+	if c.Context < 128 || n > c.Context-128 || reserve > c.Context-128-n {
+		return fmt.Errorf("context budget: about %d input + %d output tokens exceeds %d; compact, trim the prompt, or increase context", n, reserve, c.Context)
 	}
 	return nil
 }

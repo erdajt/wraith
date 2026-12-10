@@ -60,7 +60,7 @@ type Config struct {
 	Host          string              `json:"host" yaml:"host"`
 	Model         string              `json:"model" yaml:"model"`
 	Context       int                 `json:"context" yaml:"context"`
-	Predict       int                 `json:"predict" yaml:"predict"`
+	ReplyLimit    int                 `json:"reply_limit" yaml:"reply_limit"`
 	Threads       int                 `json:"threads" yaml:"threads"`
 	Temperature   float64             `json:"temperature" yaml:"temperature"`
 	Thinking      string              `json:"thinking" yaml:"thinking"`
@@ -100,7 +100,7 @@ type Paths struct{ Config, Data, Cache string }
 // Default returns the application's default configuration.
 func Default() Config {
 	return Config{EscapeCancels: true, Titles: true, KeyTimeout: 750, Keymaps: []keymap.Binding{}, Environment: Environment{Scope: "directory"}, Provider: "ollama", Providers: DefaultProviders(), Clipboard: []string{"wl-copy"}, Appearance: Appearance{Background: "theme", Mouse: true}, Execution: Execution{CaptureBytes: 8 << 20, TailBytes: 64 << 10, MaxJobs: 4, MaxReads: 16, CommandTimeout: "10m", ForegroundWait: "2m", Mode: "manual", MaxSteps: 150, OutputContext: 8192}, Leader: "space", Bindings: DefaultBindings(), AutoStart: true, Version: 3, Host: "http://127.0.0.1:11434", Model: DefaultModel,
-		Predict: 2048, Threads: 6, Temperature: 0.3, Thinking: "auto", Theme: "phosphor",
+		Threads: 6, Temperature: 0.3, Thinking: "auto", Theme: "phosphor",
 		Editor: []string{"nvim"}, Shell: []string{"zsh", "-i"}, KeepAlive: "2m", Timeout: "10m",
 		Terminal: Terminal{Background: "inherit", Foreground: "inherit", OverlayWidth: 0.7, OverlayHeight: 0.6, SplitWidth: 0.4, Scrollback: 5000},
 		Compact:  Compact{Mode: "ask", Threshold: 0.9, KeepTurns: 2, Budget: 1536},
@@ -142,8 +142,13 @@ func Load(path string) (Config, error) {
 		c.Bindings = nil
 	}
 
+	written := strings.HasSuffix(path, ".yaml") || strings.HasSuffix(path, ".yml")
+	if b, err = withoutRetired(b, fields, written); err != nil {
+		return c, fmt.Errorf("config: %w", err)
+	}
+
 	var d interface{ Decode(any) error }
-	if strings.HasSuffix(path, ".yaml") || strings.HasSuffix(path, ".yml") {
+	if written {
 		yd := yaml.NewDecoder(bytes.NewReader(b))
 		yd.KnownFields(true)
 		d = yd
@@ -166,6 +171,29 @@ func Load(path string) (Config, error) {
 		c.Model = c.Providers[c.Provider].Model
 	}
 	return c, c.Validate()
+}
+
+// retiredSettings are settings an older build wrote that have no meaning now. predict capped every reply at a
+// count of tokens; reply_limit took its place with no limit by default, so the old count is not carried over.
+var retiredSettings = []string{"predict"}
+
+// withoutRetired returns the file without the settings an older build wrote, so loading stays strict about
+// every other name. a file that has none of them is returned as it was read.
+func withoutRetired(file []byte, fields map[string]any, asYAML bool) ([]byte, error) {
+	found := false
+	for _, name := range retiredSettings {
+		if _, ok := fields[name]; ok {
+			delete(fields, name)
+			found = true
+		}
+	}
+	if !found {
+		return file, nil
+	}
+	if asYAML {
+		return yaml.Marshal(fields)
+	}
+	return json.Marshal(fields)
 }
 
 // Save validates and atomically writes the configuration.
@@ -253,8 +281,8 @@ func (c Config) Validate() error {
 	if c.Context < 0 {
 		return errors.New("context must be zero for the model's own or a positive integer")
 	}
-	if c.Predict < 1 {
-		return errors.New("predict must be a positive integer")
+	if c.ReplyLimit < 0 {
+		return errors.New("reply_limit must be zero for no limit or a positive integer")
 	}
 	if c.Threads < 0 || c.Threads > 512 {
 		return errors.New("threads must be between 0 and 512")

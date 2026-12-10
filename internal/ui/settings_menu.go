@@ -27,7 +27,7 @@ func (a *App) settingsMenu() tea.Cmd {
 func (a *App) settingsCategory(category string) {
 	groups := map[string][]string{
 		"environment": {"environment.scope"},
-		"model":       {"provider", "model", "thinking", "context", "predict", "threads", "auto_start", "titles", "providers"},
+		"model":       {"provider", "model", "thinking", "context", "reply_limit", "threads", "auto_start", "titles", "providers"},
 		"execution":   {"execution.mode", "execution.auto_share", "execution.max_steps", "execution.max_jobs", "execution.max_reads", "execution.command_timeout", "execution.foreground_wait", "execution.output_context", "execution.capture_bytes", "execution.tail_bytes"},
 		"context":     {"context", "compact.mode", "compact.threshold", "compact.keep_turns", "compact.budget"},
 		"appearance":  {"theme", "appearance.background", "appearance.thinking", "appearance.mouse", "animations", "tips", "themes"},

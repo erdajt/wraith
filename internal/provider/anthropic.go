@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/anthropics/anthropic-sdk-go/v2"
@@ -98,7 +99,7 @@ func (a *API) Anthropic(ctx context.Context, req ollama.Request, emit func(ollam
 		system = append(system, "Return a single valid JSON object without markdown fences.")
 	}
 
-	params := anthropic.MessageNewParams{Model: anthropic.Model(req.Model), Messages: messages, MaxTokens: int64(req.Options.Predict)}
+	params := anthropic.MessageNewParams{Model: anthropic.Model(req.Model), Messages: messages, MaxTokens: int64(a.replyCeiling(req.Model, req.Options.Predict))}
 	if text := strings.Join(system, "\n\n"); text != "" {
 		params.System = []anthropic.TextBlockParam{{Text: text}}
 	}
@@ -132,7 +133,7 @@ func (a *API) Anthropic(ctx context.Context, req ollama.Request, emit func(ollam
 			}
 		} else {
 			if req.Options.Predict <= 1024 {
-				return ollama.Response{}, errors.New("anthropic thinking requires predict greater than 1024")
+				return ollama.Response{}, errors.New("anthropic thinking requires a reply_limit greater than 1024")
 			}
 			params.Thinking = anthropic.ThinkingConfigParamOfEnabled(int64(max(1024, req.Options.Predict/2)))
 		}
@@ -244,6 +245,25 @@ func (a *API) Anthropic(ctx context.Context, req ollama.Request, emit func(ollam
 	return result, err
 }
 
+// replyCeilings holds the most each model writes in one reply, as its provider's list said.
+var replyCeilings sync.Map
+
+const unlistedReplyCeiling = 64000
+
+// replyCeiling is the max_tokens a request is sent with. the api takes none above the model's own ceiling and
+// none that names no count, so the room a reply was given is held to what the list said of the model, and to
+// 64000 for a model no list named.
+func (a *API) replyCeiling(model string, room int) int {
+	ceiling := unlistedReplyCeiling
+	if listed, ok := replyCeilings.Load(a.Config.BaseURL + "\x00" + model); ok {
+		ceiling = listed.(int)
+	}
+	if room <= 0 {
+		return ceiling
+	}
+	return min(room, ceiling)
+}
+
 // anthropicModels lists every model the credential can use, each with its capacity and the effort levels it takes.
 func (a *API) anthropicModels(ctx context.Context) ([]ollama.Model, error) {
 	client := a.anthropicClient()
@@ -255,6 +275,9 @@ func (a *API) anthropicModels(ctx context.Context) ([]ollama.Model, error) {
 			continue
 		}
 		entry := ollama.Model{Name: listed.ID, Label: listed.DisplayName, Context: int(listed.MaxInputTokens)}
+		if listed.MaxTokens > 0 {
+			replyCeilings.Store(a.Config.BaseURL+"\x00"+listed.ID, int(listed.MaxTokens))
+		}
 		entry.Thinking.Values = thinkingLevels(a.Config.Thinking)
 		if effort := listed.Capabilities.Effort; len(a.Config.Thinking) == 0 {
 			for _, level := range []struct {

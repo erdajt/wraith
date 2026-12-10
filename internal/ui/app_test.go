@@ -25,6 +25,7 @@ func fixture(t *testing.T) *App {
 	root := t.TempDir()
 	c := config.Default()
 	c.Tips = true
+	c.ReplyLimit = 2048
 	c.Shell = []string{"/bin/sh", "-i"}
 	a, err := New(c, config.Paths{Config: root + "/config", Data: root + "/data", Cache: root + "/cache"}, session.New("test-model"), false)
 	if err != nil {

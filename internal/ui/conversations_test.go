@@ -384,7 +384,7 @@ func TestBackgroundConversationCompactsWithoutAsking(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a.Config.Context = used + a.Config.Predict + 127
+	a.Config.Context = used + a.Config.ReplyLimit + 127
 	var overflow *provider.ContextError
 	if _, err := a.chatBudget(candidate); !errors.As(err, &overflow) {
 		t.Fatalf("fixture did not overflow native budget: %v", err)

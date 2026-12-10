@@ -25,7 +25,7 @@ context accepts any positive integer representable by the binary. model architec
 | `host` | `http://127.0.0.1:11434` | fallback ollama endpoint |
 | `auto_start` | `true` | start a refused local ollama endpoint |
 | `model` | qwen3.5 heretic 9b q5 | initial model |
-| `context` / `predict` | `0` / `2048` | local-inference context, zero for [the model's own](context.md), and generated-token budget |
+| `context` / `reply_limit` | `0` / `0` | local-inference context, zero for [the model's own](context.md), and the most tokens one reply may take, zero for [no limit](context.md#the-length-of-a-reply). `predict`, which an older build wrote, is dropped when the file is loaded |
 | `providers.<name>.context` | `0` | provider capacity override; zero uses automatic defaults |
 | `providers.<name>.model_contexts` | empty | capacity overrides keyed by exact model id |
 | `thinking` | `auto` | native model default or supported effort value |
@@ -126,7 +126,7 @@ settings are applied after validation. shell executable, initial directory, envi
 
 | field | accepted values |
 | --- | --- |
-| `context`, `predict` | positive integers |
+| `context`, `reply_limit` | zero or a positive integer |
 | `threads` | 0–512; zero leaves inference threads to ollama |
 | `temperature` | 0–2 |
 | `terminal.overlay_width` | 0.3–0.95 |

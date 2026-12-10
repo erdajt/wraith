@@ -16,12 +16,26 @@ import (
 	"github.com/erdajt/wraith/internal/session"
 )
 
+// Options are what a request asks of the model. Predict is the most tokens a reply may take, thinking
+// included; zero names no limit, and the reply may take what the context has left.
 type Options struct {
 	Context     int     `json:"num_ctx"`
-	Predict     int     `json:"num_predict"`
+	Predict     int     `json:"num_predict,omitempty"`
 	Temperature float64 `json:"temperature"`
 	Threads     int     `json:"num_thread,omitempty"`
 }
+
+const openReserve = 8192
+
+// Reserve is the room a reply must find in the context before a request is sent: the limit it was given, or
+// with no limit a quarter of the context and no more than 8192 tokens.
+func (o Options) Reserve() int {
+	if o.Predict > 0 {
+		return o.Predict
+	}
+	return max(1, min(openReserve, o.Context/4))
+}
+
 type Request struct {
 	Capabilities     []string          `json:"-"`
 	Tools            []Tool            `json:"tools,omitempty"`

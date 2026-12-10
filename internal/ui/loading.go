@@ -52,7 +52,7 @@ func (a *App) probe() tea.Cmd {
 		if result.Info.ContextWindow == 0 {
 			result.Info.ContextWindow = rememberedContexts(fitted)[contextKey(cfg, model)]
 		}
-		options := ollama.Options{Context: cfg.ContextFor(model, result.Info.ContextWindow), Threads: cfg.Threads, Predict: cfg.Predict, Temperature: cfg.Temperature}
+		options := ollama.Options{Context: cfg.ContextFor(model, result.Info.ContextWindow), Threads: cfg.Threads, Predict: cfg.ReplyLimit, Temperature: cfg.Temperature}
 		if cfg.Providers[cfg.Provider].Kind != "ollama" || cfg.ContextSet(model) {
 			result.Err = client.Load(ctx, model, cfg.KeepAlive, options)
 			return result

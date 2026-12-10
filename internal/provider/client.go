@@ -201,9 +201,10 @@ func (c *Client) Chat(ctx context.Context, request ollama.Request, emit func(oll
 	if err != nil {
 		return ollama.Response{}, err
 	}
-	if err := CheckContext(input, request.Options.Predict, request.Options.Context); err != nil {
+	if err := CheckContext(input, request.Options.Reserve(), request.Options.Context); err != nil {
 		return ollama.Response{}, err
 	}
+	request.Options.Predict = replyRoom(request.Options, input)
 
 	ctx, emit, settled := c.staged(ctx, request.Model, emit)
 	defer settled()
@@ -241,10 +242,13 @@ func (c *Client) Chat(ctx context.Context, request ollama.Request, emit func(oll
 
 	calls := result.Calls
 	result.Calls = nil
+	if cutShort(result, err) {
+		return result, nil
+	}
 	if err != nil || len(calls) == 0 {
 		return result, err
 	}
-	if !result.Done || result.Reason == "length" || len(request.Tools) == 0 {
+	if !result.Done || len(request.Tools) == 0 {
 		return result, &ollama.ActionError{Problem: "native action was incomplete or unavailable"}
 	}
 	if len(calls) > 1 && request.ExecutionMode != "agent" {
@@ -271,6 +275,23 @@ func (c *Client) Chat(ctx context.Context, request ollama.Request, emit func(oll
 	}
 	result.Message.Content = content
 	return result, nil
+}
+
+// replyRoom is the most tokens a reply may take: the limit the request names, or with none what the context has
+// left after the input, less a tenth of the input for what the estimate misses. a reply then ends where the
+// context does, and the provider is not left to drop the start of the conversation to make room.
+func replyRoom(options ollama.Options, input int) int {
+	if options.Predict > 0 || options.Context <= 0 {
+		return options.Predict
+	}
+	return max(options.Reserve(), options.Context-128-input-input/10)
+}
+
+// cutShort reports a reply the provider ended for length. a request it was cut in was never whole, so it is
+// not an error to correct: the reply is returned as it stands, for the caller to continue or to leave.
+func cutShort(result ollama.Response, err error) bool {
+	var action *ollama.ActionError
+	return result.Done && result.Reason == "length" && (err == nil || errors.As(err, &action))
 }
 
 // describe adds what each local model says of itself to its entry: the context it takes and whether it thinks.

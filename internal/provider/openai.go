@@ -34,7 +34,9 @@ func (a *API) OpenAI(ctx context.Context, req ollama.Request, emit func(ollama.R
 	if tokens == "" {
 		tokens = "max_tokens"
 	}
-	body[tokens] = req.Options.Predict
+	if req.Options.Predict > 0 {
+		body[tokens] = req.Options.Predict
+	}
 	if len(req.Tools) > 0 {
 		body["tools"] = req.Tools
 	}

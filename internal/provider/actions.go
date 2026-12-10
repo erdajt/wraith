@@ -69,5 +69,5 @@ func requestTokens(request ollama.Request) (int, error) {
 // requestFits checks the prepared transport's input and output reservation.
 func requestFits(request ollama.Request) bool {
 	input, err := requestTokens(request)
-	return err == nil && CheckContext(input, request.Options.Predict, request.Options.Context) == nil
+	return err == nil && CheckContext(input, request.Options.Reserve(), request.Options.Context) == nil
 }

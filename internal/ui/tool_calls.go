@@ -110,7 +110,7 @@ func (a *App) runPendingTool() tea.Cmd {
 		a.notice = budgetErr.Error()
 		return nil
 	}
-	remaining := a.contextLimit() - a.Config.Predict - 128 - used
+	remaining := a.contextLimit() - a.reserve() - 128 - used
 	available := min(a.Config.Execution.OutputContext, max(0, remaining-256))
 	if usage := a.Session.Usage; usage.InputEstimate > 0 && usage.Prompt > usage.InputEstimate {
 		available = int(float64(available) * float64(usage.InputEstimate) / float64(usage.Prompt))

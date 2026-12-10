@@ -85,7 +85,7 @@ func TestConfigRoundTripAndPermissions(t *testing.T) {
 
 func TestRejectInvalidConfig(t *testing.T) {
 	tests := map[string]func(*Config){
-		"budget":    func(c *Config) { c.Predict = 0 },
+		"budget":    func(c *Config) { c.ReplyLimit = -1 },
 		"threshold": func(c *Config) { c.Compact.Threshold = 1.2 },
 		"editor":    func(c *Config) { c.Editor = nil },
 		"host":      func(c *Config) { c.Host = "file:///etc/passwd" },

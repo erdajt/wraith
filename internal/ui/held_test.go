@@ -176,7 +176,7 @@ func TestHeldCompactionQuestionKeepsItsCall(t *testing.T) {
 	a.Config.Compact.Mode = "ask"
 	a.generation, a.agentStopped = session.ID(), false
 	a.Session.Messages = []session.Message{{Role: "user", Content: strings.Repeat("evidence ", 400)}}
-	a.Config.Context = a.Config.Predict + 300
+	a.Config.Context = a.Config.ReplyLimit + 300
 	a.Prompt.Set("typing")
 	a.owe()
 	a.deliverRuns()

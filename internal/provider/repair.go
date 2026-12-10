@@ -77,7 +77,7 @@ func (c *Client) ChatWithRepair(ctx context.Context, request ollama.Request, emi
 				return result, err
 			}
 			rejected = action
-		} else {
+		} else if result.Reason != "length" {
 			if one := contextual.OneFence(result.Message.Content); request.ExecutionMode != "" && request.CompactionTask == "" && request.Format == nil && one != result.Message.Content {
 				result.Message.Content, sent = one, len(one)
 			}
@@ -87,7 +87,7 @@ func (c *Client) ChatWithRepair(ctx context.Context, request ollama.Request, emi
 			}
 		}
 
-		if rejected == nil {
+		if rejected == nil && result.Reason != "length" {
 			for _, block := range editor.Blocks(result.Message.Content) {
 				switch block.Language {
 				case "sh", "bash", "shell", "zsh":

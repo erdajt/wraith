@@ -147,3 +147,24 @@ func TestAConfigurationOfTheSecondVersionTakesTheNewStepLimit(t *testing.T) {
 		}
 	}
 }
+
+// TestASettingAnOlderBuildWroteIsDroppedOnLoad loads a file that still names predict, in either format, with no
+// reply limit, and stays strict about a name no build ever wrote.
+func TestASettingAnOlderBuildWroteIsDroppedOnLoad(t *testing.T) {
+	for name, text := range map[string]string{"config.yaml": "version: 3\npredict: 4096\nthreads: 4\n", "config.json": `{"version": 3, "predict": 4096, "threads": 4}`} {
+		path := filepath.Join(t.TempDir(), name)
+		if err := os.WriteFile(path, []byte(text), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if c, err := Load(path); err != nil || c.ReplyLimit != 0 || c.Threads != 4 {
+			t.Fatalf("%s loaded with a reply limit of %d and %d threads: %v", name, c.ReplyLimit, c.Threads, err)
+		}
+	}
+	path := File(t.TempDir())
+	if err := os.WriteFile(path, []byte("version: 3\npredicts: 4096\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Load(path); err == nil {
+		t.Fatal("a setting no build wrote was accepted")
+	}
+}

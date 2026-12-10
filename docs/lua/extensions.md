@@ -28,7 +28,7 @@ hooks run in ascending priority, then registration order. priority ranges from `
 | `model` | nonempty model name |
 | `messages` | array of `{ role, content, reference? }` |
 | `think` | boolean, string or omitted |
-| `options` | model options, including `num_ctx`, `num_predict`, `temperature` and `num_thread` |
+| `options` | model options, including `num_ctx`, `num_predict`, `temperature` and `num_thread`. `num_predict` is absent while no reply limit is set: the reply is then given what the context has left once the hook has returned, and a hook that sets a count limits it |
 
 return `nil` to leave the request unchanged. return `{ request = replacement }` to replace the complete mutable request. return `{ decision = "deny", reason = "..." }` to stop it. unknown fields, invalid types, errors and timeouts fail the request.
 

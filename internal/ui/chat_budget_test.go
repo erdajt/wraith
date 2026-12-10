@@ -20,7 +20,7 @@ func TestNativeOverflowKeepsDraftAndUsesCompactionFlow(t *testing.T) {
 			a.Prompt.Set("continue")
 			candidate := a.Session.Clone()
 			candidate.Messages = append(candidate.Messages, session.Message{Role: "user", Content: a.Prompt.String()})
-			a.Config.Context = contextual.ChatUsed(candidate, a.Config, a.Instructions) + a.Config.Predict + 128
+			a.Config.Context = contextual.ChatUsed(candidate, a.Config, a.Instructions) + a.Config.ReplyLimit + 128
 			if err := contextual.Fits(candidate, a.runtimeConfig(), a.Instructions); err != nil {
 				t.Fatal(err)
 			}

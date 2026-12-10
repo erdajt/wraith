@@ -16,7 +16,7 @@ import (
 // outputExcerpt bounds output to the current evidence budget without splitting utf-8 characters.
 func (a *App) outputExcerpt(output string) string {
 	output = clean(output)
-	budget := min(a.Config.Execution.OutputContext, max(256, (a.contextLimit()-a.Config.Predict)/4))
+	budget := min(a.Config.Execution.OutputContext, max(256, (a.contextLimit()-a.reserve())/4))
 	if len(output) <= budget {
 		return output
 	}
@@ -138,7 +138,7 @@ func (a *App) commandEvidence(r runner.Record) session.Evidence {
 	}
 	evidence.Stats = &page.Stats
 
-	budget := min(a.Config.Execution.OutputContext, max(256, (a.contextLimit()-a.Config.Predict)/4)) - 48
+	budget := min(a.Config.Execution.OutputContext, max(256, (a.contextLimit()-a.reserve())/4)) - 48
 	size := func(lines []runner.OutputLine) (n int) {
 		for _, line := range lines {
 			n += len(clean(line.Text)) + 1
@@ -209,7 +209,7 @@ func (a *App) finishedEvidence(r runner.Record) session.Evidence {
 	if err != nil {
 		return evidence
 	}
-	lines, budget, size := page.Lines, min(2048, a.Config.Execution.OutputContext, max(256, (a.contextLimit()-a.Config.Predict)/4)), 0
+	lines, budget, size := page.Lines, min(2048, a.Config.Execution.OutputContext, max(256, (a.contextLimit()-a.reserve())/4)), 0
 	for _, line := range lines {
 		size += len(clean(line.Text)) + 1
 	}

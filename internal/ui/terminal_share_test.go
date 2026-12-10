@@ -57,7 +57,7 @@ func TestAutomaticTerminalEvidenceOffersCompactionBeforeRequest(t *testing.T) {
 	a := fixture(t)
 	a.Config.Execution.AutoShare = true
 	a.Prompt.Set("inspect the terminal")
-	a.Config.Context = contextual.ChatUsed(a.Session, a.Config, a.Instructions) + a.Config.Predict + 180
+	a.Config.Context = contextual.ChatUsed(a.Session, a.Config, a.Instructions) + a.Config.ReplyLimit + 180
 	s := terminal.NewScreen(80, 10, 100)
 	s.Feed([]byte(strings.Repeat("evidence ", 200)))
 	shellFixture(a, "scratch", s)
