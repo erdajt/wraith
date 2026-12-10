@@ -139,6 +139,7 @@ the model writes `wraith::TARGET_DOMAIN`. wraith resolves it locally, highlights
 /context
 /set context 32768
 /compact
+/compact keep the credentials table
 ```
 
 `/instructions` edits preferences shared by all chats. `/pins` lets you edit or remove exact facts for this chat. capacity follows the selected provider and model; any positive integer is accepted, while native limits and available memory still apply. `/set context auto` restores automatic capacity selection.

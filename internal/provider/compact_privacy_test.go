@@ -52,7 +52,7 @@ func TestCompactionRetainsTrustedRunReferencesAcrossRequests(t *testing.T) {
 		data, _ := json.Marshal(ollama.Response{Done: true, Message: session.Message{Role: "assistant", Content: result}})
 		return response(string(data)), nil
 	})
-	compacted, err := contextual.Compact(t.Context(), client, s, c, "", nil, nil)
+	compacted, err := contextual.Compact(t.Context(), client, s, c, "", "", nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

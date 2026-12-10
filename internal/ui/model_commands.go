@@ -67,7 +67,7 @@ func (a *App) modelCommand(name, arg string) tea.Cmd {
 			a.notice += fmt.Sprintf(" · the model takes up to %d · /set context", limit)
 		}
 	case "compact":
-		return a.later("compact", "compaction", true, a.startCompact)
+		return a.later("compact", "compaction", true, func() tea.Cmd { return a.compactWith(arg) })
 	case "cancel":
 		a.cancelAll()
 	}

@@ -29,6 +29,7 @@ import (
 
 type item struct{ Label, Value, Detail string }
 type menu struct {
+	Back                 *menu
 	Reader               *reader
 	Record               runner.Record
 	Input                *vim.Buffer

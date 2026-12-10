@@ -300,7 +300,7 @@ func (a *App) deferCall() tea.Cmd {
 		decline = "pause; the call was made and its reply is not kept"
 	}
 
-	if a.compactMode() == "auto" {
+	if a.compactsUnasked() {
 		cmd := a.startCompact()
 		if !a.busy {
 			a.pendingTool, a.agentStopped = nil, true
@@ -309,7 +309,7 @@ func (a *App) deferCall() tea.Cmd {
 	}
 
 	return a.raise("compaction", func() tea.Cmd {
-		a.popup = &menu{Kind: "overflow", Title: "compact before the tool's reply?", Items: []item{{"yes", "yes", "archive and compact"}, {"no", "no", decline}}}
+		a.popup = &menu{Kind: "overflow", Title: "compact before the tool's reply?", Items: compactChoices(item{"yes", "yes", "archive and compact"}, item{"no", "no", decline})}
 		return nil
 	})
 }

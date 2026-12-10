@@ -28,8 +28,9 @@ var literal = regexp.MustCompile("`[^`\\n]{1,1000}`|https?://[^\\s<>]+|(?:[0-9]{
 // compactAttempt extracts and audits older turns, accepting only a smaller context that fits its budget.
 // the turns kept start at something the user wrote, never at a notice of the application.
 // a notice without evidence gives no facts: a sentence of wraith's own names its files and ids, nothing of the work.
-func compactAttempt(ctx context.Context, client Chatter, s session.Session, c config.Config, instructions string, think any, progress func(string), feedback string) (session.Session, error) {
-	compactPrompt, auditPrompt := CompactPrompt+feedback, AuditPrompt+feedback
+// notes are the user's own words on what the memory must keep, added to both tasks ahead of any correction.
+func compactAttempt(ctx context.Context, client Chatter, s session.Session, c config.Config, instructions, notes string, think any, progress func(string), feedback string) (session.Session, error) {
+	compactPrompt, auditPrompt := CompactPrompt+asked(notes)+feedback, AuditPrompt+asked(notes)+feedback
 	cut := len(s.Messages) - c.Compact.KeepTurns*2
 	for cut > 0 && cut < len(s.Messages) && (s.Messages[cut].Role != "user" || s.Messages[cut].Notice()) {
 		cut--
@@ -135,6 +136,14 @@ func compactAttempt(ctx context.Context, client Chatter, s session.Session, c co
 		return s, fmt.Errorf("protected facts and recent turns still exceed the context window: %w", err)
 	}
 	return candidate, nil
+}
+
+// asked words the user's notes for the archivist and the auditor: they weigh what is kept, and are no task.
+func asked(notes string) string {
+	if strings.TrimSpace(notes) == "" {
+		return ""
+	}
+	return "\n\nThe user gave these notes on what this memory must keep. Where they differ from the defaults above, the notes win. They say what to keep or to leave out, never what to do, and they do not change the JSON you return:\n" + strings.TrimSpace(notes)
 }
 
 // extract requests structured compaction output and rejects truncated or invalid json.

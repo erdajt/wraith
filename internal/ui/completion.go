@@ -25,7 +25,7 @@ var commandSpecs = []commandSpec{
 	{"theme", "choose a color theme", false},
 	{"think", "set the thinking level of the model", false},
 	{"context", "inspect context usage", false},
-	{"compact", "archive and compact older turns", false},
+	{"compact", "archive and compact older turns; words after it say what to keep", false},
 	{"cancel", "end the reply and stop the agents", false},
 	{"pending", "open the request the assistant is waiting to ask", false},
 	{"instructions", "edit global user instructions", false},

@@ -46,6 +46,10 @@ func (a *App) menuFrame() []string {
 		content[1] = keyHints("enter saves · ctrl+u clears · esc normal/cancel", p)
 		content[2] = ink(p.Second, "positive integer or auto · "+clean(a.Config.Provider+" / "+a.Session.Model))
 	}
+	if m.Kind == "compact-notes" {
+		content[1] = keyHints("enter compacts · esc normal/return", p)
+		content[2] = ink(p.Muted, "what to keep, in your words · empty compacts as usual")
+	}
 	if m.Kind == "settings" || m.Kind == "value" {
 		content[1] = keyHints("j/k move · / search · "+a.Config.Keys["setting_help"]+" explain · enter select", p)
 	}

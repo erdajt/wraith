@@ -74,7 +74,7 @@ this is a modal editor, not a complete embedded neovim instance. macros, plugins
 | `/model [id]` | choose a model and, sideways on its row, its thinking level; or set a model directly |
 | `/think [value]` | set the thinking level; without a value it opens the models, where the level is chosen |
 | `/settings[.category]`, `/set key value`, `/theme [name]` | configure behavior and appearance |
-| `/context`, `/compact`, `/cancel` | inspect, compact, or cancel model work and stop the agents |
+| `/context`, `/compact [notes]`, `/cancel` | inspect, compact with optional notes on what to keep, or cancel model work and stop the agents |
 | `/mode [blocks\|manual\|auto\|dangerous]` | show or choose how the assistant runs things |
 | `/pending` | open the approval or compaction question the assistant is waiting to ask |
 | `/instructions`, `/remember text` | persistent preferences across chats |

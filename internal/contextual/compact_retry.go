@@ -33,7 +33,8 @@ func (c *compactTrace) Chat(ctx context.Context, request ollama.Request, emit fu
 }
 
 // Compact retries failed compaction up to three times while retaining the original session on failure.
-func Compact(ctx context.Context, client Chatter, s session.Session, c config.Config, instructions string, think any, progress func(string)) (session.Session, error) {
+// notes are what the user asked the memory to keep, and may be empty.
+func Compact(ctx context.Context, client Chatter, s session.Session, c config.Config, instructions, notes string, think any, progress func(string)) (session.Session, error) {
 	feedback := ""
 	var last error
 
@@ -47,7 +48,7 @@ func Compact(ctx context.Context, client Chatter, s session.Session, c config.Co
 			progress(fmt.Sprintf("retrying compaction %d/3 · correcting %s", attempt, last))
 		}
 
-		result, err := compactAttempt(ctx, trace, s, c, instructions, think, progress, feedback)
+		result, err := compactAttempt(ctx, trace, s, c, instructions, notes, think, progress, feedback)
 		if err == nil {
 			return result, nil
 		}

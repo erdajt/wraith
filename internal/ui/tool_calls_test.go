@@ -525,8 +525,8 @@ func TestReplyWithoutRoomWaitsForCompactionAndTheCallIsNotMadeAgain(t *testing.T
 	if a.popup == nil || a.popup.Kind != "overflow" || a.call != call || call.result == nil || a.pendingTool == nil || a.agentReads != 0 || len(answers(a)) != 0 {
 		t.Fatalf("the reply was not held for compaction: popup %+v, call kept %v", a.popup, a.call == call)
 	}
-	if !strings.Contains(a.popup.Items[1].Detail, "the call was made") {
-		t.Fatalf("declining is described as %q", a.popup.Items[1].Detail)
+	if !strings.Contains(a.popup.Items[2].Detail, "the call was made") {
+		t.Fatalf("declining is described as %q", a.popup.Items[2].Detail)
 	}
 
 	a.popup = nil

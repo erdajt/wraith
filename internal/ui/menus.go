@@ -21,6 +21,9 @@ func (a *App) menuKey(k tea.KeyMsg) tea.Cmd {
 	if m.Kind == "context-input" {
 		return a.contextInput(k)
 	}
+	if m.Kind == "compact-notes" {
+		return a.compactNotesKey(k)
+	}
 	if a.settingHelp(k) {
 		return nil
 	}
@@ -181,16 +184,17 @@ func (a *App) menuKey(k tea.KeyMsg) tea.Cmd {
 			return a.set(key, value)
 		case "settings":
 			return a.settingMenu(choice.Value)
-		case "compact":
-			if choice.Value == "yes" {
+		case "compact", "overflow":
+			switch {
+			case choice.Value == "yes":
 				return a.startCompact()
+			case choice.Value == "notes":
+				a.openCompactNotes(m)
+			case m.Kind == "compact":
+				return a.declineCompact()
+			default:
+				a.declineOverflow()
 			}
-			return a.declineCompact()
-		case "overflow":
-			if choice.Value == "yes" {
-				return a.startCompact()
-			}
-			a.declineOverflow()
 		case "sessions":
 			return a.resume(choice.Value)
 		case "archives":

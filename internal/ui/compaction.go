@@ -6,14 +6,28 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/erdajt/wraith/internal/contextual"
 	"github.com/erdajt/wraith/internal/store"
+	"github.com/erdajt/wraith/internal/vim"
 )
 
-// startCompact caches and archives the session before starting asynchronous compaction.
-func (a *App) startCompact() tea.Cmd {
+// compactNotesLimit bounds, in characters, what the user may ask a compaction to keep.
+const compactNotesLimit = 2000
+
+// startCompact compacts the conversation with no notes of the user's.
+func (a *App) startCompact() tea.Cmd { return a.compactWith("") }
+
+// compactWith caches and archives the session before starting asynchronous compaction. notes are the user's
+// words on what the memory must keep.
+func (a *App) compactWith(notes string) tea.Cmd {
+	notes = strings.TrimSpace(notes)
+	if utf8.RuneCountInString(notes) > compactNotesLimit {
+		a.notice = fmt.Sprintf("notes on what to keep take at most %d characters", compactNotesLimit)
+		return nil
+	}
 	if a.onScreen() && a.loading {
 		a.notice = "wait for model loading before compacting"
 		return nil
@@ -60,7 +74,7 @@ func (a *App) startCompact() tea.Cmd {
 	go func() {
 		defer cancel()
 
-		result, e := contextual.Compact(ctx, client, s, c, instructions, think, func(phase string) { a.post(progressMsg{owner, phase}) })
+		result, e := contextual.Compact(ctx, client, s, c, instructions, notes, think, func(phase string) { a.post(progressMsg{owner, phase}) })
 		a.post(compactMsg{owner, result, archive, e})
 	}()
 	return a.next()
@@ -72,6 +86,45 @@ func (a *App) compactMode() string {
 		return "auto"
 	}
 	return a.Config.Compact.Mode
+}
+
+// compactsUnasked reports whether a context with no room for what comes next is compacted without a question:
+// where compaction is set to auto or nobody can be asked, and in the modes that run the assistant's requests
+// unasked, so a turn the user left to itself is not held up by a full context.
+func (a *App) compactsUnasked() bool {
+	return a.compactMode() == "auto" || a.mode() == "auto" || a.mode() == "dangerous"
+}
+
+// compactChoices are the answers to a question about compacting: yes, yes with notes on what to keep, and no.
+func compactChoices(yes, no item) []item {
+	return []item{yes, {"notes · compact, and say what must be kept", "notes", ""}, no}
+}
+
+// openCompactNotes opens a field for what the compaction must keep, over the question it answers.
+func (a *App) openCompactNotes(question *menu) {
+	a.popup = &menu{Kind: "compact-notes", Title: "what must the compaction keep?", Input: vim.New(), Back: question}
+}
+
+// compactNotesKey edits the notes. enter compacts with them, or without any when nothing was typed, and esc
+// from normal mode returns to the question.
+func (a *App) compactNotesKey(k tea.KeyMsg) tea.Cmd {
+	m := a.popup
+	if k.String() == "esc" && m.Input.Mode == "normal" {
+		a.popup = m.Back
+		return nil
+	}
+	if k.String() == "enter" || k.String() == a.Config.Keys["send"] {
+		notes := m.Input.String()
+		if utf8.RuneCountInString(strings.TrimSpace(notes)) > compactNotesLimit {
+			a.notice = fmt.Sprintf("notes on what to keep take at most %d characters", compactNotesLimit)
+			return nil
+		}
+		a.popup = nil
+		return a.compactWith(notes)
+	}
+
+	m.Input.Key(k.String(), string(k.Runes))
+	return nil
 }
 
 // failUnseen ends a background conversation whose queue would otherwise retry the failed step for ever.
