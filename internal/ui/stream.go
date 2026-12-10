@@ -111,7 +111,7 @@ func (a *App) submit() tea.Cmd {
 	a.rememberInput(text)
 	a.Prompt = vim.New()
 	a.agentReads, a.pendingTool, a.further = 0, nil, nil
-	a.agentSteps = 0
+	a.agentSteps, a.cuts = 0, 0
 	a.generation, a.agentStopped = session.ID(), false
 	a.proposal, a.pendingAgent = nil, false
 	a.dropHeld()
@@ -352,10 +352,8 @@ func (a *App) receive(m streamMsg) tea.Cmd {
 	} else {
 		a.partial = m.Chunk.Message
 		a.notice = fmt.Sprintf("%.1f tokens/s · %d output tokens", m.Chunk.Usage(0).TokensPerSecond, m.Chunk.EvalCount)
-		if m.Chunk.Reason == "length" {
-			a.notice += " · output limit reached"
-		}
 	}
+	cut := m.Err == nil && m.Chunk.Reason == "length"
 
 	a.partial.Content = contextual.RedactActions(a.partial.Content, a.Variables.Redact, a.Session.RunIDs())
 	a.partial.Thinking = a.Variables.Redact(a.partial.Thinking)
@@ -382,6 +380,10 @@ func (a *App) receive(m streamMsg) tea.Cmd {
 		return changed
 	}
 	a.further = nil
+	if cut {
+		return tea.Batch(changed, a.resumeCut())
+	}
+	a.cuts = 0
 	for _, block := range m.Chunk.Further {
 		a.further = append(a.further, contextual.RedactActions(block, a.Variables.Redact, a.Session.RunIDs()))
 	}
@@ -390,6 +392,31 @@ func (a *App) receive(m streamMsg) tea.Cmd {
 		a.startTitle()
 	}
 	return tea.Batch(changed, acted)
+}
+
+// cutResumes is how many replies in a row are taken up again after being cut, before the turn ends: a model
+// that fills every context it is given is not called for ever.
+const cutResumes = 3
+
+// resumeCut takes up a reply the provider ended for length; what such a reply asks for is not acted on, as a
+// request in it may be half written. a reply limit the user set ends the reply there. with none the reply ran
+// out of room, so the model is told where it stopped and called again: that call finds the context full and
+// compacts it first, unasked or after the user's answer, and the reply goes on from the memory and the turns kept.
+func (a *App) resumeCut() tea.Cmd {
+	a.proposal, a.pendingTool = nil, nil
+	if a.Config.ReplyLimit > 0 {
+		a.notice += fmt.Sprintf(" · the reply ended at the reply limit of %d tokens · /set reply_limit 0 removes the limit", a.Config.ReplyLimit)
+		return nil
+	}
+	if a.cuts >= cutResumes {
+		a.agentStopped = true
+		a.unanswered(fmt.Sprintf("the reply was cut for length %d times in a row and was not taken up again. the turn has ended and continues when the user sends a prompt.", a.cuts+1), "the reply keeps running out of room · send a prompt or /retry to continue")
+		return nil
+	}
+
+	a.cuts++
+	a.unanswered("your reply above was cut off: it ran out of room. continue from exactly where it stopped, without repeating what is already written. a request that was being written when it was cut was not made: make it again if it is still needed.", "the reply ran out of room · continuing")
+	return a.continueEvidence()
 }
 
 // act takes up what a finished reply asks for: a tool call, a command request, or a compaction that is due.

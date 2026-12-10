@@ -37,6 +37,7 @@ type conversation struct {
 	generation             string
 	agentStopped           bool
 	agentSteps, agentReads int
+	cuts                   int
 
 	pendingTool  *contextual.ToolRequest
 	further      []string

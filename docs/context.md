@@ -32,11 +32,21 @@ local preloading, requests, the usage meter, shared-output sizing and compaction
 
 ## budgeting
 
-before sending, the app estimates input tokens and reserves the configured output budget plus a small margin. it scales estimates upward when ollama's last measured prompt exceeds the corresponding estimate. an oversized request is stopped before transmission and the draft is retained. the app does not discard old messages to make it fit. tokenization is model-specific, so estimates cannot guarantee that the server will never truncate; use a margin and inspect measured counts.
+before sending, the app estimates input tokens and keeps room for the reply plus a small margin: the reply limit when one is set, otherwise a quarter of the context and no more than 8192 tokens. it scales estimates upward when ollama's last measured prompt exceeds the corresponding estimate. an oversized request is stopped before transmission and the draft is retained. the app does not discard old messages to make it fit. tokenization is model-specific, so estimates cannot guarantee that the server will never truncate; use a margin and inspect measured counts.
 
 threshold checks happen after complete assistant responses. with `compact.mode=auto`, compaction starts when usage reaches the configured threshold, 90% by default. with `ask`, a popup asks after each response above that threshold. `n`, the no option, or closing that threshold popup counts as a decline. the third decline starts compaction. successful compaction resets the counter.
 
-`manual` disables threshold prompts and automatic compaction. `/compact` remains available. a draft that cannot fit has a separate pre-send compact prompt in ask/manual modes; declining it retains the draft and does not send anything. auto mode tries compaction directly. output reservation can require this earlier than the 90% threshold.
+`manual` disables threshold prompts and automatic compaction. `/compact` remains available. a draft that cannot fit has a separate pre-send compact prompt in ask/manual modes; declining it retains the draft and does not send anything. `compact.mode=auto` tries compaction directly, and so do the auto and dangerous execution modes whatever `compact.mode` says: a turn you left to itself is not held up by a full context. the room kept for a reply can require this earlier than the 90% threshold.
+
+every question about compacting has three answers: yes, no, and notes. notes opens a field for what the compaction must keep, in your own words, and compacts with it when you press enter; `esc` from normal mode returns to the question. `/compact` takes the same notes after its name, as in `/compact keep the credentials table and every port that answered`. the notes go to the archivist and to the auditor as a weight on what is kept, at most 2000 characters, and are not stored.
+
+## the length of a reply
+
+`reply_limit` is the most tokens one reply may take, thinking included. it is zero by default, which sets no limit: the request then names what the context has left after the input, so a reply ends where the context does and the provider is never left to drop the start of the conversation to make room. an anthropic model is asked for no more than its own ceiling, as its list states it.
+
+a reply that ran out of room is taken up again. the conversation gets a row that says it was cut, the model is told to continue from where it stopped, and the next call starts as any other does: when the context is full it is compacted first, unasked in the auto and dangerous modes and after your answer in the others, and the reply goes on from the memory and the turns kept. what a cut reply was still asking for is not acted on, since the request may be half written; the model is told to make it again. three replies cut in a row are continued, and the fourth ends the turn with a row that says so.
+
+with a positive `reply_limit` a reply that reaches it ends there, the status line says so, and nothing is continued.
 
 ## replacement transaction
 
