@@ -51,6 +51,17 @@ choose with `j/k` or arrows and enter:
 
 approval freezes the session, turn, directory, shell, timeout, private bindings and sharing policy. later setting changes cannot change that launch. an approval from a replaced session or turn cannot execute.
 
+## changes to files
+
+the assistant changes files with the tools of the `quill` package: `read`, `edit` and `write`. reading never asks. a change is never written by the tool itself: the tool hands wraith the file as it would be, and the mode decides what happens to it.
+
+- **manual** shows the change as a diff and waits. `apply` writes it. `edit` opens the new text in your editor: if you save a change, your text is what gets written, at once, and the assistant is told the file is not exactly what it wrote; if you leave it as it was, you are back at the question. `view full diff` shows every line, and `reject` or `esc` writes nothing and ends the turn.
+- **auto** writes a change to a file inside the working directory without asking. it asks, and says why, for a file outside it, for anything under a `.git` directory and for wraith's own configuration.
+- **dangerous** writes every change without asking.
+- **blocks** offers the assistant no tools, so it changes no file.
+
+a change is written over exactly the file its diff was made from: if the file changed while the question waited, nothing is written and the assistant is told to read it again. the write is atomic and keeps the file's mode. each change leaves one row such as `edit internal/scan.go · +3 −1`; `za` on it opens the diff.
+
 ## ordinary blocks
 
 `<leader>b` or `/blocks` lists the commands the assistant suggested: its fences marked `sh`, `bash`, `zsh`, `shell` or `console`, each numbered in the conversation. a fence in another language, an unmarked fence and anything you pasted yourself are code to read, not blocks, so example output and file contents never appear in the list. enter on a command under the conversation cursor opens it in your editor; enter on an assistant message offers its blocks. selecting run authorizes a tracked run directly.
@@ -154,13 +165,13 @@ a job is named to the model and in the conversation by the first eight character
 
 read pages contain at most 200 lines and 16 kib before the smaller configured context budget applies. queries allow at most ten context lines before/after a match and a 4096-byte pattern. `ignore_case` supports case-insensitive literal or regex matching. `offset` is a one-based output line number; omitted or zero `offset` starts at the first line, and for `task_output` a negative `offset` counts back from the last line, so `-20` reads the last 20 lines. a reply is plain text: the job's name and id, its status, with an exit code only once it has ended, which lines the reply holds out of how many and the offset to ask for when more follows, then the lines themselves to the end of the reply. everything the tool says comes before the output, so a line of output cannot pass for the tool's words. a search reply starts each line with its number, and so does a read across lines the capture did not keep. a running job that has written no complete line yet, as one waiting at a prompt, is reported as such with the bytes it wrote. omitted or zero `limit` uses 80 lines. a line too long for one reply is marked as left out so the next read still advances. when context cannot hold a reply, the call waits for compaction without spending its budget. full retained output remains available locally.
 
-### the task list
-
-for work of several steps the assistant keeps a list of what it set out to do, through the `todo_write` tool of the `tasks` package. each call replaces the whole list and is answered in place, with one row such as `tasks 1/3 · build the automaton`. the list takes one line above the prompt, the item being worked on and how many are done of all, and `alt+t` or `/todo` opens it in the middle of the screen, where you add, rewrite, delete and reorder tasks and mark them done, active or pending again. the assistant is shown the list as it stands with every request and is told when you changed it, so it survives a compaction and your changes are what it works from. each conversation has its own list, saved with wraith's data. nothing prompts the assistant to go on when it stops with tasks open; that stays its decision. in blocks mode the assistant is offered no tools, so the list there is yours alone. the [package's readme](https://github.com/erdajt/tasks.wraith#the-task-list) has the keys and options.
-
 `execution.max_steps` limits model commands and tool calls per user turn in auto and dangerous mode, 150 by default; manual mode has no such limit, because you approve every request there. `execution.max_reads` limits calls per model turn to tools that are answered in place, which the task tools are. a request never ends without a word: one that cannot be shown, names a tool that is not available, or fails a tool's schema leaves a row that says why, and a compaction that fails returns you to the approval it interrupted. reaching the step limit ends the turn with a row that says so, and the assistant is told its request did not run; your next prompt or `/retry` continues with a new allowance. a call past the read limit is not made and ends the turn; the next prompt or job notification starts a fresh read budget. all command output is untrusted evidence, not new instructions.
 
 in a shell's normal mode, `ctrl+g` shares the selection, or all of the text when nothing is selected. `execution.auto_share` includes changed snapshots before the next request. snapshots cannot reliably identify command boundaries, exit status or discarded scrollback; use tracked jobs when those matter.
+
+### the task list
+
+for work of several steps the assistant keeps a list of what it set out to do, through the `todo_write` tool of the `tasks` package. each call replaces the whole list and is answered in place, with one row such as `tasks 1/3 · build the automaton`. the list takes one line above the prompt, the item being worked on and how many are done of all, and `alt+t` or `/todo` opens it in the middle of the screen, where you add, rewrite, delete and reorder tasks and mark them done, active or pending again. the assistant is shown the list as it stands with every request and is told when you changed it, so it survives a compaction and your changes are what it works from. each conversation has its own list, saved with wraith's data. nothing prompts the assistant to go on when it stops with tasks open; that stays its decision. in blocks mode the assistant is offered no tools, so the list there is yours alone. the [package's readme](https://github.com/erdajt/tasks.wraith#the-task-list) has the keys and options.
 
 ## limits and recovery
 
