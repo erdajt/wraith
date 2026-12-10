@@ -1,7 +1,12 @@
 package ui
 
 import (
+	"bytes"
+	"encoding/base64"
 	"fmt"
+	"image"
+	inks "image/color"
+	"image/png"
 	"os"
 	"strings"
 	"testing"
@@ -76,7 +81,7 @@ func TestTheStatusLineSaysWhatTheWorkspaceIsDoing(t *testing.T) {
 }
 
 // TestTheStatusLineDrawsTheProvidersLogo places the provider's mark as a picture where the terminal draws
-// pictures, and takes the sections and components the user names.
+// pictures, painted in one colour that is not the brand's own, and takes the sections and components the user names.
 func TestTheStatusLineDrawsTheProvidersLogo(t *testing.T) {
 	t.Setenv("WRAITH_IMAGES", "1")
 	a := statuslineApp(t, `{ sections = { a = { "mode" }, b = {}, c = {}, x = {}, y = { "provider" }, z = { function(status) return "w" .. status.width end } } }`)
@@ -84,6 +89,19 @@ func TestTheStatusLineDrawsTheProvidersLogo(t *testing.T) {
 	images := a.plugins.Surfaces().Images()
 	if len(images) != 1 || images[0].Columns != 2 || images[0].Rows != 1 {
 		t.Fatalf("the provider's logo was not placed as a picture of two cells: %+v · %q", images, a.notice)
+	}
+	raw, _ := base64.StdEncoding.DecodeString(images[0].Data)
+	picture, err := png.Decode(bytes.NewReader(raw))
+	if err != nil {
+		t.Fatalf("the painted logo is not a picture a terminal can read: %v", err)
+	}
+	painted := map[string]bool{}
+	for _, ink := range picture.(*image.Paletted).Palette {
+		plain := inks.NRGBAModel.Convert(ink).(inks.NRGBA)
+		painted[fmt.Sprintf("#%02x%02x%02x", plain.R, plain.G, plain.B)] = true
+	}
+	if len(painted) != 1 || painted["#a8adb4"] {
+		t.Fatalf("the logo is not painted in one colour worked out from the theme: %v", painted)
 	}
 	if screen := a.View(); !strings.Contains(screen, images[0].Lines()[0]) || !strings.Contains(ansi.Strip(screen), " w120 ") {
 		t.Fatalf("the logo's cells or the user's own component are not on the line: %q", footer(a))
@@ -116,9 +134,6 @@ func TestTheStatusLineIsTheLastRowAndReadsOnAnyBackground(t *testing.T) {
 	if !strings.Contains(rows[a.height-1], "38;2;30;30;46;48;2;203;166;247;1mINSERT") {
 		t.Fatalf("the mode is not dark text on the accent: %q", rows[a.height-1])
 	}
-	if !strings.Contains(rows[a.height-1], "38;2;249;226;175;1mhigh") {
-		t.Fatalf("the thinking level is not in the colour of the level: %q", rows[a.height-1])
-	}
 	a.Config.Appearance.Background = "theme"
 	told(t, a)
 	if row := strings.Split(a.View(), "\n")[a.height-1]; strings.Count(row, "48;2;") <= strings.Count(rows[a.height-1], "48;2;") {
@@ -128,6 +143,42 @@ func TestTheStatusLineIsTheLastRowAndReadsOnAnyBackground(t *testing.T) {
 	told(t, a)
 	if first := ansi.Strip(strings.Split(a.View(), "\n")[0]); !strings.Contains(first, "fix this: panic") {
 		t.Fatalf("a title of two lines is not in the header: %q", first)
+	}
+}
+
+// level is the colour the thinking level is drawn in on the line.
+func level(a *App) string {
+	row := strings.Split(a.View(), "\n")[a.height-1]
+	end := strings.Index(row, "mhigh")
+	if end < 0 {
+		return ""
+	}
+	return row[strings.LastIndex(row[:end], "38;2;"):end]
+}
+
+// TestTheStatusLineTakesItsColoursFromTheTheme draws arrows between the sections and gives a level a colour
+// that changes with the theme: as strong as the theme's own, and none of wraith's fixed ones.
+func TestTheStatusLineTakesItsColoursFromTheTheme(t *testing.T) {
+	t.Setenv("WRAITH_IMAGES", "0")
+	a := statuslineApp(t, `{}`)
+	a.Config.Theme, a.Config.Thinking = "catppuccin-mocha", "high"
+	told(t, a)
+	if line := footer(a); !strings.Contains(line, " INSERT \ue0b0") || !strings.Contains(line, "\ue0b2 ") {
+		t.Fatalf("no arrows stand between the sections: %q", line)
+	}
+	vivid := level(a)
+	a.Config.Theme = "everforest"
+	told(t, a)
+	soft := level(a)
+	a.Config.Theme = "mono"
+	told(t, a)
+	grey := level(a)
+	if vivid == "" || vivid == soft || soft == grey || strings.Contains(vivid+soft+grey, "249;226;175") {
+		t.Fatalf("the level's colour does not follow the theme: %q %q %q", vivid, soft, grey)
+	}
+	var r, g, b int
+	if fmt.Sscanf(grey, "38;2;%d;%d;%d", &r, &g, &b); r != g || g != b {
+		t.Fatalf("a theme of greys was given a colour: %q", grey)
 	}
 }
 
