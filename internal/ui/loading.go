@@ -62,12 +62,14 @@ func (a *App) probe() tea.Cmd {
 	}
 }
 
-// fitContext loads a local model with the largest context its graphics card holds, starting from the size
-// found for it before, and keeps the size it settles on in a file for the next start.
+// fitContext loads a local model with its own context, or with the smaller one found for it before when the
+// server would not load that much, and keeps the size it settles on in a file for the next start.
+// the key is not the one sizes were kept under while a model had to sit whole on the graphics card.
 func fitContext(ctx context.Context, client *provider.Client, cfg config.Config, model string, info ollama.Info, options ollama.Options, path string) (int, error) {
-	capacity, err := client.Fit(ctx, model, cfg.KeepAlive, info, options, rememberedContexts(path)[contextKey(cfg, model)])
+	key := contextKey(cfg, model) + " loads"
+	capacity, err := client.Fit(ctx, model, cfg.KeepAlive, info, options, rememberedContexts(path)[key])
 	if err == nil {
-		rememberContext(path, contextKey(cfg, model), capacity)
+		rememberContext(path, key, capacity)
 	}
 	return capacity, err
 }

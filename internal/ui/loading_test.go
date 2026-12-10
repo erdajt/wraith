@@ -2,7 +2,7 @@ package ui
 
 import (
 	"encoding/json"
-	"fmt"
+	"io"
 	"net/http"
 	"path/filepath"
 	"reflect"
@@ -102,23 +102,18 @@ func TestPreloadUsesModelCapacity(t *testing.T) {
 	}
 }
 
-// TestALocalModelIsLoadedWithTheContextItsCardHolds gives a model with no context named the largest one that
-// stays on the graphics card, says what the model itself takes, and starts from the remembered size next time.
-func TestALocalModelIsLoadedWithTheContextItsCardHolds(t *testing.T) {
+// TestALocalModelIsLoadedWithItsOwnContext gives a model with no context named the most it takes, steps down
+// only while the server refuses to load it, and starts from the size that loaded the next time.
+func TestALocalModelIsLoadedWithItsOwnContext(t *testing.T) {
 	a := fixture(t)
 	var loads []int
-	a.Client.HTTP.Transport = transport(func(r *http.Request) (*http.Response, error) {
+	room := 1 << 30
+	served := transport(func(r *http.Request) (*http.Response, error) {
 		switch r.URL.Path {
 		case "/api/tags":
 			return response(`{"models":[]}`), nil
 		case "/api/show":
 			return response(`{"model_info":{"test.context_length":262144}}`), nil
-		case "/api/ps":
-			on := 100
-			if loads[len(loads)-1] > 40000 {
-				on = 70
-			}
-			return response(fmt.Sprintf(`{"models":[{"name":%q,"size":100,"size_vram":%d}]}`, a.Session.Model, on)), nil
 		}
 		var req struct {
 			Options ollama.Options `json:"options"`
@@ -127,10 +122,21 @@ func TestALocalModelIsLoadedWithTheContextItsCardHolds(t *testing.T) {
 			t.Fatal(err)
 		}
 		loads = append(loads, req.Options.Context)
+		if req.Options.Context > room {
+			return &http.Response{StatusCode: http.StatusInternalServerError, Body: io.NopCloser(strings.NewReader(`{"error":"model requires more system memory than is available"}`))}, nil
+		}
 		return response(`{"done":true}`), nil
 	})
+	a.Client.HTTP.Transport = served
 	a.Update(a.probe()())
-	if a.contextLimit() != 32768 || a.Info.ContextLimit != 262144 || !slices.Equal(loads, []int{8192, 16384, 32768, 65536, 32768}) {
+	if a.contextLimit() != 262144 || !slices.Equal(loads, []int{262144}) {
+		t.Fatalf("the model was not loaded with its own context: %d after loads %v: %q", a.contextLimit(), loads, a.notice)
+	}
+
+	a = fixture(t)
+	a.Client.HTTP.Transport, loads, room = served, nil, 40000
+	a.Update(a.probe()())
+	if a.contextLimit() != 32768 || a.Info.ContextLimit != 262144 || !slices.Equal(loads, []int{262144, 131072, 65536, 32768}) {
 		t.Fatalf("context %d of %d after loads %v: %q", a.contextLimit(), a.Info.ContextLimit, loads, a.notice)
 	}
 	a.runCommand("context")
@@ -141,7 +147,7 @@ func TestALocalModelIsLoadedWithTheContextItsCardHolds(t *testing.T) {
 	loads = nil
 	a.Update(a.probe()())
 	if a.contextLimit() != 32768 || !slices.Equal(loads, []int{32768}) {
-		t.Fatalf("the remembered context was not tried first: %v", loads)
+		t.Fatalf("the size that loaded was not tried first: %v", loads)
 	}
 }
 
