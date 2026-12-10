@@ -39,7 +39,7 @@ patterns use Go's RE2 syntax. lookaround and backreferences are unavailable. num
 
 | limit | schema | arguments |
 | --- | --- | --- |
-| encoded JSON | 32 kib | 32 kib |
+| encoded JSON | 32 kib | 256 kib |
 | depth | 16 | 16 |
 | nodes, including object keys | 512 | 4,096 |
 
@@ -50,7 +50,7 @@ regex source is limited to 1,024 bytes per pattern and 4,096 bytes across a sche
 combined limits also apply before validation:
 
 - schema nodes multiplied by argument nodes must not exceed 262,144.
-- schema weight multiplied by argument weight must not exceed 8,388,608. schema weight is its node count plus expanded regex instructions. argument weight is its node count plus decoded string and key bytes.
+- argument nodes multiplied by schema weight, plus decoded string and key bytes multiplied by the schema's expanded regex instructions, must not exceed 8,388,608. schema weight is its node count plus those instructions. a schema without patterns therefore takes text of any length the encoded limit allows, which is what lets a tool take a whole file.
 
 a schema and its arguments can fit their individual limits yet exceed the combined work limit. simplify repeated branches, shorten arguments or split the tool's input into bounded pages. a work-limit failure rejects the call before the validator runs.
 

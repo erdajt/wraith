@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/erdajt/wraith/internal/modeltool"
 	"github.com/erdajt/wraith/internal/session"
 )
 
@@ -267,7 +268,7 @@ func (c *Client) Chat(ctx context.Context, req Request, emit func(Response)) (Re
 			return result, errors.New(chunk.Error)
 		}
 		for _, call := range wire.Message.Calls {
-			if len(req.Tools) == 0 || len(calls) >= MaxCalls || len(call.Function.Name) > 128 || len(call.Function.Arguments) > 32768 {
+			if len(req.Tools) == 0 || len(calls) >= MaxCalls || len(call.Function.Name) > 128 || len(call.Function.Arguments) > modeltool.MaxArguments {
 				return result, &ActionError{Problem: "native request is unavailable, one too many or exceeds its size limit"}
 			}
 			calls = append(calls, Call{Name: call.Function.Name, Arguments: call.Function.Arguments})

@@ -13,6 +13,7 @@ import (
 
 	"github.com/anthropics/anthropic-sdk-go/v2"
 	"github.com/anthropics/anthropic-sdk-go/v2/option"
+	"github.com/erdajt/wraith/internal/modeltool"
 	"github.com/erdajt/wraith/internal/ollama"
 	"github.com/erdajt/wraith/internal/session"
 )
@@ -187,8 +188,8 @@ func (a *API) Anthropic(ctx context.Context, req ollama.Request, emit func(ollam
 				}
 				call := &calls[len(calls)-1]
 				call.Arguments = append(call.Arguments, event.Delta.PartialJSON...)
-				if len(call.Arguments) > 32768 {
-					return &ollama.ActionError{Problem: "native arguments exceed 32 kib"}
+				if len(call.Arguments) > modeltool.MaxArguments {
+					return &ollama.ActionError{Problem: fmt.Sprintf("native arguments exceed %d kib", modeltool.MaxArguments>>10)}
 				}
 			}
 			text, thinking = event.Delta.Text, event.Delta.Thinking

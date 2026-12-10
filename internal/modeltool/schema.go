@@ -22,11 +22,12 @@ type Schema struct {
 	resolved *jsonschema.Resolved
 	weight   int
 	nodes    int
+	patterns int
 }
 
 // Compile validates a bounded object schema without resolving external references.
 func Compile(raw []byte) (*Schema, error) {
-	value, size, err := decode(raw, 512)
+	value, size, err := decode(raw, 512, maxSchema)
 	if err != nil {
 		return nil, fmt.Errorf("tool schema: %w", err)
 	}
@@ -48,7 +49,7 @@ func Compile(raw []byte) (*Schema, error) {
 	if err != nil {
 		return nil, fmt.Errorf("invalid tool schema: %w", err)
 	}
-	return &Schema{resolved: resolved, weight: size.nodes + patterns.instructions, nodes: size.nodes}, nil
+	return &Schema{resolved: resolved, weight: size.nodes + patterns.instructions, nodes: size.nodes, patterns: patterns.instructions}, nil
 }
 
 // Validate checks bounded arguments and names the ones that do not fit, without their values.
@@ -56,14 +57,16 @@ func (s *Schema) Validate(raw []byte) error {
 	if s == nil || s.resolved == nil {
 		return errors.New("tool schema is unavailable")
 	}
-	value, size, err := decode(raw, 4096)
+	value, size, err := decode(raw, 4096, MaxArguments)
 	if err != nil {
 		return fmt.Errorf("tool arguments: %w", err)
 	}
 	if _, ok := value.(map[string]any); !ok {
 		return errors.New("tool arguments must be an object")
 	}
-	if size.nodes > (256<<10)/s.nodes || size.nodes+size.text > maxWork/s.weight {
+	// a node costs its place in the schema, and text its length for every pattern instruction that may scan it:
+	// a long text is no work for a schema that matches nothing against it.
+	if size.nodes > (256<<10)/s.nodes || size.nodes*s.weight+size.text*s.patterns > maxWork {
 		return errors.New("tool schema and arguments exceed validation work limit")
 	}
 	if err := s.resolved.Validate(value); err != nil {

@@ -13,6 +13,7 @@ import (
 
 	"github.com/erdajt/wraith/internal/chatgpt"
 	"github.com/erdajt/wraith/internal/config"
+	"github.com/erdajt/wraith/internal/modeltool"
 	"github.com/erdajt/wraith/internal/ollama"
 	"github.com/erdajt/wraith/internal/session"
 	"github.com/openai/openai-go/v3/option"
@@ -207,7 +208,7 @@ func (a *API) Responses(ctx context.Context, req ollama.Request, emit func(ollam
 				return &ollama.ActionError{Problem: "native request is unavailable or one too many"}
 			}
 			arguments := event.Item.Arguments.OfString
-			if event.Item.CallID == "" || len(event.Item.CallID) > 256 || len(event.Item.Name) > 128 || len(arguments) > 32768 {
+			if event.Item.CallID == "" || len(event.Item.CallID) > 256 || len(event.Item.Name) > 128 || len(arguments) > modeltool.MaxArguments {
 				return &ollama.ActionError{Problem: "native request exceeds its size limit"}
 			}
 			calls = append(calls, ollama.Call{Name: event.Item.Name, Arguments: json.RawMessage(arguments)})

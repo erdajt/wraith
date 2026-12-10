@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/erdajt/wraith/internal/modeltool"
 	"github.com/erdajt/wraith/internal/ollama"
 	"github.com/erdajt/wraith/internal/session"
 )
@@ -151,7 +152,7 @@ func (a *API) OpenAI(ctx context.Context, req ollama.Request, emit func(ollama.R
 				}
 				call.Name += delta.Function.Name
 				call.Arguments = append(call.Arguments, delta.Function.Arguments...)
-				if len(call.Name) > 128 || len(call.Arguments) > 32768 || len(*callID) > 256 {
+				if len(call.Name) > 128 || len(call.Arguments) > modeltool.MaxArguments || len(*callID) > 256 {
 					return &ollama.ActionError{Problem: "native request exceeds its size limit"}
 				}
 			}

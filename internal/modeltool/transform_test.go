@@ -21,7 +21,7 @@ func TestArgumentTransformPreservesTypesAndRejectsChangedKeys(t *testing.T) {
 	if _, err := TransformArguments(json.RawMessage(`{"wraith::TARGET":"value"}`), transform); err == nil {
 		t.Fatal("argument key was changed")
 	}
-	for _, replacement := range []string{strings.Repeat("x", 32768), string([]byte{255})} {
+	for _, replacement := range []string{strings.Repeat("x", MaxArguments), string([]byte{255})} {
 		if _, err := TransformArguments(json.RawMessage(`{"value":"x"}`), func(value string) (string, error) {
 			if value == "x" {
 				return replacement, nil

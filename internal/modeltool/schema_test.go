@@ -209,3 +209,18 @@ func TestSchemaNamesTheArgumentsThatDoNotFit(t *testing.T) {
 		}
 	}
 }
+
+// TestSchemaTakesAWholeFileWhereNothingScansIt validates a long text against a schema without patterns, and
+// refuses arguments past the encoded limit.
+func TestSchemaTakesAWholeFileWhereNothingScansIt(t *testing.T) {
+	schema, err := Compile([]byte(`{"type":"object","properties":{"path":{"type":"string"},"content":{"type":"string"}},"required":["path","content"],"additionalProperties":false}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := schema.Validate([]byte(`{"path":"a.go","content":"` + strings.Repeat("x", 200<<10) + `"}`)); err != nil {
+		t.Fatalf("a file of 200 kib was refused: %v", err)
+	}
+	if err := schema.Validate([]byte(`{"path":"a.go","content":"` + strings.Repeat("x", MaxArguments) + `"}`)); err == nil {
+		t.Fatal("arguments past the encoded limit were accepted")
+	}
+}

@@ -76,7 +76,7 @@ func (c *Catalog) Validate(name string, arguments json.RawMessage) error {
 
 // ValidateArguments checks an extension payload before its selected schema is available.
 func ValidateArguments(arguments json.RawMessage) error {
-	value, _, err := decode(arguments, 4096)
+	value, _, err := decode(arguments, 4096, MaxArguments)
 	if err != nil {
 		return err
 	}

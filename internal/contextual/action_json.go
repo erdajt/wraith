@@ -9,6 +9,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/erdajt/wraith/internal/modeltool"
 )
 
 type ActionProtocolError struct{ Target string }
@@ -47,8 +49,8 @@ func (e *ActionProtocolError) Correction() string {
 
 // decodeObject decodes a bounded action object, rejecting duplicate, unknown and mistyped fields.
 func decodeObject(text string, out any) error {
-	if len(text) > 32768 {
-		return errors.New("action request exceeds 32 kib")
+	if len(text) > modeltool.MaxArguments {
+		return fmt.Errorf("action request exceeds %d kib", modeltool.MaxArguments>>10)
 	}
 
 	d := json.NewDecoder(strings.NewReader(text))

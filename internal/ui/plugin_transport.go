@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/erdajt/wraith/internal/modeltool"
 	"github.com/erdajt/wraith/internal/ollama"
 	"github.com/erdajt/wraith/internal/plugin"
 	"github.com/erdajt/wraith/internal/session"
@@ -232,7 +233,7 @@ func (p *luaProvider) Chat(ctx context.Context, request ollama.Request, emit fun
 		response := ollama.Response{Done: event.Final, Reason: delta.Reason, PromptCount: delta.PromptTokens, EvalCount: delta.OutputTokens, EvalDuration: delta.Duration}
 		response.Message.Role, response.Message.Content, response.Message.Thinking = "assistant", delta.Content, delta.Thinking
 		for _, call := range delta.Calls {
-			if strings.TrimSpace(call.Name) == "" || len(call.Name) > 128 || len(call.Arguments) > 32<<10 || len(call.Arguments) == 0 || bytes.TrimSpace(call.Arguments)[0] != '{' || delta.Reason == "length" {
+			if strings.TrimSpace(call.Name) == "" || len(call.Name) > 128 || len(call.Arguments) > modeltool.MaxArguments || len(call.Arguments) == 0 || bytes.TrimSpace(call.Arguments)[0] != '{' || delta.Reason == "length" {
 				return result, errors.New("extension provider returned an invalid native call")
 			}
 			response.Calls = append(response.Calls, ollama.Call{Name: call.Name, Arguments: call.Arguments})

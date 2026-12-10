@@ -8,7 +8,7 @@ import (
 
 // TransformArguments replaces string values while preserving argument keys and JSON types.
 func TransformArguments(arguments json.RawMessage, transform func(string) (string, error)) (json.RawMessage, error) {
-	value, _, err := decode(arguments, 4096)
+	value, _, err := decode(arguments, 4096, MaxArguments)
 	if err != nil {
 		return nil, err
 	}

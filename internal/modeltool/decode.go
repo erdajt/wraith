@@ -4,13 +4,20 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"math"
 	"strconv"
 	"unicode/utf8"
 )
 
-const maxBytes = 32 << 10
+// maxSchema bounds an encoded tool schema.
+const maxSchema = 32 << 10
+
+// MaxArguments bounds the encoded arguments of one tool call, however the model sent them: the room a tool
+// that writes a file has for its text.
+const MaxArguments = 256 << 10
+
 const maxDepth = 16
 
 type valueSize struct {
@@ -18,11 +25,11 @@ type valueSize struct {
 	text  int
 }
 
-// decode rejects duplicate keys, invalid unicode and oversized json trees.
-func decode(raw []byte, limit int) (any, valueSize, error) {
+// decode rejects duplicate keys, invalid unicode and json trees of more than limit nodes or most bytes.
+func decode(raw []byte, limit, most int) (any, valueSize, error) {
 	var size valueSize
-	if len(raw) > maxBytes {
-		return nil, size, errors.New("json exceeds 32 kib")
+	if len(raw) > most {
+		return nil, size, fmt.Errorf("json exceeds %d kib", most>>10)
 	}
 	if !utf8.Valid(raw) {
 		return nil, size, errors.New("json contains invalid utf-8")
