@@ -1,6 +1,10 @@
 package ui
 
-import tea "github.com/charmbracelet/bubbletea"
+import (
+	tea "github.com/charmbracelet/bubbletea"
+
+	"github.com/erdajt/wraith/internal/session"
+)
 
 type closeRequest struct {
 	All, Force, Save bool
@@ -40,7 +44,11 @@ func (a *App) closeWorkspace(request closeRequest) tea.Cmd {
 		candidate.Messages = append(candidate.Messages, partial)
 	}
 	if !a.demo {
-		if err := a.Store.Save(candidate); err != nil {
+		keep := a.Store.Save
+		if exiting && candidate.Empty() {
+			keep = func(s session.Session) error { return a.Store.Forget(s.ID) }
+		}
+		if err := keep(candidate); err != nil {
 			a.notice = "save failed; session remains open: " + err.Error()
 			return nil
 		}

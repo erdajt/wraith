@@ -69,7 +69,9 @@ func (a *App) sessionCommand(name, arg string) tea.Cmd {
 
 		items := []item{}
 		for _, s := range list {
-			items = append(items, item{s.Title, s.ID, s.Updated.Local().Format("jan 02 15:04") + " · " + s.ID[:8]})
+			if !s.Empty() {
+				items = append(items, item{s.Title, s.ID, strings.ToLower(s.Updated.Local().Format("Jan 02 15:04")) + " · " + s.ID[:8]})
+			}
 		}
 		a.popup = &menu{Kind: "sessions", Title: "saved chats", Items: items}
 		if err != nil {
@@ -89,7 +91,7 @@ func (a *App) sessionCommand(name, arg string) tea.Cmd {
 			if err != nil {
 				continue
 			}
-			items = append(items, item{filepath.Base(p), filepath.Base(p), info.ModTime().Local().Format("jan 02 15:04:05")})
+			items = append(items, item{filepath.Base(p), filepath.Base(p), strings.ToLower(info.ModTime().Local().Format("Jan 02 15:04:05"))})
 		}
 		a.popup = &menu{Kind: "archives", Title: "archives", Hints: "enter forks the original into a new chat", Items: items}
 	case "restore":

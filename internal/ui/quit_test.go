@@ -104,6 +104,12 @@ func TestUnsentDraftRequiresSaveOrExplicitDiscard(t *testing.T) {
 				t.Fatal("wrong close scope")
 			}
 			saved, err := a.Store.Load(a.Session.ID)
+			if command == "qa!" {
+				if err == nil {
+					t.Fatal("a conversation with nothing said and its draft discarded was kept")
+				}
+				return
+			}
 			if err != nil {
 				t.Fatal(err)
 			}

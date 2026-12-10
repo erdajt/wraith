@@ -12,6 +12,7 @@ import (
 
 func TestResumePickerWarnsAndKeepsHealthyChatsSelectable(t *testing.T) {
 	a := fixture(t)
+	a.Session.Messages = []session.Message{{Role: "user", Content: "hello"}}
 	if err := a.Store.Save(a.Session); err != nil {
 		t.Fatal(err)
 	}
@@ -36,6 +37,7 @@ func TestResumePickerSupportsArrowsVimAndSearch(t *testing.T) {
 	for _, title := range []string{"alpha review", "beta review", "gamma notes"} {
 		s := session.New("test-model")
 		s.Title = title
+		s.Messages = []session.Message{{Role: "user", Content: title}}
 
 		if err := a.Store.Save(s); err != nil {
 			t.Fatal(err)

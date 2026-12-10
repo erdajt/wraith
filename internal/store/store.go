@@ -57,6 +57,17 @@ func (s Store) Save(v session.Session) error {
 	return compressed(filepath.Join(s.Root, "sessions", v.ID+".json.gz"), v)
 }
 
+// Forget removes a saved session, and is content when there was none.
+func (s Store) Forget(id string) error {
+	if !validID.MatchString(id) {
+		return errors.New("invalid session id")
+	}
+	if err := os.Remove(filepath.Join(s.Root, "sessions", id+".json.gz")); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	return nil
+}
+
 // Load loads a session and verifies its id against the requested filename.
 func (s Store) Load(id string) (session.Session, error) {
 	return s.LoadContext(context.Background(), id)

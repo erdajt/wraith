@@ -50,11 +50,13 @@ func TestColonQuitAdmissionKeepsTheOriginalDraft(t *testing.T) {
 				t.Fatalf("input history was not persisted before shutdown: %#v, %v", historyAtClose, historyErr)
 			}
 			saved, err := a.Store.Load(a.Session.ID)
-			want := ""
-			if name == "wq" {
-				want = draft
+			if name != "wq" {
+				if err == nil || a.Prompt.String() != "" {
+					t.Fatalf("a conversation with nothing said and its draft discarded was kept: %q", saved.Draft)
+				}
+				return
 			}
-			if err != nil || saved.Draft != want || a.Prompt.String() != want {
+			if err != nil || saved.Draft != draft || a.Prompt.String() != draft {
 				t.Fatalf("close used the ex entry instead of the original draft: %q, %v", saved.Draft, err)
 			}
 		})

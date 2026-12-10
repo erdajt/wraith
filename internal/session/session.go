@@ -112,6 +112,11 @@ func New(model string) Session {
 	return Session{Directory: dir, Version: 1, ID: ID(), Title: "untitled", Model: model, Created: now, Updated: now}
 }
 
+// Empty reports whether nothing was said or kept in a conversation, so there is nothing to come back to.
+func (s Session) Empty() bool {
+	return len(s.Messages) == 0 && s.Summary == "" && s.Draft == "" && len(s.Pins) == 0 && len(s.Agents) == 0 && s.Parent == ""
+}
+
 // Clone copies the session and its mutable conversation state.
 func (s Session) Clone() Session {
 	s.RunReferences = append([]string(nil), s.RunReferences...)
