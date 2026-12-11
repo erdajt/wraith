@@ -173,12 +173,12 @@ func Load(path string) (Config, error) {
 	return c, c.Validate()
 }
 
-// retiredSettings are settings an older build wrote that have no meaning now. predict capped every reply at a
-// count of tokens; reply_limit took its place with no limit by default, so the old count is not carried over.
 var retiredSettings = []string{"predict"}
 
 // withoutRetired returns the file without the settings an older build wrote, so loading stays strict about
-// every other name. a file that has none of them is returned as it was read.
+// every other name. a file that has none of them is returned as it was read. predict is one: it capped every
+// reply at a count of tokens, and reply_limit took its place with no limit by default, so the old count is not
+// carried over.
 func withoutRetired(file []byte, fields map[string]any, asYAML bool) ([]byte, error) {
 	found := false
 	for _, name := range retiredSettings {

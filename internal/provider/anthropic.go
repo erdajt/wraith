@@ -246,7 +246,6 @@ func (a *API) Anthropic(ctx context.Context, req ollama.Request, emit func(ollam
 	return result, err
 }
 
-// replyCeilings holds the most each model writes in one reply, as its provider's list said.
 var replyCeilings sync.Map
 
 const unlistedReplyCeiling = 64000

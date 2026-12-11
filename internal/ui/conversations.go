@@ -188,7 +188,6 @@ func (a *App) sendConversation(c *conversation, text string, interrupt bool) (te
 
 const withdrawn = "what was asked of the user was withdrawn before they answered, and nothing of it ran: a new task was sent in its place."
 
-// forUser is what the row of a fixed notice says to the user, where the notice itself speaks to the model.
 var forUser = map[string]string{
 	withdrawn:  "the question was withdrawn before you answered: a new task was sent in its place",
 	userSpeaks: "you opened this conversation: from here on the agent answers you directly",

@@ -6,17 +6,17 @@ import (
 	"strings"
 )
 
-// furthest bounds the search for the shortest edit; two texts further apart are shown as one replacement.
 const furthest = 1500
 
-// edit is one line of a comparison: kept, added or removed.
 type edit struct {
 	kind byte
 	text string
 }
 
 // Unified writes the hunks that turn before into after, each with up to context unchanged lines around it, and
-// counts the lines added and removed. two equal texts have no hunks.
+// counts the lines added and removed. two equal texts have no hunks. a hunk runs from a change to the last
+// change that follows within twice the context, and a side with no lines is placed after the line before it,
+// as every unified diff does.
 func Unified(before, after string, context int) (text string, added, removed int) {
 	edits := compare(lines(before), lines(after))
 	var out strings.Builder
@@ -26,7 +26,6 @@ func Unified(before, after string, context int) (text string, added, removed int
 			i, oldLine, newLine = i+1, oldLine+1, newLine+1
 			continue
 		}
-		// a hunk runs from the change to the last change that follows within twice the context.
 		last := i
 		for scan, quiet := i+1, 0; scan < len(edits) && quiet < 2*context+1; scan++ {
 			if edits[scan].kind == ' ' {
@@ -55,7 +54,6 @@ func Unified(before, after string, context int) (text string, added, removed int
 				body.WriteString(e.text + "\n\\ no newline at end of file\n")
 			}
 		}
-		// a side with no lines is placed after the line before it, as every unified diff does.
 		if oldCount == 0 {
 			oldStart--
 		}
@@ -89,7 +87,7 @@ func lines(text string) []string {
 }
 
 // compare finds a shortest way from one list of lines to another, searching only what lies between their
-// common start and end.
+// common start and end. texts more than furthest edits apart are shown as one replacement.
 func compare(a, b []string) []edit {
 	head := 0
 	for head < len(a) && head < len(b) && a[head] == b[head] {

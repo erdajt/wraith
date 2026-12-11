@@ -14,7 +14,6 @@ import (
 	"github.com/erdajt/wraith/internal/vim"
 )
 
-// compactNotesLimit bounds, in characters, what the user may ask a compaction to keep.
 const compactNotesLimit = 2000
 
 // startCompact compacts the conversation with no notes of the user's.
