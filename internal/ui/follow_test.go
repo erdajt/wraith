@@ -143,3 +143,25 @@ func TestAWindowThatShowsTheEndFollowsWhateverLeftItThere(t *testing.T) {
 		t.Fatalf("a click on the mark left the window with its selection where it was: follow=%v", a.follow)
 	}
 }
+
+// TestAWindowThatTakesTheCursorShowsIt splits from the prompt, where no window has a cursor: the new window has
+// one on screen at once, as does the old one when the cursor moves there, and both go on with what is written.
+func TestAWindowThatTakesTheCursorShowsIt(t *testing.T) {
+	a := long(t)
+	a.windowAction("v")
+	for _, id := range []uint64{2, 1} {
+		if id == 1 {
+			a.windowAction("h")
+		}
+		a.View()
+		view := a.windows[id]
+		start := view.viewportStart(a.chatHeight())
+		if a.windowID != id || a.focus != "chat" || view.chatCursor < start || view.chatCursor >= start+a.chatHeight() || !view.follow {
+			t.Fatalf("window %d took the cursor at row %d of a view from %d, following %t", id, view.chatCursor, start, view.follow)
+		}
+	}
+	grow(a)
+	if !a.windows[1].follow || a.windows[1].chatCursor < a.windows[1].viewportStart(a.chatHeight()) {
+		t.Fatal("the window with the cursor stopped going on with what is written, or left its cursor behind")
+	}
+}

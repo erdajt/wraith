@@ -65,7 +65,8 @@ func (a *App) chatHeight() int {
 	return h
 }
 
-// focusWindow switches views and cancels incomplete motions before accepting new input.
+// focusWindow switches views and cancels incomplete motions before accepting new input. a conversation window
+// that was following the end has no cursor of its own yet, so it is given one where it shows.
 func (a *App) focusWindow(id uint64) {
 	view, ok := a.windows[id]
 	if !ok {
@@ -84,6 +85,7 @@ func (a *App) focusWindow(id uint64) {
 	a.focus = "chat"
 	a.notice = ""
 	if view.surface == nil {
+		a.ensureChatCursor()
 		a.notice = fmt.Sprintf("conversation window %d · %d open", id, len(a.windows))
 	}
 }
