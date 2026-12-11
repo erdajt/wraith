@@ -56,11 +56,9 @@ func asked(ctx context.Context, loop func(func() tea.Cmd), a *App, name, argumen
 
 // tasked loads the shipped packages, waits for the task tools and for the given jobs to be told to the
 // conversation, then hands the test the application loop.
-// the model's context is made large, so no reply of a test waits for a compaction.
 func tasked(t *testing.T, a *App, jobs []string, work func(ctx context.Context, loop func(func() tea.Cmd)) error) {
 	t.Helper()
 	ready := shipped(t, a, "")
-	a.Config = a.Config.WithModelContext(a.Session.Model, 1<<17)
 	modelCalls(a, func(string) string { return "noted" })
 	runWorkspace(t, a, ready, func(ctx context.Context, loop func(func() tea.Cmd)) error {
 		err := settled(ctx, loop, func() bool {
