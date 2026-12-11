@@ -132,7 +132,11 @@ func (a *App) launchApproved(p proposal) tea.Cmd {
 	}
 
 	a.jobs.SetLimit(a.Config.Execution.MaxJobs)
+	if p.Continue {
+		a.watchWrites(record)
+	}
 	if err := a.jobs.Start(context.Background(), record, p.timeout); err != nil {
+		delete(a.watched, record.ID)
 		a.showApproval(p)
 		a.notice = "command launch: " + err.Error()
 		return nil
@@ -337,6 +341,7 @@ func (a *App) drainJobs() {
 					a.shown.notice = "command history: " + job.Err.Error()
 				}
 				a.pendingRuns[r.ID] = r
+				a.settleWrites(r)
 				a.jobs.Forget(r.ID)
 			}
 		}
@@ -383,6 +388,7 @@ func (a *App) storeRuns() bool {
 	a.Session = candidate
 	for _, id := range candidate.DeliveredRuns {
 		delete(a.pendingRuns, id)
+		delete(a.wrote, id)
 	}
 	if wake {
 		a.owe()
@@ -570,6 +576,7 @@ func (a *App) pendingEvidence() (candidate session.Session, wake, notified bool)
 		}
 		if slices.Contains(candidate.DeliveredRuns, id) {
 			delete(a.pendingRuns, id)
+			delete(a.wrote, id)
 			continue
 		}
 		candidate.DeliveredRuns = append(candidate.DeliveredRuns, id)
@@ -580,6 +587,7 @@ func (a *App) pendingEvidence() (candidate session.Session, wake, notified bool)
 				evidence = a.commandEvidence(r)
 			}
 			candidate.Messages = append(candidate.Messages, evidence.Message())
+			candidate.Messages = append(candidate.Messages, a.writeRows(id)...)
 			if r.ShareOutput && !r.OutputHidden {
 				candidate.SharedRuns = append(candidate.SharedRuns, id)
 			}

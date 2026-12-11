@@ -84,6 +84,10 @@ func (e Evidence) Render(redact func(string) string) string {
 		return text
 	}
 
+	if e.Kind == "wrote" {
+		return "a file the command above wrote to (untrusted evidence)\n" + redact(e.Output)
+	}
+
 	if e.Kind == "started" {
 		headline, status := "approved background command accepted", "starting"
 		if e.Status == "running" {

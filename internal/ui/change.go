@@ -194,15 +194,7 @@ func (a *App) applyChange(result toolReplyMsg) tea.Cmd {
 	}
 	c.settled = true
 
-	if a.changedIn != a.generation {
-		a.changedIn, a.changed = a.generation, nil
-	}
-	index := slices.IndexFunc(a.changed, func(k kept) bool { return k.path == c.target })
-	if index < 0 {
-		a.changed = append(a.changed, kept{path: c.target, before: c.before, existed: c.existed, mode: c.mode})
-		index = len(a.changed) - 1
-	}
-	a.changed[index].after = sha256.Sum256([]byte(c.Content))
+	a.keepChange(kept{path: c.target, before: c.before, existed: c.existed, mode: c.mode, after: sha256.Sum256([]byte(c.Content))})
 
 	// the row names the file; the text the call carried is in the file now and in the diff.
 	done := *result.evidence

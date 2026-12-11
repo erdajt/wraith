@@ -62,6 +62,8 @@ the assistant changes files with the tools of the `quill` package: `read`, `edit
 
 a change is written over exactly the file its diff was made from: if the file changed while the question waited, nothing is written and the assistant is told to read it again. the write is atomic and keeps the file's mode. each change leaves one row such as `edit internal/scan.go · +3 −1`; `za` on it opens the diff.
 
+a command can write a file too. when a command of the assistant's names a file as its output, by redirecting into it (`>`, `>>`, a heredoc), with `tee` or with `sed -i`, wraith reads the file before the command runs and again when it ends. a file that changed gets a row of its own after the command's, such as `wrote notes.txt · +4 −1`, with the diff behind `za`, and `/undo` takes it back with the turn's other changes. the command is never refused or held back for this: your mode decides about it as about any command. only a path written out in the command is seen, up to sixteen a command: one the shell computes, one written after the command changed directory, or a file a program writes by itself gets no row and no undo. a file that is not text or is over 1 mib is not watched.
+
 `/undo` gives every file the assistant changed in its last turn back what it held before that turn, removes the ones the turn created, and tells the assistant. a file that no longer holds what the assistant wrote, because you or a command changed it since, is left alone and named. what a turn's files held is kept in memory for the conversation while wraith runs, and only for the last turn that changed a file.
 
 ## ordinary blocks

@@ -89,7 +89,7 @@ func (m Message) Activity() Activity {
 		}
 		command = strings.Join(strings.Fields(e.Title), " ") + " · " + command
 	}
-	if e.Kind == "reply" {
+	if e.Kind == "reply" || e.Kind == "wrote" {
 		headline := command
 		if e.Title != "" {
 			headline = strings.Join(strings.Fields(e.Title), " ")
