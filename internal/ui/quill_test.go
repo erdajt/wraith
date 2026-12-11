@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/erdajt/wraith/internal/session"
 )
 
 // quilled loads the shipped file tools into a conversation in auto mode that works in a directory of its own,
@@ -246,4 +247,36 @@ func TestShippedFileToolsGuardWhatTheAssistantHasNotSeen(t *testing.T) {
 			}
 		}
 	})
+}
+
+// TestShippedReadWaitsForTheUserInManualMode has the shipped read tool name the file it read, so that in manual
+// mode the assistant gets its lines only once the user allows the read.
+func TestShippedReadWaitsForTheUserInManualMode(t *testing.T) {
+	a := pluginFixture(t, `require("quill").setup()`, shippedRoot(t, "quill", "WRAITH_QUILL_SOURCE", "quill"))
+	a.Directory = t.TempDir()
+	a.Config.Terminal.Directory = a.Directory
+	a.Config = a.Config.WithModelContext(a.Session.Model, 1<<17)
+	keep(t, a, "notes.txt", "one\ntwo\n")
+	seen := modelCalls(a, func(string) string { return "noted" })
+	title := ""
+	runWorkspace(t, a, a.announceReady(), func(ctx context.Context, loop func(func() tea.Cmd)) error {
+		if err := settled(ctx, loop, func() bool { return offered(a, "read") }); err != nil {
+			return err
+		}
+		loop(func() tea.Cmd {
+			a.generation, a.agentStopped, a.streamStopped, a.agentReads = session.ID(), false, false, 0
+			return calls(a, "read", `{"path":"notes.txt"}`)
+		})
+		if err := questioned(ctx, loop, a, "read"); err != nil {
+			return err
+		}
+		loop(func() tea.Cmd {
+			title = a.popup.Title
+			return a.readAction("allow")
+		})
+		return sent(ctx, seen, "1\tone\n2\ttwo")
+	})
+	if title != "file read · notes.txt" {
+		t.Fatalf("the question names the file as %q", title)
+	}
 }
