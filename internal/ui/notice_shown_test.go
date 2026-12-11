@@ -28,7 +28,7 @@ func TestANoticeWordedForTheModelHasALineForTheUser(t *testing.T) {
 	drain(t, a)
 
 	text := shown(a)
-	if !strings.Contains(text, "  ⎿ the command was not run: you ask for a change to it · +1 line\n") || strings.Contains(text, "the user did not run") {
+	if !strings.Contains(text, "  ⎿ the command was not run: you ask for a change to it\n") || strings.Contains(text, "the user did not run") {
 		t.Fatalf("the row speaks to the model:\n%s", text)
 	}
 	if !strings.Contains(told, "the user did not run this request and asks for a change to it in the next message. command: nmap -p- 10.0.0.5") || strings.Contains(told, "you ask for a change") {

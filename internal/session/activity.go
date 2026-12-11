@@ -9,13 +9,15 @@ import (
 )
 
 // Activity is how a notice draws in a transcript: one headline, with the detail and the facts folded under it.
-// Directory is where a command ran, for a reader to show when it is not where commands run now.
+// Directory is where a command ran, for a reader to show when it is not where commands run now. Told marks a
+// detail that is what the model was told and not output, so a folded row does not count its lines.
 type Activity struct {
 	Headline  string
 	Detail    []string
 	Facts     []string
 	Directory string
 	Diff      bool
+	Told      bool
 }
 
 // brief names what a job did: a shell command as it is, and a model tool's call, which is recorded
@@ -65,13 +67,14 @@ const maxBrief = 96
 // Activity describes a notice by what happened rather than by the text sent to the model. a notice worded for
 // the model leads with its line for the user and folds what the model was told under it.
 // a tool call gets a shorter line than a command worth reading and is named by what it does. a row that does not
-// name its job has the job among the facts. a time too short to read as anything but zero is left out.
+// name its job has the job among the facts. a time too short to read as anything but zero is left out, and a
+// command that failed with an exit code says so by the code alone.
 func (m Message) Activity() Activity {
 	e := m.Evidence
 	if e == nil {
 		lines := strings.Split(strings.TrimSpace(m.Content), "\n")
 		if m.Shown != "" {
-			return Activity{Headline: m.Shown, Detail: lines}
+			return Activity{Headline: m.Shown, Detail: lines, Told: true}
 		}
 		return Activity{Headline: lines[0], Detail: lines[1:]}
 	}
@@ -135,7 +138,6 @@ func (m Message) Activity() Activity {
 		return e.read(job)
 	}
 
-	// a command that failed with an exit code says so by the code alone.
 	ending := e.ending()
 	if e.ExitCode > 0 {
 		ending = strings.TrimPrefix(ending, "failed · ")

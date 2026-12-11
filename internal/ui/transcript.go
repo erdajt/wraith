@@ -12,8 +12,6 @@ import (
 	"github.com/mattn/go-runewidth"
 )
 
-// rendered is one row of a conversation. Indent is how many leading cells of a wrapped row hold no source text,
-// and Cell the source cell of what follows them.
 type rendered struct {
 	Part         int
 	Spans        []markdown.Span
@@ -34,6 +32,8 @@ func (a *App) transcript(w int) []rendered {
 // windowTranscript renders one view without borrowing another window's navigation state.
 // only thinking is drawn muted, whatever follows the assistant's text; only its fences are numbered for /blocks.
 // every queued row has its own source line, so a cursor resting on one stays there when the view is rebuilt.
+// a wrapped row hangs under its text: its Indent is how many leading cells hold no source text, and its Cell the
+// source cell of what follows them.
 func (a *App) windowTranscript(view *conversationView, w int, focused bool) []rendered {
 	p := a.Config.Palette()
 	if view.surface != nil {
@@ -104,9 +104,9 @@ func (a *App) windowTranscript(view *conversationView, w int, focused bool) []re
 			headline := clean(activity.Headline)
 			if a.activityOpen(i) {
 				detail = append(slices.Clone(activity.Detail), activity.Facts...)
-			} else if folded := len(activity.Detail); folded == 1 && !activity.Diff {
+			} else if folded := len(activity.Detail); folded == 1 && !activity.Diff && !activity.Told {
 				headline += " · +1 line"
-			} else if folded > 1 && !activity.Diff {
+			} else if folded > 1 && !activity.Diff && !activity.Told {
 				headline += fmt.Sprintf(" · +%d lines", folded)
 			}
 			add("  "+glyph+a.expandStyled(ink(p.Muted, headline)), i)
