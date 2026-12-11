@@ -519,7 +519,7 @@ func (a *App) prepareProposal(p *proposal) error {
 		ID: session.ID(), Session: a.Session.ID, Command: resolved,
 		Directory: a.runDirectory(), Shell: a.Config.Shell[0], Source: p.Source,
 		Environment: append(os.Environ(), a.Variables.Environment()...),
-		Agent:       agent, ShareOutput: agent || a.Config.Execution.AutoShare,
+		Agent:       agent, ShareOutput: agent || a.Config.Execution.Shares(),
 		Background: p.Background, Detached: detached, CaptureLimit: a.Config.Execution.CaptureBytes, TailLimit: a.Config.Execution.TailBytes,
 	}
 	p.launch.Generation, p.launch.Title = a.generation, p.Title

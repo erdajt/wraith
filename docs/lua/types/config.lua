@@ -15,7 +15,7 @@
 ---@field max_jobs integer
 ---@field max_reads integer
 ---@field command_timeout string
----@field auto_share boolean
+---@field auto_share 'mode'|'on'|'off'
 ---@field mode 'manual'|'blocks'|'auto'
 ---@field max_steps integer
 ---@field output_context integer
@@ -26,7 +26,7 @@
 ---@field max_jobs? integer
 ---@field max_reads? integer
 ---@field command_timeout? string
----@field auto_share? boolean
+---@field auto_share? 'mode'|'on'|'off'|boolean
 ---@field mode? 'manual'|'blocks'|'auto'
 ---@field max_steps? integer
 ---@field output_context? integer

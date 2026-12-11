@@ -232,7 +232,7 @@ func (a *App) startChatSubmission(submission *chatSubmission) tea.Cmd {
 		a.notice = err.Error() + "; /retry after changing /think"
 		return nil
 	}
-	if a.Config.Execution.AutoShare && a.onScreen() && (submission != nil || !a.shellFocused()) {
+	if a.Config.Execution.SharesShells() && a.onScreen() && (submission != nil || !a.shellFocused()) {
 		if err := a.syncTerminalEvidence(); err != nil {
 			a.notice = err.Error()
 			return nil

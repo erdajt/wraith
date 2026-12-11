@@ -9,7 +9,7 @@ settings live in `~/.config/wraith/config.yaml`, or `$XDG_CONFIG_HOME/wraith/con
 /set shell ["bash", "-i"]
 /set context 1000000
 /set compact.mode auto
-/set execution.auto_share false
+/set execution.auto_share off
 /set appearance.background inherit
 ```
 
@@ -19,7 +19,7 @@ context accepts any positive integer representable by the binary. model architec
 
 | setting | default | effect |
 | --- | --- | --- |
-| `version` | `3` | configuration schema version; an older file is brought up to date when it is loaded |
+| `version` | `4` | configuration schema version; an older file is brought up to date when it is loaded |
 | `provider` | `ollama` | active backend profile |
 | `providers` | six named profiles | endpoints, credentials, cli commands and model options; [details](providers.md) |
 | `host` | `http://127.0.0.1:11434` | fallback ollama endpoint |
@@ -33,7 +33,7 @@ context accepts any positive integer representable by the binary. model architec
 | `keep_alive` / `timeout` | `2m` / `10m` | ollama idle retention and request/compaction deadline |
 | `environment.scope` | `directory` | default private-variable storage: `conversation`, `directory`, or `global`; existing bindings stay in their scopes |
 | `execution.mode` | `manual` | the assistant works through a task and you approve each command; `blocks` keeps approvals but the assistant does not continue on its own and output is shared on request; `auto` is manual with a separate model call that lets requests inside your task run unasked and sends the rest to you. `/mode` sets it. `dangerous` is chosen with `/mode dangerous` and is never saved |
-| `execution.auto_share` | `false` | share blocks-mode output and scratch snapshots automatically |
+| `execution.auto_share` | `mode` | whether the assistant is given a file it asks to read, and blocks-mode output, without asking: `mode` shares in auto mode and asks in the others, `on` and `off` hold in every mode. only `on` sends shell snapshots |
 | `execution.max_steps` | `150` | model commands and tool calls per user turn outside manual mode, 1–1000; manual mode has no limit |
 | `execution.max_jobs` | `4` | concurrent tracked jobs, 1–32 |
 | `execution.max_reads` | `150` | calls per model turn to tools answered in place, such as the task tools, 1–1000 |
@@ -103,7 +103,7 @@ roots default to `~/.config/wraith`, `~/.local/share/wraith` and `~/.cache/wrait
 
 wraith does not reserve VRAM or control GPU offload. for ollama, inspect `ollama ps` during generation and adjust model/context size to leave space for desktop work. cloud requests use the selected account and endpoint; CLI backends use their installed authentication.
 
-[private variables](private-variables.md) documents scoped bindings, comments, editor management and provider redaction. manual mode shares tracked evidence by default unless explicitly hidden; `execution.auto_share` controls blocks and scratch snapshots.
+[private variables](private-variables.md) documents scoped bindings, comments, editor management and provider redaction. manual mode shares tracked evidence by default unless explicitly hidden; `execution.auto_share` decides about reads, blocks-mode output and scratch snapshots.
 
 ## changing values
 

@@ -55,7 +55,7 @@ func TestTerminalEvidenceRequiresSharingAndDeduplicatesSnapshots(t *testing.T) {
 
 func TestAutomaticTerminalEvidenceOffersCompactionBeforeRequest(t *testing.T) {
 	a := fixture(t)
-	a.Config.Execution.AutoShare = true
+	a.Config.Execution.AutoShare = "on"
 	a.Prompt.Set("inspect the terminal")
 	a.Config.Context = contextual.ChatUsed(a.Session, a.Config, a.Instructions) + a.Config.ReplyLimit + 180
 	s := terminal.NewScreen(80, 10, 100)

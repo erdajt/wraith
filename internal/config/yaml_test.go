@@ -129,7 +129,7 @@ func TestAConfigurationOfTheFirstVersionLeavesTheContextToTheModel(t *testing.T)
 		if err := os.WriteFile(path, []byte(text), 0600); err != nil {
 			t.Fatal(err)
 		}
-		if c, err := Load(path); err != nil || c.Context != want || c.Version != 3 {
+		if c, err := Load(path); err != nil || c.Context != want || c.Version != 4 {
 			t.Fatalf("%q loaded as context %d, version %d: %v", text, c.Context, c.Version, err)
 		}
 	}
@@ -149,7 +149,7 @@ func TestAConfigurationOfTheSecondVersionTakesTheNewTurnLimits(t *testing.T) {
 			t.Fatal(err)
 		}
 		c, err := Load(path)
-		if got := [2]int{c.Execution.MaxSteps, c.Execution.MaxReads}; err != nil || got != want || c.Version != 3 {
+		if got := [2]int{c.Execution.MaxSteps, c.Execution.MaxReads}; err != nil || got != want || c.Version != 4 {
 			t.Fatalf("%q loaded as %v steps and calls, version %d: %v", text, got, c.Version, err)
 		}
 	}
@@ -173,5 +173,43 @@ func TestASettingAnOlderBuildWroteIsDroppedOnLoad(t *testing.T) {
 	}
 	if _, err := Load(path); err == nil {
 		t.Fatal("a setting no build wrote was accepted")
+	}
+}
+
+// TestAutoShareFollowsTheModeUntilTheUserSaysOtherwise reads the false every older file carried as no word at
+// all, keeps a true an older file carried and a word of the current form, and shares a shell only on the
+// user's own word.
+func TestAutoShareFollowsTheModeUntilTheUserSaysOtherwise(t *testing.T) {
+	for text, want := range map[string]Share{
+		"version: 3\nexecution:\n  auto_share: false\n": "mode",
+		"version: 3\nexecution:\n  auto_share: true\n":  "on",
+		"version: 4\nexecution:\n  auto_share: off\n":   "off",
+		"version: 4\nexecution:\n  auto_share: mode\n":  "mode",
+		"version: 4\n": "mode",
+	} {
+		path := File(t.TempDir())
+		if err := os.WriteFile(path, []byte(text), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if c, err := Load(path); err != nil || c.Execution.AutoShare != want {
+			t.Fatalf("%q loaded as %q: %v", text, c.Execution.AutoShare, err)
+		}
+	}
+	for _, test := range []struct {
+		share          Share
+		mode           string
+		shares, shells bool
+	}{
+		{"mode", "auto", true, false}, {"mode", "manual", false, false}, {"mode", "blocks", false, false},
+		{"off", "auto", false, false}, {"on", "manual", true, true}, {"on", "blocks", true, true},
+	} {
+		e := Execution{AutoShare: test.share, Mode: test.mode}
+		if e.Shares() != test.shares || e.SharesShells() != test.shells {
+			t.Fatalf("%s in %s mode shares %t and shells %t", test.share, test.mode, e.Shares(), e.SharesShells())
+		}
+	}
+	c := Default()
+	if c.Execution.AutoShare = "sometimes"; c.Validate() == nil {
+		t.Fatal("a value that is none of mode, on and off was accepted")
 	}
 }

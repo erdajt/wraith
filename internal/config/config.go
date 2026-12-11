@@ -27,7 +27,7 @@ type Execution struct {
 	MaxReads       int    `json:"max_reads" yaml:"max_reads"`
 	CommandTimeout string `json:"command_timeout" yaml:"command_timeout"`
 	ForegroundWait string `json:"foreground_wait" yaml:"foreground_wait"`
-	AutoShare      bool   `json:"auto_share" yaml:"auto_share"`
+	AutoShare      Share  `json:"auto_share" yaml:"auto_share"`
 	Mode           string `json:"mode" yaml:"mode"`
 	MaxSteps       int    `json:"max_steps" yaml:"max_steps"`
 	OutputContext  int    `json:"output_context" yaml:"output_context"`
@@ -99,7 +99,7 @@ type Paths struct{ Config, Data, Cache string }
 
 // Default returns the application's default configuration.
 func Default() Config {
-	return Config{EscapeCancels: true, Titles: true, KeyTimeout: 750, Keymaps: []keymap.Binding{}, Environment: Environment{Scope: "directory"}, Provider: "ollama", Providers: DefaultProviders(), Clipboard: []string{"wl-copy"}, Appearance: Appearance{Background: "theme", Mouse: true}, Execution: Execution{CaptureBytes: 8 << 20, TailBytes: 64 << 10, MaxJobs: 4, MaxReads: 150, CommandTimeout: "10m", ForegroundWait: "2m", Mode: "manual", MaxSteps: 150, OutputContext: 8192}, Leader: "space", Bindings: DefaultBindings(), AutoStart: true, Version: 3, Host: "http://127.0.0.1:11434", Model: DefaultModel,
+	return Config{EscapeCancels: true, Titles: true, KeyTimeout: 750, Keymaps: []keymap.Binding{}, Environment: Environment{Scope: "directory"}, Provider: "ollama", Providers: DefaultProviders(), Clipboard: []string{"wl-copy"}, Appearance: Appearance{Background: "theme", Mouse: true}, Execution: Execution{CaptureBytes: 8 << 20, TailBytes: 64 << 10, MaxJobs: 4, MaxReads: 150, CommandTimeout: "10m", ForegroundWait: "2m", Mode: "manual", MaxSteps: 150, OutputContext: 8192, AutoShare: "mode"}, Leader: "space", Bindings: DefaultBindings(), AutoStart: true, Version: 4, Host: "http://127.0.0.1:11434", Model: DefaultModel,
 		Threads: 6, Temperature: 0.3, Thinking: "auto", Theme: "phosphor",
 		Editor: []string{"nvim"}, Shell: []string{"zsh", "-i"}, KeepAlive: "2m", Timeout: "10m",
 		Terminal: Terminal{Background: "inherit", Foreground: "inherit", OverlayWidth: 0.7, OverlayHeight: 0.6, SplitWidth: 0.4, Scrollback: 5000},
@@ -266,8 +266,11 @@ func (c Config) Validate() error {
 		return errors.New("clipboard executable is empty")
 	}
 
-	if c.Version != 3 {
+	if c.Version != 4 {
 		return errors.New("unsupported config version")
+	}
+	if !slices.Contains([]Share{"mode", "on", "off"}, c.Execution.AutoShare) {
+		return errors.New("execution.auto_share must be mode, on or off")
 	}
 
 	u, err := url.Parse(c.Host)
@@ -438,7 +441,8 @@ func (e Execution) Protocol() string {
 // Modernize rewrites what an older build wrote into the current form, so a saved file or a script keeps working.
 // version 1 wrote a context of 8192 for every model; version 2 leaves the context to the model unless one is named.
 // version 2 wrote 8 steps and 16 calls answered in place for every turn; version 3 allows 150 of each unless
-// another count is named.
+// another count is named. version 3 wrote that nothing is shared unasked for everyone; version 4 leaves that to
+// the mode unless the user said on, and a file with no word on it follows the mode as well.
 func (c *Config) Modernize() {
 	c.renameRetiredCommands()
 	if c.Version == 1 {
@@ -453,6 +457,14 @@ func (c *Config) Modernize() {
 		if c.Execution.MaxReads == 16 {
 			c.Execution.MaxReads = 150
 		}
+	}
+	if c.Version == 3 {
+		if c.Version = 4; c.Execution.AutoShare == "off" {
+			c.Execution.AutoShare = "mode"
+		}
+	}
+	if c.Execution.AutoShare == "" {
+		c.Execution.AutoShare = "mode"
 	}
 	if c.Execution.Mode == "agent" {
 		c.Execution.Mode = "manual"

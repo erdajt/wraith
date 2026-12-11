@@ -296,7 +296,7 @@ func TestRetryAndCompactionCallsCarryPendingNotices(t *testing.T) {
 // TestCallThatCannotStartAddsNoTerminalSnapshot keeps a paced retry from growing the conversation.
 func TestCallThatCannotStartAddsNoTerminalSnapshot(t *testing.T) {
 	a := fixture(t)
-	a.Config.Execution.AutoShare = true
+	a.Config.Execution.AutoShare = "on"
 	a.Config.Thinking = "unsupported level"
 	a.Session.Messages = []session.Message{{Role: "user", Content: "go on"}}
 	a.startChat()

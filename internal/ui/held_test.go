@@ -196,7 +196,7 @@ func TestModelCallStartsBesideLiveInput(t *testing.T) {
 		t.Run(kind, func(t *testing.T) {
 			a := fixture(t)
 			seen := requests(a)
-			a.Config.Execution.AutoShare = true
+			a.Config.Execution.AutoShare = "on"
 			screen := terminal.NewScreen(40, 4, 50)
 			screen.Feed([]byte("half typed command"))
 			shellFixture(a, "scratch", screen)

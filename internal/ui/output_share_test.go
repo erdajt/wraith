@@ -46,7 +46,7 @@ func TestOutputStaysPrivateUntilExplicitSharing(t *testing.T) {
 
 func TestAutomaticSharingHidesManualAction(t *testing.T) {
 	a := fixture(t)
-	a.Config.Execution.AutoShare = true
+	a.Config.Execution.AutoShare = "on"
 	a.showRun(runner.Record{ID: "record", ShareOutput: true, Finished: time.Now()}, "output")
 
 	if strings.Contains(a.View(), "share to agent") {
