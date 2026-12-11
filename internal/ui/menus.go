@@ -96,6 +96,10 @@ func (a *App) menuKey(k tea.KeyMsg) tea.Cmd {
 			a.declineChange()
 			return nil
 		}
+		if c := a.offered(); m.Kind == "change-preview" && c != nil {
+			a.changeDialog(c)
+			return nil
+		}
 		if m.Kind == "approval" || m.Kind == "command-policy" {
 			a.declineCommand()
 		}

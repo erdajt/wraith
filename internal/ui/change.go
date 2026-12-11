@@ -16,15 +16,11 @@ import (
 	"github.com/erdajt/wraith/internal/fsutil"
 )
 
-// changeLimit is the largest file a tool may change, as it is and as it would be.
-const changeLimit = 1 << 20
+const (
+	changeLimit = 1 << 20
+	diffKept    = 64 << 10
+)
 
-// diffKept is how much of a change's diff stays with its row in the conversation.
-const diffKept = 64 << 10
-
-// fileChange is a change to one file that a tool answered in place proposes in place of making it. the workspace
-// decides who is asked, shows what would change, writes the file and keeps what it held before.
-// before is the file as it was when the change was proposed; the change is written only over that.
 type fileChange struct {
 	Path    string `json:"path"`
 	Content string `json:"content"`
@@ -41,7 +37,6 @@ type fileChange struct {
 	prepared, edited, settled bool
 }
 
-// kept is what a file held before a turn changed it, and what the turn last wrote to it.
 type kept struct {
 	path    string
 	before  []byte
@@ -89,7 +84,21 @@ func (a *App) offered() *fileChange {
 	return a.call.result.change
 }
 
+// fileText reads a file that is one, up to the largest a change may be. a pipe or a device that has taken its
+// place is not opened: a read of one may never end.
+func fileText(path string) ([]byte, error) {
+	info, err := os.Lstat(path)
+	if err != nil {
+		return nil, err
+	}
+	if !info.Mode().IsRegular() {
+		return nil, fmt.Errorf("%s is not a regular file", path)
+	}
+	return fsutil.ReadLimit(path, changeLimit)
+}
+
 // prepareChange reads the file a change is for and works out what the change would do to it and who decides.
+// neither the file nor the new text may be larger than changeLimit.
 func (a *App) prepareChange(c *fileChange) error {
 	if strings.TrimSpace(c.Path) == "" || strings.ContainsRune(c.Path, 0) {
 		return errors.New("the change names no file")
@@ -128,15 +137,27 @@ func (a *App) prepareChange(c *fileChange) error {
 
 // changeAsks says whether the user decides on a change to a file, and why when auto mode leaves it to them.
 // manual mode asks for every change and dangerous mode for none. auto mode makes a change inside the working
-// directory itself and asks for one outside it, to git's own files or to wraith's configuration.
+// directory itself and asks for one outside it, to git's own files or to wraith's configuration. a working
+// directory that is the root or the user's home bounds nothing: there it asks for everything under the root
+// and for the hidden files of the home, where a shell's and ssh's own settings are.
 func (a *App) changeAsks(target string) (bool, string) {
 	switch a.mode() {
 	case "dangerous":
 		return false, ""
 	case "auto":
+		directory := resolved(a.runDirectory())
+		home, _ := os.UserHomeDir()
+		hidden := false
+		if rel, err := filepath.Rel(resolved(home), target); home != "" && err == nil {
+			hidden = strings.HasPrefix(rel, ".") && !strings.HasPrefix(rel, "..")
+		}
 		switch {
-		case !within(resolved(a.runDirectory()), target):
+		case !within(directory, target):
 			return true, "the file is outside the working directory"
+		case directory == string(filepath.Separator):
+			return true, "the working directory is the root of the file system"
+		case home != "" && directory == resolved(home) && hidden:
+			return true, "the file is one of the hidden files of your home directory"
 		case slices.Contains(strings.Split(target, string(filepath.Separator)), ".git"):
 			return true, "the file is one of git's own"
 		case within(resolved(a.Paths.Config), target):
@@ -161,15 +182,21 @@ func (a *App) offerChange(result toolReplyMsg) tea.Cmd {
 	}
 	a.call.result = &result
 	return a.raise("file change", func() tea.Cmd {
-		a.popup = &menu{Kind: "change", Title: a.asker("file change · " + a.pathShown(c.target)), Items: []item{
-			{"apply", "apply", "write the file"},
-			{"edit", "edit", "open it in your editor · a change you save is applied"},
-			{"view full diff", "view", "read every changed line"},
-			{"reject", "cancel", "stop this agent turn"},
-		}}
+		a.changeDialog(c)
 		a.cautious()
 		return nil
 	})
+}
+
+// changeDialog opens the question about an offered change. the user comes back to it from the diff or from
+// their editor at once, as they left it by their own key.
+func (a *App) changeDialog(c *fileChange) {
+	a.popup = &menu{Kind: "change", Title: a.asker("file change · " + a.pathShown(c.target)), Items: []item{
+		{"apply", "apply", "write the file"},
+		{"edit", "edit", "open it in your editor · a change you save is applied"},
+		{"view full diff", "view", "read every changed line"},
+		{"reject", "cancel", "stop this agent turn"},
+	}}
 }
 
 // refuseChange answers a tool call whose change was not made with the reason, and the turn goes on.
@@ -181,12 +208,12 @@ func (a *App) refuseChange(result toolReplyMsg, why string) tea.Cmd {
 }
 
 // applyChange writes a change over the file it was proposed for and answers the tool call with what was done.
-// a file that no longer holds what the change was made from is left alone. the row keeps the diff, and the
-// conversation what the file held before the turn, for /undo.
+// a file that no longer holds what the change was made from is left alone. the row names the file and keeps the
+// diff, not the text the call carried, and the conversation keeps what the file held before the turn, for /undo.
 func (a *App) applyChange(result toolReplyMsg) tea.Cmd {
 	c := result.change
-	now, err := os.ReadFile(c.target)
-	if c.existed != (err == nil) || c.existed && string(now) != string(c.before) {
+	now, err := fileText(c.target)
+	if c.existed && (err != nil || string(now) != string(c.before)) || !c.existed && !errors.Is(err, fs.ErrNotExist) {
 		return a.refuseChange(result, c.Path+" changed while the change waited: read it again before you change it")
 	}
 	if err = fsutil.Replace(c.target, []byte(c.Content), c.mode); err != nil {
@@ -196,7 +223,6 @@ func (a *App) applyChange(result toolReplyMsg) tea.Cmd {
 
 	a.keepChange(kept{path: c.target, before: c.before, existed: c.existed, mode: c.mode, after: sha256.Sum256([]byte(c.Content))})
 
-	// the row names the file; the text the call carried is in the file now and in the diff.
 	done := *result.evidence
 	if named, err := json.Marshal(map[string]string{"path": c.Path}); err == nil {
 		done.Command = done.Tool + " " + a.Variables.Redact(string(named))
@@ -208,7 +234,7 @@ func (a *App) applyChange(result toolReplyMsg) tea.Cmd {
 		}
 	}
 	done.Title += fmt.Sprintf(" · +%d −%d", c.added, c.removed)
-	done.Diff = c.unified
+	done.Diff = a.Variables.Redact(c.unified)
 	if len(done.Diff) > diffKept {
 		done.Diff = done.Diff[:strings.LastIndexByte(done.Diff[:diffKept], '\n')+1] + "… the rest of the diff is not kept"
 	}
@@ -243,14 +269,16 @@ func (a *App) changeAction(action string) tea.Cmd {
 }
 
 // changeEdited takes back the text of an offered change from the user's editor. a text they changed is theirs to
-// apply, so it is written at once; one they left as it was brings the question back.
+// apply, so it is written at once; one they left as it was brings the question back. an editor that only ended
+// the last line, as vim does on saving, changed nothing.
 func (a *App) changeEdited(text string) tea.Cmd {
 	c := a.offered()
 	switch {
 	case c == nil:
 		a.notice = "the change is no longer waiting"
 		return nil
-	case text == c.Content:
+	case strings.TrimSuffix(text, "\n") == strings.TrimSuffix(c.Content, "\n"):
+		a.changeDialog(c)
 		a.notice = "nothing changed in the editor · the change still waits for you"
 		return nil
 	case c.existed && text == string(c.before):
@@ -265,7 +293,7 @@ func (a *App) changeEdited(text string) tea.Cmd {
 func (a *App) declineChange() {
 	what := "the change"
 	if c := a.offered(); c != nil {
-		what = "the change to " + a.pathShown(c.target)
+		what = "the change to " + a.Variables.Redact(a.pathShown(c.target))
 	}
 	a.popup = nil
 	a.stopAgent("decline")
@@ -284,7 +312,7 @@ func (a *App) undoChanges() tea.Cmd {
 	}
 	var back, left []string
 	for _, k := range a.changed {
-		now, err := os.ReadFile(k.path)
+		now, err := fileText(k.path)
 		if err == nil && sha256.Sum256(now) == k.after {
 			if k.existed {
 				err = fsutil.Replace(k.path, k.before, k.mode)
@@ -295,10 +323,10 @@ func (a *App) undoChanges() tea.Cmd {
 			err = errors.New("changed since")
 		}
 		if err != nil {
-			left = append(left, a.pathShown(k.path))
+			left = append(left, a.Variables.Redact(a.pathShown(k.path)))
 			continue
 		}
-		back = append(back, a.pathShown(k.path))
+		back = append(back, a.Variables.Redact(a.pathShown(k.path)))
 	}
 	a.changed = nil
 	if len(back) == 0 {

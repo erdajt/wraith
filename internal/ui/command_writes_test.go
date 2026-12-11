@@ -13,7 +13,8 @@ import (
 
 // TestAFileAnAssistantsCommandWritesGetsARowWithItsDiff shows a redirection as the change to a file it is: a row
 // each for the file it changed and the one it made, a line for the assistant, and /undo that takes both back.
-// the files are named from the directory commands run in, which is not the one wraith was started in.
+// the files are named from the directory commands run in, which is not the one wraith was started in. a pipe
+// left where a file was named is not opened: reading it would never end.
 func TestAFileAnAssistantsCommandWritesGetsARowWithItsDiff(t *testing.T) {
 	a := fixture(t)
 	a.width, a.height, a.focus = 120, 40, "chat"
@@ -57,5 +58,16 @@ func TestAFileAnAssistantsCommandWritesGetsARowWithItsDiff(t *testing.T) {
 	now, _ := os.ReadFile(notes)
 	if _, err := os.Stat(made); string(now) != "one\n" || !os.IsNotExist(err) {
 		t.Fatalf("after the undo notes.txt holds %q and made.txt: %v · %s", now, err, a.notice)
+	}
+
+	before := len(a.Session.Messages)
+	a.approve(proposal{Command: "printf x > pipe.txt; rm pipe.txt; mkfifo pipe.txt", Reason: "a pipe", Continue: true})
+	a.runApproved()
+	finishJobs(t, a)
+	drain(t, a)
+	for _, message := range a.Session.Messages[before:] {
+		if e := message.Evidence; e != nil && e.Kind == "wrote" {
+			t.Fatalf("a pipe left in a file's place was read as one: %+v", e)
+		}
 	}
 }

@@ -78,6 +78,8 @@ func (a *App) submit() tea.Cmd {
 	switch {
 	case a.proposal != nil && a.proposal.revising:
 		probe.Messages = append(probe.Messages, a.revision(*a.proposal))
+	case a.offered() != nil && !a.offered().settled:
+		probe.Messages = append(probe.Messages, session.Message{Role: "notice", Content: "the change the last tool call asked for was not made: the user sent a new prompt before deciding on it.", Shown: "the change was not made: you sent a prompt first"})
 	case a.pendingTool != nil && a.call != nil:
 		probe.Messages = append(probe.Messages, session.Message{Role: "notice", Content: "the last tool call was made, but its reply was not kept: the user sent a new prompt first.", Shown: "the last tool call's reply was not kept: you sent a prompt first"})
 	case a.proposal != nil && a.proposal.Continue || a.pendingTool != nil:
@@ -288,6 +290,7 @@ func (a *App) startChatSubmission(submission *chatSubmission) tea.Cmd {
 // receive applies current stream events, persists completed responses and schedules follow-up actions.
 // what the user changed meanwhile applies once the reply is stored, before anything the reply leads to.
 // nothing is sent on top of a reply that failed: queued prompts return to the draft.
+// a provider that says when thinking starts is timed from there, any other from its first thinking text.
 func (a *App) receive(m streamMsg) tea.Cmd {
 	if m.Serial != a.streamSerial {
 		return nil
@@ -327,7 +330,6 @@ func (a *App) receive(m streamMsg) tea.Cmd {
 		case !strings.HasPrefix(a.phase, "retrying"):
 			a.phase = m.Chunk.Stage
 		}
-		// a provider that says when thinking starts is timed from there, any other from its first thinking text.
 		if m.Chunk.Thinks || m.Chunk.Message.Thinking != "" && a.thinkingSince.IsZero() {
 			a.partial.Thought, a.thinkingSince = max(a.partial.Thought, 1), time.Now()
 		} else if m.Chunk.Message.Content != "" && !a.thinkingSince.IsZero() {
@@ -405,14 +407,14 @@ func (a *App) receive(m streamMsg) tea.Cmd {
 	return tea.Batch(changed, acted)
 }
 
-// cutResumes is how many replies in a row are taken up again after being cut, before the turn ends: a model
-// that fills every context it is given is not called for ever.
 const cutResumes = 3
 
 // resumeCut takes up a reply the provider ended for length; what such a reply asks for is not acted on, as a
 // request in it may be half written. a reply limit the user set ends the reply there. with none the reply ran
 // out of room, so the model is told where it stopped and called again: that call finds the context full and
 // compacts it first, unasked or after the user's answer, and the reply goes on from the memory and the turns kept.
+// after cutResumes replies cut in a row the turn ends: a model that fills every context it is given is not
+// called for ever.
 func (a *App) resumeCut() tea.Cmd {
 	a.proposal, a.pendingTool = nil, nil
 	if a.Config.ReplyLimit > 0 {

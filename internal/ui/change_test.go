@@ -2,6 +2,8 @@ package ui
 
 import (
 	"context"
+	"crypto/sha256"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -80,6 +82,9 @@ func TestAChangeToAFileAsksWithItsDiffInManualModeAndIsUndone(t *testing.T) {
 	if held != "one\ntwo\n" || string(now) != "one\nthree\n" || info.Mode().Perm() != 0640 {
 		t.Fatalf("held %q before the answer and %q after it, mode %v", held, now, info.Mode().Perm())
 	}
+	if a.agentReads != 0 {
+		t.Fatalf("a change the user applied counts toward the calls a turn makes unasked: %d", a.agentReads)
+	}
 	found := answers(a)
 	if len(found) != 1 || found[0].Evidence.Diff != "@@ -1,2 +1,2 @@\n one\n-two\n+three" || found[0].Activity().Headline != "put notes.txt · +1 −1" {
 		t.Fatalf("the row of the change: %+v", found)
@@ -113,7 +118,8 @@ func TestADeclinedChangeLeavesTheFileAndEndsTheTurn(t *testing.T) {
 }
 
 // TestAChangeTheUserEditsIsAppliedAsTheyLeftIt takes the text back from the editor: one they changed is written
-// at once and the assistant is told it is not what it wrote, one they left alone brings the question back.
+// at once and the assistant is told it is not what it wrote, one they left alone brings the question back, also
+// when the editor ended its last line as vim does.
 func TestAChangeTheUserEditsIsAppliedAsTheyLeftIt(t *testing.T) {
 	a, seen := changing(t, "manual")
 	file := filepath.Join(a.Directory, "new.txt")
@@ -122,12 +128,18 @@ func TestAChangeTheUserEditsIsAppliedAsTheyLeftIt(t *testing.T) {
 		if err := offeredChange(ctx, loop, a); err != nil {
 			return err
 		}
+		back := true
 		loop(func() tea.Cmd {
+			a.changeAction("view")
+			a.menuKey(tea.KeyMsg{Type: tea.KeyEsc})
+			back = a.popup != nil && a.popup.Kind == "change"
 			a.popup = nil
-			return a.changeEdited("draft")
+			cmd := a.changeEdited("draft\n")
+			back = back && a.popup != nil && a.popup.Kind == "change" && a.popup.Index == 0
+			return cmd
 		})
-		if err := offeredChange(ctx, loop, a); err != nil {
-			return err
+		if !back {
+			return errors.New("the question did not come back at once from the diff and from an editor that changed nothing")
 		}
 		loop(func() tea.Cmd {
 			_, err := os.Stat(file)
@@ -205,5 +217,55 @@ func TestAChangeIsNotWrittenOverAFileThatChangedMeanwhile(t *testing.T) {
 	})
 	if now, _ := os.ReadFile(file); string(now) != "someone else\n" || len(a.changed) != 0 {
 		t.Fatalf("the file holds %q", now)
+	}
+}
+
+// TestAutoModeAsksForTheHiddenFilesOfAHomeItWorksIn does not take a home directory for a boundary: a plain
+// file in it is written, a shell's or ssh's own settings are the user's to decide.
+func TestAutoModeAsksForTheHiddenFilesOfAHomeItWorksIn(t *testing.T) {
+	a, seen := changing(t, "auto")
+	t.Setenv("HOME", a.Directory)
+	var asked string
+	runWorkspace(t, a, put(a, "todo.txt", "plain"), func(ctx context.Context, loop func(func() tea.Cmd)) error {
+		if err := sent(ctx, seen, "wrote todo.txt"); err != nil {
+			return err
+		}
+		if err := settled(ctx, loop, func() bool { return !a.busy && a.call == nil }); err != nil {
+			return err
+		}
+		loop(func() tea.Cmd { return put(a, ".ssh/authorized_keys", "ssh-ed25519 key") })
+		if err := offeredChange(ctx, loop, a); err != nil {
+			return err
+		}
+		loop(func() tea.Cmd {
+			asked = ansi.Strip(a.View())
+			return a.changeAction("cancel")
+		})
+		return nil
+	})
+	if _, err := os.Stat(filepath.Join(a.Directory, ".ssh")); err == nil || !strings.Contains(asked, "auto mode asks you: the file is one of the hidden files of your home directory") {
+		t.Fatalf("a hidden file of the home was not the user's to decide:\n%s", asked)
+	}
+}
+
+// TestUndoGoesBackToWhatTheUserLeftBetweenTwoChanges keeps a change the user made to a file between two changes
+// of one turn: the undo of the turn restores their text, not what the file held before the first change.
+func TestUndoGoesBackToWhatTheUserLeftBetweenTwoChanges(t *testing.T) {
+	a := fixture(t)
+	a.Config.Terminal.Directory = t.TempDir()
+	file := filepath.Join(a.runDirectory(), "notes.txt")
+	a.generation = session.ID()
+	write := func(before, after string) {
+		t.Helper()
+		if err := os.WriteFile(file, []byte(after), 0600); err != nil {
+			t.Fatal(err)
+		}
+		a.keepChange(kept{path: file, before: []byte(before), existed: true, mode: 0600, after: sha256.Sum256([]byte(after))})
+	}
+	write("first", "second")
+	write("the user's own", "third")
+	a.undoChanges()
+	if now, _ := os.ReadFile(file); string(now) != "the user's own" {
+		t.Fatalf("the undo wrote %q over what the user left: %s", now, a.notice)
 	}
 }

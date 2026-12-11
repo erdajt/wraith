@@ -229,10 +229,18 @@ func cutReply(text string, limit int) string {
 	return text[:end] + replyCut
 }
 
+// unrecorded says in the status line that a file was changed although the reply that says so could not be kept.
+func (a *App) unrecorded(result toolReplyMsg) {
+	if c := result.change; c != nil && c.settled {
+		a.notice += " · " + a.pathShown(c.target) + " was changed and has no row · /undo takes it back"
+	}
+}
+
 // finishCall stores the reply of a call that is still the conversation's, then calls the model. the call is not
 // made again: a reply with no room waits for compaction and is shortened if it still does not fit. a change to a
 // file the call proposes is decided and made first, and only once. the reply is
 // redacted whole before it is cut, so no cut leaves part of a value; a job the call ended gets its notice above it.
+// a change the user was asked about does not count toward the calls a turn may make unasked.
 func (a *App) finishCall(result toolReplyMsg) tea.Cmd {
 	a.reconcileCall()
 	call := a.call
@@ -260,6 +268,7 @@ func (a *App) finishCall(result toolReplyMsg) tea.Cmd {
 	if !a.storeRuns() {
 		a.cancelCall()
 		a.pendingTool, a.agentStopped = nil, true
+		a.unrecorded(result)
 		return nil
 	}
 	candidate := a.Session.Clone()
@@ -280,16 +289,20 @@ func (a *App) finishCall(result toolReplyMsg) tea.Cmd {
 	if err != nil {
 		a.notice = err.Error()
 		a.pendingTool, a.agentStopped = nil, true
+		a.unrecorded(result)
 		return nil
 	}
 
 	if err := a.Store.Save(candidate); err != nil {
 		a.notice = "tool reply not saved: " + err.Error()
 		a.pendingTool, a.agentStopped = nil, true
+		a.unrecorded(result)
 		return nil
 	}
 	a.pendingTool = nil
-	a.agentReads++
+	if result.change == nil || !result.change.asks {
+		a.agentReads++
+	}
 	a.Session = candidate
 	return a.continueEvidence()
 }
