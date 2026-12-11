@@ -55,6 +55,7 @@ func TestTheStatusLineSaysWhatTheWorkspaceIsDoing(t *testing.T) {
 	a := statuslineApp(t, `{ separators = "plain" }`)
 	a.Config.Execution.Mode = "manual"
 	a.Directory = t.TempDir()
+	a.Config.Terminal.Directory = a.Directory
 	told(t, a)
 	if line := footer(a); !strings.Contains(line, " INSERT  \ue0a0 [No Name]") {
 		t.Fatalf("a directory with no repository is not named as one: %q", line)

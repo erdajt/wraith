@@ -13,7 +13,7 @@ const branchAge = time.Second
 // second old, so a checkout in a shell shows without the status asking git on every step.
 func (a *App) branchName() string {
 	if now := time.Now(); a.branchRead.IsZero() || now.Sub(a.branchRead) >= branchAge {
-		a.branch, a.branchRead = gitBranch(a.Directory), now
+		a.branch, a.branchRead = gitBranch(a.runDirectory()), now
 	}
 	return a.branch
 }
