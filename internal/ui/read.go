@@ -6,6 +6,7 @@ import (
 
 type fileRead struct {
 	Path    string `json:"path"`
+	asks    bool
 	settled bool
 }
 
@@ -36,6 +37,7 @@ func (a *App) offerRead(result toolReplyMsg) tea.Cmd {
 		r.settled = true
 		return a.finishCall(result)
 	}
+	r.asks = true
 	a.call.result = &result
 	return a.propose("file read", a.Variables.Redact(result.evidence.Message().Activity().Headline), func() tea.Cmd {
 		a.readDialog(r)

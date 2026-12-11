@@ -78,6 +78,17 @@ func (a *App) openHeld(asked bool) tea.Cmd {
 	return open()
 }
 
+// openRow opens the request that waits as a row because the user asked for it there, and says why when it
+// cannot open yet.
+func (a *App) openRow() tea.Cmd {
+	label := a.waiting()
+	cmd := a.openHeld(true)
+	if a.held != nil {
+		a.notice = "the " + label + " opens after the current dialog or operation"
+	}
+	return cmd
+}
+
 // lend draws the longest waiting background dialog over the screen; its keys act on the conversation that asked.
 func (a *App) lend(asked bool) tea.Cmd {
 	if a.lent != nil || a.shown.popup != nil || a.pluginDialog != nil || a.editing || !asked && a.inputLive() {

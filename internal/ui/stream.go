@@ -78,7 +78,7 @@ func (a *App) submit() tea.Cmd {
 	switch {
 	case a.proposal != nil && a.proposal.revising:
 		probe.Messages = append(probe.Messages, a.revision(*a.proposal))
-	case a.wanted() != nil && !a.wanted().settled:
+	case a.wanted() != nil && a.wanted().asks && !a.wanted().settled:
 		probe.Messages = append(probe.Messages, session.Message{Role: "notice", Content: "the file the last tool call asked to read was not given to you: the user sent a new prompt before deciding on it.", Shown: "the file was not shared: you sent a prompt first"})
 	case a.offered() != nil && !a.offered().settled:
 		probe.Messages = append(probe.Messages, session.Message{Role: "notice", Content: "the change the last tool call asked for was not made: the user sent a new prompt before deciding on it.", Shown: "the change was not made: you sent a prompt first"})

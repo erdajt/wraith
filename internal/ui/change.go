@@ -269,7 +269,9 @@ func (a *App) changeAction(action string) tea.Cmd {
 		a.popup = nil
 		a.stopAgent("decline")
 		a.unanswered("the user did not make the change to "+what+" and asks for a different one in their next message; the file was not changed.", "the change to "+what+" was not made: you ask for a different one", "say what to change · the file was not changed")
-		a.focus, a.Prompt.Mode = "prompt", "insert"
+		if a.onScreen() {
+			a.focus, a.Prompt.Mode = "prompt", "insert"
+		}
 	case "cancel":
 		a.declineChange()
 	}

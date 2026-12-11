@@ -31,7 +31,6 @@ type toolCall struct {
 	request             contextual.ToolRequest
 	runtime             *plugin.Runtime
 	session, generation string
-	mode                string
 	variables           variables.Snapshot
 	cancel              context.CancelFunc
 	result              *toolReplyMsg
@@ -136,7 +135,7 @@ func (a *App) callInline(request contextual.ToolRequest, budget int) tea.Cmd {
 	ctx, cancel := context.WithTimeout(context.Background(), inlineTimeout)
 	call := &toolCall{
 		owner: a.conversation, pending: a.pendingTool, request: request, runtime: a.plugins,
-		session: a.Session.ID, generation: a.generation, mode: a.protocol(),
+		session: a.Session.ID, generation: a.generation,
 		variables: a.Variables, cancel: cancel, budget: budget,
 	}
 	a.call = call
@@ -308,7 +307,7 @@ func (a *App) finishCall(result toolReplyMsg) tea.Cmd {
 		return nil
 	}
 	a.pendingTool = nil
-	if result.change == nil || !result.change.asks {
+	if (result.change == nil || !result.change.asks) && (result.read == nil || !result.read.asks) {
 		a.agentReads++
 	}
 	a.Session = candidate
@@ -350,18 +349,34 @@ func (a *App) deferCall() tea.Cmd {
 	})
 }
 
-// reconcileCall cancels a call whose privacy snapshot or conversation changed under it.
+// reconcileCall cancels a call whose privacy snapshot or conversation changed under it. a reply that waited for
+// the user's answer goes with it, question and row: a call that is still wanted is made again and asks again,
+// and one that is not is told to the model. a change of mode leaves a call and its question as they are.
 func (a *App) reconcileCall() {
 	call := a.call
 	if call == nil {
 		return
 	}
-	ownerChanged := call.session != a.Session.ID || call.generation != a.generation || call.runtime != a.plugins || call.mode != a.protocol()
+	moved := call.session != a.Session.ID || call.generation != a.generation
+	ownerChanged := moved || call.runtime != a.plugins
 	if ownerChanged && a.pendingTool == call.pending {
 		a.pendingTool = nil
 	}
-	if ownerChanged || call.pending != a.pendingTool || a.pendingTool == nil || !reflect.DeepEqual(call.request, *a.pendingTool) || a.agentStopped || !call.variables.Equal(a.Variables) {
-		a.cancelCall()
+	if !ownerChanged && call.pending == a.pendingTool && a.pendingTool != nil && reflect.DeepEqual(call.request, *a.pendingTool) && !a.agentStopped && call.variables.Equal(a.Variables) {
+		return
+	}
+	waited := call.result != nil && (call.result.read != nil || call.result.change != nil)
+	a.cancelCall()
+	if !waited {
+		return
+	}
+	a.dropHeld()
+	if a.popup != nil && slices.Contains([]string{"read", "read-preview", "change", "change-preview"}, a.popup.Kind) {
+		a.popup = nil
+	}
+	if !moved && a.pendingTool == nil && !a.agentStopped {
+		a.agentStopped = true
+		a.unanswered("the call to "+call.request.Name+" was dropped before the user decided on it: the tools were loaded again. nothing was shared or changed.", "the call to "+call.request.Name+" was dropped: the tools were loaded again", "the tools were loaded again · the request that waited was dropped")
 	}
 }
 

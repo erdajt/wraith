@@ -32,9 +32,9 @@ func (a *App) runExtension(p proposal) tea.Cmd {
 		return nil
 	}
 	call := p.Extension
-	if p.launch.Session != a.Session.ID || p.launch.Generation != a.generation || a.protocol() != "agent" {
+	if p.launch.Session != a.Session.ID || p.launch.Generation != a.generation {
 		a.proposal, a.popup = nil, nil
-		a.notice = "tool approval belongs to an earlier conversation or execution mode"
+		a.notice = "tool approval belongs to an earlier conversation or turn"
 		return nil
 	}
 	if a.plugins == nil {

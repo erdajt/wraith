@@ -74,7 +74,7 @@ func (a *App) chatKey(k tea.KeyMsg) tea.Cmd {
 			a.ensureChatCursor()
 			lines := a.transcript(a.chatWidth())
 			if len(lines) > 0 && lines[a.chatCursor].Section == "waiting" {
-				return a.openHeld(true)
+				return a.openRow()
 			}
 			if len(lines) > 0 && lines[a.chatCursor].Block >= 0 {
 				return a.editCursorBlock(lines[a.chatCursor])

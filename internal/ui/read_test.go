@@ -183,3 +183,46 @@ func TestBlocksModeKeepsWhatAToolAsksForInTheConversationUntilTheUserOpensIt(t *
 		t.Fatalf("the rows that waited: %q, the file holds %q", rows, now)
 	}
 }
+
+// TestARowThatWaitsOutlivesAChangeOfModeAndNotAReloadOfTheTools keeps the question of a read through a change
+// of mode, and drops question and row, telling the assistant, when the tools that made the call are gone.
+func TestARowThatWaitsOutlivesAChangeOfModeAndNotAReloadOfTheTools(t *testing.T) {
+	a, seen := readable(t, "blocks")
+	waited := func() bool { return a.quiet() }
+	runWorkspace(t, a, peek(a, true), func(ctx context.Context, loop func(func() tea.Cmd)) error {
+		if err := settled(ctx, loop, waited); err != nil {
+			return err
+		}
+		loop(func() tea.Cmd {
+			a.Config.Execution.Mode = "manual"
+			return nil
+		})
+		loop(func() tea.Cmd { return a.openRow() })
+		if err := questioned(ctx, loop, a, "read"); err != nil {
+			return errors.New("the question did not outlive the change of mode")
+		}
+		loop(func() tea.Cmd { return a.readAction("allow") })
+		if err := sent(ctx, seen, "holds: the plan"); err != nil {
+			return err
+		}
+		if err := settled(ctx, loop, func() bool { return !a.busy && a.call == nil }); err != nil {
+			return err
+		}
+		loop(func() tea.Cmd {
+			a.Config.Execution.Mode = "blocks"
+			return peek(a, true)
+		})
+		if err := settled(ctx, loop, waited); err != nil {
+			return err
+		}
+		loop(func() tea.Cmd {
+			a.call.runtime = nil
+			return nil
+		})
+		return settled(ctx, loop, func() bool { return a.call == nil })
+	})
+	last := a.Session.Messages[len(a.Session.Messages)-1]
+	if a.held != nil || a.quiet() || a.popup != nil || !a.agentStopped || !strings.Contains(last.Content, "the call to peek was dropped before the user decided on it") {
+		t.Fatalf("held %t, row %q, the conversation ends with %q", a.held != nil, a.waits, last.Content)
+	}
+}

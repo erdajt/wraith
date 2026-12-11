@@ -114,18 +114,20 @@ end)`)
 }
 
 // TestToolThatAsksNoApprovalStartsAtOnce runs a tool registered with approval "none" without a dialog,
-// while the same tool registered without it still asks.
+// while the same tool registered without it still asks. blocks mode runs such a tool as manual mode does.
 func TestToolThatAsksNoApprovalStartsAtOnce(t *testing.T) {
-	for policy, asks := range map[string]bool{`approval="none",`: false, ``: true} {
-		a := pluginFixture(t, strings.Replace(echoExtension, `description=`, policy+`description=`, 1))
-		a.Config.Execution.Mode = "manual"
-		a.Prompt.Set("draft stays available")
-		a.proposeExtension("inspect", []byte(`{"message":"original"}`))
-		if started := len(a.jobs.Snapshot()) == 1; started == asks || (a.proposal != nil) != asks || (a.popup != nil) != asks || a.unasked("inspect") == asks {
-			t.Fatalf("approval %q: started=%t proposal=%t popup=%t", policy, started, a.proposal != nil, a.popup != nil)
-		}
-		if a.Prompt.String() != "draft stays available" {
-			t.Fatal("starting a tool took the draft")
+	for _, mode := range []string{"manual", "blocks"} {
+		for policy, asks := range map[string]bool{`approval="none",`: false, ``: true} {
+			a := pluginFixture(t, strings.Replace(echoExtension, `description=`, policy+`description=`, 1))
+			a.Config.Execution.Mode = mode
+			a.Prompt.Set("draft stays available")
+			a.proposeExtension("inspect", []byte(`{"message":"original"}`))
+			if started := len(a.jobs.Snapshot()) == 1; started == asks || (a.proposal != nil) != asks || (a.popup != nil) != asks || a.unasked("inspect") == asks {
+				t.Fatalf("%s mode, approval %q: started=%t proposal=%t popup=%t", mode, policy, started, a.proposal != nil, a.popup != nil)
+			}
+			if a.Prompt.String() != "draft stays available" {
+				t.Fatal("starting a tool took the draft")
+			}
 		}
 	}
 }

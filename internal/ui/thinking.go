@@ -78,7 +78,7 @@ func (a *App) mouse(m tea.MouseMsg) tea.Cmd {
 				a.toggleThinking(a.selected)
 			}
 			if lines[index].Section == "waiting" {
-				return a.openHeld(true)
+				return a.openRow()
 			}
 		}
 		break

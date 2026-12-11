@@ -30,8 +30,8 @@ func (a *App) proposeExtension(name string, arguments json.RawMessage) tea.Cmd {
 // proposeTool proposes a tool call. cleared says auto mode's check let it run unasked; concern is what that
 // check told the user when it did not.
 func (a *App) proposeTool(name string, arguments json.RawMessage, cleared bool, concern string) tea.Cmd {
-	if a.plugins == nil || a.busy || a.demo || a.protocol() != "agent" {
-		a.notice = "extension tools require an idle agent conversation"
+	if a.plugins == nil || a.busy || a.demo {
+		a.notice = "extension tools require an idle conversation"
 		return nil
 	}
 	if a.outOfSteps() {
