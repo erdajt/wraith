@@ -196,6 +196,7 @@ func (a *App) changeDialog(c *fileChange) {
 		{"apply", "apply", "write the file"},
 		{"edit", "edit", "open it in your editor · a change you save is applied"},
 		{"view full diff", "view", "read every changed line"},
+		{"ask for a different change", "modify", "write nothing and say what you want instead"},
 		{"reject", "cancel", "stop this agent turn"},
 	}}
 }
@@ -263,6 +264,12 @@ func (a *App) changeAction(action string) tea.Cmd {
 	case "view":
 		a.showText("change-preview", "full diff · "+a.pathShown(c.target), c.unified)
 		a.popup.Hints = "esc returns to the change"
+	case "modify":
+		what := a.Variables.Redact(a.pathShown(c.target))
+		a.popup = nil
+		a.stopAgent("decline")
+		a.unanswered("the user did not make the change to "+what+" and asks for a different one in their next message; the file was not changed.", "the change to "+what+" was not made: you ask for a different one", "say what to change · the file was not changed")
+		a.focus, a.Prompt.Mode = "prompt", "insert"
 	case "cancel":
 		a.declineChange()
 	}

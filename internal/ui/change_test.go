@@ -117,6 +117,23 @@ func TestADeclinedChangeLeavesTheFileAndEndsTheTurn(t *testing.T) {
 	}
 }
 
+// TestAskingForADifferentChangeWritesNothingAndTakesTheUserToThePrompt ends the turn with the assistant told
+// that another change is coming, and leaves the user in the prompt to say which.
+func TestAskingForADifferentChangeWritesNothingAndTakesTheUserToThePrompt(t *testing.T) {
+	a, _ := changing(t, "manual")
+	runWorkspace(t, a, put(a, "new.txt", "text"), func(ctx context.Context, loop func(func() tea.Cmd)) error {
+		if err := offeredChange(ctx, loop, a); err != nil {
+			return err
+		}
+		loop(func() tea.Cmd { return a.changeAction("modify") })
+		return nil
+	})
+	last := a.Session.Messages[len(a.Session.Messages)-1]
+	if _, err := os.Stat(filepath.Join(a.Directory, "new.txt")); err == nil || !a.agentStopped || a.call != nil || a.popup != nil || a.focus != "prompt" || a.Prompt.Mode != "insert" || !strings.Contains(last.Content, "asks for a different one in their next message; the file was not changed.") {
+		t.Fatalf("stopped %t, focus %s %s, %q", a.agentStopped, a.focus, a.Prompt.Mode, last.Content)
+	}
+}
+
 // TestAChangeTheUserEditsIsAppliedAsTheyLeftIt takes the text back from the editor: one they changed is written
 // at once and the assistant is told it is not what it wrote, one they left alone brings the question back, also
 // when the editor ended its last line as vim does.
