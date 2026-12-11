@@ -201,6 +201,10 @@ wraith.tools.register("mark_checked", {
 
 schemas use the [supported, bounded subset of JSON Schema draft 2020-12](tool-schemas.md). the root must describe an object. remote references, recursive references and unsupported keywords are rejected at registration. a schema is limited to 32 KiB and the arguments of a call to 256 KiB. use `wraith.json.array({})`, `wraith.json.object({})` and `wraith.json.null` when empty container types or null values matter. integer values must fit the exact JSON-to-Lua number range, from `-9007199254740991` through `9007199254740991`.
 
+### a file the reply holds
+
+a tool answered in place whose reply gives the assistant a file of the user's names the file: it finishes with `{ text = text, summary = row, read = { path = path } }`, behind `wraith.capabilities.tool_reads`. where [reads ask](../execution.md#what-the-assistant-is-given-unasked) the workspace keeps the reply until the user allows it, shows them the text on request, and ends the turn with nothing shared when they decline. where reads do not ask, the reply goes on as any other. a reply that names no file is never held, so name it also when the reply only says the file is missing or lists a directory. the handler is not called again, and its 30 seconds end when it finishes.
+
 ## conversations beside the screen
 
 ```lua

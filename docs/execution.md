@@ -2,7 +2,7 @@
 
 every [mode](#modes) distinguishes concrete execution requests from ordinary markdown examples. none runs a command merely because it appeared in a response.
 
-outside blocks mode, approved commands return their input, status and bounded output to the model, which can continue the task. blocks mode keeps the approval flow but shares output only when requested, unless `execution.auto_share` is enabled. an explicit hide-output choice overrides either mode.
+outside blocks mode, approved commands return their input, status and bounded output to the model, which can continue the task. blocks mode shares a command's output only when you share it, unless [`execution.auto_share`](#what-the-assistant-is-given-unasked) is on. an explicit hide-output choice overrides either mode.
 
 
 ## modes
@@ -15,6 +15,15 @@ outside blocks mode, approved commands return their input, status and bounded ou
 - **dangerous**: as manual, with no dialog. the assistant's commands and tool calls, and those of its agents, run as asked. `/mode dangerous` turns it on. it lasts until wraith quits or you choose another mode, and it is never read from or written to configuration, so a workspace never starts in it.
 
 `/mode blocks`, `/mode manual` and `/mode auto` save the mode. a configuration written before `manual` had that name says `agent`, and loads as `manual`.
+
+### what the assistant is given unasked
+
+`execution.auto_share` decides whether the assistant is given, without a step of yours, what you did not approve a step to give it: a file it asks a tool to read, and the output of a command run in blocks mode.
+
+- `mode`, the default, follows the execution mode: auto mode shares, manual and blocks mode ask.
+- `on` and `off` are your own word and hold in every mode, also after `/mode` changes it. with `off`, auto mode asks before a read too.
+
+a command you approve outside blocks mode returns its output in every case, unless you pick hide output on its approval. what stands in your shells is yours: no mode sends it. it reaches the assistant when you share it with `ctrl+g`, or with each request once you set `execution.auto_share` to `on` yourself. dangerous mode asks about nothing.
 
 dangerous mode removes your dialog and nothing else. a `before_command` policy still sees each command and can refuse it or change it, and a changed command returns to an approval. the step limit still ends a long turn. commands you run yourself are unaffected.
 
@@ -53,9 +62,13 @@ approval freezes the session, turn, directory, shell, timeout, private bindings 
 
 ## changes to files
 
-the assistant changes files with the tools of the `quill` package: `read`, `edit` and `write`. reading never asks. a change is never written by the tool itself: the tool hands wraith the file as it would be, and the mode decides what happens to it.
+the assistant reads and changes files with the tools of the `quill` package: `read`, `edit` and `write`.
 
-- **manual** shows the change as a diff and waits. `apply` writes it. `edit` opens the new text in your editor: if you save a change, your text is what gets written, at once, and the assistant is told the file is not exactly what it wrote; if you leave it as it was, or your editor only ended the last line, you are back at the question. `view full diff` shows every line and `esc` there returns to the question, and `reject` or `esc` writes nothing and ends the turn.
+a read is a step like any other. where [nothing is shared unasked](#what-the-assistant-is-given-unasked), which is manual and blocks mode unless you say otherwise, the question names the file and offers `allow`, `allow reads for the rest of this turn`, `view what it would read` and `reject`. the assistant is given nothing of the file before you allow it, and `reject` or `esc` ends the turn. auto mode reads without asking. each read leaves its row either way.
+
+a change is never written by the tool itself: the tool hands wraith the file as it would be, and the mode decides what happens to it.
+
+- **manual** shows the change as a diff and waits. `apply` writes it. `edit` opens the new text in your editor: if you save a change, your text is what gets written, at once, and the assistant is told the file is not exactly what it wrote; if you leave it as it was, or your editor only ended the last line, you are back at the question. `view full diff` shows every line and `esc` there returns to the question. `reject` or `esc` writes nothing and ends the turn.
 - **auto** writes a change to a file inside the working directory without asking. it asks, and says why, for a file outside it, for anything under a `.git` directory and for wraith's own configuration. a working directory that is `/` or your home bounds nothing, so there it also asks for everything when the directory is `/`, and for the hidden files and directories of your home, such as `.bashrc` and `.ssh`, when it is your home.
 - **dangerous** writes every change without asking.
 - **blocks** asks as manual mode does, but the change waits as a row of the conversation until you open it.
@@ -139,7 +152,7 @@ extensions build their own on `wraith.conversations.run`, described in [extensio
 
 ## output access
 
-tracked runs outside blocks mode share by default. blocks-mode runs share only through `ctrl+g` in the output viewer or `execution.auto_share: true`. explicitly hidden output remains private until you choose to share it. the manual binding appears only when sharing is needed. sharing a record twice does not duplicate evidence; cancelled runs can be shared without automatically continuing.
+tracked runs outside blocks mode share by default. blocks-mode runs share only through `ctrl+g` in the output viewer or `execution.auto_share: on`. explicitly hidden output remains private until you choose to share it. the manual binding appears only when sharing is needed. sharing a record twice does not duplicate evidence; cancelled runs can be shared without automatically continuing.
 
 a result is plain text: the command, one line with its status, exit code and running time, then the output. short output is given whole. longer output is given as its first lines and its last, in whole lines that fit the context budget, with the lines left out named by number:
 
@@ -173,7 +186,7 @@ read pages contain at most 200 lines and 16 kib before the smaller configured co
 
 `execution.max_steps` limits model commands and tool calls per user turn in auto and dangerous mode, 150 by default; manual mode has no such limit, because you approve every request there. `execution.max_reads` limits calls per model turn to tools that are answered in place, which the task tools and the file tools are; a change to a file that you were asked about does not count. a request never ends without a word: one that cannot be shown, names a tool that is not available, or fails a tool's schema leaves a row that says why, and a compaction that fails returns you to the approval it interrupted. reaching the step limit ends the turn with a row that says so, and the assistant is told its request did not run; your next prompt or `/retry` continues with a new allowance. a call past the read limit is not made and ends the turn; the next prompt or job notification starts a fresh read budget. all command output is untrusted evidence, not new instructions.
 
-in a shell's normal mode, `ctrl+g` shares the selection, or all of the text when nothing is selected. `execution.auto_share` includes changed snapshots before the next request. snapshots cannot reliably identify command boundaries, exit status or discarded scrollback; use tracked jobs when those matter.
+in a shell's normal mode, `ctrl+g` shares the selection, or all of the text when nothing is selected. `execution.auto_share: on` includes changed snapshots before the next request; the `mode` default never does. snapshots cannot reliably identify command boundaries, exit status or discarded scrollback; use tracked jobs when those matter.
 
 ### the task list
 

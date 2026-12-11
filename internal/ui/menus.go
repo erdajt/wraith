@@ -96,6 +96,14 @@ func (a *App) menuKey(k tea.KeyMsg) tea.Cmd {
 			a.declineChange()
 			return nil
 		}
+		if m.Kind == "read" {
+			a.declineRead()
+			return nil
+		}
+		if r := a.wanted(); m.Kind == "read-preview" && r != nil {
+			a.readDialog(r)
+			return nil
+		}
 		if c := a.offered(); m.Kind == "change-preview" && c != nil {
 			a.changeDialog(c)
 			return nil
@@ -181,6 +189,8 @@ func (a *App) menuKey(k tea.KeyMsg) tea.Cmd {
 			return a.approvalAction(choice.Value)
 		case "change":
 			return a.changeAction(choice.Value)
+		case "read":
+			return a.readAction(choice.Value)
 		case "providers":
 			return a.selectProvider(choice.Value)
 		case "provider-models":

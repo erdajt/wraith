@@ -64,6 +64,8 @@ type conversation struct {
 	waits  string
 	wary   bool
 
+	readsAllowed string
+
 	Variables         variables.Snapshot
 	variableInventory string
 
