@@ -15,7 +15,7 @@ import (
 	lua "github.com/yuin/gopher-lua"
 )
 
-// callbackBudget is how long one callback may run before it is stopped. it is a variable so that a test binary
+// callbackBudget is how long one callback may run before it is stopped. it is a variable so that a binary
 // built with the race detector, where the same work takes several times as long, can measure the same work.
 var callbackBudget = 250 * time.Millisecond
 
