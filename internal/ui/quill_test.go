@@ -120,7 +120,7 @@ func TestShippedFileToolsWriteAWholeFileTheAssistantHasSeen(t *testing.T) {
 		if err := os.WriteFile(path, []byte("changed by someone else, and longer\n"), 0644); err != nil {
 			t.Fatal(err)
 		}
-		if text, _ = call("write", `{"path":"old.md","content":"replaced\n"}`); !strings.Contains(text, "old.md changed after you read it.") {
+		if text, _ = call("write", `{"path":"old.md","content":"replaced\n"}`); !strings.Contains(text, "old.md is not as you last had it.") {
 			t.Errorf("a file that changed since it was read:\n%s", text)
 		}
 		call("read", `{"path":"old.md"}`)
@@ -169,6 +169,81 @@ func TestShippedFileToolsSayWhenAChangeLeavesAFileThatDoesNotParse(t *testing.T)
 		}
 		if text, _ = call("write", `{"path":"broken.go","content":"package scan\n\nfunc a() {\n"}`); !strings.Contains(text, "gofmt: ") || !strings.Contains(text, "broken.go:") || strings.Contains(text, "check-") {
 			t.Errorf("a go file that does not parse:\n%s", text)
+		}
+	})
+}
+
+// TestShippedFileToolsFindTextOnlyWhereItStands keeps the line ends of a file with windows ones, takes line
+// numbers only as a reading writes them, changes every place the user asked for whatever its indentation, and
+// never searches for nothing.
+func TestShippedFileToolsFindTextOnlyWhereItStands(t *testing.T) {
+	quilled(t, func(a *App, call func(string, string) (string, string)) {
+		keep(t, a, "win.txt", "a\r\nfoo\r\nb\r\n")
+		if text, _ := call("edit", `{"path":"win.txt","old_string":"foo\nb","new_string":"foo\nc\nd"}`); !strings.Contains(text, "replaced 1 place in win.txt. the file now reads") || strings.Contains(text, "not in the file exactly") {
+			t.Errorf("a file with windows line ends:\n%s", text)
+		}
+		if now, _ := os.ReadFile(filepath.Join(a.Directory, "win.txt")); string(now) != "a\r\nfoo\r\nc\r\nd\r\n" {
+			t.Errorf("the line ends of the file were not kept: %q", now)
+		}
+
+		keep(t, a, "ports.yml", "ports:\n  - 9090:81\ntimeout = 80\n")
+		for _, old := range []string{"8080:80", "80:"} {
+			if text, _ := call("edit", `{"path":"ports.yml","old_string":"`+old+`","new_string":"port 1"}`); !strings.Contains(text, "nothing was changed: old_string is not in ports.yml") {
+				t.Errorf("%q is nowhere in the file:\n%s", old, text)
+			}
+		}
+		if text, _ := call("edit", `{"path":"ports.yml","old_string":"2\t  - 9090:81","new_string":"2\t  - 9090:82"}`); !strings.Contains(text, "the line numbers copied into old_string were dropped") {
+			t.Errorf("line numbers copied from a reading:\n%s", text)
+		}
+
+		keep(t, a, "calls.py", "def a():\n    foo()\n\ndef b():\n    foo()\n")
+		if text, _ := call("edit", `{"path":"calls.py","old_string":"\tfoo()","new_string":"\tbar()","replace_all":true}`); !strings.Contains(text, "replaced 2 places in calls.py.") {
+			t.Errorf("every place, whatever its indentation:\n%s", text)
+		}
+		if now, _ := os.ReadFile(filepath.Join(a.Directory, "calls.py")); string(now) != "def a():\n    bar()\n\ndef b():\n    bar()\n" {
+			t.Errorf("the places were not all changed in the file's own indentation: %q", now)
+		}
+	})
+}
+
+// TestShippedFileToolsGuardWhatTheAssistantHasNotSeen lets an edit unlock nothing, notices a file that is no
+// longer as the conversation's own change left it, takes a spread for the code it is, and keeps wraith's own
+// secrets from a reading, by their path or by a link to it.
+func TestShippedFileToolsGuardWhatTheAssistantHasNotSeen(t *testing.T) {
+	quilled(t, func(a *App, call func(string, string) (string, string)) {
+		keep(t, a, "plan.md", "one\ntwo\n")
+		call("edit", `{"path":"plan.md","old_string":"two","new_string":"three"}`)
+		if text, _ := call("write", `{"path":"plan.md","content":"all new\n"}`); !strings.Contains(text, "you have not read it in this conversation") {
+			t.Errorf("an edit of a file never read let it be replaced whole:\n%s", text)
+		}
+		call("read", `{"path":"plan.md"}`)
+		if text, _ := call("write", `{"path":"plan.md","content":"all new\n"}`); !strings.Contains(text, "replaced plan.md with 1 line.") {
+			t.Errorf("a file that was read:\n%s", text)
+		}
+		if text, _ := call("write", `{"path":"plan.md","content":"newer still\n"}`); !strings.Contains(text, "replaced plan.md") {
+			t.Errorf("a file as the conversation's own change left it:\n%s", text)
+		}
+		keep(t, a, "plan.md", "changed by the user meanwhile\n")
+		if text, _ := call("write", `{"path":"plan.md","content":"again\n"}`); !strings.Contains(text, "plan.md is not as you last had it") {
+			t.Errorf("a file changed behind the conversation:\n%s", text)
+		}
+
+		spread := `{"path":"merge.js","content":"const merged = { ...existingConfig, ...overrides };\nfunction rest(...remaining) {\n  return [...remaining];\n}\n"}`
+		if text, _ := call("write", spread); !strings.Contains(text, "created merge.js with 4 lines.") {
+			t.Errorf("a spread was taken for text left out:\n%s", text)
+		}
+
+		settings := filepath.Join(a.Paths.Config, "config.yaml")
+		if err := os.WriteFile(settings, []byte("key: hidden-key\n"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(a.Paths.Config, filepath.Join(a.Directory, "door")); err != nil {
+			t.Fatal(err)
+		}
+		for _, path := range []string{settings, "door/config.yaml"} {
+			if text, _ := call("read", `{"path":"`+path+`"}`); !strings.Contains(text, "not read: that is where wraith keeps what the user does not show an assistant") || strings.Contains(text, "hidden-key") {
+				t.Errorf("%s was read:\n%s", path, text)
+			}
 		}
 	})
 }

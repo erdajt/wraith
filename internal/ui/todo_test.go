@@ -2,6 +2,7 @@ package ui
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 
@@ -23,7 +24,7 @@ func TestTheShippedTaskListIsWrittenByTheAssistantAndChangedByTheUser(t *testing
 		if err = settled(ctx, loop, func() bool { return offered(a, "todo_write") }); err != nil {
 			return err
 		}
-		text, row, err = asked(ctx, loop, a, "todo_write", `{"items":[{"text":"parse the pattern","state":"done"},{"text":"build the automaton","state":"active"},{"text":"match the input","state":"pending"}]}`)
+		text, row, err = asked(ctx, loop, a, "todo_write", `{"items":[{"text":"parse the pattern","state":"done"},{"text":"build the automaton","state":"in_progress"},{"text":"match the input","state":"pending"}]}`)
 		if err != nil {
 			return err
 		}
@@ -58,7 +59,28 @@ func TestTheShippedTaskListIsWrittenByTheAssistantAndChangedByTheUser(t *testing
 			a.Prompt.Set("go on")
 			return a.submit()
 		})
-		return sent(ctx, seen, "The user changed the list after you last wrote it. Work from it as it stands now.\n1. [done] parse the pattern\n2. [done] build the automaton\n3. [pending] match the input\n4. [pending] write the tests")
+		if err = sent(ctx, seen, "go on\n\n<wraith-notification>\nautomated event from wraith; the user did not write this.\ntask list of this conversation, as it stands now. you replace it with todo_write; the user sees it and can change it.\nthe user changed the list after you last wrote it. work from it as it stands now.\n1. [done] parse the pattern\n2. [done] build the automaton\n3. [pending] match the input\n4. [pending] write the tests\n</wraith-notification>"); err != nil {
+			return err
+		}
+		if err = settled(ctx, loop, func() bool { return !a.busy && a.call == nil }); err != nil {
+			return err
+		}
+		if _, _, err = asked(ctx, loop, a, "todo_write", `{"items":[{"text":"parse the pattern","state":"completed"}]}`); err != nil {
+			return err
+		}
+		for {
+			select {
+			case all := <-seen:
+				if strings.Contains(all, "task list saved: 1 of 1 done. every item is done.") {
+					if strings.Contains(all, "task list of this conversation") {
+						return errors.New("a list with nothing left to do was sent with the request")
+					}
+					return nil
+				}
+			case <-ctx.Done():
+				return ctx.Err()
+			}
+		}
 	})
 
 	if !strings.Contains(text, "task list saved: 1 of 3 done. active: build the automaton") || row != "tasks 1/3 · build the automaton" {
