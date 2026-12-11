@@ -19,6 +19,8 @@ type Span struct {
 	Column, Width, Field, Cell int
 }
 
+// Row is one rendered row. Indent is how many of its leading cells hold no source text: a wrapped row hangs under
+// the text it continues, and Cell is the source cell of what follows the indent.
 type Row struct {
 	Part         int
 	Region       string
@@ -26,6 +28,7 @@ type Row struct {
 	Text         string
 	Block        int
 	Source, Cell int
+	Indent       int
 }
 
 // Render renders markdown into terminal rows with code-block indices and an updated block count.
@@ -175,7 +178,11 @@ func Render(source string, width int, p config.Palette, block int, transforms ..
 				marker = "☑ "
 				text = text[4:]
 			}
-			add(m[1] + paint(p.Second, marker) + inline(text, p, "", 0))
+			hang := ansi.StringWidth(m[1] + marker)
+			rows, cells := Hung(transform(m[1]+paint(p.Second, marker)+inline(text, p, "", 0)), width, hang)
+			for i, line := range rows {
+				out = append(out, Row{Text: line, Block: active, Source: sourceLine, Cell: cells[i], Indent: min(i, 1) * hang})
+			}
 			continue
 		}
 
@@ -201,6 +208,22 @@ func Lines(text string, width int) (rows []string, cells []int) {
 		rows, cells = append(rows, row), append(cells, ansi.StringWidth(plain[:at]))
 		at += len(shown)
 	}
+	return rows, cells
+}
+
+// Hung wraps like Lines and hangs every row after the first under the text that follows the first hang cells: a
+// list item under its words, not its marker. the rows after the first start with that many spaces, and their cells
+// count from the text behind them. a row too narrow to give the indent away is wrapped as Lines wraps it.
+func Hung(text string, width, hang int) (rows []string, cells []int) {
+	if hang <= 0 || hang*3 > width || ansi.StringWidth(text) <= width {
+		return Lines(text, width)
+	}
+	rows, cells = Lines(ansi.TruncateLeft(text, hang, ""), width-hang)
+	head, pad := ansi.Cut(text, 0, hang), strings.Repeat(" ", hang)
+	for i := range rows {
+		rows[i], cells[i] = pad+rows[i], cells[i]+hang
+	}
+	rows[0], cells[0] = head+strings.TrimPrefix(rows[0], pad), 0
 	return rows, cells
 }
 

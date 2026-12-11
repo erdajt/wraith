@@ -28,7 +28,7 @@ func anchorAt(rows []rendered, row, column int) textAnchor {
 		return textAnchor{message: -1}
 	}
 	line := rows[max(0, min(row, len(rows)-1))]
-	anchor := textAnchor{line.Message, line.Source, line.Cell + column, line.Section, -1, line.Part}
+	anchor := textAnchor{line.Message, line.Source, line.Cell + max(0, column-line.Indent), line.Section, -1, line.Part}
 	for _, span := range line.Spans {
 		if column >= span.Column && column < span.Column+span.Width {
 			anchor.field, anchor.cell, anchor.part = span.Field, span.Cell+column-span.Column, 0
@@ -99,7 +99,7 @@ func (anchor textAnchor) locate(rows []rendered) (int, int, bool) {
 	}
 	column := 0
 	if found {
-		column = max(0, min(anchor.cell-rows[best].Cell, ansi.StringWidth(rows[best].Text)-1))
+		column = max(0, min(rows[best].Indent+anchor.cell-rows[best].Cell, ansi.StringWidth(rows[best].Text)-1))
 	}
 	return best, column, found
 }

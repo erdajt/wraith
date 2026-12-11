@@ -181,3 +181,36 @@ func TestAnOpenedRowSaysOnlyWhatItsHeadlineDoesNot(t *testing.T) {
 		t.Fatalf("the opened rows:\n%s", text)
 	}
 }
+
+// TestAWrappedRowHangsUnderItsText keeps the rows a long row or list item wraps onto under the text they
+// continue, and a cursor on one of them finds its place again when the conversation is drawn anew.
+func TestAWrappedRowHangsUnderItsText(t *testing.T) {
+	a := fixture(t)
+	a.focus = "chat"
+	a.Session.Messages = []session.Message{
+		{Role: "user", Content: "look"},
+		{Role: "assistant", Content: "- " + strings.Repeat("word ", 12)},
+		session.Evidence{ID: "3f2a1c9e0b7d4a6f8e1c2d3b", Kind: "result", Command: "grep -rn " + strings.Repeat("word ", 9), Status: "completed", Output: strings.Repeat("line ", 12)}.Message(),
+	}
+	a.toggleThinking(2)
+	var text []string
+	rows := a.transcript(40)
+	for _, row := range rows {
+		text = append(text, strings.TrimRight(ansi.Strip(row.Text), " "))
+	}
+	want := "• word word word word word word word\n  word word word word word\n  ⎿ ran grep -rn word word word word\n    word word word word word · exit 0\n    line line line line line line line\n    line line line line line\n    job 3f2a1c9e"
+	if got := strings.Join(text, "\n"); !strings.Contains(got, want) {
+		t.Fatalf("the wrapped rows:\n%s", got)
+	}
+	for i, row := range rows {
+		if row.Indent == 0 {
+			continue
+		}
+		if at, column, found := anchorAt(rows, i, row.Indent+3).locate(rows); !found || at != i || column != row.Indent+3 {
+			t.Fatalf("a cursor on the hung row %d landed on row %d, column %d", i, at, column)
+		}
+		if at, column, _ := anchorAt(rows, i, 0).locate(rows); at != i || column != row.Indent {
+			t.Fatalf("a cursor in the indent of row %d landed on row %d, column %d", i, at, column)
+		}
+	}
+}

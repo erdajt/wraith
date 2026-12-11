@@ -12,6 +12,8 @@ import (
 	"github.com/mattn/go-runewidth"
 )
 
+// rendered is one row of a conversation. Indent is how many leading cells of a wrapped row hold no source text,
+// and Cell the source cell of what follows them.
 type rendered struct {
 	Part         int
 	Spans        []markdown.Span
@@ -21,6 +23,7 @@ type rendered struct {
 	Message      int
 	Section      string
 	Source, Cell int
+	Indent       int
 }
 
 // transcript renders conversation rows with message, thinking and code-block metadata.
@@ -43,14 +46,18 @@ func (a *App) windowTranscript(view *conversationView, w int, focused bool) []re
 		return rows
 	}
 	var out []rendered
-	section, sourceLine, sourceCell := "summary-header", 0, 0
+	section, sourceLine, sourceCell, hang := "summary-header", 0, 0, 0
 	add := func(text string, index int) {
-		rows, cells := markdown.Lines(text, w)
+		rows, cells := markdown.Hung(text, w, hang)
 		for n, line := range rows {
 			if section == "thinking" {
 				line = ink(p.Muted, line)
 			}
-			out = append(out, rendered{Text: line, Message: index, Block: -1, Section: section, Source: sourceLine, Cell: sourceCell + cells[n]})
+			indent := 0
+			if n > 0 && cells[n] >= hang && strings.HasPrefix(line, strings.Repeat(" ", hang)) {
+				indent = hang
+			}
+			out = append(out, rendered{Text: line, Message: index, Block: -1, Section: section, Source: sourceLine, Cell: sourceCell + cells[n], Indent: indent})
 		}
 	}
 
@@ -91,7 +98,7 @@ func (a *App) windowTranscript(view *conversationView, w int, focused bool) []re
 			if focused && view.selected == i {
 				glyph = bold(p.Accent, "⎿ ")
 			}
-			section, sourceLine, sourceCell = "activity", 0, 0
+			section, sourceLine, sourceCell, hang = "activity", 0, 0, 4
 			start := len(out)
 			var detail []string
 			headline := clean(activity.Headline)
@@ -115,7 +122,7 @@ func (a *App) windowTranscript(view *conversationView, w int, focused bool) []re
 				}
 				add("    "+a.expandStyled(styled), i)
 			}
-			before, last = "row", i
+			before, last, hang = "row", i, 0
 			continue
 		}
 
@@ -225,6 +232,7 @@ func (a *App) windowTranscript(view *conversationView, w int, focused bool) []re
 				out[j].Block = line.Block
 				out[j].Spans = line.Spans
 				out[j].Part = line.Part
+				out[j].Indent = line.Indent
 			}
 		}
 		if continued && meta != "" && len(out) > first {
