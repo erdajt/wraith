@@ -73,7 +73,7 @@ func within(directory, path string) bool {
 
 // pathShown names a file as the conversation sees it: from its directory when it lies under it.
 func (a *App) pathShown(path string) string {
-	if directory := resolved(a.Directory); within(directory, path) {
+	if directory := resolved(a.runDirectory()); within(directory, path) {
 		if rel, err := filepath.Rel(directory, path); err == nil {
 			return rel
 		}
@@ -99,7 +99,7 @@ func (a *App) prepareChange(c *fileChange) error {
 	}
 	target := c.Path
 	if !filepath.IsAbs(target) {
-		target = filepath.Join(a.Directory, target)
+		target = filepath.Join(a.runDirectory(), target)
 	}
 	target = resolved(filepath.Clean(target))
 	info, err := os.Stat(target)
@@ -135,7 +135,7 @@ func (a *App) changeAsks(target string) (bool, string) {
 		return false, ""
 	case "auto":
 		switch {
-		case !within(resolved(a.Directory), target):
+		case !within(resolved(a.runDirectory()), target):
 			return true, "the file is outside the working directory"
 		case slices.Contains(strings.Split(target, string(filepath.Separator)), ".git"):
 			return true, "the file is one of git's own"

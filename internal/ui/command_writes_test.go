@@ -13,9 +13,11 @@ import (
 
 // TestAFileAnAssistantsCommandWritesGetsARowWithItsDiff shows a redirection as the change to a file it is: a row
 // each for the file it changed and the one it made, a line for the assistant, and /undo that takes both back.
+// the files are named from the directory commands run in, which is not the one wraith was started in.
 func TestAFileAnAssistantsCommandWritesGetsARowWithItsDiff(t *testing.T) {
 	a := fixture(t)
 	a.width, a.height, a.focus = 120, 40, "chat"
+	a.Config.Terminal.Directory = t.TempDir()
 	a.Session.Messages = []session.Message{{Role: "user", Content: "note it"}}
 	a.generation, a.agentStopped = session.ID(), false
 	var told string
@@ -24,7 +26,7 @@ func TestAFileAnAssistantsCommandWritesGetsARowWithItsDiff(t *testing.T) {
 		told = string(raw)
 		return response(`{"done":true,"message":{"role":"assistant","content":"written"}}`), nil
 	})
-	notes, made := filepath.Join(a.Directory, "notes.txt"), filepath.Join(a.Directory, "made.txt")
+	notes, made := filepath.Join(a.runDirectory(), "notes.txt"), filepath.Join(a.runDirectory(), "made.txt")
 	if err := os.WriteFile(notes, []byte("one\n"), 0600); err != nil {
 		t.Fatal(err)
 	}

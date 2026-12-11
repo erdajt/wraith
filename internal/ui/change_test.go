@@ -27,6 +27,7 @@ func changing(t *testing.T, mode string) (*App, <-chan string) {
 	t.Helper()
 	a := pluginFixture(t, putTool)
 	a.Directory = t.TempDir()
+	a.Config.Terminal.Directory = a.Directory
 	a.width, a.height = 120, 40
 	a.Config.Execution.Mode = mode
 	a.Config = a.Config.WithModelContext(a.Session.Model, 1<<17)

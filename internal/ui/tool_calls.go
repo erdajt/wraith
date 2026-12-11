@@ -156,7 +156,7 @@ func (a *App) callInline(request contextual.ToolRequest, budget int) tea.Cmd {
 	}
 	var data []byte
 	if err == nil {
-		data, err = json.Marshal(map[string]any{"arguments": arguments, "session": a.Session.ID, "directory": a.Directory, "budget": budget})
+		data, err = json.Marshal(map[string]any{"arguments": arguments, "session": a.Session.ID, "directory": a.runDirectory(), "budget": budget})
 	}
 	var invocation *plugin.Invocation
 	if err == nil {
