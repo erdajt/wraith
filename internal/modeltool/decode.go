@@ -11,7 +11,6 @@ import (
 	"unicode/utf8"
 )
 
-// maxSchema bounds an encoded tool schema.
 const maxSchema = 32 << 10
 
 // MaxArguments bounds the encoded arguments of one tool call, however the model sent them: the room a tool

@@ -128,6 +128,26 @@ func TestSchemaBoundsCombinedWorkAndAllowsAnnotationData(t *testing.T) {
 	}
 }
 
+// TestSchemaCountsTextAgainstEveryKeywordThatReadsIt bounds a long text compared with many enums as it bounds one
+// matched against patterns, and leaves a long text alone that nothing reads through.
+func TestSchemaCountsTextAgainstEveryKeywordThatReadsIt(t *testing.T) {
+	long := []byte(`{"value":"` + strings.Repeat("a", 200<<10) + `"}`)
+	compared, err := Compile([]byte(`{"type":"object","properties":{"value":{"allOf":[` + strings.TrimSuffix(strings.Repeat(`{"enum":["a","b"]},`, 100), ",") + `]}}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := compared.Validate(long); err == nil || !strings.Contains(err.Error(), "work limit") {
+		t.Fatalf("a long text compared with a hundred enums was validated: %v", err)
+	}
+	plain, err := Compile([]byte(`{"type":"object","properties":{"value":{"type":"string"}}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := plain.Validate(long); err != nil {
+		t.Fatalf("a long text no keyword reads was refused: %v", err)
+	}
+}
+
 func TestSchemaBoundsRepeatedArrayValidation(t *testing.T) {
 	definition := `{"type":"object","properties":{"values":{"allOf":[` + strings.TrimSuffix(strings.Repeat(`{"items":{"type":"integer"}},`, 70), ",") + `]}}}`
 	schema, err := Compile([]byte(definition))

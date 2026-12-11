@@ -53,6 +53,9 @@ func Compile(raw []byte) (*Schema, error) {
 }
 
 // Validate checks bounded arguments and names the ones that do not fit, without their values.
+// a node costs its place in the schema, and text its length for every instruction that may read it through: a
+// pattern, an enum, a const or a test for unique items. a long text is no work for a schema that compares
+// nothing with it.
 func (s *Schema) Validate(raw []byte) error {
 	if s == nil || s.resolved == nil {
 		return errors.New("tool schema is unavailable")
@@ -64,8 +67,6 @@ func (s *Schema) Validate(raw []byte) error {
 	if _, ok := value.(map[string]any); !ok {
 		return errors.New("tool arguments must be an object")
 	}
-	// a node costs its place in the schema, and text its length for every pattern instruction that may scan it:
-	// a long text is no work for a schema that matches nothing against it.
 	if size.nodes > (256<<10)/s.nodes || size.nodes*s.weight+size.text*s.patterns > maxWork {
 		return errors.New("tool schema and arguments exceed validation work limit")
 	}
@@ -117,8 +118,10 @@ func checkSchema(value any, patterns *regexSize) error {
 			if value != draft {
 				return errors.New("tool schema must use draft 2020-12")
 			}
-		case "type", "enum", "const", "title", "description", "$comment", "default", "examples", "deprecated", "readOnly", "writeOnly",
-			"required", "dependentRequired", "minProperties", "maxProperties", "minItems", "maxItems", "minContains", "maxContains", "uniqueItems",
+		case "enum", "const", "uniqueItems":
+			patterns.instructions++
+		case "type", "title", "description", "$comment", "default", "examples", "deprecated", "readOnly", "writeOnly",
+			"required", "dependentRequired", "minProperties", "maxProperties", "minItems", "maxItems", "minContains", "maxContains",
 			"minLength", "maxLength", "minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "multipleOf":
 		case "pattern":
 			pattern, ok := value.(string)
