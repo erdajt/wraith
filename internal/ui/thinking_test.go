@@ -46,3 +46,28 @@ func TestThinkingIsShownAsTheProviderReportsIt(t *testing.T) {
 		t.Fatalf("a reply that has begun to answer still reads as thinking:\n%s", text)
 	}
 }
+
+// TestThinkingTextIsTimedAndABlankThoughtDrawsNoRow times a provider that only sends its thinking as text, keeps
+// that time on the reply once it has ended, and draws no thinking row for a thought that holds nothing to read.
+func TestThinkingTextIsTimedAndABlankThoughtDrawsNoRow(t *testing.T) {
+	a := fixture(t)
+	a.focus = "chat"
+	a.Session.Messages = []session.Message{{Role: "user", Content: "what listens?"}}
+	a.busy, a.streamSerial = true, 3
+	a.partial = session.Message{Role: "assistant"}
+	a.receive(streamMsg{Serial: 3, Chunk: ollama.Response{Message: session.Message{Thinking: "two ports answered"}}})
+	a.thinkingSince = time.Now().Add(-3 * time.Second)
+	a.receive(streamMsg{Serial: 3, Chunk: ollama.Response{Message: session.Message{Thinking: " on the host"}}})
+	if text := shown(a); !strings.Contains(text, "▸ thinking · 3s") {
+		t.Fatalf("thinking sent as text is not timed while it goes on:\n%s", text)
+	}
+	a.receive(streamMsg{Serial: 3, Final: true, Chunk: ollama.Response{Done: true, Message: session.Message{Role: "assistant", Content: "ssh and http.", Thinking: "two ports answered on the host"}}})
+	if text := shown(a); !strings.Contains(text, "▸ thought for 3s") || strings.Contains(text, "thinking") || !a.thinkingSince.IsZero() {
+		t.Fatalf("the reply did not keep the time it thought for:\n%s", text)
+	}
+
+	a.Session.Messages = []session.Message{{Role: "user", Content: "and now?"}, {Role: "assistant", Content: "nothing new.", Thinking: "\n \n"}}
+	if text := shown(a); strings.Contains(text, "thought") || strings.Contains(text, "thinking") {
+		t.Fatalf("a thought with nothing in it has a row:\n%s", text)
+	}
+}

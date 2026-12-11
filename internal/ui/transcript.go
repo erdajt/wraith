@@ -140,6 +140,9 @@ func (a *App) windowTranscript(view *conversationView, w int, focused bool) []re
 		}
 		continued := continues(messages, i)
 		content := display(messages, i)
+		if strings.TrimSpace(m.Thinking) == "" {
+			m.Thinking = ""
+		}
 		if continued && content == "" && m.Thinking == "" {
 			continue
 		}
@@ -175,11 +178,13 @@ func (a *App) windowTranscript(view *conversationView, w int, focused bool) []re
 			}
 			section = "thinking-header"
 			start := len(out)
-			said := arrow + " thinking · "
+			said := arrow + " thought · "
 			if thinks {
-				said += spent(time.Since(a.thinkingSince).Milliseconds()) + " · "
+				said = arrow + " thinking · " + spent(time.Since(a.thinkingSince).Milliseconds()) + " · "
 			} else if m.Thought > 1 {
 				said = arrow + " thought for " + spent(m.Thought) + " · "
+			} else if i == len(a.Session.Messages) {
+				said = arrow + " thinking · "
 			}
 			if !p.Tips {
 				said = strings.TrimSuffix(said, " · ")

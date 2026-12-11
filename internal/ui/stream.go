@@ -327,7 +327,8 @@ func (a *App) receive(m streamMsg) tea.Cmd {
 		case !strings.HasPrefix(a.phase, "retrying"):
 			a.phase = m.Chunk.Stage
 		}
-		if m.Chunk.Thinks {
+		// a provider that says when thinking starts is timed from there, any other from its first thinking text.
+		if m.Chunk.Thinks || m.Chunk.Message.Thinking != "" && a.thinkingSince.IsZero() {
 			a.partial.Thought, a.thinkingSince = max(a.partial.Thought, 1), time.Now()
 		} else if m.Chunk.Message.Content != "" && !a.thinkingSince.IsZero() {
 			a.partial.Thought, a.thinkingSince = max(1, time.Since(a.thinkingSince).Milliseconds()), time.Time{}
@@ -337,6 +338,10 @@ func (a *App) receive(m streamMsg) tea.Cmd {
 
 	a.busy = false
 	a.cancel = nil
+	thought := a.partial.Thought
+	if !a.thinkingSince.IsZero() {
+		thought, a.thinkingSince = max(1, time.Since(a.thinkingSince).Milliseconds()), time.Time{}
+	}
 	var overflow *provider.ContextError
 	if errors.As(m.Err, &overflow) && a.partial.Content == "" && a.partial.Thinking == "" && m.Chunk.Message.Content == "" && m.Chunk.Message.Thinking == "" {
 		return a.recoverTransformedBudget(m)
@@ -357,6 +362,12 @@ func (a *App) receive(m streamMsg) tea.Cmd {
 
 	a.partial.Content = contextual.RedactActions(a.partial.Content, a.Variables.Redact, a.Session.RunIDs())
 	a.partial.Thinking = a.Variables.Redact(a.partial.Thinking)
+	if strings.TrimSpace(a.partial.Thinking) == "" {
+		a.partial.Thinking = ""
+	}
+	if a.partial.Thought == 0 {
+		a.partial.Thought = thought
+	}
 	if a.partial.Content != "" || a.partial.Thinking != "" {
 		a.Session.Messages = append(a.Session.Messages, a.partial)
 		if a.onScreen() {
