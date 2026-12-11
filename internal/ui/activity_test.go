@@ -38,7 +38,7 @@ func TestToolCallsReadAsRowsInsideOneAnswer(t *testing.T) {
 
 	text := shown(a)
 	for _, want := range []string{
-		"◇ WRAITH  02\nthe scan is running, reading it.\n  ⎿ read job 3f2a1c9e · lines 1-2 of 412 · running · +2 lines\n  ⎿ ran nmap -sV 10.0.0.5 · cancelled by the assistant · exit -1 · +9 lines\n\n",
+		"◇ WRAITH  02\nthe scan is running, reading it.\n  ⎿ read job 3f2a1c9e · lines 1-2 of 412 · running · +2 lines\n  ⎿ ran nmap -sV 10.0.0.5 · cancelled by the assistant · +9 lines\n\n",
 		"\ntwo ports are open.\ninterrupted\n  ⎿ job 3f2a1c9e finished · exit 0 · sleep 9\n\nthe other job is done.\n  ⎿ request declined by the user\n",
 	} {
 		if !strings.Contains(text, want) {
@@ -127,7 +127,7 @@ func TestAnAgentRunReadsAsOneAnswer(t *testing.T) {
 	}
 
 	a.toggleThinking(6)
-	if text = shown(a); !strings.Contains(text, "  ⎿ ran cat hi · exit 0\n    hello\n    reason: verify the file\n    id: "+check) {
+	if text = shown(a); !strings.Contains(text, "  ⎿ ran cat hi · exit 0\n    hello\n    reason: verify the file\n    job "+check[:8]+"\n\n") {
 		t.Fatalf("the opened row lost the reason the request gave:\n%s", text)
 	}
 	blocks := a.suggested()
@@ -158,5 +158,26 @@ func TestJobIDInTheAssistantsWordsCarriesTheJobsName(t *testing.T) {
 	alone := []session.Message{messages[1], {Role: "assistant", Content: "the full id is " + scan + "."}}
 	if got := display(alone, 1); got != "the full id is **scan \\*the\\* lab** `3f2a1c9e`." {
 		t.Fatalf("a full id was not named: %s", got)
+	}
+}
+
+// TestAnOpenedRowSaysOnlyWhatItsHeadlineDoesNot opens a row to its output, its job and nothing the reader knows
+// already: the directory is named only for a command that ran somewhere commands do not run now, and a failure
+// is not said a second time in the words of the error.
+func TestAnOpenedRowSaysOnlyWhatItsHeadlineDoesNot(t *testing.T) {
+	a := fixture(t)
+	a.focus = "chat"
+	a.Config.Terminal.Directory = "/srv/lab"
+	id := "3f2a1c9e0b7d4a6f8e1c2d3b"
+	a.Session.Messages = []session.Message{
+		{Role: "user", Content: "look"},
+		session.Evidence{ID: id, Kind: "result", Command: "ls", Status: "completed", Directory: "/srv/lab", Output: "a\n"}.Message(),
+		session.Evidence{ID: id, Kind: "result", Command: "ls", Status: "failed", ExitCode: 2, Error: "exit status 2", Directory: "/tmp/other", Output: "b\n"}.Message(),
+	}
+	a.toggleThinking(1)
+	a.toggleThinking(2)
+	want := "  ⎿ ran ls · exit 0\n    a\n    job 3f2a1c9e\n  ⎿ ran ls · exit 2\n    b\n    job 3f2a1c9e\n    directory: /tmp/other\n"
+	if text := shown(a); !strings.Contains(text, want) {
+		t.Fatalf("the opened rows:\n%s", text)
 	}
 }

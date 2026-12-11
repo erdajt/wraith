@@ -81,6 +81,9 @@ func (a *App) windowTranscript(view *conversationView, w int, focused bool) []re
 				continue
 			}
 			activity := m.Activity()
+			if activity.Directory != "" && activity.Directory != a.Variables.Redact(a.runDirectory()) {
+				activity.Facts = append(activity.Facts, "directory: "+activity.Directory)
+			}
 			if why := reason(messages, i); why != "" {
 				activity.Facts = append([]string{"reason: " + why}, activity.Facts...)
 			}

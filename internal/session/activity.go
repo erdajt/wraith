@@ -9,11 +9,13 @@ import (
 )
 
 // Activity is how a notice draws in a transcript: one headline, with the detail and the facts folded under it.
+// Directory is where a command ran, for a reader to show when it is not where commands run now.
 type Activity struct {
-	Headline string
-	Detail   []string
-	Facts    []string
-	Diff     bool
+	Headline  string
+	Detail    []string
+	Facts     []string
+	Directory string
+	Diff      bool
 }
 
 // brief names what a job did: a shell command as it is, and a model tool's call, which is recorded
@@ -61,8 +63,8 @@ func Brief(title, tool, command string) string {
 const maxBrief = 96
 
 // Activity describes a notice by what happened rather than by the text sent to the model.
-// a tool call gets a shorter line than a command worth reading and is named by what it does, its job id among the
-// facts. a time too short to read as anything but zero is left out.
+// a tool call gets a shorter line than a command worth reading and is named by what it does. a row that does not
+// name its job has the job among the facts. a time too short to read as anything but zero is left out.
 func (m Message) Activity() Activity {
 	e := m.Evidence
 	if e == nil {
@@ -102,10 +104,7 @@ func (m Message) Activity() Activity {
 		}
 		return activity
 	}
-	facts := []string{"id: " + e.ID}
-	if e.Directory != "" {
-		facts = append(facts, "directory: "+e.Directory)
-	}
+	var facts []string
 	if e.File != "" && !e.Hidden {
 		facts = append(facts, "output file: "+e.File)
 	}
@@ -113,31 +112,36 @@ func (m Message) Activity() Activity {
 	switch e.Kind {
 	case "started":
 		if e.Tool != "" {
-			return Activity{Headline: e.note(command + " · running"), Facts: facts}
+			return Activity{Headline: e.note(command + " · running"), Facts: append([]string{job}, facts...), Directory: e.Directory}
 		}
 		headline := "started " + job
 		if e.Status == "running" {
 			headline = job + " moved to the background"
 		}
-		return Activity{Headline: e.note(headline + " · " + command), Facts: facts}
+		return Activity{Headline: e.note(headline + " · " + command), Facts: facts, Directory: e.Directory}
 	case "finished":
 		ending := e.ending()
 		if ending == "exit 0" {
 			ending = "finished · exit 0"
 		}
-		return Activity{Headline: e.note(job + " " + ending + " · " + command), Facts: facts}
+		return Activity{Headline: e.note(job + " " + ending + " · " + command), Facts: facts, Directory: e.Directory}
 	case "waiting":
-		return Activity{Headline: job + " is still running", Facts: facts}
+		return Activity{Headline: job + " is still running", Facts: facts, Directory: e.Directory}
 	case "output":
 		return e.read(job)
 	}
 
-	headline := "ran " + command + " · " + e.ending()
+	// a command that failed with an exit code says so by the code alone.
+	ending := e.ending()
+	if e.ExitCode > 0 {
+		ending = strings.TrimPrefix(ending, "failed · ")
+	}
+	headline := "ran " + command + " · " + ending
 	if titled {
-		headline = command + " · " + e.ending()
+		headline = command + " · " + ending
 	}
 	if e.Tool != "" {
-		headline = command + " · " + e.ending()
+		headline = command + " · " + ending
 		if e.Status == "completed" && e.ExitCode == 0 {
 			headline = command + " · done"
 		}
@@ -147,7 +151,7 @@ func (m Message) Activity() Activity {
 			headline += " · " + took.String()
 		}
 	}
-	activity := Activity{Headline: e.note(headline), Facts: facts}
+	activity := Activity{Headline: e.note(headline), Facts: append([]string{job}, facts...), Directory: e.Directory}
 	if output := strings.TrimRight(e.Output, "\n"); output != "" && !e.Hidden {
 		activity.Detail = strings.Split(output, "\n")
 	}
@@ -181,7 +185,8 @@ func (e Evidence) read(job string) Activity {
 	return Activity{Headline: e.note(headline), Detail: detail}
 }
 
-// ending words how a command ended, with its exit code when that says more than the status.
+// ending words how a command ended, with the exit code of a command that had one: a command that was stopped or
+// never started has none, and a tool's says nothing its status does not.
 func (e Evidence) ending() string {
 	status := strings.ReplaceAll(e.Status, "_", " ")
 	if who := map[string]string{"user": "you", "model": "the assistant", "extension": "an extension", "decline": "a declined request", "quit": "wraith quitting"}[e.Stopped]; who != "" {
@@ -190,12 +195,20 @@ func (e Evidence) ending() string {
 	if e.Status == "completed" && e.ExitCode == 0 {
 		return "exit 0"
 	}
-	return fmt.Sprintf("%s · exit %d", status, e.ExitCode)
+	if e.ExitCode > 0 && e.Tool == "" {
+		return fmt.Sprintf("%s · exit %d", status, e.ExitCode)
+	}
+	return status
+}
+
+// restated reports whether an error only says again how the command ended, which its row already says.
+func (e Evidence) restated() bool {
+	return e.Error == fmt.Sprintf("exit status %d", e.ExitCode) || slices.Contains([]string{"context canceled", "context deadline exceeded", "signal: killed"}, e.Error)
 }
 
 // note appends what must stay visible on a folded row: an error, withheld output, a truncated capture.
 func (e Evidence) note(headline string) string {
-	if e.Error != "" && e.Kind != "output" {
+	if e.Error != "" && e.Kind != "output" && !e.restated() {
 		headline += " · " + strings.Join(strings.Fields(e.Error), " ")
 	}
 	if e.Hidden {
