@@ -175,14 +175,27 @@ each call counts toward `execution.max_reads` for the turn, not toward `max_step
 a tool answered in place does not write a file of the user's itself. behind `wraith.capabilities.tool_changes` it finishes with the change and leaves it to the workspace:
 
 ```lua
-wraith.invocation.finish(ctx.invocation.id, {
-  text = "replaced 1 occurrence in notes.txt",
-  summary = "edit notes.txt",
-  change = { path = "notes.txt", content = whole_new_text },
+wraith.tools.register("mark_checked", {
+  description = "note in a file that it was checked",
+  inline = true,
+  parameters = {
+    type = "object",
+    properties = { path = { type = "string" } },
+    required = { "path" },
+    additionalProperties = false,
+  },
+  run = function(ctx)
+    local path = ctx.data.arguments.path
+    wraith.invocation.finish(ctx.invocation.id, {
+      text = "marked " .. path .. " as checked",
+      summary = "mark " .. path,
+      change = { path = path, content = "checked\n" },
+    })
+  end,
 })
 ```
 
-`path` is absolute or relative to the conversation's directory, and `content` is the whole file as it would be, at most 1 MiB. the workspace reads the file, works out the diff and decides who is asked by the [mode](../execution.md#changes-to-files): the user with the diff in front of them, or nobody. a change that is made is written atomically over exactly the file the diff was made from, with the file's mode kept, 0644 for a new file and missing directories made. `text` is then the reply the assistant reads, and the row shows `summary` with the lines added and removed and keeps the diff. a change that cannot be made, because the file changed meanwhile, is not a regular file, is too large or already holds the text, is answered as a failed call with the reason. a change the user declines ends the turn. the handler is not called again for any of this, and the 30 seconds end when it finishes, not when the user decides.
+`path` is absolute or relative to `ctx.data.directory`, the directory the assistant's commands run in, and `content` is the whole file as it would be, at most 1 MiB. the workspace reads the file, works out the diff and decides who is asked by the [mode](../execution.md#changes-to-files): the user with the diff in front of them, or nobody. a change that is made is written atomically over exactly the file the diff was made from, with the file's mode kept, 0644 for a new file and missing directories made. `text` is then the reply the assistant reads, and the row shows `summary` with the lines added and removed and keeps the diff. a change that cannot be made, because the file changed meanwhile, is not a regular file, is too large or already holds the text, is answered as a failed call with the reason. a change the user declines ends the turn. the handler is not called again for any of this, and the 30 seconds end when it finishes, not when the user decides.
 
 `free_text = true`, behind `wraith.capabilities.tool_free_text`, is for a tool whose arguments carry text that is not the model's own, such as a file's. references to the user's variables are resolved in its arguments as in any other tool's, but `wraith::NAME` with no such variable is left as written, where any other call is refused for it: in a file it is text like any other.
 
