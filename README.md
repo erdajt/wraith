@@ -60,7 +60,7 @@ edit prompts with vim motions or your own editor. search and yank conversations.
 | extension services | managed processes, http, filesystem, timers, json and paged conversation/job/output queries |
 | model extensions | request and command hooks, custom providers, streamed replies and schema-validated tools through native approval |
 | packages | Shroud Lua manager, modular specs, dependency ordering, lazy commands/events/keys, builds, pinned revisions, atomic lock publication, clean and a load profile |
-| shipped extensions | `agents`, `rift` (shells), `tasks` (what is running), `statusline` and `rune` (suggested commands), each its own repository, pinned by the release and loaded through Shroud |
+| shipped extensions | `agents`, `rift` (shells), `tasks` (what is running and the task list), `statusline`, `rune` (suggested commands) and `quill` (reading and changing files), each its own repository, pinned by the release and loaded through Shroud |
 | appearance | ten themes, custom palettes, inherited backgrounds, themed cursors, an animated hooded mark and reduced motion |
 
 </details>

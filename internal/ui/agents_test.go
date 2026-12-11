@@ -63,9 +63,11 @@ func offered(a *App, name string) bool {
 
 // TestShippedAgentsForkBriefContinueAndList drives the agents package as it loads with no init.lua.
 // with forty other saved conversations a scan reaches the agents only by reading every page.
+// the model's context is made large: every shipped tool is described to it, and no step should wait to compact.
 func TestShippedAgentsForkBriefContinueAndList(t *testing.T) {
 	a := fixture(t)
 	ready := shipped(t, a, "")
+	a.Config = a.Config.WithModelContext(a.Session.Model, 1<<17)
 	a.Session.Messages = []session.Message{{Role: "user", Content: "what listens on the host?"}, {Role: "assistant", Content: "ssh and http"}}
 	if err := a.Store.Save(a.Session); err != nil {
 		t.Fatal(err)

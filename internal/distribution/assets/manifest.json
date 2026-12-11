@@ -15,6 +15,19 @@
       "license": "LICENSE"
     },
     {
+      "name": "quill",
+      "source": "https://github.com/erdajt/quill.wraith.git",
+      "commit": "112213bf6db15a9aa2457faa2f2bd6b433ef46e6",
+      "object_format": "sha1",
+      "artifact": "seeds/quill-f51f3d51587261e2340ebbac23fc70eb2784e68ed90221dd53ffcdf695c665d3.bundle",
+      "sha256": "f51f3d51587261e2340ebbac23fc70eb2784e68ed90221dd53ffcdf695c665d3",
+      "size": 25743,
+      "module": "quill",
+      "api_min": 2,
+      "api_max": 2,
+      "license": "LICENSE"
+    },
+    {
       "name": "rift",
       "source": "https://github.com/erdajt/rift.wraith.git",
       "commit": "1e9d4211b1155fc2f8fce39573538d414088e321",
