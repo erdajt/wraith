@@ -13,6 +13,10 @@ import (
 	"github.com/erdajt/wraith/internal/terminal"
 )
 
+// TestNeovimTerminalEditorAndCopyMode drives the workspace inside a Neovim terminal: settings, the editor, a
+// shell and copy mode. the shell's keys belong to a shipped package, and packages load in the order of their
+// names after the workspace is up, so the test waits for the status line package's row, which says how much of
+// the context is left, before it presses one.
 func TestNeovimTerminalEditorAndCopyMode(t *testing.T) {
 	nvim, err := exec.LookPath("nvim")
 	if err != nil {
@@ -89,6 +93,7 @@ exec /bin/sh -i
 	send("\x1bA edited\x1b:wq\r")
 	wait("draft evidence edited")
 	wait("/retry")
+	wait("% left")
 	send("\x1bs")
 	wait("shell-ready-1")
 	send("printf '%s%s\\n' shell- evidence\r")
