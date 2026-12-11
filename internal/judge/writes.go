@@ -9,8 +9,9 @@ import (
 )
 
 // Writes lists the files a shell command names as the places it writes to: what its output is redirected into,
-// what tee is given and what sed changes in place. a path the shell computes is not listed, and after the
-// command changes directory only a path from the root is, because the others no longer say where they are.
+// what tee is given and what sed changes in place, also behind sudo, env and the like. a path the shell
+// computes is not listed, and after the command changes directory only a path from the root or the home is,
+// because the others no longer say where they are. a leading ~ is left for the caller to resolve.
 // the list is what the command says, not what it does: a caller compares the files before and after.
 func Writes(command string) []string {
 	file, err := syntax.NewParser(syntax.Variant(syntax.LangBash)).Parse(strings.NewReader(command), "")
@@ -43,7 +44,7 @@ func Writes(command string) []string {
 				}
 				words = append(words, text)
 			}
-			if len(words) == 0 {
+			if words = program(words); len(words) == 0 {
 				return true
 			}
 			switch filepath.Base(words[0]) {
@@ -56,24 +57,67 @@ func Writes(command string) []string {
 					}
 				}
 			case "sed":
-				// in place is --in-place, or an i among the short options: -i, -i.bak, -ni.
-				if !slices.ContainsFunc(words[1:], func(word string) bool {
-					short := strings.HasPrefix(word, "-") && !strings.HasPrefix(word, "--")
-					return strings.HasPrefix(word, "--in-place") || short && strings.Contains(word, "i")
-				}) {
-					return true
-				}
-				for _, word := range words[1:] {
-					if !strings.HasPrefix(word, "-") {
-						add(word)
-					}
+				for _, word := range edited(words[1:]) {
+					add(word)
 				}
 			}
 		}
 		return true
 	})
 	if moved {
-		paths = slices.DeleteFunc(paths, func(path string) bool { return !filepath.IsAbs(path) })
+		paths = slices.DeleteFunc(paths, func(path string) bool { return !filepath.IsAbs(path) && !strings.HasPrefix(path, "~/") })
 	}
 	return paths
+}
+
+// program drops what stands before the program a call runs: sudo, env with its settings and the like.
+func program(words []string) []string {
+	for len(words) > 1 && slices.Contains([]string{"sudo", "doas", "env", "command", "exec", "nohup", "time", "nice"}, filepath.Base(words[0])) {
+		words = words[1:]
+		for len(words) > 1 && (strings.HasPrefix(words[0], "-") || strings.Contains(words[0], "=")) {
+			words = words[1:]
+		}
+	}
+	return words
+}
+
+// edited lists the files a sed call changes in place: none unless it is told to with --in-place or an i among
+// its short options, as in -i, -i.bak and -ni, and never its script, which is the first plain word when no -e
+// or -f gave one.
+func edited(arguments []string) []string {
+	var files []string
+	inPlace, scripted := false, false
+	for i := 0; i < len(arguments); i++ {
+		word := arguments[i]
+		switch {
+		case word == "--expression" || word == "--file":
+			scripted = true
+			i++
+		case strings.HasPrefix(word, "--expression=") || strings.HasPrefix(word, "--file="):
+			scripted = true
+		case strings.HasPrefix(word, "--in-place"):
+			inPlace = true
+		case strings.HasPrefix(word, "--"):
+		case strings.HasPrefix(word, "-") && len(word) > 1:
+			switch at := strings.IndexAny(word[1:], "efi"); {
+			case at < 0:
+			case word[at+1] == 'i':
+				inPlace = true
+			default:
+				scripted = true
+				if at+2 == len(word) {
+					i++
+				}
+			}
+		default:
+			files = append(files, word)
+		}
+	}
+	if !inPlace {
+		return nil
+	}
+	if !scripted && len(files) > 0 {
+		files = files[1:]
+	}
+	return files
 }
