@@ -62,13 +62,17 @@ func Brief(title, tool, command string) string {
 // maxBrief bounds a job's name to what one row of a narrow screen holds.
 const maxBrief = 96
 
-// Activity describes a notice by what happened rather than by the text sent to the model.
+// Activity describes a notice by what happened rather than by the text sent to the model. a notice worded for
+// the model leads with its line for the user and folds what the model was told under it.
 // a tool call gets a shorter line than a command worth reading and is named by what it does. a row that does not
 // name its job has the job among the facts. a time too short to read as anything but zero is left out.
 func (m Message) Activity() Activity {
 	e := m.Evidence
 	if e == nil {
 		lines := strings.Split(strings.TrimSpace(m.Content), "\n")
+		if m.Shown != "" {
+			return Activity{Headline: m.Shown, Detail: lines}
+		}
 		return Activity{Headline: lines[0], Detail: lines[1:]}
 	}
 

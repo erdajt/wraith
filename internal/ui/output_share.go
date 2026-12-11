@@ -261,5 +261,5 @@ func (a *App) dropFurther(why string) {
 	if a.further = nil; dropped == 0 {
 		return
 	}
-	a.unanswered(fmt.Sprintf("%d more of the requests in that answer did not start: %s.", dropped, why), a.notice)
+	a.unanswered(fmt.Sprintf("%d more of the requests in that answer did not start: %s.", dropped, why), "", a.notice)
 }

@@ -42,7 +42,7 @@ func (a *App) proposeTool(name string, arguments json.RawMessage, cleared bool, 
 	definitions := manifest.Tools
 	index := slices.IndexFunc(definitions, func(d plugin.ToolDefinition) bool { return d.Name == name })
 	if index < 0 {
-		a.unanswered("the tool call was not made: no tool named "+name+" is available now.", "extension tool is unavailable: "+name)
+		a.unanswered("the tool call was not made: no tool named "+name+" is available now.", "", "extension tool is unavailable: "+name)
 		return nil
 	}
 	definition := definitions[index]
@@ -51,7 +51,7 @@ func (a *App) proposeTool(name string, arguments json.RawMessage, cleared bool, 
 		err = schema.Validate(arguments)
 	}
 	if err != nil {
-		a.unanswered("the tool call was not made: its arguments do not fit the tool: "+err.Error(), "extension arguments: "+err.Error())
+		a.unanswered("the tool call was not made: its arguments do not fit the tool: "+err.Error(), "", "extension arguments: "+err.Error())
 		return nil
 	}
 	if err = a.refreshVariables(); err != nil {

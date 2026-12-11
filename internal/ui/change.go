@@ -269,7 +269,7 @@ func (a *App) declineChange() {
 	}
 	a.popup = nil
 	a.stopAgent("decline")
-	a.unanswered("the user declined "+what+"; the file was not changed.", "change declined")
+	a.unanswered("the user declined "+what+"; the file was not changed.", "you declined "+what, "change declined")
 }
 
 // undoChanges gives every file the last turn changed back what it held before that turn, and tells the model.
@@ -305,7 +305,7 @@ func (a *App) undoChanges() tea.Cmd {
 		a.notice = "nothing undone · changed since the assistant wrote them: " + strings.Join(left, ", ")
 		return nil
 	}
-	said := "the user undid the file changes of the last turn: " + strings.Join(back, ", ") + " hold again what they held before it."
+	said := "undid the file changes of the last turn: " + strings.Join(back, ", ") + " hold again what they held before it."
 	status := fmt.Sprintf("%d files hold what they held before the last turn", len(back))
 	if len(back) == 1 {
 		status = back[0] + " holds what it held before the last turn"
@@ -314,6 +314,6 @@ func (a *App) undoChanges() tea.Cmd {
 		said += " not undone, because they were changed again since: " + strings.Join(left, ", ") + "."
 		status += " · left alone, changed since: " + strings.Join(left, ", ")
 	}
-	a.unanswered(said, status)
+	a.unanswered("the user "+said, "you "+said, status)
 	return nil
 }

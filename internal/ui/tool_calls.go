@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"reflect"
 	"slices"
 	"strings"
@@ -102,7 +103,8 @@ func (a *App) runPendingTool() tea.Cmd {
 			return nil
 		}
 		a.pendingTool = nil
-		a.toolNotice("tool call limit reached for this turn; the call was not made and the turn ends here. a command that is still running notifies you when it finishes")
+		a.toolNotice("tool call limit reached for this turn; the call was not made and the turn ends here. a command that is still running notifies you when it finishes",
+			fmt.Sprintf("the turn has made its %d tool calls and ends here · send a prompt to go on", a.Config.Execution.MaxReads))
 		a.notice = "tool call limit reached · the assistant continues when a job finishes or you send a prompt"
 		return nil
 	}
@@ -293,9 +295,10 @@ func (a *App) finishCall(result toolReplyMsg) tea.Cmd {
 }
 
 // toolNotice stores a reply the workspace wrote for a tool request and reports whether it was saved.
-func (a *App) toolNotice(text string) bool {
+// shown is what its row says to the user where the reply is worded for the model.
+func (a *App) toolNotice(text, shown string) bool {
 	candidate := a.Session.Clone()
-	candidate.Messages = append(candidate.Messages, session.Message{Role: "notice", Content: text})
+	candidate.Messages = append(candidate.Messages, session.Message{Role: "notice", Content: text, Shown: shown})
 	if err := a.Store.Save(candidate); err != nil {
 		a.notice = "tool reply not saved: " + err.Error()
 		return false

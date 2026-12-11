@@ -65,18 +65,19 @@ func (a *App) declineCommand() {
 	} else if p != nil && p.Command != "" {
 		what = "the command " + a.Variables.Redact(strings.Join(strings.Fields(p.Command), " "))
 	}
-	a.turnDown("the user declined " + what + "; it was not executed.")
+	a.turnDown("the user declined "+what+"; it was not executed.", "you declined "+what)
 }
 
 // turnDown ends a request without running it and tells the model why, in the words of whoever refused it.
-func (a *App) turnDown(why string) {
+// shown is what the row says to the user.
+func (a *App) turnDown(why, shown string) {
 	if a.policyCancel != nil {
 		a.policyCancel()
 		a.policyCancel = nil
 	}
 	if a.proposal != nil && a.proposal.Continue {
 		a.stopAgent("decline")
-		a.Session.Messages = append(a.Session.Messages, session.Message{Role: "notice", Content: why})
+		a.Session.Messages = append(a.Session.Messages, session.Message{Role: "notice", Content: why, Shown: shown})
 		a.persist("command declined")
 	}
 
@@ -138,9 +139,10 @@ func (a *App) interrupt() {
 }
 
 // unanswered records why a request the assistant made got no result, so that neither the user nor the
-// model is left with a request that went nowhere. status is what the status line says about it.
-func (a *App) unanswered(reason, status string) {
-	a.Session.Messages = append(a.Session.Messages, session.Message{Role: "notice", Content: reason})
+// model is left with a request that went nowhere. reason is what the model reads, shown what the row says to the
+// user where the reason is not worded for them, and status what the status line says about it.
+func (a *App) unanswered(reason, shown, status string) {
+	a.Session.Messages = append(a.Session.Messages, session.Message{Role: "notice", Content: reason, Shown: shown})
 	a.persist(status)
 }
 
@@ -154,7 +156,8 @@ func (a *App) outOfSteps() bool {
 func (a *App) overBudget(what string) {
 	a.agentStopped = true
 	a.dropFurther("this turn has used its steps")
-	a.unanswered(fmt.Sprintf("the %s was not offered to the user and did not run: this turn has used its %d steps. the turn has ended and continues when the user sends a prompt.", what, a.Config.Execution.MaxSteps), "step limit reached · send a prompt or /retry to continue")
+	a.unanswered(fmt.Sprintf("the %s was not offered to the user and did not run: this turn has used its %d steps. the turn has ended and continues when the user sends a prompt.", what, a.Config.Execution.MaxSteps),
+		fmt.Sprintf("the %s did not run: this turn has used its %d steps · send a prompt to go on", what, a.Config.Execution.MaxSteps), "step limit reached · send a prompt or /retry to continue")
 }
 
 // setAside ends a request of the assistant's that the user's own command takes the place of, and says so:
@@ -165,5 +168,5 @@ func (a *App) setAside() {
 	}
 	a.proposal = nil
 	a.dropHeld()
-	a.unanswered("the last request was not run: the user ran a command of their own before deciding on it.", a.notice)
+	a.unanswered("the last request was not run: the user ran a command of their own before deciding on it.", "the last request was not run: you ran a command of your own first", a.notice)
 }

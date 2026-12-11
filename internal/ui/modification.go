@@ -33,7 +33,7 @@ func (a *App) modificationKey(k tea.KeyMsg) tea.Cmd {
 			return nil
 		}
 		if !a.onScreen() {
-			a.Session.Messages = append(a.Session.Messages, session.Message{Role: "notice", Content: a.revision(*a.proposal)})
+			a.Session.Messages = append(a.Session.Messages, a.revision(*a.proposal))
 			a.popup, a.proposal = nil, nil
 			a.queued = append(a.queued, instructions)
 			return a.sendQueued()
@@ -52,11 +52,13 @@ func (a *App) modificationKey(k tea.KeyMsg) tea.Cmd {
 	return nil
 }
 
-// revision is the notice that tells the model which request the user's next words ask it to change.
-func (a *App) revision(p proposal) string {
-	what := "command: " + a.Variables.Redact(p.Command)
+// revision is the notice that tells the model which request the user's next words ask it to change. its row
+// tells the user the same in a line of their own.
+func (a *App) revision(p proposal) session.Message {
+	what, row := "command: "+a.Variables.Redact(p.Command), "the command"
 	if p.Extension != nil {
 		what = p.Extension.Definition.Name + " tool call"
+		row = "the " + what
 	}
-	return "the user did not run this request and asks for a change to it in the next message. " + what
+	return session.Message{Role: "notice", Content: "the user did not run this request and asks for a change to it in the next message. " + what, Shown: row + " was not run: you ask for a change to it"}
 }

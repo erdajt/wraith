@@ -12,10 +12,13 @@ import (
 
 // Message is one turn of a conversation. Thought is set as the provider reports it, with or without Thinking:
 // a provider may report that the model thought and keep the text to itself.
+// Message is one message of a conversation. Shown is what the row of a notice says to the user where its
+// content is worded for the model; the model is never sent it.
 type Message struct {
 	Evidence    *Evidence `json:"evidence,omitempty"`
 	Role        string    `json:"role"`
 	Content     string    `json:"content"`
+	Shown       string    `json:"shown,omitempty"`
 	Thinking    string    `json:"thinking,omitempty"`
 	Thought     int64     `json:"thought_ms,omitempty"`
 	Edited      bool      `json:"edited,omitempty"`

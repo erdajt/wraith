@@ -136,7 +136,8 @@ func (a *App) approveProposal() tea.Cmd {
 	if a.proposal == request {
 		a.proposal = nil
 		if request.Continue {
-			a.unanswered("the request was not offered to the user and did not run: "+a.Variables.Redact(a.notice)+".", a.notice)
+			why := a.Variables.Redact(a.notice)
+			a.unanswered("the request was not offered to the user and did not run: "+why+".", "the request did not run: "+why, a.notice)
 		}
 	}
 	return cmd

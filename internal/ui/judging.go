@@ -100,7 +100,7 @@ func (a *App) runUnasked() tea.Cmd {
 	cmd := a.runApproved()
 	if a.proposal == request {
 		a.proposal = nil
-		a.unanswered("the request did not run: "+a.Variables.Redact(a.notice)+".", a.notice)
+		a.unanswered("the request did not run: "+a.Variables.Redact(a.notice)+".", "", a.notice)
 	}
 	return cmd
 }

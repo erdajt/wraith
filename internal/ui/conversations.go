@@ -104,7 +104,7 @@ func (a *App) startConversation(spec conversationSpec, report func(conversationR
 		}
 	}
 	if spec.Notice != "" {
-		s.Messages = append(s.Messages, session.Message{Role: "notice", Content: spec.Notice})
+		s.Messages = append(s.Messages, session.Message{Role: "notice", Content: spec.Notice, Shown: forUser[spec.Notice]})
 	}
 
 	c := &conversation{
@@ -170,7 +170,7 @@ func (a *App) sendConversation(c *conversation, text string, interrupt bool) (te
 	asked := c.held != nil
 	cmd := a.within(c, func() tea.Cmd {
 		if asked {
-			a.Session.Messages = append(a.Session.Messages, session.Message{Role: "notice", Content: withdrawn})
+			a.Session.Messages = append(a.Session.Messages, session.Message{Role: "notice", Content: withdrawn, Shown: forUser[withdrawn]})
 		}
 		a.stopAgent("extension")
 		a.popup = nil
@@ -187,6 +187,12 @@ func (a *App) sendConversation(c *conversation, text string, interrupt bool) (te
 }
 
 const withdrawn = "what was asked of the user was withdrawn before they answered, and nothing of it ran: a new task was sent in its place."
+
+// forUser is what the row of a fixed notice says to the user, where the notice itself speaks to the model.
+var forUser = map[string]string{
+	withdrawn:  "the question was withdrawn before you answered: a new task was sent in its place",
+	userSpeaks: "you opened this conversation: from here on the agent answers you directly",
+}
 
 // stopConversation ends a background conversation; settle reports it once nothing of it runs any more.
 func (a *App) stopConversation(c *conversation, reason string) {

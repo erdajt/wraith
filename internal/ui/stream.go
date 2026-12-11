@@ -77,11 +77,11 @@ func (a *App) submit() tea.Cmd {
 	a.takeQueued(&probe)
 	switch {
 	case a.proposal != nil && a.proposal.revising:
-		probe.Messages = append(probe.Messages, session.Message{Role: "notice", Content: a.revision(*a.proposal)})
+		probe.Messages = append(probe.Messages, a.revision(*a.proposal))
 	case a.pendingTool != nil && a.call != nil:
-		probe.Messages = append(probe.Messages, session.Message{Role: "notice", Content: "the last tool call was made, but its reply was not kept: the user sent a new prompt first."})
+		probe.Messages = append(probe.Messages, session.Message{Role: "notice", Content: "the last tool call was made, but its reply was not kept: the user sent a new prompt first.", Shown: "the last tool call's reply was not kept: you sent a prompt first"})
 	case a.proposal != nil && a.proposal.Continue || a.pendingTool != nil:
-		probe.Messages = append(probe.Messages, session.Message{Role: "notice", Content: "the last request was not run: the user sent a new prompt before deciding on it."})
+		probe.Messages = append(probe.Messages, session.Message{Role: "notice", Content: "the last request was not run: the user sent a new prompt before deciding on it.", Shown: "the last request was not run: you sent a prompt first"})
 	}
 	probe.Messages = append(probe.Messages, session.Message{Role: "user", Content: text})
 	if _, err := a.chatBudget(probe); err != nil {
@@ -172,7 +172,7 @@ func (a *App) sendQueued() tea.Cmd {
 func (a *App) takeQueued(candidate *session.Session) bool {
 	spoken := func(m session.Message) bool { return m.Role == "notice" && m.Content == userSpeaks }
 	if a.direct && len(a.queued) > 0 && !slices.ContainsFunc(candidate.Messages, spoken) {
-		candidate.Messages = append(candidate.Messages, session.Message{Role: "notice", Content: userSpeaks})
+		candidate.Messages = append(candidate.Messages, session.Message{Role: "notice", Content: userSpeaks, Shown: forUser[userSpeaks]})
 	}
 	for _, text := range a.queued {
 		candidate.Messages = append(candidate.Messages, session.Message{Role: "user", Content: text})
@@ -421,12 +421,13 @@ func (a *App) resumeCut() tea.Cmd {
 	}
 	if a.cuts >= cutResumes {
 		a.agentStopped = true
-		a.unanswered(fmt.Sprintf("the reply was cut for length %d times in a row and was not taken up again. the turn has ended and continues when the user sends a prompt.", a.cuts+1), "the reply keeps running out of room · send a prompt or /retry to continue")
+		a.unanswered(fmt.Sprintf("the reply was cut for length %d times in a row and was not taken up again. the turn has ended and continues when the user sends a prompt.", a.cuts+1),
+			fmt.Sprintf("the reply ran out of room %d times in a row · send a prompt to go on", a.cuts+1), "the reply keeps running out of room · send a prompt or /retry to continue")
 		return nil
 	}
 
 	a.cuts++
-	a.unanswered("your reply above was cut off: it ran out of room. continue from exactly where it stopped, without repeating what is already written. a request that was being written when it was cut was not made: make it again if it is still needed.", "the reply ran out of room · continuing")
+	a.unanswered("your reply above was cut off: it ran out of room. continue from exactly where it stopped, without repeating what is already written. a request that was being written when it was cut was not made: make it again if it is still needed.", "the reply ran out of room and is taken up where it stopped", "the reply ran out of room · continuing")
 	return a.continueEvidence()
 }
 

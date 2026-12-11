@@ -135,7 +135,7 @@ func (c *Client) privateRequest(request ollama.Request) (*Client, ollama.Request
 				request.Messages[i].Content = contextual.ModernizeTools(request.Messages[i].Content)
 			}
 		}
-		request.Messages[i].Thinking, request.Messages[i].Thought = "", 0
+		request.Messages[i].Thinking, request.Messages[i].Thought, request.Messages[i].Shown = "", 0, ""
 	}
 	if replayed {
 		request.Messages = contextual.NativeHistory(request.Messages, request.Tools)
