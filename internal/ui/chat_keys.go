@@ -7,7 +7,8 @@ import (
 	"github.com/charmbracelet/x/ansi"
 )
 
-// ensureChatCursor initializes and clamps the chat cursor, then brings it into view.
+// ensureChatCursor initializes and clamps the chat cursor, then brings it into view. a window at the end of a
+// conversation that has a request waiting starts on that request's row.
 func (a *App) ensureChatCursor() {
 	lines := a.transcript(a.chatWidth())
 	if a.chatCursor < 0 {
@@ -15,6 +16,9 @@ func (a *App) ensureChatCursor() {
 		if a.follow {
 			a.chatCursor = max(0, len(lines)-a.chatHeight())
 			a.offset = a.chatCursor
+		}
+		if n := len(lines); a.follow && n > 0 && lines[n-1].Section == "waiting" {
+			a.chatCursor = n - 1
 		}
 	}
 	a.chatCursor = max(0, min(a.chatCursor, len(lines)-1))
@@ -69,6 +73,9 @@ func (a *App) chatKey(k tea.KeyMsg) tea.Cmd {
 		case "enter":
 			a.ensureChatCursor()
 			lines := a.transcript(a.chatWidth())
+			if len(lines) > 0 && lines[a.chatCursor].Section == "waiting" {
+				return a.openHeld(true)
+			}
 			if len(lines) > 0 && lines[a.chatCursor].Block >= 0 {
 				return a.editCursorBlock(lines[a.chatCursor])
 			}

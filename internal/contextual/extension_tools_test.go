@@ -29,10 +29,11 @@ func TestExtensionCallsNormalizeAgainstFrozenSchemas(t *testing.T) {
 	if display := DisplayContent(content); strings.Contains(display, "wraith-tool") || !strings.Contains(display, "[tool · inspect]") {
 		t.Fatalf("extension protocol leaked into display: %s", display)
 	}
-	for _, mode := range []string{"blocks", ""} {
-		if _, err := NormalizeAction(mode, "", []ollama.Call{call}, catalog); err == nil {
-			t.Fatalf("extension available in mode %q", mode)
-		}
+	if _, err := NormalizeAction("blocks", "", []ollama.Call{call}, catalog); err != nil {
+		t.Fatalf("an extension is not available in blocks mode: %v", err)
+	}
+	if _, err := NormalizeAction("", "", []ollama.Call{call}, catalog); err == nil {
+		t.Fatal("extension available in a request that takes no requests")
 	}
 	if _, err := NormalizeAction("agent", "", []ollama.Call{call}); err == nil {
 		t.Fatal("unadvertised extension accepted")

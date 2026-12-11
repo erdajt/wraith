@@ -33,7 +33,7 @@ func (a *App) transcript(w int) []rendered {
 // only thinking is drawn muted, whatever follows the assistant's text; only its fences are numbered for /blocks.
 // every queued row has its own source line, so a cursor resting on one stays there when the view is rebuilt.
 // a wrapped row hangs under its text: its Indent is how many leading cells hold no source text, and its Cell the
-// source cell of what follows them.
+// source cell of what follows them. a request that waits for the user in blocks mode is the last row.
 func (a *App) windowTranscript(view *conversationView, w int, focused bool) []rendered {
 	p := a.Config.Palette()
 	if view.surface != nil {
@@ -258,6 +258,10 @@ func (a *App) windowTranscript(view *conversationView, w int, focused bool) []re
 	for _, change := range a.deferred {
 		add(ink(p.Muted, "◇ after this response · "+clean(change.said)), -1)
 		sourceLine++
+	}
+	if a.quiet() {
+		section, sourceLine, sourceCell, hang = "waiting", 0, 0, 4
+		add("  "+bold(p.Warn, "⎿ ")+ink(p.FG, clean(a.waits))+ink(p.Muted, " · waits for you · enter decides"), -1)
 	}
 	view.reflow(out)
 	return out

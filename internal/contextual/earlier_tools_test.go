@@ -87,8 +87,11 @@ func TestTheCoreOffersOnlyTheCommandRequest(t *testing.T) {
 	if err := ValidateTool(request, "agent", catalog); err != nil {
 		t.Fatalf("an offered tool was refused: %v", err)
 	}
-	if err := ValidateTool(request, "blocks", catalog); err == nil {
-		t.Fatal("a tool call was accepted outside agent mode")
+	if err := ValidateTool(request, "blocks", catalog); err != nil {
+		t.Fatalf("an offered tool was refused in blocks mode: %v", err)
+	}
+	if err := ValidateTool(request, "", catalog); err == nil {
+		t.Fatal("a tool call was accepted in a request that takes no requests")
 	}
 }
 

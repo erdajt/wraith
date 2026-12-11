@@ -6,6 +6,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/erdajt/wraith/internal/judge"
+	"github.com/erdajt/wraith/internal/session"
 )
 
 // inputLive reports whether the user is in the middle of input that a dialog opening now would capture.
@@ -31,12 +32,30 @@ func (a *App) inputLive() bool {
 // where nobody could answer it. open runs before any dialog exists, so no key meant for something else answers it.
 // a conversation holds one question at a time: its loop makes no model call while one waits, so no second arises.
 func (a *App) raise(label string, open func() tea.Cmd) tea.Cmd {
+	a.waits = ""
 	if !a.onScreen() || a.inputLive() {
 		a.held = &question{label, open}
 		return nil
 	}
 	a.held, a.wary = nil, false
 	return open()
+}
+
+// propose puts a request the assistant made before the user. outside blocks mode it is raised as a question.
+// in blocks mode nothing opens by itself: the request waits as a row at the end of the conversation, which says
+// what it is, until the user opens it there or with /pending.
+func (a *App) propose(label, row string, open func() tea.Cmd) tea.Cmd {
+	if a.protocol() != "blocks" {
+		return a.raise(label, open)
+	}
+	a.held, a.waits = &question{label, open}, row
+	a.notice = "the " + label + " waits · enter on its row or /pending decides"
+	return nil
+}
+
+// quiet reports a request that waits as a row of the conversation and opens only when the user asks.
+func (c *conversation) quiet() bool {
+	return c.held != nil && c.waits != ""
 }
 
 // deciding reports whether a command request has its dialog or is about to get it.
@@ -51,11 +70,11 @@ func (a *App) openHeld(asked bool) tea.Cmd {
 	if a.held == nil || !a.onScreen() || a.busy || a.loading || a.editing || a.popup != nil || a.pluginDialog != nil {
 		return nil
 	}
-	if !asked && a.inputLive() {
+	if !asked && (a.inputLive() || a.quiet()) {
 		return nil
 	}
 	open := a.held.open
-	a.held, a.wary = nil, !asked
+	a.held, a.waits, a.wary = nil, "", !asked
 	return open()
 }
 
@@ -66,7 +85,7 @@ func (a *App) lend(asked bool) tea.Cmd {
 	}
 	var next *conversation
 	for _, c := range a.beside() {
-		if c.held == nil && c.popup == nil {
+		if c.held == nil && c.popup == nil || !asked && c.popup == nil && c.quiet() {
 			continue
 		}
 		if next == nil || c.Session.Created.Before(next.Session.Created) || c.Session.Created.Equal(next.Session.Created) && c.Session.ID < next.Session.ID {
@@ -82,7 +101,7 @@ func (a *App) lend(asked bool) tea.Cmd {
 			return nil
 		}
 		open := a.held.open
-		a.held, a.wary = nil, !asked
+		a.held, a.waits, a.wary = nil, "", !asked
 		return open()
 	})
 	a.unlend()
@@ -118,7 +137,7 @@ func (a *App) waiting() string {
 
 // dropHeld forgets a held question together with the work it belonged to.
 func (a *App) dropHeld() {
-	a.held = nil
+	a.held, a.waits = nil, ""
 }
 
 // approveProposal opens the approval of the pending request, if it still exists.
@@ -180,7 +199,11 @@ func (a *App) offer() tea.Cmd {
 			return a.startJudge(judge.Action{Command: a.Variables.Redact(p.Command), Background: p.Background}, p, nil)
 		}
 	}
-	return a.raise("command approval", a.approveProposal)
+	row := "command"
+	if p := a.proposal; p != nil {
+		row = session.Brief(p.Title, "", p.Command)
+	}
+	return a.propose("command approval", a.Variables.Redact(row), a.approveProposal)
 }
 
 // mode is the execution mode in force: the saved one, or dangerous while that is switched on.

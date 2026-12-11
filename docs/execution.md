@@ -9,7 +9,7 @@ outside blocks mode, approved commands return their input, status and bounded ou
 
 `execution.mode` is the one setting for how the assistant runs things. the header shows the mode in force, `/mode` reports it and `/mode NAME` changes it.
 
-- **blocks**: the assistant suggests commands in ordinary blocks and may request one for approval. it does not continue on its own, and it sees a command's output only when you share it or `execution.auto_share` is on.
+- **blocks**: the assistant suggests commands in ordinary blocks and may ask for a command, a file or a change to one. nothing it asks for opens a dialog: the request waits as the last row of the conversation, such as `edit scan.go · +3 −1 · waits for you`, until you press `enter` on that row, click it or run `/pending`, which opens the same question manual mode asks. a window that takes the focus while it shows the end of the conversation starts on that row. one request waits at a time. sending a prompt first sets it aside, and the assistant is told that a read or a change was not decided. tools that never ask, such as the task list or starting an agent, run as they do in manual mode. the assistant sees a command's output only when you share it or `execution.auto_share` is on.
 - **manual**, the default: the assistant works through a task. every command and every tool call that asks opens its approval, and each result returns to the assistant. agents start without a dialog, and each command an agent asks for still opens one.
 - **auto**: as manual, with a check in front of the dialog. each command and each tool call that would ask is first shown to a separate model call. what the check calls safe runs without asking; everything else opens the ordinary approval with the check's reason on it.
 - **dangerous**: as manual, with no dialog. the assistant's commands and tool calls, and those of its agents, run as asked. `/mode dangerous` turns it on. it lasts until wraith quits or you choose another mode, and it is never read from or written to configuration, so a workspace never starts in it.
@@ -58,7 +58,7 @@ the assistant changes files with the tools of the `quill` package: `read`, `edit
 - **manual** shows the change as a diff and waits. `apply` writes it. `edit` opens the new text in your editor: if you save a change, your text is what gets written, at once, and the assistant is told the file is not exactly what it wrote; if you leave it as it was, or your editor only ended the last line, you are back at the question. `view full diff` shows every line and `esc` there returns to the question, and `reject` or `esc` writes nothing and ends the turn.
 - **auto** writes a change to a file inside the working directory without asking. it asks, and says why, for a file outside it, for anything under a `.git` directory and for wraith's own configuration. a working directory that is `/` or your home bounds nothing, so there it also asks for everything when the directory is `/`, and for the hidden files and directories of your home, such as `.bashrc` and `.ssh`, when it is your home.
 - **dangerous** writes every change without asking.
-- **blocks** offers the assistant no tools, so it changes no file.
+- **blocks** asks as manual mode does, but the change waits as a row of the conversation until you open it.
 
 a path that does not start at the root is read from the directory the assistant's commands run in: `terminal.directory`, or the directory wraith was started in. that is also the working directory auto mode means.
 

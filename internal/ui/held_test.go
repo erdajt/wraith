@@ -359,3 +359,21 @@ func TestBlockRunOverAHeldRequestTellsTheModel(t *testing.T) {
 	}
 	finishJobs(t, a)
 }
+
+// TestBlocksModeKeepsARequestedCommandInTheConversationUntilTheUserOpensIt opens no approval by itself for a
+// command the assistant asks for: the request waits as a row, and /pending opens its approval.
+func TestBlocksModeKeepsARequestedCommandInTheConversationUntilTheUserOpensIt(t *testing.T) {
+	a := fixture(t)
+	a.width, a.height = 120, 40
+	a.Config.Execution.Mode = "blocks"
+	a.receive(streamMsg{Final: true, Chunk: ollama.Response{Done: true, Message: session.Message{Role: "assistant", Content: "```wraith-run\n{\"title\":\"print a letter\",\"command\":\"printf x\",\"reason\":\"test\"}\n```"}}})
+	a.openHeld(false)
+	lines := a.transcript(a.chatWidth())
+	if a.proposal == nil || a.popup != nil || a.busy || !a.quiet() || lines[len(lines)-1].Section != "waiting" || a.waits != "print a letter" {
+		t.Fatalf("the request does not wait as a row: popup %v, waits %q", a.popup, a.waits)
+	}
+	a.runCommand("pending")
+	if a.popup == nil || a.popup.Kind != "approval" || a.quiet() {
+		t.Fatal("/pending did not open the approval of the request that waited")
+	}
+}

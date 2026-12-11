@@ -439,7 +439,7 @@ func (a *App) resumeCut() tea.Cmd {
 func (a *App) act(m streamMsg) tea.Cmd {
 	a.proposal = nil
 
-	if a.protocol() == "agent" {
+	{
 		tool, err := contextual.RequestedTool(m.Chunk.Message.Content)
 		if err != nil {
 			a.notice = "tool request rejected: " + err.Error()

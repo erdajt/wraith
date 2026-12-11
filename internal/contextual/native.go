@@ -28,7 +28,8 @@ func NativePolicy(mode string, replayed bool) string {
 		return "Execution mode: agent.\n" + acting + "To run a shell command, " + policy + "\n" + waited + "For long work set background to true: " + background + "\n" + closing
 	}
 	return "Execution mode: blocks.\nPresent suggested commands in ordinary shell code blocks for the user to inspect, edit or run. To ask for one to be run, " + policy + `
-Output stays private unless the user shares it. Do not assume a command succeeded or infer hidden output, and do not continue on your own: wait for the user or shared results.`
+Output stays private unless the user shares it. Do not assume a command succeeded or infer hidden output, and do not continue on your own: wait for the user or shared results.
+A request waits in the conversation until the user opens it; a file you ask a tool to read reaches you, and a change you ask a tool to make is written, only once they allow it.`
 }
 
 const (

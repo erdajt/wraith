@@ -181,7 +181,8 @@ func (a *App) offerChange(result toolReplyMsg) tea.Cmd {
 		return a.applyChange(result)
 	}
 	a.call.result = &result
-	return a.raise("file change", func() tea.Cmd {
+	row := fmt.Sprintf("%s · +%d −%d", result.evidence.Message().Activity().Headline, c.added, c.removed)
+	return a.propose("file change", a.Variables.Redact(row), func() tea.Cmd {
 		a.changeDialog(c)
 		a.cautious()
 		return nil

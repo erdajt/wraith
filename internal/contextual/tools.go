@@ -146,8 +146,8 @@ func ValidateTool(request *ToolRequest, mode string, catalog *modeltool.Catalog)
 	if request == nil {
 		return nil
 	}
-	if mode != "agent" {
-		return errors.New("tool requests require agent execution mode")
+	if mode != "agent" && mode != "blocks" {
+		return errors.New("tool requests are unavailable in this request")
 	}
 	if request.Tool != "extension" {
 		return errors.New("unknown tool; request an advertised extension tool")

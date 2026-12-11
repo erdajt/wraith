@@ -9,9 +9,9 @@ import (
 	"github.com/erdajt/wraith/internal/ollama"
 )
 
-// extensionCatalog restricts model tools to ordinary agent requests.
+// extensionCatalog restricts model tools to ordinary requests in a mode that takes requests.
 func (c *Client) extensionCatalog(request ollama.Request) *modeltool.Catalog {
-	if request.ExecutionMode != "agent" || request.CompactionTask != "" || request.Format != nil {
+	if request.ExecutionMode != "agent" && request.ExecutionMode != "blocks" || request.CompactionTask != "" || request.Format != nil {
 		return nil
 	}
 	return c.Tools

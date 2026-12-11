@@ -37,7 +37,7 @@ func TestExtensionCatalogAdvertisementFollowsRequestPurpose(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			visible := request.ExecutionMode == "agent" && request.CompactionTask == "" && request.Format == nil
+			visible := (request.ExecutionMode == "agent" || request.ExecutionMode == "blocks") && request.CompactionTask == "" && request.Format == nil
 			advertised := false
 			for _, tool := range prepared.Tools {
 				advertised = advertised || tool.Function.Name == "inspect"

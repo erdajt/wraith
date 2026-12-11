@@ -93,7 +93,7 @@ func (a *App) runPendingTool() tea.Cmd {
 		if a.mode() == "auto" {
 			return a.startJudge(judge.Action{Tool: request.Name, Arguments: a.Variables.Redact(string(request.Arguments))}, nil, &request)
 		}
-		return a.raise("tool approval", func() tea.Cmd { return a.proposeExtension(request.Name, request.Arguments) })
+		return a.propose("tool approval", request.Name, func() tea.Cmd { return a.proposeExtension(request.Name, request.Arguments) })
 	}
 	if a.busy {
 		return nil

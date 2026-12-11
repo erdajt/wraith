@@ -61,6 +61,7 @@ type conversation struct {
 	notice string
 	popup  *menu
 	held   *question
+	waits  string
 	wary   bool
 
 	Variables         variables.Snapshot

@@ -51,16 +51,6 @@ func TestAgentApprovesRunsAndContinuesWithEvidence(t *testing.T) {
 	}
 }
 
-func TestBlocksModeOffersApprovalWithoutAutomaticOutputSharing(t *testing.T) {
-	a := fixture(t)
-	a.Config.Execution.Mode = "blocks"
-	a.receive(streamMsg{Final: true, Chunk: ollama.Response{Done: true, Message: session.Message{Role: "assistant", Content: "```wraith-run\n{\"command\":\"printf x\",\"reason\":\"test\"}\n```"}}})
-
-	if a.proposal == nil || a.popup == nil || a.popup.Kind != "approval" || a.busy {
-		t.Fatal("blocks mode did not offer approval")
-	}
-}
-
 func TestAgentStopsAtStepBudget(t *testing.T) {
 	a := fixture(t)
 	a.agentSteps = a.Config.Execution.MaxSteps
