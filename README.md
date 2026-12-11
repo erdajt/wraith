@@ -46,7 +46,7 @@ edit prompts with vim motions or your own editor. search and yank conversations.
 | conversation | shared-buffer horizontal and vertical splits, independent pane navigation, themed cursor, highlighted search, visual selection, complete-command yanks, user-message forks and archived assistant edits |
 | rendering | markdown headings, emphasis, tables, code blocks, streamed replies and expandable thinking |
 | commands | live slash and `:` completion, dotted settings categories, searchable pickers, configurable leader sequences and action-colored key hints |
-| execution | one mode setting: `manual` asks for each command with its reason, `auto` lets a check by the conversation's model approve what is safe and asks you for the rest, `dangerous` runs without asking and is never saved, `blocks` only suggests; run, hide output, edit, modify or reject |
+| execution | one mode setting: `manual` asks for each command with its reason, `auto` lets a check by the conversation's model approve what is safe and asks you for the rest, `dangerous` runs without asking and is never saved, in `blocks` each request waits as a row until you open it; run, hide output, edit, modify or reject |
 | agents | separate conversations the assistant starts, messages and stops, each on a page of its own, from the `agents` extension |
 | background work | job ids, live status/output, completion evidence, cancellation, timeouts and per-turn command/read budgets |
 | output | compressed history, retained prefix and tail, bounded literal/regex searches, line windows and explicit sharing |
@@ -106,7 +106,7 @@ approved agent commands run as tracked jobs. the chat stays available. `/jobs` s
 | execution mode | default output behavior |
 | --- | --- |
 | `manual`, `auto`, `dangerous` | approved commands run as tracked jobs and share bounded evidence |
-| `blocks` | approval remains available; output shares only on request or with auto sharing enabled |
+| `blocks` | a command, a read or a change waits as a row of the conversation until you open it; command output shares only on request or with auto sharing on |
 | any, explicit hide-output approval | command/status can be shared; output reads are denied until you share it |
 
 [![live output with a search match, vim cursor and reader controls](docs/assets/screenshots/output-detail.png)](docs/assets/screenshots/output.png)
