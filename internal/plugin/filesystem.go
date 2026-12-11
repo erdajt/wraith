@@ -78,7 +78,11 @@ func (op fileOperation) run(ctx context.Context) (result map[string]any, err err
 			}
 			return nil, err
 		}
-		return map[string]any{"path": op.path, "exists": true, "size": info.Size(), "mode": int(info.Mode().Perm()), "type": fileKind(info.Mode()), "modified_ms": info.ModTime().UnixMilli()}, nil
+		found := map[string]any{"path": op.path, "exists": true, "size": info.Size(), "mode": int(info.Mode().Perm()), "type": fileKind(info.Mode()), "modified_ms": info.ModTime().UnixMilli()}
+		if resolved, err := filepath.EvalSymlinks(op.path); op.follow && err == nil {
+			found["resolved"] = resolved
+		}
+		return found, nil
 	case "list":
 		directory, err := os.OpenFile(op.path, os.O_RDONLY|unix.O_NONBLOCK, 0)
 		if err != nil {

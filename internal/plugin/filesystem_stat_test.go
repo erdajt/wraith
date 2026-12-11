@@ -40,6 +40,7 @@ end
 local result = fs.stat(root .. "/link", {missing_ok=true, follow=true})
 assert(result.exists and result.type == "file" and result.size == 4 and result.mode == 384)
 assert(type(result.modified_ms) == "number")
+assert(result.resolved:sub(-5) == "/file" and fs.stat(root .. "/link", {missing_ok=true}).resolved == nil)
 assert(fs.stat(root).exists and fs.stat(root).type == "directory")
 assert(fs.stat(root .. "/file", {missing_ok=true}).type == "file")
 assert(not pcall(fs.stat, root .. "/loop", {missing_ok=true, follow=true}))

@@ -113,7 +113,7 @@ synchronous methods return a result table or raise an error. every method also h
 | --- | --- | --- |
 | `fs.read(path, opts)` | `offset=0`, `max_bytes=1048576` | `path`, exact `data`, `offset`, `next_offset`, `truncated` |
 | `fs.write(path, data, opts)` | `overwrite=false`, `mode=384` | `path`, bytes written |
-| `fs.stat(path, opts)` | `follow=false`, `missing_ok=false` | `path`, `exists=true`, `size`, `mode`, `type`, `modified_ms`; absent paths with `missing_ok=true`: `path`, `exists=false` |
+| `fs.stat(path, opts)` | `follow=false`, `missing_ok=false` | `path`, `exists=true`, `size`, `mode`, `type`, `modified_ms`, and with `follow=true` `resolved`, the path with every link followed; absent paths with `missing_ok=true`: `path`, `exists=false` |
 | `fs.list(path, opts)` | `offset=0`, `limit=1024` | `path`, `entries`, `next_offset`, `truncated` |
 | `fs.mkdir(path, opts)` | `parents=false`, `mode=448` | `path` |
 | `fs.remove(path, opts)` | `recursive=false` | `path` |

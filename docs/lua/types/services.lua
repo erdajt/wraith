@@ -70,6 +70,7 @@ function wraith.resource.release(id) end
 ---@field mode integer permission bits
 ---@field type Wraith.FileKind
 ---@field modified_ms integer
+---@field resolved? string the path with every link on the way followed; with `follow=true`
 ---@class Wraith.FileMissing: Wraith.FilePathResult
 ---@field exists false
 ---@alias Wraith.FileStatResult Wraith.FileStat|Wraith.FileMissing
