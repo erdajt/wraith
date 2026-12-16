@@ -1,7 +1,9 @@
 package ui
 
 import (
+	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -23,6 +25,7 @@ type editedMsg struct {
 	Parent         *menu
 	Staged         *stagedEdit
 	Kind, Language string
+	SessionID      string
 	File           *editor.File
 	Index          int
 	Err            error
@@ -31,6 +34,7 @@ type editedMsg struct {
 // edit prepares an editing file and hands terminal control to the configured editor.
 // the editor takes the terminal, so it waits for a reply being written, which could not be read behind it.
 func (a *App) edit(kind, language, text string, index int) tea.Cmd {
+	sessionID := a.Session.ID
 	var call *toolCall
 	var change *fileChange
 	parent := a.popup
@@ -44,6 +48,10 @@ func (a *App) edit(kind, language, text string, index int) tea.Cmd {
 	}
 	if a.shown.busy || a.busy && a.conversation == a.root() {
 		return a.afterTurn("editor", "the editor", func() tea.Cmd {
+			if kind == "file" && a.Session.ID != sessionID {
+				a.notice = "the file editor was set aside when the conversation changed"
+				return nil
+			}
 			if kind == "change" {
 				a.reconcileCall()
 				if a.call != call || a.offered() != change || change.settled {
@@ -83,6 +91,25 @@ func (a *App) edit(kind, language, text string, index int) tea.Cmd {
 
 	ext := ".md"
 	switch kind {
+	case "file":
+		target := text
+		if !filepath.IsAbs(target) || resolved(target) != target {
+			a.notice = "the original file location changed · open it directly in your editor"
+			return nil
+		}
+		before, err := fileText(target)
+		if err != nil {
+			a.notice = err.Error()
+			return nil
+		}
+		info, err := os.Stat(target)
+		if err != nil {
+			a.notice = err.Error()
+			return nil
+		}
+		change = &fileChange{Path: target, target: target, before: before, existed: true, mode: info.Mode().Perm()}
+		text = string(before)
+		ext = filepath.Ext(target)
 	case "change":
 		if c := a.offered(); c != nil && filepath.Ext(c.target) != "" {
 			ext = filepath.Ext(c.target)
@@ -163,7 +190,7 @@ func (a *App) edit(kind, language, text string, index int) tea.Cmd {
 		a.popup = nil
 	}
 	return tea.ExecProcess(cmd, func(err error) tea.Msg {
-		return editedMsg{owner: owner, Kind: kind, Language: language, File: f, Index: index, Err: err, Staged: staged, Call: call, Change: change, Parent: parent}
+		return editedMsg{owner: owner, Kind: kind, Language: language, File: f, Index: index, Err: err, Staged: staged, Call: call, Change: change, Parent: parent, SessionID: sessionID}
 	})
 }
 
@@ -238,6 +265,26 @@ func (a *App) applyEdit(m editedMsg) tea.Cmd {
 		var cmd tea.Cmd
 		cmd, applied = a.changeEdited(text)
 		return cmd
+	}
+	if m.Kind == "file" {
+		if a.Session.ID != m.SessionID || m.Change == nil {
+			a.notice = "the conversation changed while the editor was open"
+			return nil
+		}
+		if text == string(m.Change.before) {
+			applied = true
+			a.notice = "file unchanged"
+			return nil
+		}
+		m.Change.Content = text
+		if err := writeChange(m.Change); err != nil {
+			a.notice = err.Error()
+			return nil
+		}
+		a.changed = slices.DeleteFunc(a.changed, func(k kept) bool { return k.path == m.Change.target })
+		applied = true
+		a.unanswered("the user edited a previously changed file in their editor; read the files you intend to change before changing them again.", "you edited a previously changed file", "saved "+a.pathShown(m.Change.target))
+		return nil
 	}
 	if !saved {
 		a.notice = "editor closed without saving"

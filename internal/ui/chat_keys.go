@@ -81,6 +81,17 @@ func (a *App) chatKey(k tea.KeyMsg) tea.Cmd {
 				}
 				return cmd
 			}
+			if a.selected >= 0 && a.selected < len(a.Session.Messages) {
+				if e := a.Session.Messages[a.selected].Evidence; e != nil {
+					if e.Target != "" {
+						return a.edit("file", "", e.Target, -1)
+					}
+					if e.Diff != "" {
+						a.notice = "this older row has no original file path"
+						return nil
+					}
+				}
+			}
 			if len(lines) > 0 && lines[a.chatCursor].Block >= 0 {
 				return a.editCursorBlock(lines[a.chatCursor])
 			}

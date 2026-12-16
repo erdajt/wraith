@@ -221,12 +221,8 @@ func (a *App) refuseChange(result toolReplyMsg, why string) tea.Cmd {
 // diff, not the text the call carried, and the conversation keeps what the file held before the turn, for /undo.
 func (a *App) applyChange(result toolReplyMsg) tea.Cmd {
 	c := result.change
-	now, err := fileText(c.target)
-	if c.existed && (err != nil || string(now) != string(c.before)) || !c.existed && !errors.Is(err, fs.ErrNotExist) {
-		return a.refuseChange(result, c.Path+" changed while the change waited: read it again before you change it")
-	}
-	if err = fsutil.Replace(c.target, []byte(c.Content), c.mode); err != nil {
-		return a.refuseChange(result, "the file was not written: "+err.Error())
+	if err := writeChange(c); err != nil {
+		return a.refuseChange(result, err.Error())
 	}
 	c.settled = true
 
@@ -253,6 +249,21 @@ func (a *App) applyChange(result toolReplyMsg) tea.Cmd {
 	}
 	result.evidence = &done
 	return a.finishCall(result)
+}
+
+// writeChange refuses stale file contents and redirected locations before replacing text.
+func writeChange(c *fileChange) error {
+	if len(c.Content) > changeLimit {
+		return fmt.Errorf("the new text is larger than %d kib", changeLimit>>10)
+	}
+	now, err := fileText(c.target)
+	if resolved(c.target) != c.target || c.existed && (err != nil || string(now) != string(c.before)) || !c.existed && !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("%s changed while the change waited: read it again before you change it", c.Path)
+	}
+	if err := fsutil.Replace(c.target, []byte(c.Content), c.mode); err != nil {
+		return fmt.Errorf("the file was not written: %w", err)
+	}
+	return nil
 }
 
 // changeAction carries out what the user chose for an offered change.

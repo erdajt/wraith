@@ -75,6 +75,8 @@ a change is never written by the tool itself: the tool hands wraith the file as 
 
 an editor that fails or returns text that cannot be applied keeps its temporary file for recovery; the status names its path. unchanged text returns to the same permission menu and selection. a deferred editor is set aside if you leave that menu before it opens. edited files have the same 1 mib limit as proposed changes.
 
+`enter` on a completed file-change row opens the file's current contents in your configured editor. the row keeps its original location across directory changes and saved sessions; older rows without that location cannot open a file. saving changed text applies it only if the file and its location still match what the editor opened. your edit is not part of the assistant's `/undo`: undo leaves that file alone. the assistant receives a notice to reread before changing files, without your edited contents or an automatic model call. editors requested during a reply wait for it to finish or be cancelled; replacing the conversation sets aside queued editing.
+
 full command, read and tool-request previews use the same read-only viewer. `/` searches, `v` or `V` selects, and `y` yanks. `esc` first leaves search or selection. local `:` input accepts `q` or `quit`; it does not run workspace commands. `ctrl+c` still cancels the pending request.
 
 a path that does not start at the root is read from the directory the assistant's commands run in: `terminal.directory`, or the directory wraith was started in. that is also the working directory auto mode means.
