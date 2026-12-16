@@ -136,9 +136,13 @@ function wraith.hooks.remove(id) end
 ---@field keep_alive string
 ---@field format? Wraith.JSON
 ---@field tools? {type: 'function', ['function']: {name: string, description: string, parameters: Wraith.Schema}}[]
+---@class Wraith.ProviderDraft
+---@field name? string|userdata appended name fragment; json.null means omitted
+---@field arguments? string|userdata appended JSON text fragment; json.null means omitted
 ---@class Wraith.ProviderDelta
 ---@field content? string
 ---@field thinking? string
+---@field draft? Wraith.ProviderDraft|userdata one native call preview; json.null means omitted
 ---@class Wraith.ProviderResult: Wraith.ProviderDelta
 ---@field calls? {name: string, arguments: table<string, Wraith.JSON>}[] at most one native call
 ---@field reason? 'stop'|'length'

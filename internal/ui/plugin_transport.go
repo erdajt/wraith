@@ -24,11 +24,17 @@ type luaProvider struct {
 type providerDelta struct {
 	Content      string         `json:"content,omitempty"`
 	Thinking     string         `json:"thinking,omitempty"`
+	Draft        *providerDraft `json:"draft,omitempty"`
 	Calls        []providerCall `json:"calls,omitempty"`
 	Reason       string         `json:"reason,omitempty"`
 	PromptTokens int            `json:"prompt_tokens,omitempty"`
 	OutputTokens int            `json:"output_tokens,omitempty"`
 	Duration     int64          `json:"duration_ns,omitempty"`
+}
+
+type providerDraft struct {
+	Name      string `json:"name,omitempty"`
+	Arguments string `json:"arguments,omitempty"`
 }
 
 type providerCall struct {
@@ -208,6 +214,7 @@ func (p *luaProvider) Chat(ctx context.Context, request ollama.Request, emit fun
 		result.Message.Content, result.Message.Thinking = content.String(), thinking.String()
 	}()
 	bytesSeen := 0
+	nameBytes, argumentBytes := 0, 0
 	for {
 		event, err := invocation.Next(ctx)
 		if err != nil {
@@ -225,7 +232,7 @@ func (p *luaProvider) Chat(ctx context.Context, request ollama.Request, emit fun
 			return result, errors.New("extension provider response exceeds 16 mib")
 		}
 		if !event.Final && (len(delta.Calls) > 0 || delta.Reason != "" || delta.PromptTokens != 0 || delta.OutputTokens != 0 || delta.Duration != 0) {
-			return result, errors.New("extension provider deltas may contain only content and thinking")
+			return result, errors.New("extension provider deltas may contain only content, thinking and draft")
 		}
 		if delta.PromptTokens < 0 || delta.OutputTokens < 0 || delta.Duration < 0 || len(delta.Calls) > 1 || delta.Reason != "" && delta.Reason != "stop" && delta.Reason != "length" {
 			return result, errors.New("extension provider returned invalid completion metadata")
@@ -241,11 +248,24 @@ func (p *luaProvider) Chat(ctx context.Context, request ollama.Request, emit fun
 		if event.Final && response.Reason == "" {
 			response.Reason = "stop"
 		}
+		var drafts []ollama.CallDelta
+		if draft := delta.Draft; draft != nil && (draft.Name != "" || draft.Arguments != "") {
+			nameBytes += len(draft.Name)
+			argumentBytes += len(draft.Arguments)
+			if len(request.Tools) == 0 || nameBytes > 128 || argumentBytes > modeltool.MaxArguments {
+				return result, errors.New("extension provider returned an invalid native draft")
+			}
+			drafts = []ollama.CallDelta{{Name: draft.Name, Arguments: draft.Arguments}}
+		} else if event.Final && len(request.Tools) > 0 && nameBytes == 0 && argumentBytes == 0 && len(response.Calls) > 0 {
+			call := response.Calls[0]
+			drafts = []ollama.CallDelta{{Name: call.Name, Arguments: string(call.Arguments)}}
+		}
 		content.WriteString(delta.Content)
 		thinking.WriteString(delta.Thinking)
 		if emit != nil {
 			chunk := response
 			chunk.Calls = nil
+			chunk.Drafts = drafts
 			emit(chunk)
 		}
 		if event.Final {
