@@ -144,7 +144,7 @@ func (a *App) extensionAction(action string) tea.Cmd {
 		_ = json.Indent(&pretty, p.Extension.Arguments, "", "  ")
 		return a.editRequest("extension-tool", "json", pretty.String())
 	case "view":
-		a.showText("command-preview", "extension request", fmt.Sprintf("%s\n\nreason: %s\nowner: %s\nworking directory: %s\ntimeout: %s", p.Resolved, p.Reason, p.Extension.Definition.Owner, p.launch.Directory, p.timeout))
+		a.showPreview("command-preview", "extension request", fmt.Sprintf("%s\n\nreason: %s\nowner: %s\nworking directory: %s\ntimeout: %s", p.Resolved, p.Reason, p.Extension.Definition.Owner, p.launch.Directory, p.timeout))
 		a.popup.Hints = "esc returns to approval"
 	case "cancel":
 		a.declineCommand()

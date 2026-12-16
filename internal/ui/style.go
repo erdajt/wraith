@@ -54,13 +54,14 @@ func diffLine(p palette, line string) string {
 
 // clean removes terminal controls and bidirectional overrides while preserving line breaks.
 func clean(s string) string {
+	return strings.ReplaceAll(cleanText(s), "\t", " ")
+}
+
+func cleanText(s string) string {
 	s = ansi.Strip(s)
 	return strings.Map(func(r rune) rune {
-		if r == '\n' {
+		if r == '\n' || r == '\t' {
 			return r
-		}
-		if r == '\t' {
-			return ' '
 		}
 		if unicode.IsControl(r) || r >= 0x202a && r <= 0x202e || r >= 0x2066 && r <= 0x2069 {
 			return -1

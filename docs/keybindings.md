@@ -96,6 +96,8 @@ streaming leaves frozen views in place. wrapping and thinking expansion retain s
 | settings | `?` explain selected option, `e` edit config |
 | pins | `e` edit, `d` remove |
 | private variables | `n/e` editor, `g` scope, `d` remove |
+| full approval preview | vim motions, `/` search, `v`/`V` select, `y` yank; `:q` returns without deciding |
+| full diff | both sides scroll together; `tab` selects the other side, including on narrow terminals |
 | job output | vim navigation, `/` search, visual selection and yanks; `r` refresh |
 | selected job | `ctrl+x` cancel |
 | private output | `ctrl+g` share with the agent |

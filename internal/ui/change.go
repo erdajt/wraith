@@ -262,7 +262,7 @@ func (a *App) changeAction(action string) tea.Cmd {
 		a.popup = nil
 		return a.edit("change", "", c.Content, -1)
 	case "view":
-		a.showText("change-preview", "full diff · "+a.pathShown(c.target), c.unified)
+		a.showDiff("full diff · "+a.pathShown(c.target), string(c.before), c.Content)
 		a.popup.Hints = "esc returns to the change"
 	case "modify":
 		what := a.Variables.Redact(a.pathShown(c.target))

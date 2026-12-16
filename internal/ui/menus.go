@@ -12,6 +12,9 @@ import (
 func (a *App) menuKey(k tea.KeyMsg) tea.Cmd {
 	key := k.String()
 	m := a.popup
+	if m.Preview != nil {
+		return a.previewKey(k)
+	}
 	if m.Reader != nil {
 		return a.readerKey(k)
 	}
@@ -158,6 +161,9 @@ func (a *App) menuKey(k tea.KeyMsg) tea.Cmd {
 		}
 		choice := m.Items[m.Index]
 		a.popup = nil
+		if choice.Value == "view" && slices.Contains([]string{"approval", "change", "read"}, m.Kind) {
+			a.popup = m
+		}
 		switch m.Kind {
 		case "fork":
 			if choice.Value == "yes" {

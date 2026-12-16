@@ -69,9 +69,7 @@ func TestAReadIsAStepTheUserApprovesInManualMode(t *testing.T) {
 			default:
 			}
 			a.readAction("view")
-			for _, line := range a.popup.Items {
-				preview += line.Label
-			}
+			preview = a.popup.Preview.readers[0].Buffer.String()
 			a.menuKey(tea.KeyMsg{Type: tea.KeyEsc})
 			if a.popup == nil || a.popup.Kind != "read" {
 				return nil

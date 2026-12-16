@@ -31,13 +31,9 @@ func TestApprovalPreviewUsesFrozenShellArguments(t *testing.T) {
 	}
 
 	a.approvalAction("view")
-	var full strings.Builder
-	for _, item := range a.popup.Items {
-		full.WriteString(item.Label)
-		full.WriteByte('\n')
-	}
+	full := a.popup.Preview.readers[0].Buffer.String()
 
-	if !strings.Contains(full.String(), resolved) || !strings.Contains(full.String(), "reason: inspect old's.example") {
-		t.Fatalf("full preview differs from frozen approval: %s", full.String())
+	if !strings.Contains(full, resolved) || !strings.Contains(full, "reason: inspect old's.example") {
+		t.Fatalf("full preview differs from frozen approval: %s", full)
 	}
 }

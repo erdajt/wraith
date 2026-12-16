@@ -71,7 +71,7 @@ func (a *App) readAction(action string) tea.Cmd {
 		a.popup, r.settled = nil, true
 		return a.finishCall(*a.call.result)
 	case "view":
-		a.showText("read-preview", "what the assistant would read · "+a.Variables.Redact(a.pathShown(r.Path)), a.Variables.Redact(a.call.result.evidence.Output))
+		a.showPreview("read-preview", "what the assistant would read · "+a.Variables.Redact(a.pathShown(r.Path)), a.Variables.Redact(a.call.result.evidence.Output))
 		a.popup.Hints = "esc returns to the question"
 	case "cancel":
 		a.declineRead()

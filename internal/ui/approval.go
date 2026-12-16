@@ -34,7 +34,7 @@ func (a *App) approvalAction(action string) tea.Cmd {
 		for _, entry := range a.proposal.launch.Environment {
 			review.WriteString(strconv.Quote(entry) + "\n")
 		}
-		a.showText("command-preview", "full command", review.String())
+		a.showPreview("command-preview", "full command", review.String())
 		a.popup.Hints = "esc returns to approval"
 	case "modify":
 		a.openModification()

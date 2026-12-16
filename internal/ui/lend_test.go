@@ -65,6 +65,16 @@ func TestBackgroundApprovalIsLentToTheScreen(t *testing.T) {
 	if !a.inputLive() || a.actionAllowed("prompt.send") {
 		t.Fatal("a lent dialog does not hold back other input")
 	}
+	parent := c.popup
+	choose(t, parent, "view")
+	a.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	for _, ch := range ":q" {
+		a.Update(key(string(ch)))
+	}
+	a.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	if c.popup != parent || a.popup != nil || a.lent != c {
+		t.Fatal("return from preview lost the lent approval owner")
+	}
 
 	choose(t, c.popup, "run")
 	a.Update(tea.KeyMsg{Type: tea.KeyEnter})
@@ -102,6 +112,9 @@ func TestLentDialogDeclineAndCancelEndOnlyThatTurn(t *testing.T) {
 				choose(t, c.popup, "cancel")
 				a.Update(tea.KeyMsg{Type: tea.KeyEnter})
 			} else {
+				choose(t, c.popup, "view")
+				a.Update(tea.KeyMsg{Type: tea.KeyEnter})
+				a.Update(key(":"))
 				a.Update(tea.KeyMsg{Type: tea.KeyCtrlC})
 			}
 			report := ended(t, a, c)

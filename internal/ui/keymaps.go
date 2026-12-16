@@ -20,6 +20,9 @@ func (a *App) inputMode() string {
 		return "picker"
 	}
 	if a.popup != nil {
+		if p := a.popup.Preview; p != nil {
+			return "output." + editorMode(p.readers[p.active].Buffer.Mode, p.readers[p.active].Buffer.Pending)
+		}
 		if a.popup.Reader != nil {
 			return "output." + editorMode(a.popup.Reader.Buffer.Mode, a.popup.Reader.Buffer.Pending)
 		}
@@ -89,6 +92,10 @@ func (a *App) key(k tea.KeyMsg) tea.Cmd {
 	if key == "ctrl+c" || key == a.Config.Keys["cancel"] {
 		a.keyPending = nil
 		return a.cancelInput()
+	}
+	if a.popup != nil && a.popup.Preview != nil && a.popup.Preview.commandMode {
+		a.keyPending = nil
+		return a.previewKey(k)
 	}
 	if key != "esc" || !a.Config.EscapeCancels || !a.normal() {
 		a.lastEscape = time.Time{}
@@ -280,7 +287,7 @@ func (a *App) cancelInput() tea.Cmd {
 	if a.popup == nil && a.shellFocused() {
 		return a.terminalKey(tea.KeyMsg{Type: tea.KeyCtrlC})
 	}
-	if view := a.focusedSurfaceView(); view != nil {
+	if view := a.focusedSurfaceView(); a.popup == nil && view != nil {
 		view.reader.Buffer.Key("esc", "")
 		a.commandMode = false
 		return nil

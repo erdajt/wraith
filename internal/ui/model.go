@@ -30,6 +30,7 @@ import (
 type item struct{ Label, Value, Detail string }
 type menu struct {
 	Back                 *menu
+	Preview              *preview
 	Reader               *reader
 	Record               runner.Record
 	Input                *vim.Buffer

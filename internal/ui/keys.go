@@ -15,7 +15,7 @@ func (a *App) keyDefault(k tea.KeyMsg) tea.Cmd {
 	if a.popup == nil && a.shellFocused() {
 		return a.terminalKey(k)
 	}
-	if view := a.focusedSurfaceView(); view != nil && !a.commandMode {
+	if view := a.focusedSurfaceView(); a.popup == nil && view != nil && !a.commandMode {
 		b := view.reader.Buffer
 		if b.Mode == "normal" && b.Pending == "" && (key == a.Config.Leader || a.Config.Leader == "space" && key == " ") {
 			a.openLeader("")

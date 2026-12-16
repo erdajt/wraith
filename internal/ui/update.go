@@ -103,7 +103,7 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			a.notice = "copied to system clipboard and wraith register"
 		}
 	case tea.MouseMsg:
-		return a, a.mouse(m)
+		return a, a.within(a.lent, func() tea.Cmd { return a.mouse(m) })
 	case tea.KeyMsg:
 		a.lastKey = time.Now()
 		if c := a.lent; c != nil {
