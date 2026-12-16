@@ -104,12 +104,17 @@ func (r *reader) lines(width, height int, p palette) []string {
 
 // styledLines applies cached line styles beneath the reader's search, selection and cursor.
 func (r *reader) styledLines(width, height int, p palette, focused bool, style func(int, string) string) []string {
+	return r.projectedLines(width, height, p, focused, style, nil)
+}
+
+// a projection owns its viewport and maps display rows to source lines; -1 leaves a blank.
+func (r *reader) projectedLines(width, height int, p palette, focused bool, style func(int, string) string, projection []int) []string {
 	if width <= 0 || height <= 0 {
 		return nil
 	}
 	b := r.Buffer
 	text := strings.Split(string(b.Text), "\n")
-	row, lineStart, position := 0, 0, 0
+	row, lineStart := 0, 0
 	for i, ch := range b.Text[:min(b.Pos, len(b.Text))] {
 		if ch == '\n' {
 			row++
@@ -118,50 +123,61 @@ func (r *reader) styledLines(width, height int, p palette, focused bool, style f
 	}
 	column, _ := runeDisplayRange(text[row], b.Pos-lineStart, b.Pos-lineStart)
 
-	if row < r.Offset {
-		r.Offset = row
+	if projection == nil {
+		if row < r.Offset {
+			r.Offset = row
+		}
+		if row >= r.Offset+height {
+			r.Offset = row - height + 1
+		}
+		r.Offset = max(0, min(r.Offset, max(0, len(text)-height)))
 	}
-	if row >= r.Offset+height {
-		r.Offset = row - height + 1
+	starts := make([]int, len(text))
+	for i := 1; i < len(text); i++ {
+		starts[i] = starts[i-1] + utf8.RuneCountInString(text[i-1]) + 1
 	}
-	r.Offset = max(0, min(r.Offset, max(0, len(text)-height)))
 	left, right := b.Selection()
 	out := make([]string, 0, height)
-	for i, line := range text {
-		size := len([]rune(line))
-		if i >= r.Offset && i < r.Offset+height {
-			styled := ink(p.FG, expandTabs(line, 0))
-			if style != nil {
-				styled = style(i, line)
+	for display := r.Offset; display < r.Offset+height; display++ {
+		i := display
+		if projection != nil {
+			i = -1
+			if display >= 0 && display < len(projection) {
+				i = projection[display]
 			}
-			styled = highlightMatches(styled, b.SearchQuery(), p)
-			if left >= 0 && right > position && left <= position+size {
-				runes := []rune(line)
-				start := max(0, left-position)
-				end := min(size, right-position)
-				if start <= end {
-					from, to := runeDisplayRange(string(runes), start, end)
-					styled = highlightRange(styled, from, to, p.Second, p)
-				}
-			}
-
-			if focused && i == row {
-				if b.Mode == "insert" && column == ansi.StringWidth(styled) {
-					styled += " "
-				}
-				styled = cursorText(styled, column, p)
-			}
-
-			horizontal := 0
-			if i == row && column >= width {
-				horizontal = column - width + 1
-			}
-			out = append(out, fit(ansi.Cut(styled, horizontal, horizontal+width), width))
 		}
-		position += size + 1
-	}
-	for len(out) < height {
-		out = append(out, strings.Repeat(" ", width))
+		if i < 0 || i >= len(text) {
+			out = append(out, strings.Repeat(" ", width))
+			continue
+		}
+
+		line, position := text[i], starts[i]
+		size := utf8.RuneCountInString(line)
+		styled := ink(p.FG, expandTabs(line, 0))
+		if style != nil {
+			styled = style(i, line)
+		}
+		styled = highlightMatches(styled, b.SearchQuery(), p)
+		if left >= 0 && right > position && left <= position+size {
+			start, end := max(0, left-position), min(size, right-position)
+			if start <= end {
+				from, to := runeDisplayRange(line, start, end)
+				styled = highlightRange(styled, from, to, p.Second, p)
+			}
+		}
+
+		if focused && i == row {
+			if b.Mode == "insert" && column == ansi.StringWidth(styled) {
+				styled += " "
+			}
+			styled = cursorText(styled, column, p)
+		}
+
+		horizontal := 0
+		if i == row && column >= width {
+			horizontal = column - width + 1
+		}
+		out = append(out, fit(ansi.Cut(styled, horizontal, horizontal+width), width))
 	}
 	return out
 }
