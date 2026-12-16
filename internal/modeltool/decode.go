@@ -18,6 +18,7 @@ const maxSchema = 32 << 10
 const MaxArguments = 256 << 10
 
 const maxDepth = 16
+const maxArgumentNodes = 4096
 
 type valueSize struct {
 	nodes int

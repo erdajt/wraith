@@ -60,7 +60,7 @@ func (s *Schema) Validate(raw []byte) error {
 	if s == nil || s.resolved == nil {
 		return errors.New("tool schema is unavailable")
 	}
-	value, size, err := decode(raw, 4096, MaxArguments)
+	value, size, err := decode(raw, maxArgumentNodes, MaxArguments)
 	if err != nil {
 		return fmt.Errorf("tool arguments: %w", err)
 	}
