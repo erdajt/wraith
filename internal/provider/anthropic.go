@@ -164,6 +164,7 @@ func (a *API) Anthropic(ctx context.Context, req ollama.Request, emit func(ollam
 		}
 
 		text, thinking := "", ""
+		var drafts []ollama.CallDelta
 		switch event.Type {
 		case "message_start":
 			result.PromptCount = int(event.Message.Usage.InputTokens)
@@ -176,6 +177,7 @@ func (a *API) Anthropic(ctx context.Context, req ollama.Request, emit func(ollam
 					return &ollama.ActionError{Problem: "native request must stream arguments after its empty input object"}
 				}
 				callIndex, callClosed, calls = int(event.Index), false, append(calls, ollama.Call{Name: event.ContentBlock.Name})
+				drafts = append(drafts, ollama.CallDelta{Index: len(calls) - 1, Name: event.ContentBlock.Name})
 			}
 			text, thinking = event.ContentBlock.Text, event.ContentBlock.Thinking
 			if kind := event.ContentBlock.Type; (kind == "thinking" || kind == "redacted_thinking") && thinking == "" && emit != nil {
@@ -190,6 +192,9 @@ func (a *API) Anthropic(ctx context.Context, req ollama.Request, emit func(ollam
 				call.Arguments = append(call.Arguments, event.Delta.PartialJSON...)
 				if len(call.Arguments) > modeltool.MaxArguments {
 					return &ollama.ActionError{Problem: fmt.Sprintf("native arguments exceed %d kib", modeltool.MaxArguments>>10)}
+				}
+				if event.Delta.PartialJSON != "" {
+					drafts = append(drafts, ollama.CallDelta{Index: len(calls) - 1, Arguments: event.Delta.PartialJSON})
 				}
 			}
 			text, thinking = event.Delta.Text, event.Delta.Thinking
@@ -217,8 +222,8 @@ func (a *API) Anthropic(ctx context.Context, req ollama.Request, emit func(ollam
 			return errors.New("provider response exceeds 16 mib")
 		}
 
-		if emit != nil && (text != "" || thinking != "") {
-			emit(ollama.Response{Message: session.Message{Role: "assistant", Content: text, Thinking: thinking}})
+		if emit != nil && (text != "" || thinking != "" || len(drafts) > 0) {
+			emit(ollama.Response{Drafts: drafts, Message: session.Message{Role: "assistant", Content: text, Thinking: thinking}})
 		}
 		return nil
 	}
