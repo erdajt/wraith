@@ -1,13 +1,19 @@
 package provider
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
+	"io"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/erdajt/wraith/internal/config"
 	"github.com/erdajt/wraith/internal/contextual"
+	"github.com/erdajt/wraith/internal/modeltool"
 	"github.com/erdajt/wraith/internal/ollama"
 	"github.com/erdajt/wraith/internal/session"
 )
@@ -20,7 +26,15 @@ func TestOpenAINativeArgumentsStreamIntoOneApprovalRequest(t *testing.T) {
 	profile.ActionProtocol = "native"
 	c.Providers[c.Provider] = profile
 	client := New(c)
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	previewed, written := make(chan struct{}), make(chan struct{})
+	opened := false
 	client.HTTP.Transport = transport(func(r *http.Request) (*http.Response, error) {
+		if opened {
+			return nil, errors.New("unexpected repair of valid native request")
+		}
+		opened = true
 		var body map[string]json.RawMessage
 		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 			t.Fatal(err)
@@ -28,11 +42,52 @@ func TestOpenAINativeArgumentsStreamIntoOneApprovalRequest(t *testing.T) {
 		if len(body["tools"]) == 0 || body["parallel_tool_calls"] != nil {
 			t.Fatal("missing serialized tool contract")
 		}
-		return response("data: " + `{"choices":[{"index":0,"delta":{"content":"checking\n","tool_calls":[{"index":0,"id":"call_one","type":"function","function":{"name":"request_command","arguments":"{\"command\":\"printf "}}]}}]}` + "\n\n" +
-			"data: " + `{"choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"ready\",\"reason\":\"check\"}"}}]},"finish_reason":"tool_calls"}]}` + "\n\ndata: [DONE]\n\n"), nil
+		reader, writer := io.Pipe()
+		stop := context.AfterFunc(r.Context(), func() { reader.CloseWithError(r.Context().Err()) })
+		go func() {
+			defer close(written)
+			defer stop()
+			defer writer.Close()
+			if _, err := io.WriteString(writer, "data: "+`{"choices":[{"index":0,"delta":{"content":"checking\n","tool_calls":[{"index":0,"id":"call_one","type":"function","function":{"name":"request_com","arguments":"{\"command\":\"printf "}}]}}]}`+"\n\n"); err != nil {
+				return
+			}
+			select {
+			case <-r.Context().Done():
+				return
+			case <-previewed:
+			}
+			_, err := io.WriteString(writer, "data: "+`{"choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"name":"mand","arguments":"ready\",\"reason\":\"check\"}"}}]},"finish_reason":"tool_calls"}]}`+"\n\ndata: [DONE]\n\n")
+			if err != nil && r.Context().Err() == nil {
+				t.Error(err)
+			}
+		}()
+		result := response("")
+		result.Body = reader
+		return result, nil
 	})
 	var streamed strings.Builder
-	result, err := client.ChatWithRepair(t.Context(), ollama.Request{ExecutionMode: "agent"}, func(update StreamUpdate) { streamed.WriteString(update.Chunk.Message.Content) })
+	var drafts [][]ollama.CallDelta
+	result, err := client.ChatWithRepair(ctx, ollama.Request{ExecutionMode: "agent"}, func(update StreamUpdate) {
+		if len(update.Chunk.Calls) != 0 {
+			t.Error("unvalidated call was emitted")
+		}
+		streamed.WriteString(update.Chunk.Message.Content)
+		if len(update.Chunk.Drafts) > 0 {
+			drafts = append(drafts, update.Chunk.Drafts)
+			if len(drafts) == 1 {
+				close(previewed)
+			}
+		}
+	})
+	cancel()
+	select {
+	case <-written:
+	case <-time.After(time.Second):
+		t.Fatal("stream writer did not stop")
+	}
+	if len(drafts) != 2 || !slices.Equal(drafts[0], []ollama.CallDelta{{Index: 0, Name: "request_com", Arguments: `{"command":"printf `}}) || !slices.Equal(drafts[1], []ollama.CallDelta{{Index: 0, Name: "mand", Arguments: `ready","reason":"check"}`}}) || len(result.Drafts) != 0 {
+		t.Fatalf("draft fragments changed or were delayed until completion: %+v, %v", drafts, err)
+	}
 	request, decodeErr := contextual.RequestedCommand(result.Message.Content)
 	if err != nil || decodeErr != nil || request == nil || request.Command != "printf ready" || streamed.String() != result.Message.Content {
 		t.Fatalf("streamed call failed: %+v, %v, %v", result, err, decodeErr)
@@ -73,23 +128,42 @@ func TestOpenAINativeArgumentsStreamIntoOneApprovalRequest(t *testing.T) {
 func TestOpenAINativeFailuresNeverReturnCalls(t *testing.T) {
 	t.Parallel()
 	first := "data: " + `{"choices":[{"delta":{"tool_calls":[{"index":0,"id":"one","function":{"name":"request_command","arguments":"{}"}}]}}]}` + "\n\n"
+	oversize, err := json.Marshal(strings.Repeat("x", modeltool.MaxArguments))
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, tail := range []string{
 		"",
 		"data: " + `{"choices":[{"finish_reason":"length"}]}` + "\n\ndata: [DONE]\n\n",
 		"data: " + `{"choices":[{"delta":{"tool_calls":[{"index":1,"id":"two"}]}}]}` + "\n\n",
-		"data: " + `{"choices":[{"delta":{"tool_calls":[{"index":0,"id":"two"}]}}]}` + "\n\n",
+		"data: " + `{"choices":[{"delta":{"tool_calls":[{"index":0,"id":"two","function":{"arguments":"rejected-id"}}]}}]}` + "\n\n",
+		"data: " + `{"choices":[{"delta":{"tool_calls":[{"index":2,"function":{"arguments":"rejected-order"}}]}}]}` + "\n\n",
+		"data: " + `{"choices":[{"delta":{"tool_calls":[{"index":0,"function":{"arguments":` + string(oversize) + `}}]}}]}` + "\n\n",
 		"data: " + `{"error":{"message":"failed"}}` + "\n\n",
 		"data: " + `{"choices":[{"finish_reason":"tool_calls"}]}` + "\n\ndata: [DONE]\n\ndata: " + `{"choices":[{"delta":{"content":"late"}}]}` + "\n\n",
 	} {
 		api := &API{Config: config.DefaultProviders()["openai"], HTTP: &http.Client{Transport: transport(func(r *http.Request) (*http.Response, error) { return response(first + tail), nil })}}
+		var drafts []ollama.CallDelta
 		result, err := api.OpenAI(t.Context(), ollama.Request{Tools: contextual.ActionTools("agent")}, func(chunk ollama.Response) {
 			if len(chunk.Calls) != 0 {
 				t.Fatal("unvalidated call was emitted")
 			}
+			drafts = append(drafts, chunk.Drafts...)
 		})
-		if err == nil || len(result.Calls) > 0 {
-			t.Fatal("failed stream returned a call")
+		if err == nil || len(result.Calls) > 0 || !slices.Equal(drafts, []ollama.CallDelta{{Index: 0, Name: "request_command", Arguments: "{}"}}) {
+			t.Fatalf("failed stream returned a call or emitted rejected fragments: %v", err)
 		}
+	}
+	api := &API{Config: config.DefaultProviders()["openai"], HTTP: &http.Client{Transport: transport(func(r *http.Request) (*http.Response, error) {
+		return response(strings.Replace(first, `"index":0`, `"index":-1`, 1)), nil
+	})}}
+	result, err := api.OpenAI(t.Context(), ollama.Request{Tools: contextual.ActionTools("agent")}, func(chunk ollama.Response) {
+		if len(chunk.Calls)+len(chunk.Drafts) > 0 {
+			t.Fatal("negative call index was emitted")
+		}
+	})
+	if err == nil || len(result.Calls) > 0 {
+		t.Fatal("negative call index was accepted")
 	}
 }
 
@@ -117,7 +191,15 @@ func TestSeveralNativeCallsOfOneAnswerComeInTheirOrder(t *testing.T) {
 		return response(stream.String()), nil
 	})
 	request := ollama.Request{ExecutionMode: "agent", Options: ollama.Options{Predict: 256, Context: 100000}, Messages: []session.Message{{Role: "user", Content: "check both"}}}
-	result, err := client.ChatWithRepair(t.Context(), request, nil)
+	var drafts []ollama.CallDelta
+	result, err := client.ChatWithRepair(t.Context(), request, func(update StreamUpdate) { drafts = append(drafts, update.Chunk.Drafts...) })
+	if !slices.Equal(drafts, []ollama.CallDelta{
+		{Index: 0, Name: "request_command", Arguments: `{"command":"printf one",`},
+		{Index: 0, Arguments: `"reason":"first"}`},
+		{Index: 1, Name: "request_command", Arguments: `{"command":"printf two","reason":"second"}`},
+	}) {
+		t.Fatalf("same-name calls lost their draft order: %+v", drafts)
+	}
 	first, firstErr := contextual.RequestedCommand(result.Message.Content)
 	if err != nil || firstErr != nil || first == nil || first.Command != "printf one" || len(result.Further) != 1 || !strings.HasPrefix(result.Message.Content, "two checks") {
 		t.Fatalf("the first call: %+v %v %v further=%v", first, err, firstErr, result.Further)

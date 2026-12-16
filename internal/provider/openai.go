@@ -136,8 +136,9 @@ func (a *API) OpenAI(ctx context.Context, req ollama.Request, emit func(ollama.R
 			if result.Reason != "" && (choice.Finish != "" || choice.Delta.Content != "" || choice.Delta.Reasoning != "" || len(choice.Delta.Tools) > 0) {
 				return &ollama.ActionError{Problem: "provider choice continued after its finish reason"}
 			}
+			var drafts []ollama.CallDelta
 			for _, delta := range choice.Delta.Tools {
-				if len(req.Tools) == 0 || choice.Index != 0 || delta.Index < len(calls)-1 || delta.Index > len(calls) || delta.Index >= ollama.MaxCalls || result.Reason != "" || result.Done || delta.Type != "" && delta.Type != "function" {
+				if len(req.Tools) == 0 || choice.Index != 0 || delta.Index < 0 || delta.Index < len(calls)-1 || delta.Index > len(calls) || delta.Index >= ollama.MaxCalls || result.Reason != "" || result.Done || delta.Type != "" && delta.Type != "function" {
 					return &ollama.ActionError{Problem: "native request is unavailable, one too many or out of order"}
 				}
 				if delta.Index == len(calls) {
@@ -155,6 +156,9 @@ func (a *API) OpenAI(ctx context.Context, req ollama.Request, emit func(ollama.R
 				if len(call.Name) > 128 || len(call.Arguments) > modeltool.MaxArguments || len(*callID) > 256 {
 					return &ollama.ActionError{Problem: "native request exceeds its size limit"}
 				}
+				if delta.Function.Name != "" || delta.Function.Arguments != "" {
+					drafts = append(drafts, ollama.CallDelta{Index: delta.Index, Name: delta.Function.Name, Arguments: delta.Function.Arguments})
+				}
 			}
 
 			content.WriteString(choice.Delta.Content)
@@ -164,7 +168,7 @@ func (a *API) OpenAI(ctx context.Context, req ollama.Request, emit func(ollama.R
 			}
 
 			if emit != nil {
-				emit(ollama.Response{Message: session.Message{Role: "assistant", Content: choice.Delta.Content, Thinking: choice.Delta.Reasoning}})
+				emit(ollama.Response{Drafts: drafts, Message: session.Message{Role: "assistant", Content: choice.Delta.Content, Thinking: choice.Delta.Reasoning}})
 			}
 
 			if choice.Finish != "" {

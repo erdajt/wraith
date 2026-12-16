@@ -56,6 +56,7 @@ type Request struct {
 }
 type Response struct {
 	Calls        []Call          `json:"-"`
+	Drafts       []CallDelta     `json:"-"`
 	Further      []string        `json:"-"`
 	Thinks       bool            `json:"-"`
 	Stage        string          `json:"-"`

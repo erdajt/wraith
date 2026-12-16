@@ -21,6 +21,12 @@ type Call struct {
 	Arguments json.RawMessage
 }
 
+type CallDelta struct {
+	Index     int
+	Name      string
+	Arguments string
+}
+
 type ActionError struct{ Problem string }
 
 // Error describes a rejected native request without exposing its arguments.
