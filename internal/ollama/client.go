@@ -272,6 +272,7 @@ func (c *Client) Chat(ctx context.Context, req Request, emit func(Response)) (Re
 			if len(req.Tools) == 0 || len(calls) >= MaxCalls || len(call.Function.Name) > 128 || len(call.Function.Arguments) > modeltool.MaxArguments {
 				return result, &ActionError{Problem: "native request is unavailable, one too many or exceeds its size limit"}
 			}
+			chunk.Drafts = append(chunk.Drafts, CallDelta{Index: len(calls), Name: call.Function.Name, Arguments: string(call.Function.Arguments)})
 			calls = append(calls, Call{Name: call.Function.Name, Arguments: call.Function.Arguments})
 		}
 
@@ -287,6 +288,7 @@ func (c *Client) Chat(ctx context.Context, req Request, emit func(Response)) (Re
 
 		if chunk.Done {
 			result = chunk
+			result.Drafts = nil
 			result.Message = session.Message{Role: "assistant", Content: content.String(), Thinking: thinking.String()}
 			if len(calls) > 0 && chunk.Reason != "stop" {
 				return result, &ActionError{Problem: "native request ended without successful completion"}

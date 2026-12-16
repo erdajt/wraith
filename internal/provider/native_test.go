@@ -3,6 +3,7 @@ package provider
 import (
 	"encoding/json"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 
@@ -64,7 +65,14 @@ func TestOllamaNativeActionContinuesWithItsCallAndResult(t *testing.T) {
 {"done":true,"done_reason":"stop"}`), nil
 	})
 	var streamed strings.Builder
-	result, err := client.ChatWithRepair(t.Context(), request, func(update StreamUpdate) { streamed.WriteString(update.Chunk.Message.Content) })
+	var drafts []ollama.CallDelta
+	result, err := client.ChatWithRepair(t.Context(), request, func(update StreamUpdate) {
+		streamed.WriteString(update.Chunk.Message.Content)
+		drafts = append(drafts, update.Chunk.Drafts...)
+	})
+	if !slices.Equal(drafts, []ollama.CallDelta{{Index: 0, Name: "request_command", Arguments: `{"command":"printf wraith::TARGET","reason":"check output"}`}}) || len(result.Drafts) > 0 {
+		t.Fatalf("available native arguments were not previewed exactly once: %+v", drafts)
+	}
 	command, decodeErr := contextual.RequestedCommand(result.Message.Content)
 	if err != nil || decodeErr != nil || command == nil || command.Command != "printf wraith::TARGET" || streamed.String() != result.Message.Content || len(result.Calls) > 0 {
 		t.Fatalf("native approval request failed: %+v, %v, %v", result, err, decodeErr)
@@ -80,6 +88,7 @@ func TestNativeActionFailuresUseBoundedRepair(t *testing.T) {
 	for _, arguments := range []string{`{"command":"printf wraith::MISSING","reason":"check"}`, `{"command":"true","reason":"check","extra":true}`} {
 		client := New(config.Default())
 		calls, retries := 0, 0
+		var order []int
 		client.HTTP.Transport = transport(func(r *http.Request) (*http.Response, error) {
 			calls++
 			return response(`{"message":{"tool_calls":[{"function":{"name":"request_command","arguments":` + arguments + `}}]}}` + "\n" + `{"done":true,"done_reason":"stop"}`), nil
@@ -87,9 +96,16 @@ func TestNativeActionFailuresUseBoundedRepair(t *testing.T) {
 		result, err := client.ChatWithRepair(t.Context(), ollama.Request{Capabilities: []string{"tools"}, ExecutionMode: "agent"}, func(update StreamUpdate) {
 			if update.Retry > 0 {
 				retries++
+				order = append(order, update.Retry)
+			}
+			for _, draft := range update.Chunk.Drafts {
+				if draft.Index != 0 || draft.Name != "request_command" || draft.Arguments != arguments {
+					t.Fatalf("repaired native draft changed: %+v", draft)
+				}
+				order = append(order, 0)
 			}
 		})
-		if err == nil || calls != 4 || retries != 3 || !result.Message.Interrupted || len(result.Calls) > 0 {
+		if err == nil || calls != 4 || retries != 3 || !result.Message.Interrupted || len(result.Calls)+len(result.Drafts) > 0 || !slices.Equal(order, []int{0, 1, 0, 2, 0, 3, 0}) {
 			t.Fatalf("invalid native request escaped repair bounds: calls=%d retries=%d result=%+v err=%v", calls, retries, result, err)
 		}
 	}
