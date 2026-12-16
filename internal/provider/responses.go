@@ -13,7 +13,6 @@ import (
 
 	"github.com/erdajt/wraith/internal/chatgpt"
 	"github.com/erdajt/wraith/internal/config"
-	"github.com/erdajt/wraith/internal/modeltool"
 	"github.com/erdajt/wraith/internal/ollama"
 	"github.com/erdajt/wraith/internal/session"
 	"github.com/openai/openai-go/v3/option"
@@ -181,16 +180,28 @@ func (a *API) Responses(ctx context.Context, req ollama.Request, emit func(ollam
 	stream := service.NewStreaming(ctx, params)
 	defer stream.Close()
 
-	var calls []ollama.Call
+	var calls responseCalls
 	take := func(event responses.ResponseStreamEventUnion) error {
 		if result.Done {
 			return errors.New("provider stream continued after completion")
 		}
 		text, thinking := "", ""
+		var drafts []ollama.CallDelta
 		switch event.Type {
-		case "response.output_item.added":
-			if event.Item.Type == "reasoning" && emit != nil {
-				emit(ollama.Response{Thinks: true})
+		case "response.output_item.added", "response.output_item.done", "response.function_call_arguments.delta", "response.function_call_arguments.done":
+			if (event.Type == "response.output_item.added" || event.Type == "response.output_item.done") && event.Item.Type != "function_call" {
+				if event.Type == "response.output_item.added" && event.Item.Type == "reasoning" && emit != nil {
+					emit(ollama.Response{Thinks: true})
+				}
+				break
+			}
+			if len(req.Tools) == 0 {
+				return &ollama.ActionError{Problem: "native request is unavailable"}
+			}
+			var err error
+			drafts, err = calls.take(event)
+			if err != nil {
+				return err
 			}
 		case "response.output_text.delta":
 			text = event.Delta
@@ -200,18 +211,6 @@ func (a *API) Responses(ctx context.Context, req ollama.Request, emit func(ollam
 			if result.Message.Thinking != "" {
 				thinking = "\n\n"
 			}
-		case "response.output_item.done":
-			if event.Item.Type != "function_call" {
-				break
-			}
-			if len(req.Tools) == 0 || len(calls) >= ollama.MaxCalls {
-				return &ollama.ActionError{Problem: "native request is unavailable or one too many"}
-			}
-			arguments := event.Item.Arguments.OfString
-			if event.Item.CallID == "" || len(event.Item.CallID) > 256 || len(event.Item.Name) > 128 || len(arguments) > modeltool.MaxArguments {
-				return &ollama.ActionError{Problem: "native request exceeds its size limit"}
-			}
-			calls = append(calls, ollama.Call{Name: event.Item.Name, Arguments: json.RawMessage(arguments)})
 		case "response.completed", "response.incomplete":
 			result.Done, result.Reason = true, "stop"
 			if len(calls) > 0 {
@@ -235,8 +234,8 @@ func (a *API) Responses(ctx context.Context, req ollama.Request, emit func(ollam
 		if len(result.Message.Content)+len(result.Message.Thinking) > 16<<20 {
 			return errors.New("provider response exceeds 16 mib")
 		}
-		if emit != nil && (text != "" || thinking != "") {
-			emit(ollama.Response{Message: session.Message{Role: "assistant", Content: text, Thinking: thinking}})
+		if emit != nil && (text != "" || thinking != "" || len(drafts) > 0) {
+			emit(ollama.Response{Drafts: drafts, Message: session.Message{Role: "assistant", Content: text, Thinking: thinking}})
 		}
 		return nil
 	}
@@ -254,7 +253,14 @@ func (a *API) Responses(ctx context.Context, req ollama.Request, emit func(ollam
 		if result.Reason != "tool_calls" {
 			err = &ollama.ActionError{Problem: "native request ended without a successful tool completion"}
 		} else {
-			result.Calls = calls
+			var completed []ollama.Call
+			for _, call := range calls {
+				if !call.closed {
+					return result, &ollama.ActionError{Problem: "native request ended before its output item closed"}
+				}
+				completed = append(completed, call.call)
+			}
+			result.Calls = completed
 		}
 	}
 	return result, err

@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -76,7 +77,10 @@ func TestAChatGPTPlanReplyIsAskedForTheWayItsRouteTakesIt(t *testing.T) {
 		for _, event := range []string{
 			`{"type":"response.reasoning_summary_text.delta","delta":"weighing it"}`,
 			`{"type":"response.output_text.delta","delta":"checking"}`,
-			`{"type":"response.output_item.done","item":{"type":"function_call","call_id":"call_1","namespace":"wraith","name":"request_command","arguments":"{\"command\":\"printf ready\",\"reason\":\"check\"}"}}`,
+			`{"type":"response.output_item.added","output_index":2,"item":{"type":"function_call","id":"fc_1","call_id":"call_1","name":"request_command","arguments":""}}`,
+			`{"type":"response.function_call_arguments.delta","output_index":2,"item_id":"fc_1","delta":"{\"command\":\"printf "}`,
+			`{"type":"response.function_call_arguments.done","output_index":2,"item_id":"fc_1","arguments":"{\"command\":\"printf ready\",\"reason\":\"check\"}"}`,
+			`{"type":"response.output_item.done","output_index":2,"item":{"type":"function_call","id":"fc_1","call_id":"call_1","namespace":"wraith","name":"request_command","arguments":"{\"command\":\"printf ready\",\"reason\":\"check\"}"}}`,
 			`{"type":"response.completed","response":{"status":"completed","usage":{"input_tokens":11,"output_tokens":7}}}`,
 		} {
 			stream.WriteString("data: " + event + "\n\n")
@@ -84,7 +88,22 @@ func TestAChatGPTPlanReplyIsAskedForTheWayItsRouteTakesIt(t *testing.T) {
 		return response(stream.String()), nil
 	})
 	request := ollama.Request{Model: "gpt-test", ExecutionMode: "agent", Think: "high", Options: ollama.Options{Predict: 2048, Context: 100000}, Messages: []session.Message{{Role: "system", Content: "be brief"}, {Role: "user", Content: "is it up"}}}
-	result, err := client.Chat(t.Context(), request, nil)
+	var drafts [][]ollama.CallDelta
+	result, err := client.Chat(t.Context(), request, func(chunk ollama.Response) {
+		if len(chunk.Calls) > 0 {
+			t.Fatal("unvalidated call was emitted")
+		}
+		if len(chunk.Drafts) > 0 {
+			drafts = append(drafts, chunk.Drafts)
+		}
+	})
+	if !reflect.DeepEqual(drafts, [][]ollama.CallDelta{
+		{{Index: 0, Name: "request_command"}},
+		{{Index: 0, Arguments: `{"command":"printf `}},
+		{{Index: 0, Arguments: `ready","reason":"check"}`}},
+	}) || len(result.Drafts) > 0 {
+		t.Fatalf("draft snapshots duplicated or changed streamed arguments: %+v", drafts)
+	}
 	command, decoded := contextual.RequestedCommand(result.Message.Content)
 	if err != nil || decoded != nil || command.Command != "printf ready" || result.Message.Thinking != "weighing it" || result.PromptCount != 11 || result.EvalCount != 7 {
 		t.Fatalf("reply: %+v %v %v", result, err, decoded)
