@@ -28,6 +28,14 @@ func TestAFileAnAssistantsCommandWritesGetsARowWithItsDiff(t *testing.T) {
 		return response(`{"done":true,"message":{"role":"assistant","content":"written"}}`), nil
 	})
 	notes, made := filepath.Join(a.runDirectory(), "notes.txt"), filepath.Join(a.runDirectory(), "made.txt")
+	cwd, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.Config.Terminal.Directory, err = filepath.Rel(cwd, a.runDirectory())
+	if err != nil {
+		t.Fatal(err)
+	}
 	if err := os.WriteFile(notes, []byte("one\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -37,11 +45,19 @@ func TestAFileAnAssistantsCommandWritesGetsARowWithItsDiff(t *testing.T) {
 	finishJobs(t, a)
 	drain(t, a)
 
-	var rows []string
-	for _, message := range a.Session.Messages {
+	saved, err := a.Store.Load(a.Session.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var rows, targets []string
+	for _, message := range saved.Messages {
 		if e := message.Evidence; e != nil && e.Kind == "wrote" {
 			rows = append(rows, e.Title+"\n"+e.Diff)
+			targets = append(targets, e.Target)
 		}
+	}
+	if strings.Join(targets, "\n") != notes+"\n"+made {
+		t.Fatalf("the file rows did not retain their original targets: %q", targets)
 	}
 	if len(rows) != 2 || !strings.HasPrefix(rows[0], "wrote notes.txt · +1 −0\n") || !strings.Contains(rows[0], "\n one\n+two") || !strings.HasPrefix(rows[1], "created made.txt · +1 −0\n") {
 		t.Fatalf("the files the command wrote: %q", rows)

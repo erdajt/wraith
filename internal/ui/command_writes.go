@@ -40,6 +40,10 @@ func (a *App) watchWrites(record runner.Record) {
 		if !filepath.IsAbs(path) {
 			path = filepath.Join(record.Directory, path)
 		}
+		path, err := filepath.Abs(path)
+		if err != nil {
+			continue
+		}
 		path = resolved(filepath.Clean(path))
 		info, err := os.Stat(path)
 		switch {
@@ -114,7 +118,7 @@ func (a *App) writeRows(id string) []session.Message {
 		if len(unified) > diffKept {
 			unified = unified[:strings.LastIndexByte(unified[:diffKept], '\n')+1] + "… the rest of the diff is not kept"
 		}
-		evidence := session.Evidence{Kind: "wrote", Title: a.Variables.Redact(what + name + " · " + counts), Output: a.Variables.Redact(name + ": " + counts + " lines"), Diff: unified}
+		evidence := session.Evidence{Kind: "wrote", Title: a.Variables.Redact(what + name + " · " + counts), Output: a.Variables.Redact(name + ": " + counts + " lines"), Diff: unified, Target: write.path}
 		rows = append(rows, evidence.Message())
 	}
 	return rows

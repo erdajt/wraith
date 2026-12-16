@@ -53,6 +53,7 @@ type Evidence struct {
 	GapTo     int64        `json:"gap_to,omitempty"`
 	Search    bool         `json:"search,omitempty"`
 	File      string       `json:"file,omitempty"`
+	Target    string       `json:"target,omitempty"`
 	Page      *OutputPage  `json:"page,omitempty"`
 }
 

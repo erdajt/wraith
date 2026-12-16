@@ -2,6 +2,7 @@ package provider
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -194,7 +195,7 @@ func TestRedactionGrowthCannotOverflowProviderContext(t *testing.T) {
 func TestStructuredEvidenceSurvivesProviderRedaction(t *testing.T) {
 	client := New(config.Default())
 	client.Variables = variables.NewSnapshot([]variables.Entry{{Name: "TOKEN", Value: "ab"}, {Name: "FIELD", Value: "line"}}, nil)
-	evidence := session.Evidence{ID: strings.Repeat("ab", 12), Page: &session.OutputPage{Lines: []session.OutputLine{{Number: 1, Text: "ab line"}}}}
+	evidence := session.Evidence{ID: strings.Repeat("ab", 12), Target: "/local-only-sentinel/original.txt", Page: &session.OutputPage{Lines: []session.OutputLine{{Number: 1, Text: "ab line"}}}}
 	request := ollama.Request{Model: "test", Messages: []session.Message{evidence.Message()}}
 	_, prepared, err := client.privateRequest(request)
 	if err != nil {
@@ -209,8 +210,15 @@ func TestStructuredEvidenceSurvivesProviderRedaction(t *testing.T) {
 		t.Fatalf("redacted evidence left the notification frame: %q", message.Content)
 	}
 
-	if request.Messages[0].Evidence == nil {
+	if request.Messages[0].Evidence == nil || request.Messages[0].Evidence.Target != evidence.Target || evidence.Clone().Target != evidence.Target {
 		t.Fatal("request was mutated")
+	}
+	wire, err := json.Marshal(prepared)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(wire), "local-only-sentinel") || strings.Contains(string(wire), `"target"`) || strings.Contains(request.Messages[0].Content, "local-only-sentinel") {
+		t.Fatal("local file identity reached model content")
 	}
 }
 

@@ -51,6 +51,14 @@ func offeredChange(ctx context.Context, loop func(func() tea.Cmd), a *App) error
 // the file back what it held and tells the assistant.
 func TestAChangeToAFileAsksWithItsDiffInManualModeAndIsUndone(t *testing.T) {
 	a, seen := changing(t, "manual")
+	cwd, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.Config.Terminal.Directory, err = filepath.Rel(cwd, a.Directory)
+	if err != nil {
+		t.Fatal(err)
+	}
 	file := filepath.Join(a.Directory, "notes.txt")
 	if err := os.WriteFile(file, []byte("one\ntwo\n"), 0640); err != nil {
 		t.Fatal(err)
@@ -87,6 +95,19 @@ func TestAChangeToAFileAsksWithItsDiffInManualModeAndIsUndone(t *testing.T) {
 	found := answers(a)
 	if len(found) != 1 || found[0].Evidence.Diff != "@@ -1,2 +1,2 @@\n one\n-two\n+three" || found[0].Activity().Headline != "put notes.txt · +1 −1" {
 		t.Fatalf("the row of the change: %+v", found)
+	}
+	saved, err := a.Store.Load(a.Session.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var target string
+	for _, message := range saved.Messages {
+		if e := message.Evidence; e != nil && e.Tool == "put" {
+			target = e.Target
+		}
+	}
+	if found[0].Evidence.Target != file || target != file {
+		t.Fatal("the change did not retain its absolute local target")
 	}
 
 	a.runCommand("undo")
@@ -137,6 +158,14 @@ func TestAskingForADifferentChangeWritesNothingAndTakesTheUserToThePrompt(t *tes
 // question, a text that names no variable as it is written, and asks for a file elsewhere and for git's own.
 func TestAutoModeMakesAChangeInsideTheDirectoryAndAsksOutsideIt(t *testing.T) {
 	a, seen := changing(t, "auto")
+	cwd, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.Config.Terminal.Directory, err = filepath.Rel(cwd, a.Directory)
+	if err != nil {
+		t.Fatal(err)
+	}
 	concerns := map[string]string{
 		filepath.Join(t.TempDir(), "outside.txt"): "the file is outside the working directory",
 		".git/config": "the file is one of git's own",

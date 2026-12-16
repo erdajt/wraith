@@ -47,6 +47,9 @@ type kept struct {
 
 // resolved follows the links of a path as far as it exists, so a file is judged by where it really is.
 func resolved(path string) string {
+	if absolute, err := filepath.Abs(path); err == nil {
+		path = absolute
+	}
 	rest := ""
 	for at := path; ; {
 		if real, err := filepath.EvalSymlinks(at); err == nil {
@@ -109,6 +112,10 @@ func (a *App) prepareChange(c *fileChange) error {
 	target := c.Path
 	if !filepath.IsAbs(target) {
 		target = filepath.Join(a.runDirectory(), target)
+	}
+	target, err := filepath.Abs(target)
+	if err != nil {
+		return fmt.Errorf("resolve change path: %w", err)
 	}
 	target = resolved(filepath.Clean(target))
 	info, err := os.Stat(target)
@@ -226,6 +233,7 @@ func (a *App) applyChange(result toolReplyMsg) tea.Cmd {
 	a.keepChange(kept{path: c.target, before: c.before, existed: c.existed, mode: c.mode, after: sha256.Sum256([]byte(c.Content))})
 
 	done := *result.evidence
+	done.Target = c.target
 	if named, err := json.Marshal(map[string]string{"path": c.Path}); err == nil {
 		done.Command = done.Tool + " " + a.Variables.Redact(string(named))
 	}
