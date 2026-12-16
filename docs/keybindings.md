@@ -58,7 +58,7 @@ press tab to focus the transcript. `/` searches previous prompts and replies; it
 
 `[` and `]` select messages. `za` toggles the selected thinking section or [activity row](usage.md); clicking its header does the same. thinking is stored separately from the assistant's answer and uses the theme's muted color.
 
-visual selection yanks prose character by character. if a selection touches a command block, the whole command is copied without fences or decoration. enter on a command opens its editor. enter on a request that waits for you in blocks mode opens its question. enter on an assistant message offers its blocks. `/blocks` opens the block list directly.
+visual selection yanks prose character by character. if a selection touches a command block, the whole command is copied without fences or decoration. enter on a command opens its editor. enter on a file change waiting in blocks mode opens its proposed text in your configured editor; click or `/pending` opens its permission menu. enter on other waiting requests opens their question. enter on an assistant message offers its blocks. `/blocks` opens the block list directly.
 
 `ctrl+e` on a user message asks to fork. accepting creates a new conversation with the earlier turns and puts the selected message in the prompt. the original conversation remains saved. assistant edits archive the original before replacing its text.
 

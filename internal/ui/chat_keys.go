@@ -74,7 +74,12 @@ func (a *App) chatKey(k tea.KeyMsg) tea.Cmd {
 			a.ensureChatCursor()
 			lines := a.transcript(a.chatWidth())
 			if len(lines) > 0 && lines[a.chatCursor].Section == "waiting" {
-				return a.openRow()
+				held, change := a.held, a.offered()
+				cmd := a.openRow()
+				if held != nil && a.held == nil && change != nil && a.offered() == change && a.popup != nil && a.popup.Kind == "change" {
+					return a.changeAction("edit")
+				}
+				return cmd
 			}
 			if len(lines) > 0 && lines[a.chatCursor].Block >= 0 {
 				return a.editCursorBlock(lines[a.chatCursor])

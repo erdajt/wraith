@@ -259,7 +259,9 @@ func (a *App) changeAction(action string) tea.Cmd {
 		a.popup = nil
 		return a.applyChange(*a.call.result)
 	case "edit":
-		a.popup = nil
+		if a.popup == nil {
+			a.changeDialog(c)
+		}
 		return a.edit("change", "", c.Content, -1)
 	case "view":
 		a.showDiff("full diff · "+a.pathShown(c.target), string(c.before), c.Content)
@@ -281,22 +283,25 @@ func (a *App) changeAction(action string) tea.Cmd {
 // changeEdited takes back the text of an offered change from the user's editor. a text they changed is theirs to
 // apply, so it is written at once; one they left as it was brings the question back. an editor that only ended
 // the last line, as vim does on saving, changed nothing.
-func (a *App) changeEdited(text string) tea.Cmd {
+func (a *App) changeEdited(text string) (tea.Cmd, bool) {
 	c := a.offered()
 	switch {
 	case c == nil:
 		a.notice = "the change is no longer waiting"
-		return nil
+		return nil, false
+	case len(text) > changeLimit:
+		a.notice = fmt.Sprintf("the new text is larger than %d kib", changeLimit>>10)
+		return nil, false
 	case strings.TrimSuffix(text, "\n") == strings.TrimSuffix(c.Content, "\n"):
-		a.changeDialog(c)
 		a.notice = "nothing changed in the editor · the change still waits for you"
-		return nil
+		return nil, true
 	case c.existed && text == string(c.before):
-		return a.refuseChange(*a.call.result, "the user set the text back to what the file already held: nothing was changed")
+		return a.refuseChange(*a.call.result, "the user set the text back to what the file already held: nothing was changed"), true
 	}
 	c.Content, c.edited = text, true
 	c.unified, c.added, c.removed = diff.Unified(string(c.before), text, 3)
-	return a.applyChange(*a.call.result)
+	cmd := a.applyChange(*a.call.result)
+	return cmd, c.settled
 }
 
 // declineChange leaves the file as it is, ends the turn that asked for the change and tells the model.

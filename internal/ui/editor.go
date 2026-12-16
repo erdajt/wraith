@@ -18,6 +18,9 @@ type stagedEdit struct {
 
 type editedMsg struct {
 	owner          *conversation
+	Call           *toolCall
+	Change         *fileChange
+	Parent         *menu
 	Staged         *stagedEdit
 	Kind, Language string
 	File           *editor.File
@@ -28,8 +31,32 @@ type editedMsg struct {
 // edit prepares an editing file and hands terminal control to the configured editor.
 // the editor takes the terminal, so it waits for a reply being written, which could not be read behind it.
 func (a *App) edit(kind, language, text string, index int) tea.Cmd {
+	var call *toolCall
+	var change *fileChange
+	parent := a.popup
+	if kind == "change" {
+		a.reconcileCall()
+		call, change = a.call, a.offered()
+		if change == nil || change.settled {
+			a.notice = "the change is no longer waiting"
+			return nil
+		}
+	}
 	if a.shown.busy || a.busy && a.conversation == a.root() {
-		return a.afterTurn("editor", "the editor", func() tea.Cmd { return a.edit(kind, language, text, index) })
+		return a.afterTurn("editor", "the editor", func() tea.Cmd {
+			if kind == "change" {
+				a.reconcileCall()
+				if a.call != call || a.offered() != change || change.settled {
+					a.notice = "the change is no longer waiting"
+					return nil
+				}
+				if a.popup != parent {
+					a.notice = "the editor was set aside when you left its permission menu"
+					return nil
+				}
+			}
+			return a.edit(kind, language, text, index)
+		})
 	}
 	if a.busy {
 		a.notice = "the editor takes over the terminal · it opens once the response is finished or cancelled"
@@ -132,8 +159,11 @@ func (a *App) edit(kind, language, text string, index int) tea.Cmd {
 	a.editorFile = f
 	a.editing = true
 	owner := a.conversation
+	if kind == "change" {
+		a.popup = nil
+	}
 	return tea.ExecProcess(cmd, func(err error) tea.Msg {
-		return editedMsg{owner: owner, Kind: kind, Language: language, File: f, Index: index, Err: err, Staged: staged}
+		return editedMsg{owner: owner, Kind: kind, Language: language, File: f, Index: index, Err: err, Staged: staged, Call: call, Change: change, Parent: parent}
 	})
 }
 
@@ -160,7 +190,13 @@ func (a *App) editResponse() tea.Cmd {
 // finishEdit validates and applies saved edits, retaining the temporary file when application fails.
 // a request whose edit came to nothing gets its dialog back.
 func (a *App) finishEdit(m editedMsg) tea.Cmd {
+	if m.Kind == "change" {
+		a.reconcileCall()
+	}
 	cmd := a.applyEdit(m)
+	if m.Kind == "change" && m.Change != nil && a.call == m.Call && a.offered() == m.Change && !m.Change.settled && a.popup == nil {
+		a.popup = m.Parent
+	}
 	if m.Kind == "run" || m.Kind == "extension-tool" {
 		if again := a.reoffer(); again != nil {
 			return again
@@ -195,8 +231,13 @@ func (a *App) applyEdit(m editedMsg) tea.Cmd {
 		return nil
 	}
 	if m.Kind == "change" {
-		applied = true
-		return a.changeEdited(text)
+		if m.Change == nil || a.call != m.Call || a.offered() != m.Change || m.Change.settled {
+			a.notice = "the change is no longer waiting"
+			return nil
+		}
+		var cmd tea.Cmd
+		cmd, applied = a.changeEdited(text)
+		return cmd
 	}
 	if !saved {
 		a.notice = "editor closed without saving"

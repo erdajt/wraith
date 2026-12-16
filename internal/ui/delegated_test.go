@@ -42,12 +42,16 @@ func (p *workspaceProgram) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 // runWorkspace runs the application loop with its ticks until work returns; loop runs a step inside that loop.
-func runWorkspace(t *testing.T, a *App, first tea.Cmd, work func(ctx context.Context, loop func(func() tea.Cmd)) error) {
+func runWorkspace(t *testing.T, a *App, first tea.Cmd, work func(ctx context.Context, loop func(func() tea.Cmd)) error, input ...io.Reader) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
 	model := &workspaceProgram{first: first}
-	program := tea.NewProgram(model, tea.WithContext(ctx), tea.WithInput(nil), tea.WithOutput(io.Discard), tea.WithoutRenderer(), tea.WithoutSignalHandler())
+	var in io.Reader
+	if len(input) > 0 {
+		in = input[0]
+	}
+	program := tea.NewProgram(model, tea.WithContext(ctx), tea.WithInput(in), tea.WithOutput(io.Discard), tea.WithoutRenderer(), tea.WithoutSignalHandler())
 	model.app, model.work = a, func() error {
 		return work(ctx, func(step func() tea.Cmd) {
 			done := make(chan struct{})

@@ -161,7 +161,7 @@ func (a *App) menuKey(k tea.KeyMsg) tea.Cmd {
 		}
 		choice := m.Items[m.Index]
 		a.popup = nil
-		if choice.Value == "view" && slices.Contains([]string{"approval", "change", "read"}, m.Kind) {
+		if choice.Value == "view" && slices.Contains([]string{"approval", "change", "read"}, m.Kind) || choice.Value == "edit" && m.Kind == "change" {
 			a.popup = m
 		}
 		switch m.Kind {

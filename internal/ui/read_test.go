@@ -132,7 +132,7 @@ func TestAutoModeReadsUnaskedUntilSharingIsTurnedOff(t *testing.T) {
 }
 
 // TestBlocksModeKeepsWhatAToolAsksForInTheConversationUntilTheUserOpensIt takes no focus in blocks mode: a
-// read and a change wait as the last row of the conversation, and enter on that row opens the question.
+// read and a change wait as the last row; enter opens the read and /pending opens the change.
 func TestBlocksModeKeepsWhatAToolAsksForInTheConversationUntilTheUserOpensIt(t *testing.T) {
 	a, seen := readable(t, "blocks")
 	file := filepath.Join(a.Directory, "notes.txt")
@@ -147,6 +147,9 @@ func TestBlocksModeKeepsWhatAToolAsksForInTheConversationUntilTheUserOpensIt(t *
 			}
 			a.focus, a.chatCursor = "chat", -1
 			a.ensureChatCursor()
+			if a.offered() != nil {
+				return a.runCommand("pending")
+			}
 			return a.chatKey(tea.KeyMsg{Type: tea.KeyEnter})
 		})
 	}

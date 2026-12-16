@@ -261,7 +261,11 @@ func (a *App) windowTranscript(view *conversationView, w int, focused bool) []re
 	}
 	if a.quiet() {
 		section, sourceLine, sourceCell, hang = "waiting", 0, 0, 4
-		add("  "+bold(p.Warn, "⎿ ")+ink(p.FG, clean(a.waits))+ink(p.Muted, " · waits for you · enter decides"), -1)
+		hint := " · waits for you · enter decides"
+		if a.offered() != nil {
+			hint = " · waits for you · enter edits · click or /pending decides"
+		}
+		add("  "+bold(p.Warn, "⎿ ")+ink(p.FG, clean(a.waits))+ink(p.Muted, hint), -1)
 	}
 	view.reflow(out)
 	return out

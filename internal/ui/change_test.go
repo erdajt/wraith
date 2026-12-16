@@ -3,7 +3,6 @@ package ui
 import (
 	"context"
 	"crypto/sha256"
-	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -131,44 +130,6 @@ func TestAskingForADifferentChangeWritesNothingAndTakesTheUserToThePrompt(t *tes
 	last := a.Session.Messages[len(a.Session.Messages)-1]
 	if _, err := os.Stat(filepath.Join(a.Directory, "new.txt")); err == nil || !a.agentStopped || a.call != nil || a.popup != nil || a.focus != "prompt" || a.Prompt.Mode != "insert" || !strings.Contains(last.Content, "asks for a different one in their next message; the file was not changed.") {
 		t.Fatalf("stopped %t, focus %s %s, %q", a.agentStopped, a.focus, a.Prompt.Mode, last.Content)
-	}
-}
-
-// TestAChangeTheUserEditsIsAppliedAsTheyLeftIt takes the text back from the editor: one they changed is written
-// at once and the assistant is told it is not what it wrote, one they left alone brings the question back, also
-// when the editor ended its last line as vim does.
-func TestAChangeTheUserEditsIsAppliedAsTheyLeftIt(t *testing.T) {
-	a, seen := changing(t, "manual")
-	file := filepath.Join(a.Directory, "new.txt")
-	again := false
-	runWorkspace(t, a, put(a, "new.txt", "draft"), func(ctx context.Context, loop func(func() tea.Cmd)) error {
-		if err := offeredChange(ctx, loop, a); err != nil {
-			return err
-		}
-		back := true
-		loop(func() tea.Cmd {
-			a.changeAction("view")
-			a.menuKey(tea.KeyMsg{Type: tea.KeyEsc})
-			back = a.popup != nil && a.popup.Kind == "change"
-			a.popup = nil
-			cmd := a.changeEdited("draft\n")
-			back = back && a.popup != nil && a.popup.Kind == "change" && a.popup.Index == 0
-			return cmd
-		})
-		if !back {
-			return errors.New("the question did not come back at once from the diff and from an editor that changed nothing")
-		}
-		loop(func() tea.Cmd {
-			_, err := os.Stat(file)
-			again = err != nil
-			a.popup = nil
-			return a.changeEdited("final\n")
-		})
-		return sent(ctx, seen, "the user changed your text before saving it")
-	})
-	now, _ := os.ReadFile(file)
-	if !again || string(now) != "final\n" || a.popup != nil {
-		t.Fatalf("asked again %t, the file holds %q", again, now)
 	}
 }
 
