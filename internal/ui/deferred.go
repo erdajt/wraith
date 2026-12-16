@@ -14,6 +14,7 @@ type deferredChange struct {
 	key, said string
 	rest      bool
 	free      bool
+	replace   bool
 	apply     func() tea.Cmd
 }
 
@@ -53,8 +54,9 @@ func (a *App) afterStop(key, said string, run func() tea.Cmd) tea.Cmd {
 	if a.cancel != nil {
 		a.cancel()
 	}
+	a.discardEditor()
 	a.deferred = slices.DeleteFunc(a.deferred, func(d deferredChange) bool { return d.key == key })
-	a.deferred = append(a.deferred, deferredChange{key: key, said: said, rest: true, apply: run})
+	a.deferred = append(a.deferred, deferredChange{key: key, said: said, rest: true, replace: true, apply: run})
 	a.notice = "stopping the response · then " + said
 	return nil
 }
@@ -66,10 +68,19 @@ func (a *App) afterTurn(key, said string, apply func() tea.Cmd) tea.Cmd {
 	if !waits.busy {
 		waits = owner
 	}
+	if key == "editor" && slices.ContainsFunc(waits.deferred, func(d deferredChange) bool { return d.replace }) {
+		a.notice = "the conversation is being replaced · open the editor afterward"
+		return nil
+	}
 	waits.deferred = slices.DeleteFunc(waits.deferred, func(d deferredChange) bool { return d.key == key })
 	waits.deferred = append(waits.deferred, deferredChange{key: key, said: said, rest: true, free: true, apply: func() tea.Cmd { return a.within(owner, apply) }})
 	a.notice = said + " · opens when this response is finished"
 	return nil
+}
+
+// discardEditor sets aside queued editing when its conversation is replaced.
+func (a *App) discardEditor() {
+	a.deferred = slices.DeleteFunc(a.deferred, func(d deferredChange) bool { return d.key == "editor" })
 }
 
 // settleDeferred makes every change whose wait is over; it runs after each step of the workspace.

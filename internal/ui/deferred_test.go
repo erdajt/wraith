@@ -3,6 +3,8 @@ package ui
 import (
 	"context"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -203,5 +205,87 @@ func TestTheUsersOwnBlockAndTheEditorWaitForTheReply(t *testing.T) {
 	jobs := a.jobs.Snapshot()
 	if len(jobs) != 1 || !strings.Contains(jobs[0].Record.Command, "printf ready") || !a.editing || len(a.deferred) != 0 {
 		t.Fatalf("the block and the editor did not follow the reply: %d jobs, editing %v, %d waiting: %q", len(jobs), a.editing, len(a.deferred), a.notice)
+	}
+}
+
+func TestConversationReplacementDiscardsQueuedEditor(t *testing.T) {
+	for _, same := range []bool{true, false} {
+		for _, editorFirst := range []bool{true, false} {
+			t.Run(fmt.Sprintf("same=%t/editor-first=%t", same, editorFirst), func(t *testing.T) {
+				a, stopped := answering(t)
+				a.Config.Editor = []string{"sh", "-c", "exit 0"}
+				saved := a.Session.Clone()
+				saved.Directory = a.Directory
+				if !same {
+					saved.ID = session.ID()
+				}
+				if err := a.Store.Save(saved); err != nil {
+					t.Fatal(err)
+				}
+				if editorFirst {
+					a.edit("output", "", "old output", -1)
+				}
+				a.runCommand("resume " + saved.ID)
+				if !editorFirst {
+					a.edit("output", "", "old output", -1)
+				}
+				finish(a, "", context.Canceled)
+				files, err := filepath.Glob(filepath.Join(a.Paths.Cache, "edits", "*"))
+				if err != nil || len(files) != 0 || a.editing || a.editorFile != nil || len(a.deferred) != 0 || !*stopped || a.Session.ID != saved.ID {
+					t.Fatalf("replacement launched stale editor: %s; files %v, %v", a.notice, files, err)
+				}
+			})
+		}
+	}
+}
+
+func TestIdleReplacementDiscardsHeldEditorOnlyWhenAccepted(t *testing.T) {
+	a, _ := answering(t)
+	a.Config.Editor = []string{"sh", "-c", "exit 0"}
+	a.Session.Directory = a.Directory
+	a.edit("output", "", "old output", -1)
+	a.popup = &menu{Kind: "help"}
+	finish(a, "done", nil)
+	if a.busy || a.editing || len(a.deferred) != 1 {
+		t.Fatal("editor did not wait behind the open dialog")
+	}
+	a.forkIndex = -1
+	a.forkPrompt()
+	if len(a.deferred) != 1 {
+		t.Fatal("refused fork discarded the editor")
+	}
+	other := false
+	a.afterTurn("other", "other work", func() tea.Cmd { other = true; return nil })
+	id := a.Session.ID
+	a.resume(id)
+	a.popup = nil
+	a.settleDeferred()
+	files, err := filepath.Glob(filepath.Join(a.Paths.Cache, "edits", "*"))
+	if err != nil || len(files) != 0 || a.Session.ID != id || a.editing || a.editorFile != nil || !other || len(a.deferred) != 0 {
+		t.Fatalf("idle resume lost unrelated work or launched stale editor: %s", a.notice)
+	}
+}
+
+func TestAssistantCancellationKeepsQueuedEditor(t *testing.T) {
+	a, stopped := answering(t)
+	a.Config.Editor = []string{"sh", "-c", "exit 0"}
+	a.edit("output", "", "the requested output", -1)
+	a.queued = []string{"unsent words"}
+	a.runCommand("clear")
+	if *stopped || len(a.deferred) != 1 {
+		t.Fatal("refused replacement stopped the reply or discarded the editor")
+	}
+	a.runCommand("cancel")
+	finish(a, "", context.Canceled)
+	if !*stopped || !a.editing || a.editorFile == nil || len(a.deferred) != 0 || a.Prompt.String() != "unsent words" {
+		t.Fatalf("assistant cancellation lost user intent: %s", a.notice)
+	}
+	f := a.editorFile
+	if data, err := os.ReadFile(f.Path); err != nil || string(data) != "the requested output" {
+		t.Fatalf("queued editor opened wrong text: %q, %v", data, err)
+	}
+	a.Update(editedMsg{owner: a.conversation, Kind: "output", File: f})
+	if a.editing {
+		t.Fatal("editor did not return")
 	}
 }
