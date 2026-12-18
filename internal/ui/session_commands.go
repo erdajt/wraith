@@ -40,7 +40,7 @@ func (a *App) sessionCommand(name, arg string) tea.Cmd {
 			return nil
 		}
 		a.discardEditor()
-		a.drafts = nil
+		a.drafts, a.inspection = nil, nil
 		a.Session = s
 		a.proposal = nil
 		a.agentSteps, a.agentReads, a.pendingTool, a.further = 0, 0, nil, nil

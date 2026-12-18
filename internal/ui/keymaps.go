@@ -12,6 +12,10 @@ type keymapTimeoutMsg uint64
 
 // inputMode identifies the editor that owns unmapped input, including pending vim operators.
 func (a *App) inputMode() string {
+	if m := a.previewMenu(); m != nil {
+		b := m.Preview.readers[m.Preview.active].Buffer
+		return "output." + editorMode(b.Mode, b.Pending)
+	}
 	if a.pluginDialog != nil {
 		if a.pluginDialog.spec.Kind == "input" {
 			b := a.pluginDialog.reader.Buffer
@@ -20,9 +24,6 @@ func (a *App) inputMode() string {
 		return "picker"
 	}
 	if a.popup != nil {
-		if p := a.popup.Preview; p != nil {
-			return "output." + editorMode(p.readers[p.active].Buffer.Mode, p.readers[p.active].Buffer.Pending)
-		}
 		if a.popup.Reader != nil {
 			return "output." + editorMode(a.popup.Reader.Buffer.Mode, a.popup.Reader.Buffer.Pending)
 		}
@@ -55,6 +56,9 @@ func (a *App) inputMode() string {
 
 // keyOwner identifies the session, window and input surface that owns a sequence.
 func (a *App) keyOwner() string {
+	if a.onScreen() && a.inspection != nil {
+		return fmt.Sprintf("%s:inspection:%p", a.Session.ID, a.inspection)
+	}
 	popup := ""
 	if a.popup != nil {
 		popup = a.popup.Kind
@@ -93,9 +97,9 @@ func (a *App) key(k tea.KeyMsg) tea.Cmd {
 		a.keyPending = nil
 		return a.cancelInput()
 	}
-	if a.popup != nil && a.popup.Preview != nil && a.popup.Preview.commandMode {
+	if m := a.previewMenu(); m != nil && m.Preview.commandMode {
 		a.keyPending = nil
-		return a.previewKey(a.popup, k)
+		return a.previewKey(m, k)
 	}
 	if key != "esc" || !a.Config.EscapeCancels || !a.normal() {
 		a.lastEscape = time.Time{}
@@ -106,11 +110,11 @@ func (a *App) key(k tea.KeyMsg) tea.Cmd {
 	} else {
 		a.lastEscape = time.Now()
 	}
-	if key == a.Config.Keys["job_background"] && a.popup == nil && a.pluginDialog == nil && !a.shellFocused() && a.waitedHere() {
+	if key == a.Config.Keys["job_background"] && a.popup == nil && a.shown.inspection == nil && a.pluginDialog == nil && !a.shellFocused() && a.waitedHere() {
 		a.keyPending = nil
 		return a.backgroundWaited()
 	}
-	if step := a.turnKey(key); step != 0 && a.popup == nil && a.pluginDialog == nil && a.lent == nil && !a.shellFocused() {
+	if step := a.turnKey(key); step != 0 && a.popup == nil && a.shown.inspection == nil && a.pluginDialog == nil && a.lent == nil && !a.shellFocused() {
 		a.keyPending = nil
 		return a.turnTo(step)
 	}
@@ -120,7 +124,7 @@ func (a *App) key(k tea.KeyMsg) tea.Cmd {
 	}
 	if k.Paste {
 		keys := append(append([]tea.KeyMsg(nil), a.keyPending...), k)
-		if a.popup == nil && a.shellFocused() {
+		if a.popup == nil && a.shown.inspection == nil && a.shellFocused() {
 			keys = []tea.KeyMsg{k}
 		}
 		a.keyPending = nil
@@ -137,7 +141,7 @@ func (a *App) mapKey(k tea.KeyMsg, defaults, expired bool) tea.Cmd {
 		a.keyPending = nil
 		a.notice = "key sequence cancelled after focus changed"
 	}
-	live := a.popup == nil && a.shellFocused()
+	live := a.popup == nil && a.shown.inspection == nil && a.shellFocused()
 	if len(a.keyPending) > 0 && key == "esc" && !live {
 		a.keyPending = nil
 		a.notice = "key sequence cancelled"
@@ -214,7 +218,7 @@ func (a *App) keymapTimeout(serial uint64) tea.Cmd {
 	if defaults {
 		match = a.keymaps.LookupDefault(a.inputMode(), names)
 	}
-	if a.popup == nil && a.shellFocused() && !match.Exact {
+	if a.popup == nil && a.shown.inspection == nil && a.shellFocused() && !match.Exact {
 		return nil
 	}
 	if match.Exact {
@@ -233,7 +237,7 @@ func (a *App) keymapTimeout(serial uint64) tea.Cmd {
 
 // normal reports whether the keys go to the prompt or the conversation in normal mode, with nothing begun.
 func (a *App) normal() bool {
-	if a.popup != nil || a.lent != nil || a.pluginDialog != nil || a.editing || a.commandMode || a.searchMode || len(a.keyPending) > 0 || a.focusedSurfaceView() != nil {
+	if a.shown.inspection != nil || a.popup != nil || a.lent != nil || a.pluginDialog != nil || a.editing || a.commandMode || a.searchMode || len(a.keyPending) > 0 || a.focusedSurfaceView() != nil {
 		return false
 	}
 	switch a.focus {
@@ -281,13 +285,18 @@ func (a *App) cancelAll() {
 
 // cancelInput keeps cancellation available even when the configurable binding changes.
 func (a *App) cancelInput() tea.Cmd {
+	if a.onScreen() && a.inspection != nil {
+		if d := a.drafts; d == nil || d.attempt != a.inspection.Preview.draft.attempt || d.status != "" || a.streamStopped || a.ended {
+			return a.closePreview(a.inspection)
+		}
+	}
 	if a.pluginDialog != nil {
 		return a.finishPluginDialog(map[string]any{"cancelled": true, "reason": "cancelled"})
 	}
-	if a.popup == nil && a.shellFocused() {
+	if a.popup == nil && a.shown.inspection == nil && a.shellFocused() {
 		return a.terminalKey(tea.KeyMsg{Type: tea.KeyCtrlC})
 	}
-	if view := a.focusedSurfaceView(); a.popup == nil && view != nil {
+	if view := a.focusedSurfaceView(); a.popup == nil && a.shown.inspection == nil && view != nil {
 		view.reader.Buffer.Key("esc", "")
 		a.commandMode = false
 		return nil

@@ -44,12 +44,12 @@ func (a *App) toggleThinking(index int) {
 
 // mouse toggles a clicked thinking heading when no popup or terminal covers it.
 func (a *App) mouse(m tea.MouseMsg) tea.Cmd {
-	if a.Config.Appearance.Mouse && a.popup != nil && a.popup.Preview != nil {
+	if preview := a.previewMenu(); a.Config.Appearance.Mouse && preview != nil {
 		switch m.Button {
 		case tea.MouseButtonWheelUp:
-			return a.previewKey(a.popup, tea.KeyMsg{Type: tea.KeyUp})
+			return a.previewKey(preview, tea.KeyMsg{Type: tea.KeyUp})
 		case tea.MouseButtonWheelDown:
-			return a.previewKey(a.popup, tea.KeyMsg{Type: tea.KeyDown})
+			return a.previewKey(preview, tea.KeyMsg{Type: tea.KeyDown})
 		}
 		return nil
 	}

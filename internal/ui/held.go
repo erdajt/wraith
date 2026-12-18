@@ -13,7 +13,7 @@ import (
 // a draft, a command line, a selection, a key sequence, an open menu, a shell pane and a plugin surface all count,
 // and so does any key pressed within the last second. it is about the user, so it reads the conversation on screen.
 func (a *App) inputLive() bool {
-	if a.shown.popup != nil || a.lent != nil || a.pluginDialog != nil || a.editing || a.loading {
+	if a.shown.inspection != nil || a.shown.popup != nil || a.lent != nil || a.pluginDialog != nil || a.editing || a.loading {
 		return true
 	}
 	if a.Prompt.String() != "" || a.commandMode || a.searchMode || a.visualMode != "" || len(a.keyPending) > 0 {
@@ -67,7 +67,7 @@ func (a *App) deciding() bool {
 // openHeld opens the held question of the conversation on screen once input is free, or at once when the user asks.
 // an approval nobody asked to see opens on a choice that runs nothing, in case a key was already on its way.
 func (a *App) openHeld(asked bool) tea.Cmd {
-	if a.held == nil || !a.onScreen() || a.busy || a.loading || a.editing || a.popup != nil || a.pluginDialog != nil {
+	if a.inspection != nil || a.held == nil || !a.onScreen() || a.busy || a.loading || a.editing || a.popup != nil || a.pluginDialog != nil {
 		return nil
 	}
 	if !asked && (a.inputLive() || a.quiet()) {
@@ -91,7 +91,7 @@ func (a *App) openRow() tea.Cmd {
 
 // lend draws the longest waiting background dialog over the screen; its keys act on the conversation that asked.
 func (a *App) lend(asked bool) tea.Cmd {
-	if a.lent != nil || a.shown.popup != nil || a.pluginDialog != nil || a.editing || !asked && a.inputLive() {
+	if a.shown.inspection != nil || a.lent != nil || a.shown.popup != nil || a.pluginDialog != nil || a.editing || !asked && a.inputLive() {
 		return nil
 	}
 	var next *conversation

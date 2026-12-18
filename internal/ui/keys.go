@@ -9,6 +9,9 @@ import (
 // keyDefault routes unmatched input to the focused vim editor, picker or terminal.
 func (a *App) keyDefault(k tea.KeyMsg) tea.Cmd {
 	key := k.String()
+	if a.onScreen() && a.inspection != nil {
+		return a.previewKey(a.inspection, k)
+	}
 	if a.pluginDialog != nil {
 		return a.pluginDialogKey(k)
 	}

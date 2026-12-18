@@ -33,6 +33,7 @@ type conversation struct {
 	streamSerial                uint64
 	streamStopped               bool
 	drafts                      *draftStream
+	inspection                  *menu
 	activeRun                   runner.Record
 
 	generation             string

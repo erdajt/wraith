@@ -9,6 +9,9 @@ import (
 // completionKey handles completion navigation, argument insertion and command selection
 // for a slash draft in the prompt and for the colon line.
 func (a *App) completionKey(k tea.KeyMsg) (tea.Cmd, bool) {
+	if a.previewMenu() != nil {
+		return nil, false
+	}
 	text, prefix, active := a.commandDraft()
 	if !active {
 		return nil, false

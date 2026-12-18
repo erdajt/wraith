@@ -15,6 +15,9 @@ func (a *App) View() string {
 	if a.width < 50 || a.height < 18 {
 		return "wraith needs a terminal at least 50 columns × 18 rows.\nresize the terminal" + tip(" · ", a.Config.Keys["quit"]+" quit", p)
 	}
+	if a.onScreen() && a.inspection != nil {
+		return strings.Join(a.previewFrame(a.inspection), "\n")
+	}
 
 	w := a.width
 	mainW := a.mainWidth()

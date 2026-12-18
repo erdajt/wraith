@@ -12,6 +12,8 @@ const previewCommandLimit = 64
 const previewSplitWidth = 80
 
 type preview struct {
+	draft            draftRef
+	status           string
 	readers          [2]*reader
 	lines            [2][]int
 	changed          [2]map[int]bool
@@ -37,6 +39,11 @@ func (a *App) showDiff(title, before, after string) {
 	a.showPreview("change-preview", title, before)
 	p := a.popup.Preview
 	p.readers[1], p.active = newReader(cleanText(after)), 1
+	p.align()
+}
+
+func (p *preview) align() {
+	p.lines = [2][]int{}
 	p.changed = [2]map[int]bool{{}, {}}
 	for _, row := range diff.Aligned(p.readers[0].Buffer.String(), p.readers[1].Buffer.String()) {
 		for side, index := range []int{row.Before, row.After} {
@@ -50,6 +57,10 @@ func (a *App) showDiff(title, before, after string) {
 
 // returning restores presentation only while the original request still owns it.
 func (a *App) closePreview(m *menu) tea.Cmd {
+	if m != nil && a.onScreen() && a.inspection == m {
+		a.inspection = nil
+		return a.openHeld(true)
+	}
 	if m == nil || m.Preview == nil || a.popup != m {
 		return nil
 	}
@@ -144,7 +155,15 @@ func (a *App) previewFrame(m *menu) []string {
 	palette := a.Config.Palette()
 	p := m.Preview
 	w, height := a.width, max(1, a.height-3)
-	out := []string{base(palette, bold(palette.Accent, "  "+clean(m.Title)), w)}
+	title := m.Title
+	if p.draft.attempt != nil {
+		status := p.status
+		if status == "" {
+			status = "generating"
+		}
+		title = strings.TrimRight(fit(clean(title), max(0, w-len(status)-5)), " ") + " · " + status
+	}
+	out := []string{base(palette, bold(palette.Accent, "  "+clean(title)), w)}
 	label := [2]string{"before", "after"}
 	label[p.active] += " · active"
 	if p.readers[1] == nil {

@@ -34,6 +34,10 @@ type editedMsg struct {
 // edit prepares an editing file and hands terminal control to the configured editor.
 // the editor takes the terminal, so it waits for a reply being written, which could not be read behind it.
 func (a *App) edit(kind, language, text string, index int) tea.Cmd {
+	if a.shown.inspection != nil {
+		a.notice = "close the preview before opening the editor"
+		return nil
+	}
 	sessionID := a.Session.ID
 	var call *toolCall
 	var change *fileChange

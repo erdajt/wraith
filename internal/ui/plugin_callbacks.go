@@ -470,6 +470,10 @@ func (a *App) pluginTargetFor(identity *reader) [32]byte {
 	if reader := a.inputReader(); reader != nil {
 		readerDigest = sha256.Sum256([]byte(reader.Buffer.String()))
 	}
+	if a.onScreen() && a.inspection != nil {
+		data, _ := json.Marshal([]any{fmt.Sprintf("%p", identity), readerDigest, a.inputMode(), a.inputSnapshot()})
+		return sha256.Sum256(data)
+	}
 	cursor, column := a.chatCursor, a.chatColumn
 	if a.follow {
 		cursor, column = -1, 0

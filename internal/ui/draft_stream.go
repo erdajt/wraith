@@ -131,5 +131,8 @@ func (a *App) endDrafts(status, content string) {
 	if d := a.drafts; d != nil && d.status == "" {
 		d.refresh(content)
 		d.status, d.scheduled = status, false
+		if m := a.inspection; m != nil && m.Preview.draft.attempt == d.attempt {
+			m.Preview.status = status
+		}
 	}
 }

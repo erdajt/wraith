@@ -11,13 +11,13 @@ import (
 
 // inputReader returns the focused editor buffer without exposing a live shell.
 func (a *App) inputReader() *reader {
+	if m := a.previewMenu(); m != nil {
+		return m.Preview.readers[m.Preview.active]
+	}
 	if a.pluginDialog != nil && a.pluginDialog.spec.Kind == "input" {
 		return a.pluginDialog.reader
 	}
 	if a.popup != nil {
-		if p := a.popup.Preview; p != nil {
-			return p.readers[p.active]
-		}
 		return a.popup.Reader
 	}
 	if _, shell := a.shell(); shell != nil {
@@ -81,10 +81,10 @@ func (a *App) feedInput(sequence string) tea.Cmd {
 		if owner != a.keyOwner() || !a.inputAvailable() {
 			break
 		}
-		if a.pluginDialog != nil {
+		if m := a.previewMenu(); m != nil {
+			commands = append(commands, a.previewKey(m, k))
+		} else if a.pluginDialog != nil {
 			commands = append(commands, a.pluginDialogKey(k))
-		} else if a.popup != nil && a.popup.Preview != nil {
-			commands = append(commands, a.previewKey(a.popup, k))
 		} else if a.focusedSurfaceView() != nil {
 			commands = append(commands, a.pluginBufferKey(k))
 		} else if r := a.inputReader(); r != nil {
@@ -125,7 +125,7 @@ func (a *App) inputAvailable() bool {
 	if a.pluginDialog != nil {
 		return true
 	}
-	if a.popup != nil && a.popup.Preview != nil && !a.editing {
+	if a.previewMenu() != nil && !a.editing {
 		return true
 	}
 	if a.editing || a.deciding() || a.commandMode {
@@ -152,7 +152,7 @@ func (a *App) setInputMode(mode string) tea.Cmd {
 		return nil
 	}
 	editable := a.focus == "prompt" && a.inputReader() == nil
-	if view := a.focusedSurfaceView(); a.popup == nil && view != nil {
+	if view := a.focusedSurfaceView(); a.popup == nil && a.shown.inspection == nil && view != nil {
 		editable = a.surfaceBuffers[view.window.BufferID].Editable
 	}
 	if a.pluginDialog != nil {
@@ -180,9 +180,9 @@ func (a *App) setInputMode(mode string) tea.Cmd {
 	case "search":
 		sequence += "/"
 	}
-	if a.popup != nil && a.popup.Preview != nil {
+	if m := a.previewMenu(); m != nil {
 		a.inputReader().Buffer.Key("esc", "")
-		a.popup.Preview.commandMode = false
+		m.Preview.commandMode = false
 		sequence = strings.TrimPrefix(sequence, "<Esc>")
 		if sequence == "" {
 			return nil

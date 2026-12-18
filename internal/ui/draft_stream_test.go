@@ -60,6 +60,8 @@ func TestDraftStreamRefreshesBeforeNativeCompletion(t *testing.T) {
 		}
 		loop(func() tea.Cmd { a.Prompt.Set(strings.Repeat("earlier\n", 60) + "inspect a command"); return a.submit() })
 		priorProse := ""
+		var inspected *menu
+		var request *proposal
 		for i, chunk := range []string{
 			`{"choices":[{"delta":{"content":"before\n","tool_calls":[{"index":0,"id":"one","function":{"name":"request_command","arguments":"{\"command\":\"printf "}}]}}]}`,
 			`{"choices":[{"delta":{"tool_calls":[{"index":0,"function":{"arguments":"ready"}}]}}]}`,
@@ -89,6 +91,14 @@ func TestDraftStreamRefreshesBeforeNativeCompletion(t *testing.T) {
 					if a.partial.Content != priorProse || a.follow || a.offset != 0 || !a.unseen || !a.windows[2].follow {
 						failure = errors.New("argument-only generation did not preserve focused and following views")
 					}
+					a.inspectDraft(draftRef{attempt: a.drafts.attempt, native: true, index: 0})
+					inspected = a.inspection
+					if a.inspection == nil {
+						failure = errors.New("received request could not be inspected")
+					}
+				}
+				if i > 1 && a.inspection != inspected {
+					failure = errors.New("later bytes replaced the inspected request")
 				}
 				if !a.busy || a.drafts.status != "" || a.proposal != nil || a.pendingTool != nil || a.popup != nil || len(a.jobs.Snapshot()) != 0 || len(a.Session.Messages) != 1 {
 					failure = errors.New("draft changed execution or history before final response")
@@ -109,8 +119,19 @@ func TestDraftStreamRefreshesBeforeNativeCompletion(t *testing.T) {
 			return ctx.Err()
 		}
 		close(chunks)
+		if err := settled(ctx, loop, func() bool {
+			return !a.busy && a.drafts.status == "generated" && a.drafts.text == "before\nafter\n" && a.proposal != nil && a.popup == nil && a.held != nil && a.inspection == inspected && a.inspection.Preview.status == "generated" && len(a.jobs.Snapshot()) == 0
+		}); err != nil {
+			return err
+		}
+		loop(func() tea.Cmd {
+			request = a.proposal
+			a.key(key(":"))
+			a.key(key("q"))
+			return a.key(tea.KeyMsg{Type: tea.KeyEnter})
+		})
 		return settled(ctx, loop, func() bool {
-			return !a.busy && a.drafts.status == "generated" && a.drafts.text == "before\nafter\n" && a.proposal != nil && a.popup != nil && a.popup.Kind == "approval" && len(a.jobs.Snapshot()) == 0
+			return a.inspection == nil && a.proposal != nil && a.proposal.Command == request.Command && a.proposal.Reason == request.Reason && a.proposal.Source == request.Source && a.proposal.Continue == request.Continue && a.proposal.launch.Session == a.Session.ID && a.proposal.launch.Generation == a.generation && a.popup != nil && a.popup.Kind == "approval"
 		})
 	})
 	select {

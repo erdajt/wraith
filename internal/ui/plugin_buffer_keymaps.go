@@ -13,9 +13,9 @@ func (a *App) lookupSurfaceKeys(keys []string) keymap.Match {
 	id := ""
 	if a.pluginDialog != nil {
 		id = a.pluginDialog.buffer.ID
-	} else if view := a.focusedSurfaceView(); a.popup == nil && view != nil {
+	} else if view := a.focusedSurfaceView(); a.popup == nil && a.shown.inspection == nil && view != nil {
 		id = view.window.BufferID
-	} else if a.popup == nil && !a.commandMode && (a.focus == "prompt" || a.focus == "chat") {
+	} else if a.popup == nil && a.shown.inspection == nil && !a.commandMode && (a.focus == "prompt" || a.focus == "chat") {
 		projection := "prompt"
 		if a.focus == "chat" {
 			projection = "conversation"
