@@ -352,7 +352,7 @@ func (a *App) receive(m streamMsg) tea.Cmd {
 	} else if m.Chunk.Reason == "length" {
 		status = "cutoff"
 	}
-	if (a.drafts == nil || !a.drafts.native) && m.Chunk.Message.Content != "" {
+	if (a.drafts == nil || !a.drafts.native) && m.Chunk.Message.Content != "" && strings.HasPrefix(m.Chunk.Message.Content, a.partial.Content) {
 		content = m.Chunk.Message.Content
 	}
 	a.endDrafts(status, content)

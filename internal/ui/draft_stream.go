@@ -5,6 +5,7 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/erdajt/wraith/internal/contextual"
 	"github.com/erdajt/wraith/internal/modeltool"
 	"github.com/erdajt/wraith/internal/ollama"
 	"github.com/erdajt/wraith/internal/plugin"
@@ -27,12 +28,6 @@ type draftStream struct {
 type draftCall struct {
 	name, arguments strings.Builder
 	seen, limited   bool
-}
-
-type draftSource struct {
-	index           int
-	name, arguments string
-	limited         bool
 }
 
 type draftRefresh struct{ stream *draftStream }
@@ -96,11 +91,22 @@ func (d *draftStream) refresh(content string) {
 	if d.native {
 		d.text = content[:min(d.proseEnd, len(content))]
 	}
+	previous := d.sources
 	d.sources = nil
+	if !d.native {
+		for _, request := range contextual.RequestDrafts(d.text) {
+			source := draftSource{index: request.Start, start: request.Start, end: request.End, name: request.Name, arguments: request.Arguments, raw: request.Raw, command: request.Command}
+			if source.command {
+				source.name = "request_command"
+			}
+			d.sources = append(d.sources, d.project(source, previous))
+		}
+	}
 	for index := range d.calls {
 		call := &d.calls[index]
 		if call.seen {
-			d.sources = append(d.sources, draftSource{index, call.name.String(), call.arguments.String(), call.limited})
+			source := draftSource{index: index, name: call.name.String(), arguments: call.arguments.String(), limited: call.limited, command: call.name.String() == "request_command", native: true}
+			d.sources = append(d.sources, d.project(source, previous))
 		}
 	}
 	d.revision++

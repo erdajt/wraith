@@ -70,7 +70,7 @@ func TestDraftStreamRefreshesBeforeNativeCompletion(t *testing.T) {
 			}
 			want := []string{`{"command":"printf `, `{"command":"printf ready","reason":"check"}`}[i]
 			if err := settled(ctx, loop, func() bool {
-				return a.drafts != nil && len(a.drafts.sources) == 1 && a.drafts.sources[0].arguments == want
+				return a.drafts != nil && len(a.drafts.sources) == 1 && a.drafts.sources[0].arguments == want && a.drafts.sources[0].projection.body == []string{"printf ", "printf ready"}[i] && a.drafts.sources[0].projection.field == "/command"
 			}); err != nil {
 				return err
 			}
@@ -111,27 +111,38 @@ func TestDraftStreamRefreshesBeforeNativeCompletion(t *testing.T) {
 }
 
 func TestDraftStreamFreezesOnlyMatchingCatalogRecipes(t *testing.T) {
-	a := pluginFixture(t, `wraith.tools.register("drafted", {
-	description = "show a draft",
-	parameters = { type = "object" },
-	preview = { text = "/body" },
-	run = function() end,
-})`)
+	a := pluginFixture(t, `local function register(pointer)
+	wraith.tools.register("drafted", {
+		replace = true,
+		description = "show a draft",
+		parameters = { type = "object" },
+		preview = { text = pointer },
+		run = function() end,
+	})
+end
+register("/body")
+wraith.commands.create("recipe", function()
+	register("/replacement")
+end)`)
 	a.Client = a.providerClient(a.Config)
 	a.startDrafts(nil)
 	first := a.drafts
-	a.pluginManifest.Tools[0].Preview.Text = "/replacement"
+	input := draftSource{native: true, name: "drafted", arguments: `{"body":"old selection","replacement":"new selection"}`}
+	applyPluginEvents(t, a, a.runCommand("recipe"))
+	if a.pluginManifest.Tools[0].Preview.Text != "/replacement" || first.project(input, nil).projection.body != "old selection" {
+		t.Fatal("accepted publication changed the in-flight recipe")
+	}
 	a.startDrafts(first)
-	if first.recipes["drafted"].Text != "/body" || a.drafts.recipes["drafted"].Text != "/body" {
+	if a.drafts.project(input, nil).projection.body != "old selection" {
 		t.Fatal("repair reinterpreted the request's frozen recipe")
 	}
 	a.startDrafts(nil)
-	if a.drafts.recipes["drafted"].Text != "/replacement" {
+	if a.drafts.project(input, nil).projection.body != "new selection" {
 		t.Fatal("new request did not capture the accepted recipe")
 	}
 	a.Client.Tools = nil
 	a.startDrafts(nil)
-	if len(a.drafts.recipes) != 0 {
+	if len(a.drafts.recipes) != 0 || a.drafts.project(input, nil).projection.body != input.arguments {
 		t.Fatal("mismatched catalog borrowed a newer recipe")
 	}
 }
@@ -220,9 +231,9 @@ func TestDraftStreamRefreshStaysWithItsConversation(t *testing.T) {
 		t.Fatal("background refresh changed the shown conversation")
 	}
 	a.within(other, func() tea.Cmd {
-		return a.receive(streamMsg{Serial: 1, Final: true, Err: errors.New("fixture failure"), Chunk: ollama.Response{Message: session.Message{Role: "assistant", Content: "final text"}}})
+		return a.receive(streamMsg{Serial: 1, Final: true, Err: errors.New("fixture failure"), Chunk: ollama.Response{Message: session.Message{Role: "assistant", Content: "unfinished final text"}}})
 	})
-	if a.drafts != shown || other.drafts.status != "failed" || other.drafts.text != "final text" {
+	if a.drafts != shown || other.drafts.status != "failed" || other.drafts.text != "unfinished final text" {
 		t.Fatal("final response did not flush its own latest text")
 	}
 }
