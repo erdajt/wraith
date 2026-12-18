@@ -19,6 +19,15 @@ import (
 )
 
 func TestInteractiveStreamingFilePreview(t *testing.T) {
+	interactiveStreamingFilePreview(t, false)
+}
+
+func TestInteractiveRejectStreamingFilePreview(t *testing.T) {
+	interactiveStreamingFilePreview(t, true)
+}
+
+func interactiveStreamingFilePreview(t *testing.T, reject bool) {
+	t.Helper()
 	root := t.TempDir()
 	t.Setenv("WRAITH_TEST_WORKSPACE", root)
 	t.Setenv("TERM", "xterm-256color")
@@ -132,6 +141,23 @@ func TestInteractiveStreamingFilePreview(t *testing.T) {
 			t.Fatal(ctx.Err())
 		}
 	}
+	quit := func() {
+		t.Helper()
+		send("\x1b")
+		wait("NORMAL")
+		send(":qa!\r")
+		wait("wraith-test-complete")
+		for {
+			select {
+			case _, ok := <-p.Events:
+				if !ok {
+					return
+				}
+			case <-ctx.Done():
+				t.Fatal("terminal did not exit after helper completion")
+			}
+		}
+	}
 	firstFragment := true
 	fragment := func(text string) {
 		b, _ := json.Marshal(text)
@@ -172,6 +198,24 @@ func TestInteractiveStreamingFilePreview(t *testing.T) {
 	}
 	wait("after · active")
 	wait("follow on")
+	if reject {
+		send("\x1bx")
+		wait("response rejected before generation finished")
+		select {
+		case <-requestDone:
+		case <-ctx.Done():
+			t.Fatal("rejection did not cancel the provider")
+		}
+		absent(marker)
+		absent(root + "/preview.txt")
+		if requests.Load() != 1 {
+			t.Fatal("rejection started another model request")
+		}
+		send("still typing after rejection")
+		wait("still typing after rejection")
+		quit()
+		return
+	}
 	fragment(strings.Trim(quoted("\n"+lines("new", 31, 40)), `"`))
 	wait("new-40")
 	send("gg")
@@ -230,16 +274,5 @@ func TestInteractiveStreamingFilePreview(t *testing.T) {
 	send("\x1b")
 	wait("declined")
 	absent(root + "/preview.txt")
-	send(":qa!\r")
-	wait("wraith-test-complete")
-	for {
-		select {
-		case _, ok := <-p.Events:
-			if !ok {
-				return
-			}
-		case <-ctx.Done():
-			t.Fatal("terminal did not exit after helper completion")
-		}
-	}
+	quit()
 }
