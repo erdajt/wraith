@@ -107,7 +107,7 @@ func Default() Config {
 		Editor: []string{"nvim"}, Shell: []string{"zsh", "-i"}, KeepAlive: "2m", Timeout: "10m",
 		Terminal: Terminal{Background: "inherit", Foreground: "inherit", OverlayWidth: 0.7, OverlayHeight: 0.6, SplitWidth: 0.4, Scrollback: 5000},
 		Compact:  Compact{Mode: "ask", Threshold: 0.9, KeepTurns: 2, Budget: 1536},
-		Keys:     map[string]string{"preview_reject": "alt+x", "job_cancel": "ctrl+x", "job_background": "ctrl+b", "agent_next": "alt+l", "agent_previous": "alt+h", "env_new": "n", "env_edit": "e", "env_remove": "d", "env_scope": "g", "output_share": "ctrl+g", "output_follow": "ctrl+t", "output_editor": "ctrl+o", "setting_help": "?", "pin_edit": "e", "pin_remove": "d", "thinking_toggle": "za", "send": "ctrl+s", "editor": "ctrl+e", "focus": "tab", "cancel": "ctrl+c", "quit": "ctrl+q", "terminal_overlay": "alt+e", "terminal_split": "alt+s", "terminal_unfocus": "ctrl+\\"}, Animations: true}
+		Keys:     map[string]string{"preview_reject": "alt+x", "preview_revise": "alt+r", "job_cancel": "ctrl+x", "job_background": "ctrl+b", "agent_next": "alt+l", "agent_previous": "alt+h", "env_new": "n", "env_edit": "e", "env_remove": "d", "env_scope": "g", "output_share": "ctrl+g", "output_follow": "ctrl+t", "output_editor": "ctrl+o", "setting_help": "?", "pin_edit": "e", "pin_remove": "d", "thinking_toggle": "za", "send": "ctrl+s", "editor": "ctrl+e", "focus": "tab", "cancel": "ctrl+c", "quit": "ctrl+q", "terminal_overlay": "alt+e", "terminal_split": "alt+s", "terminal_unfocus": "ctrl+\\"}, Animations: true}
 }
 
 // Locations resolves configuration, data and cache locations from the environment.
@@ -362,9 +362,11 @@ func (c Config) Validate() error {
 		return errors.New("compact.budget must be at least 256")
 	}
 
-	binding := c.Keys["preview_reject"]
-	if binding == "" || slices.Contains([]string{"ctrl+c", "ctrl+q", c.Keys["cancel"], c.Keys["quit"], c.Keys["output_follow"]}, binding) {
-		return errors.New("preview_reject must be nonempty and distinct from cancel, quit and output_follow")
+	for _, name := range []string{"preview_reject", "preview_revise"} {
+		binding := c.Keys[name]
+		if binding == "" || c.Keys["preview_reject"] == c.Keys["preview_revise"] || slices.Contains([]string{"ctrl+c", "ctrl+q", c.Keys["cancel"], c.Keys["quit"], c.Keys["output_follow"]}, binding) {
+			return fmt.Errorf("%s must be nonempty and distinct from the other preview action, cancel, quit and output_follow", name)
+		}
 	}
 	seen := map[string]bool{}
 	for _, key := range []string{"send", "editor", "focus", "cancel", "quit", "terminal_overlay", "terminal_split", "terminal_unfocus"} {

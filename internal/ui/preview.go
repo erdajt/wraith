@@ -13,7 +13,7 @@ const previewSplitWidth = 80
 
 type preview struct {
 	draft            draftRef
-	action           previewAction
+	actions          [2]previewAction
 	latest           draftProjection
 	beforeField      string
 	pending, follow  bool
@@ -84,8 +84,10 @@ func (a *App) previewKey(m *menu, k tea.KeyMsg) tea.Cmd {
 	r := p.readers[p.active]
 	key := k.String()
 	if p.draft.attempt != nil {
-		if key == a.Config.Keys["preview_reject"] && a.previewDecisionKey(p, k) {
-			return a.rejectDraft(m, p.draft)
+		for _, reason := range []string{"reject", "revise"} {
+			if key == a.Config.Keys["preview_"+reason] && a.previewDecisionKey(p, k) {
+				return a.decideDraft(m, p.draft, reason)
+			}
 		}
 		if key == a.Config.Keys["output_follow"] && r.Buffer.Mode == "normal" && r.Buffer.Pending == "" && r.Buffer.Count == "" && r.Buffer.OperatorCount == "" && !p.commandMode {
 			p.follow = !p.follow

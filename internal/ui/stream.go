@@ -199,7 +199,7 @@ func (a *App) restoreQueued() {
 	replacing := len(a.deferred)
 	a.deferred = slices.DeleteFunc(a.deferred, func(d deferredChange) bool { return d.replace })
 	if !a.onScreen() {
-		a.queuedDraft = a.queuedDraft || len(a.deferred) < replacing
+		a.queuedDraft = a.queuedDraft || len(a.deferred) < replacing || a.decision != nil
 		return
 	}
 	text := strings.Join(a.queued, "\n\n")
@@ -385,8 +385,12 @@ func (a *App) receive(m streamMsg) tea.Cmd {
 			a.partial = m.Chunk.Message
 		}
 		a.partial.Interrupted = true
-		a.restoreQueued()
-		a.notice = m.Err.Error() + " · /retry"
+		if a.decision == nil || !a.decision.revising {
+			a.restoreQueued()
+			a.notice = m.Err.Error() + " · /retry"
+		} else {
+			a.notice = "generation stopped · send your revised instructions to continue"
+		}
 	} else {
 		a.partial = m.Chunk.Message
 		a.notice = fmt.Sprintf("%.1f tokens/s · %d output tokens", m.Chunk.Usage(0).TokensPerSecond, m.Chunk.EvalCount)

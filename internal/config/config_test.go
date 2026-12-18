@@ -93,6 +93,9 @@ func TestRejectInvalidConfig(t *testing.T) {
 		"preview key":       func(c *Config) { c.Keys["preview_reject"] = c.Keys["output_follow"] },
 		"preview cancel":    func(c *Config) { c.Keys["preview_reject"] = "ctrl+c" },
 		"empty preview key": func(c *Config) { c.Keys["preview_reject"] = "" },
+		"duplicate preview": func(c *Config) { c.Keys["preview_revise"] = c.Keys["preview_reject"] },
+		"empty revise":      func(c *Config) { c.Keys["preview_revise"] = "" },
+		"revise cancel":     func(c *Config) { c.Keys["preview_revise"] = "ctrl+c" },
 		"thinking":          func(c *Config) { c.Thinking = "extreme" },
 	}
 

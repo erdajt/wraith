@@ -88,6 +88,9 @@ func (a *App) turnDown(why, shown string) {
 // stopAgent clears pending actions and stops the commands the current turn still waits on; cause names who ended them.
 // a job already in the background keeps running: it ends when it is stopped by name.
 func (a *App) stopAgent(cause string) {
+	if a.decision != nil {
+		a.decision.revising = false
+	}
 	a.cancelCall()
 	if a.policyCancel != nil {
 		a.policyCancel()

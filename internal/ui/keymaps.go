@@ -265,6 +265,7 @@ func (a *App) cancelAll() {
 		} else {
 			a.interrupt()
 		}
+		a.queuedDraft = a.queuedDraft || !a.onScreen() && len(a.queued) > 0
 		a.restoreQueued()
 		if a.cancel != nil {
 			a.cancel()

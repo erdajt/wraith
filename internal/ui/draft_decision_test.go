@@ -73,7 +73,7 @@ func TestDraftRejectUsesRenderedSource(t *testing.T) {
 			case "resize":
 				a.width++
 			case "outside":
-				x = m.Preview.action.end
+				x = m.Preview.actions[0].end
 			case "mouse disabled":
 				a.Config.Appearance.Mouse = false
 			}
@@ -85,25 +85,30 @@ func TestDraftRejectUsesRenderedSource(t *testing.T) {
 	}
 }
 
-func TestDraftRejectRemappingPreservesTextInput(t *testing.T) {
-	for _, input := range []string{"", "V", "/", ":", "f", "2"} {
-		for _, modified := range []bool{false, true} {
-			a := fixture(t)
-			m := inspectRequest(t, a)
-			a.feedInput(input)
-			k := key("x")
-			a.Config.Keys["preview_reject"] = "x"
-			if modified {
-				k = tea.KeyMsg{Type: tea.KeyF2}
-				a.Config.Keys["preview_reject"] = "f2"
-			}
-			a.Update(k)
-			want := modified || input == "" || input == "V"
-			if (a.decision != nil) != want {
-				t.Fatalf("input %q, modified %v: wrong action eligibility", input, modified)
-			}
-			if !want && a.inspection != m {
-				t.Fatal("ordinary text closed preview")
+func TestDraftDecisionRemappingPreservesTextInput(t *testing.T) {
+	for _, reason := range []string{"reject", "revise"} {
+		for _, input := range []string{"", "V", "/", ":", "f", "2"} {
+			for _, modified := range []bool{false, true} {
+				a := fixture(t)
+				m := inspectRequest(t, a)
+				a.feedInput(input)
+				k := key("x")
+				a.Config.Keys["preview_"+reason] = "x"
+				if modified {
+					k = tea.KeyMsg{Type: tea.KeyF2}
+					a.Config.Keys["preview_"+reason] = "f2"
+				}
+				a.Update(k)
+				want := modified || input == "" || input == "V"
+				if (a.decision != nil) != want {
+					t.Fatalf("input %q, modified %v: wrong action eligibility", input, modified)
+				}
+				if want && a.decision.reason != reason {
+					t.Fatal("remapped preview key dispatched the other decision")
+				}
+				if !want && a.inspection != m {
+					t.Fatal("ordinary text closed preview")
+				}
 			}
 		}
 	}

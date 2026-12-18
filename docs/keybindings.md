@@ -98,7 +98,7 @@ streaming leaves frozen views in place. wrapping and thinking expansion retain s
 | private variables | `n/e` editor, `g` scope, `d` remove |
 | full approval preview | vim motions, `/` search, `v`/`V` select, `y` yank; `:q` returns without deciding |
 | full diff | both sides scroll together; `tab` selects the other side, including on narrow terminals |
-| generating preview | `alt+x` or click `reject` to stop the unfinished response (`keys.preview_reject`); none of its unfinished requests execute |
+| generating preview | `alt+x` or click `reject` to stop the unfinished response (`keys.preview_reject`); none of its unfinished requests execute. `alt+r` or click `request change` (`keys.preview_revise`) stops generation and focuses the draft; send your revised instructions to continue |
 | job output | vim navigation, `/` search, visual selection and yanks; `r` refresh |
 | selected job | `ctrl+x` cancel |
 | private output | `ctrl+g` share with the agent |

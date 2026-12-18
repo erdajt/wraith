@@ -11,10 +11,12 @@ import (
 type draftDecision struct {
 	reason   string
 	recorded bool
+	revising bool
 }
 
 type previewAction struct {
 	ref                  draftRef
+	reason               string
 	width, height, start int
 	end                  int
 }
@@ -26,17 +28,21 @@ func (a *App) decidingDraft(ref draftRef) bool {
 		d != nil && d.owner == a.conversation && d.serial == a.streamSerial && d.status == "" && d.source(ref) != nil
 }
 
-func (a *App) rejectDraft(m *menu, ref draftRef) tea.Cmd {
+func (a *App) decideDraft(m *menu, ref draftRef, reason string) tea.Cmd {
 	if m == nil || a.inspection != m || m.Preview.draft != ref || !a.decidingDraft(ref) {
 		a.notice = "this preview no longer belongs to a generating request"
 		return nil
 	}
 	a.stopAgent("decline")
 	a.restoreQueued()
-	a.decision = &draftDecision{reason: "reject"}
+	a.decision = &draftDecision{reason: reason, revising: reason == "revise"}
 	a.inspection, a.keyPending = nil, nil
 	a.focus = "prompt"
 	a.notice = "response rejected · stopping generation"
+	if a.decision.revising {
+		a.Prompt.Mode = "insert"
+		a.notice = "stopping generation · describe the change and send your prompt"
+	}
 	if a.cancel != nil {
 		a.cancel()
 	}
@@ -61,6 +67,9 @@ func (a *App) saveDecision() bool {
 }
 
 func (d *draftDecision) message() session.Message {
+	if d.reason == "revise" {
+		return session.Message{Role: "notice", Content: "the user asked for a different response before generation finished. none of its unfinished requests were executed. wait for the user's next instructions and use them to revise your response.", Shown: "change requested before generation finished · unfinished requests were not executed"}
+	}
 	return session.Message{Role: "notice", Content: "the user rejected your response while it was being generated. none of its unfinished requests were executed. wait for the user's next instructions.", Shown: "response rejected before generation finished · unfinished requests were not executed"}
 }
 
@@ -73,19 +82,23 @@ func (a *App) previewDecisionKey(p *preview, k tea.KeyMsg) bool {
 
 // draftFooter caches only a complete, visible action against its rendered source and geometry.
 func (a *App) draftFooter(p *preview, status string) string {
-	p.action = previewAction{}
+	p.actions = [2]previewAction{}
 	if a.height < 4 || !a.decidingDraft(p.draft) {
 		return status
 	}
-	label := "reject"
-	if a.Config.Tips {
-		label += " (" + a.Config.Keys["preview_reject"] + ")"
+	footer := ""
+	for i, action := range []struct{ reason, label string }{{"reject", "reject"}, {"revise", "request change"}} {
+		label := action.label
+		if a.Config.Tips {
+			label += " (" + a.Config.Keys["preview_"+action.reason] + ")"
+		}
+		label = strings.ReplaceAll(clean(label), "\n", " ")
+		start, end := ansi.StringWidth(footer), ansi.StringWidth(footer)+ansi.StringWidth(label)
+		if end > a.width {
+			continue
+		}
+		p.actions[i] = previewAction{ref: p.draft, reason: action.reason, width: a.width, height: a.height, start: start, end: end}
+		footer += label + " · "
 	}
-	label = strings.ReplaceAll(clean(label), "\n", " ")
-	w := ansi.StringWidth(label)
-	if w > a.width {
-		return status
-	}
-	p.action = previewAction{ref: p.draft, width: a.width, height: a.height, end: w}
-	return label + " · " + status
+	return footer + status
 }
