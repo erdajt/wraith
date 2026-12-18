@@ -134,8 +134,8 @@ func TestTheStatusLineSitsAboveThePromptAndReadsOnAnyBackground(t *testing.T) {
 	a.Config.Appearance.Background = "inherit"
 	told(t, a)
 	rows := strings.Split(a.View(), "\n")
-	if plain := ansi.Strip(rows[a.geometry().footerRow]); !strings.HasPrefix(plain, " INSERT ") || strings.Contains(strings.Join(rows[a.geometry().noticeRow:], ""), a.Session.ID[:8]) {
-		t.Fatalf("the line is not above the prompt, or the title is still beside it:\n%q\n%q", ansi.Strip(rows[a.geometry().commandRow]), plain)
+	if plain := ansi.Strip(rows[a.geometry().footerRow]); a.geometry().commandRow != -1 || a.geometry().footerRow != a.geometry().promptRow-1 || !strings.HasPrefix(plain, " INSERT ") || strings.Contains(strings.Join(rows[a.geometry().chromeTop:], ""), a.Session.ID[:8]) {
+		t.Fatalf("the line is not above the prompt, or the title is still beside it: %q", plain)
 	}
 	first := strings.TrimRight(ansi.Strip(rows[0]), " ")
 	if !strings.Contains(first, a.Session.Title) || !strings.Contains(first, a.Session.Model) || strings.Contains(first, a.Session.ID[:8]) || strings.Contains(first, "INSERT") {

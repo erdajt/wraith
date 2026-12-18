@@ -2,11 +2,11 @@
 
 normal-mode `:q` closes the focused conversation window, exiting when only one remains. `:qa`, `:quit` and the configured quit key exit the app. nonempty drafts block closing: use `:w` to send, `:wq` to save the draft and quit, or `:q!` / `:qa!` to discard it. a save failure keeps the app open; partial streamed replies are preserved on exit.
 
-bindings depend on focus and mode. the header shows both. the footer uses your configured keys. quit and close hints are red, refresh hints blue, and cancel or reject hints yellow. custom palettes can change those colors.
+bindings depend on focus and mode. the native header shows editing and execution modes; the active cursor shows focus. key hints above the prompt use your configured keys. quit and close hints are red, refresh hints blue, and cancel or reject hints yellow. custom palettes can change those colors.
 
 ## prompt
 
-the borderless prompt spans the bottom of the screen. it grows from one row to `appearance.prompt_max_lines` (zero uses one third of the screen), leaving room for the conversation. `↑N` and `↓N` count hidden wrapped rows; click either to jump to that edge without moving the editor cursor. native editor input resumes cursor-follow. `prompt.scroll_top` and `prompt.scroll_bottom` expose these viewport actions for custom mappings. a plugin that replaces the prompt controls its presentation instead.
+the borderless prompt spans the bottom of the screen. it grows from one row to `appearance.prompt_max_lines` (zero uses one third of the screen), leaving room for the conversation. `↑N` and `↓N` count hidden wrapped rows; click either to jump to that edge without moving the editor cursor. native editor input resumes cursor-follow. `prompt.scroll_top` and `prompt.scroll_bottom` expose these viewport actions for custom mappings. a plugin that replaces the prompt controls its presentation instead. unused notice, command and footer rows return their space to the conversation. command and search entry always stay visible; key hints use a row only with tips enabled.
 
 | key | action |
 | --- | --- |

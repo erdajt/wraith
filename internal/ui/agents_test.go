@@ -2,6 +2,7 @@ package ui
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -42,19 +43,41 @@ func settled(ctx context.Context, loop func(func() tea.Cmd), done func() bool) e
 	polling := time.NewTicker(5 * time.Millisecond)
 	defer polling.Stop()
 	for {
-		ok := false
+		result := make(chan bool, 1)
 		loop(func() tea.Cmd {
-			ok = done()
+			result <- done()
 			return nil
 		})
-		if ok {
-			return nil
+		select {
+		case ok := <-result:
+			if ok {
+				return nil
+			}
+		case <-ctx.Done():
+			return ctx.Err()
 		}
 		select {
 		case <-polling.C:
 		case <-ctx.Done():
 			return ctx.Err()
 		}
+	}
+}
+
+func TestSettledCancellationAllowsLateCallback(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	var callback func() tea.Cmd
+	err := settled(ctx, func(step func() tea.Cmd) { callback = step; cancel() }, func() bool { return false })
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("cancelled wait: %v", err)
+	}
+	finished := make(chan struct{})
+	go func() { callback(); close(finished) }()
+	select {
+	case <-finished:
+	case <-time.After(time.Second):
+		t.Fatal("late callback blocked the actor")
 	}
 }
 

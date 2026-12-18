@@ -43,40 +43,25 @@ func (a *App) View() string {
 			rows[g.promptRow+y] = line
 		}
 	}
-	status := a.noticeText(a.notice, p)
-	if waiting := a.waiting(); waiting != "" {
-		status = waiting + " waiting" + tip(" · ", "/pending opens it now", p)
-		if a.notice != "" {
-			status += " · " + a.noticeText(a.notice, p)
+	if g.noticeRow >= 0 {
+		rows[g.noticeRow] = base(p, "  "+ink(p.Accent, ansi.Truncate(a.workspaceNotice(p), w-4, "…")), w)
+	}
+	if g.commandRow >= 0 {
+		footer := "  " + keyHints(a.Config.Keys["send"]+" send · "+a.Config.Keys["focus"]+" focus · : commands · /help help · "+a.Config.Keys["quit"]+" quit", p)
+		if a.commandMode {
+			footer = "  :" + clean(a.command) + "▏"
+		} else if a.searchMode {
+			footer = "  /" + clean(a.command) + "▏"
 		}
+		rows[g.commandRow] = base(p, ink(p.Muted, fit(footer, w)), w)
 	}
-	if a.loading {
-		frames := []string{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"}
-		status = frames[a.frame%len(frames)] + " loading model · " + a.Session.Model
-	}
-	if a.busy {
-		frames := []string{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"}
-		status = frames[a.frame%len(frames)] + " " + a.phase + tip(" · ", a.Config.Keys["cancel"]+" cancels", p)
-		if len(a.queued) > 0 {
-			status += fmt.Sprintf(" · %d queued", len(a.queued))
-		}
-	}
-	rows[g.noticeRow] = base(p, "  "+ink(p.Accent, ansi.Truncate(status, w-4, "…")), w)
-	footer := "  " + keyHints(a.Config.Keys["send"]+" send · "+a.Config.Keys["focus"]+" focus · : commands · /help help · "+a.Config.Keys["quit"]+" quit", p)
-	if a.commandMode {
-		footer = "  :" + clean(a.command) + "▏"
-	} else if a.searchMode {
-		footer = "  /" + clean(a.command) + "▏"
-	}
-	rows[g.commandRow] = base(p, ink(p.Muted, fit(footer, w)), w)
-	rows[g.footerRow] = base(p, ink(p.Border, "  "+clean(a.Session.Title)), w)
 
 	a.drawSurfaceRegions(rows, p)
 	a.drawScreenFloats(rows, p)
 
 	if a.popup == nil {
 		if box := a.completionFrame(); len(box) > 0 {
-			a.overlay(rows, box, 2, g.noticeRow-len(box))
+			a.overlay(rows, box, 2, g.chromeTop-len(box))
 		}
 	}
 
@@ -109,4 +94,27 @@ func (a *App) View() string {
 		a.promptFrame = frame
 	}
 	return strings.Join(rows, "\n")
+}
+
+// workspaceNotice formats the shown conversation even while a background callback owns the loop.
+func (a *App) workspaceNotice(p palette) string {
+	status := a.noticeText(a.shown.notice, p)
+	if waiting := a.waiting(); waiting != "" {
+		status = waiting + " waiting" + tip(" · ", "/pending opens it now", p)
+		if a.shown.notice != "" {
+			status += " · " + a.noticeText(a.shown.notice, p)
+		}
+	}
+	if a.loading {
+		frames := []string{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"}
+		status = frames[a.frame%len(frames)] + " loading model · " + a.shown.Session.Model
+	}
+	if a.shown.busy {
+		frames := []string{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"}
+		status = frames[a.frame%len(frames)] + " " + a.shown.phase + tip(" · ", a.Config.Keys["cancel"]+" cancels", p)
+		if len(a.shown.queued) > 0 {
+			status += fmt.Sprintf(" · %d queued", len(a.shown.queued))
+		}
+	}
+	return status
 }

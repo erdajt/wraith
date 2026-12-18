@@ -26,15 +26,20 @@ func TestShippedTasksDrawWhatRunsAboveThePrompt(t *testing.T) {
 			a.Config.Tips = false
 			ready := shipped(t, a, shape.configuration)
 			requests(a)
-			body := a.bodyHeight()
+			body := 0
 			strip := func() string {
 				region, _ := a.surfaceRegion("activity")
 				return strings.Join(region.Lines, "\n")
 			}
 			var waited, backgrounded, screen string
+			var activityRow int
 			runWorkspace(t, a, ready, func(ctx context.Context, loop func(func() tea.Cmd)) (err error) {
 				var id string
+				if err = settled(ctx, loop, func() bool { _, ready := a.surfaceRegion("footer"); return ready }); err != nil {
+					return err
+				}
 				loop(func() tea.Cmd {
+					body = a.bodyHeight()
 					a.approve(proposal{Command: "sleep 30", Title: "scan the lab", Continue: true})
 					id = a.proposal.launch.ID
 					return a.runApproved()
@@ -44,6 +49,7 @@ func TestShippedTasksDrawWhatRunsAboveThePrompt(t *testing.T) {
 				}
 				loop(func() tea.Cmd {
 					waited, screen = strip(), ansi.Strip(a.View())
+					activityRow = a.geometry().activityRow
 					return a.key(tea.KeyMsg{Type: tea.KeyCtrlB})
 				})
 				if err = settled(ctx, loop, func() bool { return !strings.HasPrefix(strip(), "● ") }); err != nil {
@@ -62,7 +68,7 @@ func TestShippedTasksDrawWhatRunsAboveThePrompt(t *testing.T) {
 			if !regexp.MustCompile(`^● scan the lab · \d+s · ctrl\+b to run in background\n└ \$ sleep 30$`).MatchString(waited) {
 				t.Fatalf("the waited command is not drawn with its title, command and key:\n%s", waited)
 			}
-			if rows := strings.Split(screen, "\n"); a.promptTop() != a.height-1 || !strings.HasPrefix(rows[a.geometry().noticeRow-1], " └ $ sleep 30") || !strings.HasPrefix(rows[a.geometry().noticeRow-2], " ● scan the lab · ") {
+			if rows := strings.Split(screen, "\n"); a.promptTop() != a.height-1 || !strings.HasPrefix(rows[activityRow+1], " └ $ sleep 30") || !strings.HasPrefix(rows[activityRow], " ● scan the lab · ") {
 				t.Fatalf("the strip is not on screen above the prompt:\n%s", screen)
 			}
 			if !regexp.MustCompile(shape.backgrounded).MatchString(backgrounded) || shape.backgrounded == "" && backgrounded != "" {

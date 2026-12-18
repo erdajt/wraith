@@ -1,18 +1,27 @@
 package ui
 
 type workspaceGeometry struct {
-	input                            promptViewport
-	body, prompt                     windowRect
-	promptRow, promptRows            int
-	activityRow, activityRows        int
-	noticeRow, commandRow, footerRow int
+	input                                       promptViewport
+	body, prompt                                windowRect
+	promptRow, promptRows                       int
+	activityRow, activityRows                   int
+	chromeTop, noticeRow, commandRow, footerRow int
 }
 
 func (a *App) geometry() workspaceGeometry {
 	g := workspaceGeometry{
-		body: windowRect{0, 1, a.width, 0},
+		body:      windowRect{0, 1, a.width, 0},
+		noticeRow: -1, commandRow: -1, footerRow: -1,
 	}
-	const chrome = 3
+	_, footer := a.surfaceRegion("footer")
+	command := a.commandMode || a.searchMode || a.Config.Tips
+	notice := a.shown.notice != "" || a.shown.busy || a.loading || a.waiting() != ""
+	chrome := 0
+	for _, visible := range []bool{footer, command, notice} {
+		if visible {
+			chrome++
+		}
+	}
 	cap := a.Config.Appearance.PromptMaxLines
 	if cap == 0 {
 		cap = a.height / 3
@@ -27,8 +36,20 @@ func (a *App) geometry() workspaceGeometry {
 	}
 	g.prompt = windowRect{0, a.height - g.promptRows, a.width, g.promptRows}
 	g.promptRow = g.prompt.y
-	g.footerRow, g.commandRow, g.noticeRow = g.prompt.y-1, g.prompt.y-2, g.prompt.y-3
-	available := g.noticeRow - g.body.y
+	g.chromeTop = g.prompt.y
+	if footer {
+		g.chromeTop--
+		g.footerRow = g.chromeTop
+	}
+	if command {
+		g.chromeTop--
+		g.commandRow = g.chromeTop
+	}
+	if notice {
+		g.chromeTop--
+		g.noticeRow = g.chromeTop
+	}
+	available := g.chromeTop - g.body.y
 	if region, ok := a.surfaceRegion("activity"); ok {
 		g.activityRows = max(0, min(len(region.Lines), 6, available-5))
 	}
