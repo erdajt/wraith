@@ -11,6 +11,7 @@ import (
 // a window that floats over the whole screen is left out: it is drawn once the prompt and the rows under it are.
 func (a *App) drawConversations(rows []string, p palette) {
 	places := a.windowPlaces()
+	bodyTop := a.geometry().body.y
 	a.settleViews(places)
 	for _, place := range places {
 		view := a.windows[place.id]
@@ -76,7 +77,7 @@ func (a *App) drawConversations(rows []string, p palette) {
 				a.overlay(rows, []string{ink(border, "│")}, place.x-1, y)
 			}
 		}
-		if place.y > 3 {
+		if place.y > bodyTop {
 			a.overlay(rows, []string{ink(border, strings.Repeat("─", place.width))}, place.x, place.y-1)
 		}
 	}

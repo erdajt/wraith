@@ -59,7 +59,8 @@ func (a *App) mouse(m tea.MouseMsg) tea.Cmd {
 		}
 		return nil
 	}
-	if !a.Config.Appearance.Mouse || a.popup != nil || a.lent != nil || a.pluginDialog != nil || m.X < 0 || m.X >= a.mainWidth() || m.Y < 3 || m.Y >= 3+a.bodyHeight() {
+	body := a.geometry().body
+	if !a.Config.Appearance.Mouse || a.popup != nil || a.lent != nil || a.pluginDialog != nil || m.X < body.x || m.X >= body.x+body.width || m.Y < body.y || m.Y >= body.y+body.height {
 		return nil
 	}
 

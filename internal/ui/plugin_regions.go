@@ -41,16 +41,17 @@ func regionLines(region plugin.SurfaceRegion, width, height int, p palette) []st
 
 // drawSurfaceRegions composes passive extension frames below dialogs and terminal overlays.
 func (a *App) drawSurfaceRegions(rows []string, p palette) {
+	g := a.geometry()
 	if region, ok := a.surfaceRegion("header"); ok {
 		rows[0] = regionLines(region, a.width, 1, p)[0]
 	}
 	if region, ok := a.surfaceRegion("footer"); ok {
-		rows[a.height-1] = regionLines(region, a.width, 1, p)[0]
+		rows[g.footerRow] = regionLines(region, a.width, 1, p)[0]
 	}
 	if region, ok := a.surfaceRegion("sidebar"); ok {
 		start := a.conversationWidth()
-		a.overlay(rows, regionLines(region, max(0, a.mainWidth()-start-1), a.bodyHeight(), p), start+1, 3)
-		for y := 3; y < 3+a.bodyHeight(); y++ {
+		a.overlay(rows, regionLines(region, max(0, a.mainWidth()-start-1), g.body.height, p), start+1, g.body.y)
+		for y := g.body.y; y < g.body.y+g.body.height; y++ {
 			a.overlay(rows, []string{ink(p.Border, "│")}, start, y)
 		}
 	}
@@ -71,9 +72,9 @@ func (a *App) drawSurfaceRegions(rows []string, p palette) {
 	})
 	for _, region := range overlays {
 		width := min(region.Width, max(0, a.conversationWidth()-region.Column))
-		height := min(region.Height, max(0, a.bodyHeight()-region.Row))
+		height := min(region.Height, max(0, g.body.height-region.Row))
 		if width > 0 && height > 0 {
-			a.overlay(rows, regionLines(region, width, height, p), region.Column, 3+region.Row)
+			a.overlay(rows, regionLines(region, width, height, p), region.Column, g.body.y+region.Row)
 		}
 	}
 }

@@ -21,7 +21,7 @@ func (a *App) View() string {
 
 	w := a.width
 	mainW := a.mainWidth()
-	bodyH := a.bodyHeight()
+	g := a.geometry()
 	rows := make([]string, a.height)
 	for i := range rows {
 		rows[i] = base(p, "", w)
@@ -77,11 +77,11 @@ func (a *App) View() string {
 	rows[2] = base(p, ink(p.Border, strings.Repeat("─", w)), w)
 	a.drawConversations(rows, p)
 
-	inputY := a.promptTop()
-	if strip := a.activityHeight(); strip > 0 {
+	inputY := g.prompt.y
+	if strip := g.activityRows; strip > 0 {
 		region, _ := a.surfaceRegion("activity")
 		for y, line := range regionLines(region, mainW-2, strip, p) {
-			rows[3+bodyH+y] = base(p, " "+line, mainW) + base(p, "", w-mainW)
+			rows[g.activityRow+y] = base(p, " "+line, mainW) + base(p, "", w-mainW)
 		}
 	}
 	label := " prompt "
@@ -93,17 +93,17 @@ func (a *App) View() string {
 	rows[inputY] = base(p, ink(p.Border, "╭─"+label+strings.Repeat("─", max(0, mainW-ansi.StringWidth(label)-3))+"╮"), mainW) + base(p, "", w-mainW)
 	lines := a.promptLines(mainW - 4)
 	if region, ok := a.surfaceRegion("prompt"); ok {
-		lines = regionLines(region, mainW-4, 4, p)
+		lines = regionLines(region, mainW-4, g.promptRows, p)
 	}
-	for y := 0; y < 4; y++ {
+	for y := 0; y < g.promptRows; y++ {
 		text := ""
 		if y < len(lines) {
 			text = lines[y]
 		}
-		rows[inputY+1+y] = base(p, ink(p.Border, "│")+" "+fit(text, mainW-4)+" "+ink(p.Border, "│"), mainW) + base(p, "", w-mainW)
+		rows[g.promptRow+y] = base(p, ink(p.Border, "│")+" "+fit(text, mainW-4)+" "+ink(p.Border, "│"), mainW) + base(p, "", w-mainW)
 	}
 
-	rows[inputY+5] = base(p, ink(p.Border, "╰"+strings.Repeat("─", mainW-2)+"╯"), mainW) + base(p, "", w-mainW)
+	rows[inputY+g.prompt.height-1] = base(p, ink(p.Border, "╰"+strings.Repeat("─", mainW-2)+"╯"), mainW) + base(p, "", w-mainW)
 	status := a.noticeText(a.notice, p)
 	if waiting := a.waiting(); waiting != "" {
 		status = waiting + " waiting" + tip(" · ", "/pending opens it now", p)
@@ -122,15 +122,15 @@ func (a *App) View() string {
 			status += fmt.Sprintf(" · %d queued", len(a.queued))
 		}
 	}
-	rows[a.height-3] = base(p, "  "+ink(p.Accent, ansi.Truncate(status, w-4, "…")), w)
+	rows[g.noticeRow] = base(p, "  "+ink(p.Accent, ansi.Truncate(status, w-4, "…")), w)
 	footer := "  " + keyHints(a.Config.Keys["send"]+" send · "+a.Config.Keys["focus"]+" focus · : commands · /help help · "+a.Config.Keys["quit"]+" quit", p)
 	if a.commandMode {
 		footer = "  :" + clean(a.command) + "▏"
 	} else if a.searchMode {
 		footer = "  /" + clean(a.command) + "▏"
 	}
-	rows[a.height-2] = base(p, ink(p.Muted, fit(footer, w)), w)
-	rows[a.height-1] = base(p, ink(p.Border, "  "+clean(a.Session.Title)+"  ·  "+a.Session.ID[:8]), w)
+	rows[g.commandRow] = base(p, ink(p.Muted, fit(footer, w)), w)
+	rows[g.footerRow] = base(p, ink(p.Border, "  "+clean(a.Session.Title)+"  ·  "+a.Session.ID[:8]), w)
 
 	a.drawSurfaceRegions(rows, p)
 	a.drawScreenFloats(rows, p)

@@ -376,9 +376,10 @@ func (a *App) promptLines(w int) []string {
 		column += width
 	}
 	lines = append(lines, line.String())
-	start := max(0, cursorRow-3)
+	height := a.geometry().promptRows
+	start := max(0, cursorRow-height+1)
 	if start >= len(lines) {
 		start = 0
 	}
-	return lines[start:min(len(lines), start+4)]
+	return lines[start:min(len(lines), start+height)]
 }

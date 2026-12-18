@@ -7,7 +7,9 @@ import (
 
 // windowPlaces measures conversation leaves inside the shared workspace body.
 func (a *App) windowPlaces() []windowPlace {
-	places := a.windowTree.layout(windowRect{0, 3, a.conversationWidth(), a.bodyHeight()}, a.windowID)
+	body := a.geometry().body
+	body.width = a.conversationWidth()
+	places := a.windowTree.layout(body, a.windowID)
 	var floating []uint64
 	for id, view := range a.windows {
 		if view.surface != nil && view.surface.window.Kind == "float" {
@@ -17,7 +19,7 @@ func (a *App) windowPlaces() []windowPlace {
 	slices.Sort(floating)
 	for _, id := range floating {
 		window := a.windows[id].surface.window
-		top, across, down := 3, a.conversationWidth(), a.bodyHeight()
+		top, across, down := body.y, body.width, body.height
 		if window.Area == "screen" {
 			top, across, down = 0, a.width, a.height
 		}
@@ -173,7 +175,7 @@ func (a *App) focusDirection(direction string) {
 		return
 	}
 
-	places := append(a.windowPlaces(), windowPlace{0, windowRect{0, a.promptTop(), a.mainWidth(), 6}})
+	places := append(a.windowPlaces(), windowPlace{0, a.geometry().prompt})
 	id := neighbor(places, a.windowID, direction)
 	if id != 0 {
 		a.focusWindow(id)
