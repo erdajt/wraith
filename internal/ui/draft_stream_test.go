@@ -58,24 +58,38 @@ func TestDraftStreamRefreshesBeforeNativeCompletion(t *testing.T) {
 		if err := settled(ctx, loop, func() bool { return a.frame > 0 }); err != nil {
 			return err
 		}
-		loop(func() tea.Cmd { a.Prompt.Set("inspect a command"); return a.submit() })
+		loop(func() tea.Cmd { a.Prompt.Set(strings.Repeat("earlier\n", 60) + "inspect a command"); return a.submit() })
+		priorProse := ""
 		for i, chunk := range []string{
 			`{"choices":[{"delta":{"content":"before\n","tool_calls":[{"index":0,"id":"one","function":{"name":"request_command","arguments":"{\"command\":\"printf "}}]}}]}`,
-			`{"choices":[{"delta":{"content":"after\n","tool_calls":[{"index":0,"function":{"arguments":"ready\",\"reason\":\"check\"}"}}]}}]}`,
+			`{"choices":[{"delta":{"tool_calls":[{"index":0,"function":{"arguments":"ready"}}]}}]}`,
+			`{"choices":[{"delta":{"content":"after\n","tool_calls":[{"index":0,"function":{"arguments":"\",\"reason\":\"check\"}"}}]}}]}`,
 		} {
 			select {
 			case chunks <- chunk:
 			case <-ctx.Done():
 				return ctx.Err()
 			}
-			want := []string{`{"command":"printf `, `{"command":"printf ready","reason":"check"}`}[i]
+			want := []string{`{"command":"printf `, `{"command":"printf ready`, `{"command":"printf ready","reason":"check"}`}[i]
 			if err := settled(ctx, loop, func() bool {
-				return a.drafts != nil && len(a.drafts.sources) == 1 && a.drafts.sources[0].arguments == want && a.drafts.sources[0].projection.body == []string{"printf ", "printf ready"}[i] && a.drafts.sources[0].projection.field == "/command"
+				return a.drafts != nil && len(a.drafts.sources) == 1 && a.drafts.sources[0].arguments == want && a.drafts.sources[0].projection.body == []string{"printf ", "printf ready", "printf ready"}[i] && a.drafts.sources[0].projection.field == "/command"
 			}); err != nil {
 				return err
 			}
 			var failure error
 			loop(func() tea.Cmd {
+				if i == 0 {
+					a.windowAction("v")
+					a.focusWindow(1)
+					a.View()
+					up(a)
+					priorProse = a.partial.Content
+				} else if i == 1 {
+					a.View()
+					if a.partial.Content != priorProse || a.follow || a.offset != 0 || !a.unseen || !a.windows[2].follow {
+						failure = errors.New("argument-only generation did not preserve focused and following views")
+					}
+				}
 				if !a.busy || a.drafts.status != "" || a.proposal != nil || a.pendingTool != nil || a.popup != nil || len(a.jobs.Snapshot()) != 0 || len(a.Session.Messages) != 1 {
 					failure = errors.New("draft changed execution or history before final response")
 				}
@@ -191,7 +205,7 @@ func TestDraftStreamRetryCancellationAndReplacement(t *testing.T) {
 	current := a.drafts
 	a.receive(streamMsg{Chunk: ollama.Response{Message: session.Message{Content: "second"}}})
 	a.update(draftRefresh{old})
-	if old == current || old.status != "rejected" || old.text != "first" || !current.scheduled || current.revision != 0 {
+	if old == current || old.attempt == current.attempt || old.status != "rejected" || old.text != "first" || !current.scheduled || current.revision != 0 {
 		t.Fatal("old refresh altered the new repair attempt")
 	}
 	a.stopAgent("user")

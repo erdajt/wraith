@@ -13,6 +13,11 @@ func (a *App) cursorIn(id uint64) bool {
 // settleViews brings the oldest window without the cursor down when the conversation grew and marks the rest.
 func (a *App) settleViews(places []windowPlace) {
 	tail, oldest := a.tail(), uint64(0)
+	var attempt *draftAttempt
+	var revision uint64
+	if d := a.drafts; d != nil {
+		attempt, revision = d.attempt, d.revision
+	}
 	for _, place := range places {
 		if view := a.windows[place.id]; view.surface == nil && !a.cursorIn(place.id) && (oldest == 0 || place.id < oldest) {
 			oldest = place.id
@@ -25,7 +30,8 @@ func (a *App) settleViews(places []windowPlace) {
 		if view.visualMode != "" {
 			view.follow = false
 		}
-		if view.tail != 0 && tail > view.tail && !view.follow {
+		grew := a.drafts != nil && len(a.drafts.sources) > 0 && revision > 0 && (attempt != view.draftAttempt || revision > view.draftRevision)
+		if view.tail != 0 && (tail > view.tail || grew) && !view.follow {
 			if id == oldest && view.visualMode == "" {
 				view.follow, view.chatCursor = true, -1
 			} else {
@@ -33,6 +39,7 @@ func (a *App) settleViews(places []windowPlace) {
 			}
 		}
 		view.tail = tail
+		view.draftAttempt, view.draftRevision = attempt, revision
 		if view.follow {
 			view.unseen = false
 		}

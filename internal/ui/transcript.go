@@ -13,6 +13,7 @@ import (
 )
 
 type rendered struct {
+	Draft        draftRef
 	Part         int
 	Spans        []markdown.Span
 	Block        int

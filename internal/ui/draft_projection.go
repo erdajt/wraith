@@ -7,6 +7,15 @@ import (
 	"github.com/erdajt/wraith/internal/plugin"
 )
 
+type draftAttempt byte
+
+type draftRef struct {
+	attempt *draftAttempt
+	index   int
+	native  bool
+	field   string
+}
+
 type draftSource struct {
 	index, start, end        int
 	name, arguments, raw     string

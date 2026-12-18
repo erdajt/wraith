@@ -165,3 +165,45 @@ func TestAWindowThatTakesTheCursorShowsIt(t *testing.T) {
 		t.Fatal("the window with the cursor stopped going on with what is written, or left its cursor behind")
 	}
 }
+
+func TestDraftFollowIgnoresUnchangedAndRemovedSources(t *testing.T) {
+	a := long(t)
+	a.startDrafts(nil)
+	d := a.drafts
+	d.refresh("ordinary prose")
+	if d.revision != 0 {
+		t.Fatal("prose with no requests advanced source revision")
+	}
+	d.native = true
+	d.calls[0].seen = true
+	d.calls[0].name.WriteString("request_command")
+	d.calls[0].arguments.WriteString(`{"command":"printf first`)
+	d.refresh("")
+	a.View()
+	up(a)
+	for _, change := range []func(){
+		func() {},
+		func() { d.proseEnd = len("prose"); d.refresh("prose") },
+		func() { a.endDrafts("generated", "prose") },
+		func() { d.calls[0].seen = false; d.refresh("prose") },
+		func() { a.startDrafts(nil) },
+		func() { a.drafts = nil },
+	} {
+		previous := d.revision
+		change()
+		a.View()
+		if a.follow || a.offset != 0 || a.unseen {
+			t.Fatal("unchanged or removed request moved or marked the viewport")
+		}
+		if d.calls[0].seen && d.revision != previous {
+			t.Fatal("unchanged request advanced source revision")
+		}
+		if a.drafts == nil {
+			if a.draftAttempt != nil || a.draftRevision != 0 {
+				t.Fatal("removed stream remained in follow state")
+			}
+		} else if a.draftAttempt != a.drafts.attempt || a.draftRevision != a.drafts.revision {
+			t.Fatal("follow state did not remember the latest attempt")
+		}
+	}
+}

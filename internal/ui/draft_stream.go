@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"slices"
 	"strings"
 	"time"
 
@@ -12,6 +13,7 @@ import (
 )
 
 type draftStream struct {
+	attempt   *draftAttempt
 	owner     *conversation
 	serial    uint64
 	recipes   map[string]plugin.ToolPreview
@@ -34,7 +36,7 @@ type draftRefresh struct{ stream *draftStream }
 
 // startDrafts freezes presentation recipes for one response attempt.
 func (a *App) startDrafts(previous *draftStream) {
-	d := &draftStream{owner: a.conversation, serial: a.streamSerial}
+	d := &draftStream{attempt: new(draftAttempt), owner: a.conversation, serial: a.streamSerial}
 	if previous != nil {
 		d.recipes = previous.recipes
 	} else if a.Client.Tools == a.pluginManifest.ToolCatalog {
@@ -109,7 +111,9 @@ func (d *draftStream) refresh(content string) {
 			d.sources = append(d.sources, d.project(source, previous))
 		}
 	}
-	d.revision++
+	if !slices.Equal(previous, d.sources) {
+		d.revision++
+	}
 }
 
 // refreshDrafts ignores obsolete attempts before touching their scheduling state.

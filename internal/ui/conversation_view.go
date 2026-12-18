@@ -8,6 +8,8 @@ type conversationView struct {
 	offset, selected                   int
 	follow, unseen                     bool
 	tail                               uint64
+	draftAttempt                       *draftAttempt
+	draftRevision                      uint64
 	search, visualMode                 string
 	visualRow, visualColumn            int
 	chatMotionPending, chatMotionCount string
@@ -17,6 +19,7 @@ type conversationView struct {
 }
 
 type textAnchor struct {
+	draft                 draftRef
 	message, source, cell int
 	section               string
 	field, part           int
@@ -28,7 +31,7 @@ func anchorAt(rows []rendered, row, column int) textAnchor {
 		return textAnchor{message: -1}
 	}
 	line := rows[max(0, min(row, len(rows)-1))]
-	anchor := textAnchor{line.Message, line.Source, line.Cell + max(0, column-line.Indent), line.Section, -1, line.Part}
+	anchor := textAnchor{draft: line.Draft, message: line.Message, source: line.Source, cell: line.Cell + max(0, column-line.Indent), section: line.Section, field: -1, part: line.Part}
 	for _, span := range line.Spans {
 		if column >= span.Column && column < span.Column+span.Width {
 			anchor.field, anchor.cell, anchor.part = span.Field, span.Cell+column-span.Column, 0
@@ -44,7 +47,7 @@ func (anchor textAnchor) locate(rows []rendered) (int, int, bool) {
 	if anchor.field >= 0 {
 		best, column, distance := -1, 0, int(^uint(0)>>1)
 		for i, row := range rows {
-			if row.Message != anchor.message || row.Source != anchor.source || row.Section != anchor.section {
+			if row.Draft != anchor.draft || row.Message != anchor.message || row.Source != anchor.source || row.Section != anchor.section {
 				continue
 			}
 			for _, span := range row.Spans {
@@ -67,7 +70,7 @@ func (anchor textAnchor) locate(rows []rendered) (int, int, bool) {
 	}
 	best, distance, found := 0, int(^uint(0)>>1), false
 	for i, row := range rows {
-		if row.Message == anchor.message && row.Section == anchor.section && row.Source == anchor.source && row.Part == anchor.part {
+		if row.Draft == anchor.draft && row.Message == anchor.message && row.Section == anchor.section && row.Source == anchor.source && row.Part == anchor.part {
 			if !found || row.Cell <= anchor.cell {
 				best = i
 			}
