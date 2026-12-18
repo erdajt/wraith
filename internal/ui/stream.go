@@ -191,9 +191,15 @@ func (a *App) takeQueued(candidate *session.Session) bool {
 }
 
 // restoreQueued returns queued prompts to the draft, ahead of anything typed since, so nothing unsent is lost.
-// only the conversation on screen has a draft; any other keeps its prompts queued for its next call.
+// offscreen words stay queued; a cancelled replacement holds them until their owner is shown again.
 func (a *App) restoreQueued() {
-	if len(a.queued) == 0 || !a.onScreen() {
+	if len(a.queued) == 0 {
+		return
+	}
+	replacing := len(a.deferred)
+	a.deferred = slices.DeleteFunc(a.deferred, func(d deferredChange) bool { return d.replace })
+	if !a.onScreen() {
+		a.queuedDraft = a.queuedDraft || len(a.deferred) < replacing
 		return
 	}
 	text := strings.Join(a.queued, "\n\n")
@@ -202,6 +208,7 @@ func (a *App) restoreQueued() {
 	}
 	a.Prompt.Set(text)
 	a.queued = nil
+	a.queuedDraft = false
 }
 
 // startChat prepares session context and starts a cancellable response stream with corrective retries.

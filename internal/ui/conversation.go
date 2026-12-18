@@ -59,7 +59,8 @@ type conversation struct {
 	owedAfter                         time.Time
 	owedConfig                        [32]byte
 
-	queued []string
+	queued      []string
+	queuedDraft bool
 
 	notice string
 	popup  *menu

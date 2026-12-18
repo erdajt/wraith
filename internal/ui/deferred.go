@@ -55,8 +55,19 @@ func (a *App) afterStop(key, said string, run func() tea.Cmd) tea.Cmd {
 		a.cancel()
 	}
 	a.discardEditor()
+	draft := a.Prompt.String()
 	a.deferred = slices.DeleteFunc(a.deferred, func(d deferredChange) bool { return d.key == key })
-	a.deferred = append(a.deferred, deferredChange{key: key, said: said, rest: true, replace: true, apply: run})
+	a.deferred = append(a.deferred, deferredChange{key: key, said: said, rest: true, replace: true, apply: func() tea.Cmd {
+		if !a.onScreen() {
+			a.notice = said + " cancelled · return to this conversation to try again"
+			return nil
+		}
+		if current := a.Prompt.String(); len(a.queued) > 0 || current != "" && current != draft {
+			a.notice = said + " cancelled · new input kept"
+			return nil
+		}
+		return run()
+	}})
 	a.notice = "stopping the response · then " + said
 	return nil
 }

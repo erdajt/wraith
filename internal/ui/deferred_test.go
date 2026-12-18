@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/erdajt/wraith/internal/editor"
@@ -287,5 +288,120 @@ func TestAssistantCancellationKeepsQueuedEditor(t *testing.T) {
 	a.Update(editedMsg{owner: a.conversation, Kind: "output", File: f})
 	if a.editing {
 		t.Fatal("editor did not return")
+	}
+}
+
+func TestDeferredReplacementKeepsNewInput(t *testing.T) {
+	for _, submit := range []bool{false, true} {
+		for _, text := range []string{"original draft", "new instructions"} {
+			t.Run(fmt.Sprintf("submit=%t/text=%s", submit, text), func(t *testing.T) {
+				a, stopped := answering(t)
+				id := a.Session.ID
+				a.Prompt.Set("original draft")
+				a.runCommand("clear")
+				a.Prompt.Set(text)
+				if submit {
+					a.submit()
+				}
+				finish(a, "", context.Canceled)
+				if !submit && text == "original draft" {
+					if a.Session.ID == id || a.Prompt.String() != "" {
+						t.Fatal("unchanged input prevented authorized replacement")
+					}
+					return
+				}
+				if !*stopped || a.Session.ID != id || a.Prompt.String() != text || len(a.queued) != 0 || len(a.deferred) != 0 || a.busy {
+					t.Fatalf("replacement lost newer input: draft %q, queue %v, notice %s", a.Prompt.String(), a.queued, a.notice)
+				}
+				saved, err := a.Store.Load(id)
+				if err != nil || len(saved.Messages) != 2 || !saved.Messages[1].Interrupted {
+					t.Fatalf("cancelled reply not saved: %+v, %v", saved.Messages, err)
+				}
+			})
+		}
+	}
+}
+
+func TestDeferredReplacementAfterWatchKeepsShownDraft(t *testing.T) {
+	for _, submit := range []bool{false, true} {
+		t.Run(fmt.Sprintf("submit=%t", submit), func(t *testing.T) {
+			a := fixture(t)
+			replies(a, func(string) string { return "agent reply" })
+			owner := a.conversation
+			id := owner.Session.ID
+			c := begin(t, a, conversationSpec{Prompt: "look", Label: "scout"})
+			ended(t, a, c)
+			a.busy, a.partial = true, session.Message{Role: "assistant", Content: "unfinished"}
+			a.Prompt.Set("same words")
+			a.runCommand("clear")
+			if submit {
+				a.submit()
+			}
+			a.watch(c.Session.ID)
+			shown := a.shown
+			a.Prompt.Set("same words")
+			a.Update(streamMsg{owner: owner, Serial: owner.streamSerial, Final: true, Err: context.Canceled})
+			if a.shown != shown || a.conversation != shown || a.home != owner || a.Prompt.String() != "same words" || len(owner.deferred) != 0 || owner.busy {
+				t.Fatalf("offscreen replacement changed shown conversation: %s", a.notice)
+			}
+			if submit && (!owner.queuedDraft || len(owner.queued) != 1 || owner.queued[0] != "same words") {
+				t.Fatalf("offscreen submitted input lost: %v", owner.queued)
+			}
+			if !submit && !strings.Contains(owner.notice, "return to this conversation") {
+				t.Fatalf("offscreen replacement refusal missing: %s", owner.notice)
+			}
+			a.within(owner, func() tea.Cmd { a.restoreQueued(); return nil })
+			a.Update(tick(time.Now()))
+			if owner.busy || owner.Session.ID != id || len(owner.Session.Messages) != 1 || a.shown != shown || a.Prompt.String() != "same words" {
+				t.Fatal("offscreen cancelled queue restarted or changed shown input")
+			}
+			a.Prompt.Set("newer shown draft")
+			a.watch("")
+			want := "newer shown draft"
+			if submit {
+				want = "same words\n\n" + want
+			}
+			a.Update(tick(time.Now()))
+			if a.shown != owner || owner.busy || owner.Session.ID != id || owner.queuedDraft || len(owner.queued) != 0 || a.Prompt.String() != want || len(owner.Session.Messages) != 1 || !owner.Session.Messages[0].Interrupted {
+				t.Fatalf("replacement remained active after return: %s", a.notice)
+			}
+		})
+	}
+}
+
+func TestDeferredSharingDoesNotSendHeldDraft(t *testing.T) {
+	a := fixture(t)
+	replies(a, func(string) string { return "agent reply" })
+	owner := a.conversation
+	c := begin(t, a, conversationSpec{Prompt: "look", Label: "scout"})
+	ended(t, a, c)
+	a.Config.Execution.Mode = "blocks"
+	a.approve(proposal{Command: "printf retained-evidence"})
+	a.runApproved()
+	drain(t, a)
+	r := a.activeRun
+	if r.Finished.IsZero() || len(a.Session.Messages) != 0 {
+		t.Fatal("private command did not finish without sharing")
+	}
+	a.popup = nil
+	a.busy, a.partial = true, session.Message{Role: "assistant", Content: "unfinished"}
+	a.runCommand("clear")
+	a.shareRun(r)
+	a.Prompt.Set("review these words")
+	a.submit()
+	a.watch(c.Session.ID)
+	a.Prompt.Set("shown draft")
+	a.Update(streamMsg{owner: owner, Serial: owner.streamSerial, Final: true, Err: context.Canceled})
+	a.Update(tick(time.Now()))
+	if owner.busy || !owner.queuedDraft || len(owner.queued) != 1 || owner.queued[0] != "review these words" || a.Prompt.String() != "shown draft" || owner.receiptSession != "" {
+		t.Fatal("deferred sharing consumed or restarted held input")
+	}
+	saved, err := a.Store.Load(owner.Session.ID)
+	if err != nil || len(saved.Messages) != 2 || !saved.Messages[0].Interrupted || !strings.Contains(saved.Messages[1].Content, "retained-evidence") || len(saved.SharedRuns) != 1 {
+		t.Fatalf("explicit sharing lost evidence: %+v, %v", saved, err)
+	}
+	a.watch("")
+	if a.Prompt.String() != "review these words\n\nshown draft" || owner.queuedDraft {
+		t.Fatal("shared evidence prevented draft recovery")
 	}
 }

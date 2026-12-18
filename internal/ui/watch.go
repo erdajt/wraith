@@ -55,6 +55,9 @@ func (a *App) show(c *conversation) {
 		a.home = nil
 	}
 	a.shown, a.conversation = c, c
+	if a.queuedDraft {
+		a.restoreQueued()
+	}
 	a.lent = nil
 	a.resetChatNavigation()
 	a.selected = max(0, len(c.Session.Messages)-1)
