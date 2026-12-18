@@ -218,7 +218,7 @@ func looseFields(text string) [][2]string {
 		return string(raw)
 	}
 	var fields [][2]string
-	for _, name := range []string{"name", "title", "command", "reason", "background"} {
+	for _, name := range []string{"name", "title", "command", "reason", "background", "notify"} {
 		if raw, ok := object[name]; ok {
 			label := name
 			if name == "name" {

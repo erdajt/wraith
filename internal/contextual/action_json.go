@@ -141,7 +141,7 @@ func misfit(text string, out any) string {
 	if len(wrong) == 0 {
 		return ""
 	}
-	takes := "title, command, reason and background"
+	takes := "title, command, reason, background and notify"
 	if _, tool := out.(*ToolRequest); tool {
 		takes = "tool, name and arguments"
 	}

@@ -76,6 +76,41 @@ func TestMixedOrMultipleNativeRequestsAreRejected(t *testing.T) {
 	}
 }
 
+func TestCommandNotificationSurvivesTextNativeAndReplay(t *testing.T) {
+	for _, mode := range []string{"agent", "blocks"} {
+		tools := ActionTools(mode)
+		schema, err := modeltool.Compile(tools[0].Function.Parameters)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, value := range []string{"", "true", "false", "null", `"true"`} {
+			body := `{"command":"true","reason":"check"`
+			if value != "" {
+				body += `,"notify":` + value
+			}
+			body += "}"
+			valid := value == "" || value == "true" || value == "false"
+			text := OneFence("```json\n" + body + "\n```")
+			request, textErr := RequestedCommand(text)
+			native, nativeErr := NormalizeAction(mode, "", []ollama.Call{{Name: "request_command", Arguments: json.RawMessage(body)}})
+			if (schema.Validate([]byte(body)) == nil) != valid || (textErr == nil) != valid || (nativeErr == nil) != valid {
+				t.Fatalf("%s notify=%s validation mismatch: %v, %v", mode, value, textErr, nativeErr)
+			}
+			if !valid {
+				continue
+			}
+			if request == nil || request.Notify != (value == "true") {
+				t.Fatalf("text request lost notification: %+v", request)
+			}
+			replayed := NativeHistory([]session.Message{{Role: "assistant", Content: native}, {Role: "user", Automated: true, Content: "done"}}, tools)
+			var got CommandRequest
+			if replayed[0].Call == nil || json.Unmarshal(replayed[0].Call.Arguments, &got) != nil || got.Notify != request.Notify {
+				t.Fatalf("native replay lost notification: %+v", replayed)
+			}
+		}
+	}
+}
+
 // TestNativeHistoryShowsOnlyAnsweredRequestsAsCalls leaves a request as text when wraith did not answer it, when
 // its function is not offered now, and when it is an example inside another block.
 func TestNativeHistoryShowsOnlyAnsweredRequestsAsCalls(t *testing.T) {

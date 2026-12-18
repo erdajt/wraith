@@ -130,11 +130,16 @@ wraith.commands.create("removehook", function() wraith.hooks.remove(hook) end)`)
 }
 
 func TestPolicyLaunchFailureRestoresActionableApproval(t *testing.T) {
-	a := pluginFixture(t, `wraith.hooks.add("before_command", function(ctx) return {command=ctx.command} end)`)
-	a.Update(a.approve(proposal{Command: "printf approved"})())
-	a.jobs.Close()
-	a.Update(a.runApproved()())
-	if a.popup == nil || a.popup.Kind != "approval" || a.proposal == nil || !strings.Contains(a.notice, "command launch") {
-		t.Fatalf("launch failure stranded policy popup: %s", a.notice)
+	for _, notify := range []bool{false, true} {
+		a := pluginFixture(t, `wraith.hooks.add("before_command", function(ctx) return {command=ctx.command} end)`)
+		a.Update(a.approve(proposal{Command: "printf approved", Notify: notify})())
+		a.jobs.Close()
+		a.Update(a.runApproved()())
+		if a.popup == nil || a.popup.Kind != "approval" || a.proposal == nil || !strings.Contains(a.notice, "command launch") {
+			t.Fatalf("launch failure stranded policy popup: %s", a.notice)
+		}
+		if len(a.jobs.Snapshot()) != 0 || len(a.Session.Messages) != 0 || a.receiptSession != "" {
+			t.Fatal("refused admission produced a completion")
+		}
 	}
 }

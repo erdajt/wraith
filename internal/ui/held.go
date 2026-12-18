@@ -207,12 +207,15 @@ func (a *App) offer() tea.Cmd {
 			p.judged = true
 			return a.runUnasked()
 		case a.mode() == "auto" && !p.judged && p.Extension == nil:
-			return a.startJudge(judge.Action{Command: a.Variables.Redact(p.Command), Background: p.Background}, p, nil)
+			return a.startJudge(judge.Action{Command: a.Variables.Redact(p.Command), Background: p.Background || p.Notify}, p, nil)
 		}
 	}
 	row := "command"
 	if p := a.proposal; p != nil {
 		row = session.Brief(p.Title, "", p.Command)
+		if p.Notify {
+			row += " · notifies when finished"
+		}
 	}
 	return a.propose("command approval", a.Variables.Redact(row), a.approveProposal)
 }

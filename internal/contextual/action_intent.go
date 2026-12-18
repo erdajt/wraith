@@ -129,7 +129,7 @@ func closed(content string) string {
 	if json.Unmarshal([]byte(body), &object) != nil || placeholder.MatchString(body) {
 		return content
 	}
-	marker, fields := "wraith-run", []string{"title", "command", "reason", "background"}
+	marker, fields := "wraith-run", []string{"title", "command", "reason", "background", "notify"}
 	if object["tool"] != nil {
 		marker, fields = "wraith-tool", []string{"tool", "name", "arguments"}
 	} else if object["command"] == nil || object["reason"] == nil {

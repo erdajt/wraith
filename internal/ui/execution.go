@@ -26,6 +26,7 @@ type proposal struct {
 	Command, Language, Text, Source, Reason string
 	Title                                   string
 	Continue, Background, HideOutput        bool
+	Notify                                  bool
 	Resolved                                string
 	launch                                  runner.Record
 	timeout                                 time.Duration
@@ -162,7 +163,9 @@ func (a *App) acceptJob(record runner.Record, continueAgent bool) tea.Cmd {
 		a.popup = nil
 		a.notice = "background job " + shortID(record.ID) + " · /jobs shows live output"
 
-		if record.Agent && !record.Detached {
+		if record.Notify {
+			a.notice += " · notifies the assistant when finished"
+		} else if record.Agent && !record.Detached {
 			a.awaited[record.ID] = time.Now()
 			a.notice = "command running · " + shortID(record.ID) + " · /jobs shows live output"
 		} else if record.Agent {
@@ -503,8 +506,8 @@ func (a *App) prepareProposal(p *proposal) error {
 	}
 	p.Resolved, p.Variables = resolved, a.Variables
 	agent := a.protocol() == "agent"
-	detached := agent && p.Background
-	p.Background = p.Background || agent
+	detached := agent && p.Background || p.Notify
+	p.Background = p.Background || agent || p.Notify
 
 	if a.generation == "" {
 		a.generation = session.ID()
@@ -520,7 +523,7 @@ func (a *App) prepareProposal(p *proposal) error {
 		Directory: a.runDirectory(), Shell: a.Config.Shell[0], Source: p.Source,
 		Environment: append(os.Environ(), a.Variables.Environment()...),
 		Agent:       agent, ShareOutput: agent || a.Config.Execution.Shares(),
-		Background: p.Background, Detached: detached, CaptureLimit: a.Config.Execution.CaptureBytes, TailLimit: a.Config.Execution.TailBytes,
+		Background: p.Background, Detached: detached, Notify: p.Notify, CaptureLimit: a.Config.Execution.CaptureBytes, TailLimit: a.Config.Execution.TailBytes,
 	}
 	p.launch.Generation, p.launch.Title = a.generation, p.Title
 	p.launch.AgentRequested = p.Continue
@@ -580,20 +583,23 @@ func (a *App) pendingEvidence() (candidate session.Session, wake, notified bool)
 			continue
 		}
 		candidate.DeliveredRuns = append(candidate.DeliveredRuns, id)
-		if !slices.Contains(candidate.SharedRuns, id) && (r.Agent || r.ShareOutput && !r.OutputHidden) {
+		report := r.Agent || r.ShareOutput && !r.OutputHidden
+		if !slices.Contains(candidate.SharedRuns, id) && (report || r.Notify) {
 			background := receipted(candidate.Messages, id)
 			evidence := a.finishedEvidence(r)
 			if !background || r.Delegated {
 				evidence = a.commandEvidence(r)
 			}
 			candidate.Messages = append(candidate.Messages, evidence.Message())
-			candidate.Messages = append(candidate.Messages, a.writeRows(id)...)
+			if report {
+				candidate.Messages = append(candidate.Messages, a.writeRows(id)...)
+			}
 			if r.ShareOutput && !r.OutputHidden {
 				candidate.SharedRuns = append(candidate.SharedRuns, id)
 			}
 			live := !a.agentStopped && r.Status != "cancelled"
-			wake = wake || live && (background || r.Generation == a.generation)
-			notified = notified || live && background
+			wake = wake || live && (r.Notify || background || r.Generation == a.generation)
+			notified = notified || live && (r.Notify || background)
 		}
 	}
 

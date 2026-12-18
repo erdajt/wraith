@@ -107,7 +107,11 @@ outside blocks mode every approved command runs as a tracked job. launching keep
 - a request with `"background": true` returns a receipt with the job id at once. the model continues with other work and is notified when the job ends. that notification carries the status, the exit code and the last ten lines of output, which say how the job went; the model reads the rest by id only if it needs it. the approval says which of the two a request is: `not executed · the assistant waits for the result` or `not executed · background`.
 - a waited command still running after `execution.foreground_wait` (default `2m`) moves to the background and the model receives the same receipt. the command itself is not stopped. `ctrl+b` (`keys.job_background`) or `/background` does the same at once, and sending a new prompt while a command is being waited on does the same, so the model always knows what is still running.
 
-blocks mode retains its existing foreground behavior unless background execution is explicitly requested.
+the assistant can set `"notify": true` on a command request to run it in the background and receive a completion notice without a launch receipt or a model call when it starts. this takes precedence over `background` and works in blocks mode too. approval and the waiting row name the notification. the notice is stored once and can resume the assistant across later turns; simultaneous notices may share one model call. already queued native requests keep their order.
+
+notification does not grant output sharing. blocks mode with default or disabled sharing sends only command status and exit code, without output, errors, output-file links or file-change summaries. agent modes keep their usual sharing, and **run · hide output from agent** still withholds output. a cancelled job or stopped assistant gets its notice without an automatic call; resuming a saved conversation also stores undelivered notices without calling the model. idle `ctrl+c` does not stop detached work: stop its job in `/jobs`, or cancel an active assistant turn to suppress its later wake.
+
+without `notify`, blocks mode retains its existing foreground behavior unless background execution is explicitly requested. background alone does not request a completion notification there; automatic sharing can still deliver a result to the current turn.
 
 ### what is running
 

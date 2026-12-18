@@ -14,7 +14,7 @@ import (
 // TestMetadataCache checks source binding, repair and independence from committed payloads.
 func TestMetadataCache(t *testing.T) {
 	history := History{Root: t.TempDir()}
-	record := Record{ID: "0123456789abcdef01234567", Command: "printf first", Output: "private output", Tail: "private tail"}
+	record := Record{ID: "0123456789abcdef01234567", Command: "printf first", Notify: true, Output: "private output", Tail: "private tail"}
 	if err := history.Save(record); err != nil {
 		t.Fatal(err)
 	}
@@ -27,7 +27,7 @@ func TestMetadataCache(t *testing.T) {
 		t.Fatal("metadata retained captured output")
 	}
 	metadata, err := history.Metadata(t.Context(), record.ID)
-	if err != nil || metadata.Command != record.Command || metadata.Output != "" || metadata.Tail != "" {
+	if err != nil || !metadata.Notify || metadata.Command != record.Command || metadata.Output != "" || metadata.Tail != "" {
 		t.Fatalf("metadata = %#v, %v", metadata, err)
 	}
 
@@ -60,7 +60,7 @@ func TestMetadataCache(t *testing.T) {
 		t.Fatalf("optional cache write failed committed save: %v", err)
 	}
 	loaded, err := history.Load(record.ID)
-	if err != nil || loaded.Command != record.Command {
+	if err != nil || !loaded.Notify || loaded.Command != record.Command {
 		t.Fatalf("payload = %#v, %v", loaded, err)
 	}
 }

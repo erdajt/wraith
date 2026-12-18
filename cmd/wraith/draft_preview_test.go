@@ -30,6 +30,10 @@ func TestInteractiveReviseStreamingFilePreview(t *testing.T) {
 	interactiveStreamingFilePreview(t, "revise")
 }
 
+func TestInteractiveCommandNotificationApproval(t *testing.T) {
+	interactiveStreamingFilePreview(t, "notify")
+}
+
 func interactiveStreamingFilePreview(t *testing.T, decision string) {
 	t.Helper()
 	root := t.TempDir()
@@ -89,6 +93,9 @@ func interactiveStreamingFilePreview(t *testing.T, decision string) {
 	c := config.Default()
 	c.AutoStart, c.Titles, c.Animations, c.Tips = false, false, false, true
 	c.Clipboard = nil
+	if decision == "notify" {
+		c.Execution.Mode = "blocks"
+	}
 	c.Provider, c.Model = "openai", "preview-fixture"
 	profile := c.Providers[c.Provider]
 	profile.BaseURL, profile.APIKey, profile.KeyEnv, profile.ActionProtocol = server.URL, "fixture", "", "native"
@@ -203,6 +210,31 @@ func interactiveStreamingFilePreview(t *testing.T, decision string) {
 		}
 	}
 	wait("W R A I T H")
+	if decision == "notify" {
+		send("check command notification\x13")
+		args, _ := json.Marshal(`{"command":"printf completed > invoked","reason":"local check","notify":true}`)
+		stream(fmt.Sprintf(`{"choices":[{"delta":{"tool_calls":[{"index":0,"id":"command-one","type":"function","function":{"name":"request_command","arguments":%s}}]}}]}`, args))
+		stream(`{"choices":[{"delta":{},"finish_reason":"tool_calls"}]}`)
+		stream("[DONE]")
+		wait("notifies when finished")
+		absent(marker)
+		for y, row := range screen.Lines(false, "", "") {
+			if strings.Contains(ansi.Strip(row), "notifies when finished") {
+				send(fmt.Sprintf("\x1b[<0;5;%dM", y+1))
+				break
+			}
+		}
+		wait("notify on completion")
+		absent(marker)
+		send("\x1b")
+		wait("command declined")
+		quit()
+		absent(marker)
+		if requests.Load() != 1 {
+			t.Fatal("declining notification request started another model call")
+		}
+		return
+	}
 	send("preview a file\x13")
 	fragment(`{"path":"preview.txt","before":` + quoted(lines("old", 1, 60)) + `,"content":` + strings.TrimSuffix(quoted(lines("new", 1, 30)), `"`))
 	wait("new-30")

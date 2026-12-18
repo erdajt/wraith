@@ -14,6 +14,8 @@ func (a *App) approvalFrame() []string {
 	roomy := h >= 24
 	mode := "foreground"
 	switch {
+	case request.launch.Notify:
+		mode = "notify on completion"
 	case request.waited():
 		mode = "the assistant waits for the result"
 	case request.Background:

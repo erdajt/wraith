@@ -30,7 +30,7 @@ func (a *App) approvalAction(action string) tea.Cmd {
 	case "view":
 		reason, _ := a.proposal.Variables.Expand(a.proposal.Reason)
 		var review strings.Builder
-		fmt.Fprintf(&review, "%s\n\nreason: %s\ndirectory: %s\nshell: %s\ntimeout: %s\nbackground: %t\n\nenvironment (frozen):\n", a.proposal.Resolved, reason, a.proposal.launch.Directory, a.proposal.launch.Shell, a.proposal.timeout, a.proposal.Background)
+		fmt.Fprintf(&review, "%s\n\nreason: %s\ndirectory: %s\nshell: %s\ntimeout: %s\nbackground: %t\nnotify on completion: %t\n\nenvironment (frozen):\n", a.proposal.Resolved, reason, a.proposal.launch.Directory, a.proposal.launch.Shell, a.proposal.timeout, a.proposal.Background, a.proposal.launch.Notify)
 		for _, entry := range a.proposal.launch.Environment {
 			review.WriteString(strconv.Quote(entry) + "\n")
 		}

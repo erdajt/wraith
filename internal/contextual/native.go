@@ -25,16 +25,17 @@ func NativePolicy(mode string, replayed bool) string {
 	policy := `call request_command with the exact command and its reason; say first what it does. ` + runs + ` ` + several + ` Never write the same request as JSON or a block in prose. ` + asking + ` To show a command without running it, use an ordinary sh fence and no call.
 ` + stored
 	if mode == "agent" {
-		return "Execution mode: agent.\n" + acting + "To run a shell command, " + policy + "\n" + waited + "For long work set background to true: " + background + "\n" + closing
+		return "Execution mode: agent.\n" + acting + "To run a shell command, " + policy + "\n" + waited + "For long work set background to true: " + background + "\n" + notification + "\n" + closing
 	}
 	return "Execution mode: blocks.\nPresent suggested commands in ordinary shell code blocks for the user to inspect, edit or run. To ask for one to be run, " + policy + `
-Output stays private unless the user shares it. Do not assume a command succeeded or infer hidden output, and do not continue on your own: wait for the user or shared results.
-A request waits in the conversation until the user opens it; a file you ask a tool to read reaches you, and a change you ask a tool to make is written, only once they allow it.`
+Output stays private unless the user shares it. Do not assume a command succeeded or infer hidden output, and do not continue on your own: wait for the user, shared results or a requested completion notice.
+A request waits in the conversation until the user opens it; a file you ask a tool to read reaches you, and a change you ask a tool to make is written, only once they allow it.
+` + notification
 }
 
 const (
 	storedAsText  = "The application stores calls as ordinary assistant text and returns results as wraith notifications with durable job ids. Later requests contain this normalized transcript, not native tool-result messages. Provider call ids are not job ids."
-	storedAsCalls = "Your earlier function calls stand in this conversation as the calls they were, each followed by its result. A result is a wraith notification and names a durable job id; a call id is not a job id. What a job does later arrives as a further wraith notification. A request block written into an answer is how an older part of the conversation may show a call; never write one yourself: call the function."
+	storedAsCalls = "Function calls are replayed with their results. Results are wraith notifications with durable job ids; call ids are not job ids. Later job updates arrive as further notifications. Older calls may appear as request blocks; make new requests with functions, never blocks."
 )
 
 // NativeHistory shows each earlier request that wraith answered as the native call and tool result it was.
@@ -73,7 +74,7 @@ func ActionTools(mode string) []ollama.Tool {
 	}
 	return []ollama.Tool{{Type: "function", Function: ollama.Function{
 		Name: "request_command", Description: "request user approval for one concrete shell command; this does not execute it",
-		Parameters: json.RawMessage(`{"type":"object","additionalProperties":false,"required":["command","reason"],"properties":{"title":{"type":"string","maxLength":60,"description":"three to six words naming the step; the user sees it while the command runs"},"command":{"type":"string"},"reason":{"type":"string"},"background":{"type":"boolean","description":"true for long-running work: return a receipt at once and notify on completion instead of waiting"}}}`),
+		Parameters: json.RawMessage(`{"type":"object","additionalProperties":false,"required":["command","reason"],"properties":{"title":{"type":"string","maxLength":60,"description":"three to six words naming the step; the user sees it while the command runs"},"command":{"type":"string"},"reason":{"type":"string"},"background":{"type":"boolean","description":"run in the background; agent mode sends a launch receipt and completion notice, blocks mode follows output sharing"},"notify":{"type":"boolean","description":"run in background and resume on completion without a launch receipt; overrides background, preserves output sharing"}}}`),
 	}}}
 }
 
