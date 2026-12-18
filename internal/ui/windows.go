@@ -1,9 +1,6 @@
 package ui
 
-import (
-	"fmt"
-	"slices"
-)
+import "slices"
 
 // windowPlaces measures conversation leaves inside the shared workspace body.
 func (a *App) windowPlaces() []windowPlace {
@@ -88,7 +85,6 @@ func (a *App) focusWindow(id uint64) {
 	a.notice = ""
 	if view.surface == nil {
 		a.ensureChatCursor()
-		a.notice = fmt.Sprintf("conversation window %d · %d open", id, len(a.windows))
 	}
 }
 
@@ -155,8 +151,7 @@ func (a *App) windowAction(action string) {
 	}
 	if action == "+" || action == "-" || action == ">" || action == "<" || action == "=" {
 		a.syncSurfaceGeometry()
-		w, h := a.chatSize()
-		a.notice = fmt.Sprintf("conversation window %d · %d×%d", a.windowID, w, h)
+		a.notice = ""
 	}
 	for _, place := range a.windowPlaces() {
 		a.windowTranscript(a.windows[place.id], max(10, place.width-5), place.id == a.windowID && a.focus == "chat")
@@ -186,5 +181,5 @@ func (a *App) focusDirection(direction string) {
 	a.keyPending = nil
 	a.commandMode, a.searchMode = false, false
 	a.focus = "prompt"
-	a.notice = "prompt focused"
+	a.notice = ""
 }

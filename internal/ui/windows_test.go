@@ -18,14 +18,15 @@ func TestWindowChordsCreateIndependentViewsOfSharedConversation(t *testing.T) {
 	first := a.conversationView
 	a.key(tea.KeyMsg{Type: tea.KeyCtrlW})
 	a.key(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("v")})
-	if len(a.windows) != 2 || a.conversationView == first || a.search != "one" {
+	if len(a.windows) != 2 || a.conversationView == first || a.search != "one" || a.notice != "" {
 		t.Fatal("split did not create an independent view at the same location")
 	}
 	a.search = "two"
 	a.chatKey(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("G")})
 	secondCursor := a.chatCursor
+	a.notice = "old notice"
 	a.windowAction("h")
-	if a.conversationView != first || a.search != "one" || a.chatCursor == secondCursor {
+	if a.conversationView != first || a.search != "one" || a.chatCursor == secondCursor || a.notice != "" {
 		t.Fatal("navigation leaked between windows")
 	}
 	a.windowAction("s")
@@ -105,11 +106,18 @@ func TestWindowActionsCancelPendingConversationOperators(t *testing.T) {
 			a := fixture(t)
 			a.width, a.height, a.focus = 120, 40, "chat"
 			a.windowAction("v")
+			if action == "+" {
+				a.windowAction("s")
+			}
 			a.chatMotionPending, a.chatMotionCount, a.chatCount = "y", "2", "3"
+			a.notice = "old notice"
 			a.key(tea.KeyMsg{Type: tea.KeyCtrlW})
 			a.key(key(action))
 			if a.chatMotionPending != "" || a.chatMotionCount != "" || a.chatCount != "" {
 				t.Fatal("window action retained an unfinished text operator")
+			}
+			if action != "o" && a.notice != "" {
+				t.Fatal("successful resize left a focus notice")
 			}
 		})
 	}
@@ -122,8 +130,9 @@ func TestDirectionalFocusIncludesSharedDraft(t *testing.T) {
 	a.windowAction("v")
 	a.windowAction("s")
 	bottom := a.windowID
+	a.notice = "old notice"
 	a.runAction("focus.down", "")
-	if a.focus != "prompt" || a.Prompt.String() != "unfinished draft" {
+	if a.focus != "prompt" || a.Prompt.String() != "unfinished draft" || a.notice != "" {
 		t.Fatal("bottom pane could not focus shared draft")
 	}
 	for _, direction := range []string{"left", "right", "down"} {

@@ -80,7 +80,7 @@ with conversation focus or the prompt in normal mode, press `ctrl+w`, then a key
 | `+`, `-` | grow or shrink height |
 | `>`, `<` | grow or shrink width |
 
-`ctrl+w ctrl+s` and `ctrl+w ctrl+v` also split while control stays held. the [lua window profile](examples/lua/windows.lua) adds `ctrl+h/j/k/l` navigation across the conversation and prompt in editing and navigation modes. `ctrl+j` from a bottom pane enters the shared prompt; `ctrl+k` from the prompt returns to its previous pane. this profile assigns those control keys to navigation even in insert mode. resize actions report the focused pane dimensions.
+`ctrl+w ctrl+s` and `ctrl+w ctrl+v` also split while control stays held. the [lua window profile](examples/lua/windows.lua) adds `ctrl+h/j/k/l` navigation across the conversation and prompt in editing and navigation modes. `ctrl+j` from a bottom pane enters the shared prompt; `ctrl+k` from the prompt returns to its previous pane. this profile assigns those control keys to navigation even in insert mode. focus and resize actions update the panes without adding a status notice.
 
 these windows show the same conversation. each keeps its own cursor, scroll, search and selection. a window that takes the focus shows its cursor at once, at the top of what it shows when it had none yet. the prompt, thinking expansion and messages remain shared. `ctrl+w c` and `:q` close the focused window; `:qa` closes all windows. raw terminals and prompt insert mode keep their own `ctrl+w` behavior.
 

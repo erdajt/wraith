@@ -5,12 +5,15 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/charmbracelet/x/ansi"
 	"github.com/erdajt/wraith/internal/config"
+	"github.com/erdajt/wraith/internal/session"
+	"github.com/erdajt/wraith/internal/store"
 	"github.com/erdajt/wraith/internal/terminal"
 )
 
@@ -53,6 +56,21 @@ func TestInteractiveEditorAndPersistentShells(t *testing.T) {
 	if err := config.Save(root+"/config/config.json", c); err != nil {
 		t.Fatal(err)
 	}
+	chat := session.New(c.Model)
+	chat.Named, chat.Title = true, "terminal fixture"
+	var err error
+	chat.Directory, err = os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var transcript strings.Builder
+	for n := 1; n <= 60; n++ {
+		fmt.Fprintf(&transcript, "row %02d\n", n)
+	}
+	chat.Messages = []session.Message{{Role: "assistant", Content: transcript.String()}}
+	if err := (store.Store{Root: root + "/data"}).Save(chat); err != nil {
+		t.Fatal(err)
+	}
 
 	bindings, err := os.ReadFile("../../docs/examples/lua/windows.lua")
 	if err != nil {
@@ -65,7 +83,7 @@ wraith.keymap.set("prompt.insert", "jk", {keys="<Esc>"})
 		t.Fatal(err)
 	}
 
-	p, err := terminal.Start([]string{os.Args[0], "-test.run=^TestTUIHelperProcess$"}, "", 100, 30)
+	p, err := terminal.Start([]string{os.Args[0], "-test.run=^TestTUIHelperProcess$", "--", "--session", chat.ID}, "", 100, 30)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -103,6 +121,28 @@ wraith.keymap.set("prompt.insert", "jk", {keys="<Esc>"})
 			return strings.Contains(visible, want) && !slices.ContainsFunc(absent, func(text string) bool { return strings.Contains(visible, text) })
 		})
 	}
+	accent, err := strconv.ParseUint(strings.TrimPrefix(c.Palette().Accent, "#"), 16, 32)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cursorBG := fmt.Sprintf("48;2;%d;%d;%d", accent>>16, accent>>8&255, accent&255)
+	cursor := func(x, y, oldX, oldY int) {
+		t.Helper()
+		glyph := "◆"
+		if y == 29 {
+			glyph = " "
+		}
+		waitScreen(fmt.Sprintf("cursor at %d,%d", x, y), func(string) bool {
+			cell := screen.Cells[y][x]
+			return cell.Text == glyph && cell.Style.BG == cursorBG && screen.Cells[oldY][oldX].Style.BG != cursorBG
+		})
+	}
+	dividers := func(x, y int) {
+		t.Helper()
+		waitScreen(fmt.Sprintf("dividers at %d,%d", x, y), func(string) bool {
+			return screen.Cells[1][x].Text == "│" && (y < 0 || screen.Cells[y][x+1].Text == "─")
+		})
+	}
 	send := func(s string) {
 		t.Helper()
 
@@ -111,6 +151,7 @@ wraith.keymap.set("prompt.insert", "jk", {keys="<Esc>"})
 		}
 	}
 	waitFor("W R A I T H")
+	waitFor("row 60")
 	send("\x1b[200~界 one\nline two\nline three\nline four\nline five\x1b[201~")
 	waitFor("line five")
 	bottom := func(first, last string, row int, count string) {
@@ -141,24 +182,30 @@ wraith.keymap.set("prompt.insert", "jk", {keys="<Esc>"})
 	waitFor("NORMAL")
 	send("ggdGdd")
 	waitScreen("empty prompt", func(string) bool { return strings.TrimSpace(ansi.Strip(screen.Lines(false, "", "")[29])) == "" })
+	send("\x0bgg")
+	cursor(2, 1, 0, 29)
 	send("\x17\x16")
-	waitFor("conversation window 2 · 2 open")
+	cursor(52, 1, 2, 1)
+	dividers(49, -1)
 	send("\x08")
-	waitFor("conversation window 1 · 2 open")
+	cursor(2, 1, 52, 1)
 	send("\x0c\x17s")
-	waitFor("conversation window 3 · 3 open")
+	cursor(52, 14, 2, 1)
+	dividers(49, 13)
 	send("\x0b")
-	waitFor("conversation window 2 · 3 open")
+	cursor(52, 1, 52, 14)
 	send("\x0a")
-	waitFor("conversation window 3 · 3 open")
+	cursor(52, 14, 52, 1)
 	send("\x0a")
-	waitFor("prompt focused")
+	cursor(0, 29, 52, 14)
 	send("\x0b")
-	waitFor("conversation window 3 · 3 open")
+	cursor(52, 14, 0, 29)
 	send("\x17>")
-	waitFor("conversation window 3 · 55×12")
+	cursor(47, 14, 52, 14)
+	dividers(44, 13)
 	send("\x17+")
-	waitFor("conversation window 3 · 55×14")
+	cursor(47, 12, 47, 14)
+	dividers(44, 11)
 	if err := p.Resize(48, 16); err != nil {
 		t.Fatal(err)
 	}
@@ -168,9 +215,11 @@ wraith.keymap.set("prompt.insert", "jk", {keys="<Esc>"})
 		t.Fatal(err)
 	}
 	screen.Resize(100, 30)
-	waitFor("W R A I T H")
+	cursor(47, 12, 47, 14)
+	dividers(44, 11)
 	send("\x17=")
-	waitFor("conversation window 3 · 50×12")
+	cursor(52, 14, 47, 12)
+	dividers(49, 13)
 	send("\x17o\ti")
 	send("draft with spacesjk")
 	waitFor("NORMAL")
