@@ -38,6 +38,7 @@
 ---@field scope? string
 
 ---@class Wraith.Appearance
+---@field user_highlight boolean
 ---@field header_model 'auto'|'show'|'hide'
 ---@field prompt_max_lines integer
 ---@field preview_lines integer
@@ -46,6 +47,7 @@
 ---@field thinking boolean
 
 ---@class Wraith.AppearancePatch
+---@field user_highlight? boolean
 ---@field header_model? 'auto'|'show'|'hide'
 ---@field prompt_max_lines? integer
 ---@field preview_lines? integer
@@ -164,6 +166,7 @@
 ---@field extra? table<string, Wraith.JSON>
 
 ---@class Wraith.Palette
+---@field user_bg? string
 ---@field hint_quit? string
 ---@field hint_refresh? string
 ---@field hint_cancel? string

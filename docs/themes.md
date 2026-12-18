@@ -4,7 +4,7 @@
 
 built-ins: **phosphor**, **tokyo**, **ember**, **ice**, **mono**, **rose-pine**, **dracula**, **everforest**, **nord**, and **catppuccin-mocha**.
 
-custom palettes require seven quoted hex colors. three optional hint colors are shown below:
+custom palettes require seven quoted hex colors. optional user-message and hint colors are shown below:
 
 ```yaml
 theme: dusk
@@ -17,12 +17,15 @@ themes:
     second: '#80dfce'
     border: '#42384e'
     warn: '#ffc28b'
+    user_bg: '#2b2535'
     hint_quit: '#f38ba8'
     hint_refresh: '#89b4fa'
     hint_cancel: '#f9e2af'
 ```
 
 `bg` and `fg` set the main surface and text. `muted` colors secondary text and expanded thinking. `accent` drives the cursor and primary actions; `second` colors visual selections. `warn` is used for search matches and warnings. a custom name appears in the picker; reusing a built-in name overrides its palette.
+
+sent user-message bodies use `user_bg`, which defaults to the midpoint of `bg` and `border`. markdown colors, search matches, selection and the cursor remain visible above it. this shading also applies with inherited terminal background; `appearance.user_highlight: false` disables it.
 
 keybinding hints use red for quit and close, blue for refresh, and yellow for cancel, reject and reset. other bindings use `accent`. optional `hint_quit`, `hint_refresh` and `hint_cancel` colors override these defaults in a custom palette. existing palettes without these fields keep the default hint colors. the action determines its color, including when its key is rebound.
 

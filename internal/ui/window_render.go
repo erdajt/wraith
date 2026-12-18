@@ -31,7 +31,15 @@ func (a *App) drawConversations(rows []string, p palette) {
 		frame := make([]string, place.height)
 		for y := range frame {
 			content := ""
+			rowPalette := p
 			if start+y < len(lines) {
+				line := lines[start+y]
+				if a.Config.Appearance.UserHighlight && line.Message >= 0 && line.Message < len(a.Session.Messages) && (line.Section == "body" || strings.HasPrefix(line.Section, "body:")) {
+					message := a.Session.Messages[line.Message]
+					if message.Role == "user" && !message.Notice() {
+						rowPalette.BG = p.UserBG
+					}
+				}
 				query := view.search
 				if focused && a.searchMode {
 					query = a.command
@@ -42,7 +50,7 @@ func (a *App) drawConversations(rows []string, p palette) {
 					content = cursorText(content, view.chatColumn, p)
 				}
 			}
-			frame[y] = base(p, "  "+content, place.width)
+			frame[y] = base(rowPalette, "  "+content, place.width)
 		}
 		if len(a.Session.Messages) == 0 && !a.busy {
 			welcome := a.welcome(place.width, place.height, p)

@@ -57,6 +57,7 @@ var settingDescriptions = map[string]string{
 	"editor":                    "Executable and arguments for the external editor, default [nvim]. The file path is appended as a literal argument. Save and exit applies changes; quitting without saving discards them. Invalid saved edits remain on disk with a recovery path. This does not depend on the EDITOR environment variable.",
 	"edit":                      "Open the full config.yaml in your configured editor. Save and exit to validate and apply it. Invalid settings do not replace the active configuration; the temporary file remains available for correction.",
 
+	"appearance.user_highlight":   "Shade sent user-message bodies with the theme user_bg color.",
 	"appearance.header_model":     "Native header model: auto uses remaining room, show reserves model space, hide leaves it out. A full header region owns its own contents.",
 	"appearance.prompt_max_lines": "Maximum visible prompt rows, from 1 to 100. Zero grows up to one third of the terminal height. The conversation always keeps at least five rows. Click an overflow arrow to show the top or bottom without moving your cursor.",
 }

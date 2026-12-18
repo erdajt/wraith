@@ -1,8 +1,13 @@
 package config
 
-import "fmt"
+import (
+	"fmt"
+	"strconv"
+	"strings"
+)
 
 type Palette struct {
+	UserBG      string `json:"user_bg,omitempty" yaml:"user_bg,omitempty"`
 	HintQuit    string `json:"hint_quit,omitempty" yaml:"hint_quit,omitempty"`
 	HintRefresh string `json:"hint_refresh,omitempty" yaml:"hint_refresh,omitempty"`
 	HintCancel  string `json:"hint_cancel,omitempty" yaml:"hint_cancel,omitempty"`
@@ -105,6 +110,16 @@ func (c Config) Palette() Palette {
 		p.HintCancel = "#f9e2af"
 	}
 
+	if p.UserBG == "" {
+		background, _ := strconv.ParseUint(strings.TrimPrefix(p.BG, "#"), 16, 32)
+		border, _ := strconv.ParseUint(strings.TrimPrefix(p.Border, "#"), 16, 32)
+		var mixed uint64
+		for shift := uint(0); shift < 24; shift += 8 {
+			mixed |= (((background >> shift) & 255) + ((border >> shift) & 255)) / 2 << shift
+		}
+		p.UserBG = fmt.Sprintf("#%06x", mixed)
+	}
+
 	p.Ink = p.BG
 	if c.Appearance.Background == "inherit" {
 		p.BG = ""
@@ -119,7 +134,7 @@ func (c Config) validateThemes() error {
 			return fmt.Errorf("theme name is empty")
 		}
 
-		for key, value := range map[string]string{"variable": p.Variable, "hint_quit": p.HintQuit, "hint_refresh": p.HintRefresh, "hint_cancel": p.HintCancel} {
+		for key, value := range map[string]string{"user_bg": p.UserBG, "variable": p.Variable, "hint_quit": p.HintQuit, "hint_refresh": p.HintRefresh, "hint_cancel": p.HintCancel} {
 			if value != "" && !validColor(value) {
 				return fmt.Errorf("theme %s %s color requires #rrggbb", name, key)
 			}
