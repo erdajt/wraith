@@ -84,7 +84,7 @@ func (a *App) feedInput(sequence string) tea.Cmd {
 		if a.pluginDialog != nil {
 			commands = append(commands, a.pluginDialogKey(k))
 		} else if a.popup != nil && a.popup.Preview != nil {
-			commands = append(commands, a.previewKey(k))
+			commands = append(commands, a.previewKey(a.popup, k))
 		} else if a.focusedSurfaceView() != nil {
 			commands = append(commands, a.pluginBufferKey(k))
 		} else if r := a.inputReader(); r != nil {

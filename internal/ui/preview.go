@@ -49,9 +49,8 @@ func (a *App) showDiff(title, before, after string) {
 }
 
 // returning restores presentation only while the original request still owns it.
-func (a *App) closePreview() tea.Cmd {
-	m := a.popup
-	if m == nil || m.Preview == nil {
+func (a *App) closePreview(m *menu) tea.Cmd {
+	if m == nil || m.Preview == nil || a.popup != m {
 		return nil
 	}
 	p := m.Preview
@@ -62,11 +61,11 @@ func (a *App) closePreview() tea.Cmd {
 	return nil
 }
 
-func (a *App) previewKey(k tea.KeyMsg) tea.Cmd {
+func (a *App) previewKey(m *menu, k tea.KeyMsg) tea.Cmd {
 	if k.Paste {
 		return nil
 	}
-	p := a.popup.Preview
+	p := m.Preview
 	r := p.readers[p.active]
 	key := k.String()
 	if p.commandMode {
@@ -81,7 +80,7 @@ func (a *App) previewKey(k tea.KeyMsg) tea.Cmd {
 		case "enter":
 			p.commandMode = false
 			if p.command == "q" || p.command == "quit" {
-				return a.closePreview()
+				return a.closePreview(m)
 			}
 			p.failure = "unknown preview command · :q returns"
 			p.command = ""
@@ -124,7 +123,7 @@ func (a *App) previewKey(k tea.KeyMsg) tea.Cmd {
 	p.keepOffset = false
 	text, exit := r.key(k, max(1, a.height-3))
 	if exit {
-		return a.closePreview()
+		return a.closePreview(m)
 	}
 	if text != "" {
 		return a.copyText(text, r.Buffer.Linewise)
@@ -141,8 +140,8 @@ func (p *preview) cursorRow() int {
 	return max(0, slices.Index(p.lines[p.active], source))
 }
 
-func (a *App) previewFrame() []string {
-	m, palette := a.popup, a.Config.Palette()
+func (a *App) previewFrame(m *menu) []string {
+	palette := a.Config.Palette()
 	p := m.Preview
 	w, height := a.width, max(1, a.height-3)
 	out := []string{base(palette, bold(palette.Accent, "  "+clean(m.Title)), w)}

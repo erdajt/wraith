@@ -131,7 +131,7 @@ func TestFullscreenPreviewCancellationCannotRestorePermission(t *testing.T) {
 				if err := settled(ctx, loop, func() bool { return a.popup == nil && a.call == nil }); err != nil {
 					return fmt.Errorf("%s left a permission alive: %w", mode, err)
 				}
-				loop(func() tea.Cmd { return a.closePreview() })
+				loop(func() tea.Cmd { return a.closePreview(a.popup) })
 				return nil
 			})
 			if a.popup != nil || a.offered() != nil {
@@ -197,5 +197,27 @@ func TestFullscreenDiffMarksEmptyLineChanges(t *testing.T) {
 		if !strings.Contains(ansi.Strip(a.View()), c.marker) {
 			t.Fatalf("change %q to %q has no visible marker", c.before, c.after)
 		}
+	}
+}
+
+func TestFullscreenPreviewCloseRequiresItsCurrentMenu(t *testing.T) {
+	a := fixture(t)
+	a.approve(proposal{Command: "printf preview", Reason: "inspect", Continue: true})
+	parent, request := a.popup, a.proposal
+	a.approvalAction("view")
+	original := a.popup
+	a.showPreview("command-preview", "later preview", "later text")
+	current := a.popup
+	a.closePreview(original)
+	if a.popup != current || a.proposal != request {
+		t.Fatal("stale close replaced the newer preview or its request")
+	}
+	a.closePreview(current)
+	if a.popup != original {
+		t.Fatal("current close lost its exact parent")
+	}
+	a.closePreview(original)
+	if a.popup != parent || a.proposal != request {
+		t.Fatal("original close lost its exact permission")
 	}
 }

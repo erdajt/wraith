@@ -95,7 +95,7 @@ func (a *App) key(k tea.KeyMsg) tea.Cmd {
 	}
 	if a.popup != nil && a.popup.Preview != nil && a.popup.Preview.commandMode {
 		a.keyPending = nil
-		return a.previewKey(k)
+		return a.previewKey(a.popup, k)
 	}
 	if key != "esc" || !a.Config.EscapeCancels || !a.normal() {
 		a.lastEscape = time.Time{}

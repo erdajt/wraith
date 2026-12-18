@@ -13,7 +13,7 @@ func (a *App) menuKey(k tea.KeyMsg) tea.Cmd {
 	key := k.String()
 	m := a.popup
 	if m.Preview != nil {
-		return a.previewKey(k)
+		return a.previewKey(m, k)
 	}
 	if m.Reader != nil {
 		return a.readerKey(k)

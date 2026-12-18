@@ -47,9 +47,9 @@ func (a *App) mouse(m tea.MouseMsg) tea.Cmd {
 	if a.Config.Appearance.Mouse && a.popup != nil && a.popup.Preview != nil {
 		switch m.Button {
 		case tea.MouseButtonWheelUp:
-			return a.previewKey(tea.KeyMsg{Type: tea.KeyUp})
+			return a.previewKey(a.popup, tea.KeyMsg{Type: tea.KeyUp})
 		case tea.MouseButtonWheelDown:
-			return a.previewKey(tea.KeyMsg{Type: tea.KeyDown})
+			return a.previewKey(a.popup, tea.KeyMsg{Type: tea.KeyDown})
 		}
 		return nil
 	}

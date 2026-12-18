@@ -11,7 +11,7 @@ import (
 // menuFrame renders the active popup with bounded previews, input fields or menu choices.
 func (a *App) menuFrame() []string {
 	if a.popup.Preview != nil {
-		return a.previewFrame()
+		return a.previewFrame(a.popup)
 	}
 	if a.popup.Kind == "approval" && a.proposal != nil {
 		return a.approvalFrame()
