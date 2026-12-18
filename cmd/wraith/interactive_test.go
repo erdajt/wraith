@@ -71,7 +71,7 @@ wraith.keymap.set("prompt.insert", "jk", {keys="<Esc>"})
 	defer p.Close()
 
 	screen := terminal.NewScreen(100, 30, 100)
-	waitFor := func(want string) {
+	waitFor := func(want string, absent ...string) {
 		t.Helper()
 		deadline := time.After(20 * time.Second)
 		for {
@@ -88,7 +88,7 @@ wraith.keymap.set("prompt.insert", "jk", {keys="<Esc>"})
 				}
 
 				visible := ansi.Strip(strings.Join(screen.Lines(false, "", ""), "\n"))
-				if strings.Contains(visible, want) {
+				if strings.Contains(visible, want) && !slices.ContainsFunc(absent, func(text string) bool { return strings.Contains(visible, text) }) {
 					return
 				}
 			case <-deadline:
@@ -160,7 +160,7 @@ wraith.keymap.set("prompt.insert", "jk", {keys="<Esc>"})
 	send("\x11")
 	waitFor("unsent draft")
 	send("\x1bs")
-	waitFor("kept draft")
+	waitFor("kept draft", "side shell")
 	send("\x1b")
 	waitFor("NORMAL")
 	send(":qa!\r")
