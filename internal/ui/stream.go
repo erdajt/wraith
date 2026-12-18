@@ -279,7 +279,7 @@ func (a *App) startChatSubmission(submission *chatSubmission) tea.Cmd {
 
 		r, e := client.ChatWithRepair(ctx, req, func(update provider.StreamUpdate) {
 			select {
-			case a.events <- streamMsg{owner: owner, Serial: serial, Chunk: update.Chunk, Retry: update.Retry, Problem: update.Problem, Rejected: update.Rejected}:
+			case a.events <- streamMsg{owner: owner, Serial: serial, Chunk: update.Chunk, Retry: update.Retry, Problem: update.Problem, Rejected: update.Rejected, Reconciled: update.Reconciled}:
 			case <-ctx.Done():
 			case <-a.done:
 			}

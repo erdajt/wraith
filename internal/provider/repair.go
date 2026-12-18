@@ -13,15 +13,17 @@ import (
 )
 
 type StreamUpdate struct {
-	Rejected session.Message
-	Chunk    ollama.Response
-	Retry    int
-	Problem  string
+	Rejected   session.Message
+	Chunk      ollama.Response
+	Retry      int
+	Problem    string
+	Reconciled bool
 }
 
 // ChatWithRepair streams validated responses with up to three corrective retries for invalid references or actions.
 // every request of an answer is held to the same rules before any is taken up, and the answer kept shows the right
 // fence where the stream showed the other. the correction reads as the application speaking, not the user.
+// Reconciled marks a final content suffix, including withheld reference text and cutoff tails; it grants no validity.
 func (c *Client) ChatWithRepair(ctx context.Context, request ollama.Request, emit func(StreamUpdate)) (ollama.Response, error) {
 	request, err := c.transformRequest(ctx, request)
 	if err != nil {
@@ -100,7 +102,7 @@ func (c *Client) ChatWithRepair(ctx context.Context, request ollama.Request, emi
 		}
 
 		if rejected == nil && emit != nil && sent < len(result.Message.Content) {
-			emit(StreamUpdate{Chunk: ollama.Response{Message: session.Message{Role: "assistant", Content: result.Message.Content[sent:]}}})
+			emit(StreamUpdate{Reconciled: true, Chunk: ollama.Response{Message: session.Message{Role: "assistant", Content: result.Message.Content[sent:]}}})
 		}
 
 		result.Message.Content = contextual.RedactActions(result.Message.Content, c.Variables.Redact, ids)

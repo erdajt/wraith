@@ -76,6 +76,9 @@ func TestRepairStreamsReplacementsAndExplainsRejection(t *testing.T) {
 	})
 	result, err := client.ChatWithRepair(t.Context(), ollama.Request{PrivateInventory: true}, func(update StreamUpdate) {
 		if update.Retry > 0 {
+			if update.Reconciled {
+				t.Fatal("retry was marked as reconciled content")
+			}
 			retries++
 			streamed.Reset()
 			return
@@ -89,6 +92,46 @@ func TestRepairStreamsReplacementsAndExplainsRejection(t *testing.T) {
 	})
 	if err != nil || calls != 2 || retries != 1 || result.Message.Content != "inspect wraith::TARGET now" || streamed.String() != result.Message.Content {
 		t.Fatalf("repair failed: calls=%d retries=%d result=%q streamed=%q err=%v", calls, retries, result.Message.Content, streamed.String(), err)
+	}
+}
+
+func TestRepairReconciliationIncludesWithheldProse(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name, text, reason, ordinary, tail string
+	}{
+		{"plain", "ready.", "stop", "ready.", ""},
+		{"reference", "inspect wraith::TARGET", "stop", "inspect ", "wraith::TARGET"},
+		{"cutoff", "inspect wraith::TARGET", "length", "inspect ", "wraith::TARGET"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			client := New(config.Default())
+			client.Variables = variables.NewSnapshot([]variables.Entry{{Name: "TARGET", Value: "private.example"}}, nil)
+			calls, tails := 0, 0
+			client.HTTP.Transport = transport(func(r *http.Request) (*http.Response, error) {
+				calls++
+				chunk, err := json.Marshal(ollama.Response{Message: session.Message{Role: "assistant", Content: tc.text}})
+				if err != nil {
+					t.Fatal(err)
+				}
+				return response(string(chunk) + "\n" + `{"done":true,"done_reason":"` + tc.reason + `"}` + "\n"), nil
+			})
+			var ordinary, tail strings.Builder
+			result, err := client.ChatWithRepair(t.Context(), ollama.Request{}, func(update StreamUpdate) {
+				if update.Reconciled {
+					tails++
+					tail.WriteString(update.Chunk.Message.Content)
+					if update.Retry != 0 || len(update.Chunk.Drafts)+len(update.Chunk.Calls) != 0 {
+						t.Fatal("reconciliation carried an action or retry")
+					}
+				} else {
+					ordinary.WriteString(update.Chunk.Message.Content)
+				}
+			})
+			if err != nil || calls != 1 || result.Message.Content != tc.text || result.Reason != tc.reason || ordinary.String() != tc.ordinary || tail.String() != tc.tail || tails > 1 || (tails == 1) != (tc.tail != "") {
+				t.Fatalf("prose reconciliation changed: result=%+v ordinary=%q tail=%q tails=%d calls=%d err=%v", result, ordinary.String(), tail.String(), tails, calls, err)
+			}
+		})
 	}
 }
 

@@ -79,6 +79,7 @@ type streamMsg struct {
 	Problem    string
 	Chunk      ollama.Response
 	Final      bool
+	Reconciled bool
 	Err        error
 }
 

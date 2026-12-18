@@ -56,7 +56,7 @@ func TestOpenAINativeArgumentsStreamIntoOneApprovalRequest(t *testing.T) {
 				return
 			case <-previewed:
 			}
-			_, err := io.WriteString(writer, "data: "+`{"choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"name":"mand","arguments":"ready\",\"reason\":\"check\"}"}}]},"finish_reason":"tool_calls"}]}`+"\n\ndata: [DONE]\n\n")
+			_, err := io.WriteString(writer, "data: "+`{"choices":[{"index":0,"delta":{"content":"ready to ask\n","tool_calls":[{"index":0,"function":{"name":"mand","arguments":"ready\",\"reason\":\"check\"}"}}]},"finish_reason":"tool_calls"}]}`+"\n\ndata: [DONE]\n\n")
 			if err != nil && r.Context().Err() == nil {
 				t.Error(err)
 			}
@@ -65,13 +65,23 @@ func TestOpenAINativeArgumentsStreamIntoOneApprovalRequest(t *testing.T) {
 		result.Body = reader
 		return result, nil
 	})
-	var streamed strings.Builder
+	var streamed, ordinary, reconciled strings.Builder
+	tails := 0
 	var drafts [][]ollama.CallDelta
 	result, err := client.ChatWithRepair(ctx, ollama.Request{ExecutionMode: "agent"}, func(update StreamUpdate) {
 		if len(update.Chunk.Calls) != 0 {
 			t.Error("unvalidated call was emitted")
 		}
 		streamed.WriteString(update.Chunk.Message.Content)
+		if update.Reconciled {
+			tails++
+			reconciled.WriteString(update.Chunk.Message.Content)
+			if len(update.Chunk.Drafts) != 0 || update.Retry != 0 {
+				t.Error("reconciliation carried a draft or retry")
+			}
+		} else {
+			ordinary.WriteString(update.Chunk.Message.Content)
+		}
 		if len(update.Chunk.Drafts) > 0 {
 			drafts = append(drafts, update.Chunk.Drafts)
 			if len(drafts) == 1 {
@@ -92,8 +102,8 @@ func TestOpenAINativeArgumentsStreamIntoOneApprovalRequest(t *testing.T) {
 	if err != nil || decodeErr != nil || request == nil || request.Command != "printf ready" || streamed.String() != result.Message.Content {
 		t.Fatalf("streamed call failed: %+v, %v, %v", result, err, decodeErr)
 	}
-	if !strings.HasPrefix(streamed.String(), "checking\n\n\n") {
-		t.Fatal("normalization changed an already streamed prefix")
+	if tails != 1 || ordinary.String() != "checking\nready to ask\n" || !strings.HasPrefix(reconciled.String(), "\n\n```wraith-run\n") || ordinary.String()+reconciled.String() != result.Message.Content {
+		t.Fatalf("normalization lost stream origin: ordinary=%q reconciled=%q tails=%d", ordinary.String(), reconciled.String(), tails)
 	}
 
 	client.HTTP.Transport = transport(func(r *http.Request) (*http.Response, error) {
