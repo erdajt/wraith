@@ -18,8 +18,10 @@ type action struct {
 // builtinActions exposes workspace operations through one named dispatch table.
 func (a *App) builtinActions() map[string]action {
 	actions := map[string]action{
-		"input.feed":     {"apply native editor keys", a.feedInput},
-		"input.set_mode": {"change focused editor mode", a.setInputMode},
+		"input.feed":           {"apply native editor keys", a.feedInput},
+		"input.set_mode":       {"change focused editor mode", a.setInputMode},
+		"prompt.scroll_top":    {"show the start of the draft", func(string) tea.Cmd { a.scrollPrompt(-1); return nil }},
+		"prompt.scroll_bottom": {"show the end of the draft", func(string) tea.Cmd { a.scrollPrompt(1); return nil }},
 		"prompt.set": {"replace the shared draft", func(text string) tea.Cmd {
 			a.Prompt.Set(text)
 			return nil

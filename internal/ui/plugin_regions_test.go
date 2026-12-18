@@ -32,14 +32,14 @@ func TestSurfaceRegionsReplaceRestoreAndReserveLayout(t *testing.T) {
 	regionFixture(t, a, "config", plugin.SurfaceRegion{Slot: "welcome", Width: 16, Lines: []string{"custom workspace"}})
 	regionFixture(t, a, "config", plugin.SurfaceRegion{Slot: "prompt", Lines: []string{"custom prompt"}})
 	rows := strings.Split(ansi.Strip(a.View()), "\n")
-	if !strings.HasPrefix(rows[0], "owned header") || !strings.Contains(rows[a.height-1], "owned footer") || strings.Contains(strings.Join(rows, "\n"), a.Session.ID[:8]) || !strings.Contains(strings.Join(rows, "\n"), "custom workspace") || !strings.Contains(rows[4+a.bodyHeight()], "custom prompt") {
+	if !strings.HasPrefix(rows[0], "owned header") || !strings.Contains(rows[a.geometry().footerRow], "owned footer") || strings.Contains(strings.Join(rows, "\n"), a.Session.ID[:8]) || !strings.Contains(strings.Join(rows, "\n"), "custom workspace") || !strings.Contains(rows[a.geometry().promptRow], "custom prompt") {
 		t.Fatal("replacement regions were not visible in their slots")
 	}
 	if a.mainWidth() != 90 || a.conversationWidth() != 65 || a.windowPlaces()[0].width != 65 || !strings.Contains(rows[3][65:], "scope") {
 		t.Fatal("sidebar did not reserve only the conversation body")
 	}
 	a.commandMode, a.command = true, "settings"
-	if rows = strings.Split(ansi.Strip(a.View()), "\n"); !strings.Contains(rows[a.height-2], ":settings") || !strings.Contains(rows[a.height-1], "owned footer") {
+	if rows = strings.Split(ansi.Strip(a.View()), "\n"); !strings.Contains(rows[a.geometry().commandRow], ":settings") || !strings.Contains(rows[a.geometry().footerRow], "owned footer") {
 		t.Fatal("footer replacement hid active command entry")
 	}
 	a.plugins.Surfaces().RevokeOwner("config")

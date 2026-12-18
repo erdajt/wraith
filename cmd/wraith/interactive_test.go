@@ -45,6 +45,7 @@ func TestInteractiveEditorAndPersistentShells(t *testing.T) {
 
 	c := config.Default()
 	c.AutoStart = false
+	c.Appearance.PromptMaxLines = 2
 	c.Host = "http://127.0.0.1:1"
 	c.Shell = []string{"/bin/sh", "-i"}
 	c.Editor = []string{"/bin/sh", edit}
@@ -71,10 +72,14 @@ wraith.keymap.set("prompt.insert", "jk", {keys="<Esc>"})
 	defer p.Close()
 
 	screen := terminal.NewScreen(100, 30, 100)
-	waitFor := func(want string, absent ...string) {
+	waitScreen := func(want string, ready func(string) bool) {
 		t.Helper()
 		deadline := time.After(20 * time.Second)
 		for {
+			visible := ansi.Strip(strings.Join(screen.Lines(false, "", ""), "\n"))
+			if ready(visible) {
+				return
+			}
 			select {
 			case event, ok := <-p.Events:
 				if !ok || event.Err != nil {
@@ -87,14 +92,16 @@ wraith.keymap.set("prompt.insert", "jk", {keys="<Esc>"})
 					}
 				}
 
-				visible := ansi.Strip(strings.Join(screen.Lines(false, "", ""), "\n"))
-				if strings.Contains(visible, want) && !slices.ContainsFunc(absent, func(text string) bool { return strings.Contains(visible, text) }) {
-					return
-				}
 			case <-deadline:
 				t.Fatalf("timed out waiting for %q:\n%s", want, ansi.Strip(strings.Join(screen.Lines(false, "", ""), "\n")))
 			}
 		}
+	}
+	waitFor := func(want string, absent ...string) {
+		t.Helper()
+		waitScreen(want, func(visible string) bool {
+			return strings.Contains(visible, want) && !slices.ContainsFunc(absent, func(text string) bool { return strings.Contains(visible, text) })
+		})
 	}
 	send := func(s string) {
 		t.Helper()
@@ -104,8 +111,36 @@ wraith.keymap.set("prompt.insert", "jk", {keys="<Esc>"})
 		}
 	}
 	waitFor("W R A I T H")
+	send("\x1b[200~界 one\nline two\nline three\nline four\nline five\x1b[201~")
+	waitFor("line five")
+	bottom := func(first, last string, row int, count string) {
+		t.Helper()
+		waitScreen("bottom prompt: "+first+" / "+last, func(string) bool {
+			lines := screen.Lines(false, "", "")
+			return strings.HasPrefix(ansi.Strip(lines[row]), first) && strings.HasPrefix(ansi.Strip(lines[row+1]), last) && strings.Contains(ansi.Strip(lines[row]+lines[row+1]), count)
+		})
+	}
+	bottom("line four", "line five", 28, "↑3")
+	send("\x1b[<0;100;29M\x1b[<0;100;29m")
+	waitFor("界 one", "line five")
+	bottom("界 one", "line two", 28, "↓3")
+	if err := p.Resize(50, 18); err != nil {
+		t.Fatal(err)
+	}
+	screen.Resize(50, 18)
+	bottom("界 one", "line two", 16, "↓3")
+	send("\x1b[<0;50;18M\x1b[<0;50;18m")
+	waitFor("line five", "界 one")
+	bottom("line four", "line five", 16, "↑3")
+	if err := p.Resize(100, 30); err != nil {
+		t.Fatal(err)
+	}
+	screen.Resize(100, 30)
+	bottom("line four", "line five", 28, "↑3")
 	send("\x1b")
 	waitFor("NORMAL")
+	send("ggdGdd")
+	waitScreen("empty prompt", func(string) bool { return strings.TrimSpace(ansi.Strip(screen.Lines(false, "", "")[29])) == "" })
 	send("\x17\x16")
 	waitFor("conversation window 2 · 2 open")
 	send("\x08")
@@ -121,9 +156,9 @@ wraith.keymap.set("prompt.insert", "jk", {keys="<Esc>"})
 	send("\x0b")
 	waitFor("conversation window 3 · 3 open")
 	send("\x17>")
-	waitFor("conversation window 3 · 55×9")
+	waitFor("conversation window 3 · 55×11")
 	send("\x17+")
-	waitFor("conversation window 3 · 55×10")
+	waitFor("conversation window 3 · 55×13")
 	if err := p.Resize(48, 16); err != nil {
 		t.Fatal(err)
 	}
@@ -135,7 +170,7 @@ wraith.keymap.set("prompt.insert", "jk", {keys="<Esc>"})
 	screen.Resize(100, 30)
 	waitFor("W R A I T H")
 	send("\x17=")
-	waitFor("conversation window 3 · 50×9")
+	waitFor("conversation window 3 · 50×11")
 	send("\x17o\ti")
 	send("draft with spacesjk")
 	waitFor("NORMAL")
@@ -148,7 +183,7 @@ wraith.keymap.set("prompt.insert", "jk", {keys="<Esc>"})
 	send("WRAITH_TEST_STATE=yes; printf '\\n%s:%s\\n' retained \"$WRAITH_TEST_STATE\"\r")
 	waitFor("retained:yes")
 	send("\x1be")
-	waitFor("kept draft")
+	waitFor("kept draft", "scratch shell")
 	send("\x1be")
 	waitFor("scratch shell")
 	send("printf '\\n%s:%s\\n' survived \"$WRAITH_TEST_STATE\"\r")

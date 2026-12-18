@@ -189,6 +189,7 @@ type App struct {
 	Prompt                         *vim.Buffer
 	promptCache                    promptCache
 	promptScroll                   promptScroll
+	promptFrame                    promptFrame
 	width, height                  int
 	focus                          string
 	command                        string

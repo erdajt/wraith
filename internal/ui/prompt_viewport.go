@@ -41,13 +41,18 @@ func (a *App) scrollPrompt(edge int) {
 	id := a.promptIdentity()
 	id.text = a.promptCache.text
 	a.promptScroll = promptScroll{id, edge}
+	a.promptFrame = promptFrame{}
+}
+
+func (a *App) reconcilePromptScroll() {
+	if a.promptScroll.edge != 0 && !a.promptScroll.identity.matches(a.promptIdentity()) {
+		a.promptScroll = promptScroll{}
+	}
 }
 
 func (a *App) promptViewport(width, cap int) promptViewport {
 	width, cap = max(1, width), max(1, cap)
-	if a.promptScroll.edge != 0 && !a.promptScroll.identity.matches(a.promptIdentity()) {
-		a.promptScroll = promptScroll{}
-	}
+	a.reconcilePromptScroll()
 	projection := a.projectedPrompt(width)
 	if len(projection.rows) > cap {
 		rail := len(strconv.Itoa(len(a.Prompt.Text)+1)) + 2

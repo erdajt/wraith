@@ -11,6 +11,7 @@ import (
 // View composes the workspace frame, including transcript, prompt, status bars and overlays.
 // a waiting request stays in the status line until it is answered: a notice cannot overwrite it.
 func (a *App) View() string {
+	a.promptFrame = promptFrame{}
 	p := a.Config.Palette()
 	if a.width < 50 || a.height < 18 {
 		return "wraith needs a terminal at least 50 columns × 18 rows.\nresize the terminal" + tip(" · ", a.Config.Keys["quit"]+" quit", p)
@@ -77,33 +78,18 @@ func (a *App) View() string {
 	rows[2] = base(p, ink(p.Border, strings.Repeat("─", w)), w)
 	a.drawConversations(rows, p)
 
-	inputY := g.prompt.y
 	if strip := g.activityRows; strip > 0 {
 		region, _ := a.surfaceRegion("activity")
 		for y, line := range regionLines(region, mainW-2, strip, p) {
 			rows[g.activityRow+y] = base(p, " "+line, mainW) + base(p, "", w-mainW)
 		}
 	}
-	label := " prompt "
-	if a.home != nil {
-		label = " to " + ansi.Truncate(clean(a.named(a.shown)), 40, "…") + tip(" · ", a.Config.Keys["agent_previous"]+" "+a.Config.Keys["agent_next"]+" switch", p) + " "
-	} else if a.focus == "chat" {
-		label = " prompt" + tip(" · ", a.Config.Keys["focus"]+" focus", p) + " "
-	}
-	rows[inputY] = base(p, ink(p.Border, "╭─"+label+strings.Repeat("─", max(0, mainW-ansi.StringWidth(label)-3))+"╮"), mainW) + base(p, "", w-mainW)
-	lines := a.promptLines(mainW - 4)
+	frame := a.drawPrompt(rows, g, p)
 	if region, ok := a.surfaceRegion("prompt"); ok {
-		lines = regionLines(region, mainW-4, g.promptRows, p)
-	}
-	for y := 0; y < g.promptRows; y++ {
-		text := ""
-		if y < len(lines) {
-			text = lines[y]
+		for y, line := range regionLines(region, w, g.promptRows, p) {
+			rows[g.promptRow+y] = line
 		}
-		rows[g.promptRow+y] = base(p, ink(p.Border, "│")+" "+fit(text, mainW-4)+" "+ink(p.Border, "│"), mainW) + base(p, "", w-mainW)
 	}
-
-	rows[inputY+g.prompt.height-1] = base(p, ink(p.Border, "╰"+strings.Repeat("─", mainW-2)+"╯"), mainW) + base(p, "", w-mainW)
 	status := a.noticeText(a.notice, p)
 	if waiting := a.waiting(); waiting != "" {
 		status = waiting + " waiting" + tip(" · ", "/pending opens it now", p)
@@ -137,7 +123,7 @@ func (a *App) View() string {
 
 	if a.popup == nil {
 		if box := a.completionFrame(); len(box) > 0 {
-			a.overlay(rows, box, 2, inputY-len(box))
+			a.overlay(rows, box, 2, g.noticeRow-len(box))
 		}
 	}
 
@@ -161,5 +147,13 @@ func (a *App) View() string {
 		a.overlay(rows, box, (w-ansi.StringWidth(box[0]))/2, (a.height-len(box))/2)
 		return nil
 	})
+	if a.promptControlsAvailable() {
+		for i, control := range frame.controls {
+			if a.promptControlCovered(control) {
+				frame.controls[i] = promptControl{}
+			}
+		}
+		a.promptFrame = frame
+	}
 	return strings.Join(rows, "\n")
 }

@@ -62,7 +62,7 @@ func TestShippedTasksDrawWhatRunsAboveThePrompt(t *testing.T) {
 			if !regexp.MustCompile(`^● scan the lab · \d+s · ctrl\+b to run in background\n└ \$ sleep 30$`).MatchString(waited) {
 				t.Fatalf("the waited command is not drawn with its title, command and key:\n%s", waited)
 			}
-			if rows := strings.Split(screen, "\n"); !strings.HasPrefix(rows[a.promptTop()], "╭─ prompt") || !strings.HasPrefix(rows[a.promptTop()-1], " └ $ sleep 30") || !strings.HasPrefix(rows[a.promptTop()-2], " ● scan the lab · ") {
+			if rows := strings.Split(screen, "\n"); a.promptTop() != a.height-1 || !strings.HasPrefix(rows[a.geometry().noticeRow-1], " └ $ sleep 30") || !strings.HasPrefix(rows[a.geometry().noticeRow-2], " ● scan the lab · ") {
 				t.Fatalf("the strip is not on screen above the prompt:\n%s", screen)
 			}
 			if !regexp.MustCompile(shape.backgrounded).MatchString(backgrounded) || shape.backgrounded == "" && backgrounded != "" {

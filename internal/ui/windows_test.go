@@ -57,6 +57,7 @@ func TestSplitsRespectInputAndMinimumGeometry(t *testing.T) {
 		t.Fatal("insert-mode ctrl+w became a window command")
 	}
 	a.focus, a.width, a.height = "chat", 50, 18
+	a.Prompt.Set(strings.Repeat("line\n", 8))
 	a.windowAction("s")
 	if len(a.windows) != 1 || !strings.Contains(a.notice, "not enough space") {
 		t.Fatal("horizontal split ignored minimum height")

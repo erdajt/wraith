@@ -88,7 +88,7 @@ func TestThemedRowsRetainBackgroundAcrossNestedStyles(t *testing.T) {
 		for y, row := range screen.Cells {
 			for x, cell := range row {
 				expected := color(p.BG, true)
-				if x == 7 && y == 4+a.bodyHeight() {
+				if x == 5 && y == a.height-1 {
 					expected = color(p.Accent, true)
 				}
 
@@ -98,9 +98,8 @@ func TestThemedRowsRetainBackgroundAcrossNestedStyles(t *testing.T) {
 			}
 		}
 
-		y := 3 + a.bodyHeight()
-		if screen.Cells[y][a.width-1].Text != "╮" || screen.Cells[y+1][a.width-1].Text != "│" {
-			t.Fatal("prompt borders do not align")
+		if screen.Cells[a.height-1][0].Text != "d" || screen.Cells[a.height-1][a.width-1].Text != " " {
+			t.Fatal("borderless prompt is not aligned with the physical bottom edges")
 		}
 	}
 }
@@ -130,7 +129,7 @@ func TestInheritedAppBackgroundUsesTerminalDefault(t *testing.T) {
 
 	for y, row := range screen.Cells {
 		for x, cell := range row {
-			if x == 2 && y == 4+a.bodyHeight() {
+			if x == 0 && y == a.height-1 {
 				continue
 			}
 

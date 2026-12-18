@@ -44,7 +44,8 @@ func TestPromptSearchHighlightsAndPlacesCursor(t *testing.T) {
 		t.Fatalf("prompt match at %d", a.Prompt.Pos)
 	}
 
-	if !strings.Contains(strings.Join(a.promptLines(40), "\n"), color(a.Config.Palette().Warn, true)) {
+	rows := strings.Split(a.View(), "\n")
+	if !strings.Contains(strings.Join(rows[a.geometry().prompt.y:], "\n"), color(a.Config.Palette().Warn, true)) {
 		t.Fatal("prompt matches not highlighted")
 	}
 

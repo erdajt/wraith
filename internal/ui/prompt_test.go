@@ -2,7 +2,6 @@ package ui
 
 import (
 	"reflect"
-	"strings"
 	"testing"
 
 	"github.com/charmbracelet/x/ansi"
@@ -108,7 +107,7 @@ func TestPromptProjectionStylesCanonicalMatchesAndClusters(t *testing.T) {
 	}
 	a.Prompt.Set("one\ntwo\nthree\nfour\nfive")
 	a.focus = "chat"
-	if lines := a.promptLines(10); len(lines) != 4 || ansi.Strip(lines[0]) != "one" || strings.Contains(strings.Join(lines, ""), "five") {
+	if lines := a.promptViewport(50, 4).rows; len(lines) != 4 || ansi.Strip(lines[0].text) != "one" || ansi.Strip(lines[3].text) != "four" {
 		t.Fatal("unfocused prompt viewport no longer starts at its first row")
 	}
 }

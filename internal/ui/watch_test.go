@@ -37,7 +37,7 @@ func TestAnAgentComesOnScreenAndTheUserTalksToIt(t *testing.T) {
 	if a.shown != c || a.conversation != c || a.home != mine {
 		t.Fatalf("a working agent did not come on screen: %q", a.notice)
 	}
-	if text := ansi.Strip(a.View()); !strings.Contains(text, "agent 1/1 · scout · working") || !strings.Contains(text, "to scout") || strings.Contains(text, "question on screen") {
+	if text := ansi.Strip(a.View()); !strings.Contains(text, "agent 1/1 · scout · working") || strings.Contains(text, "question on screen") {
 		t.Fatalf("the screen does not show the agent's conversation as an agent's:\n%s", text)
 	}
 	if a.runCommand("clear"); a.shown != c || !strings.Contains(a.notice, "belongs to your own conversation") || len(mine.Session.Messages) != 1 {

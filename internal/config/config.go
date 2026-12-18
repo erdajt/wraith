@@ -40,10 +40,11 @@ type Environment struct {
 const MaxPreviewLines = 20
 
 type Appearance struct {
-	PreviewLines int    `json:"preview_lines" yaml:"preview_lines"`
-	Background   string `json:"background" yaml:"background"`
-	Mouse        bool   `json:"mouse" yaml:"mouse"`
-	Thinking     bool   `json:"thinking" yaml:"thinking"`
+	PromptMaxLines int    `json:"prompt_max_lines" yaml:"prompt_max_lines"`
+	PreviewLines   int    `json:"preview_lines" yaml:"preview_lines"`
+	Background     string `json:"background" yaml:"background"`
+	Mouse          bool   `json:"mouse" yaml:"mouse"`
+	Thinking       bool   `json:"thinking" yaml:"thinking"`
 }
 
 type Config struct {
@@ -232,6 +233,9 @@ func (c Config) Validate() error {
 
 	if c.Appearance.PreviewLines < 0 || c.Appearance.PreviewLines > MaxPreviewLines {
 		return fmt.Errorf("appearance.preview_lines must be between 0 and %d", MaxPreviewLines)
+	}
+	if c.Appearance.PromptMaxLines < 0 || c.Appearance.PromptMaxLines > 100 {
+		return errors.New("appearance.prompt_max_lines must be between 0 and 100")
 	}
 	if !slices.Contains([]string{"theme", "inherit"}, c.Appearance.Background) {
 		return errors.New("appearance.background must be theme or inherit")

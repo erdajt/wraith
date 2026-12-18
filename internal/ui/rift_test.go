@@ -126,8 +126,8 @@ func TestRiftOwnsTheShellsAndTheirNormalMode(t *testing.T) {
 			t.Fatalf("the scratch shell is not six tenths of the whole screen, in its middle: %+v", place)
 		}
 	}
-	if rows := strings.Split(ansi.Strip(a.View()), "\n"); !a.overScreen(a.windowID) || !strings.Contains(rows[a.promptTop()], "╰") {
-		t.Fatalf("the scratch shell does not float over the prompt: %q", rows[a.promptTop()])
+	if rows := strings.Split(ansi.Strip(a.View()), "\n"); !a.overScreen(a.windowID) || !strings.Contains(rows[31], "╰") {
+		t.Fatalf("the scratch shell lost its screen-relative bottom edge: %q", rows[31])
 	}
 	l.keys("printf 'ma''rk\\n'")
 	l.step(tea.KeyMsg{Type: tea.KeyEnter})

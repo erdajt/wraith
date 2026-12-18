@@ -41,7 +41,7 @@ var settingDescriptions = map[string]string{
 	"appearance.mouse":          "Enable clicks on thinking headers. Disable to avoid app mouse capture. Your terminal may allow text selection while holding Shift. Mouse settings do not change normal-mode keyboard navigation.",
 	"escape_cancels":            "Escape pressed twice in normal mode, within the key timeout, ends the reply being written and stops every agent, as /cancel does. On by default.",
 	"titles":                    "Ask the conversation's model for a short title once a reply has ended and nothing more is asked of it. Off keeps your first words as the title. Each request is a model call of its own.",
-	"tips":                      "Draw key tips: the row of keys under the prompt, the keys beside a title, a status or a list, and the command named on a block. Off by default; with it off wraith draws no tip of its own, and /help still lists every key. An extension shows its own keys unless its hints option is off or set to follow this.",
+	"tips":                      "Draw key tips: the row of keys above the prompt, the keys beside a title, a status or a list, and the command named on a block. Off by default; with it off wraith draws no tip of its own, and /help still lists every key. An extension shows its own keys unless its hints option is off or set to follow this.",
 	"animations":                "Animate activity indicators at ten frames per second. Disabling reduces the idle redraw cadence to once per second. Responses and shell output still update when new data arrives.",
 	"terminal.overlay_width":    "Centered scratch shell width as a fraction of terminal columns, from 0.3 to 0.95. Default 0.7. Read each time the shell is shown. Physical terminal dimensions still impose minimum sizes.",
 	"terminal.overlay_height":   "Centered scratch shell height as a fraction of terminal rows, from 0.3 to 0.95. Default 0.6. Read each time the shell is shown.",
@@ -56,6 +56,8 @@ var settingDescriptions = map[string]string{
 	"keys":                      "Direct action bindings, including send, editor, focus, cancel, quit, the shell keys the rift package reads, pin_edit, pin_remove, thinking_toggle and setting_help. Global actions must have distinct keys. Pin and setting keys apply only in their picker; thinking_toggle applies in the transcript. preview_reject stops an unfinished response from its fullscreen preview; preview_revise stops it and focuses the draft for new instructions; plain keys apply only outside searches, commands and pending motions. Choose keys your terminal forwards.",
 	"editor":                    "Executable and arguments for the external editor, default [nvim]. The file path is appended as a literal argument. Save and exit applies changes; quitting without saving discards them. Invalid saved edits remain on disk with a recovery path. This does not depend on the EDITOR environment variable.",
 	"edit":                      "Open the full config.yaml in your configured editor. Save and exit to validate and apply it. Invalid settings do not replace the active configuration; the temporary file remains available for correction.",
+
+	"appearance.prompt_max_lines": "Maximum visible prompt rows, from 1 to 100. Zero grows up to one third of the terminal height. The conversation always keeps at least five rows. Click an overflow arrow to show the top or bottom without moving your cursor.",
 }
 
 // settingHelp opens help for the selected setting and retains the menu for return navigation.

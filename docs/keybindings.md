@@ -6,6 +6,8 @@ bindings depend on focus and mode. the header shows both. the footer uses your c
 
 ## prompt
 
+the borderless prompt spans the bottom of the screen. it grows from one row to `appearance.prompt_max_lines` (zero uses one third of the screen), leaving room for the conversation. `↑N` and `↓N` count hidden wrapped rows; click either to jump to that edge without moving the editor cursor. native editor input resumes cursor-follow. `prompt.scroll_top` and `prompt.scroll_bottom` expose these viewport actions for custom mappings. a plugin that replaces the prompt controls its presentation instead.
+
 | key | action |
 | --- | --- |
 | `ctrl+s` | send the draft |

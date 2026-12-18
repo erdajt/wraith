@@ -30,7 +30,7 @@ press tab to focus the conversation. its themed cursor supports motions, visual 
 
 ## the status line
 
-the last row of the screen says what the workspace is doing, in the manner of lualine: the mode, the git branch of the working directory, the agent you went into, agents at work and those that ask you, what the reply is doing, commands that still run, the execution mode, the thinking level, the provider with its logo, the model, and how much of the context is taken and left.
+the status line above the bottom prompt says what the workspace is doing, in the manner of lualine: the mode, the git branch of the working directory, the agent you went into, agents at work and those that ask you, what the reply is doing, commands that still run, the execution mode, the thinking level, the provider with its logo, the model, and how much of the context is taken and left.
 
 ```
  INSERT   main │ agents 1/2  thinking           auto │ think high  ✻ claude │ fable-5  2.7k/200k · 99% left
@@ -140,7 +140,7 @@ see [keybindings](keybindings.md) for leader sequences and remapping, [sessions]
 
 replies render headings, emphasis, inline code, fenced blocks, lists, quotes, links and tables. a title is coloured apart from the sections under it. a table column is aligned as its separator row says (`:---`, `:---:`, `---:`), a column of numbers is aligned to the right by itself, and a cell that is nothing but a verdict (`critical`, `high`, `medium`, `low`, `yes`, `no`, `pass`, `fail` and the like) is coloured by what it says. a quote that starts with `[!WARNING]`, `[!CAUTION]`, `[!NOTE]`, `[!TIP]` or `[!IMPORTANT]` is led by that word in colour. the assistant is told to use these when several things share attributes or are compared, and to answer a short question plainly. fenced commands retain their own selection boundaries and editor actions. long content wraps to the available conversation width, including beside the side shell. terminal control sequences from model text are filtered before rendering.
 
-while a reply has not begun, the row under the prompt and the status line say what it waits for: `connecting` until the request is delivered, then `waiting for the model`; a local ollama says `loading the model` or `reading the prompt`, whichever it is doing. `thinking` shows as soon as the provider says the model reasons, also where it sends no text of it.
+while a reply has not begun, the notice row above the prompt and the status line say what it waits for: `connecting` until the request is delivered, then `waiting for the model`; a local ollama says `loading the model` or `reading the prompt`, whichever it is doing. `thinking` shows as soon as the provider says the model reasons, also where it sends no text of it.
 
 while the model writes a request, its row shows the tool, subject and recent received text. `appearance.preview_lines` chooses 0–20 recent lines, with 3 by default. previews retain up to eight requests; later requests are counted below them. enter on a row or click it to open the internal fullscreen viewer. the viewer follows incoming text until you navigate; visual selection and unfinished commands hold the text you started on. `:q` returns to the conversation or its waiting permission menu. viewing grants no permission. yanking a request row in the conversation copies its whole received body; the fullscreen viewer supports precise selections.
 

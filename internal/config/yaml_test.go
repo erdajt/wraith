@@ -9,6 +9,32 @@ import (
 	"testing"
 )
 
+func TestPromptCapDefaultsAndBounds(t *testing.T) {
+	for _, count := range []int{-2, -1, 0, 1, 100, 101} {
+		path := File(t.TempDir())
+		source := fmt.Sprintf("appearance:\n  prompt_max_lines: %d\n", count)
+		if count == -2 {
+			source = "appearance:\n  mouse: false\n"
+		}
+		if err := os.WriteFile(path, []byte(source), 0600); err != nil {
+			t.Fatal(err)
+		}
+		got, err := Load(path)
+		if count == -1 || count == 101 {
+			if err == nil {
+				t.Fatal("accepted an invalid prompt cap")
+			}
+			continue
+		}
+		if count == -2 {
+			count = 0
+		}
+		if err != nil || got.Appearance.PromptMaxLines != count {
+			t.Fatalf("cap %d: %+v %v", count, got.Appearance, err)
+		}
+	}
+}
+
 func TestPreviewLinesDefaultAndExplicitZero(t *testing.T) {
 	for _, count := range []int{-2, -1, 0, 3, MaxPreviewLines, MaxPreviewLines + 1} {
 		path := File(t.TempDir())

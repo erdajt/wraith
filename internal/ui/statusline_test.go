@@ -42,10 +42,10 @@ func told(t *testing.T, a *App) {
 	applyPluginEvents(t, a, cmd)
 }
 
-// footer is the last row of the screen, where the status line is drawn.
+// footer is the status line immediately above the bottom prompt.
 func footer(a *App) string {
 	rows := strings.Split(ansi.Strip(a.View()), "\n")
-	return strings.TrimRight(rows[a.height-1], " ")
+	return strings.TrimRight(rows[a.geometry().footerRow], " ")
 }
 
 // TestTheStatusLineSaysWhatTheWorkspaceIsDoing draws the line from the status the host gives, keeps it current
@@ -69,8 +69,8 @@ func TestTheStatusLineSaysWhatTheWorkspaceIsDoing(t *testing.T) {
 	a.branchRead = time.Time{}
 	told(t, a)
 	line := footer(a)
-	if rows := strings.Split(ansi.Strip(a.View()), "\n"); !strings.Contains(rows[a.height-2], "/help help") {
-		t.Fatalf("the row of keys of a user who wants tips is not above the line: %q", rows[a.height-2])
+	if rows := strings.Split(ansi.Strip(a.View()), "\n"); !strings.Contains(rows[a.geometry().commandRow], "/help help") {
+		t.Fatalf("the row of keys of a user who wants tips is not above the line: %q", rows[a.geometry().commandRow])
 	}
 	for _, part := range []string{" INSERT  \ue0a0 feat/recon", "MANUAL", "◉ ", "test-model", "% left"} {
 		if !strings.Contains(line, part) {
@@ -126,16 +126,16 @@ func TestTheStatusLineDrawsTheProvidersLogo(t *testing.T) {
 	}
 }
 
-// TestTheStatusLineIsTheLastRowAndReadsOnAnyBackground draws the line last, the title in the header and dark text on colour.
-func TestTheStatusLineIsTheLastRowAndReadsOnAnyBackground(t *testing.T) {
+// TestTheStatusLineSitsAboveThePromptAndReadsOnAnyBackground draws the line above the prompt, the title in the header and dark text on colour.
+func TestTheStatusLineSitsAboveThePromptAndReadsOnAnyBackground(t *testing.T) {
 	t.Setenv("WRAITH_IMAGES", "0")
 	a := statuslineApp(t, `{ separators = "plain" }`)
 	a.Config.Tips, a.Config.Theme, a.Config.Thinking = false, "catppuccin-mocha", "high"
 	a.Config.Appearance.Background = "inherit"
 	told(t, a)
 	rows := strings.Split(a.View(), "\n")
-	if plain := ansi.Strip(rows[a.height-1]); !strings.HasPrefix(plain, " INSERT ") || strings.Contains(strings.Join(rows[a.height-3:], ""), a.Session.ID[:8]) {
-		t.Fatalf("the line is not the last row, or the title is still beside it:\n%q\n%q", ansi.Strip(rows[a.height-2]), plain)
+	if plain := ansi.Strip(rows[a.geometry().footerRow]); !strings.HasPrefix(plain, " INSERT ") || strings.Contains(strings.Join(rows[a.geometry().noticeRow:], ""), a.Session.ID[:8]) {
+		t.Fatalf("the line is not above the prompt, or the title is still beside it:\n%q\n%q", ansi.Strip(rows[a.geometry().commandRow]), plain)
 	}
 	first, second := strings.TrimRight(ansi.Strip(rows[0]), " "), strings.TrimRight(ansi.Strip(rows[1]), " ")
 	if !strings.HasSuffix(first, a.Session.Title) || !strings.HasSuffix(second, a.Session.ID[:8]) || !strings.Contains(second, a.Session.Model) {
@@ -146,12 +146,12 @@ func TestTheStatusLineIsTheLastRowAndReadsOnAnyBackground(t *testing.T) {
 			t.Fatalf("the header still says %q, which the line says:\n%q\n%q", gone, first, second)
 		}
 	}
-	if !strings.Contains(rows[a.height-1], "38;2;30;30;46;48;2;203;166;247;1mINSERT") {
-		t.Fatalf("the mode is not dark text on the accent: %q", rows[a.height-1])
+	if !strings.Contains(rows[a.geometry().footerRow], "38;2;30;30;46;48;2;203;166;247;1mINSERT") {
+		t.Fatalf("the mode is not dark text on the accent: %q", rows[a.geometry().footerRow])
 	}
 	a.Config.Appearance.Background = "theme"
 	told(t, a)
-	if row := strings.Split(a.View(), "\n")[a.height-1]; strings.Count(row, "48;2;") <= strings.Count(rows[a.height-1], "48;2;") {
+	if row := strings.Split(a.View(), "\n")[a.geometry().footerRow]; strings.Count(row, "48;2;") <= strings.Count(rows[a.geometry().footerRow], "48;2;") {
 		t.Fatalf("the line is not a bar across the row where the theme draws its background: %q", row)
 	}
 	a.Session.Title = "fix this:\npanic"
@@ -163,7 +163,7 @@ func TestTheStatusLineIsTheLastRowAndReadsOnAnyBackground(t *testing.T) {
 
 // level is the colour the thinking level is drawn in on the line.
 func level(a *App) string {
-	row := strings.Split(a.View(), "\n")[a.height-1]
+	row := strings.Split(a.View(), "\n")[a.geometry().footerRow]
 	end := strings.Index(row, "mhigh")
 	if end < 0 {
 		return ""
@@ -233,7 +233,7 @@ func TestTheStatusLineTakesAProvidersColoursAndASectionsOwn(t *testing.T) {
 	a := statuslineApp(t, `{ separators = "plain", providers = { ollama = { high = "#010203" } }, styles = { b = { foreground = "#040506", background = "#070809" } } }`)
 	a.Config.Theme, a.Config.Thinking, a.Config.Appearance.Background = "catppuccin-mocha", "high", "inherit"
 	told(t, a)
-	row := strings.Split(a.View(), "\n")[a.height-1]
+	row := strings.Split(a.View(), "\n")[a.geometry().footerRow]
 	if !strings.Contains(row, "38;2;1;2;3;1mhigh") {
 		t.Fatalf("the level is not in the provider's own colour: %q", row)
 	}
@@ -242,7 +242,7 @@ func TestTheStatusLineTakesAProvidersColoursAndASectionsOwn(t *testing.T) {
 	}
 	a.Config.Thinking = "medium"
 	told(t, a)
-	if row = strings.Split(a.View(), "\n")[a.height-1]; !strings.Contains(row, "38;2;203;166;247;1mmedium") {
+	if row = strings.Split(a.View(), "\n")[a.geometry().footerRow]; !strings.Contains(row, "38;2;203;166;247;1mmedium") {
 		t.Fatalf("a level the provider names no colour for lost the colour of the level: %q", row)
 	}
 }

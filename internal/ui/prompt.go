@@ -126,17 +126,3 @@ func projectPrompt(b *vim.Buffer, width int, p palette, focused bool) promptProj
 	}
 	return out
 }
-
-func (a *App) promptLines(width int) []string {
-	focused := a.focus == "prompt" && !a.commandMode && !a.searchMode
-	projection := a.projectedPrompt(width)
-	height, start := a.geometry().promptRows, 0
-	if focused {
-		start = max(0, projection.cursorRow-height+1)
-	}
-	var lines []string
-	for _, row := range projection.rows[start:min(len(projection.rows), start+height)] {
-		lines = append(lines, row.text)
-	}
-	return lines
-}
