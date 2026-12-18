@@ -18,7 +18,7 @@ type draftRef struct {
 }
 
 type draftSource struct {
-	index, start, end        int
+	index, start, end, line  int
 	name, arguments, raw     string
 	limited, command, native bool
 	projection               draftProjection

@@ -115,6 +115,9 @@ func TestDraftStreamRefreshesBeforeNativeCompletion(t *testing.T) {
 				if !a.busy || a.drafts.status != "" || a.proposal != nil || a.pendingTool != nil || a.popup != nil || len(a.jobs.Snapshot()) != 0 || len(a.Session.Messages) != 1 {
 					failure = errors.New("draft changed execution or history before final response")
 				}
+				if a.drafts.prose != a.partial.Content || a.drafts.omitted != 0 {
+					failure = errors.New("native argument generation changed the received prose projection")
+				}
 				saved, err := a.Store.Load(a.Session.ID)
 				if err != nil || len(saved.Messages) != 1 || saved.Messages[0].Role != "user" {
 					failure = errors.New("draft altered persisted history before final response")

@@ -23,6 +23,8 @@ type draftStream struct {
 	scheduled bool
 	revision  uint64
 	text      string
+	prose     string
+	omitted   int
 	sources   []draftSource
 	status    string
 }
@@ -89,15 +91,19 @@ func (a *App) takeDrafts(m streamMsg) tea.Cmd {
 
 // refresh caches source values once per coalesced update; rendering consumes only this snapshot.
 func (d *draftStream) refresh(content string) {
+	omitted := d.omitted
 	d.text = content
 	if d.native {
 		d.text = content[:min(d.proseEnd, len(content))]
 	}
 	previous := d.sources
 	d.sources = nil
+	d.prose, d.omitted = d.text, 0
 	if !d.native {
-		for _, request := range contextual.RequestDrafts(d.text) {
-			source := draftSource{index: request.Start, start: request.Start, end: request.End, name: request.Name, arguments: request.Arguments, raw: request.Raw, command: request.Command}
+		requests, prose, overflow := contextual.RequestDrafts(d.text)
+		d.prose, d.omitted = prose, overflow
+		for _, request := range requests {
+			source := draftSource{index: request.Start, start: request.Start, end: request.End, line: request.Line, name: request.Name, arguments: request.Arguments, raw: request.Raw, command: request.Command}
 			if source.command {
 				source.name = "request_command"
 			}
@@ -111,7 +117,7 @@ func (d *draftStream) refresh(content string) {
 			d.sources = append(d.sources, d.project(source, previous))
 		}
 	}
-	if !slices.Equal(previous, d.sources) {
+	if omitted != d.omitted || !slices.Equal(previous, d.sources) {
 		d.revision++
 	}
 }

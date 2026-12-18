@@ -116,7 +116,22 @@ func TestDraftProjectionRetainsSourceWhenFinalTextIsNormalized(t *testing.T) {
 		t.Fatal("fixture did not normalize")
 	}
 	a.receive(streamMsg{Final: true, Chunk: ollama.Response{Message: session.Message{Role: "assistant", Content: final}}})
-	if a.drafts.text != original || a.drafts.sources[0] != old || a.Session.Messages[len(a.Session.Messages)-1].Content != final {
+	if a.drafts.text != original || a.drafts.prose != "before\n\nafter" || a.drafts.sources[0] != old || a.Session.Messages[len(a.Session.Messages)-1].Content != final {
 		t.Fatal("final normalization retargeted the received source or changed authoritative history")
+	}
+}
+
+func TestDraftProjectionCountsOverflowOnce(t *testing.T) {
+	d := &draftStream{}
+	base := strings.Repeat("wraith-run {}\n", ollama.MaxCalls)
+	d.refresh(base)
+	revision, first := d.revision, d.sources[0]
+	d.refresh(base + "wraith-tool {")
+	if d.omitted != 1 || d.revision != revision+1 || d.sources[0] != first || d.prose != strings.Repeat("\n", ollama.MaxCalls) {
+		t.Fatal("overflow did not revise the existing presentation without altering retained sources")
+	}
+	d.refresh(base + "wraith-tool {}\nordinary prose")
+	if d.omitted != 1 || d.revision != revision+1 || d.prose != strings.Repeat("\n", ollama.MaxCalls)+"ordinary prose" {
+		t.Fatal("ordinary prose or omitted argument growth revised retained request sources")
 	}
 }

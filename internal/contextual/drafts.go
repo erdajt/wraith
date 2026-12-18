@@ -1,22 +1,25 @@
 package contextual
 
 import (
+	"strings"
+
 	"github.com/erdajt/wraith/internal/modeltool"
 	"github.com/erdajt/wraith/internal/ollama"
 )
 
 type RequestDraft struct {
-	Start, End      int
-	Command         bool
-	Raw             string
-	Name, Arguments string
+	Start, End, Line int
+	Command          bool
+	Raw              string
+	Name, Arguments  string
 }
 
 // RequestDrafts projects received action bytes for display without granting execution authority.
-func RequestDrafts(content string) []RequestDraft {
+func RequestDrafts(content string) (drafts []RequestDraft, prose string, omitted int) {
 	runs, tools := commandSections(content, "wraith-run"), commandSections(content, "wraith-tool")
-	var drafts []RequestDraft
-	for len(runs)+len(tools) > 0 && len(drafts) < ollama.MaxCalls {
+	var out strings.Builder
+	end, line := 0, 0
+	for len(runs)+len(tools) > 0 {
 		command := len(tools) == 0 || len(runs) > 0 && runs[0].start < tools[0].start
 		var section commandSection
 		if command {
@@ -24,10 +27,27 @@ func RequestDrafts(content string) []RequestDraft {
 		} else {
 			section, tools = tools[0], tools[1:]
 		}
-		if section.suggestion || len(drafts) > 0 && section.start < drafts[len(drafts)-1].End {
+		if section.suggestion || section.start < end {
 			continue
 		}
-		draft := RequestDraft{Start: section.start, End: section.end, Command: command, Raw: section.raw}
+		gap := content[end:section.start]
+		out.WriteString(gap)
+		line += strings.Count(gap, "\n")
+		end = section.end
+		if len(drafts) == ollama.MaxCalls {
+			omitted++
+			if gap != "" {
+				last := strings.LastIndexByte(gap[:len(gap)-1], '\n') + 1
+				if strings.TrimSpace(gap[last:]) != "" {
+					out.WriteByte('\n')
+					line++
+				}
+			}
+			continue
+		}
+		draft := RequestDraft{Start: section.start, End: section.end, Line: line, Command: command, Raw: section.raw}
+		out.WriteByte('\n')
+		line++
 		if command {
 			draft.Arguments = section.raw
 		} else {
@@ -39,5 +59,9 @@ func RequestDrafts(content string) []RequestDraft {
 		}
 		drafts = append(drafts, draft)
 	}
-	return drafts
+	if len(drafts) == 0 {
+		return drafts, content, omitted
+	}
+	out.WriteString(content[end:])
+	return drafts, out.String(), omitted
 }
