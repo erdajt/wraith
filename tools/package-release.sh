@@ -21,7 +21,7 @@ staging=$(mktemp -d)
 archive=''
 trap 'rm -rf -- "$staging"; if [[ -n "$archive" ]]; then rm -f -- "$archive"; fi' EXIT
 package="$staging/$name"
-mkdir -p "$package/licenses" "$package/examples" "$package/third_party/gopher-lua"
+mkdir -p "$package/licenses" "$package/examples" "$package/third_party/gopher-lua" "$package/third_party/bubbletea"
 cp -- "$binary" "$package/wraith"
 cp -- "$root/README.md" "$root/LICENSE" "$root/NOTICE" "$package/"
 cp -R -- "$root/docs" "$package/"
@@ -29,6 +29,8 @@ cp -R -- "$root/examples/plugins" "$package/examples/"
 cp -- "$root/third_party/README.md" "$package/third_party/"
 cp -- "$root/third_party/gopher-lua/LICENSE" "$package/third_party/gopher-lua/"
 cp -- "$root/third_party/gopher-lua/LICENSE" "$package/licenses/gopher-lua.txt"
+cp -- "$root/third_party/bubbletea/LICENSE" "$package/third_party/bubbletea/"
+cp -- "$root/third_party/bubbletea/LICENSE" "$package/licenses/bubbletea.txt"
 mkdir -p "$package/internal/distribution/assets/seeds"
 cp -- "$root/internal/distribution/assets/manifest.json" "$package/internal/distribution/assets/"
 cp -- "$root/internal/distribution/assets/seeds/"*.bundle "$package/internal/distribution/assets/seeds/"

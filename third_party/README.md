@@ -1,4 +1,23 @@
-# lua runtime
+# retained dependencies
+
+## terminal renderer
+
+`bubbletea/` retains the distributed [Bubble Tea v1.3.11 module](https://github.com/charmbracelet/bubbletea/tree/v1.3.11),
+upstream commit `7752d97582d00ed7b7cad7b928428c125f743528`, with its source, tests and
+[MIT license](bubbletea/LICENSE). the root module selects it through a local replacement.
+binary archives include this note and the license; source checkouts contain the module.
+
+the renderer patch preserves the final cell when an alternate-screen frame shrinks.
+with a known positive screen height, a full-height frame has no lower rows to erase;
+a shorter frame moves below its last row before erasing stale content. inline and
+unknown-height cleanup retain upstream behavior. other upstream files are unchanged;
+`standard_renderer_test.go` adds full-width, skipped-row and cleanup regressions.
+
+run `go test -race github.com/charmbracelet/bubbletea` from the checkout root.
+replace the local copy when an upstream release passes these regressions and the
+application's terminal resize journey.
+
+## lua runtime
 
 in a source checkout, `gopher-lua/` contains [gopher-lua v1.1.2](https://github.com/yuin/gopher-lua/tree/v1.1.2).
 the checkout includes its [mit license](gopher-lua/LICENSE) and upstream tests.

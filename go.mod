@@ -54,3 +54,5 @@ require (
 )
 
 replace github.com/yuin/gopher-lua => ./third_party/gopher-lua
+
+replace github.com/charmbracelet/bubbletea => ./third_party/bubbletea

@@ -48,7 +48,7 @@ func TestReleaseArchiveContainsExecutableExamples(t *testing.T) {
 				t.Fatalf("binary lost executable mode: %v, %v", info, err)
 			}
 
-			for _, path := range []string{"README.md", "LICENSE", "NOTICE", "third_party/README.md", "third_party/gopher-lua/LICENSE", "docs", "examples/plugins", "internal/distribution/assets/manifest.json", "internal/distribution/assets/seeds"} {
+			for _, path := range []string{"README.md", "LICENSE", "NOTICE", "third_party/README.md", "third_party/gopher-lua/LICENSE", "third_party/bubbletea/LICENSE", "docs", "examples/plugins", "internal/distribution/assets/manifest.json", "internal/distribution/assets/seeds"} {
 				err := filepath.WalkDir(filepath.Join(root, path), func(source string, entry fs.DirEntry, err error) error {
 					if err != nil || entry.IsDir() {
 						return err
@@ -65,6 +65,7 @@ func TestReleaseArchiveContainsExecutableExamples(t *testing.T) {
 				}
 			}
 			compareReleaseFile(t, filepath.Join(root, "third_party/gopher-lua/LICENSE"), filepath.Join(archive, "licenses/gopher-lua.txt"))
+			compareReleaseFile(t, filepath.Join(root, "third_party/bubbletea/LICENSE"), filepath.Join(archive, "licenses/bubbletea.txt"))
 			for _, guide := range []string{"docs/lua/examples.md", "docs/distribution.md", "third_party/README.md"} {
 				path := filepath.Join(archive, guide)
 				data, err := os.ReadFile(path)

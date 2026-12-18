@@ -48,8 +48,8 @@ jobs:
         # the extension host suite alone needs several minutes on a hosted runner with the race detector and coverage,
         # and two packages at a time keeps the timing-sensitive tests within their budgets.
         run: go test -race -shuffle=on -count=1 -p 2 -timeout=12m -coverprofile=coverage.out ./...
-      - name: test patched lua runtime
-        run: go test -race -shuffle=on -count=1 -timeout=2m github.com/yuin/gopher-lua
+      - name: test patched dependencies
+        run: go test -race -shuffle=on -count=1 -timeout=2m github.com/yuin/gopher-lua github.com/charmbracelet/bubbletea
       - name: fuzz terminal parsing
         env:
           GOMAXPROCS: '2'

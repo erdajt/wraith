@@ -64,7 +64,7 @@ lua tests execute real scripts, including the documented configuration and plugi
 extension tests use the real lua VM and app publication handshake. rejection cases verify that commands, mappings, resources and owned cleanup retain their previous state. protected-call tests cover live upvalues, escaped closures, nested error handlers, go panics, coroutine failures and VM reuse. the upstream suite is separate from the root module:
 
 ```sh
-go test -race -shuffle=on -count=1 -timeout=2m github.com/yuin/gopher-lua
+go test -race -shuffle=on -count=1 -timeout=2m github.com/yuin/gopher-lua github.com/charmbracelet/bubbletea
 go test -race ./internal/plugin -run 'TestProtectedCall|TestManager'
 GOMAXPROCS=2 go test ./internal/plugin -run '^$' -fuzz '^FuzzJSONSurrogateValidation$' -fuzztime=30s -parallel=2
 ```
@@ -78,3 +78,5 @@ package tests install the shipped Shroud pin through the production bootstrap pa
 group related statements by purpose. keep lookup, validation and assignment together; separate the next logical operation with a blank line. use function comments where they explain the API or lifecycle contract. keep unit tests beside the package they exercise, with integration fixtures in temporary directories or `testdata` when they need files.
 
 change one behavior per reviewable commit. verify the affected recovery paths before broadening to the full suite. API changes need matching types, examples and reference documentation. runtime changes also need rejection, cancellation and unload cases; package changes need real filesystem and git evidence. do not claim a cross-built target was executed or a hosted workflow passed from local results.
+
+The retained Bubble Tea renderer has a separate dependency suite too. It checks that alternate-screen height shrink preserves the final full-width cell and clears only rows below a shorter frame. The real terminal journey in `cmd/wraith` also checks prompt overflow arrows across shrink and grow. See [dependency provenance](../third_party/README.md).
