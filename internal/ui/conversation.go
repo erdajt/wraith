@@ -32,6 +32,7 @@ type conversation struct {
 	phase                       string
 	streamSerial                uint64
 	streamStopped               bool
+	drafts                      *draftStream
 	activeRun                   runner.Record
 
 	generation             string

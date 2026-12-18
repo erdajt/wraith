@@ -50,6 +50,7 @@ func (a *App) forkPrompt() tea.Cmd {
 	}
 	a.remapConversation(a.Session.Messages, branch.Messages)
 	a.discardEditor()
+	a.drafts = nil
 	a.Session = branch
 	a.resetPrompt(branch.Draft)
 	a.Prompt.Mode = "normal"

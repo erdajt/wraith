@@ -272,6 +272,7 @@ func (a *App) startChatSubmission(submission *chatSubmission) tea.Cmd {
 	client, owner := a.Client, a.conversation
 	a.streamStopped = false
 	a.streamSerial++
+	a.startDrafts(nil)
 	serial := a.streamSerial
 
 	go func() {
@@ -306,6 +307,8 @@ func (a *App) receive(m streamMsg) tea.Cmd {
 	}
 
 	if m.Retry > 0 {
+		a.endDrafts("rejected", a.partial.Content)
+		a.startDrafts(a.drafts)
 		a.partial = session.Message{Role: "assistant"}
 		a.phase = fmt.Sprintf("retrying %d/3 · %s", m.Retry, m.Problem)
 		a.notice = a.phase
@@ -337,9 +340,22 @@ func (a *App) receive(m streamMsg) tea.Cmd {
 		} else if m.Chunk.Message.Content != "" && !a.thinkingSince.IsZero() {
 			a.partial.Thought, a.thinkingSince = max(1, time.Since(a.thinkingSince).Milliseconds()), time.Time{}
 		}
-		return a.next()
+		return tea.Batch(a.next(), a.takeDrafts(m))
 	}
 
+	status, content := "generated", a.partial.Content
+	if m.Err != nil {
+		status = "failed"
+		if errors.Is(m.Err, context.Canceled) {
+			status = "cancelled"
+		}
+	} else if m.Chunk.Reason == "length" {
+		status = "cutoff"
+	}
+	if (a.drafts == nil || !a.drafts.native) && m.Chunk.Message.Content != "" {
+		content = m.Chunk.Message.Content
+	}
+	a.endDrafts(status, content)
 	a.busy = false
 	a.cancel = nil
 	thought := a.partial.Thought

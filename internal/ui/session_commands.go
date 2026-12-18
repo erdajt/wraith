@@ -40,6 +40,7 @@ func (a *App) sessionCommand(name, arg string) tea.Cmd {
 			return nil
 		}
 		a.discardEditor()
+		a.drafts = nil
 		a.Session = s
 		a.proposal = nil
 		a.agentSteps, a.agentReads, a.pendingTool, a.further = 0, 0, nil, nil
@@ -125,6 +126,7 @@ func (a *App) sessionCommand(name, arg string) tea.Cmd {
 			return nil
 		}
 		a.discardEditor()
+		a.endDrafts("cancelled", a.partial.Content)
 		a.agentStopped, a.agentSteps, a.agentReads = false, 0, 0
 		return a.continueEvidence()
 	case "quit", "q":

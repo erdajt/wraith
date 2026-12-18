@@ -103,6 +103,7 @@ func (a *App) stopAgent(cause string) {
 	}
 
 	a.streamStopped = true
+	a.endDrafts("cancelled", a.partial.Content)
 	a.modelWait = ""
 	a.pendingTool = nil
 	switch cause {
