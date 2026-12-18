@@ -20,7 +20,14 @@ import (
 )
 
 // statuslineApp attaches the distributed status line to an isolated ui fixture.
-func statuslineApp(t *testing.T, options string) *App {
+func statuslineApp(t *testing.T, options string, before ...string) *App {
+	t.Helper()
+	return statuslineFixture(t, strings.Join(before, "\n")+`
+wraith.plugins.load("wraith.statusline", `+options+`)`)
+}
+
+// statuslineFixture evaluates configuration against the selected real package checkout.
+func statuslineFixture(t *testing.T, source string) *App {
 	t.Helper()
 	directory := os.Getenv("WRAITH_STATUSLINE_SOURCE")
 	if directory == "" {
@@ -30,7 +37,7 @@ func statuslineApp(t *testing.T, options string) *App {
 		}
 		directory = selected.Path
 	}
-	a := pluginFixture(t, `require("wraith.statusline").setup(`+options+`)`, plugin.PackageRoot{Directory: directory, Namespaces: []string{"wraith.statusline"}})
+	a := pluginFixture(t, source, plugin.PackageRoot{Directory: directory, Namespaces: []string{"wraith.statusline"}})
 	a.width, a.height = 120, 40
 	return a
 }
@@ -138,8 +145,8 @@ func TestTheStatusLineSitsAboveThePromptAndReadsOnAnyBackground(t *testing.T) {
 		t.Fatalf("the line is not above the prompt, or the title is still beside it: %q", plain)
 	}
 	first := strings.TrimRight(ansi.Strip(rows[0]), " ")
-	if !strings.Contains(first, a.Session.Title) || !strings.Contains(first, a.Session.Model) || strings.Contains(first, a.Session.ID[:8]) || strings.Contains(first, "INSERT") {
-		t.Fatalf("legacy statusline corner did not fit the one-row header: %q", first)
+	if !strings.Contains(first, a.Session.Title) || strings.Contains(first, a.Session.Model) || strings.Contains(first, a.Session.ID[:8]) || strings.Contains(first, "INSERT") {
+		t.Fatalf("statusline did not own the compact header: %q", first)
 	}
 	if !strings.Contains(rows[a.geometry().footerRow], "38;2;30;30;46;48;2;203;166;247;1mINSERT") {
 		t.Fatalf("the mode is not dark text on the accent: %q", rows[a.geometry().footerRow])
@@ -216,8 +223,8 @@ func TestTheStatusLineLeavesTheHeaderToWraithWhenAsked(t *testing.T) {
 	a = statuslineApp(t, `{ corner = { "id", function(status) return "width " .. status.width, { foreground = "warn" } end } }`)
 	told(t, a)
 	rows = strings.Split(ansi.Strip(a.View()), "\n")
-	if !strings.Contains(rows[0], a.Session.ID[:8]) || strings.Contains(strings.Join(rows, "\n"), fmt.Sprintf("width %d", a.width)) {
-		t.Fatalf("the compact corner did not preserve the first explicit component and clip the second:\n%q\n%q", rows[0], rows[1])
+	if !strings.Contains(rows[0], a.Session.ID[:8]) || !strings.Contains(rows[0], fmt.Sprintf("width %d", a.width)) {
+		t.Fatalf("the compact header did not preserve both explicit components:\n%q\n%q", rows[0], rows[1])
 	}
 }
 
