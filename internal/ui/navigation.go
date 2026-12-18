@@ -12,15 +12,19 @@ func (a *App) jumpSelected() {
 	selected := a.selected
 	lines := a.transcript(a.chatWidth())
 	a.selected = selected
+	a.selectMessageRow(lines, selected)
+}
+
+// selectMessageRow applies a message position only when it has a rendered row.
+func (v *conversationView) selectMessageRow(lines []rendered, index int) bool {
 	for i, line := range lines {
-		if line.Message == selected {
-			a.offset = i
-			a.chatCursor = i
-			a.chatColumn = 0
-			a.follow = false
-			return
+		if line.Message == index {
+			v.selected, v.offset, v.chatCursor, v.chatColumn = index, i, i, 0
+			v.follow, v.jumpHold = false, false
+			return true
 		}
 	}
+	return false
 }
 
 // findNext moves the chat cursor to the next search match, wrapping in either direction.

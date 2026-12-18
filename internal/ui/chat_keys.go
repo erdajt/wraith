@@ -30,6 +30,7 @@ func (a *App) ensureChatCursor() {
 
 // revealCursor adjusts the conversation viewport to keep the cursor visible.
 func (a *App) revealCursor(count int) {
+	a.jumpHold = false
 	if a.chatCursor < a.offset {
 		a.offset = a.chatCursor
 	}

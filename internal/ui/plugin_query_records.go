@@ -24,6 +24,12 @@ func workspaceSessionRevision(value session.Session) string {
 	return hex.EncodeToString(hash.Sum(nil))
 }
 
+// workspaceMessageID retains the public content address used by message pages.
+func workspaceMessageID(value session.Session, index int) string {
+	identity := workspaceSessionRevision(session.Session{Messages: value.Messages[index : index+1]})
+	return fmt.Sprintf("%s:%d:%s", value.ID, index, identity)
+}
+
 // workspaceSessionMetadata exposes navigation fields without sending full transcripts to callbacks.
 func workspaceSessionMetadata(value session.Session) map[string]any {
 	return map[string]any{

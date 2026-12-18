@@ -156,9 +156,8 @@ func (input workspaceQueryInput) read(ctx context.Context) (any, error) {
 	items := make([]any, 0, end-int(options.From))
 	for index := int(options.From); index < end; index++ {
 		message := value.Messages[index]
-		identity := workspaceSessionRevision(session.Session{Messages: []session.Message{message}})
 		items = append(items, map[string]any{
-			"index": index, "id": fmt.Sprintf("%s:%d:%s", value.ID, index, identity), "role": message.Role,
+			"index": index, "id": workspaceMessageID(value, index), "role": message.Role,
 			"preview": workspacePreview(message.Content, 1024), "content_bytes": len(message.Content),
 			"thinking_bytes": len(message.Thinking), "edited": message.Edited, "interrupted": message.Interrupted,
 		})

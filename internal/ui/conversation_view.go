@@ -6,7 +6,7 @@ type conversationView struct {
 	surface                            *surfaceView
 	chatCursor, chatColumn             int
 	offset, selected                   int
-	follow, unseen                     bool
+	follow, unseen, jumpHold           bool
 	tail                               uint64
 	draftAttempt                       *draftAttempt
 	draftRevision                      uint64
@@ -153,7 +153,7 @@ func (v *conversationView) viewportStart(height int) int {
 		}
 	}
 	v.offset = max(0, min(start, end))
-	if v.offset >= end && v.visualMode == "" {
+	if v.offset >= end && v.visualMode == "" && !v.jumpHold {
 		v.follow, v.unseen = true, false
 	}
 	return v.offset

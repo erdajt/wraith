@@ -41,7 +41,7 @@ func (a *App) settleViews(places []windowPlace) {
 		view.tail = tail
 		view.draftAttempt, view.draftRevision = attempt, revision
 		if view.follow {
-			view.unseen = false
+			view.unseen, view.jumpHold = false, false
 		}
 	}
 }
@@ -66,6 +66,7 @@ func (a *App) unseenMark(place windowPlace) (label string, x, y int) {
 // toEnd takes a window to the end of the conversation, where it goes on with what is written.
 func (a *App) toEnd(id uint64) {
 	view := a.windows[id]
+	view.jumpHold = false
 	view.follow, view.unseen, view.chatCursor, view.visualMode = true, false, -1, ""
 	if a.cursorIn(id) {
 		a.ensureChatCursor()

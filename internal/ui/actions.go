@@ -18,6 +18,7 @@ type action struct {
 // builtinActions exposes workspace operations through one named dispatch table.
 func (a *App) builtinActions() map[string]action {
 	actions := map[string]action{
+		"message.jump":         {"jump to an exact message in the shown conversation", a.jumpMessage},
 		"input.feed":           {"apply native editor keys", a.feedInput},
 		"input.set_mode":       {"change focused editor mode", a.setInputMode},
 		"prompt.scroll_top":    {"show the start of the draft", func(string) tea.Cmd { a.scrollPrompt(-1); return nil }},
