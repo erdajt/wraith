@@ -22,6 +22,9 @@ func (a *App) startCompact() tea.Cmd { return a.compactWith("") }
 // compactWith caches and archives the session before starting asynchronous compaction. notes are the user's
 // words on what the memory must keep.
 func (a *App) compactWith(notes string) tea.Cmd {
+	if a.unsavedDecision() {
+		return nil
+	}
 	notes = strings.TrimSpace(notes)
 	if utf8.RuneCountInString(notes) > compactNotesLimit {
 		a.notice = fmt.Sprintf("notes on what to keep take at most %d characters", compactNotesLimit)

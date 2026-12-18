@@ -13,6 +13,7 @@ const previewSplitWidth = 80
 
 type preview struct {
 	draft            draftRef
+	action           previewAction
 	latest           draftProjection
 	beforeField      string
 	pending, follow  bool
@@ -83,6 +84,9 @@ func (a *App) previewKey(m *menu, k tea.KeyMsg) tea.Cmd {
 	r := p.readers[p.active]
 	key := k.String()
 	if p.draft.attempt != nil {
+		if key == a.Config.Keys["preview_reject"] && a.previewDecisionKey(p, k) {
+			return a.rejectDraft(m, p.draft)
+		}
 		if key == a.Config.Keys["output_follow"] && r.Buffer.Mode == "normal" && r.Buffer.Pending == "" && r.Buffer.Count == "" && r.Buffer.OperatorCount == "" && !p.commandMode {
 			p.follow = !p.follow
 			if p.follow {
@@ -243,5 +247,5 @@ func (a *App) previewFrame(m *menu) []string {
 	if p.pending {
 		status = "updates waiting · " + status
 	}
-	return append(out, base(palette, ink(palette.Second, clean(status)), w))
+	return append(out, base(palette, ink(palette.Second, clean(a.draftFooter(p, status))), w))
 }

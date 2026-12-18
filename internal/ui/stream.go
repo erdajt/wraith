@@ -67,6 +67,9 @@ func (a *App) submit() tea.Cmd {
 		return nil
 	}
 
+	if !a.saveDecision() {
+		return nil
+	}
 	if err := a.refreshVariables(); err != nil {
 		a.notice = err.Error()
 		return nil
@@ -210,6 +213,9 @@ func (a *App) startChat() tea.Cmd {
 // thinking is checked before anything is added, so a call that cannot start leaves no trace when retried.
 // a call the user did not just submit never snapshots a shell pane they are typing in.
 func (a *App) startChatSubmission(submission *chatSubmission) tea.Cmd {
+	if a.unsavedDecision() {
+		return nil
+	}
 	if a.onScreen() && a.loading {
 		a.notice = "model is loading"
 		if submission == nil {
@@ -402,10 +408,19 @@ func (a *App) receive(m streamMsg) tea.Cmd {
 	a.Session.Usage = m.Chunk.Usage(inputEstimate)
 	a.learnWindow(m.Chunk.Window)
 	a.partial = session.Message{}
+	if a.decision != nil && !a.decision.recorded {
+		a.Session.Messages = append(a.Session.Messages, a.decision.message())
+		a.decision.recorded = true
+	}
 	if err := a.Store.Save(a.Session); err != nil {
 		a.notice = "save failed: " + err.Error()
+		if a.unsavedDecision() {
+			a.restoreQueued()
+			a.notice += " · send a prompt or /retry to save and continue"
+		}
 		return nil
 	}
+	a.decision = nil
 	changed := a.applyDeferred(false)
 	if m.Err != nil {
 		return changed

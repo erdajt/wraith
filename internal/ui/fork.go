@@ -33,6 +33,7 @@ func (a *App) forkPrompt() tea.Cmd {
 		a.notice = err.Error()
 		return nil
 	}
+	a.decision = nil
 
 	branch := original.Clone()
 	branch.ID = session.ID()

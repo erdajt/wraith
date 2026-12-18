@@ -85,12 +85,15 @@ func TestConfigRoundTripAndPermissions(t *testing.T) {
 
 func TestRejectInvalidConfig(t *testing.T) {
 	tests := map[string]func(*Config){
-		"budget":    func(c *Config) { c.ReplyLimit = -1 },
-		"threshold": func(c *Config) { c.Compact.Threshold = 1.2 },
-		"editor":    func(c *Config) { c.Editor = nil },
-		"host":      func(c *Config) { c.Host = "file:///etc/passwd" },
-		"keys":      func(c *Config) { c.Keys["send"] = c.Keys["quit"] },
-		"thinking":  func(c *Config) { c.Thinking = "extreme" },
+		"budget":            func(c *Config) { c.ReplyLimit = -1 },
+		"threshold":         func(c *Config) { c.Compact.Threshold = 1.2 },
+		"editor":            func(c *Config) { c.Editor = nil },
+		"host":              func(c *Config) { c.Host = "file:///etc/passwd" },
+		"keys":              func(c *Config) { c.Keys["send"] = c.Keys["quit"] },
+		"preview key":       func(c *Config) { c.Keys["preview_reject"] = c.Keys["output_follow"] },
+		"preview cancel":    func(c *Config) { c.Keys["preview_reject"] = "ctrl+c" },
+		"empty preview key": func(c *Config) { c.Keys["preview_reject"] = "" },
+		"thinking":          func(c *Config) { c.Thinking = "extreme" },
 	}
 
 	for name, change := range tests {

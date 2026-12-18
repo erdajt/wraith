@@ -34,6 +34,9 @@ func (a *App) resume(id string) tea.Cmd {
 		a.notice = "that conversation is running beside this one"
 		return nil
 	}
+	if !a.saveDecision() {
+		return nil
+	}
 	override := a.resumePrompt
 	a.resumePrompt = nil
 	s, err := a.Store.LoadDirectory(id, a.Directory)

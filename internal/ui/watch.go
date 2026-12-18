@@ -130,6 +130,9 @@ func (a *App) turnTo(step int) tea.Cmd {
 // the user's own conversation does; one at rest is woken with it.
 // direct has a working agent told that the user now writes to it; a woken one reports to nobody but the user.
 func (a *App) tell(text string) tea.Cmd {
+	if !a.busy && !a.saveDecision() {
+		return nil
+	}
 	resting := a.shown
 	if !resting.ended && resting.ending == "" {
 		if len(a.queued) >= maxQueued {

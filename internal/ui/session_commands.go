@@ -31,6 +31,7 @@ func (a *App) sessionCommand(name, arg string) tea.Cmd {
 			a.notice = err.Error()
 			return nil
 		}
+		a.decision = nil
 
 		s := session.New(a.Config.Model)
 		s.Directory = a.Directory
@@ -118,6 +119,9 @@ func (a *App) sessionCommand(name, arg string) tea.Cmd {
 			a.notice = "exported " + arg
 		}
 	case "retry":
+		if !a.saveDecision() {
+			return nil
+		}
 		if n := len(a.Session.Messages); n > 0 && a.Session.Messages[n-1].Interrupted {
 			a.Session.Messages = a.Session.Messages[:n-1]
 		}

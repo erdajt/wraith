@@ -34,6 +34,7 @@ type conversation struct {
 	streamStopped               bool
 	drafts                      *draftStream
 	inspection                  *menu
+	decision                    *draftDecision
 	activeRun                   runner.Record
 
 	generation             string

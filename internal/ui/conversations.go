@@ -218,7 +218,7 @@ func (a *App) stopConversation(c *conversation, reason string) {
 // settle ends a background conversation at its final rest, after a failed step, or once a stop has taken effect.
 func (a *App) settle() tea.Cmd {
 	c := a.conversation
-	if c.ended {
+	if c.ended || a.unsavedDecision() {
 		return nil
 	}
 	a.narrate()

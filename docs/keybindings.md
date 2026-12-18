@@ -98,6 +98,7 @@ streaming leaves frozen views in place. wrapping and thinking expansion retain s
 | private variables | `n/e` editor, `g` scope, `d` remove |
 | full approval preview | vim motions, `/` search, `v`/`V` select, `y` yank; `:q` returns without deciding |
 | full diff | both sides scroll together; `tab` selects the other side, including on narrow terminals |
+| generating preview | `alt+x` or click `reject` to stop the unfinished response (`keys.preview_reject`); none of its unfinished requests execute |
 | job output | vim navigation, `/` search, visual selection and yanks; `r` refresh |
 | selected job | `ctrl+x` cancel |
 | private output | `ctrl+g` share with the agent |
@@ -110,6 +111,8 @@ streaming leaves frozen views in place. wrapping and thinking expansion retain s
 | live shell | `ctrl+\` return focus to the prompt |
 | shell scrollback | `shift+pageup`, `shift+pagedown` |
 | shell normal mode | escape twice within the key timeout; `i`, `a`, `q` or escape returns to the shell |
+
+preview action keys follow user mappings. plain keys do not trigger an action while typing a search or `:` command, or completing a vim motion. rejection applies to the whole unfinished response; detached jobs keep running. if saving the cancellation fails, the conversation waits until you send a prompt or use `/retry` to save and continue.
 
 the shell keys come from the `rift` package, which ships with wraith; its options rename or remove them. live keys go to the shell except the quit key and rift's own. a mapping in mode `terminal` is tried first and never delays a key: every key reaches the program at once, and a sequence that completes then runs its mapping. in normal mode the text is a snapshot; `r` reads it again. see [shells](terminals.md) for staging and lifecycle details.
 

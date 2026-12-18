@@ -542,7 +542,7 @@ func receipted(messages []session.Message, id string) bool {
 // a draft or a focused shell pane does not hold a call back, because a call leaves both untouched
 // and anything it needs to ask waits for free input.
 func (a *App) canContinue() bool {
-	return a.canAppend() && a.held == nil
+	return !a.unsavedDecision() && a.canAppend() && a.held == nil
 }
 
 // canAppend reports whether a notice can join the conversation without disturbing an operation, a selection or a popup.

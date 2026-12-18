@@ -33,6 +33,23 @@ func (a *App) closeWorkspace(request closeRequest) tea.Cmd {
 	}
 
 	exiting := request.All || len(a.windows) == 1
+	if exiting {
+		for _, c := range a.conversations() {
+			if c.decision == nil {
+				continue
+			}
+			if c.busy {
+				a.notice = "response is stopping · quit again when it stops"
+				return nil
+			}
+			saved := false
+			a.within(c, func() tea.Cmd { saved = a.saveDecision(); return nil })
+			if !saved {
+				a.notice = c.notice + " · session remains open"
+				return nil
+			}
+		}
+	}
 	candidate := a.Session.Clone()
 	candidate.Draft = ""
 	if request.Save {
