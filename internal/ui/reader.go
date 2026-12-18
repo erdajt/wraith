@@ -53,7 +53,7 @@ func (r *reader) key(k tea.KeyMsg, height int) (string, bool) {
 		return "", false
 	}
 
-	if (key == "q" || key == "i" || key == "esc") && b.Mode == "normal" && b.Pending == "" {
+	if (key == "q" || key == "i" || key == "esc") && b.Mode == "normal" && b.Pending == "" && b.Count == "" && b.OperatorCount == "" {
 		return "", true
 	}
 	if key == "esc" {

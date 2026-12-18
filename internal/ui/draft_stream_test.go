@@ -61,20 +61,22 @@ func TestDraftStreamRefreshesBeforeNativeCompletion(t *testing.T) {
 		loop(func() tea.Cmd { a.Prompt.Set(strings.Repeat("earlier\n", 60) + "inspect a command"); return a.submit() })
 		priorProse := ""
 		var inspected *menu
+		var inspectedReader *reader
 		var request *proposal
 		for i, chunk := range []string{
 			`{"choices":[{"delta":{"content":"before\n","tool_calls":[{"index":0,"id":"one","function":{"name":"request_command","arguments":"{\"command\":\"printf "}}]}}]}`,
 			`{"choices":[{"delta":{"tool_calls":[{"index":0,"function":{"arguments":"ready"}}]}}]}`,
-			`{"choices":[{"delta":{"content":"after\n","tool_calls":[{"index":0,"function":{"arguments":"\",\"reason\":\"check\"}"}}]}}]}`,
+			`{"choices":[{"delta":{"tool_calls":[{"index":0,"function":{"arguments":" now"}}]}}]}`,
+			`{"choices":[{"delta":{"content":"after\n","tool_calls":[{"index":0,"function":{"arguments":" later\",\"reason\":\"check\"}"}}]}}]}`,
 		} {
 			select {
 			case chunks <- chunk:
 			case <-ctx.Done():
 				return ctx.Err()
 			}
-			want := []string{`{"command":"printf `, `{"command":"printf ready`, `{"command":"printf ready","reason":"check"}`}[i]
+			want := []string{`{"command":"printf `, `{"command":"printf ready`, `{"command":"printf ready now`, `{"command":"printf ready now later","reason":"check"}`}[i]
 			if err := settled(ctx, loop, func() bool {
-				return a.drafts != nil && len(a.drafts.sources) == 1 && a.drafts.sources[0].arguments == want && a.drafts.sources[0].projection.body == []string{"printf ", "printf ready", "printf ready"}[i] && a.drafts.sources[0].projection.field == "/command"
+				return a.drafts != nil && len(a.drafts.sources) == 1 && a.drafts.sources[0].arguments == want && a.drafts.sources[0].projection.body == []string{"printf ", "printf ready", "printf ready now", "printf ready now later"}[i] && a.drafts.sources[0].projection.field == "/command"
 			}); err != nil {
 				return err
 			}
@@ -93,9 +95,19 @@ func TestDraftStreamRefreshesBeforeNativeCompletion(t *testing.T) {
 					}
 					a.inspectDraft(draftRef{attempt: a.drafts.attempt, native: true, index: 0})
 					inspected = a.inspection
+					inspectedReader = a.inputReader()
 					if a.inspection == nil {
 						failure = errors.New("received request could not be inspected")
 					}
+				}
+				if i == 2 {
+					if a.inputReader() != inspectedReader || inspectedReader.Buffer.String() != "printf ready now" || !inspected.Preview.follow {
+						failure = errors.New("argument-only delta did not update the same following reader")
+					}
+					a.Update(key("ggV"))
+				}
+				if i == 3 && (inspectedReader.Buffer.String() != "printf ready now" || !inspected.Preview.pending) {
+					failure = errors.New("stream update changed an active selection")
 				}
 				if i > 1 && a.inspection != inspected {
 					failure = errors.New("later bytes replaced the inspected request")
@@ -123,6 +135,17 @@ func TestDraftStreamRefreshesBeforeNativeCompletion(t *testing.T) {
 			return !a.busy && a.drafts.status == "generated" && a.drafts.text == "before\nafter\n" && a.proposal != nil && a.popup == nil && a.held != nil && a.inspection == inspected && a.inspection.Preview.status == "generated" && len(a.jobs.Snapshot()) == 0
 		}); err != nil {
 			return err
+		}
+		var selectionFailure error
+		loop(func() tea.Cmd {
+			_, cmd := a.Update(key("y"))
+			if string(a.Prompt.Register) != "printf ready now\n" || inspectedReader.Buffer.String() != "printf ready now later" || inspected.Preview.pending {
+				selectionFailure = errors.New("completion lost the selected snapshot or failed to release the latest source")
+			}
+			return cmd
+		})
+		if selectionFailure != nil {
+			return selectionFailure
 		}
 		loop(func() tea.Cmd {
 			request = a.proposal

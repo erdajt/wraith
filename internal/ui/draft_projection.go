@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"strings"
 	"unicode/utf8"
 
 	"github.com/erdajt/wraith/internal/modeltool"
@@ -26,6 +27,17 @@ type draftSource struct {
 type draftProjection struct {
 	subject, body, before string
 	field, beforeField    string
+}
+
+func (s draftSource) title() string {
+	title := s.name
+	if title == "" {
+		title = "request"
+	}
+	if s.projection.subject != "" {
+		return title + " · " + s.projection.subject
+	}
+	return strings.Clone(title)
 }
 
 // project selects received strings without interpreting a subject as a filesystem target.

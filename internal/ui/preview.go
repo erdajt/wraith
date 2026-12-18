@@ -13,6 +13,9 @@ const previewSplitWidth = 80
 
 type preview struct {
 	draft            draftRef
+	latest           draftProjection
+	beforeField      string
+	pending, follow  bool
 	status           string
 	readers          [2]*reader
 	lines            [2][]int
@@ -79,6 +82,17 @@ func (a *App) previewKey(m *menu, k tea.KeyMsg) tea.Cmd {
 	p := m.Preview
 	r := p.readers[p.active]
 	key := k.String()
+	if p.draft.attempt != nil {
+		if key == a.Config.Keys["output_follow"] && r.Buffer.Mode == "normal" && r.Buffer.Pending == "" && r.Buffer.Count == "" && r.Buffer.OperatorCount == "" && !p.commandMode {
+			p.follow = !p.follow
+			if p.follow {
+				a.flushInspection()
+				p.tail()
+			}
+			return nil
+		}
+		p.follow = false
+	}
 	if p.commandMode {
 		switch key {
 		case "esc":
@@ -102,7 +116,7 @@ func (a *App) previewKey(m *menu, k tea.KeyMsg) tea.Cmd {
 		}
 		return nil
 	}
-	if r.Buffer.Mode == "normal" && r.Buffer.Pending == "" {
+	if r.Buffer.Mode == "normal" && r.Buffer.Pending == "" && r.Buffer.Count == "" && r.Buffer.OperatorCount == "" {
 		switch key {
 		case ":":
 			p.commandMode, p.failure = true, ""
@@ -213,11 +227,21 @@ func (a *App) previewFrame(m *menu) []string {
 		}
 	}
 	status := p.readers[p.active].Buffer.Status() + " · / search · v/V select · y yank · tab side · :q return"
+	if p.draft.attempt != nil {
+		follow := "off"
+		if p.follow {
+			follow = "on"
+		}
+		status = a.Config.Keys["output_follow"] + " follow " + follow + " · " + status
+	}
 	if p.failure != "" {
 		status = p.failure
 	}
 	if p.commandMode {
 		status = ":" + p.command + "▏"
+	}
+	if p.pending {
+		status = "updates waiting · " + status
 	}
 	return append(out, base(palette, ink(palette.Second, clean(status)), w))
 }

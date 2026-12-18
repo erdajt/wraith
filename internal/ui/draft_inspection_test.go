@@ -26,6 +26,7 @@ func inspectRequest(t *testing.T, a *App) *menu {
 	if a.inspection == nil {
 		t.Fatal("received request has no inspector")
 	}
+	a.feedInput("gg")
 	return a.inspection
 }
 
