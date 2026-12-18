@@ -127,6 +127,7 @@ use managed HTTP or process callbacks for transport work. return from the initia
 ```lua
 wraith.tools.register("describe_workspace", {
   description = "describe a named workspace area",
+  preview = { subject = "/area" },
   approval = "required",
   parameters = {
     type = "object",
@@ -143,7 +144,11 @@ wraith.tools.register("describe_workspace", {
 })
 ```
 
-`approval` defaults to `"required"`. `"read_only"` is a declaration for host policy; current host policy requires approval for both values. `"none"`, behind `wraith.capabilities.tool_approval_none`, starts the call without a dialog: use it for a tool whose call is not itself a decision, because whatever it goes on to start asks for its own approvals. the arguments are then never shown before the call. the names of the request format are reserved: `request_command`, `extension`, `run`, `command`, `output`, `poll`, `read_output`, `wraith-run` and `wraith-tool`. model tools enter the agent tool catalog; blocks mode and compaction do not advertise them. the handler receives `{ arguments, job_id, directory }` in `ctx.data`. arguments contain resolved local values after approval. streamed and final results become output in the tracked job.
+`approval` defaults to `"required"`. `"read_only"` is a declaration for host policy; current host policy requires approval for both values. `"none"`, behind `wraith.capabilities.tool_approval_none`, starts the call without a dialog: use it for a tool whose call is not itself a decision, because whatever it goes on to start asks for its own approvals. there is no separate argument-approval question. the names of the request format are reserved: `request_command`, `extension`, `run`, `command`, `output`, `poll`, `read_output`, `wraith-run` and `wraith-tool`. model tools enter the agent and blocks tool catalogs; compaction does not advertise them. the handler receives `{ arguments, job_id, directory }` in `ctx.data`. arguments contain resolved local values after approval. streamed and final results become output in the tracked job.
+
+`preview = { subject = "/path", text = "/content", before = "/old_string" }`, behind `wraith.capabilities.tool_previews`, describes a tool's live preview. each field is optional: `subject` selects its label, `text` its proposed content, and `before` the fragment being replaced. `before` requires `text`; the two fragments do not represent a computed whole-file diff. the host never reads or resolves the subject as a file path. these hints change neither execution nor approval.
+
+selectors are JSON pointers relative to the tool's arguments. `/a~1b/~0` selects key `~` inside key `a/b`; array indices use decimal positions. `*` is an ordinary key, with no wildcard meaning. missing or nonstring values fall back to the arguments preview. empty selectors mean omitted; invalid selectors, unknown fields, wrong types and explicit `wraith.json.null` are rejected. selectors are limited to 15 path segments and 4 KiB of combined UTF-8 bytes. registration copies them as values; it does not call Lua while rendering or send these hints to the model. plugins can expose their choice of selectors through their own configuration.
 
 `background = true` registers a delegated task. the model gets a receipt at once and the result with the completion notice, so it does not wait or poll. the call may stay open for up to 24 hours, is not stopped when its turn is, and does not count toward `max_jobs`; `task_stop`, `/jobs` and unloading the owner still end it. a text result is written to the job output as plain text.
 

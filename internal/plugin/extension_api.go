@@ -11,6 +11,8 @@ import (
 
 var extensionName = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,63}$`)
 
+const maxToolPreview = 4 << 10
+
 // installExtensions registers transport and model tool handlers through owned definition layers.
 func (e *engine) installExtensions(api *lua.LTable) {
 	e.providerLayers = map[string][]ProviderDefinition{}
@@ -27,6 +29,7 @@ func (e *engine) installExtensions(api *lua.LTable) {
 				var replace, background, inline, freeText, calls bool
 				approval, decided := "required", false
 				var parameters json.RawMessage
+				var preview ToolPreview
 				callbacks := map[string]*lua.LFunction{}
 				options.ForEach(func(key, value lua.LValue) {
 					switch key.String() {
@@ -71,6 +74,22 @@ func (e *engine) installExtensions(api *lua.LTable) {
 						parameters, err = json.Marshal(decoded)
 						if err != nil {
 							L.RaiseError("tool parameters: %v", err)
+						}
+					case "preview":
+						if kind != "tools" {
+							L.RaiseError("provider does not accept preview")
+						}
+						decodeTypedValue(L, value, &preview)
+						if len(preview.Subject)+len(preview.Text)+len(preview.Before) > maxToolPreview {
+							L.RaiseError("tool preview selectors exceed 4 kib")
+						}
+						if preview.Before != "" && preview.Text == "" {
+							L.RaiseError("tool preview before requires text")
+						}
+						for _, selector := range []string{preview.Subject, preview.Text, preview.Before} {
+							if _, err := modeltool.ParseDraftPointer(selector); err != nil {
+								L.RaiseError("tool preview: %v", err)
+							}
 						}
 					case "models", "show", "chat", "run":
 						fn, ok := value.(*lua.LFunction)
@@ -123,7 +142,7 @@ func (e *engine) installExtensions(api *lua.LTable) {
 						L.RaiseError("%v", err)
 					}
 					callback := e.callback(L, callbacks["run"])
-					definition := ToolDefinition{Name: name, Description: description, Owner: owner, Lease: lease, Callback: callback, Approval: approval, Parameters: parameters, Revision: e.serial, Background: background, Inline: inline, FreeText: freeText}
+					definition := ToolDefinition{Name: name, Description: description, Owner: owner, Lease: lease, Callback: callback, Approval: approval, Parameters: parameters, Revision: e.serial, Background: background, Inline: inline, FreeText: freeText, Preview: preview}
 					layers = slices.DeleteFunc(layers, func(old ToolDefinition) bool { return old.Owner == owner })
 					e.toolLayers[name] = append(layers, definition)
 				}

@@ -129,6 +129,7 @@ wraith.hooks.add("before_request", function(ctx)
   return { request = ctx.request }
 end)
 wraith.tools.register("review.summary", {
+  preview = { subject = "/subject", text = "/body", before = "/previous" },
   parameters = { type = "object", properties = { subject = { type = "string" } } },
   run = function(ctx)
     if ctx.invocation then

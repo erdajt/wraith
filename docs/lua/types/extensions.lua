@@ -170,12 +170,17 @@ function wraith.providers.unregister(name) end
 ---@field directory string
 ---@field session? string for a tool answered in place: the conversation that made the call
 ---@field budget? integer for a tool answered in place: the bytes the conversation has room for in the reply
+---@class Wraith.ToolPreview
+---@field subject? string JSON pointer to the preview label
+---@field text? string JSON pointer to proposed content
+---@field before? string JSON pointer to the replaced fragment; requires text
 ---@class Wraith.ToolRegistration
 ---@field description? string
 ---@field replace? boolean
 ---@field approval? 'required'|'read_only'|'none' required and read_only ask before each call; none starts it without a dialog
 ---@field background? boolean a delegated task: outlives its turn for up to 24 hours and reports with its completion notice
 ---@field inline? boolean answered in place: no approval and no job; the final result, text or { text, summary, change }, is the reply the model reads
+---@field preview? Wraith.ToolPreview display-only selectors, at most 4 KiB combined
 ---@field free_text? boolean the arguments carry text that is not the model's own, such as a file's: a reference to a variable nobody set stays as written
 ---@field parameters Wraith.Schema object root required; references are unsupported
 ---@field run fun(ctx: Wraith.Context<Wraith.ToolInput>) emit and finish arbitrary bounded json

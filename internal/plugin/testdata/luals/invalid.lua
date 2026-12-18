@@ -78,3 +78,7 @@ local invalid_deferred = { cleanup = "cancel" } -- expect: assign-type-mismatch
 print(invalid_deferred)
 wraith.invocation.resume(false) -- expect: param-type-mismatch
 wraith.invocation.cancel_deferred(42) -- expect: param-type-mismatch
+
+---@type Wraith.ToolPreview
+local invalid_preview = { text = false } -- expect: assign-type-mismatch
+print(invalid_preview)

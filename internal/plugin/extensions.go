@@ -26,6 +26,13 @@ type ToolDefinition struct {
 	Background                                          bool
 	Inline                                              bool
 	FreeText                                            bool
+	Preview                                             ToolPreview
+}
+
+type ToolPreview struct {
+	Subject string `json:"subject,omitempty"`
+	Text    string `json:"text,omitempty"`
+	Before  string `json:"before,omitempty"`
 }
 
 type extensionState struct {
