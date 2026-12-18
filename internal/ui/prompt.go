@@ -20,6 +20,41 @@ type promptProjection struct {
 	cursorRow int
 }
 
+type promptState struct {
+	position, left, right int
+	query                 string
+	focused               bool
+	palette               palette
+}
+
+type promptCache struct {
+	state promptState
+	text  []rune
+	width [2]int
+	rows  [2]promptProjection
+}
+
+func (a *App) projectedPrompt(width int) promptProjection {
+	b := a.Prompt
+	left, right := b.Selection()
+	state := promptState{b.Pos, left, right, b.SearchQuery(), a.focus == "prompt" && !a.commandMode && !a.searchMode, a.Config.Palette()}
+	c := &a.promptCache
+	if c.state != state || !slices.Equal(c.text, b.Text) {
+		*c = promptCache{state: state, text: slices.Clone(b.Text)}
+	}
+	if width < 1 {
+		return promptProjection{}
+	}
+	for i, cached := range c.width {
+		if width == cached {
+			return c.rows[i]
+		}
+	}
+	c.width[1], c.rows[1] = c.width[0], c.rows[0]
+	c.width[0], c.rows[0] = width, projectPrompt(b, width, state.palette, state.focused)
+	return c.rows[0]
+}
+
 func projectPrompt(b *vim.Buffer, width int, p palette, focused bool) promptProjection {
 	var out promptProjection
 	if width < 1 {
@@ -94,7 +129,7 @@ func projectPrompt(b *vim.Buffer, width int, p palette, focused bool) promptProj
 
 func (a *App) promptLines(width int) []string {
 	focused := a.focus == "prompt" && !a.commandMode && !a.searchMode
-	projection := projectPrompt(a.Prompt, width, a.Config.Palette(), focused)
+	projection := a.projectedPrompt(width)
 	height, start := a.geometry().promptRows, 0
 	if focused {
 		start = max(0, projection.cursorRow-height+1)

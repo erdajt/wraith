@@ -112,3 +112,77 @@ func TestPromptProjectionStylesCanonicalMatchesAndClusters(t *testing.T) {
 		t.Fatal("unfocused prompt viewport no longer starts at its first row")
 	}
 }
+
+func TestPromptProjectionCacheTracksCurrentSourceAndStyle(t *testing.T) {
+	a := fixture(t)
+	a.Prompt.Set("abcd")
+	old := a.projectedPrompt(3)
+	a.projectedPrompt(4)
+	if again := a.projectedPrompt(3); &again.rows[0] != &old.rows[0] {
+		t.Fatal("alternating the two measured widths rebuilt the projection")
+	}
+	a.projectedPrompt(0)
+	if again := a.projectedPrompt(3); &again.rows[0] != &old.rows[0] {
+		t.Fatal("an unusable width discarded valid current rows")
+	}
+	a.Prompt.Text[0] = '界'
+	changed := a.projectedPrompt(3)
+	if ansi.Strip(changed.rows[0].text) != "界b" || ansi.Strip(old.rows[0].text) != "abc" || old.rows[0].end != 3 {
+		t.Fatal("source mutation reused stale rows or changed a retained projection")
+	}
+	a.Prompt = vim.New()
+	a.Prompt.Set("xy")
+	a.Prompt.Pos = 0
+	a.projectedPrompt(0)
+	if len(a.promptCache.rows[0].rows) != 0 || string(a.promptCache.text) != "xy" {
+		t.Fatal("invalid width retained an obsolete source")
+	}
+	a.projectedPrompt(5)
+	a.projectedPrompt(6)
+	if a.promptCache.width != [2]int{6, 5} {
+		t.Fatal("cache retained more than the latest two measured widths")
+	}
+}
+
+func TestPromptCacheInvalidatesEachRenderingInput(t *testing.T) {
+	for _, tt := range []struct {
+		name       string
+		change     func(*App)
+		column     int
+		background func(palette) string
+	}{
+		{"cursor", func(a *App) { a.Prompt.Pos = 1 }, 1, func(p palette) string { return color(p.Accent, true) }},
+		{"selection", func(a *App) { a.Prompt.Mode, a.Prompt.Anchor = "visual", 1 }, 1, func(p palette) string { return color(p.Accent, true) }},
+		{"focus", func(a *App) { a.focus = "chat" }, 0, func(palette) string { return "" }},
+		{"command", func(a *App) { a.commandMode = true }, 0, func(palette) string { return "" }},
+		{"search mode", func(a *App) { a.searchMode = true }, 0, func(palette) string { return "" }},
+		{"query", func(a *App) {
+			a.Prompt.Key("/", "")
+			a.Prompt.Key("y", "y")
+			a.Prompt.Key("enter", "")
+			a.Prompt.Pos = 0
+		}, 1, func(p palette) string { return color(p.Warn, true) }},
+		{"palette", func(a *App) { a.Config.Theme = "rose-pine" }, 0, func(p palette) string { return color(p.Accent, true) }},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			a := fixture(t)
+			a.Config.Theme = "catppuccin-mocha"
+			a.Prompt.Set("xy")
+			a.Prompt.Mode, a.Prompt.Pos = "normal", 0
+			before := a.projectedPrompt(4)
+			old := terminal.NewScreen(4, 1, 0)
+			old.Feed([]byte(before.rows[0].text))
+			tt.change(a)
+			got := a.projectedPrompt(4)
+			screen := terminal.NewScreen(4, 1, 0)
+			screen.Feed([]byte(got.rows[0].text))
+			want := tt.background(a.Config.Palette())
+			if old.Cells[0][tt.column].Style.BG == want {
+				t.Fatal("test did not change the observed rendering dependency")
+			}
+			if screen.Cells[0][tt.column].Style.BG != want {
+				t.Fatal("cache retained stale rendering after the input changed")
+			}
+		})
+	}
+}
