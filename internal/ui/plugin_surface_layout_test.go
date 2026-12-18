@@ -30,6 +30,22 @@ func TestSurfaceWindowConfigurationMovesExistingLeaf(t *testing.T) {
 	if got := places[len(places)-1]; got.id != id || got.x != 5 || got.y != 5 || got.width != 40 || got.height != 10 {
 		t.Fatalf("floating placement = %#v", got)
 	}
+	a.notice = "previous notice"
+	a.windowAction(">")
+	stored, err := a.plugins.Surfaces().Window(window.ID)
+	if err != nil || stored.Width != 41 || a.notice != "" {
+		t.Fatalf("floating resize: %+v, %v, notice %q", stored, err, a.notice)
+	}
+	stored.Title = "updated before delivery"
+	delta, err := a.plugins.Surfaces().HostApply(plugin.SurfaceMutation{Operation: "window.configure", ID: stored.ID, Owner: stored.Owner, Expected: stored.Revision, Window: &stored})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.windowAction(">")
+	if !strings.HasPrefix(a.notice, "buffer window: ") {
+		t.Fatalf("failed floating resize lost its error: %q", a.notice)
+	}
+	a.applySurfaceDelta(delta, false)
 
 	window = view.window
 	window.Kind, window.Position = "split", "left"
@@ -45,7 +61,7 @@ func TestSurfaceWindowConfigurationMovesExistingLeaf(t *testing.T) {
 	if err := configure(window); err == nil {
 		t.Fatal("invalid relative target was accepted")
 	}
-	stored, err := a.plugins.Surfaces().Window(window.ID)
+	stored, err = a.plugins.Surfaces().Window(window.ID)
 	if err != nil || stored.Revision != before || !a.windowTree.contains(id) {
 		t.Fatal("rejected placement changed store or layout")
 	}
@@ -118,13 +134,14 @@ func TestSplitFromPromptKeepsPluginViewStateIndependent(t *testing.T) {
 	buffer := surfaceFixture(t, a, true)
 	first := surfaceWindowFixture(t, a, buffer.ID, true)
 	a.focus = "prompt"
+	a.notice = "previous notice"
 	a.windowAction("v")
 	second := a.windowID
 	if first == second || a.windows[first].surface == a.windows[second].surface || a.windows[first].surface.reader == a.windows[second].surface.reader {
 		t.Fatal("split from prompt borrowed the original plugin editor")
 	}
-	if len(a.plugins.Surfaces().Index().Windows) != 2 {
-		t.Fatal("split from prompt was not published as an owned window")
+	if len(a.plugins.Surfaces().Index().Windows) != 2 || a.notice != "" {
+		t.Fatalf("split from prompt was not quiet or published: %q", a.notice)
 	}
 	a.feedInput("j")
 	if a.windows[first].surface.reader.Buffer.Pos != 0 {

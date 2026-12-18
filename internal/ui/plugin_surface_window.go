@@ -1,10 +1,6 @@
 package ui
 
-import (
-	"fmt"
-
-	"github.com/erdajt/wraith/internal/plugin"
-)
+import "github.com/erdajt/wraith/internal/plugin"
 
 // surfaceWindowAction keeps user splits, closes and floating resizes visible to Lua.
 func (a *App) surfaceWindowAction(action string) bool {
@@ -85,7 +81,7 @@ func (a *App) surfaceWindowAction(action string) bool {
 	if err != nil {
 		a.notice = "buffer window: " + err.Error()
 	} else {
-		a.notice = fmt.Sprintf("%d windows open", len(a.windows))
+		a.notice = ""
 	}
 	return true
 }
