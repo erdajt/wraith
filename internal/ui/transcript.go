@@ -5,11 +5,9 @@ import (
 	"slices"
 	"strings"
 	"time"
-	"unicode"
 
 	"github.com/erdajt/wraith/internal/markdown"
 	"github.com/erdajt/wraith/internal/session"
-	"github.com/mattn/go-runewidth"
 )
 
 type rendered struct {
@@ -296,90 +294,4 @@ func (a *App) windowTranscript(view *conversationView, w int, focused bool) []re
 	}
 	view.reflow(out)
 	return out
-}
-
-// promptLines renders a four-row prompt viewport with cursor, selection and search highlighting.
-func (a *App) promptLines(w int) []string {
-	p := a.Config.Palette()
-	b := a.Prompt
-	var lines []string
-	var line strings.Builder
-	column := 0
-	cursorRow := 0
-	left, right := b.Selection()
-	matches := make([]bool, len(b.Text))
-	needle := []rune(b.SearchQuery())
-	if len(needle) > 0 {
-		for i := 0; i+len(needle) <= len(b.Text); i++ {
-			if strings.EqualFold(string(b.Text[i:i+len(needle)]), string(needle)) {
-				for j := i; j < i+len(needle); j++ {
-					matches[j] = true
-				}
-			}
-		}
-	}
-
-	for i := 0; i <= len(b.Text); i++ {
-		r := ' '
-		if i < len(b.Text) {
-			r = b.Text[i]
-		}
-		cursor := a.focus == "prompt" && !a.commandMode && !a.searchMode && i == b.Pos
-		if i == len(b.Text) && !cursor {
-			break
-		}
-
-		if column >= w {
-			lines = append(lines, line.String())
-			line.Reset()
-			column = 0
-		}
-		if cursor {
-			cursorRow = len(lines)
-		}
-
-		if r == '\n' {
-			if cursor {
-				line.WriteString(cursorText(" ", 0, p))
-			}
-			lines = append(lines, line.String())
-			line.Reset()
-			column = 0
-			continue
-		}
-
-		s := string(r)
-		if r == '\t' {
-			s = "    "
-		}
-		if unicode.IsControl(r) {
-			s = ""
-		}
-
-		width := runewidth.StringWidth(s)
-		if column+width > w {
-			lines = append(lines, line.String())
-			line.Reset()
-			column = 0
-			if cursor {
-				cursorRow = len(lines)
-			}
-		}
-
-		if cursor || (i >= left && i < right) {
-			line.WriteString(cursorText(s, 0, p))
-		} else if i < len(matches) && matches[i] {
-			line.WriteString(highlightRange(s, 0, width, p.Warn, p))
-		} else {
-			line.WriteString(ink(p.FG, s))
-		}
-		column += width
-	}
-	lines = append(lines, line.String())
-	height := a.geometry().promptRows
-	start := max(0, cursorRow-height+1)
-	if start >= len(lines) {
-		start = 0
-	}
-	return lines[start:min(len(lines), start+height)]
 }
