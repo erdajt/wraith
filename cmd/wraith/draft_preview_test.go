@@ -19,14 +19,18 @@ import (
 )
 
 func TestInteractiveStreamingFilePreview(t *testing.T) {
-	interactiveStreamingFilePreview(t, false)
+	interactiveStreamingFilePreview(t, "")
 }
 
 func TestInteractiveRejectStreamingFilePreview(t *testing.T) {
-	interactiveStreamingFilePreview(t, true)
+	interactiveStreamingFilePreview(t, "reject")
 }
 
-func interactiveStreamingFilePreview(t *testing.T, reject bool) {
+func TestInteractiveReviseStreamingFilePreview(t *testing.T) {
+	interactiveStreamingFilePreview(t, "revise")
+}
+
+func interactiveStreamingFilePreview(t *testing.T, decision string) {
 	t.Helper()
 	root := t.TempDir()
 	t.Setenv("WRAITH_TEST_WORKSPACE", root)
@@ -35,13 +39,30 @@ func interactiveStreamingFilePreview(t *testing.T, reject bool) {
 	defer cancel()
 	chunks := make(chan string)
 	requestDone := make(chan struct{})
+	type message struct {
+		Role, Content string
+		ToolCalls     []json.RawMessage `json:"tool_calls"`
+	}
+	second := make(chan []message, 1)
 	var requests atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
 			fmt.Fprint(w, `{"data":[{"id":"preview-fixture"}]}`)
 			return
 		}
-		if requests.Add(1) != 1 {
+		n := requests.Add(1)
+		if decision == "revise" && n == 2 {
+			var body struct{ Messages []message }
+			if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+				http.Error(w, err.Error(), http.StatusBadRequest)
+				return
+			}
+			second <- body.Messages
+			w.Header().Set("Content-Type", "text/event-stream")
+			fmt.Fprint(w, "data: {\"choices\":[{\"delta\":{\"content\":\"revised answer\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n")
+			return
+		}
+		if n != 1 {
 			http.Error(w, "unexpected continuation", http.StatusConflict)
 			return
 		}
@@ -198,22 +219,60 @@ func interactiveStreamingFilePreview(t *testing.T, reject bool) {
 	}
 	wait("after · active")
 	wait("follow on")
-	if reject {
-		send("\x1bx")
-		wait("response rejected before generation finished")
+	if decision != "" {
+		if decision == "revise" {
+			send("\x1br")
+			wait("change requested before generation finished")
+		} else {
+			send("\x1bx")
+			wait("response rejected before generation finished")
+		}
 		select {
 		case <-requestDone:
 		case <-ctx.Done():
-			t.Fatal("rejection did not cancel the provider")
+			t.Fatal("preview decision did not cancel the provider")
 		}
 		absent(marker)
 		absent(root + "/preview.txt")
 		if requests.Load() != 1 {
-			t.Fatal("rejection started another model request")
+			t.Fatal("preview decision started a request before submission")
 		}
-		send("still typing after rejection")
-		wait("still typing after rejection")
+		if decision == "revise" {
+			send("use a smaller change\x13")
+			wait("revised answer")
+			var messages []message
+			select {
+			case messages = <-second:
+			case <-ctx.Done():
+				t.Fatal("revised request was not captured")
+			}
+			var content strings.Builder
+			for _, m := range messages {
+				if m.Role == "tool" || len(m.ToolCalls) != 0 {
+					t.Fatal("unfinished tool request was replayed")
+				}
+				content.WriteString(m.Content + "\n")
+			}
+			text := content.String()
+			if requests.Load() != 2 || strings.Count(text, "the user asked for a different response") != 1 || strings.Count(text, "use a smaller change") != 1 || strings.Index(text, "the user asked") > strings.Index(text, "use a smaller change") || strings.Contains(text, "new-30") {
+				t.Fatalf("wrong revision context: %s", text)
+			}
+			absent(marker)
+			absent(root + "/preview.txt")
+		}
+		draft := "still typing after " + decision
+		send(draft)
+		wait(draft)
 		quit()
+		want := int32(1)
+		if decision == "revise" {
+			want = 2
+		}
+		if requests.Load() != want {
+			t.Fatal("preview decision produced an extra request before shutdown")
+		}
+		absent(marker)
+		absent(root + "/preview.txt")
 		return
 	}
 	fragment(strings.Trim(quoted("\n"+lines("new", 31, 40)), `"`))
