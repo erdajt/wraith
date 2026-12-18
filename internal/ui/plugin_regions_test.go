@@ -35,7 +35,7 @@ func TestSurfaceRegionsReplaceRestoreAndReserveLayout(t *testing.T) {
 	if !strings.HasPrefix(rows[0], "owned header") || !strings.Contains(rows[a.geometry().footerRow], "owned footer") || strings.Contains(strings.Join(rows, "\n"), a.Session.ID[:8]) || !strings.Contains(strings.Join(rows, "\n"), "custom workspace") || !strings.Contains(rows[a.geometry().promptRow], "custom prompt") {
 		t.Fatal("replacement regions were not visible in their slots")
 	}
-	if a.mainWidth() != 90 || a.conversationWidth() != 65 || a.windowPlaces()[0].width != 65 || !strings.Contains(rows[3][65:], "scope") {
+	if a.mainWidth() != 90 || a.conversationWidth() != 65 || a.windowPlaces()[0].width != 65 || !strings.Contains(rows[1][65:], "scope") {
 		t.Fatal("sidebar did not reserve only the conversation body")
 	}
 	a.commandMode, a.command = true, "settings"
@@ -49,39 +49,34 @@ func TestSurfaceRegionsReplaceRestoreAndReserveLayout(t *testing.T) {
 	}
 }
 
-// TestAStatusRegionTakesTheHeadersOwnStateAway puts an extension's two lines at the right of the header, in place
-// of the editing mode, the thinking level, the execution mode and the context, and gives them back when it goes.
-func TestAStatusRegionTakesTheHeadersOwnStateAway(t *testing.T) {
+// TestAStatusRegionUsesOnlyTheCompactCorner retains legacy publication without another header row.
+func TestAStatusRegionUsesOnlyTheCompactCorner(t *testing.T) {
 	a := pluginFixture(t, "")
 	a.width, a.height = 90, 28
-	native := strings.Split(ansi.Strip(a.View()), "\n")
-	regionFixture(t, a, "config", plugin.SurfaceRegion{Slot: "status", Lines: []string{"first of two", "second"}})
+	native := strings.Split(ansi.Strip(a.View()), "\n")[0]
+	regionFixture(t, a, "config", plugin.SurfaceRegion{Slot: "status", Lines: []string{"first of two", "second legacy row"}})
 	rows := strings.Split(ansi.Strip(a.View()), "\n")
-	if !strings.HasSuffix(strings.TrimRight(rows[0], " "), "first of two") || !strings.HasSuffix(strings.TrimRight(rows[1], " "), "second") {
-		t.Fatalf("the two lines are not at the right of the header:\n%q\n%q", rows[0], rows[1])
-	}
-	if !strings.Contains(rows[0], "W R A I T H") || !strings.Contains(rows[1], a.Session.Model) {
-		t.Fatalf("the name or the model left the header:\n%q\n%q", rows[0], rows[1])
-	}
-	for _, gone := range []string{"INSERT", "think:", "mode:", "━"} {
-		if strings.Contains(rows[0]+rows[1], gone) {
-			t.Fatalf("the header still says %q:\n%q\n%q", gone, rows[0], rows[1])
+	for _, text := range []string{"first of two", "W R A I T H", a.Session.Model, "MANUAL"} {
+		if !strings.Contains(rows[0], text) {
+			t.Fatalf("compact header lost %q: %q", text, rows[0])
 		}
 	}
-	if store := a.plugins.Surfaces(); store != nil {
-		id, err := store.Reserve("config", "region")
-		if err != nil {
-			t.Fatal(err)
-		}
-		three := plugin.SurfaceRegion{Slot: "status", Lines: []string{"one", "two", "three"}}
-		if err := a.applySurfaceMutation(a.plugins, plugin.SurfaceMutation{Operation: "region.create", ID: id, Owner: "config", Lease: store.OwnerLease("config"), Region: &three}); err == nil {
-			t.Fatal("a status region of three lines was taken")
-		}
+	if strings.Contains(strings.Join(rows, "\n"), "second legacy row") || strings.Contains(rows[0], "INSERT") {
+		t.Fatal("legacy corner kept a second row or native editing status")
+	}
+	store := a.plugins.Surfaces()
+	id, err := store.Reserve("config", "region")
+	if err != nil {
+		t.Fatal(err)
+	}
+	three := plugin.SurfaceRegion{Slot: "status", Lines: []string{"one", "two", "three"}}
+	if err := a.applySurfaceMutation(a.plugins, plugin.SurfaceMutation{Operation: "region.create", ID: id, Owner: "config", Lease: store.OwnerLease("config"), Region: &three}); err == nil {
+		t.Fatal("a status region of three lines was taken")
 	}
 	a.plugins.Surfaces().RevokeOwner("config")
 	a.reconcileSurfaces()
-	if rows = strings.Split(ansi.Strip(a.View()), "\n"); rows[0] != native[0] || rows[1] != native[1] {
-		t.Fatalf("the header did not come back as wraith draws it:\n%q\n%q", rows[0], rows[1])
+	if row := strings.Split(ansi.Strip(a.View()), "\n")[0]; row != native {
+		t.Fatalf("native header did not return: %q", row)
 	}
 }
 
@@ -94,7 +89,7 @@ end)`)
 	regionFixture(t, a, "config", plugin.SurfaceRegion{Slot: "body", Width: 40, Height: 3, Lines: []string{"first layer"}})
 	regionFixture(t, a, "config", plugin.SurfaceRegion{Slot: "body", Width: 40, Height: 3, Lines: []string{"second layer"}})
 	rows := strings.Split(ansi.Strip(a.View()), "\n")
-	if !strings.HasPrefix(rows[3], "second layer") || strings.Contains(strings.Join(rows[3+a.bodyHeight():], "\n"), "never below body") {
+	if !strings.HasPrefix(rows[1], "second layer") || strings.Contains(strings.Join(rows[1+a.bodyHeight():], "\n"), "never below body") {
 		t.Fatal("body region order or clipping changed native prompt rows")
 	}
 	for _, row := range rows {

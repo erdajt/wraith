@@ -27,7 +27,7 @@ func TestActivityStripSitsAboveThePromptAndTakesItsRowsFromTheConversation(t *te
 	if !strings.HasPrefix(rows[a.geometry().activityRow], " scan the lab · 12s") || !strings.HasPrefix(rows[a.geometry().activityRow+1], " └ $ nmap -sV 10.0.0.5") || a.geometry().noticeRow != a.geometry().activityRow+2 || top != a.height-1 {
 		t.Fatalf("the strip is not drawn just above the prompt:\n%s", strings.Join(rows[top-3:top+1], "\n"))
 	}
-	a.height = 18
+	a.height, a.Config.Appearance.PromptMaxLines = 18, 8
 	a.Prompt.Set(strings.Repeat("line\n", 8))
 	if a.activityHeight() != 1 || a.bodyHeight() != 5 {
 		t.Fatalf("a short screen did not keep the conversation's rows: strip %d body %d", a.activityHeight(), a.bodyHeight())

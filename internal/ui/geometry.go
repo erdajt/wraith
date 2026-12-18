@@ -10,7 +10,7 @@ type workspaceGeometry struct {
 
 func (a *App) geometry() workspaceGeometry {
 	g := workspaceGeometry{
-		body: windowRect{0, 3, a.width, 0},
+		body: windowRect{0, 1, a.width, 0},
 	}
 	const chrome = 3
 	cap := a.Config.Appearance.PromptMaxLines

@@ -137,14 +137,9 @@ func TestTheStatusLineSitsAboveThePromptAndReadsOnAnyBackground(t *testing.T) {
 	if plain := ansi.Strip(rows[a.geometry().footerRow]); !strings.HasPrefix(plain, " INSERT ") || strings.Contains(strings.Join(rows[a.geometry().noticeRow:], ""), a.Session.ID[:8]) {
 		t.Fatalf("the line is not above the prompt, or the title is still beside it:\n%q\n%q", ansi.Strip(rows[a.geometry().commandRow]), plain)
 	}
-	first, second := strings.TrimRight(ansi.Strip(rows[0]), " "), strings.TrimRight(ansi.Strip(rows[1]), " ")
-	if !strings.HasSuffix(first, a.Session.Title) || !strings.HasSuffix(second, a.Session.ID[:8]) || !strings.Contains(second, a.Session.Model) {
-		t.Fatalf("the title and the id are not at the right of the header:\n%q\n%q", first, second)
-	}
-	for _, gone := range []string{"INSERT", "think:", "mode:", "━", "/8k"} {
-		if strings.Contains(first+second, gone) {
-			t.Fatalf("the header still says %q, which the line says:\n%q\n%q", gone, first, second)
-		}
+	first := strings.TrimRight(ansi.Strip(rows[0]), " ")
+	if !strings.Contains(first, a.Session.Title) || !strings.Contains(first, a.Session.Model) || strings.Contains(first, a.Session.ID[:8]) || strings.Contains(first, "INSERT") {
+		t.Fatalf("legacy statusline corner did not fit the one-row header: %q", first)
 	}
 	if !strings.Contains(rows[a.geometry().footerRow], "38;2;30;30;46;48;2;203;166;247;1mINSERT") {
 		t.Fatalf("the mode is not dark text on the accent: %q", rows[a.geometry().footerRow])
@@ -215,14 +210,14 @@ func TestTheStatusLineLeavesTheHeaderToWraithWhenAsked(t *testing.T) {
 	a := statuslineApp(t, `{ corner = false }`)
 	told(t, a)
 	rows := strings.Split(ansi.Strip(a.View()), "\n")
-	if !strings.Contains(rows[0], "INSERT") || !strings.Contains(rows[1], "think:") || !strings.Contains(rows[1], "mode:") || !strings.Contains(rows[1], "━") {
+	if !strings.Contains(rows[0], "INSERT") || !strings.Contains(rows[0], "MANUAL") || !strings.Contains(rows[0], a.Session.Model) {
 		t.Fatalf("the header is not wraith's own:\n%q\n%q", rows[0], rows[1])
 	}
 	a = statuslineApp(t, `{ corner = { "id", function(status) return "width " .. status.width, { foreground = "warn" } end } }`)
 	told(t, a)
 	rows = strings.Split(ansi.Strip(a.View()), "\n")
-	if !strings.HasSuffix(strings.TrimRight(rows[0], " "), a.Session.ID[:8]) || !strings.HasSuffix(strings.TrimRight(rows[1], " "), fmt.Sprintf("width %d", a.width)) {
-		t.Fatalf("the corner does not hold the user's own components:\n%q\n%q", rows[0], rows[1])
+	if !strings.Contains(rows[0], a.Session.ID[:8]) || strings.Contains(strings.Join(rows, "\n"), fmt.Sprintf("width %d", a.width)) {
+		t.Fatalf("the compact corner did not preserve the first explicit component and clip the second:\n%q\n%q", rows[0], rows[1])
 	}
 }
 

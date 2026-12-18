@@ -72,7 +72,7 @@ func TestDangerousModeCallsAToolWithoutAsking(t *testing.T) {
 func TestModeCommandSwitchesAndTheHeaderSaysWhichModeIsOn(t *testing.T) {
 	a := fixture(t)
 	a.width, a.height = 120, 30
-	header := func() string { return ansi.Strip(strings.Split(a.View(), "\n")[1]) }
+	header := func() string { return ansi.Strip(strings.Split(a.View(), "\n")[0]) }
 	saved := func() string {
 		c, err := config.LoadDirectory(a.Paths.Config)
 		if err != nil {
@@ -80,15 +80,15 @@ func TestModeCommandSwitchesAndTheHeaderSaysWhichModeIsOn(t *testing.T) {
 		}
 		return c.Execution.Mode
 	}
-	if a.mode() != "manual" || a.protocol() != "agent" || !strings.Contains(header(), "mode:manual") {
+	if a.mode() != "manual" || a.protocol() != "agent" || !strings.Contains(header(), "MANUAL") {
 		t.Fatalf("a workspace does not start in manual mode: %q", header())
 	}
 	a.runCommand("/mode blocks")
-	if a.mode() != "blocks" || a.protocol() != "blocks" || saved() != "blocks" || !strings.Contains(header(), "mode:blocks") || !strings.Contains(a.notice, "mode: blocks") {
+	if a.mode() != "blocks" || a.protocol() != "blocks" || saved() != "blocks" || !strings.Contains(header(), "BLOCKS") || !strings.Contains(a.notice, "mode: blocks") {
 		t.Fatalf("blocks mode is not on, not shown or not saved: %q %q", header(), a.notice)
 	}
 	a.runCommand("/mode dangerous")
-	if a.mode() != "dangerous" || a.protocol() != "agent" || saved() != "blocks" || !strings.Contains(header(), "mode:dangerous") || !strings.Contains(a.notice, "without asking") {
+	if a.mode() != "dangerous" || a.protocol() != "agent" || saved() != "blocks" || !strings.Contains(header(), "DANGEROUS") || !strings.Contains(a.notice, "without asking") {
 		t.Fatalf("dangerous mode is not on, not shown, or reached the configuration: %q %q", header(), a.notice)
 	}
 	a.runCommand("/mode")
@@ -96,7 +96,7 @@ func TestModeCommandSwitchesAndTheHeaderSaysWhichModeIsOn(t *testing.T) {
 		t.Fatalf("the mode is not reported: %q", a.notice)
 	}
 	a.runCommand("/mode auto")
-	if a.mode() != "auto" || a.dangerous || a.protocol() != "agent" || saved() != "auto" || !strings.Contains(header(), "mode:auto") || !strings.Contains(a.notice, "mode: auto") {
+	if a.mode() != "auto" || a.dangerous || a.protocol() != "agent" || saved() != "auto" || !strings.Contains(header(), "AUTO") || !strings.Contains(a.notice, "mode: auto") {
 		t.Fatalf("auto mode is not on, not shown or not saved: %q %q", header(), a.notice)
 	}
 	a.runCommand("/mode dangerous")
@@ -105,7 +105,7 @@ func TestModeCommandSwitchesAndTheHeaderSaysWhichModeIsOn(t *testing.T) {
 		t.Fatalf("an unknown mode changed the mode: %q", a.notice)
 	}
 	a.runCommand("/mode manual")
-	if a.mode() != "manual" || saved() != "manual" || !strings.Contains(header(), "mode:manual") {
+	if a.mode() != "manual" || saved() != "manual" || !strings.Contains(header(), "MANUAL") {
 		t.Fatalf("manual mode did not come back or was not saved: %q", header())
 	}
 }

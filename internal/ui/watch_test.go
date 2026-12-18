@@ -229,6 +229,15 @@ func TestAnAgentOnScreenTakesAModelOfItsOwn(t *testing.T) {
 		t.Fatalf("the agent was not woken: %q", a.notice)
 	}
 	pump(t, a, "the woken agent's rest", func() bool { return woken.ended })
+	a.width = 140
+	a.runCommand("resume")
+	if header := strings.Split(ansi.Strip(a.View()), "\n")[0]; !strings.Contains(header, mine.Session.Model) || strings.Contains(header, "small-model") || strings.Contains(header, "scout") {
+		t.Fatalf("root header retained the agent's identity: %q", header)
+	}
+	a.runCommand("resume " + woken.Session.ID)
+	if header := strings.Split(ansi.Strip(a.View()), "\n")[0]; !strings.Contains(header, "scout") || !strings.Contains(header, "small-model") {
+		t.Fatalf("returning to the agent lost its header identity: %q", header)
+	}
 	mu.Lock()
 	defer mu.Unlock()
 	if last := asked[len(asked)-1]; last != "small-model" || woken.Session.Model != "small-model" {

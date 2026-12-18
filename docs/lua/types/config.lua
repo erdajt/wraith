@@ -38,6 +38,7 @@
 ---@field scope? string
 
 ---@class Wraith.Appearance
+---@field header_model 'auto'|'show'|'hide'
 ---@field prompt_max_lines integer
 ---@field preview_lines integer
 ---@field background string
@@ -45,6 +46,7 @@
 ---@field thinking boolean
 
 ---@class Wraith.AppearancePatch
+---@field header_model? 'auto'|'show'|'hide'
 ---@field prompt_max_lines? integer
 ---@field preview_lines? integer
 ---@field background? string

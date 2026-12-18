@@ -192,8 +192,8 @@ func TestRiftSideShellSharesTheBodyWithTheConversation(t *testing.T) {
 	l.step(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'s'}, Alt: true})
 	l.until("the side shell", func() bool { return l.shell() != nil && l.shell().PTY != nil })
 	shell := l.shell()
-	if view := ansi.Strip(a.View()); !strings.Contains(view, "TERMINAL  side") || strings.Contains(view, "conversation window") {
-		t.Fatalf("the top row does not name the shell, or the shell is called a conversation:\n%s", view)
+	if view := ansi.Strip(a.View()); !strings.Contains(strings.Split(view, "\n")[0], "TERMINAL") || !strings.Contains(view, "side shell") || strings.Contains(view, "conversation window") {
+		t.Fatalf("the header lost terminal mode, or the pane lost its shell title:\n%s", view)
 	}
 	width := shell.Screen.Width
 	l.step(tea.KeyMsg{Type: tea.KeyCtrlBackslash})

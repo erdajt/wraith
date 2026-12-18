@@ -23,7 +23,7 @@ func TestSurfaceMouseUsesTopmostViewAndGraphemeCells(t *testing.T) {
 	a.focusWindow(a.windowTree.id)
 	click := func(x int) {
 		t.Helper()
-		a.mouse(tea.MouseMsg{X: x, Y: 6, Button: tea.MouseButtonLeft, Action: tea.MouseActionPress})
+		a.mouse(tea.MouseMsg{X: x, Y: 4, Button: tea.MouseButtonLeft, Action: tea.MouseActionPress})
 		if a.windowID != id {
 			t.Fatal("click reached a tiled view behind the floating pane")
 		}

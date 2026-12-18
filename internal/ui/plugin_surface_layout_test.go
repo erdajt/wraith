@@ -27,7 +27,7 @@ func TestSurfaceWindowConfigurationMovesExistingLeaf(t *testing.T) {
 		t.Fatal("floating migration retained a tiled leaf or changed focus")
 	}
 	places := a.windowPlaces()
-	if got := places[len(places)-1]; got.id != id || got.x != 5 || got.y != 7 || got.width != 40 || got.height != 10 {
+	if got := places[len(places)-1]; got.id != id || got.x != 5 || got.y != 5 || got.width != 40 || got.height != 10 {
 		t.Fatalf("floating placement = %#v", got)
 	}
 
@@ -280,11 +280,11 @@ func TestCenteredFloatStaysInTheMiddleOfTheBody(t *testing.T) {
 		return places[len(places)-1]
 	}
 	width, height := a.conversationWidth(), a.bodyHeight()
-	if got := placed(); got.id != id || got.x != (width-40)/2 || got.y != 3+(height-10)/2 || got.width != 40 || got.height != 10 {
+	if got := placed(); got.id != id || got.x != (width-40)/2 || got.y != 1+(height-10)/2 || got.width != 40 || got.height != 10 {
 		t.Fatalf("centered placement = %#v in a %dx%d body", got, width, height)
 	}
 	a.width, a.height = 30, 12
-	if got := placed(); got.x != 0 || got.width != a.conversationWidth() || got.y+got.height > 3+a.bodyHeight() {
+	if got := placed(); got.x != 0 || got.width != a.conversationWidth() || got.y+got.height > 1+a.bodyHeight() {
 		t.Fatalf("a centered float left a small body: %#v", got)
 	}
 }

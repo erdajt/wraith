@@ -16,7 +16,7 @@ func TestWindowMouseCoordinatesAndSideShellBounds(t *testing.T) {
 	a.windowAction("s")
 	places := a.windowPlaces()
 	for _, place := range places {
-		if place.x+place.width > a.mainWidth() || place.y+place.height > 3+a.bodyHeight() {
+		if place.x+place.width > a.mainWidth() || place.y+place.height > 1+a.bodyHeight() {
 			t.Fatal("conversation crossed shared prompt or side shell")
 		}
 		a.mouse(tea.MouseMsg{X: place.x + 3, Y: place.y + 1, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})

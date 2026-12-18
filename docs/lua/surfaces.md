@@ -134,14 +134,16 @@ wraith.regions.set(header, { lines = { "review workspace · ready" } })
 
 | slot | placement |
 | --- | --- |
-| `header` | first application row; one line |
+| `header` | the complete first application row; one line. replaces the native header, including its model and execution mode |
 | `footer` | the row immediately above the bottom prompt, in place of the title; one line. the row above stays the row of keys for a user who wants tips, and command and search entry are typed there. [the status](workspace.md#the-status) has the title and the id for an extension that draws them elsewhere |
-| `status` | the right of the two header rows, one or two lines, in place of what the header says of the workspace's state: the editing mode and the focus, the thinking level, the execution mode and the context. the name, the provider and the model stay |
+| `status` | the right corner of the compact native header, replacing editing status. only the first published line appears; a second is accepted for compatibility. native execution mode remains visible and model visibility follows `appearance.header_model` |
 | `sidebar` | right edge of the conversation body; `width` from 1 to 120 |
 | `body` | passive overlay with positive `width` and `height`, optional `row` and `column` |
 | `welcome` | centered within empty native conversation views; optional `width` |
 | `prompt` | up to four borderless presentation lines at the bottom; input stays native. published blank rows keep their positions, with at least one row reserved. lines beyond the effective prompt row cap (`appearance.prompt_max_lines`, including its adaptive default and screen constraints) are clipped; native overflow controls are hidden until the region unloads |
 | `activity` | up to six lines between the conversation and the prompt; the conversation gives up as many rows as the region has lines, and gets them back when the lines go |
+
+`wraith.capabilities.compact_header` identifies the one-row header layout. a footer alone does not hide the native model; publish a complete header to control that row.
 
 frames use `lines` and the same typed `spans` as buffers. the newest live region wins a replacement slot; removing it reveals the previous owner. body overlays compose in creation order. sidebar width reduces conversation space without shrinking the prompt. frames clip to available space and remain below dialogs and floating windows.
 

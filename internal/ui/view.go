@@ -28,54 +28,7 @@ func (a *App) View() string {
 		rows[i] = base(p, "", w)
 	}
 
-	state := "offline"
-	if a.connected {
-		state = a.Config.Provider
-	}
-	if a.demo {
-		state = "demo"
-	}
-	logo := bold(p.Accent, "  ◈ W R A I T H") + ink(p.Muted, "  /  "+state)
-	if place := a.place(); place != "" {
-		logo += ink(p.Muted, "  /  ") + bold(p.Second, ansi.Truncate(clean(place), max(12, w-60), "…"))
-	}
-	mode, focused := a.modeName(), a.focus
-	if _, shell := a.shell(); shell != nil {
-		focused = clean(shell.Name)
-	}
-	right := ink(p.Second, mode) + ink(p.Muted, "  "+focused+"  ")
-	taken, own := a.surfaceRegion("status")
-	stated := func(line, room int) string {
-		if line >= len(taken.Lines) || taken.Lines[line] == "" {
-			return ""
-		}
-		return ansi.Truncate(styledSurfaceLine(taken.Lines[line], line, taken.Spans, p), max(0, room), "…") + reset + "  "
-	}
-	if own {
-		right = stated(0, w-ansi.StringWidth(logo)-3)
-	}
-	rows[0] = base(p, logo+strings.Repeat(" ", max(1, w-ansi.StringWidth(logo)-ansi.StringWidth(right)))+right, w)
-	used := a.chatUsed()
-	ratio := float64(used) / float64(a.contextLimit())
-	bar := int(ratio * 12)
-	bar = max(0, min(12, bar))
-	barColor := p.Accent
-	if ratio >= a.Config.Compact.Threshold {
-		barColor = p.Warn
-	}
-	usage := ink(barColor, strings.Repeat("━", bar)) + ink(p.Border, strings.Repeat("─", 12-bar)) + ink(p.Muted, fmt.Sprintf(" ~%d/%dk", used, a.contextLimit()/1024))
-	model := ink(p.Muted, "  ") + ink(p.FG, ansi.Truncate(clean(a.Session.Model), max(15, w-ansi.StringWidth(usage)-23), "…")) + ink(p.Second, "  think:"+a.Config.Thinking)
-	if a.dangerous {
-		model += ink(p.Warn, "  mode:dangerous")
-	} else {
-		model += ink(p.Second, "  mode:"+a.Config.Execution.Mode)
-	}
-	if own {
-		usage = strings.TrimSuffix(stated(1, w/2-2), "  ")
-		model = ink(p.Muted, "  ") + ink(p.FG, ansi.Truncate(clean(a.Session.Model), max(15, w-ansi.StringWidth(usage)-6), "…"))
-	}
-	rows[1] = base(p, model+strings.Repeat(" ", max(1, w-ansi.StringWidth(model)-ansi.StringWidth(usage)-2))+usage, w)
-	rows[2] = base(p, ink(p.Border, strings.Repeat("─", w)), w)
+	rows[0] = a.headerLine(p, w)
 	a.drawConversations(rows, p)
 
 	if strip := g.activityRows; strip > 0 {
@@ -116,7 +69,7 @@ func (a *App) View() string {
 		footer = "  /" + clean(a.command) + "▏"
 	}
 	rows[g.commandRow] = base(p, ink(p.Muted, fit(footer, w)), w)
-	rows[g.footerRow] = base(p, ink(p.Border, "  "+clean(a.Session.Title)+"  ·  "+a.Session.ID[:8]), w)
+	rows[g.footerRow] = base(p, ink(p.Border, "  "+clean(a.Session.Title)), w)
 
 	a.drawSurfaceRegions(rows, p)
 	a.drawScreenFloats(rows, p)

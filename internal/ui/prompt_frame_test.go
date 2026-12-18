@@ -16,7 +16,7 @@ func TestBottomPromptGrowsAndClicksOnlyVisibleCounts(t *testing.T) {
 		t.Fatal("empty prompt is not one physical bottom row")
 	}
 	a.Prompt.Set("one\ntwo\nthree\nfour\nfive\nsix\nseven\neight")
-	for _, tt := range []struct{ cap, rows int }{{0, 6}, {100, 7}, {1, 1}} {
+	for _, tt := range []struct{ cap, rows int }{{0, 6}, {100, 8}, {1, 1}} {
 		a.Config.Appearance.PromptMaxLines = tt.cap
 		if g := a.geometry(); g.prompt.height != tt.rows || g.prompt.y+g.prompt.height != 18 || g.body.height < 5 {
 			t.Fatalf("cap %d: %+v", tt.cap, g)

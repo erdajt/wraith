@@ -47,6 +47,7 @@ context accepts any positive integer representable by the binary. model architec
 | `compact.budget` | `1536` | extraction/audit output budget, at least 256 |
 | `theme` / `themes` | `phosphor` / empty | built-in or custom palette; [details](themes.md) |
 | `appearance.background` | `theme` | theme background or host-terminal inheritance |
+| `appearance.header_model` | `auto` | native header model: auto shows it with at least eight cells available; show reserves space; hide omits it. a full header region controls its own contents |
 | `appearance.prompt_max_lines` | `0` | visible prompt row cap, 1–100; zero uses one third of terminal height. screen space limits apply |
 | `appearance.preview_lines` | `3` | recent lines beneath each generating request, 0–20; zero keeps the header |
 | `appearance.mouse` / `appearance.thinking` | `true` / `false` | mouse events and initial reasoning visibility |

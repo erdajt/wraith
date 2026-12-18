@@ -9,6 +9,33 @@ import (
 	"testing"
 )
 
+func TestDocumentedConfigLoads(t *testing.T) {
+	if _, err := Load("../../docs/config.example.yaml"); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestHeaderModelDefaultAndChoices(t *testing.T) {
+	for _, mode := range []string{"omitted", "auto", "show", "hide", "invalid"} {
+		path := File(t.TempDir())
+		source := "appearance:\n  header_model: " + mode + "\n"
+		if mode == "omitted" {
+			source, mode = "appearance:\n  mouse: false\n", "auto"
+		}
+		if err := os.WriteFile(path, []byte(source), 0600); err != nil {
+			t.Fatal(err)
+		}
+		got, err := Load(path)
+		if mode == "invalid" {
+			if err == nil {
+				t.Fatal("invalid header model accepted")
+			}
+		} else if err != nil || got.Appearance.HeaderModel != mode {
+			t.Fatalf("mode %s: %+v %v", mode, got.Appearance, err)
+		}
+	}
+}
+
 func TestPromptCapDefaultsAndBounds(t *testing.T) {
 	for _, count := range []int{-2, -1, 0, 1, 100, 101} {
 		path := File(t.TempDir())
