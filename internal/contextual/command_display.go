@@ -2,6 +2,7 @@ package contextual
 
 import (
 	"encoding/json"
+	"io"
 	"slices"
 	"strings"
 )
@@ -13,7 +14,7 @@ type commandSection struct {
 	suggestion bool
 }
 
-// commandSections locates action sections while distinguishing examples from execution requests.
+// commandSections preserves source boundaries and keeps fenced examples non-actionable.
 func commandSections(content, marker string) []commandSection {
 	lines := strings.SplitAfter(content, "\n")
 	var sections []commandSection
@@ -38,11 +39,13 @@ func commandSections(content, marker string) []commandSection {
 			}
 			mark = line[:n]
 			if strings.TrimSpace(strings.TrimPrefix(line, mark)) != marker {
-				end, body := i+1, ""
+				end, bodyStart := i+1, offset+len(lines[i])
+				bodyEnd := bodyStart
 				for end < len(lines) && strings.TrimSpace(lines[end]) != mark {
-					body += lines[end]
+					bodyEnd += len(lines[end])
 					end++
 				}
+				body := content[bodyStart:bodyEnd]
 
 				if strings.HasPrefix(strings.TrimSpace(body), marker) {
 					section := commandSection{start: offset, suggestion: true, complete: end < len(lines)}
@@ -68,33 +71,34 @@ func commandSections(content, marker string) []commandSection {
 		section := commandSection{start: offset}
 		if mark != "" {
 			offset += len(lines[i])
+			bodyStart, bodyEnd := offset, offset
 			for i++; i < len(lines); i++ {
 				offset += len(lines[i])
 				if strings.TrimSpace(lines[i]) == mark {
 					section.complete = true
 					break
 				}
-				section.text += lines[i]
+				bodyEnd = offset
 			}
+			section.text = content[bodyStart:bodyEnd]
 		} else {
 			section.text = strings.TrimSpace(strings.TrimPrefix(line, marker))
 			offset += len(lines[i])
 
-			for {
-				var raw json.RawMessage
-				decoder := json.NewDecoder(strings.NewReader(section.text))
-				if decoder.Decode(&raw) == nil {
-					section.complete = true
-					break
-				}
-
-				if i+1 >= len(lines) {
-					break
-				}
+			decoder := json.NewDecoder(io.MultiReader(strings.NewReader(section.text), strings.NewReader("\n"), strings.NewReader(content[offset:])))
+			var raw json.RawMessage
+			section.complete = decoder.Decode(&raw) == nil
+			remaining := int(decoder.InputOffset()) - len(section.text) - 1
+			var body strings.Builder
+			body.WriteString(section.text)
+			for i+1 < len(lines) && (!section.complete || remaining > 0) {
 				i++
-				section.text += "\n" + lines[i]
+				body.WriteByte('\n')
+				body.WriteString(lines[i])
 				offset += len(lines[i])
+				remaining -= len(lines[i])
 			}
+			section.text = body.String()
 		}
 
 		section.end = offset
