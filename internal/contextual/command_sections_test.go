@@ -9,24 +9,25 @@ import (
 func TestCommandSectionBoundaries(t *testing.T) {
 	for _, test := range []struct {
 		name, source, text string
+		raw                string
 		complete, example  bool
 	}{
-		{"backticks", "```wraith-run\n{}\n```\n", "{}\n", true, false},
-		{"tildes", "  ~~~ wraith-run\r\n {}\r\n ~~~ \r\n", " {}\r\n", true, false},
-		{"long fence", "````wraith-run\n```\n{}\n````\n", "```\n{}\n", true, false},
-		{"open fence", "```wraith-run\n{}", "{}", false, false},
-		{"empty fence", "```wraith-run\n```\n", "", true, false},
-		{"example", "```sh\n wraith-run {} \n```\n", "{}", true, true},
-		{"open example", "```json\nwraith-run {", "{", false, true},
-		{"bare multiline", "wraith-run {\n\"x\": 1\n}\n", "{\n\"x\": 1\n\n}\n", true, false},
-		{"bare crlf", "\u2003wraith-run \r\n\r\n{\r\n}\r\n", "\n\r\n\n{\r\n\n}\r\n", true, false},
-		{"bare no newline", "wraith-run\n\n{}", "\n\n\n{}", true, false},
-		{"bare prefix", "wraith-runner {}", "ner {}", false, false},
-		{"bare string spaces", "wraith-run \"open  ", "\"open", false, false},
+		{"backticks", "```wraith-run\n{}\n```\n", "{}\n", "{}\n", true, false},
+		{"tildes", "  ~~~ wraith-run\r\n {}\r\n ~~~ \r\n", " {}\r\n", " {}\r\n", true, false},
+		{"long fence", "````wraith-run\n```\n{}\n````\n", "```\n{}\n", "```\n{}\n", true, false},
+		{"open fence", "```wraith-run\n{}", "{}", "{}", false, false},
+		{"empty fence", "```wraith-run\n```\n", "", "", true, false},
+		{"example", "```sh\n wraith-run {} \n```\n", "{}", "", true, true},
+		{"open example", "```json\nwraith-run {", "{", "", false, true},
+		{"bare multiline", "wraith-run {\n\"x\": 1\n}\n", "{\n\"x\": 1\n\n}\n", " {\n\"x\": 1\n}\n", true, false},
+		{"bare crlf", "\u2003wraith-run \r\n\r\n{\r\n}\r\n", "\n\r\n\n{\r\n\n}\r\n", " \r\n\r\n{\r\n}\r\n", true, false},
+		{"bare no newline", "wraith-run\n\n{}", "\n\n\n{}", "\n\n{}", true, false},
+		{"bare prefix", "wraith-runner {}", "ner {}", "ner {}", false, false},
+		{"bare string spaces", "wraith-run \"open  ", "\"open", " \"open  ", false, false},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			prefix := "évidence\n\n"
-			want := []commandSection{{start: len(prefix), end: len(prefix + test.source), text: test.text, complete: test.complete, suggestion: test.example}}
+			want := []commandSection{{start: len(prefix), end: len(prefix + test.source), text: test.text, raw: test.raw, complete: test.complete, suggestion: test.example}}
 			if got := commandSections(prefix+test.source, "wraith-run"); !reflect.DeepEqual(got, want) {
 				t.Fatalf("got %+v, want %+v", got, want)
 			}
@@ -56,8 +57,8 @@ func TestBareSectionsStopAtTheFirstValueLine(t *testing.T) {
 					body += "\n" + strings.Join(lines[1:len(lines)-1], "\n")
 				}
 				want := []commandSection{
-					{start: 0, end: len(first), text: body, complete: true},
-					{start: len(first), end: len(first + last), text: "{}", complete: true},
+					{start: 0, end: len(first), text: body, raw: lead + value + "\n", complete: true},
+					{start: len(first), end: len(first + last), text: "{}", raw: " {}", complete: true},
 				}
 				if got := commandSections(first+last, marker); !reflect.DeepEqual(got, want) {
 					t.Fatalf("%q: got %+v, want %+v", first+last, got, want)

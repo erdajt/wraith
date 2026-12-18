@@ -9,7 +9,7 @@ import (
 
 type commandSection struct {
 	start, end int
-	text       string
+	text, raw  string
 	complete   bool
 	suggestion bool
 }
@@ -81,7 +81,9 @@ func commandSections(content, marker string) []commandSection {
 				bodyEnd = offset
 			}
 			section.text = content[bodyStart:bodyEnd]
+			section.raw = section.text
 		} else {
+			bodyStart := offset + strings.Index(lines[i], marker) + len(marker)
 			section.text = strings.TrimSpace(strings.TrimPrefix(line, marker))
 			offset += len(lines[i])
 
@@ -99,6 +101,7 @@ func commandSections(content, marker string) []commandSection {
 				remaining -= len(lines[i])
 			}
 			section.text = body.String()
+			section.raw = content[bodyStart:offset]
 		}
 
 		section.end = offset
