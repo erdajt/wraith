@@ -23,6 +23,8 @@ type argumentReader struct {
 	selectors []string
 	paths     [][]string
 	strings   map[string]DraftString
+	objectKey *string
+	objectRaw string
 }
 
 // ParseDraftPointer bounds selectors before allocating their decoded path segments.
@@ -53,35 +55,48 @@ func ParseDraftPointer(pointer string) ([]string, error) {
 
 // ReadArgumentDraft extracts selected strings for display; it never authorizes unfinished arguments.
 func ReadArgumentDraft(raw string, selectors ...string) (ArgumentDraft, error) {
-	if len(raw) > MaxArguments || len(selectors) > maxDraftSelectors {
-		return ArgumentDraft{}, errors.New("argument draft exceeds bounds")
+	draft, _, err := readArgumentDraft(raw, nil, selectors)
+	return draft, err
+}
+
+// ReadArgumentEnvelope isolates one direct object member with its own argument limits.
+func ReadArgumentEnvelope(raw, objectKey string, selectors ...string) (ArgumentDraft, string, error) {
+	if len(objectKey) > MaxArguments || !utf8.ValidString(objectKey) {
+		return ArgumentDraft{}, "", errors.New("draft object key exceeds bounds")
 	}
-	p := argumentReader{raw: raw, selectors: selectors, strings: make(map[string]DraftString)}
+	return readArgumentDraft(raw, &objectKey, selectors)
+}
+
+func readArgumentDraft(raw string, objectKey *string, selectors []string) (ArgumentDraft, string, error) {
+	if len(raw) > MaxArguments || len(selectors) > maxDraftSelectors {
+		return ArgumentDraft{}, "", errors.New("argument draft exceeds bounds")
+	}
+	p := argumentReader{raw: raw, selectors: selectors, strings: make(map[string]DraftString), objectKey: objectKey}
 	bytes := 0
 	for _, selector := range selectors {
 		bytes += len(selector)
 		if bytes > MaxArguments {
-			return ArgumentDraft{}, errors.New("draft selectors exceed bounds")
+			return ArgumentDraft{}, "", errors.New("draft selectors exceed bounds")
 		}
 		path, err := ParseDraftPointer(selector)
 		if err != nil {
-			return ArgumentDraft{}, err
+			return ArgumentDraft{}, "", err
 		}
 		p.paths = append(p.paths, path)
 	}
 	p.space()
 	if p.position < len(raw) && raw[p.position] != '{' {
-		return ArgumentDraft{}, errors.New("argument draft must be an object")
+		return ArgumentDraft{}, "", errors.New("argument draft must be an object")
 	}
 	complete, err := p.value(1, uint8(1<<len(selectors)-1))
 	p.space()
 	if err != nil {
-		return ArgumentDraft{}, err
+		return ArgumentDraft{}, "", err
 	}
 	if complete && p.position != len(raw) {
-		return ArgumentDraft{}, errors.New("argument draft contains trailing data")
+		return ArgumentDraft{}, "", errors.New("argument draft contains trailing data")
 	}
-	return ArgumentDraft{Strings: p.strings, Complete: complete}, nil
+	return ArgumentDraft{Strings: p.strings, Complete: complete}, p.objectRaw, nil
 }
 
 func (p *argumentReader) space() {
@@ -181,7 +196,13 @@ func (p *argumentReader) container(depth int, candidates uint8) (bool, error) {
 				next &^= 1 << i
 			}
 		}
-		complete, err := p.value(depth+1, next)
+		var complete bool
+		var err error
+		if depth == 1 && object && p.objectKey != nil && key == *p.objectKey {
+			complete, err = p.isolatedObject()
+		} else {
+			complete, err = p.value(depth+1, next)
+		}
 		if err != nil || !complete {
 			return false, err
 		}
@@ -198,4 +219,27 @@ func (p *argumentReader) container(depth int, candidates uint8) (bool, error) {
 		}
 		p.position++
 	}
+}
+
+// isolatedObject retains the full unfinished suffix even before its last token can be consumed.
+func (p *argumentReader) isolatedObject() (bool, error) {
+	p.space()
+	if p.position == len(p.raw) {
+		return false, nil
+	}
+	p.nodes++
+	if p.nodes > maxArgumentNodes || p.raw[p.position] != '{' {
+		return false, errors.New("draft object member is invalid or exceeds bounds")
+	}
+	child := argumentReader{raw: p.raw[p.position:]}
+	complete, err := child.value(1, 0)
+	if err != nil {
+		return false, err
+	}
+	if !complete {
+		child.position = len(child.raw)
+	}
+	p.objectRaw = child.raw[:child.position]
+	p.position += child.position
+	return complete, nil
 }
