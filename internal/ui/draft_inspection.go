@@ -22,10 +22,10 @@ func (a *App) inspectDraft(ref draftRef) {
 		}
 		ref.field = source.projection.field
 		p := &preview{draft: ref, status: d.status}
-		p.readers[0] = newReader(cleanText(source.projection.body))
+		p.readers[0] = newReader(source.projection.body)
 		if source.projection.beforeField != "" {
 			p.readers[1], p.active = p.readers[0], 1
-			p.readers[0] = newReader(cleanText(source.projection.before))
+			p.readers[0] = newReader(source.projection.before)
 			p.align()
 		}
 		title := source.name

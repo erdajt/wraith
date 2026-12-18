@@ -44,6 +44,17 @@ func TestSurfaceMouseUsesTopmostViewAndGraphemeCells(t *testing.T) {
 	if err != nil || stored.Cursor.Column != 2 {
 		t.Fatal("pointer cursor was not visible through the window handle")
 	}
+	buffer = a.surfaceBuffers[buffer.ID]
+	if err := a.applySurfaceMutation(a.plugins, plugin.SurfaceMutation{Operation: "buffer.set_lines", ID: buffer.ID, Owner: buffer.Owner, Lease: a.plugins.Surfaces().OwnerLease(buffer.Owner), Expected: buffer.Revision, Start: 0, End: 1, Lines: []string{"a\u202e\t界z"}}); err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range []struct{ x, rune int }{{7, 1}, {12, 2}, {13, 3}, {15, 4}} {
+		click(test.x)
+		stored, err := a.plugins.Surfaces().Window(window.ID)
+		if err != nil || stored.Cursor.Column != test.rune {
+			t.Fatalf("notation click %d published cursor %d: %v", test.x, stored.Cursor.Column, err)
+		}
+	}
 }
 
 func TestSurfaceHeaderClickDoesNotMoveScrolledCursor(t *testing.T) {

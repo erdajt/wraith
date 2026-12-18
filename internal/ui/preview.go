@@ -31,14 +31,14 @@ func (a *App) showPreview(kind, title, text string) {
 	if a.call != nil {
 		p.result = a.call.result
 	}
-	p.readers[0] = newReader(cleanText(text))
+	p.readers[0] = newReader(text)
 	a.popup = &menu{Kind: kind, Title: title, Back: a.popup, Preview: p}
 }
 
 func (a *App) showDiff(title, before, after string) {
 	a.showPreview("change-preview", title, before)
 	p := a.popup.Preview
-	p.readers[1], p.active = newReader(cleanText(after)), 1
+	p.readers[1], p.active = newReader(after), 1
 	p.align()
 }
 
@@ -219,5 +219,5 @@ func (a *App) previewFrame(m *menu) []string {
 	if p.commandMode {
 		status = ":" + p.command + "▏"
 	}
-	return append(out, base(palette, ink(palette.Second, status), w))
+	return append(out, base(palette, ink(palette.Second, clean(status)), w))
 }

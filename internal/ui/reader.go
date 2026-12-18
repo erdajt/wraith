@@ -1,8 +1,10 @@
 package ui
 
 import (
+	"fmt"
 	"strconv"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -157,27 +159,30 @@ func (r *reader) projectedLines(width, height int, p palette, focused bool, styl
 		if style != nil {
 			styled = style(i, line)
 		}
-		styled = highlightMatches(styled, b.SearchQuery(), p)
-		if left >= 0 && right > position && left <= position+size {
-			start, end := max(0, left-position), min(size, right-position)
-			if start <= end {
-				from, to := runeDisplayRange(line, start, end)
-				styled = highlightRange(styled, from, to, p.Second, p)
-			}
-		}
-
-		if focused && i == row {
-			if b.Mode == "insert" && column == ansi.StringWidth(styled) {
-				styled += " "
-			}
-			styled = cursorText(styled, column, p)
-		}
-
 		horizontal := 0
 		if i == row && column >= width {
 			horizontal = column - width + 1
 		}
-		out = append(out, fit(ansi.Cut(styled, horizontal, horizontal+width), width))
+		if focused && i == row && b.Mode == "insert" && column == ansi.StringWidth(styled) {
+			styled += " "
+		}
+		styled = ansi.Cut(styled, horizontal, horizontal+width)
+		styled = highlightMatches(styled, b.SearchQuery(), p, searchSource{line, horizontal})
+		if left >= 0 && right > position && left <= position+size {
+			start, end := max(0, left-position), min(size, right-position)
+			if start <= end {
+				from, to := runeDisplayRange(line, start, end)
+				from, to = max(0, from-horizontal), min(width, to-horizontal)
+				if from < to {
+					styled = highlightRange(styled, from, to, p.Second, p)
+				}
+			}
+		}
+
+		if focused && i == row {
+			styled = cursorText(styled, column-horizontal, p)
+		}
+		out = append(out, fit(styled, width))
 	}
 	return out
 }
@@ -188,10 +193,7 @@ func runeDisplayRange(text string, start, end int) (int, int) {
 	clusters := uniseg.NewGraphemes(text)
 	for clusters.Next() {
 		next := position + utf8.RuneCountInString(clusters.Str())
-		width := clusters.Width()
-		if clusters.Str() == "\t" {
-			width = 4 - cells%4
-		}
+		_, width := displayCluster(clusters.Str(), cells)
 		if left < 0 && start < next {
 			left = cells
 		}
@@ -212,19 +214,42 @@ func runeDisplayRange(text string, start, end int) (int, int) {
 	return left, right
 }
 
-// expandTabs uses four-cell stops without changing the canonical editor text.
+// display notation never changes canonical text or emits source terminal controls.
+func displayCluster(text string, column int) (string, int) {
+	if text == "\t" {
+		width := 4 - column%4
+		return strings.Repeat(" ", width), width
+	}
+	unsafe := func(r rune) bool {
+		return unicode.IsControl(r) || r >= 0x202a && r <= 0x202e || r >= 0x2066 && r <= 0x2069
+	}
+	if strings.IndexFunc(text, unsafe) >= 0 {
+		var out strings.Builder
+		for _, r := range text {
+			switch {
+			case r < 32:
+				out.WriteByte('^')
+				out.WriteByte(byte(r) + 64)
+			case r == 127:
+				out.WriteString("^?")
+			case unsafe(r):
+				fmt.Fprintf(&out, "<%04x>", r)
+			default:
+				out.WriteRune(r)
+			}
+		}
+		text = out.String()
+	}
+	return text, uniseg.StringWidth(text)
+}
+
 func expandTabs(text string, column int) string {
 	var out strings.Builder
 	clusters := uniseg.NewGraphemes(text)
 	for clusters.Next() {
-		if clusters.Str() == "\t" {
-			width := 4 - column%4
-			out.WriteString(strings.Repeat(" ", width))
-			column += width
-		} else {
-			out.WriteString(clusters.Str())
-			column += clusters.Width()
-		}
+		text, width := displayCluster(clusters.Str(), column)
+		out.WriteString(text)
+		column += width
 	}
 	return out.String()
 }

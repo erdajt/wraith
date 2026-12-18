@@ -25,10 +25,7 @@ func (a *App) surfaceMouse(place windowPlace, x, y int) {
 	position, cells, last := 0, 0, 0
 	clusters := uniseg.NewGraphemes(buffer.Lines[row])
 	for clusters.Next() {
-		width := clusters.Width()
-		if clusters.Str() == "\t" {
-			width = 4 - cells%4
-		}
+		_, width := displayCluster(clusters.Str(), cells)
 		if cells+width > column {
 			break
 		}

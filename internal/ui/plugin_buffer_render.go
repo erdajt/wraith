@@ -32,11 +32,8 @@ func styledSurfaceLine(line string, row int, spans []plugin.SurfaceSpan, p palet
 			starts[i], ends[i+1] = position, next
 			cells[i] = column
 		}
-		if clusters.Str() == "\t" {
-			column += 4 - column%4
-		} else {
-			column += clusters.Width()
-		}
+		_, width := displayCluster(clusters.Str(), column)
+		column += width
 		position = next
 	}
 	starts[len(runes)], cells[len(runes)] = len(runes), column
