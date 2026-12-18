@@ -113,6 +113,7 @@ func (a *App) keyDefault(k tea.KeyMsg) tea.Cmd {
 
 // promptInput applies native editing and clipboard changes without submitting the draft.
 func (a *App) promptInput(k tea.KeyMsg) tea.Cmd {
+	a.promptScroll = promptScroll{}
 	key := k.String()
 	text := ""
 	if k.Type == tea.KeyRunes || k.Type == tea.KeySpace {
