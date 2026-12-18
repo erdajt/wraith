@@ -150,11 +150,17 @@ func (a *App) windowTranscript(view *conversationView, w int, focused bool) []re
 			meta += " · interrupted"
 		}
 		continued := continues(messages, i)
-		content := display(messages, i)
+		drafts := a.liveDrafts(i)
+		var content string
+		if drafts != nil {
+			content = mentioned(messages, drafts.prose)
+		} else {
+			content = display(messages, i)
+		}
 		if strings.TrimSpace(m.Thinking) == "" {
 			m.Thinking = ""
 		}
-		if continued && content == "" && m.Thinking == "" {
+		if continued && content == "" && m.Thinking == "" && drafts == nil {
 			continue
 		}
 		if before != "" {
@@ -222,7 +228,18 @@ func (a *App) windowTranscript(view *conversationView, w int, focused bool) []re
 				lines, _ = markdown.Render(clean(content), w, p, -1, a.expandStyled)
 			}
 		}
+		nextDraft, draftLine := 0, -1
 		for _, line := range lines {
+			if drafts != nil && !drafts.native {
+				for nextDraft < len(drafts.sources) && drafts.sources[nextDraft].line <= line.Source {
+					s := drafts.sources[nextDraft]
+					out = append(out, a.draftRows(drafts, s, i, w)...)
+					draftLine, nextDraft = s.line, nextDraft+1
+				}
+				if line.Source == draftLine {
+					continue
+				}
+			}
 			section, sourceLine, sourceCell = "body", line.Source, line.Cell
 			if line.Region != "" {
 				section += ":" + line.Region
@@ -234,6 +251,15 @@ func (a *App) windowTranscript(view *conversationView, w int, focused bool) []re
 				out[j].Spans = line.Spans
 				out[j].Part = line.Part
 				out[j].Indent = line.Indent
+			}
+		}
+		if drafts != nil {
+			for _, s := range drafts.sources[nextDraft:] {
+				out = append(out, a.draftRows(drafts, s, i, w)...)
+			}
+			if drafts.omitted > 0 {
+				section, sourceLine, sourceCell = "draft-limit", 0, 0
+				add(ink(p.Muted, fmt.Sprintf("  %d further requests outside the preview limit", drafts.omitted)), i)
 			}
 		}
 		if continued && meta != "" && len(out) > first {

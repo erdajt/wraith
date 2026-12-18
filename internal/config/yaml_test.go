@@ -1,12 +1,39 @@
 package config
 
 import (
+	"fmt"
 	"maps"
 	"os"
 	"path/filepath"
 	"slices"
 	"testing"
 )
+
+func TestPreviewLinesDefaultAndExplicitZero(t *testing.T) {
+	for _, count := range []int{-2, -1, 0, 3, MaxPreviewLines, MaxPreviewLines + 1} {
+		path := File(t.TempDir())
+		source := fmt.Sprintf("appearance:\n  preview_lines: %d\n", count)
+		if count == -2 {
+			source = "appearance:\n  mouse: false\n"
+		}
+		if err := os.WriteFile(path, []byte(source), 0600); err != nil {
+			t.Fatal(err)
+		}
+		got, err := Load(path)
+		if count == -1 || count > MaxPreviewLines {
+			if err == nil {
+				t.Fatal("accepted out-of-range preview")
+			}
+			continue
+		}
+		if count == -2 {
+			count = 3
+		}
+		if err != nil || got.Appearance.PreviewLines != count {
+			t.Fatalf("default or explicit count lost: %d, %v", got.Appearance.PreviewLines, err)
+		}
+	}
+}
 
 func TestYAMLMigrationPreservesLegacyPreferences(t *testing.T) {
 	dir := t.TempDir()

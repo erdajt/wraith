@@ -22,6 +22,7 @@ type draftSource struct {
 	name, arguments, raw     string
 	limited, command, native bool
 	projection               draftProjection
+	tail                     draftTail
 }
 
 type draftProjection struct {

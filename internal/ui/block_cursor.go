@@ -16,6 +16,9 @@ func (a *App) messageAt(index int) string {
 		messages = append(slices.Clip(messages), a.partial)
 	}
 	if index >= 0 && index < len(messages) {
+		if d := a.liveDrafts(index); d != nil {
+			return mentioned(messages, d.prose)
+		}
 		return display(messages, index)
 	}
 	return ""

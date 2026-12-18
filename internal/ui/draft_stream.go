@@ -117,6 +117,19 @@ func (d *draftStream) refresh(content string) {
 			d.sources = append(d.sources, d.project(source, previous))
 		}
 	}
+	for i := range d.sources {
+		s := &d.sources[i]
+		reused := false
+		for _, old := range previous {
+			if old.index == s.index && old.native == s.native && old.projection.body == s.projection.body {
+				s.tail, reused = old.tail, true
+				break
+			}
+		}
+		if !reused {
+			s.tail = previewTail(s.projection.body)
+		}
+	}
 	if omitted != d.omitted || !slices.Equal(previous, d.sources) {
 		d.revision++
 	}

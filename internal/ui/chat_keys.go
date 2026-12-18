@@ -71,8 +71,14 @@ func (a *App) chatKey(k tea.KeyMsg) tea.Cmd {
 	if a.chatMotionPending == "" {
 		switch key {
 		case "enter":
+			if a.chatCursor >= 0 && a.chatCursor < len(a.rows) && a.openDraft(a.rows[a.chatCursor].Draft) {
+				return nil
+			}
 			a.ensureChatCursor()
 			lines := a.transcript(a.chatWidth())
+			if len(lines) > 0 && a.openDraft(lines[a.chatCursor].Draft) {
+				return nil
+			}
 			if len(lines) > 0 && lines[a.chatCursor].Section == "waiting" {
 				held, change := a.held, a.offered()
 				cmd := a.openRow()
@@ -109,6 +115,9 @@ func (a *App) chatKey(k tea.KeyMsg) tea.Cmd {
 // chatInput navigates transcript text without opening editors or running workspace commands.
 func (a *App) chatInput(k tea.KeyMsg) tea.Cmd {
 	key := k.String()
+	if a.visualMode != "" && (key == "y" || key == "Y") {
+		return a.yank()
+	}
 	if a.chatMotionPending != "" {
 		return a.moveChatText(key, 1)
 	}

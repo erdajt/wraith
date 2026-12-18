@@ -38,11 +38,13 @@
 ---@field scope? string
 
 ---@class Wraith.Appearance
+---@field preview_lines integer
 ---@field background string
 ---@field mouse boolean
 ---@field thinking boolean
 
 ---@class Wraith.AppearancePatch
+---@field preview_lines? integer
 ---@field background? string
 ---@field mouse? boolean
 ---@field thinking? boolean

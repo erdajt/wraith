@@ -71,6 +71,14 @@ func (a *App) mouse(m tea.MouseMsg) tea.Cmd {
 			a.toEnd(place.id)
 			break
 		}
+		view := a.windows[place.id]
+		index := view.offset + m.Y - place.y
+		if view.surface == nil && index >= 0 && index < len(view.rows) && view.rows[index].Draft.attempt != nil {
+			ref := view.rows[index].Draft
+			a.focusWindow(place.id)
+			a.openDraft(ref)
+			return nil
+		}
 		a.focusWindow(place.id)
 		if a.windows[place.id].surface != nil {
 			a.surfaceMouse(place, m.X, m.Y)
@@ -78,7 +86,7 @@ func (a *App) mouse(m tea.MouseMsg) tea.Cmd {
 		}
 		lines := a.transcript(a.chatWidth())
 		start := a.viewportStart(place.height)
-		index := start + m.Y - place.y
+		index = start + m.Y - place.y
 		if index < len(lines) {
 			a.chatCursor, a.chatColumn = index, max(0, m.X-place.x-2)
 			a.selected = lines[index].Message

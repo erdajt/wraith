@@ -3,6 +3,7 @@ package ui
 import (
 	"context"
 	"fmt"
+	"maps"
 	"os/exec"
 	"strings"
 	"time"
@@ -26,12 +27,27 @@ func (a *conversationView) selectionBounds() (int, int, int, int) {
 
 // selectedText collects selected text, expanding any touched code block to its full command.
 func (a *App) selectedText() string {
+	before := a.selectedDrafts(a.rows)
 	lines := a.transcript(a.chatWidth())
+	if a.visualMode == "" || !maps.Equal(before, a.selectedDrafts(lines)) {
+		a.visualMode, a.notice = "", "preview changed; select the text again"
+		return ""
+	}
 	first, left, last, right := a.selectionBounds()
 	var out []string
 	seen := map[string]bool{}
+	drafts := map[draftRef]bool{}
 	for row := max(0, first); row <= last && row < len(lines); row++ {
 		entry := lines[row]
+		if entry.Draft.attempt != nil {
+			if !drafts[entry.Draft] {
+				if source := a.liveDrafts(entry.Message).source(entry.Draft); source != nil {
+					out = append(out, source.projection.body)
+				}
+				drafts[entry.Draft] = true
+			}
+			continue
+		}
 		if entry.Block >= 0 {
 			id := fmt.Sprintf("%d:%d", entry.Message, entry.Block)
 			if !seen[id] {
@@ -68,11 +84,30 @@ func (a *App) selectedText() string {
 	return strings.Join(out, "\n")
 }
 
+// selectedDrafts includes clipped segments so a moving suffix cannot reuse old coordinates.
+func (a *conversationView) selectedDrafts(lines []rendered) map[textAnchor]bool {
+	first, _, last, _ := a.selectionBounds()
+	selected := map[textAnchor]bool{}
+	for i := max(0, first); i <= last && i < len(lines); i++ {
+		line := lines[i]
+		if line.Draft.attempt != nil {
+			selected[textAnchor{draft: line.Draft}] = true
+			if line.Part != 0 {
+				selected[textAnchor{draft: line.Draft, source: line.Source, part: line.Part}] = true
+			}
+		}
+	}
+	return selected
+}
+
 // yank copies the visual selection or selected message to the configured registers.
 func (a *App) yank() tea.Cmd {
 	text := ""
 	if a.visualMode != "" {
 		text = a.selectedText()
+		if a.visualMode == "" {
+			return nil
+		}
 	} else if a.selected >= 0 && a.selected < len(a.Session.Messages) {
 		text = a.messageAt(a.selected)
 	}
@@ -141,11 +176,17 @@ func (a *conversationView) selectionLine(text string, row int, p palette, lines 
 
 // visualBlockRow reports whether a row belongs to a code block touched by the selection.
 func visualBlockRow(lines []rendered, row, first, last int) bool {
-	if row < 0 || row >= len(lines) || lines[row].Block < 0 {
+	if row < 0 || row >= len(lines) || lines[row].Block < 0 && lines[row].Draft.attempt == nil {
 		return false
 	}
 	block := lines[row]
 	for i := max(0, first); i <= last && i < len(lines); i++ {
+		if block.Draft.attempt != nil {
+			if lines[i].Draft == block.Draft {
+				return true
+			}
+			continue
+		}
 		if lines[i].Message == block.Message && lines[i].Block == block.Block {
 			return true
 		}

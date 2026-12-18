@@ -93,7 +93,17 @@ func TestDraftStreamRefreshesBeforeNativeCompletion(t *testing.T) {
 					if a.partial.Content != priorProse || a.follow || a.offset != 0 || !a.unseen || !a.windows[2].follow {
 						failure = errors.New("argument-only generation did not preserve focused and following views")
 					}
-					a.inspectDraft(draftRef{attempt: a.drafts.attempt, native: true, index: 0})
+					found := false
+					for row, line := range a.rows {
+						if line.Section == "draft-body" && strings.Contains(line.Text, "printf ready") {
+							a.chatCursor, a.focus, found = row, "chat", true
+							break
+						}
+					}
+					if !found {
+						failure = errors.New("inline received text missing before completion")
+					}
+					a.Update(tea.KeyMsg{Type: tea.KeyEnter})
 					inspected = a.inspection
 					inspectedReader = a.inputReader()
 					if a.inspection == nil {
