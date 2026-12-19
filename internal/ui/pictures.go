@@ -4,6 +4,8 @@ import (
 	"io"
 	"os"
 
+	"github.com/erdajt/wraith/internal/plugin"
+
 	"golang.org/x/sys/unix"
 )
 
@@ -15,24 +17,34 @@ func terminalOutput() io.Writer {
 	return os.Stdout
 }
 
-// sendPictures hands the terminal every picture an extension placed in its text that it does not hold yet. a
-// picture goes out in one write, so it never lands inside a frame being drawn.
-// a reload numbers its pictures anew, so the record of what was sent starts over.
+// a plugin reload can reuse picture ids; the next frame must transmit them again.
 func (a *App) sendPictures() {
-	if a.pictures == nil || a.plugins == nil {
+	if a.pictures == nil {
 		return
 	}
 	if a.picturesOf != a.plugins {
 		a.picturesOf, a.picturesSent = a.plugins, nil
 	}
-	for _, picture := range a.plugins.Surfaces().Images() {
-		if a.picturesSent[picture.ID] {
-			continue
-		}
-		if a.picturesSent == nil {
-			a.picturesSent = map[int]bool{}
-		}
-		a.picturesSent[picture.ID] = true
-		_, _ = io.WriteString(a.pictures, picture.Transmission())
+	if a.shown.busy && plugin.PicturesShown() {
+		a.sendWorkingMark(a.Config.Palette())
 	}
+	if a.plugins != nil {
+		for _, picture := range a.plugins.Surfaces().Images() {
+			a.sendPicture(picture)
+		}
+	}
+}
+
+func (a *App) sendPicture(pic plugin.SurfaceImage) {
+	if a.picturesSent[pic.ID] {
+		return
+	}
+	transmission := pic.Transmission()
+	if n, err := io.WriteString(a.pictures, transmission); err != nil || n != len(transmission) {
+		return
+	}
+	if a.picturesSent == nil {
+		a.picturesSent = make(map[int]bool)
+	}
+	a.picturesSent[pic.ID] = true
 }

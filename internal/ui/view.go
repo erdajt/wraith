@@ -113,8 +113,7 @@ func (a *App) workspaceNotice(p palette) string {
 	}
 
 	if a.shown.busy {
-		frames := []string{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"}
-		status = frames[a.frame%len(frames)] + " " + a.shown.phase + tip(" · ", a.Config.Keys["cancel"]+" cancels", p)
+		status = a.workingMark(p) + " " + a.shown.phase + tip(" · ", a.Config.Keys["cancel"]+" cancels", p)
 		if len(a.shown.queued) > 0 {
 			status += fmt.Sprintf(" · %d queued", len(a.shown.queued))
 		}
