@@ -123,6 +123,13 @@ func interactiveStreamingFilePreview(t *testing.T, decision string) {
 	end,
 })
 `, marker)
+	if decision == "notify" {
+		lua += `
+require("shroud").setup({
+	{ "erdajt/statusline.wraith", opts = { logos = false, latest_prompt = { label = "current: " } } },
+})
+`
+	}
 	if err := os.WriteFile(root+"/config/init.lua", []byte(lua), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -139,11 +146,11 @@ func interactiveStreamingFilePreview(t *testing.T, decision string) {
 			t.Fatal(err)
 		}
 	}
-	wait := func(want string) {
+	waitScreen := func(want string, ready func(string) bool) {
 		t.Helper()
 		deadline := time.NewTimer(15 * time.Second)
 		defer deadline.Stop()
-		for !strings.Contains(visible(), want) {
+		for !ready(visible()) {
 			select {
 			case event, ok := <-p.Events:
 				if !ok || event.Err != nil {
@@ -158,6 +165,10 @@ func interactiveStreamingFilePreview(t *testing.T, decision string) {
 				t.Fatalf("terminal deadline: %v\n%s", ctx.Err(), visible())
 			}
 		}
+	}
+	wait := func(want string) {
+		t.Helper()
+		waitScreen(want, func(screen string) bool { return strings.Contains(screen, want) })
 	}
 	stream := func(chunk string) {
 		t.Helper()
@@ -212,11 +223,33 @@ func interactiveStreamingFilePreview(t *testing.T, decision string) {
 	wait("W R A I T H")
 	if decision == "notify" {
 		send("check command notification\x13")
+		content, _ := json.Marshal(strings.Repeat("reply row\n", 50) + "context-tail")
+		stream(fmt.Sprintf(`{"choices":[{"delta":{"content":%s}}]}`, content))
+		waitScreen("shipped context above an offscreen prompt", func(visible string) bool {
+			rows := strings.Split(visible, "\n")
+			return strings.HasPrefix(rows[1], "current: check command notification") && strings.Contains(visible, "context-tail") && !strings.Contains(strings.Join(rows[2:25], "\n"), "check command notification")
+		})
+		send("unsent context draft")
+		wait("│unsent context draft")
+		send("\x1b[<0;5;2M")
+		stream(`{"choices":[{"delta":{"content":" press-frame"}}]}`)
+		waitScreen("press keeps the tail visible", func(visible string) bool {
+			rows := strings.Split(visible, "\n")
+			return strings.Contains(visible, "context-tail press-frame") && !strings.Contains(strings.Join(rows[2:25], "\n"), "check command notification")
+		})
+		send("\x1b[<0;5;2m")
+		waitScreen("release reaches exact prompt and retains draft", func(visible string) bool {
+			rows := strings.Split(visible, "\n")
+			return strings.Contains(rows[2], "◆ YOU  01") && strings.Contains(rows[3], "check command notification") && strings.HasPrefix(rows[26], "┌") && strings.HasPrefix(rows[27], "│unsent context draft") && strings.Contains(rows[29], "NORMAL")
+		})
+		send("G")
 		args, _ := json.Marshal(`{"command":"printf completed > invoked","reason":"local check","notify":true}`)
 		stream(fmt.Sprintf(`{"choices":[{"delta":{"tool_calls":[{"index":0,"id":"command-one","type":"function","function":{"name":"request_command","arguments":%s}}]}}]}`, args))
 		stream(`{"choices":[{"delta":{},"finish_reason":"tool_calls"}]}`)
 		stream("[DONE]")
-		wait("notifies when finished")
+		waitScreen("approval hides context", func(visible string) bool {
+			return strings.Contains(visible, "notifies when finished") && !strings.HasPrefix(strings.Split(visible, "\n")[1], "current:")
+		})
 		absent(marker)
 		for y, row := range screen.Lines(false, "", "") {
 			if strings.Contains(ansi.Strip(row), "notifies when finished") {
@@ -227,7 +260,9 @@ func interactiveStreamingFilePreview(t *testing.T, decision string) {
 		wait("notify on completion")
 		absent(marker)
 		send("\x1b")
-		wait("command declined")
+		waitScreen("rejection keeps context hidden", func(visible string) bool {
+			return strings.Contains(visible, "command declined") && !strings.HasPrefix(strings.Split(visible, "\n")[1], "current:")
+		})
 		quit()
 		absent(marker)
 		if requests.Load() != 1 {

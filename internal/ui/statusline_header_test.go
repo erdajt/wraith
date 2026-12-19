@@ -6,6 +6,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/charmbracelet/x/ansi"
+	"github.com/erdajt/wraith/internal/session"
 	"github.com/erdajt/wraith/internal/terminal"
 )
 
@@ -22,7 +23,19 @@ end)`)
 	if _, ok := a.surfaceRegion("header"); !ok {
 		t.Fatal("statusline did not claim the full header")
 	}
+	a.busy, a.agentStopped = true, false
+	a.Session.Messages = []session.Message{{Role: "user", Content: "keep working"}}
+	told(t, a)
+	if region, native := a.contextRegion(); native || len(region.Links) != 1 {
+		t.Fatal("working plugin did not own context before unload")
+	}
 	applyPluginEvents(t, a, a.runCommand("unload-line"))
+	if _, owned := a.surfaceRegion("context"); owned {
+		t.Fatal("unload retained plugin context ownership")
+	}
+	if region, native := a.contextRegion(); !native || region.Lines[0] != " › keep working" || region.Links[0].Argument != workspaceMessageID(a.Session, 0) {
+		t.Fatal("unload did not restore current native source")
+	}
 	a.Prompt.Mode = "normal"
 	told(t, a)
 	if row = strings.Split(ansi.Strip(a.View()), "\n")[0]; !strings.Contains(row, "distinct-model") || a.geometry().footerRow != -1 {
