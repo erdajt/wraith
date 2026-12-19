@@ -298,11 +298,19 @@ func (a *App) statusSnapshot() map[string]any {
 		on = a.named(a.shown)
 	}
 	running, waited := 0, 0
+	shownWaited := false
 	if a.jobs != nil {
 		for _, job := range a.jobs.Snapshot() {
-			if job.Record.Finished.IsZero() && toolName(job.Record) == "" {
+			if !job.Record.Finished.IsZero() {
+				continue
+			}
+			waiting := a.waitsOn(job.Record.ID)
+			if waiting && job.Record.Session == a.shown.Session.ID && job.Record.Generation == a.shown.generation {
+				shownWaited = true
+			}
+			if toolName(job.Record) == "" {
 				running++
-				if a.waitsOn(job.Record.ID) {
+				if waiting {
 					waited++
 				}
 			}
@@ -316,6 +324,8 @@ func (a *App) statusSnapshot() map[string]any {
 	return map[string]any{
 		"palette":          map[string]any{"bg": p.Ink, "fg": p.FG, "muted": p.Muted, "accent": p.Accent, "second": p.Second, "border": p.Border, "warn": p.Warn, "variable": p.Variable},
 		"background":       background,
+		"working":          a.shown.workingStatus(shownWaited),
+		"latest_user":      a.latestUserStatus(),
 		"commands_running": running, "commands_waited": waited,
 		"mode": mode, "focus": a.focus, "provider": a.Config.Provider, "model": a.Session.Model,
 		"thinking": a.Config.Thinking, "execution_mode": execution, "connected": a.connected,

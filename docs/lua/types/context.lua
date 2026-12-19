@@ -75,6 +75,11 @@
 ---@field busy? boolean
 ---@field messages? integer
 
+---@class Wraith.LatestUser
+---@field id string content address accepted by message.jump
+---@field text string at most 1024 UTF-8 bytes, without private variable expansion
+---@field truncated boolean
+
 ---@class Wraith.Status
 ---@field mode string the editing mode as the top row names it, such as NORMAL, INSERT or TERMINAL
 ---@field focus string
@@ -87,6 +92,8 @@
 ---@field tokens integer what the conversation on screen takes of its context, estimated
 ---@field context integer the context limit
 ---@field busy boolean
+---@field working boolean shown assistant has active work, excluding permission waits and detached jobs alone
+---@field latest_user? Wraith.LatestUser latest actual sent user message in shown history
 ---@field phase string
 ---@field queued integer
 ---@field title string

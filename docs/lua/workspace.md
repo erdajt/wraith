@@ -158,6 +158,8 @@ behind `wraith.capabilities.status`, every callback gets `ctx.status`: what a st
 | `provider`, `provider_kind`, `model`, `thinking` | the profile's name, its kind (`ollama`, `openai`, `anthropic`, `codex-cli`, `claude-cli`, `plugin`), the model and the thinking level |
 | `execution_mode` | `manual`, `blocks`, `auto` or `dangerous` |
 | `connected`, `busy`, `phase`, `queued` | whether the provider answered, whether a reply is being written, what it is doing, and how many prompts wait |
+| `working` | behind `latest_user`, the shown assistant has active model, compaction, policy, tool or waited-command work; false at rest, after stop and during permission or compaction decisions. detached jobs alone do not count |
+| `latest_user` | behind `latest_user`, the latest actual sent user message in shown history, or nil: `{ id, text, truncated }`. `id` is the content address accepted by `message.jump`; `text` is at most 1024 UTF-8 bytes with no private variable expansion. notices and queued drafts do not count; archived messages are not guessed |
 | `tokens`, `context` | what the conversation on screen takes of its context, estimated, and the limit |
 | `agents` | the agents of your conversation, at most the 64 started last: `id`, `name`, `state` (`working`, `asks you`, `at rest`), `on_screen`, and for one that works `job`, `phase`, `busy`, `messages` |
 | `agents_working`, `agents_asking` | counts of the two |

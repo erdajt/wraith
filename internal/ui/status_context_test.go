@@ -1,0 +1,181 @@
+package ui
+
+import (
+	"context"
+	"reflect"
+	"strings"
+	"testing"
+	"unicode/utf8"
+
+	tea "github.com/charmbracelet/bubbletea"
+	"github.com/erdajt/wraith/internal/contextual"
+	"github.com/erdajt/wraith/internal/session"
+)
+
+func TestLatestUserStatusTracksExactSourceThroughLua(t *testing.T) {
+	a := pluginFixture(t, `wraith.events.on("status_changed", function(ctx)
+	assert(wraith.capabilities.latest_user)
+	local latest = ctx.status.latest_user
+	wraith.notify((ctx.status.working and "working:" or "") .. (latest and latest.id or "none"))
+	if latest then
+		latest.id, latest.text = "changed", "changed"
+	end
+end)`)
+	told(t, a)
+	if a.notice != "none" {
+		t.Fatal("missing user message was not nil in Lua")
+	}
+	a.Session.Messages = []session.Message{
+		{Role: "user", Content: strings.Repeat("界", 400) + "a"},
+		{Role: "assistant", Content: "response"},
+		{Role: "user", Content: "legacy receipt", Evidence: &session.Evidence{Kind: "result"}},
+		{Role: "notice", Content: "new receipt"},
+	}
+	a.queued = []string{"unsent next prompt"}
+	told(t, a)
+	before := a.latestUserStatus()
+	text := before["text"].(string)
+	if a.notice != workspaceMessageID(a.Session, 0) || before["id"] != a.notice || len(text) > 1024 || !utf8.ValidString(text) || before["truncated"] != true {
+		t.Fatalf("wrong source, bounds or mutable Lua snapshot: %+v", before)
+	}
+
+	a.Session.Messages[0].Content = strings.Repeat("界", 400) + "b"
+	a.notice = ""
+	told(t, a)
+	after := a.latestUserStatus()
+	if after["text"] != text || after["id"] == before["id"] || a.notice != after["id"] {
+		t.Fatal("suffix edit did not announce a new exact identity with the same preview")
+	}
+	navigation, focus, window := *a.conversationView, a.focus, a.windowID
+	a.jumpMessage(before["id"].(string))
+	if !strings.Contains(a.notice, "no longer available") || !reflect.DeepEqual(navigation, *a.conversationView) || a.focus != focus || a.windowID != window {
+		t.Fatal("old preview address jumped to edited source")
+	}
+
+	a.Session.Messages[0].Content = strings.Repeat("\xffx", 512)
+	malformed := a.latestUserStatus()
+	if value := malformed["text"].(string); len(value) > 1024 || !utf8.ValidString(value) || malformed["truncated"] != true {
+		t.Fatal("UTF-8 replacement exceeded the published byte bound")
+	}
+	a.Session.Messages[0].Content = ""
+	if latest := a.latestUserStatus(); latest == nil || latest["text"] != "" || latest["truncated"] != false {
+		t.Fatal("empty sent prompt was lost")
+	}
+	a.Session.Messages = nil
+	told(t, a)
+	if a.notice != "none" || a.latestUser.content != "" {
+		t.Fatal("removed history retained a latest message")
+	}
+}
+
+func TestWorkingStatusAloneAnnouncesLuaTransitions(t *testing.T) {
+	a := pluginFixture(t, inlineTools+`wraith.events.on("status_changed", function(ctx)
+	wraith.notify(tostring(ctx.status.working))
+end)`)
+	a.visualMode = "visual"
+	a.generation, a.agentStopped = session.ID(), false
+	told(t, a)
+	if a.notice != "false" {
+		t.Fatal("idle working status missing")
+	}
+	a.pendingTool = &contextual.ToolRequest{Tool: "extension", Name: "lookup", Arguments: []byte(`{"key":"alpha"}`)}
+	first := a.runPendingTool()
+	told(t, a)
+	if a.notice != "true" {
+		t.Fatalf("Lua did not receive active inline working status: notice=%q call=%+v stopped=%t", a.notice, a.call, a.agentStopped)
+	}
+	runWorkspace(t, a, first, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+		return settled(ctx, loop, func() bool { return a.call != nil && a.call.result != nil && a.notice == "false" })
+	})
+	if a.notice != "false" || a.busy || a.phase != "" || len(a.Session.Messages) != 0 {
+		t.Fatal("working-only completion did not reach Lua without changing the existing status")
+	}
+}
+
+func TestWorkingStatusDistinguishesExecutionAndDecisions(t *testing.T) {
+	for _, tt := range []struct {
+		name   string
+		state  conversation
+		waited bool
+		want   bool
+	}{
+		{"idle", conversation{}, false, false},
+		{"judge with proposal", conversation{busy: true, proposal: &proposal{}}, false, true},
+		{"direct command output", conversation{busy: true, executing: true, popup: &menu{Kind: "run-output"}}, false, true},
+		{"stream inspected", conversation{busy: true, inspection: &menu{}}, false, true},
+		{"policy worker", conversation{policyCancel: func() {}, proposal: &proposal{}, popup: &menu{Kind: "command-policy"}}, false, true},
+		{"stopped before final", conversation{busy: true, agentStopped: true}, true, false},
+		{"held approval", conversation{held: &question{}}, true, false},
+		{"open approval", conversation{proposal: &proposal{}}, true, false},
+		{"compaction decision", conversation{popup: &menu{Kind: "overflow"}}, true, false},
+		{"compaction notes", conversation{popup: &menu{Kind: "compact-notes"}}, true, false},
+		{"compacting", conversation{busy: true, compacting: true}, false, true},
+		{"inline executing", conversation{call: &toolCall{}}, false, true},
+		{"completed inline held by selection", conversation{call: &toolCall{result: &toolReplyMsg{}}}, false, false},
+		{"read decision", conversation{call: &toolCall{result: &toolReplyMsg{read: &fileRead{}}}}, true, false},
+		{"change decision", conversation{call: &toolCall{result: &toolReplyMsg{change: &fileChange{}}}}, true, false},
+		{"pending intent", conversation{pendingAgent: true, modelWait: "pending"}, false, false},
+		{"ending", conversation{busy: true, ending: "stop"}, true, false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := tt.state.workingStatus(tt.waited); got != tt.want {
+				t.Fatalf("working=%t, want %t", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestWorkingStatusFollowsWaitedCommandOwnership(t *testing.T) {
+	a := fixture(t)
+	requests(a)
+	a.Session.Messages = []session.Message{{Role: "user", Content: "run command"}}
+	a.approve(proposal{Command: "sleep 30", Continue: true})
+	a.runApproved()
+	if a.statusSnapshot()["working"] != true {
+		t.Fatal("running waited command was not work")
+	}
+	a.popup = &menu{Kind: "overflow"}
+	if a.statusSnapshot()["working"] != false {
+		t.Fatal("compaction decision counted its outstanding command as active assistant work")
+	}
+	a.popup = nil
+
+	owner := a.shown
+	other := &conversation{Session: session.New("other"), Client: a.Client}
+	a.shown = other
+	if a.statusSnapshot()["working"] != false || a.latestUserStatus() != nil {
+		t.Fatal("another conversation inherited a running command or prompt")
+	}
+	a.shown = owner
+	a.within(other, func() tea.Cmd {
+		if a.statusSnapshot()["working"] != true || a.latestUserStatus()["text"] != "run command" {
+			t.Fatal("background callback replaced shown status")
+		}
+		return nil
+	})
+	a.backgroundWaited()
+	drain(t, a)
+	if status := a.statusSnapshot(); status["working"] != false || status["commands_running"].(int) != 1 {
+		t.Fatal("detached command was still counted as active assistant work")
+	}
+}
+
+func TestLatestUserStatusSwitchesWithActualAgent(t *testing.T) {
+	a := fixture(t)
+	replies(a, func(string) string { return "finished" })
+	a.Session.Messages = []session.Message{{Role: "user", Content: "root request"}}
+	root := a.shown
+	child := begin(t, a, conversationSpec{Prompt: "child task", Label: "scout"})
+	a.watch(child.Session.ID)
+	if latest := a.latestUserStatus(); latest["text"] != "child task" || !strings.HasPrefix(latest["id"].(string), child.Session.ID+":") || a.statusSnapshot()["working"] != true {
+		t.Fatal("watched agent did not expose its own task and work")
+	}
+	ended(t, a, child)
+	if a.statusSnapshot()["working"] != false {
+		t.Fatal("finished child still working")
+	}
+	a.watch(root.Session.ID)
+	if a.latestUserStatus()["text"] != "root request" || a.statusSnapshot()["working"] != false {
+		t.Fatal("returning to root retained child state")
+	}
+}

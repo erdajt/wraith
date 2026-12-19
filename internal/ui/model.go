@@ -143,6 +143,7 @@ type App struct {
 	*conversation
 	shown                  *conversation
 	statusSeen             string
+	latestUser             latestUserCache
 	branch                 string
 	branchRead             time.Time
 	pictures               io.Writer
