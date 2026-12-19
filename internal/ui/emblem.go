@@ -55,7 +55,7 @@ func hoodColumns(width, height int) int {
 func hoodLines(sequence, frame, columns int, p palette) []string {
 	rows := columns * hoodHeight / hoodWidth / 2
 	lines := make([]string, rows)
-	var foreground, background [46]string
+	var foreground [46]string
 
 	back, _ := strconv.ParseUint(strings.TrimPrefix(p.Ink, "#"), 16, 24)
 	for i, hex := range [...]string{p.FG, p.Muted, p.Accent} {
@@ -70,7 +70,7 @@ func hoodLines(sequence, frame, columns int, p palette) []string {
 				rgb[j] = ((full>>shift&255)*uint64(level) + (back>>shift&255)*uint64(15-level) + 7) / 15
 			}
 			code := fmt.Sprintf(";2;%d;%d;%d", rgb[0], rgb[1], rgb[2])
-			foreground[15*i+level], background[15*i+level] = "38"+code, "48"+code
+			foreground[15*i+level] = "38" + code
 		}
 	}
 
@@ -98,7 +98,10 @@ func hoodLines(sequence, frame, columns int, p palette) []string {
 			case bottom == 0:
 				glyph, style = "▀", foreground[top]
 			default:
-				glyph, style = "▀", foreground[top]+";"+background[bottom]
+				glyph, style = "█", foreground[top]
+				if bottom > 30 {
+					style = foreground[bottom]
+				}
 			}
 			if style != "" {
 				line.WriteString("\x1b[" + style + "m")
