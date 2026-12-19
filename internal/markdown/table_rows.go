@@ -11,7 +11,9 @@ func wrapTableRow(row Row, width int) []Row {
 	plain := ansi.Strip(row.Text)
 	used := 0
 	var rows []Row
-	for _, part := range strings.Split(ansi.Wrap(row.Text, width, ""), "\n") {
+	parts, _, frames := positionLines(row.Text, ansi.Wrap(row.Text, width, ""), false, true)
+	copies := RemapCopy(row.Copy, frames)
+	for n, part := range parts {
 		text := ansi.Strip(part)
 		if at := strings.Index(plain[used:], text); at >= 0 {
 			used += at
@@ -25,6 +27,7 @@ func wrapTableRow(row Row, width int) []Row {
 				entry.Spans = append(entry.Spans, Span{Column: left - start, Width: right - left, Field: span.Field, Cell: span.Cell + left - span.Column})
 			}
 		}
+		entry.Copy = copies[n]
 		rows = append(rows, entry)
 		used += len(text)
 	}

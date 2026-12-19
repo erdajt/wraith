@@ -25,6 +25,7 @@ type Row struct {
 	Part         int
 	Region       string
 	Spans        []Span
+	Copy         []CopySpan
 	Text         string
 	Block        int
 	Source, Cell int
@@ -45,25 +46,31 @@ func Render(source string, width int, p config.Palette, block int, transforms ..
 		return text
 	}
 	sourceLine := 0
-	add := func(s string) {
-		s = transform(s)
-		rows, cells := Lines(s, width)
-		for i, line := range rows {
-			out = append(out, Row{Text: line, Block: active, Source: sourceLine, Cell: cells[i]})
+	add := func(s string, content bool) {
+		for _, row := range TextRows(transform(s), width, 0, 0) {
+			row.Block, row.Source = active, sourceLine
+			if !content {
+				row.Copy = nil
+			}
+			out = append(out, row)
 		}
 	}
 	code := func(s string) {
 		s = transform(s)
-		cell := 0
-		for _, line := range strings.Split(ansi.Hardwrap(s, width, true), "\n") {
-			out = append(out, Row{Text: line, Block: active, Source: sourceLine, Cell: cell})
-			cell += ansi.StringWidth(line)
+		rows, cells, copies := textLines(s, width, true, true)
+		for _, row := range sourceRows(s, rows, cells, copies, 2) {
+			row.Block, row.Source = active, sourceLine
+			out = append(out, row)
 		}
 	}
 	quote := func(bar, s string) {
-		rows, cells := Lines(transform(s), max(1, width-2))
-		for i, line := range rows {
-			out = append(out, Row{Text: bar + line, Block: active, Source: sourceLine, Cell: cells[i]})
+		for _, row := range TextRows(transform(s), max(1, width-2), 0, 0) {
+			row.Text, row.Block, row.Source = bar+row.Text, active, sourceLine
+			for i := range row.Copy {
+				row.Copy[i].Column += 2
+				row.Copy[i].Offset += len(ansi.Strip(bar))
+			}
+			out = append(out, row)
 		}
 	}
 	lines := strings.Split(source, "\n")
@@ -78,7 +85,7 @@ func Render(source string, width int, p config.Palette, block int, transforms ..
 
 		if fence != "" {
 			if indent <= 3 && strings.HasPrefix(trim, fence) && strings.Trim(trim, string(fence[0])+" \t") == "" {
-				add(paint(p.Border, "╰"+strings.Repeat("─", min(width-1, 40))))
+				add(paint(p.Border, "╰"+strings.Repeat("─", min(width-1, 40))), false)
 				fence = ""
 				active = -1
 			} else {
@@ -103,9 +110,9 @@ func Render(source string, width int, p config.Palette, block int, transforms ..
 				if p.Tips {
 					tip = paint(p.Muted, " · /blocks")
 				}
-				add(paint(p.Border, "╭─ ") + paint(p.Second, fmt.Sprintf("%s · block %d", language, block)) + tip)
+				add(paint(p.Border, "╭─ ")+paint(p.Second, fmt.Sprintf("%s · block %d", language, block))+tip, false)
 			} else {
-				add(paint(p.Border, "╭─ ") + paint(p.Second, language))
+				add(paint(p.Border, "╭─ ")+paint(p.Second, language), false)
 			}
 			continue
 		}
@@ -127,12 +134,12 @@ func Render(source string, width int, p config.Palette, block int, transforms ..
 			if len(m[1]) <= 2 {
 				titled.FG = p.Accent
 			}
-			add(inline(m[2], titled, ";1", 0))
+			add(inline(m[2], titled, ";1", 0), true)
 			continue
 		}
 
 		if rule.MatchString(line) {
-			add(paint(p.Border, strings.Repeat("─", min(width, 40))))
+			add(paint(p.Border, strings.Repeat("─", min(width, 40))), false)
 			continue
 		}
 
@@ -179,14 +186,15 @@ func Render(source string, width int, p config.Palette, block int, transforms ..
 				text = text[4:]
 			}
 			hang := ansi.StringWidth(m[1] + marker)
-			rows, cells := Hung(transform(m[1]+paint(p.Second, marker)+inline(text, p, "", 0)), width, hang)
-			for i, line := range rows {
-				out = append(out, Row{Text: line, Block: active, Source: sourceLine, Cell: cells[i], Indent: min(i, 1) * hang})
+			rows := TextRows(transform(m[1]+paint(p.Second, marker)+inline(text, p, "", 0)), width, hang, hang)
+			for i, row := range rows {
+				row.Block, row.Source, row.Indent = active, sourceLine, min(i, 1)*hang
+				out = append(out, row)
 			}
 			continue
 		}
 
-		add(inline(line, p, "", 0))
+		add(inline(line, p, "", 0), true)
 	}
 
 	return out, block
@@ -196,34 +204,13 @@ func Render(source string, width int, p config.Palette, block int, transforms ..
 // at which each row starts in the unwrapped text. the spaces a break swallows stay in that count, so a column
 // on screen still finds its character in the source.
 func Lines(text string, width int) (rows []string, cells []int) {
-	plain := ansi.Strip(text)
-	at, worn := 0, ""
-	for _, row := range strings.Split(ansi.Wrap(text, max(1, width), ""), "\n") {
-		shown := ansi.Strip(row)
-		row, worn = carried(row, worn)
-		if skip := strings.Index(plain[min(at, len(plain)):], shown); skip > 0 && strings.TrimSpace(plain[at:at+skip]) == "" {
-			at += skip
-		}
-		at = min(at, len(plain))
-		rows, cells = append(rows, row), append(cells, ansi.StringWidth(plain[:at]))
-		at += len(shown)
-	}
+	rows, cells, _ = textLines(text, width, false, false)
 	return rows, cells
 }
 
-// Hung wraps like Lines and hangs every row after the first under the text that follows the first hang cells: a
-// list item under its words, not its marker. the rows after the first start with that many spaces, and their cells
-// count from the text behind them. a row too narrow to give the indent away is wrapped as Lines wraps it.
+// Hung wraps like Lines and hangs continuation rows under the first hang cells.
 func Hung(text string, width, hang int) (rows []string, cells []int) {
-	if hang <= 0 || hang*3 > width || ansi.StringWidth(text) <= width {
-		return Lines(text, width)
-	}
-	rows, cells = Lines(ansi.TruncateLeft(text, hang, ""), width-hang)
-	head, pad := ansi.Cut(text, 0, hang), strings.Repeat(" ", hang)
-	for i := range rows {
-		rows[i], cells[i] = pad+rows[i], cells[i]+hang
-	}
-	rows[0], cells[0] = head+strings.TrimPrefix(rows[0], pad), 0
+	rows, cells, _ = hungLines(text, width, hang, false)
 	return rows, cells
 }
 

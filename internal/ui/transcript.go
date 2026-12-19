@@ -14,6 +14,7 @@ type rendered struct {
 	Draft        draftRef
 	Part         int
 	Spans        []markdown.Span
+	Copy         []markdown.CopySpan
 	Block        int
 	Thinking     bool
 	Text         string
@@ -46,17 +47,25 @@ func (a *App) windowTranscript(view *conversationView, w int, focused bool) []re
 	}
 	var out []rendered
 	section, sourceLine, sourceCell, hang := "summary-header", 0, 0, 0
+	queuedContent := false
 	add := func(text string, index int) {
-		rows, cells := markdown.Hung(text, w, hang)
-		for n, line := range rows {
+		prefix := 0
+		if section == "activity-detail" {
+			prefix = 4
+		}
+		for n, row := range markdown.TextRows(text, w, hang, prefix) {
+			line := row.Text
 			if section == "thinking" {
 				line = ink(p.Muted, line)
 			}
 			indent := 0
-			if n > 0 && cells[n] >= hang && strings.HasPrefix(line, strings.Repeat(" ", hang)) {
+			if n > 0 && row.Cell >= hang && strings.HasPrefix(line, strings.Repeat(" ", hang)) {
 				indent = hang
 			}
-			out = append(out, rendered{Text: line, Message: index, Block: -1, Section: section, Source: sourceLine, Cell: sourceCell + cells[n], Indent: indent})
+			if section != "summary" && section != "thinking" && section != "activity-detail" && !strings.HasPrefix(section, "body") && !queuedContent {
+				row.Copy = nil
+			}
+			out = append(out, rendered{Text: line, Message: index, Block: -1, Section: section, Source: sourceLine, Cell: sourceCell + row.Cell, Indent: indent, Copy: row.Copy})
 		}
 	}
 
@@ -244,9 +253,15 @@ func (a *App) windowTranscript(view *conversationView, w int, focused bool) []re
 			}
 			start := len(out)
 			add(line.Text, i)
+			frames := make([]markdown.CopySpan, len(out)-start)
+			for j := range frames {
+				frames[j] = out[start+j].Copy[0]
+			}
+			copies := markdown.RemapCopy(line.Copy, frames)
 			for j := start; j < len(out); j++ {
 				out[j].Block = line.Block
 				out[j].Spans = line.Spans
+				out[j].Copy = copies[j-start]
 				out[j].Part = line.Part
 				out[j].Indent = line.Indent
 			}
@@ -272,10 +287,12 @@ func (a *App) windowTranscript(view *conversationView, w int, focused bool) []re
 	for _, text := range a.queued {
 		add(ink(p.Muted, "◇ YOU  queued · sent with the next model call"), -1)
 		sourceLine++
+		queuedContent = true
 		for _, line := range strings.Split(clean(text), "\n") {
 			add(ink(p.Muted, line), -1)
 			sourceLine++
 		}
+		queuedContent = false
 		add("", -1)
 		sourceLine++
 	}

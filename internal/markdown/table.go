@@ -56,7 +56,8 @@ func renderTable(lines []string, width int, p config.Palette, transform func(str
 				label := transform(inline(rows[0][i], p, ";1", 0) + paint(p.Border, ": "))
 				value := transform(inline(cell, p, "", 0))
 				entry := Row{Text: label + value, Source: n + 2, Region: "table", Part: i + 1,
-					Spans: []Span{{Column: ansi.StringWidth(label), Width: ansi.StringWidth(value), Field: i}}}
+					Spans: []Span{{Column: ansi.StringWidth(label), Width: ansi.StringWidth(value), Field: i}},
+					Copy:  []CopySpan{{Text: ansi.Strip(value), Offset: len(ansi.Strip(label)), Column: ansi.StringWidth(label), Width: ansi.StringWidth(value), Field: i}}}
 				out = append(out, wrapTableRow(entry, width)...)
 
 			}
@@ -71,6 +72,7 @@ func renderTable(lines []string, width int, p config.Palette, transform func(str
 				}
 				value := transform(inline(cell, p, ";1", 0))
 				entry.Spans = append(entry.Spans, Span{Column: ansi.StringWidth(entry.Text), Width: ansi.StringWidth(value), Field: i})
+				entry.Copy = append(entry.Copy, CopySpan{Text: ansi.Strip(value), Offset: len(ansi.Strip(entry.Text)), Column: ansi.StringWidth(entry.Text), Width: ansi.StringWidth(value), Field: i})
 				entry.Text += value
 			}
 			out = append(out, wrapTableRow(entry, width)...)
@@ -90,7 +92,8 @@ func renderTable(lines []string, width int, p config.Palette, transform func(str
 	for n, row := range rows {
 		var line strings.Builder
 		var spans []Span
-		column := 2
+		var copies []CopySpan
+		column, offset := 2, len("│ ")
 		line.WriteString(paint(p.Border, "│"))
 		for i, cell := range row {
 			flag := ""
@@ -112,7 +115,9 @@ func renderTable(lines []string, width int, p config.Palette, transform func(str
 				before = room / 2
 			}
 			spans = append(spans, Span{Column: column + before, Width: ansi.StringWidth(rendered), Field: i})
+			copies = append(copies, CopySpan{Text: ansi.Strip(rendered), Offset: offset + before, Column: column + before, Width: ansi.StringWidth(rendered), Field: i})
 			column += widths[i] + 3
+			offset += len(ansi.Strip(rendered)) + room + len(" │ ")
 			line.WriteString(" " + strings.Repeat(" ", before) + rendered + strings.Repeat(" ", room-before+1) + paint(p.Border, "│"))
 		}
 
@@ -126,7 +131,7 @@ func renderTable(lines []string, width int, p config.Palette, transform func(str
 			}
 			out = append(out, wrapped(row, n, sourceLine, widths, sides, p, transform)...)
 		} else {
-			out = append(out, Row{Text: line.String(), Source: sourceLine, Region: "table", Spans: spans})
+			out = append(out, Row{Text: line.String(), Source: sourceLine, Region: "table", Spans: spans, Copy: copies})
 		}
 		if n == 0 {
 			out = append(out, Row{Text: border("├", "┼", "┤"), Source: 1, Region: "table-separator"})
@@ -239,16 +244,15 @@ func lowest(rows [][]string, widths []int, p config.Palette, transform func(stri
 // wrapped draws one table row whose cells wrap inside their columns, as the lines it takes.
 func wrapped(row []string, n, source int, widths []int, sides []string, p config.Palette, transform func(string) string) []Row {
 	type cell struct {
-		lines []string
-		cells []int
+		rows  []Row
 		style string
 	}
 	parts := make([]cell, len(row))
 	height := 1
 	for i, text := range row {
 		rendered, style := styled(text, n, p, transform)
-		lines, cells := Lines(rendered, widths[i])
-		parts[i] = cell{lines, cells, style}
+		lines := TextRows(rendered, widths[i], 0, 0)
+		parts[i] = cell{lines, style}
 		height = max(height, len(lines))
 	}
 
@@ -256,12 +260,13 @@ func wrapped(row []string, n, source int, widths []int, sides []string, p config
 	for k := 0; k < height; k++ {
 		var line strings.Builder
 		var spans []Span
-		column := 2
+		var copies []CopySpan
+		column, offset := 2, len("│ ")
 		line.WriteString(paint(p.Border, "│"))
 		for i, part := range parts {
 			text, at := "", 0
-			if k < len(part.lines) {
-				text, at = part.style+part.lines[k]+reset, part.cells[k]
+			if k < len(part.rows) {
+				text, at = part.style+part.rows[k].Text+reset, part.rows[k].Cell
 			}
 			room, before := max(0, widths[i]-ansi.StringWidth(text)), 0
 			switch {
@@ -270,13 +275,19 @@ func wrapped(row []string, n, source int, widths []int, sides []string, p config
 			case i < len(sides) && sides[i] == "center":
 				before = room / 2
 			}
-			if k < len(part.lines) {
+			if k < len(part.rows) {
 				spans = append(spans, Span{Column: column + before, Width: ansi.StringWidth(text), Field: i, Cell: at})
+				for _, span := range part.rows[k].Copy {
+					span.Column, span.Field = column+before+span.Column, i
+					span.Offset += offset + before
+					copies = append(copies, span)
+				}
 			}
 			column += widths[i] + 3
+			offset += len(ansi.Strip(text)) + room + len(" │ ")
 			line.WriteString(" " + strings.Repeat(" ", before) + text + strings.Repeat(" ", room-before+1) + paint(p.Border, "│"))
 		}
-		out = append(out, Row{Text: line.String(), Source: source, Region: "table", Part: k, Spans: spans})
+		out = append(out, Row{Text: line.String(), Source: source, Region: "table", Part: k, Spans: spans, Copy: copies})
 	}
 	return out
 }

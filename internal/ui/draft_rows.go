@@ -7,6 +7,8 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 	"github.com/erdajt/wraith/internal/config"
+	"github.com/erdajt/wraith/internal/markdown"
+	"github.com/rivo/uniseg"
 )
 
 const draftPreviewBytes = 4096
@@ -97,7 +99,27 @@ func (a *App) draftRows(d *draftStream, s draftSource, index, width int) []rende
 		}
 		gutter := fmt.Sprintf("    %d │ ", s.tail.line+n+1)
 		text := gutter + expandTabs(lines[n], 0)
-		rows = append(rows, rendered{Draft: ref, Block: -1, Message: index, Section: "draft-body", Source: s.tail.line + n, Part: part, Text: ink(p.Muted, ansi.Truncate(text, width, "…"))})
+		column, limit := ansi.StringWidth(gutter), width
+		if ansi.StringWidth(text) > width {
+			limit--
+		}
+
+		end, cells := 0, 0
+		clusters := uniseg.NewGraphemes(lines[n])
+		for clusters.Next() {
+			_, size := displayCluster(clusters.Str(), cells)
+			if column+cells+size > limit {
+				break
+			}
+			_, end = clusters.Positions()
+			cells += size
+		}
+
+		var copies []markdown.CopySpan
+		if end > 0 || lines[n] == "" && column <= limit {
+			copies = []markdown.CopySpan{{Text: lines[n][:end], Offset: len(gutter), Column: column, Width: cells}}
+		}
+		rows = append(rows, rendered{Copy: copies, Draft: ref, Block: -1, Message: index, Section: "draft-body", Source: s.tail.line + n, Part: part, Text: ink(p.Muted, ansi.Truncate(text, width, "…"))})
 	}
 	return rows
 }
