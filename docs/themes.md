@@ -37,7 +37,7 @@ upstream palette references: [rose pine](https://rosepinetheme.com/palette/), [d
 
 slipstream opens on an empty conversation, then the hem ripples while the prompt is idle. the hood uses `fg` and `muted`, with a cursor in `accent`. smaller panes use a compact drawing. a plugin that owns the welcome region supplies its own content.
 
-on the first accepted prompt, the cloth fades around the eye. the eye moves through free transcript space to the activity line, where watch glances and blinks beside the current phase. a reply or cancellation interrupts the handoff. later turns use the eye directly. kitty and ghostty use a three-cell image. other terminals use a three-cell text mark; `WRAITH_IMAGES=0` selects text explicitly.
+on the first accepted prompt, the cloth fades around the cursor. watch closes at that spot and reopens beside the current phase, then starts its usual glance and blink. the handoff takes just under a second. a reply, cancellation or text in the space used by the hood takes precedence. later turns use the eye directly. kitty and ghostty use a three-cell image. other terminals use a three-cell text mark; `WRAITH_IMAGES=0` selects text explicitly.
 
 ![slipstream from startup through a scripted first prompt](assets/slipstream.gif)
 
