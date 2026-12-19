@@ -194,6 +194,7 @@ type App struct {
 	promptFrame                    promptFrame
 	regionFrame                    []regionHit
 	regionPress                    *regionPress
+	clipboard                      clipboardState
 	width, height                  int
 	focus                          string
 	command                        string
@@ -337,6 +338,11 @@ func (a *App) ticker() tea.Cmd {
 // jobs stop before plugins close, so an extension task records that quitting ended it.
 func (a *App) Close() {
 	a.once.Do(func() {
+		if request := a.clipboard.active; request != nil {
+			request.cancel()
+		}
+		a.clipboard.latest, a.clipboard.queued = nil, nil
+
 		a.cancelCall()
 		a.reconcileWorkspaceQueries(true)
 		if a.pluginLoadCancel != nil {

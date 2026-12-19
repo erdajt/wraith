@@ -99,11 +99,7 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return a, a.resumeAfterLoad(m.Err == nil)
 		}
 	case copiedMsg:
-		if m.Err != nil {
-			a.notice = "copied to wraith register; system clipboard: " + m.Err.Error()
-		} else {
-			a.notice = "copied to system clipboard and wraith register"
-		}
+		return a, a.finishClipboard(m)
 	case tea.MouseMsg:
 		return a, a.within(a.lent, func() tea.Cmd { return a.mouse(m) })
 	case tea.KeyMsg:

@@ -63,7 +63,7 @@ context accepts any positive integer representable by the binary. model architec
 | `leader` | `space` | prefix for command hints |
 | `bindings` / `keys` | see example | leader sequences and direct action bindings |
 
-editor, shell, clipboard and CLI commands are argument arrays. arguments are passed directly, without shell interpolation. the editor receives the temporary filename as its last argument. normal tracked shell runs intentionally use the selected shell executable with `-c`.
+editor, shell, clipboard and CLI commands are argument arrays. arguments are passed directly, without shell interpolation. the editor receives the temporary filename as its last argument. normal tracked shell runs intentionally use the selected shell executable with `-c`. clipboard helpers have two seconds to finish; a failed or timed-out process group is stopped. successful background clipboard servers remain alive. a custom helper must publish its copy before its launcher reports success; Wraith cannot order later writes deliberately detached by a custom script.
 
 an explicit `bindings` map replaces the default leader map. spaces separate sequence keys:
 

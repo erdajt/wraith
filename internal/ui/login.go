@@ -99,7 +99,7 @@ func (a *App) login(arg string) tea.Cmd {
 	if err := openBrowser(attempt.URL); err != nil {
 		said = "no browser could be opened from here."
 	}
-	a.showText("help", signInTitle, said+" the address is on the clipboard too, for a browser of your choosing:\n\n"+attempt.URL+"\n\nonce you agree there, requests of the "+name+" profile use your chatgpt plan. what wraith may use of it is yours to see and limit at "+chatgpt.Usage+"\n\nthis closes when the answer arrives. esc closes it sooner; the sign-in is waited for five minutes all the same.")
+	a.showText("help", signInTitle, said+" use this address in a browser of your choosing:\n\n"+attempt.URL+"\n\nonce you agree there, requests of the "+name+" profile use your chatgpt plan. what wraith may use of it is yours to see and limit at "+chatgpt.Usage+"\n\nthis closes when the answer arrives. esc closes it sooner; the sign-in is waited for five minutes all the same.")
 	wait := func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 		defer cancel()
@@ -107,19 +107,7 @@ func (a *App) login(arg string) tea.Cmd {
 		return signedInMsg{Serial: serial, Name: name, Record: record, First: first, Err: err}
 	}
 	a.notice = "waiting for the chatgpt sign-in"
-	argv := slices.Clone(a.Config.Clipboard)
-	if len(argv) == 0 {
-		return wait
-	}
-	copied := func() tea.Msg {
-		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-		defer cancel()
-		cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
-		cmd.Stdin = strings.NewReader(attempt.URL)
-		_ = cmd.Run()
-		return nil
-	}
-	return tea.Batch(copied, wait)
+	return tea.Batch(a.copyClipboard(attempt.URL, false), wait)
 }
 
 // signedIn takes the answer of the sign-in that is still the one waited for.

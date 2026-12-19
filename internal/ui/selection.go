@@ -1,19 +1,15 @@
 package ui
 
 import (
-	"context"
 	"fmt"
 	"maps"
-	"os/exec"
 	"strings"
-	"time"
+	"unicode/utf8"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/erdajt/wraith/internal/editor"
 )
-
-type copiedMsg struct{ Err error }
 
 // selectionBounds orders visual selection endpoints by row and column.
 func (a *conversationView) selectionBounds() (int, int, int, int) {
@@ -125,22 +121,11 @@ func (a *App) copyText(text string, linewise bool) tea.Cmd {
 	a.Prompt.Register = []rune(text)
 	a.Prompt.Linewise = linewise
 	a.visualMode = ""
-	a.notice = "copied to wraith register"
-	argv := append([]string(nil), a.Config.Clipboard...)
-	if len(argv) == 0 {
-		return nil
+	a.notice = fmt.Sprintf("%d characters copied to wraith register", utf8.RuneCountInString(text))
+	if linewise {
+		text = strings.TrimSuffix(text, "\n")
 	}
-	return func() tea.Msg {
-		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-		defer cancel()
-
-		cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
-		if linewise {
-			text = strings.TrimSuffix(text, "\n")
-		}
-		cmd.Stdin = strings.NewReader(text)
-		return copiedMsg{Err: cmd.Run()}
-	}
+	return a.copyClipboard(text, true)
 }
 
 // selectionLine highlights selected display columns or the entirety of a touched code block.

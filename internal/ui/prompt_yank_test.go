@@ -12,7 +12,11 @@ func TestPromptYanksReachClipboardAndRegister(t *testing.T) {
 			a := fixture(t)
 			path := filepath.Join(t.TempDir(), "clipboard")
 			a.Config.Clipboard = []string{"/bin/sh", "-c", "cat > \"$1\"", "copy", path}
-			a.Prompt.Set("call(args)")
+			input := "call(args)"
+			if sequence == "Y" {
+				input = "界é🙂"
+			}
+			a.Prompt.Set(input)
 			a.Prompt.Mode, a.Prompt.Pos = "normal", 0
 			var copied bool
 
@@ -29,14 +33,17 @@ func TestPromptYanksReachClipboardAndRegister(t *testing.T) {
 
 			want := string(a.Prompt.Register)
 			if a.Prompt.Linewise {
-				want = "call(args)"
+				want = input
 			}
 			got, err := os.ReadFile(path)
 			if err != nil || string(got) != want {
 				t.Fatalf("clipboard %q: %v", got, err)
 			}
 
-			if a.Prompt.String() != "call(args)" {
+			if sequence == "Y" && (string(got) != "界é🙂" || a.notice != "4 characters copied") {
+				t.Fatal("Unicode keyboard yank lost bytes or counted cells instead of characters")
+			}
+			if a.Prompt.String() != input {
 				t.Fatal("yank changed prompt")
 			}
 		})
