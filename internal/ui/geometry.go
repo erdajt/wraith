@@ -13,7 +13,7 @@ func (a *App) geometry() workspaceGeometry {
 		body:       windowRect{0, 1, a.width, 0},
 		contextRow: -1, noticeRow: -1, commandRow: -1, footerRow: -1,
 	}
-	if region, ok := a.surfaceRegion("context"); ok && len(region.Lines) > 0 {
+	if region, _ := a.contextRegion(); len(region.Lines) > 0 {
 		g.contextRow = 1
 		g.body.y++
 	}

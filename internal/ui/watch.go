@@ -297,25 +297,7 @@ func (a *App) statusSnapshot() map[string]any {
 	if a.home != nil {
 		on = a.named(a.shown)
 	}
-	running, waited := 0, 0
-	shownWaited := false
-	if a.jobs != nil {
-		for _, job := range a.jobs.Snapshot() {
-			if !job.Record.Finished.IsZero() {
-				continue
-			}
-			waiting := a.waitsOn(job.Record.ID)
-			if waiting && job.Record.Session == a.shown.Session.ID && job.Record.Generation == a.shown.generation {
-				shownWaited = true
-			}
-			if toolName(job.Record) == "" {
-				running++
-				if waiting {
-					waited++
-				}
-			}
-		}
-	}
+	running, waited, shownWaited := a.commandStatus()
 	p := a.Config.Palette()
 	background := "theme"
 	if p.BG == "" {
@@ -343,4 +325,25 @@ func (a *App) statusMark() string {
 	status["tokens"] = status["tokens"].(int) / 256
 	encoded, _ := json.Marshal(status)
 	return string(encoded)
+}
+
+func (a *App) commandStatus() (running, waited int, shownWaited bool) {
+	if a.jobs != nil {
+		for _, job := range a.jobs.Snapshot() {
+			if !job.Record.Finished.IsZero() {
+				continue
+			}
+			waiting := a.waitsOn(job.Record.ID)
+			if waiting && job.Record.Session == a.shown.Session.ID && job.Record.Generation == a.shown.generation {
+				shownWaited = true
+			}
+			if toolName(job.Record) == "" {
+				running++
+				if waiting {
+					waited++
+				}
+			}
+		}
+	}
+	return
 }

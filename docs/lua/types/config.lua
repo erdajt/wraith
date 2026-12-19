@@ -38,6 +38,7 @@
 ---@field scope? string
 
 ---@class Wraith.Appearance
+---@field latest_user boolean
 ---@field user_highlight boolean
 ---@field header_model 'auto'|'show'|'hide'
 ---@field prompt_border boolean
@@ -48,6 +49,7 @@
 ---@field thinking boolean
 
 ---@class Wraith.AppearancePatch
+---@field latest_user? boolean
 ---@field user_highlight? boolean
 ---@field header_model? 'auto'|'show'|'hide'
 ---@field prompt_border? boolean

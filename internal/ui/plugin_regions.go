@@ -44,16 +44,16 @@ func (a *App) drawSurfaceRegions(rows []string, p palette) {
 	g := a.geometry()
 	if region, ok := a.surfaceRegion("header"); ok {
 		rows[0] = regionLines(region, a.width, 1, p)[0]
-		a.recordRegionLinks(region, 0)
+		a.recordRegionLinks(region, 0, false)
 	}
 	if region, ok := a.surfaceRegion("footer"); ok {
 		rows[g.footerRow] = regionLines(region, a.width, 1, p)[0]
-		a.recordRegionLinks(region, g.footerRow)
+		a.recordRegionLinks(region, g.footerRow, false)
 	}
 	if g.contextRow >= 0 {
-		region, _ := a.surfaceRegion("context")
+		region, native := a.contextRegion()
 		rows[g.contextRow] = regionLines(region, a.width, 1, p)[0]
-		a.recordRegionLinks(region, g.contextRow)
+		a.recordRegionLinks(region, g.contextRow, native)
 	}
 
 	if region, ok := a.surfaceRegion("sidebar"); ok {

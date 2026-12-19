@@ -57,6 +57,7 @@ var settingDescriptions = map[string]string{
 	"editor":                    "Executable and arguments for the external editor, default [nvim]. The file path is appended as a literal argument. Save and exit applies changes; quitting without saving discards them. Invalid saved edits remain on disk with a recovery path. This does not depend on the EDITOR environment variable.",
 	"edit":                      "Open the full config.yaml in your configured editor. Save and exit to validate and apply it. Invalid settings do not replace the active configuration; the temporary file remains available for correction.",
 
+	"appearance.latest_user":      "Show the latest sent user message below the header while the assistant works. A plugin context region controls its own display.",
 	"appearance.user_highlight":   "Shade sent user-message bodies with the theme user_bg color.",
 	"appearance.header_model":     "Native header model: auto uses remaining room, show reserves model space, hide leaves it out. A full header region owns its own contents.",
 	"appearance.prompt_border":    "Draw a full-width square frame around the prompt above the statusline. Turning this off removes the frame while keeping the same input placement.",

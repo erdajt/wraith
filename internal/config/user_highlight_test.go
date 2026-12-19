@@ -5,21 +5,21 @@ import (
 	"testing"
 )
 
-func TestUserHighlightDefaultsAndExplicitFalse(t *testing.T) {
-	for _, setting := range []string{"", "appearance:\n  user_highlight: false\n"} {
+func TestUserPresentationDefaultsAndExplicitFalse(t *testing.T) {
+	for _, setting := range []string{"", "appearance:\n  user_highlight: false\n  latest_user: false\n"} {
 		path := File(t.TempDir())
 		if err := os.WriteFile(path, []byte("version: 4\n"+setting), 0600); err != nil {
 			t.Fatal(err)
 		}
 		c, err := Load(path)
-		if err != nil || c.Appearance.UserHighlight != (setting == "") {
+		if err != nil || c.Appearance.UserHighlight != (setting == "") || c.Appearance.LatestUser != (setting == "") {
 			t.Fatalf("load: %+v %v", c.Appearance, err)
 		}
 		if err := Save(path, c); err != nil {
 			t.Fatal(err)
 		}
 		got, err := Load(path)
-		if err != nil || got.Appearance.UserHighlight != c.Appearance.UserHighlight {
+		if err != nil || got.Appearance.UserHighlight != c.Appearance.UserHighlight || got.Appearance.LatestUser != c.Appearance.LatestUser {
 			t.Fatalf("round trip: %+v %v", got.Appearance, err)
 		}
 	}

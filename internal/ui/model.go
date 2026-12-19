@@ -144,6 +144,7 @@ type App struct {
 	shown                  *conversation
 	statusSeen             string
 	latestUser             latestUserCache
+	latestUserRegion       plugin.SurfaceRegion
 	branch                 string
 	branchRead             time.Time
 	pictures               io.Writer

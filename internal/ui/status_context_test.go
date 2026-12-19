@@ -131,7 +131,7 @@ func TestWorkingStatusFollowsWaitedCommandOwnership(t *testing.T) {
 	a.Session.Messages = []session.Message{{Role: "user", Content: "run command"}}
 	a.approve(proposal{Command: "sleep 30", Continue: true})
 	a.runApproved()
-	if a.statusSnapshot()["working"] != true {
+	if a.statusSnapshot()["working"] != true || a.geometry().contextRow != 1 {
 		t.Fatal("running waited command was not work")
 	}
 	a.popup = &menu{Kind: "overflow"}
@@ -148,14 +148,14 @@ func TestWorkingStatusFollowsWaitedCommandOwnership(t *testing.T) {
 	}
 	a.shown = owner
 	a.within(other, func() tea.Cmd {
-		if a.statusSnapshot()["working"] != true || a.latestUserStatus()["text"] != "run command" {
+		if a.statusSnapshot()["working"] != true || a.latestUserStatus()["text"] != "run command" || a.geometry().contextRow != 1 {
 			t.Fatal("background callback replaced shown status")
 		}
 		return nil
 	})
 	a.backgroundWaited()
 	drain(t, a)
-	if status := a.statusSnapshot(); status["working"] != false || status["commands_running"].(int) != 1 {
+	if status := a.statusSnapshot(); status["working"] != false || status["commands_running"].(int) != 1 || a.geometry().contextRow != -1 {
 		t.Fatal("detached command was still counted as active assistant work")
 	}
 }
@@ -170,12 +170,16 @@ func TestLatestUserStatusSwitchesWithActualAgent(t *testing.T) {
 	if latest := a.latestUserStatus(); latest["text"] != "child task" || !strings.HasPrefix(latest["id"].(string), child.Session.ID+":") || a.statusSnapshot()["working"] != true {
 		t.Fatal("watched agent did not expose its own task and work")
 	}
+	region, native := a.contextRegion()
+	if !native || region.Lines[0] != " › child task" || region.Links[0].Argument != workspaceMessageID(child.Session, 0) {
+		t.Fatal("native strip did not follow the shown child source")
+	}
 	ended(t, a, child)
-	if a.statusSnapshot()["working"] != false {
+	if a.statusSnapshot()["working"] != false || a.geometry().contextRow != -1 {
 		t.Fatal("finished child still working")
 	}
 	a.watch(root.Session.ID)
-	if a.latestUserStatus()["text"] != "root request" || a.statusSnapshot()["working"] != false {
+	if a.latestUserStatus()["text"] != "root request" || a.statusSnapshot()["working"] != false || a.geometry().contextRow != -1 {
 		t.Fatal("returning to root retained child state")
 	}
 }
