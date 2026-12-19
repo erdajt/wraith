@@ -13,6 +13,9 @@ import (
 // extensions observe the conversation on screen, so only its replies are announced.
 // who listens is part of the status that is compared, so a status line that loads later draws at once.
 func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	if tick, ok := msg.(hoodTick); ok {
+		return a, a.advanceHood(tick)
+	}
 	if work, ok := msg.(workMsg); ok {
 		model, cmd := a.Update(work.Msg)
 		return model, tea.Batch(cmd, a.listen())

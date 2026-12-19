@@ -32,6 +32,16 @@ func (a *App) drawConversations(rows []string, p palette) bool {
 		}
 
 		frame := make([]string, place.height)
+		var art, painted []string
+		m := a.handoff
+		if a.showHandoff() && m.step < blinkAt && place.id == m.window {
+			if place.width >= m.x+m.columns && place.height >= m.y+m.columns*hoodHeight/hoodWidth/2 {
+				art = hoodLines(m.sequence, m.pose, m.columns, m.step, p)
+				painted = make([]string, len(art))
+			} else {
+				a.handoff = nil
+			}
+		}
 		for y := range frame {
 			content := ""
 			rowPalette := p
@@ -54,12 +64,31 @@ func (a *App) drawConversations(rows []string, p palette) bool {
 					content = cursorText(content, view.chatColumn, p)
 				}
 			}
-			frame[y] = base(rowPalette, "  "+content, place.width)
+			content = "  " + content
+			frame[y] = base(rowPalette, content, place.width)
+			if art != nil && y >= m.y && y-m.y < len(art) {
+				line, fits := m.paintRow(art[y-m.y], content, place.width, rowPalette)
+				if !fits {
+					a.handoff, art, painted = nil, nil, nil
+					continue
+				}
+				painted[y-m.y] = line
+			}
+		}
+
+		if painted != nil {
+			fading = true
+		}
+		for i, line := range painted {
+			if line != "" {
+				frame[m.y+i] = line
+			}
 		}
 
 		if len(a.Session.Messages) == 0 && !a.busy {
 			welcome := a.welcome(place.width, place.height, p)
-			if region, ok := a.surfaceRegion("welcome"); ok {
+			region, custom := a.surfaceRegion("welcome")
+			if custom {
 				width := place.width
 				if region.Width > 0 {
 					width = min(width, region.Width)
@@ -67,6 +96,10 @@ func (a *App) drawConversations(rows []string, p palette) bool {
 				welcome = regionLines(region, width, min(place.height, len(region.Lines)), p)
 			}
 			y := max(0, (place.height-len(welcome))/2)
+			if columns := hoodColumns(place.width, place.height); !custom && columns > 0 && place.id == a.windowID {
+				sequence, pose := a.welcomePose()
+				a.lastHood = hoodOrigin{owner: a.shown, window: place.id, x: (place.width - columns) / 2, y: y, columns: columns, sequence: sequence, pose: pose}
+			}
 			for _, line := range welcome {
 				if y >= len(frame) {
 					break
@@ -75,8 +108,6 @@ func (a *App) drawConversations(rows []string, p palette) bool {
 				frame[y] = base(p, strings.Repeat(" ", pad)+line, place.width)
 				y++
 			}
-		} else if step, fading := a.hoodFade(); fading && place.id == a.windowID {
-			fading = a.drawHoodFade(frame, place.width, max(0, len(lines)-start), step, p)
 		}
 
 		a.overlay(rows, frame, place.x, place.y)

@@ -12,6 +12,7 @@ import (
 // a waiting request stays in the status line until it is answered: a notice cannot overwrite it.
 func (a *App) View() string {
 	a.promptFrame = promptFrame{}
+	a.lastHood = hoodOrigin{}
 	p := a.Config.Palette()
 	if a.width < 50 || a.height < 18 {
 		return "wraith needs a terminal at least 50 columns × 18 rows.\nresize the terminal" + tip(" · ", a.Config.Keys["quit"]+" quit", p)

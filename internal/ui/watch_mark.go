@@ -18,7 +18,7 @@ var watchPNG []byte
 
 var watch = markSheet(watchPNG)
 var watchFrames = [...]int{0, 0, 0, 0, 0, 0, 1, 2, 3, 3, 3, 3, 3, 4, 0, 0, 0, 0, 0, 5, 6, 7, 7, 8, 9, 10, 11, 7, 12, 13, 0, 0}
-var watchText = [...]string{"⢔▮⢢", "⢔▮⢢", "⢔⡇⢢", "⢔⡇⢢", "⢔⡇⢢", "⢔▮⢢", "⢔⢸⢢", "⢔⢸⢢", "⢀⠶⡀", "╶─╴", "╶─╴", "⢀⠴⡀", "⢔⢸⢢", "⢔▮⢢"}
+var watchText = [...]string{"⢔▮⢢", "⢔▮⢢", "⢔⡇⢢", "⢔⡇⢢", "⢔⡇⢢", "⢔▮⢢", "⢔⢸⢢", "⢔⢸⢢", "⢀⠶⡀", "╶─╴", "╶─╴", "⢀⠴⡀", "⢔⢸⢢", "⢔▮⢢", "╶─╴", "⢀⠶⡀", "⢔▰⢢"}
 
 const watchImageBase = 0x570b00
 
@@ -26,7 +26,14 @@ func (a *App) watchFrame() int {
 	if !a.Config.Animations {
 		return 0
 	}
-	return watchFrames[a.frame%len(watchFrames)]
+	if a.showHandoff() {
+		step := a.handoff.step - blinkAt
+		if step < 0 {
+			return 0
+		}
+		return watchLanding[step]
+	}
+	return watchFrames[(a.frame-a.shown.watchSince)%len(watchFrames)]
 }
 
 func (a *App) watchMark(p palette) string {

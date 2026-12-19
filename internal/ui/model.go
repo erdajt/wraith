@@ -149,6 +149,8 @@ type App struct {
 	picturesSent           map[int]bool
 	picturesOf             *plugin.Runtime
 	watchColors            [3]string
+	lastHood               hoodOrigin
+	handoff                *hoodHandoff
 	jobsRead               time.Time
 	home                   *conversation
 	lent                   *conversation

@@ -280,12 +280,6 @@ func (a *App) startChatSubmission(submission *chatSubmission) tea.Cmd {
 	a.compacting = false
 	a.partial = session.Message{Role: "assistant"}
 	a.phase = "connecting"
-	a.fadeUntil = 0
-	if submission != nil && len(submission.Before.Messages) == 0 && a.Config.Animations && a.onScreen() {
-		if _, custom := a.surfaceRegion("welcome"); !custom {
-			a.fadeUntil = a.frame + fadeFrames
-		}
-	}
 
 	req := a.chatRequest(a.Session, think)
 	client, owner := a.Client, a.conversation
@@ -306,6 +300,11 @@ func (a *App) startChatSubmission(submission *chatSubmission) tea.Cmd {
 		})
 		a.post(streamMsg{owner: owner, Serial: serial, Chunk: r, Final: true, Err: e, Submission: submission})
 	}()
+	if submission != nil && len(submission.Before.Messages) == 0 && a.Config.Animations && a.onScreen() && a.lastHood.owner == owner {
+		owner.watchSince = a.frame
+		a.handoff = &hoodHandoff{hoodOrigin: a.lastHood, start: time.Now(), serial: serial}
+		return tea.Batch(a.next(), a.handoff.next())
+	}
 	return a.next()
 }
 
