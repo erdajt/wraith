@@ -64,6 +64,7 @@ func (s *SurfaceStore) Region(id string) (SurfaceRegion, error) {
 	}
 	region.Lines = slices.Clone(region.Lines)
 	region.Spans = slices.Clone(region.Spans)
+	region.Links = slices.Clone(region.Links)
 	return region, nil
 }
 

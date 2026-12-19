@@ -163,10 +163,17 @@ function wraith.windows.close(id, expected) end
 function wraith.windows.split(axis) end
 
 ---@alias Wraith.RegionSlot 'header'|'footer'|'context'|'status'|'sidebar'|'body'|'welcome'|'prompt'|'activity'
+---@class Wraith.RegionLink
+---@field start integer zero-based rune column at a grapheme boundary
+---@field end integer half-open rune column; use ["end"] in lua constructors
+---@field action string existing registered action, at most 128 bytes
+---@field argument? string at most 8192 UTF-8 bytes, no NUL
+
 ---@class Wraith.RegionOptions
 ---@field slot Wraith.RegionSlot
 ---@field lines? string[] at most 1 for header, footer and context, 2 for status, 4 for prompt, 6 for activity
 ---@field spans? Wraith.Span[]
+---@field links? Wraith.RegionLink[] behind region_links; at most 32 disjoint whole-grapheme ranges
 ---@field width? integer sidebar width at most 120
 ---@field height? integer
 ---@field row? integer
@@ -175,6 +182,7 @@ function wraith.windows.split(axis) end
 ---@field slot? Wraith.RegionSlot
 ---@field lines? string[]
 ---@field spans? Wraith.Span[]
+---@field links? Wraith.RegionLink[] omitted retains links; empty clears
 ---@field width? integer
 ---@field height? integer
 ---@field row? integer
@@ -202,6 +210,7 @@ function wraith.windows.split(axis) end
 ---@field column? integer
 ---@field lines string[]
 ---@field spans Wraith.Span[]
+---@field links Wraith.RegionLink[]
 
 ---@class Wraith.Image
 ---@field id integer

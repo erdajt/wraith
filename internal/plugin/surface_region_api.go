@@ -16,6 +16,7 @@ func (e *engine) installRegions(api *lua.LTable) {
 	methods.RawSetString("create", L.NewFunction(func(L *lua.LState) int {
 		var region SurfaceRegion
 		decodeTypedValue(L, L.CheckTable(1), &region)
+		e.checkRegionActions(region)
 		id := e.reserveSurface("region")
 		e.stageSurface(SurfaceMutation{Operation: "region.create", ID: id, Region: &region})
 		L.Push(lua.LString(id))
@@ -43,6 +44,7 @@ func (e *engine) installRegions(api *lua.LTable) {
 			mutation := SurfaceMutation{Operation: "region." + kind, ID: id, Expected: region.Revision}
 			if kind == "set" {
 				decodeTypedValue(L, L.CheckTable(2), &region)
+				e.checkRegionActions(region)
 				mutation.Region = &region
 				mutation.Latest = L.Get(3) == lua.LNil
 				mutation.Expected = surfaceRevision(L, 3, mutation.Expected)
@@ -73,4 +75,12 @@ func (e *engine) installRegions(api *lua.LTable) {
 		}, text)))
 		return 1
 	}))
+}
+
+func (e *engine) checkRegionActions(region SurfaceRegion) {
+	for _, link := range region.Links {
+		if !e.actions[link.Action] {
+			e.L.RaiseError("region link: unknown action: %s", link.Action)
+		}
+	}
 }

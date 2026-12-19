@@ -84,3 +84,45 @@ end)
 		t.Fatalf("mixed window actions: %+v", got)
 	}
 }
+
+func TestLuaRegionLinksPreserveCheckedFrames(t *testing.T) {
+	r := openTestRuntime(t, `
+wraith.commands.create("jump", function()
+	error("region publication invoked its action")
+end)
+local link = { start = 0, ["end"] = 2, action = "command.jump", argument = "source" }
+local id = wraith.regions.create({ slot = "context", lines = { "é界" }, links = { link } })
+link.argument = "mutated input"
+local frame = wraith.regions.get(id)
+assert(frame.links[1].argument == "source")
+frame.links[1].argument = "mutated read"
+assert(wraith.regions.get(id).links[1].argument == "source")
+assert(wraith.regions.set(id, { lines = { "é界!" } }) == 2)
+assert(wraith.regions.get(id).links[1].argument == "source")
+assert(not pcall(wraith.regions.set, id, { lines = {} }))
+assert(not pcall(wraith.regions.set, id, { links = { { start = 0, ["end"] = 1, action = "command.jump" } } }))
+assert(not pcall(wraith.regions.set, id, { links = { { start = 0, ["end"] = 2, action = "missing" } } }))
+frame = wraith.regions.get(id)
+assert(frame.revision == 2 and frame.lines[1] == "é界!" and frame.links[1].argument == "source")
+assert(
+	not pcall(
+		wraith.regions.create,
+		{ slot = "footer", lines = { "é" }, links = { { start = 0, ["end"] = 2, action = "missing" } } }
+	)
+)
+assert(#wraith.regions.list() == 1)
+wraith.commands.delete("jump")
+assert(not pcall(wraith.regions.set, id, { lines = { "é界?" } }))
+assert(wraith.regions.set(id, { lines = {}, links = {} }) == 3)
+assert(#wraith.regions.get(id).links == 0)
+`)
+	for _, mutation := range r.Manifest().Surface {
+		if _, err := r.Surfaces().Apply(mutation); err != nil {
+			t.Fatal(err)
+		}
+	}
+	regions := r.Surfaces().Index().Regions
+	if len(regions) != 1 || regions[0].Revision != 3 || len(r.Surfaces().reserved) != 0 {
+		t.Fatalf("invalid link publication changed committed regions or leaked reservations: %+v", regions)
+	}
+}

@@ -69,6 +69,13 @@ type SurfaceWindow struct {
 	Cursor      SurfacePosition `json:"cursor"`
 }
 
+type SurfaceLink struct {
+	Start    int    `json:"start"`
+	End      int    `json:"end"`
+	Action   string `json:"action"`
+	Argument string `json:"argument,omitempty"`
+}
+
 // SurfaceRegion places a bounded text frame beneath interactive dialogs.
 type SurfaceRegion struct {
 	ID       string        `json:"id"`
@@ -82,6 +89,7 @@ type SurfaceRegion struct {
 	Column   int           `json:"column,omitempty"`
 	Lines    []string      `json:"lines"`
 	Spans    []SurfaceSpan `json:"spans"`
+	Links    []SurfaceLink `json:"links"`
 }
 
 // SurfaceMutation carries an ordered edit and the caller lease that created it.

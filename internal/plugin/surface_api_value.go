@@ -62,6 +62,7 @@ func pushSurface(L *lua.LState, value any) int {
 	case SurfaceRegion:
 		item.Lines = append([]string{}, item.Lines...)
 		item.Spans = append([]SurfaceSpan{}, item.Spans...)
+		item.Links = append([]SurfaceLink{}, item.Links...)
 		value = item
 	case SurfaceBufferPage:
 		item.Lines = append([]string{}, item.Lines...)

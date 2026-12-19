@@ -64,6 +64,9 @@ func (s *SurfaceStore) applyRegion(m SurfaceMutation) (SurfaceDelta, error) {
 	if err := validateSurfaceSpans(region.Lines, region.Spans); err != nil {
 		return delta, err
 	}
+	if err := validateRegionLinks(region); err != nil {
+		return delta, err
+	}
 	for _, dimension := range []int{region.Width, region.Height, region.Row, region.Column} {
 		if dimension < 0 || dimension > 10000 {
 			return delta, errors.New("region dimensions must be between zero and 10000")
@@ -76,7 +79,7 @@ func (s *SurfaceStore) applyRegion(m SurfaceMutation) (SurfaceDelta, error) {
 		return delta, errors.New("body region requires positive width and height")
 	}
 	if exists {
-		unchanged := region.Slot == current.Slot && region.Width == current.Width && region.Height == current.Height && region.Row == current.Row && region.Column == current.Column && slices.Equal(region.Lines, current.Lines) && slices.Equal(region.Spans, current.Spans)
+		unchanged := region.Slot == current.Slot && region.Width == current.Width && region.Height == current.Height && region.Row == current.Row && region.Column == current.Column && slices.Equal(region.Lines, current.Lines) && slices.Equal(region.Spans, current.Spans) && slices.Equal(region.Links, current.Links)
 		if !unchanged {
 			region.Revision++
 		}
@@ -85,9 +88,11 @@ func (s *SurfaceStore) applyRegion(m SurfaceMutation) (SurfaceDelta, error) {
 		region.Order = s.serial
 	}
 	region.Lines, region.Spans = slices.Clone(region.Lines), slices.Clone(region.Spans)
+	region.Links = slices.Clone(region.Links)
 	s.regions[m.ID] = region
 	delete(s.reserved, m.ID)
 	region.Lines, region.Spans = slices.Clone(region.Lines), slices.Clone(region.Spans)
+	region.Links = slices.Clone(region.Links)
 	delta.Region = &region
 	return delta, nil
 }

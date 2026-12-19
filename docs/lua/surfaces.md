@@ -148,6 +148,8 @@ wraith.regions.set(header, { lines = { "review workspace · ready" } })
 
 frames use `lines` and the same typed `spans` as buffers. the newest live region wins a replacement slot; removing it reveals the previous owner. body overlays compose in creation order. sidebar width reduces conversation space without shrinking the prompt. frames clip to available space and remain below dialogs and floating windows.
 
+region link data uses `links = { { start = 0, ["end"] = 5, action = "message.jump", argument = id } }`. only use links when `wraith.capabilities.region_links` is true; the data contract alone does not enable clicks. header, footer and context accept at most 32 nonoverlapping links on their single line. positions are zero-based, half-open rune columns and must fall on whole grapheme boundaries. the action must already be registered and fit 128 UTF-8 bytes; its argument is at most 8192 UTF-8 bytes without NUL. omitted links remain on a patch; `links = {}` clears them. changing text must leave retained ranges valid, or clear/update the links in the same patch. links have their own bounded payload, separate from the text-byte limit.
+
 ## pictures in text
 
 behind `wraith.capabilities.images`, `wraith.images.create({ data, columns, rows })` places a small picture, such as a logo, in the text of a region or a buffer. `data` is base64 of a png of at most 64 kib and 1024 by 1024; `columns` and `rows` are the cells it is drawn across and down, 1 to 8, and `rows` is 1 unless given. the answer has `text`, the cells that stand for the picture's first row, `lines` for every row, and `foreground`: put the cells in your text and draw them with a span in that colour, which is how the terminal knows which picture they are.
