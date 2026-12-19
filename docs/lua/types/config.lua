@@ -40,6 +40,7 @@
 ---@class Wraith.Appearance
 ---@field user_highlight boolean
 ---@field header_model 'auto'|'show'|'hide'
+---@field prompt_border boolean
 ---@field prompt_max_lines integer
 ---@field preview_lines integer
 ---@field background string
@@ -49,6 +50,7 @@
 ---@class Wraith.AppearancePatch
 ---@field user_highlight? boolean
 ---@field header_model? 'auto'|'show'|'hide'
+---@field prompt_border? boolean
 ---@field prompt_max_lines? integer
 ---@field preview_lines? integer
 ---@field background? string

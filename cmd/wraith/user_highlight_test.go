@@ -47,7 +47,7 @@ func TestInteractiveUserHighlightToggle(t *testing.T) {
 			plain := ansi.Strip(strings.Join(rows, "\n"))
 			for y, row := range rows {
 				if strings.Contains(ansi.Strip(row), "hello bold 界é") && strings.Contains(plain, notice) && strings.Contains(plain, "response") {
-					if screen.Cells[y][2].Style.BG == background && screen.Cells[y][79].Style.BG == background && screen.Cells[23][79].Style.BG == "48;2;16;32;48" {
+					if screen.Cells[y][2].Style.BG == background && screen.Cells[y][79].Style.BG == background && screen.Cells[22][79].Style.BG == "48;2;16;32;48" {
 						return
 					}
 				}

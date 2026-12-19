@@ -6,7 +6,7 @@ bindings depend on focus and mode. the native header shows editing and execution
 
 ## prompt
 
-the borderless prompt spans the bottom of the screen. it grows from one row to `appearance.prompt_max_lines` (zero uses one third of the screen), leaving room for the conversation. `↑N` and `↓N` count hidden wrapped rows; click either to jump to that edge without moving the editor cursor. native editor input resumes cursor-follow. `prompt.scroll_top` and `prompt.scroll_bottom` expose these viewport actions for custom mappings. a plugin that replaces the prompt controls its presentation instead. unused notice, command and footer rows return their space to the conversation. command and search entry always stay visible; key hints use a row only with tips enabled.
+the prompt spans the screen above the statusline, or at the bottom when no statusline is loaded. its square frame contains one editable row initially and grows to `appearance.prompt_max_lines` (zero uses one third of the screen), leaving room for the conversation. the frame does not count toward that cap; `appearance.prompt_border = false` removes it. `↑N` and `↓N` count hidden wrapped rows; click either to jump to that edge without moving the editor cursor. native editor input resumes cursor-follow. `prompt.scroll_top` and `prompt.scroll_bottom` expose these viewport actions for custom mappings. a plugin that replaces the prompt controls the content inside its frame instead. unused notice, command and footer rows return their space to the conversation. command and search entry always stay visible; key hints use a row only with tips enabled.
 
 | key | action |
 | --- | --- |

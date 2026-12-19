@@ -49,10 +49,36 @@ func told(t *testing.T, a *App) {
 	applyPluginEvents(t, a, cmd)
 }
 
-// footer is the status line immediately above the bottom prompt.
+// footer is the status line below the prompt.
 func footer(a *App) string {
 	rows := strings.Split(ansi.Strip(a.View()), "\n")
 	return strings.TrimRight(rows[a.geometry().footerRow], " ")
+}
+
+func TestPromptBorderToggleKeepsDraftAboveStatusline(t *testing.T) {
+	a := statuslineApp(t, `{ separators = "plain" }`, `
+wraith.commands.create("frame", function(ctx)
+	wraith.config.set("appearance.prompt_border", ctx.argument == "on")
+end)`)
+	a.width, a.height = 100, 30
+	a.Session.Model, a.Session.Provider = a.Config.Model, a.Config.Provider
+	a.Prompt.Set("draft 界é")
+	position := a.Prompt.Pos
+	told(t, a)
+	for _, mode := range []string{"off", "on"} {
+		applyPluginEvents(t, a, a.runCommand("frame "+mode))
+		rows := strings.Split(ansi.Strip(a.View()), "\n")
+		if !strings.Contains(rows[29], "INSERT") || a.Prompt.String() != "draft 界é" || a.Prompt.Pos != position {
+			t.Fatalf("border toggle changed draft or footer: %q", rows[26:])
+		}
+		if mode == "on" {
+			if !strings.HasPrefix(rows[26], "┌") || !strings.HasPrefix(rows[27], "│draft 界é") || !strings.HasSuffix(rows[28], "┘") {
+				t.Fatalf("boxed prompt misplaced: %q", rows[26:])
+			}
+		} else if !strings.HasPrefix(rows[28], "draft 界é") {
+			t.Fatalf("borderless prompt misplaced: %q", rows[28:])
+		}
+	}
 }
 
 // TestTheStatusLineSaysWhatTheWorkspaceIsDoing draws the line from the status the host gives, keeps it current
@@ -133,16 +159,16 @@ func TestTheStatusLineDrawsTheProvidersLogo(t *testing.T) {
 	}
 }
 
-// TestTheStatusLineSitsAboveThePromptAndReadsOnAnyBackground draws the line above the prompt, the title in the header and dark text on colour.
-func TestTheStatusLineSitsAboveThePromptAndReadsOnAnyBackground(t *testing.T) {
+// TestTheStatusLineSitsBelowThePromptAndReadsOnAnyBackground draws the line below the prompt, the title in the header and dark text on colour.
+func TestTheStatusLineSitsBelowThePromptAndReadsOnAnyBackground(t *testing.T) {
 	t.Setenv("WRAITH_IMAGES", "0")
 	a := statuslineApp(t, `{ separators = "plain" }`)
 	a.Config.Tips, a.Config.Theme, a.Config.Thinking = false, "catppuccin-mocha", "high"
 	a.Config.Appearance.Background = "inherit"
 	told(t, a)
 	rows := strings.Split(a.View(), "\n")
-	if plain := ansi.Strip(rows[a.geometry().footerRow]); a.geometry().commandRow != -1 || a.geometry().footerRow != a.geometry().promptRow-1 || !strings.HasPrefix(plain, " INSERT ") || strings.Contains(strings.Join(rows[a.geometry().chromeTop:], ""), a.Session.ID[:8]) {
-		t.Fatalf("the line is not above the prompt, or the title is still beside it: %q", plain)
+	if plain := ansi.Strip(rows[a.geometry().footerRow]); a.geometry().commandRow != -1 || a.geometry().footerRow != a.height-1 || a.geometry().prompt.y+a.geometry().prompt.height != a.height-1 || !strings.HasPrefix(plain, " INSERT ") || strings.Contains(strings.Join(rows[a.geometry().chromeTop:], ""), a.Session.ID[:8]) {
+		t.Fatalf("the line is not below the prompt, or the title is still beside it: %q", plain)
 	}
 	first := strings.TrimRight(ansi.Strip(rows[0]), " ")
 	if !strings.Contains(first, a.Session.Title) || strings.Contains(first, a.Session.Model) || strings.Contains(first, a.Session.ID[:8]) || strings.Contains(first, "INSERT") {

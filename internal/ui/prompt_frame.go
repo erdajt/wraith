@@ -2,6 +2,7 @@ package ui
 
 import (
 	"strconv"
+	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
 )
@@ -9,8 +10,8 @@ import (
 type promptControl struct{ x, y, width, edge int }
 
 type promptFrameShape struct {
-	rect                              windowRect
-	width, height, text, start, total int
+	rect, content                     windowRect
+	width, height, wrap, start, total int
 }
 
 type promptFrame struct {
@@ -20,10 +21,23 @@ type promptFrame struct {
 }
 
 func (a *App) promptShape(g workspaceGeometry) promptFrameShape {
-	return promptFrameShape{g.prompt, a.width, a.height, g.input.width, g.input.start, g.input.total}
+	return promptFrameShape{g.prompt, g.promptText, a.width, a.height, g.input.width, g.input.start, g.input.total}
 }
 
 func (a *App) drawPrompt(rows []string, g workspaceGeometry, p palette) promptFrame {
+	if g.promptText.y > g.prompt.y {
+		border := p.Border
+		if a.focus == "prompt" && !a.commandMode && !a.searchMode {
+			border = p.Accent
+		}
+		line := strings.Repeat("─", g.promptText.width)
+		rows[g.prompt.y] = base(p, ink(border, "┌"+line+"┐"), a.width)
+		rows[g.prompt.y+g.prompt.height-1] = base(p, ink(border, "└"+line+"┘"), a.width)
+		for y := g.promptText.y; y < g.promptText.y+g.promptText.height; y++ {
+			rows[y] = base(p, ink(border, "│")+strings.Repeat(" ", g.promptText.width)+ink(border, "│"), a.width)
+		}
+	}
+
 	v := g.input
 	if len(v.rows) == 0 {
 		return promptFrame{}
@@ -32,7 +46,7 @@ func (a *App) drawPrompt(rows []string, g workspaceGeometry, p palette) promptFr
 	frame := promptFrame{identity: a.promptIdentity(), shape: a.promptShape(g)}
 	frame.identity.text = a.promptCache.text
 	for y, row := range v.rows {
-		rows[g.promptRow+y] = base(p, row.text, a.width)
+		a.overlay(rows, []string{base(p, row.text, g.promptText.width)}, g.promptText.x, g.promptText.y+y)
 	}
 
 	labels := [2]string{}
@@ -48,8 +62,8 @@ func (a *App) drawPrompt(rows []string, g workspaceGeometry, p palette) promptFr
 			continue
 		}
 
-		width, y := len([]rune(label)), g.prompt.y
-		x := a.width - width
+		width, y := len([]rune(label)), g.promptText.y
+		x := g.promptText.x + g.promptText.width - width
 		if i == 1 {
 			y += v.height - 1
 		} else if v.height == 1 && labels[1] != "" {

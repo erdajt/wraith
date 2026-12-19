@@ -2,8 +2,7 @@ package ui
 
 type workspaceGeometry struct {
 	input                                       promptViewport
-	body, prompt                                windowRect
-	promptRow, promptRows                       int
+	body, prompt, promptText                    windowRect
 	activityRow, activityRows                   int
 	chromeTop, noticeRow, commandRow, footerRow int
 }
@@ -14,6 +13,15 @@ func (a *App) geometry() workspaceGeometry {
 		noticeRow: -1, commandRow: -1, footerRow: -1,
 	}
 	_, footer := a.surfaceRegion("footer")
+	bottom, border := a.height, 0
+	if footer {
+		bottom--
+		g.footerRow = bottom
+	}
+	if a.Config.Appearance.PromptBorder {
+		border = 1
+	}
+
 	command := a.commandMode || a.searchMode || a.Config.Tips
 	notice := a.shown.notice != "" || a.shown.busy || a.loading || a.waiting() != ""
 	chrome := 0
@@ -27,22 +35,19 @@ func (a *App) geometry() workspaceGeometry {
 	if cap == 0 {
 		cap = a.height / 3
 	}
-	cap = max(1, min(cap, a.height-g.body.y-chrome-5))
+	cap = max(1, min(cap, a.height-g.body.y-chrome-2*border-5))
+	g.promptText = windowRect{border, 0, max(1, a.width-2*border), 1}
 	if region, ok := a.surfaceRegion("prompt"); ok {
 		a.reconcilePromptScroll()
-		g.promptRows = max(1, min(len(region.Lines), cap))
+		g.promptText.height = max(1, min(len(region.Lines), cap))
 	} else {
-		g.input = a.promptViewport(a.width, cap)
-		g.promptRows = g.input.height
+		g.input = a.promptViewport(g.promptText.width, cap)
+		g.promptText.height = g.input.height
 	}
-	g.prompt = windowRect{0, a.height - g.promptRows, a.width, g.promptRows}
-	g.promptRow = g.prompt.y
+	g.prompt = windowRect{0, bottom - g.promptText.height - 2*border, a.width, g.promptText.height + 2*border}
+	g.promptText.y = g.prompt.y + border
 
 	g.chromeTop = g.prompt.y
-	if footer {
-		g.chromeTop--
-		g.footerRow = g.chromeTop
-	}
 	if command {
 		g.chromeTop--
 		g.commandRow = g.chromeTop

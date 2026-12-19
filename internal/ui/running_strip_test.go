@@ -24,12 +24,12 @@ func TestActivityStripSitsAboveThePromptAndTakesItsRowsFromTheConversation(t *te
 		t.Fatalf("the strip did not take two rows from the conversation: body %d was %d, prompt %d was %d", a.bodyHeight(), body, a.promptTop(), top)
 	}
 	rows := strings.Split(ansi.Strip(a.View()), "\n")
-	if !strings.HasPrefix(rows[a.geometry().activityRow], " scan the lab · 12s") || !strings.HasPrefix(rows[a.geometry().activityRow+1], " └ $ nmap -sV 10.0.0.5") || a.geometry().chromeTop != a.geometry().activityRow+2 || top != a.height-1 {
+	if !strings.HasPrefix(rows[a.geometry().activityRow], " scan the lab · 12s") || !strings.HasPrefix(rows[a.geometry().activityRow+1], " └ $ nmap -sV 10.0.0.5") || a.geometry().chromeTop != a.geometry().activityRow+2 || top != a.height-3 {
 		t.Fatalf("the strip is not drawn just above the prompt:\n%s", strings.Join(rows[top-3:top+1], "\n"))
 	}
 	a.height, a.Config.Appearance.PromptMaxLines = 18, 9
 	a.Prompt.Set(strings.Repeat("line\n", 9))
-	if a.activityHeight() != 1 || a.bodyHeight() != 5 {
+	if a.activityHeight() != 0 || a.bodyHeight() != 5 {
 		t.Fatalf("a short screen did not keep the conversation's rows: strip %d body %d", a.activityHeight(), a.bodyHeight())
 	}
 	a.height, a.surfaceRegions = 40, nil

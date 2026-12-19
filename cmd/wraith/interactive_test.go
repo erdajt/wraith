@@ -42,7 +42,8 @@ func TestInteractiveEditorAndPersistentShells(t *testing.T) {
 	t.Setenv("WRAITH_TEST_WORKSPACE", root)
 	t.Setenv("TERM", "xterm-256color")
 	edit := filepath.Join(root, "edit.sh")
-	if err := os.WriteFile(edit, []byte("printf ' edited' >> \"$1\"\n"), 0600); err != nil {
+	captured := filepath.Join(root, "captured-prompt")
+	if err := os.WriteFile(edit, []byte("if [ ! -e \"$1\" ]; then\ncat \"$2\" > \"$1\"\nexit 0\nfi\nprintf ' edited' >> \"$2\"\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
 
@@ -51,7 +52,7 @@ func TestInteractiveEditorAndPersistentShells(t *testing.T) {
 	c.Appearance.PromptMaxLines = 2
 	c.Host = "http://127.0.0.1:1"
 	c.Shell = []string{"/bin/sh", "-i"}
-	c.Editor = []string{"/bin/sh", edit}
+	c.Editor = []string{"/bin/sh", edit, captured}
 
 	if err := config.Save(root+"/config/config.json", c); err != nil {
 		t.Fatal(err)
@@ -129,7 +130,7 @@ wraith.keymap.set("prompt.insert", "jk", {keys="<Esc>"})
 	cursor := func(x, y, oldX, oldY int) {
 		t.Helper()
 		glyph := "◆"
-		if y == 29 {
+		if y == 27 {
 			glyph = " "
 		}
 		waitScreen(fmt.Sprintf("cursor at %d,%d", x, y), func(string) bool {
@@ -152,60 +153,92 @@ wraith.keymap.set("prompt.insert", "jk", {keys="<Esc>"})
 	}
 	waitFor("W R A I T H")
 	waitFor("row 60")
-	send("\x1b[200~界 one\nline two\nline three\nline four\nline five\x1b[201~")
+	send("abx")
+	waitFor("│abx")
+	send("\x7f")
+	waitFor("│ab", "│abx")
+	send("界é")
+	waitFor("│ab界é")
+	send("\rnext line")
+	waitScreen("typed newline grows prompt", func(string) bool {
+		lines := screen.Lines(false, "", "")
+		return strings.HasPrefix(ansi.Strip(lines[26]), "│ab界é") && strings.HasPrefix(ansi.Strip(lines[27]), "│next line")
+	})
+
+	send("\x1b")
+	waitFor("NORMAL")
+	send("ggdGddi" + strings.Repeat("x", 98))
+	waitScreen("typed text wraps inside frame", func(string) bool {
+		lines := screen.Lines(false, "", "")
+		return ansi.Strip(lines[26]) == "│"+strings.Repeat("x", 98)+"│" && screen.Cells[27][1].Style.BG == cursorBG
+	})
+	send("\x1b")
+	waitFor("NORMAL")
+	send("ggdGddi")
+	draft := "界 one\nline two\nline three\nline four\nline five"
+	send("\x1b[200~" + draft + "\x1b[201~")
 	waitFor("line five")
 	bottom := func(first, last string, row int, count string) {
 		t.Helper()
 		waitScreen("bottom prompt: "+first+" / "+last, func(string) bool {
 			lines := screen.Lines(false, "", "")
-			return strings.HasPrefix(ansi.Strip(lines[row]), first) && strings.HasPrefix(ansi.Strip(lines[row+1]), last) && strings.Contains(ansi.Strip(lines[row]+lines[row+1]), count)
+			width, height := len(screen.Cells[0]), len(screen.Cells)
+			return strings.HasPrefix(ansi.Strip(lines[row]), "│"+first) && strings.HasPrefix(ansi.Strip(lines[row+1]), "│"+last) && strings.Contains(ansi.Strip(lines[row]+lines[row+1]), count) &&
+				ansi.Strip(lines[row-1]) == "┌"+strings.Repeat("─", width-2)+"┐" &&
+				ansi.Strip(lines[height-2]) == "└"+strings.Repeat("─", width-2)+"┘" && strings.Contains(ansi.Strip(lines[height-1]), "INSERT")
 		})
 	}
-	bottom("line four", "line five", 28, "↑3")
-	send("\x1b[<0;100;29M\x1b[<0;100;29m")
+	bottom("line four", "line five", 26, "↑3")
+	send("\x1b[<0;99;27M\x1b[<0;99;27m")
 	waitFor("界 one", "line five")
-	bottom("界 one", "line two", 28, "↓3")
+	bottom("界 one", "line two", 26, "↓3")
 	if err := p.Resize(50, 18); err != nil {
 		t.Fatal(err)
 	}
 	screen.Resize(50, 18)
-	bottom("界 one", "line two", 16, "↓3")
-	send("\x1b[<0;50;18M\x1b[<0;50;18m")
+	bottom("界 one", "line two", 14, "↓3")
+	send("\x1b[<0;49;16M\x1b[<0;49;16m")
 	waitFor("line five", "界 one")
-	bottom("line four", "line five", 16, "↑3")
+	bottom("line four", "line five", 14, "↑3")
 	if err := p.Resize(100, 30); err != nil {
 		t.Fatal(err)
 	}
 	screen.Resize(100, 30)
-	bottom("line four", "line five", 28, "↑3")
+	bottom("line four", "line five", 26, "↑3")
+	send("\x05")
+	waitFor("editor closed without saving")
+	content, err := os.ReadFile(captured)
+	if err != nil || string(content) != draft {
+		t.Fatalf("editor received changed draft: %q %v", content, err)
+	}
 	send("\x1b")
 	waitFor("NORMAL")
 	send("ggdGdd")
-	waitScreen("empty prompt", func(string) bool { return strings.TrimSpace(ansi.Strip(screen.Lines(false, "", "")[29])) == "" })
+	waitScreen("empty prompt", func(string) bool { return strings.Trim(ansi.Strip(screen.Lines(false, "", "")[27]), " │") == "" })
 	send("\x0bgg")
-	cursor(2, 1, 0, 29)
+	cursor(2, 1, 1, 27)
 	send("\x17\x16")
 	cursor(52, 1, 2, 1)
 	dividers(49, -1)
 	send("\x08")
 	cursor(2, 1, 52, 1)
 	send("\x0c\x17s")
-	cursor(52, 15, 2, 1)
-	dividers(49, 14)
+	cursor(52, 14, 2, 1)
+	dividers(49, 13)
 	send("\x0b")
-	cursor(52, 1, 52, 15)
+	cursor(52, 1, 52, 14)
 	send("\x0a")
-	cursor(52, 15, 52, 1)
+	cursor(52, 14, 52, 1)
 	send("\x0a")
-	cursor(0, 29, 52, 15)
+	cursor(1, 27, 52, 14)
 	send("\x0b")
-	cursor(52, 15, 0, 29)
+	cursor(52, 14, 1, 27)
 	send("\x17>")
-	cursor(47, 15, 52, 15)
-	dividers(44, 14)
+	cursor(47, 14, 52, 14)
+	dividers(44, 13)
 	send("\x17+")
-	cursor(47, 13, 47, 15)
-	dividers(44, 12)
+	cursor(47, 12, 47, 14)
+	dividers(44, 11)
 	if err := p.Resize(48, 16); err != nil {
 		t.Fatal(err)
 	}
@@ -215,11 +248,11 @@ wraith.keymap.set("prompt.insert", "jk", {keys="<Esc>"})
 		t.Fatal(err)
 	}
 	screen.Resize(100, 30)
-	cursor(47, 13, 47, 15)
-	dividers(44, 12)
+	cursor(47, 12, 47, 14)
+	dividers(44, 11)
 	send("\x17=")
-	cursor(52, 15, 47, 13)
-	dividers(49, 14)
+	cursor(52, 14, 47, 12)
+	dividers(49, 13)
 	send("\x17o\ti")
 	send("draft with spacesjk")
 	waitFor("NORMAL")

@@ -135,12 +135,12 @@ wraith.regions.set(header, { lines = { "review workspace · ready" } })
 | slot | placement |
 | --- | --- |
 | `header` | the complete first application row; one line. replaces the native header, including its model and execution mode |
-| `footer` | one row immediately above the bottom prompt, reserved only while a footer owner exists, including an empty publication. key tips and command or search entry use a separate row above it when active. [the status](workspace.md#the-status) has the title and the id for an extension that draws them elsewhere |
+| `footer` | the bottom row, below the prompt, reserved only while a footer owner exists, including an empty publication. key tips and command or search entry use a separate row above the prompt when active. [the status](workspace.md#the-status) has the title and the id for an extension that draws them elsewhere |
 | `status` | the right corner of the compact native header, replacing editing status. only the first published line appears; a second is accepted for compatibility. native execution mode remains visible and model visibility follows `appearance.header_model` |
 | `sidebar` | right edge of the conversation body; `width` from 1 to 120 |
 | `body` | passive overlay with positive `width` and `height`, optional `row` and `column` |
 | `welcome` | centered within empty native conversation views; optional `width` |
-| `prompt` | up to four borderless presentation lines at the bottom; input stays native. published blank rows keep their positions, with at least one row reserved. lines beyond the effective prompt row cap (`appearance.prompt_max_lines`, including its adaptive default and screen constraints) are clipped; native overflow controls are hidden until the region unloads |
+| `prompt` | up to four published presentation lines inside the host prompt frame; input stays native. published blank rows keep their positions, with at least one editable row reserved. lines beyond the effective prompt row cap (`appearance.prompt_max_lines`, including its adaptive default and screen constraints) are clipped; native overflow controls are hidden until the region unloads. `appearance.prompt_border` controls the frame for native and plugin content alike |
 | `activity` | up to six lines between the conversation and the prompt; the conversation gives up as many rows as the region has lines, and gets them back when the lines go |
 
 `wraith.capabilities.compact_header` identifies the one-row header layout. a footer alone does not hide the native model; publish a complete header to control that row.

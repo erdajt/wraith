@@ -62,6 +62,26 @@ func TestPromptCapDefaultsAndBounds(t *testing.T) {
 	}
 }
 
+func TestPromptBorderDefaultsAndPersistence(t *testing.T) {
+	for _, setting := range []string{"", "appearance:\n  prompt_border: false\n"} {
+		path := File(t.TempDir())
+		if err := os.WriteFile(path, []byte("version: 4\n"+setting), 0600); err != nil {
+			t.Fatal(err)
+		}
+		c, err := Load(path)
+		if err != nil || c.Appearance.PromptBorder != (setting == "") {
+			t.Fatalf("load border: %+v %v", c.Appearance, err)
+		}
+		if err := Save(path, c); err != nil {
+			t.Fatal(err)
+		}
+		got, err := Load(path)
+		if err != nil || got.Appearance.PromptBorder != c.Appearance.PromptBorder {
+			t.Fatalf("persist border: %+v %v", got.Appearance, err)
+		}
+	}
+}
+
 func TestPreviewLinesDefaultAndExplicitZero(t *testing.T) {
 	for _, count := range []int{-2, -1, 0, 3, MaxPreviewLines, MaxPreviewLines + 1} {
 		path := File(t.TempDir())

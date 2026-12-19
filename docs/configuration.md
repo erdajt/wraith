@@ -49,7 +49,8 @@ context accepts any positive integer representable by the binary. model architec
 | `appearance.user_highlight` | `true` | shade sent user-message bodies using the theme user_bg color |
 | `appearance.background` | `theme` | theme background or host-terminal inheritance |
 | `appearance.header_model` | `auto` | native header model: auto shows it with at least eight cells available; show reserves space; hide omits it. a full header region controls its own contents |
-| `appearance.prompt_max_lines` | `0` | visible prompt row cap, 1–100; zero uses one third of terminal height. screen space limits apply |
+| `appearance.prompt_border` | `true` | square frame around the prompt, above the statusline when present |
+| `appearance.prompt_max_lines` | `0` | editable prompt row cap, 1–100, excluding the frame; zero uses one third of terminal height. screen space limits apply |
 | `appearance.preview_lines` | `3` | recent lines beneath each generating request, 0–20; zero keeps the header |
 | `appearance.mouse` / `appearance.thinking` | `true` / `false` | mouse events and initial reasoning visibility |
 | `tips` | `false` | name keys and commands on screen: the row of keys above the prompt, the rows of keys in wraith's own menus and readers, and the part of a notice that says what to press. off, wraith itself draws none of them; `/help` and `/keymaps` still list everything. an extension decides for itself: the shipped pages of agents and jobs, the strip and Shroud name their keys unless their `hints` option is `false`, or `"tips"` to follow this setting |

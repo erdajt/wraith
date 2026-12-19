@@ -40,9 +40,7 @@ func (a *App) View() string {
 
 	frame := a.drawPrompt(rows, g, p)
 	if region, ok := a.surfaceRegion("prompt"); ok {
-		for y, line := range regionLines(region, w, g.promptRows, p) {
-			rows[g.promptRow+y] = line
-		}
+		a.overlay(rows, regionLines(region, g.promptText.width, g.promptText.height, p), g.promptText.x, g.promptText.y)
 	}
 
 	if g.noticeRow >= 0 {

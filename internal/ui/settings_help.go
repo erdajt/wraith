@@ -59,7 +59,8 @@ var settingDescriptions = map[string]string{
 
 	"appearance.user_highlight":   "Shade sent user-message bodies with the theme user_bg color.",
 	"appearance.header_model":     "Native header model: auto uses remaining room, show reserves model space, hide leaves it out. A full header region owns its own contents.",
-	"appearance.prompt_max_lines": "Maximum visible prompt rows, from 1 to 100. Zero grows up to one third of the terminal height. The conversation always keeps at least five rows. Click an overflow arrow to show the top or bottom without moving your cursor.",
+	"appearance.prompt_border":    "Draw a full-width square frame around the prompt above the statusline. Turning this off removes the frame while keeping the same input placement.",
+	"appearance.prompt_max_lines": "Maximum editable prompt rows, from 1 to 100, excluding the frame. Zero grows up to one third of the terminal height. The conversation always keeps at least five rows. Click an overflow arrow to show the top or bottom without moving your cursor.",
 }
 
 // settingHelp opens help for the selected setting and retains the menu for return navigation.
