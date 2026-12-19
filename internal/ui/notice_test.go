@@ -38,8 +38,7 @@ func TestNoticesAreNotUserMessages(t *testing.T) {
 		if cmd := a.editResponse(); cmd != nil || a.editing || a.popup != nil || !strings.Contains(a.notice, "cannot be edited") {
 			t.Fatalf("notice %d opened an editor or a fork: %s", index, a.notice)
 		}
-		a.forkIndex = index
-		if cmd := a.forkPrompt(); cmd != nil || len(a.Session.Messages) != 5 || !strings.Contains(a.notice, "no longer available") {
+		if cmd := a.confirmFork(index); cmd != nil || len(a.Session.Messages) != 5 || !strings.Contains(a.notice, "no longer available") {
 			t.Fatalf("notice %d was forked: %s", index, a.notice)
 		}
 	}

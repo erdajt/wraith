@@ -68,8 +68,19 @@ func (a *App) closePreview(m *menu) tea.Cmd {
 	if m == nil || m.Preview == nil || a.popup != m {
 		return nil
 	}
+
 	p := m.Preview
 	a.popup = nil
+
+	if m.Kind == "fork-draft-preview" {
+		if m.Back != nil {
+			if _, ok := a.forkTarget(m.Back.Fork); ok {
+				a.popup = m.Back
+			}
+		}
+		return nil
+	}
+
 	if p.proposal != nil && p.proposal == a.proposal || p.call != nil && p.call == a.call && p.result == a.call.result {
 		a.popup = m.Back
 	}

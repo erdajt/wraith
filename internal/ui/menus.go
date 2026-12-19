@@ -166,8 +166,18 @@ func (a *App) menuKey(k tea.KeyMsg) tea.Cmd {
 		}
 		switch m.Kind {
 		case "fork":
-			if choice.Value == "yes" {
-				return a.forkPrompt()
+			if choice.Value == "draft" {
+				return a.forkPrompt(m.Fork, false)
+			}
+		case "fork-draft":
+			if choice.Value == "replace" {
+				return a.forkPrompt(m.Fork, true)
+			}
+			if choice.Value == "view" {
+				if _, ok := a.forkTarget(m.Fork); ok {
+					a.popup = m
+					a.showPreview("fork-draft-preview", "current draft · :q returns to edit choices", m.Fork.draft)
+				}
 			}
 		case "leader":
 			return a.runCommand(choice.Value)

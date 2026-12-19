@@ -250,8 +250,7 @@ func TestIdleReplacementDiscardsHeldEditorOnlyWhenAccepted(t *testing.T) {
 	if a.busy || a.editing || len(a.deferred) != 1 {
 		t.Fatal("editor did not wait behind the open dialog")
 	}
-	a.forkIndex = -1
-	a.forkPrompt()
+	a.confirmFork(-1)
 	if len(a.deferred) != 1 {
 		t.Fatal("refused fork discarded the editor")
 	}

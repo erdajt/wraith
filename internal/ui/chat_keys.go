@@ -37,6 +37,7 @@ func (a *App) revealCursor(count int) {
 	if a.chatCursor >= a.offset+a.chatHeight() {
 		a.offset = a.chatCursor - a.chatHeight() + 1
 	}
+
 	end := max(0, count-a.chatHeight())
 	a.offset = max(0, min(a.offset, end))
 	a.follow = a.offset >= end && a.visualMode == ""
@@ -89,6 +90,10 @@ func (a *App) chatKey(k tea.KeyMsg) tea.Cmd {
 				return cmd
 			}
 			if a.selected >= 0 && a.selected < len(a.Session.Messages) {
+				if message := a.Session.Messages[a.selected]; message.Role == "user" && !message.Notice() {
+					return a.confirmFork(a.selected)
+				}
+
 				if e := a.Session.Messages[a.selected].Evidence; e != nil {
 					if e.Target != "" {
 						return a.edit("file", "", e.Target, -1)

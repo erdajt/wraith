@@ -272,8 +272,7 @@ func TestSessionTransitionsIsolateUndoAndRecalledDrafts(t *testing.T) {
 				want = s.Draft
 			case "fork":
 				a.Session.Messages = []session.Message{{Role: "user", Content: "forked draft"}}
-				a.forkIndex = 0
-				a.forkPrompt()
+				confirmDraftFork(t, a, 0)
 				want = "forked draft"
 			case "clear":
 				a.sessionCommand("clear", "")

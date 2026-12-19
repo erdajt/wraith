@@ -139,8 +139,7 @@ func TestHeldRequestIsDroppedWithItsWork(t *testing.T) {
 			case "resume":
 				a.resume(other.ID)
 			case "fork":
-				a.forkIndex = 0
-				a.forkPrompt()
+				confirmDraftFork(t, a, 0)
 			}
 			if a.held != nil || a.proposal != nil || strings.Contains(a.View(), "approval waiting") {
 				t.Fatalf("%s left a request waiting for work that is gone", action)

@@ -39,8 +39,7 @@ func TestConversationVariablesFollowResumeAndClear(t *testing.T) {
 	}
 
 	a.Session.Messages = []session.Message{{Role: "user", Content: "check target"}}
-	a.forkIndex = 0
-	a.forkPrompt()
+	confirmDraftFork(t, a, 0)
 
 	if _, err := a.Variables.Validate("wraith::TARGET", true); err == nil {
 		t.Fatal("fork retained old conversation snapshot")

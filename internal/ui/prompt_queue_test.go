@@ -199,8 +199,7 @@ func TestQueuedPromptHoldsTheConversationInPlace(t *testing.T) {
 
 	a.sessionCommand("clear", "")
 	a.resume(other.ID)
-	a.forkIndex = 0
-	a.forkPrompt()
+	a.confirmFork(0)
 	if a.Session.ID != id || len(a.queued) != 1 || len(a.Session.Messages) != 2 {
 		t.Fatalf("conversation changed under a queued prompt: %q", a.notice)
 	}

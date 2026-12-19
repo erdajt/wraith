@@ -32,6 +32,7 @@ type menu struct {
 	Back                 *menu
 	Preview              *preview
 	Reader               *reader
+	Fork                 *promptFork
 	Record               runner.Record
 	Input                *vim.Buffer
 	All                  []item
@@ -177,7 +178,6 @@ type App struct {
 	inputIndex, inputDraftPosition int
 	inputDraft                     string
 	Directory                      string
-	forkIndex                      int
 	helpReturn                     *menu
 	thinkingExpanded               map[string]bool
 	selectedBlock                  editor.Block
