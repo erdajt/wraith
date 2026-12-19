@@ -35,11 +35,15 @@ upstream palette references: [rose pine](https://rosepinetheme.com/palette/), [d
 
 ## welcome and motion
 
-the empty conversation shows a hooded mark and a block wordmark. it uses `second` for the hood, `accent` for the eyes and lettering, and `fg` for the brighter eye phase. animation moves a light band over the mark without changing its silhouette. shorter terminals use a compact mark and wordmark.
+slipstream opens on an empty conversation, then the hem ripples while the prompt is idle. the hood uses `fg` and `muted`, with a cursor in `accent`. smaller panes use a compact drawing. a plugin that owns the welcome region supplies its own content.
+
+when a request starts, a three-cell slipstream takes its place beside the current phase. the hem ripples while the eye under the brim holds still. the same small hood appears on later requests. kitty and ghostty use a three-cell image. other terminals use a three-cell text mark; `WRAITH_IMAGES=0` selects text explicitly.
+
+![slipstream from startup through a scripted first prompt](assets/slipstream.gif)
 
 ```text
 /set animations false
 /set appearance.background inherit
 ```
 
-disabling animation freezes the welcome frame. background inheritance applies to the terminal surface, not an independent alpha layer. [the gallery](screenshots.md#themes) shows every built-in palette in the actual app; [configuration](configuration.md) covers persistence and validation.
+disabling animation shows the open hood and a stationary activity mark. background inheritance applies to the terminal surface, not an independent alpha layer. [the gallery](screenshots.md#themes) shows every built-in palette in the actual app; [configuration](configuration.md) covers persistence and validation.
