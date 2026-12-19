@@ -1,96 +1,96 @@
 package ui
 
 import (
+	"bytes"
+	"encoding/base64"
+	"image/png"
 	"strings"
 	"testing"
 
 	"github.com/charmbracelet/x/ansi"
 )
 
-func TestWelcomeKeepsItsSilhouetteAndLayoutAcrossFrames(t *testing.T) {
+func TestWelcomeFitsAtEverySizeAndRespectsReducedMotion(t *testing.T) {
 	a := fixture(t)
 	p := a.Config.Palette()
-
-	for _, size := range [][2]int{{30, 5}, {40, 10}, {50, 14}, {80, 18}, {80, 20}, {110, 24}} {
-		var previous []string
-		var silhouette string
-		changed := false
-		for frame := range 36 {
+	for _, size := range [][2]int{{1, 1}, {12, 4}, {30, 10}, {40, 14}, {50, 18}, {80, 22}} {
+		view := func(frame int) string {
 			a.frame = frame
 			rows := a.welcome(size[0], size[1], p)
 			if len(rows) > size[1] {
-				t.Fatalf("welcome exceeds available height %v", size)
+				t.Fatal("welcome exceeds viewport height", size)
 			}
-
-			for i, row := range rows {
+			for _, row := range rows {
 				if ansi.StringWidth(row) > size[0] {
-					t.Fatalf("welcome exceeds available width %v", size)
-				}
-
-				if previous != nil && ansi.StringWidth(row) != ansi.StringWidth(previous[i]) {
-					t.Fatal("animation shifts the centered artwork")
+					t.Fatal("welcome exceeds viewport width", size)
 				}
 			}
-
-			plain := ansi.Strip(strings.Join(rows, "\n"))
-			if frame == 0 {
-				silhouette = plain
-			} else if plain != silhouette {
-				t.Fatal("animation changes the mark instead of its lighting")
-			}
-
-			if previous != nil && strings.Join(rows, "\n") != strings.Join(previous, "\n") {
-				changed = true
-			}
-			previous = rows
+			return strings.Join(rows, "\n")
+		}
+		a.Config.Animations = true
+		first, open := view(0), view(openingFrames)
+		if hoodColumns(size[0], size[1]) > 0 && first == open {
+			t.Fatal("hood did not open", size)
+		}
+		for frame := range idleFrames {
+			view(openingFrames + frame)
+		}
+		if view(openingFrames+idleFrames) != open {
+			t.Fatal("idle loop shifted", size)
 		}
 
-		if size[1] >= 10 && !changed {
-			t.Fatal("specter does not animate")
+		a.Config.Animations = false
+		if view(0) != open || view(19) != open {
+			t.Fatal("reduced motion should keep the open hood", size)
 		}
 	}
 }
 
-func TestDisabledWelcomeAnimationKeepsAStableFrame(t *testing.T) {
+func TestWorkingMarkKeepsThreeCellsWithAndWithoutPictures(t *testing.T) {
+	t.Setenv("WRAITH_IMAGES", "1")
 	a := fixture(t)
-	a.Config.Animations = false
-	a.frame = 1
-	first := strings.Join(a.welcome(100, 24, a.Config.Palette()), "\n")
-	a.frame = 19
-
-	if first != strings.Join(a.welcome(100, 24, a.Config.Palette()), "\n") {
-		t.Fatal("disabled animation kept moving")
-	}
-}
-
-func TestWelcomeHoodStaysCenteredAtCompactThreshold(t *testing.T) {
-	p := fixture(t).Config.Palette()
-
-	for _, height := range []int{10, 14, 17, 18, 24} {
-		for frame := range 36 {
-			rows := wraithEmblem(height, frame, p)
-			width := ansi.StringWidth(rows[0])
-
-			for y, styled := range rows {
-				row := []rune(ansi.Strip(styled))
-				if len(row) != width {
-					t.Fatalf("height %d row %d changes grid width", height, y)
-				}
-
-				for x, cell := range row {
-					mirror := row[len(row)-1-x]
-					switch mirror {
-					case '▐':
-						mirror = '▌'
-					case '▌':
-						mirror = '▐'
-					}
-
-					if cell != mirror {
-						t.Fatalf("height %d row %d column %d breaks hood symmetry", height, y, x)
-					}
-				}
-			}
+	var output bytes.Buffer
+	a.pictures = &output
+	a.busy = true
+	p := a.Config.Palette()
+	for i := range watchFrames {
+		a.frame = i
+		text := a.watchMark(p)
+		if ansi.StringWidth(text) != 3 {
+			t.Fatal("mark displaced the activity label", i)
 		}
+		a.sendPictures()
+		img := a.watchMark(p)
+		if ansi.StringWidth(img) != 3 || !strings.Contains(img, "\U0010eeee") {
+			t.Fatal("missing image placement", i)
+		}
+	}
+	first := strings.SplitN(output.String(), ";", 2)[1]
+	encoded, _, _ := strings.Cut(first, "\x1b\\")
+	raw, err := base64.StdEncoding.DecodeString(encoded)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := png.DecodeConfig(bytes.NewReader(raw))
+	if err != nil || cfg.Width != 30 || cfg.Height != 20 {
+		t.Fatalf("working image: %+v, %v", cfg, err)
+	}
+	output.Reset()
+	a.sendPictures()
+	if output.Len() != 0 {
+		t.Fatal("unchanged picture was retransmitted")
+	}
+
+	a.Config.Theme = "ember"
+	a.Config.Animations = false
+	p = a.Config.Palette()
+	text := a.watchMark(p)
+	a.frame++
+	if strings.Contains(text, "\U0010eeee") || text != a.watchMark(p) {
+		t.Fatal("new palette should use a static text mark until the picture is sent")
+	}
+	a.sendPictures()
+	if output.Len() == 0 || !strings.Contains(a.watchMark(p), "\U0010eeee") {
+		t.Fatal("new palette was not transmitted")
 	}
 }

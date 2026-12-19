@@ -67,7 +67,7 @@ func TestWorkspaceNoticeUsesShownOwnerInsideBackgroundWork(t *testing.T) {
 			if g := a.geometry(); g.body.height != body {
 				t.Fatalf("background state changed shown geometry: %+v", g)
 			}
-			if got := ansi.Strip(a.workspaceNotice(a.Config.Palette())); got != want {
+			if got := ansi.Strip(a.workspaceNotice(a.Config.Palette(), false)); got != want {
 				t.Fatalf("shown notice = %q, want %q", got, want)
 			}
 			return nil
@@ -76,7 +76,7 @@ func TestWorkspaceNoticeUsesShownOwnerInsideBackgroundWork(t *testing.T) {
 	check(26, "")
 	other.busy, other.notice = false, ""
 	a.busy, a.phase = true, "shown work"
-	check(25, "⠋ shown work")
+	check(25, ansi.Strip(a.watchMark(a.Config.Palette()))+" shown work")
 	a.busy, a.notice = false, "shown error"
 	check(25, "shown error")
 	a.notice, a.loading = "", true
