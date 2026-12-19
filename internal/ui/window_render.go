@@ -23,11 +23,13 @@ func (a *App) drawConversations(rows []string, p palette) {
 			a.overlay(rows, a.surfaceFrame(view.surface, place.width, place.height, p, focused), place.x, place.y)
 			continue
 		}
+
 		lines := a.windowTranscript(view, max(10, place.width-5), focused)
 		start := view.viewportStart(place.height)
 		if focused && view.follow && view.chatCursor >= 0 && view.chatCursor < start {
 			view.chatCursor, view.chatColumn = start, 0
 		}
+
 		frame := make([]string, place.height)
 		for y := range frame {
 			content := ""
@@ -40,6 +42,7 @@ func (a *App) drawConversations(rows []string, p palette) {
 						rowPalette.BG = p.UserBG
 					}
 				}
+
 				query := view.search
 				if focused && a.searchMode {
 					query = a.command
@@ -52,6 +55,7 @@ func (a *App) drawConversations(rows []string, p palette) {
 			}
 			frame[y] = base(rowPalette, "  "+content, place.width)
 		}
+
 		if len(a.Session.Messages) == 0 && !a.busy {
 			welcome := a.welcome(place.width, place.height, p)
 			if region, ok := a.surfaceRegion("welcome"); ok {
@@ -71,6 +75,7 @@ func (a *App) drawConversations(rows []string, p palette) {
 				y++
 			}
 		}
+
 		a.overlay(rows, frame, place.x, place.y)
 		if label, x, y := a.unseenMark(place); label != "" {
 			a.overlay(rows, []string{"\x1b[0;" + color(cmp.Or(p.Ink, "#000000"), false) + ";" + color(p.Accent, true) + ";1m" + label + reset}, x, y)

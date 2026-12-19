@@ -22,6 +22,7 @@ func (a *App) geometry() workspaceGeometry {
 			chrome++
 		}
 	}
+
 	cap := a.Config.Appearance.PromptMaxLines
 	if cap == 0 {
 		cap = a.height / 3
@@ -36,6 +37,7 @@ func (a *App) geometry() workspaceGeometry {
 	}
 	g.prompt = windowRect{0, a.height - g.promptRows, a.width, g.promptRows}
 	g.promptRow = g.prompt.y
+
 	g.chromeTop = g.prompt.y
 	if footer {
 		g.chromeTop--
@@ -49,6 +51,7 @@ func (a *App) geometry() workspaceGeometry {
 		g.chromeTop--
 		g.noticeRow = g.chromeTop
 	}
+
 	available := g.chromeTop - g.body.y
 	if region, ok := a.surfaceRegion("activity"); ok {
 		g.activityRows = max(0, min(len(region.Lines), 6, available-5))

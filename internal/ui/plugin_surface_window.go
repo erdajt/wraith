@@ -8,6 +8,7 @@ func (a *App) surfaceWindowAction(action string) bool {
 	if a.conversationView != nil {
 		view = a.conversationView.surface
 	}
+
 	if action == "o" {
 		for handle, id := range a.surfaceWindows {
 			if id != a.windowID {
@@ -17,6 +18,7 @@ func (a *App) surfaceWindowAction(action string) bool {
 				}
 			}
 		}
+
 		if view != nil && view.window.Kind == "float" {
 			window := view.window
 			window.Kind, window.Position, window.RelativeTo = "split", "right", ""
@@ -28,11 +30,13 @@ func (a *App) surfaceWindowAction(action string) bool {
 			}
 			view.window = *delta.Window
 		}
+
 		return false
 	}
 	if view == nil {
 		return false
 	}
+
 	var err error
 	switch action {
 	case "s", "v":
@@ -78,11 +82,13 @@ func (a *App) surfaceWindowAction(action string) bool {
 	default:
 		return false
 	}
+
 	if err != nil {
 		a.notice = "buffer window: " + err.Error()
 	} else {
 		a.notice = ""
 	}
+
 	return true
 }
 

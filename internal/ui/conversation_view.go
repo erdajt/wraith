@@ -143,6 +143,7 @@ func (v *conversationView) viewportStart(height int) int {
 		v.offset = end
 		return end
 	}
+
 	start := max(0, min(v.offset, end))
 	if v.chatCursor >= 0 {
 		if v.chatCursor < start {
@@ -152,6 +153,7 @@ func (v *conversationView) viewportStart(height int) int {
 			start = v.chatCursor - height + 1
 		}
 	}
+
 	v.offset = max(0, min(start, end))
 	if v.offset >= end && v.visualMode == "" && !v.jumpHold {
 		v.follow, v.unseen = true, false

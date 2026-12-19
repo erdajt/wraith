@@ -48,6 +48,7 @@ func (a *App) drawSurfaceRegions(rows []string, p palette) {
 	if region, ok := a.surfaceRegion("footer"); ok {
 		rows[g.footerRow] = regionLines(region, a.width, 1, p)[0]
 	}
+
 	if region, ok := a.surfaceRegion("sidebar"); ok {
 		start := a.conversationWidth()
 		a.overlay(rows, regionLines(region, max(0, a.mainWidth()-start-1), g.body.height, p), start+1, g.body.y)
@@ -55,6 +56,7 @@ func (a *App) drawSurfaceRegions(rows []string, p palette) {
 			a.overlay(rows, []string{ink(p.Border, "│")}, start, y)
 		}
 	}
+
 	var overlays []plugin.SurfaceRegion
 	for _, region := range a.surfaceRegions {
 		if region.Slot == "body" {
@@ -70,6 +72,7 @@ func (a *App) drawSurfaceRegions(rows []string, p palette) {
 		}
 		return 0
 	})
+
 	for _, region := range overlays {
 		width := min(region.Width, max(0, a.conversationWidth()-region.Column))
 		height := min(region.Height, max(0, g.body.height-region.Row))

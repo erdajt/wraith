@@ -18,18 +18,22 @@ func (a *App) settleViews(places []windowPlace) {
 	if d := a.drafts; d != nil {
 		attempt, revision = d.attempt, d.revision
 	}
+
 	for _, place := range places {
 		if view := a.windows[place.id]; view.surface == nil && !a.cursorIn(place.id) && (oldest == 0 || place.id < oldest) {
 			oldest = place.id
 		}
 	}
+
 	for id, view := range a.windows {
 		if view.surface != nil {
 			continue
 		}
+
 		if view.visualMode != "" {
 			view.follow = false
 		}
+
 		grew := a.drafts != nil && len(a.drafts.sources) > 0 && revision > 0 && (attempt != view.draftAttempt || revision > view.draftRevision)
 		if view.tail != 0 && (tail > view.tail || grew) && !view.follow {
 			if id == oldest && view.visualMode == "" {
@@ -38,6 +42,7 @@ func (a *App) settleViews(places []windowPlace) {
 				view.unseen = true
 			}
 		}
+
 		view.tail = tail
 		view.draftAttempt, view.draftRevision = attempt, revision
 		if view.follow {

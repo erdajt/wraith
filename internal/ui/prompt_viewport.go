@@ -37,6 +37,7 @@ func (a *App) scrollPrompt(edge int) {
 		a.notice = "an extension owns the prompt presentation"
 		return
 	}
+
 	a.projectedPrompt(0)
 	id := a.promptIdentity()
 	id.text = a.promptCache.text
@@ -67,6 +68,7 @@ func (a *App) promptViewport(width, cap int) promptViewport {
 	if a.promptCache.state.focused {
 		start = max(0, projection.cursorRow-height+1)
 	}
+
 	switch a.promptScroll.edge {
 	case -1:
 		start = 0

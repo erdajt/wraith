@@ -42,6 +42,7 @@ func (a *App) projectedPrompt(width int) promptProjection {
 	if c.state != state || !slices.Equal(c.text, b.Text) {
 		*c = promptCache{state: state, text: slices.Clone(b.Text)}
 	}
+
 	if width < 1 {
 		return promptProjection{}
 	}
@@ -50,6 +51,7 @@ func (a *App) projectedPrompt(width int) promptProjection {
 			return c.rows[i]
 		}
 	}
+
 	c.width[1], c.rows[1] = c.width[0], c.rows[0]
 	c.width[0], c.rows[0] = width, projectPrompt(b, width, state.palette, state.focused)
 	return c.rows[0]
@@ -60,6 +62,7 @@ func projectPrompt(b *vim.Buffer, width int, p palette, focused bool) promptProj
 	if width < 1 {
 		return out
 	}
+
 	left, right := b.Selection()
 	matches := make([]bool, len(b.Text))
 	needle := []rune(b.SearchQuery())
@@ -80,6 +83,7 @@ func projectPrompt(b *vim.Buffer, width int, p palette, focused bool) promptProj
 		line.Reset()
 		start, column = end, 0
 	}
+
 	write := func(source string, end int) {
 		text, cells := displayCluster(source, column)
 		if column > 0 && column+cells > width {
@@ -90,6 +94,7 @@ func projectPrompt(b *vim.Buffer, width int, p palette, focused bool) promptProj
 			text = ansi.Truncate(text, width, "")
 			cells = ansi.StringWidth(text)
 		}
+
 		cursor := b.Pos >= position && b.Pos < end || position == end && b.Pos == position
 		if cursor {
 			out.cursorRow = len(out.rows)
@@ -112,12 +117,14 @@ func projectPrompt(b *vim.Buffer, width int, p palette, focused bool) promptProj
 			text := clusters.Str()
 			write(text, position+utf8.RuneCountInString(text))
 		}
+
 		if b.Pos == position {
 			out.cursorRow = len(out.rows)
 			if focused {
 				write(" ", position)
 			}
 		}
+
 		flush(position)
 		if i < len(physical)-1 {
 			position++

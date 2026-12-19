@@ -23,6 +23,7 @@ func (a *App) headerLine(p palette, width int) string {
 	status = ansi.Truncate(status, width/4, "…")
 	right := status + "  " + bold(tone, execution) + " "
 	room := max(0, width-ansi.StringWidth(right)-1)
+
 	state := "offline"
 	if a.connected {
 		state = a.Config.Provider
@@ -34,6 +35,7 @@ func (a *App) headerLine(p palette, width int) string {
 	if place := a.place(); place != "" {
 		left += ink(p.Second, " / "+ansi.Truncate(plain(place), 32, "…"))
 	}
+
 	modelRoom := room - ansi.StringWidth(left) - 3
 	switch a.Config.Appearance.HeaderModel {
 	case "show":

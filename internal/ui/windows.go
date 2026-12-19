@@ -7,6 +7,7 @@ func (a *App) windowPlaces() []windowPlace {
 	body := a.geometry().body
 	body.width = a.conversationWidth()
 	places := a.windowTree.layout(body, a.windowID)
+
 	var floating []uint64
 	for id, view := range a.windows {
 		if view.surface != nil && view.surface.window.Kind == "float" {
@@ -26,6 +27,7 @@ func (a *App) windowPlaces() []windowPlace {
 		if window.HeightRatio > 0 {
 			window.Height = int(window.HeightRatio * float64(down))
 		}
+
 		x, y := min(max(0, window.Column), max(0, across-3)), min(max(0, window.Row), max(0, down-3))
 		if window.Position == "center" {
 			x, y = max(0, across-max(3, window.Width))/2, max(0, down-max(3, window.Height))/2
@@ -72,6 +74,7 @@ func (a *App) focusWindow(id uint64) {
 		a.notice = "conversation window is no longer available"
 		return
 	}
+
 	if current := a.focusedSurfaceView(); current != nil {
 		current.reader.Buffer.Pending, current.reader.Buffer.Count, current.reader.Buffer.OperatorCount = "", "", ""
 	}
@@ -80,6 +83,7 @@ func (a *App) focusWindow(id uint64) {
 	a.chatG, a.chatZ = false, false
 	a.keyPending = nil
 	a.searchMode, a.commandMode = false, false
+
 	a.windowID, a.conversationView = id, view
 	a.focus = "chat"
 	a.notice = ""
@@ -93,6 +97,7 @@ func (a *App) windowAction(action string) {
 	if a.surfaceWindowAction(action) {
 		return
 	}
+
 	a.chatCount, a.chatMotionPending, a.chatMotionCount = "", "", ""
 	a.chatG, a.chatZ = false, false
 	places := a.windowPlaces()
@@ -107,6 +112,7 @@ func (a *App) windowAction(action string) {
 			a.notice = "conversation window limit reached"
 			return
 		}
+
 		a.transcript(a.chatWidth())
 		copy := *a.conversationView
 		copy.visualMode, copy.chatCount, copy.chatMotionPending, copy.chatMotionCount = "", "", "", ""
@@ -129,6 +135,7 @@ func (a *App) windowAction(action string) {
 			a.notice = "last conversation window · :q quits wraith"
 			return
 		}
+
 		closed := a.windowID
 		a.detachSurfaceWindow(closed)
 		delete(a.windows, closed)
@@ -149,10 +156,12 @@ func (a *App) windowAction(action string) {
 			return
 		}
 	}
+
 	if action == "+" || action == "-" || action == ">" || action == "<" || action == "=" {
 		a.syncSurfaceGeometry()
 		a.notice = ""
 	}
+
 	for _, place := range a.windowPlaces() {
 		a.windowTranscript(a.windows[place.id], max(10, place.width-5), place.id == a.windowID && a.focus == "chat")
 	}
@@ -176,6 +185,7 @@ func (a *App) focusDirection(direction string) {
 		a.focusWindow(id)
 		return
 	}
+
 	a.chatCount, a.chatMotionPending, a.chatMotionCount = "", "", ""
 	a.chatG, a.chatZ = false, false
 	a.keyPending = nil

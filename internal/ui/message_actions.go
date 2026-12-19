@@ -13,6 +13,7 @@ func (a *App) messageIndex(id string) (int, bool) {
 	if !ok || !a.onScreen() || owner != a.Session.ID {
 		return 0, false
 	}
+
 	text, _, ok := strings.Cut(rest, ":")
 	index, err := strconv.Atoi(text)
 	if !ok || err != nil || index < 0 || index >= len(a.Session.Messages) {
@@ -28,6 +29,7 @@ func (a *App) jumpMessage(id string) tea.Cmd {
 		a.notice = "message is no longer available in this conversation"
 		return nil
 	}
+
 	var target *windowPlace
 	for _, place := range a.windowPlaces() {
 		if a.windows[place.id].surface == nil && (target == nil || place.id == a.windowID) {
@@ -39,12 +41,14 @@ func (a *App) jumpMessage(id string) tea.Cmd {
 		a.notice = "open a conversation window to jump to this message"
 		return nil
 	}
+
 	view := *a.windows[target.id]
 	lines := a.windowTranscript(&view, max(10, target.width-5), true)
 	if !view.selectMessageRow(lines, index) {
 		a.notice = "message has no visible row"
 		return nil
 	}
+
 	view.visualMode = ""
 	*a.windows[target.id] = view
 	a.focusWindow(target.id)

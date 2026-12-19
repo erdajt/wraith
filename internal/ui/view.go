@@ -37,12 +37,14 @@ func (a *App) View() string {
 			rows[g.activityRow+y] = base(p, " "+line, mainW) + base(p, "", w-mainW)
 		}
 	}
+
 	frame := a.drawPrompt(rows, g, p)
 	if region, ok := a.surfaceRegion("prompt"); ok {
 		for y, line := range regionLines(region, w, g.promptRows, p) {
 			rows[g.promptRow+y] = line
 		}
 	}
+
 	if g.noticeRow >= 0 {
 		rows[g.noticeRow] = base(p, "  "+ink(p.Accent, ansi.Truncate(a.workspaceNotice(p), w-4, "…")), w)
 	}
@@ -85,6 +87,7 @@ func (a *App) View() string {
 		a.overlay(rows, box, (w-ansi.StringWidth(box[0]))/2, (a.height-len(box))/2)
 		return nil
 	})
+
 	if a.promptControlsAvailable() {
 		for i, control := range frame.controls {
 			if a.promptControlCovered(control) {
@@ -105,10 +108,12 @@ func (a *App) workspaceNotice(p palette) string {
 			status += " · " + a.noticeText(a.shown.notice, p)
 		}
 	}
+
 	if a.loading {
 		frames := []string{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"}
 		status = frames[a.frame%len(frames)] + " loading model · " + a.shown.Session.Model
 	}
+
 	if a.shown.busy {
 		frames := []string{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"}
 		status = frames[a.frame%len(frames)] + " " + a.shown.phase + tip(" · ", a.Config.Keys["cancel"]+" cancels", p)
