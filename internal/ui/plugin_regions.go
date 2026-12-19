@@ -48,6 +48,10 @@ func (a *App) drawSurfaceRegions(rows []string, p palette) {
 	if region, ok := a.surfaceRegion("footer"); ok {
 		rows[g.footerRow] = regionLines(region, a.width, 1, p)[0]
 	}
+	if g.contextRow >= 0 {
+		region, _ := a.surfaceRegion("context")
+		rows[g.contextRow] = regionLines(region, a.width, 1, p)[0]
+	}
 
 	if region, ok := a.surfaceRegion("sidebar"); ok {
 		start := a.conversationWidth()

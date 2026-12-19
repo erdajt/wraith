@@ -46,14 +46,35 @@ func TestSurfaceRegionRejectsInvalidFramesWithoutConsumingReservation(t *testing
 	for _, frame := range []SurfaceRegion{
 		{Slot: "unknown"}, {Slot: "header", Lines: []string{"a", "b"}},
 		{Slot: "sidebar"}, {Slot: "body", Width: 10},
+		{Slot: "context", Lines: []string{"a", "b"}},
 		{Slot: "footer", Lines: []string{"\x1b[31m"}},
 	} {
 		if _, err := s.Apply(SurfaceMutation{Operation: "region.create", ID: id, Owner: "config", Lease: s.OwnerLease("config"), Region: &frame}); err == nil {
 			t.Fatalf("invalid frame accepted: %+v", frame)
 		}
 	}
-	frame := SurfaceRegion{Slot: "footer", Lines: []string{"ready"}}
+	frame := SurfaceRegion{Slot: "context", Lines: []string{"ready"}}
 	if _, err := s.Apply(SurfaceMutation{Operation: "region.create", ID: id, Owner: "config", Lease: s.OwnerLease("config"), Region: &frame}); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestContextRegionRejectsInvalidReplacement(t *testing.T) {
+	s := newSurfaceStore("context")
+	id, _ := s.Reserve("config", "region")
+	frame := SurfaceRegion{Slot: "context", Lines: []string{"ready"}}
+	mutation := SurfaceMutation{Operation: "region.create", ID: id, Owner: "config", Lease: s.OwnerLease("config"), Region: &frame}
+	if _, err := s.Apply(mutation); err != nil {
+		t.Fatal(err)
+	}
+
+	mutation.Operation, mutation.Expected = "region.set", 1
+	frame.Lines = []string{"one", "two"}
+	if _, err := s.Apply(mutation); err == nil {
+		t.Fatal("two-line replacement accepted")
+	}
+	current, _ := s.Region(id)
+	if current.Revision != 1 || len(current.Lines) != 1 || current.Lines[0] != "ready" {
+		t.Fatal("rejected publication changed the frame")
 	}
 }

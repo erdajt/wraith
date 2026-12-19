@@ -103,3 +103,70 @@ end)`)
 		t.Fatal("passive body frame obscured an active dialog")
 	}
 }
+
+func TestContextRegionOwnsOnlyItsPublishedRow(t *testing.T) {
+	a := pluginFixture(t, `assert(wraith.capabilities.context_region)
+local context = wraith.regions.create({ slot = "context", lines = {} })
+wraith.commands.create("contextframe", function(ctx)
+	local lines = {}
+	if ctx.argument ~= "empty" then
+		lines = { ctx.argument == "blank" and "" or ctx.argument }
+	end
+	wraith.regions.set(context, { lines = lines })
+end)`)
+	deltas, err := preparePluginSurfaces(a.plugins, len(a.windows))
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.installPluginSurfaces(deltas)
+	a.width, a.height = 90, 28
+	told(t, a)
+	regionFixture(t, a, "core", plugin.SurfaceRegion{Slot: "footer", Lines: []string{"footer"}})
+	regionFixture(t, a, "core", plugin.SurfaceRegion{Slot: "sidebar", Width: 24, Lines: []string{"sidebar"}})
+	original := a.geometry()
+	if original.contextRow != -1 || original.body.y != 1 {
+		t.Fatal("empty context reserved a row")
+	}
+
+	for _, text := range []string{"latest prompt", "blank", "empty"} {
+		applyPluginEvents(t, a, a.runCommand("contextframe "+text))
+		g := a.geometry()
+		rows := strings.Split(ansi.Strip(a.View()), "\n")
+		if g.footerRow != 27 || g.prompt != original.prompt || g.promptText != original.promptText {
+			t.Fatal("context moved the prompt or footer")
+		}
+		if text == "empty" {
+			if g.contextRow != -1 || g.body.y != 1 || !strings.Contains(rows[1], "sidebar") {
+				t.Fatal("empty publication did not return its row")
+			}
+		} else if g.contextRow != 1 || g.body.y != 2 || a.windowPlaces()[0].y != 2 || !strings.Contains(rows[2], "sidebar") {
+			t.Fatalf("context %q did not shift conversation and sidebar together: geometry=%+v places=%+v row=%q notice=%q", text, g, a.windowPlaces(), rows[2], a.notice)
+		} else if text == "blank" && strings.TrimSpace(rows[1]) != "" || text == "latest prompt" && !strings.HasPrefix(rows[1], text) {
+			t.Fatalf("wrong context row: %q", rows[1])
+		}
+	}
+
+	regionFixture(t, a, "core", plugin.SurfaceRegion{Slot: "context", Lines: []string{"older context"}})
+	regionFixture(t, a, "config", plugin.SurfaceRegion{Slot: "context"})
+	if g := a.geometry(); g.contextRow != -1 || strings.Contains(ansi.Strip(a.View()), "older context") {
+		t.Fatal("new empty owner did not suppress older context")
+	}
+	a.plugins.Surfaces().RevokeOwner("config")
+	a.reconcileSurfaces()
+	if rows := strings.Split(ansi.Strip(a.View()), "\n"); a.geometry().body.y != 2 || !strings.HasPrefix(rows[1], "older context") {
+		t.Fatal("unload did not restore older context")
+	}
+
+	a.width, a.height, a.Config.Tips = 50, 18, true
+	a.Config.Appearance.PromptMaxLines = 100
+	a.notice = "notice"
+	a.Prompt.Set(strings.Repeat("draft\n", 20))
+	regionFixture(t, a, "core", plugin.SurfaceRegion{Slot: "activity", Lines: []string{"one", "two", "three", "four", "five", "six"}})
+	g := a.geometry()
+	if g.body.y != 2 || g.body.height != 5 || g.promptText.height != 6 || g.footerRow != 17 || g.activityRows != 0 {
+		t.Fatalf("minimum terminal lost body or input space: %+v", g)
+	}
+	if rows := strings.Split(ansi.Strip(a.View()), "\n"); len(rows) != 18 || !strings.HasPrefix(rows[1], "older context") || !strings.HasPrefix(rows[17], "footer") {
+		t.Fatal("minimum terminal misplaced context or footer")
+	}
+}

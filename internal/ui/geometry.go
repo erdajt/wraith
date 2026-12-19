@@ -4,14 +4,20 @@ type workspaceGeometry struct {
 	input                                       promptViewport
 	body, prompt, promptText                    windowRect
 	activityRow, activityRows                   int
+	contextRow                                  int
 	chromeTop, noticeRow, commandRow, footerRow int
 }
 
 func (a *App) geometry() workspaceGeometry {
 	g := workspaceGeometry{
-		body:      windowRect{0, 1, a.width, 0},
-		noticeRow: -1, commandRow: -1, footerRow: -1,
+		body:       windowRect{0, 1, a.width, 0},
+		contextRow: -1, noticeRow: -1, commandRow: -1, footerRow: -1,
 	}
+	if region, ok := a.surfaceRegion("context"); ok && len(region.Lines) > 0 {
+		g.contextRow = 1
+		g.body.y++
+	}
+
 	_, footer := a.surfaceRegion("footer")
 	bottom, border := a.height, 0
 	if footer {
