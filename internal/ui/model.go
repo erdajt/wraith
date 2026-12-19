@@ -148,6 +148,7 @@ type App struct {
 	pictures               io.Writer
 	picturesSent           map[int]bool
 	picturesOf             *plugin.Runtime
+	watchColors            [3]string
 	jobsRead               time.Time
 	home                   *conversation
 	lent                   *conversation

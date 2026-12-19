@@ -29,7 +29,7 @@ func (a *App) View() string {
 	}
 
 	rows[0] = a.headerLine(p, w)
-	a.drawConversations(rows, p)
+	fading := a.drawConversations(rows, p)
 
 	if strip := g.activityRows; strip > 0 {
 		region, _ := a.surfaceRegion("activity")
@@ -44,7 +44,7 @@ func (a *App) View() string {
 	}
 
 	if g.noticeRow >= 0 {
-		rows[g.noticeRow] = base(p, "  "+ink(p.Accent, ansi.Truncate(a.workspaceNotice(p), w-4, "…")), w)
+		rows[g.noticeRow] = base(p, "  "+ink(p.Accent, ansi.Truncate(a.workspaceNotice(p, fading), w-4, "…")), w)
 	}
 	if g.commandRow >= 0 {
 		footer := "  " + keyHints(a.Config.Keys["send"]+" send · "+a.Config.Keys["focus"]+" focus · : commands · /help help · "+a.Config.Keys["quit"]+" quit", p)
@@ -98,7 +98,7 @@ func (a *App) View() string {
 }
 
 // workspaceNotice formats the shown conversation even while a background callback owns the loop.
-func (a *App) workspaceNotice(p palette) string {
+func (a *App) workspaceNotice(p palette, fading bool) string {
 	status := a.noticeText(a.shown.notice, p)
 	if waiting := a.waiting(); waiting != "" {
 		status = waiting + " waiting" + tip(" · ", "/pending opens it now", p)
@@ -113,8 +113,11 @@ func (a *App) workspaceNotice(p palette) string {
 	}
 
 	if a.shown.busy {
-		frames := []string{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"}
-		status = frames[a.frame%len(frames)] + " " + a.shown.phase + tip(" · ", a.Config.Keys["cancel"]+" cancels", p)
+		mark := a.watchMark(p)
+		if fading {
+			mark = "   "
+		}
+		status = mark + " " + a.shown.phase + tip(" · ", a.Config.Keys["cancel"]+" cancels", p)
 		if len(a.shown.queued) > 0 {
 			status += fmt.Sprintf(" · %d queued", len(a.shown.queued))
 		}

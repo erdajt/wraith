@@ -280,6 +280,12 @@ func (a *App) startChatSubmission(submission *chatSubmission) tea.Cmd {
 	a.compacting = false
 	a.partial = session.Message{Role: "assistant"}
 	a.phase = "connecting"
+	a.fadeUntil = 0
+	if submission != nil && len(submission.Before.Messages) == 0 && a.Config.Animations && a.onScreen() {
+		if _, custom := a.surfaceRegion("welcome"); !custom {
+			a.fadeUntil = a.frame + fadeFrames
+		}
+	}
 
 	req := a.chatRequest(a.Session, think)
 	client, owner := a.Client, a.conversation

@@ -9,7 +9,8 @@ import (
 
 // drawConversations renders each leaf with its own viewport, search and selection.
 // a window that floats over the whole screen is left out: it is drawn once the prompt and the rows under it are.
-func (a *App) drawConversations(rows []string, p palette) {
+func (a *App) drawConversations(rows []string, p palette) bool {
+	fading := false
 	places := a.windowPlaces()
 	bodyTop := a.geometry().body.y
 	a.settleViews(places)
@@ -74,6 +75,8 @@ func (a *App) drawConversations(rows []string, p palette) {
 				frame[y] = base(p, strings.Repeat(" ", pad)+line, place.width)
 				y++
 			}
+		} else if step, fading := a.hoodFade(); fading && place.id == a.windowID {
+			fading = a.drawHoodFade(frame, place.width, max(0, len(lines)-start), step, p)
 		}
 
 		a.overlay(rows, frame, place.x, place.y)
@@ -94,6 +97,7 @@ func (a *App) drawConversations(rows []string, p palette) {
 			a.overlay(rows, []string{ink(border, strings.Repeat("─", place.width))}, place.x, place.y-1)
 		}
 	}
+	return fading
 }
 
 // drawScreenFloats draws the windows that float over the whole screen, above the prompt and what is under it.
