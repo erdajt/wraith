@@ -13,6 +13,7 @@ type promptFork struct {
 	input     *vim.Buffer
 	id, draft string
 	archives  int
+	editor    bool
 }
 
 // editMessage opens the same guarded choice for native and extension entry points.
@@ -40,6 +41,7 @@ func (a *App) confirmFork(index int) tea.Cmd {
 
 	a.popup = &menu{Kind: "fork", Title: "edit this prompt in a new conversation?", Fork: request, Items: []item{
 		{"edit in draft · keep files", "draft", "earlier messages are copied; the original conversation stays saved"},
+		{"edit in editor · keep files", "editor", "open the configured editor; saving leaves an unsent draft"},
 		{"cancel", "cancel", "keep this conversation and draft"},
 	}}
 	return nil
@@ -140,6 +142,11 @@ func (a *App) forkPrompt(request *promptFork, replace bool) tea.Cmd {
 
 	if err := a.refreshVariables(); err != nil {
 		a.notice = err.Error()
+		return nil
+	}
+
+	if request.editor {
+		return a.edit("draft", "", "", -1)
 	}
 	return nil
 }

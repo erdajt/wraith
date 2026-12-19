@@ -169,6 +169,11 @@ func (a *App) menuKey(k tea.KeyMsg) tea.Cmd {
 			if choice.Value == "draft" {
 				return a.forkPrompt(m.Fork, false)
 			}
+			if choice.Value == "editor" && m.Fork != nil {
+				request := *m.Fork
+				request.editor = true
+				return a.forkPrompt(&request, false)
+			}
 		case "fork-draft":
 			if choice.Value == "replace" {
 				return a.forkPrompt(m.Fork, true)

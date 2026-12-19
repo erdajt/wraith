@@ -11,6 +11,7 @@ import (
 	"github.com/erdajt/wraith/internal/editor"
 	"github.com/erdajt/wraith/internal/fsutil"
 	"github.com/erdajt/wraith/internal/terminal"
+	"github.com/erdajt/wraith/internal/vim"
 )
 
 type stagedEdit struct {
@@ -26,6 +27,8 @@ type editedMsg struct {
 	Staged         *stagedEdit
 	Kind, Language string
 	SessionID      string
+	Input          *vim.Buffer
+	Draft          string
 	File           *editor.File
 	Index          int
 	Err            error
@@ -38,7 +41,16 @@ func (a *App) edit(kind, language, text string, index int) tea.Cmd {
 		a.notice = "close the preview before opening the editor"
 		return nil
 	}
+
 	sessionID := a.Session.ID
+	draft := editedMsg{owner: a.conversation, SessionID: sessionID}
+	if kind == "draft" {
+		draft.Input, draft.Draft = a.Prompt, a.Prompt.String()
+		if !a.draftEditCurrent(draft) {
+			return nil
+		}
+	}
+
 	var call *toolCall
 	var change *fileChange
 	parent := a.popup
@@ -52,6 +64,9 @@ func (a *App) edit(kind, language, text string, index int) tea.Cmd {
 	}
 	if a.shown.busy || a.busy && a.conversation == a.root() {
 		return a.afterTurn("editor", "the editor", func() tea.Cmd {
+			if kind == "draft" && !a.draftEditCurrent(draft) {
+				return nil
+			}
 			if kind == "file" && a.Session.ID != sessionID {
 				a.notice = "the file editor was set aside when the conversation changed"
 				return nil
@@ -122,7 +137,7 @@ func (a *App) edit(kind, language, text string, index int) tea.Cmd {
 		ext = ".env"
 	case "output":
 		ext = ".log"
-	case "prompt":
+	case "prompt", "draft":
 		text = a.Prompt.String()
 	case "instructions":
 		text = a.Instructions
@@ -194,8 +209,17 @@ func (a *App) edit(kind, language, text string, index int) tea.Cmd {
 		a.popup = nil
 	}
 	return tea.ExecProcess(cmd, func(err error) tea.Msg {
-		return editedMsg{owner: owner, Kind: kind, Language: language, File: f, Index: index, Err: err, Staged: staged, Call: call, Change: change, Parent: parent, SessionID: sessionID}
+		return editedMsg{owner: owner, Kind: kind, Language: language, File: f, Index: index, Err: err, Staged: staged, Call: call, Change: change, Parent: parent, SessionID: sessionID, Input: draft.Input, Draft: draft.Draft}
 	})
+}
+
+// draftEditCurrent keeps a historical prompt edit attached to its original input.
+func (a *App) draftEditCurrent(m editedMsg) bool {
+	if !a.onScreen() || a.conversation != m.owner || a.Session.ID != m.SessionID || a.Prompt != m.Input || a.Prompt.String() != m.Draft {
+		a.notice = "the conversation or draft changed while the editor was waiting"
+		return false
+	}
+	return true
 }
 
 // editResponse edits an assistant response or requests a fork before editing a user message.
@@ -308,7 +332,21 @@ func (a *App) applyEdit(m editedMsg) tea.Cmd {
 		}
 		applied = true
 		return a.environmentCommand(string(a.envEdit.Scope), true)
-	case "prompt":
+	case "prompt", "draft":
+		if m.Kind == "draft" {
+			if !a.draftEditCurrent(m) {
+				return nil
+			}
+
+			candidate := a.Session.Clone()
+			candidate.Draft = text
+			if err := a.Store.Save(candidate); err != nil {
+				a.notice = err.Error()
+				return nil
+			}
+			a.Session = candidate
+		}
+
 		a.Prompt.Set(text)
 		a.focus = "prompt"
 		applied = true
