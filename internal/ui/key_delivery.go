@@ -36,6 +36,8 @@ func (a *App) dispatchKeys(m queuedKeysMsg) tea.Cmd {
 			a.notice = "remaining key sequence cancelled after focus changed"
 			break
 		}
+
+		a.cancelMouseRow()
 		var cmd tea.Cmd
 		if m.Mapped {
 			cmd = a.key(key)

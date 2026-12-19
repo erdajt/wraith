@@ -54,6 +54,10 @@ func TestAWindowWithTheCursorKeepsItsPlaceAndSaysThereIsMore(t *testing.T) {
 	}
 	label, x, y := a.unseenMark(a.windowPlaces()[0])
 	a.mouse(tea.MouseMsg{X: x + 1, Y: y, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
+	if a.follow || a.offset != 0 {
+		t.Fatal("press followed the new response before release")
+	}
+	a.mouse(tea.MouseMsg{X: x + 1, Y: y, Action: tea.MouseActionRelease, Button: tea.MouseButtonLeft})
 	if screen = ansi.Strip(a.View()); label == "" || !a.follow || a.unseen || strings.Contains(screen, "↓ new") || a.chatCursor < a.offset {
 		t.Fatalf("a click on the mark did not take the window to the end: follow=%v unseen=%v", a.follow, a.unseen)
 	}
@@ -139,6 +143,10 @@ func TestAWindowThatShowsTheEndFollowsWhateverLeftItThere(t *testing.T) {
 	grow(a)
 	_, x, y := a.unseenMark(a.windowPlaces()[0])
 	a.mouse(tea.MouseMsg{X: x + 1, Y: y, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
+	if a.follow || a.visualMode != "v" {
+		t.Fatal("press cleared selection before release")
+	}
+	a.mouse(tea.MouseMsg{X: x + 1, Y: y, Action: tea.MouseActionRelease, Button: tea.MouseButtonLeft})
 	if screen := ansi.Strip(a.View()); !a.follow || a.visualMode != "" || strings.Contains(screen, "↓ new") {
 		t.Fatalf("a click on the mark left the window with its selection where it was: follow=%v", a.follow)
 	}

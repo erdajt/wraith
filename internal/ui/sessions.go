@@ -170,6 +170,7 @@ func (a *App) SessionError(err error) {
 
 // resetChatNavigation clears conversation cursor, selection, search and thinking expansion state.
 func (a *App) resetChatNavigation() {
+	a.resetMouseRows()
 	for _, view := range a.windows {
 		*view = conversationView{chatCursor: -1, follow: true}
 	}

@@ -31,6 +31,9 @@ func (a *App) refreshVariables() error {
 	if err != nil {
 		return err
 	}
+	if a.onScreen() && !a.Variables.Equal(state.Snapshot) {
+		a.resetMouseRows()
+	}
 	a.Variables = state.Snapshot
 	a.variableInventory = inventory
 	client := *a.Client

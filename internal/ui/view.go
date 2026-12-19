@@ -14,6 +14,8 @@ import (
 func (a *App) View() string {
 	a.promptFrame = promptFrame{}
 	a.regionFrame = nil
+	a.mouseFrame, a.mouseLayout = nil, nil
+	defer a.finishMouseFrame()
 	p := a.Config.Palette()
 	if a.width < 50 || a.height < 18 {
 		return "wraith needs a terminal at least 50 columns × 18 rows.\nresize the terminal" + tip(" · ", a.Config.Keys["quit"]+" quit", p)
@@ -31,6 +33,7 @@ func (a *App) View() string {
 	}
 
 	rows[0] = a.headerLine(p, w)
+	a.mouseLayout = a.windowPlaces()
 	a.drawConversations(rows, p)
 
 	if strip := g.activityRows; strip > 0 {

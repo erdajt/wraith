@@ -194,6 +194,9 @@ type App struct {
 	promptFrame                    promptFrame
 	regionFrame                    []regionHit
 	regionPress                    *regionPress
+	mouseFrame                     []mousePaneHit
+	mouseLayout                    []windowPlace
+	mousePress                     *mouseRowPress
 	clipboard                      clipboardState
 	width, height                  int
 	focus                          string

@@ -17,6 +17,8 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		model, cmd := a.Update(work.Msg)
 		return model, tea.Batch(cmd, a.listen())
 	}
+	a.reconcileMouseRows()
+	defer a.reconcileMouseRows()
 	a.reconcileClipboard()
 	defer a.reconcileClipboard()
 	a.reconcileRegionPress()

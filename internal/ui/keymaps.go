@@ -77,6 +77,7 @@ func (a *App) keyScope() string { return a.keyOwner() + ":" + a.inputMode() }
 
 // key resolves user mappings before forwarding unmatched input to its original editor.
 func (a *App) key(k tea.KeyMsg) tea.Cmd {
+	a.cancelMouseRow()
 	if k.Type == tea.KeyEsc && k.Alt {
 		k.Alt = false
 		return tea.Batch(a.key(k), a.key(k))
@@ -221,6 +222,8 @@ func (a *App) keymapTimeout(serial uint64) tea.Cmd {
 	if a.popup == nil && a.shown.inspection == nil && a.shellFocused() && !match.Exact {
 		return nil
 	}
+
+	a.cancelMouseRow()
 	if match.Exact {
 		if match.Action == "focus.next" && len(keys) == 1 {
 			if cmd, handled := a.completionKey(keys[0]); handled {

@@ -26,6 +26,7 @@ func (a *App) drawConversations(rows []string, p palette) {
 
 		lines := a.windowTranscript(view, max(10, place.width-5), focused)
 		start := view.viewportStart(place.height)
+		a.recordMouseRows(place, lines, start)
 		if focused && view.follow && view.chatCursor >= 0 && view.chatCursor < start {
 			view.chatCursor, view.chatColumn = start, 0
 		}

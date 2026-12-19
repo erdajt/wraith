@@ -19,8 +19,12 @@ func TestWindowMouseCoordinatesAndSideShellBounds(t *testing.T) {
 		if place.x+place.width > a.mainWidth() || place.y+place.height > 1+a.bodyHeight() {
 			t.Fatal("conversation crossed shared prompt or side shell")
 		}
+		a.View()
+		row := a.windows[place.id].offset + 1
+		source := a.windows[place.id].rows[row].Source
 		a.mouse(tea.MouseMsg{X: place.x + 3, Y: place.y + 1, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
-		if a.windowID != place.id || a.chatColumn != 1 {
+		a.mouse(tea.MouseMsg{X: place.x + 3, Y: place.y + 1, Action: tea.MouseActionRelease, Button: tea.MouseButtonLeft})
+		if a.windowID != place.id || a.chatColumn != 1 || a.chatCursor != row || a.rows[a.chatCursor].Source != source {
 			t.Fatalf("mouse did not focus leaf %d", place.id)
 		}
 	}

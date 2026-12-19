@@ -211,6 +211,10 @@ func TestDraftRowInputAndStaleSelection(t *testing.T) {
 				if action == "mouse" {
 					place := a.windowPlaces()[0]
 					a.Update(tea.MouseMsg{X: place.x + 3, Y: place.y + row - a.offset, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
+					if a.inspection != nil {
+						t.Fatal("press opened preview before release")
+					}
+					a.Update(tea.MouseMsg{X: place.x + 3, Y: place.y + row - a.offset, Action: tea.MouseActionRelease, Button: tea.MouseButtonLeft})
 				} else if action == "enter" {
 					a.Update(tea.KeyMsg{Type: tea.KeyEnter})
 				} else {
@@ -273,6 +277,8 @@ func TestDraftRowClickKeepsPluginSourceAndWindow(t *testing.T) {
 				t.Fatal("disabled mouse opened a preview")
 			}
 			a.Config.Appearance.Mouse = true
+			a.Update(click)
+			click.Action = tea.MouseActionRelease
 			a.Update(click)
 			if a.inspection == nil || a.windowID != clicked || a.inspection.Preview.readers[0].Buffer.String() != "before" || a.inspection.Preview.readers[1].Buffer.String() != "after" {
 				t.Fatal("click lost plugin recipe or window focus")

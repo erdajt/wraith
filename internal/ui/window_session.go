@@ -4,6 +4,7 @@ import "github.com/erdajt/wraith/internal/session"
 
 // remapConversation carries retained message anchors across compaction and forks.
 func (a *App) remapConversation(old, next []session.Message) {
+	a.resetMouseRows()
 	mapping := make(map[int]int, len(next))
 	before := len(old) - 1
 	if len(next) <= len(old) {

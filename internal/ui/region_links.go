@@ -61,7 +61,11 @@ func (a *App) recordRegionLinks(region plugin.SurfaceRegion, row int, native boo
 }
 
 func (a *App) regionInputAvailable() bool {
-	if !a.Config.Appearance.Mouse || a.width < 50 || a.height < 18 || !a.onScreen() || a.shown.inspection != nil || a.editing || a.popup != nil || a.lent != nil || a.pluginDialog != nil || a.deciding() {
+	return a.Config.Appearance.Mouse && a.pointerInputAvailable()
+}
+
+func (a *App) pointerInputAvailable() bool {
+	if a.width < 50 || a.height < 18 || !a.onScreen() || a.shown.inspection != nil || a.editing || a.popup != nil || a.lent != nil || a.pluginDialog != nil || a.deciding() {
 		return false
 	}
 	_, _, completing := a.completions()
