@@ -191,6 +191,8 @@ type App struct {
 	promptCache                    promptCache
 	promptScroll                   promptScroll
 	promptFrame                    promptFrame
+	regionFrame                    []regionHit
+	regionPress                    *regionPress
 	width, height                  int
 	focus                          string
 	command                        string

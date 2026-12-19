@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -12,6 +13,7 @@ import (
 // a waiting request stays in the status line until it is answered: a notice cannot overwrite it.
 func (a *App) View() string {
 	a.promptFrame = promptFrame{}
+	a.regionFrame = nil
 	p := a.Config.Palette()
 	if a.width < 50 || a.height < 18 {
 		return "wraith needs a terminal at least 50 columns × 18 rows.\nresize the terminal" + tip(" · ", a.Config.Keys["quit"]+" quit", p)
@@ -88,12 +90,13 @@ func (a *App) View() string {
 
 	if a.promptControlsAvailable() {
 		for i, control := range frame.controls {
-			if a.promptControlCovered(control) {
+			if a.screenRectCovered(windowRect{control.x, control.y, control.width, 1}) {
 				frame.controls[i] = promptControl{}
 			}
 		}
 		a.promptFrame = frame
 	}
+	a.regionFrame = slices.DeleteFunc(a.regionFrame, func(hit regionHit) bool { return !a.validRegionHit(hit) })
 	return strings.Join(rows, "\n")
 }
 

@@ -98,6 +98,7 @@ wraith.capabilities = {
 	regions = true,
 	compact_header = true,
 	context_region = true,
+	region_links = true,
 	latest_user = true,
 	activity_region = true,
 	job_event_labels = true,

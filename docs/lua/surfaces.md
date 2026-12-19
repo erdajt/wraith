@@ -118,7 +118,7 @@ opening a view or changing its buffer applies the requested cursor and mode with
 
 changing kind or placement moves the existing view. requested split sizes adjust the nearest matching divider and respect minimum visible sizes. terminal resize clips floats and may hide split branches until space returns. user divider changes update owned window geometry. `focus` is an operation request, not persistent focus state. window `mode` records normal versus insertion cursor behavior; visual selection and search remain transient state in each view.
 
-native approvals, editors and modal dialogs retain input ownership. focus requests that would replace them fail. passive regions never capture input.
+native approvals, editors and modal dialogs retain input ownership. focus requests that would replace them fail. regions do not take keyboard focus; their links dispatch existing actions on a completed mouse click.
 
 ## presentation regions
 
@@ -148,7 +148,7 @@ wraith.regions.set(header, { lines = { "review workspace · ready" } })
 
 frames use `lines` and the same typed `spans` as buffers. the newest live region wins a replacement slot; removing it reveals the previous owner. body overlays compose in creation order. sidebar width reduces conversation space without shrinking the prompt. frames clip to available space and remain below dialogs and floating windows.
 
-region link data uses `links = { { start = 0, ["end"] = 5, action = "message.jump", argument = id } }`. only use links when `wraith.capabilities.region_links` is true; the data contract alone does not enable clicks. header, footer and context accept at most 32 nonoverlapping links on their single line. positions are zero-based, half-open rune columns and must fall on whole grapheme boundaries. the action must already be registered and fit 128 UTF-8 bytes; its argument is at most 8192 UTF-8 bytes without NUL. omitted links remain on a patch; `links = {}` clears them. changing text must leave retained ranges valid, or clear/update the links in the same patch. links have their own bounded payload, separate from the text-byte limit.
+behind `wraith.capabilities.region_links`, clickable region text uses `links = { { start = 0, ["end"] = 5, action = "message.jump", argument = id } }`. header, footer and context accept at most 32 nonoverlapping links on their single line. positions are zero-based, half-open rune columns and must fall on whole grapheme boundaries. the action must already be registered and fit 128 UTF-8 bytes; its argument is at most 8192 UTF-8 bytes without NUL. omitted links remain on a patch; `links = {}` clears them. changing text must leave retained ranges valid, or clear/update the links in the same patch. links have their own bounded payload, separate from the text-byte limit. clicks act on release at the pressed cell. movement, changed frames or commands, switching conversations, resizing, unloads and covering dialogs cancel the click. only visible source cells are clickable, including expanded tabs; padding and clipped glyphs are not. `appearance.mouse` gates links, and command completion or a modal retains input priority.
 
 ## pictures in text
 

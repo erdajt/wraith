@@ -82,13 +82,13 @@ func (a *App) promptControlsAvailable() bool {
 		!a.editing && a.popup == nil && a.lent == nil && a.pluginDialog == nil && !a.deciding()
 }
 
-func (a *App) promptControlCovered(c promptControl) bool {
+func (a *App) screenRectCovered(c windowRect) bool {
 	if c.width == 0 {
 		return false
 	}
 
 	for _, place := range a.windowPlaces() {
-		if a.overScreen(place.id) && c.y >= place.y && c.y < place.y+place.height && c.x < place.x+place.width && c.x+c.width > place.x {
+		if a.overScreen(place.id) && c.y < place.y+place.height && c.y+c.height > place.y && c.x < place.x+place.width && c.x+c.width > place.x {
 			return true
 		}
 	}
@@ -106,11 +106,11 @@ func (a *App) promptMouse(m tea.MouseMsg) bool {
 			continue
 		}
 
-		if a.promptControlCovered(promptControl{m.X, m.Y, 1, 0}) {
+		if a.screenRectCovered(windowRect{m.X, m.Y, 1, 1}) {
 			return false
 		}
 
-		if a.Config.Appearance.Mouse && a.promptControlsAvailable() && f.identity.matches(a.promptIdentity()) && f.shape == a.promptShape(a.geometry()) && !a.promptControlCovered(c) {
+		if a.Config.Appearance.Mouse && a.promptControlsAvailable() && f.identity.matches(a.promptIdentity()) && f.shape == a.promptShape(a.geometry()) && !a.screenRectCovered(windowRect{c.x, c.y, c.width, 1}) {
 			a.scrollPrompt(c.edge)
 		}
 		return true

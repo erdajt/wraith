@@ -23,20 +23,7 @@ func styledSurfaceLine(line string, row int, spans []plugin.SurfaceSpan, p palet
 		start         bool
 	}
 	runes := []rune(line)
-	starts, ends, cells := make([]int, len(runes)+1), make([]int, len(runes)+1), make([]int, len(runes)+1)
-	position, column := 0, 0
-	clusters := uniseg.NewGraphemes(line)
-	for clusters.Next() {
-		next := position + utf8.RuneCountInString(clusters.Str())
-		for i := position; i < next; i++ {
-			starts[i], ends[i+1] = position, next
-			cells[i] = column
-		}
-		_, width := displayCluster(clusters.Str(), column)
-		column += width
-		position = next
-	}
-	starts[len(runes)], cells[len(runes)] = len(runes), column
+	starts, ends, cells := surfaceLineCoordinates(line)
 	var boundaries []boundary
 	for i, span := range spans {
 		if span.Start.Line > row || span.End.Line < row {
@@ -116,4 +103,24 @@ func surfaceStyle(text string, style plugin.SurfaceStyle, p palette) string {
 		codes = append(codes, "4")
 	}
 	return "\x1b[" + strings.Join(codes, ";") + "m" + text + reset
+}
+
+// surfaceLineCoordinates shares grapheme and safe display cells between styles and actions.
+func surfaceLineCoordinates(line string) (starts, ends, cells []int) {
+	runes := []rune(line)
+	starts, ends, cells = make([]int, len(runes)+1), make([]int, len(runes)+1), make([]int, len(runes)+1)
+	position, column := 0, 0
+	clusters := uniseg.NewGraphemes(line)
+	for clusters.Next() {
+		next := position + utf8.RuneCountInString(clusters.Str())
+		for i := position; i < next; i++ {
+			starts[i], ends[i+1] = position, next
+			cells[i] = column
+		}
+		_, width := displayCluster(clusters.Str(), column)
+		column += width
+		position = next
+	}
+	starts[len(runes)], cells[len(runes)] = len(runes), column
+	return starts, ends, cells
 }

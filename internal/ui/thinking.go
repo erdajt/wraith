@@ -44,6 +44,10 @@ func (a *App) toggleThinking(index int) {
 
 // mouse toggles a clicked thinking heading when no popup or terminal covers it.
 func (a *App) mouse(m tea.MouseMsg) tea.Cmd {
+	if a.regionPress != nil {
+		return a.finishRegionPress(m)
+	}
+
 	if preview := a.previewMenu(); a.Config.Appearance.Mouse && preview != nil {
 		for _, action := range preview.Preview.actions {
 			if m.Action == tea.MouseActionPress && m.Button == tea.MouseButtonLeft &&
@@ -60,12 +64,21 @@ func (a *App) mouse(m tea.MouseMsg) tea.Cmd {
 		return nil
 	}
 
+	if a.beginRegionPress(m) {
+		return nil
+	}
+
 	if a.promptMouse(m) {
 		return nil
 	}
 
 	body := a.geometry().body
-	if !a.Config.Appearance.Mouse || a.popup != nil || a.lent != nil || a.pluginDialog != nil || m.X < body.x || m.X >= body.x+body.width || m.Y < body.y || m.Y >= body.y+body.height {
+	if !a.Config.Appearance.Mouse || a.popup != nil || a.lent != nil || a.pluginDialog != nil {
+		return nil
+	}
+
+	outside := m.X < body.x || m.X >= body.x+body.width || m.Y < body.y || m.Y >= body.y+body.height
+	if outside && !a.screenRectCovered(windowRect{m.X, m.Y, 1, 1}) {
 		return nil
 	}
 
