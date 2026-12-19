@@ -6,6 +6,8 @@ bindings depend on focus and mode. the native header shows editing and execution
 
 ## prompt
 
+the mouse wheel scrolls the conversation pane under the pointer without moving input focus. `appearance.mouse_scroll_lines` sets rows per step (3 by default, 1–20). scrolling away from the tail holds that reading position during incoming output; returning to the tail or moving the transcript cursor by key resumes normal follow behavior.
+
 the prompt spans the screen above the statusline, or at the bottom when no statusline is loaded. its square frame contains one editable row initially and grows to `appearance.prompt_max_lines` (zero uses one third of the screen), leaving room for the conversation. the frame does not count toward that cap; `appearance.prompt_border = false` removes it. `↑N` and `↓N` count hidden wrapped rows; click either to jump to that edge without moving the editor cursor. native editor input resumes cursor-follow. `prompt.scroll_top` and `prompt.scroll_bottom` expose these viewport actions for custom mappings. a plugin that replaces the prompt controls the content inside its frame instead. unused notice, command and footer rows return their space to the conversation. command and search entry always stay visible; key hints use a row only with tips enabled.
 
 | key | action |

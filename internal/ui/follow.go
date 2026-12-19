@@ -20,7 +20,7 @@ func (a *App) settleViews(places []windowPlace) {
 	}
 
 	for _, place := range places {
-		if view := a.windows[place.id]; view.surface == nil && !a.cursorIn(place.id) && (oldest == 0 || place.id < oldest) {
+		if view := a.windows[place.id]; view.surface == nil && !view.jumpHold && !a.cursorIn(place.id) && (oldest == 0 || place.id < oldest) {
 			oldest = place.id
 		}
 	}

@@ -62,6 +62,36 @@ func TestPromptCapDefaultsAndBounds(t *testing.T) {
 	}
 }
 
+func TestMouseScrollDefaultsBoundsAndPersistence(t *testing.T) {
+	for _, count := range []int{-1, 0, 1, 20, 21} {
+		path := File(t.TempDir())
+		source := fmt.Sprintf("appearance:\n  mouse_scroll_lines: %d\n", count)
+		if count == -1 {
+			source, count = "version: 4\n", 3
+		}
+		if err := os.WriteFile(path, []byte(source), 0600); err != nil {
+			t.Fatal(err)
+		}
+		got, err := Load(path)
+		if count == 0 || count == 21 {
+			if err == nil {
+				t.Fatal("accepted invalid mouse scroll lines")
+			}
+			continue
+		}
+		if err != nil || got.Appearance.MouseScrollLines != count {
+			t.Fatalf("load scroll lines %d: %v", count, err)
+		}
+		if err := Save(path, got); err != nil {
+			t.Fatal(err)
+		}
+		got, err = Load(path)
+		if err != nil || got.Appearance.MouseScrollLines != count {
+			t.Fatalf("persist scroll lines %d: %v", count, err)
+		}
+	}
+}
+
 func TestPromptBorderDefaultsAndPersistence(t *testing.T) {
 	for _, setting := range []string{"", "appearance:\n  prompt_border: false\n"} {
 		path := File(t.TempDir())

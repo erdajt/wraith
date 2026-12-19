@@ -82,6 +82,13 @@ func (a *App) mouse(m tea.MouseMsg) tea.Cmd {
 		return nil
 	}
 
+	if m.Button == tea.MouseButtonWheelUp || m.Button == tea.MouseButtonWheelDown {
+		if a.regionInputAvailable() {
+			a.scrollConversation(m)
+		}
+		return nil
+	}
+
 	if m.Action != tea.MouseActionPress || m.Button != tea.MouseButtonLeft {
 		return nil
 	}

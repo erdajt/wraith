@@ -58,8 +58,12 @@ end)`)
 	a.Session.Messages = append(a.Session.Messages, session.Message{Role: "user", Content: "next"})
 	a.windowAction("o")
 	a.View()
+	if a.follow || !a.jumpHold || a.offset != 0 {
+		t.Fatal("inactive-pane growth lost explicit jump hold")
+	}
+	a.toEnd(a.windowID)
 	if !a.follow || a.jumpHold {
-		t.Fatal("inactive-pane follow retained old jump hold")
+		t.Fatal("returning to tail retained inactive jump hold")
 	}
 }
 

@@ -45,6 +45,7 @@
 ---@field prompt_max_lines integer
 ---@field preview_lines integer
 ---@field background string
+---@field mouse_scroll_lines integer
 ---@field mouse boolean
 ---@field thinking boolean
 
@@ -56,6 +57,7 @@
 ---@field prompt_max_lines? integer
 ---@field preview_lines? integer
 ---@field background? string
+---@field mouse_scroll_lines? integer
 ---@field mouse? boolean
 ---@field thinking? boolean
 
