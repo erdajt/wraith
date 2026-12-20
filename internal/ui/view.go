@@ -16,8 +16,8 @@ func (a *App) View() string {
 	a.regionFrame = nil
 	a.mouseFrame, a.mouseLayout = nil, nil
 	defer a.finishMouseFrame()
-	a.lastHood = hoodOrigin{}
-	defer a.reconcileHood()
+	a.lastEmblem = emblemOrigin{}
+	defer a.reconcileEmblem()
 	p := a.Config.Palette()
 	if a.width < 50 || a.height < 18 {
 		return "wraith needs a terminal at least 50 columns × 18 rows.\nresize the terminal" + tip(" · ", a.Config.Keys["quit"]+" quit", p)
@@ -122,7 +122,7 @@ func (a *App) workspaceNotice(p palette, fading bool) string {
 
 	queued := ""
 	if a.shown.busy {
-		mark := a.watchMark(p)
+		mark := a.workingMark(a.workingFrame(a.shown.busy), p)
 		if fading {
 			mark = "   "
 		}

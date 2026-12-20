@@ -11,23 +11,22 @@ import (
 )
 
 const (
-	hoodWidth     = 40
-	hoodHeight    = 32
-	openingFrames = 10
-	idleFrames    = 32
-	blinkAt       = 22
+	emblemWidth      = 40
+	emblemHeight     = 32
+	openingFrames    = 10
+	idleFrames       = 32
+	emblemFadeFrames = 22
 )
 
 const (
-	hoodOpening = iota
-	hoodIdle
-	hoodDissolve
+	emblemOpening = iota
+	emblemIdle
 )
 
-//go:embed slipstream.png
-var slipstreamPNG []byte
+//go:embed luna.png
+var lunaPNG []byte
 
-var slipstream = markSheet(slipstreamPNG)
+var luna = markSheet(lunaPNG)
 
 func markSheet(data []byte) *image.Paletted {
 	img, err := png.Decode(bytes.NewReader(data))
@@ -37,7 +36,7 @@ func markSheet(data []byte) *image.Paletted {
 	return img.(*image.Paletted)
 }
 
-func hoodColumns(width, height int) int {
+func emblemColumns(width, height int) int {
 	switch {
 	case width >= 40 && height >= 22:
 		return 40
@@ -51,51 +50,35 @@ func hoodColumns(width, height int) int {
 	return 0
 }
 
-var clothLight = [blinkAt]uint8{15, 15, 14, 13, 12, 10, 8, 6, 4, 3, 2, 1}
-
-// each atlas row holds one sequence. the three inks each have fifteen levels for the dissolve.
-func hoodLines(sequence, frame, columns, dissolve int, p palette) []string {
-	rows := columns * hoodHeight / hoodWidth / 2
+func emblemLines(sequence, frame, columns, fade int, p palette) []string {
+	rows := columns * emblemHeight / emblemWidth / 2
 	lines := make([]string, rows)
-	var foreground [46]string
 
-	back, _ := strconv.ParseUint(strings.TrimPrefix(p.Ink, "#"), 16, 24)
-	for i, hex := range [...]string{p.FG, p.Muted, p.Accent} {
-		full, _ := strconv.ParseUint(strings.TrimPrefix(hex, "#"), 16, 24)
-		first := 15
-		if dissolve >= 0 {
-			first = 1
-		}
-		for level := first; level <= 15; level++ {
+	inks := [...]string{"", p.FG, p.Muted, p.Accent}
+	var foreground [4]string
+	for i := 1; i < len(inks); i++ {
+		foreground[i] = color(inks[i], false)
+		if fade >= 0 {
+			full, _ := strconv.ParseUint(strings.TrimPrefix(inks[i], "#"), 16, 24)
+			back, _ := strconv.ParseUint(strings.TrimPrefix(p.Ink, "#"), 16, 24)
+			level := uint64(max(0, emblemFadeFrames-1-fade))
 			var rgb [3]uint64
 			for j, shift := range [...]uint{16, 8, 0} {
-				rgb[j] = ((full>>shift&255)*uint64(level) + (back>>shift&255)*uint64(15-level) + 7) / 15
+				rgb[j] = ((full>>shift&255)*level + (back>>shift&255)*(emblemFadeFrames-1-level)) / (emblemFadeFrames - 1)
 			}
-			code := fmt.Sprintf(";2;%d;%d;%d", rgb[0], rgb[1], rgb[2])
-			foreground[15*i+level] = "38" + code
+			foreground[i] = fmt.Sprintf("38;2;%d;%d;%d", rgb[0], rgb[1], rgb[2])
 		}
 	}
 
 	for y := range lines {
 		var line strings.Builder
 		pixel := func(x, dy int) uint8 {
-			sx := (2*x + 1) * hoodWidth / (2 * columns)
-			sy := (2*(2*y+dy) + 1) * hoodHeight / (4 * rows)
-			source := slipstream.ColorIndexAt(frame*hoodWidth+sx, sequence*hoodHeight+sy)
-			if dissolve < 0 {
-				return source
-			}
-			level := clothLight[dissolve]
-			if eye := slipstream.ColorIndexAt(dissolve*hoodWidth+sx, hoodDissolve*hoodHeight+sy); eye != 0 {
-				if eye > 30 && source > 30 {
-					return max(eye, 30+level)
-				}
-				return eye
-			}
-			if source == 0 || level == 0 {
+			if fade >= emblemFadeFrames-1 {
 				return 0
 			}
-			return source - 15 + level
+			sx := (2*x + 1) * emblemWidth / (2 * columns)
+			sy := (2*(2*y+dy) + 1) * emblemHeight / (4 * rows)
+			return luna.ColorIndexAt(frame*emblemWidth+sx, sequence*emblemHeight+sy)
 		}
 		for x := 0; x < columns; {
 			top, bottom := pixel(x, 0), pixel(x, 1)
@@ -115,7 +98,7 @@ func hoodLines(sequence, frame, columns, dissolve int, p palette) []string {
 				glyph, style = "▀", foreground[top]
 			default:
 				glyph, style = "█", foreground[top]
-				if bottom > 30 {
+				if bottom == 3 {
 					style = foreground[bottom]
 				}
 			}

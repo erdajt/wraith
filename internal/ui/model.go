@@ -152,9 +152,9 @@ type App struct {
 	pictures               io.Writer
 	picturesSent           map[int]bool
 	picturesOf             *plugin.Runtime
-	watchColors            [3]string
-	lastHood               hoodOrigin
-	handoff                *hoodHandoff
+	workingColors          [3]string
+	lastEmblem             emblemOrigin
+	handoff                *emblemHandoff
 	jobsRead               time.Time
 	home                   *conversation
 	lent                   *conversation

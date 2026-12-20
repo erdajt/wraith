@@ -13,8 +13,8 @@ import (
 // on a tick results are routed once, then every conversation takes its own next step.
 func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch m := msg.(type) {
-	case hoodTick:
-		return a, a.advanceHood(m)
+	case emblemTick:
+		return a, a.advanceEmblem(m)
 	case promptHistoryMsg:
 		return a, a.finishPromptHistory(m)
 	case draftRefresh:

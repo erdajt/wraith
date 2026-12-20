@@ -305,10 +305,10 @@ func (a *App) startChatSubmission(submission *chatSubmission) tea.Cmd {
 		})
 		a.post(streamMsg{owner: owner, Serial: serial, Chunk: r, Final: true, Err: e, Submission: submission})
 	}()
-	if submission != nil && submission.From == 0 && a.Config.Animations && a.onScreen() && a.lastHood.owner == owner {
-		if pane, visible := a.hoodPane(a.lastHood); visible {
-			owner.watchSince = a.frame
-			a.handoff = &hoodHandoff{hoodOrigin: a.lastHood, start: time.Now(), serial: serial, pane: pane}
+	if submission != nil && submission.From == 0 && a.Config.Animations && a.onScreen() && a.lastEmblem.owner == owner {
+		if pane, visible := a.emblemPane(a.lastEmblem); visible {
+			owner.workingSince = a.frame
+			a.handoff = &emblemHandoff{emblemOrigin: a.lastEmblem, start: time.Now(), serial: serial, pane: pane}
 			return tea.Batch(a.next(), a.handoff.next())
 		}
 	}

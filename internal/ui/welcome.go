@@ -15,9 +15,9 @@ func (a *App) welcome(width, height int, p palette) []string {
 		return nil
 	}
 	var rows []string
-	if columns := hoodColumns(width, height); columns > 0 {
+	if columns := emblemColumns(width, height); columns > 0 {
 		sequence, frame := a.welcomePose()
-		rows = append(rows, hoodLines(sequence, frame, columns, -1, p)...)
+		rows = append(rows, emblemLines(sequence, frame, columns, -1, p)...)
 		rows = append(rows, "")
 	}
 	if width >= 48 && height >= 18 {
@@ -36,10 +36,10 @@ func (a *App) welcome(width, height int, p palette) []string {
 
 func (a *App) welcomePose() (int, int) {
 	if !a.Config.Animations {
-		return hoodIdle, 0
+		return emblemIdle, 0
 	}
 	if a.frame < openingFrames {
-		return hoodOpening, a.frame
+		return emblemOpening, a.frame
 	}
-	return hoodIdle, (a.frame - openingFrames) % idleFrames
+	return emblemIdle, (a.frame - openingFrames) % idleFrames
 }

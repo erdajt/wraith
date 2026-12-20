@@ -10,9 +10,10 @@ import (
 	"github.com/charmbracelet/x/ansi"
 	"github.com/erdajt/wraith/internal/ollama"
 	"github.com/erdajt/wraith/internal/plugin"
+	"github.com/erdajt/wraith/internal/terminal"
 )
 
-func firstHoodPrompt(t *testing.T, prompt string, frame int) (*App, hoodOrigin, []string) {
+func firstEmblemPrompt(t *testing.T, prompt string, frame int) (*App, emblemOrigin, []string) {
 	t.Helper()
 	a := fixture(t)
 	a.width, a.height, a.frame = 80, 29, frame
@@ -21,7 +22,7 @@ func firstHoodPrompt(t *testing.T, prompt string, frame int) (*App, hoodOrigin, 
 	a.View()
 	prepared := a.submit()()
 	before := strings.Split(ansi.Strip(a.View()), "\n")
-	origin := a.lastHood
+	origin := a.lastEmblem
 	a.Update(prepared)
 	if !a.busy {
 		t.Fatal("request did not start", a.notice)
@@ -31,28 +32,59 @@ func firstHoodPrompt(t *testing.T, prompt string, frame int) (*App, hoodOrigin, 
 	return a, origin, before
 }
 
-func TestFirstPromptCarriesTheVisibleHoodThroughOneBlink(t *testing.T) {
+func TestFirstPromptFadesTheVisibleEmblem(t *testing.T) {
 	t.Setenv("WRAITH_IMAGES", "0")
 	for _, initial := range []int{4, 24, 54} {
-		a, origin, before := firstHoodPrompt(t, "Summarize README.md.", initial)
+		a, origin, before := firstEmblemPrompt(t, "Summarize README.md.", initial)
 		m := a.handoff
-		if m == nil || m.hoodOrigin != origin {
+		if m == nil || m.emblemOrigin != origin {
 			t.Fatalf("handoff lost last visible pose: motion=%+v origin=%+v phase=%s", m, origin, a.phase)
 		}
 		var userRow mouseRowHit
-		for step := 0; step < blinkAt+len(watchLanding); step++ {
+		var first *terminal.Screen
+		for step := 0; step < emblemFadeFrames; step++ {
 			if step > 0 {
-				a.Update(hoodTick{m, m.start.Add(time.Duration(step) * hoodInterval)})
+				a.Update(emblemTick{m, m.start.Add(time.Duration(step) * emblemInterval)})
 			}
-			view := strings.Split(ansi.Strip(a.View()), "\n")
+			frame := a.View()
+			view := strings.Split(ansi.Strip(frame), "\n")
 			notice := view[a.geometry().noticeRow]
 			if !strings.Contains(strings.Join(view, "\n"), "Summarize README.md.") || !strings.Contains(notice, "thinking") {
 				t.Fatal("handoff covered the conversation", step)
 			}
-			bodyOwnsEye := strings.HasPrefix(notice, "      thinking")
-			if bodyOwnsEye != (step < blinkAt) {
-				t.Fatalf("wrong eye at step %d: %q", step, notice)
+			if !strings.HasPrefix(notice, "      thinking") {
+				t.Fatalf("wrong mark at step %d: %q", step, notice)
 			}
+
+			if step == 0 || step == emblemFadeFrames/2 || step == emblemFadeFrames-1 {
+				screen := terminal.NewScreen(a.width, a.height, 0)
+				screen.Feed([]byte(strings.ReplaceAll(frame, "\n", "\r\n")))
+				if step == 0 {
+					first = screen
+				} else {
+					changed := false
+					for y := origin.y; y < origin.y+origin.columns*emblemHeight/emblemWidth/2; y++ {
+						for x := origin.x; x < origin.x+origin.columns; x++ {
+							before, after := first.Cells[y][x], screen.Cells[y][x]
+							if !strings.ContainsAny(before.Text, "█▀▄") {
+								continue
+							}
+							if step == emblemFadeFrames-1 {
+								if after.Text != " " {
+									t.Fatal("completed fade retained an artwork cell", x, y)
+								}
+							} else if before.Text != after.Text {
+								t.Fatal("fade changed the captured pose", x, y)
+							}
+							changed = changed || before.Style.FG != after.Style.FG
+						}
+					}
+					if !changed {
+						t.Fatal("fade did not change the painted colors")
+					}
+				}
+			}
+
 			found := false
 			for _, pane := range a.mouseFrame {
 				for _, row := range pane.rows {
@@ -71,43 +103,43 @@ func TestFirstPromptCarriesTheVisibleHoodThroughOneBlink(t *testing.T) {
 			}
 			if step == 0 {
 				top, strokes := origin.y, 0
-				for y := top; y < top+origin.columns*hoodHeight/hoodWidth/2; y++ {
+				for y := top; y < top+origin.columns*emblemHeight/emblemWidth/2; y++ {
 					prior := []rune(before[y])
 					now := []rune(view[y])
 					for x := origin.x; x < origin.x+origin.columns; x++ {
 						if strings.ContainsRune("█▀▄", prior[x]) {
 							strokes++
 							if now[x] != prior[x] {
-								t.Fatalf("submit clipped the hood at %d,%d", x, y)
+								t.Fatalf("submit clipped the emblem at %d,%d", x, y)
 							}
 						}
 					}
 				}
 				if strokes == 0 {
-					t.Fatal("no visible hood strokes were compared")
+					t.Fatal("no visible emblem strokes were compared")
 				}
-			}
-			if step == blinkAt && !strings.Contains(notice, watchText[watchLanding[0]]) {
-				t.Fatal("eye reopened before landing")
 			}
 		}
 		a.frame += 11
-		a.Update(hoodTick{m, m.start.Add(2 * time.Second)})
-		if a.handoff != nil || a.watchFrame() != 0 {
-			t.Fatal("landed eye should start its normal loop at rest")
+		a.Update(emblemTick{m, m.start.Add(2 * time.Second)})
+		if a.handoff != nil || a.workingFrame(true) != 0 {
+			t.Fatal("faded emblem should start its normal loop at rest")
+		}
+		if !strings.Contains(ansi.Strip(a.workspaceNotice(a.Config.Palette(), false)), workingText[0]+" thinking") {
+			t.Fatal("completed fade did not reveal the activity mark")
 		}
 	}
 }
 
 func TestHandoffYieldsToTextAndInterruptedRequests(t *testing.T) {
-	a, _, _ := firstHoodPrompt(t, strings.Repeat("keep ", 13), 30)
+	a, _, _ := firstEmblemPrompt(t, strings.Repeat("keep ", 13), 30)
 	view := ansi.Strip(a.View())
 	if a.handoff != nil || !strings.Contains(view, strings.TrimSpace(strings.Repeat("keep ", 13))) || !strings.Contains(view, "thinking") {
 		t.Fatal("occupied transcript did not keep its text and activity line")
 	}
 
 	for _, mode := range []string{"reply", "cancel", "reduced motion"} {
-		a, _, _ := firstHoodPrompt(t, "hello", 32)
+		a, _, _ := firstEmblemPrompt(t, "hello", 32)
 		m := a.handoff
 		switch mode {
 		case "reply":
@@ -117,7 +149,7 @@ func TestHandoffYieldsToTextAndInterruptedRequests(t *testing.T) {
 		case "reduced motion":
 			a.Config.Animations = false
 		}
-		if a.advanceHood(hoodTick{m, m.start.Add(hoodInterval)}) != nil || a.handoff != nil {
+		if a.advanceEmblem(emblemTick{m, m.start.Add(emblemInterval)}) != nil || a.handoff != nil {
 			t.Fatal("handoff outlived", mode)
 		}
 	}
@@ -179,7 +211,7 @@ func TestHandoffWaitsForAdmissionAndPreservesNewerNotices(t *testing.T) {
 func TestHandoffCannotReturnAfterCancelOrWindowChange(t *testing.T) {
 	for _, action := range []string{"cancel", "window", "completion", "prompt growth"} {
 		t.Run(action, func(t *testing.T) {
-			a, _, _ := firstHoodPrompt(t, "hello", 32)
+			a, _, _ := firstEmblemPrompt(t, "hello", 32)
 			motion, window := a.handoff, a.windowID
 			if motion == nil {
 				t.Fatal("missing initial handoff")
@@ -213,7 +245,7 @@ func TestHandoffCannotReturnAfterCancelOrWindowChange(t *testing.T) {
 					t.Fatal("did not return to original window")
 				}
 			}
-			a.Update(hoodTick{motion, motion.start.Add(hoodInterval)})
+			a.Update(emblemTick{motion, motion.start.Add(emblemInterval)})
 			a.View()
 			if a.handoff != nil {
 				t.Fatal("stale tick revived interrupted handoff")
@@ -229,17 +261,17 @@ func TestCustomWelcomeRevokesRenderedNativeOrigin(t *testing.T) {
 	a.Prompt.Set("hello")
 	prepared := a.submit()()
 	a.View()
-	if a.lastHood.owner == nil {
+	if a.lastEmblem.owner == nil {
 		t.Fatal("native welcome was not visible")
 	}
 	a.Update(key("/"))
 	a.View()
-	if a.lastHood.owner != nil {
+	if a.lastEmblem.owner != nil {
 		t.Fatal("completion retained a covered native origin")
 	}
 	a.Update(tea.KeyMsg{Type: tea.KeyBackspace})
 	a.View()
-	if a.lastHood.owner == nil {
+	if a.lastEmblem.owner == nil {
 		t.Fatal("uncovered welcome did not render again")
 	}
 	regionFixture(t, a, "config", plugin.SurfaceRegion{Slot: "welcome", Lines: []string{"custom workspace"}})

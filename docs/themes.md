@@ -35,15 +35,15 @@ upstream palette references: [rose pine](https://rosepinetheme.com/palette/), [d
 
 ## welcome and motion
 
-slipstream opens on an empty conversation, then the hem ripples while the prompt is idle. the hood uses `fg` and `muted`, with a cursor in `accent`. smaller panes use a compact drawing. a plugin that owns the welcome region supplies its own content.
+the wings unfurl on an empty conversation. luna beats its wings twice, then holds them open in a glide. the body and wing spots use the theme accent. smaller panes use a compact drawing. a plugin that owns the welcome region supplies its own content.
 
-on the first accepted prompt, the cloth fades around the cursor. watch closes at that spot and reopens beside the current phase, then starts its usual glance and blink. the handoff takes just under a second. a reply, cancellation or text in the space used by the hood takes precedence. later turns use the eye directly. kitty and ghostty use a three-cell image. other terminals use a three-cell text mark; `WRAITH_IMAGES=0` selects text explicitly.
+on the first accepted prompt, the last visible moth pose fades in place before the small mark starts its double wingbeat beside the active phase. replies, cancellation, overlays and text take precedence over the fade. later turns use the small mark directly. kitty and ghostty display it as a three-cell image. other terminals draw it with three braille cells. set `WRAITH_IMAGES=0` to select text explicitly.
 
-![slipstream from startup through a scripted first prompt](assets/slipstream.gif)
+![luna at startup and while thinking in the wraith workspace](assets/luna.gif)
 
 ```text
 /set animations false
 /set appearance.background inherit
 ```
 
-disabling animation shows the open hood and a stationary eye and skips the handoff. background inheritance applies to the terminal surface, not an independent alpha layer. [the gallery](screenshots.md#themes) shows every built-in palette in the actual app; [configuration](configuration.md) covers persistence and validation.
+disabling animation shows the moth with open wings and a stationary activity mark, without the startup fade. background inheritance applies to the terminal surface, not an independent alpha layer. [the gallery](screenshots.md#themes) shows every built-in palette in the actual app; [configuration](configuration.md) covers persistence and validation.

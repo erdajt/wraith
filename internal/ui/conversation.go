@@ -31,7 +31,7 @@ type conversation struct {
 	cancel                      context.CancelFunc
 	phase                       string
 	streamSerial                uint64
-	watchSince                  int
+	workingSince                int
 	streamStopped               bool
 	drafts                      *draftStream
 	inspection                  *menu

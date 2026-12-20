@@ -6,10 +6,9 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
-	"github.com/erdajt/wraith/internal/plugin"
 )
 
-type hoodOrigin struct {
+type emblemOrigin struct {
 	owner          *conversation
 	window         uint64
 	x, y, columns  int
@@ -18,26 +17,24 @@ type hoodOrigin struct {
 	width, height  int
 }
 
-type hoodHandoff struct {
-	hoodOrigin
+type emblemHandoff struct {
+	emblemOrigin
 	start  time.Time
 	serial uint64
 	step   int
 	pane   windowRect
 }
 
-type hoodTick struct {
-	motion *hoodHandoff
+type emblemTick struct {
+	motion *emblemHandoff
 	at     time.Time
 }
 
-const hoodInterval = time.Second / 30
+const emblemInterval = time.Second / 30
 
-var watchLanding = [...]int{14, 14, 15, 16, 0, 0}
-
-func (m *hoodHandoff) next() tea.Cmd {
-	due := m.start.Add(time.Duration(m.step+1) * hoodInterval)
-	return tea.Tick(max(0, time.Until(due)), func(at time.Time) tea.Msg { return hoodTick{m, at} })
+func (m *emblemHandoff) next() tea.Cmd {
+	due := m.start.Add(time.Duration(m.step+1) * emblemInterval)
+	return tea.Tick(max(0, time.Until(due)), func(at time.Time) tea.Msg { return emblemTick{m, at} })
 }
 
 func (a *App) showHandoff() bool {
@@ -45,15 +42,15 @@ func (a *App) showHandoff() bool {
 	if m == nil {
 		return false
 	}
-	pane, visible := a.hoodPane(m.hoodOrigin)
+	pane, visible := a.emblemPane(m.emblemOrigin)
 	c := a.shown
 	return visible && pane == m.pane && m.owner == c && m.window == a.windowID && m.serial == c.streamSerial &&
 		a.Config.Animations && c.busy && !c.streamStopped && c.partial.Content == "" &&
 		(c.phase == "connecting" || c.phase == "thinking")
 }
 
-// hoodPane validates the native origin against current ownership and covers.
-func (a *App) hoodPane(origin hoodOrigin) (windowRect, bool) {
+// emblemPane validates the native origin against current ownership and covers.
+func (a *App) emblemPane(origin emblemOrigin) (windowRect, bool) {
 	if origin.owner != a.shown || origin.window != a.windowID || origin.width != a.width || origin.height != a.height ||
 		!a.Config.Animations || a.shown.popup != nil || a.shown.inspection != nil || a.pluginDialog != nil || a.editing || a.lent != nil {
 		return windowRect{}, false
@@ -73,20 +70,20 @@ func (a *App) hoodPane(origin hoodOrigin) (windowRect, bool) {
 			}
 			pane = place.windowRect
 		} else if place.x < origin.x+origin.columns && place.x+place.width > origin.x &&
-			place.y < origin.y+origin.columns*hoodHeight/hoodWidth/2 && place.y+place.height > origin.y {
+			place.y < origin.y+origin.columns*emblemHeight/emblemWidth/2 && place.y+place.height > origin.y {
 			return windowRect{}, false
 		}
 	}
 	return pane, pane.width > 0 && origin.x >= pane.x && origin.x+origin.columns <= pane.x+pane.width &&
-		origin.y < pane.y+pane.height && origin.y+origin.columns*hoodHeight/hoodWidth/2 > pane.y
+		origin.y < pane.y+pane.height && origin.y+origin.columns*emblemHeight/emblemWidth/2 > pane.y
 }
 
-// reconcileHood makes an intervening owner, geometry or cover change permanent.
-func (a *App) reconcileHood() {
-	if a.lastHood.owner != nil {
-		pane, valid := a.hoodPane(a.lastHood)
-		if !valid || pane != a.lastHood.pane || a.shown.busy || len(a.shown.Session.Messages) != 0 {
-			a.lastHood = hoodOrigin{}
+// reconcileEmblem makes an intervening owner, geometry or cover change permanent.
+func (a *App) reconcileEmblem() {
+	if a.lastEmblem.owner != nil {
+		pane, valid := a.emblemPane(a.lastEmblem)
+		if !valid || pane != a.lastEmblem.pane || a.shown.busy || len(a.shown.Session.Messages) != 0 {
+			a.lastEmblem = emblemOrigin{}
 		}
 	}
 	if a.handoff != nil && !a.showHandoff() {
@@ -95,7 +92,7 @@ func (a *App) reconcileHood() {
 }
 
 // only the handoff uses this clock. a late timer skips to the current pose.
-func (a *App) advanceHood(tick hoodTick) tea.Cmd {
+func (a *App) advanceEmblem(tick emblemTick) tea.Cmd {
 	m := a.handoff
 	if m != tick.motion || m == nil {
 		return nil
@@ -105,20 +102,17 @@ func (a *App) advanceHood(tick hoodTick) tea.Cmd {
 		return nil
 	}
 
-	m.step = max(m.step+1, int(tick.at.Sub(m.start)/hoodInterval))
-	if m.step >= blinkAt+len(watchLanding) {
-		m.owner.watchSince = a.frame
+	m.step = max(m.step+1, int(tick.at.Sub(m.start)/emblemInterval))
+	if m.step >= emblemFadeFrames {
+		m.owner.workingSince = a.frame
 		a.handoff = nil
 		return nil
-	}
-	if m.step >= blinkAt && a.pictures != nil && plugin.PicturesShown() {
-		a.sendWatch(a.Config.Palette())
 	}
 	return m.next()
 }
 
 // compose against the transcript's own background and yield the entire mark if a stroke meets text.
-func (m *hoodHandoff) paintRow(mark, content string, x, width int, p palette) (string, bool) {
+func (m *emblemHandoff) paintRow(mark, content string, x, width int, p palette) (string, bool) {
 	plain := ansi.Strip(mark)
 	visible := strings.TrimLeft(plain, " ")
 	if visible == "" {

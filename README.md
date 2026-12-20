@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/assets/mark.svg" width="88" alt="slipstream hood with a cursor under the brim">
+<img src="docs/assets/mark.svg" width="88" alt="luna moth with spread wings">
 
 # wraith
 
@@ -61,7 +61,7 @@ edit prompts with vim motions or your own editor. search and yank conversations.
 | model extensions | request and command hooks, custom providers, streamed replies and schema-validated tools through native approval |
 | packages | Shroud Lua manager, modular specs, dependency ordering, lazy commands/events/keys, builds, pinned revisions, atomic lock publication, clean and a load profile |
 | shipped extensions | `agents`, `rift` (shells), `tasks` (what is running and the task list), `statusline`, `rune` (suggested commands) and `quill` (reading and changing files), each its own repository, pinned by the release and loaded through Shroud |
-| appearance | ten themes, custom palettes, inherited backgrounds, themed cursors, [slipstream startup and activity marks](docs/themes.md#welcome-and-motion) and reduced motion |
+| appearance | ten themes, custom palettes, inherited backgrounds, themed cursors, [luna startup and activity marks](docs/themes.md#welcome-and-motion) and reduced motion |
 
 </details>
 

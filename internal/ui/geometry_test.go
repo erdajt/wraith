@@ -41,7 +41,7 @@ func TestWorkspaceReservesOnlyOccupiedLowerRows(t *testing.T) {
 	a.loading = true
 	check(25, 26, -1, -1, "loading model · test-model")
 	a.busy, a.phase, a.queued = true, "writing", []string{"next"}
-	check(25, 26, -1, -1, "cannot read file · 1 queued · "+watchText[0]+" writing")
+	check(25, 26, -1, -1, "cannot read file · 1 queued · "+workingText[0]+" writing")
 	a.busy, a.loading, a.held, a.notice = false, false, nil, ""
 	regionFixture(t, a, "config", plugin.SurfaceRegion{Slot: "footer"})
 	check(25, -1, -1, 29, "")
@@ -83,7 +83,7 @@ func TestWorkspaceNoticeUsesShownOwnerInsideBackgroundWork(t *testing.T) {
 	check(26, "")
 	other.busy, other.notice = false, ""
 	a.busy, a.phase = true, "shown work"
-	check(25, ansi.Strip(a.watchMark(a.Config.Palette()))+" shown work")
+	check(25, ansi.Strip(a.workingMark(a.workingFrame(a.shown.busy), a.Config.Palette()))+" shown work")
 	a.busy, a.notice = false, "shown error"
 	check(25, "shown error")
 	a.notice, a.loading = "", true
@@ -94,24 +94,24 @@ func TestWorkspaceNoticeUsesShownOwnerInsideBackgroundWork(t *testing.T) {
 		a.width, a.busy = width, false
 		check(25, "4 characters copied · ⠋ loading model · test-model")
 		a.busy = true
-		check(25, "4 characters copied · "+watchText[0]+" shown work")
+		check(25, "4 characters copied · "+workingText[0]+" shown work")
 		a.loading = false
-		check(25, "4 characters copied · "+watchText[0]+" shown work")
+		check(25, "4 characters copied · "+workingText[0]+" shown work")
 		a.loading = true
 	}
 	a.width, a.notice, a.queued = 50, strings.Repeat("x", 100), []string{"one", "two"}
-	check(25, strings.Repeat("x", 31)+"… · 2 queued · "+watchText[0]+" shown work")
+	check(25, strings.Repeat("x", 31)+"… · 2 queued · "+workingText[0]+" shown work")
 	for _, notice := range []string{"4 characters copied", strings.Repeat("x", 100)} {
 		a.notice = notice
 		row := ansi.Truncate(ansi.Strip(a.workspaceNotice(a.Config.Palette(), true)), a.width-4, "…")
-		if !strings.HasPrefix(row, ansi.Truncate(notice, 32, "…")) || !strings.Contains(row, "2 queued") || strings.Contains(row, watchText[0]) {
+		if !strings.HasPrefix(row, ansi.Truncate(notice, 32, "…")) || !strings.Contains(row, "2 queued") || strings.Contains(row, workingText[0]) {
 			t.Fatalf("fading lost feedback or queued count: %q", row)
 		}
 	}
 	a.width = 100
-	check(25, strings.Repeat("x", 81)+"… · 2 queued · "+watchText[0]+" shown work")
+	check(25, strings.Repeat("x", 81)+"… · 2 queued · "+workingText[0]+" shown work")
 	a.notice = a.phase
-	check(25, watchText[0]+" shown work · 2 queued")
+	check(25, workingText[0]+" shown work · 2 queued")
 	a.queued = nil
 	a.busy, a.notice, other.busy, other.notice = false, "", false, ""
 	a.loading, other.held = false, &question{label: "read approval"}

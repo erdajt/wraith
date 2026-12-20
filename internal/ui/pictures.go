@@ -25,8 +25,12 @@ func (a *App) sendPictures() {
 	if a.picturesOf != a.plugins {
 		a.picturesOf, a.picturesSent = a.plugins, nil
 	}
-	if a.shown.busy && plugin.PicturesShown() {
-		a.sendWatch(a.Config.Palette())
+	if plugin.PicturesShown() && (a.shown.busy || len(a.shown.Session.Messages) > 0) {
+		p := a.Config.Palette()
+		a.sendWorkingMark(0, p)
+		if a.shown.busy {
+			a.sendWorkingMark(a.workingFrame(true), p)
+		}
 	}
 	if a.plugins != nil {
 		for _, picture := range a.plugins.Surfaces().Images() {

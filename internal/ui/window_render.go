@@ -36,8 +36,8 @@ func (a *App) drawConversations(rows []string, p palette) bool {
 		frame := make([]string, place.height)
 		var art, painted []string
 		m := a.handoff
-		if a.showHandoff() && m.step < blinkAt && place.id == m.window {
-			art = hoodLines(m.sequence, m.pose, m.columns, m.step, p)
+		if a.showHandoff() && m.step < emblemFadeFrames && place.id == m.window {
+			art = emblemLines(m.sequence, m.pose, m.columns, m.step, p)
 			for y, line := range art {
 				if (m.y+y < place.y || m.y+y >= place.y+place.height) && strings.TrimSpace(ansi.Strip(line)) != "" {
 					a.handoff, art = nil, nil
@@ -107,9 +107,9 @@ func (a *App) drawConversations(rows []string, p palette) bool {
 				welcome = regionLines(region, width, min(place.height, len(region.Lines)), p)
 			}
 			y := max(0, (place.height-len(welcome))/2)
-			if columns := hoodColumns(place.width, place.height); !custom && columns > 0 && place.id == a.windowID {
+			if columns := emblemColumns(place.width, place.height); !custom && columns > 0 && place.id == a.windowID {
 				sequence, pose := a.welcomePose()
-				a.lastHood = hoodOrigin{owner: a.shown, window: place.id, x: place.x + (place.width-columns)/2, y: place.y + y, columns: columns, sequence: sequence, pose: pose, pane: place.windowRect, width: a.width, height: a.height}
+				a.lastEmblem = emblemOrigin{owner: a.shown, window: place.id, x: place.x + (place.width-columns)/2, y: place.y + y, columns: columns, sequence: sequence, pose: pose, pane: place.windowRect, width: a.width, height: a.height}
 			}
 			for _, line := range welcome {
 				if y >= len(frame) {
