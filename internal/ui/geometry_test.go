@@ -76,7 +76,7 @@ func TestWorkspaceNoticeUsesShownOwnerInsideBackgroundWork(t *testing.T) {
 	check(26, "")
 	other.busy, other.notice = false, ""
 	a.busy, a.phase = true, "shown work"
-	check(25, "⠋ shown work")
+	check(25, ansi.Strip(a.workingMark(a.Config.Palette()))+" shown work")
 	a.busy, a.notice = false, "shown error"
 	check(25, "shown error")
 	a.notice, a.loading = "", true
