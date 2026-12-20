@@ -1,0 +1,330 @@
+package ui
+
+import (
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	tea "github.com/charmbracelet/bubbletea"
+	"github.com/erdajt/wraith/internal/runner"
+	"github.com/erdajt/wraith/internal/session"
+)
+
+func historyUndoFixture(t *testing.T) (*App, session.FileHistory) {
+	t.Helper()
+	a := fixture(t)
+	a.Directory = t.TempDir()
+	a.Config.Terminal.Directory = a.Directory
+	a.Session.Directory, a.Session.FileHistory = a.Directory, a.Session.ID
+	a.reading, a.loading = true, true
+	history := session.FileHistory{Version: 1, Root: a.Session.ID, Low: 1, Next: 1}
+	generation := session.ID()
+	for _, name := range []string{"older", "a", "b"} {
+		path := filepath.Join(a.Directory, name)
+		if err := os.WriteFile(path, []byte("original"), 0o640); err != nil {
+			t.Fatal(err)
+		}
+		before, err := pinnedFileImage(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		change := fileChange{Path: path, target: path, before: before, Content: "assistant"}
+		request := captureRequest{writer: a.Session.ID, generation: generation, action: session.ID(), kind: "host"}
+		var identity captureIdentity
+		history, identity, err = prepareCapturedChange(history, change, request, 16<<20, 128)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := a.Store.SaveFileHistory(history); err != nil {
+			t.Fatal(err)
+		}
+		mutation, progress, err := applyCapturedChange(t.Context(), a.Store, &history, identity, change)
+		if err != nil || progress != nil || mutation.err != nil || !mutation.written {
+			t.Fatalf("actual captured file effect: %+v %v", mutation, err)
+		}
+		if name == "older" {
+			generation = session.ID()
+		}
+	}
+	if err := a.Store.Save(a.Session); err != nil {
+		t.Fatal(err)
+	}
+	return a, history
+}
+
+func TestHistoryUndoLatestTurnAndRepeat(t *testing.T) {
+	for _, variant := range []string{"restored", "cancelled latest", "partial conflict"} {
+		t.Run(variant, func(t *testing.T) {
+			a, history := historyUndoFixture(t)
+			if variant == "cancelled latest" {
+				path := filepath.Join(a.Directory, "cancelled")
+				request := captureRequest{writer: a.Session.ID, generation: session.ID(), action: session.ID(), kind: "host"}
+				candidate, identity, err := prepareCapturedChange(history, fileChange{target: path, Content: "not written"}, request, 16<<20, 128)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err := saveCaptureProgress(a.Store, &candidate, captureProgress{identity: identity, outcomes: []captureOutcome{{status: "cancelled"}}}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if variant == "partial conflict" {
+				if err := os.WriteFile(filepath.Join(a.Directory, "b"), []byte("external"), 0o640); err != nil {
+					t.Fatal(err)
+				}
+			}
+			seen := modelCalls(a, func(string) string { return "unexpected" })
+			runWorkspace(t, a, a.startHistoryUndo(16<<20, 128), func(ctx context.Context, loop func(func() tea.Cmd)) error {
+				active := true
+				for active {
+					ready, err := captureReady(ctx, a)
+					if err != nil {
+						return err
+					}
+					loop(func() tea.Cmd {
+						cmd := a.finishHistory(ready)
+						a.finishHistory(ready)
+						active = a.historyWork != nil
+						return cmd
+					})
+				}
+				return nil
+			})
+			saved, err := a.Store.FileHistory(a.Session.ID)
+			if err != nil || saved.Restore != nil || len(seen) != 0 {
+				t.Fatalf("undo did not complete locally: %v", err)
+			}
+			if variant == "partial conflict" && (len(a.Session.Messages) != 1 || !strings.Contains(a.notice, "a holds what it held before the last turn") || !strings.Contains(a.notice, "left alone, changed since: b")) {
+				t.Fatalf("partial conflict feedback lost actual outcomes: %q", a.notice)
+			}
+			for _, name := range []string{"older", "a", "b"} {
+				data, err := os.ReadFile(filepath.Join(a.Directory, name))
+				want := "original"
+				if name == "older" || variant == "cancelled latest" {
+					want = "assistant"
+				}
+				if name == "b" && variant == "partial conflict" {
+					want = "external"
+				}
+				if err != nil || string(data) != want {
+					t.Fatalf("%s = %q, want %q: %v", name, data, want, err)
+				}
+			}
+			before, err := pinnedFileImage(filepath.Join(a.Directory, "a"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			messages := len(a.Session.Messages)
+			runWorkspace(t, a, a.startHistoryUndo(16<<20, 128), func(ctx context.Context, loop func(func() tea.Cmd)) error {
+				ready, err := captureReady(ctx, a)
+				if err == nil {
+					loop(func() tea.Cmd { return a.finishHistory(ready) })
+				}
+				return err
+			})
+			after, err := pinnedFileImage(filepath.Join(a.Directory, "a"))
+			second, loadErr := a.Store.FileHistory(a.Session.ID)
+			if err != nil || loadErr != nil || after.State != before.State || second.Next != saved.Next || a.historyWork != nil || len(a.Session.Messages) != messages {
+				t.Fatalf("repeated undo rewrote or selected older work: %v/%v", err, loadErr)
+			}
+		})
+	}
+}
+
+func TestHistoryUndoRevokesAtReplacementOrNewWriter(t *testing.T) {
+	for _, boundary := range []string{"resume preparation", "resume first effect", "command first effect"} {
+		t.Run(boundary, func(t *testing.T) {
+			a, _ := historyUndoFixture(t)
+			root := a.Session.ID
+			var notice string
+			runWorkspace(t, a, a.startHistoryUndo(16<<20, 128), func(ctx context.Context, loop func(func() tea.Cmd)) error {
+				ready, err := captureReady(ctx, a)
+				if err != nil {
+					return err
+				}
+				if boundary != "resume preparation" {
+					loop(func() tea.Cmd { return a.finishHistory(ready) })
+					ready, err = captureReady(ctx, a)
+					if err != nil {
+						return err
+					}
+				}
+				loop(func() tea.Cmd {
+					if strings.HasPrefix(boundary, "resume") {
+						a.resume(root)
+						notice = a.notice
+					} else {
+						record := runner.Record{ID: session.ID(), Session: session.ID(), Shell: "/bin/sh", Command: "sleep 30", Background: true, Detached: true}
+						err = a.jobs.Start(ctx, record, time.Minute)
+					}
+					return a.finishHistory(ready)
+				})
+				if err != nil {
+					return err
+				}
+				ready, err = captureReady(ctx, a)
+				if err == nil {
+					loop(func() tea.Cmd { return a.finishHistory(ready) })
+				}
+				return err
+			})
+			history, err := a.Store.FileHistory(root)
+			want := "settled"
+			if boundary == "resume preparation" {
+				want = "cancelled"
+			}
+			if err != nil || a.historyWork != nil || history.Restore != nil || history.Records[3].Status != want || history.Records[4].Status != "cancelled" {
+				t.Fatalf("replacement/new writer lost original cancellation: %+v %v", history, err)
+			}
+			data, err := os.ReadFile(filepath.Join(a.Directory, "b"))
+			if err != nil || string(data) != "assistant" {
+				t.Fatal("second effect ran after authorization was lost")
+			}
+			if strings.HasPrefix(boundary, "resume") && (a.notice != notice || len(a.Session.Messages) != 0 || a.generation != "") {
+				t.Fatal("old undo published into the same-ID resumed conversation")
+			}
+			if boundary == "command first effect" && (len(a.Session.Messages) != 1 || !strings.Contains(a.notice, "undo stopped")) {
+				t.Fatal("partial abandonment claimed normal completion")
+			}
+		})
+	}
+}
+
+func TestHistoryUndoWaitsForUnknownWriterAndRetainsChangedTarget(t *testing.T) {
+	a, _ := historyUndoFixture(t)
+	id := running(t, a, session.ID(), true)
+	if a.startHistoryUndo(16<<20, 128) != nil || a.historyWork != nil {
+		t.Fatal("zero-output detached job did not block undo")
+	}
+	a.jobs.Stop(id, "user")
+	a.jobs.Close()
+	path := filepath.Join(a.Directory, "b")
+	runWorkspace(t, a, a.startHistoryUndo(16<<20, 128), func(ctx context.Context, loop func(func() tea.Cmd)) error {
+		for phase := range 3 {
+			ready, err := captureReady(ctx, a)
+			if err != nil {
+				return err
+			}
+			if phase == 1 {
+				if err := os.WriteFile(path, []byte("external"), 0o640); err != nil {
+					return err
+				}
+			}
+			loop(func() tea.Cmd { return a.finishHistory(ready) })
+		}
+		var problem error
+		loop(func() tea.Cmd {
+			if a.historyWork == nil || a.historyWork.phase != nil || a.historyWork.undo.warning == nil || len(a.Session.Messages) != 0 {
+				problem = errors.New("changed target escaped its unresolved undo obligation")
+			}
+			return a.abandonHistoryUndo()
+		})
+		if problem != nil {
+			return problem
+		}
+		ready, err := captureReady(ctx, a)
+		if err == nil {
+			loop(func() tea.Cmd { return a.finishHistory(ready) })
+		}
+		return err
+	})
+	history, err := a.Store.FileHistory(a.Session.ID)
+	data, readErr := os.ReadFile(path)
+	if err != nil || readErr != nil || string(data) != "external" || history.Restore != nil || history.Records[3].Status != "settled" || history.Records[4].Status != "cancelled" || !strings.Contains(a.notice, "undo stopped") {
+		t.Fatalf("explicit abandonment lost partial truth: %+v %v/%v", history, err, readErr)
+	}
+}
+
+func TestHistoryUndoRetainsFailedSelectionAndQueuedInput(t *testing.T) {
+	a, original := historyUndoFixture(t)
+	a.loading, a.busy = false, true
+	a.Prompt.Text = []rune("accepted next prompt")
+	a.submit()
+	a.busy = false
+	if len(a.queued) != 1 || a.admission != nil || a.startHistoryUndo(16<<20, 128) != nil || a.historyWork != nil {
+		t.Fatal("accepted queue without admission did not block undo")
+	}
+	a.cancelInput()
+	a.loading = true
+	runWorkspace(t, a, a.startHistoryUndo(16<<20, 1), func(ctx context.Context, loop func(func() tea.Cmd)) error {
+		ready, err := captureReady(ctx, a)
+		if err != nil {
+			return err
+		}
+		var problem error
+		loop(func() tea.Cmd {
+			a.finishHistory(ready)
+			operation := a.historyWork
+			if operation == nil || operation.phase != nil || operation.undo.finish.count != 0 || operation.undo.request.selection.generation != original.Records[2].Generation {
+				problem = errors.New("failed preparation lost its original undo selection")
+				return nil
+			}
+			return a.retryHistoryUndo()
+		})
+		if problem != nil {
+			return problem
+		}
+		ready, err = captureReady(ctx, a)
+		if err == nil {
+			loop(func() tea.Cmd {
+				a.finishHistory(ready)
+				return a.abandonHistoryUndo()
+			})
+		}
+		return err
+	})
+	history, err := a.Store.FileHistory(a.Session.ID)
+	current, readErr := pinnedFileImage(original.Records[2].Path)
+	if err != nil || readErr != nil || a.historyWork != nil || history.Next != original.Next || current.State != *original.Records[2].After {
+		t.Fatalf("failed-preparation abandonment reserved or changed files: %v/%v", err, readErr)
+	}
+}
+
+func TestHistoryUndoRefusesReplacedReservation(t *testing.T) {
+	a, initial := historyUndoFixture(t)
+	runWorkspace(t, a, a.startHistoryUndo(16<<20, 128), func(ctx context.Context, loop func(func() tea.Cmd)) error {
+		ready, err := captureReady(ctx, a)
+		if err != nil {
+			return err
+		}
+		var operation *historyOperation
+		loop(func() tea.Cmd {
+			operation = a.historyWork
+			result := <-ready.phase.result
+			result.err = errors.New("reservation acknowledgment interrupted")
+			ready.phase.result <- result
+			return a.finishHistory(ready)
+		})
+		history, err := a.Store.FileHistory(initial.Root)
+		if err != nil {
+			return err
+		}
+		for i := 3; i < len(history.Records); i++ {
+			history.Records[i].Status = "cancelled"
+		}
+		history.Restore = nil
+		if err := a.Store.SaveFileHistory(history); err != nil {
+			return err
+		}
+		loop(a.abandonHistoryUndo)
+		ready, err = captureReady(ctx, a)
+		if err != nil {
+			return err
+		}
+		loop(func() tea.Cmd {
+			a.finishHistory(ready)
+			if a.historyWork != operation || operation.phase != nil || !strings.Contains(a.notice, "boundary") || len(a.Session.Messages) != 0 {
+				err = errors.New("advanced completed authority was treated as absent reservation")
+			}
+			return nil
+		})
+		return err
+	})
+	current, err := pinnedFileImage(initial.Records[1].Path)
+	if err != nil || current.State != *initial.Records[1].After {
+		t.Fatalf("conflicting reservation changed files: %v", err)
+	}
+}

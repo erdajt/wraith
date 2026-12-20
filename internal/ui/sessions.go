@@ -87,6 +87,10 @@ func (a *App) resume(id string) tea.Cmd {
 
 // resetPrompt opens a session draft without carrying undo or input-recall state across sessions.
 func (a *App) resetPrompt(text string) {
+	if operation := a.historyWork; operation != nil && operation.owner == a.conversation && operation.undo != nil {
+		operation.undo.revoked = true
+	}
+
 	a.promptClaim = nil
 	a.Prompt = vim.New()
 	a.Prompt.Text = []rune(text)

@@ -1,0 +1,327 @@
+package ui
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"strings"
+
+	tea "github.com/charmbracelet/bubbletea"
+	"github.com/erdajt/wraith/internal/session"
+	"github.com/erdajt/wraith/internal/variables"
+)
+
+type undoRestoreWork struct {
+	request              restoreRequest
+	ownerGeneration      string
+	values               variables.Snapshot
+	maxBytes, maxRecords int
+	finish               restoreFinish
+	progress             *restoreProgress
+	conflicts            []string
+	retry                string
+	revoked              bool
+	warning              error
+}
+
+type undoRestoreResult struct {
+	request  restoreRequest
+	finish   restoreFinish
+	progress *restoreProgress
+	back     []string
+	left     []string
+}
+
+// startHistoryUndo reserves the latest original turn without falling back past consumed work.
+func (a *App) startHistoryUndo(maxBytes, maxRecords int) tea.Cmd {
+	if a.historyWork != nil {
+		a.notice = "file history is busy · finish or recover it before undo"
+		return nil
+	}
+	if !a.undoQuiescent() {
+		a.notice = "wait for commands, responses and file edits to finish before undo"
+		return nil
+	}
+	select {
+	case <-a.done:
+		return nil
+	default:
+	}
+
+	operation := a.newHistoryOperation()
+	operation.undo = &undoRestoreWork{request: restoreRequest{selection: restoreSelection{writer: a.Session.ID}, writer: a.Session.ID, generation: session.ID(), action: session.ID()}, ownerGeneration: a.generation, values: a.Variables, maxBytes: maxBytes, maxRecords: maxRecords}
+	a.historyWork = operation
+	return a.dispatchHistoryUndo(operation, "prepare", nil)
+}
+
+func (a *App) undoQuiescent() bool {
+	if a.editing || a.pendingFileEdit != nil || len(a.capturedJobs) != 0 {
+		return false
+	}
+	if a.jobs != nil {
+		for _, job := range a.jobs.Snapshot() {
+			if job.Record.Finished.IsZero() {
+				return false
+			}
+		}
+	}
+	for _, owner := range a.conversations() {
+		if owner.busy || owner.call != nil || owner.pendingTool != nil || owner.proposal != nil || owner.policyCancel != nil || owner.admission != nil || owner.held != nil {
+			return false
+		}
+		if len(owner.queued) != 0 || owner.pendingAgent || owner.pendingPrompt != "" || owner.receiptSession == owner.Session.ID && owner.receiptGeneration == owner.generation && !owner.agentStopped {
+			return false
+		}
+	}
+	return true
+}
+
+func (a *App) undoOwnerCurrent(operation *historyOperation) bool {
+	work := operation.undo
+	if work.revoked || a.Store != operation.storage || !slices.Contains(a.conversations(), operation.owner) || operation.owner.Session.ID != work.request.writer || operation.owner.generation != work.ownerGeneration {
+		return false
+	}
+	root := operation.owner.Session.Parent
+	if root == "" {
+		root = operation.owner.Session.ID
+	}
+	select {
+	case <-a.done:
+		return false
+	default:
+		return root == operation.root
+	}
+}
+
+// dispatchHistoryUndo transfers one allocation only when the actor must authorize another step.
+func (a *App) dispatchHistoryUndo(operation *historyOperation, kind string, history *session.FileHistory) tea.Cmd {
+	ctx, cancel := context.WithCancel(context.Background())
+	phase := &historyPhase{kind: kind, cancel: cancel, result: make(chan historyResult, 1)}
+	operation.phase = phase
+	operation.undo.retry = kind
+	work := *operation.undo
+	a.workers.Add(1)
+	go func() {
+		defer a.workers.Done()
+		outcome := &undoRestoreResult{request: work.request, finish: work.finish, progress: work.progress, left: work.conflicts}
+		result := historyResult{undo: outcome}
+		if history == nil {
+			loaded, err := operation.storage.FileHistoryContext(ctx, operation.root)
+			history, result.err = &loaded, err
+		}
+		if result.err == nil {
+			switch kind {
+			case "prepare":
+				result.err = prepareUndoHistory(ctx, operation, work, history, outcome)
+			case "apply":
+				outcome.progress, result.err = applyRestore(ctx, operation.storage, history)
+			case "reconcile":
+				result.err = saveRestoreProgress(operation.storage, history, *work.progress)
+				if result.err == nil {
+					outcome.progress = nil
+				}
+			case "finish":
+				result.err = finishRestore(ctx, operation.storage, history, work.finish)
+				if result.err == nil {
+					outcome.left = slices.Clone(outcome.left)
+					for _, record := range history.Records[work.finish.first-history.Low:] {
+						if record.Status == "settled" {
+							outcome.back = append(outcome.back, record.Path)
+						} else {
+							outcome.left = append(outcome.left, record.Path)
+						}
+					}
+				}
+			}
+		}
+		if result.err == nil && kind != "finish" {
+			result.history = history
+		}
+		phase.result <- result
+		a.post(historyReadyMsg{operation: operation, phase: phase})
+	}()
+	return a.next()
+}
+
+func prepareUndoHistory(ctx context.Context, operation *historyOperation, work undoRestoreWork, history *session.FileHistory, outcome *undoRestoreResult) error {
+	if history.Restore != nil {
+		if err := undoRestoreRecords(*history, work); err != nil {
+			return err
+		}
+		for _, record := range history.Records[work.finish.first-history.Low:] {
+			if record.Status != "pending" {
+				return errors.New("undo preparation no longer has only unstarted effects")
+			}
+		}
+		if history.Restore.Applying != 0 {
+			return errors.New("undo preparation has an unresolved effect")
+		}
+		return operation.storage.SaveFileHistory(*history)
+	}
+	if work.finish.count != 0 && history.Next != work.finish.first {
+		return errors.New("undo reservation no longer matches the saved history boundary")
+	}
+	if work.revoked || work.finish.abandon {
+		outcome.finish = restoreFinish{abandon: work.finish.abandon}
+		return nil
+	}
+	if outcome.request.selection.generation == "" {
+		for i := len(history.Records) - 1; i >= 0; i-- {
+			record := history.Records[i]
+			if record.Writer == work.request.writer && (record.Kind == "host" || record.Kind == "command") {
+				outcome.request.selection.generation = record.Generation
+				break
+			}
+		}
+		if outcome.request.selection.generation == "" {
+			return nil
+		}
+	}
+
+	candidate, conflicts, err := prepareRestore(ctx, *history, outcome.request, work.maxBytes, work.maxRecords)
+	outcome.left = conflicts
+	if err != nil {
+		return err
+	}
+	if candidate.Restore == nil {
+		if work.finish.count != 0 {
+			return errors.New("undo reservation disappeared during retry")
+		}
+		return nil
+	}
+	intent := candidate.Restore
+	finish := restoreFinish{root: operation.root, action: intent.Action, first: intent.First, count: intent.Count, abandon: work.finish.abandon}
+	if work.finish.count != 0 && finish != work.finish {
+		return errors.New("undo reservation moved during retry")
+	}
+	*history, outcome.finish = candidate, finish
+	return operation.storage.SaveFileHistory(*history)
+}
+
+func undoRestoreRecords(history session.FileHistory, work undoRestoreWork) error {
+	finish, intent := work.finish, history.Restore
+	if finish.count == 0 || finish.root != history.Root || finish.first < history.Low || finish.first >= history.Next || uint64(finish.count) != history.Next-finish.first || intent == nil || intent.Action != finish.action || intent.First != finish.first || intent.Count != finish.count {
+		return errors.New("undo history belongs to another restoration")
+	}
+	for _, record := range history.Records[finish.first-history.Low:] {
+		if record.Kind != "restore" || record.Action != finish.action || record.Group != finish.first || record.Writer != work.request.writer || record.Generation != work.request.generation {
+			return errors.New("undo effects no longer match the original request")
+		}
+	}
+	return nil
+}
+
+func (a *App) finishHistoryUndo(operation *historyOperation, kind string, result historyResult) tea.Cmd {
+	work, outcome := operation.undo, result.undo
+	work.request, work.finish, work.progress, work.conflicts = outcome.request, outcome.finish, outcome.progress, outcome.left
+	if result.err != nil {
+		if kind == "apply" {
+			work.warning = result.err
+		}
+		a.noticeHistoryUndo(operation, "file undo: "+result.err.Error()+" · /retry or recover file history")
+		return nil
+	}
+	if kind == "finish" || work.finish.count == 0 {
+		a.publishHistoryUndo(operation, outcome.back, outcome.left)
+		return a.releaseHistory(nil)
+	}
+	if err := undoRestoreRecords(*result.history, *work); err != nil {
+		a.noticeHistoryUndo(operation, err.Error()+" · recover file history")
+		return nil
+	}
+
+	if !a.undoOwnerCurrent(operation) || !a.undoQuiescent() {
+		work.finish.abandon = true
+	}
+	if work.finish.abandon {
+		return a.dispatchHistoryUndo(operation, "finish", result.history)
+	}
+	intent := result.history.Restore
+	pending := false
+	for _, record := range result.history.Records[work.finish.first-result.history.Low:] {
+		if record.Status == "uncertain" || intent.Applying != 0 {
+			a.noticeHistoryUndo(operation, "file undo has an ambiguous outcome · inspect and recover file history")
+			return nil
+		}
+		pending = pending || record.Status == "pending"
+	}
+	if pending {
+		return a.dispatchHistoryUndo(operation, "apply", result.history)
+	}
+	return a.dispatchHistoryUndo(operation, "finish", result.history)
+}
+
+func (a *App) noticeHistoryUndo(operation *historyOperation, text string) {
+	if a.undoOwnerCurrent(operation) {
+		operation.owner.notice = operation.owner.Variables.Redact(operation.undo.values.Redact(text))
+	}
+}
+
+func (a *App) publishHistoryUndo(operation *historyOperation, back, left []string) {
+	if !a.undoOwnerCurrent(operation) {
+		return
+	}
+	a.within(operation.owner, func() tea.Cmd {
+		back, left = slices.Clone(back), slices.Clone(left)
+		for _, paths := range [][]string{back, left} {
+			for i, path := range paths {
+				paths[i] = a.Variables.Redact(a.pathShown(operation.undo.values.Redact(path)))
+			}
+		}
+		switch {
+		case operation.undo.finish.abandon:
+			text := "file undo stopped"
+			if len(back) > 0 {
+				text += " · restored: " + strings.Join(back, ", ")
+			}
+			if len(left) > 0 {
+				text += " · left alone: " + strings.Join(left, ", ")
+			}
+			a.unanswered(text, text, text)
+		case len(back) == 0 && len(left) == 0:
+			a.notice = "no remaining captured file changes in the last recorded turn"
+		default:
+			a.reportUndo(back, left)
+		}
+		return nil
+	})
+}
+
+// retryHistoryUndo reconciles saved outcomes before considering another authorized effect.
+func (a *App) retryHistoryUndo() tea.Cmd {
+	operation := a.historyWork
+	if operation == nil || operation.undo == nil || operation.phase != nil {
+		return nil
+	}
+	select {
+	case <-a.done:
+		return nil
+	default:
+	}
+	work := operation.undo
+	if !a.undoOwnerCurrent(operation) {
+		work.revoked, work.finish.abandon = true, true
+	}
+	kind := work.retry
+	if work.progress != nil {
+		kind = "reconcile"
+	} else if kind != "prepare" && kind != "finish" {
+		kind = "inspect"
+	}
+	return a.dispatchHistoryUndo(operation, kind, nil)
+}
+
+func (a *App) abandonHistoryUndo() tea.Cmd {
+	if operation := a.historyWork; operation != nil && operation.undo != nil && operation.phase == nil {
+		operation.undo.finish.abandon = true
+		if operation.undo.finish.count == 0 {
+			a.publishHistoryUndo(operation, nil, nil)
+			return a.releaseHistory(nil)
+		}
+		if operation.undo.progress == nil && operation.undo.retry != "prepare" {
+			operation.undo.retry = "finish"
+		}
+		return a.retryHistoryUndo()
+	}
+	return nil
+}

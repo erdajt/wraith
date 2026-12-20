@@ -17,6 +17,7 @@ type historyOperation struct {
 	phase          *historyPhase
 	file           *fileCaptureWork
 	command        *commandCaptureWork
+	undo           *undoRestoreWork
 }
 
 type historyPhase struct {
@@ -32,6 +33,7 @@ type historyResult struct {
 	mutation fileMutation
 	progress *captureProgress
 	command  *commandObservation
+	undo     *undoRestoreResult
 	err      error
 }
 
@@ -55,6 +57,9 @@ func (a *App) finishHistory(message historyReadyMsg) tea.Cmd {
 		}
 		if operation.command != nil {
 			return a.finishCapturedCommand(operation, message.phase.kind, result)
+		}
+		if operation.undo != nil {
+			return a.finishHistoryUndo(operation, message.phase.kind, result)
 		}
 		return a.finishPromptHistory(result.prompt)
 	default:

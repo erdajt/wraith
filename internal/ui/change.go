@@ -396,9 +396,14 @@ func (a *App) undoChanges() tea.Cmd {
 		back = append(back, a.Variables.Redact(a.pathShown(k.path)))
 	}
 	a.changed = nil
+	a.reportUndo(back, left)
+	return nil
+}
+
+func (a *App) reportUndo(back, left []string) {
 	if len(back) == 0 {
 		a.notice = "nothing undone · changed since the assistant wrote them: " + strings.Join(left, ", ")
-		return nil
+		return
 	}
 	said := "undid the file changes of the last turn: " + strings.Join(back, ", ") + " hold again what they held before it."
 	status := fmt.Sprintf("%d files hold what they held before the last turn", len(back))
@@ -410,5 +415,4 @@ func (a *App) undoChanges() tea.Cmd {
 		status += " · left alone, changed since: " + strings.Join(left, ", ")
 	}
 	a.unanswered("the user "+said, "you "+said, status)
-	return nil
 }
