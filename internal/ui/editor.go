@@ -240,6 +240,68 @@ func (a *App) editResponse() tea.Cmd {
 	return a.edit("response", "", "", i)
 }
 
+// receiveEdit accepts only the active editor and its still-current callers.
+func (a *App) receiveEdit(m editedMsg) tea.Cmd {
+	if !a.editing || a.editorFile != m.File {
+		return nil
+	}
+
+	a.editorFile = nil
+	a.picturesSent = nil
+	pending := a.editorDeferred
+	a.editorDeferred = nil
+	for _, message := range pending {
+		if effect, ok := message.(pluginResultMsg); ok {
+			if !a.pluginOwns(effect) {
+				var resumes []tea.Cmd
+				for _, queued := range pending {
+					if callback, ok := queued.(pluginResultMsg); ok {
+						discardPluginSchedules(callback)
+						discardPluginResources(callback)
+						discardPluginSurfaces(callback)
+						if next := remainingPluginSchedules(callback); len(next.IDs) > 0 {
+							resumes = append(resumes, func() tea.Msg { return next })
+						}
+					}
+				}
+				a.editing = false
+				a.notice = "editor result discarded after workspace changed · edit retained at " + m.File.Path
+				return tea.Batch(resumes...)
+			}
+		}
+	}
+
+	cmd := a.within(m.owner, func() tea.Cmd { return a.finishEdit(m) })
+	a.unlend()
+	return a.resumeEdit(m, pending, cmd)
+}
+
+// resumeEdit releases the existing caller effects after applying an editor result.
+func (a *App) resumeEdit(m editedMsg, pending []tea.Msg, cmd tea.Cmd) tea.Cmd {
+	if m.Kind == "prompt" && a.editorSucceeded && len(pending) == 0 {
+		cmd = a.submit()
+	}
+
+	cmds := []tea.Cmd{cmd}
+	for _, message := range pending {
+		if effect, ok := message.(pluginResultMsg); ok {
+			if !a.editorSucceeded {
+				discardPluginSchedules(effect)
+				discardPluginResources(effect)
+				discardPluginSurfaces(effect)
+				if next := remainingPluginSchedules(effect); len(next.IDs) > 0 {
+					cmds = append(cmds, func() tea.Msg { return next })
+				}
+				continue
+			}
+			effect.Owner, effect.Draft, effect.Digest, effect.Target = a.keyOwner(), a.Prompt.String(), configDigest(a.Config), a.pluginTarget()
+			message = effect
+		}
+		cmds = append(cmds, func() tea.Msg { return message })
+	}
+	return tea.Sequence(cmds...)
+}
+
 // finishEdit validates and applies saved edits, retaining the temporary file when application fails.
 // a request whose edit came to nothing gets its dialog back.
 func (a *App) finishEdit(m editedMsg) tea.Cmd {

@@ -205,7 +205,12 @@ func (a *App) applyChange(result toolReplyMsg) tea.Cmd {
 	if c.settled {
 		return nil
 	}
-	outcome := writeChange(c)
+	return a.finishChange(result, writeChange(c))
+}
+
+// finishChange publishes an observed write without repeating its filesystem effect.
+func (a *App) finishChange(result toolReplyMsg, outcome fileMutation) tea.Cmd {
+	c := result.change
 	if outcome.err != nil && !outcome.written {
 		return a.refuseChange(result, outcome.err.Error())
 	}
