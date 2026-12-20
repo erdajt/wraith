@@ -12,12 +12,26 @@ import (
 	"time"
 	"unsafe"
 
+	"github.com/erdajt/wraith/internal/session"
 	"golang.org/x/sys/unix"
 )
 
 func TestFileMutation(t *testing.T) {
-	for _, name := range []string{"replace", "nested create", "replaced leaf", "changed mode", "concurrent create", "moved parent", "linked parent", "linked leaf", "fifo"} {
-		t.Run(name, func(t *testing.T) {
+	for _, tc := range []struct{ operation, name string }{
+		{"replace", "replace"}, {"remove", "remove"}, {"replace", "nested create"},
+		{"replace", "restored mode"}, {"replace", "invalid mode"},
+		{"replace", "replaced leaf"}, {"remove", "replaced leaf"},
+		{"replace", "changed mode"}, {"remove", "changed mode"},
+		{"replace", "changed contents"}, {"remove", "changed contents"},
+		{"replace", "concurrent create"}, {"remove", "concurrent create"},
+		{"replace", "moved parent"}, {"remove", "moved parent"},
+		{"replace", "linked parent"}, {"remove", "linked parent"},
+		{"replace", "linked leaf"}, {"remove", "linked leaf"},
+		{"replace", "fifo"}, {"remove", "fifo"},
+		{"remove", "absent baseline"}, {"remove", "missing leaf"},
+	} {
+		t.Run(tc.operation+"/"+tc.name, func(t *testing.T) {
+			name := tc.name
 			directory := filepath.Join(t.TempDir(), "original")
 			if err := os.Mkdir(directory, 0o700); err != nil {
 				t.Fatal(err)
@@ -25,7 +39,7 @@ func TestFileMutation(t *testing.T) {
 			path := filepath.Join(directory, "file")
 			if name == "nested create" {
 				path = filepath.Join(directory, "new", "nested", "file")
-			} else if name != "concurrent create" {
+			} else if name != "concurrent create" && name != "absent baseline" {
 				if err := os.WriteFile(path, []byte("before"), 0o640); err != nil {
 					t.Fatal(err)
 				}
@@ -35,12 +49,24 @@ func TestFileMutation(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			if name == "replace" || name == "nested create" {
-				result := writeChange(&fileChange{Path: path, target: path, before: before, Content: "after"})
+			if name == "replace" || name == "nested create" || name == "restored mode" {
+				var result fileMutation
+				if name == "restored mode" {
+					parent, err := fileDirectory(directory, false)
+					if err != nil {
+						t.Fatal(err)
+					}
+					defer parent.Close()
+					result = (fileTarget{path: path, directory: parent}).replace(before, []byte("after"), 0o600)
+				} else {
+					result = writeChange(&fileChange{Path: path, target: path, before: before, Content: "after"})
+				}
 				data, readErr := os.ReadFile(path)
 				mode := uint32(0o640)
 				if name == "nested create" {
 					mode = 0o644
+				} else if name == "restored mode" {
+					mode = 0o600
 				}
 				if result.err != nil || !result.written || readErr != nil || string(data) != "after" || result.after.Mode != mode || result.after.Size != 5 || result.after.Inode == 0 {
 					t.Fatalf("replacement: %+v, %q, %v", result, data, readErr)
@@ -77,6 +103,10 @@ func TestFileMutation(t *testing.T) {
 				}
 			case "changed mode":
 				err = os.Chmod(path, 0o600)
+			case "changed contents":
+				err = os.WriteFile(path, []byte("edited"), 0o640)
+			case "missing leaf":
+				err = os.Remove(path)
 			case "concurrent create":
 				err = os.WriteFile(path, []byte("before"), 0o640)
 			case "moved parent", "linked parent":
@@ -96,15 +126,51 @@ func TestFileMutation(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			if name == "changed contents" {
+				var actual unix.Stat_t
+				if err := unix.Lstat(path, &actual); err != nil || actual.Ino != before.State.Inode {
+					t.Fatalf("content conflict did not preserve inode: %+v, %v", actual, err)
+				}
+			}
 
-			result := (fileTarget{path: path, directory: parent}).replace(before, []byte("after"))
+			target := fileTarget{path: path, directory: parent}
+			var result fileMutation
+			if tc.operation == "remove" {
+				result = target.remove(before)
+			} else {
+				mode := os.FileMode(0o640)
+				if name == "invalid mode" {
+					mode |= os.ModeSetuid
+				}
+				result = target.replace(before, []byte("after"), mode)
+			}
+			if name == "remove" {
+				_, err := os.Lstat(path)
+				entries, listErr := os.ReadDir(directory)
+				if !result.written || result.err != nil || result.after != (session.FileState{}) || !errors.Is(err, os.ErrNotExist) || listErr != nil || len(entries) != 0 {
+					t.Fatalf("removal: %+v, stat %v, entries %v, list %v", result, err, entries, listErr)
+				}
+				return
+			}
 			if result.err == nil || result.written || result.after.Exists {
 				t.Fatalf("conflicting target replaced: %+v", result)
 			}
-			if name != "fifo" {
+			if name == "invalid mode" {
+				after, err := fileImage(path)
+				if err != nil || after.State != before.State || string(after.Data) != string(before.Data) {
+					t.Fatalf("invalid mode changed original: %+v, %v", after.State, err)
+				}
+			}
+			if name == "missing leaf" || name == "absent baseline" {
+				if _, err := os.Lstat(path); !errors.Is(err, os.ErrNotExist) {
+					t.Fatalf("missing target changed: %v", err)
+				}
+			} else if name != "fifo" {
 				want := "before"
 				if name == "moved parent" {
 					want = "substitute"
+				} else if name == "changed contents" {
+					want = "edited"
 				}
 				if data, err := os.ReadFile(path); err != nil || string(data) != want {
 					t.Fatalf("conflict modified: %q, %v", data, err)
@@ -145,15 +211,23 @@ func TestFileMutation(t *testing.T) {
 }
 
 func TestFileMutationSyncFailure(t *testing.T) {
-	if os.Getenv("WRAITH_TEST_FILE_SYNC") != "1" {
-		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-		defer cancel()
-		cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestFileMutationSyncFailure$")
-		cmd.Env = append(os.Environ(), "WRAITH_TEST_FILE_SYNC=1")
-		if output, err := cmd.CombinedOutput(); err != nil {
-			t.Fatalf("isolated directory sync failure: %v\n%s", err, output)
+	operation := os.Getenv("WRAITH_TEST_FILE_SYNC")
+	if operation == "" {
+		for _, name := range []string{"replace", "remove"} {
+			t.Run(name, func(t *testing.T) {
+				ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+				defer cancel()
+				cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestFileMutationSyncFailure$")
+				cmd.Env = append(os.Environ(), "WRAITH_TEST_FILE_SYNC="+name)
+				if output, err := cmd.CombinedOutput(); err != nil {
+					t.Fatalf("isolated directory sync failure: %v\n%s", err, output)
+				}
+			})
 		}
 		return
+	}
+	if operation != "replace" && operation != "remove" {
+		t.Fatalf("unknown sync failure operation %q", operation)
 	}
 
 	runtime.LockOSThread()
@@ -193,16 +267,32 @@ func TestFileMutationSyncFailure(t *testing.T) {
 	}
 	runtime.KeepAlive(filter)
 
-	result := (fileTarget{path: path, directory: parent}).replace(before, []byte("after"))
-	data, readErr := os.ReadFile(path)
+	target := fileTarget{path: path, directory: parent}
+	var result fileMutation
+	if operation == "remove" {
+		result = target.remove(before)
+	} else {
+		result = target.replace(before, []byte("after"), 0o640)
+	}
 	entries, listErr := os.ReadDir(directory)
-	if !result.written || !errors.Is(result.err, unix.EIO) || readErr != nil || string(data) != "after" || result.after.Mode != 0o640 || result.after.Inode == before.State.Inode || listErr != nil || len(entries) != 1 {
-		t.Fatalf("post-rename failure: %+v, bytes %q, read %v, list %v", result, data, readErr, listErr)
+	if !result.written || !errors.Is(result.err, unix.EIO) || listErr != nil {
+		t.Fatalf("post-effect sync failure: %+v, list %v", result, listErr)
 	}
-	var actual unix.Stat_t
-	if err := unix.Lstat(path, &actual); err != nil || actual.Mode&unix.S_IFMT != unix.S_IFREG || actual.Mode&0o777 != 0o640 || actual.Ino == before.State.Inode {
-		t.Fatalf("actual post-rename identity/mode: %+v, %v", actual, err)
+	if operation == "remove" {
+		if _, err := os.Lstat(path); !errors.Is(err, os.ErrNotExist) || result.after != (session.FileState{}) || len(entries) != 0 {
+			t.Fatalf("post-unlink failure: %+v, stat %v, entries %v", result, err, entries)
+		}
+	} else {
+		data, readErr := os.ReadFile(path)
+		if readErr != nil || string(data) != "after" || result.after.Mode != 0o640 || result.after.Inode == before.State.Inode || len(entries) != 1 {
+			t.Fatalf("post-rename failure: %+v, bytes %q, read %v, entries %v", result, data, readErr, entries)
+		}
+		var actual unix.Stat_t
+		if err := unix.Lstat(path, &actual); err != nil || actual.Mode&unix.S_IFMT != unix.S_IFREG || actual.Mode&0o777 != 0o640 || actual.Ino == before.State.Inode {
+			t.Fatalf("actual post-rename identity/mode: %+v, %v", actual, err)
+		}
 	}
+
 	if err := os.RemoveAll(directory); err != nil {
 		t.Fatal(err)
 	}

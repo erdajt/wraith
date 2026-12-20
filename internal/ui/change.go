@@ -265,7 +265,11 @@ func writeChange(c *fileChange) fileMutation {
 		return fileMutation{err: fmt.Errorf("the file was not written: %w", err)}
 	}
 	defer directory.Close()
-	outcome := (fileTarget{path: c.target, directory: directory}).replace(c.before, []byte(c.Content))
+	mode := os.FileMode(0o644)
+	if c.before.State.Exists {
+		mode = os.FileMode(c.before.State.Mode)
+	}
+	outcome := (fileTarget{path: c.target, directory: directory}).replace(c.before, []byte(c.Content), mode)
 	if outcome.err != nil {
 		if outcome.written {
 			outcome.err = fmt.Errorf("the file was replaced, but its final state or durability could not be verified; inspect it before retrying: %w", outcome.err)

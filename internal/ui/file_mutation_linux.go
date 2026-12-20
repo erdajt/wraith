@@ -81,7 +81,11 @@ func (p fileTarget) current() error {
 }
 
 // replace keeps staging, validation, rename and cleanup in the same pinned directory.
-func (p fileTarget) replace(before session.FileImage, data []byte) fileMutation {
+func (p fileTarget) replace(before session.FileImage, data []byte, mode os.FileMode) fileMutation {
+	if mode&^0o777 != 0 {
+		return fileMutation{err: errors.New("file mode has unsupported permission bits")}
+	}
+
 	parent := fmt.Sprintf("/proc/self/fd/%d", p.directory.Fd())
 	file, err := os.CreateTemp(parent, ".pending-*")
 	if err != nil {
@@ -95,10 +99,6 @@ func (p fileTarget) replace(before session.FileImage, data []byte) fileMutation 
 		}
 	}()
 
-	mode := os.FileMode(0o644)
-	if before.State.Exists {
-		mode = os.FileMode(before.State.Mode)
-	}
 	if err := file.Chmod(mode); err != nil {
 		return fileMutation{err: err}
 	}
@@ -143,6 +143,36 @@ func (p fileTarget) replace(before session.FileImage, data []byte) fileMutation 
 	}
 	if err != nil {
 		after = session.FileImage{}
+	}
+	return fileMutation{written: true, after: after.State, err: errors.Join(syncErr, err, p.current())}
+}
+
+// remove unlinks only the observed leaf in its pinned parent and verifies the resulting absence.
+func (p fileTarget) remove(before session.FileImage) fileMutation {
+	if !before.State.Exists {
+		return fileMutation{err: errors.New("file removal has no existing baseline")}
+	}
+	if err := p.current(); err != nil {
+		return fileMutation{err: err}
+	}
+
+	parent := fmt.Sprintf("/proc/self/fd/%d", p.directory.Fd())
+	leaf := filepath.Base(p.path)
+	now, err := fileImage(filepath.Join(parent, leaf))
+	if err != nil {
+		return fileMutation{err: err}
+	}
+	if now.State != before.State {
+		return fileMutation{err: errors.New("file changed before removal")}
+	}
+	if err := unix.Unlinkat(int(p.directory.Fd()), leaf, 0); err != nil {
+		return fileMutation{err: err}
+	}
+
+	syncErr := p.directory.Sync()
+	after, err := fileImage(filepath.Join(parent, leaf))
+	if err == nil && after.State.Exists {
+		err = errors.New("file reappeared after removal")
 	}
 	return fileMutation{written: true, after: after.State, err: errors.Join(syncErr, err, p.current())}
 }
