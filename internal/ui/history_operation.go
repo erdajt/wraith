@@ -71,15 +71,3 @@ func (a *App) finishHistory(message historyReadyMsg) tea.Cmd {
 		return nil
 	}
 }
-
-// discardHistory releases the joined worker's result without an actor callback during shutdown.
-func (a *App) discardHistory() {
-	if operation := a.historyWork; operation != nil && operation.phase != nil {
-		select {
-		case <-operation.phase.result:
-		default:
-		}
-		operation.phase = nil
-	}
-	a.historyWork = nil
-}

@@ -353,9 +353,7 @@ func (a *App) ticker() tea.Cmd {
 // jobs stop before plugins close, so an extension task records that quitting ended it.
 func (a *App) Close() {
 	a.once.Do(func() {
-		if a.historyWork != nil && a.historyWork.phase != nil {
-			a.historyWork.phase.cancel()
-		}
+		a.cancelHistoryForClose()
 		if request := a.clipboard.active; request != nil {
 			request.cancel()
 		}
@@ -389,7 +387,7 @@ func (a *App) Close() {
 		close(a.done)
 
 		a.workers.Wait()
-		a.discardHistory()
+		a.closeHistory()
 
 		for _, p := range a.shells {
 			if p.PTY != nil {
