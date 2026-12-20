@@ -100,7 +100,7 @@ func TestCaptureReservation(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			candidate, err := appendCapture(history, capture, tc.bytes, tc.records)
+			candidate, err := appendCaptures(history, []session.FileCapture{capture}, tc.bytes, tc.records)
 			if (err != nil) != (tc.wantLow == 0) {
 				t.Fatalf("reservation: %v", err)
 			}
@@ -154,7 +154,7 @@ func TestCaptureReservationPersistsObservedImages(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	candidate, err := appendCapture(loaded, capture, 64, 3)
+	candidate, err := appendCaptures(loaded, []session.FileCapture{capture}, 64, 3)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -173,5 +173,96 @@ func TestCaptureReservationPersistsObservedImages(t *testing.T) {
 	after, err := fileImage(path)
 	if err != nil || !reflect.DeepEqual(after, before) {
 		t.Fatalf("reservation changed the project file: %v", err)
+	}
+}
+
+func TestCaptureBatch(t *testing.T) {
+	for _, tc := range []struct {
+		name           string
+		bytes, records int
+		change         func(*session.FileHistory, *[]session.FileCapture)
+		low            uint64
+	}{
+		{name: "exact batch", bytes: 20, records: 5, low: 1},
+		{name: "complete prefix", bytes: 19, records: 4, low: 2},
+		{name: "combined bytes", bytes: 8, records: 5},
+		{name: "combined records", bytes: 20, records: 1},
+		{name: "empty batch", bytes: 20, records: 5, change: func(_ *session.FileHistory, c *[]session.FileCapture) { *c = nil }},
+		{name: "duplicate within batch", bytes: 9, records: 2, change: func(_ *session.FileHistory, c *[]session.FileCapture) {
+			(*c)[1].Path = (*c)[0].Path
+		}},
+		{name: "later source pin", bytes: 10, records: 4, change: func(h *session.FileHistory, c *[]session.FileCapture) {
+			for i := range *c {
+				(*c)[i].Kind, (*c)[i].RestoreFrom, (*c)[i].RestoreThrough = "restore", 3-uint64(i), 3-uint64(i)
+				source := &h.Records[2-i]
+				(*c)[i].Path, (*c)[i].Intended = source.Path, &source.Before.State
+				source.After = &(*c)[i].Before.State
+			}
+		}},
+		{name: "group across source pin", bytes: 19, records: 4, change: func(h *session.FileHistory, c *[]session.FileCapture) {
+			h.Records[2].Group = 1
+			(*c)[1].Kind, (*c)[1].RestoreFrom, (*c)[1].RestoreThrough = "restore", 2, 2
+			(*c)[1].Path, (*c)[1].Intended = h.Records[1].Path, &h.Records[1].Before.State
+			h.Records[1].After = &(*c)[1].Before.State
+		}},
+		{name: "exhausted batch sequence", bytes: 20, records: 5, change: func(h *session.FileHistory, c *[]session.FileCapture) {
+			h.Low, h.Next = math.MaxUint64-5, math.MaxUint64-2
+			for i := range h.Records {
+				h.Records[i].Sequence, h.Records[i].Group = h.Low+uint64(i), h.Low+uint64(i)
+			}
+		}},
+		{name: "last batch sequence", bytes: 20, records: 5, low: math.MaxUint64 - 6, change: func(h *session.FileHistory, c *[]session.FileCapture) {
+			h.Low, h.Next = math.MaxUint64-6, math.MaxUint64-3
+			for i := range h.Records {
+				h.Records[i].Sequence, h.Records[i].Group = h.Low+uint64(i), h.Low+uint64(i)
+			}
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			history := session.FileHistory{Version: 1, Root: session.ID(), Low: 1, Next: 4}
+			var captures []session.FileCapture
+			action := session.ID()
+			for i, data := range []string{"x", "0123456789", "", "new text", "b"} {
+				image := session.FileImage{Data: []byte(data), State: session.FileState{Exists: true, Mode: 0o640, Size: int64(len(data)), Hash: fmt.Sprintf("%x", sha256.Sum256([]byte(data)))}}
+				record := session.FileCapture{Sequence: uint64(i + 1), Group: uint64(i + 1), Writer: session.ID(), Generation: session.ID(), Action: action, Kind: "command", Path: fmt.Sprintf("/project/%d", i), Before: image, After: &image.State, Status: "settled"}
+				if i < 3 {
+					record.Action = session.ID()
+					history.Records = append(history.Records, record)
+				} else {
+					record.Group = history.Next
+					captures = append(captures, record)
+				}
+			}
+			if tc.change != nil {
+				tc.change(&history, &captures)
+			}
+			before, err := json.Marshal([]any{history, captures})
+			if err != nil {
+				t.Fatal(err)
+			}
+			candidate, err := appendCaptures(history, captures, tc.bytes, tc.records)
+			if (err != nil) != (tc.low == 0) {
+				t.Fatalf("batch reservation: %v", err)
+			}
+			if err == nil {
+				if candidate.Low != tc.low || candidate.Next != history.Next+uint64(len(captures)) {
+					t.Fatalf("batch bounds: low=%d, next=%d", candidate.Low, candidate.Next)
+				}
+				for i, record := range candidate.Records[len(candidate.Records)-len(captures):] {
+					wanted := captures[i]
+					wanted.Sequence, wanted.Status, wanted.After = history.Next+uint64(i), "pending", nil
+					if !reflect.DeepEqual(record, wanted) {
+						t.Fatal("batch changed capture authority")
+					}
+				}
+				candidate.Records[0].Status = "invalidated"
+			} else if !reflect.DeepEqual(candidate, history) {
+				t.Fatal("refused batch changed authority")
+			}
+			after, err := json.Marshal([]any{history, captures})
+			if err != nil || !bytes.Equal(before, after) {
+				t.Fatalf("batch changed its inputs: %v", err)
+			}
+		})
 	}
 }

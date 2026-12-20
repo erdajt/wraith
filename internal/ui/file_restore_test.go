@@ -58,7 +58,7 @@ func TestRestoreObservedTimeline(t *testing.T) {
 			history.Records = append(history.Records, record)
 			history.Next++
 		} else {
-			history, err = appendCapture(history, record, 1024, 16)
+			history, err = appendCaptures(history, []session.FileCapture{record}, 1024, 16)
 			if err != nil {
 				t.Fatal(err)
 			}
