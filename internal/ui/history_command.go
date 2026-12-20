@@ -183,7 +183,7 @@ func (a *App) finishCapturedCommand(operation *historyOperation, kind string, re
 	if result.err != nil {
 		if work.job == nil && work.identity.count == 0 {
 			work.failure = result.err
-			return a.releaseHistory(a.finishUnstartedCommand(operation))
+			return a.completeCapturedCommand(operation)
 		}
 		a.noticeCapturedCommand(operation, "command file history: "+result.err.Error()+" · retry file history before continuing")
 		return nil
@@ -193,7 +193,7 @@ func (a *App) finishCapturedCommand(operation *historyOperation, kind string, re
 	case "prepare", "guard":
 		if kind == "prepare" && result.identity.count == 0 {
 			work.revoked, work.failure = true, context.Canceled
-			return a.releaseHistory(a.finishUnstartedCommand(operation))
+			return a.completeCapturedCommand(operation)
 		}
 		if !a.capturedCommandCurrent(operation) {
 			work.revoked, work.failure = true, context.Canceled
@@ -219,17 +219,31 @@ func (a *App) finishCapturedCommand(operation *historyOperation, kind string, re
 			work.failure = err
 			return a.cancelCapturedCommand(operation, result.history)
 		}
+		result.history = nil
+		if !a.retireHistory(operation) {
+			return nil
+		}
 		cmd := a.within(operation.owner, func() tea.Cmd {
 			a.proposal = nil
 			return a.acceptJob(work.proposal.launch, work.proposal.Continue)
 		})
-		return a.releaseHistory(cmd)
+		return tea.Batch(cmd, a.advanceHistory())
 	default:
-		if work.job != nil {
-			return a.releaseHistory(a.publishCapturedJob(operation))
-		}
-		return a.releaseHistory(a.finishUnstartedCommand(operation))
+		return a.completeCapturedCommand(operation)
 	}
+}
+
+func (a *App) completeCapturedCommand(operation *historyOperation) tea.Cmd {
+	if !a.retireHistory(operation) {
+		return nil
+	}
+	var cmd tea.Cmd
+	if operation.command.job != nil {
+		cmd = a.publishCapturedJob(operation)
+	} else {
+		cmd = a.finishUnstartedCommand(operation)
+	}
+	return tea.Batch(cmd, a.advanceHistory())
 }
 
 func (a *App) noticeCapturedCommand(operation *historyOperation, text string) {

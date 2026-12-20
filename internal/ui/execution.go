@@ -102,6 +102,15 @@ func (a *App) runApproved() tea.Cmd {
 	if a.proposal == nil || a.admission != nil || a.busy || a.demo {
 		return nil
 	}
+	if a.historyWork != nil {
+		request := a.proposal
+		return a.raise("command approval", func() tea.Cmd {
+			if a.proposal != request {
+				return nil
+			}
+			return a.approveProposal()
+		})
+	}
 
 	p := *a.proposal
 	if err := a.prepareProposal(&p); err != nil {
@@ -125,7 +134,7 @@ func (a *App) runApproved() tea.Cmd {
 
 // launchApproved starts a proposal only after the final policy check accepted its tuple.
 func (a *App) launchApproved(p proposal) tea.Cmd {
-	if a.admission != nil {
+	if a.admission != nil || a.historyWork != nil {
 		return a.showApproval(p)
 	}
 	a.proposal = nil
@@ -361,6 +370,14 @@ func (a *App) drainJobs() {
 // advance takes the current conversation's next step: a receipt for a command that outlived its wait,
 // the reply to a tool request, queued prompts, then the notices and model call it is owed.
 func (a *App) advance() tea.Cmd {
+	cmd := a.advanceHistory()
+	if a.historyWork != nil {
+		return cmd
+	}
+	return tea.Batch(cmd, a.advanceConversation())
+}
+
+func (a *App) advanceConversation() tea.Cmd {
 	if a.jobs == nil {
 		return nil
 	}
@@ -385,7 +402,7 @@ func (a *App) advance() tea.Cmd {
 // storeRuns saves pending completion notices as soon as nothing else is running, and records the model call they owe.
 // storing never waits for a draft, a shell pane or a tool reply that is itself held back; it reports false when the save failed.
 func (a *App) storeRuns() bool {
-	if !a.canAppend() {
+	if a.historyWork != nil || !a.canAppend() {
 		return true
 	}
 	candidate, wake, notified := a.pendingEvidence()

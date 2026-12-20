@@ -75,7 +75,7 @@ func (a *App) edit(kind, language, text string, index int) tea.Cmd {
 			return nil
 		}
 	}
-	if a.shown.busy || a.shown.admission != nil || (a.busy || a.admission != nil) && a.conversation == a.root() {
+	if (kind == "file" || kind == "change") && a.historyWork != nil || a.shown.busy || a.shown.admission != nil || (a.busy || a.admission != nil) && a.conversation == a.root() {
 		return a.afterTurn("editor", "the editor", func() tea.Cmd {
 			if kind == "draft" && !a.draftEditCurrent(draft) {
 				return nil

@@ -120,6 +120,28 @@ func (a *App) sessionCommand(name, arg string) tea.Cmd {
 			a.notice = "exported " + arg
 		}
 	case "retry":
+		if operation := a.historyWork; operation != nil {
+			if operation.intent != nil {
+				if a.admission != nil {
+					a.admission.failed = false
+				}
+				return nil
+			}
+			if operation.phase != nil {
+				return nil
+			}
+			switch {
+			case operation.file != nil:
+				return a.retryCapturedChange()
+			case operation.command != nil:
+				return a.retryCapturedCommand()
+			case operation.undo != nil:
+				return a.retryHistoryUndo()
+			case operation.recovery != nil:
+				return a.retryHistoryRecovery()
+			}
+			return nil
+		}
 		if a.admission != nil {
 			a.admission.failed = false
 			return a.readPromptHistory()

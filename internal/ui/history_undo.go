@@ -232,8 +232,11 @@ func (a *App) finishHistoryUndo(operation *historyOperation, kind string, result
 		return nil
 	}
 	if kind == "finish" || work.finish.count == 0 {
+		if !a.retireHistory(operation) {
+			return nil
+		}
 		a.publishHistoryUndo(operation, outcome.back, outcome.left)
-		return a.releaseHistory(nil)
+		return a.advanceHistory()
 	}
 	if err := undoRestoreRecords(*result.history, *work); err != nil {
 		a.noticeHistoryUndo(operation, err.Error()+" · recover file history")
@@ -331,8 +334,11 @@ func (a *App) abandonHistoryUndo() tea.Cmd {
 	if operation := a.historyWork; operation != nil && operation.undo != nil && operation.phase == nil {
 		operation.undo.finish.abandon = true
 		if operation.undo.finish.count == 0 {
+			if !a.retireHistory(operation) {
+				return nil
+			}
 			a.publishHistoryUndo(operation, nil, nil)
-			return a.releaseHistory(nil)
+			return a.advanceHistory()
 		}
 		if operation.undo.progress == nil && operation.undo.retry != "prepare" {
 			operation.undo.retry = "finish"

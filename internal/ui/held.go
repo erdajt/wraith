@@ -36,7 +36,7 @@ func (a *App) inputLive() bool {
 // a conversation holds one question at a time: its loop makes no model call while one waits, so no second arises.
 func (a *App) raise(label string, open func() tea.Cmd) tea.Cmd {
 	a.waits = ""
-	if !a.onScreen() || a.inputLive() {
+	if a.historyWork != nil || !a.onScreen() || a.inputLive() {
 		a.held = &question{label, open}
 		return nil
 	}
@@ -70,6 +70,9 @@ func (a *App) deciding() bool {
 // openHeld opens the held question of the conversation on screen once input is free, or at once when the user asks.
 // an approval nobody asked to see opens on a choice that runs nothing, in case a key was already on its way.
 func (a *App) openHeld(asked bool) tea.Cmd {
+	if a.historyWork != nil && (!asked || a.historyWork.intent == nil) {
+		return nil
+	}
 	if a.inspection != nil || a.held == nil || !a.onScreen() || a.busy || a.loading || a.editing || a.popup != nil || a.pluginDialog != nil {
 		return nil
 	}
@@ -94,7 +97,7 @@ func (a *App) openRow() tea.Cmd {
 
 // lend draws the longest waiting background dialog over the screen; its keys act on the conversation that asked.
 func (a *App) lend(asked bool) tea.Cmd {
-	if a.shown.inspection != nil || a.lent != nil || a.shown.popup != nil || a.pluginDialog != nil || a.editing || !asked && a.inputLive() {
+	if a.historyWork != nil || a.shown.inspection != nil || a.lent != nil || a.shown.popup != nil || a.pluginDialog != nil || a.editing || !asked && a.inputLive() {
 		return nil
 	}
 	var next *conversation
@@ -202,6 +205,15 @@ func (a *App) reoffer() tea.Cmd {
 // in dangerous mode that is nobody, so there is no dialog to keep away from the user's keys.
 // auto mode runs a plainly read-only command without the model call a check costs, and checks a request once.
 func (a *App) offer() tea.Cmd {
+	if a.historyWork != nil {
+		request := a.proposal
+		return a.raise("command approval", func() tea.Cmd {
+			if a.proposal != request {
+				return nil
+			}
+			return a.offer()
+		})
+	}
 	if p := a.proposal; p != nil && p.Continue {
 		switch {
 		case a.dangerous:

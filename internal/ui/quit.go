@@ -22,6 +22,10 @@ func (a *App) quit() tea.Cmd { return a.closeWorkspace(closeRequest{All: true}) 
 // a queued prompt is unsent input, so leaving treats it as the draft it came from.
 func (a *App) closeWorkspace(request closeRequest) tea.Cmd {
 	exiting := request.All || len(a.windows) == 1
+	if exiting && a.historyWork != nil && a.historyWork.phase == nil {
+		a.notice = "file history remains unresolved · /retry or recover it before quitting"
+		return nil
+	}
 	if a.home != nil && a.onScreen() && !request.All {
 		return a.watch("")
 	}

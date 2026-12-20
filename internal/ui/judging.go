@@ -100,6 +100,9 @@ func (a *App) runUnasked() tea.Cmd {
 	if a.admission != nil {
 		return a.approve(*a.proposal)
 	}
+	if a.historyWork != nil {
+		return a.runApproved()
+	}
 	request := a.proposal
 	cmd := a.runApproved()
 	if a.proposal == request {

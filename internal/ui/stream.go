@@ -225,6 +225,10 @@ func (a *App) startChat() tea.Cmd {
 // thinking is checked before anything is added, so a call that cannot start leaves no trace when retried.
 // a call the user did not just submit never snapshots a shell pane they are typing in.
 func (a *App) startChatSubmission(submission *chatSubmission) tea.Cmd {
+	if a.historyWork != nil {
+		a.owe()
+		return nil
+	}
 	if a.admission != nil || a.unsavedDecision() {
 		return nil
 	}

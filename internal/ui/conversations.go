@@ -244,9 +244,15 @@ func (a *App) settle() tea.Cmd {
 	if c.job != "" && c.ending == "" && a.jobEnded(c.job) {
 		a.stopConversation(c, "its task ended")
 	}
-	if a.busy || a.admission != nil || a.queuedDraft && len(a.queued) > 0 {
+	if a.busy || a.admission != nil || a.queuedDraft && len(a.queued) > 0 || a.ownsHistory(c) {
 		return nil
 	}
+	for _, record := range a.pendingRuns {
+		if record.Session == a.Session.ID {
+			return nil
+		}
+	}
+
 	running, rests := a.resting()
 	n := len(a.Session.Messages)
 	replied := n > 0 && a.Session.Messages[n-1].Role == "assistant" && !a.Session.Messages[n-1].Interrupted && !a.agentStopped
@@ -292,6 +298,10 @@ func (a *App) resting() (int, bool) {
 			rests = false
 		}
 	}
+	if a.ownsHistory(a.conversation) {
+		rests = false
+	}
+
 	running := 0
 	if a.jobs != nil {
 		for _, job := range a.jobs.Snapshot() {

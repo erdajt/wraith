@@ -31,6 +31,15 @@ func (a *App) runExtension(p proposal) tea.Cmd {
 	if a.admission != nil || a.busy || a.demo || p.Extension == nil {
 		return nil
 	}
+	if a.historyWork != nil {
+		a.proposal = &p
+		return a.raise("tool approval", func() tea.Cmd {
+			if a.proposal != &p {
+				return nil
+			}
+			return a.showExtensionApproval(p)
+		})
+	}
 	call := p.Extension
 	if p.launch.Session != a.Session.ID || p.launch.Generation != a.generation {
 		a.proposal, a.popup = nil, nil

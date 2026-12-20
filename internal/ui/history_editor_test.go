@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -300,6 +301,32 @@ func TestCapturedEditorInputRevocationAndReplacement(t *testing.T) {
 func TestCapturedEditorWaitsWithFrozenText(t *testing.T) {
 	a, seen := changing(t, "manual")
 	a.reading = true
+	a.Config.Terminal.Directory = a.Directory
+	gate := filepath.Join(a.Directory, "release")
+	if err := syscall.Mkfifo(gate, 0600); err != nil {
+		t.Fatal(err)
+	}
+	release, err := os.OpenFile(gate, os.O_RDWR, 0600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer release.Close()
+	a.approve(proposal{Command: "read ready < release; printf command > command.txt", Background: true, Notify: true})
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	a.startCapturedCommand(*a.proposal, 16<<20, 128)
+	for range 2 {
+		ready, err := captureReady(ctx, a)
+		if err != nil {
+			t.Fatal(err)
+		}
+		a.finishHistory(ready)
+	}
+	jobs := a.jobs.Snapshot()
+	if len(jobs) != 1 {
+		t.Fatal("actual command did not launch")
+	}
+	id := jobs[0].Record.ID
 	a.Config.Editor = []string{"sh", "-c", `printf 'accepted' > "$1"`, "editor"}
 	path := filepath.Join(a.Directory, "notes.txt")
 	if err := os.WriteFile(path, []byte("original"), 0o600); err != nil {
@@ -308,6 +335,14 @@ func TestCapturedEditorWaitsWithFrozenText(t *testing.T) {
 	first := a.edit("file", "", path, -1)
 	child := begin(t, a, conversationSpec{Prompt: "hold the shared history slot", Label: "history owner"})
 	a.within(child, func() tea.Cmd { a.cancelAdmission(); return nil })
+	if _, err := release.WriteString("ready\n"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := finished(ctx, a, id); err != nil {
+		t.Fatal(err)
+	}
+	a.jobs.Close()
+
 	var edited editedMsg
 	runCapturedEditor(t, a, first, func(ctx context.Context, loop func(func() tea.Cmd), edits <-chan editedMsg) error {
 		select {
@@ -338,9 +373,29 @@ func TestCapturedEditorWaitsWithFrozenText(t *testing.T) {
 			return err
 		}
 		loop(func() tea.Cmd {
-			a.finishHistory(ready)
-			return a.startPendingFileEdit()
+			cmd := a.finishHistory(ready)
+			if a.historyWork == nil || a.historyWork.command == nil || a.historyWork.command.identity.action != id || a.pendingFileEdit == nil {
+				err = errors.New("finished command did not precede the waiting editor")
+			}
+			return cmd
 		})
+		if err != nil {
+			return err
+		}
+		ready, err = captureReady(ctx, a)
+		if err != nil {
+			return err
+		}
+		loop(func() tea.Cmd {
+			cmd := a.finishHistory(ready)
+			if a.historyWork == nil || a.historyWork.file == nil || a.historyWork.file.editor == nil || a.pendingFileEdit != nil {
+				err = errors.New("saved command did not automatically release the original editor")
+			}
+			return cmd
+		})
+		if err != nil {
+			return err
+		}
 		for range 2 {
 			ready, err = captureReady(ctx, a)
 			if err != nil {
@@ -354,7 +409,7 @@ func TestCapturedEditorWaitsWithFrozenText(t *testing.T) {
 	history, err := a.Store.FileHistory(a.Session.ID)
 	data, _ := os.ReadFile(path)
 	recovery, _ := os.ReadFile(edited.File.Path)
-	if err != nil || len(history.Records) != 1 || history.Records[0].Status != "invalidated" || string(data) != "accepted" || string(recovery) != "newer recovery text" || a.pendingFileEdit != nil || a.historyWork != nil || len(seen) != 0 {
+	if err != nil || len(history.Records) != 2 || history.Records[0].Action != id || history.Records[0].Status != "settled" || history.Records[1].Status != "invalidated" || string(data) != "accepted" || string(recovery) != "newer recovery text" || a.pendingFileEdit != nil || a.historyWork != nil || len(seen) != 0 {
 		t.Fatalf("waiting edit lost its accepted text or newer recovery text: %+v %q/%q %v", history, data, recovery, err)
 	}
 }

@@ -101,7 +101,7 @@ func (a *App) settleDeferred() tea.Cmd { return a.applyDeferred(true) }
 // applies only the changes to what the model is sent, before it takes up what the reply asks for; the ones
 // that wait for the conversation itself follow once that is taken up, so they cannot run ahead of it.
 func (a *App) applyDeferred(rest bool) tea.Cmd {
-	if len(a.deferred) == 0 {
+	if a.historyWork != nil || len(a.deferred) == 0 {
 		return nil
 	}
 	waiting := a.deferred
@@ -110,7 +110,7 @@ func (a *App) applyDeferred(rest bool) tea.Cmd {
 	var kept []deferredChange
 	for _, change := range waiting {
 		taken := a.shown.inspection != nil || a.proposal != nil || a.held != nil || a.pendingTool != nil || a.call != nil || a.policyCancel != nil || a.popup != nil
-		if a.admission != nil && !a.admission.failed || change.rest && (!rest || a.busy) || !change.rest && a.replying() || change.free && taken {
+		if a.historyWork != nil || a.admission != nil && !a.admission.failed || change.rest && (!rest || a.busy) || !change.rest && a.replying() || change.free && taken {
 			kept = append(kept, change)
 			continue
 		}

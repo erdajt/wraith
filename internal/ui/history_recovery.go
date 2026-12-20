@@ -171,6 +171,10 @@ func (a *App) finishHistoryRecovery(operation *historyOperation, result historyR
 	work, outcome := operation.recovery, result.recovery
 	state := work.state
 	work.adoption = outcome.adoption
+	held := result.err != nil && work.identity.count != 0 && (work.adoption != nil || a.recoveryCurrent(state))
+	if !held && !a.retireHistory(operation) {
+		return nil
+	}
 	if a.recoveryCurrent(state) {
 		state.failed = result.err != nil
 		if result.err == nil {
@@ -188,10 +192,10 @@ func (a *App) finishHistoryRecovery(operation *historyOperation, result historyR
 			a.showHistoryRecovery(state)
 		}
 	}
-	if result.err != nil && work.identity.count != 0 && (work.adoption != nil || a.recoveryCurrent(state)) {
+	if held {
 		return nil
 	}
-	return a.releaseHistory(nil)
+	return a.advanceHistory()
 }
 
 func (a *App) showHistoryRecovery(state *historyRecovery) {
@@ -281,7 +285,10 @@ func (a *App) retryHistoryRecovery() tea.Cmd {
 	work := operation.recovery
 	if work.adoption == nil {
 		if !a.recoveryCurrent(work.state) {
-			return a.releaseHistory(nil)
+			if !a.retireHistory(operation) {
+				return nil
+			}
+			return a.advanceHistory()
 		}
 		if !a.undoQuiescent() {
 			return nil

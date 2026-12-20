@@ -160,8 +160,8 @@ func (a *App) menuKey(k tea.KeyMsg) tea.Cmd {
 			return nil
 		}
 		choice := m.Items[m.Index]
-		if a.admission != nil && (m.Kind == "read" && (choice.Value == "allow" || choice.Value == "turn") || m.Kind == "change" && choice.Value == "apply" || m.Kind == "approval" && (choice.Value == "run" || choice.Value == "run-hidden")) {
-			a.notice = "prompt preparation holds this request · /retry or cancel to edit"
+		if (a.admission != nil || a.historyWork != nil) && (m.Kind == "read" && (choice.Value == "allow" || choice.Value == "turn") || m.Kind == "change" && choice.Value == "apply" || m.Kind == "approval" && (choice.Value == "run" || choice.Value == "run-hidden")) {
+			a.notice = "pending preparation holds this request · /retry or cancel to edit"
 			return nil
 		}
 		a.popup = nil

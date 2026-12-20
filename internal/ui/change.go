@@ -199,6 +199,10 @@ func (a *App) refuseChange(result toolReplyMsg, why string) tea.Cmd {
 // a file that no longer holds what the change was made from is left alone. the row names the file and keeps the
 // diff, not the text the call carried, and the conversation keeps what the file held before the turn, for /undo.
 func (a *App) applyChange(result toolReplyMsg) tea.Cmd {
+	if a.historyWork != nil {
+		a.notice = "file history is busy · wait or /retry before deciding"
+		return nil
+	}
 	if a.admission != nil {
 		a.notice = "a new prompt is waiting · retry or cancel it before deciding"
 		return nil
@@ -370,6 +374,10 @@ func (a *App) declineChange() {
 // undoChanges gives every file the last turn changed back what it held before that turn, and tells the model.
 // a file that no longer holds what the turn wrote was changed since by someone else, and is left alone.
 func (a *App) undoChanges() tea.Cmd {
+	if a.historyWork != nil {
+		a.notice = "file history is busy · wait or /retry before undo"
+		return nil
+	}
 	if a.busy {
 		return a.afterTurn("undo", "the undo", a.undoChanges)
 	}

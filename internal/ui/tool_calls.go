@@ -73,7 +73,7 @@ func (a *App) runPendingTool() tea.Cmd {
 		return nil
 	}
 	a.reconcileCall()
-	if a.pendingTool == nil {
+	if a.pendingTool == nil || a.historyWork != nil {
 		return nil
 	}
 	if a.call != nil {
@@ -261,7 +261,7 @@ func (a *App) finishCall(result toolReplyMsg) tea.Cmd {
 	if result.change != nil && result.change.committing {
 		return nil
 	}
-	if !a.canContinue() {
+	if a.historyWork != nil || !a.canContinue() {
 		call.result = &result
 		return nil
 	}

@@ -89,9 +89,11 @@ func (a *App) finishPromptHistory(m promptHistoryMsg) tea.Cmd {
 	if a.historyWork != m.read {
 		return nil
 	}
+	if !a.retireHistory(m.read) {
+		return nil
+	}
 	select {
 	case <-a.done:
-		a.historyWork = nil
 		return nil
 	default:
 	}
@@ -117,19 +119,7 @@ func (a *App) finishPromptHistory(m promptHistoryMsg) tea.Cmd {
 			return a.admitPrompt(m)
 		})
 	}
-	return a.releaseHistory(cmd)
-}
-
-// releaseHistory lets accepted prompts resume after the allocation returns to the actor.
-func (a *App) releaseHistory(cmd tea.Cmd) tea.Cmd {
-	a.historyWork = nil
-	for _, c := range a.conversations() {
-		next := a.within(c, a.readPromptHistory)
-		if a.historyWork != nil {
-			return tea.Batch(cmd, next)
-		}
-	}
-	return cmd
+	return tea.Batch(cmd, a.advanceHistory())
 }
 
 // promptCandidate orders current evidence, queued words and the request withdrawn by a direct prompt.

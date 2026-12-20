@@ -69,8 +69,14 @@ func (a *App) dispatchCapturedChange(operation *historyOperation, kind string, h
 		defer a.workers.Done()
 		result := historyResult{mutation: work.mutation, progress: work.progress}
 		if history == nil {
-			loaded, root := loadHistoryRoot(ctx, operation)
-			history, result.prompt, result.err = &loaded, root, root.err
+			var loaded session.FileHistory
+			if kind == "prepare" {
+				loaded, result.prompt = loadHistoryRoot(ctx, operation)
+				result.err = result.prompt.err
+			} else {
+				loaded, result.err = operation.storage.FileHistoryContext(ctx, operation.root)
+			}
+			history = &loaded
 		}
 		if result.err == nil {
 			switch kind {
@@ -184,19 +190,16 @@ func (a *App) finishCapturedChange(operation *historyOperation, kind string, res
 	if result.err != nil {
 		if work.identity.count == 0 {
 			work.mutation.err = result.err
-			return a.releaseHistory(a.publishCapturedChange(operation))
+			return a.completeCapturedChange(operation)
 		}
-		operation.owner.notice = "file history save failed: " + result.err.Error() + " · retry file history before continuing"
-		if work.editor != nil {
-			operation.owner.notice += " · edit retained at " + work.editor.message.File.Path
-		}
+		a.noticeCapturedChange(operation, "file history save failed: "+result.err.Error()+" · /retry before continuing")
 		return nil
 	}
 
 	if kind == "prepare" {
 		if result.identity.count == 0 {
 			work.mutation.err = context.Canceled
-			return a.releaseHistory(a.publishCapturedChange(operation))
+			return a.completeCapturedChange(operation)
 		}
 		if !a.capturedChangeCurrent(operation) {
 			work.revoked = true
@@ -212,17 +215,40 @@ func (a *App) finishCapturedChange(operation *historyOperation, kind string, res
 			return nil
 		})
 		if err != nil {
-			operation.owner.notice = "file history reference failed: " + err.Error() + " · retry file history before continuing"
-			if work.editor != nil {
-				operation.owner.notice += " · edit retained at " + work.editor.message.File.Path
-			}
+			a.noticeCapturedChange(operation, "file history reference failed: "+err.Error()+" · /retry before continuing")
 			return nil
 		}
 		work.authorized = true
 		return a.dispatchCapturedChange(operation, "apply", result.history)
 	}
 
-	return a.releaseHistory(a.publishCapturedChange(operation))
+	return a.completeCapturedChange(operation)
+}
+
+func (a *App) completeCapturedChange(operation *historyOperation) tea.Cmd {
+	if !a.retireHistory(operation) {
+		return nil
+	}
+	return tea.Batch(a.publishCapturedChange(operation), a.advanceHistory())
+}
+
+func (a *App) noticeCapturedChange(operation *historyOperation, text string) {
+	work := operation.file
+	generation := work.request.generation
+	if work.editor != nil {
+		generation = work.editor.generation
+	}
+	if !slices.Contains(a.conversations(), operation.owner) || operation.owner.Session.ID != work.request.writer || operation.owner.generation != generation {
+		return
+	}
+	values := operation.owner.Variables
+	if work.editor != nil {
+		values = work.editor.origin.variables
+		text += " · edit retained at " + work.editor.message.File.Path
+	} else if work.reply.call != nil {
+		values = work.reply.call.variables
+	}
+	operation.owner.notice = operation.owner.Variables.Redact(values.Redact(text))
 }
 
 // publishCapturedChange keeps the saved outcome separate from an editor's deferred input.
@@ -267,6 +293,11 @@ func (a *App) retryCapturedChange() tea.Cmd {
 	operation := a.historyWork
 	if operation == nil || operation.file == nil || operation.phase != nil {
 		return nil
+	}
+	select {
+	case <-a.done:
+		return nil
+	default:
 	}
 	kind := "prepare"
 	if operation.file.progress != nil {
