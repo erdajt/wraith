@@ -43,6 +43,13 @@ func prepareCapturedChange(history session.FileHistory, change fileChange, reque
 		return history, identity, errors.New("unchanged text needs no capture")
 	}
 
+	intended := changeIntended(change)
+	return reserveCaptures(history, []session.FileCapture{{Path: change.target, Before: change.before, Intended: &intended}}, request, maxBytes, maxRecords)
+}
+
+// reserveCaptures assigns one original action and preserves its turn's retained group.
+func reserveCaptures(history session.FileHistory, captures []session.FileCapture, request captureRequest, maxBytes, maxRecords int) (session.FileHistory, captureIdentity, error) {
+	identity := captureIdentity{root: history.Root, writer: request.writer, generation: request.generation, action: request.action, first: history.Next, count: len(captures)}
 	group := request.group
 	if group == 0 || group > history.Next || request.kind == "editor" {
 		group = history.Next
@@ -52,17 +59,21 @@ func prepareCapturedChange(history session.FileHistory, change fileChange, reque
 		if record.Action == request.action {
 			return history, identity, errors.New("file capture action already exists; recover its original records")
 		}
-		if record.Path == change.target && (record.Status == "pending" || record.Status == "uncertain") {
-			return history, identity, errors.New("an unresolved file change already owns this path")
+		for _, capture := range captures {
+			if record.Path == capture.Path && (record.Status == "pending" || record.Status == "uncertain") {
+				return history, identity, errors.New("an unresolved file change already owns this path")
+			}
 		}
-		if !found && request.kind == "host" && (record.Kind == "host" || record.Kind == "command") && record.Writer == request.writer && record.Generation == request.generation {
+		if !found && request.kind != "editor" && (record.Kind == "host" || record.Kind == "command") && record.Writer == request.writer && record.Generation == request.generation {
 			group, found = record.Group, true
 		}
 	}
 
-	intended := changeIntended(change)
-	record := session.FileCapture{Group: group, Writer: request.writer, Generation: request.generation, Action: request.action, Kind: request.kind, Path: change.target, Before: change.before, Intended: &intended}
-	candidate, err := appendCaptures(history, []session.FileCapture{record}, maxBytes, maxRecords)
+	for i := range captures {
+		captures[i].Group, captures[i].Writer, captures[i].Generation = group, request.writer, request.generation
+		captures[i].Action, captures[i].Kind = request.action, request.kind
+	}
+	candidate, err := appendCaptures(history, captures, maxBytes, maxRecords)
 	return candidate, identity, err
 }
 
