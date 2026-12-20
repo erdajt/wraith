@@ -35,11 +35,15 @@ upstream palette references: [rose pine](https://rosepinetheme.com/palette/), [d
 
 ## welcome and motion
 
-the empty conversation shows a hooded mark and a block wordmark. it uses `second` for the hood, `accent` for the eyes and lettering, and `fg` for the brighter eye phase. animation moves a light band over the mark without changing its silhouette. shorter terminals use a compact mark and wordmark.
+the two halves of the mantle cowl meet around an accent-colored terminal cursor. the collar rises and settles while the underline disappears and draws itself back in. smaller panes use a compact drawing. a plugin that owns the welcome region supplies its own content.
+
+when a request starts, the folded collar and cursor repeat their motion beside the active phase. kitty and ghostty display it as a three-cell image. other terminals draw it with three braille cells. set `WRAITH_IMAGES=0` to select text explicitly.
+
+![mantle at startup and while thinking in the wraith workspace](assets/mantle.gif)
 
 ```text
 /set animations false
 /set appearance.background inherit
 ```
 
-disabling animation freezes the welcome frame. background inheritance applies to the terminal surface, not an independent alpha layer. [the gallery](screenshots.md#themes) shows every built-in palette in the actual app; [configuration](configuration.md) covers persistence and validation.
+disabling animation shows the open cowl and a stationary activity mark. background inheritance applies to the terminal surface, not an independent alpha layer. [the gallery](screenshots.md#themes) shows every built-in palette in the actual app; [configuration](configuration.md) covers persistence and validation.
