@@ -85,8 +85,10 @@ type streamMsg struct {
 }
 
 type chatSubmission struct {
-	Before session.Session
-	Draft  string
+	Session  string
+	From     int
+	Messages []session.Message
+	Draft    string
 }
 type compactMsg struct {
 	owner   *conversation

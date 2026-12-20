@@ -1,9 +1,12 @@
 package ui
 
 import (
+	"reflect"
+	"slices"
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/erdajt/wraith/internal/session"
 )
 
 // recoverTransformedBudget restores an untouched submitted draft before offering compaction.
@@ -12,23 +15,28 @@ func (a *App) recoverTransformedBudget(m streamMsg) tea.Cmd {
 	a.notice = m.Err.Error()
 	a.pendingAgent = true
 	restored := false
-	if m.Submission != nil && m.Submission.Before.ID == a.Session.ID && a.Prompt.String() == "" {
-		candidate := m.Submission.Before
-		candidate.Draft = m.Submission.Draft
+	submission := m.Submission
+	if submission != nil && submission.Session == a.Session.ID && a.onScreen() && a.Prompt.String() == "" &&
+		submission.From >= 0 && submission.From <= len(a.Session.Messages) && reflect.DeepEqual(a.Session.Messages, submission.Messages) {
+		candidate := a.Session.Clone()
+		kept := slices.DeleteFunc(candidate.Messages[submission.From:], func(message session.Message) bool {
+			return message.Role == "user" && !message.Notice()
+		})
+		candidate.Messages = candidate.Messages[:submission.From+len(kept)]
+		candidate.Draft = strings.Join(append([]string{submission.Draft}, a.queued...), "\n\n")
 		if err := a.Store.Save(candidate); err != nil {
 			a.notice += " · draft remains in conversation; restore failed: " + err.Error()
 			return nil
 		}
+
 		a.Session = candidate
-		a.Prompt.Set(m.Submission.Draft)
-		if len(a.queued) > 0 {
-			a.Prompt.Set(strings.Join(append([]string{m.Submission.Draft}, a.queued...), "\n\n"))
-			a.queued = nil
-		}
+		a.Prompt.Set(candidate.Draft)
+		a.queued = nil
 		a.pendingPrompt = strings.TrimSpace(a.Prompt.String())
 		a.pendingAgent = false
 		restored = true
 	}
+
 	if a.compactsUnasked() {
 		return a.startCompact()
 	}

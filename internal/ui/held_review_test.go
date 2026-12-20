@@ -208,12 +208,16 @@ func TestQueueIsBounded(t *testing.T) {
 func TestBudgetRollbackKeepsPromptsInTheOrderTheyWereWritten(t *testing.T) {
 	a := fixture(t)
 	a.Config.Compact.Mode = "ask"
-	before := a.Session
-	a.Session.Messages = []session.Message{{Role: "user", Content: "written first"}}
+	legacy := session.Message{Role: "user", Content: "retained command result", Evidence: &session.Evidence{ID: session.ID(), Kind: "result"}}
+	a.Session.Messages = []session.Message{{Role: "user", Content: "written first"}, legacy}
 	a.queued = []string{"written second"}
-	a.recoverTransformedBudget(streamMsg{Err: errors.New("context is full"), Submission: &chatSubmission{Before: before, Draft: "written first"}})
-	if a.Prompt.String() != "written first\n\nwritten second" || len(a.queued) != 0 || a.pendingPrompt != a.Prompt.String() || len(a.Session.Messages) != 0 {
+	a.recoverTransformedBudget(streamMsg{Err: errors.New("context is full"), Submission: &chatSubmission{Session: a.Session.ID, Messages: a.Session.Clone().Messages, Draft: "written first"}})
+	if a.Prompt.String() != "written first\n\nwritten second" || len(a.queued) != 0 || a.pendingPrompt != a.Prompt.String() || len(a.Session.Messages) != 1 || !a.Session.Messages[0].Notice() {
 		t.Fatalf("rollback reordered or lost prompts: %q %v", a.Prompt.String(), a.queued)
+	}
+	saved, err := a.Store.Load(a.Session.ID)
+	if err != nil || saved.Draft != a.Prompt.String() || len(saved.Messages) != 1 || saved.Messages[0].Evidence == nil || saved.Messages[0].Evidence.ID != legacy.Evidence.ID {
+		t.Fatalf("rollback did not persist the complete draft: %q, %v", saved.Draft, err)
 	}
 }
 

@@ -113,7 +113,10 @@ func (a *App) submit() tea.Cmd {
 		a.notice = err.Error()
 		return nil
 	}
-	original := a.Session
+	submission := &chatSubmission{
+		Session: probe.ID, From: len(a.Session.Messages), Messages: probe.Clone().Messages,
+		Draft: strings.Join(append(slices.Clone(a.queued), draft), "\n\n"),
+	}
 	a.Session, a.queued = probe, nil
 	a.rememberInput(text)
 	a.Prompt = vim.New()
@@ -125,7 +128,7 @@ func (a *App) submit() tea.Cmd {
 	for _, id := range released {
 		delete(a.awaited, id)
 	}
-	return a.startChatSubmission(&chatSubmission{Before: original, Draft: draft})
+	return a.startChatSubmission(submission)
 }
 
 // sendQueued starts a turn for prompts queued while the conversation was taken, once nothing else holds it.
