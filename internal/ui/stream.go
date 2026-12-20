@@ -61,8 +61,12 @@ func (a *App) submit() tea.Cmd {
 			return nil
 		}
 		a.queued = append(a.queued, text)
+		if saved := a.queuedPromptClaim(); saved != nil {
+			a.queuedSaved = saved
+		}
 		a.rememberInput(text)
 		a.Prompt = vim.New()
+		a.promptClaim = nil
 		a.notice = "prompt queued · sent with the next model call · press " + a.Config.Keys["cancel"] + " to edit it"
 		return nil
 	}
@@ -118,6 +122,7 @@ func (a *App) submit() tea.Cmd {
 		Draft: strings.Join(append(slices.Clone(a.queued), draft), "\n\n"),
 	}
 	a.Session, a.queued = probe, nil
+	a.queuedSaved, a.promptClaim = nil, nil
 	a.rememberInput(text)
 	a.Prompt = vim.New()
 	a.agentReads, a.pendingTool, a.further = 0, nil, nil
@@ -205,12 +210,30 @@ func (a *App) restoreQueued() {
 		a.queuedDraft = a.queuedDraft || len(a.deferred) < replacing || a.decision != nil
 		return
 	}
+	claim := a.claimedPrompt()
+	if a.Prompt.String() != "" && (claim != nil && claim.owner != a.conversation || a.Session.Parent != "" && a.queuedDraft && claim == nil) {
+		a.queuedDraft = true
+		a.notice = "queued input retained · finish or clear this draft, then watch this conversation again"
+		return
+	}
+	if claim != nil && claim.owner != a.conversation {
+		a.promptClaim = nil
+	}
+
 	text := strings.Join(a.queued, "\n\n")
 	if draft := a.Prompt.String(); draft != "" {
 		text += "\n\n" + draft
 	}
 	a.Prompt.Set(text)
+	if a.queuedSaved != nil || a.Session.Parent != "" && a.queuedDraft {
+		saved := ""
+		if a.queuedSaved != nil {
+			saved = *a.queuedSaved
+		}
+		a.promptClaim = &promptClaim{owner: a.conversation, buffer: a.Prompt, saved: saved}
+	}
 	a.queued = nil
+	a.queuedSaved = nil
 	a.queuedDraft = false
 }
 

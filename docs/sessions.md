@@ -33,6 +33,10 @@ resume restores the recorded provider and model. explicit startup `--provider` a
 
 `:q` closes one conversation window or exits the last. `:qa` exits all windows. a nonempty prompt blocks either operation; `:q!` and `:qa!` discard it explicitly. `:w` and `:w!` send the prompt. save failures keep the input and windows open. submitting a saved draft removes its stored copy in the same write that adds the user message.
 
+queued agent prompts also block quitting. `:wq` saves each agent's unsent words in its own conversation; if a save fails, already saved drafts stay saved and the remaining input stays open. stopping an agent saves its queued words without sending them. if that save fails, the agent remains available so you can recover its input.
+
+`/resume AGENT_NAME` opens an agent's saved draft when the input is empty. if another draft is present, it stays untouched: finish or clear it, then open the agent again. watching another conversation preserves the recovered draft's owner for save-and-quit. sending it to the agent consumes its saved copy only after the conversation is saved. an agent with recovered unsent input cannot be independently resumed until that input is sent or cleared.
+
 ## edit and fork
 
 select a user message in the conversation and press `ctrl+e`. the confirmation explains that editing forks the chat at that point. accepting creates a new session with the earlier messages and places the selected prompt in the input. later messages are absent from the fork; the original session retains them.

@@ -1,6 +1,9 @@
 package ui
 
 import (
+	"slices"
+	"strings"
+
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/erdajt/wraith/internal/session"
@@ -18,13 +21,47 @@ func (a *App) quit() tea.Cmd { return a.closeWorkspace(closeRequest{All: true}) 
 // closing an agent's conversation leads back to the user's own, where quitting is decided.
 // a queued prompt is unsent input, so leaving treats it as the draft it came from.
 func (a *App) closeWorkspace(request closeRequest) tea.Cmd {
-	if a.home != nil && a.onScreen() {
-		if !request.All {
-			return a.watch("")
+	exiting := request.All || len(a.windows) == 1
+	if a.home != nil && a.onScreen() && !request.All {
+		return a.watch("")
+	}
+	if exiting {
+		children := a.beside()
+		if a.home != nil {
+			children = append(children, a.shown)
 		}
+		if claim := a.claimedPrompt(); claim != nil && !slices.Contains(children, claim.owner) {
+			children = append(children, claim.owner)
+		}
+		root := a.root()
+		children = slices.DeleteFunc(children, func(c *conversation) bool { return c == root })
+		slices.SortFunc(children, func(a, b *conversation) int { return strings.Compare(a.Session.ID, b.Session.ID) })
+		for _, c := range a.conversations() {
+			if len(c.queued) > 0 {
+				c.queuedDraft = true
+			}
+		}
+
+		for _, c := range children {
+			claim := a.claimedPrompt()
+			if len(c.queued) == 0 && (claim == nil || claim.owner != c) {
+				continue
+			}
+			if !request.Save && !request.Force {
+				a.notice = "unsent draft for " + a.named(c) + " · :wq saves and quits · :qa! quits and discards"
+				return nil
+			}
+			if err := a.saveConversationDraft(c, true, request.Force); err != nil {
+				a.notice = "save failed; session remains open: " + err.Error()
+				return nil
+			}
+		}
+	}
+
+	if a.home != nil && a.onScreen() {
 		a.show(a.home)
 	}
-	if request.All || len(a.windows) == 1 {
+	if exiting {
 		a.restoreQueued()
 	}
 	if a.Prompt.String() != "" && !request.Force && !request.Save {
@@ -32,7 +69,6 @@ func (a *App) closeWorkspace(request closeRequest) tea.Cmd {
 		return nil
 	}
 
-	exiting := request.All || len(a.windows) == 1
 	if exiting {
 		for _, c := range a.conversations() {
 			if c.decision == nil {

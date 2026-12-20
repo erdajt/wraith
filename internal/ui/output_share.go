@@ -90,6 +90,9 @@ func (a *App) continueEvidence() tea.Cmd {
 	candidate := a.Session.Clone()
 	released := a.releaseAwaited(&candidate)
 	if prompts := a.takeQueued(&candidate); prompts || len(released) > 0 {
+		if prompts && a.queuedSaved != nil && candidate.Draft == *a.queuedSaved {
+			candidate.Draft = ""
+		}
 		if err := a.Store.Save(candidate); err != nil {
 			a.notice = "conversation save failed: " + err.Error()
 			a.owedAfter, a.owedConfig = time.Now().Add(10*time.Second), configDigest(a.Config)
@@ -100,6 +103,7 @@ func (a *App) continueEvidence() tea.Cmd {
 			delete(a.awaited, id)
 		}
 		if prompts {
+			a.queuedSaved = nil
 			a.queued, a.agentSteps, a.agentReads = nil, 0, 0
 			a.dropFurther("the user sent a new prompt first")
 		}

@@ -158,33 +158,57 @@ func TestTransformedBudgetKeepsChangedTranscriptAndFailedSave(t *testing.T) {
 }
 
 func TestTransformedBudgetNeverRestoresIntoAnotherConversation(t *testing.T) {
-	a := fixture(t)
-	a.Client.Transform = func(_ context.Context, _ string, data provider.PromptData) (provider.PromptData, error) {
-		data.Options.Context = 128
-		return data, nil
-	}
-	a.Client.HTTP.Transport = transport(func(*http.Request) (*http.Response, error) {
-		return response(`{"done":true,"message":{"role":"assistant","content":"child answer"}}`), nil
-	})
-	a.Prompt.Set("the root's submitted prompt")
-	cmd := a.submit()
-	if cmd == nil {
-		t.Fatal("submission did not start")
-	}
-	result := cmd()
-	root := a.conversation
-	child := begin(t, a, conversationSpec{Prompt: "child task", Label: "scout"})
-	ended(t, a, child)
-	a.watch(child.Session.ID)
-	shown := a.shown
-	if shown == root || a.Prompt.String() != "" {
-		t.Fatal("fixture did not show a different conversation with an empty draft")
-	}
-	a.Update(result)
+	for _, returned := range []bool{false, true} {
+		t.Run(map[bool]string{false: "offscreen", true: "returned with empty child claim"}[returned], func(t *testing.T) {
+			a := fixture(t)
+			a.Client.Transform = func(_ context.Context, _ string, data provider.PromptData) (provider.PromptData, error) {
+				data.Options.Context = 128
+				return data, nil
+			}
+			a.Client.HTTP.Transport = transport(func(*http.Request) (*http.Response, error) {
+				return response(`{"done":true,"message":{"role":"assistant","content":"child answer"}}`), nil
+			})
+			a.Prompt.Set("the root's submitted prompt")
+			cmd := a.submit()
+			if cmd == nil {
+				t.Fatal("submission did not start")
+			}
+			result := cmd()
+			root := a.conversation
+			child := begin(t, a, conversationSpec{Prompt: "child task", Label: "scout"})
+			ended(t, a, child)
+			if returned {
+				child.Session.Draft = "saved child input"
+				if err := a.Store.Save(child.Session); err != nil {
+					t.Fatal(err)
+				}
+			}
+			a.watch(child.Session.ID)
+			shown := a.shown
+			if shown == root {
+				t.Fatal("fixture did not show a different conversation with an empty draft")
+			}
+			if returned {
+				if a.Prompt.String() != "saved child input" || a.claimedPrompt() == nil {
+					t.Fatal("child draft was not recovered")
+				}
+				a.Prompt.Set("")
+				a.watch("")
+			}
+			a.Update(result)
 
-	saved, err := a.Store.Load(root.Session.ID)
-	if err != nil || !slices.Equal(users(saved), []string{"the root's submitted prompt"}) || a.shown != shown || a.Prompt.String() != "" {
-		t.Fatalf("offscreen rollback stole the shown draft or removed the submitted prompt: %v", err)
+			saved, err := a.Store.Load(root.Session.ID)
+			if returned {
+				childSaved, childErr := a.Store.Load(child.Session.ID)
+				if err != nil || childErr != nil || len(users(saved)) != 0 || saved.Draft != "the root's submitted prompt" || a.Prompt.String() != saved.Draft || a.claimedPrompt() != nil || childSaved.Draft != "saved child input" {
+					t.Fatalf("rollback reused another owner's empty input claim: %q, %q, %v, %v", saved.Draft, childSaved.Draft, err, childErr)
+				}
+				return
+			}
+			if err != nil || !slices.Equal(users(saved), []string{"the root's submitted prompt"}) || a.shown != shown || a.Prompt.String() != "" {
+				t.Fatalf("offscreen rollback stole the shown draft or removed the submitted prompt: %v", err)
+			}
+			pump(t, a, "offscreen compaction", func() bool { return !root.busy })
+		})
 	}
-	pump(t, a, "offscreen compaction", func() bool { return !root.busy })
 }

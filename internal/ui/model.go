@@ -191,6 +191,7 @@ type App struct {
 	Store                          store.Store
 	Instructions                   string
 	Prompt                         *vim.Buffer
+	promptClaim                    *promptClaim
 	promptCache                    promptCache
 	promptScroll                   promptScroll
 	promptFrame                    promptFrame

@@ -27,6 +27,7 @@ type conversationSpec struct {
 	Fork                  bool
 	Resume                string
 	Job                   string
+	savedDraft            *string
 }
 
 // conversationReport is what a background conversation came to; Reason is replied, ended, failed or stopped.
@@ -73,6 +74,9 @@ func (a *App) startConversation(spec conversationSpec, report func(conversationR
 	parent := a.root()
 	s := session.New(parent.Session.Model)
 	if spec.Resume != "" {
+		if claim := a.claimedPrompt(); claim != nil && claim.owner.Session.ID == spec.Resume && a.Prompt.String() != "" && spec.savedDraft == nil {
+			return nil, nil, errors.New("that agent has recovered unsent input; send or clear it before resuming")
+		}
 		saved, err := a.Store.LoadDirectory(spec.Resume, a.Directory)
 		if err != nil || saved.Parent != parent.Session.ID || a.background[saved.ID] != nil {
 			return nil, nil, errors.New("this conversation has no resting conversation " + spec.Resume)
@@ -111,11 +115,15 @@ func (a *App) startConversation(spec conversationSpec, report func(conversationR
 		Session: s, Client: parent.Client, Info: parent.Info,
 		Variables: parent.Variables, variableInventory: parent.variableInventory,
 		label: spec.Label, report: report, job: spec.Job, began: len(s.Messages), agentStopped: true, queued: []string{prompt},
+		queuedSaved: spec.savedDraft,
 	}
 	if a.background == nil {
 		a.background = map[string]*conversation{}
 	}
 	a.background[s.ID] = c
+	if claim := a.claimedPrompt(); claim != nil && claim.owner.Session.ID == c.Session.ID {
+		a.promptClaim = nil
+	}
 	return c, a.within(c, func() tea.Cmd {
 		a.bind()
 		if spec.Resume != "" {
@@ -203,7 +211,13 @@ func (a *App) stopConversation(c *conversation, reason string) {
 	}
 	a.within(c, func() tea.Cmd {
 		a.stopAgent("extension")
-		a.queued, a.popup = nil, nil
+		a.popup = nil
+		if len(a.queued) > 0 {
+			a.queuedDraft = true
+			if err := a.saveConversationDraft(c, false, false); err != nil {
+				a.notice = "unsent input save failed: " + err.Error() + " · watch this agent to recover it"
+			}
+		}
 		if a.cancel != nil && a.busy {
 			a.cancel()
 		}
@@ -225,7 +239,7 @@ func (a *App) settle() tea.Cmd {
 	if c.job != "" && c.ending == "" && a.jobEnded(c.job) {
 		a.stopConversation(c, "its task ended")
 	}
-	if a.busy {
+	if a.busy || a.queuedDraft && len(a.queued) > 0 {
 		return nil
 	}
 	running, rests := a.resting()

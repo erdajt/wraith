@@ -61,6 +61,7 @@ type conversation struct {
 
 	queued      []string
 	queuedDraft bool
+	queuedSaved *string
 
 	notice string
 	popup  *menu

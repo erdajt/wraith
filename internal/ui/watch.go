@@ -74,6 +74,9 @@ func (a *App) watch(name string) tea.Cmd {
 	case name == "" || name == root.Session.ID:
 		a.show(root)
 		a.notice = "back in your conversation"
+		if a.queuedDraft {
+			a.restoreQueued()
+		}
 		return nil
 	}
 	id, err := a.agentNamed(name)
@@ -83,7 +86,10 @@ func (a *App) watch(name string) tea.Cmd {
 	}
 	c := a.background[id]
 	if c == nil && a.shown.Session.ID == id {
-		return nil
+		c = a.shown
+	}
+	if claim := a.claimedPrompt(); c == nil && claim != nil && claim.owner.Session.ID == id && claim.owner.Session.Parent == root.Session.ID {
+		c = claim.owner
 	}
 	if c == nil {
 		saved, err := a.Store.LoadDirectory(id, a.Directory)
@@ -100,6 +106,10 @@ func (a *App) watch(name string) tea.Cmd {
 	a.popup = nil
 	a.show(c)
 	a.notice = a.named(c) + " · " + a.standing(c) + " · what you send goes to it"
+	if a.queuedDraft {
+		a.restoreQueued()
+	}
+	a.recoverPrompt()
 	return nil
 }
 
@@ -144,16 +154,21 @@ func (a *App) tell(text string) tea.Cmd {
 		}
 		a.direct = true
 		a.queued = append(a.queued, text)
+		if saved := a.queuedPromptClaim(); saved != nil {
+			a.queuedSaved = saved
+		}
 		a.rememberInput(text)
 		a.Prompt = vim.New()
+		a.promptClaim = nil
 		a.notice = "sent to " + a.named(resting)
 		return a.sendQueued()
 	}
 	var woken *conversation
 	var err error
+	saved := a.queuedPromptClaim()
 	cmd := a.within(a.home, func() tea.Cmd {
 		var start tea.Cmd
-		woken, start, err = a.startConversation(conversationSpec{Prompt: text, Resume: resting.Session.ID, Notice: userSpeaks}, nil)
+		woken, start, err = a.startConversation(conversationSpec{Prompt: text, Resume: resting.Session.ID, Notice: userSpeaks, savedDraft: saved}, nil)
 		return start
 	})
 	if err != nil {
@@ -163,6 +178,7 @@ func (a *App) tell(text string) tea.Cmd {
 	a.shown, a.conversation = woken, woken
 	a.rememberInput(text)
 	a.Prompt = vim.New()
+	a.promptClaim = nil
 	a.follow = true
 	a.notice = "sent to " + a.named(woken)
 	return cmd
