@@ -303,11 +303,14 @@ func (a *App) applyEdit(m editedMsg) tea.Cmd {
 			return nil
 		}
 		m.Change.Content = text
-		if err := writeChange(m.Change); err != nil {
-			a.notice = err.Error()
+		outcome := writeChange(m.Change)
+		if outcome.written {
+			a.changed = slices.DeleteFunc(a.changed, func(k kept) bool { return k.path == m.Change.target })
+		}
+		if outcome.err != nil {
+			a.notice = outcome.err.Error()
 			return nil
 		}
-		a.changed = slices.DeleteFunc(a.changed, func(k kept) bool { return k.path == m.Change.target })
 		applied = true
 		a.unanswered("the user edited a previously changed file in their editor; read the files you intend to change before changing them again.", "you edited a previously changed file", "saved "+a.pathShown(m.Change.target))
 		return nil

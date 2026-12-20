@@ -32,7 +32,7 @@ type fileChange struct {
 	asks           bool
 	concern        string
 
-	prepared, edited, settled bool
+	prepared, edited, settled, uncertain bool
 }
 
 type kept struct {
@@ -200,11 +200,25 @@ func (a *App) applyChange(result toolReplyMsg) tea.Cmd {
 		a.notice = "a new prompt is waiting · retry or cancel it before deciding"
 		return nil
 	}
+
 	c := result.change
-	if err := writeChange(c); err != nil {
-		return a.refuseChange(result, err.Error())
+	if c.settled {
+		return nil
+	}
+	outcome := writeChange(c)
+	if outcome.err != nil && !outcome.written {
+		return a.refuseChange(result, outcome.err.Error())
 	}
 	c.settled = true
+	if outcome.err != nil {
+		c.uncertain = true
+		a.changed = slices.DeleteFunc(a.changed, func(k kept) bool { return k.path == c.target })
+		done := *result.evidence
+		done.Target, done.Output, done.Diff = c.target, "", ""
+		done.Title, done.Error = "write needs verification · "+a.pathShown(c.target), outcome.err.Error()
+		result.evidence = &done
+		return a.finishCall(result)
+	}
 
 	a.keepChange(kept{path: c.target, before: c.before.Data, existed: c.before.State.Exists, mode: os.FileMode(c.before.State.Mode), after: sha256.Sum256([]byte(c.Content))})
 
@@ -232,23 +246,29 @@ func (a *App) applyChange(result toolReplyMsg) tea.Cmd {
 }
 
 // writeChange refuses changed file identity, contents or permissions before replacing text.
-func writeChange(c *fileChange) error {
+func writeChange(c *fileChange) fileMutation {
 	if len(c.Content) > changeLimit {
-		return fmt.Errorf("the new text is larger than %d kib", changeLimit>>10)
+		return fileMutation{err: fmt.Errorf("the new text is larger than %d kib", changeLimit>>10)}
 	}
 	now, err := fileImage(c.target)
 	if err != nil || resolved(c.target) != c.target || now.State != c.before.State {
-		return fmt.Errorf("%s changed while the change waited: read it again before you change it", c.Path)
+		return fileMutation{err: fmt.Errorf("%s changed while the change waited: read it again before you change it", c.Path)}
 	}
 
-	mode := os.FileMode(0o644)
-	if c.before.State.Exists {
-		mode = os.FileMode(c.before.State.Mode)
+	directory, err := fileDirectory(filepath.Dir(c.target), true)
+	if err != nil {
+		return fileMutation{err: fmt.Errorf("the file was not written: %w", err)}
 	}
-	if err := fsutil.Replace(c.target, []byte(c.Content), mode); err != nil {
-		return fmt.Errorf("the file was not written: %w", err)
+	defer directory.Close()
+	outcome := (fileTarget{path: c.target, directory: directory}).replace(c.before, []byte(c.Content))
+	if outcome.err != nil {
+		if outcome.written {
+			outcome.err = fmt.Errorf("the file was replaced, but its final state or durability could not be verified; inspect it before retrying: %w", outcome.err)
+		} else {
+			outcome.err = fmt.Errorf("the file was not written: %w", outcome.err)
+		}
 	}
-	return nil
+	return outcome
 }
 
 // changeAction carries out what the user chose for an offered change.
@@ -305,7 +325,7 @@ func (a *App) changeEdited(text string) (tea.Cmd, bool) {
 	c.Content, c.edited = text, true
 	c.unified, c.added, c.removed = diff.Unified(string(c.before.Data), text, 3)
 	cmd := a.applyChange(*a.call.result)
-	return cmd, c.settled
+	return cmd, c.settled && !c.uncertain
 }
 
 // declineChange leaves the file as it is, ends the turn that asked for the change and tells the model.

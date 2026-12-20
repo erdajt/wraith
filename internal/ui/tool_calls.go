@@ -238,6 +238,10 @@ func cutReply(text string, limit int) string {
 // unrecorded says in the status line that a file was changed although the reply that says so could not be kept.
 func (a *App) unrecorded(result toolReplyMsg) {
 	if c := result.change; c != nil && c.settled {
+		if c.uncertain {
+			a.notice += " · " + a.pathShown(c.target) + " was replaced and has no row · inspect the file before retrying"
+			return
+		}
 		a.notice += " · " + a.pathShown(c.target) + " was changed and has no row · /undo takes it back"
 	}
 }
@@ -368,14 +372,32 @@ func (a *App) reconcileCall() {
 	if !ownerChanged && call.pending == a.pendingTool && a.pendingTool != nil && reflect.DeepEqual(call.request, *a.pendingTool) && !a.agentStopped && call.variables.Equal(a.Variables) {
 		return
 	}
+
 	waited := call.result != nil && (call.result.read != nil || call.result.change != nil)
+	changed := call.result != nil && call.result.change != nil && call.result.change.settled
+	if changed && a.pendingTool == call.pending {
+		a.pendingTool = nil
+	}
 	a.cancelCall()
 	if !waited {
 		return
 	}
+
 	a.dropHeld()
 	if a.popup != nil && slices.Contains([]string{"read", "read-preview", "change", "change-preview"}, a.popup.Kind) {
 		a.popup = nil
+	}
+
+	if changed {
+		if !moved {
+			a.agentStopped = true
+			text := "the file change was applied, but its tool reply was dropped when the tool context changed. read the file before changing it again."
+			if call.result.change.uncertain {
+				text = "the file was replaced, but its final state or durability could not be verified. its tool reply was dropped when the tool context changed; inspect the file before retrying."
+			}
+			a.unanswered(text, "the file was replaced · its tool reply was dropped", "tool context changed · inspect the changed file before retrying")
+		}
+		return
 	}
 	if !moved && a.pendingTool == nil && !a.agentStopped {
 		a.agentStopped = true

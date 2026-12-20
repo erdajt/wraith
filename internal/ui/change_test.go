@@ -329,3 +329,56 @@ func TestUndoGoesBackToWhatTheUserLeftBetweenTwoChanges(t *testing.T) {
 		t.Fatalf("the undo wrote %q over what the user left: %s", now, a.notice)
 	}
 }
+
+func TestSettledChangeSurvivesReplyHoldAndReload(t *testing.T) {
+	a, _ := changing(t, "manual")
+	path := filepath.Join(a.Directory, "notes.txt")
+	runWorkspace(t, a, put(a, "notes.txt", "after"), func(ctx context.Context, loop func(func() tea.Cmd)) error {
+		if err := offeredChange(ctx, loop, a); err != nil {
+			return err
+		}
+		checked := make(chan error, 1)
+		loop(func() tea.Cmd {
+			var checkErr error
+			defer func() { checked <- checkErr }()
+			a.visualMode = "v"
+			a.changeAction("apply")
+			if a.call == nil || a.call.result == nil || !a.call.result.change.settled {
+				checkErr = errors.New("written change did not retain its reply during selection")
+				return nil
+			}
+			result := a.call.result
+			before, err := fileImage(path)
+			if err != nil {
+				checkErr = err
+				return nil
+			}
+			a.applyChange(*result)
+			after, err := fileImage(path)
+			if err != nil || after.State != before.State || a.call.result != result {
+				checkErr = errors.New("repeated apply changed the settled result or file")
+			}
+			return nil
+		})
+		select {
+		case err := <-checked:
+			return err
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	})
+
+	previous := a.plugins
+	load := a.reloadPlugins()
+	if load == nil {
+		t.Fatalf("reload was refused: %s", a.notice)
+	}
+	a.Update(load())
+	last := a.Session.Messages[len(a.Session.Messages)-1]
+	if a.plugins == previous || a.call != nil || a.pendingTool != nil || !a.agentStopped || !strings.Contains(last.Content, "file change was applied") || strings.Contains(last.Content, "nothing was shared or changed") {
+		t.Fatalf("reload lost the write outcome: %s", last.Content)
+	}
+	if data, err := os.ReadFile(path); err != nil || string(data) != "after" || len(a.changed) != 1 {
+		t.Fatalf("reload lost the successful write or undo: %q, %v", data, err)
+	}
+}
