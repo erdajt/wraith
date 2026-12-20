@@ -2,7 +2,6 @@ package ui
 
 import (
 	"fmt"
-	"regexp"
 	"strings"
 
 	"github.com/erdajt/wraith/internal/contextual"
@@ -59,57 +58,6 @@ func display(messages []session.Message, i int) string {
 		content = contextual.DisplayAnswered(written)
 	}
 	return strings.Trim(strings.TrimRight(content, " \t\n"), "\n")
-}
-
-// mention finds what could be the id of a job, alone or as the whole of a code span.
-var mention = regexp.MustCompile("`?\\b[0-9a-f]{8}(?:[0-9a-f]{16})?\\b`?")
-
-// mentioned writes, where the assistant's words first give the id of a job of this conversation, what that
-// job is called, so the user reads a name beside the eight characters. ids in code are left as they are.
-// an id that touches a backtick or follows an odd number of them is part of a longer code span.
-func mentioned(messages []session.Message, content string) string {
-	if !mention.MatchString(content) {
-		return content
-	}
-	names := map[string]string{}
-	for _, m := range messages {
-		if e := m.Evidence; e != nil && len(e.ID) >= 8 && names[e.ID[:8]] == "" {
-			names[e.ID[:8]] = session.Brief(e.Title, e.Tool, e.Command)
-		}
-	}
-	seen, fenced := map[string]bool{}, false
-	lines := strings.Split(content, "\n")
-	for n, line := range lines {
-		if strings.HasPrefix(strings.TrimSpace(line), "```") {
-			fenced = !fenced
-			continue
-		}
-		if fenced {
-			continue
-		}
-		var out strings.Builder
-		last := 0
-		for _, at := range mention.FindAllStringIndex(line, -1) {
-			found := line[at[0]:at[1]]
-			id := strings.Trim(found, "`")
-			spanned := strings.HasPrefix(found, "`") && strings.HasSuffix(found, "`")
-			inside := !spanned && (len(found) != len(id) || strings.Count(line[:at[0]], "`")%2 == 1)
-			name := names[id[:8]]
-			if name == "" || inside || seen[id[:8]] {
-				continue
-			}
-			seen[id[:8]] = true
-			if cut := []rune(name); len(cut) > 48 {
-				name = string(cut[:47]) + "…"
-			}
-			out.WriteString(line[last:at[0]])
-			out.WriteString("**" + plain(name) + "** `" + id[:8] + "`")
-			last = at[1]
-		}
-		out.WriteString(line[last:])
-		lines[n] = out.String()
-	}
-	return strings.Join(lines, "\n")
 }
 
 // plain escapes the characters markdown would read as formatting.
