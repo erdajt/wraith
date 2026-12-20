@@ -118,12 +118,23 @@ func (a *App) workspaceNotice(p palette) string {
 		status = frames[a.frame%len(frames)] + " loading model · " + a.shown.Session.Model
 	}
 
+	queued := ""
 	if a.shown.busy {
 		frames := []string{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"}
 		status = frames[a.frame%len(frames)] + " " + a.shown.phase + tip(" · ", a.Config.Keys["cancel"]+" cancels", p)
 		if len(a.shown.queued) > 0 {
-			status += fmt.Sprintf(" · %d queued", len(a.shown.queued))
+			queued = fmt.Sprintf(" · %d queued", len(a.shown.queued))
 		}
+	}
+
+	if (a.loading || a.shown.busy) && a.shown.notice != "" && !(a.shown.busy && a.shown.notice == a.shown.phase) {
+		notice := a.noticeText(a.shown.notice, p)
+		if queued != "" {
+			notice = ansi.Truncate(notice, max(1, a.width-7-ansi.StringWidth(queued)), "…")
+		}
+		status = notice + queued + " · " + status
+	} else {
+		status += queued
 	}
 	return status
 }

@@ -34,6 +34,10 @@ func TestInteractiveCommandNotificationApproval(t *testing.T) {
 	interactiveStreamingFilePreview(t, "notify")
 }
 
+func TestInteractiveMouseSelectionAndScrolling(t *testing.T) {
+	interactiveStreamingFilePreview(t, "mouse")
+}
+
 func interactiveStreamingFilePreview(t *testing.T, decision string) {
 	t.Helper()
 	root := t.TempDir()
@@ -93,6 +97,9 @@ func interactiveStreamingFilePreview(t *testing.T, decision string) {
 	c := config.Default()
 	c.AutoStart, c.Titles, c.Animations, c.Tips = false, false, false, true
 	c.Clipboard = nil
+	if decision == "mouse" {
+		c.Clipboard = []string{"/bin/sh", "-c", `cat > "$1/copied"; printf x >> "$1/copies"`, "copy", root}
+	}
 	if decision == "notify" {
 		c.Execution.Mode = "blocks"
 	}
@@ -123,7 +130,7 @@ func interactiveStreamingFilePreview(t *testing.T, decision string) {
 	end,
 })
 `, marker)
-	if decision == "notify" {
+	if decision == "notify" || decision == "mouse" {
 		lua += `
 require("shroud").setup({
 	{ "erdajt/statusline.wraith", opts = { logos = false, latest_prompt = { label = "current: " } } },
@@ -221,6 +228,97 @@ require("shroud").setup({
 		}
 	}
 	wait("W R A I T H")
+	if decision == "mouse" {
+		send("check mouse selection\x13")
+		content := quoted(lines("row", 1, 40) + "\na界é🙂z")
+		stream(fmt.Sprintf(`{"choices":[{"delta":{"content":%s}}]}`, content))
+		wait("a界é🙂z")
+		send("unsent mouse draft")
+		waitScreen("draft and shipped working context", func(visible string) bool {
+			return strings.HasPrefix(strings.Split(visible, "\n")[1], "current: check mouse selection") && strings.Contains(visible, "│unsent mouse draft")
+		})
+		firstRow := func(visible string) int {
+			for _, row := range strings.Split(visible, "\n") {
+				var n int
+				if _, err := fmt.Sscanf(strings.TrimSpace(row), "row-%d", &n); err == nil {
+					return n
+				}
+			}
+			return 0
+		}
+		start := firstRow(visible())
+		if start <= 3 {
+			t.Fatalf("numbered transcript did not overflow: %s", visible())
+		}
+		send("\x1b[<64;5;5M")
+		waitScreen("wheel up three rows", func(visible string) bool { return firstRow(visible) == start-3 })
+		send("\x1b[<65;5;5M")
+		waitScreen("wheel returns to tail", func(visible string) bool {
+			return firstRow(visible) == start && strings.Contains(visible, "a界é🙂z")
+		})
+		send(" after wheel")
+		wait("│unsent mouse draft after wheel")
+
+		y := -1
+		for i, row := range strings.Split(visible(), "\n") {
+			if strings.Contains(row, "a界é🙂z") {
+				y = i
+				break
+			}
+		}
+		if y < 0 || screen.Cells[y][3].Text != "界" || screen.Cells[y][3].Width != 2 || screen.Cells[y][5].Text != "é" || screen.Cells[y][5].Width != 1 || screen.Cells[y][6].Text != "🙂" || screen.Cells[y][6].Width != 2 {
+			t.Fatalf("unexpected Unicode cell geometry: %s", visible())
+		}
+		var rgb uint32
+		if _, err := fmt.Sscanf(c.Palette().Second, "#%x", &rgb); err != nil {
+			t.Fatal(err)
+		}
+		selection := fmt.Sprintf("48;2;%d;%d;%d", rgb>>16, (rgb>>8)&255, rgb&255)
+		send(fmt.Sprintf("\x1b[<0;5;%dM\x1b[<32;6;%dM", y+1, y+1))
+		waitScreen("held drag highlight", func(string) bool { return screen.Cells[y][3].Style.BG == selection })
+		stream(`{"choices":[{"delta":{"content":" held-tail"}}]}`)
+		wait("a界é🙂z held-tail")
+		send(fmt.Sprintf("\x1b[<32;8;%dM", y+1))
+		waitScreen("extended Unicode highlight", func(string) bool {
+			return screen.Cells[y][3].Style.BG == selection && screen.Cells[y][4].Style.BG == selection && screen.Cells[y][5].Style.BG == selection
+		})
+		for _, x := range []int{0, 2, 8} {
+			if screen.Cells[y][x].Style.BG == selection {
+				t.Fatalf("unselected neighbor %d highlighted", x)
+			}
+		}
+		absent(root + "/copied")
+		absent(root + "/copies")
+		send(fmt.Sprintf("\x1b[<0;8;%dm", y+1))
+		waitScreen("clipboard completion", func(visible string) bool {
+			return strings.Contains(visible, "4 characters copied") && !strings.Contains(visible, "4 characters copied to wraith register")
+		})
+		copied, err := os.ReadFile(root + "/copied")
+		copies, copyErr := os.ReadFile(root + "/copies")
+		if err != nil || copyErr != nil || string(copied) != "界é🙂" || string(copies) != "x" {
+			t.Fatalf("clipboard bytes/once: %q %q, %v/%v", copied, copies, err, copyErr)
+		}
+		waitScreen("context, boxed draft and statusline after drag", func(visible string) bool {
+			rows := strings.Split(visible, "\n")
+			return strings.HasPrefix(rows[1], "current: check mouse selection") && strings.HasPrefix(rows[26], "┌") && strings.HasPrefix(rows[27], "│unsent mouse draft after wheel") && strings.HasPrefix(rows[28], "└") && strings.Contains(rows[29], "NORMAL")
+		})
+
+		send(fmt.Sprintf("\x1b[<0;8;%dm", y+1))
+		send("\t duplicate-checked")
+		wait("│unsent mouse draft after wheel duplicate-checked")
+		stream(`{"choices":[{"delta":{},"finish_reason":"stop"}]}`)
+		stream("[DONE]")
+		waitScreen("idle context hidden", func(visible string) bool {
+			return !strings.HasPrefix(strings.Split(visible, "\n")[1], "current:")
+		})
+		quit()
+		copies, err = os.ReadFile(root + "/copies")
+		if err != nil || string(copies) != "x" || requests.Load() != 1 {
+			t.Fatalf("duplicate release repeated a side effect: copies %q, requests %d, error %v", copies, requests.Load(), err)
+		}
+		absent(marker)
+		return
+	}
 	if decision == "notify" {
 		send("check command notification\x13")
 		content, _ := json.Marshal(strings.Repeat("reply row\n", 50) + "context-tail")
@@ -253,7 +351,7 @@ require("shroud").setup({
 		absent(marker)
 		for y, row := range screen.Lines(false, "", "") {
 			if strings.Contains(ansi.Strip(row), "notifies when finished") {
-				send(fmt.Sprintf("\x1b[<0;5;%dM", y+1))
+				send(fmt.Sprintf("\x1b[<0;5;%dM\x1b[<0;5;%dm", y+1, y+1))
 				break
 			}
 		}
@@ -280,7 +378,7 @@ require("shroud").setup({
 	absent(root + "/preview.txt")
 	for y, row := range screen.Lines(false, "", "") {
 		if strings.Contains(ansi.Strip(row), "put · preview.txt") {
-			send(fmt.Sprintf("\x1b[<0;5;%dM", y+1))
+			send(fmt.Sprintf("\x1b[<0;5;%dM\x1b[<0;5;%dm", y+1, y+1))
 			break
 		}
 	}
