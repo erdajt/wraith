@@ -112,6 +112,7 @@ func (a *App) submit() tea.Cmd {
 	a.Prompt = vim.New()
 	a.promptClaim = nil
 	a.notice = "preparing prompt · " + a.Config.Keys["cancel"] + " returns it to the draft"
+	a.admission.notice = a.notice
 	return a.readPromptHistory()
 }
 
@@ -304,6 +305,13 @@ func (a *App) startChatSubmission(submission *chatSubmission) tea.Cmd {
 		})
 		a.post(streamMsg{owner: owner, Serial: serial, Chunk: r, Final: true, Err: e, Submission: submission})
 	}()
+	if submission != nil && submission.From == 0 && a.Config.Animations && a.onScreen() && a.lastHood.owner == owner {
+		if pane, visible := a.hoodPane(a.lastHood); visible {
+			owner.watchSince = a.frame
+			a.handoff = &hoodHandoff{hoodOrigin: a.lastHood, start: time.Now(), serial: serial, pane: pane}
+			return tea.Batch(a.next(), a.handoff.next())
+		}
+	}
 	return a.next()
 }
 

@@ -15,6 +15,7 @@ type promptAdmission struct {
 	session  string
 	directAt int
 	rawDraft string
+	notice   string
 	newTurn  bool
 	failed   bool
 }
@@ -188,6 +189,9 @@ func (a *App) admitPrompt(m promptHistoryMsg) tea.Cmd {
 		submission = &chatSubmission{Session: candidate.ID, From: len(a.Session.Messages), Messages: candidate.Clone().Messages, Draft: strings.Join(words, "\n\n")}
 	}
 	a.Session, a.admission, a.queued, a.queuedSaved = candidate, nil, nil, nil
+	if intent.notice != "" && a.notice == intent.notice {
+		a.notice = ""
+	}
 	if a.told < 0 {
 		a.told = len(candidate.Messages)
 	}

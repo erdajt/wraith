@@ -9,7 +9,8 @@ import (
 
 // drawConversations renders each leaf with its own viewport, search and selection.
 // a window that floats over the whole screen is left out: it is drawn once the prompt and the rows under it are.
-func (a *App) drawConversations(rows []string, p palette) {
+func (a *App) drawConversations(rows []string, p palette) bool {
+	fading := false
 	places := a.windowPlaces()
 	bodyTop := a.geometry().body.y
 	a.settleViews(places)
@@ -33,6 +34,20 @@ func (a *App) drawConversations(rows []string, p palette) {
 		}
 
 		frame := make([]string, place.height)
+		var art, painted []string
+		m := a.handoff
+		if a.showHandoff() && m.step < blinkAt && place.id == m.window {
+			art = hoodLines(m.sequence, m.pose, m.columns, m.step, p)
+			for y, line := range art {
+				if (m.y+y < place.y || m.y+y >= place.y+place.height) && strings.TrimSpace(ansi.Strip(line)) != "" {
+					a.handoff, art = nil, nil
+					break
+				}
+			}
+			if art != nil {
+				painted = make([]string, len(art))
+			}
+		}
 		for y := range frame {
 			content := ""
 			rowPalette := p
@@ -60,12 +75,31 @@ func (a *App) drawConversations(rows []string, p palette) {
 					content = cursorText(content, view.chatColumn, p)
 				}
 			}
-			frame[y] = base(rowPalette, "  "+content, place.width)
+			content = "  " + content
+			frame[y] = base(rowPalette, content, place.width)
+			if art != nil && place.y+y >= m.y && place.y+y-m.y < len(art) {
+				line, fits := m.paintRow(art[place.y+y-m.y], content, place.x, place.width, rowPalette)
+				if !fits {
+					a.handoff, art, painted = nil, nil, nil
+					continue
+				}
+				painted[place.y+y-m.y] = line
+			}
+		}
+
+		if painted != nil {
+			fading = true
+		}
+		for i, line := range painted {
+			if line != "" {
+				frame[m.y-place.y+i] = line
+			}
 		}
 
 		if len(a.Session.Messages) == 0 && !a.busy {
 			welcome := a.welcome(place.width, place.height, p)
-			if region, ok := a.surfaceRegion("welcome"); ok {
+			region, custom := a.surfaceRegion("welcome")
+			if custom {
 				width := place.width
 				if region.Width > 0 {
 					width = min(width, region.Width)
@@ -73,6 +107,10 @@ func (a *App) drawConversations(rows []string, p palette) {
 				welcome = regionLines(region, width, min(place.height, len(region.Lines)), p)
 			}
 			y := max(0, (place.height-len(welcome))/2)
+			if columns := hoodColumns(place.width, place.height); !custom && columns > 0 && place.id == a.windowID {
+				sequence, pose := a.welcomePose()
+				a.lastHood = hoodOrigin{owner: a.shown, window: place.id, x: place.x + (place.width-columns)/2, y: place.y + y, columns: columns, sequence: sequence, pose: pose, pane: place.windowRect, width: a.width, height: a.height}
+			}
 			for _, line := range welcome {
 				if y >= len(frame) {
 					break
@@ -101,6 +139,7 @@ func (a *App) drawConversations(rows []string, p palette) {
 			a.overlay(rows, []string{ink(border, strings.Repeat("─", place.width))}, place.x, place.y-1)
 		}
 	}
+	return fading
 }
 
 // drawScreenFloats draws the windows that float over the whole screen, above the prompt and what is under it.
