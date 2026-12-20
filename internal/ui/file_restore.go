@@ -3,7 +3,6 @@ package ui
 import (
 	"context"
 	"errors"
-	"fmt"
 	"path/filepath"
 	"slices"
 
@@ -53,8 +52,8 @@ func prepareRestore(ctx context.Context, history session.FileHistory, request re
 		directory, err := fileDirectory(filepath.Dir(path.path), false)
 		if err == nil {
 			target := fileTarget{path: path.path, directory: directory}
-			before, err = fileImage(fmt.Sprintf("/proc/self/fd/%d/%s", directory.Fd(), filepath.Base(path.path)))
-			err = errors.Join(err, target.current(), directory.Close())
+			before, err = target.image()
+			err = errors.Join(err, directory.Close())
 		}
 		if cancelled := ctx.Err(); cancelled != nil {
 			return history, conflicts, cancelled

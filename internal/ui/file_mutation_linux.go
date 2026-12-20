@@ -23,6 +23,12 @@ type fileTarget struct {
 	directory *os.File
 }
 
+// image observes the pinned leaf and verifies its parent is still at the canonical location.
+func (p fileTarget) image() (session.FileImage, error) {
+	image, err := fileImage(fmt.Sprintf("/proc/self/fd/%d/%s", p.directory.Fd(), filepath.Base(p.path)))
+	return image, errors.Join(err, p.current())
+}
+
 // fileDirectory opens each canonical parent without following replacement links.
 func fileDirectory(path string, create bool) (*os.File, error) {
 	if !filepath.IsAbs(path) || filepath.Clean(path) != path {
