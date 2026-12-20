@@ -108,27 +108,37 @@ func prepareCapturedCommand(ctx context.Context, history session.FileHistory, re
 
 // guardCapturedCommand rechecks the approved target mapping and baselines immediately before launch.
 func guardCapturedCommand(history session.FileHistory, identity captureIdentity, command runner.Record) error {
-	records, err := captureRecords(history, identity)
+	records, err := capturedCommandRecords(history, identity, command)
 	if err != nil {
 		return err
 	}
-	paths, err := capturedCommandPaths(command)
-	if err != nil {
-		return err
-	}
-	if command.ID != identity.action || command.Session != identity.writer || command.Generation != identity.generation || len(paths) != len(records) {
-		return errors.New("command no longer matches its captured outputs")
-	}
-	for i, record := range records {
-		if record.Kind != "command" || record.Status != "pending" || record.Path != paths[i] {
-			return errors.New("command capture no longer awaits this launch")
-		}
+	for _, record := range records {
 		current, err := pinnedFileImage(record.Path)
 		if err != nil || current.State != record.Before.State {
 			return errors.New("command output changed before launch")
 		}
 	}
 	return nil
+}
+
+func capturedCommandRecords(history session.FileHistory, identity captureIdentity, command runner.Record) ([]session.FileCapture, error) {
+	records, err := captureRecords(history, identity)
+	if err != nil {
+		return nil, err
+	}
+	paths, err := capturedCommandPaths(command)
+	if err != nil {
+		return nil, err
+	}
+	if command.ID != identity.action || command.Session != identity.writer || command.Generation != identity.generation || len(paths) != len(records) {
+		return nil, errors.New("command no longer matches its captured outputs")
+	}
+	for i, record := range records {
+		if record.Kind != "command" || record.Status != "pending" || record.Path != paths[i] {
+			return nil, errors.New("command capture no longer awaits this launch")
+		}
+	}
+	return records, nil
 }
 
 // observeCapturedCommand records finished effects; only a live no-start proof permits cancellation.
@@ -177,7 +187,7 @@ func observeCapturedCommand(history session.FileHistory, identity captureIdentit
 		if len(unified) > diffKept {
 			unified = unified[:strings.LastIndexByte(unified[:diffKept], '\n')+1] + "… the rest of the diff is not kept"
 		}
-		result.writes = append(result.writes, fileWrite{kept: kept{path: record.Path, existed: record.Before.State.Exists}, unified: unified, added: added, removed: removed})
+		result.writes = append(result.writes, fileWrite{kept: kept{path: record.Path, existed: record.Before.State.Exists}, label: values.Redact(record.Path), unified: unified, added: added, removed: removed})
 	}
 	return result, nil
 }

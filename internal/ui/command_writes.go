@@ -22,6 +22,7 @@ const watchedMost = 16
 type fileWrite struct {
 	kept
 	unified        string
+	label          string
 	added, removed int
 }
 
@@ -110,6 +111,9 @@ func (a *App) writeRows(id string) []session.Message {
 	rows := make([]session.Message, 0, len(a.wrote[id]))
 	for _, write := range a.wrote[id] {
 		name, what := a.pathShown(write.path), "wrote "
+		if write.label != "" {
+			name = a.pathShown(write.label)
+		}
 		if !write.existed {
 			what = "created "
 		}

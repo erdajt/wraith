@@ -99,6 +99,20 @@ func (a *App) referencePromptRoot(result promptHistoryMsg) error {
 	return nil
 }
 
+// referenceCaptureRoot saves both private references before authorizing a file effect.
+func (a *App) referenceCaptureRoot(result promptHistoryMsg) error {
+	if err := a.referencePromptRoot(result); err != nil {
+		return err
+	}
+	candidate := a.Session.Clone()
+	candidate.FileHistory = result.read.root
+	if err := result.read.storage.Save(candidate); err != nil {
+		return err
+	}
+	a.Session = candidate
+	return nil
+}
+
 // sameSessionFile detects intervening atomic session saves before dormant-root publication.
 func sameSessionFile(before, after os.FileInfo) bool {
 	return before != nil && after != nil && os.SameFile(before, after) && before.Size() == after.Size() && before.ModTime() == after.ModTime()

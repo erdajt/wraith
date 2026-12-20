@@ -37,19 +37,20 @@ func (a *App) startCapturedChange(reply toolReplyMsg, maxBytes, maxRecords int) 
 
 	a.call.result = &reply
 	work := &fileCaptureWork{reply: reply, source: a.call.result, change: *reply.change, request: captureRequest{writer: a.Session.ID, generation: a.generation, action: session.ID(), kind: "host"}, maxBytes: maxBytes, maxRecords: maxRecords}
-	operation := a.fileCaptureOperation(work)
+	operation := a.newHistoryOperation()
+	operation.file = work
 	reply.change.committing = true
 	a.historyWork, a.popup = operation, nil
 	return a.dispatchCapturedChange(operation, "prepare", nil)
 }
 
-// fileCaptureOperation freezes storage and root reference requirements for one writer.
-func (a *App) fileCaptureOperation(work *fileCaptureWork) *historyOperation {
+// newHistoryOperation freezes storage and root reference requirements for one writer.
+func (a *App) newHistoryOperation() *historyOperation {
 	root := a.Session.Parent
 	if root == "" {
 		root = a.Session.ID
 	}
-	operation := &historyOperation{owner: a.conversation, root: root, storage: a.Store, file: work, required: a.Session.FileHistory != ""}
+	operation := &historyOperation{owner: a.conversation, root: root, storage: a.Store, required: a.Session.FileHistory != ""}
 	if owner := a.conversationOf(root); owner != nil {
 		operation.live = true
 		operation.required = operation.required || owner.Session.FileHistory != ""
@@ -207,15 +208,7 @@ func (a *App) finishCapturedChange(operation *historyOperation, kind string, res
 
 		var err error
 		a.within(operation.owner, func() tea.Cmd {
-			err = a.referencePromptRoot(result.prompt)
-			if err == nil {
-				candidate := a.Session.Clone()
-				candidate.FileHistory = operation.root
-				err = operation.storage.Save(candidate)
-				if err == nil {
-					a.Session = candidate
-				}
-			}
+			err = a.referenceCaptureRoot(result.prompt)
 			return nil
 		})
 		if err != nil {

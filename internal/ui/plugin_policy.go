@@ -38,8 +38,7 @@ func commandTuple(p proposal) plugin.CommandData {
 
 // checkCommandPolicy validates on a worker while keeping the proposal cancellable in the ui.
 func (a *App) checkCommandPolicy(p proposal, phase string, execute bool) tea.Cmd {
-	hooks, _ := json.Marshal(a.pluginManifest.Hooks)
-	identity := sha256.Sum256(hooks)
+	identity := a.commandHooks()
 	if execute && p.policyChecked && (p.policyRuntime != a.plugins || p.policyHooks != identity) {
 		p.policyChanges = append(p.policyChanges, "policy registry")
 		return a.checkCommandPolicy(p, "preview", false)
@@ -74,8 +73,7 @@ func (a *App) finishCommandPolicy(m commandPolicyMsg) tea.Cmd {
 		return nil
 	}
 	a.policyCancel = nil
-	hooks, _ := json.Marshal(a.pluginManifest.Hooks)
-	if sha256.Sum256(hooks) != m.Hooks {
+	if a.commandHooks() != m.Hooks {
 		m.Proposal.policyChanges = append(m.Proposal.policyChanges, "policy registry")
 		return a.checkCommandPolicy(m.Proposal, "preview", false)
 	}
@@ -128,6 +126,11 @@ func (a *App) finishCommandPolicy(m commandPolicyMsg) tea.Cmd {
 		return a.checkCommandPolicy(p, "execute", true)
 	}
 	return a.launchApproved(p)
+}
+
+func (a *App) commandHooks() [32]byte {
+	hooks, _ := json.Marshal(a.pluginManifest.Hooks)
+	return sha256.Sum256(hooks)
 }
 
 // validateCommandTuple rejects invalid process arguments before an approval can be presented.

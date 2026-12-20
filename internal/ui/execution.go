@@ -338,6 +338,9 @@ func (a *App) drainJobs() {
 			}
 
 			if !r.Finished.IsZero() {
+				if a.capturedJobs[r.ID] != nil {
+					continue
+				}
 				delete(a.awaited, r.ID)
 				if job.Err != nil {
 					if a.unsaved[r.ID] {

@@ -54,7 +54,8 @@ func (a *App) receiveCapturedEdit(message editedMsg, maxBytes, maxRecords int) t
 			work.reply, work.source = *a.call.result, a.call.result
 		}
 		change.committing = true
-		operation = a.fileCaptureOperation(work)
+		operation = a.newHistoryOperation()
+		operation.file = work
 		return nil
 	})
 	if operation == nil {

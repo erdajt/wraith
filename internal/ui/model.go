@@ -173,14 +173,15 @@ type App struct {
 
 	jobs *runner.Manager
 
-	pendingRuns map[string]runner.Record
-	watched     map[string][]kept
-	wrote       map[string][]fileWrite
-	awaited     map[string]time.Time
-	unsaved     map[string]bool
-	editing     bool
-	lastKey     time.Time
-	lastEscape  time.Time
+	pendingRuns  map[string]runner.Record
+	watched      map[string][]kept
+	capturedJobs map[string]*commandCaptureReceipt
+	wrote        map[string][]fileWrite
+	awaited      map[string]time.Time
+	unsaved      map[string]bool
+	editing      bool
+	lastKey      time.Time
+	lastEscape   time.Time
 
 	inputHistory                   []string
 	inputIndex, inputDraftPosition int
