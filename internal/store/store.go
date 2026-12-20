@@ -135,8 +135,8 @@ func (s Store) List() ([]session.Session, error) {
 	return out, errors.Join(problems...)
 }
 
-// compressed atomically writes a session as compressed json.
-func compressed(path string, v session.Session) error {
+// compressed atomically writes bounded data as compressed json.
+func compressed(path string, v any) error {
 	return fsutil.Atomic(path, func(w io.Writer) error {
 		z := gzip.NewWriter(w)
 		if err := json.NewEncoder(&boundedWriter{writer: z, remaining: maxSession}).Encode(v); err != nil {
@@ -155,7 +155,7 @@ type boundedWriter struct {
 // Write bounds the encoded bytes before compression, including the json newline.
 func (w *boundedWriter) Write(p []byte) (int, error) {
 	if int64(len(p)) > w.remaining {
-		return 0, errors.New("session exceeds storage limit")
+		return 0, errors.New("encoded data exceeds storage limit")
 	}
 
 	n, err := w.writer.Write(p)
@@ -168,36 +168,13 @@ func read(path string) (session.Session, error) {
 	return readContext(context.Background(), path, maxSession)
 }
 
-// readContext rejects special files and checks cancellation between decompression reads.
+// readContext validates the session format after a bounded compressed read.
 func readContext(ctx context.Context, path string, limit int64) (session.Session, error) {
 	var v session.Session
-	f, err := os.OpenFile(path, os.O_RDONLY|unix.O_NONBLOCK, 0)
+	b, err := readCompressed(ctx, path, limit)
 	if err != nil {
 		return v, err
 	}
-	defer f.Close()
-	info, err := f.Stat()
-	if err != nil {
-		return v, err
-	}
-	if !info.Mode().IsRegular() {
-		return v, errors.New("session is not a regular file")
-	}
-
-	z, err := gzip.NewReader(sessionReader{ctx, f})
-	if err != nil {
-		return v, err
-	}
-	defer z.Close()
-
-	b, err := io.ReadAll(io.LimitReader(sessionReader{ctx, z}, limit+1))
-	if err != nil {
-		return v, err
-	}
-	if int64(len(b)) > limit {
-		return v, errors.New("session exceeds decompression limit")
-	}
-
 	if err = json.Unmarshal(b, &v); err != nil {
 		return v, err
 	}
@@ -205,6 +182,37 @@ func readContext(ctx context.Context, path string, limit int64) (session.Session
 		return v, errors.New("invalid session format")
 	}
 	return v, ctx.Err()
+}
+
+// readCompressed rejects special files and checks cancellation between decompression reads.
+func readCompressed(ctx context.Context, path string, limit int64) ([]byte, error) {
+	f, err := os.OpenFile(path, os.O_RDONLY|unix.O_NONBLOCK, 0)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	info, err := f.Stat()
+	if err != nil {
+		return nil, err
+	}
+	if !info.Mode().IsRegular() {
+		return nil, errors.New("stored data is not a regular file")
+	}
+
+	z, err := gzip.NewReader(sessionReader{ctx, f})
+	if err != nil {
+		return nil, err
+	}
+	defer z.Close()
+
+	b, err := io.ReadAll(io.LimitReader(sessionReader{ctx, z}, limit+1))
+	if err != nil {
+		return nil, err
+	}
+	if int64(len(b)) > limit {
+		return nil, errors.New("stored data exceeds decompression limit")
+	}
+	return b, ctx.Err()
 }
 
 type sessionReader struct {

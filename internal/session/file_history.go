@@ -1,0 +1,46 @@
+package session
+
+const (
+	MaxHistoryBytes     = 32 << 20
+	MaxHistoryRecords   = 512
+	MaxHistoryFileBytes = 1 << 20
+	MaxHistoryPathBytes = 4096
+)
+
+type FileHistory struct {
+	Version int           `json:"version"`
+	Root    string        `json:"root"`
+	Next    uint64        `json:"next"`
+	Low     uint64        `json:"low"`
+	Records []FileCapture `json:"records"`
+}
+
+type FileCapture struct {
+	Sequence   uint64     `json:"sequence"`
+	Group      uint64     `json:"group"`
+	Writer     string     `json:"writer"`
+	Generation string     `json:"generation"`
+	Action     string     `json:"action"`
+	Kind       string     `json:"kind"`
+	Path       string     `json:"path"`
+	Before     FileImage  `json:"before"`
+	Intended   *FileState `json:"intended,omitempty"`
+	After      *FileState `json:"after,omitempty"`
+	Status     string     `json:"status"`
+}
+
+type FileImage struct {
+	State FileState `json:"state"`
+	Data  []byte    `json:"data,omitempty"`
+}
+
+type FileState struct {
+	Exists   bool   `json:"exists"`
+	Mode     uint32 `json:"mode,omitempty"`
+	Size     int64  `json:"size,omitempty"`
+	Hash     string `json:"hash,omitempty"`
+	Device   uint64 `json:"device,omitempty"`
+	Inode    uint64 `json:"inode,omitempty"`
+	Modified int64  `json:"modified,omitempty"`
+	Changed  int64  `json:"changed,omitempty"`
+}
