@@ -210,3 +210,45 @@ func TestDeferredFileEditorKeepsItsOwnerAndPermission(t *testing.T) {
 		})
 	}
 }
+
+func TestInvalidatedChangeEditorRetainsItsQuestionOrRecovery(t *testing.T) {
+	for _, state := range []string{"draft", "closed"} {
+		t.Run(state, func(t *testing.T) {
+			a, seen := changing(t, "manual")
+			a.Config.Editor = []string{"sh", "-c", "exit 0"}
+			runWorkspace(t, a, put(a, "notes.py", "proposed"), func(ctx context.Context, loop func(func() tea.Cmd)) error {
+				return offeredChange(ctx, loop, a)
+			})
+			parent, call, change := a.popup, a.call, a.offered()
+			a.changeAction("edit")
+			file := a.editorFile
+			if file == nil {
+				t.Fatal("file permission did not open the editor")
+			}
+			if err := os.WriteFile(file.Path, []byte("saved edit"), 0600); err != nil {
+				t.Fatal(err)
+			}
+			if state == "closed" {
+				a.Close()
+			} else {
+				a.Prompt.Set("newer input")
+			}
+			a.Update(editedMsg{owner: a.conversation, Kind: "change", File: file, Call: call, Change: change, Parent: parent})
+			if a.editing || a.editorFile != nil || len(seen) != 0 || len(answers(a)) != 0 {
+				t.Fatal("invalid editor applied a change or retained terminal ownership")
+			}
+			if _, err := os.Stat(filepath.Join(a.Directory, "notes.py")); !os.IsNotExist(err) {
+				t.Fatal("invalid editor wrote its proposed file")
+			}
+			if data, err := os.ReadFile(file.Path); err != nil || string(data) != "saved edit" {
+				t.Fatal("invalid editor lost its saved recovery text")
+			}
+			if state == "draft" && (a.popup != parent || a.call != call || a.offered() != change || a.Prompt.String() != "newer input") {
+				t.Fatal("invalid editor orphaned its unchanged permission")
+			}
+			if state == "closed" && a.popup != nil {
+				t.Fatal("closed workspace reopened a permission")
+			}
+		})
+	}
+}

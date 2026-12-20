@@ -133,7 +133,7 @@ type App struct {
 	nativeProjection   *nativeProjection
 
 	editorFile        *editor.File
-	editorSucceeded   bool
+	editorOrigin      *editorOrigin
 	editorDeferred    []tea.Msg
 	keyPending        []tea.KeyMsg
 	keyPendingDefault bool

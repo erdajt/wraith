@@ -203,9 +203,11 @@ func (a *App) edit(kind, language, text string, index int) tea.Cmd {
 	a.editorFile = f
 	a.editing = true
 	owner := a.conversation
-	if kind == "change" {
+	if kind == "change" || kind == "run" || kind == "extension-tool" {
 		a.popup = nil
 	}
+	a.editorOrigin = &editorOrigin{owner: owner, permission: parent, proposal: a.proposal}
+	a.editorOrigin.capture(a)
 	return tea.ExecProcess(cmd, func(err error) tea.Msg {
 		return editedMsg{owner: owner, Kind: kind, Language: language, File: f, Index: index, Err: err, Staged: staged, Call: call, Change: change, Parent: parent, SessionID: sessionID, Input: draft.Input, Draft: draft.Draft}
 	})
@@ -246,89 +248,109 @@ func (a *App) receiveEdit(m editedMsg) tea.Cmd {
 		return nil
 	}
 
-	a.editorFile = nil
+	a.reconcileEditor()
+	origin := a.editorOrigin
+	a.editorOrigin, a.editorFile = nil, nil
 	a.picturesSent = nil
 	pending := a.editorDeferred
 	a.editorDeferred = nil
-	for _, message := range pending {
-		if effect, ok := message.(pluginResultMsg); ok {
-			if !a.pluginOwns(effect) {
-				var resumes []tea.Cmd
-				for _, queued := range pending {
-					if callback, ok := queued.(pluginResultMsg); ok {
-						discardPluginSchedules(callback)
-						discardPluginResources(callback)
-						discardPluginSurfaces(callback)
-						if next := remainingPluginSchedules(callback); len(next.IDs) > 0 {
-							resumes = append(resumes, func() tea.Msg { return next })
-						}
-					}
+	valid := origin != nil && !origin.invalid
+	if valid {
+		a.within(origin.owner, func() tea.Cmd {
+			for _, message := range pending {
+				if effect, ok := message.(pluginResultMsg); ok && !a.pluginOwns(effect) {
+					valid = false
 				}
-				a.editing = false
-				a.notice = "editor result discarded after workspace changed · edit retained at " + m.File.Path
-				return tea.Batch(resumes...)
 			}
-		}
+			return nil
+		})
+	}
+	if !valid {
+		a.editing = false
+		a.within(m.owner, func() tea.Cmd {
+			a.notice = "editor result discarded after workspace changed · edit retained at " + m.File.Path
+			select {
+			case <-a.done:
+				return nil
+			default:
+			}
+			if m.Kind == "change" {
+				a.reconcileCall()
+				a.restoreChangeMenu(m)
+			} else if (m.Kind == "run" || m.Kind == "extension-tool") && origin != nil && origin.proposal != nil && a.proposal == origin.proposal && a.proposal.launch.Session == a.Session.ID && a.proposal.launch.Generation == a.generation && a.popup == nil {
+				a.popup = origin.permission
+			}
+			return nil
+		})
+		a.unlend()
+		return a.resumeEdit(m, pending, nil, false, origin)
 	}
 
-	cmd := a.within(m.owner, func() tea.Cmd { return a.finishEdit(m) })
+	var applied bool
+	cmd := a.within(origin.owner, func() tea.Cmd {
+		var next tea.Cmd
+		next, applied = a.finishEdit(m)
+		return next
+	})
 	a.unlend()
-	return a.resumeEdit(m, pending, cmd)
+	return a.resumeEdit(m, pending, cmd, applied, origin)
 }
 
-// resumeEdit releases the existing caller effects after applying an editor result.
-func (a *App) resumeEdit(m editedMsg, pending []tea.Msg, cmd tea.Cmd) tea.Cmd {
-	if m.Kind == "prompt" && a.editorSucceeded && len(pending) == 0 {
-		cmd = a.submit()
+// resumeEdit keeps delayed caller input attached to the editor's accepted result.
+func (a *App) resumeEdit(m editedMsg, pending []tea.Msg, cmd tea.Cmd, applied bool, origin *editorOrigin) tea.Cmd {
+	if m.Kind == "prompt" && applied && len(pending) == 0 {
+		cmd = a.within(origin.owner, a.submit)
 	}
 
 	cmds := []tea.Cmd{cmd}
-	for _, message := range pending {
-		if effect, ok := message.(pluginResultMsg); ok {
-			if !a.editorSucceeded {
-				discardPluginSchedules(effect)
-				discardPluginResources(effect)
-				discardPluginSurfaces(effect)
-				if next := remainingPluginSchedules(effect); len(next.IDs) > 0 {
-					cmds = append(cmds, func() tea.Msg { return next })
-				}
-				continue
-			}
-			effect.Owner, effect.Draft, effect.Digest, effect.Target = a.keyOwner(), a.Prompt.String(), configDigest(a.Config), a.pluginTarget()
-			message = effect
+	if !applied {
+		for _, message := range pending {
+			cmds = append(cmds, discardEditorTail(message))
 		}
-		cmds = append(cmds, func() tea.Msg { return message })
+		return tea.Sequence(cmds...)
+	}
+	if len(pending) == 0 {
+		return cmd
+	}
+
+	origin.capture(a)
+	a.editorOrigin = origin
+	for i, message := range pending {
+		next := editorResumeMsg{origin: origin, ordinal: i, message: message, last: i == len(pending)-1}
+		cmds = append(cmds, func() tea.Msg { return next })
 	}
 	return tea.Sequence(cmds...)
 }
 
 // finishEdit validates and applies saved edits, retaining the temporary file when application fails.
 // a request whose edit came to nothing gets its dialog back.
-func (a *App) finishEdit(m editedMsg) tea.Cmd {
+func (a *App) finishEdit(m editedMsg) (tea.Cmd, bool) {
 	if m.Kind == "change" {
 		a.reconcileCall()
 	}
-	cmd := a.applyEdit(m)
+	cmd, applied := a.applyEdit(m)
+	a.restoreChangeMenu(m)
+	if m.Kind == "run" || m.Kind == "extension-tool" {
+		if again := a.reoffer(); again != nil {
+			return again, applied
+		}
+	}
+	return cmd, applied
+}
+
+// restoreChangeMenu returns only to the permission that still owns this edit.
+func (a *App) restoreChangeMenu(m editedMsg) {
 	if m.Kind == "change" && m.Change != nil && a.call == m.Call && a.offered() == m.Change && !m.Change.settled && a.popup == nil {
 		a.popup = m.Parent
 	}
-	if m.Kind == "run" || m.Kind == "extension-tool" {
-		if again := a.reoffer(); again != nil {
-			return again
-		}
-	}
-	return cmd
 }
 
 // applyEdit applies one finished edit to what it was opened for.
 // output is opened only to be read: nothing of it is taken back, saved or not.
-func (a *App) applyEdit(m editedMsg) tea.Cmd {
+func (a *App) applyEdit(m editedMsg) (cmd tea.Cmd, applied bool) {
 	a.editing = false
 	text, saved, err := m.File.Result(m.Err)
-	applied := false
-	a.editorSucceeded = false
 	defer func() {
-		a.editorSucceeded = applied
 		if applied || (!saved && err == nil) {
 			m.File.Remove()
 		} else {
@@ -338,31 +360,31 @@ func (a *App) applyEdit(m editedMsg) tea.Cmd {
 
 	if err != nil {
 		a.notice = "editor: " + err.Error()
-		return nil
+		return nil, applied
 	}
 	if m.Kind == "output" {
 		applied = true
 		a.notice = "back from the output"
-		return nil
+		return nil, applied
 	}
 	if m.Kind == "change" {
 		if m.Change == nil || a.call != m.Call || a.offered() != m.Change || m.Change.settled {
 			a.notice = "the change is no longer waiting"
-			return nil
+			return nil, applied
 		}
 		var cmd tea.Cmd
 		cmd, applied = a.changeEdited(text)
-		return cmd
+		return cmd, applied
 	}
 	if m.Kind == "file" {
 		if a.Session.ID != m.SessionID || m.Change == nil {
 			a.notice = "the conversation changed while the editor was open"
-			return nil
+			return nil, applied
 		}
 		if text == string(m.Change.before.Data) {
 			applied = true
 			a.notice = "file unchanged"
-			return nil
+			return nil, applied
 		}
 		m.Change.Content = text
 		outcome := writeChange(m.Change)
@@ -371,15 +393,15 @@ func (a *App) applyEdit(m editedMsg) tea.Cmd {
 		}
 		if outcome.err != nil {
 			a.notice = outcome.err.Error()
-			return nil
+			return nil, applied
 		}
 		applied = true
 		a.unanswered("the user edited a previously changed file in their editor; read the files you intend to change before changing them again.", "you edited a previously changed file", "saved "+a.pathShown(m.Change.target))
-		return nil
+		return nil, applied
 	}
 	if !saved {
 		a.notice = "editor closed without saving"
-		return nil
+		return nil, applied
 	}
 
 	switch m.Kind {
@@ -387,25 +409,25 @@ func (a *App) applyEdit(m editedMsg) tea.Cmd {
 		_, err = a.envEdit.Store.Save(a.Directory, a.envEdit.Scope, a.envEdit.Revision, text)
 		if err != nil {
 			a.notice = err.Error()
-			return nil
+			return nil, applied
 		}
 		if err = a.refreshVariables(); err != nil {
 			a.notice = err.Error()
-			return nil
+			return nil, applied
 		}
 		applied = true
-		return a.environmentCommand(string(a.envEdit.Scope), true)
+		return a.environmentCommand(string(a.envEdit.Scope), true), applied
 	case "prompt", "draft":
 		if m.Kind == "draft" {
 			if !a.draftEditCurrent(m) {
-				return nil
+				return nil, applied
 			}
 
 			candidate := a.Session.Clone()
 			candidate.Draft = text
 			if err := a.Store.Save(candidate); err != nil {
 				a.notice = err.Error()
-				return nil
+				return nil, applied
 			}
 			a.Session = candidate
 		}
@@ -420,11 +442,11 @@ func (a *App) applyEdit(m editedMsg) tea.Cmd {
 	case "instructions":
 		if len(text) > 64<<10 {
 			a.notice = "persistent instructions exceed 64 kib"
-			return nil
+			return nil, applied
 		}
 		if err = fsutil.Bytes(filepath.Join(a.Paths.Config, "instructions.md"), []byte(text)); err != nil {
 			a.notice = err.Error()
-			return nil
+			return nil, applied
 		}
 		a.Instructions = text
 		applied = true
@@ -433,24 +455,24 @@ func (a *App) applyEdit(m editedMsg) tea.Cmd {
 		c, e := config.Load(m.File.Path)
 		if e != nil {
 			a.notice = "config unchanged: " + e.Error()
-			return nil
+			return nil, applied
 		}
 		effective := c
 		if a.plugins != nil {
 			effective, e = a.mergeYamlEdit(c)
 			if e != nil {
 				a.notice = "config unchanged: " + e.Error()
-				return nil
+				return nil, applied
 			}
 		}
 		registry, e := a.buildKeymaps(effective)
 		if e != nil {
 			a.notice = "config unchanged: " + e.Error()
-			return nil
+			return nil, applied
 		}
 		if err = config.Save(config.File(a.Paths.Config), c); err != nil {
 			a.notice = err.Error()
-			return nil
+			return nil, applied
 		}
 		applied = true
 		c = effective
@@ -460,33 +482,33 @@ func (a *App) applyEdit(m editedMsg) tea.Cmd {
 		a.Session.Model = c.Model
 		a.Session.Provider = c.Provider
 		a.persist("settings saved · shell changes apply to new shells")
-		return a.probe()
+		return a.probe(), applied
 	case "pin":
 		if m.Index < 0 || m.Index >= len(a.Session.Pins) || len(text) > 64<<10 {
 			a.notice = "pin is missing or exceeds 64 kib"
-			return nil
+			return nil, applied
 		}
 
 		candidate := a.Session.Clone()
 		candidate.Pins[m.Index] = strings.TrimSpace(text)
 		if candidate.Pins[m.Index] == "" {
 			a.notice = "empty pin rejected; use unpin to remove it"
-			return nil
+			return nil, applied
 		}
 
 		if err := a.Store.Save(candidate); err != nil {
 			a.notice = err.Error()
-			return nil
+			return nil, applied
 		}
 		a.Session = candidate
 		applied = true
-		return a.memoryCommand("pins", "")
+		return a.memoryCommand("pins", ""), applied
 	case "response":
 		candidate := a.Session.Clone()
 		archive, e := a.Store.Archive(candidate)
 		if e != nil {
 			a.notice = e.Error()
-			return nil
+			return nil, applied
 		}
 
 		candidate.Messages[m.Index].Content = text
@@ -495,7 +517,7 @@ func (a *App) applyEdit(m editedMsg) tea.Cmd {
 		candidate.Usage.InputEstimate = 0
 		if err = a.Store.Save(candidate); err != nil {
 			a.notice = err.Error()
-			return nil
+			return nil, applied
 		}
 		applied = true
 		a.Session = candidate
@@ -503,81 +525,81 @@ func (a *App) applyEdit(m editedMsg) tea.Cmd {
 	case "extension-tool":
 		if a.proposal == nil || a.proposal.Extension == nil {
 			a.notice = "tool approval expired"
-			return nil
+			return nil, applied
 		}
 		arguments, err := resolveToolArguments([]byte(text), a.proposal.Variables, a.proposal.Extension.Schema, a.proposal.Extension.Definition.FreeText)
 		if err != nil {
 			a.notice = "edited tool arguments: " + err.Error()
-			return nil
+			return nil, applied
 		}
 		a.proposal.Extension.Arguments = arguments
 		applied = true
-		return a.runExtension(*a.proposal)
+		return a.runExtension(*a.proposal), applied
 	case "run":
 		if a.proposal == nil {
 			a.notice = "command approval expired"
-			return nil
+			return nil, applied
 		}
 		if strings.TrimSpace(text) == "" || strings.ContainsAny(text, "\x00\x1b\r") {
 			a.notice = "edited command is empty or contains terminal controls"
-			return nil
+			return nil, applied
 		}
 		command, e := a.proposal.Variables.Shell(text)
 		if e != nil {
 			a.notice = e.Error()
-			return nil
+			return nil, applied
 		}
 		a.proposal.Command, a.proposal.Resolved, a.proposal.Text = text, command, text
 		a.proposal.Source += "-edited"
 		a.proposal.policyEdited = true
 		applied = true
-		return a.runApproved()
+		return a.runApproved(), applied
 	case "block", "staged":
 		if m.Kind == "staged" {
 			if m.Staged == nil {
 				a.notice = "staged edit has no shell target"
-				return nil
+				return nil, applied
 			}
 			p := a.shells[m.Staged.Shell]
 			if p == nil || p.PTY != m.Staged.PTY || p.Path != m.Staged.Path || p.Pending != m.Staged.Pending || p.PasteID != "" {
 				a.notice = "staged command changed while the editor was open"
-				return nil
+				return nil, applied
 			}
 		}
 		if m.Kind == "staged" && strings.TrimSpace(text) == "" {
 			a.notice = "empty staged command rejected"
-			return nil
+			return nil, applied
 		}
 		if strings.Contains(text, "wraith::") {
 			if editor.Extension(m.Language) != ".sh" {
 				a.notice = "resolve private references in the source before saving"
-				return nil
+				return nil, applied
 			}
 			if err := a.refreshVariables(); err != nil {
 				a.notice = err.Error()
-				return nil
+				return nil, applied
 			}
 			text, err = a.Variables.Shell(text)
 			if err != nil {
 				a.notice = err.Error()
-				return nil
+				return nil, applied
 			}
 		}
 
 		path, command, e := editor.Stage(filepath.Join(a.Paths.Data, "snippets"), m.Language, text)
 		if e != nil {
 			a.notice = e.Error()
-			return nil
+			return nil, applied
 		}
 
 		applied = true
 		snippet := pane{Path: path, Language: m.Language, Pending: command}
 		if m.Kind == "staged" {
-			return a.stage(m.Staged.Shell, snippet, true)
+			return a.stage(m.Staged.Shell, snippet, true), applied
 		}
-		return a.stageSnippet(snippet)
+		return a.stageSnippet(snippet), applied
 	}
-	return nil
+	return nil, applied
 }
 
 // stageSnippet hands an edited snippet to the shell the user works in, and asks an extension for one when none is shown.

@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	tea "github.com/charmbracelet/bubbletea"
 	"github.com/erdajt/wraith/internal/runner"
 	"github.com/erdajt/wraith/internal/variables"
 )
@@ -20,6 +21,43 @@ const echoExtension = `wraith.tools.register("inspect",{
   wraith.schedule(function() wraith.invocation.finish(id,{message=ctx.data.arguments.message}) end)
  end
 })`
+
+func TestInvalidatedRequestEditorRestoresItsExactApproval(t *testing.T) {
+	for _, kind := range []string{"run", "extension-tool"} {
+		t.Run(kind, func(t *testing.T) {
+			a := pluginFixture(t, echoExtension)
+			a.Config.Execution.Mode = "manual"
+			text := "printf edited"
+			if kind == "run" {
+				a.approve(proposal{Command: "printf original", Source: "block"})
+			} else {
+				a.proposeExtension("inspect", []byte(`{"message":"original"}`))
+				text = `{"message":"edited"}`
+			}
+			parent, proposal := a.popup, a.proposal
+			if parent == nil || proposal == nil {
+				t.Fatal("request did not ask for approval")
+			}
+			choose(t, parent, "edit")
+			a.menuKey(tea.KeyMsg{Type: tea.KeyEnter})
+			file := a.editorFile
+			if file == nil || a.popup != nil {
+				t.Fatal("approval did not hand control to its editor")
+			}
+			if err := os.WriteFile(file.Path, []byte(text), 0600); err != nil {
+				t.Fatal(err)
+			}
+			a.Config.Execution.Mode = "auto"
+			a.Update(editedMsg{owner: a.conversation, Kind: kind, File: file})
+			if a.popup != parent || a.proposal != proposal || len(a.jobs.Snapshot()) != 0 || a.editing {
+				t.Fatal("invalid editor orphaned or executed its original request")
+			}
+			if data, err := os.ReadFile(file.Path); err != nil || string(data) != text {
+				t.Fatal("invalid request edit lost its recovery text")
+			}
+		})
+	}
+}
 
 func TestExtensionApprovalRunsOnceInBackgroundWithPrivateOutputControl(t *testing.T) {
 	for _, hidden := range []bool{false, true} {

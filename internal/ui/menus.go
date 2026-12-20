@@ -211,6 +211,9 @@ func (a *App) menuKey(k tea.KeyMsg) tea.Cmd {
 			}
 			a.showRun(record, record.Output)
 		case "approval":
+			if choice.Value == "edit" {
+				a.popup = m
+			}
 			return a.approvalAction(choice.Value)
 		case "change":
 			return a.changeAction(choice.Value)
