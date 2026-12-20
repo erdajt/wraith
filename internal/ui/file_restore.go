@@ -104,7 +104,7 @@ func planRestore(history session.FileHistory, selection restoreSelection) ([]res
 		}
 		for sequence := max(history.Low, record.RestoreFrom); sequence <= record.RestoreThrough; sequence++ {
 			original := history.Records[sequence-history.Low]
-			if original.Kind == "restore" || original.Status != "settled" || original.Path != record.Path {
+			if original.Kind != "host" && original.Kind != "command" || original.Status != "settled" || original.Path != record.Path {
 				continue
 			}
 			covered[sequence] = true
@@ -119,7 +119,7 @@ func planRestore(history session.FileHistory, selection restoreSelection) ([]res
 		if record.Status == "cancelled" {
 			continue
 		}
-		if checkpoint && record.Sequence >= selection.boundary || !checkpoint && record.Kind != "restore" && record.Writer == selection.writer && record.Generation == selection.generation && record.Sequence > cutoffs[record.Path] {
+		if checkpoint && record.Sequence >= selection.boundary || !checkpoint && (record.Kind == "host" || record.Kind == "command") && record.Writer == selection.writer && record.Generation == selection.generation && record.Sequence > cutoffs[record.Path] {
 			paths[record.Path] = true
 		}
 	}
@@ -157,7 +157,7 @@ func restoreChain(records []session.FileCapture, path string, selection restoreS
 		if record.Path != path || record.Status == "cancelled" {
 			continue
 		}
-		own := record.Kind != "restore" && record.Writer == selection.writer && record.Generation == selection.generation && record.Sequence > cutoff
+		own := (record.Kind == "host" || record.Kind == "command") && record.Writer == selection.writer && record.Generation == selection.generation && record.Sequence > cutoff
 		blocked := record.Status != "settled" || planned.through != 0 && *record.After != expected
 		if selection.boundary == 0 && record.Kind != "restore" && !own && !covered[record.Sequence] {
 			blocked = true

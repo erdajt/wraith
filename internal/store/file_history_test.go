@@ -227,6 +227,36 @@ func TestFileHistoryValidation(t *testing.T) {
 	}
 }
 
+func TestEditorFileHistoryIsAnObservedBarrier(t *testing.T) {
+	for _, status := range []string{"pending", "cancelled", "uncertain", "invalidated", "settled", "unobserved", "unintended"} {
+		t.Run(status, func(t *testing.T) {
+			storage := Store{Root: t.TempDir()}
+			history := storedFileHistory()
+			record := &history.Records[0]
+			record.Kind, record.Status = "editor", status
+			if status == "invalidated" || status == "settled" {
+				record.After = record.Intended
+			}
+			if status == "unobserved" {
+				record.Status = "invalidated"
+			}
+			if status == "unintended" {
+				record.Status, record.Intended = "pending", nil
+			}
+			invalid := status == "settled" || status == "unobserved" || status == "unintended"
+			if err := storage.SaveFileHistory(history); (err != nil) != invalid {
+				t.Fatalf("editor history save: %v", err)
+			}
+			if !invalid {
+				loaded, err := storage.FileHistory(history.Root)
+				if err != nil || !reflect.DeepEqual(loaded, history) {
+					t.Fatalf("editor history roundtrip: %v", err)
+				}
+			}
+		})
+	}
+}
+
 func restoringFileHistory() session.FileHistory {
 	before, current := capturedImage([]byte("before\n")), capturedImage([]byte("current\n"))
 	current.State.Inode++

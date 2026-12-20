@@ -99,9 +99,9 @@ func validateFileHistory(history session.FileHistory) error {
 		}
 
 		switch record.Kind {
-		case "host", "restore":
+		case "host", "editor", "restore":
 			intended := record.Intended
-			if intended == nil || record.Kind == "host" && !intended.Exists || !validFileState(*intended) || intended.Device != 0 || intended.Inode != 0 || intended.Modified != 0 || intended.Changed != 0 {
+			if intended == nil || record.Kind != "restore" && !intended.Exists || !validFileState(*intended) || intended.Device != 0 || intended.Inode != 0 || intended.Modified != 0 || intended.Changed != 0 {
 				return errors.New("invalid file history intended state")
 			}
 		case "command":
@@ -121,6 +121,9 @@ func validateFileHistory(history session.FileHistory) error {
 				return errors.New("unfinished file history has an observed state")
 			}
 		case "settled":
+			if record.Kind == "editor" {
+				return errors.New("editor file history cannot be settled assistant work")
+			}
 			if record.After == nil {
 				return errors.New("settled file history has no observed state")
 			}
@@ -128,6 +131,9 @@ func validateFileHistory(history session.FileHistory) error {
 				return errors.New("settled file history differs from its intended state")
 			}
 		case "uncertain", "invalidated":
+			if record.Kind == "editor" && record.Status == "invalidated" && record.After == nil {
+				return errors.New("editor file history has no observed state")
+			}
 		default:
 			return errors.New("invalid file history capture status")
 		}
