@@ -169,6 +169,8 @@ func (a *App) menuKey(k tea.KeyMsg) tea.Cmd {
 			a.popup = m
 		}
 		switch m.Kind {
+		case "history-recovery", "capture-adoption":
+			return a.chooseHistoryRecovery(m, choice.Value)
 		case "fork":
 			if choice.Value == "draft" {
 				return a.forkPrompt(m.Fork, false)

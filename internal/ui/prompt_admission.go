@@ -23,6 +23,7 @@ type promptAdmission struct {
 type promptHistoryMsg struct {
 	read     *historyOperation
 	boundary uint64
+	required bool
 	root     *session.Session
 	source   os.FileInfo
 	err      error

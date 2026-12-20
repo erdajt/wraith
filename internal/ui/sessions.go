@@ -87,6 +87,10 @@ func (a *App) resume(id string) tea.Cmd {
 
 // resetPrompt opens a session draft without carrying undo or input-recall state across sessions.
 func (a *App) resetPrompt(text string) {
+	a.recovery = nil
+	if operation := a.historyWork; operation != nil && operation.owner == a.conversation && operation.recovery != nil && operation.phase == nil && operation.recovery.adoption == nil {
+		a.historyWork = nil
+	}
 	if operation := a.historyWork; operation != nil && operation.owner == a.conversation && operation.undo != nil {
 		operation.undo.revoked = true
 	}

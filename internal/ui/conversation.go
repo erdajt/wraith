@@ -64,6 +64,7 @@ type conversation struct {
 	queuedDraft bool
 	queuedSaved *string
 	admission   *promptAdmission
+	recovery    *historyRecovery
 
 	notice string
 	popup  *menu

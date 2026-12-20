@@ -33,6 +33,8 @@ type menu struct {
 	Preview              *preview
 	Reader               *reader
 	Fork                 *promptFork
+	Recovery             *historyRecovery
+	Capture              captureIdentity
 	Record               runner.Record
 	Input                *vim.Buffer
 	All                  []item

@@ -161,7 +161,14 @@ func saveCaptureProgress(storage store.Store, history *session.FileHistory, prog
 
 // captureRecords refuses partial or mismatched receipts while permitting later unrelated reservations.
 func captureRecords(history session.FileHistory, identity captureIdentity) ([]session.FileCapture, error) {
-	if history.Restore != nil || history.Root != identity.root || identity.count < 1 || identity.count > session.MaxHistoryRecords || identity.first < history.Low || identity.first >= history.Next || uint64(identity.count) > history.Next-identity.first {
+	if history.Restore != nil {
+		return nil, errors.New("file restoration must be resolved before changing original captures")
+	}
+	return originalCaptureRecords(history, identity)
+}
+
+func originalCaptureRecords(history session.FileHistory, identity captureIdentity) ([]session.FileCapture, error) {
+	if history.Root != identity.root || identity.count < 1 || identity.count > session.MaxHistoryRecords || identity.first < history.Low || identity.first >= history.Next || uint64(identity.count) > history.Next-identity.first {
 		return nil, errors.New("file capture range belongs to another operation")
 	}
 	records := history.Records[identity.first-history.Low : identity.first-history.Low+uint64(identity.count)]

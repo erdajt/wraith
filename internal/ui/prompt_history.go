@@ -17,6 +17,17 @@ func readPromptRoot(ctx context.Context, request *historyOperation) promptHistor
 
 // loadHistoryRoot distinguishes fresh absence from missing referenced rollback data.
 func loadHistoryRoot(ctx context.Context, request *historyOperation) (session.FileHistory, promptHistoryMsg) {
+	history, result := readHistoryRoot(ctx, request)
+	if result.err == nil && !result.required {
+		if result.err = ctx.Err(); result.err == nil {
+			result.err = request.storage.SaveFileHistory(history)
+		}
+	}
+	return history, result
+}
+
+// readHistoryRoot inspects references without initializing history or changing saved sessions.
+func readHistoryRoot(ctx context.Context, request *historyOperation) (session.FileHistory, promptHistoryMsg) {
 	result := promptHistoryMsg{read: request}
 	storage := request.storage
 	required := request.required
@@ -49,12 +60,7 @@ func loadHistoryRoot(ctx context.Context, request *historyOperation) (session.Fi
 		history = session.FileHistory{Version: 1, Root: request.root, Low: 1, Next: 1}
 		err = nil
 	}
-	if err == nil && !required {
-		if err = ctx.Err(); err == nil {
-			err = storage.SaveFileHistory(history)
-		}
-	}
-	result.err = err
+	result.err, result.required = err, required
 	return history, result
 }
 
