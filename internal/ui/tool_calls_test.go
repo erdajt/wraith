@@ -466,7 +466,7 @@ func TestToolReplyIsRedactedBeforeItIsCut(t *testing.T) {
 // a guess at a private value, output the user withheld is refused, and so is another conversation's job.
 func TestQueriesInsideAToolCallReadWhatTheAssistantMayRead(t *testing.T) {
 	a := pluginFixture(t, inlineTools)
-	a.environmentCommand("set TARGET=first.example", false)
+	a.environmentCommand("conversation set TARGET=first.example", false)
 	a.popup = nil
 	modelCalls(a, func(string) string { return "noted" })
 	elsewhere := session.ID()
@@ -478,6 +478,12 @@ func TestQueriesInsideAToolCallReadWhatTheAssistantMayRead(t *testing.T) {
 		return record.ID
 	}
 	shared, hidden, other := start(a.Session.ID, false), start(a.Session.ID, true), start(elsewhere, false)
+	a.environmentCommand("conversation unset TARGET", false)
+	if _, err := a.Variables.Validate("wraith::TARGET", true); err == nil {
+		t.Fatal("original binding is still active during the assistant queries")
+	}
+	a.popup = nil
+
 	replies := map[string]string{}
 	runWorkspace(t, a, nil, func(ctx context.Context, loop func(func() tea.Cmd)) error {
 		for _, id := range []string{shared, hidden, other} {
@@ -488,7 +494,7 @@ func TestQueriesInsideAToolCallReadWhatTheAssistantMayRead(t *testing.T) {
 		for name, arguments := range map[string]string{
 			"guess":     `{"id":"` + shared + `","pattern":"host fir"}`,
 			"class":     `{"id":"` + shared + `","pattern":"host f[a-m]","regex":true}`,
-			"reference": `{"id":"` + shared + `","pattern":"wraith::TARGET is up"}`,
+			"reference": `{"id":"` + shared + `","pattern":"is up"}`,
 			"hidden":    `{"id":"` + hidden + `"}`,
 			"other":     `{"id":"` + other + `","session":"` + elsewhere + `"}`,
 		} {
