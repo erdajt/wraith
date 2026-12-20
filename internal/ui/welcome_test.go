@@ -97,7 +97,7 @@ func TestWorkingMarkKeepsThreeCellsWithAndWithoutPictures(t *testing.T) {
 	a := fixture(t)
 	var output bytes.Buffer
 	a.pictures = &output
-	a.busy = true
+	a.busy, a.agentStopped = true, false
 	p := a.Config.Palette()
 	for i := range workingFrames {
 		a.frame = i

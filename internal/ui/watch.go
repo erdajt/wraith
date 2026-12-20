@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/erdajt/wraith/internal/session"
@@ -317,7 +318,8 @@ func (a *App) statusSnapshot() map[string]any {
 	if a.home != nil {
 		on = a.named(a.shown)
 	}
-	running, waited, shownWaited := a.commandStatus()
+	jobs := a.commandActivity(a.shown)
+	activity := a.shown.activity(jobs)
 	p := a.Config.Palette()
 	background := "theme"
 	if p.BG == "" {
@@ -326,9 +328,10 @@ func (a *App) statusSnapshot() map[string]any {
 	return map[string]any{
 		"palette":          map[string]any{"bg": p.Ink, "fg": p.FG, "muted": p.Muted, "accent": p.Accent, "second": p.Second, "border": p.Border, "warn": p.Warn, "variable": p.Variable},
 		"background":       background,
-		"working":          a.shown.workingStatus(shownWaited),
+		"working":          activity.active,
 		"latest_user":      a.latestUserStatus(),
-		"commands_running": running, "commands_waited": waited,
+		"activity":         activity.text(a.shown),
+		"commands_running": jobs.running, "commands_waited": jobs.waited,
 		"mode": mode, "focus": a.focus, "provider": a.Config.Provider, "model": a.Session.Model,
 		"thinking": a.Config.Thinking, "execution_mode": execution, "connected": a.connected,
 		"tokens": a.chatUsed(), "context": a.contextLimit(), "busy": a.busy, "phase": a.phase, "queued": len(a.queued),
@@ -347,23 +350,39 @@ func (a *App) statusMark() string {
 	return string(encoded)
 }
 
-func (a *App) commandStatus() (running, waited int, shownWaited bool) {
-	if a.jobs != nil {
-		for _, job := range a.jobs.Snapshot() {
-			if !job.Record.Finished.IsZero() {
-				continue
-			}
-			waiting := a.waitsOn(job.Record.ID)
-			if waiting && job.Record.Session == a.shown.Session.ID && job.Record.Generation == a.shown.generation {
-				shownWaited = true
-			}
-			if toolName(job.Record) == "" {
-				running++
-				if waiting {
-					waited++
+type commandActivity struct {
+	running, waited, here int
+	id, title             string
+	started               time.Time
+}
+
+func (a *App) commandActivity(c *conversation) commandActivity {
+	var summary commandActivity
+	if a.jobs == nil {
+		return summary
+	}
+
+	for _, job := range a.jobs.Snapshot() {
+		r := job.Record
+		if !r.Finished.IsZero() {
+			continue
+		}
+		waiting := a.waitsOn(r.ID)
+		if waiting && r.Session == c.Session.ID && r.Generation == c.generation {
+			summary.here++
+			if summary.id == "" || r.Started.Before(summary.started) || r.Started.Equal(summary.started) && r.ID < summary.id {
+				summary.id, summary.started, summary.title = r.ID, r.Started, r.Title
+				if summary.title == "" {
+					summary.title = toolName(r)
 				}
 			}
 		}
+		if toolName(r) == "" {
+			summary.running++
+			if waiting {
+				summary.waited++
+			}
+		}
 	}
-	return
+	return summary
 }

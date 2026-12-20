@@ -94,6 +94,7 @@
 ---@field busy boolean
 ---@field working boolean shown assistant has active work, excluding permission waits and detached jobs alone
 ---@field latest_user? Wraith.LatestUser latest actual sent user message in shown history
+---@field activity string shown activity, at most 256 redacted UTF-8 bytes; empty is authoritative
 ---@field phase string
 ---@field queued integer
 ---@field title string

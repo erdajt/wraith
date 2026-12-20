@@ -122,6 +122,13 @@ func TestDraftStreamRefreshesBeforeNativeCompletion(t *testing.T) {
 				if i > 1 && a.inspection != inspected {
 					failure = errors.New("later bytes replaced the inspected request")
 				}
+				wantActivity := "preparing request_command"
+				if i == 3 {
+					wantActivity += " · check"
+				}
+				if a.statusSnapshot()["activity"] != wantActivity {
+					failure = errors.New("live request did not publish its actual preparation activity")
+				}
 				if !a.busy || a.drafts.status != "" || a.proposal != nil || a.pendingTool != nil || a.popup != nil || len(a.jobs.Snapshot()) != 0 || len(a.Session.Messages) != 1 {
 					failure = errors.New("draft changed execution or history before final response")
 				}
@@ -151,6 +158,10 @@ func TestDraftStreamRefreshesBeforeNativeCompletion(t *testing.T) {
 		}
 		var selectionFailure error
 		loop(func() tea.Cmd {
+			status := a.statusSnapshot()
+			if status["working"] != false || status["activity"] != "command · waiting for approval" {
+				selectionFailure = errors.New("generated request retained active preparation status at approval")
+			}
 			_, cmd := a.Update(key("y"))
 			if string(a.Prompt.Register) != "printf ready now\n" || inspectedReader.Buffer.String() != "printf ready now later" || inspected.Preview.pending {
 				selectionFailure = errors.New("completion lost the selected snapshot or failed to release the latest source")

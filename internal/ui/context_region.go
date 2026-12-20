@@ -48,6 +48,5 @@ func (a *App) shownWorking() bool {
 	if len(a.awaited) == 0 || !a.shown.workingStatus(true) {
 		return false
 	}
-	_, _, waited := a.commandStatus()
-	return waited
+	return a.commandActivity(a.shown).here > 0
 }

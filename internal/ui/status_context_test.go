@@ -8,8 +8,10 @@ import (
 	"unicode/utf8"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/x/ansi"
 	"github.com/erdajt/wraith/internal/contextual"
 	"github.com/erdajt/wraith/internal/session"
+	"github.com/erdajt/wraith/internal/variables"
 )
 
 func TestLatestUserStatusTracksExactSourceThroughLua(t *testing.T) {
@@ -70,24 +72,39 @@ end)`)
 
 func TestWorkingStatusAloneAnnouncesLuaTransitions(t *testing.T) {
 	a := pluginFixture(t, inlineTools+`wraith.events.on("status_changed", function(ctx)
-	wraith.notify(tostring(ctx.status.working))
+	assert(wraith.capabilities.activity_status)
+	wraith.notify(tostring(ctx.status.working) .. ":" .. ctx.status.activity)
 end)`)
 	a.visualMode = "visual"
 	a.generation, a.agentStopped = session.ID(), false
 	told(t, a)
-	if a.notice != "false" {
+	if a.notice != "false:" {
 		t.Fatal("idle working status missing")
 	}
 	a.pendingTool = &contextual.ToolRequest{Tool: "extension", Name: "lookup", Arguments: []byte(`{"key":"alpha"}`)}
 	first := a.runPendingTool()
 	told(t, a)
-	if a.notice != "true" {
+	if a.notice != "true:running lookup" {
 		t.Fatalf("Lua did not receive active inline working status: notice=%q call=%+v stopped=%t", a.notice, a.call, a.agentStopped)
 	}
+	for _, width := range []int{50, 100} {
+		a.width, a.height, a.Config.Tips, a.notice = width, 30, false, "4 characters copied"
+		g := a.geometry()
+		row := strings.Split(ansi.Strip(a.View()), "\n")[g.noticeRow]
+		if a.busy || !strings.Contains(row, "4 characters copied · "+workingText[0]+" running lookup") {
+			t.Fatalf("inline activity missing from native notice: %q", row)
+		}
+	}
+	before := a.statusMark()
+	a.frame++
+	if a.statusMark() != before {
+		t.Fatal("animation changed semantic status")
+	}
+
 	runWorkspace(t, a, first, func(ctx context.Context, loop func(func() tea.Cmd)) error {
-		return settled(ctx, loop, func() bool { return a.call != nil && a.call.result != nil && a.notice == "false" })
+		return settled(ctx, loop, func() bool { return a.call != nil && a.call.result != nil && a.notice == "false:" })
 	})
-	if a.notice != "false" || a.busy || a.phase != "" || len(a.Session.Messages) != 0 {
+	if a.notice != "false:" || a.busy || a.phase != "" || len(a.Session.Messages) != 0 {
 		t.Fatal("working-only completion did not reach Lua without changing the existing status")
 	}
 }
@@ -129,10 +146,18 @@ func TestWorkingStatusFollowsWaitedCommandOwnership(t *testing.T) {
 	a := fixture(t)
 	requests(a)
 	a.Session.Messages = []session.Message{{Role: "user", Content: "run command"}}
-	a.approve(proposal{Command: "sleep 30", Continue: true})
+	a.approve(proposal{Command: "sleep 30", Title: "CI completion", Continue: true})
 	a.runApproved()
-	if a.statusSnapshot()["working"] != true || a.geometry().contextRow != 1 {
+	if a.statusSnapshot()["working"] != true || a.statusSnapshot()["activity"] != "waiting for CI completion" || a.geometry().contextRow != 1 {
 		t.Fatal("running waited command was not work")
+	}
+	for _, width := range []int{50, 100} {
+		a.width, a.height, a.Config.Tips, a.notice = width, 30, false, "4 characters copied"
+		g := a.geometry()
+		row := strings.Split(ansi.Strip(a.View()), "\n")[g.noticeRow]
+		if a.busy || !strings.HasPrefix(strings.TrimSpace(row), "4 characters copied · "+workingText[0]+" waiting for") {
+			t.Fatalf("waited activity missing from native notice: %q", row)
+		}
 	}
 	a.popup = &menu{Kind: "overflow"}
 	if a.statusSnapshot()["working"] != false {
@@ -143,19 +168,26 @@ func TestWorkingStatusFollowsWaitedCommandOwnership(t *testing.T) {
 	owner := a.shown
 	other := &conversation{Session: session.New("other"), Client: a.Client}
 	a.shown = other
-	if a.statusSnapshot()["working"] != false || a.latestUserStatus() != nil {
+	if a.statusSnapshot()["working"] != false || a.statusSnapshot()["activity"] != "" || a.latestUserStatus() != nil {
 		t.Fatal("another conversation inherited a running command or prompt")
 	}
 	a.shown = owner
 	a.within(other, func() tea.Cmd {
-		if a.statusSnapshot()["working"] != true || a.latestUserStatus()["text"] != "run command" || a.geometry().contextRow != 1 {
+		if a.statusSnapshot()["working"] != true || a.statusSnapshot()["activity"] != "waiting for CI completion" || a.latestUserStatus()["text"] != "run command" || a.geometry().contextRow != 1 {
 			t.Fatal("background callback replaced shown status")
+		}
+		return nil
+	})
+	owner.Variables = variables.NewSnapshot([]variables.Entry{{Name: "SERVICE", Value: "CI"}}, nil)
+	a.within(other, func() tea.Cmd {
+		if a.statusSnapshot()["activity"] != "waiting for wraith::SERVICE completion" {
+			t.Fatal("activity used the background actor's private bindings")
 		}
 		return nil
 	})
 	a.backgroundWaited()
 	drain(t, a)
-	if status := a.statusSnapshot(); status["working"] != false || status["commands_running"].(int) != 1 || a.geometry().contextRow != -1 {
+	if status := a.statusSnapshot(); status["working"] != false || status["activity"] != "" || status["commands_running"].(int) != 1 || a.geometry().contextRow != -1 {
 		t.Fatal("detached command was still counted as active assistant work")
 	}
 }

@@ -118,6 +118,7 @@ wraith.capabilities = {
 	conversations = true,
 	conversation_stop = true,
 	status = true,
+	activity_status = true,
 	images = true,
 	luajit = false,
 	native_modules = false,

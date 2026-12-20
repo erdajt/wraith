@@ -13,6 +13,7 @@ import (
 func TestWorkspaceReservesOnlyOccupiedLowerRows(t *testing.T) {
 	a := pluginFixture(t, "")
 	a.width, a.height, a.Config.Tips, a.notice = 100, 30, false, ""
+	a.agentStopped = false
 	check := func(body, notice, command, footer int, text string) {
 		t.Helper()
 		g := a.geometry()
@@ -40,6 +41,7 @@ func TestWorkspaceReservesOnlyOccupiedLowerRows(t *testing.T) {
 	check(25, 26, -1, -1, "file read waiting · cannot read file")
 	a.loading = true
 	check(25, 26, -1, -1, "loading model · test-model")
+	a.held = nil
 	a.busy, a.phase, a.queued = true, "writing", []string{"next"}
 	check(25, 26, -1, -1, "cannot read file · 1 queued · "+workingText[0]+" writing")
 	a.busy, a.loading, a.held, a.notice = false, false, nil, ""
@@ -59,6 +61,7 @@ func TestWorkspaceReservesOnlyOccupiedLowerRows(t *testing.T) {
 func TestWorkspaceNoticeUsesShownOwnerInsideBackgroundWork(t *testing.T) {
 	a := fixture(t)
 	a.width, a.height, a.Config.Tips, a.notice = 100, 30, false, ""
+	a.agentStopped = false
 	other := &conversation{Session: session.New("background-model"), busy: true, phase: "background work", notice: "background error", label: "helper"}
 	a.background = map[string]*conversation{"helper": other}
 	check := func(body int, want string) {
@@ -112,6 +115,16 @@ func TestWorkspaceNoticeUsesShownOwnerInsideBackgroundWork(t *testing.T) {
 	check(25, strings.Repeat("x", 81)+"… · 2 queued · "+workingText[0]+" shown work")
 	a.notice = a.phase
 	check(25, workingText[0]+" shown work · 2 queued")
+	a.agentStopped, a.notice, a.width, a.loading = true, strings.Repeat("x", 100), 50, false
+	check(25, strings.Repeat("x", 31)+"… · 2 queued")
+	a.phase = a.notice
+	check(25, strings.Repeat("x", 31)+"… · 2 queued")
+	other.held = &question{label: "read approval"}
+	check(25, strings.Repeat("x", 31)+"… · 2 queued · helper · read approval waiting")
+	a.notice = ""
+	check(25, "helper · read approval waiting · 2 queued")
+	other.held = nil
+	a.agentStopped, a.notice, a.width = false, "", 100
 	a.queued = nil
 	a.busy, a.notice, other.busy, other.notice = false, "", false, ""
 	a.loading, other.held = false, &question{label: "read approval"}

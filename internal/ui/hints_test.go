@@ -45,7 +45,7 @@ func TestActionHintColorsReachRenderedViews(t *testing.T) {
 				view = a.View()
 				want["ctrl+x quit"] = p.HintQuit
 			case "busy":
-				a.busy = true
+				a.busy, a.agentStopped = true, false
 				view = a.View()
 				want["f8 cancels"] = p.HintCancel
 			case "reader":

@@ -11,7 +11,7 @@ import (
 // soon as the provider says the model reasons without sending the text, and keeps a retry's notice in view.
 func TestAWaitingReplySaysWhatItWaitsFor(t *testing.T) {
 	a := fixture(t)
-	a.streamSerial, a.busy, a.phase = 1, true, "connecting"
+	a.streamSerial, a.busy, a.phase, a.agentStopped = 1, true, "connecting", false
 	a.partial = session.Message{Role: "assistant"}
 	for _, step := range []struct {
 		chunk ollama.Response
@@ -22,13 +22,13 @@ func TestAWaitingReplySaysWhatItWaitsFor(t *testing.T) {
 		{ollama.Response{Thinks: true}, "thinking"},
 		{ollama.Response{Message: session.Message{Content: "done"}}, "responding"},
 	} {
-		if a.receive(streamMsg{Serial: 1, Chunk: step.chunk}); a.phase != step.phase {
+		if a.receive(streamMsg{Serial: 1, Chunk: step.chunk}); a.phase != step.phase || a.statusSnapshot()["activity"] != step.phase {
 			t.Fatalf("the phase is %q, not %q", a.phase, step.phase)
 		}
 	}
 	a.receive(streamMsg{Serial: 1, Retry: 1, Problem: "the request was malformed"})
 	retrying := a.phase
-	if a.receive(streamMsg{Serial: 1, Chunk: ollama.Response{Stage: "reading the prompt"}}); a.phase != retrying {
+	if a.receive(streamMsg{Serial: 1, Chunk: ollama.Response{Stage: "reading the prompt"}}); a.phase != retrying || a.statusSnapshot()["activity"] != retrying {
 		t.Fatalf("a stage replaced the notice of a retry: %q", a.phase)
 	}
 }

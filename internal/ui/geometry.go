@@ -29,7 +29,7 @@ func (a *App) geometry() workspaceGeometry {
 	}
 
 	command := a.commandMode || a.searchMode || a.Config.Tips
-	notice := a.shown.notice != "" || a.shown.busy || a.loading || a.waiting() != ""
+	notice := a.shown.notice != "" || a.shown.busy && len(a.shown.queued) > 0 || a.activity(a.shown).fallback != "" || a.loading || a.waiting() != ""
 	chrome := 0
 	for _, visible := range []bool{footer, command, notice} {
 		if visible {

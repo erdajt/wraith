@@ -107,9 +107,13 @@ func (a *App) View() string {
 
 // workspaceNotice formats the shown conversation even while a background callback owns the loop.
 func (a *App) workspaceNotice(p palette, fading bool) string {
+	activity := a.activity(a.shown)
 	status := a.noticeText(a.shown.notice, p)
-	if waiting := a.waiting(); waiting != "" {
-		status = waiting + " waiting" + tip(" · ", "/pending opens it now", p)
+	waiting := a.waiting()
+	waitingText := ""
+	if waiting != "" {
+		waitingText = waiting + " waiting" + tip(" · ", "/pending opens it now", p)
+		status = waitingText
 		if a.shown.notice != "" {
 			status += " · " + a.noticeText(a.shown.notice, p)
 		}
@@ -121,25 +125,35 @@ func (a *App) workspaceNotice(p palette, fading bool) string {
 	}
 
 	queued := ""
-	if a.shown.busy {
-		mark := a.workingMark(a.workingFrame(a.shown.busy), p)
+	if a.shown.busy && len(a.shown.queued) > 0 {
+		queued = fmt.Sprintf(" · %d queued", len(a.shown.queued))
+	}
+	visible := activity.active || activity.fallback != "" && waiting == "" && !a.loading
+	if visible {
+		mark := a.workingMark(a.workingFrame(activity.active), p)
 		if fading {
 			mark = "   "
 		}
-		status = mark + " " + a.shown.phase + tip(" · ", a.Config.Keys["cancel"]+" cancels", p)
-		if len(a.shown.queued) > 0 {
-			queued = fmt.Sprintf(" · %d queued", len(a.shown.queued))
+		status = mark + " " + activity.text(a.shown)
+		if activity.active {
+			status += tip(" · ", a.Config.Keys["cancel"]+" cancels", p)
 		}
 	}
 
-	if (a.loading || a.shown.busy) && a.shown.notice != "" && !(a.shown.busy && a.shown.notice == a.shown.phase) {
+	if (a.loading || visible || queued != "") && a.shown.notice != "" && !(activity.active && a.shown.notice == a.shown.phase) {
 		notice := a.noticeText(a.shown.notice, p)
 		if queued != "" {
 			notice = ansi.Truncate(notice, max(1, a.width-7-ansi.StringWidth(queued)), "…")
 		}
-		status = notice + queued + " · " + status
-	} else {
-		status += queued
+		if !a.loading && !visible {
+			status = waitingText
+		}
+		if status != "" {
+			status = " · " + status
+		}
+		status = notice + queued + status
+	} else if queued != "" {
+		status = ansi.Truncate(status, max(1, a.width-4-ansi.StringWidth(queued)), "…") + queued
 	}
 	return status
 }
