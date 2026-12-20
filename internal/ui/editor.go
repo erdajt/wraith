@@ -33,9 +33,23 @@ type editedMsg struct {
 	Err            error
 }
 
+type editorCompletion struct {
+	message    editedMsg
+	origin     *editorOrigin
+	generation string
+	pending    []tea.Msg
+	text       string
+	saved      bool
+	err        error
+}
+
 // edit prepares an editing file and hands terminal control to the configured editor.
 // the editor takes the terminal, so it waits for a reply being written, which could not be read behind it.
 func (a *App) edit(kind, language, text string, index int) tea.Cmd {
+	if a.pendingFileEdit != nil && (kind == "file" || kind == "change") {
+		a.notice = "a saved file edit is waiting for file history"
+		return nil
+	}
 	if a.shown.inspection != nil {
 		a.notice = "close the preview before opening the editor"
 		return nil
@@ -206,6 +220,9 @@ func (a *App) edit(kind, language, text string, index int) tea.Cmd {
 	if kind == "change" || kind == "run" || kind == "extension-tool" {
 		a.popup = nil
 	}
+	if a.editorOrigin != nil {
+		a.editorOrigin.invalid = true
+	}
 	a.editorOrigin = &editorOrigin{owner: owner, permission: parent, proposal: a.proposal}
 	a.editorOrigin.capture(a)
 	return tea.ExecProcess(cmd, func(err error) tea.Msg {
@@ -244,8 +261,17 @@ func (a *App) editResponse() tea.Cmd {
 
 // receiveEdit accepts only the active editor and its still-current callers.
 func (a *App) receiveEdit(m editedMsg) tea.Cmd {
+	completion, cmd := a.takeEdit(m)
+	if completion == nil {
+		return cmd
+	}
+	return a.finishEditorCompletion(completion)
+}
+
+// takeEdit transfers only the active editor's saved result and continuation ownership.
+func (a *App) takeEdit(m editedMsg) (*editorCompletion, tea.Cmd) {
 	if !a.editing || a.editorFile != m.File {
-		return nil
+		return nil, nil
 	}
 
 	a.reconcileEditor()
@@ -283,17 +309,22 @@ func (a *App) receiveEdit(m editedMsg) tea.Cmd {
 			return nil
 		})
 		a.unlend()
-		return a.resumeEdit(m, pending, nil, false, origin)
+		return nil, a.resumeEdit(m, pending, nil, false, origin)
 	}
 
+	text, saved, err := m.File.Result(m.Err)
+	return &editorCompletion{message: m, origin: origin, generation: origin.owner.generation, pending: pending, text: text, saved: saved, err: err}, nil
+}
+
+func (a *App) finishEditorCompletion(completion *editorCompletion) tea.Cmd {
 	var applied bool
-	cmd := a.within(origin.owner, func() tea.Cmd {
+	cmd := a.within(completion.origin.owner, func() tea.Cmd {
 		var next tea.Cmd
-		next, applied = a.finishEdit(m)
+		next, applied = a.finishEditedText(completion.message, completion.text, completion.saved, completion.err)
 		return next
 	})
 	a.unlend()
-	return a.resumeEdit(m, pending, cmd, applied, origin)
+	return a.resumeEdit(completion.message, completion.pending, cmd, applied, completion.origin)
 }
 
 // resumeEdit keeps delayed caller input attached to the editor's accepted result.
@@ -325,10 +356,15 @@ func (a *App) resumeEdit(m editedMsg, pending []tea.Msg, cmd tea.Cmd, applied bo
 // finishEdit validates and applies saved edits, retaining the temporary file when application fails.
 // a request whose edit came to nothing gets its dialog back.
 func (a *App) finishEdit(m editedMsg) (tea.Cmd, bool) {
+	text, saved, err := m.File.Result(m.Err)
+	return a.finishEditedText(m, text, saved, err)
+}
+
+func (a *App) finishEditedText(m editedMsg, text string, saved bool, err error) (tea.Cmd, bool) {
 	if m.Kind == "change" {
 		a.reconcileCall()
 	}
-	cmd, applied := a.applyEdit(m)
+	cmd, applied := a.applyEditedText(m, text, saved, err)
 	a.restoreChangeMenu(m)
 	if m.Kind == "run" || m.Kind == "extension-tool" {
 		if again := a.reoffer(); again != nil {
@@ -345,11 +381,10 @@ func (a *App) restoreChangeMenu(m editedMsg) {
 	}
 }
 
-// applyEdit applies one finished edit to what it was opened for.
+// applyEditedText applies one finished edit to what it was opened for.
 // output is opened only to be read: nothing of it is taken back, saved or not.
-func (a *App) applyEdit(m editedMsg) (cmd tea.Cmd, applied bool) {
+func (a *App) applyEditedText(m editedMsg, text string, saved bool, err error) (cmd tea.Cmd, applied bool) {
 	a.editing = false
-	text, saved, err := m.File.Result(m.Err)
 	defer func() {
 		if applied || (!saved && err == nil) {
 			m.File.Remove()

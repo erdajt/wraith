@@ -11,6 +11,7 @@ import (
 )
 
 type fileCaptureWork struct {
+	editor               *editorCompletion
 	reply                toolReplyMsg
 	source               *toolReplyMsg
 	change               fileChange
@@ -34,20 +35,26 @@ func (a *App) startCapturedChange(reply toolReplyMsg, maxBytes, maxRecords int) 
 	default:
 	}
 
+	a.call.result = &reply
+	work := &fileCaptureWork{reply: reply, source: a.call.result, change: *reply.change, request: captureRequest{writer: a.Session.ID, generation: a.generation, action: session.ID(), kind: "host"}, maxBytes: maxBytes, maxRecords: maxRecords}
+	operation := a.fileCaptureOperation(work)
+	reply.change.committing = true
+	a.historyWork, a.popup = operation, nil
+	return a.dispatchCapturedChange(operation, "prepare", nil)
+}
+
+// fileCaptureOperation freezes storage and root reference requirements for one writer.
+func (a *App) fileCaptureOperation(work *fileCaptureWork) *historyOperation {
 	root := a.Session.Parent
 	if root == "" {
 		root = a.Session.ID
 	}
-	a.call.result = &reply
-	work := &fileCaptureWork{reply: reply, source: a.call.result, change: *reply.change, request: captureRequest{writer: a.Session.ID, generation: a.generation, action: session.ID(), kind: "host"}, maxBytes: maxBytes, maxRecords: maxRecords}
 	operation := &historyOperation{owner: a.conversation, root: root, storage: a.Store, file: work, required: a.Session.FileHistory != ""}
 	if owner := a.conversationOf(root); owner != nil {
 		operation.live = true
 		operation.required = operation.required || owner.Session.FileHistory != ""
 	}
-	reply.change.committing = true
-	a.historyWork, a.popup = operation, nil
-	return a.dispatchCapturedChange(operation, "prepare", nil)
+	return operation
 }
 
 // dispatchCapturedChange transfers the sole decoded history to an eager, non-waiting worker.
@@ -125,11 +132,21 @@ func (a *App) capturedChangeCurrent(operation *historyOperation) bool {
 	if work.revoked || a.Store != operation.storage || !slices.Contains(a.conversations(), operation.owner) {
 		return false
 	}
+	if work.editor != nil {
+		a.reconcileEditor()
+		if !work.authorized && (a.editorOrigin != work.editor.origin || work.editor.origin.invalid) {
+			return false
+		}
+	}
 	current := false
 	a.within(operation.owner, func() tea.Cmd {
 		root := a.Session.Parent
 		if root == "" {
 			root = a.Session.ID
+		}
+		if work.editor != nil && work.editor.message.Kind == "file" {
+			current = root == operation.root && a.Session.ID == work.editor.message.SessionID && a.generation == work.editor.generation
+			return nil
 		}
 		if root != operation.root || a.Session.ID != call.session || a.generation != call.generation || a.call != call || call.runtime != a.plugins || a.agentStopped {
 			return nil
@@ -165,25 +182,20 @@ func (a *App) finishCapturedChange(operation *historyOperation, kind string, res
 	}
 	if result.err != nil {
 		if work.identity.count == 0 {
-			var cmd tea.Cmd
-			if a.capturedChangeCurrent(operation) {
-				cmd = a.within(operation.owner, func() tea.Cmd {
-					work.reply.change.committing = false
-					return a.refuseChange(work.reply, result.err.Error())
-				})
-			} else {
-				a.cancelCapturedCaller(operation)
-			}
-			return a.releaseHistory(cmd)
+			work.mutation.err = result.err
+			return a.releaseHistory(a.publishCapturedChange(operation))
 		}
 		operation.owner.notice = "file history save failed: " + result.err.Error() + " · retry file history before continuing"
+		if work.editor != nil {
+			operation.owner.notice += " · edit retained at " + work.editor.message.File.Path
+		}
 		return nil
 	}
 
 	if kind == "prepare" {
 		if result.identity.count == 0 {
-			a.cancelCapturedCaller(operation)
-			return a.releaseHistory(nil)
+			work.mutation.err = context.Canceled
+			return a.releaseHistory(a.publishCapturedChange(operation))
 		}
 		if !a.capturedChangeCurrent(operation) {
 			work.revoked = true
@@ -208,27 +220,44 @@ func (a *App) finishCapturedChange(operation *historyOperation, kind string, res
 		})
 		if err != nil {
 			operation.owner.notice = "file history reference failed: " + err.Error() + " · retry file history before continuing"
+			if work.editor != nil {
+				operation.owner.notice += " · edit retained at " + work.editor.message.File.Path
+			}
 			return nil
 		}
 		work.authorized = true
 		return a.dispatchCapturedChange(operation, "apply", result.history)
 	}
 
+	return a.releaseHistory(a.publishCapturedChange(operation))
+}
+
+// publishCapturedChange keeps the saved outcome separate from an editor's deferred input.
+func (a *App) publishCapturedChange(operation *historyOperation) tea.Cmd {
+	work := operation.file
+	current := a.capturedChangeCurrent(operation)
+	continueEditor := work.editor != nil && a.editorOrigin == work.editor.origin && !work.editor.origin.invalid
 	var cmd tea.Cmd
-	if a.capturedChangeCurrent(operation) {
+	if current {
 		cmd = a.within(operation.owner, func() tea.Cmd {
+			if work.reply.call == nil {
+				return a.publishCapturedEditor(operation)
+			}
 			work.reply.change.committing = false
 			return a.finishChange(work.reply, work.mutation)
 		})
 	} else {
 		a.cancelCapturedCaller(operation)
 	}
-	return a.releaseHistory(cmd)
+	if work.editor != nil {
+		return a.settleCapturedEditor(operation, cmd, current && continueEditor)
+	}
+	return cmd
 }
 
 // cancelCapturedCaller retires only the original request, preserving a newer turn.
 func (a *App) cancelCapturedCaller(operation *historyOperation) {
-	if !slices.Contains(a.conversations(), operation.owner) {
+	if operation.file.reply.call == nil || !slices.Contains(a.conversations(), operation.owner) {
 		return
 	}
 	a.within(operation.owner, func() tea.Cmd {
@@ -265,5 +294,5 @@ func (a *App) revokeCapturedChange(call *toolCall) {
 
 func (a *App) changeAuthorized() bool {
 	operation := a.historyWork
-	return operation != nil && operation.file != nil && operation.file.reply.call == a.call && operation.file.authorized
+	return a.call != nil && operation != nil && operation.file != nil && operation.file.reply.call == a.call && operation.file.authorized
 }

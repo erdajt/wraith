@@ -134,6 +134,7 @@ type App struct {
 
 	editorFile        *editor.File
 	editorOrigin      *editorOrigin
+	pendingFileEdit   *historyOperation
 	editorDeferred    []tea.Msg
 	keyPending        []tea.KeyMsg
 	keyPendingDefault bool
