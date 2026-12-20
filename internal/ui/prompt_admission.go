@@ -2,6 +2,7 @@ package ui
 
 import (
 	"context"
+	"errors"
 	"os"
 	"slices"
 	"strings"
@@ -19,16 +20,8 @@ type promptAdmission struct {
 	failed   bool
 }
 
-type promptHistoryRead struct {
-	owner          *conversation
-	intent         *promptAdmission
-	root           string
-	live, required bool
-	cancel         context.CancelFunc
-}
-
 type promptHistoryMsg struct {
-	read     *promptHistoryRead
+	read     *historyOperation
 	boundary uint64
 	root     *session.Session
 	source   os.FileInfo
@@ -49,7 +42,7 @@ func (a *App) promptReady() bool {
 
 // readPromptHistory keeps at most one private history allocated while input remains usable.
 func (a *App) readPromptHistory() tea.Cmd {
-	if a.historyRead != nil || !a.promptReady() {
+	if a.historyWork != nil || !a.promptReady() {
 		return nil
 	}
 	select {
@@ -62,26 +55,27 @@ func (a *App) readPromptHistory() tea.Cmd {
 		root = a.Session.ID
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	request := &promptHistoryRead{owner: a.conversation, intent: a.admission, root: root, cancel: cancel}
+	phase := &historyPhase{cancel: cancel, result: make(chan promptHistoryMsg, 1)}
+	request := &historyOperation{owner: a.conversation, intent: a.admission, root: root, storage: a.Store, phase: phase}
 	request.required = a.Session.FileHistory != ""
 	if owner := a.conversationOf(root); owner != nil {
 		request.live = true
 		request.required = request.required || owner.Session.FileHistory != ""
 	}
-	a.historyRead = request
-	storage := a.Store
+	a.historyWork = request
 	a.workers.Add(1)
 	go func() {
 		defer a.workers.Done()
-		a.post(readPromptRoot(ctx, storage, request))
+		phase.result <- readPromptRoot(ctx, request)
+		a.post(historyReadyMsg{operation: request, phase: phase})
 	}()
 	return a.next()
 }
 
 // cancelAdmission revokes publication without releasing a reader that still owns its allocation.
 func (a *App) cancelAdmission() {
-	if read := a.historyRead; read != nil && read.owner == a.conversation && read.intent == a.admission {
-		read.cancel()
+	if read := a.historyWork; read != nil && read.owner == a.conversation && read.intent == a.admission && read.phase != nil {
+		read.phase.cancel()
 	}
 	if intent := a.admission; intent != nil && intent.directAt >= 0 && intent.directAt < len(a.queued) {
 		a.queued[intent.directAt] = intent.rawDraft
@@ -91,13 +85,12 @@ func (a *App) cancelAdmission() {
 
 // finishPromptHistory rechecks the live owner before rebuilding and saving its current prompt batch.
 func (a *App) finishPromptHistory(m promptHistoryMsg) tea.Cmd {
-	if a.historyRead != m.read {
+	if a.historyWork != m.read {
 		return nil
 	}
-	m.read.cancel()
 	select {
 	case <-a.done:
-		a.historyRead = nil
+		a.historyWork = nil
 		return nil
 	default:
 	}
@@ -109,6 +102,9 @@ func (a *App) finishPromptHistory(m promptHistoryMsg) tea.Cmd {
 	var cmd tea.Cmd
 	if slices.Contains(a.conversations(), owner) && owner.admission == m.read.intent && owner.Session.ID == m.read.intent.session && root == m.read.root {
 		cmd = a.within(owner, func() tea.Cmd {
+			if a.Store != m.read.storage {
+				m.err = errors.New("conversation storage changed during prompt preparation")
+			}
 			if m.err != nil {
 				a.admission.failed = true
 				a.notice = "prompt preparation failed: " + m.err.Error() + " · /retry or cancel to edit"
@@ -120,10 +116,10 @@ func (a *App) finishPromptHistory(m promptHistoryMsg) tea.Cmd {
 			return a.admitPrompt(m)
 		})
 	}
-	a.historyRead = nil
+	a.historyWork = nil
 	for _, c := range a.conversations() {
 		next := a.within(c, a.readPromptHistory)
-		if a.historyRead != nil {
+		if a.historyWork != nil {
 			return tea.Batch(cmd, next)
 		}
 	}

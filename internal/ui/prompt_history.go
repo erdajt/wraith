@@ -6,29 +6,36 @@ import (
 	"os"
 
 	"github.com/erdajt/wraith/internal/session"
-	"github.com/erdajt/wraith/internal/store"
 )
 
-// readPromptRoot distinguishes fresh absence from missing referenced rollback data.
-func readPromptRoot(ctx context.Context, storage store.Store, request *promptHistoryRead) promptHistoryMsg {
+// readPromptRoot releases the decoded history before returning a prompt's fixed boundary.
+func readPromptRoot(ctx context.Context, request *historyOperation) promptHistoryMsg {
+	history, result := loadHistoryRoot(ctx, request)
+	result.boundary = history.Next
+	return result
+}
+
+// loadHistoryRoot distinguishes fresh absence from missing referenced rollback data.
+func loadHistoryRoot(ctx context.Context, request *historyOperation) (session.FileHistory, promptHistoryMsg) {
 	result := promptHistoryMsg{read: request}
+	storage := request.storage
 	required := request.required
 	if !required || !request.live {
 		info, err := storage.SessionInfo(request.root)
 		if err != nil && !(errors.Is(err, os.ErrNotExist) && request.live && !required) {
 			result.err = err
-			return result
+			return session.FileHistory{}, result
 		}
 		if err == nil {
 			root, err := storage.LoadContext(ctx, request.root)
 			if err != nil {
 				result.err = err
-				return result
+				return session.FileHistory{}, result
 			}
 			current, err := storage.SessionInfo(request.root)
 			if err != nil || !sameSessionFile(info, current) || root.Parent != "" {
 				result.err = errors.New("saved file history root changed during preparation")
-				return result
+				return session.FileHistory{}, result
 			}
 			required = required || root.FileHistory != ""
 			if !request.live {
@@ -47,8 +54,8 @@ func readPromptRoot(ctx context.Context, storage store.Store, request *promptHis
 			err = storage.SaveFileHistory(history)
 		}
 	}
-	result.boundary, result.err = history.Next, err
-	return result
+	result.err = err
+	return history, result
 }
 
 // referencePromptRoot saves a child's root before publishing the child's accepted words.

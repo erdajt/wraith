@@ -23,7 +23,7 @@ func TestPromptAdmissionSavesCurrentInputAndOrderedCheckpoints(t *testing.T) {
 	}
 	a.Prompt.Set("first accepted")
 	result := a.submit()()
-	if a.busy || len(a.Session.Messages) != 0 || a.historyRead == nil {
+	if a.busy || len(a.Session.Messages) != 0 || a.historyWork == nil {
 		t.Fatal("preparation admitted words or occupied the model")
 	}
 	a.Update(tea.WindowSizeMsg{Width: 90, Height: 28})
@@ -111,7 +111,7 @@ func TestPromptPreparationKeepsRealPermissionMenus(t *testing.T) {
 						failure = errors.New("held permission produced an effect")
 					}
 					a.Update(tick(time.Now()))
-					if a.historyRead != nil || !a.admission.failed {
+					if a.historyWork != nil || !a.admission.failed {
 						failure = errors.New("failure retried without a user action")
 					}
 					restore()
@@ -163,19 +163,19 @@ func TestPromptReadFailureRetriesOnlyExplicitlyAndCancelIgnoresLateResult(t *tes
 		t.Fatal(err)
 	}
 	a.Update(tick(time.Now()))
-	if a.historyRead != nil || len(seen) != 0 {
+	if a.historyWork != nil || len(seen) != 0 {
 		t.Fatal("failure retried on tick")
 	}
 	a.runCommand("retry")
 	result := a.listen()()
-	read := a.historyRead
+	read := a.historyWork
 	a.runCommand("cancel")
-	if a.admission != nil || a.historyRead != read || a.Prompt.String() != "  accepted once\n" {
+	if a.admission != nil || a.historyWork != read || a.Prompt.String() != "  accepted once\n" {
 		t.Fatal("cancel lost input or released the active reader early")
 	}
 	a.Update(result)
 	a.Update(result)
-	if a.historyRead != nil || len(a.Session.Messages) != 0 || len(seen) != 0 {
+	if a.historyWork != nil || len(a.Session.Messages) != 0 || len(seen) != 0 {
 		t.Fatal("cancelled result published or restarted work")
 	}
 }

@@ -15,8 +15,8 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch m := msg.(type) {
 	case emblemTick:
 		return a, a.advanceEmblem(m)
-	case promptHistoryMsg:
-		return a, a.finishPromptHistory(m)
+	case historyReadyMsg:
+		return a, a.finishHistory(m)
 	case draftRefresh:
 		return a, a.within(m.stream.owner, func() tea.Cmd { return a.refreshDrafts(m.stream) })
 	case toolReplyMsg:

@@ -227,7 +227,7 @@ func TestQueuedPromptSurvivesAFailedSave(t *testing.T) {
 
 	a.notice = ""
 	a.syncJobs()
-	if a.notice != "" || a.historyRead != nil {
+	if a.notice != "" || a.historyWork != nil {
 		t.Fatal("the failed save was retried at once")
 	}
 

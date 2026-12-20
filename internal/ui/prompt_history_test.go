@@ -53,7 +53,7 @@ func TestChildAdmissionSavesRootReferenceBeforeItsOwnWords(t *testing.T) {
 			}
 			a.Update(result)
 			a.Update(tick(time.Now()))
-			if a.historyRead != nil || len(seen) != 0 {
+			if a.historyWork != nil || len(seen) != 0 {
 				t.Fatal("failed child admission retried automatically")
 			}
 			if !test.rootFailure {
@@ -99,7 +99,7 @@ func TestMissingReferencedHistoryCannotBecomeFresh(t *testing.T) {
 			}
 			a.Update(a.listen()())
 			a.Update(tick(time.Now()))
-			if owner.admission == nil || !owner.admission.failed || len(owner.queued) != 1 || len(seen) != 0 || a.historyRead != nil {
+			if owner.admission == nil || !owner.admission.failed || len(owner.queued) != 1 || len(seen) != 0 || a.historyWork != nil {
 				t.Fatal("missing authority admitted or lost accepted words")
 			}
 			if _, err := a.Store.FileHistory(root); !os.IsNotExist(err) {

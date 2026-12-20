@@ -47,7 +47,8 @@ func resolveRestore(ctx context.Context, storage store.Store, history *session.F
 	}
 	progress := restoreProgress{root: history.Root, action: intent.Action, sequence: record.Sequence, prior: record.Status, status: "pending"}
 	if decision.adopt {
-		progress.status, progress.after = "invalidated", &current.State
+		state := current.State
+		progress.status, progress.after = "invalidated", &state
 	} else if current.State != record.Before.State {
 		return nil, errors.New("file restoration outcome is ambiguous; inspect it before adoption")
 	}
