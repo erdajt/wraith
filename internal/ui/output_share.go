@@ -77,22 +77,23 @@ func (a *App) shareRun(r runner.Record) tea.Cmd {
 // every pending notice and a receipt for every command still waited on are stored first, so the model sees the whole state.
 // a call that cannot start stays owed, and nothing on screen is closed for it.
 func (a *App) continueEvidence() tea.Cmd {
-	if a.queuedDraft || a.unsavedDecision() {
+	if a.admission != nil || a.queuedDraft || a.unsavedDecision() {
 		return nil
 	}
 	a.owe()
 	if a.held != nil {
 		return nil
 	}
+	if len(a.queued) > 0 {
+		a.admission = &promptAdmission{session: a.Session.ID, directAt: -1}
+		return a.readPromptHistory()
+	}
 	if !a.storeRuns() {
 		return nil
 	}
 	candidate := a.Session.Clone()
 	released := a.releaseAwaited(&candidate)
-	if prompts := a.takeQueued(&candidate); prompts || len(released) > 0 {
-		if prompts && a.queuedSaved != nil && candidate.Draft == *a.queuedSaved {
-			candidate.Draft = ""
-		}
+	if len(released) > 0 {
 		if err := a.Store.Save(candidate); err != nil {
 			a.notice = "conversation save failed: " + err.Error()
 			a.owedAfter, a.owedConfig = time.Now().Add(10*time.Second), configDigest(a.Config)
@@ -101,11 +102,6 @@ func (a *App) continueEvidence() tea.Cmd {
 		a.Session = candidate
 		for _, id := range released {
 			delete(a.awaited, id)
-		}
-		if prompts {
-			a.queuedSaved = nil
-			a.queued, a.agentSteps, a.agentReads = nil, 0, 0
-			a.dropFurther("the user sent a new prompt first")
 		}
 	}
 	if cmd, taken := a.takeFurther(); taken {

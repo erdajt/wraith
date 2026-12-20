@@ -248,6 +248,8 @@ func TestWriteFailureRetainsExactSavedAndLiveDraft(t *testing.T) {
 	}
 	a.Store.Root = blocked
 	a.runCommand("w!")
+	pump(t, a, "failed preparation", func() bool { return a.admission != nil && a.admission.failed })
+	a.runCommand("cancel")
 	if a.Session.Draft != "saved draft" || a.Prompt.String() != "  edited draft\n" || len(a.Session.Messages) != 0 || a.busy {
 		t.Fatal("failed send altered saved draft or current input")
 	}

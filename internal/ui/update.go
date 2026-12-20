@@ -13,6 +13,8 @@ import (
 // on a tick results are routed once, then every conversation takes its own next step.
 func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch m := msg.(type) {
+	case promptHistoryMsg:
+		return a, a.finishPromptHistory(m)
 	case draftRefresh:
 		return a, a.within(m.stream.owner, func() tea.Cmd { return a.refreshDrafts(m.stream) })
 	case toolReplyMsg:

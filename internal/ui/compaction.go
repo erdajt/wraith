@@ -22,6 +22,10 @@ func (a *App) startCompact() tea.Cmd { return a.compactWith("") }
 // compactWith caches and archives the session before starting asynchronous compaction. notes are the user's
 // words on what the memory must keep.
 func (a *App) compactWith(notes string) tea.Cmd {
+	if a.admission != nil {
+		a.notice = "a prompt is being prepared · retry or cancel it before compacting"
+		return nil
+	}
 	if a.unsavedDecision() {
 		return nil
 	}

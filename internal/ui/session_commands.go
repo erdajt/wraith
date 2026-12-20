@@ -42,6 +42,7 @@ func (a *App) sessionCommand(name, arg string) tea.Cmd {
 		}
 		a.discardEditor()
 		a.drafts, a.inspection = nil, nil
+		a.cancelAdmission()
 		a.Session = s
 		a.proposal = nil
 		a.agentSteps, a.agentReads, a.pendingTool, a.further = 0, 0, nil, nil
@@ -119,6 +120,10 @@ func (a *App) sessionCommand(name, arg string) tea.Cmd {
 			a.notice = "exported " + arg
 		}
 	case "retry":
+		if a.admission != nil {
+			a.admission.failed = false
+			return a.readPromptHistory()
+		}
 		if !a.saveDecision() {
 			return nil
 		}

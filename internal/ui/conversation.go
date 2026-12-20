@@ -62,6 +62,7 @@ type conversation struct {
 	queued      []string
 	queuedDraft bool
 	queuedSaved *string
+	admission   *promptAdmission
 
 	notice string
 	popup  *menu
@@ -110,7 +111,7 @@ func (a *App) conversationOf(session string) *conversation {
 // working reports whether any conversation has a request, a compaction or a direct run in flight.
 func (a *App) working() bool {
 	for _, c := range a.conversations() {
-		if c.busy {
+		if c.busy || c.admission != nil && !c.admission.failed {
 			return true
 		}
 	}

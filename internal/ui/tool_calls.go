@@ -64,6 +64,9 @@ func (a *App) inline(name string) (plugin.ToolDefinition, bool) {
 // its approval, and a tool answered in place is called once the turn has a call left and the context has room.
 // the call never waits for a selection or a menu; the room shrinks when the provider counts more than the estimate.
 func (a *App) runPendingTool() tea.Cmd {
+	if a.admission != nil {
+		return nil
+	}
 	if a.agentStopped {
 		a.pendingTool = nil
 		a.cancelCall()

@@ -125,6 +125,7 @@ func (a *App) forkPrompt(request *promptFork, replace bool) tea.Cmd {
 	a.remapConversation(a.Session.Messages, branch.Messages)
 	a.discardEditor()
 	a.drafts, a.inspection = nil, nil
+	a.cancelAdmission()
 	a.Session = branch
 	a.resetPrompt(branch.Draft)
 	a.Prompt.Mode = "normal"

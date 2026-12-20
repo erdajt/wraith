@@ -63,6 +63,7 @@ func TestAutomaticTerminalEvidenceOffersCompactionBeforeRequest(t *testing.T) {
 	shellFixture(a, "scratch", s)
 	a.focus = "prompt"
 	a.submit()
+	admitted(t, a, a.conversation)
 
 	if a.busy || a.popup == nil || a.popup.Kind != "overflow" || !a.pendingAgent {
 		t.Fatal("shared terminal evidence bypassed overflow handling")

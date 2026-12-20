@@ -122,6 +122,7 @@ func TestPromptSentToABusyConversationJoinsItsNextCall(t *testing.T) {
 		return "first reply"
 	})
 	c := begin(t, a, conversationSpec{Prompt: "first"})
+	admitted(t, a, c)
 	if !c.busy {
 		t.Fatal("the first prompt did not start a request")
 	}
@@ -153,6 +154,7 @@ func TestStoppedConversationReportsAfterItsWorkHasEnded(t *testing.T) {
 	})
 	defer close(release)
 	c := begin(t, a, conversationSpec{Prompt: "work for a long time"})
+	admitted(t, a, c)
 	c.partial = session.Message{Role: "assistant", Content: "so far"}
 
 	a.stopConversation(c, "no longer needed")
@@ -251,6 +253,7 @@ func TestQuittingKeepsWhatBackgroundConversationsWereWriting(t *testing.T) {
 		return nil, r.Context().Err()
 	})
 	c := begin(t, a, conversationSpec{Prompt: "work for a long time"})
+	admitted(t, a, c)
 	c.partial = session.Message{Role: "assistant", Content: "so far"}
 
 	if a.quit() == nil {

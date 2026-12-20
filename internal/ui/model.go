@@ -192,6 +192,7 @@ type App struct {
 	Instructions                   string
 	Prompt                         *vim.Buffer
 	promptClaim                    *promptClaim
+	historyRead                    *promptHistoryRead
 	promptCache                    promptCache
 	promptScroll                   promptScroll
 	promptFrame                    promptFrame
@@ -345,6 +346,9 @@ func (a *App) ticker() tea.Cmd {
 // jobs stop before plugins close, so an extension task records that quitting ended it.
 func (a *App) Close() {
 	a.once.Do(func() {
+		if a.historyRead != nil {
+			a.historyRead.cancel()
+		}
 		if request := a.clipboard.active; request != nil {
 			request.cancel()
 		}

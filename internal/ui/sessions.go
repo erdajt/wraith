@@ -61,6 +61,7 @@ func (a *App) resume(id string) tea.Cmd {
 	a.Client = a.providerClient(a.Config)
 	a.discardEditor()
 	a.drafts, a.inspection = nil, nil
+	a.cancelAdmission()
 	a.Session = s
 	draft := s.Draft
 	if override != nil {

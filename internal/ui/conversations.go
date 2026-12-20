@@ -115,7 +115,7 @@ func (a *App) startConversation(spec conversationSpec, report func(conversationR
 		Session: s, Client: parent.Client, Info: parent.Info,
 		Variables: parent.Variables, variableInventory: parent.variableInventory,
 		label: spec.Label, report: report, job: spec.Job, began: len(s.Messages), agentStopped: true, queued: []string{prompt},
-		queuedSaved: spec.savedDraft,
+		queuedSaved: spec.savedDraft, told: -1,
 	}
 	if a.background == nil {
 		a.background = map[string]*conversation{}
@@ -169,8 +169,13 @@ func (a *App) sendConversation(c *conversation, text string, interrupt bool) (te
 	}
 	if !interrupt {
 		c.queued = append(c.queued, text)
+		if c.admission != nil {
+			c.admission.failed = false
+			return a.within(c, a.readPromptHistory), nil
+		}
 		return a.within(c, a.sendQueued), nil
 	}
+	a.within(c, func() tea.Cmd { a.cancelAdmission(); return nil })
 	c.queued = append([]string{text}, c.queued...)
 	if c.popup != nil {
 		return nil, nil
@@ -239,7 +244,7 @@ func (a *App) settle() tea.Cmd {
 	if c.job != "" && c.ending == "" && a.jobEnded(c.job) {
 		a.stopConversation(c, "its task ended")
 	}
-	if a.busy || a.queuedDraft && len(a.queued) > 0 {
+	if a.busy || a.admission != nil || a.queuedDraft && len(a.queued) > 0 {
 		return nil
 	}
 	running, rests := a.resting()
@@ -277,7 +282,7 @@ func (a *App) finish(reason, notice string) {
 
 // resting reports whether the current conversation would make no further model call by itself, and how many of its jobs run.
 func (a *App) resting() (int, bool) {
-	rests := !a.busy && a.pendingTool == nil && a.proposal == nil && a.held == nil && a.call == nil &&
+	rests := !a.busy && a.admission == nil && a.pendingTool == nil && a.proposal == nil && a.held == nil && a.call == nil &&
 		len(a.queued) == 0 && !a.pendingAgent && a.pendingPrompt == ""
 	if a.receiptSession == a.Session.ID && a.receiptGeneration == a.generation && !a.agentStopped {
 		rests = false
@@ -331,7 +336,7 @@ const progressMark = "┆ "
 // where tools and the jobs list read how far it is. its final reply is left to the report.
 func (a *App) narrate() {
 	c := a.conversation
-	if c.progress == nil || c.told >= len(a.Session.Messages) {
+	if c.progress == nil || c.told < 0 || c.told >= len(a.Session.Messages) {
 		return
 	}
 	var lines []string

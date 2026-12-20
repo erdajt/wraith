@@ -2,8 +2,6 @@ package ui
 
 import (
 	"errors"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -216,24 +214,25 @@ func TestQueuedPromptSurvivesAFailedSave(t *testing.T) {
 	a.busy = true
 	queue(t, a, "keep me")
 	a.busy = false
-	root := a.Store.Root
-	a.Store.Root = filepath.Join(t.TempDir(), "blocked")
-	if err := os.WriteFile(a.Store.Root, []byte("blocked"), 0600); err != nil {
+	if err := a.Store.Save(a.Session); err != nil {
 		t.Fatal(err)
 	}
 	a.syncJobs()
+	result := a.listen()()
+	restore := blockDraftSave(t, a, a.Session.ID)
+	a.Update(result)
 	if len(a.queued) != 1 || len(a.Session.Messages) != 0 || !strings.Contains(a.notice, "conversation save failed") {
 		t.Fatalf("failed save lost the queued prompt: %q", a.notice)
 	}
 
 	a.notice = ""
 	a.syncJobs()
-	if a.notice != "" {
+	if a.notice != "" || a.historyRead != nil {
 		t.Fatal("the failed save was retried at once")
 	}
 
-	a.Store.Root, a.owedAfter = root, time.Time{}
-	a.syncJobs()
+	restore()
+	a.runCommand("retry")
 	drain(t, a)
 	if got := users(a.Session); len(got) != 1 || len(a.queued) != 0 || len(*seen) != 1 {
 		t.Fatalf("queued prompt was not sent after the save recovered: %v", got)
@@ -264,13 +263,15 @@ func TestSubmitKeepsTheQueueWhenItsSaveFails(t *testing.T) {
 	a.busy = true
 	queue(t, a, "first")
 	a.busy = false
-	a.Store.Root = filepath.Join(t.TempDir(), "blocked")
-	if err := os.WriteFile(a.Store.Root, []byte("blocked"), 0600); err != nil {
+	if err := a.Store.Save(a.Session); err != nil {
 		t.Fatal(err)
 	}
 	a.Prompt.Set("second")
-	a.submit()
-	if len(a.queued) != 1 || a.Prompt.String() != "second" || len(a.Session.Messages) != 0 {
+	result := a.submit()()
+	restore := blockDraftSave(t, a, a.Session.ID)
+	defer restore()
+	a.Update(result)
+	if len(a.queued) != 2 || a.queued[0] != "first" || a.queued[1] != "second" || a.Prompt.String() != "" || len(a.Session.Messages) != 0 || a.admission == nil || !a.admission.failed {
 		t.Fatalf("failed save lost input: %v %q", a.queued, a.Prompt.String())
 	}
 }

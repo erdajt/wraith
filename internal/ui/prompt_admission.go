@@ -1,0 +1,234 @@
+package ui
+
+import (
+	"context"
+	"errors"
+	"os"
+	"slices"
+	"strings"
+
+	tea "github.com/charmbracelet/bubbletea"
+	"github.com/erdajt/wraith/internal/session"
+)
+
+type promptAdmission struct {
+	session  string
+	directAt int
+	rawDraft string
+	newTurn  bool
+	failed   bool
+}
+
+type promptHistoryRead struct {
+	owner  *conversation
+	intent *promptAdmission
+	root   string
+	cancel context.CancelFunc
+}
+
+type promptHistoryMsg struct {
+	read     *promptHistoryRead
+	boundary uint64
+	err      error
+}
+
+// promptReady permits preparation without giving up the request a direct prompt replaces.
+func (a *App) promptReady() bool {
+	intent := a.admission
+	if intent == nil || intent.failed || intent.session != a.Session.ID || len(a.queued) == 0 || a.queuedDraft || a.busy || a.unsavedDecision() {
+		return false
+	}
+	if a.onScreen() && (a.loading || a.editing || a.visualMode != "") {
+		return false
+	}
+	return intent.directAt >= 0 || a.appendReady() && a.held == nil && !a.paused()
+}
+
+// readPromptHistory keeps at most one private history allocated while input remains usable.
+func (a *App) readPromptHistory() tea.Cmd {
+	if a.historyRead != nil || !a.promptReady() {
+		return nil
+	}
+	select {
+	case <-a.done:
+		return nil
+	default:
+	}
+	root := a.Session.Parent
+	if root == "" {
+		root = a.Session.ID
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	request := &promptHistoryRead{owner: a.conversation, intent: a.admission, root: root, cancel: cancel}
+	a.historyRead = request
+	storage := a.Store
+	a.workers.Add(1)
+	go func() {
+		defer a.workers.Done()
+		history, err := storage.FileHistoryContext(ctx, root)
+		if errors.Is(err, os.ErrNotExist) {
+			err = nil
+		}
+		a.post(promptHistoryMsg{read: request, boundary: history.Next, err: err})
+	}()
+	return a.next()
+}
+
+// cancelAdmission revokes publication without releasing a reader that still owns its allocation.
+func (a *App) cancelAdmission() {
+	if read := a.historyRead; read != nil && read.owner == a.conversation && read.intent == a.admission {
+		read.cancel()
+	}
+	if intent := a.admission; intent != nil && intent.directAt >= 0 && intent.directAt < len(a.queued) {
+		a.queued[intent.directAt] = intent.rawDraft
+	}
+	a.admission = nil
+}
+
+// finishPromptHistory rechecks the live owner before rebuilding and saving its current prompt batch.
+func (a *App) finishPromptHistory(m promptHistoryMsg) tea.Cmd {
+	if a.historyRead != m.read {
+		return nil
+	}
+	m.read.cancel()
+	select {
+	case <-a.done:
+		a.historyRead = nil
+		return nil
+	default:
+	}
+	owner := m.read.owner
+	root := owner.Session.Parent
+	if root == "" {
+		root = owner.Session.ID
+	}
+	var cmd tea.Cmd
+	if slices.Contains(a.conversations(), owner) && owner.admission == m.read.intent && owner.Session.ID == m.read.intent.session && root == m.read.root {
+		cmd = a.within(owner, func() tea.Cmd {
+			if m.err != nil {
+				a.admission.failed = true
+				a.notice = "prompt preparation failed: " + m.err.Error() + " · /retry or cancel to edit"
+				return nil
+			}
+			if !a.promptReady() {
+				return nil
+			}
+			return a.admitPrompt(m)
+		})
+	}
+	a.historyRead = nil
+	for _, c := range a.conversations() {
+		next := a.within(c, a.readPromptHistory)
+		if a.historyRead != nil {
+			return tea.Batch(cmd, next)
+		}
+	}
+	return cmd
+}
+
+// promptCandidate orders current evidence, queued words and the request withdrawn by a direct prompt.
+func (a *App) promptCandidate(directAt int, extra string) (session.Session, []string) {
+	candidate, _, _ := a.pendingEvidence()
+	released := a.releaseAwaited(&candidate)
+	a.takeQueued(&candidate)
+	first := len(candidate.Messages) - len(a.queued)
+	if extra != "" {
+		candidate.Messages = append(candidate.Messages, session.Message{Role: "user", Content: extra})
+		if candidate.Title == "untitled" {
+			candidate.Title = firstWords(extra)
+		}
+	}
+	if directAt >= 0 {
+		if notice, ok := a.promptWithdrawal(); ok {
+			candidate.Messages = slices.Insert(candidate.Messages, first+directAt, notice)
+		}
+	}
+	return candidate, released
+}
+
+// admitPrompt publishes checkpoints only with a successful save of the accepted words.
+func (a *App) admitPrompt(m promptHistoryMsg) tea.Cmd {
+	intent := a.admission
+	if err := a.refreshVariables(); err != nil {
+		intent.failed = true
+		a.notice = err.Error() + " · /retry or cancel to edit"
+		return nil
+	}
+	candidate, released := a.promptCandidate(intent.directAt, "")
+	if _, err := a.chatBudget(candidate); err != nil {
+		intent.failed = true
+		a.notice = err.Error() + " · /retry after adjusting context, or cancel to edit"
+		return nil
+	}
+
+	for i := len(a.Session.Messages); i < len(candidate.Messages); i++ {
+		message := &candidate.Messages[i]
+		if message.Role == "user" && !message.Notice() {
+			message.Checkpoint = &session.FileCheckpoint{ID: session.ID(), Root: m.read.root, Boundary: m.boundary, Unavailable: "capture-unavailable"}
+		}
+	}
+	if a.queuedSaved != nil && candidate.Draft == *a.queuedSaved || intent.directAt >= 0 && candidate.Parent == "" {
+		candidate.Draft = ""
+	}
+	if a.onScreen() && (candidate.Parent == "" || candidate.Draft == "") {
+		if claim := a.claimedPrompt(); claim == nil || claim.owner == a.conversation {
+			candidate.Draft = a.Prompt.String()
+		}
+	}
+	if err := a.Store.Save(candidate); err != nil {
+		intent.failed = true
+		a.notice = "conversation save failed: " + err.Error() + " · /retry or cancel to edit"
+		return nil
+	}
+
+	var submission *chatSubmission
+	if intent.directAt >= 0 {
+		words := slices.Clone(a.queued)
+		words[intent.directAt] = intent.rawDraft
+		submission = &chatSubmission{Session: candidate.ID, From: len(a.Session.Messages), Messages: candidate.Clone().Messages, Draft: strings.Join(words, "\n\n")}
+	}
+	a.Session, a.admission, a.queued, a.queuedSaved = candidate, nil, nil, nil
+	if a.told < 0 {
+		a.told = len(candidate.Messages)
+	}
+	a.agentSteps, a.agentReads = 0, 0
+	for _, id := range released {
+		delete(a.awaited, id)
+	}
+	if intent.newTurn {
+		a.proposal = nil
+		a.generation, a.agentStopped = session.ID(), false
+	}
+	if submission != nil {
+		if a.policyCancel != nil {
+			a.policyCancel()
+			a.policyCancel = nil
+		}
+		if a.popup != nil && slices.Contains([]string{"approval", "command-preview", "modify-command", "command-policy"}, a.popup.Kind) {
+			a.popup = nil
+		}
+		a.cuts, a.pendingTool, a.further, a.pendingAgent = 0, nil, nil, false
+		a.reconcileCall()
+		a.dropHeld()
+		return a.startChatSubmission(submission)
+	}
+	a.dropFurther("the user sent a new prompt first")
+	return a.continueEvidence()
+}
+
+// promptWithdrawal explains the unfinished request superseded by direct input.
+func (a *App) promptWithdrawal() (session.Message, bool) {
+	switch {
+	case a.proposal != nil && a.proposal.revising:
+		return a.revision(*a.proposal), true
+	case a.wanted() != nil && a.wanted().asks && !a.wanted().settled:
+		return session.Message{Role: "notice", Content: "the file the last tool call asked to read was not given to you: the user sent a new prompt before deciding on it.", Shown: "the file was not shared: you sent a prompt first"}, true
+	case a.offered() != nil && !a.offered().settled:
+		return session.Message{Role: "notice", Content: "the change the last tool call asked for was not made: the user sent a new prompt before deciding on it.", Shown: "the change was not made: you sent a prompt first"}, true
+	case a.pendingTool != nil && a.call != nil:
+		return session.Message{Role: "notice", Content: "the last tool call was made, but its reply was not kept: the user sent a new prompt first.", Shown: "the last tool call's reply was not kept: you sent a prompt first"}, true
+	case a.proposal != nil && a.proposal.Continue || a.pendingTool != nil:
+		return session.Message{Role: "notice", Content: "the last request was not run: the user sent a new prompt before deciding on it.", Shown: "the last request was not run: you sent a prompt first"}, true
+	}
+	return session.Message{}, false
+}

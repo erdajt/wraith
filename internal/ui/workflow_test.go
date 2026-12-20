@@ -25,7 +25,7 @@ func drain(t *testing.T, a *App) {
 	polling := time.NewTicker(5 * time.Millisecond)
 	defer polling.Stop()
 
-	for a.busy || a.call != nil {
+	for a.busy || a.call != nil || a.admission != nil && !a.admission.failed || a.historyRead != nil {
 		select {
 		case now := <-polling.C:
 			a.Update(tick(now))
@@ -34,6 +34,15 @@ func drain(t *testing.T, a *App) {
 		case <-deadline:
 			t.Fatal("worker did not finish")
 		}
+	}
+}
+
+// admitted waits for actual prompt preparation without consuming the model's response.
+func admitted(t *testing.T, a *App, owner *conversation) {
+	t.Helper()
+	pump(t, a, "prompt admission", func() bool { return owner.admission == nil || owner.admission.failed })
+	if owner.admission != nil {
+		t.Fatalf("prompt admission failed: %s", owner.notice)
 	}
 }
 
@@ -72,6 +81,7 @@ func TestCancellationRetainsSubmittedPrompt(t *testing.T) {
 	a.Client.HTTP.Transport = transport(func(r *http.Request) (*http.Response, error) { <-r.Context().Done(); return nil, r.Context().Err() })
 	a.Prompt.Set("retain this request")
 	a.submit()
+	admitted(t, a, a.conversation)
 	a.runCommand("cancel")
 	drain(t, a)
 	saved, err := a.Store.Load(a.Session.ID)

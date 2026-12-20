@@ -229,6 +229,7 @@ func TestSentPromptEditKeepsAgentsWithOriginalConversation(t *testing.T) {
 	a.Session.Messages = []session.Message{{Role: "user", Content: "parent prompt"}}
 	original := a.Session.ID
 	child := begin(t, a, conversationSpec{Prompt: "child prompt", Label: "scout"})
+	admitted(t, a, child)
 	a.confirmFork(0)
 	if a.popup != nil || !strings.Contains(a.notice, "agents to finish") {
 		t.Fatal("fork allowed while child retained original owner")

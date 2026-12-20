@@ -65,6 +65,10 @@ func (a *App) readAction(action string) tea.Cmd {
 	}
 	switch action {
 	case "allow", "turn":
+		if a.admission != nil {
+			a.notice = "a new prompt is waiting · retry or cancel it before deciding"
+			return nil
+		}
 		if action == "turn" {
 			a.readsAllowed = a.generation
 		}

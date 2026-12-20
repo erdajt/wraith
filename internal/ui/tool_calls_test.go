@@ -564,6 +564,7 @@ func TestPromptSentWhileACallIsOutSaysTheCallWasMade(t *testing.T) {
 	a := held(t)
 	a.Prompt.Set("something else")
 	a.submit()
+	admitted(t, a, a.conversation)
 	said := false
 	for _, m := range a.Session.Messages {
 		if m.Notice() && strings.Contains(m.Content, "request was not run") {

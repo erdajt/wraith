@@ -166,6 +166,7 @@ func TestLatestUserStatusSwitchesWithActualAgent(t *testing.T) {
 	a.Session.Messages = []session.Message{{Role: "user", Content: "root request"}}
 	root := a.shown
 	child := begin(t, a, conversationSpec{Prompt: "child task", Label: "scout"})
+	admitted(t, a, child)
 	a.watch(child.Session.ID)
 	if latest := a.latestUserStatus(); latest["text"] != "child task" || !strings.HasPrefix(latest["id"].(string), child.Session.ID+":") || a.statusSnapshot()["working"] != true {
 		t.Fatal("watched agent did not expose its own task and work")

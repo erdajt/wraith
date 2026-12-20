@@ -73,7 +73,7 @@ func (a *App) openHeld(asked bool) tea.Cmd {
 	if a.inspection != nil || a.held == nil || !a.onScreen() || a.busy || a.loading || a.editing || a.popup != nil || a.pluginDialog != nil {
 		return nil
 	}
-	if !asked && (a.inputLive() || a.quiet()) {
+	if !asked && (a.admission != nil || a.inputLive() || a.quiet()) {
 		return nil
 	}
 	open := a.held.open

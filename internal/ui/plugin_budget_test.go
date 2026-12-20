@@ -33,6 +33,7 @@ func TestTransformedBudgetRestoresDraftWithoutCallingProvider(t *testing.T) {
 			if cmd == nil {
 				t.Fatal("submission did not reach transformed budget check")
 			}
+			admitted(t, a, a.conversation)
 			if typing {
 				a.Prompt.Set("new draft")
 			}
@@ -78,6 +79,7 @@ func TestTransformedBudgetPreservesCurrentEvidenceAndQueuedDraft(t *testing.T) {
 	if cmd == nil {
 		t.Fatal("submission did not start")
 	}
+	admitted(t, a, a.conversation)
 	result := cmd()
 	committed := a.Session.Clone()
 	if len(committed.Messages) != 5 || committed.Messages[2].Evidence == nil || committed.Messages[2].Evidence.ID != record.ID {
@@ -117,6 +119,7 @@ func TestTransformedBudgetKeepsChangedTranscriptAndFailedSave(t *testing.T) {
 			if cmd == nil {
 				t.Fatal("submission did not start")
 			}
+			admitted(t, a, a.conversation)
 			result := cmd()
 			queue(t, a, "keep the queued words")
 			switch change {
@@ -173,6 +176,7 @@ func TestTransformedBudgetNeverRestoresIntoAnotherConversation(t *testing.T) {
 			if cmd == nil {
 				t.Fatal("submission did not start")
 			}
+			admitted(t, a, a.conversation)
 			result := cmd()
 			root := a.conversation
 			child := begin(t, a, conversationSpec{Prompt: "child task", Label: "scout"})

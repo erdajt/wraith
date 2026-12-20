@@ -96,6 +96,9 @@ func (a *App) finishJudge(m judgeMsg) tea.Cmd {
 // runUnasked runs the pending request with no dialog. a command policy still sees it, and can refuse it or change it.
 // a request still pending afterwards could not be prepared and never started; both readers are told.
 func (a *App) runUnasked() tea.Cmd {
+	if a.admission != nil {
+		return a.approve(*a.proposal)
+	}
 	request := a.proposal
 	cmd := a.runApproved()
 	if a.proposal == request {

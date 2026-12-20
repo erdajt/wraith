@@ -57,6 +57,7 @@ func TestStatuslineLatestPromptFollowsShownWork(t *testing.T) {
 	replies(a, func(string) string { return "finished" })
 	root := a.shown
 	child := begin(t, a, conversationSpec{Prompt: "child task", Label: "scout"})
+	admitted(t, a, child)
 	a.watch(child.Session.ID)
 	told(t, a)
 	current, _ := a.surfaceRegion("context")

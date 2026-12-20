@@ -65,6 +65,7 @@ func TestQuitSavesChildQueuesOnceAcrossPartialFailures(t *testing.T) {
 	}
 	slices.SortFunc(children, func(a, b *conversation) int { return strings.Compare(a.Session.ID, b.Session.ID) })
 	for _, c := range children {
+		admitted(t, a, c)
 		if _, err := a.sendConversation(c, "unsent "+c.label, false); err != nil {
 			t.Fatal(err)
 		}
@@ -116,6 +117,7 @@ func TestStoppedChildKeepsInputWhenItsSaveFails(t *testing.T) {
 	a := fixture(t)
 	seen := replies(a, func(string) string { return "done" })
 	c := begin(t, a, conversationSpec{Prompt: "first", Label: "scout"})
+	admitted(t, a, c)
 	if _, err := a.sendConversation(c, "still unsent", false); err != nil {
 		t.Fatal(err)
 	}
@@ -196,6 +198,7 @@ func TestQueuedRecoveryConsumesOnlyItsSavedBaseline(t *testing.T) {
 			a := fixture(t)
 			replies(a, func(string) string { return "done" })
 			c := begin(t, a, conversationSpec{Prompt: "first", Label: "scout"})
+			admitted(t, a, c)
 			c.Session.Draft = "saved child input"
 			if err := a.Store.Save(c.Session); err != nil {
 				t.Fatal(err)

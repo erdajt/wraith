@@ -25,6 +25,8 @@ func TestEscapeTwiceInNormalModeEndsTheReplyAndStopsTheAgents(t *testing.T) {
 	agent := begin(t, a, conversationSpec{Prompt: "work for a long time", Label: "scout"})
 	a.Prompt.Set("a question")
 	a.submit()
+	admitted(t, a, agent)
+	admitted(t, a, a.conversation)
 	if !a.busy || !agent.busy {
 		t.Fatal("nothing was running")
 	}

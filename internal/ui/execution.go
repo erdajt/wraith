@@ -99,7 +99,7 @@ func (a *App) runDirectory() string {
 // runApproved launches an approved proposal and records its receipt or opens its output view.
 // a block run by hand has no dialog to return to, so one that cannot be prepared does not stay pending.
 func (a *App) runApproved() tea.Cmd {
-	if a.proposal == nil || a.busy || a.demo {
+	if a.proposal == nil || a.admission != nil || a.busy || a.demo {
 		return nil
 	}
 
@@ -125,6 +125,9 @@ func (a *App) runApproved() tea.Cmd {
 
 // launchApproved starts a proposal only after the final policy check accepted its tuple.
 func (a *App) launchApproved(p proposal) tea.Cmd {
+	if a.admission != nil {
+		return a.showApproval(p)
+	}
 	a.proposal = nil
 	record := p.launch
 	record.Command, record.Source = p.Resolved, p.Source
@@ -358,6 +361,9 @@ func (a *App) advance() tea.Cmd {
 	if a.jobs == nil {
 		return nil
 	}
+	if a.admission != nil {
+		return a.readPromptHistory()
+	}
 	if cmd := a.detachAwaited(); cmd != nil {
 		return cmd
 	}
@@ -552,6 +558,11 @@ func (a *App) canContinue() bool {
 // a draft or a focused shell pane does not hold a notice back, because appending leaves both untouched.
 // loading, the editor and a selection belong to the conversation on screen, so they hold back only that one.
 func (a *App) canAppend() bool {
+	return a.admission == nil && a.appendReady()
+}
+
+// appendReady checks the existing conversation and input holds independently of prompt preparation.
+func (a *App) appendReady() bool {
 	if a.busy {
 		return false
 	}

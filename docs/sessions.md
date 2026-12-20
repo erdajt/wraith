@@ -35,6 +35,8 @@ resume restores the recorded provider and model. explicit startup `--provider` a
 
 queued agent prompts also block quitting. `:wq` saves each agent's unsent words in its own conversation; if a save fails, already saved drafts stay saved and the remaining input stays open. stopping an agent saves its queued words without sending them. if that save fails, the agent remains available so you can recover its input.
 
+sending briefly queues the prompt while wraith prepares its local history. typing remains available. the queued words are saved before the model starts or an older request is withdrawn. if preparation or saving fails, the words remain queued; `/retry` tries again, and cancel returns them to the draft. if the context no longer fits, adjust it and retry, or cancel before editing or compacting.
+
 `/resume AGENT_NAME` opens an agent's saved draft when the input is empty. if another draft is present, it stays untouched: finish or clear it, then open the agent again. watching another conversation preserves the recovered draft's owner for save-and-quit. sending it to the agent consumes its saved copy only after the conversation is saved. an agent with recovered unsent input cannot be independently resumed until that input is sent or cleared.
 
 ## edit and fork

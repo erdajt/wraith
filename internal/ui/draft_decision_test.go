@@ -185,6 +185,7 @@ func TestDraftRejectKeepsUnsavedBackgroundOwnerOnExit(t *testing.T) {
 		return nil, r.Context().Err()
 	})
 	c := begin(t, a, conversationSpec{Prompt: "inspect", Label: "scout"})
+	admitted(t, a, c)
 	a.watch(c.Session.ID)
 	inspectRequest(t, a)
 	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'x'}, Alt: true})

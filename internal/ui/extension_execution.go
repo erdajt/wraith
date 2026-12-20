@@ -28,7 +28,7 @@ func delegatedText(record runner.Record, data json.RawMessage) []byte {
 
 // runExtension rechecks the frozen definition before starting a tracked background invocation.
 func (a *App) runExtension(p proposal) tea.Cmd {
-	if a.busy || a.demo || p.Extension == nil {
+	if a.admission != nil || a.busy || a.demo || p.Extension == nil {
 		return nil
 	}
 	call := p.Extension

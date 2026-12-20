@@ -77,7 +77,7 @@ func (a *App) runConversation(runtime *plugin.Runtime, invocation string, reques
 		return nil, err
 	}
 	write("emit", spoken(c.Session.Label, c.Session.ID)+" started")
-	c.told, c.progress = len(c.Session.Messages), func(lines string) { write("emit", lines) }
+	c.progress = func(lines string) { write("emit", lines) }
 	return cmd, nil
 }
 

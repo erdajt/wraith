@@ -37,6 +37,7 @@ func (a *App) closeWorkspace(request closeRequest) tea.Cmd {
 		children = slices.DeleteFunc(children, func(c *conversation) bool { return c == root })
 		slices.SortFunc(children, func(a, b *conversation) int { return strings.Compare(a.Session.ID, b.Session.ID) })
 		for _, c := range a.conversations() {
+			a.within(c, func() tea.Cmd { a.cancelAdmission(); return nil })
 			if len(c.queued) > 0 {
 				c.queuedDraft = true
 			}

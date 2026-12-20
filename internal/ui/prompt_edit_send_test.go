@@ -43,6 +43,9 @@ func TestSavedPromptEditIsSent(t *testing.T) {
 				result.Err = errors.New("editor failed")
 			}
 			a.Update(result)
+			if test.sent {
+				admitted(t, a, a.conversation)
+			}
 
 			messages := a.Session.Messages
 			if !test.sent {

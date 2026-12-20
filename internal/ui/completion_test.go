@@ -121,6 +121,7 @@ func TestWriteCommandSendsPrompt(t *testing.T) {
 	a.key(key("w"))
 	a.key(tea.KeyMsg{Type: tea.KeyEnter})
 
+	admitted(t, a, a.conversation)
 	if !a.busy {
 		t.Fatal(":w did not submit")
 	}

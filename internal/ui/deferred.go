@@ -30,7 +30,7 @@ func (a *App) replying() bool { return a.busy && !a.executing }
 // the request in flight was made under the old state, and the next one is made under the new. with rest the
 // change waits until nothing of the conversation runs. said names the change in the status line.
 func (a *App) later(key, said string, rest bool, apply func() tea.Cmd) tea.Cmd {
-	if !a.onScreen() || !a.busy || !rest && !a.replying() {
+	if !a.onScreen() || (a.admission == nil || a.admission.failed) && (!a.busy || !rest && !a.replying()) {
 		return apply()
 	}
 	a.deferred = slices.DeleteFunc(a.deferred, func(d deferredChange) bool { return d.key == key })
@@ -43,12 +43,12 @@ func (a *App) later(key, said string, rest bool, apply func() tea.Cmd) tea.Cmd {
 // way /cancel stops it, and the command runs as soon as the stop has taken effect.
 // a queued prompt is the user's unsent words, so they decide what becomes of it before the chat is replaced.
 func (a *App) afterStop(key, said string, run func() tea.Cmd) tea.Cmd {
-	if !a.onScreen() || !a.busy {
-		return run()
-	}
 	if len(a.queued) > 0 {
 		a.notice = "a queued prompt is waiting · press " + a.Config.Keys["cancel"] + " to edit it"
 		return nil
+	}
+	if !a.onScreen() || !a.busy {
+		return run()
 	}
 	a.interrupt()
 	if a.cancel != nil {
@@ -76,7 +76,7 @@ func (a *App) afterStop(key, said string, run func() tea.Cmd) tea.Cmd {
 // once the turn on screen has left both free. it may be asked for in one conversation and wait on another's reply.
 func (a *App) afterTurn(key, said string, apply func() tea.Cmd) tea.Cmd {
 	owner, waits := a.conversation, a.shown
-	if !waits.busy {
+	if !waits.busy && waits.admission == nil {
 		waits = owner
 	}
 	if key == "editor" && slices.ContainsFunc(waits.deferred, func(d deferredChange) bool { return d.replace }) {
@@ -110,7 +110,7 @@ func (a *App) applyDeferred(rest bool) tea.Cmd {
 	var kept []deferredChange
 	for _, change := range waiting {
 		taken := a.shown.inspection != nil || a.proposal != nil || a.held != nil || a.pendingTool != nil || a.call != nil || a.policyCancel != nil || a.popup != nil
-		if change.rest && (!rest || a.busy) || !change.rest && a.replying() || change.free && taken {
+		if a.admission != nil && !a.admission.failed || change.rest && (!rest || a.busy) || !change.rest && a.replying() || change.free && taken {
 			kept = append(kept, change)
 			continue
 		}

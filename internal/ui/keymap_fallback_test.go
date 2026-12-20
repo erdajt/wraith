@@ -45,6 +45,7 @@ func TestFailedPrefixRetainsConfiguredWorkspaceActions(t *testing.T) {
 					t.Fatalf("focus swallowed: %s %q", a.focus, a.Prompt.String())
 				}
 			case "send":
+				admitted(t, a, a.conversation)
 				if !a.busy || len(a.Session.Messages) != 1 || a.Session.Messages[0].Content != "j" {
 					t.Fatal("send swallowed or duplicated")
 				}

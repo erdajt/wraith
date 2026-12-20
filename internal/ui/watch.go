@@ -161,6 +161,10 @@ func (a *App) tell(text string) tea.Cmd {
 		a.Prompt = vim.New()
 		a.promptClaim = nil
 		a.notice = "sent to " + a.named(resting)
+		if a.admission != nil {
+			a.admission.failed = false
+			return a.readPromptHistory()
+		}
 		return a.sendQueued()
 	}
 	var woken *conversation

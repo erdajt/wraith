@@ -55,7 +55,7 @@ func (a *App) submit() tea.Cmd {
 	if a.home != nil && a.onScreen() {
 		return a.tell(text)
 	}
-	if a.busy {
+	if a.busy || a.admission != nil && a.admission.directAt >= 0 {
 		if len(a.queued) >= maxQueued {
 			a.notice = fmt.Sprintf("%d prompts are already queued · draft retained", maxQueued)
 			return nil
@@ -68,6 +68,10 @@ func (a *App) submit() tea.Cmd {
 		a.Prompt = vim.New()
 		a.promptClaim = nil
 		a.notice = "prompt queued · sent with the next model call · press " + a.Config.Keys["cancel"] + " to edit it"
+		if a.admission != nil {
+			a.admission.failed = false
+			return a.readPromptHistory()
+		}
 		return nil
 	}
 
@@ -79,22 +83,11 @@ func (a *App) submit() tea.Cmd {
 		return nil
 	}
 
-	probe, _, _ := a.pendingEvidence()
-	released := a.releaseAwaited(&probe)
-	a.takeQueued(&probe)
-	switch {
-	case a.proposal != nil && a.proposal.revising:
-		probe.Messages = append(probe.Messages, a.revision(*a.proposal))
-	case a.wanted() != nil && a.wanted().asks && !a.wanted().settled:
-		probe.Messages = append(probe.Messages, session.Message{Role: "notice", Content: "the file the last tool call asked to read was not given to you: the user sent a new prompt before deciding on it.", Shown: "the file was not shared: you sent a prompt first"})
-	case a.offered() != nil && !a.offered().settled:
-		probe.Messages = append(probe.Messages, session.Message{Role: "notice", Content: "the change the last tool call asked for was not made: the user sent a new prompt before deciding on it.", Shown: "the change was not made: you sent a prompt first"})
-	case a.pendingTool != nil && a.call != nil:
-		probe.Messages = append(probe.Messages, session.Message{Role: "notice", Content: "the last tool call was made, but its reply was not kept: the user sent a new prompt first.", Shown: "the last tool call's reply was not kept: you sent a prompt first"})
-	case a.proposal != nil && a.proposal.Continue || a.pendingTool != nil:
-		probe.Messages = append(probe.Messages, session.Message{Role: "notice", Content: "the last request was not run: the user sent a new prompt before deciding on it.", Shown: "the last request was not run: you sent a prompt first"})
+	if len(a.queued) >= maxQueued {
+		a.notice = fmt.Sprintf("%d prompts are already queued · draft retained", maxQueued)
+		return nil
 	}
-	probe.Messages = append(probe.Messages, session.Message{Role: "user", Content: text})
+	probe, _ := a.promptCandidate(len(a.queued), text)
 	if _, err := a.chatBudget(probe); err != nil {
 		a.notice = err.Error()
 		var overflow *provider.ContextError
@@ -109,31 +102,17 @@ func (a *App) submit() tea.Cmd {
 		return nil
 	}
 
-	probe.Draft = ""
-	if probe.Title == "untitled" {
-		probe.Title = firstWords(text)
+	a.cancelAdmission()
+	a.admission = &promptAdmission{session: a.Session.ID, directAt: len(a.queued), rawDraft: draft, newTurn: true}
+	a.queued = append(a.queued, text)
+	if saved := a.queuedPromptClaim(); saved != nil {
+		a.queuedSaved = saved
 	}
-	if err := a.Store.Save(probe); err != nil {
-		a.notice = err.Error()
-		return nil
-	}
-	submission := &chatSubmission{
-		Session: probe.ID, From: len(a.Session.Messages), Messages: probe.Clone().Messages,
-		Draft: strings.Join(append(slices.Clone(a.queued), draft), "\n\n"),
-	}
-	a.Session, a.queued = probe, nil
-	a.queuedSaved, a.promptClaim = nil, nil
 	a.rememberInput(text)
 	a.Prompt = vim.New()
-	a.agentReads, a.pendingTool, a.further = 0, nil, nil
-	a.agentSteps, a.cuts = 0, 0
-	a.generation, a.agentStopped = session.ID(), false
-	a.proposal, a.pendingAgent = nil, false
-	a.dropHeld()
-	for _, id := range released {
-		delete(a.awaited, id)
-	}
-	return a.startChatSubmission(submission)
+	a.promptClaim = nil
+	a.notice = "preparing prompt · " + a.Config.Keys["cancel"] + " returns it to the draft"
+	return a.readPromptHistory()
 }
 
 // sendQueued starts a turn for prompts queued while the conversation was taken, once nothing else holds it.
@@ -178,9 +157,8 @@ func (a *App) sendQueued() tea.Cmd {
 		})
 	}
 
-	a.proposal = nil
-	a.generation, a.agentStopped = session.ID(), false
-	return a.continueEvidence()
+	a.admission = &promptAdmission{session: a.Session.ID, directAt: -1, newTurn: true}
+	return a.readPromptHistory()
 }
 
 // takeQueued moves the queued prompts into a conversation as user messages and reports whether there were any.
@@ -246,7 +224,7 @@ func (a *App) startChat() tea.Cmd {
 // thinking is checked before anything is added, so a call that cannot start leaves no trace when retried.
 // a call the user did not just submit never snapshots a shell pane they are typing in.
 func (a *App) startChatSubmission(submission *chatSubmission) tea.Cmd {
-	if a.unsavedDecision() {
+	if a.admission != nil || a.unsavedDecision() {
 		return nil
 	}
 	if a.onScreen() && a.loading {

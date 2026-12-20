@@ -130,14 +130,15 @@ func TestSubmitKeepsTheHeldRequestWhenItsSaveFails(t *testing.T) {
 	a.Prompt.Set("half a thought")
 	asks(a, "id")
 	generation, request := a.generation, a.proposal
-	a.Store.Root = filepath.Join(t.TempDir(), "blocked")
-	if err := os.WriteFile(a.Store.Root, []byte("blocked"), 0600); err != nil {
+	if err := a.Store.Save(a.Session); err != nil {
 		t.Fatal(err)
 	}
-
-	a.submit()
-	if a.held == nil || a.proposal != request || a.generation != generation || a.Prompt.String() != "half a thought" {
-		t.Fatalf("a failed save dropped the held request: %q", a.notice)
+	result := a.submit()()
+	restore := blockDraftSave(t, a, a.Session.ID)
+	defer restore()
+	a.Update(result)
+	if a.held == nil || a.proposal != request || a.generation != generation || a.Prompt.String() != "" || len(a.queued) != 1 || a.queued[0] != "half a thought" || a.admission == nil || !a.admission.failed {
+		t.Fatalf("a failed save dropped the held request or accepted words: %q", a.notice)
 	}
 }
 

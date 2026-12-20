@@ -128,7 +128,7 @@ func TestDraftRevisionKeepsOffscreenOwnership(t *testing.T) {
 			}
 			a.Update(tick(time.Now()))
 			if outcome == "continue" {
-				pump(t, a, "offscreen revision", func() bool { return !owner.busy })
+				pump(t, a, "offscreen revision", func() bool { return !owner.busy && owner.admission == nil && len(owner.queued) == 0 })
 				if len(*seen) != 2 || !strings.Contains((*seen)[1], "revision instructions") || owner.queuedDraft || len(owner.queued) != 0 {
 					t.Fatal("successful offscreen revision failed to continue once")
 				}

@@ -32,6 +32,7 @@ func TestAnAgentComesOnScreenAndTheUserTalksToIt(t *testing.T) {
 	a.Session.Messages = []session.Message{{Role: "user", Content: "question on screen"}}
 	mine := a.conversation
 	c := begin(t, a, conversationSpec{Prompt: "first", Label: "scout"})
+	admitted(t, a, c)
 
 	a.runCommand("resume " + c.Session.ID)
 	if a.shown != c || a.conversation != c || a.home != mine {

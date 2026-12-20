@@ -132,6 +132,7 @@ func TestHeldRequestIsDroppedWithItsWork(t *testing.T) {
 			switch action {
 			case "submit":
 				a.submit()
+				admitted(t, a, a.conversation)
 			case "cancel":
 				a.cancelInput()
 			case "clear":

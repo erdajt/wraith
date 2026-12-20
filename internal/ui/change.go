@@ -220,6 +220,10 @@ func (a *App) refuseChange(result toolReplyMsg, why string) tea.Cmd {
 // a file that no longer holds what the change was made from is left alone. the row names the file and keeps the
 // diff, not the text the call carried, and the conversation keeps what the file held before the turn, for /undo.
 func (a *App) applyChange(result toolReplyMsg) tea.Cmd {
+	if a.admission != nil {
+		a.notice = "a new prompt is waiting · retry or cancel it before deciding"
+		return nil
+	}
 	c := result.change
 	if err := writeChange(c); err != nil {
 		return a.refuseChange(result, err.Error())
