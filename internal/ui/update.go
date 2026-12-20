@@ -159,7 +159,7 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case compactMsg:
 		return a, a.within(m.owner, func() tea.Cmd { return a.finishCompact(m) })
 	case editedMsg:
-		return a, a.receiveEdit(m)
+		return a, a.receiveCapturedEdit(m, a.Config.Execution.FileHistoryBytes, a.Config.Execution.FileHistoryRecords)
 	case providerModelsMsg:
 		a.providerModels(m)
 	case signedInMsg:

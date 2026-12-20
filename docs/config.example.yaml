@@ -140,6 +140,8 @@ execution:
     max_jobs: 4
     max_reads: 150
     command_timeout: 10m
+    file_history_bytes: 16777216
+    file_history_records: 128
     capture_bytes: 8388608
     tail_bytes: 65536
     auto_share: mode

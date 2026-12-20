@@ -38,16 +38,16 @@ type conversation struct {
 	decision                    *draftDecision
 	activeRun                   runner.Record
 
-	generation             string
-	agentStopped           bool
-	agentSteps, agentReads int
-	cuts                   int
+	captureRoot, captureGeneration string
+	captureBoundary                uint64
+	generation                     string
+	agentStopped                   bool
+	agentSteps, agentReads         int
+	cuts                           int
 
 	pendingTool  *contextual.ToolRequest
 	further      []string
 	call         *toolCall
-	changedIn    string
-	changed      []kept
 	proposal     *proposal
 	policySerial uint64
 	judgeSerial  uint64

@@ -137,6 +137,12 @@ func (a *App) launchApproved(p proposal) tea.Cmd {
 	if a.admission != nil || a.historyWork != nil {
 		return a.showApproval(p)
 	}
+	if p.Continue && p.launch.AgentRequested {
+		if cmd, captured := a.startCapturedCommand(p, a.Config.Execution.FileHistoryBytes, a.Config.Execution.FileHistoryRecords); captured {
+			return cmd
+		}
+	}
+
 	a.proposal = nil
 	record := p.launch
 	record.Command, record.Source = p.Resolved, p.Source
@@ -145,11 +151,7 @@ func (a *App) launchApproved(p proposal) tea.Cmd {
 	}
 
 	a.jobs.SetLimit(a.Config.Execution.MaxJobs)
-	if p.Continue {
-		a.watchWrites(record)
-	}
 	if err := a.jobs.Start(context.Background(), record, p.timeout); err != nil {
-		delete(a.watched, record.ID)
 		a.showApproval(p)
 		a.notice = "command launch: " + err.Error()
 		return nil
@@ -359,7 +361,6 @@ func (a *App) drainJobs() {
 					a.shown.notice = "command history: " + job.Err.Error()
 				}
 				a.pendingRuns[r.ID] = r
-				a.settleWrites(r)
 				a.jobs.Forget(r.ID)
 			}
 		}
@@ -531,11 +532,11 @@ func (a *App) prepareProposal(p *proposal) error {
 		return err
 	}
 
-	resolved, err := a.Variables.Shell(p.Command)
+	command, err := a.Variables.Shell(p.Command)
 	if err != nil {
 		return err
 	}
-	p.Resolved, p.Variables = resolved, a.Variables
+	p.Resolved, p.Variables = command, a.Variables
 	agent := a.protocol() == "agent"
 	detached := agent && p.Background || p.Notify
 	p.Background = p.Background || agent || p.Notify
@@ -550,8 +551,8 @@ func (a *App) prepareProposal(p *proposal) error {
 	}
 
 	p.launch = runner.Record{
-		ID: session.ID(), Session: a.Session.ID, Command: resolved,
-		Directory: a.runDirectory(), Shell: a.Config.Shell[0], Source: p.Source,
+		ID: session.ID(), Session: a.Session.ID, Command: command,
+		Directory: resolved(a.runDirectory()), Shell: a.Config.Shell[0], Source: p.Source,
 		Environment: append(os.Environ(), a.Variables.Environment()...),
 		Agent:       agent, ShareOutput: agent || a.Config.Execution.Shares(),
 		Background: p.Background, Detached: detached, Notify: p.Notify, CaptureLimit: a.Config.Execution.CaptureBytes, TailLimit: a.Config.Execution.TailBytes,

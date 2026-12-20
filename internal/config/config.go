@@ -15,22 +15,25 @@ import (
 
 	"github.com/erdajt/wraith/internal/fsutil"
 	"github.com/erdajt/wraith/internal/keymap"
+	"github.com/erdajt/wraith/internal/session"
 	"gopkg.in/yaml.v3"
 )
 
 const DefaultModel = "hf.co/filvyb/Qwen3.5-9B-heretic-v2-GGUF:Q5_K_M"
 
 type Execution struct {
-	CaptureBytes   int    `json:"capture_bytes" yaml:"capture_bytes"`
-	TailBytes      int    `json:"tail_bytes" yaml:"tail_bytes"`
-	MaxJobs        int    `json:"max_jobs" yaml:"max_jobs"`
-	MaxReads       int    `json:"max_reads" yaml:"max_reads"`
-	CommandTimeout string `json:"command_timeout" yaml:"command_timeout"`
-	ForegroundWait string `json:"foreground_wait" yaml:"foreground_wait"`
-	AutoShare      Share  `json:"auto_share" yaml:"auto_share"`
-	Mode           string `json:"mode" yaml:"mode"`
-	MaxSteps       int    `json:"max_steps" yaml:"max_steps"`
-	OutputContext  int    `json:"output_context" yaml:"output_context"`
+	FileHistoryBytes   int    `json:"file_history_bytes" yaml:"file_history_bytes"`
+	FileHistoryRecords int    `json:"file_history_records" yaml:"file_history_records"`
+	CaptureBytes       int    `json:"capture_bytes" yaml:"capture_bytes"`
+	TailBytes          int    `json:"tail_bytes" yaml:"tail_bytes"`
+	MaxJobs            int    `json:"max_jobs" yaml:"max_jobs"`
+	MaxReads           int    `json:"max_reads" yaml:"max_reads"`
+	CommandTimeout     string `json:"command_timeout" yaml:"command_timeout"`
+	ForegroundWait     string `json:"foreground_wait" yaml:"foreground_wait"`
+	AutoShare          Share  `json:"auto_share" yaml:"auto_share"`
+	Mode               string `json:"mode" yaml:"mode"`
+	MaxSteps           int    `json:"max_steps" yaml:"max_steps"`
+	OutputContext      int    `json:"output_context" yaml:"output_context"`
 }
 
 type Environment struct {
@@ -112,7 +115,7 @@ type Paths struct{ Config, Data, Cache string }
 
 // Default returns the application's default configuration.
 func Default() Config {
-	return Config{EscapeCancels: true, Titles: true, KeyTimeout: 750, Keymaps: []keymap.Binding{}, Environment: Environment{Scope: "directory"}, Provider: "ollama", Providers: DefaultProviders(), Clipboard: []string{"wl-copy"}, Appearance: Appearance{PromptBorder: true, LatestUser: true, ResponseStatus: true, ActivityShine: true, UserHighlight: true, MouseAutoCopy: true, HeaderModel: "auto", Background: "theme", Mouse: true, MouseScrollLines: 3, PreviewLines: 3}, Execution: Execution{CaptureBytes: 8 << 20, TailBytes: 64 << 10, MaxJobs: 4, MaxReads: 150, CommandTimeout: "10m", ForegroundWait: "2m", Mode: "manual", MaxSteps: 150, OutputContext: 8192, AutoShare: "mode"}, Leader: "space", Bindings: DefaultBindings(), AutoStart: true, Version: 4, Host: "http://127.0.0.1:11434", Model: DefaultModel,
+	return Config{EscapeCancels: true, Titles: true, KeyTimeout: 750, Keymaps: []keymap.Binding{}, Environment: Environment{Scope: "directory"}, Provider: "ollama", Providers: DefaultProviders(), Clipboard: []string{"wl-copy"}, Appearance: Appearance{PromptBorder: true, LatestUser: true, ResponseStatus: true, ActivityShine: true, UserHighlight: true, MouseAutoCopy: true, HeaderModel: "auto", Background: "theme", Mouse: true, MouseScrollLines: 3, PreviewLines: 3}, Execution: Execution{FileHistoryBytes: 16 << 20, FileHistoryRecords: 128, CaptureBytes: 8 << 20, TailBytes: 64 << 10, MaxJobs: 4, MaxReads: 150, CommandTimeout: "10m", ForegroundWait: "2m", Mode: "manual", MaxSteps: 150, OutputContext: 8192, AutoShare: "mode"}, Leader: "space", Bindings: DefaultBindings(), AutoStart: true, Version: 4, Host: "http://127.0.0.1:11434", Model: DefaultModel,
 		Threads: 6, Temperature: 0.3, Thinking: "auto", Theme: "phosphor",
 		Editor: []string{"nvim"}, Shell: []string{"zsh", "-i"}, KeepAlive: "2m", Timeout: "10m",
 		Terminal: Terminal{Background: "inherit", Foreground: "inherit", OverlayWidth: 0.7, OverlayHeight: 0.6, SplitWidth: 0.4, Scrollback: 5000},
@@ -275,6 +278,10 @@ func (c Config) Validate() error {
 	if c.Execution.CaptureBytes < 64<<10 || c.Execution.CaptureBytes > 256<<20 || c.Execution.TailBytes < 4<<10 || c.Execution.TailBytes > 1<<20 || c.Execution.TailBytes > c.Execution.CaptureBytes {
 		return errors.New("capture bytes must be 64 kib–256 mib; tail bytes must be 4 kib–1 mib and within capture size")
 	}
+	if c.Execution.FileHistoryBytes < 1 || c.Execution.FileHistoryBytes > session.MaxHistoryBytes || c.Execution.FileHistoryRecords < 1 || c.Execution.FileHistoryRecords > session.MaxHistoryRecords {
+		return errors.New("file history requires 1–33554432 bytes and 1–512 records")
+	}
+
 	duration, err := time.ParseDuration(c.Execution.CommandTimeout)
 	if err != nil || duration <= 0 || c.Execution.MaxJobs < 1 || c.Execution.MaxJobs > 32 || c.Execution.MaxReads < 1 || c.Execution.MaxReads > 1000 {
 		return errors.New("execution requires a positive command timeout, 1-32 jobs and 1-1000 reads")

@@ -154,10 +154,16 @@ func (a *App) admitPrompt(m promptHistoryMsg) tea.Cmd {
 		return nil
 	}
 
+	unavailable := ""
+	if m.available.restore || m.available.unresolved {
+		unavailable = "file-recovery-required"
+	} else if a.fileWritersActive() {
+		unavailable = "file-writers-active"
+	}
 	for i := len(a.Session.Messages); i < len(candidate.Messages); i++ {
 		message := &candidate.Messages[i]
 		if message.Role == "user" && !message.Notice() {
-			message.Checkpoint = &session.FileCheckpoint{ID: session.ID(), Root: m.read.root, Boundary: m.boundary, Unavailable: "capture-unavailable"}
+			message.Checkpoint = &session.FileCheckpoint{ID: session.ID(), Root: m.read.root, Boundary: m.boundary, Unavailable: unavailable}
 		}
 	}
 	if a.queuedSaved != nil && candidate.Draft == *a.queuedSaved || intent.directAt >= 0 && candidate.Parent == "" {
@@ -206,6 +212,7 @@ func (a *App) admitPrompt(m promptHistoryMsg) tea.Cmd {
 	if intent.newTurn {
 		a.proposal = nil
 		a.generation, a.agentStopped = session.ID(), false
+		a.captureRoot, a.captureGeneration, a.captureBoundary = m.read.root, a.generation, m.boundary
 	}
 	if submission != nil {
 		if a.policyCancel != nil {

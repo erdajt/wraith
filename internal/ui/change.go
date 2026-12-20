@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -12,7 +11,6 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/erdajt/wraith/internal/diff"
-	"github.com/erdajt/wraith/internal/fsutil"
 	"github.com/erdajt/wraith/internal/session"
 )
 
@@ -33,14 +31,6 @@ type fileChange struct {
 	concern        string
 
 	prepared, edited, committing, settled, uncertain bool
-}
-
-type kept struct {
-	path    string
-	before  []byte
-	existed bool
-	mode    os.FileMode
-	after   [sha256.Size]byte
 }
 
 // resolved follows the links of a path as far as it exists, so a file is judged by where it really is.
@@ -195,9 +185,7 @@ func (a *App) refuseChange(result toolReplyMsg, why string) tea.Cmd {
 	return a.finishCall(result)
 }
 
-// applyChange writes a change over the file it was proposed for and answers the tool call with what was done.
-// a file that no longer holds what the change was made from is left alone. the row names the file and keeps the
-// diff, not the text the call carried, and the conversation keeps what the file held before the turn, for /undo.
+// applyChange captures the approved change before authorizing its filesystem effect.
 func (a *App) applyChange(result toolReplyMsg) tea.Cmd {
 	if a.historyWork != nil {
 		a.notice = "file history is busy · wait or /retry before deciding"
@@ -212,7 +200,7 @@ func (a *App) applyChange(result toolReplyMsg) tea.Cmd {
 	if c.settled || c.committing {
 		return nil
 	}
-	return a.finishChange(result, writeChange(c))
+	return a.startCapturedChange(result, a.Config.Execution.FileHistoryBytes, a.Config.Execution.FileHistoryRecords)
 }
 
 // finishChange publishes an observed write without repeating its filesystem effect.
@@ -224,15 +212,12 @@ func (a *App) finishChange(result toolReplyMsg, outcome fileMutation) tea.Cmd {
 	c.settled = true
 	if outcome.err != nil {
 		c.uncertain = true
-		a.changed = slices.DeleteFunc(a.changed, func(k kept) bool { return k.path == c.target })
 		done := *result.evidence
 		done.Target, done.Output, done.Diff = c.target, "", ""
 		done.Title, done.Error = "write needs verification · "+a.pathShown(c.target), outcome.err.Error()
 		result.evidence = &done
 		return a.finishCall(result)
 	}
-
-	a.keepChange(kept{path: c.target, before: c.before.Data, existed: c.before.State.Exists, mode: os.FileMode(c.before.State.Mode), after: sha256.Sum256([]byte(c.Content))})
 
 	done := *result.evidence
 	done.Target = c.target
@@ -371,41 +356,12 @@ func (a *App) declineChange() {
 	a.unanswered("the user declined "+what+"; the file was not changed.", "you declined "+what, "change declined")
 }
 
-// undoChanges gives every file the last turn changed back what it held before that turn, and tells the model.
-// a file that no longer holds what the turn wrote was changed since by someone else, and is left alone.
+// undoChanges restores the latest captured assistant turn through durable history.
 func (a *App) undoChanges() tea.Cmd {
-	if a.historyWork != nil {
-		a.notice = "file history is busy · wait or /retry before undo"
-		return nil
-	}
-	if a.busy {
+	if a.busy && a.historyWork == nil {
 		return a.afterTurn("undo", "the undo", a.undoChanges)
 	}
-	if len(a.changed) == 0 {
-		a.notice = "the assistant changed no file in its last turn"
-		return nil
-	}
-	var back, left []string
-	for _, k := range a.changed {
-		now, err := fileText(k.path)
-		if err == nil && sha256.Sum256(now) == k.after {
-			if k.existed {
-				err = fsutil.Replace(k.path, k.before, k.mode)
-			} else {
-				err = os.Remove(k.path)
-			}
-		} else {
-			err = errors.New("changed since")
-		}
-		if err != nil {
-			left = append(left, a.Variables.Redact(a.pathShown(k.path)))
-			continue
-		}
-		back = append(back, a.Variables.Redact(a.pathShown(k.path)))
-	}
-	a.changed = nil
-	a.reportUndo(back, left)
-	return nil
+	return a.startHistoryUndo(a.Config.Execution.FileHistoryBytes, a.Config.Execution.FileHistoryRecords)
 }
 
 func (a *App) reportUndo(back, left []string) {

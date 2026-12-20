@@ -154,6 +154,8 @@ func TestContextHasNoApplicationCeiling(t *testing.T) {
 func TestExecutionLimitsValidateAndSurvivePartialConfig(t *testing.T) {
 	for _, input := range []string{
 		`{"execution":{"capture_bytes":65535}}`, `{"execution":{"capture_bytes":268435457}}`, `{"execution":{"tail_bytes":4095}}`, `{"execution":{"capture_bytes":65536,"tail_bytes":1048576}}`,
+		`{"execution":{"file_history_bytes":0}}`, `{"execution":{"file_history_bytes":33554433}}`,
+		`{"execution":{"file_history_records":0}}`, `{"execution":{"file_history_records":513}}`,
 		`{"execution":{"max_jobs":0}}`, `{"execution":{"max_jobs":33}}`,
 		`{"execution":{"max_reads":0}}`, `{"execution":{"max_reads":1001}}`,
 		`{"execution":{"command_timeout":"0s"}}`, `{"execution":{"command_timeout":"never"}}`,
@@ -177,8 +179,23 @@ func TestExecutionLimitsValidateAndSurvivePartialConfig(t *testing.T) {
 	}
 
 	c, err := Load(path)
-	if err != nil || c.Execution.MaxJobs != 4 || c.Execution.MaxReads != 150 || c.Execution.CommandTimeout != "10m" || c.Execution.ForegroundWait != "2m" {
+	if err != nil || c.Execution.MaxJobs != 4 || c.Execution.MaxReads != 150 || c.Execution.CommandTimeout != "10m" || c.Execution.ForegroundWait != "2m" || c.Execution.FileHistoryBytes != 16<<20 || c.Execution.FileHistoryRecords != 128 {
 		t.Fatalf("old config lost defaults: %+v %v", c.Execution, err)
+	}
+}
+
+func TestFileHistoryLimitsRoundTripAtInclusiveBounds(t *testing.T) {
+	for _, limits := range [][2]int{{1, 1}, {32 << 20, 512}} {
+		path := filepath.Join(t.TempDir(), "config.yaml")
+		c := Default()
+		c.Execution.FileHistoryBytes, c.Execution.FileHistoryRecords = limits[0], limits[1]
+		if err := Save(path, c); err != nil {
+			t.Fatal(err)
+		}
+		loaded, err := Load(path)
+		if err != nil || loaded.Execution.FileHistoryBytes != limits[0] || loaded.Execution.FileHistoryRecords != limits[1] {
+			t.Fatalf("inclusive history limits did not survive reload: %v", err)
+		}
 	}
 }
 

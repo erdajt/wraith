@@ -197,7 +197,8 @@ func TestCapturedChangeReservationSaveRetryKeepsOriginalAction(t *testing.T) {
 			var retained bool
 			runCapturedChange(t, a, func(ctx context.Context, loop func(func() tea.Cmd), reply toolReplyMsg) error {
 				loop(func() tea.Cmd {
-					cmd := a.startCapturedChange(reply, 16<<20, 128)
+					cmd := a.changeAction("apply")
+					a.Config.Execution.FileHistoryBytes, a.Config.Execution.FileHistoryRecords = 1, 1
 					action = a.historyWork.file.request.action
 					return cmd
 				})
@@ -207,7 +208,7 @@ func TestCapturedChangeReservationSaveRetryKeepsOriginalAction(t *testing.T) {
 				}
 				loop(func() tea.Cmd {
 					a.finishHistory(ready)
-					retained = a.historyWork == ready.operation && a.historyWork.phase == nil && a.historyWork.file.identity.count == 1
+					retained = a.historyWork == ready.operation && a.historyWork.phase == nil && a.historyWork.file.identity.count == 1 && a.historyWork.file.maxBytes == 16<<20 && a.historyWork.file.maxRecords == 128
 					if revoke {
 						a.declineChange()
 					}

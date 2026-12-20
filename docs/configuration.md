@@ -39,6 +39,7 @@ context accepts any positive integer representable by the binary. model architec
 | `execution.max_reads` | `150` | calls per model turn to tools answered in place, such as the task tools, 1–1000 |
 | `execution.command_timeout` | `10m` | positive per-job duration, independent of model timeout |
 | `execution.foreground_wait` | `2m` | positive duration an agent turn waits for a command before it moves to the background |
+| `execution.file_history_bytes` / `execution.file_history_records` | `16777216` / `128` | private captured-file history per root; 1–33554432 bytes and 1–512 records; accepted work keeps its bounds and pinned recovery groups cannot be pruned |
 | `execution.capture_bytes` / `execution.tail_bytes` | `8388608` / `65536` | retained prefix and recent tail; [limits](execution.md#limits-and-recovery) |
 | `execution.output_context` | `8192` | maximum shared output bytes, 256–65536; further bounded by context |
 | `compact.mode` | `ask` | `ask`, `auto` or `manual` |

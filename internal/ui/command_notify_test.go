@@ -126,8 +126,9 @@ end)`)
 				}
 				loop(func() tea.Cmd { _, cmd := a.Update(tick(time.Now())); return cmd })
 				loop(func() tea.Cmd {
-					if len(a.watched[id]) != 1 || a.watched[id][0].path != filepath.Join(a.Directory, "created.txt") {
-						t.Error("redirection was not watched before execution")
+					history, err := a.Store.FileHistory(a.Session.ID)
+					if err != nil || len(history.Records) != 1 || history.Records[0].Action != id || history.Records[0].Path != filepath.Join(a.Directory, "created.txt") || history.Records[0].Status != "pending" {
+						t.Errorf("redirection was not reserved durably before execution: %+v, %v", history, err)
 					}
 					if len(seen) != checks || len(a.awaited) != 0 || a.busy != tc.foreground || a.executing != tc.foreground || a.activeRun.Background == tc.foreground || receipted(a.Session.Messages, id) {
 						t.Error("launch triggered a receipt or model call")

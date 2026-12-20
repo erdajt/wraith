@@ -2,7 +2,6 @@ package ui
 
 import (
 	"path/filepath"
-	"slices"
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -421,17 +420,7 @@ func (a *App) applyEditedText(m editedMsg, text string, saved bool, err error) (
 			a.notice = "file unchanged"
 			return nil, applied
 		}
-		m.Change.Content = text
-		outcome := writeChange(m.Change)
-		if outcome.written {
-			a.changed = slices.DeleteFunc(a.changed, func(k kept) bool { return k.path == m.Change.target })
-		}
-		if outcome.err != nil {
-			a.notice = outcome.err.Error()
-			return nil, applied
-		}
-		applied = true
-		a.unanswered("the user edited a previously changed file in their editor; read the files you intend to change before changing them again.", "you edited a previously changed file", "saved "+a.pathShown(m.Change.target))
+		a.notice = "file edit could not enter durable history; the edit is retained"
 		return nil, applied
 	}
 	if !saved {

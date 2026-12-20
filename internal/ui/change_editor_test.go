@@ -54,7 +54,18 @@ func TestFileChangeEditor(t *testing.T) {
 					}
 					return cmd
 				})
-				return settled(ctx, loop, func() bool { return !a.editing && !a.busy })
+				if err := settled(ctx, loop, func() bool { return !a.editing && !a.busy && a.pendingFileEdit == nil && a.historyWork == nil }); err != nil {
+					return err
+				}
+				if tc.name == "edited" {
+					data, err := os.ReadFile(file)
+					if err != nil || string(data) != tc.want {
+						return errors.New("editor did not publish the approved replacement before undo")
+					}
+					loop(func() tea.Cmd { return a.runCommand("undo") })
+					return settled(ctx, loop, func() bool { return a.historyWork == nil })
+				}
+				return nil
 			}, strings.NewReader(""))
 			if temp == "" {
 				t.Fatal("the selected menu item did not launch the editor")
@@ -65,8 +76,12 @@ func TestFileChangeEditor(t *testing.T) {
 			if !tc.pending && (a.popup != nil || a.offered() != nil || len(answers(a)) != 1) {
 				t.Fatalf("change was not settled once: %s", a.notice)
 			}
-			if data, _ := os.ReadFile(file); string(data) != tc.want {
-				t.Fatalf("file holds %q, want %q", data, tc.want)
+			want := tc.want
+			if tc.name == "edited" {
+				want = "original"
+			}
+			if data, _ := os.ReadFile(file); string(data) != want {
+				t.Fatalf("file holds %q, want %q", data, want)
 			}
 			_, err := os.Stat(temp)
 			if (err == nil) != tc.retained || tc.retained && tc.pending && !strings.Contains(a.notice, "edit retained at ") {
@@ -85,10 +100,6 @@ func TestFileChangeEditor(t *testing.T) {
 				info, _ := os.Stat(file)
 				if info.Mode().Perm() != 0640 || !strings.Contains(answers(a)[0].Content, "the user changed your text") {
 					t.Fatal("edited write lost permissions or assistant feedback")
-				}
-				a.undoChanges()
-				if data, _ := os.ReadFile(file); string(data) != "original" {
-					t.Fatal("edited file did not undo")
 				}
 			}
 		})

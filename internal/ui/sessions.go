@@ -93,6 +93,7 @@ func (a *App) resetPrompt(text string) {
 		}
 	}
 
+	a.captureRoot, a.captureGeneration, a.captureBoundary = "", "", 0
 	a.recovery = nil
 	a.readiness = nil
 	if operation := a.historyWork; operation != nil && operation.owner == a.conversation && operation.recovery != nil && operation.phase == nil && operation.recovery.adoption == nil {

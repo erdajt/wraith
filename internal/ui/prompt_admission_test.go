@@ -41,7 +41,7 @@ func TestPromptAdmissionSavesCurrentInputAndOrderedCheckpoints(t *testing.T) {
 	}
 	for i, text := range []string{"first accepted", "second accepted"} {
 		m := saved.Messages[i]
-		if m.Content != text || m.Checkpoint == nil || m.Checkpoint.Root != root || m.Checkpoint.Boundary != 1 || m.Checkpoint.Unavailable != "capture-unavailable" {
+		if m.Content != text || m.Checkpoint == nil || m.Checkpoint.Root != root || m.Checkpoint.Boundary != 1 || m.Checkpoint.Unavailable != "" {
 			t.Fatalf("incorrect ordered checkpoint: %+v", m)
 		}
 	}

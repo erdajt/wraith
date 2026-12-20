@@ -24,6 +24,7 @@ type undoRestoreWork struct {
 	retry                string
 	revoked              bool
 	warning              error
+	recovery             *historyRecovery
 }
 
 type undoRestoreResult struct {
@@ -56,16 +57,24 @@ func (a *App) startHistoryUndo(maxBytes, maxRecords int) tea.Cmd {
 	return a.dispatchHistoryUndo(operation, "prepare", nil)
 }
 
-func (a *App) undoQuiescent() bool {
-	if a.editing || a.pendingFileEdit != nil || len(a.capturedJobs) != 0 {
-		return false
+// fileWritersActive includes jobs outside the current conversation and settled-but-unpublished outcomes.
+func (a *App) fileWritersActive() bool {
+	if a.pendingFileEdit != nil || len(a.capturedJobs) != 0 {
+		return true
 	}
 	if a.jobs != nil {
 		for _, job := range a.jobs.Snapshot() {
 			if job.Record.Finished.IsZero() {
-				return false
+				return true
 			}
 		}
+	}
+	return false
+}
+
+func (a *App) undoQuiescent() bool {
+	if a.editing || a.pendingFileEdit != nil || a.fileWritersActive() {
+		return false
 	}
 	for _, owner := range a.conversations() {
 		if owner.busy || owner.call != nil || owner.pendingTool != nil || owner.proposal != nil || owner.policyCancel != nil || owner.admission != nil || owner.held != nil {
@@ -108,12 +117,19 @@ func (a *App) dispatchHistoryUndo(operation *historyOperation, kind string, hist
 		outcome := &undoRestoreResult{request: work.request, finish: work.finish, progress: work.progress, left: work.conflicts}
 		result := historyResult{undo: outcome}
 		if history == nil {
-			loaded, err := operation.storage.FileHistoryContext(ctx, operation.root)
-			history, result.err = &loaded, err
+			var loaded session.FileHistory
+			if kind == "prepare" && work.finish.count == 0 {
+				var inspected promptHistoryMsg
+				loaded, inspected = readHistoryRoot(ctx, operation)
+				result.err = inspected.err
+			} else {
+				loaded, result.err = operation.storage.FileHistoryContext(ctx, operation.root)
+			}
+			history = &loaded
 		}
 		if result.err == nil && kind != "prepare" {
 			result.err = undoRestoreRecords(*history, work)
-			if result.err == nil && kind != "finish" && history.Restore == nil {
+			if result.err == nil && kind != "finish" && kind != "recover" && history.Restore == nil {
 				result.err = errors.New("file restoration no longer has an active intent")
 			}
 		}
@@ -130,6 +146,21 @@ func (a *App) dispatchHistoryUndo(operation *historyOperation, kind string, hist
 				if result.err == nil {
 					outcome.progress = nil
 				}
+			case "recover":
+				if work.progress != nil {
+					result.err = saveRestoreProgress(operation.storage, history, *work.progress)
+					if result.err == nil {
+						outcome.progress = nil
+					}
+				}
+				if result.err == nil && history.Restore == nil {
+					result.err = finishRestore(ctx, operation.storage, history, work.finish)
+				}
+				if result.err == nil {
+					inspection := &recoveryResult{}
+					inspection.inspection, result.err = inspectRecovery(*history, work.recovery.values)
+					result.recovery = inspection
+				}
 			case "finish":
 				result.err = finishRestore(ctx, operation.storage, history, work.finish)
 				if result.err == nil {
@@ -144,7 +175,7 @@ func (a *App) dispatchHistoryUndo(operation *historyOperation, kind string, hist
 				}
 			}
 		}
-		if result.err == nil && kind != "finish" {
+		if result.err == nil && kind != "finish" && kind != "recover" {
 			result.history = history
 		}
 		phase.result <- result
@@ -224,6 +255,27 @@ func undoRestoreRecords(history session.FileHistory, work undoRestoreWork) error
 func (a *App) finishHistoryUndo(operation *historyOperation, kind string, result historyResult) tea.Cmd {
 	work, outcome := operation.undo, result.undo
 	work.request, work.finish, work.progress, work.conflicts = outcome.request, outcome.finish, outcome.progress, outcome.left
+	if kind == "recover" {
+		state := work.recovery
+		current := a.undoOwnerCurrent(operation) && a.recoveryCurrent(state) && state.owner.popup == state.menu
+		if result.err == nil {
+			a.invalidateHistoryReadiness(operation)
+			if !a.retireHistory(operation) {
+				return nil
+			}
+			state.inspection = result.recovery.inspection
+		}
+		if current {
+			state.failed = result.err != nil
+			a.showHistoryRecovery(state)
+		}
+		if result.err != nil {
+			a.noticeHistoryUndo(operation, "file recovery: "+result.err.Error()+" · /retry")
+			return nil
+		}
+		return a.advanceHistory()
+	}
+
 	if result.err != nil {
 		if kind == "apply" {
 			work.warning = result.err
@@ -313,6 +365,12 @@ func (a *App) retryHistoryUndo() tea.Cmd {
 	default:
 	}
 	work := operation.undo
+	if work.recovery != nil {
+		if a.undoOwnerCurrent(operation) && a.recoveryCurrent(work.recovery) && work.recovery.owner.popup == work.recovery.menu {
+			a.loadingRecovery(work.recovery, "retrying file recovery")
+		}
+		return a.dispatchHistoryUndo(operation, "recover", nil)
+	}
 	if !a.undoOwnerCurrent(operation) {
 		work.revoked, work.finish.abandon = true, true
 	}

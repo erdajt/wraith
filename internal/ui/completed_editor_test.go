@@ -2,7 +2,6 @@ package ui
 
 import (
 	"context"
-	"crypto/sha256"
 	"os"
 	"path/filepath"
 	"strings"
@@ -61,7 +60,7 @@ func TestCompletedFileRowEditsOriginalCurrentFile(t *testing.T) {
 			t.Fatal("no completed file row")
 			return nil
 		})
-		if err := settled(ctx, loop, func() bool { return !a.editing }); err != nil {
+		if err := settled(ctx, loop, func() bool { return !a.editing && a.historyWork == nil && a.pendingFileEdit == nil }); err != nil {
 			return err
 		}
 		loop(func() tea.Cmd {
@@ -83,7 +82,11 @@ func TestCompletedFileRowEditsOriginalCurrentFile(t *testing.T) {
 		case <-ctx.Done():
 			return ctx.Err()
 		}
-		return settled(ctx, loop, func() bool { return !a.busy })
+		if err := settled(ctx, loop, func() bool { return !a.busy }); err != nil {
+			return err
+		}
+		loop(func() tea.Cmd { return a.runCommand("undo") })
+		return settled(ctx, loop, func() bool { return a.historyWork == nil })
 	}, strings.NewReader(""))
 	if data, err := os.ReadFile(file); err != nil || string(data) != "private edited contents\n" {
 		t.Fatalf("original target: %q, %v", data, err)
@@ -95,8 +98,11 @@ func TestCompletedFileRowEditsOriginalCurrentFile(t *testing.T) {
 	if err != nil || info.Mode().Perm() != 0640 {
 		t.Fatal("historical edit lost file mode")
 	}
-	a.undoChanges()
-	if data, _ := os.ReadFile(file); string(data) != "private edited contents\n" || len(a.changed) != 0 {
+	history, historyErr := a.Store.FileHistory(a.Session.ID)
+	if historyErr != nil || len(history.Records) != 2 || history.Records[1].Kind != "editor" || history.Records[1].Status != "invalidated" {
+		t.Fatalf("historical edit lost its durable barrier: %+v, %v", history, historyErr)
+	}
+	if data, _ := os.ReadFile(file); string(data) != "private edited contents\n" {
 		t.Fatal("assistant undo overwrote the user's edit")
 	}
 }
@@ -104,7 +110,13 @@ func TestCompletedFileRowEditsOriginalCurrentFile(t *testing.T) {
 func TestCompletedFileEditorFailureAndOwnership(t *testing.T) {
 	for _, state := range []string{"unchanged", "newline", "stale", "redirected", "redirected during edit", "missing", "legacy", "replaced session"} {
 		t.Run(state, func(t *testing.T) {
-			a := fixture(t)
+			var a *App
+			var seen <-chan string
+			if state == "newline" {
+				a, seen = changing(t, "auto")
+			} else {
+				a = fixture(t)
+			}
 			a.Config.Editor = []string{"sh", "-c", "exit 0"}
 			dir := filepath.Join(t.TempDir(), "location")
 			if err := os.Mkdir(dir, 0700); err != nil {
@@ -131,9 +143,6 @@ func TestCompletedFileEditorFailureAndOwnership(t *testing.T) {
 				e.Target = ""
 				a.Session.Messages[0] = e.Message()
 			}
-			if state == "newline" {
-				a.keepChange(kept{path: file, before: []byte("before assistant"), existed: true, mode: 0640, after: sha256.Sum256([]byte("current\n"))})
-			}
 			if state != "unchanged" {
 				script := `target=$1; shift; printf 'current\n' > "$1"`
 				if state == "stale" {
@@ -144,14 +153,20 @@ func TestCompletedFileEditorFailureAndOwnership(t *testing.T) {
 				}
 				a.Config.Editor = []string{"sh", "-c", script, "editor", file}
 			}
-			cmd := a.chatKey(tea.KeyMsg{Type: tea.KeyEnter})
+			var cmd tea.Cmd
+			if state == "newline" {
+				a.Config.Terminal.Directory = dir
+				cmd = put(a, "notes.txt", `current\n`)
+			} else {
+				cmd = a.chatKey(tea.KeyMsg{Type: tea.KeyEnter})
+			}
 			if state == "missing" || state == "redirected" || state == "legacy" {
 				if a.editing || a.editorFile != nil || a.notice == "" {
 					t.Fatalf("unavailable original file launched editor: %s", a.notice)
 				}
 				return
 			}
-			if a.editorFile == nil {
+			if a.editorFile == nil && state != "newline" {
 				t.Fatalf("editor did not prepare: %s", a.notice)
 			}
 			f := a.editorFile
@@ -166,8 +181,36 @@ func TestCompletedFileEditorFailureAndOwnership(t *testing.T) {
 				a.Session.ID = session.ID()
 			}
 			runWorkspace(t, a, cmd, func(ctx context.Context, loop func(func() tea.Cmd)) error {
-				return settled(ctx, loop, func() bool { return !a.editing })
+				if state == "newline" {
+					if err := sent(ctx, seen, "wrote notes.txt"); err != nil {
+						return err
+					}
+					if err := settled(ctx, loop, func() bool { return !a.busy && a.call == nil }); err != nil {
+						return err
+					}
+					if err := os.WriteFile(file, []byte("current"), 0640); err != nil {
+						return err
+					}
+					loop(func() tea.Cmd {
+						a.Session.Messages = []session.Message{e.Message()}
+						a.focus, a.follow, a.chatCursor = "chat", false, 0
+						cmd := a.chatKey(tea.KeyMsg{Type: tea.KeyEnter})
+						f = a.editorFile
+						return cmd
+					})
+				}
+				if err := settled(ctx, loop, func() bool { return !a.editing && a.historyWork == nil && a.pendingFileEdit == nil }); err != nil {
+					return err
+				}
+				if state == "newline" {
+					loop(func() tea.Cmd { return a.runCommand("undo") })
+					return settled(ctx, loop, func() bool { return a.historyWork == nil })
+				}
+				return nil
 			}, strings.NewReader(""))
+			if f == nil {
+				t.Fatal("completed row did not prepare its editor")
+			}
 			notice := a.notice
 			a.Update(editedMsg{owner: a.conversation, Kind: "file", File: f})
 			if a.notice != notice {
@@ -189,7 +232,10 @@ func TestCompletedFileEditorFailureAndOwnership(t *testing.T) {
 			count := 1
 			if state == "newline" {
 				count = 2
-				a.undoChanges()
+				history, err := a.Store.FileHistory(a.Session.ID)
+				if err != nil || len(history.Records) != 2 || history.Records[1].Kind != "editor" || history.Records[1].Status != "invalidated" {
+					t.Fatalf("newline edit lost its durable barrier: %+v, %v", history, err)
+				}
 				if data, _ := os.ReadFile(file); string(data) != want {
 					t.Fatal("undo overwrote user's explicit restoration of assistant bytes")
 				}

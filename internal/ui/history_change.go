@@ -38,6 +38,7 @@ func (a *App) startCapturedChange(reply toolReplyMsg, maxBytes, maxRecords int) 
 	a.call.result = &reply
 	work := &fileCaptureWork{reply: reply, source: a.call.result, change: *reply.change, request: captureRequest{writer: a.Session.ID, generation: a.generation, action: session.ID(), kind: "host"}, maxBytes: maxBytes, maxRecords: maxRecords}
 	operation := a.newHistoryOperation()
+	work.request.group = a.captureGroup(operation.root)
 	operation.file = work
 	reply.change.committing = true
 	a.historyWork, a.popup = operation, nil
@@ -56,6 +57,14 @@ func (a *App) newHistoryOperation() *historyOperation {
 		operation.required = operation.required || owner.Session.FileHistory != ""
 	}
 	return operation
+}
+
+// captureGroup uses only provenance committed with this accepted turn.
+func (a *App) captureGroup(root string) uint64 {
+	if a.captureRoot == root && a.captureGeneration == a.generation {
+		return a.captureBoundary
+	}
+	return 0
 }
 
 // dispatchCapturedChange transfers the sole decoded history to an eager, non-waiting worker.

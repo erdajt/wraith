@@ -19,7 +19,9 @@ assert(wraith.config.get("appearance.mouse"))
 local colors = wraith.config.get("themes")
 colors.custom = {bg="#101010", fg="#eeeeee", muted="#888888", accent="#00ff00", second="#ff00ff", border="#444444", warn="#ff8800"}
 wraith.config.setup({themes = colors, theme = "custom"})
-wraith.config.setup({execution = {mode = "agent"}})
+assert(wraith.config.get("execution.file_history_bytes") == 16 * 1024 * 1024)
+assert(wraith.config.get("execution.file_history_records") == 128)
+wraith.config.setup({execution = {mode = "agent", file_history_bytes = 8 * 1024 * 1024, file_history_records = 64}})
 assert(wraith.config.get("execution.mode") == "manual", "a script that still says agent gets manual")
 `
 	if err := os.WriteFile(filepath.Join(dir, "init.lua"), []byte(source), 0600); err != nil {
@@ -32,7 +34,7 @@ assert(wraith.config.get("execution.mode") == "manual", "a script that still say
 	}
 	t.Cleanup(r.Close)
 	got := r.Manifest().Config
-	if got.Context != 32768 || got.Theme != "custom" || got.Appearance.Background != "inherit" || !got.Appearance.Mouse || base.Context != 0 {
+	if got.Context != 32768 || got.Theme != "custom" || got.Appearance.Background != "inherit" || !got.Appearance.Mouse || base.Context != 0 || got.Execution.FileHistoryBytes != 8<<20 || got.Execution.FileHistoryRecords != 64 {
 		t.Fatalf("unexpected effective configuration: %+v", got)
 	}
 	got.Themes["custom"] = config.Palette{}

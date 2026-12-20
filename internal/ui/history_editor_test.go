@@ -22,7 +22,7 @@ type capturedEditorProgram struct {
 
 func (p *capturedEditorProgram) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 	if edited, ok := message.(editedMsg); ok {
-		cmd := p.app.receiveCapturedEdit(edited, 16<<20, 128)
+		_, cmd := p.workspaceProgram.Update(message)
 		p.edits <- edited
 		return p, cmd
 	}
@@ -30,7 +30,7 @@ func (p *capturedEditorProgram) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 	return p, cmd
 }
 
-// runCapturedEditor routes actual external-editor callbacks through the inactive durable adapter.
+// runCapturedEditor observes actual external-editor callbacks after ordinary workspace dispatch.
 func runCapturedEditor(t *testing.T, a *App, first tea.Cmd, work func(context.Context, func(func() tea.Cmd), <-chan editedMsg) error) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
@@ -109,7 +109,7 @@ func TestCapturedEditorProposalAndHistoricalFile(t *testing.T) {
 				}
 				loop(func() tea.Cmd {
 					cmd := a.finishHistory(applied)
-					a.receiveCapturedEdit(edit, 16<<20, 128)
+					a.Update(edit)
 					a.finishHistory(applied)
 					return cmd
 				})
@@ -360,7 +360,7 @@ func TestCapturedEditorWaitsWithFrozenText(t *testing.T) {
 				err = errors.New("completed editor did not retain one unscheduled receipt")
 				return nil
 			}
-			a.receiveCapturedEdit(edited, 16<<20, 128)
+			a.Update(edited)
 			if a.edit("file", "", path, -1) != nil || a.pendingFileEdit != pending {
 				err = errors.New("another file editor replaced the waiting receipt")
 			}

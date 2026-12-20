@@ -177,7 +177,6 @@ type App struct {
 
 	pendingRuns   map[string]runner.Record
 	recoveredRuns map[string]bool
-	watched       map[string][]kept
 	capturedJobs  map[string]*commandCaptureReceipt
 	wrote         map[string][]fileWrite
 	awaited       map[string]time.Time
@@ -301,7 +300,7 @@ func New(c config.Config, p config.Paths, s session.Session, demo bool, extensio
 	a.agentStopped = true
 	a.pendingRuns, a.awaited, a.unsaved = map[string]runner.Record{}, map[string]time.Time{}, map[string]bool{}
 	a.recoveredRuns = map[string]bool{}
-	a.watched, a.wrote = map[string][]kept{}, map[string][]fileWrite{}
+	a.wrote = map[string][]fileWrite{}
 	a.jobs = runner.NewManager(a.history(), c.Execution.MaxJobs)
 	if !demo {
 		recovered, e := a.history().Recover()

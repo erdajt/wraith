@@ -2,7 +2,6 @@ package ui
 
 import (
 	"context"
-	"crypto/sha256"
 	"errors"
 	"os"
 	"path/filepath"
@@ -64,7 +63,8 @@ func TestAChangeToAFileAsksWithItsDiffInManualModeAndIsUndone(t *testing.T) {
 	if err := os.WriteFile(file, []byte("one\ntwo\n"), 0640); err != nil {
 		t.Fatal(err)
 	}
-	var asked, held string
+	var asked, held, written string
+	var writtenMode os.FileMode
 	runWorkspace(t, a, put(a, "notes.txt", `one\nthree\n`), func(ctx context.Context, loop func(func() tea.Cmd)) error {
 		if err := offeredChange(ctx, loop, a); err != nil {
 			return err
@@ -77,7 +77,38 @@ func TestAChangeToAFileAsksWithItsDiffInManualModeAndIsUndone(t *testing.T) {
 		if err := sent(ctx, seen, "wrote notes.txt"); err != nil {
 			return err
 		}
-		return settled(ctx, loop, func() bool { return !a.busy })
+		if err := settled(ctx, loop, func() bool { return !a.busy }); err != nil {
+			return err
+		}
+		data, err := os.ReadFile(file)
+		if err != nil {
+			return err
+		}
+		info, err := os.Stat(file)
+		if err != nil {
+			return err
+		}
+		written, writtenMode = string(data), info.Mode().Perm()
+		loop(func() tea.Cmd { return a.runCommand("undo") })
+		if err := settled(ctx, loop, func() bool { return a.historyWork == nil }); err != nil {
+			return err
+		}
+		data, err = os.ReadFile(file)
+		if err != nil || string(data) != "one\ntwo\n" {
+			return errors.New("undo did not restore the original bytes")
+		}
+		var undoErr error
+		loop(func() tea.Cmd {
+			last := a.Session.Messages[len(a.Session.Messages)-1]
+			if last.Role != "notice" || !strings.Contains(last.Content, "the user undid the file changes of the last turn: notes.txt") {
+				undoErr = errors.New("undo lost its notice")
+			}
+			return a.runCommand("undo")
+		})
+		if undoErr != nil {
+			return undoErr
+		}
+		return settled(ctx, loop, func() bool { return a.historyWork == nil })
 	})
 
 	for _, want := range []string{"FILE CHANGE", "not written · changes notes.txt · +1 −1", "-two", "+three", "reject"} {
@@ -85,10 +116,8 @@ func TestAChangeToAFileAsksWithItsDiffInManualModeAndIsUndone(t *testing.T) {
 			t.Fatalf("the question does not show %q:\n%s", want, asked)
 		}
 	}
-	now, _ := os.ReadFile(file)
-	info, _ := os.Stat(file)
-	if held != "one\ntwo\n" || string(now) != "one\nthree\n" || info.Mode().Perm() != 0640 {
-		t.Fatalf("held %q before the answer and %q after it, mode %v", held, now, info.Mode().Perm())
+	if held != "one\ntwo\n" || written != "one\nthree\n" || writtenMode != 0640 {
+		t.Fatalf("held %q before the answer and %q after it, mode %v", held, written, writtenMode)
 	}
 	if a.agentReads != 0 {
 		t.Fatalf("a change the user applied counts toward the calls a turn makes unasked: %d", a.agentReads)
@@ -111,13 +140,7 @@ func TestAChangeToAFileAsksWithItsDiffInManualModeAndIsUndone(t *testing.T) {
 		t.Fatal("the change did not retain its absolute local target")
 	}
 
-	a.runCommand("undo")
-	now, _ = os.ReadFile(file)
-	last := a.Session.Messages[len(a.Session.Messages)-1]
-	if string(now) != "one\ntwo\n" || last.Role != "notice" || !strings.Contains(last.Content, "the user undid the file changes of the last turn: notes.txt") {
-		t.Fatalf("after the undo the file holds %q and the conversation ends with %q", now, last.Content)
-	}
-	if a.runCommand("undo"); !strings.Contains(a.notice, "changed no file") {
+	if !strings.Contains(a.notice, "no remaining captured file changes") {
 		t.Fatalf("a second undo: %q", a.notice)
 	}
 }
@@ -273,8 +296,12 @@ func TestAChangeIsNotWrittenOverAFileThatChangedMeanwhile(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if now, err := os.ReadFile(file); err != nil || string(now) != want || info.Mode().Perm() != mode || len(a.changed) != 0 {
+			if now, err := os.ReadFile(file); err != nil || string(now) != want || info.Mode().Perm() != mode {
 				t.Fatalf("stale apply left %q, mode %v: %v", now, info.Mode().Perm(), err)
+			}
+			history, err := a.Store.FileHistory(a.Session.ID)
+			if err != nil || len(history.Records) != 1 || history.Records[0].Status != "cancelled" || history.Records[0].After != nil {
+				t.Fatalf("stale apply did not cancel its reservation: %+v, %v", history, err)
 			}
 		})
 	}
@@ -311,20 +338,38 @@ func TestAutoModeAsksForTheHiddenFilesOfAHomeItWorksIn(t *testing.T) {
 // TestUndoGoesBackToWhatTheUserLeftBetweenTwoChanges keeps a change the user made to a file between two changes
 // of one turn: the undo of the turn restores their text, not what the file held before the first change.
 func TestUndoGoesBackToWhatTheUserLeftBetweenTwoChanges(t *testing.T) {
-	a := fixture(t)
-	a.Config.Terminal.Directory = t.TempDir()
+	a, seen := changing(t, "auto")
 	file := filepath.Join(a.runDirectory(), "notes.txt")
-	a.generation = session.ID()
-	write := func(before, after string) {
-		t.Helper()
-		if err := os.WriteFile(file, []byte(after), 0600); err != nil {
-			t.Fatal(err)
-		}
-		a.keepChange(kept{path: file, before: []byte(before), existed: true, mode: 0600, after: sha256.Sum256([]byte(after))})
+	if err := os.WriteFile(file, []byte("first"), 0600); err != nil {
+		t.Fatal(err)
 	}
-	write("first", "second")
-	write("the user's own", "third")
-	a.undoChanges()
+	runWorkspace(t, a, put(a, "notes.txt", "second"), func(ctx context.Context, loop func(func() tea.Cmd)) error {
+		if err := sent(ctx, seen, "wrote notes.txt"); err != nil {
+			return err
+		}
+		if err := settled(ctx, loop, func() bool { return !a.busy && a.call == nil }); err != nil {
+			return err
+		}
+		if err := os.WriteFile(file, []byte("the user's own"), 0600); err != nil {
+			return err
+		}
+		loop(func() tea.Cmd {
+			return calls(a, "put", `{"path":"notes.txt","content":"third"}`)
+		})
+		if err := sent(ctx, seen, "wrote notes.txt"); err != nil {
+			return err
+		}
+		if err := settled(ctx, loop, func() bool { return !a.busy && a.call == nil }); err != nil {
+			return err
+		}
+		loop(func() tea.Cmd { return a.runCommand("undo") })
+		return settled(ctx, loop, func() bool { return a.historyWork == nil })
+	})
+	history, err := a.Store.FileHistory(a.Session.ID)
+	if err != nil || len(history.Records) != 3 || history.Records[0].Generation != history.Records[1].Generation || history.Records[2].Kind != "restore" || history.Records[2].Status != "settled" {
+		t.Fatalf("changes did not share their actual turn: %+v, %v", history, err)
+	}
+
 	if now, _ := os.ReadFile(file); string(now) != "the user's own" {
 		t.Fatalf("the undo wrote %q over what the user left: %s", now, a.notice)
 	}
@@ -337,12 +382,19 @@ func TestSettledChangeSurvivesReplyHoldAndReload(t *testing.T) {
 		if err := offeredChange(ctx, loop, a); err != nil {
 			return err
 		}
+		loop(func() tea.Cmd {
+			a.visualMode = "v"
+			return a.changeAction("apply")
+		})
+		if err := settled(ctx, loop, func() bool {
+			return a.historyWork == nil && a.call != nil && a.call.result != nil && a.call.result.change.settled
+		}); err != nil {
+			return err
+		}
 		checked := make(chan error, 1)
 		loop(func() tea.Cmd {
 			var checkErr error
 			defer func() { checked <- checkErr }()
-			a.visualMode = "v"
-			a.changeAction("apply")
 			if a.call == nil || a.call.result == nil || !a.call.result.change.settled {
 				checkErr = errors.New("written change did not retain its reply during selection")
 				return nil
@@ -378,7 +430,8 @@ func TestSettledChangeSurvivesReplyHoldAndReload(t *testing.T) {
 	if a.plugins == previous || a.call != nil || a.pendingTool != nil || !a.agentStopped || !strings.Contains(last.Content, "file change was applied") || strings.Contains(last.Content, "nothing was shared or changed") {
 		t.Fatalf("reload lost the write outcome: %s", last.Content)
 	}
-	if data, err := os.ReadFile(path); err != nil || string(data) != "after" || len(a.changed) != 1 {
-		t.Fatalf("reload lost the successful write or undo: %q, %v", data, err)
+	history, historyErr := a.Store.FileHistory(a.Session.ID)
+	if data, err := os.ReadFile(path); err != nil || string(data) != "after" || historyErr != nil || len(history.Records) != 1 || history.Records[0].Kind != "host" || history.Records[0].Status != "settled" {
+		t.Fatalf("reload lost the successful write or undo: %q, %v, history=%+v, %v", data, err, history, historyErr)
 	}
 }

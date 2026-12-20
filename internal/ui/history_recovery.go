@@ -112,6 +112,20 @@ func (a *App) recoveryCurrent(state *historyRecovery) bool {
 
 // openHistoryRecovery starts explicit inspection without adopting or replaying interrupted effects.
 func (a *App) openHistoryRecovery() tea.Cmd {
+	if operation := a.historyWork; operation != nil && operation.undo != nil && operation.phase == nil && operation.owner == a.conversation && a.undoOwnerCurrent(operation) {
+		work := operation.undo
+		if work.finish.count == 0 && work.progress == nil {
+			if !a.retireHistory(operation) {
+				return nil
+			}
+		} else {
+			state := &historyRecovery{owner: operation.owner, storage: operation.storage, root: operation.root, session: a.Session.ID, generation: a.generation, values: work.values}
+			work.recovery, a.recovery = state, state
+			a.loadingRecovery(state, "reconciling interrupted undo")
+			return a.dispatchHistoryUndo(operation, "recover", nil)
+		}
+	}
+
 	if a.historyWork != nil {
 		a.notice = "file history is busy · finish or retry its current operation"
 		return nil
@@ -244,6 +258,9 @@ func (a *App) chooseHistoryRecovery(m *menu, choice string) tea.Cmd {
 			return a.openHistoryRecovery()
 		}
 		a.popup = m
+		if a.historyWork.undo != nil && a.historyWork.undo.recovery == state {
+			return a.retryHistoryUndo()
+		}
 		return a.retryHistoryRecovery()
 	}
 	if state.inspection.restore != nil {

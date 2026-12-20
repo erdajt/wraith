@@ -27,6 +27,7 @@ type commandCaptureWork struct {
 	source               *proposal
 	runtime              *plugin.Runtime
 	digest, hooks        [32]byte
+	group                uint64
 	identity             captureIdentity
 	maxBytes, maxRecords int
 	revoked              bool
@@ -63,6 +64,7 @@ func (a *App) startCapturedCommand(p proposal, maxBytes, maxRecords int) (tea.Cm
 	work := &commandCaptureWork{proposal: p, source: a.proposal, runtime: a.plugins, digest: configDigest(a.Config), hooks: a.commandHooks(), maxBytes: maxBytes, maxRecords: maxRecords}
 	work.proposal.launch.Environment = slices.Clone(p.launch.Environment)
 	operation := a.newHistoryOperation()
+	work.group = a.captureGroup(operation.root)
 	operation.command = work
 	a.historyWork, a.popup = operation, nil
 	return a.dispatchCapturedCommand(operation, "prepare", nil), true
@@ -156,7 +158,7 @@ func prepareCommandHistory(ctx context.Context, operation *historyOperation, wor
 		if work.revoked {
 			return captureIdentity{}, nil
 		}
-		candidate, reserved, err := prepareCapturedCommand(ctx, *history, record, 0, work.maxBytes, work.maxRecords)
+		candidate, reserved, err := prepareCapturedCommand(ctx, *history, record, work.group, work.maxBytes, work.maxRecords)
 		if err != nil {
 			return identity, err
 		}

@@ -10,6 +10,8 @@
 ---@field description? string
 
 ---@class Wraith.Execution
+---@field file_history_bytes integer
+---@field file_history_records integer
 ---@field capture_bytes integer
 ---@field tail_bytes integer
 ---@field max_jobs integer
@@ -21,6 +23,8 @@
 ---@field output_context integer
 
 ---@class Wraith.ExecutionPatch
+---@field file_history_bytes? integer
+---@field file_history_records? integer
 ---@field capture_bytes? integer
 ---@field tail_bytes? integer
 ---@field max_jobs? integer

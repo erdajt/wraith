@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"os"
-	"slices"
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -55,6 +54,7 @@ func (a *App) receiveCapturedEdit(message editedMsg, maxBytes, maxRecords int) t
 		}
 		change.committing = true
 		operation = a.newHistoryOperation()
+		work.request.group = a.captureGroup(operation.root)
 		operation.file = work
 		return nil
 	})
@@ -88,9 +88,6 @@ func (a *App) startPendingFileEdit() tea.Cmd {
 // publishCapturedEditor reports an original historical edit without waking a model.
 func (a *App) publishCapturedEditor(operation *historyOperation) tea.Cmd {
 	work := operation.file
-	if work.mutation.written {
-		a.changed = slices.DeleteFunc(a.changed, func(k kept) bool { return k.path == work.change.target })
-	}
 	if work.mutation.err != nil {
 		a.notice = work.mutation.err.Error()
 		return nil

@@ -130,11 +130,6 @@ func TestCapturedCommandOutcomes(t *testing.T) {
 			if len(observed.writes) != wantRows {
 				t.Fatalf("display rows: %d", len(observed.writes))
 			}
-			for _, write := range observed.writes {
-				if len(write.before) != 0 {
-					t.Fatal("presentation retained raw before bytes")
-				}
-			}
 		})
 	}
 }
@@ -314,7 +309,7 @@ func TestCommandCaptureRedactsBeforeClipping(t *testing.T) {
 		t.Fatalf("private output observation: %v, %v", err, observed.err)
 	}
 	write := observed.writes[0]
-	if strings.Contains(write.unified, "PRIVATE-FIRST") || strings.Contains(write.unified, "private-tail") || !strings.Contains(write.unified, "wraith::TOKEN") || len(write.unified) > diffKept+64 || write.added != strings.Count(text, "\n") || write.removed != 0 || len(write.before) != 0 {
+	if strings.Contains(write.unified, "PRIVATE-FIRST") || strings.Contains(write.unified, "private-tail") || !strings.Contains(write.unified, "wraith::TOKEN") || len(write.unified) > diffKept+64 || write.added != strings.Count(text, "\n") || write.removed != 0 {
 		t.Fatal("private output leaked through diff construction or clipping, or changed actual counts")
 	}
 }
