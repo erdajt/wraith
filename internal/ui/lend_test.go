@@ -59,9 +59,12 @@ func TestBackgroundApprovalIsLentToTheScreen(t *testing.T) {
 	if c.popup.Items[c.popup.Index].Value != "view" {
 		t.Fatal("a dialog lent by the tick starts on a choice that runs something")
 	}
-	if view := a.View(); !strings.Contains(view, "APPROVAL REQUIRED · scout") {
-		t.Fatal("the lent dialog is not drawn")
-	}
+	a.within(c, func() tea.Cmd {
+		if view := a.View(); !strings.Contains(view, "APPROVAL REQUIRED · scout") || a.conversation != c {
+			t.Fatal("the lent dialog lost its owner during shown-frame rendering")
+		}
+		return nil
+	})
 	if !a.inputLive() || a.actionAllowed("prompt.send") {
 		t.Fatal("a lent dialog does not hold back other input")
 	}

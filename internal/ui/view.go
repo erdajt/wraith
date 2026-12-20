@@ -12,6 +12,15 @@ import (
 // View composes the workspace frame, including transcript, prompt, status bars and overlays.
 // a waiting request stays in the status line until it is answered: a notice cannot overwrite it.
 func (a *App) View() string {
+	var output string
+	a.within(a.shown, func() tea.Cmd {
+		output = a.view()
+		return nil
+	})
+	return output
+}
+
+func (a *App) view() string {
 	a.promptFrame = promptFrame{}
 	a.regionFrame = nil
 	a.mouseFrame, a.mouseLayout = nil, nil
