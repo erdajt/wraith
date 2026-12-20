@@ -43,7 +43,7 @@ end)
 
 func TestSurfaceStartupBudgetRejectsRepeatedRetainedPayloads(t *testing.T) {
 	r := openTestRuntime(t, `
-local line = string.rep("x", 60000)
+local line = string.rep("<", 60000)
 local lines = {line,line,line,line,line,line,line,line}
 local b = wraith.buffers.create({lines=lines})
 local rejected = false
@@ -60,8 +60,18 @@ assert(wraith.buffers.get_lines(b,0,1).lines[1] == line)
 `)
 	manifest := r.Manifest()
 	encoded, err := json.Marshal(manifest.Surface)
-	if err != nil || len(encoded) > 8<<20 || len(manifest.Surface) >= 128 {
+	if err != nil || len(encoded)+1 > 8<<20 || len(manifest.Surface) < 2 || len(manifest.Surface) >= 128 {
 		t.Fatalf("startup payload budget failed: bytes=%d operations=%d err=%v", len(encoded), len(manifest.Surface), err)
+	}
+
+	next := manifest.Surface[len(manifest.Surface)-1]
+	if next.Operation != "buffer.set_lines" {
+		t.Fatalf("last retained operation was %q", next.Operation)
+	}
+	next.Expected++
+	addition, err := json.Marshal(next)
+	if err != nil || len(encoded)+len(addition)+2 <= 8<<20 {
+		t.Fatalf("startup refused before the byte limit: retained=%d next=%d err=%v", len(encoded), len(addition), err)
 	}
 }
 
