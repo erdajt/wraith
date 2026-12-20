@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -98,6 +99,8 @@ func interactiveStreamingFilePreview(t *testing.T, decision string) {
 	c.AutoStart, c.Titles, c.Animations, c.Tips = false, false, false, true
 	c.Clipboard = nil
 	if decision == "mouse" {
+		c.Animations = true
+		t.Setenv("WRAITH_IMAGES", "0")
 		c.Clipboard = []string{"/bin/sh", "-c", `cat > "$1/copied"; printf x >> "$1/copies"`, "copy", root}
 	}
 	if decision == "notify" {
@@ -230,6 +233,29 @@ require("shroud").setup({
 	wait("W R A I T H")
 	if decision == "mouse" {
 		send("check mouse selection\x13")
+		const header = 5
+		phase := func(name string) {
+			t.Helper()
+			prefix := " WRAITH  02 · " + name
+			for _, dots := range []string{"˙..", ".˙.", "..˙"} {
+				waitScreen(name+dots+" in current answer heading", func(visible string) bool {
+					return strings.Contains(strings.Split(visible, "\n")[header], prefix+dots)
+				})
+			}
+			var rgb uint32
+			if _, err := fmt.Sscanf(c.Palette().FG, "#%x", &rgb); err != nil {
+				t.Fatal(err)
+			}
+			foreground := fmt.Sprintf("38;2;%d;%d;%d", rgb>>16, (rgb>>8)&255, rgb&255)
+			column := strings.Index(strings.Split(visible(), "\n")[header], name)
+			column = ansi.StringWidth(strings.Split(visible(), "\n")[header][:column])
+			waitScreen(name+" foreground sweep", func(string) bool { return screen.Cells[header][column].Style.FG == foreground })
+		}
+		phase("waiting for the model")
+		stream(`{"choices":[{"delta":{"reasoning_content":"check the local fixture"}}]}`)
+		phase("thinking")
+		stream(`{"choices":[{"delta":{"content":"intro\n"}}]}`)
+		phase("responding")
 		content := quoted(lines("row", 1, 40) + "\na界é🙂z")
 		stream(fmt.Sprintf(`{"choices":[{"delta":{"content":%s}}]}`, content))
 		wait("a界é🙂z")
@@ -276,6 +302,17 @@ require("shroud").setup({
 		selection := fmt.Sprintf("48;2;%d;%d;%d", rgb>>16, (rgb>>8)&255, rgb&255)
 		send(fmt.Sprintf("\x1b[<0;5;%dM\x1b[<32;6;%dM", y+1, y+1))
 		waitScreen("held drag highlight", func(string) bool { return screen.Cells[y][3].Style.BG == selection })
+		const notice = 24
+		row := strings.Split(visible(), "\n")[notice]
+		at := strings.Index(row, "responding")
+		if at < 0 {
+			t.Fatalf("native activity missing above prompt: %q", row)
+		}
+		x := ansi.StringWidth(row[:at])
+		foreground := screen.Cells[notice][x].Style.FG
+		waitScreen("animation repaint during held drag", func(string) bool {
+			return screen.Cells[notice][x].Style.FG != foreground && screen.Cells[y][3].Style.BG == selection
+		})
 		stream(`{"choices":[{"delta":{"content":" held-tail"}}]}`)
 		wait("a界é🙂z held-tail")
 		send(fmt.Sprintf("\x1b[<32;8;%dM", y+1))
@@ -311,6 +348,16 @@ require("shroud").setup({
 		waitScreen("idle context hidden", func(visible string) bool {
 			return !strings.HasPrefix(strings.Split(visible, "\n")[1], "current:")
 		})
+		send(strings.Repeat("\x1b[<64;5;5M", 20))
+		waitScreen("completed resting answer header", func(visible string) bool {
+			return strings.TrimSpace(strings.Split(visible, "\n")[header-1]) == "⠳⢶⠞ WRAITH  02"
+		})
+		resting := append([]terminal.Cell(nil), screen.Cells[header-1]...)
+		send(" idle-checked")
+		wait("unsent mouse draft after wheel duplicate-checked idle-checked")
+		if !slices.Equal(resting, screen.Cells[header-1]) {
+			t.Fatal("completed answer header changed on later repaint")
+		}
 		quit()
 		copies, err = os.ReadFile(root + "/copies")
 		if err != nil || string(copies) != "x" || requests.Load() != 1 {
@@ -371,6 +418,9 @@ require("shroud").setup({
 	send("preview a file\x13")
 	fragment(`{"path":"preview.txt","before":` + quoted(lines("old", 1, 60)) + `,"content":` + strings.TrimSuffix(quoted(lines("new", 1, 30)), `"`))
 	wait("new-30")
+	if !strings.Contains(visible(), "WRAITH  02 · preparing put · preview.txt...") {
+		t.Fatal("native file preparation missing from the current heading")
+	}
 	if strings.Contains(visible(), "incomplete") {
 		t.Fatal("unfinished file showed an error")
 	}
