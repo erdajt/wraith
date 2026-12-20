@@ -3,6 +3,7 @@ package store
 import (
 	"bytes"
 	"compress/gzip"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -44,9 +45,15 @@ func TestPrivateFileHistoryRoundTrip(t *testing.T) {
 	if err := s.SaveFileHistory(history); err != nil {
 		t.Fatal(err)
 	}
-	loaded, err := s.FileHistory(history.Root)
+	loaded, err := s.FileHistoryContext(t.Context(), history.Root)
 	if err != nil || !reflect.DeepEqual(loaded, history) {
 		t.Fatalf("private history round trip: %v", err)
+	}
+
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if _, err := s.FileHistoryContext(ctx, history.Root); !errors.Is(err, context.Canceled) {
+		t.Fatalf("cancelled private history read: %v", err)
 	}
 
 	loaded.Records[0].Before.Data[0] = 'x'

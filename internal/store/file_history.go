@@ -22,11 +22,19 @@ var validFileHash = regexp.MustCompile(`^[a-f0-9]{64}$`)
 
 // FileHistory loads private captures independently of conversation snapshots.
 func (s Store) FileHistory(root string) (session.FileHistory, error) {
+	return s.FileHistoryContext(context.Background(), root)
+}
+
+// FileHistoryContext cancels private reads without admitting partially validated captures.
+func (s Store) FileHistoryContext(ctx context.Context, root string) (session.FileHistory, error) {
 	var history session.FileHistory
+	if err := ctx.Err(); err != nil {
+		return history, err
+	}
 	if !validID.MatchString(root) {
 		return history, errors.New("invalid file history root")
 	}
-	data, err := readCompressed(context.Background(), filepath.Join(s.Root, "file-history", root+".json.gz"), maxSession)
+	data, err := readCompressed(ctx, filepath.Join(s.Root, "file-history", root+".json.gz"), maxSession)
 	if err != nil {
 		return history, err
 	}
@@ -45,7 +53,10 @@ func (s Store) FileHistory(root string) (session.FileHistory, error) {
 	if history.Root != root {
 		return history, errors.New("file history root does not match file")
 	}
-	return history, validateFileHistory(history)
+	if err := validateFileHistory(history); err != nil {
+		return history, err
+	}
+	return history, ctx.Err()
 }
 
 // SaveFileHistory validates and atomically replaces one fixed root's captures.
