@@ -11,6 +11,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 	"github.com/erdajt/wraith/internal/contextual"
 	"github.com/erdajt/wraith/internal/session"
+	"github.com/erdajt/wraith/internal/terminal"
 	"github.com/erdajt/wraith/internal/variables"
 )
 
@@ -95,10 +96,30 @@ end)`)
 			t.Fatalf("inline activity missing from native notice: %q", row)
 		}
 	}
+	told(t, a)
 	before := a.statusMark()
-	a.frame++
-	if a.statusMark() != before {
-		t.Fatal("animation changed semantic status")
+	a.notice = "visual frame only"
+	for _, frame := range []int{3, 8} {
+		a.frame = a.workingSince + frame
+		told(t, a)
+		view := a.View()
+		row := strings.Split(ansi.Strip(view), "\n")[a.geometry().noticeRow]
+		at := strings.Index(row, "running lookup")
+		if at < 0 {
+			t.Fatal("inline activity disappeared")
+		}
+		screen := terminal.NewScreen(a.width, a.height, 0)
+		screen.Feed([]byte(strings.ReplaceAll(view, "\n", "\r\n")))
+		tint := a.Config.Palette().Accent
+		if frame == 3 {
+			tint = a.Config.Palette().FG
+		}
+		if screen.Cells[a.geometry().noticeRow][ansi.StringWidth(row[:at])].Style.FG != color(tint, false) {
+			t.Fatal("real inline activity did not shine")
+		}
+		if a.statusMark() != before || a.notice != "visual frame only" {
+			t.Fatal("animation emitted a semantic status event")
+		}
 	}
 
 	runWorkspace(t, a, first, func(ctx context.Context, loop func(func() tea.Cmd)) error {

@@ -71,7 +71,8 @@ func TestWorkspaceNoticeUsesShownOwnerInsideBackgroundWork(t *testing.T) {
 			if g.body.height != body {
 				t.Fatalf("background state changed shown geometry: %+v", g)
 			}
-			if got := ansi.Strip(a.workspaceNotice(a.Config.Palette(), false)); got != want {
+			notice, _, _ := a.workspaceNotice(a.Config.Palette(), false)
+			if got := ansi.Strip(notice); got != want {
 				t.Fatalf("shown notice = %q, want %q", got, want)
 			}
 			if g.noticeRow >= 0 && other.popup == nil {
@@ -106,7 +107,8 @@ func TestWorkspaceNoticeUsesShownOwnerInsideBackgroundWork(t *testing.T) {
 	check(25, strings.Repeat("x", 31)+"… · 2 queued · "+workingText[0]+" shown work")
 	for _, notice := range []string{"4 characters copied", strings.Repeat("x", 100)} {
 		a.notice = notice
-		row := ansi.Truncate(ansi.Strip(a.workspaceNotice(a.Config.Palette(), true)), a.width-4, "…")
+		formatted, _, _ := a.workspaceNotice(a.Config.Palette(), true)
+		row := ansi.Truncate(ansi.Strip(formatted), a.width-4, "…")
 		if !strings.HasPrefix(row, ansi.Truncate(notice, 32, "…")) || !strings.Contains(row, "2 queued") || strings.Contains(row, workingText[0]) {
 			t.Fatalf("fading lost feedback or queued count: %q", row)
 		}

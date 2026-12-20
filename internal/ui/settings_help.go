@@ -58,6 +58,7 @@ var settingDescriptions = map[string]string{
 	"editor":                        "Executable and arguments for the external editor, default [nvim]. The file path is appended as a literal argument. Save and exit applies changes; quitting without saving discards them. Invalid saved edits remain on disk with a recovery path. This does not depend on the EDITOR environment variable.",
 	"edit":                          "Open the full config.yaml in your configured editor. Save and exit to validate and apply it. Invalid settings do not replace the active configuration; the temporary file remains available for correction.",
 
+	"appearance.activity_shine":   "Sweep a foreground highlight over active response and activity text. Animations must also be enabled.",
 	"appearance.response_status":  "Show the current activity beside the assistant heading. Animations controls butterfly motion and dots.",
 	"appearance.latest_user":      "Show the latest sent user message below the header while the assistant works. A plugin context region controls its own display.",
 	"appearance.user_highlight":   "Shade sent user-message bodies with the theme user_bg color.",

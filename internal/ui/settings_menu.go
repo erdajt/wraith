@@ -30,7 +30,7 @@ func (a *App) settingsCategory(category string) {
 		"model":       {"provider", "model", "thinking", "context", "reply_limit", "threads", "auto_start", "titles", "providers"},
 		"execution":   {"execution.mode", "execution.auto_share", "execution.max_steps", "execution.max_jobs", "execution.max_reads", "execution.command_timeout", "execution.foreground_wait", "execution.output_context", "execution.capture_bytes", "execution.tail_bytes"},
 		"context":     {"context", "compact.mode", "compact.threshold", "compact.keep_turns", "compact.budget"},
-		"appearance":  {"theme", "appearance.background", "appearance.thinking", "appearance.mouse", "appearance.mouse_scroll_lines", "appearance.mouse_auto_copy", "appearance.preview_lines", "appearance.prompt_max_lines", "appearance.prompt_border", "appearance.header_model", "appearance.user_highlight", "appearance.response_status", "appearance.latest_user", "animations", "tips", "themes"},
+		"appearance":  {"theme", "appearance.background", "appearance.thinking", "appearance.mouse", "appearance.mouse_scroll_lines", "appearance.mouse_auto_copy", "appearance.preview_lines", "appearance.prompt_max_lines", "appearance.prompt_border", "appearance.header_model", "appearance.user_highlight", "appearance.activity_shine", "appearance.response_status", "appearance.latest_user", "animations", "tips", "themes"},
 		"terminals":   {"terminal.overlay_width", "terminal.overlay_height", "terminal.split_width", "terminal.background", "terminal.foreground", "terminal.scrollback", "terminal.directory", "shell"},
 		"keys":        {"leader", "bindings", "keys", "keymaps", "key_timeout", "escape_cancels", "editor", "clipboard"},
 	}

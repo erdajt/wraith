@@ -38,6 +38,7 @@
 ---@field scope? string
 
 ---@class Wraith.Appearance
+---@field activity_shine boolean
 ---@field response_status boolean
 ---@field latest_user boolean
 ---@field user_highlight boolean
@@ -52,6 +53,7 @@
 ---@field thinking boolean
 
 ---@class Wraith.AppearancePatch
+---@field activity_shine? boolean
 ---@field response_status? boolean
 ---@field latest_user? boolean
 ---@field user_highlight? boolean

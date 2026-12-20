@@ -234,6 +234,7 @@ func TestResponseHeadingRequiresCurrentAssistantWork(t *testing.T) {
 func TestResponseHeadingFitsNarrowWidthsAndRuntimeSettings(t *testing.T) {
 	a := pluginFixture(t, `wraith.commands.create("heading", function(ctx)
 	wraith.config.set("appearance.response_status", ctx.argument == "on")
+	wraith.config.set("appearance.activity_shine", ctx.argument == "on")
 end)`)
 	a.width, a.height, a.busy, a.agentStopped = 50, 30, true, false
 	a.Session.Model, a.Session.Provider = a.Config.Model, a.Config.Provider
@@ -243,7 +244,7 @@ end)`)
 		t.Fatal("narrow heading lost its phase or fixed dot cells")
 	}
 	for _, width := range []int{3, 4, 5, 8, 9, 12, 50} {
-		text := messageHeading("界é界", a.partial, 2, false, width, workingText[0], "", a.Config.Palette())
+		text := messageHeading("界é界", a.partial, 2, false, width, -1, workingText[0], "", a.Config.Palette())
 		if ansi.StringWidth(text) > width || text != "" && !strings.HasPrefix(ansi.Strip(text), workingText[0]+" ") || strings.Contains(ansi.Strip(text), "e…") {
 			t.Fatalf("width %d split the icon or grapheme: %q", width, text)
 		}
@@ -253,13 +254,13 @@ end)`)
 	applyPluginEvents(t, a, a.runCommand("heading off"))
 	a.busy = true
 	view := ansi.Strip(a.View())
-	if a.Config.Appearance.ResponseStatus || strings.Contains(view, "02 · connecting") {
+	if a.Config.Appearance.ActivityShine || a.Config.Appearance.ResponseStatus || strings.Contains(view, "02 · connecting") {
 		t.Fatalf("runtime setting did not hide header activity: enabled=%t notice=%q", a.Config.Appearance.ResponseStatus, a.notice)
 	}
 	a.busy = false
 	applyPluginEvents(t, a, a.runCommand("heading on"))
 	a.busy = true
-	if !a.Config.Appearance.ResponseStatus || !strings.Contains(ansi.Strip(a.View()), "02 · connecting") {
+	if !a.Config.Appearance.ActivityShine || !a.Config.Appearance.ResponseStatus || !strings.Contains(ansi.Strip(a.View()), "02 · connecting") {
 		t.Fatal("runtime setting did not restore header activity")
 	}
 	a.settingsCategory("appearance")

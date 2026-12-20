@@ -60,7 +60,17 @@ func (a *App) view() string {
 	}
 
 	if g.noticeRow >= 0 {
-		rows[g.noticeRow] = base(p, "  "+ink(p.Accent, ansi.Truncate(a.workspaceNotice(p, fading), w-4, "…")), w)
+		notice, from, to := a.workspaceNotice(p, fading)
+		clipped := ansi.Truncate(notice, w-4, "…")
+		if ansi.StringWidth(notice) > w-4 {
+			to = min(to, ansi.StringWidth(clipped)-1)
+		}
+		if from >= 0 && to > from {
+			text := ansi.Strip(ansi.Cut(clipped, from, to))
+			text = "\x1b[" + color(p.Accent, false) + "m" + shine(text, a.shineFrame(true), p.Accent, p)
+			clipped = ansi.Cut(clipped, 0, from) + text + ansi.Cut(clipped, to, ansi.StringWidth(clipped))
+		}
+		rows[g.noticeRow] = base(p, "  "+ink(p.Accent, clipped), w)
 	}
 	if g.commandRow >= 0 {
 		footer := "  " + keyHints(a.Config.Keys["send"]+" send · "+a.Config.Keys["focus"]+" focus · : commands · /help help · "+a.Config.Keys["quit"]+" quit", p)
@@ -115,7 +125,8 @@ func (a *App) view() string {
 }
 
 // workspaceNotice formats the shown conversation even while a background callback owns the loop.
-func (a *App) workspaceNotice(p palette, fading bool) string {
+func (a *App) workspaceNotice(p palette, fading bool) (string, int, int) {
+	from, to := -1, -1
 	activity := a.activity(a.shown)
 	status := a.noticeText(a.shown.notice, p)
 	waiting := a.waiting()
@@ -143,8 +154,11 @@ func (a *App) workspaceNotice(p palette, fading bool) string {
 		if fading {
 			mark = "   "
 		}
-		status = mark + " " + activity.text(a.shown)
+		label := activity.text(a.shown)
+		status = mark + " " + label
 		if activity.active {
+			from = ansi.StringWidth(mark) + 1
+			to = from + ansi.StringWidth(label)
 			status += tip(" · ", a.Config.Keys["cancel"]+" cancels", p)
 		}
 	}
@@ -159,10 +173,19 @@ func (a *App) workspaceNotice(p palette, fading bool) string {
 		}
 		if status != "" {
 			status = " · " + status
+			if from >= 0 {
+				shift := ansi.StringWidth(notice+queued) + 3
+				from, to = from+shift, to+shift
+			}
 		}
 		status = notice + queued + status
 	} else if queued != "" {
-		status = ansi.Truncate(status, max(1, a.width-4-ansi.StringWidth(queued)), "…") + queued
+		limit := max(1, a.width-4-ansi.StringWidth(queued))
+		clipped := ansi.Truncate(status, limit, "…")
+		if from >= 0 && ansi.StringWidth(status) > limit {
+			to = min(to, ansi.StringWidth(clipped)-1)
+		}
+		status = clipped + queued
 	}
-	return status
+	return status, from, to
 }

@@ -165,7 +165,7 @@ func (a *App) windowTranscript(view *conversationView, w int, focused bool) []re
 		section, sourceLine, sourceCell = "header", 0, 0
 		if !continued {
 			turns++
-			heading := messageHeading(identity, m, turns, focused && view.selected == i, w, bold(p.Second, workingText[0]), "", p)
+			heading := messageHeading(identity, m, turns, focused && view.selected == i, w, -1, bold(p.Second, workingText[0]), "", p)
 			out = append(out, rendered{Text: heading, Message: i, Turn: turns, Block: -1, Section: section})
 		}
 

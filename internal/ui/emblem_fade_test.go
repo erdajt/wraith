@@ -125,7 +125,8 @@ func TestFirstPromptFadesTheVisibleEmblem(t *testing.T) {
 		if a.handoff != nil || a.workingFrame(true) != 0 {
 			t.Fatal("faded emblem should start its normal loop at rest")
 		}
-		if !strings.Contains(ansi.Strip(a.workspaceNotice(a.Config.Palette(), false)), workingText[0]+" thinking") {
+		notice, _, _ := a.workspaceNotice(a.Config.Palette(), false)
+		if !strings.Contains(ansi.Strip(notice), workingText[0]+" thinking") {
 			t.Fatal("completed fade did not reveal the activity mark")
 		}
 	}

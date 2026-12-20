@@ -13,6 +13,7 @@ func (a *App) drawConversations(rows []string, p palette) bool {
 	jobs := a.commandActivity(a.conversation)
 	active := a.activeAnswer(jobs)
 	identity := a.responseIdentity()
+	shineFrame := a.shineFrame(active >= 0)
 	phase := ""
 	if active >= 0 && a.Config.Appearance.ResponseStatus {
 		phase = a.conversation.activity(jobs).text(a.conversation) + a.responseDots()
@@ -84,7 +85,7 @@ func (a *App) drawConversations(rows []string, p palette) bool {
 							status = phase
 						}
 						mark := a.workingMark(a.workingFrame(line.Message == active), p)
-						content = messageHeading(identity, message, line.Turn, focused && view.selected == line.Message, max(10, place.width-5), mark, status, p)
+						content = messageHeading(identity, message, line.Turn, focused && view.selected == line.Message, max(10, place.width-5), shineFrame, mark, status, p)
 					}
 				}
 				content = highlightMatches(content, query, p)

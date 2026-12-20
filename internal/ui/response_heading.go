@@ -16,7 +16,7 @@ func (c *conversation) responseIdentity() string {
 }
 
 // messageHeading stays one row so animation cannot move the text or its mouse targets.
-func messageHeading(identity string, m session.Message, turn int, selected bool, width int, mark, phase string, p palette) string {
+func messageHeading(identity string, m session.Message, turn int, selected bool, width, shineFrame int, mark, phase string, p palette) string {
 	label, tint := "YOU", p.Accent
 	if m.Role == "assistant" {
 		label, tint = identity, p.Second
@@ -53,7 +53,10 @@ func messageHeading(identity string, m session.Message, turn int, selected bool,
 	room = width - ansi.StringWidth(heading)
 	if phase != "" && room >= 6 {
 		dots := ansi.TruncateLeft(phase, ansi.StringWidth(phase)-3, "")
-		heading += ink(p.Muted, " · "+ansi.Truncate(phase, room-3, dots))
+		phase = ansi.Truncate(phase, room-3, dots)
+		textWidth := ansi.StringWidth(phase) - 3
+		text := shine(ansi.Cut(phase, 0, textWidth), shineFrame, p.Muted, p)
+		heading += ink(p.Muted, " · "+text+ansi.Cut(phase, textWidth, textWidth+3))
 	}
 	return heading
 }
