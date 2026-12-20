@@ -77,11 +77,9 @@ func captureMouseRows(rows []rendered, width int) (*mouseSnapshot, error) {
 
 	snapshot := &mouseSnapshot{rows: make([]mouseRow, len(rows)), width: width}
 	for i, row := range rows {
-		source := mouseSource{message: row.Message, line: row.Source, section: strings.Clone(row.Section), draft: row.Draft}
+		source := mouseCopySource(row)
+		source.section = strings.Clone(source.section)
 		source.draft.field = strings.Clone(source.draft.field)
-		if source.draft.attempt != nil {
-			source.part = row.Part
-		}
 		snapshot.rows[i].source = source
 		for _, span := range row.Copy {
 			if span.Column >= width {
@@ -142,11 +140,7 @@ func (s *mouseSnapshot) selectText(from, to mousePoint) (string, []mouseRange) {
 	if s == nil || len(s.rows) == 0 {
 		return "", nil
 	}
-	from.row, to.row = min(max(0, from.row), len(s.rows)-1), min(max(0, to.row), len(s.rows)-1)
-	from.column, to.column = min(max(0, from.column), s.width-1), min(max(0, to.column), s.width-1)
-	if from.row > to.row || from.row == to.row && from.column > to.column {
-		from, to = to, from
-	}
+	from, to = s.bounds(from, to)
 
 	type sourcePieces struct {
 		source mouseSource

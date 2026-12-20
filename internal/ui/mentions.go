@@ -53,19 +53,21 @@ func visitMentions(content string, visit func(start, end int, id string) bool) b
 		if strings.HasPrefix(strings.TrimSpace(line), "```") {
 			fenced = !fenced
 		} else if !fenced {
-			for offset := 0; offset < len(line); {
+			for offset, ticks := 0, 0; offset < len(line); {
 				at := mention.FindStringIndex(line[offset:])
 				if at == nil {
 					break
 				}
 				start, end := offset+at[0], offset+at[1]
+				ticks += strings.Count(line[offset:start], "`")
 				found := line[start:end]
 				id := strings.Trim(found, "`")
 				spanned := strings.HasPrefix(found, "`") && strings.HasSuffix(found, "`")
-				inside := !spanned && (len(found) != len(id) || strings.Count(line[:start], "`")%2 == 1)
+				inside := !spanned && (len(found) != len(id) || ticks%2 == 1)
 				if !inside && !visit(base+start, base+end, id) {
 					return false
 				}
+				ticks += strings.Count(found, "`")
 				offset = end
 			}
 		}
