@@ -13,10 +13,10 @@ import (
 	"github.com/erdajt/wraith/internal/terminal"
 )
 
-func firstEmblemPrompt(t *testing.T, prompt string, frame int) (*App, emblemOrigin, []string) {
+func firstEmblemPrompt(t *testing.T, prompt string, frame, height int) (*App, emblemOrigin, []string) {
 	t.Helper()
 	a := fixture(t)
-	a.width, a.height, a.frame = 80, 29, frame
+	a.width, a.height, a.frame = 80, height, frame
 	a.Client.HTTP.Transport = transport(func(r *http.Request) (*http.Response, error) { <-r.Context().Done(); return nil, r.Context().Err() })
 	a.Prompt.Set(prompt)
 	a.View()
@@ -35,7 +35,7 @@ func firstEmblemPrompt(t *testing.T, prompt string, frame int) (*App, emblemOrig
 func TestFirstPromptFadesTheVisibleEmblem(t *testing.T) {
 	t.Setenv("WRAITH_IMAGES", "0")
 	for _, initial := range []int{4, 24, 54} {
-		a, origin, before := firstEmblemPrompt(t, "Summarize README.md.", initial)
+		a, origin, before := firstEmblemPrompt(t, "Summarize README.md.", initial, 35)
 		m := a.handoff
 		if m == nil || m.emblemOrigin != origin {
 			t.Fatalf("handoff lost last visible pose: motion=%+v origin=%+v phase=%s", m, origin, a.phase)
@@ -132,14 +132,23 @@ func TestFirstPromptFadesTheVisibleEmblem(t *testing.T) {
 }
 
 func TestHandoffYieldsToTextAndInterruptedRequests(t *testing.T) {
-	a, _, _ := firstEmblemPrompt(t, strings.Repeat("keep ", 13), 30)
+	a, _, _ := firstEmblemPrompt(t, strings.Repeat("keep ", 13), 30, 29)
 	view := ansi.Strip(a.View())
 	if a.handoff != nil || !strings.Contains(view, strings.TrimSpace(strings.Repeat("keep ", 13))) || !strings.Contains(view, "thinking") {
 		t.Fatal("occupied transcript did not keep its text and activity line")
 	}
 
+	a, _, _ = firstEmblemPrompt(t, "hello", 32, 29)
+	if a.handoff == nil {
+		t.Fatal("heading collision fixture did not arm its handoff")
+	}
+	view = ansi.Strip(a.View())
+	if a.handoff != nil || !strings.Contains(view, "WRAITH  02 · thinking") {
+		t.Fatal("new heading phase did not take precedence over colliding artwork")
+	}
+
 	for _, mode := range []string{"reply", "cancel", "reduced motion"} {
-		a, _, _ := firstEmblemPrompt(t, "hello", 32)
+		a, _, _ := firstEmblemPrompt(t, "hello", 32, 29)
 		m := a.handoff
 		switch mode {
 		case "reply":
@@ -211,7 +220,7 @@ func TestHandoffWaitsForAdmissionAndPreservesNewerNotices(t *testing.T) {
 func TestHandoffCannotReturnAfterCancelOrWindowChange(t *testing.T) {
 	for _, action := range []string{"cancel", "window", "completion", "prompt growth"} {
 		t.Run(action, func(t *testing.T) {
-			a, _, _ := firstEmblemPrompt(t, "hello", 32)
+			a, _, _ := firstEmblemPrompt(t, "hello", 32, 29)
 			motion, window := a.handoff, a.windowID
 			if motion == nil {
 				t.Fatal("missing initial handoff")

@@ -129,13 +129,13 @@ wraith.keymap.set("prompt.insert", "jk", {keys="<Esc>"})
 	cursorBG := fmt.Sprintf("48;2;%d;%d;%d", accent>>16, accent>>8&255, accent&255)
 	cursor := func(x, y, oldX, oldY int) {
 		t.Helper()
-		glyph := "◆"
-		if y == 27 {
-			glyph = " "
-		}
 		waitScreen(fmt.Sprintf("cursor at %d,%d", x, y), func(string) bool {
 			cell := screen.Cells[y][x]
-			return cell.Text == glyph && cell.Style.BG == cursorBG && screen.Cells[oldY][oldX].Style.BG != cursorBG
+			glyph := cell.Text == "⠳" || cell.Text == "\U0010eeee\u0305\u0305"
+			if y == 27 {
+				glyph = cell.Text == " "
+			}
+			return glyph && cell.Style.BG == cursorBG && screen.Cells[oldY][oldX].Style.BG != cursorBG
 		})
 	}
 	dividers := func(x, y int) {

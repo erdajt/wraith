@@ -19,6 +19,7 @@ type rendered struct {
 	Thinking     bool
 	Text         string
 	Message      int
+	Turn         int
 	Section      string
 	Source, Cell int
 	Indent       int
@@ -85,6 +86,7 @@ func (a *App) windowTranscript(view *conversationView, w int, focused bool) []re
 		messages = append(messages, a.partial)
 	}
 
+	identity := a.responseIdentity()
 	block, turns, before, last := 0, 0, "", -1
 	gap := func() {
 		section, sourceLine, sourceCell = "gap", 0, 0
@@ -134,21 +136,6 @@ func (a *App) windowTranscript(view *conversationView, w int, focused bool) []re
 			continue
 		}
 
-		label := "YOU"
-		c := p.Accent
-		if m.Role == "assistant" {
-			label = "WRAITH"
-			c = p.Second
-		} else if m.Notice() {
-			label = "NOTICE"
-			c = p.Muted
-		}
-
-		marker := "◇"
-		if focused && view.selected == i {
-			marker = "◆"
-		}
-
 		meta := ""
 		if m.Edited {
 			meta += " · edited"
@@ -178,7 +165,8 @@ func (a *App) windowTranscript(view *conversationView, w int, focused bool) []re
 		section, sourceLine, sourceCell = "header", 0, 0
 		if !continued {
 			turns++
-			add(bold(c, marker+" "+label)+ink(p.Muted, fmt.Sprintf("  %02d%s", turns, meta)), i)
+			heading := messageHeading(identity, m, turns, focused && view.selected == i, w, bold(p.Second, workingText[0]), "", p)
+			out = append(out, rendered{Text: heading, Message: i, Turn: turns, Block: -1, Section: section})
 		}
 
 		thinks := i == len(a.Session.Messages) && a.phase == "thinking" && !a.thinkingSince.IsZero()

@@ -38,7 +38,7 @@ func TestToolCallsReadAsRowsInsideOneAnswer(t *testing.T) {
 
 	text := shown(a)
 	for _, want := range []string{
-		"◇ WRAITH  02\nthe scan is running, reading it.\n  ⎿ read job 3f2a1c9e · lines 1-2 of 412 · running · +2 lines\n  ⎿ ran nmap -sV 10.0.0.5 · cancelled by the assistant · +9 lines\n\n",
+		"⠳⢶⠞ WRAITH  02\nthe scan is running, reading it.\n  ⎿ read job 3f2a1c9e · lines 1-2 of 412 · running · +2 lines\n  ⎿ ran nmap -sV 10.0.0.5 · cancelled by the assistant · +9 lines\n\n",
 		"\ntwo ports are open.\ninterrupted\n  ⎿ job 3f2a1c9e finished · exit 0 · sleep 9\n\nthe other job is done.\n  ⎿ request declined by the user\n",
 	} {
 		if !strings.Contains(text, want) {
@@ -100,7 +100,7 @@ func TestAnAgentRunReadsAsOneAnswer(t *testing.T) {
 		session.Evidence{ID: agent, Kind: "started", Status: "starting", Tool: "agent", Command: call}.Message(),
 		{Role: "assistant", Content: "waiting for its report."},
 	}
-	if text := shown(a); !strings.Contains(text, "◇ WRAITH  02\nstarting an agent.\n  ⎿ agent · create hi file · running\n\nwaiting for its report.\n") || strings.Contains(text, "[tool") {
+	if text := shown(a); !strings.Contains(text, "⠳⢶⠞ WRAITH  02\nstarting an agent.\n  ⎿ agent · create hi file · running\n\nwaiting for its report.\n") || strings.Contains(text, "[tool") {
 		t.Fatalf("a running agent is not one row under the text that started it:\n%s", text)
 	}
 
@@ -113,8 +113,8 @@ func TestAnAgentRunReadsAsOneAnswer(t *testing.T) {
 		session.Message{Role: "assistant", Content: "to see it again:\n\n```sh\ncat hi\n```\n\n```wraith-run\n{\"command\":\"rm hi\",\"reason\":\"tidy up\"}\n```\n"},
 	)
 	text := shown(a)
-	want := "◇ WRAITH  02\nstarting an agent.\n\nwaiting for its report.\n  ⎿ agent · create hi file · done · 10.7s · +1 line\n\nchecking.\n  ⎿ ran cat hi · exit 0 · +1 line\n\nit holds:\n\n╭─\n│ hello\n╰"
-	if !strings.Contains(text, want) || !strings.Contains(text, "◇ YOU  03\nthanks\n\n◇ WRAITH  04\nto see it again:") {
+	want := "⠳⢶⠞ WRAITH  02\nstarting an agent.\n\nwaiting for its report.\n  ⎿ agent · create hi file · done · 10.7s · +1 line\n\nchecking.\n  ⎿ ran cat hi · exit 0 · +1 line\n\nit holds:\n\n╭─\n│ hello\n╰"
+	if !strings.Contains(text, want) || !strings.Contains(text, "◇ YOU  03\nthanks\n\n⠳⢶⠞ WRAITH  04\nto see it again:") {
 		t.Fatalf("the run does not read as one answer:\n%s", text)
 	}
 	for _, unwanted := range []string{"running", "[tool", "reason: verify the file", "│ cat hi\n╰────────────────────────────────────────\n\nreason: verify", "WRAITH  05", "0s"} {

@@ -24,6 +24,7 @@ type judgeMsg struct {
 
 // judgeTimeout bounds the check; a check that takes longer asks the user instead.
 const judgeTimeout = 30 * time.Second
+const judgePhase = "checking the request"
 
 // startJudge asks a separate model call, with a context of its own, whether a request may run unasked.
 // the check takes the conversation like any model work: a prompt typed meanwhile is queued, and cancel ends the turn.
@@ -42,7 +43,7 @@ func (a *App) startJudge(action judge.Action, request *proposal, tool *contextua
 	ctx, cancel := context.WithTimeout(context.Background(), judgeTimeout)
 	a.judgeSerial++
 	client, m := a.Client, judgeMsg{owner: a.conversation, serial: a.judgeSerial, generation: a.generation, request: request, tool: tool}
-	a.cancel, a.busy, a.phase = cancel, true, "checking the request"
+	a.cancel, a.busy, a.phase = cancel, true, judgePhase
 	go func() {
 		defer cancel()
 		response, err := client.Chat(ctx, call, nil)

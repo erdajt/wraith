@@ -93,11 +93,12 @@ func TestActivityRedactsBeforeBoundedDisplay(t *testing.T) {
 func TestActivityWaitsOnlyForCurrentOwnedJobs(t *testing.T) {
 	a := fixture(t)
 	a.generation, a.agentStopped = session.ID(), false
+	a.Session.Messages = []session.Message{{Role: "user", Content: "request"}, {Role: "assistant", Content: "waiting"}}
 	var ids []string
 	for _, title := range []string{"first", "second", "stale"} {
 		id := session.ID()
 		ids = append(ids, id)
-		record := runner.Record{ID: id, Session: a.Session.ID, Generation: a.generation, Title: title, Command: "fixture", Source: "extension:lookup", Directory: a.Directory}
+		record := runner.Record{ID: id, Session: a.Session.ID, Generation: a.generation, Title: title, AgentRequested: title != "first", Command: "fixture", Source: "extension:lookup", Directory: a.Directory}
 		if title == "stale" {
 			record.Generation = "earlier turn"
 		}
@@ -108,6 +109,10 @@ func TestActivityWaitsOnlyForCurrentOwnedJobs(t *testing.T) {
 			t.Fatal(err)
 		}
 		a.awaited[id] = time.Now()
+	}
+
+	if a.activeAnswer(a.commandActivity(a.conversation)) != 1 {
+		t.Fatal("earlier user-owned job hid the assistant-waited answer")
 	}
 
 	for range 20 {
@@ -121,7 +126,7 @@ func TestActivityWaitsOnlyForCurrentOwnedJobs(t *testing.T) {
 		t.Fatal("detached job remained in activity")
 	}
 	delete(a.awaited, ids[1])
-	if a.statusSnapshot()["activity"] != "" || a.statusSnapshot()["working"] != false {
+	if a.statusSnapshot()["activity"] != "" || a.statusSnapshot()["working"] != false || a.activeAnswer(a.commandActivity(a.conversation)) != -1 {
 		t.Fatal("old generation revived current work")
 	}
 }

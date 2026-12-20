@@ -195,7 +195,8 @@ func TestWorkingStatusFollowsWaitedCommandOwnership(t *testing.T) {
 func TestLatestUserStatusSwitchesWithActualAgent(t *testing.T) {
 	a := fixture(t)
 	replies(a, func(string) string { return "finished" })
-	a.Session.Messages = []session.Message{{Role: "user", Content: "root request"}}
+	a.Session.Messages = []session.Message{{Role: "user", Content: "root request"}, {Role: "assistant", Content: "root answer"}}
+	a.width, a.height = 100, 30
 	root := a.shown
 	child := begin(t, a, conversationSpec{Prompt: "child task", Label: "scout"})
 	admitted(t, a, child)
@@ -207,11 +208,18 @@ func TestLatestUserStatusSwitchesWithActualAgent(t *testing.T) {
 	if !native || region.Lines[0] != " › child task" || region.Links[0].Argument != workspaceMessageID(child.Session, 0) {
 		t.Fatal("native strip did not follow the shown child source")
 	}
+	child.Variables = variables.NewSnapshot([]variables.Entry{{Name: "NAME", Value: "scout"}}, nil)
+	if view := ansi.Strip(a.View()); !strings.Contains(view, "wraith::NAME  02") || strings.Contains(view, "WRAITH  02") {
+		t.Fatal("watched child heading lost its redacted identity")
+	}
 	ended(t, a, child)
 	if a.statusSnapshot()["working"] != false || a.geometry().contextRow != -1 {
 		t.Fatal("finished child still working")
 	}
 	a.watch(root.Session.ID)
+	if !strings.Contains(ansi.Strip(a.View()), workingText[0]+" WRAITH  02") {
+		t.Fatal("returning to root retained the child heading")
+	}
 	if a.latestUserStatus()["text"] != "root request" || a.statusSnapshot()["working"] != false || a.geometry().contextRow != -1 {
 		t.Fatal("returning to root retained child state")
 	}

@@ -377,7 +377,7 @@ require("shroud").setup({
 	absent(marker)
 	absent(root + "/preview.txt")
 	for y, row := range screen.Lines(false, "", "") {
-		if strings.Contains(ansi.Strip(row), "put · preview.txt") {
+		if strings.HasPrefix(strings.TrimSpace(ansi.Strip(row)), "⎿ put · preview.txt · generating") {
 			send(fmt.Sprintf("\x1b[<0;5;%dM\x1b[<0;5;%dm", y+1, y+1))
 			break
 		}
