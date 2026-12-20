@@ -455,14 +455,22 @@ require("shroud").setup({
 	}
 	send("30j")
 	wait("new-31")
-	send("/new-40\r")
-	wait("follow off")
-	wait("new-40")
+	send("/new-40")
+	waitScreen("preview search input", func(visible string) bool {
+		rows := strings.Split(visible, "\n")
+		return strings.Contains(rows[len(rows)-1], "follow off · /new-40 · / search")
+	})
+	send("\r")
+	waitScreen("completed preview search", func(visible string) bool {
+		rows := strings.Split(visible, "\n")
+		return strings.Contains(rows[len(rows)-1], "follow off · NORMAL ") && strings.Contains(strings.Join(rows[2:len(rows)-1], "\n"), "new-40")
+	})
+
 	anchor := ansi.Strip(screen.Lines(false, "", "")[2])
 	fragment(strings.Trim(quoted(" anchored"), `"`))
 	wait("new-40 anchored")
-	if ansi.Strip(screen.Lines(false, "", "")[2]) != anchor {
-		t.Fatal("incoming text moved the scrolled viewport")
+	if current := ansi.Strip(screen.Lines(false, "", "")[2]); current != anchor {
+		t.Fatalf("incoming text moved the scrolled viewport: %q became %q", anchor, current)
 	}
 	absent(marker)
 	send("V")
