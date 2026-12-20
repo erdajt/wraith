@@ -49,6 +49,9 @@ func (a *App) revealCursor(count int) {
 // chatKey handles counted conversation motions, selection and message actions.
 func (a *App) chatKey(k tea.KeyMsg) tea.Cmd {
 	key := k.String()
+	if key != "y" {
+		a.mouseSelection = nil
+	}
 	if a.chatMotionPending != "" {
 		return a.moveChatText(key, 1)
 	}
@@ -121,6 +124,11 @@ func (a *App) chatKey(k tea.KeyMsg) tea.Cmd {
 // chatInput navigates transcript text without opening editors or running workspace commands.
 func (a *App) chatInput(k tea.KeyMsg) tea.Cmd {
 	key := k.String()
+	if key == "y" && a.mouseSelection != nil {
+		return a.yankMouseSelection(false)
+	}
+	a.mouseSelection = nil
+
 	if a.visualMode != "" && (key == "y" || key == "Y") {
 		return a.yank()
 	}

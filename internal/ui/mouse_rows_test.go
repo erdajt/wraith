@@ -122,8 +122,11 @@ func TestNativeRowReleaseRetainsOriginalAction(t *testing.T) {
 			if (a.popup != nil) != want || a.mousePress != nil || a.Session.ID != id || a.Prompt.String() != draft {
 				t.Fatalf("release changed wrong destination or draft: popup=%v, notice=%q", a.popup, a.notice)
 			}
-			if !want && (!reflect.DeepEqual(before, *a.conversationView) || window != a.windowID || focus != a.focus) {
+			if !want && change != "motion" && (!reflect.DeepEqual(before, *a.conversationView) || window != a.windowID || focus != a.focus) {
 				t.Fatal("canceled release changed navigation or focus")
+			}
+			if change == "motion" && (a.focus != "chat" || string(a.Prompt.Register) != "r") {
+				t.Fatal("drag returning to its origin did not copy only the original cell")
 			}
 			if want {
 				if a.popup.Kind != "fork" || a.popup.Fork.id != target {

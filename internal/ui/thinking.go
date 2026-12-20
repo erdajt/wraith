@@ -47,6 +47,9 @@ func (a *App) mouse(m tea.MouseMsg) tea.Cmd {
 	if a.mousePress != nil {
 		return a.finishMouseRow(m)
 	}
+	if m.Action == tea.MouseActionPress {
+		a.mouseSelection = nil
+	}
 	if a.regionPress != nil {
 		return a.finishRegionPress(m)
 	}

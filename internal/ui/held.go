@@ -13,7 +13,7 @@ import (
 // a draft, a command line, a selection, a key sequence, an open menu, a shell pane and a plugin surface all count,
 // and so does any key pressed within the last second. it is about the user, so it reads the conversation on screen.
 func (a *App) inputLive() bool {
-	if a.mousePress != nil && !a.mousePress.canceled {
+	if a.mouseSelection != nil || a.mousePress != nil && !a.mousePress.canceled {
 		return true
 	}
 	if a.shown.inspection != nil || a.shown.popup != nil || a.lent != nil || a.pluginDialog != nil || a.editing || a.loading {

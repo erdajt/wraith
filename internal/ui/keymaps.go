@@ -91,10 +91,12 @@ func (a *App) key(k tea.KeyMsg) tea.Cmd {
 	}
 	key := k.String()
 	if key == "ctrl+q" || key == a.Config.Keys["quit"] {
+		a.mouseSelection = nil
 		a.keyPending = nil
 		return a.quit()
 	}
 	if key == "ctrl+c" || key == a.Config.Keys["cancel"] {
+		a.mouseSelection = nil
 		a.keyPending = nil
 		return a.cancelInput()
 	}
@@ -112,10 +114,12 @@ func (a *App) key(k tea.KeyMsg) tea.Cmd {
 		a.lastEscape = time.Now()
 	}
 	if key == a.Config.Keys["job_background"] && a.popup == nil && a.shown.inspection == nil && a.pluginDialog == nil && !a.shellFocused() && a.waitedHere() {
+		a.mouseSelection = nil
 		a.keyPending = nil
 		return a.backgroundWaited()
 	}
 	if step := a.turnKey(key); step != 0 && a.popup == nil && a.shown.inspection == nil && a.pluginDialog == nil && a.lent == nil && !a.shellFocused() {
+		a.mouseSelection = nil
 		a.keyPending = nil
 		return a.turnTo(step)
 	}
@@ -168,7 +172,9 @@ func (a *App) mapKey(k tea.KeyMsg, defaults, expired bool) tea.Cmd {
 		for _, hint := range match.Hints {
 			hints = append(hints, hint.Keys+" "+hint.Description)
 		}
-		a.notice = strings.Join(hints, " · ")
+		if a.mouseSelection == nil {
+			a.notice = strings.Join(hints, " · ")
+		}
 		return tea.Tick(time.Duration(a.Config.KeyTimeout)*time.Millisecond, func(time.Time) tea.Msg { return keymapTimeoutMsg(serial) })
 	}
 	a.keyPending = nil
@@ -181,6 +187,7 @@ func (a *App) mapKey(k tea.KeyMsg, defaults, expired bool) tea.Cmd {
 		if match.Input != "" {
 			return a.feedInput(match.Input)
 		}
+		a.mouseSelection = nil
 		return a.runAction(match.Action, "")
 	}
 	if live && len(keys) > 1 {
@@ -233,6 +240,7 @@ func (a *App) keymapTimeout(serial uint64) tea.Cmd {
 		if match.Input != "" {
 			return a.feedInput(match.Input)
 		}
+		a.mouseSelection = nil
 		return a.runAction(match.Action, "")
 	}
 	return a.dispatchKeys(queuedKeysMsg{Keys: keys, Owner: a.keyOwner(), Raw: defaults, Expired: true})

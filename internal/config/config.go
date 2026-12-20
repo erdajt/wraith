@@ -44,6 +44,7 @@ type Appearance struct {
 	PromptBorder     bool   `json:"prompt_border" yaml:"prompt_border"`
 	LatestUser       bool   `json:"latest_user" yaml:"latest_user"`
 	UserHighlight    bool   `json:"user_highlight" yaml:"user_highlight"`
+	MouseAutoCopy    bool   `json:"mouse_auto_copy" yaml:"mouse_auto_copy"`
 	HeaderModel      string `json:"header_model" yaml:"header_model"`
 	PromptMaxLines   int    `json:"prompt_max_lines" yaml:"prompt_max_lines"`
 	PreviewLines     int    `json:"preview_lines" yaml:"preview_lines"`
@@ -109,7 +110,7 @@ type Paths struct{ Config, Data, Cache string }
 
 // Default returns the application's default configuration.
 func Default() Config {
-	return Config{EscapeCancels: true, Titles: true, KeyTimeout: 750, Keymaps: []keymap.Binding{}, Environment: Environment{Scope: "directory"}, Provider: "ollama", Providers: DefaultProviders(), Clipboard: []string{"wl-copy"}, Appearance: Appearance{PromptBorder: true, LatestUser: true, UserHighlight: true, HeaderModel: "auto", Background: "theme", Mouse: true, MouseScrollLines: 3, PreviewLines: 3}, Execution: Execution{CaptureBytes: 8 << 20, TailBytes: 64 << 10, MaxJobs: 4, MaxReads: 150, CommandTimeout: "10m", ForegroundWait: "2m", Mode: "manual", MaxSteps: 150, OutputContext: 8192, AutoShare: "mode"}, Leader: "space", Bindings: DefaultBindings(), AutoStart: true, Version: 4, Host: "http://127.0.0.1:11434", Model: DefaultModel,
+	return Config{EscapeCancels: true, Titles: true, KeyTimeout: 750, Keymaps: []keymap.Binding{}, Environment: Environment{Scope: "directory"}, Provider: "ollama", Providers: DefaultProviders(), Clipboard: []string{"wl-copy"}, Appearance: Appearance{PromptBorder: true, LatestUser: true, UserHighlight: true, MouseAutoCopy: true, HeaderModel: "auto", Background: "theme", Mouse: true, MouseScrollLines: 3, PreviewLines: 3}, Execution: Execution{CaptureBytes: 8 << 20, TailBytes: 64 << 10, MaxJobs: 4, MaxReads: 150, CommandTimeout: "10m", ForegroundWait: "2m", Mode: "manual", MaxSteps: 150, OutputContext: 8192, AutoShare: "mode"}, Leader: "space", Bindings: DefaultBindings(), AutoStart: true, Version: 4, Host: "http://127.0.0.1:11434", Model: DefaultModel,
 		Threads: 6, Temperature: 0.3, Thinking: "auto", Theme: "phosphor",
 		Editor: []string{"nvim"}, Shell: []string{"zsh", "-i"}, KeepAlive: "2m", Timeout: "10m",
 		Terminal: Terminal{Background: "inherit", Foreground: "inherit", OverlayWidth: 0.7, OverlayHeight: 0.6, SplitWidth: 0.4, Scrollback: 5000},

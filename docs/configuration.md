@@ -48,6 +48,7 @@ context accepts any positive integer representable by the binary. model architec
 | `theme` / `themes` | `phosphor` / empty | built-in or custom palette; [details](themes.md) |
 | `appearance.latest_user` | `true` | show the latest sent prompt below the header while the assistant works; click to jump to it. A plugin context region controls its own display |
 | `appearance.user_highlight` | `true` | shade sent user-message bodies using the theme user_bg color |
+| `appearance.mouse_auto_copy` | `true` | copy a conversation mouse selection on release; when false, press y to copy |
 | `appearance.background` | `theme` | theme background or host-terminal inheritance |
 | `appearance.header_model` | `auto` | native header model: auto shows it with at least eight cells available; show reserves space; hide omits it. a full header region controls its own contents |
 | `appearance.prompt_border` | `true` | square frame around the prompt, above the statusline when present |

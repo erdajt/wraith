@@ -9,6 +9,9 @@ import (
 // keyDefault routes unmatched input to the focused vim editor, picker or terminal.
 func (a *App) keyDefault(k tea.KeyMsg) tea.Cmd {
 	key := k.String()
+	if key != "y" {
+		a.mouseSelection = nil
+	}
 	if a.onScreen() && a.inspection != nil {
 		return a.previewKey(a.inspection, k)
 	}
@@ -113,6 +116,7 @@ func (a *App) keyDefault(k tea.KeyMsg) tea.Cmd {
 
 // promptInput applies native editing and clipboard changes without submitting the draft.
 func (a *App) promptInput(k tea.KeyMsg) tea.Cmd {
+	a.mouseSelection = nil
 	a.promptScroll = promptScroll{}
 
 	key := k.String()

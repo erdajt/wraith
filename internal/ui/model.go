@@ -197,6 +197,7 @@ type App struct {
 	mouseFrame                     []mousePaneHit
 	mouseLayout                    []windowPlace
 	mousePress                     *mouseRowPress
+	mouseSelection                 *mouseSelection
 	clipboard                      clipboardState
 	width, height                  int
 	focus                          string

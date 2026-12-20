@@ -69,9 +69,10 @@ func (s *mouseSnapshot) sourceMatches(rows []rendered, source mouseSource, messa
 	return true
 }
 
+// bounds preserves the two native margin columns so a margin-only drag selects no source.
 func (s *mouseSnapshot) bounds(from, to mousePoint) (mousePoint, mousePoint) {
 	from.row, to.row = min(max(0, from.row), len(s.rows)-1), min(max(0, to.row), len(s.rows)-1)
-	from.column, to.column = min(max(0, from.column), s.width-1), min(max(0, to.column), s.width-1)
+	from.column, to.column = min(max(-2, from.column), s.width-1), min(max(-2, to.column), s.width-1)
 	if from.row > to.row || from.row == to.row && from.column > to.column {
 		from, to = to, from
 	}

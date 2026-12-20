@@ -43,38 +43,9 @@ type mousePiece struct {
 
 // captureMouseRows detaches only paintable source; coordinates exclude the native left margin.
 func captureMouseRows(rows []rendered, width int) (*mouseSnapshot, error) {
-	if width <= 0 || width > mouseCopyCells || len(rows) > mouseCopyRows {
-		return nil, errors.New("mouse selection exceeds visible row limits")
+	if err := mouseCopyBounds(rows, width); err != nil {
+		return nil, err
 	}
-	bytes, spans, cells := 0, 0, 0
-	maxInt := int(^uint(0) >> 1)
-	for _, row := range rows {
-		for _, text := range []string{row.Section, row.Draft.field} {
-			if len(text) > mouseCopyBytes-bytes {
-				return nil, errors.New("mouse selection exceeds text limit")
-			}
-			bytes += len(text)
-		}
-		if len(row.Copy) > mouseCopySpans-spans {
-			return nil, errors.New("mouse selection exceeds fragment limit")
-		}
-		spans += len(row.Copy)
-		for _, span := range row.Copy {
-			if span.Start < 0 || span.Offset < 0 || span.Column < 0 || span.Width < 0 || span.Field < 0 ||
-				span.Start > maxInt-len(span.Text) || span.Offset > maxInt-len(span.Text) ||
-				span.Column > mouseCopyCells || span.Width > mouseCopyCells-cells {
-				return nil, errors.New("mouse selection has invalid source geometry")
-			}
-			cells += span.Width
-			for _, text := range []string{span.Text, span.Before} {
-				if len(text) > mouseCopyBytes-bytes {
-					return nil, errors.New("mouse selection exceeds text limit")
-				}
-				bytes += len(text)
-			}
-		}
-	}
-
 	snapshot := &mouseSnapshot{rows: make([]mouseRow, len(rows)), width: width}
 	for i, row := range rows {
 		source := mouseCopySource(row)
@@ -96,6 +67,42 @@ func captureMouseRows(rows []rendered, width int) (*mouseSnapshot, error) {
 		}
 	}
 	return snapshot, nil
+}
+
+func mouseCopyBounds(rows []rendered, width int) error {
+	if width <= 0 || width > mouseCopyCells || len(rows) > mouseCopyRows {
+		return errors.New("mouse selection exceeds visible row limits")
+	}
+	bytes, spans, cells := 0, 0, 0
+	maxInt := int(^uint(0) >> 1)
+	for _, row := range rows {
+		for _, text := range []string{row.Section, row.Draft.field} {
+			if len(text) > mouseCopyBytes-bytes {
+				return errors.New("mouse selection exceeds text limit")
+			}
+			bytes += len(text)
+		}
+		if len(row.Copy) > mouseCopySpans-spans {
+			return errors.New("mouse selection exceeds fragment limit")
+		}
+		spans += len(row.Copy)
+		for _, span := range row.Copy {
+			if span.Start < 0 || span.Offset < 0 || span.Column < 0 || span.Width < 0 || span.Field < 0 ||
+				span.Start > maxInt-len(span.Text) || span.Offset > maxInt-len(span.Text) ||
+				span.Column > mouseCopyCells || span.Width > mouseCopyCells-cells {
+				return errors.New("mouse selection has invalid source geometry")
+			}
+			cells += span.Width
+			for _, text := range []string{span.Text, span.Before} {
+				if len(text) > mouseCopyBytes-bytes {
+					return errors.New("mouse selection exceeds text limit")
+				}
+				bytes += len(text)
+			}
+		}
+	}
+
+	return nil
 }
 
 // mouseFragment returns the same whole painted clusters used by copying and highlighting.

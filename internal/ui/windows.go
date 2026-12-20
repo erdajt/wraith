@@ -69,6 +69,12 @@ func (a *App) chatHeight() int {
 // focusWindow switches views and cancels incomplete motions before accepting new input. a conversation window
 // that was following the end has no cursor of its own yet, so it is given one where it shows.
 func (a *App) focusWindow(id uint64) {
+	a.mouseSelection = nil
+	a.focusWindowAt(id, false)
+}
+
+// focusWindowAt preserves painted coordinates and notice when a drag first takes focus.
+func (a *App) focusWindowAt(id uint64, preserve bool) {
 	view, ok := a.windows[id]
 	if !ok {
 		a.notice = "conversation window is no longer available"
@@ -86,9 +92,11 @@ func (a *App) focusWindow(id uint64) {
 
 	a.windowID, a.conversationView = id, view
 	a.focus = "chat"
-	a.notice = ""
-	if view.surface == nil {
-		a.ensureChatCursor()
+	if !preserve {
+		a.notice = ""
+		if view.surface == nil {
+			a.ensureChatCursor()
+		}
 	}
 }
 

@@ -27,6 +27,7 @@ func (a *App) drawConversations(rows []string, p palette) {
 		lines := a.windowTranscript(view, max(10, place.width-5), focused)
 		start := view.viewportStart(place.height)
 		a.recordMouseRows(place, lines, start)
+		ranges := a.mouseSelectionRanges(place, lines[min(start, len(lines)):min(start+place.height, len(lines))])
 		if focused && view.follow && view.chatCursor >= 0 && view.chatCursor < start {
 			view.chatCursor, view.chatColumn = start, 0
 		}
@@ -50,6 +51,11 @@ func (a *App) drawConversations(rows []string, p palette) {
 				}
 				content = highlightMatches(lines[start+y].Text, query, p)
 				content = view.selectionLine(content, start+y, p, lines)
+				for _, span := range ranges {
+					if span.row == y {
+						content = selectionRange(content, span.left, span.right, p)
+					}
+				}
 				if focused && start+y == view.chatCursor {
 					content = cursorText(content, view.chatColumn, p)
 				}

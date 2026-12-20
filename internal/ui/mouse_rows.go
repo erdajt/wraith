@@ -12,6 +12,7 @@ import (
 type mouseRowHit struct {
 	source   mouseSource
 	paint    [32]byte
+	copy     [32]byte
 	thinking bool
 	user     string
 	held     *question
@@ -29,18 +30,22 @@ type mousePaneHit struct {
 	place                   windowPlace
 	offset                  int
 	rows                    []mouseRowHit
+	copyable                bool
 	badge                   string
 	badgeX, badgeY          int
 	covers                  []windowRect
 }
 
 type mouseRowPress struct {
-	pane     mousePaneHit
-	hit      mouseRowHit
-	x, y     int
-	stamp    [32]byte
-	badge    bool
-	canceled bool
+	pane      mousePaneHit
+	hit       mouseRowHit
+	x, y      int
+	stamp     [32]byte
+	badge     bool
+	canceled  bool
+	action    bool
+	moved     bool
+	selection *mouseSelection
 }
 
 func (a *App) mouseRowHit(row rendered, width int) mouseRowHit {
@@ -60,8 +65,13 @@ func (a *App) recordMouseRows(place windowPlace, lines []rendered, start int) {
 		width: a.width, height: a.height, view: a.windows[place.id], place: place, offset: start,
 	}
 	users := make(map[int]string)
-	for _, row := range lines[min(start, len(lines)):min(start+place.height, len(lines))] {
+	visible := lines[min(start, len(lines)):min(start+place.height, len(lines))]
+	hit.copyable = mouseCopyBounds(visible, place.width-2) == nil
+	for _, row := range visible {
 		entry := a.mouseRowHit(row, place.width)
+		if hit.copyable {
+			entry.copy = mouseCopyStamp(row)
+		}
 		if index := row.Message; index >= 0 && index < len(a.Session.Messages) {
 			message := a.Session.Messages[index]
 			if message.Role == "user" && !message.Notice() {
@@ -145,15 +155,18 @@ func (a *App) cancelMouseRow() {
 		press.canceled = true
 		press.pane, press.hit, press.stamp = mousePaneHit{}, mouseRowHit{}, [32]byte{}
 		press.badge = false
+		press.action, press.selection = false, nil
 	}
 }
 
 func (a *App) resetMouseRows() {
 	a.cancelMouseRow()
+	a.invalidateMouseSelection()
 	a.mouseFrame, a.mouseLayout = nil, nil
 }
 
 func (a *App) reconcileMouseRows() {
+	a.reconcileMouseSelection()
 	if !a.pointerInputAvailable() || !slices.Equal(a.mouseLayout, a.windowPlaces()) {
 		a.mouseFrame = nil
 	}
@@ -162,7 +175,13 @@ func (a *App) reconcileMouseRows() {
 	if press == nil || press.canceled {
 		return
 	}
-	if !a.validMousePane(press.pane, press.x, press.y, press.badge) || !a.mouseRowAuthority(press) {
+	if !a.validMousePane(press.pane, press.x, press.y, press.badge) || press.action && !a.mouseRowAuthority(press) {
+		press.action = false
+	}
+	if press.selection != nil && !a.validMouseSelection(press.selection, false) {
+		press.selection = nil
+	}
+	if press.moved && press.selection == nil || !press.action && press.selection == nil {
 		a.cancelMouseRow()
 	}
 }
@@ -170,7 +189,7 @@ func (a *App) reconcileMouseRows() {
 func (a *App) finishMouseFrame() {
 	a.reconcileMouseRows()
 	press := a.mousePress
-	if press == nil || press.canceled || press.badge {
+	if press == nil || press.canceled || press.badge || !press.action {
 		return
 	}
 	for _, pane := range a.mouseFrame {
@@ -181,7 +200,10 @@ func (a *App) finishMouseFrame() {
 			}
 		}
 	}
-	a.cancelMouseRow()
+	press.action = false
+	if press.selection == nil {
+		a.cancelMouseRow()
+	}
 }
 
 func (a *App) beginMouseRow(m tea.MouseMsg) bool {
@@ -219,6 +241,10 @@ func (a *App) beginMouseRow(m tea.MouseMsg) bool {
 					press.stamp = a.mouseRowStamp(press.hit)
 				}
 				press.canceled = false
+				press.action = true
+				if !press.badge && !a.commandMode && !a.searchMode {
+					press.selection = a.captureMouseSelection(pane, m.X, m.Y)
+				}
 			}
 			break
 		}
@@ -229,17 +255,34 @@ func (a *App) beginMouseRow(m tea.MouseMsg) bool {
 
 func (a *App) finishMouseRow(m tea.MouseMsg) tea.Cmd {
 	press := a.mousePress
-	if m.X != press.x || m.Y != press.y || m.Action == tea.MouseActionPress ||
+	if m.Action == tea.MouseActionPress ||
 		m.Action == tea.MouseActionRelease && m.Button != tea.MouseButtonLeft && m.Button != tea.MouseButtonNone {
 		a.cancelMouseRow()
 	}
 	a.reconcileMouseRows()
+	if !press.canceled && (m.X != press.x || m.Y != press.y || press.moved) {
+		if m.Action != tea.MouseActionMotion && m.Action != tea.MouseActionRelease || m.Button != tea.MouseButtonLeft && m.Button != tea.MouseButtonNone {
+			a.cancelMouseRow()
+		} else {
+			a.moveMouseSelection(press, m.X, m.Y)
+		}
+	}
 	if m.Action != tea.MouseActionRelease || m.Button != tea.MouseButtonLeft && m.Button != tea.MouseButtonNone {
 		return nil
 	}
 
 	a.mousePress = nil
-	if press.canceled || !a.probeMouseRow(press) {
+	if press.canceled {
+		return nil
+	}
+	if press.moved {
+		a.mouseSelection = press.selection
+		if a.Config.Appearance.MouseAutoCopy {
+			return a.yankMouseSelection(true)
+		}
+		return nil
+	}
+	if !press.action || !a.probeMouseRow(press) {
 		return nil
 	}
 	if press.badge {
