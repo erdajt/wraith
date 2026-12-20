@@ -139,12 +139,28 @@ func (s Store) List() ([]session.Session, error) {
 func compressed(path string, v session.Session) error {
 	return fsutil.Atomic(path, func(w io.Writer) error {
 		z := gzip.NewWriter(w)
-		if err := json.NewEncoder(z).Encode(v); err != nil {
+		if err := json.NewEncoder(&boundedWriter{writer: z, remaining: maxSession}).Encode(v); err != nil {
 			_ = z.Close()
 			return err
 		}
 		return z.Close()
 	})
+}
+
+type boundedWriter struct {
+	writer    io.Writer
+	remaining int64
+}
+
+// Write bounds the encoded bytes before compression, including the json newline.
+func (w *boundedWriter) Write(p []byte) (int, error) {
+	if int64(len(p)) > w.remaining {
+		return 0, errors.New("session exceeds storage limit")
+	}
+
+	n, err := w.writer.Write(p)
+	w.remaining -= int64(n)
+	return n, err
 }
 
 // read loads a session with a decompression limit and validates its format.

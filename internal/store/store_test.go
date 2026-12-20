@@ -1,13 +1,84 @@
 package store
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/erdajt/wraith/internal/session"
 )
+
+func TestEncodedStorageLimit(t *testing.T) {
+	s := Store{Root: t.TempDir()}
+	v := session.New("local")
+	v.Created, v.Updated = time.Unix(0, 0).UTC(), time.Unix(0, 0).UTC()
+	v.Draft = "original"
+	if err := s.Save(v); err != nil {
+		t.Fatal(err)
+	}
+	original, err := s.Load(v.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	v.Draft = "\x00\n\"\\<>&"
+	encoded, err := json.Marshal(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	v.Draft += strings.Repeat("x", maxSession-len(encoded)-1)
+	for _, extra := range []int{0, 1} {
+		candidate := v
+		candidate.Draft += strings.Repeat("x", extra)
+		name, err := s.Archive(candidate)
+		if extra == 1 {
+			if err == nil || !strings.Contains(err.Error(), "exceeds storage limit") {
+				t.Fatalf("oversized archive: %v", err)
+			}
+			if _, err := os.Stat(filepath.Join(s.Root, "archives", name)); !os.IsNotExist(err) {
+				t.Fatalf("rejected archive was published: %v", err)
+			}
+			continue
+		}
+
+		if err != nil {
+			t.Fatal(err)
+		}
+		loaded, err := s.ReadArchive(name)
+		if err != nil || !reflect.DeepEqual(loaded, candidate) {
+			t.Fatalf("exact-limit archive did not round trip: %v", err)
+		}
+	}
+
+	v.Draft += strings.Repeat("x", 128)
+	if err := s.Save(v); err == nil || !strings.Contains(err.Error(), "exceeds storage limit") {
+		t.Fatalf("oversized save: %v", err)
+	}
+	loaded, err := s.Load(v.ID)
+	if err != nil || !reflect.DeepEqual(loaded, original) {
+		t.Fatalf("rejected save replaced original: %v", err)
+	}
+
+	for _, directory := range []string{"sessions", "archives"} {
+		path := filepath.Join(s.Root, directory)
+		info, err := os.Stat(path)
+		if err != nil || info.Mode().Perm() != 0o700 {
+			t.Fatalf("private directory %s: %v, %v", directory, info, err)
+		}
+		entries, err := os.ReadDir(path)
+		if err != nil || len(entries) != 1 {
+			t.Fatalf("unexpected files after failed save in %s: %v, %v", directory, entries, err)
+		}
+		info, err = entries[0].Info()
+		if err != nil || !info.Mode().IsRegular() || info.Mode().Perm() != 0o600 {
+			t.Fatalf("private stored file: %v, %v", info, err)
+		}
+	}
+}
 
 func TestArchiveSurvivesActiveReplacement(t *testing.T) {
 	s := Store{Root: t.TempDir()}
