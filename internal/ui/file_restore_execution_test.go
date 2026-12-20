@@ -191,7 +191,7 @@ func TestRestoreProgressOwnership(t *testing.T) {
 			history.Records = append([]session.FileCapture(nil), base.Records...)
 			intent := *base.Restore
 			history.Restore = &intent
-			progress := restoreProgress{root: history.Root, action: intent.Action, sequence: 3, status: "settled", after: base.Records[2].After}
+			progress := restoreProgress{root: history.Root, action: intent.Action, sequence: 3, prior: "pending", status: "settled", after: base.Records[2].After}
 			switch name {
 			case "wrong root":
 				progress.root = session.ID()

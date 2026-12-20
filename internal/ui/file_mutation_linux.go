@@ -23,6 +23,17 @@ type fileTarget struct {
 	directory *os.File
 }
 
+// pinnedFileImage observes a canonical target without following or creating its parent components.
+func pinnedFileImage(path string) (session.FileImage, error) {
+	directory, err := fileDirectory(filepath.Dir(path), false)
+	if err != nil {
+		return session.FileImage{}, err
+	}
+	target := fileTarget{path: path, directory: directory}
+	image, err := target.image()
+	return image, errors.Join(err, directory.Close())
+}
+
 // image observes the pinned leaf and verifies its parent is still at the canonical location.
 func (p fileTarget) image() (session.FileImage, error) {
 	image, err := fileImage(fmt.Sprintf("/proc/self/fd/%d/%s", p.directory.Fd(), filepath.Base(p.path)))

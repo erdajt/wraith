@@ -11,10 +11,10 @@ import (
 )
 
 type restoreProgress struct {
-	root, action string
-	sequence     uint64
-	status       string
-	after        *session.FileState
+	root, action  string
+	sequence      uint64
+	prior, status string
+	after         *session.FileState
 }
 
 // applyRestore executes one authorized step from exclusively owned, durably reserved history.
@@ -55,7 +55,7 @@ func applyRestore(ctx context.Context, storage store.Store, history *session.Fil
 		return nil, errors.Join(err, directory.Close())
 	}
 
-	progress := restoreProgress{root: history.Root, action: intent.Action, sequence: record.Sequence, status: "pending"}
+	progress := restoreProgress{root: history.Root, action: intent.Action, sequence: record.Sequence, prior: "pending", status: "pending"}
 	intent.Applying = record.Sequence
 	if err := storage.SaveFileHistory(*history); err != nil {
 		return &progress, errors.Join(err, directory.Close())
@@ -98,15 +98,18 @@ func saveRestoreProgress(storage store.Store, history *session.FileHistory, prog
 	if history.Root != progress.root || intent == nil || intent.Action != progress.action || progress.sequence < intent.First || progress.sequence >= history.Next || intent.Applying != 0 && intent.Applying != progress.sequence {
 		return errors.New("file restoration progress belongs to another operation")
 	}
-	if progress.status != "pending" && progress.status != "settled" && progress.status != "uncertain" || (progress.status == "settled") != (progress.after != nil) {
+	if progress.prior != "pending" && progress.prior != "uncertain" || progress.prior == "uncertain" && progress.status != "pending" && progress.status != "invalidated" {
+		return errors.New("invalid file restoration progress origin")
+	}
+	if progress.status != "pending" && progress.status != "settled" && progress.status != "uncertain" && progress.status != "invalidated" || (progress.status == "settled" || progress.status == "invalidated") != (progress.after != nil) {
 		return errors.New("invalid file restoration progress")
 	}
 	record := &history.Records[progress.sequence-history.Low]
 	matched := record.Status == progress.status && (record.After == nil && progress.after == nil || record.After != nil && progress.after != nil && *record.After == *progress.after)
-	if !matched && record.Status != "pending" {
+	if !matched && record.Status != progress.prior {
 		return errors.New("file restoration progress conflicts with its saved outcome")
 	}
-	if record.Status == "pending" {
+	if record.Status == "pending" || record.Status == "uncertain" {
 		for sequence := intent.First; sequence < record.Sequence; sequence++ {
 			status := history.Records[sequence-history.Low].Status
 			if status == "pending" || status == "uncertain" {

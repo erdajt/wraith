@@ -3,7 +3,6 @@ package ui
 import (
 	"context"
 	"errors"
-	"path/filepath"
 	"slices"
 
 	"github.com/erdajt/wraith/internal/session"
@@ -48,13 +47,7 @@ func prepareRestore(ctx context.Context, history session.FileHistory, request re
 			return history, conflicts, errors.New("file restoration images exceed history capacity")
 		}
 
-		var before session.FileImage
-		directory, err := fileDirectory(filepath.Dir(path.path), false)
-		if err == nil {
-			target := fileTarget{path: path.path, directory: directory}
-			before, err = target.image()
-			err = errors.Join(err, directory.Close())
-		}
+		before, err := pinnedFileImage(path.path)
 		if cancelled := ctx.Err(); cancelled != nil {
 			return history, conflicts, cancelled
 		}
