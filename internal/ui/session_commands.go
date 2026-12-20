@@ -121,9 +121,12 @@ func (a *App) sessionCommand(name, arg string) tea.Cmd {
 		}
 	case "retry":
 		if operation := a.historyWork; operation != nil {
-			if operation.intent != nil {
+			if operation.intent != nil || operation.readiness != nil {
 				if a.admission != nil {
 					a.admission.failed = false
+				}
+				if a.readinessCurrent(a.readiness) && a.readiness.failed {
+					a.readiness = nil
 				}
 				return nil
 			}
@@ -145,6 +148,10 @@ func (a *App) sessionCommand(name, arg string) tea.Cmd {
 		if a.admission != nil {
 			a.admission.failed = false
 			return a.readPromptHistory()
+		}
+		if a.readinessCurrent(a.readiness) && a.readiness.failed {
+			a.readiness = nil
+			return a.advanceHistory()
 		}
 		if !a.saveDecision() {
 			return nil

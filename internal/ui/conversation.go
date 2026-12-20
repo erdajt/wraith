@@ -65,6 +65,7 @@ type conversation struct {
 	queuedSaved *string
 	admission   *promptAdmission
 	recovery    *historyRecovery
+	readiness   *historyReadiness
 
 	notice string
 	popup  *menu

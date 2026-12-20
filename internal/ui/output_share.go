@@ -65,6 +65,7 @@ func (a *App) shareRun(r runner.Record) tea.Cmd {
 	}
 	a.Session = candidate
 	delete(a.pendingRuns, r.ID)
+	delete(a.recoveredRuns, r.ID)
 	a.notice = "command output shared"
 
 	if r.Status == "cancelled" {

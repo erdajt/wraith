@@ -19,6 +19,7 @@ type historyOperation struct {
 	command        *commandCaptureWork
 	undo           *undoRestoreWork
 	recovery       *recoveryWork
+	readiness      *historyReadiness
 }
 
 type historyPhase struct {
@@ -45,7 +46,7 @@ type historyReadyMsg struct {
 }
 
 func (a *App) ownsHistory(owner *conversation) bool {
-	if a.historyWork != nil && a.historyWork.intent == nil && a.historyWork.owner == owner || a.pendingFileEdit != nil && a.pendingFileEdit.owner == owner {
+	if a.historyWork != nil && a.historyWork.intent == nil && a.historyWork.readiness == nil && a.historyWork.owner == owner || a.pendingFileEdit != nil && a.pendingFileEdit.owner == owner {
 		return true
 	}
 	for _, receipt := range a.capturedJobs {
@@ -84,6 +85,12 @@ func (a *App) advanceHistory() tea.Cmd {
 		return tea.Batch(cmds...)
 	}
 	for _, owner := range a.conversations() {
+		cmds = append(cmds, a.within(owner, a.readPendingHistory))
+		if a.historyWork != nil {
+			return tea.Batch(cmds...)
+		}
+	}
+	for _, owner := range a.conversations() {
 		cmds = append(cmds, a.within(owner, a.readPromptHistory))
 		if a.historyWork != nil {
 			break
@@ -113,6 +120,9 @@ func (a *App) finishHistory(message historyReadyMsg) tea.Cmd {
 		}
 		if operation.recovery != nil {
 			return a.finishHistoryRecovery(operation, result)
+		}
+		if operation.intent == nil && operation.readiness != nil {
+			return a.finishHistoryReadiness(result.prompt)
 		}
 		return a.finishPromptHistory(result.prompt)
 	default:

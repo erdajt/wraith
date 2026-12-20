@@ -171,6 +171,9 @@ func (a *App) finishHistoryRecovery(operation *historyOperation, result historyR
 	work, outcome := operation.recovery, result.recovery
 	state := work.state
 	work.adoption = outcome.adoption
+	if result.err == nil && outcome.adoption != nil {
+		a.invalidateHistoryReadiness(operation)
+	}
 	held := result.err != nil && work.identity.count != 0 && (work.adoption != nil || a.recoveryCurrent(state))
 	if !held && !a.retireHistory(operation) {
 		return nil

@@ -234,6 +234,9 @@ func (a *App) finishCapturedCommand(operation *historyOperation, kind string, re
 }
 
 func (a *App) completeCapturedCommand(operation *historyOperation) tea.Cmd {
+	if operation.command.identity.count > 0 {
+		a.invalidateHistoryReadiness(operation)
+	}
 	if !a.retireHistory(operation) {
 		return nil
 	}

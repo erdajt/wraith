@@ -12,13 +12,14 @@ import (
 	"unicode/utf8"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/erdajt/wraith/internal/editor"
 	"github.com/erdajt/wraith/internal/runner"
 	"github.com/erdajt/wraith/internal/session"
 	"github.com/erdajt/wraith/internal/variables"
 	"golang.org/x/sys/unix"
 )
 
-func historyRecoveryFixture(t *testing.T) (*App, session.FileHistory) {
+func historyRecoveryFixture(t *testing.T, output ...string) (*App, session.FileHistory) {
 	t.Helper()
 	a := fixture(t)
 	a.Directory = t.TempDir()
@@ -31,6 +32,10 @@ func historyRecoveryFixture(t *testing.T) (*App, session.FileHistory) {
 		}
 	}
 	command := runner.Record{ID: session.ID(), Session: a.Session.ID, Generation: session.ID(), Directory: a.Directory, Shell: "/bin/sh", Environment: os.Environ(), Command: "printf changed > a; printf changed > b; printf changed > c"}
+	if len(output) > 0 {
+		command.Command += "; printf '%s' " + editor.Quote(output[0])
+		command.Agent, command.ShareOutput, command.Notify = true, true, true
+	}
 	history := session.FileHistory{Version: 1, Root: a.Session.ID, Low: 1, Next: 1}
 	history, _, err := prepareCapturedCommand(t.Context(), history, command, 1, 16<<20, 128)
 	if err != nil {
@@ -170,8 +175,15 @@ func TestHistoryRecoveryPreservesMenuAndSessionOwnership(t *testing.T) {
 					})
 					return nil
 				})
-				if a.popup != expected || a.notice != "newer notice" || a.historyWork != nil || len(a.Session.Messages) != 0 {
+				if a.popup != expected || a.notice != "newer notice" || len(a.Session.Messages) != 0 {
 					t.Fatal("late recovery reopened or replaced newer UI")
+				}
+				if operation := a.historyWork; replacement == "same session resume" {
+					if operation == nil || operation.readiness == nil || operation.recovery != nil {
+						t.Fatal("replacement did not acquire its own evidence inspection")
+					}
+				} else if operation != nil {
+					t.Fatal("dismissed recovery retained its operation")
 				}
 				if replacement == "same session resume" && a.recovery != nil {
 					t.Fatal("same-ID replacement accepted old recovery metadata")
@@ -258,15 +270,23 @@ func TestHistoryRecoveryDropsStaleUnobservedDecision(t *testing.T) {
 					a.resume(initial.Root)
 					a.finishHistory(ready)
 					a.retryHistoryRecovery()
-					if a.historyWork != nil {
+					if a.historyWork != nil && a.historyWork.readiness == nil {
 						err = errors.New("stale unobserved decision stranded the global history slot")
 						return nil
 					}
-					return a.openHistoryRecovery()
+					return a.advanceHistory()
 				})
 				if err != nil {
 					return err
 				}
+				ready, err = captureReady(ctx, a)
+				if err != nil {
+					return err
+				}
+				loop(func() tea.Cmd {
+					a.finishHistory(ready)
+					return a.runCommand("file-recovery")
+				})
 				ready, err = captureReady(ctx, a)
 				if err == nil {
 					loop(func() tea.Cmd { return a.finishHistory(ready) })

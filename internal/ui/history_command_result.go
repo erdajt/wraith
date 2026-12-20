@@ -51,6 +51,7 @@ func (a *App) publishCapturedJob(operation *historyOperation) tea.Cmd {
 	}
 
 	delete(a.awaited, record.ID)
+	delete(a.recoveredRuns, record.ID)
 	a.pendingRuns[record.ID] = record
 	if record.ShareOutput && !record.OutputHidden && len(observation.writes) > 0 {
 		a.wrote[record.ID] = observation.writes

@@ -232,6 +232,7 @@ func (a *App) finishHistoryUndo(operation *historyOperation, kind string, result
 		return nil
 	}
 	if kind == "finish" || work.finish.count == 0 {
+		a.invalidateHistoryReadiness(operation)
 		if !a.retireHistory(operation) {
 			return nil
 		}

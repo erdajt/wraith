@@ -150,6 +150,9 @@ func (a *App) reconcileJobs() {
 		if record.Session != a.Session.ID || record.Finished.IsZero() || slices.Contains(a.Session.DeliveredRuns, record.ID) {
 			continue
 		}
+		if a.capturedJobs[record.ID] != nil || a.pendingRuns[record.ID].ID != "" {
+			continue
+		}
 		if record.Agent || record.ShareOutput && !record.OutputHidden {
 			record, err = a.history().Load(record.ID)
 			if err != nil {
@@ -158,6 +161,7 @@ func (a *App) reconcileJobs() {
 			}
 		}
 		a.pendingRuns[record.ID] = record
+		a.recoveredRuns[record.ID] = true
 	}
 }
 

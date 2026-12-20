@@ -417,6 +417,7 @@ func (a *App) storeRuns() bool {
 	a.Session = candidate
 	for _, id := range candidate.DeliveredRuns {
 		delete(a.pendingRuns, id)
+		delete(a.recoveredRuns, id)
 		delete(a.wrote, id)
 	}
 	if wake {
@@ -451,13 +452,17 @@ func (a *App) owe() {
 // the owed call stays owed until it starts or its turn ends; a call that could not start is retried
 // when the configuration changes or after a pause, never on every tick.
 func (a *App) deliverRuns() tea.Cmd {
+	cmd := a.advanceHistory()
+	if a.historyWork != nil {
+		return cmd
+	}
 	if a.receiptSession != a.Session.ID || a.receiptGeneration != a.generation || a.agentStopped {
 		a.receiptSession, a.receiptGeneration = "", ""
 	}
 	if a.paused() || !a.storeRuns() || a.receiptSession == "" || !a.canContinue() {
-		return nil
+		return cmd
 	}
-	return a.continueEvidence()
+	return tea.Batch(cmd, a.continueEvidence())
 }
 
 // showRun refreshes the output viewer while preserving frozen text during navigation.
@@ -610,7 +615,11 @@ func (a *App) pendingEvidence() (candidate session.Session, wake, notified bool)
 		}
 		if slices.Contains(candidate.DeliveredRuns, id) {
 			delete(a.pendingRuns, id)
+			delete(a.recoveredRuns, id)
 			delete(a.wrote, id)
+			continue
+		}
+		if !a.recoveredRunReady(id) {
 			continue
 		}
 		candidate.DeliveredRuns = append(candidate.DeliveredRuns, id)

@@ -21,12 +21,13 @@ type promptAdmission struct {
 }
 
 type promptHistoryMsg struct {
-	read     *historyOperation
-	boundary uint64
-	required bool
-	root     *session.Session
-	source   os.FileInfo
-	err      error
+	read      *historyOperation
+	boundary  uint64
+	required  bool
+	root      *session.Session
+	source    os.FileInfo
+	available historyAvailability
+	err       error
 }
 
 // promptReady permits preparation without giving up the request a direct prompt replaces.
@@ -51,18 +52,11 @@ func (a *App) readPromptHistory() tea.Cmd {
 		return nil
 	default:
 	}
-	root := a.Session.Parent
-	if root == "" {
-		root = a.Session.ID
-	}
 	ctx, cancel := context.WithCancel(context.Background())
 	phase := &historyPhase{cancel: cancel, result: make(chan historyResult, 1)}
-	request := &historyOperation{owner: a.conversation, intent: a.admission, root: root, storage: a.Store, phase: phase}
-	request.required = a.Session.FileHistory != ""
-	if owner := a.conversationOf(root); owner != nil {
-		request.live = true
-		request.required = request.required || owner.Session.FileHistory != ""
-	}
+	request := a.newHistoryOperation()
+	request.intent, request.phase = a.admission, phase
+	a.prepareHistoryReadiness(request)
 	a.historyWork = request
 	a.workers.Add(1)
 	go func() {
@@ -105,8 +99,11 @@ func (a *App) finishPromptHistory(m promptHistoryMsg) tea.Cmd {
 	var cmd tea.Cmd
 	if slices.Contains(a.conversations(), owner) && owner.admission == m.read.intent && owner.Session.ID == m.read.intent.session && root == m.read.root {
 		cmd = a.within(owner, func() tea.Cmd {
-			if a.Store != m.read.storage {
-				m.err = errors.New("conversation storage changed during prompt preparation")
+			if !a.readinessCurrent(m.read.readiness) {
+				m.err = errors.New("conversation history references changed during prompt preparation")
+			} else {
+				a.readiness.known, a.readiness.failed = true, m.err != nil
+				a.readiness.available = m.available
 			}
 			if m.err != nil {
 				a.admission.failed = true
@@ -190,8 +187,14 @@ func (a *App) admitPrompt(m promptHistoryMsg) tea.Cmd {
 		submission = &chatSubmission{Session: candidate.ID, From: len(a.Session.Messages), Messages: candidate.Clone().Messages, Draft: strings.Join(words, "\n\n")}
 	}
 	a.Session, a.admission, a.queued, a.queuedSaved = candidate, nil, nil, nil
+	if a.readiness == m.read.readiness {
+		a.readiness.reference, a.readiness.required = candidate.FileHistory, true
+	}
 	if intent.notice != "" && a.notice == intent.notice {
 		a.notice = ""
+	}
+	if a.notice == "" {
+		a.notice = a.historyReadinessNotice()
 	}
 	if a.told < 0 {
 		a.told = len(candidate.Messages)

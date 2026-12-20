@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/erdajt/wraith/internal/runner"
 	"github.com/erdajt/wraith/internal/session"
 )
 
@@ -69,6 +70,25 @@ func TestHistoryRestoreRecoveryNativeDecisions(t *testing.T) {
 				t.Fatal(err)
 			}
 			seen := modelCalls(a, func(string) string { return "unexpected" })
+			var command runner.Record
+			if scenario == "finish settled" {
+				command, err = a.history().Run(t.Context(), runner.Record{ID: session.ID(), Session: a.Session.ID, Directory: a.Directory, Shell: "/bin/sh", Command: "printf restore-held-result", Agent: true, ShareOutput: true}, nil)
+				if err != nil || command.ExitCode != 0 {
+					t.Fatalf("actual reportable command: %v", err)
+				}
+				a.reconcileJobs()
+				runWorkspace(t, a, a.advance(), func(ctx context.Context, loop func(func() tea.Cmd)) error {
+					ready, err := captureReady(ctx, a)
+					if err == nil {
+						loop(func() tea.Cmd { return a.finishHistory(ready) })
+					}
+					return err
+				})
+				candidate, _, _ := a.pendingEvidence()
+				if a.readiness == nil || !a.readiness.known || a.readiness.failed || !a.readiness.available.restore || len(a.readiness.available.commands) != 0 || len(candidate.DeliveredRuns) != 0 {
+					t.Fatal("active restoration did not independently hold recovered evidence")
+				}
+			}
 			runWorkspace(t, a, a.openHistoryRecovery(), func(ctx context.Context, loop func(func() tea.Cmd)) error {
 				ready, err := captureReady(ctx, a)
 				if err != nil {
@@ -181,6 +201,16 @@ func TestHistoryRestoreRecoveryNativeDecisions(t *testing.T) {
 				}
 				if scenario == "finish settled" && current.State != before.State {
 					t.Fatal("finishing settled recovery rewrote a file")
+				}
+				if scenario == "finish settled" {
+					a.loading, a.popup = false, nil
+					if !a.storeRuns() {
+						t.Fatal("resolved restoration did not permit evidence persistence")
+					}
+					conversation, err := a.Store.Load(a.Session.ID)
+					if err != nil || !slices.Equal(conversation.DeliveredRuns, []string{command.ID}) {
+						t.Fatalf("finished restoration did not release its recovered result: %v", err)
+					}
 				}
 			case "adopt ambiguous":
 				if current.State != before.State || saved.Records[3].Status != "invalidated" || *saved.Records[3].After != before.State || saved.Records[4].Status != "cancelled" || !strings.Contains(a.notice, "stopped") {

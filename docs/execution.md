@@ -87,6 +87,8 @@ a command can write a file too. when a command of the assistant's names a file a
 
 `/undo` gives every file the assistant changed in its last turn back what it held before that turn, removes the ones the turn created, and tells the assistant. a file that no longer holds what the assistant wrote, because you or a command changed it since, is left alone and named. a file you changed between two of the turn's changes goes back to what you left in it. what a turn's files held is kept in memory for the conversation while wraith runs, and only for the last turn that changed a file.
 
+`/file-recovery` inspects saved file history without changing files. interrupted captures need an explicit decision before their recovered command evidence reaches the assistant. the menu can accept the current file as a rollback boundary, or offer the recorded restoration's recovery choices. it does not replay a command or recover files that were never captured. an inspection failure keeps evidence pending; `/retry` tries the inspection again. opening another conversation does not adopt its files.
+
 ## ordinary blocks
 
 `<leader>b` or `/blocks` lists the commands the assistant suggested: its fences marked `sh`, `bash`, `zsh`, `shell` or `console`, each numbered in the conversation. a fence in another language, an unmarked fence and anything you pasted yourself are code to read, not blocks, so example output and file contents never appear in the list. enter on a command under the conversation cursor opens it in your editor; enter on an assistant message offers its blocks. selecting run authorizes a tracked run directly.

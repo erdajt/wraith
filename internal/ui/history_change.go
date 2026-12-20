@@ -226,6 +226,9 @@ func (a *App) finishCapturedChange(operation *historyOperation, kind string, res
 }
 
 func (a *App) completeCapturedChange(operation *historyOperation) tea.Cmd {
+	if operation.file.identity.count > 0 {
+		a.invalidateHistoryReadiness(operation)
+	}
 	if !a.retireHistory(operation) {
 		return nil
 	}

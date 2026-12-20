@@ -101,6 +101,8 @@ func (a *App) runNativeCommand(name, arg string) tea.Cmd {
 		return a.backgroundWaited()
 	case "undo":
 		return a.undoChanges()
+	case "file-recovery":
+		return a.openHistoryRecovery()
 	case "history":
 		if id, how, _ := strings.Cut(arg, " "); id != "" {
 			return a.openOutput(id, strings.TrimSpace(how))

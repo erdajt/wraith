@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -228,7 +229,7 @@ func TestCapturedCommandZeroAndUnsupportedOutputs(t *testing.T) {
 }
 
 func TestCapturedCommandKeepsOriginalPrivacyAndSession(t *testing.T) {
-	for _, scenario := range []string{"shared", "hidden", "replaced session"} {
+	for _, scenario := range []string{"shared", "hidden", "unreadable", "replaced session"} {
 		t.Run(scenario, func(t *testing.T) {
 			const secret = "original-private-sentinel"
 			a := capturedCommandFixture(t, "printf placeholder")
@@ -270,6 +271,8 @@ func TestCapturedCommandKeepsOriginalPrivacyAndSession(t *testing.T) {
 							problem = errors.New("actual resume did not replace the root session")
 							return nil
 						}
+					}
+					if scenario == "replaced session" || scenario == "unreadable" {
 						path := filepath.Join(a.Directory, secret+".txt")
 						if problem = os.Remove(path); problem == nil {
 							problem = os.Mkdir(path, 0700)
@@ -289,6 +292,14 @@ func TestCapturedCommandKeepsOriginalPrivacyAndSession(t *testing.T) {
 				}
 				loop(func() tea.Cmd {
 					cmd := a.finishHistory(ready)
+					if scenario == "unreadable" {
+						a.reconcileJobs()
+						a.reconcileJobs()
+						candidate, _, _ := a.pendingEvidence()
+						if a.recoveredRuns[id] || !slices.Contains(candidate.DeliveredRuns, id) {
+							problem = errors.New("reconciliation reclassified a settled live command as restarted ambiguity")
+						}
+					}
 					rows := a.writeRows(id)
 					if scenario == "shared" {
 						if len(rows) != 1 || rows[0].Evidence.Target != filepath.Join(a.Directory, secret+".txt") {
@@ -308,11 +319,21 @@ func TestCapturedCommandKeepsOriginalPrivacyAndSession(t *testing.T) {
 			})
 			history, err := a.Store.FileHistory(original)
 			want := "settled"
-			if scenario == "replaced session" {
+			if scenario == "replaced session" || scenario == "unreadable" {
 				want = "uncertain"
 			}
 			if err != nil || len(history.Records) != 1 || history.Records[0].Writer != original || history.Records[0].Generation != generation || history.Records[0].Status != want || a.historyWork != nil {
 				t.Fatalf("original command authority lost: %+v %v", history, err)
+			}
+			if scenario == "unreadable" {
+				a.loading = false
+				if !a.storeRuns() {
+					t.Fatal("live command evidence did not save")
+				}
+				saved, err := a.Store.Load(original)
+				if err != nil || !slices.Equal(saved.DeliveredRuns, []string{id}) {
+					t.Fatalf("live uncertain observation withheld the actual command result: %v", err)
+				}
 			}
 		})
 	}

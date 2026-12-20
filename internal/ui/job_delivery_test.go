@@ -125,6 +125,7 @@ func TestPendingResultIsIncludedWithNextSubmittedDraft(t *testing.T) {
 
 func TestReconciliationPersistsEvidenceWithoutRestartingAgent(t *testing.T) {
 	a := fixture(t)
+	seen := modelCalls(a, func(string) string { return "unexpected" })
 	r := runner.Record{ID: session.ID(), Session: a.Session.ID, Agent: true, ShareOutput: true, Output: "completed offline", Finished: time.Now()}
 
 	if err := a.history().Save(r); err != nil {
@@ -133,7 +134,9 @@ func TestReconciliationPersistsEvidenceWithoutRestartingAgent(t *testing.T) {
 
 	a.reconcileJobs()
 
-	if cmd := a.deliverRuns(); cmd != nil || a.busy {
+	a.deliverRuns()
+	drain(t, a)
+	if a.busy || !a.agentStopped || len(seen) != 0 {
 		t.Fatal("reconciliation restarted agent")
 	}
 
@@ -142,6 +145,10 @@ func TestReconciliationPersistsEvidenceWithoutRestartingAgent(t *testing.T) {
 
 	if len(a.Session.Messages) != 1 || !strings.Contains(a.Session.Messages[0].Content, "completed offline") {
 		t.Fatal("reconciliation lost or duplicated output")
+	}
+	saved, err := a.Store.Load(a.Session.ID)
+	if err != nil || len(saved.DeliveredRuns) != 1 || saved.DeliveredRuns[0] != r.ID || len(seen) != 0 {
+		t.Fatalf("reconciliation did not persist exactly one stopped-agent result: %v", err)
 	}
 }
 

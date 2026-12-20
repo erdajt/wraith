@@ -12,6 +12,9 @@ import (
 func readPromptRoot(ctx context.Context, request *historyOperation) promptHistoryMsg {
 	history, result := loadHistoryRoot(ctx, request)
 	result.boundary = history.Next
+	if result.err == nil {
+		result.available, result.err = inspectHistoryAvailability(history)
+	}
 	return result
 }
 

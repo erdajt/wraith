@@ -17,6 +17,7 @@ var commandSpecs = []commandSpec{
 	{"jobs", "inspect live session commands and cancel jobs", false},
 	{"background", "let the command the assistant is waiting on carry on in the background", false},
 	{"undo", "give the files the assistant changed in its last turn back what they held before", false},
+	{"file-recovery", "inspect interrupted file history and choose how to recover it", false},
 	{"history", "browse approved commands and saved output", false},
 	{"clear", "start a clean chat and retain saved history", false},
 	{"help", "show commands and key bindings", false},
