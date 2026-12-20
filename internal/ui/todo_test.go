@@ -2,12 +2,19 @@ package ui
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"net/http"
+	"reflect"
 	"strings"
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
+	"github.com/erdajt/wraith/internal/contextual"
+	"github.com/erdajt/wraith/internal/ollama"
+	"github.com/erdajt/wraith/internal/session"
+	"github.com/erdajt/wraith/internal/variables"
 )
 
 // TestTheShippedTaskListIsWrittenByTheAssistantAndChangedByTheUser has the assistant write its list through the
@@ -17,6 +24,7 @@ func TestTheShippedTaskListIsWrittenByTheAssistantAndChangedByTheUser(t *testing
 	a := jobsPageApp(t, `{ page = false }`)
 	a.Config.Execution.Mode = "manual"
 	a.Config = a.Config.WithModelContext(a.Session.Model, 1<<17)
+	a.Client = a.providerClient(a.Config)
 	seen := modelCalls(a, func(string) string { return "noted" })
 
 	var text, row, line, page, after string
@@ -91,5 +99,71 @@ func TestTheShippedTaskListIsWrittenByTheAssistantAndChangedByTheUser(t *testing
 	}
 	if line != "▸ next: match the input · 2/4 · alt+t" {
 		t.Fatalf("the line above the prompt reads %q", line)
+	}
+}
+
+func TestShippedTaskReminderPreservesProtectedEvidence(t *testing.T) {
+	for _, kind := range []string{"ordinary", "shared", "withheld"} {
+		t.Run(kind, func(t *testing.T) {
+			a := jobsPageApp(t, `{ page = false }`)
+			a.Variables = variables.NewSnapshot([]variables.Entry{{Name: "HOST", Value: "private.example"}}, nil)
+			applyPluginEvents(t, a, a.runCommand("todo add inspect the artifact"))
+			client := a.providerClient(a.Config)
+			var sent ollama.Request
+			calls := 0
+			client.HTTP.Transport = transport(func(r *http.Request) (*http.Response, error) {
+				calls++
+				if err := json.NewDecoder(r.Body).Decode(&sent); err != nil {
+					return nil, err
+				}
+				return response(`{"done":true,"message":{"role":"assistant","content":"noted"}}`), nil
+			})
+
+			source := session.New("test-model")
+			source.Messages = []session.Message{{Role: "user", Content: "continue"}}
+			evidence := session.Evidence{ID: session.ID(), Kind: "result", Command: "inspect", Status: "completed", Output: "visible result at private.example", Hidden: kind == "withheld"}
+			if kind != "ordinary" {
+				source.Messages = append(source.Messages, evidence.Message())
+			}
+			before := source.Clone()
+			request := ollama.Request{Model: source.Model, Messages: contextual.Messages(source, ""), Options: ollama.Options{Context: 1 << 17, Predict: 128}}
+			if _, err := client.Chat(t.Context(), request, nil); err != nil {
+				t.Fatal(err)
+			}
+			if calls != 1 || !reflect.DeepEqual(source, before) || !reflect.DeepEqual(request.Messages, contextual.Messages(before, "")) {
+				t.Fatalf("request changed its source or made %d transport calls", calls)
+			}
+
+			want := 2
+			if kind != "ordinary" {
+				want = 4
+			}
+			if len(sent.Messages) != want {
+				t.Fatalf("got %d messages, want %d", len(sent.Messages), want)
+			}
+
+			reminder := sent.Messages[len(sent.Messages)-1]
+			if reminder.Role != "user" || strings.Count(reminder.Content, "task list of this conversation") != 1 || !strings.Contains(reminder.Content, "1. [pending] inspect the artifact") || !strings.Contains(reminder.Content, "the user changed the list after you last wrote it") {
+				t.Fatalf("missing single task reminder: %+v", reminder)
+			}
+			if kind == "ordinary" {
+				if !strings.HasPrefix(reminder.Content, "continue\n\n<wraith-notification>") {
+					t.Fatalf("ordinary user append changed: %q", reminder.Content)
+				}
+			} else {
+				if sent.Messages[1].Content != "continue" || sent.Messages[2].Role != "user" || sent.Messages[2].Content != session.Frame(evidence.Render(a.Variables.Redact)) || !strings.HasPrefix(reminder.Content, "<wraith-notification>") {
+					t.Fatalf("evidence and reminder were not kept separate: %+v", sent.Messages)
+				}
+				if kind == "shared" && !strings.Contains(sent.Messages[2].Content, "visible result at wraith::HOST") || kind == "withheld" && (strings.Contains(sent.Messages[2].Content, "visible result") || !strings.Contains(sent.Messages[2].Content, "output withheld by user")) {
+					t.Fatalf("output sharing changed: %q", sent.Messages[2].Content)
+				}
+			}
+
+			for _, message := range sent.Messages {
+				if strings.Contains(message.Content, "private.example") || message.Evidence != nil {
+					t.Fatal("private evidence reached transport")
+				}
+			}
+		})
 	}
 }
