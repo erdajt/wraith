@@ -3,6 +3,7 @@ package ui
 import (
 	"context"
 	"crypto/sha256"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -205,25 +206,77 @@ func TestAutoModeMakesAChangeInsideTheDirectoryAndAsksOutsideIt(t *testing.T) {
 // TestAChangeIsNotWrittenOverAFileThatChangedMeanwhile leaves a file alone that no longer holds what the change
 // was made from, and tells the assistant to read it again.
 func TestAChangeIsNotWrittenOverAFileThatChangedMeanwhile(t *testing.T) {
-	a, seen := changing(t, "manual")
-	file := filepath.Join(a.Directory, "notes.txt")
-	if err := os.WriteFile(file, []byte("one\n"), 0600); err != nil {
-		t.Fatal(err)
-	}
-	runWorkspace(t, a, put(a, "notes.txt", "two"), func(ctx context.Context, loop func(func() tea.Cmd)) error {
-		if err := offeredChange(ctx, loop, a); err != nil {
-			return err
-		}
-		loop(func() tea.Cmd {
-			if err := os.WriteFile(file, []byte("someone else\n"), 0600); err != nil {
-				t.Error(err)
+	for _, kind := range []string{"contents", "identity", "permissions"} {
+		t.Run(kind, func(t *testing.T) {
+			a, seen := changing(t, "manual")
+			file := filepath.Join(a.Directory, "notes.txt")
+			if err := os.WriteFile(file, []byte("one\n"), 0600); err != nil {
+				t.Fatal(err)
 			}
-			return a.changeAction("apply")
+			want, mode := "one\n", os.FileMode(0600)
+			setup := make(chan error, 1)
+			runWorkspace(t, a, put(a, "notes.txt", "two"), func(ctx context.Context, loop func(func() tea.Cmd)) error {
+				if err := offeredChange(ctx, loop, a); err != nil {
+					return err
+				}
+				loop(func() tea.Cmd {
+					var setupErr error
+					defer func() { setup <- setupErr }()
+					switch kind {
+					case "contents":
+						want = "someone else\n"
+						if err := os.WriteFile(file, []byte(want), mode); err != nil {
+							setupErr = err
+							return nil
+						}
+					case "identity":
+						if err := os.Rename(file, file+".old"); err != nil {
+							setupErr = err
+							return nil
+						}
+						if err := os.WriteFile(file, []byte(want), mode); err != nil {
+							setupErr = err
+							return nil
+						}
+					case "permissions":
+						mode = 0640
+						if err := os.Chmod(file, mode); err != nil {
+							setupErr = err
+							return nil
+						}
+					}
+
+					now, err := fileImage(file)
+					if err != nil {
+						setupErr = err
+						return nil
+					}
+					before := a.offered().before.State
+					if kind == "identity" && now.State.Inode == before.Inode || kind == "permissions" && now.State.Mode == before.Mode {
+						setupErr = errors.New("fixture did not change the approved file identity or permissions")
+						return nil
+					}
+					return a.changeAction("apply")
+				})
+				select {
+				case err := <-setup:
+					if err != nil {
+						return err
+					}
+				case <-ctx.Done():
+					return ctx.Err()
+				}
+				return sent(ctx, seen, "the call failed: notes.txt changed while the change waited: read it again before you change it")
+			})
+
+			info, err := os.Stat(file)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if now, err := os.ReadFile(file); err != nil || string(now) != want || info.Mode().Perm() != mode || len(a.changed) != 0 {
+				t.Fatalf("stale apply left %q, mode %v: %v", now, info.Mode().Perm(), err)
+			}
 		})
-		return sent(ctx, seen, "the call failed: notes.txt changed while the change waited: read it again before you change it")
-	})
-	if now, _ := os.ReadFile(file); string(now) != "someone else\n" || len(a.changed) != 0 {
-		t.Fatalf("the file holds %q", now)
 	}
 }
 

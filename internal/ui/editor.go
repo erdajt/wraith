@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -116,18 +115,17 @@ func (a *App) edit(kind, language, text string, index int) tea.Cmd {
 			a.notice = "the original file location changed · open it directly in your editor"
 			return nil
 		}
-		before, err := fileText(target)
+		before, err := fileImage(target)
 		if err != nil {
 			a.notice = err.Error()
 			return nil
 		}
-		info, err := os.Stat(target)
-		if err != nil {
-			a.notice = err.Error()
+		if !before.State.Exists {
+			a.notice = "the original file no longer exists"
 			return nil
 		}
-		change = &fileChange{Path: target, target: target, before: before, existed: true, mode: info.Mode().Perm()}
-		text = string(before)
+		change = &fileChange{Path: target, target: target, before: before}
+		text = string(before.Data)
 		ext = filepath.Ext(target)
 	case "change":
 		if c := a.offered(); c != nil && filepath.Ext(c.target) != "" {
@@ -299,7 +297,7 @@ func (a *App) applyEdit(m editedMsg) tea.Cmd {
 			a.notice = "the conversation changed while the editor was open"
 			return nil
 		}
-		if text == string(m.Change.before) {
+		if text == string(m.Change.before.Data) {
 			applied = true
 			a.notice = "file unchanged"
 			return nil

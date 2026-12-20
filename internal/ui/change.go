@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -14,6 +13,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/erdajt/wraith/internal/diff"
 	"github.com/erdajt/wraith/internal/fsutil"
+	"github.com/erdajt/wraith/internal/session"
 )
 
 const (
@@ -26,9 +26,7 @@ type fileChange struct {
 	Content string `json:"content"`
 
 	target         string
-	before         []byte
-	existed        bool
-	mode           os.FileMode
+	before         session.FileImage
 	unified        string
 	added, removed int
 	asks           bool
@@ -87,19 +85,6 @@ func (a *App) offered() *fileChange {
 	return a.call.result.change
 }
 
-// fileText reads a file that is one, up to the largest a change may be. a pipe or a device that has taken its
-// place is not opened: a read of one may never end.
-func fileText(path string) ([]byte, error) {
-	info, err := os.Lstat(path)
-	if err != nil {
-		return nil, err
-	}
-	if !info.Mode().IsRegular() {
-		return nil, fmt.Errorf("%s is not a regular file", path)
-	}
-	return fsutil.ReadLimit(path, changeLimit)
-}
-
 // prepareChange reads the file a change is for and works out what the change would do to it and who decides.
 // neither the file nor the new text may be larger than changeLimit.
 func (a *App) prepareChange(c *fileChange) error {
@@ -118,25 +103,16 @@ func (a *App) prepareChange(c *fileChange) error {
 		return fmt.Errorf("resolve change path: %w", err)
 	}
 	target = resolved(filepath.Clean(target))
-	info, err := os.Stat(target)
-	switch {
-	case errors.Is(err, fs.ErrNotExist):
-		c.before, c.existed, c.mode = nil, false, 0o644
-	case err != nil:
-		return err
-	case !info.Mode().IsRegular():
-		return fmt.Errorf("%s is not a regular file", c.Path)
-	default:
-		if c.before, err = fsutil.ReadLimit(target, changeLimit); err != nil {
-			return fmt.Errorf("%s: %w", c.Path, err)
-		}
-		c.existed, c.mode = true, info.Mode().Perm()
+	c.before, err = fileImage(target)
+	if err != nil {
+		return fmt.Errorf("%s: %w", c.Path, err)
 	}
-	if c.existed && string(c.before) == c.Content {
+	if c.before.State.Exists && string(c.before.Data) == c.Content {
 		return errors.New("the file already holds exactly this text: nothing was changed")
 	}
+
 	c.target = target
-	c.unified, c.added, c.removed = diff.Unified(string(c.before), c.Content, 3)
+	c.unified, c.added, c.removed = diff.Unified(string(c.before.Data), c.Content, 3)
 	c.asks, c.concern = a.changeAsks(target)
 	c.prepared = true
 	return nil
@@ -230,7 +206,7 @@ func (a *App) applyChange(result toolReplyMsg) tea.Cmd {
 	}
 	c.settled = true
 
-	a.keepChange(kept{path: c.target, before: c.before, existed: c.existed, mode: c.mode, after: sha256.Sum256([]byte(c.Content))})
+	a.keepChange(kept{path: c.target, before: c.before.Data, existed: c.before.State.Exists, mode: os.FileMode(c.before.State.Mode), after: sha256.Sum256([]byte(c.Content))})
 
 	done := *result.evidence
 	done.Target = c.target
@@ -239,7 +215,7 @@ func (a *App) applyChange(result toolReplyMsg) tea.Cmd {
 	}
 	if done.Title == "" {
 		done.Title = "changed " + a.pathShown(c.target)
-		if !c.existed {
+		if !c.before.State.Exists {
 			done.Title = "created " + a.pathShown(c.target)
 		}
 	}
@@ -255,16 +231,21 @@ func (a *App) applyChange(result toolReplyMsg) tea.Cmd {
 	return a.finishCall(result)
 }
 
-// writeChange refuses stale file contents and redirected locations before replacing text.
+// writeChange refuses changed file identity, contents or permissions before replacing text.
 func writeChange(c *fileChange) error {
 	if len(c.Content) > changeLimit {
 		return fmt.Errorf("the new text is larger than %d kib", changeLimit>>10)
 	}
-	now, err := fileText(c.target)
-	if resolved(c.target) != c.target || c.existed && (err != nil || string(now) != string(c.before)) || !c.existed && !errors.Is(err, fs.ErrNotExist) {
+	now, err := fileImage(c.target)
+	if err != nil || resolved(c.target) != c.target || now.State != c.before.State {
 		return fmt.Errorf("%s changed while the change waited: read it again before you change it", c.Path)
 	}
-	if err := fsutil.Replace(c.target, []byte(c.Content), c.mode); err != nil {
+
+	mode := os.FileMode(0o644)
+	if c.before.State.Exists {
+		mode = os.FileMode(c.before.State.Mode)
+	}
+	if err := fsutil.Replace(c.target, []byte(c.Content), mode); err != nil {
 		return fmt.Errorf("the file was not written: %w", err)
 	}
 	return nil
@@ -287,7 +268,7 @@ func (a *App) changeAction(action string) tea.Cmd {
 		}
 		return a.edit("change", "", c.Content, -1)
 	case "view":
-		a.showDiff("full diff · "+a.pathShown(c.target), string(c.before), c.Content)
+		a.showDiff("full diff · "+a.pathShown(c.target), string(c.before.Data), c.Content)
 		a.popup.Hints = "esc returns to the change"
 	case "modify":
 		what := a.Variables.Redact(a.pathShown(c.target))
@@ -318,11 +299,11 @@ func (a *App) changeEdited(text string) (tea.Cmd, bool) {
 	case strings.TrimSuffix(text, "\n") == strings.TrimSuffix(c.Content, "\n"):
 		a.notice = "nothing changed in the editor · the change still waits for you"
 		return nil, true
-	case c.existed && text == string(c.before):
+	case c.before.State.Exists && text == string(c.before.Data):
 		return a.refuseChange(*a.call.result, "the user set the text back to what the file already held: nothing was changed"), true
 	}
 	c.Content, c.edited = text, true
-	c.unified, c.added, c.removed = diff.Unified(string(c.before), text, 3)
+	c.unified, c.added, c.removed = diff.Unified(string(c.before.Data), text, 3)
 	cmd := a.applyChange(*a.call.result)
 	return cmd, c.settled
 }

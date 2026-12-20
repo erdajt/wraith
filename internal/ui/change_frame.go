@@ -20,7 +20,7 @@ func (a *App) changeFrame() []string {
 		heading += " · your conversation"
 	}
 	what := "changes"
-	if !c.existed {
+	if !c.before.State.Exists {
 		what = "creates"
 	}
 	content := []string{
