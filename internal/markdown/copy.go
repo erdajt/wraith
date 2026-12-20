@@ -54,6 +54,7 @@ func textLines(text string, width int, hard, capture bool) (rows []string, cells
 func positionLines(text, wrapped string, carry, capture bool) (rows []string, cells []int, copies []CopySpan) {
 	plain := ansi.Strip(text)
 	at, source, cell, worn := 0, 0, 0, ""
+	scanned, width := 0, 0
 	for i, row := range strings.Split(wrapped, "\n") {
 		shown := ansi.Strip(row)
 		if carry {
@@ -64,7 +65,15 @@ func positionLines(text, wrapped string, carry, capture bool) (rows []string, ce
 		}
 		at = min(at, len(plain))
 		if carry {
-			cell = ansi.StringWidth(plain[:at])
+			for scanned < at {
+				cluster, _ := ansi.FirstGraphemeCluster(plain[scanned:], ansi.GraphemeWidth)
+				if scanned+len(cluster) > at {
+					break
+				}
+				scanned += len(cluster)
+				width += ansi.StringWidth(cluster)
+			}
+			cell = width + ansi.StringWidth(plain[scanned:at])
 		}
 		rows, cells = append(rows, row), append(cells, cell)
 		at += len(shown)

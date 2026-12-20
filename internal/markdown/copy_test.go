@@ -2,12 +2,37 @@ package markdown
 
 import (
 	"fmt"
+	"reflect"
 	"strings"
 	"testing"
 
 	"github.com/charmbracelet/x/ansi"
 	"github.com/erdajt/wraith/internal/config"
 )
+
+func TestWrappedSourceCoordinates(t *testing.T) {
+	for _, tc := range []struct {
+		text   string
+		width  int
+		rows   []string
+		cells  []int
+		copies []CopySpan
+	}{
+		{"1\ufe0f\u20e3xy", 1, []string{"1", "\ufe0f\u20e3x", "y"}, []int{0, 1, 3},
+			[]CopySpan{{Text: "1", Width: 1}, {Text: "\ufe0f\u20e3x", Start: 1, Width: 1}, {Text: "y", Start: 8, Width: 1}}},
+		{"🇺\x1b[31m🇸\x1b[0mx", 2, []string{"🇺", "\x1b[31m🇸\x1b[0m", "\x1b[31m\x1b[0mx"}, []int{0, 2, 2},
+			[]CopySpan{{Text: "🇺", Width: 2}, {Text: "🇸", Start: 4, Width: 2}, {Text: "x", Start: 8, Width: 1}}},
+		{"same  same   last", 9, []string{"same", "same", "last"}, []int{0, 6, 13},
+			[]CopySpan{{Text: "same", Width: 4}, {Text: "same", Before: "  ", Start: 6, Width: 4}, {Text: "last", Before: "   ", Start: 13, Width: 4}}},
+		{"a\tb\n\nc", 2, []string{"a", "b", "", "c"}, []int{0, 1, 2, 2},
+			[]CopySpan{{Text: "a", Width: 1}, {Text: "b", Before: "\t", Start: 2, Width: 1}, {Before: "\n", Start: 4}, {Text: "c", Before: "\n", Start: 5, Width: 1}}},
+	} {
+		rows, cells, copies := textLines(tc.text, tc.width, false, true)
+		if !reflect.DeepEqual(rows, tc.rows) || !reflect.DeepEqual(cells, tc.cells) || !reflect.DeepEqual(copies, tc.copies) {
+			t.Fatalf("%q: rows %q cells %v copies %+v; want rows %q cells %v copies %+v", tc.text, rows, cells, copies, tc.rows, tc.cells, tc.copies)
+		}
+	}
+}
 
 func TestCopySourcesMatchPaintedFragments(t *testing.T) {
 	for _, tc := range []struct {
