@@ -32,7 +32,7 @@ type fileChange struct {
 	asks           bool
 	concern        string
 
-	prepared, edited, settled, uncertain bool
+	prepared, edited, committing, settled, uncertain bool
 }
 
 type kept struct {
@@ -155,6 +155,9 @@ func (a *App) changeAsks(target string) (bool, string) {
 // that waits until their input is free. a change that cannot be made is the call's failure.
 func (a *App) offerChange(result toolReplyMsg) tea.Cmd {
 	c := result.change
+	if c.committing {
+		return nil
+	}
 	if !c.prepared {
 		if err := a.prepareChange(c); err != nil {
 			return a.refuseChange(result, err.Error())
@@ -202,7 +205,7 @@ func (a *App) applyChange(result toolReplyMsg) tea.Cmd {
 	}
 
 	c := result.change
-	if c.settled {
+	if c.settled || c.committing {
 		return nil
 	}
 	return a.finishChange(result, writeChange(c))
@@ -287,6 +290,10 @@ func (a *App) changeAction(action string) tea.Cmd {
 		a.popup = nil
 		return nil
 	}
+	if c.committing && action != "cancel" && action != "modify" && action != "view" {
+		return nil
+	}
+
 	switch action {
 	case "apply":
 		a.popup = nil
@@ -300,6 +307,13 @@ func (a *App) changeAction(action string) tea.Cmd {
 		a.showDiff("full diff · "+a.pathShown(c.target), string(c.before.Data), c.Content)
 		a.popup.Hints = "esc returns to the change"
 	case "modify":
+		if a.changeAuthorized() {
+			a.declineChange()
+			if a.onScreen() {
+				a.focus, a.Prompt.Mode = "prompt", "insert"
+			}
+			return nil
+		}
 		what := a.Variables.Redact(a.pathShown(c.target))
 		a.popup = nil
 		a.stopAgent("decline")
@@ -319,7 +333,7 @@ func (a *App) changeAction(action string) tea.Cmd {
 func (a *App) changeEdited(text string) (tea.Cmd, bool) {
 	c := a.offered()
 	switch {
-	case c == nil:
+	case c == nil || c.committing:
 		a.notice = "the change is no longer waiting"
 		return nil, false
 	case len(text) > changeLimit:
@@ -343,8 +357,13 @@ func (a *App) declineChange() {
 	if c := a.offered(); c != nil {
 		what = "the change to " + a.Variables.Redact(a.pathShown(c.target))
 	}
+	authorized := a.changeAuthorized()
 	a.popup = nil
 	a.stopAgent("decline")
+	if authorized {
+		a.unanswered("the user stopped the turn after authorizing the file change; its outcome is still being saved. inspect the file before changing it again.", "turn stopped · file change outcome is being saved", "inspect the file · its write was already authorized")
+		return
+	}
 	a.unanswered("the user declined "+what+"; the file was not changed.", "you declined "+what, "change declined")
 }
 

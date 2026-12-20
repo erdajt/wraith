@@ -55,7 +55,7 @@ func (a *App) readPromptHistory() tea.Cmd {
 		root = a.Session.ID
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	phase := &historyPhase{cancel: cancel, result: make(chan promptHistoryMsg, 1)}
+	phase := &historyPhase{cancel: cancel, result: make(chan historyResult, 1)}
 	request := &historyOperation{owner: a.conversation, intent: a.admission, root: root, storage: a.Store, phase: phase}
 	request.required = a.Session.FileHistory != ""
 	if owner := a.conversationOf(root); owner != nil {
@@ -66,7 +66,7 @@ func (a *App) readPromptHistory() tea.Cmd {
 	a.workers.Add(1)
 	go func() {
 		defer a.workers.Done()
-		phase.result <- readPromptRoot(ctx, request)
+		phase.result <- historyResult{prompt: readPromptRoot(ctx, request)}
 		a.post(historyReadyMsg{operation: request, phase: phase})
 	}()
 	return a.next()
@@ -74,7 +74,7 @@ func (a *App) readPromptHistory() tea.Cmd {
 
 // cancelAdmission revokes publication without releasing a reader that still owns its allocation.
 func (a *App) cancelAdmission() {
-	if read := a.historyWork; read != nil && read.owner == a.conversation && read.intent == a.admission && read.phase != nil {
+	if read := a.historyWork; read != nil && read.intent != nil && read.owner == a.conversation && read.intent == a.admission && read.phase != nil {
 		read.phase.cancel()
 	}
 	if intent := a.admission; intent != nil && intent.directAt >= 0 && intent.directAt < len(a.queued) {
@@ -116,6 +116,11 @@ func (a *App) finishPromptHistory(m promptHistoryMsg) tea.Cmd {
 			return a.admitPrompt(m)
 		})
 	}
+	return a.releaseHistory(cmd)
+}
+
+// releaseHistory lets accepted prompts resume after the allocation returns to the actor.
+func (a *App) releaseHistory(cmd tea.Cmd) tea.Cmd {
 	a.historyWork = nil
 	for _, c := range a.conversations() {
 		next := a.within(c, a.readPromptHistory)
@@ -232,6 +237,8 @@ func (a *App) promptWithdrawal() (session.Message, bool) {
 		return a.revision(*a.proposal), true
 	case a.wanted() != nil && a.wanted().asks && !a.wanted().settled:
 		return session.Message{Role: "notice", Content: "the file the last tool call asked to read was not given to you: the user sent a new prompt before deciding on it.", Shown: "the file was not shared: you sent a prompt first"}, true
+	case a.changeAuthorized():
+		return session.Message{Role: "notice", Content: "the previous file change was authorized before the new prompt; its outcome is being saved. inspect the file before changing it again.", Shown: "file change outcome is being saved"}, true
 	case a.offered() != nil && !a.offered().settled:
 		return session.Message{Role: "notice", Content: "the change the last tool call asked for was not made: the user sent a new prompt before deciding on it.", Shown: "the change was not made: you sent a prompt first"}, true
 	case a.pendingTool != nil && a.call != nil:

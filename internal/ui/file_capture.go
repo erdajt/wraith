@@ -80,13 +80,9 @@ func reserveCaptures(history session.FileHistory, captures []session.FileCapture
 // applyCapturedChange runs one authorized write and persists its outcome even after cancellation.
 // the caller transfers immutable change data and must have saved the reservation before authorization.
 func applyCapturedChange(ctx context.Context, storage store.Store, history *session.FileHistory, identity captureIdentity, change fileChange) (fileMutation, *captureProgress, error) {
-	records, err := captureRecords(*history, identity)
+	record, err := capturedChangeRecord(*history, identity, change)
 	if err != nil {
 		return fileMutation{}, nil, err
-	}
-	record := records[0]
-	if len(records) != 1 || record.Kind == "command" || record.Status != "pending" || record.Path != change.target || record.Before.State != change.before.State || len(change.Content) > changeLimit || *record.Intended != changeIntended(change) {
-		return fileMutation{}, nil, errors.New("captured file change no longer matches its authorized effect")
 	}
 
 	mutation := fileMutation{err: ctx.Err()}
@@ -107,6 +103,19 @@ func applyCapturedChange(ctx context.Context, storage store.Store, history *sess
 		return mutation, &progress, err
 	}
 	return mutation, nil, nil
+}
+
+// capturedChangeRecord checks the same reservation before authorization and execution.
+func capturedChangeRecord(history session.FileHistory, identity captureIdentity, change fileChange) (session.FileCapture, error) {
+	records, err := captureRecords(history, identity)
+	if err != nil {
+		return session.FileCapture{}, err
+	}
+	record := records[0]
+	if len(records) != 1 || record.Kind == "command" || record.Status != "pending" || record.Path != change.target || record.Before.State != change.before.State || len(change.Content) > changeLimit || record.Intended == nil || *record.Intended != changeIntended(change) {
+		return session.FileCapture{}, errors.New("captured file change no longer matches its authorized effect")
+	}
+	return record, nil
 }
 
 // saveCaptureProgress reconciles exact live outcomes without repeating their filesystem effects.

@@ -258,6 +258,9 @@ func (a *App) finishCall(result toolReplyMsg) tea.Cmd {
 	if call == nil || call != result.call {
 		return nil
 	}
+	if result.change != nil && result.change.committing {
+		return nil
+	}
 	if !a.canContinue() {
 		call.result = &result
 		return nil
@@ -374,8 +377,9 @@ func (a *App) reconcileCall() {
 	}
 
 	waited := call.result != nil && (call.result.read != nil || call.result.change != nil)
+	authorized := a.changeAuthorized()
 	changed := call.result != nil && call.result.change != nil && call.result.change.settled
-	if changed && a.pendingTool == call.pending {
+	if (changed || authorized) && a.pendingTool == call.pending {
 		a.pendingTool = nil
 	}
 	a.cancelCall()
@@ -388,6 +392,13 @@ func (a *App) reconcileCall() {
 		a.popup = nil
 	}
 
+	if authorized {
+		if !moved {
+			a.agentStopped = true
+			a.unanswered("the tool context changed after authorizing the file change; its outcome is still being saved. inspect the file before changing it again.", "tool reply dropped · file change outcome is being saved", "tool context changed · inspect the file")
+		}
+		return
+	}
 	if changed {
 		if !moved {
 			a.agentStopped = true
@@ -408,6 +419,7 @@ func (a *App) reconcileCall() {
 // cancelCall drops an outstanding call without consuming the request that asked for it.
 func (a *App) cancelCall() {
 	if a.call != nil {
+		a.revokeCapturedChange(a.call)
 		a.call.cancel()
 		a.call = nil
 	}

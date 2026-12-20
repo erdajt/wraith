@@ -56,7 +56,7 @@ func (a *App) edit(kind, language, text string, index int) tea.Cmd {
 	if kind == "change" {
 		a.reconcileCall()
 		call, change = a.call, a.offered()
-		if change == nil || change.settled {
+		if change == nil || change.settled || change.committing {
 			a.notice = "the change is no longer waiting"
 			return nil
 		}

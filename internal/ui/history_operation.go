@@ -4,6 +4,7 @@ import (
 	"context"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/erdajt/wraith/internal/session"
 	"github.com/erdajt/wraith/internal/store"
 )
 
@@ -14,11 +15,22 @@ type historyOperation struct {
 	live, required bool
 	storage        store.Store
 	phase          *historyPhase
+	file           *fileCaptureWork
 }
 
 type historyPhase struct {
+	kind   string
 	cancel context.CancelFunc
-	result chan promptHistoryMsg
+	result chan historyResult
+}
+
+type historyResult struct {
+	prompt   promptHistoryMsg
+	history  *session.FileHistory
+	identity captureIdentity
+	mutation fileMutation
+	progress *captureProgress
+	err      error
 }
 
 type historyReadyMsg struct {
@@ -36,7 +48,10 @@ func (a *App) finishHistory(message historyReadyMsg) tea.Cmd {
 	case result := <-message.phase.result:
 		message.phase.cancel()
 		operation.phase = nil
-		return a.finishPromptHistory(result)
+		if operation.file != nil {
+			return a.finishCapturedChange(operation, message.phase.kind, result)
+		}
+		return a.finishPromptHistory(result.prompt)
 	default:
 		return nil
 	}
