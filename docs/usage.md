@@ -30,7 +30,7 @@ press tab to focus the conversation. its themed cursor supports motions, visual 
 
 ## the status line
 
-the status line below the boxed prompt says what the workspace is doing, in the manner of lualine: the mode, the git branch of the working directory, the agent you went into, agents at work and those that ask you, what the reply is doing, commands that still run, the execution mode, the thinking level, the provider with its logo, the model, and how much of the context is taken and left.
+the status line below the prompt says what the workspace is doing, in the manner of lualine: the mode, the git branch of the working directory, the agent you went into, agents at work and those that ask you, what the reply is doing, commands that still run, the execution mode, the thinking level, the provider with its logo, the model, and how much of the context is taken and left.
 
 ```
  INSERT   main │ agents 1/2  thinking           auto │ think high  ✻ claude │ fable-5  2.7k/200k · 99% left

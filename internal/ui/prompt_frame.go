@@ -30,12 +30,8 @@ func (a *App) drawPrompt(rows []string, g workspaceGeometry, p palette) promptFr
 		if a.focus == "prompt" && !a.commandMode && !a.searchMode {
 			border = p.Accent
 		}
-		line := strings.Repeat("─", g.promptText.width)
-		rows[g.prompt.y] = base(p, ink(border, "┌"+line+"┐"), a.width)
-		rows[g.prompt.y+g.prompt.height-1] = base(p, ink(border, "└"+line+"┘"), a.width)
-		for y := g.promptText.y; y < g.promptText.y+g.promptText.height; y++ {
-			rows[y] = base(p, ink(border, "│")+strings.Repeat(" ", g.promptText.width)+ink(border, "│"), a.width)
-		}
+		line := base(p, ink(border, strings.Repeat("─", a.width)), a.width)
+		rows[g.prompt.y], rows[g.prompt.y+g.prompt.height-1] = line, line
 	}
 
 	v := g.input

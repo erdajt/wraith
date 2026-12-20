@@ -28,7 +28,7 @@ func TestStatuslineLatestPromptFollowsShownWork(t *testing.T) {
 	told(t, a)
 	active, _ := a.surfaceRegion("context")
 	rows := strings.Split(ansi.Strip(a.View()), "\n")
-	if active.ID != idle.ID || active.Lines[0] != " › inspect wraith::TARGET" || strings.Contains(rows[1], "private.example") || active.Links[0].Argument != workspaceMessageID(a.Session, 0) || !strings.HasPrefix(rows[26], "┌") || !strings.HasPrefix(rows[27], "│keep draft") || !strings.Contains(rows[29], "INSERT") {
+	if active.ID != idle.ID || active.Lines[0] != " › inspect wraith::TARGET" || strings.Contains(rows[1], "private.example") || active.Links[0].Argument != workspaceMessageID(a.Session, 0) || !strings.HasPrefix(rows[26], "─") || !strings.HasPrefix(rows[27], " keep draft") || !strings.Contains(rows[29], "INSERT") {
 		t.Fatal("working statusline lost source, ownership, privacy or prompt placement")
 	}
 	regionPointer(t, a, tea.MouseActionPress, tea.MouseButtonLeft, 4, 1)

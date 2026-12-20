@@ -140,7 +140,7 @@ wraith.regions.set(header, { lines = { "review workspace · ready" } })
 | `sidebar` | right edge of the conversation body; `width` from 1 to 120 |
 | `body` | passive overlay with positive `width` and `height`, optional `row` and `column` |
 | `welcome` | centered within empty native conversation views; optional `width` |
-| `prompt` | up to four published presentation lines inside the host prompt frame; input stays native. published blank rows keep their positions, with at least one editable row reserved. lines beyond the effective prompt row cap (`appearance.prompt_max_lines`, including its adaptive default and screen constraints) are clipped; native overflow controls are hidden until the region unloads. `appearance.prompt_border` controls the frame for native and plugin content alike |
+| `prompt` | up to four published presentation lines between the host prompt borders; input stays native. published blank rows keep their positions, with at least one editable row reserved. lines beyond the effective prompt row cap (`appearance.prompt_max_lines`, including its adaptive default and screen constraints) are clipped; native overflow controls are hidden until the region unloads. `appearance.prompt_border` controls the borders for native and plugin content alike |
 | `context` | behind `wraith.capabilities.context_region`, up to one full-width line beneath the header. an owner replaces the native latest-user strip. empty `lines = {}` suppresses that fallback without reserving a row; `{ "" }` reserves one blank row |
 | `activity` | up to six lines between the conversation and the prompt; the conversation gives up as many rows as the region has lines, and gets them back when the lines go |
 

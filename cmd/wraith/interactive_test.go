@@ -154,15 +154,15 @@ wraith.keymap.set("prompt.insert", "jk", {keys="<Esc>"})
 	waitFor("W R A I T H")
 	waitFor("row 60")
 	send("abx")
-	waitFor("│abx")
+	waitFor(" abx")
 	send("\x7f")
-	waitFor("│ab", "│abx")
+	waitFor(" ab", " abx")
 	send("界é")
-	waitFor("│ab界é")
+	waitFor(" ab界é")
 	send("\rnext line")
 	waitScreen("typed newline grows prompt", func(string) bool {
 		lines := screen.Lines(false, "", "")
-		return strings.HasPrefix(ansi.Strip(lines[26]), "│ab界é") && strings.HasPrefix(ansi.Strip(lines[27]), "│next line")
+		return strings.HasPrefix(ansi.Strip(lines[26]), " ab界é") && strings.HasPrefix(ansi.Strip(lines[27]), " next line")
 	})
 
 	send("\x1b")
@@ -170,7 +170,7 @@ wraith.keymap.set("prompt.insert", "jk", {keys="<Esc>"})
 	send("ggdGddi" + strings.Repeat("x", 98))
 	waitScreen("typed text wraps inside frame", func(string) bool {
 		lines := screen.Lines(false, "", "")
-		return ansi.Strip(lines[26]) == "│"+strings.Repeat("x", 98)+"│" && screen.Cells[27][1].Style.BG == cursorBG
+		return ansi.Strip(lines[26]) == " "+strings.Repeat("x", 98)+" " && screen.Cells[27][1].Style.BG == cursorBG
 	})
 	send("\x1b")
 	waitFor("NORMAL")
@@ -183,9 +183,9 @@ wraith.keymap.set("prompt.insert", "jk", {keys="<Esc>"})
 		waitScreen("bottom prompt: "+first+" / "+last, func(string) bool {
 			lines := screen.Lines(false, "", "")
 			width, height := len(screen.Cells[0]), len(screen.Cells)
-			return strings.HasPrefix(ansi.Strip(lines[row]), "│"+first) && strings.HasPrefix(ansi.Strip(lines[row+1]), "│"+last) && strings.Contains(ansi.Strip(lines[row]+lines[row+1]), count) &&
-				ansi.Strip(lines[row-1]) == "┌"+strings.Repeat("─", width-2)+"┐" &&
-				ansi.Strip(lines[height-2]) == "└"+strings.Repeat("─", width-2)+"┘" && strings.Contains(ansi.Strip(lines[height-1]), "INSERT")
+			return strings.HasPrefix(ansi.Strip(lines[row]), " "+first) && strings.HasPrefix(ansi.Strip(lines[row+1]), " "+last) && strings.Contains(ansi.Strip(lines[row]+lines[row+1]), count) &&
+				ansi.Strip(lines[row-1]) == strings.Repeat("─", width) &&
+				ansi.Strip(lines[height-2]) == strings.Repeat("─", width) && strings.Contains(ansi.Strip(lines[height-1]), "INSERT")
 		})
 	}
 	bottom("line four", "line five", 26, "↑3")
@@ -214,7 +214,7 @@ wraith.keymap.set("prompt.insert", "jk", {keys="<Esc>"})
 	send("\x1b")
 	waitFor("NORMAL")
 	send("ggdGdd")
-	waitScreen("empty prompt", func(string) bool { return strings.Trim(ansi.Strip(screen.Lines(false, "", "")[27]), " │") == "" })
+	waitScreen("empty prompt", func(string) bool { return strings.Trim(ansi.Strip(screen.Lines(false, "", "")[27]), " ") == "" })
 	send("\x0bgg")
 	cursor(2, 1, 1, 27)
 	send("\x17\x16")

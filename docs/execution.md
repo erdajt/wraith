@@ -148,7 +148,7 @@ the `agents` package lets the model hand a task to another conversation that wor
 
 ### an agent on screen
 
-an agent's conversation comes on screen in place of yours, which keeps working beside it. `alt+l` and `alt+h` step forward and back through your conversation and its agents in the order they were started (`keys.agent_next`, `keys.agent_previous`), `gt` and `gT` do the same from the conversation in normal mode, `/resume <name>` goes to one by name, and `/resume` without a name or `:q` leads back to yours. the top row says which agent it is and whether it is working, asking you or at rest, and the prompt box is headed with its name.
+an agent's conversation comes on screen in place of yours, which keeps working beside it. `alt+l` and `alt+h` step forward and back through your conversation and its agents in the order they were started (`keys.agent_next`, `keys.agent_previous`), `gt` and `gT` do the same from the conversation in normal mode, `/resume <name>` goes to one by name, and `/resume` without a name or `:q` leads back to yours. the top row identifies the agent; the statusline shows whether it is working, asking you or at rest.
 
 there you read the agent as it writes, thinking included, and what you send goes to it: a working agent takes it with its next model call, and one at rest wakes with it. what a woken agent answers you is read there; the assistant that started it is not waiting for a report and gets none. an approval the agent asks for opens in place, and one your own conversation asks for meanwhile opens over it, headed `your conversation`. `ctrl+c` stops the agent on screen, as it stops your own reply.
 

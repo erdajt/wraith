@@ -72,8 +72,8 @@ end)`)
 			t.Fatalf("border toggle changed draft or footer: %q", rows[26:])
 		}
 		if mode == "on" {
-			if !strings.HasPrefix(rows[26], "┌") || !strings.HasPrefix(rows[27], "│draft 界é") || !strings.HasSuffix(rows[28], "┘") {
-				t.Fatalf("boxed prompt misplaced: %q", rows[26:])
+			if rows[26] != strings.Repeat("─", a.width) || !strings.HasPrefix(rows[27], " draft 界é") || !strings.HasSuffix(rows[27], " ") || rows[28] != rows[26] {
+				t.Fatalf("prompt rules misplaced: %q", rows[26:])
 			}
 		} else if !strings.HasPrefix(rows[28], "draft 界é") {
 			t.Fatalf("borderless prompt misplaced: %q", rows[28:])

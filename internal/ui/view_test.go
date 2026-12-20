@@ -98,8 +98,8 @@ func TestThemedRowsRetainBackgroundAcrossNestedStyles(t *testing.T) {
 			}
 		}
 
-		if screen.Cells[a.height-2][1].Text != "d" || screen.Cells[a.height-1][a.width-1].Text != "┘" {
-			t.Fatal("boxed prompt is not aligned with the physical bottom edges")
+		if screen.Cells[a.height-2][1].Text != "d" || screen.Cells[a.height-1][a.width-1].Text != "─" {
+			t.Fatal("prompt rules are not aligned with the physical bottom edges")
 		}
 	}
 }

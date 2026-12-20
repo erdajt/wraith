@@ -51,7 +51,7 @@ context accepts any positive integer representable by the binary. model architec
 | `appearance.mouse_auto_copy` | `true` | copy a conversation mouse selection on release; when false, press y to copy |
 | `appearance.background` | `theme` | theme background or host-terminal inheritance |
 | `appearance.header_model` | `auto` | native header model: auto shows it with at least eight cells available; show reserves space; hide omits it. a full header region controls its own contents |
-| `appearance.prompt_border` | `true` | square frame around the prompt, above the statusline when present |
+| `appearance.prompt_border` | `true` | full-width top and bottom borders around the prompt, above the statusline when present |
 | `appearance.prompt_max_lines` | `0` | editable prompt row cap, 1–100, excluding the frame; zero uses one third of terminal height. screen space limits apply |
 | `appearance.preview_lines` | `3` | recent lines beneath each generating request, 0–20; zero keeps the header |
 | `appearance.mouse_scroll_lines` | `3` | conversation rows per wheel step, from 1 to 20; scroll the pane under the pointer while keeping input focus |

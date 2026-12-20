@@ -235,7 +235,7 @@ require("shroud").setup({
 		wait("a界é🙂z")
 		send("unsent mouse draft")
 		waitScreen("draft and shipped working context", func(visible string) bool {
-			return strings.HasPrefix(strings.Split(visible, "\n")[1], "current: check mouse selection") && strings.Contains(visible, "│unsent mouse draft")
+			return strings.HasPrefix(strings.Split(visible, "\n")[1], "current: check mouse selection") && strings.Contains(visible, " unsent mouse draft")
 		})
 		firstRow := func(visible string) int {
 			for _, row := range strings.Split(visible, "\n") {
@@ -257,7 +257,7 @@ require("shroud").setup({
 			return firstRow(visible) == start && strings.Contains(visible, "a界é🙂z")
 		})
 		send(" after wheel")
-		wait("│unsent mouse draft after wheel")
+		wait(" unsent mouse draft after wheel")
 
 		y := -1
 		for i, row := range strings.Split(visible(), "\n") {
@@ -298,14 +298,14 @@ require("shroud").setup({
 		if err != nil || copyErr != nil || string(copied) != "界é🙂" || string(copies) != "x" {
 			t.Fatalf("clipboard bytes/once: %q %q, %v/%v", copied, copies, err, copyErr)
 		}
-		waitScreen("context, boxed draft and statusline after drag", func(visible string) bool {
+		waitScreen("context, draft between rules and statusline after drag", func(visible string) bool {
 			rows := strings.Split(visible, "\n")
-			return strings.HasPrefix(rows[1], "current: check mouse selection") && strings.HasPrefix(rows[26], "┌") && strings.HasPrefix(rows[27], "│unsent mouse draft after wheel") && strings.HasPrefix(rows[28], "└") && strings.Contains(rows[29], "NORMAL")
+			return strings.HasPrefix(rows[1], "current: check mouse selection") && strings.HasPrefix(rows[26], "─") && strings.HasPrefix(rows[27], " unsent mouse draft after wheel") && strings.HasPrefix(rows[28], "─") && strings.Contains(rows[29], "NORMAL")
 		})
 
 		send(fmt.Sprintf("\x1b[<0;8;%dm", y+1))
 		send("\t duplicate-checked")
-		wait("│unsent mouse draft after wheel duplicate-checked")
+		wait(" unsent mouse draft after wheel duplicate-checked")
 		stream(`{"choices":[{"delta":{},"finish_reason":"stop"}]}`)
 		stream("[DONE]")
 		waitScreen("idle context hidden", func(visible string) bool {
@@ -328,7 +328,7 @@ require("shroud").setup({
 			return strings.HasPrefix(rows[1], "current: check command notification") && strings.Contains(visible, "context-tail") && !strings.Contains(strings.Join(rows[2:25], "\n"), "check command notification")
 		})
 		send("unsent context draft")
-		wait("│unsent context draft")
+		wait(" unsent context draft")
 		send("\x1b[<0;5;2M")
 		stream(`{"choices":[{"delta":{"content":" press-frame"}}]}`)
 		waitScreen("press keeps the tail visible", func(visible string) bool {
@@ -338,7 +338,7 @@ require("shroud").setup({
 		send("\x1b[<0;5;2m")
 		waitScreen("release reaches exact prompt and retains draft", func(visible string) bool {
 			rows := strings.Split(visible, "\n")
-			return strings.Contains(rows[2], "◆ YOU  01") && strings.Contains(rows[3], "check command notification") && strings.HasPrefix(rows[26], "┌") && strings.HasPrefix(rows[27], "│unsent context draft") && strings.Contains(rows[29], "NORMAL")
+			return strings.Contains(rows[2], "◆ YOU  01") && strings.Contains(rows[3], "check command notification") && strings.HasPrefix(rows[26], "─") && strings.HasPrefix(rows[27], " unsent context draft") && strings.Contains(rows[29], "NORMAL")
 		})
 		send("G")
 		args, _ := json.Marshal(`{"command":"printf completed > invoked","reason":"local check","notify":true}`)

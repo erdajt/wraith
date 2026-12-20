@@ -164,7 +164,7 @@ func TestCompletionStaysAboveActiveChromeAndBottomPrompt(t *testing.T) {
 		if len(box) == 0 || !strings.Contains(rows[last], strings.TrimSpace(ansi.Strip(box[len(box)-1]))) {
 			t.Fatalf("completion covered input: %q", rows[14:])
 		}
-		if !strings.HasPrefix(rows[16], "│/mod") || !strings.HasPrefix(rows[15], "┌") || colon && !strings.HasPrefix(rows[14], "  :mod▏") {
+		if !strings.HasPrefix(rows[16], " /mod") || !strings.HasPrefix(rows[15], "─") || colon && !strings.HasPrefix(rows[14], "  :mod▏") {
 			t.Fatal("completion overwrote bottom draft")
 		}
 	}

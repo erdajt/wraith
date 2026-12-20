@@ -13,7 +13,7 @@ func TestBottomPromptGrowsAndClicksOnlyVisibleCounts(t *testing.T) {
 	a := fixture(t)
 	a.width, a.height = 50, 18
 	if g := a.geometry(); g.prompt.y != 15 || g.prompt.height != 3 || g.promptText.y != 16 || g.promptText.height != 1 {
-		t.Fatal("empty prompt is not one editable row inside the bottom box")
+		t.Fatal("empty prompt is not one editable row between the bottom rules")
 	}
 	a.Prompt.Set("one\ntwo\nthree\nfour\nfive\nsix\nseven\neight")
 	for _, tt := range []struct{ cap, rows int }{{0, 6}, {100, 8}, {1, 1}} {
@@ -26,12 +26,12 @@ func TestBottomPromptGrowsAndClicksOnlyVisibleCounts(t *testing.T) {
 	a.Prompt.Mode, a.Prompt.Anchor, a.Prompt.Register = "visual", 4, []rune("kept register")
 	text, position := a.Prompt.String(), a.Prompt.Pos
 	rows := strings.Split(ansi.Strip(a.View()), "\n")
-	if !strings.HasPrefix(rows[15], "│seven") || !strings.HasSuffix(rows[15], "↑6│") || !strings.HasPrefix(rows[16], "│eight") {
+	if !strings.HasPrefix(rows[15], " seven") || !strings.HasSuffix(rows[15], "↑6 ") || !strings.HasPrefix(rows[16], " eight") {
 		t.Fatalf("bottom rows: %q", rows[15:])
 	}
 	a.Update(tea.MouseMsg{X: 48, Y: 15, Button: tea.MouseButtonLeft, Action: tea.MouseActionPress})
 	rows = strings.Split(ansi.Strip(a.View()), "\n")
-	if !strings.HasPrefix(rows[15], "│one") || !strings.HasPrefix(rows[16], "│two") || !strings.HasSuffix(rows[16], "↓6│") {
+	if !strings.HasPrefix(rows[15], " one") || !strings.HasPrefix(rows[16], " two") || !strings.HasSuffix(rows[16], "↓6 ") {
 		t.Fatalf("top rows after click: %q", rows[15:])
 	}
 	a.Update(tea.MouseMsg{X: 48, Y: 16, Button: tea.MouseButtonLeft, Action: tea.MouseActionPress})
@@ -41,7 +41,7 @@ func TestBottomPromptGrowsAndClicksOnlyVisibleCounts(t *testing.T) {
 	a.Config.Appearance.PromptMaxLines, a.Prompt.Pos = 1, 8
 	a.promptScroll = promptScroll{}
 	rows = strings.Split(ansi.Strip(a.View()), "\n")
-	if !strings.HasPrefix(rows[16], "│three") || !strings.HasSuffix(rows[16], "↑2 ↓5│") {
+	if !strings.HasPrefix(rows[16], " three") || !strings.HasSuffix(rows[16], "↑2 ↓5 ") {
 		t.Fatalf("single row lost one direction: %q", rows[16])
 	}
 	a.runAction("prompt.scroll_top", "")
@@ -154,18 +154,18 @@ func TestPromptReplacementPreservesBlankRowsAndRestoresDraft(t *testing.T) {
 	a.scrollPrompt(-1)
 	regionFixture(t, a, "config", plugin.SurfaceRegion{Slot: "prompt", Lines: []string{"custom", "", "last", ""}})
 	rows := strings.Split(ansi.Strip(a.View()), "\n")
-	if a.geometry().promptText.height != 3 || strings.Trim(rows[a.height-3], " │") != "" || !strings.HasPrefix(rows[a.height-2], "│last") || a.promptFrame.controls != ([2]promptControl{}) {
+	if a.geometry().promptText.height != 3 || strings.Trim(rows[a.height-3], " ") != "" || !strings.HasPrefix(rows[a.height-2], " last") || a.promptFrame.controls != ([2]promptControl{}) {
 		t.Fatal("replacement lost published positions or kept native arrows")
 	}
 	a.plugins.Surfaces().RevokeOwner("config")
 	a.reconcileSurfaces()
 	rows = strings.Split(ansi.Strip(a.View()), "\n")
-	if !strings.HasPrefix(rows[a.height-4], "│one") || !strings.HasSuffix(rows[a.height-2], "↓1│") {
+	if !strings.HasPrefix(rows[a.height-4], " one") || !strings.HasSuffix(rows[a.height-2], "↓1 ") {
 		t.Fatal("unload did not restore the chosen native viewport")
 	}
 	regionFixture(t, a, "core", plugin.SurfaceRegion{Slot: "prompt"})
 	rows = strings.Split(ansi.Strip(a.View()), "\n")
-	if a.geometry().promptText.height != 1 || strings.Trim(rows[a.height-2], " │") != "" || a.promptFrame.controls != ([2]promptControl{}) {
+	if a.geometry().promptText.height != 1 || strings.Trim(rows[a.height-2], " ") != "" || a.promptFrame.controls != ([2]promptControl{}) {
 		t.Fatal("zero-line owner did not reserve one blank row without native controls")
 	}
 }
