@@ -13,11 +13,13 @@ import (
 
 type undoRestoreWork struct {
 	request              restoreRequest
+	ownerSession         string
 	ownerGeneration      string
 	values               variables.Snapshot
 	maxBytes, maxRecords int
 	finish               restoreFinish
 	progress             *restoreProgress
+	resolution           restoreResolution
 	conflicts            []string
 	retry                string
 	revoked              bool
@@ -49,7 +51,7 @@ func (a *App) startHistoryUndo(maxBytes, maxRecords int) tea.Cmd {
 	}
 
 	operation := a.newHistoryOperation()
-	operation.undo = &undoRestoreWork{request: restoreRequest{selection: restoreSelection{writer: a.Session.ID}, writer: a.Session.ID, generation: session.ID(), action: session.ID()}, ownerGeneration: a.generation, values: a.Variables, maxBytes: maxBytes, maxRecords: maxRecords}
+	operation.undo = &undoRestoreWork{request: restoreRequest{selection: restoreSelection{writer: a.Session.ID}, writer: a.Session.ID, generation: session.ID(), action: session.ID()}, ownerSession: a.Session.ID, ownerGeneration: a.generation, values: a.Variables, maxBytes: maxBytes, maxRecords: maxRecords}
 	a.historyWork = operation
 	return a.dispatchHistoryUndo(operation, "prepare", nil)
 }
@@ -78,7 +80,7 @@ func (a *App) undoQuiescent() bool {
 
 func (a *App) undoOwnerCurrent(operation *historyOperation) bool {
 	work := operation.undo
-	if work.revoked || a.Store != operation.storage || !slices.Contains(a.conversations(), operation.owner) || operation.owner.Session.ID != work.request.writer || operation.owner.generation != work.ownerGeneration {
+	if work.revoked || a.Store != operation.storage || !slices.Contains(a.conversations(), operation.owner) || operation.owner.Session.ID != work.ownerSession || operation.owner.generation != work.ownerGeneration {
 		return false
 	}
 	root := operation.owner.Session.Parent
@@ -109,12 +111,20 @@ func (a *App) dispatchHistoryUndo(operation *historyOperation, kind string, hist
 			loaded, err := operation.storage.FileHistoryContext(ctx, operation.root)
 			history, result.err = &loaded, err
 		}
+		if result.err == nil && kind != "prepare" {
+			result.err = undoRestoreRecords(*history, work)
+			if result.err == nil && kind != "finish" && history.Restore == nil {
+				result.err = errors.New("file restoration no longer has an active intent")
+			}
+		}
 		if result.err == nil {
 			switch kind {
 			case "prepare":
 				result.err = prepareUndoHistory(ctx, operation, work, history, outcome)
 			case "apply":
 				outcome.progress, result.err = applyRestore(ctx, operation.storage, history)
+			case "resolve":
+				outcome.progress, result.err = resolveRestore(ctx, operation.storage, history, work.resolution)
 			case "reconcile":
 				result.err = saveRestoreProgress(operation.storage, history, *work.progress)
 				if result.err == nil {
@@ -200,7 +210,7 @@ func prepareUndoHistory(ctx context.Context, operation *historyOperation, work u
 
 func undoRestoreRecords(history session.FileHistory, work undoRestoreWork) error {
 	finish, intent := work.finish, history.Restore
-	if finish.count == 0 || finish.root != history.Root || finish.first < history.Low || finish.first >= history.Next || uint64(finish.count) != history.Next-finish.first || intent == nil || intent.Action != finish.action || intent.First != finish.first || intent.Count != finish.count {
+	if finish.count <= 0 || finish.count > session.MaxHistoryRecords || finish.root != history.Root || finish.first < history.Low || finish.first >= history.Next || uint64(finish.count) != history.Next-finish.first || intent != nil && (intent.Action != finish.action || intent.First != finish.first || intent.Count != finish.count) {
 		return errors.New("undo history belongs to another restoration")
 	}
 	for _, record := range history.Records[finish.first-history.Low:] {
@@ -305,6 +315,12 @@ func (a *App) retryHistoryUndo() tea.Cmd {
 	kind := work.retry
 	if work.progress != nil {
 		kind = "reconcile"
+	} else if kind == "resolve" {
+		if work.revoked {
+			kind = "finish"
+		} else if !a.undoQuiescent() {
+			return nil
+		}
 	} else if kind != "prepare" && kind != "finish" {
 		kind = "inspect"
 	}

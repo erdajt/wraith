@@ -32,7 +32,7 @@ type recoveryAction struct {
 
 type recoveryInspection struct {
 	actions []recoveryAction
-	restore bool
+	restore *restoreRecovery
 }
 
 type recoveryWork struct {
@@ -48,7 +48,14 @@ type recoveryResult struct {
 
 // inspectRecovery keeps complete identities with one small label per unresolved action.
 func inspectRecovery(history session.FileHistory, values variables.Snapshot) (recoveryInspection, error) {
-	result := recoveryInspection{restore: history.Restore != nil}
+	result := recoveryInspection{}
+	if history.Restore != nil {
+		var err error
+		result.restore, err = inspectRestoreRecovery(history, values)
+		if err != nil {
+			return result, err
+		}
+	}
 	for i := 0; i < len(history.Records); {
 		first := history.Records[i]
 		end := i + 1
@@ -65,11 +72,7 @@ func inspectRecovery(history session.FileHistory, values variables.Snapshot) (re
 			for _, record := range records {
 				if record.Status == "pending" || record.Status == "uncertain" {
 					if action.left == 0 {
-						label := values.Redact(record.Path)
-						if utf8.RuneCountInString(label) > 96 {
-							label = string([]rune(label)[:95]) + "…"
-						}
-						action.label = label
+						action.label = recoveryLabel(record.Path, values)
 					}
 					action.left++
 				}
@@ -81,6 +84,14 @@ func inspectRecovery(history session.FileHistory, values variables.Snapshot) (re
 		i = end
 	}
 	return result, nil
+}
+
+func recoveryLabel(path string, values variables.Snapshot) string {
+	label := values.Redact(path)
+	if utf8.RuneCountInString(label) > 96 {
+		label = string([]rune(label)[:95]) + "…"
+	}
+	return label
 }
 
 func (a *App) recoveryCurrent(state *historyRecovery) bool {
@@ -189,8 +200,24 @@ func (a *App) showHistoryRecovery(state *historyRecovery) {
 	case state.failed:
 		m.Empty = "file history could not be saved or inspected"
 		m.Items = []item{{Label: "retry file recovery", Value: "retry"}}
-	case state.inspection.restore:
-		m.Empty = "an interrupted restoration must be resolved first"
+	case state.inspection.restore != nil:
+		restore := state.inspection.restore
+		m.Title = "interrupted restoration"
+		m.Hints = state.owner.Variables.Redact(restore.label)
+		if restore.ambiguous {
+			m.Hints += " · unresolved outcome"
+		}
+		if restore.sequence != 0 {
+			if !restore.stopped {
+				m.Items = append(m.Items, item{Label: "retry from the verified previous state", Value: "restore-retry"})
+			}
+			m.Items = append(m.Items, item{Label: "keep current file and stop restoration", Value: "restore-adopt"})
+		}
+		if restore.sequence != 0 || restore.stopped {
+			m.Items = append(m.Items, item{Label: "stop unstarted changes", Value: "restore-stop"})
+		} else {
+			m.Items = append(m.Items, item{Label: "verify and finish restoration", Value: "restore-finish"})
+		}
 	default:
 		for _, action := range state.inspection.actions {
 			label := fmt.Sprintf("%s · %s · %d unresolved", action.kind, state.owner.Variables.Redact(action.label), action.left)
@@ -212,9 +239,12 @@ func (a *App) chooseHistoryRecovery(m *menu, choice string) tea.Cmd {
 		a.popup = m
 		return a.retryHistoryRecovery()
 	}
+	if state.inspection.restore != nil {
+		return a.chooseRestoreRecovery(m, choice)
+	}
 	if m.Kind == "history-recovery" {
 		for _, action := range state.inspection.actions {
-			if action.identity.action == choice && !state.inspection.restore {
+			if action.identity.action == choice {
 				state.menu = &menu{Kind: "capture-adoption", Title: "keep current files", Recovery: state, Capture: action.identity, Items: []item{{Label: "adopt current state · give up rollback across this action", Value: "adopt"}, {Label: "cancel", Value: "cancel"}}}
 				a.popup = state.menu
 				break
