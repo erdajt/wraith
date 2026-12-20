@@ -54,6 +54,7 @@ func TestWorkspaceStoredQueries(t *testing.T) {
 		session: session.Session{ID: "0123456789abcdef01234567", Directory: directory}, directory: directory,
 	}
 	other := session.Session{Version: 1, ID: "1123456789abcdef01234567", Directory: t.TempDir()}
+	other.FileHistory = other.ID
 	if err := input.store.Save(other); err != nil {
 		t.Fatal(err)
 	}
@@ -62,8 +63,10 @@ func TestWorkspaceStoredQueries(t *testing.T) {
 		t.Fatalf("foreign directory query = %v", err)
 	}
 	input.query.Options.Directory = other.Directory
-	if _, err := input.run(t.Context()); err != nil {
+	if result, err := input.run(t.Context()); err != nil {
 		t.Fatalf("explicit trusted directory query: %v", err)
+	} else if _, exists := result.(map[string]any)["file_history"]; exists {
+		t.Fatal("private history reference reached the session query")
 	}
 
 	record := runner.Record{ID: "2123456789abcdef01234567", Session: input.session.ID, Directory: directory,

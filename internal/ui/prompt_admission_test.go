@@ -36,7 +36,7 @@ func TestPromptAdmissionSavesCurrentInputAndOrderedCheckpoints(t *testing.T) {
 	drain(t, a)
 
 	saved, err := a.Store.Load(root)
-	if err != nil || len(saved.Messages) != 3 || saved.Draft != "newer unsent draft 🐈" || !slices.Equal(saved.Pins, []string{"keep this current context"}) {
+	if err != nil || saved.FileHistory != root || len(saved.Messages) != 3 || saved.Draft != "newer unsent draft 🐈" || !slices.Equal(saved.Pins, []string{"keep this current context"}) {
 		t.Fatalf("admission overwrote current state: %+v, %v", saved, err)
 	}
 	for i, text := range []string{"first accepted", "second accepted"} {

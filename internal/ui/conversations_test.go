@@ -93,6 +93,7 @@ func TestForkedConversationStartsFromWhatTheParentSaved(t *testing.T) {
 		{Role: "assistant", Content: "half a rep", Interrupted: true},
 	}
 	a.Session.DeliveredRuns, a.Session.SharedRuns, a.Session.Draft = []string{session.ID()}, []string{session.ID()}, "draft"
+	a.Prompt.Set("draft")
 	parent := a.Session.Clone()
 
 	c := begin(t, a, conversationSpec{Prompt: "carry on from here", Notice: "you are a fork", Fork: true})

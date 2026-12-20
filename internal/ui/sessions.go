@@ -107,6 +107,7 @@ func (a *App) restore(name string) tea.Cmd {
 	}
 
 	s.ID = session.ID()
+	s.FileHistory, s.Parent, s.Label, s.Agents = "", "", "", nil
 	s.Title, s.Named = "restored · "+s.Title, true
 	s.Created = time.Now().UTC()
 	s.Archives = append(s.Archives, name)

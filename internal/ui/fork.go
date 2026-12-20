@@ -107,6 +107,7 @@ func (a *App) forkPrompt(request *promptFork, replace bool) tea.Cmd {
 
 	branch := original.Clone()
 	branch.ID = session.ID()
+	branch.FileHistory = ""
 	branch.Title, branch.Named = "fork · "+original.Title, true
 	branch.Created = time.Now().UTC()
 	branch.Draft = original.Messages[index].Content

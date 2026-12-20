@@ -32,6 +32,7 @@ func TestUserEditForksOnlyAfterConfirmation(t *testing.T) {
 	a := fixture(t)
 	a.Session.Messages = []session.Message{{Role: "user", Content: "first"}, {Role: "assistant", Content: "reply"}, {Role: "user", Content: "revise me"}, {Role: "assistant", Content: "newer reply"}}
 	a.Session.Draft = "unrelated saved draft"
+	a.Session.FileHistory = a.Session.ID
 	a.selected = 2
 	original := a.Session.ID
 	a.editResponse()
@@ -54,12 +55,12 @@ func TestUserEditForksOnlyAfterConfirmation(t *testing.T) {
 	}
 
 	saved, err := a.Store.Load(original)
-	if err != nil || len(saved.Messages) != 4 || saved.Draft != "unrelated saved draft" {
+	if err != nil || saved.FileHistory != original || len(saved.Messages) != 4 || saved.Draft != "unrelated saved draft" {
 		t.Fatal("original branch lost")
 	}
 
 	branch, err := a.Store.Load(a.Session.ID)
-	if err != nil || branch.Draft != "revise me" {
+	if err != nil || branch.FileHistory != "" || branch.Draft != "revise me" {
 		t.Fatal("fork did not persist its own editable draft")
 	}
 	a.Prompt.Set("")

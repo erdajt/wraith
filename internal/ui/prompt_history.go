@@ -1,0 +1,98 @@
+package ui
+
+import (
+	"context"
+	"errors"
+	"os"
+
+	"github.com/erdajt/wraith/internal/session"
+	"github.com/erdajt/wraith/internal/store"
+)
+
+// readPromptRoot distinguishes fresh absence from missing referenced rollback data.
+func readPromptRoot(ctx context.Context, storage store.Store, request *promptHistoryRead) promptHistoryMsg {
+	result := promptHistoryMsg{read: request}
+	required := request.required
+	if !required || !request.live {
+		info, err := storage.SessionInfo(request.root)
+		if err != nil && !(errors.Is(err, os.ErrNotExist) && request.live && !required) {
+			result.err = err
+			return result
+		}
+		if err == nil {
+			root, err := storage.LoadContext(ctx, request.root)
+			if err != nil {
+				result.err = err
+				return result
+			}
+			current, err := storage.SessionInfo(request.root)
+			if err != nil || !sameSessionFile(info, current) || root.Parent != "" {
+				result.err = errors.New("saved file history root changed during preparation")
+				return result
+			}
+			required = required || root.FileHistory != ""
+			if !request.live {
+				result.root, result.source = &root, info
+			}
+		}
+	}
+
+	history, err := storage.FileHistoryContext(ctx, request.root)
+	if errors.Is(err, os.ErrNotExist) && !required {
+		history = session.FileHistory{Version: 1, Root: request.root, Low: 1, Next: 1}
+		err = nil
+	}
+	if err == nil && !required {
+		if err = ctx.Err(); err == nil {
+			err = storage.SaveFileHistory(history)
+		}
+	}
+	result.boundary, result.err = history.Next, err
+	return result
+}
+
+// referencePromptRoot saves a child's root before publishing the child's accepted words.
+func (a *App) referencePromptRoot(result promptHistoryMsg) error {
+	if a.Session.ID == result.read.root {
+		return nil
+	}
+	owner := a.conversationOf(result.read.root)
+	var candidate session.Session
+	if owner != nil {
+		candidate = owner.Session.Clone()
+		if owner == a.root() {
+			if claim := a.claimedPrompt(); claim == nil || claim.owner == owner {
+				candidate.Draft = a.Prompt.String()
+			}
+		}
+	} else {
+		if result.root == nil {
+			return errors.New("file history root left the workspace; retry preparation")
+		}
+		current, err := a.Store.SessionInfo(result.read.root)
+		if err != nil || !sameSessionFile(result.source, current) {
+			return errors.New("saved file history root changed; retry preparation")
+		}
+		candidate = *result.root
+	}
+	if candidate.Parent != "" || candidate.FileHistory != "" && candidate.FileHistory != result.read.root {
+		return errors.New("file history root no longer matches this conversation")
+	}
+	if candidate.FileHistory == result.read.root {
+		return nil
+	}
+
+	candidate.FileHistory = result.read.root
+	if err := a.Store.Save(candidate); err != nil {
+		return err
+	}
+	if owner != nil {
+		owner.Session = candidate
+	}
+	return nil
+}
+
+// sameSessionFile detects intervening atomic session saves before dormant-root publication.
+func sameSessionFile(before, after os.FileInfo) bool {
+	return before != nil && after != nil && os.SameFile(before, after) && before.Size() == after.Size() && before.ModTime() == after.ModTime()
+}

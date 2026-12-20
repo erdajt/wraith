@@ -65,6 +65,7 @@ type Usage struct {
 // Session is a stored conversation. one with a Parent was started beside that session and belongs to an
 // extension, not to the session list.
 type Session struct {
+	FileHistory   string    `json:"file_history,omitempty"`
 	RunReferences []string  `json:"run_references,omitempty"`
 	DeliveredRuns []string  `json:"delivered_runs,omitempty"`
 	Provider      string    `json:"provider,omitempty"`

@@ -84,6 +84,7 @@ func TestArchiveSurvivesActiveReplacement(t *testing.T) {
 	s := Store{Root: t.TempDir()}
 	v := session.New("local")
 	v.Messages = []session.Message{{Role: "user", Content: strings.Repeat("exact evidence 10.0.0.7:443\n", 100)}}
+	v.FileHistory = v.ID
 	checkpoint := session.FileCheckpoint{ID: session.ID(), Root: v.ID, Boundary: 7, Unavailable: "pending"}
 	v.Messages[0].Checkpoint = &checkpoint
 
@@ -91,7 +92,7 @@ func TestArchiveSurvivesActiveReplacement(t *testing.T) {
 		t.Fatal(err)
 	}
 	saved, err := s.Load(v.ID)
-	if err != nil || len(saved.Messages) != 1 || saved.Messages[0].Checkpoint == nil || *saved.Messages[0].Checkpoint != checkpoint {
+	if err != nil || saved.FileHistory != v.ID || len(saved.Messages) != 1 || saved.Messages[0].Checkpoint == nil || *saved.Messages[0].Checkpoint != checkpoint {
 		t.Fatalf("saved session lost the prompt checkpoint: %v", err)
 	}
 
@@ -115,7 +116,7 @@ func TestArchiveSurvivesActiveReplacement(t *testing.T) {
 	if len(old.Messages) != 1 || !strings.Contains(old.Messages[0].Content, "10.0.0.7:443") {
 		t.Fatal("archive lost evidence")
 	}
-	if old.Messages[0].Checkpoint == nil || *old.Messages[0].Checkpoint != checkpoint {
+	if old.FileHistory != v.ID || old.Messages[0].Checkpoint == nil || *old.Messages[0].Checkpoint != checkpoint {
 		t.Fatal("archive lost the prompt checkpoint")
 	}
 
@@ -135,6 +136,42 @@ func TestArchiveSurvivesActiveReplacement(t *testing.T) {
 
 	if len(b) < 2 || b[0] != 0x1f || b[1] != 0x8b {
 		t.Fatal("archive is not gzip")
+	}
+}
+
+func TestSessionFileHistoryReferences(t *testing.T) {
+	for _, name := range []string{"legacy", "root", "child", "foreign", "invalid"} {
+		t.Run(name, func(t *testing.T) {
+			s := Store{Root: t.TempDir()}
+			value := session.New("local")
+			switch name {
+			case "root":
+				value.FileHistory = value.ID
+			case "child":
+				value.Parent = session.ID()
+				value.FileHistory = value.Parent
+			case "foreign":
+				value.FileHistory = session.ID()
+			case "invalid":
+				value.FileHistory = "../other"
+			}
+			invalid := name == "foreign" || name == "invalid"
+			if err := s.Save(value); (err != nil) != invalid {
+				t.Fatalf("save: %v", err)
+			}
+			if _, err := s.Archive(value); (err != nil) != invalid {
+				t.Fatalf("archive: %v", err)
+			}
+			if invalid {
+				if err := compressed(filepath.Join(s.Root, "sessions", value.ID+".json.gz"), value); err != nil {
+					t.Fatal(err)
+				}
+			}
+			loaded, err := s.Load(value.ID)
+			if (err != nil) != invalid || !invalid && loaded.FileHistory != value.FileHistory {
+				t.Fatalf("load: %+v, %v", loaded, err)
+			}
+		})
 	}
 }
 

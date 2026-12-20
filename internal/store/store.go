@@ -52,6 +52,9 @@ func (s Store) Save(v session.Session) error {
 	if !validID.MatchString(v.ID) {
 		return errors.New("invalid session id")
 	}
+	if !validHistoryReference(v) {
+		return errors.New("invalid session file history reference")
+	}
 
 	v.Updated = time.Now().UTC()
 	return compressed(filepath.Join(s.Root, "sessions", v.ID+".json.gz"), v)
@@ -71,6 +74,21 @@ func (s Store) Forget(id string) error {
 // Load loads a session and verifies its id against the requested filename.
 func (s Store) Load(id string) (session.Session, error) {
 	return s.LoadContext(context.Background(), id)
+}
+
+// SessionInfo identifies a saved root while its reference is prepared off the event loop.
+func (s Store) SessionInfo(id string) (os.FileInfo, error) {
+	if !validID.MatchString(id) {
+		return nil, errors.New("invalid session id")
+	}
+	info, err := os.Stat(filepath.Join(s.Root, "sessions", id+".json.gz"))
+	if err != nil {
+		return nil, err
+	}
+	if !info.Mode().IsRegular() {
+		return nil, errors.New("stored session is not a regular file")
+	}
+	return info, nil
 }
 
 // LoadContext bounds and cancels query reads without changing the saved session format.
@@ -98,6 +116,9 @@ func (s Store) LoadBounded(ctx context.Context, id string, limit int64) (session
 func (s Store) Archive(v session.Session) (string, error) {
 	if !validID.MatchString(v.ID) {
 		return "", errors.New("invalid session id")
+	}
+	if !validHistoryReference(v) {
+		return "", errors.New("invalid session file history reference")
 	}
 
 	name := v.ID + "-" + session.ID() + ".json.gz"
@@ -178,10 +199,19 @@ func readContext(ctx context.Context, path string, limit int64) (session.Session
 	if err = json.Unmarshal(b, &v); err != nil {
 		return v, err
 	}
-	if v.Version != 1 || !validID.MatchString(v.ID) {
+	if v.Version != 1 || !validID.MatchString(v.ID) || !validHistoryReference(v) {
 		return v, errors.New("invalid session format")
 	}
 	return v, ctx.Err()
+}
+
+// validHistoryReference keeps a private history attached to its original root.
+func validHistoryReference(v session.Session) bool {
+	root := v.ID
+	if v.Parent != "" {
+		root = v.Parent
+	}
+	return v.FileHistory == "" || validID.MatchString(v.FileHistory) && v.FileHistory == root
 }
 
 // readCompressed rejects special files and checks cancellation between decompression reads.

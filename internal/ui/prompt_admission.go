@@ -2,7 +2,6 @@ package ui
 
 import (
 	"context"
-	"errors"
 	"os"
 	"slices"
 	"strings"
@@ -21,15 +20,18 @@ type promptAdmission struct {
 }
 
 type promptHistoryRead struct {
-	owner  *conversation
-	intent *promptAdmission
-	root   string
-	cancel context.CancelFunc
+	owner          *conversation
+	intent         *promptAdmission
+	root           string
+	live, required bool
+	cancel         context.CancelFunc
 }
 
 type promptHistoryMsg struct {
 	read     *promptHistoryRead
 	boundary uint64
+	root     *session.Session
+	source   os.FileInfo
 	err      error
 }
 
@@ -61,16 +63,17 @@ func (a *App) readPromptHistory() tea.Cmd {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	request := &promptHistoryRead{owner: a.conversation, intent: a.admission, root: root, cancel: cancel}
+	request.required = a.Session.FileHistory != ""
+	if owner := a.conversationOf(root); owner != nil {
+		request.live = true
+		request.required = request.required || owner.Session.FileHistory != ""
+	}
 	a.historyRead = request
 	storage := a.Store
 	a.workers.Add(1)
 	go func() {
 		defer a.workers.Done()
-		history, err := storage.FileHistoryContext(ctx, root)
-		if errors.Is(err, os.ErrNotExist) {
-			err = nil
-		}
-		a.post(promptHistoryMsg{read: request, boundary: history.Next, err: err})
+		a.post(readPromptRoot(ctx, storage, request))
 	}()
 	return a.next()
 }
@@ -176,6 +179,12 @@ func (a *App) admitPrompt(m promptHistoryMsg) tea.Cmd {
 			candidate.Draft = a.Prompt.String()
 		}
 	}
+	if err := a.referencePromptRoot(m); err != nil {
+		intent.failed = true
+		a.notice = "file history preparation failed: " + err.Error() + " · /retry or cancel to edit"
+		return nil
+	}
+	candidate.FileHistory = m.read.root
 	if err := a.Store.Save(candidate); err != nil {
 		intent.failed = true
 		a.notice = "conversation save failed: " + err.Error() + " · /retry or cancel to edit"
