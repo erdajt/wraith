@@ -27,16 +27,12 @@ func (a *App) outputExcerpt(output string) string {
 	return output[:budget] + "\n[cut here to fit the context]"
 }
 
-// shareRun persists explicit output-sharing permission and adds command evidence to the session.
-func (a *App) shareRun(r runner.Record) tea.Cmd {
-	if r.Finished.IsZero() {
-		a.notice = "wait for the command to finish before sharing"
-		return nil
-	}
-	if a.busy {
-		return a.later("share "+r.ID, "sharing the output", true, func() tea.Cmd { return a.shareRun(r) })
-	}
+func (a *App) canShareRun(r runner.Record) bool {
+	return !r.Finished.IsZero() && !slices.Contains(a.Session.SharedRuns, r.ID)
+}
 
+// publishSharedRun persists explicit permission before adding evidence to its accepted conversation.
+func (a *App) publishSharedRun(r runner.Record) tea.Cmd {
 	if err := a.refreshVariables(); err != nil {
 		a.notice = err.Error()
 		return nil
@@ -48,7 +44,7 @@ func (a *App) shareRun(r runner.Record) tea.Cmd {
 
 	r.ShareOutput, r.OutputHidden = true, false
 	if err := a.history().Save(r); err != nil {
-		a.notice = "output sharing: " + err.Error()
+		a.notice = "output sharing could not be saved · open /history and share again"
 		return nil
 	}
 
@@ -60,7 +56,7 @@ func (a *App) shareRun(r runner.Record) tea.Cmd {
 	}
 	candidate.Messages = append(candidate.Messages, evidence.Message())
 	if err := a.Store.Save(candidate); err != nil {
-		a.notice = "output remains in /history; chat save failed: " + err.Error()
+		a.notice = "chat save failed · output remains in /history; open it and share again"
 		return nil
 	}
 	a.Session = candidate
@@ -71,7 +67,8 @@ func (a *App) shareRun(r runner.Record) tea.Cmd {
 	if r.Status == "cancelled" {
 		return nil
 	}
-	return a.continueEvidence()
+	cmd := a.advanceHistory()
+	return tea.Batch(cmd, a.continueEvidence())
 }
 
 // continueEvidence starts a model response to newly available evidence.

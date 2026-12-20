@@ -113,6 +113,7 @@ func TestCommandJournalPrivacyAfterUnset(t *testing.T) {
 					t.Fatal(err)
 				}
 				a.shareRun(record)
+				pump(t, a, "broken journal share inspection", func() bool { return a.historyWork == nil })
 				a.startChat()
 				stored, err := a.history().Load(id)
 				if err != nil || stored.ShareOutput || !stored.OutputHidden || len(a.Session.SharedRuns) != 0 || len(a.Session.Messages) != 0 || a.busy || len(seen) != 0 {

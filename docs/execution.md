@@ -164,7 +164,7 @@ extensions build their own on `wraith.conversations.run`, described in [extensio
 
 ## output access
 
-tracked runs outside blocks mode share by default. blocks-mode runs share only through `ctrl+g` in the output viewer or `execution.auto_share: on`. explicitly hidden output remains private until you choose to share it. the manual binding appears only when sharing is needed. sharing a record twice does not duplicate evidence; cancelled runs can be shared without automatically continuing.
+tracked runs outside blocks mode share by default. blocks-mode runs share only through `ctrl+g` in the output viewer or `execution.auto_share: on`. explicitly hidden output remains private until you choose to share it. the manual binding appears for finished output that has not reached this chat, including output already shared elsewhere. sharing inspects the original conversation's file history first; an interrupted capture for that command or an active restoration must be resolved there with `/file-recovery`. unreadable original history keeps permission and chat evidence unchanged; `/retry` repeats only the inspection. if permission saves but the chat does not, open the output and share again. sharing a record twice does not duplicate evidence; cancelled runs can be shared without automatically continuing.
 
 a result is plain text: the command, one line with its status, exit code and running time, then the output. short output is given whole. longer output is given as its first lines and its last, in whole lines that fit the context budget, with the lines left out named by number:
 

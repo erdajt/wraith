@@ -11,7 +11,7 @@ func (a *App) readerKey(k tea.KeyMsg) tea.Cmd {
 		return nil
 	}
 
-	if k.String() == a.Config.Keys["output_share"] && (!m.Record.ShareOutput || m.Record.OutputHidden) {
+	if k.String() == a.Config.Keys["output_share"] && a.canShareRun(m.Record) {
 		return a.shareRun(m.Record)
 	}
 

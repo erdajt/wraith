@@ -121,7 +121,7 @@ func (a *App) sessionCommand(name, arg string) tea.Cmd {
 		}
 	case "retry":
 		if operation := a.historyWork; operation != nil {
-			if operation.intent != nil || operation.readiness != nil {
+			if operation.intent != nil || operation.readiness != nil || operation.sharing != nil {
 				if a.admission != nil {
 					a.admission.failed = false
 				}
@@ -144,6 +144,9 @@ func (a *App) sessionCommand(name, arg string) tea.Cmd {
 				return a.retryHistoryRecovery()
 			}
 			return nil
+		}
+		if a.sharing != nil && a.sharing.failed {
+			return a.readSharedHistory(a.sharing)
 		}
 		if a.admission != nil {
 			a.admission.failed = false

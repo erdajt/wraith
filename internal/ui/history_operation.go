@@ -20,6 +20,7 @@ type historyOperation struct {
 	undo           *undoRestoreWork
 	recovery       *recoveryWork
 	readiness      *historyReadiness
+	sharing        *historyShare
 }
 
 type historyPhase struct {
@@ -37,6 +38,7 @@ type historyResult struct {
 	command  *commandObservation
 	undo     *undoRestoreResult
 	recovery *recoveryResult
+	sharing  *shareInspection
 	err      error
 }
 
@@ -46,7 +48,7 @@ type historyReadyMsg struct {
 }
 
 func (a *App) ownsHistory(owner *conversation) bool {
-	if a.historyWork != nil && a.historyWork.intent == nil && a.historyWork.readiness == nil && a.historyWork.owner == owner || a.pendingFileEdit != nil && a.pendingFileEdit.owner == owner {
+	if a.historyWork != nil && a.historyWork.intent == nil && a.historyWork.readiness == nil && a.historyWork.sharing == nil && a.historyWork.owner == owner || a.pendingFileEdit != nil && a.pendingFileEdit.owner == owner {
 		return true
 	}
 	for _, receipt := range a.capturedJobs {
@@ -120,6 +122,9 @@ func (a *App) finishHistory(message historyReadyMsg) tea.Cmd {
 		}
 		if operation.recovery != nil {
 			return a.finishHistoryRecovery(operation, result)
+		}
+		if operation.sharing != nil {
+			return a.finishHistoryShare(operation, result)
 		}
 		if operation.intent == nil && operation.readiness != nil {
 			return a.finishHistoryReadiness(result.prompt)

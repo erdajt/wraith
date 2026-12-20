@@ -66,6 +66,7 @@ type conversation struct {
 	admission   *promptAdmission
 	recovery    *historyRecovery
 	readiness   *historyReadiness
+	sharing     *historyShare
 
 	notice string
 	popup  *menu

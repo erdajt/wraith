@@ -395,6 +395,7 @@ func TestDeferredSharingDoesNotSendHeldDraft(t *testing.T) {
 	if owner.busy || !owner.queuedDraft || len(owner.queued) != 1 || owner.queued[0] != "review these words" || a.Prompt.String() != "shown draft" || owner.receiptSession != "" {
 		t.Fatal("deferred sharing consumed or restarted held input")
 	}
+	pump(t, a, "deferred share inspection", func() bool { return a.historyWork == nil })
 	saved, err := a.Store.Load(owner.Session.ID)
 	if err != nil || len(saved.Messages) != 2 || !saved.Messages[0].Interrupted || !strings.Contains(saved.Messages[1].Content, "retained-evidence") || len(saved.SharedRuns) != 1 {
 		t.Fatalf("explicit sharing lost evidence: %+v, %v", saved, err)

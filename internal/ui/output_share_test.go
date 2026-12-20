@@ -1,52 +1,73 @@
 package ui
 
 import (
+	"errors"
 	"fmt"
+	"os"
 	"strings"
 	"testing"
 	"time"
 	"unicode/utf8"
 
 	"github.com/erdajt/wraith/internal/runner"
+	"github.com/erdajt/wraith/internal/session"
 )
 
 func TestOutputStaysPrivateUntilExplicitSharing(t *testing.T) {
-	a := fixture(t)
-	a.Config.Execution.Mode = "blocks"
-	a.approve(proposal{Command: "printf private-evidence", Continue: true})
-	a.runApproved()
-	drain(t, a)
+	for _, route := range []string{"approval", "fresh manual"} {
+		t.Run(route, func(t *testing.T) {
+			a := fixture(t)
+			a.Config.Execution.Mode = "blocks"
+			if route == "approval" {
+				a.approve(proposal{Command: "printf private-evidence", Continue: true})
+				a.runApproved()
+				drain(t, a)
+			} else {
+				record, err := a.history().Run(t.Context(), runner.Record{ID: session.ID(), Session: a.Session.ID, Directory: a.Directory, Shell: "/bin/sh", Command: "printf private-evidence"}, nil)
+				if err != nil || record.ExitCode != 0 {
+					t.Fatalf("fresh manual command: %v", err)
+				}
+				a.showRun(record, record.Output)
+				if _, err := a.Store.SessionInfo(a.Session.ID); !errors.Is(err, os.ErrNotExist) {
+					t.Fatalf("fresh manual command unexpectedly saved its conversation: %v", err)
+				}
+			}
 
-	if len(a.Session.Messages) != 0 {
-		t.Fatal("default execution shared output")
-	}
+			if len(a.Session.Messages) != 0 {
+				t.Fatal("default execution shared output")
+			}
 
-	if !strings.Contains(a.View(), "share to agent") {
-		t.Fatal("share binding missing")
-	}
+			if !strings.Contains(a.View(), "share to agent") {
+				t.Fatal("share binding missing")
+			}
 
-	a.loading = true
-	a.menuKey(key(a.Config.Keys["output_share"]))
+			record := a.popup.Record
+			a.loading = true
+			a.menuKey(key(a.Config.Keys["output_share"]))
+			pump(t, a, "explicit share inspection", func() bool { return a.historyWork == nil })
 
-	if len(a.Session.Messages) != 1 || !strings.Contains(a.Session.Messages[0].Content, "private-evidence") {
-		t.Fatal("explicit share lost output")
-	}
+			if len(a.Session.Messages) != 1 || !strings.Contains(a.Session.Messages[0].Content, "private-evidence") {
+				t.Fatal("explicit share lost output")
+			}
 
-	a.shareRun(a.activeRun)
+			a.shareRun(record)
 
-	if len(a.Session.Messages) != 1 {
-		t.Fatal("output was shared twice")
-	}
+			if len(a.Session.Messages) != 1 {
+				t.Fatal("output was shared twice")
+			}
 
-	saved, err := a.Store.Load(a.Session.ID)
-	if err != nil || len(saved.SharedRuns) != 1 {
-		t.Fatal("share state not persisted")
+			saved, err := a.Store.Load(a.Session.ID)
+			if err != nil || len(saved.SharedRuns) != 1 {
+				t.Fatal("share state not persisted")
+			}
+		})
 	}
 }
 
 func TestAutomaticSharingHidesManualAction(t *testing.T) {
 	a := fixture(t)
 	a.Config.Execution.AutoShare = "on"
+	a.Session.SharedRuns = []string{"record"}
 	a.showRun(runner.Record{ID: "record", ShareOutput: true, Finished: time.Now()}, "output")
 
 	if strings.Contains(a.View(), "share to agent") {

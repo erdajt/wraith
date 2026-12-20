@@ -92,6 +92,21 @@ func (h History) Save(r Record) error {
 	return err
 }
 
+// RecordInfo identifies a saved command without decoding its retained output.
+func (h History) RecordInfo(id string) (os.FileInfo, error) {
+	if !validID.MatchString(id) {
+		return nil, errors.New("invalid command id")
+	}
+	info, err := os.Stat(filepath.Join(h.Root, id+".json.gz"))
+	if err != nil {
+		return nil, err
+	}
+	if !info.Mode().IsRegular() {
+		return nil, errors.New("command history is not a regular file")
+	}
+	return info, nil
+}
+
 // Load loads a bounded command record and validates its id and capture limits.
 func (h History) Load(id string) (Record, error) {
 	return h.LoadBounded(context.Background(), id, MaxOutputLimit*6+8<<20)
