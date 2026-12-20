@@ -23,6 +23,8 @@ func TestEveryProviderRequestRedactsConversationAndPreservesCaller(t *testing.T)
 	c.Provider = "openai"
 	client := New(c)
 	client.Variables = variables.NewSnapshot([]variables.Entry{{Name: "TARGET", Value: "private.example"}}, nil)
+	checkpoint := session.FileCheckpoint{ID: strings.Repeat("a", 24), Root: strings.Repeat("b", 24), Boundary: 7}
+	expectedCheckpoint := checkpoint
 	client.HTTP.Transport = transport(func(r *http.Request) (*http.Response, error) {
 		body, err := io.ReadAll(r.Body)
 		if err != nil {
@@ -32,16 +34,33 @@ func TestEveryProviderRequestRedactsConversationAndPreservesCaller(t *testing.T)
 		if strings.Contains(string(body), "private.example") || !strings.Contains(string(body), "wraith::TARGET") {
 			t.Fatalf("outbound privacy boundary failed")
 		}
+		if strings.Contains(string(body), checkpoint.ID) || strings.Contains(string(body), checkpoint.Root) {
+			t.Fatal("local checkpoint reached the provider")
+		}
 
 		return response("data: {\"choices\":[{\"delta\":{\"content\":\"ok\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"), nil
 	})
 	request := ollama.Request{Model: "model", Messages: []session.Message{{Role: "system", Content: "archive private.example"}, {Role: "user", Content: "check private.example"}}}
+	request.Messages[1].Checkpoint = &checkpoint
+	_, prepared, err := client.privateRequest(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, message := range prepared.Messages {
+		if message.Checkpoint != nil {
+			t.Fatal("local checkpoint reached the prepared request")
+		}
+	}
+	encoded, err := json.Marshal(prepared)
+	if err != nil || strings.Contains(string(encoded), checkpoint.ID) || strings.Contains(string(encoded), checkpoint.Root) {
+		t.Fatalf("serialized request retained a local checkpoint: %v", err)
+	}
 
 	if _, err := client.Chat(t.Context(), request, nil); err != nil {
 		t.Fatal(err)
 	}
 
-	if request.Messages[0].Content != "archive private.example" {
+	if request.Messages[0].Content != "archive private.example" || request.Messages[1].Checkpoint == nil || *request.Messages[1].Checkpoint != expectedCheckpoint {
 		t.Fatal("caller request was mutated")
 	}
 }

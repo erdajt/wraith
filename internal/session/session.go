@@ -15,16 +15,17 @@ import (
 // Message is one message of a conversation. Shown is what the row of a notice says to the user where its
 // content is worded for the model; the model is never sent it.
 type Message struct {
-	Evidence    *Evidence `json:"evidence,omitempty"`
-	Role        string    `json:"role"`
-	Content     string    `json:"content"`
-	Shown       string    `json:"shown,omitempty"`
-	Thinking    string    `json:"thinking,omitempty"`
-	Thought     int64     `json:"thought_ms,omitempty"`
-	Edited      bool      `json:"edited,omitempty"`
-	Interrupted bool      `json:"interrupted,omitempty"`
-	Automated   bool      `json:"-"`
-	Call        *Call     `json:"-"`
+	Checkpoint  *FileCheckpoint `json:"checkpoint,omitempty"`
+	Evidence    *Evidence       `json:"evidence,omitempty"`
+	Role        string          `json:"role"`
+	Content     string          `json:"content"`
+	Shown       string          `json:"shown,omitempty"`
+	Thinking    string          `json:"thinking,omitempty"`
+	Thought     int64           `json:"thought_ms,omitempty"`
+	Edited      bool            `json:"edited,omitempty"`
+	Interrupted bool            `json:"interrupted,omitempty"`
+	Automated   bool            `json:"-"`
+	Call        *Call           `json:"-"`
 }
 
 // Call is a native function call in a model request: the one an assistant message made or a tool message answers.
@@ -128,6 +129,10 @@ func (s Session) Clone() Session {
 	s.Messages = append([]Message(nil), s.Messages...)
 	for i := range s.Messages {
 		s.Messages[i].Evidence = s.Messages[i].Evidence.Clone()
+		if checkpoint := s.Messages[i].Checkpoint; checkpoint != nil {
+			copy := *checkpoint
+			s.Messages[i].Checkpoint = &copy
+		}
 	}
 
 	s.Facts = append([]string(nil), s.Facts...)

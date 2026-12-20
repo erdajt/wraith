@@ -84,9 +84,15 @@ func TestArchiveSurvivesActiveReplacement(t *testing.T) {
 	s := Store{Root: t.TempDir()}
 	v := session.New("local")
 	v.Messages = []session.Message{{Role: "user", Content: strings.Repeat("exact evidence 10.0.0.7:443\n", 100)}}
+	checkpoint := session.FileCheckpoint{ID: session.ID(), Root: v.ID, Boundary: 7, Unavailable: "pending"}
+	v.Messages[0].Checkpoint = &checkpoint
 
 	if err := s.Save(v); err != nil {
 		t.Fatal(err)
+	}
+	saved, err := s.Load(v.ID)
+	if err != nil || len(saved.Messages) != 1 || saved.Messages[0].Checkpoint == nil || *saved.Messages[0].Checkpoint != checkpoint {
+		t.Fatalf("saved session lost the prompt checkpoint: %v", err)
 	}
 
 	name, err := s.Archive(v)
@@ -108,6 +114,9 @@ func TestArchiveSurvivesActiveReplacement(t *testing.T) {
 
 	if len(old.Messages) != 1 || !strings.Contains(old.Messages[0].Content, "10.0.0.7:443") {
 		t.Fatal("archive lost evidence")
+	}
+	if old.Messages[0].Checkpoint == nil || *old.Messages[0].Checkpoint != checkpoint {
+		t.Fatal("archive lost the prompt checkpoint")
 	}
 
 	active, err := s.Load(v.ID)

@@ -7,6 +7,13 @@ const (
 	MaxHistoryPathBytes = 4096
 )
 
+type FileCheckpoint struct {
+	ID          string `json:"id"`
+	Root        string `json:"root"`
+	Boundary    uint64 `json:"boundary"`
+	Unavailable string `json:"unavailable,omitempty"`
+}
+
 type FileHistory struct {
 	Version int           `json:"version"`
 	Root    string        `json:"root"`

@@ -32,6 +32,7 @@ func TestRetainedRunReferencesRemainIsolatedAcrossClones(t *testing.T) {
 		RunReferences: []string{ids[0], ids[0], "invalid"}, DeliveredRuns: []string{ids[1]}, SharedRuns: []string{ids[2]},
 		Messages: []Message{{Content: "plain"}, {Evidence: &Evidence{ID: ids[3], Stats: &OutputStats{ObservedBytes: 10}}}, {Evidence: &Evidence{ID: "invalid"}}},
 	}
+	s.Messages[0].Checkpoint = &FileCheckpoint{ID: ids[0], Root: ids[1], Boundary: 5}
 	got := s.RunIDs()
 	if len(got) != len(ids) {
 		t.Fatalf("retained ids lost or invalid ids accepted: %v", got)
@@ -46,7 +47,11 @@ func TestRetainedRunReferencesRemainIsolatedAcrossClones(t *testing.T) {
 	clone.RunReferences[0], clone.DeliveredRuns[0], clone.SharedRuns[0] = "changed", "changed", "changed"
 	clone.Pins[0], clone.Facts[0], clone.Archives[0], clone.Draft = "changed", "changed", "changed", "changed"
 	clone.Messages[1].Evidence.Stats.ObservedBytes = 99
+	clone.Messages[0].Checkpoint.Boundary = 99
 	if s.Draft != "unsent" || s.Pins[0] != "scope" || s.Facts[0] != "fact" || s.Archives[0] != "original" || len(s.RunIDs()) != 4 || s.Messages[1].Evidence.Stats.ObservedBytes != 10 {
 		t.Fatal("branch mutation changed original session")
+	}
+	if s.Messages[0].Checkpoint.Boundary != 5 {
+		t.Fatal("branch mutation changed the original checkpoint")
 	}
 }
