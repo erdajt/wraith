@@ -31,6 +31,12 @@ func TestCaptureReservation(t *testing.T) {
 		{name: "expanded closure", groups: []uint64{1, 2, 1, 2, 5}, bytes: 8, records: 5, wantLow: 5},
 		{name: "expired group", groups: []uint64{1, 6}, low: 5, bytes: 2, records: 8, wantLow: 6},
 		{name: "empty", bytes: 1, records: 1, low: 7, wantLow: 7},
+		{name: "active restoration", groups: []uint64{1, 2}, bytes: 8, records: 8, change: func(h *session.FileHistory, _ *session.FileCapture) {
+			record := &h.Records[1]
+			record.Kind, record.Path, record.Intended = "restore", h.Records[0].Path, &record.Before.State
+			record.RestoreFrom, record.RestoreThrough = 1, 1
+			h.Restore = &session.FileRestore{Action: record.Action, First: 2, Count: 1}
+		}},
 		{name: "all pruned", groups: []uint64{1, 2}, bytes: 1, records: 1, wantLow: 3},
 		{name: "pending pin", groups: []uint64{1}, bytes: 1, records: 8, change: func(h *session.FileHistory, _ *session.FileCapture) {
 			h.Records[0].Status, h.Records[0].After = "pending", nil

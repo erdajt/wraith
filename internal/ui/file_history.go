@@ -10,6 +10,9 @@ import (
 // appendCapture reserves bounded space in validated history without splitting retained groups.
 // image bytes and state pointers remain immutable; the candidate owns its record slice.
 func appendCapture(history session.FileHistory, capture session.FileCapture, maxBytes, maxRecords int) (session.FileHistory, error) {
+	if history.Restore != nil {
+		return history, errors.New("file restoration must finish before reserving another capture")
+	}
 	if maxBytes <= 0 || maxBytes > session.MaxHistoryBytes || maxRecords <= 0 || maxRecords > session.MaxHistoryRecords {
 		return history, errors.New("invalid file history limits")
 	}

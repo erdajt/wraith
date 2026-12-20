@@ -99,9 +99,9 @@ func validateFileHistory(history session.FileHistory) error {
 		}
 
 		switch record.Kind {
-		case "host":
+		case "host", "restore":
 			intended := record.Intended
-			if intended == nil || !intended.Exists || !validFileState(*intended) || intended.Device != 0 || intended.Inode != 0 || intended.Modified != 0 || intended.Changed != 0 {
+			if intended == nil || record.Kind == "host" && !intended.Exists || !validFileState(*intended) || intended.Device != 0 || intended.Inode != 0 || intended.Modified != 0 || intended.Changed != 0 {
 				return errors.New("invalid file history intended state")
 			}
 		case "command":
@@ -130,6 +130,67 @@ func validateFileHistory(history session.FileHistory) error {
 		case "uncertain", "invalidated":
 		default:
 			return errors.New("invalid file history capture status")
+		}
+	}
+	return validateFileRestores(history)
+}
+
+// validateFileRestores keeps recovery references and progress on one retained timeline.
+func validateFileRestores(history session.FileHistory) error {
+	intent := history.Restore
+	if intent != nil && (!validID.MatchString(intent.Action) || intent.Count <= 0 || intent.Count > session.MaxHistoryRecords || intent.First < history.Low || intent.First >= history.Next || uint64(intent.Count) != history.Next-intent.First) {
+		return errors.New("invalid file restore intent")
+	}
+
+	var unresolved uint64
+	paths := make(map[string]bool)
+	for _, record := range history.Records {
+		active := intent != nil && record.Sequence >= intent.First
+		if record.Kind != "restore" {
+			if record.RestoreFrom != 0 || record.RestoreThrough != 0 || active {
+				return errors.New("non-restore capture has restore authority")
+			}
+			continue
+		}
+		if record.RestoreFrom == 0 || record.RestoreFrom > record.RestoreThrough || record.RestoreThrough >= record.Group {
+			return errors.New("invalid file restore references")
+		}
+		if record.RestoreFrom >= history.Low {
+			source := history.Records[record.RestoreFrom-history.Low]
+			desired := source.Before.State
+			desired.Device, desired.Inode, desired.Modified, desired.Changed = 0, 0, 0, 0
+			if source.Status != "settled" || source.Path != record.Path || desired != *record.Intended {
+				return errors.New("file restore source differs from intended state")
+			}
+		}
+		if record.RestoreThrough >= history.Low {
+			source := history.Records[record.RestoreThrough-history.Low]
+			if source.Status != "settled" || source.Path != record.Path || *source.After != record.Before.State {
+				return errors.New("file restore baseline differs from observed history")
+			}
+		}
+
+		if !active {
+			if record.Status == "pending" || record.Status == "uncertain" {
+				return errors.New("unresolved file restore has no active intent")
+			}
+			continue
+		}
+		first := history.Records[intent.First-history.Low]
+		if record.Action != intent.Action || record.Group != intent.First || record.Writer != first.Writer || record.Generation != first.Generation || record.RestoreFrom < history.Low || paths[record.Path] {
+			return errors.New("file restore intent differs from reserved effects")
+		}
+		paths[record.Path] = true
+		if unresolved != 0 && record.Status != "pending" {
+			return errors.New("file restore progress skips an unresolved effect")
+		}
+		if unresolved == 0 && (record.Status == "pending" || record.Status == "uncertain") {
+			unresolved = record.Sequence
+		}
+	}
+	if intent != nil && intent.Applying != 0 {
+		if intent.Applying != unresolved || history.Records[unresolved-history.Low].Status != "pending" {
+			return errors.New("invalid file restore applying effect")
 		}
 	}
 	return nil

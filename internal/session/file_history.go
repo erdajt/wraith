@@ -20,20 +20,30 @@ type FileHistory struct {
 	Next    uint64        `json:"next"`
 	Low     uint64        `json:"low"`
 	Records []FileCapture `json:"records"`
+	Restore *FileRestore  `json:"restore,omitempty"`
+}
+
+type FileRestore struct {
+	Action   string `json:"action"`
+	First    uint64 `json:"first"`
+	Count    int    `json:"count"`
+	Applying uint64 `json:"applying,omitempty"`
 }
 
 type FileCapture struct {
-	Sequence   uint64     `json:"sequence"`
-	Group      uint64     `json:"group"`
-	Writer     string     `json:"writer"`
-	Generation string     `json:"generation"`
-	Action     string     `json:"action"`
-	Kind       string     `json:"kind"`
-	Path       string     `json:"path"`
-	Before     FileImage  `json:"before"`
-	Intended   *FileState `json:"intended,omitempty"`
-	After      *FileState `json:"after,omitempty"`
-	Status     string     `json:"status"`
+	Sequence       uint64     `json:"sequence"`
+	Group          uint64     `json:"group"`
+	Writer         string     `json:"writer"`
+	Generation     string     `json:"generation"`
+	Action         string     `json:"action"`
+	Kind           string     `json:"kind"`
+	Path           string     `json:"path"`
+	Before         FileImage  `json:"before"`
+	Intended       *FileState `json:"intended,omitempty"`
+	After          *FileState `json:"after,omitempty"`
+	Status         string     `json:"status"`
+	RestoreFrom    uint64     `json:"restore_from,omitempty"`
+	RestoreThrough uint64     `json:"restore_through,omitempty"`
 }
 
 type FileImage struct {
