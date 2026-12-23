@@ -13,22 +13,21 @@ import (
 // a draft, a command line, a selection, a key sequence, an open menu, a shell pane and a plugin surface all count,
 // and so does any key pressed within the last second. it is about the user, so it reads the conversation on screen.
 func (a *App) inputLive() bool {
+	return a.inputOpen() || a.focusedSurfaceView() != nil || a.loading || a.Prompt.String() != "" || time.Since(a.lastKey) < time.Second
+}
+
+// inputOpen reports whether something of the host's besides the draft would receive the user's next key.
+func (a *App) inputOpen() bool {
 	if a.mouseSelection != nil || a.mousePress != nil && !a.mousePress.canceled {
 		return true
 	}
-	if a.shown.inspection != nil || a.shown.popup != nil || a.lent != nil || a.pluginDialog != nil || a.editing || a.loading {
+	if a.shown.inspection != nil || a.shown.popup != nil || a.lent != nil || a.pluginDialog != nil || a.editing {
 		return true
 	}
-	if a.Prompt.String() != "" || a.commandMode || a.searchMode || a.visualMode != "" || len(a.keyPending) > 0 {
+	if a.commandMode || a.searchMode || a.visualMode != "" || len(a.keyPending) > 0 {
 		return true
 	}
-	if a.chatCount != "" || a.chatG || a.chatZ || a.chatMotionPending != "" {
-		return true
-	}
-	if a.focusedSurfaceView() != nil {
-		return true
-	}
-	return time.Since(a.lastKey) < time.Second
+	return a.chatCount != "" || a.chatG || a.chatZ || a.chatMotionPending != ""
 }
 
 // raise opens a question the assistant caused, or holds it while the user's input is live or it is off screen,

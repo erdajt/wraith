@@ -202,6 +202,9 @@ func (a *App) admitPrompt(m promptHistoryMsg) tea.Cmd {
 	if a.notice == "" {
 		a.notice = a.historyReadinessNotice()
 	}
+	if a.notice == "" && m.available.restore {
+		a.notice = "a file restoration is unfinished · settle it with /file-recovery"
+	}
 	if a.told < 0 {
 		a.told = len(candidate.Messages)
 	}

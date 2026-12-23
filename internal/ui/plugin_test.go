@@ -14,6 +14,13 @@ import (
 func pluginFixture(t *testing.T, source string, packages ...plugin.PackageRoot) *App {
 	t.Helper()
 	a := fixture(t)
+	loadPlugins(t, a, source, packages...)
+	return a
+}
+
+// loadPlugins gives an application the runtime of one init.lua.
+func loadPlugins(t *testing.T, a *App, source string, packages ...plugin.PackageRoot) {
+	t.Helper()
 	if err := os.WriteFile(filepath.Join(a.Paths.Config, "init.lua"), []byte(source), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -29,7 +36,6 @@ func pluginFixture(t *testing.T, source string, packages ...plugin.PackageRoot) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	return a
 }
 
 func TestLuaCommandCompletesAndChangesSharedDraft(t *testing.T) {

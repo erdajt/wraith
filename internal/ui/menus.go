@@ -175,9 +175,10 @@ func (a *App) menuKey(k tea.KeyMsg) tea.Cmd {
 			if choice.Value == "draft" {
 				return a.forkPrompt(m.Fork, false)
 			}
-			if choice.Value == "editor" && m.Fork != nil {
+			if m.Fork != nil && slices.Contains([]string{"editor", "restore", "restore-editor"}, choice.Value) {
 				request := *m.Fork
-				request.editor = true
+				request.editor = choice.Value != "restore"
+				request.restore = choice.Value != "editor"
 				return a.forkPrompt(&request, false)
 			}
 		case "fork-draft":

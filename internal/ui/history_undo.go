@@ -29,6 +29,7 @@ type undoRestoreWork struct {
 	revoked              bool
 	warning              error
 	recovery             *historyRecovery
+	fork                 *promptFork
 }
 
 type undoRestoreResult struct {
@@ -42,11 +43,12 @@ type undoRestoreResult struct {
 
 // startHistoryUndo reserves the latest original turn without falling back past consumed work.
 func (a *App) startHistoryUndo(maxBytes, maxRecords int) tea.Cmd {
-	return a.startRestoration(restoreSelection{writer: a.Session.ID}, maxBytes, maxRecords)
+	return a.startRestoration(restoreSelection{writer: a.Session.ID}, nil, maxBytes, maxRecords)
 }
 
 // startRestoration puts back the files of one turn, or every captured file changed since a prompt's boundary.
-func (a *App) startRestoration(selection restoreSelection, maxBytes, maxRecords int) tea.Cmd {
+// a fork waits for its files and opens after them.
+func (a *App) startRestoration(selection restoreSelection, fork *promptFork, maxBytes, maxRecords int) tea.Cmd {
 	if a.historyWork != nil {
 		a.notice = "file history is busy · finish or recover it first"
 		return nil
@@ -62,8 +64,11 @@ func (a *App) startRestoration(selection restoreSelection, maxBytes, maxRecords 
 	}
 
 	operation := a.newHistoryOperation()
-	operation.undo = &undoRestoreWork{request: restoreRequest{selection: selection, writer: a.Session.ID, generation: session.ID(), action: session.ID()}, ownerSession: a.Session.ID, ownerGeneration: a.generation, values: a.Variables, maxBytes: maxBytes, maxRecords: maxRecords}
+	operation.undo = &undoRestoreWork{request: restoreRequest{selection: selection, writer: a.Session.ID, generation: session.ID(), action: session.ID()}, fork: fork, ownerSession: a.Session.ID, ownerGeneration: a.generation, values: a.Variables, maxBytes: maxBytes, maxRecords: maxRecords}
 	a.historyWork = operation
+	if fork != nil {
+		a.notice = "restoring files"
+	}
 	return a.dispatchHistoryUndo(operation, "prepare", nil)
 }
 
@@ -328,11 +333,16 @@ func (a *App) finishHistoryUndo(operation *historyOperation, kind string, result
 			return nil
 		}
 
-		text := "no files restored: " + result.err.Error()
+		place := a.undoPlace(operation)
+		text := "no files restored" + place + ": " + result.err.Error()
+		full := text
 		if len(work.conflicts) > 0 {
-			text = "no files restored · cannot safely put back: " + strings.Join(a.pathsShown(operation, work.conflicts), ", ")
+			files := a.pathsShown(operation, work.conflicts)
+			text = "no files restored" + place + " · cannot safely put back: "
+			text, full = text+fewPaths(files), text+strings.Join(files, ", ")
 		}
 		a.noticeHistoryUndo(operation, text)
+		a.refuseFork(operation, full)
 		return a.advanceHistory()
 	}
 	if result.err != nil && a.undoReleasable(operation) {
@@ -354,8 +364,8 @@ func (a *App) finishHistoryUndo(operation *historyOperation, kind string, result
 		if !a.retireHistory(operation) {
 			return nil
 		}
-		a.publishHistoryUndo(operation, outcome)
-		return a.advanceHistory()
+		cmd := a.continueFork(operation, a.publishHistoryUndo(operation, outcome))
+		return tea.Batch(cmd, a.advanceHistory())
 	}
 	if err := undoRestoreRecords(*result.history, *work); err != nil {
 		a.noticeHistoryUndo(operation, err.Error()+" · recover file history")
@@ -402,18 +412,25 @@ func (a *App) releaseHistoryUndo(operation *historyOperation, kind string) tea.C
 		return nil
 	}
 
-	shown := a.shown
-	name := operation.undo.name()
-	shown.notice = name + " stopped · check /file-recovery"
-	if shown.Session.ID != operation.root && shown.Session.Parent != operation.root {
-		title := "untitled"
-		if saved, err := operation.storage.Load(operation.root); err == nil {
-			title = saved.Title
-		}
-		title = shown.Variables.Redact(operation.undo.values.Redact(title))
-		shown.notice = fmt.Sprintf("%s stopped in %q · open it with /resume, then check /file-recovery", name, title)
+	a.shown.notice = operation.undo.name() + " stopped · check /file-recovery"
+	if place := a.undoPlace(operation); place != "" {
+		a.shown.notice = operation.undo.name() + " stopped" + place + " · open it with /resume, then check /file-recovery"
 	}
 	return a.advanceHistory()
+}
+
+// undoPlace names the conversation whose files are meant when another one is on screen.
+func (a *App) undoPlace(operation *historyOperation) string {
+	shown := a.shown
+	if shown.Session.ID == operation.root || shown.Session.Parent == operation.root {
+		return ""
+	}
+
+	title := "untitled"
+	if saved, err := operation.storage.Load(operation.root); err == nil {
+		title = saved.Title
+	}
+	return fmt.Sprintf(" in %q", shown.Variables.Redact(operation.undo.values.Redact(title)))
 }
 
 // undoAudience is the conversation an outcome is told to: its own, or the one on screen once a restoration lost it.
@@ -442,55 +459,69 @@ func (a *App) pathsShown(operation *historyOperation, paths []string) []string {
 	return shown
 }
 
+// fewPaths keeps a long list of files short enough for the status line.
+func fewPaths(paths []string) string {
+	if len(paths) <= 3 {
+		return strings.Join(paths, ", ")
+	}
+	return fmt.Sprintf("%s and %d more", strings.Join(paths[:2], ", "), len(paths)-2)
+}
+
+// outcome words what a restoration did to the listed files.
+func (w *undoRestoreWork) outcome(place, back, left string, settled bool) string {
+	text, rest := "files restored"+place+": "+back, " · changed again since: "
+	if back == "" {
+		text = "no files restored" + place
+	}
+	if w.finish.abandon {
+		text, rest = "file "+w.name()+" stopped"+place, " · kept as is: "
+		if settled {
+			text = "file " + w.name() + " finished" + place
+		}
+		if back != "" {
+			text += " · restored: " + back
+		}
+	}
+	if left != "" {
+		text += rest + left
+	}
+	return text
+}
+
 // publishHistoryUndo records the outcome in its own conversation; any other one is only shown it.
-func (a *App) publishHistoryUndo(operation *historyOperation, outcome *undoRestoreResult) {
+// it returns what the status line should say of a restore; /undo words its own.
+func (a *App) publishHistoryUndo(operation *historyOperation, outcome *undoRestoreResult) string {
 	audience := a.undoAudience(operation)
 	if audience == nil {
-		return
+		return ""
 	}
+	work, current, place := operation.undo, a.undoOwnerCurrent(operation), a.undoPlace(operation)
+	status := ""
 	a.within(audience, func() tea.Cmd {
-		work, current := operation.undo, a.undoOwnerCurrent(operation)
 		back, left := a.pathsShown(operation, outcome.back), a.pathsShown(operation, outcome.left)
-		if work.finish.abandon {
-			text := "file " + work.name() + " stopped"
-			if outcome.settled {
-				text = "file " + work.name() + " finished"
-			}
-			if len(back) > 0 {
-				text += " · restored: " + strings.Join(back, ", ")
-			}
-			if len(left) > 0 {
-				text += " · kept as is: " + strings.Join(left, ", ")
-			}
-			if current {
-				a.unanswered(text, text, text)
-			} else {
-				a.notice = text
-			}
-			return nil
-		}
-
-		restored := "files restored: " + strings.Join(back, ", ")
-		if len(back) == 0 {
-			restored = "no files restored"
-		}
-		if len(left) > 0 {
-			restored += " · changed again since: " + strings.Join(left, ", ")
-		}
+		full := work.outcome(place, strings.Join(back, ", "), strings.Join(left, ", "), outcome.settled)
+		status = work.outcome(place, fewPaths(back), fewPaths(left), outcome.settled)
+		nothing := len(back) == 0 && len(left) == 0
 		switch {
-		case len(back) == 0 && len(left) == 0 && work.name() == "restore":
-			a.notice = "no recorded file changes since that prompt"
-		case len(back) == 0 && len(left) == 0:
+		case work.finish.abandon && current:
+			a.unanswered(full, full, status)
+		case work.finish.abandon:
+			a.notice = status
+		case nothing && work.name() == "restore":
+			status = "no recorded file changes since that prompt" + place
+			a.notice = status
+		case nothing:
 			a.notice = "no remaining captured file changes in the last recorded turn"
 		case work.name() == "undo":
 			a.reportUndo(back, left)
 		case !current || len(back) == 0:
-			a.notice = restored
+			a.notice = status
 		default:
-			a.unanswered("the user put files back to an earlier state. "+restored, "you put files back to an earlier state. "+restored, restored)
+			a.unanswered("the user put files back to an earlier state. "+full, "you put files back to an earlier state. "+full, status)
 		}
 		return nil
 	})
+	return status
 }
 
 // retryHistoryUndo reconciles saved outcomes before considering another authorized effect.

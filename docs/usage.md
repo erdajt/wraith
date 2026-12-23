@@ -26,7 +26,7 @@ if a command cannot be accepted, its input and editing state remain available. a
 
 press tab to focus the conversation. its themed cursor supports motions, visual selection, yanks and search. `/` searches the focused buffer: draft text when the prompt is in normal mode, or saved prompts and replies when the conversation is focused. matches are highlighted, the cursor moves onto the result, and `n`/`N` selects the next/previous match.
 
-`ctrl+e` on a user message asks to fork before editing. accepting retains the earlier turns in a new session and puts that message back in the draft. newer messages disappear from the fork; the original conversation remains saved. editing an assistant response archives its original text first.
+`ctrl+e` on a user message asks to fork before editing. accepting retains the earlier turns in a new session and puts that message back in the draft. newer messages disappear from the fork; the original conversation remains saved. your files can stay as they are or go back to what they were at that prompt; see [edit and fork](sessions.md#edit-and-fork). editing an assistant response archives its original text first.
 
 ## the status line
 

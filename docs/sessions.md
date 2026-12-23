@@ -43,6 +43,10 @@ sending briefly queues the prompt while wraith prepares its local history. typin
 
 select a user message in the conversation and press `ctrl+e`. the confirmation explains that editing forks the chat at that point. accepting creates a new session with the earlier messages and places the selected prompt in the input. later messages are absent from the fork; the original session retains them.
 
+each choice opens in the draft or in your editor. `keep files` leaves your code as it is. `restore files` first puts back the file changes wraith recorded since that prompt, including ones made by agents, and removes files it recorded being created; anything else you changed stays. every file is checked before the first is written: if one was changed since, nothing is restored, the menu names the file and you can still edit while keeping files. the original conversation records what went back; reopening it does not bring the later versions back. nothing is sent until you send it.
+
+files cannot be restored to a prompt that was copied into a fork, was sent while a command or file edit was still running, or is older than the kept [file history](execution.md#changes-to-files); the menu says why. after an interrupted restore, `/file-recovery` finishes or stops it, and editing the prompt again puts back what is left.
+
 editing an assistant message uses the configured external editor. the previous session is archived before the replacement is saved. saving assistant text changes local conversation content; it does not rerun the model automatically.
 
 new chats, forks and archive restores receive new ids and do not copy conversation-scoped variables. inherited directory/global bindings remain available.

@@ -223,7 +223,7 @@ func TestFailedUndoLetsGoOfAConversationThatIsGone(t *testing.T) {
 			if scenario == "restore over earlier restoration" {
 				name = "restore"
 				start = func(maxBytes, maxRecords int) tea.Cmd {
-					return a.startRestoration(restoreSelection{boundary: 2}, maxBytes, maxRecords)
+					return a.startRestoration(restoreSelection{boundary: 2}, nil, maxBytes, maxRecords)
 				}
 			}
 			var held session.FileHistory
@@ -329,7 +329,7 @@ func TestRestorationToAPromptIsAllOrNothing(t *testing.T) {
 			}
 
 			interrupted, notice := false, ""
-			runWorkspace(t, a, a.startRestoration(restoreSelection{boundary: boundary}, 16<<20, 128), func(ctx context.Context, loop func(func() tea.Cmd)) error {
+			runWorkspace(t, a, a.startRestoration(restoreSelection{boundary: boundary}, nil, 16<<20, 128), func(ctx context.Context, loop func(func() tea.Cmd)) error {
 				for {
 					ready, err := captureReady(ctx, a)
 					if err != nil {
