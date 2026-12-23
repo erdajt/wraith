@@ -22,6 +22,7 @@ type undoRestoreWork struct {
 	resolution           restoreResolution
 	conflicts            []string
 	retry                string
+	started              bool
 	revoked              bool
 	warning              error
 	recovery             *historyRecovery
@@ -37,6 +38,11 @@ type undoRestoreResult struct {
 
 // startHistoryUndo reserves the latest original turn without falling back past consumed work.
 func (a *App) startHistoryUndo(maxBytes, maxRecords int) tea.Cmd {
+	return a.startRestoration(restoreSelection{writer: a.Session.ID}, maxBytes, maxRecords)
+}
+
+// startRestoration puts back the files of one turn, or every captured file changed since a prompt's boundary.
+func (a *App) startRestoration(selection restoreSelection, maxBytes, maxRecords int) tea.Cmd {
 	if a.historyWork != nil {
 		a.notice = "file history is busy · finish or recover it before undo"
 		return nil
@@ -52,7 +58,7 @@ func (a *App) startHistoryUndo(maxBytes, maxRecords int) tea.Cmd {
 	}
 
 	operation := a.newHistoryOperation()
-	operation.undo = &undoRestoreWork{request: restoreRequest{selection: restoreSelection{writer: a.Session.ID}, writer: a.Session.ID, generation: session.ID(), action: session.ID()}, ownerSession: a.Session.ID, ownerGeneration: a.generation, values: a.Variables, maxBytes: maxBytes, maxRecords: maxRecords}
+	operation.undo = &undoRestoreWork{request: restoreRequest{selection: selection, writer: a.Session.ID, generation: session.ID(), action: session.ID()}, ownerSession: a.Session.ID, ownerGeneration: a.generation, values: a.Variables, maxBytes: maxBytes, maxRecords: maxRecords}
 	a.historyWork = operation
 	return a.dispatchHistoryUndo(operation, "prepare", nil)
 }
@@ -85,6 +91,19 @@ func (a *App) undoQuiescent() bool {
 		}
 	}
 	return true
+}
+
+// committed reports a restore to a prompt whose first file may already be written.
+func (w *undoRestoreWork) committed() bool {
+	return w.started && w.request.selection.boundary != 0
+}
+
+// restorationAuthorized lets a committed restore finish, while an undo stops for any new work.
+func (a *App) restorationAuthorized(operation *historyOperation) bool {
+	if operation.undo.committed() {
+		return a.Store == operation.storage && !a.fileWritersActive()
+	}
+	return a.undoOwnerCurrent(operation) && a.undoQuiescent()
 }
 
 func (a *App) undoOwnerCurrent(operation *historyOperation) bool {
@@ -211,7 +230,7 @@ func prepareUndoHistory(ctx context.Context, operation *historyOperation, work u
 		outcome.finish = restoreFinish{abandon: work.finish.abandon}
 		return nil
 	}
-	if outcome.request.selection.generation == "" {
+	if outcome.request.selection.boundary == 0 && outcome.request.selection.generation == "" {
 		for i := len(history.Records) - 1; i >= 0; i-- {
 			record := history.Records[i]
 			if record.Writer == work.request.writer && (record.Kind == "host" || record.Kind == "command") {
@@ -281,6 +300,18 @@ func (a *App) finishHistoryUndo(operation *historyOperation, kind string, result
 		return a.advanceHistory()
 	}
 
+	if result.err != nil && kind == "prepare" && work.request.selection.boundary != 0 && work.finish.count == 0 {
+		if !a.retireHistory(operation) {
+			return nil
+		}
+
+		text := "files not restored: " + result.err.Error()
+		for _, path := range work.conflicts {
+			text += " · " + a.pathShown(work.values.Redact(path))
+		}
+		a.noticeHistoryUndo(operation, text)
+		return a.advanceHistory()
+	}
 	if result.err != nil {
 		if kind == "apply" {
 			work.warning = result.err
@@ -301,7 +332,7 @@ func (a *App) finishHistoryUndo(operation *historyOperation, kind string, result
 		return nil
 	}
 
-	if !a.undoOwnerCurrent(operation) || !a.undoQuiescent() {
+	if !a.restorationAuthorized(operation) {
 		work.finish.abandon = true
 	}
 	if work.finish.abandon {
@@ -317,6 +348,7 @@ func (a *App) finishHistoryUndo(operation *historyOperation, kind string, result
 		pending = pending || record.Status == "pending"
 	}
 	if pending {
+		work.started = true
 		return a.dispatchHistoryUndo(operation, "apply", result.history)
 	}
 	return a.dispatchHistoryUndo(operation, "finish", result.history)

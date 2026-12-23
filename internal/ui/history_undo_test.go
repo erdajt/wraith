@@ -193,6 +193,93 @@ func TestHistoryUndoRevokesAtReplacementOrNewWriter(t *testing.T) {
 	}
 }
 
+// TestRestorationToAPromptIsAllOrNothing puts back every file captured since the boundary, or touches none.
+// a later failure keeps what was already restored.
+func TestRestorationToAPromptIsAllOrNothing(t *testing.T) {
+	for _, scenario := range []string{"restored", "prompt after first effect", "resume after first effect", "failure after resume", "changed file", "nothing since"} {
+		t.Run(scenario, func(t *testing.T) {
+			a, original := historyUndoFixture(t)
+			root := a.Session.ID
+			boundary := original.Records[1].Sequence
+			want := map[string]string{"older": "assistant", "a": "original", "b": "original"}
+			switch scenario {
+			case "changed file":
+				if err := os.WriteFile(filepath.Join(a.Directory, "b"), []byte("external"), 0o640); err != nil {
+					t.Fatal(err)
+				}
+				want["a"], want["b"] = "assistant", "external"
+			case "failure after resume":
+				want["b"] = "external"
+			case "nothing since":
+				boundary = original.Next
+				want["a"], want["b"] = "assistant", "assistant"
+			}
+
+			interrupted := false
+			runWorkspace(t, a, a.startRestoration(restoreSelection{boundary: boundary}, 16<<20, 128), func(ctx context.Context, loop func(func() tea.Cmd)) error {
+				for {
+					ready, err := captureReady(ctx, a)
+					if err != nil {
+						return err
+					}
+					done := false
+					loop(func() tea.Cmd {
+						if ready.phase.kind == "apply" && !interrupted {
+							interrupted = true
+							switch scenario {
+							case "restored":
+								if a.quit(); !strings.Contains(a.notice, "being restored") {
+									err = errors.New("quit did not wait for the files: " + a.notice)
+								}
+							case "prompt after first effect":
+								a.loading = false
+								a.Prompt.Set("next prompt")
+								if a.submit(); a.undoQuiescent() {
+									err = errors.New("the prompt was not waiting: " + a.notice)
+								}
+							case "failure after resume":
+								err = os.WriteFile(filepath.Join(a.Directory, "b"), []byte("external"), 0o640)
+								fallthrough
+							case "resume after first effect":
+								if a.resume(root); a.undoOwnerCurrent(a.historyWork) {
+									err = errors.New("the conversation was not replaced: " + a.notice)
+								}
+							}
+							if err != nil {
+								return nil
+							}
+						}
+
+						cmd := a.finishHistory(ready)
+						if scenario == "failure after resume" && a.historyWork != nil && a.historyWork.phase == nil {
+							return a.retryHistoryUndo()
+						}
+						done = a.historyWork == nil || a.historyWork.undo == nil
+						return cmd
+					})
+					if done || err != nil {
+						return err
+					}
+				}
+			})
+
+			history, err := a.Store.FileHistory(root)
+			if err != nil || history.Restore != nil {
+				t.Fatalf("the restoration did not settle: %v %+v", err, history.Restore)
+			}
+			for name, content := range want {
+				if data, err := os.ReadFile(filepath.Join(a.Directory, name)); err != nil || string(data) != content {
+					t.Errorf("%s holds %q, want %q: %v", name, data, content, err)
+				}
+			}
+			reserved := history.Next != original.Next
+			if refused := scenario == "changed file"; refused != (strings.HasPrefix(a.notice, "files not restored: ") && strings.HasSuffix(a.notice, " · b")) || reserved == (refused || scenario == "nothing since") {
+				t.Fatalf("unexpected outcome: reserved %v, %q", reserved, a.notice)
+			}
+		})
+	}
+}
+
 func TestHistoryUndoWaitsForUnknownWriterAndRetainsChangedTarget(t *testing.T) {
 	a, _ := historyUndoFixture(t)
 	id := running(t, a, session.ID(), true)

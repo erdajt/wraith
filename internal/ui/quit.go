@@ -26,6 +26,10 @@ func (a *App) closeWorkspace(request closeRequest) tea.Cmd {
 		a.notice = "file history remains unresolved · /retry or recover it before quitting"
 		return nil
 	}
+	if exiting && a.historyWork != nil && a.historyWork.undo != nil && a.historyWork.undo.committed() {
+		a.notice = "files are being restored · quit again once they are back"
+		return nil
+	}
 	if a.home != nil && a.onScreen() && !request.All {
 		return a.watch("")
 	}
