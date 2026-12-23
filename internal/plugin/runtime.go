@@ -379,18 +379,16 @@ func (r *Runtime) serve(directory string, c config.Config, actions []string, opt
 				delete(r.pending, req.event)
 			}
 			scheduled := strings.HasPrefix(req.callback, "lua.schedule.")
-			stale := req.command != nil && req.invocationID == "" && req.revision != r.revision
 			if req.event != "" || scheduled || req.resource != nil || req.invocation != nil || req.invocationID != "" || req.cleanup != "" || req.revision != r.revision {
 				req.config.Keymaps = slices.Clone(r.manifest.Config.Keymaps)
 			}
 			r.mu.Unlock()
-			result := Result{Err: errors.New("plugin registrations changed before callback dispatch")}
-			if !stale {
-				result = e.invoke(r.ctx, req)
-				for _, err := range e.observerErrors {
-					r.reportCleanup(err)
-				}
+
+			result := e.invoke(r.ctx, req)
+			for _, err := range e.observerErrors {
+				r.reportCleanup(err)
 			}
+
 			r.mu.Lock()
 			if err := r.ctx.Err(); err != nil {
 				result = Result{Err: err}

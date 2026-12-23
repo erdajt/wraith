@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// TestPublicAliasPublicationRechecksQueuedClaims distinguishes registry epochs from managed exact-lookup validation.
+// TestPublicAliasPublicationRechecksQueuedClaims refuses a queued alias only when its own claim changed.
 func TestPublicAliasPublicationRechecksQueuedClaims(t *testing.T) {
 	for _, managed := range []bool{false, true} {
 		for _, change := range []string{"accepted theft", "rejected theft", "unrelated"} {
@@ -79,12 +79,8 @@ end)
 					t.Fatal(err)
 				}
 				result := receiveResult(t, queued)
-				if accepted && (!managed || change == "accepted theft") {
-					diagnostic := "registrations changed"
-					if managed {
-						diagnostic = "command definition changed"
-					}
-					if result.Err == nil || !strings.Contains(result.Err.Error(), diagnostic) || len(result.Effects) != 0 {
+				if change == "accepted theft" {
+					if result.Err == nil || !strings.Contains(result.Err.Error(), "command definition changed") || len(result.Effects) != 0 {
 						t.Fatalf("queued alias escaped publication validation: %+v", result)
 					}
 					if managed && r.InvocationValid(invocationID) {

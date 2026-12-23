@@ -67,7 +67,7 @@ end)
 					t.Fatal(err)
 				}
 				result := receiveResult(t, queued)
-				if test.accepted && (!managed || test.replace) {
+				if test.accepted && test.replace {
 					if result.Err == nil || len(result.Effects) != 0 {
 						t.Fatalf("stale definition executed: %+v", result)
 					}
