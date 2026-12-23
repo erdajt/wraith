@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -201,12 +202,19 @@ func started(t *testing.T, a *App, record runner.Record) string {
 	return id
 }
 
+// published reports whether the manager stopped listing a job as running, which follows the save of its record.
+func published(a *App, id string) bool {
+	return !slices.ContainsFunc(a.jobs.Snapshot(), func(job runner.Job) bool {
+		return job.Record.ID == id && job.Record.Finished.IsZero()
+	})
+}
+
 // finished waits for a job to end and returns its saved record.
 func finished(ctx context.Context, a *App, id string) (runner.Record, error) {
 	polling := time.NewTicker(5 * time.Millisecond)
 	defer polling.Stop()
 	for {
-		if record, err := a.history().Load(id); err == nil && !record.Finished.IsZero() {
+		if record, err := a.history().Load(id); err == nil && !record.Finished.IsZero() && published(a, id) {
 			return record, nil
 		}
 		select {

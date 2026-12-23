@@ -118,6 +118,8 @@ func TestSafeJudgeResultKeepsAnApprovalAcrossHistoryWork(t *testing.T) {
 				t.Fatal(err)
 			}
 			a.finishHistory(ready)
+			a.stopConversation(child, "history released")
+
 			a.openHeld(true)
 			if a.historyWork != nil || a.popup == nil || a.popup.Kind != "approval" || a.proposal == nil {
 				t.Fatal("retained request did not return to its real approval")

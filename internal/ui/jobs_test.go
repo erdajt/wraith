@@ -110,7 +110,7 @@ func TestJobsListNamesWorkOfConversationsBesideTheScreen(t *testing.T) {
 	var stopped runner.Record
 	pump(t, a, "the neighbour's command to stop", func() bool {
 		stopped, _ = a.history().Load(ids[beside.Session.ID])
-		return !stopped.Finished.IsZero()
+		return !stopped.Finished.IsZero() && published(a, stopped.ID)
 	})
 	var running []string
 	for _, job := range a.jobs.Snapshot() {
