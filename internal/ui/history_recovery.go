@@ -238,6 +238,7 @@ func (a *App) showHistoryRecovery(state *historyRecovery) {
 			m.Items = append(m.Items, item{Label: "stop unstarted changes", Value: "restore-stop"})
 		} else {
 			m.Items = append(m.Items, item{Label: "verify and finish restoration", Value: "restore-finish"})
+			m.Items = append(m.Items, item{Label: "keep files as they are now and finish", Value: "restore-stop"})
 		}
 	default:
 		for _, action := range state.inspection.actions {

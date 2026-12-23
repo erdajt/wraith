@@ -127,7 +127,9 @@ func (a *App) dispatchHistoryUndo(operation *historyOperation, kind string, hist
 			}
 			history = &loaded
 		}
-		if result.err == nil && kind != "prepare" {
+
+		unreserved := kind == "recover" && history.Restore == nil && history.Next == work.finish.first
+		if result.err == nil && kind != "prepare" && !unreserved {
 			result.err = undoRestoreRecords(*history, work)
 			if result.err == nil && kind != "finish" && kind != "recover" && history.Restore == nil {
 				result.err = errors.New("file restoration no longer has an active intent")
@@ -153,8 +155,10 @@ func (a *App) dispatchHistoryUndo(operation *historyOperation, kind string, hist
 						outcome.progress = nil
 					}
 				}
-				if result.err == nil && history.Restore == nil {
-					result.err = finishRestore(ctx, operation.storage, history, work.finish)
+				if result.err == nil && history.Restore == nil && !unreserved {
+					finish := work.finish
+					finish.abandon = true
+					result.err = finishRestore(ctx, operation.storage, history, finish)
 				}
 				if result.err == nil {
 					inspection := &recoveryResult{}
@@ -166,7 +170,8 @@ func (a *App) dispatchHistoryUndo(operation *historyOperation, kind string, hist
 				if result.err == nil {
 					outcome.left = slices.Clone(outcome.left)
 					for _, record := range history.Records[work.finish.first-history.Low:] {
-						if record.Status == "settled" {
+						current, err := pinnedFileImage(record.Path)
+						if record.Status == "settled" && err == nil && current.State == *record.After {
 							outcome.back = append(outcome.back, record.Path)
 						} else {
 							outcome.left = append(outcome.left, record.Path)

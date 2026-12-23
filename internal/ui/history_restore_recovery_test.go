@@ -29,10 +29,10 @@ func restoreRecoveryFixture(t *testing.T) (*App, session.FileHistory) {
 }
 
 func TestHistoryRestoreRecoveryNativeDecisions(t *testing.T) {
-	for _, scenario := range []string{"retry applying", "adopt ambiguous", "adopt after stopped prefix", "stop ambiguous", "finish settled", "replace after resolve", "changed writer"} {
+	for _, scenario := range []string{"retry applying", "adopt ambiguous", "adopt after stopped prefix", "stop ambiguous", "finish settled", "finish after edit", "replace after resolve", "changed writer"} {
 		t.Run(scenario, func(t *testing.T) {
 			a, initial := restoreRecoveryFixture(t)
-			if scenario == "finish settled" {
+			if scenario == "finish settled" || scenario == "finish after edit" {
 				for range 2 {
 					if progress, err := applyRestore(t.Context(), a.Store, &initial); err != nil || progress != nil {
 						t.Fatalf("actual restore effect: %v", err)
@@ -56,7 +56,7 @@ func TestHistoryRestoreRecoveryNativeDecisions(t *testing.T) {
 				}
 				path = initial.Records[4].Path
 			}
-			if strings.Contains(scenario, "ambiguous") || scenario == "adopt after stopped prefix" {
+			if strings.Contains(scenario, "ambiguous") || scenario == "adopt after stopped prefix" || scenario == "finish after edit" {
 				if err := os.WriteFile(path, []byte("external after interruption"), 0o640); err != nil {
 					t.Fatal(err)
 				}
@@ -112,7 +112,7 @@ func TestHistoryRestoreRecoveryNativeDecisions(t *testing.T) {
 				switch scenario {
 				case "adopt ambiguous", "adopt after stopped prefix":
 					choice = "restore-adopt"
-				case "stop ambiguous":
+				case "stop ambiguous", "finish after edit":
 					choice = "restore-stop"
 				case "finish settled":
 					choice = "restore-finish"
@@ -211,6 +211,10 @@ func TestHistoryRestoreRecoveryNativeDecisions(t *testing.T) {
 					if err != nil || !slices.Equal(conversation.DeliveredRuns, []string{command.ID}) {
 						t.Fatalf("finished restoration did not release its recovered result: %v", err)
 					}
+				}
+			case "finish after edit":
+				if current.State != before.State || saved.Records[3].Status != "settled" || saved.Records[4].Status != "settled" || !strings.HasSuffix(a.notice, "restored: b · left alone: a") {
+					t.Fatalf("finishing replaced a later edit or called it restored: %q", a.notice)
 				}
 			case "adopt ambiguous":
 				if current.State != before.State || saved.Records[3].Status != "invalidated" || *saved.Records[3].After != before.State || saved.Records[4].Status != "cancelled" || !strings.Contains(a.notice, "stopped") {

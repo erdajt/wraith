@@ -283,6 +283,91 @@ func TestHistoryUndoRetainsFailedSelectionAndQueuedInput(t *testing.T) {
 	}
 }
 
+// TestHistoryUndoRecoversFromAReservationThatWasNeverSaved frees file history without touching a file.
+func TestHistoryUndoRecoversFromAReservationThatWasNeverSaved(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("permission failure requires an unprivileged user")
+	}
+	a, original := historyUndoFixture(t)
+	directory := filepath.Join(a.Store.Root, "file-history")
+	if err := os.Chmod(directory, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Chmod(directory, 0o700) })
+
+	runWorkspace(t, a, a.startHistoryUndo(16<<20, 128), func(ctx context.Context, loop func(func() tea.Cmd)) error {
+		ready, err := captureReady(ctx, a)
+		if err != nil {
+			return err
+		}
+		loop(func() tea.Cmd {
+			a.finishHistory(ready)
+			if a.historyWork == nil || a.historyWork.undo.finish.count == 0 {
+				err = errors.New("the refused save did not leave a reservation in memory")
+				return nil
+			}
+			return a.openHistoryRecovery()
+		})
+		if err != nil {
+			return err
+		}
+		ready, err = captureReady(ctx, a)
+		if err == nil {
+			loop(func() tea.Cmd { return a.finishHistory(ready) })
+		}
+		return err
+	})
+
+	history, err := a.Store.FileHistory(a.Session.ID)
+	current, readErr := pinnedFileImage(original.Records[2].Path)
+	if err != nil || readErr != nil || a.historyWork != nil || history.Next != original.Next || current.State != *original.Records[2].After {
+		t.Fatalf("the unsaved reservation still holds file history or changed files: %q %v/%v", a.notice, err, readErr)
+	}
+}
+
+// TestHistoryUndoRecoversWhenItsFinishedSaveReportedAnError lets go although a restored file was edited since.
+func TestHistoryUndoRecoversWhenItsFinishedSaveReportedAnError(t *testing.T) {
+	a, original := historyUndoFixture(t)
+	path := original.Records[2].Path
+
+	runWorkspace(t, a, a.startHistoryUndo(16<<20, 128), func(ctx context.Context, loop func(func() tea.Cmd)) error {
+		for kind := ""; kind != "finish"; {
+			ready, err := captureReady(ctx, a)
+			if err != nil {
+				return err
+			}
+			kind = ready.phase.kind
+			loop(func() tea.Cmd {
+				if kind != "finish" {
+					return a.finishHistory(ready)
+				}
+				result := <-ready.phase.result
+				result.err = errors.New("save acknowledgment interrupted")
+				ready.phase.result <- result
+				a.finishHistory(ready)
+				if err = os.WriteFile(path, []byte("edited since"), 0o640); err != nil {
+					return nil
+				}
+				return a.openHistoryRecovery()
+			})
+			if err != nil {
+				return err
+			}
+		}
+		ready, err := captureReady(ctx, a)
+		if err == nil {
+			loop(func() tea.Cmd { return a.finishHistory(ready) })
+		}
+		return err
+	})
+
+	history, err := a.Store.FileHistory(a.Session.ID)
+	data, readErr := os.ReadFile(path)
+	if err != nil || readErr != nil || a.historyWork != nil || history.Restore != nil || string(data) != "edited since" {
+		t.Fatalf("a finished undo still holds file history or replaced an edit: %q %v/%v", a.notice, err, readErr)
+	}
+}
+
 func TestHistoryUndoRefusesReplacedReservation(t *testing.T) {
 	a, initial := historyUndoFixture(t)
 	runWorkspace(t, a, a.startHistoryUndo(16<<20, 128), func(ctx context.Context, loop func(func() tea.Cmd)) error {
