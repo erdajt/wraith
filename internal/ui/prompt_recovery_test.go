@@ -58,7 +58,11 @@ func TestSavedChildDraftFollowsExplicitWatchAndSubmission(t *testing.T) {
 
 func TestQuitSavesChildQueuesOnceAcrossPartialFailures(t *testing.T) {
 	a := fixture(t)
-	replies(a, func(string) string { return "done" })
+	queued := make(chan struct{})
+	replies(a, func(string) string {
+		<-queued
+		return "done"
+	})
 	children := []*conversation{
 		begin(t, a, conversationSpec{Prompt: "first", Label: "first"}),
 		begin(t, a, conversationSpec{Prompt: "second", Label: "second"}),
@@ -70,6 +74,8 @@ func TestQuitSavesChildQueuesOnceAcrossPartialFailures(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	close(queued)
+
 	a.Prompt.Set("root draft")
 	a.width, a.height = 120, 40
 	a.windowAction("v")
