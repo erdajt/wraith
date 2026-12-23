@@ -181,7 +181,7 @@ func TestStrayCancelLeavesOtherResultsAlone(t *testing.T) {
 			case "notifying":
 				r.Notify = true
 			case "receipted":
-				a.Session.Messages = append(a.Session.Messages, a.receipt(r, ""))
+				a.Session.Messages = append(a.Session.Messages, a.receipt(r))
 			case "unshared":
 				r.Agent, r.ShareOutput = false, false
 			case "cancelled":

@@ -124,7 +124,7 @@ func TestBackgroundLaunchFailuresKeepChatAndHistoryAvailable(t *testing.T) {
 			}
 			drain(t, a)
 
-			if failure == "receipt" && !strings.Contains(a.notice, "receipt save failed") {
+			if failure == "receipt" && !strings.Contains(a.notice, "could not be saved") {
 				t.Fatalf("receipt failure not reported: %s", a.notice)
 			}
 

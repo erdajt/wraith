@@ -123,10 +123,7 @@ func (a *App) stopAgent(cause string) {
 	a.agentStopped = true
 	a.pendingAgent = false
 	if a.jobs != nil {
-		a.jobs.CancelTurn(a.Session.ID, a.generation, cause, func(id string) bool {
-			_, waited := a.awaited[id]
-			return waited
-		})
+		a.jobs.CancelTurn(a.Session.ID, a.generation, cause, a.waitsOn)
 	}
 }
 
@@ -161,7 +158,7 @@ func (a *App) awaitsCommand() bool {
 	}
 	return slices.ContainsFunc(a.jobs.Snapshot(), func(job runner.Job) bool {
 		_, waited := a.awaited[job.Record.ID]
-		running := job.Record.Session == a.Session.ID && job.Record.Finished.IsZero()
+		running := job.Record.Session == a.Session.ID && job.Record.Finished.IsZero() && (a.waitsOn(job.Record.ID) || !a.agentStopped)
 		return waited && (running || continues(job.Record))
 	})
 }

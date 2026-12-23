@@ -3,6 +3,9 @@ package ui
 import (
 	"encoding/json"
 	"net/http"
+	"os"
+	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -350,5 +353,141 @@ func TestApprovalSaysWhetherTheAssistantWaits(t *testing.T) {
 	a.approve(proposal{Command: "sleep 30", Continue: true, Background: true})
 	if text := ansi.Strip(strings.Join(a.menuFrame(), "\n")); !strings.Contains(text, "not executed · background") || !strings.Contains(a.popup.Title, "approve background command") {
 		t.Fatalf("a background request does not say so: %s\n%s", a.popup.Title, text)
+	}
+}
+
+// failedReceipt starts a command whose receipt could not be saved, and returns what lets the command end.
+func failedReceipt(t *testing.T, a *App, path string) (string, func()) {
+	t.Helper()
+	gate := filepath.Join(t.TempDir(), "gate")
+	a.generation, a.agentStopped = session.ID(), false
+	if err := a.Store.Save(a.Session); err != nil {
+		t.Fatal(err)
+	}
+	restore := blockDraftSave(t, a, a.Session.ID)
+	a.approve(proposal{Command: "until [ -e '" + gate + "' ]; do sleep 0.02; done; printf evidence", Continue: true, Background: path == "background start"})
+	id := a.proposal.launch.ID
+	a.runApproved()
+	switch path {
+	case "overdue":
+		overdue(a)
+		a.syncJobs()
+	case "by key":
+		a.key(tea.KeyMsg{Type: tea.KeyCtrlB})
+	}
+	restore()
+
+	if _, due := a.awaited[id]; !due || !a.paused() || !strings.Contains(a.notice, "could not be saved") {
+		t.Fatalf("the failed receipt is not due again: %q", a.notice)
+	}
+	return id, func() {
+		if err := os.WriteFile(gate, nil, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// TestFailedReceiptKeepsTheTurn saves a receipt late: a cancel still ends the turn, a command given to the background
+// keeps running, and the assistant is told once and goes on as if the first save had worked.
+func TestFailedReceiptKeepsTheTurn(t *testing.T) {
+	for _, tc := range []struct {
+		path, action, status string
+		calls                int
+	}{
+		{"overdue", "cancel", "cancelled", 0},
+		{"overdue", "background", "completed", 2},
+		{"by key", "cancel", "completed", 0},
+		{"by key", "background", "completed", 2},
+		{"background start", "cancel and prompt", "completed", 2},
+		{"background start", "wait", "completed", 2},
+	} {
+		t.Run(tc.path+"/"+tc.action, func(t *testing.T) {
+			a := fixture(t)
+			a.focus = "chat"
+			seen := requests(a)
+			id, release := failedReceipt(t, a, tc.path)
+			a.syncJobs()
+			if len(*seen) != 0 || receipted(a.Session.Messages, id) {
+				t.Fatal("the receipt did not wait for the pause to end")
+			}
+
+			if strings.HasPrefix(tc.action, "cancel") {
+				a.key(tea.KeyMsg{Type: tea.KeyCtrlC})
+				if !a.agentStopped || a.notice != "cancelled" {
+					t.Fatalf("cancel was ignored: %q", a.notice)
+				}
+				a.notice = ""
+				a.key(tea.KeyMsg{Type: tea.KeyCtrlC})
+				if tc.status == "completed" && a.notice != "" {
+					t.Fatalf("a second cancel said %q", a.notice)
+				}
+			}
+			switch {
+			case strings.HasSuffix(tc.action, "prompt"):
+				a.Prompt.Set("go on")
+				a.submit()
+				drain(t, a)
+				if a.paused() {
+					t.Fatal("the pause outlived a saved prompt")
+				}
+			case tc.action == "background":
+				a.runCommand("/background")
+				if !strings.Contains(a.notice, "moved to the background") {
+					t.Fatalf("notice %q", a.notice)
+				}
+			default:
+				a.owedAfter = time.Time{}
+			}
+			a.syncJobs()
+			drain(t, a)
+			if tc.calls > 0 && len(*seen) != 1 {
+				t.Fatalf("the assistant went on %d times while the command ran", len(*seen))
+			}
+
+			if tc.status != "cancelled" {
+				release()
+			}
+			pump(t, a, "the stored result", func() bool { return len(a.Session.DeliveredRuns) == 1 })
+			a.syncJobs()
+			drain(t, a)
+
+			var receipts []string
+			for _, message := range a.Session.Messages {
+				if message.Evidence != nil && message.Evidence.ID == id && message.Evidence.Kind == "started" {
+					receipts = append(receipts, message.Evidence.Status)
+				}
+			}
+			want := []string{"running"}
+			switch {
+			case tc.status == "cancelled":
+				want = nil
+			case tc.path == "background start":
+				want = []string{""}
+			}
+			record, err := a.history().Load(id)
+			if err != nil || record.Status != tc.status || !slices.Equal(receipts, want) || len(a.Session.DeliveredRuns) != 1 || len(*seen) != tc.calls {
+				t.Fatalf("status %q, receipts %q, %d results, %d calls, %v", record.Status, receipts, len(a.Session.DeliveredRuns), len(*seen), err)
+			}
+		})
+	}
+}
+
+// TestFailedReceiptWaitsForItsConversation keeps a receipt due while another conversation is open.
+func TestFailedReceiptWaitsForItsConversation(t *testing.T) {
+	a := fixture(t)
+	a.focus = "chat"
+	seen := requests(a)
+	id, _ := failedReceipt(t, a, "by key")
+	own := a.Session
+	a.Session, a.owedAfter = session.New("other"), time.Time{}
+	a.syncJobs()
+	if len(a.Session.Messages) != 0 {
+		t.Fatal("the receipt crossed into another conversation")
+	}
+	a.Session = own
+	a.syncJobs()
+	drain(t, a)
+	if !receipted(a.Session.Messages, id) || len(*seen) != 1 {
+		t.Fatal("the receipt was lost while another conversation was open")
 	}
 }

@@ -183,7 +183,8 @@ func (a *App) acceptJob(record runner.Record, continueAgent bool) tea.Cmd {
 			a.awaited[record.ID] = time.Now()
 			a.notice = "command running · " + shortID(record.ID) + " · /jobs shows live output"
 		} else if record.Agent {
-			return a.receiptJob(record, "")
+			a.awaited[record.ID] = time.Time{}
+			return a.receiptJob(record)
 		}
 		return nil
 	}
@@ -195,16 +196,22 @@ func (a *App) acceptJob(record runner.Record, continueAgent bool) tea.Cmd {
 	return nil
 }
 
-// receiptJob tells the model a job runs in the background and lets the agent turn continue without it.
-func (a *App) receiptJob(record runner.Record, status string) tea.Cmd {
+// receiptJob tells the model a job runs in the background and lets the live turn continue without it.
+// a receipt that could not be saved stays due and is tried again after a pause.
+func (a *App) receiptJob(record runner.Record) tea.Cmd {
 	candidate := a.Session.Clone()
-	candidate.Messages = append(candidate.Messages, a.receipt(record, status))
+	candidate.Messages = append(candidate.Messages, a.receipt(record))
 	if err := a.Store.Save(candidate); err != nil {
-		a.notice = "job started; receipt save failed: " + err.Error()
+		a.notice = "the command runs, but the conversation could not be saved · trying again in ten seconds · " + err.Error()
+		a.pause()
 		return nil
 	}
 	a.Session = candidate
+	delete(a.awaited, record.ID)
 
+	if record.Generation != a.generation || a.agentStopped {
+		return nil
+	}
 	if a.canContinue() {
 		return a.continueEvidence()
 	}
@@ -213,9 +220,10 @@ func (a *App) receiptJob(record runner.Record, status string) tea.Cmd {
 }
 
 // detachAwaited moves a command the agent turn has waited on for too long to the background.
-// only the live turn that asked for it gets the receipt; an older or stopped turn receives the result when it ends.
+// a turn that is older or stopped gets no receipt for a command it still waited on, only the result when it ends.
+// a command already given to the background keeps its receipt due.
 func (a *App) detachAwaited() tea.Cmd {
-	if len(a.awaited) == 0 || !a.canAppend() {
+	if len(a.awaited) == 0 || !a.canAppend() || a.paused() {
 		return nil
 	}
 	wait, _ := time.ParseDuration(a.Config.Execution.ForegroundWait)
@@ -226,15 +234,16 @@ func (a *App) detachAwaited() tea.Cmd {
 			continue
 		}
 		if r.Session != a.Session.ID {
-			if a.conversationOf(r.Session) == nil {
+			if a.conversationOf(r.Session) == nil && a.waitsOn(r.ID) {
 				delete(a.awaited, r.ID)
 			}
 			continue
 		}
-		delete(a.awaited, r.ID)
-		if r.Session == a.Session.ID && r.Generation == a.generation && !a.agentStopped {
-			return a.receiptJob(r, "running")
+		if a.waitsOn(r.ID) && (r.Generation != a.generation || a.agentStopped) {
+			delete(a.awaited, r.ID)
+			continue
 		}
+		return a.receiptJob(r)
 	}
 	return nil
 }
@@ -249,7 +258,7 @@ func (a *App) waitedHere() bool {
 	})
 }
 
-// waitsOn reports whether a turn still waits on a job. one the user has handed to the background is not waited
+// waitsOn reports whether a turn still waits on a job. one handed to the background is not waited
 // on any more, even while its receipt has yet to be written.
 func (a *App) waitsOn(id string) bool {
 	since, waiting := a.awaited[id]
@@ -258,23 +267,36 @@ func (a *App) waitsOn(id string) bool {
 
 // backgroundWaited hands the command this conversation's turn is waiting on to the background now, as the
 // foreground wait does once it runs out: the assistant gets the receipt and carries on with other work.
+// a receipt that is still due from an earlier move is tried again at once.
 func (a *App) backgroundWaited() tea.Cmd {
-	if !a.waitedHere() {
+	moved := false
+	if a.jobs != nil {
+		for _, job := range a.jobs.Snapshot() {
+			if _, due := a.awaited[job.Record.ID]; due && job.Record.Finished.IsZero() && job.Record.Session == a.Session.ID {
+				a.awaited[job.Record.ID] = time.Time{}
+				moved = true
+			}
+		}
+	}
+	if !moved {
 		a.notice = "the assistant is not waiting on a command"
 		return nil
 	}
-	for _, job := range a.jobs.Snapshot() {
-		if a.waitsOn(job.Record.ID) && job.Record.Finished.IsZero() && job.Record.Session == a.Session.ID {
-			a.awaited[job.Record.ID] = time.Time{}
-		}
-	}
+
+	a.owedAfter = time.Time{}
 	cmd := a.detachAwaited()
-	a.notice = "moved to the background · the assistant is told when it finishes"
+	if !a.paused() {
+		a.notice = "moved to the background · the assistant is told when it finishes"
+	}
 	return cmd
 }
 
 // receipt builds the notice that tells the model a job continues without its turn.
-func (a *App) receipt(record runner.Record, status string) session.Message {
+func (a *App) receipt(record runner.Record) session.Message {
+	status := "running"
+	if record.Detached {
+		status = ""
+	}
 	return session.Evidence{ID: record.ID, Kind: "started", Status: status, Title: record.Title, Command: a.Variables.Redact(record.Command), Tool: toolName(record), Hidden: record.OutputHidden || !record.ShareOutput, File: a.outputFile(record)}.Message()
 }
 
@@ -306,7 +328,7 @@ func (a *App) releaseAwaited(candidate *session.Session) []string {
 	}
 	slices.SortFunc(records, func(a, b runner.Record) int { return a.Started.Compare(b.Started) })
 	for _, r := range records {
-		candidate.Messages = append(candidate.Messages, a.receipt(r, "running"))
+		candidate.Messages = append(candidate.Messages, a.receipt(r))
 		released = append(released, r.ID)
 	}
 	return released

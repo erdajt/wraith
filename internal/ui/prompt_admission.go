@@ -6,6 +6,7 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/erdajt/wraith/internal/session"
@@ -208,7 +209,7 @@ func (a *App) admitPrompt(m promptHistoryMsg) tea.Cmd {
 	if a.told < 0 {
 		a.told = len(candidate.Messages)
 	}
-	a.agentSteps, a.agentReads = 0, 0
+	a.agentSteps, a.agentReads, a.owedAfter = 0, 0, time.Time{}
 	for _, id := range released {
 		delete(a.awaited, id)
 	}
