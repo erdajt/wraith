@@ -26,6 +26,13 @@ func (a *App) compactWith(notes string) tea.Cmd {
 		a.notice = "a prompt is being prepared · retry or cancel it before compacting"
 		return nil
 	}
+	if a.historyWork != nil && a.historyWork.undo != nil {
+		a.pendingPrompt, a.notice = "", "files are being restored · compact once they are back"
+		if a.historyWork.phase == nil {
+			a.notice = historyUnresolved
+		}
+		return nil
+	}
 	if a.unsavedDecision() {
 		return nil
 	}

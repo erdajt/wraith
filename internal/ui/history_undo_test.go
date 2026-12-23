@@ -262,6 +262,10 @@ func TestFailedUndoLetsGoOfAConversationThatIsGone(t *testing.T) {
 								err = errors.New("the unsaved outcome was dropped")
 								return nil
 							}
+							if a.startCompact(); a.notice != historyUnresolved {
+								err = errors.New("compaction did not point to the held outcome: " + a.notice)
+								return nil
+							}
 							err = os.Chmod(directory, 0o700)
 							return a.retryHistoryUndo()
 						}
@@ -342,6 +346,10 @@ func TestRestorationToAPromptIsAllOrNothing(t *testing.T) {
 							case "restored":
 								if a.quit(); !strings.Contains(a.notice, "being restored") {
 									err = errors.New("quit did not wait for the files: " + a.notice)
+								}
+								a.pendingPrompt = "too long to send"
+								if a.startCompact(); a.busy || a.pendingPrompt != "" || !strings.Contains(a.notice, "being restored") {
+									err = errors.New("compaction did not wait for the files: " + a.notice)
 								}
 							case "prompt after first effect":
 								a.loading = false
