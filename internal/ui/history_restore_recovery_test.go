@@ -202,6 +202,9 @@ func TestHistoryRestoreRecoveryNativeDecisions(t *testing.T) {
 				if scenario == "finish settled" && current.State != before.State {
 					t.Fatal("finishing settled recovery rewrote a file")
 				}
+				if messages := a.Session.Messages; len(messages) != 1 || messages[0].Content != "the user put files back to an earlier state. files restored: a, b" || scenario == "finish settled" && a.notice != "files restored: a, b" {
+					t.Fatalf("the restored files were not reported: %q %+v", a.notice, messages)
+				}
 				if scenario == "finish settled" {
 					a.loading, a.popup = false, nil
 					if !a.storeRuns() {
@@ -213,7 +216,7 @@ func TestHistoryRestoreRecoveryNativeDecisions(t *testing.T) {
 					}
 				}
 			case "finish after edit":
-				if current.State != before.State || saved.Records[3].Status != "settled" || saved.Records[4].Status != "settled" || !strings.HasSuffix(a.notice, "restored: b · left alone: a") {
+				if current.State != before.State || saved.Records[3].Status != "settled" || saved.Records[4].Status != "settled" || a.notice != "file restoration finished · restored: b · kept as is: a" {
 					t.Fatalf("finishing replaced a later edit or called it restored: %q", a.notice)
 				}
 			case "adopt ambiguous":
@@ -225,7 +228,7 @@ func TestHistoryRestoreRecoveryNativeDecisions(t *testing.T) {
 					t.Fatal("later ambiguous adoption lost its stopped prefix or observed state")
 				}
 			case "replace after resolve":
-				if current.State != before.State || saved.Records[3].Status != "cancelled" || saved.Records[4].Status != "cancelled" || a.notice != "replacement notice" || len(a.Session.Messages) != 0 {
+				if current.State != before.State || saved.Records[3].Status != "cancelled" || saved.Records[4].Status != "cancelled" || a.notice != "file restoration stopped · kept as is: a, b" || len(a.Session.Messages) != 0 {
 					t.Fatal("old recovery continued or published after replacement")
 				}
 			}
@@ -278,7 +281,7 @@ func TestHistoryRestoreRecoveryDoesNotReobserveAfterReplacement(t *testing.T) {
 		return err
 	})
 	saved, err := a.Store.FileHistory(initial.Root)
-	if err != nil || !reflect.DeepEqual(saved, initial) || a.historyWork != nil || a.notice != "undo stopped · check /file-recovery" || len(a.Session.Messages) != 0 {
+	if err != nil || !reflect.DeepEqual(saved, initial) || a.historyWork != nil || a.notice != "restoration stopped · check /file-recovery" || len(a.Session.Messages) != 0 {
 		t.Fatalf("unsafe abandonment replaced ambiguous authority: %q %v", a.notice, err)
 	}
 }

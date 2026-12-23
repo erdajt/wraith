@@ -197,14 +197,14 @@ func TestHistoryUndoRevokesAtReplacementOrNewWriter(t *testing.T) {
 
 // TestFailedUndoLetsGoOfAConversationThatIsGone leaves saved work to file recovery and holds only what is unsaved.
 func TestFailedUndoLetsGoOfAConversationThatIsGone(t *testing.T) {
-	for _, scenario := range []string{"uncertain write", "earlier restoration", "unsaved outcome"} {
+	for _, scenario := range []string{"uncertain write", "earlier restoration", "restore over earlier restoration", "unsaved outcome"} {
 		t.Run(scenario, func(t *testing.T) {
 			if scenario == "unsaved outcome" && os.Geteuid() == 0 {
 				t.Skip("permission failure requires an unprivileged user")
 			}
 			var a *App
 			failing := "apply"
-			if scenario == "earlier restoration" {
+			if strings.HasSuffix(scenario, "earlier restoration") {
 				a, _ = restoreRecoveryFixture(t)
 				failing = "prepare"
 			} else {
@@ -219,8 +219,15 @@ func TestFailedUndoLetsGoOfAConversationThatIsGone(t *testing.T) {
 				t.Fatal(err)
 			}
 
+			name, start := "undo", a.startHistoryUndo
+			if scenario == "restore over earlier restoration" {
+				name = "restore"
+				start = func(maxBytes, maxRecords int) tea.Cmd {
+					return a.startRestoration(restoreSelection{boundary: 2}, maxBytes, maxRecords)
+				}
+			}
 			var held session.FileHistory
-			runWorkspace(t, a, a.startHistoryUndo(16<<20, 128), func(ctx context.Context, loop func(func() tea.Cmd)) error {
+			runWorkspace(t, a, start(16<<20, 128), func(ctx context.Context, loop func(func() tea.Cmd)) error {
 				for resumed := false; ; {
 					ready, err := captureReady(ctx, a)
 					if err != nil {
@@ -277,7 +284,7 @@ func TestFailedUndoLetsGoOfAConversationThatIsGone(t *testing.T) {
 				}
 				return
 			}
-			if a.Session.ID != other.ID || !reflect.DeepEqual(history, held) || a.notice != `undo stopped in "parser work" · /resume it, then check /file-recovery` {
+			if a.Session.ID != other.ID || !reflect.DeepEqual(history, held) || a.notice != name+` stopped in "parser work" · /resume it, then check /file-recovery` {
 				t.Fatalf("letting go changed saved history or did not say so: %q", a.notice)
 			}
 			a.resume(root)
@@ -298,7 +305,7 @@ func TestFailedUndoLetsGoOfAConversationThatIsGone(t *testing.T) {
 // TestRestorationToAPromptIsAllOrNothing puts back every file captured since the boundary, or touches none.
 // a later failure keeps what was already restored.
 func TestRestorationToAPromptIsAllOrNothing(t *testing.T) {
-	for _, scenario := range []string{"restored", "prompt after first effect", "resume after first effect", "failure after resume", "changed file", "nothing since"} {
+	for _, scenario := range []string{"restored", "prompt after first effect", "resume after first effect", "failure after resume", "changed file", "nothing since", "nothing since after resume"} {
 		t.Run(scenario, func(t *testing.T) {
 			a, original := historyUndoFixture(t)
 			root := a.Session.ID
@@ -312,12 +319,12 @@ func TestRestorationToAPromptIsAllOrNothing(t *testing.T) {
 				want["a"], want["b"] = "assistant", "external"
 			case "failure after resume":
 				want["b"] = "external"
-			case "nothing since":
+			case "nothing since", "nothing since after resume":
 				boundary = original.Next
 				want["a"], want["b"] = "assistant", "assistant"
 			}
 
-			interrupted := false
+			interrupted, notice := false, ""
 			runWorkspace(t, a, a.startRestoration(restoreSelection{boundary: boundary}, 16<<20, 128), func(ctx context.Context, loop func(func() tea.Cmd)) error {
 				for {
 					ready, err := captureReady(ctx, a)
@@ -326,6 +333,9 @@ func TestRestorationToAPromptIsAllOrNothing(t *testing.T) {
 					}
 					done := false
 					loop(func() tea.Cmd {
+						if scenario == "nothing since after resume" {
+							a.resume(root)
+						}
 						if ready.phase.kind == "apply" && !interrupted {
 							interrupted = true
 							switch scenario {
@@ -354,6 +364,7 @@ func TestRestorationToAPromptIsAllOrNothing(t *testing.T) {
 
 						cmd := a.finishHistory(ready)
 						done = a.historyWork == nil || a.historyWork.undo == nil
+						notice = a.notice
 						return cmd
 					})
 					if done || err != nil {
@@ -371,9 +382,17 @@ func TestRestorationToAPromptIsAllOrNothing(t *testing.T) {
 					t.Errorf("%s holds %q, want %q: %v", name, data, content, err)
 				}
 			}
-			reserved := history.Next != original.Next
-			if refused := scenario == "changed file"; refused != (strings.HasPrefix(a.notice, "files not restored: ") && strings.HasSuffix(a.notice, " · b")) || reserved == (refused || scenario == "nothing since") {
-				t.Fatalf("unexpected outcome: reserved %v, %q", reserved, a.notice)
+			said := map[string]string{
+				"restored":                   "files restored: a, b",
+				"prompt after first effect":  "files restored: a, b",
+				"resume after first effect":  "files restored: a, b",
+				"failure after resume":       "file restore stopped · restored: a · kept as is: b",
+				"changed file":               "no files restored · cannot safely put back: b",
+				"nothing since":              "no recorded file changes since that prompt",
+				"nothing since after resume": "no recorded file changes since that prompt",
+			}[scenario]
+			if notice != said || (history.Next != original.Next) == (scenario == "changed file" || strings.HasPrefix(scenario, "nothing since")) {
+				t.Fatalf("unexpected outcome: reserved %d, %q, want %q", history.Next-original.Next, notice, said)
 			}
 		})
 	}

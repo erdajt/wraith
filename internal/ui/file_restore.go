@@ -90,7 +90,7 @@ func planRestore(history session.FileHistory, selection restoreSelection) ([]res
 	checkpoint := selection.boundary != 0
 	if checkpoint {
 		if selection.writer != "" || selection.generation != "" || selection.boundary < history.Low || selection.boundary > history.Next {
-			return nil, nil, errors.New("file checkpoint is outside retained history")
+			return nil, nil, errors.New("the changes since that prompt are no longer kept")
 		}
 	} else if selection.writer == "" || selection.generation == "" {
 		return nil, nil, errors.New("file undo has no selected turn")
