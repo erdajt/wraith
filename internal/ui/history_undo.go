@@ -3,6 +3,7 @@ package ui
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 
@@ -293,6 +294,9 @@ func (a *App) finishHistoryUndo(operation *historyOperation, kind string, result
 			state.failed = result.err != nil
 			a.showHistoryRecovery(state)
 		}
+		if result.err != nil && a.undoReleasable(operation) {
+			return a.releaseHistoryUndo(operation, kind)
+		}
 		if result.err != nil {
 			a.noticeHistoryUndo(operation, "file recovery: "+result.err.Error()+" · /retry")
 			return nil
@@ -311,6 +315,9 @@ func (a *App) finishHistoryUndo(operation *historyOperation, kind string, result
 		}
 		a.noticeHistoryUndo(operation, text)
 		return a.advanceHistory()
+	}
+	if result.err != nil && a.undoReleasable(operation) {
+		return a.releaseHistoryUndo(operation, kind)
 	}
 	if result.err != nil {
 		if kind == "apply" {
@@ -352,6 +359,34 @@ func (a *App) finishHistoryUndo(operation *historyOperation, kind string, result
 		return a.dispatchHistoryUndo(operation, "apply", result.history)
 	}
 	return a.dispatchHistoryUndo(operation, "finish", result.history)
+}
+
+// undoReleasable reports an undo whose conversation is gone with no unsaved outcome.
+func (a *App) undoReleasable(operation *historyOperation) bool {
+	return !a.undoOwnerCurrent(operation) && operation.undo.progress == nil
+}
+
+// releaseHistoryUndo stops an undo after a failed step, then leaves what it saved to file recovery.
+func (a *App) releaseHistoryUndo(operation *historyOperation, kind string) tea.Cmd {
+	if kind == "apply" || kind == "resolve" {
+		return a.retryHistoryUndo()
+	}
+	a.invalidateHistoryReadiness(operation)
+	if !a.retireHistory(operation) {
+		return nil
+	}
+
+	shown := a.shown
+	shown.notice = "undo stopped · check /file-recovery"
+	if shown.Session.ID != operation.root && shown.Session.Parent != operation.root {
+		title := "untitled"
+		if saved, err := operation.storage.Load(operation.root); err == nil {
+			title = saved.Title
+		}
+		title = shown.Variables.Redact(operation.undo.values.Redact(title))
+		shown.notice = fmt.Sprintf("undo stopped in %q · /resume it, then check /file-recovery", title)
+	}
+	return a.advanceHistory()
 }
 
 func (a *App) noticeHistoryUndo(operation *historyOperation, text string) {

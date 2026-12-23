@@ -5,6 +5,8 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -193,6 +195,106 @@ func TestHistoryUndoRevokesAtReplacementOrNewWriter(t *testing.T) {
 	}
 }
 
+// TestFailedUndoLetsGoOfAConversationThatIsGone leaves saved work to file recovery and holds only what is unsaved.
+func TestFailedUndoLetsGoOfAConversationThatIsGone(t *testing.T) {
+	for _, scenario := range []string{"uncertain write", "earlier restoration", "unsaved outcome"} {
+		t.Run(scenario, func(t *testing.T) {
+			if scenario == "unsaved outcome" && os.Geteuid() == 0 {
+				t.Skip("permission failure requires an unprivileged user")
+			}
+			var a *App
+			failing := "apply"
+			if scenario == "earlier restoration" {
+				a, _ = restoreRecoveryFixture(t)
+				failing = "prepare"
+			} else {
+				a, _ = historyUndoFixture(t)
+			}
+			root, directory := a.Session.ID, filepath.Join(a.Store.Root, "file-history")
+			t.Cleanup(func() { os.Chmod(directory, 0o700) })
+			a.Session.Title = "parser work"
+			other := a.Session.Clone()
+			other.ID, other.Title, other.FileHistory = session.ID(), "elsewhere", ""
+			if err := errors.Join(a.Store.Save(a.Session), a.Store.Save(other)); err != nil {
+				t.Fatal(err)
+			}
+
+			var held session.FileHistory
+			runWorkspace(t, a, a.startHistoryUndo(16<<20, 128), func(ctx context.Context, loop func(func() tea.Cmd)) error {
+				for resumed := false; ; {
+					ready, err := captureReady(ctx, a)
+					if err != nil {
+						return err
+					}
+					done := false
+					loop(func() tea.Cmd {
+						if scenario == "unsaved outcome" && ready.phase.kind == "prepare" {
+							err = os.Chmod(directory, 0o500)
+						}
+						if ready.phase.kind == failing && !resumed {
+							resumed = true
+							if scenario == "uncertain write" {
+								result := <-ready.phase.result
+								first := &result.history.Records[result.history.Restore.First-result.history.Low]
+								first.Status, first.After = "uncertain", nil
+								err = a.Store.SaveFileHistory(*result.history)
+								ready.phase.result <- historyResult{undo: result.undo, err: errors.New("the write could not be confirmed")}
+							}
+							var readErr error
+							held, readErr = a.Store.FileHistory(root)
+							a.resume(other.ID)
+							err = errors.Join(err, readErr)
+						}
+						if err != nil {
+							return nil
+						}
+
+						cmd := a.finishHistory(ready)
+						if scenario == "unsaved outcome" && a.historyWork != nil && a.historyWork.phase == nil {
+							if a.historyWork.undo.progress == nil {
+								err = errors.New("the unsaved outcome was dropped")
+								return nil
+							}
+							err = os.Chmod(directory, 0o700)
+							return a.retryHistoryUndo()
+						}
+						done = a.historyWork == nil
+						return cmd
+					})
+					if done || err != nil {
+						return err
+					}
+				}
+			})
+
+			history, err := a.Store.FileHistory(root)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if scenario == "unsaved outcome" {
+				if history.Restore != nil || history.Records[3].Status != "cancelled" {
+					t.Fatalf("the unsaved outcome was not settled: %+v", history.Restore)
+				}
+				return
+			}
+			if a.Session.ID != other.ID || !reflect.DeepEqual(history, held) || a.notice != `undo stopped in "parser work" · /resume it, then check /file-recovery` {
+				t.Fatalf("letting go changed saved history or did not say so: %q", a.notice)
+			}
+			a.resume(root)
+			runWorkspace(t, a, a.openHistoryRecovery(), func(ctx context.Context, loop func(func() tea.Cmd)) error {
+				ready, err := captureReady(ctx, a)
+				if err == nil {
+					loop(func() tea.Cmd { return a.finishHistory(ready) })
+				}
+				return err
+			})
+			if a.popup == nil || !slices.ContainsFunc(a.popup.Items, func(entry item) bool { return entry.Value == "restore-adopt" }) {
+				t.Fatalf("file recovery did not offer to settle it: %q", a.notice)
+			}
+		})
+	}
+}
+
 // TestRestorationToAPromptIsAllOrNothing puts back every file captured since the boundary, or touches none.
 // a later failure keeps what was already restored.
 func TestRestorationToAPromptIsAllOrNothing(t *testing.T) {
@@ -251,9 +353,6 @@ func TestRestorationToAPromptIsAllOrNothing(t *testing.T) {
 						}
 
 						cmd := a.finishHistory(ready)
-						if scenario == "failure after resume" && a.historyWork != nil && a.historyWork.phase == nil {
-							return a.retryHistoryUndo()
-						}
 						done = a.historyWork == nil || a.historyWork.undo == nil
 						return cmd
 					})

@@ -278,7 +278,7 @@ func TestHistoryRestoreRecoveryDoesNotReobserveAfterReplacement(t *testing.T) {
 		return err
 	})
 	saved, err := a.Store.FileHistory(initial.Root)
-	if err != nil || !reflect.DeepEqual(saved, initial) || a.historyWork == nil || a.historyWork.phase != nil || len(a.Session.Messages) != 0 {
-		t.Fatalf("unsafe abandonment replaced ambiguous authority: %v", err)
+	if err != nil || !reflect.DeepEqual(saved, initial) || a.historyWork != nil || a.notice != "undo stopped · check /file-recovery" || len(a.Session.Messages) != 0 {
+		t.Fatalf("unsafe abandonment replaced ambiguous authority: %q %v", a.notice, err)
 	}
 }
