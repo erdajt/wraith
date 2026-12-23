@@ -19,7 +19,14 @@ func openTestRuntime(t *testing.T, source string) *Runtime {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(r.Close)
+	t.Cleanup(func() {
+		r.Close()
+		select {
+		case <-r.Done():
+		case <-time.After(3 * time.Second):
+			t.Error("runtime did not finish closing")
+		}
+	})
 	return r
 }
 
