@@ -626,3 +626,21 @@ func TestHistoryUndoRefusesReplacedReservation(t *testing.T) {
 		t.Fatalf("conflicting reservation changed files: %v", err)
 	}
 }
+
+// TestUndoStoresAFailedResultFirst keeps a result whose save failed from landing after the undo, and lets one that
+// just arrived wait for it, because storing that one would wake the assistant and refuse the undo.
+func TestUndoStoresAFailedResultFirst(t *testing.T) {
+	for _, failed := range []bool{true, false} {
+		a, _ := historyUndoFixture(t)
+		a.loading, a.generation, a.agentStopped = false, session.ID(), failed
+		r := runner.Record{ID: session.ID(), Session: a.Session.ID, Generation: a.generation, Agent: true, ShareOutput: true, Command: "make", Status: "completed", Finished: time.Now()}
+		a.pendingRuns[r.ID] = r
+		if failed {
+			a.pause()
+		}
+		a.startHistoryUndo(16<<20, 128)
+		if a.historyWork == nil || slices.Contains(a.Session.DeliveredRuns, r.ID) != failed {
+			t.Fatalf("failed=%t: the undo and the finished result are out of order: %q", failed, a.notice)
+		}
+	}
+}

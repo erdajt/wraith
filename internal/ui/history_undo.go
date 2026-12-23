@@ -47,10 +47,13 @@ func (a *App) startHistoryUndo(maxBytes, maxRecords int) tea.Cmd {
 }
 
 // startRestoration puts back the files of one turn, or every captured file changed since a prompt's boundary.
-// a fork waits for its files and opens after them.
+// a fork waits for its files and opens after them. a result held back by a failed save is stored first.
 func (a *App) startRestoration(selection restoreSelection, fork *promptFork, maxBytes, maxRecords int) tea.Cmd {
 	if a.historyWork != nil {
 		a.notice = "file history is busy · finish or recover it first"
+		return nil
+	}
+	if a.paused() && !a.storeRuns() {
 		return nil
 	}
 	if !a.undoQuiescent() {
