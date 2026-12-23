@@ -291,7 +291,7 @@ func (a *App) finish(reason, notice string) {
 func (a *App) resting() (int, bool) {
 	rests := !a.busy && a.admission == nil && a.pendingTool == nil && a.proposal == nil && a.held == nil && a.call == nil &&
 		len(a.queued) == 0 && !a.pendingAgent && a.pendingPrompt == ""
-	if a.receiptSession == a.Session.ID && a.receiptGeneration == a.generation && !a.agentStopped {
+	if a.owed() {
 		rests = false
 	}
 	for _, record := range a.pendingRuns {

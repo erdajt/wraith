@@ -264,6 +264,7 @@ func (a *App) normal() bool {
 func (a *App) cancelAll() {
 	root, stopped := a.root(), 0
 	asked := root.proposal != nil || root.held != nil || root.pendingTool != nil
+	live := !root.agentStopped
 	for _, c := range a.background {
 		if c.Session.Parent == root.Session.ID && !c.ended && c.ending == "" {
 			a.stopConversation(c, "stopped by the user")
@@ -290,7 +291,7 @@ func (a *App) cancelAll() {
 		a.shown.notice = fmt.Sprintf("cancelled · %d agents stopped", stopped)
 	case root.busy:
 		a.shown.notice = "cancelling…"
-	case asked:
+	case asked || live && root.agentStopped:
 		a.shown.notice = "cancelled"
 	}
 }

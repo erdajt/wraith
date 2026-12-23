@@ -449,6 +449,11 @@ func (a *App) owe() {
 	a.receiptSession, a.receiptGeneration = a.Session.ID, a.generation
 }
 
+// owed reports whether the live turn is still owed a model call.
+func (c *conversation) owed() bool {
+	return c.receiptSession == c.Session.ID && c.receiptGeneration == c.generation && !c.agentStopped
+}
+
 // deliverRuns stores pending completion notices, then starts the model call they owe once input is free.
 // the owed call stays owed until it starts or its turn ends; a call that could not start is retried
 // when the configuration changes or after a pause, never on every tick.
@@ -457,7 +462,7 @@ func (a *App) deliverRuns() tea.Cmd {
 	if a.historyWork != nil {
 		return cmd
 	}
-	if a.receiptSession != a.Session.ID || a.receiptGeneration != a.generation || a.agentStopped {
+	if !a.owed() {
 		a.receiptSession, a.receiptGeneration = "", ""
 	}
 	if a.paused() || !a.storeRuns() || a.receiptSession == "" || !a.canContinue() {

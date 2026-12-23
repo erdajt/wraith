@@ -2,10 +2,12 @@ package ui
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/erdajt/wraith/internal/runner"
 	"github.com/erdajt/wraith/internal/session"
 )
 
@@ -132,15 +134,36 @@ func (a *App) stopAgent(cause string) {
 // so a stray cancel does not keep the completion of a job still running from reaching the assistant.
 func (a *App) interrupt() {
 	engaged := a.admission != nil || a.busy || a.proposal != nil || a.held != nil || a.pendingTool != nil || a.call != nil || a.pendingAgent || a.policyCancel != nil
-	if !engaged && a.jobs != nil {
-		for _, job := range a.jobs.Snapshot() {
-			_, waited := a.awaited[job.Record.ID]
-			engaged = engaged || waited && job.Record.Session == a.Session.ID && job.Record.Finished.IsZero()
-		}
+	if !engaged && a.awaitsCommand() {
+		engaged = true
+		a.notice = "cancelled"
 	}
 	if engaged {
 		a.stopAgent("user")
 	}
+}
+
+// awaitsCommand reports whether the turn waits on a command, or has yet to go on from the result of one that ended.
+func (a *App) awaitsCommand() bool {
+	if a.owed() {
+		return true
+	}
+	continues := func(r runner.Record) bool {
+		return !a.agentStopped && r.Session == a.Session.ID && r.Generation == a.generation && r.Status != "cancelled"
+	}
+	for id, r := range a.pendingRuns {
+		if continues(r) && !r.Notify && (r.Agent || r.ShareOutput && !r.OutputHidden) && !receipted(a.Session.Messages, id) {
+			return true
+		}
+	}
+	if a.jobs == nil {
+		return false
+	}
+	return slices.ContainsFunc(a.jobs.Snapshot(), func(job runner.Job) bool {
+		_, waited := a.awaited[job.Record.ID]
+		running := job.Record.Session == a.Session.ID && job.Record.Finished.IsZero()
+		return waited && (running || continues(job.Record))
+	})
 }
 
 // unanswered records why a request the assistant made got no result, so that neither the user nor the

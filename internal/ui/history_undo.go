@@ -95,7 +95,7 @@ func (a *App) undoQuiescent() bool {
 		if owner.busy || owner.call != nil || owner.pendingTool != nil || owner.proposal != nil || owner.policyCancel != nil || owner.admission != nil || owner.held != nil {
 			return false
 		}
-		if len(owner.queued) != 0 || owner.pendingAgent || owner.pendingPrompt != "" || owner.receiptSession == owner.Session.ID && owner.receiptGeneration == owner.generation && !owner.agentStopped {
+		if len(owner.queued) != 0 || owner.pendingAgent || owner.pendingPrompt != "" || owner.owed() {
 			return false
 		}
 	}
