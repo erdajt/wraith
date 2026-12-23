@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"maps"
 	"slices"
-	"strings"
 
 	lua "github.com/yuin/gopher-lua"
 )
@@ -88,13 +87,6 @@ func (e *engine) unloadPlugin(name string) error {
 	e.removeOwnerExtensions(record.owner)
 	e.moduleProviders = slices.DeleteFunc(e.moduleProviders, func(provider moduleProvider) bool { return provider.owner == record.owner })
 	e.removeOwnerRegistrations(record.owner)
-	for key, layers := range e.bindingLayers {
-		e.bindingLayers[key] = slices.DeleteFunc(layers, func(layer ownedBinding) bool {
-			return e.callbackOwners[layer.binding.Action] == record.owner ||
-				(strings.HasPrefix(layer.binding.Action, "command.") && !e.actions[layer.binding.Action])
-		})
-		e.refreshOwnedBinding(key)
-	}
 	for key, layers := range e.commandLayers {
 		e.commandLayers[key] = slices.DeleteFunc(layers, func(layer ownedCommand) bool {
 			return e.callbackOwners[layer.command.Callback] == record.owner

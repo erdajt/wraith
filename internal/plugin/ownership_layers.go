@@ -141,13 +141,22 @@ func (e *engine) retainOwnerCallbacks(retained, private map[string]bool) {
 }
 
 // removeOwnerRegistrations restores covered definitions and removes owned subscriptions.
+// bindings the owner has no part in stay as they are, because refreshing one parses all of them.
 func (e *engine) removeOwnerRegistrations(owner string) {
 	for _, name := range slices.Sorted(maps.Keys(e.commandLayers)) {
 		e.commandLayers[name] = slices.DeleteFunc(e.commandLayers[name], func(layer ownedCommand) bool { return layer.owner == owner })
 		e.refreshOwnedCommand(name)
 	}
 	for _, id := range slices.Sorted(maps.Keys(e.bindingLayers)) {
-		e.bindingLayers[id] = slices.DeleteFunc(e.bindingLayers[id], func(layer ownedBinding) bool { return layer.owner == owner })
+		layers := e.bindingLayers[id]
+		remaining := slices.DeleteFunc(layers, func(layer ownedBinding) bool {
+			return layer.owner == owner || e.callbackOwners[layer.binding.Action] == owner ||
+				(strings.HasPrefix(layer.binding.Action, "command.") && !e.actions[layer.binding.Action])
+		})
+		if len(remaining) == len(layers) {
+			continue
+		}
+		e.bindingLayers[id] = remaining
 		e.refreshOwnedBinding(id)
 	}
 	for name, ids := range e.events {

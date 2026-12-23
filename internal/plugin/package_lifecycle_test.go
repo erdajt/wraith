@@ -4,8 +4,11 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+
+	"github.com/erdajt/wraith/internal/keymap"
 )
 
 func TestPackageUnloadRestoresCoveredCommandsAndRemovesCopiedCallbacks(t *testing.T) {
@@ -23,6 +26,7 @@ func TestPackageUnloadRestoresCoveredCommandsAndRemovesCopiedCallbacks(t *testin
  for _, map in ipairs(maps) do
   if map.keys == "z" then wraith.keymap.set("prompt.normal","x",map.action) end
  end
+ for index = 16, 1, -1 do wraith.keymap.set("prompt.normal","q" .. string.char(96 + index),function() end) end
  wraith.commands.create("unload",function() wraith.plugins.unload("second") end)
  `)
 	m := r.Manifest()
@@ -40,10 +44,9 @@ func TestPackageUnloadRestoresCoveredCommandsAndRemovesCopiedCallbacks(t *testin
 	if got.Err != nil || got.Manifest == nil {
 		t.Fatalf("unload: %+v", got)
 	}
-	for _, binding := range got.Manifest.Config.Keymaps {
-		if binding.Keys == "z" || binding.Keys == "x" {
-			t.Fatalf("unloaded callback survived: %+v", binding)
-		}
+	kept := slices.DeleteFunc(slices.Clone(m.Config.Keymaps), func(binding keymap.Binding) bool { return binding.Keys == "z" || binding.Keys == "x" })
+	if len(kept) < 16 || !slices.Equal(got.Manifest.Config.Keymaps, kept) {
+		t.Fatalf("unload kept its own keys or moved others: %+v", got.Manifest.Config.Keymaps)
 	}
 	if err := r.Acknowledge(got.Revision, true); err != nil {
 		t.Fatal(err)
