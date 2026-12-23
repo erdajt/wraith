@@ -133,7 +133,7 @@ func TestHistoryRecoveryInspectsThenAdoptsOnlyUnresolvedPeers(t *testing.T) {
 	if a.historyWork != nil || len(a.recovery.inspection.actions) != 1 || a.recovery.inspection.actions[0].left != 1 || len(seen) != 0 || len(a.Session.Messages) != 0 || len(a.pendingRuns) != 0 {
 		t.Fatal("partial adoption claimed completion or delivered command evidence")
 	}
-	if a.popup == nil || a.popup.Hints != "some files could not be inspected · their changes remain unresolved" {
+	if a.popup == nil || a.popup.About != "some files could not be inspected · their changes remain unresolved" {
 		t.Fatal("failed file observation did not explain the remaining uncertainty")
 	}
 }

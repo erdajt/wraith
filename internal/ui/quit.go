@@ -23,7 +23,7 @@ func (a *App) quit() tea.Cmd { return a.closeWorkspace(closeRequest{All: true}) 
 func (a *App) closeWorkspace(request closeRequest) tea.Cmd {
 	exiting := request.All || len(a.windows) == 1
 	if exiting && a.historyWork != nil && a.historyWork.phase == nil {
-		a.notice = "file history remains unresolved · /retry or recover it before quitting"
+		a.notice = historyUnresolved
 		return nil
 	}
 	if exiting && a.historyWork != nil && a.historyWork.undo != nil && a.historyWork.undo.committed() {

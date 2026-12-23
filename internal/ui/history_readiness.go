@@ -18,6 +18,7 @@ type historyAvailability struct {
 const (
 	historyInspectionPending = "command evidence waits for file history inspection · /retry or /file-recovery"
 	historyRecoveryPending   = "command evidence waits for file recovery · /file-recovery"
+	historyUnresolved        = "file history remains unresolved · settle it with /retry or /file-recovery"
 )
 
 type historyReadiness struct {

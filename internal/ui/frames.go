@@ -66,6 +66,17 @@ func (a *App) menuFrame() []string {
 		content = slices.Delete(content, 1, 2)
 	}
 
+	if m.About != "" {
+		lines := strings.Split(ansi.Wrap(clean(m.About), w-4, ""), "\n")
+		if len(lines) > 4 {
+			lines = append(lines[:3], ansi.Truncate(lines[3], w-6, "")+" …")
+		}
+		for i, line := range lines {
+			lines[i] = ink(p.Second, line)
+		}
+		content = slices.Insert(content, len(content)-1, lines...)
+	}
+
 	preview := ""
 	if (m.Kind == "approval" || m.Kind == "modify-command") && a.proposal != nil {
 		preview = a.proposal.Resolved

@@ -216,7 +216,7 @@ func (a *App) finishHistoryRecovery(operation *historyOperation, result historyR
 }
 
 func (a *App) showHistoryRecovery(state *historyRecovery) {
-	m := &menu{Kind: "history-recovery", Title: "file recovery", Empty: "no interrupted file changes", Hints: state.warning, Recovery: state}
+	m := &menu{Kind: "history-recovery", Title: "file recovery", Empty: "no interrupted file changes", About: state.warning, Recovery: state}
 	switch {
 	case state.failed:
 		m.Empty = "file history could not be saved or inspected"
@@ -224,9 +224,9 @@ func (a *App) showHistoryRecovery(state *historyRecovery) {
 	case state.inspection.restore != nil:
 		restore := state.inspection.restore
 		m.Title = "interrupted restoration"
-		m.Hints = state.owner.Variables.Redact(restore.label)
+		m.About = state.owner.Variables.Redact(restore.label)
 		if restore.ambiguous {
-			m.Hints += " · unresolved outcome"
+			m.About += " · unresolved outcome"
 		}
 		if restore.sequence != 0 {
 			if !restore.stopped {

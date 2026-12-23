@@ -284,7 +284,7 @@ func TestFailedUndoLetsGoOfAConversationThatIsGone(t *testing.T) {
 				}
 				return
 			}
-			if a.Session.ID != other.ID || !reflect.DeepEqual(history, held) || a.notice != name+` stopped in "parser work" · /resume it, then check /file-recovery` {
+			if a.Session.ID != other.ID || !reflect.DeepEqual(history, held) || a.notice != name+` stopped in "parser work" · open it with /resume, then check /file-recovery` {
 				t.Fatalf("letting go changed saved history or did not say so: %q", a.notice)
 			}
 			a.resume(root)

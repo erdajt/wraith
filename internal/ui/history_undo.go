@@ -344,7 +344,7 @@ func (a *App) finishHistoryUndo(operation *historyOperation, kind string, result
 		}
 		text := "file " + work.name() + ": " + result.err.Error()
 		if !errors.Is(result.err, errRestorationUnfinished) {
-			text += " · /retry or /file-recovery"
+			text += " · settle it with /retry or /file-recovery"
 		}
 		a.noticeHistoryUndo(operation, text)
 		return nil
@@ -375,7 +375,7 @@ func (a *App) finishHistoryUndo(operation *historyOperation, kind string, result
 			if a.undoReleasable(operation) {
 				return a.releaseHistoryUndo(operation, kind)
 			}
-			a.noticeHistoryUndo(operation, "file "+work.name()+" could not confirm a file · /file-recovery")
+			a.noticeHistoryUndo(operation, "file "+work.name()+" could not confirm a file · settle it with /file-recovery")
 			return nil
 		}
 		pending = pending || record.Status == "pending"
@@ -411,7 +411,7 @@ func (a *App) releaseHistoryUndo(operation *historyOperation, kind string) tea.C
 			title = saved.Title
 		}
 		title = shown.Variables.Redact(operation.undo.values.Redact(title))
-		shown.notice = fmt.Sprintf("%s stopped in %q · /resume it, then check /file-recovery", name, title)
+		shown.notice = fmt.Sprintf("%s stopped in %q · open it with /resume, then check /file-recovery", name, title)
 	}
 	return a.advanceHistory()
 }
