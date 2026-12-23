@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"context"
 	"os"
 	"slices"
 	"strings"
@@ -274,6 +275,54 @@ func TestStoppedConversationReportsAfterItsCommandHasEnded(t *testing.T) {
 	}
 	if report := ended(t, a, c); report.Reason != "stopped" || running() != 0 {
 		t.Fatalf("the conversation reported before its command ended: %+v", report)
+	}
+}
+
+// TestConversationWaitsForACommandThatEndedAfterTheLastDrain delivers its output before the conversation reports.
+func TestConversationWaitsForACommandThatEndedAfterTheLastDrain(t *testing.T) {
+	for _, reason := range []string{"replied", "stopped"} {
+		t.Run(reason, func(t *testing.T) {
+			a := fixture(t)
+			var asked atomic.Bool
+			replies(a, func(string) string {
+				if asked.Swap(true) {
+					return "the output was read"
+				}
+				return "```wraith-run\n{\"command\":\"printf evidence\",\"reason\":\"look\"}\n```"
+			})
+
+			c := asking(t, a, "scout")
+			a.runCommand("pending")
+			choose(t, c.popup, "run")
+			a.Update(tea.KeyMsg{Type: tea.KeyEnter})
+			jobs := a.jobs.Snapshot()
+			if len(jobs) != 1 {
+				t.Fatalf("the approved command did not start: %d jobs", len(jobs))
+			}
+			id := jobs[0].Record.ID
+
+			ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+			defer cancel()
+			if _, err := finished(ctx, a, id); err != nil {
+				t.Fatal(err)
+			}
+			a.jobs.Close()
+			<-a.jobs.Updates
+
+			if reason == "stopped" {
+				a.stopConversation(c, "")
+			}
+			a.Update(tick(time.Now()))
+			if reports[c] != nil {
+				t.Fatalf("the conversation reported before its command was collected: %+v", reports[c])
+			}
+
+			a.jobs.Updates <- struct{}{}
+			report := ended(t, a, c)
+			if report.Reason != reason || !slices.Contains(c.Session.DeliveredRuns, id) || reason == "replied" && report.Reply != "the output was read" {
+				t.Fatalf("the command's output was not read: %+v, delivered %v", report, c.Session.DeliveredRuns)
+			}
+		})
 	}
 }
 

@@ -286,7 +286,8 @@ func (a *App) finish(reason, notice string) {
 	}
 }
 
-// resting reports whether the current conversation would make no further model call by itself, and how many of its jobs run.
+// resting reports whether the current conversation would make no further model call by itself, and how many of its
+// jobs run or wait to be collected.
 func (a *App) resting() (int, bool) {
 	rests := !a.busy && a.admission == nil && a.pendingTool == nil && a.proposal == nil && a.held == nil && a.call == nil &&
 		len(a.queued) == 0 && !a.pendingAgent && a.pendingPrompt == ""
@@ -305,7 +306,7 @@ func (a *App) resting() (int, bool) {
 	running := 0
 	if a.jobs != nil {
 		for _, job := range a.jobs.Snapshot() {
-			if job.Record.Session != a.Session.ID || !job.Record.Finished.IsZero() {
+			if job.Record.Session != a.Session.ID || !job.Record.Finished.IsZero() && a.unsaved[job.Record.ID] {
 				continue
 			}
 			running++

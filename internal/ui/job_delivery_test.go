@@ -217,11 +217,11 @@ func TestCancelAndQuitRecordTheirOwnStopCause(t *testing.T) {
 	}
 }
 
-// TestResultIsDeliveredOnceWhenItsRecordCannotBeSaved keeps the result of a command whose history write failed.
-func TestResultIsDeliveredOnceWhenItsRecordCannotBeSaved(t *testing.T) {
-	a := fixture(t)
+// unsavable runs a job of the given conversation whose final record cannot be written, and returns its id.
+func unsavable(t *testing.T, a *App, owner string) string {
+	t.Helper()
 	release := make(chan struct{})
-	record := runner.Record{ID: session.ID(), Session: a.Session.ID, Command: "probe", Source: "extension", Agent: true, ShareOutput: true}
+	record := runner.Record{ID: session.ID(), Session: owner, Command: "probe", Source: "extension", Agent: true, ShareOutput: true}
 	err := a.jobs.StartTask(t.Context(), record, time.Minute, func(ctx context.Context, output io.Writer) error {
 		<-release
 		_, err := io.WriteString(output, "evidence")
@@ -230,6 +230,7 @@ func TestResultIsDeliveredOnceWhenItsRecordCannotBeSaved(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	saved := filepath.Join(a.Paths.Data, "commands", record.ID+".json.gz")
 	if err := os.Remove(saved); err != nil {
 		t.Fatal(err)
@@ -237,13 +238,21 @@ func TestResultIsDeliveredOnceWhenItsRecordCannotBeSaved(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(saved, "held"), 0o700); err != nil {
 		t.Fatal(err)
 	}
+
 	close(release)
+	return record.ID
+}
+
+// TestResultIsDeliveredOnceWhenItsRecordCannotBeSaved keeps the result of a command whose history write failed.
+func TestResultIsDeliveredOnceWhenItsRecordCannotBeSaved(t *testing.T) {
+	a := fixture(t)
+	id := unsavable(t, a, a.Session.ID)
 
 	requests(a)
 	reported := false
 	pump(t, a, "the result", func() bool {
 		reported = reported || strings.Contains(a.notice, "command history: ")
-		return slices.Contains(a.Session.DeliveredRuns, record.ID)
+		return slices.Contains(a.Session.DeliveredRuns, id)
 	})
 	if !reported || len(a.Session.Messages) == 0 || !strings.Contains(a.Session.Messages[0].Content, "evidence") {
 		t.Fatalf("the result or the failed save was lost: %v %+v", reported, a.Session.Messages)
@@ -254,5 +263,17 @@ func TestResultIsDeliveredOnceWhenItsRecordCannotBeSaved(t *testing.T) {
 	}
 	if a.drainJobs(); len(a.pendingRuns) != 0 {
 		t.Fatal("the result was offered a second time")
+	}
+}
+
+// TestConversationEndsWhenItsCommandCannotBeSaved does not wait for a job the manager keeps after a failed save.
+func TestConversationEndsWhenItsCommandCannotBeSaved(t *testing.T) {
+	a := fixture(t)
+	replies(a, func(string) string { return "done" })
+	c := begin(t, a, conversationSpec{Prompt: "look", Label: "scout"})
+	id := unsavable(t, a, c.Session.ID)
+
+	if report := ended(t, a, c); !slices.Contains(c.Session.DeliveredRuns, id) {
+		t.Fatalf("the conversation ended without its result: %+v", report)
 	}
 }
