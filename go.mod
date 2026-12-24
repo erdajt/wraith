@@ -5,7 +5,7 @@ go 1.27.0
 require (
 	github.com/anthropics/anthropic-sdk-go/v2 v2.20.0
 	github.com/charmbracelet/bubbletea v1.3.11
-	github.com/charmbracelet/x/ansi v0.12.0
+	github.com/charmbracelet/x/ansi v0.12.1
 	github.com/google/jsonschema-go v0.4.4
 	github.com/mattn/go-runewidth v0.0.33
 	github.com/openai/openai-go/v3 v3.111.0
