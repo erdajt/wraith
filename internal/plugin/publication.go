@@ -1,11 +1,11 @@
 package plugin
 
 import (
-	"encoding/json"
 	"errors"
 	"maps"
 	"slices"
 
+	"github.com/erdajt/wraith/internal/config"
 	lua "github.com/yuin/gopher-lua"
 )
 
@@ -36,12 +36,59 @@ type registryState struct {
 }
 
 // cloneManifest detaches nested configuration and registration values across runtime ownership.
+// the tool catalog stays shared; it is never changed once built.
 func cloneManifest(m Manifest) Manifest {
-	data, _ := json.Marshal(m)
-	var copy Manifest
-	_ = json.Unmarshal(data, &copy)
-	copy.ToolCatalog = m.ToolCatalog
-	return copy
+	m.Config = cloneConfig(m.Config)
+	m.Providers, m.Resources, m.Events = slices.Clone(m.Providers), slices.Clone(m.Resources), slices.Clone(m.Events)
+	m.Callbacks, m.Overridden, m.Diagnostics = slices.Clone(m.Callbacks), slices.Clone(m.Overridden), slices.Clone(m.Diagnostics)
+
+	m.Listeners = maps.Clone(m.Listeners)
+	for event, ids := range m.Listeners {
+		m.Listeners[event] = slices.Clone(ids)
+	}
+
+	m.Tools = slices.Clone(m.Tools)
+	for i := range m.Tools {
+		m.Tools[i].Parameters = slices.Clone(m.Tools[i].Parameters)
+	}
+
+	m.Hooks = slices.Clone(m.Hooks)
+	for i := range m.Hooks {
+		m.Hooks[i].Purposes = slices.Clone(m.Hooks[i].Purposes)
+	}
+
+	m.Commands = slices.Clone(m.Commands)
+	for i := range m.Commands {
+		command := &m.Commands[i]
+		command.Aliases, command.Choices = slices.Clone(command.Aliases), slices.Clone(command.Choices)
+	}
+
+	m.CommandCatalog = slices.Clone(m.CommandCatalog)
+	for i := range m.CommandCatalog {
+		m.CommandCatalog[i].Choices = slices.Clone(m.CommandCatalog[i].Choices)
+	}
+
+	m.Surface = slices.Clone(m.Surface)
+	for i := range m.Surface {
+		m.Surface[i] = cloneSurfaceMutation(m.Surface[i])
+	}
+	return m
+}
+
+// cloneConfig detaches a configuration. values nested inside a provider's extra options stay shared; they are only read.
+func cloneConfig(c config.Config) config.Config {
+	c.Keymaps, c.Clipboard = slices.Clone(c.Keymaps), slices.Clone(c.Clipboard)
+	c.Editor, c.Shell = slices.Clone(c.Editor), slices.Clone(c.Shell)
+	c.Bindings, c.Keys, c.Themes = maps.Clone(c.Bindings), maps.Clone(c.Keys), maps.Clone(c.Themes)
+
+	c.Providers = maps.Clone(c.Providers)
+	for name, p := range c.Providers {
+		p.Environment, p.Command = slices.Clone(p.Environment), slices.Clone(p.Command)
+		p.Models, p.Thinking = slices.Clone(p.Models), slices.Clone(p.Thinking)
+		p.ModelContexts, p.Headers, p.Extra = maps.Clone(p.ModelContexts), maps.Clone(p.Headers), maps.Clone(p.Extra)
+		c.Providers[name] = p
+	}
+	return c
 }
 
 // captureRegistry preserves the committed host surface before evaluating a callback.

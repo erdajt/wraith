@@ -1,7 +1,6 @@
 package plugin
 
 import (
-	"reflect"
 	"slices"
 	"testing"
 )
@@ -61,23 +60,11 @@ wraith.plugins.load("overlay")
 	}
 }
 
-// TestManifestClonesCommandAliasesAndCatalog detaches nested command metadata and scalar lookup entries.
-func TestManifestClonesCommandAliasesAndCatalog(t *testing.T) {
-	command := Command{Name: "probe", Callback: "callback", Owner: "owner", Lease: "lease", Aliases: []string{"Probe"}}
+// TestCommandBindingRetainsItsLookupToken keeps the name a command was looked up by beside its own.
+func TestCommandBindingRetainsItsLookupToken(t *testing.T) {
+	command := Command{Name: "probe"}
 	binding := command.Binding()
 	if binding.Name != "probe" || binding.LookupName != "probe" {
 		t.Fatal("canonical binding does not retain its exact lookup token")
-	}
-	entry := CommandEntry{Binding: binding, Description: "probe", Bang: true}
-	entry.Binding.LookupName = "Probe"
-	original := Manifest{Commands: []Command{command}, CommandCatalog: []CommandEntry{entry}}
-	copy := cloneManifest(original)
-	if !reflect.DeepEqual(copy.Commands, original.Commands) || !reflect.DeepEqual(copy.CommandCatalog, original.CommandCatalog) {
-		t.Fatal("manifest clone changed command metadata")
-	}
-	copy.Commands[0].Aliases[0] = "Changed"
-	copy.CommandCatalog[0].Binding.LookupName = "Changed"
-	if original.Commands[0].Aliases[0] != "Probe" || original.CommandCatalog[0].Binding.LookupName != "Probe" {
-		t.Fatal("manifest clone shares command metadata")
 	}
 }

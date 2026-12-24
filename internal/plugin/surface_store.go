@@ -206,6 +206,29 @@ func (s *SurfaceStore) OwnerValid(owner, lease string) bool {
 	return !s.closed && lease != "" && s.owners[owner] == lease
 }
 
+// cloneSurfaceMutation detaches everything a staged edit points at.
+func cloneSurfaceMutation(m SurfaceMutation) SurfaceMutation {
+	m.Lines, m.Spans = slices.Clone(m.Lines), slices.Clone(m.Spans)
+	if m.Buffer != nil {
+		buffer := cloneSurfaceBuffer(*m.Buffer)
+		m.Buffer = &buffer
+	}
+	if m.Window != nil {
+		window := *m.Window
+		m.Window = &window
+	}
+	if m.Region != nil {
+		region := *m.Region
+		region.Lines, region.Spans, region.Links = slices.Clone(region.Lines), slices.Clone(region.Spans), slices.Clone(region.Links)
+		m.Region = &region
+	}
+	if m.Binding != nil {
+		binding := *m.Binding
+		m.Binding = &binding
+	}
+	return m
+}
+
 // cloneSurfaceBuffer detaches mutable slices while retaining immutable line strings.
 func cloneSurfaceBuffer(buffer SurfaceBuffer) SurfaceBuffer {
 	buffer.Lines = slices.Clone(buffer.Lines)
