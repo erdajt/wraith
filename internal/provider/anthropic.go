@@ -21,10 +21,11 @@ import (
 // anthropicClient builds the official client for a profile. a key the profile holds or names is used as it is;
 // without one the client finds ANTHROPIC_API_KEY, ANTHROPIC_AUTH_TOKEN, then the console sign-in of `ant auth login`,
 // which it keeps fresh. the sdk names its routes from the api's root, so a base ending at its version loses that part.
+// the sdk's idle limit for streams stays off: with it, the sdk no longer stops a request that has no credential.
 func (a *API) anthropicClient() anthropic.Client {
 	client := *a.HTTP
 	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
-	opts := []option.RequestOption{option.WithHTTPClient(&client)}
+	opts := []option.RequestOption{option.WithHTTPClient(&client), option.WithStreamIdleTimeout(0)}
 	if base := strings.TrimSuffix(strings.TrimRight(a.Config.BaseURL, "/"), "/v1"); base != "" {
 		opts = append(opts, option.WithBaseURL(base))
 	}
