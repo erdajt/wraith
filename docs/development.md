@@ -29,7 +29,7 @@ fuzz corpus entries that reproduce bugs belong beside the affected package. test
 
 ## ci and releases
 
-[checks](../.github/workflows/ci.yml) runs on pushes and pull requests. it installs checksum-pinned LuaLS 3.19.1, verifies modules, formatting and vet; runs race/integration tests; fuzzes terminal parsing, modal editing and lua json validation; builds linux amd64 and arm64; and uploads coverage. it can also be called by the release workflow.
+[checks](../.github/workflows/ci.yml) runs on pushes and pull requests. its jobs start together and each reports on its own: one verifies modules, formatting and vet; three run the race/integration tests of `internal/ui`, `internal/plugin` and every other package, with checksum-pinned LuaLS 3.19.1, and upload their coverage; one tests the patched dependencies; one per listed target fuzzes the parsers and modal editing; and one builds linux amd64 and arm64. it can also be called by the release workflow, which waits for all of them.
 
 [release](../.github/workflows/release.yml) handles version tags matching `v*`, then validates a semantic version before packaging. it runs the reusable checks first, builds both linux binaries with the version embedded, bundles the documentation, executable example packages, license, copyright notice and lua runtime provenance, and writes sha256 checksums. it creates a draft github release for review. nothing is published by a local build.
 
@@ -54,7 +54,7 @@ unit tests use the standard [testing package](https://pkg.go.dev/testing), descr
 
 the execution suites run real short shell jobs for approval, cancellation, timeout, concurrent output and failed persistence. provider transports are fixtures, so privacy, streaming repair, compaction and evidence ownership are tested without credentials or a GPU. regression cases cover oversized output lines, retained final errors, interrupted journals, variable rotation, non-shell editor review and CLI export redaction.
 
-CI runs the complete race suite with shuffled order and coverage on every push to `main` and on pull requests. it also verifies module checksums, formatting and vet, installs neovim for editor integration, fuzzes terminal parsing and modal editing, and builds Linux amd64/arm64 binaries. release tags call the same workflow before packaging. local success does not establish that a hosted run passed; inspect the corresponding Actions run when validating a deployment.
+CI runs the complete race suite with shuffled order and coverage on every push to `main` and on pull requests. it also verifies module checksums, formatting and vet, installs neovim for editor integration, fuzzes the parsers and modal editing, and builds Linux amd64/arm64 binaries. release tags call the same workflow before packaging. local success does not establish that a hosted run passed; inspect the corresponding Actions run when validating a deployment.
 
 lua tests execute real scripts, including the documented configuration and plugins. they cover explicit module-path precedence, regular-file validation, FIFO rejection, retained coroutines, cancellation, reload rollback, YAML layering, actual slash completion, callback targeting, editor continuations and action guards. native Go tests remain beside their packages; example configuration lives under `docs/examples/lua`.
 

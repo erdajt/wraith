@@ -14,9 +14,38 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  test:
+  verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: verify dependencies and formatting
+        run: |
+          go mod download
+          go mod verify
+          test -z "$(gofmt -l cmd internal)"
+          go vet ./...
+
+  test:
+    name: test ${{ matrix.part }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: ui
+            packages: ./internal/ui
+          - part: plugin
+            packages: ./internal/plugin
+          - part: rest
+            packages: $(go list ./... | grep -vE '/internal/(ui|plugin)$')
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -36,46 +65,79 @@ jobs:
           tar -xzf "$RUNNER_TEMP/luals.tar.gz" -C "$RUNNER_TEMP/luals"
           "$RUNNER_TEMP/luals/bin/lua-language-server" --version
           echo "WRAITH_LUALS=$RUNNER_TEMP/luals/bin/lua-language-server" >> "$GITHUB_ENV"
-      - name: verify dependencies and formatting
-        run: |
-          go mod download
-          go mod verify
-          test -z "$(gofmt -l cmd internal)"
-          go vet ./...
       - name: run race and integration tests
         env:
           skip_global_compinit: '1'
-        # the extension host suite alone needs several minutes on a hosted runner with the race detector and coverage,
-        # and two packages at a time keeps the timing-sensitive tests within their budgets.
-        run: go test -race -shuffle=on -count=1 -p 2 -timeout=12m -coverprofile=coverage.out ./...
+        # the ui and plugin suites need several minutes each with the race detector and coverage, so each has a machine
+        # of its own; two packages at a time keeps the timing-sensitive tests of the rest within their budgets.
+        run: go test -race -shuffle=on -count=1 -p 2 -timeout=12m -coverprofile=coverage.out ${{ matrix.packages }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-${{ matrix.part }}
+          path: coverage.out
+          retention-days: 14
+          if-no-files-found: error
+
+  patched:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: true
       - name: test patched dependencies
         run: go test -race -shuffle=on -count=1 -timeout=2m github.com/yuin/gopher-lua github.com/charmbracelet/bubbletea
-      - name: fuzz terminal parsing
+
+  fuzz:
+    name: fuzz ${{ matrix.target }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - package: terminal
+            target: FuzzScreen
+          - package: vim
+            target: FuzzEditing
+          - package: commandline
+            target: FuzzParseCommandArguments
+          - package: plugin
+            target: FuzzCommandCatalogResolution
+          - package: plugin
+            target: FuzzJSONSurrogateValidation
+          - package: plugin
+            target: FuzzEventGlobMatchesReference
+          - package: plugin
+            target: FuzzEventGlobCompiler
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: fuzz
         env:
           GOMAXPROCS: '2'
-        run: go test ./internal/terminal -run '^$' -fuzz '^FuzzScreen$' -fuzztime=15s -parallel=2
-      - name: fuzz modal editing
-        env:
-          GOMAXPROCS: '2'
-        run: go test ./internal/vim -run '^$' -fuzz '^FuzzEditing$' -fuzztime=15s -parallel=2
-      - name: fuzz command arguments
-        env:
-          GOMAXPROCS: '2'
-        run: go test ./internal/commandline -run '^$' -fuzz '^FuzzParseCommandArguments$' -fuzztime=15s -parallel=2
-      - name: fuzz command catalog resolution
-        env:
-          GOMAXPROCS: '2'
-        run: go test ./internal/plugin -run '^$' -fuzz '^FuzzCommandCatalogResolution$' -fuzztime=15s -parallel=2
-      - name: fuzz lua json validation
-        env:
-          GOMAXPROCS: '2'
-        run: go test ./internal/plugin -run '^$' -fuzz '^FuzzJSONSurrogateValidation$' -fuzztime=15s -parallel=2
-      - name: fuzz event pattern matching
-        env:
-          GOMAXPROCS: '2'
-        run: |
-          go test ./internal/plugin -run '^$' -fuzz '^FuzzEventGlobMatchesReference$' -fuzztime=15s -parallel=2
-          go test ./internal/plugin -run '^$' -fuzz '^FuzzEventGlobCompiler$' -fuzztime=15s -parallel=2
+        run: go test ./internal/${{ matrix.package }} -run '^$' -fuzz '^${{ matrix.target }}$' -fuzztime=15s -parallel=2
+
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: true
       - name: build linux targets
         env:
           CGO_ENABLED: '0'
@@ -85,9 +147,3 @@ jobs:
           GOARCH=arm64 go build -trimpath -o bin/wraith-arm64 ./cmd/wraith
           bin/wraith-amd64 --version
           bin/wraith-amd64 --help > /dev/null
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: coverage
-          path: coverage.out
-          retention-days: 14
-          if-no-files-found: error
