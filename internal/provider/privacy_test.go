@@ -65,6 +65,34 @@ func TestEveryProviderRequestRedactsConversationAndPreservesCaller(t *testing.T)
 	}
 }
 
+// TestExtraOptionsFromYAMLAreRedactedAtEveryDepth sends what a configuration file holds, before lua has read it.
+func TestExtraOptionsFromYAMLAreRedactedAtEveryDepth(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	file := "provider: openai\nproviders:\n  openai:\n    kind: openai\n    base_url: https://api.invalid/v1\n    extra:\n      labels:\n        1: private.example\n        2: [{3: private.example}]\n"
+	if err := os.WriteFile(path, []byte(file), 0600); err != nil {
+		t.Fatal(err)
+	}
+	c, err := config.Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	client := New(c)
+	client.Variables = variables.NewSnapshot([]variables.Entry{{Name: "TARGET", Value: "private.example"}}, nil)
+	sent := ""
+	client.HTTP.Transport = transport(func(r *http.Request) (*http.Response, error) {
+		body, err := io.ReadAll(r.Body)
+		sent = string(body)
+		return response("data: {\"choices\":[{\"delta\":{\"content\":\"ok\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"), err
+	})
+	if _, err := client.Chat(t.Context(), ollama.Request{Model: "model", Messages: []session.Message{{Role: "user", Content: "hello"}}}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(sent, "private.example") || !strings.Contains(sent, `"labels":{"1":"wraith::TARGET","2":[{"3":"wraith::TARGET"}]}`) {
+		t.Fatalf("a private value in the extra options was sent: %s", sent)
+	}
+}
+
 func TestOllamaStartupChecksPrivateRoutingBeforeIO(t *testing.T) {
 	for _, operation := range []string{"probe", "start", "load"} {
 		for _, location := range []string{"base", "profile", "model"} {

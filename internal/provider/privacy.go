@@ -1,7 +1,9 @@
 package provider
 
 import (
+	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"slices"
 	"strings"
@@ -38,8 +40,12 @@ func (c *Client) privateRequest(request ollama.Request) (*Client, ollama.Request
 		}
 	}
 
+	extra, err := plainOptions(c.Profile.Extra)
+	if err != nil {
+		return nil, request, err
+	}
 	copy.Profile.Extra = map[string]any{}
-	for name, value := range c.Profile.Extra {
+	for name, value := range extra {
 		if slices.Contains([]string{"messages", "system", "model", "stream", "tools", "tool_choice", "parallel_tool_calls", "action_protocol"}, name) {
 			return nil, request, errors.New("provider extra cannot replace the request contract")
 		}
@@ -181,6 +187,19 @@ func (c *Client) privateRequest(request ollama.Request) (*Client, ollama.Request
 	}
 
 	return &copy, request, nil
+}
+
+// plainOptions gives extra options the types json reads back, so redaction knows every map and list that is sent.
+// yaml reads a map with a key that is not text into a type of its own.
+func plainOptions(options map[string]any) (map[string]any, error) {
+	data, err := json.Marshal(options)
+	if err != nil {
+		return nil, fmt.Errorf("provider extra must contain json values: %w", err)
+	}
+
+	var plain map[string]any
+	err = json.Unmarshal(data, &plain)
+	return plain, err
 }
 
 // redactOption redacts strings in nested provider options and rejects private map keys.
