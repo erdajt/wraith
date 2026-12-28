@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -105,6 +106,17 @@ func (s Snapshot) Contains(text string) bool {
 	}
 
 	return false
+}
+
+// NumberName returns the name of the variable whose whole retained value is the number, or nothing.
+func (s Snapshot) NumberName(number float64) string {
+	for _, entry := range s.pairs {
+		if value, err := strconv.ParseFloat(entry.Value, 64); err == nil && value == number {
+			return entry.Name
+		}
+	}
+
+	return ""
 }
 
 // Environment returns active bindings as shell environment assignments.

@@ -55,7 +55,7 @@ func (c *Client) privateRequest(request ollama.Request) (*Client, ollama.Request
 
 		sanitized, err := redactOption(value, c.Variables)
 		if err != nil {
-			return nil, request, err
+			return nil, request, fmt.Errorf("provider extra %q: %w", name, err)
 		}
 		copy.Profile.Extra[name] = sanitized
 	}
@@ -202,11 +202,16 @@ func plainOptions(options map[string]any) (map[string]any, error) {
 	return plain, err
 }
 
-// redactOption redacts strings in nested provider options and rejects private map keys.
+// redactOption redacts strings in nested provider options and rejects private numbers and map keys.
 func redactOption(value any, snapshot variables.Snapshot) (any, error) {
 	switch v := value.(type) {
 	case string:
 		return snapshot.Redact(v), nil
+	case float64:
+		if name := snapshot.NumberName(v); name != "" {
+			return nil, fmt.Errorf("private variable %s collides with a number; change or remove the number", name)
+		}
+		return v, nil
 	case []any:
 		out := make([]any, len(v))
 		for i, entry := range v {

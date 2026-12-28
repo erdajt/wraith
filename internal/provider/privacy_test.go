@@ -93,6 +93,56 @@ func TestExtraOptionsFromYAMLAreRedactedAtEveryDepth(t *testing.T) {
 	}
 }
 
+func TestPrivateNumberInExtraOptionsIsNotSent(t *testing.T) {
+	for _, tc := range []struct {
+		name, private, option string
+		retained, sent        bool
+	}{
+		{name: "nested", private: "123456", option: "{list: [123456]}"},
+		{name: "other spelling", private: "1.50", option: "1.5"},
+		{name: "rounded by json", private: "9007199254740993", option: "9007199254740993"},
+		{name: "retained", private: "123456", option: "123456", retained: true},
+		{name: "part of a number", private: "123456", option: "99123456", sent: true},
+		{name: "private text and zero", private: "private.example", option: "0", sent: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "config.yaml")
+			file := "provider: openai\nproviders:\n  openai:\n    kind: openai\n    base_url: https://api.invalid/v1\n    extra:\n      pin: " + tc.option + "\n"
+			if err := os.WriteFile(path, []byte(file), 0600); err != nil {
+				t.Fatal(err)
+			}
+			c, err := config.Load(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			client := New(c)
+			active, retained := []variables.Entry{{Name: "TARGET", Value: tc.private}}, []variables.Entry(nil)
+			if tc.retained {
+				active, retained = nil, active
+			}
+			client.Variables = variables.NewSnapshot(active, retained)
+			sent := ""
+			client.HTTP.Transport = transport(func(r *http.Request) (*http.Response, error) {
+				body, err := io.ReadAll(r.Body)
+				sent = string(body)
+				return response("data: {\"choices\":[{\"delta\":{\"content\":\"ok\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"), err
+			})
+			_, err = client.Chat(t.Context(), ollama.Request{Model: "model", Messages: []session.Message{{Role: "user", Content: "hello"}}}, nil)
+
+			if tc.sent {
+				if err != nil || !strings.Contains(sent, `"pin":`+tc.option) {
+					t.Fatalf("a public number was held back: %v %s", err, sent)
+				}
+				return
+			}
+			if want := `provider extra "pin": private variable TARGET collides with a number; change or remove the number`; sent != "" || err == nil || err.Error() != want {
+				t.Fatalf("sent %q, error %v", sent, err)
+			}
+		})
+	}
+}
+
 func TestOllamaStartupChecksPrivateRoutingBeforeIO(t *testing.T) {
 	for _, operation := range []string{"probe", "start", "load"} {
 		for _, location := range []string{"base", "profile", "model"} {
