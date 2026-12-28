@@ -5,9 +5,9 @@ go 1.27.0
 require (
 	github.com/anthropics/anthropic-sdk-go/v2 v2.26.0
 	github.com/charmbracelet/bubbletea v1.3.11
-	github.com/charmbracelet/x/ansi v0.12.0
+	github.com/charmbracelet/x/ansi v0.12.2
 	github.com/google/jsonschema-go v0.4.4
-	github.com/mattn/go-runewidth v0.0.33
+	github.com/mattn/go-runewidth v0.0.34
 	github.com/openai/openai-go/v3 v3.111.0
 	github.com/rivo/uniseg v0.4.7
 	github.com/yuin/gopher-lua v1.1.2
@@ -31,7 +31,7 @@ require (
 	github.com/go-logr/logr v1.4.2 // indirect
 	github.com/go-logr/stdr v1.2.2 // indirect
 	github.com/invopop/jsonschema v0.14.0 // indirect
-	github.com/lucasb-eyer/go-colorful v1.4.1 // indirect
+	github.com/lucasb-eyer/go-colorful v1.5.0 // indirect
 	github.com/mattn/go-isatty v0.0.20 // indirect
 	github.com/mattn/go-localereader v0.0.1 // indirect
 	github.com/muesli/ansi v0.0.0-20230316100256-276c6243b2f6 // indirect
