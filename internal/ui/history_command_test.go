@@ -128,19 +128,18 @@ func TestErrorsAboutACommandKeepPrivateValuesOut(t *testing.T) {
 		t.Errorf("the result could not be read: %q", a.notice)
 	}
 
-	for launch, start := range map[string]func(*App){
-		"command launch: ": func(a *App) { a.launchApproved(*a.proposal) },
-		"tool launch: ":    func(a *App) { a.runExtension(*a.proposal) },
+	for name, start := range map[string]func(*App){
+		"request_command": func(a *App) { a.launchApproved(*a.proposal) },
+		"inspect":         func(a *App) { a.runExtension(*a.proposal) },
 	} {
 		a, _ := approvalApp(t, "")
-		name := map[string]string{"command launch: ": "request_command", "tool launch: ": "inspect"}[launch]
 		makes(a, name, askedCalls[name])
 		a.proposal.settle = nil
 		a.jobs.Close()
 		a.Variables = private("manager is closed")
 		start(a)
-		if !strings.HasPrefix(a.notice, launch) || !strings.Contains(a.notice, "wraith::TARGET") {
-			t.Errorf("%s: %q", launch, a.notice)
+		if !strings.HasPrefix(a.notice, "the request did not start: ") || !strings.Contains(a.notice, "wraith::TARGET") {
+			t.Errorf("%s: %q", name, a.notice)
 		}
 	}
 

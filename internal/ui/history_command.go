@@ -280,6 +280,9 @@ func (a *App) finishUnstartedCommand(operation *historyOperation) tea.Cmd {
 	if a.capturedCommandCurrent(operation) {
 		return a.within(operation.owner, func() tea.Cmd {
 			p := work.proposal
+			if p.Continue {
+				return a.unstarted(p, work.failure.Error())
+			}
 			p.launch.ID = session.ID()
 			cmd := a.showApproval(p)
 			a.notice = "command did not start: " + a.Variables.Redact(work.failure.Error())

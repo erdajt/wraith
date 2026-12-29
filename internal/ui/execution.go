@@ -141,10 +141,12 @@ func (a *App) runApproved() tea.Cmd {
 
 // launchApproved starts a proposal only after the final policy check accepted its tuple.
 func (a *App) launchApproved(p proposal) tea.Cmd {
-	if a.admission != nil || a.historyWork != nil {
+	switch busy := a.admission != nil || a.historyWork != nil; {
+	case busy && p.Continue && p.settle == nil:
+		return a.unstarted(p, "the conversation was busy with something else")
+	case busy:
 		return a.showApproval(p)
-	}
-	if p.settle != nil {
+	case p.settle != nil:
 		return a.allow(p)
 	}
 	if p.Continue && p.launch.AgentRequested {
@@ -162,6 +164,9 @@ func (a *App) launchApproved(p proposal) tea.Cmd {
 
 	a.jobs.SetLimit(a.Config.Execution.MaxJobs)
 	if err := a.jobs.Start(context.Background(), record, p.timeout); err != nil {
+		if p.Continue {
+			return a.unstarted(p, err.Error())
+		}
 		a.showApproval(p)
 		a.notice = "command launch: " + a.Variables.Redact(err.Error())
 		return nil

@@ -49,20 +49,11 @@ func (a *App) runExtension(p proposal) tea.Cmd {
 		a.notice = "tool approval belongs to an earlier conversation or turn"
 		return nil
 	}
-	if a.plugins == nil {
-		a.notice = "extension runtime is unavailable"
-		return nil
-	}
-	definitions := a.plugins.Manifest().Tools
-	index := slices.IndexFunc(definitions, func(d plugin.ToolDefinition) bool { return d.Name == call.Definition.Name })
-	if a.plugins != call.Runtime || index < 0 || !reflect.DeepEqual(definitions[index], call.Definition) {
-		a.proposal, a.popup = nil, nil
-		a.unanswered("the call to "+call.Definition.Name+" was not made: the tool changed after it was decided on.", "", "the tool changed · the call was not made")
-		return nil
+	if a.plugins == nil || a.plugins != call.Runtime || !slices.ContainsFunc(a.plugins.Manifest().Tools, func(d plugin.ToolDefinition) bool { return reflect.DeepEqual(d, call.Definition) }) {
+		return a.unstarted(p, call.Definition.Name+" changed after it was decided on")
 	}
 	if err := call.Schema.Validate(call.Arguments); err != nil {
-		a.notice = "tool arguments: " + a.Variables.Redact(err.Error())
-		return nil
+		return a.unstarted(p, "tool arguments: "+err.Error())
 	}
 	arguments := slices.Clone(call.Arguments)
 	definition := call.Definition
@@ -98,9 +89,7 @@ func (a *App) runExtension(p proposal) tea.Cmd {
 		}
 	})
 	if err != nil {
-		a.showExtensionApproval(p)
-		a.notice = "tool launch: " + a.Variables.Redact(err.Error())
-		return nil
+		return a.unstarted(p, err.Error())
 	}
 	a.proposal = nil
 	return a.acceptJob(record, p.unasked())

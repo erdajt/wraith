@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -474,4 +475,57 @@ func TestRetrySettlesFileHistoryBesideARunningReply(t *testing.T) {
 		}
 	}
 	a.busy, a.historyWork = false, nil
+}
+
+// TestACallThatCannotStartIsAnswered tells the model why under the id of the call and lets the turn go on. nobody is
+// asked again, since an edit made then would pass no other gate.
+func TestACallThatCannotStartIsAnswered(t *testing.T) {
+	calls := maps.Clone(askedCalls)
+	calls["request_command "] = `{"command":"printf alpha > made.txt","reason":"test"}`
+	for name, arguments := range calls {
+		a, seen := approvalApp(t, "")
+		_, id := makes(a, strings.TrimSpace(name), arguments)
+		a.jobs.Close()
+		runWorkspace(t, a, a.approvalAction("run"), func(ctx context.Context, loop func(func() tea.Cmd)) error {
+			return settled(ctx, loop, func() bool { return len(a.Session.Messages) == 3 && !a.busy })
+		})
+		if a.popup != nil || a.proposal != nil || a.taken() != nil || len(a.jobs.Snapshot()) != 0 || len(seen) != 1 || a.toolCalls != 0 {
+			t.Fatalf("%s: popup %v, %d requests, %d counted · %q", name, a.popup, len(seen), a.toolCalls, a.notice)
+		}
+		if told := answersTo(a.Session, id); len(told) != 1 || !strings.Contains(told[0].Content, "the request did not start: ") {
+			t.Fatalf("%s: %+v", name, a.Session.Messages)
+		}
+	}
+}
+
+// TestAPolicyThatChangedAfterAnApprovalAsksEveryGateAgain starts nothing on an approval given under another policy.
+func TestAPolicyThatChangedAfterAnApprovalAsksEveryGateAgain(t *testing.T) {
+	a, _ := approvalApp(t, `
+local hook = wraith.hooks.add("before_command", function(ctx) return {command=ctx.command} end)
+wraith.commands.create("removehook", function() wraith.hooks.remove(hook) end)`)
+	var later []func(decision, error) tea.Cmd
+	a.gates = append(a.gates, gate{"later", func(_ context.Context, _ *pendingCall, settle func(decision, error) tea.Cmd) tea.Cmd {
+		later = append(later, settle)
+		return nil
+	}})
+	cmd, _ := makes(a, "request_command", askedCalls["request_command"])
+	a.Update(cmd())
+	a.Update(a.approvalAction("run")())
+	if len(later) != 1 {
+		t.Fatalf("the gate behind the approval was asked %d times: %q", len(later), a.notice)
+	}
+
+	applyPluginEvents(t, a, a.callPlugin(a.pluginManifest.Commands[0].Callback, "", ""))
+	later[0](decision{Verdict: "allow"}, nil)
+	if len(a.jobs.Snapshot()) != 0 || a.popup == nil || a.popup.Kind != "approval" || a.taken() == nil {
+		t.Fatalf("%d jobs, popup %v · %q", len(a.jobs.Snapshot()), a.popup, a.notice)
+	}
+	a.approvalAction("run")
+	if len(later) != 2 || len(a.jobs.Snapshot()) != 0 {
+		t.Fatalf("the gate behind the approval was asked %d times, %d jobs", len(later), len(a.jobs.Snapshot()))
+	}
+	later[1](decision{Verdict: "allow"}, nil)
+	if len(a.jobs.Snapshot()) != 1 {
+		t.Fatalf("it did not run: %q", a.notice)
+	}
 }

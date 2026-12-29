@@ -183,7 +183,9 @@ func TestPromptPreparationHoldsPolicyAndDangerousCommands(t *testing.T) {
 			a.generation, a.agentStopped = session.ID(), false
 			var result tea.Msg
 			if policy {
-				a.Update(a.approve(proposal{Command: "printf forbidden", Continue: true})())
+				a.busy = true
+				checked := a.receive(streamMsg{Final: true, Chunk: said("```wraith-run\n{\"command\":\"printf forbidden\",\"reason\":\"test\"}\n```")})
+				a.Update(checked())
 				result = a.runApproved()()
 			} else {
 				a.Prompt.Set("keep the request held")
