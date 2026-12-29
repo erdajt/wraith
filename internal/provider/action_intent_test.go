@@ -49,7 +49,7 @@ func TestAmbiguousCommandRepairRequiresModelToChooseIntent(t *testing.T) {
 						}
 					}
 				})
-				request, decodeErr := contextual.RequestedCommand(result.Message.Content)
+				request, decodeErr := asked(result)
 				if err != nil || decodeErr != nil || calls != 2 || retries != 1 || (request != nil) != execute {
 					t.Fatalf("intent repair failed: calls=%d retries=%d request=%+v err=%v decode=%v", calls, retries, request, err, decodeErr)
 				}
@@ -111,8 +111,7 @@ func TestBareToolObjectIsSentBackForItsRequestBlock(t *testing.T) {
 		return response(string(data)), nil
 	})
 	result, err := client.ChatWithRepair(t.Context(), ollama.Request{ExecutionMode: "agent"}, nil)
-	request, decodeErr := contextual.RequestedTool(result.Message.Content)
-	if err != nil || decodeErr != nil || calls != 3 || request == nil || request.Name != "inspect" {
-		t.Fatalf("the bare tool object was not repaired: calls=%d request=%+v err=%v decode=%v", calls, request, err, decodeErr)
+	if err != nil || calls != 3 || len(result.Calls) != 1 || result.Calls[0].Name != "inspect" {
+		t.Fatalf("the bare tool object was not repaired: calls=%d result=%+v err=%v", calls, result, err)
 	}
 }

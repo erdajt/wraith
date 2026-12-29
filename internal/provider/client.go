@@ -239,21 +239,13 @@ func (c *Client) Chat(ctx context.Context, request ollama.Request, emit func(oll
 	if !result.Done || len(request.Tools) == 0 {
 		return result, &ollama.ActionError{Problem: "native action was incomplete or unavailable"}
 	}
-	if len(calls) > 1 && request.ExecutionMode != "agent" {
-		return result, &ollama.ActionError{Problem: "request exactly one native action per response"}
-	}
-	catalog := c.extensionCatalog(request)
-	content, err := contextual.NormalizeAction(request.ExecutionMode, result.Message.Content, calls[:1], catalog)
-	for i := 0; i < len(calls) && err == nil; i++ {
-		calls[i], err = contextual.CheckCall(request.ExecutionMode, calls[i], catalog)
-	}
-	if err != nil {
+	if err := contextual.CheckCalls(request.ExecutionMode, result.Message.Content, calls, c.extensionCatalog(request)); err != nil {
 		return result, &ollama.ActionError{Problem: err.Error()}
 	}
 	if ctx.Err() != nil {
 		return result, ctx.Err()
 	}
-	result.Message.Content, result.Calls = content, calls
+	result.Calls = calls
 	return result, nil
 }
 

@@ -3,11 +3,13 @@ package provider
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"flag"
 	"io"
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -63,6 +65,14 @@ func recordedConversation() session.Session {
 	return s
 }
 
+// moved is what differs for a model without native calls when a call is kept beside its text: the block stands
+// last, after an empty line.
+var moved = strings.NewReplacer(
+	`Now the tool.\n`, `Now the tool.\n\n`,
+	`Building.\n\n`+"```"+`wraith-run\n{\"notify\":true,\"command\":\"make\",\"reason\":\"build it\"}\n`+"```"+`\n\nI will wait for the build.`,
+	`Building.\n\n\nI will wait for the build.\n\n`+"```"+`wraith-run\n{\"notify\":true,\"command\":\"make\",\"reason\":\"build it\"}\n`+"```"+`\n`,
+)
+
 // TestEveryProviderIsSentTheRecordedConversation keeps what each provider is sent for one conversation. only the
 // conversation is recorded: the system message and the tools change with the packages that write them. the ids of
 // native calls are positions in the conversation, so a build that names calls otherwise records them anew.
@@ -75,6 +85,17 @@ func TestEveryProviderIsSentTheRecordedConversation(t *testing.T) {
 	})
 	if err != nil {
 		t.Fatal(err)
+	}
+	written, saved := recordedConversation(), recordedConversation()
+	for i := range saved.Messages {
+		if m := &saved.Messages[i]; m.Role == "assistant" {
+			if m.Content, m.Call = contextual.Lift(m.Content); m.Call != nil {
+				m.Call.ID = "call_" + strconv.Itoa(i+1)
+				if saved.Messages[i+1].Notice() {
+					saved.Messages[i+1].Call = &session.Call{ID: m.Call.ID, Name: m.Call.Name}
+				}
+			}
+		}
 	}
 	for _, name := range []string{"ollama", "openai", "anthropic", "chatgpt", "claude"} {
 		for _, protocol := range []string{"native", "text"} {
@@ -91,24 +112,27 @@ func TestEveryProviderIsSentTheRecordedConversation(t *testing.T) {
 				client.Profile.ActionProtocol, client.Tools = protocol, catalog
 				client.Variables = variables.NewSnapshot([]variables.Entry{{Name: "HOST", Value: "private.example"}}, nil)
 
-				var sent []byte
-				client.HTTP.Transport = transport(func(r *http.Request) (*http.Response, error) {
-					sent, _ = io.ReadAll(r.Body)
-					return response(""), nil
-				})
-				input := filepath.Join(t.TempDir(), "input")
-				client.Profile.Command = []string{"sh", "-c", `cat > "$0"`, input}
+				sentFor := func(s session.Session) []byte {
+					var sent []byte
+					client.HTTP.Transport = transport(func(r *http.Request) (*http.Response, error) {
+						sent, _ = io.ReadAll(r.Body)
+						return response(""), nil
+					})
+					input := filepath.Join(t.TempDir(), "input")
+					client.Profile.Command = []string{"sh", "-c", `cat > "$0"`, input}
+					_, _ = client.Chat(t.Context(), ollama.Request{Model: s.Model, ExecutionMode: "agent", RunIDs: s.RunIDs(), Messages: contextual.ForChat(s, c, "")}, nil)
+					if name == "claude" {
+						sent, _ = os.ReadFile(input)
+					}
 
-				s := recordedConversation()
-				_, _ = client.Chat(t.Context(), ollama.Request{Model: s.Model, ExecutionMode: "agent", RunIDs: s.RunIDs(), Messages: contextual.ForChat(s, c, "")}, nil)
-				if name == "claude" {
-					sent, _ = os.ReadFile(input)
+					got := conversationOf(t, name, sent)
+					if bytes.Contains(got, []byte("private.example")) || bytes.Contains(got, []byte("kept private")) {
+						t.Fatal("the request holds a private value or earlier thinking")
+					}
+					return got
 				}
 
-				got := conversationOf(t, name, sent)
-				if bytes.Contains(got, []byte("private.example")) || bytes.Contains(got, []byte("kept private")) {
-					t.Fatal("the request holds a private value or earlier thinking")
-				}
+				got := sentFor(written)
 				path := filepath.Join("testdata", "requests", name+"-"+protocol+".json")
 				if *record {
 					if err := os.WriteFile(path, got, 0o644); err != nil {
@@ -121,6 +145,13 @@ func TestEveryProviderIsSentTheRecordedConversation(t *testing.T) {
 				}
 				if !bytes.Equal(got, want) {
 					t.Fatalf("the request changed; it is now\n%s", got)
+				}
+
+				if protocol == "text" || name == "claude" {
+					want = []byte(moved.Replace(string(want)))
+				}
+				if got := sentFor(saved); !bytes.Equal(got, want) {
+					t.Fatalf("a call kept beside its text is sent otherwise; the request is now\n%s", got)
 				}
 			})
 		}
@@ -160,4 +191,22 @@ func conversationOf(t *testing.T, provider string, sent []byte) []byte {
 		t.Fatal(err)
 	}
 	return append(out, '\n')
+}
+
+// asked returns the command an answer asks for, which its text does not hold.
+func asked(result ollama.Response) (*contextual.CommandRequest, error) {
+	if strings.Contains(result.Message.Content, "wraith-run") && len(result.Calls) > 0 {
+		return nil, errors.New("the text still holds the request")
+	}
+	if len(result.Calls) == 0 {
+		return nil, nil
+	}
+	return contextual.Command(result.Calls[0])
+}
+
+// kept is an answer as a conversation keeps it: its text and its first call.
+func kept(result ollama.Response) session.Message {
+	call := result.Calls[0]
+	call.ID, result.Message.Call = "call_kept", &call
+	return result.Message
 }

@@ -54,7 +54,7 @@ func (a *App) publishSharedRun(r runner.Record) tea.Cmd {
 	if !slices.Contains(candidate.DeliveredRuns, r.ID) {
 		candidate.DeliveredRuns = append(candidate.DeliveredRuns, r.ID)
 	}
-	candidate.Messages = append(candidate.Messages, evidence.Message())
+	candidate.Share(evidence.Message())
 	if err := a.Store.Save(candidate); err != nil {
 		a.notice = "chat save failed · output remains in /history; open it and share again"
 		return nil
@@ -251,8 +251,9 @@ func (a *App) nextCall() (tea.Cmd, bool) {
 		a.unanswered("one of the requests in that answer did not start: its private values could not be hidden.", "", a.notice)
 		return a.nextCall()
 	}
+	call.ID = "call_" + session.ID()
 	candidate := a.Session.Clone()
-	candidate.Messages = append(candidate.Messages, session.Message{Role: "assistant", Content: contextual.Put(session.Message{Role: "assistant", Call: &call})})
+	candidate.Add(session.Message{Role: "assistant", Call: &call})
 	if err := a.Store.Save(candidate); err != nil {
 		a.notice = "conversation save failed: " + err.Error()
 		return nil, false

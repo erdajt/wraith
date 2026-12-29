@@ -9,6 +9,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/erdajt/wraith/internal/contextual"
 	"github.com/erdajt/wraith/internal/runner"
 	"github.com/erdajt/wraith/internal/session"
 )
@@ -17,8 +18,9 @@ import (
 func workspaceSessionRevision(value session.Session) string {
 	hash := sha256.New()
 	for _, message := range value.Messages {
-		fmt.Fprintf(hash, "%s:%d:%d:%t:%t:", message.Role, len(message.Content), len(message.Thinking), message.Edited, message.Interrupted)
-		_, _ = io.WriteString(hash, message.Content)
+		content := contextual.Put(message)
+		fmt.Fprintf(hash, "%s:%d:%d:%t:%t:", message.Role, len(content), len(message.Thinking), message.Edited, message.Interrupted)
+		_, _ = io.WriteString(hash, content)
 		_, _ = io.WriteString(hash, message.Thinking)
 	}
 	return hex.EncodeToString(hash.Sum(nil))

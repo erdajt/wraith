@@ -7,6 +7,7 @@ import (
 	"unicode"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/erdajt/wraith/internal/contextual"
 	"github.com/erdajt/wraith/internal/ollama"
 	"github.com/erdajt/wraith/internal/session"
 )
@@ -41,8 +42,8 @@ func (a *App) startTitle() {
 	}
 	var said []string
 	for _, m := range a.Session.Messages {
-		if (m.Role == "user" || m.Role == "assistant") && !m.Notice() && m.Content != "" && len(said) < 6 {
-			said = append(said, m.Role+": "+excerpt(m.Content))
+		if (m.Role == "user" || m.Role == "assistant") && !m.Notice() && contextual.Put(m) != "" && len(said) < 6 {
+			said = append(said, m.Role+": "+excerpt(contextual.Put(m)))
 		}
 	}
 	think, err := a.Info.Think("off")

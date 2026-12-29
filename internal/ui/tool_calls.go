@@ -283,8 +283,13 @@ func (a *App) finishCall(result toolReplyMsg) tea.Cmd {
 		a.unrecorded(result)
 		return nil
 	}
+	reply := func() session.Message {
+		m := e.Message()
+		m.Call = &session.Call{ID: call.request.ID, Name: call.request.Name}
+		return m
+	}
 	candidate := a.Session.Clone()
-	candidate.Messages = append(candidate.Messages, e.Message())
+	candidate.Add(reply())
 	_, err := a.chatBudget(candidate)
 	var overflow *provider.ContextError
 	if errors.As(err, &overflow) && !call.compacted {
@@ -294,7 +299,8 @@ func (a *App) finishCall(result toolReplyMsg) tea.Cmd {
 	for errors.As(err, &overflow) && len(e.Output) > 256 {
 		whole := strings.TrimSuffix(e.Output, replyCut)
 		e.Output = cutReply(whole, len(whole)/2)
-		candidate.Messages[len(candidate.Messages)-1] = e.Message()
+		candidate.Messages = candidate.Messages[:len(candidate.Messages)-1]
+		candidate.Add(reply())
 		_, err = a.chatBudget(candidate)
 	}
 	a.cancelCall()
@@ -325,7 +331,7 @@ func (a *App) finishCall(result toolReplyMsg) tea.Cmd {
 // shown is what its row says to the user where the reply is worded for the model.
 func (a *App) toolNotice(text, shown string) bool {
 	candidate := a.Session.Clone()
-	candidate.Messages = append(candidate.Messages, session.Message{Role: "notice", Content: text, Shown: shown})
+	candidate.Add(session.Message{Role: "notice", Content: text, Shown: shown})
 	if err := a.Store.Save(candidate); err != nil {
 		a.notice = "tool reply not saved: " + err.Error()
 		return false

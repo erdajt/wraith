@@ -49,6 +49,7 @@ func (c *Client) ChatWithRepair(ctx context.Context, request ollama.Request, emi
 
 		child, cancel := context.WithCancel(ctx)
 		var rejected error
+		var text string
 		var content strings.Builder
 		sent := 0
 		result, err := c.Chat(child, request, func(chunk ollama.Response) {
@@ -83,7 +84,7 @@ func (c *Client) ChatWithRepair(ctx context.Context, request ollama.Request, emi
 			if one := contextual.OneFence(result.Message.Content); request.ExecutionMode != "" && request.CompactionTask == "" && request.Format == nil && one != result.Message.Content {
 				result.Message.Content, sent = one, len(one)
 			}
-			result.Calls, rejected = c.requested(result, request)
+			text, result.Calls, rejected = c.requested(result, request)
 		}
 
 		if rejected == nil && result.Reason != "length" {
@@ -102,6 +103,12 @@ func (c *Client) ChatWithRepair(ctx context.Context, request ollama.Request, emi
 			emit(StreamUpdate{Reconciled: true, Chunk: ollama.Response{Message: session.Message{Role: "assistant", Content: result.Message.Content[sent:]}}})
 		}
 
+		if len(result.Calls) > 0 {
+			if rejected != nil {
+				text = contextual.Put(session.Message{Role: "assistant", Content: text, Call: &result.Calls[0]})
+			}
+			result.Message.Content = text
+		}
 		result.Message.Content = contextual.RedactActions(result.Message.Content, c.Variables.Redact, ids)
 		for i, call := range result.Calls {
 			var err error
@@ -161,28 +168,29 @@ func (c *Client) ChatWithRepair(ctx context.Context, request ollama.Request, emi
 	return last, errors.New("response repair stopped")
 }
 
-// requested returns the calls of an answer, read from its text where the model has no native calls, and says what
-// is wrong with one: with its references, its command or its arguments.
-func (c *Client) requested(result ollama.Response, request ollama.Request) ([]session.Call, error) {
-	calls := result.Calls
+// requested separates an answer into its text and its calls, which a model without native calls writes as blocks,
+// and says what is wrong with one: with its references, its command or its arguments.
+func (c *Client) requested(result ollama.Response, request ollama.Request) (string, []session.Call, error) {
+	text, calls := strings.TrimSpace(result.Message.Content), result.Calls
 	if len(calls) == 0 {
-		_, call, err := contextual.Take(result.Message.Content)
+		rest, call, err := contextual.Take(result.Message.Content)
 		if err != nil {
-			return nil, err
+			return rest, nil, err
 		}
 		if call == nil && request.ExecutionMode == "agent" && request.CompactionTask == "" && request.Format == nil {
-			return nil, contextual.UnclearCommandIntent(result.Message.Content)
+			return rest, nil, contextual.UnclearCommandIntent(rest)
 		}
-		if call != nil {
-			calls = []session.Call{*call}
+		if call == nil {
+			return rest, nil, nil
 		}
+		text, calls = rest, []session.Call{*call}
 	}
 	for _, call := range calls {
 		if err := c.checkCall(call, request); err != nil {
-			return calls, err
+			return text, calls, err
 		}
 	}
-	return calls, nil
+	return text, calls, nil
 }
 
 // checkCall holds a call to the rules of its references and of its command or tool.

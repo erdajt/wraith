@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+
+	"github.com/erdajt/wraith/internal/contextual"
 )
 
 // pluginSnapshot detaches bounded workspace state for commands, events and service callbacks.
@@ -40,7 +42,8 @@ func (a *App) pluginSnapshotState(argument, event string, data any, target [32]b
 	budget := 64 << 10
 	for i := len(a.Session.Messages) - 1; i >= 0 && len(messages) < 64 && budget > 0; i-- {
 		message := a.Session.Messages[i]
-		content := message.Content[:min(len(message.Content), budget)]
+		content := contextual.Put(message)
+		content = content[:min(len(content), budget)]
 		budget -= len(content)
 		messages = append(messages, map[string]string{"role": message.Role, "content": strings.ToValidUTF8(content, "")})
 	}

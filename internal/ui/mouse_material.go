@@ -1,5 +1,7 @@
 package ui
 
+import "github.com/erdajt/wraith/internal/contextual"
+
 func (a *App) mouseMaterial(source mouseSource) (mouseMaterial, bool) {
 	var input mouseMaterial
 	index := source.message
@@ -11,13 +13,13 @@ func (a *App) mouseMaterial(source mouseSource) (mouseMaterial, bool) {
 		input.message = a.Session.Messages[index]
 		input.context = [4]bool{answered(a.Session.Messages, index), a.thinkingOpen(index), a.activityOpen(index)}
 		if input.message.Role == "assistant" {
-			input.mention = input.message.Content
+			input.mention = contextual.Put(input.message)
 		}
 		if index > 0 && input.message.Evidence != nil && input.message.Evidence.Tool == "" {
 			previous := a.Session.Messages[index-1]
 			input.fixed = append(input.fixed, previous.Role)
 			if previous.Role == "assistant" {
-				input.fixed = append(input.fixed, previous.Content)
+				input.fixed = append(input.fixed, contextual.Put(previous))
 			}
 		}
 	case "partial", "draft":

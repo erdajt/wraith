@@ -79,7 +79,7 @@ func (a *App) turnDown(why, shown string) {
 	}
 	if a.proposal != nil && a.proposal.Continue {
 		a.stopAgent("decline")
-		a.Session.Messages = append(a.Session.Messages, session.Message{Role: "notice", Content: why, Shown: shown})
+		a.Session.Add(session.Message{Role: "notice", Content: why, Shown: shown})
 		a.persist("command declined")
 	}
 
@@ -167,7 +167,7 @@ func (a *App) awaitsCommand() bool {
 // model is left with a request that went nowhere. reason is what the model reads, shown what the row says to the
 // user where the reason is not worded for them, and status what the status line says about it.
 func (a *App) unanswered(reason, shown, status string) {
-	a.Session.Messages = append(a.Session.Messages, session.Message{Role: "notice", Content: reason, Shown: shown})
+	a.Session.Add(session.Message{Role: "notice", Content: reason, Shown: shown})
 	a.persist(status)
 }
 

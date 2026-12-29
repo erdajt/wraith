@@ -127,7 +127,7 @@ func (a *App) promptCandidate(directAt int, extra string) (session.Session, []st
 	a.takeQueued(&candidate)
 	first := len(candidate.Messages) - len(a.queued)
 	if extra != "" {
-		candidate.Messages = append(candidate.Messages, session.Message{Role: "user", Content: extra})
+		candidate.Add(session.Message{Role: "user", Content: extra})
 		if candidate.Title == "untitled" {
 			candidate.Title = firstWords(extra)
 		}

@@ -166,10 +166,10 @@ func (a *App) sendQueued() tea.Cmd {
 func (a *App) takeQueued(candidate *session.Session) bool {
 	spoken := func(m session.Message) bool { return m.Role == "notice" && m.Content == userSpeaks }
 	if a.direct && len(a.queued) > 0 && !slices.ContainsFunc(candidate.Messages, spoken) {
-		candidate.Messages = append(candidate.Messages, session.Message{Role: "notice", Content: userSpeaks, Shown: forUser[userSpeaks]})
+		candidate.Add(session.Message{Role: "notice", Content: userSpeaks, Shown: forUser[userSpeaks]})
 	}
 	for _, text := range a.queued {
-		candidate.Messages = append(candidate.Messages, session.Message{Role: "user", Content: text})
+		candidate.Add(session.Message{Role: "user", Content: text})
 		if candidate.Title == "untitled" {
 			candidate.Title = firstWords(text)
 		}
@@ -345,7 +345,7 @@ func (a *App) receive(m streamMsg) tea.Cmd {
 		if m.Rejected.Content != "" || m.Rejected.Thinking != "" {
 			rejected := m.Rejected
 			rejected.Interrupted = true
-			attempt := session.Session{Version: 1, ID: a.Session.ID, Model: a.Session.Model, Provider: a.Session.Provider, Directory: a.Directory, Title: fmt.Sprintf("rejected response · retry %d · %s", m.Retry, m.Problem), Messages: []session.Message{rejected}}
+			attempt := session.Session{ID: a.Session.ID, Model: a.Session.Model, Provider: a.Session.Provider, Directory: a.Directory, Title: fmt.Sprintf("rejected response · retry %d · %s", m.Retry, m.Problem), Messages: []session.Message{rejected}}
 			if _, err := (store.Store{Root: filepath.Join(a.Paths.Cache, "repairs")}).Archive(attempt); err != nil {
 				a.notice += " · attempt cache: " + err.Error()
 			}
@@ -413,7 +413,22 @@ func (a *App) receive(m streamMsg) tea.Cmd {
 	}
 	cut := m.Err == nil && m.Chunk.Reason == "length"
 
-	a.partial.Content = contextual.RedactActions(a.partial.Content, a.Variables.Redact, a.Session.RunIDs())
+	calls, refused := []session.Call(nil), error(nil)
+	if m.Err == nil && !cut {
+		calls = m.Chunk.Calls
+		if len(calls) == 0 {
+			var call *session.Call
+			if a.partial.Content, call, refused = contextual.Take(a.partial.Content); call != nil {
+				calls = []session.Call{*call}
+			}
+		}
+	}
+	a.partial.Call = nil
+	if len(calls) > 0 {
+		a.partial.Call = calls[0].Clone()
+		a.partial.Call.ID = "call_" + session.ID()
+	}
+	a.partial = contextual.RedactAnswer(a.partial, a.Variables.Redact, a.Session.RunIDs())
 	a.partial.Thinking = a.Variables.Redact(a.partial.Thinking)
 	if strings.TrimSpace(a.partial.Thinking) == "" {
 		a.partial.Thinking = ""
@@ -421,8 +436,8 @@ func (a *App) receive(m streamMsg) tea.Cmd {
 	if a.partial.Thought == 0 {
 		a.partial.Thought = thought
 	}
-	if a.partial.Content != "" || a.partial.Thinking != "" {
-		a.Session.Messages = append(a.Session.Messages, a.partial)
+	if a.partial.Content != "" || a.partial.Thinking != "" || a.partial.Call != nil {
+		a.Session.Add(a.partial)
 		if a.onScreen() {
 			for _, view := range a.windows {
 				if view.follow {
@@ -434,9 +449,10 @@ func (a *App) receive(m streamMsg) tea.Cmd {
 	inputEstimate, _ := a.Client.Estimate(a.chatRequest(a.SessionWithoutLastAssistant(), nil))
 	a.Session.Usage = m.Chunk.Usage(inputEstimate)
 	a.learnWindow(m.Chunk.Window)
+	saved := a.partial.Call
 	a.partial = session.Message{}
 	if a.decision != nil && !a.decision.recorded {
-		a.Session.Messages = append(a.Session.Messages, a.decision.message())
+		a.Session.Add(a.decision.message())
 		a.decision.recorded = true
 	}
 	if err := a.Store.Save(a.Session); err != nil {
@@ -457,19 +473,15 @@ func (a *App) receive(m streamMsg) tea.Cmd {
 		return tea.Batch(changed, a.resumeCut())
 	}
 	a.cuts = 0
-	calls := m.Chunk.Calls
-	var err error
-	if len(calls) == 0 {
-		var call *session.Call
-		if _, call, err = contextual.Take(m.Chunk.Message.Content); call != nil {
-			calls = []session.Call{*call}
-		}
+	if saved != nil {
+		a.queueCalls(append([]session.Call{*saved}, calls[1:]...))
+	} else if len(calls) > 0 {
+		refused = errors.New("its arguments hold a private value that cannot be hidden")
 	}
 	var acted tea.Cmd
-	if err != nil {
-		a.proposal, a.notice = nil, "request rejected: "+err.Error()
+	if refused != nil {
+		a.proposal, a.notice = nil, "request rejected: "+refused.Error()
 	} else {
-		a.queueCalls(calls)
 		acted = a.act()
 	}
 	if !a.busy && a.taken() == nil && a.proposal == nil && a.held == nil {

@@ -7,6 +7,7 @@ import (
 	"io"
 	"strings"
 
+	"github.com/erdajt/wraith/internal/contextual"
 	"github.com/erdajt/wraith/internal/session"
 )
 
@@ -53,7 +54,7 @@ func (a *App) mouseRowStamp(hit mouseRowHit) [32]byte {
 		mouseHashMessage(h, message)
 		fmt.Fprintf(h, "/%t/%t/%t/%t/", answered(a.Session.Messages, index), superseded(a.Session.Messages, index), a.thinkingOpen(index), a.activityOpen(index))
 		if index > 0 && message.Evidence != nil && message.Evidence.Tool == "" && a.Session.Messages[index-1].Role == "assistant" {
-			mouseHashText(h, a.Session.Messages[index-1].Content)
+			mouseHashText(h, contextual.Put(a.Session.Messages[index-1]))
 		}
 	} else if index == len(a.Session.Messages) {
 		fmt.Fprintf(h, "partial:%d/", a.streamSerial)

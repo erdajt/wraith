@@ -130,8 +130,11 @@ wraith.providers.register("custom", {
 	if len(response.Drafts) != 0 || len(drafts) != 2 || !slices.Equal(drafts[0], []ollama.CallDelta{{Name: "request_command", Arguments: `{"reason":"inspect",`}}) || !slices.Equal(drafts[1], []ollama.CallDelta{{Arguments: `"command":"printf wraith::TARGET"}`}}) {
 		t.Fatalf("drafts were lost, mutated or retained in final response: %+v, %+v", drafts, response)
 	}
-	command, err := contextual.RequestedCommand(response.Message.Content)
-	if err != nil || command == nil || command.Command != "printf wraith::TARGET" || !strings.HasPrefix(response.Message.Content, "ready") || response.Message.Thinking != "checking" || response.PromptCount != 40 || len(models) != 1 || models[0].Name != "local" || info.ContextWindow != 32768 || streamed.String() != response.Message.Content {
+	if len(response.Calls) != 1 {
+		t.Fatalf("the call was lost: %+v", response)
+	}
+	command, err := contextual.Command(response.Calls[0])
+	if err != nil || command == nil || command.Command != "printf wraith::TARGET" || response.Message.Content != "ready" || response.Message.Thinking != "checking" || response.PromptCount != 40 || len(models) != 1 || models[0].Name != "local" || info.ContextWindow != 32768 || streamed.String() != response.Message.Content {
 		t.Fatalf("provider contract mismatch: models=%+v info=%+v response=%+v streamed=%q command=%+v err=%v", models, info, response, streamed.String(), command, err)
 	}
 }
@@ -160,8 +163,8 @@ func TestLuaProviderTakesEarlierCallsAsCallsWhenItAsks(t *testing.T) {
 end
 wraith.providers.register("replaying",provider(true))
 wraith.providers.register("plain",provider(false))`)
-	request, _ := contextual.NormalizeAction("agent", "", []session.Call{{Name: "request_command", Arguments: []byte(`{"command":"printf ready","reason":"check"}`)}})
-	history := []session.Message{{Role: "user", Content: "print it"}, {Role: "assistant", Content: request}, {Role: "user", Automated: true, Content: "ready"}}
+	request := &session.Call{ID: "call_a", Name: "request_command", Arguments: []byte(`{"command":"printf ready","reason":"check"}`)}
+	history := []session.Message{{Role: "user", Content: "print it"}, {Role: "assistant", Call: request}, {Role: "user", Automated: true, Call: &session.Call{ID: "call_a"}, Content: "ready"}}
 	err := runTransport(t, a, func() error {
 		for _, name := range []string{"replaying", "plain"} {
 			c := a.Config

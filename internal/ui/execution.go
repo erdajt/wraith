@@ -205,7 +205,7 @@ func (a *App) acceptJob(record runner.Record, counts bool) tea.Cmd {
 // a receipt that could not be saved stays due and is tried again after a pause.
 func (a *App) receiptJob(record runner.Record) tea.Cmd {
 	candidate := a.Session.Clone()
-	candidate.Messages = append(candidate.Messages, a.receipt(record))
+	candidate.Add(a.receipt(record))
 	if err := a.Store.Save(candidate); err != nil {
 		a.notice = "the command runs, but the conversation could not be saved · trying again in ten seconds · " + err.Error()
 		a.pause()
@@ -333,7 +333,7 @@ func (a *App) releaseAwaited(candidate *session.Session) []string {
 	}
 	slices.SortFunc(records, func(a, b runner.Record) int { return a.Started.Compare(b.Started) })
 	for _, r := range records {
-		candidate.Messages = append(candidate.Messages, a.receipt(r))
+		candidate.Add(a.receipt(r))
 		released = append(released, r.ID)
 	}
 	return released
@@ -663,9 +663,13 @@ func (a *App) pendingEvidence() (candidate session.Session, wake, notified bool)
 			if !background || r.Delegated {
 				evidence = a.commandEvidence(r)
 			}
-			candidate.Messages = append(candidate.Messages, evidence.Message())
+			if background || a.taken() != nil {
+				candidate.Share(evidence.Message())
+			} else {
+				candidate.Add(evidence.Message())
+			}
 			if report {
-				candidate.Messages = append(candidate.Messages, a.writeRows(id)...)
+				candidate.Add(a.writeRows(id)...)
 			}
 			if r.ShareOutput && !r.OutputHidden {
 				candidate.SharedRuns = append(candidate.SharedRuns, id)

@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/erdajt/wraith/internal/contextual"
 	"github.com/erdajt/wraith/internal/ollama"
 	"github.com/erdajt/wraith/internal/session"
 )
@@ -45,7 +46,7 @@ func (c *Client) transformRequest(ctx context.Context, request ollama.Request) (
 	data := PromptData{Model: request.Model, Think: request.Think, Options: request.Options}
 	evidence := make(map[string]session.Message)
 	for i, message := range request.Messages {
-		entry := PromptMessage{Role: message.Role, Content: message.Content}
+		entry := PromptMessage{Role: message.Role, Content: contextual.Put(message)}
 		if message.Evidence != nil {
 			entry.Reference = "evidence:" + strconv.Itoa(i)
 			entry.Content = ""

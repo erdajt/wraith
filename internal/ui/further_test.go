@@ -18,10 +18,9 @@ func severally(a *App) {
 	for _, command := range []string{"printf one", "printf two", "printf three"} {
 		calls = append(calls, session.Call{Name: contextual.CommandTool, Arguments: json.RawMessage(`{"command":"` + command + `","reason":"test"}`)})
 	}
-	content := contextual.Put(session.Message{Role: "assistant", Content: "three checks", Call: &calls[0]})
 	a.generation, a.agentStopped = session.ID(), false
 	a.busy = true
-	a.receive(streamMsg{Final: true, Chunk: ollama.Response{Done: true, Calls: calls, Message: session.Message{Role: "assistant", Content: content}}})
+	a.receive(streamMsg{Final: true, Chunk: ollama.Response{Done: true, Calls: calls, Message: session.Message{Role: "assistant", Content: "three checks"}}})
 }
 
 // TestSeveralRequestsOfOneAnswerRunInTheirOrderBeforeTheModelIsAskedAgain gives each request an answer of its
@@ -55,7 +54,7 @@ func TestSeveralRequestsOfOneAnswerRunInTheirOrderBeforeTheModelIsAskedAgain(t *
 	var order []string
 	for _, m := range a.Session.Messages {
 		for _, word := range []string{"one", "two", "three"} {
-			if m.Role == "assistant" && strings.Contains(m.Content, "printf "+word) {
+			if m.Role == "assistant" && m.Call != nil && strings.Contains(string(m.Call.Arguments), "printf "+word) {
 				order = append(order, "asks "+word)
 			}
 			if m.Evidence != nil && strings.Contains(m.Evidence.Command, "printf "+word) {
@@ -99,7 +98,7 @@ func TestALaterRequestOfAnAnswerKeepsItsPrivateValuesHidden(t *testing.T) {
 	a.approvalAction("run")
 	finishJobs(t, a)
 	last := a.Session.Messages[len(a.Session.Messages)-1]
-	if last.Role != "assistant" || !strings.Contains(last.Content, "printf wraith::TARGET") || a.proposal == nil || a.proposal.Command != "printf wraith::TARGET" {
-		t.Fatalf("the second request was not saved with its value hidden: %q", last.Content)
+	if last.Call == nil || last.Content != "" || !strings.Contains(string(last.Call.Arguments), "printf wraith::TARGET") || a.proposal == nil || a.proposal.Command != "printf wraith::TARGET" {
+		t.Fatalf("the second request was not saved with its value hidden: %+v", last)
 	}
 }

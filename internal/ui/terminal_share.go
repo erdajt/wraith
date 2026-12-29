@@ -55,7 +55,7 @@ func (a *App) shareTerminal(id, chosen string) tea.Cmd {
 	}
 
 	candidate := a.Session.Clone()
-	candidate.Messages = append(candidate.Messages, a.terminalEvidence(p.Name, text))
+	candidate.Share(a.terminalEvidence(p.Name, text))
 	if err := a.Store.Save(candidate); err != nil {
 		a.notice = err.Error()
 		return nil
@@ -83,7 +83,7 @@ func (a *App) syncTerminalEvidence() error {
 			continue
 		}
 		changed[id] = text
-		candidate.Messages = append(candidate.Messages, a.terminalEvidence(p.Name, text))
+		candidate.Share(a.terminalEvidence(p.Name, text))
 	}
 	if len(changed) == 0 {
 		return nil

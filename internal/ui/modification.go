@@ -33,7 +33,7 @@ func (a *App) modificationKey(k tea.KeyMsg) tea.Cmd {
 			return nil
 		}
 		if !a.onScreen() {
-			a.Session.Messages = append(a.Session.Messages, a.revision(*a.proposal))
+			a.Session.Add(a.revision(*a.proposal))
 			a.popup, a.proposal = nil, nil
 			a.queued = append(a.queued, instructions)
 			return a.sendQueued()

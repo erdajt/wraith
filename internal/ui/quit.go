@@ -110,7 +110,7 @@ func (a *App) closeWorkspace(request closeRequest) tea.Cmd {
 	if exiting && a.busy && !a.compacting && (a.partial.Content != "" || a.partial.Thinking != "") {
 		partial := a.partial
 		partial.Interrupted = true
-		candidate.Messages = append(candidate.Messages, partial)
+		candidate.Add(partial)
 	}
 	if !a.demo {
 		keep := a.Store.Save

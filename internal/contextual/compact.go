@@ -119,7 +119,7 @@ func compactAttempt(ctx context.Context, client Chatter, s session.Session, c co
 		if m.Role == "notice" && m.Evidence == nil {
 			continue
 		}
-		for _, value := range literal.FindAllString(m.Content, -1) {
+		for _, value := range literal.FindAllString(Put(m), -1) {
 			facts = append(facts, "source literal (refer to archive for surrounding evidence): "+value)
 		}
 	}
@@ -205,7 +205,7 @@ func Fragments(messages []session.Message, limit int) []string {
 	var buf strings.Builder
 
 	for index, m := range messages {
-		text := m.Content
+		text := Put(m)
 		for part := 1; len(text) > 0; part++ {
 			header := fmt.Sprintf("\nmessage %d, role=%s, part=%d:\n", index+1, speaker(m), part)
 			room := limit - buf.Len() - len(header)

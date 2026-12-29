@@ -6,6 +6,10 @@ plain `wraith` creates a new conversation in the current directory. `/clear` doe
 
 a conversation is listed under the first words you wrote until the model has named it. once a reply has ended and asks for nothing more, wraith asks the conversation's model for a title of three to six words from what was said so far. the request is a model call of its own: on a local model that serves one request at a time, a prompt you send in that moment waits for it. a conversation with nothing to name yet, such as a greeting, is asked about again after the next reply, three times at most for one conversation. when the request fails the first words stay. `titles: false` turns the requests off. agents keep the name the assistant gave them, and a fork or a restored conversation keeps the title it was made from.
 
+## conversations from an earlier wraith
+
+calls to commands and tools used to stand inside the text of an answer; they are now kept beside it. an earlier conversation is converted when it is read. before it is saved for the first time in the new form, its file is copied to `sessions/v1/` under the data directory, and when the copy fails the conversation is not saved. an answer that cannot be read clearly keeps its text. an earlier wraith does not open a converted conversation: to go back, put the copy in the place of the file in `sessions/`. when wraith removes a conversation, its copies go with it.
+
 ## resume
 
 ```sh

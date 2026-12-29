@@ -36,7 +36,7 @@ func Messages(s session.Session, instructions string) []session.Message {
 		if m.Notice() {
 			content = session.Frame(content)
 		}
-		out = append(out, session.Message{Role: role, Content: content, Evidence: m.Evidence, Automated: m.Notice()})
+		out = append(out, session.Message{Role: role, Content: content, Evidence: m.Evidence, Automated: m.Notice(), Call: m.Call})
 	}
 
 	return out

@@ -6,6 +6,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/erdajt/wraith/internal/contextual"
 	"github.com/erdajt/wraith/internal/plugin"
 	"github.com/erdajt/wraith/internal/session"
 )
@@ -98,7 +99,7 @@ func (a *App) conversationSurfaceLines() ([]string, bool) {
 	start := len(a.Session.Messages) - 1
 	for ; start >= 0 && size < 1<<20; start-- {
 		message := a.Session.Messages[start]
-		part := message.Role + "\n" + message.Content
+		part := message.Role + "\n" + contextual.Put(message)
 		parts, size = append(parts, part), size+len(part)+2
 	}
 	slices.Reverse(parts)

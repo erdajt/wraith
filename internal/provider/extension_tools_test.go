@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/erdajt/wraith/internal/config"
-	"github.com/erdajt/wraith/internal/contextual"
 	"github.com/erdajt/wraith/internal/modeltool"
 	"github.com/erdajt/wraith/internal/ollama"
 	"github.com/erdajt/wraith/internal/session"
@@ -99,9 +98,8 @@ func TestExtensionResponseRepairValidatesFrozenSchemaAndPrivateArguments(t *test
 	if err != nil || calls != 2 || strings.Contains(result.Message.Content, "private.example") {
 		t.Fatalf("extension repair failed: %d calls, %v", calls, err)
 	}
-	tool, err := contextual.RequestedTool(result.Message.Content)
-	if err != nil || tool == nil || string(tool.Arguments) != `{"path":"wraith::TARGET"}` {
-		t.Fatalf("private arguments lost structure: %+v, %v", tool, err)
+	if len(result.Calls) != 1 || result.Calls[0].Name != "inspect" || string(result.Calls[0].Arguments) != `{"path":"wraith::TARGET"}` {
+		t.Fatalf("private arguments lost structure: %+v", result.Calls)
 	}
 }
 

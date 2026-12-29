@@ -91,7 +91,7 @@ func TestBackgroundConversationRunsWithoutTouchingTheOneOnScreen(t *testing.T) {
 
 	pump(t, a, "the agent's request", func() bool { return agent.held != nil })
 	untouched("after the agent asked for a command")
-	if agent.popup != nil || agent.proposal == nil || !strings.Contains(agent.Session.Messages[1].Content, "printf agent-output") {
+	if agent.popup != nil || agent.proposal == nil || agent.Session.Messages[1].Call == nil || !strings.Contains(string(agent.Session.Messages[1].Call.Arguments), "printf agent-output") {
 		t.Fatal("the agent's request was not held with its own conversation")
 	}
 

@@ -12,6 +12,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/erdajt/wraith/internal/contextual"
 	"github.com/erdajt/wraith/internal/plugin"
 	"github.com/erdajt/wraith/internal/runner"
 	"github.com/erdajt/wraith/internal/session"
@@ -124,7 +125,7 @@ func (input workspaceQueryInput) read(ctx context.Context) (any, error) {
 		if options.Index >= len(value.Messages) {
 			return nil, errors.New("message index is outside conversation")
 		}
-		text := value.Messages[options.Index].Content
+		text := contextual.Put(value.Messages[options.Index])
 		if options.Field == "thinking" {
 			text = value.Messages[options.Index].Thinking
 		}
@@ -156,9 +157,10 @@ func (input workspaceQueryInput) read(ctx context.Context) (any, error) {
 	items := make([]any, 0, end-int(options.From))
 	for index := int(options.From); index < end; index++ {
 		message := value.Messages[index]
+		content := contextual.Put(message)
 		items = append(items, map[string]any{
 			"index": index, "id": workspaceMessageID(value, index), "role": message.Role,
-			"preview": workspacePreview(message.Content, 1024), "content_bytes": len(message.Content),
+			"preview": workspacePreview(content, 1024), "content_bytes": len(content),
 			"thinking_bytes": len(message.Thinking), "edited": message.Edited, "interrupted": message.Interrupted,
 		})
 	}

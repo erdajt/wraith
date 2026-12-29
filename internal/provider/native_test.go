@@ -73,11 +73,11 @@ func TestOllamaNativeActionContinuesWithItsCallAndResult(t *testing.T) {
 	if !slices.Equal(drafts, []ollama.CallDelta{{Index: 0, Name: "request_command", Arguments: `{"command":"printf wraith::TARGET","reason":"check output"}`}}) || len(result.Drafts) > 0 {
 		t.Fatalf("available native arguments were not previewed exactly once: %+v", drafts)
 	}
-	command, decodeErr := contextual.RequestedCommand(result.Message.Content)
-	if err != nil || decodeErr != nil || command == nil || command.Command != "printf wraith::TARGET" || streamed.String() != result.Message.Content || len(result.Calls) != 1 || string(result.Calls[0].Arguments) != `{"command":"printf wraith::TARGET","reason":"check output"}` {
+	command, decodeErr := asked(result)
+	if err != nil || decodeErr != nil || command == nil || command.Command != "printf wraith::TARGET" || streamed.String() != "" || result.Message.Content != "" || len(result.Calls) != 1 || string(result.Calls[0].Arguments) != `{"command":"printf wraith::TARGET","reason":"check output"}` {
 		t.Fatalf("native approval request failed: %+v, %v, %v", result, err, decodeErr)
 	}
-	request.Messages = append(request.Messages, result.Message, session.Message{Role: "user", Automated: true, Content: "command completed: private.example"}, session.Message{Role: "assistant", Content: "```wraith-run\n{\"command\":\"id\",\"reason\":\"never answered\"}\n```"}, session.Message{Role: "user", Content: "stop"})
+	request.Messages = append(request.Messages, kept(result), session.Message{Role: "user", Automated: true, Content: "command completed: private.example", Call: &session.Call{ID: "call_kept"}}, session.Message{Role: "assistant", Content: "```wraith-run\n{\"command\":\"id\",\"reason\":\"never answered\"}\n```"}, session.Message{Role: "user", Content: "stop"})
 	if _, err := client.ChatWithRepair(t.Context(), request, nil); err != nil || calls != 2 {
 		t.Fatalf("canonical continuation failed: %v", err)
 	}

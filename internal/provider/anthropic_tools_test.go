@@ -82,7 +82,7 @@ func TestAnthropicNativeCallUsesCanonicalContinuationWithoutThinkingEnvelope(t *
 	}) || len(result.Drafts) != 0 {
 		t.Fatalf("drafts changed, duplicated placeholder input or used block indices: %+v", drafts)
 	}
-	command, decodeErr := contextual.RequestedCommand(result.Message.Content)
+	command, decodeErr := asked(result)
 	if err != nil || decodeErr != nil || command == nil || command.Command != "printf ready" {
 		t.Fatalf("native call failed: %+v, %v, %v", result, err, decodeErr)
 	}
@@ -92,7 +92,7 @@ func TestAnthropicNativeCallUsesCanonicalContinuationWithoutThinkingEnvelope(t *
 	if second, err := contextual.Command(result.Calls[1]); err != nil || second.Command != "printf second" {
 		t.Fatalf("second call changed: %+v, %v", second, err)
 	}
-	request.Messages = []session.Message{result.Message, {Role: "user", Content: "command completed"}}
+	request.Messages = []session.Message{kept(result), {Role: "user", Content: "command completed"}}
 	if _, err := client.ChatWithRepair(t.Context(), request, nil); err != nil || calls != 2 {
 		t.Fatalf("canonical continuation failed: %v", err)
 	}
@@ -125,7 +125,7 @@ func TestAnthropicNativeCallUsesCanonicalContinuationWithoutThinkingEnvelope(t *
 		}
 		return response("data: " + `{"type":"content_block_delta","delta":{"type":"text_delta","text":"finished"}}` + "\n\ndata: " + `{"type":"message_stop"}` + "\n\n"), nil
 	})
-	request.Messages = []session.Message{{Role: "user", Content: "print it"}, result.Message, {Role: "user", Automated: true, Content: "ready"}}
+	request.Messages = []session.Message{{Role: "user", Content: "print it"}, kept(result), {Role: "user", Automated: true, Content: "ready", Call: &session.Call{ID: "call_kept"}}}
 	if _, err := client.ChatWithRepair(t.Context(), request, nil); err != nil {
 		t.Fatalf("an answered call was not continued: %v", err)
 	}

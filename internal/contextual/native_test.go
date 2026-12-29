@@ -38,16 +38,15 @@ func TestNativeRequestsUseCanonicalActionValidation(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			content, err := NormalizeAction(tc.mode, "checking", []session.Call{{Name: tc.tool, Arguments: json.RawMessage(tc.arguments)}}, catalog)
+			calls := []session.Call{{Name: tc.tool, Arguments: json.RawMessage(tc.arguments)}}
+			err := CheckCalls(tc.mode, "checking", calls, catalog)
 			if (err == nil) != tc.valid {
 				t.Fatalf("unexpected validation: %v", err)
 			}
 			if !tc.valid {
-				if content != "" {
-					t.Fatal("rejected request retained actionable content")
-				}
 				return
 			}
+			content := Put(session.Message{Role: "assistant", Content: "checking", Call: &calls[0]})
 			if tc.tool == "request_command" {
 				request, err := RequestedCommand(content)
 				if err != nil || request == nil || !strings.HasPrefix(DisplayContent(content), "checking") {
@@ -63,13 +62,14 @@ func TestNativeRequestsUseCanonicalActionValidation(t *testing.T) {
 func TestMixedOrMultipleNativeRequestsAreRejected(t *testing.T) {
 	t.Parallel()
 	call := session.Call{Name: "request_command", Arguments: json.RawMessage(`{"command":"true","reason":"check"}`)}
-	for _, calls := range [][]session.Call{nil, {call, call}} {
-		if _, err := NormalizeAction("agent", "", calls); err == nil {
-			t.Fatal("accepted wrong call count")
-		}
+	if err := CheckCalls("blocks", "", []session.Call{call, call}, nil); err == nil {
+		t.Fatal("accepted several calls outside agent mode")
+	}
+	if err := CheckCalls("agent", "two", []session.Call{call, {Name: call.Name, Arguments: json.RawMessage(`{"command":""}`)}}, nil); err == nil {
+		t.Fatal("accepted an invalid call behind a valid one")
 	}
 	for _, content := range []string{"```wraith-run\n{}\n```", "```text\nwraith-run {}\n```", string(call.Arguments), "```sh\nprintf ready", "~~~text\nexample", "````markdown\nexample"} {
-		if _, err := NormalizeAction("agent", content, []session.Call{call}); err == nil {
+		if err := CheckCalls("agent", content, []session.Call{call}, nil); err == nil {
 			t.Fatal("accepted mixed actions")
 		}
 	}
@@ -91,7 +91,8 @@ func TestCommandNotificationSurvivesTextNativeAndReplay(t *testing.T) {
 			valid := value == "" || value == "true" || value == "false"
 			text := OneFence("```json\n" + body + "\n```")
 			request, textErr := RequestedCommand(text)
-			native, nativeErr := NormalizeAction(mode, "", []session.Call{{Name: "request_command", Arguments: json.RawMessage(body)}})
+			native := []session.Call{{ID: "call_a", Name: "request_command", Arguments: json.RawMessage(body)}}
+			nativeErr := CheckCalls(mode, "", native, nil)
 			if (schema.Validate([]byte(body)) == nil) != valid || (textErr == nil) != valid || (nativeErr == nil) != valid {
 				t.Fatalf("%s notify=%s validation mismatch: %v, %v", mode, value, textErr, nativeErr)
 			}
@@ -101,7 +102,7 @@ func TestCommandNotificationSurvivesTextNativeAndReplay(t *testing.T) {
 			if request == nil || request.Notify != (value == "true") {
 				t.Fatalf("text request lost notification: %+v", request)
 			}
-			replayed := NativeHistory([]session.Message{{Role: "assistant", Content: native}, {Role: "user", Automated: true, Content: "done"}}, tools)
+			replayed := NativeHistory([]session.Message{{Role: "assistant", Call: &native[0]}, {Role: "user", Automated: true, Call: &session.Call{ID: "call_a"}, Content: "done"}}, tools)
 			var got CommandRequest
 			if replayed[0].Call == nil || json.Unmarshal(replayed[0].Call.Arguments, &got) != nil || got.Notify != request.Notify {
 				t.Fatalf("native replay lost notification: %+v", replayed)

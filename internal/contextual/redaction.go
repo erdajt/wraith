@@ -43,6 +43,22 @@ func RedactCall(call session.Call, redact func(string) string, ids map[string]bo
 	return call, err
 }
 
+// RedactAnswer redacts the text of a message and the call an answer made. a call whose private values cannot be hidden is
+// left out, and the text says so.
+func RedactAnswer(m session.Message, redact func(string) string, ids map[string]bool) session.Message {
+	m.Content = RedactActions(m.Content, redact, ids)
+	if m.Call == nil || m.Role != "assistant" {
+		return m
+	}
+	call, err := RedactCall(*m.Call, redact, ids)
+	if err != nil {
+		m.Content, m.Call = strings.TrimSpace(m.Content+"\n\n[invalid private extension arguments]"), nil
+		return m
+	}
+	m.Call = &call
+	return m
+}
+
 // redactCommand writes a command request with its words redacted.
 func redactCommand(request *CommandRequest, redact func(string) string) []byte {
 	request.Command, request.Reason, request.Title = redact(request.Command), redact(request.Reason), redact(request.Title)

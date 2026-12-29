@@ -98,12 +98,12 @@ func TestOpenAINativeArgumentsStreamIntoOneApprovalRequest(t *testing.T) {
 	if len(drafts) != 2 || !slices.Equal(drafts[0], []ollama.CallDelta{{Index: 0, Name: "request_com", Arguments: `{"command":"printf `}}) || !slices.Equal(drafts[1], []ollama.CallDelta{{Index: 0, Name: "mand", Arguments: `ready","reason":"check"}`}}) || len(result.Drafts) != 0 {
 		t.Fatalf("draft fragments changed or were delayed until completion: %+v, %v", drafts, err)
 	}
-	request, decodeErr := contextual.RequestedCommand(result.Message.Content)
-	if err != nil || decodeErr != nil || request == nil || request.Command != "printf ready" || streamed.String() != result.Message.Content {
+	request, decodeErr := asked(result)
+	if err != nil || decodeErr != nil || request == nil || request.Command != "printf ready" || strings.TrimSpace(streamed.String()) != result.Message.Content {
 		t.Fatalf("streamed call failed: %+v, %v, %v", result, err, decodeErr)
 	}
-	if tails != 1 || ordinary.String() != "checking\nready to ask\n" || !strings.HasPrefix(reconciled.String(), "\n\n```wraith-run\n") || ordinary.String()+reconciled.String() != result.Message.Content {
-		t.Fatalf("normalization lost stream origin: ordinary=%q reconciled=%q tails=%d", ordinary.String(), reconciled.String(), tails)
+	if tails != 0 || ordinary.String() != "checking\nready to ask\n" {
+		t.Fatalf("the call was streamed as text: ordinary=%q tails=%d", ordinary.String(), tails)
 	}
 
 	client.HTTP.Transport = transport(func(r *http.Request) (*http.Response, error) {
@@ -129,7 +129,7 @@ func TestOpenAINativeArgumentsStreamIntoOneApprovalRequest(t *testing.T) {
 		}
 		return response("data: " + `{"choices":[{"index":0,"delta":{"content":"done"},"finish_reason":"stop"}]}` + "\n\ndata: [DONE]\n\n"), nil
 	})
-	history := []session.Message{{Role: "user", Content: "print it"}, result.Message, {Role: "user", Automated: true, Content: "ready"}}
+	history := []session.Message{{Role: "user", Content: "print it"}, kept(result), {Role: "user", Automated: true, Content: "ready", Call: &session.Call{ID: "call_kept"}}}
 	if _, err := client.ChatWithRepair(t.Context(), ollama.Request{ExecutionMode: "agent", Messages: history}, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -210,8 +210,8 @@ func TestSeveralNativeCallsOfOneAnswerComeInTheirOrder(t *testing.T) {
 	}) {
 		t.Fatalf("same-name calls lost their draft order: %+v", drafts)
 	}
-	first, firstErr := contextual.RequestedCommand(result.Message.Content)
-	if err != nil || firstErr != nil || first == nil || first.Command != "printf one" || len(result.Calls) != 2 || !strings.HasPrefix(result.Message.Content, "two checks") {
+	first, firstErr := asked(result)
+	if err != nil || firstErr != nil || first == nil || first.Command != "printf one" || len(result.Calls) != 2 || result.Message.Content != "two checks" {
 		t.Fatalf("the first call: %+v %v %v calls=%v", first, err, firstErr, result.Calls)
 	}
 	if second, err := contextual.Command(result.Calls[1]); err != nil || second.Command != "printf two" {

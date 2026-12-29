@@ -98,6 +98,7 @@ keys:
 | --- | --- |
 | config: `config.yaml`, `init.lua`, `instructions.md` | settings and global user preferences |
 | data: `sessions/`, `archives/` | compressed active sessions and immutable originals |
+| data: `sessions/v1/` | conversations as an earlier wraith saved them, [kept when they were converted](sessions.md#conversations-from-an-earlier-wraith) |
 | config: `wraith-lock.json`, `.wraith-packages.lock` | selected git package revisions and persistent publication guard |
 | data: `packages/objects/`, `packages/staging/` | immutable package checkouts and private transaction workspaces; [recovery](lua/packages.md#status-and-recovery) |
 | config: `variables/` | conversation/directory/global bindings and retained-value redaction journal |

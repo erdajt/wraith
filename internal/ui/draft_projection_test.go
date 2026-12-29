@@ -116,7 +116,8 @@ func TestDraftProjectionRetainsSourceWhenFinalTextIsNormalized(t *testing.T) {
 		t.Fatal("fixture did not normalize")
 	}
 	a.receive(streamMsg{Final: true, Chunk: ollama.Response{Message: session.Message{Role: "assistant", Content: final}}})
-	if a.drafts.text != original || a.drafts.prose != "before\n\nafter" || a.drafts.sources[0] != old || a.Session.Messages[len(a.Session.Messages)-1].Content != final {
+	last := a.Session.Messages[len(a.Session.Messages)-1]
+	if a.drafts.text != original || a.drafts.prose != "before\n\nafter" || a.drafts.sources[0] != old || last.Content != "before\nafter" || last.Call == nil || string(last.Call.Arguments) != `{"command":"printf ready","reason":"inspect"}` {
 		t.Fatal("final normalization retargeted the received source or changed authoritative history")
 	}
 }

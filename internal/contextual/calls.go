@@ -45,6 +45,21 @@ func Take(content string) (string, *session.Call, error) {
 	return content, call, nil
 }
 
+// Lift takes the call out of an answer saved as text, older ways to write one included. an answer that wrote more
+// than one request, or one that cannot be read, has no call and stays as it is.
+func Lift(content string) (string, *session.Call) {
+	content = ModernizeTools(content)
+	sections := append(commandSections(content, "wraith-run"), commandSections(content, "wraith-tool")...)
+	if len(sections) != 1 || !sections[0].complete || sections[0].suggestion {
+		return content, nil
+	}
+	text, call, err := Take(content)
+	if err != nil {
+		return content, nil
+	}
+	return text, call
+}
+
 // Put writes an answer for a model without native calls: its text, then its call as the request block Take reads.
 // the block comes first where the text ends inside a fence or a request of its own, which would swallow it.
 func Put(m session.Message) string {

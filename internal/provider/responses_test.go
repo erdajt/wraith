@@ -14,7 +14,6 @@ import (
 
 	"github.com/erdajt/wraith/internal/chatgpt"
 	"github.com/erdajt/wraith/internal/config"
-	"github.com/erdajt/wraith/internal/contextual"
 	"github.com/erdajt/wraith/internal/ollama"
 	"github.com/erdajt/wraith/internal/session"
 )
@@ -104,7 +103,7 @@ func TestAChatGPTPlanReplyIsAskedForTheWayItsRouteTakesIt(t *testing.T) {
 	}) || len(result.Drafts) > 0 {
 		t.Fatalf("draft snapshots duplicated or changed streamed arguments: %+v", drafts)
 	}
-	command, decoded := contextual.RequestedCommand(result.Message.Content)
+	command, decoded := asked(result)
 	if err != nil || decoded != nil || command.Command != "printf ready" || result.Message.Thinking != "weighing it" || result.PromptCount != 11 || result.EvalCount != 7 {
 		t.Fatalf("reply: %+v %v %v", result, err, decoded)
 	}

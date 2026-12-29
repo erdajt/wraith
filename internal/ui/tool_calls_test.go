@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -329,7 +330,8 @@ func TestLargeContextLeavesRoomForAToolReply(t *testing.T) {
 func TestToolReplyCarriesEveryPendingNotice(t *testing.T) {
 	a := held(t)
 	finished := runner.Record{ID: session.ID(), Session: a.Session.ID, Agent: true, ShareOutput: true, Command: "make", Status: "cancelled", StopCause: "user", Finished: time.Now()}
-	a.Session.Messages = append(a.Session.Messages, session.Evidence{ID: finished.ID, Kind: "started", Command: "make"}.Message())
+	receipt := session.Evidence{ID: finished.ID, Kind: "started", Command: "make"}.Message()
+	a.Session.Messages = slices.Insert(a.Session.Messages, len(a.Session.Messages)-1, receipt)
 	a.pendingRuns[finished.ID] = finished
 	made := 0
 	a.Client.HTTP.Transport = transport(func(r *http.Request) (*http.Response, error) {
@@ -348,6 +350,15 @@ func TestToolReplyCarriesEveryPendingNotice(t *testing.T) {
 	drain(t, a)
 	if made != 1 || len(a.pendingRuns) != 0 {
 		t.Fatalf("pending notice did not travel with the tool reply: %d calls", made)
+	}
+	var named []string
+	for _, m := range a.Session.Messages {
+		if m.Notice() && m.Call != nil {
+			named = append(named, m.Content)
+		}
+	}
+	if len(named) != 1 || !strings.Contains(named[0], "the answer") {
+		t.Fatalf("a finished job was saved as the result of the call: %q", named)
 	}
 }
 

@@ -535,7 +535,7 @@ func (a *App) applyEditedText(m editedMsg, text string, saved bool, err error) (
 			return nil, applied
 		}
 
-		candidate.Messages[m.Index].Content = text
+		candidate.Messages[m.Index].Content, candidate.Messages[m.Index].Call = text, nil
 		candidate.Messages[m.Index].Edited = true
 		candidate.Archives = append(candidate.Archives, archive)
 		candidate.Usage.InputEstimate = 0

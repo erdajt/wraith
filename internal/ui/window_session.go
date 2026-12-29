@@ -1,6 +1,14 @@
 package ui
 
-import "github.com/erdajt/wraith/internal/session"
+import (
+	"github.com/erdajt/wraith/internal/contextual"
+	"github.com/erdajt/wraith/internal/session"
+)
+
+// sameMessage reports whether two messages say the same, their calls included.
+func sameMessage(a, b session.Message) bool {
+	return a.Role == b.Role && a.Thinking == b.Thinking && contextual.Put(a) == contextual.Put(b)
+}
 
 // remapConversation carries retained message anchors across compaction and forks.
 func (a *App) remapConversation(old, next []session.Message) {
@@ -11,7 +19,7 @@ func (a *App) remapConversation(old, next []session.Message) {
 	if len(next) <= len(old) {
 		prefix := true
 		for i, message := range next {
-			if message.Role != old[i].Role || message.Content != old[i].Content || message.Thinking != old[i].Thinking {
+			if !sameMessage(message, old[i]) {
 				prefix = false
 				break
 			}
@@ -25,7 +33,7 @@ func (a *App) remapConversation(old, next []session.Message) {
 			message := old[before]
 			index := before
 			before--
-			if message.Role == next[after].Role && message.Content == next[after].Content && message.Thinking == next[after].Thinking {
+			if sameMessage(message, next[after]) {
 				mapping[index] = after
 				break
 			}

@@ -153,7 +153,7 @@ func Export(s session.Session) string {
 	}
 
 	for _, m := range s.Messages {
-		fmt.Fprintf(&b, "\n## %s\n\n%s\n", m.Role, contextual.DisplayContent(m.Content))
+		fmt.Fprintf(&b, "\n## %s\n\n%s\n", m.Role, contextual.DisplayContent(contextual.Put(m)))
 		if m.Edited {
 			b.WriteString("\n*edited locally*\n")
 		}

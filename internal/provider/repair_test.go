@@ -196,15 +196,15 @@ func TestARequestInTheOtherFenceIsTakenAsTheRequestItIs(t *testing.T) {
 		}
 		return result
 	}
-	if request, err := contextual.RequestedTool(ask().Message.Content); err != nil || request == nil || request.Name != "inspect" || calls != 1 {
-		t.Fatalf("a tool object in the command fence: %+v, %v", request, err)
+	if made := ask().Calls; len(made) != 1 || made[0].Name != "inspect" || calls != 1 {
+		t.Fatalf("a tool object in the command fence: %+v", made)
 	}
 	answer = "```wraith-tool\n" + `{"command":"printf ready","reason":"check"}` + "\n```"
-	if request, err := contextual.RequestedCommand(ask().Message.Content); err != nil || request == nil || request.Command != "printf ready" || calls != 2 {
+	if request, err := asked(ask()); err != nil || request == nil || request.Command != "printf ready" || calls != 2 {
 		t.Fatalf("a command object in the tool fence: %+v, %v", request, err)
 	}
 	answer = "I will check.\n```json\n" + `{"title":"Print it","command":"printf ready","reason":"check"}` + "\n```"
-	if request, err := contextual.RequestedCommand(ask().Message.Content); err != nil || request == nil || request.Command != "printf ready" || calls != 3 {
+	if request, err := asked(ask()); err != nil || request == nil || request.Command != "printf ready" || calls != 3 {
 		t.Fatalf("an answer that ends with the request object in a json fence: %+v, %v", request, err)
 	}
 }
@@ -245,16 +245,20 @@ func TestRepairCorrectsBarePrivateNamesInSuggestionsAndRequests(t *testing.T) {
 				return response(string(data)), nil
 			})
 			result, err := client.ChatWithRepair(t.Context(), ollama.Request{ExecutionMode: "agent", PrivateInventory: true}, nil)
-			if err != nil || calls != 2 || !strings.Contains(result.Message.Content, "wraith::TARGET_DOMAIN") {
-				t.Fatalf("bare name did not recover: calls=%d result=%q err=%v", calls, result.Message.Content, err)
+			request, decodeErr := asked(result)
+			text := result.Message.Content
+			if request != nil {
+				text = request.Command
+			}
+			if err != nil || calls != 2 || !strings.Contains(text, "wraith::TARGET_DOMAIN") {
+				t.Fatalf("bare name did not recover: calls=%d result=%+v err=%v", calls, result, err)
 			}
 
-			request, err := contextual.RequestedCommand(result.Message.Content)
-			if err != nil || (request != nil) != actionable {
+			if decodeErr != nil || (request != nil) != actionable {
 				t.Fatal("repair changed a suggestion into an execution request")
 			}
 
-			expanded, _ := client.Variables.Expand(result.Message.Content)
+			expanded, _ := client.Variables.Expand(text)
 			if !strings.Contains(expanded, "private.example") {
 				t.Fatal("corrected reference did not resolve locally")
 			}

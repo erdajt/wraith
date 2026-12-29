@@ -47,7 +47,8 @@ func (s Store) Lock() (func(), error) {
 	}, nil
 }
 
-// Save validates the session id and saves a compressed session with an updated timestamp.
+// Save validates the session id and saves a compressed session with an updated timestamp. a conversation still
+// stored in an earlier format is copied to sessions/v1 first, and is not replaced when that fails.
 func (s Store) Save(v session.Session) error {
 	if !validID.MatchString(v.ID) {
 		return errors.New("invalid session id")
@@ -56,17 +57,26 @@ func (s Store) Save(v session.Session) error {
 		return errors.New("invalid session file history reference")
 	}
 
-	v.Updated = time.Now().UTC()
+	if err := s.keepOriginal(v.ID); err != nil {
+		return fmt.Errorf("keep the original conversation: %w", err)
+	}
+	v.Version, v.Updated = session.Format, time.Now().UTC()
 	return compressed(filepath.Join(s.Root, "sessions", v.ID+".json.gz"), v)
 }
 
-// Forget removes a saved session, and is content when there was none.
+// Forget removes a saved session with the copies of its earlier format, and is content when there was none.
 func (s Store) Forget(id string) error {
 	if !validID.MatchString(id) {
 		return errors.New("invalid session id")
 	}
-	if err := os.Remove(filepath.Join(s.Root, "sessions", id+".json.gz")); err != nil && !errors.Is(err, os.ErrNotExist) {
+	paths, err := filepath.Glob(filepath.Join(s.Root, "sessions", "v1", id+"*.json.gz"))
+	if err != nil {
 		return err
+	}
+	for _, path := range append(paths, filepath.Join(s.Root, "sessions", id+".json.gz")) {
+		if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
 	}
 	return nil
 }
@@ -121,6 +131,7 @@ func (s Store) Archive(v session.Session) (string, error) {
 		return "", errors.New("invalid session file history reference")
 	}
 
+	v.Version = session.Format
 	name := v.ID + "-" + session.ID() + ".json.gz"
 	return name, compressed(filepath.Join(s.Root, "archives", name), v)
 }
@@ -189,7 +200,7 @@ func read(path string) (session.Session, error) {
 	return readContext(context.Background(), path, maxSession)
 }
 
-// readContext validates the session format after a bounded compressed read.
+// readContext validates the session format after a bounded compressed read and brings an earlier one up to date.
 func readContext(ctx context.Context, path string, limit int64) (session.Session, error) {
 	var v session.Session
 	b, err := readCompressed(ctx, path, limit)
@@ -199,8 +210,11 @@ func readContext(ctx context.Context, path string, limit int64) (session.Session
 	if err = json.Unmarshal(b, &v); err != nil {
 		return v, err
 	}
-	if v.Version != 1 || !validID.MatchString(v.ID) || !validHistoryReference(v) {
+	if v.Version != 1 && v.Version != session.Format || !validID.MatchString(v.ID) || !validHistoryReference(v) {
 		return v, errors.New("invalid session format")
+	}
+	if v.Version == 1 {
+		upgrade(&v)
 	}
 	return v, ctx.Err()
 }
@@ -214,20 +228,30 @@ func validHistoryReference(v session.Session) bool {
 	return v.FileHistory == "" || validID.MatchString(v.FileHistory) && v.FileHistory == root
 }
 
-// readCompressed rejects special files and checks cancellation between decompression reads.
-func readCompressed(ctx context.Context, path string, limit int64) ([]byte, error) {
+// openStored opens a stored file without waiting on one that is not regular.
+func openStored(path string) (*os.File, error) {
 	f, err := os.OpenFile(path, os.O_RDONLY|unix.O_NONBLOCK, 0)
 	if err != nil {
 		return nil, err
 	}
-	defer f.Close()
 	info, err := f.Stat()
+	if err == nil && !info.Mode().IsRegular() {
+		err = errors.New("stored data is not a regular file")
+	}
+	if err != nil {
+		_ = f.Close()
+		return nil, err
+	}
+	return f, nil
+}
+
+// readCompressed rejects special files and checks cancellation between decompression reads.
+func readCompressed(ctx context.Context, path string, limit int64) ([]byte, error) {
+	f, err := openStored(path)
 	if err != nil {
 		return nil, err
 	}
-	if !info.Mode().IsRegular() {
-		return nil, errors.New("stored data is not a regular file")
-	}
+	defer f.Close()
 
 	z, err := gzip.NewReader(sessionReader{ctx, f})
 	if err != nil {

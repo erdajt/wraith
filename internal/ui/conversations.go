@@ -108,7 +108,7 @@ func (a *App) startConversation(spec conversationSpec, report func(conversationR
 		}
 	}
 	if spec.Notice != "" {
-		s.Messages = append(s.Messages, session.Message{Role: "notice", Content: spec.Notice, Shown: forUser[spec.Notice]})
+		s.Add(session.Message{Role: "notice", Content: spec.Notice, Shown: forUser[spec.Notice]})
 	}
 
 	c := &conversation{
@@ -183,7 +183,7 @@ func (a *App) sendConversation(c *conversation, text string, interrupt bool) (te
 	asked := c.held != nil
 	cmd := a.within(c, func() tea.Cmd {
 		if asked {
-			a.Session.Messages = append(a.Session.Messages, session.Message{Role: "notice", Content: withdrawn, Shown: forUser[withdrawn]})
+			a.Session.Add(session.Message{Role: "notice", Content: withdrawn, Shown: forUser[withdrawn]})
 		}
 		a.stopAgent("extension")
 		a.popup = nil
@@ -276,7 +276,7 @@ func (a *App) finish(reason, notice string) {
 	c := a.conversation
 	report := conversationReport{Session: a.Session.ID, Name: a.Session.Label, Reason: reason, Notice: notice}
 	if n := len(a.Session.Messages); n > c.began && a.Session.Messages[n-1].Role == "assistant" {
-		report.Reply = a.Session.Messages[n-1].Content
+		report.Reply = contextual.Put(a.Session.Messages[n-1])
 	}
 	delete(a.background, a.Session.ID)
 	c.ended = true
@@ -333,7 +333,7 @@ func (a *App) keepPartial() tea.Cmd {
 	}
 	candidate, partial := a.Session.Clone(), a.partial
 	partial.Interrupted = true
-	candidate.Messages = append(candidate.Messages, partial)
+	candidate.Add(partial)
 	if err := a.Store.Save(candidate); err == nil {
 		a.Session = candidate
 	}
@@ -359,7 +359,7 @@ func (a *App) narrate() {
 		case m.Role == "user":
 			step = "prompt: " + m.Content
 		case makesRequest(m):
-			step = contextual.DisplayContent(m.Content)
+			step = contextual.DisplayContent(contextual.Put(m))
 		}
 		if step = strings.Join(strings.Fields(clean(step)), " "); step == "" {
 			continue

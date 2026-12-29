@@ -38,26 +38,29 @@ const (
 	storedAsCalls = "Function calls are replayed with their results. Results are wraith notifications with durable job ids; call ids are not job ids. Later job updates arrive as further notifications. Older calls may appear as request blocks; make new requests with functions, never blocks."
 )
 
-// NativeHistory shows each earlier request that wraith answered as the native call and tool result it was.
+// NativeHistory shows each earlier call that wraith answered as the native call and tool result it was. every other
+// call is written into the text of its answer.
 func NativeHistory(messages []session.Message, tools []ollama.Tool) []session.Message {
 	out := append([]session.Message(nil), messages...)
-	for i := 0; i+1 < len(out); i++ {
-		if out[i].Role != "assistant" || !out[i+1].Automated {
+	for i := range out {
+		if out[i].Role != "assistant" {
+			if out[i].Role != "tool" {
+				out[i].Call = nil
+			}
 			continue
 		}
-		content := out[i].Content
-		sections := append(commandSections(content, "wraith-run"), commandSections(content, "wraith-tool")...)
-		if len(sections) != 1 || !sections[0].complete || sections[0].suggestion {
+
+		text, call := out[i].Content, out[i].Call
+		answered := i+1 < len(out) && out[i+1].Automated
+		if call != nil {
+			answered = answered && out[i+1].Call != nil && out[i+1].Call.ID == call.ID
+		} else if text, call = Lift(text); call != nil {
+			call.ID = "call_" + strconv.Itoa(i)
+		}
+		if call == nil || !answered || !slices.ContainsFunc(tools, func(tool ollama.Tool) bool { return tool.Function.Name == call.Name }) {
+			out[i].Content, out[i].Call = Put(out[i]), nil
 			continue
 		}
-		text, call, err := Take(content)
-		if err != nil || call == nil {
-			continue
-		}
-		if !slices.ContainsFunc(tools, func(tool ollama.Tool) bool { return tool.Function.Name == call.Name }) {
-			continue
-		}
-		call.ID = "call_" + strconv.Itoa(i)
 		out[i].Content, out[i].Call = text, call
 		out[i+1].Role, out[i+1].Call = "tool", &session.Call{ID: call.ID, Name: call.Name}
 	}
@@ -94,26 +97,23 @@ func CheckCall(mode string, call session.Call, catalog *modeltool.Catalog) (sess
 	return call, err
 }
 
-// NormalizeAction converts one complete native request into the validated conversation format.
-func NormalizeAction(mode, content string, calls []session.Call, catalogs ...*modeltool.Catalog) (string, error) {
-	if len(calls) != 1 {
-		return "", errors.New("request exactly one native action per response")
+// CheckCalls holds the native calls of an answer to the rules of the mode and of their kinds, and keeps each as it
+// is stored. an answer does not also ask in its text.
+func CheckCalls(mode, content string, calls []session.Call, catalog *modeltool.Catalog) error {
+	if len(calls) > 1 && mode != "agent" {
+		return errors.New("request exactly one native action per response")
 	}
 	if len(commandSections(content, "wraith-run"))+len(commandSections(content, "wraith-tool")) > 0 || UnclearCommandIntent(content) != nil {
-		return "", errors.New("do not mix native actions with text action requests")
+		return errors.New("do not mix native actions with text action requests")
 	}
-
-	var catalog *modeltool.Catalog
-	if len(catalogs) > 0 {
-		catalog = catalogs[0]
+	for i := range calls {
+		var err error
+		if calls[i], err = CheckCall(mode, calls[i], catalog); err != nil {
+			return err
+		}
+		if !strings.HasPrefix(Put(session.Message{Role: "assistant", Content: content, Call: &calls[i]}), content) {
+			return errors.New("close prose code fences before requesting a native action")
+		}
 	}
-	call, err := CheckCall(mode, calls[0], catalog)
-	if err != nil {
-		return "", err
-	}
-	canonical := Put(session.Message{Role: "assistant", Content: content, Call: &call})
-	if _, taken, err := Take(canonical); err != nil || taken == nil || !strings.HasPrefix(canonical, content) {
-		return "", errors.New("close prose code fences before requesting a native action")
-	}
-	return canonical, nil
+	return nil
 }

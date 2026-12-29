@@ -26,6 +26,9 @@ func makesRequest(m session.Message) bool {
 	if m.Role != "assistant" {
 		return false
 	}
+	if m.Call != nil {
+		return true
+	}
 	tool, _ := contextual.RequestedTool(m.Content)
 	command, _ := contextual.RequestedCommand(m.Content)
 	return tool != nil || command != nil
@@ -49,7 +52,7 @@ func answered(messages []session.Message, i int) bool {
 // the row under it names the command or tool with what came of it.
 // job names are written in before a request fence becomes the label that stands for it.
 func display(messages []session.Message, i int) string {
-	written := messages[i].Content
+	written := contextual.Put(messages[i])
 	if messages[i].Role == "assistant" {
 		written = mentioned(messages, written)
 	}
@@ -77,7 +80,7 @@ func reason(messages []session.Message, i int) string {
 	if i == 0 || messages[i].Evidence == nil || messages[i].Evidence.Tool != "" || messages[i-1].Role != "assistant" {
 		return ""
 	}
-	if request, _ := contextual.RequestedCommand(messages[i-1].Content); request != nil {
+	if request, _ := contextual.RequestedCommand(contextual.Put(messages[i-1])); request != nil {
 		return strings.Join(strings.Fields(request.Reason), " ")
 	}
 	return ""

@@ -109,11 +109,7 @@ func TestNativeRequestRequiresDecisionAndPreservesEvidencePolicy(t *testing.T) {
 
 func TestNativeRequestCannotReappearOnSessionReload(t *testing.T) {
 	a := fixture(t)
-	content, err := contextual.NormalizeAction("agent", "", []session.Call{{Name: "request_command", Arguments: json.RawMessage(`{"command":"printf ready","reason":"check"}`)}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	a.Session.Messages = []session.Message{{Role: "assistant", Content: content}}
+	a.Session.Messages = []session.Message{{Role: "assistant", Call: &session.Call{ID: "call_a", Name: "request_command", Arguments: json.RawMessage(`{"command":"printf ready","reason":"check"}`)}}}
 	if err := a.Store.Save(a.Session); err != nil {
 		t.Fatal(err)
 	}

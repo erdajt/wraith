@@ -15,10 +15,10 @@ func TestExtensionCallsNormalizeAgainstFrozenSchemas(t *testing.T) {
 		t.Fatal(err)
 	}
 	call := session.Call{Name: "inspect", Arguments: json.RawMessage(`{"path":"wraith::TARGET"}`)}
-	content, err := NormalizeAction("agent", "inspect metadata", []session.Call{call}, catalog)
-	if err != nil {
+	if err := CheckCalls("agent", "inspect metadata", []session.Call{call}, catalog); err != nil {
 		t.Fatal(err)
 	}
+	content := Put(session.Message{Role: "assistant", Content: "inspect metadata", Call: &call})
 	request, err := RequestedTool(content)
 	if err != nil || request.Tool != "extension" || request.Name != "inspect" || string(request.Arguments) != string(call.Arguments) {
 		t.Fatalf("extension normalization: %+v, %v", request, err)
@@ -29,17 +29,17 @@ func TestExtensionCallsNormalizeAgainstFrozenSchemas(t *testing.T) {
 	if display := DisplayContent(content); strings.Contains(display, "wraith-tool") || !strings.Contains(display, "[tool · inspect]") {
 		t.Fatalf("extension protocol leaked into display: %s", display)
 	}
-	if _, err := NormalizeAction("blocks", "", []session.Call{call}, catalog); err != nil {
+	if err := CheckCalls("blocks", "", []session.Call{call}, catalog); err != nil {
 		t.Fatalf("an extension is not available in blocks mode: %v", err)
 	}
-	if _, err := NormalizeAction("", "", []session.Call{call}, catalog); err == nil {
+	if err := CheckCalls("", "", []session.Call{call}, catalog); err == nil {
 		t.Fatal("extension available in a request that takes no requests")
 	}
-	if _, err := NormalizeAction("agent", "", []session.Call{call}); err == nil {
+	if err := CheckCalls("agent", "", []session.Call{call}, nil); err == nil {
 		t.Fatal("unadvertised extension accepted")
 	}
 	call.Arguments = json.RawMessage(`{"path":false}`)
-	if _, err := NormalizeAction("agent", "", []session.Call{call}, catalog); err == nil {
+	if err := CheckCalls("agent", "", []session.Call{call}, catalog); err == nil {
 		t.Fatal("schema-invalid native call accepted")
 	}
 }

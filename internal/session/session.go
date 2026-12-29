@@ -72,6 +72,9 @@ type Usage struct {
 	TokensPerSecond float64 `json:"tokens_per_second"`
 }
 
+// Format is the version a conversation is saved with: from 2 on a call is kept beside the text of its answer.
+const Format = 2
+
 // Session is a stored conversation. one with a Parent was started beside that session and belongs to an
 // extension, not to the session list.
 type Session struct {
@@ -124,12 +127,31 @@ func New(model string) Session {
 		dir = real
 	}
 
-	return Session{Directory: dir, Version: 1, ID: ID(), Title: "untitled", Model: model, Created: now, Updated: now}
+	return Session{Directory: dir, Version: Format, ID: ID(), Title: "untitled", Model: model, Created: now, Updated: now}
 }
 
 // Empty reports whether nothing was said or kept in a conversation, so there is nothing to come back to.
 func (s Session) Empty() bool {
 	return len(s.Messages) == 0 && s.Summary == "" && s.Draft == "" && len(s.Pins) == 0 && len(s.Agents) == 0 && s.Parent == ""
+}
+
+// Add appends messages. a notice directly after an answer that made a call is what became of that call; other
+// news is no such notice and goes through Share.
+func (s *Session) Add(messages ...Message) {
+	for _, m := range messages {
+		if n := len(s.Messages); n > 0 && m.Notice() && m.Call == nil {
+			if last := s.Messages[n-1]; last.Role == "assistant" && last.Call != nil {
+				m.Call = &Call{ID: last.Call.ID, Name: last.Call.Name}
+			}
+		}
+		s.Messages = append(s.Messages, m)
+	}
+}
+
+// Share appends news that answers no call, wherever it lands: what the user gave the model of their own accord, or
+// the end of a job while a call is out.
+func (s *Session) Share(m Message) {
+	s.Messages = append(s.Messages, m)
 }
 
 // Clone copies the session and its mutable conversation state.

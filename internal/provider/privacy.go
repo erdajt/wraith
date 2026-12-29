@@ -141,10 +141,13 @@ func (c *Client) privateRequest(request ollama.Request) (*Client, ollama.Request
 			request.Messages[i].Content = session.Frame(evidence.Render(c.Variables.Redact))
 			request.Messages[i].Evidence = nil
 		} else {
-			request.Messages[i].Content = contextual.RedactActions(request.Messages[i].Content, c.Variables.Redact, ids)
+			request.Messages[i] = contextual.RedactAnswer(request.Messages[i], c.Variables.Redact, ids)
 			if request.Messages[i].Role == "assistant" {
 				request.Messages[i].Content = contextual.ModernizeTools(request.Messages[i].Content)
 			}
+		}
+		if !replayed {
+			request.Messages[i].Content, request.Messages[i].Call = contextual.Put(request.Messages[i]), nil
 		}
 		request.Messages[i].Thinking, request.Messages[i].Thought, request.Messages[i].Shown = "", 0, ""
 	}

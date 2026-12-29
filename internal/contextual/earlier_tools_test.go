@@ -72,14 +72,15 @@ func TestTheCoreOffersOnlyTheCommandRequest(t *testing.T) {
 	}
 
 	call := []session.Call{{Name: "task_output", Arguments: json.RawMessage(`{"id":"` + taskID + `","offset":3}`)}}
-	if content, err := NormalizeAction("agent", "", call); err == nil || content != "" {
-		t.Fatalf("a call to a tool nothing offers was accepted: %q", content)
+	if err := CheckCalls("agent", "", call, nil); err == nil {
+		t.Fatal("a call to a tool nothing offers was accepted")
 	}
 	catalog, err := modeltool.NewCatalog([]modeltool.Definition{{Name: "task_output", Parameters: json.RawMessage(`{"type":"object","required":["id"],"properties":{"id":{"type":"string"},"offset":{"type":"integer"}},"additionalProperties":false}`)}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	content, err := NormalizeAction("agent", "", call, catalog)
+	err = CheckCalls("agent", "", call, catalog)
+	content := Put(session.Message{Role: "assistant", Call: &call[0]})
 	request, parseErr := RequestedTool(content)
 	if err != nil || parseErr != nil || request == nil || request.Tool != "extension" || request.Name != "task_output" || string(request.Arguments) != `{"id":"`+taskID+`","offset":3}` {
 		t.Fatalf("a call to an offered tool did not normalise: %q %v %v", content, err, parseErr)
