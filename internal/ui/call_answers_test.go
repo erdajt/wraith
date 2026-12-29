@@ -68,9 +68,15 @@ func TestACallIsAnsweredByItsOwnJob(t *testing.T) {
 			a, seen := approvalApp(t, "")
 			id, release := waiting(t, a)
 			job := a.jobs.Snapshot()[0].Record.ID
+			early := name != "private value" && name != "edited file"
 			cmd := tea.Batch(meanwhile(a), a.advance())
-			release()
 			runWorkspace(t, a, cmd, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+				if early {
+					if err := settled(ctx, loop, func() bool { return len(answersTo(a.Session, id)) == 1 }); err != nil {
+						return err
+					}
+				}
+				release()
 				return settled(ctx, loop, func() bool {
 					_, waited := a.awaited[job]
 					return !waited && !a.busy && len(a.jobs.Snapshot()) == 0 && len(a.pendingRuns) == 0 && a.admission == nil
@@ -80,7 +86,7 @@ func TestACallIsAnsweredByItsOwnJob(t *testing.T) {
 			if len(told) != 1 || told[0].Evidence == nil || told[0].Evidence.ID != job {
 				t.Fatalf("the call is not answered once by its own job: %+v", told)
 			}
-			if receipt := told[0].Evidence.Kind == "started"; receipt == (name == "private value" || name == "edited file") {
+			if receipt := told[0].Evidence.Kind == "started"; receipt != early {
 				t.Fatalf("the call is answered at the wrong moment: %+v", told[0])
 			}
 			if record, err := a.history().Load(job); err != nil || record.CallID != id {
