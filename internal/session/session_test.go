@@ -81,3 +81,39 @@ func TestACallIsSavedWithItsMessage(t *testing.T) {
 		t.Fatalf("a change to the clone reached the original: %+v", call)
 	}
 }
+
+// TestAnswerGoesToAnOpenCallOnly gives an id to the first answer of a call that is part of the conversation.
+func TestAnswerGoesToAnOpenCallOnly(t *testing.T) {
+	call := Call{ID: "one", Name: "look"}
+	s := Session{Messages: []Message{{Role: "assistant", Call: &call}, {Role: "notice", Content: "other news"}}}
+	for _, asked := range []Call{{}, {ID: "gone"}, call, call} {
+		s.Answer(asked, Message{Role: "notice", Content: "told"})
+	}
+	for i, m := range s.Messages[2:] {
+		if answers := m.Call != nil; answers != (i == 2) || answers && m.Call.ID != "one" {
+			t.Fatalf("answer %d: %+v", i, m.Call)
+		}
+	}
+}
+
+// TestANoticeAnswersTheLastCallWhileItIsOpen skips news in between, and stops at an answer, a prompt or an answer
+// without a call.
+func TestANoticeAnswersTheLastCallWhileItIsOpen(t *testing.T) {
+	asked, news := Message{Role: "assistant", Call: &Call{ID: "one"}}, Message{Role: "notice", Content: "news"}
+	for name, test := range map[string]struct {
+		before []Message
+		open   bool
+	}{
+		"directly":        {[]Message{asked}, true},
+		"after news":      {[]Message{asked, news, news}, true},
+		"answered":        {[]Message{asked, {Role: "notice", Call: &Call{ID: "one"}}, news}, false},
+		"after a prompt":  {[]Message{asked, {Role: "user", Content: "next"}}, false},
+		"after an answer": {[]Message{asked, news, {Role: "assistant", Content: "done"}}, false},
+	} {
+		s := Session{Messages: test.before}
+		s.Add(Message{Role: "notice", Content: "told"})
+		if last := s.Messages[len(s.Messages)-1]; (last.Call != nil) != test.open {
+			t.Errorf("%s: %+v", name, last.Call)
+		}
+	}
+}

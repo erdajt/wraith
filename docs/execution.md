@@ -60,7 +60,7 @@ choose with `j/k` or arrows and enter:
 
 approval freezes the session, turn, directory, shell, timeout, private bindings and sharing policy. later setting changes cannot change that launch. an approval from a replaced session or turn cannot execute. when a private variable or the tool itself changes while a request of the assistant waits, the request is put to you again as it would run now.
 
-every request of the assistant gets one answer in the conversation: its result, or why nothing ran. a request that cannot be prepared, such as one that names an unknown private variable or tool, is answered with the reason and the assistant goes on. stopping the turn while a request waits is answered too.
+every request of the assistant gets one answer in the conversation: its result, or why nothing ran. a request that cannot be prepared, such as one that names an unknown private variable or tool, is answered with the reason and the assistant goes on. stopping the turn while a request waits is answered too. a command is answered by its own job: what other jobs report meanwhile is news beside it. when you run a command the assistant asked for and do not share its output, the answer says that you approved it and have not shared what came of it, and no model call starts for it.
 
 ## changes to files
 

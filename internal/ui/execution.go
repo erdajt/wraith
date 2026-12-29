@@ -26,6 +26,7 @@ func (p proposal) unasked() bool { return p.Continue && !p.asked }
 
 type proposal struct {
 	call                                    *pendingCall
+	answers                                 session.Call // stays with the launch once its gate let go of call
 	settle                                  func(decision, error) tea.Cmd
 	Extension                               *extensionProposal
 	Command, Language, Text, Source, Reason string
@@ -210,7 +211,7 @@ func (a *App) acceptJob(record runner.Record, counts bool) tea.Cmd {
 // a receipt that could not be saved stays due and is tried again after a pause.
 func (a *App) receiptJob(record runner.Record) tea.Cmd {
 	candidate := a.Session.Clone()
-	candidate.Add(a.receipt(record))
+	candidate.Answer(askedBy(record), a.receipt(record))
 	if err := a.Store.Save(candidate); err != nil {
 		a.notice = "the command runs, but the conversation could not be saved · trying again in ten seconds · " + err.Error()
 		a.pause()
@@ -338,7 +339,7 @@ func (a *App) releaseAwaited(candidate *session.Session) []string {
 	}
 	slices.SortFunc(records, func(a, b runner.Record) int { return a.Started.Compare(b.Started) })
 	for _, r := range records {
-		candidate.Add(a.receipt(r))
+		candidate.Answer(askedBy(r), a.receipt(r))
 		released = append(released, r.ID)
 	}
 	return released
@@ -599,9 +600,13 @@ func (a *App) prepareProposal(p *proposal) error {
 	}
 	p.launch.Generation, p.launch.Title = a.generation, p.Title
 	p.launch.AgentRequested = p.Continue
+	p.launch.CallID, p.launch.CallName = p.answers.ID, p.answers.Name
 	p.prepared = true
 	return nil
 }
+
+// askedBy is the call of the assistant that a job was started for, if there was one.
+func askedBy(r runner.Record) session.Call { return session.Call{ID: r.CallID, Name: r.CallName} }
 
 // receipted reports whether the conversation already holds a background receipt for a job.
 func receipted(messages []session.Message, id string) bool {
@@ -671,13 +676,11 @@ func (a *App) pendingEvidence() (candidate session.Session, wake, notified bool)
 			if !background || r.Delegated {
 				evidence = a.commandEvidence(r)
 			}
-			if background || a.taken() != nil {
-				candidate.Share(evidence.Message())
-			} else {
-				candidate.Add(evidence.Message())
-			}
+			candidate.Answer(askedBy(r), evidence.Message())
 			if report {
-				candidate.Add(a.writeRows(id)...)
+				for _, row := range a.writeRows(id) {
+					candidate.Share(row)
+				}
 			}
 			if r.ShareOutput && !r.OutputHidden {
 				candidate.SharedRuns = append(candidate.SharedRuns, id)
@@ -685,6 +688,8 @@ func (a *App) pendingEvidence() (candidate session.Session, wake, notified bool)
 			live := !a.agentStopped && r.Status != "cancelled"
 			wake = wake || live && (r.Notify || background || r.Generation == a.generation)
 			notified = notified || live && (r.Notify || background)
+		} else if r.CallID != "" && !report && !slices.Contains(candidate.SharedRuns, id) {
+			candidate.Answer(askedBy(r), session.Message{Role: "notice", Content: "the user approved the command and has not shared what came of it.", Shown: "what came of the command is not shared with the assistant"})
 		}
 	}
 

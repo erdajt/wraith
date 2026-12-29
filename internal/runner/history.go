@@ -55,6 +55,9 @@ type Record struct {
 	Truncated bool      `json:"truncated"`
 	Error     string    `json:"error,omitempty"`
 	StopCause string    `json:"stop_cause,omitempty"`
+
+	CallID   string `json:"call_id,omitempty"`
+	CallName string `json:"call_name,omitempty"`
 }
 
 type History struct{ Root string }

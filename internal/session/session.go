@@ -135,23 +135,50 @@ func (s Session) Empty() bool {
 	return len(s.Messages) == 0 && s.Summary == "" && s.Draft == "" && len(s.Pins) == 0 && len(s.Agents) == 0 && s.Parent == ""
 }
 
-// Add appends messages. a notice directly after an answer that made a call is what became of that call; other
-// news is no such notice and goes through Share.
+// Add appends messages to the conversation. a notice of the application answers the call of the last answer, if that
+// has no answer yet: news that arrived in between does not take its place.
 func (s *Session) Add(messages ...Message) {
 	for _, m := range messages {
-		if n := len(s.Messages); n > 0 && m.Notice() && m.Call == nil {
-			if last := s.Messages[n-1]; last.Role == "assistant" && last.Call != nil {
-				m.Call = &Call{ID: last.Call.ID, Name: last.Call.Name}
-			}
+		if m.Notice() && m.Call == nil {
+			m.Call = s.open()
 		}
 		s.Messages = append(s.Messages, m)
 	}
+}
+
+// open is the call of the last answer while it has none itself.
+func (s *Session) open() *Call {
+	for i := len(s.Messages) - 1; i >= 0; i-- {
+		m := s.Messages[i]
+		if m.Notice() && m.Call == nil {
+			continue
+		}
+		if m.Role == "assistant" && m.Call != nil {
+			return &Call{ID: m.Call.ID, Name: m.Call.Name}
+		}
+		break
+	}
+	return nil
 }
 
 // Share appends news that answers no call, wherever it lands: what the user gave the model of their own accord, or
 // the end of a job while a call is out.
 func (s *Session) Share(m Message) {
 	s.Messages = append(s.Messages, m)
+}
+
+// Answer appends what a call came to, under its id. a call that has its answer, or is not part of the conversation
+// any more, takes no other: what is appended then is news.
+func (s *Session) Answer(call Call, m Message) {
+	for i := len(s.Messages) - 1; i >= 0 && call.ID != ""; i-- {
+		if told := s.Messages[i]; told.Call != nil && told.Call.ID == call.ID {
+			if told.Role == "assistant" {
+				m.Call = &Call{ID: call.ID, Name: call.Name}
+			}
+			break
+		}
+	}
+	s.Share(m)
 }
 
 // Clone copies the session and its mutable conversation state.

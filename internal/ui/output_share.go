@@ -54,7 +54,7 @@ func (a *App) publishSharedRun(r runner.Record) tea.Cmd {
 	if !slices.Contains(candidate.DeliveredRuns, r.ID) {
 		candidate.DeliveredRuns = append(candidate.DeliveredRuns, r.ID)
 	}
-	candidate.Share(evidence.Message())
+	candidate.Answer(askedBy(r), evidence.Message())
 	if err := a.Store.Save(candidate); err != nil {
 		a.notice = "chat save failed · output remains in /history; open it and share again"
 		return nil
@@ -248,7 +248,7 @@ func (a *App) nextCall() (tea.Cmd, bool) {
 	call, err := contextual.RedactCall(next.Call, a.Variables.Redact, a.Session.RunIDs())
 	if err != nil {
 		a.calls = a.calls[1:]
-		a.unanswered("one of the requests in that answer did not start: its private values could not be hidden.", "", a.notice)
+		a.news("one of the requests in that answer did not start: its private values could not be hidden.", "", a.notice)
 		return a.nextCall()
 	}
 	call.ID = "call_" + session.ID()
@@ -270,5 +270,5 @@ func (a *App) dropWaiting(why string) {
 		return
 	}
 	a.calls = a.calls[:len(a.calls)-dropped]
-	a.unanswered(fmt.Sprintf("%d more of the requests in that answer did not start: %s.", dropped, why), "", a.notice)
+	a.news(fmt.Sprintf("%d more of the requests in that answer did not start: %s.", dropped, why), "", a.notice)
 }

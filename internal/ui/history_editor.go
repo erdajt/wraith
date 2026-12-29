@@ -92,7 +92,7 @@ func (a *App) publishCapturedEditor(operation *historyOperation) tea.Cmd {
 		a.notice = work.mutation.err.Error()
 		return nil
 	}
-	a.unanswered("the user edited a previously changed file in their editor; read the files you intend to change before changing them again.", "you edited a previously changed file", "saved "+a.pathShown(work.change.target))
+	a.news("the user edited a previously changed file in their editor; read the files you intend to change before changing them again.", "you edited a previously changed file", "saved "+a.pathShown(work.change.target))
 	return nil
 }
 

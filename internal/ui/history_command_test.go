@@ -106,6 +106,11 @@ wraith.commands.create("removehook", function() wraith.hooks.remove(hook) end)`)
 			}
 			original := a.proposal.launch.ID
 			a.proposal.Continue, a.agentStopped = cause == "stopped", false
+			asked := session.Call{ID: "one", Name: "request_command"}
+			if cause == "stopped" {
+				a.proposal.answers, a.calls = asked, []*pendingCall{{Call: session.Call{ID: "two", Name: "request_command"}}}
+				a.Session.Add(session.Message{Role: "assistant", Call: &asked})
+			}
 			first, _ := a.startCapturedCommand(*a.proposal, 16<<20, 128)
 			runWorkspace(t, a, first, func(ctx context.Context, loop func(func() tea.Cmd)) error {
 				ready, err := captureReady(ctx, a)
@@ -164,6 +169,9 @@ wraith.commands.create("removehook", function() wraith.hooks.remove(hook) end)`)
 			for _, m := range a.Session.Messages {
 				if strings.Contains(m.Content, "the turn was stopped first") {
 					told++
+				}
+				if m.Role == "notice" && (m.Call != nil) != strings.Contains(m.Content, "the turn was stopped first") {
+					t.Fatalf("the wrong notice answers the command: %+v", m)
 				}
 			}
 			if told != map[bool]int{true: 1}[cause == "stopped"] {

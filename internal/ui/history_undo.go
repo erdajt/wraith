@@ -507,7 +507,7 @@ func (a *App) publishHistoryUndo(operation *historyOperation, outcome *undoResto
 		nothing := len(back) == 0 && len(left) == 0
 		switch {
 		case work.finish.abandon && current:
-			a.unanswered(full, full, status)
+			a.news(full, full, status)
 		case work.finish.abandon:
 			a.notice = status
 		case nothing && work.name() == "restore":
@@ -520,7 +520,7 @@ func (a *App) publishHistoryUndo(operation *historyOperation, outcome *undoResto
 		case !current || len(back) == 0:
 			a.notice = status
 		default:
-			a.unanswered("the user put files back to an earlier state. "+full, "you put files back to an earlier state. "+full, status)
+			a.news("the user put files back to an earlier state. "+full, "you put files back to an earlier state. "+full, status)
 		}
 		return nil
 	})

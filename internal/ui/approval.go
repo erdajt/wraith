@@ -181,6 +181,12 @@ func (a *App) unanswered(reason, shown, status string) {
 	a.persist(status)
 }
 
+// news tells the model something that answers no call of its own.
+func (a *App) news(text, shown, status string) {
+	a.Session.Share(session.Message{Role: "notice", Content: text, Shown: shown})
+	a.persist(status)
+}
+
 // outOfCalls reports a turn that has made every tool call it may make without the user deciding on it. manual
 // mode has no limit: the user follows the work there and ends the turn by declining a request.
 func (a *App) outOfCalls() bool {
@@ -192,9 +198,9 @@ func (a *App) outOfCalls() bool {
 // job that finishes starts a new count, so the turn is not stopped for good.
 func (a *App) refuseCall(what string) {
 	limit := a.Config.Execution.ToolCalls
-	a.dropWaiting("this turn has made its tool calls")
 	a.unanswered(fmt.Sprintf("the %s was not made: this turn has made its %d tool calls and ends here. it continues when the user sends a prompt or a background job finishes.", what, limit),
 		fmt.Sprintf("the %s did not run: this turn has made its %d tool calls · send a prompt to go on", what, limit), "tool call limit reached · the assistant continues when a job finishes or you send a prompt")
+	a.dropWaiting("this turn has made its tool calls")
 }
 
 // setAside ends a request of the assistant's that the user's own command takes the place of, and says so:

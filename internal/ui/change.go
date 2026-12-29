@@ -378,5 +378,5 @@ func (a *App) reportUndo(back, left []string) {
 		said += " not undone, because they were changed again since: " + strings.Join(left, ", ") + "."
 		status += " · left alone, changed since: " + strings.Join(left, ", ")
 	}
-	a.unanswered("the user "+said, "you "+said, status)
+	a.news("the user "+said, "you "+said, status)
 }

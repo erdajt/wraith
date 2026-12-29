@@ -183,7 +183,13 @@ func (a *App) sendConversation(c *conversation, text string, interrupt bool) (te
 	asked := c.held != nil
 	cmd := a.within(c, func() tea.Cmd {
 		if asked {
-			a.Session.Add(session.Message{Role: "notice", Content: withdrawn, Shown: forUser[withdrawn]})
+			var call session.Call
+			if a.taken() != nil {
+				call = a.taken().Call
+			} else if a.proposal != nil {
+				call = a.proposal.answers
+			}
+			a.Session.Answer(call, session.Message{Role: "notice", Content: withdrawn, Shown: forUser[withdrawn]})
 			a.passCall()
 		}
 		a.stopAgent("extension")

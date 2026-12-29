@@ -450,7 +450,7 @@ func (a *App) receive(m streamMsg) tea.Cmd {
 	saved := a.partial.Call
 	a.partial = session.Message{}
 	if a.decision != nil && !a.decision.recorded {
-		a.Session.Add(a.decision.message())
+		a.Session.Share(a.decision.message())
 		a.decision.recorded = true
 	}
 	if err := a.Store.Save(a.Session); err != nil {
@@ -504,13 +504,13 @@ func (a *App) resumeCut() tea.Cmd {
 	}
 	if a.cuts >= cutResumes {
 		a.agentStopped = true
-		a.unanswered(fmt.Sprintf("the reply was cut for length %d times in a row and was not taken up again. the turn has ended and continues when the user sends a prompt.", a.cuts+1),
+		a.news(fmt.Sprintf("the reply was cut for length %d times in a row and was not taken up again. the turn has ended and continues when the user sends a prompt.", a.cuts+1),
 			fmt.Sprintf("the reply ran out of room %d times in a row · send a prompt to go on", a.cuts+1), "the reply keeps running out of room · send a prompt or /retry to continue")
 		return nil
 	}
 
 	a.cuts++
-	a.unanswered("your reply above was cut off: it ran out of room. continue from exactly where it stopped, without repeating what is already written. a request that was being written when it was cut was not made: make it again if it is still needed.", "the reply ran out of room and is taken up where it stopped", "the reply ran out of room · continuing")
+	a.news("your reply above was cut off: it ran out of room. continue from exactly where it stopped, without repeating what is already written. a request that was being written when it was cut was not made: make it again if it is still needed.", "the reply ran out of room and is taken up where it stopped", "the reply ran out of room · continuing")
 	return a.continueEvidence()
 }
 
