@@ -1,6 +1,6 @@
 # providers
 
-`/provider` chooses a configured backend. selecting a profile opens its model catalog unless it has a saved default. `/model` opens the active provider's model picker; `/model exact-model-id` selects an id directly. a session records its provider and model, including when resumed.
+`/provider` chooses a configured backend; the list says what each one is, such as a plan, an api with a key or local models. selecting a profile opens its model catalog unless it has a saved default. `/model` opens the active provider's model picker; `/model exact-model-id` selects an id directly. a session records its provider and model, including when resumed.
 
 | kind | transport | model discovery |
 | --- | --- | --- |

@@ -3,6 +3,7 @@ package config
 import (
 	"encoding/json"
 	"fmt"
+	"net"
 	"net/url"
 	"slices"
 	"strings"
@@ -49,6 +50,46 @@ func (p Provider) Efforts() []string {
 		return []string{"low", "medium", "high", "xhigh", "max"}
 	}
 	return p.Thinking
+}
+
+// ProviderLabel says what a profile is and what it is used with. services that speak another's protocol share its
+// kind, so they are told apart by their address.
+func (c Config) ProviderLabel(name string) string {
+	p := c.Providers[name]
+	base := p.BaseURL
+	if base == "" && p.Kind == "ollama" {
+		base = c.Host
+	}
+	host, server := "", ""
+	if address, err := url.Parse(base); err == nil {
+		host, server = address.Host, address.Hostname()
+	}
+
+	switch p.Kind {
+	case "claude-cli":
+		return "Claude subscription · the installed claude program"
+	case "chatgpt":
+		return "ChatGPT plan · sign-in"
+	case "plugin":
+		return "added by an extension"
+	case "ollama":
+		if ip := net.ParseIP(server); server == "localhost" || ip.IsLoopback() {
+			return "local models through ollama"
+		}
+		return "ollama at " + host
+	case "anthropic":
+		if server == "api.anthropic.com" {
+			return "Anthropic API · key or Console sign-in"
+		}
+		return "Anthropic-compatible API at " + host
+	}
+	switch server {
+	case "api.openai.com":
+		return "OpenAI API · key"
+	case "api.deepseek.com":
+		return "DeepSeek API · key · OpenAI-compatible"
+	}
+	return "OpenAI-compatible API at " + host
 }
 
 // DefaultProviders returns the built-in local, api and cli provider profiles.

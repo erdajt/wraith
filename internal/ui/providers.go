@@ -20,8 +20,8 @@ type providerModelsMsg struct {
 // providerMenu opens the sorted provider picker.
 func (a *App) providerMenu() tea.Cmd {
 	var items []item
-	for name, p := range a.Config.Providers {
-		items = append(items, item{Label: name, Value: name, Detail: p.Kind})
+	for name := range a.Config.Providers {
+		items = append(items, item{Label: name, Value: name, Detail: a.Config.ProviderLabel(name)})
 	}
 	sort.Slice(items, func(i, j int) bool { return items[i].Label < items[j].Label })
 	a.popup = &menu{Kind: "providers", Title: "choose provider", Items: items}

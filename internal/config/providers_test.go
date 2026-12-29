@@ -122,3 +122,24 @@ func TestARetiredCodexProfileGivesWayToChatgpt(t *testing.T) {
 		})
 	}
 }
+
+// TestEveryProviderSaysWhatItIs keeps a service that only speaks another's protocol from reading as that other.
+func TestEveryProviderSaysWhatItIs(t *testing.T) {
+	c := Default()
+	c.Providers["mine"] = Provider{Kind: "openai", BaseURL: "http://127.0.0.1:8000/v1"}
+	c.Providers["gateway"] = Provider{Kind: "anthropic", BaseURL: "https://gateway.example/v1"}
+	c.Providers["gpu"] = Provider{Kind: "ollama", BaseURL: "http://gpu.example:11434"}
+	for name, want := range map[string]string{
+		"ollama": "local models", "openai": "OpenAI API", "anthropic": "Anthropic API", "chatgpt": "ChatGPT plan", "deepseek": "DeepSeek API", "claude": "Claude subscription",
+		"mine": "OpenAI-compatible API at 127.0.0.1:8000", "gateway": "Anthropic-compatible API at gateway.example", "gpu": "ollama at gpu.example:11434",
+	} {
+		if label := c.ProviderLabel(name); !strings.HasPrefix(label, want) {
+			t.Errorf("%s is listed as %q", name, label)
+		}
+	}
+
+	c.Host = "http://gpu.example:11434"
+	if label := c.ProviderLabel("ollama"); label != "ollama at gpu.example:11434" {
+		t.Errorf("a remote host is listed as %q", label)
+	}
+}
