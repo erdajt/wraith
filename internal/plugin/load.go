@@ -81,6 +81,7 @@ func load(parent context.Context, directory string, c config.Config, actions []s
 	L.SetGlobal("wraith", api)
 	e.installConfig(api)
 	e.installJSON(api)
+	e.installText(api)
 	e.installFilesystem(api)
 	e.installTimers(api)
 	e.installHTTP(api)

@@ -81,10 +81,9 @@ func Render(source string, width int, p config.Palette, block int, transforms ..
 		sourceLine = i
 		line := lines[i]
 		trim := strings.TrimSpace(line)
-		indent := len(line) - len(strings.TrimLeft(line, " "))
 
 		if fence != "" {
-			if indent <= 3 && strings.HasPrefix(trim, fence) && strings.Trim(trim, string(fence[0])+" \t") == "" {
+			if editor.ClosesFence(line, fence) {
 				add(paint(p.Border, "╰"+strings.Repeat("─", min(width-1, 40))), false)
 				fence = ""
 				active = -1
@@ -94,17 +93,11 @@ func Render(source string, width int, p config.Palette, block int, transforms ..
 			continue
 		}
 
-		if indent <= 3 && (strings.HasPrefix(trim, "```") || strings.HasPrefix(trim, "~~~")) {
-			n := 0
-			for n < len(trim) && trim[n] == trim[0] {
-				n++
-			}
-			fence = trim[:n]
+		if mark, language := editor.OpenFence(line); mark != "" {
+			fence = mark
 			active = localBlock
 			localBlock++
-			language := strings.TrimSpace(trim[n:])
-			name, _, _ := strings.Cut(language, " ")
-			if block >= 0 && editor.Shell(name) {
+			if block >= 0 && editor.Shell(editor.FenceLanguage(language)) {
 				block++
 				tip := ""
 				if p.Tips {

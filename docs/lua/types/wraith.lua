@@ -112,6 +112,7 @@ wraith.capabilities = {
 	dialogs = true,
 	dialog_questions = true,
 	model_ask = true,
+	text_tools = true,
 	window_ratios = true,
 	window_area = true,
 	terminals = true,

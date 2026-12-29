@@ -42,6 +42,28 @@ function wraith.json.object(value) end
 ---@field sequence integer
 ---@field dropped integer coalesced or omitted capture notifications
 
+---@class Wraith.Diff
+---@field text string unified hunks without a header; empty for two equal texts
+---@field added integer
+---@field removed integer
+---@class Wraith.Fence
+---@field language string in lower case; text when the block names none
+---@field text string
+---@field first integer the line of the opening fence, counted from one
+---@field last integer the line of the closing fence
+---@class Wraith.TextAPI
+wraith.text = wraith.text or {}
+-- compares two texts line by line. behind wraith.capabilities.text_tools.
+---@param before string at most 1 MiB
+---@param after string at most 1 MiB
+---@param options? {context?: integer} 0 to 100 unchanged lines around a change; 3 when left out
+---@return Wraith.Diff
+function wraith.text.diff(before, after, options) end
+-- finds the closed code blocks of a markdown text as the conversation does. behind wraith.capabilities.text_tools.
+---@param text string at most 1 MiB
+---@return Wraith.Fence[]
+function wraith.text.fences(text) end
+
 ---@class Wraith.ResourceAPI
 wraith.resource = wraith.resource or {}
 -- owner-scoped; at most 32 unfinished workers/reservations and 128 retained handles.

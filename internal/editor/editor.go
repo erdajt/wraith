@@ -2,6 +2,7 @@ package editor
 
 import (
 	"bytes"
+	"cmp"
 	"errors"
 	"os"
 	"os/exec"
@@ -19,6 +20,7 @@ type File struct {
 type Block struct {
 	Language, Text string
 	Message        int
+	First, Last    int // the lines of its fences, counted from one
 }
 
 // Prepare creates a private editing file with a baseline for detecting saves.
@@ -86,42 +88,56 @@ func (b Block) Suggested() bool { return Shell(b.Language) }
 // Shell reports whether a fence language names a shell.
 func Shell(language string) bool { return Extension(strings.ToLower(language)) == ".sh" }
 
+// OpenFence returns the mark and the label of a line that opens a markdown fence, and no mark for any other line.
+func OpenFence(line string) (mark, label string) {
+	trim := strings.TrimSpace(line)
+	if indented(line) || !strings.HasPrefix(trim, "```") && !strings.HasPrefix(trim, "~~~") {
+		return "", ""
+	}
+	label = strings.TrimLeft(trim, trim[:1])
+	return trim[:len(trim)-len(label)], strings.TrimSpace(label)
+}
+
+// ClosesFence reports whether a line ends the fence that mark opened.
+func ClosesFence(line, mark string) bool {
+	trim := strings.TrimSpace(line)
+	return !indented(line) && strings.HasPrefix(trim, mark) && strings.Trim(trim, mark[:1]+" \t") == ""
+}
+
+// indented reports whether a line stands too far in to be a fence. a tab reaches the fourth column from wherever it stands.
+func indented(line string) bool {
+	space := line[:len(line)-len(strings.TrimLeft(line, " \t"))]
+	return len(space) > 3 || strings.Contains(space, "\t")
+}
+
+// FenceLanguage is the first word of a fence's label.
+func FenceLanguage(label string) string {
+	if words := strings.Fields(label); len(words) > 0 {
+		return words[0]
+	}
+	return ""
+}
+
 // Blocks extracts complete markdown fences and their language labels.
 func Blocks(text string) []Block {
 	var out []Block
-	var current *Block
+	var current Block
 	var lines []string
 	fence := ""
 
-	for _, line := range strings.Split(text, "\n") {
-		trim := strings.TrimLeft(line, " ")
-		indent := len(line) - len(trim)
-
-		if current == nil {
-			if indent <= 3 && (strings.HasPrefix(trim, "```") || strings.HasPrefix(trim, "~~~")) {
-				ch := trim[0]
-				n := 0
-				for n < len(trim) && trim[n] == ch {
-					n++
-				}
-				fence = trim[:n]
-				lang := strings.Fields(strings.TrimSpace(trim[n:]))
-				name := "text"
-				if len(lang) > 0 {
-					name = strings.ToLower(lang[0])
-				}
-				current = &Block{Language: name}
-				lines = nil
-			}
-		} else if indent <= 3 && strings.HasPrefix(trim, fence) && strings.Trim(trim, string(fence[0])+" \t") == "" {
-			current.Text = strings.Join(lines, "\n") + "\n"
-			out = append(out, *current)
-			current = nil
-		} else {
-			lines = append(lines, line)
+	for i, line := range strings.Split(text, "\n") {
+		switch mark, label := OpenFence(line); {
+		case fence == "" && mark != "":
+			fence, lines = mark, nil
+			current = Block{Language: cmp.Or(strings.ToLower(FenceLanguage(label)), "text"), First: i + 1}
+		case fence != "" && ClosesFence(line, fence):
+			current.Text, current.Last = strings.Join(lines, "\n")+"\n", i+1
+			out = append(out, current)
+			fence = ""
+		case fence != "":
+			lines = append(lines, strings.TrimSuffix(line, "\r"))
 		}
 	}
-
 	return out
 }
 
