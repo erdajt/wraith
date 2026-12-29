@@ -272,7 +272,7 @@ func New(c config.Config, p config.Paths, s session.Session, demo bool, extensio
 	a.shown = a.conversation
 	a.tools = map[string]tool{contextual.CommandTool: a.commandTool()}
 	a.gates = []gate{{"approval", a.approval}}
-	a.returns = []returnHook{{"file sharing", a.shareRead}}
+	a.returns = []returnHook{{"file sharing", a.shareRead}, {"file change", a.approveChange}}
 	a.pictures = terminalOutput()
 	a.resetPrompt(s.Draft)
 	a.windowID, a.nextWindowID = 1, 1

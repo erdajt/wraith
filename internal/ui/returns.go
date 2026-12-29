@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"cmp"
 	"context"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -11,7 +12,7 @@ import (
 // reply. pass is called on the event loop and answers through settle, at once or whenever it is ready, with the
 // reply as it goes on and what it decided: allow; deny, which keeps the reply back and lets the turn go on; or stop,
 // which keeps it back and ends the turn. its context ends when its answer is no longer waited for. a change to a file
-// passes as the tool proposed it, before it is decided on and made.
+// passes as the tool proposed it, and the last hook decides on it.
 type returnHook struct {
 	name string
 	pass func(ctx context.Context, reply toolReplyMsg, settle func(toolReplyMsg, decision, error) tea.Cmd) tea.Cmd
@@ -61,7 +62,7 @@ func (a *App) passReply(call *toolCall, reply toolReplyMsg) tea.Cmd {
 				a.passCall()
 				a.stopAgent("decline")
 				shown := a.Variables.Redact(d.Shown)
-				a.unanswered(a.Variables.Redact(d.Text), shown, shown)
+				a.unanswered(a.Variables.Redact(d.Text), shown, cmp.Or(d.status, shown))
 				return nil
 			case d.Verdict != "deny" && (d.Verdict != "allow" || next.evidence == nil):
 				d = decision{Verdict: "deny", Text: "the " + hook.name + " check gave no valid answer"}

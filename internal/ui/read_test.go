@@ -223,7 +223,7 @@ func TestARowThatWaitsOutlivesAChangeOfModeAndNotAReloadOfTheTools(t *testing.T)
 		return settled(ctx, loop, func() bool { return a.made() == nil })
 	})
 	last := a.Session.Messages[len(a.Session.Messages)-1]
-	if a.held != nil || a.quiet() || a.popup != nil || !a.agentStopped || !strings.Contains(last.Content, "the call to peek was dropped before the user decided on it") {
+	if a.held != nil || a.quiet() || a.popup != nil || !a.agentStopped || !strings.Contains(last.Content, "the call to peek was dropped when the tools were loaded again") {
 		t.Fatalf("held %+v, the conversation ends with %q", a.held, last.Content)
 	}
 }

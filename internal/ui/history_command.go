@@ -283,7 +283,7 @@ func (a *App) finishUnstartedCommand(operation *historyOperation) tea.Cmd {
 	if slices.Contains(a.conversations(), operation.owner) {
 		a.within(operation.owner, func() tea.Cmd {
 			if a.proposal == work.source && a.Session.ID == work.proposal.launch.Session && a.generation == work.proposal.launch.Generation {
-				a.turnDown("the command did not run because its approval changed.", "command approval changed; nothing ran")
+				a.turnDown("the command did not run because its approval changed.", "command approval changed; nothing ran", "command approval changed · nothing ran")
 				a.popup = nil
 			} else if a.agentStopped && work.proposal.Continue && a.Session.ID == work.proposal.launch.Session && a.generation == work.proposal.launch.Generation {
 				a.Session.Answer(work.proposal.answers, session.Message{Role: "notice", Content: "the command did not run: the turn was stopped first.", Shown: "the command did not run: the turn was stopped first"})

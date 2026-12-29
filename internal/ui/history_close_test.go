@@ -22,7 +22,7 @@ func TestCloseSettlesCapturedChangeWithoutPublication(t *testing.T) {
 			}
 			var beforeClose session.FileImage
 			runCapturedChange(t, a, func(ctx context.Context, loop func(func() tea.Cmd), reply toolReplyMsg) error {
-				loop(func() tea.Cmd { return a.startCapturedChange(reply, 16<<20, 128) })
+				loop(func() tea.Cmd { return a.changeAction("apply") })
 				ready, err := captureReady(ctx, a)
 				if err != nil {
 					return err

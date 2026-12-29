@@ -151,30 +151,36 @@ func (a *App) unrecorded(result toolReplyMsg) {
 
 // finishCall stores the reply of a call that is still the conversation's, then calls the model. the call is not
 // made again: a reply with no room waits for compaction and is shortened if it still does not fit. a change to a
-// file the call proposes is decided and made first, and only once. every hook has passed the reply before any of it
-// is kept. the reply is redacted whole before it is cut, so no cut leaves part of a value; a job the call ended gets
-// its notice above it. a call the user was asked about does not count toward those a turn may make unasked.
+// file the call proposes is written at once when every hook let it through, and only once. every hook has passed the
+// reply before any of it is kept. the reply is redacted whole before it is cut, so no cut leaves part of a value; a
+// job the call ended gets its notice above it. a call the user was asked about does not count toward those a turn may
+// make unasked.
 func (a *App) finishCall(result toolReplyMsg) tea.Cmd {
 	a.reconcileCall()
 	call := a.made()
 	if call == nil || call != result.call {
 		return nil
 	}
-	if result.change != nil && result.change.committing {
+	c := result.change
+	if call.returning.asking != nil {
 		return nil
+	}
+	decided := call.returning.passed == len(a.returns)
+	if c != nil && c.prepared && !c.settled && decided {
+		return a.startCapturedChange(result, a.Config.Execution.FileHistoryBytes, a.Config.Execution.FileHistoryRecords)
 	}
 	if a.historyWork != nil || !a.canContinue() {
 		call.result = &result
 		return nil
 	}
-	if call.returning.asking != nil {
-		return nil
-	}
-	if call.returning.passed < len(a.returns) {
+	if !decided {
 		return a.passReply(call, result)
 	}
-	if result.change != nil && !result.change.settled {
-		return a.offerChange(result)
+	if c != nil && !c.prepared {
+		if err := a.prepareChange(c); err != nil {
+			result = refused(result, err.Error())
+		}
+		return a.finishCall(result)
 	}
 	e := *result.evidence
 	e.Output, e.Title, e.Error = a.Variables.Redact(e.Output), a.Variables.Redact(e.Title), a.Variables.Redact(e.Error)
@@ -230,7 +236,7 @@ func (a *App) finishCall(result toolReplyMsg) tea.Cmd {
 		return nil
 	}
 	a.passCall()
-	if (result.change == nil || !result.change.asks) && !call.returning.asked {
+	if !call.returning.asked {
 		a.toolCalls++
 	}
 	a.Session = candidate
@@ -289,29 +295,30 @@ func (a *App) reconcileCall() {
 	}
 
 	a.dropHeld()
-	a.closeQuestion("change")
+	end := func(text, shown, status string) {
+		a.agentStopped = true
+		a.unanswered(text, shown, status)
+		a.dropWaiting("the turn was stopped")
+	}
 
 	if authorized {
 		if !moved {
-			a.agentStopped = true
-			a.unanswered("the tool context changed after authorizing the file change; its outcome is still being saved. inspect the file before changing it again.", "tool reply dropped · file change outcome is being saved", "tool context changed · inspect the file")
+			end("the tool context changed after authorizing the file change; its outcome is still being saved. inspect the file before changing it again.", "tool reply dropped · file change outcome is being saved", "tool context changed · inspect the file")
 		}
 		return
 	}
 	if changed {
 		if !moved {
-			a.agentStopped = true
 			text := "the file change was applied, but its tool reply was dropped when the tool context changed. read the file before changing it again."
 			if call.result.change.uncertain {
 				text = "the file was replaced, but its final state or durability could not be verified. its tool reply was dropped when the tool context changed; inspect the file before retrying."
 			}
-			a.unanswered(text, "the file was replaced · its tool reply was dropped", "tool context changed · inspect the changed file before retrying")
+			end(text, "the file was replaced · its tool reply was dropped", "tool context changed · inspect the changed file before retrying")
 		}
 		return
 	}
 	if !moved && !again && !a.agentStopped {
-		a.agentStopped = true
-		a.unanswered("the call to "+call.request.Name+" was dropped before the user decided on it: the tools were loaded again. nothing was shared or changed.", "the call to "+call.request.Name+" was dropped: the tools were loaded again", "the tools were loaded again · the request that waited was dropped")
+		end("the call to "+call.request.Name+" was dropped when the tools were loaded again. nothing was shared or changed.", "the call to "+call.request.Name+" was dropped: the tools were loaded again", "the tools were loaded again · the request that waited was dropped")
 	}
 }
 

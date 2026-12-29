@@ -22,10 +22,16 @@ type fileCaptureWork struct {
 	progress             *captureProgress
 }
 
-// startCapturedChange freezes the original permission while reserving its history asynchronously.
+// startCapturedChange freezes the original permission while reserving its history asynchronously. an edit of the
+// user's waits for work on file history instead of being lost to it.
 func (a *App) startCapturedChange(reply toolReplyMsg, maxBytes, maxRecords int) tea.Cmd {
 	a.reconcileCall()
-	if a.historyWork != nil || a.admission != nil || a.made() == nil || a.made() != reply.call || reply.change == nil || !reply.change.prepared || reply.change.settled || reply.change.committing {
+	c := reply.change
+	if a.made() == nil || a.made() != reply.call || c == nil || !c.prepared || c.settled || c.committing {
+		return nil
+	}
+	a.made().result = &reply
+	if c.editor == nil && (a.historyWork != nil || a.admission != nil) {
 		return nil
 	}
 	select {
@@ -34,12 +40,13 @@ func (a *App) startCapturedChange(reply toolReplyMsg, maxBytes, maxRecords int) 
 	default:
 	}
 
-	a.made().result = &reply
-	work := &fileCaptureWork{reply: reply, source: a.made().result, change: *reply.change, request: captureRequest{writer: a.Session.ID, generation: a.generation, action: session.ID(), kind: "host"}, maxBytes: maxBytes, maxRecords: maxRecords}
+	c.committing = true
 	operation := a.newHistoryOperation()
-	work.request.group = a.captureGroup(operation.root)
-	operation.file = work
-	reply.change.committing = true
+	operation.file = &fileCaptureWork{editor: c.editor, reply: reply, source: a.made().result, change: *c, request: captureRequest{writer: a.Session.ID, generation: a.generation, action: session.ID(), kind: "host", group: a.captureGroup(operation.root)}, maxBytes: maxBytes, maxRecords: maxRecords}
+	if c.editor != nil {
+		a.pendingFileEdit = operation
+		return nil
+	}
 	a.historyWork, a.popup = operation, nil
 	return a.dispatchCapturedChange(operation, "prepare", nil)
 }
@@ -174,8 +181,7 @@ func (a *App) capturedChangeCurrent(operation *historyOperation) bool {
 			return nil
 		}
 
-		asks, _ := a.changeAsks(work.change.target)
-		current = work.authorized || !asks || work.change.asks
+		current = work.authorized || change.standing == nil || change.standing()
 		return nil
 	})
 	select {
@@ -285,15 +291,22 @@ func (a *App) publishCapturedChange(operation *historyOperation) tea.Cmd {
 	return cmd
 }
 
-// cancelCapturedCaller retires only the original request, preserving a newer turn.
+// cancelCapturedCaller retires only the original request, preserving a newer turn, and tells what became of the file.
 func (a *App) cancelCapturedCaller(operation *historyOperation) {
 	if operation.file.reply.call == nil || !slices.Contains(a.conversations(), operation.owner) {
 		return
 	}
 	a.within(operation.owner, func() tea.Cmd {
+		call, outcome := operation.file.reply.call, operation.file.mutation
+		if a.made() == call {
+			c := operation.file.reply.change
+			c.committing, c.settled, c.uncertain = !outcome.written, outcome.written, outcome.written && outcome.err != nil
+		}
 		a.reconcileCall()
-		if a.made() == operation.file.reply.call {
-			a.declineChange()
+		if a.made() == call {
+			a.notice = "something changed in the workspace · the turn was stopped"
+			a.giveUpCall("something changed in the workspace", "something changed in the workspace")
+			a.stopAgent("context")
 		}
 		return nil
 	})

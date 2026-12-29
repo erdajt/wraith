@@ -413,7 +413,7 @@ func settledChangeEnds(t *testing.T, end string) {
 				checkErr = err
 				return nil
 			}
-			a.applyChange(*result)
+			a.startCapturedChange(*result, 16<<20, 128)
 			after, err := fileImage(path)
 			if err != nil || after.State != before.State || a.made().result != result {
 				checkErr = errors.New("repeated apply changed the settled result or file")

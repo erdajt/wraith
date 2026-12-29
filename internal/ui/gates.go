@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"slices"
@@ -22,13 +23,15 @@ type gate struct {
 
 // decision is what a gate says of a call: allow; deny, which tells the model and lets the turn go on; stop, which
 // tells the model and ends the turn; or replace, which puts other arguments before every gate again. asked says
-// that the user decided, so the call does not count toward the limit of the turn. failed is why a tool could not be
-// called at all, which its row shows as a failed call.
+// that the user decided, so the call does not count toward the limit of the turn. status is what the status line says
+// of a refusal, which is what the row says unless it is set. failed is why a tool could not be called at all, which
+// its row shows as a failed call.
 type decision struct {
 	Verdict     string
 	Arguments   json.RawMessage
 	Text, Shown string
 	Asked       bool
+	status      string
 	failed      error
 }
 
@@ -176,11 +179,7 @@ func (a *App) refuse(call *pendingCall, d decision) tea.Cmd {
 	if d.Verdict == "stop" {
 		a.stopAgent("decline")
 	}
-	status := "the call to " + call.Name + " was not made"
-	if answer.Shown != "" {
-		status = answer.Shown
-	}
-	a.persist(status)
+	a.persist(cmp.Or(d.status, answer.Shown, "the call to "+call.Name+" was not made"))
 	if a.agentStopped {
 		return nil
 	}

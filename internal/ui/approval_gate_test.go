@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -77,6 +78,32 @@ func TestADeclinedOrStoppedCallIsAnsweredOnce(t *testing.T) {
 			}
 			if !a.agentStopped || a.toolCalls != 0 || a.proposal != nil || a.popup != nil || a.held != nil || a.taken() != nil || a.busy || len(seen) != 0 || len(a.jobs.Snapshot()) != 0 {
 				t.Fatalf("%s %s: the turn went on: %q", name, how, a.notice)
+			}
+		}
+	}
+}
+
+// TestADeclineThatCouldNotBeSavedSaysSo keeps the failure on the status line, for a request of a call and one without.
+func TestADeclineThatCouldNotBeSavedSaysSo(t *testing.T) {
+	for _, called := range []bool{true, false} {
+		for _, fails := range []bool{false, true} {
+			a, _ := approvalApp(t, "")
+			if called {
+				makes(a, "request_command", askedCalls["request_command"])
+			} else {
+				a.proposal = &proposal{Command: "printf alpha", Continue: true}
+			}
+			want := "command declined"
+			if fails {
+				blocked := filepath.Join(t.TempDir(), "blocked")
+				if err := os.WriteFile(blocked, nil, 0o600); err != nil {
+					t.Fatal(err)
+				}
+				a.Store.Root, want = blocked, "save failed: "
+			}
+			a.declineCommand()
+			if !strings.HasPrefix(a.notice, want) || a.proposal != nil || !a.agentStopped {
+				t.Fatalf("called %t, fails %t: the status line says %q", called, fails, a.notice)
 			}
 		}
 	}

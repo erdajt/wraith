@@ -18,7 +18,7 @@ import (
 func TestCapturedReplyRetiresBeforeQueuedPromptAcquiresHistory(t *testing.T) {
 	a, seen := changing(t, "manual")
 	runCapturedChange(t, a, func(ctx context.Context, loop func(func() tea.Cmd), reply toolReplyMsg) error {
-		loop(func() tea.Cmd { return a.startCapturedChange(reply, 16<<20, 128) })
+		loop(func() tea.Cmd { return a.changeAction("apply") })
 		prepared, err := captureReady(ctx, a)
 		if err != nil {
 			return err
@@ -226,7 +226,7 @@ func TestFailedFileHistoryHoldsWorkAndRetriesItsOriginalRoot(t *testing.T) {
 			a, seen := changing(t, "manual")
 			root := a.Session.ID
 			runCapturedChange(t, a, func(ctx context.Context, loop func(func() tea.Cmd), reply toolReplyMsg) error {
-				loop(func() tea.Cmd { return a.startCapturedChange(reply, 16<<20, 128) })
+				loop(func() tea.Cmd { return a.changeAction("apply") })
 				prepared, err := captureReady(ctx, a)
 				if err != nil {
 					return err

@@ -67,15 +67,15 @@ func (a *App) declineCommand() {
 	} else if p != nil && p.Command != "" {
 		what = "the command " + a.Variables.Redact(strings.Join(strings.Fields(p.Command), " "))
 	}
-	a.turnDown("the user declined "+what+"; it was not executed.", "you declined "+what)
+	a.turnDown("the user declined "+what+"; it was not executed.", "you declined "+what, "command declined")
 }
 
 // turnDown ends a request without running it and tells the model why, in the words of whoever refused it.
-// shown is what the row says to the user.
-func (a *App) turnDown(why, shown string) {
+// shown is what the row says to the user, status what the status line says.
+func (a *App) turnDown(why, shown, status string) {
 	if p := a.proposal; p != nil && p.settle != nil {
-		p.settle(decision{Verdict: "stop", Text: why, Shown: shown, Asked: true}, nil)
-		a.notice = "command declined"
+		a.notice = status
+		p.settle(decision{Verdict: "stop", Text: why, Shown: shown, Asked: true, status: status}, nil)
 		return
 	}
 	if a.policyCancel != nil {
@@ -85,11 +85,12 @@ func (a *App) turnDown(why, shown string) {
 	if a.proposal != nil && a.proposal.Continue {
 		a.stopAgent("decline")
 		a.Session.Add(session.Message{Role: "notice", Content: why, Shown: shown})
-		a.persist("command declined")
+		a.persist(status)
+		return
 	}
 
 	a.proposal = nil
-	a.notice = "command declined"
+	a.notice = status
 }
 
 // stopAgent clears pending actions and stops the commands the current turn still waits on; cause names who ended them.
@@ -110,7 +111,6 @@ func (a *App) stopAgent(cause string) {
 	a.cancelCall()
 	a.dropRequest()
 	a.dropHeld()
-	a.closeQuestion("change")
 
 	a.streamStopped = true
 	a.endDrafts("cancelled", a.partial.Content)

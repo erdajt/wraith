@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -19,6 +20,9 @@ const (
 	diffKept    = 64 << 10
 )
 
+// fileChange is a change to a file a tool proposes: the whole text the file is to hold. settle is set while the user
+// is asked about it. standing is set when nobody was, and says until it is written whether that still holds. editor
+// is the edit of the user's the text comes from.
 type fileChange struct {
 	Path    string `json:"path"`
 	Content string `json:"content"`
@@ -27,8 +31,10 @@ type fileChange struct {
 	before         session.FileImage
 	unified        string
 	added, removed int
-	asks           bool
 	concern        string
+	settle         func(toolReplyMsg, decision) tea.Cmd
+	standing       func() bool
+	editor         *editorCompletion
 
 	prepared, edited, committing, settled, uncertain bool
 }
@@ -75,7 +81,7 @@ func (a *App) offered() *fileChange {
 	return a.made().result.change
 }
 
-// prepareChange reads the file a change is for and works out what the change would do to it and who decides.
+// prepareChange reads the file a change is for and works out what the change would do to it.
 // neither the file nor the new text may be larger than changeLimit.
 func (a *App) prepareChange(c *fileChange) error {
 	if strings.TrimSpace(c.Path) == "" || strings.ContainsRune(c.Path, 0) {
@@ -103,7 +109,6 @@ func (a *App) prepareChange(c *fileChange) error {
 
 	c.target = target
 	c.unified, c.added, c.removed = diff.Unified(string(c.before.Data), c.Content, 3)
-	c.asks, c.concern = a.changeAsks(target)
 	c.prepared = true
 	return nil
 }
@@ -141,23 +146,35 @@ func (a *App) changeAsks(target string) (bool, string) {
 	return true, ""
 }
 
-// offerChange takes the change a tool call proposed to whoever decides on it: nobody, or the user in a dialog
-// that waits until their input is free. a change that cannot be made is the call's failure.
-func (a *App) offerChange(result toolReplyMsg) tea.Cmd {
-	c := result.change
-	if c.committing {
-		return nil
+// approveChange is the hook that puts a proposed change to whoever decides on it: nobody, or the user. it comes last
+// and works out the change as the hooks before it left it, so what is decided on is what is written.
+func (a *App) approveChange(_ context.Context, reply toolReplyMsg, settle func(toolReplyMsg, decision, error) tea.Cmd) tea.Cmd {
+	c := reply.change
+	if c == nil {
+		return settle(reply, decision{Verdict: "allow"}, nil)
 	}
-	if !c.prepared {
-		if err := a.prepareChange(c); err != nil {
-			return a.refuseChange(result, err.Error())
+	if err := a.prepareChange(c); err != nil {
+		return settle(refused(reply, err.Error()), decision{Verdict: "allow"}, nil)
+	}
+	asks, concern := a.changeAsks(c.target)
+	if !asks {
+		c.standing = func() bool {
+			asks, _ := a.changeAsks(c.target)
+			return !asks
 		}
+		return settle(reply, decision{Verdict: "allow"}, nil)
 	}
-	if !c.asks {
-		return a.applyChange(result)
+
+	c.concern = concern
+	c.settle = func(reply toolReplyMsg, d decision) tea.Cmd {
+		d.Asked = true
+		return settle(reply, d, nil)
 	}
-	a.made().result = &result
-	row := fmt.Sprintf("%s · +%d −%d", result.evidence.Message().Activity().Headline, c.added, c.removed)
+	a.made().returning.closed = func() {
+		c.settle = nil
+		a.closeQuestion("change")
+	}
+	row := fmt.Sprintf("%s · +%d −%d", reply.evidence.Message().Activity().Headline, c.added, c.removed)
 	return a.propose(a.changeQuestion(c, a.Variables.Redact(row)))
 }
 
@@ -166,11 +183,8 @@ func (a *App) offerChange(result toolReplyMsg) tea.Cmd {
 func (a *App) changeQuestion(c *fileChange, row string) *question {
 	q := &question{
 		owner: "change", label: "file change", row: row, settled: []string{"apply"}, whole: true,
-		answer: func(_ *menu, choice string) tea.Cmd { return a.changeAction(choice) },
-		decline: func() tea.Cmd {
-			a.declineChange()
-			return nil
-		},
+		answer:  func(_ *menu, choice string) tea.Cmd { return a.changeAction(choice) },
+		decline: a.declineChange,
 	}
 	q.open = func() tea.Cmd {
 		a.popup = &menu{Kind: "change", Title: a.asker("file change · " + a.pathShown(c.target)), Asks: q, Items: []item{
@@ -186,37 +200,19 @@ func (a *App) changeQuestion(c *fileChange, row string) *question {
 	return q
 }
 
-// refuseChange answers a tool call whose change was not made with the reason, and the turn goes on.
-func (a *App) refuseChange(result toolReplyMsg, why string) tea.Cmd {
-	failed := *result.evidence
+// refused is the reply of a call whose change was not made, with the reason.
+func refused(reply toolReplyMsg, why string) toolReplyMsg {
+	failed := *reply.evidence
 	failed.Output, failed.Title, failed.Error = "", "", why
-	result.change, result.evidence = nil, &failed
-	return a.finishCall(result)
-}
-
-// applyChange captures the approved change before authorizing its filesystem effect.
-func (a *App) applyChange(result toolReplyMsg) tea.Cmd {
-	if a.historyWork != nil {
-		a.notice = "file history is busy · wait or /retry before deciding"
-		return nil
-	}
-	if a.admission != nil {
-		a.notice = "a new prompt is waiting · retry or cancel it before deciding"
-		return nil
-	}
-
-	c := result.change
-	if c.settled || c.committing {
-		return nil
-	}
-	return a.startCapturedChange(result, a.Config.Execution.FileHistoryBytes, a.Config.Execution.FileHistoryRecords)
+	reply.change, reply.evidence = nil, &failed
+	return reply
 }
 
 // finishChange publishes an observed write without repeating its filesystem effect.
 func (a *App) finishChange(result toolReplyMsg, outcome fileMutation) tea.Cmd {
 	c := result.change
 	if outcome.err != nil && !outcome.written {
-		return a.refuseChange(result, outcome.err.Error())
+		return a.finishCall(refused(result, outcome.err.Error()))
 	}
 	c.settled = true
 	if outcome.err != nil {
@@ -288,81 +284,81 @@ func (a *App) changeAction(action string) tea.Cmd {
 		a.popup = nil
 		return nil
 	}
-	if c.committing && action != "cancel" && action != "modify" && action != "view" {
-		return nil
-	}
 
 	switch action {
-	case "apply":
-		a.popup = nil
-		return a.applyChange(*a.made().result)
-	case "edit":
+	case "view":
+		a.showDiff("full diff · "+a.pathShown(c.target), string(c.before.Data), c.Content)
+		a.popup.Hints = "esc returns to the change"
+		return nil
+	case "modify":
+		what := a.Variables.Redact(a.pathShown(c.target))
+		cmd := a.stopChange("the user did not make the change to "+what+" and asks for a different one in their next message; the file was not changed.", "the change to "+what+" was not made: you ask for a different one", "say what to change · the file was not changed")
+		if a.onScreen() {
+			a.focus, a.Prompt.Mode = "prompt", "insert"
+		}
+		return cmd
+	case "cancel":
+		return a.declineChange()
+	}
+
+	switch {
+	case c.settle == nil:
+		return nil
+	case a.historyWork != nil:
+		a.notice = "file history is busy · wait or /retry before deciding"
+		return nil
+	case a.admission != nil:
+		a.notice = "a new prompt is waiting · retry or cancel it before deciding"
+		return nil
+	case action == "edit":
 		if a.popup == nil {
 			a.changeQuestion(c, "").open()
 		}
 		return a.edit("change", "", c.Content, -1)
-	case "view":
-		a.showDiff("full diff · "+a.pathShown(c.target), string(c.before.Data), c.Content)
-		a.popup.Hints = "esc returns to the change"
-	case "modify":
-		if a.changeAuthorized() {
-			a.declineChange()
-			if a.onScreen() {
-				a.focus, a.Prompt.Mode = "prompt", "insert"
-			}
-			return nil
-		}
-		what := a.Variables.Redact(a.pathShown(c.target))
-		a.popup = nil
-		a.stopAgent("decline")
-		a.unanswered("the user did not make the change to "+what+" and asks for a different one in their next message; the file was not changed.", "the change to "+what+" was not made: you ask for a different one", "say what to change · the file was not changed")
-		if a.onScreen() {
-			a.focus, a.Prompt.Mode = "prompt", "insert"
-		}
-	case "cancel":
-		a.declineChange()
 	}
-	return nil
+	return c.settle(*a.made().result, decision{Verdict: "allow"})
 }
 
-// changeEdited takes back the text of an offered change from the user's editor. a text they changed is theirs to
-// apply, so it is written at once; one they left as it was brings the question back. an editor that only ended
-// the last line, as vim does on saving, changed nothing.
+// changeEdited takes back what the user's editor left of an offered change that is not to be written: a text too
+// large to be, one they left as it was, which brings the question back, or the one the file already held. an editor
+// that only ended the last line, as vim does on saving, changed nothing.
 func (a *App) changeEdited(text string) (tea.Cmd, bool) {
 	c := a.offered()
 	switch {
-	case c == nil || c.committing:
+	case c == nil || c.settle == nil:
 		a.notice = "the change is no longer waiting"
-		return nil, false
 	case len(text) > changeLimit:
 		a.notice = fmt.Sprintf("the new text is larger than %d kib", changeLimit>>10)
-		return nil, false
 	case strings.TrimSuffix(text, "\n") == strings.TrimSuffix(c.Content, "\n"):
 		a.notice = "nothing changed in the editor · the change still waits for you"
 		return nil, true
 	case c.before.State.Exists && text == string(c.before.Data):
-		return a.refuseChange(*a.made().result, "the user set the text back to what the file already held: nothing was changed"), true
+		return c.settle(refused(*a.made().result, "the user set the text back to what the file already held: nothing was changed"), decision{Verdict: "allow"}), true
 	}
-	c.Content, c.edited = text, true
-	c.unified, c.added, c.removed = diff.Unified(string(c.before.Data), text, 3)
-	cmd := a.applyChange(*a.made().result)
-	return cmd, c.settled && !c.uncertain
+	return nil, false
 }
 
 // declineChange leaves the file as it is, ends the turn that asked for the change and tells the model.
-func (a *App) declineChange() {
+func (a *App) declineChange() tea.Cmd {
 	what := "the change"
 	if c := a.offered(); c != nil {
 		what = "the change to " + a.Variables.Redact(a.pathShown(c.target))
 	}
-	authorized := a.changeAuthorized()
-	a.popup = nil
-	a.stopAgent("decline")
-	if authorized {
-		a.unanswered("the user stopped the turn after authorizing the file change; its outcome is still being saved. inspect the file before changing it again.", "turn stopped · file change outcome is being saved", "inspect the file · its write was already authorized")
-		return
+	return a.stopChange("the user declined "+what+"; the file was not changed.", "you declined "+what, "change declined")
+}
+
+// stopChange ends the turn that proposed a change, for the reason given. a change that was decided on already may be
+// on its way to the file: then the model is told that instead.
+func (a *App) stopChange(why, shown, status string) tea.Cmd {
+	if c := a.offered(); c != nil && c.settle != nil {
+		return c.settle(*a.made().result, decision{Verdict: "stop", Text: why, Shown: shown, status: status})
 	}
-	a.unanswered("the user declined "+what+"; the file was not changed.", "you declined "+what, "change declined")
+	if a.changeAuthorized() {
+		why, shown, status = "the user stopped the turn after authorizing the file change; its outcome is still being saved. inspect the file before changing it again.", "turn stopped · file change outcome is being saved", "inspect the file · its write was already authorized"
+	}
+	a.stopAgent("decline")
+	a.unanswered(why, shown, status)
+	return nil
 }
 
 // undoChanges restores the latest captured assistant turn through durable history.

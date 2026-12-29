@@ -63,7 +63,7 @@ func TestCapturedChangePublishesOnceAfterDurableOutcome(t *testing.T) {
 	var prepared, applied historyReadyMsg
 	var frozen bool
 	runCapturedChange(t, a, func(ctx context.Context, loop func(func() tea.Cmd), reply toolReplyMsg) error {
-		loop(func() tea.Cmd { return a.startCapturedChange(reply, 16<<20, 128) })
+		loop(func() tea.Cmd { return a.changeAction("apply") })
 		var err error
 		prepared, err = captureReady(ctx, a)
 		if err != nil {
@@ -113,7 +113,12 @@ func TestCapturedChangeCancellationTracksAuthorization(t *testing.T) {
 			a, seen := changing(t, mode)
 			authorized := strings.Contains(boundary, "after write")
 			runCapturedChange(t, a, func(ctx context.Context, loop func(func() tea.Cmd), reply toolReplyMsg) error {
-				loop(func() tea.Cmd { return a.startCapturedChange(reply, 16<<20, 128) })
+				loop(func() tea.Cmd {
+					if mode == "auto" {
+						return a.finishCall(reply)
+					}
+					return a.changeAction("apply")
+				})
 				ready, err := captureReady(ctx, a)
 				if err != nil {
 					return err
@@ -263,7 +268,7 @@ func TestCapturedChangeLoadFailureReleasesWithoutReservation(t *testing.T) {
 		t.Fatal(err)
 	}
 	runCapturedChange(t, a, func(ctx context.Context, loop func(func() tea.Cmd), reply toolReplyMsg) error {
-		loop(func() tea.Cmd { return a.startCapturedChange(reply, 16<<20, 128) })
+		loop(func() tea.Cmd { return a.changeAction("apply") })
 		ready, err := captureReady(ctx, a)
 		if err != nil {
 			return err
@@ -292,7 +297,7 @@ func TestCapturedChangeWaitsForWriterReferenceSave(t *testing.T) {
 	a, seen := changing(t, "manual")
 	var action string
 	runCapturedChange(t, a, func(ctx context.Context, loop func(func() tea.Cmd), reply toolReplyMsg) error {
-		loop(func() tea.Cmd { return a.startCapturedChange(reply, 16<<20, 128) })
+		loop(func() tea.Cmd { return a.changeAction("apply") })
 		ready, err := captureReady(ctx, a)
 		if err != nil {
 			return err

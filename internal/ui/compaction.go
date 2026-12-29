@@ -273,7 +273,6 @@ func (a *App) giveUpCall(by, shown string) {
 	end, _ := a.unfinished(by, shown)
 	a.passCall()
 	a.closeQuestion("room")
-	a.closeQuestion("change")
 	a.unanswered(end.Content, end.Shown, a.notice)
 }
 

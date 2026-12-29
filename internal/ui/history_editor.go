@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"os"
@@ -25,48 +26,38 @@ func (a *App) receiveCapturedEdit(message editedMsg, maxBytes, maxRecords int) t
 		return cmd
 	}
 
-	var operation *historyOperation
-	a.within(completion.origin.owner, func() tea.Cmd {
+	cmd = a.within(completion.origin.owner, func() tea.Cmd {
 		change := message.Change
 		if completion.err != nil || change == nil || change.settled || change.committing || len(completion.text) > changeLimit || a.Session.ID != message.SessionID {
 			return nil
 		}
-		kind := "editor"
-		if message.Kind == "change" {
-			if a.made() != message.Call || a.offered() != change || strings.TrimSuffix(completion.text, "\n") == strings.TrimSuffix(change.Content, "\n") {
-				return nil
-			}
-			kind = "host"
-		}
 		if change.before.State.Exists && completion.text == string(change.before.Data) {
 			return nil
 		}
-
-		change.Content = completion.text
-		work := &fileCaptureWork{editor: completion, change: *change, request: captureRequest{writer: a.Session.ID, generation: a.generation, action: session.ID(), kind: kind}, maxBytes: maxBytes, maxRecords: maxRecords}
-		if work.request.generation == "" {
-			work.request.generation = session.ID()
-		}
-		if kind == "host" {
-			change.edited = true
+		if message.Kind == "change" {
+			if a.made() != message.Call || a.offered() != change || change.settle == nil || strings.TrimSuffix(completion.text, "\n") == strings.TrimSuffix(change.Content, "\n") {
+				return nil
+			}
+			change.Content, change.edited, change.editor = completion.text, true, completion
 			change.unified, change.added, change.removed = diff.Unified(string(change.before.Data), change.Content, 3)
-			work.reply, work.source = *a.made().result, a.made().result
+			return change.settle(*a.made().result, decision{Verdict: "allow"})
 		}
-		change.committing = true
-		operation = a.newHistoryOperation()
-		work.request.group = a.captureGroup(operation.root)
-		operation.file = work
+
+		change.Content, change.committing = completion.text, true
+		operation := a.newHistoryOperation()
+		operation.file = &fileCaptureWork{editor: completion, change: *change, request: captureRequest{writer: a.Session.ID, generation: cmp.Or(a.generation, session.ID()), action: session.ID(), kind: "editor", group: a.captureGroup(operation.root)}, maxBytes: maxBytes, maxRecords: maxRecords}
+		a.pendingFileEdit = operation
 		return nil
 	})
-	if operation == nil {
-		return a.finishEditorCompletion(completion)
+	if a.pendingFileEdit == nil {
+		return tea.Batch(cmd, a.finishEditorCompletion(completion))
 	}
 
-	a.pendingFileEdit, a.editing = operation, false
+	a.editing = false
 	a.unlend()
 	completion.origin.capture(a)
 	a.editorOrigin = completion.origin
-	return a.startPendingFileEdit()
+	return tea.Batch(cmd, a.startPendingFileEdit())
 }
 
 // startPendingFileEdit transfers the original receipt, never rereading its editor file.

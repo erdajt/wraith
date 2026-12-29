@@ -253,6 +253,8 @@ func (a *App) unfinished(by, shown string) (session.Message, bool) {
 		text, row = "the file the last tool call asked to read was not given to you: "+by+" before it was decided on.", "the file was not shared: "+shown+" first"
 	case a.changeAuthorized():
 		text, row = "the last file change was authorized before "+by+"; its outcome is being saved. inspect the file before changing it again.", "file change outcome is being saved"
+	case a.offered() != nil && a.offered().committing:
+		text, row = "the change the last tool call asked for was not made: "+by+" before it was written.", "the change was not made: "+shown+" first"
 	case a.offered() != nil && !a.offered().settled:
 		text, row = "the change the last tool call asked for was not made: "+by+" before it was decided on.", "the change was not made: "+shown+" first"
 	case a.offered() != nil && a.offered().uncertain:
