@@ -19,6 +19,9 @@ import (
 // built with the race detector, where the same work takes several times as long, can measure the same work.
 var callbackBudget = 250 * time.Millisecond
 
+// observerBudget is the same limit for one observer of an event.
+var observerBudget = 50 * time.Millisecond
+
 // Command describes a visible command and its generation-local callbacks.
 type Command struct {
 	Name, Description, Callback, Complete string

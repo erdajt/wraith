@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"time"
 
 	lua "github.com/yuin/gopher-lua"
 )
@@ -32,7 +31,7 @@ func (e *engine) invokeObservers(parent context.Context, event string, listeners
 
 		before := e.captureRegistry()
 		e.owner = owner
-		ctx, cancel := context.WithTimeout(parent, 50*time.Millisecond)
+		ctx, cancel := context.WithTimeout(parent, observerBudget)
 		e.L.SetContext(ctx)
 		argument, err := e.invocationContext(encodeValue(e.L, e.snapshot), nil)
 		if err == nil {
