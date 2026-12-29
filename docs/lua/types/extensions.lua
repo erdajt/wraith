@@ -236,6 +236,10 @@ wraith.tools = wraith.tools or {}
 function wraith.tools.register(name, options) end
 ---@param name string
 function wraith.tools.unregister(name) end
+-- leaves the answer a call gets if its turn goes on before the job it started has ended. behind wraith.capabilities.tools_meanwhile.
+---@param id string ctx.invocation.id
+---@param answer {text: string, summary?: string, after_ms?: integer}
+function wraith.tools.meanwhile(id, answer) end
 
 ---@class Wraith.ConversationRun
 ---@field prompt string first user message, or the next one when resuming

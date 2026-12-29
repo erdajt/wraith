@@ -246,7 +246,7 @@ func (a *App) forgetJob(owner, id string) error {
 
 // stopJobsOf ends what a call that is given up has started.
 func (a *App) stopJobsOf(call *toolCall, cause string) {
-	if call == nil {
+	if call == nil || call.early {
 		return
 	}
 	for _, id := range call.jobs {
@@ -259,4 +259,39 @@ func (a *App) settledBy(result toolReplyMsg) bool {
 	return result.job != "" && slices.ContainsFunc(a.unsettled(), func(r runner.Record) bool {
 		return r.ID == result.job && r.Session == a.Session.ID && r.Owner == plugin.PackageOf(result.call.prepared.definition.Owner)
 	})
+}
+
+// answerMeanwhile keeps the answer a call gets if its turn goes on before its job has ended.
+func (a *App) answerMeanwhile(invocation string, answer plugin.Meanwhile) {
+	if call := a.callBy(invocation); call != nil {
+		call.meanwhile, call.since = answer, time.Now()
+	}
+}
+
+// goesOn reports whether the turn can go on without the answer of a call, because a job of it carries the work on.
+func (call *toolCall) goesOn() bool {
+	return call != nil && len(call.jobs) > 0 && (call.early || call.result == nil)
+}
+
+// goOn answers a call whose job still runs or has yet to be told of, so that its turn can go on, and reports whether it
+// did. the job goes on by itself, and a later reply of the tool is not listened to.
+func (a *App) goOn(call *toolCall) bool {
+	if !call.goesOn() || call.early {
+		return false
+	}
+	answer := toolResult{text: "the call goes on as job " + strings.Join(call.jobs, ", ") + ". its answer is not here yet.", summary: "goes on in the background"}
+	if call.meanwhile.Text != "" {
+		answer = toolResult{text: call.meanwhile.Text, summary: call.meanwhile.Summary}
+	}
+	reply := call.reply(answer)
+	call.early, call.result = true, &reply
+	call.cancel()
+	return true
+}
+
+// waitedEnough reports whether the turn has to go on without the answer of a call: its time is over, or the user has
+// something to say.
+func (a *App) waitedEnough(call *toolCall) bool {
+	after := time.Duration(call.meanwhile.AfterMS) * time.Millisecond
+	return after > 0 && time.Since(call.since) >= after || len(a.queued) > 0 && !a.queuedDraft
 }

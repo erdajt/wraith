@@ -38,6 +38,9 @@ func (a *App) runCall() tea.Cmd {
 		return nil
 	}
 	if call.made != nil {
+		if a.waitedEnough(call.made) {
+			a.goOn(call.made)
+		}
 		if call.made.result != nil && a.canContinue() {
 			return a.finishCall(*call.made.result)
 		}
@@ -300,7 +303,7 @@ func (a *App) deferCall() tea.Cmd {
 // the user's answer goes with it, question and row: a call that is still wanted is made again and asks again,
 // and one that is not is told to the model. a change of mode leaves a call and its question as they are, and a
 // reply that was kept back holds nothing a change could concern: its call is not made again. neither is one that
-// started a job, or the job would run twice.
+// started a job, or the job would run twice; when its tools are loaded again, the turn goes on without the answer.
 func (a *App) reconcileCall() {
 	call := a.made()
 	if call == nil {
@@ -309,6 +312,9 @@ func (a *App) reconcileCall() {
 	moved := call.session != a.Session.ID || call.generation != a.generation
 	ownerChanged := moved || call.runtime != a.plugins
 	if call.returning.kept && !moved && !a.agentStopped {
+		return
+	}
+	if !moved && !a.agentStopped && (call.early || ownerChanged && a.goOn(call)) {
 		return
 	}
 	if !ownerChanged && !a.agentStopped && (len(call.jobs) > 0 || call.variables.Equal(a.Variables)) {

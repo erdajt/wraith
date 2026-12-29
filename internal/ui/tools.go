@@ -99,6 +99,10 @@ type toolCall struct {
 	invocation          string
 	returning           returning
 	jobs                []string
+	meanwhile           plugin.Meanwhile
+	since               time.Time
+	early               bool
+	reply               func(toolResult) toolReplyMsg
 }
 
 // toolResult is what a tool answers a call with: the text for the assistant and the line that names it on its row,
@@ -139,7 +143,7 @@ func (a *App) makeCall(pending *pendingCall, budget int, run toolRun) tea.Cmd {
 	pending.made = call
 	evidence := a.replyOf(pending.Call, "")
 	evidence.Changed = pending.changed()
-	reply := func(r toolResult) toolReplyMsg {
+	call.reply = func(r toolResult) toolReplyMsg {
 		answer := evidence
 		answer.Output, answer.Title, answer.Error = r.text, r.summary, r.failure
 		return toolReplyMsg{call: call, evidence: &answer, change: r.change, read: r.read, job: r.job}
@@ -149,11 +153,11 @@ func (a *App) makeCall(pending *pendingCall, budget int, run toolRun) tea.Cmd {
 	if err == nil {
 		err = run(ctx, call, func(r toolResult) {
 			defer cancel()
-			a.post(reply(r))
+			a.post(call.reply(r))
 		})
 	}
 	if err != nil {
-		return a.finishCall(reply(toolResult{failure: "the call was not made: " + err.Error()}))
+		return a.finishCall(call.reply(toolResult{failure: "the call was not made: " + err.Error()}))
 	}
 	return a.next()
 }

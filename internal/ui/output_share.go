@@ -76,6 +76,7 @@ func (a *App) continueShared() tea.Cmd {
 	if a.generation == "" {
 		a.generation = session.ID()
 	}
+	a.goOn(a.made())
 	return a.continueEvidence()
 }
 

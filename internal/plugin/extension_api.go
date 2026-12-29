@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"regexp"
 	"slices"
+	"strings"
+	"time"
 
 	"github.com/erdajt/wraith/internal/modeltool"
 	lua "github.com/yuin/gopher-lua"
@@ -12,6 +14,23 @@ import (
 var extensionName = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,63}$`)
 
 const maxToolPreview = 4 << 10
+
+// installMeanwhile lets a tool that is answered in place leave the answer its call gets if the turn goes on first.
+func (e *engine) installMeanwhile(tools *lua.LTable) {
+	tools.RawSetString("meanwhile", e.L.NewFunction(func(L *lua.LState) int {
+		id := L.CheckString(1)
+		if id != e.invocationID || !e.invocations.valid(id) {
+			L.RaiseError("invocation is canceled or does not belong to this callback")
+		}
+		var answer Meanwhile
+		decodeTypedValue(L, L.CheckTable(2), &answer)
+		if strings.TrimSpace(answer.Text) == "" || len(answer.Text) > 64<<10 || len(answer.Summary) > 1024 || answer.AfterMS < 0 || answer.AfterMS > (24*time.Hour).Milliseconds() {
+			L.RaiseError("tools.meanwhile requires a text of at most 64 kib, a short summary and after_ms within 24 hours")
+		}
+		e.emit(L, Effect{Name: "tool.meanwhile", Argument: id, Data: answer})
+		return 0
+	}))
+}
 
 // installExtensions registers transport and model tool handlers through owned definition layers.
 func (e *engine) installExtensions(api *lua.LTable) {

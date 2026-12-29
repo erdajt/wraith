@@ -1,7 +1,11 @@
 package ui
 
 import (
+	"cmp"
 	"context"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"slices"
@@ -51,13 +55,14 @@ wraith.plugins.load("starter")`
 // worker is a package whose tool answers with how its command ended. it counts what it hears of beside a call.
 const worker = `
 package.preload.worker = function() return { setup = function()
- local waits = {}
+ local waits, meanwhile = {}, nil
  wraith.tools.register("work", {
   description = "run a command", inline = true, references = true, long = true,
   parameters = { type = "object", additionalProperties = false, required = { "command" }, properties = { command = { type = "string" } } },
   run = function(ctx)
    local id = ctx.invocation.id
    wraith.jobs.start({ command = ctx.data.arguments.command, share_output = true }, function(started)
+    if meanwhile then wraith.tools.meanwhile(id, meanwhile) end
     if not started.data.ok then wraith.invocation.fail(id, started.data.error.message) return end
     local job = started.data.result.id
     waits[job] = wraith.invocation.defer(id, function()
@@ -224,6 +229,19 @@ func TestAPackageStartsAJob(t *testing.T) {
 	}
 }
 
+// TestAJobRunsBesideTheCommandsOfTheConversation takes a relative directory from where commands run.
+func TestAJobRunsBesideTheCommandsOfTheConversation(t *testing.T) {
+	a := pluginFixture(t, starter)
+	root := resolved(t.TempDir())
+	a.Config.Terminal.Directory = root
+	if err := os.Mkdir(filepath.Join(root, "below"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if record := startedJob(t, a, a.runCommand(`begin { command = "pwd", directory = "below" }`)); record.Output != filepath.Join(root, "below")+"\n" {
+		t.Fatalf("%q", record.Output)
+	}
+}
+
 // TestAJobOfACallIsTheConversations starts it with what the call was prepared with and shows the assistant's side of
 // it, which has neither the package's data nor the output.
 func TestAJobOfACallIsTheConversations(t *testing.T) {
@@ -332,16 +350,163 @@ func TestOnlyItsPackageSettlesAnEndedJob(t *testing.T) {
 	finishJobs(t, a)
 }
 
-// TestAJobRunsBesideTheCommandsOfTheConversation takes a relative directory from where commands run.
-func TestAJobRunsBesideTheCommandsOfTheConversation(t *testing.T) {
+// TestATurnGoesOnBeforeItsJobHasEnded answers the call once with what the tool left for that, whatever makes the turn
+// go on. the job runs on, and its package hears of the end beside the turn.
+func TestATurnGoesOnBeforeItsJobHasEnded(t *testing.T) {
+	const left = "started, more later"
+	for name, c := range map[string]struct {
+		meanwhile, want string
+		act             func(*App) tea.Cmd
+	}{
+		"time":          {`{ text = "` + left + `", summary = "goes on", after_ms = 50 }`, left, nil},
+		"/background":   {`{ text = "` + left + `" }`, left, func(a *App) tea.Cmd { return a.runCommand("background") }},
+		"no words":      {"", "the call goes on as job", func(a *App) tea.Cmd { return a.runCommand("background") }},
+		"shared output": {`{ text = "` + left + `" }`, left, func(a *App) tea.Cmd { return a.continueShared() }},
+		"a prompt": {`{ text = "` + left + `" }`, left, func(a *App) tea.Cmd {
+			a.Prompt.Set("and this")
+			return a.submit()
+		}},
+		"/reload": {`{ text = "` + left + `" }`, left, func(a *App) tea.Cmd { return a.runCommand("reload") }},
+	} {
+		t.Run(name, func(t *testing.T) {
+			sent := make(chan string, 32)
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if strings.HasSuffix(r.URL.Path, "/chat") {
+					sent <- r.URL.Path
+					_, _ = io.WriteString(w, `{"done":true,"message":{"role":"assistant","content":"noted"}}`)
+					return
+				}
+				_, _ = io.WriteString(w, `{"capabilities":["completion","tools"],"model_info":{"family.context_length":32768}}`)
+			}))
+			t.Cleanup(server.Close)
+			a, _ := gatedApp(t)
+			loadPlugins(t, a, `wraith.config.setup({ host = "`+server.URL+`", auto_start = false })`+strings.Replace(worker, "{}, nil", "{}, "+cmp.Or(c.meanwhile, "nil"), 1))
+			a.Client = a.providerClient(a.Config)
+			signal, open := latch(t)
+			cmd, id := makes(a, "work", `{"command":"echo on; `+signal+`; echo done"}`)
+			runWorkspace(t, a, cmd, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+				if err := printing(ctx, a, loop); err != nil {
+					return err
+				}
+				if err := settled(ctx, loop, func() bool {
+					return c.meanwhile == "" || a.made() == nil || a.made().meanwhile.Text != ""
+				}); err != nil {
+					return err
+				}
+				if c.act != nil {
+					loop(func() tea.Cmd { return c.act(a) })
+				}
+				if err := settled(ctx, loop, func() bool { return len(sent) == 1 && !a.busy }); err != nil {
+					return err
+				}
+				if len(a.jobs.Snapshot()) != 1 {
+					t.Error("the job did not go on")
+				}
+				open()
+				return settled(ctx, loop, func() bool { return a.notice == "beside completed" })
+			})
+			if told := answersTo(a.Session, id); len(told) != 1 || !strings.Contains(told[0].Content, c.want) {
+				t.Fatalf("%+v", told)
+			}
+			if records, err := a.history().List(); err != nil || len(records) != 1 || len(a.unsettled()) != 1 || len(sent) != 1 {
+				t.Fatalf("%+v %d %v", records, len(sent), err)
+			}
+		})
+	}
+}
+
+// TestADroppedCallStartsNoJob refuses what its tool still asks for, instead of running it for the conversation on screen.
+func TestADroppedCallStartsNoJob(t *testing.T) {
+	a, _ := working(t)
+	makes(a, "work", `{"command":"true"}`)
+	call := a.made()
+	definition := call.prepared.definition
+	query := plugin.WorkspaceQuery{ID: "lua.schedule.900", Kind: "jobs.start", Invocation: call.invocation, Owner: definition.Owner, Lease: definition.Lease, Options: plugin.WorkspaceOptions{Command: "true"}}
+	if !workspaceQueryLive(a.plugins, query) {
+		t.Fatal("the call was not out")
+	}
+	a.stopAgent("user")
+	if a.startWorkspaceQuery(a.plugins, query) != nil || len(a.jobs.Snapshot()) != 0 {
+		t.Fatal("a dropped call started a job")
+	}
+}
+
+// TestAStopLeavesAJobTheTurnWentOnWithout ends only what the turn still waits for, also before the early answer is stored.
+func TestAStopLeavesAJobTheTurnWentOnWithout(t *testing.T) {
+	a, _ := working(t)
+	signal, open := latch(t)
+	cmd, _ := makes(a, "work", `{"command":"echo on; `+signal+`"}`)
+	runWorkspace(t, a, cmd, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+		if err := printing(ctx, a, loop); err != nil {
+			return err
+		}
+		loop(func() tea.Cmd {
+			job := a.jobs.Snapshot()[0].Record.ID
+			if !a.waitsOn(job) || !a.goOn(a.made()) || a.waitsOn(job) {
+				t.Error("the turn did not go on without the job")
+			}
+			a.stopAgent("user")
+			return nil
+		})
+		open()
+		return settled(ctx, loop, func() bool { return a.notice == "beside completed" })
+	})
+}
+
+// TestAJobOfAnAgentsCallBelongsToTheAgent starts it in the conversation that made the call, not in the one on screen.
+func TestAJobOfAnAgentsCallBelongsToTheAgent(t *testing.T) {
+	a, _ := gatedApp(t)
+	loadPlugins(t, a, worker)
+	modelCalls(a, func(all string) string {
+		if strings.Contains(all, "ended: one") {
+			return "all done"
+		}
+		return "```wraith-tool\n{\"tool\":\"extension\",\"name\":\"work\",\"arguments\":{\"command\":\"echo one\"}}\n```"
+	})
+	runWorkspace(t, a, nil, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+		var report *conversationReport
+		loop(func() tea.Cmd {
+			_, cmd, err := a.startConversation(conversationSpec{Prompt: "go"}, func(r conversationReport) { report = &r })
+			if err != nil {
+				t.Error(err)
+			}
+			return cmd
+		})
+		if err := settled(ctx, loop, func() bool { return report != nil }); err != nil {
+			return err
+		}
+		records, err := a.history().List()
+		if err != nil || len(records) != 1 || records[0].Session != report.Session || report.Reply != "all done" {
+			t.Errorf("%+v %+v %v", records, report, err)
+		}
+		return nil
+	})
+}
+
+// TestACommandThatEndsAtOnceStillAnswersItsCall tells the tool the id of its job before any event names the job.
+func TestACommandThatEndsAtOnceStillAnswersItsCall(t *testing.T) {
+	for range 20 {
+		a, sent := working(t)
+		cmd, id := makes(a, "work", `{"command":"true"}`)
+		runWorkspace(t, a, cmd, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+			return settled(ctx, loop, func() bool { return len(sent) == 1 && !a.busy })
+		})
+		if told := answersTo(a.Session, id); len(told) != 1 || !strings.Contains(told[0].Content, "ended:") {
+			t.Fatalf("%+v", told)
+		}
+	}
+}
+
+// TestAJobACrashInterruptedReachesItsPackage brings it back when its conversation is opened again.
+func TestAJobACrashInterruptedReachesItsPackage(t *testing.T) {
 	a := pluginFixture(t, starter)
-	root := resolved(t.TempDir())
-	a.Config.Terminal.Directory = root
-	if err := os.Mkdir(filepath.Join(root, "below"), 0o700); err != nil {
+	record := runner.Record{ID: session.ID(), Owner: "starter", Session: a.Session.ID, Command: "true", Directory: "/", Shell: "/bin/sh", Status: "interrupted", ExitCode: -1, Started: time.Now(), Finished: time.Now()}
+	if err := a.history().Save(record); err != nil {
 		t.Fatal(err)
 	}
-	if record := startedJob(t, a, a.runCommand(`begin { command = "pwd", directory = "below" }`)); record.Output != filepath.Join(root, "below")+"\n" {
-		t.Fatalf("%q", record.Output)
+	a.reconcileJobs()
+	if kept := a.unsettled(); len(kept) != 1 || kept[0].Status != "interrupted" || len(a.due()) != 0 {
+		t.Fatalf("%+v", kept)
 	}
 }
 

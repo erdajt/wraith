@@ -38,6 +38,13 @@ func (d ToolDefinition) Binding(method string) InvocationBinding {
 	return InvocationBinding{"tool", d.Name, method, d.Owner, d.Lease, callback, d.Revision}
 }
 
+// Meanwhile is what a call is answered with when its turn goes on before the job it started has ended.
+type Meanwhile struct {
+	Text    string `json:"text"`
+	Summary string `json:"summary"`
+	AfterMS int64  `json:"after_ms"`
+}
+
 type ToolPreview struct {
 	Subject string `json:"subject,omitempty"`
 	Text    string `json:"text,omitempty"`

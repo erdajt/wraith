@@ -240,6 +240,12 @@ func (a *App) applyPluginResult(m pluginResultMsg) (command tea.Cmd) {
 			transferred = true
 			return tea.Batch(cmd, func() tea.Msg { return m })
 		}
+		if effect.Name == "tool.meanwhile" {
+			if answer, ok := effect.Data.(plugin.Meanwhile); ok {
+				a.answerMeanwhile(effect.Argument, answer)
+			}
+			continue
+		}
 		if effect.Name == "conversation.stop" {
 			a.stopNamed(effect.Argument)
 			continue

@@ -273,7 +273,7 @@ func (a *App) detachAwaited() tea.Cmd {
 
 // waitedHere reports whether the turn of the conversation on screen is waiting on a command that still runs.
 func (a *App) waitedHere() bool {
-	if a.jobs == nil || len(a.awaited) == 0 {
+	if a.jobs == nil {
 		return false
 	}
 	return slices.ContainsFunc(a.jobs.Snapshot(), func(job runner.Job) bool {
@@ -288,7 +288,7 @@ func (a *App) waitsOn(id string) bool {
 		return !since.IsZero()
 	}
 	return slices.ContainsFunc(a.conversations(), func(c *conversation) bool {
-		return c.made() != nil && slices.Contains(c.made().jobs, id)
+		return c.made() != nil && !c.made().early && slices.Contains(c.made().jobs, id)
 	})
 }
 
@@ -296,7 +296,7 @@ func (a *App) waitsOn(id string) bool {
 // foreground wait does once it runs out: the assistant gets the receipt and carries on with other work.
 // a receipt that is still due from an earlier move is tried again at once.
 func (a *App) backgroundWaited() tea.Cmd {
-	moved := false
+	moved := a.goOn(a.made())
 	if a.jobs != nil {
 		for _, job := range a.jobs.Snapshot() {
 			if _, due := a.awaited[job.Record.ID]; due && job.Record.Finished.IsZero() && job.Record.Session == a.Session.ID {

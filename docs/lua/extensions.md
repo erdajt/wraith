@@ -238,6 +238,7 @@ wraith.tools.register("check", {
         return
       end
       local job = started.data.result.id
+      wraith.tools.meanwhile(id, { text = "the checks run on as job " .. job, after_ms = 120000 })
       waits[job] = wraith.invocation.defer(id, function()
         wraith.invocation.finish(id, { text = "the checks ended", job = job })
       end)
@@ -255,6 +256,8 @@ end)
 ```
 
 the job belongs to the call. in `jobs_changed` it is `waiting` as long as the call is out, also once it ended. stopping the turn stops it. the call is never made a second time, so the command runs once even when a private value changes meanwhile; both values are written as references in the reply. a reply that names an ended job of the package in `job` settles it in the same save, so nobody is told twice. a job no reply names stays in `jobs_changed` with `waiting = false`.
+
+`wraith.tools.meanwhile(id, { text, summary, after_ms })`, behind `wraith.capabilities.tools_meanwhile`, leaves the answer the call gets if the turn has to go on before the job ended: after `after_ms` milliseconds when it is given, on `/background`, when the user sends a prompt or shares output, and on `/reload`. the job runs on, its item in `jobs_changed` is no longer `waiting`, and the callbacks of the call are not run any more. a call that has a job and left no such answer is answered with the id of the job. without a job, the turn waits for the tool.
 
 ### a change to a file
 

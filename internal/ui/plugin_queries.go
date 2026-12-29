@@ -189,8 +189,13 @@ func (a *App) resolveJob(owner, id string) (string, error) {
 
 // callOf finds the call to a tool answered in place that a query was made inside of.
 func (a *App) callOf(query plugin.WorkspaceQuery) *toolCall {
+	return a.callBy(query.Invocation)
+}
+
+// callBy finds the call a tool answers in an invocation.
+func (a *App) callBy(invocation string) *toolCall {
 	for _, c := range a.conversations() {
-		if query.Invocation != "" && c.made() != nil && c.made().invocation == query.Invocation {
+		if invocation != "" && c.made() != nil && c.made().invocation == invocation {
 			return c.made()
 		}
 	}

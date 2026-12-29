@@ -25,6 +25,9 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		var owner *conversation
 		if m.call != nil {
 			owner = m.call.owner
+			if m.call.early {
+				return a, nil
+			}
 		}
 		return a, a.within(owner, func() tea.Cmd { return a.finishCall(m) })
 	case gateReplyMsg:
