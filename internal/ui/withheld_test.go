@@ -342,7 +342,7 @@ wraith.commands.create("other", function() wraith.commands.create("another", fun
 	if !strings.Contains(a.notice, "approval is not loaded") {
 		t.Fatalf("nobody is told: %q", a.notice)
 	}
-	try("nothing is sent until :reload or :bare · approval is not loaded")
+	try("nothing is sent · try :reload or :bare · approval is not loaded")
 	applyPluginEvents(t, a, a.runCommand("arrive"))
 	a.submit()
 	drain(t, a)

@@ -138,7 +138,7 @@ func load(parent context.Context, directory string, c config.Config, actions []s
 	}
 	if fn != nil {
 		if err := L.CallByParam(lua.P{Fn: fn, NRet: 1, Protect: true}); err != nil {
-			return nil, err
+			return nil, fmt.Errorf("%s%w", e.slow(), err)
 		}
 		if cleanup, ok := L.Get(-1).(*lua.LFunction); ok {
 			e.addCleanup(cleanup)
@@ -193,7 +193,7 @@ func (e *engine) setupDefaults(modules []string) (failure string) {
 		if err == nil {
 			continue
 		}
-		reason, _, _ := strings.Cut(err.Error(), "\n")
+		reason, _, _ := strings.Cut(e.slow()+err.Error(), "\n")
 		if failure == "" {
 			failure = name + ": " + reason
 		}
@@ -202,6 +202,14 @@ func (e *engine) setupDefaults(modules []string) (failure string) {
 		}
 	}
 	return failure
+}
+
+// slow names the package that used up the time there was, to stand in front of the error it ended in.
+func (e *engine) slow() string {
+	if e.late == "" {
+		return ""
+	}
+	return e.late + " took too long to load: "
 }
 
 // loadFile bounds source reads before compiling a text-only chunk with its path in errors.

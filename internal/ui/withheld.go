@@ -23,7 +23,7 @@ func (a *App) refusesToSend() bool {
 	if reason != "" && a.pluginManifest.Installing {
 		a.notice = "nothing is sent yet · " + clean(reason)
 	} else if reason != "" {
-		a.notice = "nothing is sent until :reload or :bare · " + clean(reason)
+		a.notice = "nothing is sent · try :reload or :bare · " + clean(reason)
 	}
 	return reason != ""
 }

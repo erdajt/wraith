@@ -184,6 +184,7 @@ type engine struct {
 	loaded         map[string]bool
 	official       []OfficialPackage
 	undeclared     string
+	late           string
 	required       *declaration
 	release        []Requirement
 	packages       map[string]packageRecord

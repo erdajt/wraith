@@ -1,6 +1,7 @@
 package plugin
 
 import (
+	"cmp"
 	"slices"
 	"strings"
 
@@ -68,28 +69,31 @@ func (e *engine) judgeReady() {
 			return
 		}
 	}
+	waits := ""
 	for _, r := range e.required.packages {
 		switch {
 		case r.Disabled || e.running(r.Plugin):
 			continue
 		case r.Problem != "":
 			e.manifest.Unready = r.Name + " did not load: " + r.Problem
+			return
 		case r.Installing:
-			e.manifest.Unready, e.manifest.Installing = r.Name+" is still being installed", true
+			waits = cmp.Or(waits, r.Name+" is still being installed")
 		default:
 			e.manifest.Unready = r.Name + " is not loaded"
+			return
 		}
-		return
 	}
 	for _, r := range e.release {
 		known := e.declared(r.Name)
 		for _, name := range r.Gates {
-			if !known.Disabled && !slices.ContainsFunc(e.manifest.Gates, func(g GateDefinition) bool { return g.Name == name && g.Owner == e.packages[known.Plugin].owner }) {
+			if e.running(known.Plugin) && !slices.ContainsFunc(e.manifest.Gates, func(g GateDefinition) bool { return g.Name == name && g.Owner == e.packages[known.Plugin].owner }) {
 				e.manifest.Unready = r.Name + " did not register its " + name + " check"
 				return
 			}
 		}
 	}
+	e.manifest.Unready, e.manifest.Installing = waits, waits != ""
 }
 
 // declared finds what the package manager says of a package.

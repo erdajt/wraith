@@ -169,6 +169,9 @@ func (e *engine) loadPlugin(L *lua.LState, name string, options *lua.LTable, dep
 	defer func() { e.owner = parentOwner }()
 	defer func() {
 		if err != nil {
+			if e.late == "" && L.Context().Err() != nil {
+				e.late = name
+			}
 			disposal := e.restoreRegistry(before)
 			err = errors.Join(err, e.disposeRegistry(disposal))
 		}

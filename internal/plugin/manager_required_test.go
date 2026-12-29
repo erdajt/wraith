@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -28,6 +29,7 @@ func openShipping(t *testing.T, code, specs, options string) *Runtime {
 	return openManagerRuntime(t, fmt.Sprintf(`local manager = require("shroud")
 local base, remote = %q, %q
 manager.setup({ %s }, { storage = { root = base .. "/packages", lockfile = base .. "/lock.json" }, %s })
+wraith.commands.create("repair", function() wraith.fs.mkdir(base .. "/absent") end)
 wraith.commands.create("cancel", function() manager.cancel() end)
 wraith.commands.create("unload", function() manager.unload("gate") end)
 wraith.commands.create("load", function() manager.load("gate") end)
@@ -65,9 +67,19 @@ func TestARequiredPackageIsWaitedFor(t *testing.T) {
 	r = openShipping(t, `return {}`, `{ "gate", config = function() end }`, ``)
 	stands(r, "approval did not register its approval check", false)
 
-	r = openShipping(t, `return { setup = function() error("no such setting") end }`, ``, ``)
-	stands(r, "approval did not load: setup: ", false)
-	stands(r, "no such setting", false)
+	for _, beside := range []string{``, `{ url = "file://" .. base .. "/absent.git", name = "other" }`} {
+		r = openShipping(t, `return { setup = function() error("me@home has no such setting, see notes.lua:3:") end }`, beside, ``)
+		stands(r, "approval did not load: setup: plugin.lua:1: me@home has no such setting, see notes.lua:3:", false)
+		stop := "package gate did not load: "
+		if beside != "" {
+			stop = "package startup: "
+		}
+		if told := strings.Join(start(r, stop), "\n"); strings.Count(told, "no such setting") != 1 {
+			t.Fatalf("the failure was not told once: %s", told)
+		}
+		stands(r, "no such setting", false)
+	}
+	managerCommand(t, r, "cancel", "")
 	managerCommand(t, r, "unload", "")
 	stands(r, "approval is not loaded", false)
 
@@ -87,6 +99,30 @@ func TestARequiredPackageIsWaitedFor(t *testing.T) {
 	stands(r, "approval is still being installed", true)
 	start(r, "package startup: ")
 	stands(r, "approval did not load: exit status 128: ", false)
+
+	r = openShipping(t, works, `{ url = "file://" .. base .. "/absent.git", name = "other" }`, ``)
+	stands(r, "", false)
+
+	r = openShipping(t, works, `{ dir = base .. "/absent", name = "other" }`, `shipped = { follow = true }`)
+	stands(r, "approval did not load: local package directory is missing: other", false)
+	start(r, "package startup: ")
+	stands(r, "approval did not load: local package directory is missing: other", false)
+	managerCommand(t, r, "repair", "")
+	driveManagerStartup(t, r, submitManagerCommand(t, r, "shroud", "retry"), "gate is up")
+	stands(r, "", false)
+
+	r = openShipping(t, works, `(function()
+ require("wraith.manager.store_execute").start = function() wraith.commands.create("left", function() end) error("no process") end
+ return {}
+end)()`, `shipped = { follow = true }`)
+	start(r, "package startup: ")
+	stands(r, "no process", false)
+	if slices.ContainsFunc(r.Manifest().Commands, func(c Command) bool { return c.Name == "left" }) {
+		t.Fatal("an installation that did not start left something behind")
+	}
+
+	r = openShipping(t, works, `{ dir = base .. "/absent", name = "own", main = "own", required = true }`, ``)
+	stands(r, "own did not load: its directory is missing: ", false)
 
 	r = openShipping(t, works, `{ "gate", enabled = false }`, ``)
 	stands(r, "", false)

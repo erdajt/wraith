@@ -52,7 +52,8 @@ func TestNothingIsReadyWithoutWhatIsRequired(t *testing.T) {
 		`wraith.plugins.required({ { name = "approval", plugin = "gate", problem = "no disk" } })`:                                                {"approval did not load: no disk", false},
 		`wraith.plugins.required({ { name = "approval", disabled = true } })`:                                                                     {"", false},
 		`wraith.plugins.required({ { name = "approval", installing = true } }) wraith.plugins.required({})`:                                       {"", false},
-		`wraith.plugins.required({ { name = "one", disabled = true }, { name = "two", installing = true }, { name = "three", problem = "no" } })`: {"two is still being installed", true},
+		`wraith.plugins.required({ { name = "one", disabled = true }, { name = "two", installing = true }, { name = "three", problem = "no" } })`: {"three did not load: no", false},
+		`wraith.plugins.required({ { name = "one", installing = true }, { name = "two", installing = true } })`:                                   {"one is still being installed", true},
 		`wraith.plugins.load("gate") wraith.plugins.required({ { name = "approval", plugin = "gate", problem = "was slow" } })`:                   {"", false},
 		`wraith.plugins.load("gate") wraith.plugins.required({ { name = "approval", plugin = "gate", installing = true } })`:                      {"", false},
 	} {
@@ -101,6 +102,8 @@ func TestReadinessFollowsWhatIsLoaded(t *testing.T) {
 		{"unload-gate", true, "approval is not loaded"},
 		{"load-gate", true, ""},
 		{"unload-keeper", true, "the package manager was not set up"},
+		{"installed", false, "the package manager was not set up"},
+		{"unload-gate", true, "the package manager was not set up"},
 		{"installed", true, "approval did not load: no such setting"},
 	} {
 		result := submitManagerCommand(t, r, step.command, "")
@@ -140,5 +143,31 @@ func TestTheReleaseSaysWhatIsRequired(t *testing.T) {
 		if got := r.Manifest().Unready; got != want.unready {
 			t.Fatalf("%s: %q", source, got)
 		}
+	}
+}
+
+// TestAPackageThatTakesTooLongIsNamed says which one used up the time init.lua has.
+func TestAPackageThatTakesTooLongIsNamed(t *testing.T) {
+	t.Parallel()
+	_, err := openRequiring(t, `package.preload.slow = function() return { setup = function() while true do end end } end
+pcall(wraith.plugins.load, "slow")`)
+	if err == nil || !strings.HasPrefix(err.Error(), "slow took too long to load: ") {
+		t.Fatalf("%v", err)
+	}
+
+	options := managerOptions(t)
+	options.Defaults = []string{"wraith.manager"}
+	slow := t.TempDir()
+	if err := os.WriteFile(filepath.Join(slow, "slow.lua"), []byte(`return { setup = function() while true do end end }`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	options.Official = []OfficialPackage{{Name: "slow", Source: "https://example.com/slow.git", Directory: slow, Module: "slow", Required: true}}
+	r, err := OpenWithOptions(t.Context(), t.TempDir(), config.Default(), nil, options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(r.Close)
+	if got := r.Manifest().Unready; !strings.Contains(got, "package.slow.active took too long to load: ") {
+		t.Fatalf("%q", got)
 	}
 }
