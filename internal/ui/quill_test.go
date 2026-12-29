@@ -264,7 +264,7 @@ func TestShippedReadWaitsForTheUserInManualMode(t *testing.T) {
 			return err
 		}
 		loop(func() tea.Cmd {
-			a.generation, a.agentStopped, a.streamStopped, a.agentReads = session.ID(), false, false, 0
+			a.generation, a.agentStopped, a.streamStopped, a.toolCalls = session.ID(), false, false, 0
 			return calls(a, "read", `{"path":"notes.txt"}`)
 		})
 		if err := questioned(ctx, loop, a, "read"); err != nil {

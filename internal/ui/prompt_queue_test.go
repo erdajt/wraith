@@ -50,7 +50,7 @@ func TestPromptSubmittedWhileBusyIsQueuedAndSentOnce(t *testing.T) {
 	}
 
 	a.busy = false
-	a.agentStopped, a.agentSteps, a.agentReads = true, 3, 2
+	a.agentStopped, a.toolCalls = true, 5
 	generation := a.generation
 	a.syncJobs()
 	drain(t, a)
@@ -63,7 +63,7 @@ func TestPromptSubmittedWhileBusyIsQueuedAndSentOnce(t *testing.T) {
 	if len(*seen) != 1 || len(a.queued) != 0 || a.Session.Title != "first thought" {
 		t.Fatalf("queue sent %d times, title %q", len(*seen), a.Session.Title)
 	}
-	if a.generation == generation || a.agentStopped || a.agentSteps != 0 || a.agentReads != 0 {
+	if a.generation == generation || a.agentStopped || a.toolCalls != 0 {
 		t.Fatal("a queued prompt did not start a fresh turn")
 	}
 }
@@ -77,7 +77,7 @@ func TestQueuedPromptTravelsWithTheToolReply(t *testing.T) {
 	a.busy = true
 	queue(t, a, "use the other host")
 	a.busy = false
-	a.agentReads = 0
+	a.toolCalls = 0
 
 	calls(a, "hold", `{}`)
 	a.Update(answer(a.call, "the answer"))

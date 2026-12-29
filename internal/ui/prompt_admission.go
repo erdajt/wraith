@@ -209,7 +209,7 @@ func (a *App) admitPrompt(m promptHistoryMsg) tea.Cmd {
 	if a.told < 0 {
 		a.told = len(candidate.Messages)
 	}
-	a.agentSteps, a.agentReads, a.owedAfter = 0, 0, time.Time{}
+	a.toolCalls, a.owedAfter = 0, time.Time{}
 	for _, id := range released {
 		delete(a.awaited, id)
 	}

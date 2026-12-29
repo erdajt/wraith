@@ -42,7 +42,7 @@ type conversation struct {
 	captureBoundary                uint64
 	generation                     string
 	agentStopped                   bool
-	agentSteps, agentReads         int
+	toolCalls                      int
 	cuts                           int
 
 	pendingTool  *contextual.ToolRequest

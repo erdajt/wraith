@@ -171,18 +171,20 @@ func (a *App) unanswered(reason, shown, status string) {
 	a.persist(status)
 }
 
-// outOfSteps reports a turn that has used its steps. manual mode counts none against a turn: the user approves
-// every request there, and ends the turn by declining one.
-func (a *App) outOfSteps() bool {
-	return a.mode() != "manual" && a.agentSteps >= a.Config.Execution.MaxSteps
+// outOfCalls reports a turn that has made every tool call it may make without the user deciding on it. manual
+// mode has no limit: the user follows the work there and ends the turn by declining a request.
+func (a *App) outOfCalls() bool {
+	limit := a.Config.Execution.ToolCalls
+	return limit > 0 && a.mode() != "manual" && a.toolCalls >= limit
 }
 
-// overBudget ends a turn that has used its steps and says so in the conversation.
-func (a *App) overBudget(what string) {
-	a.agentStopped = true
-	a.dropFurther("this turn has used its steps")
-	a.unanswered(fmt.Sprintf("the %s was not offered to the user and did not run: this turn has used its %d steps. the turn has ended and continues when the user sends a prompt.", what, a.Config.Execution.MaxSteps),
-		fmt.Sprintf("the %s did not run: this turn has used its %d steps · send a prompt to go on", what, a.Config.Execution.MaxSteps), "step limit reached · send a prompt or /retry to continue")
+// refuseCall ends a turn that is out of calls and says so in the conversation. a prompt, /retry or a background
+// job that finishes starts a new count, so the turn is not stopped for good.
+func (a *App) refuseCall(what string) {
+	limit := a.Config.Execution.ToolCalls
+	a.dropFurther("this turn has made its tool calls")
+	a.unanswered(fmt.Sprintf("the %s was not made: this turn has made its %d tool calls and ends here. it continues when the user sends a prompt or a background job finishes.", what, limit),
+		fmt.Sprintf("the %s did not run: this turn has made its %d tool calls · send a prompt to go on", what, limit), "tool call limit reached · the assistant continues when a job finishes or you send a prompt")
 }
 
 // setAside ends a request of the assistant's that the user's own command takes the place of, and says so:

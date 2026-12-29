@@ -120,7 +120,6 @@ appearance:
     thinking: false
 execution:
     max_jobs: 4
-    max_reads: 150
     command_timeout: 10m
     file_history_bytes: 16777216
     file_history_records: 128
@@ -128,7 +127,7 @@ execution:
     tail_bytes: 65536
     auto_share: mode
     mode: manual
-    max_steps: 150
+    tool_calls: 150
     output_context: 8192
 themes: {}
 leader: space
@@ -149,7 +148,7 @@ bindings:
     s: settings
     t: think
 auto_start: true
-version: 4
+version: 5
 host: http://127.0.0.1:11434
 model: hf.co/filvyb/Qwen3.5-9B-heretic-v2-GGUF:Q5_K_M
 context: 0

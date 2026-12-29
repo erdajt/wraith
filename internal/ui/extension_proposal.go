@@ -34,10 +34,6 @@ func (a *App) proposeTool(name string, arguments json.RawMessage, cleared bool, 
 		a.notice = "extension tools require an idle conversation"
 		return nil
 	}
-	if a.outOfSteps() {
-		a.overBudget("requested tool call")
-		return nil
-	}
 	manifest := a.plugins.Manifest()
 	definitions := manifest.Tools
 	index := slices.IndexFunc(definitions, func(d plugin.ToolDefinition) bool { return d.Name == name })
@@ -120,6 +116,7 @@ func (a *App) showExtensionApproval(p proposal) tea.Cmd {
 	var pretty bytes.Buffer
 	_ = json.Indent(&pretty, p.Extension.Arguments, "", "  ")
 	p.Resolved = p.Extension.Definition.Name + "\n" + pretty.String()
+	p.asked = true
 	a.proposal = &p
 	a.popup = &menu{Kind: "approval", Title: a.asker("approve extension tool"), Items: []item{
 		{"run", "run", "execute and share bounded output"},

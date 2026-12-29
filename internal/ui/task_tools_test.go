@@ -39,7 +39,7 @@ func asked(ctx context.Context, loop func(func() tea.Cmd), a *App, name, argumen
 	before := 0
 	loop(func() tea.Cmd {
 		before = len(answers(a))
-		a.generation, a.agentStopped, a.agentReads = session.ID(), false, 0
+		a.generation, a.agentStopped, a.toolCalls = session.ID(), false, 0
 		return calls(a, name, arguments)
 	})
 	err = settled(ctx, loop, func() bool {
@@ -117,8 +117,8 @@ func TestShippedTaskToolsReadAndSearchAJobsOutput(t *testing.T) {
 	if !strings.HasSuffix(past.text, "\nno line matches at or after line 5; 1 line matches before it in 12 lines of output") || past.row != "searched count the hosts · no matching lines from line 5" {
 		t.Fatalf("a search past the last match:\n%s\n%s", past.text, past.row)
 	}
-	if len(a.jobs.Snapshot()) != 0 || a.agentSteps != 0 {
-		t.Fatalf("reading started a job or spent a step: %d steps", a.agentSteps)
+	if len(a.jobs.Snapshot()) != 0 {
+		t.Fatal("reading started a job")
 	}
 }
 

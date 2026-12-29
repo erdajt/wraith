@@ -104,6 +104,7 @@ func (a *App) runUnasked() tea.Cmd {
 		return a.runApproved()
 	}
 	request := a.proposal
+	request.asked = false
 	cmd := a.runApproved()
 	if a.proposal == request {
 		a.proposal = nil

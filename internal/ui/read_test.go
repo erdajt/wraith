@@ -44,7 +44,7 @@ func peek(a *App, fresh bool) tea.Cmd {
 	if fresh {
 		a.generation = session.ID()
 	}
-	a.agentStopped, a.streamStopped, a.agentReads = false, false, 0
+	a.agentStopped, a.streamStopped, a.toolCalls = false, false, 0
 	return calls(a, "peek", `{"path":"notes.txt"}`)
 }
 

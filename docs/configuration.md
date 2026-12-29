@@ -34,9 +34,8 @@ context accepts any positive integer representable by the binary. model architec
 | `environment.scope` | `directory` | default private-variable storage: `conversation`, `directory`, or `global`; existing bindings stay in their scopes |
 | `execution.mode` | `manual` | the assistant works through a task and you approve each command; in `blocks` what the assistant asks for waits as a row of the conversation until you open it, and command output is shared on request; `auto` is manual with a separate model call that lets requests inside your task run unasked and sends the rest to you. `/mode` sets it. `dangerous` is chosen with `/mode dangerous` and is never saved |
 | `execution.auto_share` | `mode` | whether the assistant is given a file it asks to read, and blocks-mode output, without asking: `mode` shares in auto mode and asks in the others, `on` and `off` hold in every mode. only `on` sends shell snapshots |
-| `execution.max_steps` | `150` | model commands and tool calls per user turn outside manual mode, 1–1000; manual mode has no limit |
+| `execution.tool_calls` | `150` | commands and other tool calls per turn made without asking you, 0–1000; `0` sets no limit, and manual mode has none. a file with the older `max_steps` and `max_reads` keeps the lower one you had changed; lua code has to name `tool_calls` |
 | `execution.max_jobs` | `4` | concurrent tracked jobs, 1–32 |
-| `execution.max_reads` | `150` | calls per model turn to tools answered in place, such as the task tools, 1–1000 |
 | `execution.command_timeout` | `10m` | positive per-job duration, independent of model timeout |
 | `execution.foreground_wait` | `2m` | positive duration an agent turn waits for a command before it moves to the background |
 | `execution.file_history_bytes` / `execution.file_history_records` | `16777216` / `128` | private captured-file history per root; 1–33554432 bytes and 1–512 records; accepted work keeps its bounds and pinned recovery groups cannot be pruned |

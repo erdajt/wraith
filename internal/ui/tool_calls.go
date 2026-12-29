@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"reflect"
 	"slices"
 	"strings"
@@ -83,6 +82,14 @@ func (a *App) runPendingTool() tea.Cmd {
 		return nil
 	}
 	request := *a.pendingTool
+	if a.outOfCalls() {
+		if !a.canContinue() {
+			return nil
+		}
+		a.pendingTool = nil
+		a.refuseCall("call to " + request.Name)
+		return nil
+	}
 	if _, inline := a.inline(request.Name); !inline {
 		if !a.canContinue() {
 			return nil
@@ -97,16 +104,6 @@ func (a *App) runPendingTool() tea.Cmd {
 		return a.propose("tool approval", request.Name, func() tea.Cmd { return a.proposeExtension(request.Name, request.Arguments) })
 	}
 	if a.busy {
-		return nil
-	}
-	if a.agentReads >= a.Config.Execution.MaxReads {
-		if !a.canContinue() {
-			return nil
-		}
-		a.pendingTool = nil
-		a.toolNotice("tool call limit reached for this turn; the call was not made and the turn ends here. a command that is still running notifies you when it finishes",
-			fmt.Sprintf("the turn has made its %d tool calls and ends here · send a prompt to go on", a.Config.Execution.MaxReads))
-		a.notice = "tool call limit reached · the assistant continues when a job finishes or you send a prompt"
 		return nil
 	}
 
@@ -318,7 +315,7 @@ func (a *App) finishCall(result toolReplyMsg) tea.Cmd {
 	}
 	a.pendingTool = nil
 	if (result.change == nil || !result.change.asks) && (result.read == nil || !result.read.asks) {
-		a.agentReads++
+		a.toolCalls++
 	}
 	a.Session = candidate
 	return a.continueEvidence()

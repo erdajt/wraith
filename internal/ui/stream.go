@@ -518,8 +518,8 @@ func (a *App) act(m streamMsg) tea.Cmd {
 			return nil
 		}
 		if request != nil {
-			if a.outOfSteps() {
-				a.overBudget("requested command")
+			if a.outOfCalls() {
+				a.refuseCall("requested command")
 				return nil
 			}
 			a.proposal = &proposal{Command: request.Command, Reason: request.Reason, Title: request.Title, Text: request.Command, Language: "sh", Source: "model", Continue: true, Background: request.Background, Notify: request.Notify}

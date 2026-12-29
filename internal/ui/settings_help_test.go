@@ -14,7 +14,7 @@ func TestSettingsHelpReturnsToSelection(t *testing.T) {
 	previous := a.popup
 	a.key(key("?"))
 
-	if a.popup.Kind != "setting-help" || !strings.Contains(a.View(), "Maximum model commands") {
+	if a.popup.Kind != "setting-help" || !strings.Contains(a.View(), "Most commands and other tool calls") {
 		t.Fatal("detailed help missing")
 	}
 

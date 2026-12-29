@@ -45,7 +45,7 @@ func (a *App) sessionCommand(name, arg string) tea.Cmd {
 		a.cancelAdmission()
 		a.Session = s
 		a.proposal = nil
-		a.agentSteps, a.agentReads, a.pendingTool, a.further = 0, 0, nil, nil
+		a.toolCalls, a.pendingTool, a.further = 0, nil, nil
 		a.generation, a.agentStopped = "", true
 		a.dropHeld()
 		a.thinkingExpanded = map[string]bool{}
@@ -168,7 +168,7 @@ func (a *App) sessionCommand(name, arg string) tea.Cmd {
 		}
 		a.discardEditor()
 		a.endDrafts("cancelled", a.partial.Content)
-		a.agentStopped, a.agentSteps, a.agentReads = false, 0, 0
+		a.agentStopped, a.toolCalls = false, 0
 		return a.continueEvidence()
 	case "quit", "q":
 		return a.quit()

@@ -15,11 +15,10 @@
 ---@field capture_bytes integer
 ---@field tail_bytes integer
 ---@field max_jobs integer
----@field max_reads integer
 ---@field command_timeout string
 ---@field auto_share 'mode'|'on'|'off'
 ---@field mode 'manual'|'blocks'|'auto'
----@field max_steps integer
+---@field tool_calls integer
 ---@field output_context integer
 
 ---@class Wraith.ExecutionPatch
@@ -28,11 +27,10 @@
 ---@field capture_bytes? integer
 ---@field tail_bytes? integer
 ---@field max_jobs? integer
----@field max_reads? integer
 ---@field command_timeout? string
 ---@field auto_share? 'mode'|'on'|'off'|boolean
 ---@field mode? 'manual'|'blocks'|'auto'
----@field max_steps? integer
+---@field tool_calls? integer
 ---@field output_context? integer
 
 ---@class Wraith.Environment

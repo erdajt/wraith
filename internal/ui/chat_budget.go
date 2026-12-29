@@ -11,9 +11,12 @@ import (
 
 // chatRequest assembles one transport-independent request for budgeting and generation.
 func (a *App) chatRequest(s session.Session, think any) ollama.Request {
+	c := a.Config
+	c.Execution.Mode = a.mode()
+
 	return ollama.Request{
 		RunIDs: s.RunIDs(), ExecutionMode: a.protocol(), PrivateInventory: true, Directory: a.Variables.Redact(a.runDirectory()),
-		Model: s.Model, Messages: contextual.ForChat(s, a.Config, a.Instructions),
+		Model: s.Model, Messages: contextual.ForChat(s, c, a.Instructions),
 		Think: think, KeepAlive: a.Config.KeepAlive, Capabilities: append([]string(nil), a.Info.Capabilities...),
 		Options: ollama.Options{Context: a.contextLimit(), Predict: a.Config.ReplyLimit, Temperature: a.Config.Temperature, Threads: a.Config.Threads},
 	}

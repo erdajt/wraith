@@ -140,12 +140,12 @@ func ForChat(s session.Session, c config.Config, instructions string) []session.
 		policy = AgentPrompt
 	}
 	messages[0].Content += "\n\n" + policy
-	if e := c.Execution; e.Protocol() == "agent" && e.MaxSteps > 0 {
-		requests := ""
-		if e.Mode != "manual" {
-			requests = fmt.Sprintf("%d requests, ", e.MaxSteps)
+	if e := c.Execution; e.Protocol() == "agent" && e.MaxJobs > 0 {
+		calls := ""
+		if e.Mode != "manual" && e.ToolCalls > 0 {
+			calls = fmt.Sprintf("%d commands and other tool calls made without asking the user, ", e.ToolCalls)
 		}
-		messages[0].Content += fmt.Sprintf("\nLimits of one turn: %s%d calls to tools that answer at once, %d commands running at once. A waited command moves to the background after %s and is stopped after %s.", requests, e.MaxReads, e.MaxJobs, e.ForegroundWait, e.CommandTimeout)
+		messages[0].Content += fmt.Sprintf("\nLimits of one turn: %s%d commands running at once. A waited command moves to the background after %s and is stopped after %s.", calls, e.MaxJobs, e.ForegroundWait, e.CommandTimeout)
 	}
 
 	if prompt := c.Providers[c.Provider].SystemPrompt; prompt != "" {

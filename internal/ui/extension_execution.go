@@ -103,5 +103,5 @@ func (a *App) runExtension(p proposal) tea.Cmd {
 		return nil
 	}
 	a.proposal = nil
-	return a.acceptJob(record, true)
+	return a.acceptJob(record, p.unasked())
 }

@@ -37,7 +37,7 @@ func changing(t *testing.T, mode string) (*App, <-chan string) {
 
 // put has the assistant call the put tool in a fresh turn.
 func put(a *App, path, content string) tea.Cmd {
-	a.generation, a.agentStopped, a.streamStopped, a.agentReads = session.ID(), false, false, 0
+	a.generation, a.agentStopped, a.streamStopped, a.toolCalls = session.ID(), false, false, 0
 	return calls(a, "put", `{"path":"`+path+`","content":"`+content+`"}`)
 }
 
@@ -119,8 +119,8 @@ func TestAChangeToAFileAsksWithItsDiffInManualModeAndIsUndone(t *testing.T) {
 	if held != "one\ntwo\n" || written != "one\nthree\n" || writtenMode != 0640 {
 		t.Fatalf("held %q before the answer and %q after it, mode %v", held, written, writtenMode)
 	}
-	if a.agentReads != 0 {
-		t.Fatalf("a change the user applied counts toward the calls a turn makes unasked: %d", a.agentReads)
+	if a.toolCalls != 0 {
+		t.Fatalf("a change the user applied counts toward the calls a turn makes unasked: %d", a.toolCalls)
 	}
 	found := answers(a)
 	if len(found) != 1 || found[0].Evidence.Diff != "@@ -1,2 +1,2 @@\n one\n-two\n+three" || found[0].Activity().Headline != "put notes.txt · +1 −1" {

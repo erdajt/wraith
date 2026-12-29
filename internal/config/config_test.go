@@ -157,7 +157,7 @@ func TestExecutionLimitsValidateAndSurvivePartialConfig(t *testing.T) {
 		`{"execution":{"file_history_bytes":0}}`, `{"execution":{"file_history_bytes":33554433}}`,
 		`{"execution":{"file_history_records":0}}`, `{"execution":{"file_history_records":513}}`,
 		`{"execution":{"max_jobs":0}}`, `{"execution":{"max_jobs":33}}`,
-		`{"execution":{"max_reads":0}}`, `{"execution":{"max_reads":1001}}`,
+		`{"execution":{"tool_calls":-1}}`, `{"execution":{"tool_calls":1001}}`, `{"execution":{"max_steps":0}}`, `{"execution":{"max_reads":"many"}}`,
 		`{"execution":{"command_timeout":"0s"}}`, `{"execution":{"command_timeout":"never"}}`,
 		`{"execution":{"foreground_wait":"0s"}}`, `{"execution":{"foreground_wait":"soon"}}`, `{"execution":{"foreground_wait":""}}`,
 	} {
@@ -179,7 +179,7 @@ func TestExecutionLimitsValidateAndSurvivePartialConfig(t *testing.T) {
 	}
 
 	c, err := Load(path)
-	if err != nil || c.Execution.MaxJobs != 4 || c.Execution.MaxReads != 150 || c.Execution.CommandTimeout != "10m" || c.Execution.ForegroundWait != "2m" || c.Execution.FileHistoryBytes != 16<<20 || c.Execution.FileHistoryRecords != 128 {
+	if err != nil || c.Execution.MaxJobs != 4 || c.Execution.ToolCalls != 150 || c.Execution.CommandTimeout != "10m" || c.Execution.ForegroundWait != "2m" || c.Execution.FileHistoryBytes != 16<<20 || c.Execution.FileHistoryRecords != 128 {
 		t.Fatalf("old config lost defaults: %+v %v", c.Execution, err)
 	}
 }

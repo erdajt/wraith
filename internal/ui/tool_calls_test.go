@@ -122,8 +122,8 @@ func TestToolAnsweredInPlaceRepliesWithoutApprovalOrJob(t *testing.T) {
 	})
 
 	found := answers(a)
-	if len(found) != 1 || a.agentSteps != 0 || len(a.jobs.Snapshot()) != 0 || a.Prompt.String() != "draft stays available" {
-		t.Fatalf("replies %d, steps %d: %q", len(found), a.agentSteps, a.notice)
+	if len(found) != 1 || a.toolCalls != 1 || len(a.jobs.Snapshot()) != 0 || a.Prompt.String() != "draft stays available" {
+		t.Fatalf("%d replies, %d counted: %q", len(found), a.toolCalls, a.notice)
 	}
 	text := found[0].Evidence.Render(func(s string) string { return s })
 	if !strings.HasPrefix(text, "tool reply (untrusted evidence)\ntool: lookup · wraith::TARGET\nvalue of wraith::TARGET\nsecond line") || strings.Contains(text, "first.example") {
@@ -144,8 +144,8 @@ func TestToolAnsweredInPlaceTellsTheAssistantWhenItFails(t *testing.T) {
 		first := calls(a, "lookup", arguments)
 		runWorkspace(t, a, first, func(ctx context.Context, _ func(func() tea.Cmd)) error { return sent(ctx, seen, want) })
 		found := answers(a)
-		if len(found) != 1 || !strings.Contains(found[0].Activity().Headline, want) || a.agentReads != 1 {
-			t.Fatalf("%s: %d replies, %d counted", arguments, len(found), a.agentReads)
+		if len(found) != 1 || !strings.Contains(found[0].Activity().Headline, want) || a.toolCalls != 1 {
+			t.Fatalf("%s: %d replies, %d counted", arguments, len(found), a.toolCalls)
 		}
 	}
 }
@@ -155,11 +155,12 @@ func TestToolAnsweredInPlaceTellsTheAssistantWhenItFails(t *testing.T) {
 func TestToolsAnsweredInPlaceSpendTheTurnsCallBudget(t *testing.T) {
 	a := pluginFixture(t, inlineTools)
 	seen := requests(a)
+	a.Config.Execution.Mode = "auto"
 	a.generation, a.agentStopped = session.ID(), false
-	a.agentReads = a.Config.Execution.MaxReads
+	a.toolCalls = a.Config.Execution.ToolCalls
 	calls(a, "lookup", `{"key":"alpha"}`)
 	last := a.Session.Messages[len(a.Session.Messages)-1]
-	if len(*seen) != 0 || len(answers(a)) != 0 || a.pendingTool != nil || a.agentStopped || a.busy || !strings.Contains(last.Content, "tool call limit reached for this turn") || !strings.Contains(a.notice, "tool call limit") {
+	if len(*seen) != 0 || len(answers(a)) != 0 || a.pendingTool != nil || a.agentStopped || a.busy || !strings.Contains(last.Content, "this turn has made its 150 tool calls") || !strings.Contains(a.notice, "tool call limit") {
 		t.Fatalf("the call was made past the limit, or the turn was stopped for good: %q", last.Content)
 	}
 
@@ -168,8 +169,8 @@ func TestToolsAnsweredInPlaceSpendTheTurnsCallBudget(t *testing.T) {
 	a.pendingRuns[id] = runner.Record{ID: id, Session: a.Session.ID, Agent: true, ShareOutput: true, Command: "make", Status: "completed", Finished: time.Now()}
 	a.deliverRuns()
 	drain(t, a)
-	if len(*seen) != 1 || a.agentReads != 0 {
-		t.Fatalf("a later completion did not wake the model with a fresh budget: %d calls, %d reads", len(*seen), a.agentReads)
+	if len(*seen) != 1 || a.toolCalls != 0 {
+		t.Fatalf("a later completion did not wake the model with a fresh budget: %d calls, %d counted", len(*seen), a.toolCalls)
 	}
 }
 
@@ -211,7 +212,7 @@ func TestToolReplyWaitsForASelectionAndLeavesADraftAlone(t *testing.T) {
 	a.visualMode = ""
 	a.runPendingTool()
 	drain(t, a)
-	if a.agentReads != 1 || len(answers(a)) != 1 || a.call != nil || a.Prompt.String() != "keep this draft" {
+	if a.toolCalls != 1 || len(answers(a)) != 1 || a.call != nil || a.Prompt.String() != "keep this draft" {
 		t.Fatal("the held reply was lost or stored twice, or the draft changed")
 	}
 }
@@ -242,7 +243,7 @@ func TestToolReplyOfAnotherTurnIsDropped(t *testing.T) {
 			if change != "close" {
 				a.Update(answer(call, "too late"))
 			}
-			if len(a.Session.Messages) != before || a.agentReads != 0 {
+			if len(a.Session.Messages) != before || a.toolCalls != 0 {
 				t.Fatal("a reply for another turn reached the conversation")
 			}
 		})
@@ -281,7 +282,7 @@ func TestFailedReplySaveLeavesTheConversationUnchanged(t *testing.T) {
 	}
 	a.Store.Root = path
 	a.Update(answer(a.call, "the answer"))
-	if len(a.Session.Messages) != before || a.agentReads != 0 || !a.agentStopped || a.pendingTool != nil {
+	if len(a.Session.Messages) != before || a.toolCalls != 0 || !a.agentStopped || a.pendingTool != nil {
 		t.Fatal("a reply that could not be saved was kept")
 	}
 }
@@ -294,11 +295,11 @@ func TestToolCallWaitsForRoomInTheContext(t *testing.T) {
 	a.Session.Messages = []session.Message{{Role: "user", Content: strings.Repeat("long context ", 3000)}}
 	a.pendingTool = &contextual.ToolRequest{Tool: "extension", Name: "lookup", Arguments: []byte(`{"key":"alpha"}`)}
 	a.runPendingTool()
-	if a.popup == nil || a.popup.Kind != "overflow" || a.pendingTool == nil || a.call != nil || a.agentReads != 0 || len(a.Session.Messages) != 1 {
+	if a.popup == nil || a.popup.Kind != "overflow" || a.pendingTool == nil || a.call != nil || a.toolCalls != 0 || len(a.Session.Messages) != 1 {
 		t.Fatal("the call was made before compaction")
 	}
 	a.menuKey(key("n"))
-	if a.pendingTool != nil || a.call != nil || a.agentReads != 0 || len(a.Session.Messages) != 1 {
+	if a.pendingTool != nil || a.call != nil || a.toolCalls != 0 || len(a.Session.Messages) != 1 {
 		t.Fatal("a declined compaction still made the call")
 	}
 }
@@ -309,7 +310,7 @@ func TestFailedCompactionDropsThePendingToolCall(t *testing.T) {
 	a.agentStopped = false
 	a.pendingTool = &contextual.ToolRequest{Tool: "extension", Name: "lookup", Arguments: []byte(`{"key":"alpha"}`)}
 	a.finishCompact(compactMsg{Err: context.Canceled})
-	if a.pendingTool != nil || !a.agentStopped || a.agentReads != 0 {
+	if a.pendingTool != nil || !a.agentStopped || a.toolCalls != 0 {
 		t.Fatal("a failed compaction kept the call")
 	}
 }
@@ -527,7 +528,7 @@ func TestReplyWithoutRoomWaitsForCompactionAndTheCallIsNotMadeAgain(t *testing.T
 	a.Session.Messages = append(a.Session.Messages, session.Message{Role: "notice", Content: strings.Repeat("long context ", 3000)})
 	a.Update(answer(call, "the answer"))
 	a.runPendingTool()
-	if a.popup == nil || a.popup.Kind != "overflow" || a.call != call || call.result == nil || a.pendingTool == nil || a.agentReads != 0 || len(answers(a)) != 0 {
+	if a.popup == nil || a.popup.Kind != "overflow" || a.call != call || call.result == nil || a.pendingTool == nil || a.toolCalls != 0 || len(answers(a)) != 0 {
 		t.Fatalf("the reply was not held for compaction: popup %+v, call kept %v", a.popup, a.call == call)
 	}
 	if !strings.Contains(a.popup.Items[2].Detail, "the call was made") {
@@ -537,8 +538,8 @@ func TestReplyWithoutRoomWaitsForCompactionAndTheCallIsNotMadeAgain(t *testing.T
 	a.popup = nil
 	a.Session.Messages = a.Session.Messages[:len(a.Session.Messages)-1]
 	a.runPendingTool()
-	if found := answers(a); len(found) != 1 || found[0].Evidence.Output != "the answer" || a.agentReads != 1 || a.call != nil || a.pendingTool != nil {
-		t.Fatalf("the held reply was not stored once there was room: %d replies, %d counted", len(found), a.agentReads)
+	if found := answers(a); len(found) != 1 || found[0].Evidence.Output != "the answer" || a.toolCalls != 1 || a.call != nil || a.pendingTool != nil {
+		t.Fatalf("the held reply was not stored once there was room: %d replies, %d counted", len(found), a.toolCalls)
 	}
 }
 
@@ -560,7 +561,7 @@ func TestReplyThatStillDoesNotFitAfterCompactionIsShortened(t *testing.T) {
 	a.call.compacted, a.call.budget = true, 1<<20
 	a.Update(answer(a.call, strings.Repeat("a line of output\n", 6000)))
 	found := answers(a)
-	if len(found) != 1 || a.agentReads != 1 || a.popup != nil || !strings.HasSuffix(found[0].Evidence.Output, replyCut) || len(found[0].Evidence.Output) < 256 {
+	if len(found) != 1 || a.toolCalls != 1 || a.popup != nil || !strings.HasSuffix(found[0].Evidence.Output, replyCut) || len(found[0].Evidence.Output) < 256 {
 		t.Fatalf("%d replies, popup %+v: %q", len(found), a.popup, a.notice)
 	}
 }

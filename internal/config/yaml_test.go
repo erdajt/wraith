@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -259,28 +260,36 @@ func TestAConfigurationOfTheFirstVersionLeavesTheContextToTheModel(t *testing.T)
 		if err := os.WriteFile(path, []byte(text), 0600); err != nil {
 			t.Fatal(err)
 		}
-		if c, err := Load(path); err != nil || c.Context != want || c.Version != 4 {
+		if c, err := Load(path); err != nil || c.Context != want || c.Version != 5 {
 			t.Fatalf("%q loaded as context %d, version %d: %v", text, c.Context, c.Version, err)
 		}
 	}
 }
 
-// TestAConfigurationOfTheSecondVersionTakesTheNewTurnLimits raises the 8 steps and the 16 calls answered in
-// place that every older file carried, and keeps a chosen count.
-func TestAConfigurationOfTheSecondVersionTakesTheNewTurnLimits(t *testing.T) {
-	for text, want := range map[string][2]int{
-		"version: 2\nexecution:\n  max_steps: 8\n  max_reads: 16\n":  {150, 150},
-		"version: 1\nexecution:\n  max_steps: 8\n":                   {150, 150},
-		"version: 2\nexecution:\n  max_steps: 16\n  max_reads: 32\n": {16, 32},
-		"version: 3\nexecution:\n  max_steps: 8\n  max_reads: 16\n":  {8, 16},
+// TestTheTwoOlderCallLimitsBecomeOne keeps the lower count the user chose, in either format, and takes the
+// default where the file only holds what its version wrote for everyone.
+func TestTheTwoOlderCallLimitsBecomeOne(t *testing.T) {
+	for text, want := range map[string]int{
+		"version: 2\nexecution:\n  max_steps: 8\n  max_reads: 16\n":         150,
+		"version: 1\nexecution:\n  max_steps: 8\n":                          150,
+		"version: 2\nexecution:\n  max_steps: 16\n  max_reads: 32\n":        16,
+		"version: 2\nexecution:\n  max_steps: 8\n  max_reads: 32\n":         32,
+		"version: 3\nexecution:\n  max_steps: 8\n  max_reads: 16\n":         8,
+		"version: 4\nexecution:\n  max_steps: 150\n  max_reads: 150\n":      150,
+		"version: 4\nexecution:\n  max_steps: 500\n  max_reads: 150\n":      500,
+		"version: 4\nexecution:\n  max_steps: 40\n  tool_calls: 0\n":        0,
+		`{"version": 4, "execution": {"max_steps": 300, "max_reads": 200}}`: 200,
+		"version: 5\nexecution:\n  tool_calls: 0\n":                         0,
 	} {
 		path := File(t.TempDir())
+		if strings.HasPrefix(text, "{") {
+			path = filepath.Join(t.TempDir(), "config.json")
+		}
 		if err := os.WriteFile(path, []byte(text), 0600); err != nil {
 			t.Fatal(err)
 		}
-		c, err := Load(path)
-		if got := [2]int{c.Execution.MaxSteps, c.Execution.MaxReads}; err != nil || got != want || c.Version != 4 {
-			t.Fatalf("%q loaded as %v steps and calls, version %d: %v", text, got, c.Version, err)
+		if c, err := Load(path); err != nil || c.Execution.ToolCalls != want || c.Version != 5 {
+			t.Fatalf("%q loaded as %d tool calls, version %d: %v", text, c.Execution.ToolCalls, c.Version, err)
 		}
 	}
 }

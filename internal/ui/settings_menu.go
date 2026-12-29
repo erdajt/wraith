@@ -13,7 +13,7 @@ func (a *App) settingsMenu() tea.Cmd {
 	a.popup = &menu{Kind: "settings", Title: "settings", Hints: "e edits config.yaml", Items: []item{
 		{"model", "category.model", "model, thinking, context, startup"},
 		{"environment", "category.environment", "variable persistence across chats and directories"},
-		{"execution", "category.execution", "agent or blocks, step budget, output"},
+		{"execution", "category.execution", "mode, tool calls, jobs, output"},
 		{"context", "category.context", "capacity, compaction policy and threshold"},
 		{"appearance", "category.appearance", "themes, transparency, thinking, mouse"},
 		{"terminals", "category.terminals", "pane dimensions, colors, shell"},
@@ -28,7 +28,7 @@ func (a *App) settingsCategory(category string) {
 	groups := map[string][]string{
 		"environment": {"environment.scope"},
 		"model":       {"provider", "model", "thinking", "context", "reply_limit", "threads", "auto_start", "titles", "providers"},
-		"execution":   {"execution.mode", "execution.auto_share", "execution.max_steps", "execution.max_jobs", "execution.max_reads", "execution.command_timeout", "execution.foreground_wait", "execution.output_context", "execution.capture_bytes", "execution.tail_bytes", "execution.file_history_bytes", "execution.file_history_records"},
+		"execution":   {"execution.mode", "execution.auto_share", "execution.tool_calls", "execution.max_jobs", "execution.command_timeout", "execution.foreground_wait", "execution.output_context", "execution.capture_bytes", "execution.tail_bytes", "execution.file_history_bytes", "execution.file_history_records"},
 		"context":     {"context", "compact.mode", "compact.threshold", "compact.keep_turns", "compact.budget"},
 		"appearance":  {"theme", "appearance.background", "appearance.thinking", "appearance.mouse", "appearance.mouse_scroll_lines", "appearance.mouse_auto_copy", "appearance.preview_lines", "appearance.prompt_max_lines", "appearance.prompt_border", "appearance.header_model", "appearance.user_highlight", "appearance.activity_shine", "appearance.response_status", "appearance.latest_user", "animations", "tips", "themes"},
 		"terminals":   {"terminal.overlay_width", "terminal.overlay_height", "terminal.split_width", "terminal.background", "terminal.foreground", "terminal.scrollback", "terminal.directory", "shell"},

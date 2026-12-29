@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -27,12 +28,11 @@ type Execution struct {
 	CaptureBytes       int    `json:"capture_bytes" yaml:"capture_bytes"`
 	TailBytes          int    `json:"tail_bytes" yaml:"tail_bytes"`
 	MaxJobs            int    `json:"max_jobs" yaml:"max_jobs"`
-	MaxReads           int    `json:"max_reads" yaml:"max_reads"`
 	CommandTimeout     string `json:"command_timeout" yaml:"command_timeout"`
 	ForegroundWait     string `json:"foreground_wait" yaml:"foreground_wait"`
 	AutoShare          Share  `json:"auto_share" yaml:"auto_share"`
 	Mode               string `json:"mode" yaml:"mode"`
-	MaxSteps           int    `json:"max_steps" yaml:"max_steps"`
+	ToolCalls          int    `json:"tool_calls" yaml:"tool_calls"`
 	OutputContext      int    `json:"output_context" yaml:"output_context"`
 }
 
@@ -116,7 +116,7 @@ type Paths struct{ Config, Data, Cache string }
 
 // Default returns the application's default configuration.
 func Default() Config {
-	return Config{EscapeCancels: true, Titles: true, KeyTimeout: 750, Keymaps: []keymap.Binding{}, Environment: Environment{Scope: "directory"}, Provider: "ollama", Providers: DefaultProviders(), Clipboard: []string{"wl-copy"}, Appearance: Appearance{PromptBorder: true, LatestUser: true, ResponseStatus: true, ActivityShine: true, UserHighlight: true, MouseAutoCopy: true, HeaderModel: "auto", Background: "theme", Mouse: true, MouseScrollLines: 3, PreviewLines: 3}, Execution: Execution{FileHistoryBytes: 16 << 20, FileHistoryRecords: 128, CaptureBytes: 8 << 20, TailBytes: 64 << 10, MaxJobs: 4, MaxReads: 150, CommandTimeout: "10m", ForegroundWait: "2m", Mode: "manual", MaxSteps: 150, OutputContext: 8192, AutoShare: "mode"}, Leader: "space", Bindings: DefaultBindings(), AutoStart: true, Version: 4, Host: "http://127.0.0.1:11434", Model: DefaultModel,
+	return Config{EscapeCancels: true, Titles: true, KeyTimeout: 750, Keymaps: []keymap.Binding{}, Environment: Environment{Scope: "directory"}, Provider: "ollama", Providers: DefaultProviders(), Clipboard: []string{"wl-copy"}, Appearance: Appearance{PromptBorder: true, LatestUser: true, ResponseStatus: true, ActivityShine: true, UserHighlight: true, MouseAutoCopy: true, HeaderModel: "auto", Background: "theme", Mouse: true, MouseScrollLines: 3, PreviewLines: 3}, Execution: Execution{FileHistoryBytes: 16 << 20, FileHistoryRecords: 128, CaptureBytes: 8 << 20, TailBytes: 64 << 10, MaxJobs: 4, CommandTimeout: "10m", ForegroundWait: "2m", Mode: "manual", ToolCalls: 150, OutputContext: 8192, AutoShare: "mode"}, Leader: "space", Bindings: DefaultBindings(), AutoStart: true, Version: 5, Host: "http://127.0.0.1:11434", Model: DefaultModel,
 		Threads: 6, Temperature: 0.3, Thinking: "auto", Theme: "phosphor",
 		Editor: []string{"nvim"}, Shell: []string{"zsh", "-i"}, KeepAlive: "2m", Timeout: "10m",
 		Terminal: Terminal{Background: "inherit", Foreground: "inherit", OverlayWidth: 0.7, OverlayHeight: 0.6, SplitWidth: 0.4, Scrollback: 5000},
@@ -190,27 +190,54 @@ func Load(path string) (Config, error) {
 	return c, c.Validate()
 }
 
-var retiredSettings = []string{"predict"}
-
 // withoutRetired returns the file without the settings an older build wrote, so loading stays strict about
 // every other name. a file that has none of them is returned as it was read. predict is one: it capped every
 // reply at a count of tokens, and reply_limit took its place with no limit by default, so the old count is not
 // carried over.
 func withoutRetired(file []byte, fields map[string]any, asYAML bool) ([]byte, error) {
-	found := false
-	for _, name := range retiredSettings {
-		if _, ok := fields[name]; ok {
-			delete(fields, name)
-			found = true
-		}
+	_, predict := fields["predict"]
+	delete(fields, "predict")
+	limits, err := joinCallLimits(fields)
+	if err != nil {
+		return nil, err
 	}
-	if !found {
+	if !predict && !limits {
 		return file, nil
 	}
 	if asYAML {
 		return yaml.Marshal(fields)
 	}
 	return json.Marshal(fields)
+}
+
+// joinCallLimits puts one limit for tool calls in place of the two an older build wrote, and reports whether the
+// file had either. the lower count the user chose is kept: 150, and in the first two versions 8 steps and 16
+// calls answered in place, stood in every file and are no choice.
+func joinCallLimits(fields map[string]any) (bool, error) {
+	execution, _ := fields["execution"].(map[string]any)
+	version := fmt.Sprint(fields["version"])
+	found, limit := false, 0
+	for name, first := range map[string]int{"max_steps": 8, "max_reads": 16} {
+		value, ok := execution[name]
+		if !ok {
+			continue
+		}
+		delete(execution, name)
+		found = true
+
+		count, err := strconv.Atoi(fmt.Sprint(value))
+		if err != nil || count < 1 {
+			return false, fmt.Errorf("execution.%s must be a count of at least 1", name)
+		}
+		written := count == 150 || count == first && (version == "1" || version == "2")
+		if !written && (limit == 0 || count < limit) {
+			limit = count
+		}
+	}
+	if _, named := execution["tool_calls"]; !named && limit > 0 {
+		execution["tool_calls"] = limit
+	}
+	return found, nil
 }
 
 // Save validates and atomically writes the configuration.
@@ -273,8 +300,8 @@ func (c Config) Validate() error {
 		seenEnv[binding] = true
 	}
 
-	if !slices.Contains([]string{"blocks", "manual", "auto"}, c.Execution.Mode) || c.Execution.MaxSteps < 1 || c.Execution.MaxSteps > 1000 || c.Execution.OutputContext < 256 || c.Execution.OutputContext > 65536 {
-		return errors.New("execution requires blocks, manual or auto mode, 1-1000 steps and 256-65536 output bytes")
+	if !slices.Contains([]string{"blocks", "manual", "auto"}, c.Execution.Mode) || c.Execution.ToolCalls < 0 || c.Execution.ToolCalls > 1000 || c.Execution.OutputContext < 256 || c.Execution.OutputContext > 65536 {
+		return errors.New("execution requires blocks, manual or auto mode, 0-1000 tool calls and 256-65536 output bytes")
 	}
 	if c.Execution.CaptureBytes < 64<<10 || c.Execution.CaptureBytes > 256<<20 || c.Execution.TailBytes < 4<<10 || c.Execution.TailBytes > 1<<20 || c.Execution.TailBytes > c.Execution.CaptureBytes {
 		return errors.New("capture bytes must be 64 kib–256 mib; tail bytes must be 4 kib–1 mib and within capture size")
@@ -284,8 +311,8 @@ func (c Config) Validate() error {
 	}
 
 	duration, err := time.ParseDuration(c.Execution.CommandTimeout)
-	if err != nil || duration <= 0 || c.Execution.MaxJobs < 1 || c.Execution.MaxJobs > 32 || c.Execution.MaxReads < 1 || c.Execution.MaxReads > 1000 {
-		return errors.New("execution requires a positive command timeout, 1-32 jobs and 1-1000 reads")
+	if err != nil || duration <= 0 || c.Execution.MaxJobs < 1 || c.Execution.MaxJobs > 32 {
+		return errors.New("execution requires a positive command timeout and 1-32 jobs")
 	}
 	if wait, err := time.ParseDuration(c.Execution.ForegroundWait); err != nil || wait <= 0 {
 		return errors.New("execution.foreground_wait must be a positive duration")
@@ -299,7 +326,7 @@ func (c Config) Validate() error {
 		return errors.New("clipboard executable is empty")
 	}
 
-	if c.Version != 4 {
+	if c.Version != 5 {
 		return errors.New("unsupported config version")
 	}
 	if !slices.Contains([]Share{"mode", "on", "off"}, c.Execution.AutoShare) {
@@ -479,10 +506,9 @@ func (e Execution) Protocol() string {
 
 // Modernize rewrites what an older build wrote into the current form, so a saved file or a script keeps working.
 // version 1 wrote a context of 8192 for every model; version 2 leaves the context to the model unless one is named.
-// version 2 wrote 8 steps and 16 calls answered in place for every turn; version 3 allows 150 of each unless
-// another count is named. version 3 wrote that nothing is shared unasked for everyone; version 4 leaves that to
-// the mode unless the user said on, and a file with no word on it follows the mode as well. profiles of the codex
-// program are left out whatever the version.
+// version 3 wrote that nothing is shared unasked for everyone; version 4 leaves that to the mode unless the user
+// said on, and a file with no word on it follows the mode as well. version 5 has one limit for tool calls where the
+// others had two, which loading a file joins. profiles of the codex program are left out whatever the version.
 func (c *Config) Modernize() {
 	c.renameRetiredCommands()
 	c.retireCodex()
@@ -492,17 +518,15 @@ func (c *Config) Modernize() {
 		}
 	}
 	if c.Version == 2 {
-		if c.Version = 3; c.Execution.MaxSteps == 8 {
-			c.Execution.MaxSteps = 150
-		}
-		if c.Execution.MaxReads == 16 {
-			c.Execution.MaxReads = 150
-		}
+		c.Version = 3
 	}
 	if c.Version == 3 {
 		if c.Version = 4; c.Execution.AutoShare == "off" {
 			c.Execution.AutoShare = "mode"
 		}
+	}
+	if c.Version == 4 {
+		c.Version = 5
 	}
 	if c.Execution.AutoShare == "" {
 		c.Execution.AutoShare = "mode"

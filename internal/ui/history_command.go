@@ -227,7 +227,7 @@ func (a *App) finishCapturedCommand(operation *historyOperation, kind string, re
 		}
 		cmd := a.within(operation.owner, func() tea.Cmd {
 			a.proposal = nil
-			return a.acceptJob(work.proposal.launch, work.proposal.Continue)
+			return a.acceptJob(work.proposal.launch, work.proposal.unasked())
 		})
 		return tea.Batch(cmd, a.advanceHistory())
 	default:

@@ -21,6 +21,9 @@ import (
 // runs as a tracked job, and only one it asked to run in the background is not waited on.
 func (p proposal) waited() bool { return p.launch.Agent && !p.launch.Detached }
 
+// unasked reports whether the assistant's request runs without the user having decided on it.
+func (p proposal) unasked() bool { return p.Continue && !p.asked }
+
 type proposal struct {
 	Extension                               *extensionProposal
 	Command, Language, Text, Source, Reason string
@@ -33,7 +36,7 @@ type proposal struct {
 	Variables                               variables.Snapshot
 	prepared                                bool
 	revising                                bool
-	judged                                  bool
+	judged, asked                           bool
 	concern                                 string
 	policyEdited                            bool
 	policyChanges                           []string
@@ -74,6 +77,7 @@ func (a *App) approve(p proposal) tea.Cmd {
 
 // showApproval presents the exact frozen launch tuple after policy validation.
 func (a *App) showApproval(p proposal) tea.Cmd {
+	p.asked = true
 	a.proposal = &p
 	a.popup = &menu{Kind: "approval", Title: a.asker("approve command · " + p.launch.Directory), Items: []item{{"run", "run", "execute and save output"}, {"run · hide output from agent", "run-hidden", "execute without sharing output"}, {"edit", "edit", "save to execute once"}, {"view full command", "view", "scroll before deciding"}, {"ask assistant to modify", "modify", "describe the change"}, {"reject", "cancel", "do not execute"}}}
 	if p.Background && !p.waited() {
@@ -157,17 +161,18 @@ func (a *App) launchApproved(p proposal) tea.Cmd {
 		return nil
 	}
 
-	return a.acceptJob(record, p.Continue)
+	return a.acceptJob(record, p.unasked())
 }
 
 // shortID is the part of an id a job is shown and spoken of by; the whole id stays its key on disk.
 func shortID(id string) string { return id[:min(len(id), 8)] }
 
-// acceptJob records a successful launch and schedules agent evidence without blocking input.
-func (a *App) acceptJob(record runner.Record, continueAgent bool) tea.Cmd {
+// acceptJob records a successful launch and schedules agent evidence without blocking input. counts says that the
+// job is a call of the assistant's nobody was asked about.
+func (a *App) acceptJob(record runner.Record, counts bool) tea.Cmd {
 	a.agentStopped = false
-	if continueAgent {
-		a.agentSteps++
+	if counts {
+		a.toolCalls++
 	}
 
 	record.Status = "starting"
@@ -447,7 +452,7 @@ func (a *App) storeRuns() bool {
 		a.owe()
 	}
 	if notified {
-		a.agentReads = 0
+		a.toolCalls = 0
 	}
 	return true
 }

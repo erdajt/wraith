@@ -51,22 +51,31 @@ func TestAgentApprovesRunsAndContinuesWithEvidence(t *testing.T) {
 	}
 }
 
-func TestAgentStopsAtStepBudget(t *testing.T) {
+// TestTurnEndsAtTheToolCallLimit refuses a request past the limit in words both readers get, never in manual mode
+// and not where the limit is off, and starts a new count when the user asks again.
+func TestTurnEndsAtTheToolCallLimit(t *testing.T) {
 	a := fixture(t)
-	a.agentSteps = a.Config.Execution.MaxSteps
+	a.toolCalls = a.Config.Execution.ToolCalls
 	request := streamMsg{Final: true, Chunk: ollama.Response{Done: true, Message: session.Message{Role: "assistant", Content: "```wraith-run\n{\"command\":\"printf x\",\"reason\":\"test\"}\n```"}}}
 	a.receive(request)
-	if a.proposal == nil || strings.Contains(a.notice, "step limit") {
-		t.Fatalf("manual mode, where every request is approved, counted steps against the turn: %q", a.notice)
+	if a.proposal == nil || strings.Contains(a.notice, "tool call limit") {
+		t.Fatalf("manual mode, where every request is approved, has a limit: %q", a.notice)
 	}
 
-	a.proposal, a.popup, a.dangerous = nil, nil, true
+	a.proposal, a.popup, a.Config.Execution.Mode, a.Config.Execution.ToolCalls = nil, nil, "blocks", 0
 	a.receive(request)
-	if a.proposal != nil || !strings.Contains(a.notice, "step limit") {
-		t.Fatal("step budget bypassed")
+	if a.proposal == nil {
+		t.Fatalf("a request was refused although the limit is off: %q", a.notice)
+	}
+
+	a.proposal, a.held, a.waits = nil, nil, ""
+	a.dangerous, a.agentStopped, a.Config.Execution.Mode, a.Config.Execution.ToolCalls = true, false, "manual", 150
+	a.receive(request)
+	if a.proposal != nil || a.agentStopped || !strings.Contains(a.notice, "tool call limit") {
+		t.Fatal("the request passed the limit, or the turn was stopped for good")
 	}
 	last := a.Session.Messages[len(a.Session.Messages)-1]
-	if !last.Notice() || !strings.Contains(last.Content, "did not run: this turn has used its 150 steps") {
+	if !last.Notice() || !strings.Contains(last.Content, "was not made: this turn has made its 150 tool calls") {
 		t.Fatalf("the conversation does not say why the request went nowhere: %+v", last)
 	}
 
@@ -78,7 +87,7 @@ func TestAgentStopsAtStepBudget(t *testing.T) {
 		return response(string(reply)), nil
 	})
 	a.runCommand("/retry")
-	if a.agentStopped || a.agentSteps != 0 {
+	if a.agentStopped || a.toolCalls != 0 {
 		t.Fatal("asking again did not give the turn a new allowance")
 	}
 	drain(t, a)
@@ -180,7 +189,7 @@ func TestCancelledStreamCannotOfferExecutionOrResumeTools(t *testing.T) {
 			a.stopAgent("user")
 			a.receive(streamMsg{Final: true, Chunk: ollama.Response{Done: true, Message: session.Message{Role: "assistant", Content: content}}})
 
-			if a.proposal != nil || a.pendingTool != nil || a.busy || a.agentReads != 0 {
+			if a.proposal != nil || a.pendingTool != nil || a.busy || a.toolCalls != 0 {
 				t.Fatal("cancelled turn continued")
 			}
 

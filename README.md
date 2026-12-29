@@ -48,7 +48,7 @@ edit prompts with vim motions or your own editor. search and yank conversations.
 | commands | live slash and `:` completion, dotted settings categories, searchable pickers, configurable leader sequences and action-colored key hints |
 | execution | one mode setting: `manual` asks for each command with its reason, `auto` lets a check by the conversation's model approve what is safe and asks you for the rest, `dangerous` runs without asking and is never saved, in `blocks` each request waits as a row until you open it; run, hide output, edit, modify or reject |
 | agents | separate conversations the assistant starts, messages and stops, each on a page of its own, from the `agents` extension |
-| background work | job ids, live status/output, completion evidence, cancellation, timeouts and per-turn command/read budgets |
+| background work | job ids, live status/output, completion evidence, cancellation, timeouts and a limit for tool calls per turn |
 | output | compressed history, retained prefix and tail, bounded literal/regex searches, line windows and explicit sharing |
 | private variables | conversation, directory or global scope; comments, editor management, green substitution and provider-bound redaction |
 | context | per-model capacity, persistent instructions, exact pins, prompted/automatic/manual compaction, corrective retries and original archives |

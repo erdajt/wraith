@@ -71,8 +71,8 @@ func TestAutoModeRunsWhatTheCheckCallsSafe(t *testing.T) {
 	finishJobs(t, a)
 	drain(t, a)
 
-	if len(*checks) != 1 || len(*calls) != 1 || !strings.Contains((*calls)[0], "command result") || a.popup != nil || a.Prompt.String() != "half a thought" {
-		t.Fatalf("a cleared request did not run unasked and report back: checks=%d calls=%v popup=%v", len(*checks), *calls, a.popup)
+	if len(*checks) != 1 || len(*calls) != 1 || !strings.Contains((*calls)[0], "command result") || a.popup != nil || a.Prompt.String() != "half a thought" || a.toolCalls != 1 {
+		t.Fatalf("a cleared request did not run unasked, count and report back: checks=%d calls=%v popup=%v counted=%d", len(*checks), *calls, a.popup, a.toolCalls)
 	}
 	seen := (*checks)[0]
 	for _, want := range []string{"message 1:\nprint a greeting in the lab directory", "message 2:\nthe host is wraith::TARGET", "kind=\"shell command\" background=\"false\">\n: wraith::TARGET\n"} {
@@ -120,6 +120,9 @@ func TestAutoModeAsksTheUserUnlessTheCheckIsClearlySafe(t *testing.T) {
 			drain(t, a)
 			if len(*calls) != 1 || !strings.Contains((*calls)[0], "command result") {
 				t.Fatalf("the user's approval did not run the request: %v", *calls)
+			}
+			if a.toolCalls != 0 {
+				t.Fatal("a request the user approved counts toward the calls a turn makes unasked")
 			}
 		})
 	}
