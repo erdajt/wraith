@@ -105,6 +105,40 @@ end
 
 a diff of a whole megabyte takes about a tenth of a second. do it in a callback and not in an event observer, which has 50 ms.
 
+## shell source
+
+`wraith.capabilities.shell_source` reports these two. they tell a package what a shell command would run without running it, and let it put text into one. wraith reads commands the same way itself, for private values and for [auto mode](../execution.md).
+
+```lua
+local known = { ls = true, pwd = true }
+local source, why = wraith.shell.parse(text)
+if not source then return ask(why) end
+for _, command in ipairs(source.commands) do
+  local program = command.words[1]
+  if not program or not known[program.text or ""] then return ask("it runs something else") end
+  if #command.redirects > 0 or #command.assignments > 0 then return ask("it may write a file or change how it runs") end
+end
+```
+
+`shell.parse(source)` returns `{ simple, commands }`, or `nil` and a reason. it takes up to 64 KiB with up to 4,096 words, and reads it as bash does. `commands` has an entry for everything that has words, assignments or redirects of its own, in the order it is written: in a pipe, a loop, a function or inside another word. `simple` says that there is nothing but commands joined by `;`, a new line, `&&`, `||` and pipes, none left running behind.
+
+| field of a command | meaning |
+| --- | --- |
+| `words` | the program and its arguments; empty for a redirect or assignment alone. `export` and the like are programs here |
+| `assignments` | `{ name, value }`; an array and an element of one have no `value` |
+| `redirects` | `{ op, target }`, where `op` leaves out the descriptor, so `2>&1` has `>&`, and the target of `<<` is its end mark |
+| `inner` | it runs to make a word of another command, as in `$(...)`, backticks and `<(...)` |
+
+a word, the value of an assignment and the target of a redirect are `{ first, last, text, pattern }`:
+
+- `first` and `last` are byte positions, so `source:sub(word.first, word.last)` is the word as it is written, quotes included.
+- `text` is there only when the shell makes exactly this one word of it. compare names and paths with `text`.
+- `pattern` still has `$NAME`, wildcards and a leading `~` in it, and is there when nothing is run to get the word. without either, the shell decides what the word is.
+
+treat what you cannot tell as the worst case. a source that a shell may read in another way than the parser is refused with a reason: a carriage return, for example, a line continued after a dollar sign, or a coprocess. another shell than bash can differ in more: zsh puts the path of `ls` in place of `=ls`.
+
+`shell.quote(text)` returns the text as one word for sh, bash and zsh, or `nil` and a reason for a null byte. fish reads a backslash between single quotes differently. to put text in place of a word, replace it from `first` to `last`, the last word first, and never in an `inner` command: inside backticks a quote does not protect what it holds.
+
 ## filesystem
 
 ```lua

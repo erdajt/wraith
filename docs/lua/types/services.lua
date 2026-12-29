@@ -64,6 +64,38 @@ function wraith.text.diff(before, after, options) end
 ---@return Wraith.Fence[]
 function wraith.text.fences(text) end
 
+---@class Wraith.ShellWord
+---@field first integer byte position in the source, counted from one
+---@field last integer
+---@field text? string there only when the shell makes exactly this one word of it
+---@field pattern? string the word with $NAME, wildcards and a leading ~ still in it; missing when something runs to get it
+---@class Wraith.ShellAssignment
+---@field name string
+---@field value? Wraith.ShellWord missing for an array and an element of one
+---@class Wraith.ShellRedirect
+---@field op string
+---@field target Wraith.ShellWord
+---@class Wraith.ShellCommand
+---@field inner boolean it runs to make a word of another command
+---@field words Wraith.ShellWord[] the program first; can be empty
+---@field assignments Wraith.ShellAssignment[]
+---@field redirects Wraith.ShellRedirect[]
+---@class Wraith.ShellSource
+---@field simple boolean nothing but commands joined by ; a new line, &&, || and pipes
+---@field commands Wraith.ShellCommand[] every command the source holds, in the order it is written
+---@class Wraith.ShellAPI
+wraith.shell = wraith.shell or {}
+-- reads what a shell command would run, without running it. behind wraith.capabilities.shell_source.
+---@param source string at most 64 KiB
+---@return Wraith.ShellSource? source nil when nothing certain can be said
+---@return string? reason
+function wraith.shell.parse(source) end
+-- writes text as one word for sh, bash and zsh. behind wraith.capabilities.shell_source.
+---@param text string
+---@return string? word nil for a null byte
+---@return string? reason
+function wraith.shell.quote(text) end
+
 ---@class Wraith.ResourceAPI
 wraith.resource = wraith.resource or {}
 -- owner-scoped; at most 32 unfinished workers/reservations and 128 retained handles.

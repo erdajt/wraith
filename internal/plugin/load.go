@@ -82,6 +82,7 @@ func load(parent context.Context, directory string, c config.Config, actions []s
 	e.installConfig(api)
 	e.installJSON(api)
 	e.installText(api)
+	e.installShell(api)
 	e.installFilesystem(api)
 	e.installTimers(api)
 	e.installHTTP(api)
