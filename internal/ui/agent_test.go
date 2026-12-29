@@ -102,13 +102,13 @@ func TestPromptOverAPendingRequestTellsTheModel(t *testing.T) {
 		return response(`{"done":true,"message":{"role":"assistant","content":"understood"}}`), nil
 	})
 	a.generation, a.agentStopped = session.ID(), false
-	a.Session.Messages = []session.Message{{Role: "user", Content: "look around"}, {Role: "assistant", Content: "```wraith-run\n{\"command\":\"id\",\"reason\":\"test\"}\n```"}}
+	a.Session.Messages = []session.Message{{Role: "user", Content: "look around"}, {Role: "assistant", Call: &session.Call{ID: "call_1", Name: "request_command", Arguments: json.RawMessage(`{"command":"id","reason":"test"}`)}}}
 	a.proposal = &proposal{Command: "id", Reason: "test", Continue: true}
 	a.Prompt.Set("do something else instead")
 	a.submit()
 	drain(t, a)
 
-	if m := a.Session.Messages; len(m) != 5 || !m[2].Notice() || !strings.Contains(m[2].Content, "the last request was not run") || m[3].Content != "do something else instead" || m[4].Content != "understood" {
+	if m := a.Session.Messages; len(m) != 5 || !m[2].Notice() || !strings.Contains(m[2].Content, "the last request was not run") || m[2].Call == nil || m[2].Call.ID != m[1].Call.ID || m[3].Content != "do something else instead" || m[4].Content != "understood" {
 		t.Fatalf("the model is not told its request was set aside: %+v", a.Session.Messages)
 	}
 	if a.proposal != nil {

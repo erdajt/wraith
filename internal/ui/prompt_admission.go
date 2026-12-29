@@ -134,7 +134,14 @@ func (a *App) promptCandidate(directAt int, extra string) (session.Session, []st
 	}
 	if directAt >= 0 {
 		if notice, ok := a.promptWithdrawal(); ok {
-			candidate.Messages = slices.Insert(candidate.Messages, first+directAt, notice)
+			after := slices.Clone(candidate.Messages[first+directAt:])
+			candidate.Messages = candidate.Messages[:first+directAt]
+			if a.proposal != nil && !a.proposal.Continue {
+				candidate.Share(notice)
+			} else {
+				candidate.Add(notice)
+			}
+			candidate.Messages = append(candidate.Messages, after...)
 		}
 	}
 	return candidate, released

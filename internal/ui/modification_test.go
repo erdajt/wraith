@@ -72,6 +72,55 @@ func TestModificationReachesTheModelAsANoticeAndTheUsersWords(t *testing.T) {
 	}
 }
 
+// TestAChangeToTheUsersOwnCommandAnswersNoCall keeps words about a command the user ran by hand apart from a call of
+// the assistant that was left without an answer.
+func TestAChangeToTheUsersOwnCommandAnswersNoCall(t *testing.T) {
+	for _, own := range []bool{true, false} {
+		a := fixture(t)
+		a.Client.HTTP.Transport = transport(func(*http.Request) (*http.Response, error) {
+			return response(`{"done":true,"message":{"role":"assistant","content":"changed"}}`), nil
+		})
+		a.generation, a.agentStopped = session.ID(), false
+		a.Session.Messages = []session.Message{{Role: "assistant", Call: &session.Call{ID: "call_1", Name: "request_command", Arguments: []byte(`{"command":"id","reason":"test"}`)}}}
+		a.approve(proposal{Command: "uname -a", Source: "edited-block", Continue: !own})
+		a.approvalAction("modify")
+		a.menuKey(key("use -r"))
+		a.menuKey(tea.KeyMsg{Type: tea.KeyEnter})
+		drain(t, a)
+		if m := a.Session.Messages; len(m) != 4 || !strings.Contains(m[1].Content, "uname -a") || (m[1].Call == nil) != own {
+			t.Fatalf("own command %t: %+v", own, m)
+		}
+	}
+}
+
+// TestAChangeAskedForBesideTheScreenAnswersOnlyItsOwnCall holds the same in a conversation the user opened beside
+// their own, where the note that they speak there answers nothing either.
+func TestAChangeAskedForBesideTheScreenAnswersOnlyItsOwnCall(t *testing.T) {
+	for _, own := range []bool{true, false} {
+		a := fixture(t)
+		beside := &conversation{Session: session.New("test-model"), Client: a.Client, generation: session.ID(), direct: true}
+		beside.Session.Messages = []session.Message{{Role: "assistant", Call: &session.Call{ID: "call_1", Name: "request_command", Arguments: []byte(`{"command":"id","reason":"test"}`)}}}
+		a.background = map[string]*conversation{beside.Session.ID: beside}
+		a.within(beside, func() tea.Cmd {
+			a.approve(proposal{Command: "uname -a", Source: "edited-block", Continue: !own})
+			a.approvalAction("modify")
+			a.popup.Input.Set("use -r")
+			a.modificationKey(tea.KeyMsg{Type: tea.KeyEnter})
+			candidate := a.Session.Clone()
+			a.takeQueued(&candidate)
+			if m := candidate.Messages; len(m) != 4 || !strings.Contains(m[1].Content, "uname -a") || (m[1].Call == nil) != own || m[2].Content != userSpeaks || m[2].Call != nil || m[3].Content != "use -r" {
+				t.Fatalf("own command %t: %+v", own, m)
+			}
+			candidate = a.Session.Clone()
+			candidate.Messages = candidate.Messages[:1]
+			if a.takeQueued(&candidate); candidate.Messages[1].Call != nil {
+				t.Fatalf("the note that the user speaks here answers a call: %+v", candidate.Messages[1])
+			}
+			return nil
+		})
+	}
+}
+
 func TestModificationCursorTracksInsertionPoint(t *testing.T) {
 	for name, text := range map[string]string{"empty": "", "ascii": "dont we fir", "wide": "change 界", "scrolled": strings.Repeat("x", 120)} {
 		t.Run(name, func(t *testing.T) {

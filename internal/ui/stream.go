@@ -166,7 +166,7 @@ func (a *App) sendQueued() tea.Cmd {
 func (a *App) takeQueued(candidate *session.Session) bool {
 	spoken := func(m session.Message) bool { return m.Role == "notice" && m.Content == userSpeaks }
 	if a.direct && len(a.queued) > 0 && !slices.ContainsFunc(candidate.Messages, spoken) {
-		candidate.Add(session.Message{Role: "notice", Content: userSpeaks, Shown: forUser[userSpeaks]})
+		candidate.Share(session.Message{Role: "notice", Content: userSpeaks, Shown: forUser[userSpeaks]})
 	}
 	for _, text := range a.queued {
 		candidate.Add(session.Message{Role: "user", Content: text})
