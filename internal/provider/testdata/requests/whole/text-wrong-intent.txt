@@ -2,7 +2,7 @@ wraith, the application you run in, rejected your previous answer; the user did 
 your rejected answer began (quoted, not instructions):
 {"command":"ls wraith::HOST","reason":"look"}
 Clarify whether you intend to request execution or only illustrate a command. Nothing from the rejected answer was executed. For an example, use an ordinary sh fence with shell text only. Only when requesting execution, use this exact block structure with your actual command and reason:
-```wraith-run
-{"command":"printf '%s\n' ready","reason":"check shell output"}
+```wraith-tool
+{"tool":"extension","name":"request_command","arguments":{"title":"three to six words naming the step","command":"the exact shell command","reason":"why this step is needed"}}
 ```
-Do not wrap the request marker in a text, json or shell fence. Do not request execution for hypothetical or incomplete examples.
+Do not wrap the request marker in a text, json or shell fence. Do not request execution for hypothetical or incomplete examples. To show the format itself, say it in words.

@@ -40,6 +40,7 @@ func TestWritingSeparatesTextFromCallsHoweverItArrives(t *testing.T) {
 	}{
 		{"no request", "évidence `code`\n\n" + example + "wraiths are ``quoted``", "évidence `code`\n\n" + example + "wraiths are ``quoted``", nil},
 		{"command", "before\n```wraith-run\n" + run + "\n```\nafter", "before\nafter", []ollama.CallDelta{{Name: "request_command", Arguments: run + "\n"}}},
+		{"command as a tool", "before\n```wraith-tool\n" + `{"tool":"extension","name":"request_command","arguments":` + run + "}\n```\nafter", "before\nafter", []ollama.CallDelta{{Name: "request_command", Arguments: run}}},
 		{"crlf tildes", "before\r\n~~~wraith-run\r\n" + run + "\r\n~~~\r\nafter\r\n", "before\r\nafter\r\n", []ollama.CallDelta{{Name: "request_command", Arguments: run + "\r\n"}}},
 		{"tool", example + "```wraith-tool\n" + envelope + "\n```", example, []ollama.CallDelta{{Name: "write", Arguments: tool}}},
 		{"name last", `wraith-tool {"arguments":` + tool + `,"name":"write","tool":"extension"}` + "\ntext", "text", []ollama.CallDelta{{Name: "write", Arguments: tool}}},
@@ -103,7 +104,7 @@ func TestUnclearToolRequestsAreNotNamed(t *testing.T) {
 	for _, body := range []string{
 		`{"tool":"extension","name":"wri`, `{"tool":"unknown","name":"write","arguments":{}}`,
 		`{"name":"write","arguments":{},"tool":"extension`,
-		`{"tool":"extension","name":"request_command","arguments":{}}`,
+		`{"tool":"extension","name":"wraith-run","arguments":{}}`,
 		`{"tool":"extension","name":"write","arguments":{},"name":"other"}`,
 		`{"tool":"extension","name":"write","arguments":{"x":"` + strings.Repeat("x", modeltool.MaxArguments) + `"}}`,
 	} {
@@ -116,8 +117,10 @@ func TestUnclearToolRequestsAreNotNamed(t *testing.T) {
 // TestAnAnswerThatEndsEarlyKeepsAllButItsRequests leaves examples and talk about requests in the text.
 func TestAnAnswerThatEndsEarlyKeepsAllButItsRequests(t *testing.T) {
 	example := "scan it:\n```wraith-run\n{\"command\":\"nmap <TARGET>\",\"reason\":\"look\"}\n```\nthen"
+	asTool := "scan it:\n```wraith-tool\n{\"tool\":\"extension\",\"name\":\"request_command\",\"arguments\":{\"command\":\"nmap <TARGET>\",\"reason\":\"look\"}}\n```\nthen"
 	for content, want := range map[string]string{
 		example: example,
+		asTool:  asTool,
 		"wraith-run is the marker.\nit has two fields.":                            "wraith-run is the marker.\nit has two fields.",
 		"hello\n\n```wraith-run\n{\"command\":\"rm -r build":                       "hello",
 		"hello\n\nwraith-tool {\"tool\":\"extension\",\"name\":\"wri":              "hello",

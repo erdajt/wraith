@@ -112,7 +112,9 @@ func RedactActions(content string, redact func(string) string, ids map[string]bo
 				if !TrackedID(ids, request.ID) {
 					request.ID = redact(request.ID)
 				}
-				if request.Tool == "extension" {
+				if command, err := request.command(); command != nil && err == nil {
+					request.Arguments = redactCommand(command, redact)
+				} else if request.Tool == "extension" {
 					arguments, err := redactArguments(request.Arguments, redact, ids)
 					if err != nil {
 						replacements = append(replacements, replacement{section.start, section.end, "[invalid private extension arguments]\n"})

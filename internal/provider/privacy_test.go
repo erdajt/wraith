@@ -289,6 +289,16 @@ func TestRedactionGrowthCannotOverflowProviderContext(t *testing.T) {
 	}
 }
 
+// TestAnOldRequestIsRedactedInTheShapeItIsSentIn hides a private value that the stored block writes with an escape.
+func TestAnOldRequestIsRedactedInTheShapeItIsSentIn(t *testing.T) {
+	client := New(config.Default())
+	client.Variables = variables.NewSnapshot([]variables.Entry{{Name: "PLACE", Value: "café"}}, nil)
+	_, prepared, err := client.privateRequest(ollama.Request{Messages: []session.Message{{Role: "assistant", Content: "```wraith-tool\n{\"command\":\"ls caf\\u00e9\",\"reason\":\"look\"}\n```\n"}}})
+	if sent := prepared.Messages[0].Content; err != nil || !strings.Contains(sent, `"command":"ls wraith::PLACE"`) {
+		t.Fatalf("%v: %s", err, sent)
+	}
+}
+
 func TestStructuredEvidenceSurvivesProviderRedaction(t *testing.T) {
 	client := New(config.Default())
 	client.Variables = variables.NewSnapshot([]variables.Entry{{Name: "TOKEN", Value: "ab"}, {Name: "FIELD", Value: "line"}}, nil)

@@ -69,7 +69,7 @@ func (c *Catalog) Definitions() []Definition {
 // Validate accepts arguments only for a schema advertised by this frozen catalog.
 func (c *Catalog) Validate(name string, arguments json.RawMessage) error {
 	if c == nil || c.schemas[name] == nil {
-		return errors.New("unknown extension tool; use an advertised function")
+		return errors.New("this request offers no tool of that name")
 	}
 	return c.schemas[name].Validate(arguments)
 }
@@ -89,7 +89,7 @@ func ValidateArguments(arguments json.RawMessage) error {
 // Schema returns the immutable validator bound to an advertised tool name.
 func (c *Catalog) Schema(name string) (*Schema, error) {
 	if c == nil || c.schemas[name] == nil {
-		return nil, errors.New("unknown extension tool; use an advertised function")
+		return nil, errors.New("this request offers no tool of that name")
 	}
 	return c.schemas[name], nil
 }

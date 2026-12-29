@@ -16,6 +16,16 @@ func UnclearCommandIntent(content string) error {
 			return &ActionProtocolError{Target: "intent"}
 		}
 	}
+	for _, section := range commandSections(content, "wraith-tool") {
+		var request ToolRequest
+		if !section.complete || !section.suggestion || placeholder.MatchString(section.text) || decodeObject(section.text, &request) != nil {
+			continue
+		}
+		if request.Name == CommandTool {
+			return &ActionProtocolError{Target: "intent"}
+		}
+		return &ActionProtocolError{Target: "tool"}
+	}
 
 	candidates := strings.Split(content, "\n")
 	for _, block := range editor.Blocks(content) {

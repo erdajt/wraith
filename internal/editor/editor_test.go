@@ -142,7 +142,7 @@ func TestLanguageStagingUsesPrivateFilesAndLiteralPaths(t *testing.T) {
 }
 
 func TestStagingRejectsInternalProtocolAndNullBytes(t *testing.T) {
-	for _, tc := range []struct{ language, text string }{{"wraith-run", "{}"}, {"sh", "wraith-run {}"}, {"sh", "echo\x00bad"}} {
+	for _, tc := range []struct{ language, text string }{{"wraith-run", "{}"}, {"sh", "wraith-run {}"}, {"wraith-tool", "{}"}, {"sh", "wraith-tool {}"}, {"sh", "echo\x00bad"}} {
 		if _, _, err := Stage(t.TempDir(), tc.language, tc.text); err == nil {
 			t.Fatalf("unsafe staging accepted: %+v", tc)
 		}

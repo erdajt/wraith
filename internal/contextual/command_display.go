@@ -126,16 +126,8 @@ func display(content string, answered bool) string {
 
 	for _, section := range commandSections(content, "wraith-run") {
 		out.WriteString(content[position:section.start])
-		request, err := decodeRequest(section.text)
-		if section.complete && err == nil && answered {
-		} else if section.complete && err == nil {
-			fence := "```"
-			for strings.Contains(request.Command, fence) {
-				fence += "`"
-			}
-			out.WriteString(fence + "sh\n" + request.Command + "\n" + fence + "\n\nreason: " + request.Reason + "\n")
-		} else if section.complete {
-			out.WriteString(unrun(section.text, err.Error(), "[invalid command request; nothing was run]"))
+		if section.complete {
+			out.WriteString(displayCommand(section.text, answered))
 		} else {
 			out.WriteString("[command request is incomplete]\n")
 		}
@@ -144,6 +136,22 @@ func display(content string, answered bool) string {
 
 	out.WriteString(content[position:])
 	return displayMisnamed(displayTools(out.String(), answered))
+}
+
+// displayCommand shows the object of a command request, or says why nothing was run.
+func displayCommand(text string, answered bool) string {
+	request, err := decodeRequest(text)
+	if err != nil {
+		return unrun(text, err.Error(), "[invalid command request; nothing was run]")
+	}
+	if answered && !unfilled(request.Command) {
+		return ""
+	}
+	fence := "```"
+	for strings.Contains(request.Command, fence) {
+		fence += "`"
+	}
+	return fence + "sh\n" + request.Command + "\n" + fence + "\n\nreason: " + request.Reason + "\n"
 }
 
 // displayMisnamed shows a block whose name misses a request's as what it said, and says it was not taken.

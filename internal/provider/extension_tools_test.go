@@ -70,7 +70,7 @@ func TestACommandThatIsNotOfferedIsRefused(t *testing.T) {
 		return ollama.Response{Done: true, Message: session.Message{Role: "assistant", Content: "```wraith-run\n{\"command\":\"ls\",\"reason\":\"look\"}\n```"}}, nil
 	}}
 	result, err := client.ChatWithRepair(t.Context(), ollama.Request{Offers: tools}, nil)
-	if err == nil || asked < 2 || len(result.Calls) != 0 {
+	if err == nil || !strings.Contains(err.Error(), "no tool of that name") || asked < 2 || len(result.Calls) != 0 {
 		t.Fatalf("asked %d times: %+v, %v", asked, result.Calls, err)
 	}
 }

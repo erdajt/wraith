@@ -124,3 +124,21 @@ func TestARequestThatWasNotTakenIsShownAsWhatItSaid(t *testing.T) {
 		}
 	}
 }
+
+// TestACommandLooksTheSameInEitherBlock shows a command in the block of every tool as one in the block of its own that
+// earlier versions wrote, taken, answered or wrong.
+func TestACommandLooksTheSameInEitherBlock(t *testing.T) {
+	for _, arguments := range []string{`{"command":"ls -la","reason":"look"}`, `{"command":"ls -la"}`} {
+		own := "Looking.\n\n```wraith-run\n" + arguments + "\n```\n"
+		tool := "Looking.\n\n```wraith-tool\n{\"tool\":\"extension\",\"name\":\"request_command\",\"arguments\":" + arguments + "}\n```\n"
+		if DisplayContent(own) != DisplayContent(tool) || DisplayAnswered(own) != DisplayAnswered(tool) || strings.Contains(DisplayContent(tool), "wraith-tool") {
+			t.Fatalf("the blocks are shown as\n%s\nand\n%s", DisplayContent(own), DisplayContent(tool))
+		}
+	}
+	if example := commandBlock("ssh <host>"); DisplayAnswered(example) != DisplayContent(example) {
+		t.Fatalf("an example is gone once a call beside it is answered: %q", DisplayAnswered(example))
+	}
+	if shown := DisplayContent("```wraith-tool\n{\"tool\":\"extension\",\"name\":\"request_command\",\"arguments\":{\"comm"); shown != "[command request is incomplete]\n" {
+		t.Fatalf("an unfinished command is shown as %q", shown)
+	}
+}

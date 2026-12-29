@@ -70,6 +70,20 @@ func settledLines(content string) string {
 	return content
 }
 
+// example reports a request for a command that still has a value to fill in.
+func example(section commandSection, own bool) bool {
+	if own {
+		request, err := decodeRequest(section.text)
+		return err == nil && unfilled(request.Command)
+	}
+	var request ToolRequest
+	if decodeObject(section.text, &request) != nil {
+		return false
+	}
+	command, err := request.command()
+	return err == nil && command != nil && unfilled(command.Command)
+}
+
 // requestDrafts reads the requests of an answer that may not be finished, and its text without them. a line that
 // speaks of a marker and a command with a value to fill in are no requests and stay text.
 func requestDrafts(content string) (calls []ollama.CallDelta, text string) {
@@ -91,7 +105,7 @@ func requestDrafts(content string) (calls []ollama.CallDelta, text string) {
 		if bare && body != "" && body[0] != '{' {
 			continue
 		}
-		if request, err := decodeRequest(section.text); command && section.complete && err == nil && unfilled(request.Command) {
+		if section.complete && example(section, command) {
 			continue
 		}
 		out.WriteString(content[end:section.start])
@@ -106,7 +120,7 @@ func requestDrafts(content string) (calls []ollama.CallDelta, text string) {
 		} else {
 			outer, arguments, err := modeltool.ReadArgumentEnvelope(section.raw, "arguments", "/tool", "/name")
 			tool, name := outer.Strings["/tool"], outer.Strings["/name"]
-			if err == nil && tool.Complete && tool.Text == "extension" && name.Complete && modeltool.ValidName(name.Text) {
+			if err == nil && tool.Complete && tool.Text == "extension" && name.Complete && (name.Text == CommandTool || modeltool.ValidName(name.Text)) {
 				call.Name, call.Arguments = name.Text, arguments
 			}
 		}

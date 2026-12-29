@@ -72,13 +72,9 @@ func TestNativeRequestsUseCanonicalActionValidation(t *testing.T) {
 				return
 			}
 			content := Put(session.Message{Role: "assistant", Content: "checking", Call: &calls[0]})
-			if tc.tool == "request_command" {
-				request, err := RequestedCommand(content)
-				if err != nil || request == nil || !strings.HasPrefix(DisplayContent(content), "checking") {
-					t.Fatal("native command did not enter the existing approval format")
-				}
-			} else if request, err := RequestedTool(content); err != nil || request == nil {
-				t.Fatal("native tool call did not enter the existing request format")
+			text, call, err := Take(content)
+			if err != nil || call == nil || call.Name != tc.tool || string(call.Arguments) != string(calls[0].Arguments) || text != "checking" || !strings.HasPrefix(DisplayContent(content), "checking") {
+				t.Fatalf("a native call written as text is read as %+v beside %q: %v", call, text, err)
 			}
 		})
 	}

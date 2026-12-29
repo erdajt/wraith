@@ -3,6 +3,7 @@ package contextual
 import (
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 
 	"github.com/erdajt/wraith/internal/modeltool"
@@ -56,15 +57,32 @@ func (r *ToolRequest) modernize() {
 	*r = ToolRequest{Tool: "extension", Name: name, Arguments: data}
 }
 
-// ModernizeTools rewrites the tool requests an older build stored in an assistant message in today's shape.
-// it is for the history sent to the model, which then never sees, and so never copies, a shape that is gone.
+// command reads the command a request asks for, or nothing when it is one for another tool.
+func (r *ToolRequest) command() (*CommandRequest, error) {
+	if r.Name != CommandTool {
+		return nil, nil
+	}
+	return decodeRequest(string(r.Arguments))
+}
+
+// ModernizeTools rewrites the requests an older build stored in an assistant message in today's shape: a command in
+// a block of its own, and a tool with its fields beside its name.
+// it is for the history sent to the model, which then finds no shape there to copy that is gone.
 // suggestions, incomplete blocks and anything the user wrote are left as they are.
 func ModernizeTools(content string) string {
+	sections := append(commandSections(content, "wraith-run"), commandSections(content, "wraith-tool")...)
+	slices.SortFunc(sections, func(a, b commandSection) int { return a.start - b.start })
 	var out strings.Builder
 	position := 0
-	for _, section := range commandSections(content, "wraith-tool") {
+	for _, section := range sections {
+		if !section.complete || section.suggestion {
+			continue
+		}
 		var request ToolRequest
-		if !section.complete || section.suggestion || decodeObject(section.text, &request) != nil || earlier[request.Tool] == "" {
+		if command, err := decodeRequest(section.text); err == nil {
+			request = ToolRequest{Tool: "extension", Name: CommandTool}
+			request.Arguments, _ = json.Marshal(command)
+		} else if decodeObject(section.text, &request) != nil || earlier[request.Tool] == "" {
 			continue
 		}
 		request.modernize()
@@ -79,36 +97,49 @@ func ModernizeTools(content string) string {
 	return out.String()
 }
 
-// RequestedTool extracts one complete tool request without granting execution authority.
+// RequestedTool extracts one complete tool request without granting execution authority. a command with a value to
+// fill in is an example.
 func RequestedTool(content string) (*ToolRequest, error) {
-	var request *ToolRequest
+	request, _, err := requestedTool(content)
+	return request, err
+}
+
+// requestedTool is RequestedTool with the block it was found in.
+func requestedTool(content string) (request *ToolRequest, found commandSection, err error) {
 	for _, section := range commandSections(content, "wraith-tool") {
 		if !section.complete || section.suggestion {
 			continue
 		}
 
-		if request != nil {
-			return nil, errors.New("request one tool at a time")
-		}
-
 		var decoded ToolRequest
 		if err := decodeObject(section.text, &decoded); err != nil {
-			return nil, err
+			return nil, found, err
 		}
 		decoded.modernize()
 		if decoded.Tool != "extension" {
-			return nil, errors.New("unknown tool; request an advertised tool as {\"tool\":\"extension\",\"name\":\"...\",\"arguments\":{}}")
+			return nil, found, errors.New("unknown tool; request an advertised tool as {\"tool\":\"extension\",\"name\":\"...\",\"arguments\":{}}")
 		}
-		if !modeltool.ValidName(decoded.Name) {
-			return nil, errors.New("invalid extension tool name")
+		if decoded.Name != CommandTool && !modeltool.ValidName(decoded.Name) {
+			return nil, found, errors.New("invalid extension tool name")
 		}
 		if err := modeltool.ValidateArguments(decoded.Arguments); err != nil {
-			return nil, err
+			return nil, found, err
 		}
-		request = &decoded
+		command, err := decoded.command()
+		if err != nil {
+			return nil, found, err
+		}
+		if command != nil && unfilled(command.Command) {
+			continue
+		}
+
+		if request != nil {
+			return nil, found, errors.New("request one tool at a time")
+		}
+		request, found = &decoded, section
 	}
 
-	return request, nil
+	return request, found, nil
 }
 
 // displayTools replaces tool requests with readable status labels.
@@ -125,12 +156,16 @@ func displayTools(content string, answered bool) string {
 			err := decodeObject(section.text, &request)
 			if err == nil {
 				request.modernize()
-				if !answered {
+				if request.Name == CommandTool {
+					out.WriteString(displayCommand(string(request.Arguments), answered))
+				} else if !answered {
 					out.WriteString("[tool · " + request.Name + "]\n")
 				}
 			} else {
 				out.WriteString(unrun(section.text, err.Error(), "[invalid tool request]"))
 			}
+		} else if strings.Contains(section.text, `"`+CommandTool+`"`) {
+			out.WriteString("[command request is incomplete]\n")
 		} else {
 			out.WriteString("[tool request is incomplete]\n")
 		}

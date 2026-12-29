@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"maps"
 	"slices"
 	"strconv"
@@ -21,7 +22,7 @@ func (e *ActionProtocolError) Error() string {
 	case "output":
 		return "tool request sent as a command request"
 	case "command":
-		return "command sent as a tool request"
+		return "command object without its tool and name"
 	case "intent":
 		return "command object needs an explicit execution or example format"
 	case "tool":
@@ -35,17 +36,19 @@ func (e *ActionProtocolError) Error() string {
 func (e *ActionProtocolError) Correction() string {
 	switch e.Target {
 	case "output":
-		return "This is a tool request, not a shell command. Keep the object and place it in a fenced wraith-tool block instead of wraith-run. Do not wrap it in a command or request shell execution."
+		return "This is a tool request. Keep the object and place it in a fenced wraith-tool block. Do not wrap it in a command or request shell execution."
 	case "command":
-		return "A shell command request belongs in a fenced wraith-run block with command and reason strings, not wraith-tool. It still requires user approval; nothing from the rejected response was executed."
+		return "A shell command is requested with this object in a fenced wraith-tool block, with your actual values: " + commandForm + ". Nothing from the rejected answer was executed."
 	case "intent":
-		return "Clarify whether you intend to request execution or only illustrate a command. Nothing from the rejected answer was executed. For an example, use an ordinary sh fence with shell text only. Only when requesting execution, use this exact block structure with your actual command and reason:\n```wraith-run\n{\"command\":\"printf '%s\\n' ready\",\"reason\":\"check shell output\"}\n```\nDo not wrap the request marker in a text, json or shell fence. Do not request execution for hypothetical or incomplete examples."
+		return "Clarify whether you intend to request execution or only illustrate a command. Nothing from the rejected answer was executed. For an example, use an ordinary sh fence with shell text only. Only when requesting execution, use this exact block structure with your actual command and reason:\n```wraith-tool\n" + commandForm + "\n```\nDo not wrap the request marker in a text, json or shell fence. Do not request execution for hypothetical or incomplete examples. To show the format itself, say it in words."
 	case "tool":
 		return "A tool object outside a request block requests nothing, and nothing from the rejected answer was run. To request the tool, answer with the object alone in a fenced wraith-tool block, in this exact structure with the advertised name and your actual arguments:\n```wraith-tool\n{\"tool\":\"extension\",\"name\":\"<advertised name>\",\"arguments\":{}}\n```\nDo not wrap the block in a text or json fence. If you meant only to show an example, say so in words instead."
 	default:
 		return ""
 	}
 }
+
+var errUnclosed = errors.New("unterminated action request: the object is not closed")
 
 // decodeObject decodes a bounded action object, rejecting duplicate, unknown and mistyped fields.
 func decodeObject(text string, out any) error {
@@ -62,6 +65,9 @@ func decodeObject(text string, out any) error {
 	seen := map[string]bool{}
 	for d.More() {
 		key, err := d.Token()
+		if err != nil && strings.TrimSpace(text[d.InputOffset():]) == "" {
+			return errUnclosed
+		}
 		if err != nil {
 			return errors.New("invalid action field")
 		}
@@ -71,7 +77,10 @@ func decodeObject(text string, out any) error {
 		}
 		seen[name] = true
 		var value json.RawMessage
-		if err = d.Decode(&value); err != nil {
+		if err = d.Decode(&value); errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
+			return errUnclosed
+		}
+		if err != nil {
 			return errors.New("invalid action value")
 		}
 		if string(value) == "null" {
@@ -80,7 +89,7 @@ func decodeObject(text string, out any) error {
 	}
 
 	if _, err = d.Token(); err != nil {
-		return errors.New("unterminated action request: the object is not closed")
+		return errUnclosed
 	}
 	rest := strings.TrimSpace(text[d.InputOffset():])
 	text = text[:d.InputOffset()]
@@ -112,7 +121,7 @@ func decodeObject(text string, out any) error {
 		for field := range seen {
 			extensionField := field == "name" || field == "arguments"
 			if field != "tool" && ((request.Tool == "extension" && !extensionField) || (request.Tool != "extension" && extensionField)) {
-				return errors.New("a tool request takes name and arguments beside tool, and nothing else")
+				return errors.New("a tool request holds these three fields and nothing else: {\"tool\":\"extension\",\"name\":\"...\",\"arguments\":{}}")
 			}
 		}
 	}

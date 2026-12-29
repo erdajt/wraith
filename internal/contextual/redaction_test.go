@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/erdajt/wraith/internal/session"
 	"github.com/erdajt/wraith/internal/variables"
 )
 
@@ -36,6 +37,20 @@ func TestActionRedactionPreservesKeysAndKnownIds(t *testing.T) {
 	requestCommand, err := RequestedCommand(RedactActions(command, snapshot.Redact, nil))
 	if err != nil || requestCommand == nil || requestCommand.Command != "printf wraith::TOKEN" || requestCommand.Reason != "inspect wraith::FIELD" {
 		t.Fatalf("command redaction: %+v %v", requestCommand, err)
+	}
+}
+
+// TestACommandIsRedactedInTheBlockOfEveryTool hides private values in all its words and none in its field names.
+func TestACommandIsRedactedInTheBlockOfEveryTool(t *testing.T) {
+	redact := func(text string) string {
+		return strings.NewReplacer("private.example", "wraith::HOST", "command", "wraith::WORD").Replace(text)
+	}
+	put := func(where string) string {
+		call := session.Call{Name: CommandTool, Arguments: []byte(`{"command":"ping ` + where + `","reason":"ask ` + where + `","title":"see ` + where + `"}`)}
+		return Put(session.Message{Role: "assistant", Content: "one command", Call: &call})
+	}
+	if got := RedactActions(put("private.example"), redact, nil); got != strings.Replace(put("wraith::HOST"), "one command", "one wraith::WORD", 1) {
+		t.Fatalf("got %s", got)
 	}
 }
 

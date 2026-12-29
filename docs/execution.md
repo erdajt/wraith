@@ -234,7 +234,7 @@ quitting, cancellation and timeout terminate owned process groups; background jo
 
 approval opens a focused panel with a bright border, a filled selection row, and separate command and reason sections. the chat and scratch panes are hidden behind it while the decision is pending. the panel respects inherited terminal backgrounds. long commands remain available through **view full command**, and all actions remain reachable with `j/k` or arrow keys at the minimum supported terminal size.
 
-if the model sends an output query through the command channel, wraith rejects it without executing anything and supplies a specific correction on retry. the same applies to a command sent as an output query. internal block names appear only in model-facing feedback, while the status explains the mismatch in plain language. the existing three-retry limit still applies.
+if a model without native calls writes a command without naming its tool, or a request outside its block, wraith rejects it without executing anything and supplies a specific correction on retry. internal block names appear only in model-facing feedback, while the status explains the mismatch in plain language. the existing three-retry limit still applies.
 
 ## mode instructions
 

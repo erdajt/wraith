@@ -3,6 +3,7 @@ package contextual
 import (
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 
 	"github.com/erdajt/wraith/internal/session"
@@ -12,37 +13,36 @@ import (
 const CommandTool = "request_command"
 
 // Take separates an answer into its text and the one call written in it as a request block. an answer without a
-// call, or whose command still has a value to fill in, is returned as it stands.
+// call, or whose command still has a value to fill in, is returned as it stands. a block of its own for commands is
+// what older builds asked for.
 func Take(content string) (string, *session.Call, error) {
 	command, err := RequestedCommand(content)
 	if err != nil {
 		return content, nil, err
 	}
-	tool, err := RequestedTool(content)
+	tool, found, err := requestedTool(content)
 	if err != nil {
 		return content, nil, err
 	}
 
-	marker, call := "wraith-run", &session.Call{Name: CommandTool}
+	call := &session.Call{Name: CommandTool}
 	switch {
+	case command == nil && tool == nil:
+		return content, nil, nil
 	case command != nil && tool != nil:
 		return content, nil, errors.New("request one command or tool per response")
 	case command != nil:
+		sections := commandSections(content, "wraith-run")
+		found = sections[slices.IndexFunc(sections, func(s commandSection) bool { return s.complete && !s.suggestion })]
 		call.Arguments, _ = json.Marshal(command)
-	case tool != nil:
-		marker, call.Name = "wraith-tool", tool.Name
-		call.Arguments, _ = json.Marshal(tool.Arguments)
 	default:
-		return content, nil, nil
-	}
-
-	for _, section := range commandSections(content, marker) {
-		if section.complete && !section.suggestion {
-			content = strings.TrimSpace(content[:section.start] + content[section.end:])
-			break
+		call.Name = tool.Name
+		call.Arguments, _ = json.Marshal(tool.Arguments)
+		if command, _ := tool.command(); command != nil {
+			call.Arguments, _ = json.Marshal(command)
 		}
 	}
-	return content, call, nil
+	return strings.TrimSpace(content[:found.start] + content[found.end:]), call, nil
 }
 
 // Lift takes the call out of an answer saved as text, older ways to write one included. an answer that wrote more
@@ -66,12 +66,8 @@ func Put(m session.Message) string {
 	if m.Call == nil || m.Role != "assistant" {
 		return m.Content
 	}
-	marker, body := "wraith-run", any(m.Call.Arguments)
-	if m.Call.Name != CommandTool {
-		marker, body = "wraith-tool", ToolRequest{Tool: "extension", Name: m.Call.Name, Arguments: m.Call.Arguments}
-	}
-	data, _ := json.Marshal(body)
-	block := "```" + marker + "\n" + string(data) + "\n```\n"
+	data, _ := json.Marshal(ToolRequest{Tool: "extension", Name: m.Call.Name, Arguments: m.Call.Arguments})
+	block := "```wraith-tool\n" + string(data) + "\n```\n"
 	if m.Content == "" {
 		return block
 	}

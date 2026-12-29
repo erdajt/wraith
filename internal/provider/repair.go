@@ -241,7 +241,7 @@ func (c *Client) requested(result ollama.Response, request ollama.Request) (stri
 func (c *Client) checkCall(call session.Call, request ollama.Request) error {
 	offer, found := request.Offered(call.Name)
 	if !found {
-		return errors.New("unknown extension tool; use an advertised function")
+		return errors.New("this request offers no tool of that name")
 	}
 	if call.Name != contextual.CommandTool {
 		return c.validateArguments(offer, call.Arguments, request)

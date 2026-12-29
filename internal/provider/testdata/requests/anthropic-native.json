@@ -278,7 +278,7 @@
   {
     "content": [
       {
-        "text": "This one was never answered.\n\n```wraith-run\n{\"command\":\"true\",\"reason\":\"check\"}\n```\n",
+        "text": "This one was never answered.\n\n```wraith-tool\n{\"tool\":\"extension\",\"name\":\"request_command\",\"arguments\":{\"command\":\"true\",\"reason\":\"check\"}}\n```\n",
         "type": "text"
       }
     ],
@@ -296,7 +296,7 @@
   {
     "content": [
       {
-        "text": "Two at once:\n```wraith-run\n{\"command\":\"true\",\"reason\":\"a\"}\n```\n```wraith-run\n{\"command\":\"false\",\"reason\":\"b\"}\n```\n",
+        "text": "Two at once:\n```wraith-tool\n{\"tool\":\"extension\",\"name\":\"request_command\",\"arguments\":{\"command\":\"true\",\"reason\":\"a\"}}\n```\n```wraith-tool\n{\"tool\":\"extension\",\"name\":\"request_command\",\"arguments\":{\"command\":\"false\",\"reason\":\"b\"}}\n```\n",
         "type": "text"
       }
     ],
@@ -314,7 +314,7 @@
   {
     "content": [
       {
-        "text": "```wraith-run\n{\"command\":\"ssh \\u003chost\\u003e\",\"reason\":\"sign in\"}\n```\n",
+        "text": "```wraith-tool\n{\"tool\":\"extension\",\"name\":\"request_command\",\"arguments\":{\"command\":\"ssh \\u003chost\\u003e\",\"reason\":\"sign in\"}}\n```\n",
         "type": "text"
       }
     ],

@@ -151,8 +151,10 @@ func Extension(lang string) string {
 
 // Stage saves code and returns shell input for review without executing it.
 func Stage(dir, lang, text string) (string, string, error) {
-	if lang == "wraith-run" || strings.HasPrefix(strings.TrimSpace(text), "wraith-run") {
-		return "", "", errors.New("internal command request cannot be staged as shell input")
+	for _, marker := range []string{"wraith-run", "wraith-tool"} {
+		if lang == marker || strings.HasPrefix(strings.TrimSpace(text), marker) {
+			return "", "", errors.New("internal command request cannot be staged as shell input")
+		}
 	}
 	if strings.ContainsRune(text, 0) {
 		return "", "", errors.New("code contains a null byte")

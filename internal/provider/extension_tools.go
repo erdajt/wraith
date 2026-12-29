@@ -50,7 +50,7 @@ func (c *Client) offerTools(request ollama.Request, native bool) (string, []olla
 	if err != nil {
 		return "", nil, err
 	}
-	return policy + " Request an extension using a fenced wraith-tool block containing {\"tool\":\"extension\",\"name\":\"advertised_name\",\"arguments\":{}} with actual arguments matching its schema. Do not place extension requests in shell blocks or wraith-run. Available tools:\n" + string(encoded), nil, nil
+	return policy + " Request an extension using a fenced wraith-tool block containing {\"tool\":\"extension\",\"name\":\"advertised_name\",\"arguments\":{}} with actual arguments matching its schema. Do not place extension requests in shell blocks. Available tools:\n" + string(encoded), nil, nil
 }
 
 // validateArguments checks both symbolic and redacted values against the rules of a tool.

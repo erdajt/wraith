@@ -50,7 +50,7 @@ func TestExtensionProtocolRejectsAmbiguousArgumentsAndMixedFields(t *testing.T) 
 		`{"tool":"extension","name":"inspect","arguments":{},"pattern":"x"}`,
 		`{"tool":"task_output","id":"0123456789abcdef01234567","name":"inspect"}`,
 		`{"tool":"task_search","id":"0123456789abcdef01234567","pattern":"x","arguments":{}}`,
-		`{"tool":"extension","name":"request_command","arguments":{}}`,
+		`{"tool":"extension","name":"wraith-run","arguments":{}}`,
 		`{"tool":"extension","name":"inspect","arguments":[]}`,
 		`{"tool":"extension","name":"inspect","arguments":{"x":1,"x":2}}`,
 		`{"tool":"extension","name":"inspect","arguments":{"x":9007199254740992}}`,

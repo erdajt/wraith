@@ -32,8 +32,9 @@ def provider():
     elif "command result" in prompt or "output query" in prompt or "tool result" in prompt:
         answer = "## captured evidence\n\nthe local report is available in `/history`. the hsts header sets a one-year max-age. confirm whether the intended policy also requires subdomains.\n\n**next:** compare the saved response with the deployment policy. keep any network verification as a separate approval."
     elif "run the saved report" in prompt:
-        answer = "read the saved response and keep this chat available while the job finishes.\n\n```wraith-run\n" + json.dumps({"command": "cat headers.txt; sleep 15; printf '\\nreview complete\\n'",
-            "reason": "inspect the local header fixture; no request is sent to the target"}) + "\n```"
+        answer = "read the saved response and keep this chat available while the job finishes.\n\n```wraith-tool\n" + json.dumps({"tool": "extension", "name": "request_command", "arguments": {
+            "command": "cat headers.txt; sleep 15; printf '\\nreview complete\\n'",
+            "reason": "inspect the local header fixture; no request is sent to the target"}}) + "\n```"
     else:
         answer = "## header review\n\n**wraith::TARGET_DOMAIN** · saved response · read-only scope\n\n| header | observed | review |\n| --- | --- | --- |\n| hsts | 1 year | check subdomain policy |\n| content type | nosniff | present |\n| framing | DENY | present |\n| csp | absent | compare intended policy |\n\n### verify separately\n\n```sh\ncurl -sSI wraith::TARGET_URL \\\n  | grep -Ei 'strict-transport|content-security|x-frame'\n```\n\nthis is a **suggested command**. open the block to edit it before running.\n\n- preserve the original headers as evidence\n- inspect deployment config before changing policy\n- keep network checks separate from this local review"
     thinking = "compare the saved headers with the stated policy. distinguish an absent header from a confirmed finding. preserve the source and require separate approval for a network check."

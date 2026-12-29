@@ -5,7 +5,7 @@
   },
   {
     "role": "assistant",
-    "content": "I will list the files.\n\n```wraith-run\n{\"command\":\"ls -la\",\"reason\":\"see what is there\",\"title\":\"list files\"}\n```\n"
+    "content": "I will list the files.\n\n```wraith-tool\n{\"tool\":\"extension\",\"name\":\"request_command\",\"arguments\":{\"command\":\"ls -la\",\"reason\":\"see what is there\",\"title\":\"list files\"}}\n```\n"
   },
   {
     "role": "user",
@@ -13,7 +13,7 @@
   },
   {
     "role": "assistant",
-    "content": "```wraith-run\n{\"background\":true,\"command\":\"ping -c1 wraith::HOST\",\"reason\":\"see whether it answers\"}\n```\n"
+    "content": "```wraith-tool\n{\"tool\":\"extension\",\"name\":\"request_command\",\"arguments\":{\"background\":true,\"command\":\"ping -c1 wraith::HOST\",\"reason\":\"see whether it answers\"}}\n```\n"
   },
   {
     "role": "user",
@@ -57,7 +57,7 @@
   },
   {
     "role": "assistant",
-    "content": "Building.\n\n```wraith-run\n{\"notify\":true,\"command\":\"make\",\"reason\":\"build it\"}\n```\n\nI will wait for the build."
+    "content": "Building.\n\n```wraith-tool\n{\"tool\":\"extension\",\"name\":\"request_command\",\"arguments\":{\"notify\":true,\"command\":\"make\",\"reason\":\"build it\"}}\n```\n\nI will wait for the build."
   },
   {
     "role": "user",
@@ -73,7 +73,7 @@
   },
   {
     "role": "assistant",
-    "content": "Asking.\n\n```wraith-run\n{\"command\":\"rm old.txt\",\"reason\":\"tidy up\"}\n```\n"
+    "content": "Asking.\n\n```wraith-tool\n{\"tool\":\"extension\",\"name\":\"request_command\",\"arguments\":{\"command\":\"rm old.txt\",\"reason\":\"tidy up\"}}\n```\n"
   },
   {
     "role": "user",
@@ -81,7 +81,7 @@
   },
   {
     "role": "assistant",
-    "content": "This one was never answered.\n\n```wraith-run\n{\"command\":\"true\",\"reason\":\"check\"}\n```\n"
+    "content": "This one was never answered.\n\n```wraith-tool\n{\"tool\":\"extension\",\"name\":\"request_command\",\"arguments\":{\"command\":\"true\",\"reason\":\"check\"}}\n```\n"
   },
   {
     "role": "user",
@@ -89,7 +89,7 @@
   },
   {
     "role": "assistant",
-    "content": "Two at once:\n```wraith-run\n{\"command\":\"true\",\"reason\":\"a\"}\n```\n```wraith-run\n{\"command\":\"false\",\"reason\":\"b\"}\n```\n"
+    "content": "Two at once:\n```wraith-tool\n{\"tool\":\"extension\",\"name\":\"request_command\",\"arguments\":{\"command\":\"true\",\"reason\":\"a\"}}\n```\n```wraith-tool\n{\"tool\":\"extension\",\"name\":\"request_command\",\"arguments\":{\"command\":\"false\",\"reason\":\"b\"}}\n```\n"
   },
   {
     "role": "user",
@@ -97,7 +97,7 @@
   },
   {
     "role": "assistant",
-    "content": "```wraith-run\n{\"command\":\"ssh \\u003chost\\u003e\",\"reason\":\"sign in\"}\n```\n"
+    "content": "```wraith-tool\n{\"tool\":\"extension\",\"name\":\"request_command\",\"arguments\":{\"command\":\"ssh \\u003chost\\u003e\",\"reason\":\"sign in\"}}\n```\n"
   },
   {
     "role": "user",

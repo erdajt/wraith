@@ -112,7 +112,7 @@ func CheckCalls(request ollama.Request, content string, calls []session.Call) er
 	for i := range calls {
 		offer, found := request.Offered(calls[i].Name)
 		if !found {
-			return errors.New("unknown extension tool; use an advertised function")
+			return errors.New("this request offers no tool of that name")
 		}
 		var err error
 		if calls[i].Arguments, err = offer.Check(calls[i].Arguments); err != nil {

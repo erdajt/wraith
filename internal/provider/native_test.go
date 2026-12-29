@@ -52,7 +52,7 @@ func TestOllamaNativeActionContinuesWithItsCallAndResult(t *testing.T) {
 			if result.Role != "tool" || result.Tool != "request_command" || !strings.Contains(result.Content, "completed") {
 				t.Fatalf("wraith's answer was not sent as the tool's result: %+v", result)
 			}
-			if len(messages[4].Calls) != 0 || !strings.Contains(messages[4].Content, "wraith-run") || messages[5].Role != "user" {
+			if len(messages[4].Calls) != 0 || !strings.Contains(messages[4].Content, "wraith-tool") || messages[5].Role != "user" {
 				t.Fatalf("a request wraith never answered was made a call without a result: %+v", messages[4])
 			}
 			if strings.Contains(string(body["messages"]), "internal thinking") || !strings.Contains(messages[0].Content, contextual.NativePolicy("agent", true)) {

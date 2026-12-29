@@ -103,6 +103,16 @@ func TestStoredBlocksFromOlderBuildsDisplayAndTravelInTodaysShape(t *testing.T) 
 	}
 }
 
+// TestEveryOldBlockOfAnAnswerIsRewritten takes them in the order they stand in, also those in the block of the other kind.
+func TestEveryOldBlockOfAnAnswerIsRewritten(t *testing.T) {
+	poll, today := earlierShapes[0], commandBlock("ls")
+	content := fenced(poll.stored) + "\none\n```wraith-run\n{\"command\":\"ls\",\"reason\":\"look\"}\n```\ntwo\n```wraith-run\n" + poll.stored + "\n```\n" + fenced(`{"command":"ls","reason":"look"}`)
+	call := fenced(`{"tool":"extension","name":"`+poll.name+`","arguments":`+poll.arguments+`}`) + "\n"
+	if got := ModernizeTools(content); got != call+"one\n"+today+"two\n"+call+today {
+		t.Fatalf("got\n%s", got)
+	}
+}
+
 // TestOnlyStoredRequestsAreRewritten leaves redaction, suggestions, unfinished blocks and today's requests alone.
 func TestOnlyStoredRequestsAreRewritten(t *testing.T) {
 	t.Parallel()

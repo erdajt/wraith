@@ -15,7 +15,7 @@ import (
 func TestAmbiguousCommandRepairRequiresModelToChooseIntent(t *testing.T) {
 	t.Parallel()
 	object := `{"command":"printf ready","reason":"check output"}`
-	for _, malformed := range []string{object, "the object is\n```json\n" + object + "\n```\nwhich asks for nothing yet.", "```text\nwraith-run " + object + "\n```"} {
+	for _, malformed := range []string{object, "the object is\n```json\n" + object + "\n```\nwhich asks for nothing yet.", "```text\nwraith-run " + object + "\n```", "```sh\nwraith-tool {\"tool\":\"extension\",\"name\":\"request_command\",\"arguments\":" + object + "}\n```"} {
 		for _, execute := range []bool{false, true} {
 			t.Run(malformed+"/"+map[bool]string{false: "example", true: "execution"}[execute], func(t *testing.T) {
 				t.Parallel()
@@ -66,6 +66,7 @@ func TestExamplesAndNonAgentRequestsDoNotTriggerIntentRepair(t *testing.T) {
 	}{
 		{"shell", "```sh\nprintf ready\n```", ollama.Request{Offers: offers(nil), Policy: contextual.Policy("agent")}},
 		{"placeholder", "```json\n{\"command\":\"curl <TARGET>\",\"reason\":\"example\"}\n```", ollama.Request{Offers: offers(nil), Policy: contextual.Policy("agent")}},
+		{"placeholder in a fence", "```text\nwraith-tool {\"tool\":\"extension\",\"name\":\"request_command\",\"arguments\":{\"command\":\"curl {{TARGET}}\",\"reason\":\"example\"}}\n```\n", ollama.Request{Offers: offers(nil), Policy: contextual.Policy("agent")}},
 		{"blocks", `{"command":"printf ready","reason":"example"}`, ollama.Request{Offers: offers(nil), OneCall: true, Policy: contextual.Policy("blocks")}},
 		{"nothing offered", `{"command":"printf ready","reason":"example"}`, ollama.Request{}},
 	} {
@@ -80,7 +81,7 @@ func TestExamplesAndNonAgentRequestsDoNotTriggerIntentRepair(t *testing.T) {
 			})
 			result, err := client.ChatWithRepair(t.Context(), tc.request, nil)
 			if err != nil || calls != 1 || result.Message.Content != tc.content {
-				t.Fatalf("unexpected repair: calls=%d err=%v", calls, err)
+				t.Fatalf("unexpected repair: calls=%d err=%v content=%q", calls, err, result.Message.Content)
 			}
 		})
 	}
@@ -92,7 +93,7 @@ func TestBareToolObjectIsSentBackForItsRequestBlock(t *testing.T) {
 	object := `{"tool":"extension","name":"inspect","arguments":{"path":"notes"}}`
 	client, tools := extensionClient(t)
 	calls := 0
-	bare := []string{object, `{"tool":"agent","arguments":{"prompt":"look"}}`}
+	bare := []string{object, "```text\nwraith-tool " + object + "\n```", `{"tool":"agent","arguments":{"prompt":"look"}}`}
 	client.HTTP.Transport = transport(func(r *http.Request) (*http.Response, error) {
 		calls++
 		var req ollama.Request
@@ -110,7 +111,7 @@ func TestBareToolObjectIsSentBackForItsRequestBlock(t *testing.T) {
 		return response(string(data)), nil
 	})
 	result, err := client.ChatWithRepair(t.Context(), ollama.Request{Offers: tools, Policy: contextual.Policy("agent")}, nil)
-	if err != nil || calls != 3 || len(result.Calls) != 1 || result.Calls[0].Name != "inspect" {
+	if err != nil || calls != 4 || len(result.Calls) != 1 || result.Calls[0].Name != "inspect" {
 		t.Fatalf("the bare tool object was not repaired: calls=%d result=%+v err=%v", calls, result, err)
 	}
 }
