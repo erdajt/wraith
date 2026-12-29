@@ -9,6 +9,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/erdajt/wraith/internal/plugin"
+	"github.com/erdajt/wraith/internal/runner"
 	"github.com/erdajt/wraith/internal/session"
 )
 
@@ -33,8 +34,16 @@ func (a *App) observeWorkspaceServices() {
 	}
 	jobs, ids := []any{}, []string{}
 	if a.jobs != nil {
+		records := []runner.Record{}
 		for _, job := range a.jobs.Snapshot() {
-			record := job.Record
+			if job.Record.Owner == "" || job.Record.Finished.IsZero() {
+				records = append(records, job.Record)
+			}
+		}
+		for _, record := range append(records, a.unsettled()...) {
+			if a.starting(record.ID) {
+				continue
+			}
 			ids = append(ids, record.ID)
 			waiting := a.waitsOn(record.ID)
 			item := map[string]any{
@@ -43,6 +52,12 @@ func (a *App) observeWorkspaceServices() {
 				"share_output": record.ShareOutput, "output_hidden": record.OutputHidden,
 				"label": session.Brief(record.Title, toolName(record), record.Command), "tool": toolName(record),
 				"running": record.Finished.IsZero(), "waiting": waiting && record.Finished.IsZero(), "started_ms": record.Started.UnixMilli(),
+			}
+			if record.Owner != "" {
+				item["owner"], item["exit_code"] = record.Owner, record.ExitCode
+				if len(record.Data) > 0 {
+					item["data"] = record.Data
+				}
 			}
 			if toolName(record) == "" {
 				item["command"] = session.Brief("", "", record.Command)

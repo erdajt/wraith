@@ -168,6 +168,11 @@ function wraith.jobs.get(options, callback) end
 ---@param callback fun(ctx: Wraith.Context<Wraith.QueryResult<{id: string}>>)
 ---@return string query_id
 function wraith.jobs.start(options, callback) end
+-- settles an ended job of the package that nobody is to be told about. behind wraith.capabilities.jobs_start.
+---@param options {id: string}
+---@param callback fun(ctx: Wraith.Context<Wraith.QueryResult<{id: string}>>)
+---@return string query_id
+function wraith.jobs.forget(options, callback) end
 -- stops a running job and answers once it has ended. behind wraith.capabilities.job_stop.
 ---@param options Wraith.JobQuery
 ---@param callback fun(ctx: Wraith.Context<Wraith.QueryResult<Wraith.JobStop>>)

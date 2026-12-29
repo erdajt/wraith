@@ -160,7 +160,7 @@ func (a *App) awaitsCommand() bool {
 		return !a.agentStopped && r.Session == a.Session.ID && r.Generation == a.generation && r.Status != "cancelled"
 	}
 	for id, r := range a.pendingRuns {
-		if continues(r) && !r.Notify && (r.Agent || r.ShareOutput && !r.OutputHidden) && !receipted(a.Session.Messages, id) {
+		if continues(r) && r.Owner == "" && !r.Notify && (r.Agent || r.ShareOutput && !r.OutputHidden) && !receipted(a.Session.Messages, id) {
 			return true
 		}
 	}

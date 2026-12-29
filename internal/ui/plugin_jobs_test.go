@@ -7,14 +7,27 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/erdajt/wraith/internal/plugin"
 	"github.com/erdajt/wraith/internal/runner"
+	"github.com/erdajt/wraith/internal/session"
 )
 
 // starter is a package that starts what its command is given and says when it was refused, and a tool that does the same.
 const starter = `
 package.preload.starter = function() return { setup = function()
+ wraith.events.on("jobs_changed", function(ctx)
+  for _, job in ipairs(ctx.data.items) do
+   if job.owner and not job.running then wraith.notify("ended " .. job.owner .. " " .. job.exit_code .. " " .. tostring(job.data and job.data.n)) end
+  end
+ end)
+ wraith.commands.create("forget", function(ctx)
+  wraith.jobs.forget({ id = ctx.argument }, function(ctx)
+   wraith.notify(ctx.data.ok and "forgotten" or "refused: " .. ctx.data.error.message)
+  end)
+ end, "forget a job", { arguments = true })
  wraith.commands.create("begin", function(ctx)
   local options = assert(loadstring("return " .. ctx.argument))()
   wraith.jobs.start(options, function(ctx)
@@ -108,6 +121,73 @@ func TestAJobThatCannotStartIsRefused(t *testing.T) {
 	}
 }
 
+// TestAnEndedJobIsKeptForItsPackage tells the package and nobody else, also after a reload and when the conversation
+// is opened again, until the package settles it.
+func TestAnEndedJobIsKeptForItsPackage(t *testing.T) {
+	a := pluginFixture(t, starter)
+	sent := modelCalls(a, func(string) string { return "noted" })
+	var record runner.Record
+	runWorkspace(t, a, a.runCommand(`begin { command = "exit 3", share_output = true, data = { n = 7 } }`), func(ctx context.Context, loop func(func() tea.Cmd)) error {
+		told := func() bool { return strings.Contains(a.notice, "ended starter 3 7") }
+		if err := settled(ctx, loop, told); err != nil {
+			return err
+		}
+		loop(func() tea.Cmd {
+			record = a.unsettled()[0]
+			a.notice = ""
+			a.pendingRuns = map[string]runner.Record{}
+			a.reconcileJobs()
+			return a.runCommand("reload")
+		})
+		if err := settled(ctx, loop, told); err != nil {
+			return err
+		}
+		loop(func() tea.Cmd { return a.runCommand("forget " + record.ID) })
+		return settled(ctx, loop, func() bool { return a.notice == "forgotten" && len(a.pendingRuns) == 0 })
+	})
+	saved, err := a.Store.Load(a.Session.ID)
+	if err != nil || !slices.Equal(saved.DeliveredRuns, []string{record.ID}) || len(saved.Messages) != 0 || len(sent) != 0 {
+		t.Fatalf("%+v %d %v", saved, len(sent), err)
+	}
+	a.reconcileJobs()
+	if len(a.unsettled()) != 0 {
+		t.Fatal("a settled job came back")
+	}
+}
+
+// TestOnlyItsPackageSettlesAnEndedJob refuses a stranger, a running job and one more job than may wait.
+func TestOnlyItsPackageSettlesAnEndedJob(t *testing.T) {
+	a := pluginFixture(t, starter)
+	keep := func(owner, conversation string) string {
+		id := session.ID()
+		a.pendingRuns[id] = runner.Record{ID: id, Owner: owner, Session: conversation, Finished: time.Now()}
+		return id
+	}
+	own, foreign, away := keep("starter", a.Session.ID), keep("other", a.Session.ID), keep("starter", session.ID())
+	for _, id := range []string{foreign, away, session.ID()} {
+		if a.forgetJob("starter", id) == nil {
+			t.Fatalf("%s was settled", id)
+		}
+	}
+	if ids := a.unsettled(); len(ids) != 2 {
+		t.Fatalf("%+v", ids)
+	}
+	for range maxUnsettled - 1 {
+		keep("starter", a.Session.ID)
+	}
+	query := plugin.WorkspaceQuery{Kind: "jobs.start", Owner: "plugin:starter:1", Options: plugin.WorkspaceOptions{Command: "true"}}
+	if _, err := a.startJob(query); err == nil || !strings.Contains(err.Error(), "wait to be settled") {
+		t.Fatal(err)
+	}
+	if err := a.forgetJob("starter", own); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.startJob(query); err != nil {
+		t.Fatal(err)
+	}
+	finishJobs(t, a)
+}
+
 // TestAJobRunsBesideTheCommandsOfTheConversation takes a relative directory from where commands run.
 func TestAJobRunsBesideTheCommandsOfTheConversation(t *testing.T) {
 	a := pluginFixture(t, starter)
@@ -118,5 +198,24 @@ func TestAJobRunsBesideTheCommandsOfTheConversation(t *testing.T) {
 	}
 	if record := startedJob(t, a, a.runCommand(`begin { command = "pwd", directory = "below" }`)); record.Output != filepath.Join(root, "below")+"\n" {
 		t.Fatalf("%q", record.Output)
+	}
+}
+
+// TestNoEventNamesAJobBeforeItsPackageKnowsTheID holds a job back while the answer to its start is still on its way.
+func TestNoEventNamesAJobBeforeItsPackageKnowsTheID(t *testing.T) {
+	a := pluginFixture(t, starter)
+	id := session.ID()
+	a.pendingRuns[id] = runner.Record{ID: id, Owner: "starter", Session: a.Session.ID, Finished: time.Now()}
+	named := func() bool {
+		a.observeWorkspaceServices()
+		return slices.Contains(a.workspaceEvents.jobIDs, id)
+	}
+	a.pluginQueries = map[string]*workspaceQueryState{"start": {job: id}}
+	if named() {
+		t.Fatal("the job was named too early")
+	}
+	delete(a.pluginQueries, "start")
+	if !named() {
+		t.Fatal("the job was never named")
 	}
 }

@@ -57,6 +57,7 @@ var workspaceFields = map[string]string{
 	"jobs.get":          "id session",
 	"jobs.output":       "id session revision from pattern regex ignore_case before after limit",
 	"jobs.stop":         "id session",
+	"jobs.forget":       "id",
 	"jobs.start":        "command shell directory environment title timeout_ms share_output data",
 	"environment.list":  "",
 	"terminals.list":    "",
@@ -71,7 +72,7 @@ func (q WorkspaceQuery) Validate() error {
 		return errors.New("unknown workspace query")
 	}
 	o := q.Options
-	job := q.Kind == "jobs.get" || q.Kind == "jobs.output" || q.Kind == "jobs.stop"
+	job := q.Kind == "jobs.get" || q.Kind == "jobs.output" || q.Kind == "jobs.stop" || q.Kind == "jobs.forget"
 	for _, id := range []string{o.ID, o.Session} {
 		if id != "" {
 			if _, err := hex.DecodeString(id); err != nil || len(id) != 24 || strings.ToLower(id) != id {

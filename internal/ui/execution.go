@@ -608,8 +608,8 @@ func (a *App) appendReady() bool {
 // commandResults are the finished commands still kept for this conversation, in the order they started.
 func (a *App) commandResults() []delivery {
 	var records []runner.Record
-	for _, r := range a.pendingRuns {
-		if r.Session == a.Session.ID {
+	for id, r := range a.pendingRuns {
+		if r.Session == a.Session.ID && (r.Owner == "" || a.settledRuns[id]) {
 			records = append(records, r)
 		}
 	}
@@ -619,7 +619,12 @@ func (a *App) commandResults() []delivery {
 	for i, r := range records {
 		results[i] = delivery{
 			id: r.ID, ready: a.recoveredRunReady(r.ID),
-			tell:   func(s *session.Session) (bool, bool) { return a.tellResult(s, r) },
+			tell: func(s *session.Session) (bool, bool) {
+				if r.Owner != "" {
+					return false, false
+				}
+				return a.tellResult(s, r)
+			},
 			forget: func() { a.forgetRun(r.ID) },
 		}
 	}
@@ -665,5 +670,6 @@ func (a *App) tellResult(s *session.Session, r runner.Record) (wake, notified bo
 func (a *App) forgetRun(id string) {
 	delete(a.pendingRuns, id)
 	delete(a.recoveredRuns, id)
+	delete(a.settledRuns, id)
 	delete(a.wrote, id)
 }

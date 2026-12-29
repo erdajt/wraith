@@ -32,6 +32,7 @@ all methods take an options table and callback, then return an opaque query ID. 
 | `jobs.get` | `id`, `session` | one command's metadata |
 | `jobs.output` | `id`, `session`, `revision`, `from`, `pattern`, `regex`, `ignore_case`, `before`, `after`, `limit` | bounded output page and command metadata |
 | `jobs.start` | `command`, `shell`, `directory`, `environment`, `title`, `timeout_ms`, `share_output`, `data` | the id of the job it started |
+| `jobs.forget` | `id` | the id of an ended job of the package that nobody is to be told about |
 | `jobs.stop` | `id`, `session` | whether a running job was asked to stop, and its metadata once it ended |
 | `environment.list` | none | variable names, redacted comments and scope |
 | `terminals.list` | none | every shell's buffer, name, dimensions and status |
@@ -103,6 +104,19 @@ end)
 ```
 
 `wraith::NAME` in `command` is filled in and quoted by the workspace, so the package does not need the value. what is left out comes from the settings, or from what the call was prepared with. `data` is at most 2 KiB of json: it is saved with the job and comes back as `data`, beside `owner`, the name of the package. the assistant can read the output only with `share_output = true`, and it never sees `data`. nobody is asked before the command runs: a package is code you trust, and a tool runs only after its call passed the [gates](extensions.md#gates).
+
+wraith says nothing about how such a job ended: that is the package's to word. the ended job stays in every `jobs_changed` with `owner`, `data`, `status` and `exit_code` until the package settles it, also after `/reload`, and it comes back when its conversation is opened again after wraith quit. `jobs.forget({ id }, callback)` settles one that needs no word; it is refused for a job that still runs, for one of another package and while its conversation is not open. a package that leaves 64 jobs unsettled in one conversation cannot start another there.
+
+```lua
+wraith.events.on("jobs_changed", function(ctx)
+  for _, job in ipairs(ctx.data.items) do
+    if job.owner == "checks" and not job.running then
+      wraith.notify(job.label .. " ended with " .. job.exit_code)
+      wraith.jobs.forget({ id = job.id }, function() end)
+    end
+  end
+end)
+```
 
 `jobs.stop`, behind `wraith.capabilities.job_stop`, asks a running job to stop and answers when it has ended: `{ stopped, record }`. `stopped` is false for a job that was not running, and `record` then says how it ended earlier. a job that takes more than eight seconds to end is answered while `record.status` is still `running`; its completion is reported the usual way. without `session`, the job must belong to the conversation on screen or have run in the active directory. the saved record names who stopped it in `stopped`: `model` when a tool that is [answered in place](extensions.md#tools-answered-in-place) asked on the assistant's behalf, `extension` otherwise.
 
@@ -186,7 +200,7 @@ behind `wraith.capabilities.status`, every callback gets `ctx.status`: what a st
 
 `jobs_changed`, `terminals_changed` and `environment_changed` provide bounded resynchronization data in `ctx.data`: `sequence`, `items`, `session`, `directory` and `resync = true`. environment changes include `scope`; job changes include removed IDs when known. events omit command output and variable values.
 
-behind `wraith.capabilities.job_event_labels`, each item of `jobs_changed` also says enough to draw the job without a query: `label` (its title, a tool call's name and subject, or the start of the command, on one line of at most 96 characters), `command` (the start of a shell command; absent for a tool call), `tool`, `running`, `waiting` (a turn is waiting for it to finish) and `started_ms` (unix milliseconds).
+behind `wraith.capabilities.job_event_labels`, each item of `jobs_changed` also says enough to draw the job without a query: `label` (its title, a tool call's name and subject, or the start of the command, on one line of at most 96 characters), `command` (the start of a shell command; absent for a tool call), `tool`, `running`, `waiting` (a turn is waiting for it to finish) and `started_ms` (unix milliseconds). a job a package [started](#commands-and-output) also has `owner`, `exit_code` and `data`.
 
 updates can coalesce while callbacks are busy. they are not a lossless audit log. event order describes accepted host observations, not every process write. use saved command records for durable history, and query current state after an event. rendering does not wait for these callbacks.
 

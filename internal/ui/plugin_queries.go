@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"maps"
 	"os"
 	"path/filepath"
@@ -25,6 +26,7 @@ type workspaceQueryState struct {
 	cancel               context.CancelFunc
 	context              context.Context
 	cancelled, delivered bool
+	job                  string
 }
 
 type workspaceQueryMsg struct {
@@ -88,8 +90,14 @@ func (a *App) startWorkspaceQuery(runtime *plugin.Runtime, query plugin.Workspac
 	}
 	if query.Kind == "jobs.start" {
 		id, err := a.startJob(query)
+		state.job = id
 		cancel()
 		return a.deliverWorkspaceQuery(workspaceQueryMsg{state: state, data: workspaceQueryResult(query, map[string]any{"id": id}, err)})
+	}
+	if query.Kind == "jobs.forget" {
+		err := a.forgetJob(plugin.PackageOf(query.Owner), query.Options.ID)
+		cancel()
+		return a.deliverWorkspaceQuery(workspaceQueryMsg{state: state, data: workspaceQueryResult(query, map[string]any{"id": query.Options.ID}, err)})
 	}
 	if query.Kind == "environment.list" {
 		inventory, err := a.Variables.Inventory()
@@ -209,6 +217,11 @@ func (a *App) stopJob(query plugin.WorkspaceQuery) bool {
 	return false
 }
 
+// starting reports whether a package has yet to be told the id of a job it started. no event names the job before that.
+func (a *App) starting(id string) bool {
+	return slices.ContainsFunc(slices.Collect(maps.Values(a.pluginQueries)), func(s *workspaceQueryState) bool { return s.job == id })
+}
+
 // startJob starts a command for a package and returns its id. inside a call it runs with what the call was prepared
 // with. nobody is asked: packages are code the user trusts, and a call has passed its gates before its tool runs.
 func (a *App) startJob(query plugin.WorkspaceQuery) (string, error) {
@@ -243,6 +256,14 @@ func (a *App) startJob(query plugin.WorkspaceQuery) (string, error) {
 		timeout = time.Duration(options.TimeoutMS) * time.Millisecond
 	}
 	name := plugin.PackageOf(query.Owner)
+	kept := a.unsettled()
+	for _, job := range a.jobs.Snapshot() {
+		kept = append(kept, job.Record)
+	}
+	kept = slices.DeleteFunc(kept, func(r runner.Record) bool { return r.Owner != name || r.Session != owner })
+	if len(kept) >= maxUnsettled {
+		return "", fmt.Errorf("%d jobs of %s wait to be settled in this conversation", len(kept), name)
+	}
 	record := runner.Record{
 		ID: session.ID(), Owner: name, Data: options.Data, Session: owner, Source: "package:" + name,
 		Command: command, Title: session.Brief(options.Title, "", ""), Shell: cmp.Or(options.Shell, settings.shell),

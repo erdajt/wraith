@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"sort"
 	"strings"
@@ -153,6 +154,10 @@ func (a *App) reconcileJobs() {
 		if a.capturedJobs[record.ID] != nil || a.pendingRuns[record.ID].ID != "" {
 			continue
 		}
+		if record.Owner != "" {
+			a.pendingRuns[record.ID] = record
+			continue
+		}
 		if record.Agent || record.ShareOutput && !record.OutputHidden {
 			record, err = a.history().Load(record.ID)
 			if err != nil {
@@ -207,4 +212,33 @@ func (a *App) openOutput(id, how string) tea.Cmd {
 		return a.edit("output", "", text, -1)
 	}
 	return nil
+}
+
+// maxUnsettled bounds the jobs a package may leave unsettled in one conversation: an event carries every one of them.
+const maxUnsettled = 64
+
+// unsettled is the jobs of packages that ended in an open conversation and that their package has not settled.
+func (a *App) unsettled() []runner.Record {
+	records := slices.Collect(maps.Values(a.pendingRuns))
+	if a.jobs != nil {
+		for _, job := range a.jobs.Snapshot() {
+			if _, kept := a.pendingRuns[job.Record.ID]; !kept && !job.Record.Finished.IsZero() {
+				records = append(records, job.Record)
+			}
+		}
+	}
+	return slices.DeleteFunc(records, func(r runner.Record) bool {
+		return r.Owner == "" || a.settledRuns[r.ID] || a.conversationOf(r.Session) == nil
+	})
+}
+
+// forgetJob settles an ended job of a package nobody is to be told about. it is written down with the next results.
+func (a *App) forgetJob(owner, id string) error {
+	for _, r := range a.unsettled() {
+		if r.ID == id && r.Owner == owner {
+			a.settledRuns[id] = true
+			return nil
+		}
+	}
+	return missing("no ended job of " + owner + " with this id waits in an open conversation")
 }
