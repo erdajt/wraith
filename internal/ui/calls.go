@@ -8,8 +8,10 @@ import (
 // up one at a time, in their order: only the first can be taken, and those behind it wait.
 type pendingCall struct {
 	session.Call
-	taken bool
-	made  *toolCall
+	taken    bool
+	prepared *preparedCall
+	gating   gating
+	made     *toolCall
 }
 
 // queueCalls takes over the calls of an answer, the first of which the turn is at now.
@@ -51,8 +53,9 @@ func (c *conversation) waitingCalls() []*pendingCall {
 
 // passCall takes the current call out of the queue: something else answers for it from here on, or nothing does.
 func (a *App) passCall() {
-	if a.taken() != nil {
+	if call := a.taken(); call != nil {
 		a.cancelCall()
+		call.gating.withdraw()
 		a.calls = a.calls[1:]
 	}
 }
@@ -60,5 +63,6 @@ func (a *App) passCall() {
 // dropCalls forgets every call of the last answer, for a conversation that goes on with something else.
 func (a *App) dropCalls() {
 	a.reconcileCall()
+	a.passCall()
 	a.calls = nil
 }

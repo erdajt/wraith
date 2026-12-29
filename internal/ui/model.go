@@ -116,6 +116,7 @@ type App struct {
 	configEditBase     *config.Config
 	pluginLoadCancel   context.CancelFunc
 	plugins            *plugin.Runtime
+	gates              []gate
 	pluginManifest     plugin.Manifest
 	pluginDiagnostics  []string
 	pluginSerial       uint64
@@ -379,8 +380,11 @@ func (a *App) Close() {
 			if c.policyCancel != nil {
 				c.policyCancel()
 			}
-			if c.made() != nil {
-				c.made().cancel()
+			if call := c.taken(); call != nil {
+				call.gating.withdraw()
+				if call.made != nil {
+					call.made.cancel()
+				}
 			}
 		}
 		close(a.done)

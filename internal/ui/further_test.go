@@ -83,7 +83,7 @@ func TestADeclinedRequestDropsTheOnesAfterItAndSaysSo(t *testing.T) {
 			said += m.Content + "\n"
 		}
 	}
-	if len(a.waitingCalls()) != 0 || a.proposal != nil || len(a.jobs.Snapshot()) != 0 || !strings.Contains(said, "2 more of the requests in that answer did not start: the user declined the one before them.") {
+	if len(a.waitingCalls()) != 0 || a.proposal != nil || len(a.jobs.Snapshot()) != 0 || !strings.Contains(said, "2 more of the requests in that answer did not start: the one before them was declined.") {
 		t.Fatalf("the later requests were kept or not named: waiting=%d\n%s", len(a.waitingCalls()), said)
 	}
 }

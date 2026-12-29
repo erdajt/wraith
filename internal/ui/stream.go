@@ -516,26 +516,30 @@ func (a *App) resumeCut() tea.Cmd {
 
 // act takes up what a finished reply asks for: its next call, or a compaction that is due.
 // a request belongs to the reply that made it, so one that never reached a dialog ends here.
-// what the reply leads to is asked once the user's input is free; the approval follows the compaction answer.
+// what the reply leads to is asked once the user's input is free.
 func (a *App) act() tea.Cmd {
 	a.proposal = nil
-
-	if call := a.taken(); call != nil && call.Name != contextual.CommandTool {
+	if a.taken() != nil {
 		return a.runCall()
-	} else if call != nil {
-		a.passCall()
-		if a.outOfCalls() {
-			a.refuseCall("requested command")
-			return nil
-		}
-		request, err := contextual.Command(call.Call)
-		if err != nil {
-			a.notice = "request rejected: " + err.Error()
-			return nil
-		}
-		a.proposal = &proposal{Command: request.Command, Reason: request.Reason, Title: request.Title, Text: request.Command, Language: "sh", Source: "model", Continue: true, Background: request.Background, Notify: request.Notify}
 	}
+	return a.settleContext()
+}
 
+// requestCommand takes up a command the assistant asked for: it waits for a compaction that is due, then for
+// whoever decides on it.
+func (a *App) requestCommand(call *pendingCall) tea.Cmd {
+	a.passCall()
+	request, err := contextual.Command(call.Call)
+	if err != nil {
+		a.notice = "request rejected: " + err.Error()
+		return nil
+	}
+	a.proposal = &proposal{Command: request.Command, Reason: request.Reason, Title: request.Title, Text: request.Command, Language: "sh", Source: "model", Continue: true, Background: request.Background, Notify: request.Notify}
+	return a.settleContext()
+}
+
+// settleContext makes or offers a compaction that is due, then offers the command that waits for it.
+func (a *App) settleContext() tea.Cmd {
 	switch contextual.Decision(a.compactMode(), a.Session.Declines, a.chatUsed() >= int(float64(a.contextLimit())*a.Config.Compact.Threshold)) {
 	case "compact":
 		return a.startCompact()

@@ -278,6 +278,7 @@ func (a *App) finish(reason, notice string) {
 	if n := len(a.Session.Messages); n > c.began && a.Session.Messages[n-1].Role == "assistant" {
 		report.Reply = contextual.Put(a.Session.Messages[n-1])
 	}
+	a.dropCalls()
 	delete(a.background, a.Session.ID)
 	c.ended = true
 	a.unlend()

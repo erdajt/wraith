@@ -1,0 +1,363 @@
+package ui
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"strings"
+	"testing"
+
+	tea "github.com/charmbracelet/bubbletea"
+	"github.com/erdajt/wraith/internal/session"
+)
+
+const gatedTools = inlineTools + `
+wraith.tools.register("work",{
+ description="work beside the conversation",approval="none",
+ parameters={type="object",additionalProperties=false,required={"key"},properties={key={type="string"}}},
+ run=function(ctx) wraith.invocation.finish(ctx.invocation.id,"worked on "..ctx.data.arguments.key) end
+})`
+
+// gatedCalls is one call of every kind the assistant can make.
+var gatedCalls = map[string]string{"lookup": `{"key":"alpha"}`, "work": `{"key":"alpha"}`, "request_command": `{"command":"printf alpha","reason":"test"}`}
+
+// gatedApp is a conversation in the middle of a turn, with the model answering every request with plain text.
+func gatedApp(t *testing.T, gates ...gate) (*App, <-chan string) {
+	t.Helper()
+	a := pluginFixture(t, gatedTools)
+	a.Config.Execution.Mode = "manual"
+	a.gates = gates
+	seen := modelCalls(a, func(string) string { return "noted" })
+	a.generation, a.agentStopped = session.ID(), false
+	return a, seen
+}
+
+// makes delivers a finished answer that makes one call and returns the id the call was saved with.
+func makes(a *App, name, arguments string) (tea.Cmd, string) {
+	answer := said("looking")
+	answer.Calls = []session.Call{{Name: name, Arguments: json.RawMessage(arguments)}}
+	cmd := a.receive(streamMsg{Serial: a.streamSerial, Final: true, Chunk: answer})
+	for _, m := range a.Session.Messages {
+		if m.Role == "assistant" && m.Call != nil {
+			return cmd, m.Call.ID
+		}
+	}
+	return cmd, ""
+}
+
+// says is a gate that answers at once, and counts how often it was asked.
+func says(name string, asked *int, answer func(*pendingCall) (decision, error)) gate {
+	return gate{name, func(_ context.Context, call *pendingCall, settle func(decision, error) tea.Cmd) tea.Cmd {
+		*asked++
+		return settle(answer(call))
+	}}
+}
+
+// TestACallRunsOnlyWhenEveryGateAllowsIt refuses every kind of call when a gate denies it, fails or answers
+// nothing valid, tells the model why under the id of the call, and does not ask the gates behind it.
+func TestACallRunsOnlyWhenEveryGateAllowsIt(t *testing.T) {
+	for name, arguments := range gatedCalls {
+		for why, answer := range map[string]struct {
+			decision
+			error
+			told string
+		}{
+			"denied":  {decision{Verdict: "deny", Text: "not on a friday"}, nil, "not on a friday"},
+			"failed":  {decision{Verdict: "allow"}, errors.New("the gate broke"), "the first check failed: the gate broke"},
+			"empty":   {decision{}, nil, "the first check gave no valid answer"},
+			"unknown": {decision{Verdict: "maybe"}, nil, "the first check gave no valid answer"},
+			"no json": {decision{Verdict: "replace", Arguments: json.RawMessage(`{"key"`)}, nil, "the first check gave no valid answer"},
+		} {
+			t.Run(name+" "+why, func(t *testing.T) {
+				first, second := 0, 0
+				a, seen := gatedApp(t,
+					says("first", &first, func(*pendingCall) (decision, error) { return answer.decision, answer.error }),
+					says("second", &second, func(*pendingCall) (decision, error) { return decision{Verdict: "allow"}, nil }))
+				cmd, id := makes(a, name, arguments)
+				runWorkspace(t, a, cmd, func(ctx context.Context, _ func(func() tea.Cmd)) error { return sent(ctx, seen, answer.told) })
+
+				told := a.Session.Messages[1]
+				if first != 1 || second != 0 || a.agentStopped || a.proposal != nil || a.popup != nil || len(a.jobs.Snapshot()) != 0 || len(answers(a)) != 0 {
+					t.Fatalf("a call that was refused went on: first asked %d, second asked %d, %q", first, second, a.notice)
+				}
+				if told.Call == nil || told.Call.ID != id || told.Role != "notice" || a.toolCalls != 1 {
+					t.Fatalf("the refusal does not answer the call: %+v, %d counted", told, a.toolCalls)
+				}
+			})
+		}
+	}
+}
+
+// TestAGateLetsACallThrough runs every kind of call as it does with no gate, once all gates allowed it.
+func TestAGateLetsACallThrough(t *testing.T) {
+	for name, arguments := range gatedCalls {
+		first, second := 0, 0
+		allow := func(*pendingCall) (decision, error) { return decision{Verdict: "allow"}, nil }
+		a, seen := gatedApp(t, says("first", &first, allow), says("second", &second, allow))
+		cmd, _ := makes(a, name, arguments)
+		if first != 1 || second != 1 {
+			t.Fatalf("%s: the gates were asked %d and %d times", name, first, second)
+		}
+		if name == "request_command" {
+			if a.proposal == nil || a.proposal.Command != "printf alpha" || a.popup == nil {
+				t.Fatalf("the command did not reach its approval: %q", a.notice)
+			}
+			continue
+		}
+		want := map[string]string{"lookup": "value of alpha", "work": "worked on alpha"}[name]
+		runWorkspace(t, a, cmd, func(ctx context.Context, _ func(func() tea.Cmd)) error { return sent(ctx, seen, want) })
+	}
+}
+
+// TestAGateThatStopsEndsTheTurn answers the call, drops the calls behind it and asks the model nothing.
+func TestAGateThatStopsEndsTheTurn(t *testing.T) {
+	asked := 0
+	a, seen := gatedApp(t, says("first", &asked, func(*pendingCall) (decision, error) {
+		return decision{Verdict: "stop", Text: "that is enough", Shown: "stopped by a check"}, nil
+	}))
+	answer := said("looking")
+	answer.Calls = []session.Call{{Name: "lookup", Arguments: json.RawMessage(`{"key":"a"}`)}, {Name: "lookup", Arguments: json.RawMessage(`{"key":"b"}`)}}
+	a.receive(streamMsg{Serial: a.streamSerial, Final: true, Chunk: answer})
+
+	m := a.Session.Messages
+	if len(m) != 3 || m[1].Call == nil || m[1].Call.ID != m[0].Call.ID || m[1].Content != "that is enough" || m[1].Shown != "stopped by a check" || m[2].Call != nil || !strings.Contains(m[2].Content, "1 more of the requests") {
+		t.Fatalf("the turn does not end with its answers: %+v", m)
+	}
+	if asked != 1 || !a.agentStopped || len(a.calls) != 0 || a.busy || len(seen) != 0 {
+		t.Fatalf("the turn went on: asked %d, %d calls left, busy %t", asked, len(a.calls), a.busy)
+	}
+}
+
+// TestReplacedArgumentsPassEveryGateAgain runs only arguments all gates saw, and gives up on gates that never agree.
+func TestReplacedArgumentsPassEveryGateAgain(t *testing.T) {
+	var saw []string
+	first, second := 0, 0
+	a, seen := gatedApp(t,
+		says("first", &first, func(call *pendingCall) (decision, error) {
+			saw = append(saw, string(call.Arguments))
+			return decision{Verdict: "allow"}, nil
+		}),
+		says("second", &second, func(call *pendingCall) (decision, error) {
+			if string(call.Arguments) == `{"key":"beta"}` {
+				return decision{Verdict: "allow"}, nil
+			}
+			return decision{Verdict: "replace", Arguments: json.RawMessage(`{"key":"beta"}`)}, nil
+		}))
+	cmd, _ := makes(a, "lookup", `{"key":"alpha"}`)
+	runWorkspace(t, a, cmd, func(ctx context.Context, _ func(func() tea.Cmd)) error { return sent(ctx, seen, "value of beta") })
+	if strings.Join(saw, " ") != `{"key":"alpha"} {"key":"beta"}` || second != 2 {
+		t.Fatalf("the gates saw %v, the second was asked %d times", saw, second)
+	}
+
+	asked := 0
+	a, seen = gatedApp(t, says("restless", &asked, func(call *pendingCall) (decision, error) {
+		return decision{Verdict: "replace", Arguments: call.Arguments}, nil
+	}))
+	cmd, _ = makes(a, "lookup", `{"key":"alpha"}`)
+	runWorkspace(t, a, cmd, func(ctx context.Context, _ func(func() tea.Cmd)) error {
+		return sent(ctx, seen, "its arguments were changed too often")
+	})
+	if asked != gateRounds || len(answers(a)) != 0 {
+		t.Fatalf("asked %d times, %d replies", asked, len(answers(a)))
+	}
+}
+
+// waits is a gate that keeps its question open until the test answers it.
+type waits struct {
+	asked  int
+	ctx    context.Context
+	call   string
+	settle func(decision, error) tea.Cmd
+}
+
+func (w *waits) gate() gate {
+	return gate{"slow", func(ctx context.Context, call *pendingCall, settle func(decision, error) tea.Cmd) tea.Cmd {
+		w.asked++
+		w.ctx, w.settle, w.call = ctx, settle, string(call.prepared.arguments)
+		return nil
+	}}
+}
+
+// TestAQuestionOfAGateEndsWithItsCall withdraws the question when the user stops the turn, starts something else or
+// quits, and takes no answer that comes after.
+func TestAQuestionOfAGateEndsWithItsCall(t *testing.T) {
+	for name, end := range map[string]func(*App){
+		"stopped": func(a *App) { a.interrupt() },
+		"cleared": func(a *App) { a.sessionCommand("clear", "") },
+		"closed":  func(a *App) { a.Close() },
+	} {
+		var w waits
+		a, seen := gatedApp(t, w.gate())
+		makes(a, "work", `{"key":"alpha"}`)
+		a.advance()
+		if w.asked != 1 || a.taken() == nil || w.ctx.Err() != nil {
+			t.Fatalf("%s: the call does not wait for its gate: asked %d", name, w.asked)
+		}
+		late := w.settle
+		end(a)
+		if w.ctx.Err() == nil {
+			t.Fatalf("%s: the question is still open", name)
+		}
+		late(decision{Verdict: "allow"}, nil)
+		if len(a.jobs.Snapshot()) != 0 || len(seen) != 0 {
+			t.Fatalf("%s: a late answer started the call", name)
+		}
+	}
+}
+
+// TestAGateIsAskedAgainWhenPrivateValuesChange runs a call only with the values its gates were asked with, whether
+// the change is noticed before the answer or by it.
+func TestAGateIsAskedAgainWhenPrivateValuesChange(t *testing.T) {
+	for _, noticed := range []bool{true, false} {
+		var w waits
+		a, seen := gatedApp(t, w.gate())
+		a.environmentCommand("set TARGET=first.example", false)
+		a.popup = nil
+		makes(a, "lookup", `{"key":"wraith::TARGET"}`)
+		before, early := w.ctx, w.settle
+		if w.call != `{"key":"first.example"}` {
+			t.Fatalf("the gate was asked about %s", w.call)
+		}
+
+		a.environmentCommand("set TARGET=second.example", false)
+		a.popup = nil
+		if noticed {
+			a.advance()
+		}
+		early(decision{Verdict: "allow"}, nil)
+		if w.asked != 2 || before.Err() == nil || w.ctx.Err() != nil || w.call != `{"key":"second.example"}` || a.made() != nil {
+			t.Fatalf("the call went on with other values than it was allowed with: asked %d about %s", w.asked, w.call)
+		}
+		runWorkspace(t, a, w.settle(decision{Verdict: "allow"}, nil), func(ctx context.Context, _ func(func() tea.Cmd)) error {
+			return sent(ctx, seen, "value of wraith::TARGET")
+		})
+	}
+}
+
+// TestARefusalWaitsUntilTheConversationIsFree holds a late refusal back while something else has the conversation,
+// then answers the call with it once.
+func TestARefusalWaitsUntilTheConversationIsFree(t *testing.T) {
+	for name, hold := range map[string]func(*App) func(){
+		"compaction": func(a *App) func() {
+			a.busy, a.compacting = true, true
+			return func() { a.busy, a.compacting = false, false }
+		},
+		"menu": func(a *App) func() {
+			a.popup = &menu{Kind: "help", Title: "help"}
+			return func() { a.popup = nil }
+		},
+		"selection": func(a *App) func() {
+			a.visualMode = "v"
+			return func() { a.visualMode = "" }
+		},
+		"file history": func(a *App) func() {
+			a.historyWork = &historyOperation{}
+			return func() { a.historyWork = nil }
+		},
+		"prompt": func(a *App) func() {
+			a.admission = &promptAdmission{session: a.Session.ID, directAt: -1, failed: true}
+			return func() { a.admission = nil }
+		},
+	} {
+		for verdict, requests := range map[string]int{"deny": 1, "stop": 0} {
+			var w waits
+			a, seen := gatedApp(t, w.gate())
+			makes(a, "request_command", gatedCalls["request_command"])
+			free := hold(a)
+			popup := a.popup
+			w.settle(decision{Verdict: verdict, Text: "not now"}, nil)
+			if len(a.Session.Messages) != 1 || a.popup != popup || a.taken() == nil || len(seen) != 0 {
+				t.Fatalf("%s %s: the refusal did not wait: %+v", name, verdict, a.Session.Messages)
+			}
+			free()
+			a.runCall()
+			drain(t, a)
+			told := 0
+			for _, m := range a.Session.Messages {
+				if m.Content == "not now" {
+					told++
+				}
+			}
+			if told != 1 || a.taken() != nil || len(seen) != requests || w.asked != 1 {
+				t.Fatalf("%s %s: told %d times, %d requests", name, verdict, told, len(seen))
+			}
+		}
+	}
+}
+
+// TestACommandWaitsForACompactionAfterItsGate does not offer a command its gate let through while another
+// operation has the conversation.
+func TestACommandWaitsForACompactionAfterItsGate(t *testing.T) {
+	var w waits
+	a, _ := gatedApp(t, w.gate())
+	makes(a, "request_command", gatedCalls["request_command"])
+	a.busy = true
+	w.settle(decision{Verdict: "allow"}, nil)
+	if a.proposal != nil || a.popup != nil || a.taken() == nil {
+		t.Fatal("the command was offered beside a running operation")
+	}
+	a.busy = false
+	a.runCall()
+	if a.proposal == nil || a.popup == nil || w.asked != 1 {
+		t.Fatalf("the command was not offered afterwards: asked %d, %q", w.asked, a.notice)
+	}
+}
+
+// TestACallThatCannotBeMadeIsRefusedBeforeItsGates tells the model what is wrong with a call and asks nobody.
+func TestACallThatCannotBeMadeIsRefusedBeforeItsGates(t *testing.T) {
+	for call, told := range map[[2]string]string{
+		{"missing", `{}`}:                    "no tool named missing",
+		{"lookup", `{"key":7}`}:              "the call to lookup was not made",
+		{"work", `{"key":"wraith::NOBODY"}`}: "the call to work was not made",
+	} {
+		asked := 0
+		a, seen := gatedApp(t, says("first", &asked, func(*pendingCall) (decision, error) { return decision{Verdict: "allow"}, nil }))
+		_, id := makes(a, call[0], call[1])
+		drain(t, a)
+		if n := len(a.Session.Messages); n < 2 || !strings.Contains(a.Session.Messages[1].Content, told) || len(seen) != 1 {
+			t.Fatalf("%v: the model was not told: %d messages, %d requests, %q", call, n, len(seen), a.notice)
+		}
+		if m := a.Session.Messages[1]; asked != 0 || m.Call == nil || m.Call.ID != id || len(a.jobs.Snapshot()) != 0 || a.proposal != nil {
+			t.Fatalf("%v: asked %d, %+v", call, asked, m)
+		}
+	}
+}
+
+// TestAGateCannotMakeACommandInvalid refuses a command a gate changed into none, and tells the model.
+func TestAGateCannotMakeACommandInvalid(t *testing.T) {
+	asked := 0
+	a, seen := gatedApp(t, says("first", &asked, func(*pendingCall) (decision, error) {
+		return decision{Verdict: "replace", Arguments: json.RawMessage(`{"command":" ","reason":"test"}`)}, nil
+	}))
+	makes(a, "request_command", gatedCalls["request_command"])
+	drain(t, a)
+	if m := a.Session.Messages; asked != 1 || len(m) < 2 || !strings.Contains(m[1].Content, "the call to request_command was not made") || len(seen) != 1 || a.proposal != nil {
+		t.Fatalf("asked %d, %d requests, %+v", asked, len(seen), m)
+	}
+}
+
+// TestAGateWorksForTheConversationThatAsked settles a call of a background conversation there, and withdraws the
+// question when that conversation ends.
+func TestAGateWorksForTheConversationThatAsked(t *testing.T) {
+	for _, ends := range []bool{false, true} {
+		var w waits
+		a, _ := gatedApp(t, w.gate())
+		beside := &conversation{Session: session.New("test-model"), Client: a.Client, generation: session.ID(), notice: ""}
+		a.background = map[string]*conversation{beside.Session.ID: beside}
+		a.within(beside, func() tea.Cmd {
+			cmd, _ := makes(a, "work", `{"key":"alpha"}`)
+			return cmd
+		})
+		if ends {
+			a.within(beside, func() tea.Cmd { a.finish("failed", ""); return nil })
+			if w.ctx.Err() == nil {
+				t.Fatal("the question outlived its conversation")
+			}
+		}
+		w.settle(decision{Verdict: "allow"}, nil)
+		jobs := a.jobs.Snapshot()
+		if ends && len(jobs) != 0 || !ends && (len(jobs) != 1 || jobs[0].Record.Session != beside.Session.ID) {
+			t.Fatalf("ended %t: %+v", ends, jobs)
+		}
+	}
+}

@@ -114,7 +114,7 @@ func (a *App) stopAgent(cause string) {
 	a.passCall()
 	switch cause {
 	case "decline":
-		a.dropWaiting("the user declined the one before them")
+		a.dropWaiting("the one before them was declined")
 	case "user":
 		a.dropWaiting("the user stopped the turn")
 	default:
