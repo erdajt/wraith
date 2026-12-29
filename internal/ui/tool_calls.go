@@ -1,13 +1,11 @@
 package ui
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"reflect"
 	"slices"
 	"strings"
-	"time"
 	"unicode/utf8"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -18,31 +16,6 @@ import (
 	"github.com/erdajt/wraith/internal/session"
 	"github.com/erdajt/wraith/internal/variables"
 )
-
-// inlineTimeout is the longest a tool answered in place may take to reply.
-const inlineTimeout = 30 * time.Second
-
-// toolCall is a call to a tool that is answered in place, from the moment it is made until its reply is stored.
-// budget counts bytes; queries made inside invocation, the extension's side of the call, act for this conversation.
-type toolCall struct {
-	owner               *conversation
-	request             session.Call
-	runtime             *plugin.Runtime
-	session, generation string
-	variables           variables.Snapshot
-	cancel              context.CancelFunc
-	result              *toolReplyMsg
-	budget              int
-	compacted           bool
-	invocation          string
-}
-
-type toolReplyMsg struct {
-	call     *toolCall
-	evidence *session.Evidence
-	change   *fileChange
-	read     *fileRead
-}
 
 // inline finds the definition of a tool that is answered in place: no approval, no job, and its reply is
 // what the assistant reads next.
@@ -130,7 +103,7 @@ func (a *App) runCall() tea.Cmd {
 		}
 		return a.deferCall()
 	}
-	return a.callInline(request, budget)
+	return a.makeCall(call, budget, a.runInPlace)
 }
 
 // preparedCall is what a call runs with: its tool and its arguments with the private values in them, taken once
@@ -186,93 +159,6 @@ func (a *App) prepareCall(call *pendingCall) {
 // replyOf is the row and the reply of a call to a tool, or why it could not be made.
 func (a *App) replyOf(call session.Call, failure string) session.Evidence {
 	return session.Evidence{Kind: "reply", Tool: call.Name, Command: call.Name + " " + a.Variables.Redact(string(call.Arguments)), Error: failure}
-}
-
-// callInline makes a call to a tool that is answered in place and leaves its reply to finishCall.
-// budget is the room, in bytes, the conversation has for the reply.
-// the call keeps the snapshot its arguments are resolved with.
-func (a *App) callInline(request session.Call, budget int) tea.Cmd {
-	ctx, cancel := context.WithTimeout(context.Background(), inlineTimeout)
-	call := &toolCall{
-		owner: a.conversation, request: request, runtime: a.plugins,
-		session: a.Session.ID, generation: a.generation,
-		variables: a.Variables, cancel: cancel, budget: budget,
-	}
-	a.taken().made = call
-	evidence := a.replyOf(request, "")
-	reply := func(text, summary, failure string) toolReplyMsg {
-		answer := evidence
-		answer.Output, answer.Title, answer.Error = text, summary, failure
-		return toolReplyMsg{call: call, evidence: &answer}
-	}
-
-	pending := a.taken()
-	if !a.preparedNow(pending) {
-		a.prepareCall(pending)
-	}
-	definition, err := pending.prepared.definition, pending.prepared.err
-	call.variables = pending.prepared.variables
-	var data []byte
-	if err == nil {
-		data, err = json.Marshal(map[string]any{"arguments": pending.prepared.arguments, "session": a.Session.ID, "directory": a.runDirectory(), "budget": budget})
-	}
-	var invocation *plugin.Invocation
-	if err == nil {
-		binding := plugin.InvocationBinding{Kind: "tool", Name: definition.Name, Method: "run", Owner: definition.Owner, Lease: definition.Lease, Callback: definition.Callback, Revision: definition.Revision}
-		invocation, err = a.plugins.BeginInvocation(ctx, plugin.InvocationRequest{Binding: binding, Data: data, Timeout: inlineTimeout})
-	}
-	if err != nil {
-		return a.finishCall(reply("", "", "the call was not made: "+err.Error()))
-	}
-	call.invocation = invocation.ID
-
-	a.workers.Add(1)
-	go func() {
-		defer a.workers.Done()
-		defer cancel()
-		defer invocation.Close()
-		for {
-			event, err := invocation.Next(ctx)
-			if err == nil && event.Error != "" {
-				err = errors.New(event.Error)
-			}
-			if err != nil {
-				a.post(reply("", "", err.Error()))
-				return
-			}
-			if event.Final {
-				text, summary, change, read := inlineReply(event.Data)
-				answer := reply(text, summary, "")
-				answer.change, answer.read = change, read
-				a.post(answer)
-				return
-			}
-		}
-	}()
-	return a.next()
-}
-
-// inlineReply reads what a tool answered in place: text, or text with the one line that names it on its row.
-// a tool that changes a file leaves the change to the workspace, and one whose reply holds a file of the
-// user's names the file, so the workspace can ask before the assistant is given it.
-func inlineReply(data json.RawMessage) (text, summary string, change *fileChange, read *fileRead) {
-	var shaped struct {
-		Text    *string     `json:"text"`
-		Summary string      `json:"summary"`
-		Change  *fileChange `json:"change"`
-		Read    *fileRead   `json:"read"`
-	}
-	switch {
-	case json.Unmarshal(data, &text) == nil:
-	case json.Unmarshal(data, &shaped) == nil && shaped.Text != nil:
-		text, summary, change, read = *shaped.Text, strings.Join(strings.Fields(shaped.Summary), " "), shaped.Change, shaped.Read
-	default:
-		text = string(data)
-	}
-	if read != nil && strings.TrimSpace(read.Path) == "" {
-		read = nil
-	}
-	return strings.ToValidUTF8(text, "�"), strings.ToValidUTF8(summary, "�"), change, read
 }
 
 // replyCut ends a reply the conversation had no room to hold whole.
