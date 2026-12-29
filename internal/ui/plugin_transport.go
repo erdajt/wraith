@@ -13,7 +13,6 @@ import (
 	"github.com/erdajt/wraith/internal/modeltool"
 	"github.com/erdajt/wraith/internal/ollama"
 	"github.com/erdajt/wraith/internal/plugin"
-	"github.com/erdajt/wraith/internal/session"
 )
 
 type luaProvider struct {
@@ -51,37 +50,8 @@ type providerModel struct {
 	Thinking ollama.Thinking `json:"thinking"`
 }
 
-// providerMessage is a message as an extension reads it: an earlier call stands on the assistant message that
-// made it and on the tool message that answers it.
-type providerMessage struct {
-	session.Message
-	Call *providerEarlier `json:"call,omitempty"`
-}
-
-type providerEarlier struct {
-	ID        string          `json:"id"`
-	Name      string          `json:"name"`
-	Arguments json.RawMessage `json:"arguments,omitempty"`
-}
-
 // Replays reports whether the extension asked for earlier calls as calls.
 func (p *luaProvider) Replays() bool { return p.definition.Calls }
-
-// wire is a request as an extension reads it.
-func wire(request ollama.Request) any {
-	messages := make([]providerMessage, 0, len(request.Messages))
-	for _, m := range request.Messages {
-		message := providerMessage{Message: m}
-		if m.Call != nil {
-			message.Call = &providerEarlier{ID: m.Call.ID, Name: m.Call.Name, Arguments: m.Call.Arguments}
-		}
-		messages = append(messages, message)
-	}
-	return struct {
-		ollama.Request
-		Messages []providerMessage `json:"messages"`
-	}{request, messages}
-}
 
 // thinkingValues checks that the thinking levels an extension names are booleans or short text.
 func thinkingValues(thinking ollama.Thinking) error {
@@ -203,7 +173,7 @@ func (p *luaProvider) Show(ctx context.Context, model string) (ollama.Info, erro
 
 // Chat forwards ordered deltas while retaining native privacy, repair and action normalization.
 func (p *luaProvider) Chat(ctx context.Context, request ollama.Request, emit func(ollama.Response)) (result ollama.Response, err error) {
-	invocation, err := p.begin(ctx, "chat", wire(request))
+	invocation, err := p.begin(ctx, "chat", request)
 	if err != nil {
 		return result, err
 	}

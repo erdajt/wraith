@@ -25,13 +25,23 @@ type Message struct {
 	Edited      bool            `json:"edited,omitempty"`
 	Interrupted bool            `json:"interrupted,omitempty"`
 	Automated   bool            `json:"-"`
-	Call        *Call           `json:"-"`
+	Call        *Call           `json:"call,omitempty"`
 }
 
-// Call is a native function call in a model request: the one an assistant message made or a tool message answers.
+// Call is one tool call: the one an answer made, or on the message after it the one it answers, which then has
+// no arguments.
 type Call struct {
-	ID, Name  string
-	Arguments json.RawMessage
+	ID        string          `json:"id"`
+	Name      string          `json:"name"`
+	Arguments json.RawMessage `json:"arguments,omitempty"`
+}
+
+// Clone copies a call, or nothing.
+func (c *Call) Clone() *Call {
+	if c == nil {
+		return nil
+	}
+	return &Call{ID: c.ID, Name: c.Name, Arguments: append(json.RawMessage(nil), c.Arguments...)}
 }
 
 // Notice reports whether the application wrote this message: a job receipt, result, decline or snapshot.
@@ -130,6 +140,7 @@ func (s Session) Clone() Session {
 	s.Messages = append([]Message(nil), s.Messages...)
 	for i := range s.Messages {
 		s.Messages[i].Evidence = s.Messages[i].Evidence.Clone()
+		s.Messages[i].Call = s.Messages[i].Call.Clone()
 		if checkpoint := s.Messages[i].Checkpoint; checkpoint != nil {
 			copy := *checkpoint
 			s.Messages[i].Checkpoint = &copy

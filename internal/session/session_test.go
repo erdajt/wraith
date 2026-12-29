@@ -1,8 +1,10 @@
 package session
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -53,5 +55,29 @@ func TestRetainedRunReferencesRemainIsolatedAcrossClones(t *testing.T) {
 	}
 	if s.Messages[0].Checkpoint.Boundary != 5 {
 		t.Fatal("branch mutation changed the original checkpoint")
+	}
+}
+
+// TestACallIsSavedWithItsMessage keeps a call and the id its result answers through a save, and shares neither
+// with a clone.
+func TestACallIsSavedWithItsMessage(t *testing.T) {
+	s := Session{Messages: []Message{
+		{Role: "assistant", Content: "look", Call: &Call{ID: "call_1", Name: "lookup", Arguments: json.RawMessage(`{"key":"alpha"}`)}},
+		{Role: "notice", Content: "found", Call: &Call{ID: "call_1", Name: "lookup"}},
+		{Role: "assistant", Content: "done"},
+	}}
+	data, err := json.Marshal(s)
+	if err != nil || strings.Count(string(data), `"call"`) != 2 || strings.Count(string(data), `"arguments"`) != 1 {
+		t.Fatalf("saved as %s: %v", data, err)
+	}
+	var loaded Session
+	if err := json.Unmarshal(data, &loaded); err != nil || !reflect.DeepEqual(loaded.Messages, s.Messages) {
+		t.Fatalf("loaded as %+v: %v", loaded.Messages, err)
+	}
+
+	clone := s.Clone()
+	clone.Messages[0].Call.Name, clone.Messages[0].Call.Arguments[2] = "other", 'x'
+	if call := s.Messages[0].Call; call.Name != "lookup" || string(call.Arguments) != `{"key":"alpha"}` {
+		t.Fatalf("a change to the clone reached the original: %+v", call)
 	}
 }
