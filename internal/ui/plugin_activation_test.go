@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/erdajt/wraith/internal/plugin"
 )
 
 func TestLuaAbandonedHostActionsDiscardReservedFilesystemWork(t *testing.T) {
@@ -80,5 +82,57 @@ end)`)
 	a.applyPluginResult(result.Result)
 	if a.Prompt.String() != "finished" || a.notice != "complete" || a.plugins.ResourceValid(*result.Result.Resource) {
 		t.Fatal("self release lost earlier effects or retained the completed handle")
+	}
+}
+
+// TestAConfigurationWithoutItsPackagesSaysSo looks at the manager itself, however init.lua came to leave it out, and
+// a reload keeps the running packages then.
+func TestAConfigurationWithoutItsPackagesSaysSo(t *testing.T) {
+	a := fixture(t)
+	load := func(source string) *plugin.Runtime {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(a.Paths.Config, "init.lua"), []byte(source), 0600); err != nil {
+			t.Fatal(err)
+		}
+		runtime, err := LoadPlugin(t.Context(), a.Paths.Config, a.Config, a.Paths)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return runtime
+	}
+	reload := func(runtime *plugin.Runtime) {
+		a.loading = false
+		a.pluginSerial++
+		a.finishPluginReload(pluginReloadMsg{Runtime: runtime, Serial: a.pluginSerial, Owner: a.keyOwner(), Draft: a.Prompt.String(), Digest: configDigest(a.Config)})
+	}
+
+	broken := map[string]string{
+		`require("shroud")`: "without calling its setup",
+		`pcall(require("shroud").setup, { "not a package/" })`:                              "without calling its setup",
+		`require("shroud").setup = function() end; require("shroud").setup()`:               "without calling its setup",
+		`package.preload["wraith.manager.spec_official"] = function() error("no disk") end`: "no disk",
+	}
+	for source, want := range broken {
+		runtime := load(source)
+		if got := runtime.Manifest().Unready; !strings.Contains(got, want) {
+			t.Fatalf("%s: %q", source, got)
+		}
+		runtime.Close()
+	}
+
+	reload(load(`require("shroud")`))
+	if a.plugins == nil || a.pluginManifest.Unready == "" {
+		t.Fatalf("nothing was running, and the newest configuration was refused: %q", a.notice)
+	}
+	for _, source := range []string{"", `require("shroud").setup({})`} {
+		reload(load(source))
+		if a.pluginManifest.Unready != "" {
+			t.Fatalf("%q: %s", source, a.pluginManifest.Unready)
+		}
+	}
+	running := a.plugins
+	reload(load(`require("shroud")`))
+	if a.plugins != running || !strings.Contains(a.notice, "without calling its setup") {
+		t.Fatalf("the running packages were replaced: %q", a.notice)
 	}
 }

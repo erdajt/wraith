@@ -53,6 +53,8 @@ type Manifest struct {
 	Callbacks      []string
 	Overridden     []string
 	Diagnostics    []string
+	// Unready says why the package manager of this configuration is not set up, and is empty when it is.
+	Unready string
 }
 
 type Effect struct {
@@ -337,7 +339,7 @@ func (r *Runtime) serve(directory string, c config.Config, actions []string, opt
 	defer close(r.notices)
 	defer r.cancel()
 	defer r.cancelWaiters()
-	e, err := load(r.ctx, directory, c, actions, runtimeHosts{services: r.services, surfaces: r.surfaces, invocations: r.invocations, paths: options.Paths, packages: options.Packages, defaults: options.Defaults, official: slices.Clone(options.Official), diagnostics: slices.Clone(options.Diagnostics)})
+	e, err := load(r.ctx, directory, c, actions, runtimeHosts{services: r.services, surfaces: r.surfaces, invocations: r.invocations, paths: options.Paths, packages: options.Packages, defaults: options.Defaults, official: slices.Clone(options.Official), diagnostics: slices.Clone(options.Diagnostics), manager: options.Manager})
 	if err != nil {
 		ready <- err
 		return

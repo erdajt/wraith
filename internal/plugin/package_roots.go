@@ -24,7 +24,9 @@ type OfficialPackage struct {
 }
 
 // Options are what a runtime is opened with. Defaults are modules set up after init.lua unless it loaded them itself.
+// Manager is the module that is loaded once the packages were declared, however that came about.
 type Options struct {
+	Manager     string
 	Paths       config.Paths
 	Packages    []PackageRoot
 	Defaults    []string

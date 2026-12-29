@@ -43,7 +43,7 @@ func LoadPlugin(ctx context.Context, directory string, c config.Config, location
 	if err != nil {
 		return nil, err
 	}
-	options := plugin.Options{Paths: paths, Defaults: []string{"wraith.manager"}}
+	options := plugin.Options{Paths: paths, Defaults: []string{"wraith.manager"}, Manager: "wraith.manager.runtime"}
 	for _, entry := range manifest.Packages {
 		selected, err := distribution.Prepare(ctx, entry.Name, filepath.Join(paths.Data, "bootstrap"), 2)
 		if entry.Name == "shroud" {
@@ -108,7 +108,8 @@ func (a *App) reloadPlugins() tea.Cmd {
 	}
 }
 
-// finishPluginReload atomically installs validated configuration and rejects stale candidates.
+// finishPluginReload atomically installs validated configuration and rejects stale candidates, and one without its
+// packages where the running one has them.
 func (a *App) finishPluginReload(m pluginReloadMsg) tea.Cmd {
 	installed := false
 	defer func() {
@@ -135,6 +136,10 @@ func (a *App) finishPluginReload(m pluginReloadMsg) tea.Cmd {
 		return nil
 	}
 	manifest := m.Runtime.Manifest()
+	if a.plugins != nil && a.pluginManifest.Unready == "" && manifest.Unready != "" {
+		a.PluginError(errors.New(manifest.Unready))
+		return nil
+	}
 	nativeWindows := 0
 	for _, view := range a.windows {
 		if view.surface == nil {

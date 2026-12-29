@@ -25,6 +25,7 @@ type runtimeHosts struct {
 	defaults    []string
 	official    []OfficialPackage
 	diagnostics []string
+	manager     string
 }
 
 // load initializes trusted user code without sourcing project files or environment module paths.
@@ -139,7 +140,8 @@ func load(parent context.Context, directory string, c config.Config, actions []s
 		L.Pop(1)
 	}
 	if len(hosts) > 0 {
-		e.setupDefaults(hosts[0].defaults)
+		failure := e.setupDefaults(hosts[0].defaults)
+		e.manifest.Unready = e.unready(hosts[0].manager, failure)
 	}
 	if err := e.validateRegistry(); err != nil {
 		return nil, err
@@ -161,8 +163,9 @@ func load(parent context.Context, directory string, c config.Config, actions []s
 	return e, nil
 }
 
-// setupDefaults activates official modules the user's init.lua left alone; a failure is reported, not fatal.
-func (e *engine) setupDefaults(modules []string) {
+// setupDefaults activates official modules the user's init.lua left alone; a failure is reported, not fatal, and the
+// first is returned.
+func (e *engine) setupDefaults(modules []string) (failure string) {
 	L := e.L
 	loaded, _ := L.GetField(L.GetGlobal("package"), "loaded").(*lua.LTable)
 	for _, name := range modules {
@@ -179,11 +182,31 @@ func (e *engine) setupDefaults(modules []string) {
 				}
 			}
 		}
-		if err != nil && len(e.manifest.Diagnostics) < 64 {
-			reason, _, _ := strings.Cut(err.Error(), "\n")
+		if err == nil {
+			continue
+		}
+		reason, _, _ := strings.Cut(err.Error(), "\n")
+		if failure == "" {
+			failure = name + ": " + reason
+		}
+		if len(e.manifest.Diagnostics) < 64 {
 			e.manifest.Diagnostics = append(e.manifest.Diagnostics, name+": "+reason)
 		}
 	}
+	return failure
+}
+
+// unready says why the manager is not loaded after init.lua and the defaults. it asks for the module itself, because
+// init.lua may have caught the error of a setup, or have loaded the manager and never set it up.
+func (e *engine) unready(manager, failure string) string {
+	record, exists := e.packages[manager]
+	if manager == "" || exists && !record.loading && record.module != nil {
+		return ""
+	}
+	if failure != "" {
+		return failure
+	}
+	return "init.lua loaded the package manager without calling its setup"
 }
 
 // loadFile bounds source reads before compiling a text-only chunk with its path in errors.
