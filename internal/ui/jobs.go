@@ -9,6 +9,7 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/erdajt/wraith/internal/plugin"
 	"github.com/erdajt/wraith/internal/runner"
 )
 
@@ -241,4 +242,21 @@ func (a *App) forgetJob(owner, id string) error {
 		}
 	}
 	return missing("no ended job of " + owner + " with this id waits in an open conversation")
+}
+
+// stopJobsOf ends what a call that is given up has started.
+func (a *App) stopJobsOf(call *toolCall, cause string) {
+	if call == nil {
+		return
+	}
+	for _, id := range call.jobs {
+		a.jobs.Stop(id, cause)
+	}
+}
+
+// settledBy reports whether a reply tells how a job ended: one of the tool's own package, in this conversation.
+func (a *App) settledBy(result toolReplyMsg) bool {
+	return result.job != "" && slices.ContainsFunc(a.unsettled(), func(r runner.Record) bool {
+		return r.ID == result.job && r.Session == a.Session.ID && r.Owner == plugin.PackageOf(result.call.prepared.definition.Owner)
+	})
 }

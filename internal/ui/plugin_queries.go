@@ -69,8 +69,8 @@ func (a *App) startWorkspaceQuery(runtime *plugin.Runtime, query plugin.Workspac
 	if a.jobs != nil && strings.HasPrefix(query.Kind, "jobs.") {
 		input.jobs = a.jobs.Snapshot()
 		input.waiting = map[string]bool{}
-		for id := range a.awaited {
-			input.waiting[id] = a.waitsOn(id)
+		for _, job := range input.jobs {
+			input.waiting[job.Record.ID] = a.waitsOn(job.Record.ID)
 		}
 	}
 	if call := a.callOf(query); call != nil && strings.HasPrefix(query.Kind, "jobs.") {
@@ -230,7 +230,8 @@ func (a *App) startJob(query plugin.WorkspaceQuery) (string, error) {
 	}
 	options, owner := query.Options, a.Session.ID
 	var settings runSettings
-	if call := a.callOf(query); call != nil {
+	call := a.callOf(query)
+	if call != nil {
 		settings, owner = call.prepared.runSettings, call.session
 	} else {
 		var err error
@@ -258,7 +259,9 @@ func (a *App) startJob(query plugin.WorkspaceQuery) (string, error) {
 	name := plugin.PackageOf(query.Owner)
 	kept := a.unsettled()
 	for _, job := range a.jobs.Snapshot() {
-		kept = append(kept, job.Record)
+		if job.Record.Finished.IsZero() {
+			kept = append(kept, job.Record)
+		}
 	}
 	kept = slices.DeleteFunc(kept, func(r runner.Record) bool { return r.Owner != name || r.Session != owner })
 	if len(kept) >= maxUnsettled {
@@ -271,8 +274,17 @@ func (a *App) startJob(query plugin.WorkspaceQuery) (string, error) {
 		Background: true, Detached: true, ShareOutput: options.ShareOutput,
 		CaptureLimit: a.Config.Execution.CaptureBytes, TailLimit: a.Config.Execution.TailBytes,
 	}
+	if call != nil {
+		record.CallID, record.CallName, record.Generation, record.AgentRequested = call.request.ID, call.request.Name, call.generation, true
+	}
 	a.jobs.SetLimit(a.Config.Execution.MaxJobs)
-	return record.ID, a.jobs.Start(context.Background(), record, timeout)
+	if err := a.jobs.Start(context.Background(), record, timeout); err != nil {
+		return "", err
+	}
+	if call != nil {
+		call.jobs = append(call.jobs, record.ID)
+	}
+	return record.ID, nil
 }
 
 // workspaceQueryResult limits detached callback payloads independently of source read budgets.

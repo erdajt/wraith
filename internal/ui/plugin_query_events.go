@@ -54,7 +54,7 @@ func (a *App) observeWorkspaceServices() {
 				"running": record.Finished.IsZero(), "waiting": waiting && record.Finished.IsZero(), "started_ms": record.Started.UnixMilli(),
 			}
 			if record.Owner != "" {
-				item["owner"], item["exit_code"] = record.Owner, record.ExitCode
+				item["owner"], item["exit_code"], item["waiting"] = record.Owner, record.ExitCode, waiting
 				if len(record.Data) > 0 {
 					item["data"] = record.Data
 				}

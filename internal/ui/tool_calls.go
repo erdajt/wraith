@@ -178,8 +178,8 @@ func (a *App) unrecorded(result toolReplyMsg) {
 // made again: a reply with no room waits for compaction and is shortened if it still does not fit. a change to a
 // file the call proposes is written at once when every hook let it through, and only once. every hook has passed the
 // reply before any of it is kept. the reply is redacted whole before it is cut, so no cut leaves part of a value; a
-// job the call ended gets its notice above it. a call the user was asked about does not count toward those a turn may
-// make unasked.
+// job the call ended gets its notice above it, and one whose end the reply tells is settled in the same save. a call
+// the user was asked about does not count toward those a turn may make unasked.
 func (a *App) finishCall(result toolReplyMsg) tea.Cmd {
 	a.reconcileCall()
 	call := a.made()
@@ -244,6 +244,10 @@ func (a *App) finishCall(result toolReplyMsg) tea.Cmd {
 		candidate.Add(reply())
 		_, err = a.chatBudget(candidate)
 	}
+	settles := a.settledBy(result)
+	if settles {
+		candidate.DeliveredRuns = append(candidate.DeliveredRuns, result.job)
+	}
 	a.cancelCall()
 	if err != nil {
 		a.notice = err.Error()
@@ -265,7 +269,9 @@ func (a *App) finishCall(result toolReplyMsg) tea.Cmd {
 	if !call.returning.asked {
 		a.toolCalls++
 	}
-	a.Session = candidate
+	if a.Session = candidate; settles {
+		a.settledRuns[result.job] = true
+	}
 	return a.continueEvidence()
 }
 
@@ -293,7 +299,8 @@ func (a *App) deferCall() tea.Cmd {
 // reconcileCall cancels a call whose privacy snapshot or conversation changed under it. a reply that waited for
 // the user's answer goes with it, question and row: a call that is still wanted is made again and asks again,
 // and one that is not is told to the model. a change of mode leaves a call and its question as they are, and a
-// reply that was kept back holds nothing a change could concern: its call is not made again.
+// reply that was kept back holds nothing a change could concern: its call is not made again. neither is one that
+// started a job, or the job would run twice.
 func (a *App) reconcileCall() {
 	call := a.made()
 	if call == nil {
@@ -304,7 +311,7 @@ func (a *App) reconcileCall() {
 	if call.returning.kept && !moved && !a.agentStopped {
 		return
 	}
-	if !ownerChanged && !a.agentStopped && call.variables.Equal(a.Variables) {
+	if !ownerChanged && !a.agentStopped && (len(call.jobs) > 0 || call.variables.Equal(a.Variables)) {
 		return
 	}
 

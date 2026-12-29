@@ -98,6 +98,7 @@ type toolCall struct {
 	compacted           bool
 	invocation          string
 	returning           returning
+	jobs                []string
 }
 
 // toolResult is what a tool answers a call with: the text for the assistant and the line that names it on its row,
@@ -106,6 +107,7 @@ type toolResult struct {
 	text, summary, failure string
 	change                 *fileChange
 	read                   *fileRead
+	job                    string
 }
 
 // toolRun makes a call. it returns at once and answers once, from any goroutine but the one it was called on; an
@@ -118,6 +120,7 @@ type toolReplyMsg struct {
 	evidence *session.Evidence
 	change   *fileChange
 	read     *fileRead
+	job      string
 }
 
 // makeCall hands a call that may run to its tool and leaves the answer to finishCall. the call keeps the private
@@ -139,7 +142,7 @@ func (a *App) makeCall(pending *pendingCall, budget int, run toolRun) tea.Cmd {
 	reply := func(r toolResult) toolReplyMsg {
 		answer := evidence
 		answer.Output, answer.Title, answer.Error = r.text, r.summary, r.failure
-		return toolReplyMsg{call: call, evidence: &answer, change: r.change, read: r.read}
+		return toolReplyMsg{call: call, evidence: &answer, change: r.change, read: r.read, job: r.job}
 	}
 
 	err := pending.prepared.err
@@ -206,7 +209,8 @@ func toolInput(input map[string]any, state json.RawMessage) ([]byte, error) {
 
 // inlineReply reads what a tool answered in place: text, or text with the one line that names it on its row.
 // a tool that changes a file leaves the change to the workspace, and one whose reply holds a file of the
-// user's names the file, so the workspace can ask before the assistant is given it.
+// user's names the file, so the workspace can ask before the assistant is given it. a reply that tells how a job
+// ended names the job.
 func inlineReply(data json.RawMessage) toolResult {
 	var text string
 	var shaped struct {
@@ -214,13 +218,14 @@ func inlineReply(data json.RawMessage) toolResult {
 		Summary string      `json:"summary"`
 		Change  *fileChange `json:"change"`
 		Read    *fileRead   `json:"read"`
+		Job     string      `json:"job"`
 	}
 	r := toolResult{text: string(data)}
 	switch {
 	case json.Unmarshal(data, &text) == nil:
 		r.text = text
 	case json.Unmarshal(data, &shaped) == nil && shaped.Text != nil:
-		r = toolResult{text: *shaped.Text, summary: strings.Join(strings.Fields(shaped.Summary), " "), change: shaped.Change, read: shaped.Read}
+		r = toolResult{text: *shaped.Text, summary: strings.Join(strings.Fields(shaped.Summary), " "), change: shaped.Change, read: shaped.Read, job: shaped.Job}
 	}
 	if r.read != nil && strings.TrimSpace(r.read.Path) == "" {
 		r.read = nil

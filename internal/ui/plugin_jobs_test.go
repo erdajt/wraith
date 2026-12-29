@@ -48,6 +48,150 @@ package.preload.starter = function() return { setup = function()
 end } end
 wraith.plugins.load("starter")`
 
+// worker is a package whose tool answers with how its command ended. it counts what it hears of beside a call.
+const worker = `
+package.preload.worker = function() return { setup = function()
+ local waits = {}
+ wraith.tools.register("work", {
+  description = "run a command", inline = true, references = true, long = true,
+  parameters = { type = "object", additionalProperties = false, required = { "command" }, properties = { command = { type = "string" } } },
+  run = function(ctx)
+   local id = ctx.invocation.id
+   wraith.jobs.start({ command = ctx.data.arguments.command, share_output = true }, function(started)
+    if not started.data.ok then wraith.invocation.fail(id, started.data.error.message) return end
+    local job = started.data.result.id
+    waits[job] = wraith.invocation.defer(id, function()
+     wraith.jobs.output({ id = job }, function(read)
+      local lines = {}
+      for _, line in ipairs(read.data.result.page.lines) do lines[#lines + 1] = line.text end
+      wraith.invocation.finish(id, { text = "ended: " .. table.concat(lines, "|"), summary = "worked", job = job })
+     end)
+    end)
+   end)
+  end,
+ })
+ wraith.events.on("jobs_changed", function(ctx)
+  for _, job in ipairs(ctx.data.items) do
+   if job.owner == "worker" and not job.running then
+    if job.waiting and waits[job.id] then
+     wraith.invocation.resume(waits[job.id])
+     waits[job.id] = nil
+    elseif not job.waiting then
+     wraith.notify("beside " .. job.status)
+    end
+   end
+  end
+ end)
+end } end
+wraith.plugins.load("worker")`
+
+// working is a conversation whose assistant may call the worker, and what the model is sent.
+func working(t *testing.T) (*App, <-chan string) {
+	t.Helper()
+	a, _ := gatedApp(t)
+	loadPlugins(t, a, worker)
+	a.Client = a.providerClient(a.Config)
+	return a, modelCalls(a, func(string) string { return "noted" })
+}
+
+// printing waits until the one job of the workspace has printed its first output.
+func printing(ctx context.Context, a *App, loop func(func() tea.Cmd)) error {
+	return settled(ctx, loop, func() bool {
+		jobs := a.jobs.Snapshot()
+		return len(jobs) == 1 && jobs[0].Record.Observed > 0
+	})
+}
+
+// latch is a piece of a command that waits until the test opens it.
+func latch(t *testing.T) (command string, open func()) {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "open")
+	return "until [ -e " + path + " ]; do sleep 0.01; done", func() {
+		if err := os.WriteFile(path, nil, 0o600); err != nil {
+			t.Error(err)
+		}
+	}
+}
+
+// TestACallAnswersWithHowItsJobEnded stores the reply and settles the job in one save, and runs the command once.
+func TestACallAnswersWithHowItsJobEnded(t *testing.T) {
+	a, sent := working(t)
+	cmd, id := makes(a, "work", `{"command":"echo one; echo two"}`)
+	torn := false
+	runWorkspace(t, a, cmd, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+		return settled(ctx, loop, func() bool {
+			saved, err := a.Store.Load(a.Session.ID)
+			torn = torn || err == nil && len(answersTo(saved, id)) != len(saved.DeliveredRuns)
+			return len(sent) == 1 && !a.busy && len(a.pendingRuns) == 0
+		})
+	})
+	records, err := a.history().List()
+	if err != nil || len(records) != 1 || !slices.Equal(a.Session.DeliveredRuns, []string{records[0].ID}) {
+		t.Fatalf("%+v %v %v", records, a.Session.DeliveredRuns, err)
+	}
+	if r := records[0]; r.CallID != id || r.CallName != "work" || r.Owner != "worker" {
+		t.Fatalf("%+v", r)
+	}
+	if torn {
+		t.Error("the reply and the job were settled in two saves")
+	}
+	if told := answersTo(a.Session, id); len(told) != 1 || !strings.Contains(told[0].Content, "ended: one|two") || strings.HasPrefix(a.notice, "beside") {
+		t.Fatalf("%+v %s", told, a.notice)
+	}
+}
+
+// TestStoppingATurnStopsTheJobOfItsCall ends the command as the user's doing and asks the model nothing.
+func TestStoppingATurnStopsTheJobOfItsCall(t *testing.T) {
+	a, sent := working(t)
+	cmd, id := makes(a, "work", `{"command":"echo on; exec sleep 30"}`)
+	runWorkspace(t, a, cmd, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+		if err := printing(ctx, a, loop); err != nil {
+			return err
+		}
+		loop(func() tea.Cmd { a.stopAgent("user"); return nil })
+		return settled(ctx, loop, func() bool { return a.notice == "beside cancelled" })
+	})
+	records, err := a.history().List()
+	if err != nil || len(records) != 1 || records[0].StopCause != "user" || len(sent) != 0 {
+		t.Fatalf("%+v %d %v", records, len(sent), err)
+	}
+	if told := answersTo(a.Session, id); len(told) != 1 {
+		t.Fatalf("%+v", told)
+	}
+}
+
+// TestAChangedValueDoesNotRunAJobTwice keeps the call whose job runs and hides the old and the new value.
+func TestAChangedValueDoesNotRunAJobTwice(t *testing.T) {
+	a, _ := gatedApp(t)
+	loadPlugins(t, a, strings.Replace(worker, `"ended: "`, `"old.example ended: "`, 1))
+	a.Client = a.providerClient(a.Config)
+	sent := modelCalls(a, func(string) string { return "noted" })
+	a.environmentCommand("set TARGET=old.example", false)
+	a.popup = nil
+	signal, open := latch(t)
+	cmd, id := makes(a, "work", `{"command":"echo wraith::TARGET; `+signal+`; echo new.example"}`)
+	runWorkspace(t, a, cmd, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+		if err := printing(ctx, a, loop); err != nil {
+			return err
+		}
+		loop(func() tea.Cmd {
+			cmd := a.environmentCommand("set TARGET=new.example", false)
+			a.popup = nil
+			return cmd
+		})
+		open()
+		return settled(ctx, loop, func() bool { return len(sent) == 1 && !a.busy })
+	})
+	records, err := a.history().List()
+	told := answersTo(a.Session, id)
+	if err != nil || len(records) != 1 || len(told) != 1 {
+		t.Fatalf("%+v %+v %v", records, told, err)
+	}
+	if !strings.Contains(told[0].Content, "wraith::TARGET ended: wraith::TARGET|wraith::TARGET") {
+		t.Fatalf("%s", told[0].Content)
+	}
+}
+
 // startedJob waits until the one job of a conversation has ended and everything else it is asked for came true.
 func startedJob(t *testing.T, a *App, first tea.Cmd, until ...func() bool) runner.Record {
 	t.Helper()

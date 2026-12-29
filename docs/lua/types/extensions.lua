@@ -221,7 +221,7 @@ function wraith.providers.unregister(name) end
 ---@field replace? boolean
 ---@field approval? 'required'|'read_only'|'none' required and read_only ask before each call; none starts it without a dialog
 ---@field background? boolean a delegated task: outlives its turn for up to 24 hours and reports with its completion notice
----@field inline? boolean answered in place: no approval and no job; the final result, text or { text, summary, change }, is the reply the model reads
+---@field inline? boolean answered in place: no approval and no job; the final result, text or { text, summary, change, read, job }, is the reply the model reads
 ---@field preview? Wraith.ToolPreview display-only selectors, at most 4 KiB combined
 ---@field free_text? boolean the arguments carry text that is not the model's own, such as a file's: a reference to a variable nobody set stays as written
 ---@field references? boolean an inline tool gets references to private values as they are written, not the values

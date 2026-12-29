@@ -194,6 +194,7 @@ func (a *App) sendConversation(c *conversation, text string, interrupt bool) (te
 				notice, _ = a.unfinished("you were given a new task", "the agent was given a new task")
 			}
 			a.Session.Answer(call, notice)
+			a.stopJobsOf(a.made(), "extension")
 			a.passCall()
 		}
 		a.stopAgent("extension")

@@ -108,6 +108,9 @@ func (a *App) stopAgent(cause string) {
 	if stopped != nil && stopped.gating.answer != nil && stopped.gating.answer.refuses() {
 		end = session.Message{Content: a.Variables.Redact(stopped.gating.answer.Text), Shown: a.Variables.Redact(stopped.gating.answer.Shown)}
 	}
+	if stopped != nil {
+		a.stopJobsOf(stopped.made, cause)
+	}
 	a.cancelCall()
 	a.dropRequest()
 	a.dropHeld()

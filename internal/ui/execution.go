@@ -281,11 +281,15 @@ func (a *App) waitedHere() bool {
 	})
 }
 
-// waitsOn reports whether a turn still waits on a job. one handed to the background is not waited
-// on any more, even while its receipt has yet to be written.
+// waitsOn reports whether a turn still waits on a job, by itself or through the call that started it. one handed to
+// the background is not waited on any more, even while its receipt has yet to be written.
 func (a *App) waitsOn(id string) bool {
-	since, waiting := a.awaited[id]
-	return waiting && !since.IsZero()
+	if since, waiting := a.awaited[id]; waiting {
+		return !since.IsZero()
+	}
+	return slices.ContainsFunc(a.conversations(), func(c *conversation) bool {
+		return c.made() != nil && slices.Contains(c.made().jobs, id)
+	})
 }
 
 // backgroundWaited hands the command this conversation's turn is waiting on to the background now, as the

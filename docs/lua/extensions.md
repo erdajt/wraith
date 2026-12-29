@@ -213,11 +213,48 @@ wraith.tools.register("lookup", {
 })
 ```
 
-`inline = true`, behind `wraith.capabilities.tool_inline`, registers a tool that is answered in place. the call asks for no approval, starts no job and leaves nothing in `/jobs`: the handler's final result is the reply, stored in the conversation, and the assistant reads it and goes on. use it for a quick lookup or a small act on something the conversation already owns, never for work the user should decide on. it excludes `background` and `approval`: naming either is refused.
+`inline = true`, behind `wraith.capabilities.tool_inline`, registers a tool that is answered in place. the call asks for no approval and is no job itself, so it leaves nothing in `/jobs` unless it [starts one](#a-call-that-runs-a-command): the handler's final result is the reply, stored in the conversation, and the assistant reads it and goes on. use it for a quick lookup or a small act on something the conversation already owns, never for work the user should decide on. it excludes `background` and `approval`: naming either is refused.
 
 the handler receives `{ arguments, session, directory, budget }` in `ctx.data`: `session` is the conversation that made the call, and `budget` is the number of bytes it has room for. the final result is text, or `{ text, summary }`, where `summary` is one line of at most 96 characters that names the call on its row in the transcript; without one the row shows the tool's name and its first argument. streamed results are ignored. the reply must arrive within 30 seconds, unless the tool is `long`. the host writes private values in the reply as references again, then cuts text beyond the budget, so keep the reply inside it and say where the rest is. job queries made inside the handler are [made for the assistant](workspace.md#queries-made-for-the-assistant): the host keeps them to the calling conversation and to output the user shares. a failed call, or one whose arguments do not fit the schema, is answered with the failure, so the assistant can correct itself.
 
 each call counts toward `execution.tool_calls` for the turn, not toward `max_jobs`; a call past the limit is not made and ends the turn. when the context has no room for a reply, the conversation compacts first, or asks to. the handler is called once: a reply that arrives to a context that has filled up meanwhile is kept through the compaction, and shortened if it still does not fit.
+
+### a call that runs a command
+
+a tool answered in place can [start a job](workspace.md#commands-and-output) and answer with how it ended. register it with `long = true`, and with `references = true` when the assistant writes the command: the workspace fills private values in and quotes them for the shell.
+
+```lua
+local waits = {}
+wraith.tools.register("check", {
+  description = "run the project's checks",
+  inline = true,
+  long = true,
+  parameters = { type = "object", additionalProperties = false },
+  run = function(ctx)
+    local id = ctx.invocation.id
+    wraith.jobs.start({ command = "make check", share_output = true }, function(started)
+      if not started.data.ok then
+        wraith.invocation.fail(id, started.data.error.message)
+        return
+      end
+      local job = started.data.result.id
+      waits[job] = wraith.invocation.defer(id, function()
+        wraith.invocation.finish(id, { text = "the checks ended", job = job })
+      end)
+    end)
+  end,
+})
+wraith.events.on("jobs_changed", function(ctx)
+  for _, job in ipairs(ctx.data.items) do
+    if waits[job.id] and job.waiting and not job.running then
+      wraith.invocation.resume(waits[job.id])
+      waits[job.id] = nil
+    end
+  end
+end)
+```
+
+the job belongs to the call. in `jobs_changed` it is `waiting` as long as the call is out, also once it ended. stopping the turn stops it. the call is never made a second time, so the command runs once even when a private value changes meanwhile; both values are written as references in the reply. a reply that names an ended job of the package in `job` settles it in the same save, so nobody is told twice. a job no reply names stays in `jobs_changed` with `waiting = false`.
 
 ### a change to a file
 
