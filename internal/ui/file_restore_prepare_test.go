@@ -30,7 +30,7 @@ func TestPrepareRestore(t *testing.T) {
 						t.Fatal(err)
 					}
 				}
-				image, err := fileImage(entry.path)
+				image, err := session.ObserveFile(entry.path)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -51,7 +51,7 @@ func TestPrepareRestore(t *testing.T) {
 			writer, generation := session.ID(), session.ID()
 			history := session.FileHistory{Version: 1, Root: session.ID(), Low: 1, Next: 4}
 			for i, path := range []string{prefix, b, a} {
-				after, err := fileImage(path)
+				after, err := session.ObserveFile(path)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -111,7 +111,7 @@ func TestPrepareRestore(t *testing.T) {
 			}
 			var before []session.FileImage
 			for _, path := range []string{a, b} {
-				image, err := fileImage(path)
+				image, err := session.ObserveFile(path)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -136,7 +136,7 @@ func TestPrepareRestore(t *testing.T) {
 				t.Fatalf("preparation changed input: %v", marshalErr)
 			}
 			for i, path := range []string{a, b} {
-				after, err := fileImage(path)
+				after, err := session.ObserveFile(path)
 				if err != nil || !reflect.DeepEqual(after, before[i]) {
 					t.Fatalf("preparation changed target %s: %v", path, err)
 				}

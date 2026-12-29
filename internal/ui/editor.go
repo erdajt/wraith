@@ -8,6 +8,7 @@ import (
 	"github.com/erdajt/wraith/internal/config"
 	"github.com/erdajt/wraith/internal/editor"
 	"github.com/erdajt/wraith/internal/fsutil"
+	"github.com/erdajt/wraith/internal/session"
 	"github.com/erdajt/wraith/internal/terminal"
 	"github.com/erdajt/wraith/internal/vim"
 )
@@ -128,7 +129,7 @@ func (a *App) edit(kind, language, text string, index int) tea.Cmd {
 			a.notice = "the original file location changed · open it directly in your editor"
 			return nil
 		}
-		before, err := fileImage(target)
+		before, err := session.ObserveFile(target)
 		if err != nil {
 			a.notice = err.Error()
 			return nil

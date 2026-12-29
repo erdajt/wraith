@@ -132,6 +132,34 @@ func TestShippedFileToolsWriteAWholeFileTheAssistantHasSeen(t *testing.T) {
 	})
 }
 
+// TestShippedFileToolsLeaveWhatIsSavedWhileTheyCheck has the user save a file while the syntax check of a change to it
+// runs: their text stays, and the assistant may not replace it before it has read it.
+func TestShippedFileToolsLeaveWhatIsSavedWhileTheyCheck(t *testing.T) {
+	tools := t.TempDir()
+	if err := os.WriteFile(filepath.Join(tools, "luac"), []byte("#!/bin/sh\nprintf 'return \"the user\"' > \"$SAVED\"\n"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	saved := filepath.Join(tools, "init.lua")
+	t.Setenv("PATH", tools+":"+os.Getenv("PATH"))
+	t.Setenv("SAVED", saved)
+	quilled(t, func(a *App, call func(string, string) (string, string)) {
+		for _, before := range []string{"return 1\n", ""} {
+			os.Remove(saved)
+			if before != "" {
+				if err := os.WriteFile(saved, []byte(before), 0644); err != nil {
+					t.Fatal(err)
+				}
+				call("read", `{"path":"`+saved+`"}`)
+			}
+			text, _ := call("write", `{"path":"`+saved+`","content":"return 2\n"}`)
+			again, _ := call("write", `{"path":"`+saved+`","content":"return 2\n"}`)
+			if now, _ := os.ReadFile(saved); string(now) != `return "the user"` || !strings.Contains(text, "changed since it was read") || !strings.Contains(again, "is not as you last had it") {
+				t.Errorf("from %q: %q\n%s\n%s", before, now, text, again)
+			}
+		}
+	})
+}
+
 // TestShippedFileToolsKeepAPrivateValueAReference shows the assistant a file's private value as its reference
 // and finds the value in the file when the assistant edits by that reference.
 func TestShippedFileToolsKeepAPrivateValueAReference(t *testing.T) {

@@ -1,4 +1,4 @@
-package ui
+package session
 
 import (
 	"bytes"
@@ -10,11 +10,10 @@ import (
 	"syscall"
 	"testing"
 
-	"github.com/erdajt/wraith/internal/session"
 	"golang.org/x/sys/unix"
 )
 
-func TestFileImage(t *testing.T) {
+func TestObserveFile(t *testing.T) {
 	for _, name := range []string{"absent", "missing parent", "empty", "binary", "limit", "oversize", "symlink", "fifo", "directory", "special mode", "not directory"} {
 		t.Run(name, func(t *testing.T) {
 			path := filepath.Join(t.TempDir(), "file")
@@ -23,9 +22,9 @@ func TestFileImage(t *testing.T) {
 			case "binary":
 				data = []byte{0, 0xff, '\r', '\n'}
 			case "limit":
-				data = bytes.Repeat([]byte{'x'}, changeLimit)
+				data = bytes.Repeat([]byte{'x'}, MaxHistoryFileBytes)
 			case "oversize":
-				data = bytes.Repeat([]byte{'x'}, changeLimit+1)
+				data = bytes.Repeat([]byte{'x'}, MaxHistoryFileBytes+1)
 			}
 
 			var err error
@@ -59,14 +58,11 @@ func TestFileImage(t *testing.T) {
 				path = filepath.Join(path, "child")
 			}
 
-			image, err := fileImage(path)
+			image, err := ObserveFile(path)
 			switch name {
 			case "absent", "missing parent":
-				if err != nil || image.State != (session.FileState{}) || image.Data != nil {
+				if err != nil || image.State != (FileState{}) || image.Data != nil {
 					t.Fatalf("absent image: %+v, %v", image, err)
-				}
-				if _, err := fileText(path); !errors.Is(err, os.ErrNotExist) {
-					t.Fatalf("missing-file compatibility: %v", err)
 				}
 				if name == "missing parent" {
 					if _, err := os.Lstat(filepath.Dir(path)); !errors.Is(err, os.ErrNotExist) {
@@ -82,14 +78,14 @@ func TestFileImage(t *testing.T) {
 					t.Fatal(err)
 				}
 				stat := info.Sys().(*syscall.Stat_t)
-				want := session.FileState{Exists: true, Mode: uint32(info.Mode().Perm()), Size: info.Size(),
+				want := FileState{Exists: true, Mode: uint32(info.Mode().Perm()), Size: info.Size(),
 					Hash: fmt.Sprintf("%x", sha256.Sum256(data)), Device: uint64(stat.Dev), Inode: stat.Ino,
 					Modified: info.ModTime().UnixNano(), Changed: stat.Ctim.Sec*1e9 + stat.Ctim.Nsec}
 				if !bytes.Equal(image.Data, data) || image.State != want {
 					t.Fatalf("observed %d bytes, %+v; want %d bytes, %+v", len(image.Data), image.State, len(data), want)
 				}
 			default:
-				if err == nil || image.State != (session.FileState{}) || image.Data != nil {
+				if err == nil || image.State != (FileState{}) || image.Data != nil {
 					t.Fatalf("unreadable target produced an image: %+v, %v", image.State, err)
 				}
 				if name == "not directory" && !errors.Is(err, unix.ENOTDIR) {

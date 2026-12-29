@@ -20,7 +20,7 @@ func restoreExecutionFixture(t *testing.T, current string, mode os.FileMode) (st
 	if err := os.WriteFile(paths[0], []byte("old\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	original, err := fileImage(paths[0])
+	original, err := session.ObserveFile(paths[0])
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -43,7 +43,7 @@ func restoreExecutionFixture(t *testing.T, current string, mode os.FileMode) (st
 	history := session.FileHistory{Version: 1, Root: session.ID(), Low: 1, Next: 3}
 	writer, generation := session.ID(), session.ID()
 	for i, path := range paths {
-		after, err := fileImage(path)
+		after, err := session.ObserveFile(path)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -149,7 +149,7 @@ func TestRestoreExecutionRefusal(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			before, err := fileImage(path)
+			before, err := session.ObserveFile(path)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -157,7 +157,7 @@ func TestRestoreExecutionRefusal(t *testing.T) {
 			if err == nil || (progress != nil) != (name == "applying save") || name == "cancelled" && !errors.Is(err, context.Canceled) {
 				t.Fatalf("refusal: receipt=%+v, err=%v", progress, err)
 			}
-			after, err := fileImage(path)
+			after, err := session.ObserveFile(path)
 			if err != nil || !reflect.DeepEqual(after, before) {
 				t.Fatalf("refusal changed the target: %v", err)
 			}

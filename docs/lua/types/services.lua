@@ -115,6 +115,7 @@ function wraith.resource.release(id) end
 ---@field offset integer
 ---@field next_offset integer
 ---@field truncated boolean
+---@field token? string stands for the state the file is in; there when it was asked for
 ---@class Wraith.FileWrite: Wraith.FilePathResult
 ---@field bytes integer
 ---@alias Wraith.FileKind 'file'|'directory'|'symlink'|'other'
@@ -136,6 +137,7 @@ function wraith.resource.release(id) end
 ---@class Wraith.FSReadOptions
 ---@field offset? integer zero-based byte offset
 ---@field max_bytes? integer 1..4194304; default 1048576
+---@field token? boolean default false; a whole file of at most 1 MiB, without the other options
 ---@class Wraith.FSWriteOptions
 ---@field overwrite? boolean default false
 ---@field mode? integer permission bits; default 384 (0600)

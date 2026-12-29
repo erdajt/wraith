@@ -48,7 +48,7 @@ func TestRestoreRecovery(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			before, err := fileImage(path)
+			before, err := session.ObserveFile(path)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -70,7 +70,7 @@ func TestRestoreRecovery(t *testing.T) {
 			if loadErr != nil || !reflect.DeepEqual(loaded, history) {
 				t.Fatalf("recovery changed unsaved authority: %v", loadErr)
 			}
-			after, err := fileImage(path)
+			after, err := session.ObserveFile(path)
 			if err != nil || !reflect.DeepEqual(after, before) {
 				t.Fatalf("metadata recovery changed the target: %v", err)
 			}
@@ -154,7 +154,7 @@ func TestRestoreFinish(t *testing.T) {
 				if name == "pruned suffix" {
 					history.Low, history.Records = 4, history.Records[3:]
 				} else if name == "newer suffix" {
-					image, err := fileImage(paths[0])
+					image, err := session.ObserveFile(paths[0])
 					if err != nil {
 						t.Fatal(err)
 					}
@@ -177,7 +177,7 @@ func TestRestoreFinish(t *testing.T) {
 			}
 			images := make([]session.FileImage, 2)
 			for i := range images {
-				images[i], err = fileImage(paths[i])
+				images[i], err = session.ObserveFile(paths[i])
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -210,7 +210,7 @@ func TestRestoreFinish(t *testing.T) {
 				}
 			}
 			for i, image := range images {
-				after, err := fileImage(paths[i])
+				after, err := session.ObserveFile(paths[i])
 				if err != nil || !reflect.DeepEqual(after, image) {
 					t.Fatalf("completion changed a project file: %v", err)
 				}

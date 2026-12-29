@@ -20,7 +20,7 @@ func capturedChangeFixture(t *testing.T, create bool) (store.Store, session.File
 			t.Fatal(err)
 		}
 	}
-	before, err := fileImage(path)
+	before, err := session.ObserveFile(path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -41,7 +41,7 @@ func TestCapturedFileEffects(t *testing.T) {
 			if err := storage.SaveFileHistory(history); err != nil {
 				t.Fatal(err)
 			}
-			current, err := fileImage(change.target)
+			current, err := session.ObserveFile(change.target)
 			if err != nil || current.State != change.before.State || history.Records[0].Status != "pending" {
 				t.Fatal("reservation changed the target before authorization")
 			}
@@ -64,7 +64,7 @@ func TestCapturedFileEffects(t *testing.T) {
 			if err != nil || !reflect.DeepEqual(saved, history) || string(saved.Records[0].Before.Data) != string(change.before.Data) {
 				t.Fatalf("capture lost its original image or outcome: %v", err)
 			}
-			current, err = fileImage(change.target)
+			current, err = session.ObserveFile(change.target)
 			want := "assistant\n"
 			mode := uint32(0o640)
 			if name == "create" {
@@ -94,7 +94,7 @@ func TestCapturedFileEffects(t *testing.T) {
 					t.Fatal("a conflicting terminal identity replaced the verified outcome")
 				}
 			}
-			repeated, err := fileImage(change.target)
+			repeated, err := session.ObserveFile(change.target)
 			if err != nil || repeated.State != current.State || history.Next != 2 {
 				t.Fatal("metadata reconciliation repeated a physical effect")
 			}
@@ -121,7 +121,7 @@ func TestCapturedChangeRefusesDifferentContent(t *testing.T) {
 		t.Fatal("a changed request affected its saved reservation")
 	}
 
-	current, err := fileImage(change.target)
+	current, err := session.ObserveFile(change.target)
 	if err != nil || current.State != change.before.State || string(current.Data) != "original\n" {
 		t.Fatal("a changed request modified the project file")
 	}
@@ -145,7 +145,7 @@ func TestCapturedEditorInterventionBlocksEarlierUndo(t *testing.T) {
 			if mutation, receipt, err := applyCapturedChange(t.Context(), storage, &history, identity, change); mutation.err != nil || receipt != nil || err != nil {
 				t.Fatalf("host effect: %+v, %+v, %v", mutation, receipt, err)
 			}
-			change.before, err = fileImage(change.target)
+			change.before, err = session.ObserveFile(change.target)
 			if err != nil {
 				t.Fatal(err)
 			}

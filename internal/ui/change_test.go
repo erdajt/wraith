@@ -269,7 +269,7 @@ func TestAChangeIsNotWrittenOverAFileThatChangedMeanwhile(t *testing.T) {
 						}
 					}
 
-					now, err := fileImage(file)
+					now, err := session.ObserveFile(file)
 					if err != nil {
 						setupErr = err
 						return nil
@@ -302,6 +302,57 @@ func TestAChangeIsNotWrittenOverAFileThatChangedMeanwhile(t *testing.T) {
 			history, err := a.Store.FileHistory(a.Session.ID)
 			if err != nil || len(history.Records) != 1 || history.Records[0].Status != "cancelled" || history.Records[0].After != nil {
 				t.Fatalf("stale apply did not cancel its reservation: %+v, %v", history, err)
+			}
+		})
+	}
+}
+
+// TestAToolDoesNotOverwriteWhatWasSavedWhileItWorked has a tool work out a change from a file that is saved, replaced,
+// removed or made before the tool answers: the file stays as it is then, whoever decides on changes.
+func TestAToolDoesNotOverwriteWhatWasSavedWhileItWorked(t *testing.T) {
+	const tool = `wraith.tools.register("rework",{
+ description="rework a file",inline=true,
+ parameters={type="object",additionalProperties=false,required={"path","meanwhile"},properties={path={type="string"},meanwhile={type="string"}}},
+ run=function(ctx)
+  local fs,args=wraith.fs,ctx.data.arguments
+  local path=ctx.data.directory.."/"..args.path
+  local token="missing"
+  if fs.stat(path,{missing_ok=true}).exists then token=fs.read(path,{token=true}).token end
+  if args.meanwhile=="save" then fs.write(path,"the user's",{overwrite=true})
+  elseif args.meanwhile=="replace" then fs.write(path,"one",{overwrite=true})
+  elseif args.meanwhile=="remove" then fs.remove(path) end
+  wraith.invocation.finish(ctx.invocation.id,{text="reworked "..args.path,summary="rework",change={path=args.path,content="reworked",expect=token}})
+ end
+})`
+	for _, c := range []struct{ mode, before, meanwhile, after string }{
+		{"auto", "one", "nothing", "reworked"},
+		{"auto", "", "nothing", "reworked"},
+		{"auto", "one", "save", "the user's"},
+		{"manual", "one", "save", "the user's"},
+		{"auto", "one", "replace", "one"},
+		{"auto", "one", "remove", ""},
+		{"auto", "", "save", "the user's"},
+	} {
+		t.Run(c.mode+" "+c.before+" "+c.meanwhile, func(t *testing.T) {
+			a, seen := changing(t, c.mode)
+			loadPlugins(t, a, tool)
+			a.Config.Execution.Mode, a.Config.Terminal.Directory = c.mode, a.Directory
+			file := filepath.Join(a.Directory, "notes.txt")
+			if c.before != "" {
+				if err := os.WriteFile(file, []byte(c.before), 0600); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			told := "the call failed: notes.txt changed since it was read: read it again before you change it"
+			if c.after == "reworked" {
+				told = "reworked notes.txt"
+			}
+			a.generation, a.agentStopped, a.streamStopped = session.ID(), false, false
+			start := calls(a, "rework", `{"path":"notes.txt","meanwhile":"`+c.meanwhile+`"}`)
+			runWorkspace(t, a, start, func(ctx context.Context, _ func(func() tea.Cmd)) error { return sent(ctx, seen, told) })
+			if now, _ := os.ReadFile(file); string(now) != c.after {
+				t.Fatalf("the file holds %q", now)
 			}
 		})
 	}
@@ -408,13 +459,13 @@ func settledChangeEnds(t *testing.T, end string) {
 				return nil
 			}
 			result := a.made().result
-			before, err := fileImage(path)
+			before, err := session.ObserveFile(path)
 			if err != nil {
 				checkErr = err
 				return nil
 			}
 			a.startCapturedChange(*result, 16<<20, 128)
-			after, err := fileImage(path)
+			after, err := session.ObserveFile(path)
 			if err != nil || after.State != before.State || a.made().result != result {
 				checkErr = errors.New("repeated apply changed the settled result or file")
 			}

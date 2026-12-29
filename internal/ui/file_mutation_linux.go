@@ -36,7 +36,7 @@ func pinnedFileImage(path string) (session.FileImage, error) {
 
 // image observes the pinned leaf and verifies its parent is still at the canonical location.
 func (p fileTarget) image() (session.FileImage, error) {
-	image, err := fileImage(fmt.Sprintf("/proc/self/fd/%d/%s", p.directory.Fd(), filepath.Base(p.path)))
+	image, err := session.ObserveFile(fmt.Sprintf("/proc/self/fd/%d/%s", p.directory.Fd(), filepath.Base(p.path)))
 	return image, errors.Join(err, p.current())
 }
 
@@ -137,7 +137,7 @@ func (p fileTarget) replace(before session.FileImage, data []byte, mode os.FileM
 		return fileMutation{err: err}
 	}
 	leaf := filepath.Base(p.path)
-	now, err := fileImage(filepath.Join(parent, leaf))
+	now, err := session.ObserveFile(filepath.Join(parent, leaf))
 	if err != nil {
 		return fileMutation{err: err}
 	}
@@ -154,7 +154,7 @@ func (p fileTarget) replace(before session.FileImage, data []byte, mode os.FileM
 	temporary = ""
 
 	syncErr := p.directory.Sync()
-	after, err := fileImage(filepath.Join(parent, leaf))
+	after, err := session.ObserveFile(filepath.Join(parent, leaf))
 	if err == nil && (after.State.Device != uint64(staged.Dev) || after.State.Inode != staged.Ino || after.State.Mode != uint32(mode) || !bytes.Equal(after.Data, data)) {
 		err = errors.New("file changed after replacement")
 	}
@@ -175,7 +175,7 @@ func (p fileTarget) remove(before session.FileImage) fileMutation {
 
 	parent := fmt.Sprintf("/proc/self/fd/%d", p.directory.Fd())
 	leaf := filepath.Base(p.path)
-	now, err := fileImage(filepath.Join(parent, leaf))
+	now, err := session.ObserveFile(filepath.Join(parent, leaf))
 	if err != nil {
 		return fileMutation{err: err}
 	}
@@ -187,7 +187,7 @@ func (p fileTarget) remove(before session.FileImage) fileMutation {
 	}
 
 	syncErr := p.directory.Sync()
-	after, err := fileImage(filepath.Join(parent, leaf))
+	after, err := session.ObserveFile(filepath.Join(parent, leaf))
 	if err == nil && after.State.Exists {
 		err = errors.New("file reappeared after removal")
 	}

@@ -135,7 +135,7 @@ func TestCaptureReservationPersistsObservedImages(t *testing.T) {
 	if err := os.WriteFile(path, []byte("original\n"), 0o640); err != nil {
 		t.Fatal(err)
 	}
-	before, err := fileImage(path)
+	before, err := session.ObserveFile(path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -170,7 +170,7 @@ func TestCaptureReservationPersistsObservedImages(t *testing.T) {
 	if !reflect.DeepEqual(loaded, want) {
 		t.Fatal("persisted reservation lost absolute bounds, ownership or exact before/intended evidence")
 	}
-	after, err := fileImage(path)
+	after, err := session.ObserveFile(path)
 	if err != nil || !reflect.DeepEqual(after, before) {
 		t.Fatalf("reservation changed the project file: %v", err)
 	}

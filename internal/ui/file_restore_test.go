@@ -42,7 +42,7 @@ func TestRestoreObservedTimeline(t *testing.T) {
 	}
 	apply := func(generation, text string, from, through uint64) {
 		t.Helper()
-		before, err := fileImage(path)
+		before, err := session.ObserveFile(path)
 		if err != nil {
 			t.Fatal(err)
 		}

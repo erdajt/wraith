@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/erdajt/wraith/internal/session"
 	"golang.org/x/sys/unix"
 )
 
@@ -20,7 +21,7 @@ type fileOperation struct {
 	limit, mode             int
 	overwrite, recursive    bool
 	parents, follow         bool
-	missingOK               bool
+	missingOK, token        bool
 }
 
 // run performs one copied filesystem request with cancellation checks before irreversible changes.
@@ -35,6 +36,9 @@ func (op fileOperation) run(ctx context.Context) (result map[string]any, err err
 	}
 	switch op.kind {
 	case "read":
+		if op.token {
+			return op.image()
+		}
 		file, err := os.OpenFile(op.path, os.O_RDONLY|unix.O_NONBLOCK, 0)
 		if err != nil {
 			return nil, err
@@ -150,6 +154,22 @@ func (op fileOperation) run(ctx context.Context) (result map[string]any, err err
 		return nil, errors.New("unknown filesystem operation")
 	}
 	return map[string]any{"path": op.path}, err
+}
+
+// image reads a whole file together with a token of the state it is in.
+func (op fileOperation) image() (map[string]any, error) {
+	path, err := filepath.EvalSymlinks(op.path)
+	if err != nil {
+		return nil, err
+	}
+	image, err := session.ObserveFile(path)
+	if err != nil {
+		return nil, err
+	}
+	if !image.State.Exists {
+		return nil, os.ErrNotExist
+	}
+	return map[string]any{"path": op.path, "data": image.Data, "offset": int64(0), "next_offset": image.State.Size, "truncated": false, "token": image.State.Token()}, nil
 }
 
 // writeAtomic keeps the destination intact until a complete replacement is ready.

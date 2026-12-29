@@ -1,5 +1,10 @@
 package session
 
+import (
+	"crypto/sha256"
+	"fmt"
+)
+
 const (
 	MaxHistoryBytes     = 32 << 20
 	MaxHistoryRecords   = 512
@@ -60,4 +65,12 @@ type FileState struct {
 	Inode    uint64 `json:"inode,omitempty"`
 	Modified int64  `json:"modified,omitempty"`
 	Changed  int64  `json:"changed,omitempty"`
+}
+
+// Token stands for one state of a file, so that a later one can be told from it.
+func (s FileState) Token() string {
+	if !s.Exists {
+		return "missing"
+	}
+	return fmt.Sprintf("%x", sha256.Sum256(fmt.Appendf(nil, "%+v", s)))
 }

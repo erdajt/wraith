@@ -92,6 +92,7 @@ wraith.capabilities = {
 	tool_approval_none = true,
 	tool_inline = true,
 	tool_changes = true,
+	file_tokens = true,
 	tool_previews = true,
 	tool_reads = true,
 	tool_free_text = true,

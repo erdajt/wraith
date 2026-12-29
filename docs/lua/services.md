@@ -165,7 +165,7 @@ synchronous methods return a result table or raise an error. every method also h
 
 | method | options | result |
 | --- | --- | --- |
-| `fs.read(path, opts)` | `offset=0`, `max_bytes=1048576` | `path`, exact `data`, `offset`, `next_offset`, `truncated` |
+| `fs.read(path, opts)` | `offset=0`, `max_bytes=1048576`, `token=false` | `path`, exact `data`, `offset`, `next_offset`, `truncated`, and with `token=true` `token` |
 | `fs.write(path, data, opts)` | `overwrite=false`, `mode=384` | `path`, bytes written |
 | `fs.stat(path, opts)` | `follow=false`, `missing_ok=false` | `path`, `exists=true`, `size`, `mode`, `type`, `modified_ms`, and with `follow=true` `resolved`, the path with every link followed; absent paths with `missing_ok=true`: `path`, `exists=false` |
 | `fs.list(path, opts)` | `offset=0`, `limit=1024` | `path`, `entries`, `next_offset`, `truncated` |
@@ -176,6 +176,8 @@ synchronous methods return a result table or raise an error. every method also h
 paths resolve against the process working directory when the call is made. paths must be nonempty, contain no nul and fit within 4,096 bytes. `~` and environment substitutions are not expanded. use `paths.stdpath` for application directories.
 
 reads require regular files and follow file symlinks. `max_bytes` accepts 1 through 4,194,304. read offsets are byte offsets, including positions inside a utf-8 sequence. read data preserves every byte. writes accept at most 4 mib.
+
+`token = true`, behind `wraith.capabilities.file_tokens`, reads a whole file of at most 1 MiB, without `offset` or `max_bytes`, and adds a `token` for the state it is in: its content, times and mode and the file itself, behind any links. a tool that [changes the file](extensions.md#a-change-to-a-file) hands it back, so that nothing saved in between is lost.
 
 writes create a private temporary file in the destination directory, write and sync its contents, then install it atomically. `overwrite=false` never replaces an existing entry, including a symlink. `overwrite=true` replaces the destination entry rather than following a destination symlink. failures before installation preserve the old destination and remove the temporary file. replacement uses the requested mode, not the old file's permissions. the directory is not synced, so this API does not promise crash durability.
 

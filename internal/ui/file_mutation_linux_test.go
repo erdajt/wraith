@@ -44,7 +44,7 @@ func TestFileMutation(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			before, err := fileImage(path)
+			before, err := session.ObserveFile(path)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -156,7 +156,7 @@ func TestFileMutation(t *testing.T) {
 				t.Fatalf("conflicting target replaced: %+v", result)
 			}
 			if name == "invalid mode" {
-				after, err := fileImage(path)
+				after, err := session.ObserveFile(path)
 				if err != nil || after.State != before.State || string(after.Data) != string(before.Data) {
 					t.Fatalf("invalid mode changed original: %+v, %v", after.State, err)
 				}
@@ -236,7 +236,7 @@ func TestFileMutationSyncFailure(t *testing.T) {
 	if err := os.WriteFile(path, []byte("before"), 0o640); err != nil {
 		t.Fatal(err)
 	}
-	before, err := fileImage(path)
+	before, err := session.ObserveFile(path)
 	if err != nil {
 		t.Fatal(err)
 	}

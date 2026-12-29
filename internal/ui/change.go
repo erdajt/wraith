@@ -20,12 +20,14 @@ const (
 	diffKept    = 64 << 10
 )
 
-// fileChange is a change to a file a tool proposes: the whole text the file is to hold. settle is set while the user
+// fileChange is a change to a file a tool proposes: the whole text the file is to hold, and the state of the file the
+// tool made it from, when it says so. settle is set while the user
 // is asked about it. standing is set when nobody was, and says until it is written whether that still holds. editor
 // is the edit of the user's the text comes from.
 type fileChange struct {
 	Path    string `json:"path"`
 	Content string `json:"content"`
+	Expect  string `json:"expect"`
 
 	target         string
 	before         session.FileImage
@@ -99,9 +101,12 @@ func (a *App) prepareChange(c *fileChange) error {
 		return fmt.Errorf("resolve change path: %w", err)
 	}
 	target = resolved(filepath.Clean(target))
-	c.before, err = fileImage(target)
+	c.before, err = session.ObserveFile(target)
 	if err != nil {
 		return fmt.Errorf("%s: %w", c.Path, err)
+	}
+	if c.Expect != "" && c.Expect != c.before.State.Token() {
+		return fmt.Errorf("%s changed since it was read: read it again before you change it", c.Path)
 	}
 	if c.before.State.Exists && string(c.before.Data) == c.Content {
 		return errors.New("the file already holds exactly this text: nothing was changed")
@@ -252,7 +257,7 @@ func writeChange(c *fileChange) fileMutation {
 	if len(c.Content) > changeLimit {
 		return fileMutation{err: fmt.Errorf("the new text is larger than %d kib", changeLimit>>10)}
 	}
-	now, err := fileImage(c.target)
+	now, err := session.ObserveFile(c.target)
 	if err != nil || resolved(c.target) != c.target || now.State != c.before.State {
 		return fileMutation{err: fmt.Errorf("%s changed while the change waited: read it again before you change it", c.Path)}
 	}
