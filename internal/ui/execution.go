@@ -434,9 +434,9 @@ func (a *App) advanceConversation() tea.Cmd {
 }
 
 // pause rests this conversation's loop after a step that could not be taken,
-// so it is tried again in ten seconds or when the configuration changes, never on every tick.
+// so it is tried again in ten seconds or when the configuration changes, never on every tick. the notice says why.
 func (a *App) pause() {
-	a.owedAfter, a.owedConfig = time.Now().Add(10*time.Second), configDigest(a.Config)
+	a.owedAfter, a.owedConfig, a.owedWhy = time.Now().Add(10*time.Second), configDigest(a.Config), a.notice
 }
 
 // paused reports whether the loop is resting after a failed step.

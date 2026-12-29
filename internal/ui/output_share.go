@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"slices"
 	"strings"
-	"time"
 	"unicode/utf8"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -103,7 +102,7 @@ func (a *App) continueEvidence() tea.Cmd {
 	if len(released) > 0 {
 		if err := a.Store.Save(candidate); err != nil {
 			a.notice = "conversation save failed: " + err.Error()
-			a.owedAfter, a.owedConfig = time.Now().Add(10*time.Second), configDigest(a.Config)
+			a.pause()
 			return nil
 		}
 		a.Session = candidate
@@ -123,7 +122,7 @@ func (a *App) continueEvidence() tea.Cmd {
 		a.receiptSession, a.receiptGeneration = "", ""
 	default:
 		a.popup, a.pendingAgent = popup, false
-		a.owedAfter, a.owedConfig = time.Now().Add(10*time.Second), configDigest(a.Config)
+		a.pause()
 	}
 	return cmd
 }

@@ -245,7 +245,9 @@ func (a *App) stopConversation(c *conversation, reason string) {
 	a.unlend()
 }
 
-// settle ends a background conversation at its final rest, after a failed step, or once a stop has taken effect.
+// settle ends a background conversation at its final rest, after a failed step, or once a stop has taken effect. a
+// prompt that could not be sent waits for another try only while the user is looking at the conversation or a command
+// of it runs. words that could not be saved when it was stopped are tried again until they are.
 func (a *App) settle() tea.Cmd {
 	c := a.conversation
 	if c.ended || a.unsavedDecision() {
@@ -254,6 +256,15 @@ func (a *App) settle() tea.Cmd {
 	a.narrate()
 	if c.job != "" && c.ending == "" && a.jobEnded(c.job) {
 		a.stopConversation(c, "its task ended")
+	}
+	if why, unsent := a.unsent(); unsent && c.ending == "" && !a.onScreen() {
+		if running, _ := a.resting(); running == 0 {
+			a.stopConversation(c, why)
+			c.failing = true
+		}
+	}
+	if c.ending != "" && a.queuedDraft && !a.paused() && a.saveConversationDraft(c, false, false) != nil {
+		a.pause()
 	}
 	if a.busy || a.admission != nil || a.queuedDraft && len(a.queued) > 0 || a.ownsHistory(c) || len(a.due()) > 0 {
 		return nil
@@ -265,10 +276,12 @@ func (a *App) settle() tea.Cmd {
 	switch {
 	case running > 0:
 		return nil
+	case c.failing:
+		a.finish("failed", c.ending)
 	case c.ending != "":
 		a.finish("stopped", c.ending)
-	case a.paused():
-		a.finish("failed", a.notice)
+	case a.paused() && len(a.queued) == 0:
+		a.finish("failed", a.owedWhy)
 	case rests && replied:
 		a.finish("replied", a.notice)
 	case rests:
@@ -277,7 +290,16 @@ func (a *App) settle() tea.Cmd {
 	return nil
 }
 
-// finish removes the current background conversation and hands its report to whoever started it.
+// unsent says why the prompts of the current conversation could not be sent, if that is what holds them.
+func (a *App) unsent() (string, bool) {
+	if a.admission != nil {
+		return a.admission.why, a.admission.failed
+	}
+	return a.owedWhy, a.paused() && a.canContinue() && len(a.queued) > 0
+}
+
+// finish removes the current background conversation and hands its report to whoever started it. the user hears of a
+// failure where nobody else does.
 func (a *App) finish(reason, notice string) {
 	c := a.conversation
 	report := conversationReport{Session: a.Session.ID, Name: a.Session.Label, Reason: reason, Notice: a.Variables.Redact(notice)}
@@ -290,6 +312,8 @@ func (a *App) finish(reason, notice string) {
 	a.unlend()
 	if c.report != nil {
 		c.report(report)
+	} else if reason == "failed" && !a.onScreen() {
+		a.shown.notice = a.named(c) + " failed: " + report.Notice
 	}
 }
 

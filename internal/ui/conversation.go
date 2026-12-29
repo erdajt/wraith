@@ -56,6 +56,7 @@ type conversation struct {
 	receiptSession, receiptGeneration string
 	owedAfter                         time.Time
 	owedConfig                        [32]byte
+	owedWhy                           string
 
 	queued      []string
 	queuedDraft bool
@@ -80,6 +81,7 @@ type conversation struct {
 	job      string
 	began    int
 	ending   string
+	failing  bool
 	ended    bool
 	direct   bool
 	progress func(string)

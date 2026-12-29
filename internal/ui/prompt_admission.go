@@ -17,6 +17,7 @@ type promptAdmission struct {
 	notice   string
 	newTurn  bool
 	failed   bool
+	why      string
 	withdraw context.CancelFunc
 }
 
@@ -65,9 +66,7 @@ func (a *App) advancePrompt() tea.Cmd {
 		intent.withdraw = nil
 		return a.within(owner, func() tea.Cmd {
 			if err != nil {
-				intent.failed = true
-				a.notice = "prompt preparation failed: " + err.Error() + " · /retry or cancel to edit"
-				return nil
+				return a.keepPrompt("prompt preparation failed: "+err.Error(), "/retry or cancel to edit")
 			}
 			if !a.promptReady() {
 				return nil
@@ -75,6 +74,13 @@ func (a *App) advancePrompt() tea.Cmd {
 			return a.admitPrompt(add)
 		})
 	})
+}
+
+// keepPrompt leaves a prompt that could not be sent waiting for another try.
+func (a *App) keepPrompt(why, how string) tea.Cmd {
+	a.admission.failed, a.admission.why = true, why
+	a.notice = why + " · " + how
+	return nil
 }
 
 // cancelAdmission takes a waiting prompt back. a hook that still prepares for it is not listened to any more.
@@ -123,15 +129,11 @@ func (a *App) promptCandidate(directAt int, extra string) (session.Session, []st
 func (a *App) admitPrompt(add beginning) tea.Cmd {
 	intent := a.admission
 	if err := a.refreshVariables(); err != nil {
-		intent.failed = true
-		a.notice = err.Error() + " · /retry or cancel to edit"
-		return nil
+		return a.keepPrompt(err.Error(), "/retry or cancel to edit")
 	}
 	candidate, released := a.promptCandidate(intent.directAt, "")
 	if _, err := a.chatBudget(candidate); err != nil {
-		intent.failed = true
-		a.notice = err.Error() + " · /retry after adjusting context, or cancel to edit"
-		return nil
+		return a.keepPrompt(err.Error(), "/retry after adjusting context, or cancel to edit")
 	}
 
 	if a.queuedSaved != nil && candidate.Draft == *a.queuedSaved || intent.directAt >= 0 && candidate.Parent == "" {
@@ -146,15 +148,11 @@ func (a *App) admitPrompt(add beginning) tea.Cmd {
 	if add != nil {
 		var err error
 		if saved, err = add(&candidate); err != nil {
-			intent.failed = true
-			a.notice = err.Error() + " · /retry or cancel to edit"
-			return nil
+			return a.keepPrompt(err.Error(), "/retry or cancel to edit")
 		}
 	}
 	if err := a.Store.Save(candidate); err != nil {
-		intent.failed = true
-		a.notice = "conversation save failed: " + err.Error() + " · /retry or cancel to edit"
-		return nil
+		return a.keepPrompt("conversation save failed: "+err.Error(), "/retry or cancel to edit")
 	}
 
 	var submission *chatSubmission

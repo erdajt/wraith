@@ -55,9 +55,8 @@ func TestChildAdmissionSavesRootReferenceBeforeItsOwnWords(t *testing.T) {
 				t.Fatalf("the notice names the wrong save: %s", child.notice)
 			}
 			a.Update(result)
-			a.Update(tick(time.Now()))
 			if a.historyWork != nil || len(seen) != 0 {
-				t.Fatal("failed child admission retried automatically")
+				t.Fatal("a second notification prepared the prompt again")
 			}
 			if !test.rootFailure {
 				restore()
@@ -102,7 +101,11 @@ func TestMissingReferencedHistoryCannotBecomeFresh(t *testing.T) {
 			}
 			a.Update(a.listen()())
 			a.Update(tick(time.Now()))
-			if owner.admission == nil || !owner.admission.failed || len(owner.queued) != 1 || len(seen) != 0 || a.historyWork != nil {
+			kept := owner.admission != nil && owner.admission.failed && len(owner.queued) == 1
+			if name == "writer only" {
+				kept = owner.ended && owner.Session.Draft == "keep accepted words"
+			}
+			if !kept || len(seen) != 0 || a.historyWork != nil {
 				t.Fatal("missing authority admitted or lost accepted words")
 			}
 			if _, err := a.Store.FileHistory(root); !os.IsNotExist(err) {

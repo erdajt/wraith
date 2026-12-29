@@ -1,19 +1,22 @@
 package ui
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
-	"errors"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/erdajt/wraith/internal/ollama"
 	"github.com/erdajt/wraith/internal/provider"
+	"github.com/erdajt/wraith/internal/runner"
 	"github.com/erdajt/wraith/internal/session"
 	"github.com/erdajt/wraith/internal/variables"
 )
@@ -371,8 +374,39 @@ func TestBackgroundConversationEndsWhenAStepFailsUnseen(t *testing.T) {
 		t.Skip("the store accepted the damaged file")
 	}
 	c := begin(t, a, conversationSpec{Prompt: "go"})
-	if report := ended(t, a, c); report.Reason != "failed" || report.Notice == "" || len(c.Session.Messages) != 0 {
-		t.Fatalf("a step that failed unseen was not reported: %+v", report)
+	if report := ended(t, a, c); report.Reason != "failed" || report.Notice == "" || len(c.Session.Messages) != 0 || c.Session.Draft != "go" {
+		t.Fatalf("a step that failed unseen was not reported, or its words are lost: %+v %q", report, c.Session.Draft)
+	}
+}
+
+// TestAStepThatFailsOnScreenKeepsTheAgentsWords tries again there, as in the user's own conversation.
+func TestAStepThatFailsOnScreenKeepsTheAgentsWords(t *testing.T) {
+	a := fixture(t)
+	h := &preparing{}
+	a.begin = h.hook
+	c := begin(t, a, conversationSpec{Prompt: "look"})
+	a.watch(c.Session.ID)
+	a.cancelAdmission()
+	a.pause()
+	for range 3 {
+		a.Update(tick(time.Now()))
+	}
+	if c.ended || c.ending != "" || !slices.Equal(c.queued, []string{"look"}) {
+		t.Fatalf("the agent ended under the user: %q %q", c.ending, c.queued)
+	}
+	c.owedAfter = time.Time{}
+	a.Update(tick(time.Now()))
+	if h.times != 2 {
+		t.Fatalf("asked %d times", h.times)
+	}
+
+	a.cancelAdmission()
+	a.notice = "the values cannot be read"
+	a.pause()
+	a.runCommand("compact")
+	a.watch("")
+	if report := ended(t, a, c); report.Reason != "failed" || report.Notice != "the values cannot be read" {
+		t.Fatalf("%+v", report)
 	}
 }
 
@@ -464,5 +498,156 @@ func TestAnAgentIsSpokenOfByAUniqueName(t *testing.T) {
 	fork := begin(t, a, conversationSpec{Prompt: "carry on", Label: "fork", Fork: true})
 	if len(fork.Session.Agents) != 0 {
 		t.Fatal("a fork inherited the agents of the conversation it was copied from")
+	}
+}
+
+// failing is a begin hook that cannot prepare a prompt.
+func failing(_ context.Context, settle func(beginning, error) tea.Cmd) tea.Cmd {
+	return settle(nil, errors.New("the history cannot be read"))
+}
+
+// TestAnAgentWhosePromptCannotBeSentReportsIt keeps the words as its draft, so that it can be resumed.
+func TestAnAgentWhosePromptCannotBeSentReportsIt(t *testing.T) {
+	a := fixture(t)
+	seen := replies(a, func(string) string { return "done" })
+	a.begin = failing
+	c := begin(t, a, conversationSpec{Prompt: "look"})
+	report := ended(t, a, c)
+	if text := report.text(); report.Reason != "failed" || !strings.Contains(text, "prompt preparation failed: the history cannot be read") || strings.Contains(text, "/retry") {
+		t.Fatalf("the report says %q", text)
+	}
+	if saved, err := a.Store.Load(c.Session.ID); err != nil || saved.Draft != "look" || len(*seen) != 0 {
+		t.Fatalf("the words are lost: %v %+v", err, saved)
+	}
+	a.begin = nil
+	c = begin(t, a, conversationSpec{Resume: c.Session.ID, Prompt: "go on"})
+	if report = ended(t, a, c); report.Reason != "replied" || !slices.Equal(users(c.Session), []string{"go on"}) {
+		t.Fatalf("resumed: %+v", report)
+	}
+}
+
+// TestAnAgentOnScreenWaitsForAnotherTryOfItsPrompt leaves it to the user, who can try again from there.
+func TestAnAgentOnScreenWaitsForAnotherTryOfItsPrompt(t *testing.T) {
+	a := fixture(t)
+	seen := replies(a, func(string) string { return "done" })
+	h := &preparing{}
+	a.begin = h.hook
+	c := begin(t, a, conversationSpec{Prompt: "look"})
+	a.watch(c.Session.ID)
+	if a.runCommand("retry"); !strings.Contains(c.notice, "belongs to your own conversation") {
+		t.Fatalf("retry is taken with nothing to try again: %q", c.notice)
+	}
+	h.settle(nil, errors.New("the history cannot be read"))
+	a.Update(tick(time.Now()))
+	if c.ended || c.ending != "" || !strings.Contains(c.notice, "/retry") {
+		t.Fatalf("the agent ended under the user: %q %q", c.ending, c.notice)
+	}
+	a.begin = nil
+	a.runCommand("retry")
+	pump(t, a, "the reply", func() bool { return len(c.Session.Messages) == 2 && !c.busy })
+	if !slices.Equal(users(c.Session), []string{"look"}) || len(*seen) != 1 {
+		t.Fatalf("sent %q", users(c.Session))
+	}
+}
+
+// TestAFailedPromptLeavesTheCommandsOfItsAgentRunning ends the agent only once they are over.
+func TestAFailedPromptLeavesTheCommandsOfItsAgentRunning(t *testing.T) {
+	a := fixture(t)
+	h := &preparing{}
+	a.begin = h.hook
+	c := begin(t, a, conversationSpec{Prompt: "look"})
+	released, done := filepath.Join(t.TempDir(), "released"), filepath.Join(t.TempDir(), "done")
+	launched(t, a, runner.Record{Session: c.Session.ID, Command: "while [ ! -e " + released + " ]; do sleep 0.02; done; echo > " + done})
+	h.settle(nil, errors.New("the history cannot be read"))
+	for range 3 {
+		a.Update(tick(time.Now()))
+	}
+	if c.ended || c.ending != "" {
+		t.Fatalf("the agent ended with a command running: %q", c.ending)
+	}
+	if err := os.WriteFile(released, nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if report := ended(t, a, c); report.Reason != "failed" || c.Session.Draft != "look" {
+		t.Fatalf("%+v, draft %q", report, c.Session.Draft)
+	}
+	if _, err := os.Stat(done); err != nil {
+		t.Fatalf("the command was stopped: %v", err)
+	}
+}
+
+// TestTheUserHearsOfAFailureNobodyElseHearsOf names an agent they woke themselves.
+func TestTheUserHearsOfAFailureNobodyElseHearsOf(t *testing.T) {
+	a := fixture(t)
+	a.begin = failing
+	c, _, err := a.startConversation(conversationSpec{Prompt: "look", Label: "scout"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pump(t, a, "the end", func() bool { return c.ended })
+	if a.notice != "scout failed: prompt preparation failed: the history cannot be read" {
+		t.Fatalf("the screen says %q", a.notice)
+	}
+}
+
+// TestAnAgentThatAsksKeepsItsQuestionWhilePromptsWait ends for a failure only when nothing else holds its words.
+func TestAnAgentThatAsksKeepsItsQuestionWhilePromptsWait(t *testing.T) {
+	a := fixture(t)
+	replies(a, func(string) string { return "```wraith-run\n{\"command\":\"true\",\"reason\":\"look\"}\n```" })
+	c := asking(t, a, "scout")
+	if _, err := a.sendConversation(c, "and this", false); err != nil {
+		t.Fatal(err)
+	}
+	a.within(c, func() tea.Cmd { a.pause(); return nil })
+	for range 3 {
+		a.Update(tick(time.Now()))
+	}
+	if c.ended || c.ending != "" || c.proposal == nil || !slices.Equal(c.queued, []string{"and this"}) {
+		t.Fatalf("the question is gone: %q %q", c.ending, c.queued)
+	}
+	a.stopConversation(c, "done")
+}
+
+// TestLeavingAnAgentWhosePromptFailedEndsIt reports why it failed, whatever the user was told since.
+func TestLeavingAnAgentWhosePromptFailedEndsIt(t *testing.T) {
+	a := fixture(t)
+	root := a.conversation
+	h := &preparing{}
+	a.begin = h.hook
+	c := begin(t, a, conversationSpec{Prompt: "look"})
+	a.watch(c.Session.ID)
+	h.settle(nil, errors.New("the history cannot be read"))
+	a.runCommand("compact")
+	a.watch(root.Session.ID)
+	if report := ended(t, a, c); report.Reason != "failed" || !strings.HasSuffix(report.Notice, "the history cannot be read") || c.Session.Draft != "look" {
+		t.Fatalf("%+v, draft %q", report, c.Session.Draft)
+	}
+}
+
+// TestAnAgentEndsOnceItsWordsCouldBeSaved does not stay for ever when saving failed at the moment it was stopped.
+func TestAnAgentEndsOnceItsWordsCouldBeSaved(t *testing.T) {
+	a := fixture(t)
+	h := &preparing{}
+	a.begin = h.hook
+	c := begin(t, a, conversationSpec{Prompt: "look"})
+	if err := a.Store.Save(c.Session); err != nil {
+		t.Fatal(err)
+	}
+	restore := blockDraftSave(t, a, c.Session.ID)
+	h.settle(nil, errors.New("the history cannot be read"))
+	for range 3 {
+		a.Update(tick(time.Now()))
+	}
+	if c.ended || !slices.Equal(c.queued, []string{"look"}) || !c.queuedDraft {
+		t.Fatalf("the words are lost: ended %t, %q", c.ended, c.queued)
+	}
+	restore()
+	a.Update(tick(time.Now()))
+	if c.ended {
+		t.Fatal("saving is tried on every tick")
+	}
+	c.owedAfter = time.Time{}
+	if report := ended(t, a, c); report.Reason != "failed" || c.Session.Draft != "look" {
+		t.Fatalf("%+v, draft %q", report, c.Session.Draft)
 	}
 }
