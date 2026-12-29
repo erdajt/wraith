@@ -187,7 +187,7 @@ func (a *App) finishPluginReload(m pluginReloadMsg) tea.Cmd {
 	}
 	manifest := m.Runtime.Manifest()
 	if a.plugins != nil && a.pluginManifest.Unready == "" && manifest.Unready != "" {
-		a.PluginError(errors.New(manifest.Unready))
+		a.keepsConfiguration(errors.New(manifest.Unready))
 		return nil
 	}
 	nativeWindows := 0
@@ -198,7 +198,7 @@ func (a *App) finishPluginReload(m pluginReloadMsg) tea.Cmd {
 	}
 	surfaces, err := preparePluginSurfaces(m.Runtime, max(1, nativeWindows))
 	if err != nil {
-		a.PluginError(err)
+		a.keepsConfiguration(err)
 		return nil
 	}
 	oldActions := a.actions
@@ -208,11 +208,12 @@ func (a *App) finishPluginReload(m pluginReloadMsg) tea.Cmd {
 	cmd, err := a.applyPluginConfig(manifest.Config, m.Runtime)
 	if err != nil {
 		a.actions, a.loading = oldActions, a.loading || loading
-		a.PluginError(err)
+		a.keepsConfiguration(err)
 		return nil
 	}
 	old := a.plugins
 	a.plugins, a.pluginManifest = m.Runtime, manifest
+	a.withhold(manifest.Unready)
 	installed = true
 	if old != nil {
 		old.Close()
@@ -222,6 +223,7 @@ func (a *App) finishPluginReload(m pluginReloadMsg) tea.Cmd {
 	if len(manifest.Diagnostics) > 0 {
 		a.notice += " · lua: " + strings.ReplaceAll(clean(strings.Join(manifest.Diagnostics, " · ")), "\n", " ")
 	}
+	a.refusesToSend()
 	if loading && !a.loading {
 		cmd = tea.Batch(cmd, a.probe())
 	}

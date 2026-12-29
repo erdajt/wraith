@@ -158,7 +158,7 @@ func (a *App) sessionCommand(name, arg string) tea.Cmd {
 			a.readiness = nil
 			return a.advanceHistory()
 		}
-		if !a.saveDecision() {
+		if !a.saveDecision() || a.refusesToSend() {
 			return nil
 		}
 		if n := len(a.Session.Messages); n > 0 && a.Session.Messages[n-1].Interrupted {

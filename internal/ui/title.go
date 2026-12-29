@@ -33,7 +33,7 @@ func (a *App) startTitle() {
 	if a.titledFor != a.Session.ID {
 		a.titledFor, a.titled = a.Session.ID, 0
 	}
-	if a.demo || !a.Config.Titles || a.Session.Named || a.Session.Parent != "" || a.titling == a.Session.ID || a.titled >= titleAttempts {
+	if a.demo || a.withheld() != "" || !a.Config.Titles || a.Session.Named || a.Session.Parent != "" || a.titling == a.Session.ID || a.titled >= titleAttempts {
 		return
 	}
 	excerpt := func(text string) string {

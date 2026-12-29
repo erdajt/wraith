@@ -62,6 +62,9 @@ func (a *App) beginCompact(notes string) tea.Cmd {
 		a.notice = "compaction is disabled in demo mode"
 		return nil
 	}
+	if a.refusesToSend() {
+		return nil
+	}
 	if err := a.refreshVariables(); err != nil {
 		a.notice = err.Error()
 		return nil

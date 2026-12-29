@@ -44,12 +44,15 @@ func (a *App) submit() tea.Cmd {
 		return a.environmentCommand("set "+text, false)
 	}
 
-	if a.loading {
-		a.notice = "model is loading · draft retained"
-		return nil
-	}
 	if a.demo {
 		a.notice = "demo mode does not send prompts"
+		return nil
+	}
+	if a.refusesToSend() {
+		return nil
+	}
+	if a.loading {
+		a.notice = "model is loading · draft retained"
 		return nil
 	}
 	if a.home != nil && a.onScreen() {
@@ -122,7 +125,7 @@ func (a *App) sendQueued() tea.Cmd {
 	if len(a.queued) == 0 || !a.canContinue() {
 		return nil
 	}
-	if a.paused() {
+	if a.paused() || a.withheld() != "" {
 		return nil
 	}
 	if err := a.refreshVariables(); err != nil {
@@ -226,7 +229,7 @@ func (a *App) startChat() tea.Cmd {
 // thinking is checked before anything is added, so a call that cannot start leaves no trace when retried.
 // a call the user did not just submit never snapshots a shell pane they are typing in.
 func (a *App) startChatSubmission(submission *chatSubmission) tea.Cmd {
-	if a.historyWork != nil {
+	if a.historyWork != nil || a.withheld() != "" {
 		a.owe()
 		return nil
 	}

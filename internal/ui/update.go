@@ -108,6 +108,9 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				a.notice = "model loaded · ready"
 			}
 			a.Config.Retired = ""
+			if said := a.notice; a.refusesToSend() && m.Err != nil {
+				a.notice += " · " + said
+			}
 			return a, a.resumeAfterLoad(m.Err == nil)
 		}
 	case copiedMsg:

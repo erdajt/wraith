@@ -87,7 +87,7 @@ func (a *App) continueEvidence() tea.Cmd {
 		return nil
 	}
 	a.owe()
-	if a.taken() != nil || a.historyWork != nil || a.held != nil {
+	if a.taken() != nil || a.historyWork != nil || a.held != nil || a.withheld() != "" {
 		return nil
 	}
 	if len(a.queued) > 0 {

@@ -18,6 +18,8 @@ type Client struct {
 	Adapter   Adapter
 	Transform func(context.Context, string, PromptData) (PromptData, error)
 	Variables variables.Snapshot
+	// Withheld says why nothing may be sent now, and is empty when it may.
+	Withheld func() string
 	*ollama.Client
 	Profile config.Provider
 	Name    string
@@ -185,6 +187,11 @@ func (c *Client) Chat(ctx context.Context, request ollama.Request, emit func(oll
 		return ollama.Response{}, err
 	}
 	c, request = private, sanitized
+	if c.Withheld != nil {
+		if reason := c.Withheld(); reason != "" {
+			return ollama.Response{}, errors.New("nothing was sent · " + reason)
+		}
+	}
 	if err := c.chosen(request.Model); err != nil {
 		return ollama.Response{}, err
 	}

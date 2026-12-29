@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -121,6 +122,7 @@ type App struct {
 	begin              beginHook
 	gates              []gate
 	unattended         func() bool
+	withheldFor        atomic.Pointer[string]
 	returns            []returnHook
 	sections           []func() string
 	tools              map[string]tool
@@ -293,6 +295,9 @@ func New(c config.Config, p config.Paths, s session.Session, demo bool, extensio
 		a.plugins = extensions[0]
 		a.pluginManifest = a.plugins.Manifest()
 		a.actions = a.pluginActions(a.pluginManifest)
+		a.withhold(a.pluginManifest.Unready)
+	} else if len(extensions) > 0 && !demo {
+		a.withhold("the packages have not loaded")
 	}
 	a.Client = a.providerClient(c)
 	if a.keymaps, err = a.buildKeymaps(c); err != nil {
@@ -349,6 +354,7 @@ func New(c config.Config, p config.Paths, s session.Session, demo bool, extensio
 		return nil, err
 	}
 	a.installPluginSurfaces(surfaces)
+	a.refusesToSend()
 	return a, nil
 }
 

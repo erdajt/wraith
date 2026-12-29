@@ -14,7 +14,7 @@ import (
 // providerClient binds immutable workspace identity to the selected extension runtime.
 func (a *App) providerClient(c config.Config, runtimes ...*plugin.Runtime) *provider.Client {
 	client := provider.New(c)
-	client.Variables, client.Data = a.Variables, a.Paths.Data
+	client.Variables, client.Data, client.Withheld = a.Variables, a.Paths.Data, a.withheld
 	runtime := a.plugins
 	if len(runtimes) > 0 {
 		runtime = runtimes[0]
