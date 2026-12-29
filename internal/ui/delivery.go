@@ -66,7 +66,7 @@ func (a *App) storeDeliveries() bool {
 		a.owe()
 	}
 	if notified {
-		a.toolCalls = 0
+		a.toolCalls, a.refused = 0, 0
 	}
 	return true
 }

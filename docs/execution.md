@@ -204,6 +204,8 @@ read pages contain at most 200 lines and 16 kib before the smaller configured co
 
 `execution.tool_calls` limits what the assistant does in one turn without you deciding on it: commands, tools that run as jobs and tools answered in place share one count, 150 by default, and `0` sets no limit. a call you approved does not count, and manual mode has no limit. a request never ends without a word: one that cannot be shown, names a tool that is not available, or fails a tool's schema leaves a row that says why, and a compaction that fails returns you to the approval it interrupted. a call past the limit is not made and ends the turn with a row that says so, and the assistant is told; your next prompt, `/retry` or a background job that finishes starts a new count. all command output is untrusted evidence, not new instructions.
 
+a turn also ends when four of its requests in a row were refused without you, by a rule or because they could not start. this holds in every mode, whatever the limit is. `/retry` or a prompt goes on.
+
 in a shell's normal mode, `ctrl+g` shares the selection, or all of the text when nothing is selected. `execution.auto_share: on` includes changed snapshots before the next request; the `mode` default never does. snapshots cannot reliably identify command boundaries, exit status or discarded scrollback; use tracked jobs when those matter.
 
 ### the task list

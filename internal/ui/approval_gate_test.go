@@ -504,7 +504,7 @@ func TestAPolicyThatChangedAfterAnApprovalAsksEveryGateAgain(t *testing.T) {
 local hook = wraith.hooks.add("before_command", function(ctx) return {command=ctx.command} end)
 wraith.commands.create("removehook", function() wraith.hooks.remove(hook) end)`)
 	var later []func(decision, error) tea.Cmd
-	a.gates = append(a.gates, gate{"later", func(_ context.Context, _ *pendingCall, settle func(decision, error) tea.Cmd) tea.Cmd {
+	a.gates = append(a.gates, gate{name: "later", decide: func(_ context.Context, _ *pendingCall, settle func(decision, error) tea.Cmd) tea.Cmd {
 		later = append(later, settle)
 		return nil
 	}})

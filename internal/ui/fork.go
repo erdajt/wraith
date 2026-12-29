@@ -179,7 +179,7 @@ func (a *App) forkPrompt(request *promptFork, replace bool) tea.Cmd {
 	a.selected = max(0, index-1)
 	a.chatCursor = -1
 	a.visualMode = ""
-	a.toolCalls = 0
+	a.toolCalls, a.refused = 0, 0
 	a.generation, a.agentStopped = "", true
 	a.dropCalls()
 	a.dropHeld()

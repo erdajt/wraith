@@ -4,7 +4,6 @@ import (
 	"context"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/erdajt/wraith/internal/session"
 )
 
 // approval is the gate that puts a call to whoever decides in the current mode: the user, the check of auto mode or
@@ -49,8 +48,7 @@ func (a *App) startCall(call *pendingCall) tea.Cmd {
 	t := a.toolOf(call.Name)
 	p, asked := call.gating.launch, call.gating.launch != nil
 	if asked && p.Extension == nil && (p.policyRuntime != a.plugins || p.policyHooks != a.commandHooks()) {
-		call.gating.withdraw()
-		a.notice = "the command policy changed · the request is decided on again"
+		a.regateFor(call, "the command policy changed")
 		return a.askGates(call)
 	}
 	if !asked {
@@ -73,20 +71,8 @@ func (a *App) startCall(call *pendingCall) tea.Cmd {
 // would not meet the other gates.
 func (a *App) unstarted(p proposal, reason string) tea.Cmd {
 	a.dropRequest()
-	if p.unasked() {
-		a.toolCalls++
-	}
-	reason = a.Variables.Redact(reason)
-	a.Session.Answer(p.answers, session.Message{Role: "notice", Content: "the request did not start: " + reason + ".", Shown: "the request did not start: " + reason})
-	a.persist("the request did not start: " + reason)
-	switch {
-	case a.agentStopped:
-		return nil
-	case !a.canContinue():
-		a.owe()
-		return nil
-	}
-	return a.continueEvidence()
+	why := "the request did not start: " + reason
+	return a.answerRefusal(p.answers, decision{Verdict: "deny", Text: why + ".", Shown: why, Asked: !p.unasked()})
 }
 
 // commandQuestion asks about the pending request, whether it runs a command or a tool.

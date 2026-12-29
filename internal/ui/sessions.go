@@ -65,7 +65,7 @@ func (a *App) resume(id string) tea.Cmd {
 	}
 	a.resetPrompt(draft)
 	a.resetChatNavigation()
-	a.toolCalls = 0
+	a.toolCalls, a.refused = 0, 0
 	a.generation, a.agentStopped = "", true
 	a.dropCalls()
 	a.dropHeld()

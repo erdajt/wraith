@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
+	"fmt"
 	"slices"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -13,12 +14,32 @@ import (
 // gateRounds is how many versions of the arguments of one call may be put before the gates.
 const gateRounds = 4
 
+// gateRestarts is how often a call goes back to its first gate because something changed under it.
+const gateRestarts = 8
+
+// refusalsInARow is how many refusals the user had no part in end a turn. nothing else would end one whose assistant
+// asks for the same thing again and again.
+const refusalsInARow = 4
+
 // gate decides whether a call of the assistant runs. with no gate every call runs. decide is asked on the event
 // loop and answers through settle, at once or whenever it is ready; its context ends when its answer is no longer
-// waited for.
+// waited for. a gate that was replaced has another revision.
 type gate struct {
-	name   string
-	decide func(ctx context.Context, call *pendingCall, settle func(decision, error) tea.Cmd) tea.Cmd
+	name     string
+	decide   func(ctx context.Context, call *pendingCall, settle func(decision, error) tea.Cmd) tea.Cmd
+	revision string
+}
+
+// gateID tells one gate from another, and from what it was before it was replaced.
+type gateID struct{ name, revision string }
+
+// gateIDs lists the gates there are now, in the order they are asked.
+func (a *App) gateIDs() []gateID {
+	ids := make([]gateID, len(a.gates))
+	for i, g := range a.gates {
+		ids[i] = gateID{g.name, g.revision}
+	}
+	return ids
 }
 
 // decision is what a gate says of a call: allow; deny, which tells the model and lets the turn go on; stop, which
@@ -40,9 +61,12 @@ func (d decision) refuses() bool { return d.Verdict == "deny" || d.Verdict == "s
 
 // gating is how far a call has come with the gates. asking is set while one of them has not answered, and answer
 // holds what it said until the conversation is free to act on it. closed takes what a gate has on screen away when
-// its question is over, and launch is what a gate settled that the call runs.
+// its question is over, and launch is what a gate settled that the call runs. gates are those the call began with, and
+// restarts how often it began again.
 type gating struct {
+	gates         []gateID
 	passed, round int
+	restarts      int
 	asking        context.Context
 	cancel        context.CancelFunc
 	answer        *decision
@@ -53,7 +77,7 @@ type gating struct {
 // withdraw ends an open question and forgets what the gates allowed.
 func (g *gating) withdraw() {
 	g.close()
-	*g = gating{round: g.round}
+	*g = gating{round: g.round, restarts: g.restarts}
 }
 
 // close ends the question that is open.
@@ -68,24 +92,55 @@ func (g *gating) close() {
 	}
 }
 
-// gated reports whether a call has a gate before it. what the gates allowed holds for the tools and the private
-// values they were asked with, and for no others.
+// gated reports whether a call has a gate before it. what the gates allowed holds for the gates, the tools and the
+// private values it was asked with, and for no others.
 func (a *App) gated(call *pendingCall) bool {
-	return len(a.gates) > 0 && (call.gating.passed < len(a.gates) || !a.preparedNow(call))
+	g := &call.gating
+	if len(a.gates) == 0 && g.gates == nil {
+		return false
+	}
+	return g.answer != nil || g.passed < len(a.gates) || !slices.Equal(g.gates, a.gateIDs()) || !a.preparedNow(call)
+}
+
+// regate answers for gates that are not those the call began with. one that is gone cannot allow the call any more, so
+// the call is refused. otherwise it begins again at the first.
+func (a *App) regate(call *pendingCall) {
+	now := a.gateIDs()
+	if g := &call.gating; g.gates == nil || slices.Equal(g.gates, now) {
+		return
+	}
+	for _, began := range call.gating.gates {
+		if !slices.ContainsFunc(now, func(id gateID) bool { return id.name == began.name }) {
+			call.gating.close()
+			call.gating.answer = refusal(call, "the "+began.name+" check is gone")
+			return
+		}
+	}
+	a.regateFor(call, "what decides on requests changed")
+}
+
+// regateFor takes a call back to its first gate, or refuses it when that happened too often.
+func (a *App) regateFor(call *pendingCall, why string) {
+	if call.gating.gates != nil {
+		a.notice = why + " · the request is decided on again"
+		call.gating.restarts++
+	}
+	call.gating.withdraw()
+	if call.gating.restarts > gateRestarts {
+		call.gating.answer = refusal(call, "what it depends on changed too often")
+	}
 }
 
 // askGates puts a call before the gates it has not passed, one after the other, and runs it once all allowed it.
 func (a *App) askGates(call *pendingCall) tea.Cmd {
-	if d := call.gating.answer; d != nil && d.refuses() {
-		return a.settleGate(call, *d)
+	refused := func() bool { return call.gating.answer != nil && call.gating.answer.refuses() }
+	if !refused() {
+		a.regate(call)
 	}
-	if !a.preparedNow(call) {
-		if call.gating.asking != nil || call.gating.passed > 0 {
-			a.notice = "the tools or private values changed · the request is decided on again"
-		}
-		call.gating.withdraw()
+	if !refused() && !a.preparedNow(call) {
+		a.regateFor(call, "the tools or private values changed")
 		a.prepareCall(call)
-		if err := call.prepared.err; err != nil {
+		if err := call.prepared.err; err != nil && !refused() {
 			call.gating.answer = a.unmade(call, err)
 		}
 	}
@@ -99,6 +154,7 @@ func (a *App) askGates(call *pendingCall) tea.Cmd {
 		return a.runCall()
 	}
 
+	call.gating.gates = a.gateIDs()
 	asked, owner := a.gates[call.gating.passed], a.conversation
 	ctx, cancel := context.WithCancel(context.Background())
 	call.gating.asking, call.gating.cancel = ctx, cancel
@@ -160,27 +216,43 @@ func (a *App) settleGate(call *pendingCall, d decision) tea.Cmd {
 	return a.refuse(call, d)
 }
 
-// refuse answers a call that does not run. the turn goes on without it, or ends here with the calls behind it. a
-// refused call counts toward the limit of the turn like one that ran, unless the user refused it.
+// refuse answers a call that does not run.
 func (a *App) refuse(call *pendingCall, d decision) tea.Cmd {
+	a.passCall()
+	return a.answerRefusal(call.Call, d)
+}
+
+// answerRefusal tells the assistant that a call did not run. the turn goes on without it, or ends here with the calls
+// behind it. a refused call counts toward the limit of the turn like one that ran, unless the user decided on it.
+func (a *App) answerRefusal(call session.Call, d decision) tea.Cmd {
 	if d.Text == "" {
 		d.Text = "the call to " + call.Name + " was not made: it is not allowed"
 	}
-	a.passCall()
-	if !d.Asked {
+	if d.Asked {
+		a.refused = 0
+	} else {
 		a.toolCalls++
+		a.refused++
+	}
+	if a.refused == refusalsInARow && d.Verdict != "stop" {
+		d.Verdict = "stop"
+		d.Text += fmt.Sprintf(" this turn ends here: %d requests in a row were refused.", refusalsInARow)
+		d.status = fmt.Sprintf("%d requests in a row were refused · the turn ended · /retry goes on", refusalsInARow)
 	}
 	answer := session.Message{Role: "notice", Content: a.Variables.Redact(d.Text), Shown: a.Variables.Redact(d.Shown)}
 	if d.failed != nil {
-		answer = a.replyOf(call.Call, a.Variables.Redact("the call was not made: "+d.failed.Error())).Message()
+		answer = a.replyOf(call, a.Variables.Redact("the call was not made: "+d.failed.Error())).Message()
 	}
-	answer.Call = &session.Call{ID: call.ID, Name: call.Name}
-	a.Session.Add(answer)
+	a.Session.Answer(call, answer)
 	if d.Verdict == "stop" {
 		a.stopAgent("decline")
 	}
 	a.persist(cmp.Or(d.status, answer.Shown, "the call to "+call.Name+" was not made"))
-	if a.agentStopped {
+	switch {
+	case a.agentStopped:
+		return nil
+	case !a.canContinue():
+		a.owe()
 		return nil
 	}
 	return a.continueEvidence()

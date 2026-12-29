@@ -181,7 +181,7 @@ func shortID(id string) string { return id[:min(len(id), 8)] }
 // acceptJob records a successful launch and schedules agent evidence without blocking input. counts says that the
 // job is a call of the assistant's nobody was asked about.
 func (a *App) acceptJob(record runner.Record, counts bool) tea.Cmd {
-	a.agentStopped = false
+	a.agentStopped, a.refused = false, 0
 	if counts {
 		a.toolCalls++
 	}

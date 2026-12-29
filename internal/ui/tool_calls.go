@@ -236,6 +236,7 @@ func (a *App) finishCall(result toolReplyMsg) tea.Cmd {
 		return nil
 	}
 	a.passCall()
+	a.refused = 0
 	if !call.returning.asked {
 		a.toolCalls++
 	}

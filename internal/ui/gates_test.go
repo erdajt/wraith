@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 
@@ -47,7 +48,7 @@ func makes(a *App, name, arguments string) (tea.Cmd, string) {
 
 // says is a gate that answers at once, and counts how often it was asked.
 func says(name string, asked *int, answer func(*pendingCall) (decision, error)) gate {
-	return gate{name, func(_ context.Context, call *pendingCall, settle func(decision, error) tea.Cmd) tea.Cmd {
+	return gate{name: name, decide: func(_ context.Context, call *pendingCall, settle func(decision, error) tea.Cmd) tea.Cmd {
 		*asked++
 		return settle(answer(call))
 	}}
@@ -171,7 +172,7 @@ type waits struct {
 }
 
 func (w *waits) gate() gate {
-	return gate{"slow", func(ctx context.Context, call *pendingCall, settle func(decision, error) tea.Cmd) tea.Cmd {
+	return gate{name: "slow", decide: func(ctx context.Context, call *pendingCall, settle func(decision, error) tea.Cmd) tea.Cmd {
 		w.asked++
 		w.ctx, w.settle, w.call = ctx, settle, string(call.prepared.arguments)
 		return nil
@@ -360,5 +361,125 @@ func TestAGateWorksForTheConversationThatAsked(t *testing.T) {
 		if ends && len(jobs) != 0 || !ends && (len(jobs) != 1 || jobs[0].Record.Session != beside.Session.ID) {
 			t.Fatalf("ended %t: %+v", ends, jobs)
 		}
+	}
+}
+
+// TestACallKeepsTheGatesItBeganWith refuses a call whose gate is gone, also when it was the only one or had allowed
+// it, and begins again at the first gate when one was added or replaced.
+func TestACallKeepsTheGatesItBeganWith(t *testing.T) {
+	for name, c := range map[string]struct {
+		change func(a *App, other gate)
+		only   bool
+		runs   bool
+	}{
+		"the only one is gone":     {func(a *App, _ gate) { a.gates = nil }, true, false},
+		"one that allowed is gone": {func(a *App, _ gate) { a.gates = a.gates[1:] }, false, false},
+		"one is added in front":    {func(a *App, other gate) { a.gates = append([]gate{other}, a.gates...) }, false, true},
+		"one is replaced": {func(a *App, _ gate) {
+			a.gates = slices.Clone(a.gates)
+			a.gates[0].revision = "2"
+		}, false, true},
+	} {
+		for _, noticed := range []bool{true, false} {
+			first, other := 0, 0
+			var w waits
+			a, seen := gatedApp(t)
+			yes := func(*pendingCall) (decision, error) { return decision{Verdict: "allow"}, nil }
+			a.gates = []gate{says("first", &first, yes), w.gate()}
+			if c.only {
+				a.gates = a.gates[1:]
+			}
+			_, id := makes(a, "work", gatedCalls["work"])
+			early, before := w.settle, first
+			c.change(a, says("other", &other, yes))
+			if noticed {
+				a.advance()
+			}
+			early(decision{Verdict: "allow"}, nil)
+			drain(t, a)
+
+			told := answersTo(a.Session, id)
+			if !c.runs {
+				if len(a.jobs.Snapshot()) != 0 || len(told) != 1 || !strings.Contains(told[0].Content, "check is gone") || len(seen) != 1 {
+					t.Fatalf("%s: %d jobs, told %+v", name, len(a.jobs.Snapshot()), told)
+				}
+				continue
+			}
+			if len(a.jobs.Snapshot()) != 0 || w.asked != 2 || first != before+1 || name == "one is added in front" && other != 1 {
+				t.Fatalf("%s: %d jobs, asked %d, first %d, other %d", name, len(a.jobs.Snapshot()), w.asked, first, other)
+			}
+			w.settle(decision{Verdict: "allow"}, nil)
+			if len(a.jobs.Snapshot()) != 1 {
+				t.Fatalf("%s: it did not run: %q", name, a.notice)
+			}
+		}
+	}
+}
+
+// TestGatesThatKeepChangingEndTheCall refuses a call that never comes to its last gate.
+func TestGatesThatKeepChangingEndTheCall(t *testing.T) {
+	a, seen := gatedApp(t)
+	asked := 0
+	a.gates = []gate{says("restless", &asked, func(*pendingCall) (decision, error) {
+		a.gates = slices.Clone(a.gates)
+		a.gates[0].revision += "x"
+		return decision{Verdict: "allow"}, nil
+	})}
+	_, id := makes(a, "work", gatedCalls["work"])
+	drain(t, a)
+	if told := answersTo(a.Session, id); asked != gateRestarts+1 || len(told) != 1 || !strings.Contains(told[0].Content, "changed too often") || len(a.jobs.Snapshot()) != 0 || len(seen) != 1 {
+		t.Fatalf("asked %d times, told %+v", asked, told)
+	}
+}
+
+// TestRefusalsInARowEndTheTurn where no limit and nobody would, says so to both, and counts none that the user made or
+// that a call which ran came after.
+func TestRefusalsInARowEndTheTurn(t *testing.T) {
+	for name, c := range map[string]struct {
+		answer   func(asked int) decision
+		requests int
+	}{
+		"always refused": {func(int) decision { return decision{Verdict: "deny", Text: "no"} }, refusalsInARow - 1},
+		"by the user":    {func(int) decision { return decision{Verdict: "deny", Text: "no", Asked: true} }, 9},
+		"with one that ran": {func(asked int) decision {
+			return decision{Verdict: map[bool]string{true: "allow", false: "deny"}[asked%3 == 0]}
+		}, 9},
+		"by the user and more": {func(asked int) decision { return decision{Verdict: "deny", Asked: asked%4 == 0} }, 9},
+	} {
+		asked, requests := 0, 0
+		a, _ := gatedApp(t)
+		a.Config.Execution.ToolCalls = 0
+		a.gates = []gate{says("guard", &asked, func(*pendingCall) (decision, error) { return c.answer(asked), nil })}
+		modelCalls(a, func(string) string {
+			if requests++; requests == 9 {
+				return "I give up"
+			}
+			return "```wraith-tool\n{\"tool\":\"extension\",\"name\":\"lookup\",\"arguments\":{\"key\":\"alpha\"}}\n```"
+		})
+		cmd, _ := makes(a, "lookup", gatedCalls["lookup"])
+		runWorkspace(t, a, cmd, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+			return settled(ctx, loop, func() bool {
+				return a.agentStopped || a.Session.Messages[len(a.Session.Messages)-1].Content == "I give up"
+			})
+		})
+		last := a.Session.Messages[len(a.Session.Messages)-1]
+		if ended := strings.Contains(last.Content, "4 requests in a row were refused"); requests != c.requests || ended != (name == "always refused") || a.agentStopped != ended {
+			t.Fatalf("%s: %d requests, stopped %t: %+v · %q", name, requests, a.agentStopped, last, a.notice)
+		}
+		if name == "always refused" {
+			if a.runCommand("retry"); !a.busy || a.refused != 0 {
+				t.Fatalf("/retry does not go on: %q", a.notice)
+			}
+		}
+	}
+}
+
+// TestAWaitingGateIsNamed says in the status line what a call waits for.
+func TestAWaitingGateIsNamed(t *testing.T) {
+	var w waits
+	a, _ := gatedApp(t, w.gate())
+	makes(a, "work", gatedCalls["work"])
+	if got := a.activity(a.conversation); got.prefix+got.subject+got.suffix != "waiting for slow check" {
+		t.Fatalf("got %+v", got)
 	}
 }

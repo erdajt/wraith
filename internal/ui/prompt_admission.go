@@ -168,7 +168,7 @@ func (a *App) admitPrompt(add beginning) tea.Cmd {
 	if a.told < 0 {
 		a.told = len(candidate.Messages)
 	}
-	a.toolCalls, a.owedAfter = 0, time.Time{}
+	a.toolCalls, a.refused, a.owedAfter = 0, 0, time.Time{}
 	for _, id := range released {
 		delete(a.awaited, id)
 	}
