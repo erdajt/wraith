@@ -3,6 +3,7 @@ package plugin
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"unicode"
 	"unicode/utf8"
@@ -17,13 +18,16 @@ type DialogItem struct {
 	Detail string `json:"detail,omitempty"`
 }
 
-// Dialog describes an owned select or input request without retaining Lua values in the UI.
+// Dialog describes an owned select or input request without retaining Lua values in the UI. Label, Row and Safe are for
+// one inside a call, which waits for the user: its name while it waits, its line when it opens only on demand, and the
+// item it starts on when it opens by itself.
 type Dialog struct {
 	Invocation       string
 	ID, Owner, Lease string
 	Kind, Title      string
 	Initial          string
 	Items            []DialogItem
+	Label, Row, Safe string
 }
 
 // dialogText rejects terminal controls before values enter an interactive frame.
@@ -120,6 +124,15 @@ func parseDialog(L *lua.LState, kind string) (Dialog, error) {
 				return
 			}
 			dialog.Initial, failure = dialogText(value, "initial input", 64<<10, true)
+		case "label":
+			dialog.Label, failure = dialogText(value, "dialog label", 64, false)
+		case "row":
+			dialog.Row, failure = dialogText(value, "dialog row", 1024, false)
+		case "safe":
+			dialog.Safe, failure = dialogText(value, "safe item id", 256, false)
+			if failure == nil && !slices.ContainsFunc(dialog.Items, func(i DialogItem) bool { return i.ID == dialog.Safe }) {
+				failure = errors.New("safe names no item of the dialog")
+			}
 		default:
 			failure = fmt.Errorf("unknown dialog option: %s", key.String())
 		}

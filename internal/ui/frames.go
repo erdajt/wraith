@@ -48,6 +48,9 @@ func (a *App) menuFrame() []string {
 		content[1] = keyHints("enter sends · esc normal/return", p)
 		content[2] = ink(p.Muted, "empty revision defers to the next prompt")
 	}
+	if m.Kind == "question" && m.Input != nil {
+		content[1] = keyHints("enter accepts · esc normal/cancel", p)
+	}
 	if m.Kind == "context-input" {
 		content[1] = keyHints("enter saves · ctrl+u clears · esc normal/cancel", p)
 		content[2] = ink(p.Second, "positive integer or auto · "+clean(a.Config.Provider+" / "+a.Session.Model))

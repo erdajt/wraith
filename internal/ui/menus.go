@@ -18,6 +18,12 @@ func (a *App) menuKey(k tea.KeyMsg) tea.Cmd {
 	if m.Reader != nil {
 		return a.readerKey(k)
 	}
+	if m.Asks.asksFor() != nil && m.Asks.dialog.answered {
+		return nil
+	}
+	if m.Kind == "question" && m.Input != nil {
+		return a.questionKey(k)
+	}
 	if m.Kind == "modify-command" {
 		return a.modificationKey(k)
 	}

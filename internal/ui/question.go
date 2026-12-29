@@ -9,14 +9,17 @@ import (
 // question is what a conversation asks of the user, which is one thing at a time. owner is the feature that asks
 // and label what the status line calls it. row is its line while it waits in the conversation, as in blocks mode.
 // open draws its dialog, answer acts on a choice made there and decline is what leaving it says. settled are the
-// choices that wait for file history and a prompt being prepared. whole hides the rest of the screen behind it.
+// choices that wait for file history and a prompt being prepared. whole hides the rest of the screen behind it. safe is
+// the choice it opens on when nobody asked to see it, "view" when it names none, and dialog is set when a package asks.
 type question struct {
 	owner, label, row string
+	safe              string
 	open              func() tea.Cmd
 	answer            func(m *menu, choice string) tea.Cmd
 	decline           func() tea.Cmd
 	settled           []string
 	whole             bool
+	dialog            *packageDialog
 }
 
 // asks reports whether a dialog, or a preview opened from it, belongs to a question of owner.
@@ -37,14 +40,15 @@ func (a *App) closeQuestion(owner string) {
 	}
 }
 
-// answerQuestion acts on a choice. the dialog stays under a choice that only looks at the request or edits it.
+// answerQuestion acts on a choice. the dialog stays under a choice that only looks at the request or edits it, and
+// under one a package has yet to hear of.
 func (a *App) answerQuestion(m *menu, choice string) tea.Cmd {
 	if (a.admission != nil || a.historyWork != nil) && slices.Contains(m.Asks.settled, choice) {
 		a.notice = "pending preparation holds this request · /retry or cancel to edit"
 		return nil
 	}
 	a.popup = nil
-	if choice == "view" || choice == "edit" {
+	if choice == "view" || choice == "edit" || m.Asks.dialog != nil {
 		a.popup = m
 	}
 	return m.Asks.answer(m, choice)

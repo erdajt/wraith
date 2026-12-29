@@ -56,7 +56,7 @@ end)`)
 	if a.notice != "buffer disposed" || a.reconcilePluginDialog() != nil {
 		t.Fatal("deleted dialog cancellation was not terminal")
 	}
-	if cmd := a.submitPluginDecision(pluginDecisionMsg{a.plugins, spec, map[string]any{"value": "replay"}}); cmd != nil {
+	if cmd := a.submitPluginDecision(pluginDecisionMsg{runtime: a.plugins, dialog: spec, data: map[string]any{"value": "replay"}}); cmd != nil {
 		a.Update(cmd())
 	}
 	if a.notice != "buffer disposed" {

@@ -253,6 +253,14 @@ function wraith.regions.delete(id, expected) end
 ---@field id? string defaults to the one-based item position as text
 ---@field label string
 ---@field detail? string
+---@class Wraith.DialogOptions
+---@field title? string at most 256 bytes
+---@field label? string at most 64 bytes; names the dialog while it waits. only inside a call, behind wraith.capabilities.dialog_questions
+---@field row? string at most 1 KiB; the dialog waits as this line of the conversation and opens when the user asks. only inside a call
+---@class Wraith.SelectOptions: Wraith.DialogOptions
+---@field safe? string id of the item to start on when the dialog had to wait and opens by itself. only inside a call
+---@class Wraith.InputOptions: Wraith.DialogOptions
+---@field initial? string at most 64 KiB
 ---@class Wraith.DialogResult
 ---@field id string
 ---@field cancelled boolean
@@ -267,11 +275,11 @@ wraith.ui = wraith.ui or {}
 ---@return string text
 function wraith.ui.decode(bytes) end
 ---@param items (string|Wraith.DialogItem)[] at most 1024
----@param options {title?: string}
+---@param options Wraith.SelectOptions
 ---@param callback fun(ctx: Wraith.Context<Wraith.DialogResult>)
 ---@return string dialog_id
 function wraith.ui.select(items, options, callback) end
----@param options {title?: string, initial?: string}
+---@param options Wraith.InputOptions
 ---@param callback fun(ctx: Wraith.Context<Wraith.DialogResult>)
 ---@return string dialog_id
 function wraith.ui.input(options, callback) end

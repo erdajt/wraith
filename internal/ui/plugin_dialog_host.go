@@ -14,16 +14,24 @@ type pluginDecisionMsg struct {
 	runtime *plugin.Runtime
 	dialog  plugin.Dialog
 	data    map[string]any
+	answers *packageDialog
 }
 
-// openPluginDialog creates an owned modal buffer without replacing an existing approval or picker.
+// openPluginDialog creates an owned modal buffer without replacing an existing approval or picker. inside a call it is
+// a question of the conversation instead, which waits for the user.
 func (a *App) openPluginDialog(runtime *plugin.Runtime, spec plugin.Dialog) tea.Cmd {
 	if runtime != a.plugins || !runtime.Surfaces().OwnerValid(spec.Owner, spec.Lease) || spec.Invocation != "" && !runtime.InvocationValid(spec.Invocation) {
 		runtime.DiscardScheduled([]string{spec.ID})
 		return nil
 	}
+	if c := a.askedIn(spec.Invocation); c != nil {
+		return a.within(c, func() tea.Cmd { return a.askInCall(runtime, spec) })
+	}
+	if spec.Label != "" || spec.Row != "" || spec.Safe != "" {
+		return a.submitPluginDecision(pluginDecisionMsg{runtime: runtime, dialog: spec, data: map[string]any{"cancelled": true, "reason": "only a dialog of a call can wait"}})
+	}
 	if a.shown.inspection != nil || a.pluginDialog != nil || a.popup != nil || a.lent != nil || a.editing || a.deciding() {
-		return a.submitPluginDecision(pluginDecisionMsg{runtime, spec, map[string]any{"cancelled": true, "reason": "busy"}})
+		return a.submitPluginDecision(pluginDecisionMsg{runtime: runtime, dialog: spec, data: map[string]any{"cancelled": true, "reason": "busy"}})
 	}
 
 	d := &pluginDialog{spec: spec, runtime: runtime, reader: newReader(spec.Initial)}
@@ -46,7 +54,7 @@ func (a *App) openPluginDialog(runtime *plugin.Runtime, spec plugin.Dialog) tea.
 	}
 	if err != nil {
 		store.DiscardReservations([]string{id})
-		return a.submitPluginDecision(pluginDecisionMsg{runtime, spec, map[string]any{"cancelled": true, "reason": err.Error()}})
+		return a.submitPluginDecision(pluginDecisionMsg{runtime: runtime, dialog: spec, data: map[string]any{"cancelled": true, "reason": err.Error()}})
 	}
 	a.pluginDialog = d
 	a.keyPending = nil
@@ -64,7 +72,7 @@ func (a *App) finishPluginDialog(data map[string]any) tea.Cmd {
 	if buffer, err := d.runtime.Surfaces().Buffer(d.buffer.ID); err == nil {
 		_, _ = d.runtime.Surfaces().Apply(plugin.SurfaceMutation{Operation: "buffer.delete", ID: buffer.ID, Owner: d.spec.Owner, Lease: d.spec.Lease, Expected: buffer.Revision})
 	}
-	return a.submitPluginDecision(pluginDecisionMsg{d.runtime, d.spec, data})
+	return a.submitPluginDecision(pluginDecisionMsg{runtime: d.runtime, dialog: d.spec, data: data})
 }
 
 // submitPluginDecision retries queue pressure without dropping or invoking a decision twice.
@@ -83,10 +91,13 @@ func (a *App) submitPluginDecision(m pluginDecisionMsg) tea.Cmd {
 	}
 	if err != nil {
 		m.runtime.DiscardScheduled([]string{m.dialog.ID})
+		if m.answers != nil {
+			m.runtime.AbortInvocation(m.dialog.Invocation, err)
+		}
 		a.notice = "lua dialog: " + err.Error()
 		return nil
 	}
-	pending := pluginResultMsg{Runtime: m.runtime, Owner: a.keyOwner(), Draft: a.Prompt.String(), Digest: configDigest(a.Config), Target: a.pluginTarget(), Keys: keymapDigest(a.Config), LeaseOwner: m.dialog.Owner, Lease: m.dialog.Lease}
+	pending := pluginResultMsg{Runtime: m.runtime, Owner: a.keyOwner(), Draft: a.Prompt.String(), Digest: configDigest(a.Config), Target: a.pluginTarget(), Keys: keymapDigest(a.Config), LeaseOwner: m.dialog.Owner, Lease: m.dialog.Lease, Answers: m.answers}
 	return func() tea.Msg {
 		select {
 		case pending.Result = <-result:
@@ -99,6 +110,7 @@ func (a *App) submitPluginDecision(m pluginDecisionMsg) tea.Cmd {
 
 // reconcilePluginDialog dismisses disposed owners and yields to native approval dialogs.
 func (a *App) reconcilePluginDialog() tea.Cmd {
+	a.reconcileQuestions()
 	d := a.pluginDialog
 	if d == nil {
 		return nil

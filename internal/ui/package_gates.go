@@ -67,7 +67,7 @@ func (a *App) packageGate(runtime *plugin.Runtime, definition plugin.GateDefinit
 			if err != nil {
 				return settle(decision{}, err)
 			}
-			return a.askPackage(ctx, runtime, plugin.InvocationRequest{Binding: definition.Binding(), Data: data}, func(data json.RawMessage, err error) tea.Cmd {
+			return a.askPackage(ctx, runtime, call, plugin.InvocationRequest{Binding: definition.Binding(), Data: data}, func(data json.RawMessage, err error) tea.Cmd {
 				return settle(readDecision(data, a.Variables.Redact), err)
 			})
 		},
@@ -86,7 +86,7 @@ func (a *App) preparation(runtime *plugin.Runtime, definition plugin.ToolDefinit
 				return settle(decision{}, err)
 			}
 			request := plugin.InvocationRequest{Binding: definition.Binding("prepare"), Data: data, Timeout: inlineTimeout}
-			return a.askPackage(ctx, runtime, request, func(data json.RawMessage, err error) tea.Cmd {
+			return a.askPackage(ctx, runtime, call, request, func(data json.RawMessage, err error) tea.Cmd {
 				var found struct {
 					Details *callDetails    `json:"details"`
 					State   json.RawMessage `json:"state"`
@@ -103,11 +103,12 @@ func (a *App) preparation(runtime *plugin.Runtime, definition plugin.ToolDefinit
 
 // askPackage puts a question about a call to a package and hands its one answer back on the event loop. an answer
 // that comes after the question is over is dropped.
-func (a *App) askPackage(ctx context.Context, runtime *plugin.Runtime, request plugin.InvocationRequest, answered func(json.RawMessage, error) tea.Cmd) tea.Cmd {
+func (a *App) askPackage(ctx context.Context, runtime *plugin.Runtime, call *pendingCall, request plugin.InvocationRequest, answered func(json.RawMessage, error) tea.Cmd) tea.Cmd {
 	invocation, err := runtime.BeginInvocation(ctx, request)
 	if err != nil {
 		return answered(nil, err)
 	}
+	call.gating.invocation = invocation.ID
 	a.workers.Add(1)
 	go func() {
 		defer a.workers.Done()

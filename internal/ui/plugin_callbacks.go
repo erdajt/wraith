@@ -34,6 +34,8 @@ type pluginResultMsg struct {
 	Event            string
 	Order            uint64
 	Drew             bool
+	Answers          *packageDialog
+	Back             func()
 	Result           plugin.Result
 }
 
@@ -141,6 +143,12 @@ func (a *App) applyPluginResult(m pluginResultMsg) (command tea.Cmd) {
 	}
 	a.pluginInvocation = m.Invocation
 	m.Result.Effects = slices.Clone(m.Result.Effects)
+	if m.Answers != nil && m.Back == nil {
+		owned := a.pluginOwns(m)
+		if m.Back = a.aside(m.Answers); owned {
+			m.Owner, m.Target = a.keyOwner(), a.pluginTarget()
+		}
+	}
 	for _, effect := range m.Result.Effects {
 		m.Explicit = m.Explicit || effect.Name == "surface.apply" || effect.Name == "dialog.open" || effect.Name == "workspace.query" || effect.Name == "workspace.cancel"
 	}
@@ -152,6 +160,7 @@ func (a *App) applyPluginResult(m pluginResultMsg) (command tea.Cmd) {
 		if !transferred {
 			for stopped := &m; stopped != nil; stopped = stopped.Parent {
 				a.noteEventOrder(*stopped)
+				a.closeAnswered(stopped.Answers)
 			}
 			if m.Invocation != "" {
 				err := m.Result.Err
@@ -296,6 +305,9 @@ func (a *App) applyPluginResult(m pluginResultMsg) (command tea.Cmd) {
 				a.notice = "lua dialog: invalid request"
 				return nil
 			}
+			if m.Back != nil {
+				m.Back()
+			}
 			cmd := a.openPluginDialog(m.Runtime, spec)
 			m.Result.Effects = m.Result.Effects[i+1:]
 			if owned {
@@ -412,7 +424,7 @@ func (a *App) applyPluginResult(m pluginResultMsg) (command tea.Cmd) {
 			return func() tea.Msg {
 				result := cmd()
 				if child, ok := result.(pluginResultMsg); ok {
-					child.Parent = &m
+					child.Parent, child.Back = &m, m.Back
 					child.Invocation = m.Invocation
 					child.Explicit, child.LeaseOwner, child.Lease = m.Explicit, m.LeaseOwner, m.Lease
 					if m.Resource != nil {
@@ -449,6 +461,7 @@ func (a *App) applyPluginResult(m pluginResultMsg) (command tea.Cmd) {
 		}
 	}
 	a.noteEventOrder(m)
+	a.closeAnswered(m.Answers)
 	if m.Parent != nil {
 		next := *m.Parent
 		next.Scheduled = append(slices.Clone(next.Scheduled), m.Scheduled...)

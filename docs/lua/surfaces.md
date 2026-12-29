@@ -189,6 +189,36 @@ input starts in insert mode. Escape enters normal mode, then cancels when presse
 
 requests resolve once. callbacks run only while their runtime and owner remain alive. unloading or replacing the owner closes its dialog and discards its callback. opening a dialog while another modal owns input returns a cancelled result instead of stealing focus. ordinary workspace actions cannot submit or alter the hidden conversation draft while a dialog owns input.
 
+### a dialog of a call
+
+inside a [gate](extensions.md#gates), a tool's `prepare` or a tool that is answered in place, a dialog is a question of the conversation that made the call, behind `wraith.capabilities.dialog_questions`. it is not refused with `busy` while the user types: it waits until input is free or `/pending` opens it, covers the rest of the screen, and is shown with the name of the agent when an agent made the call.
+
+```lua
+wraith.gates.add("ask_first", function(ctx)
+  local id = ctx.invocation.id
+  wraith.ui.select({
+    { id = "allow", label = "allow" },
+    { id = "reject", label = "reject", detail = "end the turn" },
+  }, { title = "allow " .. ctx.data.tool .. "?", label = "tool approval", safe = "reject" }, function(answer)
+    if answer.data.item_id == "allow" then
+      wraith.invocation.finish(id, { decision = "allow", asked = true })
+    else
+      wraith.invocation.finish(id, { decision = "stop", asked = true })
+    end
+  end)
+end)
+```
+
+- `label` is what the status line and `/pending` call it, the title without one.
+- `row` lets it wait as a line of the conversation instead of opening by itself.
+- `safe` is the item it starts on when it had to wait and opens by itself, so that a key meant for something else decides nothing.
+
+items with the ids `yes` and `no` are also chosen with `y` and `n`, wherever the cursor is.
+
+these three are for a dialog of a call: anywhere else the dialog is cancelled with a `reason`. a conversation asks one thing at a time, so a second dialog of the same call is cancelled as `busy`. one opened by the callback of the first takes its place at once. only the user's keys reach such a dialog, as they are mapped, never `wraith.input.feed`.
+
+the dialog goes with the call: when the turn is stopped, the packages are loaded again, a gate is gone or the time of the tool is over, it closes and its callback does not run. waiting for the user does not stop the clock, so a tool that asks should be `long`. a callback that raises an error ends the call's question too, and a gate that failed refuses the call.
+
 ## lifecycle, errors and limits
 
 setup can create buffers, windows and regions. creation reserves ids immediately but becomes visible only after configuration and host layout validation succeed. setup dialogs are scheduled after activation. explicit native projections become available at `ready`.

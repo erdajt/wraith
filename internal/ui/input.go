@@ -45,13 +45,30 @@ func editorMode(mode, pending string) string {
 
 // feedInput applies bounded native editing keys without remapping or invoking workspace actions.
 func (a *App) feedInput(sequence string) tea.Cmd {
+	if !a.inputAvailable() {
+		a.notice = noNativeInput
+		return nil
+	}
+	return a.typeInput(sequence)
+}
+
+const noNativeInput = "native input requires a prompt, conversation or read-only buffer"
+
+// questionOpen reports whether a package's question about a call has the keys.
+func (a *App) questionOpen() bool {
+	return a.asking() != nil && !a.editing && a.inputReader() == nil
+}
+
+// typeInput applies the native keys a key is mapped to, also in a package's question. what wraith itself asks takes
+// none: a package can map keys, and must not turn a refusal into an approval.
+func (a *App) typeInput(sequence string) tea.Cmd {
 	keys, err := keymap.ParseInput(sequence)
 	if err != nil {
 		a.notice = "input: " + err.Error()
 		return nil
 	}
-	if !a.inputAvailable() {
-		a.notice = "native input requires a prompt, conversation or read-only buffer"
+	if !a.questionOpen() && !a.inputAvailable() {
+		a.notice = noNativeInput
 		return nil
 	}
 
@@ -78,13 +95,16 @@ func (a *App) feedInput(sequence string) tea.Cmd {
 	owner := a.keyOwner()
 	var commands []tea.Cmd
 	for _, k := range prepared {
-		if owner != a.keyOwner() || !a.inputAvailable() {
+		asked := a.questionOpen()
+		if owner != a.keyOwner() || !asked && !a.inputAvailable() {
 			break
 		}
 		if m := a.previewMenu(); m != nil {
 			commands = append(commands, a.previewKey(m, k))
 		} else if a.pluginDialog != nil {
 			commands = append(commands, a.pluginDialogKey(k))
+		} else if asked {
+			commands = append(commands, a.menuKey(k))
 		} else if a.focusedSurfaceView() != nil {
 			commands = append(commands, a.pluginBufferKey(k))
 		} else if r := a.inputReader(); r != nil {

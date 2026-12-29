@@ -41,7 +41,7 @@ func (c *conversation) workingStatus(waited bool) bool {
 	if c.agentStopped || c.ended || c.ending != "" || c.held != nil || c.decision != nil {
 		return false
 	}
-	if c.popup.asks("room") {
+	if c.popup.asks("room") || c.popup.asks("package") {
 		return false
 	}
 

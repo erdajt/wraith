@@ -51,6 +51,11 @@ func (a *App) propose(q *question) tea.Cmd {
 	if a.protocol() != "blocks" {
 		return a.raise(q)
 	}
+	return a.wait(q)
+}
+
+// wait leaves a question as a row of the conversation until the user opens it.
+func (a *App) wait(q *question) tea.Cmd {
 	a.held = q
 	a.notice = "the " + q.label + " waits · enter on its row or /pending decides"
 	return nil
@@ -205,10 +210,10 @@ func (a *App) approveProposal() tea.Cmd {
 	return tea.Batch(cmd, a.notRun(request, "was not offered to the user and did not run", why))
 }
 
-// cautious moves an approval nobody asked to see onto its viewing choice.
+// cautious moves an approval nobody asked to see onto a choice that runs nothing.
 func (a *App) cautious() {
 	if a.wary && a.popup != nil {
-		a.popup.Index = max(0, slices.IndexFunc(a.popup.Items, func(i item) bool { return i.Value == "view" }))
+		a.popup.Index = max(0, slices.IndexFunc(a.popup.Items, func(i item) bool { return i.Value == cmp.Or(a.popup.Asks.safe, "view") }))
 	}
 	a.wary = false
 }

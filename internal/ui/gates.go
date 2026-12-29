@@ -60,7 +60,8 @@ type decision struct {
 func (d decision) refuses() bool { return d.Verdict == "deny" || d.Verdict == "stop" }
 
 // gating is how far a call has come with the gates it began with. asking is set while one has not answered, answer
-// holds what it said until the conversation is free, and launch is the request as it was decided on.
+// holds what it said until the conversation is free, and launch is the request as it was decided on. invocation is the
+// package's side of an open question.
 type gating struct {
 	asked         bool
 	began         []gateID
@@ -72,6 +73,7 @@ type gating struct {
 	closed        func()
 	launch        *proposal
 	edit          *userEdit
+	invocation    string
 }
 
 // withdraw ends an open question and forgets what the gates allowed.

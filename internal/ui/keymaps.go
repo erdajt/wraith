@@ -27,6 +27,9 @@ func (a *App) inputMode() string {
 		if a.popup.Reader != nil {
 			return "output." + editorMode(a.popup.Reader.Buffer.Mode, a.popup.Reader.Buffer.Pending)
 		}
+		if b := a.popup.Input; b != nil && a.popup.Kind == "question" {
+			return "buffer." + editorMode(b.Mode, b.Pending)
+		}
 		return "picker"
 	}
 	if a.commandMode {
@@ -185,7 +188,7 @@ func (a *App) mapKey(k tea.KeyMsg, defaults, expired bool) tea.Cmd {
 			}
 		}
 		if match.Input != "" {
-			return a.feedInput(match.Input)
+			return a.typeInput(match.Input)
 		}
 		a.mouseSelection = nil
 		return a.runAction(match.Action, "")
@@ -238,7 +241,7 @@ func (a *App) keymapTimeout(serial uint64) tea.Cmd {
 			}
 		}
 		if match.Input != "" {
-			return a.feedInput(match.Input)
+			return a.typeInput(match.Input)
 		}
 		a.mouseSelection = nil
 		return a.runAction(match.Action, "")

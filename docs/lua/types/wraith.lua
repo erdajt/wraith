@@ -110,6 +110,7 @@ wraith.capabilities = {
 	activity_region = true,
 	job_event_labels = true,
 	dialogs = true,
+	dialog_questions = true,
 	window_ratios = true,
 	window_area = true,
 	terminals = true,

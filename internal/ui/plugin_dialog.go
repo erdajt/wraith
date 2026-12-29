@@ -5,6 +5,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/erdajt/wraith/internal/plugin"
+	"github.com/erdajt/wraith/internal/vim"
 )
 
 type pluginDialog struct {
@@ -125,15 +126,21 @@ func (a *App) pluginDialogInput(k tea.KeyMsg) tea.Cmd {
 	if key == "esc" && d.reader.Buffer.Mode == "normal" || key == "ctrl+c" {
 		return a.finishPluginDialog(map[string]any{"cancelled": true})
 	}
-	before := d.reader.Buffer.String()
-	d.reader.Buffer.Key(key, string(k.Runes))
-	if len(d.reader.Buffer.String()) > 64<<10 {
-		d.reader.Buffer.SyncText(before, true)
+	cmd := a.editInput(d.reader.Buffer, k)
+	d.buffer.Lines = strings.Split(d.reader.Buffer.String(), "\n")
+	return cmd
+}
+
+// editInput applies one key to the text field of a dialog and copies what it yanks.
+func (a *App) editInput(b *vim.Buffer, k tea.KeyMsg) tea.Cmd {
+	before := b.String()
+	b.Key(k.String(), string(k.Runes))
+	if len(b.String()) > 64<<10 {
+		b.SyncText(before, true)
 		a.notice = "input exceeds 64 kib"
 	}
-	d.buffer.Lines = strings.Split(d.reader.Buffer.String(), "\n")
-	if d.reader.Buffer.Yanked {
-		return a.copyText(string(d.reader.Buffer.Register), d.reader.Buffer.Linewise)
+	if b.Yanked {
+		return a.copyText(string(b.Register), b.Linewise)
 	}
 	return nil
 }
