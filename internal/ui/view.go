@@ -133,8 +133,12 @@ func (a *App) workspaceNotice(p palette, fading bool) (string, int, int) {
 	waitingText := ""
 	if waiting != "" {
 		waitingText = waiting + " waiting" + tip(" · ", "/pending opens it now", p)
+		how := a.unresolved()
+		if how != "" {
+			waitingText = waiting + " waiting · " + how
+		}
 		status = waitingText
-		if a.shown.notice != "" {
+		if a.shown.notice != "" && a.shown.notice != how {
 			status += " · " + a.noticeText(a.shown.notice, p)
 		}
 	}

@@ -12,11 +12,12 @@ import (
 )
 
 // sessionCommand handles session navigation, export, retry and terminal restart commands.
-// retry is the user's word to go on, so the turn gets its full allowance again.
+// retry is the user's word to go on, so the turn gets its full allowance again. while file history has to be settled
+// it does that first, and leaves a reply that is being written alone.
 func (a *App) sessionCommand(name, arg string) tea.Cmd {
 	switch name {
 	case "clear", "retry":
-		if a.busy && a.onScreen() {
+		if a.busy && a.onScreen() && (name == "clear" || a.unresolved() == "") {
 			said := map[string]string{"clear": "a new chat", "retry": "asking again"}[name]
 			return a.afterStop(name, said, func() tea.Cmd { return a.sessionCommand(name, arg) })
 		}

@@ -13,6 +13,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/erdajt/wraith/internal/chatgpt"
 	"github.com/erdajt/wraith/internal/config"
+	"github.com/erdajt/wraith/internal/contextual"
 	"github.com/erdajt/wraith/internal/editor"
 	"github.com/erdajt/wraith/internal/fsutil"
 	"github.com/erdajt/wraith/internal/keymap"
@@ -117,6 +118,7 @@ type App struct {
 	pluginLoadCancel   context.CancelFunc
 	plugins            *plugin.Runtime
 	gates              []gate
+	tools              map[string]tool
 	pluginManifest     plugin.Manifest
 	pluginDiagnostics  []string
 	pluginSerial       uint64
@@ -266,6 +268,7 @@ func New(c config.Config, p config.Paths, s session.Session, demo bool, extensio
 	a := &App{inputIndex: -1, Directory: dir, Config: c, Paths: p, Store: store.Store{Root: p.Data}, conversation: &conversation{Session: s, Client: provider.New(c), notice: opening(c)}, Instructions: string(instructions), Prompt: vim.New(), width: 100, height: 30, conversationView: &conversationView{chatCursor: -1, follow: true}, focus: "prompt", events: make(chan tea.Msg, 128), done: make(chan struct{}), demo: demo}
 
 	a.shown = a.conversation
+	a.tools = map[string]tool{contextual.CommandTool: a.commandTool()}
 	a.gates = []gate{{"approval", a.approval}}
 	a.pictures = terminalOutput()
 	a.resetPrompt(s.Draft)

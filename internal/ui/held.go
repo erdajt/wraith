@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"cmp"
 	"slices"
 	"time"
 
@@ -131,16 +132,41 @@ func (a *App) unlend() {
 	}
 }
 
-// waiting names the first question that waits for the user, on screen or beside it.
+// unresolved says how the user settles work on file history that waits for them, and is empty when none does. no
+// request goes on before that.
+func (a *App) unresolved() string {
+	switch work := a.historyWork; {
+	case work == nil || work.phase != nil:
+		return ""
+	case work.command != nil || work.file != nil:
+		return historyUnsaved
+	}
+	return historyUnresolved
+}
+
+// blocked names the call of a conversation that waits for file history to be settled.
+func (a *App) blocked(c *conversation) string {
+	if call := c.taken(); call != nil && a.unresolved() != "" {
+		return cmp.Or(a.toolOf(call.Name).label, "call to "+call.Name)
+	}
+	return ""
+}
+
+// waiting names the first question or request that waits for the user, on screen or beside it.
 func (a *App) waiting() string {
 	if a.shown.held != nil {
 		return a.shown.held.label
+	}
+	if call := a.blocked(a.shown); call != "" {
+		return call
 	}
 	label := ""
 	for _, c := range a.beside() {
 		asks := "request"
 		if c.held != nil {
 			asks = c.held.label
+		} else if call := a.blocked(c); call != "" {
+			asks = call
 		} else if c.popup == nil || c == a.lent {
 			continue
 		}

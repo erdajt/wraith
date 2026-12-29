@@ -6,7 +6,6 @@ import (
 	"slices"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/erdajt/wraith/internal/contextual"
 	"github.com/erdajt/wraith/internal/session"
 )
 
@@ -84,7 +83,7 @@ func (a *App) askGates(call *pendingCall) tea.Cmd {
 		call.gating.withdraw()
 		a.prepareCall(call)
 		if err := call.prepared.err; err != nil {
-			call.gating.answer = unmade(call, err)
+			call.gating.answer = a.unmade(call, err)
 		}
 	}
 	if call.gating.answer != nil {
@@ -126,9 +125,9 @@ func checked(name string, call *pendingCall, d decision, err error) *decision {
 }
 
 // unmade refuses a call that could not be prepared.
-func unmade(call *pendingCall, err error) *decision {
+func (a *App) unmade(call *pendingCall, err error) *decision {
 	d := refusal(call, err.Error())
-	if call.Name != contextual.CommandTool {
+	if a.toolOf(call.Name).label == "" {
 		d.failed = err
 	}
 	return d

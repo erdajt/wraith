@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"reflect"
@@ -9,27 +10,12 @@ import (
 	"unicode/utf8"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/erdajt/wraith/internal/contextual"
 	"github.com/erdajt/wraith/internal/modeltool"
 	"github.com/erdajt/wraith/internal/plugin"
 	"github.com/erdajt/wraith/internal/provider"
 	"github.com/erdajt/wraith/internal/session"
 	"github.com/erdajt/wraith/internal/variables"
 )
-
-// inline finds the definition of a tool that is answered in place: no approval, no job, and its reply is
-// what the assistant reads next.
-func (a *App) inline(name string) (plugin.ToolDefinition, bool) {
-	if a.plugins == nil || name == "" {
-		return plugin.ToolDefinition{}, false
-	}
-	definitions := a.plugins.Manifest().Tools
-	index := slices.IndexFunc(definitions, func(d plugin.ToolDefinition) bool { return d.Name == name && d.Inline })
-	if index < 0 {
-		return plugin.ToolDefinition{}, false
-	}
-	return definitions[index], true
-}
 
 // runCall takes the call the assistant asked for one step further: to its gates, and once they allowed it to its
 // start. a tool answered in place starts when the context has room. a command of the user's own that waits to be
@@ -39,14 +25,13 @@ func (a *App) runCall() tea.Cmd {
 	if a.admission != nil {
 		return nil
 	}
-	command := a.taken() != nil && a.taken().Name == contextual.CommandTool
 	if a.agentStopped {
 		a.passCall()
 		return nil
 	}
 	a.reconcileCall()
 	call := a.taken()
-	if call == nil || a.historyWork != nil && !command {
+	if call == nil || a.historyWork != nil {
 		return nil
 	}
 	if call.made != nil {
@@ -59,17 +44,13 @@ func (a *App) runCall() tea.Cmd {
 		return nil
 	}
 
-	request := call.Call
+	t := a.toolOf(call.Name)
 	if call.gating.asking == nil && call.gating.launch == nil && a.outOfCalls() {
-		if !command && !a.canContinue() {
+		if !a.canContinue() {
 			return nil
 		}
 		a.passCall()
-		if command {
-			a.refuseCall("requested command")
-		} else {
-			a.refuseCall("call to " + request.Name)
-		}
+		a.refuseCall(cmp.Or(t.label, "call to "+call.Name))
 		return nil
 	}
 	if p := a.proposal; p != nil && p.call != call {
@@ -78,8 +59,8 @@ func (a *App) runCall() tea.Cmd {
 	if a.gated(call) {
 		return a.askGates(call)
 	}
-	if _, inline := a.inline(request.Name); !inline {
-		if a.historyWork != nil || call.gating.launch == nil && !a.canContinue() {
+	if t.run == nil {
+		if call.gating.launch == nil && !a.canContinue() {
 			return nil
 		}
 		return a.startCall(call)
@@ -103,7 +84,7 @@ func (a *App) runCall() tea.Cmd {
 		}
 		return a.deferCall()
 	}
-	return a.makeCall(call, budget, a.runInPlace)
+	return a.makeCall(call, budget, t.run)
 }
 
 // preparedCall is what a call runs with: its tool and its arguments with the private values in them, taken once
@@ -126,8 +107,7 @@ func (a *App) preparedNow(call *pendingCall) bool {
 	return p.definition.Name == "" || slices.ContainsFunc(a.plugins.Manifest().Tools, func(d plugin.ToolDefinition) bool { return reflect.DeepEqual(d, p.definition) })
 }
 
-// prepareCall finds the tool of a call and fills in its private values. a command keeps its references: they are
-// filled in where it is approved.
+// prepareCall lets the tool of a call check it and fill in its private values.
 func (a *App) prepareCall(call *pendingCall) {
 	err := a.refreshVariables()
 	p := &preparedCall{runtime: a.plugins, variables: a.Variables, err: err}
@@ -135,25 +115,7 @@ func (a *App) prepareCall(call *pendingCall) {
 	if err != nil {
 		return
 	}
-	if call.Name == contextual.CommandTool {
-		_, p.err = contextual.Command(call.Call)
-		return
-	}
-	if a.plugins == nil {
-		p.err = errors.New("no tool named " + call.Name + " is available now")
-		return
-	}
-
-	manifest := a.plugins.Manifest()
-	index := slices.IndexFunc(manifest.Tools, func(d plugin.ToolDefinition) bool { return d.Name == call.Name })
-	if index < 0 {
-		p.err = errors.New("no tool named " + call.Name + " is available now")
-		return
-	}
-	p.definition = manifest.Tools[index]
-	if p.schema, p.err = manifest.ToolCatalog.Schema(call.Name); p.err == nil {
-		p.arguments, p.err = resolveToolArguments(call.Arguments, a.Variables, p.schema, p.definition.FreeText)
-	}
+	p.err = a.toolOf(call.Name).prepare(call, p)
 }
 
 // replyOf is the row and the reply of a call to a tool, or why it could not be made.

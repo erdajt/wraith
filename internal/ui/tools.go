@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 
@@ -15,6 +16,67 @@ import (
 
 // inlineTimeout is the longest a tool answered in place may take to reply.
 const inlineTimeout = 30 * time.Second
+
+// tool is how the loop makes a call. it tells the loop what it has to know of a command, a job or a tool answered in
+// place, which it knows none of by name.
+type tool struct {
+	// label is what a refusal calls it, where the tool has no row of its own to say so on.
+	label string
+	// free says that nobody is asked about it, as nobody is about a tool answered in place.
+	free bool
+	// prepare checks a call and fills in what it runs with.
+	prepare func(*pendingCall, *preparedCall) error
+	// propose is what a call would run, ask puts that to whoever decides, and start runs it. a tool answered in place
+	// has run in place of the three.
+	propose func(*pendingCall) (*proposal, error)
+	ask     func() tea.Cmd
+	start   func(p *proposal, asked bool) tea.Cmd
+	run     toolRun
+}
+
+// toolOf returns the tool of the application's own with a name, or that of a package.
+func (a *App) toolOf(name string) tool {
+	if t, own := a.tools[name]; own {
+		return t
+	}
+	t := tool{
+		prepare: a.preparePackageCall, propose: a.proposeJob, ask: a.offer,
+		start: func(p *proposal, _ bool) tea.Cmd { return a.runExtension(*p) },
+	}
+	definition, _ := a.packageTool(name)
+	t.free = definition.Approval == "none"
+	if definition.Inline {
+		t.run = a.runInPlace
+	}
+	return t
+}
+
+// packageTool finds the definition of a tool that a package registered.
+func (a *App) packageTool(name string) (plugin.ToolDefinition, bool) {
+	if a.plugins == nil {
+		return plugin.ToolDefinition{}, false
+	}
+	definitions := a.plugins.Manifest().Tools
+	index := slices.IndexFunc(definitions, func(d plugin.ToolDefinition) bool { return d.Name == name })
+	if index < 0 {
+		return plugin.ToolDefinition{}, false
+	}
+	return definitions[index], true
+}
+
+// preparePackageCall checks a call against the schema of its tool and fills in its private values.
+func (a *App) preparePackageCall(call *pendingCall, p *preparedCall) (err error) {
+	definition, found := a.packageTool(call.Name)
+	if !found {
+		return errors.New("no tool named " + call.Name + " is available now")
+	}
+	p.definition = definition
+	if p.schema, err = a.plugins.Manifest().ToolCatalog.Schema(call.Name); err != nil {
+		return err
+	}
+	p.arguments, err = resolveToolArguments(call.Arguments, a.Variables, p.schema, definition.FreeText)
+	return err
+}
 
 // toolCall is a call that is out to its tool, from the moment it is made until its reply is stored. budget is the
 // room, in bytes, the conversation has for the reply; queries made inside invocation, the extension's side of the

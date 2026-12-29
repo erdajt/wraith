@@ -19,6 +19,7 @@ const (
 	historyInspectionPending = "command evidence waits for file history inspection · /retry or /file-recovery"
 	historyRecoveryPending   = "command evidence waits for file recovery · /file-recovery"
 	historyUnresolved        = "file history remains unresolved · settle it with /retry or /file-recovery"
+	historyUnsaved           = "file history could not be saved · /retry tries again"
 )
 
 type historyReadiness struct {

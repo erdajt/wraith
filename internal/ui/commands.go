@@ -114,6 +114,10 @@ func (a *App) runNativeCommand(name, arg string) tea.Cmd {
 			a.notice = "nothing is waiting to be asked"
 			return nil
 		}
+		if how := a.unresolved(); how != "" {
+			a.notice = how
+			return nil
+		}
 		if a.held != nil {
 			cmd := a.openHeld(true)
 			if a.held != nil {

@@ -380,3 +380,70 @@ func TestAStoppedTurnAnswersACallNobodyWasAskedAbout(t *testing.T) {
 		t.Fatalf("%+v", m)
 	}
 }
+
+// TestARequestIsPutToTheUserOnceFileHistoryIsFree holds the question about every kind of call until then.
+func TestARequestIsPutToTheUserOnceFileHistoryIsFree(t *testing.T) {
+	for name, arguments := range askedCalls {
+		a, _ := approvalApp(t, "")
+		a.historyWork = &historyOperation{}
+		makes(a, name, arguments)
+		if a.popup != nil || a.taken() == nil {
+			t.Fatalf("%s did not wait", name)
+		}
+		a.historyWork = nil
+		a.advance()
+		if a.popup == nil || a.popup.Kind != "approval" {
+			t.Fatalf("%s did not ask afterwards: %q", name, a.notice)
+		}
+	}
+}
+
+// TestARequestSaysThatItWaitsForFileHistory tells the user what to settle, also in a conversation beside the one on
+// screen, where the request itself cannot be opened yet.
+func TestARequestSaysThatItWaitsForFileHistory(t *testing.T) {
+	for name, arguments := range askedCalls {
+		for _, fails := range []string{"before", "after", "beside"} {
+			a, _ := approvalApp(t, "")
+			a.width, a.height = 160, 40
+			how := map[bool]string{true: historyUnsaved, false: historyUnresolved}[name == "request_command"]
+			a.historyWork = &historyOperation{phase: &historyPhase{}}
+			if how == historyUnsaved {
+				a.historyWork.command = &commandCaptureWork{}
+			}
+			if fails == "before" {
+				a.historyWork.phase = nil
+			}
+			makes(a, name, arguments)
+			a.historyWork.phase = nil
+			if fails == "beside" {
+				asking := a.conversation
+				a.background = map[string]*conversation{asking.Session.ID: asking}
+				a.conversation = &conversation{Session: session.New("other")}
+				a.shown = a.conversation
+			}
+			if line, _, _ := a.workspaceNotice(a.Config.Palette(), false); !strings.Contains(line, "waiting · "+how) || strings.Contains(line, "/pending") {
+				t.Fatalf("%s, %s: the status line says %q", name, fails, line)
+			}
+			if a.runCommand("pending"); a.notice != how {
+				t.Fatalf("%s, %s: /pending says %q", name, fails, a.notice)
+			}
+			a.historyWork = nil
+		}
+	}
+}
+
+// TestRetrySettlesFileHistoryBesideARunningReply does not cancel a reply for work that belongs to another conversation.
+func TestRetrySettlesFileHistoryBesideARunningReply(t *testing.T) {
+	a := fixture(t)
+	for _, unsettled := range []bool{true, false} {
+		cancelled := false
+		a.busy, a.cancel, a.historyWork = true, func() { cancelled = true }, nil
+		if unsettled {
+			a.historyWork = &historyOperation{}
+		}
+		if a.runCommand("retry"); cancelled == unsettled {
+			t.Fatalf("unsettled %t: the reply was cancelled %t", unsettled, cancelled)
+		}
+	}
+	a.busy, a.historyWork = false, nil
+}
