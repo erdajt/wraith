@@ -23,7 +23,7 @@ ant auth login        # once, in a terminal of your own; opens the console in a 
 wraith --provider anthropic --model claude-opus-5-5
 ```
 
-`ant` is anthropic's cli (`go install github.com/anthropics/anthropic-cli/v2/cmd/ant@latest`, or `brew install anthropics/tap/ant`). the sign-in is a console account, separate from a claude.ai plan and billed to the console organization you pick; the sdk keeps its token fresh, and `ant auth logout` removes it. a key works as before: `key_env` or `api_key` on the profile win over everything the sdk would find. `base_url` names the api with or without its `/v1`.
+`ant` is anthropic's cli (`go install github.com/anthropics/anthropic-cli/v2/cmd/ant@latest`, or `brew install anthropics/tap/ant`). the sign-in is a console account, separate from a claude.ai plan and billed to the console organization you pick; the sdk keeps its token fresh, and `ant auth logout` removes it. the sdk refuses sign-in files with permissions that are too open; `chmod 600` on the file wraith names repairs that. a key works as before: `key_env` or `api_key` on the profile win over everything the sdk would find. `base_url` names the api with or without its `/v1`.
 
 a claude.ai subscription is used through the `claude` profile, which runs the unmodified `claude` program you signed in to: anthropic allows a subscription in its own applications only, so wraith does not sign in to claude.ai itself.
 

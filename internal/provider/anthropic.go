@@ -1,6 +1,7 @@
 package provider
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -12,6 +13,7 @@ import (
 	"time"
 
 	"github.com/anthropics/anthropic-sdk-go/v2"
+	sdkconfig "github.com/anthropics/anthropic-sdk-go/v2/config"
 	"github.com/anthropics/anthropic-sdk-go/v2/option"
 	"github.com/erdajt/wraith/internal/modeltool"
 	"github.com/erdajt/wraith/internal/ollama"
@@ -63,9 +65,30 @@ func anthropicError(err error) error {
 		}
 		return errors.New(said)
 	case strings.Contains(err.Error(), "no Anthropic credentials found"):
+		if refused := refusedSignIn(); refused != nil {
+			return refused
+		}
 		return errors.New("no anthropic credential: set " + "ANTHROPIC_API_KEY" + " or the profile's key, or sign in to the console with `ant auth login`")
 	}
 	return err
+}
+
+// refusedSignIn says why the sdk does not use the console sign-in saved on this machine, or nothing when none is saved.
+// a notice is cut at the end of its line, so what repairs the sign-in comes first and where it is comes last.
+func refusedSignIn() error {
+	if profile, set := os.LookupEnv("ANTHROPIC_PROFILE"); set && profile == "" {
+		return errors.New("ANTHROPIC_PROFILE is set but empty: unset it to use the anthropic sign-in of this machine")
+	}
+	_, err := sdkconfig.LoadConfig()
+	if err == nil || errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+
+	reason := cmp.Or(errors.Unwrap(err), err).Error()
+	if problem, repair, found := strings.Cut(reason, "Fix: "); found {
+		reason = repair + " · " + strings.TrimSpace(problem)
+	}
+	return fmt.Errorf("anthropic sign-in refused: %s (in %s)", reason, sdkconfig.DefaultDir())
 }
 
 // Anthropic streams a messages response through the official sdk and accumulates content, thinking and usage.
