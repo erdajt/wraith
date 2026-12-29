@@ -6,7 +6,7 @@
 
 **your models. vim keys. commands you approve.**
 
-a terminal workspace for cybersecurity research, code review and lab work.
+a terminal workspace for working with language models.
 
 [install](docs/getting-started.md) · [docs](docs/README.md) · [lua](docs/plugins.md) · [packages](docs/lua/packages.md) · [screenshots](docs/screenshots.md)
 

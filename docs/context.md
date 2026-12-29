@@ -1,6 +1,6 @@
 # context and compaction
 
-wraith builds each chat request from its cybersecurity system prompt, global user instructions, exact pins, the compacted working state, the fact ledger, and current conversation messages. reasoning returned by the model is stored for display and recovery but is not replayed as conversation content.
+wraith builds each chat request from its general system prompt, global user instructions, exact pins, the compacted working state, the fact ledger, and current conversation messages. reasoning returned by the model is stored for display and recovery but is not replayed as conversation content.
 
 `/remember` and `/instructions` apply across chats. `/pin` is for exact details that must remain in this chat's active context: targets, constraints, identifiers, paths or decisions. `/context` reports estimates and the last token count measured by ollama. the header's `~` marks an estimate, not an exact tokenizer count.
 

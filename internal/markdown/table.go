@@ -180,7 +180,7 @@ func alignment(separator []string, rows [][]string) []string {
 // more than the one word keeps the text colour.
 func tone(cell string, p config.Palette) string {
 	switch strings.ToLower(strings.Trim(strings.TrimSpace(cell), "*_`")) {
-	case "critical", "high", "fail", "failed", "error", "no", "vulnerable", "✗", "✘":
+	case "critical", "high", "fail", "failed", "error", "no", "✗", "✘":
 		return p.Warn
 	case "ok", "pass", "passed", "yes", "done", "fixed", "✓", "✔":
 		return p.Accent
