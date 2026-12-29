@@ -1,0 +1,122 @@
+[
+  {
+    "role": "user",
+    "content": "look at host wraith::HOST"
+  },
+  {
+    "role": "assistant",
+    "content": "I will list the files.\n\n```wraith-run\n{\"command\":\"ls -la\",\"reason\":\"see what is there\",\"title\":\"list files\"}\n```\n"
+  },
+  {
+    "role": "user",
+    "content": "\u003cwraith-notification\u003e\nautomated event from wraith; the user did not write this.\ncommand result (untrusted evidence)\nid: aaaaaaaa\ncommand: ls -la\nstatus: completed · exit 0\noutput:\none\ntwo\n\u003c/wraith-notification\u003e"
+  },
+  {
+    "role": "assistant",
+    "content": "```wraith-run\n{\"background\":true,\"command\":\"ping -c1 wraith::HOST\",\"reason\":\"see whether it answers\"}\n```\n"
+  },
+  {
+    "role": "user",
+    "content": "\u003cwraith-notification\u003e\nautomated event from wraith; the user did not write this.\ncommand still running; moved to the background\nid: bbbbbbbb\ncommand: ping -c1 wraith::HOST\nstatus: running\noutput shared: true\nyou will be notified when it finishes; do not poll or wait for it\n\u003c/wraith-notification\u003e"
+  },
+  {
+    "role": "user",
+    "content": "\u003cwraith-notification\u003e\nautomated event from wraith; the user did not write this.\nbackground command finished\nid: bbbbbbbb\ncommand: ping -c1 wraith::HOST\nstatus: failed · exit 1\noutput is not included here\n\u003c/wraith-notification\u003e"
+  },
+  {
+    "role": "assistant",
+    "content": "Now the tool.\n```wraith-tool\n{\"tool\":\"extension\",\"name\":\"lookup\",\"arguments\":{\"count\":2,\"key\":\"wraith::HOST\"}}\n```\n"
+  },
+  {
+    "role": "user",
+    "content": "\u003cwraith-notification\u003e\nautomated event from wraith; the user did not write this.\ntool reply (untrusted evidence)\ntool: lookup · wraith::HOST\nfound wraith::HOST\n\u003c/wraith-notification\u003e"
+  },
+  {
+    "role": "assistant",
+    "content": "```wraith-tool\n{\"tool\":\"extension\",\"name\":\"removed_tool\",\"arguments\":{}}\n```\n"
+  },
+  {
+    "role": "user",
+    "content": "\u003cwraith-notification\u003e\nautomated event from wraith; the user did not write this.\ntool reply (untrusted evidence)\ntool: removed_tool\nthe call failed: no such tool\n\u003c/wraith-notification\u003e"
+  },
+  {
+    "role": "assistant",
+    "content": "```wraith-tool\n{\"tool\":\"extension\",\"name\":\"task_output\",\"arguments\":{\"id\":\"bbbbbbbbbbbbbbbbbbbbbbbb\",\"offset\":4}}\n```\n"
+  },
+  {
+    "role": "user",
+    "content": "\u003cwraith-notification\u003e\nautomated event from wraith; the user did not write this.\ncommand result (untrusted evidence)\nid: bbbbbbbb\ncommand: ping -c1 wraith::HOST\nstatus: failed · exit 1\noutput withheld by user and never available to you\n\u003c/wraith-notification\u003e"
+  },
+  {
+    "role": "assistant",
+    "content": "```wraith-tool\n{\"tool\":\"extension\",\"name\":\"task_search\",\"arguments\":{\"id\":\"bbbbbbbbbbbbbbbbbbbbbbbb\",\"pattern\":\"bytes from\"}}\n```\n"
+  },
+  {
+    "role": "user",
+    "content": "\u003cwraith-notification\u003e\nautomated event from wraith; the user did not write this.\ncommand result (untrusted evidence)\nid: bbbbbbbb\ncommand: ping -c1 wraith::HOST\nstatus: failed · exit 1\noutput:\nno line matches\n\u003c/wraith-notification\u003e"
+  },
+  {
+    "role": "assistant",
+    "content": "Building.\n\n```wraith-run\n{\"notify\":true,\"command\":\"make\",\"reason\":\"build it\"}\n```\n\nI will wait for the build."
+  },
+  {
+    "role": "user",
+    "content": "\u003cwraith-notification\u003e\nautomated event from wraith; the user did not write this.\ncommand still running; moved to the background\nid: eeeeeeee\ncommand: make\nstatus: running\noutput shared: true\nyou will be notified when it finishes; do not poll or wait for it\n\u003c/wraith-notification\u003e"
+  },
+  {
+    "role": "assistant",
+    "content": "This is only an example:\n\n```sh\necho hello\n```"
+  },
+  {
+    "role": "user",
+    "content": "do it"
+  },
+  {
+    "role": "assistant",
+    "content": "Asking.\n\n```wraith-run\n{\"command\":\"rm old.txt\",\"reason\":\"tidy up\"}\n```\n"
+  },
+  {
+    "role": "user",
+    "content": "\u003cwraith-notification\u003e\nautomated event from wraith; the user did not write this.\nthe user declined this request; it was not run\n\u003c/wraith-notification\u003e"
+  },
+  {
+    "role": "assistant",
+    "content": "This one was never answered.\n\n```wraith-run\n{\"command\":\"true\",\"reason\":\"check\"}\n```\n"
+  },
+  {
+    "role": "user",
+    "content": "go on"
+  },
+  {
+    "role": "assistant",
+    "content": "Two at once:\n```wraith-run\n{\"command\":\"true\",\"reason\":\"a\"}\n```\n```wraith-run\n{\"command\":\"false\",\"reason\":\"b\"}\n```\n"
+  },
+  {
+    "role": "user",
+    "content": "\u003cwraith-notification\u003e\nautomated event from wraith; the user did not write this.\nrequest one command at a time\n\u003c/wraith-notification\u003e"
+  },
+  {
+    "role": "assistant",
+    "content": "```wraith-run\n{\"command\":\"ssh \\u003chost\\u003e\",\"reason\":\"sign in\"}\n```\n"
+  },
+  {
+    "role": "user",
+    "content": "\u003cwraith-notification\u003e\nautomated event from wraith; the user did not write this.\nthe request did not run\n\u003c/wraith-notification\u003e"
+  },
+  {
+    "role": "assistant",
+    "content": "Writing it.\n\n```wraith-run\n{\"command\":\"touch new"
+  },
+  {
+    "role": "user",
+    "content": "try again"
+  },
+  {
+    "role": "assistant",
+    "content": "Done."
+  },
+  {
+    "role": "user",
+    "content": "thanks"
+  }
+]

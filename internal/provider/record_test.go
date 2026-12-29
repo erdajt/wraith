@@ -1,0 +1,163 @@
+package provider
+
+import (
+	"bytes"
+	"encoding/json"
+	"flag"
+	"io"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/erdajt/wraith/internal/config"
+	"github.com/erdajt/wraith/internal/contextual"
+	"github.com/erdajt/wraith/internal/modeltool"
+	"github.com/erdajt/wraith/internal/ollama"
+	"github.com/erdajt/wraith/internal/session"
+	"github.com/erdajt/wraith/internal/variables"
+)
+
+var record = flag.Bool("record", false, "write the requests in testdata/requests anew")
+
+// recordedConversation holds every way a call and its answer are found in saved conversations.
+func recordedConversation() session.Session {
+	id := func(digit string) string { return strings.Repeat(digit, 24) }
+	block := func(marker, body string) string { return "```" + marker + "\n" + body + "\n```" }
+	say := func(role, content string) session.Message { return session.Message{Role: role, Content: content} }
+
+	s := session.New("recorded-model")
+	s.Messages = []session.Message{
+		say("user", "look at host private.example"),
+		say("assistant", "I will list the files.\n\n"+block("wraith-run", `{"title":"list files","command":"ls -la","reason":"see what is there"}`)),
+		session.Evidence{ID: id("a"), Kind: "result", Command: "ls -la", Status: "completed", Output: "one\ntwo\n"}.Message(),
+		say("assistant", block("wraith-run", `{"command":"ping -c1 private.example","reason":"see whether it answers","background":true}`)),
+		session.Evidence{ID: id("b"), Kind: "started", Command: "ping -c1 private.example", Status: "running"}.Message(),
+		session.Evidence{ID: id("b"), Kind: "finished", Command: "ping -c1 private.example", Status: "failed", ExitCode: 1}.Message(),
+		say("assistant", "Now the tool.\n"+block("wraith-tool", `{"tool":"extension","name":"lookup","arguments":{"key":"private.example","count":2}}`)),
+		session.Evidence{ID: id("c"), Kind: "reply", Tool: "lookup", Command: `lookup {"key":"private.example","count":2}`, Status: "completed", Output: "found private.example"}.Message(),
+		say("assistant", block("wraith-tool", `{"tool":"extension","name":"removed_tool","arguments":{}}`)),
+		session.Evidence{ID: id("d"), Kind: "reply", Tool: "removed_tool", Command: `removed_tool {}`, Error: "no such tool"}.Message(),
+		say("assistant", block("wraith-tool", `{"tool":"poll","id":"`+id("b")+`","offset":4}`)),
+		session.Evidence{ID: id("b"), Kind: "result", Command: "ping -c1 private.example", Hidden: true, Status: "failed", ExitCode: 1}.Message(),
+		say("assistant", block("wraith-tool", `{"tool":"output","id":"`+id("b")+`","pattern":"bytes from"}`)),
+		{Role: "user", Content: "command result\nno line matches", Evidence: &session.Evidence{ID: id("b"), Kind: "result", Command: "ping -c1 private.example", Status: "failed", ExitCode: 1, Output: "no line matches"}},
+		say("assistant", "Building.\n\n"+block("wraith-run", `{"command":"make","reason":"build it","notify":true}`)+"\n\nI will wait for the build."),
+		session.Evidence{ID: id("e"), Kind: "started", Command: "make", Status: "running"}.Message(),
+		say("assistant", "This is only an example:\n\n"+block("sh", "echo hello")),
+		say("user", "do it"),
+		say("assistant", "Asking.\n\n"+block("wraith-run", `{"command":"rm old.txt","reason":"tidy up"}`)),
+		{Role: "notice", Content: "the user declined this request; it was not run"},
+		say("assistant", "This one was never answered.\n\n"+block("wraith-run", `{"command":"true","reason":"check"}`)),
+		say("user", "go on"),
+		say("assistant", "Two at once:\n"+block("wraith-run", `{"command":"true","reason":"a"}`)+"\n"+block("wraith-run", `{"command":"false","reason":"b"}`)),
+		{Role: "notice", Content: "request one command at a time"},
+		say("assistant", block("wraith-run", `{"command":"ssh <host>","reason":"sign in"}`)),
+		{Role: "notice", Content: "the request did not run"},
+		{Role: "assistant", Content: "Writing it.\n\n```wraith-run\n{\"command\":\"touch new", Interrupted: true},
+		say("user", "try again"),
+		{Role: "assistant", Content: "Done.", Thinking: "kept private"},
+		say("user", "thanks"),
+	}
+	return s
+}
+
+// TestEveryProviderIsSentTheRecordedConversation keeps what each provider is sent for one conversation. only the
+// conversation is recorded: the system message and the tools change with the packages that write them. the ids of
+// native calls are positions in the conversation, so a build that names calls otherwise records them anew.
+func TestEveryProviderIsSentTheRecordedConversation(t *testing.T) {
+	parameters := json.RawMessage(`{"type":"object","properties":{"key":{"type":"string"},"count":{"type":"integer"},"id":{"type":"string"},"offset":{"type":"integer"},"pattern":{"type":"string"}}}`)
+	catalog, err := modeltool.NewCatalog([]modeltool.Definition{
+		{Name: "lookup", Description: "find a value", Parameters: parameters},
+		{Name: "task_output", Description: "read the output of a job", Parameters: parameters},
+		{Name: "task_search", Description: "search the output of a job", Parameters: parameters},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"ollama", "openai", "anthropic", "chatgpt", "claude"} {
+		for _, protocol := range []string{"native", "text"} {
+			if name == "claude" && protocol == "native" {
+				continue
+			}
+			t.Run(name+"/"+protocol, func(t *testing.T) {
+				client := signedIn(t, false)
+				c := config.Default()
+				if c.Provider = name; name != "chatgpt" {
+					client = New(c)
+					client.Profile.APIKey = "recorded-key"
+				}
+				client.Profile.ActionProtocol, client.Tools = protocol, catalog
+				client.Variables = variables.NewSnapshot([]variables.Entry{{Name: "HOST", Value: "private.example"}}, nil)
+
+				var sent []byte
+				client.HTTP.Transport = transport(func(r *http.Request) (*http.Response, error) {
+					sent, _ = io.ReadAll(r.Body)
+					return response(""), nil
+				})
+				input := filepath.Join(t.TempDir(), "input")
+				client.Profile.Command = []string{"sh", "-c", `cat > "$0"`, input}
+
+				s := recordedConversation()
+				_, _ = client.Chat(t.Context(), ollama.Request{Model: s.Model, ExecutionMode: "agent", RunIDs: s.RunIDs(), Messages: contextual.ForChat(s, c, "")}, nil)
+				if name == "claude" {
+					sent, _ = os.ReadFile(input)
+				}
+
+				got := conversationOf(t, name, sent)
+				if bytes.Contains(got, []byte("private.example")) || bytes.Contains(got, []byte("kept private")) {
+					t.Fatal("the request holds a private value or earlier thinking")
+				}
+				path := filepath.Join("testdata", "requests", name+"-"+protocol+".json")
+				if *record {
+					if err := os.WriteFile(path, got, 0o644); err != nil {
+						t.Fatal(err)
+					}
+				}
+				want, err := os.ReadFile(path)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if !bytes.Equal(got, want) {
+					t.Fatalf("the request changed; it is now\n%s", got)
+				}
+			})
+		}
+	}
+}
+
+// conversationOf returns the conversation of a request, laid out to be read, without the system message.
+func conversationOf(t *testing.T, provider string, sent []byte) []byte {
+	t.Helper()
+	conversation := json.RawMessage(sent)
+	if provider == "claude" {
+		_, after, _ := strings.Cut(string(sent), "Conversation JSON:\n")
+		conversation = json.RawMessage(after)
+	} else {
+		var body map[string]json.RawMessage
+		if err := json.Unmarshal(sent, &body); err != nil {
+			t.Fatalf("no request was sent: %v", err)
+		}
+		conversation = body["messages"]
+		if provider == "chatgpt" {
+			conversation = body["input"]
+		}
+	}
+
+	var messages []json.RawMessage
+	if err := json.Unmarshal(conversation, &messages); err != nil || len(messages) == 0 {
+		t.Fatalf("no conversation was sent: %v", err)
+	}
+	var first struct {
+		Role string `json:"role"`
+	}
+	if json.Unmarshal(messages[0], &first); first.Role == "system" {
+		messages = messages[1:]
+	}
+	out, err := json.MarshalIndent(messages, "", "  ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return append(out, '\n')
+}
