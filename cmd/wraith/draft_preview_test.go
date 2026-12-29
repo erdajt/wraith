@@ -190,9 +190,13 @@ require("shroud").setup({
 			t.Fatal(ctx.Err())
 		}
 	}
+	leaveInsert := func() {
+		t.Helper()
+		wait("INSERT")
+		send("\x1b")
+	}
 	quit := func() {
 		t.Helper()
-		send("\x1b")
 		wait("NORMAL")
 		send(":qa!\r")
 		wait("wraith-test-complete")
@@ -230,7 +234,10 @@ require("shroud").setup({
 			t.Fatalf("unexpected file %s: %v", filepath.Base(path), err)
 		}
 	}
-	wait("W R A I T H")
+	waitScreen("the status line", func(visible string) bool {
+		rows := strings.Split(visible, "\n")
+		return strings.Contains(visible, "W R A I T H") && strings.Contains(rows[len(rows)-1], "INSERT")
+	})
 	if decision == "mouse" {
 		send("check mouse selection\x13")
 		const header = 5
@@ -358,6 +365,7 @@ require("shroud").setup({
 		if !slices.Equal(resting, screen.Cells[header-1]) {
 			t.Fatal("completed answer header changed on later repaint")
 		}
+		leaveInsert()
 		quit()
 		copies, err = os.ReadFile(root + "/copies")
 		if err != nil || string(copies) != "x" || requests.Load() != 1 {
@@ -478,6 +486,7 @@ require("shroud").setup({
 		draft := "still typing after " + decision
 		send(draft)
 		wait(draft)
+		leaveInsert()
 		quit()
 		want := int32(1)
 		if decision == "revise" {
