@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -140,6 +141,38 @@ func TestDormantRootReferenceRejectsInterveningSessionSave(t *testing.T) {
 	saved, err := a.Store.Load(root)
 	if err != nil || saved.FileHistory != root || !slices.Equal(saved.Pins, []string{"changed during dormant read"}) || len(seen) != 1 || a.Session.FileHistory != "" {
 		t.Fatalf("fresh dormant retry lost context or changed another root: %+v, %v", saved, err)
+	}
+}
+
+// TestARootSavedWhileItIsReadIsReadAgain lets two agents start at once, where one saves the root the other reads.
+func TestARootSavedWhileItIsReadIsReadAgain(t *testing.T) {
+	a := fixture(t)
+	root := session.New("test-model")
+	root.Messages = []session.Message{{Role: "user", Content: strings.Repeat("words ", 20000)}}
+	if err := a.Store.Save(root); err != nil {
+		t.Fatal(err)
+	}
+	saved := make(chan error, 1)
+	go func() {
+		var err error
+		for range 40 {
+			err = errors.Join(err, a.Store.Save(root))
+			time.Sleep(5 * time.Millisecond)
+		}
+		saved <- err
+	}()
+	for {
+		if got, info, err := readRoot(t.Context(), a.Store, root.ID); err != nil || got.ID != root.ID || info == nil {
+			t.Fatalf("got %s, %v", got.ID, err)
+		}
+		select {
+		case err := <-saved:
+			if err != nil {
+				t.Fatal(err)
+			}
+			return
+		default:
+		}
 	}
 }
 

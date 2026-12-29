@@ -8,6 +8,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/erdajt/wraith/internal/session"
+	"github.com/erdajt/wraith/internal/store"
 )
 
 type promptHistoryMsg struct {
@@ -123,28 +124,42 @@ func loadHistoryRoot(ctx context.Context, request *historyOperation) (session.Fi
 	return history, result
 }
 
+// rootReads bounds how often a root is read until nobody saved it meanwhile.
+const rootReads = 8
+
+// readRoot reads a root with the file it was read from, whole and unchanged. there is no file when it was never saved.
+func readRoot(ctx context.Context, storage store.Store, id string) (session.Session, os.FileInfo, error) {
+	for range rootReads {
+		before, err := storage.SessionInfo(id)
+		if err != nil {
+			return session.Session{}, nil, err
+		}
+		root, err := storage.LoadContext(ctx, id)
+		if err != nil {
+			return session.Session{}, before, err
+		}
+		if root.Parent != "" {
+			return session.Session{}, before, errors.New("the file history belongs to a conversation that is not a root")
+		}
+		if after, err := storage.SessionInfo(id); err == nil && sameSessionFile(before, after) {
+			return root, before, nil
+		}
+	}
+	return session.Session{}, nil, errors.New("saved file history root changed during preparation")
+}
+
 // readHistoryRoot inspects references without initializing history or changing saved sessions.
 func readHistoryRoot(ctx context.Context, request *historyOperation) (session.FileHistory, promptHistoryMsg) {
 	result := promptHistoryMsg{read: request}
 	storage := request.storage
 	required := request.required
 	if !required || !request.live {
-		info, err := storage.SessionInfo(request.root)
-		if err != nil && !(errors.Is(err, os.ErrNotExist) && request.live && !required) {
+		root, info, err := readRoot(ctx, storage, request.root)
+		if err != nil && !(info == nil && errors.Is(err, os.ErrNotExist) && request.live && !required) {
 			result.err = err
 			return session.FileHistory{}, result
 		}
 		if err == nil {
-			root, err := storage.LoadContext(ctx, request.root)
-			if err != nil {
-				result.err = err
-				return session.FileHistory{}, result
-			}
-			current, err := storage.SessionInfo(request.root)
-			if err != nil || !sameSessionFile(info, current) || root.Parent != "" {
-				result.err = errors.New("saved file history root changed during preparation")
-				return session.FileHistory{}, result
-			}
 			required = required || root.FileHistory != ""
 			if !request.live {
 				result.root, result.source = &root, info
