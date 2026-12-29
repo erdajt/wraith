@@ -501,3 +501,32 @@ func settledChangeEnds(t *testing.T, end string) {
 		t.Fatalf("the end lost the successful write or undo: %q, %v, history=%+v, %v", data, err, history, historyErr)
 	}
 }
+
+// TestAReloadAnswersTheCallThatIsOut ends the turn when the tools are loaded again, and tells the assistant whether its
+// tool was still at work.
+func TestAReloadAnswersTheCallThatIsOut(t *testing.T) {
+	for _, answered := range []bool{false, true} {
+		reloadsWithACallOut(t, answered)
+	}
+}
+
+func reloadsWithACallOut(t *testing.T, answered bool) {
+	t.Helper()
+	a := pluginFixture(t, `wraith.tools.register("wait",{description="wait",inline=true,parameters={type="object",properties={}},run=function() end})`)
+	a.Config = a.Config.WithModelContext(a.Session.Model, 1<<17)
+	a.generation, a.agentStopped, a.streamStopped = session.ID(), false, false
+	calls(a, "wait", `{}`)
+	if a.made() == nil {
+		t.Fatalf("the call is not out: %s", a.notice)
+	}
+	asked, want := a.taken().Call, "it was not finished"
+	if answered {
+		a.made().result, want = &toolReplyMsg{call: a.made(), evidence: &session.Evidence{Kind: "tool", Output: "kept back"}}, "its answer was not kept"
+	}
+
+	a.Update(a.reloadPlugins()())
+	last := a.Session.Messages[len(a.Session.Messages)-1]
+	if a.taken() != nil || !a.agentStopped || last.Call == nil || last.Call.ID != asked.ID || !strings.Contains(last.Content, want) {
+		t.Fatalf("the call was dropped without a word: %+v", last)
+	}
+}

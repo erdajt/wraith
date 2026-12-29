@@ -329,11 +329,10 @@ func (a *App) reconcileCall() {
 	if !again {
 		a.passCall()
 	}
-	if !waited {
-		return
-	}
 
-	a.dropHeld()
+	if waited {
+		a.dropHeld()
+	}
 	end := func(text, shown, status string) {
 		a.agentStopped = true
 		a.unanswered(text, shown, status)
@@ -357,7 +356,13 @@ func (a *App) reconcileCall() {
 		return
 	}
 	if !moved && !again && !a.agentStopped {
-		end("the call to "+call.request.Name+" was dropped when the tools were loaded again. nothing was shared or changed.", "the call to "+call.request.Name+" was dropped: the tools were loaded again", "the tools were loaded again · the request that waited was dropped")
+		outcome := "it was not finished; look at what it was to do before you repeat it."
+		if waited {
+			outcome = "nothing was shared or changed."
+		} else if call.result != nil {
+			outcome = "it was made, but its answer was not kept."
+		}
+		end("the call to "+call.request.Name+" was dropped when the tools were loaded again. "+outcome, "the call to "+call.request.Name+" was dropped: the tools were loaded again", "the tools were loaded again · the request was dropped")
 	}
 }
 
