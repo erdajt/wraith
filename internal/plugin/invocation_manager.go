@@ -45,6 +45,10 @@ func (m *invocationManager) begin(parent context.Context, request InvocationRequ
 	if err != nil {
 		return nil, err
 	}
+	gate := request.Binding.Kind == "gate"
+	if gate && timeout != 0 {
+		return nil, errors.New("a gate has no deadline: it may wait for the user")
+	}
 	if timeout == 0 {
 		timeout = 10 * time.Minute
 		if request.Binding.Method == "models" || request.Binding.Method == "show" {
@@ -54,15 +58,23 @@ func (m *invocationManager) begin(parent context.Context, request InvocationRequ
 	if timeout < time.Millisecond || timeout > 24*time.Hour {
 		return nil, errors.New("invocation timeout must be between 1 ms and 24 hours")
 	}
-	ctx, cancel := context.WithTimeout(parent, timeout)
+	limited := func() (context.Context, context.CancelFunc) { return context.WithTimeout(parent, timeout) }
+	if gate {
+		limited = func() (context.Context, context.CancelFunc) { return context.WithCancel(parent) }
+	}
+	ctx, cancel := limited()
 	m.mu.Lock()
-	active := 0
+	active, retained := 0, 0
 	for _, record := range m.records {
+		if record.binding.Kind == "gate" {
+			continue
+		}
+		retained++
 		if record.terminal == nil && record.context.Err() == nil {
 			active++
 		}
 	}
-	if m.closed || ctx.Err() != nil || active >= 32 || len(m.records) >= 128 || len(m.startQueue) >= 160 {
+	if m.closed || ctx.Err() != nil || !gate && (active >= 32 || retained >= 128) || len(m.startQueue) >= 160 {
 		m.mu.Unlock()
 		cancel()
 		return nil, errors.New("invocation runtime is closed, canceled or at capacity")

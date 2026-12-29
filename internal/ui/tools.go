@@ -132,6 +132,7 @@ func (a *App) makeCall(pending *pendingCall, budget int, run toolRun) tea.Cmd {
 		session: a.Session.ID, generation: a.generation, directory: pending.prepared.directory,
 		variables: pending.prepared.variables, cancel: cancel, budget: budget,
 	}
+	call.returning.asked = pending.gating.asked
 	pending.made = call
 	evidence := a.replyOf(pending.Call, "")
 	reply := func(r toolResult) toolReplyMsg {

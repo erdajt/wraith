@@ -52,6 +52,7 @@ func cloneManifest(m Manifest) Manifest {
 		m.Tools[i].Parameters = slices.Clone(m.Tools[i].Parameters)
 	}
 
+	m.Gates = slices.Clone(m.Gates)
 	m.Hooks = slices.Clone(m.Hooks)
 	for i := range m.Hooks {
 		m.Hooks[i].Purposes = slices.Clone(m.Hooks[i].Purposes)
@@ -269,6 +270,9 @@ func (e *engine) pruneCallbacks() {
 	e.retainExtensionCallbacks(retained)
 	for _, hook := range e.manifest.Hooks {
 		retained[hook.Callback] = true
+	}
+	for _, gate := range e.manifest.Gates {
+		private[gate.Callback] = true
 	}
 	for _, command := range e.manifest.Commands {
 		retained[command.Callback] = true

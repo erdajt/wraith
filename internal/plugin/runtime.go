@@ -43,6 +43,7 @@ type Manifest struct {
 	Providers      []ProviderDefinition
 	Tools          []ToolDefinition
 	Hooks          []HookDefinition
+	Gates          []GateDefinition
 	Surface        []SurfaceMutation
 	Resources      []string
 	Config         config.Config

@@ -3,13 +3,14 @@ package plugin
 import (
 	"context"
 	"errors"
+	"slices"
 
 	"github.com/erdajt/wraith/internal/config"
 )
 
 var errInvocationOwnerRetired = errors.New("invocation owner was unloaded")
 
-// BeginInvocation binds new work to an accepted provider, tool or command completer.
+// BeginInvocation binds new work to an accepted provider, tool, gate or command completer.
 func (r *Runtime) BeginInvocation(ctx context.Context, request InvocationRequest) (*Invocation, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -24,6 +25,8 @@ func (r *Runtime) BeginInvocation(ctx context.Context, request InvocationRequest
 		for _, tool := range r.manifest.Tools {
 			matched = matched || binding == (InvocationBinding{"tool", tool.Name, "run", tool.Owner, tool.Lease, tool.Callback, tool.Revision})
 		}
+	} else if binding.Kind == "gate" {
+		matched = slices.ContainsFunc(r.manifest.Gates, func(gate GateDefinition) bool { return binding == gate.Binding() })
 	} else if binding.Kind == "completion" && request.Completion != nil {
 		matched = request.Completion.matchesCommand(r.manifest)
 	}

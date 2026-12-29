@@ -2,7 +2,7 @@
 
 [plugin setup](../plugins.md) · [managed services](services.md) · [buffers and views](surfaces.md) · [providers](../providers.md) · [execution](../execution.md) · [workspace queries](workspace.md) · [example packages](examples.md) · [package manager](packages.md)
 
-`wraith.capabilities.hooks`, `providers`, `model_tools`, `invocations` and `workspace_queries` report these API families.
+`wraith.capabilities.hooks`, `gates`, `providers`, `model_tools`, `invocations` and `workspace_queries` report these API families.
 
 register extensions from `init.lua` or a package's `setup` function. runtime registrations become visible after their callback succeeds and the host accepts the new registry. failed setup, callback errors and rejected publications restore the previous registrations.
 
@@ -61,6 +61,37 @@ end)
 approval applies to that exact tuple. saving an edited command approves the saved text once. a subsequent hook transformation or hook registry change requires renewed approval before execution. a denial stops execution. hooks receive local resolved values as trusted code; provider requests still pass through privacy filtering.
 
 hooks return data. they cannot call host actions, register callbacks, start managed work, open dialogs, mutate buffers or print notices. `wraith.json` remains available for value conversion. catching a forbidden call with `pcall` does not make the hook valid. raw `io`, `os` and other trusted Lua facilities still have local process authority; this restriction is not a security sandbox.
+
+## gates
+
+a gate decides whether a call of the assistant runs. every call passes every gate, whatever its kind: a command, a tool that runs as a job and one that is answered in place. a command you run yourself does not.
+
+```lua
+wraith.gates.add("office_hours", function(ctx)
+  local answer = { decision = "allow" }
+  if ctx.data.tool == "request_command" and ctx.data.details.directory:match("^/srv") then
+    answer = { decision = "deny", text = "commands in /srv are off limits here" }
+  end
+  wraith.invocation.finish(ctx.invocation.id, answer)
+end, { priority = 10 })
+
+wraith.gates.remove("office_hours")
+```
+
+gates are asked one after the other, in ascending priority, then in registration order, and before the approval. a name is unique among all packages. a gate answers through its [invocation](#invocation-replies-and-cancellation), at once or later. it has no deadline, because it may wait for the user; the status line names it meanwhile, and stopping the turn ends it.
+
+`ctx.data` holds the `id`, `tool` and `arguments` of the call, the `session` that made it and its `directory`. a command adds `details` with `kind`, `text`, `directory`, `shell`, `timeout` and `background`, read before the first gate and kept until it runs. private values are references such as `wraith::NAME` everywhere in it. use `ctx.data.session`: `ctx.session` is the conversation on screen.
+
+| `decision` | effect |
+| --- | --- |
+| `allow` | the next gate is asked; after the last one the call runs |
+| `deny` | the call does not run. the assistant reads `text` and goes on |
+| `stop` | the call does not run and the turn ends. calls behind it are dropped |
+| `replace` | `arguments` take the place of those of the call, are checked against its schema, and pass every gate again, at most three times |
+
+`shown` is what the row says to the user when it should differ from `text`. each is cut at 2000 characters. `asked = true` says that the user decided on the call, so it does not count toward `execution.tool_calls`.
+
+an error, an answer that is none of these, or a gate that is gone while a call waits refuses the call. a gate that is added or loaded again meanwhile sends the call back to the first gate, at most eight times.
 
 ## custom providers
 
@@ -346,13 +377,14 @@ cleanup is asynchronous. keep critical resource ownership in [managed services](
 | item | limit |
 | --- | --- |
 | hooks | 32 per kind |
+| gates | 32 |
 | hook payload | 1 MiB, 4096 messages |
 | hook callback | 100 ms cooperative execution |
 | hook chain | 1 second including queue wait |
 | provider names | 32 |
 | tool names | 64 |
 | replacement layers | 32 per name |
-| live invocations | 32 |
+| live invocations | 32, gates not counted |
 | retained invocation handles | 128 |
 | deferred captures | 8 per invocation, one pending continuation |
 | pending schedules, continuations and cleanup | 128 shared slots |

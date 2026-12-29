@@ -62,6 +62,35 @@ function wraith.hooks.add(kind, callback, options) end
 ---@param id string
 function wraith.hooks.remove(id) end
 
+---@class Wraith.CommandDetails what a command would run with
+---@field kind 'command'
+---@field text string
+---@field directory string
+---@field shell string
+---@field timeout string
+---@field background boolean
+---@class Wraith.GateData private values are references
+---@field id string of the call
+---@field tool string
+---@field arguments table
+---@field session string the conversation that made the call; ctx.session may be another one
+---@field directory string
+---@field details? Wraith.CommandDetails
+---@class Wraith.GateDecision
+---@field decision 'allow'|'deny'|'stop'|'replace'
+---@field text? string what the assistant is told of a refusal
+---@field shown? string what the row says instead of text
+---@field arguments? table with replace
+---@field asked? boolean the user decided on this call
+---@class Wraith.GatesAPI
+wraith.gates = wraith.gates or {}
+---@param name string unique among all packages
+---@param callback fun(ctx: Wraith.Context<Wraith.GateData>) answers with wraith.invocation.finish(ctx.invocation.id, Wraith.GateDecision)
+---@param options? { priority?: integer } -10000..10000; lower is asked first
+function wraith.gates.add(name, callback, options) end
+---@param name string
+function wraith.gates.remove(name) end
+
 ---@class Wraith.Schema
 ---@field type? string|string[]
 ---@field properties? table<string, Wraith.Schema|boolean>

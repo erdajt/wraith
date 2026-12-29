@@ -22,7 +22,7 @@ import (
 func (p proposal) waited() bool { return p.launch.Agent && !p.launch.Detached }
 
 // unasked reports whether the assistant's request runs without the user having decided on it.
-func (p proposal) unasked() bool { return p.Continue && !p.asked }
+func (p proposal) unasked() bool { return p.Continue && !p.asked && !p.decided }
 
 type proposal struct {
 	call                                    *pendingCall
@@ -41,6 +41,7 @@ type proposal struct {
 	prepared                                bool
 	revising                                bool
 	judged, asked                           bool
+	decided                                 bool // by the user, at another gate
 	concern                                 string
 	policyEdited                            bool
 	policyChanges                           []string

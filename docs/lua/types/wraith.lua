@@ -40,6 +40,7 @@
 ---@field environment Wraith.EnvironmentAPI
 ---@field workspace Wraith.WorkspaceAPI
 ---@field hooks Wraith.HooksAPI
+---@field gates Wraith.GatesAPI
 ---@field providers Wraith.ProvidersAPI
 ---@field tools Wraith.ToolsAPI
 ---@field invocation Wraith.InvocationAPI
@@ -109,6 +110,7 @@ wraith.capabilities = {
 	blocks = true,
 	buffer_keymaps = true,
 	hooks = true,
+	gates = true,
 	providers = true,
 	provider_drafts = true,
 	model_tools = true,

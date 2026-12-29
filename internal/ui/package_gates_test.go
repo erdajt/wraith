@@ -1,0 +1,124 @@
+package ui
+
+import (
+	"context"
+	"encoding/json"
+	"strings"
+	"testing"
+
+	tea "github.com/charmbracelet/bubbletea"
+)
+
+// scopeGate answers as the call itself says, so one gate shows every answer.
+const scopeGate = `
+wraith.gates.add("scope", function(ctx)
+ local say = (ctx.data.details and ctx.data.details.text or ctx.data.arguments.key):match("%a+$")
+ local answers = {
+  allow={decision="allow"}, deny={decision="deny",text="told "..wraith.json.encode(ctx.data)}, stop={decision="stop",text="told to stop"},
+  replace={decision="replace",arguments=ctx.data.details and {command="printf allow",reason="test"} or {key="allow"}},
+  swap={decision="replace",arguments=ctx.data.details and {command="printf private.example deny",reason="test"} or {key="private.example deny"}},
+  odd={decision="maybe"}, wrong={decision="replace",arguments={other=1}}, asked={decision="allow",asked=true},
+ }
+ if wraith.json.encode(ctx.data):find("private.example", 1, true) then error("saw a private value") end
+ if say == "broken" then error("the gate broke") end
+ if say ~= "silent" then wraith.invocation.finish(ctx.invocation.id, answers[say]) end
+end)
+wraith.commands.create("ungate", function() wraith.gates.remove("scope") end)
+`
+
+// scoped is a conversation in dangerous mode, where nothing but the gate of a package holds a call.
+func scoped(t *testing.T) (*App, <-chan string) {
+	t.Helper()
+	a, seen := gatedApp(t)
+	loadPlugins(t, a, gatedTools+scopeGate)
+	a.Client = a.providerClient(a.Config)
+	seen = modelCalls(a, func(string) string { return "noted" })
+	a.dangerous = true
+	return a, seen
+}
+
+// scopedCall is a call of each kind that a gate is asked about, which tells it what to answer.
+func scopedCall(name, say string) string {
+	if name == "request_command" {
+		return `{"command":"printf ` + say + `","reason":"test"}`
+	}
+	return `{"key":"` + say + `"}`
+}
+
+// TestAGateOfAPackageDecidesOnEveryCall lets each kind of call through, refuses it, ends the turn or changes it, and
+// refuses it when the gate fails or says nothing valid. it is shown references, never private values.
+func TestAGateOfAPackageDecidesOnEveryCall(t *testing.T) {
+	for name := range gatedCalls {
+		for say, c := range map[string]struct {
+			runs bool
+			told string
+		}{
+			"allow": {true, ""}, "replace": {true, ""}, "asked": {true, ""}, "deny": {false, "told {"}, "swap": {false, "told {"}, "stop": {false, "told to stop"},
+			"odd": {false, "the scope check gave no valid answer"}, "broken": {false, "the gate broke"}, "wrong": {false, "was not made"},
+		} {
+			t.Run(name+" "+say, func(t *testing.T) {
+				a, seen := scoped(t)
+				a.environmentCommand("set TARGET=private.example", false)
+				a.popup = nil
+				cmd, id := makes(a, name, scopedCall(name, "private.example wraith::TARGET "+say))
+				runWorkspace(t, a, cmd, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+					return settled(ctx, loop, func() bool {
+						return !a.busy && len(answersTo(a.Session, id)) == 1 && (a.agentStopped || len(seen) == 1)
+					})
+				})
+				told := answersTo(a.Session, id)[0]
+				if ran := told.Evidence != nil && told.Evidence.Error == ""; ran != c.runs || !strings.Contains(told.Content, c.told) || strings.Contains(told.Content, "private.example") || a.agentStopped != (say == "stop") {
+					t.Fatalf("ran %t: %+v · %q", ran, told, a.notice)
+				}
+				if say == "replace" && strings.Contains(told.Content, "wraith::TARGET") {
+					t.Fatalf("it ran as the assistant asked for: %s", told.Content)
+				}
+				if counted := a.toolCalls; counted != map[bool]int{true: 0, false: 1}[say == "asked"] {
+					t.Fatalf("%d calls counted", counted)
+				}
+				if say != "deny" {
+					return
+				}
+				var data gateData
+				text := strings.TrimPrefix(told.Content, "told ")
+				if err := json.Unmarshal([]byte(text), &data); err != nil || data.ID != id || data.Tool != name || data.Session != a.Session.ID || data.Directory == "" {
+					t.Fatalf("the gate was shown %s: %v", text, err)
+				}
+				if d := data.Details; (d != nil) != (name == "request_command") || d != nil && (d.Text != "printf wraith::TARGET wraith::TARGET deny" || d.Shell == "" || d.Timeout == "" || d.Directory == "") {
+					t.Fatalf("the gate was shown %+v", d)
+				}
+			})
+		}
+	}
+}
+
+// TestAGateOfAPackageThatGoesAwayLetsNothingRun ends the question with the turn, refuses the call when the gate is
+// removed while it is asked, and asks the one that took its place after a reload.
+func TestAGateOfAPackageThatGoesAwayLetsNothingRun(t *testing.T) {
+	for how, told := range map[string]string{"stopped": "", "removed": "the scope check is gone", "loaded again": "told by the next one"} {
+		a, _ := scoped(t)
+		cmd, id := makes(a, "work", scopedCall("work", "silent"))
+		runWorkspace(t, a, cmd, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+			if err := settled(ctx, loop, func() bool { return a.taken() != nil && a.taken().gating.asking != nil }); err != nil {
+				return err
+			}
+			loop(func() tea.Cmd {
+				switch how {
+				case "removed":
+					return a.runCommand("ungate")
+				case "loaded again":
+					before := a.plugins
+					loadPlugins(t, a, gatedTools+`wraith.gates.add("scope", function(ctx) wraith.invocation.finish(ctx.invocation.id, {decision="deny",text="told by the next one"}) end)`)
+					before.Close()
+					return a.watchPluginInvocations(a.plugins)
+				}
+				a.interrupt()
+				return nil
+			})
+			return settled(ctx, loop, func() bool { return !a.busy && a.taken() == nil && len(answersTo(a.Session, id)) == 1 })
+		})
+		if answer := answersTo(a.Session, id)[0]; !strings.Contains(answer.Content, told) || len(a.jobs.Snapshot()) != 0 {
+			t.Fatalf("%s: %+v, %d jobs", how, answer, len(a.jobs.Snapshot()))
+		}
+	}
+}

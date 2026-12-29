@@ -35,8 +35,9 @@ type gateID struct{ name, revision string }
 
 // gateIDs lists the gates there are now, in the order they are asked.
 func (a *App) gateIDs() []gateID {
-	ids := make([]gateID, len(a.gates))
-	for i, g := range a.gates {
+	gates := a.decides()
+	ids := make([]gateID, len(gates))
+	for i, g := range gates {
 		ids[i] = gateID{g.name, g.revision}
 	}
 	return ids
@@ -62,8 +63,9 @@ func (d decision) refuses() bool { return d.Verdict == "deny" || d.Verdict == "s
 // gating is how far a call has come with the gates. asking is set while one of them has not answered, and answer
 // holds what it said until the conversation is free to act on it. closed takes what a gate has on screen away when
 // its question is over, and launch is what a gate settled that the call runs. gates are those the call began with, and
-// restarts how often it began again.
+// restarts how often it began again. asked says that a gate had the user decide.
 type gating struct {
+	asked         bool
 	gates         []gateID
 	passed, round int
 	restarts      int
@@ -95,11 +97,11 @@ func (g *gating) close() {
 // gated reports whether a call has a gate before it. what the gates allowed holds for the gates, the tools and the
 // private values it was asked with, and for no others.
 func (a *App) gated(call *pendingCall) bool {
-	g := &call.gating
-	if len(a.gates) == 0 && g.gates == nil {
+	g, now := &call.gating, a.gateIDs()
+	if len(now) == 0 && g.gates == nil {
 		return false
 	}
-	return g.answer != nil || g.passed < len(a.gates) || !slices.Equal(g.gates, a.gateIDs()) || !a.preparedNow(call)
+	return g.answer != nil || g.passed < len(now) || !slices.Equal(g.gates, now) || !a.preparedNow(call)
 }
 
 // regate answers for gates that are not those the call began with. one that is gone cannot allow the call any more, so
@@ -150,12 +152,13 @@ func (a *App) askGates(call *pendingCall) tea.Cmd {
 	if call.gating.asking != nil {
 		return nil
 	}
-	if call.gating.passed == len(a.gates) {
+	gates := a.decides()
+	if call.gating.passed == len(gates) {
 		return a.runCall()
 	}
 
 	call.gating.gates = a.gateIDs()
-	asked, owner := a.gates[call.gating.passed], a.conversation
+	asked, owner := gates[call.gating.passed], a.conversation
 	ctx, cancel := context.WithCancel(context.Background())
 	call.gating.asking, call.gating.cancel = ctx, cancel
 	return asked.decide(ctx, call, func(d decision, err error) tea.Cmd {
@@ -164,7 +167,9 @@ func (a *App) askGates(call *pendingCall) tea.Cmd {
 				return nil
 			}
 			call.gating.close()
-			call.gating.answer = checked(asked.name, call, d, err)
+			if err == nil || slices.Equal(call.gating.gates, a.gateIDs()) {
+				call.gating.answer = checked(asked.name, call, d, err)
+			}
 			return a.runCall()
 		})
 	})
@@ -203,6 +208,7 @@ func (a *App) settleGate(call *pendingCall, d decision) tea.Cmd {
 	case "allow":
 		call.gating.answer = nil
 		call.gating.passed++
+		call.gating.asked = call.gating.asked || d.Asked
 		return a.runCall()
 	case "replace":
 		call.gating.answer = nil
