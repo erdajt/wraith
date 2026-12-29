@@ -31,6 +31,9 @@ type pluginResultMsg struct {
 	Digest           [32]byte
 	Target           [32]byte
 	Depth            int
+	Event            string
+	Order            uint64
+	Drew             bool
 	Result           plugin.Result
 }
 
@@ -94,6 +97,8 @@ func (a *App) queuePluginRequest(request pluginCallbackRequest) (tea.Cmd, error)
 		snapshot["match"] = *request.Match
 	}
 	m := pluginResultMsg{Runtime: a.plugins, Owner: a.keyOwner(), Draft: a.Prompt.String(), Digest: configDigest(a.Config), Target: a.pluginTarget(), Keys: keymapDigest(a.Config), Depth: a.pluginDepth + 1}
+	a.pluginOrder++
+	m.Event, m.Order = request.Event, a.pluginOrder
 	var result <-chan plugin.Result
 	var err error
 	m.Invocation = a.pluginInvocation
@@ -145,6 +150,9 @@ func (a *App) applyPluginResult(m pluginResultMsg) (command tea.Cmd) {
 			_ = m.Runtime.Acknowledge(m.Result.Revision, false)
 		}
 		if !transferred {
+			for stopped := &m; stopped != nil; stopped = stopped.Parent {
+				a.noteEventOrder(*stopped)
+			}
 			if m.Invocation != "" {
 				err := m.Result.Err
 				if err == nil {
@@ -196,6 +204,7 @@ func (a *App) applyPluginResult(m pluginResultMsg) (command tea.Cmd) {
 		}
 		m.Keys = keymapDigest(a.Config)
 	}
+	m.Drew = m.Drew || len(m.Result.Effects) > 0
 	for i, effect := range m.Result.Effects {
 		if effect.Lease != "" && !m.Runtime.Surfaces().OwnerValid(effect.Owner, effect.Lease) {
 			a.notice = "lua callback discarded after its plugin unloaded"
@@ -433,6 +442,7 @@ func (a *App) applyPluginResult(m pluginResultMsg) (command tea.Cmd) {
 			return cmd
 		}
 	}
+	a.noteEventOrder(m)
 	if m.Parent != nil {
 		next := *m.Parent
 		next.Scheduled = append(slices.Clone(next.Scheduled), m.Scheduled...)

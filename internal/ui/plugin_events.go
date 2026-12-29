@@ -71,11 +71,13 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	a.syncNativeSurfaces()
 	cmds := []tea.Cmd{cmd, dialogCommand, a.reconcilePluginDialog(), a.settleShells()}
 	cmds = append(cmds, a.flushWorkspaceEvents())
-	if session != a.Session.ID {
+	overtaken := a.eventOvertaken
+	a.eventOvertaken = ""
+	if session != a.Session.ID || overtaken == "session_changed" {
 		cmds = append(cmds, a.callPlugin("", "session_changed", ""))
 	}
 	after := a.plugins.Surfaces().Index()
-	if window != a.windowID || !reflect.DeepEqual(places, a.windowPlaces()) || !reflect.DeepEqual(before.Windows, after.Windows) {
+	if overtaken == "window_changed" || window != a.windowID || !reflect.DeepEqual(places, a.windowPlaces()) || !reflect.DeepEqual(before.Windows, after.Windows) {
 		cmds = append(cmds, a.callPlugin("", "window_changed", ""))
 	}
 	if surfaceTextChanged(before.Buffers, after.Buffers) {
@@ -93,6 +95,43 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 	}
 	return model, tea.Batch(cmds...)
+}
+
+// noteEventOrder announces a state again when what listeners drew for an older one is done after a newer one.
+func (a *App) noteEventOrder(m pluginResultMsg) {
+	if m.Runtime != a.plugins {
+		return
+	}
+	drawn := m.Event
+	switch m.Event {
+	case "ready", "session_changed", "status_changed":
+		drawn = "status_changed"
+	case "window_changed", "buffer_changed", "jobs_changed", "terminals_changed", "environment_changed":
+	default:
+		return
+	}
+
+	if m.Order >= a.eventDone[drawn] {
+		if a.eventDone == nil {
+			a.eventDone = map[string]uint64{}
+		}
+		a.eventDone[drawn] = m.Order
+		return
+	}
+	if !m.Drew {
+		return
+	}
+
+	switch m.Event {
+	case "ready", "status_changed":
+		a.statusSeen = ""
+	case "session_changed", "window_changed":
+		a.eventOvertaken = m.Event
+	case "buffer_changed":
+		a.bufferEventPending, a.bufferEventRuntime = true, a.plugins
+	default:
+		delete(a.workspaceEvents.fingerprints, m.Event)
+	}
 }
 
 // surfaceTextChanged ignores styling updates so decoration observers do not trigger themselves.

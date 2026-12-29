@@ -155,6 +155,9 @@ type App struct {
 	*conversation
 	shown                  *conversation
 	statusSeen             string
+	pluginOrder            uint64
+	eventDone              map[string]uint64
+	eventOvertaken         string
 	latestUser             latestUserCache
 	latestUserRegion       plugin.SurfaceRegion
 	branch                 string
