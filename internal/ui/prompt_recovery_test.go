@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestSavedChildDraftFollowsExplicitWatchAndSubmission(t *testing.T) {
@@ -85,13 +86,16 @@ func TestQuitSavesChildQueuesOnceAcrossPartialFailures(t *testing.T) {
 		t.Fatal("closing a split held the child queues")
 	}
 	a.Prompt.Set("root draft")
-	if cmd := a.quit(); cmd != nil || !children[0].queuedDraft || !children[1].queuedDraft {
-		t.Fatal("ordinary quit discarded or released child input")
+	if cmd := a.quit(); cmd != nil || children[0].queuedDraft || children[1].queuedDraft || len(children[0].queued) != 1 || len(children[1].queued) != 1 {
+		t.Fatal("a refused quit discarded or held child input")
 	}
 
 	restoreChild := blockDraftSave(t, a, children[1].Session.ID)
 	if cmd := a.closeWorkspace(closeRequest{All: true, Save: true}); cmd != nil {
 		t.Fatal("partial failed save quit the workspace")
+	}
+	if children[1].queuedDraft {
+		t.Fatal("a failed quit held the input that was not saved")
 	}
 	first, err := a.Store.Load(children[0].Session.ID)
 	if err != nil || first.Draft != "unsent "+children[0].label || len(children[0].queued) != 0 || len(children[1].queued) != 1 {
@@ -116,6 +120,22 @@ func TestQuitSavesChildQueuesOnceAcrossPartialFailures(t *testing.T) {
 		if err != nil || saved.Draft != "unsent "+c.label {
 			t.Fatalf("saved child input duplicated: %q, %v", saved.Draft, err)
 		}
+	}
+}
+
+// TestAQuitThatIsRefusedLeavesQueuedPromptsToBeSent keeps the user's conversation and its agents at work.
+func TestAQuitThatIsRefusedLeavesQueuedPromptsToBeSent(t *testing.T) {
+	a := fixture(t)
+	replies(a, func(string) string { return "done" })
+	h := &preparing{}
+	a.begin = h.hook
+	c := begin(t, a, conversationSpec{Prompt: "look"})
+	if cmd := a.quit(); cmd != nil || h.ctx.Err() != nil || !strings.Contains(a.notice, "unsent draft for") {
+		t.Fatalf("quit with an unsent prompt: %q, %v", a.notice, h.ctx.Err())
+	}
+	h.settle(nil, nil)
+	if report := ended(t, a, c); report.Reason != "replied" || !slices.Equal(users(c.Session), []string{"look"}) {
+		t.Fatalf("%+v", report)
 	}
 }
 
@@ -157,6 +177,30 @@ func TestStoppedChildKeepsInputWhenItsSaveFails(t *testing.T) {
 	}
 }
 
+// TestAFailedSaveOnQuitKeepsBackTheWordsOfAStoppedAgent leaves words that were held before the quit unsent.
+func TestAFailedSaveOnQuitKeepsBackTheWordsOfAStoppedAgent(t *testing.T) {
+	a := fixture(t)
+	seen := replies(a, func(string) string { return "done" })
+	c := begin(t, a, conversationSpec{Prompt: "first", Label: "scout"})
+	admitted(t, a, c)
+	if _, err := a.sendConversation(c, "still unsent", false); err != nil {
+		t.Fatal(err)
+	}
+	restore := blockDraftSave(t, a, c.Session.ID)
+	a.stopConversation(c, "stopped by the user")
+	if cmd := a.closeWorkspace(closeRequest{All: true, Save: true}); cmd != nil || !strings.Contains(a.notice, "save failed") || !c.queuedDraft {
+		t.Fatalf("the failed quit released the words of a stopped agent: %q", a.notice)
+	}
+
+	restore()
+	c.owedAfter = time.Time{}
+	ended(t, a, c)
+	saved, err := a.Store.Load(c.Session.ID)
+	if err != nil || saved.Draft != "still unsent" || len(*seen) > 1 {
+		t.Fatalf("the words did not become the draft: %q, %d requests, %v", saved.Draft, len(*seen), err)
+	}
+}
+
 func TestRecoveredChildInputKeepsRootQueueSeparateOnQuit(t *testing.T) {
 	for _, cleared := range []bool{false, true} {
 		t.Run(map[bool]string{false: "retained child input", true: "cleared child input"}[cleared], func(t *testing.T) {
@@ -174,7 +218,7 @@ func TestRecoveredChildInputKeepsRootQueueSeparateOnQuit(t *testing.T) {
 				t.Fatal(err)
 			}
 			a.watch(c.Session.ID)
-			a.quit()
+			root.queuedDraft = true
 			if cleared {
 				a.Prompt.Set("")
 			}

@@ -19,7 +19,8 @@ func (a *App) quit() tea.Cmd { return a.closeWorkspace(closeRequest{All: true}) 
 
 // closeWorkspace saves a consistent session before closing a view or shutting down.
 // closing an agent's conversation leads back to the user's own, where quitting is decided.
-// a queued prompt is unsent input, so leaving treats it as the draft it came from.
+// a queued prompt is unsent input, so leaving treats it as the draft it came from. when the prompt of an agent keeps
+// the workspace open, it is sent as if nobody had wanted to leave.
 // quitting again while the first is under way saves nothing more.
 func (a *App) closeWorkspace(request closeRequest) tea.Cmd {
 	select {
@@ -51,23 +52,28 @@ func (a *App) closeWorkspace(request closeRequest) tea.Cmd {
 		root := a.root()
 		children = slices.DeleteFunc(children, func(c *conversation) bool { return c == root })
 		slices.SortFunc(children, func(a, b *conversation) int { return strings.Compare(a.Session.ID, b.Session.ID) })
-		for _, c := range a.conversations() {
-			a.within(c, func() tea.Cmd { a.cancelAdmission(); return nil })
-			if len(c.queued) > 0 {
-				c.queuedDraft = true
-			}
+		children = slices.DeleteFunc(children, func(c *conversation) bool {
+			claim := a.claimedPrompt()
+			return len(c.queued) == 0 && (claim == nil || claim.owner != c)
+		})
+		if len(children) > 0 && !request.Save && !request.Force {
+			a.notice = "unsent draft for " + a.named(children[0]) + " · :wq saves and quits · :qa! quits and discards"
+			return nil
 		}
 
+		var held []*conversation
+		for _, c := range a.conversations() {
+			a.within(c, func() tea.Cmd { a.cancelAdmission(); return nil })
+			if len(c.queued) > 0 && !c.queuedDraft {
+				c.queuedDraft = true
+				held = append(held, c)
+			}
+		}
 		for _, c := range children {
-			claim := a.claimedPrompt()
-			if len(c.queued) == 0 && (claim == nil || claim.owner != c) {
-				continue
-			}
-			if !request.Save && !request.Force {
-				a.notice = "unsent draft for " + a.named(c) + " · :wq saves and quits · :qa! quits and discards"
-				return nil
-			}
 			if err := a.saveConversationDraft(c, true, request.Force); err != nil {
+				for _, waiting := range held {
+					waiting.queuedDraft = false
+				}
 				a.notice = "save failed; session remains open: " + err.Error()
 				return nil
 			}
