@@ -319,9 +319,6 @@ func (a *App) finishUnstartedCommand(operation *historyOperation) tea.Cmd {
 	work := operation.command
 	delete(a.capturedJobs, work.identity.action)
 	wanted := a.capturedCommandCurrent(operation)
-	if !slices.Contains(a.conversations(), operation.owner) {
-		return nil
-	}
 	return a.within(operation.owner, func() tea.Cmd { return work.unstarted(wanted, work.failure) })
 }
 

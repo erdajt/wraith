@@ -58,10 +58,10 @@ package.preload.worker = function() return { setup = function()
  local waits, meanwhile = {}, nil
  wraith.tools.register("work", {
   description = "run a command", inline = true, references = true, long = true,
-  parameters = { type = "object", additionalProperties = false, required = { "command" }, properties = { command = { type = "string" } } },
+  parameters = { type = "object", additionalProperties = false, required = { "command" }, properties = { command = { type = "string" }, writes = { type = "array" } } },
   run = function(ctx)
    local id = ctx.invocation.id
-   wraith.jobs.start({ command = ctx.data.arguments.command, share_output = true }, function(started)
+   wraith.jobs.start({ command = ctx.data.arguments.command, writes = ctx.data.arguments.writes, share_output = true }, function(started)
     if meanwhile then wraith.tools.meanwhile(id, meanwhile) end
     if not started.data.ok then wraith.invocation.fail(id, started.data.error.message) return end
     local job = started.data.result.id
@@ -338,16 +338,15 @@ func TestOnlyItsPackageSettlesAnEndedJob(t *testing.T) {
 		keep("starter", a.Session.ID)
 	}
 	query := plugin.WorkspaceQuery{Kind: "jobs.start", Owner: "plugin:starter:1", Options: plugin.WorkspaceOptions{Command: "true"}}
-	if _, err := a.startJob(query); err == nil || !strings.Contains(err.Error(), "wait to be settled") {
+	if _, err := a.jobWork(query, nil); err == nil || !strings.Contains(err.Error(), "wait to be settled") {
 		t.Fatal(err)
 	}
 	if err := a.forgetJob("starter", own); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := a.startJob(query); err != nil {
+	if _, err := a.jobWork(query, nil); err != nil {
 		t.Fatal(err)
 	}
-	finishJobs(t, a)
 }
 
 // TestATurnGoesOnBeforeItsJobHasEnded answers the call once with what the tool left for that, whatever makes the turn

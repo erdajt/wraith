@@ -6,6 +6,7 @@ import (
 	"errors"
 	"slices"
 	"strings"
+	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/erdajt/wraith/internal/plugin"
@@ -36,9 +37,14 @@ func (a *App) observeWorkspaceServices() {
 	if a.jobs != nil {
 		records := []runner.Record{}
 		for _, job := range a.jobs.Snapshot() {
-			if job.Record.Owner == "" || job.Record.Finished.IsZero() {
-				records = append(records, job.Record)
+			r := job.Record
+			if r.Owner != "" && !r.Finished.IsZero() {
+				if a.observed(r) {
+					continue
+				}
+				r.Finished, r.Status, r.ExitCode = time.Time{}, "running", 0
 			}
+			records = append(records, r)
 		}
 		for _, record := range append(records, a.unsettled()...) {
 			if a.starting(record.ID) {

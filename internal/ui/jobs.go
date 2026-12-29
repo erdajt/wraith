@@ -156,7 +156,7 @@ func (a *App) reconcileJobs() {
 			continue
 		}
 		if record.Owner != "" {
-			a.pendingRuns[record.ID] = record
+			a.pendingRuns[record.ID], a.recoveredRuns[record.ID] = record, len(record.Writes) > 0
 			continue
 		}
 		if record.Agent || record.ShareOutput && !record.OutputHidden {
@@ -218,7 +218,8 @@ func (a *App) openOutput(id, how string) tea.Cmd {
 // maxUnsettled bounds the jobs a package may leave unsettled in one conversation: an event carries every one of them.
 const maxUnsettled = 64
 
-// unsettled is the jobs of packages that ended in an open conversation and that their package has not settled.
+// unsettled is the jobs of packages that ended in an open conversation and that their package has not settled. one whose
+// files are still looked at has not ended yet.
 func (a *App) unsettled() []runner.Record {
 	records := slices.Collect(maps.Values(a.pendingRuns))
 	if a.jobs != nil {
@@ -229,7 +230,7 @@ func (a *App) unsettled() []runner.Record {
 		}
 	}
 	return slices.DeleteFunc(records, func(r runner.Record) bool {
-		return r.Owner == "" || a.settledRuns[r.ID] || a.conversationOf(r.Session) == nil
+		return r.Owner == "" || a.settledRuns[r.ID] || a.conversationOf(r.Session) == nil || !a.observed(r)
 	})
 }
 

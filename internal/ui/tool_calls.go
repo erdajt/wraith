@@ -250,6 +250,9 @@ func (a *App) finishCall(result toolReplyMsg) tea.Cmd {
 	settles := a.settledBy(result)
 	if settles {
 		candidate.DeliveredRuns = append(candidate.DeliveredRuns, result.job)
+		for _, row := range a.writeRows(result.job) {
+			candidate.Share(row)
+		}
 	}
 	a.cancelCall()
 	if err != nil {

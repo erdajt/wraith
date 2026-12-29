@@ -22,9 +22,13 @@ type commandObservation struct {
 	err      error
 }
 
-// capturedCommandPaths names only outputs bound to the runner's frozen directory and environment.
+// capturedCommandPaths names only outputs bound to the runner's frozen directory and environment: what a package says its
+// job writes, or what a command names itself.
 func capturedCommandPaths(record runner.Record) ([]string, error) {
-	named := judge.Writes(record.Command)
+	named := record.Writes
+	if record.Owner == "" {
+		named = judge.Writes(record.Command)
+	}
 	if len(named) == 0 {
 		return nil, nil
 	}
@@ -44,7 +48,7 @@ func capturedCommandPaths(record runner.Record) ([]string, error) {
 		if slices.Contains(strings.Split(path, "/"), "..") {
 			return nil, errors.New("file capture cannot resolve parent traversal in a command output")
 		}
-		if path == "~" || strings.HasPrefix(path, "~/") {
+		if record.Owner == "" && (path == "~" || strings.HasPrefix(path, "~/")) {
 			home := ""
 			for _, entry := range record.Environment {
 				if value, ok := strings.CutPrefix(entry, "HOME="); ok {

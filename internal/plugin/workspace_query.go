@@ -40,6 +40,7 @@ type WorkspaceOptions struct {
 	TimeoutMS   int64             `json:"timeout_ms"`
 	ShareOutput bool              `json:"share_output"`
 	Data        json.RawMessage   `json:"data"`
+	Writes      []string          `json:"writes"`
 
 	Messages  []AskMessage `json:"messages"`
 	Format    string       `json:"format"`
@@ -55,6 +56,9 @@ type AskMessage struct {
 // maxJobData bounds what a package writes down about a job: an event carries it for every job there is.
 const maxJobData = 2 << 10
 
+// maxJobWrites bounds the files of a job that can be put back.
+const maxJobWrites = 16
+
 // jobPrefix is the start of a job id, long enough to name one job of a conversation.
 var jobPrefix = regexp.MustCompile(`^[a-f0-9]{6,24}$`)
 
@@ -68,7 +72,7 @@ var workspaceFields = map[string]string{
 	"jobs.output":       "id session revision from pattern regex ignore_case before after limit",
 	"jobs.stop":         "id session",
 	"jobs.forget":       "id",
-	"jobs.start":        "command shell directory environment title timeout_ms share_output data",
+	"jobs.start":        "command shell directory environment title timeout_ms share_output data writes",
 	"environment.list":  "",
 	"terminals.list":    "",
 	"terminals.text":    "buffer",
@@ -145,6 +149,13 @@ func (o WorkspaceOptions) startable() error {
 		return fmt.Errorf("the data of a job exceeds %d bytes", maxJobData)
 	case len(o.Shell) > 4096 || len(o.Title) > 1024 || len(o.Environment) > 128:
 		return errors.New("the shell, title or environment of a job exceeds its limit")
+	case len(o.Writes) > maxJobWrites:
+		return fmt.Errorf("a job names at most %d files it writes", maxJobWrites)
+	}
+	for _, path := range o.Writes {
+		if path == "" || len(path) > 4096 || strings.ContainsRune(path, 0) {
+			return errors.New("invalid path of a file a job writes")
+		}
 	}
 	for name, value := range o.Environment {
 		if name == "" || strings.ContainsAny(name, "=\x00") || strings.ContainsRune(value, 0) || len(name)+len(value) > 32<<10 {

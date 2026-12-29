@@ -31,7 +31,7 @@ all methods take an options table and callback, then return an opaque query ID. 
 | `jobs.list` | `session`, `directory`, `cursor`, `limit` | paged command metadata and live jobs |
 | `jobs.get` | `id`, `session` | one command's metadata |
 | `jobs.output` | `id`, `session`, `revision`, `from`, `pattern`, `regex`, `ignore_case`, `before`, `after`, `limit` | bounded output page and command metadata |
-| `jobs.start` | `command`, `shell`, `directory`, `environment`, `title`, `timeout_ms`, `share_output`, `data` | the id of the job it started |
+| `jobs.start` | `command`, `shell`, `directory`, `environment`, `title`, `timeout_ms`, `share_output`, `data`, `writes` | the id of the job it started |
 | `jobs.forget` | `id` | the id of an ended job of the package that nobody is to be told about |
 | `jobs.stop` | `id`, `session` | whether a running job was asked to stop, and its metadata once it ended |
 | `environment.list` | none | variable names, redacted comments and scope |
@@ -105,6 +105,16 @@ end)
 ```
 
 `wraith::NAME` in `command` is filled in and quoted by the workspace, so the package does not need the value. what is left out comes from the settings, or from what the call was prepared with. `data` is at most 2 KiB of json: it is saved with the job and comes back as `data`, beside `owner`, the name of the package. the assistant can read the output only with `share_output = true`, and it never sees `data`. nobody is asked before the command runs: a package is code you trust, and a tool runs only after its call passed the [gates](extensions.md#gates).
+
+`writes`, behind `wraith.capabilities.jobs_writes`, names up to 16 files the command writes, so that `/undo` and going back to an earlier prompt can put them back:
+
+```lua
+wraith.jobs.start({ command = "sort -o names.txt names.txt", writes = { "names.txt" } }, function(ctx)
+  if not ctx.data.ok then wraith.notify("not sorted: " .. ctx.data.error.message) end
+end)
+```
+
+a relative path starts at the job's directory, `wraith::NAME` is filled in as plain text and `~` is an ordinary character. what the files hold is saved before the command runs, so the callback may come later than for other jobs: it waits for other work on the [file history](../execution.md#changes-to-files). the job does not start, and the callback says why, when a file is no regular text file, is reached through a link or `..`, does not fit into the history, or is still being written by another job, and when the call that asked for it is over, the user has sent a new prompt or the conversation was replaced meanwhile. such a job is `running` in `jobs_changed` until its files were looked at, whatever `jobs.get` says, and can be settled only then. a change to a file the package did not name cannot be undone.
 
 wraith says nothing about how such a job ended: that is the package's to word. the ended job stays in every `jobs_changed` with `owner`, `data`, `status` and `exit_code` until the package settles it, also after `/reload`, and it comes back when its conversation is opened again after wraith quit. `jobs.forget({ id }, callback)` settles one that needs no word; it is refused for a job that still runs, for one of another package and while its conversation is not open. a package that leaves 64 jobs unsettled in one conversation cannot start another there.
 

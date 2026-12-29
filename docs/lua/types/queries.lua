@@ -135,6 +135,7 @@ function wraith.sessions.message(options, callback) end
 ---@field timeout_ms? integer at most 24 hours; defaults to execution.command_timeout
 ---@field share_output? boolean the assistant may read the output; false by default
 ---@field data? any at most 2 KiB of json, given back with the job
+---@field writes? string[] up to 16 files the command writes, kept for /undo; behind wraith.capabilities.jobs_writes
 ---@class Wraith.JobStop
 ---@field stopped boolean the job was running and was asked to stop
 ---@field record Wraith.JobMetadata the job as it ended, or still running when it took more than eight seconds

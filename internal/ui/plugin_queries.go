@@ -1,11 +1,9 @@
 package ui
 
 import (
-	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"maps"
 	"os"
 	"path/filepath"
@@ -92,10 +90,7 @@ func (a *App) startWorkspaceQuery(runtime *plugin.Runtime, query plugin.Workspac
 		input.manager, input.stopped = a.jobs, a.stopJob(input.query)
 	}
 	if query.Kind == "jobs.start" {
-		id, err := a.startJob(query)
-		state.job = id
-		cancel()
-		return a.deliverWorkspaceQuery(workspaceQueryMsg{state: state, data: workspaceQueryResult(query, map[string]any{"id": id}, err)})
+		return a.startJob(state)
 	}
 	if query.Kind == "jobs.forget" {
 		err := a.forgetJob(plugin.PackageOf(query.Owner), query.Options.ID)
@@ -228,71 +223,6 @@ func (a *App) stopJob(query plugin.WorkspaceQuery) bool {
 // starting reports whether a package has yet to be told the id of a job it started. no event names the job before that.
 func (a *App) starting(id string) bool {
 	return slices.ContainsFunc(slices.Collect(maps.Values(a.pluginQueries)), func(s *workspaceQueryState) bool { return s.job == id })
-}
-
-// startJob starts a command for a package and returns its id. inside a call it runs with what the call was prepared
-// with. nobody is asked: packages are code the user trusts, and a call has passed its gates before its tool runs.
-func (a *App) startJob(query plugin.WorkspaceQuery) (string, error) {
-	if a.jobs == nil || a.demo {
-		return "", errors.New("no command is run here")
-	}
-	options, owner := query.Options, a.Session.ID
-	var settings runSettings
-	call := a.callOf(query)
-	if call != nil {
-		settings, owner = call.prepared.runSettings, call.session
-	} else {
-		var err error
-		if settings, err = a.runSettings(); err != nil {
-			return "", err
-		}
-	}
-	command, err := settings.variables.Shell(options.Command)
-	if err != nil {
-		return "", err
-	}
-
-	environment := slices.Clone(settings.environment)
-	for _, name := range slices.Sorted(maps.Keys(options.Environment)) {
-		environment = append(environment, name+"="+options.Environment[name])
-	}
-	directory := cmp.Or(options.Directory, settings.directory)
-	if !filepath.IsAbs(directory) {
-		directory = filepath.Join(settings.directory, directory)
-	}
-	timeout := settings.timeout
-	if options.TimeoutMS > 0 {
-		timeout = time.Duration(options.TimeoutMS) * time.Millisecond
-	}
-	name := plugin.PackageOf(query.Owner)
-	kept := a.unsettled()
-	for _, job := range a.jobs.Snapshot() {
-		if job.Record.Finished.IsZero() {
-			kept = append(kept, job.Record)
-		}
-	}
-	kept = slices.DeleteFunc(kept, func(r runner.Record) bool { return r.Owner != name || r.Session != owner })
-	if len(kept) >= maxUnsettled {
-		return "", fmt.Errorf("%d jobs of %s wait to be settled in this conversation", len(kept), name)
-	}
-	record := runner.Record{
-		ID: session.ID(), Owner: name, Data: options.Data, Session: owner, Source: "package:" + name,
-		Command: command, Title: session.Brief(options.Title, "", ""), Shell: cmp.Or(options.Shell, settings.shell),
-		Directory: resolved(directory), Environment: environment,
-		Background: true, Detached: true, ShareOutput: options.ShareOutput,
-		CaptureLimit: a.Config.Execution.CaptureBytes, TailLimit: a.Config.Execution.TailBytes,
-	}
-	if call != nil {
-		record.CallID, record.CallName, record.Generation, record.AgentRequested = call.request.ID, call.request.Name, call.generation, true
-	}
-	a.jobs.SetLimit(a.Config.Execution.MaxJobs)
-	if err := a.jobs.Start(context.Background(), record, timeout); err != nil {
-		return "", err
-	}
-	if call != nil {
-		call.jobs = append(call.jobs, record.ID)
-	}
-	return record.ID, nil
 }
 
 // workspaceQueryResult limits detached callback payloads independently of source read budgets.

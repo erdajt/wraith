@@ -87,6 +87,10 @@ func (a *App) advanceHistory() tea.Cmd {
 	if a.historyWork != nil {
 		return tea.Batch(cmds...)
 	}
+	cmds = append(cmds, a.startWaitingJob())
+	if a.historyWork != nil {
+		return tea.Batch(cmds...)
+	}
 	for _, owner := range a.conversations() {
 		cmds = append(cmds, a.within(owner, a.readPendingHistory))
 		if a.historyWork != nil {
