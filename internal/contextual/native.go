@@ -50,18 +50,15 @@ func NativeHistory(messages []session.Message, tools []ollama.Tool) []session.Me
 		if len(sections) != 1 || !sections[0].complete || sections[0].suggestion {
 			continue
 		}
-		call := &session.Call{ID: "call_" + strconv.Itoa(i)}
-		if command, err := RequestedCommand(content); err == nil && command != nil {
-			call.Name = "request_command"
-			call.Arguments, _ = json.Marshal(command)
-		} else if tool, err := RequestedTool(content); err == nil && tool != nil && tool.Tool == "extension" {
-			call.Name, call.Arguments = tool.Name, tool.Arguments
+		text, call, err := Take(content)
+		if err != nil || call == nil {
+			continue
 		}
 		if !slices.ContainsFunc(tools, func(tool ollama.Tool) bool { return tool.Function.Name == call.Name }) {
 			continue
 		}
-		out[i].Content = strings.TrimSpace(content[:sections[0].start] + content[sections[0].end:])
-		out[i].Call = call
+		call.ID = "call_" + strconv.Itoa(i)
+		out[i].Content, out[i].Call = text, call
 		out[i+1].Role, out[i+1].Call = "tool", &session.Call{ID: call.ID, Name: call.Name}
 	}
 	return out
@@ -73,7 +70,7 @@ func ActionTools(mode string) []ollama.Tool {
 		return nil
 	}
 	return []ollama.Tool{{Type: "function", Function: ollama.Function{
-		Name: "request_command", Description: "request user approval for one concrete shell command; this does not execute it",
+		Name: CommandTool, Description: "request user approval for one concrete shell command; this does not execute it",
 		Parameters: json.RawMessage(`{"type":"object","additionalProperties":false,"required":["command","reason"],"properties":{"title":{"type":"string","maxLength":60,"description":"three to six words naming the step; the user sees it while the command runs"},"command":{"type":"string"},"reason":{"type":"string"},"background":{"type":"boolean","description":"run in the background; agent mode sends a launch receipt and completion notice, blocks mode follows output sharing"},"notify":{"type":"boolean","description":"run in background and resume on completion without a launch receipt; overrides background, preserves output sharing"}}}`),
 	}}}
 }
@@ -87,11 +84,8 @@ func NormalizeAction(mode, content string, calls []ollama.Call, catalogs ...*mod
 		return "", errors.New("do not mix native actions with text action requests")
 	}
 
-	call := calls[0]
-	marker := ""
-	var value any
-	switch call.Name {
-	case "request_command":
+	call := &session.Call{Name: calls[0].Name, Arguments: calls[0].Arguments}
+	if call.Name == CommandTool {
 		if mode != "agent" && mode != "blocks" {
 			return "", errors.New("command requests are unavailable in this request")
 		}
@@ -102,34 +96,22 @@ func NormalizeAction(mode, content string, calls []ollama.Call, catalogs ...*mod
 		if unfilled(request.Command) {
 			return "", errors.New("native command contains unresolved placeholders; ask for missing values instead")
 		}
-		marker, value = "wraith-run", request
-	default:
+		if call.Arguments, err = json.Marshal(request); err != nil {
+			return "", err
+		}
+	} else {
 		var catalog *modeltool.Catalog
 		if len(catalogs) > 0 {
 			catalog = catalogs[0]
 		}
-		request := &ToolRequest{Tool: "extension", Name: call.Name, Arguments: call.Arguments}
-		if err := ValidateTool(request, mode, catalog); err != nil {
+		if err := ValidateTool(&ToolRequest{Tool: "extension", Name: call.Name, Arguments: call.Arguments}, mode, catalog); err != nil {
 			return "", err
 		}
-		marker, value = "wraith-tool", request
 	}
 
-	data, err := json.Marshal(value)
-	if err != nil {
-		return "", err
-	}
-	canonical := content + "\n\n```" + marker + "\n" + string(data) + "\n```\n"
-	if marker == "wraith-run" {
-		request, err := RequestedCommand(canonical)
-		if err != nil || request == nil {
-			return "", errors.New("close prose code fences before requesting a native action")
-		}
-	} else {
-		request, err := RequestedTool(canonical)
-		if err != nil || request == nil {
-			return "", errors.New("close prose code fences before requesting a native action")
-		}
+	canonical := Put(session.Message{Role: "assistant", Content: content, Call: call})
+	if _, taken, err := Take(canonical); err != nil || taken == nil || !strings.HasPrefix(canonical, content) {
+		return "", errors.New("close prose code fences before requesting a native action")
 	}
 	return canonical, nil
 }

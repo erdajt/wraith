@@ -1,0 +1,55 @@
+package contextual
+
+import (
+	"reflect"
+	"strings"
+	"testing"
+
+	"github.com/erdajt/wraith/internal/session"
+)
+
+// TestACallSurvivesItsWayThroughText takes the call out of every form an answer writes one in, writes it back and
+// takes it again: text and call stay what they were.
+func TestACallSurvivesItsWayThroughText(t *testing.T) {
+	for content, want := range map[string][3]string{
+		"I will look.\n\n```wraith-run\n{\"title\":\"list files\",\"command\":\"ls -la\",\"reason\":\"see <all>\"}\n```\n":                                          {"I will look.", CommandTool, `{"command":"ls -la","reason":"see \u003call\u003e","title":"list files"}`},
+		"~~~wraith-run\n{\"reason\":\"build\",\"command\":\"printf '```\\n'\",\"notify\":true}\n~~~\n\nI will wait.":                                                {"I will wait.", CommandTool, "{\"notify\":true,\"command\":\"printf '```\\n'\",\"reason\":\"build\"}"},
+		"wraith-run {\"command\":\"id\",\"reason\":\"who\"}":                                                                                                        {"", CommandTool, `{"command":"id","reason":"who"}`},
+		"One.\n```wraith-tool\n{\"tool\":\"extension\",\"name\":\"lookup\",\"arguments\":{\"key\":\"a\",\"count\":1e2}}\n```\nTwo.":                                 {"One.\nTwo.", "lookup", `{"key":"a","count":1e2}`},
+		"```wraith-tool\n{\"tool\":\"poll\",\"id\":\"abcdef\",\"offset\":4}\n```":                                                                                   {"", "task_output", `{"id":"abcdef","offset":4}`},
+		"Not this:\n```text\nwraith-run {\"command\":\"no\",\"reason\":\"example\"}\n```\nBut this:\n```wraith-run\n{\"command\":\"yes\",\"reason\":\"real\"}\n```": {"Not this:\n```text\nwraith-run {\"command\":\"no\",\"reason\":\"example\"}\n```\nBut this:", CommandTool, `{"command":"yes","reason":"real"}`},
+		"```wraith-run\n{\"command\":\"id\",\"reason\":\"who\"}\n```\nLike this:\n```sh\nls":                                                                        {"Like this:\n```sh\nls", CommandTool, `{"command":"id","reason":"who"}`},
+		"```wraith-run\n{\"command\":\"id\",\"reason\":\"who\"}\n```\n```wraith-run\n{\"command\":":                                                                 {"```wraith-run\n{\"command\":", CommandTool, `{"command":"id","reason":"who"}`},
+		"```wraith-run\n{\"command\":\"id\",\"reason\":\"who\"}\n```\nAs asked\nwraith-run":                                                                         {"As asked\nwraith-run", CommandTool, `{"command":"id","reason":"who"}`},
+	} {
+		text, call, err := Take(content)
+		if err != nil || call == nil || [3]string{text, call.Name, string(call.Arguments)} != want {
+			t.Fatalf("%q was taken as %q and %+v: %v", content, text, call, err)
+		}
+		again, same, err := Take(Put(session.Message{Role: "assistant", Content: text, Call: call}))
+		if err != nil || again != text || !reflect.DeepEqual(same, call) {
+			t.Fatalf("%q came back as %q and %+v: %v", content, again, same, err)
+		}
+	}
+}
+
+// TestAnAnswerWithoutOneClearCallStaysText leaves the words of an answer alone and says what is wrong with a call
+// that cannot be taken.
+func TestAnAnswerWithoutOneClearCallStaysText(t *testing.T) {
+	run, tool := "```wraith-run\n{\"command\":\"id\",\"reason\":\"who\"}\n```\n", "```wraith-tool\n{\"tool\":\"extension\",\"name\":\"lookup\",\"arguments\":{}}\n```\n"
+	for content, problem := range map[string]string{
+		"Only words.\n":  "",
+		"```sh\nls\n```": "",
+		"```wraith-run\n{\"command\":\"ssh <host>\",\"reason\":\"sign in\"}\n```": "",
+		"Writing.\n```wraith-run\n{\"command\":\"touch":                           "",
+		run + run:   "multiple commands",
+		tool + tool: "one tool at a time",
+		run + tool:  "one command or tool",
+		"```wraith-run\n{\"command\":\"id\"}\n```": "empty",
+	} {
+		text, call, err := Take(content)
+		if text != content || call != nil || (err == nil) != (problem == "") || err != nil && !strings.Contains(err.Error(), problem) {
+			t.Fatalf("%q was taken as %q and %+v: %v", content, text, call, err)
+		}
+	}
+}
