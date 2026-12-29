@@ -54,7 +54,7 @@ func TestAgentApprovesRunsAndContinuesWithEvidence(t *testing.T) {
 // and not where the limit is off, and starts a new count when the user asks again.
 func TestTurnEndsAtTheToolCallLimit(t *testing.T) {
 	a := fixture(t)
-	a.toolCalls = a.Config.Execution.ToolCalls
+	a.toolCalls, a.agentStopped = a.Config.Execution.ToolCalls, false
 	request := streamMsg{Final: true, Chunk: said("```wraith-run\n{\"command\":\"printf x\",\"reason\":\"test\"}\n```")}
 	a.receive(request)
 	if a.proposal == nil || strings.Contains(a.notice, "tool call limit") {

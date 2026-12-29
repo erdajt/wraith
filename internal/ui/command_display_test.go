@@ -15,6 +15,7 @@ func TestCommandRequestKeepsReasonAcrossChatApprovalAndBlocks(t *testing.T) {
 	a := fixture(t)
 	a.Config.Clipboard = nil
 	content := `wraith-run {"command":"printf evidence","reason":"check captured output"}`
+	a.agentStopped = false
 	a.receive(streamMsg{Final: true, Chunk: said(content)})
 
 	if a.proposal == nil || a.proposal.Reason != "check captured output" {

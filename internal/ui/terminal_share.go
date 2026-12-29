@@ -64,7 +64,7 @@ func (a *App) shareTerminal(id, chosen string) tea.Cmd {
 	p.SharedText = text
 	a.notice = "terminal snapshot shared"
 	a.focus = "prompt"
-	return a.continueEvidence()
+	return a.continueShared()
 }
 
 // syncTerminalEvidence persists changed terminal snapshots before marking them as shared.

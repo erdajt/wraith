@@ -40,7 +40,7 @@ func (a *App) runCall() tea.Cmd {
 		return nil
 	}
 	command := a.taken() != nil && a.taken().Name == contextual.CommandTool
-	if a.agentStopped && !command {
+	if a.agentStopped {
 		a.passCall()
 		return nil
 	}

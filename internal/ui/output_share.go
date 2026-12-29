@@ -68,7 +68,17 @@ func (a *App) publishSharedRun(r runner.Record) tea.Cmd {
 		return nil
 	}
 	cmd := a.advanceHistory()
-	return tea.Batch(cmd, a.continueEvidence())
+	return tea.Batch(cmd, a.continueShared())
+}
+
+// continueShared lets the assistant go on from what the user shared. that makes a turn that was stopped, or that a
+// resumed conversation never had, a live one: its reply may ask for tools and is not lost when it has to wait.
+func (a *App) continueShared() tea.Cmd {
+	a.agentStopped = false
+	if a.generation == "" {
+		a.generation = session.ID()
+	}
+	return a.continueEvidence()
 }
 
 // continueEvidence starts a model response to newly available evidence.

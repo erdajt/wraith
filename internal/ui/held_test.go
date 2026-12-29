@@ -16,7 +16,7 @@ import (
 
 // asks delivers a finished reply in which the assistant requests a command.
 func asks(a *App, command string) {
-	a.busy = true
+	a.busy, a.agentStopped = true, false
 	a.receive(streamMsg{Final: true, Chunk: said("```wraith-run\n{\"command\":\"" + command + "\",\"reason\":\"test\"}\n```")})
 }
 
@@ -364,7 +364,7 @@ func TestBlockRunOverAHeldRequestTellsTheModel(t *testing.T) {
 func TestBlocksModeKeepsARequestedCommandInTheConversationUntilTheUserOpensIt(t *testing.T) {
 	a := fixture(t)
 	a.width, a.height = 120, 40
-	a.Config.Execution.Mode = "blocks"
+	a.Config.Execution.Mode, a.agentStopped = "blocks", false
 	a.receive(streamMsg{Final: true, Chunk: said("```wraith-run\n{\"title\":\"print a letter\",\"command\":\"printf x\",\"reason\":\"test\"}\n```")})
 	a.openHeld(false)
 	lines := a.transcript(a.chatWidth())

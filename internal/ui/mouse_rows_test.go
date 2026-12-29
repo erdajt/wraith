@@ -250,7 +250,7 @@ func TestNativeWaitingRowOpensOnlyItsCapturedPermission(t *testing.T) {
 	for _, replace := range []bool{false, true} {
 		a := fixture(t)
 		a.width, a.height = 100, 30
-		a.Config.Execution.Mode = "blocks"
+		a.Config.Execution.Mode, a.agentStopped = "blocks", false
 		request := streamMsg{Final: true, Chunk: said("```wraith-run\n{\"title\":\"print a letter\",\"command\":\"printf x\",\"reason\":\"test\"}\n```")}
 		a.receive(request)
 		pointer := nativeRowPointer(t, a, "waiting", -1)

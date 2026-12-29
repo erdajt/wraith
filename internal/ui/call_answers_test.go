@@ -185,3 +185,39 @@ func TestAWithdrawnCompactionQuestionAnswersNoCall(t *testing.T) {
 		t.Fatalf("%+v", c.Session.Messages)
 	}
 }
+
+// TestAReplyToSomethingSharedMayMakeCalls lets the assistant use a tool in a conversation that was resumed or
+// stopped, where what the user shared started the turn and no prompt did. a model that still loads delays the reply.
+func TestAReplyToSomethingSharedMayMakeCalls(t *testing.T) {
+	record := runner.Record{ID: session.ID(), Status: "completed", Command: "printf x", Output: "x", Started: time.Now(), Finished: time.Now()}
+	for name, share := range map[string]func(*App) tea.Cmd{
+		"terminal": func(a *App) tea.Cmd {
+			a.shells = map[string]*pane{"one": {Name: "shell", Read: "output of the shell"}}
+			defer delete(a.shells, "one")
+			return a.shareTerminal("one", "")
+		},
+		"output": func(a *App) tea.Cmd { return a.publishSharedRun(record) },
+	} {
+		for _, loading := range []bool{false, true} {
+			a := pluginFixture(t, echoExtension)
+			a.Config.Execution.Mode = "manual"
+			seen := modelCalls(a, func(string) string { return "noted" })
+			a.generation, a.agentStopped, a.loading = "", true, loading
+			cmd := share(a)
+			if loading {
+				a.loading = false
+				cmd = a.resumeAfterLoad(true)
+			}
+			runWorkspace(t, a, cmd, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+				if err := sent(ctx, seen, ""); err != nil {
+					return err
+				}
+				return settled(ctx, loop, func() bool { return !a.busy })
+			})
+			makes(a, "inspect", askedCalls["inspect"])
+			if a.generation == "" || a.proposal == nil || a.proposal.Extension == nil {
+				t.Fatalf("%s, loading %t: the call was dropped: %q %+v", name, loading, a.notice, a.Session.Messages)
+			}
+		}
+	}
+}
