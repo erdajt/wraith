@@ -120,6 +120,7 @@ func TestTheJobsListOpensAndStopsWhatRuns(t *testing.T) {
 	a.runApproved()
 	drain(t, a)
 	task := a.activeRun.ID
+	pump(t, a, "the command to run", func() bool { return a.jobs.Snapshot()[0].Record.Status == "running" })
 	c := begin(t, a, conversationSpec{Prompt: "go", Label: "scout", Job: task})
 
 	a.runCommand("jobs")
