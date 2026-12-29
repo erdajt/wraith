@@ -122,7 +122,7 @@ func (a *App) finishPromptHistory(m promptHistoryMsg) tea.Cmd {
 
 // promptCandidate orders current evidence, queued words and the request withdrawn by a direct prompt.
 func (a *App) promptCandidate(directAt int, extra string) (session.Session, []string) {
-	candidate, _, _ := a.pendingEvidence()
+	candidate, _, _ := a.undelivered()
 	released := a.releaseAwaited(&candidate)
 	a.takeQueued(&candidate)
 	first := len(candidate.Messages) - len(a.queued)
@@ -220,6 +220,7 @@ func (a *App) admitPrompt(m promptHistoryMsg) tea.Cmd {
 	for _, id := range released {
 		delete(a.awaited, id)
 	}
+	a.forgetDelivered()
 	if intent.newTurn {
 		a.proposal = nil
 		a.generation, a.agentStopped = session.ID(), false

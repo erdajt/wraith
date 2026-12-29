@@ -139,7 +139,7 @@ func TestCancelAfterTheCommandEndedStopsTheAssistant(t *testing.T) {
 				reached = a.pendingRuns[id].ID != ""
 			case "owed":
 				a.drainJobs()
-				a.storeRuns()
+				a.storeDeliveries()
 				reached = a.owed()
 			}
 			if !reached {

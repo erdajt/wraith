@@ -52,7 +52,7 @@ all provider requests pass a shared privacy boundary, including CLI discovery, c
 
 private snapshots are immutable for a request or approval. variable writes use a revision check and locked retained-value journal so rotation does not forget historical literals. parser-backed shell substitution produces literal shell words; non-shell source requires editor review. streamed invalid references cancel the attempt, show a retry status and replace superseded text. discarded attempts are compressed separately from accepted chat history.
 
-live job journals hold an owner lock, retained prefix, independent tail and checkpoints. final persistence precedes automatic completion delivery; session delivery ids make evidence insertion idempotent. an output read pauses for compaction when evidence cannot fit, without consuming its budget. readers freeze during selection so incoming output cannot change a yank.
+live job journals hold an owner lock, retained prefix, independent tail and checkpoints. final persistence precedes automatic completion delivery; session delivery ids make evidence insertion idempotent. `internal/ui/delivery.go` tells a conversation once what ended beside its turn: it is saved before it is forgotten, and the model is owed one call when the result wakes it. which commands are due and what is said of them is in `commandResults` and `tellResult`. an output read pauses for compaction when evidence cannot fit, without consuming its budget. readers freeze during selection so incoming output cannot change a yank.
 
 ## lua ownership
 

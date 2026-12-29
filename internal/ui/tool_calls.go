@@ -193,7 +193,7 @@ func (a *App) finishCall(result toolReplyMsg) tea.Cmd {
 	}
 	e.Output = cutReply(e.Output, call.budget)
 	a.drainJobs()
-	if !a.storeRuns() {
+	if !a.storeDeliveries() {
 		a.passCall()
 		a.agentStopped = true
 		a.unrecorded(result)

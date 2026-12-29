@@ -178,8 +178,8 @@ func TestHeldCompactionQuestionKeepsItsCall(t *testing.T) {
 	a.Config.Context = a.Config.ReplyLimit + 300
 	a.Prompt.Set("typing")
 	a.owe()
-	a.deliverRuns()
-	a.deliverRuns()
+	a.deliver()
+	a.deliver()
 	if len(*seen) != 0 || a.held == nil || !a.pendingAgent || a.popup != nil {
 		t.Fatalf("an overflowing call did not wait to ask: held=%t owed call=%t", a.held != nil, a.pendingAgent)
 	}

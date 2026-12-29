@@ -83,7 +83,7 @@ func TestCommandOutlivingTheWaitMovesToTheBackgroundOnce(t *testing.T) {
 
 	finished := runner.Record{ID: id, Session: a.Session.ID, Generation: a.generation, Agent: true, ShareOutput: true, Command: "sleep 30", Status: "completed", Output: strings.Repeat("early line\n", 15) + "last line\n", Finished: time.Now()}
 	a.pendingRuns[id] = finished
-	a.deliverRuns()
+	a.deliver()
 	drain(t, a)
 
 	if len(*seen) != 2 || !strings.Contains((*seen)[1], "background command finished") || !strings.Contains((*seen)[1], "status: completed") ||
@@ -155,7 +155,7 @@ func TestBackgroundCompletionWakesTheModelAcrossTurnsUnlessStopped(t *testing.T)
 		a.Session.Messages = append(a.Session.Messages, session.Evidence{ID: id, Kind: "started", Command: "make"}.Message())
 		a.generation, a.agentStopped = session.ID(), stopped
 		a.pendingRuns[id] = runner.Record{ID: id, Session: a.Session.ID, Generation: session.ID(), Agent: true, ShareOutput: true, Command: "make", Status: "failed", ExitCode: 2, Finished: time.Now()}
-		a.deliverRuns()
+		a.deliver()
 		drain(t, a)
 
 		last := a.Session.Messages[len(a.Session.Messages)-1]
@@ -177,7 +177,7 @@ func TestWaitedResultFromAnOlderTurnDoesNotRestartIt(t *testing.T) {
 	a.generation, a.agentStopped = session.ID(), false
 	id := session.ID()
 	a.pendingRuns[id] = runner.Record{ID: id, Session: a.Session.ID, Generation: session.ID(), Agent: true, ShareOutput: true, Command: "id", Status: "completed", Output: "uid=1000\n", Finished: time.Now()}
-	a.deliverRuns()
+	a.deliver()
 	drain(t, a)
 
 	if len(*seen) != 0 || len(a.Session.Messages) != 1 || !strings.Contains(a.Session.Messages[0].Content, "uid=1000") {
@@ -217,7 +217,7 @@ func TestOwedModelCallSurvivesARequestThatCannotStart(t *testing.T) {
 	a.pendingRuns[r.ID] = r
 	a.showRun(r, r.Output)
 	viewer := a.popup
-	a.deliverRuns()
+	a.deliver()
 	drain(t, a)
 
 	if len(*seen) != 0 || len(a.Session.Messages) != 1 || a.receiptSession != a.Session.ID || a.popup != viewer || !strings.Contains(a.notice, "/think") {
@@ -225,23 +225,23 @@ func TestOwedModelCallSurvivesARequestThatCannotStart(t *testing.T) {
 	}
 
 	a.notice = ""
-	a.deliverRuns()
+	a.deliver()
 	drain(t, a)
 	if a.notice != "" || len(*seen) != 0 || a.receiptSession != a.Session.ID {
 		t.Fatal("the failed request was retried at once")
 	}
 
 	a.owedAfter = time.Time{}
-	a.deliverRuns()
+	a.deliver()
 	drain(t, a)
 	if !strings.Contains(a.notice, "/think") || len(*seen) != 0 {
 		t.Fatal("the owed call was not retried after its pause")
 	}
 
 	a.Config.Thinking = "auto"
-	a.deliverRuns()
+	a.deliver()
 	drain(t, a)
-	a.deliverRuns()
+	a.deliver()
 	drain(t, a)
 	if len(*seen) != 1 || a.receiptSession != "" || !strings.Contains((*seen)[0], "uid=1000") {
 		t.Fatalf("owed call did not start once when the configuration changed: %d calls", len(*seen))
@@ -266,7 +266,7 @@ func TestWakeTellsTheModelAboutCommandsStillWaitedOn(t *testing.T) {
 	a.runApproved()
 	r := runner.Record{ID: session.ID(), Session: a.Session.ID, Generation: a.generation, Agent: true, ShareOutput: true, Command: "id", Status: "completed", Output: "uid=1000\n", Finished: time.Now()}
 	a.pendingRuns[r.ID] = r
-	a.deliverRuns()
+	a.deliver()
 	drain(t, a)
 
 	if len(a.awaited) != 0 || len(a.Session.Messages) != 3 || a.Session.Messages[1].Evidence == nil || a.Session.Messages[1].Evidence.ID != waited {

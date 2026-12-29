@@ -385,7 +385,7 @@ func TestCapturedCommandKeepsOriginalPrivacyAndSession(t *testing.T) {
 					if scenario == "unreadable" {
 						a.reconcileJobs()
 						a.reconcileJobs()
-						candidate, _, _ := a.pendingEvidence()
+						candidate, _, _ := a.undelivered()
 						if a.recoveredRuns[id] || !slices.Contains(candidate.DeliveredRuns, id) {
 							problem = errors.New("reconciliation reclassified a settled live command as restarted ambiguity")
 						}
@@ -417,7 +417,7 @@ func TestCapturedCommandKeepsOriginalPrivacyAndSession(t *testing.T) {
 			}
 			if scenario == "unreadable" {
 				a.loading = false
-				if !a.storeRuns() {
+				if !a.storeDeliveries() {
 					t.Fatal("live command evidence did not save")
 				}
 				saved, err := a.Store.Load(original)

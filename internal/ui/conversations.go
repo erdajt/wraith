@@ -255,13 +255,8 @@ func (a *App) settle() tea.Cmd {
 	if c.job != "" && c.ending == "" && a.jobEnded(c.job) {
 		a.stopConversation(c, "its task ended")
 	}
-	if a.busy || a.admission != nil || a.queuedDraft && len(a.queued) > 0 || a.ownsHistory(c) {
+	if a.busy || a.admission != nil || a.queuedDraft && len(a.queued) > 0 || a.ownsHistory(c) || len(a.due()) > 0 {
 		return nil
-	}
-	for _, record := range a.pendingRuns {
-		if record.Session == a.Session.ID {
-			return nil
-		}
 	}
 
 	running, rests := a.resting()
@@ -306,12 +301,7 @@ func (a *App) resting() (int, bool) {
 	if a.owed() {
 		rests = false
 	}
-	for _, record := range a.pendingRuns {
-		if record.Session == a.Session.ID {
-			rests = false
-		}
-	}
-	if a.ownsHistory(a.conversation) {
+	if a.ownsHistory(a.conversation) || len(a.due()) > 0 {
 		rests = false
 	}
 

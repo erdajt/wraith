@@ -84,7 +84,7 @@ func TestHistoryRestoreRecoveryNativeDecisions(t *testing.T) {
 					}
 					return err
 				})
-				candidate, _, _ := a.pendingEvidence()
+				candidate, _, _ := a.undelivered()
 				if a.readiness == nil || !a.readiness.known || a.readiness.failed || !a.readiness.available.restore || len(a.readiness.available.commands) != 0 || len(candidate.DeliveredRuns) != 0 {
 					t.Fatal("active restoration did not independently hold recovered evidence")
 				}
@@ -207,7 +207,7 @@ func TestHistoryRestoreRecoveryNativeDecisions(t *testing.T) {
 				}
 				if scenario == "finish settled" {
 					a.loading, a.popup = false, nil
-					if !a.storeRuns() {
+					if !a.storeDeliveries() {
 						t.Fatal("resolved restoration did not permit evidence persistence")
 					}
 					conversation, err := a.Store.Load(a.Session.ID)

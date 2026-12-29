@@ -42,7 +42,7 @@ func TestNoticeOmitsAnOutputFileThatDoesNotExist(t *testing.T) {
 	a.agentStopped = true
 	r := runner.Record{ID: session.ID(), Session: a.Session.ID, Agent: true, ShareOutput: true, Command: "id", Status: "completed", Output: "uid=1000\n", Finished: time.Now()}
 	a.pendingRuns[r.ID] = r
-	a.deliverRuns()
+	a.deliver()
 
 	if len(a.Session.Messages) != 1 || strings.Contains(a.Session.Messages[0].Content, "output file") || a.Session.Messages[0].Evidence.File != "" {
 		t.Fatalf("notice names a missing file: %s", a.Session.Messages[0].Content)

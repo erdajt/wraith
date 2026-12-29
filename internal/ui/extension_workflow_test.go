@@ -67,7 +67,7 @@ func TestModelExtensionRequestRequiresApprovalAndReturnsRedactedEvidence(t *test
 		t.Fatal(err)
 	}
 	finishJobs(t, a)
-	candidate, _, _ := a.pendingEvidence()
+	candidate, _, _ := a.undelivered()
 	a.Session = candidate
 	a.Prompt.Set("")
 	a.startChat()

@@ -60,8 +60,7 @@ func (a *App) publishSharedRun(r runner.Record) tea.Cmd {
 		return nil
 	}
 	a.Session = candidate
-	delete(a.pendingRuns, r.ID)
-	delete(a.recoveredRuns, r.ID)
+	a.forgetRun(r.ID)
 	a.notice = "command output shared"
 
 	if r.Status == "cancelled" {
@@ -96,7 +95,7 @@ func (a *App) continueEvidence() tea.Cmd {
 		a.admission = &promptAdmission{session: a.Session.ID, directAt: -1}
 		return a.readPromptHistory()
 	}
-	if !a.storeRuns() {
+	if !a.storeDeliveries() {
 		return nil
 	}
 	candidate := a.Session.Clone()

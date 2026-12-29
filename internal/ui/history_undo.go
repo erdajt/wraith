@@ -53,7 +53,7 @@ func (a *App) startRestoration(selection restoreSelection, fork *promptFork, max
 		a.notice = "file history is busy · finish or recover it first"
 		return nil
 	}
-	if a.paused() && !a.storeRuns() {
+	if a.paused() && !a.storeDeliveries() {
 		return nil
 	}
 	if !a.undoQuiescent() {

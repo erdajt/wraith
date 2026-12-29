@@ -64,17 +64,17 @@ func TestCommandNotificationRetainsDeliveryOwnership(t *testing.T) {
 				if err := os.WriteFile(a.Store.Root, nil, 0600); err != nil {
 					t.Fatal(err)
 				}
-				a.deliverRuns()
+				a.deliver()
 				drain(t, a)
 				if len(*seen) != 0 || len(a.Session.DeliveredRuns) != 0 || len(a.pendingRuns) != 1 || a.receiptSession != "" {
 					t.Fatal("failed save lost completion or started a call")
 				}
 				a.Store.Root, a.owedAfter = root, time.Time{}
 			}
-			a.deliverRuns()
+			a.deliver()
 			drain(t, a)
 			a.reconcileJobs()
-			a.deliverRuns()
+			a.deliver()
 			drain(t, a)
 			want := 0
 			if state == "later turn" || state == "save failure" {

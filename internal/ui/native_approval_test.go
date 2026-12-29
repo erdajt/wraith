@@ -88,7 +88,7 @@ func TestNativeRequestRequiresDecisionAndPreservesEvidencePolicy(t *testing.T) {
 			if err != nil || record.Command != command || record.Status != "completed" || !record.Background || record.OutputHidden != (decision == "run-hidden") {
 				t.Fatalf("approval policy lost: %+v, %v", record, err)
 			}
-			candidate, _, _ := a.pendingEvidence()
+			candidate, _, _ := a.undelivered()
 			a.Session = candidate
 			a.Prompt.Set("")
 			a.startChat()

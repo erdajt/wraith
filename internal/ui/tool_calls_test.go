@@ -167,7 +167,7 @@ func TestToolsAnsweredInPlaceSpendTheTurnsCallBudget(t *testing.T) {
 	id := session.ID()
 	a.Session.Messages = append(a.Session.Messages, session.Evidence{ID: id, Kind: "started", Command: "make"}.Message())
 	a.pendingRuns[id] = runner.Record{ID: id, Session: a.Session.ID, Agent: true, ShareOutput: true, Command: "make", Status: "completed", Finished: time.Now()}
-	a.deliverRuns()
+	a.deliver()
 	drain(t, a)
 	if len(*seen) != 1 || a.toolCalls != 0 {
 		t.Fatalf("a later completion did not wake the model with a fresh budget: %d calls, %d counted", len(*seen), a.toolCalls)

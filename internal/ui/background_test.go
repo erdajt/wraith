@@ -212,9 +212,9 @@ func TestDeferredReceiptInvalidatesOrCoalesces(t *testing.T) {
 				want = 1
 			}
 
-			a.deliverRuns()
+			a.deliver()
 			drain(t, a)
-			a.deliverRuns()
+			a.deliver()
 
 			if calls != want || a.receiptSession != "" || len(a.Session.DeliveredRuns) != want {
 				t.Fatalf("deferred receipt resumed incorrectly: calls=%d want=%d", calls, want)

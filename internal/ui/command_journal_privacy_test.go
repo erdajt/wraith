@@ -125,7 +125,7 @@ func TestCommandJournalPrivacyAfterUnset(t *testing.T) {
 			if route == "share" {
 				a.shareRun(record)
 			} else {
-				a.deliverRuns()
+				a.deliver()
 			}
 			drain(t, a)
 			if len(seen) != 1 {
@@ -162,7 +162,7 @@ func TestCommandJournalPrivacyAfterUnset(t *testing.T) {
 			checkResult(a.Session)
 
 			a.reconcileJobs()
-			a.deliverRuns()
+			a.deliver()
 			if a.busy {
 				t.Fatalf("reconciliation repeated delivery: pending=%d receipt=%s generation=%s", len(a.pendingRuns), a.receiptSession, a.generation)
 			}

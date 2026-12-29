@@ -44,7 +44,7 @@ func TestRecoveredEvidenceWaitsThroughPromptUntilNativeRecovery(t *testing.T) {
 		t.Fatal(err)
 	}
 	seen := modelCalls(a, func(string) string { return "noted" })
-	if candidate, _, _ := a.pendingEvidence(); len(candidate.DeliveredRuns) != 0 {
+	if candidate, _, _ := a.undelivered(); len(candidate.DeliveredRuns) != 0 {
 		t.Fatal("reopened evidence bypassed history inspection")
 	}
 	a.Prompt.Set("continue after reopening")
@@ -95,7 +95,7 @@ func TestRecoveredEvidenceWaitsThroughPromptUntilNativeRecovery(t *testing.T) {
 		t.Fatalf("recovery rewrote a file or lost durable delivery identity: %v/%v", err, readErr)
 	}
 	a.reconcileJobs()
-	a.deliverRuns()
+	a.deliver()
 	drain(t, a)
 	if len(seen) != 0 || len(a.pendingRuns) != 0 {
 		t.Fatal("reconciliation repeated a recovered result")

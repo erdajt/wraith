@@ -423,44 +423,14 @@ func (a *App) advanceConversation() tea.Cmd {
 	}
 	if a.taken() != nil {
 		if !a.paused() {
-			a.storeRuns()
+			a.storeDeliveries()
 		}
 		return a.runCall()
 	}
 	if cmd := a.sendQueued(); cmd != nil {
 		return cmd
 	}
-	return a.deliverRuns()
-}
-
-// storeRuns saves pending completion notices as soon as nothing else is running, and records the model call they owe.
-// storing never waits for a draft, a shell pane or a tool reply that is itself held back; it reports false when the save failed.
-func (a *App) storeRuns() bool {
-	if a.historyWork != nil || !a.canAppend() {
-		return true
-	}
-	candidate, wake, notified := a.pendingEvidence()
-	if len(candidate.DeliveredRuns) == len(a.Session.DeliveredRuns) {
-		return true
-	}
-	if err := a.Store.Save(candidate); err != nil {
-		a.notice = "command evidence pending: " + err.Error()
-		a.pause()
-		return false
-	}
-	a.Session = candidate
-	for _, id := range candidate.DeliveredRuns {
-		delete(a.pendingRuns, id)
-		delete(a.recoveredRuns, id)
-		delete(a.wrote, id)
-	}
-	if wake {
-		a.owe()
-	}
-	if notified {
-		a.toolCalls = 0
-	}
-	return true
+	return a.deliver()
 }
 
 // pause rests this conversation's loop after a step that could not be taken,
@@ -485,23 +455,6 @@ func (a *App) owe() {
 // owed reports whether the live turn is still owed a model call.
 func (c *conversation) owed() bool {
 	return c.receiptSession == c.Session.ID && c.receiptGeneration == c.generation && !c.agentStopped
-}
-
-// deliverRuns stores pending completion notices, then starts the model call they owe once input is free.
-// the owed call stays owed until it starts or its turn ends; a call that could not start is retried
-// when the configuration changes or after a pause, never on every tick.
-func (a *App) deliverRuns() tea.Cmd {
-	cmd := a.advanceHistory()
-	if a.historyWork != nil {
-		return cmd
-	}
-	if !a.owed() {
-		a.receiptSession, a.receiptGeneration = "", ""
-	}
-	if a.paused() || !a.storeRuns() || a.receiptSession == "" || !a.canContinue() {
-		return cmd
-	}
-	return tea.Batch(cmd, a.continueEvidence())
 }
 
 // showRun refreshes the output viewer while preserving frozen text during navigation.
@@ -643,55 +596,65 @@ func (a *App) appendReady() bool {
 	return a.popup == nil || a.popup.Kind == "run-output" && (a.popup.Reader == nil || !a.popup.Reader.Frozen)
 }
 
-// pendingEvidence assembles undelivered results for the current session. wake reports whether the model is owed
-// a call; notified that a background completion asks for it, which starts a model turn of its own. a model that
-// continued past a job gets the outcome, reads output only if it needs it, and is woken whichever turn started it.
-func (a *App) pendingEvidence() (candidate session.Session, wake, notified bool) {
-	candidate = a.Session.Clone()
-	records := make([]runner.Record, 0, len(a.pendingRuns))
+// commandResults are the finished commands still kept for this conversation, in the order they started.
+func (a *App) commandResults() []delivery {
+	var records []runner.Record
 	for _, r := range a.pendingRuns {
-		records = append(records, r)
+		if r.Session == a.Session.ID {
+			records = append(records, r)
+		}
 	}
 	slices.SortFunc(records, func(a, b runner.Record) int { return a.Started.Compare(b.Started) })
 
-	for _, r := range records {
-		id := r.ID
-		if r.Session != candidate.ID {
-			continue
-		}
-		if slices.Contains(candidate.DeliveredRuns, id) {
-			delete(a.pendingRuns, id)
-			delete(a.recoveredRuns, id)
-			delete(a.wrote, id)
-			continue
-		}
-		if !a.recoveredRunReady(id) {
-			continue
-		}
-		candidate.DeliveredRuns = append(candidate.DeliveredRuns, id)
-		report := r.Agent || r.ShareOutput && !r.OutputHidden
-		if !slices.Contains(candidate.SharedRuns, id) && (report || r.Notify) {
-			background := receipted(candidate.Messages, id)
-			evidence := a.finishedEvidence(r)
-			if !background || r.Delegated {
-				evidence = a.commandEvidence(r)
-			}
-			candidate.Answer(askedBy(r), evidence.Message())
-			if report {
-				for _, row := range a.writeRows(id) {
-					candidate.Share(row)
-				}
-			}
-			if r.ShareOutput && !r.OutputHidden {
-				candidate.SharedRuns = append(candidate.SharedRuns, id)
-			}
-			live := !a.agentStopped && r.Status != "cancelled"
-			wake = wake || live && (r.Notify || background || r.Generation == a.generation)
-			notified = notified || live && (r.Notify || background)
-		} else if r.CallID != "" && !report && !slices.Contains(candidate.SharedRuns, id) {
-			candidate.Answer(askedBy(r), session.Message{Role: "notice", Content: "the user approved the command and has not shared what came of it.", Shown: "what came of the command is not shared with the assistant"})
+	results := make([]delivery, len(records))
+	for i, r := range records {
+		results[i] = delivery{
+			id: r.ID, ready: a.recoveredRunReady(r.ID),
+			tell:   func(s *session.Session) (bool, bool) { return a.tellResult(s, r) },
+			forget: func() { a.forgetRun(r.ID) },
 		}
 	}
+	return results
+}
 
-	return candidate, wake, notified
+// tellResult adds what came of a command to its conversation, as far as that is shared. a model that continued past
+// a job gets the outcome, reads output only if it needs it, and is woken whichever turn started it.
+func (a *App) tellResult(s *session.Session, r runner.Record) (wake, notified bool) {
+	if slices.Contains(s.SharedRuns, r.ID) {
+		return false, false
+	}
+	report := r.Agent || r.ShareOutput && !r.OutputHidden
+	if !report && !r.Notify {
+		if r.CallID != "" {
+			s.Answer(askedBy(r), session.Message{Role: "notice", Content: "the user approved the command and has not shared what came of it.", Shown: "what came of the command is not shared with the assistant"})
+		}
+		return false, false
+	}
+
+	background := receipted(s.Messages, r.ID)
+	evidence := a.finishedEvidence(r)
+	if !background || r.Delegated {
+		evidence = a.commandEvidence(r)
+	}
+	s.Answer(askedBy(r), evidence.Message())
+	if report {
+		for _, row := range a.writeRows(r.ID) {
+			s.Share(row)
+		}
+	}
+	if r.ShareOutput && !r.OutputHidden {
+		s.SharedRuns = append(s.SharedRuns, r.ID)
+	}
+	if r.Status == "cancelled" {
+		return false, false
+	}
+	notified = r.Notify || background
+	return notified || r.Generation == a.generation, notified
+}
+
+// forgetRun drops what was kept of a finished command until its conversation was told.
+func (a *App) forgetRun(id string) {
+	delete(a.pendingRuns, id)
+	delete(a.recoveredRuns, id)
+	delete(a.wrote, id)
 }

@@ -29,7 +29,7 @@ func TestCompletionJoinsBesideDraftAndCallsTheModel(t *testing.T) {
 
 	original := a.Session
 	a.Session = session.New("other")
-	a.deliverRuns()
+	a.deliver()
 	if len(a.Session.Messages) != 0 {
 		t.Fatal("output crossed session boundary")
 	}
@@ -37,13 +37,13 @@ func TestCompletionJoinsBesideDraftAndCallsTheModel(t *testing.T) {
 
 	a.Prompt.Set("unsent draft")
 	draft := *a.Prompt
-	a.deliverRuns()
+	a.deliver()
 	if saved, err := a.Store.Load(original.ID); err != nil || len(saved.DeliveredRuns) != 1 || len(saved.Messages) != 1 {
 		t.Fatal("delivery not durable before the call")
 	}
 	drain(t, a)
 	a.pendingRuns[r.ID] = r
-	a.deliverRuns()
+	a.deliver()
 	drain(t, a)
 
 	if !reflect.DeepEqual(*a.Prompt, draft) || a.popup != nil {
@@ -60,9 +60,9 @@ func TestStoppedTurnStoresItsResultWithoutAModelCall(t *testing.T) {
 	a.agentStopped = true
 	r := runner.Record{ID: session.ID(), Session: a.Session.ID, Agent: true, ShareOutput: true, Output: "evidence", Finished: time.Now()}
 	a.pendingRuns[r.ID] = r
-	a.deliverRuns()
+	a.deliver()
 	a.pendingRuns[r.ID] = r
-	a.deliverRuns()
+	a.deliver()
 	drain(t, a)
 
 	if len(a.Session.Messages) != 1 || len(a.Session.DeliveredRuns) != 1 || a.busy || len(*seen) != 0 {
@@ -75,11 +75,11 @@ func TestCompletionDoesNotInterruptEditorOrSelection(t *testing.T) {
 	r := runner.Record{ID: session.ID(), Session: a.Session.ID, Agent: true, Finished: time.Now()}
 	a.pendingRuns[r.ID] = r
 	a.editing = true
-	a.deliverRuns()
+	a.deliver()
 	a.editing = false
 	a.showRun(r, "text")
 	a.popup.Reader.Frozen = true
-	a.deliverRuns()
+	a.deliver()
 
 	if len(a.Session.Messages) != 0 || len(a.pendingRuns) != 1 {
 		t.Fatal("interactive barrier ignored")
@@ -91,7 +91,7 @@ func TestHiddenResultDisclosesStatusWithoutOutputOrError(t *testing.T) {
 	a.agentStopped = true
 	r := runner.Record{ID: session.ID(), Session: a.Session.ID, Agent: true, ShareOutput: true, OutputHidden: true, Command: "printf result", Status: "failed", Error: "private-error", Output: "private-output", Finished: time.Now()}
 	a.pendingRuns[r.ID] = r
-	a.deliverRuns()
+	a.deliver()
 	got := a.Session.Messages[0].Content
 	if strings.Contains(got, "private-") || !strings.Contains(got, "output withheld") || len(a.Session.SharedRuns) != 0 {
 		t.Fatalf("hidden result: %s", got)
@@ -116,10 +116,14 @@ func TestPendingResultIsIncludedWithNextSubmittedDraft(t *testing.T) {
 	})
 	a.Prompt.Set("use the result")
 	a.submit()
+	admitted(t, a, a.conversation)
+	if len(a.pendingRuns) != 0 {
+		t.Fatal("the result is kept after the prompt that told it was saved")
+	}
 	drain(t, a)
 
-	if len(a.Session.DeliveredRuns) != 1 {
-		t.Fatal("delivery id missing")
+	if len(a.Session.DeliveredRuns) != 1 || len(a.Session.Messages) != 3 {
+		t.Fatalf("the result was not told once: %+v", a.Session.Messages)
 	}
 }
 
@@ -134,14 +138,14 @@ func TestReconciliationPersistsEvidenceWithoutRestartingAgent(t *testing.T) {
 
 	a.reconcileJobs()
 
-	a.deliverRuns()
+	a.deliver()
 	drain(t, a)
 	if a.busy || !a.agentStopped || len(seen) != 0 {
 		t.Fatal("reconciliation restarted agent")
 	}
 
 	a.reconcileJobs()
-	a.deliverRuns()
+	a.deliver()
 
 	if len(a.Session.Messages) != 1 || !strings.Contains(a.Session.Messages[0].Content, "completed offline") {
 		t.Fatal("reconciliation lost or duplicated output")
@@ -172,7 +176,7 @@ func TestCommandEvidenceKeepsTrustedIdAcrossProviderDispatch(t *testing.T) {
 
 		return response(`{"done":true,"message":{"role":"assistant","content":"done"}}`), nil
 	})
-	a.deliverRuns()
+	a.deliver()
 	drain(t, a)
 
 	if a.Session.Messages[0].Evidence == nil {
@@ -190,7 +194,7 @@ func TestStoppedJobNoticeNamesItsCauseWithoutAModelCall(t *testing.T) {
 			a.Session.Messages = append(a.Session.Messages, a.receipt(r))
 		}
 		a.pendingRuns[r.ID] = r
-		a.deliverRuns()
+		a.deliver()
 		drain(t, a)
 
 		last := a.Session.Messages[len(a.Session.Messages)-1]

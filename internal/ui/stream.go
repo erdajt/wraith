@@ -131,7 +131,7 @@ func (a *App) sendQueued() tea.Cmd {
 		return nil
 	}
 
-	probe, _, _ := a.pendingEvidence()
+	probe, _, _ := a.undelivered()
 	a.releaseAwaited(&probe)
 	a.takeQueued(&probe)
 	if _, err := a.chatBudget(probe); err != nil {
