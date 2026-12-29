@@ -10,6 +10,8 @@ type Cell struct {
 	Text  string
 	Width int
 	Style Style
+	// Wrapped marks the last cell of a row whose text goes on in the next one.
+	Wrapped bool
 }
 type Screen struct {
 	Width, Height                  int
@@ -89,6 +91,7 @@ func (s *Screen) put(r rune) {
 	}
 
 	if s.wrap || s.X+w > s.Width {
+		s.Cells[s.Y][s.Width-1].Wrapped = true
 		s.X = 0
 		s.linefeed()
 		s.wrap = false

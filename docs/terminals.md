@@ -10,7 +10,7 @@ the side shell is an ordinary split: `ctrl+w` window keys move between it and th
 
 ## normal mode
 
-press escape twice within the key timeout to read what the shell has printed as text. use vim motions, counts, `/`, `n`/`N`, `v`/`V`, `y`, `Y`, `ye` and `yf<char>` to browse and copy. search highlights matches and moves the cursor to them. `r` reads the text again; `ctrl+g` shares it with the assistant; `i`, `a`, `q` or escape returns to the shell. the first escape still reaches the foreground program. the text is a snapshot of up to the newest 192 KiB, and the program keeps running while you read.
+press escape twice within the key timeout to read what the shell has printed as text. use vim motions, counts, `/`, `n`/`N`, `v`/`V`, `y`, `Y`, `ye` and `yf<char>` to browse and copy. search highlights matches and moves the cursor to them. `r` reads the text again; `ctrl+g` shares it with the assistant; `i`, `a`, `q` or escape returns to the shell. the first escape still reaches the foreground program. a line the terminal wrapped is one line in it. the text is a snapshot of up to the newest 192 KiB, and the program keeps running while you read.
 
 normal mode is an ordinary read-only buffer that rift swaps into the shell's window, so mappings for `buffer.normal` apply to it. the keys, the two shells, their sizes and the restart policy are [rift's options](https://github.com/erdajt/rift.wraith#options).
 

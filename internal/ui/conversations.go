@@ -387,7 +387,7 @@ func (a *App) narrate() {
 		case makesRequest(m):
 			step = contextual.DisplayContent(contextual.Put(m))
 		}
-		if step = strings.Join(strings.Fields(clean(step)), " "); step == "" {
+		if step = strings.Join(strings.Fields(clean(a.Variables.Redact(step))), " "); step == "" {
 			continue
 		}
 		if cut := []rune(step); len(cut) > 200 {

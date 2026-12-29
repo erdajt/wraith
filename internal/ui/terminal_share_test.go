@@ -3,6 +3,7 @@ package ui
 import (
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/erdajt/wraith/internal/terminal"
 )
@@ -49,6 +50,68 @@ func TestTerminalEvidenceRequiresSharingAndDeduplicatesSnapshots(t *testing.T) {
 
 	if len(a.Session.Messages) != 3 {
 		t.Fatal("changed snapshot was not shared")
+	}
+}
+
+// TestAWrappedLineIsSharedAsOne hides a private value that the terminal broke over two rows, also after it scrolled away
+// and after the terminal was made wider.
+func TestAWrappedLineIsSharedAsOne(t *testing.T) {
+	a := fixture(t)
+	a.loading = true
+	a.environmentCommand("set TARGET=long.private.example", false)
+	s := terminal.NewScreen(20, 3, 50)
+	s.Feed([]byte("connect long.private.example:22\r\nnext\r\nexactly twenty chars\r\nx漢字漢字漢字漢字漢字\r\nnow long.private.example"))
+	s.Resize(30, 3)
+	want := "connect wraith::TARGET:22\nnext\nexactly twenty chars\nx漢字漢字漢字漢字漢字\nnow wraith::TARGET"
+	id, _ := shellFixture(a, "scratch", s)
+	a.shareTerminal(id, "")
+	if got := a.Session.Messages[0].Content; !strings.HasSuffix(got, "\n"+want) {
+		t.Fatalf("got %q", got)
+	}
+
+	s.Feed([]byte("\x1b[2J\x1b[H" + strings.Repeat("x", 30) + "\x1b[2;1Hover\x1b[1;30Hy"))
+	if got := terminalText(s); !strings.HasSuffix(got, strings.Repeat("x", 29)+"y\nover") {
+		t.Fatalf("a row that was written over goes on: %q", got)
+	}
+}
+
+// TestNothingIsLostBehindAnOldEdge reads what was written behind the place where a line wrapped before the terminal was
+// made wider.
+func TestNothingIsLostBehindAnOldEdge(t *testing.T) {
+	s := terminal.NewScreen(10, 3, 0)
+	s.Feed([]byte("0123456789ab"))
+	s.Resize(20, 3)
+	s.Feed([]byte("\x1b[1;12Hbehind"))
+	if got := terminalText(s); got != "0123456789 behind\nab" {
+		t.Fatalf("got %q", got)
+	}
+}
+
+// TestTheNewestLinesFitABuffer cuts a long line into pieces for a buffer, never inside a character, and keeps the text
+// that is shared whole.
+func TestTheNewestLinesFitABuffer(t *testing.T) {
+	long := strings.Repeat("é", bufferLine)
+	for name, c := range map[string]struct {
+		text      string
+		limit     int
+		pieces    int
+		whole     string
+		truncated bool
+	}{
+		"short":          {"a\n\nb", 100, 3, "a\n\nb", false},
+		"older left out": {"older\nnewer", 10, 1, "newer", true},
+		"long line":      {"a\n" + long + "\nb", 4 * bufferLine, 4, "a\n" + long + "\nb", false},
+		"only its end":   {"a\n" + long, bufferLine + 100, 1, long, true},
+	} {
+		shown, whole, truncated := newestLines(c.text, c.limit)
+		if len(shown) != c.pieces || whole != c.whole || truncated != c.truncated {
+			t.Errorf("%s: %d pieces, %d bytes, truncated %t", name, len(shown), len(whole), truncated)
+		}
+		for _, line := range shown {
+			if len(line) > bufferLine || !utf8.ValidString(line) {
+				t.Errorf("%s: a line of %d bytes", name, len(line))
+			}
+		}
 	}
 }
 

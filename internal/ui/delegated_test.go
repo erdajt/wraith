@@ -531,3 +531,17 @@ func TestDelegatedPromptKeepsPrivateValuesAsReferences(t *testing.T) {
 		t.Fatalf("the prompt was stored with a private value: %+v %v", saved.Messages, err)
 	}
 }
+
+// TestAStepIsHiddenBeforeItIsShortened leaves no start of a private value at the end of a progress line.
+func TestAStepIsHiddenBeforeItIsShortened(t *testing.T) {
+	a := fixture(t)
+	a.environmentCommand("set TARGET=long.private.example", false)
+	said := ""
+	a.progress = func(lines string) { said = lines }
+	a.Session.Messages = []session.Message{{Role: "user", Content: strings.Repeat("x", 185) + " long.private.example"}}
+	a.told = 0
+	a.narrate()
+	if !strings.HasPrefix(said, progressMark+"prompt: xxx") || strings.Contains(said, "lon") {
+		t.Fatalf("got %q", said)
+	}
+}

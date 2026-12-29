@@ -108,14 +108,9 @@ func (a *App) startWorkspaceQuery(runtime *plugin.Runtime, query plugin.Workspac
 			cancel()
 			return a.deliverWorkspaceQuery(workspaceQueryMsg{state: state, data: workspaceQueryResult(query, nil, errors.New("that terminal is no longer open"))})
 		}
-		lines, size := strings.Split(clean(terminalText(shell.Screen)), "\n"), 0
-		first := len(lines)
-		for first > 0 && size+len(lines[first-1]) < terminalTextLimit {
-			first--
-			size += len(lines[first]) + 4
-		}
-		shell.Read = strings.Join(lines[first:], "\n")
-		input.data = map[string]any{"buffer": query.Options.Buffer, "lines": lines[first:], "truncated": first > 0, "generation": shell.Restarts}
+		lines, whole, truncated := newestLines(clean(terminalText(shell.Screen)), terminalTextLimit)
+		shell.Read = whole
+		input.data = map[string]any{"buffer": query.Options.Buffer, "lines": lines, "truncated": truncated, "generation": shell.Restarts}
 	}
 	return func() tea.Msg {
 		result, err := input.run(ctx)
