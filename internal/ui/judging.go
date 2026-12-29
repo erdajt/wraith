@@ -76,20 +76,23 @@ func (a *App) finishJudge(m judgeMsg) tea.Cmd {
 	return cmd
 }
 
-// runUnasked runs the pending request with no dialog. a command policy still sees it, and can refuse it or change it.
+// runUnasked runs the pending request without anybody having decided on it.
+func (a *App) runUnasked() tea.Cmd { return a.runPending(false) }
+
+// runPending runs the pending request with no dialog. a command policy still sees it, and can refuse it or change it.
 // a request still pending afterwards could not be prepared and never started; both readers are told.
-func (a *App) runUnasked() tea.Cmd {
+func (a *App) runPending(decided bool) tea.Cmd {
 	if a.admission != nil {
 		return a.approve(*a.proposal)
 	}
 	request := a.proposal
+	request.asked = decided
 	if request.Extension != nil {
 		return a.runExtension(*request)
 	}
 	if a.historyWork != nil {
 		return a.runApproved()
 	}
-	request.asked = false
 	cmd := a.runApproved()
 	if a.proposal == request {
 		return tea.Batch(cmd, a.notRun(request, "did not run", a.Variables.Redact(a.notice)))

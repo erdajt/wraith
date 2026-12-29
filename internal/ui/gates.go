@@ -53,6 +53,7 @@ type decision struct {
 	Arguments   json.RawMessage
 	Text, Shown string
 	Asked       bool
+	edited      bool // by the user, who may do so as often as they like
 	status      string
 	failed      error
 }
@@ -74,12 +75,13 @@ type gating struct {
 	answer        *decision
 	closed        func()
 	launch        *proposal
+	edit          *userEdit
 }
 
 // withdraw ends an open question and forgets what the gates allowed.
 func (g *gating) withdraw() {
 	g.close()
-	*g = gating{round: g.round, restarts: g.restarts}
+	*g = gating{round: g.round, restarts: g.restarts, edit: g.edit}
 }
 
 // close ends the question that is open.
@@ -187,7 +189,7 @@ func checked(name string, call *pendingCall, d decision, err error) *decision {
 	switch {
 	case err != nil:
 		return refusal(call, "the "+name+" check failed: "+err.Error())
-	case d.Verdict == "replace" && json.Valid(d.Arguments) && call.gating.round+1 == gateRounds:
+	case d.Verdict == "replace" && !d.edited && json.Valid(d.Arguments) && call.gating.round+1 == gateRounds:
 		return refusal(call, "its arguments were changed too often")
 	case slices.Contains([]string{"allow", "deny", "stop"}, d.Verdict), d.Verdict == "replace" && json.Valid(d.Arguments):
 		return &d
@@ -219,7 +221,9 @@ func (a *App) settleGate(call *pendingCall, d decision) tea.Cmd {
 		return a.runCall()
 	case "replace":
 		call.gating.answer = nil
-		call.gating.round++
+		if !d.edited {
+			call.gating.round++
+		}
 		call.Arguments, call.prepared = d.Arguments, nil
 		return a.runCall()
 	}

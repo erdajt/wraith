@@ -28,7 +28,11 @@ func (a *App) approvalAction(action string) tea.Cmd {
 		a.proposal.HideOutput = true
 		return a.runApproved()
 	case "edit":
-		return a.editRequest("run", "sh", a.proposal.Resolved)
+		text := a.proposal.Resolved
+		if a.proposal.settle != nil {
+			text = a.editable(a.proposal)
+		}
+		return a.editRequest("run", "sh", text)
 	case "view":
 		reason, _ := a.proposal.Variables.Expand(a.proposal.Reason)
 		var review strings.Builder

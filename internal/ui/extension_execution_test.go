@@ -70,7 +70,6 @@ func TestExtensionApprovalRunsOnceInBackgroundWithPrivateOutputControl(t *testin
 			if a.proposal == nil || a.popup == nil || len(a.jobs.Snapshot()) != 0 {
 				t.Fatal("tool skipped approval")
 			}
-			id := a.proposal.launch.ID
 			a.proposal.HideOutput = hidden
 			if a.approvalAction("edit") == nil || a.editorFile == nil {
 				t.Fatal("tool editor did not open")
@@ -83,6 +82,7 @@ func TestExtensionApprovalRunsOnceInBackgroundWithPrivateOutputControl(t *testin
 			if a.proposal != nil || a.busy || a.Prompt.String() != "draft stays available" {
 				t.Fatal("tool blocked input or requested a second approval")
 			}
+			id := a.jobs.Snapshot()[0].Record.ID
 			err := runTransport(t, a, func() error {
 				ctx, cancel := context.WithTimeout(t.Context(), time.Second)
 				defer cancel()

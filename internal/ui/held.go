@@ -247,6 +247,9 @@ func (a *App) offer() tea.Cmd {
 			return a.offer()
 		}))
 	}
+	if a.editedBefore(request) {
+		return a.runEdited(request)
+	}
 	if request.Continue {
 		switch {
 		case a.dangerous:

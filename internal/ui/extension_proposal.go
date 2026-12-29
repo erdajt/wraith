@@ -60,11 +60,16 @@ func (a *App) proposeJob(call *pendingCall) (*proposal, error) {
 	}, nil
 }
 
+// pretty lays arguments out over lines.
+func pretty(arguments json.RawMessage) string {
+	var text bytes.Buffer
+	_ = json.Indent(&text, arguments, "", "  ")
+	return text.String()
+}
+
 // showExtensionApproval presents concrete arguments without displaying the internal action protocol.
 func (a *App) showExtensionApproval(p proposal) tea.Cmd {
-	var pretty bytes.Buffer
-	_ = json.Indent(&pretty, p.Extension.Arguments, "", "  ")
-	p.Resolved = p.Extension.Definition.Name + "\n" + pretty.String()
+	p.Resolved = p.Extension.Definition.Name + "\n" + pretty(p.Extension.Arguments)
 	p.asked = true
 	a.proposal = &p
 	a.popup = &menu{Kind: "approval", Title: a.asker("approve extension tool"), Asks: a.commandQuestion("tool approval", "", a.approveProposal), Items: []item{
@@ -86,9 +91,7 @@ func (a *App) extensionAction(action string) tea.Cmd {
 		p.HideOutput = action == "run-hidden"
 		return a.runExtension(*p)
 	case "edit":
-		var pretty bytes.Buffer
-		_ = json.Indent(&pretty, p.Extension.Arguments, "", "  ")
-		return a.editRequest("extension-tool", "json", pretty.String())
+		return a.editRequest("extension-tool", "json", a.editable(p))
 	case "view":
 		a.showPreview("command-preview", "extension request", fmt.Sprintf("%s\n\nreason: %s\nowner: %s\nworking directory: %s\ntimeout: %s", p.Resolved, p.Reason, p.Extension.Definition.Owner, p.launch.Directory, p.timeout))
 		a.popup.Hints = "esc returns to approval"

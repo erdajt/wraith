@@ -551,14 +551,7 @@ func (a *App) applyEditedText(m editedMsg, text string, saved bool, err error) (
 			a.notice = "tool approval expired"
 			return nil, applied
 		}
-		arguments, err := resolveToolArguments([]byte(text), a.proposal.Variables, a.proposal.Extension.Schema, a.proposal.Extension.Definition.FreeText)
-		if err != nil {
-			a.notice = "edited tool arguments: " + err.Error()
-			return nil, applied
-		}
-		a.proposal.Extension.Arguments = arguments
-		applied = true
-		return a.runExtension(*a.proposal), applied
+		return a.saveRequest(text)
 	case "run":
 		if a.proposal == nil {
 			a.notice = "command approval expired"
@@ -567,6 +560,9 @@ func (a *App) applyEditedText(m editedMsg, text string, saved bool, err error) (
 		if strings.TrimSpace(text) == "" || strings.ContainsAny(text, "\x00\x1b\r") {
 			a.notice = "edited command is empty or contains terminal controls"
 			return nil, applied
+		}
+		if a.proposal.settle != nil {
+			return a.saveRequest(text)
 		}
 		command, e := a.proposal.Variables.Shell(text)
 		if e != nil {
