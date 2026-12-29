@@ -218,7 +218,7 @@ func TestToolReplyWaitsForASelectionAndLeavesADraftAlone(t *testing.T) {
 }
 
 // TestToolReplyOfAnotherTurnIsDropped discards a call, and a reply that still arrives, across every change of owner.
-// a change of mode is none: tools are called in every mode that takes requests.
+// a stop says once that the call was made. a change of mode is none: tools are called in every mode that takes requests.
 func TestToolReplyOfAnotherTurnIsDropped(t *testing.T) {
 	for _, change := range []string{"stop", "session", "turn", "request", "close"} {
 		t.Run(change, func(t *testing.T) {
@@ -227,6 +227,10 @@ func TestToolReplyOfAnotherTurnIsDropped(t *testing.T) {
 			switch change {
 			case "stop":
 				a.stopAgent("user")
+				if m := a.Session.Messages; len(m) != before+1 || !strings.Contains(m[before].Content, "its reply was not kept: the turn was stopped first") {
+					t.Fatalf("the stopped call has no answer: %+v", m)
+				}
+				before++
 			case "session":
 				a.Session.ID = session.ID()
 			case "turn":

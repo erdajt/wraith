@@ -171,7 +171,7 @@ func TestShippedAgentsForkBriefContinueAndList(t *testing.T) {
 	if !strings.Contains(listed, "○ check other ports  at rest") || !strings.Contains(listed, "○ count accounts     at rest") || !strings.Contains(listed, "2 agents") {
 		t.Fatalf("the page of agents did not name both: %q", listed)
 	}
-	if !a.unasked("agent") || !a.unasked("fork") || !a.unasked("send_message") {
+	if !unasked(a, "agent") || !unasked(a, "fork") || !unasked(a, "send_message") {
 		t.Fatal("starting or steering an agent still asks for approval")
 	}
 }

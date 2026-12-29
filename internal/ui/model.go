@@ -266,6 +266,7 @@ func New(c config.Config, p config.Paths, s session.Session, demo bool, extensio
 	a := &App{inputIndex: -1, Directory: dir, Config: c, Paths: p, Store: store.Store{Root: p.Data}, conversation: &conversation{Session: s, Client: provider.New(c), notice: opening(c)}, Instructions: string(instructions), Prompt: vim.New(), width: 100, height: 30, conversationView: &conversationView{chatCursor: -1, follow: true}, focus: "prompt", events: make(chan tea.Msg, 128), done: make(chan struct{}), demo: demo}
 
 	a.shown = a.conversation
+	a.gates = []gate{{"approval", a.approval}}
 	a.pictures = terminalOutput()
 	a.resetPrompt(s.Draft)
 	a.windowID, a.nextWindowID = 1, 1
@@ -381,7 +382,7 @@ func (a *App) Close() {
 				c.policyCancel()
 			}
 			if call := c.taken(); call != nil {
-				call.gating.withdraw()
+				a.within(c, func() tea.Cmd { call.gating.withdraw(); return nil })
 				if call.made != nil {
 					call.made.cancel()
 				}

@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/erdajt/wraith/internal/contextual"
 	"github.com/erdajt/wraith/internal/session"
 )
 
@@ -21,28 +22,48 @@ type gate struct {
 }
 
 // decision is what a gate says of a call: allow; deny, which tells the model and lets the turn go on; stop, which
-// tells the model and ends the turn; or replace, which puts other arguments before every gate again.
+// tells the model and ends the turn; or replace, which puts other arguments before every gate again. asked says
+// that the user decided, so the call does not count toward the limit of the turn. failed is why a tool could not be
+// called at all, which its row shows as a failed call.
 type decision struct {
 	Verdict     string
 	Arguments   json.RawMessage
 	Text, Shown string
+	Asked       bool
+	failed      error
 }
 
+// refuses reports an answer after which the call does not run, whatever changes before it is acted on.
+func (d decision) refuses() bool { return d.Verdict == "deny" || d.Verdict == "stop" }
+
 // gating is how far a call has come with the gates. asking is set while one of them has not answered, and answer
-// holds what it said until the conversation is free to act on it.
+// holds what it said until the conversation is free to act on it. closed takes what a gate has on screen away when
+// its question is over, and launch is what a gate settled that the call runs.
 type gating struct {
 	passed, round int
 	asking        context.Context
 	cancel        context.CancelFunc
 	answer        *decision
+	closed        func()
+	launch        *proposal
 }
 
 // withdraw ends an open question and forgets what the gates allowed.
 func (g *gating) withdraw() {
+	g.close()
+	*g = gating{round: g.round}
+}
+
+// close ends the question that is open.
+func (g *gating) close() {
 	if g.cancel != nil {
 		g.cancel()
 	}
-	*g = gating{round: g.round}
+	closed := g.closed
+	g.asking, g.cancel, g.closed = nil, nil, nil
+	if closed != nil {
+		closed()
+	}
 }
 
 // gated reports whether a call has a gate before it. what the gates allowed holds for the tools and the private
@@ -53,11 +74,17 @@ func (a *App) gated(call *pendingCall) bool {
 
 // askGates puts a call before the gates it has not passed, one after the other, and runs it once all allowed it.
 func (a *App) askGates(call *pendingCall) tea.Cmd {
+	if d := call.gating.answer; d != nil && d.refuses() {
+		return a.settleGate(call, *d)
+	}
 	if !a.preparedNow(call) {
+		if call.gating.asking != nil || call.gating.passed > 0 {
+			a.notice = "the tools or private values changed · the request is decided on again"
+		}
 		call.gating.withdraw()
 		a.prepareCall(call)
 		if err := call.prepared.err; err != nil {
-			call.gating.answer = unmade(call, err.Error())
+			call.gating.answer = unmade(call, err)
 		}
 	}
 	if call.gating.answer != nil {
@@ -78,8 +105,7 @@ func (a *App) askGates(call *pendingCall) tea.Cmd {
 			if call.gating.asking != ctx {
 				return nil
 			}
-			cancel()
-			call.gating.asking, call.gating.cancel = nil, nil
+			call.gating.close()
 			call.gating.answer = checked(asked.name, call, d, err)
 			return a.runCall()
 		})
@@ -90,17 +116,26 @@ func (a *App) askGates(call *pendingCall) tea.Cmd {
 func checked(name string, call *pendingCall, d decision, err error) *decision {
 	switch {
 	case err != nil:
-		return unmade(call, "the "+name+" check failed: "+err.Error())
+		return refusal(call, "the "+name+" check failed: "+err.Error())
 	case d.Verdict == "replace" && json.Valid(d.Arguments) && call.gating.round+1 == gateRounds:
-		return unmade(call, "its arguments were changed too often")
+		return refusal(call, "its arguments were changed too often")
 	case slices.Contains([]string{"allow", "deny", "stop"}, d.Verdict), d.Verdict == "replace" && json.Valid(d.Arguments):
 		return &d
 	}
-	return unmade(call, "the "+name+" check gave no valid answer")
+	return refusal(call, "the "+name+" check gave no valid answer")
 }
 
-// unmade refuses a call for a reason that is not a gate's own.
-func unmade(call *pendingCall, why string) *decision {
+// unmade refuses a call that could not be prepared.
+func unmade(call *pendingCall, err error) *decision {
+	d := refusal(call, err.Error())
+	if call.Name != contextual.CommandTool {
+		d.failed = err
+	}
+	return d
+}
+
+// refusal refuses a call for a reason that is not a gate's own.
+func refusal(call *pendingCall, why string) *decision {
 	return &decision{Verdict: "deny", Text: "the call to " + call.Name + " was not made: " + why}
 }
 
@@ -124,22 +159,30 @@ func (a *App) settleGate(call *pendingCall, d decision) tea.Cmd {
 }
 
 // refuse answers a call that does not run. the turn goes on without it, or ends here with the calls behind it. a
-// refused call counts toward the limit of the turn like one that ran.
+// refused call counts toward the limit of the turn like one that ran, unless the user refused it.
 func (a *App) refuse(call *pendingCall, d decision) tea.Cmd {
 	if d.Text == "" {
 		d.Text = "the call to " + call.Name + " was not made: it is not allowed"
 	}
 	a.passCall()
-	a.toolCalls++
-	a.Session.Add(session.Message{
-		Role: "notice", Content: a.Variables.Redact(d.Text), Shown: a.Variables.Redact(d.Shown),
-		Call: &session.Call{ID: call.ID, Name: call.Name},
-	})
+	if !d.Asked {
+		a.toolCalls++
+	}
+	answer := session.Message{Role: "notice", Content: a.Variables.Redact(d.Text), Shown: a.Variables.Redact(d.Shown)}
+	if d.failed != nil {
+		answer = a.replyOf(call.Call, a.Variables.Redact("the call was not made: "+d.failed.Error())).Message()
+	}
+	answer.Call = &session.Call{ID: call.ID, Name: call.Name}
+	a.Session.Add(answer)
 	if d.Verdict == "stop" {
 		a.stopAgent("decline")
 	}
-	a.persist("the call to " + call.Name + " was not made")
-	if d.Verdict == "stop" {
+	status := "the call to " + call.Name + " was not made"
+	if answer.Shown != "" {
+		status = answer.Shown
+	}
+	a.persist(status)
+	if a.agentStopped {
 		return nil
 	}
 	return a.continueEvidence()

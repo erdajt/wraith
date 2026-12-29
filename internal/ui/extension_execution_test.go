@@ -31,7 +31,7 @@ func TestInvalidatedRequestEditorRestoresItsExactApproval(t *testing.T) {
 			if kind == "run" {
 				a.approve(proposal{Command: "printf original", Source: "block"})
 			} else {
-				a.proposeExtension("inspect", []byte(`{"message":"original"}`))
+				requestsTool(a, "inspect", `{"message":"original"}`)
 				text = `{"message":"edited"}`
 			}
 			parent, proposal := a.popup, a.proposal
@@ -65,7 +65,8 @@ func TestExtensionApprovalRunsOnceInBackgroundWithPrivateOutputControl(t *testin
 			a := pluginFixture(t, echoExtension)
 			a.Config.Execution.Mode = "manual"
 			a.Prompt.Set("draft stays available")
-			a.proposeExtension("inspect", []byte(`{"message":"original"}`))
+			requestsTool(a, "inspect", `{"message":"original"}`)
+			a.openHeld(true)
 			if a.proposal == nil || a.popup == nil || len(a.jobs.Snapshot()) != 0 {
 				t.Fatal("tool skipped approval")
 			}
@@ -120,7 +121,7 @@ func TestExtensionApprovalRunsOnceInBackgroundWithPrivateOutputControl(t *testin
 func TestExtensionDenialAndInvalidEditsCannotExecute(t *testing.T) {
 	a := pluginFixture(t, echoExtension)
 	a.Config.Execution.Mode = "manual"
-	a.proposeExtension("inspect", []byte(`{"message":"original"}`))
+	requestsTool(a, "inspect", `{"message":"original"}`)
 	a.approvalAction("edit")
 	file := a.editorFile
 	if err := os.WriteFile(file.Path, []byte(`{"message":12}`), 0600); err != nil {
@@ -142,7 +143,7 @@ wraith.commands.create("replace",function()
  wraith.tools.register("inspect",{replace=true,description="changed",parameters={type="object"},run=function() error("must not execute") end})
 end)`)
 	a.Config.Execution.Mode = "manual"
-	a.proposeExtension("inspect", []byte(`{"message":"original"}`))
+	requestsTool(a, "inspect", `{"message":"original"}`)
 	original := a.proposal.launch.ID
 	applyPluginEvents(t, a, a.callPlugin(a.pluginManifest.Commands[0].Callback, "", ""))
 	a.approvalAction("run")
@@ -159,8 +160,9 @@ func TestToolThatAsksNoApprovalStartsAtOnce(t *testing.T) {
 			a := pluginFixture(t, strings.Replace(echoExtension, `description=`, policy+`description=`, 1))
 			a.Config.Execution.Mode = mode
 			a.Prompt.Set("draft stays available")
-			a.proposeExtension("inspect", []byte(`{"message":"original"}`))
-			if started := len(a.jobs.Snapshot()) == 1; started == asks || (a.proposal != nil) != asks || (a.popup != nil) != asks || a.unasked("inspect") == asks {
+			requestsTool(a, "inspect", `{"message":"original"}`)
+			a.openHeld(true)
+			if started := len(a.jobs.Snapshot()) == 1; started == asks || (a.proposal != nil) != asks || (a.popup != nil) != asks || unasked(a, "inspect") == asks {
 				t.Fatalf("%s mode, approval %q: started=%t proposal=%t popup=%t", mode, policy, started, a.proposal != nil, a.popup != nil)
 			}
 			if a.Prompt.String() != "draft stays available" {

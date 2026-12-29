@@ -26,7 +26,7 @@ func gatedApp(t *testing.T, gates ...gate) (*App, <-chan string) {
 	t.Helper()
 	a := pluginFixture(t, gatedTools)
 	a.Config.Execution.Mode = "manual"
-	a.gates = gates
+	a.gates = append(gates, a.gates...)
 	seen := modelCalls(a, func(string) string { return "noted" })
 	a.generation, a.agentStopped = session.ID(), false
 	return a, seen
@@ -307,18 +307,19 @@ func TestACommandWaitsForACompactionAfterItsGate(t *testing.T) {
 func TestACallThatCannotBeMadeIsRefusedBeforeItsGates(t *testing.T) {
 	for call, told := range map[[2]string]string{
 		{"missing", `{}`}:                    "no tool named missing",
-		{"lookup", `{"key":7}`}:              "the call to lookup was not made",
-		{"work", `{"key":"wraith::NOBODY"}`}: "the call to work was not made",
+		{"lookup", `{"key":7}`}:              "key",
+		{"work", `{"key":"wraith::NOBODY"}`}: "NOBODY",
 	} {
 		asked := 0
 		a, seen := gatedApp(t, says("first", &asked, func(*pendingCall) (decision, error) { return decision{Verdict: "allow"}, nil }))
 		_, id := makes(a, call[0], call[1])
 		drain(t, a)
-		if n := len(a.Session.Messages); n < 2 || !strings.Contains(a.Session.Messages[1].Content, told) || len(seen) != 1 {
-			t.Fatalf("%v: the model was not told: %d messages, %d requests, %q", call, n, len(seen), a.notice)
+		m := a.Session.Messages
+		if len(m) < 2 || m[1].Evidence == nil || !strings.Contains(m[1].Evidence.Error, "the call was not made") || !strings.Contains(m[1].Evidence.Error, told) || len(seen) != 1 {
+			t.Fatalf("%v: the model was not told: %+v, %d requests", call, m, len(seen))
 		}
-		if m := a.Session.Messages[1]; asked != 0 || m.Call == nil || m.Call.ID != id || len(a.jobs.Snapshot()) != 0 || a.proposal != nil {
-			t.Fatalf("%v: asked %d, %+v", call, asked, m)
+		if asked != 0 || m[1].Call == nil || m[1].Call.ID != id || len(a.jobs.Snapshot()) != 0 || a.proposal != nil {
+			t.Fatalf("%v: asked %d, %+v", call, asked, m[1])
 		}
 	}
 }

@@ -184,6 +184,7 @@ func (a *App) sendConversation(c *conversation, text string, interrupt bool) (te
 	cmd := a.within(c, func() tea.Cmd {
 		if asked {
 			a.Session.Add(session.Message{Role: "notice", Content: withdrawn, Shown: forUser[withdrawn]})
+			a.passCall()
 		}
 		a.stopAgent("extension")
 		a.popup = nil

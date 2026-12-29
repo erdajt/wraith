@@ -525,19 +525,6 @@ func (a *App) act() tea.Cmd {
 	return a.settleContext()
 }
 
-// requestCommand takes up a command the assistant asked for: it waits for a compaction that is due, then for
-// whoever decides on it.
-func (a *App) requestCommand(call *pendingCall) tea.Cmd {
-	a.passCall()
-	request, err := contextual.Command(call.Call)
-	if err != nil {
-		a.notice = "request rejected: " + err.Error()
-		return nil
-	}
-	a.proposal = &proposal{Command: request.Command, Reason: request.Reason, Title: request.Title, Text: request.Command, Language: "sh", Source: "model", Continue: true, Background: request.Background, Notify: request.Notify}
-	return a.settleContext()
-}
-
 // settleContext makes or offers a compaction that is due, then offers the command that waits for it.
 func (a *App) settleContext() tea.Cmd {
 	switch contextual.Decision(a.compactMode(), a.Session.Declines, a.chatUsed() >= int(float64(a.contextLimit())*a.Config.Compact.Threshold)) {

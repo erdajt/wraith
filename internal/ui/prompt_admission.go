@@ -226,16 +226,9 @@ func (a *App) admitPrompt(m promptHistoryMsg) tea.Cmd {
 		a.captureRoot, a.captureGeneration, a.captureBoundary = m.read.root, a.generation, m.boundary
 	}
 	if submission != nil {
-		if a.policyCancel != nil {
-			a.policyCancel()
-			a.policyCancel = nil
-		}
-		if a.popup != nil && slices.Contains([]string{"approval", "command-preview", "modify-command", "command-policy"}, a.popup.Kind) {
-			a.popup = nil
-		}
 		a.cuts, a.pendingAgent = 0, false
 		a.dropCalls()
-		a.dropHeld()
+		a.dropRequest()
 		return a.startChatSubmission(submission)
 	}
 	a.dropWaiting("the user sent a new prompt first")
@@ -244,19 +237,33 @@ func (a *App) admitPrompt(m promptHistoryMsg) tea.Cmd {
 
 // promptWithdrawal explains the unfinished request superseded by direct input.
 func (a *App) promptWithdrawal() (session.Message, bool) {
-	switch {
-	case a.proposal != nil && a.proposal.revising:
+	if a.proposal != nil && a.proposal.revising {
 		return a.revision(*a.proposal), true
-	case a.wanted() != nil && a.wanted().asks && !a.wanted().settled:
-		return session.Message{Role: "notice", Content: "the file the last tool call asked to read was not given to you: the user sent a new prompt before deciding on it.", Shown: "the file was not shared: you sent a prompt first"}, true
-	case a.changeAuthorized():
-		return session.Message{Role: "notice", Content: "the previous file change was authorized before the new prompt; its outcome is being saved. inspect the file before changing it again.", Shown: "file change outcome is being saved"}, true
-	case a.offered() != nil && !a.offered().settled:
-		return session.Message{Role: "notice", Content: "the change the last tool call asked for was not made: the user sent a new prompt before deciding on it.", Shown: "the change was not made: you sent a prompt first"}, true
-	case a.made() != nil:
-		return session.Message{Role: "notice", Content: "the last tool call was made, but its reply was not kept: the user sent a new prompt first.", Shown: "the last tool call's reply was not kept: you sent a prompt first"}, true
-	case a.proposal != nil && a.proposal.Continue || a.taken() != nil:
-		return session.Message{Role: "notice", Content: "the last request was not run: the user sent a new prompt before deciding on it.", Shown: "the last request was not run: you sent a prompt first"}, true
 	}
-	return session.Message{}, false
+	return a.unfinished("the user sent a new prompt", "you sent a prompt")
+}
+
+// unfinished explains what became of the request that something else ended first. by says to the model what that
+// was, and shown says it to the user.
+func (a *App) unfinished(by, shown string) (session.Message, bool) {
+	text, row := "", ""
+	switch {
+	case a.wanted() != nil && a.wanted().asks && !a.wanted().settled:
+		text, row = "the file the last tool call asked to read was not given to you: "+by+" before it was decided on.", "the file was not shared: "+shown+" first"
+	case a.changeAuthorized():
+		text, row = "the last file change was authorized before "+by+"; its outcome is being saved. inspect the file before changing it again.", "file change outcome is being saved"
+	case a.offered() != nil && !a.offered().settled:
+		text, row = "the change the last tool call asked for was not made: "+by+" before it was decided on.", "the change was not made: "+shown+" first"
+	case a.offered() != nil && a.offered().uncertain:
+		text, row = "the file was replaced, but its final state or durability could not be verified, and the tool reply was not kept: "+by+" first. inspect the file before changing it again.", "the file was replaced · its tool reply was not kept"
+	case a.offered() != nil:
+		text, row = "the file change was applied, but its tool reply was not kept: "+by+" first. read the file before changing it again.", "the file was changed · its tool reply was not kept"
+	case a.made() != nil:
+		text, row = "the last tool call was made, but its reply was not kept: "+by+" first.", "the last tool call's reply was not kept: "+shown+" first"
+	case a.proposal != nil && a.proposal.Continue || a.taken() != nil:
+		text, row = "the last request was not run: "+by+" before it was decided on.", "the last request was not run: "+shown+" first"
+	default:
+		return session.Message{}, false
+	}
+	return session.Message{Role: "notice", Content: text, Shown: row}, true
 }

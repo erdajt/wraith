@@ -375,7 +375,15 @@ func TestUndoGoesBackToWhatTheUserLeftBetweenTwoChanges(t *testing.T) {
 	}
 }
 
-func TestSettledChangeSurvivesReplyHoldAndReload(t *testing.T) {
+// TestSettledChangeSurvivesReplyHoldAndItsEnd tells the assistant that a file was changed when its reply waits for
+// a selection and a reload or a stop ends the wait.
+func TestSettledChangeSurvivesReplyHoldAndItsEnd(t *testing.T) {
+	for _, end := range []string{"reload", "stop"} {
+		t.Run(end, func(t *testing.T) { settledChangeEnds(t, end) })
+	}
+}
+
+func settledChangeEnds(t *testing.T, end string) {
 	a, _ := changing(t, "manual")
 	path := filepath.Join(a.Directory, "notes.txt")
 	runWorkspace(t, a, put(a, "notes.txt", "after"), func(ctx context.Context, loop func(func() tea.Cmd)) error {
@@ -420,18 +428,25 @@ func TestSettledChangeSurvivesReplyHoldAndReload(t *testing.T) {
 		}
 	})
 
-	previous := a.plugins
-	load := a.reloadPlugins()
-	if load == nil {
-		t.Fatalf("reload was refused: %s", a.notice)
+	previous, messages, asked := a.plugins, len(a.Session.Messages), a.taken().Call
+	if end == "stop" {
+		a.interrupt()
+	} else {
+		load := a.reloadPlugins()
+		if load == nil {
+			t.Fatalf("reload was refused: %s", a.notice)
+		}
+		a.Update(load())
 	}
-	a.Update(load())
 	last := a.Session.Messages[len(a.Session.Messages)-1]
-	if a.plugins == previous || a.made() != nil || a.taken() != nil || !a.agentStopped || !strings.Contains(last.Content, "file change was applied") || strings.Contains(last.Content, "nothing was shared or changed") {
-		t.Fatalf("reload lost the write outcome: %s", last.Content)
+	if len(a.Session.Messages) != messages+1 || last.Call == nil || last.Call.ID != asked.ID {
+		t.Fatalf("the call has no answer of its own: %+v", a.Session.Messages[messages:])
+	}
+	if end == "reload" && a.plugins == previous || a.made() != nil || a.taken() != nil || !a.agentStopped || !strings.Contains(last.Content, "file change was applied") || strings.Contains(last.Content, "nothing was shared or changed") {
+		t.Fatalf("the write outcome is lost: %s", last.Content)
 	}
 	history, historyErr := a.Store.FileHistory(a.Session.ID)
 	if data, err := os.ReadFile(path); err != nil || string(data) != "after" || historyErr != nil || len(history.Records) != 1 || history.Records[0].Kind != "host" || history.Records[0].Status != "settled" {
-		t.Fatalf("reload lost the successful write or undo: %q, %v, history=%+v, %v", data, err, history, historyErr)
+		t.Fatalf("the end lost the successful write or undo: %q, %v, history=%+v, %v", data, err, history, historyErr)
 	}
 }

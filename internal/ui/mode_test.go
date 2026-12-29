@@ -63,7 +63,7 @@ func TestDangerousModeCallsAToolWithoutAsking(t *testing.T) {
 	a := pluginFixture(t, echoExtension)
 	a.Config.Execution.Mode = "manual"
 	a.runCommand("/mode dangerous")
-	a.proposeExtension("inspect", []byte(`{"message":"original"}`))
+	requestsTool(a, "inspect", `{"message":"original"}`)
 	if a.popup != nil || a.proposal != nil || len(a.jobs.Snapshot()) != 1 {
 		t.Fatalf("the tool call asked, or did not start: popup=%v jobs=%d notice=%q", a.popup, len(a.jobs.Snapshot()), a.notice)
 	}

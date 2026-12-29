@@ -112,7 +112,7 @@ func TestBackgroundToolReportsWithItsCompletionNotice(t *testing.T) {
 })`)
 	a.Config.Execution.Mode = "manual"
 	seen := modelCalls(a, func(string) string { return "noted" })
-	a.proposeExtension("survey", []byte(`{}`))
+	requestsTool(a, "survey", `{}`)
 	if a.proposal == nil || a.proposal.timeout != delegatedTimeout {
 		t.Fatalf("a background tool was not given a delegated task's time: %q", a.notice)
 	}
@@ -150,7 +150,7 @@ func call(t *testing.T, a *App, tool, arguments string) (string, tea.Cmd) {
 	for _, job := range a.jobs.Snapshot() {
 		known[job.Record.ID] = true
 	}
-	started := a.proposeExtension(tool, []byte(arguments))
+	started := requestsTool(a, tool, arguments)
 	if a.proposal != nil {
 		id := a.proposal.launch.ID
 		return id, a.approvalAction("run")

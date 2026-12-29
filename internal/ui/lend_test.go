@@ -373,11 +373,13 @@ func TestARequestTheUserIsLookingAtIsNotTakenByANewTask(t *testing.T) {
 	if held.held != nil || held.proposal != nil || !strings.Contains(a.notice, "second was given a new task") {
 		t.Fatalf("a request with no dialog yet stopped waiting without a word: %q", a.notice)
 	}
-	kept := false
+	var kept []string
 	for _, m := range held.Session.Messages {
-		kept = kept || m.Role == "notice" && m.Content == withdrawn
+		if m.Role == "notice" {
+			kept = append(kept, m.Content)
+		}
 	}
-	if !kept {
-		t.Fatal("the agent's conversation keeps no word of the request that was withdrawn")
+	if !slices.Equal(kept, []string{withdrawn}) {
+		t.Fatalf("the agent's conversation does not say once that the request was withdrawn: %q", kept)
 	}
 }

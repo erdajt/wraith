@@ -40,6 +40,9 @@ func (a *App) runExtension(p proposal) tea.Cmd {
 			return a.showExtensionApproval(p)
 		})
 	}
+	if p.settle != nil {
+		return a.allow(p)
+	}
 	call := p.Extension
 	if p.launch.Session != a.Session.ID || p.launch.Generation != a.generation {
 		a.proposal, a.popup = nil, nil
@@ -54,11 +57,8 @@ func (a *App) runExtension(p proposal) tea.Cmd {
 	index := slices.IndexFunc(definitions, func(d plugin.ToolDefinition) bool { return d.Name == call.Definition.Name })
 	if a.plugins != call.Runtime || index < 0 || !reflect.DeepEqual(definitions[index], call.Definition) {
 		a.proposal, a.popup = nil, nil
-		cmd := a.proposeExtension(call.Definition.Name, call.Arguments)
-		if a.proposal != nil {
-			a.notice = "tool definition changed · review a new approval"
-		}
-		return cmd
+		a.unanswered("the call to "+call.Definition.Name+" was not made: the tool changed after it was decided on.", "", "the tool changed · the call was not made")
+		return nil
 	}
 	if err := call.Schema.Validate(call.Arguments); err != nil {
 		a.notice = "tool arguments: " + err.Error()

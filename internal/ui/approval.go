@@ -73,6 +73,11 @@ func (a *App) declineCommand() {
 // turnDown ends a request without running it and tells the model why, in the words of whoever refused it.
 // shown is what the row says to the user.
 func (a *App) turnDown(why, shown string) {
+	if p := a.proposal; p != nil && p.settle != nil {
+		p.settle(decision{Verdict: "stop", Text: why, Shown: shown, Asked: true}, nil)
+		a.notice = "command declined"
+		return
+	}
 	if a.policyCancel != nil {
 		a.policyCancel()
 		a.policyCancel = nil
@@ -94,24 +99,29 @@ func (a *App) stopAgent(cause string) {
 	if a.decision != nil {
 		a.decision.revising = false
 	}
-	a.cancelCall()
-	if a.policyCancel != nil {
-		a.policyCancel()
-		a.policyCancel = nil
+	stopped := a.taken()
+	var end session.Message
+	if stopped != nil && cause != "decline" {
+		end, _ = a.unfinished("the turn was stopped", "the turn was stopped")
 	}
-	a.proposal = nil
-	a.dropHeld()
-	if a.popup != nil {
-		switch a.popup.Kind {
-		case "approval", "command-preview", "modify-command", "command-policy", "change", "change-preview", "read", "read-preview":
-			a.popup = nil
-		}
+	if stopped != nil && stopped.gating.answer != nil && stopped.gating.answer.refuses() {
+		end = session.Message{Content: a.Variables.Redact(stopped.gating.answer.Text), Shown: a.Variables.Redact(stopped.gating.answer.Shown)}
+	}
+	a.cancelCall()
+	a.dropRequest()
+	if a.popup != nil && slices.Contains([]string{"change", "change-preview", "read", "read-preview"}, a.popup.Kind) {
+		a.popup = nil
 	}
 
 	a.streamStopped = true
 	a.endDrafts("cancelled", a.partial.Content)
 	a.modelWait = ""
 	a.passCall()
+	if end.Content != "" {
+		end.Role, end.Call = "notice", &session.Call{ID: stopped.ID, Name: stopped.Name}
+		a.Session.Add(end)
+		a.persist(a.notice)
+	}
 	switch cause {
 	case "decline":
 		a.dropWaiting("the one before them was declined")
@@ -193,7 +203,9 @@ func (a *App) setAside() {
 	if a.proposal == nil || !a.proposal.Continue {
 		return
 	}
-	a.proposal = nil
-	a.dropHeld()
+	if a.proposal.call != nil {
+		a.passCall()
+	}
+	a.dropRequest()
 	a.unanswered("the last request was not run: the user ran a command of their own before deciding on it.", "the last request was not run: you ran a command of your own first", a.notice)
 }

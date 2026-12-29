@@ -19,9 +19,18 @@ const compactNotesLimit = 2000
 // startCompact compacts the conversation with no notes of the user's.
 func (a *App) startCompact() tea.Cmd { return a.compactWith("") }
 
-// compactWith caches and archives the session before starting asynchronous compaction. notes are the user's
-// words on what the memory must keep.
+// compactWith compacts the conversation; notes are the user's words on what the memory must keep. a request that
+// waits gets its dialog back when the compaction cannot start.
 func (a *App) compactWith(notes string) tea.Cmd {
+	cmd := a.beginCompact(notes)
+	if !a.busy {
+		return tea.Batch(cmd, a.reoffer())
+	}
+	return cmd
+}
+
+// beginCompact caches and archives the session before starting asynchronous compaction.
+func (a *App) beginCompact(notes string) tea.Cmd {
 	if a.admission != nil {
 		a.notice = "a prompt is being prepared · retry or cancel it before compacting"
 		return nil
@@ -195,7 +204,7 @@ func (a *App) finishCompact(m compactMsg) tea.Cmd {
 		a.notice += " · draft changed during compaction; review before sending"
 	}
 
-	if a.taken() != nil {
+	if a.taken() != nil && a.proposal == nil {
 		return a.runCall()
 	}
 	if a.pendingAgent {
@@ -209,18 +218,25 @@ func (a *App) finishCompact(m compactMsg) tea.Cmd {
 	return nil
 }
 
-// declineOverflow keeps the context as it is: nothing pending is sent, and queued prompts return to the draft.
+// declineOverflow keeps the context as it is: nothing pending is sent, and queued prompts return to the draft. a
+// request that waits to be decided on stays.
 func (a *App) declineOverflow() {
 	a.pendingPrompt = ""
 	a.pendingAgent = false
-	a.loseReply()
-	a.passCall()
+	if a.proposal == nil || a.proposal.call == nil {
+		a.loseReply()
+		a.passCall()
+	}
 	a.restoreQueued()
 }
 
 // abandonCall ends the turn at a call that could not be given room. a file it asked about or changed is
-// settled as for any call that is dropped; the reply of another is lost.
+// settled as for any call that is dropped; the reply of another is lost. one that waits to be decided on needs no
+// room yet and stays.
 func (a *App) abandonCall() {
+	if a.proposal != nil && a.proposal.call != nil {
+		return
+	}
 	a.agentStopped = true
 	if call := a.made(); call != nil && call.result != nil && (call.result.read != nil || call.result.change != nil) {
 		a.reconcileCall()

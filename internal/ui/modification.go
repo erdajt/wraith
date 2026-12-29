@@ -33,10 +33,14 @@ func (a *App) modificationKey(k tea.KeyMsg) tea.Cmd {
 			return nil
 		}
 		if !a.onScreen() {
-			if a.proposal.Continue {
-				a.Session.Add(a.revision(*a.proposal))
+			p := *a.proposal
+			if p.Continue {
+				a.Session.Add(a.revision(p))
 			} else {
-				a.Session.Share(a.revision(*a.proposal))
+				a.Session.Share(a.revision(p))
+			}
+			if p.call != nil {
+				a.passCall()
 			}
 			a.popup, a.proposal = nil, nil
 			a.queued = append(a.queued, instructions)

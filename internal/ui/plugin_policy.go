@@ -44,10 +44,10 @@ func (a *App) checkCommandPolicy(p proposal, phase string, execute bool) tea.Cmd
 		return a.checkCommandPolicy(p, "preview", false)
 	}
 	if a.plugins == nil || !slices.ContainsFunc(a.pluginManifest.Hooks, func(hook plugin.HookDefinition) bool { return hook.Kind == "before_command" }) {
+		p.policyRuntime, p.policyHooks, p.policyChecked = a.plugins, identity, true
 		if execute {
 			return a.launchApproved(p)
 		}
-		p.policyRuntime, p.policyHooks, p.policyChecked = a.plugins, identity, true
 		return a.showApproval(p)
 	}
 	if a.policyCancel != nil {

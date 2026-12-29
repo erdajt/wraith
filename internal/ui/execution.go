@@ -25,6 +25,8 @@ func (p proposal) waited() bool { return p.launch.Agent && !p.launch.Detached }
 func (p proposal) unasked() bool { return p.Continue && !p.asked }
 
 type proposal struct {
+	call                                    *pendingCall
+	settle                                  func(decision, error) tea.Cmd
 	Extension                               *extensionProposal
 	Command, Language, Text, Source, Reason string
 	Title                                   string
@@ -140,6 +142,9 @@ func (a *App) runApproved() tea.Cmd {
 func (a *App) launchApproved(p proposal) tea.Cmd {
 	if a.admission != nil || a.historyWork != nil {
 		return a.showApproval(p)
+	}
+	if p.settle != nil {
+		return a.allow(p)
 	}
 	if p.Continue && p.launch.AgentRequested {
 		if cmd, captured := a.startCapturedCommand(p, a.Config.Execution.FileHistoryBytes, a.Config.Execution.FileHistoryRecords); captured {
@@ -554,14 +559,17 @@ func (a *App) openHistory() tea.Cmd {
 	return nil
 }
 
-// prepareProposal freezes variable expansion, execution settings and turn identity for an approval.
+// prepareProposal freezes variable expansion, execution settings and turn identity for an approval. the private
+// values of a call were read when it was prepared for its gates.
 func (a *App) prepareProposal(p *proposal) error {
 	if p.prepared {
 		return nil
 	}
 
-	if err := a.refreshVariables(); err != nil {
-		return err
+	if p.call == nil {
+		if err := a.refreshVariables(); err != nil {
+			return err
+		}
 	}
 
 	command, err := a.Variables.Shell(p.Command)

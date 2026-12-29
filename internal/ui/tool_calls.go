@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"reflect"
 	"slices"
 	"strings"
 	"time"
@@ -11,7 +12,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/erdajt/wraith/internal/contextual"
-	"github.com/erdajt/wraith/internal/judge"
+	"github.com/erdajt/wraith/internal/modeltool"
 	"github.com/erdajt/wraith/internal/plugin"
 	"github.com/erdajt/wraith/internal/provider"
 	"github.com/erdajt/wraith/internal/session"
@@ -57,8 +58,9 @@ func (a *App) inline(name string) (plugin.ToolDefinition, bool) {
 	return definitions[index], true
 }
 
-// runCall takes the call the assistant asked for one step further, once the gates allowed it: a command and a
-// tool that runs as a job go to their approval, and a tool answered in place is called when the context has room.
+// runCall takes the call the assistant asked for one step further: to its gates, and once they allowed it to its
+// start. a tool answered in place starts when the context has room. a command of the user's own that waits to be
+// decided on goes first.
 // the call never waits for a selection or a menu; the room shrinks when the provider counts more than the estimate.
 func (a *App) runCall() tea.Cmd {
 	if a.admission != nil {
@@ -85,7 +87,7 @@ func (a *App) runCall() tea.Cmd {
 	}
 
 	request := call.Call
-	if a.outOfCalls() {
+	if call.gating.asking == nil && call.gating.launch == nil && a.outOfCalls() {
 		if !command && !a.canContinue() {
 			return nil
 		}
@@ -97,24 +99,17 @@ func (a *App) runCall() tea.Cmd {
 		}
 		return nil
 	}
+	if p := a.proposal; p != nil && p.call != call {
+		return nil
+	}
 	if a.gated(call) {
 		return a.askGates(call)
 	}
-	if command {
-		return a.requestCommand(call)
-	}
 	if _, inline := a.inline(request.Name); !inline {
-		if !a.canContinue() {
+		if a.historyWork != nil || call.gating.launch == nil && !a.canContinue() {
 			return nil
 		}
-		a.passCall()
-		if a.unasked(request.Name) || a.dangerous {
-			return a.proposeExtension(request.Name, request.Arguments)
-		}
-		if a.mode() == "auto" {
-			return a.startJudge(judge.Action{Tool: request.Name, Arguments: a.Variables.Redact(string(request.Arguments))}, nil, &request)
-		}
-		return a.propose("tool approval", request.Name, func() tea.Cmd { return a.proposeExtension(request.Name, request.Arguments) })
+		return a.startCall(call)
 	}
 
 	used, budgetErr := a.chatBudget(a.Session)
@@ -144,6 +139,7 @@ type preparedCall struct {
 	runtime    *plugin.Runtime
 	variables  variables.Snapshot
 	definition plugin.ToolDefinition
+	schema     *modeltool.Schema
 	arguments  json.RawMessage
 	err        error
 }
@@ -151,7 +147,10 @@ type preparedCall struct {
 // preparedNow reports whether a call is prepared with the tools and private values there are now.
 func (a *App) preparedNow(call *pendingCall) bool {
 	p := call.prepared
-	return p != nil && p.runtime == a.plugins && p.variables.Equal(a.Variables)
+	if p == nil || p.runtime != a.plugins || !p.variables.Equal(a.Variables) {
+		return false
+	}
+	return p.definition.Name == "" || slices.ContainsFunc(a.plugins.Manifest().Tools, func(d plugin.ToolDefinition) bool { return reflect.DeepEqual(d, p.definition) })
 }
 
 // prepareCall finds the tool of a call and fills in its private values. a command keeps its references: they are
@@ -179,11 +178,14 @@ func (a *App) prepareCall(call *pendingCall) {
 		return
 	}
 	p.definition = manifest.Tools[index]
-	schema, err := manifest.ToolCatalog.Schema(call.Name)
-	if err == nil {
-		p.arguments, err = resolveToolArguments(call.Arguments, a.Variables, schema, p.definition.FreeText)
+	if p.schema, p.err = manifest.ToolCatalog.Schema(call.Name); p.err == nil {
+		p.arguments, p.err = resolveToolArguments(call.Arguments, a.Variables, p.schema, p.definition.FreeText)
 	}
-	p.err = err
+}
+
+// replyOf is the row and the reply of a call to a tool, or why it could not be made.
+func (a *App) replyOf(call session.Call, failure string) session.Evidence {
+	return session.Evidence{Kind: "reply", Tool: call.Name, Command: call.Name + " " + a.Variables.Redact(string(call.Arguments)), Error: failure}
 }
 
 // callInline makes a call to a tool that is answered in place and leaves its reply to finishCall.
@@ -197,9 +199,11 @@ func (a *App) callInline(request session.Call, budget int) tea.Cmd {
 		variables: a.Variables, cancel: cancel, budget: budget,
 	}
 	a.taken().made = call
-	command := request.Name + " " + a.Variables.Redact(string(request.Arguments))
+	evidence := a.replyOf(request, "")
 	reply := func(text, summary, failure string) toolReplyMsg {
-		return toolReplyMsg{call: call, evidence: &session.Evidence{Kind: "reply", Tool: request.Name, Command: command, Title: summary, Output: text, Error: failure}}
+		answer := evidence
+		answer.Output, answer.Title, answer.Error = text, summary, failure
+		return toolReplyMsg{call: call, evidence: &answer}
 	}
 
 	pending := a.taken()

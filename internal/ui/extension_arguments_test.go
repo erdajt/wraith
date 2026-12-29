@@ -47,7 +47,7 @@ func TestExtensionApprovalKeepsItsPrivateSnapshotAndRejectsStaleTurns(t *testing
 	a.Config.Execution.Mode = "manual"
 	a.environmentCommand("set TARGET=first.example", false)
 	a.popup = nil
-	a.proposeExtension("inspect", []byte(`{"message":"wraith::TARGET"}`))
+	requestsTool(a, "inspect", `{"message":"wraith::TARGET"}`)
 	if a.proposal == nil {
 		t.Fatal(a.notice)
 	}
@@ -56,7 +56,14 @@ func TestExtensionApprovalKeepsItsPrivateSnapshotAndRejectsStaleTurns(t *testing
 	if !strings.Contains(string(p.Extension.Arguments), "first.example") || strings.Contains(string(p.Extension.Arguments), "second.example") {
 		t.Fatal("approval arguments followed a later private variable change")
 	}
-	a.generation = "later-turn"
+	a.approvalAction("run")
+	a.openHeld(true)
+	if len(a.jobs.Snapshot()) != 0 || a.proposal == nil || !strings.Contains(string(a.proposal.Extension.Arguments), "second.example") {
+		t.Fatalf("a call ran with values that changed after it was asked about, or did not ask again: %q", a.notice)
+	}
+
+	a.dropCalls()
+	a.generation, p.call, p.settle = "later-turn", nil, nil
 	a.runExtension(p)
 	if len(a.jobs.Snapshot()) != 0 || a.proposal != nil {
 		t.Fatal("old approval executed in another turn")
@@ -66,10 +73,10 @@ func TestExtensionApprovalKeepsItsPrivateSnapshotAndRejectsStaleTurns(t *testing
 func TestExtensionRemovedDefinitionExpiresApproval(t *testing.T) {
 	a := pluginFixture(t, echoExtension+`wraith.commands.create("remove",function() wraith.tools.unregister("inspect") end)`)
 	a.Config.Execution.Mode = "manual"
-	a.proposeExtension("inspect", []byte(`{"message":"value"}`))
+	requestsTool(a, "inspect", `{"message":"value"}`)
 	applyPluginEvents(t, a, a.callPlugin(a.pluginManifest.Commands[0].Callback, "", ""))
 	a.approvalAction("run")
-	if a.proposal != nil || a.popup != nil || len(a.jobs.Snapshot()) != 0 || !strings.Contains(a.notice, "unavailable") {
+	if a.proposal != nil || a.popup != nil || len(a.jobs.Snapshot()) != 0 || !strings.Contains(a.Session.Messages[0].Content, "no tool named inspect is available") {
 		t.Fatalf("removed tool retained approval or misleading status: %s", a.notice)
 	}
 }

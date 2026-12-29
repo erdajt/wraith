@@ -168,14 +168,15 @@ func (a *App) approveProposal() tea.Cmd {
 		return a.runUnasked()
 	}
 	cmd := a.approve(*request)
-	if a.proposal == request {
-		a.proposal = nil
-		if request.Continue {
-			why := a.Variables.Redact(a.notice)
-			a.unanswered("the request was not offered to the user and did not run: "+why+".", "the request did not run: "+why, a.notice)
-		}
+	if a.proposal != request {
+		return cmd
 	}
-	return cmd
+	if !request.Continue {
+		a.proposal = nil
+		return cmd
+	}
+	why := a.Variables.Redact(a.notice)
+	return tea.Batch(cmd, a.notRun(request, "was not offered to the user and did not run", why))
 }
 
 // cautious moves an approval nobody asked to see onto its viewing choice.
@@ -189,7 +190,7 @@ func (a *App) cautious() {
 // reoffer gives a request that has lost its dialog the dialog back and keeps the status line that says why.
 // a request is decided by the user or told to the model; it is never left pending with nothing on screen.
 func (a *App) reoffer() tea.Cmd {
-	if a.proposal == nil || a.held != nil || a.popup != nil || a.busy || a.editing {
+	if a.proposal == nil || a.held != nil || a.popup.decides() || a.busy || a.editing {
 		return nil
 	}
 	why := a.notice
@@ -204,34 +205,39 @@ func (a *App) reoffer() tea.Cmd {
 // in dangerous mode that is nobody, so there is no dialog to keep away from the user's keys.
 // auto mode runs a plainly read-only command without the model call a check costs, and checks a request once.
 func (a *App) offer() tea.Cmd {
+	request := a.proposal
+	if request == nil {
+		return nil
+	}
+	label, row := "command approval", session.Brief(request.Title, "", request.Command)
+	if request.Extension != nil {
+		label, row = "tool approval", request.Command
+	}
 	if a.historyWork != nil {
-		request := a.proposal
-		return a.raise("command approval", func() tea.Cmd {
+		return a.raise(label, func() tea.Cmd {
 			if a.proposal != request {
 				return nil
 			}
 			return a.offer()
 		})
 	}
-	if p := a.proposal; p != nil && p.Continue {
+	if request.Continue {
 		switch {
 		case a.dangerous:
 			return a.approveProposal()
-		case a.mode() == "auto" && !p.judged && p.Extension == nil && judge.ReadOnly(p.Command):
-			p.judged = true
+		case a.mode() == "auto" && !request.judged && request.Extension == nil && judge.ReadOnly(request.Command):
+			request.judged = true
 			return a.runUnasked()
-		case a.mode() == "auto" && !p.judged && p.Extension == nil:
-			return a.startJudge(judge.Action{Command: a.Variables.Redact(p.Command), Background: p.Background || p.Notify}, p, nil)
+		case a.mode() == "auto" && !request.judged && request.Extension == nil:
+			return a.startJudge(judge.Action{Command: a.Variables.Redact(request.Command), Background: request.Background || request.Notify}, request)
+		case a.mode() == "auto" && !request.judged:
+			return a.startJudge(judge.Action{Tool: request.Command, Arguments: a.Variables.Redact(string(request.Extension.asked))}, request)
 		}
 	}
-	row := "command"
-	if p := a.proposal; p != nil {
-		row = session.Brief(p.Title, "", p.Command)
-		if p.Notify {
-			row += " · notifies when finished"
-		}
+	if request.Notify {
+		row += " · notifies when finished"
 	}
-	return a.propose("command approval", a.Variables.Redact(row), a.approveProposal)
+	return a.propose(label, a.Variables.Redact(row), a.approveProposal)
 }
 
 // mode is the execution mode in force: the saved one, or dangerous while that is switched on.

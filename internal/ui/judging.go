@@ -16,7 +16,6 @@ type judgeMsg struct {
 	serial     uint64
 	generation string
 	request    *proposal
-	tool       *session.Call
 	reply      string
 	err        error
 }
@@ -27,8 +26,7 @@ const judgePhase = "checking the request"
 
 // startJudge asks a separate model call, with a context of its own, whether a request may run unasked.
 // the check takes the conversation like any model work: a prompt typed meanwhile is queued, and cancel ends the turn.
-// request is the pending command; tool is a tool call that has not been proposed yet. exactly one is set.
-func (a *App) startJudge(action judge.Action, request *proposal, tool *session.Call) tea.Cmd {
+func (a *App) startJudge(action judge.Action, request *proposal) tea.Cmd {
 	think, err := a.Info.Think("off")
 	if err != nil {
 		think, _ = a.Info.Think("low")
@@ -41,7 +39,7 @@ func (a *App) startJudge(action judge.Action, request *proposal, tool *session.C
 
 	ctx, cancel := context.WithTimeout(context.Background(), judgeTimeout)
 	a.judgeSerial++
-	client, m := a.Client, judgeMsg{owner: a.conversation, serial: a.judgeSerial, generation: a.generation, request: request, tool: tool}
+	client, m := a.Client, judgeMsg{owner: a.conversation, serial: a.judgeSerial, generation: a.generation, request: request}
 	a.cancel, a.busy, a.phase = cancel, true, judgePhase
 	go func() {
 		defer cancel()
@@ -59,7 +57,7 @@ func (a *App) finishJudge(m judgeMsg) tea.Cmd {
 		return nil
 	}
 	a.busy, a.cancel, a.phase = false, nil, ""
-	if a.agentStopped || a.generation != m.generation {
+	if a.agentStopped || a.generation != m.generation || a.proposal == nil || a.proposal != m.request {
 		return nil
 	}
 
@@ -67,28 +65,13 @@ func (a *App) finishJudge(m judgeMsg) tea.Cmd {
 	if m.err == nil {
 		verdict = judge.Parse(m.reply)
 	}
-	asks := "auto mode asks you: " + verdict.Reason
-
-	if m.tool != nil {
-		if verdict.Safe() {
-			return a.proposeTool(m.tool.Name, m.tool.Arguments, true, "")
-		}
-		name, arguments := m.tool.Name, m.tool.Arguments
-		cmd := a.raise("tool approval", func() tea.Cmd { return a.proposeTool(name, arguments, false, verdict.Reason) })
-		a.notice = asks
-		return cmd
-	}
-
-	if a.proposal == nil || a.proposal != m.request {
-		return nil
-	}
 	a.proposal.judged, a.proposal.concern = true, verdict.Reason
 	if verdict.Safe() {
 		return a.runUnasked()
 	}
-	cmd := a.raise("command approval", a.approveProposal)
+	cmd := a.offer()
 	if a.proposal != nil {
-		a.notice = asks
+		a.notice = "auto mode asks you: " + verdict.Reason
 	}
 	return cmd
 }
@@ -99,15 +82,17 @@ func (a *App) runUnasked() tea.Cmd {
 	if a.admission != nil {
 		return a.approve(*a.proposal)
 	}
+	request := a.proposal
+	if request.Extension != nil {
+		return a.runExtension(*request)
+	}
 	if a.historyWork != nil {
 		return a.runApproved()
 	}
-	request := a.proposal
 	request.asked = false
 	cmd := a.runApproved()
 	if a.proposal == request {
-		a.proposal = nil
-		a.unanswered("the request did not run: "+a.Variables.Redact(a.notice)+".", "", a.notice)
+		return tea.Batch(cmd, a.notRun(request, "did not run", a.Variables.Redact(a.notice)))
 	}
 	return cmd
 }

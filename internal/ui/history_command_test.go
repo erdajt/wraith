@@ -95,7 +95,7 @@ func TestCapturedCommandHoldsLaunchAndDelivery(t *testing.T) {
 }
 
 func TestCapturedCommandCancelsUnstartedAttempt(t *testing.T) {
-	for _, cause := range []string{"baseline", "proposal", "privacy", "policy", "closed manager"} {
+	for _, cause := range []string{"baseline", "proposal", "privacy", "policy", "closed manager", "stopped"} {
 		t.Run(cause, func(t *testing.T) {
 			a := capturedCommandFixture(t, "printf changed > notes.txt", `
 local hook = wraith.hooks.add("before_command", function(ctx) return {command=ctx.command} end)
@@ -105,6 +105,7 @@ wraith.commands.create("removehook", function() wraith.hooks.remove(hook) end)`)
 				t.Fatal(err)
 			}
 			original := a.proposal.launch.ID
+			a.proposal.Continue, a.agentStopped = cause == "stopped", false
 			first, _ := a.startCapturedCommand(*a.proposal, 16<<20, 128)
 			runWorkspace(t, a, first, func(ctx context.Context, loop func(func() tea.Cmd)) error {
 				ready, err := captureReady(ctx, a)
@@ -113,6 +114,8 @@ wraith.commands.create("removehook", function() wraith.hooks.remove(hook) end)`)
 				}
 				loop(func() tea.Cmd {
 					switch cause {
+					case "stopped":
+						a.interrupt()
 					case "baseline":
 						err = os.WriteFile(path, []byte("external"), 0600)
 					case "proposal":
@@ -156,6 +159,15 @@ wraith.commands.create("removehook", function() wraith.hooks.remove(hook) end)`)
 			}
 			if err != nil || readErr != nil || string(data) != want || len(history.Records) != 1 || history.Records[0].Status != "cancelled" || history.Records[0].Action != original || len(a.jobs.Snapshot()) != 0 || len(a.capturedJobs) != 0 {
 				t.Fatalf("unstarted command changed files or lost cancellation: %+v %q %v/%v", history, data, err, readErr)
+			}
+			told := 0
+			for _, m := range a.Session.Messages {
+				if strings.Contains(m.Content, "the turn was stopped first") {
+					told++
+				}
+			}
+			if told != map[bool]int{true: 1}[cause == "stopped"] {
+				t.Fatalf("a command stopped before it started is told about %d times", told)
 			}
 			if cause != "closed manager" {
 				return
