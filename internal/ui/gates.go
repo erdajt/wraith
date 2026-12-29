@@ -151,7 +151,7 @@ func (a *App) askGates(call *pendingCall) tea.Cmd {
 			a.regateFor(call, "the tools or private values changed")
 		}
 		a.prepareCall(call)
-		if err := call.prepared.err; err != nil && !refused() {
+		if err := call.prepared.err; err != nil {
 			call.gating.answer = a.unmade(call, err)
 		}
 	}
@@ -224,7 +224,11 @@ func (a *App) settleGate(call *pendingCall, d decision) tea.Cmd {
 		if !d.edited {
 			call.gating.round++
 		}
-		call.Arguments, call.prepared = d.Arguments, nil
+		by := "the " + call.gating.began[call.gating.passed].name + " check"
+		if d.edited {
+			by = "the user"
+		}
+		call.change(d.Arguments, by)
 		return a.runCall()
 	}
 	if a.historyWork != nil || !a.canContinue() {

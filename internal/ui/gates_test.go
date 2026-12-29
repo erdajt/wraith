@@ -445,7 +445,10 @@ func TestRefusalsInARowEndTheTurn(t *testing.T) {
 		requests int
 	}{
 		"always refused": {refused, 2*refusalsInARow - 1},
-		"by the user":    {func(int) decision { return decision{Verdict: "deny", Text: "no", Asked: true} }, 9},
+		"refused after one that ran": {func(asked int) decision {
+			return decision{Verdict: map[bool]string{true: "allow", false: "deny"}[asked == 1]}
+		}, 2 * refusalsInARow},
+		"by the user": {func(int) decision { return decision{Verdict: "deny", Text: "no", Asked: true} }, 9},
 		"with one that ran": {func(asked int) decision {
 			return decision{Verdict: map[bool]string{true: "allow", false: "deny"}[asked%3 == 0]}
 		}, 9},
@@ -463,7 +466,7 @@ func TestRefusalsInARowEndTheTurn(t *testing.T) {
 		})
 		last := func() session.Message { return a.Session.Messages[len(a.Session.Messages)-1] }
 		over := func() bool { return strings.Contains(last().Content, "this turn ends here") }
-		again := name == "always refused"
+		again := name == "always refused" || name == "refused after one that ran"
 		cmd, _ := makes(a, "lookup", gatedCalls["lookup"])
 		runWorkspace(t, a, cmd, func(ctx context.Context, loop func(func() tea.Cmd)) error {
 			err := settled(ctx, loop, func() bool { return !a.busy && (over() || last().Content == "I give up") })
@@ -471,7 +474,7 @@ func TestRefusalsInARowEndTheTurn(t *testing.T) {
 				return err
 			}
 			loop(func() tea.Cmd {
-				if requests != refusalsInARow-1 || a.agentStopped || a.owed() {
+				if requests != c.requests-refusalsInARow || a.agentStopped || a.owed() {
 					t.Errorf("%d requests, stopped %t, owed %t", requests, a.agentStopped, a.owed())
 				}
 				return a.continueShared()
@@ -648,4 +651,52 @@ func TestACallRunsWithTheSettingsItsGatesSaw(t *testing.T) {
 		t.Fatalf("a tool answered in place looks elsewhere: %+v", call)
 	}
 	runWorkspace(t, a, cmd, func(ctx context.Context, _ func(func() tea.Cmd)) error { return sent(ctx, seen, "value of") })
+}
+
+// TestAGateThatIsGoneIsNoLongerAsked ends its question although the refusal has to wait, and a job that starts begins
+// a new count of refusals.
+func TestAGateThatIsGoneIsNoLongerAsked(t *testing.T) {
+	var w waits
+	a, _ := gatedApp(t, w.gate())
+	makes(a, "work", gatedCalls["work"])
+	a.gates, a.popup = nil, &menu{Kind: "help", Title: "help"}
+	a.runCall()
+	if a.taken() == nil || w.ctx.Err() == nil {
+		t.Fatalf("the question stays open: %q", a.notice)
+	}
+
+	a, _ = gatedApp(t)
+	a.gates, a.refused = nil, refusalsInARow-1
+	makes(a, "work", gatedCalls["work"])
+	if len(a.jobs.Snapshot()) != 1 || a.refused != 0 {
+		t.Fatalf("%d jobs, %d refusals counted", len(a.jobs.Snapshot()), a.refused)
+	}
+}
+
+// TestAChangedRequestSaysWhoChangedIt tells the assistant and the user, for every kind of call, and says nothing when
+// the arguments are the same again.
+func TestAChangedRequestSaysWhoChangedIt(t *testing.T) {
+	for name := range gatedCalls {
+		for value, says := range map[string]bool{"beta": true, "alpha": false} {
+			a, _ := gatedApp(t)
+			a.gates = []gate{{name: "guard", decide: func(_ context.Context, call *pendingCall, settle func(decision, error) tea.Cmd) tea.Cmd {
+				if call.gating.round > 0 {
+					return settle(decision{Verdict: "allow"}, nil)
+				}
+				arguments := strings.ReplaceAll(gatedCalls[name], "alpha", value)
+				return settle(decision{Verdict: "replace", Arguments: json.RawMessage(" " + arguments)}, nil)
+			}}}
+			cmd, id := makes(a, name, gatedCalls[name])
+			runWorkspace(t, a, cmd, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+				return settled(ctx, loop, func() bool { return !a.busy && len(answersTo(a.Session, id)) == 1 })
+			})
+			told := answersTo(a.Session, id)[0]
+			if strings.Contains(told.Content, "this is not what you asked for: changed by the guard check") != says {
+				t.Fatalf("%s %s: the assistant reads %s", name, value, told.Content)
+			}
+			if row := told.Activity().Headline; strings.Contains(row, "changed by the guard check") != says {
+				t.Fatalf("%s %s: the row says %s", name, value, row)
+			}
+		}
+	}
 }

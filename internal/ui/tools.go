@@ -135,6 +135,7 @@ func (a *App) makeCall(pending *pendingCall, budget int, run toolRun) tea.Cmd {
 	call.returning.asked = pending.gating.asked
 	pending.made = call
 	evidence := a.replyOf(pending.Call, "")
+	evidence.Changed = pending.changed()
 	reply := func(r toolResult) toolReplyMsg {
 		answer := evidence
 		answer.Output, answer.Title, answer.Error = r.text, r.summary, r.failure

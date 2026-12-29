@@ -57,6 +57,9 @@ func TestAnEditedRequestPassesEveryGateAgain(t *testing.T) {
 		if a.popup != nil || len(jobs) != 1 || !strings.Contains(jobs[0].Record.Command, "beta") || !strings.Contains(jobs[0].Record.Command, "private.example") {
 			t.Fatalf("%s: popup %v, jobs %+v · %q", name, a.popup, jobs, a.notice)
 		}
+		if jobs[0].Record.Changed != "the user" {
+			t.Fatalf("%s: nobody is told that the user edited it: %+v", name, jobs[0].Record)
+		}
 		if unasked := a.toolCalls; unasked != 0 {
 			t.Fatalf("%s: an edited request counts as one nobody was asked about", name)
 		}

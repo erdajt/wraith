@@ -30,7 +30,7 @@ type proposal struct {
 	settle                                  func(decision, error) tea.Cmd
 	Extension                               *extensionProposal
 	Command, Language, Text, Source, Reason string
-	Title                                   string
+	Title, changed                          string // changed names who changed what the call asked for
 	Continue, Background, HideOutput        bool
 	Notify                                  bool
 	Resolved                                string
@@ -320,7 +320,7 @@ func (a *App) receipt(record runner.Record) session.Message {
 	if record.Detached {
 		status = ""
 	}
-	return session.Evidence{ID: record.ID, Kind: "started", Status: status, Title: record.Title, Command: a.Variables.Redact(record.Command), Tool: toolName(record), Hidden: record.OutputHidden || !record.ShareOutput, File: a.outputFile(record)}.Message()
+	return session.Evidence{ID: record.ID, Kind: "started", Status: status, Title: record.Title, Command: a.Variables.Redact(record.Command), Tool: toolName(record), Changed: record.Changed, Hidden: record.OutputHidden || !record.ShareOutput, File: a.outputFile(record)}.Message()
 }
 
 // outputFile returns the path of a job's raw output file when the model may be told about it.
@@ -562,7 +562,7 @@ func (a *App) prepareProposal(p *proposal) error {
 	}
 	p.launch.Generation, p.launch.Title = a.generation, p.Title
 	p.launch.AgentRequested = p.Continue
-	p.launch.CallID, p.launch.CallName = p.answers.ID, p.answers.Name
+	p.launch.CallID, p.launch.CallName, p.launch.Changed = p.answers.ID, p.answers.Name, p.changed
 	p.prepared = true
 	return nil
 }

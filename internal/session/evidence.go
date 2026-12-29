@@ -54,6 +54,7 @@ type Evidence struct {
 	Search    bool         `json:"search,omitempty"`
 	File      string       `json:"file,omitempty"`
 	Target    string       `json:"target,omitempty"`
+	Changed   string       `json:"changed,omitempty"`
 	Page      *OutputPage  `json:"page,omitempty"`
 }
 
@@ -72,6 +73,9 @@ func (e Evidence) Render(redact func(string) string) string {
 			brief = append(brief[:95], '…')
 		}
 		subject = "tool: " + string(brief)
+	}
+	if e.Changed != "" {
+		subject += "\nthis is not what you asked for: changed by " + redact(e.Changed)
 	}
 
 	if e.Kind == "reply" {

@@ -58,6 +58,7 @@ type Record struct {
 
 	CallID   string `json:"call_id,omitempty"`
 	CallName string `json:"call_name,omitempty"`
+	Changed  string `json:"changed,omitempty"`
 }
 
 type History struct{ Root string }

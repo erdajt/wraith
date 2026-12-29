@@ -1,6 +1,11 @@
 package ui
 
 import (
+	"encoding/json"
+	"reflect"
+	"slices"
+	"strings"
+
 	"github.com/erdajt/wraith/internal/session"
 )
 
@@ -12,6 +17,34 @@ type pendingCall struct {
 	prepared *preparedCall
 	gating   gating
 	made     *toolCall
+
+	wanted    json.RawMessage // what the assistant asked for, once somebody changed it
+	changedBy []string
+}
+
+// change puts other arguments in place of those of the call and keeps who did.
+func (c *pendingCall) change(arguments json.RawMessage, by string) {
+	if c.wanted == nil {
+		c.wanted = c.Arguments
+	}
+	if !slices.Contains(c.changedBy, by) {
+		c.changedBy = append(c.changedBy, by)
+	}
+	c.Arguments, c.prepared = arguments, nil
+}
+
+// changed names who changed what the call asks for, or nobody when it asks for what the assistant did.
+func (c *pendingCall) changed() string {
+	if c.wanted == nil || sameArguments(c.wanted, c.Arguments) {
+		return ""
+	}
+	return strings.Join(c.changedBy, " and ")
+}
+
+// sameArguments compares arguments whatever their order and spacing.
+func sameArguments(a, b json.RawMessage) bool {
+	var one, two any
+	return json.Unmarshal(a, &one) == nil && json.Unmarshal(b, &two) == nil && reflect.DeepEqual(one, two)
 }
 
 // queueCalls takes over the calls of an answer, the first of which the turn is at now.

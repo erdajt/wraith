@@ -214,6 +214,9 @@ func (e Evidence) restated() bool {
 
 // note appends what must stay visible on a folded row: an error, withheld output, a truncated capture.
 func (e Evidence) note(headline string) string {
+	if e.Changed != "" {
+		headline += " · changed by " + strings.Replace(e.Changed, "the user", "you", 1)
+	}
 	if e.Error != "" && e.Kind != "output" && !e.restated() {
 		headline += " · " + strings.Join(strings.Fields(e.Error), " ")
 	}
