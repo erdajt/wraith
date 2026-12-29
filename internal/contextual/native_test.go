@@ -21,20 +21,6 @@ func offering(mode string, catalog *modeltool.Catalog) ollama.Request {
 // commandTools is the function a model is given to ask for a command.
 var commandTools = []ollama.Tool{{Function: ollama.Function{Name: CommandTool}}}
 
-// TestALongTitleIsShortened keeps the title of a native command within what a row can show.
-func TestALongTitleIsShortened(t *testing.T) {
-	calls := []session.Call{{Name: CommandTool, Arguments: []byte(`{"title":"` + strings.Repeat("x", 2*maxTitle) + `","command":"ls","reason":"look"}`)}}
-	if err := CheckCalls(offering("agent", nil), "", calls); err != nil {
-		t.Fatal(err)
-	}
-	if command, err := Command(calls[0]); err != nil || len([]rune(command.Title)) != maxTitle {
-		t.Fatalf("%+v, %v", command, err)
-	}
-	if strings.Contains(string(calls[0].Arguments), strings.Repeat("x", maxTitle)) {
-		t.Fatal("the long title is kept in the call")
-	}
-}
-
 func TestNativeRequestsUseCanonicalActionValidation(t *testing.T) {
 	t.Parallel()
 	catalog, err := modeltool.NewCatalog([]modeltool.Definition{{Name: "lookup", Parameters: json.RawMessage(`{"type":"object","required":["key"],"properties":{"key":{"type":"string"}},"additionalProperties":false}`)}})
@@ -46,6 +32,7 @@ func TestNativeRequestsUseCanonicalActionValidation(t *testing.T) {
 		valid                       bool
 	}{
 		{"command", "agent", "request_command", `{"command":"printf ready\nprintf done\t","reason":"check"}`, true},
+		{"long title", "agent", "request_command", `{"title":"` + strings.Repeat("x", 90) + `","command":"true","reason":"check"}`, true},
 		{"block request", "blocks", "request_command", `{"command":"true","reason":"check"}`, true},
 		{"private reference", "agent", "request_command", `{"command":"printf wraith::TARGET","reason":"check"}`, true},
 		{"placeholder", "agent", "request_command", `{"command":"curl <TARGET>","reason":"check"}`, false},

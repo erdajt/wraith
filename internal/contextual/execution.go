@@ -111,11 +111,23 @@ func RequestedCommand(content string) (*CommandRequest, error) {
 
 // Command reads the command a call asks for.
 func Command(call session.Call) (*CommandRequest, error) {
-	return decodeRequest(string(call.Arguments))
+	request, err := decodeRequest(string(call.Arguments))
+	if err == nil {
+		request.Title = short(request.Title)
+	}
+	return request, err
 }
 
-// decodeRequest validates command text and its required reason.
-// a title that is not one short line is shortened, never a reason to refuse the command.
+// short makes a title one line that fits on a row. it comes after private values are hidden, which it could cut in two.
+func short(title string) string {
+	line := []rune(strings.Join(strings.FieldsFunc(title, func(c rune) bool { return unicode.IsControl(c) || unicode.IsSpace(c) }), " "))
+	if len(line) > maxTitle {
+		line = append(line[:maxTitle-1], '…')
+	}
+	return string(line)
+}
+
+// decodeRequest validates command text and its required reason. a title is never a reason to refuse the command.
 func decodeRequest(text string) (*CommandRequest, error) {
 	var r CommandRequest
 	if err := decodeObject(text, &r); err != nil {
@@ -129,11 +141,6 @@ func decodeRequest(text string) (*CommandRequest, error) {
 			return nil, errors.New("command request is empty or contains terminal controls")
 		}
 	}
-	title := []rune(strings.Join(strings.FieldsFunc(r.Title, func(c rune) bool { return unicode.IsControl(c) || unicode.IsSpace(c) }), " "))
-	if len(title) > maxTitle {
-		title = append(title[:maxTitle-1], '…')
-	}
-	r.Title = string(title)
 	return &r, nil
 }
 

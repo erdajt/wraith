@@ -32,7 +32,7 @@ func TrackedID(ids map[string]bool, id string) bool {
 // RedactCall redacts the values of a call and keeps known command ids.
 func RedactCall(call session.Call, redact func(string) string, ids map[string]bool) (session.Call, error) {
 	if call.Name == CommandTool {
-		request, err := Command(call)
+		request, err := decodeRequest(string(call.Arguments))
 		if err == nil {
 			call.Arguments = redactCommand(request, redact)
 		}
@@ -61,7 +61,7 @@ func RedactAnswer(m session.Message, redact func(string) string, ids map[string]
 
 // redactCommand writes a command request with its words redacted.
 func redactCommand(request *CommandRequest, redact func(string) string) []byte {
-	request.Command, request.Reason, request.Title = redact(request.Command), redact(request.Reason), redact(request.Title)
+	request.Command, request.Reason, request.Title = redact(request.Command), redact(request.Reason), short(redact(request.Title))
 	data, _ := json.Marshal(request)
 	return data
 }

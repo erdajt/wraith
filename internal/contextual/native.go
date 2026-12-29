@@ -88,7 +88,7 @@ func CommandOffer() ollama.Offer {
 	}}
 }
 
-// checkCommand holds the arguments of a command to its rules. a title too long is shortened, which a schema cannot say.
+// checkCommand holds the arguments of a command to its rules, in which a title too long is no fault.
 func checkCommand(arguments json.RawMessage) (json.RawMessage, error) {
 	request, err := decodeRequest(string(arguments))
 	if err != nil {

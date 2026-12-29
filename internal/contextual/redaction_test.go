@@ -64,23 +64,32 @@ func TestRedactionDoesNotTurnSuggestionsIntoActions(t *testing.T) {
 	}
 }
 
-// TestCommandRequestCarriesAShortTitle reads the title of a request, keeps it to one short line and redacts it
-// like the rest of the request, and still takes a request that has none.
-func TestCommandRequestCarriesAShortTitle(t *testing.T) {
-	request, err := RequestedCommand("```wraith-run\n{\"title\":\"verify\\n the   file\",\"command\":\"cat hi\",\"reason\":\"check it\"}\n```")
-	if err != nil || request == nil || request.Title != "verify the file" {
-		t.Fatalf("title: %+v %v", request, err)
+// TestACommandCarriesAShortTitle keeps the title to one short line, and takes a request that has none.
+func TestACommandCarriesAShortTitle(t *testing.T) {
+	for title, want := range map[string]string{"verify\\n the   file": "verify the file", strings.Repeat("word ", 30): strings.Repeat("word ", 11) + "word…", "": ""} {
+		command, err := Command(session.Call{Name: CommandTool, Arguments: []byte(`{"title":"` + title + `","command":"true","reason":"r"}`)})
+		if err != nil || command.Title != want {
+			t.Fatalf("%q became %+v, %v", title, command, err)
+		}
 	}
-	long, err := RequestedCommand("```wraith-run\n{\"title\":\"" + strings.Repeat("word ", 30) + "\",\"command\":\"true\",\"reason\":\"r\"}\n```")
-	if err != nil || len([]rune(long.Title)) != 60 || !strings.HasSuffix(long.Title, "…") {
-		t.Fatalf("a long title was not shortened: %+v %v", long, err)
+}
+
+// TestATitleIsShortenedAfterItsPrivateValuesAreHidden leaves no start of a value that stands where the title is cut.
+func TestATitleIsShortenedAfterItsPrivateValuesAreHidden(t *testing.T) {
+	redact := variables.NewSnapshot([]variables.Entry{{Name: "HOST", Value: "private  example"}}, nil).Redact
+	arguments := `{"command":"true","reason":"r","title":"` + strings.Repeat("x", 48) + ` private  example"}`
+	call, err := RedactCall(session.Call{Name: CommandTool, Arguments: []byte(arguments)}, redact, nil)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if bare, err := RequestedCommand("```wraith-run\n{\"command\":\"true\",\"reason\":\"r\"}\n```"); err != nil || bare == nil || bare.Title != "" {
-		t.Fatalf("a request without a title was refused: %+v %v", bare, err)
+	_, taken, err := Take("```wraith-run\n" + arguments + "\n```")
+	if err != nil {
+		t.Fatal(err)
 	}
-	snapshot := variables.NewSnapshot([]variables.Entry{{Name: "HOST", Value: "private.example"}}, nil)
-	redacted := RedactActions("```wraith-run\n{\"title\":\"scan private.example\",\"command\":\"true\",\"reason\":\"r\"}\n```", snapshot.Redact, nil)
-	if strings.Contains(redacted, "private.example") || !strings.Contains(redacted, "scan wraith::HOST") {
-		t.Fatalf("a private value stayed in the title: %s", redacted)
+	written := RedactActions(Put(session.Message{Role: "assistant", Call: taken}), redact, nil)
+	for _, text := range []string{string(call.Arguments), written} {
+		if strings.Contains(text, "priv") || !strings.Contains(text, " wraith::HO…") {
+			t.Fatalf("got %s", text)
+		}
 	}
 }
