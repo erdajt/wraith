@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/erdajt/wraith/internal/config"
-	"github.com/erdajt/wraith/internal/contextual"
 	"github.com/erdajt/wraith/internal/ollama"
 	"github.com/erdajt/wraith/internal/session"
 )
@@ -60,7 +59,7 @@ func TestAReplyCutForLengthIsReturnedAsItStands(t *testing.T) {
 				calls, room = calls+1, sent.Options.Predict
 				return response(stream + "\n"), nil
 			})
-			request := ollama.Request{Offers: offers(nil), Policy: contextual.Policy("agent"), Capabilities: []string{"tools"}, Messages: []session.Message{{Role: "user", Content: "write it"}}, Options: ollama.Options{Context: 16000}}
+			request := ollama.Request{Offers: offers(nil), Capabilities: []string{"tools"}, Messages: []session.Message{{Role: "user", Content: "write it"}}, Options: ollama.Options{Context: 16000}}
 			result, err := client.ChatWithRepair(t.Context(), request, nil)
 			if err != nil || calls != 1 || result.Reason != "length" || !strings.HasPrefix(result.Message.Content, "half") || len(result.Calls) != 0 {
 				t.Fatalf("a cut reply was corrected or lost: %d calls, %v · %+v", calls, err, result)

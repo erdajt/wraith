@@ -90,19 +90,11 @@ func (c *Client) privateRequest(request ollama.Request) (*Client, ollama.Request
 		replayed = adapter.Replays()
 	}
 
-	policy := ""
-	if request.Policy != nil {
-		policy = request.Policy(native, replayed)
-	}
-
-	offered, tools, err := c.offerTools(request, native)
+	form, tools, err := c.offerTools(request, native, replayed)
 	if err != nil {
 		return nil, request, err
 	}
 	request.Tools = tools
-	if offered != "" {
-		policy += "\n\n" + offered
-	}
 
 	compactPolicy := ""
 	switch request.CompactionTask {
@@ -142,19 +134,16 @@ func (c *Client) privateRequest(request ollama.Request) (*Client, ollama.Request
 		request.Messages = contextual.NativeHistory(request.Messages, request.Tools)
 	}
 
-	correction := (&contextual.ActionProtocolError{Target: request.RepairAction}).Correction()
-	if native && request.RepairAction != "" {
-		correction = "Clarify execution intent. Request execution only through request_command with concrete command and reason strings. For examples, use ordinary shell blocks. Nothing from the rejected answer was executed."
-	}
+	correction := (&contextual.ActionProtocolError{Target: request.RepairAction}).Correction(native)
 	if correction != "" && len(request.Messages) > 0 {
 		request.Messages[len(request.Messages)-1].Content += "\n" + correction
 	}
 
-	if policy != "" {
+	if form != "" {
 		if len(request.Messages) > 0 && request.Messages[0].Role == "system" {
-			request.Messages[0].Content += "\n\n" + policy
+			request.Messages[0].Content += "\n\n" + form
 		} else {
-			request.Messages = append([]session.Message{{Role: "system", Content: policy}}, request.Messages...)
+			request.Messages = append([]session.Message{{Role: "system", Content: form}}, request.Messages...)
 		}
 	}
 

@@ -23,14 +23,14 @@
       "input_schema": {
         "properties": {
           "background": {
-            "description": "run in the background; agent mode sends a launch receipt and completion notice, blocks mode follows output sharing",
+            "description": "run it in the background",
             "type": "boolean"
           },
           "command": {
             "type": "string"
           },
           "notify": {
-            "description": "run in background and resume on completion without a launch receipt; overrides background, preserves output sharing",
+            "description": "run it in the background and be told only when it ends; overrides background",
             "type": "boolean"
           },
           "reason": {
@@ -50,7 +50,7 @@
         "additionalProperties": false
       },
       "name": "request_command",
-      "description": "request user approval for one concrete shell command; this does not execute it"
+      "description": "request one concrete shell command"
     },
     {
       "input_schema": {

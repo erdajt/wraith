@@ -22,8 +22,8 @@ func TestNoticesReachRequestsFramedAsUserContent(t *testing.T) {
 	saved := current.Clone()
 	saved.Messages[2].Role = "user"
 
-	got := Messages(current, "")
-	if !reflect.DeepEqual(got, Messages(saved, "")) || len(got) != 5 {
+	got := Messages(current, Prompt{})
+	if !reflect.DeepEqual(got, Messages(saved, Prompt{})) || len(got) != 5 {
 		t.Fatalf("an older evidence row travels differently from a notice: %+v", got)
 	}
 	for index, role := range []string{"system", "user", "assistant", "user", "user"} {

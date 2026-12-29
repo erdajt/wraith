@@ -20,7 +20,7 @@ func TestOllamaNativeActionContinuesWithItsCallAndResult(t *testing.T) {
 	t.Parallel()
 	client := New(config.Default())
 	client.Variables = variables.NewSnapshot([]variables.Entry{{Name: "TARGET", Value: "private.example"}}, nil)
-	request := ollama.Request{Capabilities: []string{"tools"}, Offers: offers(nil), Policy: contextual.Policy("agent"), Messages: []session.Message{{Role: "user", Content: "inspect private.example"}}}
+	request := ollama.Request{Capabilities: []string{"tools"}, Offers: offers(nil), Messages: []session.Message{{Role: "user", Content: "inspect private.example"}}}
 	calls := 0
 	client.HTTP.Transport = transport(func(r *http.Request) (*http.Response, error) {
 		calls++
@@ -55,7 +55,7 @@ func TestOllamaNativeActionContinuesWithItsCallAndResult(t *testing.T) {
 			if len(messages[4].Calls) != 0 || !strings.Contains(messages[4].Content, "wraith-tool") || messages[5].Role != "user" {
 				t.Fatalf("a request wraith never answered was made a call without a result: %+v", messages[4])
 			}
-			if strings.Contains(string(body["messages"]), "internal thinking") || !strings.Contains(messages[0].Content, contextual.NativePolicy("agent", true)) {
+			if strings.Contains(string(body["messages"]), "internal thinking") || !strings.Contains(messages[0].Content, contextual.CallForm(true, true, false)) {
 				t.Fatal("the history keeps thinking or the instructions do not say how earlier calls are shown")
 			}
 			return response(`{"done":true,"done_reason":"stop","message":{"content":"finished"}}`), nil
@@ -93,7 +93,7 @@ func TestNativeActionFailuresUseBoundedRepair(t *testing.T) {
 			calls++
 			return response(`{"message":{"tool_calls":[{"function":{"name":"request_command","arguments":` + arguments + `}}]}}` + "\n" + `{"done":true,"done_reason":"stop"}`), nil
 		})
-		result, err := client.ChatWithRepair(t.Context(), ollama.Request{Capabilities: []string{"tools"}, Offers: offers(nil), Policy: contextual.Policy("agent")}, func(update StreamUpdate) {
+		result, err := client.ChatWithRepair(t.Context(), ollama.Request{Capabilities: []string{"tools"}, Offers: offers(nil)}, func(update StreamUpdate) {
 			if update.Retry > 0 {
 				retries++
 				order = append(order, update.Retry)

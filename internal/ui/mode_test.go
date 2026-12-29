@@ -34,7 +34,7 @@ func TestDangerousModeRunsARequestWithoutAsking(t *testing.T) {
 			if len(*seen) != 1 || !strings.Contains((*seen)[0], "output (1 line):\nran") || a.Prompt.String() != "half a thought" {
 				t.Fatalf("the result did not reach the model, or the draft was disturbed: %v", *seen)
 			}
-			if said := a.chatRequest(a.Session, nil).Messages[0].Content; !strings.Contains(said, "150 commands and other tool calls made without asking the user") {
+			if said := a.chatRequest(a.Session, nil).Messages[0].Content; !strings.Contains(said, "Calls made in one turn without asking the user: at most 150.") {
 				t.Fatalf("the model is not told the limit in force:\n%s", said)
 			}
 		})

@@ -29,7 +29,7 @@ var literal = regexp.MustCompile("`[^`\\n]{1,1000}`|https?://[^\\s<>]+|(?:[0-9]{
 // the turns kept start at something the user wrote, never at a notice of the application.
 // a notice without evidence gives no facts: a sentence of wraith's own names its files and ids, nothing of the work.
 // notes are the user's own words on what the memory must keep, added to both tasks ahead of any correction.
-func compactAttempt(ctx context.Context, client Chatter, s session.Session, c config.Config, instructions, notes string, think any, progress func(string), feedback string) (session.Session, error) {
+func compactAttempt(ctx context.Context, client Chatter, s session.Session, c config.Config, prompt Prompt, notes string, think any, progress func(string), feedback string) (session.Session, error) {
 	compactPrompt, auditPrompt := CompactPrompt+asked(notes)+feedback, AuditPrompt+asked(notes)+feedback
 	cut := len(s.Messages) - c.Compact.KeepTurns*2
 	for cut > 0 && cut < len(s.Messages) && (s.Messages[cut].Role != "user" || s.Messages[cut].Notice()) {
@@ -39,7 +39,7 @@ func compactAttempt(ctx context.Context, client Chatter, s session.Session, c co
 		return s, errors.New("not enough older turns to compact; pin key facts and start a new chat, or reduce keep_turns")
 	}
 
-	before := Used(s, instructions)
+	before := Used(s, prompt)
 	candidate := s.Clone()
 	ids := s.RunIDs()
 	candidate.RunReferences = nil
@@ -128,11 +128,11 @@ func compactAttempt(ctx context.Context, client Chatter, s session.Session, c co
 	candidate.Facts = unique(facts)
 	candidate.Declines = 0
 	candidate.Usage = session.Usage{}
-	after := Used(candidate, instructions)
+	after := Used(candidate, prompt)
 	if after >= before {
 		return s, fmt.Errorf("compaction did not reduce context without dropping protected facts: before %d tokens, candidate %d tokens; shorten the summary and remove repeated new facts without losing details; original context retained", before, after)
 	}
-	if err := Fits(candidate, c, instructions); err != nil {
+	if err := Fits(candidate, c, prompt); err != nil {
 		return s, fmt.Errorf("protected facts and recent turns still exceed the context window: %w", err)
 	}
 	return candidate, nil

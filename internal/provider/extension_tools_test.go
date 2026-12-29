@@ -29,7 +29,7 @@ func extensionClient(t *testing.T) (*Client, []ollama.Offer) {
 func TestExtensionCatalogAdvertisementFollowsRequestPurpose(t *testing.T) {
 	for _, native := range []bool{false, true} {
 		client, tools := extensionClient(t)
-		for _, request := range []ollama.Request{{Offers: tools, Policy: contextual.Policy("agent")}, {Offers: tools, OneCall: true, Policy: contextual.Policy("blocks")}, {}} {
+		for _, request := range []ollama.Request{{Offers: tools}, {Offers: tools, OneCall: true}, {}} {
 			if native {
 				request.Capabilities = []string{"tools"}
 			}
@@ -78,11 +78,11 @@ func TestACommandThatIsNotOfferedIsRefused(t *testing.T) {
 func TestExtensionSchemasRejectPrivateMetadataBeforeTransport(t *testing.T) {
 	client, tools := extensionClient(t)
 	client.Variables = variables.NewSnapshot([]variables.Entry{{Name: "SECRET", Value: "inspect metadata"}}, nil)
-	if _, _, err := client.privateRequest(ollama.Request{Offers: tools, Policy: contextual.Policy("agent")}); err == nil {
+	if _, _, err := client.privateRequest(ollama.Request{Offers: tools}); err == nil {
 		t.Fatal("private tool description entered model context")
 	}
 	client.Variables = variables.NewSnapshot([]variables.Entry{{Name: "SECRET", Value: "path"}}, nil)
-	if _, _, err := client.privateRequest(ollama.Request{Offers: tools, Policy: contextual.Policy("agent")}); err == nil {
+	if _, _, err := client.privateRequest(ollama.Request{Offers: tools}); err == nil {
 		t.Fatal("private schema key entered model context")
 	}
 }
@@ -111,7 +111,7 @@ func TestExtensionResponseRepairValidatesFrozenSchemaAndPrivateArguments(t *test
 		}
 		return response(string(data)), nil
 	})
-	result, err := client.ChatWithRepair(t.Context(), ollama.Request{Offers: tools, Policy: contextual.Policy("agent")}, nil)
+	result, err := client.ChatWithRepair(t.Context(), ollama.Request{Offers: tools}, nil)
 	if err != nil || calls != 2 || strings.Contains(result.Message.Content, "private.example") {
 		t.Fatalf("extension repair failed: %d calls, %v", calls, err)
 	}
@@ -131,7 +131,7 @@ func TestKnownJobIdIsNotTakenForAPrivateValue(t *testing.T) {
 	tools := offers(catalog)
 	client.Variables = variables.NewSnapshot([]variables.Entry{{Name: "PORT", Value: "80"}}, nil)
 	id := "3f80a1c2" + strings.Repeat("0", 16)
-	request := ollama.Request{Offers: tools, Policy: contextual.Policy("agent"), RunIDs: map[string]bool{id: true}}
+	request := ollama.Request{Offers: tools, RunIDs: map[string]bool{id: true}}
 	if err := client.validateArguments(tools[1], json.RawMessage(`{"id":"3f80a1c2"}`), request); err != nil {
 		t.Fatalf("the start of a known id was refused: %v", err)
 	}

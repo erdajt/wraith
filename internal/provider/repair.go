@@ -222,7 +222,8 @@ func (c *Client) requested(result ollama.Response, request ollama.Request) (stri
 			return rest, nil, err
 		}
 		if call == nil && !request.OneCall {
-			return rest, nil, contextual.UnclearCommandIntent(rest)
+			_, commands := request.Offered(contextual.CommandTool)
+			return rest, nil, contextual.UnclearIntent(rest, commands)
 		}
 		if call == nil {
 			return rest, nil, nil

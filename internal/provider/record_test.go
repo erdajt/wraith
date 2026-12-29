@@ -126,7 +126,7 @@ func TestEveryProviderIsSentTheRecordedConversation(t *testing.T) {
 					})
 					input := filepath.Join(t.TempDir(), "input")
 					client.Profile.Command = []string{"sh", "-c", `cat > "$0"`, input}
-					_, _ = client.Chat(t.Context(), ollama.Request{Model: s.Model, Capabilities: capabilities, Offers: offers(catalog), Policy: contextual.Policy("agent"), RunIDs: s.RunIDs(), Messages: contextual.ForChat(s, c, "")}, nil)
+					_, _ = client.Chat(t.Context(), ollama.Request{Model: s.Model, Capabilities: capabilities, Offers: offers(catalog), RunIDs: s.RunIDs(), Messages: contextual.Messages(s, contextual.Prompt{})}, nil)
 					if name == "claude" {
 						sent, _ = os.ReadFile(input)
 					}

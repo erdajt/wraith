@@ -1,10 +1,8 @@
 package contextual
 
 import (
-	"strings"
 	"testing"
 
-	"github.com/erdajt/wraith/internal/config"
 	"github.com/erdajt/wraith/internal/session"
 )
 
@@ -28,21 +26,18 @@ func TestOnlyExplicitWellFormedRequestsAreActionable(t *testing.T) {
 	}
 }
 
-func TestExecutionPolicyIsIsolatedFromCompaction(t *testing.T) {
-	c := settled()
+// TestWhatEachFeatureSaysComesBeforeTheUser writes the sections, then the instructions of the provider and of the user,
+// and counts them with what the request adds.
+func TestWhatEachFeatureSaysComesBeforeTheUser(t *testing.T) {
 	s := session.New("test")
-	for _, policy := range []string{AgentPrompt, BlocksPrompt} {
-		if strings.Contains(ForChat(s, c, "")[0].Content, policy) {
-			t.Fatal("the conversation carries the policy its request adds")
-		}
+	s.Pins = []string{"a pin"}
+	p := Prompt{Sections: []string{"one", "", "two"}, Provider: "three", User: "four", Added: 1000}
+	want := System + "\n\none\n\ntwo\n\nProvider instructions:\nthree\n\nPersistent user instructions:\nfour\n\nExact user-pinned context:\n- a pin"
+	if got := Messages(s, p)[0].Content; got != want {
+		t.Fatalf("got\n%s", got)
 	}
-
-	if strings.Contains(CompactPrompt, "wraith-run") || strings.Contains(AuditPrompt, "wraith-run") {
-		t.Fatal("execution leaked into compaction")
-	}
-
-	if ChatUsed(s, c, "") <= Used(s, "") {
-		t.Fatal("execution policy not budgeted")
+	if used := Used(s, p); used != Estimate(Messages(s, p))+1000 {
+		t.Fatalf("%d tokens", used)
 	}
 }
 
@@ -51,13 +46,13 @@ func TestContextBudgetCannotOverflowWithLargeCapacities(t *testing.T) {
 	c.Context = int(^uint(0) >> 1)
 	c.ReplyLimit = c.Context
 
-	if Fits(session.Session{}, c, "") == nil {
+	if Fits(session.Session{}, c, Prompt{}) == nil {
 		t.Fatal("overflow allowed an impossible output reservation")
 	}
 
 	c.ReplyLimit = 2048
 
-	if err := Fits(session.Session{}, c, ""); err != nil {
+	if err := Fits(session.Session{}, c, Prompt{}); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -81,16 +76,5 @@ func TestARequestWrittenWithASlipIsTheRequestItNames(t *testing.T) {
 		if OneFence(kept) != kept {
 			t.Fatalf("an answer without a slip was rewritten:\n%s\n->\n%s", kept, OneFence(kept))
 		}
-	}
-	if len(AgentPrompt) > 2000 || len(NativePolicy("agent", true)) > 2200 {
-		t.Fatalf("the policy grew back: %d and %d bytes", len(AgentPrompt), len(NativePolicy("agent", true)))
-	}
-	c := config.Default()
-	if said := ForChat(session.New("m"), c, "")[0].Content; !strings.Contains(said, "Limits of one turn: 4 commands running at once.") {
-		t.Fatalf("manual mode states a limit on requests, or not the others:\n%s", said)
-	}
-	c.Execution.Mode = "auto"
-	if said := ForChat(session.New("m"), c, "")[0].Content; !strings.Contains(said, "Limits of one turn: 150 commands and other tool calls made without asking the user, 4 commands running at once.") {
-		t.Fatalf("the limits of a turn are not stated:\n%s", said)
 	}
 }

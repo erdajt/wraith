@@ -121,6 +121,7 @@ type App struct {
 	begin              beginHook
 	gates              []gate
 	returns            []returnHook
+	sections           []func() string
 	tools              map[string]tool
 	pluginManifest     plugin.Manifest
 	pluginDiagnostics  []string
@@ -275,6 +276,7 @@ func New(c config.Config, p config.Paths, s session.Session, demo bool, extensio
 
 	a.shown = a.conversation
 	a.tools = map[string]tool{contextual.CommandTool: a.commandTool()}
+	a.sections = []func() string{a.callsSection, a.commandsSection}
 	a.begin = a.beginFiles
 	a.gates = []gate{{"approval", a.approval}}
 	a.returns = []returnHook{{"file sharing", a.shareRead}, {"file change", a.approveChange}}

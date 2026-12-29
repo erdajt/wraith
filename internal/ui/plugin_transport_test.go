@@ -113,7 +113,7 @@ wraith.providers.register("custom", {
 		if err != nil {
 			return err
 		}
-		response, err = client.ChatWithRepair(t.Context(), ollama.Request{Model: "local", Offers: a.offers(), Policy: contextual.Policy("agent"), Capabilities: info.Capabilities, Options: ollama.Options{Context: 32768}, Messages: []session.Message{{Role: "user", Content: "inspect private.example"}}}, func(update provider.StreamUpdate) {
+		response, err = client.ChatWithRepair(t.Context(), ollama.Request{Model: "local", Offers: a.offers(), Capabilities: info.Capabilities, Options: ollama.Options{Context: 32768}, Messages: []session.Message{{Role: "user", Content: "inspect private.example"}}}, func(update provider.StreamUpdate) {
 			streamed.WriteString(update.Chunk.Message.Content)
 			if len(update.Chunk.Calls) > 0 {
 				t.Error("streamed an executable call")
@@ -174,7 +174,7 @@ wraith.providers.register("plain",provider(false))`)
 			if err != nil || len(models) != 1 || models[0].Label != "Local One" || models[0].Context != 65536 || len(models[0].Thinking.Values) != 2 {
 				return fmt.Errorf("%s lists %+v: %v", name, models, err)
 			}
-			reply, err := client.ChatWithRepair(t.Context(), ollama.Request{Model: "local", Offers: a.offers(), Policy: contextual.Policy("agent"), Capabilities: []string{"tools"}, Options: ollama.Options{Context: 32768}, Messages: history}, nil)
+			reply, err := client.ChatWithRepair(t.Context(), ollama.Request{Model: "local", Offers: a.offers(), Capabilities: []string{"tools"}, Options: ollama.Options{Context: 32768}, Messages: history}, nil)
 			if err != nil || reply.Message.Content != "done" {
 				return fmt.Errorf("%s read its history as %s: %v", name, reply.Message.Content, err)
 			}

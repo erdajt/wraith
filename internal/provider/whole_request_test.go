@@ -38,21 +38,15 @@ func (k keeping) Chat(_ context.Context, request ollama.Request, _ func(ollama.R
 }
 
 // recordedRequest is one request with everything set that can stand in a system message.
-func recordedRequest(mode string) (config.Config, variables.Snapshot, ollama.Request) {
+func recordedRequest() (config.Config, variables.Snapshot, ollama.Request) {
 	c := config.Default()
-	c.Execution.Mode = mode
-	for name, p := range c.Providers {
-		p.SystemPrompt = "answer in short sentences"
-		c.Providers[name] = p
-	}
-
 	s := session.New("recorded-model")
 	s.Pins, s.Facts = []string{"the port is 8080"}, []string{"the user corrected the path"}
 	s.Summary = `{"goal":"list the files of private.example"}`
 	s.Messages = []session.Message{{Role: "user", Content: "look at private.example"}}
 	return c, variables.NewSnapshot([]variables.Entry{{Name: "HOST", Value: "private.example"}}, nil), ollama.Request{
-		Model: s.Model, Offers: offers(nil), OneCall: mode == "blocks", Policy: contextual.Policy(c.Execution.Protocol()), PrivateInventory: true, Directory: "/work",
-		Messages: contextual.ForChat(s, c, "prefer make over scripts"), Options: ollama.Options{Predict: 2048, Context: 32768},
+		Model: s.Model, Offers: offers(nil), PrivateInventory: true, Directory: "/work",
+		Messages: contextual.Messages(s, contextual.Prompt{Sections: []string{"what private.example is for"}, Provider: "answer in short sentences", User: "prefer make over scripts"}), Options: ollama.Options{Predict: 2048, Context: 32768},
 	}
 }
 
@@ -89,7 +83,7 @@ func readable(t *testing.T, request ollama.Request) string {
 	t.Helper()
 	var out strings.Builder
 	for _, m := range request.Messages {
-		out.WriteString("== " + m.Role + "\n" + m.Content + "\n")
+		out.WriteString("== " + m.Role + "\n" + strings.Replace(m.Content, contextual.System, "the text of the core", 1) + "\n")
 	}
 	for _, tool := range request.Tools {
 		data, err := json.MarshalIndent(tool, "", "  ")
@@ -101,21 +95,22 @@ func readable(t *testing.T, request ollama.Request) string {
 	return out.String()
 }
 
-// TestTheInstructionsOfEveryKindOfRequestAreRecorded keeps what a model is told for each way it can make calls.
+// TestTheInstructionsOfEveryKindOfRequestAreRecorded keeps what the provider adds to a request for each way to make calls.
 func TestTheInstructionsOfEveryKindOfRequestAreRecorded(t *testing.T) {
-	for _, name := range []string{"native-auto", "native-manual", "native-auto-tools", "native-blocks-tools", "unreplayed-auto-tools", "text-auto", "text-auto-tools", "text-blocks", "text-blocks-tools"} {
+	for _, name := range []string{"native", "native-one", "unreplayed", "text", "text-none"} {
 		t.Run(name, func(t *testing.T) {
-			parts := strings.Split(name, "-")
-			c, private, request := recordedRequest(parts[1])
+			form, rest, _ := strings.Cut(name, "-")
+			c, private, request := recordedRequest()
 			client := New(c)
 			client.Variables = private
-			if len(parts) > 2 {
-				request.Offers = offers(recordedTools(t))
+			request.Offers, request.OneCall = offers(recordedTools(t)), rest == "one"
+			if rest == "none" {
+				request.Offers = nil
 			}
-			if parts[0] != "text" {
+			if form != "text" {
 				request.Capabilities = []string{"tools"}
 			}
-			if parts[0] == "unreplayed" {
+			if form == "unreplayed" {
 				client.Profile.Kind, client.Adapter = "plugin", unreplaying{}
 			}
 			_, prepared, err := client.privateRequest(request)
@@ -128,7 +123,7 @@ func TestTheInstructionsOfEveryKindOfRequestAreRecorded(t *testing.T) {
 
 	for task, system := range map[string]string{"extract": contextual.CompactPrompt, "audit": contextual.AuditPrompt} {
 		t.Run(task, func(t *testing.T) {
-			c, private, _ := recordedRequest("auto")
+			c, private, _ := recordedRequest()
 			client := New(c)
 			client.Variables = private
 			_, prepared, err := client.privateRequest(ollama.Request{Capabilities: []string{"tools"}, CompactionTask: task, Messages: []session.Message{{Role: "system", Content: system}, {Role: "user", Content: "about private.example"}}})
@@ -147,9 +142,10 @@ func TestWhatAModelIsToldAfterAWrongCallIsRecorded(t *testing.T) {
 		"text-wrong-tool":     `{"tool":"extension","name":"lookup","arguments":{"key":"a"}}`,
 		"text-wrong-values":   "```wraith-tool\n" + `{"tool":"extension","name":"lookup","arguments":{"key":1}}` + "\n```",
 		"native-wrong-intent": `{"command":"ls private.example","reason":"look"}`,
+		"native-wrong-tool":   `{"tool":"extension","name":"lookup","arguments":{"key":"a"}}`,
 	} {
 		t.Run(name, func(t *testing.T) {
-			c, private, request := recordedRequest("auto")
+			c, private, request := recordedRequest()
 			client := New(c)
 			client.Variables, request.Offers = private, offers(recordedTools(t))
 			if strings.HasPrefix(name, "native") {
@@ -182,7 +178,7 @@ func TestWhatAModelIsToldAfterAWrongCallIsRecorded(t *testing.T) {
 func TestTheWholeRequestOfEveryProviderIsRecorded(t *testing.T) {
 	for _, name := range []string{"ollama", "openai", "openai-refused", "anthropic", "chatgpt", "claude", "plugin"} {
 		t.Run(name, func(t *testing.T) {
-			c, private, request := recordedRequest("auto")
+			c, private, request := recordedRequest()
 			kind, _, refuses := strings.Cut(name, "-")
 			client := signedIn(t)
 			if c.Provider = kind; kind == "plugin" {

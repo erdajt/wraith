@@ -54,7 +54,7 @@ func TestCompactionPreservesLedgerPinsRecentTurnsAndAudit(t *testing.T) {
 	s := longSession()
 	c := settled()
 	f := &fakeChat{}
-	got, err := Compact(context.Background(), f, s, c, "", "", nil, nil)
+	got, err := Compact(context.Background(), f, s, c, Prompt{}, "", nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -86,7 +86,7 @@ func TestCompactionPreservesLedgerPinsRecentTurnsAndAudit(t *testing.T) {
 func TestFailedCompactionLeavesOriginal(t *testing.T) {
 	for _, f := range []*fakeChat{{fail: true}, {truncated: true}} {
 		s := longSession()
-		got, err := Compact(context.Background(), f, s, settled(), "", "", nil, nil)
+		got, err := Compact(context.Background(), f, s, settled(), Prompt{}, "", nil, nil)
 		if err == nil || len(got.Messages) != len(s.Messages) || got.Summary != "" {
 			t.Fatal("failed compaction replaced context")
 		}
@@ -129,14 +129,14 @@ func TestCompactionPolicy(t *testing.T) {
 func TestContextReservesOutputAndKeepsInstructions(t *testing.T) {
 	s := session.New("local")
 	s.Pins = []string{"retain this exact pin"}
-	m := Messages(s, "always use metric units")
+	m := Messages(s, Prompt{User: "always use metric units"})
 	if !strings.Contains(m[0].Content, "always use metric units") || !strings.Contains(m[0].Content, s.Pins[0]) {
 		t.Fatal("instructions missing")
 	}
 
 	s.Messages = []session.Message{{Role: "user", Content: strings.Repeat("a", 30000)}}
 
-	if Fits(s, settled(), "") == nil {
+	if Fits(s, settled(), Prompt{}) == nil {
 		t.Fatal("overflow was accepted")
 	}
 }
@@ -152,7 +152,7 @@ func TestCompactionKeepsANoticeANotice(t *testing.T) {
 	s.Messages[len(s.Messages)-4] = notice
 	c := settled()
 	c.Compact.KeepTurns = 2
-	got, err := Compact(context.Background(), &fakeChat{}, s, c, "", "", nil, nil)
+	got, err := Compact(context.Background(), &fakeChat{}, s, c, Prompt{}, "", nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -168,7 +168,7 @@ func TestCompactionKeepsTheOpeningRequestAndNoLiteralOfANotice(t *testing.T) {
 	s.Messages[0] = session.Message{Role: "user", Content: "map the lab at 10.0.0.7 and keep notes"}
 	s.Messages[1] = session.Message{Role: "notice", Content: "output saved to /tmp/wraith-output/abc.log"}
 	c := settled()
-	got, err := Compact(context.Background(), &fakeChat{}, s, c, "", "", nil, nil)
+	got, err := Compact(context.Background(), &fakeChat{}, s, c, Prompt{}, "", nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -186,7 +186,7 @@ func TestCompactionKeepsTheOpeningRequestAndNoLiteralOfANotice(t *testing.T) {
 	}
 
 	got.Messages = append(longSession().Messages, got.Messages...)
-	again, err := Compact(context.Background(), &fakeChat{}, got, c, "", "", nil, nil)
+	again, err := Compact(context.Background(), &fakeChat{}, got, c, Prompt{}, "", nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

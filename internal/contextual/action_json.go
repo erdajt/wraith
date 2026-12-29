@@ -26,14 +26,21 @@ func (e *ActionProtocolError) Error() string {
 	case "intent":
 		return "command object needs an explicit execution or example format"
 	case "tool":
-		return "tool object needs its request block"
+		return "tool object in the text of the answer"
 	default:
 		return "action request used the wrong channel"
 	}
 }
 
-// Correction returns model feedback for correcting the action channel.
-func (e *ActionProtocolError) Correction() string {
+// Correction returns model feedback for correcting the action channel, which a model that calls functions corrects by
+// calling one.
+func (e *ActionProtocolError) Correction(native bool) string {
+	switch {
+	case native && e.Target == "tool":
+		return "A tool object in your text requests nothing, and nothing from the rejected answer was run. To make the call, call the tool it names as a function, with your actual arguments. If you meant only to show an example, say so in words instead."
+	case native && e.Target != "":
+		return "Clarify whether you intend to run a command or only to show one. Nothing from the rejected answer was run. To run it, call request_command as a function with the command and its reason. For an example, use an ordinary sh fence."
+	}
 	switch e.Target {
 	case "output":
 		return "This is a tool request. Keep the object and place it in a fenced wraith-tool block. Do not wrap it in a command or request shell execution."

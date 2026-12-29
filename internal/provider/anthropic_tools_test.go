@@ -60,7 +60,7 @@ func TestAnthropicNativeCallUsesCanonicalContinuationWithoutThinkingEnvelope(t *
 		}
 		return response(stream.String()), nil
 	})
-	request := ollama.Request{Offers: offers(nil), Policy: contextual.Policy("agent"), Options: ollama.Options{Predict: 2048}, Think: true}
+	request := ollama.Request{Offers: offers(nil), Options: ollama.Options{Predict: 2048}, Think: true}
 	var drafts [][]ollama.CallDelta
 	result, err := client.ChatWithRepair(t.Context(), request, func(update StreamUpdate) {
 		if len(update.Chunk.Calls) != 0 {

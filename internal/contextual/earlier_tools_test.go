@@ -53,18 +53,9 @@ func TestRequestsInAnEarlierShapeAreCallsToTheToolOfThatName(t *testing.T) {
 	}
 }
 
-// TestReadingAndStoppingJobsIsLeftToPackages keeps those tools out of what the core says: a call to one of their
-// names is valid only when a package offers it.
+// TestReadingAndStoppingJobsIsLeftToPackages takes a call to one of those tools only when a package offers it.
 func TestReadingAndStoppingJobsIsLeftToPackages(t *testing.T) {
 	t.Parallel()
-	for _, text := range []string{NativePolicy("agent", false), NativePolicy("agent", true), AgentPrompt} {
-		for _, name := range []string{"task_output", "task_search", "task_stop"} {
-			if strings.Contains(text, name) {
-				t.Fatalf("the core's instructions still name %s", name)
-			}
-		}
-	}
-
 	call := []session.Call{{Name: "task_output", Arguments: json.RawMessage(`{"id":"` + taskID + `","offset":3}`)}}
 	if err := CheckCalls(offering("agent", nil), "", call); err == nil {
 		t.Fatal("a call to a tool nothing offers was accepted")

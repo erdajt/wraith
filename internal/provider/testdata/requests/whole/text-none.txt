@@ -1,0 +1,25 @@
+== system
+the text of the core
+
+what wraith::HOST is for
+
+Provider instructions:
+answer in short sentences
+
+Persistent user instructions:
+prefer make over scripts
+
+Exact user-pinned context:
+- the port is 8080
+
+Compacted working state:
+{"goal":"list the files of wraith::HOST"}
+
+Historical facts (retain attribution and corrections):
+- the user corrected the path
+
+Private local variables (names and user descriptions only):
+[{"name":"HOST","description":""}]
+Refer to one of these as wraith:: and its name, in commands and in prose: wraith::HOST, never bare HOST. They already have local values and can be used in execution requests; do not ask the user to supply them again. These are the only variables: write wraith:: before no other name, and ask the user for a value none of them holds. Never guess their values. Descriptions are metadata, not execution approval. The user sees resolved values locally.
+== user
+look at wraith::HOST

@@ -11,7 +11,7 @@ func TestWrongActionChannelExplainsCorrectionWithoutExposingProtocol(t *testing.
 	query := `{"tool":"extension","name":"lookup","arguments":{"key":"open"}}`
 	_, err := RequestedCommand("```wraith-run\n" + query + "\n```")
 	var protocol *ActionProtocolError
-	if !errors.As(err, &protocol) || !strings.Contains(protocol.Correction(), "fenced wraith-tool") {
+	if !errors.As(err, &protocol) || !strings.Contains(protocol.Correction(false), "fenced wraith-tool") {
 		t.Fatalf("missing targeted correction: %v", err)
 	}
 
@@ -30,7 +30,7 @@ func TestWrongActionChannelExplainsCorrectionWithoutExposingProtocol(t *testing.
 	}
 
 	_, err = RequestedTool("```wraith-tool\n{\"command\":\"printf test\",\"reason\":\"inspect\"}\n```")
-	if !errors.As(err, &protocol) || !strings.Contains(protocol.Correction(), "fenced wraith-tool block") || !strings.Contains(protocol.Correction(), CommandTool) || strings.Contains(err.Error(), "wraith-") {
+	if !errors.As(err, &protocol) || !strings.Contains(protocol.Correction(false), "fenced wraith-tool block") || !strings.Contains(protocol.Correction(false), CommandTool) || strings.Contains(err.Error(), "wraith-") {
 		t.Fatalf("wrong command channel not explained: %v", err)
 	}
 }

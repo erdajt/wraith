@@ -17,7 +17,7 @@
       "type": "function",
       "function": {
         "name": "request_command",
-        "description": "request user approval for one concrete shell command; this does not execute it",
+        "description": "request one concrete shell command",
         "parameters": {
           "type": "object",
           "additionalProperties": false,
@@ -39,11 +39,11 @@
             },
             "background": {
               "type": "boolean",
-              "description": "run in the background; agent mode sends a launch receipt and completion notice, blocks mode follows output sharing"
+              "description": "run it in the background"
             },
             "notify": {
               "type": "boolean",
-              "description": "run in background and resume on completion without a launch receipt; overrides background, preserves output sharing"
+              "description": "run it in the background and be told only when it ends; overrides background"
             }
           }
         }

@@ -52,7 +52,7 @@ func TestCompactionRetainsTrustedRunReferencesAcrossRequests(t *testing.T) {
 		data, _ := json.Marshal(ollama.Response{Done: true, Message: session.Message{Role: "assistant", Content: result}})
 		return response(string(data)), nil
 	})
-	compacted, err := contextual.Compact(t.Context(), client, s, c, "", "", nil, nil)
+	compacted, err := contextual.Compact(t.Context(), client, s, c, contextual.Prompt{}, "", nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -67,7 +67,7 @@ func TestCompactionRetainsTrustedRunReferencesAcrossRequests(t *testing.T) {
 		}
 	}
 
-	request := ollama.Request{RunIDs: compacted.RunIDs(), Offers: offers(nil), OneCall: c.Execution.Mode == "blocks", Policy: contextual.Policy(c.Execution.Mode), Messages: contextual.ForChat(compacted, c, "")}
+	request := ollama.Request{RunIDs: compacted.RunIDs(), Offers: offers(nil), OneCall: c.Execution.Mode == "blocks", Messages: contextual.Messages(compacted, contextual.Prompt{})}
 	_, prepared, err := client.privateRequest(request)
 	if err != nil {
 		t.Fatal(err)

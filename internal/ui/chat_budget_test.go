@@ -20,8 +20,8 @@ func TestNativeOverflowKeepsDraftAndUsesCompactionFlow(t *testing.T) {
 			a.Prompt.Set("continue")
 			candidate := a.Session.Clone()
 			candidate.Messages = append(candidate.Messages, session.Message{Role: "user", Content: a.Prompt.String()})
-			a.Config.Context = contextual.ChatUsed(candidate, a.Config, a.Instructions) + a.Config.ReplyLimit + 128
-			if err := contextual.Fits(candidate, a.runtimeConfig(), a.Instructions); err != nil {
+			a.Config.Context = contextual.Used(candidate, a.systemPrompt()) + a.Config.ReplyLimit + 128
+			if err := contextual.Fits(candidate, a.runtimeConfig(), a.systemPrompt()); err != nil {
 				t.Fatal(err)
 			}
 			var overflow *provider.ContextError
@@ -41,29 +41,6 @@ func TestNativeOverflowKeepsDraftAndUsesCompactionFlow(t *testing.T) {
 				t.Fatalf("automatic compaction did not start: %s", a.notice)
 			}
 		})
-	}
-}
-
-// TestARequestOffersWhatTheModeInForceAllows takes the calls of an answer and what the model is told of them from the
-// mode the conversation runs in, which dangerous mode sets over the saved one.
-func TestARequestOffersWhatTheModeInForceAllows(t *testing.T) {
-	for _, tc := range []struct {
-		saved     string
-		dangerous bool
-		policy    string
-	}{{"manual", false, contextual.AgentPrompt}, {"auto", false, contextual.AgentPrompt}, {"blocks", false, contextual.BlocksPrompt}, {"blocks", true, contextual.AgentPrompt}} {
-		a, _ := approvalApp(t, "")
-		a.Config.Execution.Mode, a.dangerous = tc.saved, tc.dangerous
-		request := a.chatRequest(a.Session, nil)
-
-		_, command := request.Offered(contextual.CommandTool)
-		_, extension := request.Offered("inspect")
-		if !command || !extension || len(request.Offers) != 2 {
-			t.Fatalf("%+v offers %+v", tc, request.Offers)
-		}
-		if request.OneCall != (tc.policy == contextual.BlocksPrompt) || request.Policy(false, false) != tc.policy {
-			t.Fatalf("%+v: one call %t, told %q", tc, request.OneCall, request.Policy(false, false))
-		}
 	}
 }
 

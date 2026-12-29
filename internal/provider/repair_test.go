@@ -160,7 +160,13 @@ func TestRepairDoesNotRetryTransportFailuresOrOverflow(t *testing.T) {
 			}
 			return response(missingStream()), nil
 		})
-		_, err := client.ChatWithRepair(t.Context(), ollama.Request{Offers: offers(nil), Options: ollama.Options{Context: 240, Predict: 64}}, nil)
+		request := ollama.Request{Offers: offers(nil), Options: ollama.Options{Predict: 64}}
+		input, err := client.Estimate(request)
+		if err != nil {
+			t.Fatal(err)
+		}
+		request.Options.Context = input + 64 + 128
+		_, err = client.ChatWithRepair(t.Context(), request, nil)
 		if err == nil || calls != 1 {
 			t.Fatalf("unexpected retry: calls=%d err=%v", calls, err)
 		}
@@ -183,7 +189,7 @@ func TestARequestInTheOtherFenceIsTakenAsTheRequestItIs(t *testing.T) {
 		return response(string(data)), nil
 	})
 	ask := func() ollama.Response {
-		result, err := client.ChatWithRepair(t.Context(), ollama.Request{Offers: tools, Policy: contextual.Policy("agent"), Messages: []session.Message{{Role: "user", Content: "inspect it"}}}, func(update StreamUpdate) {
+		result, err := client.ChatWithRepair(t.Context(), ollama.Request{Offers: tools, Messages: []session.Message{{Role: "user", Content: "inspect it"}}}, func(update StreamUpdate) {
 			if update.Retry > 0 {
 				retries++
 			}
@@ -241,7 +247,7 @@ func TestRepairCorrectsBarePrivateNamesInSuggestionsAndRequests(t *testing.T) {
 				data, _ := json.Marshal(ollama.Response{Done: true, Message: session.Message{Role: "assistant", Content: content}})
 				return response(string(data)), nil
 			})
-			result, err := client.ChatWithRepair(t.Context(), ollama.Request{Offers: offers(nil), Policy: contextual.Policy("agent"), PrivateInventory: true}, nil)
+			result, err := client.ChatWithRepair(t.Context(), ollama.Request{Offers: offers(nil), PrivateInventory: true}, nil)
 			request, decodeErr := asked(result)
 			text := result.Message.Content
 			if request != nil {
@@ -291,7 +297,7 @@ func TestEveryModelAnswersInOneForm(t *testing.T) {
 				chunk, _ := json.Marshal(map[string]any{"message": message})
 				return response(string(chunk) + "\n" + `{"done":true,"done_reason":"` + tc.reason + `"}` + "\n"), nil
 			})
-			request := ollama.Request{Offers: offers(nil), Policy: contextual.Policy("agent"), Options: ollama.Options{Context: 32768}, Messages: []session.Message{{Role: "user", Content: "look"}}}
+			request := ollama.Request{Offers: offers(nil), Options: ollama.Options{Context: 32768}, Messages: []session.Message{{Role: "user", Content: "look"}}}
 			if tc.native {
 				request.Capabilities = []string{"tools"}
 			}
@@ -317,7 +323,7 @@ func TestAnAnswerThatBreaksOffKeepsNoHalfRequest(t *testing.T) {
 			chunk, _ := json.Marshal(map[string]any{"message": map[string]string{"role": "assistant", "content": "hello\n\n```wraith-run\n{\"command\":\"rm -r build"}})
 			return response(string(chunk) + "\n"), nil
 		})
-		request := ollama.Request{Offers: offers(nil), Policy: contextual.Policy("agent"), Options: ollama.Options{Context: 32768}, Messages: []session.Message{{Role: "user", Content: "look"}}}
+		request := ollama.Request{Offers: offers(nil), Options: ollama.Options{Context: 32768}, Messages: []session.Message{{Role: "user", Content: "look"}}}
 		result, err := client.ChatWithRepair(ctx, request, func(StreamUpdate) {
 			if stop {
 				cancel()

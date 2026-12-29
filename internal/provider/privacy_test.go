@@ -333,14 +333,14 @@ func TestPrivateValueCannotCorruptStaticExecutionSchema(t *testing.T) {
 	c := config.Default()
 	client := New(c)
 	client.Variables = variables.NewSnapshot([]variables.Entry{{Name: "FIELD", Value: "command"}}, nil)
-	request := ollama.Request{Offers: offers(nil), Policy: contextual.Policy("agent"), Model: "test", Messages: contextual.ForChat(session.New("test"), c, "the private value is command")}
+	request := ollama.Request{Offers: offers(nil), Model: "test", Messages: contextual.Messages(session.New("test"), contextual.Prompt{User: "the private value is command"})}
 	_, prepared, err := client.privateRequest(request)
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	content := prepared.Messages[0].Content
-	if !strings.Contains(content, `"command":"the exact shell command","reason":"why this step is needed"}`) || !strings.Contains(content, "private value is wraith::FIELD") {
+	if !strings.Contains(content, contextual.CallForm(false, false, false)) || !strings.Contains(content, `"required":["command","reason"]`) || !strings.Contains(content, "private value is wraith::FIELD") {
 		t.Fatalf("policy schema corrupted: %s", content)
 	}
 }
@@ -360,50 +360,6 @@ func TestCompactionSchemaSurvivesPrivateWordCollisions(t *testing.T) {
 				t.Fatalf("schema or source boundary: %+v", got.Messages)
 			}
 		})
-	}
-}
-
-func TestExecutionModeSwitchRebuildsOneSelfContainedPolicy(t *testing.T) {
-	t.Parallel()
-	c := config.Default()
-	client := New(c)
-	client.Variables = variables.NewSnapshot([]variables.Entry{{Name: "TARGET_DOMAIN", Value: "private.example"}}, nil)
-	s := session.New("test")
-	s.Messages = []session.Message{{Role: "user", Content: "inspect private.example"}}
-
-	for _, mode := range []string{"agent", "blocks", "agent"} {
-		c.Execution.Mode = mode
-		request := ollama.Request{Offers: offers(nil), OneCall: mode == "blocks", Policy: contextual.Policy(mode), PrivateInventory: true, Messages: contextual.ForChat(s, c, "")}
-		_, prepared, err := client.privateRequest(request)
-		if err != nil {
-			t.Fatal(err)
-		}
-
-		policy, other := contextual.AgentPrompt, contextual.BlocksPrompt
-		if mode == "blocks" {
-			policy, other = other, policy
-		}
-
-		system := prepared.Messages[0].Content
-		if strings.Count(system, policy) != 1 || strings.Contains(system, other) {
-			t.Fatalf("%s policy missing, duplicated or mixed", mode)
-		}
-
-		if !strings.Contains(system, `{"title":"three to six words naming the step","command":"the exact shell command","reason":`) {
-			t.Fatalf("%s request schema missing", mode)
-		}
-
-		if strings.Contains(system, `"tool":"poll"`) || strings.Contains(system, "read_output") || strings.Contains(system, "task_") {
-			t.Fatalf("%s policy names a tool the core does not have", mode)
-		}
-
-		if !strings.Contains(system, "wraith::TARGET_DOMAIN") || strings.Contains(system, "private.example") || strings.Contains(prepared.Messages[1].Content, "private.example") {
-			t.Fatal("private reference instructions or redaction lost")
-		}
-
-		if s.Messages[0].Content != "inspect private.example" {
-			t.Fatal("preparation mutated the conversation")
-		}
 	}
 }
 

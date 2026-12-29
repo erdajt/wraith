@@ -126,11 +126,11 @@ func TestShippedTaskReminderPreservesProtectedEvidence(t *testing.T) {
 				source.Messages = append(source.Messages, evidence.Message())
 			}
 			before := source.Clone()
-			request := ollama.Request{Model: source.Model, Messages: contextual.Messages(source, ""), Options: ollama.Options{Context: 1 << 17, Predict: 128}}
+			request := ollama.Request{Model: source.Model, Messages: contextual.Messages(source, contextual.Prompt{}), Options: ollama.Options{Context: 1 << 17, Predict: 128}}
 			if _, err := client.Chat(t.Context(), request, nil); err != nil {
 				t.Fatal(err)
 			}
-			if calls != 1 || !reflect.DeepEqual(source, before) || !reflect.DeepEqual(request.Messages, contextual.Messages(before, "")) {
+			if calls != 1 || !reflect.DeepEqual(source, before) || !reflect.DeepEqual(request.Messages, contextual.Messages(before, contextual.Prompt{})) {
 				t.Fatalf("request changed its source or made %d transport calls", calls)
 			}
 

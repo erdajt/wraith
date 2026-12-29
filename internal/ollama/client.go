@@ -39,23 +39,22 @@ func (o Options) Reserve() int {
 
 // Request is one question to a model. the answer to a request that offers nothing is text, whatever it holds.
 type Request struct {
-	Capabilities     []string                           `json:"-"`
-	Tools            []Tool                             `json:"tools,omitempty"`
-	RepairAction     string                             `json:"-"`
-	RunIDs           map[string]bool                    `json:"-"`
-	CompactionTask   string                             `json:"-"`
-	Offers           []Offer                            `json:"-"`
-	OneCall          bool                               `json:"-"`
-	Policy           func(native, replayed bool) string `json:"-"`
-	PrivateInventory bool                               `json:"-"`
-	Directory        string                             `json:"-"`
-	Model            string                             `json:"model"`
-	Messages         []session.Message                  `json:"messages"`
-	Think            any                                `json:"think,omitempty"`
-	Stream           bool                               `json:"stream"`
-	Format           any                                `json:"format,omitempty"`
-	KeepAlive        string                             `json:"keep_alive"`
-	Options          Options                            `json:"options"`
+	Capabilities     []string          `json:"-"`
+	Tools            []Tool            `json:"tools,omitempty"`
+	RepairAction     string            `json:"-"`
+	RunIDs           map[string]bool   `json:"-"`
+	CompactionTask   string            `json:"-"`
+	Offers           []Offer           `json:"-"`
+	OneCall          bool              `json:"-"`
+	PrivateInventory bool              `json:"-"`
+	Directory        string            `json:"-"`
+	Model            string            `json:"model"`
+	Messages         []session.Message `json:"messages"`
+	Think            any               `json:"think,omitempty"`
+	Stream           bool              `json:"stream"`
+	Format           any               `json:"format,omitempty"`
+	KeepAlive        string            `json:"keep_alive"`
+	Options          Options           `json:"options"`
 }
 
 type Response struct {

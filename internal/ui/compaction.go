@@ -68,13 +68,13 @@ func (a *App) beginCompact(notes string) tea.Cmd {
 	}
 
 	s := a.Session.Clone()
-	if _, err := a.Client.Estimate(a.chatRequest(s, nil)); err != nil {
+	prompt, err := a.countedPrompt(s)
+	if err != nil {
 		a.notice = err.Error()
 		return nil
 	}
 	c := a.runtimeConfig()
 	c.Model = s.Model
-	instructions := a.Instructions
 	client, owner := a.Client, a.conversation
 	think, thinkingErr := a.Info.Think("off")
 	if thinkingErr != nil {
@@ -100,7 +100,7 @@ func (a *App) beginCompact(notes string) tea.Cmd {
 	go func() {
 		defer cancel()
 
-		result, e := contextual.Compact(ctx, client, s, c, instructions, notes, think, func(phase string) { a.post(progressMsg{owner, phase}) })
+		result, e := contextual.Compact(ctx, client, s, c, prompt, notes, think, func(phase string) { a.post(progressMsg{owner, phase}) })
 		a.post(compactMsg{owner, result, archive, e})
 	}()
 	return a.next()

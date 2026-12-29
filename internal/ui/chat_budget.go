@@ -13,13 +13,10 @@ import (
 
 // chatRequest assembles one transport-independent request for budgeting and generation.
 func (a *App) chatRequest(s session.Session, think any) ollama.Request {
-	c := a.Config
-	c.Execution.Mode = a.mode()
-
 	return ollama.Request{
-		RunIDs: s.RunIDs(), Offers: a.offers(), OneCall: a.protocol() == "blocks", Policy: contextual.Policy(a.protocol()),
+		RunIDs: s.RunIDs(), Offers: a.offers(), OneCall: a.protocol() == "blocks",
 		PrivateInventory: true, Directory: a.Variables.Redact(a.runDirectory()),
-		Model: s.Model, Messages: contextual.ForChat(s, c, a.Instructions),
+		Model: s.Model, Messages: contextual.Messages(s, a.systemPrompt()),
 		Think: think, KeepAlive: a.Config.KeepAlive, Capabilities: append([]string(nil), a.Info.Capabilities...),
 		Options: ollama.Options{Context: a.contextLimit(), Predict: a.Config.ReplyLimit, Temperature: a.Config.Temperature, Threads: a.Config.Threads},
 	}
@@ -51,11 +48,26 @@ func (a *App) chatBudget(s session.Session) (int, error) {
 	return input, provider.CheckContext(input, a.reserve(), a.contextLimit())
 }
 
+// countedPrompt is the system prompt with the tokens a request of this conversation adds on its way.
+func (a *App) countedPrompt(s session.Session) (contextual.Prompt, error) {
+	p, request := a.systemPrompt(), a.chatRequest(s, nil)
+	if _, err := a.Client.Estimate(request); err != nil {
+		return p, err
+	}
+
+	request.Messages = request.Messages[:1]
+	alone, err := a.Client.Estimate(request)
+	p.Added = alone - contextual.Estimate(request.Messages)
+	return p, err
+}
+
 // chatUsed returns prepared usage for status displays, falling back only when request preparation fails.
 func (a *App) chatUsed() int {
 	used, err := a.chatBudget(a.Session)
 	if used == 0 && err != nil {
-		return contextual.ChatUsed(a.Session, a.runtimeConfig(), a.chatInstructions())
+		p := a.systemPrompt()
+		p.User = a.chatInstructions()
+		return contextual.Used(a.Session, p)
 	}
 	return used
 }

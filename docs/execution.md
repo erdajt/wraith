@@ -238,10 +238,11 @@ if a model without native calls writes a command without naming its tool, or a r
 
 ## mode instructions
 
-wraith builds each request with one of two execution policies: one for blocks mode, one for the modes in which the assistant drives the steps. switching modes replaces the policy on the next request, including in an existing conversation. both policies include their own command-request format. only the second offers extension tools, the task tools among them.
+every feature says for itself what the assistant has to know of it. the core says what a call is and, where a limit is set, how many are made without asking you. the command tool says how commands are asked for, waited for and reported. a feature that is not there says nothing, and an assistant that is offered no tools is told of none.
 
-outside blocks mode the model is told to request approval when the user asks it to perform a task. requests to explain or show a command still produce suggestions. blocks mode favors inspectable shell blocks and permits explicit approval requests, without extension tools. configured private references count as available inputs in either mode.
+what is said follows the mode at the next request, also in an existing conversation. outside blocks mode the assistant is told to request a command when you ask it to perform a task. in blocks mode it is told to put suggestions in shell blocks, and to request only a step it wants run now. every mode offers the tools of packages. a request to explain or show a command still produces a suggestion, and a configured private reference counts as an available input.
 
+how a call is written is added last: as a function call, or as a `wraith-tool` block for a model without them. this part and the list of tools cannot be changed by a [request hook](lua/extensions.md#request-hooks), nor can the list of private variables; the rest can.
 
 ## lua tools and command policies
 

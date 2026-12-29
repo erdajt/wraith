@@ -8,11 +8,11 @@ import (
 	"github.com/erdajt/wraith/internal/editor"
 )
 
-// UnclearCommandIntent identifies command and tool objects written outside their request block,
-// which need clarification and are never made actionable as they stand.
-func UnclearCommandIntent(content string) error {
+// UnclearIntent identifies tool objects, and where commands may be requested those of commands, written outside their
+// request block. they need clarification and are never made actionable as they stand.
+func UnclearIntent(content string, commands bool) error {
 	for _, section := range commandSections(content, "wraith-run") {
-		if section.complete && section.suggestion && !placeholder.MatchString(section.text) {
+		if commands && section.complete && section.suggestion && !placeholder.MatchString(section.text) {
 			return &ActionProtocolError{Target: "intent"}
 		}
 	}
@@ -21,10 +21,12 @@ func UnclearCommandIntent(content string) error {
 		if !section.complete || !section.suggestion || placeholder.MatchString(section.text) || decodeObject(section.text, &request) != nil {
 			continue
 		}
-		if request.Name == CommandTool {
+		switch {
+		case request.Name != CommandTool:
+			return &ActionProtocolError{Target: "tool"}
+		case commands:
 			return &ActionProtocolError{Target: "intent"}
 		}
-		return &ActionProtocolError{Target: "tool"}
 	}
 
 	candidates := strings.Split(content, "\n")
@@ -43,7 +45,7 @@ func UnclearCommandIntent(content string) error {
 		if json.Unmarshal([]byte(candidate), &object) != nil {
 			continue
 		}
-		if object["command"] != nil && object["reason"] != nil {
+		if commands && object["command"] != nil && object["reason"] != nil {
 			return &ActionProtocolError{Target: "intent"}
 		}
 		if object["tool"] != nil {

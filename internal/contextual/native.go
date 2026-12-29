@@ -12,44 +12,24 @@ import (
 	"github.com/erdajt/wraith/internal/session"
 )
 
-// Policy is what the assistant is told of running commands under a protocol.
-func Policy(mode string) func(native, replayed bool) string {
-	return func(native, replayed bool) string {
-		switch {
-		case native:
-			return NativePolicy(mode, replayed)
-		case mode == "agent":
-			return AgentPrompt
-		}
-		return BlocksPrompt
+// CallForm says how a call is written: by a model that calls functions, or by one that ends its answer with a block.
+// replayed says that earlier calls are shown as calls.
+func CallForm(native, replayed, one bool) string {
+	private := " Write a private value as its wraith:: reference inside argument strings, never as a key."
+	if !native {
+		return `How to call: end the answer with one fenced wraith-tool block holding one JSON object: {"tool":"extension","name":"the name of the tool","arguments":{}}, with arguments that match the schema of the tool. One call per answer, and nothing after the block. Its result comes back as a wraith notification.` + private
 	}
-}
 
-// NativePolicy describes execution behavior without asking for text action markers; replayed says earlier calls are shown as calls.
-func NativePolicy(mode string, replayed bool) string {
-	stored := storedAsText
+	several := " Several calls of one answer run one after another, in your order; if one is declined, those after it are dropped and you are told."
+	if one {
+		several = " One call per answer."
+	}
+	stored := " Earlier calls are stored as ordinary text and their results as wraith notifications, so later requests show no function calls or results. The id of a call is not a job id."
 	if replayed {
-		stored = storedAsCalls
+		stored = " Earlier calls are shown with their results, which are wraith notifications; later news of a job arrives as a further notification. The id of a call is not a job id. An older call may appear as a block; make new ones as functions."
 	}
-	several := "One call per answer."
-	if mode == "agent" {
-		several = "Several calls in one answer are asked and run one after another, in your order; if one is declined, those after it are dropped and you are told."
-	}
-	policy := `call request_command with the exact command and its reason; say first what it does. ` + runs + ` ` + several + ` Never write the same request as JSON or a block in prose. ` + asking + ` To show a command without running it, use an ordinary sh fence and no call.
-` + stored
-	if mode == "agent" {
-		return "Execution mode: agent.\n" + acting + "To run a shell command, " + policy + "\n" + waited + "For long work set background to true: " + background + "\n" + notification + "\n" + closing
-	}
-	return "Execution mode: blocks.\nPresent suggested commands in ordinary shell code blocks for the user to inspect, edit or run. To ask for one to be run, " + policy + `
-Output stays private unless the user shares it. Do not assume a command succeeded or infer hidden output, and do not continue on your own: wait for the user, shared results or a requested completion notice.
-A request waits in the conversation until the user opens it; a file you ask a tool to read reaches you, and a change you ask a tool to make is written, only once they allow it.
-` + notification
+	return "How to call: as a function call, never as JSON or a block in your text." + several + private + stored
 }
-
-const (
-	storedAsText  = "The application stores calls as ordinary assistant text and returns results as wraith notifications with durable job ids. Later requests contain this normalized transcript, not native tool-result messages. Provider call ids are not job ids."
-	storedAsCalls = "Function calls are replayed with their results. Results are wraith notifications with durable job ids; call ids are not job ids. Later job updates arrive as further notifications. Older calls may appear as request blocks; make new requests with functions, never blocks."
-)
 
 // NativeHistory shows each earlier call that wraith answered as the native call and tool result it was. every other
 // call is written into the text of its answer.
@@ -83,8 +63,8 @@ func NativeHistory(messages []session.Message, tools []ollama.Tool) []session.Me
 // CommandOffer is the tool that asks for a shell command.
 func CommandOffer() ollama.Offer {
 	return ollama.Offer{Check: checkCommand, Definition: modeltool.Definition{
-		Name: CommandTool, Description: "request user approval for one concrete shell command; this does not execute it",
-		Parameters: json.RawMessage(`{"type":"object","additionalProperties":false,"required":["command","reason"],"properties":{"title":{"type":"string","maxLength":60,"description":"three to six words naming the step; the user sees it while the command runs"},"command":{"type":"string"},"reason":{"type":"string"},"background":{"type":"boolean","description":"run in the background; agent mode sends a launch receipt and completion notice, blocks mode follows output sharing"},"notify":{"type":"boolean","description":"run in background and resume on completion without a launch receipt; overrides background, preserves output sharing"}}}`),
+		Name: CommandTool, Description: "request one concrete shell command",
+		Parameters: json.RawMessage(`{"type":"object","additionalProperties":false,"required":["command","reason"],"properties":{"title":{"type":"string","maxLength":60,"description":"three to six words naming the step; the user sees it while the command runs"},"command":{"type":"string"},"reason":{"type":"string"},"background":{"type":"boolean","description":"run it in the background"},"notify":{"type":"boolean","description":"run it in the background and be told only when it ends; overrides background"}}}`),
 	}}
 }
 
@@ -106,7 +86,8 @@ func CheckCalls(request ollama.Request, content string, calls []session.Call) er
 	if len(calls) > 1 && request.OneCall {
 		return errors.New("request exactly one native action per response")
 	}
-	if len(commandSections(content, "wraith-run"))+len(commandSections(content, "wraith-tool")) > 0 || UnclearCommandIntent(content) != nil {
+	_, commands := request.Offered(CommandTool)
+	if len(commandSections(content, "wraith-run"))+len(commandSections(content, "wraith-tool")) > 0 || UnclearIntent(content, commands) != nil {
 		return errors.New("do not mix native actions with text action requests")
 	}
 	for i := range calls {
