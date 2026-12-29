@@ -14,6 +14,9 @@ import (
 	"github.com/erdajt/wraith/internal/variables"
 )
 
+// ErrWithheld is why a request was not sent while the workspace sends nothing. it goes out later as it is.
+var ErrWithheld = errors.New("nothing was sent")
+
 type Client struct {
 	Adapter   Adapter
 	Transform func(context.Context, string, PromptData) (PromptData, error)
@@ -189,7 +192,7 @@ func (c *Client) Chat(ctx context.Context, request ollama.Request, emit func(oll
 	c, request = private, sanitized
 	if c.Withheld != nil {
 		if reason := c.Withheld(); reason != "" {
-			return ollama.Response{}, errors.New("nothing was sent · " + reason)
+			return ollama.Response{}, fmt.Errorf("%w · %s", ErrWithheld, reason)
 		}
 	}
 	if err := c.chosen(request.Model); err != nil {

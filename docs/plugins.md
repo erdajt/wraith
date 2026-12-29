@@ -35,7 +35,7 @@ shipped packages are verified local checkouts that work offline; Shroud never in
 
 a configuration whose manager is not set up has no packages. `/reload` refuses it while the running configuration has them. wraith looks for Shroud itself, so a manager of your own cannot take its place yet.
 
-at the start there is nothing to fall back to. when the manager is not set up then, or `init.lua` cannot be loaded at all, nothing is sent to a model: no prompt, title, compaction or check. a prompt stays in the draft, and the status line says what is wrong. fix it and `:reload`, or [go on without packages](#going-on-without-packages).
+at the start there is nothing to fall back to. when the manager is not set up then, or `init.lua` cannot be loaded at all, nothing is sent to a model: no prompt, title, compaction or check. a prompt stays in the draft, and the status line says what is wrong. fix it and `:reload`, or [go on without packages](#going-on-without-packages). when that begins in the middle of a turn, the turn waits where it is: no check is asked, no tool or command starts, and it goes on by itself once something may be sent again.
 
 ```lua
 assert(wraith.api_version == 2)

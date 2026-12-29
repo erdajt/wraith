@@ -22,6 +22,7 @@ import (
 // runCall takes the call the assistant asked for one step further: to its gates, and once they allowed it to its
 // start. a tool answered in place starts when the context has room. a command of the user's own that waits to be
 // decided on goes first.
+// nothing is asked about a call or started for it while nothing may be sent: a check may be what is missing.
 // the call never waits for a selection or a menu; the room shrinks when the provider counts more than the estimate.
 func (a *App) runCall() tea.Cmd {
 	if a.admission != nil {
@@ -42,7 +43,7 @@ func (a *App) runCall() tea.Cmd {
 		}
 		return nil
 	}
-	if a.busy {
+	if a.busy || a.withheld() != "" {
 		return nil
 	}
 

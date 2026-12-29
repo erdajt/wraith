@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -188,4 +190,114 @@ func TestWhatATurnIsOwedWaitsWhileNothingIsSent(t *testing.T) {
 	}
 	a.withhold("")
 	pump(t, a, "the answer", func() bool { return len(a.Session.Messages) == 2 })
+}
+
+// holdsAtSend begins to send nothing when the next request of a conversation is about to go out.
+func holdsAtSend(a *App, c *conversation) {
+	var once sync.Once
+	c.Client.Withheld = func() string {
+		once.Do(func() { a.withhold("a package is missing") })
+		return a.withheld()
+	}
+}
+
+// TestACallWaitsWhileNothingIsSent asks no gate and starts nothing for a call of any kind, also when its gate answers
+// meanwhile, and goes on once afterwards.
+func TestACallWaitsWhileNothingIsSent(t *testing.T) {
+	for name := range gatedCalls {
+		for _, asking := range []bool{false, true} {
+			var w waits
+			a, _ := gatedApp(t)
+			a.gates = []gate{w.gate()}
+			if !asking {
+				a.withhold("a package is missing")
+			}
+			_, id := makes(a, name, gatedCalls[name])
+			a.withhold("a package is missing")
+			if asking {
+				w.settle(decision{Verdict: "allow"}, nil)
+			}
+			for range 3 {
+				a.Update(tick{})
+			}
+			if a.taken() == nil || a.made() != nil || w.asked != map[bool]int{true: 1}[asking] || len(a.jobs.Snapshot()) != 0 || len(answersTo(a.Session, id)) != 0 {
+				t.Fatalf("%s, asking %t: asked %d, %d jobs · %q", name, asking, w.asked, len(a.jobs.Snapshot()), a.notice)
+			}
+
+			a.withhold("")
+			cmd := a.runCall()
+			if !asking {
+				cmd = w.settle(decision{Verdict: "allow"}, nil)
+			}
+			runWorkspace(t, a, cmd, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+				return settled(ctx, loop, func() bool { return !a.busy && len(answersTo(a.Session, id)) == 1 })
+			})
+			if told := answersTo(a.Session, id)[0]; w.asked != 1 || told.Evidence == nil || told.Evidence.Error != "" {
+				t.Fatalf("%s, asking %t: asked %d, told %+v", name, asking, w.asked, told)
+			}
+		}
+	}
+}
+
+// TestARequestThatIsNotSentIsOwed ends neither the turn nor an agent when nothing may be sent any more by the time
+// their request goes out, and keeps what is queued.
+func TestARequestThatIsNotSentIsOwed(t *testing.T) {
+	for _, beside := range []bool{false, true} {
+		a, sent := coreApp(t, func(string) string { return "found it" })
+		c := a.conversation
+		if beside {
+			a.withhold("not yet")
+			started, _, err := a.startConversation(conversationSpec{Prompt: "look for it"}, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			c = started
+			holdsAtSend(a, c)
+			a.withhold("")
+		} else {
+			holdsAtSend(a, c)
+			a.Prompt.Set("look for it")
+			a.submit()
+		}
+		pump(t, a, "the refusal", func() bool { return a.withheld() != "" && !c.busy })
+		if !strings.Contains(c.notice, "a package is missing") {
+			t.Fatalf("beside %t: nobody is told: %q", beside, c.notice)
+		}
+		c.queued = append(c.queued, "and then this")
+		for range 3 {
+			a.Update(tick{})
+		}
+		if len(*sent) != 0 || c.ended || c.agentStopped || !c.owed() || len(c.queued) != 1 || slices.ContainsFunc(c.Session.Messages, func(m session.Message) bool { return m.Interrupted }) {
+			t.Fatalf("beside %t: %d requests, ended %t, owed %t, queued %q: %+v", beside, len(*sent), c.ended, c.owed(), c.queued, c.Session.Messages)
+		}
+
+		a.withhold("")
+		pump(t, a, "the answer", func() bool { return !c.busy && c.Session.Messages[len(c.Session.Messages)-1].Content == "found it" })
+		if len(*sent) != 1 || !strings.Contains((*sent)[0], "look for it") || !strings.Contains((*sent)[0], "and then this") {
+			t.Fatalf("beside %t: sent %q", beside, *sent)
+		}
+	}
+}
+
+// TestACompactionThatIsNotSentGivesNothingUp keeps the call that waits for its room.
+func TestACompactionThatIsNotSentGivesNothingUp(t *testing.T) {
+	a, _ := gatedApp(t)
+	a.gates = nil
+	for range 12 {
+		a.Session.Messages = append(a.Session.Messages, session.Message{Role: "user", Content: "look"}, session.Message{Role: "assistant", Content: "seen"})
+	}
+	holdsAtSend(a, a.conversation)
+	a.queued = []string{"and then this"}
+	a.calls = []*pendingCall{{Call: session.Call{ID: "call_1", Name: "lookup", Arguments: []byte(gatedCalls["lookup"])}, taken: true}}
+	a.pendingAgent = true
+	cmd := a.startCompact()
+	if !a.compacting {
+		t.Fatalf("no compaction: %q", a.notice)
+	}
+	runWorkspace(t, a, cmd, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+		return settled(ctx, loop, func() bool { return !a.compacting })
+	})
+	if a.taken() == nil || a.agentStopped || !a.owed() || a.paused() || len(a.queued) != 1 || !strings.Contains(a.notice, "a package is missing") {
+		t.Fatalf("taken %v, stopped %t, owed %t, queued %q · %q", a.taken(), a.agentStopped, a.owed(), a.queued, a.notice)
+	}
 }

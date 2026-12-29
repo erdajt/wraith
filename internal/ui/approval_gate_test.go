@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/erdajt/wraith/internal/provider"
 	"github.com/erdajt/wraith/internal/session"
 	"github.com/erdajt/wraith/internal/variables"
 )
@@ -288,6 +289,11 @@ func TestAWaitingRequestOutlivesACompactionThatDoesNotHappen(t *testing.T) {
 		"failed behind a menu": func(a *App) {
 			a.popup, a.busy, a.compacting = &menu{Kind: "help"}, true, true
 			a.finishCompact(compactMsg{owner: a.conversation, Session: a.Session.Clone(), Err: errors.New("no memory")})
+			a.popup = nil
+		},
+		"not sent behind a menu": func(a *App) {
+			a.popup, a.busy, a.compacting = &menu{Kind: "help"}, true, true
+			a.finishCompact(compactMsg{owner: a.conversation, Session: a.Session.Clone(), Err: provider.ErrWithheld})
 			a.popup = nil
 		},
 	} {

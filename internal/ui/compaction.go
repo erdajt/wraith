@@ -2,6 +2,7 @@ package ui
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"path/filepath"
 	"strings"
@@ -10,6 +11,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/erdajt/wraith/internal/contextual"
+	"github.com/erdajt/wraith/internal/provider"
 	"github.com/erdajt/wraith/internal/store"
 	"github.com/erdajt/wraith/internal/vim"
 )
@@ -187,11 +189,20 @@ func (a *App) failUnseen() {
 }
 
 // finishCompact saves accepted compacted context and resumes pending work when still applicable.
-// the call compaction made room for is owed like any other, so it survives a start that fails.
+// the call compaction made room for is owed like any other, so it survives a start that fails. one that could not be
+// sent for now is made again when something needs the room, and nothing that waits for it is given up.
 func (a *App) finishCompact(m compactMsg) tea.Cmd {
 	a.busy = false
 	a.compacting = false
 	a.cancel = nil
+	if errors.Is(m.Err, provider.ErrWithheld) {
+		if a.pendingAgent {
+			a.owe()
+		}
+		a.pendingPrompt, a.pendingAgent = "", false
+		a.refusesToSend()
+		return a.reoffer()
+	}
 	if m.Err != nil {
 		a.pendingPrompt = ""
 		a.pendingAgent = false

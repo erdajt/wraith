@@ -396,6 +396,12 @@ func (a *App) receive(m streamMsg) tea.Cmd {
 	if errors.As(m.Err, &overflow) && a.partial.Content == "" && a.partial.Thinking == "" && m.Chunk.Message.Content == "" && m.Chunk.Message.Thinking == "" {
 		return a.recoverTransformedBudget(m)
 	}
+	if errors.Is(m.Err, provider.ErrWithheld) && a.decision == nil {
+		a.partial = session.Message{}
+		a.owe()
+		a.refusesToSend()
+		return nil
+	}
 
 	if m.Err != nil {
 		if m.Chunk.Message.Content != "" || m.Chunk.Message.Thinking != "" {
