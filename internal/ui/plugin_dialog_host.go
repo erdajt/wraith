@@ -27,8 +27,8 @@ func (a *App) openPluginDialog(runtime *plugin.Runtime, spec plugin.Dialog) tea.
 	if c := a.askedIn(spec.Invocation); c != nil {
 		return a.within(c, func() tea.Cmd { return a.askInCall(runtime, spec) })
 	}
-	if spec.Label != "" || spec.Row != "" || spec.Safe != "" {
-		return a.submitPluginDecision(pluginDecisionMsg{runtime: runtime, dialog: spec, data: map[string]any{"cancelled": true, "reason": "only a dialog of a call can wait"}})
+	if spec.OfCall() {
+		return a.submitPluginDecision(pluginDecisionMsg{runtime: runtime, dialog: spec, data: map[string]any{"cancelled": true, "reason": "label, row, safe, hint, body and view are for a dialog of a call"}})
 	}
 	if a.shown.inspection != nil || a.pluginDialog != nil || a.popup != nil || a.lent != nil || a.editing || a.deciding() {
 		return a.submitPluginDecision(pluginDecisionMsg{runtime: runtime, dialog: spec, data: map[string]any{"cancelled": true, "reason": "busy"}})

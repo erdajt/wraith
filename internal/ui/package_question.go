@@ -10,11 +10,13 @@ import (
 )
 
 // packageDialog is what a package asks the user inside a call. it lives as long as the invocation it was made in and is
-// answered once: until its callback has run, its dialog stays without taking keys.
+// answered once: until its callback has run, its dialog stays without taking keys. rows is its body as wrapped for paper.
 type packageDialog struct {
 	runtime  *plugin.Runtime
 	spec     plugin.Dialog
 	answered bool
+	rows     []string
+	paper    paper
 }
 
 // asksFor returns the package's side of a question, held or open.
@@ -80,6 +82,10 @@ func (a *App) packageQuestion(d *packageDialog) *question {
 				return answer(map[string]any{"value": choice})
 			}
 			index := slices.IndexFunc(d.spec.Items, func(i plugin.DialogItem) bool { return i.ID == choice })
+			if view := d.spec.Items[index].View; view != nil {
+				a.showPreview("question-preview", view.Title+" · :q returns to the choices", view.Text)
+				return nil
+			}
 			return answer(map[string]any{"value": d.spec.Items[index].Label, "item_id": choice, "index": index + 1})
 		},
 	}

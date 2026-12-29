@@ -96,17 +96,7 @@ func (a *App) approvalFrame() []string {
 		content = append(content, ink(p.Muted, "no matching actions"))
 	}
 	for i := start; i < min(len(m.Items), start+slots); i++ {
-		action := m.Items[i]
-		label := action.Label
-		if inner >= 64 && action.Detail != "" {
-			label += " · " + action.Detail
-		}
-		label = ansi.Truncate(clean(label), inner-2, "…")
-		if i == m.Index {
-			content = append(content, "\x1b[1;7;"+color(p.Accent, false)+"m"+fit("› "+label, inner)+reset)
-		} else {
-			content = append(content, ink(p.FG, "  "+label))
-		}
+		content = append(content, choiceRow(m.Items[i], i == m.Index, inner, p))
 	}
 
 	hint := keyHints("j/k or ↑/↓ · enter selects · esc rejects", p)

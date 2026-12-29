@@ -85,7 +85,7 @@ func (a *App) closePreview(m *menu) tea.Cmd {
 		return nil
 	}
 
-	if p.proposal != nil && p.proposal == a.proposal || p.call != nil && p.call == a.made() && p.result == a.made().result {
+	if m.Asks.asksFor() != nil || p.proposal != nil && p.proposal == a.proposal || p.call != nil && p.call == a.made() && p.result == a.made().result {
 		a.popup = m.Back
 	}
 	return nil

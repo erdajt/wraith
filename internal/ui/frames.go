@@ -19,6 +19,9 @@ func (a *App) menuFrame() []string {
 	if a.popup.Kind == "change" && a.offered() != nil {
 		return a.changeFrame()
 	}
+	if a.popup.Kind == "question" && a.popup.Input == nil {
+		return a.questionFrame()
+	}
 
 	p := a.Config.Palette()
 	m := a.popup
@@ -49,7 +52,7 @@ func (a *App) menuFrame() []string {
 		content[2] = ink(p.Muted, "empty revision defers to the next prompt")
 	}
 	if m.Kind == "question" && m.Input != nil {
-		content[1] = keyHints("enter accepts · esc normal/cancel", p)
+		content[1] = keyHints(cmp.Or(m.Asks.dialog.spec.Hint, "enter accepts · esc normal/cancel"), p)
 	}
 	if m.Kind == "context-input" {
 		content[1] = keyHints("enter saves · ctrl+u clears · esc normal/cancel", p)

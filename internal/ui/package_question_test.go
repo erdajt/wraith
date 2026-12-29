@@ -5,11 +5,14 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/x/ansi"
+	"github.com/erdajt/wraith/internal/plugin"
 )
 
 // askingGate is an approval written as a package: it asks about every call, can change it and says what was decided.
@@ -306,7 +309,7 @@ func TestTwoAgentsAskOneAfterTheOther(t *testing.T) {
 
 // TestADialogOutsideACallCannotWait opens as it always did, and is refused when it asks to wait.
 func TestADialogOutsideACallCannotWait(t *testing.T) {
-	for argument, want := range map[string]string{"": "plain: one", " here": "plain: only a dialog of a call can wait"} {
+	for argument, want := range map[string]string{"": "plain: one", " here": "plain: label, row, safe, hint, body and view are for a dialog of a call"} {
 		a := packaged(t)
 		runWorkspace(t, a, a.runCommand("ask"+argument), func(ctx context.Context, loop func(func() tea.Cmd)) error {
 			if argument == "" {
@@ -362,6 +365,96 @@ wraith.tools.register("choose", {
 	})
 	if told := answersTo(a.Session, id)[0].Content; !strings.Contains(told, "side 2, 9j") {
 		t.Fatalf("the tool answered %s", told)
+	}
+}
+
+// showing is a gate that shows what it asks about, longer than any screen, and lets the user read it in full.
+const showing = `
+wraith.gates.add("approval", function(ctx)
+ local lines = { "the command", "  " .. ctx.data.arguments.key .. ("  word"):rep(60) }
+ for i = 1, 60 do lines[#lines + 1] = "line " .. i end
+ local id = ctx.invocation.id
+ wraith.ui.select({ { id = "allow", label = "run" }, { id = "view", label = "view it all", view = { title = "in full", text = table.concat(lines, "\n") } }, { id = "reject", label = "reject" } },
+  { title = "approve it", hint = "esc rejects", body = { lines = lines, spans = { { start = { line = 0, column = 4 }, ["end"] = { line = 1, column = 4 }, style = { foreground = "warn" } } } } },
+  function(answer) wraith.invocation.finish(id, { decision = answer.data.item_id == "allow" and "allow" or "stop", asked = true }) end)
+end)
+wraith.events.on("approval.gone", function() wraith.gates.remove("approval") end)
+`
+
+// TestAChoiceShowsWhatItIsAbout keeps every choice in view on small screens, says how much is not shown, and returns
+// from the full text to the item it was opened from, unless the call has gone on meanwhile.
+func TestAChoiceShowsWhatItIsAbout(t *testing.T) {
+	a := packaged(t)
+	loadPlugins(t, a, gatedTools+showing)
+	a.Client = a.providerClient(a.Config)
+	modelCalls(a, func(string) string { return "noted" })
+	cmd, id := makes(a, "lookup", `{"key":"alpha"}`)
+	runWorkspace(t, a, cmd, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+		if err := settled(ctx, loop, func() bool { return a.opened("approve it") }); err != nil {
+			return err
+		}
+		loop(func() tea.Cmd {
+			for _, size := range [][2]int{{100, 30}, {80, 24}, {50, 18}, {200, 80}} {
+				a.width, a.height = size[0], size[1]
+				view := ansi.Strip(a.View())
+				shown := strings.Count(view, "line ")
+				var more int
+				if at := strings.Index(view, "… "); at >= 0 {
+					fmt.Sscanf(view[at:], "… %d more lines", &more)
+				}
+				rows := len(a.asking().rows)
+				if above := rows - 60; shown > 0 && shown+above+more != rows || shown == 0 && more < 60 || more == 0 {
+					t.Errorf("at %v %d of %d rows and %d lines are told of", size, more, rows, shown)
+				}
+				if slices.ContainsFunc(a.asking().rows, func(row string) bool { return ansi.StringWidth(row) > min(size[0]-6, 110)-4 }) {
+					t.Errorf("at %v a row is wider than the dialog", size)
+				}
+				for _, part := range []string{"the command", "› run", "view it all", "reject", "esc rejects"} {
+					if !strings.Contains(view, part) {
+						t.Errorf("at %v there is no %q:\n%s", size, part, view)
+					}
+				}
+			}
+			presses(a, "j", "enter")
+			if a.popup.Preview == nil || !strings.Contains(a.View(), "line 9") || a.asking().answered {
+				t.Errorf("the full text is not shown:\n%s", a.View())
+			}
+			presses(a, "q")
+			if !a.opened("approve it") || a.popup.Index != 1 {
+				t.Errorf("it does not return to the choice it came from")
+			}
+			presses(a, "enter")
+			return a.callPlugin("", "approval.gone", "")
+		})
+		return settled(ctx, loop, func() bool { return !a.busy && a.popup == nil && len(answersTo(a.Session, id)) == 1 })
+	})
+}
+
+// TestABodyKeepsEveryCharacter wraps after a space where it can and loses neither indentation, spaces nor styles.
+func TestABodyKeepsEveryCharacter(t *testing.T) {
+	p := palettes["rose-pine"]
+	for _, c := range []struct {
+		line string
+		rows []string
+	}{
+		{"", []string{""}},
+		{"rm -rf  \"a    b\" c", []string{"rm -rf  ", "\"a    b\" c"}},
+		{"  one two three", []string{"  one two ", "three"}},
+		{"averyveryverylongword x", []string{"averyveryv", "erylongwor", "d x"}},
+		{"世界世界世界", []string{"世界世界世", "界"}},
+	} {
+		styled := plugin.SurfaceSpan{End: plugin.SurfacePosition{Column: len([]rune(c.line))}, Style: plugin.SurfaceStyle{Bold: true}}
+		rows := bodyRows(plugin.DialogBody{Lines: []string{c.line}, Spans: []plugin.SurfaceSpan{styled}}, 10, p)
+		plain := make([]string, len(rows))
+		for i, row := range rows {
+			plain[i] = ansi.Strip(row)
+			if ansi.StringWidth(row) > 10 || c.line != "" && !strings.Contains(row, ";1m") {
+				t.Errorf("%q", row)
+			}
+		}
+		if !slices.Equal(plain, c.rows) {
+			t.Errorf("%q is shown as %q", c.line, plain)
+		}
 	}
 }
 

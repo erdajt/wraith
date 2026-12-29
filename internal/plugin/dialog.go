@@ -11,16 +11,30 @@ import (
 	lua "github.com/yuin/gopher-lua"
 )
 
-// DialogItem retains selection identity independently of its filtered display position.
+// DialogItem retains selection identity independently of its filtered display position. choosing one with a view shows
+// that text and answers nothing.
 type DialogItem struct {
-	ID     string `json:"id"`
-	Label  string `json:"label"`
-	Detail string `json:"detail,omitempty"`
+	ID     string      `json:"id"`
+	Label  string      `json:"label"`
+	Detail string      `json:"detail,omitempty"`
+	View   *DialogView `json:"view,omitempty"`
 }
 
-// Dialog describes an owned select or input request without retaining Lua values in the UI. Label, Row and Safe are for
-// one inside a call, which waits for the user: its name while it waits, its line when it opens only on demand, and the
-// item it starts on when it opens by itself.
+// DialogView is a text the user can read in full before choosing.
+type DialogView struct {
+	Title string `json:"title"`
+	Text  string `json:"text"`
+}
+
+// DialogBody is what a choice is about, shown above the items.
+type DialogBody struct {
+	Lines []string      `json:"lines"`
+	Spans []SurfaceSpan `json:"spans"`
+}
+
+// Dialog describes an owned select or input request without retaining Lua values in the UI. the last fields are for one
+// inside a call, which waits for the user: Label names it while it waits, Row is its line when it opens only on demand,
+// Safe the item it starts on when it opens by itself, Hint what the keys do and Body what the choice is about.
 type Dialog struct {
 	Invocation       string
 	ID, Owner, Lease string
@@ -28,6 +42,13 @@ type Dialog struct {
 	Initial          string
 	Items            []DialogItem
 	Label, Row, Safe string
+	Hint             string
+	Body             DialogBody
+}
+
+// OfCall reports whether a dialog names something only one inside a call has.
+func (d Dialog) OfCall() bool {
+	return d.Label+d.Row+d.Safe+d.Hint != "" || len(d.Body.Lines) > 0 || slices.ContainsFunc(d.Items, func(i DialogItem) bool { return i.View != nil })
 }
 
 // dialogText rejects terminal controls before values enter an interactive frame.
@@ -37,7 +58,7 @@ func dialogText(value lua.LValue, name string, limit int, multiline bool) (strin
 		return "", fmt.Errorf("%s requires utf-8 text within %d bytes", name, limit)
 	}
 	for _, r := range string(text) {
-		if unicode.IsControl(r) && !(multiline && r == '\n') {
+		if unicode.IsControl(r) && !(multiline && (r == '\n' || r == '\t')) {
 			return "", fmt.Errorf("%s contains a control character", name)
 		}
 	}
@@ -54,14 +75,14 @@ func parseDialog(L *lua.LState, kind string) (Dialog, error) {
 			return dialog, errors.New("ui.select accepts at most 1024 items")
 		}
 		seen := map[string]bool{}
-		bytes := 0
+		bytes, viewed := 0, 0
 		for i := 1; i <= items.Len(); i++ {
 			item := DialogItem{ID: strconv.Itoa(i)}
 			value := items.RawGetInt(i)
 			if fields, ok := value.(*lua.LTable); ok {
 				var invalid error
 				fields.ForEach(func(key, _ lua.LValue) {
-					if key != lua.LString("id") && key != lua.LString("label") && key != lua.LString("detail") {
+					if key != lua.LString("id") && key != lua.LString("label") && key != lua.LString("detail") && key != lua.LString("view") {
 						invalid = fmt.Errorf("unknown item field: %q", key.String())
 					}
 				})
@@ -81,6 +102,15 @@ func parseDialog(L *lua.LState, kind string) (Dialog, error) {
 					item.Detail, err = dialogText(detail, "item detail", 4096, false)
 					if err != nil {
 						return dialog, err
+					}
+				}
+				if view := fields.RawGetString("view"); view != lua.LNil {
+					var err error
+					if item.View, err = parseDialogView(view); err != nil {
+						return dialog, err
+					}
+					if viewed += len(item.View.Text); viewed > 1<<20 {
+						return dialog, errors.New("the views of ui.select exceed 1 mib")
 					}
 				}
 			}
@@ -124,6 +154,14 @@ func parseDialog(L *lua.LState, kind string) (Dialog, error) {
 				return
 			}
 			dialog.Initial, failure = dialogText(value, "initial input", 64<<10, true)
+		case "hint":
+			dialog.Hint, failure = dialogText(value, "dialog hint", 128, false)
+		case "body":
+			if kind != "select" {
+				failure = errors.New("body is only valid for ui.select")
+				return
+			}
+			dialog.Body, failure = parseDialogBody(L, value)
 		case "label":
 			dialog.Label, failure = dialogText(value, "dialog label", 64, false)
 		case "row":
@@ -138,4 +176,43 @@ func parseDialog(L *lua.LState, kind string) (Dialog, error) {
 		}
 	})
 	return dialog, failure
+}
+
+// parseDialogView reads the text an item shows.
+func parseDialogView(value lua.LValue) (*DialogView, error) {
+	fields, ok := value.(*lua.LTable)
+	if !ok {
+		return nil, errors.New("item view must be a table with title and text")
+	}
+	var invalid error
+	fields.ForEach(func(key, _ lua.LValue) {
+		if key != lua.LString("title") && key != lua.LString("text") {
+			invalid = fmt.Errorf("unknown view field: %q", key.String())
+		}
+	})
+	if invalid != nil {
+		return nil, invalid
+	}
+	title, err := dialogText(fields.RawGetString("title"), "view title", 256, false)
+	if err != nil {
+		return nil, err
+	}
+	text, err := dialogText(fields.RawGetString("text"), "view text", 1<<20, true)
+	return &DialogView{title, text}, err
+}
+
+// parseDialogBody reads styled lines under the limits of a region.
+func parseDialogBody(L *lua.LState, value lua.LValue) (DialogBody, error) {
+	var body DialogBody
+	if value.Type() != lua.LTTable {
+		return body, errors.New("body must be a table with lines and spans")
+	}
+	decodeTypedValue(L, value, &body)
+	if len(body.Lines) > 200 {
+		return body, errors.New("body takes at most 200 lines")
+	}
+	if _, err := validateSurfaceLines(body.Lines, 256<<10); err != nil {
+		return body, err
+	}
+	return body, validateSurfaceSpans(body.Lines, body.Spans)
 }

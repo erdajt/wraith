@@ -212,10 +212,13 @@ end)
 - `label` is what the status line and `/pending` call it, the title without one.
 - `row` lets it wait as a line of the conversation instead of opening by itself.
 - `safe` is the item it starts on when it had to wait and opens by itself, so that a key meant for something else decides nothing.
+- `body = { lines, spans }` is what the choice is about, with the [spans](#styles-and-text) of a buffer. it is drawn above the items, wrapped without losing a character, and cut with a count of what is missing where the screen has no room.
+- `view = { title, text }` on an item shows a text in full, with search and selection, when the item is chosen. leaving it returns to the item. your callback does not hear of it.
+- `hint` replaces the line that says what the keys do.
 
 items with the ids `yes` and `no` are also chosen with `y` and `n`, wherever the cursor is.
 
-these three are for a dialog of a call: anywhere else the dialog is cancelled with a `reason`. a conversation asks one thing at a time, so a second dialog of the same call is cancelled as `busy`. one opened by the callback of the first takes its place at once. only the user's keys reach such a dialog, as they are mapped, never `wraith.input.feed`.
+show what the user decides on: a dialog that only says `allow?` asks for a decision nobody can make. all of these are for a dialog of a call: anywhere else the dialog is cancelled with a `reason`. a conversation asks one thing at a time, so a second dialog of the same call is cancelled as `busy`. one opened by the callback of the first takes its place at once. only the user's keys reach such a dialog, as they are mapped, never `wraith.input.feed`.
 
 the dialog goes with the call: when the turn is stopped, the packages are loaded again, a gate is gone or the time of the tool is over, it closes and its callback does not run. waiting for the user does not stop the clock, so a tool that asks should be `long`. a callback that raises an error ends the call's question too, and a gate that failed refuses the call.
 
@@ -235,6 +238,8 @@ objects belong to their creating package instance. unloading it closes its windo
 | regions | 32; 256 kib and 200 lines per frame; narrower slot limits apply |
 | select items | 1,024; 256 kib total; label and detail each 4 kib |
 | input text | 64 kib |
+| body of a select | 200 lines; 256 kib |
+| views of a select | 1 mib together |
 | pending callbacks | 128 shared with scheduled callbacks |
 
 release unused objects explicitly. surface storage does not consume managed process, HTTP or timer worker slots.

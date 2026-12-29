@@ -48,16 +48,7 @@ func (a *App) changeFrame() []string {
 	content = append(content, ink(p.Border, ansi.Truncate(divider, inner, "…")))
 
 	for i, action := range m.Items[:slots] {
-		label := action.Label
-		if inner >= 64 && action.Detail != "" {
-			label += " · " + action.Detail
-		}
-		label = ansi.Truncate(clean(label), inner-2, "…")
-		if i == m.Index {
-			content = append(content, "\x1b[1;7;"+color(p.Accent, false)+"m"+fit("› "+label, inner)+reset)
-		} else {
-			content = append(content, ink(p.FG, "  "+label))
-		}
+		content = append(content, choiceRow(action, i == m.Index, inner, p))
 	}
 	if hint := keyHints("j/k or ↑/↓ · enter selects · esc rejects", p); hint != "" {
 		content = append(content, ansi.Truncate(hint, inner, "…"))
@@ -68,4 +59,17 @@ func (a *App) changeFrame() []string {
 	}
 	p.Border = p.Accent
 	return frame(content, w, p, false, "", "")
+}
+
+// choiceRow draws one thing the user can answer, with its detail where there is room.
+func choiceRow(choice item, chosen bool, width int, p palette) string {
+	label := choice.Label
+	if width >= 64 && choice.Detail != "" {
+		label += " · " + choice.Detail
+	}
+	label = ansi.Truncate(clean(label), width-2, "…")
+	if chosen {
+		return "\x1b[1;7;" + color(p.Accent, false) + "m" + fit("› "+label, width) + reset
+	}
+	return ink(p.FG, "  "+label)
 }
