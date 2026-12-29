@@ -75,8 +75,27 @@ func ActionTools(mode string) []ollama.Tool {
 	}}}
 }
 
+// CheckCall holds a native call to the rules of its kind and returns it as it is kept.
+func CheckCall(mode string, call session.Call, catalog *modeltool.Catalog) (session.Call, error) {
+	if call.Name != CommandTool {
+		return call, ValidateTool(&ToolRequest{Tool: "extension", Name: call.Name, Arguments: call.Arguments}, mode, catalog)
+	}
+	if mode != "agent" && mode != "blocks" {
+		return call, errors.New("command requests are unavailable in this request")
+	}
+	request, err := decodeRequest(string(call.Arguments))
+	if err != nil {
+		return call, err
+	}
+	if unfilled(request.Command) {
+		return call, errors.New("native command contains unresolved placeholders; ask for missing values instead")
+	}
+	call.Arguments, err = json.Marshal(request)
+	return call, err
+}
+
 // NormalizeAction converts one complete native request into the validated conversation format.
-func NormalizeAction(mode, content string, calls []ollama.Call, catalogs ...*modeltool.Catalog) (string, error) {
+func NormalizeAction(mode, content string, calls []session.Call, catalogs ...*modeltool.Catalog) (string, error) {
 	if len(calls) != 1 {
 		return "", errors.New("request exactly one native action per response")
 	}
@@ -84,32 +103,15 @@ func NormalizeAction(mode, content string, calls []ollama.Call, catalogs ...*mod
 		return "", errors.New("do not mix native actions with text action requests")
 	}
 
-	call := &session.Call{Name: calls[0].Name, Arguments: calls[0].Arguments}
-	if call.Name == CommandTool {
-		if mode != "agent" && mode != "blocks" {
-			return "", errors.New("command requests are unavailable in this request")
-		}
-		request, err := decodeRequest(string(call.Arguments))
-		if err != nil {
-			return "", err
-		}
-		if unfilled(request.Command) {
-			return "", errors.New("native command contains unresolved placeholders; ask for missing values instead")
-		}
-		if call.Arguments, err = json.Marshal(request); err != nil {
-			return "", err
-		}
-	} else {
-		var catalog *modeltool.Catalog
-		if len(catalogs) > 0 {
-			catalog = catalogs[0]
-		}
-		if err := ValidateTool(&ToolRequest{Tool: "extension", Name: call.Name, Arguments: call.Arguments}, mode, catalog); err != nil {
-			return "", err
-		}
+	var catalog *modeltool.Catalog
+	if len(catalogs) > 0 {
+		catalog = catalogs[0]
 	}
-
-	canonical := Put(session.Message{Role: "assistant", Content: content, Call: call})
+	call, err := CheckCall(mode, calls[0], catalog)
+	if err != nil {
+		return "", err
+	}
+	canonical := Put(session.Message{Role: "assistant", Content: content, Call: &call})
 	if _, taken, err := Take(canonical); err != nil || taken == nil || !strings.HasPrefix(canonical, content) {
 		return "", errors.New("close prose code fences before requesting a native action")
 	}

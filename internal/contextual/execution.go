@@ -108,6 +108,11 @@ func RequestedCommand(content string) (*CommandRequest, error) {
 	return request, nil
 }
 
+// Command reads the command a call asks for.
+func Command(call session.Call) (*CommandRequest, error) {
+	return decodeRequest(string(call.Arguments))
+}
+
 // decodeRequest validates command text and its required reason.
 // a title that is not one short line is shortened, never a reason to refuse the command.
 func decodeRequest(text string) (*CommandRequest, error) {

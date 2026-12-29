@@ -457,8 +457,8 @@ func (a *App) receive(m streamMsg) tea.Cmd {
 		return tea.Batch(changed, a.resumeCut())
 	}
 	a.cuts = 0
-	for _, block := range m.Chunk.Further {
-		a.further = append(a.further, contextual.RedactActions(block, a.Variables.Redact, a.Session.RunIDs()))
+	if len(m.Chunk.Calls) > 1 {
+		a.further = m.Chunk.Calls[1:]
 	}
 	acted := a.act(m)
 	if !a.busy && a.pendingTool == nil && a.proposal == nil && a.call == nil && a.held == nil {
@@ -499,31 +499,30 @@ func (a *App) resumeCut() tea.Cmd {
 func (a *App) act(m streamMsg) tea.Cmd {
 	a.proposal = nil
 
-	{
-		tool, err := contextual.RequestedTool(m.Chunk.Message.Content)
-		if err != nil {
-			a.notice = "tool request rejected: " + err.Error()
-			return nil
-		}
-		if tool != nil {
-			a.pendingTool = tool
-			return a.runPendingTool()
-		}
+	var call *session.Call
+	var err error
+	if len(m.Chunk.Calls) > 0 {
+		call = &m.Chunk.Calls[0]
+	} else if _, call, err = contextual.Take(m.Chunk.Message.Content); err != nil {
+		a.notice = "request rejected: " + err.Error()
+		return nil
 	}
 
-	{
-		request, err := contextual.RequestedCommand(m.Chunk.Message.Content)
+	switch {
+	case call == nil:
+	case call.Name != contextual.CommandTool:
+		a.pendingTool = &contextual.ToolRequest{Tool: "extension", Name: call.Name, Arguments: call.Arguments}
+		return a.runPendingTool()
+	case a.outOfCalls():
+		a.refuseCall("requested command")
+		return nil
+	default:
+		request, err := contextual.Command(*call)
 		if err != nil {
-			a.notice = "command request rejected: " + err.Error()
+			a.notice = "request rejected: " + err.Error()
 			return nil
 		}
-		if request != nil {
-			if a.outOfCalls() {
-				a.refuseCall("requested command")
-				return nil
-			}
-			a.proposal = &proposal{Command: request.Command, Reason: request.Reason, Title: request.Title, Text: request.Command, Language: "sh", Source: "model", Continue: true, Background: request.Background, Notify: request.Notify}
-		}
+		a.proposal = &proposal{Command: request.Command, Reason: request.Reason, Title: request.Title, Text: request.Command, Language: "sh", Source: "model", Continue: true, Background: request.Background, Notify: request.Notify}
 	}
 
 	switch contextual.Decision(a.compactMode(), a.Session.Declines, a.chatUsed() >= int(float64(a.contextLimit())*a.Config.Compact.Threshold)) {

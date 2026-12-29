@@ -253,7 +253,7 @@ func (a *API) Responses(ctx context.Context, req ollama.Request, emit func(ollam
 		if result.Reason != "tool_calls" {
 			err = &ollama.ActionError{Problem: "native request ended without a successful tool completion"}
 		} else {
-			var completed []ollama.Call
+			var completed []session.Call
 			for _, call := range calls {
 				if !call.closed {
 					return result, &ollama.ActionError{Problem: "native request ended before its output item closed"}

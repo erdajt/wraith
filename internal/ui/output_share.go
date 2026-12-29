@@ -8,6 +8,7 @@ import (
 	"unicode/utf8"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/erdajt/wraith/internal/contextual"
 	"github.com/erdajt/wraith/internal/ollama"
 	"github.com/erdajt/wraith/internal/runner"
 	"github.com/erdajt/wraith/internal/session"
@@ -244,7 +245,13 @@ func (a *App) takeFurther() (tea.Cmd, bool) {
 	if len(a.further) == 0 || a.agentStopped {
 		return nil, false
 	}
-	message := session.Message{Role: "assistant", Content: a.further[0]}
+	call, err := contextual.RedactCall(a.further[0], a.Variables.Redact, a.Session.RunIDs())
+	if err != nil {
+		a.further = a.further[1:]
+		a.unanswered("one of the requests in that answer did not start: its private values could not be hidden.", "", a.notice)
+		return a.takeFurther()
+	}
+	message := session.Message{Role: "assistant", Content: contextual.Put(session.Message{Role: "assistant", Call: &call})}
 	candidate := a.Session.Clone()
 	candidate.Messages = append(candidate.Messages, message)
 	if err := a.Store.Save(candidate); err != nil {
@@ -253,7 +260,7 @@ func (a *App) takeFurther() (tea.Cmd, bool) {
 	}
 	a.Session, a.further = candidate, a.further[1:]
 	a.receiptSession, a.receiptGeneration = "", ""
-	return a.act(streamMsg{Chunk: ollama.Response{Message: message}}), true
+	return a.act(streamMsg{Chunk: ollama.Response{Message: message, Calls: []session.Call{call}}}), true
 }
 
 // dropFurther forgets the requests of an answer that were not taken up yet and says so in the conversation.

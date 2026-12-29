@@ -7,12 +7,13 @@ import (
 
 	"github.com/erdajt/wraith/internal/modeltool"
 	"github.com/erdajt/wraith/internal/ollama"
+	"github.com/erdajt/wraith/internal/session"
 	"github.com/openai/openai-go/v3/packages/respjson"
 	"github.com/openai/openai-go/v3/responses"
 )
 
 type responseCall struct {
-	call       ollama.Call
+	call       session.Call
 	index      int64
 	indexed    bool
 	id, callID string
@@ -76,7 +77,7 @@ func (calls *responseCalls) take(event responses.ResponseStreamEventUnion) ([]ol
 			return nil, &ollama.ActionError{Problem: "native request is unknown or one too many"}
 		}
 		index = len(*calls)
-		*calls = append(*calls, responseCall{call: ollama.Call{Name: name, Arguments: json.RawMessage(arguments)}, index: event.OutputIndex, indexed: indexed, id: id, callID: callID, argsDone: done, closed: done})
+		*calls = append(*calls, responseCall{call: session.Call{Name: name, Arguments: json.RawMessage(arguments)}, index: event.OutputIndex, indexed: indexed, id: id, callID: callID, argsDone: done, closed: done})
 		return []ollama.CallDelta{{Index: index, Name: name, Arguments: arguments}}, nil
 	}
 

@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/erdajt/wraith/internal/modeltool"
+	"github.com/erdajt/wraith/internal/session"
 )
 
 var runReference = regexp.MustCompile(`\bid: ([a-f0-9]{6,24})\b`)
@@ -26,6 +27,37 @@ func TrackedID(ids map[string]bool, id string) bool {
 		}
 	}
 	return false
+}
+
+// RedactCall redacts the values of a call and keeps known command ids.
+func RedactCall(call session.Call, redact func(string) string, ids map[string]bool) (session.Call, error) {
+	if call.Name == CommandTool {
+		request, err := Command(call)
+		if err == nil {
+			call.Arguments = redactCommand(request, redact)
+		}
+		return call, err
+	}
+	arguments, err := redactArguments(call.Arguments, redact, ids)
+	call.Arguments = arguments
+	return call, err
+}
+
+// redactCommand writes a command request with its words redacted.
+func redactCommand(request *CommandRequest, redact func(string) string) []byte {
+	request.Command, request.Reason, request.Title = redact(request.Command), redact(request.Reason), redact(request.Title)
+	data, _ := json.Marshal(request)
+	return data
+}
+
+// redactArguments redacts every value of a tool's arguments but known command ids.
+func redactArguments(arguments json.RawMessage, redact func(string) string, ids map[string]bool) (json.RawMessage, error) {
+	return modeltool.TransformArguments(arguments, func(value string) (string, error) {
+		if TrackedID(ids, value) {
+			return value, nil
+		}
+		return redact(value), nil
+	})
 }
 
 // RedactActions redacts content while preserving action syntax and known command ids.
@@ -55,8 +87,7 @@ func RedactActions(content string, redact func(string) string, ids map[string]bo
 				if err != nil {
 					continue
 				}
-				request.Command, request.Reason, request.Title = redact(request.Command), redact(request.Reason), redact(request.Title)
-				data, _ = json.Marshal(request)
+				data = redactCommand(request, redact)
 			} else {
 				var request ToolRequest
 				if err := decodeObject(section.text, &request); err != nil {
@@ -66,12 +97,7 @@ func RedactActions(content string, redact func(string) string, ids map[string]bo
 					request.ID = redact(request.ID)
 				}
 				if request.Tool == "extension" {
-					arguments, err := modeltool.TransformArguments(request.Arguments, func(value string) (string, error) {
-						if TrackedID(ids, value) {
-							return value, nil
-						}
-						return redact(value), nil
-					})
+					arguments, err := redactArguments(request.Arguments, redact, ids)
 					if err != nil {
 						replacements = append(replacements, replacement{section.start, section.end, "[invalid private extension arguments]\n"})
 						continue

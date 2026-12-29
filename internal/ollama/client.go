@@ -55,9 +55,8 @@ type Request struct {
 	Options          Options           `json:"options"`
 }
 type Response struct {
-	Calls        []Call          `json:"-"`
+	Calls        []session.Call  `json:"-"`
 	Drafts       []CallDelta     `json:"-"`
-	Further      []string        `json:"-"`
 	Thinks       bool            `json:"-"`
 	Stage        string          `json:"-"`
 	Message      session.Message `json:"message"`
@@ -241,7 +240,7 @@ func (c *Client) Chat(ctx context.Context, req Request, emit func(Response)) (Re
 	s.Buffer(make([]byte, 64<<10), 4<<20)
 	var result Response
 	var content, thinking strings.Builder
-	var calls []Call
+	var calls []session.Call
 
 	for s.Scan() {
 		if len(bytes.TrimSpace(s.Bytes())) == 0 {
@@ -273,7 +272,7 @@ func (c *Client) Chat(ctx context.Context, req Request, emit func(Response)) (Re
 				return result, &ActionError{Problem: "native request is unavailable, one too many or exceeds its size limit"}
 			}
 			chunk.Drafts = append(chunk.Drafts, CallDelta{Index: len(calls), Name: call.Function.Name, Arguments: string(call.Function.Arguments)})
-			calls = append(calls, Call{Name: call.Function.Name, Arguments: call.Function.Arguments})
+			calls = append(calls, session.Call{Name: call.Function.Name, Arguments: call.Function.Arguments})
 		}
 
 		content.WriteString(chunk.Message.Content)

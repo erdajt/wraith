@@ -211,10 +211,10 @@ func TestSeveralNativeCallsOfOneAnswerComeInTheirOrder(t *testing.T) {
 		t.Fatalf("same-name calls lost their draft order: %+v", drafts)
 	}
 	first, firstErr := contextual.RequestedCommand(result.Message.Content)
-	if err != nil || firstErr != nil || first == nil || first.Command != "printf one" || len(result.Further) != 1 || !strings.HasPrefix(result.Message.Content, "two checks") {
-		t.Fatalf("the first call: %+v %v %v further=%v", first, err, firstErr, result.Further)
+	if err != nil || firstErr != nil || first == nil || first.Command != "printf one" || len(result.Calls) != 2 || !strings.HasPrefix(result.Message.Content, "two checks") {
+		t.Fatalf("the first call: %+v %v %v calls=%v", first, err, firstErr, result.Calls)
 	}
-	if second, err := contextual.RequestedCommand(result.Further[0]); err != nil || second == nil || second.Command != "printf two" {
+	if second, err := contextual.Command(result.Calls[1]); err != nil || second.Command != "printf two" {
 		t.Fatalf("the second call: %+v %v", second, err)
 	}
 	request.ExecutionMode = "blocks"

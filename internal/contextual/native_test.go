@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"github.com/erdajt/wraith/internal/modeltool"
-	"github.com/erdajt/wraith/internal/ollama"
 
 	"github.com/erdajt/wraith/internal/session"
 )
@@ -39,7 +38,7 @@ func TestNativeRequestsUseCanonicalActionValidation(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			content, err := NormalizeAction(tc.mode, "checking", []ollama.Call{{Name: tc.tool, Arguments: json.RawMessage(tc.arguments)}}, catalog)
+			content, err := NormalizeAction(tc.mode, "checking", []session.Call{{Name: tc.tool, Arguments: json.RawMessage(tc.arguments)}}, catalog)
 			if (err == nil) != tc.valid {
 				t.Fatalf("unexpected validation: %v", err)
 			}
@@ -63,14 +62,14 @@ func TestNativeRequestsUseCanonicalActionValidation(t *testing.T) {
 
 func TestMixedOrMultipleNativeRequestsAreRejected(t *testing.T) {
 	t.Parallel()
-	call := ollama.Call{Name: "request_command", Arguments: json.RawMessage(`{"command":"true","reason":"check"}`)}
-	for _, calls := range [][]ollama.Call{nil, {call, call}} {
+	call := session.Call{Name: "request_command", Arguments: json.RawMessage(`{"command":"true","reason":"check"}`)}
+	for _, calls := range [][]session.Call{nil, {call, call}} {
 		if _, err := NormalizeAction("agent", "", calls); err == nil {
 			t.Fatal("accepted wrong call count")
 		}
 	}
 	for _, content := range []string{"```wraith-run\n{}\n```", "```text\nwraith-run {}\n```", string(call.Arguments), "```sh\nprintf ready", "~~~text\nexample", "````markdown\nexample"} {
-		if _, err := NormalizeAction("agent", content, []ollama.Call{call}); err == nil {
+		if _, err := NormalizeAction("agent", content, []session.Call{call}); err == nil {
 			t.Fatal("accepted mixed actions")
 		}
 	}
@@ -92,7 +91,7 @@ func TestCommandNotificationSurvivesTextNativeAndReplay(t *testing.T) {
 			valid := value == "" || value == "true" || value == "false"
 			text := OneFence("```json\n" + body + "\n```")
 			request, textErr := RequestedCommand(text)
-			native, nativeErr := NormalizeAction(mode, "", []ollama.Call{{Name: "request_command", Arguments: json.RawMessage(body)}})
+			native, nativeErr := NormalizeAction(mode, "", []session.Call{{Name: "request_command", Arguments: json.RawMessage(body)}})
 			if (schema.Validate([]byte(body)) == nil) != valid || (textErr == nil) != valid || (nativeErr == nil) != valid {
 				t.Fatalf("%s notify=%s validation mismatch: %v, %v", mode, value, textErr, nativeErr)
 			}

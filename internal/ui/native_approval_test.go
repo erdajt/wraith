@@ -109,7 +109,7 @@ func TestNativeRequestRequiresDecisionAndPreservesEvidencePolicy(t *testing.T) {
 
 func TestNativeRequestCannotReappearOnSessionReload(t *testing.T) {
 	a := fixture(t)
-	content, err := contextual.NormalizeAction("agent", "", []ollama.Call{{Name: "request_command", Arguments: json.RawMessage(`{"command":"printf ready","reason":"check"}`)}})
+	content, err := contextual.NormalizeAction("agent", "", []session.Call{{Name: "request_command", Arguments: json.RawMessage(`{"command":"printf ready","reason":"check"}`)}})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -86,10 +86,10 @@ func TestAnthropicNativeCallUsesCanonicalContinuationWithoutThinkingEnvelope(t *
 	if err != nil || decodeErr != nil || command == nil || command.Command != "printf ready" {
 		t.Fatalf("native call failed: %+v, %v, %v", result, err, decodeErr)
 	}
-	if len(result.Further) != 1 {
-		t.Fatalf("second call missing: %+v", result.Further)
+	if len(result.Calls) != 2 {
+		t.Fatalf("second call missing: %+v", result.Calls)
 	}
-	if second, err := contextual.RequestedCommand(result.Further[0]); err != nil || second == nil || second.Command != "printf second" {
+	if second, err := contextual.Command(result.Calls[1]); err != nil || second.Command != "printf second" {
 		t.Fatalf("second call changed: %+v, %v", second, err)
 	}
 	request.Messages = []session.Message{result.Message, {Role: "user", Content: "command completed"}}

@@ -83,10 +83,7 @@ func (c *Client) ChatWithRepair(ctx context.Context, request ollama.Request, emi
 			if one := contextual.OneFence(result.Message.Content); request.ExecutionMode != "" && request.CompactionTask == "" && request.Format == nil && one != result.Message.Content {
 				result.Message.Content, sent = one, len(one)
 			}
-			rejected = c.checkRequests(result.Message.Content, request, false)
-			for i := 0; i < len(result.Further) && rejected == nil; i++ {
-				rejected = c.checkRequests(result.Further[i], request, true)
-			}
+			result.Calls, rejected = c.requested(result, request)
 		}
 
 		if rejected == nil && result.Reason != "length" {
@@ -106,14 +103,18 @@ func (c *Client) ChatWithRepair(ctx context.Context, request ollama.Request, emi
 		}
 
 		result.Message.Content = contextual.RedactActions(result.Message.Content, c.Variables.Redact, ids)
-		for i := range result.Further {
-			result.Further[i] = contextual.RedactActions(result.Further[i], c.Variables.Redact, ids)
+		for i, call := range result.Calls {
+			var err error
+			if result.Calls[i], err = contextual.RedactCall(call, c.Variables.Redact, ids); err != nil && rejected == nil {
+				rejected = err
+			}
 		}
 		result.Message.Thinking = c.Variables.Redact(result.Message.Thinking)
 		last = result
 		if rejected == nil {
 			return result, nil
 		}
+		last.Calls = nil
 
 		problem := c.Variables.Redact(rejected.Error())
 		if attempt == 3 {
@@ -160,32 +161,44 @@ func (c *Client) ChatWithRepair(ctx context.Context, request ollama.Request, emi
 	return last, errors.New("response repair stopped")
 }
 
-// checkRequests holds what an answer asks for to the rules of its references, its request and its tool.
-// further is a request beyond the answer's first: a block of its own that has to be one request.
-func (c *Client) checkRequests(content string, request ollama.Request, further bool) error {
-	command, err := contextual.RequestedCommand(content)
+// requested returns the calls of an answer, read from its text where the model has no native calls, and says what
+// is wrong with one: with its references, its command or its arguments.
+func (c *Client) requested(result ollama.Response, request ollama.Request) ([]session.Call, error) {
+	calls := result.Calls
+	if len(calls) == 0 {
+		_, call, err := contextual.Take(result.Message.Content)
+		if err != nil {
+			return nil, err
+		}
+		if call == nil && request.ExecutionMode == "agent" && request.CompactionTask == "" && request.Format == nil {
+			return nil, contextual.UnclearCommandIntent(result.Message.Content)
+		}
+		if call != nil {
+			calls = []session.Call{*call}
+		}
+	}
+	for _, call := range calls {
+		if err := c.checkCall(call, request); err != nil {
+			return calls, err
+		}
+	}
+	return calls, nil
+}
+
+// checkCall holds a call to the rules of its references and of its command or tool.
+func (c *Client) checkCall(call session.Call, request ollama.Request) error {
+	if call.Name != contextual.CommandTool {
+		if err := contextual.ValidateTool(&contextual.ToolRequest{Tool: "extension", Name: call.Name, Arguments: call.Arguments}, request.ExecutionMode, c.extensionCatalog(request)); err != nil {
+			return err
+		}
+		return c.validateExtensionArguments(call.Name, call.Arguments, request)
+	}
+	command, err := contextual.Command(call)
 	if err != nil {
 		return err
 	}
-	tool, err := contextual.RequestedTool(content)
-	if err != nil {
+	if _, err := c.Variables.Validate(command.Command+"\n"+command.Reason, true); err != nil {
 		return err
 	}
-	switch {
-	case command != nil && tool != nil, further && command == nil && tool == nil:
-		return errors.New("request one command or tool per response")
-	case command == nil && tool == nil && request.ExecutionMode == "agent" && request.CompactionTask == "" && request.Format == nil:
-		return contextual.UnclearCommandIntent(content)
-	case tool != nil:
-		if err := contextual.ValidateTool(tool, request.ExecutionMode, c.extensionCatalog(request)); err != nil {
-			return err
-		}
-		return c.validateExtensionArguments(tool.Name, tool.Arguments, request)
-	case command != nil:
-		if _, err := c.Variables.Validate(command.Command+"\n"+command.Reason, true); err != nil {
-			return err
-		}
-		return c.Variables.CheckCommand(command.Command)
-	}
-	return nil
+	return c.Variables.CheckCommand(command.Command)
 }

@@ -46,7 +46,7 @@ type conversation struct {
 	cuts                           int
 
 	pendingTool  *contextual.ToolRequest
-	further      []string
+	further      []session.Call
 	call         *toolCall
 	proposal     *proposal
 	policySerial uint64

@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/erdajt/wraith/internal/modeltool"
-	"github.com/erdajt/wraith/internal/ollama"
+	"github.com/erdajt/wraith/internal/session"
 )
 
 const taskID = "0123456789abcdef01234567"
@@ -71,7 +71,7 @@ func TestTheCoreOffersOnlyTheCommandRequest(t *testing.T) {
 		}
 	}
 
-	call := []ollama.Call{{Name: "task_output", Arguments: json.RawMessage(`{"id":"` + taskID + `","offset":3}`)}}
+	call := []session.Call{{Name: "task_output", Arguments: json.RawMessage(`{"id":"` + taskID + `","offset":3}`)}}
 	if content, err := NormalizeAction("agent", "", call); err == nil || content != "" {
 		t.Fatalf("a call to a tool nothing offers was accepted: %q", content)
 	}

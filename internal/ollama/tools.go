@@ -16,11 +16,6 @@ type Function struct {
 // MaxCalls bounds the requests one answer may make.
 const MaxCalls = 8
 
-type Call struct {
-	Name      string
-	Arguments json.RawMessage
-}
-
 type CallDelta struct {
 	Index     int
 	Name      string

@@ -74,7 +74,7 @@ func TestOllamaNativeActionContinuesWithItsCallAndResult(t *testing.T) {
 		t.Fatalf("available native arguments were not previewed exactly once: %+v", drafts)
 	}
 	command, decodeErr := contextual.RequestedCommand(result.Message.Content)
-	if err != nil || decodeErr != nil || command == nil || command.Command != "printf wraith::TARGET" || streamed.String() != result.Message.Content || len(result.Calls) > 0 {
+	if err != nil || decodeErr != nil || command == nil || command.Command != "printf wraith::TARGET" || streamed.String() != result.Message.Content || len(result.Calls) != 1 || string(result.Calls[0].Arguments) != `{"command":"printf wraith::TARGET","reason":"check output"}` {
 		t.Fatalf("native approval request failed: %+v, %v, %v", result, err, decodeErr)
 	}
 	request.Messages = append(request.Messages, result.Message, session.Message{Role: "user", Automated: true, Content: "command completed: private.example"}, session.Message{Role: "assistant", Content: "```wraith-run\n{\"command\":\"id\",\"reason\":\"never answered\"}\n```"}, session.Message{Role: "user", Content: "stop"})

@@ -160,7 +160,7 @@ func TestLuaProviderTakesEarlierCallsAsCallsWhenItAsks(t *testing.T) {
 end
 wraith.providers.register("replaying",provider(true))
 wraith.providers.register("plain",provider(false))`)
-	request, _ := contextual.NormalizeAction("agent", "", []ollama.Call{{Name: "request_command", Arguments: []byte(`{"command":"printf ready","reason":"check"}`)}})
+	request, _ := contextual.NormalizeAction("agent", "", []session.Call{{Name: "request_command", Arguments: []byte(`{"command":"printf ready","reason":"check"}`)}})
 	history := []session.Message{{Role: "user", Content: "print it"}, {Role: "assistant", Content: request}, {Role: "user", Automated: true, Content: "ready"}}
 	err := runTransport(t, a, func() error {
 		for _, name := range []string{"replaying", "plain"} {

@@ -13,6 +13,7 @@ import (
 	"github.com/erdajt/wraith/internal/modeltool"
 	"github.com/erdajt/wraith/internal/ollama"
 	"github.com/erdajt/wraith/internal/plugin"
+	"github.com/erdajt/wraith/internal/session"
 )
 
 type luaProvider struct {
@@ -213,7 +214,7 @@ func (p *luaProvider) Chat(ctx context.Context, request ollama.Request, emit fun
 			if strings.TrimSpace(call.Name) == "" || len(call.Name) > 128 || len(call.Arguments) > modeltool.MaxArguments || len(call.Arguments) == 0 || bytes.TrimSpace(call.Arguments)[0] != '{' || delta.Reason == "length" {
 				return result, errors.New("extension provider returned an invalid native call")
 			}
-			response.Calls = append(response.Calls, ollama.Call{Name: call.Name, Arguments: call.Arguments})
+			response.Calls = append(response.Calls, session.Call{Name: call.Name, Arguments: call.Arguments})
 		}
 		if event.Final && response.Reason == "" {
 			response.Reason = "stop"

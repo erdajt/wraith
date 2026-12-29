@@ -175,7 +175,7 @@ func (a *API) Anthropic(ctx context.Context, req ollama.Request, emit func(ollam
 	defer stream.Close()
 	result := ollama.Response{Message: session.Message{Role: "assistant"}}
 
-	var calls []ollama.Call
+	var calls []session.Call
 	callIndex := -1
 	callClosed := true
 	take := func(event anthropic.MessageStreamEventUnion) error {
@@ -200,7 +200,7 @@ func (a *API) Anthropic(ctx context.Context, req ollama.Request, emit func(ollam
 				if strings.TrimSpace(event.ContentBlock.JSON.Input.Raw()) != "{}" {
 					return &ollama.ActionError{Problem: "native request must stream arguments after its empty input object"}
 				}
-				callIndex, callClosed, calls = int(event.Index), false, append(calls, ollama.Call{Name: event.ContentBlock.Name})
+				callIndex, callClosed, calls = int(event.Index), false, append(calls, session.Call{Name: event.ContentBlock.Name})
 				drafts = append(drafts, ollama.CallDelta{Index: len(calls) - 1, Name: event.ContentBlock.Name})
 			}
 			text, thinking = event.ContentBlock.Text, event.ContentBlock.Thinking

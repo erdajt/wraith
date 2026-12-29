@@ -81,7 +81,7 @@ func (a *API) OpenAI(ctx context.Context, req ollama.Request, emit func(ollama.R
 	defer response.Body.Close()
 
 	var content, thinking strings.Builder
-	var calls []ollama.Call
+	var calls []session.Call
 	var callIDs []string
 	ended := false
 	err = readSSE(response.Body, func(_ string, data []byte) error {
@@ -142,7 +142,7 @@ func (a *API) OpenAI(ctx context.Context, req ollama.Request, emit func(ollama.R
 					return &ollama.ActionError{Problem: "native request is unavailable, one too many or out of order"}
 				}
 				if delta.Index == len(calls) {
-					calls, callIDs = append(calls, ollama.Call{}), append(callIDs, "")
+					calls, callIDs = append(calls, session.Call{}), append(callIDs, "")
 				}
 				call, callID := &calls[delta.Index], &callIDs[delta.Index]
 				if delta.ID != "" {

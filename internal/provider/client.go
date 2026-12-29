@@ -242,26 +242,18 @@ func (c *Client) Chat(ctx context.Context, request ollama.Request, emit func(oll
 	if len(calls) > 1 && request.ExecutionMode != "agent" {
 		return result, &ollama.ActionError{Problem: "request exactly one native action per response"}
 	}
-	content := result.Message.Content
-	for i, call := range calls {
-		said := ""
-		if i == 0 {
-			said = content
-		}
-		block, err := contextual.NormalizeAction(request.ExecutionMode, said, []ollama.Call{call}, c.extensionCatalog(request))
-		if err != nil {
-			return result, &ollama.ActionError{Problem: err.Error()}
-		}
-		if i == 0 {
-			content = block
-		} else {
-			result.Further = append(result.Further, block)
-		}
+	catalog := c.extensionCatalog(request)
+	content, err := contextual.NormalizeAction(request.ExecutionMode, result.Message.Content, calls[:1], catalog)
+	for i := 0; i < len(calls) && err == nil; i++ {
+		calls[i], err = contextual.CheckCall(request.ExecutionMode, calls[i], catalog)
+	}
+	if err != nil {
+		return result, &ollama.ActionError{Problem: err.Error()}
 	}
 	if ctx.Err() != nil {
 		return result, ctx.Err()
 	}
-	result.Message.Content = content
+	result.Message.Content, result.Calls = content, calls
 	return result, nil
 }
 

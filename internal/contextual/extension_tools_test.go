@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/erdajt/wraith/internal/modeltool"
-	"github.com/erdajt/wraith/internal/ollama"
+	"github.com/erdajt/wraith/internal/session"
 )
 
 func TestExtensionCallsNormalizeAgainstFrozenSchemas(t *testing.T) {
@@ -14,8 +14,8 @@ func TestExtensionCallsNormalizeAgainstFrozenSchemas(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	call := ollama.Call{Name: "inspect", Arguments: json.RawMessage(`{"path":"wraith::TARGET"}`)}
-	content, err := NormalizeAction("agent", "inspect metadata", []ollama.Call{call}, catalog)
+	call := session.Call{Name: "inspect", Arguments: json.RawMessage(`{"path":"wraith::TARGET"}`)}
+	content, err := NormalizeAction("agent", "inspect metadata", []session.Call{call}, catalog)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -29,17 +29,17 @@ func TestExtensionCallsNormalizeAgainstFrozenSchemas(t *testing.T) {
 	if display := DisplayContent(content); strings.Contains(display, "wraith-tool") || !strings.Contains(display, "[tool · inspect]") {
 		t.Fatalf("extension protocol leaked into display: %s", display)
 	}
-	if _, err := NormalizeAction("blocks", "", []ollama.Call{call}, catalog); err != nil {
+	if _, err := NormalizeAction("blocks", "", []session.Call{call}, catalog); err != nil {
 		t.Fatalf("an extension is not available in blocks mode: %v", err)
 	}
-	if _, err := NormalizeAction("", "", []ollama.Call{call}, catalog); err == nil {
+	if _, err := NormalizeAction("", "", []session.Call{call}, catalog); err == nil {
 		t.Fatal("extension available in a request that takes no requests")
 	}
-	if _, err := NormalizeAction("agent", "", []ollama.Call{call}); err == nil {
+	if _, err := NormalizeAction("agent", "", []session.Call{call}); err == nil {
 		t.Fatal("unadvertised extension accepted")
 	}
 	call.Arguments = json.RawMessage(`{"path":false}`)
-	if _, err := NormalizeAction("agent", "", []ollama.Call{call}, catalog); err == nil {
+	if _, err := NormalizeAction("agent", "", []session.Call{call}, catalog); err == nil {
 		t.Fatal("schema-invalid native call accepted")
 	}
 }

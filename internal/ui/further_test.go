@@ -1,23 +1,27 @@
 package ui
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/erdajt/wraith/internal/contextual"
 	"github.com/erdajt/wraith/internal/ollama"
 	"github.com/erdajt/wraith/internal/session"
 )
 
 // severally feeds an answer that asks for three commands at once.
 func severally(a *App) {
-	block := func(command string) string {
-		return "```wraith-run\n{\"command\":\"" + command + "\",\"reason\":\"test\"}\n```"
+	var calls []session.Call
+	for _, command := range []string{"printf one", "printf two", "printf three"} {
+		calls = append(calls, session.Call{Name: contextual.CommandTool, Arguments: json.RawMessage(`{"command":"` + command + `","reason":"test"}`)})
 	}
+	content := contextual.Put(session.Message{Role: "assistant", Content: "three checks", Call: &calls[0]})
 	a.generation, a.agentStopped = session.ID(), false
 	a.busy = true
-	a.receive(streamMsg{Final: true, Chunk: ollama.Response{Done: true, Further: []string{block("printf two"), block("printf three")}, Message: session.Message{Role: "assistant", Content: "three checks\n" + block("printf one")}}})
+	a.receive(streamMsg{Final: true, Chunk: ollama.Response{Done: true, Calls: calls, Message: session.Message{Role: "assistant", Content: content}}})
 }
 
 // TestSeveralRequestsOfOneAnswerRunInTheirOrderBeforeTheModelIsAskedAgain gives each request an answer of its
@@ -82,5 +86,20 @@ func TestADeclinedRequestDropsTheOnesAfterItAndSaysSo(t *testing.T) {
 	}
 	if len(a.further) != 0 || a.proposal != nil || len(a.jobs.Snapshot()) != 0 || !strings.Contains(said, "2 more of the requests in that answer did not start: the user declined the one before them.") {
 		t.Fatalf("the later requests were kept or not named: further=%d\n%s", len(a.further), said)
+	}
+}
+
+// TestALaterRequestOfAnAnswerKeepsItsPrivateValuesHidden saves the reference in place of the value it stands for.
+func TestALaterRequestOfAnAnswerKeepsItsPrivateValuesHidden(t *testing.T) {
+	a := fixture(t)
+	requests(a)
+	a.environmentCommand("set TARGET=two", false)
+	a.popup = nil
+	severally(a)
+	a.approvalAction("run")
+	finishJobs(t, a)
+	last := a.Session.Messages[len(a.Session.Messages)-1]
+	if last.Role != "assistant" || !strings.Contains(last.Content, "printf wraith::TARGET") || a.proposal == nil || a.proposal.Command != "printf wraith::TARGET" {
+		t.Fatalf("the second request was not saved with its value hidden: %q", last.Content)
 	}
 }
