@@ -47,6 +47,7 @@ type WorkspaceOptions struct {
 	MaxTokens int          `json:"max_tokens"`
 
 	EditText
+	Direct bool `json:"direct"`
 }
 
 // AskMessage is one message of what a package asks the model.
@@ -81,6 +82,7 @@ var workspaceFields = map[string]string{
 	"blocks.list":       "",
 	"model.ask":         "messages format max_tokens timeout_ms",
 	"editor.open":       "text language",
+	"terminals.paste":   "buffer text direct",
 }
 
 // Validate checks query bounds independently of the Lua caller before host work starts.
@@ -104,8 +106,11 @@ func (q WorkspaceQuery) Validate() error {
 	if job && o.ID == "" {
 		return errors.New("command id is required")
 	}
-	if (q.Kind == "terminals.text") != (o.Buffer != "") || len(o.Buffer) > 256 {
-		return errors.New("a terminal's text is read by its buffer id")
+	if (q.Kind == "terminals.text" || q.Kind == "terminals.paste") != (o.Buffer != "") || len(o.Buffer) > 256 {
+		return errors.New("a terminal is named by its buffer id")
+	}
+	if q.Kind == "terminals.paste" && strings.TrimSpace(o.Text) == "" {
+		return errors.New("there is no text to paste")
 	}
 	if o.Session != "" && o.Directory != "" {
 		return errors.New("choose session or directory scope")

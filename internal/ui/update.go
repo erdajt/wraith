@@ -151,6 +151,9 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			p.PTY.CancelPaste(p.PasteID)
 			p.PasteCancelled = true
 			a.notice = "shell did not acknowledge insertion · command retained; ctrl+c interrupts, restarting the shell resets it"
+			if p.Paste != nil {
+				a.notice = "the shell did not take the text · ctrl+c interrupts, restarting the shell resets it"
+			}
 		}
 		return a, nil
 	case terminalMsg:

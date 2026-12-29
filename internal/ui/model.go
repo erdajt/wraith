@@ -63,6 +63,7 @@ type pane struct {
 	Pending, Path, Language string
 	PasteID                 string
 	PasteCancelled          bool
+	Paste                   *workspaceQueryState
 	Err                     string
 }
 type tick time.Time

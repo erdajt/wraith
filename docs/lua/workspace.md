@@ -40,6 +40,7 @@ all methods take an options table and callback, then return an opaque query ID. 
 | `blocks.list` | none | the commands the assistant suggested and that can still be run |
 | `model.ask` | `messages`, `format`, `max_tokens`, `timeout_ms` | what the model answered |
 | `editor.open` | `text`, `language` | what the user made of a text |
+| `terminals.paste` | `buffer`, `text`, `direct` | whether a shell has a text on its line |
 
 prefix each method with `wraith.`. pass `{}` when no options are needed. unknown fields are rejected. session and command IDs use the native 24-character lowercase hexadecimal format. omission of a session ID selects the current conversation; command IDs are required for direct command reads.
 
@@ -51,7 +52,7 @@ ctx.data = { id = query_id, kind = "jobs.list", ok = false,
   error = { code = "stale_revision", message = "..." } }
 ```
 
-error codes include `cancelled`, `deadline`, `not_found`, `withheld`, `wrong_directory`, `stale_revision`, `limit` and `io`. [`model.ask`](#ask-the-model) adds `held` and `provider`, and [`editor.open`](#a-text-in-the-users-editor) `failed`, `too_large` and `refused`. inspect the message for the failed record or bound. unreadable catalog records appear in `page.errors`; they do not silently disappear or stop later pages.
+error codes include `cancelled`, `deadline`, `not_found`, `withheld`, `wrong_directory`, `stale_revision`, `limit` and `io`. [`model.ask`](#ask-the-model) adds `held` and `provider`, and [`editor.open`](#a-text-in-the-users-editor) `failed`, `too_large` and `refused`. [`terminals.paste`](#a-text-on-the-line-of-a-shell) uses `refused` and `busy`. inspect the message for the failed record or bound. unreadable catalog records appear in `page.errors`; they do not silently disappear or stop later pages.
 
 ## catalog pages
 
@@ -230,8 +231,36 @@ behind `wraith.capabilities.terminals`, a shell is a buffer. `wraith.terminals.o
 | `blocks.list({}, callback)` | `{ items }`, oldest first; each item has `id`, `number`, `language`, `first`, `text`, `message`, `answer` and `selected`. behind `wraith.capabilities.blocks` |
 | `blocks.act(id, action)` | `edit` opens the command in the editor, `run` asks for approval and runs it, `view` shows it whole; an id the conversation no longer holds is refused with a notice |
 | `terminals.send(buffer, text)` | types up to 64 KiB into the program; refused while a command is staged or being placed |
+| `terminals.paste({ buffer, text, direct }, callback)` | puts a text on the empty line of a shell [without running it](#a-text-on-the-line-of-a-shell) |
 
 a mapping in mode `terminal`, global or [local to the buffer](surfaces.md#local-mappings), runs when its keys complete, but never holds a key back: each key reaches the program as it is typed. a mapping that is also the start of a longer one runs when the key timeout passes without the next key. `terminals_changed` carries the same items as `terminals.list`. wraith emits `terminal_wanted` with `{ buffer, name, reason }`. reason `stage` means it has a command to stage and no shell has the keyboard: `buffer` is the shell that had it last, or empty, and the command is staged in the shell an extension shows. reason `toggle` comes from the `terminal.overlay` and `terminal.side` actions, with `name` `scratch` or `side`. `terminals.send` and `terminals.restart` work on a buffer opened earlier in the same callback, and from a timer while a dialog is open. a shell's output goes into a model request when it is shared, and before each request when `execution.auto_share` is on.
+
+### a text on the line of a shell
+
+`terminals.paste`, behind `wraith.capabilities.terminals_paste`, puts a command where the user can read it, change it and press enter. it also works in the callback that opened the terminal.
+
+```lua
+wraith.terminals.paste({ buffer = shell, text = "make test" }, function(ctx)
+  if ctx.data.ok and ctx.data.result.status == "occupied" then
+    wraith.notify("clear the line first")
+  end
+end)
+```
+
+the result is `{ status, reason }`:
+
+| status | meaning |
+| --- | --- |
+| `inserted` | the text is on the line, and nothing ran |
+| `occupied` | the user has something on that line, which stays as it is |
+| `cancelled` | the shell showed no empty line within three seconds, the user pressed `esc`, or the package called `wraith.workspace.cancel`. the text was taken back, and you hear so when the shell shows its next line |
+| `failed` | the shell ended or was started again, with the reason |
+| `manual` | the shell cannot tell whether its line is empty, so nothing was written |
+| `sent` | the text was written to such a shell with `direct = true` |
+
+only zsh started as `zsh` or `zsh -i` can tell. for any other program ask the user before you paste with `direct = true`, because the text lands behind whatever is on the line. a text of several lines is then refused unless the program takes bracketed paste. zsh ignores `direct`.
+
+`wraith.workspace.cancel` takes the text back but does not decide the answer: when the shell was faster you still hear `inserted`. private values are filled in and quoted as for [`jobs.start`](#commands-and-output), and a reference that cannot be filled in is `refused`, as is a text with control characters. a terminal takes one text at a time and is `busy` until then. until the shell answers its keys are held back, also from a program that runs in it: `ctrl+c` interrupts that program, and the shell answers. when the package is gone the text is taken back and the callback does not run.
 
 ## lifecycle events
 

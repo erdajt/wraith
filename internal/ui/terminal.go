@@ -59,6 +59,7 @@ func (a *App) settleShells() tea.Cmd {
 	for id, p := range a.shells {
 		if buffer, ok := a.surfaceBuffers[id]; !ok || buffer.Terminal == nil {
 			delete(a.shells, id)
+			commands = append(commands, a.answerPaste(p, "failed", "the terminal was closed"))
 			if p.PTY != nil {
 				p.PTY.Close()
 			}
@@ -208,7 +209,11 @@ func (a *App) drifted(running *terminal.PTY, output *terminalMsg, paste *pasteMs
 		}
 	case !paste.Open:
 		running.Pastes = nil
+		if p.Paste != nil {
+			p.Paste, p.PasteID = nil, ""
+		}
 	case paste.Event.ID == p.PasteID:
+		p.Paste = nil
 		if p.PasteID = ""; paste.Event.Status == "inserted" {
 			p.Pending = ""
 		}

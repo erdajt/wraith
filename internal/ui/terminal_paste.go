@@ -35,7 +35,7 @@ func (a *App) insertSaved(shell string) tea.Cmd {
 	p.PasteID, p.PasteCancelled = id, false
 	a.notice = "waiting for an empty shell prompt · esc cancels insertion"
 	pty := p.PTY
-	return tea.Tick(3*time.Second, func(time.Time) tea.Msg { return pasteTimeoutMsg{Shell: shell, PTY: pty, ID: id} })
+	return tea.Tick(pasteTime, func(time.Time) tea.Msg { return pasteTimeoutMsg{Shell: shell, PTY: pty, ID: id} })
 }
 
 // pasted applies acknowledgements only to the matching pane and saved payload.
@@ -46,6 +46,10 @@ func (a *App) pasted(m pasteMsg) tea.Cmd {
 	}
 	if !m.Open {
 		p.PTY.Pastes = nil
+		if p.Paste != nil {
+			p.PTY.CancelPaste(p.PasteID)
+			return tea.Batch(a.answerPaste(p, "failed", "the shell can no longer say what became of the text"), a.readTerminal(m.ID))
+		}
 		if p.PasteID != "" {
 			p.PTY.CancelPaste(p.PasteID)
 			a.notice = "shell insertion outcome is unknown · restart the shell before reinserting; saved command retained"
@@ -54,6 +58,9 @@ func (a *App) pasted(m pasteMsg) tea.Cmd {
 	}
 	if m.Event.ID != p.PasteID {
 		return a.readTerminal(m.ID)
+	}
+	if p.Paste != nil {
+		return tea.Batch(a.answerPaste(p, m.Event.Status, ""), a.readTerminal(m.ID))
 	}
 	p.PasteID = ""
 	switch m.Event.Status {

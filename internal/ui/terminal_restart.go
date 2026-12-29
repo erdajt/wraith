@@ -15,6 +15,9 @@ func (a *App) terminalExited(m terminalMsg) tea.Cmd {
 	if m.Event.Err != nil && !errors.Is(m.Event.Err, io.EOF) {
 		p.Err, p.Exited = "shell stopped: "+m.Event.Err.Error(), false
 	}
+	if p.Paste != nil {
+		return a.answerPaste(p, "failed", "the shell ended")
+	}
 	if p.PasteID != "" {
 		p.PasteID, p.PasteCancelled = "", false
 		a.notice = "shell ended before it acknowledged the insertion · saved command retained"
@@ -29,6 +32,7 @@ func (a *App) restartShell(id string) tea.Cmd {
 		a.notice = "that terminal is no longer open"
 		return nil
 	}
+	failed := a.answerPaste(p, "failed", "the shell was restarted")
 	if p.PTY != nil {
 		p.PTY.Close()
 	}
@@ -36,7 +40,7 @@ func (a *App) restartShell(id string) tea.Cmd {
 	next := &pane{Owner: p.Owner, Name: p.Name, Spec: p.Spec, Restarts: p.Restarts + 1, Pending: p.Pending, Path: p.Path, Language: p.Language}
 	next.Screen = terminal.NewScreen(width, height, a.scrollback(p.Spec))
 	a.shells[id] = next
-	cmd := a.launch(id, next)
+	cmd := tea.Batch(failed, a.launch(id, next))
 	if next.Pending != "" && next.Err == "" {
 		a.notice = "shell restarted · saved command retained for manual insertion"
 		return cmd

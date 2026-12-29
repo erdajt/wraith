@@ -3,7 +3,7 @@
 wraith = wraith or {}
 
 ---@class Wraith.QueryError
----@field code 'cancelled'|'deadline'|'not_found'|'withheld'|'wrong_directory'|'stale_revision'|'limit'|'io'|'held'|'provider'|'failed'|'too_large'|'refused'
+---@field code 'cancelled'|'deadline'|'not_found'|'withheld'|'wrong_directory'|'stale_revision'|'limit'|'io'|'held'|'provider'|'failed'|'too_large'|'refused'|'busy'
 ---@field message string
 ---@class Wraith.QueryResult<T>
 ---@field id string query handle
@@ -249,6 +249,15 @@ function wraith.terminals.share(buffer_id, window_id) end
 ---@param buffer_id string
 ---@param text string
 function wraith.terminals.send(buffer_id, text) end
+---@class Wraith.Pasted
+---@field status 'inserted'|'occupied'|'cancelled'|'failed'|'manual'|'sent'
+---@field reason? string why it failed
+-- puts a text on the empty line of a shell without running it. a shell that cannot tell whether its line is empty
+-- answers manual, or gets the text all the same with direct. behind wraith.capabilities.terminals_paste.
+---@param options {buffer: string, text: string, direct?: boolean}
+---@param callback fun(ctx: Wraith.Context<Wraith.QueryResult<Wraith.Pasted>>)
+---@return string query_id
+function wraith.terminals.paste(options, callback) end
 
 ---@class Wraith.SuggestedBlock
 ---@field id string names the block to blocks.act while the conversation is unchanged

@@ -64,6 +64,9 @@ func (a *App) startWorkspaceQuery(runtime *plugin.Runtime, query plugin.Workspac
 	if query.Kind == editKind {
 		return a.startEdit(state)
 	}
+	if query.Kind == pasteKind {
+		return a.startPaste(state)
+	}
 	input := workspaceQueryInput{
 		query: query, runtime: runtime, scans: a.workspaceScans,
 		store: a.Store, history: runner.History{Root: filepath.Join(a.Paths.Data, "commands")},
@@ -333,6 +336,10 @@ func (a *App) cancelWorkspaceQuery(runtime *plugin.Runtime, owner, lease, id str
 		a.workspaceScans.cancel(runtime, owner, lease, id)
 	}
 	if state := a.pluginQueries[id]; state != nil && state.runtime == runtime && state.query.Owner == owner && state.query.Lease == lease {
+		if state.query.Kind == pasteKind {
+			a.withdrawPaste(state)
+			return
+		}
 		state.cancelled = true
 		state.cancel()
 	}
@@ -343,6 +350,7 @@ func (a *App) reconcileWorkspaceQueries(closeAll bool) {
 	for id, state := range a.pluginQueries {
 		if closeAll || state.runtime != a.plugins || !workspaceQueryLive(state.runtime, state.query) {
 			state.cancel()
+			a.withdrawPaste(state)
 			state.runtime.DiscardScheduled([]string{id})
 			delete(a.pluginQueries, id)
 		}
