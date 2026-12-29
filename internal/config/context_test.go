@@ -13,15 +13,15 @@ func TestContextResolutionKeepsProviderAndModelOverridesSeparate(t *testing.T) {
 	}
 	c.Context = 0
 
-	c.Provider = "codex"
+	c.Provider = "claude"
 
 	if c.ContextFor("large", 500000) != 500000 || c.ContextFor("small", 272000) != 272000 {
 		t.Fatal("model context metadata was ignored")
 	}
 
-	p := c.Providers["codex"]
+	p := c.Providers["claude"]
 	p.Context = 64000
-	c.Providers["codex"] = p
+	c.Providers["claude"] = p
 	updated := c.WithModelContext("large", 1000000)
 	if updated.ContextFor("large", 500000) != 1000000 || updated.ContextFor("small", 272000) != 64000 {
 		t.Fatal("model override leaked into provider default")

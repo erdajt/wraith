@@ -57,24 +57,6 @@ providers:
         thinking_mode: ""
         token_field: ""
         extra: {}
-    codex:
-        context: 0
-        model_contexts: {}
-        action_protocol: ""
-        kind: codex-cli
-        base_url: ""
-        api_key: ""
-        key_env: ""
-        headers: {}
-        model: default
-        models: []
-        command:
-            - codex
-        system_prompt: ""
-        thinking: []
-        thinking_mode: ""
-        token_field: ""
-        extra: {}
     deepseek:
         context: 0
         model_contexts: {}

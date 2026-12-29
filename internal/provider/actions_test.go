@@ -23,7 +23,7 @@ func TestActionTransportSelectionAndPolicy(t *testing.T) {
 		{"openai", "auto", "agent", nil, false, false},
 		{"openai", "native", "agent", nil, true, false},
 		{"anthropic", "native", "blocks", nil, true, false},
-		{"codex-cli", "auto", "agent", nil, false, false},
+		{"claude-cli", "auto", "agent", nil, false, false},
 		{"claude-cli", "native", "agent", nil, false, true},
 	} {
 		t.Run(tc.kind+"/"+tc.protocol+"/"+tc.mode, func(t *testing.T) {

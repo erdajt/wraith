@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/erdajt/wraith/internal/config"
 	"github.com/erdajt/wraith/internal/contextual"
 	"github.com/erdajt/wraith/internal/ollama"
 	"github.com/erdajt/wraith/internal/session"
@@ -17,6 +18,9 @@ import (
 // privateRequest copies and redacts outbound context while rejecting private routing and credential collisions.
 func (c *Client) privateRequest(request ollama.Request) (*Client, ollama.Request, error) {
 	copy := *c
+	if c.Profile.Kind == "" {
+		return nil, request, config.MissingProvider(c.Name)
+	}
 
 	for _, value := range []string{c.Base, c.Profile.BaseURL, request.Model, c.Profile.APIKey, os.Getenv(c.Profile.KeyEnv)} {
 		if c.Variables.Contains(value) {

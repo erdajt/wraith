@@ -43,7 +43,7 @@ func capacity(tokens int) string {
 // one in use opens selected, at its level. a cli's list and anthropic's keep their order, default or newest first,
 // and others are sorted by name. an agent gets no levels: it keeps the thinking level of the workspace.
 func (a *App) modelMenu(kind, provider string, models []ollama.Model) *menu {
-	if !slices.Contains([]string{"claude-cli", "codex-cli", "anthropic", "chatgpt"}, a.Config.Providers[provider].Kind) {
+	if !slices.Contains([]string{"claude-cli", "anthropic", "chatgpt"}, a.Config.Providers[provider].Kind) {
 		models = slices.Clone(models)
 		slices.SortStableFunc(models, func(x, y ollama.Model) int { return strings.Compare(x.Name, y.Name) })
 	}

@@ -53,10 +53,6 @@ func (a *App) resume(id string) tea.Cmd {
 	if s.Provider == "" {
 		s.Provider = "ollama"
 	}
-	if _, ok := a.Config.Providers[s.Provider]; !ok {
-		a.notice = "session provider is not configured: " + s.Provider
-		return nil
-	}
 	a.Config.Provider = s.Provider
 	a.Client = a.providerClient(a.Config)
 	a.discardEditor()

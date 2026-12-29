@@ -1,6 +1,9 @@
 package plugin
 
 import (
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/erdajt/wraith/internal/config"
@@ -36,5 +39,39 @@ func TestConfigChangesValidateWithoutMutatingOriginal(t *testing.T) {
 	}
 	if next, err := changeConfig(original, "keymaps", map[string]any{}); err != nil || len(next.Keymaps) != 0 {
 		t.Fatalf("empty array: %v", err)
+	}
+}
+
+// TestAProviderThatIsGoneStaysUntilAnotherIsChosen follows a retired profile through the runtime that wraith starts
+// with: the user is told once, and a setting changed by lua never moves the conversation to another provider.
+func TestAProviderThatIsGoneStaysUntilAnotherIsChosen(t *testing.T) {
+	saved := config.Default()
+	saved.Provider, saved.Model = "codex", "default"
+	saved.Modernize()
+	directory := t.TempDir()
+	if err := os.WriteFile(filepath.Join(directory, "init.lua"), []byte(`wraith.config.set("theme", "nord")`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	runtime, err := OpenWithOptions(t.Context(), directory, saved, nil, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer runtime.Close()
+	if loaded := runtime.Manifest().Config; loaded.Provider != "chatgpt" || loaded.Theme != "nord" || loaded.Retired == "" {
+		t.Fatalf("loaded %s with theme %s and the notice %q", loaded.Provider, loaded.Theme, loaded.Retired)
+	}
+
+	open := config.Default()
+	open.Provider = "codex"
+	if _, err := changeConfig(open, "theme", "nord"); err == nil || !strings.Contains(err.Error(), "/provider chooses another") {
+		t.Fatalf("a setting was changed without a provider: %v", err)
+	}
+	if next, err := changeConfig(open, "provider", "ollama"); err != nil || next.Provider != "ollama" {
+		t.Fatalf("lua could not choose another provider: %v", err)
+	}
+	whole := configValue(open)
+	whole["provider"] = "ollama"
+	if next, err := changeConfig(open, "", whole); err != nil || next.Provider != "ollama" {
+		t.Fatalf("lua could not choose another provider with its other settings: %v", err)
 	}
 }

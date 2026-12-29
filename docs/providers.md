@@ -9,10 +9,9 @@
 | `openai` | openai-compatible chat completions and sse | `/models`, or configured ids |
 | `anthropic` | messages api through anthropic's own go sdk, streamed | the sdk's model list, or configured ids |
 | `chatgpt` | responses api through openai's own go sdk, streamed, on the chatgpt plan you sign in with | the account's own model list, or configured ids |
-| `codex-cli` | installed codex through its app server, streamed; `codex exec` when it has none | native cached catalog, then app-server `model/list`; configurable ids |
 | `claude-cli` | installed `claude -p` with streaming json | configured ids, or the list the cli itself gives |
 
-built-in profiles are `ollama`, `openai`, `anthropic`, `chatgpt`, `deepseek`, `codex` and `claude`. add any number of named compatible endpoints. model availability and thinking capabilities vary by account and model; configured catalogs are explicit ids, not a claim that the service grants access.
+built-in profiles are `ollama`, `openai`, `anthropic`, `chatgpt`, `deepseek` and `claude`. add any number of named compatible endpoints. model availability and thinking capabilities vary by account and model; configured catalogs are explicit ids, not a claim that the service grants access.
 
 ## signing in to anthropic
 
@@ -29,7 +28,7 @@ a claude.ai subscription is used through the `claude` profile, which runs the un
 
 ## signing in with chatgpt
 
-the `chatgpt` profile spends your chatgpt plan instead of api credit, the way openai documents for open source apps ([sign in with chatgpt](https://developers.openai.com/siwc/token-sharing-open-source)): wraith talks to `api.openai.com/v1/responses` through openai's own go sdk, with real turns, its own instructions and its own tools. no codex or other program sits in between.
+the `chatgpt` profile spends your chatgpt plan instead of api credit, the way openai documents for open source apps ([sign in with chatgpt](https://developers.openai.com/siwc/token-sharing-open-source)): wraith talks to `api.openai.com/v1/responses` through openai's own go sdk, with real turns, its own instructions and its own tools. no other program sits in between.
 
 ```
 /login chatgpt        opens the browser; agree there, and the profile is signed in
@@ -41,7 +40,9 @@ the `chatgpt` profile spends your chatgpt plan instead of api credit, the way op
 
 the sign-in is kept in `~/.local/share/wraith/chatgpt/`, one file per profile that only you can read, and is renewed by itself. a second account takes a second profile of `kind: chatgpt`. the route keeps nothing at openai between requests (`store: false`), takes no output or temperature limit, and offers wraith's tools in one namespace when `action_protocol: native` is set; without it the profile uses wraith's text requests like any other api profile. a refusal is shown with openai's own code for it, such as a plan limit that is reached.
 
-an api key still works through the `openai` profile, and the `codex` profile still runs the codex program with its own sign-in.
+an api key still works through the `openai` profile.
+
+wraith no longer runs the codex program. a configuration that names a `codex-cli` profile still loads: the profile is left out, and where it was the one in use the `chatgpt` profile takes its place with the same model, automatic thinking and one notice. codex's own `default` names no model for the api, so `/model` has to choose one before anything is sent. a saved conversation that used codex opens as before and sends nothing until `/provider` chooses another one; `/reload` moves it to the configured provider, as it does with every conversation. a line in `init.lua` that sets something under `providers.codex` has to go. `wraith --provider codex` answers `unknown provider`.
 
 ## api profiles
 
@@ -69,13 +70,13 @@ set the named environment variable before launching wraith. `api_key` can hold a
 
 `extra` adds endpoint-specific request fields, such as temperature or supported reasoning settings. it cannot replace model, messages, system, streaming or tool-control fields. `token_field` chooses `max_tokens` or `max_completion_tokens` for compatible endpoints. the app's context capacity governs local budgeting; cloud APIs enforce their own model limits and do not receive ollama's `num_ctx` option.
 
-`thinking` lists supported picker values for a profile. `thinking_mode` can be `reasoning_effort`, `thinking`, or `adaptive` where the backend supports it. do not list values unsupported by the selected model. an empty list leaves `auto` available. ollama discovers these values from the model instead. codex discovers its reasoning values from native catalog metadata when no explicit thinking list is configured.
+`thinking` lists supported picker values for a profile. `thinking_mode` can be `reasoning_effort`, `thinking`, or `adaptive` where the backend supports it. do not list values unsupported by the selected model. an empty list leaves `auto` available. ollama discovers these values from the model instead.
 
 `system_prompt` adds provider-specific instructions to ordinary chat requests. compaction uses its dedicated extraction and audit instructions without this chat prompt. global user preferences remain in `instructions.md`.
 
 ```sh
 wraith --provider openai --model your-model-id
-wraith --provider codex
+wraith --provider claude
 ```
 
 ## action transport
@@ -96,21 +97,17 @@ a conversation is stored the same way under both transports: a call is the reque
 
 a conversation keeps calls as ordinary text, and job receipts/results return as user evidence. provider call ids and signed thinking blocks are not replayed. wraith's durable job ids remain valid across compaction and resume. historical calls never execute on resume.
 
-## cli profiles
+## the claude profile
 
-install and authenticate the CLI separately. the default profiles reuse its saved login. `command` is an executable-and-arguments array, allowing an absolute path or your own wrapper. `/model` opens the codex catalog and supports `j`/`k`, arrows, filtering and enter. choosing a model saves it as that provider's default and refreshes its context and thinking settings. `/model exact-model-id` also selects directly.
-
-a codex turn runs on the app server of the installed codex (`codex app-server`), one short-lived process per request. wraith's instructions are given as the thread's base instructions, so they replace codex's own instead of sitting under them; the earlier conversation is given as the user and assistant messages it is made of, and the last message opens the turn. the reply arrives word by word, and so does the reasoning when the model shares a summary. the thread is ephemeral, read-only and never asks for approval, with every feature that gives codex a tool or a connector of its own switched off: wraith asks the installed codex which of the shell, apps, plugins, browser and computer use, image generation, agents, goals and hooks it has (`codex features list`) and turns those off, along with web search and the connectors of your own codex configuration. the model is told that codex's read-only sandbox describes those tools and not what your workspace runs. if codex still reaches for a tool of its own, wraith stops that turn, tells the model what it has here and lets the reply carry on; only a third attempt in one reply ends it with an error that names the tool. a codex without an app server answers through `codex exec`, which delivers whole messages.
+install the claude program and sign in to it separately; the default profile reuses its saved login. `command` is an executable-and-arguments array, allowing an absolute path or your own wrapper. `/model` opens its list of models and supports `j`/`k`, arrows, filtering and enter. choosing a model saves it as that provider's default and refreshes its context and thinking settings. `/model exact-model-id` also selects directly.
 
 a claude turn runs `claude -p` with streaming json and partial messages, so text arrives word by word. wraith passes `--settings '{"showThinkingSummaries":true}'`: without it the newer models think and the stream carries empty thinking pieces.
 
-codex discovery reads `$CODEX_HOME/models_cache.json`, or `~/.codex/models_cache.json`. hidden models are excluded. when the cache is absent or unusable, wraith starts the native app server for a bounded `model/list` request; it does not start a conversation or generation. cached entries reflect the last codex catalog refresh and do not guarantee current account access. run codex itself to refresh stale metadata.
-
-an explicit nonempty `models` list replaces discovery. an old codex list containing only `default` now enables discovery; `default` remains available through `/model default`, where it omits the model flag. a claude list that is empty or contains only `default` is asked of the cli: wraith starts it once without a prompt and reads the models its own picker offers, each with the effort levels it takes. when the cli cannot be asked the list is `default`, `fable`, `opus`, `sonnet` and `haiku`, which the cli resolves to its current models, with `low`, `medium`, `high`, `xhigh` and `max`. any other id still works through `/model <id>`. the Anthropic API and compatible APIs list what their `/models` endpoint returns, with each model's capacity and, for Anthropic, its effort levels; choosing a level there asks for adaptive thinking with its text. custom codex wrappers need the app-server protocol for discovery without a cache; otherwise configure their model list.
+an explicit nonempty `models` list replaces discovery. `/model default` leaves the model to the cli. a list that is empty or contains only `default` is asked of the cli: wraith starts it once without a prompt and reads the models its own picker offers, each with the effort levels it takes. when the cli cannot be asked the list is `default`, `fable`, `opus`, `sonnet` and `haiku`, which the cli resolves to its current models, with `low`, `medium`, `high`, `xhigh` and `max`. any other id still works through `/model <id>`. the Anthropic API and compatible APIs list what their `/models` endpoint returns, with each model's capacity and, for Anthropic, its effort levels; choosing a level there asks for adaptive thinking with its text.
 
 wraith launches an isolated, noninteractive child for each request, sends the active conversation through stdin and reads structured response events. it does not attach to another interactive terminal or import an unrelated CLI conversation. wraith owns session persistence and compaction, so archived turns do not silently return through an independent CLI history.
 
-codex uses an ephemeral, read-only invocation with shell tools disabled and without user config. claude uses safe mode with built-in and MCP tools disabled. both start in a temporary directory that is new for every request and removed after it, and wraith supplies its system instructions. the CLI tells its model that directory as its own, so wraith says in the request that it is scratch space and names where you work; a reply that names the scratch directory all the same is given your directory in its place before it is shown, kept or acted on, so such a path never reaches a command or an agent. neither CLI is started in your directory, so nothing of it reaches the provider by the CLI's own means: no instruction file, project configuration or repository metadata. the request says that the directory the CLI reports is scratch space and names the directory your commands run in, with your private values redacted as everywhere else. approved commands always run in the workspace directory, which each result names. this keeps command execution in wraith's approval flow; it is not a replacement for the native CLI's full agent interface. custom wrappers must preserve the expected event format and these execution boundaries.
+claude runs in safe mode with its built-in and MCP tools disabled. it starts in a temporary directory that is new for every request and removed after it, and wraith supplies its system instructions. the CLI tells its model that directory as its own, so wraith says in the request that it is scratch space and names where you work; a reply that names the scratch directory all the same is given your directory in its place before it is shown, kept or acted on, so such a path never reaches a command or an agent. the CLI is not started in your directory, so nothing of it reaches the provider by the CLI's own means: no instruction file, project configuration or repository metadata. the request says that the directory the CLI reports is scratch space and names the directory your commands run in, with your private values redacted as everywhere else. approved commands always run in the workspace directory, which each result names. this keeps command execution in wraith's approval flow; it is not a replacement for the native CLI's full agent interface. custom wrappers must preserve the expected event format and these execution boundaries.
 
 streamed text and exposed reasoning appear in the same conversation UI as ollama. private reasoning that a provider does not return cannot be displayed. cancellation terminates the child process group. CLI flags evolve; unsupported versions report errors rather than falling back to unstructured terminal scraping.
 
@@ -119,8 +116,6 @@ streamed text and exposed reasoning appear in the same conversation UI as ollama
 - [openai chat completions](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create)
 - [anthropic message streaming](https://platform.claude.com/docs/en/build-with-claude/streaming)
 - [deepseek chat completions](https://api-docs.deepseek.com/api/create-chat-completion/)
-- [codex noninteractive mode](https://learn.chatgpt.com/docs/non-interactive-mode)
-- [codex configuration](https://learn.chatgpt.com/docs/config-file/config-reference)
 - [claude code programmatic usage](https://code.claude.com/docs/en/headless)
 - [claude code cli options](https://code.claude.com/docs/en/cli-reference)
 
@@ -130,7 +125,7 @@ for compatible APIs, `reasoning_effort` mode maps `off` to `none` and `on` to `m
 
 | field | purpose |
 | --- | --- |
-| `kind` | `ollama`, `openai`, `anthropic`, `chatgpt`, `codex-cli`, `claude-cli` or `plugin` |
+| `kind` | `ollama`, `openai`, `anthropic`, `chatgpt`, `claude-cli` or `plugin` |
 | `base_url` | endpoint for http backends; ollama falls back to the root `host` |
 | `model` | saved default selected when activating this profile |
 | `models` | explicit model ids; a nonempty list replaces discovery |

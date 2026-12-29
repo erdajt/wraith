@@ -97,11 +97,17 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			a.loadCancel = nil
 			a.Info = m.Info
 			a.connected = m.Err == nil
-			if m.Err != nil {
+			switch retired := a.Config.Retired; {
+			case m.Err != nil && retired != "":
+				a.notice = retired + " · " + m.Err.Error()
+			case m.Err != nil:
 				a.notice = m.Err.Error()
-			} else {
+			case retired != "":
+				a.notice = retired
+			default:
 				a.notice = "model loaded · ready"
 			}
+			a.Config.Retired = ""
 			return a, a.resumeAfterLoad(m.Err == nil)
 		}
 	case copiedMsg:

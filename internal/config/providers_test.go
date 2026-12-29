@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -11,7 +12,7 @@ func TestProviderConfigurationRejectsMalformedEndpointsAndOverrides(t *testing.T
 	for _, edit := range []func(*Config){
 		func(c *Config) { c.Provider = "missing" },
 		func(c *Config) { c.Providers["bad"] = Provider{Kind: "openai", BaseURL: "https://user:secret@host/v1"} },
-		func(c *Config) { c.Providers["bad"] = Provider{Kind: "codex-cli"} },
+		func(c *Config) { c.Providers["bad"] = Provider{Kind: "claude-cli"} },
 		func(c *Config) {
 			c.Providers["bad"] = Provider{Kind: "openai", BaseURL: "https://host/v1", Extra: map[string]any{"messages": "replace"}}
 		},
@@ -31,7 +32,7 @@ func TestProviderConfigurationRejectsMalformedEndpointsAndOverrides(t *testing.T
 
 func TestProviderThinkingValuesAndDefaultModel(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.yaml")
-	text := "provider: codex\nthinking: xhigh\nproviders:\n  codex:\n    kind: codex-cli\n    command: [codex]\n    model: configured-model\n    thinking: [low, high, xhigh]\n"
+	text := "provider: claude\nthinking: xhigh\nproviders:\n  claude:\n    kind: claude-cli\n    command: [claude]\n    model: configured-model\n    thinking: [low, high, xhigh]\n"
 	if err := os.WriteFile(path, []byte(text), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -71,11 +72,6 @@ func TestClaudeProfileOffersCliAliasesAndEfforts(t *testing.T) {
 		t.Fatalf("explicit profile replaced: %v %v", explicit.Catalog(), explicit.Efforts())
 	}
 
-	other := Provider{Kind: "codex-cli", Models: []string{"default"}}
-	if !slices.Equal(other.Catalog(), []string{"default"}) || other.Efforts() != nil {
-		t.Fatalf("other cli profile changed: %v %v", other.Catalog(), other.Efforts())
-	}
-
 	c := Default()
 	c.Provider = "claude"
 	for _, effort := range []string{"xhigh", "max"} {
@@ -94,5 +90,35 @@ func TestClaudeProfileOffersCliAliasesAndEfforts(t *testing.T) {
 	c.Providers["claude"] = explicit
 	if c.Validate() == nil {
 		t.Fatal("explicit thinking list did not replace the defaults")
+	}
+}
+
+// TestARetiredCodexProfileGivesWayToChatgpt loads what older builds saved, so nobody's workspace stops starting.
+func TestARetiredCodexProfileGivesWayToChatgpt(t *testing.T) {
+	profile := "providers:\n  mine:\n    kind: codex-cli\n    command: [codex]\n    model: "
+	for _, test := range []struct{ name, file, provider, model, retired string }{
+		{"the default model is dropped", "provider: mine\nmodel: default\nthinking: ultra\n" + profile + "default\n", "chatgpt", "default", "chatgpt replaces it"},
+		{"a real model is kept", "provider: mine\nmodel: gpt-5.5\n" + profile + "gpt-5.5\n", "chatgpt", "gpt-5.5", "chatgpt replaces it"},
+		{"a model only the profile names is kept", "provider: mine\n" + profile + "gpt-5.5\n", "chatgpt", "gpt-5.5", "chatgpt replaces it"},
+		{"the built-in profile was never written", "provider: codex\nmodel: default\n", "chatgpt", "default", "chatgpt replaces it"},
+		{"another provider is in use", "provider: claude\nmodel: opus\n" + profile + "default\n", "claude", "opus", ""},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "config.yaml")
+			if err := os.WriteFile(path, []byte(test.file), 0600); err != nil {
+				t.Fatal(err)
+			}
+
+			c, err := Load(path)
+			if err != nil || c.Provider != test.provider || c.Model != test.model {
+				t.Fatalf("loaded %s with model %q: %v", c.Provider, c.Model, err)
+			}
+			if !strings.Contains(c.Retired, test.retired) || (c.Retired == "") != (test.retired == "") {
+				t.Fatalf("the user is told %q", c.Retired)
+			}
+			if _, kept := c.Providers["mine"]; kept {
+				t.Fatal("the retired profile is still offered")
+			}
+		})
 	}
 }

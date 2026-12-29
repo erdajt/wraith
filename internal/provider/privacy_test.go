@@ -208,12 +208,12 @@ func TestPrivateRequestScrubsAliasedEnvironmentAndRejectsAuthCollision(t *testin
 	t.Setenv("WRAITH_PRIVATE_ALIAS", "url=private.example")
 	t.Setenv("WRAITH_PUBLIC_TEST", "retained")
 	c := config.Default()
-	c.Provider = "codex"
+	c.Provider = "claude"
 	client := New(c)
 	client.Variables = variables.NewSnapshot([]variables.Entry{{Name: "TARGET", Value: "private.example"}}, nil)
 	dir := t.TempDir()
 	script := filepath.Join(dir, "record")
-	source := "#!/bin/sh\nenv > \"$1/env\"\ncat > \"$1/input\"\nprintf '%s\\n' '{\"type\":\"turn.completed\"}'\n"
+	source := "#!/bin/sh\nenv > \"$1/env\"\ncat > \"$1/input\"\nprintf '%s\\n' '{\"type\":\"result\",\"result\":\"ok\"}'\n"
 	if err := os.WriteFile(script, []byte(source), 0700); err != nil {
 		t.Fatal(err)
 	}
@@ -398,7 +398,7 @@ func TestExecutionModeSwitchRebuildsOneSelfContainedPolicy(t *testing.T) {
 }
 
 func TestThinkingPrivacyRejectsBeforeEveryTransport(t *testing.T) {
-	for _, kind := range []string{"ollama", "openai", "anthropic", "codex-cli", "claude-cli", "plugin"} {
+	for _, kind := range []string{"ollama", "openai", "anthropic", "claude-cli", "plugin"} {
 		for _, hooked := range []bool{false, true} {
 			for _, effort := range []string{"private.example", "prefix-private.example-suffix"} {
 				t.Run(fmt.Sprintf("%s/hooked=%t/%s", kind, hooked, effort), func(t *testing.T) {

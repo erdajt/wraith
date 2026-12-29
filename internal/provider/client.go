@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"os/exec"
 	"slices"
-	"strings"
 	"sync"
 
 	"github.com/erdajt/wraith/internal/config"
@@ -41,6 +40,15 @@ func New(c config.Config) *Client {
 // api builds an api transport with the client's profile and http client.
 func (c *Client) api() *API { return &API{Config: c.Profile, HTTP: c.HTTP, Name: c.Name, Data: c.Data} }
 
+// chosen refuses the model default for chatgpt, where a retired codex profile may have left it: only that program
+// could resolve the name.
+func (c *Client) chosen(model string) error {
+	if model == "default" && c.Profile.Kind == "chatgpt" {
+		return errors.New("no model is chosen · /model lists them")
+	}
+	return nil
+}
+
 // Models discovers models through the selected provider after checking private metadata.
 func (c *Client) Models(ctx context.Context) ([]ollama.Model, error) {
 	private, _, err := c.privateRequest(ollama.Request{})
@@ -61,23 +69,8 @@ func (c *Client) Models(ctx context.Context) ([]ollama.Model, error) {
 		return models, err
 	}
 
-	if c.Profile.Kind == "codex-cli" && c.Profile.Listed() {
-		catalog, err := codexCatalog(ctx, c.Profile)
-		if err != nil {
-			return nil, err
-		}
-
-		models := make([]ollama.Model, 0, len(catalog))
-		for _, model := range catalog {
-			entry := ollama.Model{Name: model.Name, Context: model.Context}
-			entry.Thinking.Values, entry.Thinking.Default = thinkingLevels(model.Efforts), model.Default
-			models = append(models, entry)
-		}
-		return models, nil
-	}
-
-	if strings.HasSuffix(c.Profile.Kind, "-cli") {
-		if c.Profile.Kind == "claude-cli" && c.Profile.Listed() {
+	if c.Profile.Kind == "claude-cli" {
+		if c.Profile.Listed() {
 			if catalog, err := claudeCatalog(ctx, c.Profile); err == nil {
 				return claudeEntries(catalog), nil
 			}
@@ -113,17 +106,13 @@ func (c *Client) Show(ctx context.Context, model string) (ollama.Info, error) {
 	info := ollama.Info{Capabilities: []string{"completion"}}
 	info.Thinking.Values = thinkingLevels(c.Profile.Efforts())
 
-	if strings.HasSuffix(c.Profile.Kind, "-cli") {
+	if c.Profile.Kind == "claude-cli" {
 		if len(c.Profile.Command) == 0 {
 			return info, fmt.Errorf("cli command is empty")
 		}
 
 		_, err := exec.LookPath(c.Profile.Command[0])
-		if err == nil && c.Profile.Kind == "codex-cli" {
-			catalog, _ := codexCatalog(ctx, c.Profile)
-			info = codexInfo(catalog, model, info)
-		}
-		if err == nil && c.Profile.Kind == "claude-cli" && len(c.Profile.Thinking) == 0 {
+		if err == nil && len(c.Profile.Thinking) == 0 {
 			catalog, _ := claudeCatalog(ctx, c.Profile)
 			for _, entry := range catalog {
 				if entry.Name == model {
@@ -135,6 +124,9 @@ func (c *Client) Show(ctx context.Context, model string) (ollama.Info, error) {
 	}
 
 	models, err := c.Models(ctx)
+	if err == nil {
+		err = c.chosen(model)
+	}
 	for _, entry := range models {
 		if entry.Name != model {
 			continue
@@ -184,7 +176,6 @@ func (c *Client) Load(ctx context.Context, model, keepAlive string, options olla
 }
 
 // Chat redacts the request, checks its budget and streams it through the selected provider.
-// codex streams through its app server; one too old to have it answers through exec, whole messages at a time.
 // several native calls are an agent's: the first is the answer's request, and the rest follow it one by one.
 func (c *Client) Chat(ctx context.Context, request ollama.Request, emit func(ollama.Response)) (ollama.Response, error) {
 	request, err := c.transformRequest(ctx, request)
@@ -196,6 +187,9 @@ func (c *Client) Chat(ctx context.Context, request ollama.Request, emit func(oll
 		return ollama.Response{}, err
 	}
 	c, request = private, sanitized
+	if err := c.chosen(request.Model); err != nil {
+		return ollama.Response{}, err
+	}
 
 	input, err := requestTokens(request)
 	if err != nil {
@@ -228,12 +222,6 @@ func (c *Client) Chat(ctx context.Context, request ollama.Request, emit func(oll
 		result, err = c.api().Anthropic(ctx, request, emit)
 	case "chatgpt":
 		result, err = c.api().Responses(ctx, request, emit)
-	case "codex-cli":
-		result, err := Codex(ctx, c.Profile, request, emit)
-		if errors.Is(err, errNoAppServer) {
-			return CLI(ctx, c.Profile, request, emit)
-		}
-		return result, err
 	case "claude-cli":
 		return CLI(ctx, c.Profile, request, emit)
 	default:

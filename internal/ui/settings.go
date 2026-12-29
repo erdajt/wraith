@@ -31,6 +31,10 @@ func (a *App) change(key, value string) tea.Cmd {
 	if key == "provider" {
 		return a.selectProvider(value)
 	}
+	if _, ok := a.Config.Providers[a.Config.Provider]; !ok {
+		a.notice = config.MissingProvider(a.Config.Provider).Error()
+		return nil
+	}
 
 	if key == "context" {
 		return a.setContext(value)

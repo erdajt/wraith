@@ -92,6 +92,7 @@ type Config struct {
 	Tips          bool                `json:"tips" yaml:"tips"`
 	EscapeCancels bool                `json:"escape_cancels" yaml:"escape_cancels"`
 	Titles        bool                `json:"titles" yaml:"titles"`
+	Retired       string              `json:"-" yaml:"-"`
 }
 
 type Compact struct {
@@ -226,7 +227,7 @@ func Save(path string, c Config) error {
 }
 
 // Validate checks configuration values and dependent settings before activation.
-// with no levels listed, codex-cli, anthropic and chatgpt take a level as given: the provider's list is not at hand.
+// with no levels listed, anthropic and chatgpt take a level as given: the provider's list is not at hand.
 func (c Config) Validate() error {
 	if c.KeyTimeout < 50 || c.KeyTimeout > 5000 {
 		return errors.New("key_timeout must be 50-5000 milliseconds")
@@ -329,7 +330,7 @@ func (c Config) Validate() error {
 	thinking := []string{"auto", "off", "on", "low", "medium", "high"}
 	if p := c.Providers[c.Provider]; p.Kind != "ollama" {
 		thinking = append(thinking, p.Efforts()...)
-		if (p.Kind == "codex-cli" || p.Kind == "anthropic" || p.Kind == "chatgpt") && len(p.Thinking) == 0 && c.Thinking != "" && strings.TrimSpace(c.Thinking) == c.Thinking {
+		if (p.Kind == "anthropic" || p.Kind == "chatgpt") && len(p.Thinking) == 0 && c.Thinking != "" && strings.TrimSpace(c.Thinking) == c.Thinking {
 			thinking = append(thinking, c.Thinking)
 		}
 	}
@@ -480,9 +481,11 @@ func (e Execution) Protocol() string {
 // version 1 wrote a context of 8192 for every model; version 2 leaves the context to the model unless one is named.
 // version 2 wrote 8 steps and 16 calls answered in place for every turn; version 3 allows 150 of each unless
 // another count is named. version 3 wrote that nothing is shared unasked for everyone; version 4 leaves that to
-// the mode unless the user said on, and a file with no word on it follows the mode as well.
+// the mode unless the user said on, and a file with no word on it follows the mode as well. profiles of the codex
+// program are left out whatever the version.
 func (c *Config) Modernize() {
 	c.renameRetiredCommands()
+	c.retireCodex()
 	if c.Version == 1 {
 		if c.Version = 2; c.Context == 8192 {
 			c.Context = 0

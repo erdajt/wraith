@@ -122,6 +122,7 @@ func configValue(c config.Config) map[string]any {
 }
 
 // changeConfig validates a complete candidate after replacing one existing setting path.
+// a conversation whose provider is gone keeps it until another is chosen, so nothing else may be set meanwhile.
 func changeConfig(c config.Config, path string, value any) (config.Config, error) {
 	object := configValue(c)
 	if path == "" {
@@ -161,6 +162,12 @@ func changeConfig(c config.Config, path string, value any) (config.Config, error
 	if err := decoder.Decode(&next); err != nil {
 		return c, err
 	}
+	if _, ok := next.Providers[next.Provider]; !ok && next.Provider == c.Provider {
+		return c, config.MissingProvider(c.Provider)
+	}
 	next.Modernize()
+	if next.Retired == "" && next.Provider == c.Provider {
+		next.Retired = c.Retired
+	}
 	return next, next.Validate()
 }

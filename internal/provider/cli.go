@@ -21,25 +21,18 @@ import (
 	"github.com/erdajt/wraith/internal/session"
 )
 
-// CLI runs a provider cli in a temporary directory with native tools disabled.
-// the cli tells its model that directory, so the request says it is scratch space and not where the user works,
-// and a reply that names it all the same is given the user's directory in its place.
+// CLI runs the claude program in a directory that is new for the reply, removed after it, with its own tools off.
+// the program tells its model that directory, so the request says it is scratch space and not where the user works.
+// wherever the reply names it all the same, the user's own stands instead: a path the model took from its
+// surroundings never reaches a command or an agent.
 func CLI(ctx context.Context, cfg config.Provider, req ollama.Request, emit func(ollama.Response)) (ollama.Response, error) {
-	return inScratch(req.Directory, emit, func(dir string, emit func(ollama.Response)) (ollama.Response, error) {
-		return cliIn(ctx, cfg, req, dir, emit)
-	})
-}
-
-// inScratch runs a cli's turn in a directory that is new for the reply and removed after it. wherever the reply
-// names that directory, the user's own stands instead: a path the model took from its surroundings never reaches
-// a command or an agent.
-func inScratch(directory string, emit func(ollama.Response), turn func(string, func(ollama.Response)) (ollama.Response, error)) (ollama.Response, error) {
 	dir, err := os.MkdirTemp("", "wraith-provider-")
 	if err != nil {
 		return ollama.Response{Message: session.Message{Role: "assistant"}}, err
 	}
 	defer os.RemoveAll(dir)
 
+	directory := req.Directory
 	if directory == "" {
 		directory = "."
 	}
@@ -53,7 +46,7 @@ func inScratch(directory string, emit func(ollama.Response), turn func(string, f
 		}
 		return text
 	}
-	result, err := turn(dir, func(piece ollama.Response) {
+	result, err := cliIn(ctx, cfg, req, dir, func(piece ollama.Response) {
 		piece.Message.Content, piece.Message.Thinking = home(piece.Message.Content), home(piece.Message.Thinking)
 		if emit != nil {
 			emit(piece)
@@ -63,8 +56,8 @@ func inScratch(directory string, emit func(ollama.Response), turn func(string, f
 	return result, err
 }
 
-// cliIn runs one turn of a provider cli in the scratch directory it is given.
-// claude is asked for thinking summaries: without them the newer models keep the text and stream empty thinking pieces.
+// cliIn runs one turn of the claude program in the scratch directory it is given. it is asked for thinking
+// summaries: without them the newer models keep the text and stream empty thinking pieces.
 func cliIn(ctx context.Context, cfg config.Provider, req ollama.Request, dir string, emit func(ollama.Response)) (ollama.Response, error) {
 	result := ollama.Response{Message: session.Message{Role: "assistant"}}
 
@@ -87,32 +80,18 @@ func cliIn(ctx context.Context, cfg config.Provider, req ollama.Request, dir str
 
 	instructions := strings.Join(system, "\n\n")
 	argv := append([]string(nil), cfg.Command...)
-	if cfg.Kind == "codex-cli" {
-		argv = append(argv, "exec", "--json", "--ephemeral", "--skip-git-repo-check", "--ignore-user-config", "--sandbox", "read-only", "--disable", "shell_tool", "-c", "web_search=\"disabled\"", "-c", "apps._default.enabled=false", "-c", "developer_instructions="+strconv.Quote(instructions))
-		if req.Options.Context > 0 {
-			argv = append(argv, "-c", "model_context_window="+strconv.Itoa(req.Options.Context))
-		}
-		if req.Model != "" && req.Model != "default" {
-			argv = append(argv, "--model", req.Model)
-		}
-		if effort, ok := req.Think.(string); ok {
-			argv = append(argv, "-c", "model_reasoning_effort="+strconv.Quote(effort))
-		}
-		argv = append(argv, "-")
-	} else {
-		path := filepath.Join(dir, "system.txt")
-		if err := os.WriteFile(path, []byte(instructions), 0600); err != nil {
-			return result, err
-		}
+	path := filepath.Join(dir, "system.txt")
+	if err := os.WriteFile(path, []byte(instructions), 0600); err != nil {
+		return result, err
+	}
 
-		argv = append(argv, "-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages", "--safe-mode", "--tools", "", "--disallowedTools", "mcp__*", "--disable-slash-commands", "--system-prompt-file", path,
-			"--settings", `{"showThinkingSummaries":true}`)
-		if req.Model != "" && req.Model != "default" {
-			argv = append(argv, "--model", req.Model)
-		}
-		if effort, ok := req.Think.(string); ok {
-			argv = append(argv, "--effort", effort)
-		}
+	argv = append(argv, "-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages", "--safe-mode", "--tools", "", "--disallowedTools", "mcp__*", "--disable-slash-commands", "--system-prompt-file", path,
+		"--settings", `{"showThinkingSummaries":true}`)
+	if req.Model != "" && req.Model != "default" {
+		argv = append(argv, "--model", req.Model)
+	}
+	if effort, ok := req.Think.(string); ok {
+		argv = append(argv, "--effort", effort)
 	}
 
 	input, err := json.Marshal(messages)
@@ -156,7 +135,7 @@ func cliIn(ctx context.Context, cfg config.Provider, req ollama.Request, dir str
 			continue
 		}
 
-		if err = cliEvent(cfg.Kind, scanner.Bytes(), &result, emit); err == nil {
+		if err = cliEvent(scanner.Bytes(), &result, emit); err == nil {
 			thinking.observe(scanner.Bytes(), &result)
 		}
 		if err != nil {

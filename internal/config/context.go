@@ -3,7 +3,7 @@ package config
 import "maps"
 
 // unsaidContext is the capacity assumed for a model whose provider has not said what it takes.
-var unsaidContext = map[string]int{"ollama": 8192, "anthropic": 200000, "claude-cli": 200000, "codex-cli": 272000, "": 128000}
+var unsaidContext = map[string]int{"ollama": 8192, "anthropic": 200000, "claude-cli": 200000, "": 128000}
 
 // ContextSet reports whether the configuration names a capacity for the model, so none is worked out for it.
 func (c Config) ContextSet(model string) bool {

@@ -33,7 +33,6 @@ wraith --model your-installed-model
 for an api, edit `~/.config/wraith/config.yaml` and set a profile's model and credentials. for an installed cli, configure its command and authenticate it separately. [providers](providers.md) covers each transport, model selection, reasoning and profile options.
 
 ```sh
-wraith --provider codex
 wraith --provider claude
 wraith --provider openai --model your-model-id
 ```

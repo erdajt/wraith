@@ -84,7 +84,7 @@
 ---@field mode string the editing mode as the top row names it, such as NORMAL, INSERT or TERMINAL
 ---@field focus string
 ---@field provider string the profile's name
----@field provider_kind string ollama, openai, anthropic, codex-cli, claude-cli or plugin
+---@field provider_kind string ollama, openai, anthropic, chatgpt, claude-cli or plugin
 ---@field model string
 ---@field thinking string
 ---@field execution_mode 'manual'|'blocks'|'auto'|'dangerous'

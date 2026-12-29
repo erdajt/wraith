@@ -53,7 +53,7 @@ edit prompts with vim motions or your own editor. search and yank conversations.
 | private variables | conversation, directory or global scope; comments, editor management, green substitution and provider-bound redaction |
 | context | per-model capacity, persistent instructions, exact pins, prompted/automatic/manual compaction, corrective retries and original archives |
 | shells | a floating shell and one beside the conversation, configurable dimensions, real ptys, persistent shell state and a vim normal mode over what they print, from the `rift` extension |
-| providers | ollama, openai-compatible apis, anthropic, chatgpt sign-in, deepseek, codex cli and claude cli; configurable profiles and model catalogs |
+| providers | ollama, openai-compatible apis, anthropic, chatgpt sign-in, deepseek and the claude cli; configurable profiles and model catalogs |
 | sessions | compressed storage, directory-scoped resume/search, saved draft recovery, interrupted-response retry, archive restore and markdown export |
 | lua | trusted configuration, modular plugins, command overrides and aliases, native vim mappings, lifecycle events, owned cleanup and validated reload |
 | custom interfaces | shared editable buffers, independent tiled/floating windows, local mappings, styled text, presentation regions and searchable dialogs |
@@ -279,7 +279,7 @@ custom palettes appear in `/theme`. cursor, selection, thinking, borders and sea
 wraith a prompt to prepare
 wraith --resume
 wraith --resume SESSION_ID
-wraith --provider codex
+wraith --provider claude
 wraith --provider openai --model MODEL_ID
 wraith sessions
 wraith export SESSION_ID > chat.md
@@ -288,7 +288,7 @@ wraith doctor
 
 plain `wraith` opens a new conversation. positional text becomes an unsent draft. `/resume` and `--resume` open the same searchable, directory-scoped picker; an id resumes directly. invalid or different-directory ids report an error and start fresh. `/clear` retains the old chat. editing a user message forks at that point while preserving the original. [sessions, export and backups](docs/sessions.md)
 
-`/provider` switches backends; `/model` selects an installed or configured model, and in its picker `h`/`l` or the arrows choose that model's thinking level. `/think VALUE` sets the level directly; the `appearance.thinking` setting shows or hides returned reasoning. profiles configure endpoints, credentials, model catalogs, per-model context, thinking and custom instructions. codex discovers its native model catalog. cli providers start isolated child processes with native tools disabled so wraith owns execution approval; they do not attach to an existing interactive session. [provider setup and limits](docs/providers.md)
+`/provider` switches backends; `/model` selects an installed or configured model, and in its picker `h`/`l` or the arrows choose that model's thinking level. `/think VALUE` sets the level directly; the `appearance.thinking` setting shows or hides returned reasoning. profiles configure endpoints, credentials, model catalogs, per-model context, thinking and custom instructions. the claude cli runs as an isolated child process with its own tools disabled so wraith owns execution approval; it does not attach to an existing interactive session. [provider setup and limits](docs/providers.md)
 
 ## build, test and contribute
 

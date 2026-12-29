@@ -74,7 +74,7 @@ func TestContextOverridesFollowProviderAndModel(t *testing.T) {
 		t.Fatal("override leaked across models, or a model without one does not get its own capacity")
 	}
 
-	a.Config.Provider = "codex"
+	a.Config.Provider = "claude"
 	a.Info.ContextWindow = 500000
 
 	if a.contextLimit() != 500000 {

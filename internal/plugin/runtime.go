@@ -210,6 +210,7 @@ func OpenWithOptions(parent context.Context, directory string, c config.Config, 
 	if err := json.Unmarshal(encoded, &detached); err != nil {
 		return nil, err
 	}
+	detached.Retired = c.Retired
 	ctx, cancel := context.WithCancel(parent)
 	r := &Runtime{
 		ctx: ctx, cancel: cancel, done: make(chan struct{}),

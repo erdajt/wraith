@@ -50,6 +50,9 @@ func (c *Client) Estimate(request ollama.Request) (int, error) {
 	if err != nil {
 		return 0, err
 	}
+	if err := c.chosen(request.Model); err != nil {
+		return 0, err
+	}
 	return requestTokens(prepared)
 }
 

@@ -34,16 +34,13 @@ func (p Provider) Listed() bool {
 	return len(p.Models) == 0 || len(p.Models) == 1 && p.Models[0] == "default"
 }
 
-// Catalog returns the models a cli profile offers when the cli itself cannot be asked.
-// a claude profile that names none gets the aliases the claude cli resolves itself.
+// Catalog returns the models a claude profile offers when the cli itself cannot be asked: the ones it names, or
+// the aliases the cli resolves itself.
 func (p Provider) Catalog() []string {
 	if !p.Listed() {
 		return p.Models
 	}
-	if p.Kind == "claude-cli" {
-		return []string{"default", "fable", "opus", "sonnet", "haiku"}
-	}
-	return []string{"default"}
+	return []string{"default", "fable", "opus", "sonnet", "haiku"}
 }
 
 // Efforts returns the thinking levels a profile offers, defaulting to the levels the claude cli accepts.
@@ -62,9 +59,49 @@ func DefaultProviders() map[string]Provider {
 		"anthropic": {Kind: "anthropic", BaseURL: "https://api.anthropic.com/v1", KeyEnv: "ANTHROPIC_API_KEY"},
 		"chatgpt":   {Kind: "chatgpt", BaseURL: "https://api.openai.com/v1"},
 		"deepseek":  {Kind: "openai", BaseURL: "https://api.deepseek.com", KeyEnv: "DEEPSEEK_API_KEY", TokenField: "max_tokens"},
-		"codex":     {Kind: "codex-cli", Command: []string{"codex"}, Model: "default"},
 		"claude":    {Kind: "claude-cli", Command: []string{"claude"}, Models: []string{"default"}, Model: "default"},
 	}
+}
+
+// retireCodex removes the profiles that ran the codex program, which this build no longer does, whatever their
+// name. where one was in use the chatgpt profile takes over with its model, except for a default only codex could
+// resolve, and Retired tells the user.
+func (c *Config) retireCodex() {
+	used, active := c.Providers[c.Provider]
+	for name, p := range c.Providers {
+		if p.Kind == "codex-cli" {
+			delete(c.Providers, name)
+		}
+	}
+	if active && used.Kind != "codex-cli" || !active && c.Provider != "codex" {
+		return
+	}
+
+	p, ok := c.Providers["chatgpt"]
+	if !ok {
+		p = DefaultProviders()["chatgpt"]
+	}
+	if c.Model == DefaultModel && used.Model != "" {
+		c.Model = used.Model
+	}
+	if c.Model != DefaultModel && c.Model != "default" {
+		p.Model = c.Model
+	}
+	if c.Providers == nil {
+		c.Providers = map[string]Provider{}
+	}
+	c.Providers["chatgpt"] = p
+	c.Provider, c.Model, c.Thinking = "chatgpt", p.Model, "auto"
+
+	c.Retired = "codex is gone, chatgpt replaces it"
+	if c.Model == "" {
+		c.Model = "default"
+	}
+}
+
+// MissingProvider says that a conversation's provider is not in the configuration and how to choose another.
+func MissingProvider(name string) error {
+	return fmt.Errorf("provider %s is not configured · /provider chooses another", name)
 }
 
 // ValidateProviders checks provider profiles, model catalogs and transport settings.
@@ -86,11 +123,11 @@ func (c Config) ValidateProviders() error {
 		if strings.TrimSpace(name) == "" {
 			return fmt.Errorf("provider names cannot be empty")
 		}
-		if !slices.Contains([]string{"ollama", "openai", "anthropic", "chatgpt", "codex-cli", "claude-cli", "plugin"}, p.Kind) {
+		if !slices.Contains([]string{"ollama", "openai", "anthropic", "chatgpt", "claude-cli", "plugin"}, p.Kind) {
 			return fmt.Errorf("provider %s has an unsupported kind", name)
 		}
 
-		if strings.HasSuffix(p.Kind, "-cli") {
+		if p.Kind == "claude-cli" {
 			if len(p.Command) == 0 || strings.TrimSpace(p.Command[0]) == "" {
 				return fmt.Errorf("provider %s needs a command", name)
 			}
@@ -107,7 +144,7 @@ func (c Config) ValidateProviders() error {
 		if !slices.Contains([]string{"", "max_tokens", "max_completion_tokens"}, p.TokenField) {
 			return fmt.Errorf("provider %s has an unsupported token_field", name)
 		}
-		if !slices.Contains([]string{"", "auto", "native", "text"}, p.ActionProtocol) || p.ActionProtocol == "native" && strings.HasSuffix(p.Kind, "-cli") {
+		if !slices.Contains([]string{"", "auto", "native", "text"}, p.ActionProtocol) || p.ActionProtocol == "native" && p.Kind == "claude-cli" {
 			return fmt.Errorf("provider %s has an unsupported action_protocol", name)
 		}
 

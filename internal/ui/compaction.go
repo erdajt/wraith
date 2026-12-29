@@ -59,6 +59,10 @@ func (a *App) compactWith(notes string) tea.Cmd {
 	}
 
 	s := a.Session.Clone()
+	if _, err := a.Client.Estimate(a.chatRequest(s, nil)); err != nil {
+		a.notice = err.Error()
+		return nil
+	}
 	c := a.runtimeConfig()
 	c.Model = s.Model
 	instructions := a.Instructions
