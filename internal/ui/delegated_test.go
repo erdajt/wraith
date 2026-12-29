@@ -290,7 +290,7 @@ func TestStoppingTheToolCallEndsItsConversation(t *testing.T) {
 	})
 	job, first := delegate(t, a, `{"prompt":"work for a long time"}`)
 	var record runner.Record
-	runWorkspace(t, a, first, func(ctx context.Context, _ func(func() tea.Cmd)) (err error) {
+	runWorkspace(t, a, first, func(ctx context.Context, loop func(func() tea.Cmd)) (err error) {
 		for _, step := range []func(){func() { <-asked }, func() { a.jobs.Stop(job, "user") }, func() { <-dropped }} {
 			done := make(chan struct{})
 			go func() { step(); close(done) }()
@@ -300,10 +300,11 @@ func TestStoppingTheToolCallEndsItsConversation(t *testing.T) {
 				return ctx.Err()
 			}
 		}
-		record, err = finished(ctx, a, job)
-		return err
+		if record, err = finished(ctx, a, job); err != nil {
+			return err
+		}
+		return settled(ctx, loop, func() bool { return len(a.background) == 0 })
 	})
-	pump(t, a, "the conversation to end", func() bool { return len(a.background) == 0 })
 	saved, err := a.Store.Load(started(t, a, record))
 	if err != nil || saved.Parent != a.Session.ID || record.Status != "cancelled" || strings.Contains(record.Output, "stopped") {
 		t.Fatalf("the stopped call did not leave its conversation named and saved: %+v %v", record, err)
