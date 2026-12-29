@@ -5,46 +5,50 @@ import "strings"
 type commandSpec struct {
 	Name, Description string
 	NeedsArgument     bool
+	Anywhere          bool
 }
 
+// an own command changes the user's own conversation or the provider, and is refused while an agent is on screen.
+const own, anywhere = false, true
+
 var commandSpecs = []commandSpec{
-	{"reload", "reload yaml and init.lua atomically", false},
-	{"bare", "go on without packages until the next reload or start", false},
-	{"keymaps", "inspect active keymaps and action names", false},
-	{"env", "manage private variables and descriptions", false},
-	{"provider", "choose or switch the model backend", false},
-	{"login", "sign a provider profile in with chatgpt", false},
-	{"logout", "sign a provider profile out of chatgpt", false},
-	{"jobs", "inspect live session commands and cancel jobs", false},
-	{"background", "let the command the assistant is waiting on carry on in the background", false},
-	{"undo", "give the files the assistant changed in its last turn back what they held before", false},
-	{"file-recovery", "inspect interrupted file history and choose how to recover it", false},
-	{"history", "browse approved commands and saved output", false},
-	{"clear", "start a clean chat and retain saved history", false},
-	{"help", "show commands and key bindings", false},
-	{"mode", "choose how the assistant runs things: blocks, manual, auto or dangerous", true},
-	{"model", "choose a model for the active provider", false},
-	{"settings", "configure the workspace", false},
-	{"theme", "choose a color theme", false},
-	{"think", "set the thinking level of the model", false},
-	{"context", "inspect context usage", false},
-	{"compact", "archive and compact older turns; words after it say what to keep", false},
-	{"cancel", "end the reply and stop the agents", false},
-	{"pending", "open the request the assistant is waiting to ask", false},
-	{"instructions", "edit global user instructions", false},
-	{"remember", "append a global instruction", true},
-	{"pin", "preserve an exact fact in this chat", true},
-	{"pins", "list pinned facts", false},
-	{"unpin", "remove a numbered pin", true},
-	{"edit", "edit the draft externally", false},
-	{"edit-response", "edit the selected assistant response", false},
-	{"resume", "choose a saved chat or resume an id", false},
-	{"archives", "browse original context snapshots", false},
-	{"restore", "restore an archive filename", true},
-	{"export", "export the active context", false},
-	{"retry", "retry an interrupted request", false},
-	{"set", "set a configuration key and value", true},
-	{"quit", "save and exit", false},
+	{"reload", "reload yaml and init.lua atomically", false, own},
+	{"bare", "go on without packages until the next reload or start", false, own},
+	{"keymaps", "inspect active keymaps and action names", false, anywhere},
+	{"env", "manage private variables and descriptions", false, own},
+	{"provider", "choose or switch the model backend", false, own},
+	{"login", "sign a provider profile in with chatgpt", false, own},
+	{"logout", "sign a provider profile out of chatgpt", false, own},
+	{"jobs", "inspect live session commands and cancel jobs", false, anywhere},
+	{"background", "let the command the assistant is waiting on carry on in the background", false, anywhere},
+	{"undo", "give the files the assistant changed in its last turn back what they held before", false, anywhere},
+	{"file-recovery", "inspect interrupted file history and choose how to recover it", false, anywhere},
+	{"history", "browse approved commands and saved output", false, anywhere},
+	{"clear", "start a clean chat and retain saved history", false, own},
+	{"help", "show commands and key bindings", false, anywhere},
+	{"mode", "choose how the assistant runs things: blocks, manual, auto or dangerous", true, anywhere},
+	{"model", "choose a model for the active provider", false, anywhere},
+	{"settings", "configure the workspace", false, own},
+	{"theme", "choose a color theme", false, anywhere},
+	{"think", "set the thinking level of the model", false, own},
+	{"context", "inspect context usage", false, anywhere},
+	{"compact", "archive and compact older turns; words after it say what to keep", false, own},
+	{"cancel", "end the reply and stop the agents", false, anywhere},
+	{"pending", "open the request the assistant is waiting to ask", false, anywhere},
+	{"instructions", "edit global user instructions", false, own},
+	{"remember", "append a global instruction", true, own},
+	{"pin", "preserve an exact fact in this chat", true, own},
+	{"pins", "list pinned facts", false, anywhere},
+	{"unpin", "remove a numbered pin", true, own},
+	{"edit", "edit the draft externally", false, anywhere},
+	{"edit-response", "edit the selected assistant response", false, own},
+	{"resume", "choose a saved chat or resume an id", false, anywhere},
+	{"archives", "browse original context snapshots", false, own},
+	{"restore", "restore an archive filename", true, own},
+	{"export", "export the active context", false, anywhere},
+	{"retry", "retry an interrupted request", false, own},
+	{"set", "set a configuration key and value", true, own},
+	{"quit", "save and exit", false, own},
 }
 
 // matchingCommands returns prefix matches with exact command names first.
@@ -106,7 +110,7 @@ func (a *App) argumentChoices(query string) []commandSpec {
 	var matches []commandSpec
 	for _, choice := range command.Choices {
 		if strings.HasPrefix(choice.Text, argument) {
-			matches = append(matches, commandSpec{name + " " + choice.Text, choice.Detail, false})
+			matches = append(matches, commandSpec{Name: name + " " + choice.Text, Description: choice.Detail})
 		}
 	}
 	return matches

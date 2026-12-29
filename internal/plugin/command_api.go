@@ -46,6 +46,11 @@ func (e *engine) getCommand(L *lua.LState) int {
 		metadata.RawSetString("description", lua.LString(command.Description))
 		metadata.RawSetString("arguments", lua.LBool(command.NeedsArgument))
 		metadata.RawSetString("bang", lua.LBool(command.Bang))
+		metadata.RawSetString("private", lua.LBool(command.Private))
+		metadata.RawSetString("scope", lua.LString("shown"))
+		if command.Own {
+			metadata.RawSetString("scope", lua.LString("own"))
+		}
 		metadata.RawSetString("owner", lua.LString(command.Owner))
 		metadata.RawSetString("lease", lua.LString(command.Lease))
 		aliases, visibleAliases := L.NewTable(), L.NewTable()

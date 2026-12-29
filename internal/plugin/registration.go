@@ -154,9 +154,17 @@ func (e *engine) installRegistration(api *lua.LTable) {
 						return
 					}
 
+					if field == "scope" {
+						if value != lua.LString("own") && value != lua.LString("shown") {
+							L.RaiseError("the scope of a command is own or shown")
+						}
+						command.Own = value == lua.LString("own")
+						return
+					}
+
 					flag, boolean := value.(lua.LBool)
 					if !boolean {
-						L.RaiseError("replace, arguments and bang require boolean values")
+						L.RaiseError("replace, arguments, bang and private require boolean values")
 					}
 					switch field {
 					case "replace":
@@ -165,8 +173,10 @@ func (e *engine) installRegistration(api *lua.LTable) {
 						command.NeedsArgument = bool(flag)
 					case "bang":
 						command.Bang = bool(flag)
+					case "private":
+						command.Private = bool(flag)
 					default:
-						L.RaiseError("command options require replace, arguments, bang, aliases or complete")
+						L.RaiseError("command options require replace, arguments, bang, scope, private, aliases or complete")
 					}
 				})
 			}

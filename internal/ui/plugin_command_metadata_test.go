@@ -227,7 +227,7 @@ assert(not pcall(wraith.commands.create, "broken", function() end, "", { complet
 		}
 		begin("workshop s")
 		choices, _, visible := a.completions()
-		if !visible || len(choices) != 2 || choices[0] != (commandSpec{"workshop sync", "fetch what is pinned", false}) || choices[1].Name != "workshop sweep" {
+		if !visible || len(choices) != 2 || choices[0] != (commandSpec{Name: "workshop sync", Description: "fetch what is pinned"}) || choices[1].Name != "workshop sweep" {
 			t.Fatalf("the words that begin with what is typed are not offered (colon %v): %+v", colon, choices)
 		}
 		if strip := strings.Join(a.completionFrame(), "\n"); !strings.Contains(strip, "workshop sync") || !strings.Contains(strip, "fetch what is pinned") {

@@ -17,6 +17,9 @@ func (a *App) callPluginCommand(command plugin.CommandEntry, argument, typed, or
 		a.notice = err.Error()
 		return nil
 	}
+	if command.Own && !a.atHome(typed) {
+		return nil
+	}
 	call := plugin.CommandCall{Binding: command.Binding, Argument: argument, TypedName: typed, Origin: origin, SourceOrigin: origin, Bang: bang}
 	if a.plugins == nil {
 		a.notice = "lua: command runtime is unavailable"
@@ -65,6 +68,9 @@ func (a *App) executePluginCommand(effect plugin.Effect) (tea.Cmd, string, bool)
 		return a.runNativeCommand(call.Binding.Name, call.Argument), action, true
 	}
 
+	if entry.Own && !a.atHome(call.TypedName) {
+		return nil, "", false
+	}
 	if a.plugins == nil {
 		a.notice = "lua command: runtime is unavailable"
 		return nil, "", false

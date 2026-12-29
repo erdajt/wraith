@@ -193,19 +193,19 @@ func (a *App) tell(text string) tea.Cmd {
 // would change the agent, or the user's conversation behind their back. /model is the agent's own there, and so is
 // /retry for a prompt of the agent that could not be sent.
 func (a *App) ownOnly(name string) bool {
-	if a.home == nil {
+	beside := slices.ContainsFunc(commandSpecs, func(spec commandSpec) bool { return spec.Name == name && spec.Anywhere })
+	if beside || name == "retry" && a.admission != nil && a.admission.failed {
 		return true
 	}
-	switch name {
-	case "help", "keymaps", "jobs", "history", "background", "undo", "file-recovery", "pending", "blocks", "theme", "context", "pins", "resume", "cancel", "mode", "export", "edit", "model":
-		return true
-	case "retry":
-		if a.admission != nil && a.admission.failed {
-			return true
-		}
+	return a.atHome(name)
+}
+
+// atHome refuses a command of the user's own conversation while an agent is on screen.
+func (a *App) atHome(name string) bool {
+	if a.home != nil {
+		a.notice = "/" + name + " belongs to your own conversation · /resume or gT returns to it"
 	}
-	a.notice = "/" + name + " belongs to your own conversation · /resume or gT returns to it"
-	return false
+	return a.home == nil
 }
 
 // turnKey reports which way a key steps through the conversations, if it is one of the two keys that do.

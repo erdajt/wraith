@@ -71,7 +71,7 @@ func (a *App) pluginCommands(query string) []commandSpec {
 		}
 	}
 	if command, bang, err := a.resolvePluginCommand(query); err == nil && bang {
-		choices[query] = commandSpec{query, command.Description, command.NeedsArgument}
+		choices[query] = commandSpec{Name: query, Description: command.Description, NeedsArgument: command.NeedsArgument}
 	}
 	matches := make([]commandSpec, 0, len(choices))
 	for _, choice := range choices {
@@ -95,7 +95,7 @@ func (a *App) pluginCommands(query string) []commandSpec {
 // commandPresentation combines accepted identity with native display hints.
 func (a *App) commandPresentation(entry plugin.CommandEntry) commandSpec {
 	name := entry.Binding.LookupName
-	choice := commandSpec{name, entry.Description, entry.NeedsArgument}
+	choice := commandSpec{Name: name, Description: entry.Description, NeedsArgument: entry.NeedsArgument}
 	if entry.Binding.Kind != "native" {
 		return choice
 	}

@@ -14,6 +14,7 @@ type CommandEntry struct {
 	NeedsArgument bool
 	Optional      bool
 	Bang          bool
+	Own, Private  bool
 	Choices       []CommandChoice
 }
 

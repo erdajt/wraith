@@ -7,7 +7,8 @@ import (
 	"github.com/erdajt/wraith/internal/commandline"
 )
 
-// rememberInput persists bounded input history while excluding environment and provider-setting commands.
+// rememberInput persists bounded input history without environment and provider-setting commands and those a package
+// declared private.
 func (a *App) rememberInput(text string) {
 	text = strings.TrimSpace(text)
 	if a.demo || text == "" {
@@ -15,7 +16,7 @@ func (a *App) rememberInput(text string) {
 	}
 	if strings.HasPrefix(text, "/") {
 		command := commandline.Parse(text)
-		if commandPrivate(command.Name, command.Argument) {
+		if entry, _, err := a.resolvePluginCommand(command.Name); commandPrivate(command.Name, command.Argument) || err == nil && entry.Private {
 			return
 		}
 	}

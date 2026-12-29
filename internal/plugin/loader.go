@@ -57,7 +57,7 @@ func (e *engine) installDiagnostics(api *lua.LTable) {
 	for _, name := range []string{
 		"live_registration", "custom_events", "plugin_lifecycle", "plugins_unload_many", "plugins_state", "plugins_identity", "plugins_official", "plugins_required", "window_center", "tool_approval_none", "tool_inline", "tool_changes", "file_tokens", "tool_previews", "tool_reads", "tool_free_text", "tool_references", "tool_long", "tool_prepare", "job_stop", "jobs_start", "jobs_writes", "tools_meanwhile", "assistant_queries", "ready_replay", "scheduling", "detached_scheduling",
 		"metadata_event_listeners", "owned_registration_release", "owned_event_listeners", "event_match_metadata", "event_pattern_matching", "event_pattern_matching_async", "keymap_replay",
-		"command_metadata", "command_execution", "command_replay", "command_aliases", "command_optional_arguments", "command_completions",
+		"command_metadata", "command_execution", "command_replay", "command_aliases", "command_optional_arguments", "command_scope", "command_completions",
 		"json", "json_encode_limits", "filesystem", "http", "timers", "managed_resources", "process",
 		"buffers", "windows", "window_ratios", "window_area", "terminals", "blocks", "regions", "compact_header", "context_region", "region_links", "activity_region", "job_event_labels", "dialogs", "dialog_questions", "model_ask", "text_tools", "shell_source", "buffer_keymaps",
 		"hooks", "gates", "instructions", "providers", "provider_drafts", "model_tools", "invocations", "deferred_invocations", "workspace_queries", "conversations", "conversation_stop", "status", "status_values", "activity_status", "latest_user", "images",

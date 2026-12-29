@@ -56,6 +56,9 @@ func (a *App) prepareCommand(line string, source commandInput) (preparedCommand,
 			return prepared, false
 		}
 	}
+	if entry.Own && !a.atHome(parsed.Name) {
+		return prepared, false
+	}
 	guarded := source != commandInputNone || entry.Binding.Kind == "plugin"
 	if entry.Binding.Kind == "native" {
 		switch entry.Binding.Name {

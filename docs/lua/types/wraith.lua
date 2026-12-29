@@ -70,6 +70,7 @@ wraith.capabilities = {
 	command_aliases = true,
 	command_optional_arguments = true,
 	command_completions = true,
+	command_scope = true,
 	live_registration = true,
 	custom_events = true,
 	plugin_lifecycle = true,
@@ -195,6 +196,8 @@ function wraith.keymap.validate(mode, keys) end
 ---@field replace? boolean
 ---@field arguments? boolean|'optional' true waits for input when the name is completed from a part; 'optional' runs from a part too
 ---@field bang? boolean allow one optional ! on textual invocation
+---@field scope? 'own'|'shown' own refuses the command while an agent is on screen; shown by default. behind wraith.capabilities.command_scope
+---@field ["private"]? boolean what is typed after it is never kept in the input history. behind wraith.capabilities.command_scope
 ---@field aliases? string[] up to eight distinct case-sensitive names; plain dense array
 ---@field complete? (string|string[])[] words offered for the start of the argument, each a word or { word, what it does }; at most 64
 
@@ -205,6 +208,8 @@ function wraith.keymap.validate(mode, keys) end
 ---@field bang boolean
 ---@field description? string plugin definitions only
 ---@field arguments? boolean plugin definitions only
+---@field scope? 'own'|'shown' plugin definitions only
+---@field ["private"]? boolean plugin definitions only
 ---@field owner? string plugin definitions only
 ---@field lease? string plugin definitions only
 ---@field aliases? string[] detached declared aliases; plugin definitions only
