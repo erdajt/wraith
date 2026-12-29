@@ -67,7 +67,7 @@ func TestBackgroundCompletionReportsOutcomeWithoutOutput(t *testing.T) {
 
 func TestStoppedCommandNamesWhoStoppedIt(t *testing.T) {
 	plain := func(s string) string { return s }
-	for cause, who := range map[string]string{"user": "the user", "model": "the assistant", "decline": "a declined request", "quit": "wraith quitting"} {
+	for cause, who := range map[string]string{"user": "the user", "model": "the assistant", "decline": "a declined request", "gate": "a refused request", "quit": "wraith quitting"} {
 		for _, kind := range []string{"result", "finished"} {
 			for _, hidden := range []bool{false, true} {
 				e := Evidence{ID: strings.Repeat("ab", 12), Kind: kind, Command: "sleep 30", Status: "cancelled", Stopped: cause, ExitCode: -1, Hidden: hidden}

@@ -112,7 +112,7 @@ func (c *conversation) activity(jobs commandActivity) activitySource {
 		return activitySource{subject: c.proposal.Title, suffix: approval, fallback: "command"}
 	}
 	if call := c.taken(); call != nil && call.gating.asking != nil && c.held == nil {
-		return activitySource{prefix: "waiting for ", subject: call.gating.gates[call.gating.passed].name, suffix: " check", fallback: "check"}
+		return activitySource{prefix: "waiting for the ", subject: call.gating.began[call.gating.passed].name, suffix: " check", fallback: "check"}
 	}
 	if c.held != nil {
 		return activitySource{subject: c.held.label, suffix: approval, fallback: "request"}

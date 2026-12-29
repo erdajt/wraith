@@ -91,7 +91,7 @@ gates are asked one after the other, in ascending priority, then in registration
 
 `shown` is what the row says to the user when it should differ from `text`. each is cut at 2000 characters. `asked = true` says that the user decided on the call, so it does not count toward `execution.tool_calls`.
 
-an error, an answer that is none of these, or a gate that is gone while a call waits refuses the call. a gate that is added or loaded again meanwhile sends the call back to the first gate, at most eight times.
+an error, an answer that is none of these, or a gate that is gone while a call waits refuses the call. register gates while `init.lua` runs, so that a reload finds them in place. a gate that is added or loaded again meanwhile sends the call back to the first gate, at most eight times.
 
 ## custom providers
 

@@ -136,6 +136,9 @@ func TestReplacedArgumentsPassEveryGateAgain(t *testing.T) {
 	first, second := 0, 0
 	a, seen := gatedApp(t,
 		says("first", &first, func(call *pendingCall) (decision, error) {
+			if call.gating.restarts != 0 {
+				t.Error("changed arguments count as a changed check")
+			}
 			saw = append(saw, string(call.Arguments))
 			return decision{Verdict: "allow"}, nil
 		}),
@@ -428,19 +431,20 @@ func TestGatesThatKeepChangingEndTheCall(t *testing.T) {
 	})}
 	_, id := makes(a, "work", gatedCalls["work"])
 	drain(t, a)
-	if told := answersTo(a.Session, id); asked != gateRestarts+1 || len(told) != 1 || !strings.Contains(told[0].Content, "changed too often") || len(a.jobs.Snapshot()) != 0 || len(seen) != 1 {
+	if told := answersTo(a.Session, id); asked != gateRestarts+1 || len(told) != 1 || !strings.Contains(told[0].Content, "kept changing") || len(a.jobs.Snapshot()) != 0 || len(seen) != 1 {
 		t.Fatalf("asked %d times, told %+v", asked, told)
 	}
 }
 
-// TestRefusalsInARowEndTheTurn where no limit and nobody would, says so to both, and counts none that the user made or
-// that a call which ran came after.
+// TestRefusalsInARowEndTheTurn ends a turn whose answers ask for nothing but what is refused without the user, says so
+// once, and goes on when the user or a job brings it forward.
 func TestRefusalsInARowEndTheTurn(t *testing.T) {
+	refused := func(int) decision { return decision{Verdict: "deny", Text: "no"} }
 	for name, c := range map[string]struct {
 		answer   func(asked int) decision
 		requests int
 	}{
-		"always refused": {func(int) decision { return decision{Verdict: "deny", Text: "no"} }, refusalsInARow - 1},
+		"always refused": {refused, 2*refusalsInARow - 1},
 		"by the user":    {func(int) decision { return decision{Verdict: "deny", Text: "no", Asked: true} }, 9},
 		"with one that ran": {func(asked int) decision {
 			return decision{Verdict: map[bool]string{true: "allow", false: "deny"}[asked%3 == 0]}
@@ -457,21 +461,141 @@ func TestRefusalsInARowEndTheTurn(t *testing.T) {
 			}
 			return "```wraith-tool\n{\"tool\":\"extension\",\"name\":\"lookup\",\"arguments\":{\"key\":\"alpha\"}}\n```"
 		})
+		last := func() session.Message { return a.Session.Messages[len(a.Session.Messages)-1] }
+		over := func() bool { return strings.Contains(last().Content, "this turn ends here") }
+		again := name == "always refused"
 		cmd, _ := makes(a, "lookup", gatedCalls["lookup"])
 		runWorkspace(t, a, cmd, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+			err := settled(ctx, loop, func() bool { return !a.busy && (over() || last().Content == "I give up") })
+			if err != nil || !again {
+				return err
+			}
+			loop(func() tea.Cmd {
+				if requests != refusalsInARow-1 || a.agentStopped || a.owed() {
+					t.Errorf("%d requests, stopped %t, owed %t", requests, a.agentStopped, a.owed())
+				}
+				return a.continueShared()
+			})
+			return settled(ctx, loop, func() bool { return !a.busy && over() })
+		})
+		if requests != c.requests || over() != again || a.agentStopped || a.owed() {
+			t.Fatalf("%s: %d requests, stopped %t: %+v · %q", name, requests, a.agentStopped, last(), a.notice)
+		}
+	}
+}
+
+// TestRefusalsAreCountedByAnswer lets the assistant correct an answer whose calls were all refused, and counts none of
+// which something ran.
+func TestRefusalsAreCountedByAnswer(t *testing.T) {
+	for name, c := range map[string]struct {
+		runs, refused int
+	}{"all refused": {0, 1}, "the first ran": {1, 0}} {
+		asked := 0
+		a, seen := gatedApp(t)
+		a.gates = []gate{says("guard", &asked, func(*pendingCall) (decision, error) {
+			return decision{Verdict: map[bool]string{true: "allow", false: "deny"}[asked <= c.runs]}, nil
+		})}
+		answer := said("looking")
+		for range 6 {
+			answer.Calls = append(answer.Calls, session.Call{Name: "lookup", Arguments: json.RawMessage(gatedCalls["lookup"])})
+		}
+		runWorkspace(t, a, a.receive(streamMsg{Serial: a.streamSerial, Final: true, Chunk: answer}), func(ctx context.Context, loop func(func() tea.Cmd)) error {
 			return settled(ctx, loop, func() bool {
-				return a.agentStopped || a.Session.Messages[len(a.Session.Messages)-1].Content == "I give up"
+				return !a.busy && len(seen) == 1 && a.Session.Messages[len(a.Session.Messages)-1].Content == "noted"
 			})
 		})
-		last := a.Session.Messages[len(a.Session.Messages)-1]
-		if ended := strings.Contains(last.Content, "4 requests in a row were refused"); requests != c.requests || ended != (name == "always refused") || a.agentStopped != ended {
-			t.Fatalf("%s: %d requests, stopped %t: %+v · %q", name, requests, a.agentStopped, last, a.notice)
+		if asked != 6 || a.refused != c.refused || a.agentStopped {
+			t.Fatalf("%s: asked %d times, %d refusals counted · %q", name, asked, a.refused, a.notice)
 		}
-		if name == "always refused" {
-			if a.runCommand("retry"); !a.busy || a.refused != 0 {
-				t.Fatalf("/retry does not go on: %q", a.notice)
+	}
+}
+
+// TestRefusedLaunchesEndTheTurn counts a request nobody was asked about that could not start, and what is counted
+// starts again with a prompt.
+func TestRefusedLaunchesEndTheTurn(t *testing.T) {
+	a, _ := gatedApp(t)
+	a.gates = nil
+	a.jobs.Close()
+	requests := 0
+	modelCalls(a, func(string) string {
+		requests++
+		return "```wraith-tool\n{\"tool\":\"extension\",\"name\":\"request_command\",\"arguments\":{\"command\":\"printf alpha\",\"reason\":\"test\"}}\n```"
+	})
+	cmd, _ := makes(a, "request_command", gatedCalls["request_command"])
+	runWorkspace(t, a, cmd, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+		return settled(ctx, loop, func() bool {
+			return !a.busy && (requests > refusalsInARow || requests == refusalsInARow-1 && !a.owed() && a.taken() == nil)
+		})
+	})
+	if last := a.Session.Messages[len(a.Session.Messages)-1]; requests != refusalsInARow-1 || !strings.Contains(last.Content, "this turn ends here") {
+		t.Fatalf("%d requests: %+v · %q", requests, last, a.notice)
+	}
+
+	a, _ = gatedApp(t)
+	a.refused = refusalsInARow - 1
+	a.Prompt.Set("try something else")
+	a.submit()
+	admitted(t, a, a.conversation)
+	if a.refused != 0 {
+		t.Fatal("a prompt does not start a new count")
+	}
+}
+
+// TestAFailedLaunchGoesOnAfterAMenu keeps the turn owed while something is on screen.
+func TestAFailedLaunchGoesOnAfterAMenu(t *testing.T) {
+	a, seen := gatedApp(t)
+	a.gates = nil
+	cmd, id := makes(a, "request_command", `{"command":"printf alpha > made.txt","reason":"test"}`)
+	if a.historyWork == nil {
+		t.Fatalf("no file history before the command: %q", a.notice)
+	}
+	a.popup = &menu{Kind: "help", Title: "help"}
+	a.jobs.Close()
+	runWorkspace(t, a, cmd, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+		if err := settled(ctx, loop, func() bool { return len(answersTo(a.Session, id)) == 1 }); err != nil {
+			return err
+		}
+		loop(func() tea.Cmd {
+			if a.busy || !a.owed() {
+				t.Errorf("the turn is lost behind the menu: %q", a.notice)
 			}
-		}
+			a.popup = nil
+			return nil
+		})
+		return settled(ctx, loop, func() bool { return !a.busy && len(seen) == 1 })
+	})
+}
+
+// TestARefusalStandsWhenItsGatesGoAway refuses a call whose checks kept changing, also when none is left by the time
+// the conversation is free.
+func TestARefusalStandsWhenItsGatesGoAway(t *testing.T) {
+	var w waits
+	a, _ := gatedApp(t)
+	a.gates = []gate{w.gate()}
+	_, id := makes(a, "work", gatedCalls["work"])
+	a.popup = &menu{Kind: "help", Title: "help"}
+	a.taken().gating.restarts = gateRestarts
+	a.gates = []gate{{name: w.gate().name, revision: "next", decide: w.gate().decide}}
+	a.runCall()
+	a.gates, a.popup = nil, nil
+	a.runCall()
+	drain(t, a)
+	if told := answersTo(a.Session, id); len(a.jobs.Snapshot()) != 0 || len(told) != 1 || !strings.Contains(told[0].Content, "kept changing") {
+		t.Fatalf("%d jobs, told %+v", len(a.jobs.Snapshot()), told)
+	}
+}
+
+// TestAStopByAGateSaysSo names no decline where nobody declined.
+func TestAStopByAGateSaysSo(t *testing.T) {
+	asked := 0
+	a, _ := gatedApp(t, says("guard", &asked, func(*pendingCall) (decision, error) { return decision{Verdict: "stop", Text: "no more"}, nil }))
+	answer := said("looking")
+	for range 2 {
+		answer.Calls = append(answer.Calls, session.Call{Name: "lookup", Arguments: json.RawMessage(gatedCalls["lookup"])})
+	}
+	a.receive(streamMsg{Serial: a.streamSerial, Final: true, Chunk: answer})
+	if last := a.Session.Messages[len(a.Session.Messages)-1]; !a.agentStopped || !strings.Contains(last.Content, "the one before them was refused") {
+		t.Fatalf("%+v", last)
 	}
 }
 
@@ -480,7 +604,7 @@ func TestAWaitingGateIsNamed(t *testing.T) {
 	var w waits
 	a, _ := gatedApp(t, w.gate())
 	makes(a, "work", gatedCalls["work"])
-	if got := a.activity(a.conversation); got.prefix+got.subject+got.suffix != "waiting for slow check" {
+	if got := a.activity(a.conversation); got.prefix+got.subject+got.suffix != "waiting for the slow check" {
 		t.Fatalf("got %+v", got)
 	}
 }

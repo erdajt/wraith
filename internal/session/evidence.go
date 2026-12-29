@@ -224,7 +224,7 @@ func (e Evidence) file(redact func(string) string) string {
 // an error the runner recorded follows on a line of its own.
 func (e Evidence) outcome(redact func(string) string) string {
 	text := "status: " + redact(e.Status)
-	if who := map[string]string{"user": "the user", "model": "the assistant", "extension": "an extension", "decline": "a declined request", "quit": "wraith quitting"}[e.Stopped]; who != "" {
+	if who := map[string]string{"user": "the user", "model": "the assistant", "extension": "an extension", "decline": "a declined request", "gate": "a refused request", "quit": "wraith quitting"}[e.Stopped]; who != "" {
 		text += " (stopped by " + who + ")"
 	}
 	text += fmt.Sprintf(" · exit %d", e.ExitCode)

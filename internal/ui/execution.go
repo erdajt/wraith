@@ -80,8 +80,12 @@ func (a *App) approve(p proposal) tea.Cmd {
 	return a.checkCommandPolicy(p, "preview", false)
 }
 
-// showApproval presents the exact frozen launch tuple after policy validation.
+// showApproval presents the exact frozen launch tuple after policy validation. a call that passed its gates is not
+// shown: what is decided here would not meet them.
 func (a *App) showApproval(p proposal) tea.Cmd {
+	if p.answers.ID != "" && p.settle == nil {
+		return a.unstarted(p, "a command policy changed after it was decided on")
+	}
 	p.asked = true
 	a.proposal = &p
 	a.popup = &menu{Kind: "approval", Title: a.asker("approve command · " + p.launch.Directory), Asks: a.commandQuestion("command approval", "", a.approveProposal), Items: []item{{"run", "run", "execute and save output"}, {"run · hide output from agent", "run-hidden", "execute without sharing output"}, {"edit", "edit", "save to execute once"}, {"view full command", "view", "scroll before deciding"}, {"ask assistant to modify", "modify", "describe the change"}, {"reject", "cancel", "do not execute"}}}
@@ -183,7 +187,8 @@ func shortID(id string) string { return id[:min(len(id), 8)] }
 // acceptJob records a successful launch and schedules agent evidence without blocking input. counts says that the
 // job is a call of the assistant's nobody was asked about.
 func (a *App) acceptJob(record runner.Record, counts bool) tea.Cmd {
-	a.agentStopped, a.refused = false, 0
+	a.agentStopped = false
+	a.progressed()
 	if counts {
 		a.toolCalls++
 	}

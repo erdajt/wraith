@@ -195,7 +195,7 @@ func (e Evidence) read(job string) Activity {
 // never started has none, and a tool's says nothing its status does not.
 func (e Evidence) ending() string {
 	status := strings.ReplaceAll(e.Status, "_", " ")
-	if who := map[string]string{"user": "you", "model": "the assistant", "extension": "an extension", "decline": "a declined request", "quit": "wraith quitting"}[e.Stopped]; who != "" {
+	if who := map[string]string{"user": "you", "model": "the assistant", "extension": "an extension", "decline": "a declined request", "gate": "a refused request", "quit": "wraith quitting"}[e.Stopped]; who != "" {
 		status += " by " + who
 	}
 	if e.Status == "completed" && e.ExitCode == 0 {

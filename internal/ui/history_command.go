@@ -291,7 +291,10 @@ func (a *App) finishUnstartedCommand(operation *historyOperation) tea.Cmd {
 	}
 	if slices.Contains(a.conversations(), operation.owner) {
 		a.within(operation.owner, func() tea.Cmd {
-			if a.proposal == work.source && a.Session.ID == work.proposal.launch.Session && a.generation == work.proposal.launch.Generation {
+			if p := work.proposal; a.proposal == work.source && a.Session.ID == p.launch.Session && a.generation == p.launch.Generation {
+				if p.Continue {
+					return a.unstarted(p, "the settings changed before it ran")
+				}
 				a.turnDown("the command did not run because its approval changed.", "command approval changed; nothing ran", "command approval changed · nothing ran")
 				a.popup = nil
 			} else if a.agentStopped && work.proposal.Continue && a.Session.ID == work.proposal.launch.Session && a.generation == work.proposal.launch.Generation {

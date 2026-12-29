@@ -41,7 +41,8 @@ type conversation struct {
 	captureBoundary                uint64
 	generation                     string
 	agentStopped                   bool
-	toolCalls, refused             int // refused counts those in a row that the user had no part in
+	toolCalls, refused             int // refused counts answers in a row
+	went                           bool
 	cuts                           int
 
 	calls        []*pendingCall

@@ -16,7 +16,7 @@ type pendingCall struct {
 
 // queueCalls takes over the calls of an answer, the first of which the turn is at now.
 func (a *App) queueCalls(calls []session.Call) *pendingCall {
-	a.calls = nil
+	a.calls, a.went = nil, false
 	for _, call := range calls {
 		a.calls = append(a.calls, &pendingCall{Call: call})
 	}

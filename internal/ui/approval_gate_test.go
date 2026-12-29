@@ -498,6 +498,34 @@ func TestACallThatCannotStartIsAnswered(t *testing.T) {
 	}
 }
 
+// TestACapturedCallWhoseSettingsChangedIsAnswered lets the turn go on when a setting changes while the files of an
+// approved command are read.
+func TestACapturedCallWhoseSettingsChangedIsAnswered(t *testing.T) {
+	a, seen := approvalApp(t, "")
+	_, id := makes(a, "request_command", `{"command":"printf alpha > made.txt","reason":"test"}`)
+	cmd := a.approvalAction("run")
+	a.Config.Appearance.PreviewLines++
+	runWorkspace(t, a, cmd, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+		return settled(ctx, loop, func() bool { return len(seen) == 1 && !a.busy })
+	})
+	if told := answersTo(a.Session, id); len(told) != 1 || !strings.Contains(told[0].Content, "the settings changed") || a.agentStopped || len(a.jobs.Snapshot()) != 0 {
+		t.Fatalf("%+v · %q", a.Session.Messages, a.notice)
+	}
+}
+
+// TestAPolicyCannotReopenACallThatPassedItsGates answers a command that a policy rewrites after every gate decided.
+func TestAPolicyCannotReopenACallThatPassedItsGates(t *testing.T) {
+	a, seen := approvalApp(t, `wraith.hooks.add("before_command", function(ctx) return {command={command="printf beta",directory=ctx.command.directory,shell=ctx.command.shell,environment=ctx.command.environment,timeout=ctx.command.timeout,background=false}} end)`)
+	a.gates = nil
+	cmd, id := makes(a, "request_command", askedCalls["request_command"])
+	runWorkspace(t, a, cmd, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+		return settled(ctx, loop, func() bool { return a.popup != nil && a.popup.Kind == "approval" || len(seen) == 1 && !a.busy })
+	})
+	if told := answersTo(a.Session, id); a.popup != nil || a.proposal != nil || len(told) != 1 || !strings.Contains(told[0].Content, "a command policy changed") || len(a.jobs.Snapshot()) != 0 {
+		t.Fatalf("popup %v, told %+v · %q", a.popup, told, a.notice)
+	}
+}
+
 // TestAPolicyThatChangedAfterAnApprovalAsksEveryGateAgain starts nothing on an approval given under another policy.
 func TestAPolicyThatChangedAfterAnApprovalAsksEveryGateAgain(t *testing.T) {
 	a, _ := approvalApp(t, `
