@@ -111,6 +111,7 @@ wraith.capabilities = {
 	job_event_labels = true,
 	dialogs = true,
 	dialog_questions = true,
+	model_ask = true,
 	window_ratios = true,
 	window_area = true,
 	terminals = true,

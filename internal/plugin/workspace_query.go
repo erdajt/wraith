@@ -40,6 +40,16 @@ type WorkspaceOptions struct {
 	TimeoutMS   int64             `json:"timeout_ms"`
 	ShareOutput bool              `json:"share_output"`
 	Data        json.RawMessage   `json:"data"`
+
+	Messages  []AskMessage `json:"messages"`
+	Format    string       `json:"format"`
+	MaxTokens int          `json:"max_tokens"`
+}
+
+// AskMessage is one message of what a package asks the model.
+type AskMessage struct {
+	Role    string `json:"role"`
+	Content string `json:"content"`
 }
 
 // maxJobData bounds what a package writes down about a job: an event carries it for every job there is.
@@ -63,6 +73,7 @@ var workspaceFields = map[string]string{
 	"terminals.list":    "",
 	"terminals.text":    "buffer",
 	"blocks.list":       "",
+	"model.ask":         "messages format max_tokens timeout_ms",
 }
 
 // Validate checks query bounds independently of the Lua caller before host work starts.
@@ -103,6 +114,11 @@ func (q WorkspaceQuery) Validate() error {
 			return err
 		}
 	}
+	if q.Kind == "model.ask" {
+		if err := o.askable(); err != nil {
+			return err
+		}
+	}
 	maximum := 100
 	if q.Kind == "jobs.output" {
 		maximum = 200
@@ -134,6 +150,36 @@ func (o WorkspaceOptions) startable() error {
 		if name == "" || strings.ContainsAny(name, "=\x00") || strings.ContainsRune(value, 0) || len(name)+len(value) > 32<<10 {
 			return errors.New("invalid environment variable of a job: " + name)
 		}
+	}
+	return nil
+}
+
+// askable checks what a package asks the model.
+func (o WorkspaceOptions) askable() error {
+	switch limit := (2 * time.Minute).Milliseconds(); {
+	case len(o.Messages) == 0 || len(o.Messages) > 64:
+		return errors.New("ask the model with 1 to 64 messages")
+	case o.Messages[len(o.Messages)-1].Role != "user":
+		return errors.New("the last message must be from the user")
+	case o.Format != "" && o.Format != "json":
+		return errors.New("the format is json or left out")
+	case o.MaxTokens < 1 || o.MaxTokens > 4096:
+		return errors.New("max_tokens must be between 1 and 4096")
+	case o.TimeoutMS < 0 || o.TimeoutMS > limit:
+		return fmt.Errorf("timeout_ms must be between 0 and %d", limit)
+	}
+	size := 0
+	for i, m := range o.Messages {
+		if m.Role != "user" && m.Role != "assistant" && (m.Role != "system" || i > 0) {
+			return errors.New("a message is from the user or the assistant, and only the first one can be from the system")
+		}
+		if strings.TrimSpace(m.Content) == "" {
+			return errors.New("a message needs text")
+		}
+		size += len(m.Content)
+	}
+	if size > 256<<10 {
+		return errors.New("the messages exceed 256 kib")
 	}
 	return nil
 }

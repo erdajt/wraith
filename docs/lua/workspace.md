@@ -38,6 +38,7 @@ all methods take an options table and callback, then return an opaque query ID. 
 | `terminals.list` | none | every shell's buffer, name, dimensions and status |
 | `terminals.text` | `buffer` | what a shell has printed, as lines |
 | `blocks.list` | none | the commands the assistant suggested and that can still be run |
+| `model.ask` | `messages`, `format`, `max_tokens`, `timeout_ms` | what the model answered |
 
 prefix each method with `wraith.`. pass `{}` when no options are needed. unknown fields are rejected. session and command IDs use the native 24-character lowercase hexadecimal format. omission of a session ID selects the current conversation; command IDs are required for direct command reads.
 
@@ -49,7 +50,7 @@ ctx.data = { id = query_id, kind = "jobs.list", ok = false,
   error = { code = "stale_revision", message = "..." } }
 ```
 
-error codes include `cancelled`, `deadline`, `not_found`, `withheld`, `wrong_directory`, `stale_revision`, `limit` and `io`. inspect the message for the failed record or bound. unreadable catalog records appear in `page.errors`; they do not silently disappear or stop later pages.
+error codes include `cancelled`, `deadline`, `not_found`, `withheld`, `wrong_directory`, `stale_revision`, `limit` and `io`. [`model.ask`](#ask-the-model) adds `held` and `provider`. inspect the message for the failed record or bound. unreadable catalog records appear in `page.errors`; they do not silently disappear or stop later pages.
 
 ## catalog pages
 
@@ -146,6 +147,38 @@ behind `wraith.capabilities.assistant_queries`, a job query made inside a tool t
 
 a callback that outlives the call, such as one fired by a timer after the tool has answered, is an ordinary local read again.
 
+## ask the model
+
+`model.ask`, behind `wraith.capabilities.model_ask`, puts a question of the package to the model, beside the conversation: a gate can have a call judged, or a package can have something named. it has no tools, nothing of it is saved, and the conversation neither waits for it nor sees it.
+
+```lua
+wraith.model.ask({
+  messages = {
+    { role = "system", content = "name the subject in three words" },
+    { role = "user", content = text },
+  },
+  max_tokens = 32,
+}, function(ctx)
+  if ctx.data.ok and not ctx.data.result.cut then
+    wraith.notify(ctx.data.result.text)
+  end
+end)
+```
+
+it goes to the provider and model of the conversation whose call it is made in, inside a [gate](extensions.md#gates), a `prepare` or a tool answered in place, and to those of the conversation on screen anywhere else. it uses the user's account and tokens like any other request.
+
+- `messages` are 1 to 64, 256 KiB together, each with a `role` and `content`. only the first can be from `system`, and the last is from `user`.
+- `max_tokens` is required, 1 to 4096, and counts the answer. a model that cannot answer without thinking gets 1024 more for that. the `chatgpt` and `claude-cli` providers take no such limit: ask for a short answer in the text too.
+- `format = "json"` asks for json. not every provider can promise it, so check what comes back.
+- `timeout_ms` is 30 seconds when left out and at most two minutes. a local server that is busy lets the request wait, and that time counts.
+
+the result is `{ text, cut }`. `cut` says that the answer ended at the limit, so what it says may be half of it; an answer can also be empty. private values are sent as references and come back as references, in answers and in errors. nothing is tried again: the package decides what no answer means.
+
+- `held` means that wraith sends nothing at the moment, because the configuration or a required package has not loaded.
+- `provider` means that the provider refused or failed, with its message.
+
+a request ends with the call it was made in: when the turn is stopped or a gate is gone, it is closed and the callback does not run. `wraith.workspace.cancel` closes it too, and the callback hears `cancelled`.
+
 ## environment and terminals
 
 `environment.list` returns `{ items, directory, session, scope }`. items contain variable names and comments with configured values redacted. values and process environment assignments are omitted. `scope` describes the configured retention policy.
@@ -208,9 +241,9 @@ updates can coalesce while callbacks are busy. they are not a lossless audit log
 
 | bound | value |
 | --- | --- |
-| pending queries, including replies waiting for Lua | 16 per runtime |
+| pending queries, including replies waiting for Lua | 16 per runtime, and 12 questions to the model besides |
 | retained scan iterators | 16 per runtime |
-| query work deadline | 10 seconds |
+| query work deadline | 10 seconds; a question to the model has its own |
 | concurrent source readers through result projection | 2 |
 | decoded direct source | 64 MiB per record |
 | decoded catalog source | 16 MiB per record |

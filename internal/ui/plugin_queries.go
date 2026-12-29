@@ -51,13 +51,16 @@ func (a *App) startWorkspaceQuery(runtime *plugin.Runtime, query plugin.Workspac
 	if _, exists := a.pluginQueries[query.ID]; exists {
 		return nil
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), queryTime(query))
 	state := &workspaceQueryState{runtime: runtime, query: query, cancel: cancel, context: ctx}
-	if len(a.pluginQueries) >= 16 {
+	if !a.queryRoom(query) {
 		cancel()
 		return a.deliverWorkspaceQuery(workspaceQueryMsg{state: state, data: workspaceQueryResult(query, nil, errors.New("workspace query capacity reached"))})
 	}
 	a.pluginQueries[query.ID] = state
+	if query.Kind == askKind {
+		return a.askModel(state)
+	}
 	input := workspaceQueryInput{
 		query: query, runtime: runtime, scans: a.workspaceScans,
 		store: a.Store, history: runner.History{Root: filepath.Join(a.Paths.Data, "commands")},
@@ -312,7 +315,10 @@ func workspaceQueryResult(query plugin.WorkspaceQuery, result any, err error) ma
 	}
 	if err != nil {
 		code := "io"
+		var failed askFailure
 		switch {
+		case errors.As(err, &failed):
+			code = failed.code
 		case errors.Is(err, context.Canceled):
 			code = "cancelled"
 		case errors.Is(err, context.DeadlineExceeded):

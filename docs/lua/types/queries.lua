@@ -270,6 +270,25 @@ function wraith.blocks.list(options, callback) end
 ---@param action 'edit'|'run'|'view'
 function wraith.blocks.act(id, action) end
 
+---@class Wraith.AskMessage
+---@field role 'system'|'user'|'assistant' only the first can be from the system, and the last is from the user
+---@field content string
+---@class Wraith.Ask
+---@field messages Wraith.AskMessage[] 1 to 64, at most 256 KiB together
+---@field max_tokens integer 1 to 4096, for the answer; chatgpt and claude-cli do not keep to it
+---@field format? 'json' asks for json, which not every provider can promise
+---@field timeout_ms? integer 30000 when left out, at most 120000
+---@class Wraith.Asked
+---@field text string what the model answered, with private values as references; can be empty
+---@field cut boolean the answer ended at max_tokens
+---@class Wraith.ModelAPI
+wraith.model = wraith.model or {}
+-- asks the model beside the conversation, with no tools and nothing saved. behind wraith.capabilities.model_ask.
+---@param options Wraith.Ask
+---@param callback fun(ctx: Wraith.Context<Wraith.QueryResult<Wraith.Asked>>)
+---@return string query_id
+function wraith.model.ask(options, callback) end
+
 ---@class Wraith.WorkspaceAPI
 wraith.workspace = wraith.workspace or {}
 -- closes owned pending work and its unconsumed cursor; cancel the latest page's query id.
