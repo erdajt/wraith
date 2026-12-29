@@ -29,5 +29,10 @@ func (a *App) installPluginRegistry(m pluginResultMsg) error {
 	client.Client = a.Client.Client
 	a.Client = client
 	a.rebind()
+	if before := a.withheld(); before != manifest.Unready {
+		if a.withhold(manifest.Unready); !a.refusesToSend() {
+			a.notice = "the packages are loaded · messages are sent again"
+		}
+	}
 	return nil
 }

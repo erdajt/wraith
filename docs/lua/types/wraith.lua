@@ -75,6 +75,7 @@ wraith.capabilities = {
 	plugins_state = true,
 	plugins_identity = true,
 	plugins_official = true,
+	plugins_required = true,
 	ready_replay = true,
 	scheduling = true,
 	detached_scheduling = true,
@@ -273,6 +274,13 @@ function wraith.events.replay_ready(listeners) end
 ---@field directory string absolute path of the verified checkout
 ---@field module string lua entry module
 
+---@class Wraith.RequiredPackage
+---@field name string what the user reads
+---@field plugin? string its name in plugins.list
+---@field problem? string why it could not be loaded
+---@field installing? boolean it has to be fetched first
+---@field disabled? boolean the user turned it off by name
+
 ---@class Wraith.PluginsAPI
 wraith.plugins = wraith.plugins or {}
 ---@return string[] module_names
@@ -288,6 +296,9 @@ function wraith.plugins.identity(module) end
 -- lists the packages this release ships as verified local checkouts, for a manager to declare by default.
 ---@return Wraith.OfficialPackage[] packages detached copies
 function wraith.plugins.official() end
+-- says which packages have to be loaded before anything is sent. the last call of the package manager holds.
+---@param packages Wraith.RequiredPackage[]
+function wraith.plugins.required(packages) end
 -- requires a module with setup(options); optional teardown and returned cleanup are owned.
 ---@param module string
 ---@param options? table

@@ -33,6 +33,7 @@ type registryState struct {
 	effects         []Effect
 	dirty           bool
 	packages        map[string]packageRecord
+	required        *declaration
 }
 
 // cloneManifest detaches nested configuration and registration values across runtime ownership.
@@ -105,7 +106,7 @@ func (e *engine) captureRegistry() registryState {
 		extensionState:  e.cloneExtensions(),
 		ownershipLayers: e.cloneOwnership(), schedulerState: e.cloneScheduler(), resourceState: e.cloneResources(), surfaceState: e.cloneSurfaces(),
 		manifest: cloneManifest(e.manifest), functions: maps.Clone(e.functions), events: events,
-		actions: maps.Clone(e.actions), loaded: maps.Clone(e.loaded), packages: e.clonePackages(),
+		actions: maps.Clone(e.actions), loaded: maps.Clone(e.loaded), packages: e.clonePackages(), required: e.required,
 		cleanup: slices.Clone(e.cleanup), disposing: slices.Clone(e.disposing),
 		effects: slices.Clone(e.effects), dirty: e.dirty,
 	}
@@ -140,7 +141,7 @@ func (e *engine) restoreRegistry(s registryState) registryDisposal {
 	e.resourceState = s.resourceState
 	e.schedulerState = s.schedulerState
 	e.deferredTouched = s.deferredTouched
-	e.packages = s.packages
+	e.packages, e.required = s.packages, s.required
 	e.moduleProviders = slices.Clone(s.moduleProviders)
 	e.ownershipLayers = s.ownershipLayers
 	e.manifest, e.functions, e.events = s.manifest, s.functions, s.events

@@ -54,8 +54,10 @@ type Manifest struct {
 	Callbacks      []string
 	Overridden     []string
 	Diagnostics    []string
-	// Unready says why the package manager of this configuration is not set up, and is empty when it is.
-	Unready string
+	// Unready says why nothing may be sent with this configuration, and is empty when something may. Installing says
+	// that it only waits for a package that is still being installed.
+	Unready    string
+	Installing bool
 }
 
 type Effect struct {
@@ -181,6 +183,9 @@ type engine struct {
 	rollback       *registryState
 	loaded         map[string]bool
 	official       []OfficialPackage
+	manager        string
+	managerProblem string
+	required       *declaration
 	packages       map[string]packageRecord
 	packageCalls   []string
 	observerErrors []error
@@ -610,6 +615,7 @@ func (e *engine) invoke(parent context.Context, req request) (result Result) {
 	}
 	if e.dirty {
 		e.refreshManifest()
+		e.judgeReady()
 		if err := e.validateRegistry(); err != nil {
 			return Result{Err: err}
 		}

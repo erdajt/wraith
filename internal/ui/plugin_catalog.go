@@ -112,9 +112,9 @@ func (a *App) commandPresentation(entry plugin.CommandEntry) commandSpec {
 }
 
 // PluginError reports a configuration that could not be loaded. what ran before it goes on, and where nothing did,
-// nothing is sent.
+// nothing is sent. one that only waits for a package goes on waiting.
 func (a *App) PluginError(err error) {
-	if a.withheld() != "" {
+	if a.withheld() != "" && !a.pluginManifest.Installing {
 		a.withhold(err.Error())
 		a.refusesToSend()
 		return

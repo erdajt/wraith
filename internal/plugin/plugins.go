@@ -14,7 +14,7 @@ func (e *engine) installPlugins(api *lua.LTable) {
 	L := e.L
 	e.loaded = map[string]bool{}
 	e.packages = map[string]packageRecord{}
-	api.RawSetString("plugins", L.SetFuncs(L.NewTable(), map[string]lua.LGFunction{
+	plugins := L.SetFuncs(L.NewTable(), map[string]lua.LGFunction{
 		"identity": func(L *lua.LState) int {
 			if L.GetTop() != 1 {
 				L.RaiseError("plugins.identity requires one string name")
@@ -147,7 +147,9 @@ func (e *engine) installPlugins(api *lua.LTable) {
 			}
 			return 0
 		},
-	}))
+	})
+	e.installRequired(plugins)
+	api.RawSetString("plugins", plugins)
 }
 
 // loadPlugin restores partial registrations and releases new resources even when Lua catches failure.

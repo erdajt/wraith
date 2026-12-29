@@ -186,7 +186,7 @@ func (a *App) finishPluginReload(m pluginReloadMsg) tea.Cmd {
 		return nil
 	}
 	manifest := m.Runtime.Manifest()
-	if a.plugins != nil && a.pluginManifest.Unready == "" && manifest.Unready != "" {
+	if a.plugins != nil && a.pluginManifest.Unready == "" && manifest.Unready != "" && !manifest.Installing {
 		a.keepsConfiguration(errors.New(manifest.Unready))
 		return nil
 	}

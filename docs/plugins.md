@@ -33,6 +33,21 @@ shipped packages are verified local checkouts that work offline; Shroud never in
 
 `wraith.plugins.official()`, behind `wraith.capabilities.plugins_official`, lists the shipped packages for a manager: `name`, `source`, `directory` and `module`. wraith sets the manager up only when `init.lua` has not required it; a configuration that requires it must call `setup` itself.
 
+### required packages
+
+`wraith.plugins.required(list)`, behind `wraith.capabilities.plugins_required`, is how a manager says what has to be loaded before anything is sent to a model. each entry has the `name` the user reads and what became of the package:
+
+```lua
+wraith.plugins.required({
+  { name = "approval", plugin = "veil" },            -- its name in plugins.list() when it is loaded
+  { name = "notes", problem = "no such directory" }, -- could not be loaded
+  { name = "search", disabled = true },              -- the user turned it off by name
+  { name = "maps", plugin = "maps", installing = true },
+})
+```
+
+wraith looks at its own record of `plugin` after every change, so a required package that is unloaded later stops sending too. sending goes on by itself once every entry is loaded or disabled. the last call holds, and the list goes with the package that made it: call it again when a problem, an installation or a choice of the user changed. `/reload` takes a configuration that waits for an installation, and refuses one whose required package is broken while the running configuration is whole.
+
 a configuration whose manager is not set up has no packages. `/reload` refuses it while the running configuration has them. wraith looks for Shroud itself, so a manager of your own cannot take its place yet.
 
 at the start there is nothing to fall back to. when the manager is not set up then, or `init.lua` cannot be loaded at all, nothing is sent to a model: no prompt, title, compaction or check. a prompt stays in the draft, and the status line says what is wrong. fix it and `:reload`, or [go on without packages](#going-on-without-packages). when that begins in the middle of a turn, the turn waits where it is: no check is asked, no tool or command starts, and it goes on by itself once something may be sent again.

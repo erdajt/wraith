@@ -1,0 +1,83 @@
+package plugin
+
+import (
+	"slices"
+	"strings"
+
+	lua "github.com/yuin/gopher-lua"
+)
+
+// requirement is a package nothing is sent without, as the package manager knows it. plugin is its name in
+// plugins.list when it is loaded, problem why it could not be, and disabled that the user turned it off by name.
+type requirement struct {
+	Name       string `json:"name"`
+	Plugin     string `json:"plugin"`
+	Problem    string `json:"problem"`
+	Installing bool   `json:"installing"`
+	Disabled   bool   `json:"disabled"`
+}
+
+// declaration is the list of a package manager. it goes with the package that made it.
+type declaration struct {
+	owner    string
+	packages []requirement
+}
+
+const maxRequired = 128
+
+// installRequired lets the package manager say what has to be loaded before anything is sent.
+func (e *engine) installRequired(plugins *lua.LTable) {
+	plugins.RawSetString("required", e.L.NewFunction(func(L *lua.LState) int {
+		e.registration(L)
+		if e.required != nil && e.required.owner != e.owner {
+			L.RaiseError("another package says which packages are required")
+		}
+		var list []requirement
+		decodeTypedValue(L, L.CheckTable(1), &list)
+		if len(list) > maxRequired {
+			L.RaiseError("required packages exceed %d", maxRequired)
+		}
+		for i, r := range list {
+			if r.Name == "" || len(r.Name) > 128 || slices.ContainsFunc(list[:i], func(other requirement) bool { return other.Name == r.Name }) {
+				L.RaiseError("a required package needs a name of its own of at most 128 bytes")
+			}
+			if r.Disabled && (r.Installing || r.Plugin+r.Problem != "") {
+				L.RaiseError("%s is disabled, so nothing else can be said of it", r.Name)
+			}
+			list[i].Problem, _, _ = strings.Cut(r.Problem, "\n")
+		}
+		e.required = &declaration{e.owner, list}
+		return 0
+	}))
+}
+
+// judgeReady writes into the manifest why nothing may be sent with what is registered now, and whether that is only
+// because a package is still being installed.
+func (e *engine) judgeReady() {
+	e.manifest.Unready, e.manifest.Installing = "", false
+	if e.required == nil {
+		if e.manager != "" && !e.running(e.manager) {
+			e.manifest.Unready = e.managerProblem
+		}
+		return
+	}
+	for _, r := range e.required.packages {
+		switch {
+		case r.Disabled || e.running(r.Plugin):
+			continue
+		case r.Problem != "":
+			e.manifest.Unready = r.Name + " did not load: " + r.Problem
+		case r.Installing:
+			e.manifest.Unready, e.manifest.Installing = r.Name+" is still being installed", true
+		default:
+			e.manifest.Unready = r.Name + " is not loaded"
+		}
+		return
+	}
+}
+
+// running reports whether a package is loaded and its setup is over.
+func (e *engine) running(name string) bool {
+	record, exists := e.packages[name]
+	return exists && !record.loading && record.module != nil
+}

@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -299,5 +301,74 @@ func TestACompactionThatIsNotSentGivesNothingUp(t *testing.T) {
 	})
 	if a.taken() == nil || a.agentStopped || !a.owed() || a.paused() || len(a.queued) != 1 || !strings.Contains(a.notice, "a package is missing") {
 		t.Fatalf("taken %v, stopped %t, owed %t, queued %q · %q", a.taken(), a.agentStopped, a.owed(), a.queued, a.notice)
+	}
+}
+
+// TestSendingFollowsTheRequiredPackages stops and goes on with the package that is missing, and says so each time.
+func TestSendingFollowsTheRequiredPackages(t *testing.T) {
+	a := pluginFixture(t, `
+package.preload.gate = function() return { setup = function() end } end
+wraith.plugins.required({ { name = "approval", plugin = "gate", installing = true } })
+wraith.commands.create("arrive", function() wraith.plugins.load("gate") end)
+wraith.commands.create("leave", function()
+ wraith.plugins.unload("gate")
+ wraith.plugins.required({ { name = "approval", plugin = "gate" } })
+end)
+wraith.commands.create("other", function() wraith.commands.create("another", function() end) end)`)
+	a.withhold(a.pluginManifest.Unready)
+	sent := modelCalls(a, func(string) string { return "noted" })
+	try := func(notice string) {
+		t.Helper()
+		a.Prompt.Set("hello")
+		a.submit()
+		if len(sent) != 0 || a.Prompt.String() != "hello" || !strings.HasPrefix(a.notice, notice) {
+			t.Fatalf("%d requests, draft %q · %q", len(sent), a.Prompt.String(), a.notice)
+		}
+	}
+
+	try("nothing is sent yet · approval is still being installed")
+	a.PluginError(errors.New("line 3"))
+	try("nothing is sent yet · approval is still being installed")
+	applyPluginEvents(t, a, a.runCommand("arrive"))
+	if a.withheld() != "" || a.notice != "the packages are loaded · messages are sent again" {
+		t.Fatalf("withheld %q · %q", a.withheld(), a.notice)
+	}
+	a.notice = ""
+	applyPluginEvents(t, a, a.runCommand("other"))
+	if a.withheld() != "" || a.notice != "" {
+		t.Fatalf("withheld %q · %q", a.withheld(), a.notice)
+	}
+	applyPluginEvents(t, a, a.runCommand("leave"))
+	if !strings.Contains(a.notice, "approval is not loaded") {
+		t.Fatalf("nobody is told: %q", a.notice)
+	}
+	try("nothing is sent until :reload or :bare · approval is not loaded")
+	applyPluginEvents(t, a, a.runCommand("arrive"))
+	a.submit()
+	drain(t, a)
+	if len(sent) != 1 {
+		t.Fatalf("%d requests · %q", len(sent), a.notice)
+	}
+}
+
+// TestAReloadMayWaitForAPackage takes a configuration whose package is still being installed, and none whose package is
+// broken.
+func TestAReloadMayWaitForAPackage(t *testing.T) {
+	for source, taken := range map[string]bool{`{ name = "approval", installing = true }`: true, `{ name = "approval", problem = "no disk" }`: false} {
+		a := pluginFixture(t, `wraith.plugins.required({})`)
+		running := a.plugins
+		if err := os.WriteFile(filepath.Join(a.Paths.Config, "init.lua"), []byte(`wraith.plugins.required({ `+source+` })`), 0600); err != nil {
+			t.Fatal(err)
+		}
+		runtime, err := plugin.OpenWithOptions(t.Context(), a.Paths.Config, a.Config, PluginActions(), plugin.Options{Paths: a.Paths})
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(runtime.Close)
+		a.pluginSerial++
+		a.finishPluginReload(pluginReloadMsg{Serial: a.pluginSerial, Owner: a.keyOwner(), Draft: a.Prompt.String(), Digest: configDigest(a.Config), Runtime: runtime})
+		if (a.plugins == runtime) != taken || (a.plugins == running) == taken || (a.withheld() != "") != taken || !strings.Contains(a.notice, "approval") {
+			t.Fatalf("%s: taken %t, withheld %q · %q", source, a.plugins == runtime, a.withheld(), a.notice)
+		}
 	}
 }

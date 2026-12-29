@@ -108,6 +108,9 @@ func (e *engine) unloadPlugin(name string) error {
 	})
 	delete(e.loaded, name)
 	delete(e.packages, name)
+	if e.required != nil && e.required.owner == record.owner {
+		e.required = nil
+	}
 	e.dirty = !e.setup
 	e.refreshManifest()
 	return nil

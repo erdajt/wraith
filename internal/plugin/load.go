@@ -2,6 +2,7 @@ package plugin
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -146,7 +147,8 @@ func load(parent context.Context, directory string, c config.Config, actions []s
 	}
 	if len(hosts) > 0 {
 		failure := e.setupDefaults(hosts[0].defaults)
-		e.manifest.Unready = e.unready(hosts[0].manager, failure)
+		e.manager, e.managerProblem = hosts[0].manager, cmp.Or(failure, "init.lua loaded the package manager without calling its setup")
+		e.judgeReady()
 	}
 	if err := e.validateRegistry(); err != nil {
 		return nil, err
@@ -199,19 +201,6 @@ func (e *engine) setupDefaults(modules []string) (failure string) {
 		}
 	}
 	return failure
-}
-
-// unready says why the manager is not loaded after init.lua and the defaults. it asks for the module itself, because
-// init.lua may have caught the error of a setup, or have loaded the manager and never set it up.
-func (e *engine) unready(manager, failure string) string {
-	record, exists := e.packages[manager]
-	if manager == "" || exists && !record.loading && record.module != nil {
-		return ""
-	}
-	if failure != "" {
-		return failure
-	}
-	return "init.lua loaded the package manager without calling its setup"
 }
 
 // loadFile bounds source reads before compiling a text-only chunk with its path in errors.

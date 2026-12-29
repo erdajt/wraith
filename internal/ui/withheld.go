@@ -20,7 +20,9 @@ func (a *App) withheld() string {
 // commands typed beside it.
 func (a *App) refusesToSend() bool {
 	reason := a.withheld()
-	if reason != "" {
+	if reason != "" && a.pluginManifest.Installing {
+		a.notice = "nothing is sent yet · " + clean(reason)
+	} else if reason != "" {
 		a.notice = "nothing is sent until :reload or :bare · " + clean(reason)
 	}
 	return reason != ""
