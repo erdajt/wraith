@@ -11,7 +11,7 @@ import (
 
 // requiring is a package manager in init.lua that knows two packages: gate, which loads, and broken, which does not.
 const requiring = `
-package.preload.gate = function() return { setup = function() end } end
+package.preload.gate = function() return { setup = function() wraith.gates.add("approval", function() end) end } end
 package.preload.other = function() return { setup = function() wraith.plugins.required({}) end } end
 package.preload.keeper = function() return { setup = function() wraith.plugins.required({ { name = "approval", plugin = "gate" } }) end } end
 package.preload.broken = function() return { setup = function() error("no such setting") end } end
@@ -25,13 +25,13 @@ wraith.commands.create("installed", function() wraith.plugins.required({ { name 
 `
 
 // openRequiring loads that manager into a host that waits for one.
-func openRequiring(t *testing.T, source string) (*Runtime, error) {
+func openRequiring(t *testing.T, source string, release ...Requirement) (*Runtime, error) {
 	t.Helper()
 	directory := t.TempDir()
 	if err := os.WriteFile(filepath.Join(directory, "init.lua"), []byte(requiring+source), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	r, err := OpenWithOptions(t.Context(), directory, config.Default(), nil, Options{Defaults: []string{"manager"}})
+	r, err := OpenWithOptions(t.Context(), directory, config.Default(), nil, Options{Defaults: []string{"manager"}, Required: release})
 	if err == nil {
 		t.Cleanup(r.Close)
 	}
@@ -112,6 +112,33 @@ func TestReadinessFollowsWhatIsLoaded(t *testing.T) {
 		}
 		if m := r.Manifest(); (m.Unready == "") != (step.want == "") || !strings.HasSuffix(m.Unready, step.want) {
 			t.Fatalf("%s: %q", step.command, m.Unready)
+		}
+	}
+}
+
+// TestTheReleaseSaysWhatIsRequired takes no silence of a package manager about it, and no package without its gates.
+func TestTheReleaseSaysWhatIsRequired(t *testing.T) {
+	const known = `wraith.plugins.required({ { name = "approval", plugin = "gate" } }) `
+	needed := Requirement{Name: "approval", Gates: []string{"approval"}}
+	broken := Requirement{Name: "approval", Problem: "the checkout was changed"}
+	for source, want := range map[string]struct {
+		release Requirement
+		unready string
+	}{
+		`wraith.plugins.required({})`:          {needed, "approval is required and was left out"},
+		`wraith.plugins.required({ }) `:        {broken, "approval did not load: the checkout was changed"},
+		known:                                  {needed, "approval is not loaded"},
+		known + `wraith.plugins.load("gate")`:  {needed, ""},
+		known + `wraith.plugins.load("gate") `: {Requirement{Name: "approval", Gates: []string{"approval", "scope"}}, "approval did not register its scope check"},
+		known + `package.preload.gate = function() return { setup = function() end } end wraith.plugins.load("gate") wraith.gates.add("approval", function() end)`: {needed, "approval did not register its approval check"},
+		`wraith.plugins.required({ { name = "approval", disabled = true } })`:                                                                                      {needed, ""},
+	} {
+		r, err := openRequiring(t, source, want.release)
+		if err != nil {
+			t.Fatalf("%s: %v", source, err)
+		}
+		if got := r.Manifest().Unready; got != want.unready {
+			t.Fatalf("%s: %q", source, got)
 		}
 	}
 }

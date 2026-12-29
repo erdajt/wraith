@@ -24,6 +24,7 @@ type runtimeHosts struct {
 	paths       config.Paths
 	packages    []PackageRoot
 	defaults    []string
+	required    []Requirement
 	official    []OfficialPackage
 	diagnostics []string
 	bare        bool
@@ -121,7 +122,7 @@ func load(parent context.Context, directory string, c config.Config, actions []s
 		if err := e.installPackageModules(hosts[0].packages); err != nil {
 			return nil, err
 		}
-		e.official = hosts[0].official
+		e.official, e.release = hosts[0].official, hosts[0].required
 		e.manifest.Diagnostics = append(e.manifest.Diagnostics, hosts[0].diagnostics...)
 	}
 

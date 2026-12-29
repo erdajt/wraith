@@ -73,7 +73,12 @@ func run(ctx context.Context, arguments []string, output io.Writer) error {
 		return err
 	}
 	entry.Artifact = "seeds/" + entry.Name + "-" + entry.SHA256 + ".bundle"
-	manifest.Packages = slices.DeleteFunc(manifest.Packages, func(old distribution.Entry) bool { return old.Name == entry.Name })
+	manifest.Packages = slices.DeleteFunc(manifest.Packages, func(old distribution.Entry) bool {
+		if old.Name == entry.Name {
+			entry.Required, entry.Gates = old.Required, old.Gates
+		}
+		return old.Name == entry.Name
+	})
 	manifest.Packages = append(manifest.Packages, entry)
 	slices.SortFunc(manifest.Packages, func(a, b distribution.Entry) int { return strings.Compare(a.Name, b.Name) })
 	data, err = json.MarshalIndent(manifest, "", "  ")

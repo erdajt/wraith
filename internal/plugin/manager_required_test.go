@@ -22,6 +22,8 @@ func openShipping(t *testing.T, code, specs, options string) *Runtime {
 
 	host := managerOptions(t)
 	host.Official = []OfficialPackage{{Name: "approval", Source: "file://" + remote, Directory: source, Module: "plugin", Required: true}}
+	host.Defaults = []string{"wraith.manager"}
+	host.Required = []Requirement{{Name: "approval", Gates: []string{"approval"}}}
 	directory := t.TempDir()
 	return openManagerRuntime(t, fmt.Sprintf(`local manager = require("shroud")
 local base, remote = %q, %q
@@ -34,7 +36,7 @@ wraith.commands.create("load", function() manager.load("gate") end)
 
 // TestARequiredPackageIsWaitedFor follows one from the start until it is loaded, fails, is cancelled or is unloaded.
 func TestARequiredPackageIsWaitedFor(t *testing.T) {
-	const works = `return { setup = function() pcall(wraith.notify, "gate is up") end }`
+	const works = `return { setup = function() pcall(wraith.notify, "gate is up") wraith.gates.add("approval", function() end) end }`
 	stands := func(r *Runtime, want string, installing bool) {
 		t.Helper()
 		manifest := r.Manifest()
@@ -57,6 +59,11 @@ func TestARequiredPackageIsWaitedFor(t *testing.T) {
 	stands(r, "approval is not loaded", false)
 	managerCommand(t, r, "load", "")
 	stands(r, "", false)
+
+	r = openShipping(t, `return { setup = function() end }`, ``, ``)
+	stands(r, "approval did not register its approval check", false)
+	r = openShipping(t, `return {}`, `{ "gate", config = function() end }`, ``)
+	stands(r, "approval did not register its approval check", false)
 
 	r = openShipping(t, `return { setup = function() error("no such setting") end }`, ``, ``)
 	stands(r, "approval did not load: setup: ", false)

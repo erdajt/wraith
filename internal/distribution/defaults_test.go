@@ -3,6 +3,7 @@ package distribution
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 )
 
@@ -28,7 +29,7 @@ func TestDefaultManagerUsesItsDeclaredRepositoryRevision(t *testing.T) {
 		t.Fatal("selected an undeclared package")
 	}
 	reused, err := Prepare(t.Context(), "shroud", directory, 2)
-	if err != nil || reused != selected {
+	if err != nil || !reflect.DeepEqual(reused, selected) {
 		t.Fatalf("changed installed default: %+v, %v", reused, err)
 	}
 }

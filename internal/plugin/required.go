@@ -59,6 +59,15 @@ func (e *engine) judgeReady() {
 		e.manifest.Unready = e.undeclared
 		return
 	}
+	for _, r := range e.release {
+		if e.declared(r.Name) == nil {
+			e.manifest.Unready = r.Name + " is required and was left out"
+			if r.Problem != "" {
+				e.manifest.Unready = r.Name + " did not load: " + r.Problem
+			}
+			return
+		}
+	}
 	for _, r := range e.required.packages {
 		switch {
 		case r.Disabled || e.running(r.Plugin):
@@ -72,6 +81,24 @@ func (e *engine) judgeReady() {
 		}
 		return
 	}
+	for _, r := range e.release {
+		known := e.declared(r.Name)
+		for _, name := range r.Gates {
+			if !known.Disabled && !slices.ContainsFunc(e.manifest.Gates, func(g GateDefinition) bool { return g.Name == name && g.Owner == e.packages[known.Plugin].owner }) {
+				e.manifest.Unready = r.Name + " did not register its " + name + " check"
+				return
+			}
+		}
+	}
+}
+
+// declared finds what the package manager says of a package.
+func (e *engine) declared(name string) *requirement {
+	i := slices.IndexFunc(e.required.packages, func(r requirement) bool { return r.Name == name })
+	if i < 0 {
+		return nil
+	}
+	return &e.required.packages[i]
 }
 
 // running reports whether a package is loaded and its setup is over.

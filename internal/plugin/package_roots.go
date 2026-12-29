@@ -24,6 +24,13 @@ type OfficialPackage struct {
 	Required                        bool
 }
 
+// Requirement is a package this release sends nothing without: the gates it has to register, and why it could not be
+// prepared if that is so.
+type Requirement struct {
+	Name, Problem string
+	Gates         []string
+}
+
 // Options are what a runtime is opened with. Defaults are modules set up after init.lua unless it loaded them itself.
 // With any of them nothing is sent until a package manager declared what it requires. Bare runs no init.lua.
 type Options struct {
@@ -32,6 +39,7 @@ type Options struct {
 	Packages    []PackageRoot
 	Defaults    []string
 	Official    []OfficialPackage
+	Required    []Requirement
 	Diagnostics []string
 }
 

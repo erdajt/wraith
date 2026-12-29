@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 	"testing/fstest"
 )
@@ -19,7 +20,7 @@ func TestBuildExportsReproducibleSelfContainedCandidate(t *testing.T) {
 		t.Fatal(err)
 	}
 	second, repeated, err := Build(t.Context(), source, entry)
-	if err != nil || first != second || !bytes.Equal(data, repeated) {
+	if err != nil || !reflect.DeepEqual(first, second) || !bytes.Equal(data, repeated) {
 		t.Fatalf("same source/toolchain changed bundle bytes: %v", err)
 	}
 	if bytes.Contains(data, []byte("private-branch")) {

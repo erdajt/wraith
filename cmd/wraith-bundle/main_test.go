@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
 	"io"
 	"os"
 	"os/exec"
@@ -69,12 +70,20 @@ func TestBundleCommandPublishesInstallableCandidate(t *testing.T) {
 	if _, err := distribution.Install(t.Context(), root.FS(), manifest.Packages[0], t.TempDir(), 2); err != nil {
 		t.Fatal(err)
 	}
+	manifest.Packages[0].Required, manifest.Packages[0].Gates = true, []string{"approval"}
+	if manifestBytes, err = json.MarshalIndent(manifest, "", "  "); err != nil {
+		t.Fatal(err)
+	}
+	manifestBytes = append(manifestBytes, '\n')
+	if err := os.WriteFile(filepath.Join(assets, "manifest.json"), manifestBytes, 0o600); err != nil {
+		t.Fatal(err)
+	}
 	if err := run(t.Context(), args, &output); err != nil {
 		t.Fatal(err)
 	}
 	repeated, _ := os.ReadFile(filepath.Join(assets, "manifest.json"))
 	if !bytes.Equal(manifestBytes, repeated) {
-		t.Fatal("reimport changed the selected revision")
+		t.Fatal("reimport changed the selected revision or what the release asks of it")
 	}
 	if err := os.WriteFile(filepath.Join(source, "lua/candidate/init.lua"), []byte("uncommitted"), 0o600); err != nil {
 		t.Fatal(err)

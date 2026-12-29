@@ -57,11 +57,18 @@ func LoadPlugin(ctx context.Context, directory string, c config.Config, location
 			options.Packages = []plugin.PackageRoot{{Directory: selected.Path, Namespaces: []string{"shroud", "wraith.manager"}}}
 			continue
 		}
+		if entry.Required {
+			needed := plugin.Requirement{Name: entry.Name, Gates: entry.Gates}
+			if err != nil {
+				needed.Problem, _, _ = strings.Cut(err.Error(), "\n")
+			}
+			options.Required = append(options.Required, needed)
+		}
 		if err != nil {
 			options.Diagnostics = append(options.Diagnostics, "shipped package left out: "+err.Error())
 			continue
 		}
-		shipped := plugin.OfficialPackage{Name: entry.Name, Source: entry.Source, Directory: selected.Path, Module: entry.Module}
+		shipped := plugin.OfficialPackage{Name: entry.Name, Source: entry.Source, Directory: selected.Path, Module: entry.Module, Required: entry.Required}
 		options.Official = append(options.Official, shipped)
 	}
 	if len(options.Packages) == 0 {

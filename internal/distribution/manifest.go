@@ -37,6 +37,10 @@ type Entry struct {
 	APIMin       int    `json:"api_min"`
 	APIMax       int    `json:"api_max"`
 	License      string `json:"license"`
+
+	// nothing is sent to a model without a required package, nor while one of these checks of it is missing.
+	Required bool     `json:"required,omitempty"`
+	Gates    []string `json:"gates,omitempty"`
 }
 
 // Parse validates the complete distribution before any package source is opened.
@@ -130,6 +134,9 @@ func (e Entry) Validate(api int) error {
 	}
 	if e.APIMin < 1 || e.APIMax < e.APIMin || api < e.APIMin || api > e.APIMax {
 		return fmt.Errorf("package requires host api %d..%d; running %d", e.APIMin, e.APIMax, api)
+	}
+	if len(e.Gates) > 0 && !e.Required {
+		return errors.New("only a required package can be asked for its gates")
 	}
 	return nil
 }

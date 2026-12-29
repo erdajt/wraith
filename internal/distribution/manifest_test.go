@@ -2,6 +2,7 @@ package distribution
 
 import (
 	"encoding/json"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -33,6 +34,7 @@ func TestManifestRejectsInvalidIdentityBeforeReadingSources(t *testing.T) {
 		{"oversize seed", func(e *Entry) { e.Size = MaxSeedSize + 1 }},
 		{"future api", func(e *Entry) { e.APIMin, e.APIMax = 3, 4 }},
 		{"old api", func(e *Entry) { e.APIMin, e.APIMax = 1, 1 }},
+		{"gates of an optional package", func(e *Entry) { e.Gates = []string{"approval"} }},
 		{"module escape", func(e *Entry) { e.Module = "../shroud" }},
 	}
 	for _, tc := range cases {
@@ -57,7 +59,7 @@ func TestManifestVersionBoundsAndDuplicateSources(t *testing.T) {
 		t.Fatal(err)
 	}
 	parsed, err := Parse(valid, 2)
-	if err != nil || parsed.Packages[0] != fixtureEntry() {
+	if err != nil || !reflect.DeepEqual(parsed.Packages[0], fixtureEntry()) {
 		t.Fatalf("valid manifest: %+v, %v", parsed, err)
 	}
 	for _, input := range []string{
