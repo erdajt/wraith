@@ -6,6 +6,7 @@ import (
 )
 
 // fallback lifecycles consume one reserved slot only when an explicit rhs needs them.
+// the lazy packages never load and share the shortest directory: the manager reads every letter of it many times.
 func TestManagerKeysReserveExactLifecycleCapacity(t *testing.T) {
 	for _, test := range []struct {
 		name, action string
@@ -68,7 +69,7 @@ wraith.commands.create("check", function()
 			assert(row.managed and not row.loaded)
 		end
 	end
-end)`, test.foreign, test.accept, test.accept && test.fallback, t.TempDir(), test.action))
+end)`, test.foreign, test.accept, test.accept && test.fallback, "/", test.action))
 			managerCommand(t, r, "check", "")
 			if test.foreign {
 				result := managerCommand(t, r, "foreign-preserved", "")
