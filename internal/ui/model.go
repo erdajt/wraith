@@ -281,7 +281,7 @@ func New(c config.Config, p config.Paths, s session.Session, demo bool, extensio
 	a.tools = map[string]tool{contextual.CommandTool: a.commandTool()}
 	a.sections = []func() string{a.callsSection, a.commandsSection}
 	a.begin = a.beginFiles
-	a.gates = []gate{{name: "approval", decide: a.approval}}
+	a.gates = []gate{{name: "built-in approval", decide: a.approval}}
 	a.unattended = a.leftAlone
 	a.returns = []returnHook{{"file sharing", a.shareRead}, {"file change", a.approveChange}}
 	a.pictures = terminalOutput()

@@ -42,7 +42,7 @@ type conversation struct {
 	generation                     string
 	agentStopped                   bool
 	toolCalls, refused             int // refused counts answers in a row
-	went                           bool
+	moved                          bool
 	cuts                           int
 
 	calls        []*pendingCall

@@ -8,6 +8,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/erdajt/wraith/internal/contextual"
 	"github.com/erdajt/wraith/internal/plugin"
+	"github.com/erdajt/wraith/internal/session"
 )
 
 // userEdit is a request as the user saved it. they decided on it with that, so it is not put to them again as long as
@@ -16,12 +17,14 @@ type userEdit struct {
 	command    plugin.CommandData
 	definition plugin.ToolDefinition
 	arguments  string
+	notify     bool
+	detached   bool
 	hide       bool
 }
 
 // editOf is what the user decides on when they save a request.
 func editOf(p proposal) *userEdit {
-	e := &userEdit{command: commandTuple(p), hide: p.HideOutput}
+	e := &userEdit{command: commandTuple(p), notify: p.launch.Notify, detached: p.launch.Detached, hide: p.HideOutput}
 	if p.Extension != nil {
 		e.definition, e.arguments = p.Extension.Definition, string(p.Extension.Arguments)
 		e.command.Command = ""
@@ -52,31 +55,37 @@ func (a *App) runEdited(p *proposal) tea.Cmd {
 	return a.runPending(true)
 }
 
-// editable is a request as the editor shows it: with references, since what is saved passes every gate again.
+// editable is a request as the editor shows it. one of a call has references, since what is saved passes every gate.
 func (a *App) editable(p *proposal) string {
-	if p.Extension == nil {
+	switch {
+	case p.settle == nil:
+		return p.Resolved
+	case p.Extension == nil:
 		return p.Command
 	}
 	return pretty(p.Extension.asked)
 }
 
-// saveRequest puts what the user saved in place of what the call asked for. it reports false when it cannot run.
-func (a *App) saveRequest(text string) (tea.Cmd, bool) {
-	p := *a.proposal
+// savedCall is a call with the text the user saved in place of its command or its arguments, and with references.
+func (a *App) savedCall(p proposal, text string) (session.Call, error) {
 	call := p.call.Call
 	if p.Extension != nil {
 		call.Arguments = json.RawMessage(text)
 	} else {
 		var fields map[string]any
 		if err := json.Unmarshal(call.Arguments, &fields); err != nil {
-			a.notice = "edited command: " + err.Error()
-			return nil, false
+			return call, err
 		}
 		fields["command"] = strings.TrimSpace(text)
 		call.Arguments, _ = json.Marshal(fields)
 	}
+	return contextual.RedactCall(call, p.Variables.Redact, a.Session.RunIDs())
+}
 
-	hidden, err := contextual.RedactCall(call, p.Variables.Redact, a.Session.RunIDs())
+// saveRequest puts what the user saved in place of what the call asked for. it reports false when it cannot run.
+func (a *App) saveRequest(text string) (tea.Cmd, bool) {
+	p := *a.proposal
+	hidden, err := a.savedCall(p, text)
 	if err == nil && p.Extension != nil {
 		extension := *p.Extension
 		p.Extension = &extension
@@ -84,7 +93,7 @@ func (a *App) saveRequest(text string) (tea.Cmd, bool) {
 	} else if err == nil {
 		request, invalid := contextual.Command(hidden)
 		if err = invalid; err == nil {
-			p.Command, p.prepared = request.Command, false
+			p.Command, p.Background, p.Notify, p.prepared = request.Command, request.Background, request.Notify, false
 			err = a.prepareProposal(&p)
 		}
 	}

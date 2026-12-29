@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/erdajt/wraith/internal/session"
@@ -43,11 +44,8 @@ func (a *App) gateIDs(call *pendingCall) []gateID {
 	return ids
 }
 
-// decision is what a gate says of a call: allow; deny, which tells the model and lets the turn go on; stop, which
-// tells the model and ends the turn; or replace, which puts other arguments before every gate again. asked says
-// that the user decided, so the call does not count toward the limit of the turn. status is what the status line says
-// of a refusal, which is what the row says unless it is set. failed is why a tool could not be called at all, which
-// its row shows as a failed call.
+// decision is what a gate says of a call: allow, deny, stop, which ends the turn too, or replace, which puts other
+// arguments before every gate again. asked says that the user decided, and failed why a tool could not be called.
 type decision struct {
 	Verdict     string
 	Arguments   json.RawMessage
@@ -61,10 +59,8 @@ type decision struct {
 // refuses reports an answer after which the call does not run, whatever changes before it is acted on.
 func (d decision) refuses() bool { return d.Verdict == "deny" || d.Verdict == "stop" }
 
-// gating is how far a call has come with the gates. asking is set while one of them has not answered, and answer
-// holds what it said until the conversation is free to act on it. closed takes what a gate has on screen away when
-// its question is over, and launch is what a gate settled that the call runs. began are the gates it began with, and
-// restarts how often it began again. asked says that a gate had the user decide.
+// gating is how far a call has come with the gates it began with. asking is set while one has not answered, answer
+// holds what it said until the conversation is free, and launch is the request as it was decided on.
 type gating struct {
 	asked         bool
 	began         []gateID
@@ -139,7 +135,11 @@ func (a *App) regateFor(call *pendingCall, why string) {
 }
 
 // askGates puts a call before the gates it has not passed, one after the other, and runs it once all allowed it.
+// what the user saved goes first: it takes the place of the call, whatever changed while they wrote it.
 func (a *App) askGates(call *pendingCall) tea.Cmd {
+	if d := call.gating.answer; d != nil && d.edited {
+		return a.settleGate(call, *d)
+	}
 	refused := func() bool { return call.gating.answer != nil && call.gating.answer.refuses() }
 	if !refused() {
 		a.regate(call)
@@ -245,7 +245,7 @@ func (a *App) refuse(call *pendingCall, d decision) tea.Cmd {
 }
 
 // progressed notes that something of the last answer ran, or that the user decided on it.
-func (a *App) progressed() { a.refused, a.went = 0, true }
+func (a *App) progressed() { a.refused, a.moved = 0, true }
 
 // answerRefusal tells the assistant that a call did not run. the turn goes on without it, or ends here with the calls
 // behind it. a refused call counts toward the limit of the turn like one that ran, unless the user decided on it. the
@@ -258,7 +258,7 @@ func (a *App) answerRefusal(call session.Call, d decision) tea.Cmd {
 		a.progressed()
 	} else {
 		a.toolCalls++
-		if !a.went && len(a.waitingCalls()) == 0 {
+		if !a.moved && len(a.waitingCalls()) == 0 {
 			a.refused++
 		}
 	}
@@ -270,14 +270,15 @@ func (a *App) answerRefusal(call session.Call, d decision) tea.Cmd {
 	if d.Verdict == "stop" {
 		a.stopAgent(map[bool]string{true: "decline", false: "gate"}[d.Asked])
 	}
-	a.persist(cmp.Or(d.status, answer.Shown, "the call to "+call.Name+" was not made"))
+	status, _, _ := strings.Cut(cmp.Or(d.status, answer.Shown, a.Variables.Redact(d.Text)), "\n")
+	a.persist(clean(status))
 	switch {
 	case a.agentStopped:
 		return nil
 	case a.refused >= refusalsInARow:
 		a.refused = 0
 		a.news(fmt.Sprintf("this turn ends here: everything your last %d answers asked for was refused. it continues when the user sends a prompt or a background job finishes.", refusalsInARow),
-			fmt.Sprintf("the turn ended: everything the last %d answers asked for was refused · send a prompt or /retry to go on", refusalsInARow), a.notice)
+			fmt.Sprintf("the turn ended: everything the last %d answers asked for was refused · send a prompt or /retry to go on", refusalsInARow), "everything it asked for was refused · last: "+a.notice)
 		return nil
 	case !a.canContinue():
 		a.owe()

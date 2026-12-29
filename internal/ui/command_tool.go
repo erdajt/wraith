@@ -56,7 +56,7 @@ func proposeCommand(call *pendingCall) (*proposal, error) {
 	if call.changed() != "" {
 		request.Title = ""
 	}
-	return &proposal{answers: call.Call, changed: call.changed(), Command: request.Command, Reason: request.Reason, Title: request.Title, Text: request.Command, Language: "sh", Source: "model", Continue: true, settings: &call.prepared.runSettings, Background: request.Background, Notify: request.Notify}, nil
+	return &proposal{answers: call.Call, changed: call.changed(), decided: call.gating.asked, Command: request.Command, Reason: request.Reason, Title: request.Title, Text: request.Command, Language: "sh", Source: "model", Continue: true, settings: &call.prepared.runSettings, Background: request.Background, Notify: request.Notify}, nil
 }
 
 // startCommand launches a command. one nobody was asked about meets the policy first.

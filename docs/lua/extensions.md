@@ -80,7 +80,7 @@ wraith.gates.remove("office_hours")
 
 gates are asked one after the other, in ascending priority, then in registration order, and before the approval. a name is unique among all packages. a gate answers through its [invocation](#invocation-replies-and-cancellation), at once or later. it has no deadline, because it may wait for the user; the status line names it meanwhile, and stopping the turn ends it.
 
-`ctx.data` holds the `id`, `tool` and `arguments` of the call, the `session` that made it and its `directory`. a command adds `details` with `kind = "command"`, `text`, `directory`, `shell`, `timeout` and `background`, read before the first gate and kept until it runs. a tool that [looks first](#looking-before-a-call-is-decided-on) adds what it found. private values are references such as `wraith::NAME` everywhere in it. use `ctx.data.session`: `ctx.session` is the conversation on screen.
+`ctx.data` holds the `id`, `tool` and `arguments` of the call, the `session` that made it and its `directory`. a command adds `details` with `kind = "command"`, `text`, `directory`, `shell`, `timeout` and `background`, read before the first gate and kept until it runs. a tool that [looks first](#looking-before-a-call-is-decided-on) adds what it found. private values are references such as `wraith::NAME` everywhere in it. a [`before_command`](#command-hooks) hook runs after the gates, and what it changes is not put before them again. use `ctx.data.session`: `ctx.session` is the conversation on screen.
 
 | `decision` | effect |
 | --- | --- |

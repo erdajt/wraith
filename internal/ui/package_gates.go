@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/erdajt/wraith/internal/contextual"
@@ -67,17 +68,17 @@ func (a *App) packageGate(runtime *plugin.Runtime, definition plugin.GateDefinit
 				return settle(decision{}, err)
 			}
 			return a.askPackage(ctx, runtime, plugin.InvocationRequest{Binding: definition.Binding(), Data: data}, func(data json.RawMessage, err error) tea.Cmd {
-				return settle(readDecision(data), err)
+				return settle(readDecision(data, a.Variables.Redact), err)
 			})
 		},
 	}
 }
 
 // preparation lets a tool look at what a call would do before anybody decides on it. what it finds is shown to the
-// gates, and its state is given back to it when the call runs.
+// gates, and its state is given back to it when the call runs. its name has a space, so that no gate can take its place.
 func (a *App) preparation(runtime *plugin.Runtime, definition plugin.ToolDefinition) gate {
 	return gate{
-		name: definition.Name, revision: fmt.Sprintf("%p %s %d", runtime, definition.Lease, definition.Revision),
+		name: definition.Name + " tool", revision: fmt.Sprintf("%p %s %d", runtime, definition.Lease, definition.Revision),
 		decide: func(ctx context.Context, call *pendingCall, settle func(decision, error) tea.Cmd) tea.Cmd {
 			prepared := call.prepared
 			data, err := json.Marshal(map[string]any{"id": call.ID, "arguments": prepared.arguments, "session": a.Session.ID, "directory": prepared.directory})
@@ -142,20 +143,22 @@ func (a *App) gateData(call *pendingCall) ([]byte, error) {
 // gateText bounds what a gate says to the assistant and on the row, in characters.
 const gateText = 2000
 
-// bounded cuts a text a package wrote.
-func bounded(text string) string {
+// bounded hides the private values in a text a package wrote, and only then cuts it, so that no part of one stays.
+func bounded(text string, redact func(string) string) string {
+	text = redact(text)
 	if cut := []rune(text); len(cut) > gateText {
 		return string(cut[:gateText]) + "…"
 	}
 	return text
 }
 
-// finalReply waits for the one answer of a package.
+// finalReply waits for the one answer of a package. of an error it keeps the first line, without the traceback.
 func finalReply(ctx context.Context, invocation *plugin.Invocation) (json.RawMessage, error) {
 	for {
 		event, err := invocation.Next(ctx)
 		if err == nil && event.Error != "" {
-			err = errors.New(event.Error)
+			reason, _, _ := strings.Cut(event.Error, "\n")
+			err = errors.New(reason)
 		}
 		if err != nil || event.Final {
 			return event.Data, err
@@ -164,7 +167,7 @@ func finalReply(ctx context.Context, invocation *plugin.Invocation) (json.RawMes
 }
 
 // readDecision reads what a gate said. what is no decision has no verdict, which refuses the call.
-func readDecision(data json.RawMessage) decision {
+func readDecision(data json.RawMessage, redact func(string) string) decision {
 	var said struct {
 		Decision  string          `json:"decision"`
 		Arguments json.RawMessage `json:"arguments"`
@@ -175,5 +178,5 @@ func readDecision(data json.RawMessage) decision {
 	if json.Unmarshal(data, &said) != nil {
 		return decision{}
 	}
-	return decision{Verdict: said.Decision, Arguments: said.Arguments, Text: bounded(said.Text), Shown: bounded(said.Shown), Asked: said.Asked}
+	return decision{Verdict: said.Decision, Arguments: said.Arguments, Text: bounded(said.Text, redact), Shown: bounded(said.Shown, redact), Asked: said.Asked}
 }

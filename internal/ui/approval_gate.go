@@ -17,7 +17,7 @@ func (a *App) approval(_ context.Context, call *pendingCall, settle func(decisio
 	if err != nil {
 		return settle(decision{}, err)
 	}
-	p.call, p.settle, p.decided = call, settle, call.gating.asked
+	p.call, p.settle = call, settle
 	call.gating.closed = func() {
 		a.dropRequest()
 		a.dropHeld()
@@ -62,7 +62,6 @@ func (a *App) startCall(call *pendingCall) tea.Cmd {
 		if err != nil {
 			return a.refuse(call, *a.unmade(call, err))
 		}
-		p.decided = call.gating.asked
 	}
 	a.passCall()
 	return t.start(p, asked)

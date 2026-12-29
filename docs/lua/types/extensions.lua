@@ -68,7 +68,7 @@ function wraith.hooks.remove(id) end
 ---@field directory string
 ---@field shell string
 ---@field timeout string
----@field background boolean
+---@field background? boolean true for a command that runs beside the turn
 ---@class Wraith.GateData private values are references
 ---@field id string of the call
 ---@field tool string
