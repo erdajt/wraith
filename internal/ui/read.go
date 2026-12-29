@@ -1,21 +1,23 @@
 package ui
 
 import (
+	"context"
+
 	tea "github.com/charmbracelet/bubbletea"
 )
 
+// fileRead names the file a reply holds. settle is set while the user is asked whether the assistant is given it.
 type fileRead struct {
-	Path    string `json:"path"`
-	asks    bool
-	settled bool
+	Path   string `json:"path"`
+	settle func(decision) tea.Cmd
 }
 
 // wanted returns the read of a file that waits for the user's answer in this conversation.
 func (a *App) wanted() *fileRead {
-	if a.made() == nil || a.made().result == nil {
-		return nil
+	if call := a.made(); call != nil && call.result != nil && call.result.read != nil && call.result.read.settle != nil {
+		return call.result.read
 	}
-	return a.made().result.read
+	return nil
 }
 
 // readAsks says whether the user decides before the assistant is given a file a tool read for it. they do
@@ -28,18 +30,26 @@ func (a *App) readAsks() bool {
 	return a.readsAllowed == "" || a.readsAllowed != a.generation
 }
 
-// offerRead takes what a tool read of a file to whoever decides whether the assistant gets it: nobody, or the
-// user. the tool has read the file already and its reply waits here, so nothing of the file has left the
+// shareRead is the hook that puts what a tool read of a file to whoever decides whether the assistant gets it:
+// nobody, or the user. the tool has read the file already and its reply waits, so nothing of the file has left the
 // workspace before the answer.
-func (a *App) offerRead(result toolReplyMsg) tea.Cmd {
-	r := result.read
-	if !a.readAsks() {
-		r.settled = true
-		return a.finishCall(result)
+func (a *App) shareRead(_ context.Context, reply toolReplyMsg, settle func(toolReplyMsg, decision, error) tea.Cmd) tea.Cmd {
+	r := reply.read
+	if r == nil || !a.readAsks() {
+		return settle(reply, decision{Verdict: "allow"}, nil)
 	}
-	r.asks = true
-	a.made().result = &result
-	return a.propose("file read", a.Variables.Redact(result.evidence.Message().Activity().Headline), func() tea.Cmd {
+	r.settle = func(d decision) tea.Cmd {
+		r.settle = nil
+		return settle(reply, d, nil)
+	}
+	a.made().returning.closed = func() {
+		r.settle = nil
+		if a.popup != nil && (a.popup.Kind == "read" || a.popup.Kind == "read-preview") {
+			a.popup = nil
+		}
+		a.dropHeld()
+	}
+	return a.propose("file read", a.Variables.Redact(reply.evidence.Message().Activity().Headline), func() tea.Cmd {
 		a.readDialog(r)
 		a.cautious()
 		return nil
@@ -72,24 +82,23 @@ func (a *App) readAction(action string) tea.Cmd {
 		if action == "turn" {
 			a.readsAllowed = a.generation
 		}
-		a.popup, r.settled = nil, true
-		return a.finishCall(*a.made().result)
+		return r.settle(decision{Verdict: "allow", Asked: true})
 	case "view":
 		a.showPreview("read-preview", "what the assistant would read · "+a.Variables.Redact(a.pathShown(r.Path)), a.Variables.Redact(a.made().result.evidence.Output))
 		a.popup.Hints = "esc returns to the question"
 	case "cancel":
-		a.declineRead()
+		return a.declineRead()
 	}
 	return nil
 }
 
 // declineRead shares nothing of the file, ends the turn that asked to read it and tells the model.
-func (a *App) declineRead() {
-	what := "the read"
-	if r := a.wanted(); r != nil {
-		what = "the read of " + a.Variables.Redact(a.pathShown(r.Path))
+func (a *App) declineRead() tea.Cmd {
+	r := a.wanted()
+	if r == nil {
+		a.popup = nil
+		return nil
 	}
-	a.popup = nil
-	a.stopAgent("decline")
-	a.unanswered("the user declined "+what+"; you were given nothing of the file.", "you declined "+what, "read declined")
+	what := "the read of " + a.pathShown(r.Path)
+	return r.settle(decision{Verdict: "stop", Text: "the user declined " + what + "; you were given nothing of the file.", Shown: "you declined " + what, Asked: true})
 }

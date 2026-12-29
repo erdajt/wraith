@@ -101,7 +101,7 @@ func (c *conversation) activity(jobs commandActivity) activitySource {
 			}
 			return activitySource{prefix: prefix, subject: change.Path, suffix: approval, fallback: "file"}
 		}
-		if read := result.read; read != nil && !read.settled {
+		if read := result.read; read != nil && read.settle != nil {
 			return activitySource{prefix: "read ", subject: read.Path, suffix: approval, fallback: "file"}
 		}
 	}

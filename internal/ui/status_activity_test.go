@@ -8,6 +8,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	tea "github.com/charmbracelet/bubbletea"
 	"github.com/erdajt/wraith/internal/runner"
 	"github.com/erdajt/wraith/internal/session"
 	"github.com/erdajt/wraith/internal/variables"
@@ -28,7 +29,7 @@ func TestActivityUsesCurrentWorkAndApprovalState(t *testing.T) {
 		{"command output", conversation{busy: true, executing: true}, "running command", true},
 		{"inline", conversation{calls: calling(&toolCall{})}, "running lookup", true},
 		{"inline result", conversation{calls: calling(&toolCall{result: &toolReplyMsg{}})}, "", false},
-		{"read approval", conversation{calls: calling(&toolCall{result: &toolReplyMsg{read: &fileRead{Path: "main.py"}}})}, "read main.py · waiting for approval", false},
+		{"read approval", conversation{calls: calling(&toolCall{result: &toolReplyMsg{read: &fileRead{Path: "main.py", settle: func(decision) tea.Cmd { return nil }}}})}, "read main.py · waiting for approval", false},
 		{"create approval", conversation{calls: calling(&toolCall{result: &toolReplyMsg{change: &fileChange{Path: "main.py", prepared: true}}})}, "create main.py · waiting for approval", false},
 		{"edit approval", conversation{calls: calling(&toolCall{result: &toolReplyMsg{change: &fileChange{Path: "main.py", prepared: true, before: session.FileImage{State: session.FileState{Exists: true}}}}})}, "edit main.py · waiting for approval", false},
 	} {

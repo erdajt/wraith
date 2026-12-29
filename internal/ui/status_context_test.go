@@ -149,7 +149,7 @@ func TestWorkingStatusDistinguishesExecutionAndDecisions(t *testing.T) {
 		{"compacting", conversation{busy: true, compacting: true}, false, true},
 		{"inline executing", conversation{calls: calling(&toolCall{})}, false, true},
 		{"completed inline held by selection", conversation{calls: calling(&toolCall{result: &toolReplyMsg{}})}, false, false},
-		{"read decision", conversation{calls: calling(&toolCall{result: &toolReplyMsg{read: &fileRead{}}})}, true, false},
+		{"read decision", conversation{calls: calling(&toolCall{returning: returning{asking: context.Background()}, result: &toolReplyMsg{read: &fileRead{}}})}, true, false},
 		{"change decision", conversation{calls: calling(&toolCall{result: &toolReplyMsg{change: &fileChange{}}})}, true, false},
 		{"pending intent", conversation{pendingAgent: true, modelWait: "pending"}, false, false},
 		{"ending", conversation{busy: true, ending: "stop"}, true, false},

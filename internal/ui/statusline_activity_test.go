@@ -41,7 +41,7 @@ func TestStatuslineActivityUsesPublishedWorkAndDecisions(t *testing.T) {
 
 	for _, kind := range []string{"read", "create"} {
 		if kind == "read" {
-			a.made().result = &toolReplyMsg{read: &fileRead{Path: "main.py"}}
+			a.made().result = &toolReplyMsg{read: &fileRead{Path: "main.py", settle: func(decision) tea.Cmd { return nil }}}
 		} else {
 			a.made().result = &toolReplyMsg{change: &fileChange{Path: "main.py", prepared: true}}
 		}

@@ -248,7 +248,7 @@ func (a *App) promptWithdrawal() (session.Message, bool) {
 func (a *App) unfinished(by, shown string) (session.Message, bool) {
 	text, row := "", ""
 	switch {
-	case a.wanted() != nil && a.wanted().asks && !a.wanted().settled:
+	case a.wanted() != nil:
 		text, row = "the file the last tool call asked to read was not given to you: "+by+" before it was decided on.", "the file was not shared: "+shown+" first"
 	case a.changeAuthorized():
 		text, row = "the last file change was authorized before "+by+"; its outcome is being saved. inspect the file before changing it again.", "file change outcome is being saved"

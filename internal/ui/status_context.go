@@ -53,7 +53,7 @@ func (c *conversation) workingStatus(waited bool) bool {
 	}
 	if c.made() != nil && c.made().result != nil {
 		result := c.made().result
-		if result.read != nil && !result.read.settled || result.change != nil && !result.change.settled {
+		if c.made().returning.asking != nil || result.change != nil && !result.change.settled {
 			return false
 		}
 	}

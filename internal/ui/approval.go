@@ -109,7 +109,7 @@ func (a *App) stopAgent(cause string) {
 	}
 	a.cancelCall()
 	a.dropRequest()
-	if a.popup != nil && slices.Contains([]string{"change", "change-preview", "read", "read-preview"}, a.popup.Kind) {
+	if a.popup != nil && slices.Contains([]string{"change", "change-preview"}, a.popup.Kind) {
 		a.popup = nil
 	}
 

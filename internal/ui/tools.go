@@ -94,6 +94,7 @@ type toolCall struct {
 	budget              int
 	compacted           bool
 	invocation          string
+	returning           returning
 }
 
 // toolResult is what a tool answers a call with: the text for the assistant and the line that names it on its row,

@@ -100,8 +100,7 @@ func (a *App) menuKey(k tea.KeyMsg) tea.Cmd {
 			return nil
 		}
 		if m.Kind == "read" {
-			a.declineRead()
-			return nil
+			return a.declineRead()
 		}
 		if r := a.wanted(); m.Kind == "read-preview" && r != nil {
 			a.readDialog(r)

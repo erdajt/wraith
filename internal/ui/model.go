@@ -118,6 +118,7 @@ type App struct {
 	pluginLoadCancel   context.CancelFunc
 	plugins            *plugin.Runtime
 	gates              []gate
+	returns            []returnHook
 	tools              map[string]tool
 	pluginManifest     plugin.Manifest
 	pluginDiagnostics  []string
@@ -270,6 +271,7 @@ func New(c config.Config, p config.Paths, s session.Session, demo bool, extensio
 	a.shown = a.conversation
 	a.tools = map[string]tool{contextual.CommandTool: a.commandTool()}
 	a.gates = []gate{{"approval", a.approval}}
+	a.returns = []returnHook{{"file sharing", a.shareRead}}
 	a.pictures = terminalOutput()
 	a.resetPrompt(s.Draft)
 	a.windowID, a.nextWindowID = 1, 1

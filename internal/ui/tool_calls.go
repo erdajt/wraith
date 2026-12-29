@@ -151,10 +151,9 @@ func (a *App) unrecorded(result toolReplyMsg) {
 
 // finishCall stores the reply of a call that is still the conversation's, then calls the model. the call is not
 // made again: a reply with no room waits for compaction and is shortened if it still does not fit. a change to a
-// file the call proposes is decided and made first, and only once. the reply is
-// redacted whole before it is cut, so no cut leaves part of a value; a job the call ended gets its notice above it.
-// a change the user was asked about does not count toward the calls a turn may make unasked. a file the call
-// read is the user's to share first, where reads ask.
+// file the call proposes is decided and made first, and only once. every hook has passed the reply before any of it
+// is kept. the reply is redacted whole before it is cut, so no cut leaves part of a value; a job the call ended gets
+// its notice above it. a call the user was asked about does not count toward those a turn may make unasked.
 func (a *App) finishCall(result toolReplyMsg) tea.Cmd {
 	a.reconcileCall()
 	call := a.made()
@@ -168,15 +167,18 @@ func (a *App) finishCall(result toolReplyMsg) tea.Cmd {
 		call.result = &result
 		return nil
 	}
-	if result.read != nil && !result.read.settled {
-		return a.offerRead(result)
+	if call.returning.asking != nil {
+		return nil
+	}
+	if call.returning.passed < len(a.returns) {
+		return a.passReply(call, result)
 	}
 	if result.change != nil && !result.change.settled {
 		return a.offerChange(result)
 	}
 	e := *result.evidence
 	e.Output, e.Title, e.Error = a.Variables.Redact(e.Output), a.Variables.Redact(e.Title), a.Variables.Redact(e.Error)
-	e.Diff = a.Variables.Redact(e.Diff)
+	e.Diff, e.Command = a.Variables.Redact(e.Diff), a.Variables.Redact(e.Command)
 	if title := []rune(e.Title); len(title) > 96 {
 		e.Title = string(title[:95]) + "…"
 	}
@@ -228,7 +230,7 @@ func (a *App) finishCall(result toolReplyMsg) tea.Cmd {
 		return nil
 	}
 	a.passCall()
-	if (result.change == nil || !result.change.asks) && (result.read == nil || !result.read.asks) {
+	if (result.change == nil || !result.change.asks) && !call.returning.asked {
 		a.toolCalls++
 	}
 	a.Session = candidate
@@ -272,7 +274,8 @@ func (a *App) deferCall() tea.Cmd {
 
 // reconcileCall cancels a call whose privacy snapshot or conversation changed under it. a reply that waited for
 // the user's answer goes with it, question and row: a call that is still wanted is made again and asks again,
-// and one that is not is told to the model. a change of mode leaves a call and its question as they are.
+// and one that is not is told to the model. a change of mode leaves a call and its question as they are, and a
+// reply that was kept back holds nothing a change could concern: its call is not made again.
 func (a *App) reconcileCall() {
 	call := a.made()
 	if call == nil {
@@ -280,11 +283,14 @@ func (a *App) reconcileCall() {
 	}
 	moved := call.session != a.Session.ID || call.generation != a.generation
 	ownerChanged := moved || call.runtime != a.plugins
+	if call.returning.kept && !moved && !a.agentStopped {
+		return
+	}
 	if !ownerChanged && !a.agentStopped && call.variables.Equal(a.Variables) {
 		return
 	}
 
-	waited := call.result != nil && (call.result.read != nil || call.result.change != nil)
+	waited := call.returning.asking != nil || call.result != nil && (call.result.read != nil || call.result.change != nil)
 	authorized := a.changeAuthorized()
 	changed := call.result != nil && call.result.change != nil && call.result.change.settled
 	a.cancelCall()
@@ -297,7 +303,7 @@ func (a *App) reconcileCall() {
 	}
 
 	a.dropHeld()
-	if a.popup != nil && slices.Contains([]string{"read", "read-preview", "change", "change-preview"}, a.popup.Kind) {
+	if a.popup != nil && slices.Contains([]string{"change", "change-preview"}, a.popup.Kind) {
 		a.popup = nil
 	}
 
@@ -329,6 +335,7 @@ func (a *App) reconcileCall() {
 func (a *App) cancelCall() {
 	if call := a.made(); call != nil {
 		a.revokeCapturedChange(call)
+		call.returning.close()
 		call.cancel()
 		a.taken().made = nil
 	}
