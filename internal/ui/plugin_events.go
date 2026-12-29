@@ -12,7 +12,18 @@ import (
 // Update records lifecycle transitions and queues plugin events after normal state handling.
 // extensions observe the conversation on screen, so only its replies are announced.
 // who listens is part of the status that is compared, so a status line that loads later draws at once.
+// results of model work, ticks and model details that arrive after quitting are dropped, because they save or send;
+// other messages still release what they own.
 func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	switch msg.(type) {
+	case workMsg, tick, infoMsg:
+		select {
+		case <-a.done:
+			return a, nil
+		default:
+		}
+	}
+
 	if work, ok := msg.(workMsg); ok {
 		model, cmd := a.Update(work.Msg)
 		return model, tea.Batch(cmd, a.listen())

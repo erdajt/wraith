@@ -1,14 +1,17 @@
 package ui
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/erdajt/wraith/internal/ollama"
 	"github.com/erdajt/wraith/internal/session"
 )
 
@@ -33,6 +36,79 @@ func TestExQuitAliasesPreserveStreamingRepliesInEitherFocus(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+func TestQuitKeepsOneCopyOfAReplyThatFinishesMeanwhile(t *testing.T) {
+	for name, failure := range map[string]error{"finished": nil, "cancelled": context.Canceled} {
+		t.Run(name, func(t *testing.T) {
+			a := fixture(t)
+			agent := &conversation{Session: session.New(a.Session.Model), Client: a.Client}
+			a.background = map[string]*conversation{agent.Session.ID: agent}
+			for _, c := range []*conversation{a.shown, agent} {
+				c.busy, c.streamSerial = true, 1
+				c.partial = session.Message{Role: "assistant", Content: "the reply"}
+			}
+			for range 2 {
+				if a.quit() == nil {
+					t.Fatalf("quit rejected: %s", a.notice)
+				}
+			}
+
+			for _, c := range []*conversation{a.shown, agent} {
+				a.Update(workMsg{streamMsg{owner: c, Serial: 1, Final: true, Err: failure, Chunk: ollama.Response{Done: true, Message: session.Message{Role: "assistant", Content: "the reply"}}}})
+				saved, err := a.Store.Load(c.Session.ID)
+				if err != nil || len(saved.Messages) != 1 || saved.Messages[0].Content != "the reply" || !saved.Messages[0].Interrupted {
+					t.Fatalf("the reply was not kept once: %+v, %v", saved.Messages, err)
+				}
+			}
+		})
+	}
+}
+
+func TestQuittingAgainKeepsTheSavedDraft(t *testing.T) {
+	a := fixture(t)
+	a.Prompt.Set("unsent words")
+	if a.runCommand("wq") == nil || a.runCommand("qa!") == nil {
+		t.Fatalf("quit rejected: %s", a.notice)
+	}
+	if saved, err := a.Store.Load(a.Session.ID); err != nil || saved.Draft != "unsent words" {
+		t.Fatalf("the second quit erased the draft: %q, %v", saved.Draft, err)
+	}
+}
+
+func TestNothingIsSentToTheModelAfterQuitting(t *testing.T) {
+	for name, wait := range map[string]func(*App) tea.Msg{
+		"compaction": func(a *App) tea.Msg {
+			a.busy, a.compacting, a.pendingAgent = true, true, true
+			return workMsg{compactMsg{owner: a.shown, Session: a.Session.Clone()}}
+		},
+		"tick": func(a *App) tea.Msg {
+			a.owe()
+			return tick(time.Now())
+		},
+		"model details": func(a *App) tea.Msg {
+			a.loading, a.modelWait = true, a.Session.ID+"/"+a.generation
+			return infoMsg{Serial: a.loadSerial, Model: a.Session.Model}
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			a := fixture(t)
+			a.Client.HTTP.Transport = transport(func(*http.Request) (*http.Response, error) {
+				return response(`{"done":true,"message":{"role":"assistant","content":"late"}}`), nil
+			})
+			a.Session.Messages = []session.Message{{Role: "user", Content: "go on"}}
+			a.generation, a.agentStopped, a.loading, a.connected = session.ID(), false, false, true
+			late := wait(a)
+			if a.quit() == nil {
+				t.Fatalf("quit rejected: %s", a.notice)
+			}
+
+			serial := a.streamSerial
+			if _, cmd := a.Update(late); cmd != nil || a.streamSerial != serial {
+				t.Fatal("work went on after quitting")
+			}
+		})
 	}
 }
 

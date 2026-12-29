@@ -20,7 +20,14 @@ func (a *App) quit() tea.Cmd { return a.closeWorkspace(closeRequest{All: true}) 
 // closeWorkspace saves a consistent session before closing a view or shutting down.
 // closing an agent's conversation leads back to the user's own, where quitting is decided.
 // a queued prompt is unsent input, so leaving treats it as the draft it came from.
+// quitting again while the first is under way saves nothing more.
 func (a *App) closeWorkspace(request closeRequest) tea.Cmd {
+	select {
+	case <-a.done:
+		return tea.Quit
+	default:
+	}
+
 	exiting := request.All || len(a.windows) == 1
 	if exiting && a.historyWork != nil && a.historyWork.phase == nil {
 		a.notice = historyUnresolved
