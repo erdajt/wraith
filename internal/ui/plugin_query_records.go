@@ -52,6 +52,10 @@ func workspaceJobMetadata(value runner.Record) map[string]any {
 		"agent": value.Agent, "share_output": value.ShareOutput, "output_hidden": value.OutputHidden,
 		"title": value.Title, "tool": toolName(value), "label": session.Brief(value.Title, toolName(value), value.Command),
 		"observed_bytes": value.Observed, "captured_bytes": value.Captured, "truncated": value.Truncated,
+		"owner": value.Owner,
+	}
+	if len(value.Data) > 0 {
+		data["data"] = value.Data
 	}
 	encoded, _ := json.Marshal(data)
 	revision := sha256.Sum256(encoded)

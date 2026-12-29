@@ -1,11 +1,14 @@
 package ui
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -82,6 +85,11 @@ func (a *App) startWorkspaceQuery(runtime *plugin.Runtime, query plugin.Workspac
 	}
 	if query.Kind == "jobs.stop" && a.jobs != nil {
 		input.manager, input.stopped = a.jobs, a.stopJob(input.query)
+	}
+	if query.Kind == "jobs.start" {
+		id, err := a.startJob(query)
+		cancel()
+		return a.deliverWorkspaceQuery(workspaceQueryMsg{state: state, data: workspaceQueryResult(query, map[string]any{"id": id}, err)})
 	}
 	if query.Kind == "environment.list" {
 		inventory, err := a.Variables.Inventory()
@@ -199,6 +207,51 @@ func (a *App) stopJob(query plugin.WorkspaceQuery) bool {
 		return a.jobs.Stop(r.ID, cause)
 	}
 	return false
+}
+
+// startJob starts a command for a package and returns its id. inside a call it runs with what the call was prepared
+// with. nobody is asked: packages are code the user trusts, and a call has passed its gates before its tool runs.
+func (a *App) startJob(query plugin.WorkspaceQuery) (string, error) {
+	if a.jobs == nil || a.demo {
+		return "", errors.New("no command is run here")
+	}
+	options, owner := query.Options, a.Session.ID
+	var settings runSettings
+	if call := a.callOf(query); call != nil {
+		settings, owner = call.prepared.runSettings, call.session
+	} else {
+		var err error
+		if settings, err = a.runSettings(); err != nil {
+			return "", err
+		}
+	}
+	command, err := settings.variables.Shell(options.Command)
+	if err != nil {
+		return "", err
+	}
+
+	environment := slices.Clone(settings.environment)
+	for _, name := range slices.Sorted(maps.Keys(options.Environment)) {
+		environment = append(environment, name+"="+options.Environment[name])
+	}
+	directory := cmp.Or(options.Directory, settings.directory)
+	if !filepath.IsAbs(directory) {
+		directory = filepath.Join(settings.directory, directory)
+	}
+	timeout := settings.timeout
+	if options.TimeoutMS > 0 {
+		timeout = time.Duration(options.TimeoutMS) * time.Millisecond
+	}
+	name := plugin.PackageOf(query.Owner)
+	record := runner.Record{
+		ID: session.ID(), Owner: name, Data: options.Data, Session: owner, Source: "package:" + name,
+		Command: command, Title: session.Brief(options.Title, "", ""), Shell: cmp.Or(options.Shell, settings.shell),
+		Directory: resolved(directory), Environment: environment,
+		Background: true, Detached: true, ShareOutput: options.ShareOutput,
+		CaptureLimit: a.Config.Execution.CaptureBytes, TailLimit: a.Config.Execution.TailBytes,
+	}
+	a.jobs.SetLimit(a.Config.Execution.MaxJobs)
+	return record.ID, a.jobs.Start(context.Background(), record, timeout)
 }
 
 // workspaceQueryResult limits detached callback payloads independently of source read budgets.

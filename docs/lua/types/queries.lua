@@ -91,6 +91,8 @@ function wraith.sessions.message(options, callback) end
 ---@field waiting? boolean on a running job from jobs.list: a turn is waiting for it to finish
 ---@field shell string
 ---@field source string
+---@field owner string the package that started the job, or empty
+---@field data? any what that package wrote down about it; never given to a call of the assistant
 ---@field started string timestamp
 ---@field finished string timestamp
 ---@field status string
@@ -124,6 +126,15 @@ function wraith.sessions.message(options, callback) end
 ---@field revision string
 ---@field page Wraith.OutputPage
 ---@field record Wraith.JobMetadata
+---@class Wraith.JobStart
+---@field command string at most 64 KiB; wraith::NAME is filled in and quoted for the shell
+---@field shell? string defaults to the configured shell
+---@field directory? string defaults to the directory commands run in, and is relative to it
+---@field environment? table<string, string> added to the usual environment
+---@field title? string one short line naming the job
+---@field timeout_ms? integer at most 24 hours; defaults to execution.command_timeout
+---@field share_output? boolean the assistant may read the output; false by default
+---@field data? any at most 2 KiB of json, given back with the job
 ---@class Wraith.JobStop
 ---@field stopped boolean the job was running and was asked to stop
 ---@field record Wraith.JobMetadata the job as it ended, or still running when it took more than eight seconds
@@ -152,6 +163,11 @@ function wraith.jobs.list(options, callback) end
 ---@param callback fun(ctx: Wraith.Context<Wraith.QueryResult<Wraith.JobMetadata>>)
 ---@return string query_id
 function wraith.jobs.get(options, callback) end
+-- starts a command as a job of the conversation and answers with its id. behind wraith.capabilities.jobs_start.
+---@param options Wraith.JobStart
+---@param callback fun(ctx: Wraith.Context<Wraith.QueryResult<{id: string}>>)
+---@return string query_id
+function wraith.jobs.start(options, callback) end
 -- stops a running job and answers once it has ended. behind wraith.capabilities.job_stop.
 ---@param options Wraith.JobQuery
 ---@param callback fun(ctx: Wraith.Context<Wraith.QueryResult<Wraith.JobStop>>)

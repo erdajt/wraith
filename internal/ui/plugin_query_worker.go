@@ -44,6 +44,7 @@ func (input workspaceQueryInput) metadata(record runner.Record) map[string]any {
 	if input.assistant {
 		redact := input.variables.Redact
 		record.Command, record.Title, record.Error, record.Directory = redact(record.Command), redact(record.Title), redact(record.Error), redact(record.Directory)
+		record.Data = nil
 	}
 	return workspaceJobMetadata(record)
 }

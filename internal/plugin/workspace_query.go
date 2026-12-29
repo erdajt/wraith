@@ -2,10 +2,12 @@ package plugin
 
 import (
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"regexp"
 	"strings"
+	"time"
 )
 
 type WorkspaceQuery struct {
@@ -30,7 +32,18 @@ type WorkspaceOptions struct {
 	After      int    `json:"after"`
 	Regex      bool   `json:"regex"`
 	IgnoreCase bool   `json:"ignore_case"`
+
+	Command     string            `json:"command"`
+	Shell       string            `json:"shell"`
+	Environment map[string]string `json:"environment"`
+	Title       string            `json:"title"`
+	TimeoutMS   int64             `json:"timeout_ms"`
+	ShareOutput bool              `json:"share_output"`
+	Data        json.RawMessage   `json:"data"`
 }
+
+// maxJobData bounds what a package writes down about a job: an event carries it for every job there is.
+const maxJobData = 2 << 10
 
 // jobPrefix is the start of a job id, long enough to name one job of a conversation.
 var jobPrefix = regexp.MustCompile(`^[a-f0-9]{6,24}$`)
@@ -44,6 +57,7 @@ var workspaceFields = map[string]string{
 	"jobs.get":          "id session",
 	"jobs.output":       "id session revision from pattern regex ignore_case before after limit",
 	"jobs.stop":         "id session",
+	"jobs.start":        "command shell directory environment title timeout_ms share_output data",
 	"environment.list":  "",
 	"terminals.list":    "",
 	"terminals.text":    "buffer",
@@ -83,6 +97,11 @@ func (q WorkspaceQuery) Validate() error {
 	if o.From < 0 || o.From > 1<<53 || o.Index < 0 || o.Index > 1<<20 || o.Before < 0 || o.Before > 10 || o.After < 0 || o.After > 10 {
 		return errors.New("invalid workspace query range")
 	}
+	if q.Kind == "jobs.start" {
+		if err := o.startable(); err != nil {
+			return err
+		}
+	}
 	maximum := 100
 	if q.Kind == "jobs.output" {
 		maximum = 200
@@ -96,4 +115,33 @@ func (q WorkspaceQuery) Validate() error {
 		return fmt.Errorf("query limit must be between 0 and %d", maximum)
 	}
 	return nil
+}
+
+// startable checks what a job is started with.
+func (o WorkspaceOptions) startable() error {
+	switch limit := (24 * time.Hour).Milliseconds(); {
+	case strings.TrimSpace(o.Command) == "" || len(o.Command) > 64<<10 || strings.ContainsRune(o.Command, 0):
+		return errors.New("a job needs a command of at most 64 kib without null bytes")
+	case o.TimeoutMS < 0 || o.TimeoutMS > limit:
+		return fmt.Errorf("timeout_ms must be between 0 and %d", limit)
+	case len(o.Data) > maxJobData:
+		return fmt.Errorf("the data of a job exceeds %d bytes", maxJobData)
+	case len(o.Shell) > 4096 || len(o.Title) > 1024 || len(o.Environment) > 128:
+		return errors.New("the shell, title or environment of a job exceeds its limit")
+	}
+	for name, value := range o.Environment {
+		if name == "" || strings.ContainsAny(name, "=\x00") || strings.ContainsRune(value, 0) || len(name)+len(value) > 32<<10 {
+			return errors.New("invalid environment variable of a job: " + name)
+		}
+	}
+	return nil
+}
+
+// PackageOf is the name in plugins.list of the package behind an owner, and init.lua for the configuration.
+func PackageOf(owner string) string {
+	name, loaded := strings.CutPrefix(owner, "plugin:")
+	if !loaded {
+		return "init.lua"
+	}
+	return name[:strings.LastIndexByte(name, ':')]
 }

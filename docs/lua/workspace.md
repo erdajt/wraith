@@ -31,6 +31,7 @@ all methods take an options table and callback, then return an opaque query ID. 
 | `jobs.list` | `session`, `directory`, `cursor`, `limit` | paged command metadata and live jobs |
 | `jobs.get` | `id`, `session` | one command's metadata |
 | `jobs.output` | `id`, `session`, `revision`, `from`, `pattern`, `regex`, `ignore_case`, `before`, `after`, `limit` | bounded output page and command metadata |
+| `jobs.start` | `command`, `shell`, `directory`, `environment`, `title`, `timeout_ms`, `share_output`, `data` | the id of the job it started |
 | `jobs.stop` | `id`, `session` | whether a running job was asked to stop, and its metadata once it ended |
 | `environment.list` | none | variable names, redacted comments and scope |
 | `terminals.list` | none | every shell's buffer, name, dimensions and status |
@@ -91,6 +92,17 @@ command metadata includes `id`, `session`, `directory`, `command`, `shell`, `sou
 `jobs.get` and `jobs.output` resolve live jobs before saved records. commands belonging to the current session remain readable when their execution directory differs. other-session commands must match the active directory.
 
 pass `session` to name the conversation a job must belong to; any other job answers `not_found`. the `id` may then be the first six characters or more of the job's id, which the host completes when exactly one job of that conversation begins with them, or the session id of a conversation that one started, which stands for the job that conversation works for.
+
+`jobs.start`, behind `wraith.capabilities.jobs_start`, runs a command as a job and answers with `{ id }` once it started. the job belongs to the conversation whose call the tool is answering. started anywhere else, also in a gate, a `prepare` or an event handler, it belongs to the one on screen. it is listed in `/jobs`, keeps its output in a file, counts toward `execution.max_jobs`, goes on after `/reload` and ends when wraith quits. use `wraith.process.start` for a process that belongs to the package and its load instead.
+
+```lua
+wraith.jobs.start({ command = "go test ./...", title = "test everything",
+  data = { purpose = "check" } }, function(ctx)
+  if ctx.data.ok then wraith.notify("started " .. ctx.data.result.id) end
+end)
+```
+
+`wraith::NAME` in `command` is filled in and quoted by the workspace, so the package does not need the value. what is left out comes from the settings, or from what the call was prepared with. `data` is at most 2 KiB of json: it is saved with the job and comes back as `data`, beside `owner`, the name of the package. the assistant can read the output only with `share_output = true`, and it never sees `data`. nobody is asked before the command runs: a package is code you trust, and a tool runs only after its call passed the [gates](extensions.md#gates).
 
 `jobs.stop`, behind `wraith.capabilities.job_stop`, asks a running job to stop and answers when it has ended: `{ stopped, record }`. `stopped` is false for a job that was not running, and `record` then says how it ended earlier. a job that takes more than eight seconds to end is answered while `record.status` is still `running`; its completion is reported the usual way. without `session`, the job must belong to the conversation on screen or have run in the active directory. the saved record names who stopped it in `stopped`: `model` when a tool that is [answered in place](extensions.md#tools-answered-in-place) asked on the assistant's behalf, `extension` otherwise.
 

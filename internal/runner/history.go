@@ -59,6 +59,10 @@ type Record struct {
 	CallID   string `json:"call_id,omitempty"`
 	CallName string `json:"call_name,omitempty"`
 	Changed  string `json:"changed,omitempty"`
+
+	// Owner is the package that started the job, and Data what it wrote down about it.
+	Owner string          `json:"owner,omitempty"`
+	Data  json.RawMessage `json:"data,omitempty"`
 }
 
 type History struct{ Root string }
