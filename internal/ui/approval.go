@@ -109,9 +109,8 @@ func (a *App) stopAgent(cause string) {
 	}
 	a.cancelCall()
 	a.dropRequest()
-	if a.popup != nil && slices.Contains([]string{"change", "change-preview"}, a.popup.Kind) {
-		a.popup = nil
-	}
+	a.dropHeld()
+	a.closeQuestion("change")
 
 	a.streamStopped = true
 	a.endDrafts("cancelled", a.partial.Content)

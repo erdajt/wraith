@@ -56,7 +56,7 @@ func (s activitySource) text(c *conversation) string {
 func (c *conversation) activity(jobs commandActivity) activitySource {
 	active := c.workingStatus(jobs.here > 0)
 	if c.agentStopped || c.ended || c.ending != "" || c.decision != nil ||
-		c.popup != nil && (c.popup.Kind == "overflow" || c.popup.Kind == "compact-notes") {
+		c.popup.asks("room") {
 		return activitySource{}
 	}
 

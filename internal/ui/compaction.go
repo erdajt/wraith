@@ -121,14 +121,38 @@ func (a *App) compactsUnasked() bool {
 	return a.compactMode() == "auto" || a.mode() == "auto" || a.mode() == "dangerous"
 }
 
-// compactChoices are the answers to a question about compacting: yes, yes with notes on what to keep, and no.
-func compactChoices(yes, no item) []item {
-	return []item{yes, {"notes · compact, and say what must be kept", "notes", ""}, no}
+// compactQuestion asks whether to compact: yes, yes with notes on what to keep, or no.
+func (a *App) compactQuestion(owner, kind, title string, yes, no item, decline func() tea.Cmd) *question {
+	q := &question{owner: owner, label: "compaction", decline: decline}
+	q.open = func() tea.Cmd {
+		a.popup = &menu{Kind: kind, Title: title, Asks: q, Items: []item{yes, {"notes · compact, and say what must be kept", "notes", ""}, no}}
+		return nil
+	}
+	q.answer = func(m *menu, choice string) tea.Cmd {
+		switch choice {
+		case "yes":
+			return a.startCompact()
+		case "notes":
+			a.openCompactNotes(m)
+			return nil
+		}
+		return decline()
+	}
+	return q
+}
+
+// roomQuestion asks to compact before something the conversation has no room for.
+func (a *App) roomQuestion(title string, yes, no item) *question {
+	return a.compactQuestion("room", "overflow", title, yes, no, func() tea.Cmd {
+		a.declineOverflow()
+		a.popup = nil
+		return nil
+	})
 }
 
 // openCompactNotes opens a field for what the compaction must keep, over the question it answers.
-func (a *App) openCompactNotes(question *menu) {
-	a.popup = &menu{Kind: "compact-notes", Title: "what must the compaction keep?", Input: vim.New(), Back: question}
+func (a *App) openCompactNotes(over *menu) {
+	a.popup = &menu{Kind: "compact-notes", Title: "what must the compaction keep?", Input: vim.New(), Asks: over.Asks, Back: over}
 }
 
 // compactNotesKey edits the notes. enter compacts with them, or without any when nothing was typed, and esc

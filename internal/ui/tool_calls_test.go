@@ -374,7 +374,7 @@ func TestNoticesAreStoredWhileAToolReplyIsHeldBack(t *testing.T) {
 	r := runner.Record{ID: session.ID(), Session: a.Session.ID, Generation: a.generation, Agent: true, ShareOutput: true, Command: "id", Status: "completed", Output: "uid=1000\n", Finished: time.Now()}
 	a.pendingRuns[r.ID] = r
 	a.Prompt.Set("still typing")
-	a.held = &question{"compaction", func() tea.Cmd { return nil }}
+	a.held = &question{label: "compaction", open: func() tea.Cmd { return nil }}
 	a.syncJobs()
 	if len(a.Session.Messages) != before+1 || !strings.Contains(a.Session.Messages[before].Content, "uid=1000") || a.taken() == nil || len(*seen) != 0 || a.Prompt.String() != "still typing" {
 		t.Fatalf("notice waited behind the tool reply, or the draft was disturbed: %d messages", len(a.Session.Messages))

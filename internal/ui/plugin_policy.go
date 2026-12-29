@@ -58,7 +58,7 @@ func (a *App) checkCommandPolicy(p proposal, phase string, execute bool) tea.Cmd
 	a.policySerial++
 	m := commandPolicyMsg{owner: a.conversation, Runtime: a.plugins, Serial: a.policySerial, Hooks: identity, Phase: phase, Execute: execute, Before: commandTuple(p), Proposal: p}
 	a.proposal = &p
-	a.popup = &menu{Kind: "command-policy", Title: "checking command policy", Hints: "esc rejects this command"}
+	a.popup = &menu{Kind: "command-policy", Title: "checking command policy", Hints: "esc rejects this command", Asks: &question{owner: "command", decline: a.declineRequest}}
 	input := plugin.HookRequest{Kind: "before_command", Phase: phase, ID: p.launch.ID, SessionID: p.launch.Session, Directory: a.Directory, Command: &m.Before}
 	return func() tea.Msg {
 		defer cancel()

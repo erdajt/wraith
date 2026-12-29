@@ -64,8 +64,8 @@ func (a *App) mouseRowStamp(hit mouseRowHit) [32]byte {
 	} else if hit.source.section == "queued" {
 		fmt.Fprintf(h, "queued:%d/", len(a.queued))
 		mouseHashText(h, a.queued...)
-	} else if hit.source.section == "waiting" {
-		mouseHashText(h, a.waits)
+	} else if hit.source.section == "waiting" && a.quiet() {
+		mouseHashText(h, a.held.row)
 	}
 	var sum [32]byte
 	copy(sum[:], h.Sum(nil))

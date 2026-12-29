@@ -138,7 +138,7 @@ func TestOneDialogIsLentAtATimeAndStoppingReturnsTheScreen(t *testing.T) {
 	replies(a, func(string) string { return "```wraith-run\n{\"command\":\"id\",\"reason\":\"look\"}\n```" })
 	first := asking(t, a, "first")
 	second := asking(t, a, "second")
-	a.held = &question{"compaction", func() tea.Cmd { return nil }}
+	a.held = &question{label: "compaction", open: func() tea.Cmd { return nil }}
 
 	a.held = nil
 	quiet(a)
@@ -147,7 +147,7 @@ func TestOneDialogIsLentAtATimeAndStoppingReturnsTheScreen(t *testing.T) {
 		t.Fatal("the longest waiting conversation did not get the screen alone")
 	}
 	own := false
-	a.held = &question{"compaction", func() tea.Cmd { own = true; return nil }}
+	a.held = &question{label: "compaction", open: func() tea.Cmd { own = true; return nil }}
 	a.Update(tick(time.Now()))
 	if own || a.lent != first {
 		t.Fatal("a question on screen opened over a lent dialog")

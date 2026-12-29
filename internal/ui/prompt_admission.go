@@ -229,6 +229,7 @@ func (a *App) admitPrompt(m promptHistoryMsg) tea.Cmd {
 		a.cuts, a.pendingAgent = 0, false
 		a.dropCalls()
 		a.dropRequest()
+		a.dropHeld()
 		return a.startChatSubmission(submission)
 	}
 	a.dropWaiting("the user sent a new prompt first")

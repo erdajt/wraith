@@ -92,32 +92,8 @@ func (a *App) menuKey(k tea.KeyMsg) tea.Cmd {
 			a.helpReturn = nil
 			return nil
 		}
-		if m.Kind == "command-preview" && a.proposal != nil {
-			return a.approve(*a.proposal)
-		}
-		if m.Kind == "change" {
-			a.declineChange()
-			return nil
-		}
-		if m.Kind == "read" {
-			return a.declineRead()
-		}
-		if r := a.wanted(); m.Kind == "read-preview" && r != nil {
-			a.readDialog(r)
-			return nil
-		}
-		if c := a.offered(); m.Kind == "change-preview" && c != nil {
-			a.changeDialog(c)
-			return nil
-		}
-		if m.Kind == "approval" || m.Kind == "command-policy" {
-			a.declineCommand()
-		}
-		if m.Kind == "overflow" {
-			a.declineOverflow()
-		}
-		if m.Kind == "compact" {
-			return a.declineCompact()
+		if m.Asks != nil {
+			return m.Asks.decline()
 		}
 		a.popup = nil
 		return nil
@@ -138,35 +114,22 @@ func (a *App) menuKey(k tea.KeyMsg) tea.Cmd {
 			a.popup = nil
 			return a.edit("config", "", "", -1)
 		}
-	case "y":
-		if m.Kind == "compact" || m.Kind == "overflow" {
-			a.popup = nil
-			return a.startCompact()
-		}
-	case "n":
-		if m.Kind == "compact" {
-			return a.declineCompact()
-		}
-
-		if m.Kind == "overflow" {
-			a.declineOverflow()
-			a.popup = nil
-			return nil
+	case "y", "n":
+		if choice := map[string]string{"y": "yes", "n": "no"}[key]; m.offers(choice) {
+			return a.answerQuestion(m, choice)
 		}
 	case "enter":
 		if m.Index < 0 || m.Index >= len(m.Items) {
-			a.popup = nil
+			if m.Asks == nil {
+				a.popup = nil
+			}
 			return nil
 		}
 		choice := m.Items[m.Index]
-		if (a.admission != nil || a.historyWork != nil) && (m.Kind == "read" && (choice.Value == "allow" || choice.Value == "turn") || m.Kind == "change" && choice.Value == "apply" || m.Kind == "approval" && (choice.Value == "run" || choice.Value == "run-hidden")) {
-			a.notice = "pending preparation holds this request · /retry or cancel to edit"
-			return nil
+		if m.Asks != nil {
+			return a.answerQuestion(m, choice.Value)
 		}
 		a.popup = nil
-		if choice.Value == "view" && slices.Contains([]string{"approval", "change", "read"}, m.Kind) || choice.Value == "edit" && m.Kind == "change" {
-			a.popup = m
-		}
 		switch m.Kind {
 		case "history-recovery", "capture-adoption", "restore-adoption":
 			return a.chooseHistoryRecovery(m, choice.Value)
@@ -212,15 +175,6 @@ func (a *App) menuKey(k tea.KeyMsg) tea.Cmd {
 				return nil
 			}
 			a.showRun(record, record.Output)
-		case "approval":
-			if choice.Value == "edit" {
-				a.popup = m
-			}
-			return a.approvalAction(choice.Value)
-		case "change":
-			return a.changeAction(choice.Value)
-		case "read":
-			return a.readAction(choice.Value)
 		case "providers":
 			return a.selectProvider(choice.Value)
 		case "provider-models":
@@ -234,17 +188,6 @@ func (a *App) menuKey(k tea.KeyMsg) tea.Cmd {
 			return a.set(key, value)
 		case "settings":
 			return a.settingMenu(choice.Value)
-		case "compact", "overflow":
-			switch {
-			case choice.Value == "yes":
-				return a.startCompact()
-			case choice.Value == "notes":
-				a.openCompactNotes(m)
-			case m.Kind == "compact":
-				return a.declineCompact()
-			default:
-				a.declineOverflow()
-			}
 		case "sessions":
 			return a.resume(choice.Value)
 		case "archives":

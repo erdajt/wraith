@@ -68,7 +68,6 @@ type conversation struct {
 	notice string
 	popup  *menu
 	held   *question
-	waits  string
 	wary   bool
 
 	readsAllowed string
@@ -85,13 +84,6 @@ type conversation struct {
 	direct   bool
 	progress func(string)
 	told     int
-}
-
-// question is something the assistant needs answered before its conversation can go on.
-// open runs before any dialog of the question exists.
-type question struct {
-	label string
-	open  func() tea.Cmd
 }
 
 // conversations lists the conversation on screen first, then those running in the background.

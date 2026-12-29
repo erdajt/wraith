@@ -33,6 +33,7 @@ type menu struct {
 	Back                 *menu
 	Preview              *preview
 	Reader               *reader
+	Asks                 *question
 	Fork                 *promptFork
 	Recovery             *historyRecovery
 	Capture              captureIdentity

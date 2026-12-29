@@ -140,7 +140,7 @@ func TestBlocksModeKeepsWhatAToolAsksForInTheConversationUntilTheUserOpensIt(t *
 	open := func(loop func(func() tea.Cmd)) {
 		loop(func() tea.Cmd {
 			lines := a.transcript(a.chatWidth())
-			rows = append(rows, lines[len(lines)-1].Section+" "+a.waits)
+			rows = append(rows, lines[len(lines)-1].Section+" "+a.held.row)
 			a.openHeld(false)
 			if a.popup != nil {
 				rows = append(rows, "opened unasked")
@@ -224,6 +224,6 @@ func TestARowThatWaitsOutlivesAChangeOfModeAndNotAReloadOfTheTools(t *testing.T)
 	})
 	last := a.Session.Messages[len(a.Session.Messages)-1]
 	if a.held != nil || a.quiet() || a.popup != nil || !a.agentStopped || !strings.Contains(last.Content, "the call to peek was dropped before the user decided on it") {
-		t.Fatalf("held %t, row %q, the conversation ends with %q", a.held != nil, a.waits, last.Content)
+		t.Fatalf("held %+v, the conversation ends with %q", a.held, last.Content)
 	}
 }

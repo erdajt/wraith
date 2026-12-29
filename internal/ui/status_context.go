@@ -41,7 +41,7 @@ func (c *conversation) workingStatus(waited bool) bool {
 	if c.agentStopped || c.ended || c.ending != "" || c.held != nil || c.decision != nil {
 		return false
 	}
-	if c.popup != nil && (c.popup.Kind == "overflow" || c.popup.Kind == "compact-notes") {
+	if c.popup.asks("room") {
 		return false
 	}
 

@@ -42,15 +42,9 @@ func (a *App) recoverTransformedBudget(m streamMsg) tea.Cmd {
 	if a.compactsUnasked() {
 		return a.startCompact()
 	}
-	ask := func() tea.Cmd {
-		a.popup = &menu{Kind: "overflow", Title: "transformed request exceeds context · compact?", Items: compactChoices(
-			item{"yes · compact and retry", "yes", "preserve the prompt"},
-			item{"no · keep without sending", "no", "change the hook or context limit"},
-		)}
-		return nil
-	}
+	q := a.roomQuestion("transformed request exceeds context · compact?", item{"yes · compact and retry", "yes", "preserve the prompt"}, item{"no · keep without sending", "no", "change the hook or context limit"})
 	if restored {
-		return ask()
+		return q.open()
 	}
-	return a.raise("compaction", ask)
+	return a.raise(q)
 }

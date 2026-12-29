@@ -34,31 +34,31 @@ func (a *App) inputOpen() bool {
 // raise opens a question the assistant caused, or holds it while the user's input is live or it is off screen,
 // where nobody could answer it. open runs before any dialog exists, so no key meant for something else answers it.
 // a conversation holds one question at a time: its loop makes no model call while one waits, so no second arises.
-func (a *App) raise(label string, open func() tea.Cmd) tea.Cmd {
-	a.waits = ""
+func (a *App) raise(q *question) tea.Cmd {
+	q.row = ""
 	if a.historyWork != nil || !a.onScreen() || a.inputLive() {
-		a.held = &question{label, open}
+		a.held = q
 		return nil
 	}
 	a.held, a.wary = nil, false
-	return open()
+	return q.open()
 }
 
 // propose puts a request the assistant made before the user. outside blocks mode it is raised as a question.
 // in blocks mode nothing opens by itself: the request waits as a row at the end of the conversation, which says
 // what it is, until the user opens it there or with /pending.
-func (a *App) propose(label, row string, open func() tea.Cmd) tea.Cmd {
+func (a *App) propose(q *question) tea.Cmd {
 	if a.protocol() != "blocks" {
-		return a.raise(label, open)
+		return a.raise(q)
 	}
-	a.held, a.waits = &question{label, open}, row
-	a.notice = "the " + label + " waits · enter on its row or /pending decides"
+	a.held = q
+	a.notice = "the " + q.label + " waits · enter on its row or /pending decides"
 	return nil
 }
 
 // quiet reports a request that waits as a row of the conversation and opens only when the user asks.
 func (c *conversation) quiet() bool {
-	return c.held != nil && c.waits != ""
+	return c.held != nil && c.held.row != ""
 }
 
 // deciding reports whether a command request has its dialog or is about to get it.
@@ -80,7 +80,7 @@ func (a *App) openHeld(asked bool) tea.Cmd {
 		return nil
 	}
 	open := a.held.open
-	a.held, a.waits, a.wary = nil, "", !asked
+	a.held, a.wary = nil, !asked
 	return open()
 }
 
@@ -118,7 +118,7 @@ func (a *App) lend(asked bool) tea.Cmd {
 			return nil
 		}
 		open := a.held.open
-		a.held, a.waits, a.wary = nil, "", !asked
+		a.held, a.wary = nil, !asked
 		return open()
 	})
 	a.unlend()
@@ -179,7 +179,7 @@ func (a *App) waiting() string {
 
 // dropHeld forgets a held question together with the work it belonged to.
 func (a *App) dropHeld() {
-	a.held, a.waits = nil, ""
+	a.held = nil
 }
 
 // approveProposal opens the approval of the pending request, if it still exists.
@@ -216,7 +216,7 @@ func (a *App) cautious() {
 // reoffer gives a request that has lost its dialog the dialog back and keeps the status line that says why.
 // a request is decided by the user or told to the model; it is never left pending with nothing on screen.
 func (a *App) reoffer() tea.Cmd {
-	if a.proposal == nil || a.held != nil || a.popup.decides() || a.busy || a.editing {
+	if a.proposal == nil || a.held != nil || a.popup.asks("command") || a.busy || a.editing {
 		return nil
 	}
 	why := a.notice
@@ -240,12 +240,12 @@ func (a *App) offer() tea.Cmd {
 		label, row = "tool approval", request.Command
 	}
 	if a.historyWork != nil {
-		return a.raise(label, func() tea.Cmd {
+		return a.raise(a.commandQuestion(label, "", func() tea.Cmd {
 			if a.proposal != request {
 				return nil
 			}
 			return a.offer()
-		})
+		}))
 	}
 	if request.Continue {
 		switch {
@@ -263,7 +263,7 @@ func (a *App) offer() tea.Cmd {
 	if request.Notify {
 		row += " · notifies when finished"
 	}
-	return a.propose(label, a.Variables.Redact(row), a.approveProposal)
+	return a.propose(a.commandQuestion(label, a.Variables.Redact(row), a.approveProposal))
 }
 
 // mode is the execution mode in force: the saved one, or dangerous while that is switched on.

@@ -144,8 +144,8 @@ func TestWorkingStatusDistinguishesExecutionAndDecisions(t *testing.T) {
 		{"stopped before final", conversation{busy: true, agentStopped: true}, true, false},
 		{"held approval", conversation{held: &question{}}, true, false},
 		{"open approval", conversation{proposal: &proposal{}}, true, false},
-		{"compaction decision", conversation{popup: &menu{Kind: "overflow"}}, true, false},
-		{"compaction notes", conversation{popup: &menu{Kind: "compact-notes"}}, true, false},
+		{"compaction decision", conversation{popup: &menu{Kind: "overflow", Asks: &question{owner: "room"}}}, true, false},
+		{"compaction notes", conversation{popup: &menu{Kind: "compact-notes", Asks: &question{owner: "room"}}}, true, false},
 		{"compacting", conversation{busy: true, compacting: true}, false, true},
 		{"inline executing", conversation{calls: calling(&toolCall{})}, false, true},
 		{"completed inline held by selection", conversation{calls: calling(&toolCall{result: &toolReplyMsg{}})}, false, false},
@@ -179,7 +179,7 @@ func TestWorkingStatusFollowsWaitedCommandOwnership(t *testing.T) {
 			t.Fatalf("waited activity missing from native notice: %q", row)
 		}
 	}
-	a.popup = &menu{Kind: "overflow"}
+	a.popup = &menu{Kind: "overflow", Asks: &question{owner: "room"}}
 	if a.statusSnapshot()["working"] != false {
 		t.Fatal("compaction decision counted its outstanding command as active assistant work")
 	}

@@ -280,7 +280,7 @@ func (a *App) windowTranscript(view *conversationView, w int, focused bool) []re
 		if a.offered() != nil {
 			hint = " · waits for you · enter edits · click or /pending decides"
 		}
-		add("  "+bold(p.Warn, "⎿ ")+ink(p.FG, clean(a.waits))+ink(p.Muted, hint), -1)
+		add("  "+bold(p.Warn, "⎿ ")+ink(p.FG, clean(a.held.row))+ink(p.Muted, hint), -1)
 	}
 	view.reflow(out)
 	return out

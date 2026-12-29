@@ -33,12 +33,12 @@ func (a *App) runExtension(p proposal) tea.Cmd {
 	}
 	if a.historyWork != nil {
 		a.proposal = &p
-		return a.raise("tool approval", func() tea.Cmd {
+		return a.raise(a.commandQuestion("tool approval", "", func() tea.Cmd {
 			if a.proposal != &p {
 				return nil
 			}
 			return a.showExtensionApproval(p)
-		})
+		}))
 	}
 	if p.settle != nil {
 		return a.allow(p)

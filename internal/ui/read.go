@@ -44,26 +44,28 @@ func (a *App) shareRead(_ context.Context, reply toolReplyMsg, settle func(toolR
 	}
 	a.made().returning.closed = func() {
 		r.settle = nil
-		if a.popup != nil && (a.popup.Kind == "read" || a.popup.Kind == "read-preview") {
-			a.popup = nil
-		}
-		a.dropHeld()
+		a.closeQuestion("read")
 	}
-	return a.propose("file read", a.Variables.Redact(reply.evidence.Message().Activity().Headline), func() tea.Cmd {
-		a.readDialog(r)
-		a.cautious()
-		return nil
-	})
+	return a.propose(a.readQuestion(r, a.Variables.Redact(reply.evidence.Message().Activity().Headline)))
 }
 
-// readDialog opens the question about a file the assistant asks to read.
-func (a *App) readDialog(r *fileRead) {
-	a.popup = &menu{Kind: "read", Title: a.asker("file read · " + a.Variables.Redact(a.pathShown(r.Path))), Items: []item{
-		{"allow", "allow", "give the assistant what the tool read"},
-		{"allow reads for the rest of this turn", "turn", "ask no more until the turn ends"},
-		{"view what it would read", "view", "see the text before it is shared"},
-		{"reject", "cancel", "share nothing and stop this agent turn"},
-	}}
+// readQuestion asks whether the assistant is given what a tool read of a file.
+func (a *App) readQuestion(r *fileRead, row string) *question {
+	q := &question{
+		owner: "read", label: "file read", row: row, decline: a.declineRead, settled: []string{"allow", "turn"}, whole: true,
+		answer: func(_ *menu, choice string) tea.Cmd { return a.readAction(choice) },
+	}
+	q.open = func() tea.Cmd {
+		a.popup = &menu{Kind: "read", Title: a.asker("file read · " + a.Variables.Redact(a.pathShown(r.Path))), Asks: q, Items: []item{
+			{"allow", "allow", "give the assistant what the tool read"},
+			{"allow reads for the rest of this turn", "turn", "ask no more until the turn ends"},
+			{"view what it would read", "view", "see the text before it is shared"},
+			{"reject", "cancel", "share nothing and stop this agent turn"},
+		}}
+		a.cautious()
+		return nil
+	}
+	return q
 }
 
 // readAction acts on the user's answer about a file the assistant asks to read.

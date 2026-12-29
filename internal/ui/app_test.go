@@ -109,7 +109,7 @@ func TestDiscardOverflowDoesNotSendStaleDraft(t *testing.T) {
 	a := fixture(t)
 	a.Prompt.Set("retain this draft")
 	a.pendingPrompt = a.Prompt.String()
-	a.popup = &menu{Kind: "overflow"}
+	a.roomQuestion("compact?", item{"yes", "yes", ""}, item{"no", "no", ""}).open()
 	a.menuKey(tea.KeyMsg{Type: tea.KeyEsc})
 
 	if a.pendingPrompt != "" || a.Prompt.String() != "retain this draft" {

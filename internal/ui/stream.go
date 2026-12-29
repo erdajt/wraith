@@ -98,8 +98,7 @@ func (a *App) submit() tea.Cmd {
 		if a.compactsUnasked() {
 			return a.startCompact()
 		}
-		a.popup = &menu{Kind: "overflow", Title: "compact before sending?", Items: compactChoices(item{"yes · compact and keep this draft", "yes", ""}, item{"no · keep draft without sending", "no", ""})}
-		return nil
+		return a.roomQuestion("compact before sending?", item{"yes · compact and keep this draft", "yes", ""}, item{"no · keep draft without sending", "no", ""}).open()
 	}
 
 	a.cancelAdmission()
@@ -149,13 +148,15 @@ func (a *App) sendQueued() tea.Cmd {
 			}
 			return cmd
 		}
-		return a.raise("compaction", func() tea.Cmd {
+		q := a.roomQuestion("compact before sending the queued prompt?", item{"yes · compact and send", "yes", ""}, item{"no · return it to the draft", "no", ""})
+		open := q.open
+		q.open = func() tea.Cmd {
 			if len(a.queued) == 0 {
 				return nil
 			}
-			a.popup = &menu{Kind: "overflow", Title: "compact before sending the queued prompt?", Items: compactChoices(item{"yes · compact and send", "yes", ""}, item{"no · return it to the draft", "no", ""})}
-			return nil
-		})
+			return open()
+		}
+		return a.raise(q)
 	}
 
 	a.admission = &promptAdmission{session: a.Session.ID, directAt: -1, newTurn: true}
@@ -272,14 +273,11 @@ func (a *App) startChatSubmission(submission *chatSubmission) tea.Cmd {
 		if a.compactsUnasked() {
 			return a.startCompact()
 		}
-		ask := func() tea.Cmd {
-			a.popup = &menu{Kind: "overflow", Title: "compact before continuing?", Items: compactChoices(item{"yes", "yes", "archive and compact"}, item{"no", "no", "keep context without sending"})}
-			return nil
-		}
+		q := a.roomQuestion("compact before continuing?", item{"yes", "yes", "archive and compact"}, item{"no", "no", "keep context without sending"})
 		if submission != nil {
-			return ask()
+			return q.open()
 		}
-		return a.raise("compaction", ask)
+		return a.raise(q)
 	}
 
 	timeout, _ := time.ParseDuration(a.Config.Timeout)
@@ -531,10 +529,7 @@ func (a *App) settleContext() tea.Cmd {
 	case "compact":
 		return a.startCompact()
 	case "ask":
-		return a.raise("compaction", func() tea.Cmd {
-			a.popup = &menu{Kind: "compact", Title: fmt.Sprintf("context threshold reached · %d/3 declines", a.Session.Declines), Items: compactChoices(item{"yes · archive and compact", "yes", ""}, item{"no · ask after the next response", "no", ""})}
-			return nil
-		})
+		return a.raise(a.compactQuestion("compaction", "compact", fmt.Sprintf("context threshold reached · %d/3 declines", a.Session.Declines), item{"yes · archive and compact", "yes", ""}, item{"no · ask after the next response", "no", ""}, a.declineCompact))
 	}
 
 	if a.proposal != nil {

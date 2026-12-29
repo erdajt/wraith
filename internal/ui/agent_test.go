@@ -67,7 +67,7 @@ func TestTurnEndsAtTheToolCallLimit(t *testing.T) {
 		t.Fatalf("a request was refused although the limit is off: %q", a.notice)
 	}
 
-	a.proposal, a.held, a.waits = nil, nil, ""
+	a.proposal, a.held = nil, nil
 	a.dangerous, a.agentStopped, a.Config.Execution.Mode, a.Config.Execution.ToolCalls = true, false, "manual", 150
 	a.receive(request)
 	if a.proposal != nil || a.agentStopped || !strings.Contains(a.notice, "tool call limit") {

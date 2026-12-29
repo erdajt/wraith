@@ -266,10 +266,7 @@ func (a *App) deferCall() tea.Cmd {
 		return cmd
 	}
 
-	return a.raise("compaction", func() tea.Cmd {
-		a.popup = &menu{Kind: "overflow", Title: "compact before the tool's reply?", Items: compactChoices(item{"yes", "yes", "archive and compact"}, item{"no", "no", decline})}
-		return nil
-	})
+	return a.raise(a.roomQuestion("compact before the tool's reply?", item{"yes", "yes", "archive and compact"}, item{"no", "no", decline}))
 }
 
 // reconcileCall cancels a call whose privacy snapshot or conversation changed under it. a reply that waited for
@@ -303,9 +300,7 @@ func (a *App) reconcileCall() {
 	}
 
 	a.dropHeld()
-	if a.popup != nil && slices.Contains([]string{"change", "change-preview"}, a.popup.Kind) {
-		a.popup = nil
-	}
+	a.closeQuestion("change")
 
 	if authorized {
 		if !moved {

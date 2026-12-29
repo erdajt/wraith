@@ -70,7 +70,7 @@ func TestApprovalNobodyOpenedStartsOnAChoiceThatRunsNothing(t *testing.T) {
 
 	c := fixture(t)
 	c.generation, c.agentStopped = session.ID(), false
-	c.held = &question{"compaction", func() tea.Cmd { return nil }}
+	c.held = &question{label: "compaction", open: func() tea.Cmd { return nil }}
 	quiet(c)
 	c.Update(tick(time.Now()))
 	asks(c, "id")
@@ -250,7 +250,7 @@ func TestCursorOnAQueuedPromptStaysWithIt(t *testing.T) {
 // TestPendingSaysWhyItCannotOpenYet answers the command even when the question has to wait.
 func TestPendingSaysWhyItCannotOpenYet(t *testing.T) {
 	a := fixture(t)
-	a.held = &question{"command approval", func() tea.Cmd { return nil }}
+	a.held = &question{label: "command approval", open: func() tea.Cmd { return nil }}
 	a.popup = &menu{Kind: "settings", Title: "settings"}
 	a.runCommand("pending")
 	if a.held == nil || !strings.Contains(a.notice, "opens after the current dialog") {
@@ -295,7 +295,7 @@ func TestBackgroundQuestionIsHeldEvenWhenInputIsFree(t *testing.T) {
 	a.background = map[string]*conversation{other.Session.ID: other}
 	opened := false
 	a.within(other, func() tea.Cmd {
-		return a.raise("command approval", func() tea.Cmd { opened = true; return nil })
+		return a.raise(&question{label: "command approval", open: func() tea.Cmd { opened = true; return nil }})
 	})
 	if opened || other.held == nil || a.held != nil || a.popup != nil {
 		t.Fatal("a background question opened by itself")

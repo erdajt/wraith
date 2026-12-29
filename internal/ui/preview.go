@@ -36,7 +36,11 @@ func (a *App) showPreview(kind, title, text string) {
 		p.result = a.made().result
 	}
 	p.readers[0] = newReader(text)
-	a.popup = &menu{Kind: kind, Title: title, Back: a.popup, Preview: p}
+	m := &menu{Kind: kind, Title: title, Back: a.popup, Preview: p}
+	if a.popup != nil {
+		m.Asks = a.popup.Asks
+	}
+	a.popup = m
 }
 
 func (a *App) showDiff(title, before, after string) {

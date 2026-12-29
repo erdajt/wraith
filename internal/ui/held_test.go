@@ -368,8 +368,8 @@ func TestBlocksModeKeepsARequestedCommandInTheConversationUntilTheUserOpensIt(t 
 	a.receive(streamMsg{Final: true, Chunk: said("```wraith-run\n{\"title\":\"print a letter\",\"command\":\"printf x\",\"reason\":\"test\"}\n```")})
 	a.openHeld(false)
 	lines := a.transcript(a.chatWidth())
-	if a.proposal == nil || a.popup != nil || a.busy || !a.quiet() || lines[len(lines)-1].Section != "waiting" || a.waits != "print a letter" {
-		t.Fatalf("the request does not wait as a row: popup %v, waits %q", a.popup, a.waits)
+	if a.proposal == nil || a.popup != nil || a.busy || !a.quiet() || lines[len(lines)-1].Section != "waiting" || a.held.row != "print a letter" {
+		t.Fatalf("the request does not wait as a row: popup %v, held %+v", a.popup, a.held)
 	}
 	a.runCommand("pending")
 	if a.popup == nil || a.popup.Kind != "approval" || a.quiet() {

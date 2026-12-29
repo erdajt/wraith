@@ -252,7 +252,8 @@ func TestAWaitingRequestOutlivesACompactionThatDoesNotHappen(t *testing.T) {
 			a.loading = false
 		},
 		"yes": func(a *App) {
-			a.popup, a.loading = &menu{Kind: "compact"}, true
+			a.compactQuestion("compaction", "compact", "compact?", item{"yes", "yes", ""}, item{"no", "no", ""}, a.declineCompact).open()
+			a.loading = true
 			a.menuKey(key("y"))
 			a.loading = false
 		},

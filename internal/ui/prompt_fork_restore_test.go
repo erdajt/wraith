@@ -272,7 +272,7 @@ func TestPromptRestoreOpensTheBranchUnlessSomethingIsNewer(t *testing.T) {
 					case "other pane":
 						surfaceWindowFixture(t, a, pane, true)
 					case "command":
-						a.raise("command", func() tea.Cmd { return nil })
+						a.raise(&question{label: "command", open: func() tea.Cmd { return nil }})
 					case "waiting editor":
 						a.afterTurn("editor", "the editor", func() tea.Cmd { ran = true; return nil })
 					case "open editor":

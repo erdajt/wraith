@@ -2,7 +2,6 @@ package ui
 
 import (
 	"context"
-	"slices"
 
 	tea "github.com/charmbracelet/bubbletea"
 )
@@ -19,7 +18,10 @@ func (a *App) approval(_ context.Context, call *pendingCall, settle func(decisio
 		return settle(decision{}, err)
 	}
 	p.call, p.settle = call, settle
-	call.gating.closed = a.dropRequest
+	call.gating.closed = func() {
+		a.dropRequest()
+		a.dropHeld()
+	}
 	a.proposal = p
 	return t.ask()
 }
@@ -55,9 +57,20 @@ func (a *App) startCall(call *pendingCall) tea.Cmd {
 	return t.start(p, asked)
 }
 
-// decides reports whether a dialog belongs to a request that is being decided on.
-func (m *menu) decides() bool {
-	return m != nil && slices.Contains([]string{"approval", "command-preview", "modify-command", "command-policy"}, m.Kind)
+// commandQuestion asks about the pending request, whether it runs a command or a tool.
+func (a *App) commandQuestion(label, row string, open func() tea.Cmd) *question {
+	return &question{
+		owner: "command", label: label, row: row, open: open, settled: []string{"run", "run-hidden"}, whole: true,
+		answer:  func(_ *menu, choice string) tea.Cmd { return a.approvalAction(choice) },
+		decline: a.declineRequest,
+	}
+}
+
+// declineRequest declines the pending request and leaves its dialog.
+func (a *App) declineRequest() tea.Cmd {
+	a.declineCommand()
+	a.popup = nil
+	return nil
 }
 
 // dropRequest closes the pending request with everything open on screen for it.
@@ -66,11 +79,8 @@ func (a *App) dropRequest() {
 		a.policyCancel()
 		a.policyCancel = nil
 	}
-	if a.popup.decides() {
-		a.popup = nil
-	}
+	a.closeQuestion("command")
 	a.proposal = nil
-	a.dropHeld()
 }
 
 // notRun tells the model what became of a request that could not run, for a reason that is not the user's.

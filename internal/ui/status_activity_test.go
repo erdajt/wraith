@@ -25,7 +25,7 @@ func TestActivityUsesCurrentWorkAndApprovalState(t *testing.T) {
 		{"judge over proposal", conversation{busy: true, phase: "checking the request", proposal: &proposal{}}, "checking the request", true},
 		{"held stops busy", conversation{busy: true, held: &question{label: "command"}}, "command · waiting for approval", false},
 		{"stopped hides stale work", conversation{busy: true, agentStopped: true, proposal: &proposal{}}, "", false},
-		{"decision hides stale work", conversation{busy: true, popup: &menu{Kind: "overflow"}}, "", false},
+		{"decision hides stale work", conversation{busy: true, popup: &menu{Kind: "overflow", Asks: &question{owner: "room"}}}, "", false},
 		{"command output", conversation{busy: true, executing: true}, "running command", true},
 		{"inline", conversation{calls: calling(&toolCall{})}, "running lookup", true},
 		{"inline result", conversation{calls: calling(&toolCall{result: &toolReplyMsg{}})}, "", false},

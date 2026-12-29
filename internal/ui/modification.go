@@ -10,7 +10,7 @@ import (
 
 // openModification opens a vim input field for command-change instructions.
 func (a *App) openModification() {
-	a.popup = &menu{Kind: "modify-command", Title: "modify command", Input: vim.New()}
+	a.popup = &menu{Kind: "modify-command", Title: "modify command", Input: vim.New(), Asks: a.commandQuestion("command approval", "", a.approveProposal)}
 }
 
 // modificationKey sends what the user wants changed about a request, in the user's own words and nothing else.
@@ -50,7 +50,7 @@ func (a *App) modificationKey(k tea.KeyMsg) tea.Cmd {
 			instructions += "\n" + draft
 		}
 		a.popup, a.proposal.revising = nil, true
-		a.held = &question{"command approval", a.approveProposal}
+		a.held = a.commandQuestion("command approval", "", a.approveProposal)
 		a.Prompt.Set(instructions)
 		a.focus = "prompt"
 		return a.submit()

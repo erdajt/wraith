@@ -19,11 +19,11 @@ wraith.hooks.add("before_command", function(ctx)
   return {command=ctx.command}
 end)`)
 	cmd := a.approve(proposal{Command: "printf original"})
-	if cmd == nil || a.popup.Kind != "command-policy" || len(a.jobs.Snapshot()) != 0 {
-		t.Fatal("preview failed to wait for policy")
+	if cmd == nil || a.popup.Kind != "command-policy" || a.popup.Asks.whole || len(a.jobs.Snapshot()) != 0 {
+		t.Fatal("preview failed to wait for policy beside the conversation")
 	}
 	a.Update(cmd())
-	if a.popup.Kind != "approval" || a.proposal.Resolved != "printf preview" {
+	if a.popup.Kind != "approval" || !a.popup.Asks.whole || a.proposal.Resolved != "printf preview" {
 		t.Fatal("approval did not show transformed command")
 	}
 	a.Update(a.runApproved()())

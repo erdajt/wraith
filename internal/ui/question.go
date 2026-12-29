@@ -1,0 +1,51 @@
+package ui
+
+import (
+	"slices"
+
+	tea "github.com/charmbracelet/bubbletea"
+)
+
+// question is what a conversation asks of the user, which is one thing at a time. owner is the feature that asks
+// and label what the status line calls it. row is its line while it waits in the conversation, as in blocks mode.
+// open draws its dialog, answer acts on a choice made there and decline is what leaving it says. settled are the
+// choices that wait for file history and a prompt being prepared. whole hides the rest of the screen behind it.
+type question struct {
+	owner, label, row string
+	open              func() tea.Cmd
+	answer            func(m *menu, choice string) tea.Cmd
+	decline           func() tea.Cmd
+	settled           []string
+	whole             bool
+}
+
+// asks reports whether a dialog, or a preview opened from it, belongs to a question of owner.
+func (m *menu) asks(owner string) bool { return m != nil && m.Asks != nil && m.Asks.owner == owner }
+
+// offers reports whether a question can be answered with choice.
+func (m *menu) offers(choice string) bool {
+	return m.Asks != nil && slices.ContainsFunc(m.Items, func(i item) bool { return i.Value == choice })
+}
+
+// closeQuestion takes the question of owner away, held or open. one that another feature asks stays.
+func (a *App) closeQuestion(owner string) {
+	if a.held != nil && a.held.owner == owner {
+		a.held = nil
+	}
+	if a.popup.asks(owner) {
+		a.popup = nil
+	}
+}
+
+// answerQuestion acts on a choice. the dialog stays under a choice that only looks at the request or edits it.
+func (a *App) answerQuestion(m *menu, choice string) tea.Cmd {
+	if (a.admission != nil || a.historyWork != nil) && slices.Contains(m.Asks.settled, choice) {
+		a.notice = "pending preparation holds this request · /retry or cancel to edit"
+		return nil
+	}
+	a.popup = nil
+	if choice == "view" || choice == "edit" {
+		a.popup = m
+	}
+	return m.Asks.answer(m, choice)
+}

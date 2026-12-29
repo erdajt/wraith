@@ -158,23 +158,32 @@ func (a *App) offerChange(result toolReplyMsg) tea.Cmd {
 	}
 	a.made().result = &result
 	row := fmt.Sprintf("%s · +%d −%d", result.evidence.Message().Activity().Headline, c.added, c.removed)
-	return a.propose("file change", a.Variables.Redact(row), func() tea.Cmd {
-		a.changeDialog(c)
-		a.cautious()
-		return nil
-	})
+	return a.propose(a.changeQuestion(c, a.Variables.Redact(row)))
 }
 
-// changeDialog opens the question about an offered change. the user comes back to it from the diff or from
-// their editor at once, as they left it by their own key.
-func (a *App) changeDialog(c *fileChange) {
-	a.popup = &menu{Kind: "change", Title: a.asker("file change · " + a.pathShown(c.target)), Items: []item{
-		{"apply", "apply", "write the file"},
-		{"edit", "edit", "open it in your editor · a change you save is applied"},
-		{"view full diff", "view", "read every changed line"},
-		{"ask for a different change", "modify", "write nothing and say what you want instead"},
-		{"reject", "cancel", "stop this agent turn"},
-	}}
+// changeQuestion asks about an offered change. the user comes back to it from the diff or from their editor at
+// once, as they left it by their own key.
+func (a *App) changeQuestion(c *fileChange, row string) *question {
+	q := &question{
+		owner: "change", label: "file change", row: row, settled: []string{"apply"}, whole: true,
+		answer: func(_ *menu, choice string) tea.Cmd { return a.changeAction(choice) },
+		decline: func() tea.Cmd {
+			a.declineChange()
+			return nil
+		},
+	}
+	q.open = func() tea.Cmd {
+		a.popup = &menu{Kind: "change", Title: a.asker("file change · " + a.pathShown(c.target)), Asks: q, Items: []item{
+			{"apply", "apply", "write the file"},
+			{"edit", "edit", "open it in your editor · a change you save is applied"},
+			{"view full diff", "view", "read every changed line"},
+			{"ask for a different change", "modify", "write nothing and say what you want instead"},
+			{"reject", "cancel", "stop this agent turn"},
+		}}
+		a.cautious()
+		return nil
+	}
+	return q
 }
 
 // refuseChange answers a tool call whose change was not made with the reason, and the turn goes on.
@@ -289,7 +298,7 @@ func (a *App) changeAction(action string) tea.Cmd {
 		return a.applyChange(*a.made().result)
 	case "edit":
 		if a.popup == nil {
-			a.changeDialog(c)
+			a.changeQuestion(c, "").open()
 		}
 		return a.edit("change", "", c.Content, -1)
 	case "view":
