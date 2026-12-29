@@ -3,7 +3,7 @@
 wraith = wraith or {}
 
 ---@class Wraith.QueryError
----@field code 'cancelled'|'deadline'|'not_found'|'withheld'|'wrong_directory'|'stale_revision'|'limit'|'io'
+---@field code 'cancelled'|'deadline'|'not_found'|'withheld'|'wrong_directory'|'stale_revision'|'limit'|'io'|'held'|'provider'|'failed'|'too_large'|'refused'
 ---@field message string
 ---@class Wraith.QueryResult<T>
 ---@field id string query handle
@@ -289,6 +289,18 @@ wraith.model = wraith.model or {}
 ---@param callback fun(ctx: Wraith.Context<Wraith.QueryResult<Wraith.Asked>>)
 ---@return string query_id
 function wraith.model.ask(options, callback) end
+
+---@class Wraith.EditText
+---@field text string at most 512 KiB of utf-8
+---@field language? string chooses the extension of the file, like the label of a code block
+---@class Wraith.EditorAPI
+wraith.editor = wraith.editor or {}
+-- opens a text in the user's editor, once it may take the terminal. refused inside a call: give an item of its dialog
+-- an edit. behind wraith.capabilities.editor_open.
+---@param options Wraith.EditText
+---@param callback fun(ctx: Wraith.Context<Wraith.QueryResult<{text: string, changed: boolean}>>)
+---@return string query_id
+function wraith.editor.open(options, callback) end
 
 ---@class Wraith.StatusAPI
 wraith.status = wraith.status or {}

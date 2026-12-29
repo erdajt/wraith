@@ -2,6 +2,7 @@ package ui
 
 import (
 	"cmp"
+	"context"
 	"errors"
 	"time"
 
@@ -20,32 +21,43 @@ const (
 	thinkingRoom = 1024
 )
 
-// askFailure is why the model gave a package no answer, with private values taken out of the text.
-type askFailure struct{ code, text string }
+// queryFailure is why a package gets no answer, under a code of its own and with private values taken out of the text.
+type queryFailure struct{ code, text string }
 
-func (f askFailure) Error() string { return f.text }
+func (f queryFailure) Error() string { return f.text }
 
-// queryTime bounds a query: a read ends soon, a model may take as long as the package gives it.
-func queryTime(query plugin.WorkspaceQuery) time.Duration {
-	if query.Kind != askKind {
-		return 10 * time.Second
+// unhurried reports whether a query waits for the user, as long as it takes, and does not count as a read.
+func unhurried(query plugin.WorkspaceQuery) bool {
+	return query.Kind == editKind
+}
+
+// queryContext bounds a query: a read ends soon, a model may take as long as the package gives it.
+func queryContext(query plugin.WorkspaceQuery) (context.Context, context.CancelFunc) {
+	limit := 10 * time.Second
+	if query.Kind == askKind {
+		limit = cmp.Or(time.Duration(query.Options.TimeoutMS)*time.Millisecond, askTime)
 	}
-	return cmp.Or(time.Duration(query.Options.TimeoutMS)*time.Millisecond, askTime)
+	if unhurried(query) {
+		return context.WithCancel(context.Background())
+	}
+	return context.WithTimeout(context.Background(), limit)
 }
 
 // queryRoom reports whether one more query can start. asks are counted apart from the reads, which would otherwise
 // wait behind slow models; every conversation can have one and a few are left.
 func (a *App) queryRoom(query plugin.WorkspaceQuery) bool {
-	asks := 0
+	asks, reads := 0, 0
 	for _, state := range a.pluginQueries {
 		if state.query.Kind == askKind {
 			asks++
+		} else if !unhurried(state.query) {
+			reads++
 		}
 	}
 	if query.Kind == askKind {
 		return asks < maxAsks
 	}
-	return len(a.pluginQueries)-asks < maxQueries
+	return unhurried(query) || reads < maxQueries
 }
 
 // askModel puts a package's question to the model of the conversation whose call it is made in, or of the one on screen.
@@ -77,9 +89,9 @@ func (a *App) askModel(state *workspaceQueryState) tea.Cmd {
 			case state.context.Err() != nil:
 				err = state.context.Err()
 			case errors.Is(err, provider.ErrWithheld):
-				err = askFailure{"held", private.Redact(err.Error())}
+				err = queryFailure{"held", private.Redact(err.Error())}
 			case err != nil:
-				err = askFailure{"provider", private.Redact(err.Error())}
+				err = queryFailure{"provider", private.Redact(err.Error())}
 			}
 			answer := map[string]any{"text": private.Redact(response.Message.Content), "cut": response.Reason == "length"}
 			return workspaceQueryMsg{state: state, data: workspaceQueryResult(state.query, answer, err)}

@@ -40,6 +40,7 @@
 ---@field environment Wraith.EnvironmentAPI
 ---@field workspace Wraith.WorkspaceAPI
 ---@field status Wraith.StatusAPI
+---@field editor Wraith.EditorAPI
 ---@field hooks Wraith.HooksAPI
 ---@field gates Wraith.GatesAPI
 ---@field instructions Wraith.InstructionsAPI
@@ -117,6 +118,7 @@ wraith.capabilities = {
 	dialogs = true,
 	dialog_questions = true,
 	model_ask = true,
+	editor_open = true,
 	text_tools = true,
 	shell_source = true,
 	window_ratios = true,

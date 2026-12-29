@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/erdajt/wraith/internal/editor"
 	"github.com/erdajt/wraith/internal/plugin"
 	"github.com/erdajt/wraith/internal/session"
 )
@@ -68,12 +69,13 @@ func (a *App) askInCall(runtime *plugin.Runtime, spec plugin.Dialog) tea.Cmd {
 // packageQuestion asks what a package wants to know. leaving the dialog is an answer too: the package decides what it
 // means for the call.
 func (a *App) packageQuestion(d *packageDialog) *question {
-	answer := func(data map[string]any) tea.Cmd {
+	answerWith := func(data map[string]any, file *editor.File) tea.Cmd {
 		d.answered = true
 		return a.within(a.shown, func() tea.Cmd {
-			return a.submitPluginDecision(pluginDecisionMsg{runtime: d.runtime, dialog: d.spec, data: data, answers: d})
+			return a.submitPluginDecision(pluginDecisionMsg{runtime: d.runtime, dialog: d.spec, data: data, answers: d, file: file})
 		})
 	}
+	answer := func(data map[string]any) tea.Cmd { return answerWith(data, nil) }
 	q := &question{
 		owner: "package", label: cmp.Or(d.spec.Label, d.spec.Title), safe: d.spec.Safe, dialog: d, whole: true,
 		decline: func() tea.Cmd { return answer(map[string]any{"cancelled": true}) },
@@ -82,11 +84,20 @@ func (a *App) packageQuestion(d *packageDialog) *question {
 				return answer(map[string]any{"value": choice})
 			}
 			index := slices.IndexFunc(d.spec.Items, func(i plugin.DialogItem) bool { return i.ID == choice })
+			chosen := map[string]any{"value": d.spec.Items[index].Label, "item_id": choice, "index": index + 1}
+			if text := d.spec.Items[index].Edit; text != nil {
+				return a.within(a.shown, func() tea.Cmd {
+					return a.editForPackage(a.editFromDialog(d, *text, func(edited editedText) tea.Cmd {
+						chosen["text"] = edited.text
+						return answerWith(chosen, edited.file)
+					}))
+				})
+			}
 			if view := d.spec.Items[index].View; view != nil {
 				a.showPreview("question-preview", view.Title+" · :q returns to the choices", view.Text)
 				return nil
 			}
-			return answer(map[string]any{"value": d.spec.Items[index].Label, "item_id": choice, "index": index + 1})
+			return answer(chosen)
 		},
 	}
 	if d.spec.Row != "" {

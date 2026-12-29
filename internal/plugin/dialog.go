@@ -12,12 +12,13 @@ import (
 )
 
 // DialogItem retains selection identity independently of its filtered display position. choosing one with a view shows
-// that text and answers nothing.
+// that text and answers nothing, one with an edit opens that text in the editor and answers with what was made of it.
 type DialogItem struct {
 	ID     string      `json:"id"`
 	Label  string      `json:"label"`
 	Detail string      `json:"detail,omitempty"`
 	View   *DialogView `json:"view,omitempty"`
+	Edit   *EditText   `json:"edit,omitempty"`
 }
 
 // DialogView is a text the user can read in full before choosing.
@@ -48,7 +49,7 @@ type Dialog struct {
 
 // OfCall reports whether a dialog names something only one inside a call has.
 func (d Dialog) OfCall() bool {
-	return d.Label+d.Row+d.Safe+d.Hint != "" || len(d.Body.Lines) > 0 || slices.ContainsFunc(d.Items, func(i DialogItem) bool { return i.View != nil })
+	return d.Label+d.Row+d.Safe+d.Hint != "" || len(d.Body.Lines) > 0 || slices.ContainsFunc(d.Items, func(i DialogItem) bool { return i.View != nil || i.Edit != nil })
 }
 
 // dialogText rejects terminal controls before values enter an interactive frame.
@@ -82,7 +83,7 @@ func parseDialog(L *lua.LState, kind string) (Dialog, error) {
 			if fields, ok := value.(*lua.LTable); ok {
 				var invalid error
 				fields.ForEach(func(key, _ lua.LValue) {
-					if key != lua.LString("id") && key != lua.LString("label") && key != lua.LString("detail") && key != lua.LString("view") {
+					if key != lua.LString("id") && key != lua.LString("label") && key != lua.LString("detail") && key != lua.LString("view") && key != lua.LString("edit") {
 						invalid = fmt.Errorf("unknown item field: %q", key.String())
 					}
 				})
@@ -109,9 +110,21 @@ func parseDialog(L *lua.LState, kind string) (Dialog, error) {
 					if item.View, err = parseDialogView(view); err != nil {
 						return dialog, err
 					}
-					if viewed += len(item.View.Text); viewed > 1<<20 {
-						return dialog, errors.New("the views of ui.select exceed 1 mib")
+					viewed += len(item.View.Text)
+				}
+				if edit := fields.RawGetString("edit"); edit != lua.LNil {
+					item.Edit = &EditText{}
+					decodeTypedValue(L, edit, item.Edit)
+					if err := item.Edit.Validate(); err != nil {
+						return dialog, err
 					}
+					if item.View != nil {
+						return dialog, errors.New("an item is viewed or edited, not both")
+					}
+					viewed += len(item.Edit.Text)
+				}
+				if viewed > 1<<20 {
+					return dialog, errors.New("the texts to view and edit of ui.select exceed 1 mib")
 				}
 			}
 			var err error

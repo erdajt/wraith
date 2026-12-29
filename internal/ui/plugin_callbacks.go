@@ -11,6 +11,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/erdajt/wraith/internal/config"
+	"github.com/erdajt/wraith/internal/editor"
 	"github.com/erdajt/wraith/internal/keymap"
 	"github.com/erdajt/wraith/internal/plugin"
 )
@@ -36,6 +37,7 @@ type pluginResultMsg struct {
 	Drew             bool
 	Answers          *packageDialog
 	Back             func()
+	Edit             *editor.File
 	Result           plugin.Result
 }
 
@@ -149,6 +151,7 @@ func (a *App) applyPluginResult(m pluginResultMsg) (command tea.Cmd) {
 			m.Owner, m.Target = a.keyOwner(), a.pluginTarget()
 		}
 	}
+	previousNotice := a.notice
 	for _, effect := range m.Result.Effects {
 		m.Explicit = m.Explicit || effect.Name == "surface.apply" || effect.Name == "dialog.open" || effect.Name == "workspace.query" || effect.Name == "workspace.cancel"
 	}
@@ -162,6 +165,7 @@ func (a *App) applyPluginResult(m pluginResultMsg) (command tea.Cmd) {
 				a.noteEventOrder(*stopped)
 				a.closeAnswered(stopped.Answers)
 			}
+			a.missedEdit(&m, previousNotice)
 			if m.Invocation != "" {
 				err := m.Result.Err
 				if err == nil {
@@ -178,6 +182,9 @@ func (a *App) applyPluginResult(m pluginResultMsg) (command tea.Cmd) {
 		}
 	}()
 	if m.Runtime != a.plugins || m.Invocation == "" && m.Parent == nil && m.Result.Err == nil && len(m.Result.Effects) == 0 && len(m.Scheduled) == 0 && len(m.PendingSchedules) == 0 && m.Result.Manifest == nil {
+		if m.Runtime == a.plugins {
+			m.tookEdit()
+		}
 		return nil
 	}
 	if m.Invocation != "" && !m.Runtime.InvocationValid(m.Invocation) {
@@ -236,6 +243,9 @@ func (a *App) applyPluginResult(m pluginResultMsg) (command tea.Cmd) {
 				a.notice = "lua invocation: " + err.Error()
 				return nil
 			}
+			if reply.Kind == "finish" {
+				m.answeredWithEdit(m.Result.Effects[i+1:])
+			}
 			continue
 		}
 		if effect.Name == "conversation.run" {
@@ -265,6 +275,7 @@ func (a *App) applyPluginResult(m pluginResultMsg) (command tea.Cmd) {
 			case "notify", "event.emit", "event.dispatch", "schedule.callback", "resource.activate", "resource.release", "surface.apply", "dialog.open", "workspace.query", "workspace.cancel", "status.set", "status.clear", "keymap.replay", "terminal.restart", "terminal.send":
 			default:
 				a.notice = "lua input effect discarded after workspace changed"
+				a.missedEdit(&m, "")
 				continue
 			}
 		}
@@ -277,7 +288,11 @@ func (a *App) applyPluginResult(m pluginResultMsg) (command tea.Cmd) {
 			cmd := a.startWorkspaceQuery(m.Runtime, query)
 			m.Result.Effects = m.Result.Effects[i+1:]
 			transferred = true
-			return tea.Batch(cmd, func() tea.Msg { return m })
+			rest := func() tea.Msg { return m }
+			if query.Kind == editKind {
+				return tea.Sequence(rest, cmd)
+			}
+			return tea.Batch(cmd, rest)
 		}
 		if effect.Name == "status.set" || effect.Name == "status.clear" {
 			a.publishStatus(m.Runtime, effect)
@@ -377,8 +392,10 @@ func (a *App) applyPluginResult(m pluginResultMsg) (command tea.Cmd) {
 			text, _ := effect.Data.(string)
 			if shell == nil || shell.PTY == nil || shell.Err != "" || shell.Pending != "" || shell.PasteID != "" {
 				a.notice = "that terminal takes no input now"
+				a.missedEdit(&m, "")
 			} else if err := shell.PTY.Write([]byte(text)); err != nil {
 				a.notice = err.Error()
+				a.missedEdit(&m, "")
 			}
 		case "event.emit":
 			cmd = a.callPluginData("", effect.Argument, "", effect.Data, effect.Match)
@@ -443,7 +460,7 @@ func (a *App) applyPluginResult(m pluginResultMsg) (command tea.Cmd) {
 				discardPluginResources(m)
 				discardPluginSurfaces(m)
 				if result == nil {
-					return remainingPluginSchedules(m)
+					return pluginChainEndedMsg{m}
 				}
 				return result
 			}
@@ -461,9 +478,11 @@ func (a *App) applyPluginResult(m pluginResultMsg) (command tea.Cmd) {
 				}
 				return tea.Sequence(cmd, func() tea.Msg { return m })
 			}
+			m.tookEdit()
 			return cmd
 		}
 	}
+	m.tookEdit()
 	a.noteEventOrder(m)
 	a.closeAnswered(m.Answers)
 	if m.Parent != nil {

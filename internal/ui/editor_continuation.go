@@ -76,7 +76,7 @@ func (a *App) resumeEditorTail(message editorResumeMsg) tea.Cmd {
 		if message.last && a.editorOrigin == origin {
 			a.editorOrigin = nil
 		}
-		return discardEditorTail(message.message)
+		return a.discardEditorTail(message.message)
 	}
 
 	a.editorOrigin = nil
@@ -105,8 +105,11 @@ func (a *App) resumeEditorTail(message editorResumeMsg) tea.Cmd {
 }
 
 // discardEditorTail releases unconsumed callback ownership without replaying queued keys.
-func discardEditorTail(message tea.Msg) tea.Cmd {
+func (a *App) discardEditorTail(message tea.Msg) tea.Cmd {
 	if effect, ok := message.(pluginResultMsg); ok {
+		said := a.shown.notice
+		a.missedEdit(&effect, a.notice)
+		a.shown.notice = said
 		discardPluginSchedules(effect)
 		discardPluginResources(effect)
 		discardPluginSurfaces(effect)

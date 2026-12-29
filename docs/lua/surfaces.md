@@ -214,6 +214,7 @@ end)
 - `safe` is the item it starts on when it had to wait and opens by itself, so that a key meant for something else decides nothing.
 - `body = { lines, spans }` is what the choice is about, with the [spans](#styles-and-text) of a buffer. it is drawn above the items, wrapped without losing a character, and cut with a count of what is missing where the screen has no room.
 - `view = { title, text }` on an item shows a text in full, with search and selection, when the item is chosen. leaving it returns to the item. your callback does not hear of it.
+- `edit = { text, language }` on an item, behind `wraith.capabilities.editor_open`, opens a text of at most 512 KiB in the user's editor when the item is chosen. a changed text answers the dialog with the item and `ctx.data.text`. when nothing was changed or the editor failed, the dialog stays and your callback does not hear of it. an item has a `view` or an `edit`, and the texts of a dialog take at most 1 MiB together.
 - `hint` replaces the line that says what the keys do.
 
 items with the ids `yes` and `no` are also chosen with `y` and `n`, wherever the cursor is.

@@ -254,6 +254,7 @@ function wraith.regions.delete(id, expected) end
 ---@field label string
 ---@field detail? string
 ---@field view? {title: string, text: string} choosing the item shows this text in full and returns to it. only inside a call
+---@field edit? Wraith.EditText choosing the item opens this text in the user's editor; a changed one answers as text. only inside a call, behind wraith.capabilities.editor_open
 ---@class Wraith.DialogOptions
 ---@field title? string at most 256 bytes
 ---@field hint? string at most 128 bytes; what the keys do, in place of the usual line. only inside a call
@@ -270,6 +271,7 @@ function wraith.regions.delete(id, expected) end
 ---@field value? string selected label or accepted input
 ---@field index? integer one-based original selected item position
 ---@field item_id? string accepted selection identity
+---@field text? string what the user made of the text of an item with edit
 ---@field reason? string cancellation reason
 ---@class Wraith.UIAPI
 wraith.ui = wraith.ui or {}

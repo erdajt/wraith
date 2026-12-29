@@ -336,7 +336,7 @@ func (a *App) resumeEdit(m editedMsg, pending []tea.Msg, cmd tea.Cmd, applied bo
 	cmds := []tea.Cmd{cmd}
 	if !applied {
 		for _, message := range pending {
-			cmds = append(cmds, discardEditorTail(message))
+			cmds = append(cmds, a.discardEditorTail(message))
 		}
 		return tea.Sequence(cmds...)
 	}

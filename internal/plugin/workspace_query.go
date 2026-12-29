@@ -45,6 +45,8 @@ type WorkspaceOptions struct {
 	Messages  []AskMessage `json:"messages"`
 	Format    string       `json:"format"`
 	MaxTokens int          `json:"max_tokens"`
+
+	EditText
 }
 
 // AskMessage is one message of what a package asks the model.
@@ -78,6 +80,7 @@ var workspaceFields = map[string]string{
 	"terminals.text":    "buffer",
 	"blocks.list":       "",
 	"model.ask":         "messages format max_tokens timeout_ms",
+	"editor.open":       "text language",
 }
 
 // Validate checks query bounds independently of the Lua caller before host work starts.
@@ -122,6 +125,9 @@ func (q WorkspaceQuery) Validate() error {
 		if err := o.askable(); err != nil {
 			return err
 		}
+	}
+	if err := o.EditText.Validate(); err != nil {
+		return err
 	}
 	maximum := 100
 	if q.Kind == "jobs.output" {

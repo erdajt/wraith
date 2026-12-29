@@ -309,7 +309,7 @@ func TestTwoAgentsAskOneAfterTheOther(t *testing.T) {
 
 // TestADialogOutsideACallCannotWait opens as it always did, and is refused when it asks to wait.
 func TestADialogOutsideACallCannotWait(t *testing.T) {
-	for argument, want := range map[string]string{"": "plain: one", " here": "plain: label, row, safe, hint, body and view are for a dialog of a call"} {
+	for argument, want := range map[string]string{"": "plain: one", " here": "plain: label, row, safe, hint, body, view and edit are for a dialog of a call"} {
 		a := packaged(t)
 		runWorkspace(t, a, a.runCommand("ask"+argument), func(ctx context.Context, loop func(func() tea.Cmd)) error {
 			if argument == "" {

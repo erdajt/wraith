@@ -12,6 +12,7 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/erdajt/wraith/internal/editor"
 	"github.com/erdajt/wraith/internal/plugin"
 	"github.com/erdajt/wraith/internal/runner"
 	"github.com/erdajt/wraith/internal/session"
@@ -30,6 +31,7 @@ type workspaceQueryState struct {
 type workspaceQueryMsg struct {
 	state *workspaceQueryState
 	data  map[string]any
+	file  *editor.File
 }
 
 // startWorkspaceQuery captures immutable inputs and starts host reads outside the UI loop.
@@ -49,7 +51,7 @@ func (a *App) startWorkspaceQuery(runtime *plugin.Runtime, query plugin.Workspac
 	if _, exists := a.pluginQueries[query.ID]; exists {
 		return nil
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), queryTime(query))
+	ctx, cancel := queryContext(query)
 	state := &workspaceQueryState{runtime: runtime, query: query, cancel: cancel, context: ctx}
 	if !a.queryRoom(query) {
 		cancel()
@@ -58,6 +60,9 @@ func (a *App) startWorkspaceQuery(runtime *plugin.Runtime, query plugin.Workspac
 	a.pluginQueries[query.ID] = state
 	if query.Kind == askKind {
 		return a.askModel(state)
+	}
+	if query.Kind == editKind {
+		return a.startEdit(state)
 	}
 	input := workspaceQueryInput{
 		query: query, runtime: runtime, scans: a.workspaceScans,
@@ -232,7 +237,7 @@ func workspaceQueryResult(query plugin.WorkspaceQuery, result any, err error) ma
 		encoded, encodeErr := json.Marshal(result)
 		if encodeErr != nil {
 			err = encodeErr
-		} else if len(encoded) > 256<<10 {
+		} else if len(encoded) > 256<<10 && query.Kind != editKind {
 			err = errors.New("workspace query result exceeds 256 kib; request a smaller page")
 		} else {
 			var detached any
@@ -245,7 +250,7 @@ func workspaceQueryResult(query plugin.WorkspaceQuery, result any, err error) ma
 	}
 	if err != nil {
 		code := "io"
-		var failed askFailure
+		var failed queryFailure
 		switch {
 		case errors.As(err, &failed):
 			code = failed.code
@@ -273,6 +278,10 @@ func workspaceQueryResult(query plugin.WorkspaceQuery, result any, err error) ma
 // deliverWorkspaceQuery preserves a completion through queue pressure and consumes its callback once.
 func (a *App) deliverWorkspaceQuery(message workspaceQueryMsg) tea.Cmd {
 	state := message.state
+	if message.file != nil && (state.delivered || state.cancelled) {
+		a.keepEdit(message.file, "the extension no longer waits for the edit")
+		message.file = nil
+	}
 	if state.delivered {
 		return nil
 	}
@@ -284,6 +293,9 @@ func (a *App) deliverWorkspaceQuery(message workspaceQueryMsg) tea.Cmd {
 		state.runtime.DiscardScheduled([]string{state.query.ID})
 		if a.pluginQueries[state.query.ID] == state {
 			delete(a.pluginQueries, state.query.ID)
+		}
+		if message.file != nil {
+			a.keepEdit(message.file, "the extension no longer waits for the edit")
 		}
 		return nil
 	}
@@ -299,9 +311,12 @@ func (a *App) deliverWorkspaceQuery(message workspaceQueryMsg) tea.Cmd {
 	if err != nil {
 		state.runtime.DiscardScheduled([]string{state.query.ID})
 		a.notice = "lua workspace query: " + err.Error()
+		if message.file != nil {
+			a.keepEdit(message.file, a.notice)
+		}
 		return nil
 	}
-	pending := pluginResultMsg{Runtime: state.runtime, Owner: a.keyOwner(), Draft: a.Prompt.String(), Digest: configDigest(a.Config), Target: a.pluginTarget(), Keys: keymapDigest(a.Config), LeaseOwner: state.query.Owner, Lease: state.query.Lease}
+	pending := pluginResultMsg{Edit: message.file, Runtime: state.runtime, Owner: a.keyOwner(), Draft: a.Prompt.String(), Digest: configDigest(a.Config), Target: a.pluginTarget(), Keys: keymapDigest(a.Config), LeaseOwner: state.query.Owner, Lease: state.query.Lease}
 	return func() tea.Msg {
 		select {
 		case pending.Result = <-channel:

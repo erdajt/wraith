@@ -65,11 +65,11 @@ func (a *App) closeHistory() {
 			a.notice = "file history remains unresolved · reopen file recovery"
 		}
 		if operation.file != nil {
-			discardClosedEditor(operation.file)
+			a.discardClosedEditor(operation.file)
 		}
 	}
 	if a.pendingFileEdit != nil {
-		discardClosedEditor(a.pendingFileEdit.file)
+		a.discardClosedEditor(a.pendingFileEdit.file)
 		a.pendingFileEdit = nil
 	}
 
@@ -167,14 +167,14 @@ func settleClosedHistory(operation *historyOperation) error {
 }
 
 // discardClosedEditor preserves recovery bytes and disposes continuations without replaying them.
-func discardClosedEditor(work *fileCaptureWork) {
+func (a *App) discardClosedEditor(work *fileCaptureWork) {
 	if work.editor == nil {
 		return
 	}
 	completion := work.editor
 	completion.origin.invalid = true
 	for _, message := range completion.pending {
-		discardEditorTail(message)
+		a.discardEditorTail(message)
 		if effect, ok := message.(pluginResultMsg); ok {
 			pending := remainingPluginSchedules(effect)
 			if pending.Runtime != nil {

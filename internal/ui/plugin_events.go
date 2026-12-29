@@ -49,7 +49,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	defer func() { a.pluginDepth = depth }()
 	if a.plugins == nil {
 		model, cmd := a.update(msg)
-		return model, tea.Batch(cmd, a.within(a.shown, a.settleDeferred), a.within(a.root(), a.settleDeferred))
+		return model, tea.Batch(cmd, a.within(a.shown, a.settleDeferred), a.within(a.root(), a.settleDeferred), a.within(a.shown, a.openPackageEdit))
 	}
 	before := a.plugins.Surfaces().Index()
 	a.observeWorkspaceServices()
@@ -59,7 +59,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	stream, streaming := msg.(streamMsg)
 	finished := streaming && (stream.owner == nil || stream.owner == a.shown) && stream.Final && stream.Retry == 0 && stream.Serial == a.streamSerial && a.busy && !a.compacting && !a.executing
 	model, cmd := a.update(msg)
-	cmd = tea.Batch(cmd, a.within(a.shown, a.settleDeferred), a.within(a.root(), a.settleDeferred))
+	cmd = tea.Batch(cmd, a.within(a.shown, a.settleDeferred), a.within(a.root(), a.settleDeferred), a.within(a.shown, a.openPackageEdit))
 	a.observeWorkspaceServices()
 	a.reconcileWorkspaceQueries(false)
 	select {

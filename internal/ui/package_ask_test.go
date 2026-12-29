@@ -186,8 +186,12 @@ func TestQuestionsToTheModelHaveTheirOwnRoom(t *testing.T) {
 		return "", r.Context().Err()
 	})
 	ask := plugin.WorkspaceQuery{Kind: askKind, Options: plugin.WorkspaceOptions{TimeoutMS: 90000}}
-	if queryTime(ask) != 90*time.Second || queryTime(plugin.WorkspaceQuery{Kind: askKind}) != askTime || queryTime(plugin.WorkspaceQuery{Kind: "jobs.list"}) != 10*time.Second {
-		t.Fatal("wrong time")
+	for limit, query := range map[time.Duration]plugin.WorkspaceQuery{90 * time.Second: ask, askTime: {Kind: askKind}, 10 * time.Second: {Kind: "jobs.list"}} {
+		ctx, cancel := queryContext(query)
+		if ends, _ := ctx.Deadline(); time.Until(ends).Round(time.Second) != limit {
+			t.Fatalf("%+v ends in %s", query, time.Until(ends))
+		}
+		cancel()
 	}
 	a.pluginQueries = map[string]*workspaceQueryState{}
 	for i := range maxQueries {

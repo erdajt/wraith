@@ -150,6 +150,8 @@ type App struct {
 	pendingFileEdit   *historyOperation
 	waitingJobs       []waitingJob
 	statusValues      map[string]map[string]publishedValue
+	packageEdit       *packageEdit
+	retained          string
 	editorDeferred    []tea.Msg
 	keyPending        []tea.KeyMsg
 	keyPendingDefault bool

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/erdajt/wraith/internal/editor"
 	"github.com/erdajt/wraith/internal/plugin"
 )
 
@@ -15,6 +16,7 @@ type pluginDecisionMsg struct {
 	dialog  plugin.Dialog
 	data    map[string]any
 	answers *packageDialog
+	file    *editor.File
 }
 
 // openPluginDialog creates an owned modal buffer without replacing an existing approval or picker. inside a call it is
@@ -28,7 +30,7 @@ func (a *App) openPluginDialog(runtime *plugin.Runtime, spec plugin.Dialog) tea.
 		return a.within(c, func() tea.Cmd { return a.askInCall(runtime, spec) })
 	}
 	if spec.OfCall() {
-		return a.submitPluginDecision(pluginDecisionMsg{runtime: runtime, dialog: spec, data: map[string]any{"cancelled": true, "reason": "label, row, safe, hint, body and view are for a dialog of a call"}})
+		return a.submitPluginDecision(pluginDecisionMsg{runtime: runtime, dialog: spec, data: map[string]any{"cancelled": true, "reason": "label, row, safe, hint, body, view and edit are for a dialog of a call"}})
 	}
 	if a.shown.inspection != nil || a.pluginDialog != nil || a.popup != nil || a.lent != nil || a.editing || a.deciding() {
 		return a.submitPluginDecision(pluginDecisionMsg{runtime: runtime, dialog: spec, data: map[string]any{"cancelled": true, "reason": "busy"}})
@@ -79,6 +81,9 @@ func (a *App) finishPluginDialog(data map[string]any) tea.Cmd {
 func (a *App) submitPluginDecision(m pluginDecisionMsg) tea.Cmd {
 	if m.runtime != a.plugins || !m.runtime.Surfaces().OwnerValid(m.dialog.Owner, m.dialog.Lease) || m.dialog.Invocation != "" && !m.runtime.InvocationValid(m.dialog.Invocation) {
 		m.runtime.DiscardScheduled([]string{m.dialog.ID})
+		if m.file != nil {
+			a.keepEdit(m.file, "the extension no longer waits for the edit")
+		}
 		return nil
 	}
 	m.data["id"] = m.dialog.ID
@@ -95,9 +100,12 @@ func (a *App) submitPluginDecision(m pluginDecisionMsg) tea.Cmd {
 			m.runtime.AbortInvocation(m.dialog.Invocation, err)
 		}
 		a.notice = "lua dialog: " + err.Error()
+		if m.file != nil {
+			a.keepEdit(m.file, a.notice)
+		}
 		return nil
 	}
-	pending := pluginResultMsg{Runtime: m.runtime, Owner: a.keyOwner(), Draft: a.Prompt.String(), Digest: configDigest(a.Config), Target: a.pluginTarget(), Keys: keymapDigest(a.Config), LeaseOwner: m.dialog.Owner, Lease: m.dialog.Lease, Answers: m.answers}
+	pending := pluginResultMsg{Edit: m.file, Runtime: m.runtime, Owner: a.keyOwner(), Draft: a.Prompt.String(), Digest: configDigest(a.Config), Target: a.pluginTarget(), Keys: keymapDigest(a.Config), LeaseOwner: m.dialog.Owner, Lease: m.dialog.Lease, Answers: m.answers}
 	return func() tea.Msg {
 		select {
 		case pending.Result = <-result:

@@ -128,7 +128,13 @@ func (a *App) view() string {
 func (a *App) workspaceNotice(p palette, fading bool) (string, int, int) {
 	from, to := -1, -1
 	activity := a.activity(a.shown)
-	status := a.noticeText(a.shown.notice, p)
+	said := a.shown.notice
+	if a.retained != "" && (said == "" || activity.active && said == a.shown.phase) {
+		said = a.retained
+	} else if a.retained != "" {
+		said = a.retained + " · " + said
+	}
+	status := a.noticeText(said, p)
 	waiting := a.waiting()
 	waitingText := ""
 	if waiting != "" {
@@ -138,8 +144,8 @@ func (a *App) workspaceNotice(p palette, fading bool) (string, int, int) {
 			waitingText = waiting + " waiting · " + how
 		}
 		status = waitingText
-		if a.shown.notice != "" && a.shown.notice != how {
-			status += " · " + a.noticeText(a.shown.notice, p)
+		if said != "" && said != how {
+			status += " · " + a.noticeText(said, p)
 		}
 	}
 
@@ -167,8 +173,8 @@ func (a *App) workspaceNotice(p palette, fading bool) (string, int, int) {
 		}
 	}
 
-	if (a.loading || visible || queued != "") && a.shown.notice != "" && !(activity.active && a.shown.notice == a.shown.phase) {
-		notice := a.noticeText(a.shown.notice, p)
+	if (a.loading || visible || queued != "") && said != "" && !(activity.active && said == a.shown.phase) {
+		notice := a.noticeText(said, p)
 		if queued != "" {
 			notice = ansi.Truncate(notice, max(1, a.width-7-ansi.StringWidth(queued)), "…")
 		}

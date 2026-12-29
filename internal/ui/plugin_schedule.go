@@ -36,6 +36,9 @@ func (a *App) runPluginSchedule(m pluginScheduledMsg) tea.Cmd {
 	}
 }
 
+// pluginChainEndedMsg says that a callback another one started came to nothing, as when the extensions were closed.
+type pluginChainEndedMsg struct{ last pluginResultMsg }
+
 // remainingPluginSchedules keeps already queued siblings independent of one callback's failure.
 func remainingPluginSchedules(m pluginResultMsg) pluginScheduledMsg {
 	for current := &m; current != nil; current = current.Parent {

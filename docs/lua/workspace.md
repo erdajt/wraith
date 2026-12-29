@@ -39,6 +39,7 @@ all methods take an options table and callback, then return an opaque query ID. 
 | `terminals.text` | `buffer` | what a shell has printed, as lines |
 | `blocks.list` | none | the commands the assistant suggested and that can still be run |
 | `model.ask` | `messages`, `format`, `max_tokens`, `timeout_ms` | what the model answered |
+| `editor.open` | `text`, `language` | what the user made of a text |
 
 prefix each method with `wraith.`. pass `{}` when no options are needed. unknown fields are rejected. session and command IDs use the native 24-character lowercase hexadecimal format. omission of a session ID selects the current conversation; command IDs are required for direct command reads.
 
@@ -50,7 +51,7 @@ ctx.data = { id = query_id, kind = "jobs.list", ok = false,
   error = { code = "stale_revision", message = "..." } }
 ```
 
-error codes include `cancelled`, `deadline`, `not_found`, `withheld`, `wrong_directory`, `stale_revision`, `limit` and `io`. [`model.ask`](#ask-the-model) adds `held` and `provider`. inspect the message for the failed record or bound. unreadable catalog records appear in `page.errors`; they do not silently disappear or stop later pages.
+error codes include `cancelled`, `deadline`, `not_found`, `withheld`, `wrong_directory`, `stale_revision`, `limit` and `io`. [`model.ask`](#ask-the-model) adds `held` and `provider`, and [`editor.open`](#a-text-in-the-users-editor) `failed`, `too_large` and `refused`. inspect the message for the failed record or bound. unreadable catalog records appear in `page.errors`; they do not silently disappear or stop later pages.
 
 ## catalog pages
 
@@ -188,6 +189,29 @@ the result is `{ text, cut }`. `cut` says that the answer ended at the limit, so
 - `provider` means that the provider refused or failed, with its message.
 
 a request ends with the call it was made in: when the turn is stopped or a gate is gone, it is closed and the callback does not run. `wraith.workspace.cancel` closes it too, and the callback hears `cancelled`.
+
+## a text in the user's editor
+
+`editor.open`, behind `wraith.capabilities.editor_open`, opens a text of the package in the configured editor and hears what the user made of it:
+
+```lua
+wraith.editor.open({ text = note, language = "markdown" }, function(ctx)
+  if ctx.data.ok and ctx.data.result.changed then
+    note = ctx.data.result.text
+  end
+end)
+```
+
+this is not `wraith.action("editor.open")`, which edits the message or draft in focus and tells the package nothing.
+
+- `text` is at most 512 KiB of utf-8, and `language` chooses the extension of the file, like the label of a code block. the text goes to the file as it is: a reference stays a reference, so do not fill in private values.
+- the result is `{ text, changed }`. a line end the editor added at the end of the text is left out.
+- the editor takes the terminal. it opens after everything else the callback asked for, and waits for a reply that is being written and for a dialog that is open. the user may take as long as they like.
+- `cancelled` means that a newer text of any package took its place while it waited, that the conversation on screen changed, or that `wraith.workspace.cancel` was called. `failed` is an editor that could not start or ended with an error, or a text that is not utf-8, `too_large` an edit that does not fit a callback.
+
+an edit the package does not get stays in its file, and the status line names it until the next key. so does one whose callback fails, or whose effects are dropped because the workspace changed. when the package is gone, its callback does not run.
+
+inside a call this is `refused`: a decision must not be left without a dialog. offer an [`edit` on an item](surfaces.md#a-dialog-of-a-call) instead.
 
 ## environment and terminals
 

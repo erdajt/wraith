@@ -60,6 +60,9 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return a, cmd
 		}
 		return a, tea.Batch(cmd, a.watchPluginResources(m.Result.Runtime))
+	case pluginChainEndedMsg:
+		a.missedEdit(&m.last, a.notice)
+		return a, a.runPluginSchedule(remainingPluginSchedules(m.last))
 	case pluginScheduledMsg:
 		return a, a.runPluginSchedule(m)
 	case pluginNoticeMsg:
@@ -123,7 +126,7 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.MouseMsg:
 		return a, a.within(a.lent, func() tea.Cmd { return a.mouse(m) })
 	case tea.KeyMsg:
-		a.lastKey = time.Now()
+		a.lastKey, a.retained = time.Now(), ""
 		if c := a.lent; c != nil {
 			said := c.notice
 			cmd := a.within(c, func() tea.Cmd { return a.key(m) })
@@ -174,6 +177,10 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return a, a.within(m.owner, func() tea.Cmd { return a.finishCompact(m) })
 	case editedMsg:
 		return a, a.receiveCapturedEdit(m, a.Config.Execution.FileHistoryBytes, a.Config.Execution.FileHistoryRecords)
+	case packageEditMsg:
+		return a, a.editForPackage(m.edit)
+	case packageEditedMsg:
+		return a, a.receivePackageEdit(m)
 	case providerModelsMsg:
 		a.providerModels(m)
 	case signedInMsg:
