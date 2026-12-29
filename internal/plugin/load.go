@@ -105,6 +105,7 @@ func load(parent context.Context, directory string, c config.Config, actions []s
 	e.installBlocks(api)
 	e.installPlugins(api)
 	e.installSchedule(api)
+	e.installStatus(api)
 	e.installDialogs(api)
 	e.installBuffers(api)
 	e.installBufferMappings(api)

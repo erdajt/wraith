@@ -110,6 +110,10 @@
 ---@field agent string the name of the agent on screen, or empty in the user's own conversation
 ---@field conversation string the id of the user's own conversation
 ---@field session string the id of the conversation on screen
+---@field values table<string, table<string, Wraith.StatusValue>> what packages published with wraith.status.set, by package and key
+---@class Wraith.StatusValue
+---@field text string one line
+---@field data? any
 
 ---@class Wraith.Context<T>
 ---@field argument string

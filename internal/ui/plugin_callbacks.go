@@ -262,7 +262,7 @@ func (a *App) applyPluginResult(m pluginResultMsg) (command tea.Cmd) {
 		owned := a.pluginOwns(m)
 		if background && !owned {
 			switch effect.Name {
-			case "notify", "event.emit", "event.dispatch", "schedule.callback", "resource.activate", "resource.release", "surface.apply", "dialog.open", "workspace.query", "workspace.cancel", "keymap.replay", "terminal.restart", "terminal.send":
+			case "notify", "event.emit", "event.dispatch", "schedule.callback", "resource.activate", "resource.release", "surface.apply", "dialog.open", "workspace.query", "workspace.cancel", "status.set", "status.clear", "keymap.replay", "terminal.restart", "terminal.send":
 			default:
 				a.notice = "lua input effect discarded after workspace changed"
 				continue
@@ -278,6 +278,10 @@ func (a *App) applyPluginResult(m pluginResultMsg) (command tea.Cmd) {
 			m.Result.Effects = m.Result.Effects[i+1:]
 			transferred = true
 			return tea.Batch(cmd, func() tea.Msg { return m })
+		}
+		if effect.Name == "status.set" || effect.Name == "status.clear" {
+			a.publishStatus(m.Runtime, effect)
+			continue
 		}
 		if effect.Name == "workspace.cancel" {
 			a.cancelWorkspaceQuery(m.Runtime, effect.Owner, effect.Lease, effect.Argument)

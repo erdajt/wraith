@@ -149,6 +149,7 @@ type App struct {
 	editorOrigin      *editorOrigin
 	pendingFileEdit   *historyOperation
 	waitingJobs       []waitingJob
+	statusValues      map[string]map[string]publishedValue
 	editorDeferred    []tea.Msg
 	keyPending        []tea.KeyMsg
 	keyPendingDefault bool

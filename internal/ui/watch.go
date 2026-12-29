@@ -342,7 +342,7 @@ func (a *App) statusSnapshot() map[string]any {
 		"tokens": a.chatUsed(), "context": a.contextLimit(), "busy": a.busy, "phase": a.phase, "queued": len(a.queued),
 		"provider_kind": a.Config.Providers[a.Config.Provider].Kind, "width": a.width, "tips": a.Config.Tips,
 		"title": strings.Join(strings.Fields(clean(a.Session.Title)), " "), "agents": agents, "agents_working": working, "agents_asking": asking,
-		"agent": on, "conversation": root.Session.ID, "session": a.Session.ID, "branch": a.branchName(),
+		"agent": on, "conversation": root.Session.ID, "session": a.Session.ID, "branch": a.branchName(), "values": a.publishedValues(),
 	}
 }
 

@@ -39,6 +39,7 @@
 ---@field blocks Wraith.BlocksAPI
 ---@field environment Wraith.EnvironmentAPI
 ---@field workspace Wraith.WorkspaceAPI
+---@field status Wraith.StatusAPI
 ---@field hooks Wraith.HooksAPI
 ---@field gates Wraith.GatesAPI
 ---@field instructions Wraith.InstructionsAPI
@@ -134,6 +135,7 @@ wraith.capabilities = {
 	conversations = true,
 	conversation_stop = true,
 	status = true,
+	status_values = true,
 	activity_status = true,
 	images = true,
 	luajit = false,

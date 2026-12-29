@@ -290,6 +290,15 @@ wraith.model = wraith.model or {}
 ---@return string query_id
 function wraith.model.ask(options, callback) end
 
+---@class Wraith.StatusAPI
+wraith.status = wraith.status or {}
+-- publishes a value as ctx.status.values[package][key]. behind wraith.capabilities.status_values.
+---@param key string
+---@param value Wraith.StatusValue at most 1 KiB
+function wraith.status.set(key, value) end
+---@param key string
+function wraith.status.clear(key) end
+
 ---@class Wraith.WorkspaceAPI
 wraith.workspace = wraith.workspace or {}
 -- closes owned pending work and its unconsumed cursor; cancel the latest page's query id.
