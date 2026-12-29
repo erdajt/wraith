@@ -189,3 +189,19 @@ func TestCompactionCountsWhatTheRequestAdds(t *testing.T) {
 		t.Fatalf("a memory without room for the request was kept: %v", done.Err)
 	}
 }
+
+// TestPackagesTellTheAssistantBetweenTheFeaturesAndTheUser sends what a package added before the words of the provider and
+// the user, without private values, and counts it.
+func TestPackagesTellTheAssistantBetweenTheFeaturesAndTheUser(t *testing.T) {
+	a := pluginFixture(t, `wraith.instructions.add("notes", "notes are on private.example")`)
+	a.Instructions = "the user's words"
+	a.Variables = variables.NewSnapshot([]variables.Entry{{Name: "HOST", Value: "private.example"}}, nil)
+	told := toldBy(t, a)
+	added, user := strings.Index(told, "notes are on wraith::HOST"), strings.Index(told, "the user's words")
+	if added < strings.Index(told, contextual.System[:40]) || user < added || strings.Contains(told, "private.example") {
+		t.Fatalf("told:\n%s", told)
+	}
+	if a.runCommand("context"); !strings.HasSuffix(a.notice, "instructions: init.lua ~10") {
+		t.Fatal(a.notice)
+	}
+}

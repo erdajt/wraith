@@ -91,6 +91,16 @@ function wraith.gates.add(name, callback, options) end
 ---@param name string
 function wraith.gates.remove(name) end
 
+---@class Wraith.InstructionsAPI
+wraith.instructions = wraith.instructions or {}
+-- adds a text to what the assistant is told in every conversation, or replaces the package's own of that id. behind wraith.capabilities.instructions.
+---@param id string unique within the package
+---@param text string up to 16 KiB
+---@param options? { order?: integer } 0..1000, 100 by default; lower comes first
+function wraith.instructions.add(id, text, options) end
+---@param id string
+function wraith.instructions.remove(id) end
+
 ---@class Wraith.Schema
 ---@field type? string|string[]
 ---@field properties? table<string, Wraith.Schema|boolean>

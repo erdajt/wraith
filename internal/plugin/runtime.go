@@ -44,6 +44,7 @@ type Manifest struct {
 	Tools          []ToolDefinition
 	Hooks          []HookDefinition
 	Gates          []GateDefinition
+	Instructions   []Instruction
 	Surface        []SurfaceMutation
 	Resources      []string
 	Config         config.Config

@@ -2,8 +2,10 @@ package ui
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/erdajt/wraith/internal/contextual"
+	"github.com/erdajt/wraith/internal/plugin"
 )
 
 const callsText = `Calls:
@@ -15,7 +17,27 @@ func (a *App) systemPrompt() contextual.Prompt {
 	for _, section := range a.sections {
 		p.Sections = append(p.Sections, section())
 	}
+	for _, added := range a.pluginManifest.Instructions {
+		p.Sections = append(p.Sections, added.Text)
+	}
 	return p
+}
+
+// instructionUse says how many tokens the instructions of each package take, in the order they are sent.
+func (a *App) instructionUse() string {
+	var names []string
+	size := map[string]int{}
+	for _, added := range a.pluginManifest.Instructions {
+		name := plugin.PackageOf(added.Owner)
+		if size[name] == 0 {
+			names = append(names, name)
+		}
+		size[name] += len(added.Text)
+	}
+	for i, name := range names {
+		names[i] = fmt.Sprintf("%s ~%d", name, (size[name]+2)/3)
+	}
+	return strings.Join(names, ", ")
 }
 
 // callsSection tells what a call is, while there is something to call, and how many are made without asking.

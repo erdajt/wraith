@@ -66,6 +66,9 @@ func (a *App) modelCommand(name, arg string) tea.Cmd {
 		if limit := a.Info.ContextLimit; limit > a.contextLimit() {
 			a.notice += fmt.Sprintf(" · the model takes up to %d · /set context", limit)
 		}
+		if use := a.instructionUse(); use != "" {
+			a.notice += " · instructions: " + use
+		}
 	case "compact":
 		return a.later("compact", "compaction", true, func() tea.Cmd { return a.compactWith(arg) })
 	case "cancel":

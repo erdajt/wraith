@@ -93,6 +93,7 @@ func load(parent context.Context, directory string, c config.Config, actions []s
 	e.installReadyReplay(api)
 	e.installHooks(api)
 	e.installGates(api)
+	e.installInstructions(api)
 	e.installExtensions(api)
 	e.installMeanwhile(api.RawGetString("tools").(*lua.LTable))
 	e.installInvocations(api)

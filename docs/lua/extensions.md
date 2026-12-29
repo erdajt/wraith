@@ -93,6 +93,18 @@ gates are asked one after the other, in ascending priority, then in registration
 
 an error, an answer that is none of these, or a gate that is gone while a call waits refuses the call. register gates while `init.lua` runs, so that a reload finds them in place. a gate that is added or loaded again meanwhile sends the call back to the first gate, at most eight times.
 
+## instructions
+
+`wraith.instructions.add(id, text, { order })`, behind `wraith.capabilities.instructions`, adds a text to what the assistant is told with every chat request, in every conversation, those of agents too:
+
+```lua
+wraith.instructions.add("notes", "The user keeps notes in ~/notes, one file a day.")
+```
+
+the texts follow wraith's own instructions, by `order` (0 to 1000, 100 when left out), then by package and id. the instructions of the provider and of the user come after them. no lua runs when a request is made: a package whose text depends on something adds it again under the same `id`, which replaces it, and adding what is there already changes nothing. a text goes when its package is unloaded or removes it with `wraith.instructions.remove(id)`. one text holds up to 16 KiB, and all packages together 32 texts and 64 KiB; more raises an error. they take room in every request: `/context` says how much for each package.
+
+add rules, never text from a file, a tool or the web: the assistant follows what stands here. like other registrations, one made in a callback is dropped when the key mappings changed while the callback ran; add it again on the next event when the text must not stay old.
+
 ## custom providers
 
 ```lua
