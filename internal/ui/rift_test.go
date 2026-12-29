@@ -109,6 +109,7 @@ func (l *riftLoop) shell() *pane {
 }
 
 // TestRiftOwnsTheShellsAndTheirNormalMode drives the scratch shell: typing, normal mode, hiding, restarts and staging.
+// the shell holds the escape that led to normal mode as the start of an alt key until ctrl+g gives it up.
 func TestRiftOwnsTheShellsAndTheirNormalMode(t *testing.T) {
 	l := riftApp(t, `{ restart = { delay = 50 } }`)
 	a := l.a
@@ -164,7 +165,7 @@ func TestRiftOwnsTheShellsAndTheirNormalMode(t *testing.T) {
 		t.Fatal("the shell shown again lost what it had printed")
 	}
 
-	l.step(tea.KeyMsg{Type: tea.KeyCtrlC})
+	l.step(tea.KeyMsg{Type: tea.KeyCtrlG})
 	l.keys("exit")
 	l.step(tea.KeyMsg{Type: tea.KeyEnter})
 	l.until("a restarted shell", func() bool {
