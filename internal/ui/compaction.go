@@ -115,10 +115,9 @@ func (a *App) compactMode() string {
 }
 
 // compactsUnasked reports whether a context with no room for what comes next is compacted without a question:
-// where compaction is set to auto or nobody can be asked, and in the modes that run the assistant's requests
-// unasked, so a turn the user left to itself is not held up by a full context.
+// where compaction is set to auto or nobody can be asked, and where the user left the turn to itself.
 func (a *App) compactsUnasked() bool {
-	return a.compactMode() == "auto" || a.mode() == "auto" || a.mode() == "dangerous"
+	return a.compactMode() == "auto" || a.unattended != nil && a.unattended()
 }
 
 // compactQuestion asks whether to compact: yes, yes with notes on what to keep, or no.

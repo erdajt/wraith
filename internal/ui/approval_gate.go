@@ -26,6 +26,12 @@ func (a *App) approval(_ context.Context, call *pendingCall, settle func(decisio
 	return t.ask()
 }
 
+// leftAlone reports whether the mode runs the assistant's requests without a question, so nothing else should hold
+// the turn up either.
+func (a *App) leftAlone() bool {
+	return a.mode() == "auto" || a.mode() == "dangerous"
+}
+
 // allow lets the call of a request run as the request stands: with the edit, the hidden output and the changes of
 // a command policy it was decided with.
 func (a *App) allow(p proposal) tea.Cmd {

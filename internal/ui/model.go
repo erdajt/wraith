@@ -120,6 +120,7 @@ type App struct {
 	plugins            *plugin.Runtime
 	begin              beginHook
 	gates              []gate
+	unattended         func() bool
 	returns            []returnHook
 	sections           []func() string
 	tools              map[string]tool
@@ -279,6 +280,7 @@ func New(c config.Config, p config.Paths, s session.Session, demo bool, extensio
 	a.sections = []func() string{a.callsSection, a.commandsSection}
 	a.begin = a.beginFiles
 	a.gates = []gate{{"approval", a.approval}}
+	a.unattended = a.leftAlone
 	a.returns = []returnHook{{"file sharing", a.shareRead}, {"file change", a.approveChange}}
 	a.pictures = terminalOutput()
 	a.resetPrompt(s.Draft)

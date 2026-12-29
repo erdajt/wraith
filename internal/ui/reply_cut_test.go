@@ -101,7 +101,7 @@ func TestAModelThatFillsEveryContextIsNotCalledForEver(t *testing.T) {
 // TestAFullContextIsCompactedBeforeACutReplyGoesOn asks the user in manual mode, with a way to say what must
 // be kept that reaches the archivist, and compacts unasked in auto mode.
 func TestAFullContextIsCompactedBeforeACutReplyGoesOn(t *testing.T) {
-	full := func(t *testing.T, mode string) (*App, *[]string) {
+	full := func(t *testing.T, mode string, changes ...func(*App)) (*App, *[]string) {
 		a := fixture(t)
 		seen := instructed(a)
 		a.Config.ReplyLimit, a.Config.Execution.Mode = 0, mode
@@ -111,6 +111,9 @@ func TestAFullContextIsCompactedBeforeACutReplyGoesOn(t *testing.T) {
 		a.Session.Messages = append(a.Session.Messages, session.Message{Role: "user", Content: "write it all out"})
 		a.Config.Context = a.chatUsed() + 400
 		a.generation, a.agentStopped, a.busy = session.ID(), false, true
+		for _, change := range changes {
+			change(a)
+		}
 		a.Update(endedForLength(a, "half of it"))
 		return a, seen
 	}
@@ -136,14 +139,42 @@ func TestAFullContextIsCompactedBeforeACutReplyGoesOn(t *testing.T) {
 		}
 	})
 
-	t.Run("auto", func(t *testing.T) {
-		a, _ := full(t, "auto")
-		if a.popup != nil || !a.compacting || !a.pendingAgent {
-			t.Fatalf("auto mode asked, or did not compact for the reply to go on: popup %+v · %q", a.popup, a.notice)
+	for _, mode := range []string{"auto", "dangerous"} {
+		t.Run(mode, func(t *testing.T) {
+			a, _ := full(t, "manual", func(a *App) {
+				if a.dangerous = mode == "dangerous"; !a.dangerous {
+					a.Config.Execution.Mode = mode
+				}
+			})
+			if a.popup != nil || !a.compacting || !a.pendingAgent {
+				t.Fatalf("the user was asked, or nothing was compacted for the reply to go on: popup %+v · %q", a.popup, a.notice)
+			}
+			a.cancel()
+			drain(t, a)
+		})
+	}
+
+	t.Run("nothing leaves the turn to itself", func(t *testing.T) {
+		a, _ := full(t, "auto", func(a *App) { a.unattended = nil })
+		if a.popup == nil || a.popup.Kind != "overflow" || a.compacting {
+			t.Fatalf("the user was not asked: %+v · %q", a.popup, a.notice)
 		}
-		a.cancel()
-		drain(t, a)
 	})
+}
+
+// TestTheThresholdAsksInEveryMode leaves a compaction there is still room without to the setting for compaction.
+func TestTheThresholdAsksInEveryMode(t *testing.T) {
+	for _, mode := range []string{"manual", "auto", "dangerous"} {
+		a := fixture(t)
+		a.Config.Compact.Threshold = 0
+		if a.dangerous = mode == "dangerous"; !a.dangerous {
+			a.Config.Execution.Mode = mode
+		}
+		a.settleContext()
+		if a.popup == nil || a.popup.Kind != "compact" || a.compacting {
+			t.Fatalf("%s: the user was not asked: %+v · %q", mode, a.popup, a.notice)
+		}
+	}
 }
 
 // TestTheCompactCommandTakesNotes gives the words after /compact to the archivist, and refuses more than it takes.
