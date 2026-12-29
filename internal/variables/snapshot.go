@@ -16,6 +16,9 @@ import (
 
 var markerPattern = regexp.MustCompile(`wraith::[A-Z_][A-Z0-9_]*`)
 
+// doubleQuoted writes a value as a shell takes it between double quotes, which older saved commands do.
+var doubleQuoted = strings.NewReplacer(`\`, `\\`, `"`, `\"`, "$", `\$`, "`", "\\`")
+
 type Snapshot struct {
 	replacer    *strings.Replacer
 	markerNames map[string]bool
@@ -35,7 +38,7 @@ func NewSnapshot(active, retained []Entry) Snapshot {
 	for _, entry := range append(append([]Entry(nil), active...), retained...) {
 		s.markerNames[entry.Name] = true
 		encoded, _ := json.Marshal(entry.Value)
-		for _, value := range []string{entry.Value, string(encoded[1 : len(encoded)-1]), url.QueryEscape(entry.Value), url.PathEscape(entry.Value), strings.ReplaceAll(entry.Value, "'", "'\\''")} {
+		for _, value := range []string{entry.Value, string(encoded[1 : len(encoded)-1]), url.QueryEscape(entry.Value), url.PathEscape(entry.Value), strings.ReplaceAll(entry.Value, "'", "'\\''"), doubleQuoted.Replace(entry.Value)} {
 			if value != "" && !seen[value] {
 				seen[value] = true
 				s.pairs = append(s.pairs, Entry{Name: entry.Name, Value: value})

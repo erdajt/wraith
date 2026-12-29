@@ -5,16 +5,17 @@ import (
 	"slices"
 	"strings"
 
-	"mvdan.cc/sh/v3/syntax"
+	"github.com/erdajt/wraith/internal/shell"
 )
 
 // Writes lists the files a shell command names as the places it writes to: what its output is redirected into,
 // what tee is given and what sed changes in place, also behind sudo, env and the like. a path the shell
 // computes is not listed, and after the command changes directory only a path from the root or the home is,
 // because the others no longer say where they are. a leading ~ is left for the caller to resolve.
-// the list is what the command says, not what it does: a caller compares the files before and after.
+// the list is what the command says, not what it does: a caller compares the files before and after, so a command that
+// shells read differently is listed too.
 func Writes(command string) []string {
-	file, err := syntax.NewParser(syntax.Variant(syntax.LangBash)).Parse(strings.NewReader(command), "")
+	source, err := shell.Outline(command)
 	if err != nil {
 		return nil
 	}
@@ -26,27 +27,16 @@ func Writes(command string) []string {
 		}
 		paths = append(paths, path)
 	}
-	syntax.Walk(file, func(node syntax.Node) bool {
-		switch node := node.(type) {
-		case *syntax.Redirect:
-			switch node.Op {
-			case syntax.RdrOut, syntax.AppOut, syntax.RdrAll, syntax.AppAll, syntax.ClbOut:
-				if target, ok := literal(node.Word, false); ok {
-					add(target)
-				}
+	for _, c := range source.Commands {
+		var words []string
+		for _, word := range c.Words {
+			text, ok := named(word)
+			if !ok {
+				break
 			}
-		case *syntax.CallExpr:
-			var words []string
-			for _, word := range node.Args {
-				text, ok := literal(word, false)
-				if !ok {
-					break
-				}
-				words = append(words, text)
-			}
-			if words = program(words); len(words) == 0 {
-				return true
-			}
+			words = append(words, text)
+		}
+		if words = program(words); len(words) > 0 {
 			switch filepath.Base(words[0]) {
 			case "cd", "pushd", "popd":
 				moved = true
@@ -62,12 +52,28 @@ func Writes(command string) []string {
 				}
 			}
 		}
-		return true
-	})
+		for _, redirect := range c.Redirects {
+			target, ok := named(redirect.Target)
+			if ok && slices.Contains([]string{">", ">>", "&>", "&>>", ">|"}, redirect.Op) {
+				add(target)
+			}
+		}
+	}
 	if moved {
 		paths = slices.DeleteFunc(paths, func(path string) bool { return !filepath.IsAbs(path) && !strings.HasPrefix(path, "~/") })
 	}
 	return paths
+}
+
+// named returns the text of a word that names something, as far as no variable is in it.
+func named(word shell.Word) (string, bool) {
+	if word.Text != nil {
+		return *word.Text, true
+	}
+	if word.Pattern == nil || strings.Contains(*word.Pattern, "$") {
+		return "", false
+	}
+	return *word.Pattern, true
 }
 
 // program drops what stands before the program a call runs: sudo, env with its settings and the like.

@@ -11,7 +11,8 @@ wraith is a single go binary. bubble tea owns terminal lifecycle and the event l
 | `internal/plugin` | trusted Lua VM ownership, explicit module paths, configuration and callback effects |
 | `internal/provider` | normalized api and cli backends, streaming events and model catalogs |
 | `internal/runner` | concurrent approved jobs, process groups, recovery journals and redacted output queries |
-| `internal/variables` | annotated scoped bindings, immutable redaction snapshots and parser-backed shell substitution |
+| `internal/variables` | annotated scoped bindings, immutable redaction snapshots and shell substitution |
+| `internal/shell` | shell source read as words with positions, and text quoted as one word |
 | `internal/modeltool` | shared tool schemas, strict arguments and provider-neutral definitions |
 | `internal/markdown` | themed markdown blocks, inline formatting and responsive tables |
 | `internal/ollama` | native model discovery, capability inspection and bounded streaming requests |

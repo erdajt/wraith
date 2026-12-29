@@ -26,7 +26,7 @@ func TestApprovalPreviewUsesFrozenShellArguments(t *testing.T) {
 		t.Fatalf("preview differs from launch %q:\n%s", resolved, text)
 	}
 
-	if !strings.Contains(frame, "\x1b["+color(a.Config.Palette().Variable, false)+"mold's.example") {
+	if !strings.Contains(frame, "\x1b["+color(a.Config.Palette().Variable, false)+"mold'\\''s.example") {
 		t.Fatal("resolved shell argument is not highlighted")
 	}
 

@@ -2,6 +2,7 @@ package judge
 
 import (
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -10,19 +11,28 @@ import (
 // makes uncertain.
 func TestWritesListsTheFilesACommandNamesAsItsOutput(t *testing.T) {
 	for command, want := range map[string][]string{
-		"cat > notes.txt <<'EOF'\nhello\nEOF":           {"notes.txt"},
-		"echo one >> a.log 2> /dev/null":                {"a.log"},
-		"printf x | tee -a out.txt 'two words.txt'":     {"out.txt", "two words.txt"},
-		"sed -i 's/a/b/' scan.go":                       {"scan.go"},
-		"sed -n 1,5p scan.go":                           nil,
-		"sed -ni.bak -e 1d scan.go other.go":            {"scan.go", "other.go"},
-		"sed -E --in-place=.orig -f fix.sed a.txt":      {"a.txt"},
-		"env LC_ALL=C sed -i -e s/a/b/ x.txt":           {"x.txt"},
-		"echo 10.0.0.5 lab | sudo tee -a /etc/hosts":    {"/etc/hosts"},
-		"echo alias l=ls >> ~/.bashrc":                  {"~/.bashrc"},
-		"grep -r x . > \"$OUT\"":                        nil,
-		"make build &> build.log && cat build.log":      {"build.log"},
-		"cd sub && echo x > rel.txt && echo y > /abs/f": {"/abs/f"},
+		"cat > notes.txt <<'EOF'\nhello\nEOF":                           {"notes.txt"},
+		"echo one >> a.log 2> /dev/null":                                {"a.log"},
+		"printf x | tee -a out.txt 'two words.txt'":                     {"out.txt", "two words.txt"},
+		"sed -i 's/a/b/' scan.go":                                       {"scan.go"},
+		"sed -n 1,5p scan.go":                                           nil,
+		"sed -ni.bak -e 1d scan.go other.go":                            {"scan.go", "other.go"},
+		"sed -E --in-place=.orig -f fix.sed a.txt":                      {"a.txt"},
+		"env LC_ALL=C sed -i -e s/a/b/ x.txt":                           {"x.txt"},
+		"echo 10.0.0.5 lab | sudo tee -a /etc/hosts":                    {"/etc/hosts"},
+		"echo alias l=ls >> ~/.bashrc":                                  {"~/.bashrc"},
+		"grep -r x . > \"$OUT\"":                                        nil,
+		"make build &> build.log && cat build.log":                      {"build.log"},
+		"cd sub && echo x > rel.txt && echo y > /abs/f":                 {"/abs/f"},
+		"(make; make test) > build.log":                                 {"build.log"},
+		"for f in a; do cat $f; done >> all.txt":                        {"all.txt"},
+		"echo \"$(date > when.txt)\"":                                   {"when.txt"},
+		"echo x > two\\ words.txt":                                      {"two words.txt"},
+		"cat > f <<'EOF'\r\na\r\nEOF\r\n":                               {"f"},
+		"cat > f <<'EOF'\nRUN $\\\nx\nEOF":                              {"f"},
+		"printf 'a\r\n' > f":                                            {"f"},
+		"cat > f <<'EOF'\n" + strings.Repeat("a line\n", 20000) + "EOF": {"f"},
+		"echo " + strings.Repeat("a ", 5000) + "> f":                    {"f"},
 		"ls -la":         nil,
 		"echo 'unclosed": nil,
 	} {

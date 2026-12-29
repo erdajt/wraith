@@ -4,7 +4,7 @@ import (
 	"slices"
 	"strings"
 
-	"mvdan.cc/sh/v3/syntax"
+	"github.com/erdajt/wraith/internal/shell"
 )
 
 // readers are commands that only read and print, whatever their arguments, apart from the flags named in writes.
@@ -17,10 +17,13 @@ var readers = []string{
 
 // writes are the flags that make one of the readers write a file or run another program.
 var writes = map[string][]string{
-	"rg":   {"--pre"},
-	"file": {"-C", "--compile"},
-	"tree": {"-o", "--output"},
-	"git":  {"--output", "--ext-diff", "--textconv"},
+	"rg":     {"--pre", "--hostname-bin"},
+	"file":   {"-C", "--compile"},
+	"tree":   {"-o", "-R", "--output"},
+	"git":    {"--output", "--ext-diff", "--textconv"},
+	"printf": {"-v"},
+	"test":   {"-v"},
+	"[":      {"-v"},
 }
 
 // gitReads are the git subcommands that only read the repository.
@@ -30,122 +33,63 @@ var gitReads = []string{"status", "log", "diff", "show", "rev-parse", "ls-files"
 // reader, nothing is written to a file, and no part of it is computed by running something else. the check's rules
 // call reading safe anywhere, so it needs no model call; anything this cannot see through goes to the check.
 func ReadOnly(command string) bool {
-	file, err := syntax.NewParser(syntax.Variant(syntax.LangBash)).Parse(strings.NewReader(command), "")
-	if err != nil || len(file.Stmts) == 0 {
+	source, err := shell.Parse(command)
+	if err != nil || !source.Simple || len(source.Commands) == 0 {
 		return false
 	}
-	for _, statement := range file.Stmts {
-		if !reads(statement) {
-			return false
-		}
-	}
-	return true
+	return !slices.ContainsFunc(source.Commands, func(c shell.Command) bool { return !reads(c) })
 }
 
-// reads reports whether one statement only reads.
-func reads(statement *syntax.Stmt) bool {
-	if statement == nil || statement.Cmd == nil || statement.Coprocess || statement.Background {
+// reads reports whether one command only reads. a variable or a wildcard may stand in an argument, never in the name of
+// the program. git's subcommand comes first, so no option of git itself can change what runs.
+func reads(command shell.Command) bool {
+	if len(command.Assignments) > 0 || len(command.Words) == 0 || command.Words[0].Text == nil || slices.ContainsFunc(command.Redirects, writing) {
 		return false
 	}
-	for _, redirect := range statement.Redirs {
-		if !harmless(redirect) {
-			return false
-		}
-	}
-	switch command := statement.Cmd.(type) {
-	case *syntax.BinaryCmd:
-		return reads(command.X) && reads(command.Y)
-	case *syntax.CallExpr:
-		if len(command.Assigns) > 0 || len(command.Args) == 0 {
-			return false
-		}
-		words := make([]string, len(command.Args))
-		for index, word := range command.Args {
-			text, ok := literal(word, index > 0)
-			if !ok {
-				return false
-			}
-			words[index] = text
-		}
-		return reader(words)
-	}
-	return false
-}
-
-// reader reports whether a program and its arguments are one of the known readers used as a reader.
-// git's subcommand comes first, so no option of git itself can change what runs.
-func reader(words []string) bool {
-	name := words[0]
+	name := *command.Words[0].Text
 	if !slices.Contains(readers, name) {
 		return false
 	}
-	for _, argument := range words[1:] {
-		for _, flag := range writes[name] {
-			if argument == flag || strings.HasPrefix(argument, flag+"=") {
-				return false
-			}
+	for _, word := range command.Words[1:] {
+		if word.Pattern == nil || indexes(*word.Pattern) {
+			return false
+		}
+		if slices.ContainsFunc(writes[name], func(flag string) bool { return sets(*word.Pattern, flag) }) {
+			return false
 		}
 	}
-	if name == "git" {
-		return len(words) > 1 && slices.Contains(gitReads, words[1])
+	return name != "git" || len(command.Words) > 1 && slices.Contains(gitReads, *command.Words[1].Pattern)
+}
+
+// indexes reports whether a word may hold an index with a command in it: test, printf and zsh run one there even when it
+// is quoted.
+func indexes(word string) bool {
+	_, index, _ := strings.Cut(word, "[")
+	return strings.Contains(index, "$(") || strings.Contains(index, "`")
+}
+
+// sets reports whether a word may be a flag: a long one cut short or with a value, a short one among others.
+func sets(word, flag string) bool {
+	if strings.HasPrefix(flag, "--") {
+		name, _, _ := strings.Cut(word, "=")
+		return len(name) > 2 && strings.HasPrefix(flag, name)
+	}
+	return strings.HasPrefix(word, "-") && !strings.HasPrefix(word, "--") && strings.Contains(word, flag[1:])
+}
+
+// writing reports whether a redirection may write somewhere: it does anything but discard output, join two streams or
+// read a file.
+func writing(redirect shell.Redirect) bool {
+	if redirect.Target.Text == nil {
+		return true
+	}
+	switch target := *redirect.Target.Text; redirect.Op {
+	case ">", ">>", "&>", "&>>":
+		return target != "/dev/null"
+	case ">&":
+		return target != "1" && target != "2"
+	case "<":
+		return false
 	}
 	return true
-}
-
-// harmless reports whether a redirection writes nowhere: it discards output, joins two streams or reads a file.
-func harmless(redirect *syntax.Redirect) bool {
-	if redirect.Hdoc != nil || redirect.Word == nil {
-		return false
-	}
-	target, ok := literal(redirect.Word, false)
-	if !ok {
-		return false
-	}
-	switch redirect.Op {
-	case syntax.RdrOut, syntax.AppOut, syntax.RdrAll, syntax.AppAll:
-		return target == "/dev/null"
-	case syntax.DplOut:
-		return target == "1" || target == "2"
-	case syntax.RdrIn:
-		return true
-	}
-	return false
-}
-
-// literal returns a word's text when the shell computes none of it by running something. A variable may stand
-// in an argument, never in the name of the program.
-// such a variable is a plain $NAME or ${NAME}: no default, no substitution, no indirection.
-func literal(word *syntax.Word, variables bool) (string, bool) {
-	var text strings.Builder
-	var walk func(parts []syntax.WordPart) bool
-	walk = func(parts []syntax.WordPart) bool {
-		for _, part := range parts {
-			switch part := part.(type) {
-			case *syntax.Lit:
-				text.WriteString(part.Value)
-			case *syntax.SglQuoted:
-				if part.Dollar {
-					return false
-				}
-				text.WriteString(part.Value)
-			case *syntax.DblQuoted:
-				if part.Dollar || !walk(part.Parts) {
-					return false
-				}
-			case *syntax.ParamExp:
-				if !variables || part.Param == nil || part.Excl || part.Length || part.Width || part.Index != nil ||
-					part.Slice != nil || part.Repl != nil || part.Exp != nil || part.Names != 0 {
-					return false
-				}
-				text.WriteString("$" + part.Param.Value)
-			default:
-				return false
-			}
-		}
-		return true
-	}
-	if !walk(word.Parts) {
-		return "", false
-	}
-	return text.String(), true
 }

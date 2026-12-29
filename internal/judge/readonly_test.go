@@ -16,6 +16,12 @@ func TestReadOnlyClearsOnlyWhatPlainlyReads(t *testing.T) {
 		"git log --oneline -5",
 		"test -f wraith::TARGET && stat wraith::TARGET",
 		"wc -l < notes.txt",
+		"ls *.go ~/notes $HOME",
+		"git log --oneline -p -- internal",
+		"echo ${X}[1]",
+		"tree --noreport",
+		"grep '[a-z]' hi && grep '$(CC)' Makefile",
+		"[ -f a ] && printf '%s' -- a",
 	} {
 		if !ReadOnly(command) {
 			t.Errorf("a command that only reads was not cleared: %s", command)
@@ -54,6 +60,27 @@ func TestReadOnlyClearsOnlyWhatPlainlyReads(t *testing.T) {
 		"sort -o hi hi",
 		"curl http://example.test/",
 		"sudo ls",
+		"rg --p\\re ./run needle",
+		"rg --pr{e,e}=./run needle",
+		"rg {--pre,./run} needle",
+		"echo a\\\r\ntouch seen",
+		"echo \"$\\\n(touch seen)\"",
+		"test -v 'a[$(touch hi)]'",
+		"[ ! -v 'a[$(touch hi)]' ]",
+		"printf -vPATH hi",
+		"echo $X['$(touch hi)']",
+		"echo $#X['`touch hi`']",
+		"printf %d 'path[$(touch hi)]'",
+		"echo $X\\\n['$(touch hi)']",
+		"echo \"$X\\\n[\\$(touch hi)]\"",
+		"file -bC -m hi",
+		"tree -ao hi",
+		"tree -R -L 1",
+		"git log --outpu=hi",
+		"rg --hostname-bin ./run needle",
+		"> hi",
+		"A=1",
+		"git $X",
 	} {
 		if ReadOnly(command) {
 			t.Errorf("a command that may do more than read was cleared: %s", command)
