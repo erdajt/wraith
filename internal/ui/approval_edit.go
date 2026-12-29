@@ -89,7 +89,7 @@ func (a *App) saveRequest(text string) (tea.Cmd, bool) {
 	if err == nil && p.Extension != nil {
 		extension := *p.Extension
 		p.Extension = &extension
-		p.Extension.Arguments, err = resolveToolArguments(hidden.Arguments, p.Variables, extension.Schema, extension.Definition.FreeText)
+		p.Extension.Arguments, err = resolveToolArguments(hidden.Arguments, p.Variables, extension.Schema, extension.Definition)
 	} else if err == nil {
 		request, invalid := contextual.Command(hidden)
 		if err = invalid; err == nil {

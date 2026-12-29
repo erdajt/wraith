@@ -15,7 +15,7 @@ import (
 	"github.com/erdajt/wraith/internal/variables"
 )
 
-// inlineTimeout is the longest a tool answered in place may take to reply.
+// inlineTimeout is the longest a tool answered in place may take to reply, unless it is a long one.
 const inlineTimeout = 30 * time.Second
 
 // tool is how the loop makes a call. it tells the loop what it has to know of a command, a job or a tool answered in
@@ -77,7 +77,7 @@ func (a *App) preparePackageCall(call *pendingCall, p *preparedCall) (err error)
 	if p.schema, err = a.plugins.Manifest().ToolCatalog.Schema(call.Name); err != nil {
 		return err
 	}
-	p.arguments, err = resolveToolArguments(call.Arguments, a.Variables, p.schema, definition.FreeText)
+	p.arguments, err = resolveToolArguments(call.Arguments, a.Variables, p.schema, definition)
 	return err
 }
 
@@ -161,8 +161,12 @@ func (a *App) runInPlace(ctx context.Context, call *toolCall, answer func(toolRe
 	if err != nil {
 		return err
 	}
-	ctx, cancel := context.WithTimeout(ctx, inlineTimeout)
-	invocation, err := call.runtime.BeginInvocation(ctx, plugin.InvocationRequest{Binding: call.prepared.definition.Binding("run"), Data: data, Timeout: inlineTimeout})
+	timeout := inlineTimeout
+	if call.prepared.definition.Long {
+		timeout = delegatedTimeout
+	}
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	invocation, err := call.runtime.BeginInvocation(ctx, plugin.InvocationRequest{Binding: call.prepared.definition.Binding("run"), Data: data, Timeout: timeout})
 	if err != nil {
 		cancel()
 		return err

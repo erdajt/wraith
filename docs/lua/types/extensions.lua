@@ -224,6 +224,8 @@ function wraith.providers.unregister(name) end
 ---@field inline? boolean answered in place: no approval and no job; the final result, text or { text, summary, change }, is the reply the model reads
 ---@field preview? Wraith.ToolPreview display-only selectors, at most 4 KiB combined
 ---@field free_text? boolean the arguments carry text that is not the model's own, such as a file's: a reference to a variable nobody set stays as written
+---@field references? boolean an inline tool gets references to private values as they are written, not the values
+---@field long? boolean an inline tool may take up to 24 hours to answer
 ---@field parameters Wraith.Schema object root required; references are unsupported
 ---@field prepare? fun(ctx: Wraith.Context<Wraith.PrepareInput>) looks at what a call would do before its gates are asked; finishes with Wraith.PreparedCall within 30 seconds and changes nothing
 ---@field run fun(ctx: Wraith.Context<Wraith.ToolInput>) emit and finish arbitrary bounded json

@@ -124,6 +124,9 @@ for _, extra in ipairs({{background=true},{approval="read_only"},{approval="requ
  for key,value in pairs(extra) do options[key]=value end
  assert(not pcall(wraith.tools.register,"refused",options))
 end
+for _, extra in ipairs({"references","long"}) do
+ assert(not pcall(wraith.tools.register,"refused",{[extra]=true,parameters={type="object"},run=function() end}))
+end
 assert(not pcall(wraith.jobs.stop,{id="abc"},function() end))
 assert(not pcall(wraith.jobs.get,{id="abcdef"},function() end))`)
 	tools := runtime.Manifest().Tools

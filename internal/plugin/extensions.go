@@ -19,6 +19,8 @@ type ProviderDefinition struct {
 // an Inline tool is answered in place: no approval, no job, and its result is the reply the model reads.
 // a FreeText tool takes text that is not the model's own to vouch for, such as a file's: a reference to a
 // variable nobody set stays as it is written there, where any other tool's call is refused for it.
+// a tool that takes References gets them as they are written, not the private values, and a Long one may keep its
+// call open for a day. both are for tools answered in place.
 type ToolDefinition struct {
 	Name, Description, Owner, Lease, Callback, Approval string
 	Prepare                                             string
@@ -26,7 +28,7 @@ type ToolDefinition struct {
 	Revision                                            uint64
 	Background                                          bool
 	Inline                                              bool
-	FreeText                                            bool
+	FreeText, References, Long                          bool
 	Preview                                             ToolPreview
 }
 
