@@ -77,6 +77,7 @@ normalized callback specifications expose `source`, `selector` and `pin` for the
 | `enabled` | `true`, or a function receiving a copied specification and returning a boolean |
 | `cond` | boolean or function receiving the initial merged specification; false skips activation and preserves existing dependency pins |
 | `optional` | `false`; keep this contribution only when a surviving nonoptional declaration names the same plugin |
+| `required` | `false`; send nothing to a model until this plugin is loaded, see [required packages](../plugins.md#required-packages) |
 | `specs` | declarations owned by this fragment, without dependency edges or dependency-only loading defaults |
 | `priority` | `50`; higher values start first, with declaration order breaking ties; dependencies still load before their parent |
 | `lazy` | true for dependency-only declarations, `defaults.lazy = true`, or command, event or key triggers; explicit booleans override inference |

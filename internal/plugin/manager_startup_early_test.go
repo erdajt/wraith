@@ -62,7 +62,10 @@ local controller = startup.new({
 		["needs-app"] = { dependencies = { "app" } },
 		app = { dependencies = {} },
 	},
-}, store, loader, function() end, function() end)
+}, store, loader, function() end, function() end, function(name)
+	local ok, reason = pcall(loader.load, name)
+	return not ok and tostring(reason) or nil
+end, store.execute)
 wraith.commands.create("wake", function()
 	controller.wake(false)
 end)

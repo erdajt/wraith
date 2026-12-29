@@ -183,8 +183,7 @@ type engine struct {
 	rollback       *registryState
 	loaded         map[string]bool
 	official       []OfficialPackage
-	manager        string
-	managerProblem string
+	undeclared     string
 	required       *declaration
 	packages       map[string]packageRecord
 	packageCalls   []string
@@ -345,7 +344,7 @@ func (r *Runtime) serve(directory string, c config.Config, actions []string, opt
 	defer close(r.notices)
 	defer r.cancel()
 	defer r.cancelWaiters()
-	e, err := load(r.ctx, directory, c, actions, runtimeHosts{services: r.services, surfaces: r.surfaces, invocations: r.invocations, paths: options.Paths, packages: options.Packages, defaults: options.Defaults, official: slices.Clone(options.Official), diagnostics: slices.Clone(options.Diagnostics), manager: options.Manager, bare: options.Bare})
+	e, err := load(r.ctx, directory, c, actions, runtimeHosts{services: r.services, surfaces: r.surfaces, invocations: r.invocations, paths: options.Paths, packages: options.Packages, defaults: options.Defaults, official: slices.Clone(options.Official), diagnostics: slices.Clone(options.Diagnostics), bare: options.Bare})
 	if err != nil {
 		ready <- err
 		return

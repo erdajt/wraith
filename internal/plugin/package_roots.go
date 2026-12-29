@@ -21,13 +21,13 @@ type PackageRoot struct {
 // OfficialPackage is a package this release ships: a verified checkout a manager can declare by default.
 type OfficialPackage struct {
 	Name, Source, Directory, Module string
+	Required                        bool
 }
 
 // Options are what a runtime is opened with. Defaults are modules set up after init.lua unless it loaded them itself.
-// Manager is the module that is loaded once the packages were declared, however that came about. Bare runs no init.lua.
+// With any of them nothing is sent until a package manager declared what it requires. Bare runs no init.lua.
 type Options struct {
 	Bare        bool
-	Manager     string
 	Paths       config.Paths
 	Packages    []PackageRoot
 	Defaults    []string

@@ -125,7 +125,7 @@ wraith.commands.create("verify", function()
 end)
 `, filepath.Join(directory, "app.git"), dependency, mismatch == "pin", root, lockfile))
 			result := startupControllerStep(t, r, startupControllerSchedule(t, r, ""))
-			if result.Err == nil || !strings.Contains(result.Err.Error(), mismatch+" changed") || result.Manifest != nil || len(result.Effects) != 0 {
+			if result.Err != nil || result.Manifest != nil || len(result.Effects) != 1 || !strings.Contains(result.Effects[0].Argument, mismatch+" changed") {
 				t.Fatalf("invalid dependency started work: %+v", result)
 			}
 			managerCommand(t, r, "verify", "")
@@ -183,7 +183,7 @@ end)
 		t.Fatalf("local load lost its path diagnostic: %+v", load)
 	}
 	step := startupControllerStep(t, r, startupControllerSchedule(t, r, ""))
-	if step.Err == nil || !strings.Contains(step.Err.Error(), "local package directory is missing: app") || step.Manifest != nil || len(step.Effects) != 0 {
+	if step.Err != nil || step.Manifest != nil || len(step.Effects) != 1 || !strings.Contains(step.Effects[0].Argument, "local package directory is missing: app") {
 		t.Fatalf("missing local source started work: %+v", step)
 	}
 	managerCommand(t, r, "verify", "")

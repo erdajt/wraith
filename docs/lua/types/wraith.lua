@@ -273,6 +273,7 @@ function wraith.events.replay_ready(listeners) end
 ---@field source string remote the checkout was pinned from
 ---@field directory string absolute path of the verified checkout
 ---@field module string lua entry module
+---@field required boolean nothing is sent without it
 
 ---@class Wraith.RequiredPackage
 ---@field name string what the user reads

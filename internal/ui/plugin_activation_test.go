@@ -112,9 +112,9 @@ func TestAConfigurationWithoutItsPackagesSaysSo(t *testing.T) {
 	}
 
 	broken := map[string]string{
-		`require("shroud")`: "without calling its setup",
-		`pcall(require("shroud").setup, { "not a package/" })`:                              "without calling its setup",
-		`require("shroud").setup = function() end; require("shroud").setup()`:               "without calling its setup",
+		`require("shroud")`: "the package manager was not set up",
+		`pcall(require("shroud").setup, { "not a package/" })`:                              "the package manager was not set up",
+		`require("shroud").setup = function() end; require("shroud").setup()`:               "the package manager was not set up",
 		`package.preload["wraith.manager.spec_official"] = function() error("no disk") end`: "no disk",
 	}
 	for source, want := range broken {
@@ -137,7 +137,7 @@ func TestAConfigurationWithoutItsPackagesSaysSo(t *testing.T) {
 	}
 	running := a.plugins
 	reload(load(`require("shroud")`))
-	if a.plugins != running || !strings.Contains(a.notice, "without calling its setup") {
+	if a.plugins != running || !strings.Contains(a.notice, "the package manager was not set up") {
 		t.Fatalf("the running packages were replaced: %q", a.notice)
 	}
 }

@@ -26,7 +26,6 @@ type runtimeHosts struct {
 	defaults    []string
 	official    []OfficialPackage
 	diagnostics []string
-	manager     string
 	bare        bool
 }
 
@@ -146,8 +145,9 @@ func load(parent context.Context, directory string, c config.Config, actions []s
 		L.Pop(1)
 	}
 	if len(hosts) > 0 {
-		failure := e.setupDefaults(hosts[0].defaults)
-		e.manager, e.managerProblem = hosts[0].manager, cmp.Or(failure, "init.lua loaded the package manager without calling its setup")
+		if failure := e.setupDefaults(hosts[0].defaults); len(hosts[0].defaults) > 0 {
+			e.undeclared = cmp.Or(failure, "the package manager was not set up")
+		}
 		e.judgeReady()
 	}
 	if err := e.validateRegistry(); err != nil {

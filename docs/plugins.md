@@ -48,7 +48,7 @@ wraith.plugins.required({
 
 wraith looks at its own record of `plugin` after every change, so a required package that is unloaded later stops sending too. sending goes on by itself once every entry is loaded or disabled. the last call holds, and the list goes with the package that made it: call it again when a problem, an installation or a choice of the user changed. `/reload` takes a configuration that waits for an installation, and refuses one whose required package is broken while the running configuration is whole.
 
-a configuration whose manager is not set up has no packages. `/reload` refuses it while the running configuration has them. wraith looks for Shroud itself, so a manager of your own cannot take its place yet.
+a configuration whose manager is not set up has no packages, and `/reload` refuses it while the running configuration has them. a manager of your own takes the place of Shroud by calling `wraith.plugins.required`, with an empty list when nothing is waited for; `package.loaded["wraith.manager"] = {}` in `init.lua` keeps wraith from setting Shroud up beside it.
 
 at the start there is nothing to fall back to. when the manager is not set up then, or `init.lua` cannot be loaded at all, nothing is sent to a model: no prompt, title, compaction or check. a prompt stays in the draft, and the status line says what is wrong. fix it and `:reload`, or [go on without packages](#going-on-without-packages). when that begins in the middle of a turn, the turn waits where it is: no check is asked, no tool or command starts, and it goes on by itself once something may be sent again.
 

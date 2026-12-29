@@ -15,6 +15,7 @@ package.preload.gate = function() return { setup = function() end } end
 package.preload.other = function() return { setup = function() wraith.plugins.required({}) end } end
 package.preload.keeper = function() return { setup = function() wraith.plugins.required({ { name = "approval", plugin = "gate" } }) end } end
 package.preload.broken = function() return { setup = function() error("no such setting") end } end
+package.loaded.manager = {}
 assert(wraith.capabilities.plugins_required)
 for _, name in ipairs({ "gate", "keeper" }) do
  wraith.commands.create("load-" .. name, function() wraith.plugins.load(name) end)
@@ -23,14 +24,14 @@ end
 wraith.commands.create("installed", function() wraith.plugins.required({ { name = "approval", problem = "no such setting\nstack traceback" } }) end)
 `
 
-// openRequiring loads that manager as the one the host waits for.
+// openRequiring loads that manager into a host that waits for one.
 func openRequiring(t *testing.T, source string) (*Runtime, error) {
 	t.Helper()
 	directory := t.TempDir()
 	if err := os.WriteFile(filepath.Join(directory, "init.lua"), []byte(requiring+source), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	r, err := OpenWithOptions(t.Context(), directory, config.Default(), nil, Options{Manager: "keeper"})
+	r, err := OpenWithOptions(t.Context(), directory, config.Default(), nil, Options{Defaults: []string{"manager"}})
 	if err == nil {
 		t.Cleanup(r.Close)
 	}
@@ -43,7 +44,7 @@ func TestNothingIsReadyWithoutWhatIsRequired(t *testing.T) {
 		unready    string
 		installing bool
 	}{
-		``:                              {"without calling its setup", false},
+		``:                              {"the package manager was not set up", false},
 		`wraith.plugins.required({})`:   {"", false},
 		`wraith.plugins.load("keeper")`: {"approval is not loaded", false},
 		`wraith.plugins.required({ { name = "approval", plugin = "gate", installing = true } })`:                                                  {"approval is still being installed", true},
@@ -99,7 +100,7 @@ func TestReadinessFollowsWhatIsLoaded(t *testing.T) {
 		{"unload-gate", false, ""},
 		{"unload-gate", true, "approval is not loaded"},
 		{"load-gate", true, ""},
-		{"unload-keeper", true, "without calling its setup"},
+		{"unload-keeper", true, "the package manager was not set up"},
 		{"installed", true, "approval did not load: no such setting"},
 	} {
 		result := submitManagerCommand(t, r, step.command, "")

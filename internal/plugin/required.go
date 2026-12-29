@@ -56,9 +56,7 @@ func (e *engine) installRequired(plugins *lua.LTable) {
 func (e *engine) judgeReady() {
 	e.manifest.Unready, e.manifest.Installing = "", false
 	if e.required == nil {
-		if e.manager != "" && !e.running(e.manager) {
-			e.manifest.Unready = e.managerProblem
-		}
+		e.manifest.Unready = e.undeclared
 		return
 	}
 	for _, r := range e.required.packages {

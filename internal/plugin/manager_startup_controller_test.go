@@ -71,7 +71,9 @@ local controller = startup.new(
 	store,
 	loader,
 	function() end,
-	function() end
+	function() end,
+	nil,
+	store.execute
 )
 wraith.commands.create("wake", function(ctx)
 	controller.wake(ctx.argument == "retry")
@@ -233,8 +235,8 @@ func TestManagerStartupSynchronousFailureRetainsRecovery(t *testing.T) {
 	r := openManagerRuntime(t, managerStartupController)
 	managerCommand(t, r, "fail-start", "")
 	result := startupControllerStep(t, r, startupControllerSchedule(t, r, ""))
-	if result.Err == nil || !strings.Contains(result.Err.Error(), "synchronous start failure") || result.Manifest != nil || len(result.Effects) != 0 {
-		t.Fatalf("synchronous failure escaped rollback: %+v", result)
+	if result.Err != nil || result.Manifest != nil || len(result.Effects) != 1 || !strings.Contains(result.Effects[0].Argument, "synchronous start failure") {
+		t.Fatalf("the user was not told once: %+v", result)
 	}
 	drainManagerEvents(t, r, submitManagerCommand(t, r, "wake", ""))
 	managerCommand(t, r, "inspect", "1:true:nil:0")

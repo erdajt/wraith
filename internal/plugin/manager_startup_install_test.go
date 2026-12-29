@@ -61,7 +61,7 @@ func driveManagerStartup(t *testing.T, r *Runtime, first Result, stop string, re
 		switch effect.Name {
 		case "notify":
 			notices = append(notices, effect.Argument)
-			stopped = stopped || effect.Argument == stop
+			stopped = stopped || stop != "" && strings.HasPrefix(effect.Argument, stop)
 		case "resource.activate":
 			err = r.Activate([]string{effect.Argument})
 		case "resource.release":

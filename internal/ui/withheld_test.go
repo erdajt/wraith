@@ -98,11 +98,11 @@ func TestNothingIsSentWithoutTheConfiguration(t *testing.T) {
 	}
 }
 
-// TestAStartWithoutItsPackagesSendsNothing holds a configuration that ran and left the package manager out.
+// TestAStartWithoutItsPackagesSendsNothing holds a configuration that ran without its package manager.
 func TestAStartWithoutItsPackagesSendsNothing(t *testing.T) {
 	root := t.TempDir()
 	paths := config.Paths{Config: root + "/config", Data: root + "/data", Cache: root + "/cache"}
-	runtime, err := plugin.OpenWithOptions(t.Context(), root, config.Default(), PluginActions(), plugin.Options{Paths: paths, Manager: "manager"})
+	runtime, err := plugin.OpenWithOptions(t.Context(), root, config.Default(), PluginActions(), plugin.Options{Paths: paths, Defaults: []string{"manager"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -112,7 +112,7 @@ func TestAStartWithoutItsPackagesSendsNothing(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(a.Close)
-	if !strings.Contains(a.withheld(), "without calling its setup") || !strings.Contains(a.notice, a.withheld()) {
+	if !strings.Contains(a.withheld(), "module manager not found") || !strings.Contains(a.notice, a.withheld()) {
 		t.Fatalf("withheld: %q · %q", a.withheld(), a.notice)
 	}
 }
@@ -123,7 +123,7 @@ func TestARefusedReloadKeepsTheReason(t *testing.T) {
 	a, _ := brokenStart(t)
 	candidate := func() pluginReloadMsg {
 		t.Helper()
-		runtime, err := plugin.OpenWithOptions(t.Context(), a.Paths.Config, a.Config, PluginActions(), plugin.Options{Paths: a.Paths, Manager: "manager"})
+		runtime, err := plugin.OpenWithOptions(t.Context(), a.Paths.Config, a.Config, PluginActions(), plugin.Options{Paths: a.Paths, Defaults: []string{"manager"}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -138,7 +138,7 @@ func TestARefusedReloadKeepsTheReason(t *testing.T) {
 	}
 
 	a.finishPluginReload(candidate())
-	if a.plugins == nil || !strings.Contains(a.withheld(), "without calling its setup") || !strings.Contains(a.notice, a.withheld()) {
+	if a.plugins == nil || !strings.Contains(a.withheld(), "module manager not found") || !strings.Contains(a.notice, a.withheld()) {
 		t.Fatalf("withheld %q · %q", a.withheld(), a.notice)
 	}
 }

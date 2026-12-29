@@ -47,7 +47,7 @@ func LoadPlugin(ctx context.Context, directory string, c config.Config, location
 	if err != nil {
 		return nil, err
 	}
-	options := plugin.Options{Paths: paths, Defaults: []string{"wraith.manager"}, Manager: "wraith.manager.runtime"}
+	options := plugin.Options{Paths: paths, Defaults: []string{"wraith.manager"}}
 	for _, entry := range manifest.Packages {
 		selected, err := distribution.Prepare(ctx, entry.Name, filepath.Join(paths.Data, "bootstrap"), 2)
 		if entry.Name == "shroud" {

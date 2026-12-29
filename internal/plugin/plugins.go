@@ -55,6 +55,7 @@ func (e *engine) installPlugins(api *lua.LTable) {
 				record.RawSetString("source", lua.LString(shipped.Source))
 				record.RawSetString("directory", lua.LString(shipped.Directory))
 				record.RawSetString("module", lua.LString(shipped.Module))
+				record.RawSetString("required", lua.LBool(shipped.Required))
 				packages.Append(record)
 			}
 			L.Push(packages)
