@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/erdajt/wraith/internal/modeltool"
@@ -46,10 +45,7 @@ func resolveToolArguments(arguments json.RawMessage, snapshot variables.Snapshot
 // proposeJob is the job a call to a tool of a package would start.
 func (a *App) proposeJob(call *pendingCall) (*proposal, error) {
 	definition := call.prepared.definition
-	timeout, err := time.ParseDuration(a.Config.Execution.CommandTimeout)
-	if err != nil {
-		return nil, err
-	}
+	timeout := call.prepared.timeout
 	if definition.Background {
 		timeout = delegatedTimeout
 	}

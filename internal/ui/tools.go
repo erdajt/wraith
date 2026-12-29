@@ -129,7 +129,7 @@ func (a *App) makeCall(pending *pendingCall, budget int, run toolRun) tea.Cmd {
 	ctx, cancel := context.WithCancel(context.Background())
 	call := &toolCall{
 		owner: a.conversation, request: pending.Call, prepared: pending.prepared, runtime: a.plugins,
-		session: a.Session.ID, generation: a.generation, directory: a.runDirectory(),
+		session: a.Session.ID, generation: a.generation, directory: pending.prepared.directory,
 		variables: pending.prepared.variables, cancel: cancel, budget: budget,
 	}
 	pending.made = call

@@ -4,9 +4,11 @@ import (
 	"cmp"
 	"encoding/json"
 	"errors"
+	"os"
 	"reflect"
 	"slices"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -87,11 +89,31 @@ func (a *App) runCall() tea.Cmd {
 	return a.makeCall(call, budget, t.run)
 }
 
-// preparedCall is what a call runs with: its tool and its arguments with the private values in them, taken once
-// before the gates are asked, so what they allowed is what runs.
+// runSettings are the private values and the settings a request runs with, read once.
+type runSettings struct {
+	variables        variables.Snapshot
+	directory, shell string
+	environment      []string
+	timeout          time.Duration
+}
+
+// runSettings reads what a request that is prepared now runs with.
+func (a *App) runSettings() (runSettings, error) {
+	if err := a.refreshVariables(); err != nil {
+		return runSettings{variables: a.Variables}, err
+	}
+	timeout, err := time.ParseDuration(a.Config.Execution.CommandTimeout)
+	return runSettings{
+		variables: a.Variables, directory: a.runDirectory(), shell: a.Config.Shell[0],
+		environment: append(os.Environ(), a.Variables.Environment()...), timeout: timeout,
+	}, err
+}
+
+// preparedCall is what a call runs with: its tool, its settings and its arguments with the private values in them,
+// taken once before the gates are asked, so what they allowed is what runs.
 type preparedCall struct {
+	runSettings
 	runtime    *plugin.Runtime
-	variables  variables.Snapshot
 	definition plugin.ToolDefinition
 	schema     *modeltool.Schema
 	arguments  json.RawMessage
@@ -109,8 +131,8 @@ func (a *App) preparedNow(call *pendingCall) bool {
 
 // prepareCall lets the tool of a call check it and fill in its private values.
 func (a *App) prepareCall(call *pendingCall) {
-	err := a.refreshVariables()
-	p := &preparedCall{runtime: a.plugins, variables: a.Variables, err: err}
+	settings, err := a.runSettings()
+	p := &preparedCall{runtime: a.plugins, runSettings: settings, err: err}
 	call.prepared = p
 	if err != nil {
 		return

@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/erdajt/wraith/internal/session"
@@ -482,4 +483,45 @@ func TestAWaitingGateIsNamed(t *testing.T) {
 	if got := a.activity(a.conversation); got.prefix+got.subject+got.suffix != "waiting for slow check" {
 		t.Fatalf("got %+v", got)
 	}
+}
+
+// TestACallRunsWithTheSettingsItsGatesSaw keeps the directory, shell and time limit a call was prepared with, whatever
+// is set while a gate thinks it over.
+func TestACallRunsWithTheSettingsItsGatesSaw(t *testing.T) {
+	for _, name := range []string{"request_command", "work"} {
+		var w waits
+		a, _ := gatedApp(t)
+		a.gates = []gate{w.gate()}
+		before, after := t.TempDir(), t.TempDir()
+		a.Config.Terminal.Directory, a.Config.Shell, a.Config.Execution.CommandTimeout = before, []string{"sh"}, "7s"
+		makes(a, name, gatedCalls[name])
+		a.Config.Terminal.Directory, a.Config.Shell, a.Config.Execution.CommandTimeout = after, []string{"bash"}, "9s"
+
+		p, err := a.toolOf(name).propose(a.taken())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if name == "request_command" {
+			err = a.prepareProposal(p)
+		}
+		if err != nil || p.timeout != 7*time.Second || name == "request_command" && (p.launch.Directory != resolved(before) || p.launch.Shell != "sh") {
+			t.Fatalf("%s runs in %s with %s for %s: %v", name, p.launch.Directory, p.launch.Shell, p.timeout, err)
+		}
+		w.settle(decision{Verdict: "allow"}, nil)
+		if jobs := a.jobs.Snapshot(); len(jobs) != 1 || name == "request_command" && (jobs[0].Record.Directory != resolved(before) || jobs[0].Record.Shell != "sh") {
+			t.Fatalf("%s: %+v · %q", name, jobs, a.notice)
+		}
+	}
+
+	var w waits
+	a, seen := gatedApp(t, w.gate())
+	before := t.TempDir()
+	a.Config.Terminal.Directory = before
+	makes(a, "lookup", gatedCalls["lookup"])
+	a.Config.Terminal.Directory = t.TempDir()
+	cmd := w.settle(decision{Verdict: "allow"}, nil)
+	if call := a.made(); call == nil || call.directory != before {
+		t.Fatalf("a tool answered in place looks elsewhere: %+v", call)
+	}
+	runWorkspace(t, a, cmd, func(ctx context.Context, _ func(func() tea.Cmd)) error { return sent(ctx, seen, "value of") })
 }

@@ -250,6 +250,8 @@ how a call is written is added last: as a function call, or as a `wraith-tool` b
 
 plugins can register schema-validated model tools through `wraith.tools.register`. tool calls use native approval and tracked background execution; their output follows the selected sharing decision. [tool contracts](lua/extensions.md#model-tools) cover arguments, progress, cancellation and completion. [schema limits](lua/tool-schemas.md) define supported validation rules.
 
+the working directory, shell, environment, private values and time limit of a request are read once, before anybody decides on it. a setting you change while it waits applies to the next one; a changed private value has the request decided on again.
+
 a request of the assistant that is approved and then cannot start, because all job slots are taken for example, is not asked about again. the assistant is told why and goes on. a command of your own returns to its dialog.
 
 `before_command` hooks can inspect or transform native command proposals before approval and again before launch. a changed execution tuple needs a new approval, and policy failure stops execution: the assistant is told that a policy refused the command, with the reason the policy gave, and not that you declined it. the [scope example](lua/examples.md#native-command-scope) demonstrates an exact-command policy. these hooks do not constrain a trusted plugin's direct process or network access.

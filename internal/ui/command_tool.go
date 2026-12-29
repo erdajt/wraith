@@ -40,8 +40,9 @@ func (a *App) commandTool() tool {
 	return tool{offer: contextual.CommandOffer(), label: "requested command", prepare: prepareCommand, propose: proposeCommand, ask: a.settleContext, start: a.startCommand}
 }
 
-// prepareCommand checks a request. its private values stay references until the command is approved.
-func prepareCommand(call *pendingCall, _ *preparedCall) error {
+// prepareCommand checks a request. its private values stay references until it is put to whoever decides.
+func prepareCommand(call *pendingCall, p *preparedCall) error {
+	p.directory = resolved(p.directory)
 	_, err := contextual.Command(call.Call)
 	return err
 }
@@ -52,7 +53,7 @@ func proposeCommand(call *pendingCall) (*proposal, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &proposal{answers: call.Call, Command: request.Command, Reason: request.Reason, Title: request.Title, Text: request.Command, Language: "sh", Source: "model", Continue: true, Background: request.Background, Notify: request.Notify}, nil
+	return &proposal{answers: call.Call, Command: request.Command, Reason: request.Reason, Title: request.Title, Text: request.Command, Language: "sh", Source: "model", Continue: true, settings: &call.prepared.runSettings, Background: request.Background, Notify: request.Notify}, nil
 }
 
 // startCommand launches a command. one nobody was asked about meets the policy first.

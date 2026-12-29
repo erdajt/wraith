@@ -35,6 +35,7 @@ type proposal struct {
 	Notify                                  bool
 	Resolved                                string
 	launch                                  runner.Record
+	settings                                *runSettings // what a call was prepared with for its gates
 	timeout                                 time.Duration
 	Variables                               variables.Snapshot
 	prepared                                bool
@@ -518,24 +519,26 @@ func (a *App) openHistory() tea.Cmd {
 	return nil
 }
 
-// prepareProposal freezes variable expansion, execution settings and turn identity for an approval. the private
-// values of a call were read when it was prepared for its gates.
+// prepareProposal freezes variable expansion, execution settings and turn identity for an approval.
 func (a *App) prepareProposal(p *proposal) error {
 	if p.prepared {
 		return nil
 	}
 
-	if p.call == nil {
-		if err := a.refreshVariables(); err != nil {
+	if p.settings == nil {
+		settings, err := a.runSettings()
+		if err != nil {
 			return err
 		}
+		settings.directory = resolved(settings.directory)
+		p.settings = &settings
 	}
 
-	command, err := a.Variables.Shell(p.Command)
+	command, err := p.settings.variables.Shell(p.Command)
 	if err != nil {
 		return err
 	}
-	p.Resolved, p.Variables = command, a.Variables
+	p.Resolved, p.Variables, p.timeout = command, p.settings.variables, p.settings.timeout
 	agent := a.protocol() == "agent"
 	detached := agent && p.Background || p.Notify
 	p.Background = p.Background || agent || p.Notify
@@ -544,15 +547,10 @@ func (a *App) prepareProposal(p *proposal) error {
 		a.generation = session.ID()
 	}
 
-	p.timeout, err = time.ParseDuration(a.Config.Execution.CommandTimeout)
-	if err != nil {
-		return err
-	}
-
 	p.launch = runner.Record{
 		ID: session.ID(), Session: a.Session.ID, Command: command,
-		Directory: resolved(a.runDirectory()), Shell: a.Config.Shell[0], Source: p.Source,
-		Environment: append(os.Environ(), a.Variables.Environment()...),
+		Directory: p.settings.directory, Shell: p.settings.shell, Source: p.Source,
+		Environment: slices.Clone(p.settings.environment),
 		Agent:       agent, ShareOutput: agent || a.Config.Execution.Shares(),
 		Background: p.Background, Detached: detached, Notify: p.Notify, CaptureLimit: a.Config.Execution.CaptureBytes, TailLimit: a.Config.Execution.TailBytes,
 	}
