@@ -163,7 +163,7 @@ func (a *App) launchApproved(p proposal) tea.Cmd {
 	a.jobs.SetLimit(a.Config.Execution.MaxJobs)
 	if err := a.jobs.Start(context.Background(), record, p.timeout); err != nil {
 		a.showApproval(p)
-		a.notice = "command launch: " + err.Error()
+		a.notice = "command launch: " + a.Variables.Redact(err.Error())
 		return nil
 	}
 

@@ -205,7 +205,7 @@ func (a *App) finishCapturedCommand(operation *historyOperation, kind string, re
 			var err error
 			a.within(operation.owner, func() tea.Cmd { err = a.referenceCaptureRoot(result.prompt); return nil })
 			if err != nil {
-				operation.owner.notice = "command file history reference: " + err.Error() + " · retry file history before continuing"
+				a.noticeCapturedCommand(operation, "command file history reference: "+err.Error()+" · retry file history before continuing")
 				return nil
 			}
 			return a.dispatchCapturedCommand(operation, "guard", result.history)
@@ -252,9 +252,15 @@ func (a *App) completeCapturedCommand(operation *historyOperation) tea.Cmd {
 }
 
 func (a *App) noticeCapturedCommand(operation *historyOperation, text string) {
-	if slices.Contains(a.conversations(), operation.owner) && operation.owner.Session.ID == operation.command.identity.writer {
-		operation.owner.notice = text
+	work := operation.command
+	if !slices.Contains(a.conversations(), operation.owner) || operation.owner.Session.ID != work.identity.writer {
+		return
 	}
+	values := work.proposal.Variables
+	if work.receipt != nil {
+		values = work.receipt.values
+	}
+	operation.owner.notice = operation.owner.Variables.Redact(values.Redact(text))
 }
 
 func (a *App) cancelCapturedCommand(operation *historyOperation, history *session.FileHistory) tea.Cmd {
@@ -276,7 +282,7 @@ func (a *App) finishUnstartedCommand(operation *historyOperation) tea.Cmd {
 			p := work.proposal
 			p.launch.ID = session.ID()
 			cmd := a.showApproval(p)
-			a.notice = "command did not start: " + work.failure.Error()
+			a.notice = "command did not start: " + a.Variables.Redact(work.failure.Error())
 			return cmd
 		})
 	}

@@ -87,8 +87,9 @@ func (a *App) finishCommandPolicy(m commandPolicyMsg) tea.Cmd {
 		m.Err = validateCommandTuple(*m.Result.Command)
 	}
 	if m.Err != nil {
-		refusal := "a command policy refused it (" + a.Variables.Redact(m.Err.Error()) + ")"
-		a.turnDown("the requested command was not offered to the user and did not run: "+refusal+".", "the command did not run: "+refusal, "command policy: "+m.Err.Error())
+		reason := a.Variables.Redact(m.Err.Error())
+		refusal := "a command policy refused it (" + reason + ")"
+		a.turnDown("the requested command was not offered to the user and did not run: "+refusal+".", "the command did not run: "+refusal, "command policy: "+reason)
 		a.popup = nil
 		return nil
 	}

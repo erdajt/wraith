@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/erdajt/wraith/internal/variables"
 )
 
 func TestCommandPolicyTransformsBeforeApprovalAndRechecksBeforeLaunch(t *testing.T) {
@@ -73,13 +74,14 @@ func TestCommandPolicyRejectsDenialCancellationAndInvalidTuple(t *testing.T) {
 		t.Run(failure, func(t *testing.T) {
 			source := `wraith.hooks.add("before_command", function(ctx) return {command=ctx.command} end)`
 			if failure == "deny" {
-				source = `wraith.hooks.add("before_command", function() return {decision="deny",reason="outside scope"} end)`
+				source = `wraith.hooks.add("before_command", function() return {decision="deny",reason="new.example is outside scope"} end)`
 			}
 			if failure == "invalid" {
 				source = `wraith.hooks.add("before_command", function(ctx) ctx.command.directory="relative"; return {command=ctx.command} end)`
 			}
 			a := pluginFixture(t, source)
 			cmd := a.approve(proposal{Command: "printf blocked", Continue: true})
+			a.Variables = variables.NewSnapshot([]variables.Entry{{Name: "TARGET", Value: "new.example"}}, nil)
 			result := cmd()
 			if failure == "cancel" {
 				a.menuKey(tea.KeyMsg{Type: tea.KeyEsc})
@@ -91,10 +93,10 @@ func TestCommandPolicyRejectsDenialCancellationAndInvalidTuple(t *testing.T) {
 			if len(a.jobs.Snapshot()) != 0 || a.popup != nil && a.popup.Kind == "approval" {
 				t.Fatal("failed or stale check became actionable")
 			}
-			if failure == "deny" && !strings.Contains(a.notice, "outside scope") {
-				t.Fatal("policy denial reason was hidden")
+			if failure == "deny" && (!strings.Contains(a.notice, "is outside scope") || strings.Contains(a.notice, "new.example")) {
+				t.Fatalf("the status line hides the reason or shows a private value: %q", a.notice)
 			}
-			if n := len(a.Session.Messages); failure == "deny" && (n == 0 || !strings.Contains(a.Session.Messages[n-1].Content, "a command policy refused it (denied: outside scope)")) {
+			if n := len(a.Session.Messages); failure == "deny" && (n == 0 || !strings.Contains(a.Session.Messages[n-1].Content, "a command policy refused it (denied: wraith::TARGET is outside scope)")) {
 				t.Fatalf("the model is not told the policy refused, and why: %+v", a.Session.Messages)
 			}
 		})

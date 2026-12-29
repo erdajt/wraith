@@ -94,6 +94,69 @@ func TestCapturedCommandHoldsLaunchAndDelivery(t *testing.T) {
 	}
 }
 
+// TestErrorsAboutACommandKeepPrivateValuesOut covers the status line after a start that failed and after a result that
+// could not be read, and the report of a conversation that ended with one.
+func TestErrorsAboutACommandKeepPrivateValuesOut(t *testing.T) {
+	private := func(value string) variables.Snapshot {
+		return variables.NewSnapshot([]variables.Entry{{Name: "TARGET", Value: value}}, nil)
+	}
+
+	a := capturedCommandFixture(t, "printf x > new.example.txt; rm new.example.txt; mkdir new.example.txt")
+	a.Variables = private("new.example")
+	a.proposal.Variables = a.Variables
+	first, _ := a.startCapturedCommand(*a.proposal, 16<<20, 128)
+	runWorkspace(t, a, first, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+		for step := range 3 {
+			if step == 2 {
+				if err := settled(ctx, loop, func() bool {
+					jobs := a.jobs.Snapshot()
+					return len(jobs) == 1 && !jobs[0].Record.Finished.IsZero()
+				}); err != nil {
+					return err
+				}
+				loop(a.startCapturedJob)
+			}
+			ready, err := captureReady(ctx, a)
+			if err != nil {
+				return err
+			}
+			loop(func() tea.Cmd { return a.finishHistory(ready) })
+		}
+		return nil
+	})
+	if !strings.Contains(a.notice, "wraith::TARGET.txt is not a regular file") || strings.Contains(a.notice, "new.example") {
+		t.Errorf("the result could not be read: %q", a.notice)
+	}
+
+	for launch, start := range map[string]func(*App){
+		"command launch: ": func(a *App) { a.launchApproved(*a.proposal) },
+		"tool launch: ":    func(a *App) { a.runExtension(*a.proposal) },
+	} {
+		a, _ := approvalApp(t, "")
+		name := map[string]string{"command launch: ": "request_command", "tool launch: ": "inspect"}[launch]
+		makes(a, name, askedCalls[name])
+		a.proposal.settle = nil
+		a.jobs.Close()
+		a.Variables = private("manager is closed")
+		start(a)
+		if !strings.HasPrefix(a.notice, launch) || !strings.Contains(a.notice, "wraith::TARGET") {
+			t.Errorf("%s: %q", launch, a.notice)
+		}
+	}
+
+	a = fixture(t)
+	replies(a, func(string) string { return "done" })
+	c := begin(t, a, conversationSpec{Prompt: "look"})
+	a.within(c, func() tea.Cmd {
+		a.Variables = private("new.example")
+		a.finish("failed", "no answer from new.example")
+		return nil
+	})
+	if text := reports[c].text(); !strings.Contains(text, "no answer from wraith::TARGET") {
+		t.Errorf("the report: %q", text)
+	}
+}
+
 func TestCapturedCommandCancelsUnstartedAttempt(t *testing.T) {
 	for _, cause := range []string{"baseline", "proposal", "privacy", "policy", "closed manager", "stopped"} {
 		t.Run(cause, func(t *testing.T) {
@@ -110,6 +173,10 @@ wraith.commands.create("removehook", function() wraith.hooks.remove(hook) end)`)
 			if cause == "stopped" {
 				a.proposal.answers, a.calls = asked, []*pendingCall{{Call: session.Call{ID: "two", Name: "request_command"}}}
 				a.Session.Add(session.Message{Role: "assistant", Call: &asked})
+			}
+			if cause == "closed manager" {
+				a.Variables = variables.NewSnapshot([]variables.Entry{{Name: "STATE", Value: "manager is closed"}}, nil)
+				a.proposal.Variables = a.Variables
 			}
 			first, _ := a.startCapturedCommand(*a.proposal, 16<<20, 128)
 			runWorkspace(t, a, first, func(ctx context.Context, loop func(func() tea.Cmd)) error {
@@ -161,6 +228,9 @@ wraith.commands.create("removehook", function() wraith.hooks.remove(hook) end)`)
 			want := "before"
 			if cause == "baseline" {
 				want = "external"
+			}
+			if cause == "closed manager" && a.notice != "command did not start: command wraith::STATE" {
+				t.Fatalf("the status line shows a private value: %q", a.notice)
 			}
 			if err != nil || readErr != nil || string(data) != want || len(history.Records) != 1 || history.Records[0].Status != "cancelled" || history.Records[0].Action != original || len(a.jobs.Snapshot()) != 0 || len(a.capturedJobs) != 0 {
 				t.Fatalf("unstarted command changed files or lost cancellation: %+v %q %v/%v", history, data, err, readErr)

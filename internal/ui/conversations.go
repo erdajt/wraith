@@ -285,7 +285,7 @@ func (a *App) settle() tea.Cmd {
 // finish removes the current background conversation and hands its report to whoever started it.
 func (a *App) finish(reason, notice string) {
 	c := a.conversation
-	report := conversationReport{Session: a.Session.ID, Name: a.Session.Label, Reason: reason, Notice: notice}
+	report := conversationReport{Session: a.Session.ID, Name: a.Session.Label, Reason: reason, Notice: a.Variables.Redact(notice)}
 	if n := len(a.Session.Messages); n > c.began && a.Session.Messages[n-1].Role == "assistant" {
 		report.Reply = contextual.Put(a.Session.Messages[n-1])
 	}

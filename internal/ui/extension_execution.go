@@ -61,7 +61,7 @@ func (a *App) runExtension(p proposal) tea.Cmd {
 		return nil
 	}
 	if err := call.Schema.Validate(call.Arguments); err != nil {
-		a.notice = "tool arguments: " + err.Error()
+		a.notice = "tool arguments: " + a.Variables.Redact(err.Error())
 		return nil
 	}
 	arguments := slices.Clone(call.Arguments)
@@ -99,7 +99,7 @@ func (a *App) runExtension(p proposal) tea.Cmd {
 	})
 	if err != nil {
 		a.showExtensionApproval(p)
-		a.notice = "tool launch: " + err.Error()
+		a.notice = "tool launch: " + a.Variables.Redact(err.Error())
 		return nil
 	}
 	a.proposal = nil
