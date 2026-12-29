@@ -7,7 +7,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/erdajt/wraith/internal/contextual"
 	"github.com/erdajt/wraith/internal/ollama"
 	"github.com/erdajt/wraith/internal/session"
 )
@@ -189,7 +188,7 @@ func TestCancelledStreamCannotOfferExecutionOrResumeTools(t *testing.T) {
 			a.stopAgent("user")
 			a.receive(streamMsg{Final: true, Chunk: ollama.Response{Done: true, Message: session.Message{Role: "assistant", Content: content}}})
 
-			if a.proposal != nil || a.pendingTool != nil || a.busy || a.toolCalls != 0 {
+			if a.proposal != nil || a.taken() != nil || a.busy || a.toolCalls != 0 {
 				t.Fatal("cancelled turn continued")
 			}
 
@@ -283,9 +282,9 @@ func TestCancelWithNothingInFlightLeavesTheTurnAlone(t *testing.T) {
 	if a.agentStopped {
 		t.Fatal("a cancel with nothing in flight stopped the turn")
 	}
-	a.pendingTool = &contextual.ToolRequest{Tool: "extension", Name: "lookup", Arguments: []byte(`{}`)}
+	a.queueCalls([]session.Call{{Name: "lookup", Arguments: []byte(`{}`)}})
 	a.cancelInput()
-	if !a.agentStopped || a.pendingTool != nil {
+	if !a.agentStopped || a.taken() != nil {
 		t.Fatal("a cancel over a pending tool call did not end the turn")
 	}
 }

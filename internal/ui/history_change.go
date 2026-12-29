@@ -3,7 +3,6 @@ package ui
 import (
 	"context"
 	"errors"
-	"reflect"
 	"slices"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -26,7 +25,7 @@ type fileCaptureWork struct {
 // startCapturedChange freezes the original permission while reserving its history asynchronously.
 func (a *App) startCapturedChange(reply toolReplyMsg, maxBytes, maxRecords int) tea.Cmd {
 	a.reconcileCall()
-	if a.historyWork != nil || a.admission != nil || a.call == nil || a.call != reply.call || reply.change == nil || !reply.change.prepared || reply.change.settled || reply.change.committing {
+	if a.historyWork != nil || a.admission != nil || a.made() == nil || a.made() != reply.call || reply.change == nil || !reply.change.prepared || reply.change.settled || reply.change.committing {
 		return nil
 	}
 	select {
@@ -35,8 +34,8 @@ func (a *App) startCapturedChange(reply toolReplyMsg, maxBytes, maxRecords int) 
 	default:
 	}
 
-	a.call.result = &reply
-	work := &fileCaptureWork{reply: reply, source: a.call.result, change: *reply.change, request: captureRequest{writer: a.Session.ID, generation: a.generation, action: session.ID(), kind: "host"}, maxBytes: maxBytes, maxRecords: maxRecords}
+	a.made().result = &reply
+	work := &fileCaptureWork{reply: reply, source: a.made().result, change: *reply.change, request: captureRequest{writer: a.Session.ID, generation: a.generation, action: session.ID(), kind: "host"}, maxBytes: maxBytes, maxRecords: maxRecords}
 	operation := a.newHistoryOperation()
 	work.request.group = a.captureGroup(operation.root)
 	operation.file = work
@@ -164,10 +163,10 @@ func (a *App) capturedChangeCurrent(operation *historyOperation) bool {
 			current = root == operation.root && a.Session.ID == work.editor.message.SessionID && a.generation == work.editor.generation
 			return nil
 		}
-		if root != operation.root || a.Session.ID != call.session || a.generation != call.generation || a.call != call || call.runtime != a.plugins || a.agentStopped {
+		if root != operation.root || a.Session.ID != call.session || a.generation != call.generation || a.made() != call || call.runtime != a.plugins || a.agentStopped {
 			return nil
 		}
-		if call.result != work.source || call.result.change != work.reply.change || call.result.evidence != work.reply.evidence || call.pending != a.pendingTool || a.pendingTool == nil || !reflect.DeepEqual(call.request, *a.pendingTool) || !call.variables.Equal(a.Variables) {
+		if call.result != work.source || call.result.change != work.reply.change || call.result.evidence != work.reply.evidence || !call.variables.Equal(a.Variables) {
 			return nil
 		}
 		change := work.reply.change
@@ -293,7 +292,7 @@ func (a *App) cancelCapturedCaller(operation *historyOperation) {
 	}
 	a.within(operation.owner, func() tea.Cmd {
 		a.reconcileCall()
-		if a.call == operation.file.reply.call {
+		if a.made() == operation.file.reply.call {
 			a.declineChange()
 		}
 		return nil
@@ -330,5 +329,5 @@ func (a *App) revokeCapturedChange(call *toolCall) {
 
 func (a *App) changeAuthorized() bool {
 	operation := a.historyWork
-	return a.call != nil && operation != nil && operation.file != nil && operation.file.reply.call == a.call && operation.file.authorized
+	return a.made() != nil && operation != nil && operation.file != nil && operation.file.reply.call == a.made() && operation.file.authorized
 }

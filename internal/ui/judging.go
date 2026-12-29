@@ -5,7 +5,6 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/erdajt/wraith/internal/contextual"
 	"github.com/erdajt/wraith/internal/judge"
 	"github.com/erdajt/wraith/internal/ollama"
 	"github.com/erdajt/wraith/internal/session"
@@ -17,7 +16,7 @@ type judgeMsg struct {
 	serial     uint64
 	generation string
 	request    *proposal
-	tool       *contextual.ToolRequest
+	tool       *session.Call
 	reply      string
 	err        error
 }
@@ -29,7 +28,7 @@ const judgePhase = "checking the request"
 // startJudge asks a separate model call, with a context of its own, whether a request may run unasked.
 // the check takes the conversation like any model work: a prompt typed meanwhile is queued, and cancel ends the turn.
 // request is the pending command; tool is a tool call that has not been proposed yet. exactly one is set.
-func (a *App) startJudge(action judge.Action, request *proposal, tool *contextual.ToolRequest) tea.Cmd {
+func (a *App) startJudge(action judge.Action, request *proposal, tool *session.Call) tea.Cmd {
 	think, err := a.Info.Think("off")
 	if err != nil {
 		think, _ = a.Info.Think("low")

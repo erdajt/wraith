@@ -51,12 +51,12 @@ func (c *conversation) workingStatus(waited bool) bool {
 	if c.proposal != nil {
 		return false
 	}
-	if c.call != nil && c.call.result != nil {
-		result := c.call.result
+	if c.made() != nil && c.made().result != nil {
+		result := c.made().result
 		if result.read != nil && !result.read.settled || result.change != nil && !result.change.settled {
 			return false
 		}
 	}
 
-	return waited || c.call != nil && c.call.result == nil
+	return waited || c.made() != nil && c.made().result == nil
 }

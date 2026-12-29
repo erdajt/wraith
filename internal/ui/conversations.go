@@ -289,7 +289,7 @@ func (a *App) finish(reason, notice string) {
 // resting reports whether the current conversation would make no further model call by itself, and how many of its
 // jobs run or wait to be collected.
 func (a *App) resting() (int, bool) {
-	rests := !a.busy && a.admission == nil && a.pendingTool == nil && a.proposal == nil && a.held == nil && a.call == nil &&
+	rests := !a.busy && a.admission == nil && a.taken() == nil && a.proposal == nil && a.held == nil &&
 		len(a.queued) == 0 && !a.pendingAgent && a.pendingPrompt == ""
 	if a.owed() {
 		rests = false

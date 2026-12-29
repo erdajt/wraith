@@ -68,7 +68,7 @@ func (a *App) edit(kind, language, text string, index int) tea.Cmd {
 	parent := a.popup
 	if kind == "change" {
 		a.reconcileCall()
-		call, change = a.call, a.offered()
+		call, change = a.made(), a.offered()
 		if change == nil || change.settled || change.committing {
 			a.notice = "the change is no longer waiting"
 			return nil
@@ -85,7 +85,7 @@ func (a *App) edit(kind, language, text string, index int) tea.Cmd {
 			}
 			if kind == "change" {
 				a.reconcileCall()
-				if a.call != call || a.offered() != change || change.settled {
+				if a.made() != call || a.offered() != change || change.settled {
 					a.notice = "the change is no longer waiting"
 					return nil
 				}
@@ -375,7 +375,7 @@ func (a *App) finishEditedText(m editedMsg, text string, saved bool, err error) 
 
 // restoreChangeMenu returns only to the permission that still owns this edit.
 func (a *App) restoreChangeMenu(m editedMsg) {
-	if m.Kind == "change" && m.Change != nil && a.call == m.Call && a.offered() == m.Change && !m.Change.settled && a.popup == nil {
+	if m.Kind == "change" && m.Change != nil && a.made() == m.Call && a.offered() == m.Change && !m.Change.settled && a.popup == nil {
 		a.popup = m.Parent
 	}
 }
@@ -402,7 +402,7 @@ func (a *App) applyEditedText(m editedMsg, text string, saved bool, err error) (
 		return nil, applied
 	}
 	if m.Kind == "change" {
-		if m.Change == nil || a.call != m.Call || a.offered() != m.Change || m.Change.settled {
+		if m.Change == nil || a.made() != m.Call || a.offered() != m.Change || m.Change.settled {
 			a.notice = "the change is no longer waiting"
 			return nil, applied
 		}

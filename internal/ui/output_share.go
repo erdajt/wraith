@@ -9,7 +9,6 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/erdajt/wraith/internal/contextual"
-	"github.com/erdajt/wraith/internal/ollama"
 	"github.com/erdajt/wraith/internal/runner"
 	"github.com/erdajt/wraith/internal/session"
 )
@@ -76,7 +75,7 @@ func (a *App) publishSharedRun(r runner.Record) tea.Cmd {
 // every pending notice and a receipt for every command still waited on are stored first, so the model sees the whole state.
 // a call that cannot start stays owed, and nothing on screen is closed for it.
 func (a *App) continueEvidence() tea.Cmd {
-	if a.admission != nil || a.queuedDraft || a.unsavedDecision() {
+	if a.taken() != nil || a.admission != nil || a.queuedDraft || a.unsavedDecision() {
 		return nil
 	}
 	a.owe()
@@ -103,7 +102,7 @@ func (a *App) continueEvidence() tea.Cmd {
 			delete(a.awaited, id)
 		}
 	}
-	if cmd, taken := a.takeFurther(); taken {
+	if cmd, taken := a.nextCall(); taken {
 		return cmd
 	}
 
@@ -239,35 +238,36 @@ func toolName(r runner.Record) string {
 	return name
 }
 
-// takeFurther takes up the next request of an answer that made several: it becomes an answer of its own,
-// as if the assistant had asked for it now, and no model call is spent between the two.
-func (a *App) takeFurther() (tea.Cmd, bool) {
-	if len(a.further) == 0 || a.agentStopped {
+// nextCall takes up the next call of an answer that made several: it becomes an answer of its own, as if the
+// assistant had asked for it now, and no model call is spent between the two.
+func (a *App) nextCall() (tea.Cmd, bool) {
+	if a.taken() != nil || len(a.calls) == 0 || a.agentStopped {
 		return nil, false
 	}
-	call, err := contextual.RedactCall(a.further[0], a.Variables.Redact, a.Session.RunIDs())
+	next := a.calls[0]
+	call, err := contextual.RedactCall(next.Call, a.Variables.Redact, a.Session.RunIDs())
 	if err != nil {
-		a.further = a.further[1:]
+		a.calls = a.calls[1:]
 		a.unanswered("one of the requests in that answer did not start: its private values could not be hidden.", "", a.notice)
-		return a.takeFurther()
+		return a.nextCall()
 	}
-	message := session.Message{Role: "assistant", Content: contextual.Put(session.Message{Role: "assistant", Call: &call})}
 	candidate := a.Session.Clone()
-	candidate.Messages = append(candidate.Messages, message)
+	candidate.Messages = append(candidate.Messages, session.Message{Role: "assistant", Content: contextual.Put(session.Message{Role: "assistant", Call: &call})})
 	if err := a.Store.Save(candidate); err != nil {
 		a.notice = "conversation save failed: " + err.Error()
 		return nil, false
 	}
-	a.Session, a.further = candidate, a.further[1:]
+	a.Session, next.Call, next.taken = candidate, call, true
 	a.receiptSession, a.receiptGeneration = "", ""
-	return a.act(streamMsg{Chunk: ollama.Response{Message: message, Calls: []session.Call{call}}}), true
+	return a.act(), true
 }
 
-// dropFurther forgets the requests of an answer that were not taken up yet and says so in the conversation.
-func (a *App) dropFurther(why string) {
-	dropped := len(a.further)
-	if a.further = nil; dropped == 0 {
+// dropWaiting forgets the calls of an answer that were not taken up yet and says so in the conversation.
+func (a *App) dropWaiting(why string) {
+	dropped := len(a.waitingCalls())
+	if dropped == 0 {
 		return
 	}
+	a.calls = a.calls[:len(a.calls)-dropped]
 	a.unanswered(fmt.Sprintf("%d more of the requests in that answer did not start: %s.", dropped, why), "", a.notice)
 }

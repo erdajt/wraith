@@ -8,7 +8,6 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/erdajt/wraith/internal/contextual"
 	"github.com/erdajt/wraith/internal/runner"
 	"github.com/erdajt/wraith/internal/session"
 )
@@ -19,8 +18,8 @@ func TestStatuslineActivityUsesPublishedWorkAndDecisions(t *testing.T) {
 	styles = { a = { background = "bg" } } }`, inlineTools)
 	a.width, a.height, a.visualMode = 50, 30, "visual"
 	a.generation, a.agentStopped = session.ID(), false
-	a.pendingTool = &contextual.ToolRequest{Tool: "extension", Name: "lookup", Arguments: []byte(`{"key":"alpha"}`)}
-	first := a.runPendingTool()
+	a.queueCalls([]session.Call{{Name: "lookup", Arguments: []byte(`{"key":"alpha"}`)}})
+	first := a.runCall()
 	told(t, a)
 	if a.busy || strings.TrimSpace(footer(a)) != "running lookup" {
 		t.Fatalf("inline tool missing from published footer: %q", footer(a))
@@ -37,14 +36,14 @@ func TestStatuslineActivityUsesPublishedWorkAndDecisions(t *testing.T) {
 		}
 	}
 	runWorkspace(t, a, first, func(ctx context.Context, loop func(func() tea.Cmd)) error {
-		return settled(ctx, loop, func() bool { return a.call != nil && a.call.result != nil })
+		return settled(ctx, loop, func() bool { return a.made() != nil && a.made().result != nil })
 	})
 
 	for _, kind := range []string{"read", "create"} {
 		if kind == "read" {
-			a.call.result = &toolReplyMsg{read: &fileRead{Path: "main.py"}}
+			a.made().result = &toolReplyMsg{read: &fileRead{Path: "main.py"}}
 		} else {
-			a.call.result = &toolReplyMsg{change: &fileChange{Path: "main.py", prepared: true}}
+			a.made().result = &toolReplyMsg{change: &fileChange{Path: "main.py", prepared: true}}
 		}
 		told(t, a)
 		if line := strings.TrimSpace(footer(a)); line != kind+" main.py · waiting for approval" {
@@ -52,7 +51,7 @@ func TestStatuslineActivityUsesPublishedWorkAndDecisions(t *testing.T) {
 		}
 	}
 
-	a.call = nil
+	a.cancelCall()
 	id := session.ID()
 	record := runner.Record{ID: id, Session: a.Session.ID, Generation: a.generation, Title: "CI completion", Source: "extension:lookup", AgentRequested: true, Command: "fixture", Directory: a.Directory}
 	if err := a.jobs.StartTask(context.Background(), record, time.Minute, func(ctx context.Context, _ io.Writer) error {

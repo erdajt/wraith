@@ -69,10 +69,10 @@ func (a *App) pathShown(path string) string {
 
 // offered is the change the conversation's tool call waits to make.
 func (a *App) offered() *fileChange {
-	if a.call == nil || a.call.result == nil {
+	if a.made() == nil || a.made().result == nil {
 		return nil
 	}
-	return a.call.result.change
+	return a.made().result.change
 }
 
 // prepareChange reads the file a change is for and works out what the change would do to it and who decides.
@@ -156,7 +156,7 @@ func (a *App) offerChange(result toolReplyMsg) tea.Cmd {
 	if !c.asks {
 		return a.applyChange(result)
 	}
-	a.call.result = &result
+	a.made().result = &result
 	row := fmt.Sprintf("%s · +%d −%d", result.evidence.Message().Activity().Headline, c.added, c.removed)
 	return a.propose("file change", a.Variables.Redact(row), func() tea.Cmd {
 		a.changeDialog(c)
@@ -286,7 +286,7 @@ func (a *App) changeAction(action string) tea.Cmd {
 	switch action {
 	case "apply":
 		a.popup = nil
-		return a.applyChange(*a.call.result)
+		return a.applyChange(*a.made().result)
 	case "edit":
 		if a.popup == nil {
 			a.changeDialog(c)
@@ -332,11 +332,11 @@ func (a *App) changeEdited(text string) (tea.Cmd, bool) {
 		a.notice = "nothing changed in the editor · the change still waits for you"
 		return nil, true
 	case c.before.State.Exists && text == string(c.before.Data):
-		return a.refuseChange(*a.call.result, "the user set the text back to what the file already held: nothing was changed"), true
+		return a.refuseChange(*a.made().result, "the user set the text back to what the file already held: nothing was changed"), true
 	}
 	c.Content, c.edited = text, true
 	c.unified, c.added, c.removed = diff.Unified(string(c.before.Data), text, 3)
-	cmd := a.applyChange(*a.call.result)
+	cmd := a.applyChange(*a.made().result)
 	return cmd, c.settled && !c.uncertain
 }
 

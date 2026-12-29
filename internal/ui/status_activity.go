@@ -77,8 +77,8 @@ func (c *conversation) activity(jobs commandActivity) activitySource {
 				}
 			}
 			return activitySource{active: true, subject: c.phase, fallback: "working"}
-		case c.call != nil && c.call.result == nil:
-			return activitySource{active: true, prefix: "running ", subject: c.call.request.Name, fallback: "tool"}
+		case c.made() != nil && c.made().result == nil:
+			return activitySource{active: true, prefix: "running ", subject: c.taken().Name, fallback: "tool"}
 		case jobs.here > 0:
 			prefix := "waiting for "
 			if jobs.here > 1 {
@@ -89,8 +89,8 @@ func (c *conversation) activity(jobs commandActivity) activitySource {
 	}
 
 	const approval = " · waiting for approval"
-	if c.call != nil && c.call.result != nil {
-		result := c.call.result
+	if c.made() != nil && c.made().result != nil {
+		result := c.made().result
 		if change := result.change; change != nil && !change.settled {
 			prefix := "change "
 			if change.prepared {

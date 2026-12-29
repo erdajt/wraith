@@ -70,7 +70,7 @@ func TestTheShippedTaskListIsWrittenByTheAssistantAndChangedByTheUser(t *testing
 		if err = sent(ctx, seen, "go on\n\n<wraith-notification>\nautomated event from wraith; the user did not write this.\ntask list of this conversation, as it stands now. you replace it with todo_write; the user sees it and can change it.\nthe user changed the list after you last wrote it. work from it as it stands now.\n1. [done] parse the pattern\n2. [done] build the automaton\n3. [pending] match the input\n4. [pending] write the tests\n</wraith-notification>"); err != nil {
 			return err
 		}
-		if err = settled(ctx, loop, func() bool { return !a.busy && a.call == nil }); err != nil {
+		if err = settled(ctx, loop, func() bool { return !a.busy && a.made() == nil }); err != nil {
 			return err
 		}
 		if _, _, err = asked(ctx, loop, a, "todo_write", `{"items":[{"text":"parse the pattern","state":"completed"}]}`); err != nil {

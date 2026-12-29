@@ -156,7 +156,7 @@ func TestADeclinedChangeLeavesTheFileAndEndsTheTurn(t *testing.T) {
 		return nil
 	})
 	last := a.Session.Messages[len(a.Session.Messages)-1]
-	if _, err := os.Stat(filepath.Join(a.Directory, "new.txt")); err == nil || !a.agentStopped || a.call != nil || a.popup != nil || last.Content != "the user declined the change to new.txt; the file was not changed." {
+	if _, err := os.Stat(filepath.Join(a.Directory, "new.txt")); err == nil || !a.agentStopped || a.made() != nil || a.popup != nil || last.Content != "the user declined the change to new.txt; the file was not changed." {
 		t.Fatalf("declined: stopped %t, %q, %q", a.agentStopped, last.Content, a.notice)
 	}
 }
@@ -173,7 +173,7 @@ func TestAskingForADifferentChangeWritesNothingAndTakesTheUserToThePrompt(t *tes
 		return nil
 	})
 	last := a.Session.Messages[len(a.Session.Messages)-1]
-	if _, err := os.Stat(filepath.Join(a.Directory, "new.txt")); err == nil || !a.agentStopped || a.call != nil || a.popup != nil || a.focus != "prompt" || a.Prompt.Mode != "insert" || !strings.Contains(last.Content, "asks for a different one in their next message; the file was not changed.") {
+	if _, err := os.Stat(filepath.Join(a.Directory, "new.txt")); err == nil || !a.agentStopped || a.made() != nil || a.popup != nil || a.focus != "prompt" || a.Prompt.Mode != "insert" || !strings.Contains(last.Content, "asks for a different one in their next message; the file was not changed.") {
 		t.Fatalf("stopped %t, focus %s %s, %q", a.agentStopped, a.focus, a.Prompt.Mode, last.Content)
 	}
 }
@@ -200,7 +200,7 @@ func TestAutoModeMakesAChangeInsideTheDirectoryAndAsksOutsideIt(t *testing.T) {
 			return err
 		}
 		for path := range concerns {
-			if err := settled(ctx, loop, func() bool { return !a.busy && a.call == nil }); err != nil {
+			if err := settled(ctx, loop, func() bool { return !a.busy && a.made() == nil }); err != nil {
 				return err
 			}
 			loop(func() tea.Cmd { return put(a, path, "text") })
@@ -317,7 +317,7 @@ func TestAutoModeAsksForTheHiddenFilesOfAHomeItWorksIn(t *testing.T) {
 		if err := sent(ctx, seen, "wrote todo.txt"); err != nil {
 			return err
 		}
-		if err := settled(ctx, loop, func() bool { return !a.busy && a.call == nil }); err != nil {
+		if err := settled(ctx, loop, func() bool { return !a.busy && a.made() == nil }); err != nil {
 			return err
 		}
 		loop(func() tea.Cmd { return put(a, ".ssh/authorized_keys", "ssh-ed25519 key") })
@@ -347,7 +347,7 @@ func TestUndoGoesBackToWhatTheUserLeftBetweenTwoChanges(t *testing.T) {
 		if err := sent(ctx, seen, "wrote notes.txt"); err != nil {
 			return err
 		}
-		if err := settled(ctx, loop, func() bool { return !a.busy && a.call == nil }); err != nil {
+		if err := settled(ctx, loop, func() bool { return !a.busy && a.made() == nil }); err != nil {
 			return err
 		}
 		if err := os.WriteFile(file, []byte("the user's own"), 0600); err != nil {
@@ -359,7 +359,7 @@ func TestUndoGoesBackToWhatTheUserLeftBetweenTwoChanges(t *testing.T) {
 		if err := sent(ctx, seen, "wrote notes.txt"); err != nil {
 			return err
 		}
-		if err := settled(ctx, loop, func() bool { return !a.busy && a.call == nil }); err != nil {
+		if err := settled(ctx, loop, func() bool { return !a.busy && a.made() == nil }); err != nil {
 			return err
 		}
 		loop(func() tea.Cmd { return a.runCommand("undo") })
@@ -387,7 +387,7 @@ func TestSettledChangeSurvivesReplyHoldAndReload(t *testing.T) {
 			return a.changeAction("apply")
 		})
 		if err := settled(ctx, loop, func() bool {
-			return a.historyWork == nil && a.call != nil && a.call.result != nil && a.call.result.change.settled
+			return a.historyWork == nil && a.made() != nil && a.made().result != nil && a.made().result.change.settled
 		}); err != nil {
 			return err
 		}
@@ -395,11 +395,11 @@ func TestSettledChangeSurvivesReplyHoldAndReload(t *testing.T) {
 		loop(func() tea.Cmd {
 			var checkErr error
 			defer func() { checked <- checkErr }()
-			if a.call == nil || a.call.result == nil || !a.call.result.change.settled {
+			if a.made() == nil || a.made().result == nil || !a.made().result.change.settled {
 				checkErr = errors.New("written change did not retain its reply during selection")
 				return nil
 			}
-			result := a.call.result
+			result := a.made().result
 			before, err := fileImage(path)
 			if err != nil {
 				checkErr = err
@@ -407,7 +407,7 @@ func TestSettledChangeSurvivesReplyHoldAndReload(t *testing.T) {
 			}
 			a.applyChange(*result)
 			after, err := fileImage(path)
-			if err != nil || after.State != before.State || a.call.result != result {
+			if err != nil || after.State != before.State || a.made().result != result {
 				checkErr = errors.New("repeated apply changed the settled result or file")
 			}
 			return nil
@@ -427,7 +427,7 @@ func TestSettledChangeSurvivesReplyHoldAndReload(t *testing.T) {
 	}
 	a.Update(load())
 	last := a.Session.Messages[len(a.Session.Messages)-1]
-	if a.plugins == previous || a.call != nil || a.pendingTool != nil || !a.agentStopped || !strings.Contains(last.Content, "file change was applied") || strings.Contains(last.Content, "nothing was shared or changed") {
+	if a.plugins == previous || a.made() != nil || a.taken() != nil || !a.agentStopped || !strings.Contains(last.Content, "file change was applied") || strings.Contains(last.Content, "nothing was shared or changed") {
 		t.Fatalf("reload lost the write outcome: %s", last.Content)
 	}
 	history, historyErr := a.Store.FileHistory(a.Session.ID)

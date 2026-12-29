@@ -9,7 +9,6 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
-	"github.com/erdajt/wraith/internal/contextual"
 	"github.com/erdajt/wraith/internal/session"
 	"github.com/erdajt/wraith/internal/terminal"
 	"github.com/erdajt/wraith/internal/variables"
@@ -82,11 +81,11 @@ end)`)
 	if a.notice != "false:" {
 		t.Fatal("idle working status missing")
 	}
-	a.pendingTool = &contextual.ToolRequest{Tool: "extension", Name: "lookup", Arguments: []byte(`{"key":"alpha"}`)}
-	first := a.runPendingTool()
+	a.queueCalls([]session.Call{{Name: "lookup", Arguments: []byte(`{"key":"alpha"}`)}})
+	first := a.runCall()
 	told(t, a)
 	if a.notice != "true:running lookup" {
-		t.Fatalf("Lua did not receive active inline working status: notice=%q call=%+v stopped=%t", a.notice, a.call, a.agentStopped)
+		t.Fatalf("Lua did not receive active inline working status: notice=%q call=%+v stopped=%t", a.notice, a.made(), a.agentStopped)
 	}
 	for _, width := range []int{50, 100} {
 		a.width, a.height, a.Config.Tips, a.notice = width, 30, false, "4 characters copied"
@@ -123,7 +122,7 @@ end)`)
 	}
 
 	runWorkspace(t, a, first, func(ctx context.Context, loop func(func() tea.Cmd)) error {
-		return settled(ctx, loop, func() bool { return a.call != nil && a.call.result != nil && a.notice == "false:" })
+		return settled(ctx, loop, func() bool { return a.made() != nil && a.made().result != nil && a.notice == "false:" })
 	})
 	if a.notice != "false:" || a.busy || a.phase != "" || len(a.Session.Messages) != 0 {
 		t.Fatal("working-only completion did not reach Lua without changing the existing status")
@@ -148,10 +147,10 @@ func TestWorkingStatusDistinguishesExecutionAndDecisions(t *testing.T) {
 		{"compaction decision", conversation{popup: &menu{Kind: "overflow"}}, true, false},
 		{"compaction notes", conversation{popup: &menu{Kind: "compact-notes"}}, true, false},
 		{"compacting", conversation{busy: true, compacting: true}, false, true},
-		{"inline executing", conversation{call: &toolCall{}}, false, true},
-		{"completed inline held by selection", conversation{call: &toolCall{result: &toolReplyMsg{}}}, false, false},
-		{"read decision", conversation{call: &toolCall{result: &toolReplyMsg{read: &fileRead{}}}}, true, false},
-		{"change decision", conversation{call: &toolCall{result: &toolReplyMsg{change: &fileChange{}}}}, true, false},
+		{"inline executing", conversation{calls: calling(&toolCall{})}, false, true},
+		{"completed inline held by selection", conversation{calls: calling(&toolCall{result: &toolReplyMsg{}})}, false, false},
+		{"read decision", conversation{calls: calling(&toolCall{result: &toolReplyMsg{read: &fileRead{}}})}, true, false},
+		{"change decision", conversation{calls: calling(&toolCall{result: &toolReplyMsg{change: &fileChange{}}})}, true, false},
 		{"pending intent", conversation{pendingAgent: true, modelWait: "pending"}, false, false},
 		{"ending", conversation{busy: true, ending: "stop"}, true, false},
 	} {

@@ -73,7 +73,7 @@ func TestPublicCapturedTurnKeepsAcceptedBoundaryAndRestoresAfterResume(t *testin
 		}
 		loop(func() tea.Cmd { return a.runApproved() })
 		if err := settled(ctx, loop, func() bool {
-			return requests.Load() == 3 && !a.busy && a.call == nil && a.historyWork == nil && len(a.capturedJobs) == 0 && len(a.jobs.Snapshot()) == 0
+			return requests.Load() == 3 && !a.busy && a.made() == nil && a.historyWork == nil && len(a.capturedJobs) == 0 && len(a.jobs.Snapshot()) == 0
 		}); err != nil {
 			return err
 		}

@@ -120,7 +120,7 @@ func TestWaitingFileEnterAndStaleEditor(t *testing.T) {
 			if !a.editing || a.editorFile == nil {
 				t.Fatal("Enter did not prepare the waiting file editor")
 			}
-			old = editedMsg{owner: a.conversation, Kind: "change", File: a.editorFile, Call: a.call, Change: a.offered()}
+			old = editedMsg{owner: a.conversation, Kind: "change", File: a.editorFile, Call: a.made(), Change: a.offered()}
 			if err := os.WriteFile(old.File.Path, []byte("saved text"), 0600); err != nil {
 				t.Fatal(err)
 			}
@@ -201,17 +201,17 @@ func TestDeferredFileEditorKeepsItsOwnerAndPermission(t *testing.T) {
 							t.Error("valid deferred edit did not launch")
 							return nil
 						}
-						a.Update(editedMsg{owner: c, Kind: "change", File: a.editorFile, Call: c.call, Change: c.call.result.change, Parent: parent})
+						a.Update(editedMsg{owner: c, Kind: "change", File: a.editorFile, Call: c.made(), Change: c.made().result.change, Parent: parent})
 						if c.popup != parent || a.popup != nil {
 							t.Error("editor returned to the wrong owner or permission")
 						}
 					} else if a.editing || a.editorFile != nil {
 						t.Error("stale deferred editor launched")
 					}
-					if state == "left permission" && (c.popup != preview || c.call == nil) {
+					if state == "left permission" && (c.popup != preview || c.made() == nil) {
 						t.Error("deferred edit replaced the current viewer")
 					}
-					if state == "changed owner" && (c.call != nil || c.popup != nil) {
+					if state == "changed owner" && (c.made() != nil || c.popup != nil) {
 						t.Error("stale owning call was not reconciled")
 					}
 					return nil
@@ -230,7 +230,7 @@ func TestInvalidatedChangeEditorRetainsItsQuestionOrRecovery(t *testing.T) {
 			runWorkspace(t, a, put(a, "notes.py", "proposed"), func(ctx context.Context, loop func(func() tea.Cmd)) error {
 				return offeredChange(ctx, loop, a)
 			})
-			parent, call, change := a.popup, a.call, a.offered()
+			parent, call, change := a.popup, a.made(), a.offered()
 			a.changeAction("edit")
 			file := a.editorFile
 			if file == nil {
@@ -254,7 +254,7 @@ func TestInvalidatedChangeEditorRetainsItsQuestionOrRecovery(t *testing.T) {
 			if data, err := os.ReadFile(file.Path); err != nil || string(data) != "saved edit" {
 				t.Fatal("invalid editor lost its saved recovery text")
 			}
-			if state == "draft" && (a.popup != parent || a.call != call || a.offered() != change || a.Prompt.String() != "newer input") {
+			if state == "draft" && (a.popup != parent || a.made() != call || a.offered() != change || a.Prompt.String() != "newer input") {
 				t.Fatal("invalid editor orphaned its unchanged permission")
 			}
 			if state == "closed" && a.popup != nil {

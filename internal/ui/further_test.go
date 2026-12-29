@@ -49,7 +49,7 @@ func TestSeveralRequestsOfOneAnswerRunInTheirOrderBeforeTheModelIsAskedAgain(t *
 		case msg := <-a.events:
 			a.Update(msg)
 		case <-deadline:
-			t.Fatalf("the three requests did not finish: further=%d jobs=%d notice=%q", len(a.further), len(a.jobs.Snapshot()), a.notice)
+			t.Fatalf("the three requests did not finish: waiting=%d jobs=%d notice=%q", len(a.waitingCalls()), len(a.jobs.Snapshot()), a.notice)
 		}
 	}
 	var order []string
@@ -74,8 +74,8 @@ func TestADeclinedRequestDropsTheOnesAfterItAndSaysSo(t *testing.T) {
 	a := fixture(t)
 	requests(a)
 	severally(a)
-	if a.popup == nil || a.proposal == nil || len(a.further) != 2 {
-		t.Fatalf("the first request was not offered with two waiting: further=%d notice=%q", len(a.further), a.notice)
+	if a.popup == nil || a.proposal == nil || len(a.waitingCalls()) != 2 {
+		t.Fatalf("the first request was not offered with two waiting: waiting=%d notice=%q", len(a.waitingCalls()), a.notice)
 	}
 	a.key(tea.KeyMsg{Type: tea.KeyEsc})
 	said := ""
@@ -84,8 +84,8 @@ func TestADeclinedRequestDropsTheOnesAfterItAndSaysSo(t *testing.T) {
 			said += m.Content + "\n"
 		}
 	}
-	if len(a.further) != 0 || a.proposal != nil || len(a.jobs.Snapshot()) != 0 || !strings.Contains(said, "2 more of the requests in that answer did not start: the user declined the one before them.") {
-		t.Fatalf("the later requests were kept or not named: further=%d\n%s", len(a.further), said)
+	if len(a.waitingCalls()) != 0 || a.proposal != nil || len(a.jobs.Snapshot()) != 0 || !strings.Contains(said, "2 more of the requests in that answer did not start: the user declined the one before them.") {
+		t.Fatalf("the later requests were kept or not named: waiting=%d\n%s", len(a.waitingCalls()), said)
 	}
 }
 

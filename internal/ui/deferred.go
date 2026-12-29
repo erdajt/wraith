@@ -109,7 +109,7 @@ func (a *App) applyDeferred(rest bool) tea.Cmd {
 	var cmds []tea.Cmd
 	var kept []deferredChange
 	for _, change := range waiting {
-		taken := a.shown.inspection != nil || a.proposal != nil || a.held != nil || a.pendingTool != nil || a.call != nil || a.policyCancel != nil || a.popup != nil
+		taken := a.shown.inspection != nil || a.proposal != nil || a.held != nil || a.taken() != nil || a.policyCancel != nil || a.popup != nil
 		if a.historyWork != nil || a.admission != nil && !a.admission.failed || change.rest && (!rest || a.busy) || !change.rest && a.replying() || change.free && taken {
 			kept = append(kept, change)
 			continue

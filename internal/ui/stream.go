@@ -452,16 +452,27 @@ func (a *App) receive(m streamMsg) tea.Cmd {
 	if m.Err != nil {
 		return changed
 	}
-	a.further = nil
+	a.calls = nil
 	if cut {
 		return tea.Batch(changed, a.resumeCut())
 	}
 	a.cuts = 0
-	if len(m.Chunk.Calls) > 1 {
-		a.further = m.Chunk.Calls[1:]
+	calls := m.Chunk.Calls
+	var err error
+	if len(calls) == 0 {
+		var call *session.Call
+		if _, call, err = contextual.Take(m.Chunk.Message.Content); call != nil {
+			calls = []session.Call{*call}
+		}
 	}
-	acted := a.act(m)
-	if !a.busy && a.pendingTool == nil && a.proposal == nil && a.call == nil && a.held == nil {
+	var acted tea.Cmd
+	if err != nil {
+		a.proposal, a.notice = nil, "request rejected: "+err.Error()
+	} else {
+		a.queueCalls(calls)
+		acted = a.act()
+	}
+	if !a.busy && a.taken() == nil && a.proposal == nil && a.held == nil {
 		a.startTitle()
 	}
 	return tea.Batch(changed, acted)
@@ -476,7 +487,7 @@ const cutResumes = 3
 // after cutResumes replies cut in a row the turn ends: a model that fills every context it is given is not
 // called for ever.
 func (a *App) resumeCut() tea.Cmd {
-	a.proposal, a.pendingTool = nil, nil
+	a.proposal = nil
 	if a.Config.ReplyLimit > 0 {
 		a.notice += fmt.Sprintf(" · the reply ended at the reply limit of %d tokens · /set reply_limit 0 removes the limit", a.Config.ReplyLimit)
 		return nil
@@ -493,31 +504,21 @@ func (a *App) resumeCut() tea.Cmd {
 	return a.continueEvidence()
 }
 
-// act takes up what a finished reply asks for: a tool call, a command request, or a compaction that is due.
+// act takes up what a finished reply asks for: its next call, or a compaction that is due.
 // a request belongs to the reply that made it, so one that never reached a dialog ends here.
 // what the reply leads to is asked once the user's input is free; the approval follows the compaction answer.
-func (a *App) act(m streamMsg) tea.Cmd {
+func (a *App) act() tea.Cmd {
 	a.proposal = nil
 
-	var call *session.Call
-	var err error
-	if len(m.Chunk.Calls) > 0 {
-		call = &m.Chunk.Calls[0]
-	} else if _, call, err = contextual.Take(m.Chunk.Message.Content); err != nil {
-		a.notice = "request rejected: " + err.Error()
-		return nil
-	}
-
-	switch {
-	case call == nil:
-	case call.Name != contextual.CommandTool:
-		a.pendingTool = &contextual.ToolRequest{Tool: "extension", Name: call.Name, Arguments: call.Arguments}
-		return a.runPendingTool()
-	case a.outOfCalls():
-		a.refuseCall("requested command")
-		return nil
-	default:
-		request, err := contextual.Command(*call)
+	if call := a.taken(); call != nil && call.Name != contextual.CommandTool {
+		return a.runCall()
+	} else if call != nil {
+		a.passCall()
+		if a.outOfCalls() {
+			a.refuseCall("requested command")
+			return nil
+		}
+		request, err := contextual.Command(call.Call)
 		if err != nil {
 			a.notice = "request rejected: " + err.Error()
 			return nil

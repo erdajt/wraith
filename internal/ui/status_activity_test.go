@@ -8,7 +8,6 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/erdajt/wraith/internal/contextual"
 	"github.com/erdajt/wraith/internal/runner"
 	"github.com/erdajt/wraith/internal/session"
 	"github.com/erdajt/wraith/internal/variables"
@@ -27,11 +26,11 @@ func TestActivityUsesCurrentWorkAndApprovalState(t *testing.T) {
 		{"stopped hides stale work", conversation{busy: true, agentStopped: true, proposal: &proposal{}}, "", false},
 		{"decision hides stale work", conversation{busy: true, popup: &menu{Kind: "overflow"}}, "", false},
 		{"command output", conversation{busy: true, executing: true}, "running command", true},
-		{"inline", conversation{call: &toolCall{request: contextual.ToolRequest{Name: "lookup"}}}, "running lookup", true},
-		{"inline result", conversation{call: &toolCall{result: &toolReplyMsg{}}}, "", false},
-		{"read approval", conversation{call: &toolCall{result: &toolReplyMsg{read: &fileRead{Path: "main.py"}}}}, "read main.py · waiting for approval", false},
-		{"create approval", conversation{call: &toolCall{result: &toolReplyMsg{change: &fileChange{Path: "main.py", prepared: true}}}}, "create main.py · waiting for approval", false},
-		{"edit approval", conversation{call: &toolCall{result: &toolReplyMsg{change: &fileChange{Path: "main.py", prepared: true, before: session.FileImage{State: session.FileState{Exists: true}}}}}}, "edit main.py · waiting for approval", false},
+		{"inline", conversation{calls: calling(&toolCall{})}, "running lookup", true},
+		{"inline result", conversation{calls: calling(&toolCall{result: &toolReplyMsg{}})}, "", false},
+		{"read approval", conversation{calls: calling(&toolCall{result: &toolReplyMsg{read: &fileRead{Path: "main.py"}}})}, "read main.py · waiting for approval", false},
+		{"create approval", conversation{calls: calling(&toolCall{result: &toolReplyMsg{change: &fileChange{Path: "main.py", prepared: true}}})}, "create main.py · waiting for approval", false},
+		{"edit approval", conversation{calls: calling(&toolCall{result: &toolReplyMsg{change: &fileChange{Path: "main.py", prepared: true, before: session.FileImage{State: session.FileState{Exists: true}}}}})}, "edit main.py · waiting for approval", false},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			got := tt.state.activity(commandActivity{})
@@ -129,4 +128,9 @@ func TestActivityWaitsOnlyForCurrentOwnedJobs(t *testing.T) {
 	if a.statusSnapshot()["activity"] != "" || a.statusSnapshot()["working"] != false || a.activeAnswer(a.commandActivity(a.conversation)) != -1 {
 		t.Fatal("old generation revived current work")
 	}
+}
+
+// calling is the queue of a turn that is at a call to a tool answered in place.
+func calling(made *toolCall) []*pendingCall {
+	return []*pendingCall{{Call: session.Call{Name: "lookup"}, taken: true, made: made}}
 }

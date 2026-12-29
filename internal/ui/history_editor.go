@@ -33,7 +33,7 @@ func (a *App) receiveCapturedEdit(message editedMsg, maxBytes, maxRecords int) t
 		}
 		kind := "editor"
 		if message.Kind == "change" {
-			if a.call != message.Call || a.offered() != change || strings.TrimSuffix(completion.text, "\n") == strings.TrimSuffix(change.Content, "\n") {
+			if a.made() != message.Call || a.offered() != change || strings.TrimSuffix(completion.text, "\n") == strings.TrimSuffix(change.Content, "\n") {
 				return nil
 			}
 			kind = "host"
@@ -50,7 +50,7 @@ func (a *App) receiveCapturedEdit(message editedMsg, maxBytes, maxRecords int) t
 		if kind == "host" {
 			change.edited = true
 			change.unified, change.added, change.removed = diff.Unified(string(change.before.Data), change.Content, 3)
-			work.reply, work.source = *a.call.result, a.call.result
+			work.reply, work.source = *a.made().result, a.made().result
 		}
 		change.committing = true
 		operation = a.newHistoryOperation()

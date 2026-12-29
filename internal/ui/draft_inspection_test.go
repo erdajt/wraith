@@ -48,7 +48,7 @@ func TestDraftInspectionKeepsExecutionPolicy(t *testing.T) {
 					if err := sent(ctx, seen, "wrote new.txt"); err != nil {
 						return err
 					}
-					if err := settled(ctx, loop, func() bool { return !a.busy && a.call == nil }); err != nil {
+					if err := settled(ctx, loop, func() bool { return !a.busy && a.made() == nil }); err != nil {
 						return err
 					}
 				}
@@ -71,7 +71,7 @@ func TestDraftInspectionKeepsExecutionPolicy(t *testing.T) {
 					t.Fatal("closing inspector lost the actual held change")
 				}
 				a.changeAction("cancel")
-				if a.call != nil || a.offered() != nil {
+				if a.made() != nil || a.offered() != nil {
 					t.Fatal("rejected change retained its tool call")
 				}
 			} else if err != nil || string(body) != "content" {

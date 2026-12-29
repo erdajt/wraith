@@ -10,7 +10,6 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
-	"github.com/erdajt/wraith/internal/contextual"
 	"github.com/erdajt/wraith/internal/ollama"
 	"github.com/erdajt/wraith/internal/session"
 )
@@ -144,8 +143,8 @@ func TestCancelDuringTheCheckEndsTheTurn(t *testing.T) {
 	b := pluginFixture(t, echoExtension)
 	judged(t, b, `{"verdict":"safe","reason":"said so"}`)
 	auto(t, b)
-	b.pendingTool = &contextual.ToolRequest{Tool: "extension", Name: "inspect", Arguments: []byte(`{"message":"original"}`)}
-	b.runPendingTool()
+	b.queueCalls([]session.Call{{Name: "inspect", Arguments: []byte(`{"message":"original"}`)}})
+	b.runCall()
 	b.cancelInput()
 	for b.busy {
 		b.Update(<-b.events)
@@ -162,8 +161,8 @@ func TestAutoModeChecksAToolCallThatWouldAsk(t *testing.T) {
 			a := pluginFixture(t, echoExtension)
 			checks, _ := judged(t, a, `{"verdict":"`+verdict+`","reason":"said so"}`)
 			auto(t, a)
-			a.pendingTool = &contextual.ToolRequest{Tool: "extension", Name: "inspect", Arguments: []byte(`{"message":"original"}`)}
-			a.runPendingTool()
+			a.queueCalls([]session.Call{{Name: "inspect", Arguments: []byte(`{"message":"original"}`)}})
+			a.runCall()
 			if !a.busy || a.popup != nil || len(a.jobs.Snapshot()) != 0 {
 				t.Fatal("the tool call ran or asked before it was checked")
 			}

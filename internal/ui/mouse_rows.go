@@ -54,7 +54,7 @@ func (a *App) mouseRowHit(row rendered, width int) mouseRowHit {
 		paint:  sha256.Sum256([]byte(ansi.Strip(ansi.Truncate(row.Text, max(0, width-2), "")))), thinking: row.Thinking,
 	}
 	if row.Section == "waiting" {
-		hit.held, hit.proposal, hit.call, hit.change = a.held, a.proposal, a.call, a.offered()
+		hit.held, hit.proposal, hit.call, hit.change = a.held, a.proposal, a.made(), a.offered()
 	}
 	return hit
 }
@@ -316,7 +316,7 @@ func (a *App) mouseRowAuthority(press *mouseRowPress) bool {
 	if ref := hit.source.draft; ref.attempt != nil {
 		return a.liveDrafts(len(a.Session.Messages)).source(ref) != nil
 	}
-	if hit.source.section == "waiting" && (hit.held != a.held || hit.proposal != a.proposal || hit.call != a.call || hit.change != a.offered()) {
+	if hit.source.section == "waiting" && (hit.held != a.held || hit.proposal != a.proposal || hit.call != a.made() || hit.change != a.offered()) {
 		return false
 	}
 	return a.mouseRowStamp(hit) == press.stamp

@@ -159,7 +159,7 @@ func TestDraftRejectCancelsNativeStreamAndKeepsDetachedCommand(t *testing.T) {
 			if err != nil || !r.Detached || r.Session != a.Session.ID || r.Generation != generation || !r.Finished.IsZero() || requests.Load() != 1 {
 				failure = errors.New("reject stopped detached work or started a continuation")
 			}
-			if a.inspection != nil || a.Prompt.String() != "unsent words" || !a.agentStopped || a.proposal != nil || a.call != nil || a.pendingTool != nil || len(a.jobs.Snapshot()) != 1 {
+			if a.inspection != nil || a.Prompt.String() != "unsent words" || !a.agentStopped || a.proposal != nil || a.made() != nil || a.taken() != nil || len(a.jobs.Snapshot()) != 1 {
 				failure = errors.New("rejection lost input or admitted unfinished tool calls")
 			}
 			saved, err := a.Store.Load(a.Session.ID)

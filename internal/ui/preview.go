@@ -31,9 +31,9 @@ type preview struct {
 }
 
 func (a *App) showPreview(kind, title, text string) {
-	p := &preview{proposal: a.proposal, call: a.call}
-	if a.call != nil {
-		p.result = a.call.result
+	p := &preview{proposal: a.proposal, call: a.made()}
+	if a.made() != nil {
+		p.result = a.made().result
 	}
 	p.readers[0] = newReader(text)
 	a.popup = &menu{Kind: kind, Title: title, Back: a.popup, Preview: p}
@@ -81,7 +81,7 @@ func (a *App) closePreview(m *menu) tea.Cmd {
 		return nil
 	}
 
-	if p.proposal != nil && p.proposal == a.proposal || p.call != nil && p.call == a.call && p.result == a.call.result {
+	if p.proposal != nil && p.proposal == a.proposal || p.call != nil && p.call == a.made() && p.result == a.made().result {
 		a.popup = m.Back
 	}
 	return nil

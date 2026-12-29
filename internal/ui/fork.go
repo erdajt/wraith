@@ -179,8 +179,9 @@ func (a *App) forkPrompt(request *promptFork, replace bool) tea.Cmd {
 	a.selected = max(0, index-1)
 	a.chatCursor = -1
 	a.visualMode = ""
-	a.toolCalls, a.pendingTool, a.further = 0, nil, nil
+	a.toolCalls = 0
 	a.generation, a.agentStopped = "", true
+	a.dropCalls()
 	a.dropHeld()
 	a.proposal = nil
 	a.notice = "fork opened · edit the draft, then :w or " + a.Config.Keys["send"] + " sends · original is in /resume"

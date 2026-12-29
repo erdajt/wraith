@@ -160,7 +160,7 @@ func (a *App) finishCompact(m compactMsg) tea.Cmd {
 	if m.Err != nil {
 		a.pendingPrompt = ""
 		a.pendingAgent = false
-		a.pendingTool, a.agentStopped = nil, true
+		a.abandonCall()
 		a.restoreQueued()
 		a.notice = "compaction stopped: " + m.Err.Error()
 		a.failUnseen()
@@ -173,7 +173,7 @@ func (a *App) finishCompact(m compactMsg) tea.Cmd {
 	if err := a.Store.Save(m.Session); err != nil {
 		a.pendingPrompt = ""
 		a.pendingAgent = false
-		a.pendingTool, a.agentStopped = nil, true
+		a.abandonCall()
 		a.restoreQueued()
 		a.notice = "could not commit compacted context: " + err.Error()
 		a.failUnseen()
@@ -195,8 +195,8 @@ func (a *App) finishCompact(m compactMsg) tea.Cmd {
 		a.notice += " · draft changed during compaction; review before sending"
 	}
 
-	if a.pendingTool != nil {
-		return a.runPendingTool()
+	if a.taken() != nil {
+		return a.runCall()
 	}
 	if a.pendingAgent {
 		a.pendingAgent = false
@@ -213,12 +213,28 @@ func (a *App) finishCompact(m compactMsg) tea.Cmd {
 func (a *App) declineOverflow() {
 	a.pendingPrompt = ""
 	a.pendingAgent = false
-	if a.call != nil && a.call.result != nil {
+	a.loseReply()
+	a.passCall()
+	a.restoreQueued()
+}
+
+// abandonCall ends the turn at a call that could not be given room. a file it asked about or changed is
+// settled as for any call that is dropped; the reply of another is lost.
+func (a *App) abandonCall() {
+	a.agentStopped = true
+	if call := a.made(); call != nil && call.result != nil && (call.result.read != nil || call.result.change != nil) {
+		a.reconcileCall()
+	}
+	a.loseReply()
+	a.passCall()
+}
+
+// loseReply gives up the reply a full conversation has no room for and tells the model the call was made.
+func (a *App) loseReply() {
+	if call := a.made(); call != nil && call.result != nil {
 		a.toolNotice("the last tool call was made, but its reply was not kept: the conversation had no room for it.", "")
 		a.cancelCall()
 	}
-	a.pendingTool = nil
-	a.restoreQueued()
 }
 
 // declineCompact persists a decline and starts compaction after the third refusal.

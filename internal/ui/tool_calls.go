@@ -4,14 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"reflect"
 	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/erdajt/wraith/internal/contextual"
 	"github.com/erdajt/wraith/internal/judge"
 	"github.com/erdajt/wraith/internal/plugin"
 	"github.com/erdajt/wraith/internal/provider"
@@ -26,8 +24,7 @@ const inlineTimeout = 30 * time.Second
 // budget counts bytes; queries made inside invocation, the extension's side of the call, act for this conversation.
 type toolCall struct {
 	owner               *conversation
-	pending             *contextual.ToolRequest
-	request             contextual.ToolRequest
+	request             session.Call
 	runtime             *plugin.Runtime
 	session, generation string
 	variables           variables.Snapshot
@@ -59,34 +56,35 @@ func (a *App) inline(name string) (plugin.ToolDefinition, bool) {
 	return definitions[index], true
 }
 
-// runPendingTool takes the tool call the assistant asked for one step further: a tool that runs as a job goes to
+// runCall takes the tool call the assistant asked for one step further: a tool that runs as a job goes to
 // its approval, and a tool answered in place is called once the turn has a call left and the context has room.
 // the call never waits for a selection or a menu; the room shrinks when the provider counts more than the estimate.
-func (a *App) runPendingTool() tea.Cmd {
+func (a *App) runCall() tea.Cmd {
 	if a.admission != nil {
 		return nil
 	}
 	if a.agentStopped {
-		a.pendingTool = nil
-		a.cancelCall()
+		a.passCall()
 		return nil
 	}
 	a.reconcileCall()
-	if a.pendingTool == nil || a.historyWork != nil {
+	call := a.taken()
+	if call == nil || a.historyWork != nil {
 		return nil
 	}
-	if a.call != nil {
-		if a.call.result != nil && a.canContinue() {
-			return a.finishCall(*a.call.result)
+	if call.made != nil {
+		if call.made.result != nil && a.canContinue() {
+			return a.finishCall(*call.made.result)
 		}
 		return nil
 	}
-	request := *a.pendingTool
+
+	request := call.Call
 	if a.outOfCalls() {
 		if !a.canContinue() {
 			return nil
 		}
-		a.pendingTool = nil
+		a.passCall()
 		a.refuseCall("call to " + request.Name)
 		return nil
 	}
@@ -94,7 +92,7 @@ func (a *App) runPendingTool() tea.Cmd {
 		if !a.canContinue() {
 			return nil
 		}
-		a.pendingTool = nil
+		a.passCall()
 		if a.unasked(request.Name) || a.dangerous {
 			return a.proposeExtension(request.Name, request.Arguments)
 		}
@@ -131,14 +129,14 @@ func (a *App) runPendingTool() tea.Cmd {
 // callInline makes a call to a tool that is answered in place and leaves its reply to finishCall.
 // budget is the room, in bytes, the conversation has for the reply.
 // the call keeps the snapshot its arguments are resolved with.
-func (a *App) callInline(request contextual.ToolRequest, budget int) tea.Cmd {
+func (a *App) callInline(request session.Call, budget int) tea.Cmd {
 	ctx, cancel := context.WithTimeout(context.Background(), inlineTimeout)
 	call := &toolCall{
-		owner: a.conversation, pending: a.pendingTool, request: request, runtime: a.plugins,
+		owner: a.conversation, request: request, runtime: a.plugins,
 		session: a.Session.ID, generation: a.generation,
 		variables: a.Variables, cancel: cancel, budget: budget,
 	}
-	a.call = call
+	a.taken().made = call
 	command := request.Name + " " + a.Variables.Redact(string(request.Arguments))
 	reply := func(text, summary, failure string) toolReplyMsg {
 		return toolReplyMsg{call: call, evidence: &session.Evidence{Kind: "reply", Tool: request.Name, Command: command, Title: summary, Output: text, Error: failure}}
@@ -251,7 +249,7 @@ func (a *App) unrecorded(result toolReplyMsg) {
 // read is the user's to share first, where reads ask.
 func (a *App) finishCall(result toolReplyMsg) tea.Cmd {
 	a.reconcileCall()
-	call := a.call
+	call := a.made()
 	if call == nil || call != result.call {
 		return nil
 	}
@@ -280,8 +278,8 @@ func (a *App) finishCall(result toolReplyMsg) tea.Cmd {
 	e.Output = cutReply(e.Output, call.budget)
 	a.drainJobs()
 	if !a.storeRuns() {
-		a.cancelCall()
-		a.pendingTool, a.agentStopped = nil, true
+		a.passCall()
+		a.agentStopped = true
 		a.unrecorded(result)
 		return nil
 	}
@@ -302,18 +300,20 @@ func (a *App) finishCall(result toolReplyMsg) tea.Cmd {
 	a.cancelCall()
 	if err != nil {
 		a.notice = err.Error()
-		a.pendingTool, a.agentStopped = nil, true
+		a.passCall()
+		a.agentStopped = true
 		a.unrecorded(result)
 		return nil
 	}
 
 	if err := a.Store.Save(candidate); err != nil {
 		a.notice = "tool reply not saved: " + err.Error()
-		a.pendingTool, a.agentStopped = nil, true
+		a.passCall()
+		a.agentStopped = true
 		a.unrecorded(result)
 		return nil
 	}
-	a.pendingTool = nil
+	a.passCall()
 	if (result.change == nil || !result.change.asks) && (result.read == nil || !result.read.asks) {
 		a.toolCalls++
 	}
@@ -338,14 +338,14 @@ func (a *App) toolNotice(text, shown string) bool {
 func (a *App) deferCall() tea.Cmd {
 	a.notice = "tool call pending; compact context before adding its reply"
 	decline := "pause without making the call"
-	if a.call != nil {
+	if a.made() != nil {
 		decline = "pause; the call was made and its reply is not kept"
 	}
 
 	if a.compactsUnasked() {
 		cmd := a.startCompact()
 		if !a.busy {
-			a.pendingTool, a.agentStopped = nil, true
+			a.abandonCall()
 		}
 		return cmd
 	}
@@ -360,26 +360,24 @@ func (a *App) deferCall() tea.Cmd {
 // the user's answer goes with it, question and row: a call that is still wanted is made again and asks again,
 // and one that is not is told to the model. a change of mode leaves a call and its question as they are.
 func (a *App) reconcileCall() {
-	call := a.call
+	call := a.made()
 	if call == nil {
 		return
 	}
 	moved := call.session != a.Session.ID || call.generation != a.generation
 	ownerChanged := moved || call.runtime != a.plugins
-	if ownerChanged && a.pendingTool == call.pending {
-		a.pendingTool = nil
-	}
-	if !ownerChanged && call.pending == a.pendingTool && a.pendingTool != nil && reflect.DeepEqual(call.request, *a.pendingTool) && !a.agentStopped && call.variables.Equal(a.Variables) {
+	if !ownerChanged && !a.agentStopped && call.variables.Equal(a.Variables) {
 		return
 	}
 
 	waited := call.result != nil && (call.result.read != nil || call.result.change != nil)
 	authorized := a.changeAuthorized()
 	changed := call.result != nil && call.result.change != nil && call.result.change.settled
-	if (changed || authorized) && a.pendingTool == call.pending {
-		a.pendingTool = nil
-	}
 	a.cancelCall()
+	again := !ownerChanged && !changed && !authorized
+	if !again {
+		a.passCall()
+	}
 	if !waited {
 		return
 	}
@@ -407,7 +405,7 @@ func (a *App) reconcileCall() {
 		}
 		return
 	}
-	if !moved && a.pendingTool == nil && !a.agentStopped {
+	if !moved && !again && !a.agentStopped {
 		a.agentStopped = true
 		a.unanswered("the call to "+call.request.Name+" was dropped before the user decided on it: the tools were loaded again. nothing was shared or changed.", "the call to "+call.request.Name+" was dropped: the tools were loaded again", "the tools were loaded again · the request that waited was dropped")
 	}
@@ -415,9 +413,9 @@ func (a *App) reconcileCall() {
 
 // cancelCall drops an outstanding call without consuming the request that asked for it.
 func (a *App) cancelCall() {
-	if a.call != nil {
-		a.revokeCapturedChange(a.call)
-		a.call.cancel()
-		a.call = nil
+	if call := a.made(); call != nil {
+		a.revokeCapturedChange(call)
+		call.cancel()
+		a.taken().made = nil
 	}
 }

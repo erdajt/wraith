@@ -27,7 +27,7 @@ func TestCompletedFileRowEditsOriginalCurrentFile(t *testing.T) {
 		if err := sent(ctx, seen, "wrote notes.py"); err != nil {
 			return err
 		}
-		if err := settled(ctx, loop, func() bool { return !a.busy && a.call == nil }); err != nil {
+		if err := settled(ctx, loop, func() bool { return !a.busy && a.made() == nil }); err != nil {
 			return err
 		}
 		loop(func() tea.Cmd {
@@ -185,7 +185,7 @@ func TestCompletedFileEditorFailureAndOwnership(t *testing.T) {
 					if err := sent(ctx, seen, "wrote notes.txt"); err != nil {
 						return err
 					}
-					if err := settled(ctx, loop, func() bool { return !a.busy && a.call == nil }); err != nil {
+					if err := settled(ctx, loop, func() bool { return !a.busy && a.made() == nil }); err != nil {
 						return err
 					}
 					if err := os.WriteFile(file, []byte("current"), 0640); err != nil {

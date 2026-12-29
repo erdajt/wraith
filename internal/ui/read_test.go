@@ -79,14 +79,14 @@ func TestAReadIsAStepTheUserApprovesInManualMode(t *testing.T) {
 		if err := sent(ctx, seen, "holds: the plan"); err != nil {
 			return err
 		}
-		if err := settled(ctx, loop, func() bool { return !a.busy && a.call == nil }); err != nil {
+		if err := settled(ctx, loop, func() bool { return !a.busy && a.made() == nil }); err != nil {
 			return err
 		}
 		loop(func() tea.Cmd { return peek(a, false) })
 		if err := sent(ctx, seen, "holds: the plan"); err != nil {
 			return errors.New("a second read of a turn allowed to read was held back")
 		}
-		if err := settled(ctx, loop, func() bool { return !a.busy && a.call == nil }); err != nil {
+		if err := settled(ctx, loop, func() bool { return !a.busy && a.made() == nil }); err != nil {
 			return err
 		}
 		loop(func() tea.Cmd { return peek(a, true) })
@@ -117,7 +117,7 @@ func TestAutoModeReadsUnaskedUntilSharingIsTurnedOff(t *testing.T) {
 		if err := sent(ctx, seen, "holds: the plan"); err != nil {
 			return err
 		}
-		if err := settled(ctx, loop, func() bool { return !a.busy && a.call == nil }); err != nil {
+		if err := settled(ctx, loop, func() bool { return !a.busy && a.made() == nil }); err != nil {
 			return err
 		}
 		loop(func() tea.Cmd {
@@ -165,7 +165,7 @@ func TestBlocksModeKeepsWhatAToolAsksForInTheConversationUntilTheUserOpensIt(t *
 		if err := sent(ctx, seen, "holds: the plan"); err != nil {
 			return err
 		}
-		if err := settled(ctx, loop, func() bool { return !a.busy && a.call == nil }); err != nil {
+		if err := settled(ctx, loop, func() bool { return !a.busy && a.made() == nil }); err != nil {
 			return err
 		}
 		loop(func() tea.Cmd { return put(a, "notes.txt", "the new plan") })
@@ -206,7 +206,7 @@ func TestARowThatWaitsOutlivesAChangeOfModeAndNotAReloadOfTheTools(t *testing.T)
 		if err := sent(ctx, seen, "holds: the plan"); err != nil {
 			return err
 		}
-		if err := settled(ctx, loop, func() bool { return !a.busy && a.call == nil }); err != nil {
+		if err := settled(ctx, loop, func() bool { return !a.busy && a.made() == nil }); err != nil {
 			return err
 		}
 		loop(func() tea.Cmd {
@@ -217,10 +217,10 @@ func TestARowThatWaitsOutlivesAChangeOfModeAndNotAReloadOfTheTools(t *testing.T)
 			return err
 		}
 		loop(func() tea.Cmd {
-			a.call.runtime = nil
+			a.made().runtime = nil
 			return nil
 		})
-		return settled(ctx, loop, func() bool { return a.call == nil })
+		return settled(ctx, loop, func() bool { return a.made() == nil })
 	})
 	last := a.Session.Messages[len(a.Session.Messages)-1]
 	if a.held != nil || a.quiet() || a.popup != nil || !a.agentStopped || !strings.Contains(last.Content, "the call to peek was dropped before the user decided on it") {

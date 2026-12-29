@@ -74,8 +74,8 @@ func (c *conversation) activeAnswer(jobs commandActivity) int {
 		owned = c.activeRun.AgentRequested && c.activeRun.Session == c.Session.ID && c.activeRun.Generation == c.generation
 	case c.busy:
 		owned = !c.streamStopped && c.partial.Role == "assistant" || c.partial.Role == "" && c.phase == judgePhase
-	case c.call != nil && c.call.result == nil:
-		owned = c.call.owner == c && c.call.session == c.Session.ID && c.call.generation == c.generation
+	case c.made() != nil && c.made().result == nil:
+		owned = c.made().owner == c && c.made().session == c.Session.ID && c.made().generation == c.generation
 	default:
 		owned = jobs.assistantWaited
 	}

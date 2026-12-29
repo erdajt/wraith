@@ -33,7 +33,7 @@ func launched(t *testing.T, a *App, record runner.Record) string {
 // asked makes the assistant call a tool that is answered in place, and returns what it then read and the row the
 // user sees, once the model has answered the reply.
 func asked(ctx context.Context, loop func(func() tea.Cmd), a *App, name, arguments string) (text, row string, err error) {
-	if err = settled(ctx, loop, func() bool { return !a.busy && a.pendingTool == nil }); err != nil {
+	if err = settled(ctx, loop, func() bool { return !a.busy && a.taken() == nil }); err != nil {
 		return "", "", err
 	}
 	before := 0

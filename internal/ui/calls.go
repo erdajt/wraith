@@ -1,0 +1,64 @@
+package ui
+
+import (
+	"github.com/erdajt/wraith/internal/session"
+)
+
+// pendingCall is one call of the last answer that has not been handed on yet. the calls of an answer are taken
+// up one at a time, in their order: only the first can be taken, and those behind it wait.
+type pendingCall struct {
+	session.Call
+	taken bool
+	made  *toolCall
+}
+
+// queueCalls takes over the calls of an answer, the first of which the turn is at now.
+func (a *App) queueCalls(calls []session.Call) *pendingCall {
+	a.calls = nil
+	for _, call := range calls {
+		a.calls = append(a.calls, &pendingCall{Call: call})
+	}
+	if len(a.calls) == 0 {
+		return nil
+	}
+	a.calls[0].taken = true
+	return a.calls[0]
+}
+
+// taken returns the call the turn is at, until a job, an approval or a reply takes over from it.
+func (c *conversation) taken() *pendingCall {
+	if len(c.calls) == 0 || !c.calls[0].taken {
+		return nil
+	}
+	return c.calls[0]
+}
+
+// made returns the call that is out to a tool answered in place, or whose reply waits to be stored.
+func (c *conversation) made() *toolCall {
+	if call := c.taken(); call != nil {
+		return call.made
+	}
+	return nil
+}
+
+// waitingCalls returns the calls the turn has not come to.
+func (c *conversation) waitingCalls() []*pendingCall {
+	if c.taken() != nil {
+		return c.calls[1:]
+	}
+	return c.calls
+}
+
+// passCall takes the current call out of the queue: something else answers for it from here on, or nothing does.
+func (a *App) passCall() {
+	if a.taken() != nil {
+		a.cancelCall()
+		a.calls = a.calls[1:]
+	}
+}
+
+// dropCalls forgets every call of the last answer, for a conversation that goes on with something else.
+func (a *App) dropCalls() {
+	a.reconcileCall()
+	a.calls = nil
+}

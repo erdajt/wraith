@@ -80,7 +80,7 @@ func TestQueuedPromptTravelsWithTheToolReply(t *testing.T) {
 	a.toolCalls = 0
 
 	calls(a, "hold", `{}`)
-	a.Update(answer(a.call, "the answer"))
+	a.Update(answer(a.made(), "the answer"))
 	a.syncJobs()
 	drain(t, a)
 

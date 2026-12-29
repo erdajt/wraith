@@ -45,8 +45,9 @@ func (a *App) sessionCommand(name, arg string) tea.Cmd {
 		a.cancelAdmission()
 		a.Session = s
 		a.proposal = nil
-		a.toolCalls, a.pendingTool, a.further = 0, nil, nil
+		a.toolCalls = 0
 		a.generation, a.agentStopped = "", true
+		a.dropCalls()
 		a.dropHeld()
 		a.thinkingExpanded = map[string]bool{}
 		a.resetChatNavigation()

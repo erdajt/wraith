@@ -194,9 +194,10 @@ func TestResponseHeadingRequiresCurrentAssistantWork(t *testing.T) {
 					want = -1
 				}
 			case "inline", "stale inline":
-				a.call = &toolCall{owner: a.conversation, session: a.Session.ID, generation: a.generation, cancel: func() {}}
+				a.queueCalls([]session.Call{{Name: "lookup"}})
+				a.taken().made = &toolCall{owner: a.conversation, session: a.Session.ID, generation: a.generation, cancel: func() {}}
 				if state == "stale inline" {
-					a.call.generation, want = "old", -1
+					a.made().generation, want = "old", -1
 				}
 			case "assistant execution", "user execution", "stale execution":
 				a.busy, a.executing = true, true

@@ -379,8 +379,8 @@ func (a *App) Close() {
 			if c.policyCancel != nil {
 				c.policyCancel()
 			}
-			if c.call != nil {
-				c.call.cancel()
+			if c.made() != nil {
+				c.made().cancel()
 			}
 		}
 		close(a.done)

@@ -40,7 +40,7 @@ func TestDraftRejectBlocksLateSuccess(t *testing.T) {
 				t.Fatalf("invalid late command fixture: %v", err)
 			}
 			a.Update(streamMsg{Serial: a.streamSerial, Final: true, Chunk: ollama.Response{Message: session.Message{Role: "assistant", Content: late}}})
-			if a.busy || !a.agentStopped || a.proposal != nil || a.pendingTool != nil || a.call != nil || len(a.jobs.Snapshot()) != 0 {
+			if a.busy || !a.agentStopped || a.proposal != nil || a.taken() != nil || a.made() != nil || len(a.jobs.Snapshot()) != 0 {
 				t.Fatal("late successful response admitted an action")
 			}
 			saved, err := a.Store.Load(a.Session.ID)

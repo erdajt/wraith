@@ -90,7 +90,7 @@ func TestShippedFileToolsPreviewReceivedArguments(t *testing.T) {
 						}
 						a.feedInput(":q")
 						a.Update(tea.KeyMsg{Type: tea.KeyEnter})
-						if a.inspection != nil || a.editing || a.call != nil || a.pendingTool != nil || a.proposal != nil || a.held != nil || len(a.jobs.Snapshot()) != 0 || len(a.Session.Messages) != 0 {
+						if a.inspection != nil || a.editing || a.made() != nil || a.taken() != nil || a.proposal != nil || a.held != nil || len(a.jobs.Snapshot()) != 0 || len(a.Session.Messages) != 0 {
 							t.Error("inspection dispatched work or failed to return")
 						}
 						return nil

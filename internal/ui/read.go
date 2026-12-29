@@ -12,10 +12,10 @@ type fileRead struct {
 
 // wanted returns the read of a file that waits for the user's answer in this conversation.
 func (a *App) wanted() *fileRead {
-	if a.call == nil || a.call.result == nil {
+	if a.made() == nil || a.made().result == nil {
 		return nil
 	}
-	return a.call.result.read
+	return a.made().result.read
 }
 
 // readAsks says whether the user decides before the assistant is given a file a tool read for it. they do
@@ -38,7 +38,7 @@ func (a *App) offerRead(result toolReplyMsg) tea.Cmd {
 		return a.finishCall(result)
 	}
 	r.asks = true
-	a.call.result = &result
+	a.made().result = &result
 	return a.propose("file read", a.Variables.Redact(result.evidence.Message().Activity().Headline), func() tea.Cmd {
 		a.readDialog(r)
 		a.cautious()
@@ -73,9 +73,9 @@ func (a *App) readAction(action string) tea.Cmd {
 			a.readsAllowed = a.generation
 		}
 		a.popup, r.settled = nil, true
-		return a.finishCall(*a.call.result)
+		return a.finishCall(*a.made().result)
 	case "view":
-		a.showPreview("read-preview", "what the assistant would read · "+a.Variables.Redact(a.pathShown(r.Path)), a.Variables.Redact(a.call.result.evidence.Output))
+		a.showPreview("read-preview", "what the assistant would read · "+a.Variables.Redact(a.pathShown(r.Path)), a.Variables.Redact(a.made().result.evidence.Output))
 		a.popup.Hints = "esc returns to the question"
 	case "cancel":
 		a.declineRead()

@@ -128,7 +128,7 @@ func TestFullscreenPreviewCancellationCannotRestorePermission(t *testing.T) {
 					_, cmd := a.Update(tea.KeyMsg{Type: tea.KeyCtrlC})
 					return cmd
 				})
-				if err := settled(ctx, loop, func() bool { return a.popup == nil && a.call == nil }); err != nil {
+				if err := settled(ctx, loop, func() bool { return a.popup == nil && a.made() == nil }); err != nil {
 					return fmt.Errorf("%s left a permission alive: %w", mode, err)
 				}
 				loop(func() tea.Cmd { return a.closePreview(a.popup) })

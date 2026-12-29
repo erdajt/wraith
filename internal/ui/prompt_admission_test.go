@@ -124,7 +124,7 @@ func TestPromptPreparationKeepsRealPermissionMenus(t *testing.T) {
 					return err
 				}
 				loop(func() tea.Cmd {
-					if a.popup == menu || a.proposal != nil || a.call != nil || a.generation == generation {
+					if a.popup == menu || a.proposal != nil || a.made() != nil || a.generation == generation {
 						failure = errors.New("successful replacement retained the superseded request")
 					}
 					if len(seen) != 1 {

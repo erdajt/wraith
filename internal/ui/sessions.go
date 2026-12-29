@@ -65,8 +65,9 @@ func (a *App) resume(id string) tea.Cmd {
 	}
 	a.resetPrompt(draft)
 	a.resetChatNavigation()
-	a.toolCalls, a.pendingTool, a.further = 0, nil, nil
+	a.toolCalls = 0
 	a.generation, a.agentStopped = "", true
+	a.dropCalls()
 	a.dropHeld()
 	a.pendingAgent = false
 	a.proposal = nil

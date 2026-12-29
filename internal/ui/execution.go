@@ -415,11 +415,11 @@ func (a *App) advanceConversation() tea.Cmd {
 	if cmd := a.detachAwaited(); cmd != nil {
 		return cmd
 	}
-	if a.pendingTool != nil {
+	if a.taken() != nil {
 		if !a.paused() {
 			a.storeRuns()
 		}
-		return a.runPendingTool()
+		return a.runCall()
 	}
 	if cmd := a.sendQueued(); cmd != nil {
 		return cmd

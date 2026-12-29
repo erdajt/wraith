@@ -263,7 +263,7 @@ func (a *App) normal() bool {
 // cancelAll ends the reply being written and stops every agent the user's conversation started.
 func (a *App) cancelAll() {
 	root, stopped := a.root(), 0
-	asked := root.proposal != nil || root.held != nil || root.pendingTool != nil
+	asked := root.proposal != nil || root.held != nil || root.taken() != nil
 	live := !root.agentStopped
 	for _, c := range a.background {
 		if c.Session.Parent == root.Session.ID && !c.ended && c.ending == "" {

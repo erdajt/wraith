@@ -80,7 +80,7 @@ func TestPromptEditRestoresTheFilesOfItsTurn(t *testing.T) {
 	})
 	idle := func(calls int32) func() bool {
 		return func() bool {
-			return requests.Load() == calls && !a.busy && a.call == nil && a.admission == nil && a.historyWork == nil && len(a.capturedJobs) == 0 && len(a.jobs.Snapshot()) == 0
+			return requests.Load() == calls && !a.busy && a.made() == nil && a.admission == nil && a.historyWork == nil && len(a.capturedJobs) == 0 && len(a.jobs.Snapshot()) == 0
 		}
 	}
 	a.Prompt.Set("write the notes")

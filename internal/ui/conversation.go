@@ -5,7 +5,6 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/erdajt/wraith/internal/contextual"
 	"github.com/erdajt/wraith/internal/ollama"
 	"github.com/erdajt/wraith/internal/provider"
 	"github.com/erdajt/wraith/internal/runner"
@@ -45,9 +44,7 @@ type conversation struct {
 	toolCalls                      int
 	cuts                           int
 
-	pendingTool  *contextual.ToolRequest
-	further      []session.Call
-	call         *toolCall
+	calls        []*pendingCall
 	proposal     *proposal
 	policySerial uint64
 	judgeSerial  uint64

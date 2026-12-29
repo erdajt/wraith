@@ -129,7 +129,7 @@ func TestDraftStreamRefreshesBeforeNativeCompletion(t *testing.T) {
 				if a.statusSnapshot()["activity"] != wantActivity {
 					failure = errors.New("live request did not publish its actual preparation activity")
 				}
-				if !a.busy || a.drafts.status != "" || a.proposal != nil || a.pendingTool != nil || a.popup != nil || len(a.jobs.Snapshot()) != 0 || len(a.Session.Messages) != 1 {
+				if !a.busy || a.drafts.status != "" || a.proposal != nil || a.taken() != nil || a.popup != nil || len(a.jobs.Snapshot()) != 0 || len(a.Session.Messages) != 1 {
 					failure = errors.New("draft changed execution or history before final response")
 				}
 				if a.drafts.prose != a.partial.Content || a.drafts.omitted != 0 {

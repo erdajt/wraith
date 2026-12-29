@@ -226,12 +226,12 @@ func (a *App) admitPrompt(m promptHistoryMsg) tea.Cmd {
 		if a.popup != nil && slices.Contains([]string{"approval", "command-preview", "modify-command", "command-policy"}, a.popup.Kind) {
 			a.popup = nil
 		}
-		a.cuts, a.pendingTool, a.further, a.pendingAgent = 0, nil, nil, false
-		a.reconcileCall()
+		a.cuts, a.pendingAgent = 0, false
+		a.dropCalls()
 		a.dropHeld()
 		return a.startChatSubmission(submission)
 	}
-	a.dropFurther("the user sent a new prompt first")
+	a.dropWaiting("the user sent a new prompt first")
 	return a.continueEvidence()
 }
 
@@ -246,9 +246,9 @@ func (a *App) promptWithdrawal() (session.Message, bool) {
 		return session.Message{Role: "notice", Content: "the previous file change was authorized before the new prompt; its outcome is being saved. inspect the file before changing it again.", Shown: "file change outcome is being saved"}, true
 	case a.offered() != nil && !a.offered().settled:
 		return session.Message{Role: "notice", Content: "the change the last tool call asked for was not made: the user sent a new prompt before deciding on it.", Shown: "the change was not made: you sent a prompt first"}, true
-	case a.pendingTool != nil && a.call != nil:
+	case a.made() != nil:
 		return session.Message{Role: "notice", Content: "the last tool call was made, but its reply was not kept: the user sent a new prompt first.", Shown: "the last tool call's reply was not kept: you sent a prompt first"}, true
-	case a.proposal != nil && a.proposal.Continue || a.pendingTool != nil:
+	case a.proposal != nil && a.proposal.Continue || a.taken() != nil:
 		return session.Message{Role: "notice", Content: "the last request was not run: the user sent a new prompt before deciding on it.", Shown: "the last request was not run: you sent a prompt first"}, true
 	}
 	return session.Message{}, false

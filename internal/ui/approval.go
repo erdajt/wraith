@@ -111,14 +111,14 @@ func (a *App) stopAgent(cause string) {
 	a.streamStopped = true
 	a.endDrafts("cancelled", a.partial.Content)
 	a.modelWait = ""
-	a.pendingTool = nil
+	a.passCall()
 	switch cause {
 	case "decline":
-		a.dropFurther("the user declined the one before them")
+		a.dropWaiting("the user declined the one before them")
 	case "user":
-		a.dropFurther("the user stopped the turn")
+		a.dropWaiting("the user stopped the turn")
 	default:
-		a.dropFurther("the turn was stopped")
+		a.dropWaiting("the turn was stopped")
 	}
 	a.agentStopped = true
 	a.pendingAgent = false
@@ -130,7 +130,7 @@ func (a *App) stopAgent(cause string) {
 // interrupt ends what the assistant's turn is doing, for the user. with nothing in flight it changes nothing,
 // so a stray cancel does not keep the completion of a job still running from reaching the assistant.
 func (a *App) interrupt() {
-	engaged := a.admission != nil || a.busy || a.proposal != nil || a.held != nil || a.pendingTool != nil || a.call != nil || a.pendingAgent || a.policyCancel != nil
+	engaged := a.admission != nil || a.busy || a.proposal != nil || a.held != nil || a.taken() != nil || a.pendingAgent || a.policyCancel != nil
 	if !engaged && a.awaitsCommand() {
 		engaged = true
 		a.notice = "cancelled"
@@ -182,7 +182,7 @@ func (a *App) outOfCalls() bool {
 // job that finishes starts a new count, so the turn is not stopped for good.
 func (a *App) refuseCall(what string) {
 	limit := a.Config.Execution.ToolCalls
-	a.dropFurther("this turn has made its tool calls")
+	a.dropWaiting("this turn has made its tool calls")
 	a.unanswered(fmt.Sprintf("the %s was not made: this turn has made its %d tool calls and ends here. it continues when the user sends a prompt or a background job finishes.", what, limit),
 		fmt.Sprintf("the %s did not run: this turn has made its %d tool calls · send a prompt to go on", what, limit), "tool call limit reached · the assistant continues when a job finishes or you send a prompt")
 }

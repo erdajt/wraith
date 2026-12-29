@@ -155,7 +155,7 @@ func TestCapturedChangeCancellationTracksAuthorization(t *testing.T) {
 			if authorized {
 				want = "settled"
 			}
-			if err != nil || len(history.Records) != 1 || history.Records[0].Status != want || a.historyWork != nil || a.call != nil || len(answers(a)) != 0 || len(seen) != 0 {
+			if err != nil || len(history.Records) != 1 || history.Records[0].Status != want || a.historyWork != nil || a.made() != nil || len(answers(a)) != 0 || len(seen) != 0 {
 				t.Fatalf("cancelled caller escaped settlement: history=%+v err=%v notice=%q", history, err, a.notice)
 			}
 			if authorized && (readErr != nil || string(data) != "assistant") || !authorized && !errors.Is(readErr, os.ErrNotExist) {
@@ -271,11 +271,11 @@ func TestCapturedChangeLoadFailureReleasesWithoutReservation(t *testing.T) {
 		loop(func() tea.Cmd {
 			a.loading = true
 			a.finishHistory(ready)
-			if a.historyWork != nil || a.call == nil || a.call.result == nil || a.call.result.change != nil || a.call.result.evidence.Error == "" {
+			if a.historyWork != nil || a.made() == nil || a.made().result == nil || a.made().result.change != nil || a.made().result.evidence.Error == "" {
 				err = errors.New("loading discarded the retained failure reply")
 			}
 			a.loading = false
-			return a.runPendingTool()
+			return a.runCall()
 		})
 		if err != nil {
 			return err

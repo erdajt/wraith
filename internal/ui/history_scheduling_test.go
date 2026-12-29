@@ -12,7 +12,7 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/erdajt/wraith/internal/contextual"
+	"github.com/erdajt/wraith/internal/session"
 )
 
 func TestCapturedReplyRetiresBeforeQueuedPromptAcquiresHistory(t *testing.T) {
@@ -91,8 +91,8 @@ func TestSafeJudgeResultKeepsAnApprovalAcrossHistoryWork(t *testing.T) {
 			auto(t, a)
 			a.reading = true
 			if tool {
-				a.pendingTool = &contextual.ToolRequest{Tool: "extension", Name: "inspect", Arguments: []byte(`{"message":"retained"}`)}
-				a.runPendingTool()
+				a.queueCalls([]session.Call{{Name: "inspect", Arguments: []byte(`{"message":"retained"}`)}})
+				a.runCall()
 			} else {
 				asks(a, ": retained")
 			}
