@@ -298,8 +298,8 @@ func (a *App) unsent() (string, bool) {
 	return a.owedWhy, a.paused() && a.canContinue() && len(a.queued) > 0
 }
 
-// finish removes the current background conversation and hands its report to whoever started it. the user hears of a
-// failure where nobody else does.
+// finish removes the current background conversation and hands its report to whoever started it. the user hears of an
+// end without an answer where nobody else does.
 func (a *App) finish(reason, notice string) {
 	c := a.conversation
 	report := conversationReport{Session: a.Session.ID, Name: a.Session.Label, Reason: reason, Notice: a.Variables.Redact(notice)}
@@ -312,8 +312,8 @@ func (a *App) finish(reason, notice string) {
 	a.unlend()
 	if c.report != nil {
 		c.report(report)
-	} else if reason == "failed" && !a.onScreen() {
-		a.shown.notice = a.named(c) + " failed: " + report.Notice
+	} else if (reason == "failed" || reason == "ended") && !a.onScreen() {
+		a.shown.notice = a.named(c) + " " + reason + ": " + report.Notice
 	}
 }
 
