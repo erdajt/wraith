@@ -115,7 +115,7 @@ func TestCloseSettlesCapturedCommandAtItsActualBoundary(t *testing.T) {
 				t.Fatal(err)
 			}
 			if !launched {
-				_, err := a.history().Load(a.historyWork.command.proposal.launch.ID)
+				_, err := a.history().Load(a.historyWork.command.record.ID)
 				if before.State.Exists || len(a.jobs.Snapshot()) != 0 || !errors.Is(err, os.ErrNotExist) {
 					t.Fatal("command ran before actor authorization")
 				}

@@ -154,7 +154,7 @@ func settleClosedHistory(operation *historyOperation) error {
 	if operation.file != nil {
 		_, err = capturedChangeRecord(history, identity, operation.file.change)
 	} else {
-		_, err = capturedCommandRecords(history, identity, operation.command.proposal.launch)
+		_, err = capturedCommandRecords(history, identity, operation.command.record)
 	}
 	if err != nil {
 		return err
