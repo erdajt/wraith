@@ -243,38 +243,38 @@ func (a *App) finishCompact(m compactMsg) tea.Cmd {
 }
 
 // declineOverflow keeps the context as it is: nothing pending is sent, and queued prompts return to the draft. a
-// request that waits to be decided on stays.
+// request that waits to be decided on stays, and so does any call when the room was for a prompt of the user's.
 func (a *App) declineOverflow() {
+	sending := a.pendingPrompt != ""
 	a.pendingPrompt = ""
 	a.pendingAgent = false
-	if a.proposal == nil || a.proposal.call == nil {
-		a.loseReply()
-		a.passCall()
+	if !sending && (a.proposal == nil || a.proposal.call == nil) {
+		a.giveUpCall("the user declined to compact the full conversation", "you declined to compact the conversation")
 	}
 	a.restoreQueued()
 }
 
-// abandonCall ends the turn at a call that could not be given room. a file it asked about or changed is
-// settled as for any call that is dropped; the reply of another is lost. one that waits to be decided on needs no
-// room yet and stays.
+// abandonCall ends the turn at a call that could not be given room. one that waits to be decided on needs no room
+// yet and stays.
 func (a *App) abandonCall() {
 	if a.proposal != nil && a.proposal.call != nil {
 		return
 	}
 	a.agentStopped = true
-	if call := a.made(); call != nil && call.result != nil && (call.result.read != nil || call.result.change != nil) {
-		a.reconcileCall()
-	}
-	a.loseReply()
-	a.passCall()
+	a.giveUpCall("compaction failed", "compaction failed")
 }
 
-// loseReply gives up the reply a full conversation has no room for and tells the model the call was made.
-func (a *App) loseReply() {
-	if call := a.made(); call != nil && call.result != nil {
-		a.toolNotice("the last tool call was made, but its reply was not kept: the conversation had no room for it.", "")
-		a.cancelCall()
+// giveUpCall takes the current call out of the turn with everything it asks, and tells the model once what became
+// of it and why.
+func (a *App) giveUpCall(by, shown string) {
+	if a.taken() == nil {
+		return
 	}
+	end, _ := a.unfinished(by, shown)
+	a.passCall()
+	a.closeQuestion("room")
+	a.closeQuestion("change")
+	a.unanswered(end.Content, end.Shown, a.notice)
 }
 
 // declineCompact persists a decline and starts compaction after the third refusal.

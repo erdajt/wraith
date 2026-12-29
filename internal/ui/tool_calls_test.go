@@ -292,19 +292,20 @@ func TestFailedReplySaveLeavesTheConversationUnchanged(t *testing.T) {
 }
 
 // TestToolCallWaitsForRoomInTheContext asks to compact before a call whose reply would not fit, and makes no call
-// when the user declines.
+// but says so when the user declines.
 func TestToolCallWaitsForRoomInTheContext(t *testing.T) {
 	a := pluginFixture(t, inlineTools)
 	a.generation, a.agentStopped = session.ID(), false
 	a.Session.Messages = []session.Message{{Role: "user", Content: strings.Repeat("long context ", 3000)}}
 	a.queueCalls([]session.Call{{Name: "lookup", Arguments: []byte(`{"key":"alpha"}`)}})
+	a.pendingPrompt = "a prompt whose compaction could not start"
 	a.runCall()
 	if a.popup == nil || a.popup.Kind != "overflow" || a.taken() == nil || a.made() != nil || a.toolCalls != 0 || len(a.Session.Messages) != 1 {
 		t.Fatal("the call was made before compaction")
 	}
 	a.menuKey(key("n"))
-	if a.taken() != nil || a.made() != nil || a.toolCalls != 0 || len(a.Session.Messages) != 1 {
-		t.Fatal("a declined compaction still made the call")
+	if a.taken() != nil || a.made() != nil || a.toolCalls != 0 || len(a.Session.Messages) != 2 || !strings.Contains(a.Session.Messages[1].Content, "the last request was not run: the user declined to compact") {
+		t.Fatalf("a declined compaction made the call or left it unanswered: %+v", a.Session.Messages[1:])
 	}
 }
 

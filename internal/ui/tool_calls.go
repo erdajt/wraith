@@ -237,21 +237,10 @@ func (a *App) finishCall(result toolReplyMsg) tea.Cmd {
 	return a.continueEvidence()
 }
 
-// toolNotice stores a reply the workspace wrote for a tool request and reports whether it was saved.
-// shown is what its row says to the user where the reply is worded for the model.
-func (a *App) toolNotice(text, shown string) bool {
-	candidate := a.Session.Clone()
-	candidate.Add(session.Message{Role: "notice", Content: text, Shown: shown})
-	if err := a.Store.Save(candidate); err != nil {
-		a.notice = "tool reply not saved: " + err.Error()
-		return false
-	}
-	a.Session = candidate
-	return true
-}
-
-// deferCall requests compaction while keeping the pending call, or pauses the turn if compaction cannot start.
+// deferCall requests compaction while keeping the pending call, or pauses the turn if compaction cannot start. the
+// room is for the call, whatever prompt an earlier compaction was to make room for.
 func (a *App) deferCall() tea.Cmd {
+	a.pendingPrompt = ""
 	a.notice = "tool call pending; compact context before adding its reply"
 	decline := "pause without making the call"
 	if a.made() != nil {
