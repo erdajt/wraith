@@ -497,6 +497,47 @@ func TestACommandThatEndsAtOnceStillAnswersItsCall(t *testing.T) {
 	}
 }
 
+// TestAPromptToAnAgentFollowsTheAnswerOfItsCall lets the agent go on without its job and drops no call.
+func TestAPromptToAnAgentFollowsTheAnswerOfItsCall(t *testing.T) {
+	a, _ := gatedApp(t)
+	loadPlugins(t, a, worker)
+	signal, open := latch(t)
+	asks := "```wraith-tool\n{\"tool\":\"extension\",\"name\":\"work\",\"arguments\":{\"command\":\"echo on; " + signal + "\"}}\n```"
+	modelCalls(a, func(all string) string {
+		if strings.Contains(all, "and this") {
+			return "all done"
+		}
+		return asks
+	})
+	runWorkspace(t, a, nil, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+		var c *conversation
+		loop(func() (cmd tea.Cmd) {
+			c, cmd, _ = a.startConversation(conversationSpec{Prompt: "go"}, func(conversationReport) {})
+			return cmd
+		})
+		if err := printing(ctx, a, loop); err != nil {
+			return err
+		}
+		loop(func() tea.Cmd {
+			cmd, err := a.sendConversation(c, "and this", false)
+			if err != nil {
+				t.Error(err)
+			}
+			return cmd
+		})
+		err := settled(ctx, loop, func() bool { return c.Session.Messages[len(c.Session.Messages)-1].Content == "all done" })
+		open()
+		roles := []string{}
+		for _, m := range c.Session.Messages {
+			roles = append(roles, m.Role)
+		}
+		if !slices.Equal(roles, []string{"user", "assistant", "notice", "user", "assistant"}) || !strings.Contains(c.Session.Messages[2].Content, "the call goes on as job") {
+			t.Errorf("%v %+v", roles, c.Session.Messages)
+		}
+		return err
+	})
+}
+
 // TestAJobACrashInterruptedReachesItsPackage brings it back when its conversation is opened again.
 func TestAJobACrashInterruptedReachesItsPackage(t *testing.T) {
 	a := pluginFixture(t, starter)

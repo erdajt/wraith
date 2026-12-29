@@ -119,10 +119,10 @@ func (a *App) submit() tea.Cmd {
 }
 
 // sendQueued starts a turn for prompts queued while the conversation was taken, once nothing else holds it.
-// an open dialog is answered first, and a tool reply never gets here, because its own model call carries the queue.
+// an open dialog is answered first, and so is a call that is out: its own model call carries the queue.
 // a request that could not even be shown is superseded, as a submitted prompt supersedes it.
 func (a *App) sendQueued() tea.Cmd {
-	if len(a.queued) == 0 || !a.canContinue() {
+	if len(a.queued) == 0 || a.taken() != nil || !a.canContinue() {
 		return nil
 	}
 	if a.paused() || a.withheld() != "" {
