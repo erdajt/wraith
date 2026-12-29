@@ -87,17 +87,20 @@ func TestAConversationEndsAfterItsPromptToldAResult(t *testing.T) {
 	}
 }
 
-// TestAStoppedTurnKeepsItsCount does not get new calls from a command that ends after the stop.
+// TestAStoppedTurnKeepsItsCount does not get new calls from a command that ends after the stop, as a turn does that
+// goes on with it.
 func TestAStoppedTurnKeepsItsCount(t *testing.T) {
-	a := fixture(t)
-	id := endedRun(a, a.Session.ID, "evidence", time.Now())
-	r := a.pendingRuns[id]
-	r.Notify = true
-	a.pendingRuns[id] = r
-	a.agentStopped, a.toolCalls = true, 5
-	a.deliver()
-	if a.toolCalls != 5 || !slices.Equal(a.Session.DeliveredRuns, []string{id}) {
-		t.Fatalf("%d calls counted, told %v", a.toolCalls, a.Session.DeliveredRuns)
+	for _, stopped := range []bool{true, false} {
+		a := fixture(t)
+		id := endedRun(a, a.Session.ID, "evidence", time.Now())
+		r := a.pendingRuns[id]
+		r.Notify = true
+		a.pendingRuns[id] = r
+		a.agentStopped, a.toolCalls, a.refused = stopped, 5, 3
+		a.storeDeliveries()
+		if kept := a.toolCalls == 5 && a.refused == 3; kept != stopped || a.toolCalls+a.refused != 0 && !kept || !slices.Equal(a.Session.DeliveredRuns, []string{id}) {
+			t.Fatalf("stopped %t: %d calls and %d refusals counted, told %v", stopped, a.toolCalls, a.refused, a.Session.DeliveredRuns)
+		}
 	}
 }
 

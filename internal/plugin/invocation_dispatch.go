@@ -21,9 +21,9 @@ func (r *Runtime) BeginInvocation(ctx context.Context, request InvocationRequest
 			callback := map[string]string{"models": provider.Models, "show": provider.Show, "chat": provider.Chat}[binding.Method]
 			matched = matched || callback != "" && binding == (InvocationBinding{"provider", provider.Name, binding.Method, provider.Owner, provider.Lease, callback, provider.Revision})
 		}
-	} else if binding.Kind == "tool" && binding.Method == "run" {
+	} else if binding.Kind == "tool" {
 		for _, tool := range r.manifest.Tools {
-			matched = matched || binding == (InvocationBinding{"tool", tool.Name, "run", tool.Owner, tool.Lease, tool.Callback, tool.Revision})
+			matched = matched || binding == tool.Binding("run") || tool.Prepare != "" && binding == tool.Binding("prepare")
 		}
 	} else if binding.Kind == "gate" {
 		matched = slices.ContainsFunc(r.manifest.Gates, func(gate GateDefinition) bool { return binding == gate.Binding() })

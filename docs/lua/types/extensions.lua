@@ -75,7 +75,7 @@ function wraith.hooks.remove(id) end
 ---@field arguments table
 ---@field session string the conversation that made the call; ctx.session may be another one
 ---@field directory string
----@field details? Wraith.CommandDetails
+---@field details? Wraith.CommandDetails|Wraith.PreparedDetails
 ---@class Wraith.GateDecision
 ---@field decision 'allow'|'deny'|'stop'|'replace'
 ---@field text? string what the assistant is told of a refusal
@@ -199,6 +199,19 @@ function wraith.providers.unregister(name) end
 ---@field directory string
 ---@field session? string for a tool answered in place: the conversation that made the call
 ---@field budget? integer for a tool answered in place: the bytes the conversation has room for in the reply
+---@field state? Wraith.JSON what prepare left for this call
+---@class Wraith.PrepareInput
+---@field id string of the call
+---@field arguments table resolved local values
+---@field session string the conversation that made the call
+---@field directory string
+---@class Wraith.PreparedDetails
+---@field kind 'text'|'diff'|'read'
+---@field text string
+---@field path? string
+---@class Wraith.PreparedCall
+---@field details? Wraith.PreparedDetails shown to the gates and in the full request
+---@field state? Wraith.JSON given back to run as ctx.data.state
 ---@class Wraith.ToolPreview
 ---@field subject? string JSON pointer to the preview label
 ---@field text? string JSON pointer to proposed content
@@ -212,6 +225,7 @@ function wraith.providers.unregister(name) end
 ---@field preview? Wraith.ToolPreview display-only selectors, at most 4 KiB combined
 ---@field free_text? boolean the arguments carry text that is not the model's own, such as a file's: a reference to a variable nobody set stays as written
 ---@field parameters Wraith.Schema object root required; references are unsupported
+---@field prepare? fun(ctx: Wraith.Context<Wraith.PrepareInput>) looks at what a call would do before its gates are asked; finishes with Wraith.PreparedCall within 30 seconds and changes nothing
 ---@field run fun(ctx: Wraith.Context<Wraith.ToolInput>) emit and finish arbitrary bounded json
 ---@class Wraith.ToolsAPI
 wraith.tools = wraith.tools or {}

@@ -33,9 +33,9 @@ type gate struct {
 // gateID tells one gate from another, and from what it was before it was replaced.
 type gateID struct{ name, revision string }
 
-// gateIDs lists the gates there are now, in the order they are asked.
-func (a *App) gateIDs() []gateID {
-	gates := a.decides()
+// gateIDs lists the gates there are now for a call, in the order they are asked.
+func (a *App) gateIDs(call *pendingCall) []gateID {
+	gates := a.decides(call)
 	ids := make([]gateID, len(gates))
 	for i, g := range gates {
 		ids[i] = gateID{g.name, g.revision}
@@ -99,7 +99,7 @@ func (g *gating) close() {
 // gated reports whether a call has a gate before it. what the gates allowed holds for the gates, the tools and the
 // private values it was asked with, and for no others.
 func (a *App) gated(call *pendingCall) bool {
-	g, now := &call.gating, a.gateIDs()
+	g, now := &call.gating, a.gateIDs(call)
 	if g.answer != nil {
 		return true
 	}
@@ -112,7 +112,7 @@ func (a *App) gated(call *pendingCall) bool {
 // regate answers for gates that are not those the call began with. one that is gone cannot allow the call any more, so
 // the call is refused. otherwise it begins again at the first.
 func (a *App) regate(call *pendingCall) {
-	now := a.gateIDs()
+	now := a.gateIDs(call)
 	if g := &call.gating; g.began == nil || slices.Equal(g.began, now) {
 		return
 	}
@@ -161,12 +161,12 @@ func (a *App) askGates(call *pendingCall) tea.Cmd {
 	if call.gating.asking != nil {
 		return nil
 	}
-	gates := a.decides()
+	gates := a.decides(call)
 	if call.gating.passed == len(gates) {
 		return a.runCall()
 	}
 
-	call.gating.began = a.gateIDs()
+	call.gating.began = a.gateIDs(call)
 	asked, owner := gates[call.gating.passed], a.conversation
 	ctx, cancel := context.WithCancel(context.Background())
 	call.gating.asking, call.gating.cancel = ctx, cancel
@@ -176,7 +176,7 @@ func (a *App) askGates(call *pendingCall) tea.Cmd {
 				return nil
 			}
 			call.gating.close()
-			if err == nil || slices.Equal(call.gating.began, a.gateIDs()) {
+			if err == nil || slices.Equal(call.gating.began, a.gateIDs(call)) {
 				call.gating.answer = checked(asked.name, call, d, err)
 			}
 			return a.runCall()
@@ -221,8 +221,9 @@ func (a *App) settleGate(call *pendingCall, d decision) tea.Cmd {
 		return a.runCall()
 	case "replace":
 		call.gating.answer = nil
-		if !d.edited {
-			call.gating.round++
+		call.gating.round++
+		if d.edited {
+			call.gating.round = 0
 		}
 		by := "the " + call.gating.began[call.gating.passed].name + " check"
 		if d.edited {

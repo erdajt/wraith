@@ -122,3 +122,61 @@ func TestAGateOfAPackageThatGoesAwayLetsNothingRun(t *testing.T) {
 		}
 	}
 }
+
+const preparedTools = `
+local function prepare(ctx)
+ local key = ctx.data.arguments.key
+ if key == "broken" then error("cannot look") end
+ if key == "odd" then wraith.invocation.finish(ctx.invocation.id, {details={kind="picture",text=""}}) return end
+ wraith.invocation.finish(ctx.invocation.id, {details={kind="diff",text="+"..key,path=ctx.data.directory.."/notes"},state={seen=key}})
+end
+local function run(ctx) wraith.invocation.finish(ctx.invocation.id, "state "..wraith.json.encode(ctx.data.state)) end
+local parameters = {type="object",required={"key"},properties={key={type="string"}}}
+wraith.tools.register("place",{description="in place",inline=true,parameters=parameters,prepare=prepare,run=run})
+wraith.tools.register("job",{description="as a job",approval="none",parameters=parameters,prepare=prepare,run=run})
+`
+
+// TestAToolLooksBeforeItsCallIsDecidedOn shows what a tool found to the gates, with references, gives it its state
+// back, looks again after a change, and refuses the call when it could not look.
+func TestAToolLooksBeforeItsCallIsDecidedOn(t *testing.T) {
+	for _, name := range []string{"place", "job"} {
+		for key, c := range map[string]struct {
+			gates bool
+			asked int
+			told  string
+		}{
+			"private.example": {true, 1, `state {"seen":"wraith::TARGET"}`},
+			"alone":           {false, 0, `state {"seen":"alone"}`},
+			"changed":         {true, 2, `state {"seen":"again"}`},
+			"broken":          {true, 0, "cannot look"},
+			"odd":             {true, 0, "it gave no valid answer"},
+		} {
+			a := pluginFixture(t, preparedTools)
+			modelCalls(a, func(string) string { return "noted" })
+			a.dangerous, a.generation, a.agentStopped = true, "turn", false
+			a.environmentCommand("set TARGET=private.example", false)
+			a.popup, a.gates = nil, nil
+			asked, saw := 0, ""
+			if c.gates {
+				a.gates = []gate{says("guard", &asked, func(call *pendingCall) (decision, error) {
+					data, err := a.gateData(call)
+					saw = string(data)
+					if key == "changed" && asked == 1 {
+						return decision{Verdict: "replace", Arguments: json.RawMessage(`{"key":"again"}`)}, err
+					}
+					return decision{Verdict: "allow"}, err
+				})}
+			}
+			cmd, id := makes(a, name, `{"key":"`+key+`"}`)
+			runWorkspace(t, a, cmd, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+				return settled(ctx, loop, func() bool { return !a.busy && len(answersTo(a.Session, id)) == 1 })
+			})
+			if told := strings.ReplaceAll(answersTo(a.Session, id)[0].Content, `\"`, `"`); asked != c.asked || !strings.Contains(told, c.told) {
+				t.Fatalf("%s %s: asked %d times, told %s", name, key, asked, told)
+			}
+			if key == "private.example" && (!strings.Contains(saw, `"kind":"diff","text":"+wraith::TARGET"`) || strings.Contains(saw, "private.example")) {
+				t.Fatalf("%s: the gate was shown %s", name, saw)
+			}
+		}
+	}
+}

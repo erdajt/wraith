@@ -5,27 +5,30 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/erdajt/wraith/internal/contextual"
 	"github.com/erdajt/wraith/internal/plugin"
 )
 
-// gateReplyMsg is what a gate of a package said, or why it said nothing.
+// gateReplyMsg is what a package answered to a question about a call, or why it did not.
 type gateReplyMsg struct {
-	settle   func(decision, error) tea.Cmd
-	decision decision
+	answered func(json.RawMessage, error) tea.Cmd
+	data     json.RawMessage
 	err      error
 }
 
-// commandDetails is what a command would run with, as a gate is shown it.
-type commandDetails struct {
+// callDetails is what a call would do, as its gates are shown it: what a command would run with, or what the tool
+// itself found out before.
+type callDetails struct {
 	Kind       string `json:"kind"`
 	Text       string `json:"text"`
-	Directory  string `json:"directory"`
-	Shell      string `json:"shell"`
-	Timeout    string `json:"timeout"`
-	Background bool   `json:"background"`
+	Path       string `json:"path,omitempty"`
+	Directory  string `json:"directory,omitempty"`
+	Shell      string `json:"shell,omitempty"`
+	Timeout    string `json:"timeout,omitempty"`
+	Background bool   `json:"background,omitempty"`
 }
 
 // gateData is a call as a gate of a package sees it. private values are references: what a gate is told may leave the
@@ -36,13 +39,17 @@ type gateData struct {
 	Arguments json.RawMessage `json:"arguments"`
 	Session   string          `json:"session"`
 	Directory string          `json:"directory"`
-	Details   *commandDetails `json:"details,omitempty"`
+	Details   *callDetails    `json:"details,omitempty"`
 }
 
-// decides lists the gates a call has to pass: those of packages, then those of the workspace.
-func (a *App) decides() []gate {
+// decides lists the gates a call has to pass: its own tool, when that prepares it, those of packages, then those of
+// the workspace.
+func (a *App) decides(call *pendingCall) []gate {
 	var all []gate
 	if a.plugins != nil {
+		if definition, _ := a.packageTool(call.Name); definition.Prepare != "" {
+			all = append(all, a.preparation(a.plugins, definition))
+		}
 		for _, definition := range a.plugins.Gates() {
 			all = append(all, a.packageGate(a.plugins, definition))
 		}
@@ -59,23 +66,57 @@ func (a *App) packageGate(runtime *plugin.Runtime, definition plugin.GateDefinit
 			if err != nil {
 				return settle(decision{}, err)
 			}
-			invocation, err := runtime.BeginInvocation(ctx, plugin.InvocationRequest{Binding: definition.Binding(), Data: data})
+			return a.askPackage(ctx, runtime, plugin.InvocationRequest{Binding: definition.Binding(), Data: data}, func(data json.RawMessage, err error) tea.Cmd {
+				return settle(readDecision(data), err)
+			})
+		},
+	}
+}
+
+// preparation lets a tool look at what a call would do before anybody decides on it. what it finds is shown to the
+// gates, and its state is given back to it when the call runs.
+func (a *App) preparation(runtime *plugin.Runtime, definition plugin.ToolDefinition) gate {
+	return gate{
+		name: definition.Name, revision: fmt.Sprintf("%p %s %d", runtime, definition.Lease, definition.Revision),
+		decide: func(ctx context.Context, call *pendingCall, settle func(decision, error) tea.Cmd) tea.Cmd {
+			prepared := call.prepared
+			data, err := json.Marshal(map[string]any{"id": call.ID, "arguments": prepared.arguments, "session": a.Session.ID, "directory": prepared.directory})
 			if err != nil {
 				return settle(decision{}, err)
 			}
-			a.workers.Add(1)
-			go func() {
-				defer a.workers.Done()
-				defer invocation.Close()
-				m := gateReplyMsg{settle: settle}
-				m.decision, m.err = gateReply(ctx, invocation)
-				if ctx.Err() == nil {
-					a.post(m)
+			request := plugin.InvocationRequest{Binding: definition.Binding("prepare"), Data: data, Timeout: inlineTimeout}
+			return a.askPackage(ctx, runtime, request, func(data json.RawMessage, err error) tea.Cmd {
+				var found struct {
+					Details *callDetails    `json:"details"`
+					State   json.RawMessage `json:"state"`
 				}
-			}()
-			return a.next()
+				if err == nil && (json.Unmarshal(data, &found) != nil || found.Details != nil && !slices.Contains([]string{"text", "diff", "read"}, found.Details.Kind)) {
+					err = errors.New("it gave no valid answer")
+				}
+				prepared.details, prepared.state = found.Details, found.State
+				return settle(decision{Verdict: "allow"}, err)
+			})
 		},
 	}
+}
+
+// askPackage puts a question about a call to a package and hands its one answer back on the event loop. an answer
+// that comes after the question is over is dropped.
+func (a *App) askPackage(ctx context.Context, runtime *plugin.Runtime, request plugin.InvocationRequest, answered func(json.RawMessage, error) tea.Cmd) tea.Cmd {
+	invocation, err := runtime.BeginInvocation(ctx, request)
+	if err != nil {
+		return answered(nil, err)
+	}
+	a.workers.Add(1)
+	go func() {
+		defer a.workers.Done()
+		defer invocation.Close()
+		data, err := finalReply(ctx, invocation)
+		if ctx.Err() == nil {
+			a.post(gateReplyMsg{answered, data, err})
+		}
+	}()
+	return a.next()
 }
 
 // gateData shows a call to a package.
@@ -90,7 +131,10 @@ func (a *App) gateData(call *pendingCall) ([]byte, error) {
 		if err != nil {
 			return nil, err
 		}
-		data.Details = &commandDetails{"command", request.Command, data.Directory, a.Variables.Redact(call.prepared.shell), call.prepared.timeout.String(), request.Background}
+		data.Details = &callDetails{Kind: "command", Text: request.Command, Directory: data.Directory, Shell: a.Variables.Redact(call.prepared.shell), Timeout: call.prepared.timeout.String(), Background: request.Background}
+	}
+	if d := call.prepared.details; d != nil {
+		data.Details = &callDetails{Kind: d.Kind, Text: a.Variables.Redact(d.Text), Path: a.Variables.Redact(d.Path)}
 	}
 	return json.Marshal(data)
 }
@@ -106,29 +150,30 @@ func bounded(text string) string {
 	return text
 }
 
-// gateReply waits for the one answer of a gate.
-func gateReply(ctx context.Context, invocation *plugin.Invocation) (decision, error) {
+// finalReply waits for the one answer of a package.
+func finalReply(ctx context.Context, invocation *plugin.Invocation) (json.RawMessage, error) {
 	for {
 		event, err := invocation.Next(ctx)
 		if err == nil && event.Error != "" {
 			err = errors.New(event.Error)
 		}
-		if err != nil {
-			return decision{}, err
+		if err != nil || event.Final {
+			return event.Data, err
 		}
-		if !event.Final {
-			continue
-		}
-		var said struct {
-			Decision  string          `json:"decision"`
-			Arguments json.RawMessage `json:"arguments"`
-			Text      string          `json:"text"`
-			Shown     string          `json:"shown"`
-			Asked     bool            `json:"asked"`
-		}
-		if err := json.Unmarshal(event.Data, &said); err != nil {
-			return decision{}, nil
-		}
-		return decision{Verdict: said.Decision, Arguments: said.Arguments, Text: bounded(said.Text), Shown: bounded(said.Shown), Asked: said.Asked}, nil
 	}
+}
+
+// readDecision reads what a gate said. what is no decision has no verdict, which refuses the call.
+func readDecision(data json.RawMessage) decision {
+	var said struct {
+		Decision  string          `json:"decision"`
+		Arguments json.RawMessage `json:"arguments"`
+		Text      string          `json:"text"`
+		Shown     string          `json:"shown"`
+		Asked     bool            `json:"asked"`
+	}
+	if json.Unmarshal(data, &said) != nil {
+		return decision{}
+	}
+	return decision{Verdict: said.Decision, Arguments: said.Arguments, Text: bounded(said.Text), Shown: bounded(said.Shown), Asked: said.Asked}
 }

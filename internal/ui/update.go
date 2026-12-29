@@ -28,7 +28,7 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return a, a.within(owner, func() tea.Cmd { return a.finishCall(m) })
 	case gateReplyMsg:
-		return a, m.settle(m.decision, m.err)
+		return a, m.answered(m.data, m.err)
 	case pluginInvocationMsg:
 		return a, a.callPluginInvocation(m)
 	case pluginInvocationDiscardMsg:

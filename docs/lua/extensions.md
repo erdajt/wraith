@@ -80,7 +80,7 @@ wraith.gates.remove("office_hours")
 
 gates are asked one after the other, in ascending priority, then in registration order, and before the approval. a name is unique among all packages. a gate answers through its [invocation](#invocation-replies-and-cancellation), at once or later. it has no deadline, because it may wait for the user; the status line names it meanwhile, and stopping the turn ends it.
 
-`ctx.data` holds the `id`, `tool` and `arguments` of the call, the `session` that made it and its `directory`. a command adds `details` with `kind`, `text`, `directory`, `shell`, `timeout` and `background`, read before the first gate and kept until it runs. private values are references such as `wraith::NAME` everywhere in it. use `ctx.data.session`: `ctx.session` is the conversation on screen.
+`ctx.data` holds the `id`, `tool` and `arguments` of the call, the `session` that made it and its `directory`. a command adds `details` with `kind = "command"`, `text`, `directory`, `shell`, `timeout` and `background`, read before the first gate and kept until it runs. a tool that [looks first](#looking-before-a-call-is-decided-on) adds what it found. private values are references such as `wraith::NAME` everywhere in it. use `ctx.data.session`: `ctx.session` is the conversation on screen.
 
 | `decision` | effect |
 | --- | --- |
@@ -182,6 +182,15 @@ wraith.tools.register("describe_workspace", {
 selectors are JSON pointers relative to the tool's arguments. `/a~1b/~0` selects key `~` inside key `a/b`; array indices use decimal positions. `*` is an ordinary key, with no wildcard meaning. missing or nonstring values fall back to the arguments preview. empty selectors mean omitted; invalid selectors, unknown fields, wrong types and explicit `wraith.json.null` are rejected. selectors are limited to 15 path segments and 4 KiB of combined UTF-8 bytes. registration copies them as values; it does not call Lua while rendering or send these hints to the model. plugins can expose their choice of selectors through their own configuration.
 
 `background = true` registers a delegated task. the model gets a receipt at once and the result with the completion notice, so it does not wait or poll. the call may stay open for up to 24 hours, is not stopped when its turn is, and does not count toward `max_jobs`; `task_stop`, `/jobs` and unloading the owner still end it. a text result is written to the job output as plain text.
+
+### looking before a call is decided on
+
+`prepare = function(ctx)`, behind `wraith.capabilities.tool_prepare`, lets a tool find out what a call would do before its [gates](#gates) are asked: the diff of an edit, for example. it receives `{ id, arguments, session, directory }` in `ctx.data` and finishes within 30 seconds with `{ details, state }`, both optional:
+
+- `details = { kind, text, path }`, where `kind` is `"text"`, `"diff"` or `"read"`, is what the gates see as `ctx.data.details`, with private values as references, and what `view full request` shows.
+- `state` is any json value. `run` receives it as `ctx.data.state`.
+
+`prepare` must change nothing: the call may still be refused. it runs again when arguments, a private value or a check change before the call runs. a call whose `prepare` fails is refused and the assistant is told why. `run` still has to check that the world is as `prepare` found it. arguments and details, or arguments and state, together stay below 1 MiB.
 
 ### tools answered in place
 

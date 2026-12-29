@@ -680,7 +680,7 @@ func TestAChangedRequestSaysWhoChangedIt(t *testing.T) {
 		for value, says := range map[string]bool{"beta": true, "alpha": false} {
 			a, _ := gatedApp(t)
 			a.gates = []gate{{name: "guard", decide: func(_ context.Context, call *pendingCall, settle func(decision, error) tea.Cmd) tea.Cmd {
-				if call.gating.round > 0 {
+				if call.gating.round > 1 {
 					return settle(decision{Verdict: "allow"}, nil)
 				}
 				arguments := strings.ReplaceAll(gatedCalls[name], "alpha", value)
@@ -691,7 +691,7 @@ func TestAChangedRequestSaysWhoChangedIt(t *testing.T) {
 				return settled(ctx, loop, func() bool { return !a.busy && len(answersTo(a.Session, id)) == 1 })
 			})
 			told := answersTo(a.Session, id)[0]
-			if strings.Contains(told.Content, "this is not what you asked for: changed by the guard check") != says {
+			if strings.Contains(told.Content, "this is not what you asked for: changed by the guard check\n") != says {
 				t.Fatalf("%s %s: the assistant reads %s", name, value, told.Content)
 			}
 			if row := told.Activity().Headline; strings.Contains(row, "changed by the guard check") != says {

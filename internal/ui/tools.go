@@ -157,14 +157,12 @@ func (a *App) makeCall(pending *pendingCall, budget int, run toolRun) tea.Cmd {
 
 // runInPlace calls a tool of a package whose reply is what the assistant reads next.
 func (a *App) runInPlace(ctx context.Context, call *toolCall, answer func(toolResult)) error {
-	data, err := json.Marshal(map[string]any{"arguments": call.prepared.arguments, "session": call.session, "directory": call.directory, "budget": call.budget})
+	data, err := toolInput(map[string]any{"arguments": call.prepared.arguments, "session": call.session, "directory": call.directory, "budget": call.budget}, call.prepared.state)
 	if err != nil {
 		return err
 	}
-	definition := call.prepared.definition
-	binding := plugin.InvocationBinding{Kind: "tool", Name: definition.Name, Method: "run", Owner: definition.Owner, Lease: definition.Lease, Callback: definition.Callback, Revision: definition.Revision}
 	ctx, cancel := context.WithTimeout(ctx, inlineTimeout)
-	invocation, err := call.runtime.BeginInvocation(ctx, plugin.InvocationRequest{Binding: binding, Data: data, Timeout: inlineTimeout})
+	invocation, err := call.runtime.BeginInvocation(ctx, plugin.InvocationRequest{Binding: call.prepared.definition.Binding("run"), Data: data, Timeout: inlineTimeout})
 	if err != nil {
 		cancel()
 		return err
@@ -192,6 +190,14 @@ func (a *App) runInPlace(ctx context.Context, call *toolCall, answer func(toolRe
 		}
 	}()
 	return nil
+}
+
+// toolInput is what the handler of a tool is given, with the state it left when it prepared the call.
+func toolInput(input map[string]any, state json.RawMessage) ([]byte, error) {
+	if len(state) != 0 {
+		input["state"] = state
+	}
+	return json.Marshal(input)
 }
 
 // inlineReply reads what a tool answered in place: text, or text with the one line that names it on its row.

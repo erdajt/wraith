@@ -21,12 +21,19 @@ type ProviderDefinition struct {
 // variable nobody set stays as it is written there, where any other tool's call is refused for it.
 type ToolDefinition struct {
 	Name, Description, Owner, Lease, Callback, Approval string
+	Prepare                                             string
 	Parameters                                          json.RawMessage
 	Revision                                            uint64
 	Background                                          bool
 	Inline                                              bool
 	FreeText                                            bool
 	Preview                                             ToolPreview
+}
+
+// Binding is what a call to the tool is bound to: "run", or "prepare" for what it does before its gates are asked.
+func (d ToolDefinition) Binding(method string) InvocationBinding {
+	callback := map[string]string{"run": d.Callback, "prepare": d.Prepare}[method]
+	return InvocationBinding{"tool", d.Name, method, d.Owner, d.Lease, callback, d.Revision}
 }
 
 type ToolPreview struct {
@@ -99,6 +106,9 @@ func (e *engine) retainExtensionCallbacks(retained map[string]bool) {
 	for _, layers := range e.toolLayers {
 		for _, definition := range layers {
 			retained[definition.Callback] = true
+			if definition.Prepare != "" {
+				retained[definition.Prepare] = true
+			}
 		}
 	}
 }

@@ -60,14 +60,13 @@ func (a *App) runExtension(p proposal) tea.Cmd {
 	record := p.launch
 	record.Command = definition.Name + " " + string(arguments)
 	record.OutputHidden, record.ShareOutput = p.HideOutput, !p.HideOutput
-	binding := plugin.InvocationBinding{Kind: "tool", Name: definition.Name, Method: "run", Owner: definition.Owner, Lease: definition.Lease, Callback: definition.Callback, Revision: definition.Revision}
 	a.jobs.SetLimit(a.Config.Execution.MaxJobs)
 	err := a.jobs.StartTask(context.Background(), record, p.timeout, func(ctx context.Context, output io.Writer) error {
-		request, err := json.Marshal(map[string]any{"arguments": json.RawMessage(arguments), "job_id": record.ID, "directory": record.Directory})
+		request, err := toolInput(map[string]any{"arguments": json.RawMessage(arguments), "job_id": record.ID, "directory": record.Directory}, call.State)
 		if err != nil {
 			return err
 		}
-		invocation, err := call.Runtime.BeginInvocation(ctx, plugin.InvocationRequest{Binding: binding, Data: request, Timeout: p.timeout})
+		invocation, err := call.Runtime.BeginInvocation(ctx, plugin.InvocationRequest{Binding: definition.Binding("run"), Data: request, Timeout: p.timeout})
 		if err != nil {
 			return err
 		}

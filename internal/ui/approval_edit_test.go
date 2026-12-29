@@ -36,7 +36,7 @@ func saves(t *testing.T, a *App, text string) string {
 func TestAnEditedRequestPassesEveryGateAgain(t *testing.T) {
 	for name, c := range map[string]struct{ arguments, edit string }{
 		"inspect":         {`{"message":"alpha wraith::TARGET"}`, `{"message":"beta private.example"}`},
-		"request_command": {`{"command":"printf %s wraith::TARGET","reason":"test"}`, `printf '%s beta' private.example`},
+		"request_command": {`{"command":"printf %s wraith::TARGET","reason":"test","title":"print the target"}`, `printf '%s beta' private.example`},
 	} {
 		a, _ := approvalApp(t, "")
 		a.environmentCommand("set TARGET=private.example", false)
@@ -57,7 +57,7 @@ func TestAnEditedRequestPassesEveryGateAgain(t *testing.T) {
 		if a.popup != nil || len(jobs) != 1 || !strings.Contains(jobs[0].Record.Command, "beta") || !strings.Contains(jobs[0].Record.Command, "private.example") {
 			t.Fatalf("%s: popup %v, jobs %+v · %q", name, a.popup, jobs, a.notice)
 		}
-		if jobs[0].Record.Changed != "the user" {
+		if jobs[0].Record.Changed != "the user" || jobs[0].Record.Title != "" {
 			t.Fatalf("%s: nobody is told that the user edited it: %+v", name, jobs[0].Record)
 		}
 		if unasked := a.toolCalls; unasked != 0 {
@@ -102,13 +102,17 @@ func TestAnEditThatIsNotWhatRunsIsAskedAbout(t *testing.T) {
 	}
 }
 
-// TestTheUserMayEditAsOftenAsTheyLike does not count their versions as those of a gate that never settles.
+// TestTheUserMayEditAsOftenAsTheyLike lets a gate change each of their versions and gives none of them up.
 func TestTheUserMayEditAsOftenAsTheyLike(t *testing.T) {
 	a, _ := approvalApp(t, "")
-	a.gates = slices.Insert(a.gates, 0, says("guard", new(int), func(call *pendingCall) (decision, error) { return decision{Verdict: "allow"}, nil }))
+	a.gates = slices.Insert(a.gates, 0, says("guard", new(int), func(call *pendingCall) (decision, error) {
+		if strings.Contains(string(call.Arguments), "again") {
+			return decision{Verdict: "replace", Arguments: []byte(`{"command":"printf fixed","reason":"test"}`)}, nil
+		}
+		return decision{Verdict: "allow"}, nil
+	}))
 	makes(a, "request_command", askedCalls["request_command"])
-	for range gateRestarts + 2 {
-		a.Config.Terminal.Directory = t.TempDir()
+	for range gateRounds + gateRestarts {
 		saves(t, a, "printf again")
 		if a.proposal == nil || a.taken() == nil {
 			t.Fatalf("the request is gone: %+v · %q", a.Session.Messages, a.notice)

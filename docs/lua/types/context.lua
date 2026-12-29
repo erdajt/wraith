@@ -51,7 +51,7 @@
 ---@field id string
 ---@field kind? 'provider'|'tool'|'gate' only present at initial invocation dispatch
 ---@field name? string
----@field method? 'models'|'show'|'chat'|'run'|'decide'
+---@field method? 'models'|'show'|'chat'|'run'|'prepare'|'decide'
 
 ---@class Wraith.SurfaceIndex
 ---@field buffers Wraith.BufferInfo[]

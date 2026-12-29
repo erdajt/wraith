@@ -117,6 +117,8 @@ type preparedCall struct {
 	definition plugin.ToolDefinition
 	schema     *modeltool.Schema
 	arguments  json.RawMessage
+	details    *callDetails
+	state      json.RawMessage
 	err        error
 }
 

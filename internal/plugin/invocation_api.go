@@ -146,6 +146,9 @@ func (e *engine) acceptExtensions() {
 	}
 	for _, definition := range e.manifest.Tools {
 		e.acceptedExtensions[definition.Callback] = true
+		if definition.Prepare != "" {
+			e.acceptedExtensions[definition.Prepare] = true
+		}
 	}
 	for _, gate := range e.manifest.Gates {
 		e.acceptedExtensions[gate.Callback] = true

@@ -91,9 +91,9 @@ func (e *engine) installExtensions(api *lua.LTable) {
 								L.RaiseError("tool preview: %v", err)
 							}
 						}
-					case "models", "show", "chat", "run":
+					case "models", "show", "chat", "run", "prepare":
 						fn, ok := value.(*lua.LFunction)
-						if !ok || kind == "providers" && key.String() == "run" || kind == "tools" && key.String() != "run" {
+						if !ok || (kind == "tools") != (key.String() == "run" || key.String() == "prepare") {
 							L.RaiseError("invalid extension callback")
 						}
 						callbacks[key.String()] = fn
@@ -141,8 +141,12 @@ func (e *engine) installExtensions(api *lua.LTable) {
 					if _, err := modeltool.Compile(parameters); err != nil {
 						L.RaiseError("%v", err)
 					}
+					prepare := ""
+					if callbacks["prepare"] != nil {
+						prepare = e.callback(L, callbacks["prepare"])
+					}
 					callback := e.callback(L, callbacks["run"])
-					definition := ToolDefinition{Name: name, Description: description, Owner: owner, Lease: lease, Callback: callback, Approval: approval, Parameters: parameters, Revision: e.serial, Background: background, Inline: inline, FreeText: freeText, Preview: preview}
+					definition := ToolDefinition{Prepare: prepare, Name: name, Description: description, Owner: owner, Lease: lease, Callback: callback, Approval: approval, Parameters: parameters, Revision: e.serial, Background: background, Inline: inline, FreeText: freeText, Preview: preview}
 					layers = slices.DeleteFunc(layers, func(old ToolDefinition) bool { return old.Owner == owner })
 					e.toolLayers[name] = append(layers, definition)
 				}

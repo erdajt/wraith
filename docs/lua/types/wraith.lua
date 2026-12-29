@@ -94,6 +94,7 @@ wraith.capabilities = {
 	tool_previews = true,
 	tool_reads = true,
 	tool_free_text = true,
+	tool_prepare = true,
 	job_stop = true,
 	assistant_queries = true,
 	regions = true,

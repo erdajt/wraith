@@ -44,7 +44,7 @@ func (a *App) editedBefore(p *proposal) bool {
 
 // runEdited runs a request the user saved in their editor. a command policy still sees it.
 func (a *App) runEdited(p *proposal) tea.Cmd {
-	p.HideOutput, p.policyEdited = p.call.gating.edit.hide, p.Extension == nil
+	p.HideOutput = p.call.gating.edit.hide
 	if p.Extension == nil {
 		p.Source += "-edited"
 		p.launch.Source = p.Source
