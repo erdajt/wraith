@@ -129,6 +129,21 @@ end)`)
 	}
 }
 
+// TestCompactionHidesWhatIsPrivate gives the values the user set to what cuts the messages.
+func TestCompactionHidesWhatIsPrivate(t *testing.T) {
+	a := fixture(t)
+	a.environmentCommand("set TARGET=/srv/private.example", false)
+	modelCalls(a, func(string) string { return `{"summary":"on it","facts":["the port is 8080"],"missing":[]}` })
+	for range 12 {
+		a.Session.Messages = append(a.Session.Messages, session.Message{Role: "user", Content: strings.Repeat("look at /srv/private.example/app ", 20)}, session.Message{Role: "assistant", Content: strings.Repeat("it is the same ", 60)})
+	}
+	a.runCommand("compact")
+	drain(t, a)
+	if facts := strings.Join(a.Session.Facts, "\n"); a.Session.Summary == "" || strings.Contains(facts, "private.example") || !strings.Contains(facts, ": wraith::TARGET/app") {
+		t.Fatalf("%q · %s", a.notice, facts)
+	}
+}
+
 // TestCompactionCountsWhatTheRequestAdds refuses a memory that leaves no room for the tools and how they are called.
 func TestCompactionCountsWhatTheRequestAdds(t *testing.T) {
 	a, _ := approvalApp(t, "")

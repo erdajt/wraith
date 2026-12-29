@@ -2,6 +2,7 @@ package provider
 
 import (
 	"encoding/json"
+	"io"
 	"net/http"
 	"strings"
 	"testing"
@@ -52,7 +53,7 @@ func TestCompactionRetainsTrustedRunReferencesAcrossRequests(t *testing.T) {
 		data, _ := json.Marshal(ollama.Response{Done: true, Message: session.Message{Role: "assistant", Content: result}})
 		return response(string(data)), nil
 	})
-	compacted, err := contextual.Compact(t.Context(), client, s, c, contextual.Prompt{}, "", nil, nil)
+	compacted, err := contextual.Compact(t.Context(), client, s, c, contextual.Prompt{}, "", client.Variables.Redact, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -75,6 +76,50 @@ func TestCompactionRetainsTrustedRunReferencesAcrossRequests(t *testing.T) {
 
 	if !strings.Contains(prepared.Messages[0].Content, "id: "+id) {
 		t.Fatal("compacted reference lost in next chat")
+	}
+}
+
+// TestCompactionCutsNoPrivateValueInTwo sends and keeps no piece of a value: not where a path is taken out of it, not
+// where the opening request ends, and not at the edge of a fragment.
+func TestCompactionCutsNoPrivateValueInTwo(t *testing.T) {
+	const secret = "QmFzZTY0/c2VjcmV0+dG9rZW4="
+	c := config.Default()
+	c.Host, c.Model, c.Context, c.Compact.Budget = "http://local.invalid", "test", 6144, 1024
+	client := New(c)
+	client.Variables = variables.NewSnapshot([]variables.Entry{{Name: "TOKEN", Value: secret}}, nil)
+	piece := func(text string) bool {
+		for i := 0; i+6 <= len(secret); i++ {
+			if strings.Contains(text, secret[i:i+6]) {
+				return true
+			}
+		}
+		return false
+	}
+
+	fragments := 0
+	client.HTTP.Transport = transport(func(r *http.Request) (*http.Response, error) {
+		body, err := io.ReadAll(r.Body)
+		if err != nil {
+			return nil, err
+		}
+		if fragments++; piece(string(body)) {
+			t.Errorf("a piece of the value is sent: %s", body)
+		}
+		result := `{"summary":"on it","facts":["the token is set"],"missing":[]}`
+		data, _ := json.Marshal(ollama.Response{Done: true, Message: session.Message{Role: "assistant", Content: result}})
+		return response(string(data)), nil
+	})
+	s := session.New(c.Model)
+	s.Messages = append(s.Messages, session.Message{Role: "user", Content: strings.Repeat("x", 1488) + " " + secret + strings.Repeat(" "+secret, 900)})
+	for range 6 {
+		s.Messages = append(s.Messages, session.Message{Role: "assistant", Content: "noted"}, session.Message{Role: "user", Content: "go on"})
+	}
+	compacted, err := contextual.Compact(t.Context(), client, s, c, contextual.Prompt{}, "", client.Variables.Redact, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if kept := strings.Join(compacted.Facts, "\n"); fragments < 6 || piece(kept) || !strings.Contains(kept, " wraith::") {
+		t.Fatalf("%d requests, kept %s", fragments, kept)
 	}
 }
 

@@ -36,7 +36,7 @@ func (f *retryChat) Chat(_ context.Context, r ollama.Request, _ func(ollama.Resp
 func TestCompactionRetriesWithFailureFeedback(t *testing.T) {
 	f := &retryChat{repair: true}
 	s := longSession()
-	result, err := Compact(context.Background(), f, s, settled(), Prompt{}, "", nil, nil)
+	result, err := Compact(context.Background(), f, s, settled(), Prompt{}, "", strings.Clone, nil, nil)
 	if err != nil || !f.feedback || len(result.Messages) >= len(s.Messages) {
 		t.Fatalf("retry: %v, feedback %v", err, f.feedback)
 	}
@@ -45,7 +45,7 @@ func TestCompactionRetriesWithFailureFeedback(t *testing.T) {
 func TestCompactionStopsAfterThreeRetriesWithoutMutation(t *testing.T) {
 	f := &retryChat{}
 	s := longSession()
-	result, err := Compact(context.Background(), f, s, settled(), Prompt{}, "", nil, nil)
+	result, err := Compact(context.Background(), f, s, settled(), Prompt{}, "", strings.Clone, nil, nil)
 	if err == nil || f.calls != 4 || result.Summary != s.Summary || len(result.Messages) != len(s.Messages) {
 		t.Fatalf("calls %d error %v", f.calls, err)
 	}
@@ -71,7 +71,7 @@ func TestCompactionGivesTheUsersNotesToBothTasks(t *testing.T) {
 		s.Messages = append(s.Messages, session.Message{Role: "user", Content: strings.Repeat("scan the lab ", 40)}, session.Message{Role: "assistant", Content: strings.Repeat("ports found ", 40)})
 	}
 	chat := &noted{}
-	if _, err := Compact(context.Background(), chat, s, settled(), Prompt{}, "keep every open port", nil, nil); err != nil {
+	if _, err := Compact(context.Background(), chat, s, settled(), Prompt{}, "keep every open port", strings.Clone, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	if len(chat.systems) != 2 || !strings.HasPrefix(chat.systems[0], CompactPrompt) || !strings.HasPrefix(chat.systems[1], AuditPrompt) {

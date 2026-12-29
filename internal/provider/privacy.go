@@ -116,14 +116,9 @@ func (c *Client) privateRequest(request ollama.Request) (*Client, ollama.Request
 
 	for i := range request.Messages {
 		request.Messages[i].Checkpoint = nil
-		if evidence := request.Messages[i].Evidence; evidence != nil {
-			request.Messages[i].Content = session.Frame(evidence.Render(c.Variables.Redact))
-			request.Messages[i].Evidence = nil
-		} else {
-			if request.Messages[i].Role == "assistant" {
-				request.Messages[i].Content = contextual.ModernizeTools(request.Messages[i].Content)
-			}
-			request.Messages[i] = contextual.RedactAnswer(request.Messages[i], c.Variables.Redact, ids)
+		evidence := request.Messages[i].Evidence != nil
+		if request.Messages[i] = contextual.Hide(request.Messages[i], c.Variables.Redact, ids); evidence {
+			request.Messages[i].Content = session.Frame(request.Messages[i].Content)
 		}
 		if !replayed {
 			request.Messages[i].Content, request.Messages[i].Call = contextual.Put(request.Messages[i]), nil

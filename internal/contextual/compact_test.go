@@ -39,6 +39,17 @@ func (f *fakeChat) Chat(_ context.Context, r ollama.Request, _ func(ollama.Respo
 	return ollama.Response{Done: true, Reason: reason, Message: session.Message{Content: text}}, nil
 }
 
+// heard keeps what the archivist and the auditor were given.
+type heard struct {
+	fakeChat
+	said string
+}
+
+func (h *heard) Chat(ctx context.Context, r ollama.Request, said func(ollama.Response)) (ollama.Response, error) {
+	h.said += r.Messages[1].Content
+	return h.fakeChat.Chat(ctx, r, said)
+}
+
 func longSession() session.Session {
 	s := session.New("local")
 	s.Facts = []string{"do not modify /srv/production"}
@@ -54,7 +65,7 @@ func TestCompactionPreservesLedgerPinsRecentTurnsAndAudit(t *testing.T) {
 	s := longSession()
 	c := settled()
 	f := &fakeChat{}
-	got, err := Compact(context.Background(), f, s, c, Prompt{}, "", nil, nil)
+	got, err := Compact(context.Background(), f, s, c, Prompt{}, "", strings.Clone, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -86,7 +97,7 @@ func TestCompactionPreservesLedgerPinsRecentTurnsAndAudit(t *testing.T) {
 func TestFailedCompactionLeavesOriginal(t *testing.T) {
 	for _, f := range []*fakeChat{{fail: true}, {truncated: true}} {
 		s := longSession()
-		got, err := Compact(context.Background(), f, s, settled(), Prompt{}, "", nil, nil)
+		got, err := Compact(context.Background(), f, s, settled(), Prompt{}, "", strings.Clone, nil, nil)
 		if err == nil || len(got.Messages) != len(s.Messages) || got.Summary != "" {
 			t.Fatal("failed compaction replaced context")
 		}
@@ -152,7 +163,7 @@ func TestCompactionKeepsANoticeANotice(t *testing.T) {
 	s.Messages[len(s.Messages)-4] = notice
 	c := settled()
 	c.Compact.KeepTurns = 2
-	got, err := Compact(context.Background(), &fakeChat{}, s, c, Prompt{}, "", nil, nil)
+	got, err := Compact(context.Background(), &fakeChat{}, s, c, Prompt{}, "", strings.Clone, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -168,7 +179,7 @@ func TestCompactionKeepsTheOpeningRequestAndNoLiteralOfANotice(t *testing.T) {
 	s.Messages[0] = session.Message{Role: "user", Content: "map the lab at 10.0.0.7 and keep notes"}
 	s.Messages[1] = session.Message{Role: "notice", Content: "output saved to /tmp/wraith-output/abc.log"}
 	c := settled()
-	got, err := Compact(context.Background(), &fakeChat{}, s, c, Prompt{}, "", nil, nil)
+	got, err := Compact(context.Background(), &fakeChat{}, s, c, Prompt{}, "", strings.Clone, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -186,7 +197,7 @@ func TestCompactionKeepsTheOpeningRequestAndNoLiteralOfANotice(t *testing.T) {
 	}
 
 	got.Messages = append(longSession().Messages, got.Messages...)
-	again, err := Compact(context.Background(), &fakeChat{}, got, c, Prompt{}, "", nil, nil)
+	again, err := Compact(context.Background(), &fakeChat{}, got, c, Prompt{}, "", strings.Clone, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -198,5 +209,58 @@ func TestCompactionKeepsTheOpeningRequestAndNoLiteralOfANotice(t *testing.T) {
 	}
 	if kept != 1 || !slices.Contains(again.Facts, goal) {
 		t.Fatalf("a second compaction kept %d opening requests: %q", kept, again.Facts)
+	}
+}
+
+// TestCompactionKeepsWhatIsHiddenUsable keeps references whole, takes no output of an old session for the words of the
+// user, and leaves the ids and arguments of a call as every other request does.
+func TestCompactionKeepsWhatIsHiddenUsable(t *testing.T) {
+	id := strings.Repeat("ab", 12)
+	hide := strings.NewReplacer("/srv/private", "wraith::ROOT", "10.9.8.7", "wraith::HOST", "https://intern.example/base", "wraith::SITE", "tea", "wraith::DRINK_NAME", "ab", "wraith::TWO").Replace
+	request := "read /srv/private/app/main.go on 10.9.8.7:8080, see https://intern.example/base/wiki?x=1&y=2#top "
+	s := session.New("local")
+	s.Messages = []session.Message{
+		{Role: "user", Content: "output", Evidence: &session.Evidence{ID: id, Kind: "result", Command: "ls", Output: "found /opt/listed"}},
+		{Role: "user", Content: request + strings.Repeat("x", goalBytes-len(hide(request))-10) + " tea"},
+		{Role: "assistant", Content: "looking", Call: &session.Call{Name: "look", Arguments: []byte(`{"id":"` + id + `","at":"tea"}`)}},
+	}
+	for range 12 {
+		s.Messages = append(s.Messages, session.Message{Role: "user", Content: strings.Repeat("look again ", 60)}, session.Message{Role: "assistant", Content: strings.Repeat("it is the same ", 60)})
+	}
+	chat := &heard{}
+	got, err := Compact(context.Background(), chat, s, settled(), Prompt{}, "", hide, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	facts := strings.Join(got.Facts, "\n") + "\n"
+	for _, want := range []string{": wraith::ROOT/app/main.go\n", ": wraith::HOST:8080", ": wraith::SITE/wiki?x=1&y=2#top\n", ": /opt/listed\n", "x …\n", openingFact + "read wraith::ROOT"} {
+		if !strings.Contains(facts, want) {
+			t.Errorf("no %q in %s", want, facts)
+		}
+	}
+	for _, want := range []string{"role=wraith, part=1:\ncommand result", `"id":"` + id + `"`, `"at":"wraith::DRINK_NAME"`} {
+		if !strings.Contains(chat.said, want) {
+			t.Errorf("no %q in %s", want, chat.said)
+		}
+	}
+}
+
+// TestNoCutIsInsideAReference cuts before a reference, and goes on where nothing else is left.
+func TestNoCutIsInsideAReference(t *testing.T) {
+	text := strings.Repeat("é", 50) + "wraith::DB_PASS and more"
+	for limit := 100; limit < 100+len("wraith::DB_PASS"); limit++ {
+		if got := whole(text, limit); got != 100 {
+			t.Fatalf("at %d: %q", limit, text[:got])
+		}
+	}
+	if got := whole(text, 115); got != 115 {
+		t.Fatalf("after it: %d", got)
+	}
+	if got := whole(text, 51); got != 50 {
+		t.Fatalf("inside a character: %d", got)
+	}
+	if got := whole(text[100:], 9); got != 9 {
+		t.Fatalf("at the start: %d", got)
 	}
 }

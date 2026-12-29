@@ -23,13 +23,15 @@ type Memory struct {
 	Facts   []string `json:"facts"`
 }
 
-var literal = regexp.MustCompile("`[^`\\n]{1,1000}`|https?://[^\\s<>]+|(?:[0-9]{1,3}\\.){3}[0-9]{1,3}(?::[0-9]+)?|(?:~?/|[A-Za-z]:\\\\)[A-Za-z0-9_./\\\\:@%+-]+|CVE-[0-9]{4}-[0-9]+")
+var literal = regexp.MustCompile("`[^`\\n]{1,1000}`|wraith::[A-Z_][A-Z0-9_]*[A-Za-z0-9_./\\\\:@%+?=&#~-]*|https?://[^\\s<>]+|(?:[0-9]{1,3}\\.){3}[0-9]{1,3}(?::[0-9]+)?|(?:~?/|[A-Za-z]:\\\\)[A-Za-z0-9_./\\\\:@%+-]+|CVE-[0-9]{4}-[0-9]+")
+
+var reference = regexp.MustCompile("wraith::[A-Z_][A-Z0-9_]*")
 
 // compactAttempt extracts and audits older turns, accepting only a smaller context that fits its budget.
 // the turns kept start at something the user wrote, never at a notice of the application.
 // a notice without evidence gives no facts: a sentence of wraith's own names its files and ids, nothing of the work.
 // notes are the user's own words on what the memory must keep, added to both tasks ahead of any correction.
-func compactAttempt(ctx context.Context, client Chatter, s session.Session, c config.Config, prompt Prompt, notes string, think any, progress func(string), feedback string) (session.Session, error) {
+func compactAttempt(ctx context.Context, client Chatter, s session.Session, c config.Config, prompt Prompt, notes string, redact func(string) string, think any, progress func(string), feedback string) (session.Session, error) {
 	compactPrompt, auditPrompt := CompactPrompt+asked(notes)+feedback, AuditPrompt+asked(notes)+feedback
 	cut := len(s.Messages) - c.Compact.KeepTurns*2
 	for cut > 0 && cut < len(s.Messages) && (s.Messages[cut].Role != "user" || s.Messages[cut].Notice()) {
@@ -39,9 +41,16 @@ func compactAttempt(ctx context.Context, client Chatter, s session.Session, c co
 		return s, errors.New("not enough older turns to compact; pin key facts and start a new chat, or reduce keep_turns")
 	}
 
-	before := Used(s, prompt)
-	candidate := s.Clone()
 	ids := s.RunIDs()
+	hidden := s.Clone()
+	for i, m := range hidden.Messages[:cut] {
+		if hidden.Messages[i] = Hide(m, redact, ids); m.Notice() {
+			hidden.Messages[i].Role = "notice"
+		}
+	}
+	older, before := hidden.Messages[:cut], Used(hidden, prompt)
+
+	candidate := s.Clone()
 	candidate.RunReferences = nil
 	for id := range ids {
 		candidate.RunReferences = append(candidate.RunReferences, id)
@@ -55,7 +64,7 @@ func compactAttempt(ctx context.Context, client Chatter, s session.Session, c co
 		return s, errors.New("compaction budget leaves no room for source fragments")
 	}
 	chunkBytes := min(room-overhead, 64<<20) * 3 / 2
-	chunks := Fragments(s.Messages[:cut], chunkBytes)
+	chunks := Fragments(older, chunkBytes)
 
 	facts := append([]string(nil), s.Facts...)
 	for _, id := range candidate.RunReferences {
@@ -64,7 +73,7 @@ func compactAttempt(ctx context.Context, client Chatter, s session.Session, c co
 	if s.Summary != "" {
 		facts = append(facts, "previous working state: "+s.Summary)
 	}
-	if goal := opening(s.Messages[:cut]); goal != "" && !slices.ContainsFunc(facts, func(f string) bool { return strings.HasPrefix(f, openingFact) }) {
+	if goal := opening(older); goal != "" && !slices.ContainsFunc(facts, func(f string) bool { return strings.HasPrefix(f, openingFact) }) {
 		facts = append(facts, openingFact+goal)
 	}
 
@@ -115,8 +124,8 @@ func compactAttempt(ctx context.Context, client Chatter, s session.Session, c co
 		facts = append(facts, audit.Missing...)
 		summaries = append(summaries, memory.Summary)
 	}
-	for _, m := range s.Messages[:cut] {
-		if m.Role == "notice" && m.Evidence == nil {
+	for i, m := range older {
+		if m.Role == "notice" && s.Messages[i].Evidence == nil {
 			continue
 		}
 		for _, value := range literal.FindAllString(Put(m), -1) {
@@ -172,19 +181,38 @@ const openingFact = "the user's opening request, in their own words: "
 // goalBytes bounds the opening request a compaction keeps word for word.
 const goalBytes = 1500
 
-// opening is the first thing the user wrote among the messages, cut to a bounded length at a whole character.
+// opening is the first thing the user wrote among the messages, cut to a bounded length.
 func opening(messages []session.Message) string {
 	for _, m := range messages {
 		if m.Role != "user" || m.Notice() {
 			continue
 		}
 		text := strings.TrimSpace(m.Content)
-		if len(text) > goalBytes {
-			text = strings.ToValidUTF8(text[:goalBytes], "") + " …"
+		if start := whole(text, goalBytes); start < len(text) {
+			text = strings.TrimSpace(text[:start]) + " …"
 		}
 		return text
 	}
 	return ""
+}
+
+// whole is the last place within limit where text can be cut: not inside a character, and not inside a reference, whose
+// start may be the name of another value.
+func whole(text string, limit int) int {
+	if len(text) <= limit {
+		return len(text)
+	}
+	for limit > 0 && !utf8.RuneStart(text[limit]) {
+		limit--
+	}
+	const longest = len("wraith::") + 64
+	from := max(0, limit-longest)
+	for _, span := range reference.FindAllStringIndex(text[from:min(len(text), limit+longest)], -1) {
+		if start := from + span[0]; start > 0 && start < limit && limit < from+span[1] {
+			return start
+		}
+	}
+	return limit
 }
 
 // speaker names who wrote a message for the archivist, which must not take a notice for the user's words.
@@ -195,7 +223,7 @@ func speaker(m session.Message) string {
 	return m.Role
 }
 
-// Fragments splits messages into bounded fragments without breaking utf-8 characters.
+// Fragments splits messages into bounded fragments without breaking a character or a reference.
 func Fragments(messages []session.Message, limit int) []string {
 	if limit < 128 {
 		limit = 128
@@ -205,7 +233,7 @@ func Fragments(messages []session.Message, limit int) []string {
 	var buf strings.Builder
 
 	for index, m := range messages {
-		text := Put(m)
+		text := strings.ToValidUTF8(Put(m), "�")
 		for part := 1; len(text) > 0; part++ {
 			header := fmt.Sprintf("\nmessage %d, role=%s, part=%d:\n", index+1, speaker(m), part)
 			room := limit - buf.Len() - len(header)
@@ -215,10 +243,7 @@ func Fragments(messages []session.Message, limit int) []string {
 				room = limit - len(header)
 			}
 
-			n := min(len(text), room)
-			for n > 0 && n < len(text) && !utf8.RuneStart(text[n]) {
-				n--
-			}
+			n := whole(text, room)
 
 			buf.WriteString(header)
 			buf.WriteString(text[:n])

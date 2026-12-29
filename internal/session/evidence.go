@@ -67,11 +67,11 @@ func (e Evidence) Render(redact func(string) string) string {
 	}
 	subject := "command: " + redact(e.Command)
 	if e.Tool != "" {
-		brief := []rune(strings.Join(strings.Fields(e.brief()), " "))
+		brief := []rune(strings.Join(strings.Fields(redact(e.brief())), " "))
 		if len(brief) > 96 {
 			brief = append(brief[:95], '…')
 		}
-		subject = "tool: " + redact(string(brief))
+		subject = "tool: " + string(brief)
 	}
 
 	if e.Kind == "reply" {

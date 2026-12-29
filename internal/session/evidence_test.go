@@ -225,3 +225,12 @@ func TestToolReplyIsTheToolsOwnWordsUnderOneHeading(t *testing.T) {
 		t.Fatalf("a reply was taken for a job: %v", ids)
 	}
 }
+
+// TestTheNameOfACallIsCutAfterItsPrivateValuesAreHidden leaves no start of a value that stands where the name is cut.
+func TestTheNameOfACallIsCutAfterItsPrivateValuesAreHidden(t *testing.T) {
+	e := Evidence{ID: strings.Repeat("a", 24), Kind: "reply", Tool: "find", Command: `find {"path":"` + strings.Repeat("x", 80) + ` private.example"}`}
+	text := e.Render(func(text string) string { return strings.ReplaceAll(text, "private.example", "wraith::HOST") })
+	if strings.Contains(text, "priv") || !strings.Contains(text, " wraith:…") {
+		t.Fatalf("got %s", text)
+	}
+}

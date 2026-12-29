@@ -59,6 +59,18 @@ func RedactAnswer(m session.Message, redact func(string) string, ids map[string]
 	return m
 }
 
+// Hide redacts a message whole, before anything is cut from it: a value cut in two is not recognized any more.
+func Hide(m session.Message, redact func(string) string, ids map[string]bool) session.Message {
+	if m.Evidence != nil {
+		m.Content, m.Evidence = m.Evidence.Render(redact), nil
+		return m
+	}
+	if m.Role == "assistant" {
+		m.Content = ModernizeTools(m.Content)
+	}
+	return RedactAnswer(m, redact, ids)
+}
+
 // redactCommand writes a command request with its words redacted.
 func redactCommand(request *CommandRequest, redact func(string) string) []byte {
 	request.Command, request.Reason, request.Title = redact(request.Command), redact(request.Reason), short(redact(request.Title))

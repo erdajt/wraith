@@ -75,7 +75,7 @@ func (a *App) beginCompact(notes string) tea.Cmd {
 	}
 	c := a.runtimeConfig()
 	c.Model = s.Model
-	client, owner := a.Client, a.conversation
+	client, owner, redact := a.Client, a.conversation, a.Variables.Redact
 	think, thinkingErr := a.Info.Think("off")
 	if thinkingErr != nil {
 		think, _ = a.Info.Think("low")
@@ -100,7 +100,7 @@ func (a *App) beginCompact(notes string) tea.Cmd {
 	go func() {
 		defer cancel()
 
-		result, e := contextual.Compact(ctx, client, s, c, prompt, notes, think, func(phase string) { a.post(progressMsg{owner, phase}) })
+		result, e := contextual.Compact(ctx, client, s, c, prompt, notes, redact, think, func(phase string) { a.post(progressMsg{owner, phase}) })
 		a.post(compactMsg{owner, result, archive, e})
 	}()
 	return a.next()
