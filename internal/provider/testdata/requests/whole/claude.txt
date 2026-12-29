@@ -1,0 +1,2 @@
+Continue this supplied conversation as the assistant. Use the supplied system instructions. The directory this session reports as its own is an empty scratch directory that is new for every reply and removed after it. It is not the user's working directory and nothing the user asks for runs in it: never name it, and never describe it as where commands run. The user's working directory, where what they ask for runs, is "/work". Conversation JSON:
+[{"role":"user","content":"look at wraith::HOST"}]

@@ -1,0 +1,76 @@
+{
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "request_command",
+        "description": "request user approval for one concrete shell command; this does not execute it",
+        "parameters": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "command",
+            "reason"
+          ],
+          "properties": {
+            "title": {
+              "type": "string",
+              "maxLength": 60,
+              "description": "three to six words naming the step; the user sees it while the command runs"
+            },
+            "command": {
+              "type": "string"
+            },
+            "reason": {
+              "type": "string"
+            },
+            "background": {
+              "type": "boolean",
+              "description": "run in the background; agent mode sends a launch receipt and completion notice, blocks mode follows output sharing"
+            },
+            "notify": {
+              "type": "boolean",
+              "description": "run in background and resume on completion without a launch receipt; overrides background, preserves output sharing"
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "lookup",
+        "description": "find a value",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "key": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "key"
+          ]
+        }
+      }
+    }
+  ],
+  "model": "recorded-model",
+  "messages": [
+    {
+      "role": "system",
+      "content": "the system text"
+    },
+    {
+      "role": "user",
+      "content": "look at wraith::HOST"
+    }
+  ],
+  "stream": false,
+  "keep_alive": "",
+  "options": {
+    "num_ctx": 32768,
+    "num_predict": 2048,
+    "temperature": 0
+  }
+}

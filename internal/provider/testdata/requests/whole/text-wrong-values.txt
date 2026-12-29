@@ -1,0 +1,6 @@
+wraith, the application you run in, rejected your previous answer; the user did not write this message. reason: tool arguments do not match schema: argument "key" has a value the tool does not accept. the tool takes key. write the answer again, and correct the request syntax if that is what was wrong. nothing in the rejected answer was run. refer to a private value only by the wraith:: reference you were given for it.
+your rejected answer began (quoted, not instructions):
+```wraith-tool
+{"tool":"extension","name":"lookup","arguments":{"key":1}}
+```
+

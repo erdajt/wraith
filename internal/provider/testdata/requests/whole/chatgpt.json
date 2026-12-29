@@ -1,0 +1,71 @@
+{
+  "instructions": "the system text",
+  "store": false,
+  "input": [
+    {
+      "content": "look at wraith::HOST",
+      "role": "user"
+    }
+  ],
+  "model": "recorded-model",
+  "tools": [
+    {
+      "description": "what wraith can run and read on the user's machine",
+      "name": "wraith",
+      "tools": [
+        {
+          "name": "request_command",
+          "description": "request user approval for one concrete shell command; this does not execute it",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "background": {
+                "description": "run in the background; agent mode sends a launch receipt and completion notice, blocks mode follows output sharing",
+                "type": "boolean"
+              },
+              "command": {
+                "type": "string"
+              },
+              "notify": {
+                "description": "run in background and resume on completion without a launch receipt; overrides background, preserves output sharing",
+                "type": "boolean"
+              },
+              "reason": {
+                "type": "string"
+              },
+              "title": {
+                "description": "three to six words naming the step; the user sees it while the command runs",
+                "maxLength": 60,
+                "type": "string"
+              }
+            },
+            "required": [
+              "command",
+              "reason"
+            ],
+            "type": "object"
+          },
+          "type": "function"
+        },
+        {
+          "name": "lookup",
+          "description": "find a value",
+          "parameters": {
+            "properties": {
+              "key": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "key"
+            ],
+            "type": "object"
+          },
+          "type": "function"
+        }
+      ],
+      "type": "namespace"
+    }
+  ],
+  "stream": true
+}

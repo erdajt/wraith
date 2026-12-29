@@ -92,6 +92,7 @@ func TestAServerThatRefusesToolsIsAskedWithoutThem(t *testing.T) {
 	p.BaseURL = "http://no-tools.invalid/v1"
 	c.Providers[c.Provider] = p
 	client := New(c)
+	t.Cleanup(func() { withoutTools.Delete(client.toolless("small")) })
 	var offered []bool
 	client.HTTP.Transport = transport(func(r *http.Request) (*http.Response, error) {
 		var body map[string]json.RawMessage

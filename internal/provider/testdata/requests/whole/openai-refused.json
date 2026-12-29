@@ -1,0 +1,15 @@
+{
+  "max_completion_tokens": 2048,
+  "messages": [
+    {
+      "content": "the system text",
+      "role": "system"
+    },
+    {
+      "content": "look at wraith::HOST",
+      "role": "user"
+    }
+  ],
+  "model": "recorded-model",
+  "stream": true
+}

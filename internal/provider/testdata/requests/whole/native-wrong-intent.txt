@@ -1,0 +1,4 @@
+wraith, the application you run in, rejected your previous answer; the user did not write this message. reason: command object needs an explicit execution or example format. write the answer again, and correct the request syntax if that is what was wrong. nothing in the rejected answer was run. refer to a private value only by the wraith:: reference you were given for it.
+your rejected answer began (quoted, not instructions):
+{"command":"ls wraith::HOST","reason":"look"}
+Clarify execution intent. Request execution only through request_command with concrete command and reason strings. For examples, use ordinary shell blocks. Nothing from the rejected answer was executed.
