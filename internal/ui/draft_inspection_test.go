@@ -22,7 +22,7 @@ func inspectRequest(t *testing.T, a *App) *menu {
 	a.startDrafts(nil)
 	a.takeDrafts(streamMsg{Serial: a.streamSerial, Chunk: ollama.Response{Drafts: []ollama.CallDelta{{Index: 0, Name: "request_command", Arguments: `{"command":"first\nsecond\nthird","reason":"inspect"}`}}}})
 	a.refreshDrafts(a.drafts)
-	a.inspectDraft(draftRef{attempt: a.drafts.attempt, native: true})
+	a.inspectDraft(draftRef{attempt: a.drafts.attempt})
 	if a.inspection == nil {
 		t.Fatal("received request has no inspector")
 	}

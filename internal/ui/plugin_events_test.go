@@ -7,8 +7,6 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/erdajt/wraith/internal/ollama"
-	"github.com/erdajt/wraith/internal/session"
 )
 
 func TestLuaWindowEventsSeeUpdatedGeometry(t *testing.T) {
@@ -121,7 +119,7 @@ func TestLuaResponseEventSurvivesImmediateToolContinuation(t *testing.T) {
 	})
 	a.streamSerial, a.busy, a.agentStopped = 2, true, false
 	request := "```wraith-tool\n{\"tool\":\"extension\",\"name\":\"lookup\",\"arguments\":{\"key\":\"alpha\"}}\n```"
-	_, cmd := a.Update(streamMsg{Serial: 2, Final: true, Chunk: ollama.Response{Message: session.Message{Role: "assistant", Content: request}}})
+	_, cmd := a.Update(streamMsg{Serial: 2, Final: true, Chunk: said(request)})
 	if a.busy || a.made() == nil || a.streamSerial != 2 {
 		t.Fatalf("the tool call did not leave the conversation free: %s", a.notice)
 	}

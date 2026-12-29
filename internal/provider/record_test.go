@@ -99,17 +99,24 @@ func TestEveryProviderIsSentTheRecordedConversation(t *testing.T) {
 	}
 	for _, name := range []string{"ollama", "openai", "anthropic", "chatgpt", "claude"} {
 		for _, protocol := range []string{"native", "text"} {
-			if name == "claude" && protocol == "native" {
+			if name == "claude" && protocol == "native" || (name == "anthropic" || name == "chatgpt") && protocol == "text" {
 				continue
 			}
 			t.Run(name+"/"+protocol, func(t *testing.T) {
-				client := signedIn(t, false)
+				client := signedIn(t)
 				c := config.Default()
 				if c.Provider = name; name != "chatgpt" {
 					client = New(c)
 					client.Profile.APIKey = "recorded-key"
 				}
-				client.Profile.ActionProtocol, client.Tools = protocol, catalog
+				client.Tools = catalog
+				var capabilities []string
+				if protocol == "native" {
+					capabilities = []string{"tools"}
+				} else if name == "openai" {
+					client.Profile.BaseURL = "http://recorded.invalid"
+					withoutTools.Store(client.Profile.BaseURL+"\x00recorded-model", true)
+				}
 				client.Variables = variables.NewSnapshot([]variables.Entry{{Name: "HOST", Value: "private.example"}}, nil)
 
 				sentFor := func(s session.Session) []byte {
@@ -120,7 +127,7 @@ func TestEveryProviderIsSentTheRecordedConversation(t *testing.T) {
 					})
 					input := filepath.Join(t.TempDir(), "input")
 					client.Profile.Command = []string{"sh", "-c", `cat > "$0"`, input}
-					_, _ = client.Chat(t.Context(), ollama.Request{Model: s.Model, ExecutionMode: "agent", RunIDs: s.RunIDs(), Messages: contextual.ForChat(s, c, "")}, nil)
+					_, _ = client.Chat(t.Context(), ollama.Request{Model: s.Model, Capabilities: capabilities, ExecutionMode: "agent", RunIDs: s.RunIDs(), Messages: contextual.ForChat(s, c, "")}, nil)
 					if name == "claude" {
 						sent, _ = os.ReadFile(input)
 					}

@@ -27,11 +27,10 @@ func extensionClient(t *testing.T) *Client {
 func TestExtensionCatalogAdvertisementFollowsRequestPurpose(t *testing.T) {
 	for _, native := range []bool{false, true} {
 		client := extensionClient(t)
-		client.Profile.ActionProtocol = "text"
-		if native {
-			client.Profile.ActionProtocol = "native"
-		}
 		for _, request := range []ollama.Request{{ExecutionMode: "agent"}, {ExecutionMode: "blocks"}, {ExecutionMode: "agent", CompactionTask: "extract"}, {ExecutionMode: "agent", Format: "json"}} {
+			if native {
+				request.Capabilities = []string{"tools"}
+			}
 			_, prepared, err := client.privateRequest(request)
 			if err != nil {
 				t.Fatal(err)

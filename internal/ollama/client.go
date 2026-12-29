@@ -59,6 +59,7 @@ type Response struct {
 	Drafts       []CallDelta     `json:"-"`
 	Thinks       bool            `json:"-"`
 	Stage        string          `json:"-"`
+	Note         string          `json:"-"`
 	Message      session.Message `json:"message"`
 	Done         bool            `json:"done"`
 	Reason       string          `json:"done_reason"`

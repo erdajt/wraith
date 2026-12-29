@@ -21,9 +21,6 @@ func TestAnthropicNativeCallUsesCanonicalContinuationWithoutThinkingEnvelope(t *
 	t.Parallel()
 	c := config.Default()
 	c.Provider = "anthropic"
-	profile := c.Providers[c.Provider]
-	profile.ActionProtocol = "native"
-	c.Providers[c.Provider] = profile
 	client := New(c)
 	calls := 0
 	client.HTTP.Transport = transport(func(r *http.Request) (*http.Response, error) {

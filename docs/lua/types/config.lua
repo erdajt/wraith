@@ -165,7 +165,6 @@
 ---@field context? integer
 ---@field model_contexts? table<string, integer>
 ---@field kind? string
----@field action_protocol? string
 ---@field base_url? string
 ---@field api_key? string
 ---@field key_env? string

@@ -32,7 +32,6 @@ func (a *App) mouseMaterial(source mouseSource) (mouseMaterial, bool) {
 				return input, false
 			}
 			input.attempt = d.attempt
-			input.context[2] = d.native
 		}
 		if source.section == "draft" {
 			d := a.liveDrafts(index)
@@ -42,29 +41,21 @@ func (a *App) mouseMaterial(source mouseSource) (mouseMaterial, bool) {
 			}
 			input.fixed = []string{s.name, s.projection.field}
 			input.growing = []string{s.projection.body}
-			if s.native {
-				if s.index < 0 || s.index >= len(d.calls) || !d.calls[s.index].seen || d.calls[s.index].limited {
-					return input, false
-				}
-				call := &d.calls[s.index]
-				input.growing = append(input.growing, call.name.String(), call.arguments.String())
-			} else {
-				input.growing = append(input.growing, a.partial.Content)
+			if s.index < 0 || s.index >= len(d.calls) || !d.calls[s.index].seen || d.calls[s.index].limited {
+				return input, false
 			}
+			call := &d.calls[s.index]
+			input.growing = append(input.growing, call.name.String(), call.arguments.String())
 			return input, true
 		}
 
 		input.message = a.partial
 		input.message.Content, input.message.Thinking, input.message.Thought = "", "", 0
-		content := a.partial.Content
-		if d := a.drafts; d != nil && d.native {
-			content = content[:min(d.proseEnd, len(content))]
-		}
-		input.growing = []string{content, a.partial.Thinking}
-		input.mention = content
+		input.growing = []string{a.partial.Content, a.partial.Thinking}
+		input.mention = a.partial.Content
 		if d := a.liveDrafts(index); d != nil {
-			input.growing = append(input.growing, d.prose)
-			input.mention = d.prose
+			input.growing = append(input.growing, d.text)
+			input.mention = d.text
 		}
 		input.context[0], input.context[1] = a.thinkingOpen(index), a.activityOpen(index)
 	case "summary":

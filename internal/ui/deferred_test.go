@@ -30,7 +30,7 @@ func answering(t *testing.T) (*App, *bool) {
 
 // finish delivers the end of the reply a conversation was in the middle of.
 func finish(a *App, content string, err error) {
-	a.Update(streamMsg{Serial: a.streamSerial, Final: true, Err: err, Chunk: ollama.Response{Done: true, Message: session.Message{Role: "assistant", Content: content}}})
+	a.Update(streamMsg{Serial: a.streamSerial, Final: true, Err: err, Chunk: said(content)})
 }
 
 // TestCommandsAreTakenWhileTheAssistantAnswers runs what only concerns the user at once, and takes a change to

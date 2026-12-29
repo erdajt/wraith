@@ -13,7 +13,7 @@ import (
 )
 
 func TestResponsesCallIdentityAndCompletion(t *testing.T) {
-	client := signedIn(t, true)
+	client := signedIn(t)
 	start := `{"type":"response.output_item.added","output_index":2,"item":{"type":"function_call","id":"fc_1","call_id":"call_1","name":"request_command","arguments":""}}`
 	delta := `{"type":"response.function_call_arguments.delta","output_index":2,"item_id":"fc_1","delta":"{\"command\":\"true\",\"reason\":\"test\"}"}`
 	argsDone := `{"type":"response.function_call_arguments.done","output_index":2,"item_id":"fc_1","arguments":"{\"command\":\"true\",\"reason\":\"test\"}"}`

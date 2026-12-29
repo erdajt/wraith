@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/erdajt/wraith/internal/config"
@@ -21,6 +22,31 @@ type API struct {
 	Name   string
 	// Data is where a sign-in is kept; empty means the user's own data directory.
 	Data string
+}
+
+// refusal is an answer that is no success. what the server said stays out of the message, as it may repeat the request.
+type refusal struct {
+	status int
+	said   string
+}
+
+// Error names the status and where to look.
+func (r *refusal) Error() string {
+	return fmt.Sprintf("provider returned http %d; check credentials, model and request settings", r.status)
+}
+
+// ofTools reports whether the server turned a request down because it offered tools, or because with tools it wants
+// the thinking of earlier answers back, which wraith does not send.
+func (r *refusal) ofTools() bool {
+	switch r.status {
+	case http.StatusUnauthorized, http.StatusForbidden, http.StatusTooManyRequests, http.StatusBadGateway, http.StatusServiceUnavailable, http.StatusGatewayTimeout:
+		return false
+	}
+	says := func(words ...string) bool {
+		return slices.ContainsFunc(words, func(word string) bool { return strings.Contains(r.said, word) })
+	}
+	return says("reasoning_content", "thought_signature") ||
+		says("tool", "function call", "functions are") && says("support", "requires", "not permitted", "not enabled", "not available", "unrecognized", "unknown", "unexpected")
 }
 
 // request sends an authenticated json request without following redirects.
@@ -60,8 +86,9 @@ func (a *API) request(ctx context.Context, method, path string, payload any) (*h
 		return nil, err
 	}
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
-		response.Body.Close()
-		return nil, fmt.Errorf("provider returned http %d; check credentials, model and request settings", response.StatusCode)
+		defer response.Body.Close()
+		said, _ := io.ReadAll(io.LimitReader(response.Body, 64<<10))
+		return nil, &refusal{response.StatusCode, strings.ToLower(string(said))}
 	}
 	return response, nil
 }

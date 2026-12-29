@@ -55,7 +55,7 @@ func TestAgentApprovesRunsAndContinuesWithEvidence(t *testing.T) {
 func TestTurnEndsAtTheToolCallLimit(t *testing.T) {
 	a := fixture(t)
 	a.toolCalls = a.Config.Execution.ToolCalls
-	request := streamMsg{Final: true, Chunk: ollama.Response{Done: true, Message: session.Message{Role: "assistant", Content: "```wraith-run\n{\"command\":\"printf x\",\"reason\":\"test\"}\n```"}}}
+	request := streamMsg{Final: true, Chunk: said("```wraith-run\n{\"command\":\"printf x\",\"reason\":\"test\"}\n```")}
 	a.receive(request)
 	if a.proposal == nil || strings.Contains(a.notice, "tool call limit") {
 		t.Fatalf("manual mode, where every request is approved, has a limit: %q", a.notice)
@@ -186,7 +186,7 @@ func TestCancelledStreamCannotOfferExecutionOrResumeTools(t *testing.T) {
 			a := fixture(t)
 			a.busy = true
 			a.stopAgent("user")
-			a.receive(streamMsg{Final: true, Chunk: ollama.Response{Done: true, Message: session.Message{Role: "assistant", Content: content}}})
+			a.receive(streamMsg{Final: true, Chunk: said(content)})
 
 			if a.proposal != nil || a.taken() != nil || a.busy || a.toolCalls != 0 {
 				t.Fatal("cancelled turn continued")

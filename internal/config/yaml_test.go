@@ -295,7 +295,7 @@ func TestTheTwoOlderCallLimitsBecomeOne(t *testing.T) {
 }
 
 // TestASettingAnOlderBuildWroteIsDroppedOnLoad loads a file that still names predict, in either format, with no
-// reply limit, and stays strict about a name no build ever wrote.
+// reply limit, or the action_protocol of a provider, and stays strict about a name no build ever wrote.
 func TestASettingAnOlderBuildWroteIsDroppedOnLoad(t *testing.T) {
 	for name, text := range map[string]string{"config.yaml": "version: 3\npredict: 4096\nthreads: 4\n", "config.json": `{"version": 3, "predict": 4096, "threads": 4}`} {
 		path := filepath.Join(t.TempDir(), name)
@@ -307,6 +307,12 @@ func TestASettingAnOlderBuildWroteIsDroppedOnLoad(t *testing.T) {
 		}
 	}
 	path := File(t.TempDir())
+	if err := os.WriteFile(path, []byte("version: 4\nprovider: local\nproviders:\n  local:\n    kind: openai\n    action_protocol: text\n    base_url: http://localhost:1/v1\n    model: small\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if c, err := Load(path); err != nil || c.Providers["local"].Model != "small" {
+		t.Fatalf("a profile that names action_protocol loaded as %+v: %v", c.Providers["local"], err)
+	}
 	if err := os.WriteFile(path, []byte("version: 3\npredicts: 4096\n"), 0600); err != nil {
 		t.Fatal(err)
 	}

@@ -18,13 +18,9 @@ type draftStream struct {
 	serial    uint64
 	recipes   map[string]plugin.ToolPreview
 	calls     [ollama.MaxCalls]draftCall
-	native    bool
-	proseEnd  int
 	scheduled bool
 	revision  uint64
 	text      string
-	prose     string
-	omitted   int
 	sources   []draftSource
 	status    string
 }
@@ -52,19 +48,13 @@ func (a *App) startDrafts(previous *draftStream) {
 	a.drafts = d
 }
 
-// takeDrafts coalesces bounded native fragments and ordinary prose without admitting actions.
+// takeDrafts coalesces the text and the bounded fragments of calls without admitting any.
 func (a *App) takeDrafts(m streamMsg) tea.Cmd {
 	d := a.drafts
 	if d == nil || d.status != "" {
 		return nil
 	}
-	changed := m.Chunk.Message.Content != "" && (!d.native || !m.Reconciled)
-	if !m.Reconciled {
-		d.proseEnd = len(a.partial.Content)
-	}
-	if len(m.Chunk.Drafts) > 0 && !d.native {
-		d.native, changed = true, true
-	}
+	changed := m.Chunk.Message.Content != ""
 	for _, delta := range m.Chunk.Drafts {
 		if delta.Index < 0 || delta.Index >= len(d.calls) {
 			continue
@@ -91,29 +81,12 @@ func (a *App) takeDrafts(m streamMsg) tea.Cmd {
 
 // refresh caches source values once per coalesced update; rendering consumes only this snapshot.
 func (d *draftStream) refresh(content string) {
-	omitted := d.omitted
-	d.text = content
-	if d.native {
-		d.text = content[:min(d.proseEnd, len(content))]
-	}
 	previous := d.sources
-	d.sources = nil
-	d.prose, d.omitted = d.text, 0
-	if !d.native {
-		requests, prose, overflow := contextual.RequestDrafts(d.text)
-		d.prose, d.omitted = prose, overflow
-		for _, request := range requests {
-			source := draftSource{index: request.Start, start: request.Start, end: request.End, line: request.Line, name: request.Name, arguments: request.Arguments, raw: request.Raw, command: request.Command}
-			if source.command {
-				source.name = "request_command"
-			}
-			d.sources = append(d.sources, d.project(source, previous))
-		}
-	}
+	d.text, d.sources = content, nil
 	for index := range d.calls {
 		call := &d.calls[index]
 		if call.seen {
-			source := draftSource{index: index, name: call.name.String(), arguments: call.arguments.String(), limited: call.limited, command: call.name.String() == "request_command", native: true}
+			source := draftSource{index: index, name: call.name.String(), arguments: call.arguments.String(), limited: call.limited, command: call.name.String() == contextual.CommandTool}
 			d.sources = append(d.sources, d.project(source, previous))
 		}
 	}
@@ -121,7 +94,7 @@ func (d *draftStream) refresh(content string) {
 		s := &d.sources[i]
 		reused := false
 		for _, old := range previous {
-			if old.index == s.index && old.native == s.native && old.projection.body == s.projection.body {
+			if old.index == s.index && old.projection.body == s.projection.body {
 				s.tail, reused = old.tail, true
 				break
 			}
@@ -130,7 +103,7 @@ func (d *draftStream) refresh(content string) {
 			s.tail = previewTail(s.projection.body)
 		}
 	}
-	if omitted != d.omitted || !slices.Equal(previous, d.sources) {
+	if !slices.Equal(previous, d.sources) {
 		d.revision++
 	}
 }

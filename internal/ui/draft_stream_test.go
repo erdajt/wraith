@@ -19,7 +19,7 @@ func TestDraftStreamRefreshesBeforeNativeCompletion(t *testing.T) {
 	a := fixture(t)
 	a.Config.Provider, a.Session.Provider = "openai", "openai"
 	profile := a.Config.Providers["openai"]
-	profile.ActionProtocol, profile.APIKey = "native", "fixture"
+	profile.APIKey = "fixture"
 	a.Config.Providers["openai"] = profile
 	a.Config.Animations, a.Config.Execution.Mode = false, "manual"
 	a.Client = a.providerClient(a.Config)
@@ -132,7 +132,7 @@ func TestDraftStreamRefreshesBeforeNativeCompletion(t *testing.T) {
 				if !a.busy || a.drafts.status != "" || a.proposal != nil || a.taken() != nil || a.popup != nil || len(a.jobs.Snapshot()) != 0 || len(a.Session.Messages) != 1 {
 					failure = errors.New("draft changed execution or history before final response")
 				}
-				if a.drafts.prose != a.partial.Content || a.drafts.omitted != 0 {
+				if a.drafts.text != a.partial.Content {
 					failure = errors.New("native argument generation changed the received prose projection")
 				}
 				saved, err := a.Store.Load(a.Session.ID)
@@ -209,7 +209,7 @@ end)`)
 	a.Client = a.providerClient(a.Config)
 	a.startDrafts(nil)
 	first := a.drafts
-	input := draftSource{native: true, name: "drafted", arguments: `{"body":"old selection","replacement":"new selection"}`}
+	input := draftSource{name: "drafted", arguments: `{"body":"old selection","replacement":"new selection"}`}
 	applyPluginEvents(t, a, a.runCommand("recipe"))
 	if a.pluginManifest.Tools[0].Preview.Text != "/replacement" || first.project(input, nil).projection.body != "old selection" {
 		t.Fatal("accepted publication changed the in-flight recipe")

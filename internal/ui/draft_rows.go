@@ -52,7 +52,7 @@ func (d *draftStream) source(ref draftRef) *draftSource {
 	}
 	for i := range d.sources {
 		s := &d.sources[i]
-		if s.index == ref.index && s.native == ref.native && s.projection.field == ref.field {
+		if s.index == ref.index && s.projection.field == ref.field {
 			return s
 		}
 	}
@@ -86,7 +86,7 @@ func (a *App) draftRows(d *draftStream, s draftSource, index, width int) []rende
 		suffix += " · enter views"
 	}
 	header := ansi.Truncate("  ⎿ "+strings.ReplaceAll(clean(s.title()), "\n", " "), max(0, width-ansi.StringWidth(suffix)), "…") + suffix
-	ref := draftRef{attempt: d.attempt, index: s.index, native: s.native, field: s.projection.field}
+	ref := draftRef{attempt: d.attempt, index: s.index, field: s.projection.field}
 	rows := []rendered{{Draft: ref, Block: -1, Message: index, Section: "draft-header", Text: ink(p.Second, ansi.Truncate(header, width, "…"))}}
 	if a.Config.Appearance.PreviewLines == 0 || s.projection.body == "" {
 		return rows

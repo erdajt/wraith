@@ -68,7 +68,7 @@ func TestMouseCopyTranscriptAndRawDraft(t *testing.T) {
 	a.busy = true
 	a.partial = session.Message{Role: "assistant", Content: `wraith-run {"command":"\t\u0001界é🙂 XYZ"}`}
 	a.startDrafts(nil)
-	a.drafts.refresh(a.partial.Content)
+	show(a, a.partial.Content)
 	var draft rendered
 	for _, row := range a.transcript(20) {
 		if row.Section == "draft-body" {

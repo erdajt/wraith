@@ -42,7 +42,7 @@ func TestDraftRejectCancelsNativeStreamAndKeepsDetachedCommand(t *testing.T) {
 	a.width, a.height = 100, 30
 	a.Config.Provider, a.Session.Provider = "openai", "openai"
 	profile := a.Config.Providers["openai"]
-	profile.ActionProtocol, profile.APIKey, profile.KeyEnv = "native", "fixture", ""
+	profile.APIKey, profile.KeyEnv = "fixture", ""
 	a.Config.Providers["openai"] = profile
 	a.Config.Animations, a.Config.Execution.Mode, a.Config.Execution.CommandTimeout = false, "auto", "30s"
 	a.Client = a.providerClient(a.Config)
@@ -110,7 +110,7 @@ func TestDraftRejectCancelsNativeStreamAndKeepsDetachedCommand(t *testing.T) {
 			a.View()
 			found := false
 			for i, row := range a.rows {
-				if row.Section == "draft-body" && row.Draft.native && row.Draft.index == 1 {
+				if row.Section == "draft-body" && row.Draft.index == 1 {
 					a.chatCursor, a.focus, found = i, "chat", true
 					break
 				}

@@ -51,7 +51,7 @@ func TestDraftRowsPreserveProseBlocksAndRequests(t *testing.T) {
 	a.Session.Messages = []session.Message{{Role: "assistant", Content: "```sh\nprintf earlier\n```", Evidence: &session.Evidence{ID: "1234abcd", Title: "prior job"}}}
 	a.partial = session.Message{Role: "assistant", Content: "before 1234abcd\n```sh\nprintf first\n```\nwraith-run {\"command\":\"one\"}\n```python\nprint(2)\n```\nwraith-run {\"command\":\"two wraith::TARGET\"}\n```sh\nprintf third\n```\nafter 1234abcd"}
 	a.startDrafts(nil)
-	a.drafts.refresh(a.partial.Content)
+	show(a, a.partial.Content)
 	blocks := editor.Blocks(a.messageAt(1))
 	rows := a.transcript(a.chatWidth())
 	var order []string
@@ -69,7 +69,7 @@ func TestDraftRowsPreserveProseBlocksAndRequests(t *testing.T) {
 			order = append(order, strings.TrimSpace(blocks[row.Block].Text))
 		}
 	}
-	if fmt.Sprint(order) != "[printf first one print(2) two wraith::TARGET printf third]" {
+	if fmt.Sprint(order) != "[printf first print(2) printf third one two wraith::TARGET]" {
 		t.Fatalf("prose block or request order changed: %v", order)
 	}
 	var visible strings.Builder
@@ -95,7 +95,7 @@ func TestDraftRowsPreserveProseBlocksAndRequests(t *testing.T) {
 	a.chatCursor, a.visualRow, a.visualMode = second, first, "visual-line"
 	a.Update(key("y"))
 	copied := string(a.Prompt.Register)
-	if copied != "one\nprint(2)\ntwo wraith::TARGET" {
+	if copied != "one\ntwo wraith::TARGET" {
 		t.Fatalf("request group copy: %q", copied)
 	}
 	a.chatCursor = second
@@ -148,10 +148,7 @@ func TestDraftRowsPreserveProseBlocksAndRequests(t *testing.T) {
 
 func TestDraftRowInputAndStaleSelection(t *testing.T) {
 	for _, action := range []string{"enter", "mouse", "y", "Y"} {
-		for _, change := range []string{"none", "retry", "field", "clip", "interior", "insert"} {
-			if change == "insert" && action != "y" && action != "Y" {
-				continue
-			}
+		for _, change := range []string{"none", "retry", "field", "clip", "interior"} {
 			t.Run(action+"/"+change, func(t *testing.T) {
 				a := fixture(t)
 				a.Config.Clipboard = nil
@@ -161,14 +158,12 @@ func TestDraftRowInputAndStaleSelection(t *testing.T) {
 				if change == "clip" {
 					body = strings.Repeat("é", 3000)
 				}
-				a.partial = session.Message{Role: "assistant", Content: "before\nwraith-run {\"command\":\"" + body + "\"}\nafter"}
-				if change == "insert" {
-					a.partial.Content = "before\n\nafter"
-				}
+				written := "before\nwraith-run {\"command\":\"" + body + "\"}\nafter"
+				a.partial.Role = "assistant"
 				a.startDrafts(nil)
-				a.drafts.refresh(a.partial.Content)
+				show(a, written)
 				a.View()
-				row, before, after := -1, -1, -1
+				row, before := -1, -1
 				for i, line := range a.rows {
 					if line.Section == "draft-body" {
 						row = i
@@ -176,36 +171,28 @@ func TestDraftRowInputAndStaleSelection(t *testing.T) {
 					if ansi.Strip(line.Text) == "before" {
 						before = i
 					}
-					if ansi.Strip(line.Text) == "after" {
-						after = i
-					}
 				}
-				if (row < 0 && change != "insert") || before < 0 || after < 0 {
+				if row < 0 || before < 0 {
 					t.Fatal("request and prose rows missing")
 				}
 				a.chatCursor, a.visualRow = row, row
 				if action == "y" || action == "Y" {
 					a.visualMode = "visual"
-					if change != "insert" && !visualBlockRow(a.rows, row-1, row, row) {
+					if !visualBlockRow(a.rows, row-1, row, row) {
 						t.Fatal("request header did not highlight with its source")
 					}
-					if change == "interior" || change == "insert" {
-						a.visualRow, a.chatCursor = before, after
+					if change == "interior" {
+						a.visualRow, a.chatCursor = before, row
 					}
 				}
 				switch change {
 				case "retry", "interior":
 					a.startDrafts(nil)
-					a.drafts.refresh(a.partial.Content)
-				case "insert":
-					a.partial.Content = "before\nwraith-run {\"command\":\"new\"}\nafter"
-					a.drafts.refresh(a.partial.Content)
+					show(a, written)
 				case "field":
-					a.partial.Content = "before\nwraith-run {}\nafter"
-					a.drafts.refresh(a.partial.Content)
+					show(a, "before\nwraith-run {}\nafter")
 				case "clip":
-					a.partial.Content = strings.Replace(a.partial.Content, body, body+"more", 1)
-					a.drafts.refresh(a.partial.Content)
+					show(a, strings.Replace(written, body, body+"more", 1))
 				}
 				a.Prompt.Register = []rune("untouched")
 				if action == "mouse" {

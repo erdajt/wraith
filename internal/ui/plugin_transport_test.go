@@ -96,7 +96,7 @@ wraith.providers.register("custom", {
 	end,
 })`)
 	a.Config.Provider = "custom"
-	a.Config.Providers["custom"] = config.Provider{Kind: "plugin", Model: "local", ActionProtocol: "native"}
+	a.Config.Providers["custom"] = config.Provider{Kind: "plugin", Model: "local"}
 	a.Variables = variables.NewSnapshot([]variables.Entry{{Name: "TARGET", Value: "private.example"}}, nil)
 	client := a.providerClient(a.Config)
 	var models []ollama.Model
@@ -113,7 +113,7 @@ wraith.providers.register("custom", {
 		if err != nil {
 			return err
 		}
-		response, err = client.ChatWithRepair(t.Context(), ollama.Request{Model: "local", ExecutionMode: "agent", Options: ollama.Options{Context: 32768}, Messages: []session.Message{{Role: "user", Content: "inspect private.example"}}}, func(update provider.StreamUpdate) {
+		response, err = client.ChatWithRepair(t.Context(), ollama.Request{Model: "local", ExecutionMode: "agent", Capabilities: info.Capabilities, Options: ollama.Options{Context: 32768}, Messages: []session.Message{{Role: "user", Content: "inspect private.example"}}}, func(update provider.StreamUpdate) {
 			streamed.WriteString(update.Chunk.Message.Content)
 			if len(update.Chunk.Calls) > 0 {
 				t.Error("streamed an executable call")
@@ -168,7 +168,7 @@ wraith.providers.register("plain",provider(false))`)
 	err := runTransport(t, a, func() error {
 		for _, name := range []string{"replaying", "plain"} {
 			c := a.Config
-			c.Provider, c.Providers = name, map[string]config.Provider{name: {Kind: "plugin", Model: "local", ActionProtocol: "native"}}
+			c.Provider, c.Providers = name, map[string]config.Provider{name: {Kind: "plugin", Model: "local"}}
 			client := a.providerClient(c)
 			models, err := client.Models(t.Context())
 			if err != nil || len(models) != 1 || models[0].Label != "Local One" || models[0].Context != 65536 || len(models[0].Thinking.Values) != 2 {

@@ -23,7 +23,7 @@ type mouseSelection struct {
 func mouseCopyStamp(row rendered) [32]byte {
 	h := sha256.New()
 	source := mouseCopySource(row)
-	fmt.Fprintf(h, "%d/%d/%d/%p/%d/%t/", source.message, source.line, source.part, source.draft.attempt, source.draft.index, source.draft.native)
+	fmt.Fprintf(h, "%d/%d/%d/%p/%d/", source.message, source.line, source.part, source.draft.attempt, source.draft.index)
 	mouseHashText(h, source.section, source.draft.field)
 	for _, span := range row.Copy {
 		mouseHashText(h, span.Text, span.Before)

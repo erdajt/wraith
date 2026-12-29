@@ -114,28 +114,17 @@ func TestACallIsKeptBesideItsTextAndItsResultNamesIt(t *testing.T) {
 	}
 }
 
-// TestRejectedRequestLeavesNoEarlierOne ends the request of the answer before when the next one cannot be read.
-func TestRejectedRequestLeavesNoEarlierOne(t *testing.T) {
-	a := fixture(t)
-	requests(a)
-	a.agentStopped, a.busy = false, true
-	a.proposal = &proposal{Command: "stale", Continue: true}
-	a.receive(streamMsg{Serial: a.streamSerial, Final: true, Chunk: ollama.Response{Done: true, Message: session.Message{Role: "assistant", Content: "```wraith-tool\n{\"tool\":\"extension\",\"name\":\n```"}}})
-	if a.proposal != nil || !strings.HasPrefix(a.notice, "request rejected") {
-		t.Fatalf("an earlier request is still offered: %q", a.notice)
-	}
-}
-
 // TestACallThatCannotBeHiddenStopsTheAnswer tells the user when a private value stands where it cannot be replaced,
 // saves none of it, and makes none of the calls after it.
 func TestACallThatCannotBeHiddenStopsTheAnswer(t *testing.T) {
 	a := fixture(t)
 	a.Variables = variables.NewSnapshot([]variables.Entry{{Name: "TARGET", Value: "private.example"}}, nil)
+	a.proposal = &proposal{}
 	calls := []session.Call{{Name: "lookup", Arguments: json.RawMessage(`{"private.example":"v"}`)}, {Name: "lookup", Arguments: json.RawMessage(`{"key":"b"}`)}}
 	a.receive(streamMsg{Serial: a.streamSerial, Final: true, Chunk: ollama.Response{Done: true, Calls: calls, Message: session.Message{Role: "assistant", Content: "looking"}}})
 
 	last := a.Session.Messages[len(a.Session.Messages)-1]
-	if len(a.calls) != 0 || !strings.HasPrefix(a.notice, "request rejected") || last.Call != nil || strings.Contains(last.Content, "private.example") {
+	if len(a.calls) != 0 || a.proposal != nil || !strings.HasPrefix(a.notice, "request rejected") || last.Call != nil || strings.Contains(last.Content, "private.example") {
 		t.Fatalf("the refused call went on or was saved: %d calls, %q, %+v", len(a.calls), a.notice, last)
 	}
 }

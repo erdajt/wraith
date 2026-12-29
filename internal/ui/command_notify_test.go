@@ -96,7 +96,7 @@ end)`)
 						return a.startChat()
 					}
 					a.busy = true
-					return a.receive(streamMsg{Final: true, Chunk: ollama.Response{Done: true, Message: session.Message{Role: "assistant", Content: "```wraith-run\n" + string(arguments) + "\n```"}}})
+					return a.receive(streamMsg{Final: true, Chunk: said("```wraith-run\n" + string(arguments) + "\n```")})
 				})
 				if tc.mode != "auto" {
 					if err := settled(ctx, loop, func() bool { return a.proposal != nil && (a.held != nil || a.popup != nil) }); err != nil {
@@ -142,7 +142,7 @@ end)`)
 				if tc.stop == "assistant" {
 					loop(func() tea.Cmd {
 						a.busy = true
-						return a.receive(streamMsg{Final: true, Chunk: ollama.Response{Done: true, Message: session.Message{Role: "assistant", Content: "```wraith-run\n{\"command\":\"printf next\",\"reason\":\"next step\"}\n```"}}})
+						return a.receive(streamMsg{Final: true, Chunk: said("```wraith-run\n{\"command\":\"printf next\",\"reason\":\"next step\"}\n```")})
 					})
 					loop(func() tea.Cmd {
 						_, cmd := a.Update(tea.KeyMsg{Type: tea.KeyCtrlC})

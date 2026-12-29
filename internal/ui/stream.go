@@ -302,7 +302,7 @@ func (a *App) startChatSubmission(submission *chatSubmission) tea.Cmd {
 
 		r, e := client.ChatWithRepair(ctx, req, func(update provider.StreamUpdate) {
 			select {
-			case a.events <- streamMsg{owner: owner, Serial: serial, Chunk: update.Chunk, Retry: update.Retry, Problem: update.Problem, Rejected: update.Rejected, Reconciled: update.Reconciled}:
+			case a.events <- streamMsg{owner: owner, Serial: serial, Chunk: update.Chunk, Retry: update.Retry, Problem: update.Problem, Rejected: update.Rejected}:
 			case <-ctx.Done():
 			case <-a.done:
 			}
@@ -381,7 +381,7 @@ func (a *App) receive(m streamMsg) tea.Cmd {
 	} else if m.Chunk.Reason == "length" {
 		status = "cutoff"
 	}
-	if (a.drafts == nil || !a.drafts.native) && m.Chunk.Message.Content != "" && strings.HasPrefix(m.Chunk.Message.Content, a.partial.Content) {
+	if m.Chunk.Message.Content != "" && strings.HasPrefix(m.Chunk.Message.Content, a.partial.Content) {
 		content = m.Chunk.Message.Content
 	}
 	a.endDrafts(status, content)
@@ -410,18 +410,16 @@ func (a *App) receive(m streamMsg) tea.Cmd {
 	} else {
 		a.partial = m.Chunk.Message
 		a.notice = fmt.Sprintf("%.1f tokens/s · %d output tokens", m.Chunk.Usage(0).TokensPerSecond, m.Chunk.EvalCount)
+		if m.Chunk.Note != "" {
+			a.notice = m.Chunk.Note + " · " + a.notice
+		}
 	}
 	cut := m.Err == nil && m.Chunk.Reason == "length"
 
-	calls, refused := []session.Call(nil), error(nil)
+	var calls []session.Call
+	var refused error
 	if m.Err == nil && !cut {
 		calls = m.Chunk.Calls
-		if len(calls) == 0 {
-			var call *session.Call
-			if a.partial.Content, call, refused = contextual.Take(a.partial.Content); call != nil {
-				calls = []session.Call{*call}
-			}
-		}
 	}
 	a.partial.Call = nil
 	if len(calls) > 0 {

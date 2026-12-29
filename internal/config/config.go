@@ -193,7 +193,7 @@ func Load(path string) (Config, error) {
 // withoutRetired returns the file without the settings an older build wrote, so loading stays strict about
 // every other name. a file that has none of them is returned as it was read. predict is one: it capped every
 // reply at a count of tokens, and reply_limit took its place with no limit by default, so the old count is not
-// carried over.
+// carried over. the action_protocol of a provider is another: wraith chooses how a model makes its calls.
 func withoutRetired(file []byte, fields map[string]any, asYAML bool) ([]byte, error) {
 	_, predict := fields["predict"]
 	delete(fields, "predict")
@@ -201,7 +201,16 @@ func withoutRetired(file []byte, fields map[string]any, asYAML bool) ([]byte, er
 	if err != nil {
 		return nil, err
 	}
-	if !predict && !limits {
+	protocol := false
+	providers, _ := fields["providers"].(map[string]any)
+	for _, value := range providers {
+		profile, _ := value.(map[string]any)
+		if _, ok := profile["action_protocol"]; ok {
+			delete(profile, "action_protocol")
+			protocol = true
+		}
+	}
+	if !predict && !limits && !protocol {
 		return file, nil
 	}
 	if asYAML {

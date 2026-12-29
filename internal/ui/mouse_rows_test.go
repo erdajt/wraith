@@ -8,7 +8,6 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/erdajt/wraith/internal/keymap"
-	"github.com/erdajt/wraith/internal/ollama"
 	"github.com/erdajt/wraith/internal/plugin"
 	"github.com/erdajt/wraith/internal/session"
 )
@@ -149,14 +148,13 @@ func TestNativeDraftReleaseAllowsGrowthButNotReplacement(t *testing.T) {
 		a.busy = true
 		a.partial = session.Message{Role: "assistant", Content: `wraith-run {"command":"old"}`}
 		a.startDrafts(nil)
-		a.drafts.refresh(a.partial.Content)
+		show(a, a.partial.Content)
 		pointer := nativeRowPointer(t, a, "draft-body", 0)
 		a.Update(pointer)
 		if replace {
 			a.startDrafts(nil)
 		}
-		a.partial.Content = `wraith-run {"command":"old and new"}`
-		a.drafts.refresh(a.partial.Content)
+		show(a, `wraith-run {"command":"old and new"}`)
 		a.Update(nil)
 		a.View()
 		pointer.Action = tea.MouseActionRelease
@@ -202,7 +200,7 @@ func TestNativeRowSourceChangesStayCanceledWithoutPaint(t *testing.T) {
 			a.width, a.height, a.focus = 100, 30, "prompt"
 			a.Prompt.Set("unsent")
 			e := session.Evidence{ID: "123456781234567812345678", Kind: "waiting", Command: "printf x", Output: "one", Stats: &session.OutputStats{}, Page: &session.OutputPage{Lines: []session.OutputLine{{Number: 1, Text: "one"}}}}
-			a.Session.Messages = []session.Message{{Role: "assistant", Content: `wraith-run {"command":"printf x","reason":"first"}`}, e.Message()}
+			a.Session.Messages = []session.Message{saved(`wraith-run {"command":"printf x","reason":"first"}`), e.Message()}
 			section, index := "activity", 1
 			if change == "body" {
 				a.Session.Messages = []session.Message{{Role: "assistant", Content: "body"}}
@@ -230,7 +228,7 @@ func TestNativeRowSourceChangesStayCanceledWithoutPaint(t *testing.T) {
 			case "fold":
 				a.toggleThinking(1)
 			case "reason":
-				a.Session.Messages[0].Content = `wraith-run {"command":"printf x","reason":"changed"}`
+				a.Session.Messages[0] = saved(`wraith-run {"command":"printf x","reason":"changed"}`)
 			case "superseded":
 				a.Session.Messages = append(a.Session.Messages, session.Evidence{ID: e.ID, Kind: "finished"}.Message())
 			}
@@ -253,7 +251,7 @@ func TestNativeWaitingRowOpensOnlyItsCapturedPermission(t *testing.T) {
 		a := fixture(t)
 		a.width, a.height = 100, 30
 		a.Config.Execution.Mode = "blocks"
-		request := streamMsg{Final: true, Chunk: ollama.Response{Done: true, Message: session.Message{Role: "assistant", Content: "```wraith-run\n{\"title\":\"print a letter\",\"command\":\"printf x\",\"reason\":\"test\"}\n```"}}}
+		request := streamMsg{Final: true, Chunk: said("```wraith-run\n{\"title\":\"print a letter\",\"command\":\"printf x\",\"reason\":\"test\"}\n```")}
 		a.receive(request)
 		pointer := nativeRowPointer(t, a, "waiting", -1)
 		a.Update(pointer)

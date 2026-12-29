@@ -182,7 +182,6 @@ func TestDraftFollowIgnoresUnchangedAndRemovedSources(t *testing.T) {
 	if d.revision != 0 {
 		t.Fatal("prose with no requests advanced source revision")
 	}
-	d.native = true
 	d.calls[0].seen = true
 	d.calls[0].name.WriteString("request_command")
 	d.calls[0].arguments.WriteString(`{"command":"printf first`)
@@ -191,7 +190,7 @@ func TestDraftFollowIgnoresUnchangedAndRemovedSources(t *testing.T) {
 	up(a)
 	for _, change := range []func(){
 		func() {},
-		func() { d.proseEnd = len("prose"); d.refresh("prose") },
+		func() { d.refresh("prose") },
 		func() { a.endDrafts("generated", "prose") },
 		func() { d.calls[0].seen = false; d.refresh("prose") },
 		func() { a.startDrafts(nil) },

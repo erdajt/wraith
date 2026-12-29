@@ -30,7 +30,7 @@ func TestMouseGuardKeepsSourceMutationsInvalid(t *testing.T) {
 		t.Run(change, func(t *testing.T) {
 			a := fixture(t)
 			a.width, a.height = 80, 40
-			a.Session.Messages = []session.Message{{Role: "assistant", Content: `wraith-run {"command":"echo x","reason":"first"}`},
+			a.Session.Messages = []session.Message{saved(`wraith-run {"command":"echo x","reason":"first"}`),
 				session.Evidence{ID: "deadbeef", Kind: "waiting", Command: "echo x", Output: "one", Page: &session.OutputPage{Lines: []session.OutputLine{{Number: 1, Text: "one"}}}}.Message()}
 			a.toggleThinking(1)
 			a.Session.Summary, a.queued = "summary", []string{"queued"}
@@ -51,7 +51,7 @@ func TestMouseGuardKeepsSourceMutationsInvalid(t *testing.T) {
 			case "page":
 				a.Session.Messages[1].Evidence.Page.Lines[0].Text = "other"
 			case "reason":
-				a.Session.Messages[0].Content = `wraith-run {"command":"echo x","reason":"other"}`
+				a.Session.Messages[0] = saved(`wraith-run {"command":"echo x","reason":"other"}`)
 			case "fold":
 				a.toggleThinking(1)
 			case "summary":
@@ -223,10 +223,9 @@ func TestMouseProjectionKeepsOnlyOriginalSourceExtents(t *testing.T) {
 			a.width, a.height, a.busy = 80, 40, true
 			a.partial = session.Message{Role: "assistant", Content: test.before}
 			a.startDrafts(nil)
-			a.drafts.refresh(a.partial.Content)
+			show(a, a.partial.Content)
 			snapshot, guard := mouseGuardFixture(t, a)
-			a.partial.Content += test.append
-			a.drafts.refresh(a.partial.Content)
+			show(a, test.before+test.append)
 			grown, ok := guard.update(a)
 			if !ok || len(grown) == 0 {
 				t.Fatal("received append was not reported for projection validation")
@@ -286,15 +285,14 @@ func TestMouseProjectionRejectsEqualPaintWithChangedCopy(t *testing.T) {
 	a.busy = true
 	a.partial = session.Message{Role: "assistant", Content: `wraith-run {"command":"\tword"}`}
 	a.startDrafts(nil)
-	a.drafts.refresh(a.partial.Content)
+	show(a, a.partial.Content)
 	var before, after rendered
 	for _, row := range a.transcript(75) {
 		if row.Section == "draft-body" {
 			before = row
 		}
 	}
-	a.partial.Content = `wraith-run {"command":"    word"}`
-	a.drafts.refresh(a.partial.Content)
+	show(a, `wraith-run {"command":"    word"}`)
 	for _, row := range a.transcript(75) {
 		if row.Section == "draft-body" {
 			after = row

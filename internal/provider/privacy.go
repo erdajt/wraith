@@ -50,7 +50,7 @@ func (c *Client) privateRequest(request ollama.Request) (*Client, ollama.Request
 	}
 	copy.Profile.Extra = map[string]any{}
 	for name, value := range extra {
-		if slices.Contains([]string{"messages", "system", "model", "stream", "tools", "tool_choice", "parallel_tool_calls", "action_protocol"}, name) {
+		if slices.Contains([]string{"messages", "system", "model", "stream", "tools", "tool_choice", "parallel_tool_calls"}, name) {
 			return nil, request, errors.New("provider extra cannot replace the request contract")
 		}
 		if c.Variables.Contains(name) {
@@ -94,10 +94,7 @@ func (c *Client) privateRequest(request ollama.Request) (*Client, ollama.Request
 	if policy != "" && len(request.Messages) > 0 && request.Messages[0].Role == "system" {
 		request.Messages[0].Content = strings.Replace(request.Messages[0].Content, "\n\n"+policy, "", 1)
 	}
-	native, err := c.nativeActions(request)
-	if err != nil {
-		return nil, request, err
-	}
+	native := c.nativeActions(request)
 	request.Tools = nil
 	replayed := native && (c.Profile.Kind == "ollama" || c.Profile.Kind == "openai" || c.Profile.Kind == "anthropic" || c.Profile.Kind == "chatgpt")
 	if adapter, ok := c.Adapter.(Replayer); ok && native && c.Profile.Kind == "plugin" {

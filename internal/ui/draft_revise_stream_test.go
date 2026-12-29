@@ -44,7 +44,7 @@ func TestDraftRevisionCancelsNativeStreamBeforeResubmission(t *testing.T) {
 			a.width, a.height = 100, 30
 			a.Config.Provider, a.Session.Provider = "openai", "openai"
 			profile := a.Config.Providers["openai"]
-			profile.ActionProtocol, profile.APIKey, profile.KeyEnv = "native", "fixture", ""
+			profile.APIKey, profile.KeyEnv = "fixture", ""
 			a.Config.Providers["openai"] = profile
 			a.Config.Animations, a.Config.Execution.Mode = false, "auto"
 			a.Client = a.providerClient(a.Config)

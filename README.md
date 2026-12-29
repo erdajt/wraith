@@ -99,7 +99,7 @@ pickers accept arrows, `j/k`, `/` filtering and enter. `?` explains a selected s
 
 manual mode asks before executing a concrete command. `/mode auto` hands the question to a check by the conversation's model, which approves what it judges safe and passes the rest to you; `/mode dangerous` runs without asking until you change the mode or wraith exits, and is never saved. in a dialog, choose **run**, **run with output hidden**, **edit**, **view full command**, **ask assistant to modify**, or **reject**. editing and saving authorizes that command once. an empty modification field prepares a `modify:` draft for your next prompt. unresolved placeholders remain suggestions.
 
-ollama models that advertise tools use native function requests automatically. api profiles can enable them with `action_protocol: native`; `text` keeps the fenced protocol. both use the same approval flow. malformed requests get up to three visible corrections, while ordinary shell examples stay suggestions. [action transport](docs/providers.md#action-transport)
+wraith uses native function calls where the model has them and reads requests from the text where it has not. both use the same approval flow. malformed requests get up to three visible corrections, while ordinary shell examples stay suggestions. [action transport](docs/providers.md#action-transport)
 
 approved agent commands run as tracked jobs. the chat stays available. `/jobs` shows current jobs and live output; `/history` keeps saved commands, status and results. the agent waits for a command's result, or asks for it to run in the background and is notified when it finishes. it can page, search or stop a job by id and never polls.
 

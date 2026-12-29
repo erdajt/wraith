@@ -2,30 +2,35 @@ package provider
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
 	"slices"
+	"sync"
 
 	"github.com/erdajt/wraith/internal/contextual"
 	"github.com/erdajt/wraith/internal/ollama"
 )
 
-// nativeActions selects the request transport without probing or retrying provider failures.
-func (c *Client) nativeActions(request ollama.Request) (bool, error) {
+// withoutTools remembers the models of openai-compatible servers that turned down a request for offering tools.
+var withoutTools sync.Map
+
+// toolless names a model of this server in withoutTools.
+func (c *Client) toolless(model string) string { return c.Profile.BaseURL + "\x00" + model }
+
+// nativeActions reports whether the model makes its calls as function calls, or writes them into its text.
+func (c *Client) nativeActions(request ollama.Request) bool {
 	if request.CompactionTask != "" || request.Format != nil || request.ExecutionMode == "" {
-		return false, nil
+		return false
 	}
-	switch c.Profile.ActionProtocol {
-	case "text":
-		return false, nil
-	case "", "auto":
-		return (c.Profile.Kind == "ollama" || c.Profile.Kind == "plugin") && slices.Contains(request.Capabilities, "tools"), nil
-	case "native":
-		if c.Profile.Kind == "ollama" || c.Profile.Kind == "openai" || c.Profile.Kind == "anthropic" || c.Profile.Kind == "chatgpt" || c.Profile.Kind == "plugin" {
-			return true, nil
-		}
+	switch c.Profile.Kind {
+	case "anthropic", "chatgpt":
+		return true
+	case "openai":
+		_, refused := withoutTools.Load(c.toolless(request.Model))
+		return !refused
+	case "ollama", "plugin":
+		return slices.Contains(request.Capabilities, "tools")
 	}
-	return false, errors.New("provider does not support the configured action protocol")
+	return false
 }
 
 // ContextError reports an input and output reservation that exceed the available context.

@@ -31,7 +31,7 @@ func TestPreviewRetainsSourceControlsWithoutExecutingThem(t *testing.T) {
 				}
 				a.takeDrafts(streamMsg{Chunk: ollama.Response{Drafts: []ollama.CallDelta{{Index: 0, Name: "request_command", Arguments: string(arguments)}}}})
 				a.refreshDrafts(a.drafts)
-				a.inspectDraft(draftRef{attempt: a.drafts.attempt, native: true, field: "/command"})
+				a.inspectDraft(draftRef{attempt: a.drafts.attempt, field: "/command"})
 			}
 			m := a.previewMenu()
 			if m == nil || a.inputReader().Buffer.String() != source {

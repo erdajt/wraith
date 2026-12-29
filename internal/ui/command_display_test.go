@@ -8,7 +8,6 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 	"github.com/erdajt/wraith/internal/editor"
-	"github.com/erdajt/wraith/internal/ollama"
 	"github.com/erdajt/wraith/internal/session"
 )
 
@@ -16,7 +15,7 @@ func TestCommandRequestKeepsReasonAcrossChatApprovalAndBlocks(t *testing.T) {
 	a := fixture(t)
 	a.Config.Clipboard = nil
 	content := `wraith-run {"command":"printf evidence","reason":"check captured output"}`
-	a.receive(streamMsg{Final: true, Chunk: ollama.Response{Done: true, Message: session.Message{Role: "assistant", Content: content}}})
+	a.receive(streamMsg{Final: true, Chunk: said(content)})
 
 	if a.proposal == nil || a.proposal.Reason != "check captured output" {
 		t.Fatal("reason was discarded")
@@ -56,7 +55,7 @@ func TestCommandRequestKeepsReasonAcrossChatApprovalAndBlocks(t *testing.T) {
 
 func TestPlaceholderRequestNeverOpensApproval(t *testing.T) {
 	a := fixture(t)
-	a.receive(streamMsg{Final: true, Chunk: ollama.Response{Done: true, Message: session.Message{Role: "assistant", Content: `wraith-run {"command":"nmap <TARGET_IP_OR_HOST>","reason":"inspect supplied host"}`}}})
+	a.receive(streamMsg{Final: true, Chunk: said(`wraith-run {"command":"nmap <TARGET_IP_OR_HOST>","reason":"inspect supplied host"}`)})
 
 	if a.proposal != nil || a.popup != nil {
 		t.Fatal("placeholder opened an execution request")
@@ -149,7 +148,7 @@ func TestCommandTitleNamesTheStepInTheDialogAndOnItsRow(t *testing.T) {
 		return response(`{"done":true,"message":{"role":"assistant","content":"it holds hello."}}`), nil
 	})
 	content := "checking.\n\n```wraith-run\n{\"title\":\"verify the file\",\"command\":\"printf hello\",\"reason\":\"see what it holds\"}\n```\n"
-	a.receive(streamMsg{Final: true, Chunk: ollama.Response{Done: true, Message: session.Message{Role: "assistant", Content: content}}})
+	a.receive(streamMsg{Final: true, Chunk: said(content)})
 	if a.proposal == nil || a.proposal.Title != "verify the file" || !strings.Contains(ansi.Strip(strings.Join(a.menuFrame(), "\n")), "COMMAND · verify the file") {
 		t.Fatalf("the approval does not say what the step is for: %+v", a.proposal)
 	}

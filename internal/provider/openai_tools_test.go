@@ -22,9 +22,6 @@ func TestOpenAINativeArgumentsStreamIntoOneApprovalRequest(t *testing.T) {
 	t.Parallel()
 	c := config.Default()
 	c.Provider = "openai"
-	profile := c.Providers[c.Provider]
-	profile.ActionProtocol = "native"
-	c.Providers[c.Provider] = profile
 	client := New(c)
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
@@ -65,23 +62,13 @@ func TestOpenAINativeArgumentsStreamIntoOneApprovalRequest(t *testing.T) {
 		result.Body = reader
 		return result, nil
 	})
-	var streamed, ordinary, reconciled strings.Builder
-	tails := 0
+	var streamed strings.Builder
 	var drafts [][]ollama.CallDelta
 	result, err := client.ChatWithRepair(ctx, ollama.Request{ExecutionMode: "agent"}, func(update StreamUpdate) {
 		if len(update.Chunk.Calls) != 0 {
 			t.Error("unvalidated call was emitted")
 		}
 		streamed.WriteString(update.Chunk.Message.Content)
-		if update.Reconciled {
-			tails++
-			reconciled.WriteString(update.Chunk.Message.Content)
-			if len(update.Chunk.Drafts) != 0 || update.Retry != 0 {
-				t.Error("reconciliation carried a draft or retry")
-			}
-		} else {
-			ordinary.WriteString(update.Chunk.Message.Content)
-		}
 		if len(update.Chunk.Drafts) > 0 {
 			drafts = append(drafts, update.Chunk.Drafts)
 			if len(drafts) == 1 {
@@ -102,8 +89,8 @@ func TestOpenAINativeArgumentsStreamIntoOneApprovalRequest(t *testing.T) {
 	if err != nil || decodeErr != nil || request == nil || request.Command != "printf ready" || strings.TrimSpace(streamed.String()) != result.Message.Content {
 		t.Fatalf("streamed call failed: %+v, %v, %v", result, err, decodeErr)
 	}
-	if tails != 0 || ordinary.String() != "checking\nready to ask\n" {
-		t.Fatalf("the call was streamed as text: ordinary=%q tails=%d", ordinary.String(), tails)
+	if streamed.String() != "checking\nready to ask\n" {
+		t.Fatalf("the call was streamed as text: %q", streamed.String())
 	}
 
 	client.HTTP.Transport = transport(func(r *http.Request) (*http.Response, error) {
@@ -184,7 +171,7 @@ func TestSeveralNativeCallsOfOneAnswerComeInTheirOrder(t *testing.T) {
 	c := config.Default()
 	c.Provider = "openai"
 	profile := c.Providers[c.Provider]
-	profile.ActionProtocol, profile.APIKey = "native", "key"
+	profile.APIKey = "key"
 	c.Providers[c.Provider] = profile
 	client := New(c)
 	client.HTTP.Transport = transport(func(r *http.Request) (*http.Response, error) {

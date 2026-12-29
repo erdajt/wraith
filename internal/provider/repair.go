@@ -13,17 +13,19 @@ import (
 )
 
 type StreamUpdate struct {
-	Rejected   session.Message
-	Chunk      ollama.Response
-	Retry      int
-	Problem    string
-	Reconciled bool
+	Rejected session.Message
+	Chunk    ollama.Response
+	Retry    int
+	Problem  string
 }
 
 // ChatWithRepair streams validated responses with up to three corrective retries for invalid references or actions.
 // every request of an answer is held to the same rules before any is taken up, and the answer kept shows the right
 // fence where the stream showed the other. the correction reads as the application speaking, not the user.
-// Reconciled marks a final content suffix, including withheld reference text and cutoff tails; it grants no validity.
+// calls a model writes into its text are taken out here, so whoever reads the stream sees text and calls whatever the
+// model can do. an answer that ends early keeps its text and none of its requests; one that stays wrong after the
+// retries is returned as it was written, to be read. an openai-compatible server that refuses tools is asked again
+// without them, once, and when it takes that is offered none for the model again.
 func (c *Client) ChatWithRepair(ctx context.Context, request ollama.Request, emit func(StreamUpdate)) (ollama.Response, error) {
 	request, err := c.transformRequest(ctx, request)
 	if err != nil {
@@ -40,27 +42,45 @@ func (c *Client) ChatWithRepair(ctx context.Context, request ollama.Request, emi
 		}
 	}
 
+	asks := request.ExecutionMode != "" && request.CompactionTask == "" && request.Format == nil
+	stopped := func(result ollama.Response) ollama.Response {
+		if asks {
+			result.Message.Content = contextual.WithoutRequests(result.Message.Content)
+		}
+		return result
+	}
+	tried := false
+
 	var last ollama.Response
 
 	for attempt := 0; attempt <= 3; attempt++ {
 		if err := ctx.Err(); err != nil {
-			return last, err
+			return stopped(last), err
 		}
 
 		child, cancel := context.WithCancel(ctx)
 		var rejected error
 		var text string
 		var content strings.Builder
+		var writing contextual.Writing
 		sent := 0
+		read := func(content string, done bool) ollama.Response {
+			part := ollama.Response{Message: session.Message{Role: "assistant"}}
+			if asks {
+				part.Message.Content, part.Drafts = writing.Take(content, done)
+			} else if sent < len(content) {
+				part.Message.Content, sent = content[sent:], len(content)
+			}
+			return part
+		}
 		result, err := c.Chat(child, request, func(chunk ollama.Response) {
 			if rejected != nil || ctx.Err() != nil {
 				return
 			}
 
 			content.WriteString(chunk.Message.Content)
-			end := c.Variables.Streamed(content.String())
-			chunk.Message.Content = content.String()[sent:end]
-			sent = end
+			part := read(content.String()[:c.Variables.Streamed(content.String())], false)
+			chunk.Message.Content, chunk.Drafts = part.Message.Content, append(chunk.Drafts, part.Drafts...)
 			if emit != nil {
 				emit(StreamUpdate{Chunk: chunk})
 			}
@@ -68,7 +88,20 @@ func (c *Client) ChatWithRepair(ctx context.Context, request ollama.Request, emi
 		cancel()
 
 		if err := ctx.Err(); err != nil {
-			return result, err
+			return stopped(result), err
+		}
+
+		var refused *refusal
+		if c.Profile.Kind == "openai" && errors.As(err, &refused) {
+			if c.nativeActions(request) && refused.ofTools() {
+				withoutTools.Store(c.toolless(request.Model), true)
+				tried = true
+				attempt--
+				continue
+			}
+			if tried {
+				withoutTools.Delete(c.toolless(request.Model))
+			}
 		}
 
 		if rejected != nil {
@@ -77,11 +110,11 @@ func (c *Client) ChatWithRepair(ctx context.Context, request ollama.Request, emi
 		} else if err != nil {
 			var action *ollama.ActionError
 			if !errors.As(err, &action) {
-				return result, err
+				return stopped(result), err
 			}
 			rejected = action
 		} else if result.Reason != "length" {
-			if one := contextual.OneFence(result.Message.Content); request.ExecutionMode != "" && request.CompactionTask == "" && request.Format == nil && one != result.Message.Content {
+			if one := contextual.OneFence(result.Message.Content); asks && one != result.Message.Content {
 				result.Message.Content, sent = one, len(one)
 			}
 			text, result.Calls, rejected = c.requested(result, request)
@@ -99,8 +132,13 @@ func (c *Client) ChatWithRepair(ctx context.Context, request ollama.Request, emi
 			}
 		}
 
-		if rejected == nil && emit != nil && sent < len(result.Message.Content) {
-			emit(StreamUpdate{Reconciled: true, Chunk: ollama.Response{Message: session.Message{Role: "assistant", Content: result.Message.Content[sent:]}}})
+		if rejected == nil && emit != nil {
+			if part := read(result.Message.Content, true); part.Message.Content != "" || len(part.Drafts) > 0 {
+				emit(StreamUpdate{Chunk: part})
+			}
+		}
+		if result.Reason == "length" {
+			result = stopped(result)
 		}
 
 		if len(result.Calls) > 0 {
@@ -119,6 +157,9 @@ func (c *Client) ChatWithRepair(ctx context.Context, request ollama.Request, emi
 		result.Message.Thinking = c.Variables.Redact(result.Message.Thinking)
 		last = result
 		if rejected == nil {
+			if tried {
+				result.Note = "the server took no tools for this model · its requests are read from the text"
+			}
 			return result, nil
 		}
 		last.Calls = nil

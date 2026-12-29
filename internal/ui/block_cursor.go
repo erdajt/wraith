@@ -17,7 +17,7 @@ func (a *App) messageAt(index int) string {
 	}
 	if index >= 0 && index < len(messages) {
 		if d := a.liveDrafts(index); d != nil {
-			return mentioned(messages, d.prose)
+			return mentioned(messages, d.text)
 		}
 		return display(messages, index)
 	}

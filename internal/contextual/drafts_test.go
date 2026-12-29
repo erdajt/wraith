@@ -8,127 +8,98 @@ import (
 	"github.com/erdajt/wraith/internal/ollama"
 )
 
-func TestRequestDraftPrefixesPreserveSource(t *testing.T) {
-	object := `{"path":"main.py","content":"é\n  `
-	envelope := `{"tool":"extension","name":"write","arguments":` + object
-	for _, header := range []string{"\u2003wraith-tool ", "```wraith-tool\n", "~~~wraith-tool\r\n"} {
-		prefix := "évidence\n"
-		for i := 0; i <= len(envelope); i++ {
-			content := prefix + header + envelope[:i]
-			drafts, _, _ := RequestDrafts(content)
-			if len(drafts) != 1 || drafts[0].Start != len(prefix) || drafts[0].End != len(content) || drafts[0].Command || !strings.HasSuffix(drafts[0].Raw, envelope[:i]) {
-				t.Fatalf("lost raw section %q: %+v", content, drafts)
+// streamed feeds an answer to a splitter in pieces of size bytes and joins what comes out.
+func streamed(content string, size int) (text string, calls []ollama.CallDelta) {
+	var w Writing
+	take := func(n int, done bool) {
+		added, deltas := w.Take(content[:n], done)
+		text += added
+		for _, delta := range deltas {
+			for len(calls) <= delta.Index {
+				calls = append(calls, ollama.CallDelta{Index: len(calls)})
 			}
-			if request, err := RequestedTool(content); err != nil || request != nil {
-				t.Fatal("unfinished draft became a tool request")
-			}
-			if i == len(envelope) {
-				draft := drafts[0]
-				fields, err := modeltool.ReadArgumentDraft(draft.Arguments, "/content")
-				if err != nil || draft.Name != "write" || draft.Arguments != object || fields.Strings["/content"].Text != "é\n  " {
-					t.Fatalf("lost generated spaces or unicode: %+v, %v", draft, err)
-				}
-			}
+			calls[delta.Index].Name += delta.Name
+			calls[delta.Index].Arguments += delta.Arguments
 		}
 	}
+	for n := size; n < len(content); n += size {
+		take(n, false)
+	}
+	take(len(content), true)
+	return text, calls
 }
 
-func TestRequestDraftOrderAndExamples(t *testing.T) {
+// TestWritingSeparatesTextFromCallsHoweverItArrives gives the same text and calls for every way to cut a stream.
+func TestWritingSeparatesTextFromCallsHoweverItArrives(t *testing.T) {
+	run, tool := `{"command":"printf 'é'","reason":"look"}`, `{"path":"main.py","content":"é\n  "}`
 	example := "```sh\nwraith-run {}\n```\n````example\n```wraith-tool\n{}\n```\n````\n"
-	var source strings.Builder
-	source.WriteString(example)
-	var starts []int
-	for i := 0; i < ollama.MaxCalls+2; i++ {
-		starts = append(starts, source.Len())
-		if i%2 == 0 {
-			source.WriteString("~~~wraith-run\n{\"command\":\"true\"}\n~~~\n")
-		} else {
-			source.WriteString("wraith-tool {\"arguments\":{},\"name\":\"write\",\"tool\":\"extension\"}\r\n")
-		}
-	}
-	source.WriteString("trailing prose\n")
-	drafts, prose, omitted := RequestDrafts(source.String())
-	if len(drafts) != ollama.MaxCalls || omitted != 2 || prose != example+strings.Repeat("\n", ollama.MaxCalls)+"trailing prose\n" {
-		t.Fatalf("draft cap or overflow prose: %d, %d, %q", len(drafts), omitted, prose)
-	}
-	for i, draft := range drafts {
-		if draft.Start != starts[i] || draft.End != starts[i+1] || draft.Line != strings.Count(example, "\n")+i || draft.Command != (i%2 == 0) || draft.Command && draft.Arguments != draft.Raw || !draft.Command && (draft.Name != "write" || draft.Arguments != "{}") {
-			t.Fatalf("out of order or wrong source: %+v", draft)
-		}
-	}
-	for _, pair := range [][2]string{{"wraith-run", "wraith-tool"}, {"wraith-tool", "wraith-run"}} {
-		source := pair[0] + " {broken\n" + pair[1] + " {}"
-		drafts, _, _ := RequestDrafts(source)
-		if len(drafts) != 1 || drafts[0].Start != 0 || drafts[0].End != len(source) || drafts[0].Command != (pair[0] == "wraith-run") {
-			t.Fatalf("overlapping drafts: %+v", drafts)
-		}
-	}
-}
-
-func TestRequestDraftCompactsOnlyRequestLines(t *testing.T) {
+	envelope := `{"tool":"extension","name":"write","arguments":` + tool + `}`
 	for _, tc := range []struct {
-		name, source, prose string
-		lines               []int
+		name, content, text string
+		calls               []ollama.CallDelta
 	}{
-		{"no request", "évidence\r\n```sh\nwraith-run {}\n```\n", "évidence\r\n```sh\nwraith-run {}\n```\n", nil},
-		{"bare eof", "before\nwraith-tool {", "before\n\n", []int{1}},
-		{"bare newline", "before\nwraith-tool {\n", "before\n\n", []int{1}},
-		{"fenced eof", "```wraith-tool\n{}\n```", "\n", []int{0}},
-		{"unclosed fence", "```wraith-tool\n{", "\n", []int{0}},
-		{"adjacent", "wraith-run {}\nwraith-tool {}\n", "\n\n", []int{0, 1}},
-		{"crlf", "before\r\n~~~wraith-run\r\n{}\r\n~~~\r\nafter\r\n", "before\r\n\nafter\r\n", []int{1}},
-		{"large body", "before\n```wraith-tool\n" + strings.Repeat("\n", 10000) + "```\nafter", "before\n\nafter", []int{1}},
+		{"no request", "évidence `code`\n\n" + example + "wraiths are ``quoted``", "évidence `code`\n\n" + example + "wraiths are ``quoted``", nil},
+		{"command", "before\n```wraith-run\n" + run + "\n```\nafter", "before\nafter", []ollama.CallDelta{{Name: "request_command", Arguments: run + "\n"}}},
+		{"crlf tildes", "before\r\n~~~wraith-run\r\n" + run + "\r\n~~~\r\nafter\r\n", "before\r\nafter\r\n", []ollama.CallDelta{{Name: "request_command", Arguments: run + "\r\n"}}},
+		{"tool", example + "```wraith-tool\n" + envelope + "\n```", example, []ollama.CallDelta{{Name: "write", Arguments: tool}}},
+		{"name last", `wraith-tool {"arguments":` + tool + `,"name":"write","tool":"extension"}` + "\ntext", "text", []ollama.CallDelta{{Name: "write", Arguments: tool}}},
+		{"two", "```wraith-run\n" + run + "\n```\nbetween\n```wraith-tool\n" + envelope + "\n```\n", "between\n", []ollama.CallDelta{{Name: "request_command", Arguments: run + "\n"}, {Index: 1, Name: "write", Arguments: tool}}},
+		{"about the marker", "about it\nwraith-run is the marker of a request.\nit has two fields.", "about it\nwraith-run is the marker of a request.\nit has two fields.", nil},
+		{"unfinished", "before\n```wraith-tool\n" + envelope[:len(envelope)-6], "before\n", []ollama.CallDelta{{Name: "write", Arguments: tool[:len(tool)-5]}}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			drafts, prose, omitted := RequestDrafts(tc.source)
-			if prose != tc.prose || omitted != 0 || len(drafts) != len(tc.lines) {
-				t.Fatalf("changed prose or request count: %q, %d, %d", prose, omitted, len(drafts))
-			}
-			for i, draft := range drafts {
-				if draft.Line != tc.lines[i] {
-					t.Fatalf("request row: %d, want %d", draft.Line, tc.lines[i])
+			for _, size := range []int{1, 2, 3, 7, 64, len(tc.content)} {
+				text, calls := streamed(tc.content, size)
+				if text != tc.text || len(calls) != len(tc.calls) {
+					t.Fatalf("in pieces of %d: %q, %+v", size, text, calls)
+				}
+				for i, call := range calls {
+					if call != tc.calls[i] {
+						t.Fatalf("call %d in pieces of %d: %+v", i, size, call)
+					}
 				}
 			}
 		})
 	}
-	base := strings.Repeat("wraith-run {}\n", ollama.MaxCalls)
-	for _, ending := range []string{"", "\n", "\r\n"} {
-		drafts, prose, omitted := RequestDrafts(base + "wraith-run {broken\nwraith-tool {}" + ending)
-		if len(drafts) != ollama.MaxCalls || omitted != 1 || prose != strings.Repeat("\n", ollama.MaxCalls) {
-			t.Fatal("overlapping omitted request was counted or rendered twice")
+}
+
+// TestWritingShowsNoRequestAsText never lets a piece of a request through as text, not even for a moment.
+func TestWritingShowsNoRequestAsText(t *testing.T) {
+	var w Writing
+	content := "looking.\n\n```wraith-run\n{\"command\":\"ls\",\"reason\":\"look\"}\n```\n"
+	for n := range len(content) {
+		if text, _ := w.Take(content[:n], false); strings.ContainsAny(text, "`w{") {
+			t.Fatalf("a piece of the request was shown: %q", text)
 		}
-	}
-	for _, newline := range []string{"\n", "\r\n"} {
-		before, after := "name | value"+newline, "--- | ---"+newline
-		for _, gap := range []string{"", newline, " \t" + newline} {
-			source := base + before + gap + strings.Repeat("wraith-run {}"+newline, 3) + after
-			_, prose, omitted := RequestDrafts(source)
-			separator := gap
-			if separator == "" {
-				separator = "\n"
-			}
-			if omitted != 3 || prose != strings.Repeat("\n", ollama.MaxCalls)+before+separator+after {
-				t.Fatalf("overflow lost Markdown separation or added blank rows: %q", prose)
-			}
-		}
-	}
-	gap := strings.Repeat(" ", 1<<16) + "\n"
-	_, prose, omitted := RequestDrafts(base + gap + strings.Repeat("wraith-run {}\n", 256))
-	if omitted != 256 || prose != strings.Repeat("\n", ollama.MaxCalls)+gap {
-		t.Fatal("adjacent overflow changed the already blank prose boundary")
 	}
 }
 
-func TestRequestDraftStructureIsOnlyPresentation(t *testing.T) {
-	valid := `{"arguments":{"x":"ready"},"name":"write","tool":"extension"}`
-	for _, suffix := range []string{"", "\n", "\n`", "\n``", "\n```"} {
-		drafts, _, _ := RequestDrafts("```wraith-tool\n" + valid + suffix)
-		draft := drafts[0]
-		structured := suffix != "\n`" && suffix != "\n``"
-		if draft.Start != 0 || (draft.Name == "write" && draft.Arguments == `{"x":"ready"}`) != structured {
-			t.Fatalf("closing fence transition %q: %+v", suffix, draft)
+// TestWritingReadsALongRequestInSteps reads an answer that writes a large file a bounded number of times.
+func TestWritingReadsALongRequestInSteps(t *testing.T) {
+	var w Writing
+	content := "```wraith-tool\n" + `{"tool":"extension","name":"write","arguments":{"content":"` + strings.Repeat("x", modeltool.MaxArguments/2)
+	reads := 0
+	for n := 0; n < len(content); n += 4 {
+		before := w.read
+		if w.Take(content[:n], false); w.read != before {
+			reads++
 		}
 	}
+	if reads > 1000 {
+		t.Fatalf("the answer was read %d times", reads)
+	}
+}
+
+// TestWritingBoundsTheCallsItShows drops the requests past the most an answer may make, from the text too.
+func TestWritingBoundsTheCallsItShows(t *testing.T) {
+	text, calls := streamed(strings.Repeat("wraith-run {}\n", ollama.MaxCalls+2)+"text", 5)
+	if len(calls) != ollama.MaxCalls || text != "text" {
+		t.Fatalf("%d calls, %q", len(calls), text)
+	}
+}
+
+// TestUnclearToolRequestsAreNotNamed shows no name or arguments for a request that is not one tool with one name.
+func TestUnclearToolRequestsAreNotNamed(t *testing.T) {
 	for _, body := range []string{
 		`{"tool":"extension","name":"wri`, `{"tool":"unknown","name":"write","arguments":{}}`,
 		`{"name":"write","arguments":{},"tool":"extension`,
@@ -136,27 +107,35 @@ func TestRequestDraftStructureIsOnlyPresentation(t *testing.T) {
 		`{"tool":"extension","name":"write","arguments":{},"name":"other"}`,
 		`{"tool":"extension","name":"write","arguments":{"x":"` + strings.Repeat("x", modeltool.MaxArguments) + `"}}`,
 	} {
-		drafts, _, _ := RequestDrafts("```wraith-tool\n" + body)
-		draft := drafts[0]
-		if draft.Name != "" || draft.Arguments != "" || draft.Raw != body {
-			t.Fatal("unrecognized draft did not retain raw fallback")
+		if calls, _ := requestDrafts("```wraith-tool\n" + body); len(calls) != 1 || calls[0].Name != "" || calls[0].Arguments != "" {
+			t.Fatalf("an unclear request was named: %.80s", body)
 		}
 	}
-	deep := `{"x":` + strings.Repeat("[", 14) + `"ready"` + strings.Repeat("]", 14) + `}`
-	for _, arguments := range []string{deep, `{"x":[` + strings.Repeat("0,", 4092) + `0]}`} {
-		content := "```wraith-tool\n" + `{"tool":"extension","name":"write","arguments":` + arguments + "}\n```"
-		drafts, _, _ := RequestDrafts(content)
-		draft := drafts[0]
-		if request, err := RequestedTool(content); err != nil || request == nil || draft.Name != "write" || draft.Arguments != arguments {
-			t.Fatalf("native argument boundary lost: %v", err)
+}
+
+// TestAnAnswerThatEndsEarlyKeepsAllButItsRequests leaves examples and talk about requests in the text.
+func TestAnAnswerThatEndsEarlyKeepsAllButItsRequests(t *testing.T) {
+	example := "scan it:\n```wraith-run\n{\"command\":\"nmap <TARGET>\",\"reason\":\"look\"}\n```\nthen"
+	for content, want := range map[string]string{
+		example: example,
+		"wraith-run is the marker.\nit has two fields.":                            "wraith-run is the marker.\nit has two fields.",
+		"hello\n\n```wraith-run\n{\"command\":\"rm -r build":                       "hello",
+		"hello\n\nwraith-tool {\"tool\":\"extension\",\"name\":\"wri":              "hello",
+		"hello\n\n```sh\nls\n```\n\n```wraith-tool\n{\"tool\":\"extension\"}\n```": "hello\n\n```sh\nls\n```",
+	} {
+		if got := WithoutRequests(content); got != want {
+			t.Errorf("%q kept %q", content, got)
 		}
 	}
-	content := "```wraith-tool\n" + strings.TrimSuffix(valid, "}") + ",\"unknown\":true}\n```"
-	drafts, _, _ := RequestDrafts(content)
-	if drafts[0].Name != "write" {
-		t.Fatal("display unexpectedly applied final schema validation")
-	}
-	if request, err := RequestedTool(content); err == nil || request != nil {
-		t.Fatal("preview structure bypassed final validation")
+}
+
+// TestWritingPassesPlainTextOnAtOnce never waits with text of an answer that asks for nothing, however long it is.
+func TestWritingPassesPlainTextOnAtOnce(t *testing.T) {
+	var w Writing
+	content := strings.Repeat("word ", 20000)
+	for n := 5; n < len(content); n += 5 {
+		if added, _ := w.Take(content[:n], false); added != "word " {
+			t.Fatalf("at %d bytes %q was passed on", n, added)
+		}
 	}
 }

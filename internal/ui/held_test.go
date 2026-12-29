@@ -9,7 +9,6 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/erdajt/wraith/internal/editor"
-	"github.com/erdajt/wraith/internal/ollama"
 	"github.com/erdajt/wraith/internal/runner"
 	"github.com/erdajt/wraith/internal/session"
 	"github.com/erdajt/wraith/internal/terminal"
@@ -18,7 +17,7 @@ import (
 // asks delivers a finished reply in which the assistant requests a command.
 func asks(a *App, command string) {
 	a.busy = true
-	a.receive(streamMsg{Final: true, Chunk: ollama.Response{Done: true, Message: session.Message{Role: "assistant", Content: "```wraith-run\n{\"command\":\"" + command + "\",\"reason\":\"test\"}\n```"}}})
+	a.receive(streamMsg{Final: true, Chunk: said("```wraith-run\n{\"command\":\"" + command + "\",\"reason\":\"test\"}\n```")})
 }
 
 // live puts the workspace into one kind of live input and returns how to end it.
@@ -366,7 +365,7 @@ func TestBlocksModeKeepsARequestedCommandInTheConversationUntilTheUserOpensIt(t 
 	a := fixture(t)
 	a.width, a.height = 120, 40
 	a.Config.Execution.Mode = "blocks"
-	a.receive(streamMsg{Final: true, Chunk: ollama.Response{Done: true, Message: session.Message{Role: "assistant", Content: "```wraith-run\n{\"title\":\"print a letter\",\"command\":\"printf x\",\"reason\":\"test\"}\n```"}}})
+	a.receive(streamMsg{Final: true, Chunk: said("```wraith-run\n{\"title\":\"print a letter\",\"command\":\"printf x\",\"reason\":\"test\"}\n```")})
 	a.openHeld(false)
 	lines := a.transcript(a.chatWidth())
 	if a.proposal == nil || a.popup != nil || a.busy || !a.quiet() || lines[len(lines)-1].Section != "waiting" || a.waits != "print a letter" {

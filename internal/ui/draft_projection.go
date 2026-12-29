@@ -13,16 +13,15 @@ type draftAttempt byte
 type draftRef struct {
 	attempt *draftAttempt
 	index   int
-	native  bool
 	field   string
 }
 
 type draftSource struct {
-	index, start, end, line  int
-	name, arguments, raw     string
-	limited, command, native bool
-	projection               draftProjection
-	tail                     draftTail
+	index            int
+	name, arguments  string
+	limited, command bool
+	projection       draftProjection
+	tail             draftTail
 }
 
 type draftProjection struct {
@@ -43,18 +42,15 @@ func (s draftSource) title() string {
 
 // project selects received strings without interpreting a subject as a filesystem target.
 func (d *draftStream) project(source draftSource, previous []draftSource) draftSource {
-	source.limited = source.limited || len(source.raw) > modeltool.MaxArguments || len(source.arguments) > modeltool.MaxArguments
+	source.limited = source.limited || len(source.arguments) > modeltool.MaxArguments
 	for _, old := range previous {
-		if old.index == source.index && old.native == source.native && old.name == source.name && old.arguments == source.arguments && old.raw == source.raw && old.limited == source.limited && old.command == source.command {
+		if old.index == source.index && old.name == source.name && old.arguments == source.arguments && old.limited == source.limited && old.command == source.command {
 			source.projection = old.projection
 			return source
 		}
 	}
 	p := &source.projection
 	p.body, p.field = source.arguments, "arguments"
-	if !source.native && source.arguments == "" {
-		p.body, p.field = source.raw, "request"
-	}
 	if len(p.body) > modeltool.MaxArguments {
 		end := modeltool.MaxArguments
 		for n := 1; n < utf8.UTFMax; n++ {

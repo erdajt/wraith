@@ -23,15 +23,7 @@ func continues(messages []session.Message, i int) bool {
 
 // makesRequest reports whether an assistant message requests a command or a tool.
 func makesRequest(m session.Message) bool {
-	if m.Role != "assistant" {
-		return false
-	}
-	if m.Call != nil {
-		return true
-	}
-	tool, _ := contextual.RequestedTool(m.Content)
-	command, _ := contextual.RequestedCommand(m.Content)
-	return tool != nil || command != nil
+	return m.Role == "assistant" && m.Call != nil
 }
 
 // answered reports whether the request an assistant message makes has its answer below it: a receipt, a result,
@@ -80,10 +72,15 @@ func reason(messages []session.Message, i int) string {
 	if i == 0 || messages[i].Evidence == nil || messages[i].Evidence.Tool != "" || messages[i-1].Role != "assistant" {
 		return ""
 	}
-	if request, _ := contextual.RequestedCommand(contextual.Put(messages[i-1])); request != nil {
-		return strings.Join(strings.Fields(request.Reason), " ")
+	call := messages[i-1].Call
+	if call == nil || call.Name != contextual.CommandTool {
+		return ""
 	}
-	return ""
+	request, err := contextual.Command(*call)
+	if err != nil {
+		return ""
+	}
+	return strings.Join(strings.Fields(request.Reason), " ")
 }
 
 // superseded reports whether a receipt's job has since ended in this conversation, so the row of its result

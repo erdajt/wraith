@@ -19,7 +19,7 @@ func (a *App) inspectDraft(ref draftRef) {
 		return
 	}
 	for _, source := range d.sources {
-		if source.index != ref.index || source.native != ref.native || ref.field != "" && ref.field != source.projection.field {
+		if source.index != ref.index || ref.field != "" && ref.field != source.projection.field {
 			continue
 		}
 		a.inspection = &menu{Kind: "draft-preview", Preview: &preview{draft: ref, follow: true}}
@@ -38,7 +38,7 @@ func (a *App) updateInspection(d *draftStream) {
 	p := m.Preview
 	p.status = d.status
 	for _, source := range d.sources {
-		if source.index != p.draft.index || source.native != p.draft.native {
+		if source.index != p.draft.index {
 			continue
 		}
 		m.Title = source.title()

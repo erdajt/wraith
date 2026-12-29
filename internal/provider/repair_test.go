@@ -1,10 +1,12 @@
 package provider
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 
@@ -76,9 +78,6 @@ func TestRepairStreamsReplacementsAndExplainsRejection(t *testing.T) {
 	})
 	result, err := client.ChatWithRepair(t.Context(), ollama.Request{PrivateInventory: true}, func(update StreamUpdate) {
 		if update.Retry > 0 {
-			if update.Reconciled {
-				t.Fatal("retry was marked as reconciled content")
-			}
 			retries++
 			streamed.Reset()
 			return
@@ -95,7 +94,7 @@ func TestRepairStreamsReplacementsAndExplainsRejection(t *testing.T) {
 	}
 }
 
-func TestRepairReconciliationIncludesWithheldProse(t *testing.T) {
+func TestAnAnswerEndsWithTheTextThatWasHeldBack(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
 		name, text, reason, ordinary, tail string
@@ -107,7 +106,7 @@ func TestRepairReconciliationIncludesWithheldProse(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			client := New(config.Default())
 			client.Variables = variables.NewSnapshot([]variables.Entry{{Name: "TARGET", Value: "private.example"}}, nil)
-			calls, tails := 0, 0
+			calls := 0
 			client.HTTP.Transport = transport(func(r *http.Request) (*http.Response, error) {
 				calls++
 				chunk, err := json.Marshal(ollama.Response{Message: session.Message{Role: "assistant", Content: tc.text}})
@@ -116,20 +115,18 @@ func TestRepairReconciliationIncludesWithheldProse(t *testing.T) {
 				}
 				return response(string(chunk) + "\n" + `{"done":true,"done_reason":"` + tc.reason + `"}` + "\n"), nil
 			})
-			var ordinary, tail strings.Builder
+			var parts []string
 			result, err := client.ChatWithRepair(t.Context(), ollama.Request{}, func(update StreamUpdate) {
-				if update.Reconciled {
-					tails++
-					tail.WriteString(update.Chunk.Message.Content)
-					if update.Retry != 0 || len(update.Chunk.Drafts)+len(update.Chunk.Calls) != 0 {
-						t.Fatal("reconciliation carried an action or retry")
-					}
-				} else {
-					ordinary.WriteString(update.Chunk.Message.Content)
+				if text := update.Chunk.Message.Content; text != "" {
+					parts = append(parts, text)
+				}
+				if update.Retry != 0 || len(update.Chunk.Drafts)+len(update.Chunk.Calls) != 0 {
+					t.Fatal("plain text carried a call or a retry")
 				}
 			})
-			if err != nil || calls != 1 || result.Message.Content != tc.text || result.Reason != tc.reason || ordinary.String() != tc.ordinary || tail.String() != tc.tail || tails > 1 || (tails == 1) != (tc.tail != "") {
-				t.Fatalf("prose reconciliation changed: result=%+v ordinary=%q tail=%q tails=%d calls=%d err=%v", result, ordinary.String(), tail.String(), tails, calls, err)
+			want := slices.DeleteFunc([]string{tc.ordinary, tc.tail}, func(part string) bool { return part == "" })
+			if err != nil || calls != 1 || result.Message.Content != tc.text || result.Reason != tc.reason || !slices.Equal(parts, want) {
+				t.Fatalf("the end of the answer changed: result=%+v parts=%q calls=%d err=%v", result, parts, calls, err)
 			}
 		})
 	}
@@ -263,5 +260,72 @@ func TestRepairCorrectsBarePrivateNamesInSuggestionsAndRequests(t *testing.T) {
 				t.Fatal("corrected reference did not resolve locally")
 			}
 		})
+	}
+}
+
+// TestEveryModelAnswersInOneForm gives the same text and calls for a turn whether the model has function calls, has
+// none, or has them and writes its call as text all the same, and never streams the call as text.
+func TestEveryModelAnswersInOneForm(t *testing.T) {
+	t.Parallel()
+	arguments := map[string]string{"command": "ls", "reason": "look"}
+	body, _ := json.Marshal(arguments)
+	block := "looking\n\n```wraith-run\n" + string(body) + "\n```"
+	for _, tc := range []struct {
+		name, content string
+		native, call  bool
+		reason, text  string
+		asked         int
+	}{
+		{"native", "looking", true, true, "stop", "looking", 1},
+		{"text", block, false, false, "stop", "looking", 1},
+		{"text from a native model", block, true, false, "stop", "looking", 1},
+		{"cut", block[:len(block)-9], true, false, "length", "looking", 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			client := New(config.Default())
+			client.HTTP.Transport = transport(func(*http.Request) (*http.Response, error) {
+				message := map[string]any{"role": "assistant", "content": tc.content}
+				if tc.call {
+					message["tool_calls"] = []any{map[string]any{"function": map[string]any{"name": "request_command", "arguments": arguments}}}
+				}
+				chunk, _ := json.Marshal(map[string]any{"message": message})
+				return response(string(chunk) + "\n" + `{"done":true,"done_reason":"` + tc.reason + `"}` + "\n"), nil
+			})
+			request := ollama.Request{ExecutionMode: "agent", Options: ollama.Options{Context: 32768}, Messages: []session.Message{{Role: "user", Content: "look"}}}
+			if tc.native {
+				request.Capabilities = []string{"tools"}
+			}
+			var streamed strings.Builder
+			result, err := client.ChatWithRepair(t.Context(), request, func(update StreamUpdate) { streamed.WriteString(update.Chunk.Message.Content) })
+			if err != nil || result.Message.Content != tc.text || strings.TrimSpace(streamed.String()) != tc.text || len(result.Calls) != tc.asked {
+				t.Fatalf("%q streamed as %q with %d calls: %v", result.Message.Content, streamed.String(), len(result.Calls), err)
+			}
+			if tc.asked > 0 && (result.Calls[0].Name != "request_command" || string(result.Calls[0].Arguments) != string(body)) {
+				t.Fatalf("the call is %+v", result.Calls[0])
+			}
+		})
+	}
+}
+
+// TestAnAnswerThatBreaksOffKeepsNoHalfRequest keeps the text a model wrote before the stream failed or was stopped.
+func TestAnAnswerThatBreaksOffKeepsNoHalfRequest(t *testing.T) {
+	t.Parallel()
+	for _, stop := range []bool{false, true} {
+		ctx, cancel := context.WithCancel(t.Context())
+		client := New(config.Default())
+		client.HTTP.Transport = transport(func(*http.Request) (*http.Response, error) {
+			chunk, _ := json.Marshal(map[string]any{"message": map[string]string{"role": "assistant", "content": "hello\n\n```wraith-run\n{\"command\":\"rm -r build"}})
+			return response(string(chunk) + "\n"), nil
+		})
+		request := ollama.Request{ExecutionMode: "agent", Options: ollama.Options{Context: 32768}, Messages: []session.Message{{Role: "user", Content: "look"}}}
+		result, err := client.ChatWithRepair(ctx, request, func(StreamUpdate) {
+			if stop {
+				cancel()
+			}
+		})
+		if err == nil || result.Message.Content != "hello" || len(result.Calls) != 0 {
+			t.Fatalf("stopped by the user %t: kept %q: %v", stop, result.Message.Content, err)
+		}
+		cancel()
 	}
 }

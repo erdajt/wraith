@@ -106,7 +106,7 @@ func TestAnAgentRunReadsAsOneAnswer(t *testing.T) {
 
 	a.Session.Messages = append(a.Session.Messages,
 		session.Evidence{ID: agent, Kind: "result", Status: "completed", Tool: "agent", Command: call, Output: "created hi\n", Stats: &session.OutputStats{ElapsedMS: 10700}}.Message(),
-		session.Message{Role: "assistant", Content: "checking.\n\n```wraith-run\n{\"command\":\"cat hi\",\"reason\":\"verify the file\"}\n```\n"},
+		saved("checking.\n\n```wraith-run\n{\"command\":\"cat hi\",\"reason\":\"verify the file\"}\n```\n"),
 		session.Evidence{ID: check, Kind: "result", Status: "completed", Command: "cat hi", Output: "hello\n", Stats: &session.OutputStats{ElapsedMS: 6}}.Message(),
 		session.Message{Role: "assistant", Content: "it holds:\n\n```\nhello\n```"},
 		session.Message{Role: "user", Content: "thanks"},

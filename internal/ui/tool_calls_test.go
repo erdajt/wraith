@@ -88,7 +88,7 @@ func stopCause(t *testing.T, a *App, id string) string {
 // calls delivers a finished assistant message that calls one extension tool.
 func calls(a *App, name, arguments string) tea.Cmd {
 	content := "```wraith-tool\n{\"tool\":\"extension\",\"name\":\"" + name + "\",\"arguments\":" + arguments + "}\n```"
-	return a.receive(streamMsg{Serial: a.streamSerial, Final: true, Chunk: ollama.Response{Done: true, Message: session.Message{Role: "assistant", Content: content}}})
+	return a.receive(streamMsg{Serial: a.streamSerial, Final: true, Chunk: said(content)})
 }
 
 // answers returns the replies tools answered in place have left in the conversation.

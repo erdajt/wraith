@@ -19,7 +19,7 @@ import (
 )
 
 // signedIn gives the chatgpt profile a sign-in with time left in a data directory of the test's own.
-func signedIn(t *testing.T, native bool) *Client {
+func signedIn(t *testing.T) *Client {
 	t.Helper()
 	data := t.TempDir()
 	t.Setenv("XDG_DATA_HOME", data)
@@ -33,18 +33,13 @@ func signedIn(t *testing.T, native bool) *Client {
 	}
 	c := config.Default()
 	c.Provider = "chatgpt"
-	if native {
-		profile := c.Providers[c.Provider]
-		profile.ActionProtocol = "native"
-		c.Providers[c.Provider] = profile
-	}
 	return New(c)
 }
 
 // TestAChatGPTPlanReplyIsAskedForTheWayItsRouteTakesIt checks the request openai documents for plan use and
 // reads a reply with a reasoning summary, text and a call of one of wraith's tools.
 func TestAChatGPTPlanReplyIsAskedForTheWayItsRouteTakesIt(t *testing.T) {
-	client := signedIn(t, true)
+	client := signedIn(t)
 	client.HTTP.Transport = transport(func(r *http.Request) (*http.Response, error) {
 		raw, _ := io.ReadAll(r.Body)
 		var body map[string]json.RawMessage
@@ -111,7 +106,7 @@ func TestAChatGPTPlanReplyIsAskedForTheWayItsRouteTakesIt(t *testing.T) {
 
 // TestAChatGPTPlanListsItsModelsAndNamesARefusal reads the account's list and a refusal openai documents.
 func TestAChatGPTPlanListsItsModelsAndNamesARefusal(t *testing.T) {
-	client := signedIn(t, false)
+	client := signedIn(t)
 	client.HTTP.Transport = transport(func(r *http.Request) (*http.Response, error) {
 		if r.Header.Get("Authorization") != "Bearer plan-token" {
 			t.Error("the sign-in's token is missing")

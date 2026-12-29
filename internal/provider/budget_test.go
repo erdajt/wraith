@@ -2,6 +2,7 @@ package provider
 
 import (
 	"errors"
+	"fmt"
 	"testing"
 
 	"github.com/erdajt/wraith/internal/config"
@@ -13,15 +14,12 @@ import (
 func TestBudgetMatchesPreparedTransportForEachProtocol(t *testing.T) {
 	for _, kind := range []string{"ollama", "openai", "anthropic"} {
 		for _, mode := range []string{"agent", "blocks"} {
-			for _, protocol := range []string{"native", "text", "auto"} {
-				t.Run(kind+"/"+mode+"/"+protocol, func(t *testing.T) {
+			for _, capabilities := range [][]string{nil, {"tools"}} {
+				t.Run(fmt.Sprint(kind, "/", mode, "/", capabilities), func(t *testing.T) {
 					c := config.Default()
 					c.Provider, c.Execution.Mode, c.ReplyLimit = kind, mode, 2048
-					p := c.Providers[kind]
-					p.ActionProtocol = protocol
-					c.Providers[kind] = p
 					client := New(c)
-					req := ollama.Request{ExecutionMode: mode, PrivateInventory: true, Capabilities: []string{"tools"}, Messages: contextual.ForChat(session.New("test"), c, "preserve this fact"), Options: ollama.Options{Predict: c.ReplyLimit}}
+					req := ollama.Request{ExecutionMode: mode, PrivateInventory: true, Capabilities: capabilities, Messages: contextual.ForChat(session.New("test"), c, "preserve this fact"), Options: ollama.Options{Predict: c.ReplyLimit}}
 					input, err := client.Estimate(req)
 					if err != nil {
 						t.Fatal(err)

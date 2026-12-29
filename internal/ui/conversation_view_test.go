@@ -33,7 +33,7 @@ func TestConversationAnchorSurvivesRepeatedTextAndWideReflow(t *testing.T) {
 }
 
 func TestDraftAnchorsNeverMoveBetweenSources(t *testing.T) {
-	ref := draftRef{attempt: new(draftAttempt), index: 1, native: true, field: "/body"}
+	ref := draftRef{attempt: new(draftAttempt), index: 1, field: "/body"}
 	for _, spans := range []bool{false, true} {
 		row := rendered{Draft: ref, Message: 2, Source: 3, Section: "draft", Text: "abcdefghij", Block: -1}
 		if spans {
@@ -51,10 +51,9 @@ func TestDraftAnchorsNeverMoveBetweenSources(t *testing.T) {
 			t.Fatalf("draft anchor lost during wrap: %d, %d, %t", at, col, found)
 		}
 		for _, changed := range []draftRef{
-			{attempt: ref.attempt, index: 0, native: true, field: ref.field},
-			{attempt: ref.attempt, index: ref.index, native: true, field: "arguments"},
-			{attempt: ref.attempt, index: ref.index, field: ref.field},
-			{attempt: new(draftAttempt), index: ref.index, native: true, field: ref.field},
+			{attempt: ref.attempt, index: 0, field: ref.field},
+			{attempt: ref.attempt, index: ref.index, field: "arguments"},
+			{attempt: new(draftAttempt), index: ref.index, field: ref.field},
 			{},
 		} {
 			next := row

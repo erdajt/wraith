@@ -6,7 +6,6 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 	"github.com/erdajt/wraith/internal/config"
-	"github.com/erdajt/wraith/internal/ollama"
 	"github.com/erdajt/wraith/internal/session"
 )
 
@@ -48,7 +47,7 @@ func TestDangerousModeStillObeysACommandPolicy(t *testing.T) {
 	a.generation, a.agentStopped = session.ID(), false
 	a.runCommand("/mode dangerous")
 	a.busy = true
-	check := a.receive(streamMsg{Final: true, Chunk: ollama.Response{Done: true, Message: session.Message{Role: "assistant", Content: "```wraith-run\n{\"command\":\"printf blocked\",\"reason\":\"test\"}\n```"}}})
+	check := a.receive(streamMsg{Final: true, Chunk: said("```wraith-run\n{\"command\":\"printf blocked\",\"reason\":\"test\"}\n```")})
 	if check == nil || a.policyCancel == nil {
 		t.Fatalf("the policy was not consulted: %q", a.notice)
 	}

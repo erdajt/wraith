@@ -108,7 +108,7 @@ func interactiveStreamingFilePreview(t *testing.T, decision string) {
 	}
 	c.Provider, c.Model = "openai", "preview-fixture"
 	profile := c.Providers[c.Provider]
-	profile.BaseURL, profile.APIKey, profile.KeyEnv, profile.ActionProtocol = server.URL, "fixture", "", "native"
+	profile.BaseURL, profile.APIKey, profile.KeyEnv = server.URL, "fixture", ""
 	profile.Model, profile.Models = c.Model, []string{c.Model}
 	c.Providers[c.Provider] = profile
 	c.Terminal.Directory = root
