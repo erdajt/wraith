@@ -51,6 +51,9 @@ func TestChildAdmissionSavesRootReferenceBeforeItsOwnWords(t *testing.T) {
 			if err != nil || saved.FileHistory != wantReference || saved.Draft != wantDraft || !slices.Equal(saved.Pins, []string{"current root context"}) || child.admission == nil || !child.admission.failed || len(child.Session.Messages) != 0 || len(seen) != 0 {
 				t.Fatalf("root/child save boundary lost ownership: %+v, %v, %s", saved, err, child.notice)
 			}
+			if strings.HasPrefix(child.notice, "file history preparation failed: ") != test.rootFailure {
+				t.Fatalf("the notice names the wrong save: %s", child.notice)
+			}
 			a.Update(result)
 			a.Update(tick(time.Now()))
 			if a.historyWork != nil || len(seen) != 0 {

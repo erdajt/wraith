@@ -164,7 +164,7 @@ func (a *App) tell(text string) tea.Cmd {
 		a.notice = "sent to " + a.named(resting)
 		if a.admission != nil {
 			a.admission.failed = false
-			return a.readPromptHistory()
+			return a.advancePrompt()
 		}
 		return a.sendQueued()
 	}

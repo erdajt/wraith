@@ -152,7 +152,7 @@ func (a *App) sessionCommand(name, arg string) tea.Cmd {
 		}
 		if a.admission != nil {
 			a.admission.failed = false
-			return a.readPromptHistory()
+			return a.advancePrompt()
 		}
 		if a.readinessCurrent(a.readiness) && a.readiness.failed {
 			a.readiness = nil

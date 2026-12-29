@@ -93,7 +93,7 @@ func (a *App) continueEvidence() tea.Cmd {
 	}
 	if len(a.queued) > 0 {
 		a.admission = &promptAdmission{session: a.Session.ID, directAt: -1}
-		return a.readPromptHistory()
+		return a.advancePrompt()
 	}
 	if !a.storeDeliveries() {
 		return nil

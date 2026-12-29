@@ -416,7 +416,7 @@ func (a *App) advanceConversation() tea.Cmd {
 		return nil
 	}
 	if a.admission != nil {
-		return a.readPromptHistory()
+		return a.advancePrompt()
 	}
 	if cmd := a.detachAwaited(); cmd != nil {
 		return cmd

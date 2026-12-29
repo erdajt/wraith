@@ -118,6 +118,7 @@ type App struct {
 	configEditBase     *config.Config
 	pluginLoadCancel   context.CancelFunc
 	plugins            *plugin.Runtime
+	begin              beginHook
 	gates              []gate
 	returns            []returnHook
 	tools              map[string]tool
@@ -271,6 +272,7 @@ func New(c config.Config, p config.Paths, s session.Session, demo bool, extensio
 
 	a.shown = a.conversation
 	a.tools = map[string]tool{contextual.CommandTool: a.commandTool()}
+	a.begin = a.beginFiles
 	a.gates = []gate{{"approval", a.approval}}
 	a.returns = []returnHook{{"file sharing", a.shareRead}, {"file change", a.approveChange}}
 	a.pictures = terminalOutput()
@@ -386,6 +388,9 @@ func (a *App) Close() {
 			}
 			if c.policyCancel != nil {
 				c.policyCancel()
+			}
+			if c.admission != nil && c.admission.withdraw != nil {
+				c.admission.withdraw()
 			}
 			if call := c.taken(); call != nil {
 				a.within(c, func() tea.Cmd { call.gating.withdraw(); return nil })

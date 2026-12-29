@@ -171,7 +171,7 @@ func (a *App) sendConversation(c *conversation, text string, interrupt bool) (te
 		c.queued = append(c.queued, text)
 		if c.admission != nil {
 			c.admission.failed = false
-			return a.within(c, a.readPromptHistory), nil
+			return a.within(c, a.advancePrompt), nil
 		}
 		return a.within(c, a.sendQueued), nil
 	}

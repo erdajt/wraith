@@ -2,8 +2,6 @@ package ui
 
 import (
 	"context"
-	"errors"
-	"os"
 	"slices"
 	"strings"
 	"time"
@@ -19,17 +17,15 @@ type promptAdmission struct {
 	notice   string
 	newTurn  bool
 	failed   bool
+	withdraw context.CancelFunc
 }
 
-type promptHistoryMsg struct {
-	read      *historyOperation
-	boundary  uint64
-	required  bool
-	root      *session.Session
-	source    os.FileInfo
-	available historyAvailability
-	err       error
-}
+// beginHook takes part before prompts are saved. it prepares, then settles once: with what it adds to them, or with an
+// error that keeps the words for another try. its context ends when its answer is no longer waited for.
+type beginHook func(ctx context.Context, settle func(beginning, error) tea.Cmd) tea.Cmd
+
+// beginning adds to the conversation about to be saved with its new prompts, and returns what follows that save.
+type beginning func(candidate *session.Session) (saved func(), err error)
 
 // promptReady permits preparation without giving up the request a direct prompt replaces.
 func (a *App) promptReady() bool {
@@ -43,9 +39,10 @@ func (a *App) promptReady() bool {
 	return intent.directAt >= 0 || a.appendReady() && a.held == nil && !a.paused()
 }
 
-// readPromptHistory keeps at most one private history allocated while input remains usable.
-func (a *App) readPromptHistory() tea.Cmd {
-	if a.historyWork != nil || !a.promptReady() {
+// advancePrompt takes a waiting prompt on: the hook is asked once, then the prompt is saved and sent. an answer that
+// cannot be used at once is dropped and asked for again, because what it was made from may change meanwhile.
+func (a *App) advancePrompt() tea.Cmd {
+	if a.historyWork != nil || !a.promptReady() || a.admission.withdraw != nil {
 		return nil
 	}
 	select {
@@ -53,71 +50,46 @@ func (a *App) readPromptHistory() tea.Cmd {
 		return nil
 	default:
 	}
+	if a.begin == nil {
+		return a.admitPrompt(nil)
+	}
+
+	intent, owner := a.admission, a.conversation
 	ctx, cancel := context.WithCancel(context.Background())
-	phase := &historyPhase{cancel: cancel, result: make(chan historyResult, 1)}
-	request := a.newHistoryOperation()
-	request.intent, request.phase = a.admission, phase
-	a.prepareHistoryReadiness(request)
-	a.historyWork = request
-	a.workers.Add(1)
-	go func() {
-		defer a.workers.Done()
-		phase.result <- historyResult{prompt: readPromptRoot(ctx, request)}
-		a.post(historyReadyMsg{operation: request, phase: phase})
-	}()
-	return a.next()
-}
-
-// cancelAdmission revokes publication without releasing a reader that still owns its allocation.
-func (a *App) cancelAdmission() {
-	if read := a.historyWork; read != nil && read.intent != nil && read.owner == a.conversation && read.intent == a.admission && read.phase != nil {
-		read.phase.cancel()
-	}
-	if intent := a.admission; intent != nil && intent.directAt >= 0 && intent.directAt < len(a.queued) {
-		a.queued[intent.directAt] = intent.rawDraft
-	}
-	a.admission = nil
-}
-
-// finishPromptHistory rechecks the live owner before rebuilding and saving its current prompt batch.
-func (a *App) finishPromptHistory(m promptHistoryMsg) tea.Cmd {
-	if a.historyWork != m.read {
-		return nil
-	}
-	if !a.retireHistory(m.read) {
-		return nil
-	}
-	select {
-	case <-a.done:
-		return nil
-	default:
-	}
-	owner := m.read.owner
-	root := owner.Session.Parent
-	if root == "" {
-		root = owner.Session.ID
-	}
-	var cmd tea.Cmd
-	if slices.Contains(a.conversations(), owner) && owner.admission == m.read.intent && owner.Session.ID == m.read.intent.session && root == m.read.root {
-		cmd = a.within(owner, func() tea.Cmd {
-			if !a.readinessCurrent(m.read.readiness) {
-				m.err = errors.New("conversation history references changed during prompt preparation")
-			} else {
-				a.readiness.known, a.readiness.failed = true, m.err != nil
-				a.readiness.available = m.available
-			}
-			if m.err != nil {
-				a.admission.failed = true
-				a.notice = "prompt preparation failed: " + m.err.Error() + " · /retry or cancel to edit"
+	intent.withdraw = cancel
+	return a.begin(ctx, func(add beginning, err error) tea.Cmd {
+		if ctx.Err() != nil {
+			return nil
+		}
+		cancel()
+		intent.withdraw = nil
+		return a.within(owner, func() tea.Cmd {
+			if err != nil {
+				intent.failed = true
+				a.notice = "prompt preparation failed: " + err.Error() + " · /retry or cancel to edit"
 				return nil
 			}
 			if !a.promptReady() {
 				return nil
 			}
-			return a.admitPrompt(m)
+			return a.admitPrompt(add)
 		})
+	})
+}
+
+// cancelAdmission takes a waiting prompt back. a hook that still prepares for it is not listened to any more.
+func (a *App) cancelAdmission() {
+	intent := a.admission
+	if intent == nil {
+		return
 	}
-	return tea.Batch(cmd, a.advanceHistory())
+	if intent.withdraw != nil {
+		intent.withdraw()
+	}
+	if intent.directAt >= 0 && intent.directAt < len(a.queued) {
+		a.queued[intent.directAt] = intent.rawDraft
+	}
+	a.admission = nil
 }
 
 // promptCandidate orders current evidence, queued words and the request withdrawn by a direct prompt.
@@ -147,8 +119,8 @@ func (a *App) promptCandidate(directAt int, extra string) (session.Session, []st
 	return candidate, released
 }
 
-// admitPrompt publishes checkpoints only with a successful save of the accepted words.
-func (a *App) admitPrompt(m promptHistoryMsg) tea.Cmd {
+// admitPrompt saves the waiting prompts with what the hook adds to them, then starts or continues the turn.
+func (a *App) admitPrompt(add beginning) tea.Cmd {
 	intent := a.admission
 	if err := a.refreshVariables(); err != nil {
 		intent.failed = true
@@ -162,18 +134,6 @@ func (a *App) admitPrompt(m promptHistoryMsg) tea.Cmd {
 		return nil
 	}
 
-	unavailable := ""
-	if m.available.restore || m.available.unresolved {
-		unavailable = "file-recovery-required"
-	} else if a.fileWritersActive() {
-		unavailable = "file-writers-active"
-	}
-	for i := len(a.Session.Messages); i < len(candidate.Messages); i++ {
-		message := &candidate.Messages[i]
-		if message.Role == "user" && !message.Notice() {
-			message.Checkpoint = &session.FileCheckpoint{ID: session.ID(), Root: m.read.root, Boundary: m.boundary, Unavailable: unavailable}
-		}
-	}
 	if a.queuedSaved != nil && candidate.Draft == *a.queuedSaved || intent.directAt >= 0 && candidate.Parent == "" {
 		candidate.Draft = ""
 	}
@@ -182,12 +142,15 @@ func (a *App) admitPrompt(m promptHistoryMsg) tea.Cmd {
 			candidate.Draft = a.Prompt.String()
 		}
 	}
-	if err := a.referencePromptRoot(m); err != nil {
-		intent.failed = true
-		a.notice = "file history preparation failed: " + err.Error() + " · /retry or cancel to edit"
-		return nil
+	var saved func()
+	if add != nil {
+		var err error
+		if saved, err = add(&candidate); err != nil {
+			intent.failed = true
+			a.notice = err.Error() + " · /retry or cancel to edit"
+			return nil
+		}
 	}
-	candidate.FileHistory = m.read.root
 	if err := a.Store.Save(candidate); err != nil {
 		intent.failed = true
 		a.notice = "conversation save failed: " + err.Error() + " · /retry or cancel to edit"
@@ -201,17 +164,8 @@ func (a *App) admitPrompt(m promptHistoryMsg) tea.Cmd {
 		submission = &chatSubmission{Session: candidate.ID, From: len(a.Session.Messages), Messages: candidate.Clone().Messages, Draft: strings.Join(words, "\n\n")}
 	}
 	a.Session, a.admission, a.queued, a.queuedSaved = candidate, nil, nil, nil
-	if a.readiness == m.read.readiness {
-		a.readiness.reference, a.readiness.required = candidate.FileHistory, true
-	}
 	if intent.notice != "" && a.notice == intent.notice {
 		a.notice = ""
-	}
-	if a.notice == "" {
-		a.notice = a.historyReadinessNotice()
-	}
-	if a.notice == "" && m.available.restore {
-		a.notice = "a file restoration is unfinished · settle it with /file-recovery"
 	}
 	if a.told < 0 {
 		a.told = len(candidate.Messages)
@@ -224,7 +178,9 @@ func (a *App) admitPrompt(m promptHistoryMsg) tea.Cmd {
 	if intent.newTurn {
 		a.proposal = nil
 		a.generation, a.agentStopped = session.ID(), false
-		a.captureRoot, a.captureGeneration, a.captureBoundary = m.read.root, a.generation, m.boundary
+	}
+	if saved != nil {
+		saved()
 	}
 	if submission != nil {
 		a.cuts, a.pendingAgent = 0, false

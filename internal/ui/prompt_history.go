@@ -3,10 +3,104 @@ package ui
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 
+	tea "github.com/charmbracelet/bubbletea"
 	"github.com/erdajt/wraith/internal/session"
 )
+
+type promptHistoryMsg struct {
+	read      *historyOperation
+	boundary  uint64
+	required  bool
+	root      *session.Session
+	source    os.FileInfo
+	available historyAvailability
+	err       error
+}
+
+// beginFiles reads the file history of the root conversation before prompts are saved, so that the files can be put
+// back to where they stood at each of them. it is asked only while no other file history is held.
+func (a *App) beginFiles(ctx context.Context, settle func(beginning, error) tea.Cmd) tea.Cmd {
+	ctx, cancel := context.WithCancel(ctx)
+	phase := &historyPhase{cancel: cancel, result: make(chan historyResult, 1)}
+	request := a.newHistoryOperation()
+	request.intent, request.settle, request.phase = a.admission, settle, phase
+	a.prepareHistoryReadiness(request)
+	a.historyWork = request
+	a.workers.Add(1)
+	go func() {
+		defer a.workers.Done()
+		phase.result <- historyResult{prompt: readPromptRoot(ctx, request)}
+		a.post(historyReadyMsg{operation: request, phase: phase})
+	}()
+	return a.next()
+}
+
+// finishPromptHistory answers for the prompts the history was read for, if they still wait. what is known about it
+// counts from here on: results of commands that waited for it are told with the prompts.
+func (a *App) finishPromptHistory(m promptHistoryMsg) tea.Cmd {
+	if !a.retireHistory(m.read) {
+		return nil
+	}
+	select {
+	case <-a.done:
+		return nil
+	default:
+	}
+	owner, intent := m.read.owner, m.read.intent
+	var cmd tea.Cmd
+	if owner.admission == intent {
+		cmd = a.within(owner, func() tea.Cmd {
+			if !a.readinessCurrent(m.read.readiness) {
+				m.err = errors.New("conversation history references changed during prompt preparation")
+			} else {
+				a.readiness.known, a.readiness.failed = true, m.err != nil
+				a.readiness.available = m.available
+			}
+			return m.read.settle(a.checkpoints(m, intent.newTurn), m.err)
+		})
+	}
+	return tea.Batch(cmd, a.advanceHistory())
+}
+
+// checkpoints marks every new prompt with where the files stand. a prompt that joins a running turn leaves the files
+// of that turn in the group they are in.
+func (a *App) checkpoints(m promptHistoryMsg, newTurn bool) beginning {
+	return func(candidate *session.Session) (func(), error) {
+		unavailable := ""
+		if m.available.restore || m.available.unresolved {
+			unavailable = "file-recovery-required"
+		} else if a.fileWritersActive() {
+			unavailable = "file-writers-active"
+		}
+		for i := len(a.Session.Messages); i < len(candidate.Messages); i++ {
+			message := &candidate.Messages[i]
+			if message.Role == "user" && !message.Notice() {
+				message.Checkpoint = &session.FileCheckpoint{ID: session.ID(), Root: m.read.root, Boundary: m.boundary, Unavailable: unavailable}
+			}
+		}
+		if err := a.referencePromptRoot(m); err != nil {
+			return nil, fmt.Errorf("file history preparation failed: %w", err)
+		}
+		candidate.FileHistory = m.read.root
+		return func() {
+			if a.readiness == m.read.readiness {
+				a.readiness.reference, a.readiness.required = m.read.root, true
+			}
+			if a.notice == "" {
+				a.notice = a.historyReadinessNotice()
+			}
+			if a.notice == "" && m.available.restore {
+				a.notice = "a file restoration is unfinished · settle it with /file-recovery"
+			}
+			if newTurn {
+				a.captureRoot, a.captureGeneration, a.captureBoundary = m.read.root, a.generation, m.boundary
+			}
+		}, nil
+	}
+}
 
 // readPromptRoot releases the decoded history before returning a prompt's fixed boundary.
 func readPromptRoot(ctx context.Context, request *historyOperation) promptHistoryMsg {

@@ -11,6 +11,7 @@ import (
 type historyOperation struct {
 	owner          *conversation
 	intent         *promptAdmission
+	settle         func(beginning, error) tea.Cmd
 	root           string
 	live, required bool
 	storage        store.Store
@@ -93,7 +94,7 @@ func (a *App) advanceHistory() tea.Cmd {
 		}
 	}
 	for _, owner := range a.conversations() {
-		cmds = append(cmds, a.within(owner, a.readPromptHistory))
+		cmds = append(cmds, a.within(owner, a.advancePrompt))
 		if a.historyWork != nil {
 			break
 		}

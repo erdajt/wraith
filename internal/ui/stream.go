@@ -70,7 +70,7 @@ func (a *App) submit() tea.Cmd {
 		a.notice = "prompt queued · sent with the next model call · press " + a.Config.Keys["cancel"] + " to edit it"
 		if a.admission != nil {
 			a.admission.failed = false
-			return a.readPromptHistory()
+			return a.advancePrompt()
 		}
 		return nil
 	}
@@ -112,7 +112,7 @@ func (a *App) submit() tea.Cmd {
 	a.promptClaim = nil
 	a.notice = "preparing prompt · " + a.Config.Keys["cancel"] + " returns it to the draft"
 	a.admission.notice = a.notice
-	return a.readPromptHistory()
+	return a.advancePrompt()
 }
 
 // sendQueued starts a turn for prompts queued while the conversation was taken, once nothing else holds it.
@@ -160,7 +160,7 @@ func (a *App) sendQueued() tea.Cmd {
 	}
 
 	a.admission = &promptAdmission{session: a.Session.ID, directAt: -1, newTurn: true}
-	return a.readPromptHistory()
+	return a.advancePrompt()
 }
 
 // takeQueued moves the queued prompts into a conversation as user messages and reports whether there were any.
