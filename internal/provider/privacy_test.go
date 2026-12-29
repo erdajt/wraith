@@ -323,7 +323,7 @@ func TestPrivateValueCannotCorruptStaticExecutionSchema(t *testing.T) {
 	c := config.Default()
 	client := New(c)
 	client.Variables = variables.NewSnapshot([]variables.Entry{{Name: "FIELD", Value: "command"}}, nil)
-	request := ollama.Request{ExecutionMode: "agent", Model: "test", Messages: contextual.ForChat(session.New("test"), c, "the private value is command")}
+	request := ollama.Request{Offers: offers(nil), Policy: contextual.Policy("agent"), Model: "test", Messages: contextual.ForChat(session.New("test"), c, "the private value is command")}
 	_, prepared, err := client.privateRequest(request)
 	if err != nil {
 		t.Fatal(err)
@@ -363,7 +363,7 @@ func TestExecutionModeSwitchRebuildsOneSelfContainedPolicy(t *testing.T) {
 
 	for _, mode := range []string{"agent", "blocks", "agent"} {
 		c.Execution.Mode = mode
-		request := ollama.Request{ExecutionMode: mode, PrivateInventory: true, Messages: contextual.ForChat(s, c, "")}
+		request := ollama.Request{Offers: offers(nil), OneCall: mode == "blocks", Policy: contextual.Policy(mode), PrivateInventory: true, Messages: contextual.ForChat(s, c, "")}
 		_, prepared, err := client.privateRequest(request)
 		if err != nil {
 			t.Fatal(err)

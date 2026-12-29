@@ -20,7 +20,7 @@ func TestOllamaNativeActionContinuesWithItsCallAndResult(t *testing.T) {
 	t.Parallel()
 	client := New(config.Default())
 	client.Variables = variables.NewSnapshot([]variables.Entry{{Name: "TARGET", Value: "private.example"}}, nil)
-	request := ollama.Request{Capabilities: []string{"tools"}, ExecutionMode: "agent", Messages: []session.Message{{Role: "user", Content: "inspect private.example"}}}
+	request := ollama.Request{Capabilities: []string{"tools"}, Offers: offers(nil), Policy: contextual.Policy("agent"), Messages: []session.Message{{Role: "user", Content: "inspect private.example"}}}
 	calls := 0
 	client.HTTP.Transport = transport(func(r *http.Request) (*http.Response, error) {
 		calls++
@@ -93,7 +93,7 @@ func TestNativeActionFailuresUseBoundedRepair(t *testing.T) {
 			calls++
 			return response(`{"message":{"tool_calls":[{"function":{"name":"request_command","arguments":` + arguments + `}}]}}` + "\n" + `{"done":true,"done_reason":"stop"}`), nil
 		})
-		result, err := client.ChatWithRepair(t.Context(), ollama.Request{Capabilities: []string{"tools"}, ExecutionMode: "agent"}, func(update StreamUpdate) {
+		result, err := client.ChatWithRepair(t.Context(), ollama.Request{Capabilities: []string{"tools"}, Offers: offers(nil), Policy: contextual.Policy("agent")}, func(update StreamUpdate) {
 			if update.Retry > 0 {
 				retries++
 				order = append(order, update.Retry)

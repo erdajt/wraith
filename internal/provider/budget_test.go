@@ -19,7 +19,7 @@ func TestBudgetMatchesPreparedTransportForEachProtocol(t *testing.T) {
 					c := config.Default()
 					c.Provider, c.Execution.Mode, c.ReplyLimit = kind, mode, 2048
 					client := New(c)
-					req := ollama.Request{ExecutionMode: mode, PrivateInventory: true, Capabilities: capabilities, Messages: contextual.ForChat(session.New("test"), c, "preserve this fact"), Options: ollama.Options{Predict: c.ReplyLimit}}
+					req := ollama.Request{Offers: offers(nil), OneCall: mode == "blocks", Policy: contextual.Policy(mode), PrivateInventory: true, Capabilities: capabilities, Messages: contextual.ForChat(session.New("test"), c, "preserve this fact"), Options: ollama.Options{Predict: c.ReplyLimit}}
 					input, err := client.Estimate(req)
 					if err != nil {
 						t.Fatal(err)

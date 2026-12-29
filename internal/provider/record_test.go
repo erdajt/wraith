@@ -109,7 +109,6 @@ func TestEveryProviderIsSentTheRecordedConversation(t *testing.T) {
 					client = New(c)
 					client.Profile.APIKey = "recorded-key"
 				}
-				client.Tools = catalog
 				var capabilities []string
 				if protocol == "native" {
 					capabilities = []string{"tools"}
@@ -127,7 +126,7 @@ func TestEveryProviderIsSentTheRecordedConversation(t *testing.T) {
 					})
 					input := filepath.Join(t.TempDir(), "input")
 					client.Profile.Command = []string{"sh", "-c", `cat > "$0"`, input}
-					_, _ = client.Chat(t.Context(), ollama.Request{Model: s.Model, Capabilities: capabilities, ExecutionMode: "agent", RunIDs: s.RunIDs(), Messages: contextual.ForChat(s, c, "")}, nil)
+					_, _ = client.Chat(t.Context(), ollama.Request{Model: s.Model, Capabilities: capabilities, Offers: offers(catalog), Policy: contextual.Policy("agent"), RunIDs: s.RunIDs(), Messages: contextual.ForChat(s, c, "")}, nil)
 					if name == "claude" {
 						sent, _ = os.ReadFile(input)
 					}

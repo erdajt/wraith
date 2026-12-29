@@ -12,6 +12,19 @@ import (
 	"github.com/erdajt/wraith/internal/session"
 )
 
+// Policy is what the assistant is told of running commands under a protocol.
+func Policy(mode string) func(native, replayed bool) string {
+	return func(native, replayed bool) string {
+		switch {
+		case native:
+			return NativePolicy(mode, replayed)
+		case mode == "agent":
+			return AgentPrompt
+		}
+		return BlocksPrompt
+	}
+}
+
 // NativePolicy describes execution behavior without asking for text action markers; replayed says earlier calls are shown as calls.
 func NativePolicy(mode string, replayed bool) string {
 	stored := storedAsText
@@ -67,48 +80,42 @@ func NativeHistory(messages []session.Message, tools []ollama.Tool) []session.Me
 	return out
 }
 
-// ActionTools returns the native request schemas available in the selected execution mode.
-func ActionTools(mode string) []ollama.Tool {
-	if mode != "agent" && mode != "blocks" {
-		return nil
-	}
-	return []ollama.Tool{{Type: "function", Function: ollama.Function{
+// CommandOffer is the tool that asks for a shell command.
+func CommandOffer() ollama.Offer {
+	return ollama.Offer{Check: checkCommand, Definition: modeltool.Definition{
 		Name: CommandTool, Description: "request user approval for one concrete shell command; this does not execute it",
 		Parameters: json.RawMessage(`{"type":"object","additionalProperties":false,"required":["command","reason"],"properties":{"title":{"type":"string","maxLength":60,"description":"three to six words naming the step; the user sees it while the command runs"},"command":{"type":"string"},"reason":{"type":"string"},"background":{"type":"boolean","description":"run in the background; agent mode sends a launch receipt and completion notice, blocks mode follows output sharing"},"notify":{"type":"boolean","description":"run in background and resume on completion without a launch receipt; overrides background, preserves output sharing"}}}`),
-	}}}
+	}}
 }
 
-// CheckCall holds a native call to the rules of its kind and returns it as it is kept.
-func CheckCall(mode string, call session.Call, catalog *modeltool.Catalog) (session.Call, error) {
-	if call.Name != CommandTool {
-		return call, ValidateTool(&ToolRequest{Tool: "extension", Name: call.Name, Arguments: call.Arguments}, mode, catalog)
-	}
-	if mode != "agent" && mode != "blocks" {
-		return call, errors.New("command requests are unavailable in this request")
-	}
-	request, err := decodeRequest(string(call.Arguments))
+// checkCommand holds the arguments of a command to its rules. a title too long is shortened, which a schema cannot say.
+func checkCommand(arguments json.RawMessage) (json.RawMessage, error) {
+	request, err := decodeRequest(string(arguments))
 	if err != nil {
-		return call, err
+		return arguments, err
 	}
 	if unfilled(request.Command) {
-		return call, errors.New("native command contains unresolved placeholders; ask for missing values instead")
+		return arguments, errors.New("native command contains unresolved placeholders; ask for missing values instead")
 	}
-	call.Arguments, err = json.Marshal(request)
-	return call, err
+	return json.Marshal(request)
 }
 
-// CheckCalls holds the native calls of an answer to the rules of the mode and of their kinds, and keeps each as it
+// CheckCalls holds the native calls of an answer to the rules of the request and of their tools, and keeps each as it
 // is stored. an answer does not also ask in its text.
-func CheckCalls(mode, content string, calls []session.Call, catalog *modeltool.Catalog) error {
-	if len(calls) > 1 && mode != "agent" {
+func CheckCalls(request ollama.Request, content string, calls []session.Call) error {
+	if len(calls) > 1 && request.OneCall {
 		return errors.New("request exactly one native action per response")
 	}
 	if len(commandSections(content, "wraith-run"))+len(commandSections(content, "wraith-tool")) > 0 || UnclearCommandIntent(content) != nil {
 		return errors.New("do not mix native actions with text action requests")
 	}
 	for i := range calls {
+		offer, found := request.Offered(calls[i].Name)
+		if !found {
+			return errors.New("unknown extension tool; use an advertised function")
+		}
 		var err error
-		if calls[i], err = CheckCall(mode, calls[i], catalog); err != nil {
+		if calls[i].Arguments, err = offer.Check(calls[i].Arguments); err != nil {
 			return err
 		}
 		if !strings.HasPrefix(Put(session.Message{Role: "assistant", Content: content, Call: &calls[i]}), content) {

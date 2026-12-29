@@ -9,6 +9,7 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/erdajt/wraith/internal/ollama"
 	"github.com/erdajt/wraith/internal/plugin"
 	"github.com/erdajt/wraith/internal/session"
 	"github.com/erdajt/wraith/internal/variables"
@@ -20,6 +21,8 @@ const inlineTimeout = 30 * time.Second
 // tool is how the loop makes a call. it tells the loop what it has to know of a command, a job or a tool answered in
 // place, which it knows none of by name.
 type tool struct {
+	// offer is what the assistant is told of it.
+	offer ollama.Offer
 	// label is what a refusal calls it, where the tool has no row of its own to say so on.
 	label string
 	// free says that nobody is asked about it, as nobody is about a tool answered in place.

@@ -14,6 +14,7 @@ import (
 
 	"github.com/erdajt/wraith/internal/chatgpt"
 	"github.com/erdajt/wraith/internal/config"
+	"github.com/erdajt/wraith/internal/contextual"
 	"github.com/erdajt/wraith/internal/ollama"
 	"github.com/erdajt/wraith/internal/session"
 )
@@ -81,7 +82,7 @@ func TestAChatGPTPlanReplyIsAskedForTheWayItsRouteTakesIt(t *testing.T) {
 		}
 		return response(stream.String()), nil
 	})
-	request := ollama.Request{Model: "gpt-test", ExecutionMode: "agent", Think: "high", Options: ollama.Options{Predict: 2048, Context: 100000}, Messages: []session.Message{{Role: "system", Content: "be brief"}, {Role: "user", Content: "is it up"}}}
+	request := ollama.Request{Model: "gpt-test", Offers: offers(nil), Policy: contextual.Policy("agent"), Think: "high", Options: ollama.Options{Predict: 2048, Context: 100000}, Messages: []session.Message{{Role: "system", Content: "be brief"}, {Role: "user", Content: "is it up"}}}
 	var drafts [][]ollama.CallDelta
 	result, err := client.Chat(t.Context(), request, func(chunk ollama.Response) {
 		if len(chunk.Calls) > 0 {

@@ -64,7 +64,7 @@ func TestOpenAINativeArgumentsStreamIntoOneApprovalRequest(t *testing.T) {
 	})
 	var streamed strings.Builder
 	var drafts [][]ollama.CallDelta
-	result, err := client.ChatWithRepair(ctx, ollama.Request{ExecutionMode: "agent"}, func(update StreamUpdate) {
+	result, err := client.ChatWithRepair(ctx, ollama.Request{Offers: offers(nil), Policy: contextual.Policy("agent")}, func(update StreamUpdate) {
 		if len(update.Chunk.Calls) != 0 {
 			t.Error("unvalidated call was emitted")
 		}
@@ -117,7 +117,7 @@ func TestOpenAINativeArgumentsStreamIntoOneApprovalRequest(t *testing.T) {
 		return response("data: " + `{"choices":[{"index":0,"delta":{"content":"done"},"finish_reason":"stop"}]}` + "\n\ndata: [DONE]\n\n"), nil
 	})
 	history := []session.Message{{Role: "user", Content: "print it"}, kept(result), {Role: "user", Automated: true, Content: "ready", Call: &session.Call{ID: "call_kept"}}}
-	if _, err := client.ChatWithRepair(t.Context(), ollama.Request{ExecutionMode: "agent", Messages: history}, nil); err != nil {
+	if _, err := client.ChatWithRepair(t.Context(), ollama.Request{Offers: offers(nil), Policy: contextual.Policy("agent"), Messages: history}, nil); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -141,7 +141,7 @@ func TestOpenAINativeFailuresNeverReturnCalls(t *testing.T) {
 	} {
 		api := &API{Config: config.DefaultProviders()["openai"], HTTP: &http.Client{Transport: transport(func(r *http.Request) (*http.Response, error) { return response(first + tail), nil })}}
 		var drafts []ollama.CallDelta
-		result, err := api.OpenAI(t.Context(), ollama.Request{Tools: contextual.ActionTools("agent")}, func(chunk ollama.Response) {
+		result, err := api.OpenAI(t.Context(), ollama.Request{Tools: commandTools}, func(chunk ollama.Response) {
 			if len(chunk.Calls) != 0 {
 				t.Fatal("unvalidated call was emitted")
 			}
@@ -154,7 +154,7 @@ func TestOpenAINativeFailuresNeverReturnCalls(t *testing.T) {
 	api := &API{Config: config.DefaultProviders()["openai"], HTTP: &http.Client{Transport: transport(func(r *http.Request) (*http.Response, error) {
 		return response(strings.Replace(first, `"index":0`, `"index":-1`, 1)), nil
 	})}}
-	result, err := api.OpenAI(t.Context(), ollama.Request{Tools: contextual.ActionTools("agent")}, func(chunk ollama.Response) {
+	result, err := api.OpenAI(t.Context(), ollama.Request{Tools: commandTools}, func(chunk ollama.Response) {
 		if len(chunk.Calls)+len(chunk.Drafts) > 0 {
 			t.Fatal("negative call index was emitted")
 		}
@@ -187,7 +187,7 @@ func TestSeveralNativeCallsOfOneAnswerComeInTheirOrder(t *testing.T) {
 		}
 		return response(stream.String()), nil
 	})
-	request := ollama.Request{ExecutionMode: "agent", Options: ollama.Options{Predict: 256, Context: 100000}, Messages: []session.Message{{Role: "user", Content: "check both"}}}
+	request := ollama.Request{Offers: offers(nil), Policy: contextual.Policy("agent"), Options: ollama.Options{Predict: 256, Context: 100000}, Messages: []session.Message{{Role: "user", Content: "check both"}}}
 	var drafts []ollama.CallDelta
 	result, err := client.ChatWithRepair(t.Context(), request, func(update StreamUpdate) { drafts = append(drafts, update.Chunk.Drafts...) })
 	if !slices.Equal(drafts, []ollama.CallDelta{
@@ -204,7 +204,7 @@ func TestSeveralNativeCallsOfOneAnswerComeInTheirOrder(t *testing.T) {
 	if second, err := contextual.Command(result.Calls[1]); err != nil || second.Command != "printf two" {
 		t.Fatalf("the second call: %+v %v", second, err)
 	}
-	request.ExecutionMode = "blocks"
+	request.OneCall = true
 	if _, err := client.Chat(t.Context(), request, nil); err == nil || !strings.Contains(err.Error(), "exactly one native action") {
 		t.Fatalf("several calls outside agent mode: %v", err)
 	}

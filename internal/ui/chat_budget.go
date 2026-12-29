@@ -1,7 +1,9 @@
 package ui
 
 import (
+	"maps"
 	"math"
+	"slices"
 
 	"github.com/erdajt/wraith/internal/contextual"
 	"github.com/erdajt/wraith/internal/ollama"
@@ -15,11 +17,21 @@ func (a *App) chatRequest(s session.Session, think any) ollama.Request {
 	c.Execution.Mode = a.mode()
 
 	return ollama.Request{
-		RunIDs: s.RunIDs(), ExecutionMode: a.protocol(), PrivateInventory: true, Directory: a.Variables.Redact(a.runDirectory()),
+		RunIDs: s.RunIDs(), Offers: a.offers(), OneCall: a.protocol() == "blocks", Policy: contextual.Policy(a.protocol()),
+		PrivateInventory: true, Directory: a.Variables.Redact(a.runDirectory()),
 		Model: s.Model, Messages: contextual.ForChat(s, c, a.Instructions),
 		Think: think, KeepAlive: a.Config.KeepAlive, Capabilities: append([]string(nil), a.Info.Capabilities...),
 		Options: ollama.Options{Context: a.contextLimit(), Predict: a.Config.ReplyLimit, Temperature: a.Config.Temperature, Threads: a.Config.Threads},
 	}
+}
+
+// offers is what the assistant may call: the tools of the application's own, then those of packages.
+func (a *App) offers() []ollama.Offer {
+	var offers []ollama.Offer
+	for _, name := range slices.Sorted(maps.Keys(a.tools)) {
+		offers = append(offers, a.tools[name].offer)
+	}
+	return append(offers, ollama.Offers(a.pluginManifest.ToolCatalog)...)
 }
 
 // reserve is the room a reply must find in the context before a request is sent.

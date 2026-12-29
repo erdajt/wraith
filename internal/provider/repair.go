@@ -42,7 +42,7 @@ func (c *Client) ChatWithRepair(ctx context.Context, request ollama.Request, emi
 		}
 	}
 
-	asks := request.ExecutionMode != "" && request.CompactionTask == "" && request.Format == nil
+	asks := len(request.Offers) > 0
 	stopped := func(result ollama.Response) ollama.Response {
 		if asks {
 			result.Message.Content = contextual.WithoutRequests(result.Message.Content)
@@ -213,12 +213,15 @@ func (c *Client) ChatWithRepair(ctx context.Context, request ollama.Request, emi
 // and says what is wrong with one: with its references, its command or its arguments.
 func (c *Client) requested(result ollama.Response, request ollama.Request) (string, []session.Call, error) {
 	text, calls := strings.TrimSpace(result.Message.Content), result.Calls
+	if len(request.Offers) == 0 {
+		return text, nil, nil
+	}
 	if len(calls) == 0 {
 		rest, call, err := contextual.Take(result.Message.Content)
 		if err != nil {
 			return rest, nil, err
 		}
-		if call == nil && request.ExecutionMode == "agent" && request.CompactionTask == "" && request.Format == nil {
+		if call == nil && !request.OneCall {
 			return rest, nil, contextual.UnclearCommandIntent(rest)
 		}
 		if call == nil {
@@ -236,11 +239,12 @@ func (c *Client) requested(result ollama.Response, request ollama.Request) (stri
 
 // checkCall holds a call to the rules of its references and of its command or tool.
 func (c *Client) checkCall(call session.Call, request ollama.Request) error {
+	offer, found := request.Offered(call.Name)
+	if !found {
+		return errors.New("unknown extension tool; use an advertised function")
+	}
 	if call.Name != contextual.CommandTool {
-		if err := contextual.ValidateTool(&contextual.ToolRequest{Tool: "extension", Name: call.Name, Arguments: call.Arguments}, request.ExecutionMode, c.extensionCatalog(request)); err != nil {
-			return err
-		}
-		return c.validateExtensionArguments(call.Name, call.Arguments, request)
+		return c.validateArguments(offer, call.Arguments, request)
 	}
 	command, err := contextual.Command(call)
 	if err != nil {

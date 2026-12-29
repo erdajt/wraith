@@ -7,7 +7,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/erdajt/wraith/internal/contextual"
 	"github.com/erdajt/wraith/internal/modeltool"
 	"github.com/erdajt/wraith/internal/ollama"
 )
@@ -70,7 +69,7 @@ func TestResponsesCallIdentityAndCompletion(t *testing.T) {
 				return response("data: " + strings.Join(events, "\n\ndata: ") + "\n\n"), nil
 			})
 			var drafts []ollama.CallDelta
-			result, err := client.api().Responses(t.Context(), ollama.Request{Tools: contextual.ActionTools("agent")}, func(chunk ollama.Response) {
+			result, err := client.api().Responses(t.Context(), ollama.Request{Tools: commandTools}, func(chunk ollama.Response) {
 				if len(chunk.Calls) > 0 {
 					t.Fatal("unvalidated call was emitted")
 				}

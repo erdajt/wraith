@@ -6,9 +6,34 @@ import (
 	"testing"
 
 	"github.com/erdajt/wraith/internal/modeltool"
-
+	"github.com/erdajt/wraith/internal/ollama"
 	"github.com/erdajt/wraith/internal/session"
 )
+
+// offering is a request in a mode with the tools of a catalog; with no mode it offers nothing.
+func offering(mode string, catalog *modeltool.Catalog) ollama.Request {
+	if mode == "" {
+		return ollama.Request{}
+	}
+	return ollama.Request{Offers: append([]ollama.Offer{CommandOffer()}, ollama.Offers(catalog)...), OneCall: mode == "blocks"}
+}
+
+// commandTools is the function a model is given to ask for a command.
+var commandTools = []ollama.Tool{{Function: ollama.Function{Name: CommandTool}}}
+
+// TestALongTitleIsShortened keeps the title of a native command within what a row can show.
+func TestALongTitleIsShortened(t *testing.T) {
+	calls := []session.Call{{Name: CommandTool, Arguments: []byte(`{"title":"` + strings.Repeat("x", 2*maxTitle) + `","command":"ls","reason":"look"}`)}}
+	if err := CheckCalls(offering("agent", nil), "", calls); err != nil {
+		t.Fatal(err)
+	}
+	if command, err := Command(calls[0]); err != nil || len([]rune(command.Title)) != maxTitle {
+		t.Fatalf("%+v, %v", command, err)
+	}
+	if strings.Contains(string(calls[0].Arguments), strings.Repeat("x", maxTitle)) {
+		t.Fatal("the long title is kept in the call")
+	}
+}
 
 func TestNativeRequestsUseCanonicalActionValidation(t *testing.T) {
 	t.Parallel()
@@ -39,7 +64,7 @@ func TestNativeRequestsUseCanonicalActionValidation(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			calls := []session.Call{{Name: tc.tool, Arguments: json.RawMessage(tc.arguments)}}
-			err := CheckCalls(tc.mode, "checking", calls, catalog)
+			err := CheckCalls(offering(tc.mode, catalog), "checking", calls)
 			if (err == nil) != tc.valid {
 				t.Fatalf("unexpected validation: %v", err)
 			}
@@ -62,14 +87,14 @@ func TestNativeRequestsUseCanonicalActionValidation(t *testing.T) {
 func TestMixedOrMultipleNativeRequestsAreRejected(t *testing.T) {
 	t.Parallel()
 	call := session.Call{Name: "request_command", Arguments: json.RawMessage(`{"command":"true","reason":"check"}`)}
-	if err := CheckCalls("blocks", "", []session.Call{call, call}, nil); err == nil {
+	if err := CheckCalls(offering("blocks", nil), "", []session.Call{call, call}); err == nil {
 		t.Fatal("accepted several calls outside agent mode")
 	}
-	if err := CheckCalls("agent", "two", []session.Call{call, {Name: call.Name, Arguments: json.RawMessage(`{"command":""}`)}}, nil); err == nil {
+	if err := CheckCalls(offering("agent", nil), "two", []session.Call{call, {Name: call.Name, Arguments: json.RawMessage(`{"command":""}`)}}); err == nil {
 		t.Fatal("accepted an invalid call behind a valid one")
 	}
 	for _, content := range []string{"```wraith-run\n{}\n```", "```text\nwraith-run {}\n```", string(call.Arguments), "```sh\nprintf ready", "~~~text\nexample", "````markdown\nexample"} {
-		if err := CheckCalls("agent", content, []session.Call{call}, nil); err == nil {
+		if err := CheckCalls(offering("agent", nil), content, []session.Call{call}); err == nil {
 			t.Fatal("accepted mixed actions")
 		}
 	}
@@ -77,8 +102,7 @@ func TestMixedOrMultipleNativeRequestsAreRejected(t *testing.T) {
 
 func TestCommandNotificationSurvivesTextNativeAndReplay(t *testing.T) {
 	for _, mode := range []string{"agent", "blocks"} {
-		tools := ActionTools(mode)
-		schema, err := modeltool.Compile(tools[0].Function.Parameters)
+		schema, err := modeltool.Compile(CommandOffer().Parameters)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -92,7 +116,7 @@ func TestCommandNotificationSurvivesTextNativeAndReplay(t *testing.T) {
 			text := OneFence("```json\n" + body + "\n```")
 			request, textErr := RequestedCommand(text)
 			native := []session.Call{{ID: "call_a", Name: "request_command", Arguments: json.RawMessage(body)}}
-			nativeErr := CheckCalls(mode, "", native, nil)
+			nativeErr := CheckCalls(offering(mode, nil), "", native)
 			if (schema.Validate([]byte(body)) == nil) != valid || (textErr == nil) != valid || (nativeErr == nil) != valid {
 				t.Fatalf("%s notify=%s validation mismatch: %v, %v", mode, value, textErr, nativeErr)
 			}
@@ -102,7 +126,7 @@ func TestCommandNotificationSurvivesTextNativeAndReplay(t *testing.T) {
 			if request == nil || request.Notify != (value == "true") {
 				t.Fatalf("text request lost notification: %+v", request)
 			}
-			replayed := NativeHistory([]session.Message{{Role: "assistant", Call: &native[0]}, {Role: "user", Automated: true, Call: &session.Call{ID: "call_a"}, Content: "done"}}, tools)
+			replayed := NativeHistory([]session.Message{{Role: "assistant", Call: &native[0]}, {Role: "user", Automated: true, Call: &session.Call{ID: "call_a"}, Content: "done"}}, commandTools)
 			var got CommandRequest
 			if replayed[0].Call == nil || json.Unmarshal(replayed[0].Call.Arguments, &got) != nil || got.Notify != request.Notify {
 				t.Fatalf("native replay lost notification: %+v", replayed)
@@ -124,7 +148,7 @@ func TestNativeHistoryShowsOnlyAnsweredRequestsAsCalls(t *testing.T) {
 		{Role: "assistant", Content: shown}, answer,
 		{Role: "assistant", Content: run}, {Role: "user", Content: "stop"},
 	}
-	out := NativeHistory(messages, ActionTools("agent"))
+	out := NativeHistory(messages, commandTools)
 	if out[0].Call == nil || out[0].Call.Name != "request_command" || out[0].Content != "looking." || string(out[0].Call.Arguments) != `{"command":"id","reason":"look"}` {
 		t.Fatalf("an answered command request is not a call: %+v", out[0])
 	}

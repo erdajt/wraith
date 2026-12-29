@@ -53,16 +53,10 @@ func TestRequestsInAnEarlierShapeAreCallsToTheToolOfThatName(t *testing.T) {
 	}
 }
 
-// TestTheCoreOffersOnlyTheCommandRequest keeps reading and stopping a job out of the native tools: a call to one
-// of those names is a call to an extension tool, valid only when an extension offers it.
-func TestTheCoreOffersOnlyTheCommandRequest(t *testing.T) {
+// TestReadingAndStoppingJobsIsLeftToPackages keeps those tools out of what the core says: a call to one of their
+// names is valid only when a package offers it.
+func TestReadingAndStoppingJobsIsLeftToPackages(t *testing.T) {
 	t.Parallel()
-	for _, mode := range []string{"agent", "blocks"} {
-		tools := ActionTools(mode)
-		if len(tools) != 1 || tools[0].Function.Name != "request_command" || !json.Valid(tools[0].Function.Parameters) {
-			t.Fatalf("%s tools: %+v", mode, tools)
-		}
-	}
 	for _, text := range []string{NativePolicy("agent", false), NativePolicy("agent", true), AgentPrompt} {
 		for _, name := range []string{"task_output", "task_search", "task_stop"} {
 			if strings.Contains(text, name) {
@@ -72,27 +66,18 @@ func TestTheCoreOffersOnlyTheCommandRequest(t *testing.T) {
 	}
 
 	call := []session.Call{{Name: "task_output", Arguments: json.RawMessage(`{"id":"` + taskID + `","offset":3}`)}}
-	if err := CheckCalls("agent", "", call, nil); err == nil {
+	if err := CheckCalls(offering("agent", nil), "", call); err == nil {
 		t.Fatal("a call to a tool nothing offers was accepted")
 	}
 	catalog, err := modeltool.NewCatalog([]modeltool.Definition{{Name: "task_output", Parameters: json.RawMessage(`{"type":"object","required":["id"],"properties":{"id":{"type":"string"},"offset":{"type":"integer"}},"additionalProperties":false}`)}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	err = CheckCalls("agent", "", call, catalog)
+	err = CheckCalls(offering("agent", catalog), "", call)
 	content := Put(session.Message{Role: "assistant", Call: &call[0]})
 	request, parseErr := RequestedTool(content)
 	if err != nil || parseErr != nil || request == nil || request.Tool != "extension" || request.Name != "task_output" || string(request.Arguments) != `{"id":"`+taskID+`","offset":3}` {
 		t.Fatalf("a call to an offered tool did not normalise: %q %v %v", content, err, parseErr)
-	}
-	if err := ValidateTool(request, "agent", catalog); err != nil {
-		t.Fatalf("an offered tool was refused: %v", err)
-	}
-	if err := ValidateTool(request, "blocks", catalog); err != nil {
-		t.Fatalf("an offered tool was refused in blocks mode: %v", err)
-	}
-	if err := ValidateTool(request, "", catalog); err == nil {
-		t.Fatal("a tool call was accepted in a request that takes no requests")
 	}
 }
 

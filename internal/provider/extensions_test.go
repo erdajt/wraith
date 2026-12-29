@@ -29,6 +29,36 @@ func (a adapterFixture) Chat(ctx context.Context, request ollama.Request, emit f
 	return a.chat(ctx, request, emit)
 }
 
+// TestAHookMayPutAMessageFirst tells the model how to call tools once, whatever stands before the system message.
+func TestAHookMayPutAMessageFirst(t *testing.T) {
+	for _, role := range []string{"user", "system"} {
+		c := New(config.Default())
+		c.Profile.Kind = "plugin"
+		c.Transform = func(_ context.Context, _ string, data PromptData) (PromptData, error) {
+			for _, message := range data.Messages {
+				if strings.Contains(message.Content, contextual.AgentPrompt) {
+					t.Fatal("the hook was given the execution instructions")
+				}
+			}
+			data.Messages = append([]PromptMessage{{Role: role, Content: "from the hook"}}, data.Messages...)
+			return data, nil
+		}
+		text := ""
+		c.Adapter = adapterFixture{chat: func(_ context.Context, request ollama.Request, _ func(ollama.Response)) (ollama.Response, error) {
+			for _, message := range request.Messages {
+				text += message.Content + "\n"
+			}
+			return ollama.Response{Done: true, Message: session.Message{Content: "ready"}}, nil
+		}}
+		s := session.New("test")
+		s.Messages = []session.Message{{Role: "user", Content: "look"}}
+		_, err := c.ChatWithRepair(t.Context(), ollama.Request{Model: "test", Offers: offers(nil), Policy: contextual.Policy("agent"), Options: ollama.Options{Context: 32768, Predict: 256}, Messages: contextual.ForChat(s, config.Default(), "")}, nil)
+		if err != nil || strings.Count(text, contextual.AgentPrompt) != 1 || strings.Count(text, "from the hook") != 1 {
+			t.Fatalf("after a %s message, %v:\n%s", role, err, text)
+		}
+	}
+}
+
 func TestExtensionRequestIsFrozenBeforeRepairAndRedactedAfterHook(t *testing.T) {
 	c := New(config.Default())
 	c.Profile.Kind = "plugin"
@@ -60,7 +90,7 @@ func TestExtensionRequestIsFrozenBeforeRepairAndRedactedAfterHook(t *testing.T) 
 		}
 		return ollama.Response{Done: true, Message: session.Message{Content: "ready"}}, nil
 	}}
-	request := ollama.Request{ExecutionMode: "agent", Model: "local", Messages: []session.Message{
+	request := ollama.Request{Offers: offers(nil), Policy: contextual.Policy("agent"), Model: "local", Messages: []session.Message{
 		{Role: "user", Content: "inspect"},
 		(session.Evidence{ID: "0123456789abcdef01234567", Hidden: true, Output: "secret output"}).Message(),
 	}}

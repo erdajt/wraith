@@ -84,34 +84,24 @@ func (c *Client) privateRequest(request ollama.Request) (*Client, ollama.Request
 	}
 
 	request.Messages = append([]session.Message(nil), request.Messages...)
-	policy := ""
-	switch request.ExecutionMode {
-	case "agent":
-		policy = contextual.AgentPrompt
-	case "blocks":
-		policy = contextual.BlocksPrompt
-	}
-	if policy != "" && len(request.Messages) > 0 && request.Messages[0].Role == "system" {
-		request.Messages[0].Content = strings.Replace(request.Messages[0].Content, "\n\n"+policy, "", 1)
-	}
 	native := c.nativeActions(request)
-	request.Tools = nil
 	replayed := native && (c.Profile.Kind == "ollama" || c.Profile.Kind == "openai" || c.Profile.Kind == "anthropic" || c.Profile.Kind == "chatgpt")
 	if adapter, ok := c.Adapter.(Replayer); ok && native && c.Profile.Kind == "plugin" {
 		replayed = adapter.Replays()
 	}
-	if native {
-		request.Tools = contextual.ActionTools(request.ExecutionMode)
-		policy = contextual.NativePolicy(request.ExecutionMode, replayed)
+
+	policy := ""
+	if request.Policy != nil {
+		policy = request.Policy(native, replayed)
 	}
 
-	extensionPolicy, extensionTools, err := c.extensionPolicy(request, native)
+	offered, tools, err := c.offerTools(request, native)
 	if err != nil {
 		return nil, request, err
 	}
-	request.Tools = append(request.Tools, extensionTools...)
-	if extensionPolicy != "" {
-		policy += "\n\n" + extensionPolicy
+	request.Tools = tools
+	if offered != "" {
+		policy += "\n\n" + offered
 	}
 
 	compactPolicy := ""

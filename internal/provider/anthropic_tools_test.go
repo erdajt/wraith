@@ -60,7 +60,7 @@ func TestAnthropicNativeCallUsesCanonicalContinuationWithoutThinkingEnvelope(t *
 		}
 		return response(stream.String()), nil
 	})
-	request := ollama.Request{ExecutionMode: "agent", Options: ollama.Options{Predict: 2048}, Think: true}
+	request := ollama.Request{Offers: offers(nil), Policy: contextual.Policy("agent"), Options: ollama.Options{Predict: 2048}, Think: true}
 	var drafts [][]ollama.CallDelta
 	result, err := client.ChatWithRepair(t.Context(), request, func(update StreamUpdate) {
 		if len(update.Chunk.Calls) != 0 {
@@ -146,7 +146,7 @@ func TestAnthropicRejectsIncompleteAndConflictingToolBlocks(t *testing.T) {
 	} {
 		api := &API{Config: config.DefaultProviders()["anthropic"], HTTP: &http.Client{Transport: transport(func(r *http.Request) (*http.Response, error) { return response(start + tail), nil })}}
 		var drafts []ollama.CallDelta
-		result, err := api.Anthropic(t.Context(), ollama.Request{Tools: contextual.ActionTools("agent")}, func(chunk ollama.Response) {
+		result, err := api.Anthropic(t.Context(), ollama.Request{Tools: commandTools}, func(chunk ollama.Response) {
 			if len(chunk.Calls) != 0 {
 				t.Fatal("unvalidated call was emitted")
 			}
@@ -159,7 +159,7 @@ func TestAnthropicRejectsIncompleteAndConflictingToolBlocks(t *testing.T) {
 	api := &API{Config: config.DefaultProviders()["anthropic"], HTTP: &http.Client{Transport: transport(func(r *http.Request) (*http.Response, error) {
 		return response(strings.Replace(start, `"input":{}`, `"input":{"not":"empty"}`, 1)), nil
 	})}}
-	result, err := api.Anthropic(t.Context(), ollama.Request{Tools: contextual.ActionTools("agent")}, func(chunk ollama.Response) {
+	result, err := api.Anthropic(t.Context(), ollama.Request{Tools: commandTools}, func(chunk ollama.Response) {
 		if len(chunk.Calls)+len(chunk.Drafts) > 0 {
 			t.Fatal("invalid initial input emitted a call or draft")
 		}

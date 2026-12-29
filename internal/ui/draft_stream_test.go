@@ -222,11 +222,6 @@ end)`)
 	if a.drafts.project(input, nil).projection.body != "new selection" {
 		t.Fatal("new request did not capture the accepted recipe")
 	}
-	a.Client.Tools = nil
-	a.startDrafts(nil)
-	if len(a.drafts.recipes) != 0 || a.drafts.project(input, nil).projection.body != input.arguments {
-		t.Fatal("mismatched catalog borrowed a newer recipe")
-	}
 }
 
 func TestDraftStreamBoundsAndSnapshots(t *testing.T) {

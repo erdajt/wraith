@@ -1,33 +1,35 @@
 package provider
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/erdajt/wraith/internal/config"
+	"github.com/erdajt/wraith/internal/contextual"
 	"github.com/erdajt/wraith/internal/modeltool"
 	"github.com/erdajt/wraith/internal/ollama"
 	"github.com/erdajt/wraith/internal/session"
 	"github.com/erdajt/wraith/internal/variables"
 )
 
-func extensionClient(t *testing.T) *Client {
+func extensionClient(t *testing.T) (*Client, []ollama.Offer) {
 	t.Helper()
 	client := New(config.Default())
 	catalog, err := modeltool.NewCatalog([]modeltool.Definition{{Name: "inspect", Description: "inspect metadata", Parameters: json.RawMessage(`{"type":"object","properties":{"path":{"type":"string"}},"required":["path"],"additionalProperties":false}`)}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	client.Tools = catalog
-	return client
+	return client, offers(catalog)
 }
 
 func TestExtensionCatalogAdvertisementFollowsRequestPurpose(t *testing.T) {
 	for _, native := range []bool{false, true} {
-		client := extensionClient(t)
-		for _, request := range []ollama.Request{{ExecutionMode: "agent"}, {ExecutionMode: "blocks"}, {ExecutionMode: "agent", CompactionTask: "extract"}, {ExecutionMode: "agent", Format: "json"}} {
+		client, tools := extensionClient(t)
+		for _, request := range []ollama.Request{{Offers: tools, Policy: contextual.Policy("agent")}, {Offers: tools, OneCall: true, Policy: contextual.Policy("blocks")}, {}} {
 			if native {
 				request.Capabilities = []string{"tools"}
 			}
@@ -35,7 +37,7 @@ func TestExtensionCatalogAdvertisementFollowsRequestPurpose(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			visible := (request.ExecutionMode == "agent" || request.ExecutionMode == "blocks") && request.CompactionTask == "" && request.Format == nil
+			visible := len(request.Offers) > 0
 			advertised := false
 			for _, tool := range prepared.Tools {
 				advertised = advertised || tool.Function.Name == "inspect"
@@ -57,20 +59,36 @@ func TestExtensionCatalogAdvertisementFollowsRequestPurpose(t *testing.T) {
 	}
 }
 
+// TestACommandThatIsNotOfferedIsRefused asks again for an answer with a command when only another tool may be called.
+func TestACommandThatIsNotOfferedIsRefused(t *testing.T) {
+	client, tools := extensionClient(t)
+	client.Profile.Kind = "plugin"
+	tools = slices.DeleteFunc(tools, func(o ollama.Offer) bool { return o.Name == contextual.CommandTool })
+	asked := 0
+	client.Adapter = adapterFixture{chat: func(context.Context, ollama.Request, func(ollama.Response)) (ollama.Response, error) {
+		asked++
+		return ollama.Response{Done: true, Message: session.Message{Role: "assistant", Content: "```wraith-run\n{\"command\":\"ls\",\"reason\":\"look\"}\n```"}}, nil
+	}}
+	result, err := client.ChatWithRepair(t.Context(), ollama.Request{Offers: tools}, nil)
+	if err == nil || asked < 2 || len(result.Calls) != 0 {
+		t.Fatalf("asked %d times: %+v, %v", asked, result.Calls, err)
+	}
+}
+
 func TestExtensionSchemasRejectPrivateMetadataBeforeTransport(t *testing.T) {
-	client := extensionClient(t)
+	client, tools := extensionClient(t)
 	client.Variables = variables.NewSnapshot([]variables.Entry{{Name: "SECRET", Value: "inspect metadata"}}, nil)
-	if _, _, err := client.privateRequest(ollama.Request{ExecutionMode: "agent"}); err == nil {
+	if _, _, err := client.privateRequest(ollama.Request{Offers: tools, Policy: contextual.Policy("agent")}); err == nil {
 		t.Fatal("private tool description entered model context")
 	}
 	client.Variables = variables.NewSnapshot([]variables.Entry{{Name: "SECRET", Value: "path"}}, nil)
-	if _, _, err := client.privateRequest(ollama.Request{ExecutionMode: "agent"}); err == nil {
+	if _, _, err := client.privateRequest(ollama.Request{Offers: tools, Policy: contextual.Policy("agent")}); err == nil {
 		t.Fatal("private schema key entered model context")
 	}
 }
 
 func TestExtensionResponseRepairValidatesFrozenSchemaAndPrivateArguments(t *testing.T) {
-	client := extensionClient(t)
+	client, tools := extensionClient(t)
 	client.Variables = variables.NewSnapshot([]variables.Entry{{Name: "TARGET", Value: "private.example"}}, nil)
 	calls := 0
 	client.HTTP.Transport = transport(func(request *http.Request) (*http.Response, error) {
@@ -93,7 +111,7 @@ func TestExtensionResponseRepairValidatesFrozenSchemaAndPrivateArguments(t *test
 		}
 		return response(string(data)), nil
 	})
-	result, err := client.ChatWithRepair(t.Context(), ollama.Request{ExecutionMode: "agent"}, nil)
+	result, err := client.ChatWithRepair(t.Context(), ollama.Request{Offers: tools, Policy: contextual.Policy("agent")}, nil)
 	if err != nil || calls != 2 || strings.Contains(result.Message.Content, "private.example") {
 		t.Fatalf("extension repair failed: %d calls, %v", calls, err)
 	}
@@ -110,18 +128,18 @@ func TestKnownJobIdIsNotTakenForAPrivateValue(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	client.Tools = catalog
+	tools := offers(catalog)
 	client.Variables = variables.NewSnapshot([]variables.Entry{{Name: "PORT", Value: "80"}}, nil)
 	id := "3f80a1c2" + strings.Repeat("0", 16)
-	request := ollama.Request{ExecutionMode: "agent", RunIDs: map[string]bool{id: true}}
-	if err := client.validateExtensionArguments("read_job", json.RawMessage(`{"id":"3f80a1c2"}`), request); err != nil {
+	request := ollama.Request{Offers: tools, Policy: contextual.Policy("agent"), RunIDs: map[string]bool{id: true}}
+	if err := client.validateArguments(tools[1], json.RawMessage(`{"id":"3f80a1c2"}`), request); err != nil {
 		t.Fatalf("the start of a known id was refused: %v", err)
 	}
-	if err := client.validateExtensionArguments("read_job", json.RawMessage(`{"id":"`+id+`"}`), request); err != nil {
+	if err := client.validateArguments(tools[1], json.RawMessage(`{"id":"`+id+`"}`), request); err != nil {
 		t.Fatalf("a known id was refused: %v", err)
 	}
 	request.RunIDs = nil
-	if err := client.validateExtensionArguments("read_job", json.RawMessage(`{"id":"3f80a1c2"}`), request); err == nil {
+	if err := client.validateArguments(tools[1], json.RawMessage(`{"id":"3f80a1c2"}`), request); err == nil {
 		t.Fatal("characters that name no known job were kept from redaction")
 	}
 }

@@ -35,7 +35,7 @@ func TestActionTransportSelectionAndPolicy(t *testing.T) {
 			p.Kind = tc.kind
 			c.Providers[c.Provider], c.Execution.Mode = p, tc.mode
 			client := New(c)
-			_, prepared, err := client.privateRequest(ollama.Request{Capabilities: tc.capabilities, ExecutionMode: tc.mode, Messages: contextual.ForChat(session.New("test"), c, "")})
+			_, prepared, err := client.privateRequest(ollama.Request{Capabilities: tc.capabilities, Offers: offers(nil), OneCall: tc.mode == "blocks", Policy: contextual.Policy(tc.mode), Messages: contextual.ForChat(session.New("test"), c, "")})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -53,25 +53,13 @@ func TestActionTransportSelectionAndPolicy(t *testing.T) {
 	}
 }
 
-func TestCompactionAndStructuredRequestsExcludeTools(t *testing.T) {
-	t.Parallel()
-	client := New(config.Default())
-	for _, request := range []ollama.Request{{ExecutionMode: "agent", CompactionTask: "extract"}, {ExecutionMode: "agent", Format: "json"}, {}} {
-		request.Capabilities = []string{"tools"}
-		_, prepared, err := client.privateRequest(request)
-		if err != nil || len(prepared.Tools) != 0 {
-			t.Fatalf("tools leaked into a non-chat request: %v", err)
-		}
-	}
-}
-
 func TestRequestBudgetIncludesToolsAndCannotOverflow(t *testing.T) {
 	t.Parallel()
 	request := ollama.Request{Options: ollama.Options{Context: 300, Predict: 64}}
 	if !requestFits(request) {
 		t.Fatal("empty request should fit")
 	}
-	request.Tools = contextual.ActionTools("agent")
+	request.Tools = commandTools
 	if requestFits(request) {
 		t.Fatal("schemas were not budgeted")
 	}
@@ -108,7 +96,7 @@ func TestAServerThatRefusesToolsIsAskedWithoutThem(t *testing.T) {
 		chunk, _ := json.Marshal(map[string]any{"choices": []any{map[string]any{"index": 0, "delta": map[string]string{"content": "looking\n\n```wraith-run\n{\"command\":\"ls\",\"reason\":\"look\"}\n```"}, "finish_reason": "stop"}}})
 		return response("data: " + string(chunk) + "\n\ndata: [DONE]\n\n"), nil
 	})
-	request := ollama.Request{Model: "small", ExecutionMode: "agent", Options: ollama.Options{Predict: 256, Context: 100000}, Messages: []session.Message{{Role: "user", Content: "look"}}}
+	request := ollama.Request{Model: "small", Offers: offers(nil), Policy: contextual.Policy("agent"), Options: ollama.Options{Predict: 256, Context: 100000}, Messages: []session.Message{{Role: "user", Content: "look"}}}
 	for range 2 {
 		var streamed strings.Builder
 		result, err := client.ChatWithRepair(t.Context(), request, func(update StreamUpdate) { streamed.WriteString(update.Chunk.Message.Content) })
@@ -138,7 +126,7 @@ func TestAServerThatRefusesEverythingKeepsItsTools(t *testing.T) {
 		refused.StatusCode = http.StatusBadRequest
 		return refused, nil
 	})
-	request := ollama.Request{Model: "small", ExecutionMode: "agent", Options: ollama.Options{Predict: 256, Context: 100000}, Messages: []session.Message{{Role: "user", Content: "look"}}}
+	request := ollama.Request{Model: "small", Offers: offers(nil), Policy: contextual.Policy("agent"), Options: ollama.Options{Predict: 256, Context: 100000}, Messages: []session.Message{{Role: "user", Content: "look"}}}
 	if _, err := client.ChatWithRepair(t.Context(), request, nil); err == nil || !strings.Contains(err.Error(), "http 400") || asked != 2 || !client.nativeActions(request) {
 		t.Fatalf("after %d requests tools are offered: %t, %v", asked, client.nativeActions(request), err)
 	}
@@ -199,7 +187,7 @@ func TestAServerThatWantsItsThinkingBackIsAskedWithoutTools(t *testing.T) {
 		}
 		return response(`data: {"choices":[{"index":0,"delta":{"content":"ready"},"finish_reason":"stop"}]}` + "\n\ndata: [DONE]\n\n"), nil
 	})
-	request := ollama.Request{Model: "deep", ExecutionMode: "agent", Options: ollama.Options{Predict: 256, Context: 100000}, Messages: []session.Message{{Role: "user", Content: "look"}}}
+	request := ollama.Request{Model: "deep", Offers: offers(nil), Policy: contextual.Policy("agent"), Options: ollama.Options{Predict: 256, Context: 100000}, Messages: []session.Message{{Role: "user", Content: "look"}}}
 	for range 2 {
 		result, err := client.ChatWithRepair(t.Context(), request, nil)
 		if err != nil || result.Message.Content != "ready" {

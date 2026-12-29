@@ -140,17 +140,3 @@ func displayTools(content string, answered bool) string {
 	out.WriteString(content[position:])
 	return out.String()
 }
-
-// ValidateTool checks mode and catalog membership before a model request reaches approval.
-func ValidateTool(request *ToolRequest, mode string, catalog *modeltool.Catalog) error {
-	if request == nil {
-		return nil
-	}
-	if mode != "agent" && mode != "blocks" {
-		return errors.New("tool requests are unavailable in this request")
-	}
-	if request.Tool != "extension" {
-		return errors.New("unknown tool; request an advertised extension tool")
-	}
-	return catalog.Validate(request.Name, request.Arguments)
-}

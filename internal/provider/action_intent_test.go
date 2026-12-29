@@ -41,7 +41,7 @@ func TestAmbiguousCommandRepairRequiresModelToChooseIntent(t *testing.T) {
 					data, _ := json.Marshal(ollama.Response{Done: true, Message: session.Message{Role: "assistant", Content: content}})
 					return response(string(data)), nil
 				})
-				result, err := client.ChatWithRepair(t.Context(), ollama.Request{ExecutionMode: "agent"}, func(update StreamUpdate) {
+				result, err := client.ChatWithRepair(t.Context(), ollama.Request{Offers: offers(nil), Policy: contextual.Policy("agent")}, func(update StreamUpdate) {
 					if update.Retry > 0 {
 						retries++
 						if request, _ := contextual.RequestedCommand(update.Rejected.Content); request != nil {
@@ -64,11 +64,10 @@ func TestExamplesAndNonAgentRequestsDoNotTriggerIntentRepair(t *testing.T) {
 		name, content string
 		request       ollama.Request
 	}{
-		{"shell", "```sh\nprintf ready\n```", ollama.Request{ExecutionMode: "agent"}},
-		{"placeholder", "```json\n{\"command\":\"curl <TARGET>\",\"reason\":\"example\"}\n```", ollama.Request{ExecutionMode: "agent"}},
-		{"blocks", `{"command":"printf ready","reason":"example"}`, ollama.Request{ExecutionMode: "blocks"}},
-		{"compaction", `{"command":"printf ready","reason":"example"}`, ollama.Request{ExecutionMode: "agent", CompactionTask: "extract"}},
-		{"format", `{"command":"printf ready","reason":"example"}`, ollama.Request{ExecutionMode: "agent", Format: "json"}},
+		{"shell", "```sh\nprintf ready\n```", ollama.Request{Offers: offers(nil), Policy: contextual.Policy("agent")}},
+		{"placeholder", "```json\n{\"command\":\"curl <TARGET>\",\"reason\":\"example\"}\n```", ollama.Request{Offers: offers(nil), Policy: contextual.Policy("agent")}},
+		{"blocks", `{"command":"printf ready","reason":"example"}`, ollama.Request{Offers: offers(nil), OneCall: true, Policy: contextual.Policy("blocks")}},
+		{"nothing offered", `{"command":"printf ready","reason":"example"}`, ollama.Request{}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -91,7 +90,7 @@ func TestExamplesAndNonAgentRequestsDoNotTriggerIntentRepair(t *testing.T) {
 func TestBareToolObjectIsSentBackForItsRequestBlock(t *testing.T) {
 	t.Parallel()
 	object := `{"tool":"extension","name":"inspect","arguments":{"path":"notes"}}`
-	client := extensionClient(t)
+	client, tools := extensionClient(t)
 	calls := 0
 	bare := []string{object, `{"tool":"agent","arguments":{"prompt":"look"}}`}
 	client.HTTP.Transport = transport(func(r *http.Request) (*http.Response, error) {
@@ -110,7 +109,7 @@ func TestBareToolObjectIsSentBackForItsRequestBlock(t *testing.T) {
 		data, _ := json.Marshal(ollama.Response{Done: true, Message: session.Message{Role: "assistant", Content: content}})
 		return response(string(data)), nil
 	})
-	result, err := client.ChatWithRepair(t.Context(), ollama.Request{ExecutionMode: "agent"}, nil)
+	result, err := client.ChatWithRepair(t.Context(), ollama.Request{Offers: tools, Policy: contextual.Policy("agent")}, nil)
 	if err != nil || calls != 3 || len(result.Calls) != 1 || result.Calls[0].Name != "inspect" {
 		t.Fatalf("the bare tool object was not repaired: calls=%d result=%+v err=%v", calls, result, err)
 	}

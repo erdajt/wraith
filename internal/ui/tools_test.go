@@ -7,6 +7,8 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/erdajt/wraith/internal/contextual"
+	"github.com/erdajt/wraith/internal/modeltool"
+	"github.com/erdajt/wraith/internal/ollama"
 )
 
 // TestTheLoopKnowsNoToolByName answers a request for a command when there is no command tool, and runs a tool that
@@ -22,6 +24,7 @@ func TestTheLoopKnowsNoToolByName(t *testing.T) {
 
 	a, seen = approvalApp(t, "")
 	a.tools["ping"] = tool{
+		offer:   ollama.Offer{Definition: modeltool.Definition{Name: "ping", Parameters: []byte("{}")}},
 		prepare: func(*pendingCall, *preparedCall) error { return nil },
 		run: func(_ context.Context, call *toolCall, answer func(toolResult)) error {
 			go answer(toolResult{text: "pong to " + string(call.request.Arguments)})

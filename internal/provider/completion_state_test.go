@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	"github.com/erdajt/wraith/internal/config"
-	"github.com/erdajt/wraith/internal/contextual"
 	"github.com/erdajt/wraith/internal/ollama"
 )
 
@@ -43,7 +42,7 @@ func TestNativeCompletionCannotBeReplacedOrExtended(t *testing.T) {
 					"usage":               finish + usage,
 				}[test]
 				api := &API{Config: config.DefaultProviders()[kind], HTTP: &http.Client{Transport: transport(func(*http.Request) (*http.Response, error) { return response(first + tail + end), nil })}}
-				req := ollama.Request{Tools: contextual.ActionTools("agent")}
+				req := ollama.Request{Tools: commandTools}
 				var result ollama.Response
 				var err error
 				if kind == "openai" {

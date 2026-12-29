@@ -31,14 +31,10 @@ func TestOnlyExplicitWellFormedRequestsAreActionable(t *testing.T) {
 func TestExecutionPolicyIsIsolatedFromCompaction(t *testing.T) {
 	c := settled()
 	s := session.New("test")
-	if !strings.Contains(ForChat(s, c, "")[0].Content, AgentPrompt) {
-		t.Fatal("agent policy missing")
-	}
-
-	c.Execution.Mode = "blocks"
-
-	if !strings.Contains(ForChat(s, c, "")[0].Content, BlocksPrompt) {
-		t.Fatal("blocks policy missing")
+	for _, policy := range []string{AgentPrompt, BlocksPrompt} {
+		if strings.Contains(ForChat(s, c, "")[0].Content, policy) {
+			t.Fatal("the conversation carries the policy its request adds")
+		}
 	}
 
 	if strings.Contains(CompactPrompt, "wraith-run") || strings.Contains(AuditPrompt, "wraith-run") {

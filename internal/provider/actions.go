@@ -18,7 +18,7 @@ func (c *Client) toolless(model string) string { return c.Profile.BaseURL + "\x0
 
 // nativeActions reports whether the model makes its calls as function calls, or writes them into its text.
 func (c *Client) nativeActions(request ollama.Request) bool {
-	if request.CompactionTask != "" || request.Format != nil || request.ExecutionMode == "" {
+	if len(request.Offers) == 0 {
 		return false
 	}
 	switch c.Profile.Kind {

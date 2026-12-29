@@ -10,13 +10,11 @@ import (
 
 	"github.com/erdajt/wraith/internal/config"
 	"github.com/erdajt/wraith/internal/contextual"
-	"github.com/erdajt/wraith/internal/modeltool"
 	"github.com/erdajt/wraith/internal/ollama"
 	"github.com/erdajt/wraith/internal/variables"
 )
 
 type Client struct {
-	Tools     *modeltool.Catalog
 	Adapter   Adapter
 	Transform func(context.Context, string, PromptData) (PromptData, error)
 	Variables variables.Snapshot
@@ -239,7 +237,7 @@ func (c *Client) Chat(ctx context.Context, request ollama.Request, emit func(oll
 	if !result.Done || len(request.Tools) == 0 {
 		return result, &ollama.ActionError{Problem: "native action was incomplete or unavailable"}
 	}
-	if err := contextual.CheckCalls(request.ExecutionMode, result.Message.Content, calls, c.extensionCatalog(request)); err != nil {
+	if err := contextual.CheckCalls(request, result.Message.Content, calls); err != nil {
 		return result, &ollama.ActionError{Problem: err.Error()}
 	}
 	if ctx.Err() != nil {

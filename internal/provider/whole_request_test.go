@@ -51,7 +51,7 @@ func recordedRequest(mode string) (config.Config, variables.Snapshot, ollama.Req
 	s.Summary = `{"goal":"list the files of private.example"}`
 	s.Messages = []session.Message{{Role: "user", Content: "look at private.example"}}
 	return c, variables.NewSnapshot([]variables.Entry{{Name: "HOST", Value: "private.example"}}, nil), ollama.Request{
-		Model: s.Model, ExecutionMode: c.Execution.Protocol(), PrivateInventory: true, Directory: "/work",
+		Model: s.Model, Offers: offers(nil), OneCall: mode == "blocks", Policy: contextual.Policy(c.Execution.Protocol()), PrivateInventory: true, Directory: "/work",
 		Messages: contextual.ForChat(s, c, "prefer make over scripts"), Options: ollama.Options{Predict: 2048, Context: 32768},
 	}
 }
@@ -110,7 +110,7 @@ func TestTheInstructionsOfEveryKindOfRequestAreRecorded(t *testing.T) {
 			client := New(c)
 			client.Variables = private
 			if len(parts) > 2 {
-				client.Tools = recordedTools(t)
+				request.Offers = offers(recordedTools(t))
 			}
 			if parts[0] != "text" {
 				request.Capabilities = []string{"tools"}
@@ -151,7 +151,7 @@ func TestWhatAModelIsToldAfterAWrongCallIsRecorded(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			c, private, request := recordedRequest("auto")
 			client := New(c)
-			client.Variables, client.Tools = private, recordedTools(t)
+			client.Variables, request.Offers = private, offers(recordedTools(t))
 			if strings.HasPrefix(name, "native") {
 				request.Capabilities = []string{"tools"}
 			}
@@ -192,7 +192,7 @@ func TestTheWholeRequestOfEveryProviderIsRecorded(t *testing.T) {
 				client = New(c)
 				client.Profile.APIKey = "recorded-key"
 			}
-			client.Variables, client.Tools = private, recordedTools(t)
+			client.Variables, request.Offers = private, offers(recordedTools(t))
 			request.Capabilities = []string{"tools"}
 
 			var sent []byte

@@ -37,7 +37,7 @@ func (a *App) startDrafts(previous *draftStream) {
 	d := &draftStream{attempt: new(draftAttempt), owner: a.conversation, serial: a.streamSerial}
 	if previous != nil {
 		d.recipes = previous.recipes
-	} else if a.Client.Tools == a.pluginManifest.ToolCatalog {
+	} else {
 		d.recipes = make(map[string]plugin.ToolPreview)
 		for _, tool := range a.pluginManifest.Tools {
 			if tool.Preview != (plugin.ToolPreview{}) {

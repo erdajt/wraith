@@ -136,15 +136,9 @@ func decodeRequest(text string) (*CommandRequest, error) {
 	return &r, nil
 }
 
-// ForChat adds the selected execution policy and provider instructions to session context.
-// the limits of a turn are the user's settings, so they stand apart from the policy the provider may rewrite.
+// ForChat adds the limits of a turn and the provider's instructions to session context.
 func ForChat(s session.Session, c config.Config, instructions string) []session.Message {
 	messages := Messages(s, instructions)
-	policy := BlocksPrompt
-	if c.Execution.Protocol() == "agent" {
-		policy = AgentPrompt
-	}
-	messages[0].Content += "\n\n" + policy
 	if e := c.Execution; e.Protocol() == "agent" && e.MaxJobs > 0 {
 		calls := ""
 		if e.Mode != "manual" && e.ToolCalls > 0 {
@@ -161,5 +155,7 @@ func ForChat(s session.Session, c config.Config, instructions string) []session.
 
 // ChatUsed estimates input usage including execution and provider instructions.
 func ChatUsed(s session.Session, c config.Config, instructions string) int {
-	return Used(s, instructions) + Estimate(ForChat(s, c, instructions)) - Estimate(Messages(s, instructions))
+	chat := ForChat(s, c, instructions)
+	chat[0].Content += "\n\n" + Policy(c.Execution.Protocol())(false, false)
+	return Used(s, instructions) + Estimate(chat) - Estimate(Messages(s, instructions))
 }

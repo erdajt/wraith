@@ -7,6 +7,8 @@ import (
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/erdajt/wraith/internal/modeltool"
+	"github.com/erdajt/wraith/internal/ollama"
 	"github.com/erdajt/wraith/internal/plugin"
 	"github.com/erdajt/wraith/internal/session"
 	"github.com/erdajt/wraith/internal/variables"
@@ -34,6 +36,7 @@ func replied(t *testing.T, hooks ...returnHook) (a *App, seen <-chan string, id 
 	made = new(int)
 	a.returns = hooks
 	a.tools["ping"] = tool{
+		offer:   ollama.Offer{Definition: modeltool.Definition{Name: "ping", Parameters: []byte("{}")}},
 		prepare: func(*pendingCall, *preparedCall) error { return nil },
 		run:     func(context.Context, *toolCall, func(toolResult)) error { *made++; return nil },
 	}
