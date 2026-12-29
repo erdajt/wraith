@@ -26,6 +26,7 @@ type runtimeHosts struct {
 	official    []OfficialPackage
 	diagnostics []string
 	manager     string
+	bare        bool
 }
 
 // load initializes trusted user code without sourcing project files or environment module paths.
@@ -126,11 +127,14 @@ func load(parent context.Context, directory string, c config.Config, actions []s
 	e.installModuleDiscovery(api)
 	e.installModuleProviders(api)
 	e.guardHookAPIs(api)
-	fn, err := loadFile(L, filepath.Join(directory, "init.lua"))
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		return nil, err
+	var fn *lua.LFunction
+	if len(hosts) == 0 || !hosts[0].bare {
+		fn, err = loadFile(L, filepath.Join(directory, "init.lua"))
+		if err != nil && !errors.Is(err, os.ErrNotExist) {
+			return nil, err
+		}
 	}
-	if err == nil {
+	if fn != nil {
 		if err := L.CallByParam(lua.P{Fn: fn, NRet: 1, Protect: true}); err != nil {
 			return nil, err
 		}

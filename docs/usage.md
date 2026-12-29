@@ -70,6 +70,7 @@ this is a modal editor, not a complete embedded neovim instance. macros, plugins
 | commands | purpose |
 | --- | --- |
 | `/reload` | validate and replace YAML and Lua configuration; keep the previous runtime on failure |
+| `/bare` | go on without `init.lua` and any package until the next `/reload` or start; asks first |
 | `/help`, `/h`, `/?`, `/keymaps` | show commands, active mappings and action names |
 | `/provider [name]` | choose or directly select a backend |
 | `/login [profile]`, `/logout [profile]` | sign a `chatgpt` profile in through the browser, or out |

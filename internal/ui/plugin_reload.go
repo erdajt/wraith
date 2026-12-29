@@ -18,6 +18,10 @@ type pluginReloadMsg struct {
 	Owner, Draft string
 	Digest       [32]byte
 	Err          error
+	// said is what the status line says once it is installed. overLoad lets it be installed while a model loads, which
+	// is then loaded again: the old load may be what never ends.
+	said     string
+	overLoad bool
 }
 
 // LoadPlugin prepares and validates a candidate without replacing an active runtime.
@@ -76,8 +80,54 @@ func LoadPlugin(ctx context.Context, directory string, c config.Config, location
 
 // reloadPlugins loads yaml and lua on a worker while the active workspace remains usable.
 func (a *App) reloadPlugins() tea.Cmd {
-	if a.working() || a.loading || a.editing || !a.actionAllowed("command.reload") {
-		a.notice = "finish the current operation before reloading init.lua"
+	paths := a.Paths
+	return a.replacePlugins(pluginReloadMsg{said: "init.lua reloaded · pending key sequences cleared"}, "loading init.lua", func(ctx context.Context, c config.Config) (*plugin.Runtime, error) {
+		return LoadPlugin(ctx, paths.Config, c, paths)
+	})
+}
+
+// askBare says what goes away with the packages before it takes them away, and where the conversation goes on when
+// yaml does not know its provider.
+func (a *App) askBare() tea.Cmd {
+	if !a.actionAllowed("command.bare") {
+		return nil
+	}
+	c, err := config.LoadDirectory(a.Paths.Config)
+	if err != nil {
+		a.notice = err.Error()
+		return nil
+	}
+	m := &menu{Kind: "bare", Title: "go on without packages?", Items: []item{
+		{"cancel", "cancel", "keep everything as it is"},
+		{"continue", "continue", "what packages and init.lua add is gone until /reload or the next start; open shells and working agents end"},
+	}}
+	switch p, known := c.Providers[a.Config.Provider]; {
+	case !known:
+		m.About = "config.yaml does not know " + a.Config.Provider + ": this conversation goes on with " + c.Provider + " · " + c.Model
+	case p.Kind == "plugin":
+		m.About = a.Config.Provider + " is a provider of init.lua: it is unavailable until /reload"
+	}
+	a.popup = m
+	return nil
+}
+
+// dropPackages replaces the running configuration with yaml alone. it prepares no package, which may be what failed,
+// and does not wait for a model that is loading. the conversation keeps its model where yaml knows the provider.
+func (a *App) dropPackages() tea.Cmd {
+	paths, chosen, model := a.Paths, a.Config.Provider, a.Session.Model
+	return a.replacePlugins(pluginReloadMsg{said: "running without packages · /reload brings them back", overLoad: true}, "leaving the packages out", func(ctx context.Context, c config.Config) (*plugin.Runtime, error) {
+		if _, known := c.Providers[chosen]; known {
+			c.Provider, c.Model = chosen, model
+		}
+		return plugin.OpenWithOptions(ctx, paths.Config, c, PluginActions(), plugin.Options{Paths: paths, Bare: true})
+	})
+}
+
+// replacePlugins opens a runtime on yaml read again and hands it to finishPluginReload in m. doing is what the status
+// line says meanwhile.
+func (a *App) replacePlugins(m pluginReloadMsg, doing string, open func(context.Context, config.Config) (*plugin.Runtime, error)) tea.Cmd {
+	if a.working() || a.loading && !m.overLoad || a.editing || !a.actionAllowed("command.reload") {
+		a.notice = "finish the current operation before replacing the packages"
 		return nil
 	}
 	if a.pluginLoadCancel != nil {
@@ -86,13 +136,13 @@ func (a *App) reloadPlugins() tea.Cmd {
 	ctx, cancel := context.WithCancel(context.Background())
 	a.pluginLoadCancel = cancel
 	a.pluginSerial++
-	m := pluginReloadMsg{Serial: a.pluginSerial, Owner: a.keyOwner(), Draft: a.Prompt.String(), Digest: configDigest(a.Config)}
-	paths := a.Paths
-	a.notice = "loading init.lua"
+	m.Serial, m.Owner, m.Draft, m.Digest = a.pluginSerial, a.keyOwner(), a.Prompt.String(), configDigest(a.Config)
+	directory := a.Paths.Config
+	a.notice = doing
 	return func() tea.Msg {
-		c, err := config.LoadDirectory(paths.Config)
+		c, err := config.LoadDirectory(directory)
 		if err == nil {
-			m.Runtime, err = LoadPlugin(ctx, paths.Config, c, paths)
+			m.Runtime, err = open(ctx, c)
 		}
 		m.Err = err
 		select {
@@ -153,9 +203,11 @@ func (a *App) finishPluginReload(m pluginReloadMsg) tea.Cmd {
 	}
 	oldActions := a.actions
 	a.actions = a.pluginActions(manifest)
+	loading := a.loading && m.overLoad
+	a.loading = a.loading && !loading
 	cmd, err := a.applyPluginConfig(manifest.Config, m.Runtime)
 	if err != nil {
-		a.actions = oldActions
+		a.actions, a.loading = oldActions, a.loading || loading
 		a.PluginError(err)
 		return nil
 	}
@@ -166,9 +218,12 @@ func (a *App) finishPluginReload(m pluginReloadMsg) tea.Cmd {
 		old.Close()
 	}
 	a.installPluginSurfaces(surfaces)
-	a.notice = "init.lua reloaded · pending key sequences cleared"
+	a.notice = m.said
 	if len(manifest.Diagnostics) > 0 {
 		a.notice += " · lua: " + strings.ReplaceAll(clean(strings.Join(manifest.Diagnostics, " · ")), "\n", " ")
+	}
+	if loading && !a.loading {
+		cmd = tea.Batch(cmd, a.probe())
 	}
 	return tea.Batch(cmd, a.announceReady(), a.watchPluginNotices(a.plugins), a.startPluginResources(), a.watchPluginInvocations(a.plugins))
 }

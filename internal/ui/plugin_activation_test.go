@@ -1,14 +1,19 @@
 package ui
 
 import (
+	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	tea "github.com/charmbracelet/bubbletea"
+	"github.com/erdajt/wraith/internal/config"
 	"github.com/erdajt/wraith/internal/plugin"
+	"github.com/erdajt/wraith/internal/session"
 )
 
 func TestLuaAbandonedHostActionsDiscardReservedFilesystemWork(t *testing.T) {
@@ -134,5 +139,149 @@ func TestAConfigurationWithoutItsPackagesSaysSo(t *testing.T) {
 	reload(load(`require("shroud")`))
 	if a.plugins != running || !strings.Contains(a.notice, "without calling its setup") {
 		t.Fatalf("the running packages were replaced: %q", a.notice)
+	}
+}
+
+// TestBareGoesOnWithoutPackages asks first, takes everything of init.lua away without running it, keeps the model of
+// the conversation, and gives it all back with a reload.
+func TestBareGoesOnWithoutPackages(t *testing.T) {
+	a := pluginFixture(t, echoExtension+`wraith.commands.create("mine", function() end)`)
+	if err := os.WriteFile(filepath.Join(a.Paths.Config, "init.lua"), []byte(`error("broken since")`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	finish := func(cmd tea.Cmd) {
+		t.Helper()
+		if cmd == nil {
+			t.Fatal(a.notice)
+		}
+		a.finishPluginReload(cmd().(pluginReloadMsg))
+	}
+	offered := func() bool {
+		_, command := a.pluginManifest.LookupCommand("mine")
+		_, tool := a.packageTool("inspect")
+		return command && tool
+	}
+
+	a.Session.Provider = a.Config.Provider
+	running := a.plugins
+	a.runCommand("bare")
+	if a.popup == nil || a.popup.Kind != "bare" {
+		t.Fatalf("nobody was asked: %q", a.notice)
+	}
+	if cmd := a.key(tea.KeyMsg{Type: tea.KeyEnter}); cmd != nil || a.popup != nil || a.plugins != running || !offered() {
+		t.Fatalf("the first answer keeps everything: %q", a.notice)
+	}
+
+	a.Prompt.Set("hello")
+	a.runCommand("bare")
+	a.popup.Index = 1
+	finish(a.key(tea.KeyMsg{Type: tea.KeyEnter}))
+	if offered() || a.pluginManifest.Unready != "" || a.Session.Model != "test-model" || a.loading || a.Prompt.String() != "hello" {
+		t.Fatalf("%q, model %s, draft %q", a.notice, a.Session.Model, a.Prompt.String())
+	}
+	modelCalls(a, func(string) string { return "hello yourself" })
+	a.submit()
+	drain(t, a)
+	if last := a.Session.Messages[len(a.Session.Messages)-1]; last.Content != "hello yourself" {
+		t.Fatalf("%+v · %q", last, a.notice)
+	}
+
+	finish(a.reloadPlugins())
+	if !strings.Contains(a.notice, "broken since") || offered() {
+		t.Fatalf("a broken file replaced the bare configuration: %q", a.notice)
+	}
+}
+
+// TestBareSaysWhereTheConversationGoesOn names the provider and model it moves to, where yaml does not know its own.
+func TestBareSaysWhereTheConversationGoesOn(t *testing.T) {
+	a := pluginFixture(t, "")
+	a.runCommand("bare")
+	if a.popup.About != "" {
+		t.Fatalf("yaml knows the provider: %q", a.popup.About)
+	}
+	a.popup = nil
+	yaml := config.Default()
+	a.Config.Providers = maps.Clone(a.Config.Providers)
+	a.Config.Providers["mine"], a.Config.Provider = config.Provider{Kind: "openai"}, "mine"
+	a.runCommand("bare")
+	if want := "config.yaml does not know mine: this conversation goes on with " + yaml.Provider + " · " + yaml.Model; a.popup == nil || a.popup.About != want {
+		t.Fatalf("got %q · %q", a.popup.About, a.notice)
+	}
+	open := a.popup
+	a.runCommand("bare")
+	if a.popup != open {
+		t.Fatal("a second question took the place of the first")
+	}
+	open.Index = 1
+	a.finishPluginReload(a.key(tea.KeyMsg{Type: tea.KeyEnter})().(pluginReloadMsg))
+	if a.Session.Provider != yaml.Provider || a.Session.Model != yaml.Model {
+		t.Fatalf("the conversation is on %s · %s: %q", a.Session.Provider, a.Session.Model, a.notice)
+	}
+}
+
+// TestBareSaysThatAProviderNeedsInitLua says so where yaml names a provider that only init.lua can serve.
+func TestBareSaysThatAProviderNeedsInitLua(t *testing.T) {
+	a := pluginFixture(t, "")
+	a.Config.Provider = "mine"
+	if err := os.WriteFile(filepath.Join(a.Paths.Config, "config.yaml"), []byte("providers:\n  mine:\n    kind: plugin\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	a.runCommand("bare")
+	if a.popup == nil || a.popup.About != "mine is a provider of init.lua: it is unavailable until /reload" {
+		t.Fatalf("got %+v · %q", a.popup, a.notice)
+	}
+}
+
+// TestBareWaitsForAReplyAndForNoModel asks at once in both cases, and loads the model again afterwards.
+func TestBareWaitsForAReplyAndForNoModel(t *testing.T) {
+	a := pluginFixture(t, "")
+	a.Session.Provider = a.Config.Provider
+	choose := func() tea.Cmd {
+		t.Helper()
+		a.runCommand("bare")
+		if a.popup == nil {
+			t.Fatalf("nobody was asked: %q", a.notice)
+		}
+		a.popup.Index = 1
+		return a.key(tea.KeyMsg{Type: tea.KeyEnter})
+	}
+
+	running := a.plugins
+	a.busy = true
+	if cmd := choose(); cmd != nil || len(a.deferred) != 1 {
+		t.Fatalf("it did not wait for the reply: %q", a.notice)
+	}
+	a.busy, a.deferred = false, nil
+
+	a.probe()
+	a.Session.Messages = []session.Message{{Role: "user", Content: "look"}}
+	a.generation, a.agentStopped = session.ID(), false
+	a.modelWait = a.Session.ID + "/" + a.generation
+	overtaken := a.loadSerial
+	first, second := choose(), choose()
+	if first == nil || second == nil {
+		t.Fatalf("it waits for a model: %q", a.notice)
+	}
+	a.owe()
+	a.Update(tick{})
+	if a.busy {
+		t.Fatal("the turn that waits for the model went on without it")
+	}
+	a.Update(first())
+	if a.plugins != running || a.loadSerial != overtaken {
+		t.Fatalf("the choice that was made again took effect: %q", a.notice)
+	}
+	a.Update(second())
+	a.Update(infoMsg{Serial: overtaken, Model: a.Session.Model, Err: context.Canceled})
+	if a.plugins == running || !a.loading || a.loadSerial <= overtaken || strings.Contains(a.notice, "canceled") {
+		t.Fatalf("replaced %t, loading %t · %q", a.plugins != running, a.loading, a.notice)
+	}
+
+	running, overtaken = a.plugins, a.loadSerial
+	cmd := choose()
+	a.busy = true
+	a.Update(cmd())
+	if a.plugins != running || !a.loading || a.loadSerial != overtaken {
+		t.Fatalf("a refused replacement ended the load: %q", a.notice)
 	}
 }

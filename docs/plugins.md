@@ -33,6 +33,8 @@ shipped packages are verified local checkouts that work offline; Shroud never in
 
 `wraith.plugins.official()`, behind `wraith.capabilities.plugins_official`, lists the shipped packages for a manager: `name`, `source`, `directory` and `module`. wraith sets the manager up only when `init.lua` has not required it; a configuration that requires it must call `setup` itself.
 
+a configuration whose manager is not set up has no packages. `/reload` refuses it while the running configuration has them. wraith looks for Shroud itself, so a manager of your own cannot take its place yet.
+
 ```lua
 assert(wraith.api_version == 2)
 
@@ -63,6 +65,12 @@ successful reload installs the candidate, clears pending key sequences, cancels 
 `/set` and settings pickers save explicit changes to YAML. they do not copy unrelated Lua-only values, callback ids or credentials into it. the config editor opens the YAML source. settings marked `init.lua on reload` will be overridden again when Lua next loads. change those values in `init.lua` for a lasting result. a setting that depends on a Lua-only provider or palette may require editing Lua instead of saving an incomplete YAML configuration.
 
 runtime `wraith.config` updates are temporary. `/reload` restores the saved YAML and Lua layers. it does not preserve one-time CLI overrides.
+
+### going on without packages
+
+`/bare` goes on with yaml alone. it runs no `init.lua` and loads no package, so it works when one of them is what is broken. it asks first, since open shells and working agents end with their packages, and keeps the draft. it is not remembered: `/reload` or the next start loads everything again.
+
+the conversation keeps its provider and model when `config.yaml` knows the provider. one that only lua defines is gone meanwhile: the question names the provider and model the conversation goes on with, or says that its own is unavailable until `/reload`. a command of your own named `bare` has to be registered with `replace`.
 
 ## settings and themes
 

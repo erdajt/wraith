@@ -73,6 +73,8 @@ func (a *App) runNativeCommand(name, arg string) tea.Cmd {
 	switch name {
 	case "reload":
 		return a.later("reload", "reload of init.lua", true, a.reloadPlugins)
+	case "bare":
+		return a.askBare()
 	case "keymaps":
 		var lines []string
 		for _, binding := range a.keymaps.Bindings() {

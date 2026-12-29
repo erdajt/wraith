@@ -9,6 +9,7 @@ type commandSpec struct {
 
 var commandSpecs = []commandSpec{
 	{"reload", "reload yaml and init.lua atomically", false},
+	{"bare", "go on without packages until the next reload or start", false},
 	{"keymaps", "inspect active keymaps and action names", false},
 	{"env", "manage private variables and descriptions", false},
 	{"provider", "choose or switch the model backend", false},
