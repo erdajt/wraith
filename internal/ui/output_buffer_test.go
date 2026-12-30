@@ -2,6 +2,7 @@ package ui
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -11,6 +12,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/erdajt/wraith/internal/runner"
+	"github.com/erdajt/wraith/internal/session"
 )
 
 // viewer is a package that shows the output of a job under a line of its own.
@@ -22,6 +24,16 @@ package.preload.viewer = function() return { setup = function()
   window = wraith.windows.open(buffer, { kind = "float", position = "center", width = 60, height = 8, focus = true, follow = true })
   wraith.buffers.set_keymap(buffer, "buffer.normal", "q", function() wraith.windows.close(window) end, "close")
  end, "view a job", { arguments = true })
+ wraith.commands.create("copy", function(ctx)
+  wraith.editor.open({ buffer = buffer }, function(done)
+   wraith.notify("the editor closed: " .. tostring(done.data.ok) .. tostring(done.data.ok and next(done.data.result)))
+  end)
+ end, "open the output in the editor")
+ wraith.commands.create("share", function(ctx)
+  wraith.jobs.share({ id = ctx.argument }, function(done)
+   wraith.notify(done.data.ok and done.data.result.status or done.data.error.code)
+  end)
+ end, "share a job", { arguments = true })
  wraith.commands.create("again", function()
   wraith.windows.configure(window, { follow = true, title = "followed again" })
  end, "follow again")
@@ -137,6 +149,73 @@ func TestTheNewestPartOfALongOutputIsShown(t *testing.T) {
 	got, _ = newestOutput(runner.Record{Output: "é" + strings.Repeat("é", outputBytes/2) + "\n", Finished: time.Now()}, 0, "")
 	if !strings.HasPrefix(got, note+"éé") || !strings.HasSuffix(got, "éé\n") || len(got) < outputBytes/2 {
 		t.Errorf("%d bytes from %q of one line", len(got), got[:min(len(got), 80)])
+	}
+}
+
+// TestACallReachesNoJobOfAnotherConversation although a package asks for all of them, and shares none.
+func TestACallReachesNoJobOfAnotherConversation(t *testing.T) {
+	a := pluginFixture(t, `
+wraith.tools.register("look", { description = "look", inline = true, parameters = { type = "object", required = { "id" }, properties = { id = { type = "string" } } }, run = function(ctx)
+ local id, said = ctx.data.arguments.id, {}
+ local function say(text)
+  said[#said + 1] = text
+  if #said == 3 then
+   table.sort(said)
+   wraith.invocation.finish(ctx.invocation.id, table.concat(said, ", "))
+  end
+ end
+ wraith.jobs.get({ id = id, all = true }, function(got) say("get " .. tostring(got.data.ok)) end)
+ wraith.jobs.list({ all = true }, function(got) say("list " .. #got.data.result.page.items) end)
+ wraith.jobs.share({ id = id }, function(got) say("share " .. (got.data.ok and "yes" or got.data.error.code)) end)
+end })`)
+	modelCalls(a, func(string) string { return "noted" })
+	other := runner.Record{ID: session.ID(), Session: session.ID(), Directory: t.TempDir(), Command: "echo", Output: "elsewhere", Status: "completed", Finished: time.Now()}
+	if err := a.history().Save(other); err != nil {
+		t.Fatal(err)
+	}
+	runWorkspace(t, a, nil, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+		text, _, err := asked(ctx, loop, a, "look", `{"id":"`+other.ID+`"}`)
+		if !strings.Contains(text, "get false, list 0, share refused") {
+			t.Errorf("%q", text)
+		}
+		return err
+	})
+}
+
+// TestTheUserHandsAnOutputOnThroughAPackage to their editor, all of what was kept, and to the assistant, once.
+func TestTheUserHandsAnOutputOnThroughAPackage(t *testing.T) {
+	a := pluginFixture(t, viewer)
+	a.width, a.height = 100, 30
+	opened := filepath.Join(t.TempDir(), "opened")
+	a.Config.Editor = []string{"sh", "-c", `cp "$1" "$0"; echo changed > "$1"`, opened}
+	sent := modelCalls(a, func(string) string { return "noted" })
+	record, err := a.history().Run(t.Context(), runner.Record{ID: session.ID(), Session: a.Session.ID, Directory: a.Directory, Shell: "/bin/sh", Command: "echo evidence"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	runWorkspace(t, a, a.runCommand("view "+record.ID), func(ctx context.Context, loop func(func() tea.Cmd)) error {
+		for _, step := range []struct{ command, notice string }{
+			{"copy", "the editor closed: truenil"}, {"share 000000000000000000000000", "not_found"}, {"share " + record.ID, "busy"}, {"share " + record.ID, ""}, {"share " + record.ID, "known"},
+		} {
+			loop(func() tea.Cmd {
+				if a.historyWork = nil; step.notice == "busy" {
+					a.historyWork = &historyOperation{}
+				}
+				return a.runCommand(step.command)
+			})
+			if err := settled(ctx, loop, func() bool {
+				return a.notice == step.notice || step.notice == "" && len(sent) == 1 && turnOver(a)()
+			}); err != nil {
+				return fmt.Errorf("%s: %q: %w", step.command, a.notice, err)
+			}
+		}
+		return nil
+	}, strings.NewReader(""))
+	if text, err := os.ReadFile(opened); err != nil || string(text) != "$ the command\nevidence\n" || len(edits(t, a)) != 0 {
+		t.Errorf("the editor was given %q, %v", text, err)
+	}
+	if all := strings.Join(drained(sent), "\n"); len(a.Session.SharedRuns) != 1 || strings.Count(all, "evidence") == 0 || len(holding(a.Session, "evidence")) != 1 {
+		t.Errorf("%v: %s", a.Session.SharedRuns, all)
 	}
 }
 

@@ -188,6 +188,15 @@ func (a *App) surfaceText(buffer plugin.SurfaceBuffer) string {
 	return under(buffer, text)
 }
 
+// wholeText is the text of a buffer with everything that is kept of its job's output.
+func (a *App) wholeText(buffer plugin.SurfaceBuffer) (string, error) {
+	if buffer.Job == "" {
+		return under(buffer, ""), nil
+	}
+	record, err := a.jobRecord(buffer.Job)
+	return under(buffer, outputText(record)), err
+}
+
 // under puts an output below the lines of a buffer.
 func under(buffer plugin.SurfaceBuffer, output string) string {
 	text := strings.Join(buffer.Lines, "\n")

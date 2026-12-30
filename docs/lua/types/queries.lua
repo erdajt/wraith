@@ -184,7 +184,7 @@ function wraith.jobs.list(options, callback) end
 function wraith.jobs.get(options, callback) end
 -- starts a command as a job of the conversation and answers with its id. behind wraith.capabilities.jobs_start.
 ---@param options Wraith.JobStart
----@param callback fun(ctx: Wraith.Context<Wraith.QueryResult<{id: string}>>)
+---@param callback fun(ctx: Wraith.Context<Wraith.QueryResult<{id: string, share_output: boolean}>>)
 ---@return string query_id
 function wraith.jobs.start(options, callback) end
 -- settles an ended job of the package that nobody is to be told about. behind wraith.capabilities.jobs_start.
@@ -192,6 +192,12 @@ function wraith.jobs.start(options, callback) end
 ---@param callback fun(ctx: Wraith.Context<Wraith.QueryResult<{id: string}>>)
 ---@return string query_id
 function wraith.jobs.forget(options, callback) end
+-- gives the assistant of the conversation on screen the output of an ended job, because the user asked for it. refused
+-- inside a call. behind wraith.capabilities.jobs_share.
+---@param options {id: string}
+---@param callback fun(ctx: Wraith.Context<Wraith.QueryResult<{id: string, status: 'sharing'|'known'}>>)
+---@return string query_id
+function wraith.jobs.share(options, callback) end
 -- stops a running job and answers once it has ended. behind wraith.capabilities.job_stop.
 ---@param options Wraith.JobQuery
 ---@param callback fun(ctx: Wraith.Context<Wraith.QueryResult<Wraith.JobStop>>)
@@ -323,7 +329,7 @@ function wraith.model.ask(options, callback) end
 wraith.editor = wraith.editor or {}
 -- opens a text in the user's editor, once it may take the terminal. refused inside a call: give an item of its dialog
 -- an edit. behind wraith.capabilities.editor_open.
----@param options Wraith.EditText
+---@param options Wraith.EditText|{buffer: string} a buffer, behind wraith.capabilities.editor_buffer, is only shown: its result is empty
 ---@param callback fun(ctx: Wraith.Context<Wraith.QueryResult<{text: string, saved: boolean, changed: boolean}>>)
 ---@return string query_id
 function wraith.editor.open(options, callback) end

@@ -103,10 +103,11 @@ var workspaceFields = map[string]string{
 	"sessions.message":  "id revision index field from limit",
 	"sessions.words":    "",
 	"jobs.list":         "session directory all cursor limit",
-	"jobs.get":          "id session",
+	"jobs.get":          "id session all",
 	"jobs.output":       "id session revision from pattern regex ignore_case before after limit shared",
 	"jobs.stop":         "id session",
 	"jobs.forget":       "id",
+	"jobs.share":        "id",
 	"jobs.start":        "command shell directory environment title timeout_ms share_output own data writes",
 	"environment.list":  "",
 	"terminals.list":    "",
@@ -114,7 +115,7 @@ var workspaceFields = map[string]string{
 	"blocks.list":       "",
 	"blocks.get":        "id",
 	"model.ask":         "messages format max_tokens timeout_ms",
-	"editor.open":       "text language",
+	"editor.open":       "text language buffer",
 	"standins.fill":     "text language",
 	"terminals.paste":   "buffer text direct",
 	"files.restore":     "",
@@ -132,7 +133,7 @@ func (q WorkspaceQuery) Validate() error {
 		return errors.New("unknown workspace query")
 	}
 	o := q.Options
-	job := q.Kind == "jobs.get" || q.Kind == "jobs.output" || q.Kind == "jobs.stop" || q.Kind == "jobs.forget"
+	job := q.Kind == "jobs.get" || q.Kind == "jobs.output" || q.Kind == "jobs.stop" || q.Kind == "jobs.forget" || q.Kind == "jobs.share"
 	if q.Kind == "blocks.get" {
 		if !blockID.MatchString(o.ID) {
 			return errors.New("a block is named by its id from blocks.list")
@@ -155,8 +156,11 @@ func (q WorkspaceQuery) Validate() error {
 	if o.Shared && o.Session == "" && q.Kind != "terminals.text" {
 		return errors.New("shared output is read for a session")
 	}
-	if (q.Kind == "terminals.text" || q.Kind == "terminals.paste") != (o.Buffer != "") || len(o.Buffer) > 256 {
+	if (q.Kind == "terminals.text" || q.Kind == "terminals.paste") && o.Buffer == "" || len(o.Buffer) > 256 {
 		return errors.New("a terminal is named by its buffer id")
+	}
+	if q.Kind == "editor.open" && o.Buffer != "" && o.Text != "" {
+		return errors.New("the editor opens a text or a buffer")
 	}
 	if q.Kind == "terminals.paste" && strings.TrimSpace(o.Text) == "" {
 		return errors.New("there is no text to paste")

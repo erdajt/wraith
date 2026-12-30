@@ -34,6 +34,7 @@ all methods take an options table and callback, then return an opaque query ID. 
 | `jobs.output` | `id`, `session`, `revision`, `from`, `pattern`, `regex`, `ignore_case`, `before`, `after`, `limit`, `shared` | bounded output page and command metadata |
 | `jobs.start` | `command`, `shell`, `directory`, `environment`, `title`, `timeout_ms`, `share_output`, `own`, `data`, `writes` | the id of the job it started |
 | `jobs.forget` | `id` | the id of an ended job of the package that nobody is to be told about |
+| `jobs.share` | `id` | `sharing`, or `known` when the assistant has the output already |
 | `conversations.tell` | `session`, `text`, `shown`, `detail`, `facts`, `wake`, `asked`, `key` or `job` | `told` or `known`, once the conversation is saved with it |
 | `conversations.create` | `parent`, `label`, `text`, `copy`, `notice` | the `id` of the conversation it started and of its `run` |
 | `conversations.send` | `session`, `text`, `interrupt` | what the prompt met and the id of the `run` it belongs to |
@@ -104,7 +105,7 @@ command metadata includes `id`, `session`, `directory`, `command`, `shell`, `sou
 
 pass `session` to name the conversation a job must belong to; any other job answers `not_found`. the `id` may then be the first six characters or more of the job's id, which the host completes when exactly one job of that conversation begins with them, or the session id of a conversation that one started, which stands for the job that conversation works for.
 
-`jobs.start`, behind `wraith.capabilities.jobs_start`, runs a command as a job and answers with `{ id }` once it started. the job belongs to the conversation whose call the tool is answering. started anywhere else, also in a gate, a `prepare` or an event handler, it belongs to the one on screen. it is listed in `/jobs`, keeps its output in a file, counts toward `execution.max_jobs`, goes on after `/reload` and ends when wraith quits. use `wraith.process.start` for a process that belongs to the package and its load instead.
+`jobs.start`, behind `wraith.capabilities.jobs_start`, runs a command as a job and answers with `{ id, share_output }` once it started. the job belongs to the conversation whose call the tool is answering. started anywhere else, also in a gate, a `prepare` or an event handler, it belongs to the one on screen. it is listed in `/jobs`, keeps its output in a file, counts toward `execution.max_jobs`, goes on after `/reload` and ends when wraith quits. use `wraith.process.start` for a process that belongs to the package and its load instead.
 
 ```lua
 wraith.jobs.start({ command = "go test ./...", title = "test everything",
@@ -139,6 +140,8 @@ wraith.events.on("jobs_changed", function(ctx)
   end
 end)
 ```
+
+`jobs.share`, behind `wraith.capabilities.jobs_share`, gives the assistant of the conversation on screen the output of an ended job of any conversation. call it only when the user asked for it: it is the user's permission, is saved as such, and is `refused` inside a tool, a hook or a gate. it answers at once. `sharing` can still wait for a reply, and the notice and a row in the conversation say what came of it. a job that has not ended answers `running`, and `busy` says that file history has work of its own to finish first: ask again.
 
 `jobs.stop`, behind `wraith.capabilities.job_stop`, asks a running job to stop and answers when it has ended: `{ stopped, record }`. `stopped` is false for a job that was not running, and `record` then says how it ended earlier. a job that takes more than eight seconds to end is answered while `record.status` is still `running`; its completion is reported the usual way. without `session`, the job must belong to the conversation on screen or have run in the active directory. the saved record names who stopped it in `stopped`: `model` when a tool that is [answered in place](extensions.md#tools-answered-in-place) asked on the assistant's behalf, `extension` otherwise.
 
@@ -288,6 +291,8 @@ wraith.editor.open({ text = note, language = "markdown" }, function(ctx)
   end
 end)
 ```
+
+`wraith.editor.open({ buffer = buffer }, callback)`, behind `wraith.capabilities.editor_buffer`, shows a buffer of the package in the editor, as large as it is and with everything that is kept of a [job's output](surfaces.md#the-output-of-a-job). it is a copy: what the user changes in it is lost, and `result` is empty.
 
 this is not `wraith.action("editor.open")`, which edits the message or draft in focus and tells the package nothing.
 

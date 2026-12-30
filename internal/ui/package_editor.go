@@ -23,11 +23,13 @@ const maxEdited = 640 << 10
 
 // packageEdit is a text of a package on its way through the user's editor. asks is the dialog of a call it was opened
 // from, and change is set when the text is what the call would write. the package gets the text only while wanted
-// holds; done takes the outcome, and the file goes when the callback that got the text is through.
+// holds; copied is set for the text of a buffer, of which nothing comes back. done takes the outcome, and the file goes
+// when the callback that got the text is through.
 type packageEdit struct {
 	text    plugin.EditText
 	change  *fileChange
 	asks    *packageDialog
+	copied  bool
 	session string
 	ctx     context.Context
 	wanted  func() bool
@@ -141,6 +143,15 @@ func (a *App) receivePackageEdit(m packageEditedMsg) tea.Cmd {
 		return tea.Sequence(append(cmds, func() tea.Msg { return m })...)
 	}
 
+	if m.edit.copied {
+		m.edit.file.Remove()
+		result := editedText{}
+		if m.exit != nil {
+			result.err = queryFailure{"failed", m.exit.Error()}
+		}
+		return m.edit.end(result)
+	}
+
 	result := editedText{file: m.edit.file}
 	result.text, result.saved, result.err = m.edit.file.Result(m.exit)
 	if result.err != nil {
@@ -184,7 +195,11 @@ func editFailure(err error) error {
 // a decision is not left without one.
 func (a *App) startEdit(state *workspaceQueryState) tea.Cmd {
 	answer := func(result editedText) tea.Cmd {
-		message := workspaceQueryMsg{state: state, data: workspaceQueryResult(state.query, map[string]any{"text": result.text, "saved": result.saved, "changed": result.changed}, result.err)}
+		outcome := map[string]any{}
+		if state.query.Options.Buffer == "" {
+			outcome = map[string]any{"text": result.text, "saved": result.saved, "changed": result.changed}
+		}
+		message := workspaceQueryMsg{state: state, data: workspaceQueryResult(state.query, outcome, result.err)}
 		if result.err == nil {
 			message.file = result.file
 		}
@@ -193,8 +208,19 @@ func (a *App) startEdit(state *workspaceQueryState) tea.Cmd {
 	if state.query.Invocation != "" {
 		return answer(editedText{err: queryFailure{"refused", "inside a call an item of a dialog opens the editor"}})
 	}
+	text, copied := state.query.Options.EditText, state.query.Options.Buffer != ""
+	if copied {
+		buffer, known := a.surfaceBuffers[state.query.Options.Buffer]
+		if !known {
+			return answer(editedText{err: missing("that buffer is gone")})
+		}
+		var err error
+		if text.Text, err = a.wholeText(buffer); err != nil {
+			return answer(editedText{err: queryFailure{"failed", err.Error()}})
+		}
+	}
 	edit := &packageEdit{
-		text: state.query.Options.EditText, ctx: state.context, done: answer,
+		text: text, copied: copied, ctx: state.context, done: answer,
 		wanted: func() bool {
 			return a.pluginQueries[state.query.ID] == state && state.runtime == a.plugins && workspaceQueryLive(state.runtime, state.query)
 		},

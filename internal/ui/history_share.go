@@ -8,6 +8,7 @@ import (
 	"slices"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/erdajt/wraith/internal/plugin"
 	"github.com/erdajt/wraith/internal/runner"
 	"github.com/erdajt/wraith/internal/store"
 )
@@ -30,6 +31,35 @@ type shareInspection struct {
 	rootInfo               os.FileInfo
 	root                   string
 	blocked                bool
+}
+
+// shareForPackage gives the assistant of the conversation on screen the output of an ended job because the user asked a
+// package for it. the notice says how that went: it can wait for a reply or for file history.
+func (a *App) shareForPackage(query plugin.WorkspaceQuery) (status string, cmd tea.Cmd, err error) {
+	if query.Invocation != "" {
+		return "", nil, queryFailure{"refused", "only the user shares an output, not a call"}
+	}
+	record, err := a.jobRecord(query.Options.ID)
+	if errors.Is(err, os.ErrNotExist) {
+		return "", nil, missing("no job has this id")
+	}
+	if err != nil {
+		return "", nil, err
+	}
+	if record.Finished.IsZero() {
+		return "", nil, queryFailure{"running", "wait for the command to finish before sharing"}
+	}
+	cmd = a.within(a.shown, func() tea.Cmd {
+		if status = "known"; a.canShareRun(record) {
+			status = "sharing"
+		}
+		cmd := a.shareRun(record)
+		if status == "sharing" && (a.sharing == nil || a.sharing.record.ID != record.ID) {
+			status, err = "", queryFailure{"busy", a.notice}
+		}
+		return cmd
+	})
+	return status, cmd, err
 }
 
 // shareRun binds an explicit grant before deferral or asynchronous source inspection.

@@ -199,7 +199,7 @@ func (input workspaceQueryInput) job(ctx context.Context, directory string) (any
 	if options.Session != "" && record.Session != options.Session {
 		return nil, missing("no job of this conversation has this id")
 	}
-	if options.Session == "" && record.Session != input.session.ID && !store.SameDirectory(record.Directory, directory) {
+	if options.Session == "" && !options.All && record.Session != input.session.ID && !store.SameDirectory(record.Directory, directory) {
 		return nil, fmt.Errorf("wrong_directory: command ran at %s", record.Directory)
 	}
 	if input.query.Kind == "jobs.stop" {

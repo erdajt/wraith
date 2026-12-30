@@ -33,7 +33,7 @@ func (a *App) startJob(state *workspaceQueryState) tea.Cmd {
 		if state.job = work.record.ID; call != nil {
 			call.jobs = append(call.jobs, state.job)
 		}
-		return a.deliverWorkspaceQuery(workspaceQueryMsg{state: state, data: workspaceQueryResult(query, map[string]any{"id": state.job}, nil)})
+		return a.deliverWorkspaceQuery(workspaceQueryMsg{state: state, data: workspaceQueryResult(query, map[string]any{"id": state.job, "share_output": work.record.ShareOutput}, nil)})
 	}
 	refused := func(failure error) tea.Cmd {
 		return a.deliverWorkspaceQuery(workspaceQueryMsg{state: state, data: workspaceQueryResult(query, nil, failure)})

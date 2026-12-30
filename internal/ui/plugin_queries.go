@@ -132,6 +132,11 @@ func (a *App) startWorkspaceQuery(runtime *plugin.Runtime, query plugin.Workspac
 		cancel()
 		return a.deliverWorkspaceQuery(workspaceQueryMsg{state: state, data: workspaceQueryResult(query, map[string]any{"id": query.Options.ID}, err)})
 	}
+	if query.Kind == "jobs.share" {
+		status, share, err := a.shareForPackage(query)
+		cancel()
+		return tea.Batch(share, a.deliverWorkspaceQuery(workspaceQueryMsg{state: state, data: workspaceQueryResult(query, map[string]any{"id": query.Options.ID, "status": status}, err)}))
+	}
 	if query.Kind == "environment.list" {
 		inventory, err := a.Variables.Inventory()
 		if err != nil {
