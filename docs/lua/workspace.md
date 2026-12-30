@@ -311,7 +311,7 @@ behind `wraith.capabilities.terminals`, a shell is a buffer. `wraith.terminals.o
 | `terminals.restart(buffer)` | ends the program and starts it again in the same buffer; `generation` grows and a staged command is kept |
 | `terminals.share(buffer[, window])` | shares with the assistant, as evidence, the text selected in `window`, else the text last read with `terminals.text`, else the screen |
 | `blocks.list({}, callback)` | `{ items }`, oldest first; each item has `id`, `number`, `language`, `first`, `text`, `message`, `answer` and `selected`. behind `wraith.capabilities.blocks` |
-| `blocks.act(id, action)` | `edit` opens the command in the editor, `run` asks for approval and runs it, `view` shows it whole; an id the conversation no longer holds is refused with a notice |
+| `blocks.act(id, action)` | `edit` opens the command in the editor, `run` starts it at once, `view` shows it whole; an id the conversation no longer holds is refused with a notice |
 | `terminals.send(buffer, text)` | types up to 64 KiB into the program; refused while a command is staged or being placed |
 | `terminals.paste({ buffer, text, direct }, callback)` | puts a text on the empty line of a shell [without running it](#a-text-on-the-line-of-a-shell) |
 
@@ -352,7 +352,7 @@ wraith.events.on("jobs_changed", function(ctx)
 end)
 ```
 
-`config_changed` names the settings that have another value than before in `ctx.data.changed`; see [settings of a package](packages.md#settings-of-a-package).
+`config_changed` names the settings that have another value than before in `ctx.data.changed`, and in `ctx.data.chosen` those of packages the user chose; see [settings of a package](packages.md#settings-of-a-package).
 
 ## the status
 

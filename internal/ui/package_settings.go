@@ -75,6 +75,7 @@ func (a *App) chooseSetting(s plugin.Setting, text string) {
 		a.notice = err.Error()
 		return
 	}
+	a.workspaceEvents.chosen = append(a.workspaceEvents.chosen, s.Path())
 	a.notice = "saved " + s.Path() + " = " + text
 }
 
@@ -107,28 +108,31 @@ func (a *App) packageSettings() (defined, unknown []string) {
 	return defined, unknown
 }
 
-// observeConfig tells packages which settings changed since they were told last. values are left out: a provider's
-// may be a key.
+// observeConfig tells packages which settings changed since they were told last, and which of theirs the user chose,
+// also with the value it had. values are left out: a provider's may be a key.
 func (a *App) observeConfig() {
 	state := &a.workspaceEvents
-	before := state.config
-	if before != nil && reflect.DeepEqual(*before, a.Config) {
+	before, chosen := state.config, state.chosen
+	if before != nil && len(chosen) == 0 && reflect.DeepEqual(*before, a.Config) {
 		return
 	}
+	state.chosen = nil
 	now := a.Config
 	if state.config = &now; before == nil {
 		return
 	}
 	changed := changedSettings(settingValues(*before), settingValues(now), "")
-	if len(changed) == 0 {
+	if len(changed)+len(chosen) == 0 {
 		return
 	}
 	if waiting := state.pending["config_changed"]; waiting != nil {
 		changed = append(changed, waiting["changed"].([]string)...)
+		chosen = append(chosen, waiting["chosen"].([]string)...)
 	}
 	slices.Sort(changed)
+	slices.Sort(chosen)
 	state.sequence++
-	state.pending["config_changed"] = map[string]any{"sequence": state.sequence, "changed": slices.Compact(changed)}
+	state.pending["config_changed"] = map[string]any{"sequence": state.sequence, "changed": append([]string{}, slices.Compact(changed)...), "chosen": append([]string{}, slices.Compact(chosen)...)}
 }
 
 // settingValues is a configuration by the names of its settings.

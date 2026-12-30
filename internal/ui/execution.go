@@ -44,9 +44,6 @@ func (a *App) acceptJob(record runner.Record, counts bool) tea.Cmd {
 		a.toolCalls++
 	}
 
-	record.Status = "starting"
-	a.activeRun = record
-
 	if !record.Detached {
 		a.awaited[record.ID] = time.Now()
 		a.notice = record.CallName + " running · " + shortID(record.ID) + " · /jobs shows live output"
@@ -236,7 +233,7 @@ func (a *App) drainJobs() {
 					continue
 				}
 				c.activeRun = r
-				if r.Finished.IsZero() || r.AgentRequested || r.ShareOutput {
+				if r.Finished.IsZero() || r.ShareOutput {
 					continue
 				}
 				c.notice = fmt.Sprintf("command %s · exit %d · /history", r.Status, r.ExitCode)
@@ -390,9 +387,9 @@ func receipted(messages []session.Message, id string) bool {
 	return false
 }
 
-// canContinue reports whether a model call may start: nothing else runs and the assistant is not waiting to ask something.
-// a draft or a focused shell pane does not hold a call back, because a call leaves both untouched
-// and anything it needs to ask waits for free input.
+// canContinue reports whether a model call may start: nothing else runs and the assistant is not waiting to ask
+// something. a draft or a focused shell pane does not hold a call back, because a call leaves both untouched and
+// anything it needs to ask waits for free input.
 func (a *App) canContinue() bool {
 	return !a.queuedDraft && !a.unsavedDecision() && a.canAppend() && a.held == nil
 }

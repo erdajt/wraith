@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/erdajt/wraith/internal/session"
@@ -24,8 +25,8 @@ const shellTool = `wraith.tools.register("shell", {
 })
 `
 
-// TestTheScopeExampleHoldsCommandsToItsPolicy whatever the gates behind it say, also when the policy changes while one of
-// them still thinks, and leaves other calls alone.
+// TestTheScopeExampleHoldsCommandsToItsPolicy whatever the gates behind it say, also when the policy changes while one
+// of them still thinks, and leaves other calls alone.
 func TestTheScopeExampleHoldsCommandsToItsPolicy(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "scope.json")
 	a := exampleFixture(t, "scope", `{path=`+strconv.Quote(path)+`}`, shellTool+gatedTools+`
@@ -81,8 +82,14 @@ wraith.events.on("scope.loaded",function(ctx) assert(ctx.data.ready); wraith.not
 	cmd, id := makes(a, "shell", `{"command":"printf allowed"}`)
 	plays(t, a, cmd, "the gate behind it", func() bool { return w.asked == 1 })
 	write("printf other")
-	plays(t, a, a.runCommand("scope-reload"), "the refusal", func() bool { return !a.busy && len(answersTo(a.Session, id)) == 1 })
-	if got := answersTo(a.Session, id)[0].Content; !strings.Contains(got, "exact allowlist") || w.ctx.Err() == nil {
+	applyPluginEvents(t, a, a.runCommand("scope-reload"))
+	if _, next := a.Update(tick(time.Now())); w.ctx.Err() == nil {
+		t.Fatal("a command the old policy allowed goes on while the new one is read")
+	} else {
+		perform(a, next)
+	}
+	plays(t, a, nil, "the refusal", func() bool { return !a.busy && len(answersTo(a.Session, id)) == 1 })
+	if got := answersTo(a.Session, id)[0].Content; !strings.Contains(got, "exact allowlist") {
 		t.Fatalf("a changed policy let the command through: %s", got)
 	}
 

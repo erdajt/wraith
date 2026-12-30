@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -52,8 +53,8 @@ func kept(t *testing.T, a *App) map[string]map[string]any {
 	return c.Packages
 }
 
-// TestTheUserChoosesTheSettingOfAPackage by hand or from the menu, also while the assistant works, and config.yaml keeps
-// only what was chosen.
+// TestTheUserChoosesTheSettingOfAPackage by hand or from the menu, also while the assistant works, and config.yaml
+// keeps only what was chosen.
 func TestTheUserChoosesTheSettingOfAPackage(t *testing.T) {
 	a := widened(t, "")
 	if got := a.Config.Packages["wide"]; got["width"] != 0.7 || got["mode"] != "slow" || got["loud"] != false {
@@ -272,5 +273,19 @@ func TestASettingChosenMeanwhileIsKept(t *testing.T) {
 		if got := a.Config.Packages["wide"]; got["width"] != 0.3 {
 			t.Fatalf("%s did not read what config.yaml says now: %+v", name, got)
 		}
+	}
+}
+
+// TestChoicesMadeBeforeAPackageWasToldAreToldTogether.
+func TestChoicesMadeBeforeAPackageWasToldAreToldTogether(t *testing.T) {
+	a := widened(t, "")
+	a.workspaceEvents.pending = map[string]map[string]any{}
+	a.observeConfig()
+	for _, chosen := range []string{"mode slow", "width 0.7"} {
+		a.runCommand("set packages.wide." + chosen)
+		a.observeConfig()
+	}
+	if told := a.workspaceEvents.pending["config_changed"]["chosen"]; !reflect.DeepEqual(told, []string{"packages.wide.mode", "packages.wide.width"}) {
+		t.Fatalf("%v", told)
 	}
 }

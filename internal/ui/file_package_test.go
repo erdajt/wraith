@@ -13,8 +13,8 @@ import (
 	"github.com/erdajt/wraith/internal/session"
 )
 
-// filing is a conversation in the middle of a turn, in a mode and a directory of its own, whose assistant has the shipped
-// tools for files and commands and whose calls the shipped approval decides on.
+// filing is a conversation in the middle of a turn, in a mode and a directory of its own, whose assistant has the
+// shipped tools for files and commands and whose calls the shipped approval decides on.
 func filing(t *testing.T, mode string, lua ...string) *App {
 	t.Helper()
 	a := pluginFixture(t, fmt.Sprintf(`
@@ -35,12 +35,12 @@ wraith.plugins.load("wraith.command", {}, { name = "command" })
 	return a
 }
 
-// TestWhatTheUserDecidesOnIsWhatHappensToAFile asks about readings and changes before the assistant is told anything and
-// before anything is written, and keeps to what the question showed.
+// TestWhatTheUserDecidesOnIsWhatHappensToAFile asks about readings and changes before the assistant is told anything
+// and before anything is written, and keeps to what the question showed.
 func TestWhatTheUserDecidesOnIsWhatHappensToAFile(t *testing.T) {
 	const before = "one\ntwo private.example\n"
 	edit := `{"path":"notes.txt","old_string":"one","new_string":"1"}`
-	long := strings.Repeat("a line of the new file\n", 9000)
+	long := strings.Repeat("a line of the new file\n", 3000)
 	for name, c := range map[string]struct {
 		mode, tool, arguments string
 		steps                 []string
@@ -60,7 +60,7 @@ func TestWhatTheUserDecidesOnIsWhatHappensToAFile(t *testing.T) {
 		"a change that is none":   {tool: "edit", arguments: `{"path":"notes.txt","old_string":"three","new_string":"3"}`, told: "old_string is not in notes.txt"},
 		"a change in auto":        {mode: "auto", tool: "edit", arguments: edit, told: "replaced 1 place", holds: "1\ntwo private.example\n"},
 		"a change outside":        {mode: "auto", tool: "write", arguments: `{"path":"../new.txt","content":"x"}`, steps: []string{"reject ? outside the working directory"}, told: "declined"},
-		"a long file":             {tool: "write", arguments: `{"path":"new.txt","content":"` + strings.ReplaceAll(long, "\n", `\n`) + `"}`, steps: []string{"apply ? only the start of the change"}, told: "created new.txt with 9000 lines"},
+		"a long file":             {tool: "write", arguments: `{"path":"new.txt","content":"` + strings.ReplaceAll(long, "\n", `\n`) + `"}`, steps: []string{"apply ? only the start of the change"}, told: "created new.txt with 3000 lines"},
 		"a file not read":         {tool: "write", arguments: `{"path":"notes.txt","content":"x"}`, told: "read it first"},
 		"a private place of ours": {tool: "read", arguments: `{"path":"CONFIG/config.yaml"}`, told: "not read"},
 	} {

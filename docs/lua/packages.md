@@ -172,7 +172,7 @@ a value in `config.yaml` that does not fit fails the setup of the package and is
 
 `wraith.config.set("packages.notes.width", 0.6)` changes the setting until the next start or `/reload`; with `{ save = true }` as third argument, in a callback, `config.yaml` keeps it. it works at any time, also while the assistant works. do not define a setting for something that has to end with the session. all packages together may define 256.
 
-the event `config_changed` names in `ctx.data.changed` every setting that has another value than before, those of wraith itself too, such as `theme` or `packages.notes.width`. changed provider profiles are named `providers`. read the value with `wraith.config.get`.
+the event `config_changed` names in `ctx.data.changed` every setting that has another value than before, those of wraith itself too, such as `theme` or `packages.notes.width`. changed provider profiles are named `providers`. `ctx.data.chosen` names the settings of packages the user saved, also with the value they had. read the value with `wraith.config.get`.
 
 ## development checkouts
 

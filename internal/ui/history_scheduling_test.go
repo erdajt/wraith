@@ -204,12 +204,15 @@ func TestFailedFileHistoryHoldsWorkAndRetriesItsOriginalRoot(t *testing.T) {
 					if a.historyWork != nil || replaced && (a.notice != "new conversation notice" || a.Prompt.String() != "new unsent draft") {
 						problem = errors.New("exact metadata retry remained blocked on the replacement root or changed its UI")
 					}
+					if len(seen) != 0 {
+						problem = errors.New("the held history started a model call")
+					}
 					return cmd
 				})
 				history, err := a.Store.FileHistory(root)
 				after, readErr := pinnedFileImage(filepath.Join(a.Directory, "notes.txt"))
-				if err != nil || readErr != nil || len(history.Records) != 1 || history.Records[0].Status != "settled" || history.Records[0].After == nil || *history.Records[0].After != effect.State || after.State != effect.State || len(seen) != 0 {
-					return errors.New("metadata retry repeated the write, lost its outcome or started a model")
+				if err != nil || readErr != nil || len(history.Records) != 1 || history.Records[0].Status != "settled" || history.Records[0].After == nil || *history.Records[0].After != effect.State || after.State != effect.State {
+					return errors.New("metadata retry repeated the write or lost its outcome")
 				}
 				return problem
 			})

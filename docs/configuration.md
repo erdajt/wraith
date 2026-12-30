@@ -19,7 +19,7 @@ context accepts any positive integer representable by the binary. model architec
 
 | setting | default | effect |
 | --- | --- | --- |
-| `version` | `5` | configuration schema version; an older file is brought up to date when it is loaded |
+| `version` | `5` | configuration schema version; an older file is read as if it had the newest one, and written that way when a setting is saved |
 | `provider` | `ollama` | active backend profile |
 | `providers` | six named profiles | endpoints, credentials, cli commands and model options; [details](providers.md) |
 | `host` | `http://127.0.0.1:11434` | fallback ollama endpoint |
@@ -136,7 +136,7 @@ settings are applied after validation. shell executable, initial directory, envi
 
 settings under `packages` belong to the package they name, which says what they accept; `/settings.packages` lists them. an option you give a package in `init.lua` holds at every start, whatever the file says.
 
-four settings moved to packages in version 5: `execution.mode`, `execution.auto_share`, `execution.command_timeout` and `execution.foreground_wait` are now `packages.approval.mode`, `packages.approval.share`, `packages.command.timeout` and `packages.command.wait`. a file that still has the old names is brought up to date when it is loaded; where it shared everything unasked, `terminal.share` is turned on too. lua code that uses an old name stops with an error that gives the new one.
+four settings moved to packages in version 5: `execution.mode`, `execution.auto_share`, `execution.command_timeout` and `execution.foreground_wait` are now `packages.approval.mode`, `packages.approval.share`, `packages.command.timeout` and `packages.command.wait`. a file that still has the old names is read as if it had the new ones, and written that way when a setting is saved. where it shared everything unasked, `terminal.share` is on too. a time over 24 hours becomes 24 hours. the two times are for commands of the assistant: a command you run yourself, and a tool that runs as a job, have 10 minutes. lua code that uses an old name stops with an error that gives the new one.
 
 ## bounds
 

@@ -93,5 +93,5 @@ func (call *pendingCall) asSaved() bool {
 	s, p := call.gating.saved, call.prepared
 	return s != nil && p != nil && sameArguments(s.arguments, call.Arguments) && reflect.DeepEqual(s.definition, p.definition) &&
 		s.settings.directory == p.directory && s.settings.shell == p.shell &&
-		s.settings.timeout == p.timeout && slices.Equal(s.settings.environment, p.environment)
+		slices.Equal(s.settings.environment, p.environment)
 }

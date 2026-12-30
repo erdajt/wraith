@@ -111,7 +111,7 @@ func TestQueuedPromptWaitsForAnOpenRequest(t *testing.T) {
 	}
 
 	picks(t, a, a.conversation, "reject")
-	plays(t, a, nil, "the queued prompt", func() bool { return len(*seen) == 1 && !a.busy })
+	plays(t, a, nil, "the queued prompt", func() bool { return !a.busy && len(*seen) == 1 })
 	if n := len(a.Session.Messages); n != 4 || len(answersTo(a.Session, id)) != 1 || !strings.Contains(a.Session.Messages[1].Content, "declined") || a.Session.Messages[2].Content != "and then stop" {
 		t.Fatalf("decline was not followed by the queued prompt: %+v", a.Session.Messages)
 	}

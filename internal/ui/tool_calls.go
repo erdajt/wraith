@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
@@ -140,6 +141,7 @@ type preparedCall struct {
 	details    *callDetails
 	change     *fileChange
 	state      json.RawMessage
+	subject    string
 	err        error
 }
 
@@ -161,6 +163,25 @@ func (a *App) prepareCall(call *pendingCall) {
 		return
 	}
 	p.err = a.preparePackageCall(call, p)
+	p.subject = a.subjectOf(call, p)
+}
+
+// subjectOf is what a call is about in a few words, as its tool says for the preview. a call that somebody changed
+// may have another subject than the assistant said.
+func (a *App) subjectOf(call *pendingCall, p *preparedCall) string {
+	selector := p.definition.Preview.Subject
+	if selector == "" || call.changed() != "" {
+		return ""
+	}
+	read, err := modeltool.ReadArgumentDraft(string(call.Arguments), selector)
+	if err != nil {
+		return ""
+	}
+	subject := read.Strings[selector].Text
+	if filepath.IsAbs(subject) {
+		return a.pathShown(subject)
+	}
+	return subject
 }
 
 // replyOf is the row and the reply of a call to a tool, or why it could not be made.

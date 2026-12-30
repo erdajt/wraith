@@ -15,7 +15,7 @@ import (
 func TestAgentRunLeavesDraftAndChatAvailable(t *testing.T) {
 	a := jobbing(t)
 	a.Prompt.Set("work on something else")
-	id, calls := "", 0
+	receipt, calls := "", 0
 	a.Client.HTTP.Transport = transport(func(req *http.Request) (*http.Response, error) {
 		var body ollama.Request
 		if err := json.NewDecoder(req.Body).Decode(&body); err != nil {
@@ -24,8 +24,8 @@ func TestAgentRunLeavesDraftAndChatAvailable(t *testing.T) {
 
 		calls++
 		last := body.Messages[len(body.Messages)-1].Content
-		if calls == 1 && (!strings.Contains(last, "background") || !strings.Contains(last, "id: "+id[:8]+"\n")) {
-			t.Errorf("receipt did not reach the model beside the draft: %s", last)
+		if calls == 1 {
+			receipt = last
 		}
 		if calls == 2 && last != "work on something else" {
 			t.Errorf("new prompt lost: %s", last)
@@ -33,7 +33,7 @@ func TestAgentRunLeavesDraftAndChatAvailable(t *testing.T) {
 
 		return response(`{"done":true,"message":{"role":"assistant","content":"received"}}`), nil
 	})
-	id = startsJob(t, a, "apart")
+	id := startsJob(t, a, "apart")
 
 	if a.popup != nil || a.Prompt.String() != "work on something else" {
 		t.Fatal("background launch opened a dialog or replaced the draft")
@@ -46,6 +46,9 @@ func TestAgentRunLeavesDraftAndChatAvailable(t *testing.T) {
 	drain(t, a)
 	if calls != 1 || a.Prompt.String() != "work on something else" {
 		t.Fatalf("the assistant did not continue beside the draft: calls=%d", calls)
+	}
+	if !strings.Contains(receipt, "background") || !strings.Contains(receipt, "id: "+id[:8]+"\n") {
+		t.Fatalf("receipt did not reach the model beside the draft: %s", receipt)
 	}
 
 	a.submit()

@@ -8,8 +8,8 @@ import (
 	"testing"
 )
 
-// TestSettingsOfPackagesAreCarriedOver from their old names when the user chose them, also when the file is saved again.
-// what no user chose stays out, and what stands under the new name holds.
+// TestSettingsOfPackagesAreCarriedOver from their old names when the user chose them, also when the file is saved
+// again. what no user chose stays out, and what stands under the new name holds.
 func TestSettingsOfPackagesAreCarriedOver(t *testing.T) {
 	type packages = map[string]map[string]any
 	const untouched = "execution:\n  mode: manual\n  auto_share: mode\n  command_timeout: 10m\n  foreground_wait: 2m\n"
@@ -19,6 +19,8 @@ func TestSettingsOfPackagesAreCarriedOver(t *testing.T) {
 	}{
 		"version: 5\n" + untouched: {packages: packages{}},
 		"version: 5\nexecution:\n  mode: auto\n  command_timeout: 1h\n  foreground_wait: 5s\n": {packages: packages{"approval": {"mode": "auto"}, "command": {"timeout": "1h", "wait": "5s"}}},
+		"version: 5\nexecution:\n  command_timeout: 48h\n  foreground_wait: 100us\n":           {packages: packages{"command": {"timeout": "24h0m0s", "wait": "1ms"}}},
+		"version: 5\nexecution:\n  command_timeout: +1.5h\n  foreground_wait: soon\n":          {packages: packages{"command": {"timeout": "1h30m0s", "wait": "soon"}}},
 		"version: 2\nexecution:\n  mode: agent\n  max_steps: 8\n":                              {packages: packages{}},
 		"version: 3\nexecution:\n  auto_share: false\n":                                        {packages: packages{}},
 		"version: 3\nexecution:\n  auto_share: true\n":                                         {packages: packages{"approval": {"share": "on"}}, share: true},

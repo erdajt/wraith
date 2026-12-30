@@ -2,7 +2,9 @@ package config
 
 import (
 	"fmt"
+	"regexp"
 	"slices"
+	"time"
 )
 
 // moved are the settings a package has now, with what an older build wrote when the user had chosen nothing.
@@ -56,6 +58,8 @@ func carryMoved(fields map[string]any) (bool, error) {
 			value = "off"
 		case m.from == "mode" && value == "agent":
 			value = "manual"
+		case m.owner == "command":
+			value = bounded(value)
 		}
 		if m.from == "auto_share" && value == "on" {
 			if err := put(fields, true, "terminal", "share"); err != nil {
@@ -70,6 +74,23 @@ func carryMoved(fields map[string]any) (bool, error) {
 		}
 	}
 	return found, nil
+}
+
+// plain is a time as a package reads it.
+var plain = regexp.MustCompile(`^(\d+(\.\d*)?(h|m|s|ms))+$`)
+
+// bounded brings a time an older build accepted into what a package takes: up to a day, no finer than a millisecond.
+func bounded(value any) any {
+	text, _ := value.(string)
+	asked, err := time.ParseDuration(text)
+	if err != nil {
+		return value
+	}
+	limit := min(max(asked, time.Millisecond), 24*time.Hour)
+	if limit == asked && plain.MatchString(text) {
+		return value
+	}
+	return limit.Round(time.Millisecond).String()
 }
 
 // put sets a value of a file at a path, unless one is there.

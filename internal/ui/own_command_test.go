@@ -7,6 +7,8 @@ import (
 	"testing"
 
 	"github.com/erdajt/wraith/internal/editor"
+	"github.com/erdajt/wraith/internal/runner"
+	"github.com/erdajt/wraith/internal/session"
 )
 
 // TestABlockTheUserRunsStartsAtOnce and is saved. the assistant is given the output and goes on with it where a gate
@@ -60,6 +62,11 @@ func TestACommandOfTheUserLeavesARequestAlone(t *testing.T) {
 	asksAbout(t, a, "theirs")
 	held := a.held
 	a.runOwn("printf mine", "block")
+	mine := a.activeRun.ID
+	a.acceptJob(runner.Record{ID: session.ID(), CallName: "work"}, false)
+	if a.activeRun.ID != mine {
+		t.Fatal("the user would not be told how their command ended")
+	}
 	if held == nil || a.held != held || a.taken() == nil || len(a.jobs.Snapshot()) != 1 {
 		t.Fatalf("held %v, %q", a.held, a.notice)
 	}

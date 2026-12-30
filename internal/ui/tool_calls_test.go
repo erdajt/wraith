@@ -13,6 +13,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/erdajt/wraith/internal/ollama"
+	"github.com/erdajt/wraith/internal/plugin"
 	"github.com/erdajt/wraith/internal/runner"
 	"github.com/erdajt/wraith/internal/session"
 )
@@ -663,5 +664,19 @@ end)`
 				t.Fatalf("the model is sent %s", all)
 			}
 		})
+	}
+}
+
+// TestAChangedCallHasNoSubject because the assistant named another one.
+func TestAChangedCallHasNoSubject(t *testing.T) {
+	a := fixture(t)
+	call := &pendingCall{Call: session.Call{Name: "read", Arguments: json.RawMessage(`{"path":"one"}`)}, wanted: json.RawMessage(`{"path":"one"}`), changedBy: []string{"the user"}}
+	p := &preparedCall{definition: plugin.ToolDefinition{Preview: plugin.ToolPreview{Subject: "/path"}}}
+	if got := a.subjectOf(call, p); got != "one" {
+		t.Fatalf("%q", got)
+	}
+	call.Arguments = json.RawMessage(`{"path":"two"}`)
+	if got := a.subjectOf(call, p); got != "" {
+		t.Fatalf("%q", got)
 	}
 }

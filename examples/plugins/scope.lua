@@ -17,9 +17,9 @@ return {
       return "command is not in the exact allowlist"
     end
 
-    -- judge decides on every call. added again it sends a call that still waits back to the first gate, so no answer of an
-    -- older policy lets it run.
-    local function judge()
+    -- decide puts the gate in place. added again it sends a call that still waits back to the first gate, so no answer of
+    -- an older policy lets it run.
+    local function decide()
       pcall(wraith.gates.remove, "scope")
       wraith.gates.add("scope", function(ctx)
         local details = ctx.data.details
@@ -30,6 +30,7 @@ return {
 
     local function reload()
       policy, failure = nil, "policy is loading"
+      decide()
       revision = revision + 1
       local current = revision
       wraith.fs.read_async(options.path, { max_bytes = 65536 }, function(ctx)
@@ -50,7 +51,7 @@ return {
             if valid then policy, failure = decoded, nil else failure = "policy command list is invalid" end
           end
         end
-        judge()
+        decide()
         wraith.events.emit("scope.loaded", { ready = policy ~= nil, error = failure })
       end)
     end
@@ -75,7 +76,7 @@ return {
         window = wraith.windows.open(buffer, { position = "right", focus = true, title = "scope" })
       end
     end)
-    judge()
+    decide()
     wraith.schedule(reload)
   end,
 }

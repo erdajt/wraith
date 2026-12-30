@@ -68,6 +68,8 @@ saved file-change rows retain the original absolute file path as local metadata,
 
 this is exact-value redaction, not general anonymization: arbitrary encodings, substrings, tool transformations and partial terminal selections can evade matching. comments are intended to be shared, so describe purpose without adding unrelated secrets. local files, editor buffers, command history may contain values; both CLI and in-app exports redact registered values by default. compression is not encryption.
 
+a value that is also an ordinary word can stop every request. the names and descriptions of [tools](lua/extensions.md) are sent as they are, so a value that stands in one of them, such as `shell` or `path`, sends nothing: the status line says that a private variable collides with a tool. give the variable another value, or keep such a word out of your variables.
+
 ## invalid references and retries
 
 text streams as it arrives. a marker split across chunks is buffered only until its name can be validated. unknown names, malformed references and invalid execution requests cancel that attempt. the UI shows `retrying 1/3` with the validation reason while the replacement response streams.

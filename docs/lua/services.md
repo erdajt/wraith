@@ -110,7 +110,7 @@ a diff of a whole megabyte takes about a tenth of a second. do it in a callback 
 
 ## shell source
 
-`wraith.capabilities.shell_source` reports these two. they tell a package what a shell command would run without running it, and let it put text into one. wraith reads commands the same way itself, for private values and for [auto mode](../execution.md).
+`wraith.capabilities.shell_source` reports these two. they tell a package what a shell command would run without running it, and let it put text into one. wraith reads commands the same way itself to put private values into them, and the approval package does in [auto mode](../execution.md).
 
 ```lua
 local known = { ls = true, pwd = true }

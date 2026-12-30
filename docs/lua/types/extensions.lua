@@ -276,7 +276,7 @@ function wraith.providers.unregister(name) end
 ---@class Wraith.PreparedCommand a command the tool would run. behind wraith.capabilities.tool_commands
 ---@field kind 'command'
 ---@field text string
----@field timeout_ms? integer 1..86400000, the user's own setting by default
+---@field timeout_ms? integer 1..86400000, 10 minutes by default
 ---@field background? boolean the assistant does not wait for it
 ---@class Wraith.PreparedChange a file the workspace writes once every gate allowed it and run has finished. behind wraith.capabilities.tool_change
 ---@field path string absolute, or relative to the directory of the call

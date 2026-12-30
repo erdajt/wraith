@@ -92,8 +92,11 @@ func (c *conversation) activity(jobs commandActivity) activitySource {
 	call := c.taken()
 	if call != nil && (c.popup.asks("package") || c.held != nil && c.held.owner == "package") {
 		waits := activitySource{name: call.Name, suffix: approval, fallback: "request"}
-		if call.prepared != nil && call.prepared.details != nil {
-			waits.subject = call.prepared.details.Path
+		if p := call.prepared; p != nil {
+			waits.subject = p.subject
+			if p.subject == "" && p.details != nil {
+				waits.subject = p.details.Path
+			}
 		}
 		return waits
 	}
