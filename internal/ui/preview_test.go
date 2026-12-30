@@ -145,7 +145,8 @@ func TestFullscreenPreviewCancellationCannotRestorePermission(t *testing.T) {
 }
 
 func TestPreviewOwnsMappedInputOverAPluginBuffer(t *testing.T) {
-	a := pluginFixture(t, `wraith.keymap.set("output.normal", "x", {keys="j"})`)
+	a := askingApp(t, gatedTools, `wraith.keymap.set("output.normal", "x", {keys="j"})
+`)
 	surface := surfaceFixture(t, a, true)
 	window := surfaceWindowFixture(t, a, surface.ID, true)
 	binding := keymap.Binding{Mode: "*", Keys: "x", Action: "noop"}
@@ -156,9 +157,9 @@ func TestPreviewOwnsMappedInputOverAPluginBuffer(t *testing.T) {
 	before := hidden.String()
 	a.width, a.height = 100, 30
 	quiet(a)
-	asks(a, "printf preview")
+	asksAbout(t, a, "alpha")
 	a.openHeld(true)
-	a.approvalAction("view")
+	picks(t, a, a.conversation, "view")
 	r := a.popup.Preview.readers[0]
 	a.key(key("x"))
 	if r.Buffer.Pos == 0 || hidden.Pos != 0 {
@@ -181,8 +182,9 @@ func TestPreviewOwnsMappedInputOverAPluginBuffer(t *testing.T) {
 	if !a.popup.Preview.commandMode {
 		t.Fatal("local command input went to the covered plugin buffer")
 	}
-	a.key(tea.KeyMsg{Type: tea.KeyCtrlC})
-	if a.popup != nil || a.proposal != nil || hidden.String() != before || hidden.Pos != 0 {
+	perform(a, presses(a, "ctrl+c"))
+	pump(t, a, "the end of the turn", func() bool { return a.agentStopped })
+	if a.popup != nil || a.taken() != nil || hidden.String() != before || hidden.Pos != 0 {
 		t.Fatal("cancel did not settle the preview without changing the covered buffer")
 	}
 }

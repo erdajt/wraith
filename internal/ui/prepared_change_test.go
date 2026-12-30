@@ -196,7 +196,7 @@ func TestACallWithoutRoomForItsReplyIsNotAskedAbout(t *testing.T) {
 	a.Session.Messages = append(a.Session.Messages, session.Message{Role: "user", Content: strings.Repeat("long context ", 1<<18)})
 	makes(a, "put", `{"path":"notes","content":"x"}`)
 	call := a.taken()
-	if call == nil || call.gating.began != nil || !a.popup.asks("room") {
+	if call == nil || call.gating.began != nil || a.asking() != nil {
 		t.Fatalf("%s %q", a.popup.Asks.label, a.notice)
 	}
 }

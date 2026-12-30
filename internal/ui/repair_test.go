@@ -16,10 +16,10 @@ import (
 // TestVariableRepairReplacesPartialReplyWithoutApprovingIt asks again for a request that names a variable nobody
 // set, never offers it, and keeps the last attempt and the rejected ones.
 func TestVariableRepairReplacesPartialReplyWithoutApprovingIt(t *testing.T) {
-	a := fixture(t)
+	a := pluginFixture(t, gatedTools)
 	a.environmentCommand("set TARGET=private.example", false)
 	a.popup = nil
-	asked := "```wraith-run\n" + `{"title":"scan the host","command":"nmap wraith::MISSING","reason":"find open ports"}` + "\n```"
+	asked := strings.Replace(worksOn, "alpha", "wraith::MISSING", 1)
 	line, _ := json.Marshal(ollama.Response{Message: session.Message{Role: "assistant", Content: asked}})
 	a.Client.HTTP.Transport = transport(func(r *http.Request) (*http.Response, error) {
 		return response(string(line) + "\n{\"done\":true}\n"), nil
@@ -28,12 +28,12 @@ func TestVariableRepairReplacesPartialReplyWithoutApprovingIt(t *testing.T) {
 	a.submit()
 	drain(t, a)
 
-	if a.proposal != nil || len(a.Session.Messages) != 2 || !a.Session.Messages[1].Interrupted || !strings.Contains(a.notice, "3 retries") {
+	if a.taken() != nil || len(a.jobs.Snapshot()) != 0 || len(a.Session.Messages) != 2 || !a.Session.Messages[1].Interrupted || !strings.Contains(a.notice, "3 retries") {
 		t.Fatalf("invalid retry became actionable: %s %+v", a.notice, a.Session.Messages)
 	}
 
 	saved, err := a.Store.Load(a.Session.ID)
-	if err != nil || !strings.Contains(saved.Messages[1].Content, "nmap wraith::MISSING") {
+	if err != nil || !strings.Contains(saved.Messages[1].Content, "wraith::MISSING") {
 		t.Fatalf("failed answer was lost: %v", err)
 	}
 

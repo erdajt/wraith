@@ -36,32 +36,32 @@ func choose(t *testing.T, popup *menu, value string) {
 // TestBackgroundApprovalIsLentToTheScreen draws the dialog of a conversation beside the one on screen over it,
 // routes its keys to that conversation and leaves the visible transcript, draft and state alone.
 func TestBackgroundApprovalIsLentToTheScreen(t *testing.T) {
-	a := fixture(t)
+	a := askingApp(t)
 	var asked atomic.Bool
 	replies(a, func(string) string {
 		if asked.Swap(true) {
 			return "we are someone"
 		}
-		return "```wraith-run\n{\"command\":\"id\",\"reason\":\"look\"}\n```"
+		return worksOn
 	})
 	a.Session.Messages = []session.Message{{Role: "user", Content: "question on screen"}}
 	a.generation, a.agentStopped = session.ID(), false
 	a.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
 	c := asking(t, a, "scout")
-	if !strings.Contains(a.View(), "scout · command approval waiting") {
+	if !strings.Contains(a.View(), "scout · the call waiting") {
 		t.Fatal("a question beside the screen is not announced")
 	}
 
 	quiet(a)
 	a.Update(tick(time.Now()))
-	if a.lent != c || c.popup == nil || c.popup.Kind != "approval" || a.popup != nil || c.held != nil {
+	if a.lent != c || c.popup == nil || c.asking() == nil || a.popup != nil || c.held != nil {
 		t.Fatalf("the dialog was not lent once input was free: lent=%t", a.lent != nil)
 	}
 	if c.popup.Items[c.popup.Index].Value != "view" {
 		t.Fatal("a dialog lent by the tick starts on a choice that runs something")
 	}
 	a.within(c, func() tea.Cmd {
-		if view := a.View(); !strings.Contains(view, "APPROVAL REQUIRED · scout") || a.conversation != c {
+		if view := a.View(); !strings.Contains(view, "scout · approve work") || a.conversation != c {
 			t.Fatal("the lent dialog lost its owner during shown-frame rendering")
 		}
 		return nil
@@ -80,19 +80,19 @@ func TestBackgroundApprovalIsLentToTheScreen(t *testing.T) {
 		t.Fatal("return from preview lost the lent approval owner")
 	}
 
-	choose(t, c.popup, "run")
-	a.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	picks(t, a, c, "run")
+	report := ended(t, a, c)
 	if a.lent != nil || c.popup != nil || a.popup != nil || a.busy {
 		t.Fatalf("answering did not give the screen back: %q", c.notice)
 	}
-	if report := ended(t, a, c); report.Reply != "we are someone" || report.Reason != "replied" {
-		t.Fatalf("the conversation did not go on after its command: %+v", report)
+	if report.Reply != "we are someone" || report.Reason != "replied" {
+		t.Fatalf("the conversation did not go on after its call: %+v", report)
 	}
 	if len(a.Session.Messages) != 1 || a.Prompt.String() != "" || len(a.Session.DeliveredRuns) != 0 {
-		t.Fatal("the lent dialog's command reached the conversation on screen")
+		t.Fatal("the lent dialog's call reached the conversation on screen")
 	}
 	if n := len(c.Session.Messages); n != 4 || !c.Session.Messages[2].Notice() {
-		t.Fatalf("the command did not run in the conversation that asked: %d messages", n)
+		t.Fatalf("the call did not run in the conversation that asked: %d messages", n)
 	}
 }
 
@@ -100,29 +100,27 @@ func TestBackgroundApprovalIsLentToTheScreen(t *testing.T) {
 func TestLentDialogDeclineAndCancelEndOnlyThatTurn(t *testing.T) {
 	for _, how := range []string{"reject", "cancel key"} {
 		t.Run(how, func(t *testing.T) {
-			a := fixture(t)
-			replies(a, func(string) string { return "```wraith-run\n{\"command\":\"id\",\"reason\":\"look\"}\n```" })
-			a.generation, a.agentStopped = session.ID(), false
+			a := askingApp(t)
+			replies(a, func(string) string { return worksOn })
 			generation := a.generation
 			stopped := false
 			a.busy, a.streamSerial, a.cancel = true, 9, func() { stopped = true }
 			c := asking(t, a, "scout")
 			a.runCommand("pending")
-			if a.lent != c || c.popup == nil || c.popup.Index != 0 {
+			if a.lent != c || c.popup == nil || c.asking() == nil {
 				t.Fatalf("/pending did not lend the dialog at once: %q", a.notice)
 			}
 
 			if how == "reject" {
-				choose(t, c.popup, "cancel")
-				a.Update(tea.KeyMsg{Type: tea.KeyEnter})
+				picks(t, a, c, "reject")
 			} else {
 				choose(t, c.popup, "view")
 				a.Update(tea.KeyMsg{Type: tea.KeyEnter})
 				a.Update(key(":"))
-				a.Update(tea.KeyMsg{Type: tea.KeyCtrlC})
+				perform(a, presses(a, "ctrl+c"))
 			}
 			report := ended(t, a, c)
-			if report.Reason != "ended" || c.proposal != nil || a.lent != nil {
+			if report.Reason != "ended" || c.taken() != nil || a.lent != nil {
 				t.Fatalf("the request was not ended: %+v", report)
 			}
 			if stopped || !a.busy || a.generation != generation || a.agentStopped {
@@ -134,8 +132,8 @@ func TestLentDialogDeclineAndCancelEndOnlyThatTurn(t *testing.T) {
 
 // TestOneDialogIsLentAtATimeAndStoppingReturnsTheScreen orders several askers and frees the screen when one ends.
 func TestOneDialogIsLentAtATimeAndStoppingReturnsTheScreen(t *testing.T) {
-	a := fixture(t)
-	replies(a, func(string) string { return "```wraith-run\n{\"command\":\"id\",\"reason\":\"look\"}\n```" })
+	a := askingApp(t)
+	replies(a, func(string) string { return worksOn })
 	first := asking(t, a, "first")
 	second := asking(t, a, "second")
 	a.held = &question{label: "compaction", open: func() tea.Cmd { return nil }}
@@ -330,7 +328,7 @@ func TestConversationWaitsForACommandThatEndedAfterTheLastDrain(t *testing.T) {
 // agent that asked a new task: the task waits first in line and is read once the user has answered. a request that
 // has no dialog yet is withdrawn, and the user is told why it stopped waiting.
 func TestARequestTheUserIsLookingAtIsNotTakenByANewTask(t *testing.T) {
-	a := fixture(t)
+	a := askingApp(t)
 	var asked atomic.Bool
 	var heard atomic.Value
 	replies(a, func(prompt string) string {
@@ -338,7 +336,7 @@ func TestARequestTheUserIsLookingAtIsNotTakenByANewTask(t *testing.T) {
 			heard.Store(prompt)
 			return "done differently"
 		}
-		return "```wraith-run\n{\"command\":\"id\",\"reason\":\"look\"}\n```"
+		return worksOn
 	})
 	a.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
 	c := asking(t, a, "scout")
@@ -350,14 +348,13 @@ func TestARequestTheUserIsLookingAtIsNotTakenByANewTask(t *testing.T) {
 	if _, err := a.sendConversation(c, "do it another way", true); err != nil {
 		t.Fatal(err)
 	}
-	if a.lent != c || c.popup == nil || c.proposal == nil || !strings.Contains(a.View(), "APPROVAL REQUIRED") {
+	if a.lent != c || c.popup == nil || c.asking() == nil || !strings.Contains(a.View(), "scout · approve work") {
 		t.Fatalf("a new task took the approval from the user: lent=%t %q", a.lent != nil, a.notice)
 	}
 	if len(c.queued) != 1 || c.queued[0] != "do it another way" {
 		t.Fatalf("the new task is not first in line: %q", c.queued)
 	}
-	choose(t, c.popup, "cancel")
-	a.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	picks(t, a, c, "reject")
 	if report := ended(t, a, c); report.Reply != "done differently" {
 		t.Fatalf("the agent did not go on with the new task: %+v", report)
 	}
@@ -370,7 +367,7 @@ func TestARequestTheUserIsLookingAtIsNotTakenByANewTask(t *testing.T) {
 	if _, err := a.sendConversation(held, "do it another way", true); err != nil {
 		t.Fatal(err)
 	}
-	if held.held != nil || held.proposal != nil || !strings.Contains(a.notice, "second was given a new task") {
+	if held.held != nil || held.taken() != nil || !strings.Contains(a.notice, "second was given a new task") {
 		t.Fatalf("a request with no dialog yet stopped waiting without a word: %q", a.notice)
 	}
 	var kept []string

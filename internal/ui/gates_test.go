@@ -267,7 +267,7 @@ func TestARefusalWaitsUntilTheConversationIsFree(t *testing.T) {
 		for verdict, requests := range map[string]int{"deny": 1, "stop": 0} {
 			var w waits
 			a, seen := gatedApp(t, w.gate())
-			makes(a, "request_command", gatedCalls["request_command"])
+			makes(a, "work", gatedCalls["work"])
 			free := hold(a)
 			popup := a.popup
 			w.settle(decision{Verdict: verdict, Text: "not now"}, nil)
@@ -317,26 +317,26 @@ func TestAPromptWaitsWhileACheckDecides(t *testing.T) {
 	}
 }
 
-// TestACommandWaitsForACompactionAfterItsGate does not offer a command its gate let through while another
-// operation has the conversation.
-func TestACommandWaitsForACompactionAfterItsGate(t *testing.T) {
+// TestACallWaitsForACompactionAfterItsGate does not run a call its gate let through while another operation has the
+// conversation.
+func TestACallWaitsForACompactionAfterItsGate(t *testing.T) {
 	var w waits
 	a, _ := gatedApp(t, w.gate())
-	makes(a, "request_command", gatedCalls["request_command"])
+	makes(a, "work", gatedCalls["work"])
 	a.busy = true
 	w.settle(decision{Verdict: "allow"}, nil)
-	if a.proposal != nil || a.popup != nil || a.taken() == nil {
-		t.Fatal("the command was offered beside a running operation")
+	if len(a.jobs.Snapshot()) != 0 || a.taken() == nil {
+		t.Fatal("the call ran beside another operation")
 	}
 	a.busy = false
 	a.runCall()
-	if a.proposal == nil || a.popup == nil || w.asked != 1 {
-		t.Fatalf("the command was not offered afterwards: asked %d, %q", w.asked, a.notice)
+	if len(a.jobs.Snapshot()) != 1 || a.taken() != nil || w.asked != 1 {
+		t.Fatalf("the call did not run afterwards: asked %d, %q", w.asked, a.notice)
 	}
 }
 
-// TestADueCompactionComesBeforeEveryGateOfACommand and is asked about once for it, whatever the user answers.
-func TestADueCompactionComesBeforeEveryGateOfACommand(t *testing.T) {
+// TestADueCompactionComesBeforeEveryGateOfACall and is asked about once for it, whatever the user answers.
+func TestADueCompactionComesBeforeEveryGateOfACall(t *testing.T) {
 	for how, end := range map[string]func(*App){
 		"declined": func(a *App) { a.menuKey(key("n")) },
 		"made": func(a *App) {
@@ -350,12 +350,14 @@ func TestADueCompactionComesBeforeEveryGateOfACommand(t *testing.T) {
 	} {
 		for _, typing := range []bool{false, true} {
 			var w waits
-			a, _ := gatedApp(t, w.gate())
+			a, _ := gatedApp(t)
+			loadPlugins(t, a, slowWork)
+			a.gates = []gate{w.gate()}
 			a.Config.Compact.Mode, a.Config.Compact.Threshold = "ask", 0
 			if typing {
 				a.Prompt.Set("half a thought")
 			}
-			makes(a, "request_command", gatedCalls["request_command"])
+			makes(a, "work", gatedCalls["work"])
 			a.advance()
 			if w.asked != 0 || !typing && !a.popup.asks("compaction") || typing && (a.held == nil || a.held.owner != "compaction") {
 				t.Fatalf("%s, typing %t: the gate was asked %d times before the compaction", how, typing, w.asked)
@@ -369,9 +371,9 @@ func TestADueCompactionComesBeforeEveryGateOfACommand(t *testing.T) {
 			if w.asked != 1 || a.popup != nil || a.held != nil || a.agentStopped {
 				t.Fatalf("%s, typing %t: the gate was asked %d times, popup %+v: %q", how, typing, w.asked, a.popup, a.notice)
 			}
-			w.settle(decision{Verdict: "replace", Arguments: json.RawMessage(`{"command":"printf other","reason":"test"}`)}, nil)
+			w.settle(decision{Verdict: "replace", Arguments: json.RawMessage(`{"key":"beta"}`)}, nil)
 			if w.asked != 2 || a.popup != nil {
-				t.Fatalf("%s, typing %t: the changed command was asked about %d times, popup %+v", how, typing, w.asked, a.popup)
+				t.Fatalf("%s, typing %t: the changed call was asked about %d times, popup %+v", how, typing, w.asked, a.popup)
 			}
 		}
 	}
@@ -591,9 +593,9 @@ func TestRefusedLaunchesEndTheTurn(t *testing.T) {
 	requests := 0
 	modelCalls(a, func(string) string {
 		requests++
-		return "```wraith-tool\n{\"tool\":\"extension\",\"name\":\"request_command\",\"arguments\":{\"command\":\"printf alpha\",\"reason\":\"test\"}}\n```"
+		return "```wraith-tool\n{\"tool\":\"extension\",\"name\":\"work\",\"arguments\":{\"key\":\"alpha\"}}\n```"
 	})
-	cmd, _ := makes(a, "request_command", gatedCalls["request_command"])
+	cmd, _ := makes(a, "work", gatedCalls["work"])
 	runWorkspace(t, a, cmd, func(ctx context.Context, loop func(func() tea.Cmd)) error {
 		return settled(ctx, loop, func() bool {
 			return !a.busy && (requests > refusalsInARow || requests == refusalsInARow-1 && !a.owed() && a.taken() == nil)

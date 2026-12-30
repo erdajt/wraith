@@ -212,8 +212,8 @@ func TestDraftInspectionCancellationAndReplacement(t *testing.T) {
 }
 
 func TestDormantInspectionDoesNotCaptureLentApproval(t *testing.T) {
-	a := fixture(t)
-	replies(a, func(string) string { return "```wraith-run\n{\"command\":\"id\",\"reason\":\"look\"}\n```" })
+	a := askingApp(t)
+	replies(a, func(string) string { return worksOn })
 	c := asking(t, a, "scout")
 	root := a.shown
 	a.show(c)
@@ -233,7 +233,7 @@ func TestDormantInspectionDoesNotCaptureLentApproval(t *testing.T) {
 	if a.lent != c || c.popup == nil {
 		t.Fatal("background question was not lent")
 	}
-	if frame := ansi.Strip(a.View()); !strings.Contains(frame, "APPROVAL REQUIRED · scout") || strings.Contains(frame, "first") {
+	if frame := ansi.Strip(a.View()); !strings.Contains(frame, "scout · approve work") || strings.Contains(frame, "first") {
 		t.Fatal("dormant inspector covered the lent approval frame")
 	}
 	choose(t, c.popup, "view")
@@ -244,7 +244,7 @@ func TestDormantInspectionDoesNotCaptureLentApproval(t *testing.T) {
 	for _, k := range []tea.KeyMsg{key(":"), key("q"), {Type: tea.KeyEnter}} {
 		a.Update(k)
 	}
-	if c.popup.Kind != "approval" || c.inspection != m {
+	if c.asking() == nil || c.inspection != m {
 		t.Fatal("lent preview return closed the dormant inspector")
 	}
 	a.Update(tea.KeyMsg{Type: tea.KeyEsc})

@@ -22,11 +22,10 @@ func quiet(a *App) { a.lastKey = time.Now().Add(-2 * time.Second) }
 
 // TestHeldApprovalLeavesCommandsAndKeysToTheUser keeps a request that has no dialog yet from acting like one.
 func TestHeldApprovalLeavesCommandsAndKeysToTheUser(t *testing.T) {
-	a := fixture(t)
-	a.generation, a.agentStopped = session.ID(), false
+	a := askingApp(t)
 	a.Prompt.Set("half a thought")
-	asks(a, "id")
-	if a.held == nil || a.proposal == nil || a.deciding() {
+	asksAbout(t, a, "alpha")
+	if a.held == nil || a.popup != nil {
 		t.Fatal("the request was not held")
 	}
 	for _, action := range []string{"command.pending", "prompt.send", "focus.next", "command.help"} {
@@ -39,7 +38,7 @@ func TestHeldApprovalLeavesCommandsAndKeysToTheUser(t *testing.T) {
 	}
 
 	a.submitCommand("/pending", commandInputPrompt)
-	if a.popup == nil || a.popup.Kind != "approval" || a.popup.Index != 0 || !a.deciding() {
+	if a.asking() == nil || a.popup.Index != 0 {
 		t.Fatalf("/pending did not open the approval from the prompt: %q", a.notice)
 	}
 	if a.actionAllowed("prompt.send") {
@@ -49,31 +48,26 @@ func TestHeldApprovalLeavesCommandsAndKeysToTheUser(t *testing.T) {
 
 // TestApprovalNobodyOpenedStartsOnAChoiceThatRunsNothing guards against a key already on its way.
 func TestApprovalNobodyOpenedStartsOnAChoiceThatRunsNothing(t *testing.T) {
-	a := fixture(t)
-	a.generation, a.agentStopped = session.ID(), false
-	end := live(a, "draft")
-	asks(a, "id")
+	a := askingApp(t)
+	end := live(t, a, "draft")
+	asksAbout(t, a, "alpha")
 	end()
 	quiet(a)
 	a.Update(tick(time.Now()))
-	if a.popup == nil || a.popup.Kind != "approval" || a.popup.Items[a.popup.Index].Value != "view" || a.wary {
+	if a.asking() == nil || a.popup.Items[a.popup.Index].Value != "view" || a.wary {
 		t.Fatalf("an approval opened by the tick does not start on viewing: %+v", a.popup)
 	}
 
-	b := fixture(t)
-	b.generation, b.agentStopped = session.ID(), false
-	quiet(b)
-	asks(b, "id")
+	b := askingApp(t)
+	asksAbout(t, b, "alpha")
 	if b.popup == nil || b.popup.Index != 0 {
 		t.Fatal("an approval opened at once did not start on its first choice")
 	}
 
-	c := fixture(t)
-	c.generation, c.agentStopped = session.ID(), false
+	c := askingApp(t)
 	c.held = &question{label: "compaction", open: func() tea.Cmd { return nil }}
-	quiet(c)
 	c.Update(tick(time.Now()))
-	asks(c, "id")
+	asksAbout(t, c, "alpha")
 	if c.popup == nil || c.popup.Index != 0 {
 		t.Fatal("caution outlived the question it was meant for")
 	}
@@ -108,37 +102,35 @@ func TestLaterReplyDoesNotReviveAnEarlierRequest(t *testing.T) {
 
 // TestSharingWaitsBehindAHeldQuestion starts no model call from the user's own share while a question waits.
 func TestSharingWaitsBehindAHeldQuestion(t *testing.T) {
-	a := fixture(t)
+	a := askingApp(t)
 	seen := requests(a)
-	a.generation, a.agentStopped = session.ID(), false
 	a.Prompt.Set("half a thought")
-	asks(a, "id")
-	request := a.proposal
+	asksAbout(t, a, "alpha")
+	held := a.held
 	a.Session.Messages = append(a.Session.Messages, session.Message{Role: "user", Content: "shared output"})
 
 	a.continueEvidence()
 	drain(t, a)
-	if len(*seen) != 0 || a.held == nil || a.proposal != request || a.receiptSession != a.Session.ID {
+	if len(*seen) != 0 || held == nil || a.held != held || a.receiptSession != a.Session.ID {
 		t.Fatalf("a share started a call over a held question: %d calls", len(*seen))
 	}
 }
 
 // TestSubmitKeepsTheHeldRequestWhenItsSaveFails gives up nothing of the old turn for a prompt that was not sent.
 func TestSubmitKeepsTheHeldRequestWhenItsSaveFails(t *testing.T) {
-	a := fixture(t)
-	a.generation, a.agentStopped = session.ID(), false
+	a := askingApp(t)
 	a.Prompt.Set("half a thought")
-	asks(a, "id")
-	generation, request := a.generation, a.proposal
+	asksAbout(t, a, "alpha")
+	generation, held, call := a.generation, a.held, a.taken()
 	if err := a.Store.Save(a.Session); err != nil {
 		t.Fatal(err)
 	}
-	result := a.submit()()
+	submitted := a.submit()
 	restore := blockDraftSave(t, a, a.Session.ID)
 	defer restore()
-	a.Update(result)
-	if a.held == nil || a.proposal != request || a.generation != generation || a.Prompt.String() != "" || len(a.queued) != 1 || a.queued[0] != "half a thought" || a.admission == nil || !a.admission.failed {
-		t.Fatalf("a failed save dropped the held request or accepted words: %q", a.notice)
+	plays(t, a, submitted, "the failed save", func() bool { return a.admission != nil && a.admission.failed })
+	if held == nil || a.held != held || a.taken() != call || a.generation != generation || a.Prompt.String() != "" || len(a.queued) != 1 || a.queued[0] != "half a thought" || a.admission == nil || !a.admission.failed {
+		t.Fatalf("a failed save dropped the held question or accepted words: %q", a.notice)
 	}
 }
 

@@ -4,35 +4,29 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
-	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/erdajt/wraith/internal/contextual"
 	"github.com/erdajt/wraith/internal/ollama"
 	"github.com/erdajt/wraith/internal/session"
 )
 
-// severally feeds an answer that asks for three commands at once.
-func severally(a *App) {
+// severally feeds an answer that asks for three calls at once, and waits until the user is asked about the first.
+func severally(t *testing.T, a *App) {
+	t.Helper()
 	var calls []session.Call
-	for _, command := range []string{"printf one", "printf two", "printf three"} {
-		calls = append(calls, session.Call{Name: contextual.CommandTool, Arguments: json.RawMessage(`{"command":"` + command + `","reason":"test"}`)})
+	for _, key := range []string{"one", "two", "three"} {
+		calls = append(calls, session.Call{Name: "work", Arguments: json.RawMessage(`{"key":"` + key + `"}`)})
 	}
-	a.generation, a.agentStopped = session.ID(), false
 	a.busy = true
-	a.receive(streamMsg{Final: true, Chunk: ollama.Response{Done: true, Calls: calls, Message: session.Message{Role: "assistant", Content: "three checks"}}})
+	cmd := a.receive(streamMsg{Final: true, Chunk: ollama.Response{Done: true, Calls: calls, Message: session.Message{Role: "assistant", Content: "three checks"}}})
+	plays(t, a, cmd, "the first question", func() bool { return a.asking() != nil })
 }
 
 // TestSeveralRequestsOfOneAnswerRunInTheirOrderBeforeTheModelIsAskedAgain gives each request an answer of its
 // own with its result after it, and spends one model call on all three.
 func TestSeveralRequestsOfOneAnswerRunInTheirOrderBeforeTheModelIsAskedAgain(t *testing.T) {
-	a := fixture(t)
+	a := askingApp(t)
 	seen := requests(a)
-	a.runCommand("/mode dangerous")
-	severally(a)
-	deadline := time.After(5 * time.Second)
-	polling := time.NewTicker(5 * time.Millisecond)
-	defer polling.Stop()
+	severally(t, a)
 	ran := func() (n int) {
 		for _, m := range a.Session.Messages {
 			if m.Evidence != nil {
@@ -41,23 +35,17 @@ func TestSeveralRequestsOfOneAnswerRunInTheirOrderBeforeTheModelIsAskedAgain(t *
 		}
 		return n
 	}
-	for ran() < 3 || a.busy {
-		select {
-		case now := <-polling.C:
-			a.Update(tick(now))
-		case msg := <-a.events:
-			a.Update(msg)
-		case <-deadline:
-			t.Fatalf("the three requests did not finish: waiting=%d jobs=%d notice=%q", len(a.waitingCalls()), len(a.jobs.Snapshot()), a.notice)
-		}
+	for n := range 3 {
+		picks(t, a, a.conversation, "run")
+		pump(t, a, "the next question or the reply", func() bool { return ran() == n+1 && (n == 2 && !a.busy || a.asking() != nil && !a.asking().answered) })
 	}
 	var order []string
 	for _, m := range a.Session.Messages {
 		for _, word := range []string{"one", "two", "three"} {
-			if m.Role == "assistant" && m.Call != nil && strings.Contains(string(m.Call.Arguments), "printf "+word) {
+			if m.Role == "assistant" && m.Call != nil && strings.Contains(string(m.Call.Arguments), `"`+word) {
 				order = append(order, "asks "+word)
 			}
-			if m.Evidence != nil && strings.Contains(m.Evidence.Command, "printf "+word) {
+			if m.Evidence != nil && strings.Contains(m.Evidence.Command, word) {
 				order = append(order, "ran "+word)
 			}
 		}
@@ -70,35 +58,36 @@ func TestSeveralRequestsOfOneAnswerRunInTheirOrderBeforeTheModelIsAskedAgain(t *
 // TestADeclinedRequestDropsTheOnesAfterItAndSaysSo keeps the later requests of an answer from running once the
 // user has turned one down.
 func TestADeclinedRequestDropsTheOnesAfterItAndSaysSo(t *testing.T) {
-	a := fixture(t)
+	a := askingApp(t)
 	requests(a)
-	severally(a)
-	if a.popup == nil || a.proposal == nil || len(a.waitingCalls()) != 2 {
+	severally(t, a)
+	if len(a.waitingCalls()) != 2 {
 		t.Fatalf("the first request was not offered with two waiting: waiting=%d notice=%q", len(a.waitingCalls()), a.notice)
 	}
-	a.key(tea.KeyMsg{Type: tea.KeyEsc})
+	perform(a, presses(a, "esc"))
+	pump(t, a, "the end of the turn", func() bool { return a.agentStopped })
 	said := ""
 	for _, m := range a.Session.Messages {
 		if m.Notice() {
 			said += m.Content + "\n"
 		}
 	}
-	if len(a.waitingCalls()) != 0 || a.proposal != nil || len(a.jobs.Snapshot()) != 0 || !strings.Contains(said, "2 more of the requests in that answer did not start: the one before them was declined.") {
+	if len(a.waitingCalls()) != 0 || a.taken() != nil || len(a.jobs.Snapshot()) != 0 || !strings.Contains(said, "2 more of the requests in that answer did not start: the one before them was declined.") {
 		t.Fatalf("the later requests were kept or not named: waiting=%d\n%s", len(a.waitingCalls()), said)
 	}
 }
 
 // TestALaterRequestOfAnAnswerKeepsItsPrivateValuesHidden saves the reference in place of the value it stands for.
 func TestALaterRequestOfAnAnswerKeepsItsPrivateValuesHidden(t *testing.T) {
-	a := fixture(t)
+	a := askingApp(t)
 	requests(a)
 	a.environmentCommand("set TARGET=two", false)
 	a.popup = nil
-	severally(a)
-	a.approvalAction("run")
-	finishJobs(t, a)
+	severally(t, a)
+	picks(t, a, a.conversation, "run")
+	pump(t, a, "the second question", func() bool { return a.asking() != nil && !a.asking().answered && len(a.waitingCalls()) == 1 })
 	last := a.Session.Messages[len(a.Session.Messages)-1]
-	if last.Call == nil || last.Content != "" || !strings.Contains(string(last.Call.Arguments), "printf wraith::TARGET") || a.proposal == nil || a.proposal.Command != "printf wraith::TARGET" {
+	if last.Call == nil || last.Content != "" || !strings.Contains(string(last.Call.Arguments), "wraith::TARGET") || strings.Contains(string(a.taken().Arguments), "two") {
 		t.Fatalf("the second request was not saved with its value hidden: %+v", last)
 	}
 }

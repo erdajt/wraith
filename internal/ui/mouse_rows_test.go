@@ -248,23 +248,25 @@ func TestNativeRowSourceChangesStayCanceledWithoutPaint(t *testing.T) {
 
 func TestNativeWaitingRowOpensOnlyItsCapturedPermission(t *testing.T) {
 	for _, replace := range []bool{false, true} {
-		a := fixture(t)
+		a := pluginFixture(t, gatedTools+strings.Replace(putToTheUser, "safe = ", `row = "do the work", safe = `, 1))
+		a.gates = nil
 		a.width, a.height = 100, 30
-		a.Config.Execution.Mode, a.agentStopped = "blocks", false
-		request := streamMsg{Final: true, Chunk: said("```wraith-run\n{\"title\":\"print a letter\",\"command\":\"printf x\",\"reason\":\"test\"}\n```")}
-		a.receive(request)
+		a.generation, a.agentStopped = session.ID(), false
+		asksAbout(t, a, "alpha")
 		pointer := nativeRowPointer(t, a, "waiting", -1)
 		a.Update(pointer)
 		if a.popup != nil || a.mousePress == nil || a.mousePress.canceled {
 			t.Fatal("waiting press did not retain permission")
 		}
 		if replace {
-			a.receive(request)
+			a.dropCalls()
+			pump(t, a, "the end of the first question", func() bool { return a.held == nil })
+			asksAbout(t, a, "beta")
 		}
-		held, proposal := a.held, a.proposal
+		held, call := a.held, a.taken()
 		pointer.Action = tea.MouseActionRelease
 		a.Update(pointer)
-		if replace && (a.popup != nil || a.held != held || a.proposal != proposal) || !replace && (a.popup == nil || a.popup.Kind != "approval" || a.proposal == nil || a.proposal.Command != proposal.Command || a.held != nil) {
+		if replace && (a.popup != nil || a.held != held || a.taken() != call) || !replace && (a.asking() == nil || a.taken() != call || a.held != nil) {
 			t.Fatal("release opened a replacement permission or lost the original")
 		}
 	}

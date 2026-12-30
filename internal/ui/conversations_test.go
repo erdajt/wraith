@@ -229,22 +229,19 @@ func TestBackgroundConversationsAreBounded(t *testing.T) {
 
 // TestBackgroundQuestionWaitsAndItsDeclineEndsOnlyThatConversation holds the request and reports what became of it.
 func TestBackgroundQuestionWaitsAndItsDeclineEndsOnlyThatConversation(t *testing.T) {
-	a := fixture(t)
-	replies(a, func(string) string { return "```wraith-run\n{\"command\":\"id\",\"reason\":\"look\"}\n```" })
-	a.generation, a.agentStopped = session.ID(), false
+	a := askingApp(t)
+	replies(a, func(string) string { return worksOn })
 	generation := a.generation
 	a.Prompt.Set("draft on screen")
 
 	c := begin(t, a, conversationSpec{Prompt: "check who we are", Label: "scout"})
 	pump(t, a, "the request", func() bool { return c.held != nil })
-	if c.held.label != "command approval" || a.popup != nil || a.held != nil || reports[c] != nil {
+	if c.held.label != "the call" || a.popup != nil || a.held != nil || reports[c] != nil {
 		t.Fatal("the request did not wait beside the screen")
 	}
 
-	a.within(c, func() tea.Cmd {
-		a.declineCommand()
-		return nil
-	})
+	a.runCommand("pending")
+	picks(t, a, c, "reject")
 	report := ended(t, a, c)
 	if report.Reason != "ended" || !strings.Contains(report.Notice, "declined") || c.held != nil {
 		t.Fatalf("a declined request did not end the conversation: %+v", report)
@@ -276,8 +273,8 @@ func TestQuittingKeepsWhatBackgroundConversationsWereWriting(t *testing.T) {
 
 // TestBackgroundApprovalNamesItsConversation labels a dialog with the conversation that asks.
 func TestBackgroundApprovalNamesItsConversation(t *testing.T) {
-	a := fixture(t)
-	replies(a, func(string) string { return "```wraith-run\n{\"command\":\"id\",\"reason\":\"look\"}\n```" })
+	a := askingApp(t)
+	replies(a, func(string) string { return worksOn })
 	a.Prompt.Set("draft on screen")
 	c := begin(t, a, conversationSpec{Prompt: "check who we are", Label: "scout"})
 	pump(t, a, "the request", func() bool { return c.held != nil })
@@ -286,12 +283,14 @@ func TestBackgroundApprovalNamesItsConversation(t *testing.T) {
 		a.held = nil
 		return open()
 	})
-	if c.popup == nil || !strings.HasPrefix(c.popup.Title, "scout · approve ") {
+	if c.popup == nil || !strings.HasPrefix(c.popup.Title, "scout · approve work") {
 		t.Fatalf("the approval does not say who asks: %+v", c.popup)
 	}
-	a.proposal = &proposal{Command: "id", Source: "block"}
-	if a.approve(*a.proposal); a.popup == nil || !strings.HasPrefix(a.popup.Title, "approve ") {
-		t.Fatal("an approval on screen gained a label")
+	a.stopConversation(c, "done")
+	a.Prompt.Set("")
+	asksAbout(t, a, "beta")
+	if a.asking() == nil || !strings.HasPrefix(a.popup.Title, "approve work") {
+		t.Fatal("a question on screen gained a label")
 	}
 }
 
@@ -610,8 +609,8 @@ func TestTheUserHearsOfAFailureNobodyElseHearsOf(t *testing.T) {
 
 // TestAnAgentThatAsksKeepsItsQuestionWhilePromptsWait ends for a failure only when nothing else holds its words.
 func TestAnAgentThatAsksKeepsItsQuestionWhilePromptsWait(t *testing.T) {
-	a := fixture(t)
-	replies(a, func(string) string { return "```wraith-run\n{\"command\":\"true\",\"reason\":\"look\"}\n```" })
+	a := askingApp(t)
+	replies(a, func(string) string { return worksOn })
 	c := asking(t, a, "scout")
 	if _, err := a.sendConversation(c, "and this", false); err != nil {
 		t.Fatal(err)
@@ -620,7 +619,7 @@ func TestAnAgentThatAsksKeepsItsQuestionWhilePromptsWait(t *testing.T) {
 	for range 3 {
 		a.Update(tick(time.Now()))
 	}
-	if c.ended || c.ending != "" || c.proposal == nil || !slices.Equal(c.queued, []string{"and this"}) {
+	if c.ended || c.ending != "" || c.taken() == nil || !slices.Equal(c.queued, []string{"and this"}) {
 		t.Fatalf("the question is gone: %q %q", c.ending, c.queued)
 	}
 	a.stopConversation(c, "done")

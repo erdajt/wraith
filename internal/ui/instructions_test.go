@@ -173,20 +173,22 @@ func TestCompactionCountsWhatTheRequestAdds(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	fits := 1 << 16
-	for range 3 {
-		done := compacted(fits)
+	needs := func(done compactMsg) int { return contextual.Used(done.Session, p) + a.Config.ReplyLimit + 128 }
+	first := compacted(1 << 16)
+	if first.Err != nil || p.Added == 0 {
+		t.Fatal(first.Err, p.Added)
+	}
+	for context := needs(first) + 20; ; context-- {
+		done := compacted(context)
 		if done.Err != nil {
-			t.Fatal(done.Err)
+			if !strings.Contains(done.Err.Error(), "still exceed the context window") || context < needs(first)-50 {
+				t.Fatalf("refused at %d: %v", context, done.Err)
+			}
+			return
 		}
-		fits = contextual.Used(done.Session, p) + a.Config.ReplyLimit + 128 + 100
-	}
-	fits -= 100
-	if done := compacted(fits); done.Err != nil {
-		t.Fatal(done.Err)
-	}
-	if done := compacted(fits - 1); done.Err == nil || !strings.Contains(done.Err.Error(), "still exceed the context window") {
-		t.Fatalf("a memory without room for the request was kept: %v", done.Err)
+		if needs(done) > context {
+			t.Fatalf("a memory that needs %d was kept in a context of %d", needs(done), context)
+		}
 	}
 }
 

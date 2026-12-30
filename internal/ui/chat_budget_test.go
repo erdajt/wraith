@@ -13,8 +13,8 @@ import (
 func TestNativeOverflowKeepsDraftAndUsesCompactionFlow(t *testing.T) {
 	for _, mode := range []string{"ask", "auto"} {
 		t.Run(mode, func(t *testing.T) {
-			a := fixture(t)
-			a.Config.Execution.Mode, a.Config.Compact.Mode = "blocks", mode
+			a := pluginFixture(t, gatedTools)
+			a.Config.Compact.Mode = mode
 			a.Info.Capabilities = []string{"tools"}
 			a.Session.Messages = []session.Message{{Role: "user", Content: "remember the scope"}, {Role: "assistant", Content: "scope retained"}}
 			a.Prompt.Set("continue")

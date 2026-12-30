@@ -12,7 +12,6 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/erdajt/wraith/internal/config"
-	"github.com/erdajt/wraith/internal/contextual"
 	"github.com/erdajt/wraith/internal/ollama"
 	"github.com/erdajt/wraith/internal/provider"
 	"github.com/erdajt/wraith/internal/session"
@@ -53,7 +52,8 @@ func runTransport(t *testing.T, a *App, work func() error) error {
 }
 
 func TestLuaProviderDiscoveryStreamingAndNativeActions(t *testing.T) {
-	a := pluginFixture(t, `assert(wraith.capabilities.provider_drafts)
+	a := pluginFixture(t, gatedTools+`
+assert(wraith.capabilities.provider_drafts)
 wraith.providers.register("custom", {
 	models = function(ctx)
 		wraith.invocation.finish(ctx.invocation.id, { { name = "local", size = 123 } })
@@ -70,10 +70,10 @@ wraith.providers.register("custom", {
 		local text = wraith.json.encode(ctx.data)
 		assert(not text:find("private.example", 1, true))
 		assert(text:find("wraith::TARGET", 1, true))
-		assert(ctx.data.tools[1]["function"].name == "request_command")
+		assert(ctx.data.tools[#ctx.data.tools]["function"].name == "work")
 		wraith.invocation.emit(
 			id,
-			{ thinking = "checking", draft = { name = "request_command", arguments = '{"reason":"inspect",' } }
+			{ thinking = "checking", draft = { name = "work", arguments = '{"key":' } }
 		)
 		wraith.process.start({ argv = { "/bin/sh", "-c", "printf ready" } }, function(next)
 			if next.resource.final then
@@ -83,9 +83,9 @@ wraith.providers.register("custom", {
 					id,
 					{
 						content = output,
-						draft = { arguments = '"command":"printf wraith::TARGET"}' },
+						draft = { arguments = '"wraith::TARGET"}' },
 						calls = {
-							{ name = "request_command", arguments = { command = "printf wraith::TARGET", reason = "inspect" } },
+							{ name = "work", arguments = { key = "wraith::TARGET" } },
 						},
 						prompt_tokens = 40,
 						output_tokens = 12,
@@ -127,22 +127,22 @@ wraith.providers.register("custom", {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(response.Drafts) != 0 || len(drafts) != 2 || !slices.Equal(drafts[0], []ollama.CallDelta{{Name: "request_command", Arguments: `{"reason":"inspect",`}}) || !slices.Equal(drafts[1], []ollama.CallDelta{{Arguments: `"command":"printf wraith::TARGET"}`}}) {
+	if len(response.Drafts) != 0 || len(drafts) != 2 || !slices.Equal(drafts[0], []ollama.CallDelta{{Name: "work", Arguments: `{"key":`}}) || !slices.Equal(drafts[1], []ollama.CallDelta{{Arguments: `"wraith::TARGET"}`}}) {
 		t.Fatalf("drafts were lost, mutated or retained in final response: %+v, %+v", drafts, response)
 	}
 	if len(response.Calls) != 1 {
 		t.Fatalf("the call was lost: %+v", response)
 	}
-	command, err := contextual.Command(response.Calls[0])
-	if err != nil || command == nil || command.Command != "printf wraith::TARGET" || response.Message.Content != "ready" || response.Message.Thinking != "checking" || response.PromptCount != 40 || len(models) != 1 || models[0].Name != "local" || info.ContextWindow != 32768 || streamed.String() != response.Message.Content {
-		t.Fatalf("provider contract mismatch: models=%+v info=%+v response=%+v streamed=%q command=%+v err=%v", models, info, response, streamed.String(), command, err)
+	if call := response.Calls[0]; call.Name != "work" || !strings.Contains(string(call.Arguments), `"wraith::TARGET"`) || response.Message.Content != "ready" || response.Message.Thinking != "checking" || response.PromptCount != 40 || len(models) != 1 || models[0].Name != "local" || info.ContextWindow != 32768 || streamed.String() != response.Message.Content {
+		t.Fatalf("provider contract mismatch: models=%+v info=%+v response=%+v streamed=%q", models, info, response, streamed.String())
 	}
 }
 
 // TestLuaProviderTakesEarlierCallsAsCallsWhenItAsks gives a provider that asked for it each answered call as a call
 // with its tool result, leaves one that did not ask on the stored text, and reads what a list says of a model.
 func TestLuaProviderTakesEarlierCallsAsCallsWhenItAsks(t *testing.T) {
-	a := pluginFixture(t, `local function provider(calls)
+	a := pluginFixture(t, gatedTools+`
+local function provider(calls)
  return {
   calls=calls,
   models=function(ctx) wraith.invocation.finish(ctx.invocation.id,{{name="local",label="Local One",context_window=65536,thinking={values={"low","high"}}}}) end,
@@ -152,7 +152,7 @@ func TestLuaProviderTakesEarlierCallsAsCallsWhenItAsks(t *testing.T) {
    local called,answered=messages[#messages-1],messages[#messages]
    local right
    if calls then
-    right=called.role=="assistant" and called.call.name=="request_command" and called.call.arguments.command=="printf ready"
+    right=called.role=="assistant" and called.call.name=="work" and called.call.arguments.key=="ready"
      and answered.role=="tool" and answered.call.id==called.call.id and answered.content:find("ready",1,true)~=nil
    else
     right=called.call==nil and answered.call==nil and answered.role=="user"
@@ -163,7 +163,7 @@ func TestLuaProviderTakesEarlierCallsAsCallsWhenItAsks(t *testing.T) {
 end
 wraith.providers.register("replaying",provider(true))
 wraith.providers.register("plain",provider(false))`)
-	request := &session.Call{ID: "call_a", Name: "request_command", Arguments: []byte(`{"command":"printf ready","reason":"check"}`)}
+	request := &session.Call{ID: "call_a", Name: "work", Arguments: []byte(`{"key":"ready"}`)}
 	history := []session.Message{{Role: "user", Content: "print it"}, {Role: "assistant", Call: request}, {Role: "user", Automated: true, Call: &session.Call{ID: "call_a"}, Content: "ready"}}
 	err := runTransport(t, a, func() error {
 		for _, name := range []string{"replaying", "plain"} {

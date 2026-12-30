@@ -5,73 +5,49 @@ import (
 	"net/http"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/erdajt/wraith/internal/ollama"
 )
 
 func TestModelExtensionRequestRequiresApprovalAndReturnsRedactedEvidence(t *testing.T) {
-	a := pluginFixture(t, echoExtension)
-	a.Config.Execution.Mode = "manual"
+	a := askingApp(t, echoExtension)
 	a.environmentCommand("set TARGET=private.example", false)
 	a.popup = nil
 	a.Client = a.providerClient(a.Config)
 	a.Info.Capabilities = []string{"tools"}
-	calls := 0
-	var continuation string
+	calls, continued := 0, make(chan string, 1)
 	a.Client.HTTP.Transport = transport(func(r *http.Request) (*http.Response, error) {
 		calls++
 		var request ollama.Request
 		if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 			t.Error(err)
 		}
-		if len(request.Tools) != 2 || request.Tools[1].Function.Name != "inspect" {
+		if len(request.Tools) != 1 || request.Tools[0].Function.Name != "inspect" {
 			t.Errorf("extension missing from catalog: %+v", request.Tools)
 		}
 		if calls > 1 {
+			continuation := ""
 			for _, message := range request.Messages {
 				if strings.Contains(message.Content, "command result") {
 					continuation = message.Content
 				}
 			}
+			continued <- continuation
 			return response(`{"done":true,"done_reason":"stop","message":{"content":"finished"}}`), nil
 		}
 		return response(`{"message":{"tool_calls":[{"function":{"name":"inspect","arguments":{"message":"wraith::TARGET"}}}]}}` + "\n" + `{"done":true,"done_reason":"stop"}`), nil
 	})
 	a.Prompt.Set("inspect the configured target")
 	a.submit()
-	drain(t, a)
-	if a.proposal == nil || a.proposal.Extension == nil || len(a.jobs.Snapshot()) != 0 || !strings.Contains(a.proposal.Resolved, "private.example") {
-		t.Fatalf("model request did not reach concrete approval: %s", a.notice)
+	pump(t, a, "the question", func() bool { return a.asking() != nil })
+	if len(a.jobs.Snapshot()) != 0 {
+		t.Fatalf("the call ran before the user decided: %s", a.notice)
 	}
-	id := a.proposal.launch.ID
-	a.Prompt.Set("draft")
-	a.approvalAction("run")
-	err := runTransport(t, a, func() error {
-		ticker := time.NewTicker(time.Millisecond)
-		defer ticker.Stop()
-		for {
-			for _, job := range a.jobs.Snapshot() {
-				if !job.Record.Finished.IsZero() {
-					return job.Err
-				}
-			}
-			select {
-			case <-ticker.C:
-			case <-t.Context().Done():
-				return t.Context().Err()
-			}
-		}
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	finishJobs(t, a)
-	candidate, _, _ := a.undelivered()
-	a.Session = candidate
-	a.Prompt.Set("")
-	a.startChat()
-	drain(t, a)
+	picks(t, a, a.conversation, "run")
+	pump(t, a, "the job", func() bool { return len(a.jobs.Snapshot()) == 1 })
+	id := a.jobs.Snapshot()[0].Record.ID
+	pump(t, a, "the reply to the result", func() bool { return len(continued) == 1 && !a.busy })
+	continuation := <-continued
 	if continuation == "" || !strings.Contains(continuation, "id: "+id[:8]+"\ntool: inspect · wraith::TARGET\n") || !strings.Contains(continuation, "wraith::TARGET") || strings.Contains(continuation, "private.example") || !strings.Contains(continuation, "progress") {
 		t.Fatalf("tool evidence lost identity or privacy: %q", continuation)
 	}

@@ -17,26 +17,14 @@ import (
 // pump feeds events and ticks to the workspace until done reports true.
 func pump(t *testing.T, a *App, what string, done func() bool) {
 	t.Helper()
-	deadline := time.After(5 * time.Second)
-	polling := time.NewTicker(5 * time.Millisecond)
-	defer polling.Stop()
-	for !done() {
-		select {
-		case now := <-polling.C:
-			a.Update(tick(now))
-		case msg := <-a.events:
-			a.Update(msg)
-		case <-deadline:
-			t.Fatalf("timed out waiting for %s", what)
-		}
-	}
+	plays(t, a, nil, what, done)
 }
 
 // TestBackgroundConversationRunsWithoutTouchingTheOneOnScreen drives a second conversation from its first prompt,
-// through one approved command, to its final reply, while the conversation on screen is in the middle of a reply
+// through a call the user allows, to its final reply, while the conversation on screen is in the middle of a reply
 // with the same stream serial, an open menu, a draft and a job of its own finishing in the same tick.
 func TestBackgroundConversationRunsWithoutTouchingTheOneOnScreen(t *testing.T) {
-	a := fixture(t)
+	a := askingApp(t)
 	a.Client.HTTP.Transport = transport(func(r *http.Request) (*http.Response, error) {
 		var body ollama.Request
 		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
@@ -49,10 +37,10 @@ func TestBackgroundConversationRunsWithoutTouchingTheOneOnScreen(t *testing.T) {
 		switch {
 		case !strings.Contains(all, "find the answer"):
 			return response(`{"done":true,"message":{"role":"assistant","content":"reply on screen"}}`), nil
-		case strings.Contains(all, "agent-output"):
+		case strings.Contains(all, "worked on alpha"):
 			return response(`{"done":true,"message":{"role":"assistant","content":"the answer is 42"}}`), nil
 		default:
-			content, _ := json.Marshal("```wraith-run\n{\"command\":\"printf agent-output\",\"reason\":\"look\"}\n```")
+			content, _ := json.Marshal(worksOn)
 			return response(`{"done":true,"message":{"role":"assistant","content":` + string(content) + `}}`), nil
 		}
 	})
@@ -84,27 +72,27 @@ func TestBackgroundConversationRunsWithoutTouchingTheOneOnScreen(t *testing.T) {
 		if a.conversation != shown || !a.busy || a.partial.Content != "half a rep" || a.popup != menuOpen || a.notice != "notice on screen" || len(a.Session.Messages) != 1 {
 			t.Fatalf("%s: the conversation on screen changed: busy=%t partial=%q notice=%q messages=%d", when, a.busy, a.partial.Content, a.notice, len(a.Session.Messages))
 		}
-		if a.Prompt.String() != draft.String() || a.Prompt.Pos != draft.Pos || a.Prompt.Mode != draft.Mode || a.held != nil || a.proposal != nil {
+		if a.Prompt.String() != draft.String() || a.Prompt.Pos != draft.Pos || a.Prompt.Mode != draft.Mode || a.held != nil || a.taken() != nil {
 			t.Fatalf("%s: the user's input or pending request changed", when)
 		}
 	}
 
 	pump(t, a, "the agent's request", func() bool { return agent.held != nil })
-	untouched("after the agent asked for a command")
-	if agent.popup != nil || agent.proposal == nil || agent.Session.Messages[1].Call == nil || !strings.Contains(string(agent.Session.Messages[1].Call.Arguments), "printf agent-output") {
+	untouched("after the agent asked for a call")
+	if agent.popup != nil || agent.taken() == nil || agent.Session.Messages[1].Call == nil || !strings.Contains(string(agent.Session.Messages[1].Call.Arguments), "alpha") {
 		t.Fatal("the agent's request was not held with its own conversation")
 	}
 
-	a.within(agent, func() tea.Cmd {
+	perform(a, a.within(agent, func() tea.Cmd {
 		open := a.held.open
 		a.held = nil
-		return open()
-	})
-	if agent.popup == nil || agent.popup.Kind != "approval" {
-		t.Fatal("the agent's approval did not open in its own conversation")
-	}
-	a.within(agent, a.runApproved)
-	untouched("after the agent's command was approved")
+		open()
+		if a.asking() == nil {
+			t.Fatal("the agent's question did not open in its own conversation")
+		}
+		return a.popup.Asks.answer(a.popup, "run")
+	}))
+	untouched("after the agent's call was let through")
 
 	own := runner.Record{ID: session.ID(), Session: shown.Session.ID, Generation: shown.generation, Agent: true, ShareOutput: true, Command: "id", Status: "completed", Output: "uid=1000\n", Finished: time.Now()}
 	a.pendingRuns[own.ID] = own
@@ -114,7 +102,7 @@ func TestBackgroundConversationRunsWithoutTouchingTheOneOnScreen(t *testing.T) {
 	})
 	untouched("after the agent finished")
 
-	if n := len(agent.Session.Messages); n != 4 || !agent.Session.Messages[2].Notice() || !strings.Contains(agent.Session.Messages[2].Content, "agent-output") {
+	if n := len(agent.Session.Messages); n != 4 || !agent.Session.Messages[2].Notice() || !strings.Contains(agent.Session.Messages[2].Content, "worked on alpha") {
 		t.Fatalf("the agent's conversation is not prompt, request, result, reply: %+v", agent.Session.Messages)
 	}
 	if saved, err := a.Store.Load(agent.Session.ID); err != nil || len(saved.Messages) != 4 {
@@ -128,7 +116,7 @@ func TestBackgroundConversationRunsWithoutTouchingTheOneOnScreen(t *testing.T) {
 	a.popup = nil
 	pump(t, a, "the job on screen", func() bool { return len(a.Session.DeliveredRuns) == 1 && !a.busy })
 	for _, message := range a.Session.Messages {
-		if strings.Contains(message.Content, "agent-output") || strings.Contains(message.Content, "the answer is") {
+		if strings.Contains(message.Content, "worked on alpha") || strings.Contains(message.Content, "the answer is") {
 			t.Fatalf("the agent's work leaked onto the screen: %q", message.Content)
 		}
 	}

@@ -1,19 +1,16 @@
 package ui
 
 import (
-	"context"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
 	"github.com/erdajt/wraith/internal/editor"
-	"github.com/erdajt/wraith/internal/session"
 )
 
-// TestABlockTheUserRunsStartsAtOnce and is saved. the assistant is given the output and goes on with it where a gate says
-// so, or the mode; anywhere else the user watches it, and is told how it ended.
+// TestABlockTheUserRunsStartsAtOnce and is saved. the assistant is given the output and goes on with it where a gate or
+// the mode says so; anywhere else the user watches it, and is told how it ended.
 func TestABlockTheUserRunsStartsAtOnce(t *testing.T) {
 	const gate = `wraith.gates.add("ask", function(ctx) wraith.invocation.finish(ctx.invocation.id, { decision = "allow" }) end, `
 	for name, c := range map[string]struct {
@@ -62,15 +59,14 @@ func TestABlockTheUserRunsStartsAtOnce(t *testing.T) {
 // TestACommandOfTheUserLeavesARequestAlone that waits for them: it can still be decided on, and the assistant learns of
 // both.
 func TestACommandOfTheUserLeavesARequestAlone(t *testing.T) {
-	a := fixture(t)
+	a := askingApp(t)
 	sent := modelCalls(a, func(string) string { return "observed" })
-	a.generation, a.agentStopped = session.ID(), false
 	a.Prompt.Set("half a thought")
-	asks(a, "printf theirs")
+	asksAbout(t, a, "theirs")
 	held := a.held
 	a.runOwn("printf mine", "block")
-	if held == nil || a.held != held || a.proposal == nil || a.taken() == nil || len(a.jobs.Snapshot()) != 1 {
-		t.Fatalf("held %v, %+v, %q", a.held, a.proposal, a.notice)
+	if held == nil || a.held != held || a.taken() == nil || len(a.jobs.Snapshot()) != 1 {
+		t.Fatalf("held %v, %q", a.held, a.notice)
 	}
 	finishJobs(t, a)
 	if seen := drained(sent); a.held != held || len(seen) != 0 || len(holding(a.Session, "mine")) == 0 {
@@ -78,9 +74,8 @@ func TestACommandOfTheUserLeavesARequestAlone(t *testing.T) {
 	}
 
 	a.openHeld(true)
-	runWorkspace(t, a, a.approvalAction("run"), func(ctx context.Context, loop func(func() tea.Cmd)) error {
-		return settled(ctx, loop, func() bool { return !a.busy && len(holding(a.Session, "observed")) == 1 })
-	})
+	picks(t, a, a.conversation, "run")
+	pump(t, a, "the reply", func() bool { return !a.busy && len(holding(a.Session, "observed")) == 1 })
 	if seen := drained(sent); len(seen) != 1 || !strings.Contains(seen[0], "theirs") || !strings.Contains(seen[0], "mine") {
 		t.Fatalf("%q", seen)
 	}
@@ -88,7 +83,7 @@ func TestACommandOfTheUserLeavesARequestAlone(t *testing.T) {
 
 // TestAStagedCommandRunsOnRequest without another question, and one that cannot start leaves nothing behind.
 func TestAStagedCommandRunsOnRequest(t *testing.T) {
-	a := fixture(t)
+	a := askingApp(t)
 	marker := filepath.Join(t.TempDir(), "ran")
 	_, p := liveShell(t, a, "scratch")
 	p.Pending = "touch " + editor.Quote(marker)
@@ -106,4 +101,28 @@ func TestAStagedCommandRunsOnRequest(t *testing.T) {
 	if _, err := os.Stat(marker); err != nil {
 		t.Fatal(err)
 	}
+}
+
+// TestCommandsOfTheUserStartWhileTheAssistantWrites and wait only for files that are being saved or restored.
+func TestCommandsOfTheUserStartWhileTheAssistantWrites(t *testing.T) {
+	a := askingApp(t)
+	a.busy = true
+	a.runOwn("printf now", "block")
+	if len(a.jobs.Snapshot()) != 1 || !a.busy {
+		t.Fatalf("%d jobs, %q", len(a.jobs.Snapshot()), a.notice)
+	}
+	a.busy = false
+	finishJobs(t, a)
+
+	a.historyWork = &historyOperation{}
+	a.runOwn("printf one", "block")
+	a.runOwn("printf two", "block")
+	if a.settleDeferred(); len(a.jobs.Snapshot()) != 0 {
+		t.Fatal("a command started beside a restore")
+	}
+	a.historyWork = nil
+	if a.settleDeferred(); len(a.jobs.Snapshot()) != 2 {
+		t.Fatalf("%d jobs, %q", len(a.jobs.Snapshot()), a.notice)
+	}
+	finishJobs(t, a)
 }

@@ -104,9 +104,9 @@ func TestForeignShareWaitsForOriginalRecovery(t *testing.T) {
 func TestShareInspectionCannotPublishAfterReplacement(t *testing.T) {
 	for _, change := range []string{"destination", "source", "record"} {
 		t.Run(change, func(t *testing.T) {
-			a := fixture(t)
+			a := askingApp(t)
 			record := privateShareCommand(t, a)
-			seen := modelCalls(a, func(string) string { return "```wraith-run\n{\"command\":\"printf held\",\"reason\":\"inspect\"}\n```" })
+			seen := modelCalls(a, func(string) string { return worksOn })
 			destination := a.conversation
 			if change == "source" {
 				destination = begin(t, a, conversationSpec{Prompt: "wait for approval", Label: "share destination"})
@@ -333,8 +333,8 @@ func TestDeferredShareCannotFollowAcceptedClear(t *testing.T) {
 }
 
 func TestFailedShareRetiresWhenItsSourceLeaves(t *testing.T) {
-	a := fixture(t)
-	seen := modelCalls(a, func(string) string { return "```wraith-run\n{\"command\":\"printf held\",\"reason\":\"inspect\"}\n```" })
+	a := askingApp(t)
+	seen := modelCalls(a, func(string) string { return worksOn })
 	source := begin(t, a, conversationSpec{Prompt: "wait for approval", Label: "share source"})
 	pump(t, a, "source approval", func() bool { return source.held != nil })
 	if len(seen) != 1 {

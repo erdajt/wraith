@@ -45,16 +45,19 @@ func runCapturedChange(t *testing.T, a *App, work func(context.Context, func(fun
 	})
 }
 
+// captureReady waits until work on file history is ready to be taken up, and leaves the taking up to the test.
 func captureReady(ctx context.Context, a *App) (historyReadyMsg, error) {
-	select {
-	case message := <-a.events:
-		ready, ok := message.(historyReadyMsg)
-		if !ok {
-			return historyReadyMsg{}, errors.New("expected the actual history notification")
+	for {
+		select {
+		case message := <-a.events:
+			if ready, ok := message.(historyReadyMsg); ok {
+				return ready, nil
+			}
+			_, next := a.Update(message)
+			perform(a, next)
+		case <-ctx.Done():
+			return historyReadyMsg{}, ctx.Err()
 		}
-		return ready, nil
-	case <-ctx.Done():
-		return historyReadyMsg{}, ctx.Err()
 	}
 }
 

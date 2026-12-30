@@ -72,12 +72,15 @@ func TestExtensionApprovalKeepsItsPrivateSnapshotAndRejectsStaleTurns(t *testing
 }
 
 func TestExtensionRemovedDefinitionExpiresApproval(t *testing.T) {
-	a := pluginFixture(t, echoExtension+`wraith.commands.create("remove",function() wraith.tools.unregister("inspect") end)`)
-	a.Config.Execution.Mode = "manual"
-	requestsTool(a, "inspect", `{"message":"value"}`)
+	a := askingApp(t, gatedTools, `wraith.commands.create("remove",function() wraith.tools.unregister("work") end)
+`)
+	id := asksAbout(t, a, "alpha")
 	applyPluginEvents(t, a, a.callPlugin(a.pluginManifest.Commands[0].Callback, "", ""))
-	a.approvalAction("run")
-	if a.proposal != nil || a.popup != nil || len(a.jobs.Snapshot()) != 0 || !strings.Contains(a.Session.Messages[0].Content, "no tool named inspect is available") {
-		t.Fatalf("removed tool retained approval or misleading status: %s", a.notice)
+	if a.asking() != nil {
+		picks(t, a, a.conversation, "run")
+	}
+	pump(t, a, "the refusal", func() bool { return len(answersTo(a.Session, id)) == 1 })
+	if told := answersTo(a.Session, id)[0].Content; a.taken() != nil || a.popup != nil || len(a.jobs.Snapshot()) != 0 || !strings.Contains(told, "no tool named work is available") {
+		t.Fatalf("a removed tool ran or was not named: %s · %s", told, a.notice)
 	}
 }

@@ -21,7 +21,8 @@ func asks(a *App, command string) {
 }
 
 // live puts the workspace into one kind of live input and returns how to end it.
-func live(a *App, kind string) func() {
+func live(t *testing.T, a *App, kind string) func() {
+	t.Helper()
 	switch kind {
 	case "draft":
 		a.Prompt.Set("half a thought")
@@ -37,10 +38,13 @@ func live(a *App, kind string) func() {
 		a.keyPending = []tea.KeyMsg{{Type: tea.KeyRunes, Runes: []rune{'g'}}}
 		return func() { a.keyPending = nil }
 	case "shell pane":
-		if a.shells["buffer:test:scratch"] == nil {
+		if a.plugins != nil {
+			storeShell(t, a, "scratch")
+		} else if a.shells["buffer:test:scratch"] == nil {
 			shellFixture(a, "scratch", terminal.NewScreen(20, 6, 0))
+		} else {
+			a.focusWindow(a.surfaceWindows["window:test:scratch"])
 		}
-		a.focusWindow(a.surfaceWindows["window:test:scratch"])
 		return func() { a.focus = "prompt" }
 	case "open menu":
 		a.popup = &menu{Kind: "settings", Title: "settings"}
@@ -57,27 +61,26 @@ var liveKinds = []string{"draft", "command line", "search", "key sequence", "she
 func TestApprovalWaitsWhileInputIsLive(t *testing.T) {
 	for _, kind := range liveKinds {
 		t.Run(kind, func(t *testing.T) {
-			a := fixture(t)
-			a.generation, a.agentStopped = session.ID(), false
-			end := live(a, kind)
+			a := askingApp(t)
+			end := live(t, a, kind)
 			before := a.popup
-			asks(a, "id")
+			asksAbout(t, a, "alpha")
 
-			if a.popup != before || a.held == nil || a.proposal == nil || a.proposal.prepared || a.policyCancel != nil {
-				t.Fatal("a request opened, or began its checks, over live input")
+			if a.popup != before || a.held == nil || a.taken() == nil {
+				t.Fatal("a question opened over live input")
 			}
-			if kind != "open menu" && !strings.Contains(a.View(), "command approval waiting") {
-				t.Fatal("a held request is not announced")
+			if kind != "open menu" && !strings.Contains(a.View(), "the call waiting") {
+				t.Fatal("a held question is not announced")
 			}
 			a.Update(tick(time.Now()))
 			if a.popup != before || a.held == nil {
-				t.Fatal("the tick opened a request over live input")
+				t.Fatal("the tick opened a question over live input")
 			}
 
 			end()
 			a.Update(tick(time.Now()))
-			if a.popup == nil || a.popup.Kind != "approval" || a.held != nil || strings.Contains(a.View(), "approval waiting") {
-				t.Fatalf("the held request did not open once input was free: %q", a.notice)
+			if a.asking() == nil || a.held != nil || strings.Contains(a.View(), "the call waiting") {
+				t.Fatalf("the held question did not open once input was free: %q", a.notice)
 			}
 		})
 	}
@@ -85,26 +88,27 @@ func TestApprovalWaitsWhileInputIsLive(t *testing.T) {
 
 // TestRequestOpensAtOnceWhenInputIsFree keeps the ordinary case immediate.
 func TestRequestOpensAtOnceWhenInputIsFree(t *testing.T) {
-	a := fixture(t)
-	a.generation, a.agentStopped = session.ID(), false
-	asks(a, "id")
-	if a.popup == nil || a.popup.Kind != "approval" || a.held != nil {
-		t.Fatal("approval did not open with free input")
+	a := askingApp(t)
+	asksAbout(t, a, "alpha")
+	if a.asking() == nil || a.held != nil || len(a.jobs.Snapshot()) != 0 {
+		t.Fatal("the question did not open with free input")
 	}
 }
 
 // TestHeldRequestOpensOnDemandBesideADraft lets the user answer without giving up what they typed.
 func TestHeldRequestOpensOnDemandBesideADraft(t *testing.T) {
-	a := fixture(t)
-	a.generation, a.agentStopped = session.ID(), false
+	a := askingApp(t)
 	if a.runCommand("/pending"); !strings.Contains(a.notice, "nothing is waiting") {
 		t.Fatalf("empty review: %q", a.notice)
 	}
 	a.Prompt.Set("half a thought")
-	asks(a, "id")
+	asksAbout(t, a, "alpha")
+	if a.held == nil {
+		t.Fatal("the question did not wait beside a draft")
+	}
 	a.runCommand("/pending")
-	if a.popup == nil || a.popup.Kind != "approval" || a.held != nil || a.Prompt.String() != "half a thought" {
-		t.Fatal("the held request did not open on demand, or the draft changed")
+	if a.asking() == nil || a.held != nil || a.Prompt.String() != "half a thought" {
+		t.Fatal("the held question did not open on demand, or the draft changed")
 	}
 }
 
@@ -112,7 +116,7 @@ func TestHeldRequestOpensOnDemandBesideADraft(t *testing.T) {
 func TestHeldRequestIsDroppedWithItsWork(t *testing.T) {
 	for _, action := range []string{"submit", "cancel", "clear", "resume", "fork"} {
 		t.Run(action, func(t *testing.T) {
-			a := fixture(t)
+			a := askingApp(t)
 			requests(a)
 			a.Session.Messages = []session.Message{{Role: "user", Content: "earlier"}}
 			other := session.New(a.Config.Model)
@@ -120,9 +124,8 @@ func TestHeldRequestIsDroppedWithItsWork(t *testing.T) {
 			if err := a.Store.Save(other); err != nil {
 				t.Fatal(err)
 			}
-			a.generation, a.agentStopped = session.ID(), false
 			a.Prompt.Set("something else")
-			asks(a, "id")
+			asksAbout(t, a, "alpha")
 			a.pendingAgent = true
 			if a.held == nil {
 				t.Fatal("request was not held")
@@ -141,7 +144,7 @@ func TestHeldRequestIsDroppedWithItsWork(t *testing.T) {
 			case "fork":
 				confirmDraftFork(t, a, 0)
 			}
-			if a.held != nil || a.proposal != nil || strings.Contains(a.View(), "approval waiting") {
+			if a.held != nil || a.taken() != nil || strings.Contains(a.View(), "approval waiting") {
 				t.Fatalf("%s left a request waiting for work that is gone", action)
 			}
 			if action == "submit" && a.pendingAgent {
@@ -201,7 +204,7 @@ func TestModelCallStartsBesideLiveInput(t *testing.T) {
 			shellFixture(a, "scratch", screen)
 			a.focus = "prompt"
 			a.generation, a.agentStopped = session.ID(), false
-			live(a, kind)
+			live(t, a, kind)
 			draft, focus := *a.Prompt, a.focus
 			r := runner.Record{ID: session.ID(), Session: a.Session.ID, Generation: a.generation, Agent: true, ShareOutput: true, Command: "id", Status: "completed", Output: "uid=1000\n", Finished: time.Now()}
 			a.pendingRuns[r.ID] = r
@@ -227,28 +230,26 @@ func TestModelCallStartsBesideLiveInput(t *testing.T) {
 
 // TestNoModelCallWhileARequestIsHeld keeps the turn where it is until the user has answered.
 func TestNoModelCallWhileARequestIsHeld(t *testing.T) {
-	a := fixture(t)
+	a := askingApp(t)
 	seen := requests(a)
-	a.generation, a.agentStopped = session.ID(), false
 	a.Prompt.Set("half a thought")
-	asks(a, "id")
+	asksAbout(t, a, "alpha")
 	r := runner.Record{ID: session.ID(), Session: a.Session.ID, Generation: a.generation, Agent: true, ShareOutput: true, Command: "make", Status: "completed", Finished: time.Now()}
 	a.Session.Messages = append(a.Session.Messages, session.Evidence{ID: r.ID, Kind: "started", Command: "make"}.Message())
 	a.pendingRuns[r.ID] = r
 	a.syncJobs()
 	drain(t, a)
 	if len(*seen) != 0 || len(a.Session.DeliveredRuns) != 1 || a.held == nil {
-		t.Fatalf("a call started past a held request, or its notice was not stored: %d calls", len(*seen))
+		t.Fatalf("a call started past a held question, or its notice was not stored: %d calls", len(*seen))
 	}
 }
 
 // TestCompactionQuestionIsHeldAndTheApprovalFollowsIt keeps the order of the two questions a reply can raise.
 func TestCompactionQuestionIsHeldAndTheApprovalFollowsIt(t *testing.T) {
-	a := fixture(t)
-	a.generation, a.agentStopped = session.ID(), false
+	a := askingApp(t, slowWork)
 	a.Config.Compact.Mode, a.Config.Compact.Threshold = "ask", 0
 	a.Prompt.Set("half a thought")
-	asks(a, "id")
+	asksAbout(t, a, "alpha")
 	if a.popup != nil || a.held == nil || a.held.label != "compaction" || a.taken() == nil {
 		t.Fatal("compaction question was not held first")
 	}
@@ -258,13 +259,13 @@ func TestCompactionQuestionIsHeldAndTheApprovalFollowsIt(t *testing.T) {
 		t.Fatal("compaction question did not open")
 	}
 	a.lastKey = time.Now()
-	a.declineCompact()
-	if a.popup != nil || a.held == nil || a.held.label != "command approval" {
+	plays(t, a, a.declineCompact(), "the question about the call", func() bool { return a.asking() != nil || a.held != nil })
+	if a.popup != nil || a.held == nil || a.held.label != "the call" {
 		t.Fatal("the approval opened under the key that answered the compaction question")
 	}
 	a.lastKey = time.Now().Add(-2 * time.Second)
 	a.Update(tick(time.Now()))
-	if a.popup == nil || a.popup.Kind != "approval" {
+	if a.asking() == nil {
 		t.Fatal("the approval did not follow the compaction answer")
 	}
 }

@@ -113,14 +113,19 @@ func TestBackgroundToolReportsWithItsCompletionNotice(t *testing.T) {
   wraith.schedule(function() wraith.invocation.finish(id,"all quiet\nnothing found") end)
  end
 })`)
-	a.Config.Execution.Mode = "manual"
 	seen := modelCalls(a, func(string) string { return "noted" })
+	var w waits
+	a.gates = []gate{w.gate()}
 	requestsTool(a, "survey", `{}`)
-	if a.proposal == nil || a.proposal.timeout != delegatedTimeout {
-		t.Fatalf("a background tool was not given a delegated task's time: %q", a.notice)
+	if p, err := a.toolOf("survey").propose(a.taken()); err != nil || p.timeout != delegatedTimeout {
+		t.Fatalf("a background tool was not given a delegated task's time: %v %q", err, a.notice)
 	}
-	id := a.proposal.launch.ID
-	first := a.approvalAction("run")
+	first := w.settle(decision{Verdict: "allow"}, nil)
+	jobs := a.jobs.Snapshot()
+	if len(jobs) != 1 {
+		t.Fatalf("%d jobs: %q", len(jobs), a.notice)
+	}
+	id := jobs[0].Record.ID
 	if n := len(a.Session.Messages); n == 0 || a.Session.Messages[n-1].Evidence == nil || a.Session.Messages[n-1].Evidence.Kind != "started" {
 		t.Fatal("the model was not given a receipt at once")
 	}

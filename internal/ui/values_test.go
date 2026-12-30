@@ -177,7 +177,7 @@ func TestNothingIsSentWithoutThePrivateValues(t *testing.T) {
 
 // TestACallRunsWithThePrivateValuesOfThatMoment fills in a value that was changed after the request was written.
 func TestACallRunsWithThePrivateValuesOfThatMoment(t *testing.T) {
-	a, seen, write, asked := provided(t, "")
+	a, seen, write, asked := provided(t, strings.Replace(worker, `register("work"`, `register("perform"`, 1))
 	a.generation, a.agentStopped = session.ID(), false
 	path := filepath.Join(t.TempDir(), "out")
 	runWorkspace(t, a, nil, func(ctx context.Context, loop func(func() tea.Cmd)) error {
@@ -187,7 +187,7 @@ func TestACallRunsWithThePrivateValuesOfThatMoment(t *testing.T) {
 		write("value", "second-secret")
 		loop(func() tea.Cmd {
 			a.refreshValues()
-			cmd, _ := makes(a, "request_command", `{"command":"printf %s wraith::TOKEN | tee `+path+`","reason":"see"}`)
+			cmd, _ := makes(a, "perform", `{"command":"printf %s wraith::TOKEN | tee `+path+`"}`)
 			return cmd
 		})
 		return sent(ctx, seen, "wraith::TOKEN")
@@ -205,6 +205,12 @@ func TestACallRunsWithThePrivateValuesOfThatMoment(t *testing.T) {
 func TestAPackageFillsAText(t *testing.T) {
 	a, seen, write, _ := provided(t, `
 said = {}
+wraith.tools.register("shell", {
+  description = "run a command", inline = true, references = true,
+  parameters = { type = "object", properties = { command = { type = "string" } } },
+  prepare = function(ctx) wraith.invocation.finish(ctx.invocation.id, { details = { kind = "command", text = ctx.data.arguments.command } }) end,
+  run = function(ctx) wraith.invocation.finish(ctx.invocation.id, "ran") end,
+})
 wraith.gates.add("look", function(ctx)
   wraith.standins.fill({ text = ctx.data.details.text, language = "bash" }, function(filled)
     said[#said + 1] = "gate " .. (filled.data.ok and filled.data.result.text or filled.data.error.code .. " " .. filled.data.error.message)
@@ -221,7 +227,7 @@ end, "fill", { arguments = true })`)
 	a.generation, a.agentStopped = session.ID(), false
 	runWorkspace(t, a, nil, func(ctx context.Context, loop func(func() tea.Cmd)) error {
 		loop(func() tea.Cmd {
-			cmd, _ := makes(a, "request_command", `{"command":"echo wraith::TOKEN","reason":"see"}`)
+			cmd, _ := makes(a, "shell", `{"command":"echo wraith::TOKEN"}`)
 			return cmd
 		})
 		if err := sent(ctx, seen, "echo wraith::TOKEN"); err != nil {
@@ -573,7 +579,7 @@ func TestBareEndsAQuestionNobodyAnswers(t *testing.T) {
 func TestAWaitingCallDoesNotRunWithAnOldValue(t *testing.T) {
 	for _, how := range []string{"", "raise", "no gate"} {
 		t.Run(how, func(t *testing.T) {
-			a, seen, write, asked := provided(t, "")
+			a, seen, write, asked := provided(t, strings.Replace(worker, `register("work"`, `register("perform"`, 1))
 			a.generation, a.agentStopped = session.ID(), false
 			path := filepath.Join(t.TempDir(), "out")
 			allow := make(chan func() tea.Cmd, 4)
@@ -593,7 +599,7 @@ func TestAWaitingCallDoesNotRunWithAnOldValue(t *testing.T) {
 						a.provided.fresh = false
 						write("value", "second-secret")
 					}
-					cmd, _ := makes(a, "request_command", `{"command":"printf %s wraith::TOKEN > `+path+`","reason":"see"}`)
+					cmd, _ := makes(a, "perform", `{"command":"printf %s wraith::TOKEN > `+path+`"}`)
 					return cmd
 				})
 				if how != "no gate" {

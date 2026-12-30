@@ -163,8 +163,9 @@ func TestEditorTailCannotOutliveCloseOrReplacement(t *testing.T) {
 }
 
 func TestEditorTailReturnsToItsOriginalChild(t *testing.T) {
-	a := pluginFixture(t, `wraith.commands.create("edit-child", function() wraith.action("editor.open"); wraith.notify("child continuation") end)`)
-	replies(a, func(string) string { return "```wraith-run\n{\"command\":\"id\",\"reason\":\"look\"}\n```" })
+	a := pluginFixture(t, gatedTools+putToTheUser+`
+wraith.commands.create("edit-child", function() wraith.action("editor.open"); wraith.notify("child continuation") end)`)
+	replies(a, func(string) string { return worksOn })
 	child := asking(t, a, "scout")
 	root := a.conversation
 	a.Prompt.Set("root draft")

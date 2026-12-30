@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -50,49 +51,49 @@ func TestAgentApprovesRunsAndContinuesWithEvidence(t *testing.T) {
 	}
 }
 
-// TestTurnEndsAtTheToolCallLimit refuses a request past the limit in words both readers get, never in manual mode
-// and not where the limit is off, and starts a new count when the user asks again.
+// TestTurnEndsAtTheToolCallLimit refuses a call past the limit in words both readers get, never while a gate puts calls
+// to the user and not where the limit is off, and starts a new count when the user asks again.
 func TestTurnEndsAtTheToolCallLimit(t *testing.T) {
-	a := fixture(t)
-	a.toolCalls, a.agentStopped = a.Config.Execution.ToolCalls, false
-	request := streamMsg{Final: true, Chunk: said("```wraith-run\n{\"command\":\"printf x\",\"reason\":\"test\"}\n```")}
-	a.receive(request)
-	if a.proposal == nil || strings.Contains(a.notice, "tool call limit") {
-		t.Fatalf("manual mode, where every request is approved, has a limit: %q", a.notice)
+	a := askingApp(t)
+	a.toolCalls = a.Config.Execution.ToolCalls
+	asksAbout(t, a, "alpha")
+	if a.asking() == nil || strings.Contains(a.notice, "tool call limit") {
+		t.Fatalf("a turn whose calls the user decides on has a limit: %q", a.notice)
 	}
 
-	a.proposal, a.popup, a.Config.Execution.Mode, a.Config.Execution.ToolCalls = nil, nil, "blocks", 0
-	a.receive(request)
-	if a.proposal == nil {
-		t.Fatalf("a request was refused although the limit is off: %q", a.notice)
+	a = pluginFixture(t, gatedTools)
+	a.gates = nil
+	var asks atomic.Bool
+	seen := modelCalls(a, func(string) string {
+		if asks.Swap(false) {
+			return worksOn
+		}
+		return "noted"
+	})
+	a.generation, a.agentStopped = session.ID(), false
+	a.toolCalls, a.Config.Execution.ToolCalls = 150, 0
+	makes(a, "work", gatedCalls["work"])
+	if len(a.jobs.Snapshot()) != 1 {
+		t.Fatalf("a call was refused although the limit is off: %q", a.notice)
 	}
+	pump(t, a, "the reply", func() bool { return len(seen) == 1 && !a.busy })
 
-	a.proposal, a.held = nil, nil
-	a.dangerous, a.agentStopped, a.Config.Execution.Mode, a.Config.Execution.ToolCalls = true, false, "manual", 150
-	a.receive(request)
-	if a.proposal != nil || a.agentStopped || !strings.Contains(a.notice, "tool call limit") {
-		t.Fatal("the request passed the limit, or the turn was stopped for good")
+	a.toolCalls, a.Config.Execution.ToolCalls = 150, 150
+	makes(a, "work", gatedCalls["work"])
+	if len(a.jobs.Snapshot()) != 0 || a.agentStopped || !strings.Contains(a.notice, "tool call limit") {
+		t.Fatalf("the call passed the limit, or the turn was stopped for good: %q", a.notice)
 	}
 	last := a.Session.Messages[len(a.Session.Messages)-1]
 	if !last.Notice() || !strings.Contains(last.Content, "was not made: this turn has made its 150 tool calls") {
-		t.Fatalf("the conversation does not say why the request went nowhere: %+v", last)
+		t.Fatalf("the conversation does not say why the call went nowhere: %+v", last)
 	}
 
-	a.dangerous = false
-	asked := 0
-	a.Client.HTTP.Transport = transport(func(r *http.Request) (*http.Response, error) {
-		asked++
-		reply, _ := json.Marshal(map[string]any{"done": true, "message": map[string]string{"role": "assistant", "content": "```wraith-run\n{\"command\":\"printf y\",\"reason\":\"test\"}\n```"}})
-		return response(string(reply)), nil
-	})
+	asks.Store(true)
 	a.runCommand("/retry")
 	if a.agentStopped || a.toolCalls != 0 {
 		t.Fatal("asking again did not give the turn a new allowance")
 	}
-	drain(t, a)
-	if asked != 1 || a.proposal == nil || a.proposal.Command != "printf y" {
-		t.Fatalf("the request made after asking again was dropped: calls=%d proposal=%+v notice=%q", asked, a.proposal, a.notice)
-	}
+	pump(t, a, "the reply", func() bool { return len(seen) == 3 && !a.busy })
 }
 
 // TestPromptOverAPendingRequestTellsTheModel records that the request was set aside, ahead of the new prompt.

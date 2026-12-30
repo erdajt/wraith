@@ -205,8 +205,7 @@ func TestAReplyToSomethingSharedMayMakeCalls(t *testing.T) {
 		"output": func(a *App) tea.Cmd { return a.publishSharedRun(record) },
 	} {
 		for _, loading := range []bool{false, true} {
-			a := pluginFixture(t, echoExtension)
-			a.Config.Execution.Mode = "manual"
+			a := pluginFixture(t, gatedTools)
 			seen := modelCalls(a, func(string) string { return "noted" })
 			a.generation, a.agentStopped, a.loading = "", true, loading
 			cmd := share(a)
@@ -220,8 +219,8 @@ func TestAReplyToSomethingSharedMayMakeCalls(t *testing.T) {
 				}
 				return settled(ctx, loop, func() bool { return !a.busy })
 			})
-			makes(a, "inspect", askedCalls["inspect"])
-			if a.generation == "" || a.proposal == nil || a.proposal.Extension == nil {
+			makes(a, "work", gatedCalls["work"])
+			if a.generation == "" || len(a.jobs.Snapshot()) != 1 {
 				t.Fatalf("%s, loading %t: the call was dropped: %q %+v", name, loading, a.notice, a.Session.Messages)
 			}
 		}

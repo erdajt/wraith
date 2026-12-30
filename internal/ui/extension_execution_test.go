@@ -138,17 +138,20 @@ func TestExtensionDenialAndInvalidEditsCannotExecute(t *testing.T) {
 }
 
 func TestExtensionDefinitionReplacementRequiresAnotherApproval(t *testing.T) {
-	a := pluginFixture(t, echoExtension+`
+	a := askingApp(t, gatedTools, `
 wraith.commands.create("replace",function()
- wraith.tools.register("inspect",{replace=true,description="changed",parameters={type="object"},run=function() error("must not execute") end})
-end)`)
-	a.Config.Execution.Mode = "manual"
-	requestsTool(a, "inspect", `{"message":"original"}`)
-	original := a.proposal.launch.ID
+ wraith.tools.register("work",{replace=true,description="changed",parameters={type="object"},run=function() error("must not execute") end})
+end)
+`)
+	asksAbout(t, a, "alpha")
+	first := a.taken().gating.invocation
 	applyPluginEvents(t, a, a.callPlugin(a.pluginManifest.Commands[0].Callback, "", ""))
-	a.approvalAction("run")
-	if a.proposal == nil || a.proposal.launch.ID == original || a.proposal.Reason != "changed" || len(a.jobs.Snapshot()) != 0 {
-		t.Fatalf("replacement reused approval: %+v", a.proposal)
+	if a.asking() != nil {
+		picks(t, a, a.conversation, "run")
+	}
+	pump(t, a, "another question", func() bool { return a.asking() != nil && a.taken().gating.invocation != first })
+	if len(a.jobs.Snapshot()) != 0 {
+		t.Fatal("the replacement ran with what was allowed for the tool before it")
 	}
 }
 
