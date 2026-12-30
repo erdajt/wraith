@@ -55,7 +55,7 @@ func (a *App) startWorkspaceQuery(runtime *plugin.Runtime, query plugin.Workspac
 	state := &workspaceQueryState{runtime: runtime, query: query, cancel: cancel, context: ctx}
 	if !a.queryRoom(query) {
 		cancel()
-		return a.deliverWorkspaceQuery(workspaceQueryMsg{state: state, data: workspaceQueryResult(query, nil, errors.New("workspace query capacity reached"))})
+		return a.deliverWorkspaceQuery(workspaceQueryMsg{state: state, data: workspaceQueryResult(query, nil, queryFailure{"busy", "workspace query capacity reached"})})
 	}
 	a.pluginQueries[query.ID] = state
 	if query.Kind == askKind {

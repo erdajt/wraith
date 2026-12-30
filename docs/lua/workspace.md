@@ -58,7 +58,7 @@ ctx.data = { id = query_id, kind = "jobs.list", ok = false,
   error = { code = "stale_revision", message = "..." } }
 ```
 
-error codes include `cancelled`, `deadline`, `not_found`, `withheld`, `wrong_directory`, `stale_revision`, `limit` and `io`. [`model.ask`](#ask-the-model) adds `held` and `provider`, and [`editor.open`](#a-text-in-the-users-editor) `failed`, `too_large` and `refused`. [`terminals.paste`](#a-text-on-the-line-of-a-shell) uses `refused` and `busy`. [`conversations.*`](#run-a-conversation) adds `resting`, `loading`, `refused`, `busy` and `draft`. inspect the message for the failed record or bound. unreadable catalog records appear in `page.errors`; they do not silently disappear or stop later pages.
+error codes include `cancelled`, `deadline`, `not_found`, `withheld`, `wrong_directory`, `stale_revision`, `limit`, `busy` and `io`. `busy` says that as many queries run as can at once: ask again a little later. [`model.ask`](#ask-the-model) adds `held` and `provider`, and [`editor.open`](#a-text-in-the-users-editor) `failed`, `too_large` and `refused`. [`terminals.paste`](#a-text-on-the-line-of-a-shell) uses `refused` and `busy`. [`conversations.*`](#run-a-conversation) adds `resting`, `loading`, `refused`, `busy` and `draft`. inspect the message for the failed record or bound. unreadable catalog records appear in `page.errors`; they do not silently disappear or stop later pages.
 
 ## catalog pages
 

@@ -219,7 +219,7 @@ func TestQuestionsToTheModelHaveTheirOwnRoom(t *testing.T) {
 		for range maxAsks + 1 {
 			loop(func() tea.Cmd { return a.runCommand("ask") })
 		}
-		if err := settled(ctx, loop, func() bool { return a.notice == "model: limit" }); err != nil {
+		if err := settled(ctx, loop, func() bool { return a.notice == "model: busy" }); err != nil {
 			return fmt.Errorf("%w: %s", err, a.notice)
 		}
 		loop(func() tea.Cmd {
