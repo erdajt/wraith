@@ -234,7 +234,7 @@ func (a *App) launchWaiting() tea.Cmd {
 	var cmds []tea.Cmd
 	for id, p := range a.shells {
 		if p.waits && a.onScreen() && !errors.Is(a.loadVariables(), errValuesUnknown) {
-			cmds = append(cmds, a.launch(id, p), a.takeSnippet(id))
+			cmds = append(cmds, a.launch(id, p))
 		}
 	}
 	return tea.Batch(cmds...)

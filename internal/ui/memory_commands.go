@@ -16,7 +16,7 @@ func (a *App) memoryCommand(name, arg string) tea.Cmd {
 	case "help", "h", "?":
 		a.popup = &menu{Kind: "help", Title: "wraith · command reference", Items: a.helpItems()}
 	case "instructions":
-		return a.edit("instructions", "", "", -1)
+		return a.edit("instructions", "", -1)
 	case "remember":
 		if arg == "" {
 			a.notice = "usage: /remember an instruction for every chat"
@@ -55,7 +55,7 @@ func (a *App) memoryCommand(name, arg string) tea.Cmd {
 		}
 		a.popup = &menu{Kind: "pins", Title: "exact pins", Hints: a.Config.Keys["pin_edit"] + " edit · " + a.Config.Keys["pin_remove"] + " unpin", Items: items}
 	case "edit":
-		return a.edit("prompt", "", "", -1)
+		return a.edit("prompt", "", -1)
 	case "edit-response":
 		return a.editResponse()
 	}

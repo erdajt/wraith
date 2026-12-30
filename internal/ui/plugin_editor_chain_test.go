@@ -139,7 +139,7 @@ func TestEditorTailCannotOutliveCloseOrReplacement(t *testing.T) {
 			if state == "closed" {
 				a.Close()
 			} else {
-				if a.edit("draft", "", "", -1) == nil {
+				if a.edit("draft", "", -1) == nil {
 					t.Fatal("replacement editor did not open")
 				}
 			}

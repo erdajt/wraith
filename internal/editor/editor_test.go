@@ -3,9 +3,6 @@ package editor
 import (
 	"errors"
 	"os"
-	"os/exec"
-	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -38,29 +35,10 @@ func TestEditorSaveAndQuit(t *testing.T) {
 	}
 }
 
-func TestBlocksAndStagingNeverExecute(t *testing.T) {
+func TestAFenceLeftOpenIsNoBlock(t *testing.T) {
 	blocks := Blocks("text\n```bash\nprintf '%s' 'hello'\n```\n~~~python\nprint(1)\n~~~\n```sh\nunclosed")
 	if len(blocks) != 2 || blocks[1].Language != "python" {
 		t.Fatalf("bad blocks: %+v", blocks)
-	}
-
-	dir := t.TempDir()
-	marker := dir + "/must-not-exist"
-	_, cmd, err := Stage(dir, "bash", "touch "+Quote(marker))
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if _, err = os.Stat(marker); !os.IsNotExist(err) {
-		t.Fatal("staging executed code")
-	}
-
-	if cmd != "touch "+Quote(marker) {
-		t.Fatalf("invalid stage command: %q", cmd)
-	}
-
-	if _, cmd, err = Stage(dir, "sql", "select 1;"); err != nil || cmd != "" {
-		t.Fatal("unknown code was treated as shell")
 	}
 }
 
@@ -108,45 +86,7 @@ func TestFailedEditorResultsCannotBecomeSavedCommands(t *testing.T) {
 	}
 }
 
-func TestLanguageStagingUsesPrivateFilesAndLiteralPaths(t *testing.T) {
-	for _, tc := range []struct{ language, extension, interpreter string }{
-		{"python", ".py", "python3"}, {"js", ".js", "node"}, {"rb", ".rb", "ruby"}, {"go", ".go", "go run"},
-		{"yaml", ".yaml", ""}, {"json", ".json", ""}, {"unknown", ".txt", ""},
-	} {
-		t.Run(tc.language, func(t *testing.T) {
-			dir := filepath.Join(t.TempDir(), "space 'quote")
-			path, command, err := Stage(dir, tc.language, "inert sample")
-			if err != nil {
-				t.Fatal(err)
-			}
-			if tc.interpreter != "" {
-				output, err := exec.Command("/bin/sh", "-c", "set -- "+command+"; printf '%s\\n' \"$@\"").Output()
-				want := append(strings.Fields(tc.interpreter), path)
-				got := strings.Split(strings.TrimSuffix(string(output), "\n"), "\n")
-				if err != nil || !slices.Equal(got, want) {
-					t.Fatalf("staged invocation changed literal arguments: %q, %v", got, err)
-				}
-			} else if command != "" {
-				t.Fatal("non-executable source produced a shell command")
-			}
-			data, err := os.ReadFile(path)
-			if err != nil || string(data) != "inert sample" || filepath.Ext(path) != tc.extension {
-				t.Fatalf("staging changed file or invocation: %q %q %v", path, command, err)
-			}
-			info, err := os.Stat(path)
-			if err != nil || info.Mode().Perm() != 0600 {
-				t.Fatal("staged source is not private")
-			}
-		})
-	}
-}
-
-func TestStagingRejectsInternalProtocolAndNullBytes(t *testing.T) {
-	for _, tc := range []struct{ language, text string }{{"wraith-run", "{}"}, {"sh", "wraith-run {}"}, {"wraith-tool", "{}"}, {"sh", "wraith-tool {}"}, {"sh", "echo\x00bad"}} {
-		if _, _, err := Stage(t.TempDir(), tc.language, tc.text); err == nil {
-			t.Fatalf("unsafe staging accepted: %+v", tc)
-		}
-	}
+func TestAnEmptyEditorIsRefusedAndItsFileRemoved(t *testing.T) {
 	f, err := Prepare(t.TempDir(), ".txt", "draft")
 	if err != nil {
 		t.Fatal(err)

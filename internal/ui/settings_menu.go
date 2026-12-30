@@ -16,7 +16,7 @@ func (a *App) settingsMenu() tea.Cmd {
 		{"execution", "category.execution", "mode, tool calls, jobs, output"},
 		{"context", "category.context", "capacity, compaction policy and threshold"},
 		{"appearance", "category.appearance", "themes, transparency, thinking, mouse"},
-		{"terminals", "category.terminals", "pane dimensions, colors, shell"},
+		{"terminals", "category.terminals", "colors, scrollback, shell"},
 		{"keys and editor", "category.keys", "leader, command bindings, editor"},
 		{"packages", "category.packages", "what the installed packages let you choose"},
 		{"all settings", "edit", "config.yaml"},
@@ -32,7 +32,7 @@ func (a *App) settingsCategory(category string) {
 		"execution":   {"execution.tool_calls", "execution.max_jobs", "execution.output_context", "execution.capture_bytes", "execution.tail_bytes", "execution.file_history_bytes", "execution.file_history_records"},
 		"context":     {"context", "compact.mode", "compact.threshold", "compact.keep_turns", "compact.budget"},
 		"appearance":  {"theme", "appearance.background", "appearance.thinking", "appearance.mouse", "appearance.mouse_scroll_lines", "appearance.mouse_auto_copy", "appearance.preview_lines", "appearance.prompt_max_lines", "appearance.prompt_border", "appearance.header_model", "appearance.user_highlight", "appearance.activity_shine", "appearance.response_status", "appearance.latest_user", "animations", "tips", "themes"},
-		"terminals":   {"terminal.overlay_width", "terminal.overlay_height", "terminal.split_width", "terminal.background", "terminal.foreground", "terminal.scrollback", "terminal.directory", "terminal.share", "shell"},
+		"terminals":   {"terminal.background", "terminal.foreground", "terminal.scrollback", "terminal.directory", "shell"},
 		"keys":        {"leader", "bindings", "keys", "keymaps", "key_timeout", "escape_cancels", "editor", "clipboard"},
 	}
 	defined, unknown := a.packageSettings()

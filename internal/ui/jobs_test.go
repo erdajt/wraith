@@ -12,7 +12,7 @@ import (
 
 func TestRunningJobIsBrowsableAndCancellable(t *testing.T) {
 	a := fixture(t)
-	a.runOwn("printf live; sleep 30", "block")
+	runOwn(t, a, "printf live; sleep 30")
 	drain(t, a)
 	a.runCommand("jobs")
 

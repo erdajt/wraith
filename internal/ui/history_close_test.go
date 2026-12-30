@@ -213,7 +213,7 @@ func TestCloseRetainsEditorTextWithoutReplayingInput(t *testing.T) {
 			if err := os.WriteFile(path, []byte("original"), 0600); err != nil {
 				t.Fatal(err)
 			}
-			first := a.edit("file", "", path, -1)
+			first := a.edit("file", path, -1)
 			a.dispatchKeys(queuedKeysMsg{Owner: a.keyOwner(), Keys: []tea.KeyMsg{{Type: tea.KeyRunes, Runes: []rune("queued input"), Paste: true}}})
 			if waiting {
 				child := begin(t, a, conversationSpec{Prompt: "hold history", Label: "history owner"})

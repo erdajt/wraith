@@ -99,7 +99,7 @@ func (a *App) chatKey(k tea.KeyMsg) tea.Cmd {
 
 				if e := a.Session.Messages[a.selected].Evidence; e != nil {
 					if e.Target != "" {
-						return a.edit("file", "", e.Target, -1)
+						return a.edit("file", e.Target, -1)
 					}
 					if e.Diff != "" {
 						a.notice = "this older row has no original file path"
@@ -107,10 +107,10 @@ func (a *App) chatKey(k tea.KeyMsg) tea.Cmd {
 					}
 				}
 			}
-			if len(lines) > 0 && lines[a.chatCursor].Block >= 0 {
-				return a.editCursorBlock(lines[a.chatCursor])
+			if len(lines) == 0 {
+				return nil
 			}
-			return a.runCommand("blocks here")
+			return a.openAnswer(lines[a.chatCursor])
 		case "i":
 			a.focus, a.Prompt.Mode = "prompt", "insert"
 			return nil

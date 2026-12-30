@@ -38,7 +38,7 @@
 
 **the chat stays available during a command.** this is the default outside blocks mode. `/jobs` opens current-session jobs and `/history` opens saved output. the agent receives a start receipt and bounded completion evidence. background jobs still end when wraith exits.
 
-**the agent cannot inspect a job.** `task_output` and `task_search` come from the `tasks` package; `:shroud` shows whether it is loaded. they are restricted to shared jobs in the current conversation. explicit hide-output approval denies reads. use `ctrl+g` in that output reader to share it. blocks-mode and scratch sharing is otherwise off unless `packages.approval.share` or, for shells, `terminal.share` is on.
+**the agent cannot inspect a job.** `task_output` and `task_search` come from the `tasks` package; `:shroud` shows whether it is loaded. they are restricted to shared jobs in the current conversation. explicit hide-output approval denies reads. use `ctrl+g` in that output reader to share it. blocks-mode and scratch sharing is otherwise off unless `packages.approval.share` or, for shells, `packages.rift.share` is on.
 
 **the agent stopped in the middle of a task.** in auto and dangerous mode, reaching `execution.tool_calls` ends the current turn; the agent continues when a background job finishes or you send a prompt. `0` turns the limit off. a job notice is stored and the assistant is called while you type; your draft is never replaced. if the status line says a command approval or compaction question is waiting, the assistant is paused on it: it opens when your input is free, or run `/pending`.
 
@@ -62,7 +62,7 @@
 
 **another writer owns the data directory.** close the other instance or use separate `--data-dir`, `--config-dir` and `--cache-dir` paths. do not remove a live writer's lock.
 
-**the interface is cramped.** the minimum is 50 columns by 18 rows. use a larger terminal for long commands, tables and a shell beside the conversation. reduce `terminal.split_width` if the conversation needs more width.
+**the interface is cramped.** the minimum is 50 columns by 18 rows. use a larger terminal for long commands, tables and a shell beside the conversation. reduce `packages.rift.side_width` if the conversation needs more width.
 
 **transparency or fonts look different.** wraith controls cell colors and can inherit the host background. actual opacity, blur and fonts belong to the terminal/compositor. an inherited background does not make an opaque host transparent. screenshots use the documented terminal setup, not a claim that every host looks identical.
 

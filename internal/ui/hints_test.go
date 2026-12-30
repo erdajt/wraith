@@ -33,7 +33,7 @@ func TestKeyHintsUseActionColorsWithoutChangingText(t *testing.T) {
 }
 
 func TestActionHintColorsReachRenderedViews(t *testing.T) {
-	for _, name := range []string{"footer", "busy", "reader", "approval", "terminal", "small"} {
+	for _, name := range []string{"footer", "busy", "reader", "approval", "small"} {
 		t.Run(name, func(t *testing.T) {
 			a := fixture(t)
 			a.width, a.height = 120, 40
@@ -57,11 +57,6 @@ func TestActionHintColorsReachRenderedViews(t *testing.T) {
 				a.packageQuestion(&packageDialog{runtime: a.plugins, spec: plugin.Dialog{Title: "run it", Hint: "esc rejects", Items: []plugin.DialogItem{{ID: "run", Label: "run"}}}}).open()
 				view = strings.Join(a.menuFrame(), "\n")
 				want["esc rejects"] = p.HintCancel
-			case "terminal":
-				_, shell := shellFixture(a, "scratch", terminal.NewScreen(118, 20, 0))
-				shell.Pending = "printf staged"
-				view = a.View()
-				want["esc dismisses"] = p.HintCancel
 			case "small":
 				a.width = 40
 				view = a.View()
@@ -157,7 +152,6 @@ func TestPickerAndHelpHintsUseActionColors(t *testing.T) {
 func TestNoticeHintsFollowRemappedKeysAndPreserveText(t *testing.T) {
 	a := fixture(t)
 	a.Config.Keys["send"], a.Config.Keys["cancel"] = "f7", "f8"
-	a.Config.Keys["terminal_unfocus"] = "f9"
 	p := a.Config.Palette()
 
 	for _, tc := range []struct{ text, hint, color string }{

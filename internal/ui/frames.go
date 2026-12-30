@@ -124,7 +124,7 @@ func frame(content []string, w int, p palette, inherit bool, fg, bg string) []st
 	return append(rows, wrap(ink(p.Border, "╰"+strings.Repeat("─", w-2)+"╯")))
 }
 
-// shellLines draws a shell's screen for a window's inside, under what is staged for it and what ended it.
+// shellLines draws a shell's screen for a window's inside, under what ended it.
 func (a *App) shellLines(pane *pane, w, h int, focused bool) []string {
 	p := a.Config.Palette()
 	cfg := a.Config.Terminal
@@ -140,11 +140,7 @@ func (a *App) shellLines(pane *pane, w, h int, focused bool) []string {
 		bg = color(cfg.Background, true)
 	}
 	a.fitShell(pane, w, h)
-	lines := pane.Screen.Lines(focused && pane.Pending == "" && pane.Err == "", fg, bg)
-	if pane.Pending != "" && len(lines) >= 2 {
-		lines[len(lines)-2] = " " + keyHints("enter inserts · r tracked run · e edits · esc dismisses", p)
-		lines[len(lines)-1] = ink(p.Accent, ansi.Truncate(pane.Pending, w, "…"))
-	}
+	lines := pane.Screen.Lines(focused && pane.Err == "", fg, bg)
 	if pane.Err != "" && len(lines) > 0 {
 		lines[len(lines)-1] = ink(p.Warn, a.noticeText(pane.Err, p))
 	}

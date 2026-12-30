@@ -8,25 +8,25 @@ import (
 	"github.com/erdajt/wraith/internal/session"
 )
 
-func TestShellSizeSettingsPersist(t *testing.T) {
+func TestSettingsPersist(t *testing.T) {
 	a := fixture(t)
-	a.settingMenu("terminal.overlay_width")
+	a.settingMenu("terminal.background")
 
 	if len(a.popup.Items) == 0 {
-		t.Fatal("missing width choices")
+		t.Fatal("missing choices")
 	}
 
-	a.set("terminal.overlay_width", "0.9")
-	a.set("terminal.overlay_height", "0.9")
+	a.set("terminal.background", "theme")
+	a.set("terminal.scrollback", "900")
 	c, err := config.Load(a.Paths.Config + "/config.yaml")
-	if err != nil || c.Terminal.OverlayWidth != 0.9 || c.Terminal.OverlayHeight != 0.9 {
+	if err != nil || c.Terminal.Background != "theme" || c.Terminal.Scrollback != 900 {
 		t.Fatalf("not persisted: %+v %v", c, err)
 	}
 
-	a.set("terminal.split_width", "0.99")
+	a.set("terminal.scrollback", "200000")
 
-	if a.Config.Terminal.SplitWidth != 0.4 {
-		t.Fatal("invalid width accepted")
+	if a.Config.Terminal.Scrollback != 900 {
+		t.Fatal("invalid depth accepted")
 	}
 }
 

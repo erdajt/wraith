@@ -24,7 +24,7 @@ func (e *engine) installTerminals(api *lua.LTable) {
 		L.Push(lua.LString(id))
 		return 1
 	}))
-	for _, name := range []string{"restart", "share", "send"} {
+	for _, name := range []string{"restart", "send"} {
 		table.RawSetString(name, L.NewFunction(func(L *lua.LState) int {
 			id := L.CheckString(1)
 			buffer, err := e.previewSurfaces().Buffer(id)
@@ -38,13 +38,6 @@ func (e *engine) installTerminals(api *lua.LTable) {
 					L.RaiseError("terminals.send takes 1 byte to 64 kib of input")
 				}
 				effect.Data = text
-			}
-			if name == "share" && L.GetTop() > 1 {
-				window := L.CheckString(2)
-				if _, err := e.previewSurfaces().Window(window); err != nil {
-					L.RaiseError("terminals.share: %s is not a window", window)
-				}
-				effect.Data = window
 			}
 			e.emit(L, effect)
 			return 0

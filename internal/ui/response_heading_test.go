@@ -204,7 +204,7 @@ func TestResponseHeadingRequiresCurrentAssistantWork(t *testing.T) {
 	requests(a)
 	a.width, a.height, a.frame = 100, 30, 7
 	a.Session.Messages = []session.Message{{Role: "user", Content: "old prompt"}, {Role: "assistant", Content: "finished answer"}}
-	a.runOwn("sleep 30", "block")
+	runOwn(t, a, "sleep 30")
 	if len(a.jobs.Snapshot()) != 1 || a.activeRun.AgentRequested || a.activeAnswer(a.commandActivity(a.conversation)) != -1 {
 		t.Fatal("direct user command animated an old answer")
 	}

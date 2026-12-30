@@ -23,7 +23,7 @@ func TestBackgroundCheckpointIncludesEditorAcceptedDuringItsRead(t *testing.T) {
 	if err := os.WriteFile(path, []byte("original"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	first := a.edit("file", "", path, -1)
+	first := a.edit("file", path, -1)
 	if first == nil || !a.editing {
 		t.Fatal("the actual file editor did not open")
 	}

@@ -266,8 +266,8 @@ end
 | `window_changed` | view focus or visible window geometry changes |
 | `buffer_changed` | canonical surface text changes |
 | `jobs_changed` | bounded native job metadata changes |
-| `terminals_changed` | a shell starts, ends, is shown, hidden, resized or has a command staged |
-| `terminal_wanted` | wraith wants a shell shown: `ctx.data.reason` is `stage` (a command waits for the shell that is shown; `ctx.data.buffer` names the one used last, or is empty) or `toggle` (`ctx.data.name` is `scratch` or `side`) |
+| `terminals_changed` | a shell starts, ends, is shown, hidden or resized |
+| `row_opened` | enter on an answer: `ctx.data.message` is its zero-based index, and on a code block `ctx.data.block` the id that [`blocks.get`](lua/workspace.md#terminals) takes. with no listener wraith shows the block whole |
 | `environment_changed` | variable names, redacted comments or scope change |
 | `response_finished` | an active model response stops; compaction is excluded |
 | `status_changed` | what [`ctx.status`](lua/workspace.md#the-status) says has changed: mode, focus, provider, model, agents, running commands, or the count of tokens by a step of 256 |

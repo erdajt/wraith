@@ -109,7 +109,6 @@ func load(parent context.Context, directory string, c config.Config, actions []s
 	e.installWorkspaceQueries(api)
 	e.installConversations(api)
 	e.installTerminals(api)
-	e.installBlocks(api)
 	e.installPlugins(api)
 	e.installSchedule(api)
 	e.installStatus(api)

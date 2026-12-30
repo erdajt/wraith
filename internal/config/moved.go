@@ -4,21 +4,36 @@ import (
 	"fmt"
 	"regexp"
 	"slices"
+	"strings"
 	"time"
 )
 
 // moved are the settings a package has now, with what an older build wrote when the user had chosen nothing.
 var moved = []struct{ from, owner, name, unchosen string }{
-	{"mode", "approval", "mode", "manual"},
-	{"auto_share", "approval", "share", "mode"},
-	{"command_timeout", "command", "timeout", "10m"},
-	{"foreground_wait", "command", "wait", "2m"},
+	{"execution.mode", "approval", "mode", "manual"},
+	{"execution.auto_share", "approval", "share", "mode"},
+	{"execution.command_timeout", "command", "timeout", "10m"},
+	{"execution.foreground_wait", "command", "wait", "2m"},
+	{"terminal.overlay_width", "rift", "scratch_width", "0.7"},
+	{"terminal.overlay_height", "rift", "scratch_height", "0.6"},
+	{"terminal.split_width", "rift", "side_width", "0.4"},
+	{"terminal.share", "rift", "share", "false"},
+	{"keys.terminal_overlay", "rift", "scratch_key", "alt+e"},
+	{"keys.terminal_split", "rift", "side_key", "alt+s"},
+	{"keys.terminal_unfocus", "rift", "unfocus_key", `ctrl+\`},
 }
+
+// shellActions are actions a key could be mapped to before the shells were a package's, with the setting for that key.
+// a mapping the setting cannot stand for shows the shell used last.
+var shellActions = map[string]string{"terminal.overlay": "scratch_key", "terminal.side": "side_key"}
+
+// chord is a key that types nothing, as a mapping names it.
+var chord = regexp.MustCompile(`(?i)^<([CAM]-[^<>]+|F\d+)>$`)
 
 // Unknown says that there is no such setting, or where one is now that a package has taken over.
 func Unknown(path string) error {
 	for _, m := range moved {
-		if path == "execution."+m.from {
+		if path == m.from {
 			return fmt.Errorf("%s is now packages.%s.%s, an option of the %s package", path, m.owner, m.name, m.owner)
 		}
 	}
@@ -27,10 +42,11 @@ func Unknown(path string) error {
 
 // Misplaced says where a setting went that settings from a script still hold under its old name.
 func Misplaced(fields map[string]any) error {
-	execution, _ := fields["execution"].(map[string]any)
 	for _, m := range moved {
-		if _, there := execution[m.from]; there {
-			return Unknown("execution." + m.from)
+		group, name, _ := strings.Cut(m.from, ".")
+		settings, _ := fields[group].(map[string]any)
+		if _, there := settings[name]; there {
+			return Unknown(m.from)
 		}
 	}
 	return nil
@@ -38,40 +54,74 @@ func Misplaced(fields map[string]any) error {
 
 // carryMoved gives a package what a file says under the old name of one of its settings, and reports whether the file
 // had any. what the file already says under the new name holds, and what no user chose is not carried over. sharing
-// everything unasked went for the shells as well, which are no business of a package. the first three versions wrote
-// that nothing is shared for everyone.
+// everything unasked went for the shells as well, and so did the key that shares an output. the first three versions
+// wrote that nothing is shared for everyone.
 func carryMoved(fields map[string]any) (bool, error) {
-	execution, _ := fields["execution"].(map[string]any)
 	version, found := fmt.Sprint(fields["version"]), false
 	for _, m := range moved {
-		value, ok := execution[m.from]
+		group, name, _ := strings.Cut(m.from, ".")
+		settings, _ := fields[group].(map[string]any)
+		value, ok := settings[name]
 		if !ok {
 			continue
 		}
-		delete(execution, m.from)
+		delete(settings, name)
 		found = true
 
 		switch {
-		case value == true:
+		case m.owner == "approval" && value == true:
 			value = "on"
-		case value == false:
+		case m.owner == "approval" && value == false:
 			value = "off"
-		case m.from == "mode" && value == "agent":
+		case name == "mode" && value == "agent":
 			value = "manual"
 		case m.owner == "command":
 			value = bounded(value)
 		}
-		if m.from == "auto_share" && value == "on" {
-			if err := put(fields, true, "terminal", "share"); err != nil {
+		if name == "auto_share" && value == "on" {
+			if err := put(fields, true, "packages", "rift", "share"); err != nil {
 				return false, err
 			}
 		}
-		if value == nil || value == m.unchosen || m.from == "auto_share" && value == "off" && slices.Contains([]string{"1", "2", "3"}, version) {
+		if value == nil || fmt.Sprint(value) == m.unchosen || name == "auto_share" && value == "off" && slices.Contains([]string{"1", "2", "3"}, version) {
 			continue
 		}
 		if err := put(fields, value, "packages", m.owner, m.name); err != nil {
 			return false, err
 		}
+	}
+
+	keys, _ := fields["keys"].(map[string]any)
+	if share := keys["output_share"]; share != nil && share != "ctrl+g" && version != "5" {
+		if err := put(fields, share, "packages", "rift", "share_key"); err != nil {
+			return false, err
+		}
+		found = true
+	}
+
+	kept := []any{}
+	mappings, _ := fields["keymaps"].([]any)
+	for _, entry := range mappings {
+		mapping, _ := entry.(map[string]any)
+		setting := shellActions[fmt.Sprint(mapping["action"])]
+		if setting == "" {
+			kept = append(kept, entry)
+			continue
+		}
+		found = true
+		packages, _ := fields["packages"].(map[string]any)
+		shells, _ := packages["rift"].(map[string]any)
+		if key, _ := mapping["keys"].(string); shells[setting] == nil && mapping["mode"] == "*" && chord.MatchString(key) {
+			if err := put(fields, key, "packages", "rift", setting); err != nil {
+				return false, err
+			}
+			continue
+		}
+		mapping["action"] = "command.terminal"
+		kept = append(kept, entry)
+	}
+	if len(mappings) > 0 {
+		fields["keymaps"] = kept
 	}
 	return found, nil
 }

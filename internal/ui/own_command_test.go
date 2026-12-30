@@ -2,14 +2,12 @@ package ui
 
 import (
 	"context"
-	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/erdajt/wraith/internal/editor"
+	"github.com/erdajt/wraith/internal/plugin"
 	"github.com/erdajt/wraith/internal/runner"
 	"github.com/erdajt/wraith/internal/session"
 )
@@ -21,6 +19,20 @@ wraith.commands.create("own", function(ctx)
 		if not started.data.ok then wraith.notify(started.data.error.message) end
 	end)
 end, "run a command by hand", { arguments = true })`
+
+// runOwn starts a command as the user's own where no package is loaded.
+func runOwn(t *testing.T, a *App, command string) {
+	t.Helper()
+	work, err := a.jobWork(plugin.WorkspaceQuery{Owner: "hands", Options: plugin.WorkspaceOptions{Command: command, Own: true}}, nil)
+	if err == nil {
+		a.jobs.SetLimit(a.Config.Execution.MaxJobs)
+		err = a.jobs.Start(context.Background(), work.record, work.timeout)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.ownStarted(work.record)
+}
 
 // TestABlockTheUserRunsStartsAtOnce and is saved. the assistant is given the output and goes on with it where a gate
 // says so; anywhere else the user watches it, and is told how it ended.
@@ -75,7 +87,7 @@ func TestACommandOfTheUserLeavesARequestAlone(t *testing.T) {
 	a.Prompt.Set("half a thought")
 	asksAbout(t, a, "theirs")
 	held := a.held
-	a.runOwn("printf mine", "block")
+	runOwn(t, a, "printf mine")
 	mine := a.activeRun.ID
 	a.acceptJob(runner.Record{ID: session.ID(), CallName: "work"}, false)
 	if a.activeRun.ID != mine {
@@ -97,49 +109,14 @@ func TestACommandOfTheUserLeavesARequestAlone(t *testing.T) {
 	}
 }
 
-// TestAStagedCommandRunsOnRequest without another question, and one that cannot start leaves nothing behind.
-func TestAStagedCommandRunsOnRequest(t *testing.T) {
-	a := askingApp(t)
-	marker := filepath.Join(t.TempDir(), "ran")
-	_, p := liveShell(t, a, "scratch")
-	p.Pending = "touch wraith::NOBODY"
-	a.terminalKey(key("r"))
-	if len(a.jobs.Snapshot()) != 0 || !strings.Contains(a.notice, "cannot run") {
-		t.Fatalf("%q", a.notice)
-	}
-	p.Pending = "touch " + editor.Quote(marker)
-	a.terminalKey(key("r"))
-	if a.popup != nil || len(a.jobs.Snapshot()) != 1 {
-		t.Fatalf("%+v %q", a.popup, a.notice)
-	}
-	finishJobs(t, a)
-	if _, err := os.Stat(marker); err != nil {
-		t.Fatal(err)
-	}
-}
-
-// TestCommandsOfTheUserStartWhileTheAssistantWrites and wait only for files that are being saved or restored.
+// TestCommandsOfTheUserStartWhileTheAssistantWrites and leave the reply alone.
 func TestCommandsOfTheUserStartWhileTheAssistantWrites(t *testing.T) {
-	a := askingApp(t)
+	a := pluginFixture(t, runsByHand)
 	a.busy = true
-	a.runOwn("printf now", "block")
-	if len(a.jobs.Snapshot()) != 1 || !a.busy {
-		t.Fatalf("%d jobs, %q", len(a.jobs.Snapshot()), a.notice)
+	plays(t, a, a.runCommand("own printf now"), "the command", func() bool { return len(records(t, a)) == 1 })
+	if !a.busy {
+		t.Fatalf("the reply ended: %q", a.notice)
 	}
-	a.busy = false
-	finishJobs(t, a)
-
-	a.historyWork = &historyOperation{}
-	a.runOwn("printf one", "block")
-	a.runOwn("printf two", "block")
-	if a.settleDeferred(); len(a.jobs.Snapshot()) != 0 {
-		t.Fatal("a command started beside a restore")
-	}
-	a.historyWork = nil
-	if a.settleDeferred(); len(a.jobs.Snapshot()) != 2 {
-		t.Fatalf("%d jobs, %q", len(a.jobs.Snapshot()), a.notice)
-	}
-	finishJobs(t, a)
 }
 
 // TestACommandOfAPackageForTheUserWaitsForTheirFiles and is no way for a call to pass as the user's own.

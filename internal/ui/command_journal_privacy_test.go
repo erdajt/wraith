@@ -10,7 +10,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/erdajt/wraith/internal/editor"
 	"github.com/erdajt/wraith/internal/ollama"
 	"github.com/erdajt/wraith/internal/runner"
 	"github.com/erdajt/wraith/internal/session"
@@ -40,8 +39,8 @@ func TestCommandJournalPrivacyAfterUnset(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer gate.Close()
-			command := "read ready < " + editor.Quote(gatePath) + "; printf '%s\n' wraith::TOKEN " + editor.Quote(url.QueryEscape(secret))
-			a.runOwn(command, "block")
+			command := "read ready < " + "'" + gatePath + "'" + "; printf '%s\n' wraith::TOKEN " + "'" + url.QueryEscape(secret) + "'"
+			runOwn(t, a, command)
 			id := a.activeRun.ID
 			if jobs := a.jobs.Snapshot(); len(jobs) != 1 || !jobs[0].Record.Finished.IsZero() {
 				t.Fatal("gated command did not start")

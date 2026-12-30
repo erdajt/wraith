@@ -9,26 +9,19 @@ import (
 	"github.com/erdajt/wraith/internal/editor"
 	"github.com/erdajt/wraith/internal/fsutil"
 	"github.com/erdajt/wraith/internal/session"
-	"github.com/erdajt/wraith/internal/terminal"
 	"github.com/erdajt/wraith/internal/vim"
 )
 
-type stagedEdit struct {
-	PTY                  *terminal.PTY
-	Shell, Path, Pending string
-}
-
 type editedMsg struct {
-	owner          *conversation
-	Change         *fileChange
-	Staged         *stagedEdit
-	Kind, Language string
-	SessionID      string
-	Input          *vim.Buffer
-	Draft          string
-	File           *editor.File
-	Index          int
-	Err            error
+	owner     *conversation
+	Change    *fileChange
+	Kind      string
+	SessionID string
+	Input     *vim.Buffer
+	Draft     string
+	File      *editor.File
+	Index     int
+	Err       error
 }
 
 type editorCompletion struct {
@@ -43,7 +36,7 @@ type editorCompletion struct {
 
 // edit prepares an editing file and hands terminal control to the configured editor.
 // the editor takes the terminal, so it waits for a reply being written, which could not be read behind it.
-func (a *App) edit(kind, language, text string, index int) tea.Cmd {
+func (a *App) edit(kind, text string, index int) tea.Cmd {
 	if a.pendingFileEdit != nil && kind == "file" {
 		a.notice = "a saved file edit is waiting for file history"
 		return nil
@@ -71,7 +64,7 @@ func (a *App) edit(kind, language, text string, index int) tea.Cmd {
 				a.notice = "the file editor was set aside when the conversation changed"
 				return nil
 			}
-			return a.edit(kind, language, text, index)
+			return a.edit(kind, text, index)
 		})
 	}
 	if a.busy {
@@ -81,20 +74,6 @@ func (a *App) edit(kind, language, text string, index int) tea.Cmd {
 	if a.demo {
 		a.notice = "external editing is disabled in demo mode"
 		return nil
-	}
-
-	var staged *stagedEdit
-	if kind == "staged" {
-		p := a.shells[a.lastShell]
-		if p == nil {
-			a.notice = "staged shell no longer exists"
-			return nil
-		}
-		if p.Pending == "" || p.PasteID != "" {
-			a.notice = "wait for insertion acknowledgement before editing the staged command"
-			return nil
-		}
-		staged = &stagedEdit{PTY: p.PTY, Shell: a.lastShell, Path: p.Path, Pending: p.Pending}
 	}
 
 	var change *fileChange
@@ -152,26 +131,6 @@ func (a *App) edit(kind, language, text string, index int) tea.Cmd {
 			return nil
 		}
 		text = a.messageAt(index)
-	case "block", "staged":
-		ext = editor.Extension(language)
-		if err := a.refreshVariables(); err != nil {
-			a.notice = err.Error()
-			return nil
-		}
-		if _, err := a.Variables.Validate(text, true); err != nil {
-			a.notice = err.Error()
-			return nil
-		}
-		if ext == ".sh" {
-			var err error
-			text, err = a.Variables.Shell(text)
-			if err != nil {
-				a.notice = err.Error()
-				return nil
-			}
-		} else {
-			text, _ = a.Variables.Expand(text)
-		}
 	}
 
 	f, err := editor.Prepare(filepath.Join(a.Paths.Cache, "edits"), ext, text)
@@ -194,7 +153,7 @@ func (a *App) edit(kind, language, text string, index int) tea.Cmd {
 	a.editorOrigin = &editorOrigin{owner: owner}
 	a.editorOrigin.capture(a)
 	return tea.ExecProcess(cmd, func(err error) tea.Msg {
-		return editedMsg{owner: owner, Kind: kind, Language: language, File: f, Index: index, Err: err, Staged: staged, Change: change, SessionID: sessionID, Input: draft.Input, Draft: draft.Draft}
+		return editedMsg{owner: owner, Kind: kind, File: f, Index: index, Err: err, Change: change, SessionID: sessionID, Input: draft.Input, Draft: draft.Draft}
 	})
 }
 
@@ -224,7 +183,7 @@ func (a *App) editResponse() tea.Cmd {
 	if i >= 0 && a.Session.Messages[i].Role == "user" {
 		return a.confirmFork(i)
 	}
-	return a.edit("response", "", "", i)
+	return a.edit("response", "", i)
 }
 
 // receiveEdit accepts only the active editor and its still-current callers.
@@ -467,135 +426,6 @@ func (a *App) applyEditedText(m editedMsg, text string, saved bool, err error) (
 		applied = true
 		a.Session = candidate
 		a.notice = "response edited · original archived"
-	case "block", "staged":
-		if m.Kind == "staged" {
-			if m.Staged == nil {
-				a.notice = "staged edit has no shell target"
-				return nil, applied
-			}
-			p := a.shells[m.Staged.Shell]
-			if p == nil || p.PTY != m.Staged.PTY || p.Path != m.Staged.Path || p.Pending != m.Staged.Pending || p.PasteID != "" {
-				a.notice = "staged command changed while the editor was open"
-				return nil, applied
-			}
-		}
-		if m.Kind == "staged" && strings.TrimSpace(text) == "" {
-			a.notice = "empty staged command rejected"
-			return nil, applied
-		}
-		if strings.Contains(text, "wraith::") {
-			if editor.Extension(m.Language) != ".sh" {
-				a.notice = "resolve private references in the source before saving"
-				return nil, applied
-			}
-			if err := a.refreshVariables(); err != nil {
-				a.notice = err.Error()
-				return nil, applied
-			}
-			text, err = a.Variables.Shell(text)
-			if err != nil {
-				a.notice = err.Error()
-				return nil, applied
-			}
-		}
-
-		path, command, e := editor.Stage(filepath.Join(a.Paths.Data, "snippets"), m.Language, text)
-		if e != nil {
-			a.notice = e.Error()
-			return nil, applied
-		}
-
-		applied = true
-		snippet := pane{Path: path, Language: m.Language, Pending: command}
-		if m.Kind == "staged" {
-			return a.stage(m.Staged.Shell, snippet, true), applied
-		}
-		return a.stageSnippet(snippet), applied
 	}
 	return nil, applied
-}
-
-// stageSnippet hands an edited snippet to the shell the user works in, and asks an extension for one when none is
-// shown.
-func (a *App) stageSnippet(snippet pane) tea.Cmd {
-	id, shell := a.shell()
-	if shell == nil {
-		if id = a.lastShell; a.shells[id] == nil {
-			id = ""
-		}
-	}
-	if id != "" && a.shellShown(id) {
-		return a.stage(id, snippet, false)
-	}
-	if len(a.pluginManifest.Listeners["terminal_wanted"]) == 0 {
-		a.notice = "saved snippet at " + snippet.Path + " · no extension offers a shell to stage it in"
-		return nil
-	}
-	wanted, err := a.queuePluginData("", "terminal_wanted", "", map[string]any{"buffer": id, "name": "", "reason": "stage"}, nil)
-	if err != nil {
-		a.notice = "saved snippet at " + snippet.Path + " · " + err.Error()
-		return nil
-	}
-	a.snippet = &snippet
-	a.notice = "saved snippet at " + snippet.Path + " · it is staged once a shell opens"
-	return wanted
-}
-
-// takeSnippet stages the snippet that waits for a shell in this one, once it runs.
-func (a *App) takeSnippet(id string) tea.Cmd {
-	p, snippet := a.shells[id], a.snippet
-	if snippet == nil || p == nil || p.PTY == nil || p.Err != "" {
-		return nil
-	}
-	a.snippet = nil
-	return a.stage(id, *snippet, false)
-}
-
-// wantShell asks the extension that owns the shells for one by name, for a key bound before shells were an extension.
-func (a *App) wantShell(name string) tea.Cmd {
-	if len(a.pluginManifest.Listeners["terminal_wanted"]) == 0 {
-		a.notice = "no extension offers a shell"
-		return nil
-	}
-	wanted, err := a.queuePluginData("", "terminal_wanted", "", map[string]any{"buffer": "", "name": name, "reason": "toggle"}, nil)
-	if err != nil {
-		a.notice = err.Error()
-	}
-	return wanted
-}
-
-// stage places a saved snippet before a shell's prompt, unless an earlier one still waits there.
-func (a *App) stage(id string, snippet pane, replace bool) tea.Cmd {
-	p := a.shells[id]
-	if p == nil || p.PTY == nil {
-		a.notice = "saved snippet at " + snippet.Path + "; shell could not start"
-		return nil
-	}
-	if !replace && (p.Pending != "" || p.PasteID != "") {
-		a.notice = "previous command is still staged · new snippet saved at " + snippet.Path
-		return nil
-	}
-	p.Path, p.Language = snippet.Path, snippet.Language
-	if snippet.Pending == "" {
-		a.notice = "saved " + snippet.Path + " · no interpreter mapped for " + snippet.Language
-		return nil
-	}
-	p.Pending = snippet.Pending
-	return a.insertSaved(id)
-}
-
-// editStaged reopens a staged snippet using its saved language and contents.
-func (a *App) editStaged(id string) tea.Cmd {
-	p := a.shells[id]
-	if p == nil || p.Path == "" {
-		return nil
-	}
-	a.lastShell = id
-
-	b, err := fsutil.ReadLimit(p.Path, 4<<20)
-	if err != nil {
-		a.notice = err.Error()
-		return nil
-	}
-	return a.edit("staged", p.Language, string(b), -1)
 }

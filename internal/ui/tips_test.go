@@ -48,7 +48,7 @@ func TestTipsOffNameNoKeyAnywhere(t *testing.T) {
 		look("a question")
 		picks(t, a, a.conversation, "reject")
 		plays(t, a, nil, "the answer", func() bool { return a.taken() == nil })
-		a.runOwn("sleep 30", "block")
+		runOwn(t, a, "sleep 30")
 		drain(t, a)
 		a.runCommand("/history " + a.activeRun.ID)
 		look("a command's output")
@@ -56,8 +56,8 @@ func TestTipsOffNameNoKeyAnywhere(t *testing.T) {
 		finishJobs(t, a)
 		a.popup = nil
 
-		if block := screens["a reply with a block and a failed request"]; !strings.Contains(block, "ls -la") || !strings.Contains(block, "thought for 2s") || strings.Contains(block, "/blocks") != tips {
-			t.Errorf("tips %v: the reply is not drawn with its block and its thinking row, or names /blocks:\n%s", tips, block)
+		if block := screens["a reply with a block and a failed request"]; !strings.Contains(block, "ls -la") || !strings.Contains(block, "thought for 2s") || strings.Contains(block, "enter opens") != tips {
+			t.Errorf("tips %v: the reply is not drawn with its block and its thinking row, or names its key:\n%s", tips, block)
 		}
 		if output := screens["a command's output"]; !strings.Contains(output, "command output") {
 			t.Errorf("tips %v: the command's output is not on screen:\n%s", tips, output)

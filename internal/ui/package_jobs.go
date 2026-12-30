@@ -84,6 +84,20 @@ func (a *App) startJob(state *workspaceQueryState) tea.Cmd {
 	return a.advanceHistory()
 }
 
+// ownStarted shows the user what came of a command of their own, or lets the assistant wait for it where it is given
+// the output.
+func (a *App) ownStarted(record runner.Record) {
+	record.Status = "starting"
+	a.activeRun = record
+	a.notice = "command running · " + shortID(record.ID) + " · /jobs shows live output"
+	if record.ShareOutput {
+		a.agentStopped = false
+		a.progressed()
+	} else if a.popup == nil {
+		a.showRun(record, "")
+	}
+}
+
 // mayStart reports why a job of a call must not start any more: a new prompt takes the place of its turn, or what
 // allowed the call no longer does.
 func (a *App) mayStart(call *toolCall) (err error) {

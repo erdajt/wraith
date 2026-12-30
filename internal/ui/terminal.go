@@ -30,10 +30,7 @@ func (a *App) shell() (string, *pane) {
 
 // shellFocused reports whether a shell has the keys.
 func (a *App) shellFocused() bool {
-	id, p := a.shell()
-	if p != nil {
-		a.lastShell = id
-	}
+	_, p := a.shell()
 	return p != nil
 }
 
@@ -83,9 +80,6 @@ func (a *App) settleShells() tea.Cmd {
 		}
 		return gone
 	})
-	if id, shell := a.shell(); shell != nil {
-		commands = append(commands, a.takeSnippet(id))
-	}
 	return tea.Batch(commands...)
 }
 
@@ -124,7 +118,7 @@ func (a *App) startShell(buffer plugin.SurfaceBuffer) tea.Cmd {
 		if p.Owner == buffer.Owner && p.Name == buffer.Name {
 			a.adrift = slices.Delete(a.adrift, i, i+1)
 			a.shells[buffer.ID] = p
-			return a.takeSnippet(buffer.ID)
+			return nil
 		}
 	}
 	for len(a.adrift) > 0 && len(a.shells)+len(a.adrift) >= plugin.MaxTerminals {
@@ -133,7 +127,7 @@ func (a *App) startShell(buffer plugin.SurfaceBuffer) tea.Cmd {
 	}
 	p := &pane{Owner: buffer.Owner, Name: buffer.Name, Spec: *buffer.Terminal, Screen: terminal.NewScreen(80, 24, a.scrollback(*buffer.Terminal))}
 	a.shells[buffer.ID] = p
-	return tea.Batch(a.launch(buffer.ID, p), a.takeSnippet(buffer.ID))
+	return a.launch(buffer.ID, p)
 }
 
 // scrollback is the history a terminal keeps: what it asked for, or the configured depth.
@@ -197,7 +191,7 @@ func (a *App) holder(id string, running *terminal.PTY) string {
 	return ""
 }
 
-// drifted keeps an adrift shell's screen and staged command current, so the buffer that adopts it misses nothing.
+// drifted keeps an adrift shell's screen and what became of its text current, so the buffer that adopts it misses nothing.
 func (a *App) drifted(running *terminal.PTY, output *terminalMsg, paste *pasteMsg) tea.Cmd {
 	at := slices.IndexFunc(a.adrift, func(p *pane) bool { return p.PTY == running })
 	if at < 0 {
@@ -220,9 +214,7 @@ func (a *App) drifted(running *terminal.PTY, output *terminalMsg, paste *pasteMs
 		}
 	case paste.Event.ID == p.PasteID:
 		p.Paste = nil
-		if p.PasteID = ""; paste.Event.Status == "inserted" {
-			p.Pending = ""
-		}
+		p.PasteID = ""
 	}
 	return a.readShell("", running)
 }
@@ -281,7 +273,7 @@ func (a *App) terminalItems() []any {
 		items = append(items, map[string]any{
 			"id": fmt.Sprintf("terminal:%s:%d:%d", id, p.Started.UnixNano(), p.Restarts), "buffer": id, "name": p.Name, "owner": p.Owner,
 			"index": index, "generation": p.Restarts, "visible": a.shellShown(id), "running": p.PTY != nil && p.Err == "",
-			"width": p.Screen.Width, "height": p.Screen.Height, "started": p.Started.UnixMilli(), "focused": id == focused, "error": p.Err, "exited": p.Exited, "staged": p.Pending != "",
+			"width": p.Screen.Width, "height": p.Screen.Height, "started": p.Started.UnixMilli(), "focused": id == focused, "error": p.Err, "exited": p.Exited,
 		})
 	}
 	return items

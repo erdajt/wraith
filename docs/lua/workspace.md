@@ -43,7 +43,8 @@ all methods take an options table and callback, then return an opaque query ID. 
 | `environment.list` | none | variable names, redacted comments and scope |
 | `terminals.list` | none | every shell's buffer, name, dimensions and status |
 | `terminals.text` | `buffer`, `shared` | what a shell has printed, as lines |
-| `blocks.list` | none | the commands the assistant suggested and that can still be run |
+| `blocks.list` | none | the code blocks of the assistant's answers |
+| `blocks.get` | `id` | the text of one |
 | `model.ask` | `messages`, `format`, `max_tokens`, `timeout_ms` | what the model answered |
 | `editor.open` | `text`, `language` | what the user made of a text |
 | `terminals.paste` | `buffer`, `text`, `direct` | whether a shell has a text on its line |
@@ -326,16 +327,15 @@ behind `wraith.capabilities.terminals`, a shell is a buffer. `wraith.terminals.o
 
 | call | effect |
 | --- | --- |
-| `terminals.list({}, callback)` | `{ items }`; each item has `id` and `buffer` (the buffer's id), `name`, `owner`, `index`, `generation`, `visible`, `focused` (the keys go to it), `started` in milliseconds, `running`, `exited`, `staged`, `width`, `height` and `error` |
-| `terminals.text({ buffer }, callback)` | `{ buffer, lines, truncated, generation }`: what the shell has printed, the newest lines that fit 192 KiB. with `shared = true`, behind `wraith.capabilities.terminals_shared`, `text` in place of `lines`: what the assistant may read, with private values hidden before anything is cut |
-| `terminals.restart(buffer)` | ends the program and starts it again in the same buffer; `generation` grows and a staged command is kept |
-| `terminals.share(buffer[, window])` | shares with the assistant, as evidence, the text selected in `window`, else the text last read with `terminals.text`, else the screen |
-| `blocks.list({}, callback)` | `{ items }`, oldest first; each item has `id`, `number`, `language`, `first`, `text`, `message`, `answer` and `selected`. behind `wraith.capabilities.blocks` |
-| `blocks.act(id, action)` | `edit` opens the command in the editor, `run` starts it at once, `view` shows it whole; an id the conversation no longer holds is refused with a notice |
-| `terminals.send(buffer, text)` | types up to 64 KiB into the program; refused while a command is staged or being placed |
+| `terminals.list({}, callback)` | `{ items }`; each item has `id` and `buffer` (the buffer's id), `name`, `owner`, `index`, `generation`, `visible`, `focused` (the keys go to it), `started` in milliseconds, `running`, `exited`, `width`, `height` and `error` |
+| `terminals.text({ buffer }, callback)` | `{ buffer, lines, truncated, generation }`: what the shell has printed, the newest lines that fit 192 KiB. with `shared = true`, behind `wraith.capabilities.terminals_shared`, `text` in place of `lines`: what the assistant may read, the newest of it that a [notice](#tell-a-conversation) holds beside a line of your own, with private values hidden before anything is cut |
+| `terminals.restart(buffer)` | ends the program and starts it again in the same buffer; `generation` grows |
+| `blocks.list({}, callback)` | `{ items }`, the newest 500 closed code blocks of the assistant's answers on screen, the one being written included, oldest first. each has `id`, `language`, `first`, `lines`, `message`, `answer` and `selected`, and one in a shell's language also the `number` drawn beside it. behind `wraith.capabilities.blocks` |
+| `blocks.get({ id }, callback)` | `{ id, language, text }`, behind `wraith.capabilities.blocks_get`. a block whose answer changed is `not_found` |
+| `terminals.send(buffer, text)` | types up to 64 KiB into the program; refused while a text is being placed |
 | `terminals.paste({ buffer, text, direct }, callback)` | puts a text on the empty line of a shell [without running it](#a-text-on-the-line-of-a-shell) |
 
-a mapping in mode `terminal`, global or [local to the buffer](surfaces.md#local-mappings), runs when its keys complete. until then its keys are held back: when the next key does not belong to it, or `key_timeout` passes, the program gets them in the order they were typed. a program that draws the whole screen, such as an editor or a pager, gets each key at once, since it reads an escape that comes together with the next key as alt. a mapping that is also the start of a longer one runs when the key timeout passes without the next key. `terminals_changed` carries the same items as `terminals.list`. wraith emits `terminal_wanted` with `{ buffer, name, reason }`. reason `stage` means it has a command to stage and no shell has the keyboard: `buffer` is the shell that had it last, or empty, and the command is staged in the shell an extension shows. reason `toggle` comes from the `terminal.overlay` and `terminal.side` actions, with `name` `scratch` or `side`. `terminals.send` and `terminals.restart` work on a buffer opened earlier in the same callback, and from a timer while a dialog is open. a shell's output goes into a model request when it is shared, and before each request when `execution.auto_share` is on.
+a mapping in mode `terminal`, global or [local to the buffer](surfaces.md#local-mappings), runs when its keys complete. until then its keys are held back: when the next key does not belong to it, or `key_timeout` passes, the program gets them in the order they were typed. a program that draws the whole screen, such as an editor or a pager, gets each key at once, since it reads an escape that comes together with the next key as alt. a mapping that is also the start of a longer one runs when the key timeout passes without the next key. `terminals_changed` carries the same items as `terminals.list`. `terminals.send` and `terminals.restart` work on a buffer opened earlier in the same callback, and from a timer while a dialog is open. what a shell prints goes into a model request only through a package: [`conversations.tell`](#tell-a-conversation) or `requests.before`.
 
 ### a text on the line of a shell
 

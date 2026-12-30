@@ -40,7 +40,6 @@ context accepts any positive integer representable by the binary. model architec
 | `packages.approval.mode` | `manual` | what happens to a request of the assistant: `manual` asks you about each, in `blocks` each waits as a row until you open it, `auto` lets a check run what stays inside your task and asks you about the rest. `/mode` sets it. `dangerous` asks about nothing, is chosen with `/mode dangerous` and is never saved; [modes](execution.md#modes) |
 | `packages.approval.share` | `mode` | whether the assistant is given a file it asks to read, and blocks-mode output, without asking: `mode` does so in auto mode, `on` and `off` hold in every mode |
 | `packages.command.timeout` / `packages.command.wait` | `10m` / `2m` | how long a command of the assistant may run, up to 24h, and how long a turn waits for one before it moves to the background |
-| `terminal.share` | `false` | send what changed in your shells with each request |
 | `compact.mode` | `ask` | `ask`, `auto` or `manual` |
 | `compact.threshold` | `0.9` | compaction threshold, 0.5–0.95 |
 | `compact.keep_turns` | `2` | retained user/assistant pairs, 1–20 |
@@ -74,18 +73,15 @@ an explicit `bindings` map replaces the default leader map. spaces separate sequ
 ```yaml
 leader: space
 bindings:
-  b: blocks
   s: settings
   c c: compact
   c s: resume
 keys:
   output_share: ctrl+g
-  terminal_overlay: alt+e
-  terminal_split: alt+s
   setting_help: '?'
 ```
 
-[config.example.yaml](config.example.yaml) is generated from the defaults. [shell settings](terminals.md) cover dimensions, colors, shell and scrollback; the `keys.terminal_*` and `terminal.*_width`/`_height` values are the defaults the `rift` package reads. fonts, numerical opacity and blur belong to the host terminal; wraith can inherit its background but cannot assign independent window alpha.
+[config.example.yaml](config.example.yaml) is generated from the defaults. [shell settings](terminals.md) cover colors, shell and scrollback; the shells' keys and sizes are the `rift` package's, under `packages.rift`. fonts, numerical opacity and blur belong to the host terminal; wraith can inherit its background but cannot assign independent window alpha.
 
 ## lua configuration
 
@@ -115,7 +111,7 @@ roots default to `~/.config/wraith`, `~/.local/share/wraith` and `~/.cache/wrait
 
 wraith does not reserve VRAM or control GPU offload. for ollama, inspect `ollama ps` during generation and adjust model/context size to leave space for desktop work. cloud requests use the selected account and endpoint; CLI backends use their installed authentication.
 
-[private variables](private-variables.md) documents scoped bindings, comments, editor management and provider redaction. the output of a command you approved outside blocks mode is shared unless you hide it; `packages.approval.share` decides about reads and blocks-mode output, and `terminal.share` about your shells.
+[private variables](private-variables.md) documents scoped bindings, comments, editor management and provider redaction. the output of a command you approved outside blocks mode is shared unless you hide it; `packages.approval.share` decides about reads and blocks-mode output, and `packages.rift.share` about your shells.
 
 ## changing values
 
@@ -126,7 +122,7 @@ wraith does not reserve VRAM or control GPU offload. for ollama, inspect `ollama
 /set appearance.thinking true
 /set execution.max_jobs 2
 /set packages.command.timeout 5m
-/set terminal.split_width 0.45
+/set packages.rift.side_width 0.45
 /set clipboard []
 ```
 
@@ -136,7 +132,17 @@ settings are applied after validation. shell executable, initial directory, envi
 
 settings under `packages` belong to the package they name, which says what they accept; `/settings.packages` lists them. an option you give a package in `init.lua` holds at every start, whatever the file says.
 
-four settings moved to packages in version 5: `execution.mode`, `execution.auto_share`, `execution.command_timeout` and `execution.foreground_wait` are now `packages.approval.mode`, `packages.approval.share`, `packages.command.timeout` and `packages.command.wait`. a file that still has the old names is read as if it had the new ones, and written that way when a setting is saved. where it shared everything unasked, `terminal.share` is on too. a time over 24 hours becomes 24 hours. the two times are for commands of the assistant: a command you run yourself, and a tool that runs as a job, have 10 minutes. lua code that uses an old name stops with an error that gives the new one.
+these settings moved to packages in version 5:
+
+| before | now |
+| --- | --- |
+| `execution.mode`, `execution.auto_share` | `packages.approval.mode`, `packages.approval.share` |
+| `execution.command_timeout`, `execution.foreground_wait` | `packages.command.timeout`, `packages.command.wait` |
+| `terminal.overlay_width`, `terminal.overlay_height`, `terminal.split_width` | `packages.rift.scratch_width`, `packages.rift.scratch_height`, `packages.rift.side_width` |
+| `terminal.share` | `packages.rift.share` |
+| `keys.terminal_overlay`, `keys.terminal_split`, `keys.terminal_unfocus` | `packages.rift.scratch_key`, `packages.rift.side_key`, `packages.rift.unfocus_key` |
+
+a file that still has the old names is read as if it had the new ones, and written that way when a setting is saved. where it shared everything unasked, `packages.rift.share` is on too. a changed `keys.output_share` also becomes `packages.rift.share_key`, and a key such as `<A-t>` or `<F5>` that mapped `terminal.overlay` or `terminal.side` in every mode the key of that shell, in place of the usual one; any other mapping of them runs `/terminal` for the shell used last. a time over 24 hours becomes 24 hours. the two times are for commands of the assistant: a command you run yourself, and a tool that runs as a job, have 10 minutes. lua code that uses an old name stops with an error that gives the new one.
 
 ## bounds
 
@@ -145,9 +151,6 @@ four settings moved to packages in version 5: `execution.mode`, `execution.auto_
 | `context`, `reply_limit` | zero or a positive integer |
 | `threads` | 0–512; zero leaves inference threads to ollama |
 | `temperature` | 0–2 |
-| `terminal.overlay_width` | 0.3–0.95 |
-| `terminal.overlay_height` | 0.3–0.95 |
-| `terminal.split_width` | 0.25–0.7 |
 | `terminal.scrollback` | 0–100000 |
 | `terminal.background`, `terminal.foreground` | `inherit`, `theme` or quoted `#rrggbb` |
 | `appearance.background` | `theme` or `inherit` |

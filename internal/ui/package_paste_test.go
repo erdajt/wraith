@@ -2,11 +2,9 @@ package ui
 
 import (
 	"context"
-	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 
@@ -32,7 +30,7 @@ wraith.commands.create("place", function(ctx)
  query = place({ text = ctx.argument })
 end, "", { arguments = true })
 wraith.commands.create("direct", function(ctx) place({ text = ctx.argument, direct = true }) end, "", { arguments = true })
-wraith.commands.create("withdraw", function() wraith.workspace.cancel(query) end)
+wraith.commands.create("withdraw", function() wraith.workspace.cancel(query) wraith.status.set("withdrawn", { text = "yes" }) end)
 wraith.commands.create("close", function() wraith.buffers.delete(shell) end)
 wraith.commands.create("restart", function() wraith.terminals.restart(shell) end)
 wraith.commands.create("type", function(ctx) wraith.terminals.send(shell, ctx.argument) end, "", { arguments = true })`
@@ -139,7 +137,7 @@ func TestATextThatNoLineTookIsAnsweredOnce(t *testing.T) {
 				})
 				if err := settled(ctx, loop, func() bool {
 					for _, p := range a.shells {
-						if p.PasteCancelled && act == "withdraw" {
+						if act == "withdraw" && a.publishedValues()["init.lua"]["withdrawn"].Text != "" {
 							_ = p.PTY.Write([]byte("x"))
 						}
 					}
@@ -168,7 +166,7 @@ func TestAShellThatCannotTellGetsNothingUnasked(t *testing.T) {
 		for _, step := range []struct{ line, told string }{
 			{"place echo hidden", "manual"},
 			{"direct echo shown", "sent"},
-			{"direct echo \x1b[201~", "refused: command contains terminal control bytes; edit before staging"},
+			{"direct echo \x1b[201~", "refused: the text holds characters a terminal acts on; edit it first"},
 		} {
 			loop(func() tea.Cmd { return a.runCommand(step.line) })
 			if err := settled(ctx, loop, func() bool { return strings.HasSuffix(heard(), step.told) }); err != nil {
@@ -189,22 +187,32 @@ func TestAShellThatCannotTellGetsNothingUnasked(t *testing.T) {
 // TestAReloadWithdrawsAText lets the shell go on without it and without a word to a package that is gone.
 func TestAReloadWithdrawsAText(t *testing.T) {
 	placing(t, "zsh", func(ctx context.Context, a *App, loop func(func() tea.Cmd), _ func() string) error {
-		loop(func() tea.Cmd { return a.runCommand("place late") })
-		if err := settled(ctx, loop, func() bool { return len(a.pluginQueries) == 1 || shows(a, "late") }); err != nil {
-			return err
+		for _, step := range []struct {
+			line string
+			done func() bool
+		}{
+			{"open", func() bool { return len(a.shells) == 1 }},
+			{"type read -k1 held\n", func() bool { return shows(a, "read -k1 held") }},
+			{"place late", func() bool { return len(a.pluginQueries) == 1 }},
+		} {
+			loop(func() tea.Cmd { return a.runCommand(step.line) })
+			if err := settled(ctx, loop, step.done); err != nil {
+				return err
+			}
 		}
 		loop(func() tea.Cmd {
 			a.castAdrift()
 			a.reconcileWorkspaceQueries(true)
-			for _, p := range append(slices.Collect(maps.Values(a.shells)), a.adrift...) {
-				if p.Paste != nil && !p.PasteCancelled {
-					t.Error("the text still waits for its line")
-				}
+			for _, p := range a.adrift {
+				_ = p.PTY.Write([]byte("x"))
 			}
 			return nil
 		})
 		return settled(ctx, loop, func() bool {
 			for _, p := range a.shells {
+				if shows(a, "late") {
+					t.Error("the withdrawn text is on the line")
+				}
 				return p.Paste == nil && p.PasteID == ""
 			}
 			return false

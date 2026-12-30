@@ -24,7 +24,7 @@ func (a *App) pinKey(k tea.KeyMsg) (tea.Cmd, bool) {
 	}
 	if edit {
 		a.popup = nil
-		return a.edit("pin", "", "", index), true
+		return a.edit("pin", "", index), true
 	}
 
 	if a.demo {

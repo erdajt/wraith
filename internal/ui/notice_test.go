@@ -18,7 +18,7 @@ func TestNoticesAreNotUserMessages(t *testing.T) {
 		{Role: "assistant", Content: "checking"},
 		evidence.Message(),
 		saved,
-		a.terminalEvidence("scratch", "pane text"),
+		{Role: "notice", Content: "terminal \"scratch\" snapshot:\npane text"},
 	}
 	if !a.Session.Messages[4].Notice() {
 		t.Fatal("terminal snapshot is not a notice")

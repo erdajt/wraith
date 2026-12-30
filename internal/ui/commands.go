@@ -25,7 +25,7 @@ func (a *App) nativeCommandAllowed(name string) bool {
 	}
 	if a.demo {
 		switch name {
-		case "help", "keymaps", "context", "settings", "theme", "think", "pins", "blocks":
+		case "help", "keymaps", "context", "settings", "theme", "think", "pins":
 		default:
 			a.notice = "this command is disabled in demo mode"
 			return false

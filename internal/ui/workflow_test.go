@@ -3,7 +3,6 @@ package ui
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -11,9 +10,7 @@ import (
 	"testing"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
 	"github.com/erdajt/wraith/internal/contextual"
-	"github.com/erdajt/wraith/internal/editor"
 	"github.com/erdajt/wraith/internal/ollama"
 	"github.com/erdajt/wraith/internal/session"
 	"github.com/erdajt/wraith/internal/store"
@@ -175,38 +172,5 @@ func TestFailedCompactionDoesNotReplaceActiveContext(t *testing.T) {
 
 	if a.Session.Summary != "" {
 		t.Fatal("failed disk write committed in memory")
-	}
-}
-
-func TestSavedBlockStagesWithoutExecutionAndPanesPersist(t *testing.T) {
-	a := fixture(t)
-	marker := filepath.Join(t.TempDir(), "must-not-exist")
-	f, err := editor.Prepare(a.Paths.Cache, ".sh", "original")
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if err = os.WriteFile(f.Path, []byte("touch "+editor.Quote(marker)), 0600); err != nil {
-		t.Fatal(err)
-	}
-
-	_, p := liveShell(t, a, "scratch")
-	saves(t, a, editedMsg{Kind: "block", Language: "sh", File: f})
-	if p.Pending == "" {
-		t.Fatalf("block not staged: %s", a.notice)
-	}
-
-	a.terminalKey(tea.KeyMsg{Type: tea.KeyEnter})
-
-	if p.Pending != "" {
-		t.Fatal("command not inserted")
-	}
-
-	if _, err = os.Stat(marker); !errors.Is(err, os.ErrNotExist) {
-		t.Fatal("insertion executed code without shell enter")
-	}
-
-	if _, side := liveShell(t, a, "side"); side.Pending != "" || len(a.shells) != 2 {
-		t.Fatal("a second terminal buffer took the first one's staged command")
 	}
 }

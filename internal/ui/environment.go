@@ -125,7 +125,7 @@ func (a *App) environmentCommand(arg string, confirmed bool) tea.Cmd {
 		if strings.TrimSpace(text) == "" {
 			text = variableStarter
 		}
-		return a.edit("environment", "", text, -1)
+		return a.edit("environment", text, -1)
 	}
 
 	state, err := a.variableStore().Load(a.Directory, scope)

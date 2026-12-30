@@ -126,7 +126,7 @@ streaming leaves frozen views in place. wrapping and thinking expansion retain s
 
 preview action keys follow user mappings. plain keys do not trigger an action while typing a search or `:` command, or completing a vim motion. rejection applies to the whole unfinished response; detached jobs keep running. if saving the cancellation fails, the conversation waits until you send a prompt or use `/retry` to save and continue.
 
-the shell keys come from the `rift` package, which ships with wraith; its options rename or remove them. live keys go to the shell except the quit key and rift's own. a mapping in mode `terminal` is tried first and never delays a key: every key reaches the program at once, and a sequence that completes then runs its mapping. in normal mode the text is a snapshot; `r` reads it again. see [shells](terminals.md) for staging and lifecycle details.
+the shell keys come from the `rift` package, which ships with wraith; its options rename or remove them. live keys go to the shell except the quit key and rift's own. a mapping in mode `terminal` is tried first, and holds its keys back from the program until it completes, another key follows or `key_timeout` passes. in normal mode the text is a snapshot; `r` reads it again. see [shells](terminals.md) for staging and lifecycle details.
 
 ## leader sequences
 
@@ -135,7 +135,7 @@ space opens hints in normal mode. press the sequence shown in the menu, or `/` t
 | sequence | command |
 | --- | --- |
 | space `a` | agents |
-| space `b` | blocks |
+| space `b` | blocks, from the `rune` package |
 | space `e` | edit |
 | space `h` | help |
 | space `i` | instructions |
@@ -156,7 +156,6 @@ space opens hints in normal mode. press the sequence shown in the menu, or `/` t
 ```yaml
 leader: ','
 bindings:
-  b: blocks
   j: jobs
   s a: settings.appearance
   s e: settings.execution
@@ -164,8 +163,6 @@ keys:
   send: ctrl+s
   quit: ctrl+q
   editor: ctrl+e
-  terminal_overlay: alt+e
-  terminal_split: alt+s
   output_share: ctrl+g
   setting_help: '?'
 ```
@@ -194,7 +191,7 @@ editor modes use a surface and state, such as `prompt.insert`, `chat.normal` or 
 
 `key_timeout` is 50–5000 milliseconds. an exact mapping with longer children waits for another key, then runs at timeout. an unmatched sequence falls back to configured workspace bindings before reaching its original editor. fallback window chords keep their prefix across key presses; expired prefixes replay once. escape cancels a pending sequence. changing focus or installing new mappings discards pending keys. `ctrl+q` and `ctrl+c` remain direct quit/cancel fallbacks; control-c still interrupts a focused shell.
 
-window actions are `window.split_horizontal`, `window.split_vertical`, `window.left`, `window.down`, `window.up`, `window.right`, `window.next`, `window.close`, `window.only`, `window.equalize`, `window.grow_height`, `window.shrink_height`, `window.grow_width` and `window.shrink_width`. directional workspace actions are `focus.left`, `focus.down`, `focus.up` and `focus.right`; they include the shared prompt. the `message.jump` and `message.edit` actions take a message ID from the [workspace query](lua/workspace.md) to jump or open sent-prompt edit choices within the shown conversation. other workspace actions are `prompt.send`, `editor.open`, `focus.next`, `terminal.overlay`, `terminal.side`, `app.quit`, `app.quit_force`, `app.save_quit`, `window.close_force`, `operation.cancel` and `noop`. every listed slash command has a `command.NAME` action, including settings categories. bind `noop` to consume a sequence without running an operation.
+window actions are `window.split_horizontal`, `window.split_vertical`, `window.left`, `window.down`, `window.up`, `window.right`, `window.next`, `window.close`, `window.only`, `window.equalize`, `window.grow_height`, `window.shrink_height`, `window.grow_width` and `window.shrink_width`. directional workspace actions are `focus.left`, `focus.down`, `focus.up` and `focus.right`; they include the shared prompt. the `message.jump` and `message.edit` actions take a message ID from the [workspace query](lua/workspace.md) to jump or open sent-prompt edit choices within the shown conversation. other workspace actions are `prompt.send`, `editor.open`, `focus.next`, `app.quit`, `app.quit_force`, `app.save_quit`, `window.close_force`, `operation.cancel` and `noop`. every listed slash command has a `command.NAME` action, including settings categories. bind `noop` to consume a sequence without running an operation.
 
 Lua can register the same mappings with `wraith.keymap.set(mode, sequence, action_or_function, description)`. custom commands use `command.NAME` actions and appear in completion. see the [plugin API](plugins.md) and [runnable example](examples/lua/init.lua).
 

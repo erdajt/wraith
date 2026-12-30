@@ -274,7 +274,7 @@ func TestPromptRestoreOpensTheBranchUnlessSomethingIsNewer(t *testing.T) {
 					case "waiting editor":
 						a.afterTurn("editor", "the editor", func() tea.Cmd { ran = true; return nil })
 					case "open editor":
-						a.edit("draft", "", "", -1)
+						a.edit("draft", "", -1)
 						if opened = a.editorFile; opened == nil {
 							t.Fatalf("the user's own editor did not open: %s", a.notice)
 						}

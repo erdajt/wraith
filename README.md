@@ -113,7 +113,7 @@ approved agent commands run as tracked jobs. the chat stays available. `/jobs` s
 
 [background jobs](docs/assets/screenshots/jobs.png) · [inline command revision](docs/assets/screenshots/modify.png) · [suggested blocks](docs/assets/screenshots/blocks.png)
 
-ordinary markdown blocks never execute just by appearing. `/blocks` or enter on a command opens editing/run actions. saving a shell suggestion inserts its actual text into an empty integrated zsh input buffer; enter executes it. other shells keep explicit staging. tracked jobs use a fresh noninteractive shell. use a pane for tty programs or persistent shell state. [insertion and recovery](docs/terminals.md#saved-command-insertion)
+ordinary markdown blocks never execute just by appearing. enter on a command opens it in your editor, and `/blocks` edits, runs or shows one. a saved command is put on an empty zsh line, and waits for enter in other shells; it never runs on save. tracked jobs use a fresh noninteractive shell. use a pane for tty programs or persistent shell state. [insertion and recovery](docs/terminals.md#saved-command-insertion)
 
 output readers support vim motions, search, selection, copying, refresh and cancellation. large output retains a bounded prefix and recent tail; the agent gets bounded excerpts and queries. rejecting stops the requesting turn. quitting ends owned jobs and shells. [execution and recovery](docs/execution.md)
 
@@ -163,16 +163,15 @@ escape twice exposes a vim cursor over what the shell printed, for scrolling, `/
 /theme rose-pine
 /set editor ["nvim"]
 /set shell ["bash", "-i"]
-/set terminal.split_width 0.45
+/set packages.rift.side_width 0.45
 /set compact.mode auto
 ```
 
-settings are grouped into model, environment, execution, context, appearance, terminals, and keys/editor. `/settings.` completes categories; `?` explains an option. edit the full yaml with `e`. invalid saved values leave the active configuration intact and retain a recovery file.
+settings are grouped into model, environment, execution, context, appearance, terminals, keys/editor and packages. `/settings.` completes categories; `?` explains an option. edit the full yaml with `e`. invalid saved values leave the active configuration intact and retain a recovery file.
 
 ```yaml
 leader: space
 bindings:
-  b: blocks
   j: jobs
   s a: settings.appearance
   s e: settings.execution

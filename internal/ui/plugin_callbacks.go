@@ -388,22 +388,16 @@ func (a *App) applyPluginResult(m pluginResultMsg) (command tea.Cmd) {
 			if !ok {
 				return nil
 			}
-		case "blocks.act":
-			action, _ := effect.Data.(string)
-			cmd = a.actOnBlock(effect.Argument, action)
 		case "terminal.restart":
 			var fresh bool
 			if _, cmd, fresh = a.begun(effect.Argument); !fresh {
 				cmd = a.restartShell(effect.Argument)
 			}
-		case "terminal.share":
-			window, _ := effect.Data.(string)
-			cmd = a.shareTerminal(effect.Argument, a.selectionIn(window))
 		case "terminal.send":
 			var shell *pane
 			shell, cmd, _ = a.begun(effect.Argument)
 			text, _ := effect.Data.(string)
-			if shell == nil || shell.PTY == nil || shell.Err != "" || shell.Pending != "" || shell.PasteID != "" {
+			if shell == nil || shell.PTY == nil || shell.Err != "" || shell.PasteID != "" {
 				a.notice = "that terminal takes no input now"
 				a.missedEdit(&m, "")
 			} else if err := shell.PTY.Write([]byte(text)); err != nil {

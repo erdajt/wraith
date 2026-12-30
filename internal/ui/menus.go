@@ -115,7 +115,7 @@ func (a *App) menuKey(k tea.KeyMsg) tea.Cmd {
 	case "e":
 		if m.Kind == "settings" {
 			a.popup = nil
-			return a.edit("config", "", "", -1)
+			return a.edit("config", "", -1)
 		}
 	case "y", "n":
 		if choice := map[string]string{"y": "yes", "n": "no"}[key]; m.offers(choice) {

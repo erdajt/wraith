@@ -12,7 +12,6 @@ import (
 	"unicode/utf8"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/erdajt/wraith/internal/editor"
 	"github.com/erdajt/wraith/internal/runner"
 	"github.com/erdajt/wraith/internal/session"
 	"github.com/erdajt/wraith/internal/variables"
@@ -33,7 +32,7 @@ func historyRecoveryFixture(t *testing.T, output ...string) (*App, session.FileH
 	}
 	command := runner.Record{ID: session.ID(), Session: a.Session.ID, Generation: session.ID(), Directory: a.Directory, Shell: "/bin/sh", Environment: os.Environ(), Command: "printf changed > a; printf changed > b; printf changed > c"}
 	if len(output) > 0 {
-		command.Command += "; printf '%s' " + editor.Quote(output[0])
+		command.Command += "; printf '%s' " + "'" + output[0] + "'"
 		command.Agent, command.ShareOutput, command.Notify = true, true, true
 	}
 	history := session.FileHistory{Version: 1, Root: a.Session.ID, Low: 1, Next: 1}

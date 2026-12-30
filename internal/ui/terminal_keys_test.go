@@ -54,9 +54,6 @@ func TestAShellIsRestartedBehindADialog(t *testing.T) {
 			t.Fatalf("%s waits for the dialog: %q", name, a.notice)
 		}
 	}
-	if a.actionAllowed("terminal.share") {
-		t.Fatal("a share went past the dialog")
-	}
 }
 
 // TestAWindowOfAPackageMayUseTheKeyThatCancels while it has the keyboard, and a shell may not.

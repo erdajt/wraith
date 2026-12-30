@@ -100,14 +100,10 @@ type Compact struct {
 }
 
 type Terminal struct {
-	Background    string  `json:"background" yaml:"background"`
-	Foreground    string  `json:"foreground" yaml:"foreground"`
-	OverlayWidth  float64 `json:"overlay_width" yaml:"overlay_width"`
-	OverlayHeight float64 `json:"overlay_height" yaml:"overlay_height"`
-	SplitWidth    float64 `json:"split_width" yaml:"split_width"`
-	Scrollback    int     `json:"scrollback" yaml:"scrollback"`
-	Directory     string  `json:"directory" yaml:"directory"`
-	Share         bool    `json:"share" yaml:"share"`
+	Background string `json:"background" yaml:"background"`
+	Foreground string `json:"foreground" yaml:"foreground"`
+	Scrollback int    `json:"scrollback" yaml:"scrollback"`
+	Directory  string `json:"directory" yaml:"directory"`
 }
 
 type Paths struct{ Config, Data, Cache string }
@@ -117,9 +113,9 @@ func Default() Config {
 	return Config{EscapeCancels: true, Titles: true, KeyTimeout: 750, Keymaps: []keymap.Binding{}, Environment: Environment{Scope: "directory"}, Provider: "ollama", Providers: DefaultProviders(), Packages: map[string]map[string]any{}, Clipboard: []string{"wl-copy"}, Appearance: Appearance{PromptBorder: true, LatestUser: true, ResponseStatus: true, ActivityShine: true, UserHighlight: true, MouseAutoCopy: true, HeaderModel: "auto", Background: "theme", Mouse: true, MouseScrollLines: 3, PreviewLines: 3}, Execution: Execution{FileHistoryBytes: 16 << 20, FileHistoryRecords: 128, CaptureBytes: 8 << 20, TailBytes: 64 << 10, MaxJobs: 4, ToolCalls: 150, OutputContext: 8192}, Leader: "space", Bindings: DefaultBindings(), AutoStart: true, Version: 5, Host: "http://127.0.0.1:11434", Model: DefaultModel,
 		Threads: 6, Temperature: 0.3, Thinking: "auto", Theme: "phosphor",
 		Editor: []string{"nvim"}, Shell: []string{"zsh", "-i"}, KeepAlive: "2m", Timeout: "10m",
-		Terminal: Terminal{Background: "inherit", Foreground: "inherit", OverlayWidth: 0.7, OverlayHeight: 0.6, SplitWidth: 0.4, Scrollback: 5000},
+		Terminal: Terminal{Background: "inherit", Foreground: "inherit", Scrollback: 5000},
 		Compact:  Compact{Mode: "ask", Threshold: 0.9, KeepTurns: 2, Budget: 1536},
-		Keys:     map[string]string{"preview_reject": "alt+x", "preview_revise": "alt+r", "job_cancel": "ctrl+x", "job_background": "ctrl+b", "agent_next": "alt+l", "agent_previous": "alt+h", "env_new": "n", "env_edit": "e", "env_remove": "d", "env_scope": "g", "output_share": "ctrl+g", "output_follow": "ctrl+t", "output_editor": "ctrl+o", "setting_help": "?", "pin_edit": "e", "pin_remove": "d", "thinking_toggle": "za", "send": "ctrl+s", "editor": "ctrl+e", "focus": "tab", "cancel": "ctrl+c", "quit": "ctrl+q", "terminal_overlay": "alt+e", "terminal_split": "alt+s", "terminal_unfocus": "ctrl+\\"}, Animations: true}
+		Keys:     map[string]string{"preview_reject": "alt+x", "preview_revise": "alt+r", "job_cancel": "ctrl+x", "job_background": "ctrl+b", "agent_next": "alt+l", "agent_previous": "alt+h", "env_new": "n", "env_edit": "e", "env_remove": "d", "env_scope": "g", "output_share": "ctrl+g", "output_follow": "ctrl+t", "output_editor": "ctrl+o", "setting_help": "?", "pin_edit": "e", "pin_remove": "d", "thinking_toggle": "za", "send": "ctrl+s", "editor": "ctrl+e", "focus": "tab", "cancel": "ctrl+c", "quit": "ctrl+q"}, Animations: true}
 }
 
 // Locations resolves configuration, data and cache locations from the environment.
@@ -389,11 +385,6 @@ func (c Config) Validate() error {
 		}
 	}
 
-	if !(c.Terminal.OverlayWidth >= 0.3 && c.Terminal.OverlayWidth <= 0.95) ||
-		!(c.Terminal.OverlayHeight >= 0.3 && c.Terminal.OverlayHeight <= 0.95) ||
-		!(c.Terminal.SplitWidth >= 0.25 && c.Terminal.SplitWidth <= 0.7) {
-		return errors.New("terminal pane proportions are out of range")
-	}
 	if c.Terminal.Scrollback < 0 || c.Terminal.Scrollback > 100000 {
 		return errors.New("terminal scrollback must be between 0 and 100000")
 	}
@@ -430,7 +421,7 @@ func (c Config) Validate() error {
 		}
 	}
 	seen := map[string]bool{}
-	for _, key := range []string{"send", "editor", "focus", "cancel", "quit", "terminal_overlay", "terminal_split", "terminal_unfocus"} {
+	for _, key := range []string{"send", "editor", "focus", "cancel", "quit"} {
 		v := c.Keys[key]
 		if v == "" || seen[v] {
 			return fmt.Errorf("missing or duplicate key binding: %s", key)

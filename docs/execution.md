@@ -22,7 +22,7 @@ the mode says how the `approval` package treats what the assistant asks for. it 
 - `mode`, the default, follows the mode: auto mode shares, manual and blocks mode ask.
 - `on` and `off` are your own word and hold in every mode, also after `/mode` changes it. with `off`, auto mode asks before a read too.
 
-a command you approve outside blocks mode returns its output in every case, unless you pick hide output on its approval. what stands in your shells is yours: no mode sends it. it reaches the assistant when you share it with `ctrl+g`, or with each request once you set `terminal.share` to `true` yourself. dangerous mode asks about nothing.
+a command you approve outside blocks mode returns its output in every case, unless you pick hide output on its approval. what stands in your shells is yours: no mode sends it. it reaches the assistant when you share it with `ctrl+g`, or with each request once you set `packages.rift.share` to `true` yourself. dangerous mode asks about nothing.
 
 dangerous mode removes your dialog and nothing else. a [gate](lua/extensions.md#gates) of another package still sees each call and can refuse it or change it. the limit of calls still ends a long turn. commands you run yourself are unaffected.
 
@@ -98,11 +98,11 @@ only explicitly named outputs are covered. computed paths, a command's directory
 
 `<leader>b` or `/blocks` lists the commands the assistant suggested: its fences marked `sh`, `bash`, `zsh`, `shell` or `console`, each numbered in the conversation. a fence in another language, an unmarked fence and anything you pasted yourself are code to read, not blocks, so example output and file contents never appear in the list. enter on a command under the conversation cursor opens it in your editor; enter on an assistant message offers its blocks. selecting run starts it at once as a tracked command, also while the assistant is writing; only files that are being saved or restored come first. no turn waits for it, and a request of the assistant that waits for you stays as it is. outside blocks mode the assistant is given the output when the command has ended; in blocks mode the output opens for you alone, and `ctrl+g` shares it.
 
-the command and its pickers come from the `rune` package, which ships with wraith; wraith itself finds the suggested commands and edits, runs or shows one. `/blocks run 2` acts on a block by its number without a picker, `/blocks here` lists only the selected answer's commands, and the package's `action` option does one thing with every chosen block without asking. an extension of your own reaches the same list with `wraith.blocks.list` and acts with `wraith.blocks.act`.
+the command and its pickers come from the `rune` package, which ships with wraith; wraith itself finds the code blocks and tells the package that you pressed enter on one. `/blocks run 2` acts on a block by its number without a picker, `/blocks here` lists only the selected answer's commands, and the package's `action` option does one thing with every chosen block without asking. an extension of your own reaches the same blocks with [`wraith.blocks`](lua/workspace.md#terminals) and hears of enter through the `row_opened` event. without `rune`, enter on a block shows it.
 
-saving a shell block inserts its text automatically into an empty integrated zsh edit buffer. enter then executes it; saving alone never does. an occupied input buffer keeps the snippet staged. `ctrl+c` clears shell input, and enter retries the empty-buffer check. other shells keep manual staging: enter inserts and the next enter executes. manual multiline insertion requires bracketed paste support.
+saving a block hands it to the `rift` package, which [stages it in a shell](terminals.md#saved-command-insertion): an empty zsh line gets it at once, and in other shells it waits for enter. saving alone never executes anything. what you saved is also kept under the app's snippets directory. python, javascript, ruby and go are staged as the command that runs the saved file; for any other language the notice says where the file is.
 
-while insertion is pending, escape requests cancellation and `ctrl+c` also interrupts the shell. an uncertain acknowledgement blocks reinsertion until the shell replies or is restarted. after confirmed staging, `r` starts it at once as a tracked command, like run on a block, `e` edits again, and escape dismisses staging. source languages such as python and go use a saved file and interpreter. private references in non-shell source require editor review before running; wraith does not infer language-specific quoting. see [terminal recovery](terminals.md#saved-command-insertion).
+a private variable stays a reference while you edit and in the saved file, and is filled in when the command goes to a shell or runs. a script that refers to one is saved and not staged, because wraith does not know how to quote a value in another language.
 
 ## background jobs and history
 
@@ -205,7 +205,7 @@ read pages contain at most 200 lines and 16 kib before the smaller configured co
 
 a turn also ends when everything the assistant asked for in four answers in a row was refused without you, by a rule or because it could not start. this holds in every mode, whatever the limit is. a prompt, `/retry` or a background job that finishes goes on.
 
-in a shell's normal mode, `ctrl+g` shares the selection, or all of the text when nothing is selected. `terminal.share: true` includes changed snapshots before the next request; by default nothing does. snapshots cannot reliably identify command boundaries, exit status or discarded scrollback; use tracked jobs when those matter.
+in a shell's normal mode, `ctrl+g` shares the selection, or all of the text when nothing is selected. with `packages.rift.share: true` each request brings what changed in rift's shells; by default nothing does. a turn that goes on while you type in a shell leaves them out. snapshots cannot reliably identify command boundaries, exit status or discarded scrollback; use tracked jobs when those matter.
 
 ### the task list
 

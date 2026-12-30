@@ -179,7 +179,6 @@ func TestModelCallStartsBesideLiveInput(t *testing.T) {
 		t.Run(kind, func(t *testing.T) {
 			a := fixture(t)
 			seen := requests(a)
-			a.Config.Terminal.Share = true
 			screen := terminal.NewScreen(40, 4, 50)
 			screen.Feed([]byte("half typed command"))
 			shellFixture(a, "scratch", screen)
@@ -197,13 +196,6 @@ func TestModelCallStartsBesideLiveInput(t *testing.T) {
 			}
 			if a.Prompt.String() != draft.String() || a.Prompt.Pos != draft.Pos || a.Prompt.Mode != draft.Mode || a.focus != focus || a.popup != nil {
 				t.Fatal("the call disturbed the user's input")
-			}
-			shared := false
-			for _, message := range a.Session.Messages {
-				shared = shared || strings.Contains(message.Content, "half typed command")
-			}
-			if shared != (kind == "draft") {
-				t.Fatalf("shell pane snapshot shared=%t while the user was in %s", shared, kind)
 			}
 		})
 	}

@@ -230,7 +230,6 @@ function wraith.environment.list(options, callback) end
 ---@field started integer when its program started, in milliseconds; the same after a reload that kept the shell
 ---@field running boolean
 ---@field exited boolean the program ended by itself
----@field staged boolean a command waits before the prompt
 ---@field width integer
 ---@field height integer
 ---@field error string
@@ -242,7 +241,7 @@ function wraith.environment.list(options, callback) end
 ---@class Wraith.TerminalText
 ---@field buffer string
 ---@field lines? string[] what the shell has printed, the newest lines when it is long
----@field text? string in place of the lines with shared = true: what the assistant may read of it
+---@field text? string in place of the lines with shared = true: the newest of what the assistant may read that a notice holds
 ---@field truncated boolean
 ---@field generation integer
 ---@class Wraith.TerminalsAPI
@@ -259,14 +258,10 @@ function wraith.terminals.open(options) end
 ---@param callback fun(ctx: Wraith.Context<Wraith.QueryResult<Wraith.TerminalText>>)
 ---@return string query_id
 function wraith.terminals.text(options, callback) end
--- ends the buffer's program and starts it again; a staged command is kept.
+-- ends the buffer's program and starts it again.
 ---@param buffer_id string
 function wraith.terminals.restart(buffer_id) end
--- shares with the assistant, as evidence, the text selected in the window, else the text last read with terminals.text, else the screen.
----@param buffer_id string
----@param window_id? string
-function wraith.terminals.share(buffer_id, window_id) end
--- types text into the program; refused while a command is staged or being placed.
+-- types text into the program; refused while a text is being placed.
 ---@param buffer_id string
 ---@param text string
 function wraith.terminals.send(buffer_id, text) end
@@ -280,26 +275,27 @@ function wraith.terminals.send(buffer_id, text) end
 ---@return string query_id
 function wraith.terminals.paste(options, callback) end
 
----@class Wraith.SuggestedBlock
----@field id string names the block to blocks.act while the conversation is unchanged
----@field number integer its number among the suggested commands, as the conversation shows it
+---@class Wraith.CodeBlock
+---@field id string names the block to blocks.get until the answer changes
+---@field number? integer the number the conversation draws beside it, which only a command for a shell has
 ---@field language string
----@field first string the first line of the command
----@field text string the whole command
----@field message integer zero-based index of the answer that suggested it
+---@field first string its first line, at most 200 columns
+---@field lines integer
+---@field message integer zero-based index of the answer it stands in
 ---@field answer integer the turn that answer belongs to, as the conversation counts them
 ---@field selected boolean the answer is the one selected in the conversation
 ---@class Wraith.BlocksAPI
 wraith.blocks = wraith.blocks or {}
--- the commands the assistant suggested and that can still be run, oldest first. behind wraith.capabilities.blocks.
+-- the newest 500 code blocks of the assistant's answers, oldest first. behind wraith.capabilities.blocks.
 ---@param options table empty options table
----@param callback fun(ctx: Wraith.Context<Wraith.QueryResult<{items: Wraith.SuggestedBlock[]}>>)
+---@param callback fun(ctx: Wraith.Context<Wraith.QueryResult<{items: Wraith.CodeBlock[]}>>)
 ---@return string query_id
 function wraith.blocks.list(options, callback) end
--- edit opens the command in the editor, run asks for approval and runs it, view shows it whole.
----@param id string
----@param action 'edit'|'run'|'view'
-function wraith.blocks.act(id, action) end
+-- the text of a block. behind wraith.capabilities.blocks_get.
+---@param options {id: string}
+---@param callback fun(ctx: Wraith.Context<Wraith.QueryResult<{id: string, language: string, text: string}>>)
+---@return string query_id
+function wraith.blocks.get(options, callback) end
 
 ---@class Wraith.AskMessage
 ---@field role 'system'|'user'|'assistant' only the first can be from the system, and the last is from the user

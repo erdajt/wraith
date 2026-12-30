@@ -122,7 +122,7 @@ func TestAnAgentRunReadsAsOneAnswer(t *testing.T) {
 			t.Fatalf("the transcript still shows %q:\n%s", unwanted, text)
 		}
 	}
-	if !strings.Contains(text, "block 2 · /blocks\n│ rm hi") || !strings.Contains(text, "reason: tidy up") {
+	if !strings.Contains(text, "block 2 · enter opens\n│ rm hi") || !strings.Contains(text, "reason: tidy up") {
 		t.Fatalf("a request waiting for an answer is not shown:\n%s", text)
 	}
 
@@ -130,7 +130,7 @@ func TestAnAgentRunReadsAsOneAnswer(t *testing.T) {
 	if text = shown(a); !strings.Contains(text, "  ⎿ ran cat hi · exit 0\n    hello\n    reason: verify the file\n    job "+check[:8]+"\n\n") {
 		t.Fatalf("the opened row lost the reason the request gave:\n%s", text)
 	}
-	blocks := a.suggested()
+	blocks := suggested(a)
 	if len(blocks) != 2 || blocks[0].(map[string]any)["first"] != "cat hi" || blocks[0].(map[string]any)["answer"] != 4 || blocks[1].(map[string]any)["first"] != "rm hi" {
 		t.Fatalf("the suggested commands hold something that is not a command still to run: %+v", blocks)
 	}

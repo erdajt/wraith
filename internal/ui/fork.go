@@ -191,7 +191,7 @@ func (a *App) forkPrompt(request *promptFork, replace bool) tea.Cmd {
 	}
 
 	if request.editor {
-		return a.edit("draft", "", "", -1)
+		return a.edit("draft", "", -1)
 	}
 	return nil
 }

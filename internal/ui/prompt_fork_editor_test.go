@@ -136,7 +136,7 @@ func TestHistoricalPromptEditorKeepsSavedDraftUnsent(t *testing.T) {
 func TestDeferredHistoricalEditorRejectsNewInput(t *testing.T) {
 	a, _ := answering(t)
 	a.Prompt.Set("selected prompt")
-	if a.edit("draft", "", "", -1) != nil || len(a.deferred) != 1 {
+	if a.edit("draft", "", -1) != nil || len(a.deferred) != 1 {
 		t.Fatal("editor did not wait for the current response")
 	}
 

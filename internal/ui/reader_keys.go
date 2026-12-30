@@ -31,7 +31,7 @@ func (a *App) readerKey(k tea.KeyMsg) tea.Cmd {
 		}
 		return nil
 	} else if k.String() == a.Config.Keys["output_editor"] {
-		return a.edit("output", "", m.Reader.Buffer.String(), -1)
+		return a.edit("output", m.Reader.Buffer.String(), -1)
 	}
 
 	text, exit := m.Reader.key(k, min(a.height-8, 18)-3)

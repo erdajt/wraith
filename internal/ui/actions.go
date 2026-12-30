@@ -61,10 +61,8 @@ func (a *App) builtinActions() map[string]action {
 			if a.focus == "chat" {
 				return a.editResponse()
 			}
-			return a.edit("prompt", "", "", -1)
+			return a.edit("prompt", "", -1)
 		}},
-		"terminal.overlay": {"ask the shell extension for the scratch shell", func(string) tea.Cmd { return a.wantShell("scratch") }},
-		"terminal.side":    {"ask the shell extension for the side shell", func(string) tea.Cmd { return a.wantShell("side") }},
 		"focus.next": {"switch prompt and conversation focus", func(string) tea.Cmd {
 			a.chatCount, a.chatMotionPending, a.chatMotionCount = "", "", ""
 			a.chatG, a.chatZ = false, false

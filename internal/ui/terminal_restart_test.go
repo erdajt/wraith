@@ -11,7 +11,6 @@ func TestAShellThatEndedIsRestartedInItsBuffer(t *testing.T) {
 	a.Config.Shell = []string{"/bin/sh", "-i"}
 	id, p := liveShell(t, a, "side")
 	old := p.PTY
-	p.Pending, p.Path = "printf kept", "/tmp/kept.sh"
 	if err := old.Write([]byte("exit\n")); err != nil {
 		t.Fatal(err)
 	}
@@ -30,7 +29,7 @@ func TestAShellThatEndedIsRestartedInItsBuffer(t *testing.T) {
 	a.restartShell(id)
 	next := a.shells[id]
 	t.Cleanup(next.PTY.Close)
-	if next.PTY == nil || next.PTY == old || next.Err != "" || next.Restarts != 1 || next.Pending != "printf kept" || !a.shellFocused() {
-		t.Fatalf("the restarted shell lost its place or its staged command: %+v %q", next, a.notice)
+	if next.PTY == nil || next.PTY == old || next.Err != "" || next.Restarts != 1 || !a.shellFocused() {
+		t.Fatalf("the restarted shell lost its place: %+v %q", next, a.notice)
 	}
 }

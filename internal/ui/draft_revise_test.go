@@ -42,7 +42,7 @@ func TestDraftRevisionWaitsForSubmittedInstructions(t *testing.T) {
 			}
 			if when == "editor" {
 				a.Config.Editor = []string{"sh", "-c", "exit 0"}
-				a.edit("output", "", "requested output", -1)
+				a.edit("output", "requested output", -1)
 			}
 			finish(a, "", context.Canceled)
 			if when == "cancel after final" {

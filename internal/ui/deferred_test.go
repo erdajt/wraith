@@ -10,7 +10,6 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/erdajt/wraith/internal/editor"
 	"github.com/erdajt/wraith/internal/ollama"
 	"github.com/erdajt/wraith/internal/session"
 )
@@ -169,16 +168,10 @@ func TestCompactionAskedForDuringAReplyStartsAfterIt(t *testing.T) {
 	}
 }
 
-// TestTheEditorWaitsForTheReply when the user asks for it while one is written, and a block they run does not.
+// TestTheEditorWaitsForTheReply when the user asks for it while one is written.
 func TestTheEditorWaitsForTheReply(t *testing.T) {
 	a, stopped := answering(t)
-	a.selectedBlock = editor.Block{Language: "sh", Text: "printf ready"}
-	a.blockAction("run")
-	if jobs := a.jobs.Snapshot(); len(jobs) != 1 || !strings.Contains(jobs[0].Record.Command, "printf ready") {
-		t.Fatalf("the block waits: %q", a.notice)
-	}
-	a.popup = nil
-	a.edit("prompt", "", "", -1)
+	a.edit("prompt", "", -1)
 	if a.editing || len(a.deferred) != 1 || *stopped || !strings.Contains(shown(a), "◇ after this response · the editor") {
 		t.Fatalf("the editor does not wait for the reply:\n%s", shown(a))
 	}
@@ -204,11 +197,11 @@ func TestConversationReplacementDiscardsQueuedEditor(t *testing.T) {
 					t.Fatal(err)
 				}
 				if editorFirst {
-					a.edit("output", "", "old output", -1)
+					a.edit("output", "old output", -1)
 				}
 				a.runCommand("resume " + saved.ID)
 				if !editorFirst {
-					a.edit("output", "", "old output", -1)
+					a.edit("output", "old output", -1)
 				}
 				finish(a, "", context.Canceled)
 				files, err := filepath.Glob(filepath.Join(a.Paths.Cache, "edits", "*"))
@@ -224,7 +217,7 @@ func TestIdleReplacementDiscardsHeldEditorOnlyWhenAccepted(t *testing.T) {
 	a, _ := answering(t)
 	a.Config.Editor = []string{"sh", "-c", "exit 0"}
 	a.Session.Directory = a.Directory
-	a.edit("output", "", "old output", -1)
+	a.edit("output", "old output", -1)
 	a.popup = &menu{Kind: "help"}
 	finish(a, "done", nil)
 	if a.busy || a.editing || len(a.deferred) != 1 {
@@ -249,7 +242,7 @@ func TestIdleReplacementDiscardsHeldEditorOnlyWhenAccepted(t *testing.T) {
 func TestAssistantCancellationKeepsQueuedEditor(t *testing.T) {
 	a, stopped := answering(t)
 	a.Config.Editor = []string{"sh", "-c", "exit 0"}
-	a.edit("output", "", "the requested output", -1)
+	a.edit("output", "the requested output", -1)
 	a.queued = []string{"unsent words"}
 	a.runCommand("clear")
 	if *stopped || len(a.deferred) != 1 {
@@ -354,7 +347,7 @@ func TestDeferredSharingDoesNotSendHeldDraft(t *testing.T) {
 	owner := a.conversation
 	c := begin(t, a, conversationSpec{Prompt: "look", Label: "scout"})
 	ended(t, a, c)
-	a.runOwn("printf retained-evidence", "block")
+	runOwn(t, a, "printf retained-evidence")
 	id := a.activeRun.ID
 	finishJobs(t, a)
 	r, err := a.history().Load(id)

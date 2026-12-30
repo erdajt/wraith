@@ -11,9 +11,6 @@ func TestNumericSettingsRejectNonfiniteValues(t *testing.T) {
 	for _, setting := range []struct{ name, format, low, high string }{
 		{"temperature", "temperature: %s\n", "0", "2"},
 		{"threshold", "compact:\n  threshold: %s\n", "0.5", "0.95"},
-		{"overlay_width", "terminal:\n  overlay_width: %s\n", "0.3", "0.95"},
-		{"overlay_height", "terminal:\n  overlay_height: %s\n", "0.3", "0.95"},
-		{"split_width", "terminal:\n  split_width: %s\n", "0.25", "0.7"},
 	} {
 		t.Run(setting.name, func(t *testing.T) {
 			path := filepath.Join(t.TempDir(), "config.yaml")

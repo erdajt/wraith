@@ -73,7 +73,7 @@ func readerText(a *App) string {
 // TestARunningCommandIsNamedByItsShortId says the eight characters a job is known by, not the key it has on disk.
 func TestARunningCommandIsNamedByItsShortId(t *testing.T) {
 	a := fixture(t)
-	a.runOwn("sleep 30", "block")
+	runOwn(t, a, "sleep 30")
 	id := a.activeRun.ID
 	drain(t, a)
 	if !strings.Contains(a.notice, "command running · "+id[:8]+" · ") || strings.Contains(a.notice, id) {

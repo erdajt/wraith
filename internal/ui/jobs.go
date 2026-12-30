@@ -210,7 +210,7 @@ func (a *App) openOutput(id, how string) tea.Cmd {
 	case "edit":
 		text := a.popup.Reader.Buffer.String()
 		a.popup = nil
-		return a.edit("output", "", text, -1)
+		return a.edit("output", text, -1)
 	}
 	return nil
 }

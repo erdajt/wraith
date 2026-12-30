@@ -148,22 +148,14 @@
 ---@class Wraith.Terminal
 ---@field background string
 ---@field foreground string
----@field overlay_width number
----@field overlay_height number
----@field split_width number
 ---@field scrollback integer
 ---@field directory string
----@field share boolean send what changed in the shells with each request
 
 ---@class Wraith.TerminalPatch
 ---@field background? string
 ---@field foreground? string
----@field overlay_width? number
----@field overlay_height? number
----@field split_width? number
 ---@field scrollback? integer
 ---@field directory? string
----@field share? boolean
 
 ---@class Wraith.Provider
 ---@field context? integer

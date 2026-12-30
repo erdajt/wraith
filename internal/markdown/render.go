@@ -33,7 +33,7 @@ type Row struct {
 }
 
 // Render renders markdown into terminal rows with code-block indices and an updated block count.
-// only a shell fence is numbered and offered through /blocks: it is a command to run, where any other fence
+// only a shell fence is numbered: it is a command to run, where any other fence
 // is source, data or output to read. a negative block numbers nothing.
 func Render(source string, width int, p config.Palette, block int, transforms ...func(string) string) ([]Row, int) {
 	width = max(4, width)
@@ -101,7 +101,7 @@ func Render(source string, width int, p config.Palette, block int, transforms ..
 				block++
 				tip := ""
 				if p.Tips {
-					tip = paint(p.Muted, " · /blocks")
+					tip = paint(p.Muted, " · enter opens")
 				}
 				add(paint(p.Border, "╭─ ")+paint(p.Second, fmt.Sprintf("%s · block %d", language, block))+tip, false)
 			} else {

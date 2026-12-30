@@ -123,7 +123,6 @@ execution:
 themes: {}
 leader: space
 bindings:
-    b: blocks
     c a: archives
     c c: compact
     c e: edit-response
@@ -153,12 +152,8 @@ editor:
 terminal:
     background: inherit
     foreground: inherit
-    overlay_width: 0.7
-    overlay_height: 0.6
-    split_width: 0.4
     scrollback: 5000
     directory: ""
-    share: false
 shell:
     - zsh
     - -i
@@ -189,9 +184,6 @@ keys:
     quit: ctrl+q
     send: ctrl+s
     setting_help: '?'
-    terminal_overlay: alt+e
-    terminal_split: alt+s
-    terminal_unfocus: ctrl+\
     thinking_toggle: za
 animations: true
 tips: false
@@ -204,3 +196,12 @@ packages:
     command:
         timeout: 10m
         wait: 2m
+    rift:
+        scratch_width: 0.7
+        scratch_height: 0.6
+        side_width: 0.4
+        scratch_key: alt+e
+        side_key: alt+s
+        unfocus_key: ctrl+\
+        share_key: ctrl+g
+        share: false

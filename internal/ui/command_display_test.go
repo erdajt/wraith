@@ -21,17 +21,17 @@ func TestOnlySuggestedCommandsAreBlocks(t *testing.T) {
 		{Role: "assistant", Content: "the file holds:\n```\nhello\nhello\n```\nas json:\n```json\n{\"a\":1}\n```\nto list it:\n```sh\nls -la\n```\nor:\n```bash\nstat hi\n```"},
 	}
 	text := shown(a)
-	for _, want := range []string{"╭─ sh\n│ rm -rf build", "╭─\n│ hello", "╭─ json\n", "╭─ sh · block 1 · /blocks\n│ ls -la", "╭─ bash · block 2 · /blocks\n│ stat hi"} {
+	for _, want := range []string{"╭─ sh\n│ rm -rf build", "╭─\n│ hello", "╭─ json\n", "╭─ sh · block 1 · enter opens\n│ ls -la", "╭─ bash · block 2 · enter opens\n│ stat hi"} {
 		if !strings.Contains(text, want) {
 			t.Fatalf("the transcript lacks %q:\n%s", want, text)
 		}
 	}
-	if strings.Count(text, "/blocks") != 2 {
+	if strings.Count(text, "enter opens") != 2 {
 		t.Fatalf("something that is not a suggested command is offered as a block:\n%s", text)
 	}
 
 	listed := func() (rows []string, here int) {
-		for _, entry := range a.suggested() {
+		for _, entry := range suggested(a) {
 			block := entry.(map[string]any)
 			rows = append(rows, fmt.Sprintf("%v · %v · %v", block["number"], block["language"], block["first"]))
 			if block["selected"] == true {
@@ -45,18 +45,17 @@ func TestOnlySuggestedCommandsAreBlocks(t *testing.T) {
 	if strings.Join(rows, "|") != "1 · sh · ls -la|2 · bash · stat hi" || here != 2 {
 		t.Fatalf("the suggested commands are not exactly the ones listed: %v, %d of the selected response", rows, here)
 	}
-	a.actOnBlock(a.suggested()[1].(map[string]any)["id"].(string), "view")
-	if strings.TrimSpace(a.selectedBlock.Text) != "stat hi" {
-		t.Fatalf("a listed block opened another fence: %q", a.selectedBlock.Text)
+	id := suggested(a)[1].(map[string]any)["id"].(string)
+	if block, found := a.fence(id); !found || strings.TrimSpace(block.Text) != "stat hi" {
+		t.Fatalf("a listed block is another fence: %q", block.Text)
 	}
 
-	a.popup = nil
 	a.Session.Messages[1].Content = "the file holds:\n```\nhello\n```"
 	if rows, _ := listed(); len(rows) != 0 {
 		t.Fatalf("example output was offered to run: %v", rows)
 	}
-	if a.actOnBlock("1:0", "run"); a.notice != "that command is no longer in the conversation" {
-		t.Fatalf("a fence that is not a suggestion was run by its id: %q", a.notice)
+	if _, found := a.fence(id); found {
+		t.Fatal("a fence that is gone is still found")
 	}
 }
 
@@ -80,4 +79,14 @@ func TestCommandTitleNamesTheStepInTheDialogAndOnItsRow(t *testing.T) {
 	if text := shown(a); !strings.Contains(text, "looking\n  ⎿ verify the file · printf hello · exit 0 · +1 line\n\nnoted") {
 		t.Fatalf("the row does not name the step by its title:\n%s", text)
 	}
+}
+
+// suggested lists the commands among the code blocks on screen.
+func suggested(a *App) (items []any) {
+	for _, item := range a.fences() {
+		if item.(map[string]any)["number"] != nil {
+			items = append(items, item)
+		}
+	}
+	return items
 }

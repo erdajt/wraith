@@ -15,7 +15,6 @@ func TestSettingsOfPackagesAreCarriedOver(t *testing.T) {
 	const untouched = "execution:\n  mode: manual\n  auto_share: mode\n  command_timeout: 10m\n  foreground_wait: 2m\n"
 	for text, want := range map[string]struct {
 		packages packages
-		share    bool
 	}{
 		"version: 5\n" + untouched: {packages: packages{}},
 		"version: 5\nexecution:\n  mode: auto\n  command_timeout: 1h\n  foreground_wait: 5s\n": {packages: packages{"approval": {"mode": "auto"}, "command": {"timeout": "1h", "wait": "5s"}}},
@@ -23,19 +22,25 @@ func TestSettingsOfPackagesAreCarriedOver(t *testing.T) {
 		"version: 5\nexecution:\n  command_timeout: +1.5h\n  foreground_wait: soon\n":          {packages: packages{"command": {"timeout": "1h30m0s", "wait": "soon"}}},
 		"version: 2\nexecution:\n  mode: agent\n  max_steps: 8\n":                              {packages: packages{}},
 		"version: 3\nexecution:\n  auto_share: false\n":                                        {packages: packages{}},
-		"version: 3\nexecution:\n  auto_share: true\n":                                         {packages: packages{"approval": {"share": "on"}}, share: true},
+		"version: 3\nexecution:\n  auto_share: true\n":                                         {packages: packages{"approval": {"share": "on"}, "rift": {"share": true}}},
 		"version: 4\nexecution:\n  auto_share: off\n":                                          {packages: packages{"approval": {"share": "off"}}},
-		"version: 5\nexecution:\n  auto_share: on\nterminal:\n  share: false\n":                {packages: packages{"approval": {"share": "on"}}},
-		"version: 5\nexecution:\n  mode: auto\npackages:\n  approval:\n    mode: blocks\n":     {packages: packages{"approval": {"mode": "blocks"}}},
-		"version: 5\nexecution:\n  mode: sometimes\n":                                          {packages: packages{"approval": {"mode": "sometimes"}}},
+		"version: 5\nexecution:\n  auto_share: on\npackages:\n  rift:\n    share: false\n":     {packages: packages{"approval": {"share": "on"}, "rift": {"share": false}}},
+		"version: 4\nterminal:\n  overlay_width: 0.7\n  overlay_height: 0.6\n  split_width: 0.4\n  scrollback: 9\nkeys:\n  terminal_overlay: alt+e\n  terminal_split: alt+s\n  terminal_unfocus: ctrl+\\\n": {packages: packages{}},
+		"version: 5\nterminal:\n  overlay_width: 0.5\n  split_width: 0.45\n  share: true\nkeys:\n  terminal_split: f6\n  send: ctrl+y\n":                                                                    {packages: packages{"rift": {"scratch_width": 0.5, "side_width": 0.45, "share": true, "side_key": "f6"}}},
+		"version: 5\nkeymaps:\n  - mode: \"*\"\n    keys: <F5>\n    action: terminal.overlay\n  - mode: \"*\"\n    keys: gt\n    action: terminal.side\n":                                                   {packages: packages{"rift": {"scratch_key": "<F5>"}}},
+		"version: 5\nexecution:\n  mode: auto\npackages:\n  approval:\n    mode: blocks\n":                                                                                                                  {packages: packages{"approval": {"mode": "blocks"}}},
+		"version: 4\nkeys:\n  output_share: f4\n":     {packages: packages{"rift": {"share_key": "f4"}}},
+		"version: 5\nkeys:\n  output_share: f4\n":     {packages: packages{}},
+		"keys:\n  output_share: f4\n":                 {packages: packages{"rift": {"share_key": "f4"}}},
+		"version: 5\nexecution:\n  mode: sometimes\n": {packages: packages{"approval": {"mode": "sometimes"}}},
 	} {
 		path := File(t.TempDir())
 		if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
 			t.Fatal(err)
 		}
 		c, err := Load(path)
-		if err != nil || !reflect.DeepEqual(c.Packages, want.packages) || c.Terminal.Share != want.share {
-			t.Errorf("%q loaded as %v, shells %v: %v", text, c.Packages, c.Terminal.Share, err)
+		if err != nil || !reflect.DeepEqual(c.Packages, want.packages) {
+			t.Errorf("%q loaded as %v: %v", text, c.Packages, err)
 			continue
 		}
 		if err := Save(path, c); err != nil {
@@ -47,11 +52,24 @@ func TestSettingsOfPackagesAreCarriedOver(t *testing.T) {
 		}
 	}
 
+	for mode, keys := range map[string]string{"chat.normal": "gt", "*": "<Space>t", "prompt.normal": "<F5>", "prompt.insert": "<A-t>"} {
+		written := File(t.TempDir())
+		if err := os.WriteFile(written, []byte("version: 5\nkeymaps:\n  - {mode: '"+mode+"', keys: "+keys+", action: terminal.side}\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		c, err := Load(written)
+		if err != nil || len(c.Packages) != 0 || len(c.Keymaps) != 1 {
+			t.Errorf("%s in %s loaded as %v and %v: %v", keys, mode, c.Packages, c.Keymaps, err)
+		} else if kept := c.Keymaps[0]; kept.Mode != mode || kept.Keys != keys || kept.Action != "command.terminal" {
+			t.Errorf("%s in %s became %+v", keys, mode, kept)
+		}
+	}
+
 	path := filepath.Join(t.TempDir(), "config.json")
 	if err := os.WriteFile(path, []byte(`{"version":4,"execution":{"mode":"blocks","auto_share":true}}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if c, err := Load(path); err != nil || !reflect.DeepEqual(c.Packages, packages{"approval": {"mode": "blocks", "share": "on"}}) || !c.Terminal.Share {
+	if c, err := Load(path); err != nil || !reflect.DeepEqual(c.Packages, packages{"approval": {"mode": "blocks", "share": "on"}, "rift": {"share": true}}) {
 		t.Errorf("json loaded as %v: %v", c.Packages, err)
 	}
 	if err := os.WriteFile(path, []byte(`{"execution":{"mode":"auto"},"packages":"none"}`), 0o600); err != nil {
@@ -59,5 +77,21 @@ func TestSettingsOfPackagesAreCarriedOver(t *testing.T) {
 	}
 	if _, err := Load(path); err == nil {
 		t.Error("packages that are none were accepted")
+	}
+}
+
+// TestAScriptIsToldWhereASettingWent for each of the old names.
+func TestAScriptIsToldWhereASettingWent(t *testing.T) {
+	for path, want := range map[string]string{
+		"execution.mode": "packages.approval.mode", "terminal.share": "packages.rift.share", "keys.terminal_split": "packages.rift.side_key",
+	} {
+		group, name, _ := strings.Cut(path, ".")
+		err := Misplaced(map[string]any{group: map[string]any{name: "x"}})
+		if err == nil || !strings.HasPrefix(err.Error(), path+" is now "+want+", ") {
+			t.Errorf("%s: %v", path, err)
+		}
+	}
+	if err := Misplaced(map[string]any{"terminal": map[string]any{"scrollback": 9}, "keys": map[string]any{"send": "x"}}); err != nil {
+		t.Error(err)
 	}
 }

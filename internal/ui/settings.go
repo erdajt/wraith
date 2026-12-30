@@ -141,7 +141,7 @@ func (a *App) settingMenu(key string) tea.Cmd {
 	}
 
 	if key == "edit" {
-		return a.edit("config", "", "", -1)
+		return a.edit("config", "", -1)
 	}
 
 	if key == "provider" {
@@ -165,12 +165,12 @@ func (a *App) settingMenu(key string) tea.Cmd {
 		return a.runCommand("think")
 	}
 
-	values := map[string][]string{"execution.file_history_bytes": {"1048576", "8388608", "16777216", "33554432"}, "execution.file_history_records": {"32", "64", "128", "256", "512"}, "key_timeout": {"250", "500", "750", "1000", "1500"}, "environment.scope": {"conversation", "directory", "global"}, "execution.capture_bytes": {"1048576", "8388608", "33554432", "67108864"}, "execution.tail_bytes": {"16384", "65536", "262144", "1048576"}, "execution.max_jobs": {"1", "2", "4", "8"}, "reply_limit": {"0", "4096", "16384", "65536"}, "compact.mode": {"ask", "auto", "manual"}, "compact.threshold": {"0.7", "0.8", "0.9", "0.95"}, "terminal.background": {"inherit", "theme"}, "terminal.share": {"true", "false"}, "appearance.background": {"theme", "inherit"}, "appearance.activity_shine": {"true", "false"}, "appearance.response_status": {"true", "false"}, "appearance.latest_user": {"true", "false"}, "appearance.user_highlight": {"true", "false"}, "appearance.mouse_auto_copy": {"true", "false"}, "appearance.prompt_border": {"true", "false"}, "appearance.mouse": {"true", "false"}, "appearance.mouse_scroll_lines": {"1", "3", "5", "10", "20"}, "appearance.header_model": {"auto", "show", "hide"}, "appearance.prompt_max_lines": {"0", "1", "3", "6", "12", "20"}, "appearance.preview_lines": {"0", "3", "6", "12", "20"}, "appearance.thinking": {"true", "false"}, "animations": {"true", "false"}, "tips": {"true", "false"}, "execution.tool_calls": {"0", "50", "150", "500"}, "execution.output_context": {"1024", "4096", "8192", "16384"}, "auto_start": {"true", "false"}, "threads": {"0", "4", "6", "8"}, "terminal.overlay_width": {"0.4", "0.5", "0.6", "0.7", "0.8", "0.9", "0.95"}, "terminal.overlay_height": {"0.3", "0.4", "0.5", "0.6", "0.7", "0.8", "0.9"}, "terminal.split_width": {"0.25", "0.3", "0.4", "0.5", "0.6", "0.7"}}
+	values := map[string][]string{"execution.file_history_bytes": {"1048576", "8388608", "16777216", "33554432"}, "execution.file_history_records": {"32", "64", "128", "256", "512"}, "key_timeout": {"250", "500", "750", "1000", "1500"}, "environment.scope": {"conversation", "directory", "global"}, "execution.capture_bytes": {"1048576", "8388608", "33554432", "67108864"}, "execution.tail_bytes": {"16384", "65536", "262144", "1048576"}, "execution.max_jobs": {"1", "2", "4", "8"}, "reply_limit": {"0", "4096", "16384", "65536"}, "compact.mode": {"ask", "auto", "manual"}, "compact.threshold": {"0.7", "0.8", "0.9", "0.95"}, "terminal.background": {"inherit", "theme"}, "appearance.background": {"theme", "inherit"}, "appearance.activity_shine": {"true", "false"}, "appearance.response_status": {"true", "false"}, "appearance.latest_user": {"true", "false"}, "appearance.user_highlight": {"true", "false"}, "appearance.mouse_auto_copy": {"true", "false"}, "appearance.prompt_border": {"true", "false"}, "appearance.mouse": {"true", "false"}, "appearance.mouse_scroll_lines": {"1", "3", "5", "10", "20"}, "appearance.header_model": {"auto", "show", "hide"}, "appearance.prompt_max_lines": {"0", "1", "3", "6", "12", "20"}, "appearance.preview_lines": {"0", "3", "6", "12", "20"}, "appearance.thinking": {"true", "false"}, "animations": {"true", "false"}, "tips": {"true", "false"}, "execution.tool_calls": {"0", "50", "150", "500"}, "execution.output_context": {"1024", "4096", "8192", "16384"}, "auto_start": {"true", "false"}, "threads": {"0", "4", "6", "8"}, "terminal.overlay_width": {"0.4", "0.5", "0.6", "0.7", "0.8", "0.9", "0.95"}, "terminal.overlay_height": {"0.3", "0.4", "0.5", "0.6", "0.7", "0.8", "0.9"}, "terminal.split_width": {"0.25", "0.3", "0.4", "0.5", "0.6", "0.7"}}
 	if setting, ok := a.packageSetting(key); ok {
 		values[key] = settingChoices(setting)
 	}
 	if len(values[key]) == 0 {
-		return a.edit("config", "", "", -1)
+		return a.edit("config", "", -1)
 	}
 
 	items := []item{}

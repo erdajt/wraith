@@ -278,12 +278,7 @@ func (a *App) startChatSubmission(submission *chatSubmission) tea.Cmd {
 			return nil
 		}
 	}
-	if a.Config.Terminal.Share && a.onScreen() && (submission != nil || !a.shellFocused()) {
-		if err := a.syncTerminalEvidence(); err != nil {
-			a.notice = err.Error()
-			return nil
-		}
-	}
+
 	if _, err = a.chatBudget(a.Session); err != nil {
 		a.notice = err.Error()
 		var overflow *provider.ContextError

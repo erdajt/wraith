@@ -62,7 +62,7 @@ func TestCapturedEditorOfAHistoricalFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	var edit editedMsg
-	runCapturedEditor(t, a, a.edit("file", "", path, -1), func(ctx context.Context, loop func(func() tea.Cmd), edits <-chan editedMsg) error {
+	runCapturedEditor(t, a, a.edit("file", path, -1), func(ctx context.Context, loop func(func() tea.Cmd), edits <-chan editedMsg) error {
 		select {
 		case edit = <-edits:
 		case <-ctx.Done():
@@ -117,7 +117,7 @@ func TestCapturedEditorInputRevocationAndReplacement(t *testing.T) {
 			}
 			a.Session.Messages = []session.Message{(&session.Evidence{Target: path, Title: "changed notes.txt"}).Message()}
 			var old editedMsg
-			runCapturedEditor(t, a, a.edit("file", "", path, -1), func(ctx context.Context, loop func(func() tea.Cmd), edits <-chan editedMsg) error {
+			runCapturedEditor(t, a, a.edit("file", path, -1), func(ctx context.Context, loop func(func() tea.Cmd), edits <-chan editedMsg) error {
 				select {
 				case old = <-edits:
 				case <-ctx.Done():
@@ -142,7 +142,7 @@ func TestCapturedEditorInputRevocationAndReplacement(t *testing.T) {
 						a.Prompt.Set(before)
 						return a.finishHistory(ready)
 					}
-					replacement := a.edit("draft", "", "", -1)
+					replacement := a.edit("draft", "", -1)
 					file, origin := a.editorFile, a.editorOrigin
 					a.dispatchKeys(queuedKeysMsg{Owner: a.keyOwner(), Keys: []tea.KeyMsg{{Type: tea.KeyRunes, Runes: []rune("tail"), Paste: true}}})
 					pending := a.editorDeferred
@@ -222,7 +222,7 @@ func TestCapturedEditorWaitsWithFrozenText(t *testing.T) {
 	if err := os.WriteFile(path, []byte("original"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	first := a.edit("file", "", path, -1)
+	first := a.edit("file", path, -1)
 	child := begin(t, a, conversationSpec{Prompt: "hold the shared history slot", Label: "history owner"})
 	a.within(child, func() tea.Cmd { a.cancelAdmission(); return nil })
 	if _, err := release.WriteString("ready\n"); err != nil {
@@ -251,7 +251,7 @@ func TestCapturedEditorWaitsWithFrozenText(t *testing.T) {
 				return nil
 			}
 			a.Update(edited)
-			if a.edit("file", "", path, -1) != nil || a.pendingFileEdit != pending {
+			if a.edit("file", path, -1) != nil || a.pendingFileEdit != pending {
 				err = errors.New("another file editor replaced the waiting receipt")
 			}
 			return nil

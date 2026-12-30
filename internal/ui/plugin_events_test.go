@@ -60,7 +60,7 @@ func applyPluginEvents(t *testing.T, a *App, cmd tea.Cmd) {
 
 func TestLuaShellCompletionDoesNotEmitResponseEvent(t *testing.T) {
 	a := pluginFixture(t, `wraith.events.on("response_finished", function() wraith.notify("model response event") end)`)
-	a.runOwn("printf local", "block")
+	runOwn(t, a, "printf local")
 
 	deadline := time.Now().Add(3 * time.Second)
 	for {

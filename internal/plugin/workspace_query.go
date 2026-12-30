@@ -89,7 +89,10 @@ const maxJobData = 2 << 10
 const maxJobWrites = 16
 
 // jobPrefix is the start of a job id, long enough to name one job of a conversation.
-var jobPrefix = regexp.MustCompile(`^[a-f0-9]{6,24}$`)
+var (
+	jobPrefix = regexp.MustCompile(`^[a-f0-9]{6,24}$`)
+	blockID   = regexp.MustCompile(`^\d{1,7}:\d{1,4}:[0-9a-f]{8}$`)
+)
 
 var workspaceFields = map[string]string{
 	"sessions.list":     "session cursor limit directory",
@@ -107,6 +110,7 @@ var workspaceFields = map[string]string{
 	"terminals.list":    "",
 	"terminals.text":    "buffer shared",
 	"blocks.list":       "",
+	"blocks.get":        "id",
 	"model.ask":         "messages format max_tokens timeout_ms",
 	"editor.open":       "text language",
 	"standins.fill":     "text language",
@@ -127,6 +131,12 @@ func (q WorkspaceQuery) Validate() error {
 	}
 	o := q.Options
 	job := q.Kind == "jobs.get" || q.Kind == "jobs.output" || q.Kind == "jobs.stop" || q.Kind == "jobs.forget"
+	if q.Kind == "blocks.get" {
+		if !blockID.MatchString(o.ID) {
+			return errors.New("a block is named by its id from blocks.list")
+		}
+		return nil
+	}
 	for _, id := range []string{o.ID, o.Session, o.Job, o.Parent} {
 		if id != "" {
 			if _, err := hex.DecodeString(id); err != nil || len(id) != 24 || strings.ToLower(id) != id {

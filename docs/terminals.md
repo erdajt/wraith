@@ -1,12 +1,12 @@
 # shells
 
-wraith runs a shell in a pty, draws its screen and stages commands in it. which shells there are, where they are shown and which keys act on them belong to an extension: [rift](https://github.com/erdajt/rift.wraith), which ships with wraith and loads through [Shroud](lua/packages.md). without it wraith has no shell keys or commands. another extension can open shells of its own through the same [API](lua/workspace.md#terminals).
+wraith runs a shell in a pty, draws its screen and puts a text on its line. which shells there are, where they are shown, which keys act on them, how a command is staged and what the assistant is given of them belong to an extension: [rift](https://github.com/erdajt/rift.wraith), which ships with wraith and loads through [Shroud](lua/packages.md). without it wraith has no shell keys or commands. another extension can open shells of its own through the same [API](lua/workspace.md#terminals).
 
 `alt+e` toggles the scratch shell, a floating window in the middle of the conversation. `alt+s` toggles the side shell, a split on the right of the conversation. opening a shell puts the keyboard in it; hiding it preserves its process, current directory, environment and running jobs. `ctrl+\` returns the keyboard to the prompt and leaves the shell on screen. `/terminal scratch` and `/terminal side` do what the keys do.
 
-inside a shell, ordinary keys and `ctrl+c` go to its program. wraith keeps its quit key, and rift its toggle and unfocus keys. `shift+pageup` and `shift+pagedown` browse the bounded scrollback. saving an edited suggestion inserts it for review when shell integration is available; it never executes on save.
+inside a shell, ordinary keys and `ctrl+c` go to its program. wraith keeps its quit key, and rift its toggle and unfocus keys. `shift+pageup` and `shift+pagedown` browse the bounded scrollback. saving an edited suggestion puts it on the line for review where the shell can say that its line is empty; it never executes on save.
 
-the side shell is an ordinary split: `ctrl+w` window keys move between it and the conversation and resize it from the conversation's side. both shells are sized as a share of the conversation, not of the whole screen.
+the side shell is an ordinary split: `ctrl+w` window keys move between it and the conversation and resize it from the conversation's side. the scratch shell is sized as a part of the whole screen, the side shell as a part of the conversation.
 
 ## normal mode
 
@@ -19,11 +19,11 @@ normal mode is an ordinary read-only buffer that rift swaps into the shell's win
 ```text
 /set terminal.background inherit
 /set terminal.foreground inherit
-/set terminal.overlay_width 0.7
-/set terminal.overlay_height 0.6
-/set terminal.split_width 0.4
 /set terminal.scrollback 5000
 /set shell ["zsh", "-i"]
+/set packages.rift.scratch_width 0.7
+/set packages.rift.scratch_height 0.6
+/set packages.rift.side_width 0.4
 ```
 
 `inherit` emits the terminal's default background or foreground. wraith clears the app content underneath the shell before drawing it. if your host terminal makes its default background transparent, the wallpaper can show through. an opaque host terminal remains opaque.
@@ -34,7 +34,7 @@ fonts, font size, opacity, blur and wallpaper compositing belong to the host ter
 
 ## shell lifecycle
 
-shells start in the launch directory unless `terminal.directory` is configured. a `~/` prefix is expanded. changing the shell or directory applies when a shell starts; `/terminal-restart scratch` or `/terminal-restart side` replaces a running one. typing `exit` starts a replacement shell in the same window after a moment. three exits in quick succession stop the loop if shell startup keeps failing; use `/terminal-restart` after correcting the shell configuration. a hidden shell stays hidden during replacement. the size settings apply the next time a shell is shown.
+shells start in the launch directory unless `terminal.directory` is configured. a `~/` prefix is expanded. changing the shell or directory applies when a shell starts; `/terminal-restart scratch` or `/terminal-restart side` replaces a running one. typing `exit` starts a replacement shell in the same window after a moment. three exits in quick succession stop the loop if shell startup keeps failing; use `/terminal-restart` after correcting the shell configuration. a hidden shell stays hidden during replacement. a size or a key of the `rift` package holds as soon as it is set.
 
 a shell outlives `/reload`: its program keeps running and printing, and the shell of the same name takes it up again when it is next shown. a shell whose extension is gone after a reload is closed; one whose extension is still loaded but no longer asks for it keeps running unseen until wraith quits or a new shell needs its place. at most eight shells run at once, kept ones included.
 
@@ -44,16 +44,22 @@ these are linux ptys with a built-in vt screen renderer. cursor movement, altern
 
 ## saved-command insertion
 
-a saved command is staged in the shell that has the keyboard. when no shell has it wraith asks for one with the `terminal_wanted` event, which rift answers by showing the shell that had the keyboard last, or the scratch shell; the command is staged in the shell that is shown. with no extension listening, the snippet is saved and its path reported.
+a command you edited waits in the shell shown last, or in the scratch shell: rift shows the shell with the command in a small window over it. a shell that can say that its line is empty gets the command there at once, for you to review, and the window goes. otherwise the window has the keys:
 
-`shell: ["zsh"]` and `shell: ["zsh", "-i"]` support automatic insertion. a temporary startup proxy loads your existing `.zshenv`, honors its `ZDOTDIR` changes and leaves subsequent startup files in their normal order. it registers a zsh line-editor widget through `precmd_functions`; a startup configuration that replaces that hook can disable integration. no persistent shell files are edited.
+| key | what it does |
+| --- | --- |
+| enter | puts the command on the shell's line; the next enter runs it |
+| `r` | runs it at once as a [tracked command](execution.md#background-jobs-and-history) |
+| `e` | opens it in your editor again |
+| `ctrl+c` | interrupts what is on the shell's line |
+| escape | drops the command |
 
-the widget receives a saved command through dedicated pipes and a private temporary file. it inserts only when the line editor is active and both the current buffer and continuation buffer are empty. it assigns text without evaluating it or accepting the line. multiline text is preserved. foreground programs never receive the command through terminal input. the snippet remains on disk under the app's snippets directory.
+only one command waits in a shell. a second one is refused, and the notice says where its text was saved. a waiting command outlives a hidden shell, a shell that starts again and `/reload`.
 
-if input is occupied, the snippet stays staged. `ctrl+c` interrupts shell input; enter retries insertion through the same empty-buffer check. a second save retains its new snippet separately and reports its path instead of overwriting the pending command.
+`shell: ["zsh"]` and `shell: ["zsh", "-i"]` can say whether their line is empty. a temporary startup proxy loads your existing `.zshenv`, honors its `ZDOTDIR` changes and leaves subsequent startup files in their normal order. it registers a zsh line-editor widget through `precmd_functions`; a startup configuration that replaces that hook can disable it. no persistent shell files are edited.
 
-escape requests cancellation while waiting for acknowledgement. after three seconds without acknowledgement, wraith requests cancellation and retains the snippet. cancellation can race with insertion, so a late acknowledgement may report that the text was already inserted. wraith blocks reinsertion while the outcome is unknown. `ctrl+c` can interrupt a foreground program. `/terminal-restart` resets the shell and preserves the snippet for explicit insertion; failed restarts retain its path too.
+the widget receives the command through dedicated pipes and a private temporary file. it inserts only when the line editor is active and both the current buffer and the continuation buffer are empty. it assigns text without evaluating it or accepting the line. multiline text is preserved. foreground programs never receive the command through terminal input.
 
-bash, other shells, wrappers and custom zsh arguments currently use manual staging. enter inserts at the current input position without executing; the next enter executes. clear unfinished input first and insert only at a shell prompt. manual multiline insertion requires bracketed paste. terminal output alone cannot prove that an arbitrary foreground program is ready for a shell command.
+if the line holds something, the command goes on waiting: clear the line and press enter again. escape takes back a command the shell has not answered for yet, and after three seconds without an answer wraith takes it back itself. the shell may have inserted it just before; the notice says what became of it. until the shell answers it takes no other text, and `/terminal-restart` ends the wait.
 
-a pending command can be reopened with `e`. saving replaces that same staged command. if its shell restarts, the command changes or insertion is still unacknowledged, wraith retains the edit for recovery instead of replacing another shell line.
+bash, other shells, wrappers and custom zsh arguments cannot tell whether their line is empty, so the command always waits for enter there. clear unfinished input first, and insert only at a shell prompt: terminal output alone cannot prove that a program is ready for a shell command. a command of several lines needs a shell with bracketed paste.

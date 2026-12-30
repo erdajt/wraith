@@ -2,7 +2,6 @@ package ui
 
 import (
 	"fmt"
-	"os"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -106,20 +105,10 @@ func TestDraftRowsPreserveProseBlocksAndRequests(t *testing.T) {
 	a.closePreview(a.inspection)
 	a.chatCursor = later
 	a.Update(tea.KeyMsg{Type: tea.KeyEnter})
-	if len(a.deferred) != 1 || a.editing {
-		t.Fatal("prose block did not wait for terminal ownership")
+	if a.popup == nil || len(a.popup.Items) == 0 || a.popup.Items[0].Label != "printf third" {
+		t.Fatalf("wrong prose block: %+v", a.popup.Items)
 	}
-	a.busy = false
-	a.settleDeferred()
-	if a.editorFile == nil {
-		t.Fatalf("prose editor not prepared: %s", a.notice)
-	}
-	prepared, err := os.ReadFile(a.editorFile.Path)
-	if err != nil || string(prepared) != "printf third" {
-		t.Fatalf("wrong prose block: %q, %v", prepared, err)
-	}
-	a.editorFile.Remove()
-	a.editorFile, a.editing, a.busy = nil, false, true
+	a.popup = nil
 	a.partial.Content = ""
 	draftsCommands(a).startDrafts(nil)
 	a.takeDrafts(streamMsg{Chunk: ollama.Response{Drafts: []ollama.CallDelta{{Name: "request_command", Arguments: `{"command":"α\nβ\nγ\nδ\u001b[31m\u202e"}`}}}})

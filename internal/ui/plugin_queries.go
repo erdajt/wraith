@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -145,7 +146,16 @@ func (a *App) startWorkspaceQuery(runtime *plugin.Runtime, query plugin.Workspac
 		input.data = map[string]any{"items": items, "directory": a.Directory, "session": a.Session.ID, "scope": a.Config.Environment.Scope}
 	}
 	if query.Kind == "blocks.list" {
-		input.data = map[string]any{"items": a.suggested()}
+		input.data = map[string]any{"items": a.fences()}
+	}
+	if query.Kind == "blocks.get" {
+		block, found := a.fence(query.Options.ID)
+		cancel()
+		var err error
+		if !found {
+			err = missing("that code block is no longer in the conversation")
+		}
+		return a.deliverWorkspaceQuery(workspaceQueryMsg{state: state, data: workspaceQueryResult(query, map[string]any{"id": query.Options.ID, "language": block.Language, "text": block.Text}, err)})
 	}
 	if query.Kind == "terminals.list" {
 		input.data = map[string]any{"items": a.terminalItems()}
@@ -161,8 +171,7 @@ func (a *App) startWorkspaceQuery(runtime *plugin.Runtime, query plugin.Workspac
 			cancel()
 			return a.deliverWorkspaceQuery(workspaceQueryMsg{state: state, data: workspaceQueryResult(query, map[string]any{"buffer": query.Options.Buffer, "text": text, "truncated": cut, "generation": shell.Restarts}, err)})
 		}
-		lines, whole, truncated := newestLines(clean(terminalText(shell.Screen)), terminalTextLimit)
-		shell.Read = whole
+		lines, truncated := newestLines(clean(terminalText(shell.Screen)), terminalTextLimit)
 		input.data = map[string]any{"buffer": query.Options.Buffer, "lines": lines, "truncated": truncated, "generation": shell.Restarts}
 	}
 	return func() tea.Msg {
@@ -268,7 +277,11 @@ func (a *App) starting(id string) bool {
 func workspaceQueryResult(query plugin.WorkspaceQuery, result any, err error) map[string]any {
 	data := map[string]any{"id": query.ID, "kind": query.Kind, "ok": err == nil}
 	if err == nil {
-		encoded, encodeErr := json.Marshal(result)
+		var written bytes.Buffer
+		encoder := json.NewEncoder(&written)
+		encoder.SetEscapeHTML(false)
+		encodeErr := encoder.Encode(result)
+		encoded := written.Bytes()
 		if encodeErr != nil {
 			err = encodeErr
 		} else if len(encoded) > 256<<10 && query.Kind != editKind {

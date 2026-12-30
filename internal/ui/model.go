@@ -51,21 +51,18 @@ type menu struct {
 	Level                map[string]int
 }
 type pane struct {
-	Owner, Name             string
-	Spec                    plugin.SurfaceTerminal
-	SharedText, Read        string
-	Started, Adrift         time.Time
-	Restarts                int
-	Exited                  bool
-	PTY                     *terminal.PTY
-	Screen                  *terminal.Screen
-	Held                    []tea.KeyMsg
-	Pending, Path, Language string
-	PasteID                 string
-	PasteCancelled          bool
-	waits                   bool // for the private values
-	Paste                   *workspaceQueryState
-	Err                     string
+	Owner, Name     string
+	Spec            plugin.SurfaceTerminal
+	Started, Adrift time.Time
+	Restarts        int
+	Exited          bool
+	PTY             *terminal.PTY
+	Screen          *terminal.Screen
+	Held            []tea.KeyMsg
+	PasteID         string
+	waits           bool // for the private values
+	Paste           *workspaceQueryState
+	Err             string
 }
 type tick time.Time
 type infoMsg struct {
@@ -212,7 +209,6 @@ type App struct {
 	Directory                      string
 	helpReturn                     *menu
 	thinkingExpanded               map[string]bool
-	selectedBlock                  editor.Block
 	workers                        sync.WaitGroup
 	Config                         config.Config
 	Paths                          config.Paths
@@ -239,8 +235,6 @@ type App struct {
 	commandMode, searchMode        bool
 	shells                         map[string]*pane
 	adrift                         []*pane
-	lastShell                      string
-	snippet                        *pane
 	events                         chan tea.Msg
 	reading                        bool
 	done                           chan struct{}
