@@ -43,58 +43,73 @@ func (a *App) startWorkspaceQuery(runtime *plugin.Runtime, query plugin.Workspac
 		runtime.DiscardScheduled([]string{query.ID})
 		return nil
 	}
+
 	if a.pluginQueries == nil {
 		a.pluginQueries = map[string]*workspaceQueryState{}
 	}
+
 	if a.workspaceScans == nil {
 		a.workspaceScans = &workspaceScanStore{}
 	}
+
 	if _, exists := a.pluginQueries[query.ID]; exists {
 		return nil
 	}
+
 	ctx, cancel := queryContext(query)
 	state := &workspaceQueryState{runtime: runtime, query: query, cancel: cancel, context: ctx}
 	if !a.queryRoom(query) {
 		cancel()
 		return a.deliverWorkspaceQuery(workspaceQueryMsg{state: state, data: workspaceQueryResult(query, nil, queryFailure{"busy", "workspace query capacity reached"})})
 	}
+
 	a.pluginQueries[query.ID] = state
 	if query.Kind == askKind {
 		return a.askModel(state)
 	}
+
 	if query.Kind == editKind {
 		return a.startEdit(state)
 	}
+
 	if query.Kind == pasteKind {
 		return a.startPaste(state)
 	}
+
 	if query.Kind == createKind || query.Kind == sendKind || query.Kind == stopKind {
 		return a.runConversations(state)
 	}
+
 	if query.Kind == tellKind {
 		return a.startTelling(state)
 	}
+
 	if query.Kind == restoreKind {
 		return a.startRestore(state)
 	}
+
 	if query.Kind == "sessions.words" {
 		words, err := a.wordsFor(query)
 		cancel()
 		return a.deliverWorkspaceQuery(workspaceQueryMsg{state: state, data: workspaceQueryResult(query, words, err)})
 	}
+
 	if query.Kind == "standins.fill" {
 		filled, err := a.filledIn(query)
 		cancel()
 		return a.deliverWorkspaceQuery(workspaceQueryMsg{state: state, data: workspaceQueryResult(query, filled, err)})
 	}
+
 	input := workspaceQueryInput{
 		query: query, runtime: runtime, scans: a.workspaceScans,
 		store: a.Store, history: runner.History{Root: filepath.Join(a.Paths.Data, "commands")},
 		session: session.Session{ID: a.Session.ID, Directory: a.Session.Directory}, directory: a.Directory,
 	}
+
 	if strings.HasPrefix(query.Kind, "sessions.") {
 		input.session = a.Session.Clone()
 	}
+
 	if a.jobs != nil && strings.HasPrefix(query.Kind, "jobs.") {
 		input.jobs = a.jobs.Snapshot()
 		input.waiting = map[string]bool{}
@@ -102,6 +117,7 @@ func (a *App) startWorkspaceQuery(runtime *plugin.Runtime, query plugin.Workspac
 			input.waiting[job.Record.ID] = a.waitsOn(job.Record.ID)
 		}
 	}
+
 	if call := a.callOf(query); call != nil && strings.HasPrefix(query.Kind, "jobs.") {
 		input.query.Options.Session, input.query.Options.Directory, input.query.Options.All = call.session, "", false
 		input.assistant, input.variables = true, call.variables
@@ -111,35 +127,44 @@ func (a *App) startWorkspaceQuery(runtime *plugin.Runtime, query plugin.Workspac
 			cancel()
 			return a.deliverWorkspaceQuery(workspaceQueryMsg{state: state, data: workspaceQueryResult(query, nil, missing("that conversation is not open"))})
 		}
+
 		input.assistant, input.variables = true, owner.Variables
 	}
+
 	if job := query.Kind == "jobs.get" || query.Kind == "jobs.output" || query.Kind == "jobs.stop"; job && input.query.Options.Session != "" {
 		id, err := a.resolveJob(input.query.Options.Session, query.Options.ID)
 		if err != nil {
 			cancel()
 			return a.deliverWorkspaceQuery(workspaceQueryMsg{state: state, data: workspaceQueryResult(query, nil, err)})
 		}
+
 		input.query.Options.ID = id
 	}
+
 	if query.Kind == "jobs.stop" && a.jobs != nil {
 		input.manager, input.stopped = a.jobs, a.stopJob(input.query)
 	}
+
 	if query.Kind == "jobs.start" {
 		return a.startJob(state)
 	}
+
 	if query.Kind == "jobs.forget" {
 		err := a.forgetJob(plugin.PackageOf(query.Owner), query.Options.ID)
 		cancel()
 		return a.deliverWorkspaceQuery(workspaceQueryMsg{state: state, data: workspaceQueryResult(query, map[string]any{"id": query.Options.ID}, err)})
 	}
+
 	if query.Kind == "jobs.share" {
 		status, share, err := a.shareForPackage(query)
 		cancel()
 		return tea.Batch(share, a.deliverWorkspaceQuery(workspaceQueryMsg{state: state, data: workspaceQueryResult(query, map[string]any{"id": query.Options.ID, "status": status}, err)}))
 	}
+
 	if query.Kind == "blocks.list" {
 		input.data = map[string]any{"items": a.fences()}
 	}
+
 	if query.Kind == "blocks.get" {
 		block, found := a.fence(query.Options.ID)
 		cancel()
@@ -147,30 +172,37 @@ func (a *App) startWorkspaceQuery(runtime *plugin.Runtime, query plugin.Workspac
 		if !found {
 			err = missing("that code block is no longer in the conversation")
 		}
+
 		return a.deliverWorkspaceQuery(workspaceQueryMsg{state: state, data: workspaceQueryResult(query, map[string]any{"id": query.Options.ID, "language": block.Language, "text": block.Text}, err)})
 	}
+
 	if query.Kind == "terminals.list" {
 		input.data = map[string]any{"items": a.terminalItems()}
 	}
+
 	if query.Kind == "terminals.text" {
 		shell := a.shells[query.Options.Buffer]
 		if shell == nil {
 			cancel()
 			return a.deliverWorkspaceQuery(workspaceQueryMsg{state: state, data: workspaceQueryResult(query, nil, errors.New("that terminal is no longer open"))})
 		}
+
 		if query.Options.Shared {
 			text, cut, err := a.sharedShell(shell)
 			cancel()
 			return a.deliverWorkspaceQuery(workspaceQueryMsg{state: state, data: workspaceQueryResult(query, map[string]any{"buffer": query.Options.Buffer, "text": text, "truncated": cut, "generation": shell.Restarts}, err)})
 		}
+
 		lines, truncated := newestLines(clean(terminalText(shell.Screen)), terminalTextLimit)
 		input.data = map[string]any{"buffer": query.Options.Buffer, "lines": lines, "truncated": truncated, "generation": shell.Restarts}
 	}
+
 	return func() tea.Msg {
 		result, err := input.run(ctx)
 		if err == nil {
 			err = ctx.Err()
 		}
+
 		return workspaceQueryMsg{state: state, data: workspaceQueryResult(query, result, err)}
 	}
 }

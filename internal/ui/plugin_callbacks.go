@@ -146,6 +146,7 @@ func (a *App) applyPluginResult(m pluginResultMsg) (command tea.Cmd) {
 	if m.Invocation == "" {
 		m.Invocation = m.Result.Invocation
 	}
+
 	a.pluginInvocation = m.Invocation
 	m.Result.Effects = slices.Clone(m.Result.Effects)
 	if m.Answers != nil && m.Back == nil {
@@ -154,16 +155,19 @@ func (a *App) applyPluginResult(m pluginResultMsg) (command tea.Cmd) {
 			m.Owner, m.Target = a.keyOwner(), a.pluginTarget()
 		}
 	}
+
 	previousNotice := a.notice
 	m.Explicit = m.Explicit || onlySays(m.Result.Effects)
 	for _, effect := range m.Result.Effects {
 		m.Explicit = m.Explicit || opensConversation(effect) || effect.Name == "surface.apply" || effect.Name == "dialog.open" || effect.Name == "workspace.query" || effect.Name == "workspace.cancel"
 	}
+
 	background := m.Invocation != "" || m.Event != "" || m.Explicit || m.Resource != nil || m.Lease != ""
 	defer func() {
 		if m.Result.Revision != 0 {
 			_ = m.Runtime.Acknowledge(m.Result.Revision, false)
 		}
+
 		if !transferred {
 			for stopped := &m; stopped != nil; stopped = stopped.Parent {
 				a.noteEventOrder(*stopped)
@@ -189,54 +193,67 @@ func (a *App) applyPluginResult(m pluginResultMsg) (command tea.Cmd) {
 		if m.Runtime == a.plugins {
 			m.tookEdit()
 		}
+
 		return nil
 	}
+
 	if m.Invocation != "" && !m.Runtime.InvocationValid(m.Invocation) {
 		return nil
 	}
+
 	if !background && !a.pluginOwns(m) || m.Resource != nil && !m.Runtime.ResourceValid(*m.Resource) || m.Lease != "" && !m.Runtime.Surfaces().OwnerValid(m.LeaseOwner, m.Lease) {
 		a.notice = "lua callback discarded after workspace changed"
 		return nil
 	}
+
 	if m.Result.Err != nil {
 		a.notice = "lua: " + scriptFault(m.Result.Err.Error())
 		return nil
 	}
+
 	for _, effect := range m.Result.Effects {
 		if effect.Lease != "" && !m.Runtime.Surfaces().OwnerValid(effect.Owner, effect.Lease) {
 			a.notice = "lua callback discarded after its plugin unloaded"
 			return nil
 		}
 	}
+
 	if m.Result.Manifest != nil {
 		if background && keymapDigest(config.Config{Keymaps: m.Result.Base}) != keymapDigest(a.Config) {
 			a.notice = "lua registrations discarded after keymaps changed"
 			return nil
 		}
+
 		owned := a.pluginOwns(m)
 		if err := a.installPluginRegistry(m); err != nil {
 			a.notice = "lua registrations unchanged: " + err.Error()
 			return nil
 		}
+
 		m.Result.Manifest, m.Result.Revision = nil, 0
 		if owned {
 			m.Digest = configDigest(a.Config)
 		}
+
 		m.Keys = keymapDigest(a.Config)
 	}
+
 	m.Drew = m.Drew || len(m.Result.Effects) > 0
 	for i, effect := range m.Result.Effects {
 		if effect.Lease != "" && !m.Runtime.Surfaces().OwnerValid(effect.Owner, effect.Lease) {
 			a.notice = "lua callback discarded after its plugin unloaded"
 			return nil
 		}
+
 		invocation := effect.Invocation
 		if invocation == "" {
 			invocation = m.Invocation
 		}
+
 		if invocation != "" && !m.Runtime.InvocationValid(invocation) {
 			return nil
 		}
+
 		if effect.Name == "invocation.reply" {
 			reply, ok := effect.Data.(plugin.InvocationEffect)
 			if !ok || reply.ID != invocation {
@@ -252,30 +269,22 @@ func (a *App) applyPluginResult(m pluginResultMsg) (command tea.Cmd) {
 			}
 			continue
 		}
-		if effect.Name == "tool.meanwhile" {
-			if answer, ok := effect.Data.(plugin.Meanwhile); ok {
-				a.answerMeanwhile(effect.Argument, answer)
-			}
+
+		if a.applyQuietEffect(&m, effect) {
 			continue
 		}
-		if effect.Name == "setting" {
-			if change, ok := effect.Data.(plugin.SettingChange); ok {
-				if err := a.changeSetting(effect.Argument, change); err != nil {
-					a.notice = effect.Argument + " is not saved: " + err.Error()
-				}
-			}
-			continue
-		}
+
 		owned := a.pluginOwns(m)
 		if background && !owned && !opensConversation(effect) {
 			switch effect.Name {
-			case "notify", "event.emit", "event.dispatch", "schedule.callback", "resource.activate", "resource.release", "surface.apply", "dialog.open", "workspace.query", "workspace.cancel", "status.set", "status.clear", "standins.refresh", "keymap.replay", "terminal.restart", "terminal.send":
+			case "notify", "event.emit", "event.dispatch", "resource.activate", "surface.apply", "dialog.open", "workspace.query", "keymap.replay", "terminal.restart", "terminal.send":
 			default:
 				a.notice = "lua input effect discarded after workspace changed"
 				a.missedEdit(&m, "")
 				continue
 			}
 		}
+
 		if effect.Name == "workspace.query" {
 			query, ok := effect.Data.(plugin.WorkspaceQuery)
 			if !ok {
@@ -291,18 +300,7 @@ func (a *App) applyPluginResult(m pluginResultMsg) (command tea.Cmd) {
 			}
 			return tea.Batch(cmd, rest)
 		}
-		if effect.Name == "status.set" || effect.Name == "status.clear" {
-			a.publishStatus(m.Runtime, effect)
-			continue
-		}
-		if effect.Name == "standins.refresh" {
-			a.refreshValues()
-			continue
-		}
-		if effect.Name == "workspace.cancel" {
-			a.cancelWorkspaceQuery(m.Runtime, effect.Owner, effect.Lease, effect.Argument)
-			continue
-		}
+
 		if effect.Name == "surface.apply" {
 			mutation, ok := effect.Data.(plugin.SurfaceMutation)
 			if !ok {
@@ -315,10 +313,11 @@ func (a *App) applyPluginResult(m pluginResultMsg) (command tea.Cmd) {
 			}
 			m.Result.Effects[i].Name = ""
 			if owned {
-				m.Owner, m.Draft, m.Digest, m.Target = a.keyOwner(), a.Prompt.String(), configDigest(a.Config), a.pluginTarget()
+				a.refreshOwner(&m)
 			}
 			continue
 		}
+
 		if effect.Name == "dialog.open" {
 			spec, ok := effect.Data.(plugin.Dialog)
 			if !ok {
@@ -331,11 +330,12 @@ func (a *App) applyPluginResult(m pluginResultMsg) (command tea.Cmd) {
 			cmd := a.openPluginDialog(m.Runtime, spec)
 			m.Result.Effects = m.Result.Effects[i+1:]
 			if owned {
-				m.Owner, m.Draft, m.Digest, m.Target = a.keyOwner(), a.Prompt.String(), configDigest(a.Config), a.pluginTarget()
+				a.refreshOwner(&m)
 			}
 			transferred = true
 			return tea.Sequence(cmd, func() tea.Msg { return m })
 		}
+
 		if effect.Name == "resource.activate" {
 			if err := m.Runtime.Activate([]string{effect.Argument}); err != nil && !errors.Is(err, plugin.ErrReleased) {
 				a.notice = "lua service: " + err.Error()
@@ -344,23 +344,11 @@ func (a *App) applyPluginResult(m pluginResultMsg) (command tea.Cmd) {
 			m.Result.Effects[i].Name = ""
 			continue
 		}
-		if effect.Name == "resource.release" {
-			m.Runtime.DiscardResources([]string{effect.Argument})
-			for current := &m; current != nil; current = current.Parent {
-				if current.Resource != nil && current.Resource.ID == effect.Argument {
-					current.Resource = nil
-					current.Explicit, current.LeaseOwner, current.Lease = true, effect.Owner, effect.Lease
-				}
-			}
-			continue
-		}
-		if effect.Name == "schedule.callback" {
-			m.Scheduled = append(m.Scheduled, effect.Argument)
-			continue
-		}
+
 		if effect.Name != "keymap.replay" && effect.Name != "command.execute" && !a.actionAllowed(effect.Name) {
 			return nil
 		}
+
 		var cmd tea.Cmd
 		actionName := effect.Name
 		switch effect.Name {
@@ -420,17 +408,21 @@ func (a *App) applyPluginResult(m pluginResultMsg) (command tea.Cmd) {
 		default:
 			cmd = a.runAction(effect.Name, effect.Argument)
 		}
+
 		if background && owned {
-			m.Owner, m.Draft, m.Digest, m.Target = a.keyOwner(), a.Prompt.String(), configDigest(a.Config), a.pluginTarget()
+			a.refreshOwner(&m)
 		}
+
 		if actionName == "editor.open" && !a.editing {
 			return nil
 		}
+
 		callback := (effect.Name == "event.emit" || effect.Name == "event.dispatch") && cmd != nil || slices.Contains(a.pluginManifest.Callbacks, actionName)
 		if name, command := strings.CutPrefix(actionName, "command."); command {
 			entry, found := a.pluginManifest.LookupCommand(name)
 			callback = callback || found && entry.Binding.Kind == "plugin"
 		}
+
 		if callback {
 			if cmd == nil {
 				return nil
@@ -462,11 +454,12 @@ func (a *App) applyPluginResult(m pluginResultMsg) (command tea.Cmd) {
 				return result
 			}
 		}
+
 		if cmd != nil {
 			if i+1 < len(m.Result.Effects) || m.Parent != nil || len(m.Scheduled) > 0 || len(m.PendingSchedules) > 0 {
 				m.Result.Effects = m.Result.Effects[i+1:]
 				if !background || owned {
-					m.Owner, m.Draft, m.Digest, m.Target = a.keyOwner(), a.Prompt.String(), configDigest(a.Config), a.pluginTarget()
+					a.refreshOwner(&m)
 				}
 				transferred = true
 				if a.editing {
@@ -479,6 +472,7 @@ func (a *App) applyPluginResult(m pluginResultMsg) (command tea.Cmd) {
 			return cmd
 		}
 	}
+
 	m.tookEdit()
 	a.noteEventOrder(m)
 	a.closeAnswered(m.Answers)
@@ -488,9 +482,11 @@ func (a *App) applyPluginResult(m pluginResultMsg) (command tea.Cmd) {
 		if !background || next.ResumeOwned && a.pluginOwns(m) {
 			next.Owner, next.Draft, next.Digest, next.Target = a.keyOwner(), a.Prompt.String(), configDigest(a.Config), a.pluginTarget()
 		}
+
 		transferred = true
 		return func() tea.Msg { return next }
 	}
+
 	transferred = true
 	scheduled := append(slices.Clone(m.PendingSchedules), m.Scheduled...)
 	if len(scheduled) > 0 {
@@ -498,7 +494,49 @@ func (a *App) applyPluginResult(m pluginResultMsg) (command tea.Cmd) {
 			return pluginScheduledMsg{Runtime: m.Runtime, IDs: scheduled, Follows: cmp.Or(m.Event, m.Follows)}
 		}
 	}
+
 	return nil
+}
+
+// applyQuietEffect takes an effect that neither changes what the user types into nor calls anything after it, and
+// reports whether it was one. it holds whatever became of the workspace meanwhile.
+func (a *App) applyQuietEffect(m *pluginResultMsg, effect plugin.Effect) bool {
+	switch effect.Name {
+	case "tool.meanwhile":
+		if answer, ok := effect.Data.(plugin.Meanwhile); ok {
+			a.answerMeanwhile(effect.Argument, answer)
+		}
+	case "setting":
+		if change, ok := effect.Data.(plugin.SettingChange); ok {
+			if err := a.changeSetting(effect.Argument, change); err != nil {
+				a.notice = effect.Argument + " is not saved: " + err.Error()
+			}
+		}
+	case "status.set", "status.clear":
+		a.publishStatus(m.Runtime, effect)
+	case "standins.refresh":
+		a.refreshValues()
+	case "workspace.cancel":
+		a.cancelWorkspaceQuery(m.Runtime, effect.Owner, effect.Lease, effect.Argument)
+	case "resource.release":
+		m.Runtime.DiscardResources([]string{effect.Argument})
+		for current := m; current != nil; current = current.Parent {
+			if current.Resource != nil && current.Resource.ID == effect.Argument {
+				current.Resource = nil
+				current.Explicit, current.LeaseOwner, current.Lease = true, effect.Owner, effect.Lease
+			}
+		}
+	case "schedule.callback":
+		m.Scheduled = append(m.Scheduled, effect.Argument)
+	default:
+		return false
+	}
+	return true
+}
+
+// refreshOwner binds what is left of a callback to the workspace as its last effect made it.
+func (a *App) refreshOwner(m *pluginResultMsg) {
+	m.Owner, m.Draft, m.Digest, m.Target = a.keyOwner(), a.Prompt.String(), configDigest(a.Config), a.pluginTarget()
 }
 
 // pluginOwns checks whether a callback still refers to the current workspace state.
