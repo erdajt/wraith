@@ -35,7 +35,7 @@ resume restores the recorded provider and model. explicit startup `--provider` a
 
 `:wq` saves the exact prompt and quits. resuming restores it into the input field without sending it. drafts are stored separately from messages and are excluded from model requests. a positional startup prompt overrides the restored draft, including when selecting a session from the resume picker.
 
-`:q` closes one conversation window or exits the last. `:qa` exits all windows. a nonempty prompt blocks either operation; `:q!` and `:qa!` discard it explicitly. `:w` and `:w!` send the prompt. save failures keep the input and windows open. submitting a saved draft removes its stored copy in the same write that adds the user message.
+`:q` closes one conversation window or exits the last. `:qa` exits all windows. the windows share one prompt, so closing one of several keeps your draft and asks nothing. a nonempty prompt blocks only leaving wraith; `:q!` and `:qa!` discard it explicitly. `:q!` empties the prompt of all windows, also when it closes only one of them. `:w` and `:w!` send the prompt. save failures keep the input and windows open. submitting a saved draft removes its stored copy in the same write that adds the user message.
 
 queued agent prompts also block quitting. a quit refused because of them changes nothing, and they are still sent. a queued prompt of your own returns to the draft. `:wq` saves each agent's unsent words in its own conversation; if a save fails, already saved drafts stay saved and the remaining input stays open. stopping an agent saves its queued words without sending them. if that save fails, the agent remains available so you can recover its input.
 

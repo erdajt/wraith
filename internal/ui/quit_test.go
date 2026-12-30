@@ -161,6 +161,7 @@ func TestQuitClosesOneViewUnlessAllWasRequested(t *testing.T) {
 	}
 }
 
+// TestUnsentDraftRequiresSaveOrExplicitDiscard once the last window goes; one of several leaves it to the others.
 func TestUnsentDraftRequiresSaveOrExplicitDiscard(t *testing.T) {
 	for _, command := range []string{"q", "qa", "q!", "qa!", "wq"} {
 		t.Run(command, func(t *testing.T) {
@@ -170,7 +171,19 @@ func TestUnsentDraftRequiresSaveOrExplicitDiscard(t *testing.T) {
 			a.Prompt.Set("  retain exact draft\n")
 			a.Session.Draft = "older saved draft"
 			cmd := a.runCommand(command)
-			if command == "q" || command == "qa" {
+			if command == "q" {
+				if cmd != nil || len(a.windows) != 1 || a.notice != "" || a.Prompt.String() != "  retain exact draft\n" {
+					t.Fatalf("one of two windows: %d left, draft %q, %q", len(a.windows), a.Prompt.String(), a.notice)
+				}
+				if a.Session.Draft != "older saved draft" {
+					t.Fatalf("the saved draft became %q", a.Session.Draft)
+				}
+				if a.runCommand("q") != nil || !strings.Contains(a.notice, "unsent draft") || a.Prompt.String() == "" {
+					t.Fatal("the last window discarded a draft")
+				}
+				return
+			}
+			if command == "qa" {
 				if cmd != nil || len(a.windows) != 2 || !strings.Contains(a.notice, "unsent draft") || a.Prompt.String() != "  retain exact draft\n" {
 					t.Fatal("unguarded quit discarded a draft")
 				}
@@ -212,6 +225,25 @@ func TestUnsentDraftRequiresSaveOrExplicitDiscard(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// TestASplitClosesWhileAnAgentIsOnScreen and only the last window goes back to the user's conversation.
+func TestASplitClosesWhileAnAgentIsOnScreen(t *testing.T) {
+	a := fixture(t)
+	a.width, a.height = 120, 40
+	agent := &conversation{Session: session.New(a.Session.Model), Client: a.Client, label: "scout"}
+	agent.Session.Parent = a.Session.ID
+	a.background = map[string]*conversation{agent.Session.ID: agent}
+	home := a.shown
+	a.show(agent)
+	a.windowAction("v")
+	a.Prompt.Set("for the agent")
+	if a.runCommand("q") != nil || len(a.windows) != 1 || a.shown != agent || a.Prompt.String() != "for the agent" {
+		t.Fatalf("%d windows, draft %q, %q", len(a.windows), a.Prompt.String(), a.notice)
+	}
+	if a.runCommand("q") != nil || a.shown != home {
+		t.Fatalf("the last window stayed with the agent: %q", a.notice)
 	}
 }
 
@@ -279,7 +311,7 @@ func TestCompactionCannotRestoreDiscardedDraft(t *testing.T) {
 	}
 }
 
-func TestCloseByIDRetainsFocusWhenDraftBlocksClose(t *testing.T) {
+func TestCloseByIDKeepsTheDraft(t *testing.T) {
 	a := fixture(t)
 	a.width, a.height = 120, 40
 	original := a.windowID
@@ -287,8 +319,12 @@ func TestCloseByIDRetainsFocusWhenDraftBlocksClose(t *testing.T) {
 	focused := a.windowID
 	a.Prompt.Set("keep me")
 	a.runAction("window.close_id", fmt.Sprint(original))
-	if a.windowID != focused || len(a.windows) != 2 || !strings.Contains(a.notice, "unsent draft") {
-		t.Fatal("lua close bypassed guard or changed focus")
+	if a.windowID != focused || len(a.windows) != 1 || a.Prompt.String() != "keep me" {
+		t.Fatalf("window %d of %d has the focus, draft %q, %q", a.windowID, len(a.windows), a.Prompt.String(), a.notice)
+	}
+	a.runAction("window.close_id", fmt.Sprint(focused))
+	if len(a.windows) != 1 || !strings.Contains(a.notice, "unsent draft") {
+		t.Fatal("the last window was closed over a draft")
 	}
 }
 

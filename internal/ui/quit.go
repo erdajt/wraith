@@ -18,7 +18,9 @@ type closeRequest struct {
 func (a *App) quit() tea.Cmd { return a.closeWorkspace(closeRequest{All: true}) }
 
 // closeWorkspace saves a consistent session before closing a view or shutting down. a queued prompt is unsent input
-// and is treated as the draft it came from. quitting again while the first is under way saves nothing more.
+// and is treated as the draft it came from. the windows share one prompt and one conversation, so closing one of
+// several asks and saves nothing, unless it discards the draft. quitting again while the first is under way saves
+// nothing more.
 func (a *App) closeWorkspace(request closeRequest) tea.Cmd {
 	select {
 	case <-a.done:
@@ -27,6 +29,10 @@ func (a *App) closeWorkspace(request closeRequest) tea.Cmd {
 	}
 
 	exiting := request.All || len(a.windows) == 1
+	if !exiting && !request.Force {
+		a.closeWindow(request.Window)
+		return nil
+	}
 	if exiting && a.historyWork != nil && a.historyWork.phase == nil {
 		a.notice = historyUnresolved
 		return nil
@@ -35,7 +41,7 @@ func (a *App) closeWorkspace(request closeRequest) tea.Cmd {
 		a.notice = "files are being restored · quit again once they are back"
 		return nil
 	}
-	if a.home != nil && a.onScreen() && !request.All {
+	if exiting && a.home != nil && a.onScreen() && !request.All {
 		return a.watch("")
 	}
 	if exiting {
@@ -80,14 +86,14 @@ func (a *App) closeWorkspace(request closeRequest) tea.Cmd {
 		}
 	}
 
-	if a.home != nil && a.onScreen() {
-		a.show(a.home)
-	}
 	if exiting {
+		if a.home != nil && a.onScreen() {
+			a.show(a.home)
+		}
 		a.restoreQueued()
 	}
 	if a.Prompt.String() != "" && !request.Force && !request.Save {
-		a.notice = "unsent draft · :w sends · :wq saves and quits · :q! closes and discards · :qa! quits and discards"
+		a.notice = "unsent draft · :w sends · :wq saves and quits · :qa! quits and discards"
 		return nil
 	}
 
@@ -133,10 +139,7 @@ func (a *App) closeWorkspace(request closeRequest) tea.Cmd {
 		a.Prompt.Set("")
 	}
 	if !exiting {
-		if request.Window != 0 {
-			a.focusWindow(request.Window)
-		}
-		a.windowAction("c")
+		a.closeWindow(request.Window)
 		return nil
 	}
 	for _, c := range a.background {
@@ -144,4 +147,12 @@ func (a *App) closeWorkspace(request closeRequest) tea.Cmd {
 	}
 	a.Close()
 	return tea.Quit
+}
+
+// closeWindow closes one of several windows: the one given, or the one in use.
+func (a *App) closeWindow(id uint64) {
+	if id != 0 {
+		a.focusWindow(id)
+	}
+	a.windowAction("c")
 }

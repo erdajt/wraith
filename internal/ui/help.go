@@ -21,7 +21,7 @@ func (a *App) helpItems() []item {
 		{"chat: [ ] · enter", "select a message or open its command", "select"},
 		{a.Config.Keys["thinking_toggle"], "expand or collapse thinking or an activity row", "toggle"},
 		{a.Config.Keys["job_background"], "let the command the assistant is waiting on carry on in the background", "background"},
-		{"normal: q · " + a.Config.Keys["quit"], "close a window; quit key exits all; unsent drafts require a decision", "quit"},
+		{"normal: q · " + a.Config.Keys["quit"], "close a window; quit key exits all; leaving with an unsent draft requires a decision; :q! empties the prompt of all windows", "quit"},
 	}
 	for _, entry := range entries {
 		items = append(items, item{Label: entry[0], Value: entry[2], Detail: entry[1]})
