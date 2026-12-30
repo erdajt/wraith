@@ -250,17 +250,6 @@ func (a *App) applyPluginResult(m pluginResultMsg) (command tea.Cmd) {
 			}
 			continue
 		}
-		if effect.Name == "conversation.run" {
-			request, _ := effect.Data.(plugin.ConversationRequest)
-			cmd, err := a.runConversation(m.Runtime, invocation, request)
-			if err != nil {
-				m.Result.Err = err
-				return nil
-			}
-			m.Result.Effects = m.Result.Effects[i+1:]
-			transferred = true
-			return tea.Batch(cmd, func() tea.Msg { return m })
-		}
 		if effect.Name == "tool.meanwhile" {
 			if answer, ok := effect.Data.(plugin.Meanwhile); ok {
 				a.answerMeanwhile(effect.Argument, answer)
@@ -273,10 +262,6 @@ func (a *App) applyPluginResult(m pluginResultMsg) (command tea.Cmd) {
 					a.notice = effect.Argument + " is not saved: " + err.Error()
 				}
 			}
-			continue
-		}
-		if effect.Name == "conversation.stop" {
-			a.stopNamed(effect.Argument)
 			continue
 		}
 		owned := a.pluginOwns(m)

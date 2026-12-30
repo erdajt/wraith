@@ -206,7 +206,7 @@ func TestAnAgentCannotStartAnother(t *testing.T) {
 			}
 			return "```wraith-tool\n{\"tool\":\"extension\",\"name\":\"" + tool + "\",\"arguments\":{}}\n```"
 		})
-		_, first, err := a.startConversation(conversationSpec{Prompt: "look", Label: "scout"}, nil)
+		_, first, err := a.startConversation(conversationSpec{Prompt: "look", Label: "scout"})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -352,7 +352,7 @@ func TestAnAgentOnScreenGoesOnThere(t *testing.T) {
 			return err
 		}
 		loop(func() tea.Cmd {
-			cmd := a.watch("scout")
+			cmd := a.watch(first.ID)
 			a.Prompt.Set("half a line")
 			a.follow = false
 			return cmd
@@ -400,14 +400,9 @@ func TestTheRunOfAPackageIsKeptApartFromTheUsers(t *testing.T) {
 		if err := settled(ctx, loop, func() bool { return len(a.background) == 0 }); err != nil {
 			return err
 		}
-		loop(func() tea.Cmd { a.watch("scout"); return a.tell("take your time") })
+		loop(func() tea.Cmd { a.watch(first.ID); return a.tell("take your time") })
 		if err := sent(ctx, seen, "take your time"); err != nil {
 			return err
-		}
-		woken := 0
-		loop(func() tea.Cmd { woken = len(holding(a.background[first.ID].Session, userSpeaks)); return nil })
-		if woken != 1 {
-			return fmt.Errorf("the agent is told %d times that the user speaks", woken)
 		}
 		runs := func() (current string, saved session.Run) {
 			loop(func() tea.Cmd { current = a.background[first.ID].run; return nil })
@@ -458,7 +453,7 @@ func TestAFailureIsToldByWhoAskedForTheWork(t *testing.T) {
 		a := pluginFixture(t, crew)
 		a.begin = failing
 		spec := conversationSpec{Prompt: "look", Label: "scout", run: &session.Run{By: by, ID: session.ID()}}
-		c, _, err := a.startConversation(spec, nil)
+		c, _, err := a.startConversation(spec)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -477,7 +472,7 @@ func TestACompactionKeepsWhatCameMeanwhile(t *testing.T) {
 	heldOpen(a, "never")
 	said := []session.Message{{Role: "user", Content: "x"}, {Role: "assistant", Content: "y"}}
 	a.Session.Messages = slices.Clone(said)
-	c := &conversation{Session: session.New(a.Session.Model), Client: a.Client, Info: a.Info, Variables: a.Variables, told: -1, busy: true, compacting: true}
+	c := &conversation{Session: session.New(a.Session.Model), Client: a.Client, Info: a.Info, Variables: a.Variables, busy: true, compacting: true}
 	c.Session.Parent, c.Session.Provider, c.Session.Directory, c.Session.Messages = a.Session.ID, a.Session.Provider, a.Session.Directory, said
 	runWorkspace(t, a, nil, func(ctx context.Context, loop func(func() tea.Cmd)) error {
 		var root, agent session.Session
@@ -642,9 +637,7 @@ end)`)
 		return settled(ctx, loop, func() bool { return rests() && len(a.shown.Session.Messages) > 6 })
 	})
 	for _, m := range a.shown.Session.Messages {
-		if m.Content != userSpeaks {
-			last += m.Role + ": " + m.Content + "\n"
-		}
+		last += m.Role + ": " + m.Content + "\n"
 	}
 	want := "user: take your time\nassistant: noted\nnotice: the user is in scout\nuser: and now\nassistant: noted\nnotice: the user is in scout\nuser: once more\nassistant: noted\n"
 	if last != want {
@@ -658,7 +651,7 @@ func TestEveryEndIsToldOnce(t *testing.T) {
 	a.observeWorkspaceServices()
 	a.flushWorkspaceEvents()
 	for _, reason := range []string{"failed", "replied"} {
-		a.noteRest(conversationReport{Session: "one", Reason: reason, Notice: "why", Reply: "text"})
+		a.noteRest(reason, "why", true)
 	}
 	a.observeWorkspaceServices()
 	if a.workspaceEvents.pending["conversations_changed"] == nil {

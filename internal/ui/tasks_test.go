@@ -143,3 +143,21 @@ func TestShippedTasksLeaveNothingOfACommandThatEndsAtOnce(t *testing.T) {
 		})
 	}
 }
+
+// TestTheStripNamesWorkingAgents of the conversation on screen, until they rest.
+func TestTheStripNamesWorkingAgents(t *testing.T) {
+	a := agentsApp(t, "{}", `wraith.plugins.load("wraith.tasks", { tools = false }, { name = "tasks" })`, shippedRoot(t, "tasks", "WRAITH_TASKS_SOURCE", "wraith.tasks"))
+	crewing(t, a, func(c crewed) {
+		c.calls("agent", `{"description":"check other ports","prompt":"take your time"}`)
+		c.until("the agent is drawn", func() bool {
+			return regexp.MustCompile(`^○ agent · check other ports · \d+s$`).MatchString(stripText(a))
+		})
+		scout := c.agent("check other ports").ID
+		c.loop(func() tea.Cmd { return a.watch(scout) })
+		c.until("the agent's own view has none", func() bool { return stripText(a) == "" })
+		c.loop(func() tea.Cmd { return a.watch("") })
+		c.until("the agent is drawn again", func() bool { return strings.Contains(stripText(a), "check other ports") })
+		c.calls("agent_stop", `{"to":"check other ports"}`)
+		c.until("the rows are given back", func() bool { return stripText(a) == "" })
+	})
+}

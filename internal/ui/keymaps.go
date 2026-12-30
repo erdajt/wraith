@@ -121,11 +121,6 @@ func (a *App) key(k tea.KeyMsg) tea.Cmd {
 		a.keyPending = nil
 		return a.backgroundWaited()
 	}
-	if step := a.turnKey(key); step != 0 && a.popup == nil && a.shown.inspection == nil && a.pluginDialog == nil && a.lent == nil && !a.shellFocused() {
-		a.mouseSelection = nil
-		a.keyPending = nil
-		return a.turnTo(step)
-	}
 	if len(a.keyPending) > 0 && a.keyPendingScope != a.keyScope() {
 		a.keyPending = nil
 		a.notice = "key sequence cancelled after focus changed"
@@ -266,7 +261,7 @@ func (a *App) normal() bool {
 	return false
 }
 
-// cancelAll ends the reply being written and stops every agent the user's conversation started.
+// cancelAll ends the reply being written and stops every conversation the user's own started.
 func (a *App) cancelAll() {
 	root, stopped := a.root(), 0
 	asked := root.held != nil || root.taken() != nil
@@ -292,9 +287,9 @@ func (a *App) cancelAll() {
 	})
 	switch {
 	case stopped == 1:
-		a.shown.notice = "cancelled · 1 agent stopped"
+		a.shown.notice = "cancelled · 1 conversation beside yours stopped"
 	case stopped > 1:
-		a.shown.notice = fmt.Sprintf("cancelled · %d agents stopped", stopped)
+		a.shown.notice = fmt.Sprintf("cancelled · %d conversations beside yours stopped", stopped)
 	case root.busy:
 		a.shown.notice = "cancelling…"
 	case asked || live && root.agentStopped:

@@ -232,7 +232,7 @@ func TestSentPromptEditKeepsAgentsWithOriginalConversation(t *testing.T) {
 	child := begin(t, a, conversationSpec{Prompt: "child prompt", Label: "scout"})
 	admitted(t, a, child)
 	a.confirmFork(0)
-	if a.popup != nil || !strings.Contains(a.notice, "agents to finish") {
+	if a.popup != nil || !strings.Contains(a.notice, "this one started to finish") {
 		t.Fatal("fork allowed while child retained original owner")
 	}
 	a.watch(child.Session.ID)

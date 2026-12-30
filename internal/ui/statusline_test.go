@@ -98,7 +98,7 @@ end)`)
 }
 
 // TestTheStatusLineSaysWhatTheWorkspaceIsDoing draws the line from the status the host gives, keeps it current
-// as the mode, the agents and the context change, and fits a narrow screen by letting the middle go first.
+// as the mode and the context change, and fits a narrow screen by letting the middle go first.
 func TestTheStatusLineSaysWhatTheWorkspaceIsDoing(t *testing.T) {
 	t.Setenv("WRAITH_IMAGES", "0")
 	a := statuslineApp(t, `{ separators = "plain" }`, manual)
@@ -118,18 +118,36 @@ func TestTheStatusLineSaysWhatTheWorkspaceIsDoing(t *testing.T) {
 		t.Fatalf("the sections are out of order: %q", line)
 	}
 
-	begin(t, a, conversationSpec{Prompt: "go", Label: "scout"})
 	a.focus = "chat"
 	told(t, a)
-	if line = footer(a); !strings.Contains(line, " NORMAL ") || !strings.Contains(line, "agents 1/1") {
-		t.Fatalf("the line did not follow the mode and the agents: %q", line)
+	if line = footer(a); !strings.Contains(line, " NORMAL ") {
+		t.Fatalf("the line did not follow the mode: %q", line)
 	}
 
 	a.width = 50
 	told(t, a)
-	if line = footer(a); ansi.StringWidth(line) > 50 || !strings.Contains(line, " NORMAL ") || !strings.Contains(line, "% left") || strings.Contains(line, "agents") {
+	if line = footer(a); ansi.StringWidth(line) > 50 || !strings.Contains(line, " NORMAL ") || !strings.Contains(line, "% left") || strings.Contains(line, "think auto") {
 		t.Fatalf("a narrow screen did not keep the ends of the line and drop the middle: %q", line)
 	}
+}
+
+// TestTheStatusLineCountsTheAgents at work of all there are, and names the one on screen in the header.
+func TestTheStatusLineCountsTheAgents(t *testing.T) {
+	t.Setenv("WRAITH_IMAGES", "0")
+	a := agentsApp(t, "{}", `wraith.plugins.load("wraith.statusline", { separators = "plain" }, { name = "statusline" })`, shippedRoot(t, "statusline", "WRAITH_STATUSLINE_SOURCE", "wraith.statusline"))
+	crewing(t, a, func(c crewed) {
+		c.calls("agent", `{"description":"scout","prompt":"take your time"}`)
+		c.until("one works", func() bool { return strings.Contains(footer(a), "agents 1/1") })
+		scout := c.agent("scout").ID
+		c.loop(func() tea.Cmd { return a.watch(scout) })
+		c.until("the header names it", func() bool {
+			header, _, _ := strings.Cut(ansi.Strip(a.View()), "\n")
+			return strings.Contains(header, "● scout")
+		})
+		c.loop(func() tea.Cmd { return a.watch("") })
+		c.calls("agent_stop", `{"to":"scout"}`)
+		c.until("none works", func() bool { return strings.Contains(footer(a), "agents 0/1") })
+	})
 }
 
 // TestTheStatusLineNamesTheBranch of the directory commands run in, from any folder below the repository, of a worktree

@@ -197,12 +197,8 @@ type missing string
 func (m missing) Error() string        { return string(m) }
 func (m missing) Is(target error) bool { return target == os.ErrNotExist }
 
-// resolveJob names the job a conversation means by an id: a job id given whole or by its start, or the
-// session id of a conversation it started, which stands for the job that conversation works for.
+// resolveJob names the job a conversation means by an id, given whole or by its start.
 func (a *App) resolveJob(owner, id string) (string, error) {
-	if c := a.background[id]; c != nil && c.job != "" && !c.ended && c.Session.Parent == owner {
-		return c.job, nil
-	}
 	if len(id) == 24 {
 		return id, nil
 	}

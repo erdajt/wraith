@@ -14,6 +14,7 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/erdajt/wraith/internal/contextual"
 	"github.com/erdajt/wraith/internal/ollama"
 	"github.com/erdajt/wraith/internal/provider"
 	"github.com/erdajt/wraith/internal/runner"
@@ -43,24 +44,60 @@ func replies(a *App, reply func(all string) string) *[]string {
 	return &seen
 }
 
-var reports = map[*conversation]*conversationReport{}
+// conversationReport is what a conversation beside the user's own came to.
+type conversationReport struct{ Session, Name, Reply, Reason, Notice string }
 
-// begin starts a background conversation and keeps its report.
+// startConversation starts a conversation as a package does, without one.
+func (a *App) startConversation(spec conversationSpec) (*conversation, tea.Cmd, error) {
+	if err := a.canStart(spec); err != nil {
+		return nil, nil, err
+	}
+	if spec.Resume != "" {
+		s, err := a.restingConversation(spec.Resume, spec.savedDraft)
+		if err != nil {
+			return nil, nil, err
+		}
+		s.Run = spec.run
+		c, cmd := a.openConversation(s, spec)
+		return c, cmd, nil
+	}
+	s := a.newConversation(spec)
+	if err := a.adopt(s); err != nil {
+		return nil, nil, err
+	}
+	c, cmd := a.openConversation(s, spec)
+	return c, cmd, nil
+}
+
+// handed is work a package gave, whose end is written down.
+func handed() *session.Run { return &session.Run{By: "test", ID: session.ID()} }
+
+// begin starts a conversation whose end is written down.
 func begin(t *testing.T, a *App, spec conversationSpec) *conversation {
 	t.Helper()
-	var c *conversation
-	c, _, err := a.startConversation(spec, func(r conversationReport) { reports[c] = &r })
+	spec.run = handed()
+	c, _, err := a.startConversation(spec)
 	if err != nil {
 		t.Fatal(err)
 	}
 	return c
 }
 
-// ended pumps the workspace until the conversation reports.
+// ended pumps the workspace until the conversation rests and returns what became of it.
 func ended(t *testing.T, a *App, c *conversation) conversationReport {
 	t.Helper()
-	pump(t, a, "the report", func() bool { return reports[c] != nil })
-	return *reports[c]
+	pump(t, a, "the end", func() bool { return c.ended })
+	return reported(c)
+}
+
+// reported is what became of a conversation that rests.
+func reported(c *conversation) conversationReport {
+	s := c.Session
+	report := conversationReport{Session: s.ID, Name: s.Label, Reason: s.Run.Reason, Notice: s.Run.Error}
+	if n := len(s.Messages); n > c.began && s.Messages[n-1].Role == "assistant" {
+		report.Reply = contextual.Put(s.Messages[n-1])
+	}
+	return report
 }
 
 // TestConversationStartedBesideTheScreenReportsItsReply runs an empty conversation to its first rest.
@@ -100,8 +137,6 @@ func TestForkedConversationStartsFromWhatTheParentSaved(t *testing.T) {
 	parent := a.Session.Clone()
 
 	c := begin(t, a, conversationSpec{Prompt: "carry on from here", Notice: "you are a fork", Fork: true})
-	var steps []string
-	c.progress = func(lines string) { steps = append(steps, lines) }
 	ended(t, a, c)
 	sent := (*seen)[0]
 	if !strings.Contains(sent, "earlier answer") || strings.Contains(sent, "half a rep") || !strings.Contains(sent, "you are a fork") {
@@ -109,9 +144,6 @@ func TestForkedConversationStartsFromWhatTheParentSaved(t *testing.T) {
 	}
 	if strings.Index(sent, "you are a fork") > strings.Index(sent, "carry on from here") {
 		t.Fatal("the notice did not come before the prompt")
-	}
-	if len(steps) != 0 {
-		t.Fatalf("the copied history was told as its steps: %q", steps)
 	}
 	if c.Session.ID == parent.ID || len(c.Session.DeliveredRuns) != 0 || len(c.Session.SharedRuns) != 0 || c.Session.Draft != "" {
 		t.Fatalf("the fork inherited what belongs to the parent: %+v", c.Session.DeliveredRuns)
@@ -167,7 +199,7 @@ func TestStoppedConversationReportsAfterItsWorkHasEnded(t *testing.T) {
 	c.partial = session.Message{Role: "assistant", Content: "so far"}
 
 	a.stopConversation(c, "no longer needed")
-	if a.Update(tick(time.Now())); reports[c] != nil || len(a.background) != 1 {
+	if a.Update(tick(time.Now())); c.ended || len(a.background) != 1 {
 		t.Fatal("the stop was reported while the request was still running")
 	}
 	if _, err := a.sendConversation(c, "more", false); err == nil {
@@ -191,7 +223,7 @@ func TestBackgroundConversationsAreBounded(t *testing.T) {
 	for range maxBackground {
 		begin(t, a, conversationSpec{Prompt: "go"})
 	}
-	if _, _, err := a.startConversation(conversationSpec{Prompt: "one too many"}, nil); err == nil || len(a.background) != maxBackground {
+	if _, _, err := a.startConversation(conversationSpec{Prompt: "one too many"}); err == nil || len(a.background) != maxBackground {
 		t.Fatalf("the bound did not hold: %v", err)
 	}
 	for _, c := range a.background {
@@ -199,14 +231,14 @@ func TestBackgroundConversationsAreBounded(t *testing.T) {
 		ended(t, a, c)
 	}
 	for what, spec := range map[string]conversationSpec{
-		"no prompt": {Prompt: " "}, "a long label": {Prompt: "go", Label: strings.Repeat("x", maxLabel+1)}, "a label of two lines": {Prompt: "go", Label: "a\nb"},
+		"no prompt": {}, "a long label": {Prompt: "go", Label: strings.Repeat("x", maxLabel+1)}, "a label of two lines": {Prompt: "go", Label: "a\nb"},
 	} {
-		if _, _, err := a.startConversation(spec, nil); err == nil {
+		if _, _, err := a.startConversation(spec); err == nil {
 			t.Fatalf("a conversation with %s was started", what)
 		}
 	}
 	a.Session.Parent = session.ID()
-	if _, _, err := a.startConversation(conversationSpec{Prompt: "go"}, nil); err == nil {
+	if _, _, err := a.startConversation(conversationSpec{Prompt: "go"}); err == nil {
 		t.Fatal("a conversation another one started started one of its own")
 	}
 	a.Session.Parent = ""
@@ -215,12 +247,12 @@ func TestBackgroundConversationsAreBounded(t *testing.T) {
 	if err := a.Store.Save(stranger); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := a.startConversation(conversationSpec{Prompt: "go", Resume: stranger.ID}, nil); err == nil {
+	if _, _, err := a.startConversation(conversationSpec{Prompt: "go", Resume: stranger.ID}); err == nil {
 		t.Fatal("a conversation this one did not start was resumed beside it")
 	}
 	c := begin(t, a, conversationSpec{Prompt: "go"})
 	a.within(c, func() tea.Cmd {
-		if _, _, err := a.startConversation(conversationSpec{Prompt: "go deeper"}, nil); err == nil {
+		if _, _, err := a.startConversation(conversationSpec{Prompt: "go deeper"}); err == nil {
 			t.Error("a background conversation started one of its own")
 		}
 		return nil
@@ -236,7 +268,7 @@ func TestBackgroundQuestionWaitsAndItsDeclineEndsOnlyThatConversation(t *testing
 
 	c := begin(t, a, conversationSpec{Prompt: "check who we are", Label: "scout"})
 	pump(t, a, "the request", func() bool { return c.held != nil })
-	if c.held.label != "the call" || a.popup != nil || a.held != nil || reports[c] != nil {
+	if c.held.label != "the call" || a.popup != nil || a.held != nil || c.ended {
 		t.Fatal("the request did not wait beside the screen")
 	}
 
@@ -459,52 +491,6 @@ func TestResumedConversationThatFailsBeforeItsPromptReportsNoOldReply(t *testing
 	}
 }
 
-// TestAnAgentIsSpokenOfByAUniqueName names each started conversation on its parent, numbers a name that is taken,
-// and finds an agent by its name, its id, the job it works under or the start of either id.
-func TestAnAgentIsSpokenOfByAUniqueName(t *testing.T) {
-	a := fixture(t)
-	a.Session.Messages = []session.Message{{Role: "user", Content: "look around"}}
-	replies(a, func(string) string { return "done looking" })
-	first := begin(t, a, conversationSpec{Prompt: "map the lab", Label: "map the lab"})
-	second := begin(t, a, conversationSpec{Prompt: "map it again", Label: "Map The Lab"})
-	third := begin(t, a, conversationSpec{Prompt: "no name given"})
-	first.job = "5cb0f92d0ef3f8d8b1cab09d"
-
-	names := []string{}
-	for _, agent := range a.Session.Children {
-		names = append(names, agent.Name)
-	}
-	if !slices.Equal(names, []string{"map the lab", "Map The Lab 2", "agent"}) || second.Session.Label != "Map The Lab 2" || third.Session.Title != "agent" {
-		t.Fatalf("started conversations are not named apart: %q", names)
-	}
-	if saved, err := a.Store.Load(a.Session.ID); err != nil || len(saved.Children) != 3 {
-		t.Fatalf("the names were not saved with the conversation that started them: %+v %v", saved.Children, err)
-	}
-	for name, want := range map[string]string{
-		"map the lab": first.Session.ID, " MAP THE LAB 2 ": second.Session.ID, "agent": third.Session.ID,
-		second.Session.ID: second.Session.ID, third.Session.ID[:8]: third.Session.ID, "5cb0f92d": first.Session.ID, first.job: first.Session.ID,
-	} {
-		if got, err := a.agentNamed(name); got != want || err != nil {
-			t.Errorf("agentNamed(%q) = %q, %v; want %q", name, got, err, want)
-		}
-	}
-	if _, err := a.agentNamed("scout"); err == nil || !strings.Contains(err.Error(), `no agent "scout"; its agents are "map the lab", "Map The Lab 2", "agent"`) {
-		t.Fatalf("an unknown name does not say which agents there are: %v", err)
-	}
-	if _, err := a.agentNamed("abc"); err == nil {
-		t.Fatal("three characters of an id found an agent")
-	}
-
-	long := strings.Repeat("x", maxLabel)
-	if got := distinct(long, []session.Child{{Name: long}}); len([]rune(got)) != maxLabel || !strings.HasSuffix(got, " 2") {
-		t.Fatalf("a numbered name outgrew a label: %q", got)
-	}
-	fork := begin(t, a, conversationSpec{Prompt: "carry on", Label: "fork", Fork: true})
-	if len(fork.Session.Children) != 0 {
-		t.Fatal("a fork inherited the agents of the conversation it was copied from")
-	}
-}
-
 // failing is a begin hook that cannot prepare a prompt.
 func failing(_ context.Context, settle func(beginning, error) tea.Cmd) tea.Cmd {
 	return settle(nil, errors.New("the history cannot be read"))
@@ -517,7 +503,7 @@ func TestAnAgentWhosePromptCannotBeSentReportsIt(t *testing.T) {
 	a.begin = failing
 	c := begin(t, a, conversationSpec{Prompt: "look"})
 	report := ended(t, a, c)
-	if text := report.text(); report.Reason != "failed" || !strings.Contains(text, "prompt preparation failed: the history cannot be read") || strings.Contains(text, "/retry") {
+	if text := report.Notice; report.Reason != "failed" || !strings.Contains(text, "prompt preparation failed: the history cannot be read") || strings.Contains(text, "/retry") {
 		t.Fatalf("the report says %q", text)
 	}
 	if saved, err := a.Store.Load(c.Session.ID); err != nil || saved.Draft != "look" || len(*seen) != 0 {
@@ -527,19 +513,6 @@ func TestAnAgentWhosePromptCannotBeSentReportsIt(t *testing.T) {
 	c = begin(t, a, conversationSpec{Resume: c.Session.ID, Prompt: "go on"})
 	if report = ended(t, a, c); report.Reason != "replied" || !slices.Equal(users(c.Session), []string{"go on"}) {
 		t.Fatalf("resumed: %+v", report)
-	}
-}
-
-// TestAnAgentWhoseTaskEndedSaysSo although its prompt could not be sent either.
-func TestAnAgentWhoseTaskEndedSaysSo(t *testing.T) {
-	a := fixture(t)
-	a.begin = failing
-	c := begin(t, a, conversationSpec{Prompt: "look", Job: "gone"})
-	if c.admission == nil || !c.admission.failed {
-		t.Fatal("the prompt did not fail first")
-	}
-	if report := ended(t, a, c); report.Reason != "stopped" || report.Notice != "its task ended" {
-		t.Fatalf("it reports %+v", report)
 	}
 }
 
@@ -597,7 +570,7 @@ func TestAFailedPromptLeavesTheCommandsOfItsAgentRunning(t *testing.T) {
 func TestTheUserHearsOfAFailureNobodyElseHearsOf(t *testing.T) {
 	a := fixture(t)
 	a.begin = failing
-	c, _, err := a.startConversation(conversationSpec{Prompt: "look", Label: "scout"}, nil)
+	c, _, err := a.startConversation(conversationSpec{Prompt: "look", Label: "scout"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -700,7 +673,7 @@ func TestAnAgentThatCannotBeSavedIsNotListed(t *testing.T) {
 		t.Fatal(err)
 	}
 	blockDraftSave(t, a, a.Session.ID)
-	if _, _, err := a.startConversation(conversationSpec{Prompt: "look"}, nil); err == nil || len(a.Session.Children) != 0 || len(a.background) != 0 || len(*seen) != 0 {
+	if _, _, err := a.startConversation(conversationSpec{Prompt: "look"}); err == nil || len(a.Session.Children) != 0 || len(a.background) != 0 || len(*seen) != 0 {
 		t.Fatalf("it is listed: %v %+v", err, a.Session.Children)
 	}
 }

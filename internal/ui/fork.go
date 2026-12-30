@@ -102,7 +102,7 @@ func (a *App) forkTarget(request *promptFork) (int, bool) {
 
 	for _, child := range a.background {
 		if child.Session.Parent == a.Session.ID {
-			a.notice = "wait for this conversation's agents to finish, or stop them before editing its prompts"
+			a.notice = "wait for the conversations this one started to finish, or stop them before editing its prompts"
 			return 0, false
 		}
 	}

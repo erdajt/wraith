@@ -32,13 +32,12 @@ func shippedRoot(t *testing.T, name, variable string, namespaces ...string) plug
 // named by default, left out when the page is told so, and left out when it is told to follow the tips.
 func TestExtensionPagesNameTheirKeysAsTheirOptionSays(t *testing.T) {
 	pages := []struct{ name, command, marker, source string }{
-		{"agents", "agents", "q close", `local page=require("wraith.agents.page").new(OPTIONS)
-wraith.commands.create("agents",page.toggle)`},
+		{"agents", "agents", "q close", `wraith.plugins.load("wraith.agents", { page = OPTIONS }, { name = "agents" })`},
 		{"jobs", "jobs", "q close", `wraith.plugins.load("wraith.tasks", { tools = false, strip = false, page = OPTIONS }, { name = "tasks" })`},
 		{"shroud", "packages", "S sync", strings.Replace(managerViewFixture, `{keys={refresh="R"}}`, "OPTIONS", 1)},
 	}
 	roots := map[string]plugin.PackageRoot{
-		"agents": shippedRoot(t, "agents", "WRAITH_AGENTS_SOURCE", "wraith.agents"),
+		"agents": agentsRoot(t),
 		"jobs":   shippedRoot(t, "tasks", "WRAITH_TASKS_SOURCE", "wraith.tasks"),
 		"shroud": shippedRoot(t, "shroud", "WRAITH_SHROUD_SOURCE", "shroud", "wraith.manager"),
 	}
@@ -50,12 +49,16 @@ wraith.commands.create("agents",page.toggle)`},
 				if a.Config.Tips {
 					t.Fatal("the tips are on")
 				}
-				applyPluginEvents(t, a, a.runCommand(page.command))
-				reader := a.inputReader()
-				if reader == nil {
-					t.Fatalf("the page did not open: %q", a.notice)
-				}
-				if text := reader.Buffer.String(); strings.Contains(text, page.marker) != named {
+				text := ""
+				runWorkspace(t, a, a.runCommand(page.command), func(ctx context.Context, loop func(func() tea.Cmd)) error {
+					return settled(ctx, loop, func() bool {
+						if reader := a.inputReader(); reader != nil {
+							text = strings.TrimSpace(reader.Buffer.String())
+						}
+						return text != ""
+					})
+				})
+				if strings.Contains(text, page.marker) != named {
 					t.Fatalf("keys named %v, wanted %v:\n%s", !named, named, text)
 				}
 			})

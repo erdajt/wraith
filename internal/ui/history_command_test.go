@@ -83,7 +83,7 @@ func TestErrorsAboutACommandKeepPrivateValuesOut(t *testing.T) {
 		a.finish("failed", "no answer from new.example")
 		return nil
 	})
-	if text := reports[c].text(); !strings.Contains(text, "no answer from wraith::TARGET") {
+	if text := reported(c).Notice; !strings.Contains(text, "no answer from wraith::TARGET") {
 		t.Errorf("the report: %q", text)
 	}
 }

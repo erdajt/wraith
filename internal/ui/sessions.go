@@ -9,11 +9,12 @@ import (
 	"github.com/erdajt/wraith/internal/contextual"
 	"github.com/erdajt/wraith/internal/ollama"
 	"github.com/erdajt/wraith/internal/session"
+	"github.com/erdajt/wraith/internal/store"
 	"github.com/erdajt/wraith/internal/vim"
 )
 
 // resume loads a directory-scoped session and resets runtime navigation and agent state.
-// an agent of this conversation comes on screen beside it instead, and the conversation's own id leads back.
+// one that this conversation started comes on screen beside it instead, and the conversation's own id leads back.
 // one session has one conversation: opening a running one here too would give its jobs and its file two owners.
 func (a *App) resume(id string) tea.Cmd {
 	if agent := a.started(id); a.onScreen() && (agent || a.home != nil) {
@@ -22,6 +23,10 @@ func (a *App) resume(id string) tea.Cmd {
 			return nil
 		}
 		return a.watch(id)
+	}
+	if !store.ValidID(id) && len(a.Session.Children) > 0 {
+		a.notice = "no saved chat has the id " + id + " · /resume lists them"
+		return nil
 	}
 	if a.busy && a.onScreen() {
 		return a.afterStop("resume", "opening the saved chat", func() tea.Cmd { return a.resume(id) })

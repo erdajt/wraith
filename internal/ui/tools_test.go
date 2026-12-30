@@ -44,7 +44,7 @@ func TestAToolOfTheUsersOwnConversationIsNotThereInAnother(t *testing.T) {
 for _, scope in ipairs({ "own", "any" }) do
  wraith.tools.register("for_" .. scope, { description = scope, inline = true, scope = scope, parameters = { type = "object" }, run = function() end })
 end`)
-	agent := &conversation{Session: session.New(a.Session.Model), Client: a.Client, Info: a.Info, Variables: a.Variables, told: -1}
+	agent := &conversation{Session: session.New(a.Session.Model), Client: a.Client, Info: a.Info, Variables: a.Variables}
 	agent.Session.Parent, agent.Session.Directory = a.Session.ID, a.Session.Directory
 	a.background = map[string]*conversation{agent.Session.ID: agent}
 

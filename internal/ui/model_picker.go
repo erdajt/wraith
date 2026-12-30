@@ -41,7 +41,8 @@ func capacity(tokens int) string {
 
 // modelMenu lists a provider's models with the thinking levels each one takes, chosen sideways on its row; the
 // one in use opens selected, at its level. a cli's list and anthropic's keep their order, default or newest first,
-// and others are sorted by name. an agent gets no levels: it keeps the thinking level of the workspace.
+// and others are sorted by name. a conversation beside the user's own gets no levels: it keeps the thinking level of the
+// workspace.
 func (a *App) modelMenu(kind, provider string, models []ollama.Model) *menu {
 	if !slices.Contains([]string{"claude-cli", "anthropic", "chatgpt"}, a.Config.Providers[provider].Kind) {
 		models = slices.Clone(models)
@@ -99,7 +100,7 @@ func (a *App) selectModel(model, level string) tea.Cmd {
 		return nil
 	}
 	if a.home != nil {
-		return a.agentModel(model)
+		return a.modelBeside(model)
 	}
 	c := a.Config
 	c.Model, c.Thinking = model, level
@@ -124,9 +125,9 @@ func (a *App) selectModel(model, level string) tea.Cmd {
 	return a.probe()
 }
 
-// agentModel gives the agent on screen a model of its own from the provider in use. the user's conversation and
-// the saved choice keep theirs, and the agent keeps its model when it is woken later.
-func (a *App) agentModel(model string) tea.Cmd {
+// modelBeside gives a conversation beside the user's own a model from the provider in use. the user's conversation and
+// the saved choice keep theirs, and the other keeps its model when it is woken later.
+func (a *App) modelBeside(model string) tea.Cmd {
 	c := a.Config
 	c.Model = model
 	if err := c.Validate(); err != nil {

@@ -51,7 +51,7 @@ func TestEscapeTwiceInNormalModeEndsTheReplyAndStopsTheAgents(t *testing.T) {
 	}
 
 	a.key(escape)
-	if agent.ending == "" || a.notice != "cancelled · 1 agent stopped" {
+	if agent.ending == "" || a.notice != "cancelled · 1 conversation beside yours stopped" {
 		t.Fatalf("the second escape did not stop the agent: %q", a.notice)
 	}
 	pump(t, a, "the reply and the agent to end", func() bool { return !a.busy && len(a.background) == 0 })

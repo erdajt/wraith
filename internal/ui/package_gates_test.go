@@ -160,7 +160,7 @@ func TestAGateMaySayWhatTheUserSaidInstead(t *testing.T) {
 		a.popup = nil
 		c := a.shown
 		if where == "beside it" {
-			c = &conversation{Session: session.New(a.Session.Model), Client: a.Client, Info: a.Info, Variables: a.Variables, told: -1}
+			c = &conversation{Session: session.New(a.Session.Model), Client: a.Client, Info: a.Info, Variables: a.Variables}
 			c.Session.Parent, c.Session.Provider, c.Session.Directory = a.Session.ID, a.Session.Provider, a.Session.Directory
 			a.background = map[string]*conversation{c.Session.ID: c}
 		}
@@ -374,11 +374,10 @@ end)`)
 		return "```wraith-tool\n{\"tool\":\"extension\",\"name\":\"lookup\",\"arguments\":{\"key\":\"alpha\"}}\n```"
 	})
 	var agent *conversation
-	var report *conversationReport
 	cmd, id := makes(a, "work", gatedCalls["work"])
 	runWorkspace(t, a, cmd, func(ctx context.Context, loop func(func() tea.Cmd)) error {
 		loop(func() tea.Cmd {
-			started, cmd, err := a.startConversation(conversationSpec{Prompt: "go"}, func(r conversationReport) { report = &r })
+			started, cmd, err := a.startConversation(conversationSpec{Prompt: "go", run: handed()})
 			if err != nil {
 				t.Error(err)
 			}
@@ -386,12 +385,13 @@ end)`)
 			return cmd
 		})
 		return settled(ctx, loop, func() bool {
-			return !a.busy && len(answersTo(a.Session, id)) == 1 && report != nil
+			return !a.busy && len(answersTo(a.Session, id)) == 1 && agent.ended
 		})
 	})
 	if told := answersTo(a.Session, id)[0].Content; told != "not for "+mine+"\nsecond line" {
 		t.Fatalf("told %q", told)
 	}
+	report := reported(agent)
 	if !strings.Contains(report.Notice, "everything it asked for was refused") || !strings.HasSuffix(report.Notice, "not for "+agent.Session.ID) {
 		t.Fatalf("the agent reports %+v", report)
 	}

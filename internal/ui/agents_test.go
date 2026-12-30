@@ -12,8 +12,6 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/erdajt/wraith/internal/plugin"
-	"github.com/erdajt/wraith/internal/runner"
-	"github.com/erdajt/wraith/internal/session"
 )
 
 // shipped loads the release's pinned packages over a configuration and returns the startup event to deliver.
@@ -84,96 +82,6 @@ func TestSettledCancellationAllowsLateCallback(t *testing.T) {
 // offered reports whether the model is offered a tool.
 func offered(a *App, name string) bool {
 	return slices.ContainsFunc(a.pluginManifest.Tools, func(tool plugin.ToolDefinition) bool { return tool.Name == name })
-}
-
-// TestShippedAgentsForkBriefContinueAndList drives the agents package as shroud loads it, with nobody deciding on
-// calls. with forty other saved conversations a scan reaches the agents only by reading every page.
-func TestShippedAgentsForkBriefContinueAndList(t *testing.T) {
-	a := fixture(t)
-	ready := shipped(t, a, `require("shroud").setup({ { "erdajt/approval.wraith", enabled = false } })`)
-	a.Session.Messages = []session.Message{{Role: "user", Content: "what listens on the host?"}, {Role: "assistant", Content: "ssh and http"}}
-	if err := a.Store.Save(a.Session); err != nil {
-		t.Fatal(err)
-	}
-	reply := func(all string) string {
-		switch {
-		case strings.Contains(all, "and the versions?"):
-			return "openssh 9.6"
-		case strings.Contains(all, "you are now a fork"):
-			return "nothing else listens"
-		case strings.Contains(all, "you are an agent"):
-			return "three accounts"
-		}
-		return "noted"
-	}
-	modelCalls(a, reply)
-	var forked, continued, briefed runner.Record
-	var listed string
-	runWorkspace(t, a, ready, func(ctx context.Context, loop func(func() tea.Cmd)) (err error) {
-		if err = settled(ctx, loop, func() bool { return offered(a, "agent") && offered(a, "fork") && offered(a, "send_message") }); err != nil {
-			return err
-		}
-		calls := []struct {
-			record          *runner.Record
-			tool, arguments string
-		}{
-			{&forked, "fork", `{"description":"check other ports","prompt":"look for anything else"}`},
-			{&continued, "send_message", ""},
-			{&briefed, "agent", `{"description":"count accounts","prompt":"count the accounts in /etc/passwd"}`},
-		}
-		for _, step := range calls {
-			var job string
-			loop(func() (cmd tea.Cmd) {
-				if step.tool == "send_message" {
-					step.arguments = `{"to":"Check Other Ports","message":"and the versions?"}`
-				}
-				job, cmd = call(t, a, step.tool, step.arguments)
-				return cmd
-			})
-			if *step.record, err = finished(ctx, a, job); err != nil {
-				return err
-			}
-			if err = settled(ctx, loop, func() bool { return turnOver(a)() && slices.Contains(a.Session.DeliveredRuns, job) }); err != nil {
-				return err
-			}
-		}
-		for range 40 {
-			if err = a.Store.Save(session.New("test-model")); err != nil {
-				return err
-			}
-		}
-		loop(func() tea.Cmd { return a.runCommand("/agents") })
-		return settled(ctx, loop, func() bool {
-			if reader := a.inputReader(); reader != nil {
-				listed = reader.Buffer.String()
-			}
-			return listed != ""
-		})
-	})
-
-	fork, err := a.Store.Load(started(t, a, forked))
-	if err != nil || fork.Parent != a.Session.ID || fork.Label != "check other ports" || len(fork.Messages) != 7 {
-		t.Fatalf("the fork was not saved under its parent with its label: %+v %v", fork, err)
-	}
-	if fork.Messages[0].Content != "what listens on the host?" || !strings.Contains(fork.Messages[2].Content, "you are now a fork") || fork.Messages[3].Content != "look for anything else" {
-		t.Fatalf("the fork did not start from the conversation that made it: %+v", fork.Messages)
-	}
-	if fork.Messages[5].Content != "and the versions?" || !strings.HasSuffix(continued.Output, "openssh 9.6\n") {
-		t.Fatalf("the message did not continue the fork: %q %+v", continued.Output, fork.Messages)
-	}
-	agent, err := a.Store.Load(started(t, a, briefed))
-	if err != nil || len(agent.Messages) != 3 || !strings.Contains(agent.Messages[0].Content, "you are an agent") || agent.Messages[1].Content != "count the accounts in /etc/passwd" {
-		t.Fatalf("the agent did not start with its brief alone: %+v %v", agent.Messages, err)
-	}
-	if !strings.HasSuffix(briefed.Output, "three accounts\n") {
-		t.Fatalf("the agent did not report: %q", briefed.Output)
-	}
-	if !strings.Contains(listed, "○ check other ports  at rest") || !strings.Contains(listed, "○ count accounts     at rest") || !strings.Contains(listed, "2 agents") {
-		t.Fatalf("the page of agents did not name both: %q", listed)
-	}
-	if !unasked(a, "agent") || !unasked(a, "fork") || !unasked(a, "send_message") {
-		t.Fatal("starting or steering an agent still asks for approval")
-	}
 }
 
 // TestShippedAgentsYieldToTheConfiguration leaves the package out when asked to, or when a name it needs is taken.

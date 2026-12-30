@@ -390,58 +390,6 @@ schemas use the [supported, bounded subset of JSON Schema draft 2020-12](tool-sc
 
 a tool answered in place whose reply gives the assistant a file of the user's names the file: it finishes with `{ text = text, summary = row, read = { path = path } }`, behind `wraith.capabilities.tool_reads`. where [reads ask](../execution.md#what-the-assistant-is-given-unasked) the workspace keeps the reply until the user allows it, shows them the text on request, and ends the turn with nothing shared when they decline. where reads do not ask, the reply goes on as any other. a reply that names no file is never held, so name it also when the reply only says the file is missing or lists a directory. the handler is not called again, and its 30 seconds end when it finishes.
 
-## conversations beside the screen
-
-```lua
-wraith.tools.register("agent", {
-  description = "hand a task to another conversation",
-  background = true,
-  parameters = {
-    type = "object",
-    properties = { prompt = { type = "string" }, label = { type = "string", maxLength = 40 } },
-    required = { "prompt" },
-    additionalProperties = false,
-  },
-  run = function(ctx)
-    wraith.conversations.run(ctx.invocation.id, {
-      prompt = ctx.data.arguments.prompt,
-      label = ctx.data.arguments.label,
-    })
-  end,
-})
-```
-
-`wraith.conversations.run(id, options)` runs a prompt in a conversation of its own, beside the one on screen, on behalf of the tool call. it is accepted once per invocation, only from a tool registered with `background = true`, and only when the conversation on screen made the call. a conversation started this way cannot start another, even after you open it on screen. up to 8 run at once.
-
-| option | meaning |
-| --- | --- |
-| `prompt` | required first user message |
-| `label` | one line of at most 40 characters, shown on approvals and the status line |
-| `notice` | a row written before the prompt in wraith's own voice |
-| `fork` | start from a copy of the calling conversation's saved history up to this tool call, instead of an empty one |
-| `resume` | session id of a conversation the caller started earlier, or the id of the job that runs it while it works; excludes the other options except `prompt` and `interrupt` |
-| `interrupt` | with `resume`: end what a working conversation is doing and put the prompt in its place, instead of queueing behind it |
-
-the conversation uses the workspace's provider, model, private values, approvals and command limits. its requests for approval are shown over the current view, named with the label, and act only on that conversation. it never asks about context: it compacts when it must.
-
-private values the host resolved in the tool's arguments are stored in the conversation as references again, never as values.
-
-`wraith.conversations.stop(name)`, behind `wraith.capabilities.conversation_stop`, stops a working agent of the user's own conversation from any callback: by its name, its conversation id, the id of the job it works under, or the start of an id. it is what the user's own stop does, so the agent's commands stop with it; an agent at rest has nothing to stop and the user is told so.
-
-the job's output names the conversation as soon as it starts, so the id is there even when the call is stopped. the conversation ends at its final rest, when it owes no model call and none of its commands run, or when a step fails. the host then finishes the invocation with a plain-text report, so the calling model gets it with the completion notice:
-
-```text
-conversation 0123456789abcdef01234567 started
-┆ ran nmap -sV 10.0.0.5 · exit 0 · 4.2s
-conversation 0123456789abcdef01234567 replied
-
-the final reply
-```
-
-between the two, the conversation writes one line led by `┆` for each step it takes: a request it made, a result it got, a prompt it was sent. the lines are there for `task_output`, `task_search` and `/jobs` to read while it works. they are capped at 200 characters, come only from what the conversation stored, so private values stay references and withheld output stays out, and they are left out of the completion notice, which carries the report.
-
-the report line names the session and `replied`, `ended`, `failed` or `stopped`, followed by the status notice unless it replied. a reply is reported only when this run produced one. the session id is what `resume` takes, and only the conversation that started it may use it. resuming a conversation that is still working queues the prompt for it and finishes the new call at once. with `interrupt`, the reply it is writing is cut off, a request waiting for approval is dropped and the commands of its current step are stopped; the prompt is then sent ahead of anything already queued. stopping the tool call, with `task_stop`, `/jobs`, a reload or unloading the owner, stops the conversation and its commands; what it wrote stays saved. started conversations stay out of `/resume` and appear in `sessions.list` only with `session` set to their parent.
-
 ## replacement and ownership
 
 provider and tool names use lowercase letters, digits, `_` and `-`, beginning with a letter, up to 64 characters. pass `replace = true` to cover an existing definition. unregistering with `wraith.providers.unregister(name)` or `wraith.tools.unregister(name)` removes the caller's definition and reveals any earlier live owner.

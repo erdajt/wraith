@@ -375,7 +375,7 @@ func TestACompactionWaitsForThePrivateValues(t *testing.T) {
 func TestAnAgentHasValuesOfItsOwn(t *testing.T) {
 	a, seen, _, asked := provided(t, "")
 	parent := a.Session.ID
-	c, first, err := a.startConversation(conversationSpec{Prompt: "agent, open first-secret", Label: "scout"}, nil)
+	c, first, err := a.startConversation(conversationSpec{Prompt: "agent, open first-secret", Label: "scout"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -660,7 +660,7 @@ func TestAPackageThatIsLoadedAgainIsAskedAgain(t *testing.T) {
 func TestAConversationShownAgainHasNewValues(t *testing.T) {
 	a, seen, write, _ := provided(t, "")
 	own := a.shown
-	c, first, err := a.startConversation(conversationSpec{Prompt: "look", Label: "scout"}, nil)
+	c, first, err := a.startConversation(conversationSpec{Prompt: "look", Label: "scout"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -671,7 +671,7 @@ func TestAConversationShownAgainHasNewValues(t *testing.T) {
 		if err := settled(ctx, loop, func() bool { return c.ended && own.provided.fresh }); err != nil {
 			return err
 		}
-		loop(func() tea.Cmd { return a.watch("scout") })
+		loop(func() tea.Cmd { return a.watch(c.Session.ID) })
 		write("value", "second-secret")
 		loop(func() tea.Cmd { return a.runCommand("changed") })
 		if err := settled(ctx, loop, func() bool { return own.provided.stale }); err != nil {
@@ -689,7 +689,7 @@ func TestAConversationShownAgainHasNewValues(t *testing.T) {
 func TestSwitchingConversationsAsksOnce(t *testing.T) {
 	a, seen, write, asked := provided(t, "")
 	own := a.Session.ID
-	c, first, err := a.startConversation(conversationSpec{Prompt: "look", Label: "scout"}, nil)
+	c, first, err := a.startConversation(conversationSpec{Prompt: "look", Label: "scout"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -704,7 +704,7 @@ func TestSwitchingConversationsAsksOnce(t *testing.T) {
 			return prompt(a, "open first-secret")()
 		})
 		for range 2 * valuesRounds {
-			loop(func() tea.Cmd { return a.watch("scout") })
+			loop(func() tea.Cmd { return a.watch(c.Session.ID) })
 			loop(func() tea.Cmd { return a.watch("") })
 		}
 		if err := sent(ctx, seen, "open wraith::TOKEN"); err != nil {

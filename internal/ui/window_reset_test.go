@@ -18,7 +18,7 @@ end)`)
 	a.width, a.height = 100, 30
 	seen := modelCalls(a, func(string) string { return "noted" })
 	quiet(a)
-	c, first, err := a.startConversation(conversationSpec{Prompt: "look", Label: "scout"}, nil)
+	c, first, err := a.startConversation(conversationSpec{Prompt: "look", Label: "scout"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -40,7 +40,7 @@ end)`)
 		loop(func() tea.Cmd { return a.runCommand("page") })
 		for _, step := range []func() tea.Cmd{
 			func() tea.Cmd { return nil },
-			func() tea.Cmd { return a.watch("scout") },
+			func() tea.Cmd { return a.watch(c.Session.ID) },
 			func() tea.Cmd { return a.watch("") },
 			func() tea.Cmd { return a.sessionCommand("clear", "") },
 		} {

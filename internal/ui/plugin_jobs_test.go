@@ -513,17 +513,19 @@ func TestAJobOfAnAgentsCallBelongsToTheAgent(t *testing.T) {
 		return "```wraith-tool\n{\"tool\":\"extension\",\"name\":\"work\",\"arguments\":{\"command\":\"echo one\"}}\n```"
 	})
 	runWorkspace(t, a, nil, func(ctx context.Context, loop func(func() tea.Cmd)) error {
-		var report *conversationReport
+		var agent *conversation
 		loop(func() tea.Cmd {
-			_, cmd, err := a.startConversation(conversationSpec{Prompt: "go"}, func(r conversationReport) { report = &r })
+			started, cmd, err := a.startConversation(conversationSpec{Prompt: "go", run: handed()})
+			agent = started
 			if err != nil {
 				t.Error(err)
 			}
 			return cmd
 		})
-		if err := settled(ctx, loop, func() bool { return report != nil }); err != nil {
+		if err := settled(ctx, loop, func() bool { return agent.ended }); err != nil {
 			return err
 		}
+		report := reported(agent)
 		records, err := a.history().List()
 		if err != nil || len(records) != 1 || records[0].Session != report.Session || report.Reply != "all done" {
 			t.Errorf("%+v %+v %v", records, report, err)
@@ -561,7 +563,7 @@ func TestAPromptToAnAgentFollowsTheAnswerOfItsCall(t *testing.T) {
 	runWorkspace(t, a, nil, func(ctx context.Context, loop func(func() tea.Cmd)) error {
 		var c *conversation
 		loop(func() (cmd tea.Cmd) {
-			c, cmd, _ = a.startConversation(conversationSpec{Prompt: "go"}, func(conversationReport) {})
+			c, cmd, _ = a.startConversation(conversationSpec{Prompt: "go"})
 			return cmd
 		})
 		if err := printing(ctx, a, loop); err != nil {

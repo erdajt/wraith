@@ -164,8 +164,6 @@ compact:
     budget: 1536
 keys:
     job_background: ctrl+b
-    agent_next: alt+l
-    agent_previous: alt+h
     env_new: n
     env_edit: e
     env_remove: d
@@ -185,6 +183,10 @@ tips: false
 escape_cancels: true
 titles: true
 packages:
+    agents:
+        key: alt+a
+        next_key: alt+l
+        previous_key: alt+h
     approval:
         mode: manual
         share: mode

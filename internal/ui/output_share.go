@@ -148,9 +148,6 @@ func (a *App) commandEvidence(r runner.Record) session.Evidence {
 	}
 
 	query := runner.Query{Limit: 40}
-	if r.Delegated {
-		query.Pattern, query.Regex = "^([^"+strings.TrimSpace(progressMark)+"]|$)", true
-	}
 	page, err := runner.ReadOutput(r, query, a.Variables)
 	if err != nil {
 		evidence.Error = "output unavailable"

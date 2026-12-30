@@ -298,7 +298,7 @@ func TestScreenStateHoldsBackOnlyTheConversationOnScreen(t *testing.T) {
 		t.Fatal("a background request moved the view on screen")
 	}
 	pump(t, a, "the background reply", func() bool { return !other.busy })
-	if _, _, err := a.startConversation(conversationSpec{Prompt: "go"}, nil); err == nil {
+	if _, _, err := a.startConversation(conversationSpec{Prompt: "go"}); err == nil {
 		t.Fatal("a conversation was started before the model was known")
 	}
 }

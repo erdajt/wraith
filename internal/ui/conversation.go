@@ -75,9 +75,7 @@ type conversation struct {
 	variableInventory string
 
 	label       string
-	report      func(conversationReport)
 	run         string
-	job         string
 	began       int
 	ending      string
 	failing     bool
@@ -85,8 +83,6 @@ type conversation struct {
 	ended       bool
 	direct      bool
 	started     time.Time
-	progress    func(string)
-	told        int
 }
 
 // conversations lists the conversation on screen first, then those running in the background.

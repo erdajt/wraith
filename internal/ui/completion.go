@@ -8,7 +8,7 @@ type commandSpec struct {
 	Anywhere          bool
 }
 
-// an own command changes the user's own conversation or the provider, and is refused while an agent is on screen.
+// an own command changes the user's own conversation or the provider, and is refused while another is on screen.
 const own, anywhere = false, true
 
 var commandSpecs = []commandSpec{
@@ -29,7 +29,7 @@ var commandSpecs = []commandSpec{
 	{"think", "set the thinking level of the model", false, own},
 	{"context", "inspect context usage", false, anywhere},
 	{"compact", "archive and compact older turns; words after it say what to keep", false, own},
-	{"cancel", "end the reply and stop the agents", false, anywhere},
+	{"cancel", "end the reply and every conversation started beside it", false, anywhere},
 	{"pending", "open the request the assistant is waiting to ask", false, anywhere},
 	{"instructions", "edit global user instructions", false, own},
 	{"remember", "append a global instruction", true, own},

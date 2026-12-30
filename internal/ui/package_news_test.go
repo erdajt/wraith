@@ -232,8 +232,7 @@ func TestAnAgentHearsHowTheJobOfAPackageEnded(t *testing.T) {
 		}
 		return "```wraith-tool\n{\"tool\":\"extension\",\"name\":\"start\",\"arguments\":{\"command\":\"exit 3\"}}\n```"
 	})
-	var report conversationReport
-	c, first, err := a.startConversation(conversationSpec{Prompt: "run it"}, func(r conversationReport) { report = r })
+	c, first, err := a.startConversation(conversationSpec{Prompt: "run it", run: handed()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -247,6 +246,7 @@ func TestAnAgentHearsHowTheJobOfAPackageEnded(t *testing.T) {
 	if len(holding(c.Session, "the job began")) != 1 {
 		t.Fatalf("what a call told is lost with it: %+v", c.Session.Messages)
 	}
+	report := reported(c)
 	if len(over) != 1 || over[0].Evidence.Title != "job over" || report.Reply != "it failed" || len(a.unsettled()) != 0 {
 		t.Fatalf("%+v, told %+v", report, over)
 	}

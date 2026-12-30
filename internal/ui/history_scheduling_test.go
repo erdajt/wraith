@@ -109,7 +109,7 @@ func TestStoppedChildWaitsForItsFinishedCommandHistory(t *testing.T) {
 	}
 	a.stopConversation(child, "stop after command")
 	a.within(child, a.settle)
-	if child.ended || reports[child] != nil || a.background[child.Session.ID] != child {
+	if child.ended || a.background[child.Session.ID] != child {
 		t.Fatal("stopped child was removed before its finished command settled")
 	}
 	a.advanceHistory()
@@ -119,7 +119,7 @@ func TestStoppedChildWaitsForItsFinishedCommandHistory(t *testing.T) {
 	}
 	a.finishHistory(ready)
 	a.within(child, a.settle)
-	if !child.ended || reports[child] == nil || reports[child].Reason != "stopped" || len(a.capturedJobs) != 0 {
+	if !child.ended || reported(child).Reason != "stopped" || len(a.capturedJobs) != 0 {
 		t.Fatal("settled stopped child did not release its original report")
 	}
 	history, err := a.Store.FileHistory(a.Session.ID)

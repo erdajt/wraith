@@ -40,7 +40,7 @@ func TestSavedChildDraftFollowsExplicitWatchAndSubmission(t *testing.T) {
 	owner := a.shown
 	a.Prompt.Set("edited recovered input")
 	a.watch("")
-	if _, _, err := a.startConversation(conversationSpec{Resume: c.Session.ID, Prompt: "separate task"}, nil); err == nil || !strings.Contains(err.Error(), "unsent input") {
+	if _, _, err := a.startConversation(conversationSpec{Resume: c.Session.ID, Prompt: "separate task"}); err == nil || !strings.Contains(err.Error(), "unsent input") {
 		t.Fatal("resuming another owner bypassed its recovered draft")
 	}
 	a.watch(c.Session.ID)

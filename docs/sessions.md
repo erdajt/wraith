@@ -27,7 +27,7 @@ without an id, resume opens a picker. use arrows or `j/k`, `/` to filter, and en
 
 unreadable session files produce a warning while healthy sessions remain selectable. `wraith sessions` prints readable entries and returns an error listing damaged files. the files stay untouched; restore them from backup or inspect a copy before attempting recovery.
 
-an invalid id reports `invalid session id` and starts fresh. an id from another directory reports where the original conversation occurred and starts fresh. change to that directory before resuming. sessions without a recorded directory can be exported but are not assigned to a directory implicitly.
+an invalid id reports `invalid session id` and starts fresh; a conversation that has started agents stays, as their names are for `/agents NAME`. an id from another directory reports where the original conversation occurred and starts fresh. change to that directory before resuming. sessions without a recorded directory can be exported but are not assigned to a directory implicitly.
 
 resume restores the recorded provider and model. explicit startup `--provider` and `--model` flags can override them. the profile must still exist in the config. conversation-scoped variables return with their session; directory and global variables follow their own scopes.
 
@@ -41,7 +41,7 @@ queued agent prompts also block quitting. a quit refused because of them changes
 
 sending briefly queues the prompt while wraith prepares its local history. typing remains available. the queued words are saved before the model starts or an older request is withdrawn. if preparation or saving fails, the words remain queued; `/retry` tries again, and cancel returns them to the draft. if the context no longer fits, adjust it and retry, or cancel before editing or compacting.
 
-`/resume AGENT_NAME` opens an agent's saved draft when the input is empty. if another draft is present, it stays untouched: finish or clear it, then open the agent again. watching another conversation preserves the recovered draft's owner for save-and-quit. sending it to the agent consumes its saved copy only after the conversation is saved. an agent with recovered unsent input cannot be independently resumed until that input is sent or cleared.
+`/agents NAME` opens an agent with its saved draft when the input is empty. if another draft is present, it stays untouched: finish or clear it, then open the agent again. watching another conversation preserves the recovered draft's owner for save-and-quit. sending it to the agent consumes its saved copy only after the conversation is saved. an agent with recovered unsent input cannot be independently resumed until that input is sent or cleared.
 
 ## edit and fork
 

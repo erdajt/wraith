@@ -106,6 +106,11 @@ func (r *Runtime) DiscardInvocationCleanup(start InvocationStart) error {
 	}
 }
 
+// InvocationStart returns the original request of an invocation that is still open.
+func (r *Runtime) InvocationStart(id string) (InvocationStart, error) {
+	return r.invocations.capture(id)
+}
+
 // CommitInvocation delivers an ordered reply after preceding host effects succeed.
 func (r *Runtime) CommitInvocation(effect InvocationEffect) error {
 	return r.invocations.commit(effect)

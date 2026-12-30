@@ -65,7 +65,7 @@ func TestTheCoreRunsAConversationBesideTheScreen(t *testing.T) {
 		return "found it"
 	})
 	for _, prompt := range []string{"look for it", "lose the way"} {
-		c, _, err := a.startConversation(conversationSpec{Prompt: prompt}, nil)
+		c, _, err := a.startConversation(conversationSpec{Prompt: prompt})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -111,7 +111,7 @@ func TestTheCoreLeavesABlockAsText(t *testing.T) {
 // TestAnEndOnScreenIsNotToldTwice leaves what went wrong as the conversation itself says it.
 func TestAnEndOnScreenIsNotToldTwice(t *testing.T) {
 	a, _ := coreApp(t, func(string) string { return "" })
-	c, _, err := a.startConversation(conversationSpec{Prompt: "lose the way", Label: "scout"}, nil)
+	c, _, err := a.startConversation(conversationSpec{Prompt: "lose the way", Label: "scout"})
 	if err != nil {
 		t.Fatal(err)
 	}

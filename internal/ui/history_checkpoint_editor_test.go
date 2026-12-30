@@ -28,7 +28,7 @@ func TestBackgroundCheckpointIncludesEditorAcceptedDuringItsRead(t *testing.T) {
 		t.Fatal("the actual file editor did not open")
 	}
 
-	child, _, err := a.startConversation(conversationSpec{Prompt: "background words", Label: "scout"}, nil)
+	child, _, err := a.startConversation(conversationSpec{Prompt: "background words", Label: "scout"})
 	if err != nil {
 		t.Fatal(err)
 	}

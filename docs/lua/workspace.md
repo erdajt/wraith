@@ -381,7 +381,7 @@ end)
 
 ## the status
 
-behind `wraith.capabilities.status`, every callback gets `ctx.status`: what a status line, a page of agents or any other display needs, without a query.
+behind `wraith.capabilities.status`, every callback gets `ctx.status`: what a status line or any other display needs, without a query. who works beside the user's own conversation is told by [`conversations_changed`](#run-a-conversation).
 
 | field | meaning |
 | --- | --- |
@@ -392,9 +392,8 @@ behind `wraith.capabilities.status`, every callback gets `ctx.status`: what a st
 | `activity` | behind `activity_status`, the shown conversation’s current phase, preparing request, running tool, waited job title or approval wait. plain, redacted and at most 256 UTF-8 bytes; operation and approval wording survive long subjects. `working` distinguishes active work from a stationary approval. an empty value is authoritative: do not fall back to `phase` on a capable host. detached jobs and stopped turns supply no activity |
 | `latest_user` | behind `latest_user`, the latest actual sent user message in shown history, or nil: `{ id, text, truncated }`. `id` is the content address accepted by `message.jump`; `text` is at most 1024 UTF-8 bytes with no private variable expansion. notices and queued drafts do not count; archived messages are not guessed |
 | `tokens`, `context` | what the conversation on screen takes of its context, estimated, and the limit |
-| `agents` | the agents of your conversation, at most the 64 started last: `id`, `name`, `state` (`working`, `asks you`, `at rest`), `on_screen`, and for one that works `job`, `phase`, `busy`, `messages` |
-| `agents_working`, `agents_asking` | counts of the two |
-| `agent`, `label`, `conversation`, `session`, `title` | the name of the agent on screen or empty, twice, the id of your own conversation, and the id and the title of the one on screen |
+| `label` | behind `status_label`, the name of the conversation on screen, and empty in the user's own |
+| `conversation`, `session`, `title` | the id of the user's own conversation, and the id and the title of the one on screen |
 | `commands_running`, `commands_waited` | commands that still run, and those of them a turn of the assistant waits for |
 | `width`, `tips` | the terminal's columns, and whether the user wants keys named on screen |
 | `palette`, `background` | the theme's colours as hex (`bg`, `fg`, `muted`, `accent`, `second`, `border`, `warn`, `variable`), for a display that mixes its own from them, and `theme` or `inherit`: whether the theme's background is drawn or the terminal's is kept. `bg` is the theme's either way |

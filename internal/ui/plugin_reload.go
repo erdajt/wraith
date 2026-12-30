@@ -113,7 +113,7 @@ func (a *App) askBare() tea.Cmd {
 	}
 	m := &menu{Kind: "bare", Title: "go on without packages?", Items: []item{
 		{"cancel", "cancel", "keep everything as it is"},
-		{"continue", "continue", "what packages and init.lua add is gone until /reload or the next start; open shells and working agents end"},
+		{"continue", "continue", "what packages and init.lua add is gone until /reload or the next start; open shells and conversations beside yours end"},
 	}}
 	switch p, known := c.Providers[a.Config.Provider]; {
 	case !known:

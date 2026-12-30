@@ -257,10 +257,9 @@ func TestTwoAgentsAskOneAfterTheOther(t *testing.T) {
 		}
 		return "```wraith-tool\n{\"tool\":\"extension\",\"name\":\"lookup\",\"arguments\":{\"key\":\"alpha\"}}\n```"
 	})
-	reported := map[string]conversationReport{}
 	agents := []*conversation{}
 	start := func(label string) tea.Cmd {
-		c, cmd, err := a.startConversation(conversationSpec{Prompt: "go", Label: label}, func(r conversationReport) { reported[label] = r })
+		c, cmd, err := a.startConversation(conversationSpec{Prompt: "go", Label: label, run: handed()})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -297,11 +296,12 @@ func TestTwoAgentsAskOneAfterTheOther(t *testing.T) {
 				return presses(a, step.keys...)
 			})
 		}
-		return settled(ctx, loop, func() bool { return len(reported) == 2 && a.lent == nil })
+		return settled(ctx, loop, func() bool { return agents[0].ended && agents[1].ended && a.lent == nil })
 	})
-	for label, r := range reported {
+	for _, agent := range agents {
+		r := reported(agent)
 		if !strings.Contains(r.Reply, "found it") {
-			t.Errorf("%s reports %+v", label, r)
+			t.Errorf("%s reports %+v", agent.label, r)
 		}
 	}
 }
@@ -494,7 +494,7 @@ func TestAnAnswerCanActOnTheWorkspace(t *testing.T) {
 			var first tea.Cmd
 			if agent {
 				var err error
-				if asks, first, err = a.startConversation(conversationSpec{Prompt: "go"}, func(conversationReport) {}); err != nil {
+				if asks, first, err = a.startConversation(conversationSpec{Prompt: "go"}); err != nil {
 					t.Fatal(err)
 				}
 				change = "k"

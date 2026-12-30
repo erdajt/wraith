@@ -270,7 +270,7 @@ end
 | `row_opened` | enter on an answer: `ctx.data.message` is its zero-based index, and on a code block `ctx.data.block` the id that [`blocks.get`](lua/workspace.md#terminals) takes. with no listener wraith shows the block whole |
 | `environment_changed` | variable names, redacted comments or scope change |
 | `response_finished` | an active model response stops; compaction is excluded |
-| `status_changed` | what [`ctx.status`](lua/workspace.md#the-status) says has changed: mode, focus, provider, model, agents, running commands, or the count of tokens by a step of 256 |
+| `status_changed` | what [`ctx.status`](lua/workspace.md#the-status) says has changed: mode, focus, provider, model, the conversation on screen, running commands, what packages published, or the count of tokens by a step of 256 |
 
 `events.on(name, function)` registers during setup or a callback and returns an id. `events.off(id)` removes the subscription, including from a callback or teardown. `window_changed`, `session_changed` and `buffer_changed` coalesce to the newest queued snapshot. results can arrive out of order: when the work of a listener for an older state ends after that for a newer one, the present state is announced again. native workspace service events retain their latest pending resync state under queue pressure; see [lifecycle events](lua/workspace.md#lifecycle-events). completion and custom events retain their order. superseded state-event callers are released without effects.
 

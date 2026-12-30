@@ -332,7 +332,7 @@ func TestAnAgentsTextWaitsForTheUsersReply(t *testing.T) {
 			}
 			return "```wraith-tool\n{\"tool\":\"extension\",\"name\":\"lookup\",\"arguments\":{\"key\":\"alpha\"}}\n```"
 		})
-		agent, start, err := a.startConversation(conversationSpec{Prompt: "go", Label: "scout"}, func(conversationReport) {})
+		agent, start, err := a.startConversation(conversationSpec{Prompt: "go", Label: "scout"})
 		if err != nil {
 			t.Fatal(err)
 		}

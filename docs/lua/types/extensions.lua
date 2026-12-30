@@ -318,13 +318,6 @@ function wraith.tools.unregister(name) end
 ---@param answer {text: string, summary?: string, detail?: string, facts?: string[], after_ms?: integer}
 function wraith.tools.meanwhile(id, answer) end
 
----@class Wraith.ConversationRun
----@field prompt string first user message, or the next one when resuming
----@field label? string one line of at most 40 characters, shown wherever the conversation needs the user
----@field notice? string row written before the prompt in wraith's own voice
----@field fork? boolean start from a copy of the calling conversation instead of an empty one
----@field resume? string a conversation the caller started earlier, by its name (the label it was started with, made unique), its session id, the id of the job it works under, or six or more leading characters of either id; excludes label, notice and fork
----@field interrupt? boolean with resume: end what a working conversation is doing and put the prompt in its place
 ---@class Wraith.ConversationTell
 ---@field session string the id of an open conversation
 ---@field text string what the assistant reads, at most 256 KiB
@@ -347,15 +340,11 @@ function wraith.tools.meanwhile(id, answer) end
 ---@field interrupt? boolean cut off what it is doing
 ---@class Wraith.ConversationsAPI
 wraith.conversations = wraith.conversations or {}
--- only in the run callback of a tool registered with background = true; the conversation's report finishes the invocation.
----@param id string ctx.invocation.id
----@param options Wraith.ConversationRun
-function wraith.conversations.run(id, options) end
--- stops a working agent of the user's own conversation; one at rest has nothing to stop.
--- with a table it answers a callback instead, behind wraith.capabilities.conversations_create.
----@overload fun(options: {session: string}, callback: fun(ctx: Wraith.Context<Wraith.QueryResult<{status: 'stopping'|'resting'}>>)): string
----@param name string the agent's name, its conversation id, the id of the job it works under, or the start of an id
-function wraith.conversations.stop(name) end
+-- stops a conversation beside the user's own with its commands. behind wraith.capabilities.conversations_create.
+---@param options {session: string}
+---@param callback fun(ctx: Wraith.Context<Wraith.QueryResult<{status: 'stopping'|'resting'}>>)
+---@return string query_id
+function wraith.conversations.stop(options, callback) end
 -- starts a conversation beside the user's own. behind wraith.capabilities.conversations_create.
 ---@param options Wraith.ConversationCreate
 ---@param callback fun(ctx: Wraith.Context<Wraith.QueryResult<{id: string, run: string}>>)

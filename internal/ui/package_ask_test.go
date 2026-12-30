@@ -151,7 +151,7 @@ func TestAQuestionToTheModelEndsWithItsReason(t *testing.T) {
 // everything else.
 func TestAQuestionGoesToTheModelOfItsConversation(t *testing.T) {
 	a, requests := advised(t, func(*http.Request, ollama.Request) (string, error) { return "safe", nil })
-	agent, _, err := a.startConversation(conversationSpec{Prompt: "go"}, func(conversationReport) {})
+	agent, _, err := a.startConversation(conversationSpec{Prompt: "go"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -255,7 +255,7 @@ wraith.commands.create("words", function() wraith.sessions.words({}, function(sa
 	for i := range 6 {
 		a.Session.Messages = append(a.Session.Messages, session.Message{Role: "user", Content: fmt.Sprint(i, " ", strings.Repeat("w", 1900))})
 	}
-	agent := &conversation{Session: session.New(a.Session.Model), Client: a.Client, Info: a.Info, Variables: a.Variables, told: -1}
+	agent := &conversation{Session: session.New(a.Session.Model), Client: a.Client, Info: a.Info, Variables: a.Variables}
 	agent.Session.Parent, agent.Session.Provider, agent.Session.Directory = a.Session.ID, a.Session.Provider, a.Session.Directory
 	agent.Session.Messages = []session.Message{{Role: "user", Content: "what the assistant wrote"}}
 	a.background = map[string]*conversation{agent.Session.ID: agent}

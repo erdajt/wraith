@@ -161,7 +161,7 @@ func TestADemoIsNotHeld(t *testing.T) {
 func TestAConversationBesideTheScreenWaitsWhileNothingIsSent(t *testing.T) {
 	a, sent := coreApp(t, func(string) string { return "found it" })
 	a.withhold("a package is missing")
-	c, _, err := a.startConversation(conversationSpec{Prompt: "look for it"}, nil)
+	c, _, err := a.startConversation(conversationSpec{Prompt: "look for it"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -249,7 +249,7 @@ func TestARequestThatIsNotSentIsOwed(t *testing.T) {
 		c := a.conversation
 		if beside {
 			a.withhold("not yet")
-			started, _, err := a.startConversation(conversationSpec{Prompt: "look for it"}, nil)
+			started, _, err := a.startConversation(conversationSpec{Prompt: "look for it"})
 			if err != nil {
 				t.Fatal(err)
 			}

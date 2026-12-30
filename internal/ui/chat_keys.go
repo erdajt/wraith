@@ -135,14 +135,6 @@ func (a *App) chatInput(k tea.KeyMsg) tea.Cmd {
 	if a.chatMotionPending != "" {
 		return a.moveChatText(key, 1)
 	}
-	if a.chatG && (key == "t" || key == "T") {
-		a.chatG, a.chatCount = false, ""
-		if key == "T" {
-			return a.turnTo(-1)
-		}
-		return a.turnTo(1)
-	}
-
 	if len(key) == 1 && key[0] >= '0' && key[0] <= '9' && (key != "0" || a.chatCount != "") {
 		if len(a.chatCount) < 6 {
 			a.chatCount += key

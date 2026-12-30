@@ -315,7 +315,7 @@ func TestAModeAppliesToWhatWaits(t *testing.T) {
 	for _, mode := range []string{"dangerous", "auto", "blocks"} {
 		t.Run(mode, func(t *testing.T) {
 			a, _ := approving(t, "manual", `{"verdict":"safe"}`, "")
-			agent := &conversation{Session: session.New(a.Session.Model), Client: a.Client, Info: a.Info, Variables: a.Variables, told: -1, generation: session.ID()}
+			agent := &conversation{Session: session.New(a.Session.Model), Client: a.Client, Info: a.Info, Variables: a.Variables, generation: session.ID()}
 			agent.Session.Parent, agent.Session.Provider, agent.Session.Directory = a.Session.ID, a.Session.Provider, a.Session.Directory
 			a.background = map[string]*conversation{agent.Session.ID: agent}
 			made := map[*conversation]string{}

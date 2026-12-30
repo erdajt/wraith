@@ -60,6 +60,7 @@ context accepts any positive integer representable by the binary. model architec
 | `escape_cancels` | `true` | escape pressed twice in normal mode, within `key_timeout`, ends the reply being written and stops every agent the conversation started, as `/cancel` does. the escape that leaves insert mode does not count as the first |
 | `titles` | `true` | ask the conversation's model for a short title once a reply has ended; each request is a model call of its own. off keeps your first words as the title |
 | `animations` | `true` | activity indicators, welcome eye glow and moving light across the mark |
+| `packages.agents.key`, `next_key`, `previous_key` | `alt+a`, `alt+l`, `alt+h` | open and close the page of agents, and go forward and back through your conversation and its agents; empty for none |
 | `packages.statusline.latest_prompt` | `true` | show your latest prompt below the header while the assistant works; click it to go there |
 | `packages.<name>.<setting>` | set by the package | what an installed package lets you choose. `/settings.packages` lists the settings of the loaded packages, and `/set` changes one also while the assistant works. values of a package that is not loaded stay in the file unread |
 | `clipboard` | `[wl-copy]` | clipboard executable and arguments; empty disables external copying |
@@ -142,6 +143,7 @@ these settings moved to packages in version 5:
 | `terminal.share` | `packages.rift.share` |
 | `keys.terminal_overlay`, `keys.terminal_split`, `keys.terminal_unfocus` | `packages.rift.scratch_key`, `packages.rift.side_key`, `packages.rift.unfocus_key` |
 | `appearance.latest_user` | `packages.statusline.latest_prompt` |
+| `keys.agent_next`, `keys.agent_previous` | `packages.agents.next_key`, `packages.agents.previous_key` |
 | `keys.output_share`, `keys.output_editor`, `keys.job_cancel` | `packages.tasks.share_key`, `packages.tasks.editor_key`, `packages.tasks.stop_key` |
 
 a file that still has the old names is read as if it had the new ones, and written that way when a setting is saved. where it shared everything unasked, `packages.rift.share` is on too. a changed `keys.output_share` becomes `packages.rift.share_key` as well, a changed `keys.output_follow` stays for a request that is being written and becomes `packages.tasks.follow_key` as well, and a key such as `<A-t>` or `<F5>` that mapped `terminal.overlay` or `terminal.side` in every mode the key of that shell, in place of the usual one; any other mapping of them runs `/terminal` for the shell used last. a time over 24 hours becomes 24 hours. the two times are for commands of the assistant: a command you run yourself, and a tool that runs as a job, have 10 minutes. lua code that uses an old name stops with an error that gives the new one.

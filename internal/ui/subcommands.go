@@ -5,7 +5,7 @@ import "strings"
 var subcommands = map[string][]commandSpec{
 	"settings": {
 		{"settings.model", "model, thinking, context and startup", false, own},
-		{"settings.execution", "agent or blocks mode and command budgets", false, own},
+		{"settings.execution", "what one reply may do and hold", false, own},
 		{"settings.context", "compaction policy and limits", false, own},
 		{"settings.environment", "variable persistence across chats and directories", false, own},
 		{"settings.appearance", "themes, transparency, thinking and mouse", false, own},

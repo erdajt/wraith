@@ -1,16 +1,13 @@
 package ui
 
 import (
-	"cmp"
 	"errors"
 	"fmt"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/erdajt/wraith/internal/contextual"
 	"github.com/erdajt/wraith/internal/plugin"
 	"github.com/erdajt/wraith/internal/session"
 )
@@ -18,68 +15,18 @@ import (
 const (
 	maxBackground = 8
 	maxLabel      = 40
-	maxReport     = 64 << 10
 )
 
 // conversationSpec says how a conversation beside the one on screen starts. Resume names a saved one the
-// conversation on screen started earlier; Job is the tool call it works for, and it ends when that job does. a fork
-// asked for by a call that is still out ends with it.
+// conversation on screen started earlier. a fork asked for by a call that is still out ends with it.
 type conversationSpec struct {
 	Prompt, Notice, Label string
 	Shown, Call           string
 	Fork                  bool
 	Resume                string
-	Job                   string
 	savedDraft            *string
 	direct                bool
 	run                   *session.Run
-}
-
-// conversationReport is what a background conversation came to; Reason is replied, ended, failed or stopped.
-type conversationReport struct {
-	Session, Name, Reply, Reason, Notice string
-}
-
-// text is what the model that delegated the work reads.
-func (r conversationReport) text() string {
-	text := spoken(r.Name, r.Session) + " " + r.Reason
-	if r.Reason != "replied" && r.Notice != "" {
-		text += ": " + r.Notice
-	}
-	reply := []rune(r.Reply)
-	if len(reply) > maxReport {
-		reply = append(reply[:maxReport], []rune("\n[report truncated]")...)
-	}
-	if len(reply) == 0 {
-		return text
-	}
-	return text + "\n\n" + string(reply)
-}
-
-// startConversation runs a prompt beside the conversation on screen and reports once when it ends.
-func (a *App) startConversation(spec conversationSpec, report func(conversationReport)) (*conversation, tea.Cmd, error) {
-	spec.Prompt = strings.TrimSpace(spec.Prompt)
-	if err := a.canStart(spec); err != nil {
-		return nil, nil, err
-	}
-
-	var s session.Session
-	var err error
-	if spec.Resume != "" {
-		s, err = a.restingConversation(spec.Resume, spec.savedDraft)
-		if spec.Notice != "" {
-			s.Add(session.Message{Role: "notice", Content: spec.Notice, Shown: forUser[spec.Notice]})
-		}
-	} else {
-		s = a.newConversation(spec)
-		err = a.adopt(s)
-	}
-	if err != nil {
-		return nil, nil, err
-	}
-
-	c, cmd := a.openConversation(s, spec, report)
-	return c, cmd, nil
 }
 
 // errNested refuses to start a conversation from one that was started itself.
@@ -127,7 +74,7 @@ func (a *App) restingConversation(id string, draft *string) (session.Session, er
 }
 
 // newConversation is an empty one, or a fork that starts where the tool call that asked for it was made: the receipt
-// for that call and what followed stay with the parent. it gets a name no sibling has, unless a package names it.
+// for that call and what followed stay with the parent.
 func (a *App) newConversation(spec conversationSpec) session.Session {
 	parent := a.root().Session
 	s := session.New(parent.Model)
@@ -139,23 +86,15 @@ func (a *App) newConversation(spec conversationSpec) session.Session {
 		if i := slices.IndexFunc(s.Messages, asks); spec.Call != "" && i >= 0 {
 			s.Messages = s.Messages[:i+1]
 		}
-		own := func(m session.Message) bool { return m.Evidence != nil && m.Evidence.ID == spec.Job }
-		if i := slices.IndexFunc(s.Messages, own); spec.Job != "" && i >= 0 {
-			s.Messages = s.Messages[:i]
-		}
 		if n := len(s.Messages); n > 0 && s.Messages[n-1].Interrupted {
 			s.Messages = s.Messages[:n-1]
 		}
 	}
 
-	label := spec.Label
-	if spec.run == nil {
-		label = distinct(label, parent.Children)
-	}
 	s.Run, s.Provider, s.Directory = spec.run, parent.Provider, parent.Directory
-	s.Parent, s.Label, s.Title = parent.ID, label, label
+	s.Parent, s.Label, s.Title = parent.ID, spec.Label, spec.Label
 	if spec.Notice != "" {
-		s.Add(session.Message{Role: "notice", Content: spec.Notice, Shown: cmp.Or(spec.Shown, forUser[spec.Notice])})
+		s.Add(session.Message{Role: "notice", Content: spec.Notice, Shown: spec.Shown})
 	}
 	return s
 }
@@ -172,13 +111,13 @@ func (a *App) adopt(s session.Session) error {
 }
 
 // openConversation puts a conversation beside the one on screen and sends its prompt.
-func (a *App) openConversation(s session.Session, spec conversationSpec, report func(conversationReport)) (*conversation, tea.Cmd) {
+func (a *App) openConversation(s session.Session, spec conversationSpec) (*conversation, tea.Cmd) {
 	parent := a.root()
 	c := &conversation{
 		Session: s, Client: parent.Client, Info: parent.Info,
 		Variables: parent.Variables, variableInventory: parent.variableInventory,
-		label: s.Label, report: report, job: spec.Job, began: len(s.Messages), agentStopped: true, queued: []string{spec.Prompt},
-		queuedSaved: spec.savedDraft, told: -1, direct: spec.direct, started: time.Now(),
+		label: s.Label, began: len(s.Messages), agentStopped: true, queued: []string{spec.Prompt},
+		queuedSaved: spec.savedDraft, direct: spec.direct, started: time.Now(),
 	}
 	if a.background == nil {
 		a.background = map[string]*conversation{}
@@ -279,11 +218,10 @@ func (a *App) sendConversation(c *conversation, text string, interrupt bool) (te
 const withdrawn = "what was asked of the user was withdrawn before they answered, and nothing of it ran: a new task was sent in its place."
 
 var forUser = map[string]string{
-	withdrawn:  "the question was withdrawn before you answered: a new task was sent in its place",
-	userSpeaks: "you opened this conversation: from here on the agent answers you directly",
+	withdrawn: "the question was withdrawn before you answered: a new task was sent in its place",
 }
 
-// stopConversation ends a background conversation; settle reports it once nothing of it runs any more.
+// stopConversation ends a background conversation; settle says so once nothing of it runs any more.
 func (a *App) stopConversation(c *conversation, reason string) {
 	if c == nil || c.ended || c.ending != "" {
 		return
@@ -297,7 +235,7 @@ func (a *App) stopConversation(c *conversation, reason string) {
 		if len(a.queued) > 0 {
 			a.queuedDraft = true
 			if err := a.saveConversationDraft(c, false, false); err != nil {
-				a.notice = "unsent input save failed: " + err.Error() + " · watch this agent to recover it"
+				a.notice = "unsent input save failed: " + err.Error() + " · open this conversation to recover it"
 			}
 		}
 		if a.cancel != nil && a.busy {
@@ -318,10 +256,6 @@ func (a *App) settle() tea.Cmd {
 	c := a.conversation
 	if c.ended || a.unsavedDecision() {
 		return nil
-	}
-	a.narrate()
-	if c.job != "" && c.ending == "" && a.jobEnded(c.job) {
-		a.stopConversation(c, "its task ended")
 	}
 	if why, unsent := a.unsent(); unsent && c.ending == "" && !a.onScreen() {
 		if running, _ := a.resting(); running == 0 {
@@ -366,26 +300,21 @@ func (a *App) unsent() (string, bool) {
 	return a.owedWhy, a.paused() && a.canContinue() && len(a.queued) > 0
 }
 
-// finish removes the current background conversation and hands its report to whoever started it. the user hears of an
-// end without an answer where nobody else does.
+// finish removes the current background conversation and says how its work ended. the user hears of an end without an
+// answer where nobody else does.
 func (a *App) finish(reason, notice string) {
 	c := a.conversation
-	report := conversationReport{Session: a.Session.ID, Name: a.Session.Label, Reason: reason, Notice: a.Variables.Redact(notice)}
-	if n := len(a.Session.Messages); n > c.began && a.Session.Messages[n-1].Role == "assistant" {
-		report.Reply = contextual.Put(a.Session.Messages[n-1])
-	}
+	why, n := a.Variables.Redact(notice), len(a.Session.Messages)
 	a.dropCalls()
 	if a.run != "" {
-		a.endRun(reason, report.Notice)
+		a.endRun(reason, why)
 	}
-	a.noteRest(report)
+	a.noteRest(reason, why, n > c.began && a.Session.Messages[n-1].Role == "assistant")
 	delete(a.background, a.Session.ID)
 	c.ended = true
 	a.unlend()
-	if c.report != nil {
-		c.report(report)
-	} else if (reason == "failed" || reason == "ended") && !a.onScreen() && !a.reported() {
-		a.shown.notice = a.named(c) + " " + reason + ": " + report.Notice
+	if (reason == "failed" || reason == "ended") && !a.onScreen() && !a.reported() {
+		a.shown.notice = a.named(c) + " " + reason + ": " + why
 	}
 }
 
@@ -436,109 +365,4 @@ func (a *App) keepPartial() tea.Cmd {
 		a.Session = candidate
 	}
 	return nil
-}
-
-// progressMark starts every line a conversation writes about its own steps, so its report can be told apart from them.
-const progressMark = "┆ "
-
-// narrate writes one line for each new step of a background conversation into its job's output,
-// where tools and the jobs list read how far it is. its final reply is left to the report.
-func (a *App) narrate() {
-	c := a.conversation
-	if c.progress == nil || c.told < 0 || c.told >= len(a.Session.Messages) {
-		return
-	}
-	var lines []string
-	for _, m := range a.Session.Messages[c.told:] {
-		step := ""
-		switch {
-		case m.Notice():
-			step = m.Activity().Headline
-		case m.Role == "user":
-			step = "prompt: " + m.Content
-		case makesRequest(m):
-			step = contextual.DisplayContent(contextual.Put(m))
-		}
-		if step = strings.Join(strings.Fields(clean(a.Variables.Redact(step))), " "); step == "" {
-			continue
-		}
-		if cut := []rune(step); len(cut) > 200 {
-			step = string(cut[:199]) + "…"
-		}
-		lines = append(lines, progressMark+step)
-	}
-	c.told = len(a.Session.Messages)
-	if len(lines) > 0 {
-		c.progress(strings.Join(lines, "\n"))
-	}
-}
-
-// spoken is how a started conversation is named to the assistant: by its name, and by the start of its id
-// only when it was saved before conversations had names.
-func spoken(name, id string) string {
-	if name != "" {
-		return "agent " + strconv.Quote(name)
-	}
-	return "conversation " + id[:min(len(id), 8)]
-}
-
-// distinct returns a name no sibling has: the one asked for, numbered when it is taken, "agent" when none was given.
-func distinct(name string, siblings []session.Child) string {
-	name = strings.TrimSpace(name)
-	if name == "" {
-		name = "agent"
-	}
-	taken := func(candidate string) bool {
-		return slices.ContainsFunc(siblings, func(s session.Child) bool { return strings.EqualFold(s.Name, candidate) })
-	}
-	candidate := name
-	for n := 2; taken(candidate); n++ {
-		suffix := " " + strconv.Itoa(n)
-		base := []rune(name)
-		candidate = string(base[:min(len(base), maxLabel-len(suffix))]) + suffix
-	}
-	return candidate
-}
-
-// agentNamed finds a conversation this one started by the name it was given, by its id or the id of the job it
-// works under, or by the first characters of either id. it returns the conversation's id.
-// a conversation saved before agents had names is still reached by its whole id.
-func (a *App) agentNamed(name string) (string, error) {
-	name = strings.TrimSpace(name)
-	agents := a.root().Session.Children
-	for _, agent := range agents {
-		if strings.EqualFold(agent.Name, name) || agent.ID == name {
-			return agent.ID, nil
-		}
-	}
-	matches := map[string]bool{}
-	prefix := len(name) >= 6 && strings.Trim(name, "0123456789abcdef") == ""
-	for _, agent := range agents {
-		if prefix && strings.HasPrefix(agent.ID, name) {
-			matches[agent.ID] = true
-		}
-	}
-	for id, c := range a.background {
-		if c.Session.Parent == a.root().Session.ID && !c.ended && (c.job == name || prefix && strings.HasPrefix(c.job, name)) {
-			matches[id] = true
-		}
-	}
-	switch {
-	case len(matches) == 1:
-		for id := range matches {
-			return id, nil
-		}
-	case len(matches) > 1:
-		return "", errors.New("several agents of this conversation match " + strconv.Quote(name) + "; use the agent's name")
-	case len(agents) == 0 && len(name) == 24 && prefix:
-		return name, nil
-	}
-	names := make([]string, len(agents))
-	for i, agent := range agents {
-		names[i] = strconv.Quote(agent.Name)
-	}
-	if len(names) == 0 {
-		return "", errors.New("this conversation has started no agents")
-	}
-	return "", errors.New("this conversation has no agent " + strconv.Quote(name) + "; its agents are " + strings.Join(names, ", "))
 }

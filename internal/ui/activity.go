@@ -21,11 +21,6 @@ func continues(messages []session.Message, i int) bool {
 	return j >= 0 && messages[j].Role == "assistant"
 }
 
-// makesRequest reports whether an assistant message requests a command or a tool.
-func makesRequest(m session.Message) bool {
-	return m.Role == "assistant" && m.Call != nil
-}
-
 // answered reports whether the request an assistant message makes has its answer below it: a receipt, a result,
 // a page, or a notice saying it did not run. the completion of some other job is not an answer.
 func answered(messages []session.Message, i int) bool {

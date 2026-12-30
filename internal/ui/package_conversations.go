@@ -71,7 +71,7 @@ func (a *App) createConversation(runtime *plugin.Runtime, query plugin.Workspace
 	if err := a.adopt(s); err != nil {
 		return nil, nil, errors.Join(err, a.Store.Forget(s.ID))
 	}
-	_, cmd := a.openConversation(s, spec, nil)
+	_, cmd := a.openConversation(s, spec)
 	return map[string]string{"id": s.ID, "run": spec.run.ID}, cmd, nil
 }
 
@@ -134,7 +134,7 @@ func (a *App) promptConversation(query plugin.WorkspaceQuery) (map[string]string
 	if err := a.Store.Save(s); err != nil {
 		return nil, nil, err
 	}
-	c, cmd := a.openConversation(s, spec, nil)
+	c, cmd := a.openConversation(s, spec)
 	if shown.ended && shown.Session.ID == s.ID {
 		a.shown, c.popup, c.inspection = c, shown.popup, shown.inspection
 	}
@@ -248,19 +248,19 @@ func (a *App) conversationItems() []any {
 }
 
 // noteRest keeps that a conversation came to rest until packages are told. each end is told, also two of one.
-func (a *App) noteRest(report conversationReport) {
+func (a *App) noteRest(reason, why string, answered bool) {
 	state := &a.workspaceEvents
 	if len(state.rested) >= 128 {
 		return
 	}
 	item := map[string]any{
-		"id": report.Session, "parent": a.Session.Parent, "reason": report.Reason, "answered": report.Reply != "", "messages": len(a.Session.Messages),
+		"id": a.Session.ID, "parent": a.Session.Parent, "reason": reason, "answered": answered, "messages": len(a.Session.Messages),
 	}
 	if a.run != "" {
 		item["run"] = a.run
 	}
-	if report.Reason != "replied" {
-		item["error"] = report.Notice
+	if reason != "replied" {
+		item["error"] = why
 	}
 	state.rested = append(state.rested, item)
 	state.ends++
