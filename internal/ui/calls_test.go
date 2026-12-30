@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -86,6 +87,24 @@ func TestFailedCompactionTellsOfAFileThatWasChanged(t *testing.T) {
 	last := a.Session.Messages[len(a.Session.Messages)-1]
 	if a.taken() != nil || !a.agentStopped || !strings.Contains(last.Content, "read the file before changing it again") {
 		t.Fatalf("the change was not told: %q", last.Content)
+	}
+}
+
+// TestALateReplyReadsWhatItsCallWasMadeWith also after the request was prepared anew, and names the file meanwhile.
+func TestALateReplyReadsWhatItsCallWasMadeWith(t *testing.T) {
+	a, _ := changing(t)
+	start := put(a, "notes.txt", "after")
+	a.visualMode = "v"
+	runWorkspace(t, a, start, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+		return settled(ctx, loop, func() bool { return a.made() != nil && a.made().result != nil })
+	})
+	pending, call := a.taken(), a.made()
+	if about := pending.about(); filepath.Base(about) != "notes.txt" {
+		t.Errorf("the call is said to be about %q", about)
+	}
+	pending.prepared = &preparedCall{}
+	if late := call.reply(toolResult{text: "done"}); late.change == nil || late.change.Path != call.prepared.change.Path {
+		t.Fatalf("the reply lost the change of its call: %+v", late.change)
 	}
 }
 
