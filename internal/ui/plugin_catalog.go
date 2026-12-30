@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"fmt"
 	"slices"
 	"strings"
 
@@ -125,5 +124,5 @@ func (a *App) PluginError(err error) {
 // keepsConfiguration tells why a loaded configuration is not taken. it is no reason to send nothing, nor a better one
 // than the load that failed before.
 func (a *App) keepsConfiguration(err error) {
-	a.notice = fmt.Sprintf("configuration unchanged: %v", err)
+	a.notice = "configuration unchanged: " + scriptFault(err.Error())
 }

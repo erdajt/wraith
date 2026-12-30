@@ -61,6 +61,19 @@ func TestALuaFailureIsReadable(t *testing.T) {
 	}
 }
 
+// TestTheFileOfALuaFailureIsShort however it is written, and other words stay.
+func TestTheFileOfALuaFailureIsShort(t *testing.T) {
+	for said, want := range map[string]string{
+		"@/home/a user/my pack/init.lua line:2(column:7) near '=': syntax error": "my pack/init.lua:2 near '=': syntax error",
+		"module x: /home/user/pack/lua/x.lua:3: see /etc/hosts and notes.lua:4":  "module x: lua/x.lua:3: see /etc/hosts and notes.lua:4",
+		"exit status 1: nothing here":                                            "exit status 1: nothing here",
+	} {
+		if got := scriptFault(said); got != want {
+			t.Errorf("%q became %q", said, got)
+		}
+	}
+}
+
 func TestLuaReloadReportsPreviousCleanupFailure(t *testing.T) {
 	a := pluginFixture(t, `return function() error("release failed") end`)
 	previous := a.plugins

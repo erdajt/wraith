@@ -13,13 +13,13 @@ type pluginNoticeMsg struct {
 	Text    string
 }
 
-var scriptPlace = regexp.MustCompile(`@?/[^\s:]*/([^/\s:]+/[^/\s:]+\.lua:\d+)`)
+var scriptPlace = regexp.MustCompile(`(?:@/[^\n:]*/|/[^\s:]*/)([^/\n:]+/[^/\n:]+\.lua)(?::| line:)(\d+)(?:\(column:\d+\))?`)
 
 // scriptFault is a failure of lua for the one line of a notice: without its traceback, and each file by its name and
 // folder.
 func scriptFault(text string) string {
 	text, _, _ = strings.Cut(text, "\nstack traceback:")
-	return scriptPlace.ReplaceAllString(text, "$1")
+	return scriptPlace.ReplaceAllString(text, "$1:$2")
 }
 
 // watchPluginNotices waits outside the ui for cleanup failures, including retired configurations.
