@@ -83,7 +83,13 @@ func finishJobs(t *testing.T, a *App) {
 	polling := time.NewTicker(5 * time.Millisecond)
 	defer polling.Stop()
 
-	for a.busy || len(a.jobs.Snapshot()) > 0 {
+	idle := func() bool { return !a.busy && len(a.jobs.Snapshot()) == 0 }
+	for {
+		if idle() {
+			if a.Update(tick(time.Now())); idle() {
+				return
+			}
+		}
 		select {
 		case now := <-polling.C:
 			a.Update(tick(now))
