@@ -248,7 +248,7 @@ func (a *App) takeValues(data json.RawMessage) error {
 		} `json:"values"`
 		Instructions string `json:"instructions"`
 	}
-	if json.Unmarshal(data, &said) != nil {
+	if plugin.ReadAnswer(data, &said) != nil {
 		return errors.New("the package gave no valid answer")
 	}
 	entries := make([]variables.Entry, len(said.Values))

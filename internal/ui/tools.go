@@ -231,7 +231,7 @@ func inlineReply(data json.RawMessage) toolResult {
 	switch {
 	case json.Unmarshal(data, &text) == nil:
 		r.text = text
-	case json.Unmarshal(data, &shaped) == nil && shaped.Text != nil:
+	case plugin.ReadAnswer(data, &shaped) == nil && shaped.Text != nil:
 		r = toolResult{text: *shaped.Text, summary: strings.Join(strings.Fields(shaped.Summary), " "), change: shaped.Change, read: shaped.Read, job: shaped.Job, row: shaped.Row}
 	}
 	if r.read != nil && strings.TrimSpace(r.read.Path) == "" {

@@ -42,6 +42,7 @@ wraith.standins.provide(function(ctx)
   if how == "much" then
     return wraith.invocation.finish(ctx.invocation.id, { values = { { name = "TOKEN", text = ("x"):rep(20000) } } })
   end
+  if how == "none" then return wraith.invocation.finish(ctx.invocation.id, { values = {} }) end
   local answer = { values = { { name = "TOKEN", text = read("value") } }, instructions = "use wraith::TOKEN for the key in " .. ctx.data.session }
   if how == "long" then answer.instructions = ("word "):rep(6000) end
   if how == "circle" then wraith.standins.refresh() end
@@ -91,6 +92,24 @@ func prompt(a *App, text string) func() tea.Cmd {
 // turnOver reports whether the conversation on screen has nothing left to do.
 func turnOver(a *App) func() bool {
 	return func() bool { return !a.busy && a.admission == nil && !a.owed() }
+}
+
+// TestAPackageMayKnowNoPrivateValues for now, and what it said before stays hidden.
+func TestAPackageMayKnowNoPrivateValues(t *testing.T) {
+	a, seen, write, _ := provided(t, "")
+	runWorkspace(t, a, prompt(a, "open first-secret")(), func(ctx context.Context, loop func(func() tea.Cmd)) error {
+		if err := settled(ctx, loop, func() bool { return len(seen) == 1 && turnOver(a)() }); err != nil {
+			return err
+		}
+		write("how", "none")
+		loop(prompt(a, "again first-secret"))
+		return settled(ctx, loop, func() bool { return len(seen) == 2 && turnOver(a)() })
+	})
+	for range 2 {
+		if all := <-seen; strings.Contains(all, "first-secret") {
+			t.Fatal(all)
+		}
+	}
 }
 
 // TestARequestWaitsForThePrivateValues hides a value that was changed right before, in this and in the next conversation.

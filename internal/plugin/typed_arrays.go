@@ -6,6 +6,19 @@ import (
 	"strings"
 )
 
+// ReadAnswer reads what a package finished an invocation with. an empty lua table is an empty list where one belongs.
+func ReadAnswer(data json.RawMessage, destination any) error {
+	var value any
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	normalized, err := json.Marshal(normalizeTypedArrays(value, reflect.TypeOf(destination)))
+	if err != nil {
+		return err
+	}
+	return json.Unmarshal(normalized, destination)
+}
+
 // normalizeTypedArrays resolves empty Lua tables using the destination's nested sequence types.
 func normalizeTypedArrays(value any, target reflect.Type) any {
 	for target.Kind() == reflect.Pointer {
@@ -34,6 +47,10 @@ func normalizeTypedArrays(value any, target reflect.Type) any {
 		if object, ok := value.(map[string]any); ok {
 			for index := 0; index < target.NumField(); index++ {
 				field := target.Field(index)
+				if field.Anonymous && field.Tag.Get("json") == "" {
+					normalizeTypedArrays(value, field.Type)
+					continue
+				}
 				name, _, _ := strings.Cut(field.Tag.Get("json"), ",")
 				if name == "-" || !field.IsExported() {
 					continue
