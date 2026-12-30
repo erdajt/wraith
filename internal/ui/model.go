@@ -324,8 +324,11 @@ func New(c config.Config, p config.Paths, s session.Session, demo bool, extensio
 	if demo {
 		a.connected = true
 		a.notice = "demo workspace · no model requests"
-		a.Session.Title = "tls assessment"
-		a.Session.Messages = []session.Message{{Role: "user", Content: "Review the TLS configuration on my isolated lab service. Preserve the hostname and verification steps."}, {Role: "assistant", Content: "Start by inspecting the certificate and negotiated protocol. This checks the service without changing its configuration.\n\n```sh\nopenssl s_client -connect lab.internal:443 \\\n  -servername lab.internal -brief </dev/null\n```\n\nRecord the protocol, cipher suite, issuer, and expiration. A successful handshake alone does not establish that every supported protocol is acceptable.\n\nNext: compare the observed settings with your expected TLS policy."}}
+		a.Session.Title = "a week of rain"
+		a.Session.Messages = []session.Message{
+			{Role: "user", Content: "Read the readings and tell me what stands out."},
+			{Role: "assistant", Content: "Wednesday was the wettest day, and the harbour has no value for it.\n\n| day | north | harbour |\n| --- | --- | --- |\n| mon | 12.4 mm | 9.1 mm |\n| tue | 0.0 mm | 0.0 mm |\n| wed | 21.8 mm | missing |\n\nFetch the missing value before you average the week:\n\n```sh\ncurl -sS https://weather.example.test/harbour.csv \\\n  | grep '^wed'\n```\n\nA missing value is not a zero, so leave the row empty until the station answers."},
+		}
 	}
 	if len(a.pluginManifest.Diagnostics) > 0 {
 		a.notice += " · lua: " + strings.ReplaceAll(clean(strings.Join(a.pluginManifest.Diagnostics, " · ")), "\n", " ")
