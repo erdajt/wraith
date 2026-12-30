@@ -110,12 +110,13 @@ func (a *App) cancelAdmission() {
 	a.admission = nil
 }
 
-// promptCandidate orders current evidence, queued words and the request withdrawn by a direct prompt.
-func (a *App) promptCandidate(directAt int, extra string) (session.Session, []string) {
-	candidate, _, _ := a.undelivered()
-	released := a.releaseAwaited(&candidate)
+// promptCandidate orders current evidence, queued words and the request withdrawn by a direct prompt. first is where the
+// words begin.
+func (a *App) promptCandidate(directAt int, extra string) (candidate session.Session, first int, released []string) {
+	candidate, _, _ = a.undelivered()
+	released = a.releaseAwaited(&candidate)
 	a.takeQueued(&candidate)
-	first := len(candidate.Messages) - len(a.queued)
+	first = len(candidate.Messages) - len(a.queued)
 	if extra != "" {
 		candidate.Add(session.Message{Role: "user", Content: extra})
 		if candidate.Title == "untitled" {
@@ -130,20 +131,21 @@ func (a *App) promptCandidate(directAt int, extra string) (session.Session, []st
 			candidate.Messages = append(candidate.Messages, after...)
 		}
 	}
-	a.addNotes(&candidate, first)
-	return candidate, released
+	return candidate, first, released
 }
 
-// admitPrompt saves the waiting prompts with what the hook adds to them, then starts or continues the turn.
+// admitPrompt saves the waiting prompts with what packages and the hook add to them, then starts or continues the turn.
+// where only the additions leave no room, the turn asks to compact before it sends anything.
 func (a *App) admitPrompt(add beginning) tea.Cmd {
 	intent := a.admission
 	if err := a.refreshVariables(); err != nil {
 		return a.keepPrompt(err.Error(), "/retry or cancel to edit")
 	}
-	candidate, released := a.promptCandidate(intent.directAt, "")
+	candidate, first, released := a.promptCandidate(intent.directAt, "")
 	if _, err := a.chatBudget(candidate); err != nil {
 		return a.keepPrompt(err.Error(), "/retry after adjusting context, or cancel to edit")
 	}
+	a.addNotes(&candidate, first)
 
 	if a.queuedSaved != nil && candidate.Draft == *a.queuedSaved || intent.directAt >= 0 && candidate.Parent == "" {
 		candidate.Draft = ""

@@ -91,7 +91,7 @@ func (a *App) submit() tea.Cmd {
 		a.notice = fmt.Sprintf("%d prompts are already queued · draft retained", maxQueued)
 		return nil
 	}
-	probe, _ := a.promptCandidate(len(a.queued), text)
+	probe, _, _ := a.promptCandidate(len(a.queued), text)
 	if _, err := a.chatBudget(probe); err != nil {
 		a.notice = err.Error()
 		var overflow *provider.ContextError
@@ -278,7 +278,6 @@ func (a *App) startChatSubmission(submission *chatSubmission) tea.Cmd {
 			return nil
 		}
 	}
-
 	if _, err = a.chatBudget(a.Session); err != nil {
 		a.notice = err.Error()
 		var overflow *provider.ContextError

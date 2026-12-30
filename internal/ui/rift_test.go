@@ -587,6 +587,25 @@ func TestRiftGivesTheAssistantWhatChangedInItsShells(t *testing.T) {
 	}
 }
 
+// TestRiftAsksToCompactBeforeWhatAShellPrintedIsSent where there is no room for it.
+func TestRiftAsksToCompactBeforeWhatAShellPrintedIsSent(t *testing.T) {
+	l := riftApp(t, `{ follow = true }`)
+	a := l.a
+	sent := modelCalls(a, func(string) string { return "seen" })
+	l.step(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'e'}, Alt: true})
+	l.until("the scratch shell", func() bool { return l.shell() != nil && l.shell().PTY != nil })
+	l.shell().Screen.Feed([]byte(strings.Repeat("evidence ", 200)))
+	l.step(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'e'}, Alt: true})
+	l.until("the shell to hide", func() bool { return l.shell() == nil })
+
+	a.Config.Context = a.chatUsed() + a.Config.ReplyLimit + 180
+	l.run(prompt(a, "inspect the terminal")())
+	l.until("the question", func() bool { return a.popup != nil && a.popup.Kind == "overflow" })
+	if len(drained(sent)) != 0 || len(holding(a.Session, `terminal "scratch" snapshot`)) != 1 {
+		t.Fatalf("%+v", a.Session.Messages)
+	}
+}
+
 // TestAStagedCommandGoesOnAnEmptyLineOnly where the shell can tell, at once and without running it. a line that holds
 // something is kept until the user clears it.
 func TestAStagedCommandGoesOnAnEmptyLineOnly(t *testing.T) {

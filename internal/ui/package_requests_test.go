@@ -20,6 +20,7 @@ package.preload.adder = function() return { setup = function()
   asked = asked + 1
   if does == "wait" then wraith.notify("asked and waiting") return end
   if does == "fail" then error("no luck") end
+  if does == "much" then wraith.invocation.finish(ctx.invocation.id, { notices = { { text = string.rep("much ", 400) } } }) return end
   if does == "nothing" then wraith.invocation.finish(ctx.invocation.id, asked % 2 == 1 and {} or { notices = {} }) return end
   local now = (ctx.data.continues and "goes on " or "begins ") .. asked .. (ctx.data.on_screen and " here" or "")
   wraith.invocation.finish(ctx.invocation.id, { notices = {
@@ -139,5 +140,20 @@ func TestAPromptIsTakenBackWhileAPackageIsAsked(t *testing.T) {
 	})
 	if got := spokenIn(a.Session); got != "notice once at wraith::TARGET | user first | notice request begins 2 here | assistant noted" {
 		t.Fatal(got)
+	}
+}
+
+// TestWhatAPackageAddsLeavesNoRoom and the user is asked to compact before anything is sent, with their words saved.
+func TestWhatAPackageAddsLeavesNoRoom(t *testing.T) {
+	a, sent := adding(t)
+	runWorkspace(t, a, a.runCommand("adder much"), func(ctx context.Context, loop func(func() tea.Cmd)) error {
+		loop(func() tea.Cmd {
+			a.Config.Context = a.chatUsed() + a.Config.ReplyLimit + 180
+			return prompt(a, "first")()
+		})
+		return settled(ctx, loop, func() bool { return a.popup != nil && a.popup.Kind == "overflow" })
+	})
+	if got := spokenIn(a.Session); len(sent) != 0 || !strings.HasPrefix(got, "notice much ") || !strings.HasSuffix(got, " | user first") {
+		t.Fatalf("%d requests were sent: %.200s", len(sent), got)
 	}
 }
