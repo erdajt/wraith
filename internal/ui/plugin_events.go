@@ -121,7 +121,7 @@ func (a *App) announce(event string) tea.Cmd {
 
 // waits says whether an event that found no room is announced later. any change an update finds counts to the chain of
 // the callback the update is for, so a long chain may only be a busy workspace. one that is as long a fourth time, each
-// within a second of the last, is a listener that announces itself, and ends.
+// within a second of the last, is taken for a listener that announces itself, and ends.
 func (a *App) waits(err error) bool {
 	if !errors.Is(err, errPluginChain) {
 		return errors.Is(err, plugin.ErrQueueFull)
