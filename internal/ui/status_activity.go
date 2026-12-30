@@ -82,6 +82,9 @@ func (c *conversation) activity(jobs commandActivity) activitySource {
 			if result := c.made().result; result != nil {
 				return activitySource{active: true, prefix: "writing ", subject: result.change.Path, fallback: "file"}
 			}
+			if len(c.made().jobs) > 0 && jobs.title != "" {
+				return activitySource{active: true, prefix: "running ", subject: jobs.title, fallback: "command"}
+			}
 			return activitySource{active: true, prefix: "running ", name: c.taken().Name, subject: c.taken().about(), fallback: "tool"}
 		case jobs.here > 0:
 			prefix := "waiting for "
@@ -111,7 +114,7 @@ func (c *conversation) activity(jobs commandActivity) activitySource {
 
 func (a *App) activity(c *conversation) activitySource {
 	var jobs commandActivity
-	if len(a.awaited) > 0 && !c.workingStatus(false) && c.workingStatus(true) {
+	if (len(a.awaited) > 0 || c.made() != nil && len(c.made().jobs) > 0) && c.workingStatus(true) {
 		jobs = a.commandActivity(c)
 	}
 	return c.activity(jobs)

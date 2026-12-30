@@ -303,7 +303,7 @@ func (a *App) commandActivity(c *conversation) commandActivity {
 			if summary.id == "" || r.Started.Before(summary.started) || r.Started.Equal(summary.started) && r.ID < summary.id {
 				summary.id, summary.started, summary.title = r.ID, r.Started, r.Title
 				if summary.title == "" {
-					summary.title = toolName(r)
+					summary.title = cmp.Or(toolName(r), r.Command)
 				}
 			}
 		}
