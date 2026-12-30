@@ -73,6 +73,9 @@ func (a *App) startWorkspaceQuery(runtime *plugin.Runtime, query plugin.Workspac
 	if query.Kind == tellKind {
 		return a.startTelling(state)
 	}
+	if query.Kind == restoreKind {
+		return a.startRestore(state)
+	}
 	if query.Kind == "sessions.words" {
 		words, err := a.wordsFor(query)
 		cancel()

@@ -296,6 +296,23 @@ an edit the package does not get stays in its file, and the status line names it
 
 inside a call this is `refused`: a decision must not be left without a dialog. offer an [`edit` on an item](surfaces.md#a-dialog-of-a-call) instead.
 
+## the files of a turn
+
+`files.restore`, behind `wraith.capabilities.files_restore`, puts back what the last recorded turn of the conversation on screen changed: the files its tools wrote with a [change](extensions.md#a-change-to-a-file), and those a job named in `writes`.
+
+```lua
+wraith.commands.create("restore", function()
+  wraith.files.restore({}, function(ctx)
+    if not ctx.data.ok then return wraith.notify(ctx.data.error.message) end
+    wraith.notify(#ctx.data.result.back .. " files put back, " .. #ctx.data.result.left .. " left alone")
+  end)
+end)
+```
+
+`back` lists the files that hold what they held before, `left` those that changed again since and were left alone. both are empty when nothing is left to put back; an earlier turn is never taken instead. the paths are named as the conversation shows them, with private values as references. the workspace tells the assistant which files were put back, so a package words only what the user reads.
+
+the call waits for a reply that is being written, and touches no file when its package is gone by then. it is refused inside a tool, a hook or a gate, and answers `busy` while a command runs, a call waits or other work on the files goes on. `unfinished` says that a step failed: what was started is settled with `/file-recovery` or `/retry`, and the package hears no more of it. `cancelled` says that the conversation was replaced meanwhile, and which files were put back before that.
+
 ## environment and terminals
 
 `environment.list` returns `{ items, directory, session, scope }`. items contain variable names and comments with configured values redacted. values and process environment assignments are omitted. `scope` describes the configured retention policy.

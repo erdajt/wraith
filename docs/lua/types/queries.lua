@@ -328,6 +328,18 @@ wraith.editor = wraith.editor or {}
 ---@return string query_id
 function wraith.editor.open(options, callback) end
 
+---@class Wraith.RestoredFiles
+---@field back string[] files that hold what they held before the turn, named as the conversation shows them
+---@field left string[] files left alone, because they changed again since
+---@class Wraith.FilesAPI
+wraith.files = wraith.files or {}
+-- puts back what the last recorded turn of the conversation on screen changed. refused inside a tool, hook or gate.
+-- behind wraith.capabilities.files_restore.
+---@param options {} there is nothing to choose
+---@param callback fun(ctx: Wraith.Context<Wraith.QueryResult<Wraith.RestoredFiles>>) error codes: busy, refused, unfinished, cancelled
+---@return string query_id
+function wraith.files.restore(options, callback) end
+
 ---@class Wraith.StatusAPI
 wraith.status = wraith.status or {}
 -- publishes a value as ctx.status.values[package][key]. behind wraith.capabilities.status_values.

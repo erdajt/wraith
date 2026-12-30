@@ -45,6 +45,7 @@
 ---@field gates Wraith.GatesAPI
 ---@field instructions Wraith.InstructionsAPI
 ---@field standins Wraith.StandinsAPI
+---@field files Wraith.FilesAPI
 ---@field providers Wraith.ProvidersAPI
 ---@field tools Wraith.ToolsAPI
 ---@field invocation Wraith.InvocationAPI
@@ -135,6 +136,7 @@ wraith.capabilities = {
 	text_tools = true,
 	text_hash = true,
 	file_locks = true,
+	files_restore = true,
 	shell_source = true,
 	shell_outline = true,
 	window_ratios = true,

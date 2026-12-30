@@ -109,6 +109,7 @@ var workspaceFields = map[string]string{
 	"editor.open":       "text language",
 	"standins.fill":     "text language",
 	"terminals.paste":   "buffer text direct",
+	"files.restore":     "",
 
 	"conversations.tell":   "session text shown detail facts wake key job",
 	"conversations.create": "parent copy label notice text",

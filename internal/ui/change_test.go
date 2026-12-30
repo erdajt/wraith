@@ -86,7 +86,7 @@ func TestAChangeToAFileKeepsItsModeAndIsUndone(t *testing.T) {
 		var undoErr error
 		loop(func() tea.Cmd {
 			last := a.Session.Messages[len(a.Session.Messages)-1]
-			if last.Role != "notice" || !strings.Contains(last.Content, "the user undid the file changes of the last turn: notes.txt") {
+			if last.Role != "notice" || !strings.Contains(last.Content, "files restored: notes.txt") {
 				undoErr = errors.New("undo lost its notice")
 			}
 			return a.runCommand("undo")

@@ -59,7 +59,7 @@ func (e *engine) installDiagnostics(api *lua.LTable) {
 		"metadata_event_listeners", "owned_registration_release", "owned_event_listeners", "event_match_metadata", "event_pattern_matching", "event_pattern_matching_async", "keymap_replay",
 		"command_metadata", "command_execution", "command_replay", "command_aliases", "command_optional_arguments", "command_scope", "command_completions",
 		"json", "json_encode_limits", "json_indent", "filesystem", "http", "timers", "managed_resources", "process",
-		"buffers", "windows", "window_ratios", "window_area", "terminals", "blocks", "regions", "compact_header", "context_region", "region_links", "activity_region", "job_event_labels", "dialogs", "dialog_questions", "model_ask", "editor_open", "terminals_paste", "text_tools", "text_hash", "file_locks", "shell_source", "shell_outline", "buffer_keymaps",
+		"buffers", "windows", "window_ratios", "window_area", "terminals", "blocks", "regions", "compact_header", "context_region", "region_links", "activity_region", "job_event_labels", "dialogs", "dialog_questions", "model_ask", "editor_open", "terminals_paste", "text_tools", "text_hash", "file_locks", "files_restore", "shell_source", "shell_outline", "buffer_keymaps",
 		"hooks", "gates", "instructions", "standins", "providers", "provider_drafts", "model_tools", "invocations", "deferred_invocations", "workspace_queries", "conversations", "conversation_stop", "conversations_tell", "conversations_create", "tool_scope", "row_details", "requests_before", "package_settings", "plugins_named", "gate_hidden", "gate_edits", "sessions_words", "keymap_default", "status", "status_values", "activity_status", "latest_user", "images",
 	} {
 		capabilities.RawSetString(name, lua.LTrue)

@@ -58,6 +58,11 @@ func historyUndoFixture(t *testing.T) (*App, session.FileHistory) {
 	return a, history
 }
 
+// takeBack puts the files of the last recorded turn back, as a package asks for it.
+func takeBack(a *App) tea.Cmd {
+	return a.startHistoryUndo(a.Config.Execution.FileHistoryBytes, a.Config.Execution.FileHistoryRecords)
+}
+
 func TestHistoryUndoLatestTurnAndRepeat(t *testing.T) {
 	for _, variant := range []string{"restored", "cancelled latest", "partial conflict"} {
 		t.Run(variant, func(t *testing.T) {
@@ -99,7 +104,7 @@ func TestHistoryUndoLatestTurnAndRepeat(t *testing.T) {
 			if err != nil || saved.Restore != nil || len(seen) != 0 {
 				t.Fatalf("undo did not complete locally: %v", err)
 			}
-			if variant == "partial conflict" && (len(a.Session.Messages) != 1 || !strings.Contains(a.notice, "a holds what it held before the last turn") || !strings.Contains(a.notice, "left alone, changed since: b")) {
+			if variant == "partial conflict" && (len(a.Session.Messages) != 1 || a.notice != "files restored: a · changed again since: b") {
 				t.Fatalf("partial conflict feedback lost actual outcomes: %q", a.notice)
 			}
 			for _, name := range []string{"older", "a", "b"} {
@@ -643,4 +648,23 @@ func TestUndoStoresAFailedResultFirst(t *testing.T) {
 			t.Fatalf("failed=%t: the undo and the finished result are out of order: %q", failed, a.notice)
 		}
 	}
+}
+
+// abandonHistoryUndo gives a stopped restoration up.
+func (a *App) abandonHistoryUndo() tea.Cmd {
+	if operation := a.historyWork; operation != nil && operation.undo != nil && operation.phase == nil {
+		operation.undo.finish.abandon = true
+		if operation.undo.finish.count == 0 {
+			if !a.retireHistory(operation) {
+				return nil
+			}
+			a.publishHistoryUndo(operation, &undoRestoreResult{})
+			return a.advanceHistory()
+		}
+		if operation.undo.progress == nil && operation.undo.retry != "prepare" {
+			operation.undo.retry = "finish"
+		}
+		return a.retryHistoryUndo()
+	}
+	return nil
 }

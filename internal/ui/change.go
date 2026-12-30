@@ -203,20 +203,3 @@ func (a *App) undoChanges() tea.Cmd {
 	}
 	return a.startHistoryUndo(a.Config.Execution.FileHistoryBytes, a.Config.Execution.FileHistoryRecords)
 }
-
-func (a *App) reportUndo(back, left []string) {
-	if len(back) == 0 {
-		a.notice = "nothing undone · changed since the assistant wrote them: " + strings.Join(left, ", ")
-		return
-	}
-	said := "undid the file changes of the last turn: " + strings.Join(back, ", ") + " hold again what they held before it."
-	status := fmt.Sprintf("%d files hold what they held before the last turn", len(back))
-	if len(back) == 1 {
-		status = back[0] + " holds what it held before the last turn"
-	}
-	if len(left) > 0 {
-		said += " not undone, because they were changed again since: " + strings.Join(left, ", ") + "."
-		status += " · left alone, changed since: " + strings.Join(left, ", ")
-	}
-	a.news("the user "+said, "you "+said, status)
-}

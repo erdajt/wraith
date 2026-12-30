@@ -30,6 +30,8 @@ type undoRestoreWork struct {
 	warning              error
 	recovery             *historyRecovery
 	fork                 *promptFork
+	asked                *workspaceQueryState
+	answer               *workspaceQueryMsg
 }
 
 type undoRestoreResult struct {
@@ -46,18 +48,25 @@ func (a *App) startHistoryUndo(maxBytes, maxRecords int) tea.Cmd {
 	return a.startRestoration(restoreSelection{writer: a.Session.ID}, nil, maxBytes, maxRecords)
 }
 
+// restorable reports why no file can be put back now.
+func (a *App) restorable() error {
+	if a.historyWork != nil {
+		return errors.New("file history is busy · finish or recover it first")
+	}
+	if a.paused() && !a.storeDeliveries() {
+		return errors.New(a.notice)
+	}
+	if !a.undoQuiescent() {
+		return errors.New("wait for commands, responses and file edits to finish first")
+	}
+	return nil
+}
+
 // startRestoration puts back the files of one turn, or every captured file changed since a prompt's boundary.
 // a fork waits for its files and opens after them. a result held back by a failed save is stored first.
 func (a *App) startRestoration(selection restoreSelection, fork *promptFork, maxBytes, maxRecords int) tea.Cmd {
-	if a.historyWork != nil {
-		a.notice = "file history is busy · finish or recover it first"
-		return nil
-	}
-	if a.paused() && !a.storeDeliveries() {
-		return nil
-	}
-	if !a.undoQuiescent() {
-		a.notice = "wait for commands, responses and file edits to finish first"
+	if err := a.restorable(); err != nil {
+		a.notice = err.Error()
 		return nil
 	}
 	select {
@@ -303,7 +312,18 @@ func undoRestoreRecords(history session.FileHistory, work undoRestoreWork) error
 	return nil
 }
 
+// finishHistoryUndo goes on after a step, and tells a package that asked what became of the files.
 func (a *App) finishHistoryUndo(operation *historyOperation, kind string, result historyResult) tea.Cmd {
+	cmd := a.continueHistoryUndo(operation, kind, result)
+	answer := operation.undo.answer
+	if answer == nil {
+		return cmd
+	}
+	operation.undo.answer = nil
+	return tea.Batch(cmd, a.deliverWorkspaceQuery(*answer))
+}
+
+func (a *App) continueHistoryUndo(operation *historyOperation, kind string, result historyResult) tea.Cmd {
 	work, outcome := operation.undo, result.undo
 	work.request, work.finish, work.progress, work.conflicts = outcome.request, outcome.finish, outcome.progress, outcome.left
 	if kind == "recover" {
@@ -415,6 +435,7 @@ func (a *App) releaseHistoryUndo(operation *historyOperation, kind string) tea.C
 		return nil
 	}
 
+	operation.undo.answers(nil, queryFailure{"unfinished", "stopped · check /file-recovery"})
 	a.shown.notice = operation.undo.name() + " stopped · check /file-recovery"
 	if place := a.undoPlace(operation); place != "" {
 		a.shown.notice = operation.undo.name() + " stopped" + place + " · open it with /resume, then check /file-recovery"
@@ -447,7 +468,9 @@ func (a *App) undoAudience(operation *historyOperation) *conversation {
 	return nil
 }
 
+// noticeHistoryUndo says what keeps the files from being put back.
 func (a *App) noticeHistoryUndo(operation *historyOperation, text string) {
+	operation.undo.answers(nil, queryFailure{"unfinished", a.Variables.Redact(operation.undo.values.Redact(text))})
 	if audience := a.undoAudience(operation); audience != nil {
 		audience.notice = audience.Variables.Redact(operation.undo.values.Redact(text))
 	}
@@ -492,19 +515,26 @@ func (w *undoRestoreWork) outcome(place, back, left string, settled bool) string
 }
 
 // publishHistoryUndo records the outcome in its own conversation; any other one is only shown it.
-// it returns what the status line should say of a restore; /undo words its own.
+// it returns what the status line should say.
 func (a *App) publishHistoryUndo(operation *historyOperation, outcome *undoRestoreResult) string {
-	audience := a.undoAudience(operation)
+	audience, work := a.undoAudience(operation), operation.undo
 	if audience == nil {
+		back, left := a.pathsShown(operation, outcome.back), a.pathsShown(operation, outcome.left)
+		work.answers(nil, queryFailure{"cancelled", "the conversation went on · " + work.outcome("", fewPaths(back), fewPaths(left), outcome.settled)})
 		return ""
 	}
-	work, current, place := operation.undo, a.undoOwnerCurrent(operation), a.undoPlace(operation)
+	current, place := a.undoOwnerCurrent(operation), a.undoPlace(operation)
 	status := ""
 	a.within(audience, func() tea.Cmd {
 		back, left := a.pathsShown(operation, outcome.back), a.pathsShown(operation, outcome.left)
 		full := work.outcome(place, strings.Join(back, ", "), strings.Join(left, ", "), outcome.settled)
 		status = work.outcome(place, fewPaths(back), fewPaths(left), outcome.settled)
 		nothing := len(back) == 0 && len(left) == 0
+		if work.finish.abandon {
+			work.answers(nil, queryFailure{"unfinished", full})
+		} else {
+			work.answers(map[string]any{"back": back, "left": left}, nil)
+		}
 		switch {
 		case work.finish.abandon && current:
 			a.news(full, full, status)
@@ -515,10 +545,11 @@ func (a *App) publishHistoryUndo(operation *historyOperation, outcome *undoResto
 			a.notice = status
 		case nothing:
 			a.notice = "no remaining captured file changes in the last recorded turn"
-		case work.name() == "undo":
-			a.reportUndo(back, left)
 		case !current || len(back) == 0:
 			a.notice = status
+		case work.name() == "undo":
+			full = "files were put back to what they held before the last turn that changed any. " + full
+			a.news(full, full, status)
 		default:
 			a.news("the user put files back to an earlier state. "+full, "you put files back to an earlier state. "+full, status)
 		}
@@ -561,22 +592,4 @@ func (a *App) retryHistoryUndo() tea.Cmd {
 		kind = "inspect"
 	}
 	return a.dispatchHistoryUndo(operation, kind, nil)
-}
-
-func (a *App) abandonHistoryUndo() tea.Cmd {
-	if operation := a.historyWork; operation != nil && operation.undo != nil && operation.phase == nil {
-		operation.undo.finish.abandon = true
-		if operation.undo.finish.count == 0 {
-			if !a.retireHistory(operation) {
-				return nil
-			}
-			a.publishHistoryUndo(operation, &undoRestoreResult{})
-			return a.advanceHistory()
-		}
-		if operation.undo.progress == nil && operation.undo.retry != "prepare" {
-			operation.undo.retry = "finish"
-		}
-		return a.retryHistoryUndo()
-	}
-	return nil
 }
