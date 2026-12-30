@@ -430,7 +430,7 @@ func TestAGlobalAssignmentIsAskedAboutFirst(t *testing.T) {
 	a, _ := veilApp(t, `{ scope = "global", new_key = "g" }`)
 	pressed(t, a, func(p pressing) {
 		p.wait("two actions on one key", func() bool {
-			return a.notice == "packages.veil.scope_key is the key of new_key: it has none"
+			return a.notice == "packages.veil.scope_key is g, the key of new_key: veil uses none"
 		})
 		p.loop(prompt(a, "TARGET=private.example"))
 		p.wait("the question", func() bool { return a.pluginDialog != nil })
