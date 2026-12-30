@@ -91,6 +91,8 @@ gates are asked one after the other, in ascending priority, then in registration
 
 `shown` is what the row says to the user when it should differ from `text`. each is cut at 2000 characters. `asked = true` says that the user decided on the call, so it does not count toward `execution.tool_calls`.
 
+a gate that puts calls to the user is registered with `{ attended = true }`, behind `wraith.capabilities.gate_attended`. the user follows the turn then: it has no limit of calls, and a conversation that is full asks before it is compacted, as the settings say. where all gates decide by themselves `execution.tool_calls` holds and the conversation is compacted without a question. a gate that starts or stops asking registers itself again, which puts waiting calls to it anew.
+
 `allow` with `hidden = true`, behind `wraith.capabilities.gate_hidden`, lets a command or a tool that runs as a job go ahead without showing the assistant what it returns: it reads only how the job ended, and the user can still share the output later. `ctx.data.hides` tells whether that is possible for the call: a tool [answered in place](#tools-answered-in-place) has to be made for it.
 
 `allow` with `rest = true`, behind `wraith.capabilities.tool_rest`, lets the turn wait for the user after the call, as a tool can do [itself](#a-call-the-turn-waits-after).

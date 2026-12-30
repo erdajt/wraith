@@ -45,7 +45,7 @@ func (a *App) callsSection() string {
 	if len(a.offers()) == 0 {
 		return ""
 	}
-	if limit := a.Config.Execution.ToolCalls; limit > 0 && a.mode() != "manual" {
+	if limit := a.Config.Execution.ToolCalls; limit > 0 && !a.followed() {
 		return callsText + fmt.Sprintf(" Calls made in one turn without asking the user: at most %d.", limit)
 	}
 	return callsText

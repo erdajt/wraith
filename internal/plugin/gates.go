@@ -9,11 +9,13 @@ import (
 )
 
 // AskedDefinition is a callback that is asked in its turn: a gate, which decides on every call of the assistant before
-// it runs, or one that may add something to every request before it is sent.
+// it runs, or one that may add something to every request before it is sent. a gate is attended when it puts calls to
+// the user, who follows the turn then.
 type AskedDefinition struct {
 	Kind, Name, Callback, Owner, Lease string
 	Priority                           int
 	Revision                           uint64
+	Attended                           bool
 }
 
 // maxAsked bounds how many are asked one question.
@@ -41,10 +43,14 @@ func (e *engine) addAsked(kind string, all *[]AskedDefinition) lua.LGFunction {
 		}
 		if options := L.OptTable(3, nil); options != nil {
 			var decoded struct {
-				Priority int `json:"priority"`
+				Priority int  `json:"priority"`
+				Attended bool `json:"attended"`
 			}
 			decodeTypedValue(L, options, &decoded)
-			definition.Priority = decoded.Priority
+			definition.Priority, definition.Attended = decoded.Priority, decoded.Attended
+			if decoded.Attended && kind != "gate" {
+				L.RaiseError("attended is only for a gate")
+			}
 		}
 		if definition.Priority < -10000 || definition.Priority > 10000 {
 			L.RaiseError("invalid %s priority", kind)

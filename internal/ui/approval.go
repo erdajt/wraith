@@ -198,11 +198,11 @@ func (a *App) news(text, shown, status string) {
 	a.persist(status)
 }
 
-// outOfCalls reports a turn that has made every tool call it may make without the user deciding on it. manual
-// mode has no limit: the user follows the work there and ends the turn by declining a request.
+// outOfCalls reports a turn that has made every tool call it may make without the user deciding on it. there is no
+// limit while calls are put to the user: they follow the work and end the turn by declining a request.
 func (a *App) outOfCalls() bool {
 	limit := a.Config.Execution.ToolCalls
-	return limit > 0 && a.mode() != "manual" && a.toolCalls >= limit
+	return limit > 0 && !a.followed() && a.toolCalls >= limit
 }
 
 // refuseCall ends a turn that is out of calls and says so in the conversation. a prompt, /retry or a background

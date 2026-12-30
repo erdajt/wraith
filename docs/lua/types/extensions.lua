@@ -105,7 +105,7 @@ function wraith.hooks.remove(id) end
 wraith.gates = wraith.gates or {}
 ---@param name string unique among all packages
 ---@param callback fun(ctx: Wraith.Context<Wraith.GateData>) answers with wraith.invocation.finish(ctx.invocation.id, Wraith.GateDecision)
----@param options? { priority?: integer } -10000..10000; lower is asked first
+---@param options? { priority?: integer, attended?: boolean } priority is -10000..10000, lower is asked first; attended says that the gate puts calls to the user, behind wraith.capabilities.gate_attended
 function wraith.gates.add(name, callback, options) end
 ---@param name string
 function wraith.gates.remove(name) end

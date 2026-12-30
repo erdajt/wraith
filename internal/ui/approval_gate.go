@@ -3,8 +3,10 @@ package ui
 import (
 	"context"
 	"errors"
+	"slices"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/erdajt/wraith/internal/plugin"
 )
 
 // approval is the gate that puts a call to whoever decides in the current mode: the user, the check of auto mode or
@@ -29,10 +31,21 @@ func (a *App) approval(_ context.Context, call *pendingCall, settle func(decisio
 	return t.ask()
 }
 
-// leftAlone reports whether the mode runs the assistant's requests without a question, so nothing else should hold
-// the turn up either.
+// followed reports whether calls are put to the user, who sees what the turn does and can end it.
+func (a *App) followed() bool {
+	if len(a.gates) > 0 {
+		return a.mode() == "manual"
+	}
+	return a.plugins != nil && slices.ContainsFunc(a.plugins.Gates(), func(d plugin.AskedDefinition) bool { return d.Attended })
+}
+
+// leftAlone reports whether something else than the user decides on the assistant's requests, so nothing else should
+// hold the turn up either. where nothing decides, nobody said so.
 func (a *App) leftAlone() bool {
-	return a.mode() == "auto" || a.mode() == "dangerous"
+	if len(a.gates) > 0 {
+		return a.mode() == "auto" || a.mode() == "dangerous"
+	}
+	return a.plugins != nil && len(a.plugins.Gates()) > 0 && !a.followed()
 }
 
 // allow lets the call of a request run as the request stands: with the edit, the hidden output and the changes of

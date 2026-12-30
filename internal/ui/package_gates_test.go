@@ -491,3 +491,35 @@ end)`
 		}
 	}
 }
+
+// TestAGateSaysWhetherTheUserFollows the turn: then calls have no limit and a full conversation asks before it is
+// compacted. where gates decide by themselves neither holds, and where there is none the settings do.
+func TestAGateSaysWhetherTheUserFollows(t *testing.T) {
+	const allows = `function(ctx) wraith.invocation.finish(ctx.invocation.id, { decision = "allow" }) end`
+	for name, c := range map[string]struct {
+		gates          string
+		limited, alone bool
+	}{
+		"none":     {"", true, false},
+		"decides":  {`wraith.gates.add("scope", ` + allows + `)`, true, true},
+		"attended": {`wraith.gates.add("scope", ` + allows + `) wraith.gates.add("ask", ` + allows + `, { attended = true })`, false, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			a := pluginFixture(t, inlineTools+c.gates)
+			a.gates = nil
+			a.Config.Execution.Mode, a.Config.Execution.ToolCalls = "manual", 1
+			modelCalls(a, func(string) string { return "noted" })
+			a.generation, a.agentStopped, a.toolCalls = session.ID(), false, 1
+			if a.compactsUnasked() != c.alone || strings.Contains(a.callsSection(), "at most 1") != c.limited {
+				t.Errorf("compacts unasked: %v, told %q", a.compactsUnasked(), a.callsSection())
+			}
+			cmd, id := makes(a, "lookup", `{"key":"alpha"}`)
+			runWorkspace(t, a, cmd, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+				return settled(ctx, loop, func() bool { return !a.busy && a.taken() == nil })
+			})
+			if made := len(answersTo(a.Session, id)) == 1 && strings.Contains(answersTo(a.Session, id)[0].Content, "value of alpha"); made == c.limited {
+				t.Errorf("made: %v, %q", made, a.notice)
+			}
+		})
+	}
+}
