@@ -17,6 +17,7 @@ type pendingCall struct {
 	prepared *preparedCall
 	gating   gating
 	made     *toolCall
+	room     int // for its reply, in bytes, as it was last worked out
 
 	wanted    json.RawMessage // what the assistant asked for, once somebody changed it
 	changedBy []string

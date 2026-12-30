@@ -285,6 +285,7 @@ function wraith.providers.unregister(name) end
 ---@field session string the conversation that made the call
 ---@field directory string
 ---@field changed string who changed the call after the assistant made it, or empty
+---@field budget? integer for a tool answered in place: the bytes the conversation has room for in the reply. behind wraith.capabilities.tool_change
 ---@class Wraith.PreparedDetails
 ---@field kind 'text'|'diff'|'read'
 ---@field text string

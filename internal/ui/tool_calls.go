@@ -64,7 +64,7 @@ func (a *App) runCall() tea.Cmd {
 	if p := a.proposal; p != nil && p.call != call {
 		return nil
 	}
-	if call.Name == contextual.CommandTool && !call.gating.fitted {
+	if definition, _ := a.packageTool(call.Name); (call.Name == contextual.CommandTool || definition.Long) && !call.gating.fitted {
 		call.gating.fitted = true
 		if cmd := a.settleContext(); a.busy {
 			return cmd
@@ -73,7 +73,21 @@ func (a *App) runCall() tea.Cmd {
 	if a.held != nil && a.held.owner == "compaction" || a.popup.asks("compaction") {
 		return nil
 	}
-	if a.gated(call) {
+	gated := a.gated(call)
+	if t.run != nil && (!gated || call.gating.began == nil && call.gating.answer == nil) {
+		var err error
+		if call.room, err = a.replyRoom(); err != nil {
+			a.notice = err.Error()
+			return nil
+		}
+		if call.room < 256 {
+			if !a.canContinue() {
+				return nil
+			}
+			return a.deferCall()
+		}
+	}
+	if gated {
 		return a.askGates(call)
 	}
 	if t.run == nil {
@@ -83,25 +97,22 @@ func (a *App) runCall() tea.Cmd {
 		return a.startCall(call)
 	}
 
-	used, budgetErr := a.chatBudget(a.Session)
+	return a.makeCall(call, call.room, t.run)
+}
+
+// replyRoom is how many bytes the conversation has room for in the reply of a call.
+func (a *App) replyRoom() (int, error) {
+	used, err := a.chatBudget(a.Session)
 	var overflow *provider.ContextError
-	if budgetErr != nil && !errors.As(budgetErr, &overflow) {
-		a.notice = budgetErr.Error()
-		return nil
+	if err != nil && !errors.As(err, &overflow) {
+		return 0, err
 	}
 	remaining := a.contextLimit() - a.reserve() - 128 - used
 	available := min(a.Config.Execution.OutputContext, max(0, remaining-256))
 	if usage := a.Session.Usage; usage.InputEstimate > 0 && usage.Prompt > usage.InputEstimate {
 		available = int(float64(available) * float64(usage.InputEstimate) / float64(usage.Prompt))
 	}
-	budget := min(a.Config.Execution.OutputContext, available*3)
-	if budget < 256 {
-		if !a.canContinue() {
-			return nil
-		}
-		return a.deferCall()
-	}
-	return a.makeCall(call, budget, t.run)
+	return min(a.Config.Execution.OutputContext, available*3), nil
 }
 
 // runSettings are the private values and the settings a request runs with, read once.

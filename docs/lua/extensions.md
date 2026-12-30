@@ -283,7 +283,7 @@ selectors are JSON pointers relative to the tool's arguments. `/a~1b/~0` selects
 
 ### looking before a call is decided on
 
-`prepare = function(ctx)`, behind `wraith.capabilities.tool_prepare`, lets a tool find out what a call would do before its [gates](#gates) are asked: the diff of an edit, for example. it receives `{ id, arguments, session, directory }` in `ctx.data` and finishes within 30 seconds with `{ details, state }`, both optional:
+`prepare = function(ctx)`, behind `wraith.capabilities.tool_prepare`, lets a tool find out what a call would do before its [gates](#gates) are asked: the diff of an edit, for example. it receives `{ id, arguments, session, directory, budget }` in `ctx.data`, where `budget` is the room for the reply of a tool answered in place, and finishes within 30 seconds with `{ details, state }`, both optional:
 
 - `details = { kind, text, path }`, where `kind` is `"text"`, `"diff"`, `"read"` or `"command"`, is what the gates see as `ctx.data.details`, with private values as references, and what `view full request` shows. `path` is absolute, or relative to `directory`. a gate decides by what stands here, so say everything the call would do.
 - `kind = "command"`, behind `wraith.capabilities.tool_commands`, says that the tool would run `text` in a shell. add `timeout_ms` and `background` where they differ from the user's settings and from waiting. the gates see it as they see any command, with the `directory` and the `shell` a [job of the call](#a-call-that-runs-a-command) gets. start exactly this text then.

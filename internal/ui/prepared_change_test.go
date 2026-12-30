@@ -18,7 +18,10 @@ const changer = `
 wraith.tools.register("put", {
  description = "write a file", inline = true, free_text = true,
  parameters = { type = "object", properties = { path = { type = "string" }, content = { type = "string" }, expect = { type = "string" }, run = { type = "string" } } },
- prepare = function(ctx) wraith.invocation.finish(ctx.invocation.id, { change = ctx.data.arguments, state = { said = "wrote it" } }) end,
+ prepare = function(ctx)
+  assert(ctx.data.budget > 255)
+  wraith.invocation.finish(ctx.invocation.id, { change = ctx.data.arguments, state = { said = "wrote it" } })
+ end,
  run = function(ctx)
   if ctx.data.arguments.run == "fail" then return wraith.invocation.fail(ctx.invocation.id, "no luck") end
   if ctx.data.arguments.run == "watched" then watch() end
@@ -184,6 +187,17 @@ wraith.tools.register("look", {
 	})
 	if told := answersTo(a.Session, id)[0].Content; told != "the call changes no file" {
 		t.Fatal(told)
+	}
+}
+
+// TestACallWithoutRoomForItsReplyIsNotAskedAbout before a compaction made some.
+func TestACallWithoutRoomForItsReplyIsNotAskedAbout(t *testing.T) {
+	a := changes(t, asker)
+	a.Session.Messages = append(a.Session.Messages, session.Message{Role: "user", Content: strings.Repeat("long context ", 1<<18)})
+	makes(a, "put", `{"path":"notes","content":"x"}`)
+	call := a.taken()
+	if call == nil || call.gating.began != nil || !a.popup.asks("room") {
+		t.Fatalf("%s %q", a.popup.Asks.label, a.notice)
 	}
 }
 
