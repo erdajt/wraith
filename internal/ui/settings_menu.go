@@ -3,6 +3,7 @@ package ui
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -12,12 +13,12 @@ import (
 func (a *App) settingsMenu() tea.Cmd {
 	a.popup = &menu{Kind: "settings", Title: "settings", Hints: "e edits config.yaml", Items: []item{
 		{"model", "category.model", "model, thinking, context, startup"},
-		{"execution", "category.execution", "mode, tool calls, jobs, output"},
+		{"execution", "category.execution", "tool calls, jobs, output"},
 		{"context", "category.context", "capacity, compaction policy and threshold"},
 		{"appearance", "category.appearance", "themes, transparency, thinking, mouse"},
 		{"terminals", "category.terminals", "colors, scrollback, shell"},
 		{"keys and editor", "category.keys", "leader, command bindings, editor"},
-		{"packages", "category.packages", "what the installed packages let you choose"},
+		{"packages", "category.packages", "the mode, and what else the packages let you choose"},
 		{"all settings", "edit", "config.yaml"},
 	}}
 	return nil
@@ -38,12 +39,7 @@ func (a *App) settingsCategory(category string) {
 	data := settingValues(a.Config)
 	items := []item{}
 	for _, key := range groups[category] {
-		var value any = data
-		for _, part := range strings.Split(key, ".") {
-			group, _ := value.(map[string]any)
-			value = group[part]
-		}
-		b, _ := json.Marshal(value)
+		b, _ := json.Marshal(settingAt(data, key))
 		if key == "context" {
 			b = []byte(fmt.Sprintf("%d · %s / %s", a.contextLimit(), a.Config.Provider, a.Session.Model))
 		}
@@ -66,4 +62,15 @@ func (a *App) settingsCategory(category string) {
 	}
 	items = append(items, item{"edit config.yaml", "edit", "all values, custom palettes and key bindings"})
 	a.popup = &menu{Kind: "settings", Title: "settings · " + category, Hints: "e edits config.yaml", Items: items}
+}
+
+// settingAt is the value of a setting among those of a configuration.
+func settingAt(values map[string]any, key string) any {
+	group, name := holder(values, key)
+	return group[name]
+}
+
+// standing is the row of a choice that holds now, or the first one.
+func standing(items []item, now string) int {
+	return max(0, slices.IndexFunc(items, func(i item) bool { return i.Label == now }))
 }

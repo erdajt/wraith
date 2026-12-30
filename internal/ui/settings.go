@@ -21,6 +21,19 @@ func (a *App) set(key, value string) tea.Cmd {
 	return a.later("set "+key, said, false, func() tea.Cmd { return a.change(key, value) })
 }
 
+// holder gives the group a setting is in and its name there, or no group where there is no such setting.
+func holder(values map[string]any, key string) (map[string]any, string) {
+	parts := strings.Split(key, ".")
+	name := parts[len(parts)-1]
+	for _, part := range parts[:len(parts)-1] {
+		values, _ = values[part].(map[string]any)
+	}
+	if _, there := values[name]; !there {
+		return nil, name
+	}
+	return values, name
+}
+
 // change validates and saves a setting, and applies it to the running workspace.
 func (a *App) change(key, value string) tea.Cmd {
 	if a.demo {
@@ -56,22 +69,12 @@ func (a *App) change(key, value string) tea.Cmd {
 		decoded = value
 	}
 
-	parent := data
-	parts := strings.Split(key, ".")
-	for _, part := range parts[:len(parts)-1] {
-		child, ok := parent[part].(map[string]any)
-		if !ok {
-			a.notice = config.Unknown(key).Error()
-			return nil
-		}
-		parent = child
-	}
-	leaf := parts[len(parts)-1]
-	if _, ok := parent[leaf]; !ok {
+	group, name := holder(data, key)
+	if group == nil {
 		a.notice = config.Unknown(key).Error()
 		return nil
 	}
-	parent[leaf] = decoded
+	group[name] = decoded
 	b, _ = json.Marshal(data)
 	var c config.Config
 	if err := json.Unmarshal(b, &c); err != nil {
@@ -177,6 +180,7 @@ func (a *App) settingMenu(key string) tea.Cmd {
 	for _, v := range values[key] {
 		items = append(items, item{v, key + "=" + v, ""})
 	}
-	a.popup = &menu{Kind: "value", Title: key, Items: items}
+	now, _ := json.Marshal(settingAt(settingValues(a.Config), key))
+	a.popup = &menu{Kind: "value", Title: key, Items: items, Index: standing(items, strings.Trim(string(now), `"`))}
 	return nil
 }

@@ -2,6 +2,7 @@ package ui
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"sort"
 	"strings"
@@ -42,6 +43,13 @@ func (a *App) modelCommand(name, arg string) tea.Cmd {
 		key, value, ok := strings.Cut(arg, " ")
 		if !ok {
 			a.notice = "usage: /set context 16384 · /set editor [\"nvim\"]"
+			b, _ := json.Marshal(a.Config)
+			var values map[string]any
+			_ = json.Unmarshal(b, &values)
+			_, owned := a.packageSetting(key)
+			if group, _ := holder(values, key); key != "" && group == nil && !owned {
+				a.notice = config.Unknown(key).Error()
+			}
 			return nil
 		}
 		return a.set(key, strings.TrimSpace(value))
@@ -60,7 +68,7 @@ func (a *App) modelCommand(name, arg string) tea.Cmd {
 			items = append(items, item{name, name, ""})
 		}
 		sort.Slice(items, func(i, j int) bool { return items[i].Label < items[j].Label })
-		a.popup = &menu{Kind: "theme", Title: "choose a theme", Items: items}
+		a.popup = &menu{Kind: "theme", Title: "choose a theme", Items: items, Index: standing(items, a.Config.Theme)}
 	case "context":
 		a.notice = fmt.Sprintf("~%d / %d context tokens · room kept for a reply %d · %d ledger facts · %d pins · %d archives · measured last prompt %d", a.chatUsed(), a.contextLimit(), a.reserve(), len(a.Session.Facts), len(a.Session.Pins), len(a.Session.Archives), a.Session.Usage.Prompt)
 		if limit := a.Info.ContextLimit; limit > a.contextLimit() {

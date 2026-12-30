@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"strings"
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -64,5 +65,32 @@ func TestFilteredSettingsSelectWithOneEnter(t *testing.T) {
 
 	if a.popup == nil || a.popup.Kind != "value" || a.popup.Title != "appearance.background" {
 		t.Fatal("first enter did not choose filtered setting")
+	}
+}
+
+// TestANameThatIsNoSettingIsSaid instead of how a setting is written.
+func TestANameThatIsNoSettingIsSaid(t *testing.T) {
+	a := widened(t, "")
+	for name, says := range map[string]string{
+		"nothing": "unknown setting: nothing", "execution.nothing": "unknown setting: execution.nothing", "theme.dark": "unknown setting: theme.dark",
+		"theme": "usage: /set context", "execution.tool_calls": "usage: /set context", "packages.wide.loud": "usage: /set context", "": "usage: /set context",
+	} {
+		if a.runCommand("set " + name); !strings.HasPrefix(a.notice, says) {
+			t.Errorf("/set %s says %q", name, a.notice)
+		}
+	}
+}
+
+// TestAChoiceOpensOnWhatHolds so that enter changes nothing.
+func TestAChoiceOpensOnWhatHolds(t *testing.T) {
+	a := widened(t, "")
+	a.Config.Theme = "phosphor"
+	for setting, holds := range map[string]string{
+		"theme": "phosphor", "execution.tool_calls": "150", "animations": "true", "packages.wide.loud": "false", "terminal.background": a.Config.Terminal.Background,
+	} {
+		a.settingMenu(setting)
+		if got := a.popup.Items[a.popup.Index].Label; got != holds {
+			t.Errorf("%s opens on %s, not on %s", setting, got, holds)
+		}
 	}
 }
