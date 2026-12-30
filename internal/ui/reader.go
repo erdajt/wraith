@@ -115,15 +115,13 @@ func (r *reader) projectedLines(width, height int, p palette, focused bool, styl
 		return nil
 	}
 	b := r.Buffer
-	text := strings.Split(string(b.Text), "\n")
-	row, lineStart := 0, 0
-	for i, ch := range b.Text[:min(b.Pos, len(b.Text))] {
-		if ch == '\n' {
-			row++
-			lineStart = i + 1
-		}
+	at := min(b.Pos, len(b.Text))
+	row, lineStart := rowsIn(b.Text[:at]), at
+	for lineStart > 0 && b.Text[lineStart-1] != '\n' {
+		lineStart--
 	}
-	column, _ := runeDisplayRange(text[row], b.Pos-lineStart, b.Pos-lineStart)
+	count := row + rowsIn(b.Text[at:]) + 1
+	column, _ := runeDisplayRange(lineAt(b.Text, lineStart), b.Pos-lineStart, b.Pos-lineStart)
 
 	if projection == nil {
 		if row < r.Offset {
@@ -132,28 +130,44 @@ func (r *reader) projectedLines(width, height int, p palette, focused bool, styl
 		if row >= r.Offset+height {
 			r.Offset = row - height + 1
 		}
-		r.Offset = max(0, min(r.Offset, max(0, len(text)-height)))
+		r.Offset = max(0, min(r.Offset, max(0, count-height)))
 	}
-	starts := make([]int, len(text))
-	for i := 1; i < len(text); i++ {
-		starts[i] = starts[i-1] + utf8.RuneCountInString(text[i-1]) + 1
+	source := func(display int) int {
+		if projection == nil {
+			return display
+		}
+		if display < 0 || display >= len(projection) {
+			return -1
+		}
+		return projection[display]
+	}
+	starts := map[int]int{}
+	for display := r.Offset; display < r.Offset+height; display++ {
+		if i := source(display); i >= 0 && i < count {
+			starts[i] = 0
+		}
+	}
+	for i, at, found := 0, 0, 0; found < len(starts); i++ {
+		if _, wanted := starts[i]; wanted {
+			starts[i] = at
+			found++
+		}
+		for at < len(b.Text) && b.Text[at] != '\n' {
+			at++
+		}
+		at++
 	}
 	left, right := b.Selection()
 	out := make([]string, 0, height)
 	for display := r.Offset; display < r.Offset+height; display++ {
-		i := display
-		if projection != nil {
-			i = -1
-			if display >= 0 && display < len(projection) {
-				i = projection[display]
-			}
-		}
-		if i < 0 || i >= len(text) {
+		i := source(display)
+		position, shown := starts[i]
+		if !shown {
 			out = append(out, strings.Repeat(" ", width))
 			continue
 		}
 
-		line, position := text[i], starts[i]
+		line := lineAt(b.Text, position)
 		size := utf8.RuneCountInString(line)
 		styled := ink(p.FG, expandTabs(line, 0))
 		if style != nil {
@@ -185,6 +199,25 @@ func (r *reader) projectedLines(width, height int, p palette, focused bool, styl
 		out = append(out, fit(styled, width))
 	}
 	return out
+}
+
+// rowsIn counts the lines that end in a text.
+func rowsIn(text []rune) (count int) {
+	for _, r := range text {
+		if r == '\n' {
+			count++
+		}
+	}
+	return count
+}
+
+// lineAt is the line of a text that starts at a character.
+func lineAt(text []rune, start int) string {
+	end := start
+	for end < len(text) && text[end] != '\n' {
+		end++
+	}
+	return string(text[start:end])
 }
 
 // runeDisplayRange expands rune bounds to complete grapheme cells for cursor and selection rendering.
