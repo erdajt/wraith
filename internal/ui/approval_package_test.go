@@ -219,7 +219,7 @@ wraith.tools.register("look", {
 func TestThePackageDecidesOnChangesAndReads(t *testing.T) {
 	for name, c := range map[string]struct {
 		mode, kind, path string
-		share, at        string
+		at               string
 		steps            []string
 		told, reason     string
 	}{
@@ -241,9 +241,9 @@ func TestThePackageDecidesOnChangesAndReads(t *testing.T) {
 		"a change in dangerous":         {mode: "dangerous", kind: "diff", path: "../notes.txt", told: "looked at"},
 		"a read in manual":              {mode: "manual", kind: "read", path: "notes.txt", steps: []string{"allow"}, told: "looked at"},
 		"a read rejected":               {mode: "manual", kind: "read", path: "notes.txt", steps: []string{"reject"}, told: "the user declined the read of notes.txt"},
-		"a read in manual, shared":      {mode: "manual", share: "on", kind: "read", path: "notes.txt", told: "looked at"},
+		"a read in manual, shared":      {mode: "manual sharing on", kind: "read", path: "notes.txt", told: "looked at"},
 		"a read in auto":                {mode: "auto", kind: "read", path: "../notes.txt", told: "looked at"},
-		"a read in auto, not shared":    {mode: "auto", share: "off", kind: "read", path: "notes.txt", steps: []string{"allow"}, told: "looked at"},
+		"a read in auto, not shared":    {mode: "auto sharing off", kind: "read", path: "notes.txt", steps: []string{"allow"}, told: "looked at"},
 		"neither":                       {mode: "manual", kind: "text", path: "notes.txt", told: "looked at"},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -270,17 +270,14 @@ func TestThePackageDecidesOnChangesAndReads(t *testing.T) {
 				a.Config.Terminal.Directory, a.Session.Directory = a.Directory, a.Directory
 			}
 			arguments, _ := json.Marshal(map[string]string{"kind": c.kind, "path": c.path})
-			first := []tea.Cmd{}
-			if c.share != "" {
-				first = append(first, a.runCommand("set packages.approval.share "+c.share))
-			}
+			var first tea.Cmd
 			if c.mode == "dangerous" {
-				first = append(first, a.runCommand("mode dangerous"))
+				first = a.runCommand("mode dangerous")
 			}
 			id := ""
-			runWorkspace(t, a, tea.Batch(first...), func(ctx context.Context, loop func(func() tea.Cmd)) error {
+			runWorkspace(t, a, first, func(ctx context.Context, loop func(func() tea.Cmd)) error {
 				if err := settled(ctx, loop, func() bool {
-					return (c.share == "" || a.Config.Packages["approval"]["share"] == c.share) && (c.mode != "dangerous" || strings.Contains(a.notice, "dangerous"))
+					return c.mode != "dangerous" || strings.Contains(a.notice, "dangerous")
 				}); err != nil {
 					return err
 				}
