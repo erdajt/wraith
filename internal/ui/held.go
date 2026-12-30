@@ -44,8 +44,10 @@ func (a *App) raise(q *question) tea.Cmd {
 
 // wait leaves a question as a row of the conversation until the user opens it.
 func (a *App) wait(q *question) tea.Cmd {
-	a.held = q
-	a.notice = "the " + q.label + " waits · enter on its row or /pending decides"
+	a.held, a.notice = q, ""
+	if a.Config.Tips {
+		a.notice = "enter on its row or /pending decides"
+	}
 	return nil
 }
 
