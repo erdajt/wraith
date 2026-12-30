@@ -164,9 +164,6 @@ type App struct {
 	eventDone              map[string]uint64
 	eventOvertaken         string
 	latestUser             latestUserCache
-	latestUserRegion       plugin.SurfaceRegion
-	branch                 string
-	branchRead             time.Time
 	pictures               io.Writer
 	picturesSent           map[int]bool
 	picturesOf             *plugin.Runtime

@@ -80,31 +80,3 @@ func TestStatuslineActivityUsesPublishedWorkAndDecisions(t *testing.T) {
 		t.Fatalf("idle footer retained activity: %q", line)
 	}
 }
-
-func TestStatuslineActivityKeepsLegacyHostFallback(t *testing.T) {
-	a := statuslineFixture(t, `wraith.commands.create("check-activity", function()
-	local activity = require("wraith.statusline.components").activity
-	local supported = wraith.capabilities.activity_status
-	for _, case in ipairs({
-		{ true, { busy = true, phase = "stale", activity = "", queued = 2 }, "2 queued" },
-		{
-			true,
-			{ busy = false, phase = "", activity = "read main.py · waiting for approval" },
-			"read main.py · waiting for approval",
-		},
-		{ false, { busy = true, phase = "thinking", queued = 2 }, "thinking · 2 queued" },
-		{ false, { busy = false, phase = "stale", queued = 0 }, false },
-	}) do
-		wraith.capabilities.activity_status = case[1] or nil
-		local text, style = activity(case[2])
-		assert((text or false) == case[3])
-		assert(style.foreground == "accent")
-	end
-	wraith.capabilities.activity_status = supported
-	wraith.notify("activity compatibility passed")
-end)`)
-	applyPluginEvents(t, a, a.runCommand("check-activity"))
-	if a.notice != "activity compatibility passed" {
-		t.Fatalf("actual component compatibility failed: %q", a.notice)
-	}
-}

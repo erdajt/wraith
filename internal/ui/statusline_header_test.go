@@ -26,15 +26,12 @@ end)`)
 	a.busy, a.agentStopped = true, false
 	a.Session.Messages = []session.Message{{Role: "user", Content: "keep working"}}
 	told(t, a)
-	if region, native := a.contextRegion(); native || len(region.Links) != 1 {
+	if region, _ := a.surfaceRegion("context"); len(region.Links) != 1 {
 		t.Fatal("working plugin did not own context before unload")
 	}
 	applyPluginEvents(t, a, a.runCommand("unload-line"))
-	if _, owned := a.surfaceRegion("context"); owned {
-		t.Fatal("unload retained plugin context ownership")
-	}
-	if region, native := a.contextRegion(); !native || region.Lines[0] != " › keep working" || region.Links[0].Argument != workspaceMessageID(a.Session, 0) {
-		t.Fatal("unload did not restore current native source")
+	if _, owned := a.surfaceRegion("context"); owned || a.geometry().contextRow != -1 {
+		t.Fatal("the latest prompt shows without the package")
 	}
 	a.Prompt.Mode = "normal"
 	told(t, a)
@@ -101,17 +98,6 @@ func TestStatuslineNarrowHeaderRetainsTitleAndStyledCornerSpans(t *testing.T) {
 			}
 		}
 		b.home = nil
-	}
-}
-
-func TestStatuslineLegacyCornerKeepsTwoRows(t *testing.T) {
-	a := statuslineApp(t, `{ logos = false, corner = { "title", "id" } }`, `wraith.capabilities.compact_header = false
-wraith.ui.decode = nil`)
-	a.Session.Title = "legacy title"
-	told(t, a)
-	region, ok := a.surfaceRegion("status")
-	if _, header := a.surfaceRegion("header"); header || !ok || len(region.Lines) != 2 || region.Lines[0] != "legacy title" || region.Lines[1] != a.Session.ID[:8] {
-		t.Fatalf("legacy corner changed: %+v", region)
 	}
 }
 

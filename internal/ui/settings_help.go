@@ -54,7 +54,6 @@ var settingDescriptions = map[string]string{
 
 	"appearance.activity_shine":   "Sweep a foreground highlight over active response and activity text. Animations must also be enabled.",
 	"appearance.response_status":  "Show the current activity beside the assistant heading. Animations controls butterfly motion and dots.",
-	"appearance.latest_user":      "Show the latest sent user message below the header while the assistant works. A plugin context region controls its own display.",
 	"appearance.user_highlight":   "Shade sent user-message bodies with the theme user_bg color.",
 	"appearance.mouse_auto_copy":  "Copy a mouse selection on release; when off, press y to copy it.",
 	"appearance.header_model":     "Native header model: auto uses remaining room, show reserves model space, hide leaves it out. A full header region owns its own contents.",

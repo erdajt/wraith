@@ -36,7 +36,6 @@
 ---@class Wraith.Appearance
 ---@field activity_shine boolean
 ---@field response_status boolean
----@field latest_user boolean
 ---@field user_highlight boolean
 ---@field mouse_auto_copy boolean
 ---@field header_model 'auto'|'show'|'hide'
@@ -51,7 +50,6 @@
 ---@class Wraith.AppearancePatch
 ---@field activity_shine? boolean
 ---@field response_status? boolean
----@field latest_user? boolean
 ---@field user_highlight? boolean
 ---@field mouse_auto_copy? boolean
 ---@field header_model? 'auto'|'show'|'hide'

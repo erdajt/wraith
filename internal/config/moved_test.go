@@ -33,8 +33,10 @@ func TestSettingsOfPackagesAreCarriedOver(t *testing.T) {
 		"version: 4\nkeys:\n  output_share: ctrl+g\n  output_follow: ctrl+t\n  output_editor: ctrl+o\n  job_cancel: ctrl+x\n": {packages: packages{}},
 		"version: 4\nkeys:\n  output_follow: f5\n  output_editor: f6\n  job_cancel: f7\n":                                     {packages: packages{"tasks": {"follow_key": "f5", "editor_key": "f6", "stop_key": "f7"}}},
 		"version: 5\nkeys:\n  output_follow: f5\n":                                                                            {packages: packages{}},
-		"version: 4\nterminal:\n  share: Yes\nkeys:\n  output_share: y\n":                                                     {packages: packages{"rift": {"share": true, "share_key": "y"}, "tasks": {"share_key": "y"}}},
+		"version: 4\nappearance:\n  latest_user: false\n":                                                                     {packages: packages{"statusline": {"latest_prompt": false}}},
+		"version: 4\nappearance:\n  latest_user: no\nterminal:\n  share: Yes\nkeys:\n  output_share: y\n":                     {packages: packages{"statusline": {"latest_prompt": false}, "rift": {"share": true, "share_key": "y"}, "tasks": {"share_key": "y"}}},
 		"version: 3\nexecution:\n  auto_share: yes\n":                                                                         {packages: packages{"approval": {"share": "on"}, "rift": {"share": true}}},
+		"version: 4\nappearance:\n  latest_user: true\n":                                                                      {packages: packages{}},
 		"version: 5\nexecution:\n  mode: sometimes\n":                                                                         {packages: packages{"approval": {"mode": "sometimes"}}},
 		"keys:\n  output_share: f4\n":                                                                                         {packages: packages{"rift": {"share_key": "f4"}, "tasks": {"share_key": "f4"}}},
 	} {

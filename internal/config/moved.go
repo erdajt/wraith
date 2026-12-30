@@ -21,6 +21,7 @@ var moved = []struct{ from, owner, name, unchosen string }{
 	{"keys.terminal_overlay", "rift", "scratch_key", "alt+e"},
 	{"keys.terminal_split", "rift", "side_key", "alt+s"},
 	{"keys.terminal_unfocus", "rift", "unfocus_key", `ctrl+\`},
+	{"appearance.latest_user", "statusline", "latest_prompt", "true"},
 	{"keys.output_share", "tasks", "share_key", "ctrl+g"},
 	{"keys.output_editor", "tasks", "editor_key", "ctrl+o"},
 	{"keys.job_cancel", "tasks", "stop_key", "ctrl+x"},

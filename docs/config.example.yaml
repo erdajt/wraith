@@ -200,6 +200,8 @@ packages:
         unfocus_key: ctrl+\
         share_key: ctrl+g
         share: false
+    statusline:
+        latest_prompt: true
     tasks:
         jobs_key: alt+j
         list_key: alt+t

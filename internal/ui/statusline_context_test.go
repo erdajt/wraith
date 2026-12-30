@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"fmt"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -142,8 +141,8 @@ end)`)
 
 	listeners := len(a.plugins.Manifest().Listeners["status_changed"])
 	applyPluginEvents(t, a, a.runCommand("context-off"))
-	if current, _ := a.surfaceRegion("context"); len(current.Lines) != 0 || a.geometry().contextRow != -1 || !a.Config.Appearance.LatestUser {
-		t.Fatal("disabled plugin context did not suppress native fallback independently")
+	if current, _ := a.surfaceRegion("context"); len(current.Lines) != 0 || a.geometry().contextRow != -1 {
+		t.Fatal("the row that was turned off still shows")
 	}
 	applyPluginEvents(t, a, a.runCommand("context-normalize"))
 	current, _ = a.surfaceRegion("context")
@@ -156,24 +155,5 @@ end)`)
 	current, _ = a.surfaceRegion("context")
 	if current.Lines[0] != "…" || len(current.Links) != 1 || current.Links[0].End != 1 || len(a.plugins.Manifest().Listeners["status_changed"]) != listeners {
 		t.Fatal("empty source, width one or repeated setup lost the clickable row")
-	}
-}
-
-func TestStatuslineLatestPromptRequiresHostCapabilities(t *testing.T) {
-	for _, capability := range []string{"latest_user", "context_region", "region_links", "decoder"} {
-		t.Run(capability, func(t *testing.T) {
-			setup := fmt.Sprintf("wraith.capabilities.%s = false", capability)
-			if capability == "decoder" {
-				setup = "wraith.ui.decode = nil"
-			}
-			a := statuslineApp(t, `{ logos = false }`, setup)
-			told(t, a)
-			if _, ok := a.surfaceRegion("context"); ok {
-				t.Fatal("old host received an unsupported context region")
-			}
-			if _, ok := a.surfaceRegion("footer"); !ok {
-				t.Fatal("old host lost its existing footer")
-			}
-		})
 	}
 }

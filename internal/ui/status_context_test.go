@@ -162,7 +162,7 @@ func TestWorkingStatusFollowsWaitedCommandOwnership(t *testing.T) {
 	requests(a)
 	a.Session.Messages = []session.Message{{Role: "user", Content: "run command"}}
 	startsJob(t, a, "work")
-	if a.statusSnapshot()["working"] != true || a.statusSnapshot()["activity"] != "waiting for work" || a.geometry().contextRow != 1 {
+	if a.statusSnapshot()["working"] != true || a.statusSnapshot()["activity"] != "waiting for work" {
 		t.Fatal("running waited command was not work")
 	}
 	for _, width := range []int{50, 100} {
@@ -187,7 +187,7 @@ func TestWorkingStatusFollowsWaitedCommandOwnership(t *testing.T) {
 	}
 	a.shown = owner
 	a.within(other, func() tea.Cmd {
-		if a.statusSnapshot()["working"] != true || a.statusSnapshot()["activity"] != "waiting for work" || a.latestUserStatus()["text"] != "run command" || a.geometry().contextRow != 1 {
+		if a.statusSnapshot()["working"] != true || a.statusSnapshot()["activity"] != "waiting for work" || a.latestUserStatus()["text"] != "run command" {
 			t.Fatal("background callback replaced shown status")
 		}
 		return nil
@@ -201,7 +201,7 @@ func TestWorkingStatusFollowsWaitedCommandOwnership(t *testing.T) {
 	})
 	a.backgroundWaited()
 	drain(t, a)
-	if status := a.statusSnapshot(); status["working"] != false || status["activity"] != "" || len(a.jobs.Snapshot()) != 1 || a.geometry().contextRow != -1 {
+	if status := a.statusSnapshot(); status["working"] != false || status["activity"] != "" || len(a.jobs.Snapshot()) != 1 {
 		t.Fatal("detached job was still counted as active assistant work")
 	}
 }
@@ -218,23 +218,19 @@ func TestLatestUserStatusSwitchesWithActualAgent(t *testing.T) {
 	if latest := a.latestUserStatus(); latest["text"] != "child task" || !strings.HasPrefix(latest["id"].(string), child.Session.ID+":") || a.statusSnapshot()["working"] != true {
 		t.Fatal("watched agent did not expose its own task and work")
 	}
-	region, native := a.contextRegion()
-	if !native || region.Lines[0] != " › child task" || region.Links[0].Argument != workspaceMessageID(child.Session, 0) {
-		t.Fatal("native strip did not follow the shown child source")
-	}
 	child.Variables = variables.NewSnapshot([]variables.Entry{{Name: "NAME", Value: "scout"}}, nil)
 	if view := ansi.Strip(a.View()); !strings.Contains(view, "wraith::NAME  02") || strings.Contains(view, "WRAITH  02") {
 		t.Fatal("watched child heading lost its redacted identity")
 	}
 	ended(t, a, child)
-	if a.statusSnapshot()["working"] != false || a.geometry().contextRow != -1 {
+	if a.statusSnapshot()["working"] != false {
 		t.Fatal("finished child still working")
 	}
 	a.watch(root.Session.ID)
 	if !strings.Contains(ansi.Strip(a.View()), workingText[0]+" WRAITH  02") {
 		t.Fatal("returning to root retained the child heading")
 	}
-	if a.latestUserStatus()["text"] != "root request" || a.statusSnapshot()["working"] != false || a.geometry().contextRow != -1 {
+	if a.latestUserStatus()["text"] != "root request" || a.statusSnapshot()["working"] != false {
 		t.Fatal("returning to root retained child state")
 	}
 }

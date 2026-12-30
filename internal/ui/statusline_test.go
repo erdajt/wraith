@@ -19,13 +19,14 @@ import (
 
 	"github.com/erdajt/wraith/internal/distribution"
 	"github.com/erdajt/wraith/internal/plugin"
+	"github.com/erdajt/wraith/internal/session"
 )
 
 // statuslineApp attaches the distributed status line to an isolated ui fixture.
 func statuslineApp(t *testing.T, options string, before ...string) *App {
 	t.Helper()
 	return statuslineFixture(t, strings.Join(before, "\n")+`
-wraith.plugins.load("wraith.statusline", `+options+`)`)
+wraith.plugins.load("wraith.statusline", `+options+`, { name = "statusline" })`)
 }
 
 // statuslineFixture evaluates configuration against the selected real package checkout.
@@ -47,12 +48,14 @@ func statuslineFixture(t *testing.T, source string) *App {
 // manual loads the package that says who decides on a call.
 const manual = `wraith.plugins.load("wraith.approval", { mode = "manual" }, { name = "approval" })`
 
-// starts runs the workspace until the package that says who decides has published its mode.
+// starts runs the workspace until the package that says who decides has published its mode. what listeners were being
+// told when it stopped is told again.
 func starts(t *testing.T, a *App) {
 	t.Helper()
 	runWorkspace(t, a, a.announceReady(), func(ctx context.Context, loop func(func() tea.Cmd)) error {
 		return settled(ctx, loop, func() bool { return a.publishedValues()["approval"]["mode"].Text != "" })
 	})
+	a.statusSeen = ""
 }
 
 // told lets the workspace take a step, so extensions are told what has changed in its status.
@@ -100,25 +103,13 @@ func TestTheStatusLineSaysWhatTheWorkspaceIsDoing(t *testing.T) {
 	t.Setenv("WRAITH_IMAGES", "0")
 	a := statuslineApp(t, `{ separators = "plain" }`, manual)
 	a.Directory = t.TempDir()
-	a.Config.Terminal.Directory = a.Directory
 	starts(t, a)
-	told(t, a)
-	if line := footer(a); !strings.Contains(line, " INSERT  \ue0a0 [No Name]") {
-		t.Fatalf("a directory with no repository is not named as one: %q", line)
-	}
-	if err := os.MkdirAll(filepath.Join(a.Directory, ".git"), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(a.Directory, ".git", "HEAD"), []byte("ref: refs/heads/feat/recon\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	a.branchRead = time.Time{}
 	told(t, a)
 	line := footer(a)
 	if rows := strings.Split(ansi.Strip(a.View()), "\n"); !strings.Contains(rows[a.geometry().commandRow], "/help help") {
 		t.Fatalf("the row of keys of a user who wants tips is not above the line: %q", rows[a.geometry().commandRow])
 	}
-	for _, part := range []string{" INSERT  \ue0a0 feat/recon", "MANUAL", "◉ ", "test-model", "% left"} {
+	for _, part := range []string{" INSERT  \ue0a0 [No Name]", "MANUAL", "◉ ", "test-model", "% left"} {
 		if !strings.Contains(line, part) {
 			t.Fatalf("the line does not say %q: %q · %q", part, line, a.notice)
 		}
@@ -138,6 +129,94 @@ func TestTheStatusLineSaysWhatTheWorkspaceIsDoing(t *testing.T) {
 	told(t, a)
 	if line = footer(a); ansi.StringWidth(line) > 50 || !strings.Contains(line, " NORMAL ") || !strings.Contains(line, "% left") || strings.Contains(line, "agents") {
 		t.Fatalf("a narrow screen did not keep the ends of the line and drop the middle: %q", line)
+	}
+}
+
+// TestTheStatusLineNamesTheBranch of the directory commands run in, from any folder below the repository, of a worktree
+// whose repository is elsewhere, and of one that changes while it is on screen.
+func TestTheStatusLineNamesTheBranch(t *testing.T) {
+	root := t.TempDir()
+	write := func(path, content string) {
+		t.Helper()
+		path = filepath.Join(root, path)
+		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("on/.git/HEAD", "ref: refs/heads/feat/recon\n")
+	write("on/deep/er/file", "")
+	write("on/broken/.git", "not a pointer\n")
+	write("on/empty/.git/config", "")
+	write("detached/.git/HEAD", "0123456789abcdef0123456789abcdef01234567\n")
+	write("store/worktrees/tree/HEAD", "ref: refs/heads/hotfix\n")
+	write("tree/.git", "gitdir: ../store/worktrees/tree\n")
+	write("odd/.git/HEAD", "ref: refs/heads/a\x1b[31mb\n")
+	write("table/.git/HEAD", "ref: refs/heads/.invalid\n")
+	if err := os.MkdirAll(filepath.Join(root, "linked"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(root, "on", ".git"), filepath.Join(root, "linked", ".git")); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("HOME", root)
+
+	for directory, want := range map[string]string{
+		"on": "feat/recon", "on/deep/er/": "feat/recon", "on/broken": "feat/recon", "on/empty": "feat/recon", "linked": "feat/recon", "detached": "0123456",
+		"tree": "hotfix", "odd": "a[31mb", "table": "[No Name]", "store/worktrees": "[No Name]", "gone": "[No Name]",
+	} {
+		options := `{ separators = "plain", logos = false }`
+		if directory == "detached" {
+			options = `{ separators = "plain", sections = { b = { function(status) return "\238\130\160 " .. status.branch end } } }`
+		}
+		a := statuslineApp(t, options)
+		a.Config.Terminal.Directory = "~/" + directory
+		if directory == "on" {
+			a.Config.Terminal.Directory, a.Directory = "", filepath.Join(root, directory)
+		}
+		runWorkspace(t, a, a.announceReady(), func(ctx context.Context, loop func(func() tea.Cmd)) error {
+			err := settled(ctx, loop, func() bool { return a.geometry().footerRow >= 0 && strings.Contains(footer(a), " \ue0a0 "+want+" ") })
+			if err != nil {
+				t.Errorf("%s is not on %q: %q", directory, want, footer(a))
+			}
+			if directory != "tree" || err != nil {
+				return err
+			}
+			write("store/worktrees/tree/HEAD", "ref: refs/heads/next\n")
+			return settled(ctx, loop, func() bool { return strings.Contains(footer(a), " \ue0a0 next ") })
+		})
+	}
+}
+
+// TestTheLatestPromptIsASettingOfThePackage changed while the assistant works, and given in init.lua.
+func TestTheLatestPromptIsASettingOfThePackage(t *testing.T) {
+	const saved = `wraith.config.setup({ packages = { statusline = { latest_prompt = %s } } })`
+	statuslineFixture(t, fmt.Sprintf(saved, `"no"`)+`
+local loaded, why = pcall(wraith.plugins.load, "wraith.statusline", {}, { name = "statusline" })
+assert(not loaded and tostring(why):find("packages.statusline.latest_prompt must be true or false", 1, true), why)`)
+
+	for _, tt := range []struct {
+		options, chosen string
+		first           bool
+	}{
+		{`{ latest_prompt = { label = "> " } }`, "true", true}, {`{ latest_prompt = { label = "> " } }`, "false", false},
+		{`{ latest_prompt = false }`, "true", false}, {`{}`, "true", true},
+	} {
+		options, first := tt.options, tt.first
+		a := statuslineApp(t, options, fmt.Sprintf(saved, tt.chosen))
+		a.busy, a.agentStopped = true, false
+		a.Session.Messages = []session.Message{{Role: "user", Content: "keep working"}}
+		shows := func() bool { region, _ := a.surfaceRegion("context"); return len(region.Lines) == 1 }
+		runWorkspace(t, a, a.announceReady(), func(ctx context.Context, loop func(func() tea.Cmd)) error {
+			if err := settled(ctx, loop, func() bool { _, drawn := a.surfaceRegion("footer"); return drawn && shows() == first }); err != nil {
+				return fmt.Errorf("%s: %w", options, err)
+			}
+			time.Sleep(1100 * time.Millisecond)
+			loop(func() tea.Cmd { return a.runCommand(fmt.Sprintf("set packages.statusline.latest_prompt %t", !first)) })
+			return settled(ctx, loop, func() bool { return shows() != first })
+		})
 	}
 }
 
@@ -248,6 +327,8 @@ func TestTheStatusLineNamesAModelInBrief(t *testing.T) {
 	if line := footer(a); !strings.Contains(line, " Qwen3.5-9B-heretic-v2 ") || strings.Contains(line, "hf.co") || strings.Contains(line, "GGUF") {
 		t.Fatalf("the model is not named by what tells it apart: %q", line)
 	}
+	statuslineFixture(t, `local line = require("wraith.statusline").frame({ provider_kind = "chatgpt", provider = "work", model = "gpt-5" })
+assert(line[1]:find("⬡ work", 1, true), line[1])`)
 }
 
 // TestTheStatusLineLeavesTheHeaderToWraithWhenAsked keeps the header as wraith draws it for a user who turns the

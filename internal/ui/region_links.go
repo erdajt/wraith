@@ -8,7 +8,6 @@ import (
 )
 
 type regionHit struct {
-	native               bool
 	runtime              *plugin.Runtime
 	conversation         *conversation
 	region, owner, lease string
@@ -27,8 +26,8 @@ type regionPress struct {
 }
 
 // recordRegionLinks binds visible source cells to their immutable publication.
-func (a *App) recordRegionLinks(region plugin.SurfaceRegion, row int, native bool) {
-	if len(region.Links) == 0 || !native && (a.plugins == nil || a.surfaceRuntime != a.plugins) {
+func (a *App) recordRegionLinks(region plugin.SurfaceRegion, row int) {
+	if len(region.Links) == 0 || a.plugins == nil || a.surfaceRuntime != a.plugins {
 		return
 	}
 
@@ -44,13 +43,10 @@ func (a *App) recordRegionLinks(region plugin.SurfaceRegion, row int, native boo
 		}
 
 		hit := regionHit{
-			native: native, runtime: a.plugins, conversation: a.shown, session: a.shown.Session.ID,
-			region: region.ID, owner: region.Owner,
+			runtime: a.plugins, conversation: a.shown, session: a.shown.Session.ID,
+			region: region.ID, owner: region.Owner, lease: a.plugins.Surfaces().OwnerLease(region.Owner),
 			slot: region.Slot, revision: region.Revision, link: link,
 			rect: windowRect{cells[link.Start], row, cells[end] - cells[link.Start], 1}, width: a.width, height: a.height,
-		}
-		if !native {
-			hit.lease = a.plugins.Surfaces().OwnerLease(region.Owner)
 		}
 		if strings.HasPrefix(link.Action, "command.") {
 			entry, _ := a.pluginManifest.LookupCommand(strings.TrimPrefix(link.Action, "command."))
@@ -77,19 +73,12 @@ func (a *App) validRegionHit(hit regionHit) bool {
 	if !a.regionInputAvailable() || hit.conversation != a.shown || hit.session != a.shown.Session.ID || hit.width != a.width || hit.height != a.height || a.screenRectCovered(hit.rect) {
 		return false
 	}
-	if hit.native {
-		region, native := a.contextRegion()
-		if !native || region.Revision != hit.revision || len(region.Links) != 1 || region.Links[0] != hit.link {
-			return false
-		}
-	} else {
-		if a.plugins == nil || hit.runtime != a.plugins || a.surfaceRuntime != hit.runtime {
-			return false
-		}
-		region, ok := a.surfaceRegion(hit.slot)
-		if !ok || region.ID != hit.region || region.Revision != hit.revision || !a.plugins.Surfaces().OwnerValid(hit.owner, hit.lease) {
-			return false
-		}
+	if a.plugins == nil || hit.runtime != a.plugins || a.surfaceRuntime != hit.runtime {
+		return false
+	}
+	region, ok := a.surfaceRegion(hit.slot)
+	if !ok || region.ID != hit.region || region.Revision != hit.revision || !a.plugins.Surfaces().OwnerValid(hit.owner, hit.lease) {
+		return false
 	}
 	g := a.geometry()
 	row := 0
@@ -108,7 +97,7 @@ func (a *App) validRegionHit(hit regionHit) bool {
 			return false
 		}
 	}
-	_, ok := a.actions[hit.link.Action]
+	_, ok = a.actions[hit.link.Action]
 	return ok
 }
 
