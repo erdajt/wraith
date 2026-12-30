@@ -90,6 +90,12 @@ func (a *App) focusWindowAt(id uint64, preserve bool) {
 	a.keyPending = nil
 	a.searchMode, a.commandMode = false, false
 
+	if view.surface != nil && a.windowID != id && a.windows[a.windowID] != nil {
+		view.surface.from = origin{a.windowID, a.focus}
+	} else if view.surface != nil && a.focus == "prompt" {
+		view.surface.from.focus = a.focus
+	}
+
 	a.windowID, a.conversationView = id, view
 	a.focus = "chat"
 	if !preserve {

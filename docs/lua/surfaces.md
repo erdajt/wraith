@@ -18,7 +18,7 @@ wraith.commands.create("notes", function()
 end, "open review notes")
 ```
 
-open another window with the same buffer id to share text and undo history. cursor, scroll, search, mode and selection belong to each window. default Vim splits preserve that relationship. closing a window keeps its buffer; deleting a buffer closes every view of it.
+open another window with the same buffer id to share text and undo history. cursor, scroll, search, mode and selection belong to each window. default Vim splits preserve that relationship. closing a window gives the keys back to where they were before it had them, the prompt included; a closed shell always gives them to the prompt. closing a window keeps its buffer; deleting a buffer closes every view of it.
 
 read-only buffers accept motions, search, visual selection and yank. editable buffers also accept insertion, deletion, replacement and undo. buffer mappings inherit conversation mappings outside insert mode. local mappings take precedence. mouse clicks focus the topmost view and place its rune cursor when mouse support is enabled.
 

@@ -12,6 +12,13 @@ type surfaceView struct {
 	window   plugin.SurfaceWindow
 	reader   *reader
 	revision uint64
+	from     origin
+}
+
+// origin is where the keys went before a window took them: its window, and the prompt or the text above it.
+type origin struct {
+	window uint64
+	focus  string
 }
 
 // focusedSurfaceView returns the plugin editor attached to the current conversation leaf.
@@ -233,25 +240,35 @@ func (a *App) cacheSurfaceWindow(window plugin.SurfaceWindow, focus bool) {
 	}
 }
 
-// removeSurfaceWindow closes only the view and restores a live conversation when its owner disappears.
+// removeSurfaceWindow closes only the view and gives the keys back to where they were before it had them, or to a live
+// conversation when that is gone.
 func (a *App) removeSurfaceWindow(handle string) {
 	id := a.surfaceWindows[handle]
 	if id == 0 {
 		return
 	}
-	shell := false
+	shell, from := false, origin{}
 	if view := a.windows[id]; view != nil && view.surface != nil {
 		shell = a.surfaceBuffers[view.surface.window.BufferID].Terminal != nil
+		from = view.surface.from
 	}
 	delete(a.surfaceWindows, handle)
 	delete(a.windows, id)
+	for _, view := range a.windows {
+		if view.surface != nil && view.surface.from.window == id {
+			view.surface.from = from
+		}
+	}
 	a.detachSurfaceWindow(id)
 	a.ensureSurfaceFallback()
 	if a.windowID == id {
 		focus, notice := a.focus, a.notice
-		a.focusWindow(a.windowTree.layout(windowRect{width: 100, height: 100}, 0)[0].id)
-		if focus != "chat" {
-			a.focus = focus
+		if a.windows[from.window] == nil {
+			from.window = a.windowTree.layout(windowRect{width: 100, height: 100}, 0)[0].id
+		}
+		a.focusWindow(from.window)
+		if focus == "prompt" || from.focus == "prompt" {
+			a.focus = "prompt"
 		}
 		if shell {
 			a.focus, a.notice = "prompt", notice
