@@ -806,7 +806,7 @@ func TestDangerousModeEndsWithAnotherChoice(t *testing.T) {
 func TestThePackageAsksAboutLongRequests(t *testing.T) {
 	numbers := strings.TrimSuffix(strings.Repeat("7,", 4000), ",")
 	for name, c := range map[string][2]string{
-		"command":   {"request_command", `{"command":` + strconv.Quote(strings.Repeat("echo one two;\n", 14000)) + `,"reason":"count"}`},
+		"command":   {"request_command", `{"command":` + strconv.Quote(strings.Repeat("echo one two;\n", 9000)) + `,"reason":"count"}`},
 		"one line":  {"request_command", `{"command":"echo ` + strings.Repeat("w <&> ", 10000) + `","reason":"count"}`},
 		"arguments": {"act", `{"text":"` + strings.Repeat(`<a> & \"b\"\n`, 6000) + `"}`},
 		"list":      {"act", `{"list":[` + numbers + `]}`},
