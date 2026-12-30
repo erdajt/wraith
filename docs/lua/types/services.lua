@@ -63,6 +63,10 @@ function wraith.text.diff(before, after, options) end
 ---@param text string at most 1 MiB
 ---@return Wraith.Fence[]
 function wraith.text.fences(text) end
+-- the sha256 of a text in lower-case hex. behind wraith.capabilities.text_hash.
+---@param text string
+---@return string
+function wraith.text.hash(text) end
 
 ---@class Wraith.ShellWord
 ---@field first integer byte position in the source, counted from one
@@ -182,6 +186,13 @@ function wraith.fs.remove(path, options) end
 ---@param options? {overwrite?: boolean}
 ---@return Wraith.FilePathResult
 function wraith.fs.rename(source, destination, options) end
+-- calls work while no other program holds the lock of the file, and returns what it returns. raises when another one
+-- keeps it for longer than 100 ms. behind wraith.capabilities.file_locks.
+---@generic T
+---@param path string
+---@param work fun(): T
+---@return T
+function wraith.fs.lock(path, work) end
 
 -- asynchronous operations reserve managed work and report errors in ctx.data.error.
 ---@overload fun(path: string, callback: fun(ctx: Wraith.Context<Wraith.ResourceCompletion<Wraith.FileRead>>)): string

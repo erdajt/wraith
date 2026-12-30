@@ -102,6 +102,7 @@ end
 | --- | --- |
 | `text.diff(before, after, options?)` | `{ text, added, removed }`: the unified hunks without a header and without a line break at the end, empty for two equal texts, and the lines counted. `context` is 0 to 100 lines, 3 when left out |
 | `text.fences(text)` | the fenced code blocks of a markdown text, at most 1,000, each as `{ language, text, first, last }`. `first` and `last` are the lines of its fences, counted from one. a block without a language says `text`, and one that is never closed is left out |
+| `text.hash(text)` | the sha256 of the text as 64 lower-case hex digits; behind `wraith.capabilities.text_hash` |
 
 a diff of a whole megabyte takes about a tenth of a second. do it in a callback and not in an event observer, which has 50 ms.
 
@@ -161,7 +162,7 @@ fs.read_async(root .. "/lock.json", function(ctx)
 end)
 ```
 
-synchronous methods return a result table or raise an error. every method also has an `_async` variant with the same arguments followed by a callback; it returns a resource id. options may be omitted or `nil`. async operation failures arrive in terminal event data.
+synchronous methods return a result table or raise an error. every method but `lock` also has an `_async` variant with the same arguments followed by a callback; it returns a resource id. options may be omitted or `nil`. async operation failures arrive in terminal event data.
 
 | method | options | result |
 | --- | --- | --- |
@@ -180,6 +181,21 @@ reads require regular files and follow file symlinks. `max_bytes` accepts 1 thro
 `token = true`, behind `wraith.capabilities.file_tokens`, reads a whole file of at most 1 MiB, without `offset` or `max_bytes`, and adds a `token` for the state it is in: its content, times and mode and the file itself, behind any links. a tool that [changes the file](extensions.md#a-change-to-a-file) hands it back, so that nothing saved in between is lost.
 
 writes create a private temporary file in the destination directory, write and sync its contents, then install it atomically. `overwrite=false` never replaces an existing entry, including a symlink. `overwrite=true` replaces the destination entry rather than following a destination symlink. failures before installation preserve the old destination and remove the temporary file. replacement uses the requested mode, not the old file's permissions. the directory is not synced, so this API does not promise crash durability.
+
+`fs.lock(path, work)`, behind `wraith.capabilities.file_locks`, keeps two running wraiths out of the same files while one reads and writes them. it calls `work` while it holds the lock of `path`, a file it creates when there is none, and returns what `work` returns:
+
+```lua
+local root = wraith.paths.stdpath("data")
+wraith.fs.lock(root .. "/counter.lock", function()
+  local path, count = root .. "/counter", 0
+  if wraith.fs.stat(path, { missing_ok = true }).exists then
+    count = tonumber(wraith.fs.read(path).data)
+  end
+  wraith.fs.write(path, tostring(count + 1), { overwrite = true })
+end)
+```
+
+the lock ends with `work`, also when it raises an error. when another program keeps the lock for longer than 100 ms, `fs.lock` raises an error and `work` is not called. it is an advisory `flock`, so it only holds back programs that lock the same file. lock a file of its own, not one that is replaced by `fs.write`. it has no `_async` variant.
 
 modes are decimal permission bits: `384` is `0600`, `420` is `0644`, `448` is `0700` and `493` is `0755`. values above `511` are rejected. parent directories created by `mkdir` use the requested mode, subject to the process umask.
 

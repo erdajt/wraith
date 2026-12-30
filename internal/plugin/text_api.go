@@ -1,6 +1,9 @@
 package plugin
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
+
 	"github.com/erdajt/wraith/internal/diff"
 	"github.com/erdajt/wraith/internal/editor"
 	lua "github.com/yuin/gopher-lua"
@@ -50,6 +53,11 @@ func (e *engine) installText(api *lua.LTable) {
 			result.Append(entry)
 		}
 		L.Push(result)
+		return 1
+	}))
+	text.RawSetString("hash", L.NewFunction(func(L *lua.LState) int {
+		sum := sha256.Sum256([]byte(L.CheckString(1)))
+		L.Push(lua.LString(hex.EncodeToString(sum[:])))
 		return 1
 	}))
 	api.RawSetString("text", text)
