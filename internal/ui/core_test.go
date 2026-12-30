@@ -58,7 +58,7 @@ func TestTheCoreTalksWithoutAnyFeature(t *testing.T) {
 	if len(*sent) != 1 || !strings.Contains((*sent)[0], "hello") {
 		t.Fatalf("%d requests · %q", len(*sent), a.notice)
 	}
-	for _, feature := range []string{`"tools"`, "wraith-tool", "wraith-run", "request_command", "approv", "execution"} {
+	for _, feature := range []string{`"tools"`, "wraith-tool", "wraith-run", "request_command", "approv", "execution", "job", "terminal snapshot", "to run."} {
 		if strings.Contains((*sent)[0], feature) {
 			t.Fatalf("the core speaks of %s: %s", feature, (*sent)[0])
 		}

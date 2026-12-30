@@ -183,6 +183,9 @@ func TestRuneEditsRunsAndShowsABlock(t *testing.T) {
 // TestRuneDoesOneThingWithoutAskingWhereToldTo and keeps an edited block when no package has a shell for it.
 func TestRuneDoesOneThingWithoutAskingWhereToldTo(t *testing.T) {
 	a := pluginFixture(t, `wraith.plugins.load("rune", { action = "edit" })`, shippedRoot(t, "rune", "WRAITH_RUNE_SOURCE", "rune"))
+	if told := strings.Join(a.systemPrompt().Sections, "\n"); !strings.Contains(told, "you suggest in an sh fence") {
+		t.Fatalf("the assistant is not told what is offered: %q", told)
+	}
 	a.Session.Messages = []session.Message{{Role: "assistant", Content: "it prints:\n```\none\n```"}}
 	a.Config.Editor = writes("printf two")
 	runWorkspace(t, a, a.runCommand("blocks"), func(ctx context.Context, loop func(func() tea.Cmd)) error {
