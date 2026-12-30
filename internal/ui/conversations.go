@@ -52,41 +52,77 @@ func (r conversationReport) text() string {
 }
 
 // startConversation runs a prompt beside the conversation on screen and reports once when it ends.
-// a fork starts where the tool call that asked for it was made: the receipt for that call and what followed stay with the parent.
-// a new one gets a name no sibling has, because the name is how the assistant and the user speak of it.
 func (a *App) startConversation(spec conversationSpec, report func(conversationReport)) (*conversation, tea.Cmd, error) {
-	prompt := strings.TrimSpace(spec.Prompt)
-	switch {
-	case a.demo:
-		return nil, nil, errors.New("demo mode does not send prompts")
-	case a.conversation != a.root() && !a.onScreen() || a.root().Session.Parent != "":
-		return nil, nil, errors.New("a conversation another one started cannot start one")
-	case a.loading:
-		return nil, nil, errors.New("the model is still loading")
-	case len([]rune(spec.Label)) > maxLabel || clean(spec.Label) != spec.Label || strings.Contains(spec.Label, "\n"):
-		return nil, nil, fmt.Errorf("a label is one printable line of at most %d characters", maxLabel)
-	case prompt == "":
-		return nil, nil, errors.New("a conversation needs a prompt")
-	case len(a.background) >= maxBackground:
-		return nil, nil, fmt.Errorf("%d conversations are already running beside this one", maxBackground)
+	spec.Prompt = strings.TrimSpace(spec.Prompt)
+	if err := a.canStart(spec); err != nil {
+		return nil, nil, err
 	}
 
-	parent := a.root()
-	s := session.New(parent.Session.Model)
+	var s session.Session
+	var err error
 	if spec.Resume != "" {
-		if claim := a.claimedPrompt(); claim != nil && claim.owner.Session.ID == spec.Resume && a.Prompt.String() != "" && spec.savedDraft == nil {
-			return nil, nil, errors.New("that agent has recovered unsent input; send or clear it before resuming")
-		}
-		saved, err := a.Store.LoadDirectory(spec.Resume, a.Directory)
-		if err != nil || saved.Parent != parent.Session.ID || a.background[saved.ID] != nil {
-			return nil, nil, errors.New("this conversation has no resting conversation " + spec.Resume)
-		}
-		s, spec.Label = saved, saved.Label
-		if !saved.OwnModel || saved.Provider != parent.Session.Provider {
-			s.Model, s.OwnModel = parent.Session.Model, false
-		}
-	} else if spec.Fork {
-		s = parent.Session.Clone()
+		s, err = a.restingConversation(spec.Resume, spec.savedDraft)
+	} else {
+		s = a.newConversation(spec)
+		err = a.adopt(s)
+	}
+	if err != nil {
+		return nil, nil, err
+	}
+
+	if spec.Notice != "" {
+		s.Add(session.Message{Role: "notice", Content: spec.Notice, Shown: forUser[spec.Notice]})
+	}
+	c, cmd := a.openConversation(s, spec, report)
+	return c, cmd, nil
+}
+
+// canStart says why no conversation can be started now, or not with this prompt and label.
+func (a *App) canStart(spec conversationSpec) error {
+	switch {
+	case a.demo:
+		return errors.New("demo mode does not send prompts")
+	case a.conversation != a.root() && !a.onScreen() || a.root().Session.Parent != "":
+		return errors.New("a conversation another one started cannot start one")
+	case a.loading:
+		return errors.New("the model is still loading")
+	case len([]rune(spec.Label)) > maxLabel || clean(spec.Label) != spec.Label || strings.Contains(spec.Label, "\n"):
+		return fmt.Errorf("a label is one printable line of at most %d characters", maxLabel)
+	case spec.Prompt == "":
+		return errors.New("a conversation needs a prompt")
+	case len(a.background) >= maxBackground:
+		return fmt.Errorf("%d conversations are already running beside this one", maxBackground)
+	}
+	return nil
+}
+
+// restingConversation loads one the user's own conversation started earlier. it follows the model of its parent unless
+// it was given its own there.
+func (a *App) restingConversation(id string, draft *string) (session.Session, error) {
+	parent := a.root().Session
+	if claim := a.claimedPrompt(); claim != nil && claim.owner.Session.ID == id && a.Prompt.String() != "" && draft == nil {
+		return session.Session{}, errors.New("that agent has recovered unsent input; send or clear it before resuming")
+	}
+
+	s, err := a.Store.LoadDirectory(id, a.Directory)
+	if err != nil || s.Parent != parent.ID || a.background[s.ID] != nil {
+		return session.Session{}, errors.New("this conversation has no resting conversation " + id)
+	}
+	if !s.OwnModel || s.Provider != parent.Provider {
+		s.Model, s.OwnModel = parent.Model, false
+	}
+	s.Provider, s.Directory = parent.Provider, parent.Directory
+	return s, nil
+}
+
+// newConversation is an empty one, or a fork that starts where the tool call that asked for it was made: the receipt for
+// that call and what followed stay with the parent. it gets a name no sibling has, because the name is how the assistant
+// and the user speak of it.
+func (a *App) newConversation(spec conversationSpec) session.Session {
+	parent := a.root().Session
+	s := session.New(parent.Model)
+	if spec.Fork {
+		s = parent.Clone()
 		s.ID, s.Created, s.Updated = session.ID(), time.Now().UTC(), time.Now().UTC()
 		s.Draft, s.SharedRuns, s.DeliveredRuns, s.Declines, s.Agents = "", nil, nil, 0, nil
 		own := func(m session.Message) bool { return m.Evidence != nil && m.Evidence.ID == spec.Job }
@@ -97,40 +133,48 @@ func (a *App) startConversation(spec conversationSpec, report func(conversationR
 			s.Messages = s.Messages[:n-1]
 		}
 	}
-	s.Provider, s.Directory = parent.Session.Provider, parent.Session.Directory
-	if spec.Resume == "" {
-		spec.Label = distinct(spec.Label, parent.Session.Agents)
-		s.Parent, s.Label, s.Title = parent.Session.ID, spec.Label, spec.Label
-		parent.Session.Agents = append(slices.Clip(parent.Session.Agents), session.Agent{ID: s.ID, Name: spec.Label})
-		if err := a.Store.Save(parent.Session); err != nil {
-			parent.Session.Agents = parent.Session.Agents[:len(parent.Session.Agents)-1]
-			return nil, nil, err
-		}
-	}
-	if spec.Notice != "" {
-		s.Add(session.Message{Role: "notice", Content: spec.Notice, Shown: forUser[spec.Notice]})
-	}
 
+	label := distinct(spec.Label, parent.Agents)
+	s.Provider, s.Directory = parent.Provider, parent.Directory
+	s.Parent, s.Label, s.Title = parent.ID, label, label
+	return s
+}
+
+// adopt saves a new conversation in the list of its parent.
+func (a *App) adopt(s session.Session) error {
+	parent := a.root()
+	parent.Session.Agents = append(slices.Clip(parent.Session.Agents), session.Agent{ID: s.ID, Name: s.Label})
+	err := a.Store.Save(parent.Session)
+	if err != nil {
+		parent.Session.Agents = parent.Session.Agents[:len(parent.Session.Agents)-1]
+	}
+	return err
+}
+
+// openConversation puts a conversation beside the one on screen and sends its prompt.
+func (a *App) openConversation(s session.Session, spec conversationSpec, report func(conversationReport)) (*conversation, tea.Cmd) {
+	parent := a.root()
 	c := &conversation{
 		Session: s, Client: parent.Client, Info: parent.Info,
 		Variables: parent.Variables, variableInventory: parent.variableInventory,
-		label: spec.Label, report: report, job: spec.Job, began: len(s.Messages), agentStopped: true, queued: []string{prompt},
+		label: s.Label, report: report, job: spec.Job, began: len(s.Messages), agentStopped: true, queued: []string{spec.Prompt},
 		queuedSaved: spec.savedDraft, told: -1,
 	}
 	if a.background == nil {
 		a.background = map[string]*conversation{}
 	}
 	a.background[s.ID] = c
-	if claim := a.claimedPrompt(); claim != nil && claim.owner.Session.ID == c.Session.ID {
+	if claim := a.claimedPrompt(); claim != nil && claim.owner.Session.ID == s.ID {
 		a.promptClaim = nil
 	}
+
 	return c, a.within(c, func() tea.Cmd {
 		a.bind()
 		if spec.Resume != "" {
 			a.reconcileJobs()
 		}
 		return a.sendQueued()
-	}), nil
+	})
 }
 
 // bind gives a background conversation a client for its own session and provider on the live runtime.

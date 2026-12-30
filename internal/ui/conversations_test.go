@@ -100,6 +100,8 @@ func TestForkedConversationStartsFromWhatTheParentSaved(t *testing.T) {
 	parent := a.Session.Clone()
 
 	c := begin(t, a, conversationSpec{Prompt: "carry on from here", Notice: "you are a fork", Fork: true})
+	var steps []string
+	c.progress = func(lines string) { steps = append(steps, lines) }
 	ended(t, a, c)
 	sent := (*seen)[0]
 	if !strings.Contains(sent, "earlier answer") || strings.Contains(sent, "half a rep") || !strings.Contains(sent, "you are a fork") {
@@ -107,6 +109,9 @@ func TestForkedConversationStartsFromWhatTheParentSaved(t *testing.T) {
 	}
 	if strings.Index(sent, "you are a fork") > strings.Index(sent, "carry on from here") {
 		t.Fatal("the notice did not come before the prompt")
+	}
+	if len(steps) != 0 {
+		t.Fatalf("the copied history was told as its steps: %q", steps)
 	}
 	if c.Session.ID == parent.ID || len(c.Session.DeliveredRuns) != 0 || len(c.Session.SharedRuns) != 0 || c.Session.Draft != "" {
 		t.Fatalf("the fork inherited what belongs to the parent: %+v", c.Session.DeliveredRuns)
@@ -526,6 +531,19 @@ func TestAnAgentWhosePromptCannotBeSentReportsIt(t *testing.T) {
 	}
 }
 
+// TestAnAgentWhoseTaskEndedSaysSo although its prompt could not be sent either.
+func TestAnAgentWhoseTaskEndedSaysSo(t *testing.T) {
+	a := fixture(t)
+	a.begin = failing
+	c := begin(t, a, conversationSpec{Prompt: "look", Job: "gone"})
+	if c.admission == nil || !c.admission.failed {
+		t.Fatal("the prompt did not fail first")
+	}
+	if report := ended(t, a, c); report.Reason != "stopped" || report.Notice != "its task ended" {
+		t.Fatalf("it reports %+v", report)
+	}
+}
+
 // TestAnAgentOnScreenWaitsForAnotherTryOfItsPrompt leaves it to the user, who can try again from there.
 func TestAnAgentOnScreenWaitsForAnotherTryOfItsPrompt(t *testing.T) {
 	a := fixture(t)
@@ -649,5 +667,41 @@ func TestAnAgentEndsOnceItsWordsCouldBeSaved(t *testing.T) {
 	c.owedAfter = time.Time{}
 	if report := ended(t, a, c); report.Reason != "failed" || c.Session.Draft != "look" {
 		t.Fatalf("%+v, draft %q", report, c.Session.Draft)
+	}
+}
+
+// TestAResumedAgentFollowsTheModelOfItsParent unless it was given its own.
+func TestAResumedAgentFollowsTheModelOfItsParent(t *testing.T) {
+	a := fixture(t)
+	replies(a, func(string) string { return "done" })
+	for own, model := range map[bool]string{false: "newer", true: "its-own"} {
+		a.Session.Model = "test-model"
+		c := begin(t, a, conversationSpec{Prompt: "look"})
+		ended(t, a, c)
+		s := c.Session
+		if s.OwnModel = own; own {
+			s.Model = model
+		}
+		if err := a.Store.Save(s); err != nil {
+			t.Fatal(err)
+		}
+		a.Session.Model = "newer"
+		c = begin(t, a, conversationSpec{Prompt: "go on", Resume: s.ID})
+		if ended(t, a, c); c.Session.Model != model || c.Session.OwnModel != own {
+			t.Errorf("own %t: it went on with %q", own, c.Session.Model)
+		}
+	}
+}
+
+// TestAnAgentThatCannotBeSavedIsNotListed under the conversation that asked for it.
+func TestAnAgentThatCannotBeSavedIsNotListed(t *testing.T) {
+	a := fixture(t)
+	seen := replies(a, func(string) string { return "done" })
+	if err := a.Store.Save(a.Session); err != nil {
+		t.Fatal(err)
+	}
+	blockDraftSave(t, a, a.Session.ID)
+	if _, _, err := a.startConversation(conversationSpec{Prompt: "look"}, nil); err == nil || len(a.Session.Agents) != 0 || len(a.background) != 0 || len(*seen) != 0 {
+		t.Fatalf("it is listed: %v %+v", err, a.Session.Agents)
 	}
 }
