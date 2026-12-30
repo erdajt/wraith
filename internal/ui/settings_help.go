@@ -81,6 +81,9 @@ func (a *App) settingHelp(k tea.KeyMsg) bool {
 	key := m.Items[m.Index].Value
 	key, _, _ = strings.Cut(key, "=")
 	description := settingDescriptions[key]
+	if setting, ok := a.packageSetting(key); ok {
+		description = setting.Description
+	}
 	if strings.HasPrefix(key, "category.") {
 		description = "Open this category to choose a setting. Press " + a.Config.Keys["setting_help"] + " on any setting to read its purpose, limits and behavior. Use j/k or arrows to move, Enter to select, and / to search."
 	}

@@ -96,6 +96,7 @@ func load(parent context.Context, directory string, c config.Config, actions []s
 	e.installReadyReplay(api)
 	e.installHooks(api)
 	e.installGates(api)
+	e.installSettings(api)
 	e.installInstructions(api)
 	e.installStandins(api)
 	e.installExtensions(api)

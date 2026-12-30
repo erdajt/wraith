@@ -60,39 +60,40 @@ type Appearance struct {
 }
 
 type Config struct {
-	Keymaps       []keymap.Binding    `json:"keymaps" yaml:"keymaps"`
-	KeyTimeout    int                 `json:"key_timeout" yaml:"key_timeout"`
-	Environment   Environment         `json:"environment" yaml:"environment"`
-	Provider      string              `json:"provider" yaml:"provider"`
-	Providers     map[string]Provider `json:"providers" yaml:"providers"`
-	Clipboard     []string            `json:"clipboard" yaml:"clipboard"`
-	Appearance    Appearance          `json:"appearance" yaml:"appearance"`
-	Execution     Execution           `json:"execution" yaml:"execution"`
-	Themes        map[string]Palette  `json:"themes" yaml:"themes"`
-	Leader        string              `json:"leader" yaml:"leader"`
-	Bindings      map[string]string   `json:"bindings" yaml:"bindings"`
-	AutoStart     bool                `json:"auto_start" yaml:"auto_start"`
-	Version       int                 `json:"version" yaml:"version"`
-	Host          string              `json:"host" yaml:"host"`
-	Model         string              `json:"model" yaml:"model"`
-	Context       int                 `json:"context" yaml:"context"`
-	ReplyLimit    int                 `json:"reply_limit" yaml:"reply_limit"`
-	Threads       int                 `json:"threads" yaml:"threads"`
-	Temperature   float64             `json:"temperature" yaml:"temperature"`
-	Thinking      string              `json:"thinking" yaml:"thinking"`
-	Theme         string              `json:"theme" yaml:"theme"`
-	Editor        []string            `json:"editor" yaml:"editor"`
-	Terminal      Terminal            `json:"terminal" yaml:"terminal"`
-	Shell         []string            `json:"shell" yaml:"shell"`
-	KeepAlive     string              `json:"keep_alive" yaml:"keep_alive"`
-	Timeout       string              `json:"timeout" yaml:"timeout"`
-	Compact       Compact             `json:"compact" yaml:"compact"`
-	Keys          map[string]string   `json:"keys" yaml:"keys"`
-	Animations    bool                `json:"animations" yaml:"animations"`
-	Tips          bool                `json:"tips" yaml:"tips"`
-	EscapeCancels bool                `json:"escape_cancels" yaml:"escape_cancels"`
-	Titles        bool                `json:"titles" yaml:"titles"`
-	Retired       string              `json:"-" yaml:"-"`
+	Keymaps       []keymap.Binding          `json:"keymaps" yaml:"keymaps"`
+	KeyTimeout    int                       `json:"key_timeout" yaml:"key_timeout"`
+	Environment   Environment               `json:"environment" yaml:"environment"`
+	Provider      string                    `json:"provider" yaml:"provider"`
+	Providers     map[string]Provider       `json:"providers" yaml:"providers"`
+	Clipboard     []string                  `json:"clipboard" yaml:"clipboard"`
+	Appearance    Appearance                `json:"appearance" yaml:"appearance"`
+	Execution     Execution                 `json:"execution" yaml:"execution"`
+	Themes        map[string]Palette        `json:"themes" yaml:"themes"`
+	Leader        string                    `json:"leader" yaml:"leader"`
+	Bindings      map[string]string         `json:"bindings" yaml:"bindings"`
+	AutoStart     bool                      `json:"auto_start" yaml:"auto_start"`
+	Version       int                       `json:"version" yaml:"version"`
+	Host          string                    `json:"host" yaml:"host"`
+	Model         string                    `json:"model" yaml:"model"`
+	Context       int                       `json:"context" yaml:"context"`
+	ReplyLimit    int                       `json:"reply_limit" yaml:"reply_limit"`
+	Threads       int                       `json:"threads" yaml:"threads"`
+	Temperature   float64                   `json:"temperature" yaml:"temperature"`
+	Thinking      string                    `json:"thinking" yaml:"thinking"`
+	Theme         string                    `json:"theme" yaml:"theme"`
+	Editor        []string                  `json:"editor" yaml:"editor"`
+	Terminal      Terminal                  `json:"terminal" yaml:"terminal"`
+	Shell         []string                  `json:"shell" yaml:"shell"`
+	KeepAlive     string                    `json:"keep_alive" yaml:"keep_alive"`
+	Timeout       string                    `json:"timeout" yaml:"timeout"`
+	Compact       Compact                   `json:"compact" yaml:"compact"`
+	Keys          map[string]string         `json:"keys" yaml:"keys"`
+	Animations    bool                      `json:"animations" yaml:"animations"`
+	Tips          bool                      `json:"tips" yaml:"tips"`
+	EscapeCancels bool                      `json:"escape_cancels" yaml:"escape_cancels"`
+	Titles        bool                      `json:"titles" yaml:"titles"`
+	Packages      map[string]map[string]any `json:"packages" yaml:"packages"`
+	Retired       string                    `json:"-" yaml:"-"`
 }
 
 type Compact struct {
@@ -116,7 +117,7 @@ type Paths struct{ Config, Data, Cache string }
 
 // Default returns the application's default configuration.
 func Default() Config {
-	return Config{EscapeCancels: true, Titles: true, KeyTimeout: 750, Keymaps: []keymap.Binding{}, Environment: Environment{Scope: "directory"}, Provider: "ollama", Providers: DefaultProviders(), Clipboard: []string{"wl-copy"}, Appearance: Appearance{PromptBorder: true, LatestUser: true, ResponseStatus: true, ActivityShine: true, UserHighlight: true, MouseAutoCopy: true, HeaderModel: "auto", Background: "theme", Mouse: true, MouseScrollLines: 3, PreviewLines: 3}, Execution: Execution{FileHistoryBytes: 16 << 20, FileHistoryRecords: 128, CaptureBytes: 8 << 20, TailBytes: 64 << 10, MaxJobs: 4, CommandTimeout: "10m", ForegroundWait: "2m", Mode: "manual", ToolCalls: 150, OutputContext: 8192, AutoShare: "mode"}, Leader: "space", Bindings: DefaultBindings(), AutoStart: true, Version: 5, Host: "http://127.0.0.1:11434", Model: DefaultModel,
+	return Config{EscapeCancels: true, Titles: true, KeyTimeout: 750, Keymaps: []keymap.Binding{}, Environment: Environment{Scope: "directory"}, Provider: "ollama", Providers: DefaultProviders(), Packages: map[string]map[string]any{}, Clipboard: []string{"wl-copy"}, Appearance: Appearance{PromptBorder: true, LatestUser: true, ResponseStatus: true, ActivityShine: true, UserHighlight: true, MouseAutoCopy: true, HeaderModel: "auto", Background: "theme", Mouse: true, MouseScrollLines: 3, PreviewLines: 3}, Execution: Execution{FileHistoryBytes: 16 << 20, FileHistoryRecords: 128, CaptureBytes: 8 << 20, TailBytes: 64 << 10, MaxJobs: 4, CommandTimeout: "10m", ForegroundWait: "2m", Mode: "manual", ToolCalls: 150, OutputContext: 8192, AutoShare: "mode"}, Leader: "space", Bindings: DefaultBindings(), AutoStart: true, Version: 5, Host: "http://127.0.0.1:11434", Model: DefaultModel,
 		Threads: 6, Temperature: 0.3, Thinking: "auto", Theme: "phosphor",
 		Editor: []string{"nvim"}, Shell: []string{"zsh", "-i"}, KeepAlive: "2m", Timeout: "10m",
 		Terminal: Terminal{Background: "inherit", Foreground: "inherit", OverlayWidth: 0.7, OverlayHeight: 0.6, SplitWidth: 0.4, Scrollback: 5000},
@@ -328,6 +329,9 @@ func (c Config) Validate() error {
 	}
 
 	if err := c.validateBindings(); err != nil {
+		return err
+	}
+	if err := c.validatePackages(); err != nil {
 		return err
 	}
 

@@ -349,6 +349,8 @@ wraith.events.on("jobs_changed", function(ctx)
 end)
 ```
 
+`config_changed` names the settings that have another value than before in `ctx.data.changed`; see [settings of a package](packages.md#settings-of-a-package).
+
 ## the status
 
 behind `wraith.capabilities.status`, every callback gets `ctx.status`: what a status line, a page of agents or any other display needs, without a query.

@@ -140,6 +140,38 @@ a separate top-level declaration removes the dependency-only default. completed 
 
 normalization rejects unknown fields, conflicting sources or module identities, conflicting triggers, missing dependencies and dependency/import cycles before running init functions. disabled packages are excluded and references to them are removed from surviving dependency lists. genuinely unknown dependencies still fail. there is no semver resolver, submodule installation, Neovim plugin compatibility or build-hook support.
 
+## settings of a package
+
+a package says in its setup what the user may choose. `wraith.settings.define` is behind `wraith.capabilities.package_settings`:
+
+```lua
+function M.setup(options)
+  wraith.settings.define("width", {
+    default = 0.5,
+    given = options.width,
+    description = "the width of the window, as a part of the screen",
+  })
+  wraith.settings.define("side", { default = "right", values = { "left", "right" } })
+end
+
+local width = wraith.config.get("packages.notes.width")
+```
+
+the setting is `packages.notes.width` in `config.yaml`, for a package that loads as `notes`; a name with a dot in it can have none. the user finds it in `/settings.packages` once the package is loaded, with its `description` as help, and changes it with `/set packages.notes.width 0.6`.
+
+| option | meaning |
+| --- | --- |
+| `default` | the value as long as nobody chose: text, a number, true, false or a list of them. others must be of the same kind |
+| `values` | the values there are, offered as a list. a setting that is true or false has them already |
+| `given` | what `init.lua` handed to the package, such as an entry of `opts` in Shroud. it wins over `config.yaml`, as other settings of `init.lua` do |
+| `description` | what the setting does |
+
+a value in `config.yaml` that does not fit fails the setup of the package and is named in the error. values of a package that is not loaded are kept, also through `/bare`.
+
+`wraith.config.set("packages.notes.width", 0.6)` changes the setting until the next start or `/reload`; with `{ save = true }` as third argument, in a callback, `config.yaml` keeps it. it works at any time, also while the assistant works. do not define a setting for something that has to end with the session. all packages together may define 256.
+
+the event `config_changed` names in `ctx.data.changed` every setting that has another value than before, those of wraith itself too, such as `theme` or `packages.notes.width`. changed provider profiles are named `providers`. read the value with `wraith.config.get`.
+
 ## development checkouts
 
 ```lua

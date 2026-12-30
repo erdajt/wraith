@@ -18,6 +18,7 @@ type pluginReloadMsg struct {
 	Serial       uint64
 	Owner, Draft string
 	Digest       [32]byte
+	Packages     map[string]map[string]any
 	Err          error
 	// said is what the status line says once it is installed. overLoad lets it be installed while a model loads, which
 	// is then loaded again: the old load may be what never ends.
@@ -150,6 +151,7 @@ func (a *App) replacePlugins(m pluginReloadMsg, doing string, open func(context.
 	a.pluginLoadCancel = cancel
 	a.pluginSerial++
 	m.Serial, m.Owner, m.Draft, m.Digest = a.pluginSerial, a.keyOwner(), a.Prompt.String(), configDigest(a.Config)
+	m.Packages = a.Config.Packages
 	directory := a.Paths.Config
 	a.notice = doing
 	return func() tea.Msg {
@@ -199,6 +201,7 @@ func (a *App) finishPluginReload(m pluginReloadMsg) tea.Cmd {
 		return nil
 	}
 	manifest := m.Runtime.Manifest()
+	manifest.Config = a.keepSettings(manifest, m.Packages)
 	if a.plugins != nil && a.pluginManifest.Unready == "" && manifest.Unready != "" && !manifest.Installing {
 		a.keepsConfiguration(errors.New(manifest.Unready))
 		return nil

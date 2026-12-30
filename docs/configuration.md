@@ -2,7 +2,7 @@
 
 settings live in `~/.config/wraith/config.yaml`, or `$XDG_CONFIG_HOME/wraith/config.yaml`. the first launch writes defaults. legacy `config.json` is migrated when YAML does not yet exist; the original remains available. omitted values receive defaults, while unknown fields and invalid values are rejected.
 
-`/settings` groups values into model, environment, execution, context, appearance, terminals, and keys/editor categories. `/settings.appearance` opens one directly. press `?` on a setting for its detailed explanation, enter to choose a value, or `e` to edit the complete file. invalid saved edits remain in a recovery file and do not replace the active configuration.
+`/settings` groups values into model, environment, execution, context, appearance, terminals, keys/editor and packages categories. `/settings.appearance` opens one directly. press `?` on a setting for its detailed explanation, enter to choose a value, or `e` to edit the complete file. invalid saved edits remain in a recovery file and do not replace the active configuration.
 
 ```text
 /set editor ["nvim"]
@@ -19,7 +19,7 @@ context accepts any positive integer representable by the binary. model architec
 
 | setting | default | effect |
 | --- | --- | --- |
-| `version` | `4` | configuration schema version; an older file is brought up to date when it is loaded |
+| `version` | `5` | configuration schema version; an older file is brought up to date when it is loaded |
 | `provider` | `ollama` | active backend profile |
 | `providers` | six named profiles | endpoints, credentials, cli commands and model options; [details](providers.md) |
 | `host` | `http://127.0.0.1:11434` | fallback ollama endpoint |
@@ -62,6 +62,7 @@ context accepts any positive integer representable by the binary. model architec
 | `escape_cancels` | `true` | escape pressed twice in normal mode, within `key_timeout`, ends the reply being written and stops every agent the conversation started, as `/cancel` does. the escape that leaves insert mode does not count as the first |
 | `titles` | `true` | ask the conversation's model for a short title once a reply has ended; each request is a model call of its own. off keeps your first words as the title |
 | `animations` | `true` | activity indicators, welcome eye glow and moving light across the mark |
+| `packages.<name>.<setting>` | set by the package | what an installed package lets you choose. `/settings.packages` lists the settings of the loaded packages, and `/set` changes one also while the assistant works. values of a package that is not loaded stay in the file unread |
 | `clipboard` | `[wl-copy]` | clipboard executable and arguments; empty disables external copying |
 | `leader` | `space` | prefix for command hints |
 | `bindings` / `keys` | see example | leader sequences and direct action bindings |

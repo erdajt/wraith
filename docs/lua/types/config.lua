@@ -99,6 +99,10 @@
 ---@field compact Wraith.Compact
 ---@field keys table<string, string>
 ---@field animations boolean
+---@field tips boolean
+---@field escape_cancels boolean
+---@field titles boolean
+---@field packages table<string, table<string, Wraith.SettingValue>>
 
 ---@class Wraith.ConfigPatch
 ---@field keymaps? Wraith.Binding[]
@@ -130,6 +134,10 @@
 ---@field compact? Wraith.CompactPatch
 ---@field keys? table<string, string>
 ---@field animations? boolean
+---@field tips? boolean
+---@field escape_cancels? boolean
+---@field titles? boolean
+---@field packages? table<string, table<string, Wraith.SettingValue>>
 
 ---@class Wraith.Compact
 ---@field mode string
@@ -200,11 +208,28 @@ wraith.config = wraith.config or {}
 ---@param path string
 ---@return Wraith.JSON value
 function wraith.config.get(path) end
+-- save writes the setting of a package to config.yaml, from a callback.
 ---@param path string
 ---@param value Wraith.JSON
-function wraith.config.set(path, value) end
+---@param options? { save?: boolean }
+function wraith.config.set(path, value, options) end
 ---@param settings Wraith.ConfigPatch
 function wraith.config.setup(settings) end
+
+---@alias Wraith.SettingValue string|number|boolean|(string|number|boolean)[]
+
+---@class Wraith.Setting
+---@field default Wraith.SettingValue
+---@field values? (string|number|boolean)[]
+---@field given? Wraith.SettingValue
+---@field description? string
+
+---@class Wraith.SettingsAPI
+wraith.settings = wraith.settings or {}
+-- says what the user may choose for this package, kept in config.yaml as packages.<package>.<name>.
+---@param name string
+---@param setting Wraith.Setting
+function wraith.settings.define(name, setting) end
 
 ---@class Wraith.ThemeAPI
 wraith.theme = wraith.theme or {}

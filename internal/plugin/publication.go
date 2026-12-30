@@ -54,6 +54,10 @@ func cloneManifest(m Manifest) Manifest {
 	}
 
 	m.Gates, m.Requests, m.Instructions = slices.Clone(m.Gates), slices.Clone(m.Requests), slices.Clone(m.Instructions)
+	m.Settings = slices.Clone(m.Settings)
+	for i := range m.Settings {
+		m.Settings[i].Values = slices.Clone(m.Settings[i].Values)
+	}
 	if m.Standins != nil {
 		p := *m.Standins
 		m.Standins = &p
@@ -87,6 +91,10 @@ func cloneConfig(c config.Config) config.Config {
 	c.Editor, c.Shell = slices.Clone(c.Editor), slices.Clone(c.Shell)
 	c.Bindings, c.Keys, c.Themes = maps.Clone(c.Bindings), maps.Clone(c.Keys), maps.Clone(c.Themes)
 
+	c.Packages = maps.Clone(c.Packages)
+	for name, values := range c.Packages {
+		c.Packages[name] = maps.Clone(values)
+	}
 	c.Providers = maps.Clone(c.Providers)
 	for name, p := range c.Providers {
 		p.Environment, p.Command = slices.Clone(p.Environment), slices.Clone(p.Command)

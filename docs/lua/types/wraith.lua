@@ -4,7 +4,7 @@
 ---@alias Wraith.JSON nil|boolean|number|string|Wraith.JSON[]|table<string, Wraith.JSON>|userdata
 ---@alias Wraith.InputMode 'normal'|'insert'|'visual'|'visual-line'|'search'
 ---@alias Wraith.KeyMode '*'|'command'|'search'|'picker'|'output'|'buffer'|'terminal'|'terminal.copy'|'prompt.insert'|'buffer.insert'|'prompt.normal'|'prompt.visual'|'prompt.operator'|'prompt.argument'|'prompt.search'|'chat.normal'|'chat.visual'|'chat.operator'|'chat.argument'|'chat.search'|'output.normal'|'output.visual'|'output.operator'|'output.argument'|'output.search'|'buffer.normal'|'buffer.visual'|'buffer.operator'|'buffer.argument'|'buffer.search'|'terminal.copy.normal'|'terminal.copy.visual'|'terminal.copy.operator'|'terminal.copy.argument'|'terminal.copy.search'
----@alias Wraith.Event 'ready'|'session_changed'|'window_changed'|'buffer_changed'|'response_finished'|'jobs_changed'|'terminals_changed'|'terminal_wanted'|'environment_changed'|'conversations_changed'|'status_changed'|string
+---@alias Wraith.Event 'ready'|'session_changed'|'window_changed'|'buffer_changed'|'response_finished'|'jobs_changed'|'terminals_changed'|'terminal_wanted'|'environment_changed'|'conversations_changed'|'config_changed'|'status_changed'|string
 ---@alias Wraith.Mapping string|fun(ctx: Wraith.Context)|{keys: string}
 
 ---@class Wraith
@@ -147,6 +147,7 @@ wraith.capabilities = {
 	tool_scope = true,
 	row_details = true,
 	requests_before = true,
+	package_settings = true,
 	status = true,
 	status_values = true,
 	activity_status = true,

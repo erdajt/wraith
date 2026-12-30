@@ -49,9 +49,10 @@ type pluginCallbackRequest struct {
 	Command                   *plugin.CommandCall
 }
 
-// configDigest identifies the settings a callback ran under; key mappings have their own digest.
+// configDigest identifies the settings a callback ran under; key mappings have their own digest, and nothing of the
+// workspace depends on the settings of packages.
 func configDigest(c config.Config) [32]byte {
-	c.Keymaps = nil
+	c.Keymaps, c.Packages = nil, nil
 	data, _ := json.Marshal(c)
 	return sha256.Sum256(data)
 }
@@ -265,6 +266,14 @@ func (a *App) applyPluginResult(m pluginResultMsg) (command tea.Cmd) {
 			}
 			continue
 		}
+		if effect.Name == "setting" {
+			if change, ok := effect.Data.(plugin.SettingChange); ok {
+				if err := a.changeSetting(effect.Argument, change); err != nil {
+					a.notice = effect.Argument + " is not saved: " + err.Error()
+				}
+			}
+			continue
+		}
 		if effect.Name == "conversation.stop" {
 			a.stopNamed(effect.Argument)
 			continue
@@ -419,7 +428,9 @@ func (a *App) applyPluginResult(m pluginResultMsg) (command tea.Cmd) {
 			}, ansi.Strip(effect.Argument))
 		case "config":
 			var err error
-			cmd, err = a.applyPluginConfig(*effect.Config)
+			next := *effect.Config
+			next.Packages = a.Config.Packages
+			cmd, err = a.applyPluginConfig(next)
 			if err != nil {
 				a.notice = "lua config unchanged: " + err.Error()
 				return nil

@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/erdajt/wraith/internal/config"
+	"github.com/erdajt/wraith/internal/plugin"
 )
 
 // saveConfig persists explicit setting changes without copying lua-only values into yaml.
@@ -113,5 +114,9 @@ func (a *App) mergeYamlEdit(next config.Config) (config.Config, error) {
 	if err := json.Unmarshal(data, &effective); err != nil {
 		return config.Config{}, err
 	}
-	return effective, effective.Validate()
+	effective = plugin.WithDefaults(effective, a.pluginManifest.Settings)
+	if err := effective.Validate(); err != nil {
+		return effective, err
+	}
+	return effective, plugin.CheckSettings(effective, a.pluginManifest.Settings)
 }

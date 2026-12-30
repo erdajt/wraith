@@ -35,7 +35,21 @@ func (e *engine) installConfig(api *lua.LTable) {
 			if err != nil {
 				L.RaiseError("config.set: %v", err)
 			}
-			e.setConfig(L, L.CheckString(1), value)
+			var options struct {
+				Save bool `json:"save"`
+			}
+			if given := L.OptTable(3, nil); given != nil {
+				decodeTypedValue(L, given, &options)
+			}
+			path := L.CheckString(1)
+			if strings.Count(path, ".") == 2 && strings.HasPrefix(path, "packages.") {
+				e.setSetting(L, path, settingValue(L, L.Get(2)), options.Save)
+				return 0
+			}
+			if options.Save {
+				L.RaiseError("only the settings of packages are saved from lua")
+			}
+			e.setConfig(L, path, value)
 			return 0
 		},
 		"setup": func(L *lua.LState) int {
@@ -94,6 +108,10 @@ func (e *engine) setConfig(L *lua.LState, path string, value any) {
 		L.RaiseError("configuration changes are disabled during teardown")
 	}
 	next, err := changeConfig(e.manifest.Config, path, value)
+	if err == nil {
+		next = WithDefaults(next, e.manifest.Settings)
+		err = CheckSettings(next, e.manifest.Settings)
+	}
 	if err != nil {
 		L.RaiseError("config.%s: %v", path, err)
 	}
@@ -102,6 +120,8 @@ func (e *engine) setConfig(L *lua.LState, path string, value any) {
 			e.manifest.Overridden = append(e.manifest.Overridden, path)
 		}
 	} else {
+		e.putPackages(L, next)
+		next.Packages = e.manifest.Config.Packages
 		e.emit(L, Effect{Name: "config", Config: &next})
 	}
 	if !slices.Equal(e.manifest.Config.Keymaps, next.Keymaps) {

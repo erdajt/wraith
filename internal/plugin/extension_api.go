@@ -2,16 +2,16 @@ package plugin
 
 import (
 	"encoding/json"
-	"regexp"
 	"slices"
 	"strings"
 	"time"
 
+	"github.com/erdajt/wraith/internal/config"
 	"github.com/erdajt/wraith/internal/modeltool"
 	lua "github.com/yuin/gopher-lua"
 )
 
-var extensionName = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,63}$`)
+var extensionName = config.KeyName
 
 const maxToolPreview = 4 << 10
 

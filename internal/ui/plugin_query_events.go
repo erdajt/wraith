@@ -10,6 +10,7 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/erdajt/wraith/internal/config"
 	"github.com/erdajt/wraith/internal/plugin"
 	"github.com/erdajt/wraith/internal/runner"
 	"github.com/erdajt/wraith/internal/session"
@@ -17,6 +18,7 @@ import (
 
 type workspaceEventState struct {
 	runtime      *plugin.Runtime
+	config       *config.Config
 	fingerprints map[string][32]byte
 	pending      map[string]map[string]any
 	jobIDs       []string
@@ -39,6 +41,7 @@ func (a *App) observeWorkspaceServices() {
 	if a.plugins == nil {
 		return
 	}
+	a.observeConfig()
 	jobs, ids := []any{}, []string{}
 	if a.jobs != nil {
 		records := []runner.Record{}
@@ -131,7 +134,7 @@ func (a *App) flushWorkspaceEvents() tea.Cmd {
 		return nil
 	}
 	commands := []tea.Cmd{}
-	for _, event := range workspaceEventNames {
+	for _, event := range append(slices.Clone(workspaceEventNames), "config_changed") {
 		data := state.pending[event]
 		if data == nil {
 			continue

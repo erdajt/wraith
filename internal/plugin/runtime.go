@@ -48,6 +48,7 @@ type Manifest struct {
 	Gates          []AskedDefinition
 	Requests       []AskedDefinition
 	Instructions   []Instruction
+	Settings       []Setting
 	Standins       *StandinProvider
 	Surface        []SurfaceMutation
 	Resources      []string

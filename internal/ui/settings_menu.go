@@ -18,6 +18,7 @@ func (a *App) settingsMenu() tea.Cmd {
 		{"appearance", "category.appearance", "themes, transparency, thinking, mouse"},
 		{"terminals", "category.terminals", "pane dimensions, colors, shell"},
 		{"keys and editor", "category.keys", "leader, command bindings, editor"},
+		{"packages", "category.packages", "what the installed packages let you choose"},
 		{"all settings", "edit", "config.yaml"},
 	}}
 	return nil
@@ -34,14 +35,15 @@ func (a *App) settingsCategory(category string) {
 		"terminals":   {"terminal.overlay_width", "terminal.overlay_height", "terminal.split_width", "terminal.background", "terminal.foreground", "terminal.scrollback", "terminal.directory", "shell"},
 		"keys":        {"leader", "bindings", "keys", "keymaps", "key_timeout", "escape_cancels", "editor", "clipboard"},
 	}
-	encoded, _ := json.Marshal(a.Config)
-	var data map[string]any
-	_ = json.Unmarshal(encoded, &data)
+	defined, unknown := a.packageSettings()
+	groups["packages"] = defined
+	data := settingValues(a.Config)
 	items := []item{}
 	for _, key := range groups[category] {
 		var value any = data
 		for _, part := range strings.Split(key, ".") {
-			value = value.(map[string]any)[part]
+			group, _ := value.(map[string]any)
+			value = group[part]
 		}
 		b, _ := json.Marshal(value)
 		if key == "context" {
@@ -58,6 +60,11 @@ func (a *App) settingsCategory(category string) {
 			}
 		}
 		items = append(items, item{Label: key, Value: key, Detail: detail})
+	}
+	if category == "packages" {
+		for _, path := range unknown {
+			items = append(items, item{path, "edit", "no setting of this package · edit config.yaml"})
+		}
 	}
 	items = append(items, item{"edit config.yaml", "edit", "all values, custom palettes and key bindings"})
 	a.popup = &menu{Kind: "settings", Title: "settings · " + category, Hints: "e edits config.yaml", Items: items}
