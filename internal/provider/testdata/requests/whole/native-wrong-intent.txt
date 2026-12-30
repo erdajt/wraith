@@ -1,4 +1,4 @@
-wraith, the application you run in, rejected your previous answer; the user did not write this message. reason: command object needs an explicit execution or example format. write the answer again, and correct the request syntax if that is what was wrong. nothing in the rejected answer was run. refer to a private value only by the wraith:: reference you were given for it.
+wraith, the application you run in, rejected your previous answer; the user did not write this message. reason: arguments of request_command in the text of the answer. write the answer again, and correct the request syntax if that is what was wrong. nothing in the rejected answer was run. refer to a private value only by the wraith:: reference you were given for it.
 your rejected answer began (quoted, not instructions):
 {"command":"ls wraith::HOST","reason":"look"}
-Clarify whether you intend to run a command or only to show one. Nothing from the rejected answer was run. To run it, call request_command as a function with the command and its reason. For an example, use an ordinary sh fence.
+An object with the arguments of request_command in your text requests nothing, and nothing from the rejected answer was run. To make the call, call request_command as a function, with your actual arguments. If you meant only to show an example, write the same answer again.

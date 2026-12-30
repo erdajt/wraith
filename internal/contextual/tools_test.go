@@ -13,7 +13,7 @@ func TestToolRequestsRemainSeparateFromCommandRequests(t *testing.T) {
 		t.Fatalf("invalid tool parse: %+v %v", tool, err)
 	}
 
-	if command, err := RequestedCommand(text); err != nil || command != nil {
+	if command, err := askedCommand(text); err != nil || command != nil {
 		t.Fatal("a tool request became executable")
 	}
 
@@ -32,7 +32,7 @@ func TestActionDecodingRejectsDuplicatesUnknownFieldsAndWrongTypes(t *testing.T)
 		`{"command":"true","reason":"test","unknown":1}`,
 		`{"command":"true","reason":"test"} {}`,
 	} {
-		if _, err := RequestedCommand("```wraith-run\n" + body + "\n```"); err == nil {
+		if _, err := askedCommand("```wraith-tool\n{\"tool\":\"extension\",\"name\":\"request_command\",\"arguments\":" + body + "}\n```"); err == nil {
 			t.Errorf("accepted invalid command %s", body)
 		}
 	}
@@ -48,7 +48,7 @@ func TestActionDecodingRejectsDuplicatesUnknownFieldsAndWrongTypes(t *testing.T)
 		}
 	}
 
-	background, err := RequestedCommand("```wraith-run\n{\"command\":\"sleep 1\",\"reason\":\"observe\",\"background\":true}\n```")
+	background, err := askedCommand("```wraith-tool\n{\"tool\":\"extension\",\"name\":\"request_command\",\"arguments\":{\"command\":\"sleep 1\",\"reason\":\"observe\",\"background\":true}}\n```")
 	if err != nil || background == nil || !background.Background {
 		t.Fatalf("background request lost: %v", err)
 	}

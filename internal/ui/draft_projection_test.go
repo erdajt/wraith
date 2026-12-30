@@ -82,7 +82,7 @@ func TestDraftProjectionRetainsSourceWhenTheAnswerEnds(t *testing.T) {
 	a.receive(streamMsg{Chunk: ollama.Response{Message: session.Message{Role: "assistant", Content: "before\n\n"}, Drafts: []ollama.CallDelta{{Name: "request_command", Arguments: arguments}}}})
 	a.refreshDrafts(a.drafts)
 	old := a.drafts.sources[0]
-	a.receive(streamMsg{Final: true, Chunk: said("before\n\n```wraith-run\n" + arguments + "\n```")})
+	a.receive(streamMsg{Final: true, Chunk: said("before\n\n```wraith-tool\n{\"tool\":\"extension\",\"name\":\"request_command\",\"arguments\":" + arguments + "}\n```")})
 	last := a.Session.Messages[len(a.Session.Messages)-1]
 	if a.drafts.text != "before\n\n" || a.drafts.sources[0] != old || last.Content != "before" || last.Call == nil || string(last.Call.Arguments) != arguments {
 		t.Fatalf("the end of the answer retargeted the received source or changed what is saved: %+v", last)

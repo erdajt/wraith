@@ -15,7 +15,7 @@ import (
 func TestAmbiguousCommandRepairRequiresModelToChooseIntent(t *testing.T) {
 	t.Parallel()
 	object := `{"command":"printf ready","reason":"check output"}`
-	for _, malformed := range []string{object, "the object is\n```json\n" + object + "\n```\nwhich asks for nothing yet.", "```text\nwraith-run " + object + "\n```", "```sh\nwraith-tool {\"tool\":\"extension\",\"name\":\"request_command\",\"arguments\":" + object + "}\n```"} {
+	for _, malformed := range []string{object, "the object is\n```json\n" + object + "\n```", "```wraith-run\n{\n\"command\":\"printf ready\",\n\"reason\":\"check output\"\n}\n```", "```wraith-run\n" + object + "\n```\n\n```wraith-tool\n{\"tool\":\"extension\",\"name\":\"request_command\",\"arguments\":" + object + "}\n```", "```text\nwraith-tool {\"tool\":\"extension\",\"name\":\"request_command\",\"arguments\":" + object + "}\n```", "```sh\nwraith-tool {\"tool\":\"extension\",\"name\":\"request_command\",\"arguments\":" + object + "}\n```"} {
 		for _, execute := range []bool{false, true} {
 			t.Run(malformed+"/"+map[bool]string{false: "example", true: "execution"}[execute], func(t *testing.T) {
 				t.Parallel()
@@ -30,12 +30,12 @@ func TestAmbiguousCommandRepairRequiresModelToChooseIntent(t *testing.T) {
 					content := malformed
 					if calls > 1 {
 						feedback := req.Messages[len(req.Messages)-1].Content
-						if !strings.Contains(feedback, "Only when requesting execution") || !strings.Contains(feedback, "For an example") {
+						if !strings.Contains(feedback, "fenced wraith-tool block") || strings.HasPrefix(malformed, "{") && !strings.Contains(feedback, "If you meant only to show an example, write the same answer again") {
 							t.Fatal("repair must preserve both possible intents")
 						}
 						content = "```sh\nprintf ready\n```"
 						if execute {
-							content = "```wraith-run\n" + object + "\n```"
+							content = "```wraith-tool\n{\"tool\":\"extension\",\"name\":\"request_command\",\"arguments\":" + object + "}\n```"
 						}
 					}
 					data, _ := json.Marshal(ollama.Response{Done: true, Message: session.Message{Role: "assistant", Content: content}})
@@ -44,7 +44,7 @@ func TestAmbiguousCommandRepairRequiresModelToChooseIntent(t *testing.T) {
 				result, err := client.ChatWithRepair(t.Context(), ollama.Request{Offers: offers(nil)}, func(update StreamUpdate) {
 					if update.Retry > 0 {
 						retries++
-						if request, _ := contextual.RequestedCommand(update.Rejected.Content); request != nil {
+						if _, call, _ := contextual.Take(update.Rejected.Content); call != nil {
 							t.Fatal("rejected answer became actionable")
 						}
 					}
@@ -67,8 +67,8 @@ func TestExamplesAndNonAgentRequestsDoNotTriggerIntentRepair(t *testing.T) {
 		{"shell", "```sh\nprintf ready\n```", ollama.Request{Offers: offers(nil)}},
 		{"placeholder", "```json\n{\"command\":\"curl <TARGET>\",\"reason\":\"example\"}\n```", ollama.Request{Offers: offers(nil)}},
 		{"placeholder in a fence", "```text\nwraith-tool {\"tool\":\"extension\",\"name\":\"request_command\",\"arguments\":{\"command\":\"curl {{TARGET}}\",\"reason\":\"example\"}}\n```\n", ollama.Request{Offers: offers(nil)}},
+		{"arguments in the middle", "write it as\n```json\n{\"command\":\"printf ready\",\"reason\":\"example\"}\n```\nand save the file.", ollama.Request{Offers: offers(nil)}},
 		{"no commands offered", `{"command":"printf ready","reason":"example"}`, ollama.Request{Offers: ollama.Offers(recordedTools(t))}},
-		{"a block of no command offered", "```text\nwraith-tool {\"tool\":\"extension\",\"name\":\"request_command\",\"arguments\":{\"command\":\"printf ready\",\"reason\":\"example\"}}\n```\n", ollama.Request{Offers: ollama.Offers(recordedTools(t))}},
 		{"nothing offered", `{"command":"printf ready","reason":"example"}`, ollama.Request{}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -85,6 +85,22 @@ func TestExamplesAndNonAgentRequestsDoNotTriggerIntentRepair(t *testing.T) {
 				t.Fatalf("unexpected repair: calls=%d err=%v content=%q", calls, err, result.Message.Content)
 			}
 		})
+	}
+}
+
+// TestAnObjectWrittenAgainIsTheAnswer asks once whether an answer that ends with the arguments of a tool meant a request.
+func TestAnObjectWrittenAgainIsTheAnswer(t *testing.T) {
+	t.Parallel()
+	client := New(config.Default())
+	calls, content := 0, "```json\n{\"command\":\"printf ready\",\"reason\":\"example\"}\n```"
+	client.HTTP.Transport = transport(func(r *http.Request) (*http.Response, error) {
+		calls++
+		data, _ := json.Marshal(ollama.Response{Done: true, Message: session.Message{Role: "assistant", Content: content}})
+		return response(string(data)), nil
+	})
+	result, err := client.ChatWithRepair(t.Context(), ollama.Request{Offers: offers(nil)}, nil)
+	if err != nil || calls != 2 || len(result.Calls) != 0 || result.Message.Content != content {
+		t.Fatalf("the answer was not taken as it was meant: calls=%d err=%v %+v", calls, err, result)
 	}
 }
 

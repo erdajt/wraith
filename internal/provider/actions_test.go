@@ -44,7 +44,7 @@ func TestActionTransportSelectionAndPolicy(t *testing.T) {
 				t.Fatal("wrong tool transport")
 			}
 			policy := prepared.Messages[0].Content
-			if tc.native && (strings.Contains(policy, "fenced wraith-run") || strings.Contains(policy, "fenced wraith-tool")) {
+			if tc.native && strings.Contains(policy, "fenced wraith-tool") {
 				t.Fatal("native policy retained text protocol instructions")
 			}
 		})
@@ -91,14 +91,14 @@ func TestAServerThatRefusesToolsIsAskedWithoutThem(t *testing.T) {
 			refused.StatusCode = http.StatusBadRequest
 			return refused, nil
 		}
-		chunk, _ := json.Marshal(map[string]any{"choices": []any{map[string]any{"index": 0, "delta": map[string]string{"content": "looking\n\n```wraith-run\n{\"command\":\"ls\",\"reason\":\"look\"}\n```"}, "finish_reason": "stop"}}})
+		chunk, _ := json.Marshal(map[string]any{"choices": []any{map[string]any{"index": 0, "delta": map[string]string{"content": "looking\n\n```wraith-tool\n{\"tool\":\"extension\",\"name\":\"request_command\",\"arguments\":{\"command\":\"ls\",\"reason\":\"look\"}}\n```"}, "finish_reason": "stop"}}})
 		return response("data: " + string(chunk) + "\n\ndata: [DONE]\n\n"), nil
 	})
 	request := ollama.Request{Model: "small", Offers: offers(nil), Options: ollama.Options{Predict: 256, Context: 100000}, Messages: []session.Message{{Role: "user", Content: "look"}}}
 	for range 2 {
 		var streamed strings.Builder
 		result, err := client.ChatWithRepair(t.Context(), request, func(update StreamUpdate) { streamed.WriteString(update.Chunk.Message.Content) })
-		if err != nil || (result.Note != "") != (len(offered) == 2) || len(result.Calls) != 1 || result.Calls[0].Name != "request_command" || result.Message.Content != "looking" || strings.Contains(streamed.String(), "wraith-run") {
+		if err != nil || (result.Note != "") != (len(offered) == 2) || len(result.Calls) != 1 || result.Calls[0].Name != "request_command" || result.Message.Content != "looking" || strings.Contains(streamed.String(), "wraith-tool") {
 			t.Fatalf("the call written as text was not taken: %+v, %q, %v", result, streamed.String(), err)
 		}
 	}

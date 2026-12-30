@@ -14,44 +14,43 @@ import (
 	"github.com/erdajt/wraith/internal/modeltool"
 )
 
-type ActionProtocolError struct{ Target string }
+// ActionProtocolError is a request a model wrote where none is taken: as an object in its text, which names a tool or
+// holds the arguments of Tool, or as a block whose object does not say which tool it asks for.
+type ActionProtocolError struct {
+	Tool  string
+	Block bool
+}
 
-// Error describes a request sent through the wrong action channel.
+// Error describes a request that was written where none is taken.
 func (e *ActionProtocolError) Error() string {
-	switch e.Target {
-	case "output":
-		return "tool request sent as a command request"
-	case "command":
-		return "command object without its tool and name"
-	case "intent":
-		return "command object needs an explicit execution or example format"
-	case "tool":
-		return "tool object in the text of the answer"
+	switch {
+	case e.Block:
+		return "tool request without its tool and name"
+	case e.Tool != "":
+		return "arguments of " + e.Tool + " in the text of the answer"
 	default:
-		return "action request used the wrong channel"
+		return "tool object in the text of the answer"
 	}
 }
 
-// Correction returns model feedback for correcting the action channel, which a model that calls functions corrects by
-// calling one.
+// Correction tells a model how to make the call, which one that calls functions does by calling one.
 func (e *ActionProtocolError) Correction(native bool) string {
-	switch {
-	case native && e.Target == "tool":
-		return "A tool object in your text requests nothing, and nothing from the rejected answer was run. To make the call, call the tool it names as a function, with your actual arguments. If you meant only to show an example, say so in words instead."
-	case native && e.Target != "":
-		return "Clarify whether you intend to run a command or only to show one. Nothing from the rejected answer was run. To run it, call request_command as a function with the command and its reason. For an example, use an ordinary sh fence."
+	object, tool, name := "A tool object", "the tool it names", "<advertised name>"
+	if e.Tool != "" {
+		object, tool, name = "An object with the arguments of "+e.Tool, e.Tool, e.Tool
 	}
-	switch e.Target {
-	case "output":
-		return "This is a tool request. Keep the object and place it in a fenced wraith-tool block. Do not wrap it in a command or request shell execution."
-	case "command":
-		return "A shell command is requested with this object in a fenced wraith-tool block, with your actual values: " + commandForm + ". Nothing from the rejected answer was executed."
-	case "intent":
-		return "Clarify whether you intend to request execution or only illustrate a command. Nothing from the rejected answer was executed. For an example, use an ordinary sh fence with shell text only. Only when requesting execution, use this exact block structure with your actual command and reason:\n```wraith-tool\n" + commandForm + "\n```\nDo not wrap the request marker in a text, json or shell fence. Do not request execution for hypothetical or incomplete examples. To show the format itself, say it in words."
-	case "tool":
-		return "A tool object outside a request block requests nothing, and nothing from the rejected answer was run. To request the tool, answer with the object alone in a fenced wraith-tool block, in this exact structure with the advertised name and your actual arguments:\n```wraith-tool\n{\"tool\":\"extension\",\"name\":\"<advertised name>\",\"arguments\":{}}\n```\nDo not wrap the block in a text or json fence. If you meant only to show an example, say so in words instead."
+	form := `{"tool":"extension","name":"` + name + `","arguments":{}}`
+	example := " If you meant only to show an example, say so in words, or show a command alone in an ordinary sh fence."
+	if e.Tool != "" {
+		example = " If you meant only to show an example, write the same answer again."
+	}
+	switch {
+	case native:
+		return object + " in your text requests nothing, and nothing from the rejected answer was run. To make the call, call " + tool + " as a function, with your actual arguments." + example
+	case e.Block:
+		return "A tool is requested with this object in a fenced wraith-tool block, with the advertised name and your actual arguments: " + form + ". Nothing from the rejected answer was run."
 	default:
-		return ""
+		return object + " outside a request block requests nothing, and nothing from the rejected answer was run. To request the tool, answer with the object alone in a fenced wraith-tool block, in this exact structure with your actual name and arguments:\n```wraith-tool\n" + form + "\n```\nDo not wrap the block in a text or json fence." + example
 	}
 }
 
@@ -108,29 +107,14 @@ func decodeObject(text string, out any) error {
 		return errors.New("action request has trailing data: the block holds the one object and nothing after its closing brace")
 	}
 
-	switch out.(type) {
-	case *CommandRequest:
-		if seen["tool"] && !seen["command"] {
-			return &ActionProtocolError{Target: "output"}
-		}
-	case *ToolRequest:
-		if seen["command"] && !seen["tool"] {
-			return &ActionProtocolError{Target: "command"}
-		}
+	if _, request := out.(*ToolRequest); request && !seen["tool"] {
+		return &ActionProtocolError{Block: true}
 	}
 
 	d = json.NewDecoder(strings.NewReader(text))
 	d.DisallowUnknownFields()
 	if err = d.Decode(out); err != nil {
 		return errors.New("invalid action fields or value types" + misfit(text, out))
-	}
-	if request, ok := out.(*ToolRequest); ok {
-		for field := range seen {
-			extensionField := field == "name" || field == "arguments"
-			if field != "tool" && ((request.Tool == "extension" && !extensionField) || (request.Tool != "extension" && extensionField)) {
-				return errors.New("a tool request holds these three fields and nothing else: {\"tool\":\"extension\",\"name\":\"...\",\"arguments\":{}}")
-			}
-		}
 	}
 	return nil
 }

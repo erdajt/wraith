@@ -36,17 +36,21 @@ func answered(messages []session.Message, i int) bool {
 }
 
 // display returns a message as the conversation shows it. a request that was answered is left out:
-// the row under it names the command or tool with what came of it.
+// the row under it names the command or tool with what came of it. what else the text holds stays.
 // job names are written in before a request fence becomes the label that stands for it.
 func display(messages []session.Message, i int) string {
-	written := contextual.Put(messages[i])
-	if messages[i].Role == "assistant" {
+	m, show := messages[i], contextual.DisplayContent
+	if answered(messages, i) {
+		if m.Call == nil {
+			show = contextual.DisplayAnswered
+		}
+		m.Call = nil
+	}
+	written := contextual.Put(m)
+	if m.Role == "assistant" {
 		written = mentioned(messages, written)
 	}
-	content := contextual.DisplayContent(written)
-	if answered(messages, i) {
-		content = contextual.DisplayAnswered(written)
-	}
+	content := show(written)
 	return strings.Trim(strings.TrimRight(content, " \t\n"), "\n")
 }
 

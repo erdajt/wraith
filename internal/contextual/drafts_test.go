@@ -32,20 +32,19 @@ func streamed(content string, size int) (text string, calls []ollama.CallDelta) 
 // TestWritingSeparatesTextFromCallsHoweverItArrives gives the same text and calls for every way to cut a stream.
 func TestWritingSeparatesTextFromCallsHoweverItArrives(t *testing.T) {
 	run, tool := `{"command":"printf 'é'","reason":"look"}`, `{"path":"main.py","content":"é\n  "}`
-	example := "```sh\nwraith-run {}\n```\n````example\n```wraith-tool\n{}\n```\n````\n"
+	example := "```sh\nwraith-tool {}\n```\n````example\n```wraith-tool\n{}\n```\n````\n"
 	envelope := `{"tool":"extension","name":"write","arguments":` + tool + `}`
 	for _, tc := range []struct {
 		name, content, text string
 		calls               []ollama.CallDelta
 	}{
 		{"no request", "évidence `code`\n\n" + example + "wraiths are ``quoted``", "évidence `code`\n\n" + example + "wraiths are ``quoted``", nil},
-		{"command", "before\n```wraith-run\n" + run + "\n```\nafter", "before\nafter", []ollama.CallDelta{{Name: "request_command", Arguments: run + "\n"}}},
-		{"command as a tool", "before\n```wraith-tool\n" + `{"tool":"extension","name":"request_command","arguments":` + run + "}\n```\nafter", "before\nafter", []ollama.CallDelta{{Name: "request_command", Arguments: run}}},
-		{"crlf tildes", "before\r\n~~~wraith-run\r\n" + run + "\r\n~~~\r\nafter\r\n", "before\r\nafter\r\n", []ollama.CallDelta{{Name: "request_command", Arguments: run + "\r\n"}}},
+		{"command", "before\n```wraith-tool\n" + `{"tool":"extension","name":"request_command","arguments":` + run + "}\n```\nafter", "before\nafter", []ollama.CallDelta{{Name: "request_command", Arguments: run}}},
+		{"crlf tildes", "before\r\n~~~wraith-tool\r\n" + envelope + "\r\n~~~\r\nafter\r\n", "before\r\nafter\r\n", []ollama.CallDelta{{Name: "write", Arguments: tool}}},
 		{"tool", example + "```wraith-tool\n" + envelope + "\n```", example, []ollama.CallDelta{{Name: "write", Arguments: tool}}},
 		{"name last", `wraith-tool {"arguments":` + tool + `,"name":"write","tool":"extension"}` + "\ntext", "text", []ollama.CallDelta{{Name: "write", Arguments: tool}}},
-		{"two", "```wraith-run\n" + run + "\n```\nbetween\n```wraith-tool\n" + envelope + "\n```\n", "between\n", []ollama.CallDelta{{Name: "request_command", Arguments: run + "\n"}, {Index: 1, Name: "write", Arguments: tool}}},
-		{"about the marker", "about it\nwraith-run is the marker of a request.\nit has two fields.", "about it\nwraith-run is the marker of a request.\nit has two fields.", nil},
+		{"two", "```wraith-tool\n{\"tool\":\"extension\",\"name\":\"request_command\",\"arguments\":" + run + "}\n```\nbetween\n```wraith-tool\n" + envelope + "\n```\n", "between\n", []ollama.CallDelta{{Name: "request_command", Arguments: run}, {Index: 1, Name: "write", Arguments: tool}}},
+		{"about the marker", "about it\nwraith-tool is the marker of a request.\nit has two fields.", "about it\nwraith-tool is the marker of a request.\nit has two fields.", nil},
 		{"unfinished", "before\n```wraith-tool\n" + envelope[:len(envelope)-6], "before\n", []ollama.CallDelta{{Name: "write", Arguments: tool[:len(tool)-5]}}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -67,7 +66,7 @@ func TestWritingSeparatesTextFromCallsHoweverItArrives(t *testing.T) {
 // TestWritingShowsNoRequestAsText never lets a piece of a request through as text, not even for a moment.
 func TestWritingShowsNoRequestAsText(t *testing.T) {
 	var w Writing
-	content := "looking.\n\n```wraith-run\n{\"command\":\"ls\",\"reason\":\"look\"}\n```\n"
+	content := "looking.\n\n```wraith-tool\n{\"tool\":\"extension\",\"name\":\"request_command\",\"arguments\":{\"command\":\"ls\",\"reason\":\"look\"}}\n```\n"
 	for n := range len(content) {
 		if text, _ := w.Take(content[:n], false); strings.ContainsAny(text, "`w{") {
 			t.Fatalf("a piece of the request was shown: %q", text)
@@ -93,7 +92,7 @@ func TestWritingReadsALongRequestInSteps(t *testing.T) {
 
 // TestWritingBoundsTheCallsItShows drops the requests past the most an answer may make, from the text too.
 func TestWritingBoundsTheCallsItShows(t *testing.T) {
-	text, calls := streamed(strings.Repeat("wraith-run {}\n", ollama.MaxCalls+2)+"text", 5)
+	text, calls := streamed(strings.Repeat("wraith-tool {\"tool\":\"extension\",\"name\":\"request_command\",\"arguments\":{}}\n", ollama.MaxCalls+2)+"text", 5)
 	if len(calls) != ollama.MaxCalls || text != "text" {
 		t.Fatalf("%d calls, %q", len(calls), text)
 	}
@@ -104,7 +103,7 @@ func TestUnclearToolRequestsAreNotNamed(t *testing.T) {
 	for _, body := range []string{
 		`{"tool":"extension","name":"wri`, `{"tool":"unknown","name":"write","arguments":{}}`,
 		`{"name":"write","arguments":{},"tool":"extension`,
-		`{"tool":"extension","name":"wraith-run","arguments":{}}`,
+		`{"tool":"extension","name":"wraith-tool","arguments":{}}`,
 		`{"tool":"extension","name":"write","arguments":{},"name":"other"}`,
 		`{"tool":"extension","name":"write","arguments":{"x":"` + strings.Repeat("x", modeltool.MaxArguments) + `"}}`,
 	} {
@@ -114,15 +113,13 @@ func TestUnclearToolRequestsAreNotNamed(t *testing.T) {
 	}
 }
 
-// TestAnAnswerThatEndsEarlyKeepsAllButItsRequests leaves examples and talk about requests in the text.
+// TestAnAnswerThatEndsEarlyKeepsAllButItsRequests leaves talk about requests in the text.
 func TestAnAnswerThatEndsEarlyKeepsAllButItsRequests(t *testing.T) {
-	example := "scan it:\n```wraith-run\n{\"command\":\"nmap <TARGET>\",\"reason\":\"look\"}\n```\nthen"
 	for content, want := range map[string]string{
-		example: example,
-		"wraith-run is the marker.\nit has two fields.":                            "wraith-run is the marker.\nit has two fields.",
-		"hello\n\n```wraith-run\n{\"command\":\"rm -r build":                       "hello",
-		"hello\n\nwraith-tool {\"tool\":\"extension\",\"name\":\"wri":              "hello",
-		"hello\n\n```sh\nls\n```\n\n```wraith-tool\n{\"tool\":\"extension\"}\n```": "hello\n\n```sh\nls\n```",
+		"wraith-tool is the marker.\nit has two fields.": "wraith-tool is the marker.\nit has two fields.",
+		"hello\n\n```wraith-tool\n{\"tool\":\"extension\",\"name\":\"request_command\",\"arguments\":{\"command\":\"rm -r build": "hello",
+		"hello\n\nwraith-tool {\"tool\":\"extension\",\"name\":\"wri":                                                            "hello",
+		"hello\n\n```sh\nls\n```\n\n```wraith-tool\n{\"tool\":\"extension\"}\n```":                                               "hello\n\n```sh\nls\n```",
 	} {
 		if got := WithoutRequests(content); got != want {
 			t.Errorf("%q kept %q", content, got)

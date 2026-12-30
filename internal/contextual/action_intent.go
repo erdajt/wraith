@@ -2,33 +2,31 @@ package contextual
 
 import (
 	"encoding/json"
+	"regexp"
 	"slices"
 	"strings"
 
 	"github.com/erdajt/wraith/internal/editor"
+	"github.com/erdajt/wraith/internal/ollama"
 )
 
-// UnclearIntent identifies tool objects, and where commands may be requested those of commands, written outside their
-// request block. they need clarification and are never made actionable as they stand.
-func UnclearIntent(content string, commands bool) error {
-	for _, section := range commandSections(content, "wraith-run") {
-		if commands && section.complete && section.suggestion && !placeholder.MatchString(section.text) {
-			return &ActionProtocolError{Target: "intent"}
-		}
-	}
+var (
+	slot        = regexp.MustCompile(`<[A-Za-z][A-Za-z0-9_-]*>|\{\{\s*[A-Za-z_][A-Za-z0-9_-]*\s*\}\}`)
+	stub        = regexp.MustCompile(`\b(?:YOUR_[A-Z_]+|REPLACE_ME|TARGET_IP_OR_HOST)\b`)
+	placeholder = regexp.MustCompile(slot.String() + "|" + stub.String())
+)
+
+// UnclearIntent finds an object that names a tool outside a request block, and one the answer ends with that holds the
+// arguments of an offered tool. it needs clarification and is never made actionable as it stands.
+func UnclearIntent(content string, offers []ollama.Offer) error {
 	for _, section := range commandSections(content, "wraith-tool") {
 		var request ToolRequest
-		if !section.complete || !section.suggestion || placeholder.MatchString(section.text) || decodeObject(section.text, &request) != nil {
-			continue
-		}
-		switch {
-		case request.Name != CommandTool:
-			return &ActionProtocolError{Target: "tool"}
-		case commands:
-			return &ActionProtocolError{Target: "intent"}
+		if section.complete && section.suggestion && !placeholder.MatchString(section.text) && decodeObject(section.text, &request) == nil {
+			return &ActionProtocolError{}
 		}
 	}
 
+	end := strings.TrimRight(content, "`~ \t\r\n")
 	candidates := strings.Split(content, "\n")
 	for _, block := range editor.Blocks(content) {
 		if block.Language == "" || block.Language == "json" || block.Language == "text" {
@@ -45,40 +43,37 @@ func UnclearIntent(content string, commands bool) error {
 		if json.Unmarshal([]byte(candidate), &object) != nil {
 			continue
 		}
-		if commands && object["command"] != nil && object["reason"] != nil {
-			return &ActionProtocolError{Target: "intent"}
-		}
 		if object["tool"] != nil {
-			return &ActionProtocolError{Target: "tool"}
+			return &ActionProtocolError{}
+		}
+		if tool := argumentsOf(candidate, offers); tool != "" && strings.HasSuffix(end, candidate) {
+			return &ActionProtocolError{Tool: tool}
 		}
 	}
 	return nil
 }
 
-// OneFence gives a request the block of its kind, so a slip in how it is written costs no second answer:
-// an object in the other kind's block changes fence, a marker on a line of its own above a json fence becomes
-// the block it names, and an answer that ends with a request object in a plain or json fence ends with that request.
-func OneFence(content string) string {
-	content = closed(hoisted(content))
-	for _, fences := range [][2]string{{"wraith-run", "wraith-tool"}, {"wraith-tool", "wraith-run"}} {
-		sections := commandSections(content, fences[0])
-		for i := len(sections) - 1; i >= 0; i-- {
-			section := sections[i]
-			var object map[string]json.RawMessage
-			if !section.complete || section.suggestion || json.Unmarshal([]byte(section.text), &object) != nil {
-				continue
+// argumentsOf names the offered tool whose arguments an object is, if it is only one. a tool that needs a single field is
+// left out: an object with that field may be anything.
+func argumentsOf(object string, offers []ollama.Offer) string {
+	name := ""
+	for _, offer := range offers {
+		var needs struct{ Required []string }
+		if json.Unmarshal(offer.Parameters, &needs) == nil && len(needs.Required) > 1 && offer.Check(json.RawMessage(object)) == nil {
+			if name != "" {
+				return ""
 			}
-			other := "command"
-			if fences[0] == "wraith-run" {
-				other = "tool"
-			}
-			if own := map[string]string{"tool": "command", "command": "tool"}[other]; object[other] != nil && object[own] == nil {
-				block := strings.Replace(content[section.start:section.end], fences[0], fences[1], 1)
-				content = content[:section.start] + block + content[section.end:]
-			}
+			name = offer.Name
 		}
 	}
-	return content
+	return name
+}
+
+// OneFence gives a request the block it belongs in, so a slip in how it is written costs no second answer: a marker on
+// a line of its own above a json fence becomes the block it names, and an answer that ends with a request object in a
+// plain or json fence ends with that request.
+func OneFence(content string) string {
+	return closed(hoisted(content))
 }
 
 // hoisted moves a marker that stands alone on the line above a plain or json fence onto that fence.
@@ -93,7 +88,7 @@ func hoisted(content string) string {
 			if line == fence {
 				fence = ""
 			}
-		case line == "wraith-run" || line == "wraith-tool":
+		case line == "wraith-tool":
 			open := i + 1
 			for open < len(lines) && strings.TrimSpace(lines[open]) == "" {
 				open++
@@ -120,8 +115,7 @@ func hoisted(content string) string {
 	return out.String()
 }
 
-// closed names the fence an answer ends with when its body is a request object and nothing else: the fields
-// of a command request with its command and reason, or those of a tool request with its tool.
+// closed names the fence an answer ends with when its body is a request object and nothing else.
 // a body with a slot left to fill, or under a fence opened earlier and never closed, is an example and is left alone.
 func closed(content string) string {
 	lines := strings.SplitAfter(strings.TrimRight(content, " \t\r\n"), "\n")
@@ -138,17 +132,11 @@ func closed(content string) string {
 	}
 	var object map[string]json.RawMessage
 	body := strings.Join(lines[open+1:last], "")
-	if json.Unmarshal([]byte(body), &object) != nil || placeholder.MatchString(body) {
-		return content
-	}
-	marker, fields := "wraith-run", []string{"title", "command", "reason", "background", "notify"}
-	if object["tool"] != nil {
-		marker, fields = "wraith-tool", []string{"tool", "name", "arguments"}
-	} else if object["command"] == nil || object["reason"] == nil {
+	if json.Unmarshal([]byte(body), &object) != nil || placeholder.MatchString(body) || object["tool"] == nil {
 		return content
 	}
 	for field := range object {
-		if !slices.Contains(fields, field) {
+		if !slices.Contains([]string{"tool", "name", "arguments"}, field) {
 			return content
 		}
 	}
@@ -161,6 +149,6 @@ func closed(content string) string {
 	if fences%2 != 0 {
 		return content
 	}
-	lines[open] = strings.Replace(lines[open], strings.TrimSpace(lines[open]), "```"+marker, 1)
+	lines[open] = strings.Replace(lines[open], strings.TrimSpace(lines[open]), "```wraith-tool", 1)
 	return strings.Join(lines, "") + "\n"
 }

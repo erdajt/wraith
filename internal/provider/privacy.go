@@ -130,9 +130,8 @@ func (c *Client) privateRequest(request ollama.Request) (*Client, ollama.Request
 		request.Messages = contextual.NativeHistory(request.Messages, request.Tools)
 	}
 
-	correction := (&contextual.ActionProtocolError{Target: request.RepairAction}).Correction(native)
-	if correction != "" && len(request.Messages) > 0 {
-		request.Messages[len(request.Messages)-1].Content += "\n" + correction
+	if request.Correct != nil && len(request.Messages) > 0 {
+		request.Messages[len(request.Messages)-1].Content += "\n" + request.Correct(native)
 	}
 
 	if form != "" {

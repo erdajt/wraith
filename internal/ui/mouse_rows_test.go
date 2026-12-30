@@ -146,7 +146,7 @@ func TestNativeDraftReleaseAllowsGrowthButNotReplacement(t *testing.T) {
 		a := fixture(t)
 		a.width, a.height = 100, 30
 		a.busy = true
-		a.partial = session.Message{Role: "assistant", Content: `wraith-run {"command":"old"}`}
+		a.partial = session.Message{Role: "assistant", Content: `wraith-tool {"tool":"extension","name":"request_command","arguments":{"command":"old"}}`}
 		draftsCommands(a).startDrafts(nil)
 		show(a, a.partial.Content)
 		pointer := nativeRowPointer(t, a, "draft-body", 0)
@@ -154,7 +154,7 @@ func TestNativeDraftReleaseAllowsGrowthButNotReplacement(t *testing.T) {
 		if replace {
 			draftsCommands(a).startDrafts(nil)
 		}
-		show(a, `wraith-run {"command":"old and new"}`)
+		show(a, `wraith-tool {"tool":"extension","name":"request_command","arguments":{"command":"old and new"}}`)
 		a.Update(nil)
 		a.View()
 		pointer.Action = tea.MouseActionRelease
@@ -200,7 +200,7 @@ func TestNativeRowSourceChangesStayCanceledWithoutPaint(t *testing.T) {
 			a.width, a.height, a.focus = 100, 30, "prompt"
 			a.Prompt.Set("unsent")
 			e := session.Evidence{ID: "123456781234567812345678", Kind: "waiting", Command: "printf x", Output: "one", Stats: &session.OutputStats{}, Page: &session.OutputPage{Lines: []session.OutputLine{{Number: 1, Text: "one"}}}}
-			a.Session.Messages = []session.Message{saved(`wraith-run {"command":"printf x","reason":"first"}`), e.Message()}
+			a.Session.Messages = []session.Message{saved(`wraith-tool {"tool":"extension","name":"request_command","arguments":{"command":"printf x","reason":"first"}}`), e.Message()}
 			section, index := "activity", 1
 			if change == "body" {
 				a.Session.Messages = []session.Message{{Role: "assistant", Content: "body"}}
@@ -228,7 +228,7 @@ func TestNativeRowSourceChangesStayCanceledWithoutPaint(t *testing.T) {
 			case "fold":
 				a.toggleThinking(1)
 			case "reason":
-				a.Session.Messages[0] = saved(`wraith-run {"command":"printf x","reason":"changed"}`)
+				a.Session.Messages[0] = saved(`wraith-tool {"tool":"extension","name":"request_command","arguments":{"command":"printf x","reason":"changed"}}`)
 			case "superseded":
 				a.Session.Messages = append(a.Session.Messages, session.Evidence{ID: e.ID, Kind: "finished"}.Message())
 			}

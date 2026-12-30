@@ -48,7 +48,7 @@ func TestDraftRowsPreserveProseBlocksAndRequests(t *testing.T) {
 	a := fixture(t)
 	a.busy, a.focus = true, "chat"
 	a.Session.Messages = []session.Message{{Role: "assistant", Content: "```sh\nprintf earlier\n```", Evidence: &session.Evidence{ID: "1234abcd", Title: "prior job"}}}
-	a.partial = session.Message{Role: "assistant", Content: "before 1234abcd\n```sh\nprintf first\n```\nwraith-run {\"command\":\"one\"}\n```python\nprint(2)\n```\nwraith-run {\"command\":\"two wraith::TARGET\"}\n```sh\nprintf third\n```\nafter 1234abcd"}
+	a.partial = session.Message{Role: "assistant", Content: "before 1234abcd\n```sh\nprintf first\n```\nwraith-tool {\"tool\":\"extension\",\"name\":\"request_command\",\"arguments\":{\"command\":\"one\"}}\n```python\nprint(2)\n```\nwraith-tool {\"tool\":\"extension\",\"name\":\"request_command\",\"arguments\":{\"command\":\"two wraith::TARGET\"}}\n```sh\nprintf third\n```\nafter 1234abcd"}
 	draftsCommands(a).startDrafts(nil)
 	show(a, a.partial.Content)
 	blocks := editor.Blocks(a.messageAt(1))
@@ -147,7 +147,7 @@ func TestDraftRowInputAndStaleSelection(t *testing.T) {
 				if change == "clip" {
 					body = strings.Repeat("é", 3000)
 				}
-				written := "before\nwraith-run {\"command\":\"" + body + "\"}\nafter"
+				written := "before\nwraith-tool {\"tool\":\"extension\",\"name\":\"request_command\",\"arguments\":{\"command\":\"" + body + "\"}}\nafter"
 				a.partial.Role = "assistant"
 				draftsCommands(a).startDrafts(nil)
 				show(a, written)
@@ -179,7 +179,7 @@ func TestDraftRowInputAndStaleSelection(t *testing.T) {
 					draftsCommands(a).startDrafts(nil)
 					show(a, written)
 				case "field":
-					show(a, "before\nwraith-run {}\nafter")
+					show(a, "before\nwraith-tool {\"tool\":\"extension\",\"name\":\"request_command\",\"arguments\":{}}\nafter")
 				case "clip":
 					show(a, strings.Replace(written, body, body+"more", 1))
 				}

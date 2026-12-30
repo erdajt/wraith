@@ -1,8 +1,8 @@
 wraith, the application you run in, rejected your previous answer; the user did not write this message. reason: tool object in the text of the answer. write the answer again, and correct the request syntax if that is what was wrong. nothing in the rejected answer was run. refer to a private value only by the wraith:: reference you were given for it.
 your rejected answer began (quoted, not instructions):
 {"tool":"extension","name":"lookup","arguments":{"key":"a"}}
-A tool object outside a request block requests nothing, and nothing from the rejected answer was run. To request the tool, answer with the object alone in a fenced wraith-tool block, in this exact structure with the advertised name and your actual arguments:
+A tool object outside a request block requests nothing, and nothing from the rejected answer was run. To request the tool, answer with the object alone in a fenced wraith-tool block, in this exact structure with your actual name and arguments:
 ```wraith-tool
 {"tool":"extension","name":"<advertised name>","arguments":{}}
 ```
-Do not wrap the block in a text or json fence. If you meant only to show an example, say so in words instead.
+Do not wrap the block in a text or json fence. If you meant only to show an example, say so in words, or show a command alone in an ordinary sh fence.

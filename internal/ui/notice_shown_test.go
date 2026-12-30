@@ -20,7 +20,7 @@ func TestANoticeWordedForTheModelHasALineForTheUser(t *testing.T) {
 		told = string(raw)
 		return response(`{"done":true,"message":{"role":"assistant","content":"scanning fewer ports"}}`), nil
 	})
-	a.Session.Messages = []session.Message{{Role: "user", Content: "scan it"}, {Role: "assistant", Content: "```wraith-run\n{\"command\":\"nmap -p- 10.0.0.5\",\"reason\":\"all ports\"}\n```"}, {
+	a.Session.Messages = []session.Message{{Role: "user", Content: "scan it"}, {Role: "assistant", Content: "```wraith-tool\n{\"tool\":\"extension\",\"name\":\"request_command\",\"arguments\":{\"command\":\"nmap -p- 10.0.0.5\",\"reason\":\"all ports\"}}\n```"}, {
 		Role: "notice", Content: "the user did not run this request and asks for a change to it in the next message. command: nmap -p- 10.0.0.5", Shown: "the command was not run: you ask for a change to it",
 	}}
 	a.Prompt.Set("only the first thousand")

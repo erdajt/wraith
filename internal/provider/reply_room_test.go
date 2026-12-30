@@ -45,7 +45,7 @@ func TestAReplyIsGivenTheRoomTheContextHasLeft(t *testing.T) {
 // corrective answer on a reply the provider cut, whether it stopped inside a fence or inside a native call.
 func TestAReplyCutForLengthIsReturnedAsItStands(t *testing.T) {
 	for name, stream := range map[string]string{
-		"inside a fence":       `{"done":true,"done_reason":"length","message":{"role":"assistant","content":"half\n` + "```wraith-run\\n{\\\"command\\\":" + `"}}`,
+		"inside a fence":       `{"done":true,"done_reason":"length","message":{"role":"assistant","content":"half\n` + "```wraith-tool\\n{\\\"command\\\":" + `"}}`,
 		"inside a native call": `{"message":{"role":"assistant","content":"half","tool_calls":[{"function":{"name":"wraith_run_command","arguments":{"command":"printf"}}}]}}` + "\n" + `{"done":true,"done_reason":"length","message":{"role":"assistant","content":""}}`,
 	} {
 		t.Run(name, func(t *testing.T) {

@@ -43,7 +43,7 @@ func TestAReplyCutForRoomIsTakenUpAgain(t *testing.T) {
 		}
 		asked = append(asked, request)
 		if len(asked) == 1 {
-			return response(`{"done":true,"done_reason":"length","message":{"role":"assistant","content":"the first half\n` + "```wraith-run\\n{\\\"command\\\":\\\"printf" + `"}}` + "\n"), nil
+			return response(`{"done":true,"done_reason":"length","message":{"role":"assistant","content":"the first half\n` + "```wraith-tool\\n{\\\"command\\\":\\\"printf" + `"}}` + "\n"), nil
 		}
 		return response(`{"done":true,"done_reason":"stop","message":{"role":"assistant","content":"and the second half."}}` + "\n"), nil
 	})

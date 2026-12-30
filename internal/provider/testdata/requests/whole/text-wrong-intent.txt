@@ -1,8 +1,8 @@
-wraith, the application you run in, rejected your previous answer; the user did not write this message. reason: command object needs an explicit execution or example format. write the answer again, and correct the request syntax if that is what was wrong. nothing in the rejected answer was run. refer to a private value only by the wraith:: reference you were given for it.
+wraith, the application you run in, rejected your previous answer; the user did not write this message. reason: arguments of request_command in the text of the answer. write the answer again, and correct the request syntax if that is what was wrong. nothing in the rejected answer was run. refer to a private value only by the wraith:: reference you were given for it.
 your rejected answer began (quoted, not instructions):
 {"command":"ls wraith::HOST","reason":"look"}
-Clarify whether you intend to request execution or only illustrate a command. Nothing from the rejected answer was executed. For an example, use an ordinary sh fence with shell text only. Only when requesting execution, use this exact block structure with your actual command and reason:
+An object with the arguments of request_command outside a request block requests nothing, and nothing from the rejected answer was run. To request the tool, answer with the object alone in a fenced wraith-tool block, in this exact structure with your actual name and arguments:
 ```wraith-tool
-{"tool":"extension","name":"request_command","arguments":{"title":"three to six words naming the step","command":"the exact shell command","reason":"why this step is needed"}}
+{"tool":"extension","name":"request_command","arguments":{}}
 ```
-Do not wrap the request marker in a text, json or shell fence. Do not request execution for hypothetical or incomplete examples. To show the format itself, say it in words.
+Do not wrap the block in a text or json fence. If you meant only to show an example, write the same answer again.

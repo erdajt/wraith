@@ -64,40 +64,23 @@ func settledLines(content string) string {
 	line := strings.TrimSpace(content[start:])
 	mark := strings.TrimLeft(line, "`~")
 	fence := line != mark && (mark == "" || len(line)-len(mark) > 2)
-	if line == "" || fence || strings.HasPrefix("wraith-tool", line) || strings.HasPrefix("wraith-run", line) {
+	if line == "" || fence || strings.HasPrefix("wraith-tool", line) {
 		return content[:start]
 	}
 	return content
 }
 
-// example reports a request of an older build for a command that still has a value to fill in.
-func example(section commandSection) bool {
-	request, err := decodeRequest(section.text)
-	return err == nil && unfilled(request.Command)
-}
-
 // requestDrafts reads the requests of an answer that may not be finished, and its text without them. a line that
-// speaks of a marker and a command with a value to fill in are no requests and stay text.
+// speaks of the marker is no request and stays text.
 func requestDrafts(content string) (calls []ollama.CallDelta, text string) {
-	runs, tools := commandSections(content, "wraith-run"), commandSections(content, "wraith-tool")
 	var out strings.Builder
 	end := 0
-	for len(runs)+len(tools) > 0 {
-		command := len(tools) == 0 || len(runs) > 0 && runs[0].start < tools[0].start
-		var section commandSection
-		if command {
-			section, runs = runs[0], runs[1:]
-		} else {
-			section, tools = tools[0], tools[1:]
-		}
-		if section.suggestion || section.start < end {
+	for _, section := range commandSections(content, "wraith-tool") {
+		if section.suggestion {
 			continue
 		}
 		body, bare := strings.TrimSpace(section.raw), strings.HasPrefix(strings.TrimSpace(content[section.start:section.end]), "wraith-")
 		if bare && body != "" && body[0] != '{' {
-			continue
-		}
-		if command && section.complete && example(section) {
 			continue
 		}
 		out.WriteString(content[end:section.start])
@@ -107,14 +90,10 @@ func requestDrafts(content string) (calls []ollama.CallDelta, text string) {
 		}
 
 		call := ollama.CallDelta{Index: len(calls)}
-		if command {
-			call.Name, call.Arguments = CommandTool, section.raw
-		} else {
-			outer, arguments, err := modeltool.ReadArgumentEnvelope(section.raw, "arguments", "/tool", "/name")
-			tool, name := outer.Strings["/tool"], outer.Strings["/name"]
-			if err == nil && tool.Complete && tool.Text == "extension" && name.Complete && modeltool.ValidName(name.Text) {
-				call.Name, call.Arguments = name.Text, arguments
-			}
+		outer, arguments, err := modeltool.ReadArgumentEnvelope(section.raw, "arguments", "/tool", "/name")
+		tool, name := outer.Strings["/tool"], outer.Strings["/name"]
+		if err == nil && tool.Complete && tool.Text == "extension" && name.Complete && modeltool.ValidName(name.Text) {
+			call.Name, call.Arguments = name.Text, arguments
 		}
 		calls = append(calls, call)
 	}

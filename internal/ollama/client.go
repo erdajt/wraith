@@ -41,7 +41,7 @@ func (o Options) Reserve() int {
 type Request struct {
 	Capabilities     []string          `json:"-"`
 	Tools            []Tool            `json:"tools,omitempty"`
-	RepairAction     string            `json:"-"`
+	Correct          func(bool) string `json:"-"`
 	RunIDs           map[string]bool   `json:"-"`
 	CompactionTask   string            `json:"-"`
 	Offers           []Offer           `json:"-"`

@@ -30,8 +30,8 @@ func TestDraftRejectBlocksLateSuccess(t *testing.T) {
 	if a.partial.Content != "looking" {
 		t.Fatal("late delta passed stop barrier")
 	}
-	late := "```wraith-run\n{\"command\":\"printf unwanted\",\"reason\":\"late\"}\n```"
-	if request, err := contextual.RequestedCommand(late); err != nil || request == nil {
+	late := "```wraith-tool\n{\"tool\":\"extension\",\"name\":\"request_command\",\"arguments\":{\"command\":\"printf unwanted\",\"reason\":\"late\"}}\n```"
+	if _, call, err := contextual.Take(late); err != nil || call == nil {
 		t.Fatalf("invalid late command fixture: %v", err)
 	}
 	a.Update(streamMsg{Serial: a.streamSerial, Final: true, Chunk: said(late)})

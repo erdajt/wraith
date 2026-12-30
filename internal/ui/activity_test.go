@@ -106,11 +106,11 @@ func TestAnAgentRunReadsAsOneAnswer(t *testing.T) {
 
 	a.Session.Messages = append(a.Session.Messages,
 		session.Evidence{ID: agent, Kind: "result", Status: "completed", Tool: "agent", Command: call, Output: "created hi\n", Stats: &session.OutputStats{ElapsedMS: 10700}}.Message(),
-		saved("checking.\n\n```wraith-run\n{\"command\":\"cat hi\",\"reason\":\"verify the file\"}\n```\n"),
+		saved("checking.\n\n```wraith-tool\n{\"tool\":\"extension\",\"name\":\"request_command\",\"arguments\":{\"command\":\"cat hi\",\"reason\":\"verify the file\"}}\n```\n"),
 		session.Evidence{ID: check, Kind: "result", Status: "completed", Command: "cat hi", Output: "hello\n", Stats: &session.OutputStats{ElapsedMS: 6}}.Message(),
 		session.Message{Role: "assistant", Content: "it holds:\n\n```\nhello\n```"},
 		session.Message{Role: "user", Content: "thanks"},
-		session.Message{Role: "assistant", Content: "to see it again:\n\n```sh\ncat hi\n```\n\n```wraith-run\n{\"command\":\"rm hi\",\"reason\":\"tidy up\"}\n```\n"},
+		session.Message{Role: "assistant", Content: "to see it again:\n\n```sh\ncat hi\n```\n\n```wraith-tool\n{\"tool\":\"extension\",\"name\":\"request_command\",\"arguments\":{\"command\":\"rm hi\",\"reason\":\"tidy up\"}}\n```\n"},
 	)
 	text := shown(a)
 	want := "⠳⢶⠞ WRAITH  02\nstarting an agent.\n\nwaiting for its report.\n  ⎿ agent · create hi file · done · 10.7s · +1 line\n\nchecking.\n  ⎿ ran cat hi · exit 0 · +1 line\n\nit holds:\n\n╭─\n│ hello\n╰"

@@ -30,7 +30,7 @@ func TestMouseGuardKeepsSourceMutationsInvalid(t *testing.T) {
 		t.Run(change, func(t *testing.T) {
 			a := fixture(t)
 			a.width, a.height = 80, 40
-			a.Session.Messages = []session.Message{saved(`wraith-run {"command":"echo x","reason":"first"}`),
+			a.Session.Messages = []session.Message{saved(`wraith-tool {"tool":"extension","name":"request_command","arguments":{"command":"echo x","reason":"first"}}`),
 				session.Evidence{ID: "deadbeef", Kind: "waiting", Command: "echo x", Output: "one", Page: &session.OutputPage{Lines: []session.OutputLine{{Number: 1, Text: "one"}}}}.Message()}
 			a.toggleThinking(1)
 			a.Session.Summary, a.queued = "summary", []string{"queued"}
@@ -51,7 +51,7 @@ func TestMouseGuardKeepsSourceMutationsInvalid(t *testing.T) {
 			case "page":
 				a.Session.Messages[1].Evidence.Page.Lines[0].Text = "other"
 			case "reason":
-				a.Session.Messages[0] = saved(`wraith-run {"command":"echo x","reason":"other"}`)
+				a.Session.Messages[0] = saved(`wraith-tool {"tool":"extension","name":"request_command","arguments":{"command":"echo x","reason":"other"}}`)
 			case "fold":
 				a.toggleThinking(1)
 			case "summary":
@@ -216,7 +216,7 @@ func TestMouseProjectionKeepsOnlyOriginalSourceExtents(t *testing.T) {
 		{"blank source", "first\n\nnext", "\nlast", true},
 		{"table width", "| a | b |\n| --- | --- |\n| x | y |", "\n| much longer | z |", false},
 		{"markdown reinterpretation", "*stable", "*", false},
-		{"draft suffix", `wraith-run {"command":"` + strings.Repeat("x", draftPreviewBytes), "x", false},
+		{"draft suffix", `wraith-tool {"tool":"extension","name":"request_command","arguments":{"command":"` + strings.Repeat("x", draftPreviewBytes), "x", false},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			a := fixture(t)
@@ -283,7 +283,7 @@ func TestMouseGuardBoundsMentionReferencesBeforeRetention(t *testing.T) {
 func TestMouseProjectionRejectsEqualPaintWithChangedCopy(t *testing.T) {
 	a := fixture(t)
 	a.busy = true
-	a.partial = session.Message{Role: "assistant", Content: `wraith-run {"command":"\tword"}`}
+	a.partial = session.Message{Role: "assistant", Content: `wraith-tool {"tool":"extension","name":"request_command","arguments":{"command":"\tword"}}`}
 	draftsCommands(a).startDrafts(nil)
 	show(a, a.partial.Content)
 	var before, after rendered
@@ -292,7 +292,7 @@ func TestMouseProjectionRejectsEqualPaintWithChangedCopy(t *testing.T) {
 			before = row
 		}
 	}
-	show(a, `wraith-run {"command":"    word"}`)
+	show(a, `wraith-tool {"tool":"extension","name":"request_command","arguments":{"command":"    word"}}`)
 	for _, row := range a.transcript(75) {
 		if row.Section == "draft-body" {
 			after = row

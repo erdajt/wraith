@@ -17,7 +17,7 @@ import (
 )
 
 // missingRequest asks for a command that names a variable nobody set.
-const missingRequest = "```wraith-run\n{\"title\":\"scan the host\",\"command\":\"nmap wraith::MISSING\",\"reason\":\"find open ports\"}\n```"
+const missingRequest = "```wraith-tool\n{\"tool\":\"extension\",\"name\":\"request_command\",\"arguments\":{\"title\":\"scan the host\",\"command\":\"nmap wraith::MISSING\",\"reason\":\"find open ports\"}}\n```"
 
 // missingStream is an ollama reply that makes that request.
 func missingStream() string {
@@ -172,42 +172,23 @@ func TestRepairDoesNotRetryTransportFailuresOrOverflow(t *testing.T) {
 	}
 }
 
-// TestARequestInTheOtherFenceIsTakenAsTheRequestItIs spends no second answer on a tool object written in the
-// command fence, on a command object written in the tool fence, or on a request object that ends the answer
-// in a json fence.
-func TestARequestInTheOtherFenceIsTakenAsTheRequestItIs(t *testing.T) {
+// TestARequestInAJsonFenceIsTakenAsTheRequestItIs spends no second answer on a request that ends the answer in a json
+// fence, and asks what the arguments of a tool alone mean.
+func TestARequestInAJsonFenceIsTakenAsTheRequestItIs(t *testing.T) {
 	client, tools := extensionClient(t)
-	calls, retries := 0, 0
-	answer := "```wraith-run\n" + `{"tool":"extension","name":"inspect","arguments":{"path":"open"}}` + "\n```"
+	object, calls := `{"tool":"extension","name":"inspect","arguments":{"path":"open"}}`, 0
 	client.HTTP.Transport = transport(func(r *http.Request) (*http.Response, error) {
 		calls++
-		data, err := json.Marshal(ollama.Response{Done: true, Message: session.Message{Role: "assistant", Content: answer}})
-		if err != nil {
-			t.Fatal(err)
-		}
-		return response(string(data)), nil
+		data, err := json.Marshal(ollama.Response{Done: true, Message: session.Message{Role: "assistant", Content: "I will check.\n```json\n" + object + "\n```"}})
+		object = `{"tool":"extension","name":"inspect","arguments":{"path":"other"}}`
+		return response(string(data)), err
 	})
-	ask := func() ollama.Response {
-		result, err := client.ChatWithRepair(t.Context(), ollama.Request{Offers: tools, Messages: []session.Message{{Role: "user", Content: "inspect it"}}}, func(update StreamUpdate) {
-			if update.Retry > 0 {
-				retries++
-			}
-		})
-		if err != nil || retries != 0 || result.Message.Interrupted {
-			t.Fatalf("the request cost a second answer: calls=%d retries=%d err=%v", calls, retries, err)
+	for _, want := range []string{`{"path":"open"}`, `{"path":"other"}`} {
+		result, err := client.ChatWithRepair(t.Context(), ollama.Request{Offers: tools, Messages: []session.Message{{Role: "user", Content: "inspect it"}}}, nil)
+		if err != nil || calls != 1 && want == `{"path":"open"}` || calls != 3 && want != `{"path":"open"}` || len(result.Calls) != 1 || result.Calls[0].Name != "inspect" || string(result.Calls[0].Arguments) != want {
+			t.Fatalf("after %d answers %+v, %v", calls, result.Calls, err)
 		}
-		return result
-	}
-	if made := ask().Calls; len(made) != 1 || made[0].Name != "inspect" || calls != 1 {
-		t.Fatalf("a tool object in the command fence: %+v", made)
-	}
-	answer = "```wraith-tool\n" + `{"command":"printf ready","reason":"check"}` + "\n```"
-	if request, err := asked(ask()); err != nil || request == nil || request.Command != "printf ready" || calls != 2 {
-		t.Fatalf("a command object in the tool fence: %+v, %v", request, err)
-	}
-	answer = "I will check.\n```json\n" + `{"title":"Print it","command":"printf ready","reason":"check"}` + "\n```"
-	if request, err := asked(ask()); err != nil || request == nil || request.Command != "printf ready" || calls != 3 {
-		t.Fatalf("an answer that ends with the request object in a json fence: %+v, %v", request, err)
+		object = `{"command":"printf ready","reason":"check"}`
 	}
 }
 
@@ -260,7 +241,7 @@ func TestEveryModelAnswersInOneForm(t *testing.T) {
 	t.Parallel()
 	arguments := map[string]string{"command": "ls", "reason": "look"}
 	body, _ := json.Marshal(arguments)
-	block := "looking\n\n```wraith-run\n" + string(body) + "\n```"
+	block := "looking\n\n```wraith-tool\n{\"tool\":\"extension\",\"name\":\"request_command\",\"arguments\":" + string(body) + "}\n```"
 	for _, tc := range []struct {
 		name, content string
 		native, call  bool
@@ -305,7 +286,7 @@ func TestAnAnswerThatBreaksOffKeepsNoHalfRequest(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
 		client := New(config.Default())
 		client.HTTP.Transport = transport(func(*http.Request) (*http.Response, error) {
-			chunk, _ := json.Marshal(map[string]any{"message": map[string]string{"role": "assistant", "content": "hello\n\n```wraith-run\n{\"command\":\"rm -r build"}})
+			chunk, _ := json.Marshal(map[string]any{"message": map[string]string{"role": "assistant", "content": "hello\n\n```wraith-tool\n{\"tool\":\"extension\",\"name\":\"request_command\",\"arguments\":{\"command\":\"rm -r build"}})
 			return response(string(chunk) + "\n"), nil
 		})
 		request := ollama.Request{Offers: offers(nil), Options: ollama.Options{Context: 32768}, Messages: []session.Message{{Role: "user", Content: "look"}}}

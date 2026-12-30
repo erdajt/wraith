@@ -10,7 +10,7 @@ func TestCommandDisplayPreservesReasonAndHidesTransport(t *testing.T) {
 	raw := `{"command":"printf evidence","reason":"inspect local output"}`
 
 	for _, content := range []string{"wraith-run " + raw, "```wraith-run\n" + raw + "\n```", "~~~wraith-run\n" + raw + "\n~~~"} {
-		request, err := RequestedCommand(content)
+		request, err := storedCommand(content)
 		if err != nil || request == nil || request.Command != "printf evidence" {
 			t.Fatalf("request: %+v %v", request, err)
 		}
@@ -25,7 +25,7 @@ func TestCommandDisplayPreservesReasonAndHidesTransport(t *testing.T) {
 func TestPlaceholderRequestsStaySuggestions(t *testing.T) {
 	for _, command := range []string{"nmap <TARGET_IP_OR_HOST>", "curl https://YOUR_HOST", "ping {{target}}"} {
 		content := `wraith-run {"command":"` + command + `","reason":"inspect the supplied target"}`
-		request, err := RequestedCommand(content)
+		request, err := storedCommand(content)
 		if err != nil || request != nil {
 			t.Fatalf("placeholder became actionable: %s", command)
 		}
@@ -54,7 +54,7 @@ func TestLiteralMarkupIsNotAPlaceholder(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		request, err := RequestedCommand("```wraith-run\n" + string(encoded) + "\n```")
+		request, err := storedCommand("```wraith-run\n" + string(encoded) + "\n```")
 		if err != nil || request == nil || request.Command != command {
 			t.Fatalf("a literal was taken for a placeholder: %s (%v)", command, err)
 		}
@@ -68,7 +68,7 @@ func TestLiteralMarkupIsNotAPlaceholder(t *testing.T) {
 
 func TestOrdinaryFencesCannotSmuggleRequests(t *testing.T) {
 	content := "```text\nwraith-run {\"command\":\"printf x\",\"reason\":\"example\"}\n```"
-	request, err := RequestedCommand(content)
+	request, err := storedCommand(content)
 	if err != nil || request != nil {
 		t.Fatal("example became a request")
 	}
@@ -86,7 +86,7 @@ func TestWrappedSuggestionsDisplayOnlyCommandAndReason(t *testing.T) {
 			t.Fatalf("wrapper leaked or content lost: %s", visible)
 		}
 
-		request, err := RequestedCommand(content)
+		request, err := storedCommand(content)
 		if err != nil || request != nil {
 			t.Fatal("ordinary example became an execution request")
 		}
@@ -113,6 +113,10 @@ func TestARequestThatWasNotTakenIsShownAsWhatItSaid(t *testing.T) {
 		"a block with a missed name": {
 			"```wraith_run\n{\"command\":\"cat hi\",\"reason\":\"look\"}\n```\n",
 			"request not run: the block is named wraith_run, and a request is named wraith-run\n\n```sh\ncat hi\n```\n\n- reason: look\n",
+		},
+		"a tool of older builds that has a name": {
+			"```wraith-tool\n{\"tool\":\"poll\",\"name\":\"x\"}\n```\n",
+			"request not run: unknown tool\n\n- tool: x\n",
 		},
 		"nothing that can be read": {
 			"```wraith-run\nnot an object\n```\n",

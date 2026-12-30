@@ -21,7 +21,7 @@ func TestExtensionCallsNormalizeAgainstFrozenSchemas(t *testing.T) {
 	if err != nil || request.Tool != "extension" || request.Name != "inspect" || string(request.Arguments) != string(call.Arguments) {
 		t.Fatalf("extension normalization: %+v, %v", request, err)
 	}
-	if command, err := RequestedCommand(content); err != nil || command != nil {
+	if command, err := askedCommand(content); err != nil || command != nil {
 		t.Fatal("extension request became a shell command")
 	}
 	if display := DisplayContent(content); strings.Contains(display, "wraith-tool") || !strings.Contains(display, "[tool · inspect]") {
@@ -45,7 +45,7 @@ func TestExtensionProtocolRejectsAmbiguousArgumentsAndMixedFields(t *testing.T) 
 		`{"tool":"extension","name":"inspect","arguments":{},"pattern":"x"}`,
 		`{"tool":"task_output","id":"0123456789abcdef01234567","name":"inspect"}`,
 		`{"tool":"task_search","id":"0123456789abcdef01234567","pattern":"x","arguments":{}}`,
-		`{"tool":"extension","name":"wraith-run","arguments":{}}`,
+		`{"tool":"extension","name":"wraith-tool","arguments":{}}`,
 		`{"tool":"extension","name":"inspect","arguments":[]}`,
 		`{"tool":"extension","name":"inspect","arguments":{"x":1,"x":2}}`,
 		`{"tool":"extension","name":"inspect","arguments":{"x":9007199254740992}}`,

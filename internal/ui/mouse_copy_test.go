@@ -66,7 +66,7 @@ func TestMouseCopyTranscriptAndRawDraft(t *testing.T) {
 
 	a.Session.Messages = nil
 	a.busy = true
-	a.partial = session.Message{Role: "assistant", Content: `wraith-run {"command":"\t\u0001界é🙂 XYZ"}`}
+	a.partial = session.Message{Role: "assistant", Content: `wraith-tool {"tool":"extension","name":"request_command","arguments":{"command":"\t\u0001界é🙂 XYZ"}}`}
 	draftsCommands(a).startDrafts(nil)
 	show(a, a.partial.Content)
 	var draft rendered

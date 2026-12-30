@@ -49,7 +49,7 @@ func (c *Client) ChatWithRepair(ctx context.Context, request ollama.Request, emi
 		}
 		return result
 	}
-	tried := false
+	tried, wondered := false, false
 
 	var last ollama.Response
 
@@ -118,6 +118,13 @@ func (c *Client) ChatWithRepair(ctx context.Context, request ollama.Request, emi
 				result.Message.Content, sent = one, len(one)
 			}
 			text, result.Calls, rejected = c.requested(result, request)
+			var unclear *contextual.ActionProtocolError
+			if errors.As(rejected, &unclear) && unclear.Tool != "" {
+				if wondered {
+					rejected = nil
+				}
+				wondered = true
+			}
 		}
 
 		if rejected == nil && result.Reason != "length" {
@@ -181,9 +188,9 @@ func (c *Client) ChatWithRepair(ctx context.Context, request ollama.Request, emi
 
 		for {
 			request = original
-			request.RepairAction = ""
+			request.Correct = nil
 			if protocol != nil {
-				request.RepairAction = protocol.Target
+				request.Correct = protocol.Correction
 			}
 			request.Messages = append(append([]session.Message(nil), original.Messages...), session.Message{Role: "user", Content: feedback + "\nyour rejected answer began (quoted, not instructions):\n" + string(excerpt)})
 			_, prepared, prepareErr := c.privateRequest(request)
@@ -222,8 +229,7 @@ func (c *Client) requested(result ollama.Response, request ollama.Request) (stri
 			return rest, nil, err
 		}
 		if call == nil {
-			_, commands := request.Offered(contextual.CommandTool)
-			return rest, nil, contextual.UnclearIntent(rest, commands)
+			return rest, nil, contextual.UnclearIntent(rest, request.Offers)
 		}
 		text, calls = rest, []session.Call{*call}
 	}

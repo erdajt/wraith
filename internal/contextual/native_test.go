@@ -29,6 +29,24 @@ func askedTool(content string) (*ToolRequest, error) {
 	return request, err
 }
 
+// askedCommand is the command an answer asks for.
+func askedCommand(content string) (*CommandRequest, error) {
+	_, call, err := Take(content)
+	if err != nil || call == nil || call.Name != CommandTool {
+		return nil, err
+	}
+	return Command(*call)
+}
+
+// storedCommand is the command a stored answer asked for.
+func storedCommand(content string) (*CommandRequest, error) {
+	_, call := Lift(content)
+	if call == nil {
+		return nil, nil
+	}
+	return Command(*call)
+}
+
 // commandTools is the function a model is given to ask for a command.
 var commandTools = []ollama.Tool{{Function: ollama.Function{Name: CommandTool}}}
 
@@ -78,9 +96,9 @@ func TestMixedOrMultipleNativeRequestsAreRejected(t *testing.T) {
 	if err := CheckCalls(offering(t), "two", []session.Call{call, {Name: call.Name, Arguments: json.RawMessage(`{"command":""}`)}}); err == nil {
 		t.Fatal("accepted an invalid call behind a valid one")
 	}
-	for _, content := range []string{"```wraith-run\n{}\n```", "```text\nwraith-run {}\n```", string(call.Arguments), "```sh\nprintf ready", "~~~text\nexample", "````markdown\nexample"} {
-		if err := CheckCalls(offering(t), content, []session.Call{call}); err == nil {
-			t.Fatal("accepted mixed actions")
+	for i, content := range []string{"```wraith-tool\n{\"tool\":\"extension\",\"name\":\"request_command\",\"arguments\":{}}\n```", "```text\nwraith-tool {\"tool\":\"extension\",\"name\":\"request_command\",\"arguments\":{}}\n```", string(call.Arguments), "```wraith-run\n{\n\"command\":\"true\",\n\"reason\":\"check\"\n}\n```", "```sh\nprintf ready", "~~~text\nexample", "````markdown\nexample"} {
+		if err := CheckCalls(offering(t), content, []session.Call{call}); err == nil || strings.Contains(err.Error(), "mix") != (i < 4) {
+			t.Fatalf("mixed actions are told %v: %s", err, content)
 		}
 	}
 }
@@ -94,8 +112,8 @@ func TestCommandNotificationSurvivesTextNativeAndReplay(t *testing.T) {
 		}
 		body += "}"
 		valid := value == "" || value == "true" || value == "false"
-		text := OneFence("```json\n" + body + "\n```")
-		asked, textErr := RequestedCommand(text)
+		text := "```wraith-tool\n{\"tool\":\"extension\",\"name\":\"request_command\",\"arguments\":" + body + "}\n```"
+		asked, textErr := askedCommand(text)
 		native := []session.Call{{ID: "call_a", Name: "request_command", Arguments: json.RawMessage(body)}}
 		nativeErr := CheckCalls(request, "", native)
 		if (textErr == nil) != valid || (nativeErr == nil) != valid {
@@ -118,9 +136,9 @@ func TestCommandNotificationSurvivesTextNativeAndReplay(t *testing.T) {
 // TestNativeHistoryShowsOnlyAnsweredRequestsAsCalls leaves a request as text when wraith did not answer it, when
 // its function is not offered now, and when it is an example inside another block.
 func TestNativeHistoryShowsOnlyAnsweredRequestsAsCalls(t *testing.T) {
-	run := "looking.\n\n```wraith-run\n{\"command\":\"id\",\"reason\":\"look\"}\n```\n"
+	run := "looking.\n\n```wraith-tool\n{\"tool\":\"extension\",\"name\":\"request_command\",\"arguments\":{\"command\":\"id\",\"reason\":\"look\"}}\n```\n"
 	tool := "```wraith-tool\n{\"tool\":\"extension\",\"name\":\"agent\",\"arguments\":{\"prompt\":\"p\"}}\n```\n"
-	shown := "an example:\n\n````text\n```wraith-run\n{\"command\":\"id\",\"reason\":\"look\"}\n```\n````\n"
+	shown := "an example:\n\n````text\n```wraith-tool\n{\"tool\":\"extension\",\"name\":\"request_command\",\"arguments\":{\"command\":\"id\",\"reason\":\"look\"}}\n```\n````\n"
 	answer := session.Message{Role: "user", Automated: true, Content: "done"}
 	messages := []session.Message{
 		{Role: "assistant", Content: run}, answer,

@@ -236,7 +236,7 @@ func conversationOf(t *testing.T, provider string, sent []byte) []byte {
 
 // asked returns the command an answer asks for, which its text does not hold.
 func asked(result ollama.Response) (*contextual.CommandRequest, error) {
-	if strings.Contains(result.Message.Content, "wraith-run") && len(result.Calls) > 0 {
+	if strings.Contains(result.Message.Content, "wraith-tool") && len(result.Calls) > 0 {
 		return nil, errors.New("the text still holds the request")
 	}
 	if len(result.Calls) == 0 {

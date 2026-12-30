@@ -145,6 +145,19 @@ func TestACallIsKeptBesideItsTextAndItsResultNamesIt(t *testing.T) {
 	}
 }
 
+// TestAnAnsweredCallLeavesTheText whatever it asked for, and nothing else goes with it.
+func TestAnAnsweredCallLeavesTheText(t *testing.T) {
+	text := "Fill in the host:\n\n```wraith-tool\n{\"tool\":\"extension\",\"name\":\"request_command\",\"arguments\":{\"command\":\"ping <host>\",\"reason\":\"an example\"}}\n```"
+	call := &session.Call{ID: "call_a", Name: "request_command", Arguments: json.RawMessage(`{"command":"ssh <host>","reason":"sign in"}`)}
+	messages := []session.Message{{Role: "assistant", Content: text, Call: call}, {Role: "notice", Content: "the command has a place nobody filled in", Call: &session.Call{ID: "call_a"}}}
+	if shown := display(messages, 0); strings.Contains(shown, "ssh") || !strings.Contains(shown, "ping <host>") {
+		t.Fatalf("the answered request is shown as %q", shown)
+	}
+	if waiting := display(messages[:1], 0); !strings.Contains(waiting, "ssh <host>") {
+		t.Fatalf("the waiting request is not shown: %q", waiting)
+	}
+}
+
 // TestACallThatCannotBeHiddenStopsTheAnswer tells the user when a private value stands where it cannot be replaced,
 // saves none of it, and makes none of the calls after it.
 func TestACallThatCannotBeHiddenStopsTheAnswer(t *testing.T) {

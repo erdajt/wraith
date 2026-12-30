@@ -74,7 +74,7 @@ func TestDraftCopySourcesRetainRawVisibleBytes(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			a.partial = session.Message{Role: "assistant", Content: "wraith-run " + string(arguments)}
+			a.partial = session.Message{Role: "assistant", Content: `wraith-tool {"tool":"extension","name":"request_command","arguments":` + string(arguments) + "}"}
 			draftsCommands(a).startDrafts(nil)
 			show(a, a.partial.Content)
 			found := false

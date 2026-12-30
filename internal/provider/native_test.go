@@ -46,7 +46,7 @@ func TestOllamaNativeActionContinuesWithItsCallAndResult(t *testing.T) {
 				t.Fatalf("history: %v %s", err, body["messages"])
 			}
 			called, result := messages[2], messages[3]
-			if len(called.Calls) != 1 || called.Calls[0].Function.Name != "request_command" || called.Calls[0].Function.Arguments["command"] != "printf wraith::TARGET" || strings.Contains(called.Content, "wraith-run") {
+			if len(called.Calls) != 1 || called.Calls[0].Function.Name != "request_command" || called.Calls[0].Function.Arguments["command"] != "printf wraith::TARGET" || strings.Contains(called.Content, "wraith-tool") {
 				t.Fatalf("the call was not sent back as a call: %+v", called)
 			}
 			if result.Role != "tool" || result.Tool != "request_command" || !strings.Contains(result.Content, "completed") {
@@ -77,7 +77,7 @@ func TestOllamaNativeActionContinuesWithItsCallAndResult(t *testing.T) {
 	if err != nil || decodeErr != nil || command == nil || command.Command != "printf wraith::TARGET" || streamed.String() != "" || result.Message.Content != "" || len(result.Calls) != 1 || string(result.Calls[0].Arguments) != `{"command":"printf wraith::TARGET","reason":"check output"}` {
 		t.Fatalf("native approval request failed: %+v, %v, %v", result, err, decodeErr)
 	}
-	request.Messages = append(request.Messages, kept(result), session.Message{Role: "user", Automated: true, Content: "command completed: private.example", Call: &session.Call{ID: "call_kept"}}, session.Message{Role: "assistant", Content: "```wraith-run\n{\"command\":\"id\",\"reason\":\"never answered\"}\n```"}, session.Message{Role: "user", Content: "stop"})
+	request.Messages = append(request.Messages, kept(result), session.Message{Role: "user", Automated: true, Content: "command completed: private.example", Call: &session.Call{ID: "call_kept"}}, session.Message{Role: "assistant", Content: "```wraith-tool\n{\"tool\":\"extension\",\"name\":\"request_command\",\"arguments\":{\"command\":\"id\",\"reason\":\"never answered\"}}\n```"}, session.Message{Role: "user", Content: "stop"})
 	if _, err := client.ChatWithRepair(t.Context(), request, nil); err != nil || calls != 2 {
 		t.Fatalf("canonical continuation failed: %v", err)
 	}

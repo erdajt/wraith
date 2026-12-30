@@ -29,12 +29,9 @@ var earlierShapes = []struct{ stored, name, arguments string }{
 func TestRequestsInAnEarlierShapeAreCallsToTheToolOfThatName(t *testing.T) {
 	t.Parallel()
 	for _, shape := range earlierShapes {
-		request, err := askedTool(fenced(shape.stored))
-		if err != nil || request == nil || request.Tool != "extension" || request.Name != shape.name || string(request.Arguments) != shape.arguments || request.ID != "" {
+		request, err := askedTool(ModernizeTools(fenced(shape.stored)))
+		if err != nil || request == nil || request.Tool != "extension" || request.Name != shape.name || string(request.Arguments) != shape.arguments {
 			t.Fatalf("%s was read as %+v %v", shape.stored, request, err)
-		}
-		if command, err := RequestedCommand(fenced(shape.stored)); err != nil || command != nil {
-			t.Fatalf("%s became an execution request", shape.stored)
 		}
 	}
 	for stored, arguments := range map[string]string{
@@ -42,12 +39,12 @@ func TestRequestsInAnEarlierShapeAreCallsToTheToolOfThatName(t *testing.T) {
 		`{"tool":"task_output","id":"` + taskID + `","pattern":"x","regex":true}`: `{"id":"` + taskID + `","pattern":"x","regex":true}`,
 		`{"tool":"task_search","id":"` + taskID + `"}`:                            `{"id":"` + taskID + `"}`,
 	} {
-		if request, err := askedTool(fenced(stored)); err != nil || request == nil || string(request.Arguments) != arguments {
+		if request, err := askedTool(ModernizeTools(fenced(stored))); err != nil || request == nil || string(request.Arguments) != arguments {
 			t.Fatalf("%s lost a field: %+v %v", stored, request, err)
 		}
 	}
 	for _, body := range []string{`{"tool":"execute","id":"` + taskID + `"}`, `{"tool":"task_output","id":"` + taskID + `","name":"other"}`, `{"tool":"extension","name":"inspect","arguments":{},"id":"` + taskID + `"}`} {
-		if request, err := askedTool(fenced(body)); err == nil || request != nil {
+		if request, err := askedTool(ModernizeTools(fenced(body))); err == nil || request != nil {
 			t.Errorf("%s was accepted as %+v", body, request)
 		}
 	}

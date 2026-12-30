@@ -14,7 +14,7 @@ import (
 // asks delivers a finished reply in which the assistant requests a command.
 func asks(a *App, command string) {
 	a.busy, a.agentStopped = true, false
-	a.receive(streamMsg{Final: true, Chunk: said("```wraith-run\n{\"command\":\"" + command + "\",\"reason\":\"test\"}\n```")})
+	a.receive(streamMsg{Final: true, Chunk: said("```wraith-tool\n{\"tool\":\"extension\",\"name\":\"request_command\",\"arguments\":{\"command\":\"" + command + "\",\"reason\":\"test\"}}\n```")})
 }
 
 // live puts the workspace into one kind of live input and returns how to end it.

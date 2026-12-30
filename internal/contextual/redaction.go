@@ -115,8 +115,11 @@ func RedactActions(content string, redact func(string) string, ids map[string]bo
 				}
 				data = redactCommand(request, redact)
 			} else {
-				var request ToolRequest
-				if err := decodeObject(section.text, &request); err != nil || request.Tool != "extension" && earlier[request.Tool] == "" {
+				var request earlierRequest
+				if err := decodeObject(section.text, &request); err != nil {
+					continue
+				}
+				if _, old := request.modernize(); !old && request.Tool != "extension" {
 					continue
 				}
 				if !TrackedID(ids, request.ID) {

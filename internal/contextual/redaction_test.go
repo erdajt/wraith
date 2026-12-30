@@ -34,7 +34,7 @@ func TestActionRedactionPreservesKeysAndKnownIds(t *testing.T) {
 	}
 
 	command := "```wraith-run\n{\"command\":\"printf ab\",\"reason\":\"inspect command\"}\n```"
-	requestCommand, err := RequestedCommand(RedactActions(command, snapshot.Redact, nil))
+	requestCommand, err := storedCommand(RedactActions(command, snapshot.Redact, nil))
 	if err != nil || requestCommand == nil || requestCommand.Command != "printf wraith::TOKEN" || requestCommand.Reason != "inspect wraith::FIELD" {
 		t.Fatalf("command redaction: %+v %v", requestCommand, err)
 	}
@@ -56,9 +56,9 @@ func TestACommandIsRedactedInTheBlockOfEveryTool(t *testing.T) {
 
 func TestRedactionDoesNotTurnSuggestionsIntoActions(t *testing.T) {
 	snapshot := variables.NewSnapshot([]variables.Entry{{Name: "TOKEN", Value: "ab"}}, nil)
-	content := "```sh\nwraith-run {\"command\":\"printf ab\",\"reason\":\"example\"}\n```"
+	content := "```sh\nwraith-tool {\"tool\":\"extension\",\"name\":\"request_command\",\"arguments\":{\"command\":\"printf ab\",\"reason\":\"example\"}}\n```"
 	redacted := RedactActions(content, snapshot.Redact, nil)
-	request, err := RequestedCommand(redacted)
+	request, err := askedCommand(redacted)
 	if err != nil || request != nil || !strings.Contains(redacted, "wraith::TOKEN") {
 		t.Fatalf("suggestion became actionable: %s", redacted)
 	}

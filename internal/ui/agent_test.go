@@ -76,7 +76,7 @@ func TestPromptOverAPendingRequestTellsTheModel(t *testing.T) {
 
 func TestCancelledStreamCannotOfferExecutionOrResumeTools(t *testing.T) {
 	for _, content := range []string{
-		"```wraith-run\n{\"command\":\"printf late\",\"reason\":\"queued response\"}\n```",
+		"```wraith-tool\n{\"tool\":\"extension\",\"name\":\"request_command\",\"arguments\":{\"command\":\"printf late\",\"reason\":\"queued response\"}}\n```",
 		"```wraith-tool\n{\"tool\":\"extension\",\"name\":\"lookup\",\"arguments\":{}}\n```",
 	} {
 		t.Run(content, func(t *testing.T) {

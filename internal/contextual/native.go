@@ -78,8 +78,7 @@ func bringAnswer(after []session.Message, id string) {
 // CheckCalls holds the native calls of an answer to the rules of the request and of their tools. an answer
 // does not also ask in its text.
 func CheckCalls(request ollama.Request, content string, calls []session.Call) error {
-	_, commands := request.Offered(CommandTool)
-	if len(commandSections(content, "wraith-run"))+len(commandSections(content, "wraith-tool")) > 0 || UnclearIntent(content, commands) != nil {
+	if len(commandSections(content, "wraith-tool")) > 0 || asksEarlier(content) || UnclearIntent(content, request.Offers) != nil {
 		return errors.New("do not mix native actions with text action requests")
 	}
 	for i := range calls {
