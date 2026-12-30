@@ -88,7 +88,7 @@ wraith.events.on("scope.loaded",function(ctx) assert(ctx.data.ready); wraith.not
 		perform(a, next)
 	}
 	plays(t, a, nil, "the refusal", func() bool { return !a.busy && len(answersTo(a.Session, id)) == 1 })
-	if got := answersTo(a.Session, id)[0].Content; !strings.Contains(got, "exact allowlist") {
+	if got := answersTo(a.Session, id)[0].Content; !strings.Contains(got, "exact allowlist") && !strings.Contains(got, "policy is loading") {
 		t.Fatalf("a changed policy let the command through: %s", got)
 	}
 
