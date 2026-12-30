@@ -210,20 +210,6 @@ func TestWithNoGateEveryCallRuns(t *testing.T) {
 	}
 }
 
-// TestTheUsersOwnCommandTakesThePlaceOfAWaitingCall answers the call and leaves nothing of it behind.
-func TestTheUsersOwnCommandTakesThePlaceOfAWaitingCall(t *testing.T) {
-	for name, arguments := range askedCalls {
-		a, _ := approvalApp(t, "")
-		a.Config.Execution.Mode = "blocks"
-		_, id := makes(a, name, arguments)
-		a.setAside()
-		m := a.Session.Messages
-		if a.taken() != nil || a.proposal != nil || a.held != nil || len(m) != 2 || m[1].Call == nil || m[1].Call.ID != id {
-			t.Fatalf("%s: %+v", name, m)
-		}
-	}
-}
-
 // TestSeveralCallsAreDecidedOnInTheirOrder asks about the second call once the first has its result.
 func TestSeveralCallsAreDecidedOnInTheirOrder(t *testing.T) {
 	a, _ := approvalApp(t, "")
@@ -241,33 +227,6 @@ func TestSeveralCallsAreDecidedOnInTheirOrder(t *testing.T) {
 	})
 	if m := a.Session.Messages; a.proposal == nil || a.proposal.Command != "printf two" || len(m) != 3 || m[1].Evidence == nil || !strings.Contains(m[1].Evidence.Command, "printf one") {
 		t.Fatalf("the second call did not ask after the first: %+v", m)
-	}
-}
-
-// TestTheUsersOwnCommandKeepsItsDialogFromAWaitingCall runs what the open dialog shows when a call that had to wait
-// for other work becomes free behind it, and asks about the call afterwards.
-func TestTheUsersOwnCommandKeepsItsDialogFromAWaitingCall(t *testing.T) {
-	for _, mode := range []string{"manual", "dangerous"} {
-		a, _ := approvalApp(t, "")
-		a.dangerous = mode == "dangerous"
-		a.historyWork = &historyOperation{}
-		makes(a, "inspect", askedCalls["inspect"])
-		if a.proposal != nil || a.taken() == nil {
-			t.Fatal("the call did not wait for the work on file history")
-		}
-		a.approve(proposal{Command: "printf mine", Source: "edited-block"})
-		a.historyWork = nil
-		a.runCall()
-		if a.popup == nil || a.popup.Kind != "approval" || a.proposal == nil || a.proposal.Command != "printf mine" || len(a.jobs.Snapshot()) != 0 {
-			t.Fatalf("%s: the call took the dialog of the user's command: %+v", mode, a.proposal)
-		}
-		a.menuKey(tea.KeyMsg{Type: tea.KeyEnter})
-		if jobs := a.jobs.Snapshot(); len(jobs) != 1 || jobs[0].Record.Command != "printf mine" {
-			t.Fatalf("%s: the dialog ran something else: %+v", mode, jobs)
-		}
-		if a.taken() == nil {
-			t.Fatalf("%s: the call was lost", mode)
-		}
 	}
 }
 

@@ -61,11 +61,7 @@ func applyPluginEvents(t *testing.T, a *App, cmd tea.Cmd) {
 func TestLuaShellCompletionDoesNotEmitResponseEvent(t *testing.T) {
 	a := pluginFixture(t, `wraith.events.on("response_finished", function() wraith.notify("model response event") end)`)
 	a.Config.Execution.Mode, a.Config.Execution.AutoShare = "blocks", "off"
-	a.proposal = &proposal{Command: "printf local", Language: "sh", Source: "block"}
-	a.runApproved()
-	if !a.executing || !a.busy {
-		t.Fatal("foreground job did not start")
-	}
+	a.runOwn("printf local", "block")
 
 	deadline := time.Now().Add(3 * time.Second)
 	for {

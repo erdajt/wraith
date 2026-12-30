@@ -188,24 +188,22 @@ func TestCompactionAskedForDuringAReplyStartsAfterIt(t *testing.T) {
 	}
 }
 
-// TestTheUsersOwnBlockAndTheEditorWaitForTheReply takes a block the user runs and the editor they ask for while a
-// reply is written, and starts both once the reply is finished.
-func TestTheUsersOwnBlockAndTheEditorWaitForTheReply(t *testing.T) {
+// TestTheEditorWaitsForTheReply when the user asks for it while one is written, and a block they run does not.
+func TestTheEditorWaitsForTheReply(t *testing.T) {
 	a, stopped := answering(t)
 	a.selectedBlock = editor.Block{Language: "sh", Text: "printf ready"}
 	a.blockAction("run")
-	a.edit("prompt", "", "", -1)
-	if a.proposal != nil || a.editing || len(a.deferred) != 2 || len(a.jobs.Snapshot()) != 0 || *stopped {
-		t.Fatalf("the block or the editor did not wait for the reply: %q", a.notice)
+	if jobs := a.jobs.Snapshot(); len(jobs) != 1 || !strings.Contains(jobs[0].Record.Command, "printf ready") {
+		t.Fatalf("the block waits: %q", a.notice)
 	}
-	if text := shown(a); !strings.Contains(text, "◇ after this response · your block") || !strings.Contains(text, "◇ after this response · the editor") {
-		t.Fatalf("what waits for the reply is not listed:\n%s", text)
+	a.edit("prompt", "", "", -1)
+	if a.editing || len(a.deferred) != 1 || *stopped || !strings.Contains(shown(a), "◇ after this response · the editor") {
+		t.Fatalf("the editor does not wait for the reply:\n%s", shown(a))
 	}
 
 	finish(a, "nothing to run.", nil)
-	jobs := a.jobs.Snapshot()
-	if len(jobs) != 1 || !strings.Contains(jobs[0].Record.Command, "printf ready") || !a.editing || len(a.deferred) != 0 {
-		t.Fatalf("the block and the editor did not follow the reply: %d jobs, editing %v, %d waiting: %q", len(jobs), a.editing, len(a.deferred), a.notice)
+	if !a.editing || len(a.deferred) != 0 {
+		t.Fatalf("the editor did not follow the reply: %d waiting: %q", len(a.deferred), a.notice)
 	}
 }
 

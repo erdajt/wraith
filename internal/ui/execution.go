@@ -396,10 +396,13 @@ func (a *App) drainJobs() {
 					continue
 				}
 				c.activeRun = r
-				if c.executing && !r.Finished.IsZero() {
-					c.busy, c.executing, c.cancel = false, false, nil
-					c.notice = fmt.Sprintf("command %s · exit %d · /history", r.Status, r.ExitCode)
+				if r.Finished.IsZero() || !c.executing && (r.AgentRequested || r.ShareOutput) {
+					continue
 				}
+				if c.executing {
+					c.busy, c.executing, c.cancel = false, false, nil
+				}
+				c.notice = fmt.Sprintf("command %s · exit %d · /history", r.Status, r.ExitCode)
 			}
 
 			if !r.Finished.IsZero() {

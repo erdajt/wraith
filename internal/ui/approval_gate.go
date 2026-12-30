@@ -39,6 +39,14 @@ func (a *App) followed() bool {
 	return a.plugins != nil && slices.ContainsFunc(a.plugins.Gates(), func(d plugin.AskedDefinition) bool { return d.Attended })
 }
 
+// sharesOwn reports whether the assistant is given what a command prints that the user runs by hand.
+func (a *App) sharesOwn() bool {
+	if len(a.gates) > 0 {
+		return a.protocol() == "agent" || a.Config.Execution.Shares()
+	}
+	return a.plugins != nil && slices.ContainsFunc(a.plugins.Gates(), func(d plugin.AskedDefinition) bool { return d.Shares })
+}
+
 // leftAlone reports whether something else than the user decides on the assistant's requests, so nothing else should
 // hold the turn up either. where nothing decides, nobody said so.
 func (a *App) leftAlone() bool {

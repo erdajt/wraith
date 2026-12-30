@@ -199,31 +199,6 @@ func TestCancelledStreamCannotOfferExecutionOrResumeTools(t *testing.T) {
 	}
 }
 
-func TestOrdinaryApprovedRunFollowsExecutionMode(t *testing.T) {
-	for _, mode := range []string{"manual", "blocks"} {
-		t.Run(mode, func(t *testing.T) {
-			a := fixture(t)
-			a.Config.Execution.Mode = mode
-			calls := 0
-			a.Client.HTTP.Transport = transport(func(r *http.Request) (*http.Response, error) {
-				calls++
-				return response(`{"done":true,"message":{"role":"assistant","content":"observed output"}}`), nil
-			})
-			a.approve(proposal{Command: "printf result", Source: "block"})
-			a.runApproved()
-			finishJobs(t, a)
-
-			if mode == "manual" && (calls != 1 || len(a.Session.SharedRuns) != 1) {
-				t.Fatal("agent mode did not observe ordinary run")
-			}
-
-			if mode == "blocks" && (calls != 0 || len(a.Session.Messages) != 0) {
-				t.Fatal("blocks output shared automatically")
-			}
-		})
-	}
-}
-
 func TestBarePrivateTargetRepairReachesResolvedApproval(t *testing.T) {
 	a := fixture(t)
 	a.environmentCommand("set TARGET_DOMAIN=private.example", false)

@@ -2,7 +2,6 @@ package ui
 
 import (
 	"context"
-	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -60,41 +59,6 @@ func TestFailedLaunchRestoresApprovalAndFrozenCommand(t *testing.T) {
 				t.Fatal("successful retry retained approval ownership")
 			}
 		})
-	}
-}
-
-func TestBlockNeedsApprovalAndSavesOutput(t *testing.T) {
-	a := fixture(t)
-	marker := filepath.Join(t.TempDir(), "approved")
-	command := "printf evidence; touch " + editor.Quote(marker)
-	a.selectedBlock = editor.Block{Language: "sh", Text: command}
-
-	if _, err := os.Stat(marker); !os.IsNotExist(err) {
-		t.Fatal("block executed before approval")
-	}
-
-	a.blockAction("run")
-
-	if len(a.jobs.Snapshot()) != 1 {
-		t.Fatal("run asked for a second approval")
-	}
-
-	finishJobs(t, a)
-	records, err := a.history().List()
-	if err != nil || len(records) != 1 {
-		t.Fatalf("history: %v", err)
-	}
-
-	record, err := a.history().Load(records[0].ID)
-	if err != nil || record.Output != "evidence" || record.Command != command || record.ExitCode != 0 {
-		t.Fatalf("record: %+v %v", record, err)
-	}
-
-	a.openHistory()
-	a.menuKey(tea.KeyMsg{Type: tea.KeyEnter})
-
-	if a.popup.Kind != "run-output" || !strings.Contains(a.View(), "evidence") {
-		t.Fatal("saved output not visible")
 	}
 }
 
@@ -225,34 +189,6 @@ func TestBlockEditorReceivesResolvedSourceWithoutExecuting(t *testing.T) {
 				t.Fatal("opening editor executed code")
 			}
 		})
-	}
-}
-
-func TestManualRunContinuesExistingConversation(t *testing.T) {
-	a := fixture(t)
-	a.generation = session.ID()
-	calls := 0
-	a.Client.HTTP.Transport = transport(func(*http.Request) (*http.Response, error) {
-		calls++
-		return response(`{"done":true,"message":{"role":"assistant","content":"observed"}}`), nil
-	})
-	a.approve(proposal{Command: "printf result", Source: "block"})
-	a.runApproved()
-	finishJobs(t, a)
-
-	if calls != 1 {
-		t.Fatalf("continuations: %d", calls)
-	}
-}
-
-func TestManualApprovalCannotCrossTurns(t *testing.T) {
-	a := fixture(t)
-	a.approve(proposal{Command: "printf stale", Source: "block"})
-	a.generation = session.ID()
-	a.runApproved()
-
-	if a.executing || len(a.jobs.Snapshot()) != 0 {
-		t.Fatal("stale manual approval executed")
 	}
 }
 

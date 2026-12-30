@@ -1,12 +1,15 @@
 package ui
 
 import (
+	"context"
 	"fmt"
 	"path/filepath"
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/erdajt/wraith/internal/editor"
+	"github.com/erdajt/wraith/internal/runner"
+	"github.com/erdajt/wraith/internal/session"
 )
 
 // blockAction edits, previews or runs the selected block after an explicit user choice.
@@ -23,13 +26,6 @@ func (a *App) blockAction(action string) tea.Cmd {
 			a.notice = "command execution is disabled in demo mode"
 			return nil
 		}
-		if a.busy {
-			return a.afterTurn("run", "your block", func() tea.Cmd {
-				a.selectedBlock = b
-				return a.blockAction("run")
-			})
-		}
-
 		if strings.Contains(b.Text, "wraith::") && editor.Extension(b.Language) != ".sh" {
 			a.notice = "review substituted source in your editor before staging"
 			return a.edit("block", b.Language, b.Text, -1)
@@ -44,9 +40,49 @@ func (a *App) blockAction(action string) tea.Cmd {
 			a.notice = "saved " + path + "; no interpreter mapped"
 			return nil
 		}
-		a.setAside()
-		a.proposal = &proposal{Command: command, Text: b.Text, Language: b.Language, Source: "block"}
-		return a.runApproved()
+		return a.runOwn(command, "block")
+	}
+	return nil
+}
+
+// runOwn starts a command of the user's own. nobody else decides on it, no turn waits for it, and a request of the
+// assistant that stands open stays as it is. files that are being saved or restored come first.
+func (a *App) runOwn(command, source string) tea.Cmd {
+	if a.historyWork != nil {
+		a.deferred = append(a.deferred, deferredChange{key: "run " + session.ID(), said: "your command", apply: func() tea.Cmd { return a.runOwn(command, source) }})
+		a.notice = "your command starts once wraith is done with your files"
+		return nil
+	}
+
+	settings, err := a.runSettings()
+	if err == nil {
+		command, err = settings.variables.Shell(command)
+	}
+	if err != nil {
+		a.notice = "command cannot run: " + err.Error()
+		return nil
+	}
+
+	record := runner.Record{
+		ID: session.ID(), Session: a.Session.ID, Generation: a.turn(), Source: source, Command: command,
+		Directory: settings.directory, Shell: settings.shell, Environment: settings.environment,
+		Background: true, ShareOutput: a.sharesOwn(),
+		CaptureLimit: a.Config.Execution.CaptureBytes, TailLimit: a.Config.Execution.TailBytes,
+	}
+	a.jobs.SetLimit(a.Config.Execution.MaxJobs)
+	if err := a.jobs.Start(context.Background(), record, settings.timeout); err != nil {
+		a.notice = "command launch: " + a.Variables.Redact(err.Error())
+		return nil
+	}
+
+	record.Status = "starting"
+	a.activeRun = record
+	a.notice = "command running · " + shortID(record.ID) + " · /jobs shows live output"
+	if record.ShareOutput {
+		a.agentStopped = false
+		a.progressed()
+	} else if a.popup == nil {
+		a.showRun(record, "")
 	}
 	return nil
 }

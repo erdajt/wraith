@@ -213,16 +213,3 @@ func (a *App) refuseCall(what string) {
 		fmt.Sprintf("the %s did not run: this turn has made its %d tool calls · send a prompt to go on", what, limit), "tool call limit reached · the assistant continues when a job finishes or you send a prompt")
 	a.dropWaiting("this turn has made its tool calls")
 }
-
-// setAside ends a request of the assistant's that the user's own command takes the place of, and says so:
-// one request is pending at a time, and what the user runs by hand comes first.
-func (a *App) setAside() {
-	if a.proposal == nil || !a.proposal.Continue {
-		return
-	}
-	if a.proposal.call != nil {
-		a.passCall()
-	}
-	a.dropRequest()
-	a.unanswered("the last request was not run: the user ran a command of their own before deciding on it.", "the last request was not run: you ran a command of your own first", a.notice)
-}
