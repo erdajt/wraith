@@ -598,3 +598,70 @@ func TestPromptSentWhileACallIsOutSaysTheCallWasMade(t *testing.T) {
 		t.Fatalf("the overtaken call was not accounted for: %q", a.notice)
 	}
 }
+
+// TestTheTurnWaitsAfterACall that needs no answer, unless another call of the same reply has something to say. a prompt
+// goes on, and the assistant reads the reply then.
+func TestTheTurnWaitsAfterACall(t *testing.T) {
+	const rests = inlineTools + `
+wraith.tools.register("ring", {
+ description = "ring", inline = true, parameters = { type = "object", properties = { how = { type = "string" } } },
+ run = function(ctx) wraith.invocation.finish(ctx.invocation.id, { text = "rang " .. tostring(ctx.data.rest), rest = ctx.data.arguments.how == "rest" }) end,
+})
+wraith.gates.add("calm", function(ctx)
+ local how = ctx.data.arguments.how
+ wraith.invocation.finish(ctx.invocation.id, { decision = how == "no" and "deny" or "allow", text = "refused", rest = how == "gate" })
+end)`
+	for name, c := range map[string]struct {
+		calls  []string
+		replys int
+	}{
+		"one":              {[]string{`ring {"how":"rest"}`}, 0},
+		"by the gate":      {[]string{`ring {"how":"gate"}`}, 0},
+		"two":              {[]string{`ring {"how":"rest"}`, `ring {"how":"gate"}`}, 0},
+		"another before":   {[]string{`lookup {"key":"alpha"}`, `ring {"how":"rest"}`}, 1},
+		"another after":    {[]string{`ring {"how":"rest"}`, `lookup {"key":"alpha"}`}, 1},
+		"a failure before": {[]string{`lookup {"key":"broken"}`, `ring {"how":"rest"}`}, 1},
+		"a refusal before": {[]string{`ring {"how":"no"}`, `ring {"how":"rest"}`}, 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			a := pluginFixture(t, rests)
+			seen := modelCalls(a, func(string) string { return "noted" })
+			a.generation, a.agentStopped = session.ID(), false
+			answer := said("looking")
+			for _, call := range c.calls {
+				tool, arguments, _ := strings.Cut(call, " ")
+				answer.Calls = append(answer.Calls, session.Call{Name: tool, Arguments: json.RawMessage(arguments)})
+			}
+			answered := func() (n int) {
+				for _, m := range a.Session.Messages {
+					if m.Role != "assistant" && m.Call != nil {
+						n++
+					}
+				}
+				return n
+			}
+			runWorkspace(t, a, a.receive(streamMsg{Serial: a.streamSerial, Final: true, Chunk: answer}), func(ctx context.Context, loop func(func() tea.Cmd)) error {
+				if err := settled(ctx, loop, func() bool { return answered() == len(c.calls) && !a.busy && len(seen) == c.replys }); err != nil {
+					return err
+				}
+				for range 5 {
+					loop(func() tea.Cmd { return a.advance() })
+				}
+				loop(func() tea.Cmd {
+					if a.agentStopped || a.busy || a.owed() || len(seen) != c.replys {
+						t.Errorf("stopped %t, busy %t, owed %t, %d model calls", a.agentStopped, a.busy, a.owed(), len(seen))
+					}
+					return prompt(a, "go on")()
+				})
+				return settled(ctx, loop, func() bool { return !a.busy && len(seen) == c.replys+1 })
+			})
+			all := ""
+			for range c.replys + 1 {
+				all = <-seen
+			}
+			if !strings.Contains(all, "go on") || strings.Contains(strings.Join(c.calls, ""), "gate") && !strings.Contains(all, "rang true") {
+				t.Fatalf("the model is sent %s", all)
+			}
+		})
+	}
+}

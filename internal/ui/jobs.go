@@ -295,8 +295,7 @@ func (call *toolCall) goesOn() bool {
 }
 
 // goOn answers a call whose job still runs or has yet to be told of, so that its turn can go on, and reports whether it
-// did. the job goes on by itself, and a later reply of the tool is not listened to. the row of a single job gives way to
-// the one that says how it ended.
+// did. the job goes on by itself, and a later reply of the tool is not listened to.
 func (a *App) goOn(call *toolCall) bool {
 	if !call.goesOn() || call.early {
 		return false
@@ -306,9 +305,6 @@ func (a *App) goOn(call *toolCall) bool {
 		answer = toolResult{text: call.meanwhile.Text, summary: call.meanwhile.Summary, row: call.meanwhile.Row}
 	}
 	reply := call.reply(answer)
-	if len(call.jobs) == 1 {
-		reply.evidence.ID = call.jobs[0]
-	}
 	call.early, call.result = true, &reply
 	call.cancel()
 	return true

@@ -52,10 +52,18 @@ func openedRows(a *App) string {
 }
 
 // TestAPackageSaysWhatARowShows keeps what the user sees apart from what the assistant reads, and lets the row that says
-// how a job ended stand for the one that said it goes on.
+// how a job ended stand for the one that said it goes on, whether the tool waited for the job or answered at once.
 func TestAPackageSaysWhatARowShows(t *testing.T) {
+	t.Run("waits", func(t *testing.T) { showsRows(t, shower) })
+	t.Run("answers", func(t *testing.T) {
+		showsRows(t, strings.NewReplacer("wraith.tools.meanwhile(", "wraith.invocation.finish(", ", after_ms = 1", "").Replace(shower))
+	})
+}
+
+func showsRows(t *testing.T, source string) {
+	t.Helper()
 	a, _ := gatedApp(t)
-	loadPlugins(t, a, shower)
+	loadPlugins(t, a, source)
 	a.Client = a.providerClient(a.Config)
 	a.environmentCommand("set TARGET=private.example", false)
 	a.popup = nil

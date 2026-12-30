@@ -49,7 +49,7 @@ func sameArguments(a, b json.RawMessage) bool {
 
 // queueCalls takes over the calls of an answer, the first of which the turn is at now.
 func (a *App) queueCalls(calls []session.Call) *pendingCall {
-	a.calls, a.moved = nil, false
+	a.calls, a.moved, a.unread = nil, false, false
 	for _, call := range calls {
 		a.calls = append(a.calls, &pendingCall{Call: call})
 	}

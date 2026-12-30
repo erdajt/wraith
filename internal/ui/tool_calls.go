@@ -216,8 +216,10 @@ func (a *App) unrecorded(result toolReplyMsg) {
 // made again: a reply with no room waits for compaction and is shortened if it still does not fit. a change to a
 // file the call proposes is written at once when every hook let it through, and only once. every hook has passed the
 // reply before any of it is kept. the reply is redacted whole before it is cut, so no cut leaves part of a value; a
-// job the call ended gets its notice above it, and one whose end the reply tells is settled in the same save. a call
-// the user was asked about does not count toward those a turn may make unasked.
+// job the call ended gets its notice above it, and one whose end the reply tells is settled in the same save. the row
+// of a single job that goes on gives way to the one that says how it ended. a call the user was asked about does not
+// count toward those a turn may make unasked. the turn waits for the user when every call of the answer says that it
+// may.
 func (a *App) finishCall(result toolReplyMsg) tea.Cmd {
 	a.reconcileCall()
 	call := a.made()
@@ -266,6 +268,8 @@ func (a *App) finishCall(result toolReplyMsg) tea.Cmd {
 	run, settles := a.settledBy(result)
 	if settles {
 		e.ID, e.Directory = run.ID, a.Variables.Redact(run.Directory)
+	} else if len(call.jobs) == 1 {
+		e.ID = call.jobs[0]
 	}
 	reply := func() session.Message {
 		m := e.Message()
@@ -317,7 +321,11 @@ func (a *App) finishCall(result toolReplyMsg) tea.Cmd {
 	if a.Session = candidate; settles {
 		a.settledRuns[result.job] = true
 	}
-	return a.continueEvidence()
+	a.unread = a.unread || e.Error != "" || !result.rest && !call.rest
+	if a.unread || len(a.waitingCalls()) > 0 {
+		return a.continueEvidence()
+	}
+	return nil
 }
 
 // deferCall requests compaction while keeping the pending call, or pauses the turn if compaction cannot start. the

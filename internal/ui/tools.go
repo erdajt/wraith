@@ -101,7 +101,7 @@ type toolCall struct {
 	jobs                []string
 	meanwhile           plugin.Meanwhile
 	since               time.Time
-	early, hidden       bool
+	early, hidden, rest bool
 	reply               func(toolResult) toolReplyMsg
 }
 
@@ -112,6 +112,7 @@ type toolResult struct {
 	change                 *fileChange
 	read                   *fileRead
 	job                    string
+	rest                   bool
 	row                    plugin.Row
 }
 
@@ -126,6 +127,7 @@ type toolReplyMsg struct {
 	change   *fileChange
 	read     *fileRead
 	job      string
+	rest     bool
 }
 
 // makeCall hands a call that may run to its tool and leaves the answer to finishCall. the call keeps the private
@@ -138,7 +140,7 @@ func (a *App) makeCall(pending *pendingCall, budget int, run toolRun) tea.Cmd {
 	call := &toolCall{
 		owner: a.conversation, request: pending.Call, prepared: pending.prepared, runtime: a.plugins,
 		session: a.Session.ID, generation: a.generation, directory: pending.prepared.directory,
-		variables: pending.prepared.variables, cancel: cancel, budget: budget, hidden: pending.gating.hidden,
+		variables: pending.prepared.variables, cancel: cancel, budget: budget, hidden: pending.gating.hidden, rest: pending.gating.rest,
 	}
 	call.returning.asked = pending.gating.asked
 	pending.made = call
@@ -148,7 +150,7 @@ func (a *App) makeCall(pending *pendingCall, budget int, run toolRun) tea.Cmd {
 		answer := evidence
 		answer.Output, answer.Title, answer.Error = r.text, r.summary, r.failure
 		answer.Detail, answer.Facts = r.row.Detail, r.row.Facts
-		return toolReplyMsg{call: call, evidence: &answer, change: r.change, read: r.read, job: r.job}
+		return toolReplyMsg{call: call, evidence: &answer, change: r.change, read: r.read, job: r.job, rest: r.rest}
 	}
 
 	err := pending.prepared.err
@@ -166,7 +168,7 @@ func (a *App) makeCall(pending *pendingCall, budget int, run toolRun) tea.Cmd {
 
 // runInPlace calls a tool of a package whose reply is what the assistant reads next.
 func (a *App) runInPlace(ctx context.Context, call *toolCall, answer func(toolResult)) error {
-	data, err := toolInput(map[string]any{"arguments": call.prepared.arguments, "session": call.session, "directory": call.directory, "budget": call.budget, "hidden": call.hidden}, call.prepared.state)
+	data, err := toolInput(map[string]any{"arguments": call.prepared.arguments, "session": call.session, "directory": call.directory, "budget": call.budget, "hidden": call.hidden, "rest": call.rest}, call.prepared.state)
 	if err != nil {
 		return err
 	}
@@ -225,6 +227,7 @@ func inlineReply(data json.RawMessage) toolResult {
 		Change  *fileChange `json:"change"`
 		Read    *fileRead   `json:"read"`
 		Job     string      `json:"job"`
+		Rest    bool        `json:"rest"`
 		plugin.Row
 	}
 	r := toolResult{text: string(data)}
@@ -232,7 +235,7 @@ func inlineReply(data json.RawMessage) toolResult {
 	case json.Unmarshal(data, &text) == nil:
 		r.text = text
 	case plugin.ReadAnswer(data, &shaped) == nil && shaped.Text != nil:
-		r = toolResult{text: *shaped.Text, summary: strings.Join(strings.Fields(shaped.Summary), " "), change: shaped.Change, read: shaped.Read, job: shaped.Job, row: shaped.Row}
+		r = toolResult{text: *shaped.Text, summary: strings.Join(strings.Fields(shaped.Summary), " "), change: shaped.Change, read: shaped.Read, job: shaped.Job, rest: shaped.Rest, row: shaped.Row}
 	}
 	if r.read != nil && strings.TrimSpace(r.read.Path) == "" {
 		r.read = nil

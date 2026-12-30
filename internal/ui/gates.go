@@ -52,13 +52,14 @@ func (a *App) gateIDs(call *pendingCall) []gateID {
 // decision is what a gate says of a call: allow, deny, stop, which ends the turn too, or replace, which puts other
 // arguments before every gate again. asked says that the user decided, and failed why a tool could not be called.
 // prompt is what the user said instead, and is sent once the turn has ended. hidden lets the call run without showing
-// the assistant what it returns.
+// the assistant what it returns, and rest lets the turn wait for the user after it.
 type decision struct {
 	Verdict     string
 	Arguments   json.RawMessage
 	Text, Shown string
 	Asked       bool
 	Hidden      bool
+	Rest        bool
 	Prompt      string
 	edited      bool // by the user, who may do so as often as they like
 	unfit       *unfitEdit
@@ -74,6 +75,7 @@ func (d decision) refuses() bool { return d.Verdict == "deny" || d.Verdict == "s
 // package's side of an open question. fitted says that a compaction that was due came before it.
 type gating struct {
 	asked, hidden bool
+	rest          bool
 	began         []gateID
 	passed, round int
 	restarts      int
@@ -290,6 +292,7 @@ func (a *App) settleGate(call *pendingCall, d decision) tea.Cmd {
 		call.gating.answer = nil
 		call.gating.passed++
 		call.gating.asked, call.gating.hidden = call.gating.asked || d.Asked, call.gating.hidden || d.Hidden
+		call.gating.rest = call.gating.rest || d.Rest
 		return a.runCall()
 	case "replace":
 		call.gating.answer = nil
@@ -323,6 +326,7 @@ func (a *App) progressed() { a.refused, a.moved = 0, true }
 // behind it. a refused call counts toward the limit of the turn like one that ran, unless the user decided on it. the
 // last call of an answer ends the turn when nothing of this answer and of those before it ran.
 func (a *App) answerRefusal(call session.Call, d decision) tea.Cmd {
+	a.unread = true
 	if d.Text == "" {
 		d.Text = "the call to " + call.Name + " was not made: it is not allowed"
 	}

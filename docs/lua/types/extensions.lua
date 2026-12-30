@@ -91,6 +91,7 @@ function wraith.hooks.remove(id) end
 ---@field arguments? table with replace
 ---@field asked? boolean the user decided on this call
 ---@field hidden? boolean with allow: the assistant is not shown what the command or job returns
+---@field rest? boolean with allow: the turn waits for the user after this call. behind wraith.capabilities.tool_rest
 ---@field prompt? string with stop and asked: what the user said instead, sent as their next prompt
 ---@class Wraith.GatesAPI
 wraith.gates = wraith.gates or {}
@@ -268,6 +269,7 @@ function wraith.providers.unregister(name) end
 ---@field budget? integer for a tool answered in place: the bytes the conversation has room for in the reply
 ---@field state? Wraith.JSON what prepare left for this call
 ---@field hidden? boolean for a tool that hides: a gate keeps the output from the assistant
+---@field rest? boolean for a tool answered in place: a gate lets the turn wait for the user after this call
 ---@class Wraith.PrepareInput
 ---@field id string of the call
 ---@field arguments table resolved local values
@@ -294,7 +296,7 @@ function wraith.providers.unregister(name) end
 ---@field replace? boolean
 ---@field approval? 'required'|'read_only'|'none' required and read_only ask before each call; none starts it without a dialog and is the default of an inline tool
 ---@field background? boolean a delegated task: outlives its turn for up to 24 hours and reports with its completion notice
----@field inline? boolean answered in place: asks for approval only when it says so and is no job itself; the final result, text or { text, summary, detail, facts, change, read, job }, is the reply the model reads
+---@field inline? boolean answered in place: asks for approval only when it says so and is no job itself; the final result, text or { text, summary, detail, facts, change, read, job, rest }, is the reply the model reads
 ---@field preview? Wraith.ToolPreview display-only selectors, at most 4 KiB combined
 ---@field free_text? boolean the arguments carry text that is not the model's own, such as a file's: a reference to a variable nobody set stays as written
 ---@field references? boolean an inline tool gets references to private values as they are written, not the values

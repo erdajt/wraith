@@ -43,6 +43,7 @@ type conversation struct {
 	agentStopped                   bool
 	toolCalls, refused             int // refused counts answers in a row
 	moved                          bool
+	unread                         bool // the assistant has yet to hear of a call of this answer
 	cuts                           int
 
 	calls        []*pendingCall
