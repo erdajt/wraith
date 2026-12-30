@@ -144,7 +144,7 @@ func (input workspaceQueryInput) read(ctx context.Context) (any, error) {
 		}
 		chunk := workspacePreview(text[options.From:], limit)
 		if chunk == "" && options.From < int64(len(text)) {
-			return nil, errors.New("message limit is too small for the next rune")
+			return nil, errors.New("message limit is too small for the next character")
 		}
 		next := options.From + int64(len(chunk))
 		return map[string]any{"revision": revision, "text": chunk, "next": next, "complete": next == int64(len(text))}, nil

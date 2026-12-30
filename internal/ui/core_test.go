@@ -1,13 +1,26 @@
 package ui
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
+	"go/ast"
+	"go/parser"
+	"go/token"
 	"io"
+	"io/fs"
 	"net/http"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
+	tea "github.com/charmbracelet/bubbletea"
+
+	"github.com/erdajt/wraith/internal/distribution"
 	"github.com/erdajt/wraith/internal/session"
 )
 
@@ -119,5 +132,101 @@ func TestAnEndOnScreenIsNotToldTwice(t *testing.T) {
 	pump(t, a, "the conversation to end", func() bool { return c.ended })
 	if a.conversation != c || !strings.Contains(a.notice, "no route") || strings.Contains(a.notice, "scout") {
 		t.Fatalf("got %q", a.notice)
+	}
+}
+
+// TestTheCoreNamesNoPackage looks in every text of the program for a shipped package and for a command or tool of one.
+// the word command alone is no name.
+// what is left reads what older builds saved, and asks the manager for its own page.
+func TestTheCoreNamesNoPackage(t *testing.T) {
+	allowed := map[string]string{
+		"config/moved.go":         "approval rift statusline agents tasks veil",
+		"contextual/earlier.go":   "request_command task_output task_search task_stop",
+		"ui/plugin_reload.go":     "shroud",
+		"plugin/extension_api.go": "approval",
+		"session/session.go":      "agents",
+		// a word here, not the package
+		"contextual/compact_retry.go": "tasks",
+	}
+	a := fixture(t)
+	runWorkspace(t, a, shipped(t, a, ""), func(ctx context.Context, loop func(func() tea.Cmd)) error {
+		return settled(ctx, loop, func() bool { return a.withheld() == "" && len(a.pluginManifest.Tools) > 12 })
+	})
+	manifest, err := distribution.Defaults(2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var packages, inside []string
+	for _, entry := range manifest.Packages {
+		if entry.Name != "command" {
+			packages = append(packages, entry.Name)
+		}
+		inside = append(inside, `\b(packages|wraith)\.`+entry.Name+`\b`)
+		if entry.Name != "command" && entry.Name != "approval" {
+			inside = append(inside, `\b`+entry.Name+`\b`)
+		}
+	}
+	for _, tool := range a.pluginManifest.Tools {
+		if strings.Contains(tool.Name, "_") {
+			inside = append(inside, `\b`+tool.Name+`\b`)
+		}
+	}
+	for _, command := range a.pluginManifest.Commands {
+		inside = append(inside, `(^|[\s(])[/:]`+regexp.QuoteMeta(command.Name)+`\b`)
+	}
+	if len(packages) < 9 || len(inside) < 15 {
+		t.Fatalf("only %d packages with %d names", len(packages), len(inside))
+	}
+	named := regexp.MustCompile(strings.Join(inside, "|"))
+
+	look := func(path string, entry fs.DirEntry, err error) error {
+		if err != nil || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+			return err
+		}
+		file, err := parser.ParseFile(token.NewFileSet(), path, nil, 0)
+		if err != nil {
+			return err
+		}
+		ast.Inspect(file, func(node ast.Node) bool {
+			literal, ok := node.(*ast.BasicLit)
+			if !ok || literal.Kind != token.STRING {
+				return true
+			}
+			text, _ := strconv.Unquote(literal.Value)
+			name := strings.Trim(named.FindString(text), " \n/:")
+			if slices.Contains(packages, text) {
+				name = text
+			}
+			if name != "" && !slices.Contains(strings.Fields(allowed[filepath.ToSlash(path[3:])]), name) {
+				t.Errorf("%s names %s: %.120q", path, name, text)
+			}
+			return true
+		})
+		return nil
+	}
+	if err := errors.Join(filepath.WalkDir("..", look), filepath.WalkDir("../../cmd", look)); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// TestTheCommandsOfTheCoreAreWrittenDown compares them with the list of what is in the core.
+func TestTheCommandsOfTheCoreAreWrittenDown(t *testing.T) {
+	data, err := os.ReadFile("../../docs/architecture.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, section, _ := strings.Cut(string(data), "## what is in the core\n")
+	section, _, _ = strings.Cut(section, "\n## ")
+	var written, core []string
+	for _, match := range regexp.MustCompile("`/([a-z-]+)`").FindAllStringSubmatch(section, -1) {
+		written = append(written, match[1])
+	}
+	for _, spec := range commandSpecs {
+		core = append(core, spec.Name)
+	}
+	slices.Sort(written)
+	slices.Sort(core)
+	if !slices.Equal(written, core) {
+		t.Fatalf("written down are\n%v\nand there are\n%v", written, core)
 	}
 }

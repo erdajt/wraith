@@ -42,7 +42,7 @@ var settingDescriptions = map[string]string{
 	"animations":                     "Animate activity indicators at ten frames per second. Disabling reduces the idle redraw cadence to once per second. Responses and shell output still update when new data arrives.",
 	"terminal.background":            "Inherit uses the terminal default background and clears app content beneath the pane. Theme uses Wraith's palette. A quoted #rrggbb chooses an explicit color. Wallpaper visibility depends on the host terminal's opacity settings.",
 	"terminal.foreground":            "Inherit uses the host terminal's default text color. Theme uses the app foreground. A quoted #rrggbb sets an explicit foreground. Applications inside the shell can still emit their own colors.",
-	"terminal.scrollback":            "Retained scrollback lines per shell, from 0 to 100000. Default 5000. Shift+PageUp and Shift+PageDown scroll it. Changes apply to newly started shells; /terminal-restart scratch or side starts one again.",
+	"terminal.scrollback":            "Retained scrollback lines per shell, from 0 to 100000. Default 5000. Shift+PageUp and Shift+PageDown scroll it. Changes apply to newly started shells.",
 	"terminal.directory":             "Initial directory for new shells and tracked command jobs. Empty uses the directory where Wraith launched. A ~/ prefix expands to your home. Existing interactive shells keep their current directory until restarted. Tracked jobs always start fresh here.",
 	"shell":                          "Executable and arguments for interactive terminal panes, for example [zsh, -i]. Tracked jobs use the same executable with -c and do not share pane variables or directory changes. Shell changes apply to newly started panes. Use the interactive panes for programs requiring a TTY.",
 	"leader":                         "Normal-mode prefix key for the command hint menu. Default space; any single character can be used. It is ignored in insert mode and shell input. Press the leader, then the displayed one-key or multi-key sequence. Escape closes the menu.",
@@ -56,7 +56,7 @@ var settingDescriptions = map[string]string{
 	"appearance.user_highlight":   "Shade sent user-message bodies with the theme user_bg color.",
 	"appearance.mouse_auto_copy":  "Copy a mouse selection on release; when off, press y to copy it.",
 	"appearance.header_model":     "Native header model: auto uses remaining room, show reserves model space, hide leaves it out. A full header region owns its own contents.",
-	"appearance.prompt_border":    "Draw full-width top and bottom borders around the prompt above the statusline, with open sides. Turning this off removes the borders while keeping the same input placement.",
+	"appearance.prompt_border":    "Draw full-width top and bottom borders around the prompt above the status line, with open sides. Turning this off removes the borders while keeping the same input placement.",
 	"appearance.prompt_max_lines": "Maximum editable prompt rows, from 1 to 100, excluding the frame. Zero grows up to one third of the terminal height. The conversation always keeps at least five rows. Click an overflow arrow to show the top or bottom without moving your cursor.",
 }
 

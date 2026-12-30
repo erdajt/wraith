@@ -25,6 +25,19 @@ wraith is a single go binary. bubble tea owns terminal lifecycle and the event l
 | `internal/vim` | rune-oriented prompt buffer, modal operations, registers, search and undo |
 | `internal/ui` | views, input routing, commands, menus and workflow transactions |
 
+## what is in the core
+
+wraith without packages talks to a model, keeps the conversations and runs several of them at once, and gives packages what they need to add the rest. it has no tool, no approval and no private variables, and it names no package but the manager, which loads the others, and those that old settings and old conversations belong to. the model is told general instructions only.
+
+- conversations: `/clear`, `/resume`, `/retry`, `/cancel`, `/export`, `/quit`
+- what a model is given: `/compact`, `/context`, `/instructions`, `/remember`, `/pin`, `/pins`, `/unpin`, `/archives`, `/restore`
+- the model: `/provider`, `/login`, `/logout`, `/model`, `/think`
+- texts: `/edit`, `/edit-response`
+- calls and jobs of packages: `/pending`, `/background`, `/file-recovery`
+- the program itself: `/help`, `/keymaps`, `/settings`, `/set`, `/theme`, `/reload`, `/bare`
+
+everything else comes from [packages](lua/packages.md) through the public api: running commands, reading and writing files, asking you before a call runs, private variables, agents, shells, code blocks, the pages of jobs and history, the task list and the status line.
+
 ## requests and cancellation
 
 ollama uses `/api/chat`, `/api/tags`, `/api/show` and an empty `/api/generate` preload. cloud adapters normalize server-sent events; CLI adapters consume JSONL from isolated child processes. requests have context deadlines. streamed content and reasoning are accumulated separately. an incomplete stream is an error, and received text is saved with an interrupted marker. requests use native thinking values, not synthetic reasoning instructions.
