@@ -19,6 +19,7 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/x/ansi"
 	"github.com/erdajt/wraith/internal/config"
 	"github.com/erdajt/wraith/internal/plugin"
 	"github.com/erdajt/wraith/internal/runner"
@@ -135,6 +136,10 @@ func TestACommandTellsHowItEnded(t *testing.T) {
 			}
 			if row := varies.ReplaceAllString(told.Activity().Headline, ""); c.row != "" && row != c.row {
 				t.Errorf("the row says %q", row)
+			}
+			a.width = 200
+			if counted := strings.Contains(ansi.Strip(a.View()), "+1 line"); counted != strings.Contains(told.Content, "(1 line)") {
+				t.Errorf("a line is counted: %t\n%s", counted, ansi.Strip(a.View()))
 			}
 			if sent := drained(seen); len(sent) != 1 || strings.Contains(sent[0], "private.example") || !strings.Contains(openedRows(a), "say hello") {
 				t.Errorf("%d requests to the model, or no reason under the row", len(sent))
@@ -565,7 +570,7 @@ func TestThePackagesTellHowCommandsRun(t *testing.T) {
 
 // TestAnEndIsToldOnce though the assistant is busy when it comes and another job ends before it is told.
 func TestAnEndIsToldOnce(t *testing.T) {
-	a, seen := commanding(t, "auto", "", "")
+	a, seen := commanding(t, "auto", "", slowly("jobs.get"))
 	answers, speak := a.Client.HTTP.Transport, make(chan struct{})
 	a.Client.HTTP.Transport = transport(func(r *http.Request) (*http.Response, error) {
 		body, err := io.ReadAll(r.Body)
@@ -592,6 +597,7 @@ func TestAnEndIsToldOnce(t *testing.T) {
 			if err := settled(ctx, loop, func() bool { return a.busy && len(a.tellings) == i && (i > 0 || len(a.jobs.Snapshot()) == 2) }); err != nil {
 				return err
 			}
+			loop(func() tea.Cmd { return a.runCommand("slowly") })
 			open()
 		}
 		if err := settled(ctx, loop, func() bool { return len(a.tellings) >= 2 }); err != nil {

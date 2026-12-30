@@ -45,6 +45,10 @@ func agentsApp(t *testing.T, options, more string, roots ...plugin.PackageRoot) 
 		if strings.HasSuffix(last, "say a lot") {
 			last = strings.Repeat("é", 4500)
 		}
+		if strings.HasSuffix(last, "run it") {
+			_, _ = fmt.Fprintf(w, `{"done":true,"message":{"role":"assistant","content":%q}}`, "```wraith-tool\n"+`{"tool":"extension","name":"request_command","arguments":{"command":"sleep 30","title":"wait","reason":"wait"}}`+"\n```")
+			return
+		}
 		if strings.HasSuffix(last, "ask the user") {
 			_, _ = fmt.Fprintf(w, `{"done":true,"message":{"role":"assistant","content":%q}}`, "```wraith-tool\n"+`{"tool":"extension","name":"request_command","arguments":{"command":"echo hello","title":"say hello","reason":"greet the user"}}`+"\n```")
 			return
@@ -409,7 +413,7 @@ func TestTheUserGoesThroughTheirAgents(t *testing.T) {
 
 // TestTheKeysOfTheAgentsPackageAreSettings names the ones that cannot be used in one notice and applies a change at once.
 func TestTheKeysOfTheAgentsPackageAreSettings(t *testing.T) {
-	a := agentsApp(t, `{ next_key = "alt+nothing", previous_key = "alt+a" }`, "")
+	a := agentsApp(t, `{ next_key = "alt+nothing", previous_key = "alt+a" }`, slowly("keymap.release"))
 	held := func(key string) bool { return a.keymaps.Lookup("chat.normal", []string{key}).Exact }
 	crewing(t, a, func(c crewed) {
 		c.until("the notice", func() bool {
@@ -420,6 +424,7 @@ func TestTheKeysOfTheAgentsPackageAreSettings(t *testing.T) {
 			t.Error("a usual key is missing")
 		}
 		c.until("the first look at the settings", func() bool { return a.workspaceEvents.config != nil })
+		c.loop(func() tea.Cmd { return a.runCommand("slowly") })
 		c.loop(func() tea.Cmd { return a.runCommand("set packages.agents.key alt+u") })
 		c.until("the new key, and the old one for who asked for it", func() bool { return held("alt+u") && held("alt+a") && !held("alt+h") })
 	})

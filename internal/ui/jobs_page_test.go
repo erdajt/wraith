@@ -3,6 +3,7 @@ package ui
 import (
 	"context"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -124,8 +125,8 @@ func TestThePageOfJobsListsFollowsAndStopsThem(t *testing.T) {
 			return !slices.ContainsFunc(a.plugins.Surfaces().Index().Buffers, func(b plugin.SurfaceBufferInfo) bool { return b.Name == "output" })
 		})
 	})
-	if record, err := a.jobRecord(id); err != nil || record.Status != "cancelled" {
-		t.Fatalf("x did not stop the job: %+v %v", record.Status, err)
+	if record, err := a.jobRecord(id); err != nil || record.Status != "cancelled" || record.StopCause != "user" {
+		t.Fatalf("x did not stop the job for the user: %s by %q, %v", record.Status, record.StopCause, err)
 	}
 }
 
@@ -185,7 +186,7 @@ func TestTheHistoryListsEveryCommand(t *testing.T) {
 	a.Config.Editor = []string{"sh", "-c", `cp "$1" "$0"`, opened}
 	ids := []string{}
 	for i, command := range []string{"echo old\necho second", "echo elsewhere", "echo new"} {
-		record := runner.Record{ID: session.ID(), Session: a.Session.ID, Directory: a.Directory, Command: command, Output: "output " + command[5:8], Status: "completed", Started: time.Date(2026, 3, 4, 5, 6+i, 0, 0, time.Local), Finished: time.Now()}
+		record := runner.Record{ID: session.ID(), Session: a.Session.ID, Directory: a.Directory, Command: command, Output: "output " + command[5:8], Status: "completed", Started: time.Date(2026, 3, 4, 5, 6+i, 0, 0, time.Local).UTC(), Finished: time.Now()}
 		if i == 1 {
 			record.Session, record.Directory = session.ID(), t.TempDir()
 		}
@@ -221,12 +222,21 @@ func TestTheHistoryListsEveryCommand(t *testing.T) {
 	}
 }
 
+// TestTheHistoryShowsTheTimeOfTheUser lists it again in a process of another time zone.
+func TestTheHistoryShowsTheTimeOfTheUser(t *testing.T) {
+	again := exec.Command(os.Args[0], "-test.run", "^TestTheHistoryListsEveryCommand$")
+	again.Env = append(os.Environ(), "TZ=Asia/Kolkata")
+	if output, err := again.CombinedOutput(); err != nil {
+		t.Fatalf("%v\n%s", err, output)
+	}
+}
+
 // TestALongHistoryIsListed to its end with long commands, of which a row shows the start without what a terminal acts on.
 func TestALongHistoryIsListed(t *testing.T) {
 	a := jobsPageApp(t, `{ tools = false, strip = false }`)
 	command := "\x1b[31mecho\a " + strings.Repeat("é long ", 190)
 	for range 1002 {
-		if err := a.history().Save(runner.Record{ID: session.ID(), Session: a.Session.ID, Directory: a.Directory, Command: command, Status: "completed", Finished: time.Now()}); err != nil {
+		if err := a.history().Save(runner.Record{ID: session.ID(), Session: a.Session.ID, Directory: a.Directory, Command: command, Status: "completed", Started: time.Date(2026, 1, 1, 0, 0, 0, 0, time.Local).UTC(), Finished: time.Now()}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -334,10 +344,12 @@ func TestAPageThatIsOffTakesNoKey(t *testing.T) {
 // output another package asks for.
 func TestTheKeysOfTheTasksPackageAreSettings(t *testing.T) {
 	a := jobsPageApp(t, `{ tools = false, strip = false, output = { stop = false } }`, `
-wraith.commands.create("ask", function(ctx) wraith.events.emit("tasks.output", { id = ctx.argument }) end, "ask", { arguments = true })`)
+wraith.commands.create("ask", function(ctx) wraith.events.emit("tasks.output", { id = ctx.argument }) end, "ask", { arguments = true })`, slowly("keymap.release"))
 	id := launched(t, a, runner.Record{Session: a.Session.ID, Command: "printf evidence; sleep 30"})
 	pressed(t, a, func(p pressing) {
 		p.wait("the first look at the settings", func() bool { return a.workspaceEvents.config != nil })
+		p.run("slowly")
+		p.wait("a slow machine", func() bool { return a.notice == "slowly" })
 		p.run("set packages.tasks.jobs_key alt+u")
 		p.run("set packages.tasks.follow_key ctrl+o")
 		p.run("set packages.tasks.editor_key alt+o")

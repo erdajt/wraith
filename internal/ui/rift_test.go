@@ -38,7 +38,7 @@ wraith.events.on("tasks.output", function(ctx) wraith.prompt.set("output of " ..
 func riftApp(t *testing.T, options string) *riftLoop {
 	t.Helper()
 	root := shippedRoot(t, "rift", "WRAITH_RIFT_SOURCE", "rift")
-	a := pluginFixture(t, `wraith.plugins.load("rift", `+options+`)`+hands, root)
+	a := pluginFixture(t, `wraith.plugins.load("rift", `+options+`)`+hands+slowly("keymap.release", "fs.mkdir"), root)
 	a.width, a.height = 120, 40
 	a.Config.Shell, a.Config.Clipboard = []string{"/bin/sh"}, nil
 	t.Cleanup(func() { a.Close() })
@@ -425,6 +425,7 @@ func TestAStagedCommandIsShownWhateverItHolds(t *testing.T) {
 
 	l.step(tea.KeyMsg{Type: tea.KeyEsc})
 	l.until("the shell alone", func() bool { return a.notice == "staged command dismissed" && l.shell() != nil })
+	l.run(a.runCommand("slowly"))
 	l.run(a.runCommand("hand echo wraith::TARGET"))
 	l.until("the next command", shown("│echo wraith::TARGET"))
 	l.until("the keys once more", func() bool { return a.inputMode() == "buffer.normal" })
@@ -673,6 +674,7 @@ func TestRiftSettingsHoldAtOnce(t *testing.T) {
 	mapped := func(key string) bool { return a.keymaps.Lookup("prompt.insert", []string{key}).Exact }
 	alt := func(letter rune) { l.step(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{letter}, Alt: true}) }
 
+	l.run(a.runCommand("slowly"))
 	set("scratch_key alt+x", func() bool { return mapped("alt+x") && !mapped("alt+e") })
 	alt('x')
 	l.until("the shell at its new key", func() bool { return l.shell() != nil && l.shell().PTY != nil })
