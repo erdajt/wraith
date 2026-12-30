@@ -1,6 +1,10 @@
 package plugin
 
-import lua "github.com/yuin/gopher-lua"
+import (
+	"slices"
+
+	lua "github.com/yuin/gopher-lua"
+)
 
 // installBuffers exposes canonical text with explicit revision checks and paged reads.
 func (e *engine) installBuffers(api *lua.LTable) {
@@ -53,6 +57,7 @@ func (e *engine) installBuffers(api *lua.LTable) {
 			switch kind {
 			case "set_lines":
 				mutation.Start, mutation.End = surfaceInteger(L, 2, 0), surfaceInteger(L, 3, -1)
+				mutation.Latest = L.Get(5) == lua.LNil && mutation.Start == 0 && mutation.End == -1 && !buffer.Editable && buffer.Projection == ""
 				if mutation.End == -1 {
 					mutation.End = len(buffer.Lines)
 				}
@@ -61,6 +66,7 @@ func (e *engine) installBuffers(api *lua.LTable) {
 			case "set_spans":
 				decodeTypedValue(L, L.CheckTable(2), &mutation.Spans)
 				mutation.Expected = surfaceRevision(L, 3, buffer.Revision)
+				mutation.Latest = L.Get(3) == lua.LNil && e.writtenAnew(id)
 			case "delete":
 				mutation.Expected = surfaceRevision(L, 2, buffer.Revision)
 			}
@@ -73,4 +79,12 @@ func (e *engine) installBuffers(api *lua.LTable) {
 		}))
 	}
 	api.RawSetString("buffers", methods)
+}
+
+// writtenAnew reports whether the running callback replaced the whole text of a buffer.
+func (e *engine) writtenAnew(id string) bool {
+	return slices.ContainsFunc(e.effects, func(effect Effect) bool {
+		m, applies := effect.Data.(SurfaceMutation)
+		return applies && m.ID == id && m.Latest
+	})
 }

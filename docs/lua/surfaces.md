@@ -40,7 +40,7 @@ read-only buffers accept motions, search, visual selection and yank. editable bu
 
 all names above are under `wraith`. indexes are zero-based. line ranges are half-open: `[start, stop)`. use `-1` for the current end. an empty replacement deletes that range. a buffer always retains at least one line. `get_lines` returns at most 1 mib of complete lines; continue at `next` until reaching the requested end or `line_count`.
 
-`revision` is optional. omitting it uses the revision visible to that callback. supply a saved revision when applying a result computed from earlier text. a mismatch rejects the edit instead of replacing newer work. text, styles and local mappings advance the buffer revision; `text_revision` advances only when text changes.
+`revision` is optional. omitting it uses the revision visible to that callback. supply a saved revision when applying a result computed from earlier text. a mismatch rejects the edit instead of replacing newer work. replacing the whole text without a revision, with `0` and `-1`, always goes ahead in a buffer the user cannot edit, and so do the styles set after it in the same callback: a page drawn twice in a row shows the later drawing. text, styles and local mappings advance the buffer revision; `text_revision` advances only when text changes.
 
 user edits update the canonical store and all visible views. cursor positions after an external edit rebase through the changed range. insertions at an anchor leave that anchor before the inserted text; deleted anchors clamp to the replacement start. overlapping visual selections collapse. external text replacements reset incompatible undo history; unchanged text and style updates retain it.
 

@@ -135,7 +135,7 @@ func (s *SurfaceStore) apply(m SurfaceMutation) (SurfaceDelta, error) {
 	if current == nil {
 		return delta, fmt.Errorf("buffer is no longer available: %s", m.ID)
 	}
-	if m.Expected != current.Revision {
+	if !m.Latest && m.Expected != current.Revision {
 		return delta, fmt.Errorf("buffer %s changed: expected revision %d, current %d", m.ID, m.Expected, current.Revision)
 	}
 	switch m.Operation {
@@ -166,6 +166,9 @@ func (s *SurfaceStore) apply(m SurfaceMutation) (SurfaceDelta, error) {
 		}
 		if current.Projection == "conversation" || current.Projection != "" && current.Truncated {
 			return delta, errors.New("conversation and incomplete prompt projections are read-only")
+		}
+		if m.Latest {
+			m.Start, m.End = 0, len(current.Lines)
 		}
 		if m.Start < 0 || m.End < m.Start || m.End > len(current.Lines) {
 			return delta, errors.New("invalid buffer line replacement range")
