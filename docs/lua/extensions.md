@@ -297,7 +297,7 @@ wraith.tools.register("lookup", {
 })
 ```
 
-`inline = true`, behind `wraith.capabilities.tool_inline`, registers a tool that is answered in place. the call asks for no approval and is no job itself, so it leaves nothing in `/jobs` unless it [starts one](#a-call-that-runs-a-command): the handler's final result is the reply, stored in the conversation, and the assistant reads it and goes on. use it for a quick lookup or a small act on something the conversation already owns, never for work the user should decide on. it excludes `background`. a tool that does more than that says `approval = "required"`: wraith's own approval cannot ask about a tool answered in place and refuses it, so such a tool needs a package with a [gate](#gates) that decides.
+`inline = true`, behind `wraith.capabilities.tool_inline`, registers a tool that is answered in place. the call is no job itself, so it leaves nothing in `/jobs` unless it [starts one](#a-call-that-runs-a-command): the handler's final result is the reply, stored in the conversation, and the assistant reads it and goes on. it excludes `background`. a tool whose work the user should decide on says `approval = "required"`, and the [gates](#gates) of an approval package ask.
 
 the handler receives `{ arguments, session, directory, budget }` in `ctx.data`: `session` is the conversation that made the call, and `budget` is the number of bytes it has room for. the final result is text, or `{ text, summary }`, where `summary` is one line of at most 200 characters that names the call on its row in the transcript; without one the row shows the tool's name and its first argument. behind `wraith.capabilities.row_details` it may add `detail`, a text of up to 64 KiB the user sees in place of `text` when they open the row, and `facts`, up to 16 short lines under it. the assistant is sent neither. streamed results are ignored. the reply must arrive within 30 seconds, unless the tool is `long`. the host writes private values in the reply as references again, then cuts text beyond the budget, so keep the reply inside it and say where the rest is. job queries made inside the handler are [made for the assistant](workspace.md#queries-made-for-the-assistant): the host keeps them to the calling conversation and to output the user shares. a failed call, or one whose arguments do not fit the schema, is answered with the failure, so the assistant can correct itself.
 
@@ -347,9 +347,9 @@ the job belongs to the call. in `jobs_changed` it is `waiting` as long as the ca
 
 `wraith.tools.meanwhile(id, { text, summary, detail, facts, after_ms })`, behind `wraith.capabilities.tools_meanwhile`, leaves the answer the call gets if the turn has to go on before the job ended: after `after_ms` milliseconds when it is given, on `/background`, when the user sends a prompt or shares output, and on `/reload`. the job runs on, its item in `jobs_changed` is no longer `waiting`, and the callbacks of the call are not run any more. a call that has a job and left no such answer is answered with the id of the job. the row of a call with one job gives way to the row of the message that tells how it ended. without a job, the turn waits for the tool.
 
-### a change to a file
+### a file the call changes or reads
 
-a tool answered in place does not write a file of the user's itself. behind `wraith.capabilities.tool_changes` it finishes with the change and leaves it to the workspace:
+a tool answered in place writes no file of the user's itself, and says which one its reply holds before anybody is asked: in [`prepare`](#looking-before-a-call-is-decided-on), with `change` or with `details` of the kind `"read"`. a reply that names a file is refused, as nobody decided on it.
 
 ```lua
 wraith.tools.register("mark_checked", {
@@ -361,18 +361,22 @@ wraith.tools.register("mark_checked", {
     required = { "path" },
     additionalProperties = false,
   },
+  prepare = function(ctx)
+    wraith.invocation.finish(ctx.invocation.id, {
+      change = { path = ctx.data.arguments.path, content = "checked\n" },
+    })
+  end,
   run = function(ctx)
     local path = ctx.data.arguments.path
     wraith.invocation.finish(ctx.invocation.id, {
       text = "marked " .. path .. " as checked",
       summary = "mark " .. path,
-      change = { path = path, content = "checked\n" },
     })
   end,
 })
 ```
 
-`path` is absolute or relative to `ctx.data.directory`, the directory the assistant's commands run in, and `content` is the whole file as it would be, at most 1 MiB. the workspace reads the file, works out the diff and decides who is asked by the [mode](../execution.md#changes-to-files): the user with the diff in front of them, or nobody. `expect`, behind `wraith.capabilities.file_tokens`, is the `token` that [`fs.read`](services.md#filesystem) gave for the text the change was made from, or `"missing"` for a file that must not exist yet. without it, what is saved while the tool works is overwritten. a change that is made is written atomically over exactly the file the diff was made from, with the file's mode kept, 0644 for a new file and missing directories made. `text` is then the reply the assistant reads, and the row shows `summary` with the lines added and removed and keeps the diff. a change that cannot be made, because the file changed meanwhile or is not as expected, is not a regular file, is too large or already holds the text, is answered as a failed call with the reason. a change the user declines ends the turn. the handler is not called again for any of this, and the 30 seconds end when it finishes, not when the user decides.
+`path` is absolute or relative to `ctx.data.directory`, the directory the assistant's commands run in, and `content` is the whole file as it would be, at most 1 MiB. the [gates](#gates) see the diff and decide who is asked. `expect`, behind `wraith.capabilities.file_tokens`, is the `token` that [`fs.read`](services.md#filesystem) gave for the text the change was made from, or `"missing"` for a file that must not exist yet. without it, what is saved while the tool works is overwritten. a change is written atomically over exactly the file the diff was made from, with the file's mode kept, 0644 for a new file and missing directories made. `text` is then the reply the assistant reads, and the row shows `summary` with the lines added and removed and keeps the diff.
 
 `scope = "own"`, behind `wraith.capabilities.tool_scope`, keeps a tool to the user's own conversation: one it started, such as an agent, is not offered it, and a call there is refused as if there were no such tool.
 
@@ -385,10 +389,6 @@ wraith.tools.register("mark_checked", {
 `hides = true`, behind `wraith.capabilities.tool_hides`, is for an inline tool whose answer holds output the user may want to keep from the assistant. a [gate](#gates) can then allow the call and hide what comes of it: `run` gets `ctx.data.hidden = true`, and every [job](workspace.md#commands-and-output) it starts is hidden whatever it asks for. your answer is what the assistant reads, so say there how it ended and nothing it printed.
 
 schemas use the [supported, bounded subset of JSON Schema draft 2020-12](tool-schemas.md). the root must describe an object. remote references, recursive references and unsupported keywords are rejected at registration. a schema is limited to 32 KiB and the arguments of a call to 256 KiB. use `wraith.json.array({})`, `wraith.json.object({})` and `wraith.json.null` when empty container types or null values matter. integer values must fit the exact JSON-to-Lua number range, from `-9007199254740991` through `9007199254740991`.
-
-### a file the reply holds
-
-a tool answered in place whose reply gives the assistant a file of the user's names the file: it finishes with `{ text = text, summary = row, read = { path = path } }`, behind `wraith.capabilities.tool_reads`. where [reads ask](../execution.md#what-the-assistant-is-given-unasked) the workspace keeps the reply until the user allows it, shows them the text on request, and ends the turn with nothing shared when they decline. where reads do not ask, the reply goes on as any other. a reply that names no file is never held, so name it also when the reply only says the file is missing or lists a directory. the handler is not called again, and its 30 seconds end when it finishes.
 
 ## replacement and ownership
 

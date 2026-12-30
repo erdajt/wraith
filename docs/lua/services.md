@@ -182,7 +182,7 @@ paths resolve against the process working directory when the call is made. paths
 
 reads require regular files and follow file symlinks. `max_bytes` accepts 1 through 4,194,304, and a longer file is read in parts. read offsets are byte offsets, including positions inside a utf-8 sequence. read data preserves every byte. writes accept at most 8 mib.
 
-`token = true`, behind `wraith.capabilities.file_tokens`, reads a whole file of at most 1 MiB, without `offset` or `max_bytes`, and adds a `token` for the state it is in: its content, times and mode and the file itself, behind any links. a tool that [changes the file](extensions.md#a-change-to-a-file) hands it back, so that nothing saved in between is lost.
+`token = true`, behind `wraith.capabilities.file_tokens`, reads a whole file of at most 1 MiB, without `offset` or `max_bytes`, and adds a `token` for the state it is in: its content, times and mode and the file itself, behind any links. a tool that [changes the file](extensions.md#a-file-the-call-changes-or-reads) hands it back, so that nothing saved in between is lost.
 
 writes create a private temporary file in the destination directory, write and sync its contents, then install it atomically. `overwrite=false` never replaces an existing entry, including a symlink. `overwrite=true` replaces the destination entry rather than following a destination symlink. failures before installation preserve the old destination and remove the temporary file. replacement uses the requested mode, not the old file's permissions. the directory is not synced, so this API does not promise crash durability.
 

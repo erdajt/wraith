@@ -306,7 +306,7 @@ inside a call this is `refused`: a decision must not be left without a dialog. o
 
 ## the files of a turn
 
-`files.restore`, behind `wraith.capabilities.files_restore`, puts back what the last recorded turn of the conversation on screen changed: the files its tools wrote with a [change](extensions.md#a-change-to-a-file), and those a job named in `writes`.
+`files.restore`, behind `wraith.capabilities.files_restore`, puts back what the last recorded turn of the conversation on screen changed: the files its tools wrote with a [change](extensions.md#a-file-the-call-changes-or-reads), and those a job named in `writes`.
 
 ```lua
 wraith.commands.create("restore", function()
