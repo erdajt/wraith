@@ -270,11 +270,13 @@ function wraith.providers.unregister(name) end
 ---@field state? Wraith.JSON what prepare left for this call
 ---@field hidden? boolean for a tool that hides: a gate keeps the output from the assistant
 ---@field rest? boolean for a tool answered in place: a gate lets the turn wait for the user after this call
+---@field changed? string for a tool answered in place: who changed the call after the assistant made it, or empty
 ---@class Wraith.PrepareInput
 ---@field id string of the call
 ---@field arguments table resolved local values
 ---@field session string the conversation that made the call
 ---@field directory string
+---@field changed string who changed the call after the assistant made it, or empty
 ---@class Wraith.PreparedDetails
 ---@field kind 'text'|'diff'|'read'
 ---@field text string

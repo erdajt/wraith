@@ -90,7 +90,7 @@ func (a *App) preparation(runtime *plugin.Runtime, definition plugin.ToolDefinit
 		name: definition.Name + " tool", revision: fmt.Sprintf("%p %s %d", runtime, definition.Lease, definition.Revision),
 		decide: func(ctx context.Context, call *pendingCall, settle func(decision, error) tea.Cmd) tea.Cmd {
 			prepared := call.prepared
-			data, err := json.Marshal(map[string]any{"id": call.ID, "arguments": prepared.arguments, "session": a.Session.ID, "directory": prepared.directory})
+			data, err := json.Marshal(map[string]any{"id": call.ID, "arguments": prepared.arguments, "session": a.Session.ID, "directory": prepared.directory, "changed": a.Variables.Redact(call.changed())})
 			if err != nil {
 				return settle(decision{}, err)
 			}

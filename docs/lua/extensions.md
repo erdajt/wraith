@@ -289,6 +289,8 @@ selectors are JSON pointers relative to the tool's arguments. `/a~1b/~0` selects
 
 `prepare` must change nothing: the call may still be refused. it runs again when arguments, a private value or a check change before the call runs. a call whose `prepare` fails is refused and the assistant is told why. `run` still has to check that the world is as `prepare` found it. arguments and details, or arguments and state, together stay below 1 MiB.
 
+`ctx.data.changed`, behind `wraith.capabilities.tool_changed`, names who changed the arguments after the assistant wrote them: `the user`, a check, or both. it is empty when nobody did. a tool [answered in place](#tools-answered-in-place) is told in `run` too. what the assistant said about its call, such as a title, may not fit the changed one.
+
 ### tools answered in place
 
 ```lua

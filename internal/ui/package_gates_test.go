@@ -465,3 +465,29 @@ wraith.tools.register("shell", {
 		t.Fatal(told)
 	}
 }
+
+// TestAToolKnowsWhoChangedItsCall when it prepares the call and when it runs, and that nobody did.
+func TestAToolKnowsWhoChangedItsCall(t *testing.T) {
+	const teller = `
+wraith.tools.register("tell", {
+ description = "tell", inline = true, parameters = { type = "object", properties = { key = { type = "string" } } },
+ prepare = function(ctx) wraith.invocation.finish(ctx.invocation.id, { state = "[" .. ctx.data.changed .. "]" }) end,
+ run = function(ctx) wraith.invocation.finish(ctx.invocation.id, "prepared by " .. ctx.data.state .. ", run by [" .. ctx.data.changed .. "]") end,
+})
+wraith.gates.add("guard", function(ctx)
+ local wrong = ctx.data.arguments.key == "wrong"
+ wraith.invocation.finish(ctx.invocation.id, { decision = wrong and "replace" or "allow", arguments = wrong and { key = "right" } or nil })
+end)`
+	for key, by := range map[string]string{"wrong": "the guard check", "right": ""} {
+		a := pluginFixture(t, teller)
+		modelCalls(a, func(string) string { return "noted" })
+		a.generation, a.agentStopped = session.ID(), false
+		cmd, id := makes(a, "tell", `{"key":"`+key+`"}`)
+		runWorkspace(t, a, cmd, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+			return settled(ctx, loop, func() bool { return !a.busy && len(answersTo(a.Session, id)) == 1 })
+		})
+		if told := answersTo(a.Session, id)[0].Content; !strings.Contains(told, "prepared by ["+by+"], run by ["+by+"]") {
+			t.Fatal(told)
+		}
+	}
+}
