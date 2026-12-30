@@ -2,24 +2,17 @@ package ui
 
 import "github.com/erdajt/wraith/internal/plugin"
 
-// discardPluginSurfaces releases invisible creations and unseen key mappings abandoned by a failed host action chain.
+// discardPluginSurfaces gives up what a dropped chain of callbacks was still to change.
 func discardPluginSurfaces(m pluginResultMsg) {
 	for current := &m; current != nil; current = current.Parent {
-		var ids []string
+		var dropped []plugin.SurfaceMutation
 		for _, effect := range current.Result.Effects {
-			if effect.Name != "surface.apply" {
-				continue
-			}
-			mutation, ok := effect.Data.(plugin.SurfaceMutation)
-			if ok && (mutation.Operation == "buffer.create" || mutation.Operation == "window.create" || mutation.Operation == "region.create") {
-				ids = append(ids, mutation.ID)
-			}
-			if ok && mutation.Binding != nil && current.Runtime != nil {
-				current.Runtime.Surfaces().DiscardMapping(mutation.Binding.Action)
+			if mutation, ok := effect.Data.(plugin.SurfaceMutation); ok && effect.Name == "surface.apply" {
+				dropped = append(dropped, mutation)
 			}
 		}
-		if current.Runtime != nil && len(ids) > 0 {
-			current.Runtime.Surfaces().DiscardReservations(ids)
+		if current.Runtime != nil {
+			current.Runtime.Surfaces().Discard(dropped)
 		}
 	}
 }

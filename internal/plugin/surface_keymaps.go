@@ -3,7 +3,6 @@ package plugin
 import (
 	"errors"
 	"slices"
-	"strings"
 
 	"github.com/erdajt/wraith/internal/keymap"
 )
@@ -67,25 +66,15 @@ func (buffer *surfaceBufferRecord) refreshKeymaps() {
 	}
 }
 
-// sentMappings keeps the callbacks of the key mappings among effects until the host has taken them in: another callback
-// may run and drop what nothing uses before that.
-func (s *SurfaceStore) sentMappings(effects []Effect) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	for _, effect := range effects {
-		if mutation, ok := effect.Data.(SurfaceMutation); ok && mutation.Binding != nil && strings.HasPrefix(mutation.Binding.Action, "lua.callback.") {
-			s.mapped[mutation.Binding.Action] = mutation.Owner
-		}
-	}
-}
-
 // callbackReferences retains hidden mappings so unloading an override can restore its callback.
 func (s *SurfaceStore) callbackReferences() map[string]bool {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	retained := map[string]bool{}
-	for id := range s.mapped {
-		retained[id] = true
+	for _, sent := range s.sent {
+		if sent.Binding != nil {
+			retained[sent.Binding.Action] = true
+		}
 	}
 	for _, buffer := range s.buffers {
 		for _, layers := range buffer.bindings {

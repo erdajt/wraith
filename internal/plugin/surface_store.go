@@ -3,19 +3,12 @@ package plugin
 import (
 	"errors"
 	"fmt"
-	"maps"
 	"slices"
 	"sync"
 )
 
-// surfaceReservation is an object on its way. a region has the frame its creation was sent with, for what a callback
-// changes of it before the host took it in, and the later frame that came in ahead of the creation. a buffer or a
-// window is as the callbacks so far have left it, so that the next one finds it.
 type surfaceReservation struct {
-	owner, kind  string
-	frame, ahead *SurfaceRegion
-	buffer       *surfaceBufferRecord
-	window       *SurfaceWindow
+	owner, kind string
 }
 type surfaceDecoration struct {
 	owner string
@@ -34,8 +27,7 @@ type surfaceBufferRecord struct {
 }
 
 // SurfaceStore owns committed display data without holding Lua values or running callbacks.
-// buried holds regions and windows removed while their creation was still on its way; it is dropped when it arrives.
-// mapped holds the callbacks of key mappings the host was sent and has not taken in yet, each with its owner.
+// sent holds what callbacks have changed and the host has not taken in yet, in the order the callbacks ran.
 type SurfaceStore struct {
 	mu       sync.RWMutex
 	prefix   string
@@ -47,8 +39,7 @@ type SurfaceStore struct {
 	windows  map[string]SurfaceWindow
 	regions  map[string]SurfaceRegion
 	images   map[string]SurfaceImage
-	buried   map[string]struct{}
-	mapped   map[string]string
+	sent     []sentMutation
 }
 
 // newSurfaceStore separates persistent display resources from managed worker capacity.
@@ -56,7 +47,7 @@ func newSurfaceStore(prefix string) *SurfaceStore {
 	s := &SurfaceStore{
 		prefix: prefix, owners: map[string]string{},
 		reserved: map[string]surfaceReservation{}, buffers: map[string]*surfaceBufferRecord{},
-		windows: map[string]SurfaceWindow{}, regions: map[string]SurfaceRegion{}, mapped: map[string]string{},
+		windows: map[string]SurfaceWindow{}, regions: map[string]SurfaceRegion{},
 	}
 	_, _ = s.registerOwner("config")
 	_, _ = s.registerOwner("core")
@@ -135,15 +126,8 @@ func (s *SurfaceStore) DiscardReservations(ids []string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, id := range ids {
-		delete(s.reserved, id)
+		s.abandon(id)
 	}
-}
-
-// DiscardMapping gives up the callback of a key mapping that the host does not take in.
-func (s *SurfaceStore) DiscardMapping(callback string) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	delete(s.mapped, callback)
 }
 
 // RevokeOwner disposes creator-owned surfaces and removes that caller's decorations elsewhere.
@@ -152,7 +136,7 @@ func (s *SurfaceStore) RevokeOwner(owner string) SurfaceDelta {
 	defer s.mu.Unlock()
 	delete(s.owners, owner)
 	delta := SurfaceDelta{Operation: "owner.delete"}
-	maps.DeleteFunc(s.mapped, func(_, mapper string) bool { return mapper == owner })
+	s.sent = slices.DeleteFunc(s.sent, func(sent sentMutation) bool { return sent.Owner == owner })
 	for id, reservation := range s.reserved {
 		if reservation.owner == owner {
 			delete(s.reserved, id)
@@ -216,6 +200,7 @@ func (s *SurfaceStore) close() {
 	clear(s.buffers)
 	clear(s.windows)
 	clear(s.regions)
+	s.sent = nil
 }
 
 // OwnerValid checks a package receipt for non-buffer UI requests such as dialogs.

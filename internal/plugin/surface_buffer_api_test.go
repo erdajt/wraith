@@ -58,8 +58,8 @@ assert(#wraith.buffers.list() == 1)
 	}
 }
 
-// TestTheLaterDrawingOfAPageStays although it was made before the workspace had taken in the earlier one. text the user
-// can edit, a part of a text and styles alone are still refused.
+// TestTheLaterDrawingOfAPageStays although it was made before the workspace had taken in the earlier one, and so does a
+// part of it or its styles. what the user wrote meanwhile is not written over.
 func TestTheLaterDrawingOfAPageStays(t *testing.T) {
 	r := openTestRuntime(t, `
 local bold = { { start = { line = 0, column = 0 }, ["end"] = { line = 0, column = 1 }, style = { bold = true } } }
@@ -96,21 +96,22 @@ wraith.commands.create("notes", function(ctx) wraith.buffers.set_lines(notes, 0,
 		t.Fatal(err)
 	}
 
-	first, second, part, styles := run("draw", "first"), run("draw", "second"), run("part", ""), run("styles", "")
-	if err := apply(append(first, second...)); err != nil {
+	drawn := append(run("draw", "first"), run("draw", "second")...)
+	drawn = append(append(drawn, run("part", "")...), run("styles", "")...)
+	if err := apply(drawn); err != nil {
 		t.Fatal(err)
 	}
 	page, err := r.Surfaces().Buffer(opened[0].Argument)
-	if err != nil || !slices.Equal(page.Lines, []string{"second", "end"}) || len(page.Spans) != 1 {
+	if err != nil || !slices.Equal(page.Lines, []string{"part", "end"}) || len(page.Spans) != 1 {
 		t.Fatalf("the page shows %+v, %v", page, err)
 	}
-	mine, yours := run("notes", "mine"), run("notes", "yours")
-	if err := apply(mine); err != nil {
+
+	mine := run("notes", "mine")
+	typed := SurfaceMutation{Operation: "buffer.set_lines", ID: opened[1].Argument, Owner: "config", Expected: 1, End: 1, Lines: []string{"typed"}}
+	if _, err := r.Surfaces().HostApply(typed); err != nil {
 		t.Fatal(err)
 	}
-	for name, effects := range map[string][]Effect{"a part": part, "styles": styles, "editable text": yours} {
-		if err := apply(effects); err == nil || !strings.Contains(err.Error(), "expected revision") {
-			t.Errorf("%s went ahead: %v", name, err)
-		}
+	if err := apply(mine); err == nil || !strings.Contains(err.Error(), "expected revision") {
+		t.Fatalf("the text of the user was written over: %v", err)
 	}
 }

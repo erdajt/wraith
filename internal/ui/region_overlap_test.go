@@ -83,7 +83,7 @@ end)
 	}
 }
 
-// TestAWindowIsClosedAsItIs when it was changed, or closed already, by a callback the host had not taken in yet.
+// TestAWindowIsClosedAsItIs when it was changed by a callback the host had not taken in yet, and only once.
 func TestAWindowIsClosedAsItIs(t *testing.T) {
 	a := pluginFixture(t, `
 local window
@@ -91,15 +91,56 @@ wraith.commands.create("page", function()
 	window = wraith.windows.open(wraith.buffers.create({ lines = { "page" } }), { kind = "float", width = 20, height = 5 })
 end)
 wraith.commands.create("turn", function() wraith.windows.configure(window, { title = "turned" }) end)
-wraith.commands.create("close", function() wraith.windows.close(window) end)`)
+wraith.commands.create("close", function()
+	if pcall(wraith.windows.get, window) then wraith.windows.close(window) else wraith.notify("closed already") end
+end)`)
 	run := func(name string) any { return a.callPlugin(created(t, a, name), "", "")() }
 	a.Update(run("page"))
 	turned, closed, again := run("turn"), run("close"), run("close")
 	for _, result := range []any{turned, closed, again} {
 		a.Update(result)
 	}
-	if len(a.surfaceWindows) != 0 || strings.Contains(a.notice, "lua") {
+	if len(a.surfaceWindows) != 0 || a.notice != "closed already" {
 		t.Fatalf("%d windows are open: %q", len(a.surfaceWindows), a.notice)
+	}
+}
+
+// ownBuffers counts the buffers packages made.
+func ownBuffers(a *App) (count int) {
+	for _, buffer := range a.plugins.Surfaces().Index().Buffers {
+		if buffer.Projection == "" {
+			count++
+		}
+	}
+	return count
+}
+
+// TestAPageWithKeysIsWholeForTheNextCallback although the workspace takes in the one that made it change by change, and
+// other callbacks run as soon as its keys are accepted.
+func TestAPageWithKeysIsWholeForTheNextCallback(t *testing.T) {
+	a := pluginFixture(t, `
+local buffer, window
+wraith.commands.create("page", function()
+	buffer = wraith.buffers.create({ lines = { "one" } })
+	window = wraith.windows.open(buffer, { kind = "float", width = 20, height = 5 })
+	for _, key in ipairs({ "a", "b", "c", "d", "e", "f" }) do
+		wraith.buffers.set_keymap(buffer, "buffer.normal", key, function() end)
+	end
+end)
+wraith.commands.create("gone", function()
+	assert(#wraith.buffers.get(buffer).keymaps == 6)
+	wraith.windows.close(window)
+	wraith.buffers.delete(buffer)
+end)`)
+	page, gone := created(t, a, "page"), created(t, a, "gone")
+	for range 30 {
+		opened := a.callPlugin(page, "", "")
+		closed := a.callPlugin(gone, "", "")
+		a.Update(opened())
+		a.Update(closed())
+		if ownBuffers(a) != 0 || len(a.surfaceWindows) != 0 || strings.Contains(a.notice, "lua") {
+			t.Fatalf("%d buffers and %d windows are left: %q", ownBuffers(a), len(a.surfaceWindows), a.notice)
+		}
 	}
 }
 
@@ -117,25 +158,39 @@ wraith.commands.create("draw", function()
 	wraith.buffers.set_lines(buffer, 0, -1, { "again" })
 	wraith.buffers.set_spans(buffer, {})
 end)
+wraith.commands.create("style", function()
+	wraith.buffers.set_spans(buffer, { { start = { line = 0, column = 0 }, ["end"] = { line = 0, column = 1 }, style = { bold = true } } })
+end)
+wraith.commands.create("turn", function()
+	wraith.windows.configure(window, { title = "turned" })
+	wraith.windows.focus(window)
+end)
 wraith.commands.create("close", function() wraith.windows.close(window) end)
 wraith.commands.create("drop", function() wraith.buffers.delete(buffer) end)`
 	for _, test := range []struct{ calls, want string }{
 		{"page draw", "again"}, {"page draw draw", "again"}, {"page close", ""}, {"page drop", ""}, {"page draw drop", ""},
+		{"page style", "first"}, {"page style draw style", "again"}, {"page turn style", "first"},
 	} {
-		t.Run(test.calls, func(t *testing.T) {
-			a := pluginFixture(t, page)
-			a.width, a.height = 80, 24
-			var results []any
-			for _, name := range strings.Fields(test.calls) {
-				results = append(results, a.callPlugin(created(t, a, name), "", "")())
-			}
-			for _, result := range results {
-				a.Update(result)
-			}
-			if got := readerText(a); got != test.want || strings.Contains(a.notice, "lua") || (len(a.surfaceWindows) == 0) != (test.want == "") {
-				t.Fatalf("the page shows %q, %q", got, a.notice)
-			}
-		})
+		for _, order := range []string{"in order", "the page last"} {
+			t.Run(test.calls+" "+order, func(t *testing.T) {
+				a := pluginFixture(t, page)
+				a.width, a.height = 80, 24
+				var results []any
+				for _, name := range strings.Fields(test.calls) {
+					results = append(results, a.callPlugin(created(t, a, name), "", "")())
+				}
+				if order == "the page last" {
+					results = append(results[1:], results[0])
+				}
+				for _, result := range results {
+					a.Update(result)
+				}
+				dropped := strings.Contains(test.calls, "drop")
+				if got := readerText(a); got != test.want || strings.Contains(a.notice, "lua") || (len(a.surfaceWindows) == 0) != (test.want == "") || dropped != (ownBuffers(a) == 0) {
+					t.Fatalf("the page shows %q, %q", got, a.notice)
+				}
+			})
+		}
 	}
 
 	a := pluginFixture(t, page)

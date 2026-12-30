@@ -647,7 +647,6 @@ func (e *engine) invoke(parent context.Context, req request) (result Result) {
 		return Result{Err: err}
 	}
 
-	e.surfaces.sentSurfaces(e.surfacePreview)
 	if e.dirty {
 		e.refreshManifest()
 		e.judgeReady()
@@ -655,7 +654,7 @@ func (e *engine) invoke(parent context.Context, req request) (result Result) {
 			return Result{Err: err}
 		}
 
-		e.surfaces.sentMappings(e.effects)
+		e.surfaces.send(e.effects)
 		for i := range e.effects {
 			if e.effects[i].Config != nil {
 				e.effects[i].Config.Keymaps = slices.Clone(e.manifest.Config.Keymaps)
@@ -667,6 +666,7 @@ func (e *engine) invoke(parent context.Context, req request) (result Result) {
 		return Result{Effects: e.effects, Manifest: &manifest}
 	}
 
+	e.surfaces.send(e.effects)
 	return Result{Effects: e.effects}
 }
 

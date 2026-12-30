@@ -246,7 +246,7 @@ the dialog goes with the call: when the turn is stopped, the packages are loaded
 
 setup can create buffers, windows and regions. creation reserves ids immediately but becomes visible only after configuration and host layout validation succeed. setup dialogs are scheduled after activation. explicit native projections become available at `ready`.
 
-within a callback, reads include its own staged changes. errors discard uncommitted changes and reservations. after a successful callback, the host applies effects in order. each mutation checks runtime ownership and its expected revision. an earlier effect that has already committed is not rolled back if a later host effect fails. unrelated typing and cursor movement do not invalidate explicit surface edits; stale target revisions still do.
+within a callback, reads include its own staged changes and what earlier callbacks sent that is not on screen yet, so a page can be drawn again or closed right after it was opened. what gets to the host ahead of the page it is about waits for it, and is dropped when the page is refused. errors discard uncommitted changes and reservations. after a successful callback, the host applies effects in order. each mutation checks runtime ownership and its expected revision. an earlier effect that has already committed is not rolled back if a later host effect fails. unrelated typing and cursor movement do not invalidate explicit surface edits; stale target revisions still do.
 
 objects belong to their creating package instance. unloading it closes its windows, buffers, regions and dialogs and restores a live native view when needed. trusted packages can read or edit another package's explicitly supplied ids. these are lifetime guards, not a security sandbox.
 

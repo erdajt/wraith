@@ -71,34 +71,6 @@ func (r SurfaceRegion) detached() SurfaceRegion {
 	return r
 }
 
-// sentRegion keeps the last frame sent for a region that is still being created.
-func (s *SurfaceStore) sentRegion(id string, region SurfaceRegion) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if reservation, ok := s.reserved[id]; ok {
-		region = region.detached()
-		reservation.frame = &region
-		s.reserved[id] = reservation
-	}
-}
-
-// arrivingRegion is an owner's region that exists or is still being created, whatever a preview taken earlier says: a
-// callback that began before the creation was taken in does not see it yet.
-func (s *SurfaceStore) arrivingRegion(id, owner string) (SurfaceRegion, bool) {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-	if region, ok := s.regions[id]; ok {
-		return region.detached(), region.Owner == owner
-	}
-	reservation, ok := s.reserved[id]
-	if !ok || reservation.kind != "region" || reservation.owner != owner || reservation.frame == nil {
-		return SurfaceRegion{}, false
-	}
-	region := reservation.frame.detached()
-	region.ID, region.Owner, region.Revision = id, owner, 1
-	return region, true
-}
-
 // Index lists deterministic metadata without copying text frames or invoking Lua.
 func (s *SurfaceStore) Index() SurfaceIndex {
 	s.mu.RLock()

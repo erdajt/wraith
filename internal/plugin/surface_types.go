@@ -112,6 +112,7 @@ type SurfaceMutation struct {
 	Lines       []string        `json:"lines,omitempty"`
 	Spans       []SurfaceSpan   `json:"spans"`
 	Binding     *keymap.Binding `json:"binding,omitempty"`
+	Turn        uint64          `json:"-"`
 }
 
 // SurfaceDelta reports committed changes for the UI cache without executing renderer callbacks.

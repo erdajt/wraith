@@ -29,11 +29,27 @@ func (a *App) focusedSurfaceView() *surfaceView {
 	return nil
 }
 
-// applySurfaceMutation validates host placement before committing a revisioned plugin edit.
+// applySurfaceMutation takes in a change of a package, and those that got here ahead of it.
 func (a *App) applySurfaceMutation(runtime *plugin.Runtime, mutation plugin.SurfaceMutation) error {
 	if runtime == nil || runtime != a.plugins {
 		return errors.New("surface belongs to an inactive runtime")
 	}
+	if runtime.Surfaces().Hold(mutation) {
+		return nil
+	}
+	if err := a.commitSurfaceMutation(runtime, mutation); err != nil {
+		return err
+	}
+	for next, due := runtime.Surfaces().Due(); due; next, due = runtime.Surfaces().Due() {
+		if err := a.commitSurfaceMutation(runtime, next); err != nil {
+			a.notice = "lua surface: " + err.Error()
+		}
+	}
+	return nil
+}
+
+// commitSurfaceMutation validates host placement before committing a revisioned plugin edit.
+func (a *App) commitSurfaceMutation(runtime *plugin.Runtime, mutation plugin.SurfaceMutation) error {
 	if (mutation.Operation == "window.create" || mutation.Operation == "window.configure") && mutation.Window != nil {
 		window := mutation.Window
 		placement := mutation.Operation == "window.create"

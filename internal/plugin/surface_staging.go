@@ -10,8 +10,7 @@ import (
 // previewSurfaces fixes observed revisions until the current callback has finished.
 func (e *engine) previewSurfaces() *SurfaceStore {
 	if e.surfacePreview == nil {
-		e.surfacePreview = e.surfaces.snapshot()
-		e.surfacePreview.arrive()
+		e.surfacePreview = e.surfaces.expected()
 	}
 	return e.surfacePreview
 }

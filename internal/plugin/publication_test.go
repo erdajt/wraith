@@ -116,12 +116,12 @@ end)`)
 			t.Fatal(err)
 		}
 	}
-	if pressed := run(key); len(pressed.Effects) != 1 || pressed.Effects[0].Argument != "pressed" || len(r.Surfaces().mapped) != 0 {
+	if pressed := run(key); len(pressed.Effects) != 1 || pressed.Effects[0].Argument != "pressed" || len(r.Surfaces().sent) != 0 {
 		t.Fatalf("the key does not run its callback: %+v", pressed)
 	}
 
 	run(commands[0].Callback)
-	if r.Surfaces().RevokeOwner("config"); len(r.Surfaces().mapped) != 0 {
+	if r.Surfaces().RevokeOwner("config"); len(r.Surfaces().sent) != 0 {
 		t.Fatal("the callback of a key is kept for an owner that is gone")
 	}
 }

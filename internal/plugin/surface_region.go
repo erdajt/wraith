@@ -7,23 +7,12 @@ import (
 )
 
 // applyRegion validates cached frames without invoking Lua during rendering.
-// a latest edit to a region already removed does nothing. ahead of its creation, a removal keeps it from being drawn
-// and a frame is the one it is drawn with.
+// a latest edit to a region already removed does nothing.
 func (s *SurfaceStore) applyRegion(m SurfaceMutation) (SurfaceDelta, error) {
 	delta := SurfaceDelta{Operation: m.Operation}
 	current, exists := s.regions[m.ID]
 	if m.Operation != "region.create" {
 		if !exists && m.Latest {
-			reservation, pending := s.reserved[m.ID]
-			if !pending || reservation.kind != "region" || reservation.owner != m.Owner {
-				return delta, nil
-			}
-			if m.Operation == "region.set" {
-				reservation.ahead = m.Region
-				s.reserved[m.ID] = reservation
-			} else {
-				s.bury(m)
-			}
 			return delta, nil
 		}
 		if !exists {
@@ -42,17 +31,10 @@ func (s *SurfaceStore) applyRegion(m SurfaceMutation) (SurfaceDelta, error) {
 		return delta, errors.New("region mutation requires a frame")
 	}
 	region := *m.Region
-	if _, gone := s.buried[m.ID]; gone && m.Operation == "region.create" {
-		delete(s.buried, m.ID)
-		return delta, nil
-	}
 	if m.Operation == "region.create" {
 		reservation, ok := s.reserved[m.ID]
 		if !ok || reservation.kind != "region" || m.Expected != 0 || exists {
 			return delta, errors.New("region creation requires a live reservation and revision zero")
-		}
-		if reservation.ahead != nil {
-			region = *reservation.ahead
 		}
 		region.ID, region.Owner, region.Revision = m.ID, reservation.owner, 1
 	} else {
@@ -98,17 +80,4 @@ func (s *SurfaceStore) applyRegion(m SurfaceMutation) (SurfaceDelta, error) {
 	region = region.detached()
 	delta.Region = &region
 	return delta, nil
-}
-
-// bury keeps what is removed ahead of its creation from being created when that arrives. a creation that never arrives
-// leaves its mark behind, so the marks are dropped at 256, not kept without bound.
-func (s *SurfaceStore) bury(m SurfaceMutation) {
-	if _, pending := s.reserved[m.ID]; !pending {
-		return
-	}
-	delete(s.reserved, m.ID)
-	if s.buried == nil || len(s.buried) >= 256 {
-		s.buried = map[string]struct{}{}
-	}
-	s.buried[m.ID] = struct{}{}
 }
