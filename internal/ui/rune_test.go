@@ -106,7 +106,7 @@ func TestRuneEditsRunsAndShowsABlock(t *testing.T) {
 	a.Config.Shell = []string{"/bin/sh"}
 	a.Session.Messages = []session.Message{
 		{Role: "user", Content: "look around"},
-		{Role: "assistant", Content: "try:\n```sh\nprintf one\n```\n```bash\nprintf two\n\tprintf three\n```\n```python\nprint(1)\n```\n```toml\na = 1\n```"},
+		{Role: "assistant", Content: "try:\n```sh\nprintf one\n```\n```bash\nprintf two\n\tprintf \x1bthree " + strings.Repeat("x", 70000) + "\n```\n```python\nprint(1)\n```\n```toml\na = 1\n```"},
 	}
 	screen := func(text string) func() bool {
 		return func() bool { return strings.Contains(ansi.Strip(a.View()), text) }
@@ -135,8 +135,11 @@ func TestRuneEditsRunsAndShowsABlock(t *testing.T) {
 			does func() tea.Cmd
 			done func() bool
 		}{
-			{func() tea.Cmd { return a.runCommand("blocks view 2") }, screen("code block · esc returns")},
+			{func() tea.Cmd { return a.runCommand("blocks view 2") }, func() bool {
+				return strings.HasPrefix(readerText(a), "printf two\n\tprintf three xxx") && strings.HasSuffix(readerText(a), "x…")
+			}},
 			{func() tea.Cmd { return a.key(escape) }, func() bool { return !screen("esc returns")() }},
+			{func() tea.Cmd { return a.runCommand("blocks run edit") }, func() bool { return strings.HasPrefix(a.notice, "usage: /blocks") }},
 			{func() tea.Cmd { return a.runCommand("blocks run 1") }, func() bool {
 				return strings.HasSuffix(readerText(a), "\n\none") && strings.Contains(readerText(a), "status: completed")
 			}},
