@@ -4,15 +4,14 @@ import (
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/erdajt/wraith/internal/runner"
 )
 
 // TestAnOutputOpensByItsJob opens one job's output without the list: to read, and to follow.
 func TestAnOutputOpensByItsJob(t *testing.T) {
 	a := fixture(t)
-	a.approve(proposal{Command: "printf first; sleep 30", Title: "scan the lab"})
-	a.runApproved()
+	id := launched(t, a, runner.Record{Session: a.Session.ID, Command: "printf first; sleep 30", Title: "scan the lab"})
 	drain(t, a)
-	id := a.activeRun.ID
 	a.popup = nil
 	if a.runCommand("history " + id[:8]); a.popup == nil || a.popup.Kind != "run-output" || a.popup.Record.ID != id || a.popup.Reader.Follow {
 		t.Fatalf("the output did not open by the start of its id: %q", a.notice)

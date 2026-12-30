@@ -7,6 +7,7 @@ import (
 
 	"github.com/erdajt/wraith/internal/distribution"
 	"github.com/erdajt/wraith/internal/plugin"
+	"github.com/erdajt/wraith/internal/runner"
 )
 
 // jobsPageApp attaches the distributed tasks package, page and strip, to an isolated ui fixture.
@@ -29,15 +30,13 @@ func jobsPageApp(t *testing.T, options string) *App {
 // the one under the cursor without leaving the page, and opens an output to follow it as it is written.
 func TestThePageOfJobsListsFollowsAndStopsThem(t *testing.T) {
 	a := jobsPageApp(t, `{ tools = false, strip = false }`)
-	a.approve(proposal{Command: "printf first; sleep 30", Title: "scan the lab"})
-	a.runApproved()
+	id := launched(t, a, runner.Record{Session: a.Session.ID, Command: "printf first; sleep 30", Title: "scan the lab"})
 	drain(t, a)
-	id := a.activeRun.ID
 	a.observeWorkspaceServices()
 	applyPluginEvents(t, a, a.flushWorkspaceEvents())
 	applyPluginEvents(t, a, a.runCommand("jobs"))
 	reader := a.inputReader()
-	if a.popup != nil || reader == nil || !strings.HasPrefix(reader.Buffer.String(), "● scan the lab  running ") {
+	if a.popup != nil || reader == nil || !strings.HasPrefix(reader.Buffer.String(), "○ scan the lab  running ") {
 		t.Fatalf("the page of jobs did not open in place of the list: %q %q", a.notice, readerText(a))
 	}
 	if index := a.plugins.Surfaces().Index(); len(index.Windows) != 1 || index.Windows[0].Kind != "float" || index.Windows[0].Position != "center" {
@@ -74,9 +73,8 @@ func readerText(a *App) string {
 // TestARunningCommandIsNamedByItsShortId says the eight characters a job is known by, not the key it has on disk.
 func TestARunningCommandIsNamedByItsShortId(t *testing.T) {
 	a := fixture(t)
-	a.approve(proposal{Command: "sleep 30", Continue: true})
-	id := a.proposal.launch.ID
-	a.runApproved()
+	a.runOwn("sleep 30", "block")
+	id := a.activeRun.ID
 	drain(t, a)
 	if !strings.Contains(a.notice, "command running · "+id[:8]+" · ") || strings.Contains(a.notice, id) {
 		t.Fatalf("the notice names the job as %q", a.notice)

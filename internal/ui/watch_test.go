@@ -11,6 +11,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/erdajt/wraith/internal/ollama"
+	"github.com/erdajt/wraith/internal/runner"
 	"github.com/erdajt/wraith/internal/session"
 )
 
@@ -116,10 +117,8 @@ func TestTheJobsListOpensAndStopsWhatRuns(t *testing.T) {
 	a := fixture(t)
 	replies(a, func(string) string { return "ok" })
 	mine := a.conversation
-	a.approve(proposal{Command: "sleep 30"})
-	a.runApproved()
+	task := launched(t, a, runner.Record{Session: a.Session.ID, Command: "sleep 30"})
 	drain(t, a)
-	task := a.activeRun.ID
 	pump(t, a, "the command to run", func() bool { return a.jobs.Snapshot()[0].Record.Status == "running" })
 	c := begin(t, a, conversationSpec{Prompt: "go", Label: "scout", Job: task})
 

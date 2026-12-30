@@ -45,7 +45,8 @@ func TestTipsOffNameNoKeyAnywhere(t *testing.T) {
 
 		a.approve(proposal{Command: "sleep 30", Title: "scan the lab"})
 		look("an approval")
-		a.runApproved()
+		a.dropRequest()
+		a.runOwn("sleep 30", "block")
 		drain(t, a)
 		a.runCommand("/history " + a.activeRun.ID)
 		look("a command's output")

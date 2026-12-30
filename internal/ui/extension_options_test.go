@@ -11,6 +11,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/erdajt/wraith/internal/distribution"
 	"github.com/erdajt/wraith/internal/plugin"
+	"github.com/erdajt/wraith/internal/runner"
 )
 
 // shippedRoot is a distributed package as a test loads it by hand, or the checkout an environment variable names.
@@ -71,7 +72,7 @@ func TestShippedPagesOpenByTheirDefaultKeys(t *testing.T) {
 	requests(a)
 	alt := func(r rune) tea.KeyMsg { return tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}, Alt: true} }
 	pages := func() int { return len(a.plugins.Surfaces().Index().Windows) }
-	var agents, closed, jobs string
+	var agents, closed, id, jobs string
 	step := "start"
 	t.Cleanup(func() {
 		if t.Failed() {
@@ -101,8 +102,8 @@ func TestShippedPagesOpenByTheirDefaultKeys(t *testing.T) {
 		step = "alt+j opens"
 		loop(func() tea.Cmd {
 			closed = a.notice
-			a.approve(proposal{Command: "printf first; sleep 30", Title: "scan the lab", Continue: true})
-			return tea.Sequence(a.runApproved(), a.key(alt('j')))
+			id = launched(t, a, runner.Record{Session: a.Session.ID, Command: "printf first; sleep 30", Title: "scan the lab"})
+			return a.key(alt('j'))
 		})
 		if err = settled(ctx, loop, func() bool {
 			return pages() == 1 && a.inputReader() != nil && strings.Contains(a.inputReader().Buffer.String(), "scan the lab")
@@ -111,12 +112,12 @@ func TestShippedPagesOpenByTheirDefaultKeys(t *testing.T) {
 		}
 		loop(func() tea.Cmd {
 			jobs = a.inputReader().Buffer.String()
-			a.cancelJob(a.activeRun.ID)
+			a.cancelJob(id)
 			return nil
 		})
 		return nil
 	})
-	if !strings.Contains(agents, "your conversation") || !strings.HasPrefix(jobs, "● scan the lab") {
+	if !strings.Contains(agents, "your conversation") || !strings.HasPrefix(jobs, "○ scan the lab") {
 		t.Fatalf("the default keys did not lead to the pages: %q\nagents:\n%s\njobs:\n%s", closed, agents, jobs)
 	}
 }
@@ -124,8 +125,7 @@ func TestShippedPagesOpenByTheirDefaultKeys(t *testing.T) {
 // TestThePageOfJobsHandsAnOutputToTheEditor opens what a job has written in the editor from its row.
 func TestThePageOfJobsHandsAnOutputToTheEditor(t *testing.T) {
 	a := jobsPageApp(t, `{ tools = false, strip = false }`)
-	a.approve(proposal{Command: "printf first; sleep 30", Title: "scan the lab"})
-	a.runApproved()
+	id := launched(t, a, runner.Record{Session: a.Session.ID, Command: "printf first; sleep 30", Title: "scan the lab"})
 	drain(t, a)
 	a.observeWorkspaceServices()
 	applyPluginEvents(t, a, a.flushWorkspaceEvents())
@@ -137,7 +137,7 @@ func TestThePageOfJobsHandsAnOutputToTheEditor(t *testing.T) {
 	if text, err := os.ReadFile(a.editorFile.Path); err != nil || !strings.Contains(string(text), "first") {
 		t.Fatalf("the editor was not given the output: %q %v", text, err)
 	}
-	a.cancelJob(a.activeRun.ID)
+	a.cancelJob(id)
 	finishJobs(t, a)
 }
 
@@ -148,7 +148,7 @@ func TestShippedTasksDrawWhereTheyAreTold(t *testing.T) {
 		t.Run(position, func(t *testing.T) {
 			a := fixture(t)
 			a.width, a.height, a.focus = 120, 40, "chat"
-			ready := shipped(t, a, `require("shroud").setup({ { "erdajt/tasks.wraith", opts = { strip = { position = "`+position+`" } } } })`)
+			ready := shipped(t, a, `require("shroud").setup({ { "erdajt/tasks.wraith", opts = { strip = { position = "`+position+`", background = "rows" } } } })`)
 			requests(a)
 			drawn := func() string {
 				region, _ := a.surfaceRegion(slot)
@@ -159,9 +159,8 @@ func TestShippedTasksDrawWhereTheyAreTold(t *testing.T) {
 			runWorkspace(t, a, ready, func(ctx context.Context, loop func(func() tea.Cmd)) (err error) {
 				var id string
 				loop(func() tea.Cmd {
-					a.approve(proposal{Command: "sleep 30", Title: "scan the lab", Continue: true})
-					id = a.proposal.launch.ID
-					return a.runApproved()
+					id = launched(t, a, runner.Record{Session: a.Session.ID, Command: "sleep 30", Title: "scan the lab"})
+					return nil
 				})
 				if err = settled(ctx, loop, func() bool { return strings.Contains(drawn(), "scan the lab") }); err != nil {
 					return err
