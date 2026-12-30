@@ -10,12 +10,17 @@ import (
 // secrets are the names of what may hold one in the configuration folder.
 var secrets = []string{"config.yaml", "config.yaml.v*", "config.json", "variables/"}
 
+const longestPath = 4096
+
 // Secret tells whether a path leads to what wraith keeps from an assistant: "in" for such a file and for all below such
 // a folder, "above" for a folder with one somewhere below it. links are followed. a pattern has the wildcards of a
 // shell, and a part of it with a $ may be anything; a link that only a wildcard finds is not followed.
 func Secret(path, directory, data string, pattern bool) string {
+	if len(path) > longestPath {
+		return ""
+	}
 	directory = Resolved(directory)
-	kept := []string{filepath.Join(Resolved(data), "chatgpt")}
+	kept := []string{filepath.Join(Resolved(data), "chatgpt"), Resolved(filepath.Join(data, "chatgpt"))}
 	for _, name := range secrets {
 		kept = append(kept, filepath.Join(directory, name))
 	}
@@ -26,14 +31,22 @@ func Secret(path, directory, data string, pattern bool) string {
 			kept = append(kept, place, Resolved(place))
 		}
 	}
+	files, _ := os.ReadDir(filepath.Join(directory, "variables"))
+	for _, file := range files {
+		if file.Type()&os.ModeSymlink != 0 {
+			kept = append(kept, Resolved(filepath.Join(directory, "variables", file.Name())))
+		}
+	}
 
-	path, found := Resolved(path), ""
-	for _, place := range kept {
-		switch leads(path, place, pattern) {
-		case "in":
-			return "in"
-		case "above":
-			found = "above"
+	found := ""
+	for _, path := range []string{Resolved(path), filepath.Join(Resolved(filepath.Dir(path)), filepath.Base(path))} {
+		for _, place := range kept {
+			switch leads(path, place, pattern) {
+			case "in":
+				return "in"
+			case "above":
+				found = "above"
+			}
 		}
 	}
 	return found
@@ -87,6 +100,6 @@ func couldBe(word, name string) bool {
 	if name[0] == '.' && strings.ContainsAny(word[:1], "*?[") {
 		return false
 	}
-	ok, err := filepath.Match(word, name)
+	ok, err := filepath.Match(strings.ReplaceAll(word, "[!", "[^"), name)
 	return ok || err != nil
 }
