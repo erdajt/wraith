@@ -266,9 +266,16 @@ func (a *App) takeValues(data json.RawMessage) error {
 	return err
 }
 
+// filledText is a text with the private values in it.
+type filledText struct {
+	Text string `json:"text"`
+	Bare string `json:"bare,omitempty"`
+}
+
 // filledIn writes the private values into a text of a package: those the call it acts in was prepared with, or those
-// of the conversation on screen. in shell source each is written as the word the shell has to read.
-func (a *App) filledIn(query plugin.WorkspaceQuery) (text string, err error) {
+// of the conversation on screen. in shell source each is written as the word the shell has to read, and a bare name of
+// one is pointed out.
+func (a *App) filledIn(query plugin.WorkspaceQuery) (filled filledText, err error) {
 	a.within(a.shown, func() tea.Cmd {
 		err = a.refreshVariables()
 		return nil
@@ -278,17 +285,19 @@ func (a *App) filledIn(query plugin.WorkspaceQuery) (text string, err error) {
 		values, err = c.taken().prepared.variables, nil
 	}
 	if err != nil {
-		return "", err
+		return filled, err
 	}
 
-	text = query.Options.Text
+	text := query.Options.Text
 	if editor.Extension(query.Options.Language) == ".sh" {
+		filled.Bare = values.BareName(text)
 		text, err = values.Shell(text)
 	} else if _, err = values.Validate(text, true); err == nil {
 		text, _ = values.Expand(text)
 	}
 	if err != nil {
-		return "", queryFailure{"refused", a.Variables.Redact(err.Error())}
+		return filled, queryFailure{"refused", a.Variables.Redact(err.Error())}
 	}
-	return text, nil
+	filled.Text = text
+	return filled, nil
 }

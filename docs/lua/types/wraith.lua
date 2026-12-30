@@ -109,6 +109,7 @@ wraith.capabilities = {
 	tool_change = true,
 	gate_attended = true,
 	status_header = true,
+	standins_bare = true,
 	tool_hides = true,
 	tool_rest = true,
 	tool_changed = true,

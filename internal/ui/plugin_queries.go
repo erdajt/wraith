@@ -79,9 +79,9 @@ func (a *App) startWorkspaceQuery(runtime *plugin.Runtime, query plugin.Workspac
 		return a.deliverWorkspaceQuery(workspaceQueryMsg{state: state, data: workspaceQueryResult(query, words, err)})
 	}
 	if query.Kind == "standins.fill" {
-		text, err := a.filledIn(query)
+		filled, err := a.filledIn(query)
 		cancel()
-		return a.deliverWorkspaceQuery(workspaceQueryMsg{state: state, data: workspaceQueryResult(query, map[string]string{"text": text}, err)})
+		return a.deliverWorkspaceQuery(workspaceQueryMsg{state: state, data: workspaceQueryResult(query, filled, err)})
 	}
 	input := workspaceQueryInput{
 		query: query, runtime: runtime, scans: a.workspaceScans,

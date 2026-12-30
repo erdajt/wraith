@@ -201,8 +201,8 @@ func TestACallWithoutRoomForItsReplyIsNotAskedAbout(t *testing.T) {
 	}
 }
 
-// TestAChangeIsKnownBeforeTheGates and is written exactly as they were shown it once all allowed it, and not at all when
-// one refuses, the tool fails or the gates are not the ones that allowed it any more.
+// TestAChangeIsKnownBeforeTheGates and is written exactly as they were shown it once all allowed it, and not at all
+// when one refuses, the tool fails or the gates are not the ones that allowed it any more.
 func TestAChangeIsKnownBeforeTheGates(t *testing.T) {
 	a := changes(t, watcher)
 	a.environmentCommand("set TARGET=private.example", false)

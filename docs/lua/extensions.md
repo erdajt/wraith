@@ -187,6 +187,8 @@ end, "show a command with its private values", { arguments = true })
 
 `language` is the label of a code block. with one of a shell, each value is written as the word the shell has to read at that place, and a place where that is not certain is refused. without it the text is filled in as it stands. a reference without a value is refused too, with the code `refused`. in a gate or a tool the values are those the call was prepared with, elsewhere those of the conversation on screen.
 
+`bare`, behind `wraith.capabilities.standins_bare`, is the first name in shell source that stands there without `wraith::`, where its value was probably meant. it is only pointed out: `echo TARGET` may be what somebody wants.
+
 the result holds private values. it is for the user: their editor, their shell, their screen. it is hidden again wherever it would be sent, but not in a file you write or in a request a package makes itself.
 
 ### one package at a time

@@ -8,20 +8,28 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-// CheckCommand flags bare configured variable names in shell words, except recognized name operands.
+// CheckCommand refuses a command with the bare name of a variable where its value was probably meant.
 func (s Snapshot) CheckCommand(command string) error {
+	if name := s.BareName(command); name != "" {
+		return fmt.Errorf("bare private variable %s in command; use wraith::%s for its configured value", name, name)
+	}
+	return nil
+}
+
+// BareName finds the first bare name of a configured variable in shell words, except where a command takes names.
+func (s Snapshot) BareName(command string) (name string) {
 	if len(s.values) == 0 {
-		return nil
+		return ""
 	}
 
 	tree, err := syntax.NewParser(syntax.Variant(syntax.LangBash)).Parse(strings.NewReader(command), "")
 	if err != nil {
-		return nil
+		return ""
 	}
 
 	names := map[*syntax.Word]bool{}
 	syntax.Walk(tree, func(node syntax.Node) bool {
-		if err != nil {
+		if name != "" {
 			return false
 		}
 
@@ -74,9 +82,9 @@ func (s Snapshot) CheckCommand(command string) error {
 		}
 
 		if _, known := s.values[literal]; known {
-			err = fmt.Errorf("bare private variable %s in command; use wraith::%s for its configured value", literal, literal)
+			name = literal
 		}
 		return true
 	})
-	return err
+	return name
 }

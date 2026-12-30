@@ -258,8 +258,14 @@ func TestATextInACallHasTheValuesOfThatCall(t *testing.T) {
 
 	for invocation, want := range map[string]string{"one": "older.example", "": "newer.example"} {
 		query := plugin.WorkspaceQuery{Invocation: invocation, Options: plugin.WorkspaceOptions{EditText: plugin.EditText{Text: "wraith::TOKEN"}}}
-		if got, err := a.filledIn(query); err != nil || got != want {
+		if got, err := a.filledIn(query); err != nil || got.Text != want {
 			t.Errorf("%q: %q, %v", invocation, got, err)
+		}
+	}
+	for language, bare := range map[string]string{"sh": "TOKEN", "": ""} {
+		query := plugin.WorkspaceQuery{Options: plugin.WorkspaceOptions{EditText: plugin.EditText{Text: "echo TOKEN", Language: language}}}
+		if got, err := a.filledIn(query); err != nil || got.Text != "echo TOKEN" || got.Bare != bare {
+			t.Errorf("%q: %+v, %v", language, got, err)
 		}
 	}
 }

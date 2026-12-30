@@ -164,6 +164,7 @@ func TestAStartWaitsForOtherWorkOnFiles(t *testing.T) {
 			a.popup = nil
 			return cmd
 		},
+		"other checks": func(a *App) tea.Cmd { a.gates = append(a.gates, gate{name: "new"}); return nil },
 		"a prompt": func(a *App) tea.Cmd {
 			a.Prompt.Set("something else")
 			return a.submit()
@@ -208,6 +209,39 @@ func TestAStartWaitsForOtherWorkOnFiles(t *testing.T) {
 				t.Fatalf("the job started after %s: %+v %q %v", name, records, now, err)
 			}
 		})
+	}
+}
+
+// TestACallStartsNoJobAfterItsChecksChanged although it was allowed to and has started one before.
+func TestACallStartsNoJobAfterItsChecksChanged(t *testing.T) {
+	a := pluginFixture(t, `
+local function guard()
+ wraith.gates.remove("guard")
+ wraith.gates.add("guard", function(ctx) wraith.invocation.finish(ctx.invocation.id, { decision = "allow" }) end)
+end
+wraith.gates.add("guard", function() end)
+guard()
+wraith.tools.register("twice", {
+ description = "twice", inline = true, long = true, parameters = { type = "object" },
+ run = function(ctx)
+  local id = ctx.invocation.id
+  wraith.jobs.start({ command = "true" }, function(first)
+   guard()
+   wraith.jobs.start({ command = "true" }, function(second)
+    wraith.invocation.finish(id, tostring(first.data.ok) .. ", then " .. (second.data.ok and "again" or second.data.error.message))
+   end)
+  end)
+ end,
+})`)
+	a.gates = nil
+	modelCalls(a, func(string) string { return "noted" })
+	a.generation, a.agentStopped = session.ID(), false
+	cmd, id := makes(a, "twice", `{}`)
+	runWorkspace(t, a, cmd, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+		return settled(ctx, loop, func() bool { return !a.busy && len(answersTo(a.Session, id)) == 1 })
+	})
+	if told := answersTo(a.Session, id)[0].Content; !strings.Contains(told, "true, then the checks changed before the command started") {
+		t.Fatal(told)
 	}
 }
 

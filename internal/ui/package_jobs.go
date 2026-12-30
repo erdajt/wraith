@@ -41,6 +41,9 @@ func (a *App) startJob(state *workspaceQueryState) tea.Cmd {
 	}
 
 	if len(work.record.Writes) == 0 {
+		if err := a.mayStart(call); err != nil {
+			return refused(err)
+		}
 		a.jobs.SetLimit(a.Config.Execution.MaxJobs)
 		if err := a.jobs.Start(context.Background(), work.record, work.timeout); err != nil {
 			return refused(err)
@@ -48,12 +51,14 @@ func (a *App) startJob(state *workspaceQueryState) tea.Cmd {
 		return started()
 	}
 	work.wanted = func() bool {
-		typed := call != nil && a.admission != nil
-		return !typed && a.Session.ID == work.record.Session && a.pluginQueries[query.ID] == state && !state.cancelled && state.runtime == a.plugins && workspaceQueryLive(state.runtime, query)
+		return a.mayStart(call) == nil && a.Session.ID == work.record.Session && a.pluginQueries[query.ID] == state && !state.cancelled && state.runtime == a.plugins && workspaceQueryLive(state.runtime, query)
 	}
 	work.started = started
 	work.unstarted = func(wanted bool, failure error) tea.Cmd {
 		if !wanted {
+			if err := a.mayStart(call); err != nil {
+				return refused(err)
+			}
 			return refused(fmt.Errorf("the conversation went on before the job could start: %w", context.Canceled))
 		}
 		return refused(errors.New(work.values.Redact(failure.Error())))
@@ -64,6 +69,23 @@ func (a *App) startJob(state *workspaceQueryState) tea.Cmd {
 	}
 	a.waitingJobs = append(a.waitingJobs, waitingJob{owner: owner, work: work})
 	return a.advanceHistory()
+}
+
+// mayStart reports why a job of a call must not start any more: a new prompt takes the place of its turn, or what
+// allowed the call no longer does.
+func (a *App) mayStart(call *toolCall) (err error) {
+	if call == nil {
+		return nil
+	}
+	a.within(call.owner, func() tea.Cmd {
+		if a.admission != nil {
+			err = fmt.Errorf("the conversation went on before the job could start: %w", context.Canceled)
+		} else if a.made() != call || !a.permitted(a.taken()) {
+			err = errors.New("the checks changed before the command started")
+		}
+		return nil
+	})
+	return err
 }
 
 // startWaitingJob keeps the files of the job that has waited longest and starts it. it waits for no prompt: a prompt may
