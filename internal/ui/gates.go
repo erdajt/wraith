@@ -266,6 +266,8 @@ func (a *App) replacing(call *pendingCall, d decision) (decision, error) {
 func (a *App) checked(name string, call *pendingCall, d decision, err error) *decision {
 	hides := d.Verdict == "allow" && a.hides(call.Name)
 	switch {
+	case err != nil && name == call.Name+" tool":
+		return refusal(call, err.Error())
 	case err != nil:
 		return refusal(call, "the "+name+" check failed: "+err.Error())
 	case d.Verdict == "replace" && !d.edited && json.Valid(d.Arguments) && call.gating.round+1 == gateRounds:
@@ -292,7 +294,7 @@ func (a *App) unmade(call *pendingCall, err error) *decision {
 
 // refusal refuses a call for a reason that is not a gate's own.
 func refusal(call *pendingCall, why string) *decision {
-	return &decision{Verdict: "deny", Text: "the call to " + call.Name + " was not made: " + why}
+	return &decision{Verdict: "deny", Text: "the call to " + call.Name + " was not made: " + why, Shown: call.Name + " · not made · " + why}
 }
 
 // settleGate acts on an answer. a refusal goes on to the model, so it waits like the reply of a tool does.

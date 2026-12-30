@@ -111,11 +111,12 @@ func (m Message) Activity() Activity {
 			activity.Detail, activity.Diff = strings.Split(e.Diff, "\n"), true
 		} else if e.Detail != "" {
 			activity.Detail = strings.Split(strings.TrimRight(e.Detail, "\n"), "\n")
-		} else if e.Kind == "told" {
+		} else if e.Kind == "told" && len(e.Facts) == 0 {
 			told := Message{Content: e.Output, Shown: e.Title}.Activity()
 			activity.Headline, activity.Detail, activity.Told = told.Headline, told.Detail, told.Told
-		} else if output := strings.TrimRight(e.Output, "\n"); output != "" {
+		} else if output := strings.TrimRight(e.Output, "\n"); output != "" && len(e.Facts) == 0 {
 			activity.Detail = strings.Split(output, "\n")
+			activity.Told = len(activity.Detail) == 1
 		}
 		return activity
 	}
