@@ -133,7 +133,7 @@ func TestShippedAgentsForkBriefContinueAndList(t *testing.T) {
 			if *step.record, err = finished(ctx, a, job); err != nil {
 				return err
 			}
-			if err = settled(ctx, loop, func() bool { return !a.busy && slices.Contains(a.Session.DeliveredRuns, job) }); err != nil {
+			if err = settled(ctx, loop, func() bool { return turnOver(a)() && slices.Contains(a.Session.DeliveredRuns, job) }); err != nil {
 				return err
 			}
 		}

@@ -187,7 +187,11 @@ func TestALateLookLeavesTheUsersTextAlone(t *testing.T) {
 		case <-time.After(5 * time.Second):
 			t.Fatal("the call was not looked at")
 		}
-		if _, answers := msg.(packageReplyMsg); answers {
+		said := msg
+		if work, wrapped := msg.(workMsg); wrapped {
+			said = work.Msg
+		}
+		if _, answers := said.(packageReplyMsg); answers {
 			late = msg
 			break
 		}
