@@ -45,7 +45,7 @@ func TestRuntimeRejectsSyntax(t *testing.T) {
 
 func TestManagedCapabilitiesExposeCallableServices(t *testing.T) {
 	openTestRuntime(t, `local services = {
- json={"json", "encode", "decode", "array", "object"},
+ json={"json", "encode", "decode", "array", "object"}, json_indent={"json", "encode"},
  filesystem={"fs", "read", "read_async", "write", "write_async", "stat", "list", "mkdir", "remove", "rename"},
  http={"http", "request"}, timers={"timer", "start"},
  managed_resources={"resource", "status", "cancel", "release"},

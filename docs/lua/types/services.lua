@@ -6,6 +6,7 @@ wraith = wraith or {}
 ---@field max_depth? integer positive depth limit, at most 32; root depth is zero
 ---@field max_nodes? integer positive traversal limit, at most 16384; values and object keys count
 ---@field max_bytes? integer positive byte limit, at most 1048576; raw strings and encoded output are bounded
+---@field indent? integer 1..8 spaces for each level, one value to a line. behind wraith.capabilities.json_indent
 
 ---@class Wraith.JSONAPI
 ---@field null userdata explicit json null sentinel; distinct from absent nil fields

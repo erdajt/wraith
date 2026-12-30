@@ -53,7 +53,7 @@ local encoded = json.encode({
 
 | API | behavior |
 | --- | --- |
-| `json.encode(value, limits?)` | return a JSON string with optional lower traversal and output limits |
+| `json.encode(value, options?)` | return a JSON string, with optional lower limits and indentation |
 | `json.decode(text)` | return a Lua value, preserving nulls and container kinds |
 | `json.null` | explicit null singleton; use it instead of `nil` |
 | `json.array(table)` | mark a table as an array; omitted table creates an empty array |
@@ -66,6 +66,8 @@ encoding rejects cyclic, mixed or sparse tables, functions, unsupported userdata
 numbers use Lua's floating-point representation. integers beyond its exact range can lose precision; store identifiers and large counters as strings. JSON is text, not a binary transport. filesystem, HTTP and process payloads carry exact byte strings separately.
 
 default limits: 1 mib input and encoded output, depth 32 and 16,384 traversal nodes. the root has depth zero and counts as a node. each value and object key counts as a node; object keys also count toward the string-byte budget. decoding or encoding errors raise Lua errors and can be caught with `pcall`.
+
+object keys are written in order, and `<`, `>` and `&` as they are. `{ indent = 2 }`, behind `wraith.capabilities.json_indent`, writes one value to a line for people to read, with 1 to 8 spaces for each level.
 
 encoding accepts lower limits when `wraith.capabilities.json_encode_limits` is true:
 

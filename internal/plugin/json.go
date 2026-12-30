@@ -1,10 +1,12 @@
 package plugin
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
+	"strings"
 	"unicode/utf8"
 
 	lua "github.com/yuin/gopher-lua"
@@ -23,7 +25,7 @@ type jsonBudget struct {
 }
 
 type jsonLimits struct {
-	depth, nodes, bytes int
+	depth, nodes, bytes, indent int
 }
 
 // installJSON exposes bounded JSON values without erasing nulls or empty container types.
@@ -40,7 +42,12 @@ func (e *engine) installJSON(api *lua.LTable) {
 			if err != nil {
 				L.RaiseError("json.encode: %v", err)
 			}
-			data, err := json.Marshal(value)
+			var written bytes.Buffer
+			encoder := json.NewEncoder(&written)
+			encoder.SetEscapeHTML(false)
+			encoder.SetIndent("", strings.Repeat(" ", limits.indent))
+			err = encoder.Encode(value)
+			data := bytes.TrimSuffix(written.Bytes(), []byte("\n"))
 			if err != nil || len(data) > limits.bytes {
 				L.RaiseError("json.encode: result exceeds byte limit or cannot be encoded")
 			}
@@ -79,18 +86,18 @@ func (e *engine) installJSON(api *lua.LTable) {
 	api.RawSetString("json", methods)
 }
 
-// jsonEncodeLimits validates optional bounds without allowing the host limits to increase.
+// jsonEncodeLimits reads the options of an encoding. they never raise a limit of the host.
 func jsonEncodeLimits(L *lua.LState) jsonLimits {
 	limits := jsonLimits{depth: 32, nodes: 16384, bytes: 1 << 20}
 	if L.GetTop() < 1 || L.GetTop() > 2 {
-		L.RaiseError("json.encode requires a value and optional limits")
+		L.RaiseError("json.encode requires a value and optional options")
 	}
 	if L.Get(2) == lua.LNil {
 		return limits
 	}
 	options, ok := L.Get(2).(*lua.LTable)
 	if !ok {
-		L.RaiseError("json.encode limits must be a table")
+		L.RaiseError("json.encode options must be a table")
 	}
 
 	options.ForEach(func(key, value lua.LValue) {
@@ -103,8 +110,10 @@ func jsonEncodeLimits(L *lua.LState) jsonLimits {
 			target, maximum = &limits.nodes, 16384
 		case lua.LString("max_bytes"):
 			target, maximum = &limits.bytes, 1<<20
+		case lua.LString("indent"):
+			target, maximum = &limits.indent, 8
 		default:
-			L.RaiseError("unknown json.encode limit: %s", key.String())
+			L.RaiseError("unknown json.encode option: %s", key.String())
 		}
 
 		number, ok := value.(lua.LNumber)

@@ -86,6 +86,7 @@ wraith.capabilities = {
 	detached_scheduling = true,
 	json = true,
 	json_encode_limits = true,
+	json_indent = true,
 	filesystem = true,
 	http = true,
 	timers = true,

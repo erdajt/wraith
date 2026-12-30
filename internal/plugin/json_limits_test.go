@@ -9,7 +9,7 @@ import (
 func TestJSONEncodeLimitsRejectInvalidOptions(t *testing.T) {
 	for name, options := range map[string]string{
 		"false": "false", "string": "'limit'", "number": "1", "function": "function() end",
-		"unknown": "{depth=1}", "array": "{1}", "mixed": "{max_nodes=1,extra=1}",
+		"unknown": "{depth=1}", "indent": "{indent=9}", "array": "{1}", "mixed": "{max_nodes=1,extra=1}",
 		"zero": "{max_depth=0}", "negative": "{max_nodes=-1}", "fraction": "{max_bytes=1.5}",
 		"nan": "{max_nodes=0/0}", "infinity": "{max_bytes=1/0}", "coercion": "{max_depth='2'}",
 		"boolean": "{max_nodes=true}", "table": "{max_bytes={}}", "depth cap": "{max_depth=33}",
@@ -146,4 +146,23 @@ end)`)
 	if result.Err != nil || len(result.Effects) != 1 || result.Effects[0].Argument != "pong" {
 		t.Fatalf("observer limits blocked actor: %+v", result)
 	}
+}
+
+// TestJSONIsWrittenToBeRead keeps characters people know, orders keys and indents where a caller asks for it.
+func TestJSONIsWrittenToBeRead(t *testing.T) {
+	openTestRuntime(t, `
+local j = wraith.json
+local value = { b = "<a> & 'b'\n", a = { 1, true, j.null }, c = j.array(), d = {} }
+assert(j.encode(value) == [[{"a":[1,true,null],"b":"<a> & 'b'\n","c":[],"d":{}}]])
+assert(j.encode(value, { indent = 2 }) == [[{
+  "a": [
+    1,
+    true,
+    null
+  ],
+  "b": "<a> & 'b'\n",
+  "c": [],
+  "d": {}
+}]])
+assert(j.encode("x", { indent = 8 }) == '"x"')`)
 }
