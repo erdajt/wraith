@@ -31,10 +31,12 @@ func Secret(path, directory, data string, pattern bool) string {
 			kept = append(kept, place, Resolved(place))
 		}
 	}
-	files, _ := os.ReadDir(filepath.Join(directory, "variables"))
-	for _, file := range files {
-		if file.Type()&os.ModeSymlink != 0 {
-			kept = append(kept, Resolved(filepath.Join(directory, "variables", file.Name())))
+	for _, folder := range []string{filepath.Join(directory, "variables"), filepath.Join(data, "chatgpt")} {
+		files, _ := os.ReadDir(folder)
+		for _, file := range files {
+			if file.Type()&os.ModeSymlink != 0 {
+				kept = append(kept, Resolved(filepath.Join(folder, file.Name())))
+			}
 		}
 	}
 
@@ -77,17 +79,26 @@ func leads(path, place string, pattern bool) string {
 	parts := func(path string) []string {
 		return strings.FieldsFunc(path, func(r rune) bool { return r == filepath.Separator })
 	}
-	names := parts(path)
-	for i, want := range parts(place) {
+	names, wanted := parts(path), parts(place)
+	for i, want := range wanted {
 		if i == len(names) {
 			return "above"
 		}
 		if pattern && names[i] == "**" {
-			return "in"
+			return below(names[i+1:], wanted[i:])
 		}
 		if names[i] != want && !(pattern && couldBe(names[i], want)) {
 			return ""
 		}
+	}
+	return "in"
+}
+
+// below tells what a pattern reaches from a ** on. that goes through no hidden folder unless one is named after it.
+func below(names, wanted []string) string {
+	hidden := func(name string) bool { return name[0] == '.' }
+	if slices.ContainsFunc(wanted, hidden) && !slices.ContainsFunc(names, hidden) {
+		return ""
 	}
 	return "in"
 }
