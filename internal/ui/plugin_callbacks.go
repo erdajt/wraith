@@ -156,7 +156,7 @@ func (a *App) applyPluginResult(m pluginResultMsg) (command tea.Cmd) {
 	for _, effect := range m.Result.Effects {
 		m.Explicit = m.Explicit || effect.Name == "surface.apply" || effect.Name == "dialog.open" || effect.Name == "workspace.query" || effect.Name == "workspace.cancel"
 	}
-	background := m.Invocation != "" || m.Explicit || m.Resource != nil || m.Lease != ""
+	background := m.Invocation != "" || m.Event != "" || m.Explicit || m.Resource != nil || m.Lease != ""
 	defer func() {
 		if m.Result.Revision != 0 {
 			_ = m.Runtime.Acknowledge(m.Result.Revision, false)

@@ -647,3 +647,34 @@ wraith.commands.create("alone", function() wraith.jobs.output({ id = string.rep(
 		return settled(ctx, loop, func() bool { return strings.Contains(a.notice, "shared output is read for a session") })
 	})
 }
+
+// TestAnEventAnswersACallWhileTheUserTypes: neither the answer nor the draft is lost.
+func TestAnEventAnswersACallWhileTheUserTypes(t *testing.T) {
+	a := askingApp(t, `
+local waiting
+wraith.tools.register("work", {
+  description = "wait", inline = true, parameters = { type = "object" },
+  run = function(ctx)
+    waiting = wraith.invocation.defer(ctx.invocation.id, function() wraith.invocation.finish(ctx.invocation.id, "the answer") end)
+    wraith.notify("it waits")
+  end,
+})
+wraith.events.on("config_changed", function()
+  wraith.invocation.resume(waiting)
+  wraith.prompt.set("taken over")
+end)`)
+	call := asksAbout(t, a, "alpha")
+	picks(t, a, a.conversation, "run")
+	pump(t, a, "the call", func() bool { return a.notice == "it waits" })
+	seen := modelCalls(a, func(string) string { return "noted" })
+
+	reply, err := a.queuePluginData("", "config_changed", "", map[string]any{}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.Prompt.Set("typed meanwhile")
+	plays(t, a, reply, "the answer", func() bool { return len(seen) == 1 && !a.busy })
+	if answers := answersTo(a.Session, call); len(answers) != 1 || !strings.Contains(answers[0].Content, "the answer") || a.Prompt.String() != "typed meanwhile" {
+		t.Fatalf("the call was told %+v and the draft is %q", answers, a.Prompt.String())
+	}
+}
