@@ -117,3 +117,45 @@ func TestVariableEditorKeepsOriginalConversationAndScope(t *testing.T) {
 		t.Fatal("edited value leaked into different conversation")
 	}
 }
+
+// TestAPrivateValueStaysHiddenInTheNextConversation shows neither its text nor gives it back to fill in.
+func TestAPrivateValueStaysHiddenInTheNextConversation(t *testing.T) {
+	a := fixture(t)
+	a.set("environment.scope", "conversation")
+	a.environmentCommand("set TARGET=private.example", false)
+	client := a.Client
+	a.sessionCommand("clear", "")
+
+	if _, err := a.Variables.Validate("wraith::TARGET", true); err == nil {
+		t.Fatal("the next conversation was given the value")
+	}
+	if got := a.Variables.Redact("see private.example"); got != "see wraith::TARGET" {
+		t.Fatalf("the value of the last conversation is shown: %q", got)
+	}
+
+	a.environmentCommand("set LATER=later.example", false)
+	if got := client.Variables.Redact("later.example"); got != "wraith::LATER" {
+		t.Fatalf("a client taken before shows a later value: %q", got)
+	}
+}
+
+// TestACompactionSavesNoValueHiddenMeanwhile hides one while the memory is written and keeps the ids of commands.
+func TestACompactionSavesNoValueHiddenMeanwhile(t *testing.T) {
+	a := fixture(t)
+	id := strings.Repeat("ab", 12)
+	compacted := a.Session.Clone()
+	compacted.RunReferences = []string{id}
+	compacted.Summary, compacted.Facts = "works on private.example", []string{"tracked command id: " + id[:8], "host private.example"}
+	a.environmentCommand("set TARGET=private.example", false)
+	a.environmentCommand("set SHORT=ab", false)
+	a.busy, a.compacting = true, true
+
+	a.finishCompact(compactMsg{owner: a.conversation, Session: compacted, Archive: "original"})
+	saved, err := a.Store.Load(a.Session.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if saved.Summary != "works on wraith::TARGET" || saved.Facts[0] != "tracked command id: "+id[:8] || saved.Facts[1] != "host wraith::TARGET" {
+		t.Fatalf("%q %q", saved.Summary, saved.Facts)
+	}
+}

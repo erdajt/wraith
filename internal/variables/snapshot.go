@@ -3,66 +3,66 @@ package variables
 import (
 	"encoding/json"
 	"fmt"
-	"maps"
-	"net/url"
 	"regexp"
 	"slices"
-	"sort"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"unicode"
 	"unicode/utf8"
 )
 
 var markerPattern = regexp.MustCompile(`wraith::[A-Z_][A-Z0-9_]*`)
 
-// doubleQuoted writes a value as a shell takes it between double quotes, which older saved commands do.
-var doubleQuoted = strings.NewReplacer(`\`, `\\`, `"`, `\"`, "$", `\$`, "`", "\\`")
-
+// Snapshot is what a conversation knows of private values: the ones it can fill in, and all that are hidden.
 type Snapshot struct {
-	replacer    *strings.Replacer
-	markerNames map[string]bool
-	entries     []Entry
-	pairs       []Entry
-	values      map[string]string
+	hidden  *Hidden
+	matcher *atomic.Pointer[matcher]
+	entries []Entry
+	values  map[string]string
 }
 
 // NewSnapshot freezes active values and retains prior values for outbound redaction.
 func NewSnapshot(active, retained []Entry) Snapshot {
-	s := Snapshot{entries: append([]Entry(nil), active...), values: map[string]string{}, markerNames: map[string]bool{}}
+	s := Snapshot{hidden: &Hidden{}, matcher: &atomic.Pointer[matcher]{}, entries: append([]Entry(nil), active...), values: map[string]string{}}
 	for _, entry := range active {
 		s.values[entry.Name] = entry.Value
 	}
-
-	seen := map[string]bool{}
-	for _, entry := range append(append([]Entry(nil), active...), retained...) {
-		s.markerNames[entry.Name] = true
-		encoded, _ := json.Marshal(entry.Value)
-		for _, value := range []string{entry.Value, string(encoded[1 : len(encoded)-1]), url.QueryEscape(entry.Value), url.PathEscape(entry.Value), strings.ReplaceAll(entry.Value, "'", "'\\''"), doubleQuoted.Replace(entry.Value)} {
-			if value != "" && !seen[value] {
-				seen[value] = true
-				s.pairs = append(s.pairs, Entry{Name: entry.Name, Value: value})
-			}
-		}
-	}
-
-	sort.SliceStable(s.pairs, func(i, j int) bool { return len(s.pairs[i].Value) > len(s.pairs[j].Value) })
-	replacements := make([]string, 0, len(s.pairs)*2)
-	for _, entry := range s.pairs {
-		replacements = append(replacements, entry.Value, "wraith::"+entry.Name)
-	}
-	s.replacer = strings.NewReplacer(replacements...)
+	s.hidden.add(append(slices.Clone(active), retained...))
 	return s
 }
 
-// Equal compares immutable bindings and retained replacements without inspecting lazy matcher state.
-func (s Snapshot) Equal(other Snapshot) bool {
-	return slices.Equal(s.entries, other.entries) && slices.Equal(s.pairs, other.pairs) && maps.Equal(s.markerNames, other.markerNames)
+// Within hides everything this snapshot knows in the whole program, and with it all that is hidden there now or later.
+func (s Snapshot) Within(hidden *Hidden) Snapshot {
+	if s.hidden != nil && s.hidden != hidden {
+		hidden.add(s.hidden.all())
+		s.hidden, s.matcher = hidden, &atomic.Pointer[matcher]{}
+	}
+	return s
+}
+
+// Equal compares what can be filled in. what is hidden besides changes no command and no answer.
+func (s Snapshot) Equal(other Snapshot) bool { return slices.Equal(s.entries, other.entries) }
+
+// now is the matcher for what is hidden at this moment. the values of the conversation come first: another one may
+// give the same value another name, which could not be filled in here.
+func (s Snapshot) now() *matcher {
+	if s.hidden == nil {
+		return &matcher{}
+	}
+	entries, version := s.hidden.read()
+	if known := s.matcher.Load(); known != nil && known.version == version {
+		return known
+	}
+	built := newMatcher(append(slices.Clone(s.entries), entries...), version)
+	s.matcher.Store(built)
+	return built
 }
 
 // Redact replaces private values and supported encodings with stable references.
 func (s Snapshot) Redact(text string) string {
-	if s.replacer == nil {
+	known := s.now()
+	if known.replacer == nil {
 		return text
 	}
 
@@ -71,14 +71,14 @@ func (s Snapshot) Redact(text string) string {
 	for _, span := range markerPattern.FindAllStringIndex(text, -1) {
 		suffix, _ := utf8.DecodeRuneInString(text[span[1]:])
 		complete := !unicode.IsLetter(suffix) && !unicode.IsDigit(suffix) && suffix != '_' && !strings.HasPrefix(text[span[1]:], "::")
-		if complete && s.markerNames[text[span[0]+8:span[1]]] {
-			out.WriteString(s.replacer.Replace(text[start:span[0]]))
+		if complete && known.names[text[span[0]+8:span[1]]] {
+			out.WriteString(known.replacer.Replace(text[start:span[0]]))
 			out.WriteString(text[span[0]:span[1]])
 			start = span[1]
 		}
 	}
 
-	out.WriteString(s.replacer.Replace(text[start:]))
+	out.WriteString(known.replacer.Replace(text[start:]))
 	return out.String()
 }
 
@@ -102,18 +102,13 @@ func (s Snapshot) Inventory() (string, error) {
 
 // Contains reports whether text contains a retained private value or supported encoding.
 func (s Snapshot) Contains(text string) bool {
-	for _, entry := range s.pairs {
-		if strings.Contains(text, entry.Value) {
-			return true
-		}
-	}
-
-	return false
+	known := s.now()
+	return known.replacer != nil && known.replacer.Replace(text) != text
 }
 
 // NumberName returns the name of the variable whose whole retained value is the number, or nothing.
 func (s Snapshot) NumberName(number float64) string {
-	for _, entry := range s.pairs {
+	for _, entry := range s.now().pairs {
 		if value, err := strconv.ParseFloat(entry.Value, 64); err == nil && value == number {
 			return entry.Name
 		}
@@ -144,10 +139,10 @@ func (s Snapshot) Instructions() (string, error) {
 // LiteralSpans locates private values in text for local display highlighting.
 func (s Snapshot) LiteralSpans(text string) []Span {
 	var spans []Span
-	offset := 0
+	offset, pairs := 0, s.now().pairs
 	for len(text) > 0 {
 		matched := false
-		for _, entry := range s.pairs {
+		for _, entry := range pairs {
 			if strings.HasPrefix(text, entry.Value) {
 				size := utf8.RuneCountInString(entry.Value)
 				spans = append(spans, Span{Start: offset, End: offset + size})

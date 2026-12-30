@@ -335,3 +335,27 @@ func TestAnAnswerThatBreaksOffKeepsNoHalfRequest(t *testing.T) {
 		cancel()
 	}
 }
+
+// TestAValueHiddenDuringARepairIsNotSentAgain lets another conversation learn a private value while an answer is written.
+func TestAValueHiddenDuringARepairIsNotSentAgain(t *testing.T) {
+	t.Parallel()
+	hidden := &variables.Hidden{}
+	client := New(config.Default())
+	client.Variables = variables.NewSnapshot([]variables.Entry{{Name: "OTHER", Value: "other.example"}}, nil).Within(hidden)
+	var sent []string
+	client.HTTP.Transport = transport(func(r *http.Request) (*http.Response, error) {
+		body, err := io.ReadAll(r.Body)
+		sent = append(sent, string(body))
+		variables.NewSnapshot([]variables.Entry{{Name: "TARGET", Value: "late.example"}}, nil).Within(hidden)
+		return response(missingStream()), err
+	})
+	_, _ = client.ChatWithRepair(t.Context(), ollama.Request{Offers: offers(nil), Messages: []session.Message{{Role: "user", Content: "look at late.example"}}}, nil)
+	if len(sent) < 2 || !strings.Contains(sent[0], "late.example") {
+		t.Fatalf("the answer was not repaired: %q", sent)
+	}
+	for _, body := range sent[1:] {
+		if strings.Contains(body, "late.example") || !strings.Contains(body, "wraith::TARGET") {
+			t.Fatalf("a retry was sent the value: %s", body)
+		}
+	}
+}

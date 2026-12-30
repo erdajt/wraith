@@ -124,6 +124,7 @@ type App struct {
 	gates              []gate
 	unattended         func() bool
 	withheldFor        atomic.Pointer[string]
+	hidden             *variables.Hidden
 	returns            []returnHook
 	sections           []func() string
 	tools              map[string]tool
@@ -281,7 +282,7 @@ func New(c config.Config, p config.Paths, s session.Session, demo bool, extensio
 		dir = real
 	}
 
-	a := &App{inputIndex: -1, Directory: dir, Config: c, Paths: p, Store: store.Store{Root: p.Data}, conversation: &conversation{Session: s, Client: provider.New(c), notice: opening(c)}, Instructions: string(instructions), Prompt: vim.New(), width: 100, height: 30, conversationView: &conversationView{chatCursor: -1, follow: true}, focus: "prompt", events: make(chan tea.Msg, 128), done: make(chan struct{}), demo: demo}
+	a := &App{hidden: &variables.Hidden{}, inputIndex: -1, Directory: dir, Config: c, Paths: p, Store: store.Store{Root: p.Data}, conversation: &conversation{Session: s, Client: provider.New(c), notice: opening(c)}, Instructions: string(instructions), Prompt: vim.New(), width: 100, height: 30, conversationView: &conversationView{chatCursor: -1, follow: true}, focus: "prompt", events: make(chan tea.Msg, 128), done: make(chan struct{}), demo: demo}
 
 	a.shown = a.conversation
 	a.tools = map[string]tool{contextual.CommandTool: a.commandTool()}

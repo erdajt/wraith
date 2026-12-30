@@ -12,6 +12,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/erdajt/wraith/internal/contextual"
 	"github.com/erdajt/wraith/internal/provider"
+	"github.com/erdajt/wraith/internal/session"
 	"github.com/erdajt/wraith/internal/store"
 	"github.com/erdajt/wraith/internal/vim"
 )
@@ -216,6 +217,7 @@ func (a *App) finishCompact(m compactMsg) tea.Cmd {
 	m.Session.Draft, m.Session.Title, m.Session.Named = a.Session.Draft, a.Session.Title, a.Session.Named
 	m.Session.FileHistory = a.Session.FileHistory
 	m.Session.Archives = append(m.Session.Archives, m.Archive)
+	a.hideMemory(&m.Session)
 	if err := a.Store.Save(m.Session); err != nil {
 		a.pendingPrompt = ""
 		a.pendingAgent = false
@@ -253,6 +255,15 @@ func (a *App) finishCompact(m compactMsg) tea.Cmd {
 		return a.offer()
 	}
 	return nil
+}
+
+// hideMemory hides what became private while the memory of a compaction was written.
+func (a *App) hideMemory(s *session.Session) {
+	ids := s.RunIDs()
+	s.Summary = contextual.RedactActions(s.Summary, a.Variables.Redact, ids)
+	for i, fact := range s.Facts {
+		s.Facts[i] = contextual.RedactActions(fact, a.Variables.Redact, ids)
+	}
 }
 
 // declineOverflow keeps the context as it is: nothing pending is sent, and queued prompts return to the draft. a
