@@ -98,6 +98,33 @@ func drained(seen <-chan string) (sent []string) {
 
 var varies = regexp.MustCompile(`\b[0-9a-f]{8}\b|( · )[0-9.]+m?s\b`)
 
+// TestAWaitedCommandGoesOnWithoutItsPackage tells the assistant that the command still runs, not that it failed, and
+// names what runs in the status by its title or its text.
+func TestAWaitedCommandGoesOnWithoutItsPackage(t *testing.T) {
+	for more, status := range map[string]string{"": "running sleep 30", `,"title":"take a nap"`: "running take a nap"} {
+		a, _ := commanding(t, "auto", "", `wraith.commands.create("drop", function() wraith.plugins.unload("wraith.command") end)`)
+		cmd, id := makes(a, "request_command", requesting("sleep 30", more))
+		runWorkspace(t, a, cmd, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+			said := ""
+			if err := settled(ctx, loop, func() bool { said = a.activity(a.shown).text(a.shown); return said == status }); err != nil {
+				return fmt.Errorf("the status says %q: %w", said, err)
+			}
+			loop(func() tea.Cmd { return a.runCommand("drop") })
+			if err := settled(ctx, loop, func() bool { return len(answersTo(a.Session, id)) == 1 }); err != nil {
+				return err
+			}
+			told := answersTo(a.Session, id)[0]
+			if jobs := a.jobs.Snapshot(); len(jobs) != 1 || !jobs[0].Record.Finished.IsZero() || strings.Contains(told.Content, "unloaded") || !strings.Contains(told.Content, "background") {
+				t.Errorf("told %q with %+v", told.Content, jobs)
+			}
+			for _, job := range a.jobs.Snapshot() {
+				a.jobs.Stop(job.Record.ID, "user")
+			}
+			return nil
+		})
+	}
+}
+
 // TestACommandTellsHowItEnded: to the assistant with the lines that say how it went, and on one
 // row to the user.
 func TestACommandTellsHowItEnded(t *testing.T) {

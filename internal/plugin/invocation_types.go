@@ -60,6 +60,7 @@ type InvocationEvent struct {
 	Data     json.RawMessage
 	Final    bool
 	Error    string
+	Unloaded bool // the package it was asked of is gone
 }
 
 // InvocationEffect publishes a reply only after the host accepts preceding operations.

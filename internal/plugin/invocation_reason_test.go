@@ -25,7 +25,7 @@ func TestInvocationSettlementReasonKeepsTerminalIdentity(t *testing.T) {
 		{"wrapped retirement", fmt.Errorf("request: %w", errInvocationOwnerRetired), "released"},
 		{"cancellation text", errors.New(context.Canceled.Error()), "failed"},
 		{"deadline text", errors.New(context.DeadlineExceeded.Error()), "failed"},
-		{"retirement text", errors.New("invocation owner was unloaded"), "failed"},
+		{"retirement text", errors.New("its package was unloaded before it answered"), "failed"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			manager := newInvocationManager("reason", func([]string) {})
@@ -129,7 +129,7 @@ func TestInvocationSettlementReasonAfterRelease(t *testing.T) {
 				ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
 				defer cancel()
 				event, err := call.Next(ctx)
-				if err != nil || !event.Final || event.Error != "invocation owner was unloaded" {
+				if err != nil || !event.Final || event.Error != "its package was unloaded before it answered" {
 					t.Fatalf("owner retirement changed its public result: %+v %v", event, err)
 				}
 			}

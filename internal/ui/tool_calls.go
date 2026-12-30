@@ -264,6 +264,9 @@ func (a *App) finishCall(result toolReplyMsg) tea.Cmd {
 	if call == nil || call != result.call {
 		return nil
 	}
+	if result.unloaded && a.goOn(call) {
+		result = *call.result
+	}
 	if c := result.change; c != nil && !c.settled {
 		return a.startCapturedChange(result, a.Config.Execution.FileHistoryBytes, a.Config.Execution.FileHistoryRecords)
 	}

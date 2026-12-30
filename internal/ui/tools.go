@@ -99,17 +99,19 @@ type toolResult struct {
 	text, summary, failure string
 	change                 *fileChange
 	job                    string
-	rest                   bool
+	rest, unloaded         bool
 	row                    plugin.Row
 }
 
-// toolReplyMsg is the answer of a tool as the loop stores it. it is dropped when its call is not out any more.
+// toolReplyMsg is the answer of a tool as the loop stores it. it is dropped when its call is not out any more. unloaded
+// says that the package went away before it answered.
 type toolReplyMsg struct {
 	call     *toolCall
 	evidence *session.Evidence
 	change   *fileChange
 	job      string
 	rest     bool
+	unloaded bool
 }
 
 // makeCall hands a call that may run to its tool and leaves the answer to finishCall. the call keeps the private
@@ -135,7 +137,7 @@ func (a *App) makeCall(pending *pendingCall) tea.Cmd {
 			change := *prepared
 			r.change = &change
 		}
-		return toolReplyMsg{call: call, evidence: &answer, change: r.change, job: r.job, rest: r.rest}
+		return toolReplyMsg{call: call, evidence: &answer, change: r.change, job: r.job, rest: r.rest, unloaded: r.unloaded}
 	}
 
 	err := pending.prepared.err
@@ -186,7 +188,7 @@ func (a *App) runInPlace(ctx context.Context, call *toolCall, answer func(toolRe
 				err = errors.New(event.Error)
 			}
 			if err != nil {
-				answer(toolResult{failure: err.Error()})
+				answer(toolResult{failure: err.Error(), unloaded: event.Unloaded})
 				return
 			}
 			if event.Final {

@@ -8,7 +8,7 @@ import (
 	"github.com/erdajt/wraith/internal/config"
 )
 
-var errInvocationOwnerRetired = errors.New("invocation owner was unloaded")
+var errInvocationOwnerRetired = errors.New("its package was unloaded before it answered")
 
 // BeginInvocation binds new work to an accepted provider, tool, gate, request hook or command completer.
 func (r *Runtime) BeginInvocation(ctx context.Context, request InvocationRequest) (*Invocation, error) {

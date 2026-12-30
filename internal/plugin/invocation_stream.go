@@ -38,6 +38,7 @@ func (m *invocationManager) finishLocked(id string, record *invocationRecord, da
 	event := InvocationEvent{Sequence: record.sequence, Data: bytes.Clone(data), Final: true}
 	if err != nil {
 		event.Error, _, _ = strings.Cut(err.Error(), "\nstack traceback:")
+		event.Unloaded = errors.Is(err, errInvocationOwnerRetired)
 	}
 	switch {
 	case err == nil:
