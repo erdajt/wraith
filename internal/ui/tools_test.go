@@ -25,7 +25,7 @@ func TestAToolMayTakeReferencesAsWritten(t *testing.T) {
  end})`)
 		a.Client = a.providerClient(a.Config)
 		modelCalls(a, func(string) string { return "noted" })
-		a.environmentCommand("set TARGET=private.example", false)
+		private(a, "TARGET=private.example")
 		a.popup = nil
 		cmd, id := makes(a, "hand_on", `{"text":"`+asks+`"}`)
 		runWorkspace(t, a, cmd, func(ctx context.Context, loop func(func() tea.Cmd)) error {

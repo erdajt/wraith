@@ -75,7 +75,7 @@ a shell block the assistant writes is a suggestion. use `/blocks` or enter on a 
 ```text
 /remember include verification steps and state uncertainty
 /pin scope: the isolated local lab only
-/set environment.scope directory
+/set packages.veil.scope directory
 /env set TARGET_DOMAIN=lab.example # isolated lab service
 ```
 

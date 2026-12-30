@@ -2,7 +2,7 @@
 
 private variables let a model refer to a target by name while wraith keeps the value local. the model receives names and attached descriptions, uses `wraith::NAME` in prose or commands, and sees the same markers in shared command output. the local transcript and approval preview substitute values in green.
 
-a package can [say which private values there are](lua/extensions.md#saying-which-values-a-conversation-has) instead. `/env` is off then, after its first answer until wraith starts again, and what it stored is kept but not used.
+the `veil` package keeps them, and nothing is sent before it is loaded. it ships with wraith; another package can [say which private values there are](lua/extensions.md#saying-which-values-a-conversation-has) in its place. `enabled = false` turns it off by name, and [`/bare`](plugins.md#going-on-without-packages) runs without it: then nothing is filled in, `TOKEN=secret` is an ordinary prompt, and a value in the conversation is sent as it stands.
 
 ## create and manage
 
@@ -17,25 +17,27 @@ a package can [say which private values there are](lua/extensions.md#saying-whic
 /env global edit
 ```
 
-a bare `TARGET_DOMAIN=lab.example` in the prompt also creates a binding in the configured scope. assignments and `/env` commands are excluded from input recall. `/env` shows local values and descriptions; enter opens details, `n` or `e` opens the default editor, `d` removes a binding, and `g` opens the conversation/directory/global scope picker. these bindings use `keys.env_new`, `env_edit`, `env_remove` and `env_scope`.
+a prompt that begins like an assignment, `TARGET_DOMAIN=lab.example`, creates a binding in the configured scope and is never sent, also when it is not a valid one: then it comes back into the prompt. assignments and `/env` commands are excluded from input recall. they work while a reply is written, and hold from the next request or command on.
 
-choose the default storage through `/settings.environment` → `environment.scope`, or set it directly:
+`/env` opens a page with local values; enter shows what the assistant is told of the one under the cursor, `n` or `e` opens the configured editor, `d` removes a binding, and `g` chooses the scope. the keys are [settings](configuration.md): `packages.veil.edit_key`, `new_key`, `remove_key` and `scope_key`, read when the package loads.
+
+choose where a new binding is kept in `/settings.packages`, or directly:
 
 ```text
-/set environment.scope conversation
-/set environment.scope directory
-/set environment.scope global
+/set packages.veil.scope conversation
+/set packages.veil.scope directory
+/set packages.veil.scope global
 ```
 
 | scope | persistence |
 | --- | --- |
-| `conversation` | only this saved conversation, including resume |
+| `conversation` | only this conversation, including resume |
 | `directory` | all chats launched in the same canonical directory; default |
 | `global` | always keep across conversations and directories |
 
-changing the setting affects future assignments and default editor selection. existing bindings are not copied or moved. `/env conversation`, `/env directory` and `/env global` manage a scope explicitly without changing the default. conversation bindings override directory bindings, which override global bindings with the same name. new chats, forks and archive restores start with no conversation bindings; their directory/global defaults remain available. a chat containing only conversation variables is saved so it can be resumed.
+changing the setting affects future assignments and default editor selection. existing bindings are not copied or moved. `/env conversation`, `/env directory` and `/env global` manage a scope explicitly without changing the default. conversation bindings override directory bindings, which override global bindings with the same name. new chats, forks and archive restores start with no conversation bindings; their directory/global defaults remain available. a chat is saved with its first message: one you leave before that cannot be resumed, and its variables are never used again.
 
-directory bindings use the canonical launch directory. global changes require confirmation because they affect every directory. removing a directory override reveals any global binding. saving in the editor validates the complete file; an invalid edit or stale revision leaves the active configuration unchanged and retains the editor file for repair.
+directory bindings use the canonical launch directory. global changes require confirmation because they affect every directory. removing a directory override reveals any global binding. saving in the editor validates the complete file. an invalid edit, or one of a file that changed meanwhile, leaves the active configuration unchanged; opening the scope again brings your text back.
 
 ```dotenv
 # domain for the isolated lab
@@ -48,9 +50,9 @@ TARGET_SUBDOMAIN=app.lab.example // use for application checks
 CALLBACK_URL="https://callback.lab.example/path#fragment"
 ```
 
-comments attach on the same line or directly above an assignment. a blank line detaches preceding comments. `#`, `//` and `/* ... */` are accepted outside quotes when preceded by whitespace or at the start of a line. urls containing `://` are preserved. block comments may span lines but cannot nest. comments are rendered in the picker and included in the assistant's name inventory after redaction.
+comments attach on the same line or directly above an assignment. a blank line detaches preceding comments. `#`, `//` and `/* ... */` are accepted outside quotes when preceded by whitespace or at the start of a line. urls containing `://` are preserved. block comments may span lines but cannot nest. comments are what the assistant is told of a name, after redaction.
 
-names match `[A-Z_][A-Z0-9_]*`, at most 64 bytes. each scope allows 128 bindings, values up to 16 kib and descriptions up to 4 kib, within a 256 kib file. values must be nonempty and contain no control characters or reserved `wraith::` prefix. quoted values are literal; double quotes permit only escaped quotes and backslashes. no shell interpolation, command substitution or dotenv expansion is performed.
+names match `[A-Z_][A-Z0-9_]*`, at most 64 bytes. each scope allows 128 bindings, values up to 16 kib and descriptions up to 4 kib, within a 256 kib file. values must be nonempty and contain no control characters or reserved `wraith::` prefix. quoted values are literal; double quotes permit only escaped quotes and backslashes. no shell interpolation, command substitution or dotenv expansion is performed. the names and comments in force together take at most 32 kib.
 
 ## commands and model requests
 
@@ -76,7 +78,7 @@ text streams as it arrives. a marker split across chunks is buffered only until 
 
 corrective requests include the original task, a bounded rejected excerpt, the failure and the valid inventory. there are at most three retries after the initial attempt. exhausted responses remain visible as interrupted text with no automatic actions; unresolved commands can be edited manually. transport failures and cancellation are not retried as variable mistakes.
 
-superseded attempts are compressed under `~/.cache/wraith/repairs/archives/`, separate from accepted chat history. they are not automatically pruned. variables live under `~/.config/wraith/variables/`: `global.env`, `directories/<directory-hash>.env`, `conversations/<session-id>.env` and `state.json` for accepted/retained bindings. back up this directory together; a missing or corrupt journal stops outbound requests until repaired so forgotten values are not silently exposed.
+superseded attempts are compressed under `~/.cache/wraith/repairs/archives/`, separate from accepted chat history. they are not automatically pruned. variables live under `~/.config/wraith/variables/`: `global.env`, `directories/<directory-hash>.env`, `conversations/<session-id>.env` and `state.json` for accepted/retained bindings. back up this directory together; a missing or corrupt journal, or a file with a line that is no variable, stops outbound requests until repaired so forgotten values are not silently exposed. `/retry` sends what waited.
 
 approvals display the frozen, shell-quoted command and its reason. what is displayed is what runs: changing a variable while a request of the assistant waits puts the request to you again with the new value.
 

@@ -398,7 +398,7 @@ func TestAStagedCommandWaitsForTheUser(t *testing.T) {
 func TestAStagedCommandIsShownWhateverItHolds(t *testing.T) {
 	l := riftApp(t, `{}`)
 	a := l.a
-	a.environmentCommand("set TARGET=private.example", false)
+	private(a, "TARGET=private.example")
 	a.popup = nil
 	toggle := tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'e'}, Alt: true}
 	shown := func(text string) func() bool {
@@ -517,7 +517,7 @@ func TestAShellGetsTheKeysOfAMappingThatWasNotCompleted(t *testing.T) {
 func TestRiftGivesTheAssistantWhatChangedInItsShells(t *testing.T) {
 	l := riftApp(t, `{}`)
 	a := l.a
-	a.environmentCommand("set TARGET=private.example", false)
+	private(a, "TARGET=private.example")
 	a.popup = nil
 	sent := modelCalls(a, func(string) string { return "seen" })
 	toggle := tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'e'}, Alt: true}

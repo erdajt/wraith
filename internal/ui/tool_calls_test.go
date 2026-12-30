@@ -107,7 +107,7 @@ func answers(a *App) []session.Message {
 // thing the assistant reads, nothing asks, no job starts, and a private value in the reply stays a reference.
 func TestToolAnsweredInPlaceRepliesWithoutApprovalOrJob(t *testing.T) {
 	a := pluginFixture(t, inlineTools)
-	a.environmentCommand("set TARGET=first.example", false)
+	private(a, "TARGET=first.example")
 	a.popup = nil
 	seen := modelCalls(a, func(string) string { return "noted" })
 	a.generation, a.agentStopped = session.ID(), false
@@ -257,7 +257,7 @@ func TestToolReplyOfAnotherTurnIsDropped(t *testing.T) {
 func TestToolCallIsMadeAgainWhenPrivateValuesChange(t *testing.T) {
 	a := held(t)
 	old := a.made()
-	a.environmentCommand("set TARGET=private.example", false)
+	private(a, "TARGET=private.example")
 	a.popup = nil
 	a.Update(answer(old, "private.example is up"))
 	if a.made() != nil || a.taken() == nil || len(answers(a)) != 0 {
@@ -462,7 +462,7 @@ func TestExtensionCannotStopAnotherConversationsJobByNamingItsOwn(t *testing.T) 
 // reply or in the line that names it.
 func TestToolReplyIsRedactedBeforeItIsCut(t *testing.T) {
 	a := pluginFixture(t, inlineTools)
-	a.environmentCommand("set TARGET=first.example", false)
+	private(a, "TARGET=first.example")
 	a.popup = nil
 	seen := modelCalls(a, func(string) string { return "noted" })
 	a.generation, a.agentStopped = session.ID(), false
@@ -483,7 +483,7 @@ func TestToolReplyIsRedactedBeforeItIsCut(t *testing.T) {
 // a guess at a private value, output the user withheld is refused, and so is another conversation's job.
 func TestQueriesInsideAToolCallReadWhatTheAssistantMayRead(t *testing.T) {
 	a := pluginFixture(t, inlineTools)
-	a.environmentCommand("conversation set TARGET=first.example", false)
+	private(a, "TARGET=first.example")
 	a.popup = nil
 	modelCalls(a, func(string) string { return "noted" })
 	elsewhere := session.ID()
@@ -495,7 +495,7 @@ func TestQueriesInsideAToolCallReadWhatTheAssistantMayRead(t *testing.T) {
 		return record.ID
 	}
 	shared, hidden, other := start(a.Session.ID, false), start(a.Session.ID, true), start(elsewhere, false)
-	a.environmentCommand("conversation unset TARGET", false)
+	forgets(a)
 	if _, err := a.Variables.Validate("wraith::TARGET", true); err == nil {
 		t.Fatal("original binding is still active during the assistant queries")
 	}

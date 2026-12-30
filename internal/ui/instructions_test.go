@@ -66,7 +66,7 @@ func TestWhatTheAssistantIsToldInEveryModeIsRecorded(t *testing.T) {
 			profile := a.Config.Providers[a.Config.Provider]
 			profile.SystemPrompt = "answer in english"
 			a.Config.Providers[a.Config.Provider] = profile
-			a.Variables = variables.NewSnapshot([]variables.Entry{{Name: "HOST", Value: "private.example"}}, nil)
+			private(a, "HOST=private.example")
 			a.Session.Messages = []session.Message{{Role: "user", Content: "look at private.example"}}
 			a.Client = a.providerClient(a.Config)
 
@@ -139,7 +139,7 @@ end)`)
 // TestCompactionHidesWhatIsPrivate gives the values the user set to what cuts the messages.
 func TestCompactionHidesWhatIsPrivate(t *testing.T) {
 	a := fixture(t)
-	a.environmentCommand("set TARGET=/srv/private.example", false)
+	private(a, "TARGET=/srv/private.example")
 	modelCalls(a, func(string) string { return `{"summary":"on it","facts":["the port is 8080"],"missing":[]}` })
 	for range 12 {
 		a.Session.Messages = append(a.Session.Messages, session.Message{Role: "user", Content: strings.Repeat("look at /srv/private.example/app ", 20)}, session.Message{Role: "assistant", Content: strings.Repeat("it is the same ", 60)})

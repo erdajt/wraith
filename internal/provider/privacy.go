@@ -152,11 +152,7 @@ func (c *Client) privateRequest(request ollama.Request) (*Client, ollama.Request
 	}
 
 	if request.PrivateInventory {
-		instructions, err := c.Variables.Instructions()
-		if err != nil {
-			return nil, request, err
-		}
-		if instructions != "" {
+		if instructions := c.Variables.Instructions(); instructions != "" {
 			if len(request.Messages) > 0 && request.Messages[0].Role == "system" {
 				request.Messages[0].Content += instructions
 			} else {

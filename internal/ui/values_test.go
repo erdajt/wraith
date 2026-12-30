@@ -14,7 +14,6 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/erdajt/wraith/internal/plugin"
 	"github.com/erdajt/wraith/internal/session"
-	"github.com/erdajt/wraith/internal/terminal"
 	"github.com/erdajt/wraith/internal/variables"
 )
 
@@ -67,8 +66,6 @@ func provided(t *testing.T, more string) (a *App, seen <-chan string, write func
 	}
 	write("value", "first-secret")
 	a = fixture(t)
-	a.environmentCommand("set STORED=stored.example", false)
-	a.popup = nil
 	loadPlugins(t, a, gatedTools+providing(directory)+more)
 	a.Client = a.providerClient(a.Config)
 	seen = modelCalls(a, func(string) string { return `{"summary":"on it","facts":["the port is 8080"],"missing":[]}` })
@@ -256,7 +253,7 @@ end, "fill", { arguments = true })`)
 // TestATextInACallHasTheValuesOfThatCall although the conversation has newer ones by now.
 func TestATextInACallHasTheValuesOfThatCall(t *testing.T) {
 	a := fixture(t)
-	a.environmentCommand("set TOKEN=newer.example", false)
+	private(a, "TOKEN=newer.example")
 	older := variables.NewSnapshot([]variables.Entry{{Name: "TOKEN", Value: "older.example"}}, nil)
 	call := &pendingCall{taken: true, prepared: &preparedCall{variables: older}}
 	call.gating.invocation = "one"
@@ -403,13 +400,8 @@ func TestWithoutThePackageNothingIsFilledIn(t *testing.T) {
 		})
 		return sent(ctx, seen, "open wraith::TOKEN")
 	})
-	for _, name := range []string{"TOKEN", "STORED"} {
-		if _, err := a.Variables.Validate("wraith::"+name, true); err == nil {
-			t.Fatalf("%s is filled in without the package", name)
-		}
-	}
-	if a.environmentCommand("set STORED=another.example", false); !strings.Contains(a.notice, "a package provides the private values") {
-		t.Fatalf("/env says %q", a.notice)
+	if _, err := a.Variables.Validate("wraith::TOKEN", true); err == nil {
+		t.Fatal("a value is filled in without the package")
 	}
 }
 
@@ -529,7 +521,7 @@ end)`)
 			a.pluginManifest.Standins = nil
 			return nil
 		})
-		if err := sent(ctx, seen, "open wraith::STORED"); err != nil {
+		if err := sent(ctx, seen, "open stored.example"); err != nil {
 			return err
 		}
 		if err := settled(ctx, loop, func() bool { return shows(a, "started") }); err != nil {
@@ -543,23 +535,7 @@ end)`)
 	}
 }
 
-// TestAShellSaysWhyThereAreNoValues when the package went and the files of the user cannot be read.
-func TestAShellSaysWhyThereAreNoValues(t *testing.T) {
-	a, _, _, _ := provided(t, "")
-	id, p := shellFixture(a, "shell", terminal.NewScreen(80, 24, 100))
-	if a.launch(id, p); !p.waits {
-		t.Fatalf("it does not wait: %q", p.Err)
-	}
-	a.pluginManifest.Standins = nil
-	if err := os.WriteFile(filepath.Join(a.Paths.Config, "variables", "state.json"), []byte("{"), 0600); err != nil {
-		t.Fatal(err)
-	}
-	if a.launchWaiting(); p.waits || !strings.Contains(p.Err, "journal is corrupt") {
-		t.Fatalf("it says %q", p.Err)
-	}
-}
-
-// TestBareEndsAQuestionNobodyAnswers and goes on with the variables of the user.
+// TestBareEndsAQuestionNobodyAnswers and goes on without private values.
 func TestBareEndsAQuestionNobodyAnswers(t *testing.T) {
 	a, _, write, asked := provided(t, "")
 	write("how", "hang")
@@ -569,8 +545,8 @@ func TestBareEndsAQuestionNobodyAnswers(t *testing.T) {
 		}
 		loop(func() tea.Cmd { return a.dropPackages() })
 		return settled(ctx, loop, func() bool {
-			_, err := a.Variables.Validate("wraith::STORED", true)
-			return a.pluginManifest.Standins == nil && a.provided.asking == nil && err == nil
+			a.openVariables()
+			return a.pluginManifest.Standins == nil && a.provided.asking == nil && a.Variables.Known() && !a.Variables.Any()
 		})
 	})
 }
@@ -644,7 +620,9 @@ func TestAPackageThatAsksInCirclesIsStopped(t *testing.T) {
 
 // TestAPackageThatIsLoadedAgainIsAskedAgain although it was asked before and never answered.
 func TestAPackageThatIsLoadedAgainIsAskedAgain(t *testing.T) {
-	a, _, write, asked := provided(t, "")
+	a, _, write, asked := provided(t, `
+local found, shroud = pcall(require, "shroud")
+if found then shroud.setup({ { "erdajt/veil.wraith", enabled = false } }) end`)
 	write("how", "hang")
 	runWorkspace(t, a, nil, func(ctx context.Context, loop func(func() tea.Cmd)) error {
 		if err := settled(ctx, loop, func() bool { return len(asked()) == 1 && a.provided.asking != nil }); err != nil {
@@ -715,4 +693,46 @@ func TestSwitchingConversationsAsksOnce(t *testing.T) {
 		}
 		return nil
 	})
+}
+
+// TestAPrivateValueStaysHiddenInTheNextConversation shows neither its text nor gives it back to fill in.
+func TestAPrivateValueStaysHiddenInTheNextConversation(t *testing.T) {
+	a := fixture(t)
+	private(a, "TARGET=private.example")
+	client := a.Client
+	a.sessionCommand("clear", "")
+	forgets(a)
+
+	if _, err := a.Variables.Validate("wraith::TARGET", true); err == nil {
+		t.Fatal("the next conversation was given the value")
+	}
+	if got := a.Variables.Redact("see private.example"); got != "see wraith::TARGET" {
+		t.Fatalf("the value of the last conversation is shown: %q", got)
+	}
+
+	private(a, "LATER=later.example")
+	if got := client.Variables.Redact("later.example"); got != "wraith::LATER" {
+		t.Fatalf("a client taken before shows a later value: %q", got)
+	}
+}
+
+// TestACompactionSavesNoValueHiddenMeanwhile hides one while the memory is written and keeps the ids of commands.
+func TestACompactionSavesNoValueHiddenMeanwhile(t *testing.T) {
+	a := fixture(t)
+	id := strings.Repeat("ab", 12)
+	compacted := a.Session.Clone()
+	compacted.RunReferences = []string{id}
+	compacted.Summary, compacted.Facts = "works on private.example", []string{"tracked command id: " + id[:8], "host private.example"}
+	private(a, "TARGET=private.example")
+	private(a, "SHORT=ab")
+	a.busy, a.compacting = true, true
+
+	a.finishCompact(compactMsg{owner: a.conversation, Session: compacted, Archive: "original"})
+	saved, err := a.Store.Load(a.Session.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if saved.Summary != "works on wraith::TARGET" || saved.Facts[0] != "tracked command id: "+id[:8] || saved.Facts[1] != "host wraith::TARGET" {
+		t.Fatalf("%q %q", saved.Summary, saved.Facts)
+	}
 }

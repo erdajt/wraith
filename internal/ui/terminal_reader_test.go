@@ -14,7 +14,7 @@ import (
 // away and after the terminal was made wider.
 func TestAWrappedLineIsSharedAsOne(t *testing.T) {
 	a := fixture(t)
-	a.environmentCommand("set TARGET=long.private.example", false)
+	private(a, "TARGET=long.private.example")
 	s := terminal.NewScreen(20, 3, 50)
 	s.Feed([]byte("connect long.private.example:22\r\nnext\r\nexactly twenty chars\r\nx漢字漢字漢字漢字漢字\r\nnow long.private.example"))
 	s.Resize(30, 3)
@@ -79,7 +79,7 @@ wraith.commands.create("peek", function(ctx)
 		wraith.notify(#text .. " " .. tostring(got.data.result.truncated) .. " " .. tostring(text:find(".example", 1, true)) .. " " .. text:sub(-22))
 	end)
 end, "read a shell", { arguments = true })`)
-	a.environmentCommand("set TARGET=private.example", false)
+	private(a, "TARGET=private.example")
 	a.popup = nil
 	id, p := storeShell(t, a, "scratch")
 	p.Screen = terminal.NewScreen(80, 10, 5000)

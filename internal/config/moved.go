@@ -27,6 +27,11 @@ var moved = []struct{ from, owner, name, unchosen string }{
 	{"keys.output_share", "tasks", "share_key", "ctrl+g"},
 	{"keys.output_editor", "tasks", "editor_key", "ctrl+o"},
 	{"keys.job_cancel", "tasks", "stop_key", "ctrl+x"},
+	{"environment.scope", "veil", "scope", "directory"},
+	{"keys.env_edit", "veil", "edit_key", "e"},
+	{"keys.env_new", "veil", "new_key", "n"},
+	{"keys.env_remove", "veil", "remove_key", "d"},
+	{"keys.env_scope", "veil", "scope_key", "g"},
 }
 
 // shellActions are actions a key could be mapped to before the shells were a package's, with the setting for that key.
@@ -111,6 +116,13 @@ func carryMoved(fields map[string]any) (bool, error) {
 		}
 		if err := put(fields, value, "packages", m.owner, m.name); err != nil {
 			return false, err
+		}
+	}
+
+	if left, there := fields["environment"]; there {
+		if group, ok := left.(map[string]any); left == nil || ok && len(group) == 0 {
+			delete(fields, "environment")
+			found = true
 		}
 	}
 

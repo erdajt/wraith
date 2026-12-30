@@ -97,8 +97,6 @@ func (a *App) edit(kind, text string, index int) tea.Cmd {
 		change = &fileChange{Path: target, target: target, before: before}
 		text = string(before.Data)
 		ext = filepath.Ext(target)
-	case "environment":
-		ext = ".env"
 	case "prompt", "draft":
 		text = a.Prompt.String()
 	case "instructions":
@@ -302,18 +300,6 @@ func (a *App) applyEditedText(m editedMsg, text string, saved bool, err error) (
 	}
 
 	switch m.Kind {
-	case "environment":
-		_, err = a.envEdit.Store.Save(a.Directory, a.envEdit.Scope, a.envEdit.Revision, text)
-		if err != nil {
-			a.notice = err.Error()
-			return nil, applied
-		}
-		if err = a.refreshVariables(); err != nil {
-			a.notice = err.Error()
-			return nil, applied
-		}
-		applied = true
-		return a.environmentCommand(string(a.envEdit.Scope), true), applied
 	case "prompt", "draft":
 		if m.Kind == "draft" {
 			if !a.draftEditCurrent(m) {

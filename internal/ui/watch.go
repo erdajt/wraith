@@ -97,8 +97,8 @@ func (a *App) watch(id string) tea.Cmd {
 		}
 		c = &conversation{
 			Session: saved, Client: root.Client, Info: root.Info,
-			Variables: root.Variables, variableInventory: root.variableInventory,
-			label: saved.Label, began: len(saved.Messages), agentStopped: true, ended: true,
+			Variables: root.Variables,
+			label:     saved.Label, began: len(saved.Messages), agentStopped: true, ended: true,
 		}
 	}
 	a.popup = nil

@@ -17,8 +17,6 @@ func TestPublicAliasPrivacyUsesBothIdentities(t *testing.T) {
 			{"Targets! fixture-secret", true},
 			{"Preferences\t\u00a0providers.openai.api_key fixture-secret", true},
 			{"Preferences!\tproviders.openai.api_key fixture-secret", true},
-			{"envshortcut fixture-secret", true},
-			{"env! fixture-secret", true},
 			{"set\tproviders.openai.api_key fixture-secret", true},
 			{"Public ordinary", false},
 		} {
@@ -27,9 +25,9 @@ func TestPublicAliasPrivacyUsesBothIdentities(t *testing.T) {
 local function complete()
 	wraith.notify("complete")
 end
-wraith.commands.create("env", complete, "private environment", {
+wraith.commands.create("env", complete, "a command that is private", {
 	aliases = { "Targets" },
-	replace = true,
+	private = true,
 	bang = true,
 })
 wraith.commands.create("set", complete, "private settings", {
@@ -38,7 +36,7 @@ wraith.commands.create("set", complete, "private settings", {
 	bang = true,
 })
 wraith.commands.create("probe", complete, "public", {
-	aliases = { "envshortcut", "env!", "Public" },
+	aliases = { "Public" },
 })
 `)
 				admissionInput(a, route, test.line)

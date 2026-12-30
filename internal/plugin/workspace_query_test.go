@@ -54,7 +54,6 @@ func TestWorkspaceQueryValidation(t *testing.T) {
 		`wraith.sessions.message({index=0},function() end)`,
 		`wraith.sessions.message({revision="current",field="environment"},function() end)`,
 		`wraith.terminals.list({output=true},function() end)`,
-		`wraith.environment.list({values=true},function() end)`,
 	} {
 		t.Run(source, func(t *testing.T) {
 			runtime := openTestRuntime(t, `wraith.commands.create("invalid",function() `+source+` end)`)
@@ -100,10 +99,10 @@ func TestWorkspaceQuerySetupDefersHostWork(t *testing.T) {
 
 // TestWorkspaceLifecycleEventsCanBeObserved accepts native service changes without namespaced aliases.
 func TestWorkspaceLifecycleEventsCanBeObserved(t *testing.T) {
-	runtime := openTestRuntime(t, `for _,name in ipairs({"jobs_changed","terminals_changed","environment_changed","conversations_changed"}) do
+	runtime := openTestRuntime(t, `for _,name in ipairs({"jobs_changed","terminals_changed","conversations_changed"}) do
  wraith.events.on(name,function() end)
  end`)
-	if len(runtime.Manifest().Events) != 4 {
+	if len(runtime.Manifest().Events) != 3 {
 		t.Fatal("native service events missing")
 	}
 }

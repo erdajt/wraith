@@ -15,7 +15,6 @@ var commandSpecs = []commandSpec{
 	{"reload", "reload yaml and init.lua atomically", false, own},
 	{"bare", "go on without packages until the next reload or start", false, own},
 	{"keymaps", "inspect active keymaps and action names", false, anywhere},
-	{"env", "manage private variables and descriptions", false, own},
 	{"provider", "choose or switch the model backend", false, own},
 	{"login", "sign a provider profile in with chatgpt", false, own},
 	{"logout", "sign a provider profile out of chatgpt", false, own},

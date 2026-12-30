@@ -48,13 +48,13 @@
 
 ## private variables
 
-**the wrong scope is visible.** active precedence is global, then directory, then conversation. `/env conversation`, `/env directory` and `/env global` inspect each scope. changing `environment.scope` affects new assignments; it does not move existing entries.
+**the wrong scope is visible.** active precedence is global, then directory, then conversation. `/env conversation`, `/env directory` and `/env global` inspect each scope. changing `packages.veil.scope` affects new assignments; it does not move existing entries.
 
 **a shell has an old value.** existing scratch shells retain their starting environment. restart the shell after changing bindings. approvals freeze their bindings at review time, so later edits cannot silently change an already approved command.
 
 **a marker keeps retrying.** inspect its name in `/env`. names are case-sensitive and follow `[A-Z_][A-Z0-9_]*`. the model gets a correction and up to three retries. exhausted responses remain visible without automatic execution. non-shell source and unsupported shell syntax may require editor review.
 
-**the privacy journal is missing or corrupt.** outbound requests stop rather than forgetting old private values. restore the variable directory from a consistent backup. do not delete `state.json` as a connection workaround. [private variables](private-variables.md) explains retained values and exact-match redaction limits.
+**the privacy journal is missing or corrupt.** wraith starts and says so, and outbound requests stop rather than forgetting old private values. restore the variable directory from a consistent backup. do not delete `state.json` as a connection workaround. [private variables](private-variables.md) explains retained values and exact-match redaction limits.
 
 ## sessions and display
 

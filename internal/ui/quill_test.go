@@ -162,7 +162,7 @@ func TestShippedFileToolsLeaveWhatIsSavedWhileTheyCheck(t *testing.T) {
 // and finds the value in the file when the assistant edits by that reference.
 func TestShippedFileToolsKeepAPrivateValueAReference(t *testing.T) {
 	quilled(t, func(a *App, call func(string, string) (string, string)) {
-		a.environmentCommand("set TARGET=first.example", false)
+		private(a, "TARGET=first.example")
 		a.popup = nil
 		path := keep(t, a, "hosts", "scan first.example\n")
 		if text, _ := call("read", `{"path":"hosts"}`); !strings.HasSuffix(text, "1\tscan wraith::TARGET") || strings.Contains(text, "first.example") {

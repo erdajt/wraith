@@ -37,6 +37,15 @@ func (k keeping) Chat(_ context.Context, request ollama.Request, _ func(ollama.R
 	return ollama.Response{Done: true, Message: session.Message{Role: "assistant", Content: "ready"}}, nil
 }
 
+// told is a private value as a package gives it, with what the assistant is told of it.
+func told(name, value, instructions string) variables.Snapshot {
+	values, err := variables.Provided([]variables.Entry{{Name: name, Value: value}}, instructions, &variables.Hidden{})
+	if err != nil {
+		panic(err)
+	}
+	return values
+}
+
 // recordedRequest is one request with everything set that can stand in a system message.
 func recordedRequest() (config.Config, variables.Snapshot, ollama.Request) {
 	c := config.Default()
@@ -44,7 +53,7 @@ func recordedRequest() (config.Config, variables.Snapshot, ollama.Request) {
 	s.Pins, s.Facts = []string{"the port is 8080"}, []string{"the user corrected the path"}
 	s.Summary = `{"goal":"list the files of private.example"}`
 	s.Messages = []session.Message{{Role: "user", Content: "look at private.example"}}
-	return c, variables.NewSnapshot([]variables.Entry{{Name: "HOST", Value: "private.example"}}, nil), ollama.Request{
+	return c, told("HOST", "private.example", "the only private value is wraith::HOST, for private.example"), ollama.Request{
 		Model: s.Model, Offers: offers(nil), PrivateInventory: true, Directory: "/work",
 		Messages: contextual.Messages(s, contextual.Prompt{Sections: []string{"what private.example is for"}, Provider: "answer in short sentences", User: "prefer make over scripts"}), Options: ollama.Options{Predict: 2048, Context: 32768},
 	}

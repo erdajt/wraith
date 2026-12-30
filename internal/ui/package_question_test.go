@@ -611,7 +611,7 @@ wraith.plugins.load("keys")
 // TestAQuestionColoursPrivateValues wherever they stand in its body, over the colours the package gave.
 func TestAQuestionColoursPrivateValues(t *testing.T) {
 	a := packaged(t)
-	a.environmentCommand("set TARGET=private.example", false)
+	private(a, "TARGET=private.example")
 	spec := plugin.Dialog{Items: []plugin.DialogItem{{ID: "run", Label: "run"}}, Body: plugin.DialogBody{Lines: []string{"", "é at private.example,", "", "private.example"}, Spans: []plugin.SurfaceSpan{{End: plugin.SurfacePosition{Line: 3, Column: 15}}}}}
 	body := a.withValues(spec)
 	want := [][2]plugin.SurfacePosition{{{Line: 1, Column: 5}, {Line: 1, Column: 20}}, {{Line: 3}, {Line: 3, Column: 15}}}

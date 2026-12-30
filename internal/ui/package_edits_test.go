@@ -49,7 +49,7 @@ func TestTheUserEditsACallAtTheGateOfAPackage(t *testing.T) {
 				loadPlugins(t, a, gatedTools+strings.Replace(savingGate, "%s", edits, 1))
 				a.Client = a.providerClient(a.Config)
 				modelCalls(a, func(string) string { return "noted" })
-				a.environmentCommand("set TARGET=private.example", false)
+				private(a, "TARGET=private.example")
 				a.popup = nil
 				first := true
 				a.gates = []gate{says("later", new(int), func(call *pendingCall) (decision, error) {
@@ -60,7 +60,7 @@ func TestTheUserEditsACallAtTheGateOfAPackage(t *testing.T) {
 						return decision{Verdict: "allow"}, nil
 					}
 					if first = false; how == "a private value changes" {
-						a.environmentCommand("set OTHER=something.else", false)
+						private(a, "OTHER=something.else")
 						a.popup = nil
 						return decision{Verdict: "allow"}, nil
 					}

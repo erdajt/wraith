@@ -40,15 +40,6 @@ func (a *App) submit() tea.Cmd {
 		return a.submitParsed(commandline.Command{Name: name, Argument: text}, "prompt", commandInputPrompt)
 	}
 
-	if name, _, assignment := strings.Cut(text, "="); assignment && !strings.ContainsAny(strings.TrimSpace(name), " \t\n") {
-		if a.demo {
-			a.notice = "private variable changes are unavailable in demo mode"
-			return nil
-		}
-		a.Prompt = vim.New()
-		return a.environmentCommand("set "+text, false)
-	}
-
 	if a.demo {
 		a.notice = "demo mode does not send prompts"
 		return nil
@@ -86,10 +77,7 @@ func (a *App) submit() tea.Cmd {
 	if !a.saveDecision() {
 		return nil
 	}
-	if err := a.openVariables(); err != nil {
-		a.notice = err.Error()
-		return nil
-	}
+	a.openVariables()
 
 	if len(a.queued) >= maxQueued {
 		a.notice = fmt.Sprintf("%d prompts are already queued · draft retained", maxQueued)
@@ -133,11 +121,7 @@ func (a *App) sendQueued() tea.Cmd {
 	if a.paused() || a.withheld() != "" {
 		return nil
 	}
-	if err := a.openVariables(); err != nil {
-		a.notice = err.Error()
-		a.pause()
-		return nil
-	}
+	a.openVariables()
 
 	probe, _, _ := a.undelivered()
 	a.releaseAwaited(&probe)

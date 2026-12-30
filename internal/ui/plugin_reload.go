@@ -119,12 +119,12 @@ func (a *App) askBare() tea.Cmd {
 	m := &menu{Kind: "bare", Title: "go on without packages?", Items: []item{
 		{"cancel", "cancel", "keep everything as it is"},
 		{"continue", "continue", "what packages and init.lua add is gone until /reload or the next start; open shells and conversations beside yours end"},
-	}}
+	}, About: "without packages private values are neither hidden nor filled in: what this conversation holds is sent as it is"}
 	switch p, known := c.Providers[a.Config.Provider]; {
 	case !known:
-		m.About = "config.yaml does not know " + a.Config.Provider + ": this conversation goes on with " + c.Provider + " · " + c.Model
+		m.About += " · config.yaml does not know " + a.Config.Provider + ": this conversation goes on with " + c.Provider + " · " + c.Model
 	case p.Kind == "plugin":
-		m.About = a.Config.Provider + " is a provider of init.lua: it is unavailable until /reload"
+		m.About += " · " + a.Config.Provider + " is a provider of init.lua: it is unavailable until /reload"
 	}
 	a.popup = m
 	return nil

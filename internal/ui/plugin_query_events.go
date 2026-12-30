@@ -30,7 +30,7 @@ type workspaceEventState struct {
 }
 
 // workspaceEventNames are the events that tell a whole state again whenever it changed.
-var workspaceEventNames = []string{"jobs_changed", "terminals_changed", "environment_changed", "conversations_changed"}
+var workspaceEventNames = []string{"jobs_changed", "terminals_changed", "conversations_changed"}
 
 // observeWorkspaceServices records bounded resync state before native updates can forget completed jobs.
 // who listens is part of what is compared, so a listener that registers later is told the state it missed.
@@ -92,23 +92,10 @@ func (a *App) observeWorkspaceServices() {
 	}
 	state.jobIDs = ids
 	terminals := a.terminalItems()
-	inventory, err := a.Variables.Inventory()
-	variables := []any{}
-	if err == nil {
-		var entries []struct{ Name string }
-		if json.Unmarshal([]byte(inventory), &entries) == nil {
-			for _, entry := range entries {
-				variables = append(variables, entry.Name)
-			}
-		}
-	}
-	groups := map[string]any{"jobs_changed": jobs, "terminals_changed": terminals, "environment_changed": variables, "conversations_changed": a.conversationItems()}
+	groups := map[string]any{"jobs_changed": jobs, "terminals_changed": terminals, "conversations_changed": a.conversationItems()}
 	for _, event := range workspaceEventNames {
 		items := groups[event]
 		encoded, _ := json.Marshal(map[string]any{"items": items, "session": a.Session.ID, "directory": a.Directory, "listeners": a.pluginManifest.Listeners[event]})
-		if event == "environment_changed" {
-			encoded = append(encoded, []byte(inventory+a.Config.Environment.Scope)...)
-		}
 		if event == "conversations_changed" {
 			encoded = strconv.AppendInt(encoded, int64(state.ends), 10)
 		}
@@ -121,9 +108,6 @@ func (a *App) observeWorkspaceServices() {
 		state.pending[event] = map[string]any{
 			"sequence": state.sequence, "items": items, "session": a.Session.ID,
 			"directory": a.Directory, "resync": true,
-		}
-		if event == "environment_changed" {
-			state.pending[event]["scope"] = a.Config.Environment.Scope
 		}
 	}
 }

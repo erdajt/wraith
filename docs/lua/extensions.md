@@ -171,7 +171,7 @@ the result holds private values. it is for the user: their editor, their shell, 
 
 ### one package at a time
 
-one package provides at a time, and another one raises an error. `/env` is off as soon as one does, and after its first answer until wraith starts again. when the package is unloaded, nothing is filled in and what was hidden stays hidden.
+one package provides at a time, and another one raises an error. the release ships `veil`, which keeps [private variables](../private-variables.md) in files: turn it off to provide them yourself. when the package is unloaded, nothing is filled in and what was hidden stays hidden.
 
 ## custom providers
 

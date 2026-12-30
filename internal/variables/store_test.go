@@ -1,6 +1,8 @@
 package variables
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"os"
 	"path/filepath"
 	"strings"
@@ -156,12 +158,8 @@ func TestMalformedExternalEditCanBeRepairedWithoutLosingHistory(t *testing.T) {
 		t.Fatal("malformed file became active")
 	}
 
-	edit, err := store.Edit(directory, Directory)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	repaired, err := store.Save(directory, Directory, edit.Revision, "TARGET=other.example")
+	broken := sha256.Sum256([]byte("TARGET='broken"))
+	repaired, err := store.Save(directory, Directory, hex.EncodeToString(broken[:]), "TARGET=other.example")
 	if err != nil || repaired.Snapshot.Redact("private.example") != "wraith::TARGET" {
 		t.Fatalf("repair lost history: %v", err)
 	}

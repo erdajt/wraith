@@ -35,7 +35,7 @@ wraith.plugins.load("adder")`
 func adding(t *testing.T) (*App, <-chan string) {
 	t.Helper()
 	a := pluginFixture(t, inlineTools+adder)
-	a.environmentCommand("set TARGET=private.example", false)
+	private(a, "TARGET=private.example")
 	a.popup = nil
 	return a, modelCalls(a, func(string) string { return "noted" })
 }

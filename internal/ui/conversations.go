@@ -115,8 +115,8 @@ func (a *App) openConversation(s session.Session, spec conversationSpec) (*conve
 	parent := a.root()
 	c := &conversation{
 		Session: s, Client: parent.Client, Info: parent.Info,
-		Variables: parent.Variables, variableInventory: parent.variableInventory,
-		label: s.Label, began: len(s.Messages), agentStopped: true, queued: []string{spec.Prompt},
+		Variables: parent.Variables,
+		label:     s.Label, began: len(s.Messages), agentStopped: true, queued: []string{spec.Prompt},
 		queuedSaved: spec.savedDraft, direct: spec.direct, started: time.Now(),
 	}
 	if a.background == nil {

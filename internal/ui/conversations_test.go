@@ -326,28 +326,44 @@ func TestBackgroundApprovalNamesItsConversation(t *testing.T) {
 	}
 }
 
-// secret saves one private value in the conversation scope of the current conversation.
-func secret(t *testing.T, a *App, line string) {
-	t.Helper()
-	state, err := a.variableStore().Edit(a.Directory, variables.Conversation)
+// private gives every conversation that is open a private value, as a package would. the one it replaces stays hidden.
+func private(a *App, line string) {
+	entries, err := variables.Parse(line)
 	if err != nil {
-		t.Fatal(err)
+		panic(err)
 	}
-	if _, err = a.variableStore().Save(a.Directory, variables.Conversation, state.Revision, line+"\n"); err != nil {
-		t.Fatal(err)
+	name := entries[0].Name
+	for _, held := range a.Variables.Environment() {
+		if other, value, _ := strings.Cut(held, "="); other != name {
+			entries = append(entries, variables.Entry{Name: other, Value: value})
+		}
+	}
+	if a.hidden == nil {
+		a.hidden = &variables.Hidden{}
+	}
+	values, err := variables.Provided(entries, "ask for wraith::"+name+" by name", a.hidden)
+	if err != nil {
+		panic(err)
+	}
+	for _, c := range a.conversations() {
+		a.within(c, func() tea.Cmd {
+			a.useVariables(values.Within(a.hidden))
+			return nil
+		})
 	}
 }
 
+// forgets takes every private value away, which stay hidden.
+func forgets(a *App) {
+	a.useVariables(variables.NewSnapshot(nil, nil).Within(a.hidden))
+}
+
 // TestConversationBesideAnotherSharesItsPrivateValues resolves and redacts the parent's values in a conversation
-// started beside it, and keeps the snapshot on screen untouched by that conversation's reloads.
-// a reload that fails keeps what was known, so nothing stored meanwhile goes unredacted.
+// started beside it, and keeps the snapshot on screen untouched by that conversation.
 func TestConversationBesideAnotherSharesItsPrivateValues(t *testing.T) {
 	a := fixture(t)
 	replies(a, func(string) string { return "the token is hunter2-value" })
-	secret(t, a, "TOKEN=hunter2-value")
-	if err := a.refreshVariables(); err != nil {
-		t.Fatal(err)
-	}
+	private(a, "TOKEN=hunter2-value")
 	screen := a.Variables
 
 	c := begin(t, a, conversationSpec{Prompt: "say it"})
@@ -364,16 +380,6 @@ func TestConversationBesideAnotherSharesItsPrivateValues(t *testing.T) {
 		}
 		return nil
 	})
-
-	if err := os.WriteFile(a.variableStore().Path(a.Directory, variables.Conversation), []byte("not a binding"), 0600); err != nil {
-		t.Fatal(err)
-	}
-	if err := a.refreshVariables(); err == nil {
-		t.Skip("the store accepted the damaged file")
-	}
-	if a.Variables.Redact("hunter2-value") == "hunter2-value" {
-		t.Fatal("a failed reload dropped the values used for redaction")
-	}
 }
 
 // TestBackgroundConversationHasItsOwnClient shows request hooks its session and follows a runtime change.
@@ -395,23 +401,6 @@ end)`)
 	ended(t, a, c)
 	if last := (*sent)[len(*sent)-1]; !strings.Contains(last, "from "+c.Session.ID) {
 		t.Fatalf("the request hook saw another session: %q", last)
-	}
-}
-
-// TestBackgroundConversationEndsWhenAStepFailsUnseen reports the failure instead of retrying where nobody looks.
-func TestBackgroundConversationEndsWhenAStepFailsUnseen(t *testing.T) {
-	a := fixture(t)
-	replies(a, func(string) string { return "never asked" })
-	secret(t, a, "TOKEN=hunter2-value")
-	if err := os.WriteFile(a.variableStore().Path(a.Directory, variables.Conversation), []byte("not a binding"), 0600); err != nil {
-		t.Fatal(err)
-	}
-	if a.refreshVariables() == nil {
-		t.Skip("the store accepted the damaged file")
-	}
-	c := begin(t, a, conversationSpec{Prompt: "go"})
-	if report := ended(t, a, c); report.Reason != "failed" || report.Notice == "" || len(c.Session.Messages) != 0 || c.Session.Draft != "go" {
-		t.Fatalf("a step that failed unseen was not reported, or its words are lost: %+v %q", report, c.Session.Draft)
 	}
 }
 
@@ -481,10 +470,7 @@ func TestResumedConversationThatFailsBeforeItsPromptReportsNoOldReply(t *testing
 	a := fixture(t)
 	replies(a, func(string) string { return "first answer" })
 	first := ended(t, a, begin(t, a, conversationSpec{Prompt: "go"}))
-	secret(t, a, "TOKEN=hunter2-value")
-	if err := os.WriteFile(a.variableStore().Path(a.Directory, variables.Conversation), []byte("not a binding"), 0600); err != nil {
-		t.Fatal(err)
-	}
+	a.begin = failing
 	again := begin(t, a, conversationSpec{Prompt: "more", Resume: first.Session})
 	if report := ended(t, a, again); first.Reply != "first answer" || report.Reason != "failed" || report.Reply != "" {
 		t.Fatalf("a failed run reported an earlier reply: %+v after %+v", report, first)

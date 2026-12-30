@@ -69,10 +69,9 @@ type conversation struct {
 	held   *question
 	wary   bool
 
-	Variables         variables.Snapshot
-	provided          providedValues
-	notes             requestNotes
-	variableInventory string
+	Variables variables.Snapshot
+	provided  providedValues
+	notes     requestNotes
 
 	label       string
 	run         string

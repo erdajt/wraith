@@ -256,7 +256,7 @@ every feature says for itself what the assistant has to know of it. the core say
 
 what is said follows the mode at the next request, also in an existing conversation. outside blocks mode the assistant is told to request a command when you ask it to perform a task. in blocks mode it is told to put suggestions in shell blocks, and to request only a step it wants run now. every mode offers the tools of packages. a request to explain or show a command still produces a suggestion, and a configured private reference counts as an available input.
 
-how a call is written is added last: as a function call, or as a `wraith-tool` block for a model without them. this part and the list of tools cannot be changed by a [request hook](lua/extensions.md#request-hooks), nor can the list of private variables; the rest can.
+how a call is written is added last: as a function call, or as a `wraith-tool` block for a model without them. this part and the list of tools cannot be changed by a [request hook](lua/extensions.md#request-hooks), nor can what is said of the private variables; the rest can.
 
 ## lua tools and gates
 

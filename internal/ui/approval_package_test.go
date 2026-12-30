@@ -38,7 +38,7 @@ func approving(t *testing.T, mode, verdict, lua string) (*App, func() []string) 
 		}
 		return "noted"
 	})
-	a.environmentCommand("set TARGET=private.example", false)
+	private(a, "TARGET=private.example")
 	a.popup, a.width, a.height = nil, 100, 40
 	a.Session.Messages = []session.Message{{Role: "user", Content: "print a greeting"}}
 	a.generation, a.agentStopped = session.ID(), false
@@ -247,7 +247,7 @@ func TestThePackageDecidesOnChangesAndReads(t *testing.T) {
 			a, checks := approving(t, map[bool]string{true: "manual", false: c.mode}[c.mode == "dangerous"], "", foundTool)
 			a.Directory = t.TempDir()
 			a.Config.Terminal.Directory, a.Session.Directory = a.Directory, a.Directory
-			a.environmentCommand("set TARGET=private.example", false)
+			private(a, "TARGET=private.example")
 			a.popup = nil
 			if err := os.Symlink(filepath.Dir(a.Directory), filepath.Join(a.Directory, "link")); err != nil {
 				t.Fatal(err)

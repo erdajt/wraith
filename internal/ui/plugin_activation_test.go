@@ -210,7 +210,7 @@ func TestBareGoesOnWithoutPackages(t *testing.T) {
 func TestBareSaysWhereTheConversationGoesOn(t *testing.T) {
 	a := pluginFixture(t, "")
 	a.runCommand("bare")
-	if a.popup.About != "" {
+	if !strings.HasPrefix(a.popup.About, "without packages private values") || strings.Contains(a.popup.About, " · ") {
 		t.Fatalf("yaml knows the provider: %q", a.popup.About)
 	}
 	a.popup = nil
@@ -218,7 +218,7 @@ func TestBareSaysWhereTheConversationGoesOn(t *testing.T) {
 	a.Config.Providers = maps.Clone(a.Config.Providers)
 	a.Config.Providers["mine"], a.Config.Provider = config.Provider{Kind: "openai"}, "mine"
 	a.runCommand("bare")
-	if want := "config.yaml does not know mine: this conversation goes on with " + yaml.Provider + " · " + yaml.Model; a.popup == nil || a.popup.About != want {
+	if want := " · config.yaml does not know mine: this conversation goes on with " + yaml.Provider + " · " + yaml.Model; a.popup == nil || !strings.HasSuffix(a.popup.About, want) {
 		t.Fatalf("got %q · %q", a.popup.About, a.notice)
 	}
 	open := a.popup
@@ -241,7 +241,7 @@ func TestBareSaysThatAProviderNeedsInitLua(t *testing.T) {
 		t.Fatal(err)
 	}
 	a.runCommand("bare")
-	if a.popup == nil || a.popup.About != "mine is a provider of init.lua: it is unavailable until /reload" {
+	if a.popup == nil || !strings.HasPrefix(a.popup.About, "without packages private values are neither hidden nor filled in") || !strings.HasSuffix(a.popup.About, " · mine is a provider of init.lua: it is unavailable until /reload") {
 		t.Fatalf("got %+v · %q", a.popup, a.notice)
 	}
 }

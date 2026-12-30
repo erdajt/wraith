@@ -27,12 +27,6 @@
 ---@field tool_calls? integer
 ---@field output_context? integer
 
----@class Wraith.Environment
----@field scope string
-
----@class Wraith.EnvironmentPatch
----@field scope? string
-
 ---@class Wraith.Appearance
 ---@field activity_shine boolean
 ---@field response_status boolean
@@ -64,7 +58,6 @@
 ---@class Wraith.Config
 ---@field keymaps Wraith.Binding[]
 ---@field key_timeout integer
----@field environment Wraith.Environment
 ---@field provider string
 ---@field providers table<string, Wraith.Provider>
 ---@field clipboard string[]
@@ -99,7 +92,6 @@
 ---@class Wraith.ConfigPatch
 ---@field keymaps? Wraith.Binding[]
 ---@field key_timeout? integer
----@field environment? Wraith.EnvironmentPatch
 ---@field provider? string
 ---@field providers? table<string, Wraith.Provider>
 ---@field clipboard? string[]

@@ -44,12 +44,12 @@ func writer(t *testing.T) *App {
 // TestErrorsAboutACommandKeepPrivateValuesOut covers the status line after a result that could not be read, and the
 // report of a conversation that ended with one.
 func TestErrorsAboutACommandKeepPrivateValuesOut(t *testing.T) {
-	private := func(value string) variables.Snapshot {
+	holding := func(value string) variables.Snapshot {
 		return variables.NewSnapshot([]variables.Entry{{Name: "TARGET", Value: value}}, nil)
 	}
 
 	a := writer(t)
-	a.environmentCommand("set TARGET=new.example", false)
+	private(a, "TARGET=new.example")
 	a.popup = nil
 	writing(t, a, "printf x > new.example.txt; rm new.example.txt; mkdir new.example.txt", "new.example.txt", true)
 	runWorkspace(t, a, nil, func(ctx context.Context, loop func(func() tea.Cmd)) error {
@@ -79,7 +79,7 @@ func TestErrorsAboutACommandKeepPrivateValuesOut(t *testing.T) {
 	replies(a, func(string) string { return "done" })
 	c := begin(t, a, conversationSpec{Prompt: "look"})
 	a.within(c, func() tea.Cmd {
-		a.Variables = private("new.example")
+		a.Variables = holding("new.example")
 		a.finish("failed", "no answer from new.example")
 		return nil
 	})
@@ -94,7 +94,7 @@ func TestCapturedCommandKeepsOriginalPrivacyAndSession(t *testing.T) {
 			const secret = "original-private-sentinel"
 			a := writer(t)
 			a.generation = session.ID()
-			a.environmentCommand("set TOKEN="+secret, false)
+			private(a, "TOKEN="+secret)
 			original := a.Session.ID
 			generation := a.generation
 			writing(t, a, "printf wraith::TOKEN > wraith::TOKEN.txt", "wraith::TOKEN.txt", scenario != "hidden")

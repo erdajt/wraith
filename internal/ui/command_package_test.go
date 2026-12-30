@@ -63,7 +63,7 @@ wraith.plugins.load("wraith.command", { wait = %q }, { name = "command" })`, lua
 			}
 		}
 	}()
-	a.environmentCommand("set TARGET=private.example", false)
+	private(a, "TARGET=private.example")
 	a.popup, a.width, a.height = nil, 100, 40
 	a.Session.Messages = []session.Message{{Role: "user", Content: "print a greeting"}}
 	a.generation, a.agentStopped = session.ID(), false
@@ -391,7 +391,7 @@ func TestARequestHasToBeFinished(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			a, seen := commanding(t, "manual", "", "")
-			secret(t, a, "TARGET_HOST=host.example")
+			private(a, "TARGET_HOST=host.example")
 			cmd, id := makes(a, "request_command", requesting(c[0], ""))
 			runWorkspace(t, a, cmd, func(ctx context.Context, loop func(func() tea.Cmd)) error {
 				return settled(ctx, loop, func() bool { return rested(a) && len(seen) == 1 })
@@ -443,7 +443,7 @@ func TestACommandKeepsTheFilesItWrites(t *testing.T) {
 			}
 			a, _ := commanding(t, "auto", "", "")
 			a.Directory, a.Config.Terminal.Directory, a.Session.Directory = root, root, root
-			a.environmentCommand("set PLACE="+filepath.Join(root, "named"), false)
+			private(a, "PLACE="+filepath.Join(root, "named"))
 			a.popup = nil
 			quiet(a)
 			more := map[string]string{"in background": `,"background":true`}[name]
@@ -768,7 +768,7 @@ wraith.commands.create("details", function()
  wraith.prompt.set(table.concat({ d.kind, d.text, d.directory, d.shell, tostring(d.timeout or d.timeout_ms), tostring(d.background == true) }, "|"))
 end)`)
 			a.Directory, a.Config.Terminal.Directory, a.Session.Directory = directory, directory, directory
-			a.environmentCommand("set TARGET=private.example", false)
+			private(a, "TARGET=private.example")
 			a.popup = nil
 			quiet(a)
 			cmd, id := makes(a, "request_command", requesting("echo wraith::TARGET", more))
@@ -889,7 +889,7 @@ func TestAPrivateValueStaysOutOfWhatACommandLeaves(t *testing.T) {
 		arguments, _ := json.Marshal(map[string]string{"command": command, "title": "sho " + words, "reason": "beca " + words})
 		a.Directory = t.TempDir()
 		a.Config.Terminal.Directory, a.Session.Directory = a.Directory, a.Directory
-		a.environmentCommand("set TARGET=private.example", false)
+		private(a, "TARGET=private.example")
 		a.popup = nil
 		quiet(a)
 		cmd, id := makes(a, "request_command", strings.TrimSuffix(string(arguments), "}")+background+"}")

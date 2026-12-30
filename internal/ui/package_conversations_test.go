@@ -111,7 +111,7 @@ func heldOpen(a *App, text string) <-chan string {
 // and finds what became of it on disk.
 func TestAPackageRunsAConversation(t *testing.T) {
 	a := pluginFixture(t, crew)
-	a.environmentCommand("set TARGET=private.example", false)
+	private(a, "TARGET=private.example")
 	a.popup = nil
 	heldOpen(a, "never")
 	var first, second crewAnswer

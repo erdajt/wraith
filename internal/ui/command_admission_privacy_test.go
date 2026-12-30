@@ -14,13 +14,10 @@ func TestCommandPreparationClassifiesBothNames(t *testing.T) {
 		name, canonical, lookup, argument string
 		bang, private                     bool
 	}{
-		{"canonical environment", "env", "Targets", "set DOMAIN=fixture.invalid", false, true},
-		{"typed environment", "probe", "environment", "fixture-secret", false, true},
 		{"canonical providers", "set", "Preferences", "\u00a0providers.openai.api_key fixture-secret", false, true},
 		{"canonical bang providers", "set", "Preferences", "\n\tproviders.openai.api_key fixture-secret", true, true},
 		{"typed providers", "probe", "set", "\u2003providers.openai.api_key fixture-secret", false, true},
 		{"typed bang providers", "probe", "set", "providers.openai.api_key fixture-secret", true, true},
-		{"literal environment bang", "probe", "env!", "fixture-secret", false, true},
 		{"public settings", "set", "Preferences", "theme nord", false, false},
 		{"public command", "probe", "Probe", "ordinary argument", false, false},
 	} {

@@ -19,7 +19,7 @@ resuming a session restores its provider and model unless the corresponding CLI 
 
 ## packages wraith ships
 
-wraith stays a small core. its own extensions are ordinary packages in their own repositories, pinned by each release and loaded through [Shroud](lua/packages.md) like anything you install. the release ships eight: `erdajt/approval.wraith`, which decides [what runs and what you are asked about](execution.md#modes), `erdajt/command.wraith`, the tool with which the assistant [runs commands](execution.md#background-jobs-and-history), `erdajt/agents.wraith`, described under [agents](execution.md#agents), `erdajt/rift.wraith`, the [shells](terminals.md) and their normal mode, `erdajt/tasks.wraith`, which draws [what is running](execution.md#what-is-running) above the prompt, opens the page of jobs and gives the assistant the tools that [read and stop a job](execution.md#reading-and-stopping-a-job) and keeps its [task list](execution.md#the-task-list), `erdajt/statusline.wraith`, the [status line](usage.md#the-status-line) below the prompt, `erdajt/rune.wraith`, the [`/blocks` command](execution.md) over the commands the assistant suggests, and `erdajt/quill.wraith`, the tools with which the assistant [reads and changes files](execution.md#changes-to-files).
+wraith stays a small core. its own extensions are ordinary packages in their own repositories, pinned by each release and loaded through [Shroud](lua/packages.md) like anything you install. the release ships nine: `erdajt/approval.wraith`, which decides [what runs and what you are asked about](execution.md#modes), `erdajt/command.wraith`, the tool with which the assistant [runs commands](execution.md#background-jobs-and-history), `erdajt/agents.wraith`, described under [agents](execution.md#agents), `erdajt/rift.wraith`, the [shells](terminals.md) and their normal mode, `erdajt/tasks.wraith`, which draws [what is running](execution.md#what-is-running) above the prompt, opens the page of jobs and gives the assistant the tools that [read and stop a job](execution.md#reading-and-stopping-a-job) and keeps its [task list](execution.md#the-task-list), `erdajt/statusline.wraith`, the [status line](usage.md#the-status-line) below the prompt, `erdajt/rune.wraith`, the [`/blocks` command](execution.md) over the commands the assistant suggests, `erdajt/quill.wraith`, the tools with which the assistant [reads and changes files](execution.md#changes-to-files), and `erdajt/veil.wraith`, which keeps your [private variables](private-variables.md).
 
 Shroud declares each shipped package ahead of your own declarations. when `init.lua` does not load the manager, wraith sets it up with the shipped packages alone, so they work with no configuration. configure or disable one by its repository:
 
@@ -87,7 +87,7 @@ runtime `wraith.config` updates are temporary. `/reload` restores the saved YAML
 
 `/bare` goes on with yaml alone. it runs no `init.lua` and loads no package, so it works when one of them is what is broken. it asks first, since open shells and working agents end with their packages, and keeps the draft. it is not remembered: `/reload` or the next start loads everything again.
 
-the conversation keeps its provider and model when `config.yaml` knows the provider. one that only lua defines is gone meanwhile: the question names the provider and model the conversation goes on with, or says that its own is unavailable until `/reload`. a command of your own named `bare` has to be registered with `replace`.
+the conversation keeps its provider and model when `config.yaml` knows the provider. one that only lua defines is gone meanwhile: the question names the provider and model the conversation goes on with, or says that its own is unavailable until `/reload`. without packages there are no [private variables](private-variables.md) either: no value is filled in, a prompt such as `TOKEN=secret` is sent, and in a wraith started anew nothing is hidden. what was hidden before stays hidden until wraith exits. a command of your own named `bare` has to be registered with `replace`.
 
 ## settings and themes
 
@@ -280,7 +280,6 @@ end
 | `jobs_changed` | bounded native job metadata changes |
 | `terminals_changed` | a shell starts, ends, is shown, hidden or resized |
 | `row_opened` | enter on an answer: `ctx.data.message` is its zero-based index, and on a code block `ctx.data.block` the id that [`blocks.get`](lua/workspace.md#terminals) takes. with no listener wraith shows the block whole |
-| `environment_changed` | variable names, redacted comments or scope change |
 | `response_finished` | an active model response stops; compaction is excluded |
 | `status_changed` | what [`ctx.status`](lua/workspace.md#the-status) says has changed: mode, focus, provider, model, the conversation on screen, running commands, what packages published, or the count of tokens by a step of 256 |
 

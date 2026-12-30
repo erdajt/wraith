@@ -11,7 +11,7 @@ import (
 
 func TestModelExtensionRequestRequiresApprovalAndReturnsRedactedEvidence(t *testing.T) {
 	a := askingApp(t, echoExtension)
-	a.environmentCommand("set TARGET=private.example", false)
+	private(a, "TARGET=private.example")
 	a.popup = nil
 	a.Client = a.providerClient(a.Config)
 	a.Info.Capabilities = []string{"tools"}

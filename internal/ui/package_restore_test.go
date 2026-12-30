@@ -141,7 +141,7 @@ func TestAPackageHearsOfFilesWhoseConversationIsGone(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			a, _ := changing(t, putsBack)
-			a.environmentCommand("set TARGET=private.example", false)
+			private(a, "TARGET=private.example")
 			a.popup = nil
 			if err := os.WriteFile(filepath.Join(a.Directory, "private.example.txt"), []byte("one"), 0o600); err != nil {
 				t.Fatal(err)

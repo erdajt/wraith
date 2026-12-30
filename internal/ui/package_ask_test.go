@@ -80,8 +80,7 @@ func TestAGateLetsTheModelJudge(t *testing.T) {
 	} {
 		t.Run(said, func(t *testing.T) {
 			a, requests := advised(t, func(*http.Request, ollama.Request) (string, error) { return said, nil })
-			a.runCommand("env set TARGET=other.example")
-			a.popup = nil
+			private(a, "TARGET=other.example")
 			cmd, id := makes(a, "lookup", `{"key":"wraith::TARGET"}`)
 			runWorkspace(t, a, cmd, func(ctx context.Context, loop func(func() tea.Cmd)) error {
 				return settled(ctx, loop, func() bool { return len(answersTo(a.Session, id)) == 1 && a.taken() == nil && !a.busy })
@@ -246,7 +245,7 @@ end)
 wraith.commands.create("words", function() wraith.sessions.words({}, function(said) wraith.prompt.set(said.data.error.code) end) end)`)
 	a.Client = a.providerClient(a.Config)
 	modelCalls(a, func(string) string { return "noted" })
-	a.environmentCommand("set TARGET=private.example", false)
+	private(a, "TARGET=private.example")
 	a.popup = nil
 	a.Session.Messages = []session.Message{
 		{Role: "user", Content: "look at private.example"}, {Role: "assistant", Content: "an answer"}, {Role: "notice", Content: "a notice"},

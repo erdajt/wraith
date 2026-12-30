@@ -7,7 +7,6 @@ var subcommands = map[string][]commandSpec{
 		{"settings.model", "model, thinking, context and startup", false, own},
 		{"settings.execution", "what one reply may do and hold", false, own},
 		{"settings.context", "compaction policy and limits", false, own},
-		{"settings.environment", "variable persistence across chats and directories", false, own},
 		{"settings.appearance", "themes, transparency, thinking and mouse", false, own},
 		{"settings.terminals", "pane geometry, colors and shell", false, own},
 		{"settings.keys", "leader, bindings and editor", false, own},

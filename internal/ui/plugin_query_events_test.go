@@ -8,7 +8,6 @@ import (
 
 	"github.com/erdajt/wraith/internal/runner"
 	"github.com/erdajt/wraith/internal/session"
-	"github.com/erdajt/wraith/internal/variables"
 )
 
 // TestWorkspaceJobResyncRetainsForgottenIdentity keeps completion discoverable after native delivery.
@@ -43,29 +42,5 @@ func TestWorkspaceJobResyncRetainsForgottenIdentity(t *testing.T) {
 	data, err := json.Marshal(pending)
 	if err != nil || strings.Contains(string(data), "private-output") {
 		t.Fatalf("resync exposed output: %s, %v", data, err)
-	}
-}
-
-// TestWorkspaceVariableObservationsReactToDescriptionAndScopeChanges keeps metadata views current.
-func TestWorkspaceVariableObservationsReactToDescriptionAndScopeChanges(t *testing.T) {
-	a := pluginFixture(t, ``)
-	a.Variables = variables.NewSnapshot([]variables.Entry{{Name: "TARGET", Value: "private.example", Description: "first"}}, nil)
-	a.observeWorkspaceServices()
-	first := a.workspaceEvents.pending["environment_changed"]["sequence"].(uint64)
-	delete(a.workspaceEvents.pending, "environment_changed")
-	a.observeWorkspaceServices()
-	if a.workspaceEvents.pending["environment_changed"] != nil {
-		t.Fatal("unchanged inventory emitted another observation")
-	}
-	a.Variables = variables.NewSnapshot([]variables.Entry{{Name: "TARGET", Value: "private.example", Description: "second"}}, nil)
-	a.Config.Environment.Scope = "conversation"
-	a.observeWorkspaceServices()
-	pending := a.workspaceEvents.pending["environment_changed"]
-	if pending["sequence"].(uint64) <= first || pending["scope"] != "conversation" {
-		t.Fatalf("metadata change not observed: %#v", pending)
-	}
-	data, err := json.Marshal(pending)
-	if err != nil || strings.Contains(string(data), "private.example") || strings.Contains(string(data), "second") {
-		t.Fatalf("observation exceeded names-only payload: %s, %v", data, err)
 	}
 }

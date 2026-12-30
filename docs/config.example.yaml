@@ -1,7 +1,5 @@
 keymaps: []
 key_timeout: 750
-environment:
-    scope: directory
 provider: ollama
 providers:
     anthropic:
@@ -164,10 +162,6 @@ compact:
     budget: 1536
 keys:
     job_background: ctrl+b
-    env_new: n
-    env_edit: e
-    env_remove: d
-    env_scope: g
     cancel: ctrl+c
     editor: ctrl+e
     focus: tab
@@ -211,3 +205,9 @@ packages:
         editor_key: ctrl+o
         stop_key: ctrl+x
         share_key: ctrl+g
+    veil:
+        scope: directory
+        edit_key: e
+        new_key: n
+        remove_key: d
+        scope_key: g

@@ -107,7 +107,7 @@ streaming leaves frozen views in place. wrapping and thinking expansion retain s
 | pickers | `j/k` or arrows, `/` filter, enter select, escape close |
 | settings | `?` explain selected option, `e` edit config |
 | pins | `e` edit, `d` remove |
-| private variables | `n/e` editor, `g` scope, `d` remove |
+| private variables, from the `veil` package | enter what is said of one, `n/e` editor, `g` scope, `d` remove; [settings](configuration.md) |
 | full approval preview | vim motions, `/` search, `v`/`V` select, `y` yank; `:q` returns without deciding |
 | full diff | both sides scroll together; `tab` selects the other side, including on narrow terminals |
 | generating preview | `alt+x` or click `reject` to stop the unfinished response (`keys.preview_reject`); none of its unfinished requests execute. `alt+r` or click `request change` (`keys.preview_revise`) stops generation and focuses the draft; send your revised instructions to continue |

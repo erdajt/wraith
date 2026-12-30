@@ -120,7 +120,7 @@ func TestClearClosesTheQuestionOfTheConversationBefore(t *testing.T) {
 // value as a reference, and ties the reply to it.
 func TestACallIsKeptBesideItsTextAndItsResultNamesIt(t *testing.T) {
 	a := pluginFixture(t, inlineTools)
-	a.environmentCommand("set TARGET=private.example", false)
+	private(a, "TARGET=private.example")
 	a.popup = nil
 	seen := modelCalls(a, func(string) string { return "noted" })
 	a.generation, a.agentStopped = session.ID(), false

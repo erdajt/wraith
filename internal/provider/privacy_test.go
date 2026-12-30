@@ -247,32 +247,33 @@ func TestPrivateRequestScrubsAliasedEnvironmentAndRejectsAuthCollision(t *testin
 	}
 }
 
-func TestInventoryNamesRemainStructuralAtProviderBoundary(t *testing.T) {
+// TestWhatIsToldOfPrivateValuesHoldsNone and is only told where a request asks for it.
+func TestWhatIsToldOfPrivateValuesHoldsNone(t *testing.T) {
 	t.Parallel()
 	client := New(config.Default())
-	client.Variables = variables.NewSnapshot([]variables.Entry{
-		{Name: "PRIMARY_TARGET_VARIABLE", Value: "private.example", Description: "check private.example"},
-		{Name: "ALIAS", Value: "PRIMARY_TARGET_VARIABLE"},
-	}, nil)
-	request := ollama.Request{PrivateInventory: true, Messages: []session.Message{{Role: "system", Content: "check PRIMARY_TARGET_VARIABLE"}}}
+	values, err := variables.Provided([]variables.Entry{{Name: "TARGET", Value: "private.example"}, {Name: "ALIAS", Value: "primary"}}, "wraith::TARGET is private.example", &variables.Hidden{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	client.Variables = values
+	request := ollama.Request{PrivateInventory: true, Messages: []session.Message{{Role: "system", Content: "check primary"}}}
 	_, got, err := client.privateRequest(request)
 	if err != nil {
 		t.Fatal(err)
 	}
-
 	content := got.Messages[0].Content
-	if !strings.Contains(content, `"name":"PRIMARY_TARGET_VARIABLE"`) || strings.Contains(content, "private.example") || !strings.HasPrefix(content, "check wraith::ALIAS") {
-		t.Fatalf("incorrect inventory boundary: %s", content)
+	if content != "check wraith::ALIAS\n\nwraith::TARGET is wraith::TARGET" {
+		t.Fatalf("told: %s", content)
 	}
 
-	if request.Messages[0].Content != "check PRIMARY_TARGET_VARIABLE" {
+	if request.Messages[0].Content != "check primary" {
 		t.Fatal("caller changed")
 	}
 
 	request.PrivateInventory = false
 	_, compact, err := client.privateRequest(request)
-	if err != nil || strings.Contains(compact.Messages[0].Content, "Private local variables") {
-		t.Fatalf("unexpected compaction inventory: %v", err)
+	if err != nil || compact.Messages[0].Content != "check wraith::ALIAS" {
+		t.Fatalf("told unasked: %q, %v", compact.Messages[0].Content, err)
 	}
 }
 

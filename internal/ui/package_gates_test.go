@@ -59,7 +59,7 @@ func TestAGateOfAPackageDecidesOnEveryCall(t *testing.T) {
 		} {
 			t.Run(name+" "+say, func(t *testing.T) {
 				a, seen := scoped(t)
-				a.environmentCommand("set TARGET=private.example", false)
+				private(a, "TARGET=private.example")
 				a.popup = nil
 				cmd, id := makes(a, name, scopedCall("private.example wraith::TARGET "+say))
 				runWorkspace(t, a, cmd, func(ctx context.Context, loop func(func() tea.Cmd)) error {
@@ -156,7 +156,7 @@ end`)
 func TestAGateMaySayWhatTheUserSaidInstead(t *testing.T) {
 	for _, where := range []string{"on screen", "beside it"} {
 		a, seen := scoped(t)
-		a.environmentCommand("set TARGET=private.example", false)
+		private(a, "TARGET=private.example")
 		a.popup = nil
 		c := a.shown
 		if where == "beside it" {
@@ -273,7 +273,7 @@ func TestAToolLooksBeforeItsCallIsDecidedOn(t *testing.T) {
 			a := pluginFixture(t, preparedTools)
 			modelCalls(a, func(string) string { return "noted" })
 			a.generation, a.agentStopped = "turn", false
-			a.environmentCommand("set TARGET=private.example", false)
+			private(a, "TARGET=private.example")
 			a.popup, a.gates = nil, nil
 			asked, saw := 0, ""
 			if c.gates {
@@ -337,7 +337,7 @@ func TestWhatAGateSaysIsHiddenBeforeItIsCut(t *testing.T) {
 	} {
 		a, _ := scoped(t)
 		loadPlugins(t, a, gatedTools+`wraith.gates.add("scope", function(ctx) `+answer+` end)`)
-		a.environmentCommand("set TARGET=private.example", false)
+		private(a, "TARGET=private.example")
 		a.popup = nil
 		cmd, id := makes(a, "work", gatedCalls["work"])
 		runWorkspace(t, a, cmd, func(ctx context.Context, loop func(func() tea.Cmd)) error {
@@ -410,7 +410,7 @@ func TestAGateSeesTheCommandOfATool(t *testing.T) {
 			t.Fatal(err)
 		}
 		a.Config.Terminal.Directory, a.Config.Shell = link, []string{"sh"}
-		a.environmentCommand("set TARGET=private.example", false)
+		private(a, "TARGET=private.example")
 		a.popup = nil
 		cmd, id := makes(a, "shell", arguments)
 		runWorkspace(t, a, cmd, func(ctx context.Context, loop func(func() tea.Cmd)) error {

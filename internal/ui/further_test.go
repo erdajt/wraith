@@ -81,7 +81,7 @@ func TestADeclinedRequestDropsTheOnesAfterItAndSaysSo(t *testing.T) {
 func TestALaterRequestOfAnAnswerKeepsItsPrivateValuesHidden(t *testing.T) {
 	a := askingApp(t)
 	requests(a)
-	a.environmentCommand("set TARGET=two", false)
+	private(a, "TARGET=two")
 	a.popup = nil
 	severally(t, a)
 	picks(t, a, a.conversation, "run")

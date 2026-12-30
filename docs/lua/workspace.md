@@ -41,7 +41,6 @@ all methods take an options table and callback, then return an opaque query ID. 
 | `conversations.stop` | `session` | `stopping`, or `resting` when it did nothing |
 | `jobs.stop` | `id`, `session` | whether a running job was asked to stop, and its metadata once it ended |
 | `standins.fill` | text, language | a text with [private values](extensions.md#filling-them-in) in it |
-| `environment.list` | none | variable names, redacted comments and scope |
 | `terminals.list` | none | every shell's buffer, name, dimensions and status |
 | `terminals.text` | `buffer`, `shared` | what a shell has printed, as lines |
 | `blocks.list` | none | the code blocks of the assistant's answers |
@@ -322,11 +321,7 @@ end)
 
 the call waits for a reply that is being written, and touches no file when its package is gone by then. it is refused inside a tool, a hook or a gate, and answers `busy` while a command runs, a call waits or other work on the files goes on. `unfinished` says that a step failed: what was started is settled with `/file-recovery` or `/retry`, and the package hears no more of it. `cancelled` says that the conversation was replaced meanwhile, and which files were put back before that.
 
-## environment and terminals
-
-`environment.list` returns `{ items, directory, session, scope }`. items contain variable names and comments with configured values redacted. values and process environment assignments are omitted. `scope` describes the configured retention policy.
-
-### terminals
+## terminals
 
 behind `wraith.capabilities.terminals`, a shell is a buffer. `wraith.terminals.open({ name, command, directory, scrollback })` returns the id of a buffer that shows a shell; every option is optional and the configured shell and directory are the defaults. show it with [`wraith.windows.open`](surfaces.md#windows) like any buffer: the window gives the shell its size, and while the window has the keyboard the mode is `terminal` and every key goes to the program. deleting the buffer ends the shell; closing its window does not. a terminal buffer takes no text or spans, at most eight exist at once, and a shell outlives a reload when a buffer of the same owner and name is opened again.
 
@@ -411,7 +406,7 @@ with `header = "second"` or `header = "warn"`, behind `wraith.capabilities.statu
 
 `status_changed` is sent when any of it changes; the count of tokens moves in steps of 256, so a reply being written does not announce every word. a display draws from `ctx.status` on `ready`, `session_changed` and `status_changed`. `ctx.status.tips` is there for an extension that lets the user tie its own key hints to the setting; the shipped ones name their keys by default and follow it only when asked.
 
-`jobs_changed`, `terminals_changed` and `environment_changed` provide bounded resynchronization data in `ctx.data`: `sequence`, `items`, `session`, `directory` and `resync = true`. environment changes include `scope`; job changes include removed IDs when known. events omit command output and variable values.
+`jobs_changed` and `terminals_changed` provide bounded resynchronization data in `ctx.data`: `sequence`, `items`, `session`, `directory` and `resync = true`. job changes include removed IDs when known. events omit command output.
 
 behind `wraith.capabilities.job_event_labels`, each item of `jobs_changed` also says enough to draw the job without a query: `label` (its title, a tool call's name and subject, or the start of the command, on one line of at most 96 characters), `command` (the start of a shell command; absent for a tool call), `tool`, `running`, `waiting` (a turn is waiting for it to finish) and `started_ms` (unix milliseconds). a job a package [started](#commands-and-output) also has `owner`, `exit_code` and `data`.
 

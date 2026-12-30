@@ -57,10 +57,6 @@ func TestConversationScopeRejectsMissingOrUnsafeIdentity(t *testing.T) {
 		if _, err := store.Load(t.TempDir(), Conversation); err == nil {
 			t.Fatalf("accepted identity %q", id)
 		}
-
-		if _, err := store.Edit(t.TempDir(), Conversation); err == nil {
-			t.Fatalf("editor accepted identity %q", id)
-		}
 	}
 
 	store := Store{Root: t.TempDir()}

@@ -2,7 +2,7 @@
 
 settings live in `~/.config/wraith/config.yaml`, or `$XDG_CONFIG_HOME/wraith/config.yaml`. the first launch writes defaults. legacy `config.json` is migrated when YAML does not yet exist; the original remains available. omitted values receive defaults, while unknown fields and invalid values are rejected.
 
-`/settings` groups values into model, environment, execution, context, appearance, terminals, keys/editor and packages categories. `/settings.appearance` opens one directly. press `?` on a setting for its detailed explanation, enter to choose a value, or `e` to edit the complete file. invalid saved edits remain in a recovery file and do not replace the active configuration.
+`/settings` groups values into model, execution, context, appearance, terminals, keys/editor and packages categories. `/settings.appearance` opens one directly. press `?` on a setting for its detailed explanation, enter to choose a value, or `e` to edit the complete file. invalid saved edits remain in a recovery file and do not replace the active configuration.
 
 ```text
 /set editor ["nvim"]
@@ -31,7 +31,6 @@ context accepts any positive integer representable by the binary. model architec
 | `thinking` | `auto` | native model default or supported effort value |
 | `threads` / `temperature` | `6` / `0.3` | ollama inference options; API-specific options belong in provider `extra` |
 | `keep_alive` / `timeout` | `2m` / `10m` | ollama idle retention and request/compaction deadline |
-| `environment.scope` | `directory` | default private-variable storage: `conversation`, `directory`, or `global`; existing bindings stay in their scopes |
 | `execution.tool_calls` | `150` | commands and other tool calls per turn made without asking you, 0–1000; `0` sets no limit, and there is none where you follow every step, as in manual and blocks mode. a file with the older `max_steps` and `max_reads` keeps the lower one you had changed; lua code has to name `tool_calls` |
 | `execution.max_jobs` | `4` | concurrent tracked jobs, 1–32 |
 | `execution.file_history_bytes` / `execution.file_history_records` | `16777216` / `128` | private captured-file history per root; 1–33554432 bytes and 1–512 records; accepted work keeps its bounds and pinned recovery groups cannot be pruned |
@@ -62,6 +61,8 @@ context accepts any positive integer representable by the binary. model architec
 | `animations` | `true` | activity indicators, welcome eye glow and moving light across the mark |
 | `packages.agents.key`, `next_key`, `previous_key` | `alt+a`, `alt+l`, `alt+h` | open and close the page of agents, and go forward and back through your conversation and its agents; empty for none |
 | `packages.statusline.latest_prompt` | `true` | show your latest prompt below the header while the assistant works; click it to go there |
+| `packages.veil.scope` | `directory` | where a new [private variable](private-variables.md) is kept: `conversation`, `directory` or `global`; the ones there are stay where they are |
+| `packages.veil.edit_key`, `new_key`, `remove_key`, `scope_key` | `e`, `n`, `d`, `g` | the keys on the page of `/env`; empty for none |
 | `packages.<name>.<setting>` | set by the package | what an installed package lets you choose. `/settings.packages` lists the settings of the loaded packages, and `/set` changes one also while the assistant works. values of a package that is not loaded stay in the file unread |
 | `clipboard` | `[wl-copy]` | clipboard executable and arguments; empty disables external copying |
 | `leader` | `space` | prefix for command hints |
@@ -145,6 +146,8 @@ these settings moved to packages in version 5:
 | `appearance.latest_user` | `packages.statusline.latest_prompt` |
 | `keys.agent_next`, `keys.agent_previous` | `packages.agents.next_key`, `packages.agents.previous_key` |
 | `keys.output_share`, `keys.output_editor`, `keys.job_cancel` | `packages.tasks.share_key`, `packages.tasks.editor_key`, `packages.tasks.stop_key` |
+| `environment.scope` | `packages.veil.scope` |
+| `keys.env_edit`, `keys.env_new`, `keys.env_remove`, `keys.env_scope` | `packages.veil.edit_key`, `packages.veil.new_key`, `packages.veil.remove_key`, `packages.veil.scope_key` |
 
 a file that still has the old names is read as if it had the new ones, and written that way when a setting is saved. where it shared everything unasked, `packages.rift.share` is on too. a changed `keys.output_share` becomes `packages.rift.share_key` as well, a changed `keys.output_follow` stays for a request that is being written and becomes `packages.tasks.follow_key` as well, and a key such as `<A-t>` or `<F5>` that mapped `terminal.overlay` or `terminal.side` in every mode the key of that shell, in place of the usual one; any other mapping of them runs `/terminal` for the shell used last. a time over 24 hours becomes 24 hours. the two times are for commands of the assistant: a command you run yourself, and a tool that runs as a job, have 10 minutes. lua code that uses an old name stops with an error that gives the new one.
 

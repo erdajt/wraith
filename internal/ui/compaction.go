@@ -60,10 +60,7 @@ func (a *App) compactWith(notes string) tea.Cmd {
 	if a.refusesToSend() {
 		return nil
 	}
-	if err := a.openVariables(); err != nil {
-		a.notice = err.Error()
-		return nil
-	}
+	a.openVariables()
 
 	s := a.Session.Clone()
 	prompt, err := a.countedPrompt(s)
@@ -114,8 +111,7 @@ func (a *App) compactWith(notes string) tea.Cmd {
 
 // toldSize is how many tokens it takes to tell the assistant of the private values.
 func toldSize(values variables.Snapshot) int {
-	told, _ := values.Instructions()
-	return contextual.Estimate([]session.Message{{Content: told}})
+	return contextual.Estimate([]session.Message{{Content: values.Instructions()}})
 }
 
 // compactMode is always auto beside the screen, where nobody can be asked.

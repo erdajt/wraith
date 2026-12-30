@@ -56,26 +56,51 @@ func (v *providedValues) end(values variables.Snapshot, err error) {
 	v.asking, v.fresh, v.stale = nil, false, true
 }
 
-// newestValues keeps what the package last said for this conversation, which is nothing at first. without the package
-// there are no private values any more, and what it hid stays hidden.
-func (a *App) newestValues() error {
-	if a.pluginManifest.Standins == nil {
-		none := variables.NewSnapshot(nil, nil).Within(a.hidden)
-		a.provided.end(none, nil)
-		a.provided = providedValues{}
-		a.useVariables(none, "")
+// refreshVariables reports whether the private values are known, which are what the package last said for this
+// conversation. where it has given none yet it is asked for them, so that the next try has some.
+func (a *App) refreshVariables() error {
+	a.openVariables()
+	if a.Variables.Known() {
 		return nil
+	}
+	a.provided.due = a.provided.asking == nil || a.provided.due
+	return errValuesUnknown
+}
+
+// openVariables readies them where nothing is sent or filled in yet, so they may still be unknown. without a package
+// that provides them there are none, and what one hid before stays hidden.
+func (a *App) openVariables() {
+	if a.pluginManifest.Standins == nil {
+		if a.provided.session != "" || !a.Variables.Known() {
+			none := variables.NewSnapshot(nil, nil).Within(a.hidden)
+			a.provided.end(none, nil)
+			a.provided = providedValues{}
+			a.useVariables(none)
+		}
+		return
 	}
 	if a.provided.session != a.Session.ID {
 		unknown := variables.Unknown(a.hidden)
 		a.provided.end(unknown, errValuesUnknown)
 		a.provided = providedValues{session: a.Session.ID, stale: true, due: true}
-		a.useVariables(unknown, "")
+		a.useVariables(unknown)
 	}
-	if !a.Variables.Known() {
-		return errValuesUnknown
+}
+
+// useVariables gives the conversation its private values.
+func (a *App) useVariables(values variables.Snapshot) {
+	if a.onScreen() && !a.Variables.Equal(values) {
+		a.resetMouseRows()
 	}
-	return nil
+	a.Variables = values
+	client := *a.Client
+	client.Variables = values
+	a.Client = &client
+}
+
+// chatInstructions combines persistent instructions with what the assistant is told of the private values.
+func (a *App) chatInstructions() string {
+	return a.Instructions + a.Variables.Instructions()
 }
 
 // freshValues readies the private values for a request or a call that starts now. a package that provides them is
@@ -85,9 +110,7 @@ func (a *App) freshValues() (tea.Cmd, error) {
 	if a.pluginManifest.Standins == nil {
 		return nil, nil
 	}
-	if err := a.openVariables(); err != nil {
-		return nil, err
-	}
+	a.openVariables()
 	switch v := &a.provided; {
 	case v.failed != nil:
 		return nil, v.failed
@@ -108,7 +131,7 @@ func (a *App) openValues() tea.Cmd {
 	if a.demo || a.pluginManifest.Standins == nil {
 		return nil
 	}
-	if a.openVariables() != nil || !a.provided.due || a.provided.asking != nil {
+	if a.openVariables(); !a.provided.due || a.provided.asking != nil {
 		return nil
 	}
 	cmd, err := a.askValues()
@@ -215,7 +238,7 @@ func (a *App) settleValues(source string, data json.RawMessage, err error) tea.C
 	}
 
 	v.end(a.Variables, nil)
-	v.source, v.fresh, v.stale, a.packageValues = source, true, false, true
+	v.source, v.fresh, v.stale = source, true, false
 	return a.advance()
 }
 
@@ -233,7 +256,10 @@ func (a *App) shellsWait(why error) {
 func (a *App) launchWaiting() tea.Cmd {
 	var cmds []tea.Cmd
 	for id, p := range a.shells {
-		if p.waits && a.onScreen() && !errors.Is(a.loadVariables(), errValuesUnknown) {
+		if !p.waits || !a.onScreen() {
+			continue
+		}
+		if a.openVariables(); a.Variables.Known() {
 			cmds = append(cmds, a.launch(id, p))
 		}
 	}
@@ -260,11 +286,8 @@ func (a *App) takeValues(data json.RawMessage) error {
 	if err != nil {
 		return err
 	}
-	inventory, err := values.Instructions()
-	if err == nil {
-		a.useVariables(values, inventory)
-	}
-	return err
+	a.useVariables(values)
+	return nil
 }
 
 // filledText is a text with the private values in it.

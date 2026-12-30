@@ -107,7 +107,7 @@ func (a *App) noteEventOrder(m pluginResultMsg) {
 	switch m.Event {
 	case "ready", "session_changed", "status_changed":
 		drawn = "status_changed"
-	case "window_changed", "buffer_changed", "jobs_changed", "terminals_changed", "environment_changed", "conversations_changed":
+	case "window_changed", "buffer_changed", "jobs_changed", "terminals_changed", "conversations_changed":
 	default:
 		return
 	}

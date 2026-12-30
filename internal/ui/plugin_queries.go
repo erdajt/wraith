@@ -137,19 +137,6 @@ func (a *App) startWorkspaceQuery(runtime *plugin.Runtime, query plugin.Workspac
 		cancel()
 		return tea.Batch(share, a.deliverWorkspaceQuery(workspaceQueryMsg{state: state, data: workspaceQueryResult(query, map[string]any{"id": query.Options.ID, "status": status}, err)}))
 	}
-	if query.Kind == "environment.list" {
-		inventory, err := a.Variables.Inventory()
-		if err != nil {
-			cancel()
-			return a.deliverWorkspaceQuery(workspaceQueryMsg{state: state, data: workspaceQueryResult(query, nil, err)})
-		}
-		var items any
-		if err := json.Unmarshal([]byte(inventory), &items); err != nil {
-			cancel()
-			return a.deliverWorkspaceQuery(workspaceQueryMsg{state: state, data: workspaceQueryResult(query, nil, err)})
-		}
-		input.data = map[string]any{"items": items, "directory": a.Directory, "session": a.Session.ID, "scope": a.Config.Environment.Scope}
-	}
 	if query.Kind == "blocks.list" {
 		input.data = map[string]any{"items": a.fences()}
 	}

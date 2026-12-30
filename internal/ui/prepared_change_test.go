@@ -200,7 +200,7 @@ func TestALateLookLeavesTheUsersTextAlone(t *testing.T) {
 	}
 	target := filepath.Join(a.Directory, "notes.ini")
 	call.gating.text = &savedText{target: target, arguments: call.Arguments, content: "mine\n"}
-	a.environmentCommand("set OTHER=value", false)
+	private(a, "OTHER=value")
 	a.popup = nil
 	_, next := a.Update(tick(time.Now()))
 	plays(t, a, tea.Batch(next, func() tea.Msg { return late }), "the question", func() bool { return a.asking() != nil })
@@ -253,7 +253,7 @@ func TestACallWithoutRoomForItsReplyIsNotAskedAbout(t *testing.T) {
 // when one refuses, the tool fails or the gates are not the ones that allowed it any more.
 func TestAChangeIsKnownBeforeTheGates(t *testing.T) {
 	a := changes(t, watcher)
-	a.environmentCommand("set TARGET=private.example", false)
+	private(a, "TARGET=private.example")
 	a.popup = nil
 	file := func(name string) string { return filepath.Join(a.Directory, name) }
 	if err := os.WriteFile(file("same"), []byte("as it is\n"), 0o600); err != nil {

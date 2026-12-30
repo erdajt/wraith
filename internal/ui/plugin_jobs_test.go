@@ -212,7 +212,7 @@ func TestAChangedValueDoesNotRunAJobTwice(t *testing.T) {
 	loadPlugins(t, a, strings.Replace(worker, `"ended: "`, `"old.example ended: "`, 1))
 	a.Client = a.providerClient(a.Config)
 	sent := modelCalls(a, func(string) string { return "noted" })
-	a.environmentCommand("set TARGET=old.example", false)
+	private(a, "TARGET=old.example")
 	a.popup = nil
 	signal, open := latch(t)
 	cmd, id := makes(a, "work", `{"command":"echo wraith::TARGET; `+signal+`; echo new.example"}`)
@@ -221,9 +221,8 @@ func TestAChangedValueDoesNotRunAJobTwice(t *testing.T) {
 			return err
 		}
 		loop(func() tea.Cmd {
-			cmd := a.environmentCommand("set TARGET=new.example", false)
-			a.popup = nil
-			return cmd
+			private(a, "TARGET=new.example")
+			return nil
 		})
 		open()
 		return settled(ctx, loop, func() bool { return len(sent) == 1 && !a.busy })
@@ -260,7 +259,7 @@ func startedJob(t *testing.T, a *App, first tea.Cmd, until ...func() bool) runne
 // private value out of the package's hands and quoted, and saves whose job it is.
 func TestAPackageStartsAJob(t *testing.T) {
 	a := pluginFixture(t, starter)
-	a.environmentCommand(`set TARGET='a "quote" $(echo broken)'`, false)
+	private(a, `TARGET='a "quote" $(echo broken)'`)
 	a.popup = nil
 	record := startedJob(t, a, a.runCommand(`begin { command = "printf '%s|' wraith:" .. ":TARGET \"$MARK\"; pwd", title = "say  it", environment = { MARK = "here" }, directory = "/", timeout_ms = 60000, data = { n = 1 } }`))
 	if record.Output != "a \"quote\" $(echo broken)|here|/\n" || record.Status != "completed" {
@@ -291,7 +290,7 @@ func TestAJobOfACallIsTheConversations(t *testing.T) {
 	loadPlugins(t, a, starter)
 	a.Client = a.providerClient(a.Config)
 	modelCalls(a, func(string) string { return "noted" })
-	a.environmentCommand("set TARGET=private.example", false)
+	private(a, "TARGET=private.example")
 	a.popup = nil
 	foreign := runner.Record{ID: "2123456789abcdef01234567", Session: "3123456789abcdef01234567", Directory: a.Directory, Command: "true", Finished: time.Now()}
 	if err := a.history().Save(foreign); err != nil {
@@ -636,7 +635,7 @@ wraith.commands.create("peek", function(ctx)
  end)
 end)
 wraith.commands.create("alone", function() wraith.jobs.output({ id = string.rep("a", 24), shared = true }, function() end) end)`)
-	a.environmentCommand("set TARGET=first.example", false)
+	private(a, "TARGET=first.example")
 	a.popup = nil
 	shared, withheld, gone := ran(t, a, a.Session.ID, "echo at first.example", false), ran(t, a, a.Session.ID, "echo secret words", true), session.ID()
 	runWorkspace(t, a, nil, func(ctx context.Context, loop func(func() tea.Cmd)) error {

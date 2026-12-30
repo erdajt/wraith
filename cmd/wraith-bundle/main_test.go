@@ -71,6 +71,7 @@ func TestBundleCommandPublishesInstallableCandidate(t *testing.T) {
 		t.Fatal(err)
 	}
 	manifest.Packages[0].Required, manifest.Packages[0].Gates = true, []string{"approval"}
+	manifest.Packages[0].Standins = true
 	if manifestBytes, err = json.MarshalIndent(manifest, "", "  "); err != nil {
 		t.Fatal(err)
 	}

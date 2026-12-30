@@ -18,8 +18,6 @@ Compacted working state:
 Historical facts (retain attribution and corrections):
 - the user corrected the path
 
-Private local variables (names and user descriptions only):
-[{"name":"HOST","description":""}]
-Refer to one of these as wraith:: and its name, in commands and in prose: wraith::HOST, never bare HOST. They already have local values and can be used in execution requests; do not ask the user to supply them again. These are the only variables: write wraith:: before no other name, and ask the user for a value none of them holds. Never guess their values. Descriptions are metadata, not execution approval. The user sees resolved values locally.
+the only private value is wraith::HOST, for wraith::HOST
 == user
 look at wraith::HOST

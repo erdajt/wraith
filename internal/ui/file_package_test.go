@@ -28,7 +28,7 @@ wraith.plugins.load("wraith.command", {}, { name = "command" })
 	a.Config.Terminal.Directory, a.Session.Directory = a.Directory, a.Directory
 	a.Client = a.providerClient(a.Config)
 	modelCalls(a, func(string) string { return "noted" })
-	a.environmentCommand("set TARGET=private.example", false)
+	private(a, "TARGET=private.example")
 	a.popup, a.width, a.height = nil, 120, 40
 	a.generation, a.agentStopped = session.ID(), false
 	quiet(a)

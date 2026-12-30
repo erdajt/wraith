@@ -2,13 +2,10 @@ package ui
 
 import (
 	"context"
-	"encoding/json"
-	"strings"
 	"testing"
 
 	"github.com/erdajt/wraith/internal/plugin"
 	"github.com/erdajt/wraith/internal/session"
-	"github.com/erdajt/wraith/internal/variables"
 )
 
 // TestLuaWorkspaceQueriesRunThroughTheEventLoop verifies real native pages and once callback effects.
@@ -68,25 +65,6 @@ end)`)
 	}
 	if a.deliverWorkspaceQuery(command().(workspaceQueryMsg)) != nil {
 		t.Fatal("disposed callback was scheduled")
-	}
-}
-
-// TestWorkspaceInventoryOmitsPrivateValues preserves redacted comments in explicit metadata queries.
-func TestWorkspaceInventoryOmitsPrivateValues(t *testing.T) {
-	a := pluginFixture(t, `wraith.commands.create("inspect",function()
- wraith.environment.list({},function(ctx)
-  assert(ctx.data.ok and ctx.data.result.items[1].name == "TARGET")
-  assert(ctx.data.result.items[1].value == nil)
-  assert(ctx.data.result.scope == "directory")
-  wraith.notify("complete")
- end)
-end)`)
-	a.Variables = variables.NewSnapshot([]variables.Entry{{Name: "TARGET", Value: "private.example", Description: "target private.example"}}, nil)
-	runScheduledProgram(t, a, a.runCommand("inspect"))
-	a.observeWorkspaceServices()
-	data, err := json.Marshal(a.workspaceEvents.pending)
-	if err != nil || strings.Contains(string(data), "private.example") {
-		t.Fatalf("workspace event leaked private data: %s, %v", data, err)
 	}
 }
 

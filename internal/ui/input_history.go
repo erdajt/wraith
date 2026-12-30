@@ -43,10 +43,10 @@ func (a *App) rememberInput(text string) {
 	}
 }
 
-// commandPrivate excludes private variable and provider configuration from persistent history.
+// commandPrivate excludes provider configuration from persistent history.
 func commandPrivate(name, argument string) bool {
 	name = strings.TrimSuffix(name, "!")
-	return strings.HasPrefix(name, "env") || name == "set" && strings.HasPrefix(strings.TrimSpace(argument), "providers")
+	return name == "set" && strings.HasPrefix(strings.TrimSpace(argument), "providers")
 }
 
 // historyKey navigates input history with arrows and restores the draft when moving past its end.

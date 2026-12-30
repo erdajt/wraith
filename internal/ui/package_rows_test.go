@@ -65,7 +65,7 @@ func showsRows(t *testing.T, source string) {
 	a, _ := gatedApp(t)
 	loadPlugins(t, a, source)
 	a.Client = a.providerClient(a.Config)
-	a.environmentCommand("set TARGET=private.example", false)
+	private(a, "TARGET=private.example")
 	a.popup = nil
 	sent := modelCalls(a, func(string) string { return "noted" })
 	signal, open := latch(t)

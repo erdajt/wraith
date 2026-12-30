@@ -17,7 +17,7 @@ import (
 // set, never offers it, and keeps the last attempt and the rejected ones.
 func TestVariableRepairReplacesPartialReplyWithoutApprovingIt(t *testing.T) {
 	a := pluginFixture(t, gatedTools)
-	a.environmentCommand("set TARGET=private.example", false)
+	private(a, "TARGET=private.example")
 	a.popup = nil
 	asked := strings.Replace(worksOn, "alpha", "wraith::MISSING", 1)
 	line, _ := json.Marshal(ollama.Response{Message: session.Message{Role: "assistant", Content: asked}})

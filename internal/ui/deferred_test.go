@@ -116,20 +116,6 @@ func TestCommandThatReplacesTheConversationStopsTheReplyFirst(t *testing.T) {
 	}
 }
 
-// TestPrivateValueSetDuringAReplyAppliesAfterIt keeps the values a reply was asked for with until it is finished.
-func TestPrivateValueSetDuringAReplyAppliesAfterIt(t *testing.T) {
-	a, _ := answering(t)
-	a.Prompt.Set("TARGET=first.example")
-	a.submit()
-	if a.Variables.Redact("first.example") != "first.example" || len(a.deferred) != 1 || strings.Contains(a.notice, "first.example") || strings.Contains(shown(a), "first.example") {
-		t.Fatalf("a private value changed under the reply, or was shown: %q", a.notice)
-	}
-	finish(a, "done.", nil)
-	if a.Variables.Redact("first.example") != "wraith::TARGET" || len(a.deferred) != 0 {
-		t.Fatalf("the private value was not set when the reply finished: %q", a.notice)
-	}
-}
-
 // TestModelPickedFromTheListDuringAReplyIsTakenForTheNextRequest opens the picker over a reply being written
 // and takes the choice for when the reply is finished.
 func TestModelPickedFromTheListDuringAReplyIsTakenForTheNextRequest(t *testing.T) {

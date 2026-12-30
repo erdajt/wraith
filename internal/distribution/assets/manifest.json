@@ -86,11 +86,11 @@
     {
       "name": "shroud",
       "source": "https://github.com/erdajt/shroud.wraith.git",
-      "commit": "baa8704e291e4afca2d7389406c0ecebb8a7940c",
+      "commit": "a6b30b4f81529e24d887995067c5d0bee8c1dadd",
       "object_format": "sha1",
-      "artifact": "seeds/shroud-58640e416f62b4dd9a45ed06db7024c1795203a3b4d859d0d4dd074bde22f15c.bundle",
-      "sha256": "58640e416f62b4dd9a45ed06db7024c1795203a3b4d859d0d4dd074bde22f15c",
-      "size": 931585,
+      "artifact": "seeds/shroud-4ea1a4d36b62ad55cd05f6bb40ae4ad2dabaeb64ffad8ee7a0a9889db7ae7d87.bundle",
+      "sha256": "4ea1a4d36b62ad55cd05f6bb40ae4ad2dabaeb64ffad8ee7a0a9889db7ae7d87",
+      "size": 938976,
       "module": "shroud",
       "api_min": 2,
       "api_max": 2,
@@ -121,6 +121,21 @@
       "api_min": 2,
       "api_max": 2,
       "license": "LICENSE"
+    },
+    {
+      "name": "veil",
+      "source": "https://github.com/erdajt/veil.wraith.git",
+      "commit": "c1822be57e1dae869d73777454dfb5764ae93f9a",
+      "object_format": "sha1",
+      "artifact": "seeds/veil-a9a1b218d875506a03f5058fbc698b130db42e1961ec7d50cc469b51bb88fc19.bundle",
+      "sha256": "a9a1b218d875506a03f5058fbc698b130db42e1961ec7d50cc469b51bb88fc19",
+      "size": 26916,
+      "module": "veil",
+      "api_min": 2,
+      "api_max": 2,
+      "license": "LICENSE",
+      "required": true,
+      "standins": true
     }
   ]
 }

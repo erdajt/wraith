@@ -120,7 +120,6 @@ type App struct {
 	gates              []gate
 	withheldFor        atomic.Pointer[string]
 	hidden             *variables.Hidden
-	packageValues      bool
 	sections           []func() string
 	pluginManifest     plugin.Manifest
 	pluginDiagnostics  []string
@@ -176,13 +175,6 @@ type App struct {
 	windows                map[uint64]*conversationView
 	windowTree             *windowNode
 	windowID, nextWindowID uint64
-	envPending             string
-	envScope               variables.Scope
-	envEdit                struct {
-		Store    variables.Store
-		Scope    variables.Scope
-		Revision string
-	}
 
 	jobs *runner.Manager
 
@@ -296,10 +288,7 @@ func New(c config.Config, p config.Paths, s session.Session, demo bool, extensio
 	}
 
 	if !demo {
-		if err := a.openVariables(); err != nil {
-			return nil, err
-		}
-
+		a.openVariables()
 		entries, e := a.Store.Inputs(a.Directory)
 		if e != nil {
 			a.notice = "input history: " + e.Error()

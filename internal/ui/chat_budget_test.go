@@ -47,7 +47,7 @@ func TestNativeOverflowKeepsDraftAndUsesCompactionFlow(t *testing.T) {
 func TestPreparationFailureDoesNotStartCompaction(t *testing.T) {
 	a := fixture(t)
 	a.Config.Compact.Mode = "auto"
-	a.environmentCommand("set ROUTE=http://127.0.0.1:11434", false)
+	private(a, "ROUTE=http://127.0.0.1:11434")
 	a.Prompt.Set("continue")
 	a.submit()
 	if a.busy || a.compacting || a.pendingPrompt != "" || a.Prompt.String() != "continue" || len(a.Session.Messages) != 0 {

@@ -109,7 +109,6 @@ var workspaceFields = map[string]string{
 	"jobs.forget":       "id",
 	"jobs.share":        "id",
 	"jobs.start":        "command shell directory environment title timeout_ms share_output own data writes",
-	"environment.list":  "",
 	"terminals.list":    "",
 	"terminals.text":    "buffer shared",
 	"blocks.list":       "",

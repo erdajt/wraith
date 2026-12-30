@@ -52,7 +52,7 @@ func TestABlockTheUserRunsStartsAtOnce(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			a := pluginFixture(t, c.source+runsByHand)
-			a.environmentCommand("set TARGET=private.example", false)
+			private(a, "TARGET=private.example")
 			a.popup = nil
 			sent := modelCalls(a, func(string) string { return "observed" })
 			runWorkspace(t, a, a.runCommand("own printf 'at %s' wraith::TARGET; exit 3"), func(ctx context.Context, loop func(func() tea.Cmd)) error {

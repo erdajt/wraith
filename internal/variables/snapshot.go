@@ -25,7 +25,7 @@ type Snapshot struct {
 	matcher *atomic.Pointer[matcher]
 	entries []Entry
 	values  map[string]string
-	told    *string
+	told    string
 }
 
 // NewSnapshot freezes active values and retains prior values for outbound redaction.
@@ -59,7 +59,7 @@ func Provided(entries []Entry, told string, hidden *Hidden) (Snapshot, error) {
 		return Snapshot{}, err
 	}
 	s := NewSnapshot(entries, nil).Within(hidden)
-	s.told = &told
+	s.told = told
 	return s, nil
 }
 
@@ -165,20 +165,12 @@ func (s Snapshot) Environment() []string {
 	return out
 }
 
-// Instructions says what the assistant is told: the words of the package, or how to refer to the names there are.
-func (s Snapshot) Instructions() (string, error) {
-	if s.told != nil {
-		if *s.told == "" {
-			return "", nil
-		}
-		return "\n\n" + s.Redact(*s.told), nil
+// Instructions is what the package that provides the values has the assistant told of them.
+func (s Snapshot) Instructions() string {
+	if s.told == "" {
+		return ""
 	}
-	inventory, err := s.Inventory()
-	if err != nil || inventory == "[]" {
-		return "", err
-	}
-	name := s.entries[0].Name
-	return "\n\nPrivate local variables (names and user descriptions only):\n" + inventory + "\nRefer to one of these as wraith:: and its name, in commands and in prose: wraith::" + name + ", never bare " + name + ". They already have local values and can be used in execution requests; do not ask the user to supply them again. These are the only variables: write wraith:: before no other name, and ask the user for a value none of them holds. Never guess their values. Descriptions are metadata, not execution approval. The user sees resolved values locally.", nil
+	return "\n\n" + s.Redact(s.told)
 }
 
 // LiteralSpans locates private values in text for local display highlighting.

@@ -62,7 +62,7 @@ func holding(s session.Session, text string) (found []session.Message) {
 // TestAPackageTellsAConversationOnce saves the message before the package hears of it, and knows it afterwards.
 func TestAPackageTellsAConversationOnce(t *testing.T) {
 	a := pluginFixture(t, teller)
-	a.environmentCommand("set TARGET=private.example", false)
+	private(a, "TARGET=private.example")
 	a.popup = nil
 	seen := modelCalls(a, func(string) string { return "noted" })
 	id := a.Session.ID

@@ -34,7 +34,7 @@ func TestTheWordsOfTheUserKeepTheGoalAndTheLatest(t *testing.T) {
 // TestNoPartOfAPrivateValueIsLeftWhereAMessageIsCut because it is hidden before the cut.
 func TestNoPartOfAPrivateValueIsLeftWhereAMessageIsCut(t *testing.T) {
 	a := fixture(t)
-	a.environmentCommand("set TARGET=private.example", false)
+	private(a, "TARGET=private.example")
 	a.Session.Messages = []session.Message{{Role: "user", Content: strings.Repeat("g", goalBytes-7) + "private.example"}}
 	if shown, _ := excerpt(a.userWords()); len(shown) != 1 || strings.Contains(shown[0], "priv") {
 		t.Fatalf("the words end in %q", shown[0][goalBytes-20:])

@@ -36,10 +36,13 @@ func TestSettingsOfPackagesAreCarriedOver(t *testing.T) {
 		"version: 4\nkeys:\n  agent_next: f8\n  agent_previous: alt+h\n":                                                      {packages: packages{"agents": {"next_key": "f8"}}},
 		"version: 4\nappearance:\n  latest_user: false\n":                                                                     {packages: packages{"statusline": {"latest_prompt": false}}},
 		"version: 4\nappearance:\n  latest_user: no\nterminal:\n  share: Yes\nkeys:\n  output_share: y\n":                     {packages: packages{"statusline": {"latest_prompt": false}, "rift": {"share": true, "share_key": "y"}, "tasks": {"share_key": "y"}}},
-		"version: 3\nexecution:\n  auto_share: yes\n":                                                                         {packages: packages{"approval": {"share": "on"}, "rift": {"share": true}}},
-		"version: 4\nappearance:\n  latest_user: true\n":                                                                      {packages: packages{}},
-		"version: 5\nexecution:\n  mode: sometimes\n":                                                                         {packages: packages{"approval": {"mode": "sometimes"}}},
-		"keys:\n  output_share: f4\n":                                                                                         {packages: packages{"rift": {"share_key": "f4"}, "tasks": {"share_key": "f4"}}},
+		"version: 4\nenvironment:\n  scope: directory\nkeys:\n  env_new: n\n  env_edit: e\n  env_remove: d\n  env_scope: g\n": {packages: packages{}},
+		"version: 4\nenvironment:\n  scope: global\nkeys:\n  env_edit: ctrl+e\n":                                              {packages: packages{"veil": {"scope": "global", "edit_key": "ctrl+e"}}},
+		"version: 5\nenvironment:\n":                     {packages: packages{}},
+		"version: 3\nexecution:\n  auto_share: yes\n":    {packages: packages{"approval": {"share": "on"}, "rift": {"share": true}}},
+		"version: 4\nappearance:\n  latest_user: true\n": {packages: packages{}},
+		"version: 5\nexecution:\n  mode: sometimes\n":    {packages: packages{"approval": {"mode": "sometimes"}}},
+		"keys:\n  output_share: f4\n":                    {packages: packages{"rift": {"share_key": "f4"}, "tasks": {"share_key": "f4"}}},
 	} {
 		path := File(t.TempDir())
 		if err := os.WriteFile(path, []byte(text), 0o600); err != nil {

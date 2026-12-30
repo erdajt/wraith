@@ -41,21 +41,6 @@ func (s Store) Save(directory string, scope Scope, revision, text string) (State
 	return s.transact(directory, scope, revision, &text)
 }
 
-// Edit loads the editable scope and its revision for an editor handoff.
-func (s Store) Edit(directory string, scope Scope) (State, error) {
-	selected, _, err := s.paths(directory, scope)
-	if err != nil {
-		return State{}, err
-	}
-
-	text, err := fsutil.ReadLimit(selected, FileLimit)
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		return State{}, err
-	}
-	hash := sha256.Sum256(text)
-	return State{Text: string(text), Revision: hex.EncodeToString(hash[:])}, nil
-}
-
 // transact locks variable state, validates scoped changes and persists the redaction journal.
 func (s Store) transact(directory string, scope Scope, revision string, replacement *string) (State, error) {
 	var state State

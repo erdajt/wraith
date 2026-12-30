@@ -209,21 +209,6 @@ function wraith.jobs.stop(options, callback) end
 ---@return string query_id
 function wraith.jobs.output(options, callback) end
 
----@class Wraith.VariableInfo
----@field name string
----@field description string private values in descriptions are redacted
----@class Wraith.VariableInventory
----@field items Wraith.VariableInfo[] values are never included
----@field directory string
----@field session string
----@field scope string
----@class Wraith.EnvironmentAPI
-wraith.environment = wraith.environment or {}
----@param options table empty options table
----@param callback fun(ctx: Wraith.Context<Wraith.QueryResult<Wraith.VariableInventory>>)
----@return string query_id
-function wraith.environment.list(options, callback) end
-
 ---@class Wraith.TerminalInfo
 ---@field id string the terminal buffer's id
 ---@field buffer string the same id

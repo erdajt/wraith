@@ -117,11 +117,6 @@ wraith.sessions.get({}, function(ctx)
     wraith.notify(ctx.data.result.title)
   end
 end)
-wraith.environment.list({}, function(ctx)
-  if ctx.data and ctx.data.result then
-    wraith.notify(ctx.data.result.items[1].description)
-  end
-end)
 wraith.hooks.add("before_request", function(ctx)
   return { request = ctx.request }
 end)

@@ -69,7 +69,7 @@ for capability, methods in pairs(services) do
   assert(type(service[methods[index]]) == "function", "missing method: " .. methods[index])
  end
 end
-for namespace,methods in pairs({sessions={"list","get","messages","message"},jobs={"list","get","output"},environment={"list"},terminals={"list"}}) do
+for namespace,methods in pairs({sessions={"list","get","messages","message"},jobs={"list","get","output"},terminals={"list"}}) do
  for _,method in ipairs(methods) do assert(type(wraith[namespace][method])=="function") end
 end
 assert(wraith.json.decode(wraith.json.encode(wraith.json.array({1, wraith.json.null})))[2] == wraith.json.null)`)

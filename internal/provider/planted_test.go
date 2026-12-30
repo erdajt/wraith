@@ -15,7 +15,6 @@ import (
 	"github.com/erdajt/wraith/internal/modeltool"
 	"github.com/erdajt/wraith/internal/ollama"
 	"github.com/erdajt/wraith/internal/session"
-	"github.com/erdajt/wraith/internal/variables"
 )
 
 // planted is a private value whose every encoding still holds its first letters.
@@ -147,7 +146,7 @@ func TestAPlantedValueReachesNoProvider(t *testing.T) {
 					}
 					client.Profile.APIKey = "key"
 				}
-				client.Variables = variables.NewSnapshot([]variables.Entry{{Name: "TARGET", Value: planted, Description: "for " + planted}}, nil)
+				client.Variables = told("TARGET", planted, "for "+planted)
 				directory := t.TempDir()
 				script := `printf '%s\n' "$@" > "$0/args"; env > "$0/env"; cat > "$0/input"; while [ $# -gt 0 ]; do [ "$1" != --system-prompt-file ] || cat "$2" > "$0/system"; shift; done`
 				if kind == "claude" {

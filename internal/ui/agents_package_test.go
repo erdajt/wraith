@@ -175,7 +175,7 @@ func (c crewed) reloads() {
 // TestTheAssistantRunsAgents starts one with its brief alone and one as a fork, and hears of each once.
 func TestTheAssistantRunsAgents(t *testing.T) {
 	a := agentsApp(t, "{}", "")
-	a.environmentCommand("set TARGET=private.example", false)
+	private(a, "TARGET=private.example")
 	a.popup = nil
 	a.Session.Messages = []session.Message{{Role: "user", Content: "what listens on the host?"}, {Role: "assistant", Content: "ssh and http"}}
 	crewing(t, a, func(c crewed) {
@@ -428,7 +428,7 @@ func TestTheKeysOfTheAgentsPackageAreSettings(t *testing.T) {
 // TestAgentsOfOneNameAreToldApart within the forty characters a name has, also where it holds a private value.
 func TestAgentsOfOneNameAreToldApart(t *testing.T) {
 	a := agentsApp(t, "{}", "")
-	a.environmentCommand("set TARGET=private.example", false)
+	private(a, "TARGET=private.example")
 	a.popup = nil
 	a.Session.Children = []session.Child{{ID: strings.Repeat("a", 23) + "1", Name: strings.Repeat("é", 40)}, {ID: strings.Repeat("a", 23) + "2", Name: "scan wraith::TARGET"}}
 	if err := a.Store.Save(a.Session); err != nil {

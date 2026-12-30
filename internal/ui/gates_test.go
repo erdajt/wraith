@@ -208,7 +208,7 @@ func TestAGateIsAskedAgainWhenPrivateValuesChange(t *testing.T) {
 	for _, noticed := range []bool{true, false} {
 		var w waits
 		a, seen := gatedApp(t, w.gate())
-		a.environmentCommand("set TARGET=first.example", false)
+		private(a, "TARGET=first.example")
 		a.popup = nil
 		makes(a, "lookup", `{"key":"wraith::TARGET"}`)
 		before, early := w.ctx, w.settle
@@ -216,7 +216,7 @@ func TestAGateIsAskedAgainWhenPrivateValuesChange(t *testing.T) {
 			t.Fatalf("the gate was asked about %s", w.call)
 		}
 
-		a.environmentCommand("set TARGET=second.example", false)
+		private(a, "TARGET=second.example")
 		a.popup = nil
 		if noticed {
 			a.advance()

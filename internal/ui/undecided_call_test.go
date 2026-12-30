@@ -51,7 +51,7 @@ func TestAStoppedTurnAnswersACallNobodyWasAskedAbout(t *testing.T) {
 	}
 
 	a, _ = echoing(t, "")
-	a.environmentCommand("set TARGET=secret.example", false)
+	private(a, "TARGET=secret.example")
 	a.popup = nil
 	var first waits
 	a.gates = []gate{first.gate()}

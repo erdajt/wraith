@@ -35,7 +35,7 @@ func TestShroudManagesPackagesInOneCenteredWindow(t *testing.T) {
 			return err
 		}
 		loop(func() tea.Cmd { return a.runCommand("/Shroud") })
-		if err := settled(ctx, loop, func() bool { return floating() != nil && shown("agents.wraith")() && shown("tasks.wraith")() }); err != nil {
+		if err := settled(ctx, loop, func() bool { return floating() != nil && shown("agents.wraith")() && shown("veil.wraith")() }); err != nil {
 			return err
 		}
 		loop(func() tea.Cmd {
@@ -43,7 +43,7 @@ func TestShroudManagesPackagesInOneCenteredWindow(t *testing.T) {
 			a.feedInput("G")
 			return a.key(tea.KeyMsg{Type: tea.KeyEnter})
 		})
-		if err := settled(ctx, loop, shown("source: https://github.com/erdajt/tasks.wraith.git")); err != nil {
+		if err := settled(ctx, loop, shown("source: https://github.com/erdajt/veil.wraith.git")); err != nil {
 			return err
 		}
 		loop(func() tea.Cmd {
@@ -60,7 +60,7 @@ func TestShroudManagesPackagesInOneCenteredWindow(t *testing.T) {
 	if a.popup != nil || a.pluginDialog != nil || len(a.surfaceWindows) != 0 || !strings.Contains(screen, "S sync") {
 		t.Fatalf("managing a package opened something besides its window:\n%s", screen)
 	}
-	if !regexp.MustCompile(`● agents\.wraith +loaded · shipped`).MatchString(screen) || !regexp.MustCompile(`● approval\.wraith +loaded · shipped`).MatchString(screen) || !regexp.MustCompile(`● statusline\.wraith +loaded · shipped`).MatchString(screen) || !regexp.MustCompile(`● tasks\.wraith +loaded · shipped`).MatchString(screen) || !strings.Contains(screen, "shipped with wraith") {
+	if !regexp.MustCompile(`● agents\.wraith +loaded · shipped`).MatchString(screen) || !regexp.MustCompile(`● approval\.wraith +loaded · shipped`).MatchString(screen) || !regexp.MustCompile(`● statusline\.wraith +loaded · shipped`).MatchString(screen) || !regexp.MustCompile(`● tasks\.wraith +loaded · shipped`).MatchString(screen) || !regexp.MustCompile(`● veil\.wraith +loaded · shipped`).MatchString(screen) || !strings.Contains(screen, "shipped with wraith") {
 		t.Fatalf("the shipped package does not read as shipped:\n%s", screen)
 	}
 }

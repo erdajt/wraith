@@ -44,7 +44,7 @@ func holds(a *App) (release func() tea.Cmd) {
 // TestTheFilesOfAPackagesJobAreKept shares their rows in the save that holds the reply, and puts them back.
 func TestTheFilesOfAPackagesJobAreKept(t *testing.T) {
 	a, sent, notes := workingIn(t)
-	a.environmentCommand("set PART=made", false)
+	private(a, "PART=made")
 	a.popup = nil
 	cmd, id := makes(a, "work", `{"command":"echo after > notes.txt; echo new > wraith::PART.txt; echo home > ./~","writes":["notes.txt","wraith::PART.txt","./notes.txt","~"]}`)
 	torn := false
@@ -160,9 +160,8 @@ func TestAStartWaitsForOtherWorkOnFiles(t *testing.T) {
 		"a stop":  func(a *App) tea.Cmd { a.stopAgent("user"); return nil },
 		"reload":  func(a *App) tea.Cmd { return a.runCommand("reload") },
 		"a new value": func(a *App) tea.Cmd {
-			cmd := a.environmentCommand("set TEXT=changed", false)
-			a.popup = nil
-			return cmd
+			private(a, "TEXT=changed")
+			return nil
 		},
 		"other checks": func(a *App) tea.Cmd { a.gates = append(a.gates, gate{name: "new"}); return nil },
 		"a prompt": func(a *App) tea.Cmd {
@@ -172,7 +171,7 @@ func TestAStartWaitsForOtherWorkOnFiles(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			a, sent, notes := workingIn(t)
-			a.environmentCommand("set TEXT=after", false)
+			private(a, "TEXT=after")
 			a.popup = nil
 			cmd, id := makes(a, "work", `{"command":"echo wraith::TEXT > notes.txt","writes":["notes.txt"]}`)
 			release := holds(a)
@@ -281,7 +280,7 @@ func TestAJobWhoseFilesCannotBeKeptDoesNotStart(t *testing.T) {
 	a := pluginFixture(t, starter)
 	a.Directory = resolved(t.TempDir())
 	a.Config.Terminal.Directory = a.Directory
-	a.environmentCommand("set FOLDER=private-name", false)
+	private(a, "FOLDER=private-name")
 	a.popup = nil
 	if err := errors.Join(os.Mkdir(filepath.Join(a.Directory, "private-name"), 0o700), os.Symlink("elsewhere", filepath.Join(a.Directory, "link"))); err != nil {
 		t.Fatal(err)

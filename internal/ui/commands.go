@@ -86,8 +86,6 @@ func (a *App) runNativeCommand(name, arg string) tea.Cmd {
 		}
 		a.showText("help", "active keymaps", strings.Join(lines, "\n\n"))
 		return nil
-	case "env":
-		return a.environmentCommand(arg, false)
 	case "provider":
 		if arg != "" {
 			return a.selectProvider(arg)

@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/erdajt/wraith/internal/ollama"
+	"github.com/erdajt/wraith/internal/plugin"
 	"github.com/erdajt/wraith/internal/runner"
 	"github.com/erdajt/wraith/internal/session"
 	"github.com/erdajt/wraith/internal/variables"
@@ -18,13 +19,13 @@ import (
 )
 
 func TestCommandJournalPrivacyAfterUnset(t *testing.T) {
-	for _, route := range []string{"live", "restart", "share", "broken journal"} {
+	for _, route := range []string{"live", "restart", "share", "unknown values"} {
 		t.Run(route, func(t *testing.T) {
 			a := pluginFixture(t, `wraith.gates.add("ask", function() end, { shares = true })`)
 			a.loading = true
 			a.Config.Execution.OutputContext = 256
 			secret := "original-private-" + strings.Repeat("secret-middle-", 60) + "/escaped end"
-			a.environmentCommand("conversation set TOKEN="+secret, false)
+			private(a, "TOKEN="+secret)
 			a.popup = nil
 			if _, err := a.Variables.Validate("wraith::TOKEN", true); err != nil {
 				t.Fatal(err)
@@ -46,17 +47,7 @@ func TestCommandJournalPrivacyAfterUnset(t *testing.T) {
 				t.Fatal("gated command did not start")
 			}
 
-			state, err := a.variableStore().Edit(a.Directory, variables.Conversation)
-			if err != nil {
-				t.Fatal(err)
-			}
-			state, err = a.variableStore().Save(a.Directory, variables.Conversation, state.Revision, "")
-			if err != nil {
-				t.Fatal(err)
-			}
-			if _, err := state.Snapshot.Validate("wraith::TOKEN", true); err == nil {
-				t.Fatal("original binding is still active")
-			}
+			forgets(a)
 			if _, err := io.WriteString(gate, "continue\n"); err != nil {
 				t.Fatal(err)
 			}
@@ -89,6 +80,8 @@ func TestCommandJournalPrivacyAfterUnset(t *testing.T) {
 					t.Fatal(err)
 				}
 				t.Cleanup(a.Close)
+				private(a, "TOKEN="+secret)
+				forgets(a)
 			}
 			a.loading, a.agentStopped = false, false
 			a.popup = nil
@@ -98,20 +91,24 @@ func TestCommandJournalPrivacyAfterUnset(t *testing.T) {
 				seen <- body
 				return response(`{"done":true,"message":{"role":"assistant","content":"noted"}}`), err
 			})
-			if route == "broken journal" {
+			if route == "unknown values" {
 				record.ShareOutput, record.OutputHidden = false, true
 				if err := a.history().Save(record); err != nil {
 					t.Fatal(err)
 				}
-				if err := os.WriteFile(filepath.Join(a.variableStore().Root, "state.json"), []byte("broken"), 0600); err != nil {
-					t.Fatal(err)
-				}
+				a.pluginManifest.Standins = &plugin.StandinProvider{Callback: "nobody"}
+				a.provided.session = a.Session.ID
+				a.useVariables(variables.Unknown(a.hidden))
 				a.shareRun(record)
-				pump(t, a, "broken journal share inspection", func() bool { return a.historyWork == nil })
-				a.startChat()
+				pump(t, a, "the share is looked at", func() bool { return a.historyWork == nil })
+				path := filepath.Join(t.TempDir(), "export.md")
+				a.runCommand("export " + path)
+				if _, err := os.Stat(path); !os.IsNotExist(err) || a.notice != errValuesUnknown.Error() {
+					t.Fatalf("exported while the values are unknown: %v, %q", err, a.notice)
+				}
 				stored, err := a.history().Load(id)
 				if err != nil || stored.ShareOutput || !stored.OutputHidden || len(a.Session.SharedRuns) != 0 || len(a.Session.Messages) != 0 || a.busy || len(seen) != 0 {
-					t.Fatalf("failed journal allowed sharing or a request: %v", err)
+					t.Fatalf("output was shared while the values are unknown: %v", err)
 				}
 				return
 			}

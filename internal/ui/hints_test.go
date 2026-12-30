@@ -94,7 +94,7 @@ func assertHintColors(t *testing.T, view string, want map[string]string) {
 }
 
 func TestPickerAndHelpHintsUseActionColors(t *testing.T) {
-	for _, kind := range []string{"pins", "environment", "help", "leader", "filter"} {
+	for _, kind := range []string{"pins", "help", "leader", "filter"} {
 		t.Run(kind, func(t *testing.T) {
 			a := fixture(t)
 			p := a.Config.Palette()
@@ -103,9 +103,6 @@ func TestPickerAndHelpHintsUseActionColors(t *testing.T) {
 			case "pins":
 				a.memoryCommand("pins", "")
 				want[a.Config.Keys["pin_remove"]+" unpin"] = p.HintCancel
-			case "environment":
-				a.environmentCommand("", false)
-				want[a.Config.Keys["env_remove"]+" remove"] = p.HintCancel
 			case "help":
 				a.memoryCommand("help", "")
 				a.popup.Index = len(a.popup.Items) - 1

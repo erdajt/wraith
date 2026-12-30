@@ -46,12 +46,6 @@ func (a *App) menuKey(k tea.KeyMsg) tea.Cmd {
 		}
 	}
 
-	if m.Kind == "environment" && !m.Searching {
-		if cmd, ok := a.environmentKey(k); ok {
-			return cmd
-		}
-	}
-
 	if m.Levels != nil && !m.Searching && slices.Contains([]string{"h", "left", "l", "right"}, key) {
 		m.turnLevel(map[bool]int{true: -1, false: 1}[key == "h" || key == "left"])
 		return nil
@@ -140,19 +134,9 @@ func (a *App) menuKey(k tea.KeyMsg) tea.Cmd {
 			}
 		case "leader":
 			return a.runCommand(choice.Value)
-		case "environment":
-			a.variableDetails(choice.Value)
-		case "env-scope":
-			return a.environmentCommand(choice.Value, false)
 		case "bare":
 			if choice.Value == "continue" {
 				return a.replacesPackages("going on without packages", a.dropPackages)
-			}
-		case "env-global":
-			pending := a.envPending
-			a.envPending = ""
-			if choice.Value == "continue" {
-				return a.environmentCommand(pending, true)
 			}
 		case "providers":
 			return a.selectProvider(choice.Value)

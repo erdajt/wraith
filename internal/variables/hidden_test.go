@@ -80,8 +80,8 @@ func TestAnAnswerOfAPackageIsCheckedWhole(t *testing.T) {
 	if err != nil || !s.Known() || s.Redact("good secret") != "wraith::GOOD" {
 		t.Fatalf("%v, known %t", err, s.Known())
 	}
-	if told, err := s.Instructions(); err != nil || told != "\n\nask for wraith::GOOD by name" {
-		t.Fatalf("told %q, %v", told, err)
+	if told := s.Instructions(); told != "\n\nask for wraith::GOOD by name" {
+		t.Fatalf("told %q", told)
 	}
 	if none, err := Provided(nil, "", hidden); err != nil || !none.Known() || Unknown(hidden).Known() || Unknown(hidden).Redact("good secret") != "wraith::GOOD" {
 		t.Fatalf("unknown and none are not told apart: %v", err)

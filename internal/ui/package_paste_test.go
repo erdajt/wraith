@@ -9,7 +9,6 @@ import (
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/erdajt/wraith/internal/variables"
 )
 
 // placer opens a shell and puts text on its line in one callback, and notes each answer.
@@ -69,15 +68,10 @@ func shows(a *App, text string) bool {
 func TestAPackagePlacesATextOnTheLineOfAShell(t *testing.T) {
 	marker := filepath.Join(t.TempDir(), "ran")
 	placing(t, "zsh", func(ctx context.Context, a *App, loop func(func() tea.Cmd), heard func() string) error {
-		store := a.variableStore()
-		state, err := store.Load(a.Directory, variables.Directory)
-		if err != nil {
-			return err
-		}
-		if _, err := store.Save(a.Directory, variables.Directory, state.Revision, "WORD='two words'\n"); err != nil {
-			return err
-		}
-		loop(func() tea.Cmd { return a.runCommand("place touch " + marker + " wraith::WORD") })
+		loop(func() tea.Cmd {
+			private(a, "WORD='two words'")
+			return a.runCommand("place touch " + marker + " wraith::WORD")
+		})
 		if err := settled(ctx, loop, func() bool { return heard() == "inserted" && shows(a, "'two words'") }); err != nil {
 			return err
 		}

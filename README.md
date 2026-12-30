@@ -122,7 +122,7 @@ output readers support vim motions, search, selection, copying, refresh and canc
 [![private variables with local values, scope controls and descriptions](docs/assets/screenshots/variables-detail.png)](docs/assets/screenshots/variables.png)
 
 ```text
-/set environment.scope directory
+/set packages.veil.scope directory
 /env set TARGET_DOMAIN=lab.example # isolated lab service
 /env edit
 ```
@@ -167,7 +167,7 @@ escape twice exposes a vim cursor over what the shell printed, for scrolling, `/
 /set compact.mode auto
 ```
 
-settings are grouped into model, environment, execution, context, appearance, terminals, keys/editor and packages. `/settings.` completes categories; `?` explains an option. edit the full yaml with `e`. invalid saved values leave the active configuration intact and retain a recovery file.
+settings are grouped into model, execution, context, appearance, terminals, keys/editor and packages. `/settings.` completes categories; `?` explains an option. edit the full yaml with `e`. invalid saved values leave the active configuration intact and retain a recovery file.
 
 ```yaml
 leader: space

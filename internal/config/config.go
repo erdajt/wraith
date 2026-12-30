@@ -32,10 +32,6 @@ type Execution struct {
 	OutputContext      int `json:"output_context" yaml:"output_context"`
 }
 
-type Environment struct {
-	Scope string `json:"scope" yaml:"scope"`
-}
-
 const MaxPreviewLines = 20
 const MaxMouseScrollLines = 20
 
@@ -57,7 +53,6 @@ type Appearance struct {
 type Config struct {
 	Keymaps       []keymap.Binding          `json:"keymaps" yaml:"keymaps"`
 	KeyTimeout    int                       `json:"key_timeout" yaml:"key_timeout"`
-	Environment   Environment               `json:"environment" yaml:"environment"`
 	Provider      string                    `json:"provider" yaml:"provider"`
 	Providers     map[string]Provider       `json:"providers" yaml:"providers"`
 	Clipboard     []string                  `json:"clipboard" yaml:"clipboard"`
@@ -109,12 +104,12 @@ type Paths struct{ Config, Data, Cache string }
 
 // Default returns the application's default configuration.
 func Default() Config {
-	return Config{EscapeCancels: true, Titles: true, KeyTimeout: 750, Keymaps: []keymap.Binding{}, Environment: Environment{Scope: "directory"}, Provider: "ollama", Providers: DefaultProviders(), Packages: map[string]map[string]any{}, Clipboard: []string{"wl-copy"}, Appearance: Appearance{PromptBorder: true, ResponseStatus: true, ActivityShine: true, UserHighlight: true, MouseAutoCopy: true, HeaderModel: "auto", Background: "theme", Mouse: true, MouseScrollLines: 3, PreviewLines: 3}, Execution: Execution{FileHistoryBytes: 16 << 20, FileHistoryRecords: 128, CaptureBytes: 8 << 20, TailBytes: 64 << 10, MaxJobs: 4, ToolCalls: 150, OutputContext: 8192}, Leader: "space", Bindings: DefaultBindings(), AutoStart: true, Version: 5, Host: "http://127.0.0.1:11434", Model: DefaultModel,
+	return Config{EscapeCancels: true, Titles: true, KeyTimeout: 750, Keymaps: []keymap.Binding{}, Provider: "ollama", Providers: DefaultProviders(), Packages: map[string]map[string]any{}, Clipboard: []string{"wl-copy"}, Appearance: Appearance{PromptBorder: true, ResponseStatus: true, ActivityShine: true, UserHighlight: true, MouseAutoCopy: true, HeaderModel: "auto", Background: "theme", Mouse: true, MouseScrollLines: 3, PreviewLines: 3}, Execution: Execution{FileHistoryBytes: 16 << 20, FileHistoryRecords: 128, CaptureBytes: 8 << 20, TailBytes: 64 << 10, MaxJobs: 4, ToolCalls: 150, OutputContext: 8192}, Leader: "space", Bindings: DefaultBindings(), AutoStart: true, Version: 5, Host: "http://127.0.0.1:11434", Model: DefaultModel,
 		Threads: 6, Temperature: 0.3, Thinking: "auto", Theme: "phosphor",
 		Editor: []string{"nvim"}, Shell: []string{"zsh", "-i"}, KeepAlive: "2m", Timeout: "10m",
 		Terminal: Terminal{Background: "inherit", Foreground: "inherit", Scrollback: 5000},
 		Compact:  Compact{Mode: "ask", Threshold: 0.9, KeepTurns: 2, Budget: 1536},
-		Keys:     map[string]string{"preview_reject": "alt+x", "preview_revise": "alt+r", "job_background": "ctrl+b", "env_new": "n", "env_edit": "e", "env_remove": "d", "env_scope": "g", "output_follow": "ctrl+t", "setting_help": "?", "pin_edit": "e", "pin_remove": "d", "thinking_toggle": "za", "send": "ctrl+s", "editor": "ctrl+e", "focus": "tab", "cancel": "ctrl+c", "quit": "ctrl+q"}, Animations: true}
+		Keys:     map[string]string{"preview_reject": "alt+x", "preview_revise": "alt+r", "job_background": "ctrl+b", "output_follow": "ctrl+t", "setting_help": "?", "pin_edit": "e", "pin_remove": "d", "thinking_toggle": "za", "send": "ctrl+s", "editor": "ctrl+e", "focus": "tab", "cancel": "ctrl+c", "quit": "ctrl+q"}, Animations: true}
 }
 
 // Locations resolves configuration, data and cache locations from the environment.
@@ -269,10 +264,6 @@ func (c Config) Validate() error {
 		return err
 	}
 
-	if !slices.Contains([]string{"conversation", "directory", "global"}, c.Environment.Scope) {
-		return errors.New("environment.scope must be conversation, directory or global")
-	}
-
 	if err := c.ValidateProviders(); err != nil {
 		return err
 	}
@@ -295,15 +286,6 @@ func (c Config) Validate() error {
 
 	if c.Keys["setting_help"] == "" || c.Keys["pin_edit"] == "" || c.Keys["pin_remove"] == "" || c.Keys["pin_edit"] == c.Keys["pin_remove"] || c.Keys["thinking_toggle"] == "" {
 		return errors.New("pin and thinking bindings must be nonempty and pin bindings distinct")
-	}
-
-	seenEnv := map[string]bool{}
-	for _, name := range []string{"env_new", "env_edit", "env_remove", "env_scope"} {
-		binding := c.Keys[name]
-		if binding == "" || seenEnv[binding] {
-			return errors.New("environment bindings must be nonempty and distinct")
-		}
-		seenEnv[binding] = true
 	}
 
 	if c.Execution.ToolCalls < 0 || c.Execution.ToolCalls > 1000 || c.Execution.OutputContext < 256 || c.Execution.OutputContext > 65536 {

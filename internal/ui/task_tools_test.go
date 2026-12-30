@@ -144,7 +144,7 @@ func TestShippedTaskToolsReadAndSearchAJobsOutput(t *testing.T) {
 // a search for the reference finds the line that holds the value; a guess at the value finds nothing.
 func TestShippedTaskToolsKeepToTheConversationAndToWhatTheUserShares(t *testing.T) {
 	a := fixture(t)
-	a.environmentCommand("set TARGET=first.example", false)
+	private(a, "TARGET=first.example")
 	a.popup = nil
 	withheld := ran(t, a, a.Session.ID, "echo secret words", true)
 	foreign := ran(t, a, session.ID(), "echo other words", false)
@@ -243,7 +243,7 @@ func TestShippedTaskStopEndsAJobAndSaysHowItEnded(t *testing.T) {
 // shortened after the private value in it became a reference, so the cut leaves no part of the value.
 func TestShippedTaskToolsNameAJobWithoutPartOfAPrivateValue(t *testing.T) {
 	a := fixture(t)
-	a.environmentCommand("set TOKEN=supersecretvalue1234567890", false)
+	private(a, "TOKEN=supersecretvalue1234567890")
 	a.popup = nil
 	id := launched(t, a, runner.Record{Session: a.Session.ID, Command: "echo ok; : fetch -H 'Authorization: supersecretvalue1234567890' lab", ShareOutput: true})
 	var text, row string

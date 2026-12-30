@@ -128,7 +128,7 @@ func TestVisualProseKeepsPartialSelection(t *testing.T) {
 func TestCommandYankResolvesPrivateArgumentsAsLiterals(t *testing.T) {
 	a := fixture(t)
 	a.Config.Clipboard = nil
-	a.environmentCommand("set TARGET='lab.example; printf unexpected'", false)
+	private(a, "TARGET='lab.example; printf unexpected'")
 	a.popup = nil
 	a.focus = "chat"
 	a.Session.Messages = []session.Message{{Role: "assistant", Content: "```sh\nprintf '%s' wraith::TARGET\n```"}}

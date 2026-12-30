@@ -159,8 +159,8 @@ func TestReconciliationPersistsEvidenceWithoutRestartingAgent(t *testing.T) {
 
 func TestCommandEvidenceKeepsTrustedIdAcrossProviderDispatch(t *testing.T) {
 	a := fixture(t)
-	a.environmentCommand("set TOKEN=ab", false)
-	a.environmentCommand("set FIELD=line", false)
+	private(a, "TOKEN=ab")
+	private(a, "FIELD=line")
 	a.popup = nil
 	r := runner.Record{ID: strings.Repeat("ab", 12), Session: a.Session.ID, ShareOutput: true, Agent: true, Output: "ab line\n", Finished: time.Now()}
 	a.pendingRuns[r.ID] = r

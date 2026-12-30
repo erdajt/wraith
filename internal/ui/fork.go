@@ -184,11 +184,7 @@ func (a *App) forkPrompt(request *promptFork, replace bool) tea.Cmd {
 	a.dropCalls()
 	a.dropHeld()
 	a.notice = "fork opened · edit the draft, then :w or " + a.Config.Keys["send"] + " sends · original is in /resume"
-
-	if err := a.openVariables(); err != nil {
-		a.notice = err.Error()
-		return nil
-	}
+	a.openVariables()
 
 	if request.editor {
 		return a.edit("draft", "", -1)
