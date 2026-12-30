@@ -4,6 +4,7 @@ import (
 	"regexp"
 	"slices"
 
+	"github.com/erdajt/wraith/internal/config"
 	"github.com/erdajt/wraith/internal/keymap"
 	lua "github.com/yuin/gopher-lua"
 )
@@ -168,6 +169,15 @@ func (e *engine) installRegistration(api *lua.LTable) {
 						return
 					}
 
+					if field == "leader" {
+						keys, text := value.(lua.LString)
+						if err := config.ValidSequence(string(keys)); !text || err != nil {
+							L.RaiseError("the leader of a command is single characters with spaces between them, such as \"b\" or \"c n\"")
+						}
+						command.Leader = string(keys)
+						return
+					}
+
 					flag, boolean := value.(lua.LBool)
 					if !boolean {
 						L.RaiseError("replace, arguments, bang and private require boolean values")
@@ -182,7 +192,7 @@ func (e *engine) installRegistration(api *lua.LTable) {
 					case "private":
 						command.Private = bool(flag)
 					default:
-						L.RaiseError("command options require replace, arguments, bang, scope, private, aliases or complete")
+						L.RaiseError("command options require replace, arguments, bang, scope, private, leader, aliases or complete")
 					}
 				})
 			}

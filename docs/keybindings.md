@@ -170,7 +170,7 @@ keys:
   setting_help: '?'
 ```
 
-an explicit `bindings` map replaces the default leader map. spaces separate sequence keys. conflicting sequence prefixes are rejected. `keys` maps named actions to terminal key strings; see the [complete defaults](config.example.yaml) for every action. use native editor mappings below to remap vim motions.
+an explicit `bindings` map replaces the default leader map; a package's own leader key stays where your map leaves room for it. spaces separate sequence keys. conflicting sequence prefixes are rejected. `keys` maps named actions to terminal key strings; see the [complete defaults](config.example.yaml) for every action. use native editor mappings below to remap vim motions.
 
 yanks fill the internal register immediately, even if the external clipboard helper fails. feedback counts Unicode code points, including a retained linewise newline in the register; the system copy omits that final newline. success reports `N characters copied`; disabled or failed system copying reports the register destination. external copies run one at a time, retaining only the newest waiting selection. leaving the conversation or receiving newer feedback suppresses an old completion notice. use `clipboard: [wl-copy]` on wayland, `clipboard: [xclip, -selection, clipboard]` on x11, or `clipboard: []` for internal copying only. choose bindings your host terminal actually forwards.
 

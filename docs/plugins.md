@@ -164,6 +164,10 @@ wraith.commands.create("tokens", edit_tokens, "manage tokens", { arguments = tru
 - `scope = "own"` refuses the command while an agent is on screen, for one that changes your conversation or what is sent. what you typed stays in the prompt. `shown`, the default, runs it anywhere.
 - `private = true` keeps what is typed after the command, under every name it has, out of the saved input history.
 
+### leader keys
+
+`leader = "b"`, behind `wraith.capabilities.command_leader`, runs the command with that key after the leader; `"c n"` is a sequence of two. it is a default: a sequence of the user's own with the same start takes its place, and `bindings` in their configuration can give the command another.
+
 ### command aliases
 
 ```lua

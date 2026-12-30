@@ -291,7 +291,7 @@ end)
 this is not `wraith.action("editor.open")`, which edits the message or draft in focus and tells the package nothing.
 
 - `text` is at most 512 KiB of utf-8, and `language` chooses the extension of the file, like the label of a code block. the text goes to the file as it is: a reference stays a reference, so do not fill in private values.
-- the result is `{ text, changed }`. a line end the editor added at the end of the text is left out.
+- the result is `{ text, saved, changed }`. `saved`, behind `wraith.capabilities.editor_saved`, says that the user wrote the file, also when the text is the same. a line end the editor added at the end of the text is left out.
 - the editor takes the terminal. it opens after everything else the callback asked for, and waits for a reply that is being written and for a dialog that is open. the user may take as long as they like.
 - `cancelled` means that a newer text of any package took its place while it waited, that the conversation on screen changed, or that `wraith.workspace.cancel` was called. `failed` is an editor that could not start or ended with an error, or a text that is not utf-8, `too_large` an edit that does not fit a callback.
 
@@ -326,7 +326,7 @@ behind `wraith.capabilities.terminals`, a shell is a buffer. `wraith.terminals.o
 
 | call | effect |
 | --- | --- |
-| `terminals.list({}, callback)` | `{ items }`; each item has `id` and `buffer` (the buffer's id), `name`, `owner`, `index`, `generation`, `visible`, `running`, `exited`, `staged`, `width`, `height` and `error` |
+| `terminals.list({}, callback)` | `{ items }`; each item has `id` and `buffer` (the buffer's id), `name`, `owner`, `index`, `generation`, `visible`, `focused` (the keys go to it), `started` in milliseconds, `running`, `exited`, `staged`, `width`, `height` and `error` |
 | `terminals.text({ buffer }, callback)` | `{ buffer, lines, truncated, generation }`: what the shell has printed, the newest lines that fit 192 KiB. with `shared = true`, behind `wraith.capabilities.terminals_shared`, `text` in place of `lines`: what the assistant may read, with private values hidden before anything is cut |
 | `terminals.restart(buffer)` | ends the program and starts it again in the same buffer; `generation` grows and a staged command is kept |
 | `terminals.share(buffer[, window])` | shares with the assistant, as evidence, the text selected in `window`, else the text last read with `terminals.text`, else the screen |

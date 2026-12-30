@@ -1,16 +1,36 @@
 package ui
 
 import (
+	"maps"
 	"sort"
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
 )
 
+// leaderKeys are the user's sequences and those packages ask for with a command, where the user's leave room for them.
+func (a *App) leaderKeys() map[string]string {
+	bound := map[string]string{}
+	maps.Copy(bound, a.Config.Bindings)
+	for _, entry := range a.pluginManifest.CommandCatalog {
+		if entry.Leader == "" || entry.Binding.LookupName != entry.Binding.Name {
+			continue
+		}
+		taken := false
+		for sequence := range bound {
+			taken = taken || strings.HasPrefix(sequence+" ", entry.Leader+" ") || strings.HasPrefix(entry.Leader+" ", sequence+" ")
+		}
+		if !taken {
+			bound[entry.Leader] = entry.Binding.Name
+		}
+	}
+	return bound
+}
+
 // openLeader opens the configured key sequences matching a leader prefix.
 func (a *App) openLeader(prefix string) {
 	items := []item{}
-	for sequence, command := range a.Config.Bindings {
+	for sequence, command := range a.leaderKeys() {
 		if prefix != "" && !strings.HasPrefix(sequence, prefix+" ") {
 			continue
 		}
@@ -27,12 +47,13 @@ func (a *App) leaderKey(k tea.KeyMsg) (tea.Cmd, bool) {
 	}
 
 	prefix := strings.TrimSpace(a.popup.Prefix + " " + k.String())
-	if command, ok := a.Config.Bindings[prefix]; ok {
+	bound := a.leaderKeys()
+	if command, ok := bound[prefix]; ok {
 		a.popup = nil
 		return a.runCommand(command), true
 	}
 
-	for sequence := range a.Config.Bindings {
+	for sequence := range bound {
 		if strings.HasPrefix(sequence, prefix+" ") {
 			a.openLeader(prefix)
 			return nil, true

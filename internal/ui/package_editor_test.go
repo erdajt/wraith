@@ -35,7 +35,7 @@ wraith.commands.create("open", function(ctx)
   answers = answers + 1
   local data = answer.data
   if data.ok and data.result.text == "oops" then error("no room") end
-  wraith.prompt.set(answers .. " " .. (data.ok and data.result.text .. " " .. tostring(data.result.changed) or data.error.code))
+  wraith.prompt.set(answers .. " " .. (data.ok and data.result.text .. " " .. tostring(data.result.changed or data.result.saved and "saved") or data.error.code))
  end)
  wraith.windows.close(float)
 end, "open", { arguments = true })
@@ -239,6 +239,7 @@ func TestAPackageOpensTheEditor(t *testing.T) {
 	}{
 		"changed":   {writes("beta"), "1 beta true"},
 		"unchanged": {writes(""), "1 alpha false"},
+		"saved":     {[]string{"touch"}, "1 alpha saved"},
 		"failed":    {[]string{"false"}, "1 failed"},
 		"no editor": {nil, "1 failed"},
 		"too large": {[]string{"sh", "-c", `head -c 400000 /dev/zero | tr '\0' '"' > "$1"`, "editor"}, "1 too_large"},
@@ -251,7 +252,7 @@ func TestAPackageOpensTheEditor(t *testing.T) {
 			runWorkspace(t, a, a.runCommand("open alpha"), func(ctx context.Context, loop func(func() tea.Cmd)) error {
 				return settled(ctx, loop, func() bool { return a.Prompt.String() == c.prompt })
 			}, strings.NewReader(""))
-			if kept := len(edits(t, a)); (kept == 1) != (how != "changed" && how != "unchanged" && how != "no editor") {
+			if kept := len(edits(t, a)); (kept == 1) != (how != "changed" && how != "saved" && how != "unchanged" && how != "no editor") {
 				t.Fatalf("%d files are left: %s", kept, a.notice)
 			}
 			if len(a.pluginQueries) != 0 || len(a.plugins.Surfaces().Index().Windows) != 0 {

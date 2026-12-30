@@ -15,6 +15,7 @@ type CommandEntry struct {
 	Optional      bool
 	Bang          bool
 	Own, Private  bool
+	Leader        string
 	Choices       []CommandChoice
 }
 

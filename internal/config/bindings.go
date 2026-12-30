@@ -42,6 +42,20 @@ func (c *Config) renameRetiredCommands() {
 	}
 }
 
+// ValidSequence checks the keys that follow the leader.
+func ValidSequence(sequence string) error {
+	keys := strings.Fields(sequence)
+	if len(keys) == 0 || strings.Join(keys, " ") != sequence {
+		return fmt.Errorf("invalid command binding: %q", sequence)
+	}
+	for _, key := range keys {
+		if utf8.RuneCountInString(key) != 1 || key == "/" {
+			return fmt.Errorf("binding keys must be single characters other than /: %q", sequence)
+		}
+	}
+	return nil
+}
+
 // validateBindings checks key sequences, nonempty actions and prefix conflicts.
 func (c Config) validateBindings() error {
 	if c.Leader != "space" && utf8.RuneCountInString(c.Leader) != 1 {
@@ -49,15 +63,11 @@ func (c Config) validateBindings() error {
 	}
 
 	for sequence, command := range c.Bindings {
-		keys := strings.Fields(sequence)
-		if len(keys) == 0 || strings.Join(keys, " ") != sequence || strings.TrimSpace(command) == "" {
+		if strings.TrimSpace(command) == "" {
 			return fmt.Errorf("invalid command binding: %q", sequence)
 		}
-
-		for _, key := range keys {
-			if utf8.RuneCountInString(key) != 1 || key == "/" {
-				return fmt.Errorf("binding keys must be single characters other than /: %q", sequence)
-			}
+		if err := ValidSequence(sequence); err != nil {
+			return err
 		}
 
 		for other := range c.Bindings {

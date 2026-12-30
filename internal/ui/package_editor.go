@@ -36,10 +36,10 @@ type packageEdit struct {
 }
 
 type editedText struct {
-	text    string
-	changed bool
-	file    *editor.File
-	err     error
+	text           string
+	saved, changed bool
+	file           *editor.File
+	err            error
 }
 
 // packageEditMsg asks for the editor once everything else its callback asked for is done.
@@ -142,7 +142,7 @@ func (a *App) receivePackageEdit(m packageEditedMsg) tea.Cmd {
 	}
 
 	result := editedText{file: m.edit.file}
-	result.text, result.changed, result.err = m.edit.file.Result(m.exit)
+	result.text, result.saved, result.err = m.edit.file.Result(m.exit)
 	if result.err != nil {
 		result.err = editFailure(result.err)
 	} else if m.edit.change != nil {
@@ -164,7 +164,7 @@ func (a *App) receivePackageEdit(m packageEditedMsg) tea.Cmd {
 		if !strings.HasSuffix(before, "\n") {
 			result.text = strings.TrimSuffix(result.text, "\n")
 		}
-		result.changed = result.changed && result.text != before
+		result.changed = result.saved && result.text != before
 	}
 	if result.err != nil {
 		a.keepEdit(result.file, result.err.Error())
@@ -184,7 +184,7 @@ func editFailure(err error) error {
 // a decision is not left without one.
 func (a *App) startEdit(state *workspaceQueryState) tea.Cmd {
 	answer := func(result editedText) tea.Cmd {
-		message := workspaceQueryMsg{state: state, data: workspaceQueryResult(state.query, map[string]any{"text": result.text, "changed": result.changed}, result.err)}
+		message := workspaceQueryMsg{state: state, data: workspaceQueryResult(state.query, map[string]any{"text": result.text, "saved": result.saved, "changed": result.changed}, result.err)}
 		if result.err == nil {
 			message.file = result.file
 		}

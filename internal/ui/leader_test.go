@@ -59,3 +59,27 @@ func TestLeaderDoesNotConsumeInsertSpaces(t *testing.T) {
 		t.Fatal("leader consumed insert space")
 	}
 }
+
+// TestALeaderKeyOfAPackageYieldsToTheUsers whether theirs is the same, begins it or goes on from it.
+func TestALeaderKeyOfAPackageYieldsToTheUsers(t *testing.T) {
+	a := pluginFixture(t, `
+wraith.commands.create("one", function() end, "one", { leader = "b" })
+wraith.commands.create("two", function() end, "two", { leader = "x y" })
+assert(not pcall(wraith.commands.create, "three", function() end, "three", { leader = "/" }))
+assert(not pcall(wraith.commands.create, "three", function() end, "three", { leader = true }))`)
+	for name, c := range map[string]struct {
+		bindings map[string]string
+		one, two string
+	}{
+		"room":       {map[string]string{"s": "settings"}, "one", "two"},
+		"same":       {map[string]string{"b": "settings"}, "settings", "two"},
+		"goes on":    {map[string]string{"b b": "settings"}, "", "two"},
+		"begins it":  {map[string]string{"x": "settings"}, "one", ""},
+		"beside two": {map[string]string{"x z": "settings"}, "one", "two"},
+	} {
+		a.Config.Bindings = c.bindings
+		if keys := a.leaderKeys(); keys["b"] != c.one || keys["x y"] != c.two {
+			t.Errorf("%s: %v", name, keys)
+		}
+	}
+}

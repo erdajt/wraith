@@ -226,6 +226,8 @@ function wraith.environment.list(options, callback) end
 ---@field index integer
 ---@field generation integer how often the shell was restarted
 ---@field visible boolean a window shows the buffer
+---@field focused boolean the keys go to it
+---@field started integer when its program started, in milliseconds; the same after a reload that kept the shell
 ---@field running boolean
 ---@field exited boolean the program ended by itself
 ---@field staged boolean a command waits before the prompt
@@ -326,7 +328,7 @@ wraith.editor = wraith.editor or {}
 -- opens a text in the user's editor, once it may take the terminal. refused inside a call: give an item of its dialog
 -- an edit. behind wraith.capabilities.editor_open.
 ---@param options Wraith.EditText
----@param callback fun(ctx: Wraith.Context<Wraith.QueryResult<{text: string, changed: boolean}>>)
+---@param callback fun(ctx: Wraith.Context<Wraith.QueryResult<{text: string, saved: boolean, changed: boolean}>>)
 ---@return string query_id
 function wraith.editor.open(options, callback) end
 

@@ -274,13 +274,14 @@ func (a *App) terminalItems() []any {
 		ids = append(ids, id)
 	}
 	slices.Sort(ids)
+	focused, _ := a.shell()
 	items := []any{}
 	for index, id := range ids {
 		p := a.shells[id]
 		items = append(items, map[string]any{
 			"id": fmt.Sprintf("terminal:%s:%d:%d", id, p.Started.UnixNano(), p.Restarts), "buffer": id, "name": p.Name, "owner": p.Owner,
 			"index": index, "generation": p.Restarts, "visible": a.shellShown(id), "running": p.PTY != nil && p.Err == "",
-			"width": p.Screen.Width, "height": p.Screen.Height, "error": p.Err, "exited": p.Exited, "staged": p.Pending != "",
+			"width": p.Screen.Width, "height": p.Screen.Height, "started": p.Started.UnixMilli(), "focused": id == focused, "error": p.Err, "exited": p.Exited, "staged": p.Pending != "",
 		})
 	}
 	return items
