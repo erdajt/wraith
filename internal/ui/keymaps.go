@@ -169,7 +169,7 @@ func (a *App) mapKey(k tea.KeyMsg, defaults, expired bool) tea.Cmd {
 		a.keySerial++
 		serial := a.keySerial
 		if live {
-			return tea.Batch(a.terminalKey(k), tea.Tick(time.Duration(a.Config.KeyTimeout)*time.Millisecond, func(time.Time) tea.Msg { return keymapTimeoutMsg(serial) }))
+			return tea.Batch(a.holdKey(k), tea.Tick(time.Duration(a.Config.KeyTimeout)*time.Millisecond, func(time.Time) tea.Msg { return keymapTimeoutMsg(serial) }))
 		}
 		var hints []string
 		for _, hint := range match.Hints {
@@ -182,6 +182,7 @@ func (a *App) mapKey(k tea.KeyMsg, defaults, expired bool) tea.Cmd {
 	}
 	a.keyPending = nil
 	if match.Exact {
+		a.dropHeldKeys()
 		if match.Action == "focus.next" && len(keys) == 1 {
 			if cmd, handled := a.completionKey(k); handled {
 				return cmd
@@ -194,6 +195,7 @@ func (a *App) mapKey(k tea.KeyMsg, defaults, expired bool) tea.Cmd {
 		return a.runAction(match.Action, "")
 	}
 	if live && len(keys) > 1 {
+		a.reconcileShellKeys()
 		return a.mapKey(k, false, false)
 	}
 	if defaults {
@@ -235,6 +237,7 @@ func (a *App) keymapTimeout(serial uint64) tea.Cmd {
 
 	a.cancelMouseRow()
 	if match.Exact {
+		a.dropHeldKeys()
 		if match.Action == "focus.next" && len(keys) == 1 {
 			if cmd, handled := a.completionKey(keys[0]); handled {
 				return cmd

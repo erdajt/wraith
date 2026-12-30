@@ -31,6 +31,9 @@ type Screen struct {
 	mainX, mainY                   int
 }
 
+// Alternate reports whether a program that draws the whole screen has it, such as an editor or a pager.
+func (s *Screen) Alternate() bool { return s.main != nil }
+
 // NewScreen creates a screen with the requested dimensions and scrollback limit.
 func NewScreen(w, h, limit int) *Screen {
 	s := &Screen{Limit: limit, Cursor: true}

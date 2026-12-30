@@ -9,6 +9,49 @@ import (
 	"github.com/erdajt/wraith/internal/terminal"
 )
 
+// holdKey keeps the key of an unfinished mapping back from the shell. a program that draws the whole screen gets it at
+// once: it reads an escape that comes together with the next key as alt.
+func (a *App) holdKey(k tea.KeyMsg) tea.Cmd {
+	_, p := a.shell()
+	if p == nil || p.Screen.Alternate() || p.Pending != "" || p.PasteID != "" {
+		return a.terminalKey(k)
+	}
+	p.Held = append(p.Held, k)
+	return nil
+}
+
+// dropHeldKeys forgets the keys a mapping used up.
+func (a *App) dropHeldKeys() {
+	for _, p := range a.shells {
+		p.Held = nil
+	}
+}
+
+// reconcileShellKeys gives a shell the keys that were held back from it once no mapping waits for more of them.
+func (a *App) reconcileShellKeys() {
+	_, focused := a.shell()
+	for _, p := range a.shells {
+		if p != focused || len(a.keyPending) == 0 || a.keyPendingScope != a.keyScope() {
+			a.giveKeys(p)
+		}
+	}
+}
+
+// giveKeys types the keys that were held back from a shell.
+func (a *App) giveKeys(p *pane) {
+	keys := p.Held
+	p.Held = nil
+	if p.PTY == nil || p.Err != "" {
+		return
+	}
+	for _, k := range keys {
+		if err := p.PTY.Write(terminal.Key(k, p.Screen.Application, p.Screen.Bracketed)); err != nil {
+			a.notice = err.Error()
+			return
+		}
+	}
+}
+
 // terminalKey routes a key to the focused shell or to the command staged for it.
 func (a *App) terminalKey(k tea.KeyMsg) tea.Cmd {
 	key := k.String()
@@ -16,6 +59,7 @@ func (a *App) terminalKey(k tea.KeyMsg) tea.Cmd {
 	if p == nil || p.PTY == nil || p.Err != "" {
 		return nil
 	}
+	a.giveKeys(p)
 	if p.PasteID != "" {
 		if key == "esc" || key == "ctrl+c" {
 			p.PTY.CancelPaste(p.PasteID)

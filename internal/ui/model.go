@@ -59,6 +59,7 @@ type pane struct {
 	Exited                  bool
 	PTY                     *terminal.PTY
 	Screen                  *terminal.Screen
+	Held                    []tea.KeyMsg
 	Pending, Path, Language string
 	PasteID                 string
 	PasteCancelled          bool

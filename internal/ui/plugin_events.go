@@ -39,6 +39,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	a.reconcileRegionPress()
 	defer a.reconcileRegionPress()
 	defer a.flushInspection()
+	defer a.reconcileShellKeys()
 	a.reconcileCall()
 	defer a.reconcileCall()
 	a.reconcileWorkspaceQueries(false)

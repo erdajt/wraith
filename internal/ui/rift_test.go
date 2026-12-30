@@ -2,6 +2,7 @@ package ui
 
 import (
 	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -91,6 +92,7 @@ func (l *riftLoop) until(what string, done func() bool) {
 		select {
 		case msg := <-l.inbox:
 			l.step(msg)
+		case <-time.After(10 * time.Millisecond):
 		case <-deadline:
 			l.t.Fatalf("timed out waiting for %s: %q\n%s", what, l.a.notice, ansi.Strip(l.a.View()))
 		}
@@ -109,7 +111,6 @@ func (l *riftLoop) shell() *pane {
 }
 
 // TestRiftOwnsTheShellsAndTheirNormalMode drives the scratch shell: typing, normal mode, hiding, restarts and staging.
-// the shell holds the escape that led to normal mode as the start of an alt key until ctrl+g gives it up.
 func TestRiftOwnsTheShellsAndTheirNormalMode(t *testing.T) {
 	l := riftApp(t, `{ restart = { delay = 50 } }`)
 	a := l.a
@@ -165,7 +166,6 @@ func TestRiftOwnsTheShellsAndTheirNormalMode(t *testing.T) {
 		t.Fatal("the shell shown again lost what it had printed")
 	}
 
-	l.step(tea.KeyMsg{Type: tea.KeyCtrlG})
 	l.keys("exit")
 	l.step(tea.KeyMsg{Type: tea.KeyEnter})
 	l.until("a restarted shell", func() bool {
@@ -347,5 +347,60 @@ end)`, plugin.PackageRoot{Directory: directory, Namespaces: []string{"rift"}})
 	l.until("the side shell", func() bool { return l.shell() != nil && l.shell().PTY != nil })
 	if windows := a.plugins.Surfaces().Index().Windows; len(windows) != 1 || windows[0].Kind != "split" {
 		t.Fatalf("the page stays over the shell beside the conversation: %+v", windows)
+	}
+}
+
+// TestAShellGetsTheKeysOfAMappingThatWasNotCompleted in the order they were typed, and none of one that was.
+func TestAShellGetsTheKeysOfAMappingThatWasNotCompleted(t *testing.T) {
+	l := riftApp(t, `{}`)
+	a := l.a
+	a.loading, a.Config.KeyTimeout = true, 60
+	typed := filepath.Join(t.TempDir(), "typed")
+	l.step(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'e'}, Alt: true})
+	l.until("the scratch shell", func() bool { return l.shell() != nil && l.shell().PTY != nil })
+	shell := l.shell()
+	runs := func(command string) {
+		l.keys(command)
+		l.step(tea.KeyMsg{Type: tea.KeyEnter})
+	}
+	got := func() string {
+		data, _ := os.ReadFile(typed)
+		return string(data)
+	}
+
+	runs("stty raw -echo; printf 'rea''dy'; cat > " + typed)
+	l.until("a program that reads every key", func() bool { return strings.Contains(terminalText(shell.Screen), "ready") })
+	escape := tea.KeyMsg{Type: tea.KeyEsc}
+	l.step(escape)
+	if len(shell.Held) != 1 || got() != "" {
+		t.Fatalf("the first escape was not held back: %q", got())
+	}
+	l.keys("x")
+	l.until("escape and x", func() bool { return got() == "\x1bx" })
+	l.step(escape)
+	l.until("a lone escape", func() bool { return got() == "\x1bx\x1b" })
+	l.step(escape)
+	l.step(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("two words"), Paste: true})
+	l.until("an escape before a paste", func() bool { return strings.HasPrefix(got(), "\x1bx\x1b\x1b") && strings.Contains(got(), "two words") })
+	before := got()
+	l.step(escape)
+	l.step(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'e'}, Alt: true})
+	l.until("an escape before the shell is hidden", func() bool { return got() == before+"\x1b" && l.shell() == nil })
+
+	l.step(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'e'}, Alt: true})
+	l.until("the shell again", func() bool { return l.shell() == shell })
+	before = got()
+	l.step(escape)
+	l.step(escape)
+	l.until("normal mode", func() bool { return a.inputMode() == "buffer.normal" })
+	l.keys("i")
+	l.until("the shell after normal mode", func() bool { return l.shell() == shell })
+	l.keys("y")
+	l.until("only the key after it", func() bool { return got() == before+"y" })
+
+	shell.Screen.Feed([]byte("\x1b[?1049h"))
+	l.step(escape)
+	if len(shell.Held) != 0 {
+		t.Fatal("a program that draws the whole screen has to wait for its escape")
 	}
 }
