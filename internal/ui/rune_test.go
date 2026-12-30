@@ -151,7 +151,7 @@ func TestRuneEditsRunsAndShowsABlock(t *testing.T) {
 			{func() tea.Cmd { return a.key(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'e'}, Alt: true}) }, func() bool { return !screen("scratch shell")() }},
 			{opens(2, "print(2)"), screen("│python3 ")},
 			{func() tea.Cmd { return nil }, func() bool { return a.inputMode() == "buffer.normal" }},
-			{func() tea.Cmd { a.Config.Editor = writes("print(3)"); return a.key(key("e")) }, func() bool {
+			{func() tea.Cmd { a.Config.Editor, a.notice = writes("print(3)"), ""; return a.key(key("e")) }, func() bool {
 				saved, _ := filepath.Glob(filepath.Join(a.Paths.Data, "snippets", "*.py"))
 				if len(saved) == 1 {
 					data, _ := os.ReadFile(saved[0])

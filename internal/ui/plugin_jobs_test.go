@@ -24,9 +24,11 @@ import (
 const starter = `
 package.preload.starter = function() return { setup = function()
  wraith.events.on("jobs_changed", function(ctx)
-  for _, job in ipairs(ctx.data.items) do
-   if job.owner and not job.running then wraith.notify("ended " .. job.owner .. " " .. job.exit_code .. " " .. tostring(job.data and job.data.n)) end
-  end
+  wraith.schedule(function()
+   for _, job in ipairs(ctx.data.items) do
+    if job.owner and not job.running then wraith.notify("ended " .. job.owner .. " " .. job.exit_code .. " " .. tostring(job.data and job.data.n)) end
+   end
+  end)
  end)
  wraith.commands.create("forget", function(ctx)
   wraith.jobs.forget({ id = ctx.argument }, function(ctx)

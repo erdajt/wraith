@@ -25,11 +25,13 @@ package.preload.teller = function() return { setup = function()
   tell(assert(loadstring("return " .. ctx.argument))())
  end, "tell a conversation", { arguments = true })
  wraith.events.on("jobs_changed", function(ctx)
-  for _, job in ipairs(ctx.data.items) do
-   if job.owner == "teller" and not job.running then
-    tell { session = job.session, job = job.id, text = "the job ended with " .. job.exit_code, shown = "job over", wake = true }
+  wraith.schedule(function()
+   for _, job in ipairs(ctx.data.items) do
+    if job.owner == "teller" and not job.running then
+     tell { session = job.session, job = job.id, text = "the job ended with " .. job.exit_code, shown = "job over", wake = true }
+    end
    end
-  end
+  end)
  end)
  wraith.tools.register("start", {
   description = "start a job", inline = true,
