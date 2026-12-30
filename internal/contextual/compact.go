@@ -23,7 +23,7 @@ type Memory struct {
 	Facts   []string `json:"facts"`
 }
 
-var literal = regexp.MustCompile("`[^`\\n]{1,1000}`|wraith::[A-Z_][A-Z0-9_]*[A-Za-z0-9_./\\\\:@%+?=&#~-]*|https?://[^\\s<>]+|(?:[0-9]{1,3}\\.){3}[0-9]{1,3}(?::[0-9]+)?|(?:~?/|[A-Za-z]:\\\\)[A-Za-z0-9_./\\\\:@%+-]+|CVE-[0-9]{4}-[0-9]+")
+var literal = regexp.MustCompile("`[^`\\n]{1,1000}`|wraith::[A-Z_][A-Z0-9_]*[A-Za-z0-9_./\\\\:@%+?=&#~-]*|https?://[^\\s<>]+|(?:[0-9]{1,3}\\.){3}[0-9]{1,3}(?::[0-9]+)?|(?:~?/|[A-Za-z]:\\\\)[A-Za-z0-9_./\\\\:@%+-]+|\\b[A-Z][A-Z0-9]+(?:-[0-9]+)+\\b")
 
 var reference = regexp.MustCompile("wraith::[A-Z_][A-Z0-9_]*")
 

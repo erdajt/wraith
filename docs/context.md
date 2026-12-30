@@ -65,7 +65,7 @@ extraction uses native thinking off when supported, otherwise low when supported
 
 the full archived transcript is lossless, and pins plus existing ledger strings are retained exactly. model-written summaries and audits cannot prove that every meaningful detail survived. pin critical literals, review the compacted state with `/export`, and use `/archives` whenever the original wording matters.
 
-the audit is a separate request to the selected model, not a different independent model. deterministic literal recovery covers backtick spans, urls, ipv4/port strings, paths and cve identifiers; it is not a universal parser for every identifier or source language.
+the audit is a separate request to the selected model, not a different independent model. deterministic literal recovery covers backtick spans, urls, ipv4/port strings, paths and numbered identifiers such as `ABC-123`; it is not a universal parser for every identifier or source language.
 
 protected facts are never silently pruned. a large ledger may eventually prevent useful compaction. the app then retains the original and reports the limit. increase context if hardware permits, reduce retained recent turns or start a new chat carrying the pins you choose.
 
