@@ -32,8 +32,8 @@ func shippedRoot(t *testing.T, name, variable string, namespaces ...string) plug
 // named by default, left out when the page is told so, and left out when it is told to follow the tips.
 func TestExtensionPagesNameTheirKeysAsTheirOptionSays(t *testing.T) {
 	pages := []struct{ name, command, marker, source string }{
-		{"agents", "agents", "q close", `wraith.plugins.load("wraith.agents", { page = OPTIONS }, { name = "agents" })`},
-		{"jobs", "jobs", "q close", `wraith.plugins.load("wraith.tasks", { tools = false, strip = false, page = OPTIONS }, { name = "tasks" })`},
+		{"agents", "agents", "enter open", `wraith.plugins.load("wraith.agents", { page = OPTIONS }, { name = "agents" })`},
+		{"jobs", "jobs", "enter output", `wraith.plugins.load("wraith.tasks", { tools = false, strip = false, page = OPTIONS }, { name = "tasks" })`},
 		{"shroud", "packages", "S sync", strings.Replace(managerViewFixture, `{keys={refresh="R"}}`, "OPTIONS", 1)},
 	}
 	roots := map[string]plugin.PackageRoot{
