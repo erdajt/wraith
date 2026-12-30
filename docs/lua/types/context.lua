@@ -114,6 +114,7 @@
 ---@class Wraith.StatusValue
 ---@field text string one line
 ---@field data? any
+---@field header? 'second'|'warn' drawn at the right end of the native header too, in this colour of the theme. behind wraith.capabilities.status_header
 
 ---@class Wraith.Context<T>
 ---@field argument string

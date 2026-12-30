@@ -7,10 +7,12 @@ import (
 	lua "github.com/yuin/gopher-lua"
 )
 
-// StatusValue is what a package publishes under a key of its own beside the status of the workspace.
+// StatusValue is what a package publishes under a key of its own beside the status of the workspace. one with a header
+// tone is drawn in the workspace's own header as well.
 type StatusValue struct {
-	Text string          `json:"text"`
-	Data json.RawMessage `json:"data,omitempty"`
+	Text   string          `json:"text"`
+	Data   json.RawMessage `json:"data,omitempty"`
+	Header string          `json:"header,omitempty"`
 }
 
 // maxStatusValue bounds one value: every callback of every package is given all of them.
@@ -39,6 +41,9 @@ func (e *engine) installStatus(api *lua.LTable) {
 			decodeTypedValue(L, L.CheckTable(2), &value)
 			if len(value.Text)+len(value.Data) > maxStatusValue || strings.ContainsAny(value.Text, "\r\n") {
 				L.RaiseError("a status value is one line of text and data, together at most %d bytes", maxStatusValue)
+			}
+			if value.Header != "" && value.Header != "second" && value.Header != "warn" {
+				L.RaiseError("the header of a status value is second or warn")
 			}
 			publish(L, Effect{Name: "status.set", Argument: L.CheckString(1), Data: value})
 			return 0

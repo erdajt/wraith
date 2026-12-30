@@ -375,7 +375,7 @@ behind `wraith.capabilities.status`, every callback gets `ctx.status`: what a st
 | `commands_running`, `commands_waited` | commands that still run, and those of them a turn of the assistant waits for |
 | `width`, `tips` | the terminal's columns, and whether the user wants keys named on screen |
 | `palette`, `background` | the theme's colours as hex (`bg`, `fg`, `muted`, `accent`, `second`, `border`, `warn`, `variable`), for a display that mixes its own from them, and `theme` or `inherit`: whether the theme's background is drawn or the terminal's is kept. `bg` is the theme's either way |
-| `values` | behind `wraith.capabilities.status_values`, what packages published: `values[package][key]` is `{ text, data }` |
+| `values` | behind `wraith.capabilities.status_values`, what packages published: `values[package][key]` is `{ text, data, header }` |
 
 a package publishes something for others to show with `wraith.status.set(key, { text, data })` and takes it back with `wraith.status.clear(key)`:
 
@@ -384,6 +384,8 @@ wraith.status.set("build", { text = "tests failed", data = { failed = 3 } })
 ```
 
 `text` is one line and `data` any json. private values in both are replaced by their references and control characters are left out. a value holds up to 1 KiB, a package up to 8 keys and all packages together 8 KiB, because every callback gets them; what finds no room is left out with a notice. a value set during setup is there from `ready` on, and all values of a package go when it is unloaded or the configuration is loaded again. setting what is there already changes nothing.
+
+with `header = "second"` or `header = "warn"`, behind `wraith.capabilities.status_header`, the text also stands at the right end of the native header, in that colour of the theme. use it for what the user must see whatever draws the status. several stand there, warnings first, then by package and key, and share a quarter of the width.
 
 `status_changed` is sent when any of it changes; the count of tokens moves in steps of 256, so a reply being written does not announce every word. a display draws from `ctx.status` on `ready`, `session_changed` and `status_changed`. `ctx.status.tips` is there for an extension that lets the user tie its own key hints to the setting; the shipped ones name their keys by default and follow it only when asked.
 

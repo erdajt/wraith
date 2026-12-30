@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/x/ansi"
 	"github.com/erdajt/wraith/internal/variables"
 )
 
@@ -38,6 +39,25 @@ wraith.events.on("ready", function()
 end)
 wraith.commands.create("count", function() wraith.status.set("draws", { text = "", data = draws }) end)
 wraith.commands.create("drop", function() wraith.plugins.unload("publisher") end)`
+
+// TestAStatusValueStandsInTheHeader when its package says so, in its order and cut to its share of the width.
+func TestAStatusValueStandsInTheHeader(t *testing.T) {
+	a := pluginFixture(t, `
+wraith.commands.create("publish", function(ctx)
+ wraith.status.set("b", { text = "WATCH", header = "warn" })
+ wraith.status.set("a", { text = "CALM" .. ctx.argument, header = "second" })
+ wraith.status.set("c", { text = "quiet" })
+end, "publish", { arguments = "optional" })`)
+	header := func() string { return ansi.Strip(a.headerLine(a.Config.Palette(), 120)) }
+	applyPluginEvents(t, a, a.runCommand("publish"))
+	if drawn := header(); !strings.Contains(drawn, "MANUAL WATCH CALM") || strings.Contains(drawn, "quiet") {
+		t.Fatal(drawn)
+	}
+	applyPluginEvents(t, a, a.runCommand("publish "+strings.Repeat("m", 100)))
+	if drawn := header(); ansi.StringWidth(drawn) != 120 || !strings.Contains(drawn, "mm…") {
+		t.Fatal(drawn)
+	}
+}
 
 // TestAPackagePublishesStatusValues shows them to every package from the start, without private values, until they are
 // withdrawn or their package goes, and does not call a listener again for what it left as it was.

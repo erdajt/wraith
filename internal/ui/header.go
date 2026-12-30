@@ -1,10 +1,28 @@
 package ui
 
 import (
+	"maps"
+	"slices"
 	"strings"
 
 	"github.com/charmbracelet/x/ansi"
 )
+
+// headerValues are the status values that packages want in the header, warnings first, then by package and key.
+func (a *App) headerValues(p palette) string {
+	var warnings, others []string
+	values := a.publishedValues()
+	for _, name := range slices.Sorted(maps.Keys(values)) {
+		for _, key := range slices.Sorted(maps.Keys(values[name])) {
+			if value := values[name][key]; value.Header == "warn" {
+				warnings = append(warnings, bold(p.Warn, value.Text))
+			} else if value.Header != "" {
+				others = append(others, bold(p.Second, value.Text))
+			}
+		}
+	}
+	return strings.Join(slices.Concat(warnings, others), " ")
+}
 
 // headerLine fits the native header around the execution mode; a full header region owns the row instead.
 func (a *App) headerLine(p palette, width int) string {
@@ -21,7 +39,11 @@ func (a *App) headerLine(p palette, width int) string {
 		}
 	}
 	status = ansi.Truncate(status, width/4, "…")
-	right := status + "  " + bold(tone, execution) + " "
+	shown := bold(tone, execution)
+	if values := a.headerValues(p); values != "" {
+		shown += " " + values
+	}
+	right := status + "  " + ansi.Truncate(shown, width/4, "…") + " "
 	room := max(0, width-ansi.StringWidth(right)-1)
 
 	state := "offline"
