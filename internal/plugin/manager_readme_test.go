@@ -18,7 +18,7 @@ func TestReadmeManagerExample(t *testing.T) {
 	var source string
 	for _, section := range strings.Split(string(readme), "```lua\n")[1:] {
 		block, _, closed := strings.Cut(section, "\n```")
-		if closed && strings.Contains(block, `require("wraith.manager").setup`) {
+		if closed && strings.Contains(block, `name = "review"`) {
 			if source != "" {
 				t.Fatal("README has multiple package setup examples; select each explicitly")
 			}
