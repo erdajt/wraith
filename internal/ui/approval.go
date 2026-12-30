@@ -135,6 +135,7 @@ func (a *App) stopAgent(cause string) {
 	default:
 		a.dropWaiting("the turn was stopped")
 	}
+	a.dropNotes()
 	a.agentStopped = true
 	a.pendingAgent = false
 	if a.jobs != nil {

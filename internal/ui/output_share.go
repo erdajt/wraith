@@ -119,7 +119,7 @@ func (a *App) continueEvidence() tea.Cmd {
 	switch {
 	case a.busy || a.popup != nil || a.held != nil || a.demo:
 		a.receiptSession, a.receiptGeneration = "", ""
-	case a.provided.asking != nil:
+	case a.provided.asking != nil || a.notes.asking != nil:
 		a.popup = popup
 	default:
 		a.popup, a.pendingAgent = popup, false

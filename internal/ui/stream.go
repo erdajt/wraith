@@ -267,6 +267,16 @@ func (a *App) startChatSubmission(submission *chatSubmission) tea.Cmd {
 		a.notice = err.Error() + "; /retry after changing /think"
 		return nil
 	}
+	if submission == nil {
+		if cmd, ready := a.askRequests(true); !ready {
+			a.owe()
+			return cmd
+		}
+		if err := a.saveNotes(); err != nil {
+			a.notice = "conversation save failed: " + err.Error()
+			return nil
+		}
+	}
 	if a.Config.Execution.SharesShells() && a.onScreen() && (submission != nil || !a.shellFocused()) {
 		if err := a.syncTerminalEvidence(); err != nil {
 			a.notice = err.Error()
@@ -299,7 +309,7 @@ func (a *App) startChatSubmission(submission *chatSubmission) tea.Cmd {
 	a.phase = "connecting"
 
 	req := a.chatRequest(a.Session, think)
-	a.provided.fresh = false
+	a.provided.fresh, a.notes = false, requestNotes{}
 	client, owner := a.Client, a.conversation
 	a.streamStopped = false
 	a.streamSerial++

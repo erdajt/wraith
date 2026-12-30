@@ -95,6 +95,29 @@ gates are asked one after the other, in ascending priority, then in registration
 
 an error, an answer that is none of these, or a gate that is gone while a call waits refuses the call. register gates while `init.lua` runs, so that a reload finds them in place. a gate that is added or loaded again meanwhile sends the call back to the first gate, at most eight times.
 
+## before a request
+
+`wraith.requests.before(name, callback, { priority })`, behind `wraith.capabilities.requests_before`, is asked before every request of a turn what the package adds to the conversation: a file that changed, the state of something it watches.
+
+```lua
+wraith.requests.before("branch", function(ctx)
+  local head = io.open(".git/HEAD")
+  local notices = {}
+  if head then
+    local now = head:read("*l")
+    head:close()
+    notices[1] = { text = "the repository is at " .. now, key = now }
+  end
+  wraith.invocation.finish(ctx.invocation.id, { notices = notices })
+end)
+```
+
+`ctx.data` holds the `session` that makes the request, its `parent` when it is an agent's, `on_screen`, `direct` (the user writes to a working agent) and `continues`: false when the request begins with a new prompt, true when the turn goes on with what a call came to. it is asked once for each request, not for compaction, titles or `model.ask`.
+
+up to 8 `notices` are saved with the conversation, as rows of their own. the assistant reads `text`, cut to what the output of a command may take of the context; the user sees `shown`, of up to 2000 characters, in its place when it is given. they stand before the new prompts, or behind them with `after = true`; in a turn that goes on they come last. one with a `key` is told once in a conversation, under the same keys as [`conversations.tell`](workspace.md#tell-a-conversation). give one whenever the words must not stand there twice: packages are asked again when a request has to be made anew. private values are hidden before the save.
+
+a package cannot hold a request back here: after 2 seconds, or an error, the request goes on without its notices and the status line names it. to change what is sent without saving it, use a [`before_request`](#request-hooks) hook. `wraith.requests.remove(name)` ends it. names and priorities work as those of gates.
+
 ## instructions
 
 `wraith.instructions.add(id, text, { order })`, behind `wraith.capabilities.instructions`, adds a text to what the assistant is told with every chat request, in every conversation, those of agents too:

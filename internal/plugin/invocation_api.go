@@ -150,8 +150,8 @@ func (e *engine) acceptExtensions() {
 			e.acceptedExtensions[definition.Prepare] = true
 		}
 	}
-	for _, gate := range e.manifest.Gates {
-		e.acceptedExtensions[gate.Callback] = true
+	for _, asked := range e.manifest.asked() {
+		e.acceptedExtensions[asked.Callback] = true
 	}
 	if p := e.manifest.Standins; p != nil {
 		e.acceptedExtensions[p.Callback] = true

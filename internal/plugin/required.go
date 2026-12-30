@@ -87,7 +87,7 @@ func (e *engine) judgeReady() {
 	for _, r := range e.release {
 		known := e.declared(r.Name)
 		for _, name := range r.Gates {
-			if e.running(known.Plugin) && !slices.ContainsFunc(e.manifest.Gates, func(g GateDefinition) bool { return g.Name == name && g.Owner == e.packages[known.Plugin].owner }) {
+			if e.running(known.Plugin) && !slices.ContainsFunc(e.manifest.Gates, func(g AskedDefinition) bool { return g.Name == name && g.Owner == e.packages[known.Plugin].owner }) {
 				e.manifest.Unready = r.Name + " did not register its " + name + " check"
 				return
 			}

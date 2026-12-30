@@ -7,18 +7,20 @@ import (
 	"testing"
 )
 
-// TestGatesAreAskedInOrderAndBelongToTheirPackage sorts by priority and then as registered, takes each name once, and
-// takes the gates of a package away with it.
+// TestGatesAreAskedInOrderAndBelongToTheirPackage sorts by priority and then as registered, takes each name once beside
+// the same name before a request, and takes what a package registered away with it.
 func TestGatesAreAskedInOrderAndBelongToTheirPackage(t *testing.T) {
 	r := openTestRuntime(t, `
 local none = function() end
 package.preload.guard = function() return { setup = function()
  wraith.gates.add("guard.first", none, { priority = -5 })
  wraith.gates.add("guard.last", none, { priority = 5 })
+ wraith.requests.before("a", none, { priority = 5 })
 end } end
 wraith.gates.add("b", none)
 wraith.gates.add("a", none)
 wraith.plugins.load("guard")
+wraith.requests.before("first", none)
 for name, call in pairs({
  ["a gate named a exists"] = function() wraith.gates.add("a", none) end,
  ["another package"] = function() wraith.gates.remove("guard.first") end,
@@ -31,12 +33,12 @@ end
 wraith.commands.create("drop", function() wraith.plugins.unload("guard") wraith.gates.remove("a") end)`)
 	names := func() string {
 		var all []string
-		for _, g := range r.Gates() {
-			all = append(all, g.Name)
+		for _, asked := range append(r.Gates(), r.Requests()...) {
+			all = append(all, asked.Name)
 		}
 		return strings.Join(all, " ")
 	}
-	if got := names(); got != "guard.first b a guard.last" {
+	if got := names(); got != "guard.first b a guard.last first a" {
 		t.Fatalf("asked in the order %s", got)
 	}
 
@@ -51,7 +53,7 @@ wraith.commands.create("drop", function() wraith.plugins.unload("guard") wraith.
 	if err := r.Acknowledge(result.Revision, true); err != nil {
 		t.Fatal(err)
 	}
-	if got := names(); got != "b" {
+	if got := names(); got != "b first" {
 		t.Fatalf("left are %s", got)
 	}
 }

@@ -84,7 +84,9 @@ func (e *engine) unloadPlugin(name string) error {
 		e.surfaceStartupBytes = len(encoded)
 	}
 	e.manifest.Hooks = slices.DeleteFunc(e.manifest.Hooks, func(hook HookDefinition) bool { return hook.Owner == record.owner })
-	e.manifest.Gates = slices.DeleteFunc(e.manifest.Gates, func(gate GateDefinition) bool { return gate.Owner == record.owner })
+	for _, all := range []*[]AskedDefinition{&e.manifest.Gates, &e.manifest.Requests} {
+		*all = slices.DeleteFunc(*all, func(definition AskedDefinition) bool { return definition.Owner == record.owner })
+	}
 	e.manifest.Instructions = slices.DeleteFunc(e.manifest.Instructions, func(i Instruction) bool { return i.Owner == record.owner })
 	if p := e.manifest.Standins; p != nil && p.Owner == record.owner {
 		e.manifest.Standins = nil

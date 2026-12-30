@@ -41,8 +41,8 @@ func (a *App) promptReady() bool {
 	return intent.directAt >= 0 || a.appendReady() && a.held == nil && !a.paused()
 }
 
-// advancePrompt takes a waiting prompt on: the hook is asked once, then the prompt is saved and sent. an answer that
-// cannot be used at once is dropped and asked for again, because what it was made from may change meanwhile.
+// advancePrompt takes a waiting prompt on: packages and the hook are asked once, then the prompt is saved and sent. an
+// answer that cannot be used at once is dropped and asked for again, because what it was made from may change meanwhile.
 func (a *App) advancePrompt() tea.Cmd {
 	if a.historyWork != nil || !a.promptReady() || a.admission.withdraw != nil {
 		return nil
@@ -56,6 +56,9 @@ func (a *App) advancePrompt() tea.Cmd {
 		return cmd
 	} else if err != nil {
 		return a.keepPrompt(err.Error(), "/retry or cancel to edit")
+	}
+	if cmd, ready := a.askRequests(false); !ready {
+		return cmd
 	}
 	if a.begin == nil {
 		return a.admitPrompt(nil)
@@ -84,6 +87,7 @@ func (a *App) advancePrompt() tea.Cmd {
 
 // keepPrompt leaves a prompt that could not be sent waiting for another try.
 func (a *App) keepPrompt(why, how string) tea.Cmd {
+	a.dropNotes()
 	a.admission.failed, a.admission.why = true, why
 	a.notice = why + " · " + how
 	return nil
@@ -91,6 +95,7 @@ func (a *App) keepPrompt(why, how string) tea.Cmd {
 
 // cancelAdmission takes a waiting prompt back. a hook that still prepares for it is not listened to any more.
 func (a *App) cancelAdmission() {
+	a.dropNotes()
 	intent := a.admission
 	if intent == nil {
 		return
@@ -128,6 +133,7 @@ func (a *App) promptCandidate(directAt int, extra string) (session.Session, []st
 			candidate.Messages = append(candidate.Messages, after...)
 		}
 	}
+	a.addNotes(&candidate, first)
 	return candidate, released
 }
 
@@ -167,7 +173,7 @@ func (a *App) admitPrompt(add beginning) tea.Cmd {
 		words[intent.directAt] = intent.rawDraft
 		submission = &chatSubmission{Session: candidate.ID, From: len(a.Session.Messages), Messages: candidate.Clone().Messages, Draft: strings.Join(words, "\n\n")}
 	}
-	a.Session, a.admission, a.queued, a.queuedSaved = candidate, nil, nil, nil
+	a.Session, a.admission, a.queued, a.queuedSaved, a.notes.notices = candidate, nil, nil, nil, nil
 	if intent.notice != "" && a.notice == intent.notice {
 		a.notice = ""
 	}

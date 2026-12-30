@@ -45,7 +45,8 @@ type Manifest struct {
 	Providers      []ProviderDefinition
 	Tools          []ToolDefinition
 	Hooks          []HookDefinition
-	Gates          []GateDefinition
+	Gates          []AskedDefinition
+	Requests       []AskedDefinition
 	Instructions   []Instruction
 	Standins       *StandinProvider
 	Surface        []SurfaceMutation

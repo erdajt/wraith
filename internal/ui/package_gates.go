@@ -61,7 +61,7 @@ func (a *App) decides(call *pendingCall) []gate {
 }
 
 // packageGate asks a package. one that was loaded again is another gate, also when nothing in it changed.
-func (a *App) packageGate(runtime *plugin.Runtime, definition plugin.GateDefinition) gate {
+func (a *App) packageGate(runtime *plugin.Runtime, definition plugin.AskedDefinition) gate {
 	return gate{
 		name: definition.Name, revision: fmt.Sprintf("%p %s %d", runtime, definition.Lease, definition.Revision),
 		decide: func(ctx context.Context, call *pendingCall, settle func(decision, error) tea.Cmd) tea.Cmd {

@@ -10,7 +10,7 @@ import (
 
 var errInvocationOwnerRetired = errors.New("invocation owner was unloaded")
 
-// BeginInvocation binds new work to an accepted provider, tool, gate or command completer.
+// BeginInvocation binds new work to an accepted provider, tool, gate, request hook or command completer.
 func (r *Runtime) BeginInvocation(ctx context.Context, request InvocationRequest) (*Invocation, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -25,8 +25,8 @@ func (r *Runtime) BeginInvocation(ctx context.Context, request InvocationRequest
 		for _, tool := range r.manifest.Tools {
 			matched = matched || binding == tool.Binding("run") || tool.Prepare != "" && binding == tool.Binding("prepare")
 		}
-	} else if binding.Kind == "gate" {
-		matched = slices.ContainsFunc(r.manifest.Gates, func(gate GateDefinition) bool { return binding == gate.Binding() })
+	} else if binding.Kind == "gate" || binding.Kind == "request" {
+		matched = slices.ContainsFunc(r.manifest.asked(), func(asked AskedDefinition) bool { return binding == asked.Binding() })
 	} else if binding.Kind == "standins" {
 		matched = r.manifest.Standins != nil && binding == r.manifest.Standins.Binding()
 	} else if binding.Kind == "completion" && request.Completion != nil {

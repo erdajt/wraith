@@ -94,6 +94,27 @@ function wraith.gates.add(name, callback, options) end
 ---@param name string
 function wraith.gates.remove(name) end
 
+---@class Wraith.RequestData
+---@field session string the conversation that makes the request; ctx.session may be another one
+---@field parent string the conversation an agent works for, or empty
+---@field on_screen boolean
+---@field direct boolean the user writes to a working agent
+---@field continues boolean the turn goes on without a new prompt
+---@class Wraith.RequestNotice
+---@field text string what the assistant reads
+---@field shown? string what the user sees instead
+---@field key? string told once in a conversation; one line of at most 128 bytes
+---@field after? boolean behind the new prompts instead of before them
+---@class Wraith.RequestsAPI
+wraith.requests = wraith.requests or {}
+-- asks what the package adds before every request of a turn. behind wraith.capabilities.requests_before.
+---@param name string unique among all packages
+---@param callback fun(ctx: Wraith.Context<Wraith.RequestData>) finishes within 2 seconds with { notices = Wraith.RequestNotice[] }, at most 8, or nothing
+---@param options? { priority?: integer } -10000..10000; lower comes first
+function wraith.requests.before(name, callback, options) end
+---@param name string
+function wraith.requests.remove(name) end
+
 ---@class Wraith.InstructionsAPI
 wraith.instructions = wraith.instructions or {}
 -- adds a text to what the assistant is told in every conversation, or replaces the package's own of that id. behind wraith.capabilities.instructions.

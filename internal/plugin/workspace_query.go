@@ -216,6 +216,11 @@ func (o WorkspaceOptions) startable() error {
 	return nil
 }
 
+// ValidKey reports whether a package may name a message so, that is told once.
+func ValidKey(key string) bool {
+	return len(key) <= 128 && !strings.ContainsFunc(key, unicode.IsControl)
+}
+
 // tellable checks what a conversation is told.
 func (o WorkspaceOptions) tellable() error {
 	switch {
@@ -225,7 +230,7 @@ func (o WorkspaceOptions) tellable() error {
 		return errors.New("a conversation is told a text of at most 64 kib, and the user is shown at most 4 kib")
 	case (o.Key == "") == (o.Job == ""):
 		return errors.New("give either a key of the package or the id of its job, so that nothing is told twice")
-	case len(o.Key) > 128 || strings.ContainsFunc(o.Key, unicode.IsControl):
+	case !ValidKey(o.Key):
 		return errors.New("a key is one printable line of at most 128 bytes")
 	}
 	return o.Row.Validate()

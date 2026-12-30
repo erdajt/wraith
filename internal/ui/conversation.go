@@ -76,6 +76,7 @@ type conversation struct {
 
 	Variables         variables.Snapshot
 	provided          providedValues
+	notes             requestNotes
 	variableInventory string
 
 	label    string
