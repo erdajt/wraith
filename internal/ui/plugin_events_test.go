@@ -64,14 +64,14 @@ func TestAStateIsAnnouncedAfterAChainThatWasTooLong(t *testing.T) {
 				}
 				if _, ok := msg.(pluginResultMsg); ok {
 					results++
-					if name == "busy" && results < 12 {
+					if name == "busy" && results < 20 {
 						a.Session.Title = fmt.Sprintf("title %d", results)
 					}
 				}
 				_, cmd = a.Update(msg)
 				waiting = append(waiting, cmd)
 			}
-			if name == "busy" && (a.notice != "title 11" || results < 12) {
+			if name == "busy" && (a.notice != "title 19" || results < 20) {
 				t.Fatalf("the last state was not told after %d results: %s", results, a.notice)
 			}
 			if name == "own" && (a.notice != errPluginChain.Error() || results > 40) {

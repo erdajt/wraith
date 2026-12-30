@@ -162,6 +162,7 @@ type App struct {
 	eventsOvertaken        []string
 	chainEnded             time.Time
 	chainWakes             bool
+	chainEnds              int
 	latestUser             latestUserCache
 	pictures               io.Writer
 	picturesSent           map[int]bool
