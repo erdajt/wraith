@@ -23,6 +23,9 @@ func response(body string) *http.Response {
 func fixture(t *testing.T) *App {
 	t.Helper()
 	root := t.TempDir()
+	if err := os.Mkdir(root+"/config", 0700); err != nil {
+		t.Fatal(err)
+	}
 	c := config.Default()
 	c.Tips = true
 	c.ReplyLimit = 2048

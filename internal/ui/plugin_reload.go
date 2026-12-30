@@ -3,6 +3,7 @@ package ui
 import (
 	"context"
 	"errors"
+	"os"
 	"path/filepath"
 	"strings"
 
@@ -36,7 +37,8 @@ func LoadPlugin(ctx context.Context, directory string, c config.Config, location
 	return loadPlugin(ctx, directory, c, &variables.Hidden{}, locations...)
 }
 
-// loadPlugin opens the packages with what earlier ones of this run have hidden.
+// loadPlugin opens the packages with what earlier ones of this run have hidden. a first start has no folder yet for the
+// lock of the manager.
 func loadPlugin(ctx context.Context, directory string, c config.Config, hidden *variables.Hidden, locations ...config.Paths) (*plugin.Runtime, error) {
 	paths, err := config.Locations()
 	if err != nil {
@@ -49,6 +51,9 @@ func loadPlugin(ctx context.Context, directory string, c config.Config, hidden *
 		if locations[0].Cache != "" {
 			paths.Cache = locations[0].Cache
 		}
+	}
+	if err := os.MkdirAll(directory, 0o700); err != nil {
+		return nil, err
 	}
 	manifest, err := distribution.Defaults(2)
 	if err != nil {

@@ -90,6 +90,20 @@ end)`)
 	}
 }
 
+// TestAFirstStartHasItsPackages where not even the folder of the configuration is there.
+func TestAFirstStartHasItsPackages(t *testing.T) {
+	root := t.TempDir()
+	paths := config.Paths{Config: root + "/config", Data: root + "/data", Cache: root + "/cache"}
+	r, err := LoadPlugin(t.Context(), paths.Config, config.Default(), paths)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+	if m := r.Manifest(); strings.Contains(m.Unready, "wraith.manager") || len(m.Diagnostics) != 0 {
+		t.Fatalf("%q %q", m.Unready, m.Diagnostics)
+	}
+}
+
 // TestAConfigurationWithoutItsPackagesSaysSo looks at the manager itself, however init.lua came to leave it out, and
 // a reload keeps the running packages then.
 func TestAConfigurationWithoutItsPackagesSaysSo(t *testing.T) {
