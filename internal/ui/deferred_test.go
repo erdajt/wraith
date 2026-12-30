@@ -297,6 +297,9 @@ func TestDeferredReplacementKeepsNewInput(t *testing.T) {
 				if submit && a.notice != "stopped · /retry" {
 					t.Fatalf("the stop is told as %q", a.notice)
 				}
+				if a.runCommand("retry"); submit && (!a.busy || a.notice != "") {
+					t.Fatalf("asked again it still says %q", a.notice)
+				}
 			})
 		}
 	}

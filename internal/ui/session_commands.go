@@ -168,7 +168,7 @@ func (a *App) sessionCommand(name, arg string) tea.Cmd {
 		}
 		a.discardEditor()
 		a.endDrafts("cancelled", a.partial.Content)
-		a.agentStopped, a.toolCalls, a.refused = false, 0, 0
+		a.agentStopped, a.toolCalls, a.refused, a.notice = false, 0, 0, ""
 		return a.continueEvidence()
 	case "quit", "q":
 		return a.quit()
