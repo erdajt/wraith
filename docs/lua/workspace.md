@@ -421,7 +421,7 @@ behind `wraith.capabilities.job_event_labels`, each item of `jobs_changed` also 
 | `messages` | how many messages it has |
 | `started_ms` | when a conversation beside the user's own began what it does now, in unix milliseconds |
 
-`rested` lists each conversation beside the user's own that came to rest since the last event: `id`, `parent`, the `run` it did for a package, `reason` and `error` as they are [saved](#run-a-conversation), `answered` when it ended with a reply, and `messages`. one that rested twice is listed twice. a conversation at rest is no item unless it is on screen. at most 128 ends are kept, and none while the package is unloaded or across `/reload`: what a run became is saved with its conversation.
+`rested` lists each conversation beside the user's own that came to rest since the last event: `id`, `parent`, the `run` it did for a package, `reason` and `error` as they are [saved](#run-a-conversation), `answered` when it ended with a reply, `messages`, and `elapsed_ms` since it was opened. one that rested twice is listed twice. a conversation at rest is no item unless it is on screen. at most 128 ends are kept, and none while the package is unloaded or across `/reload`: what a run became is saved with its conversation.
 
 ```lua
 wraith.events.on("conversations_changed", function(ctx)

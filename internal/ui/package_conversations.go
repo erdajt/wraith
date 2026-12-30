@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/erdajt/wraith/internal/plugin"
@@ -262,6 +263,9 @@ func (a *App) noteRest(reason, why string, answered bool) {
 	}
 	if a.run != "" {
 		item["run"] = a.run
+	}
+	if !a.conversation.started.IsZero() {
+		item["elapsed_ms"] = time.Since(a.conversation.started).Milliseconds()
 	}
 	if reason != "replied" {
 		item["error"] = why
