@@ -234,7 +234,7 @@ func (a *App) unrecorded(result toolReplyMsg) {
 			a.notice += " · " + a.pathShown(c.target) + " was replaced and has no row · inspect the file before retrying"
 			return
 		}
-		a.notice += " · " + a.pathShown(c.target) + " was changed and has no row · /undo takes it back"
+		a.notice += " · " + a.pathShown(c.target) + " was changed and has no row"
 	}
 }
 

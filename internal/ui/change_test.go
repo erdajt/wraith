@@ -19,7 +19,8 @@ const putTool = `wraith.tools.register("put",{
  prepare=function(ctx) wraith.invocation.finish(ctx.invocation.id,{change=ctx.data.arguments}) end,
  run=function(ctx)
   local path=ctx.data.arguments.path
-  wraith.invocation.finish(ctx.invocation.id,{text="wrote "..path,summary="put "..path})
+  local change=ctx.data.change
+  wraith.invocation.finish(ctx.invocation.id,{text="wrote "..path,summary="put "..path.." · +"..change.added.." −"..change.removed})
  end
 })`
 
@@ -42,7 +43,7 @@ func put(a *App, path, content string) tea.Cmd {
 }
 
 // TestAChangeToAFileKeepsItsModeAndIsUndone and the row keeps the diff. the assistant reads the tool's own words, and
-// /undo gives the file back what it held and tells the assistant.
+// a restore gives the file back what it held and tells the assistant.
 func TestAChangeToAFileKeepsItsModeAndIsUndone(t *testing.T) {
 	a, seen := changing(t)
 	cwd, err := os.Getwd()
@@ -75,7 +76,7 @@ func TestAChangeToAFileKeepsItsModeAndIsUndone(t *testing.T) {
 			return err
 		}
 		written, writtenMode = string(data), info.Mode().Perm()
-		loop(func() tea.Cmd { return a.runCommand("undo") })
+		loop(func() tea.Cmd { return takeBack(a) })
 		if err := settled(ctx, loop, func() bool { return a.historyWork == nil }); err != nil {
 			return err
 		}
@@ -89,7 +90,7 @@ func TestAChangeToAFileKeepsItsModeAndIsUndone(t *testing.T) {
 			if last.Role != "notice" || !strings.Contains(last.Content, "files restored: notes.txt") {
 				undoErr = errors.New("undo lost its notice")
 			}
-			return a.runCommand("undo")
+			return takeBack(a)
 		})
 		if undoErr != nil {
 			return undoErr
@@ -282,7 +283,7 @@ func TestUndoGoesBackToWhatTheUserLeftBetweenTwoChanges(t *testing.T) {
 		if err := settled(ctx, loop, func() bool { return !a.busy && a.made() == nil }); err != nil {
 			return err
 		}
-		loop(func() tea.Cmd { return a.runCommand("undo") })
+		loop(func() tea.Cmd { return takeBack(a) })
 		return settled(ctx, loop, func() bool { return a.historyWork == nil })
 	})
 	history, err := a.Store.FileHistory(a.Session.ID)

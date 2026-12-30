@@ -15,7 +15,7 @@ func TestPublicUndoHandsFailedOutcomeToRecoveryWithoutReplay(t *testing.T) {
 			a, initial := historyUndoFixture(t)
 			seen := modelCalls(a, func(string) string { return "unexpected" })
 			path := initial.Records[2].Path
-			runWorkspace(t, a, a.runCommand("undo"), func(ctx context.Context, loop func(func() tea.Cmd)) error {
+			runWorkspace(t, a, takeBack(a), func(ctx context.Context, loop func(func() tea.Cmd)) error {
 				for step := range 3 {
 					ready, err := captureReady(ctx, a, loop)
 					if err != nil {

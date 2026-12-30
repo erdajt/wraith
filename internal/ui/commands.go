@@ -101,8 +101,6 @@ func (a *App) runNativeCommand(name, arg string) tea.Cmd {
 		return a.openJobs()
 	case "background":
 		return a.backgroundWaited()
-	case "undo":
-		return a.undoChanges()
 	case "file-recovery":
 		return a.openHistoryRecovery()
 	case "history":

@@ -116,7 +116,7 @@ func TestPublicCapturedTurnKeepsAcceptedBoundaryAndRestoresAfterResume(t *testin
 				resumeErr = fmt.Errorf("resume lost the saved root: %s · %s", a.Session.ID, a.notice)
 				return nil
 			}
-			return a.runCommand("undo")
+			return takeBack(a)
 		})
 		if resumeErr != nil {
 			return resumeErr
@@ -135,7 +135,7 @@ func TestPublicCapturedTurnKeepsAcceptedBoundaryAndRestoresAfterResume(t *testin
 				return fmt.Errorf("undo lineage: %+v", record)
 			}
 		}
-		loop(func() tea.Cmd { return a.runCommand("undo") })
+		loop(func() tea.Cmd { return takeBack(a) })
 		if err := settled(ctx, loop, func() bool { return a.historyWork == nil }); err != nil {
 			return err
 		}
@@ -151,7 +151,7 @@ func TestPublicCapturedTurnKeepsAcceptedBoundaryAndRestoresAfterResume(t *testin
 
 func TestPublicFreshUndoDoesNotCreateHistory(t *testing.T) {
 	a := fixture(t)
-	a.runCommand("undo")
+	takeBack(a)
 	drain(t, a)
 	if _, err := a.Store.FileHistory(a.Session.ID); !errors.Is(err, os.ErrNotExist) || a.historyWork != nil || a.Session.FileHistory != "" {
 		t.Fatalf("fresh undo created authority or retained failed work: %v %s", err, a.notice)

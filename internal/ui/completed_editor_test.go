@@ -85,7 +85,7 @@ func TestCompletedFileRowEditsOriginalCurrentFile(t *testing.T) {
 		if err := settled(ctx, loop, func() bool { return !a.busy }); err != nil {
 			return err
 		}
-		loop(func() tea.Cmd { return a.runCommand("undo") })
+		loop(func() tea.Cmd { return takeBack(a) })
 		return settled(ctx, loop, func() bool { return a.historyWork == nil })
 	}, strings.NewReader(""))
 	if data, err := os.ReadFile(file); err != nil || string(data) != "private edited contents\n" {
@@ -203,7 +203,7 @@ func TestCompletedFileEditorFailureAndOwnership(t *testing.T) {
 					return err
 				}
 				if state == "newline" {
-					loop(func() tea.Cmd { return a.runCommand("undo") })
+					loop(func() tea.Cmd { return takeBack(a) })
 					return settled(ctx, loop, func() bool { return a.historyWork == nil })
 				}
 				return nil

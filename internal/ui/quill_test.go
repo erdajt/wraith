@@ -250,9 +250,13 @@ func TestShippedFileToolsGuardWhatTheAssistantHasNotSeen(t *testing.T) {
 		if text, _ := call("write", `{"path":"plan.md","content":"newer still\n"}`); !strings.Contains(text, "replaced plan.md") {
 			t.Errorf("a file as the conversation's own change left it:\n%s", text)
 		}
-		keep(t, a, "plan.md", "changed by the user meanwhile\n")
+		keep(t, a, "plan.md", "newer STILL\n")
 		if text, _ := call("write", `{"path":"plan.md","content":"again\n"}`); !strings.Contains(text, "plan.md is not as you last had it") {
 			t.Errorf("a file changed behind the conversation:\n%s", text)
+		}
+		call("edit", `{"path":"plan.md","old_string":"STILL","new_string":"now"}`)
+		if text, _ := call("write", `{"path":"plan.md","content":"again\n"}`); !strings.Contains(text, "plan.md is not as you last had it") {
+			t.Errorf("an edit of a file changed behind the conversation let it be replaced whole:\n%s", text)
 		}
 
 		spread := `{"path":"merge.js","content":"const merged = { ...existingConfig, ...overrides };\nfunction rest(...remaining) {\n  return [...remaining];\n}\n"}`

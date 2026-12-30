@@ -54,7 +54,7 @@ func TestWhatTheUserDecidesOnIsWhatHappensToAFile(t *testing.T) {
 		"a reading in auto":       {mode: "auto", tool: "read", arguments: `{"path":"notes.txt"}`, told: "1\tone"},
 		"a change":                {tool: "edit", arguments: edit, steps: []string{"apply ? +1"}, told: "replaced 1 place", holds: "1\ntwo private.example\n"},
 		"a change rejected":       {tool: "edit", arguments: edit, steps: []string{"reject"}, told: "the user declined the change to notes.txt"},
-		"a change edited":         {tool: "edit", arguments: edit, steps: []string{"edit = mine"}, told: "the user", holds: "mine\n"},
+		"a change edited":         {tool: "edit", arguments: edit, steps: []string{"edit = mine"}, told: "read it before you change it again.\nthe user changed your text", holds: "mine\n"},
 		"a change to another":     {tool: "edit", arguments: edit, steps: []string{"apply"}, during: "another\n", told: "changed while the change waited: read it again", holds: "another\n"},
 		"a change with a value":   {tool: "edit", arguments: `{"path":"notes.txt","old_string":"two wraith::TARGET","new_string":"wraith::TARGET"}`, steps: []string{"apply ? private.example"}, told: "wraith::TARGET", holds: "one\nprivate.example\n"},
 		"a change that is none":   {tool: "edit", arguments: `{"path":"notes.txt","old_string":"three","new_string":"3"}`, told: "old_string is not in notes.txt"},
@@ -153,4 +153,52 @@ func read(t *testing.T, path string) string {
 		t.Fatal(err)
 	}
 	return string(data)
+}
+
+// TestUndoSaysWhatBecameOfEachFile of the last turn that changed any, and leaves alone what the user changed since.
+func TestUndoSaysWhatBecameOfEachFile(t *testing.T) {
+	a := filing(t, "auto")
+	path, other := keep(t, a, "notes.txt", "one\n"), filepath.Join(a.Directory, "new.txt")
+	edit, write := `{"path":"notes.txt","old_string":"one","new_string":"two"}`, `{"path":"new.txt","content":"made\n"}`
+	runWorkspace(t, a, nil, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+		for _, turn := range []struct {
+			edit, write bool
+			users, says string
+			holds, made string
+		}{
+			{says: "nothing is left to undo in the last turn that changed files", holds: "one\n"},
+			{edit: true, says: "notes.txt holds what it held before the last turn", holds: "one\n"},
+			{edit: true, write: true, says: "2 files hold what they held before the last turn", holds: "one\n"},
+			{edit: true, write: true, users: "mine\n", says: "notes.txt holds what it held before the last turn · left alone, changed since: new.txt", holds: "one\n", made: "mine\n"},
+			{edit: true, users: "\n", says: "nothing undone · changed since the assistant wrote them: notes.txt", holds: "six\n", made: "mine\n"},
+		} {
+			loop(func() tea.Cmd { a.generation, a.toolCalls = session.ID(), 0; return nil })
+			for tool, arguments := range map[string]string{"edit": edit, "write": write} {
+				if tool == "edit" && !turn.edit || tool == "write" && !turn.write {
+					continue
+				}
+				count := 0
+				loop(func() tea.Cmd { count = len(answers(a)); a.agentStopped = false; return calls(a, tool, arguments) })
+				if err := settled(ctx, loop, func() bool { return !a.busy && a.taken() == nil && len(answers(a)) == count+1 }); err != nil {
+					return err
+				}
+			}
+			switch turn.users {
+			case "mine\n":
+				keep(t, a, "new.txt", turn.users)
+			case "\n":
+				keep(t, a, "notes.txt", "six\n")
+			}
+
+			loop(func() tea.Cmd { a.notice = ""; return a.runCommand("undo") })
+			if err := settled(ctx, loop, func() bool { return a.notice == turn.says }); err != nil {
+				return fmt.Errorf("%s, not %s", a.notice, turn.says)
+			}
+			made, _ := os.ReadFile(other)
+			if held := read(t, path); held != turn.holds || string(made) != turn.made {
+				return fmt.Errorf("%s: the files hold %q and %q", turn.says, held, made)
+			}
+		}
+		return nil
+	}, strings.NewReader(""))
 }

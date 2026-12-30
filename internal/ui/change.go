@@ -154,13 +154,12 @@ func (a *App) finishChange(result toolReplyMsg, outcome fileMutation) tea.Cmd {
 			done.Title = "created " + a.pathShown(c.target)
 		}
 	}
-	done.Title += fmt.Sprintf(" · +%d −%d", c.added, c.removed)
 	done.Diff = a.Variables.Redact(c.unified)
 	if kept, cut := shortDiff(done.Diff); cut {
 		done.Diff = kept + diffCut
 	}
 	if c.edited {
-		done.Output += "\nthe user changed your text before saving it, so the file does not hold exactly what you wrote: read it before you change it again."
+		done.Output += "\nthe user changed your text before it was written."
 	}
 	result.evidence = &done
 	return a.finishCall(result)
@@ -194,12 +193,4 @@ func writeChange(c *fileChange) fileMutation {
 		}
 	}
 	return outcome
-}
-
-// undoChanges restores the latest captured assistant turn through durable history.
-func (a *App) undoChanges() tea.Cmd {
-	if a.busy && a.historyWork == nil {
-		return a.afterTurn("undo", "the undo", a.undoChanges)
-	}
-	return a.startHistoryUndo(a.Config.Execution.FileHistoryBytes, a.Config.Execution.FileHistoryRecords)
 }

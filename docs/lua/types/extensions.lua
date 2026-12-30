@@ -262,6 +262,7 @@ function wraith.providers.unregister(name) end
 ---@field hidden? boolean for a tool that hides: a gate keeps the output from the assistant
 ---@field rest? boolean for a tool answered in place: a gate lets the turn wait for the user after this call
 ---@field changed? string for a tool answered in place: who changed the call after the assistant made it, or empty
+---@field change? {added: integer, removed: integer, edited: boolean} what the change of the call does to its file; edited when the user changed the text; behind wraith.capabilities.tool_change_counts
 ---@class Wraith.PrepareInput
 ---@field id string of the call
 ---@field arguments table resolved local values

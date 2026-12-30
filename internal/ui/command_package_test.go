@@ -420,7 +420,7 @@ func TestARequestHasToBeFinished(t *testing.T) {
 	}
 }
 
-// TestACommandKeepsTheFilesItWrites so that /undo puts back what was there before.
+// TestACommandKeepsTheFilesItWrites so that a restore puts back what was there before.
 func TestACommandKeepsTheFilesItWrites(t *testing.T) {
 	for name, c := range map[string]struct{ command, file string }{
 		"redirect":       {"echo new > kept", "kept"},
@@ -455,7 +455,7 @@ func TestACommandKeepsTheFilesItWrites(t *testing.T) {
 				if now, err := os.ReadFile(kept); err != nil || string(now) != "new\n" {
 					return fmt.Errorf("the command wrote %q, %v", now, err)
 				}
-				loop(func() tea.Cmd { return a.runCommand("undo") })
+				loop(func() tea.Cmd { return takeBack(a) })
 				return settled(ctx, loop, func() bool {
 					now, err := os.ReadFile(kept)
 					return err == nil && string(now) == "old\n" && a.historyWork == nil

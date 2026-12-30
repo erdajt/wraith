@@ -41,7 +41,7 @@ func holds(a *App) (release func() tea.Cmd) {
 	}
 }
 
-// TestTheFilesOfAPackagesJobAreKept shares their rows in the save that holds the reply, and puts them back on /undo.
+// TestTheFilesOfAPackagesJobAreKept shares their rows in the save that holds the reply, and puts them back.
 func TestTheFilesOfAPackagesJobAreKept(t *testing.T) {
 	a, sent, notes := workingIn(t)
 	a.environmentCommand("set PART=made", false)
@@ -67,7 +67,7 @@ func TestTheFilesOfAPackagesJobAreKept(t *testing.T) {
 		if now, _ := os.ReadFile(notes); string(now) != "after\n" {
 			return errors.New("the command did not write")
 		}
-		loop(func() tea.Cmd { return a.runCommand("undo") })
+		loop(func() tea.Cmd { return takeBack(a) })
 		return settled(ctx, loop, func() bool { return a.historyWork == nil })
 	})
 	if now, _ := os.ReadFile(notes); string(now) != "before\n" {
@@ -109,7 +109,7 @@ func TestAPackageRunsALongCommand(t *testing.T) {
 		if now, _ := os.ReadFile(notes); string(now) != text {
 			return fmt.Errorf("the file holds %d bytes", len(now))
 		}
-		loop(func() tea.Cmd { return a.runCommand("undo") })
+		loop(func() tea.Cmd { return takeBack(a) })
 		return settled(ctx, loop, func() bool { return a.historyWork == nil })
 	})
 	if now, _ := os.ReadFile(notes); string(now) != "before\n" {

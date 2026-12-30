@@ -114,7 +114,7 @@ end)
 
 `wraith::NAME` in `command` is filled in and quoted by the workspace, so the package does not need the value. what is left out comes from the settings, or from what the call was prepared with. `data` is at most 2 KiB of json: it is saved with the job and comes back as `data`, beside `owner`, the name of the package. the assistant can read the output only with `share_output = true`, and it never sees `data`. nobody is asked before the command runs: a package is code you trust, and a tool runs only after its call passed the [gates](extensions.md#gates).
 
-`writes`, behind `wraith.capabilities.jobs_writes`, names up to 16 files the command writes, so that `/undo` and going back to an earlier prompt can put them back:
+`writes`, behind `wraith.capabilities.jobs_writes`, names up to 16 files the command writes, so that [`files.restore`](#the-files-of-a-turn) and going back to an earlier prompt can put them back:
 
 ```lua
 wraith.jobs.start({ command = "sort -o names.txt names.txt", writes = { "names.txt" } }, function(ctx)
