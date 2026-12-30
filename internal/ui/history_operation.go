@@ -12,6 +12,7 @@ type historyOperation struct {
 	owner          *conversation
 	intent         *promptAdmission
 	settle         func(beginning, error) tea.Cmd
+	again          func() tea.Cmd
 	root           string
 	live, required bool
 	storage        store.Store

@@ -23,11 +23,12 @@ type promptHistoryMsg struct {
 
 // beginFiles reads the file history of the root conversation before prompts are saved, so that the files can be put
 // back to where they stood at each of them. it is asked only while no other file history is held.
-func (a *App) beginFiles(ctx context.Context, settle func(beginning, error) tea.Cmd) tea.Cmd {
-	ctx, cancel := context.WithCancel(ctx)
+func (a *App) beginFiles(admitted context.Context, settle func(beginning, error) tea.Cmd) tea.Cmd {
+	ctx, cancel := context.WithCancel(admitted)
 	phase := &historyPhase{cancel: cancel, result: make(chan historyResult, 1)}
 	request := a.newHistoryOperation()
 	request.intent, request.settle, request.phase = a.admission, settle, phase
+	request.again = func() tea.Cmd { return a.beginFiles(admitted, settle) }
 	a.prepareHistoryReadiness(request)
 	a.historyWork = request
 	a.workers.Add(1)
@@ -40,7 +41,8 @@ func (a *App) beginFiles(ctx context.Context, settle func(beginning, error) tea.
 }
 
 // finishPromptHistory answers for the prompts the history was read for, if they still wait. what is known about it
-// counts from here on: results of commands that waited for it are told with the prompts.
+// counts from here on: results of commands that waited for it are told with the prompts. when another conversation of the
+// same root changed it meanwhile it is read again.
 func (a *App) finishPromptHistory(m promptHistoryMsg) tea.Cmd {
 	if !a.retireHistory(m.read) {
 		return nil
@@ -54,11 +56,14 @@ func (a *App) finishPromptHistory(m promptHistoryMsg) tea.Cmd {
 	var cmd tea.Cmd
 	if owner.admission == intent {
 		cmd = a.within(owner, func() tea.Cmd {
-			if !a.readinessCurrent(m.read.readiness) {
-				m.err = errors.New("conversation history references changed during prompt preparation")
-			} else {
+			switch {
+			case a.readinessCurrent(m.read.readiness):
 				a.readiness.known, a.readiness.failed = true, m.err != nil
 				a.readiness.available = m.available
+			case m.read.storage == a.Store:
+				return m.read.again()
+			default:
+				m.err = errors.New("conversation history references changed during prompt preparation")
 			}
 			return m.read.settle(a.checkpoints(m, intent.newTurn), m.err)
 		})

@@ -116,6 +116,8 @@ func TestMissingReferencedHistoryCannotBecomeFresh(t *testing.T) {
 	}
 }
 
+// TestDormantRootReferenceRejectsInterveningSessionSave reads the root again that left the workspace, and refuses one that
+// was saved while it was read.
 func TestDormantRootReferenceRejectsInterveningSessionSave(t *testing.T) {
 	a := fixture(t)
 	seen := modelCalls(a, func(string) string { return "done" })
@@ -124,10 +126,9 @@ func TestDormantRootReferenceRejectsInterveningSessionSave(t *testing.T) {
 	result := a.listen()()
 	a.sessionCommand("clear", "")
 	a.Update(result)
-	if child.admission == nil || !child.admission.failed {
+	if child.admission == nil || child.admission.failed || a.historyWork == nil || a.historyWork.live || len(users(child.Session)) != 0 {
 		t.Fatal("removed live root used a stale owner snapshot")
 	}
-	a.within(child, func() tea.Cmd { return a.runCommand("retry") })
 	result = a.listen()()
 	a.resume(root)
 	a.runCommand("pin changed during dormant read")
@@ -173,6 +174,28 @@ func TestARootSavedWhileItIsReadIsReadAgain(t *testing.T) {
 			return
 		default:
 		}
+	}
+}
+
+// TestAPromptReadsTheFileHistoryAgainThatChangedMeanwhile lets the conversation on screen get its first file history
+// while the prompt of its agent waits for it.
+func TestAPromptReadsTheFileHistoryAgainThatChangedMeanwhile(t *testing.T) {
+	a := fixture(t)
+	replies(a, func(string) string { return "done" })
+	c := begin(t, a, conversationSpec{Prompt: "look"})
+	first := a.historyWork
+	if first == nil || first.owner != c || first.required {
+		t.Fatalf("the agent reads no new file history: %+v", first)
+	}
+	a.Session.FileHistory = a.Session.ID
+	history := session.FileHistory{Version: 1, Root: a.Session.ID, Low: 1, Next: 1}
+	if err := errors.Join(a.Store.SaveFileHistory(history), a.Store.Save(a.Session)); err != nil {
+		t.Fatal(err)
+	}
+
+	report := ended(t, a, c)
+	if report.Reason != "replied" || !slices.Equal(users(c.Session), []string{"look"}) || c.Session.FileHistory != a.Session.ID {
+		t.Fatalf("the agent did not start: %+v", report)
 	}
 }
 
