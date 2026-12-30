@@ -97,7 +97,7 @@ function wraith.gates.remove(name) end
 ---@field session string the conversation that makes the request; ctx.session may be another one
 ---@field parent string the conversation an agent works for, or empty
 ---@field on_screen boolean
----@field direct boolean the user writes to a working agent
+---@field direct boolean the user writes in a conversation beside their own
 ---@field continues boolean the turn goes on without a new prompt
 ---@class Wraith.RequestNotice
 ---@field text string what the assistant reads

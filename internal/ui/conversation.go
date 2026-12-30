@@ -83,6 +83,7 @@ type conversation struct {
 	failing  bool
 	ended    bool
 	direct   bool
+	started  time.Time
 	progress func(string)
 	told     int
 }

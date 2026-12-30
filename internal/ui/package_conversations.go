@@ -232,10 +232,14 @@ func (a *App) conversationItems() []any {
 		if c.busy {
 			source = activitySource{subject: c.phase, fallback: "working"}
 		}
-		items = append(items, map[string]any{
+		item := map[string]any{
 			"id": c.Session.ID, "parent": c.Session.Parent, "label": c.Session.Label, "title": c.Session.Title,
 			"state": state, "phase": source.text(c), "on_screen": c == a.shown, "messages": len(c.Session.Messages),
-		})
+		}
+		if !c.ended && !c.started.IsZero() {
+			item["started_ms"] = c.started.UnixMilli()
+		}
+		items = append(items, item)
 	}
 	slices.SortFunc(items, func(left, right any) int {
 		return strings.Compare(left.(map[string]any)["id"].(string), right.(map[string]any)["id"].(string))

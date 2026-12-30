@@ -107,6 +107,7 @@
 ---@field commands_waited integer those of them a turn of the assistant waits for
 ---@field agents_asking integer
 ---@field agent string the name of the agent on screen, or empty in the user's own conversation
+---@field label string the name of the conversation on screen, or empty in the user's own
 ---@field conversation string the id of the user's own conversation
 ---@field session string the id of the conversation on screen
 ---@field values table<string, table<string, Wraith.StatusValue>> what packages published with wraith.status.set, by package and key

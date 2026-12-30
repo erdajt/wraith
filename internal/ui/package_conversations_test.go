@@ -542,7 +542,7 @@ func TestAPackageHearsWhatConversationsDo(t *testing.T) {
 wraith.events.on("conversations_changed", function(ctx)
  local seen = {}
  for _, c in ipairs(ctx.data.items) do
-  seen[#seen + 1] = table.concat({ c.label, c.state, c.phase, tostring(c.on_screen), c.messages }, "/")
+  seen[#seen + 1] = table.concat({ c.label, c.state, c.phase, tostring(c.on_screen), c.messages, c.started_ms and "begun" or "" }, "/")
  end
  table.sort(seen)
  local ends = {}
@@ -576,7 +576,7 @@ end)`)
 		if err := sent(ctx, seen, "take your time"); err != nil {
 			return err
 		}
-		if err := reads("open", "/resting//true/0 scout/working/connecting/false/1"); err != nil {
+		if err := reads("open", "/resting//true/0/ scout/working/connecting/false/1/begun"); err != nil {
 			return err
 		}
 		loop(func() tea.Cmd {
@@ -585,7 +585,7 @@ end)`)
 			a.lastKey = time.Now().Add(time.Hour)
 			return nil
 		})
-		if err := reads("open", "/resting//true/0 scout/asking/connecting/false/1"); err != nil {
+		if err := reads("open", "/resting//true/0/ scout/asking/connecting/false/1/begun"); err != nil {
 			return err
 		}
 		loop(func() tea.Cmd { a.background[first.ID].held = nil; return nil })
@@ -595,8 +595,59 @@ end)`)
 		if err := reads("rested", first.ID+"/"+a.Session.ID+"/"+first.Run+"/stopped/stopped by crew/false/1"); err != nil {
 			return err
 		}
-		return reads("open", "/resting//true/0")
+		return reads("open", "/resting//true/0/")
 	})
+}
+
+// TestAPackageHearsThatTheUserWritesToAConversation that works and to one at rest, and which one is on screen.
+func TestAPackageHearsThatTheUserWritesToAConversation(t *testing.T) {
+	a := pluginFixture(t, crew+`
+wraith.requests.before("speaks", function(ctx)
+ local notices = {}
+ if ctx.data.direct then notices[1] = { text = "the user is in " .. ctx.status.label } end
+ wraith.invocation.finish(ctx.invocation.id, { notices = notices })
+end)`)
+	release := make(chan struct{})
+	seen := modelCalls(a, func(all string) string {
+		if !strings.Contains(all, "and now") {
+			<-release
+		}
+		return "noted"
+	})
+	var last string
+	runWorkspace(t, a, nil, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+		first, err := asksFor(ctx, a, loop, "create", `{ label = "scout", text = "take your time" }`)
+		if err != nil {
+			return err
+		}
+		writes := func(text string) {
+			loop(func() tea.Cmd {
+				a.resume(first.ID)
+				a.Prompt.Set(text)
+				return a.submit()
+			})
+		}
+		rests := func() bool { return len(a.background) == 0 }
+		if err := sent(ctx, seen, "take your time"); err != nil {
+			return err
+		}
+		writes("and now")
+		close(release)
+		if err := settled(ctx, loop, rests); err != nil {
+			return err
+		}
+		writes("once more")
+		return settled(ctx, loop, func() bool { return rests() && len(a.shown.Session.Messages) > 6 })
+	})
+	for _, m := range a.shown.Session.Messages {
+		if m.Content != userSpeaks {
+			last += m.Role + ": " + m.Content + "\n"
+		}
+	}
+	want := "user: take your time\nassistant: noted\nnotice: the user is in scout\nuser: and now\nassistant: noted\nnotice: the user is in scout\nuser: once more\nassistant: noted\n"
+	if last != want {
+		t.Fatalf("the conversation reads\n%s\nnot\n%s", last, want)
+	}
 }
 
 // TestEveryEndIsToldOnce also when a conversation rests twice before a package can listen.

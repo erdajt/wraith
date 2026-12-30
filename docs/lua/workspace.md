@@ -394,7 +394,7 @@ behind `wraith.capabilities.status`, every callback gets `ctx.status`: what a st
 | `tokens`, `context` | what the conversation on screen takes of its context, estimated, and the limit |
 | `agents` | the agents of your conversation, at most the 64 started last: `id`, `name`, `state` (`working`, `asks you`, `at rest`), `on_screen`, and for one that works `job`, `phase`, `busy`, `messages` |
 | `agents_working`, `agents_asking` | counts of the two |
-| `agent`, `conversation`, `session`, `title` | the name of the agent on screen or empty, the id of your own conversation, and the id and the title of the one on screen |
+| `agent`, `label`, `conversation`, `session`, `title` | the name of the agent on screen or empty, twice, the id of your own conversation, and the id and the title of the one on screen |
 | `commands_running`, `commands_waited` | commands that still run, and those of them a turn of the assistant waits for |
 | `width`, `tips` | the terminal's columns, and whether the user wants keys named on screen |
 | `palette`, `background` | the theme's colours as hex (`bg`, `fg`, `muted`, `accent`, `second`, `border`, `warn`, `variable`), for a display that mixes its own from them, and `theme` or `inherit`: whether the theme's background is drawn or the terminal's is kept. `bg` is the theme's either way |
@@ -425,6 +425,7 @@ behind `wraith.capabilities.job_event_labels`, each item of `jobs_changed` also 
 | `phase` | what it is doing in a few words, or empty |
 | `on_screen` | whether the user is looking at it |
 | `messages` | how many messages it has |
+| `started_ms` | when a conversation beside the user's own began what it does now, in unix milliseconds |
 
 `rested` lists each conversation beside the user's own that came to rest since the last event: `id`, `parent`, the `run` it did for a package, `reason` and `error` as they are [saved](#run-a-conversation), `answered` when it ended with a reply, and `messages`. one that rested twice is listed twice. a conversation at rest is no item unless it is on screen. at most 128 ends are kept, and none while the package is unloaded or across `/reload`: what a run became is saved with its conversation.
 

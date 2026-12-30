@@ -175,7 +175,7 @@ func (a *App) tell(text string) tea.Cmd {
 	saved := a.queuedPromptClaim()
 	cmd := a.within(a.home, func() tea.Cmd {
 		var start tea.Cmd
-		woken, start, err = a.startConversation(conversationSpec{Prompt: text, Resume: resting.Session.ID, Notice: userSpeaks, savedDraft: saved}, nil)
+		woken, start, err = a.startConversation(conversationSpec{Prompt: text, Resume: resting.Session.ID, Notice: userSpeaks, savedDraft: saved, direct: true}, nil)
 		return start
 	})
 	if err != nil {
@@ -340,7 +340,7 @@ func (a *App) statusSnapshot() map[string]any {
 		"tokens": a.chatUsed(), "context": a.contextLimit(), "busy": a.busy, "phase": a.phase, "queued": len(a.queued),
 		"provider_kind": a.Config.Providers[a.Config.Provider].Kind, "width": a.width, "tips": a.Config.Tips,
 		"title": strings.Join(strings.Fields(clean(a.Session.Title)), " "), "agents": agents, "agents_working": working, "agents_asking": asking,
-		"agent": on, "conversation": root.Session.ID, "session": a.Session.ID, "values": a.publishedValues(),
+		"agent": on, "label": on, "conversation": root.Session.ID, "session": a.Session.ID, "values": a.publishedValues(),
 	}
 }
 

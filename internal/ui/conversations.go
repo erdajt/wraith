@@ -31,6 +31,7 @@ type conversationSpec struct {
 	Resume                string
 	Job                   string
 	savedDraft            *string
+	direct                bool
 	run                   *session.Run
 }
 
@@ -177,7 +178,7 @@ func (a *App) openConversation(s session.Session, spec conversationSpec, report 
 		Session: s, Client: parent.Client, Info: parent.Info,
 		Variables: parent.Variables, variableInventory: parent.variableInventory,
 		label: s.Label, report: report, job: spec.Job, began: len(s.Messages), agentStopped: true, queued: []string{spec.Prompt},
-		queuedSaved: spec.savedDraft, told: -1,
+		queuedSaved: spec.savedDraft, told: -1, direct: spec.direct, started: time.Now(),
 	}
 	if a.background == nil {
 		a.background = map[string]*conversation{}

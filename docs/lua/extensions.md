@@ -100,7 +100,7 @@ wraith.requests.before("branch", function(ctx)
 end)
 ```
 
-`ctx.data` holds the `session` that makes the request, its `parent` when it is an agent's, `on_screen`, `direct` (the user writes to a working agent) and `continues`: false when the request begins with a new prompt, true when the turn goes on with what a call came to. it is asked once for each request, not for compaction, titles or `model.ask`.
+`ctx.data` holds the `session` that makes the request, its `parent` when it is an agent's, `on_screen`, `direct` (the user writes in a conversation beside their own) and `continues`: false when the request begins with a new prompt, true when the turn goes on with what a call came to. it is asked once for each request, not for compaction, titles or `model.ask`.
 
 up to 8 `notices` are saved with the conversation, as rows of their own. the assistant reads `text`, cut to what the output of a command may take of the context; the user sees `shown`, of up to 2000 characters, in its place when it is given. they stand before the new prompts, or behind them with `after = true`; in a turn that goes on they come last. one with a `key` is told once in a conversation, under the same keys as [`conversations.tell`](workspace.md#tell-a-conversation). give one whenever the words must not stand there twice: packages are asked again when a request has to be made anew. private values are hidden before the save.
 
