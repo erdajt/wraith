@@ -118,7 +118,8 @@ func TestManagerDetailsUnfoldInPlace(t *testing.T) {
 	}
 }
 
-func TestManagerViewRetainsWindowIdentityWhenCloseIsRejected(t *testing.T) {
+// TestManagerViewClosesAWindowThatChangedMeanwhile and opens one new window the next time.
+func TestManagerViewClosesAWindowThatChangedMeanwhile(t *testing.T) {
 	a := managerViewApp(t, managerViewFixture)
 	a.width, a.height = 120, 40
 	applyPluginEvents(t, a, a.runCommand("packages"))
@@ -133,13 +134,13 @@ func TestManagerViewRetainsWindowIdentityWhenCloseIsRejected(t *testing.T) {
 		t.Fatal(err)
 	}
 	a.Update(pending)
-	if !strings.Contains(a.notice, "revision") {
-		t.Fatalf("stale close was not rejected: %s", a.notice)
+	if left := a.plugins.Surfaces().Index().Windows; len(left) != 0 || strings.Contains(a.notice, "revision") {
+		t.Fatalf("the window stayed open: %+v, %s", left, a.notice)
 	}
 	applyPluginEvents(t, a, a.runCommand("packages"))
 	windows := a.plugins.Surfaces().Index().Windows
-	if len(windows) != 1 || windows[0].ID != id {
-		t.Fatalf("rejected close leaked a window: %+v", windows)
+	if len(windows) != 1 || windows[0].ID == id {
+		t.Fatalf("the page did not open again as one new window: %+v", windows)
 	}
 }
 

@@ -111,7 +111,7 @@ buffer lines must contain valid UTF-8. newlines separate lines; tabs are allowed
 | `windows.close(id, revision)` | close an owned view |
 | `windows.list()` | native snapshot views and owned views |
 
-owned window ids are strings. existing native conversation ids are numbers. `windows.split("horizontal" or "vertical")`, numeric `windows.focus(id)` and numeric or omitted `windows.close(id)` retain their native behavior. use an opaque id with `get` and `configure`.
+owned window ids are strings. existing native conversation ids are numbers. `windows.split("horizontal" or "vertical")`, numeric `windows.focus(id)` and numeric or omitted `windows.close(id)` retain their native behavior. use an opaque id with `get` and `configure`. without a revision an owned view is focused or closed as it is when the host takes that in, and closing one that is gone already does nothing: a key pressed twice in a row closes the page and is no error.
 
 window options:
 

@@ -83,6 +83,26 @@ end)
 	}
 }
 
+// TestAWindowIsClosedAsItIs when it was changed, or closed already, by a callback the host had not taken in yet.
+func TestAWindowIsClosedAsItIs(t *testing.T) {
+	a := pluginFixture(t, `
+local window
+wraith.commands.create("page", function()
+	window = wraith.windows.open(wraith.buffers.create({ lines = { "page" } }), { kind = "float", width = 20, height = 5 })
+end)
+wraith.commands.create("turn", function() wraith.windows.configure(window, { title = "turned" }) end)
+wraith.commands.create("close", function() wraith.windows.close(window) end)`)
+	run := func(name string) any { return a.callPlugin(created(t, a, name), "", "")() }
+	a.Update(run("page"))
+	turned, closed, again := run("turn"), run("close"), run("close")
+	for _, result := range []any{turned, closed, again} {
+		a.Update(result)
+	}
+	if len(a.surfaceWindows) != 0 || strings.Contains(a.notice, "lua") {
+		t.Fatalf("%d windows are open: %q", len(a.surfaceWindows), a.notice)
+	}
+}
+
 // TestAKeyThatWasNotTakenInKeepsNothing when the host refused what came before it in the same callback.
 func TestAKeyThatWasNotTakenInKeepsNothing(t *testing.T) {
 	a := pluginFixture(t, `

@@ -61,6 +61,7 @@ func (e *engine) installWindows(api *lua.LTable) {
 				mutation.Expected = surfaceRevision(L, 3, mutation.Expected)
 			} else {
 				mutation.Expected = surfaceRevision(L, 2, mutation.Expected)
+				mutation.Latest = L.Get(2) == lua.LNil
 				if kind == "close" {
 					mutation.Operation = "window.delete"
 				}

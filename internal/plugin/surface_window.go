@@ -15,10 +15,13 @@ func (s *SurfaceStore) applyWindow(m SurfaceMutation) (SurfaceDelta, error) {
 	delta := SurfaceDelta{Operation: m.Operation}
 	current, exists := s.windows[m.ID]
 	if m.Operation != "window.create" {
+		if !exists && m.Latest && m.Operation == "window.delete" {
+			return delta, nil
+		}
 		if !exists {
 			return delta, fmt.Errorf("window is no longer available: %s", m.ID)
 		}
-		if current.Revision != m.Expected {
+		if !m.Latest && current.Revision != m.Expected {
 			return delta, fmt.Errorf("window %s changed: expected revision %d, current %d", m.ID, m.Expected, current.Revision)
 		}
 	}
