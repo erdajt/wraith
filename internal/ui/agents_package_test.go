@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
@@ -493,8 +494,14 @@ func TestTheUserStopsAnAgentOnItsScreen(t *testing.T) {
 		})
 		c.loop(func() tea.Cmd { return a.runCommand("agents scout") })
 		c.until("its screen", func() bool { return a.shown.Session.ID == scout })
-		c.loop(func() tea.Cmd { return a.key(tea.KeyMsg{Type: tea.KeyCtrlC}) })
+		c.loop(func() tea.Cmd {
+			a.shown.started = time.Now().Add(-65 * time.Second)
+			return a.key(tea.KeyMsg{Type: tea.KeyCtrlC})
+		})
 		c.woken(`agent "scout" was stopped by the user`)
+		if row := holding(a.root().Session, `agent "scout" was stopped by the user`)[0].Shown; !strings.HasSuffix(row, " · 1m05s") {
+			t.Errorf("the row does not say how long it worked: %q", row)
+		}
 		c.loop(func() tea.Cmd { return a.watch("") })
 		c.until("the user's conversation", func() bool { return a.shown.Session.ID == own })
 		c.calls("send_message", `{"to":"scout","message":"break off"}`)

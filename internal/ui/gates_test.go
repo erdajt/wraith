@@ -82,6 +82,9 @@ func TestACallRunsOnlyWhenEveryGateAllowsIt(t *testing.T) {
 				if told.Call == nil || told.Call.ID != id || told.Role != "notice" || a.toolCalls != 1 {
 					t.Fatalf("the refusal does not answer the call: %+v, %d counted", told, a.toolCalls)
 				}
+				if row := name + " · not made · " + answer.told; answer.Text == "" && told.Activity().Headline != row {
+					t.Fatalf("the row says %q, not %q", told.Activity().Headline, row)
+				}
 			})
 		}
 	}
