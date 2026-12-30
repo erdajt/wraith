@@ -130,7 +130,7 @@ func (a *App) windowAction(action string) {
 		a.transcript(a.chatWidth())
 		copy := *a.conversationView
 		copy.visualMode, copy.chatCount, copy.chatMotionPending, copy.chatMotionCount = "", "", "", ""
-		copy.chatG, copy.chatZ = false, false
+		copy.chatG, copy.chatZ, copy.kept = false, false, nil
 		a.nextWindowID++
 		a.windows[a.nextWindowID] = &copy
 		a.windowTree.split(a.windowID, a.nextWindowID, action == "v")

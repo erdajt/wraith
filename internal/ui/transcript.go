@@ -1,12 +1,10 @@
 package ui
 
 import (
-	"fmt"
 	"slices"
 	"strings"
 
 	"github.com/erdajt/wraith/internal/markdown"
-	"github.com/erdajt/wraith/internal/session"
 )
 
 type rendered struct {
@@ -30,8 +28,7 @@ func (a *App) transcript(w int) []rendered {
 }
 
 // windowTranscript renders one view without borrowing another window's navigation state. every queued row has its own
-// source line, so a cursor resting on one stays there. a wrapped row hangs under its text: Indent is how many leading
-// cells hold no source text, and Cell the source cell of what follows them.
+// source line, so a cursor resting on one stays there. the rows of a message are kept until something in them changes.
 func (a *App) windowTranscript(view *conversationView, w int, focused bool) []rendered {
 	p := a.Config.Palette()
 	if view.surface != nil {
@@ -43,234 +40,105 @@ func (a *App) windowTranscript(view *conversationView, w int, focused bool) []re
 		view.rows = rows
 		return rows
 	}
-	var out []rendered
-	section, sourceLine, sourceCell, hang := "summary-header", 0, 0, 0
-	queuedContent := false
-	add := func(text string, index int) {
-		prefix := 0
-		if section == "activity-detail" {
-			prefix = 4
-		}
-		for n, row := range markdown.TextRows(text, w, hang, prefix) {
-			line := row.Text
-			if section == "thinking" {
-				line = ink(p.Muted, line)
-			}
-			indent := 0
-			if n > 0 && row.Cell >= hang && strings.HasPrefix(line, strings.Repeat(" ", hang)) {
-				indent = hang
-			}
-			if section != "summary" && section != "thinking" && section != "activity-detail" && !strings.HasPrefix(section, "body") && !queuedContent {
-				row.Copy = nil
-			}
-			out = append(out, rendered{Text: line, Message: index, Block: -1, Section: section, Source: sourceLine, Cell: sourceCell + row.Cell, Indent: indent, Copy: row.Copy})
-		}
-	}
 
+	s := sheet{width: w, palette: p, identity: a.responseIdentity(), directory: a.Variables.Redact(a.runDirectory()), toggle: a.Config.Keys["thinking_toggle"]}
+	out := rows{sheet: s, section: "summary-header", drawn: make([]rendered, 0, len(view.rows)+8)}
 	if a.Session.Summary != "" {
-		add(ink(p.Second, "◌ compacted memory")+tip(ink(p.Second, " · "), "/archives restores originals", p), -1)
-		section = "summary"
+		out.add(ink(p.Second, "◌ compacted memory")+tip(ink(p.Second, " · "), "/archives restores originals", p), -1)
+		out.section = "summary"
 		for i, line := range strings.Split(a.expandStyled(ink(p.Muted, clean(a.Session.Summary))), "\n") {
-			sourceLine = i
-			add(line, -1)
+			out.source = i
+			out.add(line, -1)
 		}
-		section, sourceLine = "summary-gap", 0
-		add("", -1)
+		out.at("summary-gap")
+		out.add("", -1)
 	}
 
-	messages := append([]session.Message(nil), a.Session.Messages...)
+	messages := slices.Clip(a.Session.Messages)
 	if a.busy && !a.compacting && a.partial.Role != "" {
 		messages = append(messages, a.partial)
 	}
 
-	identity := a.responseIdentity()
-	block, turns, before, last := 0, 0, "", -1
-	gap := func() {
-		section, sourceLine, sourceCell = "gap", 0, 0
-		add("", last)
+	if view.kept == nil {
+		view.kept = &keptRows{}
 	}
+	view.kept.begin(s, a.Variables, len(a.Session.Messages))
+	names := jobNames{messages: messages}
+	block, turns, last := 0, 0, -1
 	for i, m := range messages {
+		if m.Notice() && superseded(messages, i) {
+			continue
+		}
+
+		e := entry{message: m, index: i, selected: focused && view.selected == i}
 		if m.Notice() {
-			if superseded(messages, i) {
-				continue
+			e.open = a.activityOpen(i)
+			if i > 0 && messages[i-1].Role == "assistant" {
+				e.asked = messages[i-1].Call
 			}
-			activity := m.Activity()
-			if activity.Directory != "" && activity.Directory != a.Variables.Redact(a.runDirectory()) {
-				activity.Facts = append(activity.Facts, "directory: "+activity.Directory)
-			}
-			if why := reason(messages, i); why != "" {
-				activity.Facts = append([]string{"reason: " + why}, activity.Facts...)
-			}
-			glyph := ink(p.Second, "⎿ ")
-			if focused && view.selected == i {
-				glyph = bold(p.Accent, "⎿ ")
-			}
-			section, sourceLine, sourceCell, hang = "activity", 0, 0, 4
-			start := len(out)
-			var detail []string
-			headline := clean(activity.Headline)
-			if a.activityOpen(i) {
-				detail = append(slices.Clone(activity.Detail), activity.Facts...)
-			} else if folded := len(activity.Detail); folded == 1 && !activity.Diff && !activity.Told {
-				headline += " · +1 line"
-			} else if folded > 1 && !activity.Diff && !activity.Told {
-				headline += fmt.Sprintf(" · +%d lines", folded)
-			}
-			add("  "+glyph+a.expandStyled(ink(p.Muted, headline)), i)
-			for j := start; j < len(out); j++ {
-				out[j].Thinking = len(activity.Detail)+len(activity.Facts) > 0
-			}
-			section = "activity-detail"
-			for n, line := range detail {
-				sourceLine = n
-				styled := ink(p.Muted, clean(line))
-				if activity.Diff && n < len(activity.Detail) {
-					styled = diffLine(p, clean(line))
-				}
-				add("    "+a.expandStyled(styled), i)
-			}
-			before, last, hang = "row", i, 0
-			continue
-		}
-
-		meta := ""
-		if m.Edited {
-			meta += " · edited"
-		}
-		if m.Interrupted {
-			meta += " · interrupted"
-		}
-		continued := continues(messages, i)
-		drafts := a.liveDrafts(i)
-		var content string
-		if drafts != nil {
-			content = mentioned(messages, drafts.text)
 		} else {
-			content = display(messages, i)
+			e.open = m.Thinking != "" && a.thinkingOpen(i)
+			e.answered = answered(messages, i)
+			if !continues(messages, i) {
+				turns++
+				e.turn = turns
+			}
+			if m.Role == "assistant" {
+				e.block = block
+			}
 		}
-		if strings.TrimSpace(m.Thinking) == "" {
-			m.Thinking = ""
+
+		var drawn drawing
+		if i < len(a.Session.Messages) {
+			drawn = view.kept.draw(a, e, &names)
+		} else {
+			drawn = a.draw(s, e, names.of, true)
 		}
-		if continued && content == "" && m.Thinking == "" && drafts == nil {
+		if m.Role == "assistant" {
+			block = drawn.next
+		}
+		if len(drawn.rows) == 0 {
 			continue
 		}
-		if before != "" {
-			gap()
+		if last >= 0 && !m.Notice() {
+			out.at("gap")
+			out.add("", last)
 		}
-		before, last = "text", i
-		first := len(out)
-		section, sourceLine, sourceCell = "header", 0, 0
-		if !continued {
-			turns++
-			heading := messageHeading(identity, m, turns, focused && view.selected == i, w, bold(p.Second, workingText[0]), p)
-			out = append(out, rendered{Text: heading, Message: i, Turn: turns, Block: -1, Section: section})
-		}
-
-		thinks := i == len(a.Session.Messages) && a.thinks()
-		if m.Thinking == "" && m.Thought > 0 && !thinks {
-			section = "thinking-header"
-			start := len(out)
-			add(ink(p.Muted, "◦ thought for "+spent(m.Thought)), i)
-			for j := start; j < len(out); j++ {
-				out[j].Thinking = true
-			}
-		}
-		if m.Thinking != "" {
-			expanded := a.thinkingOpen(i)
-			arrow := "▸"
-			if expanded {
-				arrow = "▾"
-			}
-			section = "thinking-header"
-			start := len(out)
-			said := arrow + " thought · "
-			if m.Thought > 1 && !thinks {
-				said = arrow + " thought for " + spent(m.Thought) + " · "
-			}
-			if !p.Tips {
-				said = strings.TrimSuffix(said, " · ")
-			}
-			add(ink(p.Muted, said)+keyHints(a.Config.Keys["thinking_toggle"]+" or click to toggle", p), i)
-			for j := start; j < len(out); j++ {
-				out[j].Thinking = true
-			}
-
-			if expanded {
-				section = "thinking"
-				for n, line := range strings.Split(a.expandStyled(clean(m.Thinking)), "\n") {
-					sourceLine = n
-					add(ink(p.Muted, line), i)
-				}
-			}
-		}
-
-		var lines []markdown.Row
-		if content != "" {
-			if m.Role == "assistant" {
-				lines, block = markdown.Render(clean(content), w, p, block, a.expandStyled)
-			} else {
-				lines, _ = markdown.Render(clean(content), w, p, -1, a.expandStyled)
-			}
-		}
-		for _, line := range lines {
-			section, sourceLine, sourceCell = "body", line.Source, line.Cell
-			if line.Region != "" {
-				section += ":" + line.Region
-			}
-			start := len(out)
-			add(line.Text, i)
-			frames := make([]markdown.CopySpan, len(out)-start)
-			for j := range frames {
-				frames[j] = out[start+j].Copy[0]
-			}
-			copies := markdown.RemapCopy(line.Copy, frames)
-			for j := start; j < len(out); j++ {
-				out[j].Block = line.Block
-				out[j].Spans = line.Spans
-				out[j].Copy = copies[j-start]
-				out[j].Part = line.Part
-				out[j].Indent = line.Indent
-			}
-		}
-		if drafts != nil {
-			for _, s := range drafts.sources {
-				out = append(out, a.draftRows(drafts, s, i, w)...)
-			}
-		}
-		if continued && meta != "" && len(out) > first {
-			section, sourceLine, sourceCell = "meta", 0, 0
-			add(ink(p.Muted, strings.TrimPrefix(meta, " · ")), i)
-		}
+		out.drawn = append(out.drawn, drawn.rows...)
+		last = i
 	}
-	if before != "" {
-		gap()
+	if last >= 0 {
+		out.at("gap")
+		out.add("", last)
 	}
-	section, sourceLine, sourceCell = "queued", 0, 0
+
+	out.at("queued")
 	for _, text := range a.queued {
-		add(ink(p.Muted, "◇ YOU  queued · sent with the next model call"), -1)
-		sourceLine++
-		queuedContent = true
+		out.add(ink(p.Muted, "◇ YOU  queued · sent with the next model call"), -1)
+		out.source++
+		out.copied = true
 		for _, line := range strings.Split(clean(text), "\n") {
-			add(ink(p.Muted, line), -1)
-			sourceLine++
+			out.add(ink(p.Muted, line), -1)
+			out.source++
 		}
-		queuedContent = false
-		add("", -1)
-		sourceLine++
+		out.copied = false
+		out.add("", -1)
+		out.source++
 	}
-	section, sourceLine, sourceCell = "deferred", 0, 0
+	out.at("deferred")
 	for _, change := range a.deferred {
-		add(ink(p.Muted, "◇ after this response · "+clean(change.said)), -1)
-		sourceLine++
+		out.add(ink(p.Muted, "◇ after this response · "+clean(change.said)), -1)
+		out.source++
 	}
 	if a.quiet() {
-		section, sourceLine, sourceCell, hang = "waiting", 0, 0, 4
+		out.at("waiting")
+		out.hang = 4
 		hint := " · waits for you · enter decides"
 		if does := a.held.entered(); does != "" {
 			hint = " · waits for you · enter " + does + " · click or /pending decides"
 		}
-		add("  "+bold(p.Warn, "⎿ ")+ink(p.FG, clean(a.held.row))+ink(p.Muted, hint), -1)
+		out.add("  "+bold(p.Warn, "⎿ ")+ink(p.FG, clean(a.held.row))+ink(p.Muted, hint), -1)
 	}
-	view.reflow(out)
-	return out
+	view.reflow(out.drawn)
+	return out.drawn
 }

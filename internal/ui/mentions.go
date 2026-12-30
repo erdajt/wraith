@@ -14,6 +14,19 @@ type mentionName struct {
 	index int
 }
 
+// jobNames are the names of the jobs of a conversation, collected when the first one is asked for.
+type jobNames struct {
+	messages []session.Message
+	names    map[string]mentionName
+}
+
+func (j *jobNames) of(id string) string {
+	if j.names == nil {
+		j.names, _ = mentionNames(j.messages, nil, nil)
+	}
+	return j.names[id].text
+}
+
 type mentionBudget struct{ bytes, entries int }
 
 // mentionNames stops each id at its first nonempty name, checking bounded callers before parsing.
@@ -84,16 +97,15 @@ func mentionLabel(name string) string {
 }
 
 // mentioned names the first eligible occurrence of each job without changing fenced or longer code spans.
-func mentioned(messages []session.Message, content string) string {
+func mentioned(content string, named func(string) string) string {
 	if !mention.MatchString(content) {
 		return content
 	}
-	names, _ := mentionNames(messages, nil, nil)
 	seen := make(map[string]bool)
 	var out strings.Builder
 	last := 0
 	visitMentions(content, func(start, end int, id string) bool {
-		name := names[id[:8]].text
+		name := named(id[:8])
 		if name == "" || seen[id[:8]] {
 			return true
 		}

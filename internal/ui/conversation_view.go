@@ -16,6 +16,7 @@ type conversationView struct {
 	chatCount                          string
 	chatG, chatZ                       bool
 	rows                               []rendered
+	kept                               *keptRows
 }
 
 type textAnchor struct {

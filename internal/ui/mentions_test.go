@@ -62,7 +62,7 @@ func TestMentionNamesBudgetStopsAtEffectiveWinner(t *testing.T) {
 	if !ok || names["deadbeef"] != (mentionName{text: "earlier", index: 0}) {
 		t.Fatal("earlier nonempty contributor did not replace the winner")
 	}
-	if got := mentioned(messages, "deadbeef and `deadbeef`\n"); got != "**earlier** `deadbeef` and `deadbeef`\n" {
+	if got := mentioned("deadbeef and `deadbeef`\n", (&jobNames{messages: messages}).of); got != "**earlier** `deadbeef` and `deadbeef`\n" {
 		t.Fatalf("renderer lost shared winner, duplicate or trailing newline: %q", got)
 	}
 }

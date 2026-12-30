@@ -92,7 +92,8 @@ func (a *App) messageAt(index int) string {
 	}
 	if index >= 0 && index < len(messages) {
 		if d := a.liveDrafts(index); d != nil {
-			return mentioned(messages, d.text)
+			names := jobNames{messages: messages}
+			return mentioned(d.text, names.of)
 		}
 		return display(messages, index)
 	}

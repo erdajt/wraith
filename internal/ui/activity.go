@@ -39,8 +39,14 @@ func answered(messages []session.Message, i int) bool {
 // the row under it names the command or tool with what came of it. what else the text holds stays.
 // job names are written in before a request fence becomes the label that stands for it.
 func display(messages []session.Message, i int) string {
-	m, show := messages[i], contextual.DisplayContent
-	if answered(messages, i) {
+	names := jobNames{messages: messages}
+	return displayed(messages[i], answered(messages, i), names.of)
+}
+
+// displayed is display for a message whose answer and job names are known.
+func displayed(m session.Message, answered bool, name func(string) string) string {
+	show := contextual.DisplayContent
+	if answered {
 		if m.Call == nil {
 			show = contextual.DisplayAnswered
 		}
@@ -48,7 +54,7 @@ func display(messages []session.Message, i int) string {
 	}
 	written := contextual.Put(m)
 	if m.Role == "assistant" {
-		written = mentioned(messages, written)
+		written = mentioned(written, name)
 	}
 	content := show(written)
 	return strings.Trim(strings.TrimRight(content, " \t\n"), "\n")
@@ -68,15 +74,11 @@ func plain(text string) string {
 
 // reason returns why the assistant asked for the command a notice of an older build answers. the row of a tool brings
 // its own.
-func reason(messages []session.Message, i int) string {
-	if i == 0 || messages[i].Evidence == nil || messages[i].Evidence.Tool != "" || messages[i-1].Role != "assistant" {
+func reason(m session.Message, asked *session.Call) string {
+	if m.Evidence == nil || m.Evidence.Tool != "" || asked == nil || asked.Name != contextual.CommandTool {
 		return ""
 	}
-	call := messages[i-1].Call
-	if call == nil || call.Name != contextual.CommandTool {
-		return ""
-	}
-	request, err := contextual.Command(*call)
+	request, err := contextual.Command(*asked)
 	if err != nil {
 		return ""
 	}
