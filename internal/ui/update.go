@@ -3,6 +3,7 @@ package ui
 import (
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -110,6 +111,8 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			switch retired := a.Config.Retired; {
 			case m.Err != nil && retired != "":
 				a.notice = retired + " · " + m.Err.Error()
+			case m.Err != nil && strings.Contains(m.Err.Error(), "not found"):
+				a.notice = m.Err.Error() + " · /model chooses another"
 			case m.Err != nil:
 				a.notice = m.Err.Error()
 			case retired != "":

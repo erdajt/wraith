@@ -64,6 +64,23 @@ func TestStaleLoadCannotReplaceNewModelState(t *testing.T) {
 	}
 }
 
+// TestAMissingModelNamesTheWayOut says it in the words of the server and names the command that helps.
+func TestAMissingModelNamesTheWayOut(t *testing.T) {
+	a := fixture(t)
+	a.Client.HTTP.Transport = transport(func(r *http.Request) (*http.Response, error) {
+		if r.URL.Path == "/api/tags" {
+			return response(`{"models":[]}`), nil
+		}
+		missing := response(`{"error":"model 'test-model' not found"}`)
+		missing.StatusCode = http.StatusNotFound
+		return missing, nil
+	})
+	a.Update(a.probe()())
+	if want := "ollama 404: model 'test-model' not found · /model chooses another"; a.notice != want {
+		t.Fatalf("a missing model is told as %q", a.notice)
+	}
+}
+
 func TestPreloadUsesModelCapacity(t *testing.T) {
 	for _, override := range []int{0, 1000000} {
 		a := fixture(t)

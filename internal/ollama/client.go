@@ -152,7 +152,11 @@ func (c *Client) do(ctx context.Context, path string, payload any) (*http.Respon
 		defer resp.Body.Close()
 
 		body, _ := io.ReadAll(io.LimitReader(resp.Body, 8192))
-		return nil, fmt.Errorf("ollama %d: %s", resp.StatusCode, strings.TrimSpace(string(body)))
+		var told struct{ Error string }
+		if json.Unmarshal(body, &told) != nil || told.Error == "" {
+			told.Error = strings.TrimSpace(string(body))
+		}
+		return nil, fmt.Errorf("ollama %d: %s", resp.StatusCode, told.Error)
 	}
 
 	return resp, nil
