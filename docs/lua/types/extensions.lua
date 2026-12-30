@@ -341,7 +341,7 @@ function wraith.tools.meanwhile(id, answer) end
 ---@class Wraith.ConversationsAPI
 wraith.conversations = wraith.conversations or {}
 -- stops a conversation beside the user's own with its commands. behind wraith.capabilities.conversations_create.
----@param options {session: string}
+---@param options {session: string, asked?: boolean} asked, outside a call, says that the user did it; behind wraith.capabilities.stop_asked
 ---@param callback fun(ctx: Wraith.Context<Wraith.QueryResult<{status: 'stopping'|'resting'}>>)
 ---@return string query_id
 function wraith.conversations.stop(options, callback) end

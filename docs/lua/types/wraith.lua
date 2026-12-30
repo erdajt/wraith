@@ -122,6 +122,7 @@ wraith.capabilities = {
 	jobs_share = true,
 	editor_buffer = true,
 	job_stop = true,
+	stop_asked = true,
 	jobs_start = true,
 	jobs_writes = true,
 	jobs_own = true,

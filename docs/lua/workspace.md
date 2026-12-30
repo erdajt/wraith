@@ -38,8 +38,8 @@ all methods take an options table and callback, then return an opaque query ID. 
 | `conversations.tell` | `session`, `text`, `shown`, `detail`, `facts`, `wake`, `asked`, `key` or `job` | `told` or `known`, once the conversation is saved with it |
 | `conversations.create` | `parent`, `label`, `text`, `copy`, `notice` | the `id` of the conversation it started and of its `run` |
 | `conversations.send` | `session`, `text`, `interrupt` | what the prompt met and the id of the `run` it belongs to |
-| `conversations.stop` | `session` | `stopping`, or `resting` when it did nothing |
-| `jobs.stop` | `id`, `session` | whether a running job was asked to stop, and its metadata once it ended |
+| `conversations.stop` | `session`, `asked` | `stopping`, or `resting` when it did nothing |
+| `jobs.stop` | `id`, `session`, `asked` | whether a running job was asked to stop, and its metadata once it ended |
 | `standins.fill` | text, language | a text with [private values](extensions.md#filling-them-in) in it |
 | `terminals.list` | none | every shell's buffer, name, dimensions and status |
 | `terminals.text` | `buffer`, `shared` | what a shell has printed, as lines |
@@ -142,7 +142,7 @@ end)
 
 `jobs.share`, behind `wraith.capabilities.jobs_share`, gives the assistant of the conversation on screen the output of an ended job of any conversation. call it only when the user asked for it: it is the user's permission, is saved as such, and is `refused` inside a tool, a hook or a gate. it answers at once. `sharing` can still wait for a reply, and the notice and a row in the conversation say what came of it. a job that has not ended answers `running`, and `busy` says that file history has work of its own to finish first: ask again.
 
-`jobs.stop`, behind `wraith.capabilities.job_stop`, asks a running job to stop and answers when it has ended: `{ stopped, record }`. `stopped` is false for a job that was not running, and `record` then says how it ended earlier. a job that takes more than eight seconds to end is answered while `record.status` is still `running`; its completion is reported the usual way. without `session`, the job must belong to the conversation on screen or have run in the active directory. the saved record names who stopped it in `stopped`: `model` when a tool that is [answered in place](extensions.md#tools-answered-in-place) asked on the assistant's behalf, `extension` otherwise.
+`jobs.stop`, behind `wraith.capabilities.job_stop`, asks a running job to stop and answers when it has ended: `{ stopped, record }`. `stopped` is false for a job that was not running, and `record` then says how it ended earlier. a job that takes more than eight seconds to end is answered while `record.status` is still `running`; its completion is reported the usual way. without `session`, the job must belong to the conversation on screen or have run in the active directory. the saved record names who stopped it in `stopped`: `model` when a tool that is [answered in place](extensions.md#tools-answered-in-place) asked on the assistant's behalf, `user` with `asked = true`, behind `wraith.capabilities.stop_asked`, for a key or a command of yours that the user stops it with, and `extension` otherwise. the assistant and the user read it that way.
 
 ```lua
 wraith.jobs.output({ id = command_id, pattern = "error", ignore_case = true,
@@ -218,7 +218,7 @@ end)
 
 `conversations.send` gives it another prompt, whatever it is doing. `result.status` says what the prompt met: `started` when it was at rest, `queued` when it works and takes the prompt with its next request. with `interrupt` it answers the prompt at once: `interrupted` when that cut off its work, `withdrawn` when a request that waited for the user was dropped, and `deciding` when the user has a dialog of it open, which goes first. the user's own conversation takes prompts from the user alone.
 
-`conversations.stop` ends what it is doing, with its commands. prompts it had not taken yet stay with it as unsent text.
+`conversations.stop` ends what it is doing, with its commands; `asked = true` says that the user did it, as for `jobs.stop`. prompts it had not taken yet stay with it as unsent text.
 
 a `run` is the work from a package's prompt until the conversation rests. it is saved with the conversation and `sessions.get` returns it: `by` is the package, `id` its id, `reason` one of `replied`, `ended`, `failed` and `stopped`, and `error` why it did not reply. a run without a `reason` in a conversation that is not working was cut off, for example because wraith quit. when the user writes to a conversation at rest, that is no run of a package and `run` stays as it was. use the run's id as the `key` of [`conversations.tell`](#tell-a-conversation) to report each run once.
 

@@ -293,7 +293,7 @@ func (a *App) cancelAll() {
 	live := !root.agentStopped
 	for _, c := range a.background {
 		if c.Session.Parent == root.Session.ID && !c.ended && c.ending == "" {
-			a.stopConversation(c, "stopped by the user")
+			a.stopConversation(c, byUser)
 			stopped++
 		}
 	}

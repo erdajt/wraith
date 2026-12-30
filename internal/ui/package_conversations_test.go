@@ -586,10 +586,10 @@ end)`)
 			return err
 		}
 		loop(func() tea.Cmd { a.background[first.ID].held = nil; return nil })
-		if _, err := asksFor(ctx, a, loop, "stop", `{ session = "`+first.ID+`" }`); err != nil {
+		if _, err := asksFor(ctx, a, loop, "stop", `{ session = "`+first.ID+`", asked = true }`); err != nil {
 			return err
 		}
-		if err := reads("rested", first.ID+"/"+a.Session.ID+"/"+first.Run+"/stopped/stopped by crew/false/1"); err != nil {
+		if err := reads("rested", first.ID+"/"+a.Session.ID+"/"+first.Run+"/stopped/stopped by the user/false/1"); err != nil {
 			return err
 		}
 		return reads("open", "/resting//true/0/")

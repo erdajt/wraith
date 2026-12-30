@@ -240,8 +240,11 @@ func (a *App) callBy(invocation string) *toolCall {
 // call that is answered in place is the assistant's; any other is the extension's own.
 func (a *App) stopJob(query plugin.WorkspaceQuery) bool {
 	cause := "extension"
-	if a.callOf(query) != nil {
+	switch {
+	case a.callOf(query) != nil:
 		cause = "model"
+	case query.Options.Asked:
+		cause = "user"
 	}
 	for _, job := range a.jobs.Snapshot() {
 		r := job.Record

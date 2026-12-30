@@ -221,6 +221,8 @@ var forUser = map[string]string{
 	withdrawn: "the question was withdrawn before you answered: a new task was sent in its place",
 }
 
+const byUser = "stopped by the user"
+
 // stopConversation ends a background conversation; settle says so once nothing of it runs any more.
 func (a *App) stopConversation(c *conversation, reason string) {
 	if c == nil || c.ended || c.ending != "" {
@@ -229,8 +231,12 @@ func (a *App) stopConversation(c *conversation, reason string) {
 	if c.ending = reason; reason == "" {
 		c.ending = "stopped"
 	}
+	by := "extension"
+	if reason == byUser {
+		by = "user"
+	}
 	a.within(c, func() tea.Cmd {
-		a.stopAgent("extension")
+		a.stopAgent(by)
 		a.popup = nil
 		if len(a.queued) > 0 {
 			a.queuedDraft = true
@@ -242,7 +248,7 @@ func (a *App) stopConversation(c *conversation, reason string) {
 			a.cancel()
 		}
 		if a.jobs != nil {
-			a.jobs.CancelSession(a.Session.ID, "extension")
+			a.jobs.CancelSession(a.Session.ID, by)
 		}
 		return nil
 	})
@@ -285,7 +291,7 @@ func (a *App) settle() tea.Cmd {
 	case rests && replied:
 		a.finish("replied", a.notice)
 	case rests && a.agentStopped && c.userStopped != "" && c.userStopped == a.generation:
-		a.finish("stopped", "stopped by the user")
+		a.finish("stopped", byUser)
 	case rests:
 		a.finish("ended", a.endedWhy())
 	}

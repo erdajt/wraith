@@ -105,7 +105,7 @@ var workspaceFields = map[string]string{
 	"jobs.list":         "session directory all cursor limit",
 	"jobs.get":          "id session all",
 	"jobs.output":       "id session revision from pattern regex ignore_case before after limit shared",
-	"jobs.stop":         "id session",
+	"jobs.stop":         "id session asked",
 	"jobs.forget":       "id",
 	"jobs.share":        "id",
 	"jobs.start":        "command shell directory environment title timeout_ms share_output own data writes",
@@ -122,7 +122,7 @@ var workspaceFields = map[string]string{
 	"conversations.tell":   "session text shown detail facts wake asked key job",
 	"conversations.create": "parent copy label notice text",
 	"conversations.send":   "session text interrupt",
-	"conversations.stop":   "session",
+	"conversations.stop":   "session asked",
 }
 
 // Validate checks query bounds independently of the Lua caller before host work starts.

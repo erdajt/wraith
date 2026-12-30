@@ -199,7 +199,7 @@ function wraith.jobs.forget(options, callback) end
 ---@return string query_id
 function wraith.jobs.share(options, callback) end
 -- stops a running job and answers once it has ended. behind wraith.capabilities.job_stop.
----@param options Wraith.JobQuery
+---@param options {id: string, session?: string, asked?: boolean} asked, outside a call, says that the user did it; behind wraith.capabilities.stop_asked
 ---@param callback fun(ctx: Wraith.Context<Wraith.QueryResult<Wraith.JobStop>>)
 ---@return string query_id
 function wraith.jobs.stop(options, callback) end

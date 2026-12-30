@@ -180,7 +180,11 @@ func (a *App) haltConversation(query plugin.WorkspaceQuery) (map[string]string, 
 	if c == nil || c.ended {
 		return map[string]string{"status": "resting"}, nil
 	}
-	a.stopConversation(c, "stopped by "+plugin.PackageOf(query.Owner))
+	reason := "stopped by " + plugin.PackageOf(query.Owner)
+	if query.Options.Asked && query.Invocation == "" {
+		reason = byUser
+	}
+	a.stopConversation(c, reason)
 	return map[string]string{"status": "stopping"}, nil
 }
 
