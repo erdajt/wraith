@@ -144,7 +144,7 @@ func TestTheUserSendsOnlyTheirOwnJobToTheBackground(t *testing.T) {
 		p.run("jobs")
 		p.wait("the agent's job", func() bool { return strings.Contains(readerText(a), "the assistant waits for it") })
 		p.keys("b")
-		p.wait("it stays", func() bool { return a.notice == "an agent waits for that job: open its conversation first" })
+		p.wait("it stays", func() bool { return a.notice == "another conversation waits for that job: open it first" })
 		p.keys("esc")
 		p.wait("esc closes", func() bool { return a.focusedSurfaceView() == nil })
 	})
