@@ -38,7 +38,7 @@
 
 **the chat stays available during a command.** this is the default outside blocks mode. `/jobs` lists what runs and what ended last, and `/history` every command that was kept. the assistant is told how a command ended with a part of its output, unless you hide it. background jobs still end when wraith exits.
 
-**the agent cannot inspect a job.** `task_output` and `task_search` come from the `tasks` package; `:shroud` shows whether it is loaded. they are restricted to shared jobs in the current conversation. explicit hide-output approval denies reads. use `ctrl+g` in that output reader to share it. blocks-mode and scratch sharing is otherwise off unless `packages.approval.share` or, for shells, `packages.rift.share` is on.
+**the agent cannot inspect a job.** `task_output` and `task_search` come from the `tasks` package; `/shroud` shows whether it is loaded. they are restricted to shared jobs in the current conversation. explicit hide-output approval denies reads. use `ctrl+g` in that output reader to share it. blocks-mode and scratch sharing is otherwise off unless `packages.approval.share` or, for shells, `packages.rift.share` is on.
 
 **the agent stopped in the middle of a task.** in auto and dangerous mode, reaching `execution.tool_calls` ends the current turn; the agent continues when a background job finishes or you send a prompt. `0` turns the limit off. a job notice is stored and the assistant is called while you type; your draft is never replaced. if the status line says a command approval or compaction question is waiting, the assistant is paused on it: it opens when your input is free, or run `/pending`.
 

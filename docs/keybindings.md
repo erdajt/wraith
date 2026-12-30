@@ -116,10 +116,10 @@ streaming leaves frozen views in place. wrapping and thinking expansion retain s
 | generating preview | `alt+x` or click `reject` to stop the unfinished response (`keys.preview_reject`); none of its unfinished requests execute. `alt+r` or click `request change` (`keys.preview_revise`) stops generation and focuses the draft; send your revised instructions to continue. `ctrl+t` follows the text as it is written (`keys.output_follow`) |
 | job output | `ctrl+t` follow as it is written, `ctrl+o` open in the editor, `ctrl+x` stop, `ctrl+g` share with the assistant, `r` read the state again, `q` close (`packages.tasks`); every vim motion keeps its meaning |
 | history of commands | `enter` output, `x` stop, `/` search, `q` close |
-| page of agents | `alt+a` toggle; `enter` open, `x` stop, `r` refresh, `q` close (`packages.agents`) |
+| page of agents | `alt+a` toggle; `enter` open, `x` stop, `r` refresh, `q` or escape close (`packages.agents`) |
 | your conversation and its agents | `alt+l` next, `alt+h` previous; `gt`, `gT` in the conversation (`packages.agents`) |
-| task list | `alt+t` toggle; `a` add, `e` edit, `x` done or pending, `s` active or pending, `dd` delete, `J`/`K` move, `C` clear done, `q` close |
-| page of jobs | `alt+j` toggle; `enter` output, `f` follow, `e` editor, `x` stop, `b` background, `r` refresh, `q` close |
+| task list | `alt+t` toggle; `a` add, `e` edit, `x` done or pending, `s` active or pending, `dd` delete, `J`/`K` move, `C` clear done, `q` or escape close |
+| page of jobs | `alt+j` toggle; `enter` output, `f` follow, `e` editor, `x` stop, `b` background, `r` refresh, `q` or escape close |
 | scratch shell | `alt+e` toggle |
 | side shell | `alt+s` toggle |
 | live shell | `ctrl+\` return focus to the prompt |

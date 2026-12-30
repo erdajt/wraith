@@ -165,7 +165,7 @@ the `agents` package lets the model hand a task to another conversation that wor
 
 each is [answered in place](lua/extensions.md#tools-answered-in-place), without a dialog and without a job. the model gets a receipt at once and the agent's report as a `<wraith-notification>` when it ends. the report is the agent's last answer; the full conversation is saved and stays out of `/resume`. it reaches the conversation that started the agent, also when you left that one with `/clear` and come back to it later. an agent that wraith was closed over is told once as cut off, and an agent the model stopped itself does not wake it.
 
-`alt+a`, `/agents` or `<leader>a` opens the page of agents, one window in the middle of the screen like the scratch shell: every agent and fork your conversation started, those that ask you first, then those at work, then those at rest, and a row for your own conversation. enter puts the one under the cursor on screen, `x` stops it, `r` reads the list again, `q` or the same key closes the page, and opening a shell closes it too. `/agents NAME` goes to one by its name.
+`alt+a`, `/agents` or `<leader>a` opens the page of agents, one window in the middle of the screen like the scratch shell: every agent and fork your conversation started, those that ask you first, then those at work, then those at rest, and a row for your own conversation. enter puts the one under the cursor on screen, `x` stops it, `r` draws the list again, `q`, escape or the same key closes the page, and opening a shell closes it too. `/agents NAME` goes to one by its name.
 
 ### an agent on screen
 

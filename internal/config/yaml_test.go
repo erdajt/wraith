@@ -13,7 +13,8 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// TestDocumentedConfigIsTheDefault compares the documented file with the defaults, setting by setting. those of packages are the packages' own.
+// TestDocumentedConfigIsTheDefault compares the documented file with the defaults, setting by setting. those of
+// packages are the packages' own.
 func TestDocumentedConfigIsTheDefault(t *testing.T) {
 	const documented = "../../docs/config.example.yaml"
 	if _, err := Load(documented); err != nil {

@@ -3,6 +3,7 @@
 -- editor declarations only. host validation failures raise lua errors.
 ---@alias Wraith.JSON nil|boolean|number|string|Wraith.JSON[]|table<string, Wraith.JSON>|userdata
 ---@alias Wraith.InputMode 'normal'|'insert'|'visual'|'visual-line'|'search'
+-- terminal.copy and its modes are accepted and never fire: a shell's normal mode is a buffer.
 ---@alias Wraith.KeyMode '*'|'command'|'search'|'picker'|'output'|'buffer'|'terminal'|'terminal.copy'|'prompt.insert'|'buffer.insert'|'prompt.normal'|'prompt.visual'|'prompt.operator'|'prompt.argument'|'prompt.search'|'chat.normal'|'chat.visual'|'chat.operator'|'chat.argument'|'chat.search'|'output.normal'|'output.visual'|'output.operator'|'output.argument'|'output.search'|'buffer.normal'|'buffer.visual'|'buffer.operator'|'buffer.argument'|'buffer.search'|'terminal.copy.normal'|'terminal.copy.visual'|'terminal.copy.operator'|'terminal.copy.argument'|'terminal.copy.search'
 ---@alias Wraith.Event 'ready'|'session_changed'|'window_changed'|'buffer_changed'|'response_finished'|'jobs_changed'|'terminals_changed'|'row_opened'|'conversations_changed'|'config_changed'|'status_changed'|string
 ---@alias Wraith.Mapping string|fun(ctx: Wraith.Context)|{keys: string}
