@@ -45,6 +45,19 @@
       "license": "LICENSE"
     },
     {
+      "name": "grimoire",
+      "source": "https://github.com/erdajt/grimoire.wraith.git",
+      "commit": "4146a55acab1395aa838a2d5c085f483859bde28",
+      "object_format": "sha1",
+      "artifact": "seeds/grimoire-ab864dd55dfff2baac48e92edf3f3ee60b8c3bd578403facb386aaa2aa30f814.bundle",
+      "sha256": "ab864dd55dfff2baac48e92edf3f3ee60b8c3bd578403facb386aaa2aa30f814",
+      "size": 31177,
+      "module": "grimoire",
+      "api_min": 2,
+      "api_max": 2,
+      "license": "LICENSE"
+    },
+    {
       "name": "quill",
       "source": "https://github.com/erdajt/quill.wraith.git",
       "commit": "5034ffe10a787208ef204d9b1a8153102606c1e8",

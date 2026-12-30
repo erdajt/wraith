@@ -187,6 +187,12 @@ packages:
     command:
         timeout: 10m
         wait: 2m
+    grimoire:
+        directories: []
+        use_key: u
+        allow_key: a
+        switch_key: x
+        edit_key: e
     rift:
         scratch_width: 0.7
         scratch_height: 0.6

@@ -35,12 +35,14 @@ func TestExtensionPagesNameTheirKeysAsTheirOptionSays(t *testing.T) {
 		{"agents", "agents", "enter open", `wraith.plugins.load("wraith.agents", { page = OPTIONS }, { name = "agents" })`},
 		{"jobs", "jobs", "enter output", `wraith.plugins.load("wraith.tasks", { tools = false, strip = false, page = OPTIONS }, { name = "tasks" })`},
 		{"variables", "env", "q close", `wraith.plugins.load("veil", OPTIONS, { name = "veil" })`},
+		{"skills", "skills", "q close", `wraith.plugins.load("grimoire", OPTIONS, { name = "grimoire" })`},
 		{"shroud", "packages", "S sync", strings.Replace(managerViewFixture, `{keys={refresh="R"}}`, "OPTIONS", 1)},
 	}
 	roots := map[string]plugin.PackageRoot{
 		"agents":    agentsRoot(t),
 		"jobs":      shippedRoot(t, "tasks", "WRAITH_TASKS_SOURCE", "wraith.tasks"),
 		"variables": shippedRoot(t, "veil", "WRAITH_VEIL_SOURCE", "veil"),
+		"skills":    shippedRoot(t, "grimoire", "WRAITH_GRIMOIRE_SOURCE", "grimoire"),
 		"shroud":    shippedRoot(t, "shroud", "WRAITH_SHROUD_SOURCE", "shroud", "wraith.manager"),
 	}
 	for _, page := range pages {

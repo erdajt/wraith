@@ -59,6 +59,8 @@ context accepts any positive integer representable by the binary. model architec
 | `titles` | `true` | ask the conversation's model for a short title once a reply has ended; each request is a model call of its own. off keeps your first words as the title |
 | `animations` | `true` | activity indicators, welcome eye glow and moving light across the mark |
 | `packages.agents.key`, `next_key`, `previous_key` | `alt+a`, `alt+l`, `alt+h` | open and close the page of agents, and go forward and back through your conversation and its agents; empty for none |
+| `packages.grimoire.directories` | `[]` | more folders of [skills](skills.md), each absolute or `~/…` |
+| `packages.grimoire.use_key`, `allow_key`, `switch_key`, `edit_key` | `u`, `a`, `x`, `e` | the keys on the page of `/skills`; empty for none |
 | `packages.statusline.latest_prompt` | `true` | show your latest prompt below the header while the assistant works; click it to go there |
 | `packages.veil.scope` | `directory` | where a new [private variable](private-variables.md) is kept: `conversation`, `directory` or `global`; the ones there are stay where they are |
 | `packages.veil.edit_key`, `new_key`, `remove_key`, `scope_key` | `e`, `n`, `d`, `g` | the keys on the page of `/env`; empty for none |
@@ -99,6 +101,8 @@ keys:
 | data: `sessions/v1/` | conversations as an earlier wraith saved them, [kept when they were converted](sessions.md#conversations-from-an-earlier-wraith) |
 | config: `wraith-lock.json`, `.wraith-packages.lock` | selected git package revisions and persistent publication guard |
 | data: `packages/objects/`, `packages/staging/` | immutable package checkouts and private transaction workspaces; [recovery](lua/packages.md#status-and-recovery) |
+| config: `skills/` | your [skills](skills.md), one folder each |
+| data: `grimoire/skills.json` | the skills of projects you allowed, and those you switched off |
 | config: `variables/` | conversation/directory/global bindings and retained-value redaction journal |
 | config: `.gitignore` | written once, when there is none: keeps `config.yaml`, which may hold an `api_key` or `headers`, its earlier copies and `variables/` out of a git repository around the folder. it is yours to change; take `config.yaml` out when yours holds no secret and you want to keep it in git |
 | data: `commands/` | compressed tracked command metadata/output, live recovery journals and one raw output file per job in `output/` |

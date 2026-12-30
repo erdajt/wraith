@@ -7,6 +7,7 @@
 | [keybindings](keybindings.md) | modes, motions, operators, leader sequences and remapping |
 | [execution](execution.md) | approval, background jobs, bounded output reads, sharing and recovery |
 | [private variables](private-variables.md) | scopes, comments, editor management, substitution and redaction |
+| [skills](skills.md) | instructions the assistant loads when they fit, their format, places and browser |
 | [context](context.md) | capacity, thinking storage, instructions, pins, compaction and archives |
 | [sessions](sessions.md) | directory ownership, resume, forks, export and backups |
 | [providers](providers.md) | ollama, compatible apis, anthropic, deepseek and cli backends |
@@ -36,6 +37,7 @@ start with [getting started](getting-started.md). use `/help` inside wraith for 
 | --- | --- |
 | a preference for every conversation | `/instructions` or `/remember` |
 | an exact fact for one conversation | `/pin` and `/pins` |
+| instructions for one kind of work | a [skill](skills.md) |
 | a value the model should refer to by name | `/env` |
 | a model's context capacity | `/set context NUMBER` |
 | an app default or binding | `/settings`, `config.yaml` or `init.lua` |

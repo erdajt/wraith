@@ -88,6 +88,7 @@ this is a modal editor, not a complete embedded neovim instance. macros, plugins
 | `/file-recovery` | inspect interrupted captured changes and explicitly choose their recovery |
 | `/todo`, `/todo add text`, `/todo clear` | open the assistant's task list, add a task to it or empty it; from the `tasks` package |
 | `/env`, `/env edit`, `/env conversation\|directory\|global` | [private variables](private-variables.md) and what is said of them; from the `veil` package |
+| `/skills`, `/skills NAME arguments` | the [skills](skills.md) there are, or have the assistant use one; from the `grimoire` package |
 | `/edit`, `/edit-response` | editor handoff or user-message fork |
 | `/clear` | create a clean conversation while keeping the original |
 | `/resume [id]` | resume from the current directory |
