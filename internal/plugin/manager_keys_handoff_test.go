@@ -120,7 +120,7 @@ end)`, directory, override))
 				if err := r.Acknowledge(result.Revision, true); err != nil {
 					t.Fatal(err)
 				}
-				if !strings.HasPrefix(result.Effects[0].Owner, "plugin:wraith.manager.package.app.active:") {
+				if !strings.HasPrefix(result.Effects[0].Owner, "plugin:app:") {
 					t.Fatalf("rhs ran under the wrong lifecycle: %+v", result.Effects[0])
 				}
 				managerCommand(t, r, "inspect", fmt.Sprint(count))

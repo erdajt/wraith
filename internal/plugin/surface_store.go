@@ -206,7 +206,7 @@ func (s *SurfaceStore) OwnerValid(owner, lease string) bool {
 	return !s.closed && lease != "" && s.owners[owner] == lease
 }
 
-// Loaded reports whether a package, under its name in plugins.list, can still act.
+// Loaded reports whether a package can still act, by the name PackageOf gives.
 func (s *SurfaceStore) Loaded(name string) bool {
 	s.mu.RLock()
 	defer s.mu.RUnlock()

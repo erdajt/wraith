@@ -11,7 +11,7 @@ import (
 
 type packageRecord struct {
 	module       *lua.LTable
-	owner        string
+	name, owner  string
 	loading      bool
 	dependencies []string
 }

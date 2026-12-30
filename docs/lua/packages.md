@@ -157,7 +157,7 @@ end
 local width = wraith.config.get("packages.notes.width")
 ```
 
-the setting is `packages.notes.width` in `config.yaml`, for a package that loads as `notes`; a name with a dot in it can have none. the user finds it in `/settings.packages` once the package is loaded, with its `description` as help, and changes it with `/set packages.notes.width 0.6`.
+the setting is `packages.notes.width` in `config.yaml`, for the package `notes`: Shroud calls a package after its `name` or its repository, without `.wraith`, and gives other characters than letters, digits, `-` and `_` as `-`. a package loaded by hand gets the name with `wraith.plugins.load("mine.notes", options, { name = "notes" })`, or is called as its module when that has no dots. two loaded packages cannot have the same name: the second does not load, and `name` in its declaration gives it another. the user finds it in `/settings.packages` once the package is loaded, with its `description` as help, and changes it with `/set packages.notes.width 0.6`.
 
 | option | meaning |
 | --- | --- |
@@ -165,6 +165,8 @@ the setting is `packages.notes.width` in `config.yaml`, for a package that loads
 | `values` | the values there are, offered as a list. a setting that is true or false has them already |
 | `given` | what `init.lua` handed to the package, such as an entry of `opts` in Shroud. it wins over `config.yaml`, as other settings of `init.lua` do |
 | `description` | what the setting does |
+
+`wraith.config.setup` may set settings of packages beside others. in `init.lua` they may be of a package that loads later; in a callback the package has to be loaded.
 
 a value in `config.yaml` that does not fit fails the setup of the package and is named in the error. values of a package that is not loaded are kept, also through `/bare`.
 

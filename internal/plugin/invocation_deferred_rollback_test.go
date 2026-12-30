@@ -93,7 +93,7 @@ end`); err != nil {
 			before := e.captureRegistry()
 			options := e.L.NewTable()
 			options.RawSetString("fail", lua.LBool(fail))
-			err := e.loadPlugin(e.L, "born", options, false)
+			err := e.loadPlugin(e.L, "born", options, false, "born")
 			if (err != nil) != fail || handle == "" || owner == before.packages["creator"].owner {
 				t.Fatalf("runtime setup owner or result: %q %v", owner, err)
 			}

@@ -97,7 +97,7 @@ func (e *engine) installSettings(api *lua.LTable) {
 			e.registration(L)
 			s := Setting{Package: PackageOf(e.owner), Name: L.CheckString(1), Owner: e.owner}
 			if e.owner == "config" || !config.KeyName.MatchString(s.Package) {
-				L.RaiseError("settings.define is for a package with a name of its own")
+				L.RaiseError("settings.define is for a package with a name of its own: wraith.plugins.load(module, options, { name = \"notes\" })")
 			}
 			if !config.KeyName.MatchString(s.Name) {
 				L.RaiseError("a setting has a name of lowercase letters, digits, - and _")

@@ -287,7 +287,8 @@ func (o WorkspaceOptions) askable() error {
 	return nil
 }
 
-// PackageOf is the name in plugins.list of the package behind an owner, and init.lua for the configuration.
+// PackageOf is the name of the package behind an owner, its module when it was given none, and init.lua for the
+// configuration.
 func PackageOf(owner string) string {
 	name, loaded := strings.CutPrefix(owner, "plugin:")
 	if !loaded {

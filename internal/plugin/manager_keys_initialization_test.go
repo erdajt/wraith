@@ -54,7 +54,7 @@ manager.setup({
 	if result.Err != nil || len(result.Effects) != 1 || result.Effects[0].Argument != "self:7" {
 		t.Fatalf("own-init activation lost its setup mapping: %+v", result)
 	}
-	if !strings.HasPrefix(result.Effects[0].Owner, "plugin:wraith.manager.package.self.active:") {
+	if !strings.HasPrefix(result.Effects[0].Owner, "plugin:self:") {
 		t.Fatalf("own-init mapping escaped activation ownership: %+v", result.Effects[0])
 	}
 }

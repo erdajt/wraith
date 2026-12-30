@@ -148,6 +148,7 @@ wraith.capabilities = {
 	row_details = true,
 	requests_before = true,
 	package_settings = true,
+	plugins_named = true,
 	keymap_default = true,
 	status = true,
 	status_values = true,
@@ -338,7 +339,7 @@ function wraith.plugins.required(packages) end
 -- requires a module with setup(options); optional teardown and returned cleanup are owned.
 ---@param module string
 ---@param options? table
----@param load_options? {dependency?: boolean}
+---@param load_options? {dependency?: boolean, name?: string} name is what the user knows the package by
 function wraith.plugins.load(module, options, load_options) end
 -- refuses unloading an executing package or one with active dependents.
 ---@param module string

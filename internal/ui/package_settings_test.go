@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -160,6 +161,52 @@ func TestAPackageLoadedLaterFindsItsSettings(t *testing.T) {
 	})
 	if got := a.Config.Packages["wide"]; got["width"] != 0.7 || got["mode"] != "slow" || !a.busy {
 		t.Fatalf("%+v %q", got, a.notice)
+	}
+}
+
+// packed is a package of the user that Shroud loads, under a name its settings cannot have as it is.
+func packed(t *testing.T, a *App) string {
+	t.Helper()
+	directory := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(directory, "lua", "my"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	source := `return { setup = function(options)
+ wraith.settings.define("mode", { default = "slow", values = { "slow", "fast" }, given = options.mode })
+end }`
+	if err := os.WriteFile(filepath.Join(directory, "lua", "my", "notes.lua"), []byte(source), 0600); err != nil {
+		t.Fatal(err)
+	}
+	return fmt.Sprintf(`require("shroud").setup({ { name = "my.notes.wraith", dir = %q, main = "my.notes", opts = {}, required = true } })`, directory)
+}
+
+// TestAPackageOfShroudHasSettings under the name the user gave it, and no other package may take that name.
+func TestAPackageOfShroudHasSettings(t *testing.T) {
+	a := fixture(t)
+	a.Config.Packages = map[string]map[string]any{"my-notes": {"mode": "fast"}}
+	source := packed(t, a)
+	for more, wrong := range map[string]string{
+		"": "",
+		"\npackage.preload.other = function() return { setup = function() end } end\nwraith.plugins.load('other', {}, { name = 'my-notes' })": "is already called my-notes",
+	} {
+		if err := os.WriteFile(filepath.Join(a.Paths.Config, "init.lua"), []byte(source+more), 0600); err != nil {
+			t.Fatal(err)
+		}
+		runtime, err := LoadPlugin(t.Context(), a.Paths.Config, a.Config, a.Paths)
+		if wrong != "" {
+			if err == nil || !strings.Contains(err.Error(), wrong) {
+				t.Fatalf("%q gave %v", more, err)
+			}
+			continue
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer runtime.Close()
+		m := runtime.Manifest()
+		if len(m.Settings) != 1 || m.Settings[0].Path() != "packages.my-notes.mode" || m.Config.Packages["my-notes"]["mode"] != "fast" || m.Unready != "" {
+			t.Fatalf("%+v %+v %q", m.Settings, m.Config.Packages, m.Unready)
+		}
 	}
 }
 

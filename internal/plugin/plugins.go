@@ -133,17 +133,22 @@ func (e *engine) installPlugins(api *lua.LTable) {
 			if e.loaded[name] || len(e.loaded) >= 128 {
 				L.RaiseError("plugin already loaded or plugin limit reached: %s", name)
 			}
-			dependency := true
+			dependency, known := true, name
 			if options := L.OptTable(3, nil); options != nil {
 				options.ForEach(func(key, value lua.LValue) {
-					flag, ok := value.(lua.LBool)
-					if key.String() != "dependency" || !ok {
-						L.RaiseError("plugin load options require a boolean dependency")
+					flag, isFlag := value.(lua.LBool)
+					text, isText := value.(lua.LString)
+					switch {
+					case key.String() == "dependency" && isFlag:
+						dependency = bool(flag)
+					case key.String() == "name" && isText && extensionName.MatchString(string(text)):
+						known = string(text)
+					default:
+						L.RaiseError("plugin load options are a boolean dependency and a name of lowercase letters, digits, - and _")
 					}
-					dependency = bool(flag)
 				})
 			}
-			if err := e.loadPlugin(L, name, L.OptTable(2, L.NewTable()), dependency); err != nil {
+			if err := e.loadPlugin(L, name, L.OptTable(2, L.NewTable()), dependency, known); err != nil {
 				L.RaiseError("plugin %s: %v", name, err)
 			}
 			return 0
@@ -153,8 +158,14 @@ func (e *engine) installPlugins(api *lua.LTable) {
 	api.RawSetString("plugins", plugins)
 }
 
-// loadPlugin restores partial registrations and releases new resources even when Lua catches failure.
-func (e *engine) loadPlugin(L *lua.LState, name string, options *lua.LTable, dependency bool) (err error) {
+// loadPlugin restores partial registrations and releases new resources even when Lua catches failure. known is the name
+// the package has for the user, which no other may have.
+func (e *engine) loadPlugin(L *lua.LState, name string, options *lua.LTable, dependency bool, known string) (err error) {
+	for module, record := range e.packages {
+		if record.name == known {
+			return fmt.Errorf("%s is already called %s: give one of them another name with name = \"...\"", module, known)
+		}
+	}
 	previous := e.L
 	e.L = L
 	defer func() { e.L = previous }()
@@ -162,10 +173,10 @@ func (e *engine) loadPlugin(L *lua.LState, name string, options *lua.LTable, dep
 	before := e.captureRegistry()
 	parentOwner := e.owner
 	e.serial++
-	owner := fmt.Sprintf("plugin:%s:%d", name, e.serial)
+	owner := fmt.Sprintf("plugin:%s:%d", known, e.serial)
 	e.owner = owner
 	e.loaded[name] = true
-	e.packages[name] = packageRecord{owner: owner, loading: true}
+	e.packages[name] = packageRecord{name: known, owner: owner, loading: true}
 	defer func() { e.owner = parentOwner }()
 	defer func() {
 		if err != nil {
