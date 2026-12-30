@@ -21,7 +21,7 @@ func (a *App) latestUserStatus() map[string]any {
 
 		cached := &a.latestUser
 		if cached.session != shown.ID || cached.index != index || cached.content != message.Content || cached.thinking != message.Thinking || cached.edited != message.Edited || cached.interrupted != message.Interrupted {
-			preview := workspacePreview(message.Content, latestUserPreviewBytes)
+			preview := workspacePreview(a.Variables.Redact(message.Content), latestUserPreviewBytes)
 			*cached = latestUserCache{
 				session: shown.ID, index: index, content: message.Content, thinking: message.Thinking,
 				edited: message.Edited, interrupted: message.Interrupted,

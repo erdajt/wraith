@@ -199,7 +199,7 @@ func (a *App) jobWork(query plugin.WorkspaceQuery, call *toolCall) (*commandCapt
 	}
 	record := runner.Record{
 		ID: session.ID(), Owner: name, Data: options.Data, Session: owner, Source: "package:" + name,
-		Command: command, Title: session.Brief(options.Title, "", ""), Shell: cmp.Or(options.Shell, settings.shell),
+		Command: command, Title: session.Brief(a.Variables.Redact(options.Title), "", ""), Shell: cmp.Or(options.Shell, settings.shell),
 		Directory: config.Resolved(directory), Environment: environment,
 		Background: true, Detached: true, ShareOutput: options.ShareOutput,
 		CaptureLimit: a.Config.Execution.CaptureBytes, TailLimit: a.Config.Execution.TailBytes,

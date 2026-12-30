@@ -115,6 +115,13 @@ func TestATitleIsOneLine(t *testing.T) {
 	if a.queued = nil; waiting.Title != "look at wraith::TARGET" {
 		t.Fatalf("a title holds a part of a private value: %q", waiting.Title)
 	}
+	if first, _, _ := a.promptCandidate(-1, "look at "+secret); first.Title != "look at wraith::TARGET" {
+		t.Fatalf("the title of a first prompt holds a part of a private value: %q", first.Title)
+	}
+	a.Session.Named = false
+	if a.finishTitle(titleMsg{owner: a.conversation, id: a.Session.ID, reply: "Look at " + secret}); a.Session.Title != "Look at wraith::TARGET" {
+		t.Fatalf("a title of the model holds a part of a private value: %q", a.Session.Title)
+	}
 	a.Session.Title = "fix this:\n\tpanic: nil map"
 	if got := firstWords("fix this:\n\tpanic: nil map"); got != "fix this: panic: nil map" {
 		t.Fatalf("the first words kept their break: %q", got)
