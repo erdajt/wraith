@@ -452,7 +452,7 @@ func (a *App) receive(m streamMsg) tea.Cmd {
 			}
 		}
 	}
-	inputEstimate, _ := a.Client.Estimate(a.chatRequest(a.SessionWithoutLastAssistant(), nil))
+	inputEstimate, _ := a.Client.Estimate(a.chatRequest(a.sessionWithoutLastAssistant(), nil))
 	a.Session.Usage = m.Chunk.Usage(inputEstimate)
 	a.learnWindow(m.Chunk.Window)
 	saved := a.partial.Call
@@ -541,8 +541,8 @@ func (a *App) settleContext() tea.Cmd {
 	return nil
 }
 
-// SessionWithoutLastAssistant copies the session without its final assistant message for input-usage estimation.
-func (a *App) SessionWithoutLastAssistant() session.Session {
+// sessionWithoutLastAssistant copies the session without its final assistant message for input-usage estimation.
+func (a *App) sessionWithoutLastAssistant() session.Session {
 	s := a.Session.Clone()
 	if n := len(s.Messages); n > 0 && s.Messages[n-1].Role == "assistant" {
 		s.Messages = s.Messages[:n-1]

@@ -62,7 +62,7 @@ func TestNoticesKeepWhatHappenedWithoutTheKeys(t *testing.T) {
 	for notice, kept := range map[string]string{
 		"cli attempted native tools; use wraith command requests instead · /retry": "cli attempted native tools; use wraith command requests instead",
 		"command running · 0123 · /pending asks again":                             "command running · 0123",
-		"shell active · ctrl+g returns focus · shift+pgup scrolls":                 "shell active",
+		"shell active · ctrl+g returns focus · press esc":                          "shell active",
 		"prompt queued · sent with the next model call · press ctrl+c to edit it":  "prompt queued · sent with the next model call",
 		"compacted · original context archived · pins and prior facts retained":    "compacted · original context archived · pins and prior facts retained",
 		"press ctrl+c again to quit":                                               "press ctrl+c again to quit",

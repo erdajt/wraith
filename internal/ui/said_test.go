@@ -1,12 +1,9 @@
 package ui
 
 import (
-	"slices"
-
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/erdajt/wraith/internal/contextual"
 	"github.com/erdajt/wraith/internal/ollama"
-	"github.com/erdajt/wraith/internal/plugin"
 	"github.com/erdajt/wraith/internal/session"
 )
 
@@ -48,9 +45,4 @@ func requestsTool(a *App, name, arguments string) tea.Cmd {
 	a.agentStopped = false
 	a.queueCalls([]session.Call{{ID: "call_" + session.ID(), Name: name, Arguments: []byte(arguments)}})
 	return a.runCall()
-}
-
-// unasked reports whether a tool is registered to run without an approval.
-func unasked(a *App, name string) bool {
-	return slices.ContainsFunc(a.plugins.Manifest().Tools, func(d plugin.ToolDefinition) bool { return d.Name == name && d.Approval == "none" })
 }

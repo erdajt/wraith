@@ -22,7 +22,6 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// Endpoints are the addresses of a sign-in service.
 type Endpoints struct{ Issuer, Authorize, Token, Revoke, Keys string }
 
 // OpenAI holds the addresses openai publishes at auth.openai.com/.well-known/openid-configuration.

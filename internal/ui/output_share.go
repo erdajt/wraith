@@ -15,7 +15,7 @@ import (
 // outputExcerpt bounds output to the current evidence budget without splitting utf-8 characters.
 func (a *App) outputExcerpt(output string) string {
 	output = clean(output)
-	budget := min(a.Config.Execution.OutputContext, max(256, (a.contextLimit()-a.reserve())/4))
+	budget := a.resultRoom()
 	if len(output) <= budget {
 		return output
 	}

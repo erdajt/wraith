@@ -127,7 +127,6 @@ type SurfaceDelta struct {
 	RemovedRegions []string
 }
 
-// SurfaceBufferInfo lists text metadata without copying the buffer contents.
 type SurfaceBufferInfo struct {
 	Terminal     bool   `json:"terminal,omitempty"`
 	Job          string `json:"job,omitempty"`
@@ -158,7 +157,6 @@ type SurfaceBufferPage struct {
 	Next  int      `json:"next"`
 }
 
-// SurfaceRegionInfo lists frame dimensions without copying text or style spans.
 type SurfaceRegionInfo struct {
 	ID        string `json:"id"`
 	Owner     string `json:"owner"`

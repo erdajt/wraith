@@ -132,44 +132,6 @@ func TestBackgroundToolReportsWithItsCompletionNotice(t *testing.T) {
 	}
 }
 
-// call makes one call of a model tool that nobody decides on, and returns its job and what must run next.
-func call(t *testing.T, a *App, tool, arguments string) (string, tea.Cmd) {
-	t.Helper()
-	known := map[string]bool{}
-	for _, job := range a.jobs.Snapshot() {
-		known[job.Record.ID] = true
-	}
-	started := requestsTool(a, tool, arguments)
-	for _, job := range a.jobs.Snapshot() {
-		if !known[job.Record.ID] {
-			return job.Record.ID, started
-		}
-	}
-	t.Errorf("%s was neither proposed nor started: %q", tool, a.notice)
-	return "", nil
-}
-
-// idle waits until the conversation on screen has no reply in flight.
-func idle(ctx context.Context, a *App, loop func(func() tea.Cmd)) error {
-	polling := time.NewTicker(5 * time.Millisecond)
-	defer polling.Stop()
-	for {
-		busy := true
-		loop(func() tea.Cmd {
-			busy = a.busy
-			return nil
-		})
-		if !busy {
-			return nil
-		}
-		select {
-		case <-polling.C:
-		case <-ctx.Done():
-			return ctx.Err()
-		}
-	}
-}
-
 // published reports whether the manager stopped listing a job as running, which follows the save of its record.
 func published(a *App, id string) bool {
 	return !slices.ContainsFunc(a.jobs.Snapshot(), func(job runner.Job) bool {
