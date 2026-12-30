@@ -194,7 +194,9 @@ func TestASkillOfAProjectIsUnknownUntilTheUserAllowsIt(t *testing.T) {
 		p.wait("a name on two lines", func() bool {
 			return strings.Contains(readerText(a), "× deploy  the name of a file of it cannot be shown\n")
 		})
-		p.keys("a", "a")
+		p.keys("a")
+		p.wait("its text", func() bool { return a.notice == "read it first, then a again" })
+		p.keys("a")
 		p.wait("not allowed", func() bool { return strings.HasPrefix(a.notice, "the skill deploy cannot be used") })
 		p.keys("q", "q")
 		if err := os.Remove(filepath.Join(deploy, "x\ny.md")); err != nil {
