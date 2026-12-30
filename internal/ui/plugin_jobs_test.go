@@ -179,7 +179,8 @@ func TestACallAnswersWithHowItsJobEnded(t *testing.T) {
 	}
 }
 
-// TestStoppingATurnStopsTheJobOfItsCall ends the command as the user's doing and asks the model nothing.
+// TestStoppingATurnStopsTheJobOfItsCall ends the command as the user's doing and asks the model nothing. the answer of
+// the call is a row of that job, so what a package says of its end stands for both.
 func TestStoppingATurnStopsTheJobOfItsCall(t *testing.T) {
 	a, sent := working(t)
 	cmd, id := makes(a, "work", `{"command":"echo on; exec sleep 30"}`)
@@ -194,8 +195,13 @@ func TestStoppingATurnStopsTheJobOfItsCall(t *testing.T) {
 	if err != nil || len(records) != 1 || records[0].StopCause != "user" || len(sent) != 0 {
 		t.Fatalf("%+v %d %v", records, len(sent), err)
 	}
-	if told := answersTo(a.Session, id); len(told) != 1 {
+	told := answersTo(a.Session, id)
+	if len(told) != 1 || told[0].Evidence == nil || told[0].Evidence.ID != records[0].ID || !strings.Contains(told[0].Content, "the turn was stopped before its job ended") {
 		t.Fatalf("%+v", told)
+	}
+	a.Session.Add(session.Evidence{ID: records[0].ID, Kind: "told", Output: "it was cancelled"}.Message())
+	if rows := openedRows(a); strings.Contains(rows, "before its job ended") {
+		t.Fatalf("two rows tell of one job:\n%s", rows)
 	}
 }
 
@@ -603,8 +609,8 @@ func TestNoEventNamesAJobBeforeItsPackageKnowsTheID(t *testing.T) {
 	}
 }
 
-// TestAPackageReadsOutputAsTheAssistantMay outside of any call: private values are references, what the user withheld and
-// what belongs to another conversation stay unread, and only a shared job names the file with its output.
+// TestAPackageReadsOutputAsTheAssistantMay outside of any call: private values are references, what the user withheld
+// and what belongs to another conversation stay unread, and only a shared job names the file with its output.
 func TestAPackageReadsOutputAsTheAssistantMay(t *testing.T) {
 	a := fixture(t)
 	loadPlugins(t, a, `

@@ -105,6 +105,11 @@ func (a *App) stopAgent(cause string) {
 	var end session.Message
 	if stopped != nil && cause != "decline" {
 		end, _ = a.unfinished("the turn was stopped", "the turn was stopped")
+		if call := stopped.made; call != nil && len(call.jobs) == 1 && !call.early {
+			reply := a.replyOf(stopped.Call, "the turn was stopped before its job ended")
+			reply.ID = call.jobs[0]
+			end = reply.Message()
+		}
 	}
 	if stopped != nil && stopped.gating.answer != nil && stopped.gating.answer.refuses() {
 		end = session.Message{Content: a.Variables.Redact(stopped.gating.answer.Text), Shown: a.Variables.Redact(stopped.gating.answer.Shown)}
