@@ -44,6 +44,7 @@ type WorkspaceOptions struct {
 	Title       string            `json:"title"`
 	TimeoutMS   int64             `json:"timeout_ms"`
 	ShareOutput bool              `json:"share_output"`
+	Own         bool              `json:"own"`
 	Data        json.RawMessage   `json:"data"`
 	Writes      []string          `json:"writes"`
 
@@ -100,7 +101,7 @@ var workspaceFields = map[string]string{
 	"jobs.output":       "id session revision from pattern regex ignore_case before after limit shared",
 	"jobs.stop":         "id session",
 	"jobs.forget":       "id",
-	"jobs.start":        "command shell directory environment title timeout_ms share_output data writes",
+	"jobs.start":        "command shell directory environment title timeout_ms share_output own data writes",
 	"environment.list":  "",
 	"terminals.list":    "",
 	"terminals.text":    "buffer",
@@ -208,6 +209,8 @@ func (o WorkspaceOptions) startable() error {
 		return fmt.Errorf("the data of a job exceeds %d bytes", maxJobData)
 	case len(o.Shell) > 4096 || len(o.Title) > 1024 || len(o.Environment) > 128:
 		return errors.New("the shell, title or environment of a job exceeds its limit")
+	case o.Own && (o.ShareOutput || len(o.Data) > 0 || len(o.Writes) > 0):
+		return errors.New("a command of the user's own takes no share_output, data or writes")
 	case len(o.Writes) > maxJobWrites:
 		return fmt.Errorf("a job names at most %d files it writes", maxJobWrites)
 	}

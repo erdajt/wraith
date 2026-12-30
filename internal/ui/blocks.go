@@ -75,6 +75,13 @@ func (a *App) runOwn(command, source string) tea.Cmd {
 		return nil
 	}
 
+	a.ownStarted(record)
+	return nil
+}
+
+// ownStarted shows the user what came of a command of their own, or lets the assistant wait for it where it is given
+// the output.
+func (a *App) ownStarted(record runner.Record) {
 	record.Status = "starting"
 	a.activeRun = record
 	a.notice = "command running · " + shortID(record.ID) + " · /jobs shows live output"
@@ -84,7 +91,6 @@ func (a *App) runOwn(command, source string) tea.Cmd {
 	} else if a.popup == nil {
 		a.showRun(record, "")
 	}
-	return nil
 }
 
 // suggested lists the commands the assistant suggested and that can still be run, oldest first.

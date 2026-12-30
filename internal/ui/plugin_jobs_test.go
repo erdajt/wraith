@@ -306,12 +306,14 @@ func TestAJobOfACallIsTheConversations(t *testing.T) {
 // TestAJobThatCannotStartIsRefused tells the package why and leaves nothing behind.
 func TestAJobThatCannotStartIsRefused(t *testing.T) {
 	for options, want := range map[string]string{
-		`{ command = "echo wraith:" .. ":NOBODY" }`:        "refused: ",
-		`{ command = " " }`:                                "a job needs a command",
-		`{ command = "true", timeout_ms = 86400001 }`:      "timeout_ms must be",
-		`{ command = "true", data = ("x"):rep(2048) }`:     "the data of a job exceeds",
-		`{ command = "true", environment = { ["A="]="" }}`: "invalid environment variable",
-		`{ command = "true", id = "x" }`:                   "unknown jobs.start option",
+		`{ command = "echo wraith:" .. ":NOBODY" }`:           "refused: ",
+		`{ command = " " }`:                                   "a job needs a command",
+		`{ command = "true", timeout_ms = 86400001 }`:         "timeout_ms must be",
+		`{ command = "true", data = ("x"):rep(2048) }`:        "the data of a job exceeds",
+		`{ command = "true", environment = { ["A="]="" }}`:    "invalid environment variable",
+		`{ command = "true", id = "x" }`:                      "unknown jobs.start option",
+		`{ command = "true", own = true, data = { a = 1 } }`:  "takes no share_output, data or writes",
+		`{ command = "true", own = true, writes = { "/x" } }`: "takes no share_output, data or writes",
 	} {
 		a := pluginFixture(t, starter)
 		a.notice = ""

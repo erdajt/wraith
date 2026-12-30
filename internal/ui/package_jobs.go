@@ -16,10 +16,12 @@ import (
 	"github.com/erdajt/wraith/internal/session"
 )
 
-// waitingJob is a job of a package whose files are kept before it starts, and which waits for other work on them.
+// waitingJob is a job of a package that waits for other work on files. its own files are kept before it starts, unless
+// it says itself how it begins.
 type waitingJob struct {
 	owner *conversation
 	work  *commandCaptureWork
+	begin func() tea.Cmd
 }
 
 // startJob starts a command for a package and answers with its id. a job that names the files it writes starts once
@@ -40,15 +42,21 @@ func (a *App) startJob(state *workspaceQueryState) tea.Cmd {
 		return refused(errors.New(a.Variables.Redact(err.Error())))
 	}
 
-	if len(work.record.Writes) == 0 {
+	begin := func() tea.Cmd {
 		if err := a.mayStart(call); err != nil {
 			return refused(err)
 		}
 		a.jobs.SetLimit(a.Config.Execution.MaxJobs)
 		if err := a.jobs.Start(context.Background(), work.record, work.timeout); err != nil {
-			return refused(err)
+			return refused(errors.New(a.Variables.Redact(err.Error())))
+		}
+		if query.Options.Own {
+			a.ownStarted(work.record)
 		}
 		return started()
+	}
+	if len(work.record.Writes) == 0 && (!query.Options.Own || a.historyWork == nil) {
+		return begin()
 	}
 	work.wanted = func() bool {
 		return a.mayStart(call) == nil && a.Session.ID == work.record.Session && a.pluginQueries[query.ID] == state && !state.cancelled && state.runtime == a.plugins && workspaceQueryLive(state.runtime, query)
@@ -67,7 +75,12 @@ func (a *App) startJob(state *workspaceQueryState) tea.Cmd {
 	if call != nil {
 		owner = call.owner
 	}
-	a.waitingJobs = append(a.waitingJobs, waitingJob{owner: owner, work: work})
+	waiting := waitingJob{owner: owner, work: work}
+	if query.Options.Own {
+		waiting.begin = begin
+		a.notice = "your command starts once wraith is done with your files"
+	}
+	a.waitingJobs = append(a.waitingJobs, waiting)
 	return a.advanceHistory()
 }
 
@@ -99,6 +112,9 @@ func (a *App) startWaitingJob() tea.Cmd {
 			if !slices.Contains(a.conversations(), next.owner) || !next.work.wanted() {
 				return next.work.unstarted(false, nil)
 			}
+			if next.begin != nil {
+				return next.begin()
+			}
 			return a.captureCommand(next.work)
 		}))
 	}
@@ -126,6 +142,9 @@ func (a *App) jobWork(query plugin.WorkspaceQuery, call *toolCall) (*commandCapt
 		return nil, errors.New("no command is run here")
 	}
 	options, owner := query.Options, a.Session.ID
+	if options.Own && query.Invocation != "" {
+		return nil, errors.New("inside a call no command is the user's own")
+	}
 	var settings runSettings
 	if call != nil {
 		settings, owner = call.prepared.runSettings, call.session
@@ -160,7 +179,7 @@ func (a *App) jobWork(query plugin.WorkspaceQuery, call *toolCall) (*commandCapt
 		}
 	}
 	kept = slices.DeleteFunc(kept, func(r runner.Record) bool { return r.Owner != name || r.Session != owner })
-	if len(kept) >= maxUnsettled {
+	if len(kept) >= maxUnsettled && !options.Own {
 		return nil, fmt.Errorf("%d jobs of %s wait to be settled in this conversation", len(kept), name)
 	}
 	record := runner.Record{
@@ -169,6 +188,9 @@ func (a *App) jobWork(query plugin.WorkspaceQuery, call *toolCall) (*commandCapt
 		Directory: resolved(directory), Environment: environment,
 		Background: true, Detached: true, ShareOutput: options.ShareOutput,
 		CaptureLimit: a.Config.Execution.CaptureBytes, TailLimit: a.Config.Execution.TailBytes,
+	}
+	if options.Own {
+		record.Owner, record.Detached, record.Generation, record.ShareOutput = "", false, a.turn(), a.sharesOwn()
 	}
 	if call != nil {
 		record.CallID, record.CallName, record.Generation, record.AgentRequested = call.request.ID, call.request.Name, call.generation, true

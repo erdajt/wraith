@@ -120,6 +120,7 @@ wraith.capabilities = {
 	job_stop = true,
 	jobs_start = true,
 	jobs_writes = true,
+	jobs_own = true,
 	tools_meanwhile = true,
 	assistant_queries = true,
 	regions = true,

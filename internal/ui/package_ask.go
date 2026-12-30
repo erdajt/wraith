@@ -29,7 +29,7 @@ func (f queryFailure) Error() string { return f.text }
 // unhurried reports whether a query waits for the user, a shell, a conversation or files, as long as it takes, and does
 // not count as a read.
 func unhurried(query plugin.WorkspaceQuery) bool {
-	return query.Kind == editKind || query.Kind == pasteKind || query.Kind == tellKind || query.Kind == restoreKind
+	return query.Kind == editKind || query.Kind == pasteKind || query.Kind == tellKind || query.Kind == restoreKind || query.Options.Own
 }
 
 // queryContext bounds a query: a read ends soon, a model may take as long as the package gives it.

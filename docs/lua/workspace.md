@@ -32,7 +32,7 @@ all methods take an options table and callback, then return an opaque query ID. 
 | `jobs.list` | `session`, `directory`, `cursor`, `limit` | paged command metadata and live jobs |
 | `jobs.get` | `id`, `session` | one command's metadata |
 | `jobs.output` | `id`, `session`, `revision`, `from`, `pattern`, `regex`, `ignore_case`, `before`, `after`, `limit`, `shared` | bounded output page and command metadata |
-| `jobs.start` | `command`, `shell`, `directory`, `environment`, `title`, `timeout_ms`, `share_output`, `data`, `writes` | the id of the job it started |
+| `jobs.start` | `command`, `shell`, `directory`, `environment`, `title`, `timeout_ms`, `share_output`, `own`, `data`, `writes` | the id of the job it started |
 | `jobs.forget` | `id` | the id of an ended job of the package that nobody is to be told about |
 | `conversations.tell` | `session`, `text`, `shown`, `detail`, `facts`, `wake`, `key` or `job` | `told` or `known`, once the conversation is saved with it |
 | `conversations.create` | `parent`, `label`, `text`, `copy`, `notice` | the `id` of the conversation it started and of its `run` |
@@ -113,6 +113,8 @@ end)
 ```
 
 `wraith::NAME` in `command` is filled in and quoted by the workspace, so the package does not need the value. what is left out comes from the settings, or from what the call was prepared with. `data` is at most 2 KiB of json: it is saved with the job and comes back as `data`, beside `owner`, the name of the package. the assistant can read the output only with `share_output = true`, and it never sees `data`. nobody is asked before the command runs: a package is code you trust, and a tool runs only after its call passed the [gates](extensions.md#gates).
+
+`own = true`, behind `wraith.capabilities.jobs_own`, says that the user runs this command by hand, for example one they picked from a reply. it is the user's job then and not the package's: wraith shows its output, says how it ended, and gives the output to the assistant only where the package that decides on requests says so with `shares`. there is nothing to settle, and `share_output`, `data` and `writes` are refused. inside a call it is refused too, since what the assistant asked for is not the user's own. start one only for something the user did: a timer or an event handler is not kept from it.
 
 `writes`, behind `wraith.capabilities.jobs_writes`, names up to 16 files the command writes, so that [`files.restore`](#the-files-of-a-turn) and going back to an earlier prompt can put them back:
 

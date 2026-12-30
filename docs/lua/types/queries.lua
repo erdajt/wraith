@@ -150,6 +150,7 @@ function wraith.sessions.words(options, callback) end
 ---@field title? string one short line naming the job
 ---@field timeout_ms? integer at most 24 hours; defaults to 10 minutes
 ---@field share_output? boolean the assistant may read the output; false by default
+---@field own? boolean a command the user runs by hand; behind wraith.capabilities.jobs_own
 ---@field data? any at most 2 KiB of json, given back with the job
 ---@field writes? string[] up to 16 files the command writes, kept for wraith.files.restore; behind wraith.capabilities.jobs_writes
 ---@class Wraith.JobStop
