@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"regexp"
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -10,6 +11,15 @@ import (
 type pluginNoticeMsg struct {
 	Runtime *plugin.Runtime
 	Text    string
+}
+
+// a file of lua where it failed, with the directories before its own.
+var scriptPlace = regexp.MustCompile(`@?/[^\s:]*/([^/\s:]+/[^/\s:]+\.lua:\d+)`)
+
+// scriptFault is a failure of lua for the one line of a notice: without its traceback, and each file by its name and folder.
+func scriptFault(text string) string {
+	text, _, _ = strings.Cut(text, "\nstack traceback:")
+	return scriptPlace.ReplaceAllString(text, "$1")
 }
 
 // watchPluginNotices waits outside the ui for cleanup failures, including retired configurations.
@@ -35,10 +45,6 @@ func (a *App) applyPluginNotice(m pluginNoticeMsg) tea.Cmd {
 	if m.Runtime != a.plugins {
 		origin = "lua: previous configuration cleanup: "
 	}
-	a.notice = origin + strings.ReplaceAll(clean(m.Text), "\n", " ")
-	a.pluginDiagnostics = append(a.pluginDiagnostics, a.notice)
-	if len(a.pluginDiagnostics) > 64 {
-		a.pluginDiagnostics = a.pluginDiagnostics[len(a.pluginDiagnostics)-64:]
-	}
+	a.notice = origin + strings.ReplaceAll(clean(scriptFault(m.Text)), "\n", " ")
 	return a.watchPluginNotices(m.Runtime)
 }

@@ -1,12 +1,14 @@
 package ui
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	tea "github.com/charmbracelet/bubbletea"
 	"github.com/erdajt/wraith/internal/config"
 )
 
@@ -46,6 +48,19 @@ func TestLuaNoticeLabelsRetiredRuntimeAndStripsControls(t *testing.T) {
 	}
 }
 
+// TestALuaFailureIsReadable in the one line it has, whether a command or an observer failed.
+func TestALuaFailureIsReadable(t *testing.T) {
+	a := pluginFixture(t, `wraith.commands.create("fail", function() error("no luck") end)`)
+	want := "lua: " + filepath.Base(a.Paths.Config) + "/init.lua:1: no luck"
+	runWorkspace(t, a, a.runCommand("fail"), func(ctx context.Context, loop func(func() tea.Cmd)) error {
+		return settled(ctx, loop, func() bool { return a.notice == want })
+	})
+	a.applyPluginNotice(pluginNoticeMsg{Runtime: a.plugins, Text: "event jobs_changed observer config: @/home/some/init.lua:1: no luck\nstack traceback:\n\t[G]: in function 'error'"})
+	if a.notice != "lua: event jobs_changed observer config: some/init.lua:1: no luck" {
+		t.Fatal(a.notice)
+	}
+}
+
 func TestLuaReloadReportsPreviousCleanupFailure(t *testing.T) {
 	a := pluginFixture(t, `return function() error("release failed") end`)
 	previous := a.plugins
@@ -65,9 +80,6 @@ func TestLuaReloadReportsPreviousCleanupFailure(t *testing.T) {
 	a.Update(wait())
 	if a.plugins == previous || !strings.Contains(a.notice, "previous configuration cleanup") || !strings.Contains(a.notice, "release failed") {
 		t.Fatalf("reload lost cleanup failure: %q", a.notice)
-	}
-	if len(a.pluginDiagnostics) != 1 {
-		t.Fatal("reload diagnostic was not retained")
 	}
 }
 

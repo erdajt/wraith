@@ -121,7 +121,6 @@ type App struct {
 	withheldFor        atomic.Pointer[string]
 	hidden             *variables.Hidden
 	pluginManifest     plugin.Manifest
-	pluginDiagnostics  []string
 	pluginSerial       uint64
 	bufferEventPending bool
 	bufferEventRuntime *plugin.Runtime

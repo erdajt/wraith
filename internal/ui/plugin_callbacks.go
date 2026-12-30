@@ -197,7 +197,7 @@ func (a *App) applyPluginResult(m pluginResultMsg) (command tea.Cmd) {
 		return nil
 	}
 	if m.Result.Err != nil {
-		a.notice = fmt.Sprintf("lua: %v", m.Result.Err)
+		a.notice = "lua: " + scriptFault(m.Result.Err.Error())
 		return nil
 	}
 	for _, effect := range m.Result.Effects {
