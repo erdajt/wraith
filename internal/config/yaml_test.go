@@ -1,6 +1,7 @@
 package config
 
 import (
+	"errors"
 	"fmt"
 	"maps"
 	"os"
@@ -8,12 +9,50 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"gopkg.in/yaml.v3"
 )
 
-func TestDocumentedConfigLoads(t *testing.T) {
-	if _, err := Load("../../docs/config.example.yaml"); err != nil {
+// TestDocumentedConfigIsTheDefault compares the documented file with the defaults, setting by setting. those of packages are the packages' own.
+func TestDocumentedConfigIsTheDefault(t *testing.T) {
+	const documented = "../../docs/config.example.yaml"
+	if _, err := Load(documented); err != nil {
 		t.Fatal(err)
 	}
+	file, err := os.ReadFile(documented)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defaults, err := yaml.Marshal(Default())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var has, wants map[string]any
+	if err := errors.Join(yaml.Unmarshal(file, &has), yaml.Unmarshal(defaults, &wants)); err != nil {
+		t.Fatal(err)
+	}
+	var compare func(path string, has, wants any)
+	compare = func(path string, has, wants any) {
+		fields, ok := wants.(map[string]any)
+		given, same := has.(map[string]any)
+		if !ok || !same {
+			if fmt.Sprint(has) != fmt.Sprint(wants) {
+				t.Errorf("%s is %v, the default %v", path, has, wants)
+			}
+			return
+		}
+		for name := range given {
+			if _, known := fields[name]; !known {
+				t.Errorf("%s/%s is not a default", path, name)
+			}
+		}
+		for name, value := range fields {
+			compare(path+"/"+name, given[name], value)
+		}
+	}
+	delete(has, "packages")
+	delete(wants, "packages")
+	compare("", has, wants)
 }
 
 func TestHeaderModelDefaultAndChoices(t *testing.T) {

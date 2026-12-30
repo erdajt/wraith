@@ -109,6 +109,10 @@ appearance:
     prompt_max_lines: 0
     background: theme
     mouse: true
+    mouse_scroll_lines: 3
+    mouse_auto_copy: true
+    activity_shine: true
+    preview_lines: 3
     thinking: false
 execution:
     max_jobs: 4
@@ -125,11 +129,11 @@ bindings:
     c c: compact
     c e: edit-response
     c n: clear
-    c s: sessions
+    c s: resume
     e: edit
     h: help
     i: instructions
-    m: models
+    m: model
     p: pins
     s: settings
     t: think
@@ -168,6 +172,8 @@ keys:
     output_follow: ctrl+t
     pin_edit: e
     pin_remove: d
+    preview_reject: alt+x
+    preview_revise: alt+r
     quit: ctrl+q
     send: ctrl+s
     setting_help: '?'
