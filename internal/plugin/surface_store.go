@@ -3,6 +3,7 @@ package plugin
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"sync"
 )
@@ -31,6 +32,7 @@ type surfaceBufferRecord struct {
 
 // SurfaceStore owns committed display data without holding Lua values or running callbacks.
 // buried holds regions removed while their creation was still on its way; the creation is dropped when it arrives.
+// mapped holds the callbacks of key mappings the host was sent and has not taken in yet, each with its owner.
 type SurfaceStore struct {
 	mu       sync.RWMutex
 	prefix   string
@@ -43,6 +45,7 @@ type SurfaceStore struct {
 	regions  map[string]SurfaceRegion
 	images   map[string]SurfaceImage
 	buried   map[string]struct{}
+	mapped   map[string]string
 }
 
 // newSurfaceStore separates persistent display resources from managed worker capacity.
@@ -50,7 +53,7 @@ func newSurfaceStore(prefix string) *SurfaceStore {
 	s := &SurfaceStore{
 		prefix: prefix, owners: map[string]string{},
 		reserved: map[string]surfaceReservation{}, buffers: map[string]*surfaceBufferRecord{},
-		windows: map[string]SurfaceWindow{}, regions: map[string]SurfaceRegion{},
+		windows: map[string]SurfaceWindow{}, regions: map[string]SurfaceRegion{}, mapped: map[string]string{},
 	}
 	_, _ = s.registerOwner("config")
 	_, _ = s.registerOwner("core")
@@ -133,12 +136,20 @@ func (s *SurfaceStore) DiscardReservations(ids []string) {
 	}
 }
 
+// DiscardMapping gives up the callback of a key mapping that the host does not take in.
+func (s *SurfaceStore) DiscardMapping(callback string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.mapped, callback)
+}
+
 // RevokeOwner disposes creator-owned surfaces and removes that caller's decorations elsewhere.
 func (s *SurfaceStore) RevokeOwner(owner string) SurfaceDelta {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	delete(s.owners, owner)
 	delta := SurfaceDelta{Operation: "owner.delete"}
+	maps.DeleteFunc(s.mapped, func(_, mapper string) bool { return mapper == owner })
 	for id, reservation := range s.reserved {
 		if reservation.owner == owner {
 			delete(s.reserved, id)

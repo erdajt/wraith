@@ -83,6 +83,26 @@ end)
 	}
 }
 
+// TestAKeyThatWasNotTakenInKeepsNothing when the host refused what came before it in the same callback.
+func TestAKeyThatWasNotTakenInKeepsNothing(t *testing.T) {
+	a := pluginFixture(t, `
+wraith.commands.create("page", function()
+	local buffer = wraith.buffers.create({ lines = { "page" } })
+	wraith.windows.open(buffer, { kind = "float", width = 20, height = 5, focus = true })
+	wraith.buffers.set_keymap(buffer, "buffer.normal", "x", function() end)
+end)
+wraith.commands.create("other", function() wraith.commands.create("late", function() end) end)`)
+	before := len(a.pluginManifest.Callbacks)
+	a.editing = true
+	a.Update(a.callPlugin(created(t, a, "page"), "", "")())
+	if !strings.Contains(a.notice, "surface focus is unavailable") {
+		t.Fatalf("the page was opened over a dialog: %q", a.notice)
+	}
+	if a.Update(a.callPlugin(created(t, a, "other"), "", "")()); len(a.pluginManifest.Callbacks) != before+1 {
+		t.Fatalf("%d callbacks are kept, %d before the page: %s", len(a.pluginManifest.Callbacks), before, a.notice)
+	}
+}
+
 // TestARegionShowsTheFrameThatFollowedItsCreation when both were made before the workspace took either in, the way a
 // status line draws once for the status and once more for the branch.
 func TestARegionShowsTheFrameThatFollowedItsCreation(t *testing.T) {

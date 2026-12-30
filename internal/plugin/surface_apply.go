@@ -14,6 +14,9 @@ func (s *SurfaceStore) Apply(mutation SurfaceMutation) (SurfaceDelta, error) {
 	if s.closed || mutation.Lease == "" || s.owners[mutation.Owner] != mutation.Lease {
 		return SurfaceDelta{}, errors.New("surface caller is no longer active")
 	}
+	if mutation.Binding != nil {
+		defer delete(s.mapped, mutation.Binding.Action)
+	}
 	return s.apply(mutation)
 }
 

@@ -621,6 +621,7 @@ func (e *engine) invoke(parent context.Context, req request) (result Result) {
 		if err := e.validateRegistry(); err != nil {
 			return Result{Err: err}
 		}
+		e.surfaces.sentMappings(e.effects)
 		for i := range e.effects {
 			if e.effects[i].Config != nil {
 				e.effects[i].Config.Keymaps = slices.Clone(e.manifest.Config.Keymaps)

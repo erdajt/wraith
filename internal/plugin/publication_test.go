@@ -3,6 +3,7 @@ package plugin
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -71,6 +72,57 @@ end)`)
 	got := receiveResult(t, child)
 	if got.Err != nil || len(got.Effects) != 1 || got.Effects[0].Argument != "child" {
 		t.Fatalf("dependent callback: %+v", got)
+	}
+}
+
+// TestAKeyKeepsItsCallbackUntilTheHostTakesItIn when another callback registers something in between.
+func TestAKeyKeepsItsCallbackUntilTheHostTakesItIn(t *testing.T) {
+	r := openTestRuntime(t, `
+wraith.commands.create("open", function()
+	local buffer = wraith.buffers.create({ lines = { "page" } })
+	wraith.buffers.set_keymap(buffer, "buffer.normal", "x", function() wraith.notify("pressed") end)
+end)
+wraith.commands.create("other", function()
+	wraith.commands.create("late", function() end, "late", { replace = true })
+end)`)
+	run := func(id string) Result {
+		m := r.Manifest()
+		pending, err := r.Submit(id, "", nil, m.Config)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := receiveResult(t, pending)
+		if got.Err != nil {
+			t.Fatal(got.Err)
+		}
+		if got.Manifest != nil {
+			if err := r.Acknowledge(got.Revision, true); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return got
+	}
+
+	commands := r.Manifest().Commands
+	opened := run(commands[0].Callback)
+	run(commands[1].Callback)
+	key := opened.Effects[len(opened.Effects)-1].Data.(SurfaceMutation).Binding.Action
+	if !slices.Contains(r.Manifest().Callbacks, key) {
+		t.Fatal("the callback of a key on its way was dropped")
+	}
+
+	for _, effect := range opened.Effects {
+		if _, err := r.Surfaces().Apply(effect.Data.(SurfaceMutation)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if pressed := run(key); len(pressed.Effects) != 1 || pressed.Effects[0].Argument != "pressed" || len(r.Surfaces().mapped) != 0 {
+		t.Fatalf("the key does not run its callback: %+v", pressed)
+	}
+
+	run(commands[0].Callback)
+	if r.Surfaces().RevokeOwner("config"); len(r.Surfaces().mapped) != 0 {
+		t.Fatal("the callback of a key is kept for an owner that is gone")
 	}
 }
 
