@@ -40,8 +40,7 @@ func (a *App) commandTool() tool {
 }
 
 // prepareCommand checks a request. its private values stay references until it is put to whoever decides.
-func prepareCommand(call *pendingCall, p *preparedCall) error {
-	p.directory = resolved(p.directory)
+func prepareCommand(call *pendingCall, _ *preparedCall) error {
 	_, err := contextual.Command(call.Call)
 	return err
 }

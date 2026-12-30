@@ -75,7 +75,7 @@ function wraith.hooks.remove(id) end
 ---@field ["package"]? string that registered the tool; init.lua for one of the configuration
 ---@field description? string of a tool of a package
 ---@field arguments table
----@field approval 'required'|'read_only'|'none' how the tool was registered; none also for one answered in place
+---@field approval 'required'|'read_only'|'none' how the tool was registered
 ---@field session string the conversation that made the call; ctx.session may be another one
 ---@field turn string the same for every call until the user sends another prompt
 ---@field directory string
@@ -275,8 +275,13 @@ function wraith.providers.unregister(name) end
 ---@field kind 'text'|'diff'|'read'
 ---@field text string
 ---@field path? string
+---@class Wraith.PreparedCommand a command the tool would run. behind wraith.capabilities.tool_commands
+---@field kind 'command'
+---@field text string
+---@field timeout_ms? integer 1..86400000, the user's own setting by default
+---@field background? boolean the assistant does not wait for it
 ---@class Wraith.PreparedCall
----@field details? Wraith.PreparedDetails shown to the gates and in the full request
+---@field details? Wraith.PreparedDetails|Wraith.PreparedCommand shown to the gates and in the full request
 ---@field state? Wraith.JSON given back to run as ctx.data.state
 ---@class Wraith.ToolPreview
 ---@field subject? string JSON pointer to the preview label
@@ -285,9 +290,9 @@ function wraith.providers.unregister(name) end
 ---@class Wraith.ToolRegistration
 ---@field description? string
 ---@field replace? boolean
----@field approval? 'required'|'read_only'|'none' required and read_only ask before each call; none starts it without a dialog
+---@field approval? 'required'|'read_only'|'none' required and read_only ask before each call; none starts it without a dialog and is the default of an inline tool
 ---@field background? boolean a delegated task: outlives its turn for up to 24 hours and reports with its completion notice
----@field inline? boolean answered in place: no approval and no job; the final result, text or { text, summary, detail, facts, change, read, job }, is the reply the model reads
+---@field inline? boolean answered in place: asks for approval only when it says so and is no job itself; the final result, text or { text, summary, detail, facts, change, read, job }, is the reply the model reads
 ---@field preview? Wraith.ToolPreview display-only selectors, at most 4 KiB combined
 ---@field free_text? boolean the arguments carry text that is not the model's own, such as a file's: a reference to a variable nobody set stays as written
 ---@field references? boolean an inline tool gets references to private values as they are written, not the values

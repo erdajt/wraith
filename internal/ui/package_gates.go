@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/erdajt/wraith/internal/contextual"
@@ -94,18 +95,51 @@ func (a *App) preparation(runtime *plugin.Runtime, definition plugin.ToolDefinit
 			}
 			request := plugin.InvocationRequest{Binding: definition.Binding("prepare"), Data: data, Timeout: inlineTimeout}
 			return a.askPackage(ctx, runtime, call, request, func(data json.RawMessage, err error) tea.Cmd {
-				var found struct {
-					Details *callDetails    `json:"details"`
-					State   json.RawMessage `json:"state"`
+				if err == nil {
+					err = prepared.find(data)
 				}
-				if err == nil && (json.Unmarshal(data, &found) != nil || found.Details != nil && !slices.Contains([]string{"text", "diff", "read"}, found.Details.Kind)) {
-					err = errors.New("it gave no valid answer")
-				}
-				prepared.details, prepared.state = found.Details, found.State
 				return settle(decision{Verdict: "allow"}, err)
 			})
 		},
 	}
+}
+
+// find takes what a tool found out about its call. a command is shown with everything it would run with.
+func (p *preparedCall) find(data json.RawMessage) error {
+	var found struct {
+		Details *struct {
+			Kind       string `json:"kind"`
+			Text       string `json:"text"`
+			Path       string `json:"path"`
+			TimeoutMS  int64  `json:"timeout_ms"`
+			Background bool   `json:"background"`
+		} `json:"details"`
+		State json.RawMessage `json:"state"`
+	}
+	err := json.Unmarshal(data, &found)
+	d := found.Details
+	if err != nil || d != nil && (!slices.Contains([]string{"command", "text", "diff", "read"}, d.Kind) || d.TimeoutMS < 0 || d.TimeoutMS > delegatedTimeout.Milliseconds()) {
+		return errors.New("it gave no valid answer")
+	}
+
+	p.details, p.state = nil, found.State
+	if d == nil {
+		return nil
+	}
+	p.details = &callDetails{Kind: d.Kind, Text: d.Text, Path: d.Path}
+	if d.Kind == "command" {
+		timeout := p.timeout
+		if d.TimeoutMS > 0 {
+			timeout = time.Duration(d.TimeoutMS) * time.Millisecond
+		}
+		p.details = p.command(d.Text, timeout, d.Background)
+	}
+	return nil
+}
+
+// command is a shell command as the gates see it.
+func (p *preparedCall) command(text string, timeout time.Duration, background bool) *callDetails {
+	return &callDetails{Kind: "command", Text: text, Directory: p.directory, Shell: p.shell, Timeout: timeout.String(), Background: background}
 }
 
 // askPackage puts a question about a call to a package.
@@ -142,15 +176,20 @@ func (a *App) gateData(call *pendingCall) ([]byte, error) {
 	if definition, found := a.packageTool(call.Name); found {
 		data.Approval, data.Package, data.Description = definition.Approval, plugin.PackageOf(definition.Owner), definition.Description
 	}
-	if call.Name == contextual.CommandTool {
+	details := call.prepared.details
+	if _, own := a.tools[call.Name]; own && call.Name == contextual.CommandTool {
 		request, err := contextual.Command(hidden)
 		if err != nil {
 			return nil, err
 		}
-		data.Details = &callDetails{Kind: "command", Text: request.Command, Directory: data.Directory, Shell: a.Variables.Redact(call.prepared.shell), Timeout: call.prepared.timeout.String(), Background: request.Background}
+		details = call.prepared.command(request.Command, call.prepared.timeout, request.Background)
 	}
-	if d := call.prepared.details; d != nil {
-		data.Details = &callDetails{Kind: d.Kind, Text: a.Variables.Redact(d.Text), Path: a.Variables.Redact(d.Path)}
+	if details != nil {
+		shown := *details
+		for _, text := range []*string{&shown.Text, &shown.Path, &shown.Directory, &shown.Shell} {
+			*text = a.Variables.Redact(*text)
+		}
+		data.Details = &shown
 	}
 	return json.Marshal(data)
 }

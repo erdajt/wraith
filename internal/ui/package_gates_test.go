@@ -3,6 +3,9 @@ package ui
 import (
 	"context"
 	"encoding/json"
+	"os"
+	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -402,5 +405,63 @@ end)`)
 	}
 	if !strings.Contains(report.Notice, "everything it asked for was refused") || !strings.HasSuffix(report.Notice, "not for "+agent.Session.ID) {
 		t.Fatalf("the agent reports %+v", report)
+	}
+}
+
+// TestAToolMayRunACommandAsTheWorkspaceDoes and is shown to a gate the same way. where no package decides, one that
+// asks for approval does not run.
+func TestAToolMayRunACommandAsTheWorkspaceDoes(t *testing.T) {
+	const shell = `
+wraith.tools.register("shell", {
+ description = "run a command", inline = true, approval = "required",
+ parameters = { type = "object", properties = { command = { type = "string" }, background = { type = "boolean" }, timeout_ms = { type = "integer" } } },
+ prepare = function(ctx)
+  local wanted = ctx.data.arguments
+  wraith.invocation.finish(ctx.invocation.id, { details = { kind = "command", text = wanted.command, background = wanted.background, timeout_ms = wanted.timeout_ms } })
+ end,
+ run = function(ctx) wraith.invocation.finish(ctx.invocation.id, "ran") end,
+})`
+	const teller = `wraith.gates.add("scope", function(ctx) wraith.invocation.finish(ctx.invocation.id, { decision = "deny", text = wraith.json.encode(ctx.data) }) end)`
+	details := func(name, arguments, gate string) (string, *callDetails) {
+		a, _ := gatedApp(t)
+		loadPlugins(t, a, shell+gate)
+		a.Client = a.providerClient(a.Config)
+		modelCalls(a, func(string) string { return "noted" })
+		link := filepath.Join(t.TempDir(), "link")
+		if err := os.Symlink(t.TempDir(), link); err != nil {
+			t.Fatal(err)
+		}
+		a.Config.Terminal.Directory = link
+		a.environmentCommand("set TARGET=private.example", false)
+		a.popup = nil
+		cmd, id := makes(a, name, arguments)
+		runWorkspace(t, a, cmd, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+			return settled(ctx, loop, func() bool { return !a.busy && len(answersTo(a.Session, id)) == 1 })
+		})
+		told := answersTo(a.Session, id)[0].Content
+		var data gateData
+		if gate == "" {
+			return told, nil
+		}
+		if err := json.Unmarshal([]byte(told), &data); err != nil || data.Details == nil || data.Approval != "required" {
+			t.Fatalf("the gate was shown %s: %v", told, err)
+		}
+		if base := filepath.Base(data.Details.Directory); base == "link" {
+			t.Fatalf("the command runs in %s", data.Details.Directory)
+		}
+		data.Details.Directory = ""
+		return told, data.Details
+	}
+
+	_, own := details("request_command", `{"command":"printf wraith::TARGET","reason":"test","background":true}`, teller)
+	told, given := details("shell", `{"command":"printf wraith::TARGET","background":true}`, teller)
+	if !reflect.DeepEqual(own, given) || strings.Contains(told, "private.example") {
+		t.Fatalf("%+v is not %+v: %s", given, own, told)
+	}
+	if _, given = details("shell", `{"command":"true","timeout_ms":90000}`, teller); given.Timeout != "1m30s" || given.Background {
+		t.Fatalf("%+v", given)
+	}
+	if told, _ = details("shell", `{"command":"true"}`, ""); !strings.Contains(told, "it needs an approval package") {
+		t.Fatal(told)
 	}
 }

@@ -120,7 +120,7 @@ func (a *App) runSettings() (runSettings, error) {
 	a.provided.fresh = false
 	timeout, err := time.ParseDuration(a.Config.Execution.CommandTimeout)
 	return runSettings{
-		variables: a.Variables, directory: a.runDirectory(), shell: a.Config.Shell[0],
+		variables: a.Variables, directory: resolved(a.runDirectory()), shell: a.Config.Shell[0],
 		environment: append(os.Environ(), a.Variables.Environment()...), timeout: timeout,
 	}, err
 }

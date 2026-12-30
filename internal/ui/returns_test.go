@@ -37,6 +37,7 @@ func replied(t *testing.T, hooks ...returnHook) (a *App, seen <-chan string, id 
 	a.returns = hooks
 	a.tools["ping"] = tool{
 		offer:   ollama.Offer{Definition: modeltool.Definition{Name: "ping", Parameters: []byte("{}")}},
+		free:    true,
 		prepare: func(*pendingCall, *preparedCall) error { return nil },
 		run:     func(context.Context, *toolCall, func(toolResult)) error { *made++; return nil },
 	}

@@ -172,13 +172,13 @@ func (e *engine) installExtensions(api *lua.LTable) {
 					if callbacks["run"] == nil || !slices.Contains([]string{"required", "read_only", "none"}, approval) {
 						L.RaiseError("tool requires a callback and valid approval policy")
 					}
-					if inline && (background || decided) {
-						L.RaiseError("an inline tool is answered in place: it takes neither background nor an approval policy")
+					if inline && background {
+						L.RaiseError("an inline tool is answered in place and takes no background")
 					}
 					if !inline && (references || long) {
 						L.RaiseError("references and long are for an inline tool")
 					}
-					if inline {
+					if inline && !decided {
 						approval = "none"
 					}
 					if _, err := modeltool.Compile(parameters); err != nil {

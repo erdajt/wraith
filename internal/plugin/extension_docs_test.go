@@ -114,23 +114,19 @@ func TestDocumentedExtensionSetupLoadsAsOneConfiguration(t *testing.T) {
 	}
 }
 
-// TestToolAnsweredInPlaceIsRegisteredWithoutApprovalOrBackground accepts inline alone and refuses it beside
-// the options it excludes.
-func TestToolAnsweredInPlaceIsRegisteredWithoutApprovalOrBackground(t *testing.T) {
+// TestToolAnsweredInPlaceIsNoTaskAndAsksForNoApproval unless its package says that it needs one.
+func TestToolAnsweredInPlaceIsNoTaskAndAsksForNoApproval(t *testing.T) {
 	runtime := openTestRuntime(t, `assert(wraith.capabilities.tool_inline and wraith.capabilities.job_stop)
 wraith.tools.register("lookup",{inline=true,parameters={type="object"},run=function() end})
-for _, extra in ipairs({{background=true},{approval="read_only"},{approval="required"},{approval="none"}}) do
- local options={inline=true,parameters={type="object"},run=function() end}
- for key,value in pairs(extra) do options[key]=value end
- assert(not pcall(wraith.tools.register,"refused",options))
-end
+wraith.tools.register("shell",{inline=true,approval="required",parameters={type="object"},run=function() end})
+assert(not pcall(wraith.tools.register,"refused",{inline=true,background=true,parameters={type="object"},run=function() end}))
 for _, extra in ipairs({"references","long"}) do
  assert(not pcall(wraith.tools.register,"refused",{[extra]=true,parameters={type="object"},run=function() end}))
 end
 assert(not pcall(wraith.jobs.stop,{id="abc"},function() end))
 assert(not pcall(wraith.jobs.get,{id="abcdef"},function() end))`)
 	tools := runtime.Manifest().Tools
-	if len(tools) != 1 || !tools[0].Inline || tools[0].Approval != "none" || tools[0].Background {
+	if len(tools) != 2 || !tools[0].Inline || tools[0].Approval != "none" || tools[1].Approval != "required" {
 		t.Fatalf("inline tool registered as %+v", tools)
 	}
 	short := WorkspaceQuery{Kind: "jobs.stop", Options: WorkspaceOptions{ID: "abcdef", Session: "0123456789abcdef01234567"}}

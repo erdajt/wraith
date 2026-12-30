@@ -2,16 +2,19 @@ package ui
 
 import (
 	"context"
+	"errors"
 
 	tea "github.com/charmbracelet/bubbletea"
 )
 
 // approval is the gate that puts a call to whoever decides in the current mode: the user, the check of auto mode or
-// nobody. a tool answered in place and one that asks for no approval pass.
+// nobody. a tool that asks for no approval passes. one answered in place that asks for it needs a package that decides.
 func (a *App) approval(_ context.Context, call *pendingCall, settle func(decision, error) tea.Cmd) tea.Cmd {
 	t := a.toolOf(call.Name)
-	if t.run != nil || t.free {
+	if t.free {
 		return settle(decision{Verdict: "allow"}, nil)
+	} else if t.run != nil {
+		return settle(decision{}, errors.New("it needs an approval package"))
 	}
 	p, err := t.propose(call)
 	if err != nil {

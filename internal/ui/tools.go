@@ -25,7 +25,7 @@ type tool struct {
 	offer ollama.Offer
 	// label is what a refusal calls it, where the tool has no row of its own to say so on.
 	label string
-	// free says that nobody is asked about it, as nobody is about a tool answered in place.
+	// free says that nobody is asked about it.
 	free bool
 	// prepare checks a call and fills in what it runs with.
 	prepare func(*pendingCall, *preparedCall) error
