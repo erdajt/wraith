@@ -251,3 +251,40 @@ func TestAnAgentHearsHowTheJobOfAPackageEnded(t *testing.T) {
 		t.Fatalf("%+v, told %+v", report, over)
 	}
 }
+
+// TestAMessageTheUserAskedForIsAnswered after they stopped the turn, where another is only saved, and is nothing a call
+// can claim.
+func TestAMessageTheUserAskedForIsAnswered(t *testing.T) {
+	a := pluginFixture(t, teller+`
+wraith.tools.register("claim", { description = "claim", inline = true, parameters = { type = "object", properties = {} },
+	run = function(ctx)
+		wraith.conversations.tell({ session = ctx.data.session, key = "claim", text = "claimed", wake = true, asked = true }, function(told)
+			wraith.invocation.finish(ctx.invocation.id, told.data.ok and "taken" or told.data.error.message)
+		end)
+	end })`)
+	seen := modelCalls(a, func(string) string { return "noted" })
+	id := a.Session.ID
+	a.generation, a.agentStopped = session.ID(), true
+	runWorkspace(t, a, nil, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+		loop(tells(a, id, `key = "1", text = "by itself", wake = true`))
+		if err := settled(ctx, loop, func() bool { return a.notice == "told" }); err != nil {
+			return err
+		}
+		if len(seen) != 0 || !a.agentStopped {
+			t.Error("a package woke an assistant the user had stopped")
+		}
+		loop(tells(a, id, `key = "2", text = "asked for", wake = true, asked = true`))
+		if err := settled(ctx, loop, func() bool { return len(holding(a.Session, "noted")) == 1 && !a.busy }); err != nil {
+			return err
+		}
+		loop(func() tea.Cmd {
+			quiet(a)
+			cmd, _ := makes(a, "claim", `{}`)
+			return cmd
+		})
+		return settled(ctx, loop, func() bool { return len(holding(a.Session, "nothing is what the user asked for")) == 1 && !a.busy })
+	})
+	if asked := drained(seen); !strings.Contains(asked[0], "by itself") || !strings.Contains(asked[0], "asked for") || len(holding(a.Session, "claimed")) != 0 {
+		t.Fatalf("asked %q, saved %+v", asked, a.Session.Messages)
+	}
+}

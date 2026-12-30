@@ -1,10 +1,12 @@
 package ui
 
 import (
+	"context"
 	"strings"
 	"testing"
 	"unicode/utf8"
 
+	tea "github.com/charmbracelet/bubbletea"
 	"github.com/erdajt/wraith/internal/terminal"
 )
 
@@ -144,4 +146,24 @@ func TestTerminalEvidenceRedactsBeforeExcerptCutsPrivateValue(t *testing.T) {
 	if strings.Contains(evidence.Content, "private") {
 		t.Fatal("excerpt exposed a private value prefix")
 	}
+}
+
+// TestWhatTheAssistantMayReadOfAShell hides a private value before the text is cut in the middle of it.
+func TestWhatTheAssistantMayReadOfAShell(t *testing.T) {
+	a := pluginFixture(t, `
+wraith.commands.create("peek", function(ctx)
+	wraith.terminals.text({ buffer = ctx.argument, shared = true }, function(got)
+		assert(got.data.ok and not got.data.result.lines, "no text")
+		local text = got.data.result.text
+		wraith.notify(#text .. " " .. tostring(got.data.result.truncated) .. " " .. tostring(text:find("private", 1, true)) .. " " .. text:sub(-16))
+	end)
+end, "read a shell", { arguments = true })`)
+	a.environmentCommand("set TARGET=private.example", false)
+	a.popup = nil
+	id, p := storeShell(t, a, "scratch")
+	p.Screen = terminal.NewScreen(80, 10, 5000)
+	p.Screen.Feed([]byte(strings.Repeat("private.example ", 17000) + "\r\nat wraith's end"))
+	runWorkspace(t, a, a.runCommand("peek "+id), func(ctx context.Context, loop func(func() tea.Cmd)) error {
+		return settled(ctx, loop, func() bool { return strings.Contains(a.notice, " true nil ") })
+	})
 }

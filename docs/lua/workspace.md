@@ -34,7 +34,7 @@ all methods take an options table and callback, then return an opaque query ID. 
 | `jobs.output` | `id`, `session`, `revision`, `from`, `pattern`, `regex`, `ignore_case`, `before`, `after`, `limit`, `shared` | bounded output page and command metadata |
 | `jobs.start` | `command`, `shell`, `directory`, `environment`, `title`, `timeout_ms`, `share_output`, `own`, `data`, `writes` | the id of the job it started |
 | `jobs.forget` | `id` | the id of an ended job of the package that nobody is to be told about |
-| `conversations.tell` | `session`, `text`, `shown`, `detail`, `facts`, `wake`, `key` or `job` | `told` or `known`, once the conversation is saved with it |
+| `conversations.tell` | `session`, `text`, `shown`, `detail`, `facts`, `wake`, `asked`, `key` or `job` | `told` or `known`, once the conversation is saved with it |
 | `conversations.create` | `parent`, `label`, `text`, `copy`, `notice` | the `id` of the conversation it started and of its `run` |
 | `conversations.send` | `session`, `text`, `interrupt` | what the prompt met and the id of the `run` it belongs to |
 | `conversations.stop` | `session` | `stopping`, or `resting` when it did nothing |
@@ -42,7 +42,7 @@ all methods take an options table and callback, then return an opaque query ID. 
 | `standins.fill` | text, language | a text with [private values](extensions.md#filling-them-in) in it |
 | `environment.list` | none | variable names, redacted comments and scope |
 | `terminals.list` | none | every shell's buffer, name, dimensions and status |
-| `terminals.text` | `buffer` | what a shell has printed, as lines |
+| `terminals.text` | `buffer`, `shared` | what a shell has printed, as lines |
 | `blocks.list` | none | the commands the assistant suggested and that can still be run |
 | `model.ask` | `messages`, `format`, `max_tokens`, `timeout_ms` | what the model answered |
 | `editor.open` | `text`, `language` | what the user made of a text |
@@ -176,10 +176,11 @@ end)
 | option | meaning |
 | --- | --- |
 | `session` | the id of the conversation: the user's own or an agent that works |
-| `text` | what the assistant reads, at most 64 KiB. it is cut to what the output of a command may take of the context, and says so |
+| `text` | what the assistant reads, at most 256 KiB. it is cut to what the output of a command may take of the context, and says so |
 | `shown` | what the user sees in its place, at most 4 KiB. without it they see the text |
 | `detail`, `facts` | behind `wraith.capabilities.row_details`: what the user sees when they open the row, a text of up to 64 KiB and up to 16 short lines under it. the assistant is sent neither. without a `detail` they see `text` |
 | `wake` | the assistant answers it, also when it was at rest, with a fresh allowance of tool calls. after the user stopped the turn nothing is woken |
+| `asked` | with `wake`, behind `wraith.capabilities.tell_asked`: the user asked for this message, for example with a key that shares something. it is answered also after they stopped the turn and in a conversation that has not begun. inside a call it is `refused` |
 | `key` | one line of up to 128 bytes that names the message. the package cannot tell the same conversation two messages with one key. it is saved as it is, so put no private value in it |
 | `job` | instead of `key`, the id of an ended job of the package: the message answers the call that started it, the files it wrote are shown with it, and the job is settled. its row takes the place of the one that said the job goes on |
 
@@ -326,7 +327,7 @@ behind `wraith.capabilities.terminals`, a shell is a buffer. `wraith.terminals.o
 | call | effect |
 | --- | --- |
 | `terminals.list({}, callback)` | `{ items }`; each item has `id` and `buffer` (the buffer's id), `name`, `owner`, `index`, `generation`, `visible`, `running`, `exited`, `staged`, `width`, `height` and `error` |
-| `terminals.text({ buffer }, callback)` | `{ buffer, lines, truncated, generation }`: what the shell has printed, the newest lines that fit 192 KiB |
+| `terminals.text({ buffer }, callback)` | `{ buffer, lines, truncated, generation }`: what the shell has printed, the newest lines that fit 192 KiB. with `shared = true`, behind `wraith.capabilities.terminals_shared`, `text` in place of `lines`: what the assistant may read, with private values hidden before anything is cut |
 | `terminals.restart(buffer)` | ends the program and starts it again in the same buffer; `generation` grows and a staged command is kept |
 | `terminals.share(buffer[, window])` | shares with the assistant, as evidence, the text selected in `window`, else the text last read with `terminals.text`, else the screen |
 | `blocks.list({}, callback)` | `{ items }`, oldest first; each item has `id`, `number`, `language`, `first`, `text`, `message`, `answer` and `selected`. behind `wraith.capabilities.blocks` |

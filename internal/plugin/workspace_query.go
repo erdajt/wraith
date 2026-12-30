@@ -57,6 +57,7 @@ type WorkspaceOptions struct {
 
 	Shown string `json:"shown"`
 	Wake  bool   `json:"wake"`
+	Asked bool   `json:"asked"`
 	Row
 	Key string `json:"key"`
 	Job string `json:"job"`
@@ -104,7 +105,7 @@ var workspaceFields = map[string]string{
 	"jobs.start":        "command shell directory environment title timeout_ms share_output own data writes",
 	"environment.list":  "",
 	"terminals.list":    "",
-	"terminals.text":    "buffer",
+	"terminals.text":    "buffer shared",
 	"blocks.list":       "",
 	"model.ask":         "messages format max_tokens timeout_ms",
 	"editor.open":       "text language",
@@ -112,7 +113,7 @@ var workspaceFields = map[string]string{
 	"terminals.paste":   "buffer text direct",
 	"files.restore":     "",
 
-	"conversations.tell":   "session text shown detail facts wake key job",
+	"conversations.tell":   "session text shown detail facts wake asked key job",
 	"conversations.create": "parent copy label notice text",
 	"conversations.send":   "session text interrupt",
 	"conversations.stop":   "session",
@@ -139,7 +140,7 @@ func (q WorkspaceQuery) Validate() error {
 	if job && o.ID == "" {
 		return errors.New("command id is required")
 	}
-	if o.Shared && o.Session == "" {
+	if o.Shared && o.Session == "" && q.Kind != "terminals.text" {
 		return errors.New("shared output is read for a session")
 	}
 	if (q.Kind == "terminals.text" || q.Kind == "terminals.paste") != (o.Buffer != "") || len(o.Buffer) > 256 {
@@ -237,8 +238,10 @@ func (o WorkspaceOptions) tellable() error {
 	switch {
 	case o.Session == "":
 		return errors.New("name the session of the conversation")
-	case strings.TrimSpace(o.Text) == "" || len(o.Text) > 64<<10 || len(o.Shown) > 4<<10:
-		return errors.New("a conversation is told a text of at most 64 kib, and the user is shown at most 4 kib")
+	case strings.TrimSpace(o.Text) == "" || len(o.Text) > 256<<10 || len(o.Shown) > 4<<10:
+		return errors.New("a conversation is told a text of at most 256 kib, and the user is shown at most 4 kib")
+	case o.Asked && !o.Wake:
+		return errors.New("a message the user asked for wakes the assistant: set wake as well")
 	case (o.Key == "") == (o.Job == ""):
 		return errors.New("give either a key of the package or the id of its job, so that nothing is told twice")
 	case !ValidKey(o.Key):

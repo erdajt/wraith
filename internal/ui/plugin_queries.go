@@ -104,7 +104,7 @@ func (a *App) startWorkspaceQuery(runtime *plugin.Runtime, query plugin.Workspac
 	if call := a.callOf(query); call != nil && strings.HasPrefix(query.Kind, "jobs.") {
 		input.query.Options.Session, input.query.Options.Directory = call.session, ""
 		input.assistant, input.variables = true, call.variables
-	} else if query.Options.Shared {
+	} else if query.Options.Shared && query.Kind != "terminals.text" {
 		owner := a.conversationOf(query.Options.Session)
 		if owner == nil {
 			cancel()
@@ -155,6 +155,11 @@ func (a *App) startWorkspaceQuery(runtime *plugin.Runtime, query plugin.Workspac
 		if shell == nil {
 			cancel()
 			return a.deliverWorkspaceQuery(workspaceQueryMsg{state: state, data: workspaceQueryResult(query, nil, errors.New("that terminal is no longer open"))})
+		}
+		if query.Options.Shared {
+			text, cut, err := a.sharedShell(shell)
+			cancel()
+			return a.deliverWorkspaceQuery(workspaceQueryMsg{state: state, data: workspaceQueryResult(query, map[string]any{"buffer": query.Options.Buffer, "text": text, "truncated": cut, "generation": shell.Restarts}, err)})
 		}
 		lines, whole, truncated := newestLines(clean(terminalText(shell.Screen)), terminalTextLimit)
 		shell.Read = whole

@@ -8,10 +8,12 @@ import (
 )
 
 // delivery is something that ended beside the turn. its conversation is told once, under its id, when it is ready.
-// tell reports whether the model is owed a call for it, and whether that starts a turn of its own.
+// tell reports whether the model is owed a call for it, and whether that starts a turn of its own. what the user asked
+// for is answered also after they stopped the turn, and in a conversation that never had one.
 type delivery struct {
 	id     string
 	ready  bool
+	asked  bool
 	tell   func(*session.Session) (wake, notified bool)
 	forget func()
 }
@@ -24,15 +26,16 @@ func (a *App) due() []delivery {
 // undelivered is the conversation as it reads once it is told what is due and ready. a stopped turn is not woken.
 func (a *App) undelivered() (candidate session.Session, wake, notified bool) {
 	candidate = a.Session.Clone()
+	stopped := a.agentStopped
 	for _, d := range a.due() {
 		if !d.ready || slices.Contains(candidate.DeliveredRuns, d.id) {
 			continue
 		}
 		candidate.DeliveredRuns = append(candidate.DeliveredRuns, d.id)
 		owed, own := d.tell(&candidate)
-		wake, notified = wake || owed, notified || own
+		wake, notified, stopped = wake || owed, notified || own, stopped && !d.asked
 	}
-	return candidate, wake && !a.agentStopped, notified && !a.agentStopped
+	return candidate, wake && !stopped, notified && !stopped
 }
 
 // forgetDelivered drops what the saved conversation was told already.
@@ -63,6 +66,9 @@ func (a *App) storeDeliveries() bool {
 	}
 	a.Session = candidate
 	a.forgetDelivered()
+	if wake && a.agentStopped {
+		a.revive()
+	}
 	if wake {
 		a.owe()
 	}

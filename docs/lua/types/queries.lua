@@ -239,7 +239,8 @@ function wraith.environment.list(options, callback) end
 ---@field scrollback? integer lines kept above the screen, at most 100000
 ---@class Wraith.TerminalText
 ---@field buffer string
----@field lines string[] what the shell has printed, the newest lines when it is long
+---@field lines? string[] what the shell has printed, the newest lines when it is long
+---@field text? string in place of the lines with shared = true: what the assistant may read of it
 ---@field truncated boolean
 ---@field generation integer
 ---@class Wraith.TerminalsAPI
@@ -252,7 +253,7 @@ function wraith.terminals.list(options, callback) end
 ---@param options? Wraith.TerminalOptions
 ---@return string buffer_id
 function wraith.terminals.open(options) end
----@param options {buffer: string}
+---@param options {buffer: string, shared?: boolean}
 ---@param callback fun(ctx: Wraith.Context<Wraith.QueryResult<Wraith.TerminalText>>)
 ---@return string query_id
 function wraith.terminals.text(options, callback) end

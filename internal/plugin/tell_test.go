@@ -13,12 +13,13 @@ func TestWhatAConversationIsToldIsChecked(t *testing.T) {
 		options WorkspaceOptions
 		refused string
 	}{
-		"a key":            {options: WorkspaceOptions{Session: id, EditText: said(strings.Repeat("x", 64<<10)), Shown: "x", Key: strings.Repeat("k", 128), Wake: true}},
+		"a key":            {options: WorkspaceOptions{Session: id, EditText: said(strings.Repeat("x", 256<<10)), Shown: "x", Key: strings.Repeat("k", 128), Wake: true}},
 		"a job":            {options: WorkspaceOptions{Session: id, EditText: said("x"), Job: id}},
 		"no conversation":  {options: WorkspaceOptions{EditText: said("x"), Key: "k"}, refused: "session"},
-		"no text":          {options: WorkspaceOptions{Session: id, EditText: said(" "), Key: "k"}, refused: "64 kib"},
-		"too much text":    {options: WorkspaceOptions{Session: id, EditText: said(strings.Repeat("x", 64<<10+1)), Key: "k"}, refused: "64 kib"},
+		"no text":          {options: WorkspaceOptions{Session: id, EditText: said(" "), Key: "k"}, refused: "256 kib"},
+		"too much text":    {options: WorkspaceOptions{Session: id, EditText: said(strings.Repeat("x", 256<<10+1)), Key: "k"}, refused: "256 kib"},
 		"too much shown":   {options: WorkspaceOptions{Session: id, EditText: said("x"), Shown: strings.Repeat("x", 4<<10+1), Key: "k"}, refused: "4 kib"},
+		"asked, not woken": {options: WorkspaceOptions{Session: id, EditText: said("x"), Key: "k", Asked: true}, refused: "wake"},
 		"neither":          {options: WorkspaceOptions{Session: id, EditText: said("x")}, refused: "either"},
 		"both":             {options: WorkspaceOptions{Session: id, EditText: said("x"), Key: "k", Job: id}, refused: "either"},
 		"a long key":       {options: WorkspaceOptions{Session: id, EditText: said("x"), Key: strings.Repeat("k", 129)}, refused: "128 bytes"},

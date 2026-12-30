@@ -31,6 +31,9 @@ func (a *App) startTelling(state *workspaceQueryState) tea.Cmd {
 	answer := func(result any, err error) tea.Cmd {
 		return a.deliverWorkspaceQuery(workspaceQueryMsg{state: state, data: workspaceQueryResult(state.query, result, err)})
 	}
+	if options.Asked && state.query.Invocation != "" {
+		return answer(nil, queryFailure{"refused", "inside a call nothing is what the user asked for"})
+	}
 	c := a.conversationOf(options.Session)
 	if c == nil || c.ended {
 		return answer(nil, queryFailure{"resting", "that conversation is not open"})
@@ -75,7 +78,7 @@ func (a *App) packageResults() []delivery {
 			continue
 		}
 		results = append(results, delivery{
-			id: n.id, ready: n.run == nil || a.recoveredRunReady(n.id),
+			id: n.id, ready: n.run == nil || a.recoveredRunReady(n.id), asked: n.state.query.Options.Asked,
 			tell: func(s *session.Session) (bool, bool) {
 				a.tellNews(s, n)
 				return n.state.query.Options.Wake, n.state.query.Options.Wake

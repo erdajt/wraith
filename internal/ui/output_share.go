@@ -72,10 +72,15 @@ func (a *App) publishSharedRun(r runner.Record) tea.Cmd {
 // continueShared lets the assistant go on from what the user shared. that makes a turn that was stopped, or that a
 // resumed conversation never had, a live one: its reply may ask for tools and is not lost when it has to wait.
 func (a *App) continueShared() tea.Cmd {
+	a.revive()
+	return a.continueEvidence()
+}
+
+// revive makes the turn a live one again, or begins one.
+func (a *App) revive() {
 	a.agentStopped = false
 	a.turn()
 	a.goOn(a.made())
-	return a.continueEvidence()
 }
 
 // continueEvidence starts a model response to newly available evidence. every pending notice and a receipt for every

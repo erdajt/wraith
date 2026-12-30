@@ -327,11 +327,12 @@ function wraith.tools.meanwhile(id, answer) end
 ---@field interrupt? boolean with resume: end what a working conversation is doing and put the prompt in its place
 ---@class Wraith.ConversationTell
 ---@field session string the id of an open conversation
----@field text string what the assistant reads, at most 64 KiB
+---@field text string what the assistant reads, at most 256 KiB
 ---@field shown? string what the user sees instead, at most 4 KiB
 ---@field detail? string what the user sees when they open the row, at most 64 KiB. behind wraith.capabilities.row_details
 ---@field facts? string[] up to 16 short lines under the detail
 ---@field wake? boolean the assistant answers it, unless the user stopped the turn
+---@field asked? boolean with wake, the user asked for it: the assistant answers it in every case; behind wraith.capabilities.tell_asked
 ---@field key? string names the message, so that it is told once; one line of at most 128 bytes
 ---@field job? string instead of key: an ended job of the package, which this settles
 ---@class Wraith.ConversationCreate
