@@ -5,6 +5,7 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"maps"
@@ -826,8 +827,12 @@ func TestThePackageLetsTheUserGoOnFromTheirEdit(t *testing.T) {
 			return err
 		}
 		loop(func() tea.Cmd { return presses(a, "esc", "esc") })
-		if err := settled(ctx, loop, func() bool { return a.asking() != nil && len(a.asking().spec.Items) > 0 && a.popup.Asks != nil }); err != nil {
-			return err
+		waited := false
+		if err := settled(ctx, loop, func() bool {
+			waited = waited || a.held != nil
+			return a.asking() != nil && len(a.asking().spec.Items) > 0 && a.popup.Asks != nil
+		}); err != nil || waited {
+			return errors.Join(err, fmt.Errorf("the question came back late: %t", waited))
 		}
 		loop(func() tea.Cmd {
 			for _, item := range a.asking().spec.Items {
