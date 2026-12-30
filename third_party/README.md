@@ -53,6 +53,9 @@ the head of a generic `for` is compiled before its three hidden locals are
 registered, and gives all three a value. a call inside a larger expression there
 keeps its result, and `for key, value in next, items do` starts at the first key.
 
+`table.concat` joins any number of values without the lua stack, and `string.gsub`
+builds its result in one pass, so both take time in line with the text.
+
 both generator sources and generated sources carry the protected-call changes.
 the upstream finalizer test reads its shared counter atomically to match the
 finalizer writes. upstream formatting and comments remain unchanged outside the
