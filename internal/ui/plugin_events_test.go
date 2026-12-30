@@ -2,6 +2,7 @@ package ui
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"testing"
 	"time"
@@ -35,6 +36,48 @@ func TestLuaCallbackChainsStopWithoutBlockingInput(t *testing.T) {
 	a.key(key("draft"))
 	if a.Prompt.String() != "draft" {
 		t.Fatal("callback chain blocked normal input")
+	}
+}
+
+// TestAStateIsAnnouncedAfterAChainThatWasTooLong of updates that each found another change, and not for ever when the
+// listener makes the change itself.
+func TestAStateIsAnnouncedAfterAChainThatWasTooLong(t *testing.T) {
+	for name, source := range map[string]string{
+		"busy": `seen = 0; wraith.events.on("status_changed", function(ctx) seen = seen + 1; wraith.notify(ctx.status.title) end)`,
+		"own":  `seen = 0; wraith.events.on("status_changed", function() seen = seen + 1; wraith.status.set("seen", { text = tostring(seen) }) end)`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			a := pluginFixture(t, source)
+			a.width, a.height, a.Session.Title = 100, 30, "title 0"
+			_, cmd := a.Update(nil)
+			results, waiting := 0, []tea.Cmd{cmd}
+			for len(waiting) > 0 && results < 100 {
+				next := waiting[0]
+				waiting = waiting[1:]
+				if next == nil {
+					continue
+				}
+				msg := next()
+				if batch, ok := msg.(tea.BatchMsg); ok {
+					waiting = append(waiting, batch...)
+					continue
+				}
+				if _, ok := msg.(pluginResultMsg); ok {
+					results++
+					if name == "busy" && results < 12 {
+						a.Session.Title = fmt.Sprintf("title %d", results)
+					}
+				}
+				_, cmd = a.Update(msg)
+				waiting = append(waiting, cmd)
+			}
+			if name == "busy" && (a.notice != "title 11" || results < 12) {
+				t.Fatalf("the last state was not told after %d results: %s", results, a.notice)
+			}
+			if name == "own" && (a.notice != errPluginChain.Error() || results > 40) {
+				t.Fatalf("a listener that announces itself went on: %d results, %s", results, a.notice)
+			}
+		})
 	}
 }
 

@@ -4,7 +4,9 @@ import (
 	"cmp"
 	"errors"
 	"reflect"
+	"slices"
 	"strings"
+	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/erdajt/wraith/internal/plugin"
@@ -73,14 +75,14 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	a.syncNativeSurfaces()
 	cmds := []tea.Cmd{cmd, dialogCommand, a.reconcilePluginDialog(), a.settleShells(), a.answerNews()}
 	cmds = append(cmds, a.flushWorkspaceEvents())
-	overtaken := a.eventOvertaken
-	a.eventOvertaken = ""
-	if session != a.Session.ID || overtaken == "session_changed" {
-		cmds = append(cmds, a.callPlugin("", "session_changed", ""))
+	overtaken := a.eventsOvertaken
+	a.eventsOvertaken = nil
+	if session != a.Session.ID || slices.Contains(overtaken, "session_changed") {
+		cmds = append(cmds, a.announce("session_changed"))
 	}
 	after := a.plugins.Surfaces().Index()
-	if overtaken == "window_changed" || window != a.windowID || !reflect.DeepEqual(places, a.windowPlaces()) || !reflect.DeepEqual(before.Windows, after.Windows) {
-		cmds = append(cmds, a.callPlugin("", "window_changed", ""))
+	if slices.Contains(overtaken, "window_changed") || window != a.windowID || !reflect.DeepEqual(places, a.windowPlaces()) || !reflect.DeepEqual(before.Windows, after.Windows) {
+		cmds = append(cmds, a.announce("window_changed"))
 	}
 	if surfaceTextChanged(before.Buffers, after.Buffers) {
 		a.bufferEventPending = true
@@ -93,10 +95,42 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if listeners := a.pluginManifest.Listeners["status_changed"]; len(listeners) > 0 {
 		if mark := a.statusMark() + strings.Join(listeners, ","); mark != a.statusSeen {
 			a.statusSeen = mark
-			cmds = append(cmds, a.callPlugin("", "status_changed", ""))
+			cmds = append(cmds, a.announce("status_changed"))
 		}
 	}
+	if a.chainWakes {
+		a.chainWakes = false
+		cmds = append(cmds, tea.Tick(250*time.Millisecond, func(time.Time) tea.Msg { return chainMsg{} }))
+	}
 	return model, tea.Batch(cmds...)
+}
+
+// chainMsg brings the update that announces what a chain of callbacks had no room for.
+type chainMsg struct{}
+
+// announce tells listeners of a state, now or with a later update.
+func (a *App) announce(event string) tea.Cmd {
+	cmd, err := a.queuePluginData("", event, "", nil, nil)
+	if a.waits(err) {
+		a.announceAgain(event)
+	} else if err != nil {
+		a.notice = err.Error()
+	}
+	return cmd
+}
+
+// waits says whether an event that found no room is announced later. any change an update finds counts to the chain of
+// the callback the update is for, so a long chain may only be a busy workspace. one that is as long again within a
+// second is a listener that announces itself, and ends.
+func (a *App) waits(err error) bool {
+	if !errors.Is(err, errPluginChain) {
+		return errors.Is(err, plugin.ErrQueueFull)
+	}
+	if !a.chainWakes && time.Since(a.chainEnded) < time.Second {
+		return false
+	}
+	a.chainWakes, a.chainEnded = true, time.Now()
+	return true
 }
 
 // noteEventOrder announces a state again when what listeners drew for an older one is done after a newer one, in the
@@ -133,7 +167,7 @@ func (a *App) announceAgain(event string) {
 	case "ready", "status_changed":
 		a.statusSeen = ""
 	case "session_changed", "window_changed":
-		a.eventOvertaken = event
+		a.eventsOvertaken = append(a.eventsOvertaken, event)
 	case "buffer_changed":
 		a.bufferEventPending, a.bufferEventRuntime = true, a.plugins
 	default:
@@ -165,7 +199,7 @@ func (a *App) flushBufferEvent() tea.Cmd {
 	}
 	data := map[string]any{"buffers": a.plugins.Surfaces().Index().Buffers}
 	cmd, err := a.queuePluginData("", "buffer_changed", "", data, nil)
-	if errors.Is(err, plugin.ErrQueueFull) {
+	if a.waits(err) {
 		return nil
 	}
 	a.bufferEventPending = false

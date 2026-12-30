@@ -65,6 +65,8 @@ func keymapDigest(c config.Config) [32]byte {
 	return sha256.Sum256(data)
 }
 
+var errPluginChain = errors.New("plugin callback chain limit reached")
+
 // callPlugin captures bounded workspace state and queues work without blocking rendering.
 func (a *App) callPlugin(callback, event, argument string) tea.Cmd {
 	return a.callPluginData(callback, event, argument, nil, nil)
@@ -97,7 +99,7 @@ func (a *App) queuePluginRequest(request pluginCallbackRequest) (tea.Cmd, error)
 		return nil, nil
 	}
 	if a.pluginDepth >= 8 {
-		return nil, errors.New("plugin callback chain limit reached")
+		return nil, errPluginChain
 	}
 	snapshot := a.pluginSnapshot(request.Argument, request.Event, request.Data)
 	if request.Event != "" && request.Match != nil {

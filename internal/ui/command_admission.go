@@ -55,7 +55,7 @@ func (a *App) prepareCommand(parsed commandline.Command, origin string, source c
 			return prepared, false
 		}
 		if a.pluginDepth >= 8 {
-			a.notice = "plugin callback chain limit reached"
+			a.notice = errPluginChain.Error()
 			return prepared, false
 		}
 	}

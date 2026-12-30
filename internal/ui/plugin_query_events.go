@@ -3,7 +3,6 @@ package ui
 import (
 	"crypto/sha256"
 	"encoding/json"
-	"errors"
 	"slices"
 	"strconv"
 	"strings"
@@ -131,7 +130,7 @@ func (a *App) flushWorkspaceEvents() tea.Cmd {
 			data["rested"] = append([]any{}, state.rested...)
 		}
 		command, err := a.queuePluginData("", event, "", data, nil)
-		if errors.Is(err, plugin.ErrQueueFull) {
+		if a.waits(err) {
 			continue
 		}
 		delete(state.pending, event)

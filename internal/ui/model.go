@@ -160,7 +160,9 @@ type App struct {
 	statusSeen             string
 	pluginOrder            uint64
 	eventDone              map[string]uint64
-	eventOvertaken         string
+	eventsOvertaken        []string
+	chainEnded             time.Time
+	chainWakes             bool
 	latestUser             latestUserCache
 	pictures               io.Writer
 	picturesSent           map[int]bool
