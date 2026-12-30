@@ -119,6 +119,11 @@ func TestStoppedChildWaitsForItsFinishedCommandHistory(t *testing.T) {
 	}
 	a.finishHistory(ready)
 	a.within(child, a.settle)
+	if child.ended {
+		t.Fatal("stopped child did not wait for the package of its command")
+	}
+	child.unheardSince = child.unheardSince.Add(-tellTime)
+	a.within(child, a.settle)
 	if !child.ended || reported(child).Reason != "stopped" || len(a.capturedJobs) != 0 {
 		t.Fatal("settled stopped child did not release its original report")
 	}

@@ -73,16 +73,17 @@ type conversation struct {
 	provided  providedValues
 	notes     requestNotes
 
-	label       string
-	run         string
-	began       int
-	ending      string
-	failing     bool
-	userStopped string
-	pace        string
-	ended       bool
-	direct      bool
-	started     time.Time
+	label        string
+	run          string
+	began        int
+	ending       string
+	unheardSince time.Time
+	failing      bool
+	userStopped  string
+	pace         string
+	ended        bool
+	direct       bool
+	started      time.Time
 }
 
 // conversations lists the conversation on screen first, then those running in the background.

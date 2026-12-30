@@ -189,7 +189,7 @@ end)
 
 the callback runs when the conversation is saved with the message: `result.status` is `told`, or `known` when it was told before. until then the message waits as long as it takes: while a reply or a dialog is under way, while saving fails, and while the user is in another conversation. it outlives the call it was sent in. it is lost when the package is unloaded, on `/reload` and when wraith quits, so send it again with the same key; a job that is not settled comes back by itself. up to 32 messages can wait for one conversation.
 
-a conversation that is not open answers `resting`. tell it when the user opens it, on `session_changed`. an agent stays open while a job it started has ended and your package has not said how: settle each of your jobs with `tell`, with the answer of the call or with `jobs.forget`. private values in all of it are hidden before it is saved.
+a conversation that is not open answers `resting`. tell it when the user opens it, on `session_changed`. an agent stays open while a job it started has ended and your package has not said how, and one that was stopped waits three seconds for that: settle each of your jobs with `tell`, with the answer of the call or with `jobs.forget`. private values in all of it are hidden before it is saved.
 
 ### run a conversation
 

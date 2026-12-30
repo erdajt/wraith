@@ -255,9 +255,13 @@ func (a *App) stopConversation(c *conversation, reason string) {
 	a.unlend()
 }
 
+// tellTime is how long a stopped conversation waits for a package to say how a command of it ended.
+const tellTime = 3 * time.Second
+
 // settle ends a background conversation at its final rest, after a failed step, or once a stop has taken effect. a
 // prompt that could not be sent waits for another try only while the user is looking at the conversation or a command
-// of it runs. words that could not be saved when it was stopped are tried again until they are.
+// of it runs. words that could not be saved when it was stopped are tried again until they are. what a package has not
+// said in time about a command of a stopped conversation is told when that conversation is opened again.
 func (a *App) settle() tea.Cmd {
 	c := a.conversation
 	if c.ended || a.unsavedDecision() {
@@ -274,6 +278,14 @@ func (a *App) settle() tea.Cmd {
 	}
 	if a.busy || a.admission != nil || a.queuedDraft && len(a.queued) > 0 || a.ownsHistory(c) || len(a.due()) > 0 {
 		return nil
+	}
+	if a.unheard() {
+		if c.ending != "" && c.unheardSince.IsZero() {
+			c.unheardSince = time.Now()
+		}
+		if c.ending == "" || time.Since(c.unheardSince) < tellTime {
+			return nil
+		}
 	}
 
 	running, rests := a.resting()
