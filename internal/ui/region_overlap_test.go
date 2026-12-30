@@ -282,8 +282,13 @@ end)
 wraith.commands.create("front", function() wraith.windows.configure(window, { title = "front", focus = true }) end)
 wraith.commands.create("last", function() wraith.buffers.set_lines(page, 0, -1, { "last" }) end)
 wraith.commands.create("notes", function(ctx) wraith.buffers.set_lines(notes, 0, -1, { "a package" }) end)
+wraith.commands.create("slow", function()
+	wraith.jobs.list({}, function() end)
+	wraith.windows.configure(second, { title = "late" })
+end)
+wraith.commands.create("shut", function() wraith.windows.close(second) end)
 wraith.commands.create("other", function()
-	wraith.windows.open(page, { kind = "float", width = 20, height = 5, focus = true })
+	second = wraith.windows.open(page, { kind = "float", width = 20, height = 5, focus = true })
 end)`)
 	run := func(name string) tea.Msg { return a.callPlugin(created(t, a, name), "", "")() }
 	shows := func(want string) {
@@ -303,9 +308,21 @@ end)`)
 	older, newer := run("older"), run("newer")
 	_, asks := a.update(older)
 	a.Update(newer)
-	shows("first")
+	if region, _ := a.surfaceRegion("footer"); region.Lines[0] != "newer" {
+		t.Fatalf("a frame waits for one it draws over: %q", region.Lines)
+	}
 	a.Update(asks().(tea.BatchMsg)[1]())
 	shows("newer")
+
+	a.Update(run("other"))
+	_, asks = a.update(run("slow"))
+	a.Update(run("shut"))
+	if len(a.surfaceWindows) != 1 {
+		t.Fatalf("%d windows are open while a callback waits: %q", len(a.surfaceWindows), a.notice)
+	}
+	if a.Update(asks().(tea.BatchMsg)[1]()); strings.Contains(a.notice, "lua") {
+		t.Fatal(a.notice)
+	}
 
 	front, last := run("front"), run("last")
 	a.popup = &menu{}

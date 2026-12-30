@@ -18,6 +18,13 @@ func (m SurfaceMutation) touches(id string) bool {
 	return m.ID == id || m.Window != nil && (m.Window.BufferID == id || m.Window.RelativeTo == id)
 }
 
+// covers says whether nothing is left of an earlier change once this one is made: a whole frame of a region, or the end
+// of a region or a window, whose callback may wait for something long before it goes on.
+func (m SurfaceMutation) covers(earlier SurfaceMutation) bool {
+	whole := m.Operation == "window.delete" || m.Operation == "region.set" || m.Operation == "region.delete"
+	return whole && m.Latest && m.ID == earlier.ID && !earlier.creates()
+}
+
 // send notes the changes among the effects of a finished callback, in order.
 func (s *SurfaceStore) send(effects []Effect) {
 	s.mu.Lock()
@@ -47,9 +54,11 @@ func (s *SurfaceStore) expected() *SurfaceStore {
 	return copy
 }
 
-// settle takes a change out of what is on its way.
-func (s *SurfaceStore) settle(turn uint64) {
-	s.sent = slices.DeleteFunc(s.sent, func(sent sentMutation) bool { return turn != 0 && sent.Turn == turn })
+// settle takes a change that is made out of what is on its way, with the earlier ones it covers.
+func (s *SurfaceStore) settle(made SurfaceMutation) {
+	s.sent = slices.DeleteFunc(s.sent, func(sent sentMutation) bool {
+		return sent.Turn == made.Turn || sent.Turn < made.Turn && made.covers(sent.SurfaceMutation)
+	})
 }
 
 // abandon gives up a creation with all that was to follow it, as the window of a page.
@@ -86,7 +95,7 @@ func (s *SurfaceStore) Discard(mutations []SurfaceMutation) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, mutation := range mutations {
-		s.settle(mutation.Turn)
+		s.sent = slices.DeleteFunc(s.sent, func(sent sentMutation) bool { return sent.Turn == mutation.Turn })
 		if mutation.creates() {
 			s.abandon(mutation.ID)
 		}
@@ -95,7 +104,7 @@ func (s *SurfaceStore) Discard(mutations []SurfaceMutation) {
 
 // Hold keeps a change that got to the host ahead of an earlier one about the same object, and says whether it did. the
 // workspace takes other callbacks in while one waits for something it asked for. a change given up with the creation it
-// follows is held for good.
+// follows, or covered by a later one, is held for good.
 func (s *SurfaceStore) Hold(mutation SurfaceMutation) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -111,7 +120,7 @@ func (s *SurfaceStore) Hold(mutation SurfaceMutation) bool {
 func (s *SurfaceStore) follows(at int) bool {
 	next := s.sent[at]
 	return slices.ContainsFunc(s.sent[:at], func(earlier sentMutation) bool {
-		return next.touches(earlier.ID) || earlier.touches(next.ID)
+		return (next.touches(earlier.ID) || earlier.touches(next.ID)) && !next.covers(earlier.SurfaceMutation)
 	})
 }
 
