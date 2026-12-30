@@ -34,7 +34,7 @@ type surfaceBufferRecord struct {
 }
 
 // SurfaceStore owns committed display data without holding Lua values or running callbacks.
-// buried holds regions and windows removed while their creation was still on its way; the creation is dropped when it arrives.
+// buried holds regions and windows removed while their creation was still on its way; it is dropped when it arrives.
 // mapped holds the callbacks of key mappings the host was sent and has not taken in yet, each with its owner.
 type SurfaceStore struct {
 	mu       sync.RWMutex

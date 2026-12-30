@@ -29,7 +29,7 @@ func shippedRoot(t *testing.T, name, variable string, namespaces ...string) plug
 }
 
 // TestExtensionPagesNameTheirKeysAsTheirOptionSays draws each shipped page with the user's tips off: the keys are
-// named by default, left out when the page is told so, and left out when it is told to follow the tips. escape closes it.
+// named by default, and left out when the page is told so or told to follow the tips. escape closes it.
 func TestExtensionPagesNameTheirKeysAsTheirOptionSays(t *testing.T) {
 	pages := []struct{ name, command, marker, source string }{
 		{"agents", "agents", "enter open", `wraith.plugins.load("wraith.agents", { page = OPTIONS }, { name = "agents" })`},
