@@ -60,13 +60,13 @@ positional text becomes a draft. it is not sent automatically. flags must preced
 /set clipboard ["wl-copy"]
 ```
 
-commands are executable-and-argument arrays. `ctrl+e` opens the focused draft or message in your editor. save and exit to apply it. saving a prompt does not send it. an approved command's editor has different semantics: save and exit authorizes that edited command to run once.
+commands are executable-and-argument arrays. `ctrl+e` opens the focused draft or message in your editor. save and exit to apply it: a prompt is sent when you save it, and stays a draft when you leave without saving. an approved command's editor has different semantics: save and exit authorizes that edited command to run once.
 
 ## run a command
 
 manual mode is the default. the model asks for a concrete command with a reason. review it in the question that opens and choose run, hide output, edit, modify, or reject. [modes](execution.md#modes) lists the other ways.
 
-approved agent commands run in the background. `/jobs` shows live status and output; `/history` lists the commands that were kept. the agent receives a job id and bounded evidence unless you hide the output. it can search and page that output by id. [execution](execution.md) explains approval, cancellation and sharing.
+the assistant waits for a command it runs and gets how it ended with a part of the output, unless you hide it. one that runs in the background is reported when it ends. `/jobs` shows live status and output; `/history` lists the commands that were kept. the assistant can search and page the output of a job. [execution](execution.md) explains approval, cancellation and sharing.
 
 a shell block the assistant writes is a suggestion. use `/blocks` or enter on a command in the conversation to edit or run one; other code blocks, such as example output, are only shown. a command appearing in text does not execute it.
 

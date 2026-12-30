@@ -76,7 +76,7 @@ these views come from the local sample job. `/jobs` lists what runs; enter opens
 | --- | --- |
 | [![directory variables with comments and scope controls](assets/screenshots/variables.png)](assets/screenshots/variables.png) | [![pins with edit and remove bindings](assets/screenshots/pins.png)](assets/screenshots/pins.png) |
 
-[context settings](assets/screenshots/context-settings.png) cover capacity, reserves and compaction policy. [context usage](assets/screenshots/context.png) appears in the status line after `/context`; the header keeps an estimated usage meter visible throughout the session.
+[context settings](assets/screenshots/context-settings.png) cover capacity, reserves and compaction policy. [context usage](assets/screenshots/context.png) appears in the status line after `/context`; the status line keeps an estimate visible throughout the session.
 
 ## settings and completion
 

@@ -58,6 +58,16 @@ CI runs the complete race suite with shuffled order and coverage on every push t
 
 lua tests execute real scripts, including the documented configuration and plugins. they cover explicit module-path precedence, regular-file validation, FIFO rejection, retained coroutines, cancellation, reload rollback, YAML layering, actual slash completion, callback targeting, editor continuations and action guards. native Go tests remain beside their packages; example configuration lives under `docs/examples/lua`.
 
+## tool schemas
+
+`internal/modeltool.Compile` creates an immutable compiled schema. `Schema.Validate` accepts encoded arguments and returns an error without echoing their contents. compiled schemas support concurrent validation. registration must retain the compiled schema with its tool definition so pending calls validate against the implementation selected for their approval.
+
+run the behavior checks and benchmarks with:
+
+```sh
+go test -race ./internal/modeltool
+go test ./internal/modeltool -run '^$' -bench BenchmarkSchemaValidation -benchmem
+```
 
 ## extension regressions
 
@@ -85,4 +95,4 @@ group related statements by purpose. keep lookup, validation and assignment toge
 
 change one behavior per reviewable commit. verify the affected recovery paths before broadening to the full suite. API changes need matching types, examples and reference documentation. runtime changes also need rejection, cancellation and unload cases; package changes need real filesystem and git evidence. do not claim a cross-built target was executed or a hosted workflow passed from local results.
 
-The retained Bubble Tea renderer has a separate dependency suite too. It checks that alternate-screen height shrink preserves the final full-width cell and clears only rows below a shorter frame. The real terminal journey in `cmd/wraith` also checks prompt overflow arrows across shrink and grow. See [dependency provenance](../third_party/README.md).
+the retained Bubble Tea renderer has a separate dependency suite too. it checks that alternate-screen height shrink preserves the final full-width cell and clears only rows below a shorter frame. the real terminal journey in `cmd/wraith` also checks prompt overflow arrows across shrink and grow. see [dependency provenance](../third_party/README.md).

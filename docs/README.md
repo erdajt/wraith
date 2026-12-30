@@ -17,6 +17,9 @@
 | [lua services](lua/services.md) | managed processes, http, filesystem, timers and json |
 | [lua workspace](lua/workspace.md) | bounded session, conversation, history and output queries |
 | [lua model extensions](lua/extensions.md) | request policies, custom providers and approved tools |
+| [lua modules](lua/modules.md) | where `require` looks, and how to find modules by name |
+| [lua event patterns](lua/event-patterns.md) | globs for the subject of an event |
+| [lua tool schemas](lua/tool-schemas.md) | the part of json schema that arguments are checked against |
 | [lua examples](lua/examples.md) | executable plugins and configuration patterns |
 | [lua editor setup](lua/editor.md) | LuaLS completion, signatures and diagnostics |
 | [configuration](configuration.md) | settings categories, validation, defaults and storage |

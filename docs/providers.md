@@ -151,7 +151,6 @@ profile names are local labels. for example, two compatible endpoints can use di
 
 local startup and model switches run discovery/capability checks and preload the selected ollama model. api and cli profiles check their configured backend without downloading local weights. authenticated provider calls are not exercised by the offline fixture tests.
 
-
 ## lua providers
 
 register `models`, `show` and `chat` callbacks with `wraith.providers.register`, then select a profile with `kind: plugin`. the host keeps model selection, thinking options, context checks, privacy filtering and the [gates](lua/extensions.md#gates) of calls in its own workflow. streaming replies use owned invocation ids; cancellation and reload retire them. provider discovery does not call a model generation callback.

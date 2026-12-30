@@ -134,7 +134,7 @@ wraith does not reserve VRAM or control GPU offload. for ollama, inspect `ollama
 
 the active provider/model capacity is special: `/set context` saves a model-specific override, while the root `context` field in the file remains the automatic local budget. `/set model` changes the current model; `/model` also exposes the picker. use `/think` to choose only capabilities advertised by the current backend.
 
-settings are applied after validation. shell executable, initial directory, environment and scrollback changes take effect when a shell starts; restart a running one to apply them. shell sizes apply the next time a shell is shown, and shell keys after `/reload`. approved jobs retain the launch settings shown at approval. changing a default does not rewrite past sessions or migrate variable files.
+settings are applied after validation. shell executable, initial directory, environment and scrollback changes take effect when a shell starts; restart a running one to apply them. the size and the keys of the shells change at once; a new `packages.rift.share_key` holds from the next text that is read. approved jobs retain the launch settings shown at approval. changing a default does not rewrite past sessions or migrate variable files.
 
 settings under `packages` belong to the package they name, which says what they accept; `/settings.packages` lists them. an option you give a package in `init.lua` holds at every start, whatever the file says.
 
@@ -154,6 +154,8 @@ these settings moved to packages in version 5:
 | `keys.env_edit`, `keys.env_new`, `keys.env_remove`, `keys.env_scope` | `packages.veil.edit_key`, `packages.veil.new_key`, `packages.veil.remove_key`, `packages.veil.scope_key` |
 
 a file that still has the old names is read as if it had the new ones, and written that way when a setting is saved; the file as it was is kept beside it first, as `config.yaml.v4` for one of version 4. where it shared everything unasked, `packages.rift.share` is on too. a changed `keys.output_share` becomes `packages.rift.share_key` as well, a changed `keys.output_follow` stays for a request that is being written and becomes `packages.tasks.follow_key` as well, and a key such as `<A-t>` or `<F5>` that mapped `terminal.overlay` or `terminal.side` in every mode the key of that shell, in place of the usual one; any other mapping of them runs `/terminal` for the shell used last. a time over 24 hours becomes 24 hours. the two times are for commands of the assistant: a command you run yourself, and a tool that runs as a job, have 10 minutes. lua code that uses an old name stops with an error that gives the new one.
+
+`appearance.response_status` is gone: what the assistant does stands in the bottom row only. a file that has it loads without it; lua code that sets it stops with an error.
 
 ## bounds
 

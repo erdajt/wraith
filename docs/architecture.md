@@ -6,14 +6,20 @@ wraith is a single go binary. bubble tea owns terminal lifecycle and the event l
 | --- | --- |
 | `cmd/wraith` | flags, diagnostics, workspace lock, session selection and terminal startup |
 | `internal/config` | defaults, validation, xdg locations and configuration persistence |
+| `internal/chatgpt` | sign-in with a chatgpt account and its private token store |
 | `internal/keymap` | vim key notation, modal sequences and action resolution |
 | `internal/distribution` | release pins, verified git bundles and immutable package bootstrap |
 | `internal/plugin` | trusted Lua VM ownership, explicit module paths, configuration and callback effects |
 | `internal/provider` | normalized api and cli backends, streaming events and model catalogs |
 | `internal/runner` | concurrent approved jobs, process groups, recovery journals and redacted output queries |
 | `internal/variables` | annotated scoped bindings, immutable redaction snapshots and shell substitution |
+| `internal/commandline` | slash commands: their name and their argument |
+| `internal/outputs` | the files a shell command names as places it writes to |
+| `internal/diff` | what changed between two texts, as unified hunks |
 | `internal/shell` | shell source read as words with positions, and text quoted as one word |
 | `internal/modeltool` | shared tool schemas, strict arguments and provider-neutral definitions |
+| `internal/jsontext` | json text that is not valid unicode, found before it is decoded |
+| `internal/regexutil` | how large a regular expression becomes, checked before it is used |
 | `internal/markdown` | themed markdown blocks, inline formatting and responsive tables |
 | `internal/ollama` | native model discovery, capability inspection and bounded streaming requests |
 | `internal/session` | versioned chat records, message metadata and isolated copies |
@@ -58,7 +64,7 @@ model text passes through control-sequence filtering before display. shell outpu
 
 a shell is a buffer an extension opens. the host owns the pty, the vt parser, the cells, acknowledged insertion of a text on an empty line and the reading of a shell's text with private values hidden; the `rift` package owns which shells exist, their windows, keys, restart policy, the normal mode over their text, the command that waits in a shell and what the assistant is given. ordinary terminal text, including dedicated space events and bracketed paste, is forwarded to the pty of the window that has the keyboard. a shell's window clears covered cells to the default host background when inheritance is selected. a separate screen and scrollback belong to each pty. the normal mode is a read-only buffer of the shell's text, so selections stay stable while the shell continues.
 
-the renderer is intentionally text-only. sixel/kitty graphics, arbitrary terminal extensions, full vim emulation, font selection and independent pane opacity are not implemented. platform support currently targets linux amd64 and arm64; only the native architecture's tests execute locally.
+the renderer draws text. small pictures go through the kitty graphics protocol, in terminals that have it. sixel graphics, arbitrary terminal extensions, full vim emulation, font selection and independent pane opacity are not implemented. platform support currently targets linux amd64 and arm64; only the native architecture's tests execute locally.
 
 ## private data and output
 
@@ -84,7 +90,6 @@ window and session state events may coalesce to the newest queued snapshot. comp
 
 YAML and effective configuration remain separate. settings persistence applies only explicit changes to YAML, preserving Lua-only overrides and credentials. see [plugin lifecycle and limits](plugins.md#runtime-boundaries).
 
-
 ## extension services and interfaces
 
 managed processes, http requests and timers run outside the VM worker. completion enters its ordered queue, then uses the same host effect pipeline as other callbacks. structural registry changes require publication acknowledgement. handles belong to the registering plugin; unload cancels owned work. completed handles remain available until released. callbacks, retained results and queues have [explicit bounds](lua/services.md). direct `os` and `io` calls bypass these facilities and run with the user's authority.
@@ -99,7 +104,7 @@ request hooks run before the final privacy and evidence checks. the calls of the
 
 Shroud lives in its own repository. wraith embeds its pinned git bundle and [distribution manifest](../internal/distribution/assets/manifest.json). startup verifies and installs that revision before evaluating user Lua; it does not fetch remote updates. selected namespaces bind to the installed checkout through ordinary `require`. missing nested modules cannot fall through to configuration files. the generic Lua runtime accepts explicit package roots and performs no installation itself.
 
-Shroud uses public lifecycle, filesystem, process, timer and surface APIs. configuration chooses when to call `setup`. plugin installation still requires an explicit manager action. see [distribution maintenance](distribution.md) for source verification and pin updates.
+Shroud uses public lifecycle, filesystem, process, timer and surface APIs. configuration chooses when to call `setup`. missing packages install after the start unless `install.missing` is false; updating needs an action of yours. see [distribution maintenance](distribution.md) for source verification and pin updates.
 
 spec normalization rejects unknown fields, conflicting source identities, duplicate names and dependency cycles before running initialization. each package has separate initialization and activation owners. lazy commands, events and keys preserve the first triggering input. dependencies activate first, and owned cleanup runs during unload. an exposed module's identity remains fixed for that VM even after unload: changing its source, path, main module or installed revision requires a fresh runtime. this prevents a new lockfile from mislabelling an old `require` cache.
 

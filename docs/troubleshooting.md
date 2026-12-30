@@ -30,13 +30,13 @@
 
 **an edit did not apply.** save and exit the configured editor. quitting without saving cancels the handoff. invalid edits do not replace active config, variables or commands; the status gives a recovery file. editor commands are argument arrays, not shell expressions. configure `editor` explicitly rather than relying on `$EDITOR`.
 
-**a command ran after saving.** saving in the approved-command editor authorizes that edited command once. saving a normal suggested block stages it in a shell; saving a prompt only returns the draft. [execution](execution.md) describes these distinct actions.
+**a command ran after saving.** saving in the approved-command editor authorizes that edited command once. saving a normal suggested block stages it in a shell; saving a prompt sends it, and an earlier prompt you edit in a new conversation comes back as a draft. [execution](execution.md) describes these distinct actions.
 
 ## commands and jobs
 
 **a command appeared without an approval panel.** ordinary code is a suggestion. execution requests open approval only after validation. unresolved targets and malformed requests do not launch a process. use `/blocks` to choose a normal block manually.
 
-**the chat stays available during a command.** this is the default outside blocks mode. `/jobs` lists what runs and what ended last, and `/history` every command that was kept. the agent receives a start receipt and bounded completion evidence. background jobs still end when wraith exits.
+**the chat stays available during a command.** this is the default outside blocks mode. `/jobs` lists what runs and what ended last, and `/history` every command that was kept. the assistant is told how a command ended with a part of its output, unless you hide it. background jobs still end when wraith exits.
 
 **the agent cannot inspect a job.** `task_output` and `task_search` come from the `tasks` package; `:shroud` shows whether it is loaded. they are restricted to shared jobs in the current conversation. explicit hide-output approval denies reads. use `ctrl+g` in that output reader to share it. blocks-mode and scratch sharing is otherwise off unless `packages.approval.share` or, for shells, `packages.rift.share` is on.
 

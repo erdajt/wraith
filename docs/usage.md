@@ -1,6 +1,6 @@
 # using wraith
 
-[getting started](getting-started.md) covers installation. build with go 1.27+ on linux. the defaults use ollama, neovim and zsh. change the editor, shell or provider in `~/.config/wraith/config.yaml`.
+[getting started](getting-started.md) covers what wraith needs and how to install it. change the editor, shell or provider in `~/.config/wraith/config.yaml`.
 
 ```sh
 make install
