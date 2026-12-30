@@ -63,6 +63,12 @@ end)`)
 	if latest := a.latestUserStatus(); latest == nil || latest["text"] != "" || latest["truncated"] != false {
 		t.Fatal("empty sent prompt was lost")
 	}
+
+	a.Session.Messages[0].Content = "log in with made-up-42"
+	a.latestUserStatus()
+	if private(a, "TOKEN=made-up-42"); a.latestUserStatus()["text"] != "log in with wraith::TOKEN" {
+		t.Fatalf("a value that became private is still told: %v", a.latestUserStatus())
+	}
 	a.Session.Messages = nil
 	told(t, a)
 	if a.notice != "none" || a.latestUser.content != "" {

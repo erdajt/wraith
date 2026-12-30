@@ -89,7 +89,7 @@ func (a *App) useVariables(values variables.Snapshot) {
 	if a.onScreen() && !a.Variables.Equal(values) {
 		a.resetMouseRows()
 	}
-	a.Variables = values
+	a.Variables, a.latestUser = values, latestUserCache{}
 	client := *a.Client
 	client.Variables = values
 	a.Client = &client

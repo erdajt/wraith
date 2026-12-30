@@ -21,12 +21,13 @@ func (a *App) latestUserStatus() map[string]any {
 
 		cached := &a.latestUser
 		if cached.session != shown.ID || cached.index != index || cached.content != message.Content || cached.thinking != message.Thinking || cached.edited != message.Edited || cached.interrupted != message.Interrupted {
-			preview := workspacePreview(a.Variables.Redact(message.Content), latestUserPreviewBytes)
+			hidden := a.Variables.Redact(message.Content)
+			preview := workspacePreview(hidden, latestUserPreviewBytes)
 			*cached = latestUserCache{
 				session: shown.ID, index: index, content: message.Content, thinking: message.Thinking,
 				edited: message.Edited, interrupted: message.Interrupted,
 				id: workspaceMessageID(shown, index), text: workspacePreview(preview, latestUserPreviewBytes),
-				truncated: len(message.Content) > latestUserPreviewBytes || len(preview) > latestUserPreviewBytes,
+				truncated: len(hidden) > latestUserPreviewBytes || len(preview) > latestUserPreviewBytes,
 			}
 		}
 		return map[string]any{"id": cached.id, "text": cached.text, "truncated": cached.truncated}
