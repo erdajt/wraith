@@ -101,6 +101,9 @@ func (a *App) key(k tea.KeyMsg) tea.Cmd {
 	if key == "ctrl+c" || key == a.Config.Keys["cancel"] {
 		a.mouseSelection = nil
 		a.keyPending = nil
+		if a.windowMaps(key) {
+			return a.mapKey(k, false, false)
+		}
 		return a.cancelInput()
 	}
 	if m := a.previewMenu(); m != nil && m.Preview.commandMode {

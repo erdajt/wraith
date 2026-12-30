@@ -58,3 +58,40 @@ func TestAShellIsRestartedBehindADialog(t *testing.T) {
 		t.Fatal("a share went past the dialog")
 	}
 }
+
+// TestAWindowOfAPackageMayUseTheKeyThatCancels while it has the keyboard, and a shell may not.
+func TestAWindowOfAPackageMayUseTheKeyThatCancels(t *testing.T) {
+	a := pluginFixture(t, `
+wraith.commands.create("list", function()
+	local list = wraith.buffers.create({ name = "list", lines = { "one" } })
+	wraith.buffers.set_keymap(list, "buffer.normal", "<C-c>", function() wraith.notify("the list stopped") end)
+	wraith.windows.open(list, { kind = "float", position = "center", width_ratio = 0.5, height_ratio = 0.5, focus = true })
+end, "show the list")
+wraith.commands.create("shell", function()
+	local shell = wraith.terminals.open({ name = "scratch" })
+	wraith.buffers.set_keymap(shell, "terminal", "<C-c>", function() wraith.notify("the shell was asked") end)
+	wraith.windows.open(shell, { kind = "float", position = "center", width_ratio = 0.5, height_ratio = 0.5, focus = true })
+end, "show the shell")
+`)
+	a.width, a.height = 120, 40
+	a.Config.Shell = []string{"/bin/sh"}
+	t.Cleanup(func() { a.Close() })
+	l := loopOver(t, a)
+
+	l.run(a.runCommand("list"))
+	l.until("the list", func() bool { return a.inputMode() == "buffer.normal" })
+	l.step(tea.KeyMsg{Type: tea.KeyCtrlC})
+	l.until("the list's own key", func() bool { return a.notice == "the list stopped" })
+
+	l.run(a.runCommand("shell"))
+	l.until("the shell", func() bool { return l.shell() != nil && strings.Contains(terminalText(l.shell().Screen), "$") })
+	l.keys("stty -isig; echo sta''rted; cat -v")
+	l.step(tea.KeyMsg{Type: tea.KeyEnter})
+	l.until("a program", func() bool { return strings.Contains(terminalText(l.shell().Screen), "\nstarted") })
+	l.step(tea.KeyMsg{Type: tea.KeyCtrlC})
+	l.step(tea.KeyMsg{Type: tea.KeyEnter})
+	l.until("the key in the program", func() bool { return strings.Contains(terminalText(l.shell().Screen), "\n^C\n^C") })
+	if a.notice == "the shell was asked" {
+		t.Fatal("a package took the key that interrupts a program")
+	}
+}

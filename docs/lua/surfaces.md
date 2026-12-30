@@ -54,7 +54,7 @@ wraith.buffers.set_keymap(buffer, "buffer.normal", "x", { keys = "dd" })
 wraith.buffers.del_keymap(buffer, "buffer.normal", "r")
 ```
 
-`set_keymap(id, mode, keys, target, description, revision)` accepts an action name, callback or `{keys = "native sequence"}`. `del_keymap(id, mode, keys, revision)` hides local overrides for that sequence. use `noop` to consume a built-in binding. the actual native prompt and transcript use `prompt.*` and `chat.*` modes. generic windows use `buffer.*` modes, including windows opened on a native projection.
+`set_keymap(id, mode, keys, target, description, revision)` accepts an action name, callback or `{keys = "native sequence"}`. `del_keymap(id, mode, keys, revision)` hides local overrides for that sequence. use `noop` to consume a built-in binding. a mapping for `<C-c>` replaces what that key does while the window has the keyboard, except in a shell, where it always interrupts the program. the actual native prompt and transcript use `prompt.*` and `chat.*` modes. generic windows use `buffer.*` modes, including windows opened on a native projection.
 
 mapping and decoration layers belong to the caller, even when another package created the buffer. unloading the caller reveals earlier live layers. unloading a referenced callback owner removes mappings targeting it. text edits clear decorations because their old ranges no longer describe the same text.
 

@@ -52,3 +52,15 @@ func (a *App) lookupSurfaceKeys(keys []string) keymap.Match {
 	}
 	return cached.registry.LookupBuffer(id, a.inputMode(), keys)
 }
+
+// windowMaps reports whether the focused window of a package has a mapping of its own for a key. a shell has none for
+// the key that interrupts its program.
+func (a *App) windowMaps(key string) bool {
+	view := a.focusedSurfaceView()
+	if view == nil || a.popup != nil || a.shown.inspection != nil || a.pluginDialog != nil || a.commandMode || a.shellFocused() {
+		return false
+	}
+	id := view.window.BufferID
+	own, err := keymap.New(a.surfaceBuffers[id].Keymaps)
+	return err == nil && own.LookupBuffer(id, a.inputMode(), []string{key}).Exact
+}
