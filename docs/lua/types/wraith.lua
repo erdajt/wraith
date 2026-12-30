@@ -113,6 +113,7 @@ wraith.capabilities = {
 	status_header = true,
 	standins_bare = true,
 	tool_hides = true,
+	tool_instructs = true,
 	tool_rest = true,
 	tool_changed = true,
 	jobs_shared = true,

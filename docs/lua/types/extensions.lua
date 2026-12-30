@@ -303,6 +303,7 @@ function wraith.providers.unregister(name) end
 ---@field references? boolean an inline tool gets references to private values as they are written, not the values
 ---@field long? boolean an inline tool may take up to 24 hours to answer
 ---@field hides? boolean an inline tool answers without its output when a gate hides it. behind wraith.capabilities.tool_hides
+---@field instructs? boolean an inline tool answers with instructions the user keeps, not with evidence. behind wraith.capabilities.tool_instructs
 ---@field scope? 'own'|'any' own keeps the tool to the user's own conversation: one it started is not offered it. any by default. behind wraith.capabilities.tool_scope
 ---@field parameters Wraith.Schema object root required; references are unsupported
 ---@field prepare? fun(ctx: Wraith.Context<Wraith.PrepareInput>) looks at what a call would do before its gates are asked; finishes with Wraith.PreparedCall within 30 seconds and changes nothing

@@ -121,7 +121,7 @@ func TestToolAnsweredInPlaceIsNoTaskAndAsksForNoApproval(t *testing.T) {
 wraith.tools.register("lookup",{inline=true,parameters={type="object"},run=function() end})
 wraith.tools.register("shell",{inline=true,approval="required",parameters={type="object"},run=function() end})
 assert(not pcall(wraith.tools.register,"refused",{inline=true,background=true,parameters={type="object"},run=function() end}))
-for _, extra in ipairs({"references","long","hides"}) do
+for _, extra in ipairs({"references","long","hides","instructs"}) do
  assert(not pcall(wraith.tools.register,"refused",{[extra]=true,parameters={type="object"},run=function() end}))
 end
 assert(not pcall(wraith.jobs.stop,{id="abc"},function() end))

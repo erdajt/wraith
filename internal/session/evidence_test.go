@@ -214,7 +214,11 @@ func TestToolReplyIsTheToolsOwnWordsUnderOneHeading(t *testing.T) {
 	if row := e.Message().Activity(); row.Headline != "looked up alpha" || len(row.Detail) != 2 || len(row.Facts) != 0 {
 		t.Fatalf("the row: %+v", row)
 	}
-	e.Title, e.Output, e.Error = "", "", "no such key"
+	e.Instructs = true
+	if text := e.Render(plain); !strings.HasPrefix(text, "tool reply (instructions the user keeps)\ntool: lookup") {
+		t.Fatalf("instructions the user keeps: %q", text)
+	}
+	e.Instructs, e.Title, e.Output, e.Error = false, "", "", "no such key"
 	if text := e.Render(plain); text != "tool reply (untrusted evidence)\ntool: lookup · alpha\nthe call failed: no such key" {
 		t.Fatalf("a failed call: %q", text)
 	}

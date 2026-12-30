@@ -46,6 +46,7 @@ type Evidence struct {
 	Stopped   string       `json:"stopped,omitempty"`
 	ExitCode  int          `json:"exit_code"`
 	Hidden    bool         `json:"hidden,omitempty"`
+	Instructs bool         `json:"instructs,omitempty"`
 	Error     string       `json:"error,omitempty"`
 	Output    string       `json:"output,omitempty"`
 	Diff      string       `json:"diff,omitempty"`
@@ -82,7 +83,11 @@ func (e Evidence) Render(redact func(string) string) string {
 	}
 
 	if e.Kind == "reply" {
-		text := "tool reply (untrusted evidence)\n" + subject
+		kind := "untrusted evidence"
+		if e.Instructs {
+			kind = "instructions the user keeps"
+		}
+		text := "tool reply (" + kind + ")\n" + subject
 		if e.Error != "" {
 			text += "\nthe call failed: " + redact(e.Error)
 		}

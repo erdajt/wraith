@@ -48,7 +48,7 @@ func (e *engine) installExtensions(api *lua.LTable) {
 					L.RaiseError("invalid extension name")
 				}
 				var description string
-				var replace, background, inline, freeText, references, long, hides, own, calls bool
+				var replace, background, inline, freeText, references, long, hides, instructs, own, calls bool
 				approval, decided := "required", false
 				var parameters json.RawMessage
 				var preview ToolPreview
@@ -70,12 +70,12 @@ func (e *engine) installExtensions(api *lua.LTable) {
 							L.RaiseError("tool does not accept calls")
 						}
 						decodeTypedValue(L, value, &calls)
-					case "background", "inline", "free_text", "references", "long", "hides":
+					case "background", "inline", "free_text", "references", "long", "hides", "instructs":
 						if kind != "tools" {
 							L.RaiseError("provider does not accept %s", key)
 						}
 						decodeTypedValue(L, value, map[string]*bool{
-							"background": &background, "inline": &inline, "free_text": &freeText, "references": &references, "long": &long, "hides": &hides,
+							"background": &background, "inline": &inline, "free_text": &freeText, "references": &references, "long": &long, "hides": &hides, "instructs": &instructs,
 						}[key.String()])
 					case "scope":
 						if kind != "tools" {
@@ -157,8 +157,8 @@ func (e *engine) installExtensions(api *lua.LTable) {
 					if inline && background {
 						L.RaiseError("an inline tool is answered in place and takes no background")
 					}
-					if !inline && (references || long || hides) {
-						L.RaiseError("references, long and hides are for an inline tool")
+					if !inline && (references || long || hides || instructs) {
+						L.RaiseError("references, long, hides and instructs are for an inline tool")
 					}
 					if inline && !decided {
 						approval = "none"
@@ -171,7 +171,7 @@ func (e *engine) installExtensions(api *lua.LTable) {
 						prepare = e.callback(L, callbacks["prepare"])
 					}
 					callback := e.callback(L, callbacks["run"])
-					definition := ToolDefinition{Prepare: prepare, Name: name, Description: description, Owner: owner, Lease: lease, Callback: callback, Approval: approval, Parameters: parameters, Revision: e.serial, Background: background, Inline: inline, FreeText: freeText, References: references, Long: long, Hides: hides, Own: own, Preview: preview}
+					definition := ToolDefinition{Prepare: prepare, Name: name, Description: description, Owner: owner, Lease: lease, Callback: callback, Approval: approval, Parameters: parameters, Revision: e.serial, Background: background, Inline: inline, FreeText: freeText, References: references, Long: long, Hides: hides, Instructs: instructs, Own: own, Preview: preview}
 					layers = slices.DeleteFunc(layers, func(old ToolDefinition) bool { return old.Owner == owner })
 					e.toolLayers[name] = append(layers, definition)
 				}

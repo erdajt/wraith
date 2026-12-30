@@ -130,6 +130,7 @@ func (a *App) makeCall(pending *pendingCall) tea.Cmd {
 		answer := evidence
 		answer.Output, answer.Title, answer.Error = r.text, r.summary, r.failure
 		answer.Detail, answer.Facts = r.row.Detail, r.row.Facts
+		answer.Instructs = r.failure == "" && call.prepared.definition.Instructs
 		if prepared := call.prepared.change; prepared != nil && r.failure == "" {
 			change := *prepared
 			r.change = &change

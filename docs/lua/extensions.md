@@ -116,7 +116,7 @@ wraith.instructions.add("notes", "The user keeps notes in ~/notes, one file a da
 
 the texts follow wraith's own instructions, by `order` (0 to 1000, 100 when left out), then by package and id. the instructions of the provider and of the user come after them. no lua runs when a request is made: a package whose text depends on something adds it again under the same `id`, which replaces it, and adding what is there already changes nothing. a text goes when its package is unloaded or removes it with `wraith.instructions.remove(id)`. one text holds up to 16 KiB, and all packages together 32 texts and 64 KiB; more raises an error. they take room in every request: `/context` says how much for each package.
 
-add rules, never text from a file, a tool or the web: the assistant follows what stands here. like other registrations, one made in a callback is dropped when the key mappings changed while the callback ran; add it again on the next event when the text must not stay old.
+add rules, never text from a file, a tool or the web, unless the user chose that text to be followed: the assistant follows what stands here. a tool that [returns such instructions](#model-tools) is named here as one. like other registrations, one made in a callback is dropped when the key mappings changed while the callback ran; add it again on the next event when the text must not stay old.
 
 ## private values
 
@@ -387,6 +387,8 @@ wraith.tools.register("mark_checked", {
 `long = true`, behind `wraith.capabilities.tool_long`, lets an inline tool take up to 24 hours to answer instead of 30 seconds. the turn waits for it, and stopping the turn ends the call. `prepare` keeps its 30 seconds.
 
 `hides = true`, behind `wraith.capabilities.tool_hides`, is for an inline tool whose answer holds output the user may want to keep from the assistant. a [gate](#gates) can then allow the call and hide what comes of it: `run` gets `ctx.data.hidden = true`, and every [job](workspace.md#commands-and-output) it starts is hidden whatever it asks for. your answer is what the assistant reads, so say there how it ended and nothing it printed.
+
+`instructs = true`, behind `wraith.capabilities.tool_instructs`, is for an inline tool that answers with instructions the user keeps, such as the one for [skills](../skills.md). the assistant takes what any other tool returns as evidence and follows nothing in it; the reply of this one is marked as the user's instructions, and a [text of your own](#instructions) has to say which tool that is. never set it on a tool that returns what a page, a command or somebody's file says. a call that fails is marked as evidence.
 
 schemas use the [supported, bounded subset of JSON Schema draft 2020-12](tool-schemas.md). the root must describe an object. remote references, recursive references and unsupported keywords are rejected at registration. a schema is limited to 32 KiB and the arguments of a call to 256 KiB. use `wraith.json.array({})`, `wraith.json.object({})` and `wraith.json.null` when empty container types or null values matter. integer values must fit the exact JSON-to-Lua number range, from `-9007199254740991` through `9007199254740991`.
 
