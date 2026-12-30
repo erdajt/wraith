@@ -95,44 +95,25 @@ func TestQueuedPromptTravelsWithTheToolReply(t *testing.T) {
 
 // TestQueuedPromptWaitsForAnOpenRequest answers the model's own request before the queue is sent.
 func TestQueuedPromptWaitsForAnOpenRequest(t *testing.T) {
-	a := fixture(t)
+	a := askingApp(t)
 	seen := requests(a)
-	a.generation, a.agentStopped = session.ID(), false
 	a.busy = true
 	queue(t, a, "and then stop")
 	a.busy = false
 
-	a.approve(proposal{Command: "id", Continue: true})
-	if a.popup == nil || a.popup.Kind != "approval" {
-		t.Fatal("approval did not open")
+	id := asksAbout(t, a, "alpha")
+	if a.asking() == nil {
+		t.Fatal("the question did not open")
 	}
 	a.syncJobs()
-	if len(*seen) != 0 || len(a.queued) != 1 || len(a.Session.Messages) != 0 {
+	if len(*seen) != 0 || len(a.queued) != 1 || len(a.Session.Messages) != 1 {
 		t.Fatal("queue was sent ahead of an open request")
 	}
 
-	a.declineCommand()
-	a.popup = nil
-	a.syncJobs()
-	drain(t, a)
-	n := len(a.Session.Messages)
-	if len(*seen) != 1 || n != 3 || !strings.Contains(a.Session.Messages[0].Content, "declined") || a.Session.Messages[1].Content != "and then stop" {
+	picks(t, a, a.conversation, "reject")
+	plays(t, a, nil, "the queued prompt", func() bool { return len(*seen) == 1 && !a.busy })
+	if n := len(a.Session.Messages); n != 4 || len(answersTo(a.Session, id)) != 1 || !strings.Contains(a.Session.Messages[1].Content, "declined") || a.Session.Messages[2].Content != "and then stop" {
 		t.Fatalf("decline was not followed by the queued prompt: %+v", a.Session.Messages)
-	}
-}
-
-// TestQueuedPromptSupersedesARequestThatCouldNotBeShown never strands the queue behind a request with no dialog.
-func TestQueuedPromptSupersedesARequestThatCouldNotBeShown(t *testing.T) {
-	a := fixture(t)
-	seen := requests(a)
-	a.busy = true
-	queue(t, a, "never mind")
-	a.busy = false
-	a.proposal = &proposal{Command: "echo wraith::MISSING", Continue: true}
-	a.syncJobs()
-	drain(t, a)
-	if len(*seen) != 1 || a.proposal != nil || len(a.queued) != 0 {
-		t.Fatalf("queue stranded behind a request without a dialog: %d calls", len(*seen))
 	}
 }
 
@@ -193,7 +174,7 @@ func TestQueuedPromptHoldsTheConversationInPlace(t *testing.T) {
 	a.busy = true
 	queue(t, a, "still to send")
 	a.busy = false
-	a.proposal = &proposal{Command: "id", Continue: true}
+	a.held = &question{label: "waiting"}
 
 	a.sessionCommand("clear", "")
 	a.resume(other.ID)

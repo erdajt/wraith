@@ -131,7 +131,7 @@ wraith.plugins.load("wraith.command", {}, { name = "command" })`, commandRoots(t
 				if a.statusSnapshot()["activity"] != wantActivity {
 					failure = errors.New("live request did not publish its actual preparation activity")
 				}
-				if !a.busy || a.drafts.status != "" || a.proposal != nil || a.taken() != nil || a.popup != nil || len(a.jobs.Snapshot()) != 0 || len(a.Session.Messages) != 1 {
+				if !a.busy || a.drafts.status != "" || a.taken() != nil || a.popup != nil || len(a.jobs.Snapshot()) != 0 || len(a.Session.Messages) != 1 {
 					failure = errors.New("draft changed execution or history before final response")
 				}
 				if a.drafts.text != a.partial.Content {
@@ -275,7 +275,7 @@ func TestDraftStreamRetryCancellationAndReplacement(t *testing.T) {
 	}
 	a.stopAgent("user")
 	a.receive(streamMsg{Final: true, Chunk: ollama.Response{Message: session.Message{Content: "late success"}}})
-	if current.status != "cancelled" || current.text != "second" || a.proposal != nil {
+	if current.status != "cancelled" || current.text != "second" {
 		t.Fatal("late completion extended stopped generation")
 	}
 	a.queued = []string{"retain me"}

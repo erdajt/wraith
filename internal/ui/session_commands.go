@@ -44,7 +44,6 @@ func (a *App) sessionCommand(name, arg string) tea.Cmd {
 		a.drafts, a.inspection = nil, nil
 		a.cancelAdmission()
 		a.Session = s
-		a.proposal = nil
 		a.toolCalls, a.refused = 0, 0
 		a.generation, a.agentStopped = "", true
 		a.dropCalls()

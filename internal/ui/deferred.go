@@ -22,15 +22,11 @@ type deferredChange struct {
 // the model is or is sent, and so waits for a reply that is being written.
 var uiSettings = []string{"packages", "theme", "themes", "appearance", "animations", "tips", "escape_cancels", "titles", "keys", "keymaps", "key_timeout", "leader", "bindings", "clipboard", "editor", "terminal", "shell"}
 
-// replying reports whether a request to the model is in flight for the conversation: a reply being written,
-// a compaction or the check of a request. a command the turn waits on is not one.
-func (a *App) replying() bool { return a.busy && !a.executing }
-
 // later makes a change to what the model is or reads. while the assistant answers, the change is taken and waits:
 // the request in flight was made under the old state, and the next one is made under the new. with rest the
 // change waits until nothing of the conversation runs. said names the change in the status line.
 func (a *App) later(key, said string, rest bool, apply func() tea.Cmd) tea.Cmd {
-	if !a.onScreen() || (a.admission == nil || a.admission.failed) && (!a.busy || !rest && !a.replying()) {
+	if !a.onScreen() || (a.admission == nil || a.admission.failed) && !a.busy {
 		return apply()
 	}
 	a.deferred = slices.DeleteFunc(a.deferred, func(d deferredChange) bool { return d.key == key })
@@ -108,8 +104,8 @@ func (a *App) applyDeferred(rest bool) tea.Cmd {
 	var cmds []tea.Cmd
 	var kept []deferredChange
 	for _, change := range waiting {
-		taken := a.shown.inspection != nil || a.proposal != nil || a.held != nil || a.taken() != nil || a.policyCancel != nil || a.popup != nil
-		if a.historyWork != nil || a.admission != nil && !a.admission.failed || change.rest && (!rest || a.busy) || !change.rest && a.replying() || change.free && taken {
+		taken := a.shown.inspection != nil || a.held != nil || a.taken() != nil || a.popup != nil
+		if a.historyWork != nil || a.admission != nil && !a.admission.failed || change.rest && (!rest || a.busy) || !change.rest && a.busy || change.free && taken {
 			kept = append(kept, change)
 			continue
 		}

@@ -69,7 +69,6 @@ func (a *App) resume(id string) tea.Cmd {
 	a.dropCalls()
 	a.dropHeld()
 	a.pendingAgent = false
-	a.proposal = nil
 	a.Config.Model = s.Model
 	a.Info = ollama.Info{}
 	a.Config.Thinking = "auto"

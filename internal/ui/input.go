@@ -148,7 +148,7 @@ func (a *App) inputAvailable() bool {
 	if a.previewMenu() != nil && !a.editing {
 		return true
 	}
-	if a.editing || a.deciding() || a.commandMode {
+	if a.editing || a.commandMode {
 		return false
 	}
 	if _, shell := a.shell(); a.popup != nil || shell != nil {

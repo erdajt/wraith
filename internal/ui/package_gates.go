@@ -213,13 +213,6 @@ func (a *App) gateData(call *pendingCall) ([]byte, error) {
 		data.Approval, data.Package, data.Description = definition.Approval, plugin.PackageOf(definition.Owner), definition.Description
 	}
 	details := call.prepared.details
-	if _, own := a.tools[call.Name]; own && call.Name == contextual.CommandTool {
-		request, err := contextual.Command(hidden)
-		if err != nil {
-			return nil, err
-		}
-		details = call.prepared.command(request.Command, call.prepared.timeout, request.Background)
-	}
 	if details != nil {
 		shown := *details
 		for _, text := range []*string{&shown.Text, &shown.Path, &shown.Directory, &shown.Shell} {

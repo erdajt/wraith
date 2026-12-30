@@ -187,7 +187,7 @@ func TestDraftRevisionCancelsNativeStreamBeforeResubmission(t *testing.T) {
 					if err != nil || strings.Join(roles, " ") != "user assistant notice user assistant" || saved.Messages[0].Content != "prepare file" || !saved.Messages[1].Interrupted || saved.Messages[1].Content != "preparing file" || saved.Messages[3].Content != "use a smaller change" || saved.Messages[4].Content != "revised answer" {
 						failure = errors.New("revision history was not saved in order")
 					}
-					if a.busy || len(a.queued) != 0 || requests.Load() != 2 || a.Prompt.String() != "newer unsent draft" || a.proposal != nil || a.taken() != nil || a.made() != nil {
+					if a.busy || len(a.queued) != 0 || requests.Load() != 2 || a.Prompt.String() != "newer unsent draft" || a.taken() != nil || a.made() != nil {
 						failure = errors.New("revision consumed newer draft or admitted unfinished tool")
 					}
 					return nil

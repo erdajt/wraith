@@ -117,9 +117,6 @@ func TestBackgroundToolReportsWithItsCompletionNotice(t *testing.T) {
 	var w waits
 	a.gates = []gate{w.gate()}
 	requestsTool(a, "survey", `{}`)
-	if p, err := a.toolOf("survey").propose(a.taken()); err != nil || p.timeout != delegatedTimeout {
-		t.Fatalf("a background tool was not given a delegated task's time: %v %q", err, a.notice)
-	}
 	first := w.settle(decision{Verdict: "allow"}, nil)
 	jobs := a.jobs.Snapshot()
 	if len(jobs) != 1 {

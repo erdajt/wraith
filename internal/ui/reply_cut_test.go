@@ -51,8 +51,8 @@ func TestAReplyCutForRoomIsTakenUpAgain(t *testing.T) {
 	a.submit()
 	drain(t, a)
 
-	if len(asked) != 2 || a.proposal != nil || a.cuts != 0 {
-		t.Fatalf("a cut reply was not taken up once, or its half request was acted on: %d calls, proposal %+v · %q", len(asked), a.proposal, a.notice)
+	if len(asked) != 2 || a.cuts != 0 {
+		t.Fatalf("a cut reply was not taken up once: %d calls · %q", len(asked), a.notice)
 	}
 	if room := asked[0].Options.Predict; room <= a.reserve() || room >= a.contextLimit() {
 		t.Fatalf("a reply with no limit was given %d tokens of a context of %d", room, a.contextLimit())

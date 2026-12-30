@@ -354,11 +354,13 @@ func TestDeferredSharingDoesNotSendHeldDraft(t *testing.T) {
 	owner := a.conversation
 	c := begin(t, a, conversationSpec{Prompt: "look", Label: "scout"})
 	ended(t, a, c)
-	a.Config.Execution.Mode = "blocks"
-	a.approve(proposal{Command: "printf retained-evidence"})
-	a.runApproved()
-	drain(t, a)
-	r := a.activeRun
+	a.runOwn("printf retained-evidence", "block")
+	id := a.activeRun.ID
+	finishJobs(t, a)
+	r, err := a.history().Load(id)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if r.Finished.IsZero() || len(a.Session.Messages) != 0 {
 		t.Fatal("private command did not finish without sharing")
 	}

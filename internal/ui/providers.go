@@ -61,7 +61,7 @@ func (a *App) activateProvider(name, model, level string) tea.Cmd {
 		a.notice = "providers cannot be switched in demo mode"
 		return nil
 	}
-	if a.replying() {
+	if a.busy {
 		return a.later("provider", "provider "+name, false, func() tea.Cmd { return a.activateProvider(name, model, level) })
 	}
 

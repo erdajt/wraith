@@ -72,7 +72,6 @@ func provided(t *testing.T, more string) (a *App, seen <-chan string, write func
 	loadPlugins(t, a, gatedTools+providing(directory)+more)
 	a.Client = a.providerClient(a.Config)
 	seen = modelCalls(a, func(string) string { return `{"summary":"on it","facts":["the port is 8080"],"missing":[]}` })
-	a.dangerous = true
 	quiet(a)
 	asked = func() []string {
 		data, _ := os.ReadFile(filepath.Join(directory, "asked"))

@@ -4,12 +4,10 @@ import (
 	"cmp"
 	"context"
 	"errors"
-	"reflect"
 	"slices"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/erdajt/wraith/internal/judge"
 	"github.com/erdajt/wraith/internal/runner"
 	"github.com/erdajt/wraith/internal/session"
 	"github.com/erdajt/wraith/internal/store"
@@ -41,77 +39,6 @@ type commandCaptureWork struct {
 	observation          *commandObservation
 	job                  *runner.Job
 	receipt              *commandCaptureReceipt
-}
-
-// startCapturedCommand handles named outputs without changing the ordinary zero-output launch.
-func (a *App) startCapturedCommand(p proposal, maxBytes, maxRecords int) (tea.Cmd, bool) {
-	if len(judge.Writes(p.Resolved)) == 0 {
-		return nil, false
-	}
-	if a.historyWork != nil || a.admission != nil || a.busy {
-		return nil, true
-	}
-	if !p.prepared || p.Extension != nil || p.launch.Session != a.Session.ID || p.launch.Generation != a.generation {
-		a.notice = "command approval no longer belongs to this turn"
-		return nil, true
-	}
-	select {
-	case <-a.done:
-		return nil, true
-	default:
-	}
-
-	p.launch.Environment = slices.Clone(p.launch.Environment)
-	p.launch.Command, p.launch.Source = p.Resolved, p.Source
-	if p.HideOutput {
-		p.launch.OutputHidden, p.launch.ShareOutput = true, false
-	}
-	a.proposal, a.popup = &p, nil
-	approved, runtime, digest, hooks := p, a.plugins, configDigest(a.Config), a.commandHooks()
-	approved.launch.Environment = slices.Clone(p.launch.Environment)
-	return a.captureCommand(&commandCaptureWork{
-		record: approved.launch, timeout: p.timeout, values: p.Variables, maxBytes: maxBytes, maxRecords: maxRecords,
-		wanted: func() bool {
-			return a.proposal == &p && p.stands(approved) && a.generation == approved.launch.Generation && approved.Variables.Equal(a.Variables) &&
-				runtime == a.plugins && digest == configDigest(a.Config) && hooks == a.commandHooks()
-		},
-		started: func() tea.Cmd {
-			a.proposal = nil
-			return a.acceptJob(approved.launch, approved.unasked())
-		},
-		unstarted: func(wanted bool, failure error) tea.Cmd { return a.approvalUnstarted(approved, &p, wanted, failure) },
-	}), true
-}
-
-// stands reports whether an approved request is still the one that was approved.
-func (p *proposal) stands(approved proposal) bool {
-	return p.prepared && !p.policyEdited && p.Resolved == approved.Resolved && p.Source == approved.Source && p.Continue == approved.Continue &&
-		p.HideOutput == approved.HideOutput && p.Background == approved.Background && p.timeout == approved.timeout &&
-		p.Variables.Equal(approved.Variables) && reflect.DeepEqual(p.launch, approved.launch)
-}
-
-// approvalUnstarted tells of an approved command that did not start. a command of the user's own is asked about again, and
-// only a later approval gives it a new launch identity.
-func (a *App) approvalUnstarted(p proposal, source *proposal, wanted bool, failure error) tea.Cmd {
-	same := a.Session.ID == p.launch.Session && a.generation == p.launch.Generation
-	switch {
-	case wanted && p.Continue:
-		return a.unstarted(p, failure.Error())
-	case wanted:
-		p.launch.ID = session.ID()
-		cmd := a.showApproval(p)
-		a.notice = "command did not start: " + a.Variables.Redact(failure.Error())
-		return cmd
-	case same && a.proposal == source && p.Continue:
-		return a.unstarted(p, "the settings changed before it ran")
-	case same && a.proposal == source:
-		a.turnDown("the command did not run because its approval changed.", "command approval changed; nothing ran", "command approval changed · nothing ran")
-		a.popup = nil
-	case same && a.agentStopped && p.Continue:
-		a.Session.Answer(p.answers, session.Message{Role: "notice", Content: "the command did not run: the turn was stopped first.", Shown: "the command did not run: the turn was stopped first"})
-		a.persist(a.notice)
-	}
-	return nil
 }
 
 // captureCommand reserves the files a command names, then starts it.

@@ -8,7 +8,6 @@ import (
 	"time"
 	"unicode/utf8"
 
-	tea "github.com/charmbracelet/bubbletea"
 	"github.com/erdajt/wraith/internal/runner"
 	"github.com/erdajt/wraith/internal/session"
 	"github.com/erdajt/wraith/internal/variables"
@@ -21,17 +20,12 @@ func TestActivityUsesCurrentWorkAndApprovalState(t *testing.T) {
 		want   string
 		active bool
 	}{
-		{"policy over proposal", conversation{policyCancel: func() {}, proposal: &proposal{}}, "checking command policy", true},
-		{"judge over proposal", conversation{busy: true, phase: "checking the request", proposal: &proposal{}}, "checking the request", true},
+		{"phase", conversation{busy: true, phase: "checking the request"}, "checking the request", true},
 		{"held stops busy", conversation{busy: true, held: &question{label: "command"}}, "command · waiting for approval", false},
-		{"stopped hides stale work", conversation{busy: true, agentStopped: true, proposal: &proposal{}}, "", false},
+		{"stopped hides stale work", conversation{busy: true, agentStopped: true}, "", false},
 		{"decision hides stale work", conversation{busy: true, popup: &menu{Kind: "overflow", Asks: &question{owner: "room"}}}, "", false},
-		{"command output", conversation{busy: true, executing: true}, "running command", true},
 		{"inline", conversation{calls: calling(&toolCall{})}, "running lookup", true},
-		{"inline result", conversation{calls: calling(&toolCall{result: &toolReplyMsg{}})}, "", false},
-		{"read approval", conversation{calls: calling(&toolCall{result: &toolReplyMsg{read: &fileRead{Path: "main.py", settle: func(decision) tea.Cmd { return nil }}}})}, "read main.py · waiting for approval", false},
-		{"create approval", conversation{calls: calling(&toolCall{result: &toolReplyMsg{change: &fileChange{Path: "main.py", prepared: true}}})}, "create main.py · waiting for approval", false},
-		{"edit approval", conversation{calls: calling(&toolCall{result: &toolReplyMsg{change: &fileChange{Path: "main.py", prepared: true, before: session.FileImage{State: session.FileState{Exists: true}}}}})}, "edit main.py · waiting for approval", false},
+		{"change being written", conversation{calls: calling(&toolCall{result: &toolReplyMsg{change: &fileChange{Path: "main.py"}}})}, "writing main.py", true},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			got := tt.state.activity(commandActivity{})

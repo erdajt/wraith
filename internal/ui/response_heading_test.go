@@ -9,7 +9,6 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/erdajt/wraith/internal/plugin"
-	"github.com/erdajt/wraith/internal/runner"
 	"github.com/erdajt/wraith/internal/session"
 	"github.com/erdajt/wraith/internal/terminal"
 )
@@ -168,7 +167,7 @@ func TestResponseHeadingGraphicsArrivalKeepsPressedPrompt(t *testing.T) {
 }
 
 func TestResponseHeadingRequiresCurrentAssistantWork(t *testing.T) {
-	for _, state := range []string{"stream", "stopped", "compaction", "later user", "judge", "assistant policy", "user policy", "inline", "stale inline", "assistant execution", "user execution", "stale execution", "awaited", "held"} {
+	for _, state := range []string{"stream", "stopped", "compaction", "later user", "inline", "stale inline", "awaited", "held"} {
 		t.Run(state, func(t *testing.T) {
 			a := fixture(t)
 			a.width, a.height, a.agentStopped, a.frame = 100, 30, false, 7
@@ -186,27 +185,11 @@ func TestResponseHeadingRequiresCurrentAssistantWork(t *testing.T) {
 			case "later user":
 				a.Session.Messages = append(a.Session.Messages, session.Message{Role: "user", Content: "next"})
 				want = -1
-			case "judge":
-				a.busy, a.phase = true, judgePhase
-			case "assistant policy", "user policy":
-				a.policyCancel, a.proposal = func() {}, &proposal{Continue: state == "assistant policy"}
-				if !a.proposal.Continue {
-					want = -1
-				}
 			case "inline", "stale inline":
 				a.queueCalls([]session.Call{{Name: "lookup"}})
 				a.taken().made = &toolCall{owner: a.conversation, session: a.Session.ID, generation: a.generation, cancel: func() {}}
 				if state == "stale inline" {
 					a.made().generation, want = "old", -1
-				}
-			case "assistant execution", "user execution", "stale execution":
-				a.busy, a.executing = true, true
-				a.activeRun = runner.Record{Session: a.Session.ID, Generation: a.generation, AgentRequested: state != "user execution"}
-				if state != "assistant execution" {
-					want = -1
-				}
-				if state == "stale execution" {
-					a.activeRun.Generation = "old"
 				}
 			case "held":
 				a.held, want = &question{}, -1

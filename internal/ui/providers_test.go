@@ -177,7 +177,7 @@ func TestAConversationWhoseProviderIsGoneOpensAndSendsNothing(t *testing.T) {
 
 			a.Prompt.Set("next question")
 			a.submit()
-			if len(a.Session.Messages) != 2 || a.replying() || a.Prompt.String() != "next question" {
+			if len(a.Session.Messages) != 2 || a.busy || a.Prompt.String() != "next question" {
 				t.Fatalf("a request started, or the draft is lost: %q %s", a.Prompt.String(), a.notice)
 			}
 			a.compactWith("")

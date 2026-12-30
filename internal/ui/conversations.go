@@ -252,8 +252,6 @@ func (a *App) sendConversation(c *conversation, text string, interrupt bool) (te
 			var call session.Call
 			if a.taken() != nil {
 				call = a.taken().Call
-			} else if a.proposal != nil {
-				call = a.proposal.answers
 			}
 			notice := session.Message{Role: "notice", Content: withdrawn, Shown: forUser[withdrawn]}
 			if a.made() != nil {
@@ -391,7 +389,7 @@ func (a *App) finish(reason, notice string) {
 // resting reports whether the current conversation would make no further model call by itself, and how many of its
 // jobs run or wait to be collected.
 func (a *App) resting() (int, bool) {
-	rests := !a.busy && a.admission == nil && a.taken() == nil && a.proposal == nil && a.held == nil &&
+	rests := !a.busy && a.admission == nil && a.taken() == nil && a.held == nil &&
 		len(a.queued) == 0 && !a.pendingAgent && a.pendingPrompt == ""
 	if a.owed() {
 		rests = false

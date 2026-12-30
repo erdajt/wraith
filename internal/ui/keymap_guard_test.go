@@ -47,11 +47,10 @@ func TestApprovalCannotBeReplacedByUnrelatedMappedCommand(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a.proposal = &proposal{Command: "printf test", Resolved: "printf test"}
-	a.popup = &menu{Kind: "approval", Title: "approve"}
+	a.popup = &menu{Kind: "question", Title: "approve", Asks: &question{}}
 	a.key(tea.KeyMsg{Type: tea.KeyF1})
-	if a.popup == nil || a.popup.Kind != "approval" {
-		t.Fatalf("approval overwritten by %+v with pending proposal %v", a.popup, a.proposal != nil)
+	if a.popup == nil || a.popup.Kind != "question" {
+		t.Fatalf("the question was overwritten by %+v", a.popup)
 	}
 }
 

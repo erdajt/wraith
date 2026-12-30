@@ -38,7 +38,7 @@ func TestSavedPinEditPreservesOtherPins(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	a.finishEdit(editedMsg{Kind: "pin", Index: 1, File: f})
+	saves(t, a, editedMsg{Kind: "pin", Index: 1, File: f})
 
 	if a.Session.Pins[0] != "first" || a.Session.Pins[1] != "exact revised fact" || a.popup.Kind != "pins" {
 		t.Fatal("pin edit failed")

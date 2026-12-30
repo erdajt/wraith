@@ -95,7 +95,7 @@ func (a *App) undoQuiescent() bool {
 		return false
 	}
 	for _, owner := range a.conversations() {
-		if owner.busy || owner.taken() != nil || owner.proposal != nil || owner.policyCancel != nil || owner.admission != nil || owner.held != nil {
+		if owner.busy || owner.taken() != nil || owner.admission != nil || owner.held != nil {
 			return false
 		}
 		if len(owner.queued) != 0 || owner.pendingAgent || owner.pendingPrompt != "" || owner.owed() {

@@ -11,8 +11,6 @@ import (
 
 type editorOrigin struct {
 	owner, shown   *conversation
-	permission     *menu
-	proposal       *proposal
 	input          *vim.Buffer
 	key, draft     string
 	digest, target [32]byte

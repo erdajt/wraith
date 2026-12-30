@@ -130,7 +130,7 @@ wraith.hooks.add("before_request", function(ctx)
   return {request=ctx.request}
 end)`)
 	told := toldBy(t, a)
-	if !strings.Contains(told, "Commands: only ls.\n\nHow to call:") || strings.Contains(told, freshShell) || slices.Contains(strings.Split(told, "\n"), "Commands:") {
+	if !strings.Contains(told, "Commands: only ls.\n\nHow to call:") || slices.Contains(strings.Split(told, "\n"), "Commands:") {
 		t.Fatalf("got\n%s", told)
 	}
 }

@@ -206,9 +206,8 @@ func TestStoppedJobNoticeNamesItsCauseWithoutAModelCall(t *testing.T) {
 
 func TestCancelAndQuitRecordTheirOwnStopCause(t *testing.T) {
 	for _, cause := range []string{"user", "quit"} {
-		a := fixture(t)
-		a.approve(proposal{Command: "sleep 30", Continue: true})
-		a.runApproved()
+		a := jobbing(t)
+		startsJob(t, a, "work")
 		if cause == "user" {
 			a.stopAgent("user")
 		}

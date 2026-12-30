@@ -5,17 +5,15 @@ import (
 	"context"
 	"errors"
 	"os"
-	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/erdajt/wraith/internal/diff"
 	"github.com/erdajt/wraith/internal/fsutil"
 	"github.com/erdajt/wraith/internal/session"
 )
 
 // receiveCapturedEdit retains one accepted file edit until its durable operation can start.
 func (a *App) receiveCapturedEdit(message editedMsg, maxBytes, maxRecords int) tea.Cmd {
-	if message.Kind != "change" && message.Kind != "file" {
+	if message.Kind != "file" {
 		return a.receiveEdit(message)
 	}
 	if a.pendingFileEdit != nil {
@@ -34,15 +32,6 @@ func (a *App) receiveCapturedEdit(message editedMsg, maxBytes, maxRecords int) t
 		if change.before.State.Exists && completion.text == string(change.before.Data) {
 			return nil
 		}
-		if message.Kind == "change" {
-			if a.made() != message.Call || a.offered() != change || change.settle == nil || strings.TrimSuffix(completion.text, "\n") == strings.TrimSuffix(change.Content, "\n") {
-				return nil
-			}
-			change.Content, change.edited, change.editor = completion.text, true, completion
-			change.unified, change.added, change.removed = diff.Unified(string(change.before.Data), change.Content, 3)
-			return change.settle(*a.made().result, decision{Verdict: "allow"})
-		}
-
 		change.Content, change.committing = completion.text, true
 		operation := a.newHistoryOperation()
 		operation.file = &fileCaptureWork{editor: completion, change: *change, request: captureRequest{writer: a.Session.ID, generation: cmp.Or(a.generation, session.ID()), action: session.ID(), kind: "editor", group: a.captureGroup(operation.root)}, maxBytes: maxBytes, maxRecords: maxRecords}

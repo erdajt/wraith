@@ -65,7 +65,7 @@ func (a *App) regionInputAvailable() bool {
 }
 
 func (a *App) pointerInputAvailable() bool {
-	if a.width < 50 || a.height < 18 || !a.onScreen() || a.shown.inspection != nil || a.editing || a.popup != nil || a.lent != nil || a.pluginDialog != nil || a.deciding() {
+	if a.width < 50 || a.height < 18 || !a.onScreen() || a.shown.inspection != nil || a.editing || a.popup != nil || a.lent != nil || a.pluginDialog != nil {
 		return false
 	}
 	_, _, completing := a.completions()

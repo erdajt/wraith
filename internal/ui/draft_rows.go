@@ -40,7 +40,7 @@ func previewTail(body string) draftTail {
 
 func (a *App) liveDrafts(index int) *draftStream {
 	d := a.drafts
-	if index == len(a.Session.Messages) && a.busy && !a.compacting && !a.executing && a.partial.Role == "assistant" && d != nil && d.owner == a.conversation && d.serial == a.streamSerial && len(d.sources) > 0 {
+	if index == len(a.Session.Messages) && a.busy && !a.compacting && a.partial.Role == "assistant" && d != nil && d.owner == a.conversation && d.serial == a.streamSerial && len(d.sources) > 0 {
 		return d
 	}
 	return nil

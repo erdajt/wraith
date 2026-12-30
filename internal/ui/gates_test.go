@@ -77,7 +77,7 @@ func TestACallRunsOnlyWhenEveryGateAllowsIt(t *testing.T) {
 				runWorkspace(t, a, cmd, func(ctx context.Context, _ func(func() tea.Cmd)) error { return sent(ctx, seen, answer.told) })
 
 				told := a.Session.Messages[1]
-				if first != 1 || second != 0 || a.agentStopped || a.proposal != nil || a.popup != nil || len(a.jobs.Snapshot()) != 0 || len(answers(a)) != 0 {
+				if first != 1 || second != 0 || a.agentStopped || a.popup != nil || len(a.jobs.Snapshot()) != 0 || len(answers(a)) != 0 {
 					t.Fatalf("a call that was refused went on: first asked %d, second asked %d, %q", first, second, a.notice)
 				}
 				if told.Call == nil || told.Call.ID != id || told.Role != "notice" || a.toolCalls != 1 {
@@ -386,7 +386,7 @@ func TestACallThatCannotBeMadeIsRefusedBeforeItsGates(t *testing.T) {
 		if len(m) < 2 || m[1].Evidence == nil || !strings.Contains(m[1].Evidence.Error, "the call was not made") || !strings.Contains(m[1].Evidence.Error, told) || len(seen) != 1 {
 			t.Fatalf("%v: the model was not told: %+v, %d requests", call, m, len(seen))
 		}
-		if asked != 0 || m[1].Call == nil || m[1].Call.ID != id || len(a.jobs.Snapshot()) != 0 || a.proposal != nil {
+		if asked != 0 || m[1].Call == nil || m[1].Call.ID != id || len(a.jobs.Snapshot()) != 0 {
 			t.Fatalf("%v: asked %d, %+v", call, asked, m[1])
 		}
 	}

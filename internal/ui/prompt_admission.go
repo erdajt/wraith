@@ -122,14 +122,10 @@ func (a *App) promptCandidate(directAt int, extra string) (session.Session, []st
 		}
 	}
 	if directAt >= 0 {
-		if notice, ok := a.promptWithdrawal(); ok {
+		if notice, ok := a.unfinished("the user sent a new prompt", "you sent a prompt"); ok {
 			after := slices.Clone(candidate.Messages[first+directAt:])
 			candidate.Messages = candidate.Messages[:first+directAt]
-			if a.proposal != nil && !a.proposal.Continue {
-				candidate.Share(notice)
-			} else {
-				candidate.Add(notice)
-			}
+			candidate.Add(notice)
 			candidate.Messages = append(candidate.Messages, after...)
 		}
 	}
@@ -186,7 +182,6 @@ func (a *App) admitPrompt(add beginning) tea.Cmd {
 	}
 	a.forgetDelivered()
 	if intent.newTurn {
-		a.proposal = nil
 		a.generation, a.agentStopped = session.ID(), false
 	}
 	if saved != nil {
@@ -195,7 +190,6 @@ func (a *App) admitPrompt(add beginning) tea.Cmd {
 	if submission != nil {
 		a.cuts, a.pendingAgent = 0, false
 		a.dropCalls()
-		a.dropRequest()
 		a.dropHeld()
 		return a.startChatSubmission(submission)
 	}
@@ -203,34 +197,22 @@ func (a *App) admitPrompt(add beginning) tea.Cmd {
 	return a.continueEvidence()
 }
 
-// promptWithdrawal explains the unfinished request superseded by direct input.
-func (a *App) promptWithdrawal() (session.Message, bool) {
-	if a.proposal != nil && a.proposal.revising {
-		return a.revision(*a.proposal), true
-	}
-	return a.unfinished("the user sent a new prompt", "you sent a prompt")
-}
-
 // unfinished explains what became of the request that something else ended first. by says to the model what that
 // was, and shown says it to the user.
 func (a *App) unfinished(by, shown string) (session.Message, bool) {
 	text, row := "", ""
 	switch {
-	case a.wanted() != nil:
-		text, row = "the file the last tool call asked to read was not given to you: "+by+" before it was decided on.", "the file was not shared: "+shown+" first"
 	case a.changeAuthorized():
 		text, row = "the last file change was authorized before "+by+"; its outcome is being saved. inspect the file before changing it again.", "file change outcome is being saved"
-	case a.offered() != nil && a.offered().committing:
-		text, row = "the change the last tool call asked for was not made: "+by+" before it was written.", "the change was not made: "+shown+" first"
 	case a.offered() != nil && !a.offered().settled:
-		text, row = "the change the last tool call asked for was not made: "+by+" before it was decided on.", "the change was not made: "+shown+" first"
+		text, row = "the change the last tool call asked for was not made: "+by+" before it was written.", "the change was not made: "+shown+" first"
 	case a.offered() != nil && a.offered().uncertain:
 		text, row = "the file was replaced, but its final state or durability could not be verified, and the tool reply was not kept: "+by+" first. inspect the file before changing it again.", "the file was replaced · its tool reply was not kept"
 	case a.offered() != nil:
 		text, row = "the file change was applied, but its tool reply was not kept: "+by+" first. read the file before changing it again.", "the file was changed · its tool reply was not kept"
 	case a.made() != nil:
 		text, row = "the last tool call was made, but its reply was not kept: "+by+" first.", "the last tool call's reply was not kept: "+shown+" first"
-	case a.proposal != nil && a.proposal.Continue || a.taken() != nil:
+	case a.taken() != nil:
 		text, row = "the last request was not run: "+by+" before it was decided on.", "the last request was not run: "+shown+" first"
 	default:
 		return session.Message{}, false

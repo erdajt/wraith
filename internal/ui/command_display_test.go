@@ -55,7 +55,7 @@ func TestOnlySuggestedCommandsAreBlocks(t *testing.T) {
 	if rows, _ := listed(); len(rows) != 0 {
 		t.Fatalf("example output was offered to run: %v", rows)
 	}
-	if a.actOnBlock("1:0", "run"); a.proposal != nil || a.notice != "that command is no longer in the conversation" {
+	if a.actOnBlock("1:0", "run"); a.notice != "that command is no longer in the conversation" {
 		t.Fatalf("a fence that is not a suggestion was run by its id: %q", a.notice)
 	}
 }

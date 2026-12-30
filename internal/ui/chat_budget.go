@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"maps"
 	"math"
 	"slices"
 
@@ -23,12 +22,9 @@ func (a *App) chatRequest(s session.Session, think any) ollama.Request {
 	}
 }
 
-// offers is what the assistant may call: the tools of the application's own, then those of packages it may use here.
+// offers is what the assistant may call: the tools of packages it may use here.
 func (a *App) offers() []ollama.Offer {
 	var offers []ollama.Offer
-	for _, name := range slices.Sorted(maps.Keys(a.tools)) {
-		offers = append(offers, a.tools[name].offer)
-	}
 	for _, offer := range ollama.Offers(a.pluginManifest.ToolCatalog) {
 		if a.Session.Parent == "" || !slices.ContainsFunc(a.pluginManifest.Tools, func(d plugin.ToolDefinition) bool { return d.Own && d.Name == offer.Name }) {
 			offers = append(offers, offer)

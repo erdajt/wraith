@@ -7,37 +7,9 @@ import (
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/erdajt/wraith/internal/modeltool"
 	"github.com/erdajt/wraith/internal/ollama"
 	"github.com/erdajt/wraith/internal/session"
 )
-
-// TestTheLoopKnowsNoToolByName answers a request for a command when there is no command tool, and runs a tool that
-// has nothing but its place in the table.
-func TestTheLoopKnowsNoToolByName(t *testing.T) {
-	a, seen := echoing(t, "")
-	cmd, id := makes(a, "request_command", requesting("printf alpha", ""))
-	runWorkspace(t, a, cmd, func(ctx context.Context, _ func(func() tea.Cmd)) error { return sent(ctx, seen, "") })
-	if told := answersTo(a.Session, id); len(told) != 1 || !strings.Contains(told[0].Content, "no tool named request_command is available now") || len(a.jobs.Snapshot()) != 0 {
-		t.Fatalf("%+v", told)
-	}
-
-	a, seen = echoing(t, "")
-	a.tools["ping"] = tool{
-		offer:   ollama.Offer{Definition: modeltool.Definition{Name: "ping", Parameters: []byte("{}")}},
-		free:    true,
-		prepare: func(*pendingCall, *preparedCall) error { return nil },
-		run: func(_ context.Context, call *toolCall, answer func(toolResult)) error {
-			go answer(toolResult{text: "pong to " + string(call.request.Arguments)})
-			return nil
-		},
-	}
-	cmd, id = makes(a, "ping", `{"n":1}`)
-	runWorkspace(t, a, cmd, func(ctx context.Context, _ func(func() tea.Cmd)) error { return sent(ctx, seen, `pong to {"n":1}`) })
-	if told := answersTo(a.Session, id); len(told) != 1 || a.popup != nil {
-		t.Fatalf("%+v", told)
-	}
-}
 
 // TestAToolMayTakeReferencesAsWritten hands them to its preparation and its run, and refuses one to nothing.
 func TestAToolMayTakeReferencesAsWritten(t *testing.T) {
@@ -71,7 +43,6 @@ func TestAToolOfTheUsersOwnConversationIsNotThereInAnother(t *testing.T) {
 for _, scope in ipairs({ "own", "any" }) do
  wraith.tools.register("for_" .. scope, { description = scope, inline = true, scope = scope, parameters = { type = "object" }, run = function() end })
 end`)
-	a.dangerous = true
 	agent := &conversation{Session: session.New(a.Session.Model), Client: a.Client, Info: a.Info, Variables: a.Variables, told: -1}
 	agent.Session.Parent, agent.Session.Directory = a.Session.ID, a.Session.Directory
 	a.background = map[string]*conversation{agent.Session.ID: agent}

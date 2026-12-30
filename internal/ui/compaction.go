@@ -23,18 +23,9 @@ const compactNotesLimit = 2000
 // startCompact compacts the conversation with no notes of the user's.
 func (a *App) startCompact() tea.Cmd { return a.compactWith("") }
 
-// compactWith compacts the conversation; notes are the user's words on what the memory must keep. a request that
-// waits gets its dialog back when the compaction cannot start.
+// compactWith caches and archives the session before starting asynchronous compaction; notes are the user's words on
+// what the memory must keep.
 func (a *App) compactWith(notes string) tea.Cmd {
-	cmd := a.beginCompact(notes)
-	if !a.busy {
-		return tea.Batch(cmd, a.reoffer())
-	}
-	return cmd
-}
-
-// beginCompact caches and archives the session before starting asynchronous compaction.
-func (a *App) beginCompact(notes string) tea.Cmd {
 	if a.admission != nil {
 		a.notice = "a prompt is being prepared · retry or cancel it before compacting"
 		return nil
@@ -217,7 +208,7 @@ func (a *App) finishCompact(m compactMsg) tea.Cmd {
 		}
 		a.pendingPrompt, a.pendingAgent = "", false
 		a.refusesToSend()
-		return a.reoffer()
+		return nil
 	}
 	if m.Err != nil {
 		a.pendingPrompt = ""
@@ -226,7 +217,7 @@ func (a *App) finishCompact(m compactMsg) tea.Cmd {
 		a.restoreQueued()
 		a.notice = "compaction stopped: " + m.Err.Error()
 		a.failUnseen()
-		return a.reoffer()
+		return nil
 	}
 
 	m.Session.Draft, m.Session.Title, m.Session.Named = a.Session.Draft, a.Session.Title, a.Session.Named
@@ -240,7 +231,7 @@ func (a *App) finishCompact(m compactMsg) tea.Cmd {
 		a.restoreQueued()
 		a.notice = "could not commit compacted context: " + err.Error()
 		a.failUnseen()
-		return a.reoffer()
+		return nil
 	}
 	if a.onScreen() {
 		a.remapConversation(a.Session.Messages, m.Session.Messages)
@@ -258,16 +249,12 @@ func (a *App) finishCompact(m compactMsg) tea.Cmd {
 		a.notice += " · draft changed during compaction; review before sending"
 	}
 
-	if a.taken() != nil && a.proposal == nil {
+	if a.taken() != nil {
 		return a.runCall()
 	}
 	if a.pendingAgent {
 		a.pendingAgent = false
 		return a.continueEvidence()
-	}
-
-	if a.proposal != nil {
-		return a.offer()
 	}
 	return nil
 }
@@ -287,7 +274,7 @@ func (a *App) declineOverflow() {
 	sending := a.pendingPrompt != ""
 	a.pendingPrompt = ""
 	a.pendingAgent = false
-	if !sending && (a.proposal == nil || a.proposal.call == nil) {
+	if !sending {
 		a.giveUpCall("the user declined to compact the full conversation", "you declined to compact the conversation")
 	}
 	a.restoreQueued()
@@ -296,8 +283,7 @@ func (a *App) declineOverflow() {
 // abandonCall ends the turn at a call that could not be given room. one that waits to be decided on needs no room
 // yet and stays.
 func (a *App) abandonCall() {
-	call := a.taken()
-	if a.proposal != nil && a.proposal.call != nil || call != nil && call.gating.fitted {
+	if call := a.taken(); call != nil && call.gating.fitted {
 		return
 	}
 	a.agentStopped = true
@@ -325,9 +311,6 @@ func (a *App) declineCompact() tea.Cmd {
 
 	if a.Session.Declines >= 3 {
 		return a.startCompact()
-	}
-	if a.proposal != nil {
-		return a.offer()
 	}
 	return a.runCall()
 }

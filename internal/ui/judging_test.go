@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	"github.com/erdajt/wraith/internal/ollama"
-	"github.com/erdajt/wraith/internal/session"
 )
 
 // judged answers the check's own call with verdict and every other call as the assistant, and records both.
@@ -33,15 +32,4 @@ func judged(t *testing.T, a *App, verdict string) (checks, calls *[]string) {
 		return response(`{"done":true,"message":{"role":"assistant","content":"noted"}}`), nil
 	})
 	return checks, calls
-}
-
-// auto puts a workspace in auto mode with one thing the user asked for.
-func auto(t *testing.T, a *App) {
-	t.Helper()
-	a.runCommand("/mode auto")
-	if a.mode() != "auto" {
-		t.Fatalf("auto mode is not on: %q", a.notice)
-	}
-	a.Session.Messages = []session.Message{{Role: "user", Content: "print a greeting in the lab directory"}}
-	a.generation, a.agentStopped = session.ID(), false
 }

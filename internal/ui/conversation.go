@@ -20,22 +20,22 @@ type conversation struct {
 	Client  *provider.Client
 	Info    ollama.Info
 
-	busy, compacting, executing bool
-	titling, titledFor          string
-	titled                      int
-	deferred                    []deferredChange
-	thinkingSince               time.Time
-	modelWait                   string
-	partial                     session.Message
-	cancel                      context.CancelFunc
-	phase                       string
-	streamSerial                uint64
-	workingSince                int
-	streamStopped               bool
-	drafts                      *draftStream
-	inspection                  *menu
-	decision                    *draftDecision
-	activeRun                   runner.Record
+	busy, compacting   bool
+	titling, titledFor string
+	titled             int
+	deferred           []deferredChange
+	thinkingSince      time.Time
+	modelWait          string
+	partial            session.Message
+	cancel             context.CancelFunc
+	phase              string
+	streamSerial       uint64
+	workingSince       int
+	streamStopped      bool
+	drafts             *draftStream
+	inspection         *menu
+	decision           *draftDecision
+	activeRun          runner.Record
 
 	captureRoot, captureGeneration string
 	captureBoundary                uint64
@@ -46,11 +46,7 @@ type conversation struct {
 	unread                         bool // the assistant has yet to hear of a call of this answer
 	cuts                           int
 
-	calls        []*pendingCall
-	proposal     *proposal
-	policySerial uint64
-	judgeSerial  uint64
-	policyCancel context.CancelFunc
+	calls []*pendingCall
 
 	pendingAgent  bool
 	pendingPrompt string
@@ -72,8 +68,6 @@ type conversation struct {
 	popup  *menu
 	held   *question
 	wary   bool
-
-	readsAllowed string
 
 	Variables         variables.Snapshot
 	provided          providedValues

@@ -128,7 +128,7 @@ func TestInvalidSavedConfigRetainsEditedFile(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	a.finishEdit(editedMsg{Kind: "config", File: f})
+	saves(t, a, editedMsg{Kind: "config", File: f})
 
 	if _, err = os.Stat(f.Path); err != nil {
 		t.Fatal("invalid edits were deleted")

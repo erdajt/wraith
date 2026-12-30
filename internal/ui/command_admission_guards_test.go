@@ -22,7 +22,7 @@ func TestCommandAdmissionGuardsKeepOwnedInput(t *testing.T) {
 			{"plugin dialog", "probe", "current dialog", func(a *App) { a.pluginDialog = &pluginDialog{runtime: a.plugins} }},
 			{"native dialog", "theme nord", "current dialog", func(a *App) { a.popup = &menu{Kind: "help"} }},
 			{"editing", "probe", "current dialog", func(a *App) { a.editing = true }},
-			{"approval", "probe", "current dialog", func(a *App) { a.proposal = &proposal{Command: "printf approved"} }},
+			{"approval", "probe", "current dialog", func(a *App) { a.popup = &menu{Kind: "question", Asks: &question{}} }},
 		} {
 			t.Run(route+"/"+test.name, func(t *testing.T) {
 				a := admissionFixture(t)
@@ -37,12 +37,12 @@ func TestCommandAdmissionGuardsKeepOwnedInput(t *testing.T) {
 				a.syncNativeSurfaces()
 				test.block(a)
 				before, original := admissionState(t, a), a.Prompt
-				popup, dialog, proposal, focus := a.popup, a.pluginDialog, a.proposal, a.focus
+				popup, dialog, focus := a.popup, a.pluginDialog, a.focus
 
 				if cmd := a.submitCommand(line, source); cmd != nil || !strings.Contains(a.notice, test.diagnostic) {
 					t.Fatalf("command bypassed its barrier: %s", a.notice)
 				}
-				if a.Prompt != original || !bytes.Equal(before, admissionState(t, a)) || a.popup != popup || a.pluginDialog != dialog || a.proposal != proposal || a.focus != focus {
+				if a.Prompt != original || !bytes.Equal(before, admissionState(t, a)) || a.popup != popup || a.pluginDialog != dialog || a.focus != focus {
 					t.Fatal("refused command changed its input or dismissed another input owner")
 				}
 				history, err := a.Store.Inputs(a.Directory)

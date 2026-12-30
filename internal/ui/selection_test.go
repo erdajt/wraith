@@ -60,7 +60,7 @@ func TestEditingUserMessageArchivesOriginal(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	a.finishEdit(editedMsg{Kind: "response", Index: 0, File: f})
+	saves(t, a, editedMsg{Kind: "response", Index: 0, File: f})
 
 	if a.Session.Messages[0].Role != "user" || a.Session.Messages[0].Content != "revised prompt" {
 		t.Fatal("user message edit failed")
@@ -142,4 +142,11 @@ func TestCommandYankResolvesPrivateArgumentsAsLiterals(t *testing.T) {
 	if !strings.Contains(a.Session.Messages[0].Content, "wraith::TARGET") {
 		t.Fatal("copy changed model context")
 	}
+}
+
+// saves applies what the user saved in an editor to what it was opened for.
+func saves(t *testing.T, a *App, m editedMsg) {
+	t.Helper()
+	text, saved, err := m.File.Result(m.Err)
+	a.applyEditedText(m, text, saved, err)
 }

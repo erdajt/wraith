@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/charmbracelet/x/ansi"
+	"github.com/erdajt/wraith/internal/plugin"
 	"github.com/erdajt/wraith/internal/terminal"
 )
 
@@ -53,7 +54,7 @@ func TestActionHintColorsReachRenderedViews(t *testing.T) {
 				view = strings.Join(a.menuFrame(), "\n")
 				want["q close"], want["r refresh"] = p.HintQuit, p.HintRefresh
 			case "approval":
-				a.approve(proposal{Command: "printf test"})
+				a.packageQuestion(&packageDialog{runtime: a.plugins, spec: plugin.Dialog{Title: "run it", Hint: "esc rejects", Items: []plugin.DialogItem{{ID: "run", Label: "run"}}}}).open()
 				view = strings.Join(a.menuFrame(), "\n")
 				want["esc rejects"] = p.HintCancel
 			case "terminal":

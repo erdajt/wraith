@@ -98,7 +98,7 @@ func (a *App) openPackageEdit() tea.Cmd {
 		dialog = a.lent.popup
 	}
 	asked := dialog != nil && dialog.Asks.asksFor() == edit.asks && edit.asks != nil
-	if a.shown.busy || a.shown.admission != nil && !a.shown.admission.failed || a.shown.inspection != nil || a.pluginDialog != nil || a.commandMode || (dialog != nil || a.deciding()) && !asked {
+	if a.shown.busy || a.shown.admission != nil && !a.shown.admission.failed || a.shown.inspection != nil || a.pluginDialog != nil || a.commandMode || dialog != nil && !asked {
 		return nil
 	}
 

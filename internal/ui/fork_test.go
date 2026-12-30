@@ -185,7 +185,7 @@ func TestSentPromptEditRejectsChangedInputAfterStop(t *testing.T) {
 func TestSentPromptEditRejectsStalePreviewAndQueuedAdmission(t *testing.T) {
 	a, stopped := answering(t)
 	a.Prompt.Set("current draft")
-	a.proposal = &proposal{Command: "id"}
+	a.held = &question{label: "waiting"}
 	a.confirmFork(0)
 	a.key(tea.KeyMsg{Type: tea.KeyEnter})
 	if a.popup == nil || a.popup.Kind != "fork-draft-preview" {
@@ -196,7 +196,7 @@ func TestSentPromptEditRejectsStalePreviewAndQueuedAdmission(t *testing.T) {
 	a.key(key("q"))
 	a.key(tea.KeyMsg{Type: tea.KeyEnter})
 	if a.popup != nil || *stopped || a.Prompt.String() != "newer input" {
-		t.Fatal("unrelated proposal revived a stale fork menu")
+		t.Fatal("unrelated question revived a stale fork menu")
 	}
 	a.confirmFork(0)
 	request := a.popup.Fork
@@ -211,15 +211,15 @@ func TestSentPromptEditRejectsStalePreviewAndQueuedAdmission(t *testing.T) {
 func TestSentPromptEditPreservesPendingStateWhenSaveFails(t *testing.T) {
 	a := fixture(t)
 	a.Session.Messages = []session.Message{{Role: "user", Content: "edit me"}}
-	a.proposal, a.held, a.decision = &proposal{Command: "id"}, &question{label: "waiting"}, &draftDecision{recorded: true}
-	proposal, held, decision := a.proposal, a.held, a.decision
+	a.held, a.decision = &question{label: "waiting"}, &draftDecision{recorded: true}
+	held, decision := a.held, a.decision
 	original, prompt := a.Session.ID, a.Prompt
 	a.Store.Root = t.TempDir() + "/blocked"
 	if err := os.WriteFile(a.Store.Root, []byte("file"), 0600); err != nil {
 		t.Fatal(err)
 	}
 	confirmDraftFork(t, a, 0)
-	if a.Session.ID != original || a.Prompt != prompt || a.proposal != proposal || a.held != held || a.decision != decision || strings.Contains(a.notice, "fork opened") {
+	if a.Session.ID != original || a.Prompt != prompt || a.held != held || a.decision != decision || strings.Contains(a.notice, "fork opened") {
 		t.Fatal("failed save discarded current state")
 	}
 }

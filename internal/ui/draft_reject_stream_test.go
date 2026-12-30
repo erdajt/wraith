@@ -14,13 +14,12 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/erdajt/wraith/internal/editor"
 	"github.com/erdajt/wraith/internal/session"
 )
 
 func TestDraftRejectCancelsNativeStreamAndKeepsDetachedCommand(t *testing.T) {
 	root := t.TempDir()
-	marker, gate := filepath.Join(root, "invoked"), filepath.Join(root, "release")
+	marker := filepath.Join(root, "invoked")
 	a := pluginFixture(t, fmt.Sprintf(`wraith.tools.register("put", {
 	description = "write a file",
 	inline = true,
@@ -37,7 +36,7 @@ func TestDraftRejectCancelsNativeStreamAndKeepsDetachedCommand(t *testing.T) {
 		})
 	end,
 })
-`, marker))
+`, marker)+jobTools)
 	a.Directory, a.Config.Terminal.Directory = root, root
 	a.width, a.height = 100, 30
 	a.Config.Provider, a.Session.Provider = "openai", "openai"
@@ -57,7 +56,7 @@ func TestDraftRejectCancelsNativeStreamAndKeepsDetachedCommand(t *testing.T) {
 		if err != nil {
 			return nil, err
 		}
-		if !strings.Contains(string(body), "approved background command accepted") {
+		if !strings.Contains(string(body), "background") {
 			return nil, errors.New("stream was not started by the detached command receipt")
 		}
 		reader, writer := io.Pipe()
@@ -83,13 +82,10 @@ func TestDraftRejectCancelsNativeStreamAndKeepsDetachedCommand(t *testing.T) {
 		out.Body = reader
 		return out, nil
 	})
-	a.generation = session.ID()
-	a.approve(proposal{Command: "printf ready; while [ ! -f " + editor.Quote(gate) + " ]; do sleep 0.02; done; printf survived-rejection; sleep 30", Continue: true, Background: true})
-	if a.proposal == nil {
-		t.Fatalf("detached command was not prepared: %s", a.notice)
-	}
-	id, generation := a.proposal.launch.ID, a.generation
-	first := a.approvalAction("run")
+	generation := session.ID()
+	a.generation, a.agentStopped = generation, false
+	first := requestsTool(a, "apart", `{}`)
+	id := a.jobs.Snapshot()[0].Record.ID
 	runWorkspace(t, a, first, func(ctx context.Context, loop func(func() tea.Cmd)) error {
 		select {
 		case chunks <- `{"choices":[{"delta":{"content":"preparing two files","tool_calls":[{"index":0,"id":"first","type":"function","function":{"name":"put","arguments":"{\"path\":\"first.txt\",\"content\":\"first body"}},{"index":1,"id":"second","type":"function","function":{"name":"put","arguments":"{\"path\":\"second.txt\",\"content\":\"second body"}}]}}]}`:
@@ -99,8 +95,7 @@ func TestDraftRejectCancelsNativeStreamAndKeepsDetachedCommand(t *testing.T) {
 			return ctx.Err()
 		}
 		if err := settled(ctx, loop, func() bool {
-			r, _ := a.jobRecord(id)
-			return a.drafts != nil && len(a.drafts.sources) == 2 && strings.Contains(r.Output, "ready")
+			return a.drafts != nil && len(a.drafts.sources) == 2
 		}); err != nil {
 			return err
 		}
@@ -145,21 +140,12 @@ func TestDraftRejectCancelsNativeStreamAndKeepsDetachedCommand(t *testing.T) {
 			return err
 		}
 		loop(func() tea.Cmd { _, cmd := a.Update(tick(time.Now())); return cmd })
-		if err := os.WriteFile(gate, nil, 0600); err != nil {
-			return err
-		}
-		if err := settled(ctx, loop, func() bool {
-			r, _ := a.jobRecord(id)
-			return strings.Contains(r.Output, "survived-rejection")
-		}); err != nil {
-			return err
-		}
 		loop(func() tea.Cmd {
 			r, err := a.jobRecord(id)
 			if err != nil || !r.Detached || r.Session != a.Session.ID || r.Generation != generation || !r.Finished.IsZero() || requests.Load() != 1 {
 				failure = errors.New("reject stopped detached work or started a continuation")
 			}
-			if a.inspection != nil || a.Prompt.String() != "unsent words" || !a.agentStopped || a.proposal != nil || a.made() != nil || a.taken() != nil || len(a.jobs.Snapshot()) != 1 {
+			if a.inspection != nil || a.Prompt.String() != "unsent words" || !a.agentStopped || a.made() != nil || a.taken() != nil || len(a.jobs.Snapshot()) != 1 {
 				failure = errors.New("rejection lost input or admitted unfinished tool calls")
 			}
 			saved, err := a.Store.Load(a.Session.ID)

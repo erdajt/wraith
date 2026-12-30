@@ -25,16 +25,10 @@ type preview struct {
 	keepOffset       bool
 	command, failure string
 	commandMode      bool
-	proposal         *proposal
-	call             *toolCall
-	result           *toolReplyMsg
 }
 
 func (a *App) showPreview(kind, title, text string) {
-	p := &preview{proposal: a.proposal, call: a.made()}
-	if a.made() != nil {
-		p.result = a.made().result
-	}
+	p := &preview{}
 	p.readers[0] = newReader(text)
 	m := &menu{Kind: kind, Title: title, Back: a.popup, Preview: p}
 	if a.popup != nil {
@@ -73,7 +67,6 @@ func (a *App) closePreview(m *menu) tea.Cmd {
 		return nil
 	}
 
-	p := m.Preview
 	a.popup = nil
 
 	if m.Kind == "fork-draft-preview" {
@@ -85,7 +78,7 @@ func (a *App) closePreview(m *menu) tea.Cmd {
 		return nil
 	}
 
-	if m.Asks.asksFor() != nil || p.proposal != nil && p.proposal == a.proposal || p.call != nil && p.call == a.made() && p.result == a.made().result {
+	if m.Asks.asksFor() != nil {
 		a.popup = m.Back
 	}
 	return nil

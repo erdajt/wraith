@@ -271,7 +271,7 @@ func TestAToolLooksBeforeItsCallIsDecidedOn(t *testing.T) {
 		} {
 			a := pluginFixture(t, preparedTools)
 			modelCalls(a, func(string) string { return "noted" })
-			a.dangerous, a.generation, a.agentStopped = true, "turn", false
+			a.generation, a.agentStopped = "turn", false
 			a.environmentCommand("set TARGET=private.example", false)
 			a.popup, a.gates = nil, nil
 			asked, saw := 0, ""

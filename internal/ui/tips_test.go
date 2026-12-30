@@ -17,7 +17,7 @@ var namesKey = regexp.MustCompile(`(ctrl|alt|shift)\+\w|\besc\b|\benter\b|j/k|/h
 // or command named on any of them; with it on they are there.
 func TestTipsOffNameNoKeyAnywhere(t *testing.T) {
 	for _, tips := range []bool{false, true} {
-		a := fixture(t)
+		a := askingApp(t)
 		a.Config.Tips = tips
 		a.notice = opening(a.Config)
 		a.width, a.height = 110, 34
@@ -43,9 +43,11 @@ func TestTipsOffNameNoKeyAnywhere(t *testing.T) {
 		look("the history")
 		a.popup = nil
 
-		a.approve(proposal{Command: "sleep 30", Title: "scan the lab"})
-		look("an approval")
-		a.dropRequest()
+		quiet(a)
+		asksAbout(t, a, "alpha")
+		look("a question")
+		picks(t, a, a.conversation, "reject")
+		plays(t, a, nil, "the answer", func() bool { return a.taken() == nil })
 		a.runOwn("sleep 30", "block")
 		drain(t, a)
 		a.runCommand("/history " + a.activeRun.ID)

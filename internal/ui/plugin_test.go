@@ -64,9 +64,9 @@ func TestLuaResultCannotOverwriteNewInputOrApproval(t *testing.T) {
 	if a.Prompt.String() != "new input" {
 		t.Fatal("stale callback overwrote user input")
 	}
-	a.proposal, a.popup = &proposal{Command: "printf test"}, &menu{Kind: "approval"}
+	a.popup = &menu{Kind: "question", Asks: &question{}}
 	a.Update(a.callPlugin(id, "", "")())
-	if a.Prompt.String() != "new input" || a.popup.Kind != "approval" || a.proposal == nil {
+	if a.Prompt.String() != "new input" || a.popup == nil || a.popup.Kind != "question" {
 		t.Fatal("callback bypassed approval ownership")
 	}
 }

@@ -140,3 +140,16 @@ func lineBreaks(line string, width int) []int {
 	}
 	return breaks
 }
+
+// choiceRow draws one thing the user can answer, with its detail where there is room.
+func choiceRow(choice item, chosen bool, width int, p palette) string {
+	label := choice.Label
+	if width >= 64 && choice.Detail != "" {
+		label += " · " + choice.Detail
+	}
+	label = ansi.Truncate(clean(label), width-2, "…")
+	if chosen {
+		return "\x1b[1;7;" + color(p.Accent, false) + "m" + fit("› "+label, width) + reset
+	}
+	return ink(p.FG, "  "+label)
+}

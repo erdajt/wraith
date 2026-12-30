@@ -229,7 +229,7 @@ func (a *App) conversationItems() []any {
 		case c == root && !source.active && !c.busy && c.admission == nil && len(c.queued) == 0:
 			state = "resting"
 		}
-		if c.busy && !c.executing {
+		if c.busy {
 			source = activitySource{subject: c.phase, fallback: "working"}
 		}
 		items = append(items, map[string]any{

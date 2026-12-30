@@ -24,9 +24,6 @@ func (a *App) menuKey(k tea.KeyMsg) tea.Cmd {
 	if m.Kind == "question" && m.Input != nil {
 		return a.questionKey(k)
 	}
-	if m.Kind == "modify-command" {
-		return a.modificationKey(k)
-	}
 	if m.Kind == "context-input" {
 		return a.contextInput(k)
 	}

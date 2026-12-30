@@ -213,7 +213,8 @@ func TestRecoveredChildInputKeepsRootQueueSeparateOnQuit(t *testing.T) {
 				t.Fatal(err)
 			}
 			root := a.conversation
-			a.approve(proposal{Command: "id", Continue: true})
+			var answered []string
+			a.raise(posed(a, "request", &answered))
 			if _, err := a.sendConversation(root, "root queue", false); err != nil {
 				t.Fatal(err)
 			}

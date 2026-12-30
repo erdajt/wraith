@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -11,89 +10,13 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
-	"github.com/erdajt/wraith/internal/plugin"
 	"github.com/erdajt/wraith/internal/runner"
 	"github.com/erdajt/wraith/internal/session"
-	"github.com/erdajt/wraith/internal/variables"
 )
-
-// waited reports whether the assistant's turn waits for this request's result: every request of the assistant
-// runs as a tracked job, and only one it asked to run in the background is not waited on.
-func (p proposal) waited() bool { return p.launch.Agent && !p.launch.Detached }
-
-// unasked reports whether the assistant's request runs without the user having decided on it.
-func (p proposal) unasked() bool { return p.Continue && !p.asked && !p.decided }
-
-type proposal struct {
-	call                                    *pendingCall
-	answers                                 session.Call // stays with the launch once its gate let go of call
-	settle                                  func(decision, error) tea.Cmd
-	Extension                               *extensionProposal
-	Command, Language, Text, Source, Reason string
-	Title, changed                          string // changed names who changed what the call asked for
-	Continue, Background, HideOutput        bool
-	Notify                                  bool
-	Resolved                                string
-	launch                                  runner.Record
-	settings                                *runSettings // what a call was prepared with for its gates
-	timeout                                 time.Duration
-	Variables                               variables.Snapshot
-	prepared                                bool
-	revising                                bool
-	judged, asked                           bool
-	decided                                 bool // by the user, at another gate
-	concern                                 string
-	policyEdited                            bool
-	policyChanges                           []string
-	policyRuntime                           *plugin.Runtime
-	policyHooks                             [32]byte
-	policyChecked                           bool
-}
 
 // history returns the command-history store within the application's data directory.
 func (a *App) history() runner.History {
 	return runner.History{Root: filepath.Join(a.Paths.Data, "commands")}
-}
-
-// approve prepares a command and opens its approval menu without executing it.
-// while a turn runs it waits: a conversation has one approval, and the assistant's turn may need it next.
-func (a *App) approve(p proposal) tea.Cmd {
-	if p.Extension != nil {
-		return a.showExtensionApproval(p)
-	}
-	if a.demo {
-		a.notice = "commands do not run in demo mode"
-		return nil
-	}
-	if a.busy && (a.onScreen() || a.conversation == a.root()) {
-		return a.afterTurn("run", "your command", func() tea.Cmd { return a.approve(p) })
-	}
-	if a.busy {
-		a.notice = "a command of yours shares the assistant's turn · run it once the response is finished, or /cancel first"
-		return nil
-	}
-
-	if err := a.prepareProposal(&p); err != nil {
-		a.notice = "command cannot run: " + err.Error()
-		return nil
-	}
-	return a.checkCommandPolicy(p, "preview", false)
-}
-
-// showApproval presents the exact frozen launch tuple after policy validation. a call that passed its gates is not
-// shown: what is decided here would not meet them.
-func (a *App) showApproval(p proposal) tea.Cmd {
-	if p.answers.ID != "" && p.settle == nil {
-		return a.unstarted(p, "a command policy changed after it was decided on")
-	}
-	p.asked = true
-	a.proposal = &p
-	a.popup = &menu{Kind: "approval", Title: a.asker("approve command · " + p.launch.Directory), Asks: a.commandQuestion("command approval", "", a.approveProposal), Items: []item{{"run", "run", "execute and save output"}, {"run · hide output from agent", "run-hidden", "execute without sharing output"}, {"edit", "edit", "save to execute once"}, {"view full command", "view", "scroll before deciding"}, {"ask assistant to modify", "modify", "describe the change"}, {"reject", "cancel", "do not execute"}}}
-	if p.Background && !p.waited() {
-		a.popup.Title = a.asker("approve background command · " + p.launch.Directory)
-	}
-	a.cautious()
-	return nil
 }
 
 // runDirectory resolves the configured shell directory, falling back to the current directory.
@@ -107,78 +30,6 @@ func (a *App) runDirectory() string {
 		dir, _ = os.Getwd()
 	}
 	return dir
-}
-
-// runApproved launches an approved proposal and records its receipt or opens its output view.
-// a block run by hand has no dialog to return to, so one that cannot be prepared does not stay pending.
-func (a *App) runApproved() tea.Cmd {
-	if a.proposal == nil || a.admission != nil || a.busy || a.demo {
-		return nil
-	}
-	if a.historyWork != nil {
-		request := a.proposal
-		return a.raise(a.commandQuestion("command approval", "", func() tea.Cmd {
-			if a.proposal != request {
-				return nil
-			}
-			return a.approveProposal()
-		}))
-	}
-
-	p := *a.proposal
-	if err := a.prepareProposal(&p); err != nil {
-		a.notice = err.Error()
-		if a.popup == nil && !p.Continue {
-			a.proposal = nil
-		}
-		return nil
-	}
-	if p.launch.Session != a.Session.ID || p.launch.Generation != a.generation {
-		a.notice = "command approval belongs to an earlier conversation or turn"
-		a.proposal = nil
-		return nil
-	}
-	if p.policyEdited {
-		p.policyEdited = false
-		return a.checkCommandPolicy(p, "preview", true)
-	}
-	return a.checkCommandPolicy(p, "execute", true)
-}
-
-// launchApproved starts a proposal only after the final policy check accepted its tuple.
-func (a *App) launchApproved(p proposal) tea.Cmd {
-	switch busy := a.admission != nil || a.historyWork != nil; {
-	case busy && p.Continue && p.settle == nil:
-		return a.unstarted(p, "the conversation was busy with something else")
-	case busy:
-		return a.showApproval(p)
-	case p.settle != nil:
-		return a.allow(p)
-	}
-	if p.Continue && p.launch.AgentRequested {
-		if cmd, captured := a.startCapturedCommand(p, a.Config.Execution.FileHistoryBytes, a.Config.Execution.FileHistoryRecords); captured {
-			return cmd
-		}
-	}
-
-	a.proposal = nil
-	record := p.launch
-	record.Command, record.Source = p.Resolved, p.Source
-	if p.HideOutput {
-		record.OutputHidden, record.ShareOutput = true, false
-	}
-
-	a.jobs.SetLimit(a.Config.Execution.MaxJobs)
-	if err := a.jobs.Start(context.Background(), record, p.timeout); err != nil {
-		if p.Continue {
-			return a.unstarted(p, err.Error())
-		}
-		a.showApproval(p)
-		a.notice = "command launch: " + a.Variables.Redact(err.Error())
-		return nil
-	}
-
-	return a.acceptJob(record, p.unasked())
 }
 
 // shortID is the part of an id a job is shown and spoken of by; the whole id stays its key on disk.
@@ -196,27 +47,14 @@ func (a *App) acceptJob(record runner.Record, counts bool) tea.Cmd {
 	record.Status = "starting"
 	a.activeRun = record
 
-	if record.Background {
-		a.popup = nil
-		a.notice = "background job " + shortID(record.ID) + " · /jobs shows live output"
-
-		if record.Notify {
-			a.notice += " · notifies the assistant when finished"
-		} else if record.Agent && !record.Detached {
-			a.awaited[record.ID] = time.Now()
-			a.notice = "command running · " + shortID(record.ID) + " · /jobs shows live output"
-		} else if record.Agent {
-			a.awaited[record.ID] = time.Time{}
-			return a.receiptJob(record)
-		}
+	if !record.Detached {
+		a.awaited[record.ID] = time.Now()
+		a.notice = record.CallName + " running · " + shortID(record.ID) + " · /jobs shows live output"
 		return nil
 	}
-
-	a.cancel = func() { a.jobs.Stop(record.ID, "user") }
-	a.busy, a.executing = true, true
-	a.phase = "running command"
-	a.showRun(record, "")
-	return nil
+	a.awaited[record.ID] = time.Time{}
+	a.notice = "background job " + shortID(record.ID) + " · /jobs shows live output"
+	return a.receiptJob(record)
 }
 
 // receiptJob tells the model a job runs in the background and lets the live turn continue without it.
@@ -398,11 +236,8 @@ func (a *App) drainJobs() {
 					continue
 				}
 				c.activeRun = r
-				if r.Finished.IsZero() || !c.executing && (r.AgentRequested || r.ShareOutput) {
+				if r.Finished.IsZero() || r.AgentRequested || r.ShareOutput {
 					continue
-				}
-				if c.executing {
-					c.busy, c.executing, c.cancel = false, false, nil
 				}
 				c.notice = fmt.Sprintf("command %s · exit %d · /history", r.Status, r.ExitCode)
 			}
@@ -539,44 +374,6 @@ func (a *App) openHistory() tea.Cmd {
 		items = append(items, item{Label: r.Command, Value: r.ID, Detail: fmt.Sprintf("%s · %s · exit %d", strings.ToLower(r.Started.Local().Format("Jan 02 15:04")), r.Status, r.ExitCode)})
 	}
 	a.popup = &menu{Kind: "history", Title: "approved commands", Hints: "enter opens saved output", Items: items}
-	return nil
-}
-
-// prepareProposal freezes variable expansion, execution settings and turn identity for an approval.
-func (a *App) prepareProposal(p *proposal) error {
-	if p.prepared {
-		return nil
-	}
-
-	if p.settings == nil {
-		settings, err := a.runSettings()
-		if err != nil {
-			return err
-		}
-		settings.directory = resolved(settings.directory)
-		p.settings = &settings
-	}
-
-	command, err := p.settings.variables.Shell(p.Command)
-	if err != nil {
-		return err
-	}
-	p.Resolved, p.Variables, p.timeout = command, p.settings.variables, p.settings.timeout
-	agent := a.protocol() == "agent"
-	detached := agent && p.Background || p.Notify
-	p.Background = p.Background || agent || p.Notify
-
-	p.launch = runner.Record{
-		ID: session.ID(), Session: a.Session.ID, Command: command,
-		Directory: p.settings.directory, Shell: p.settings.shell, Source: p.Source,
-		Environment: slices.Clone(p.settings.environment),
-		Agent:       agent, ShareOutput: agent || a.Config.Execution.Shares(),
-		Background: p.Background, Detached: detached, Notify: p.Notify, CaptureLimit: a.Config.Execution.CaptureBytes, TailLimit: a.Config.Execution.TailBytes,
-	}
-	p.launch.Generation, p.launch.Title = a.turn(), p.Title
-	p.launch.AgentRequested = p.Continue
-	p.launch.CallID, p.launch.CallName, p.launch.Changed = p.answers.ID, p.answers.Name, p.changed
-	p.prepared = true
 	return nil
 }
 

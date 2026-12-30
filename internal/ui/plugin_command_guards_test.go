@@ -95,7 +95,7 @@ func TestTypedNativeCommandsKeepWorkspaceGuards(t *testing.T) {
 		change                func(*App)
 	}{
 		{"demo", "clear", "disabled in demo mode", func(a *App) { a.demo = true }},
-		{"approval", "theme", "finish or cancel", func(a *App) { a.proposal, a.popup = &proposal{Command: "printf approved"}, &menu{Kind: "approval"} }},
+		{"approval", "theme", "finish or cancel", func(a *App) { a.popup = &menu{Kind: "question", Asks: &question{}} }},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			a := pluginFixture(t, `
@@ -114,7 +114,7 @@ end)
 			if len(a.inputHistory) != 0 {
 				t.Fatal("rejected typed command fabricated user input history")
 			}
-			if test.name == "approval" && (a.proposal == nil || a.popup == nil || a.popup.Kind != "approval") {
+			if test.name == "approval" && (a.popup == nil || a.popup.Kind != "question") {
 				t.Fatal("typed command dismissed the approval")
 			}
 		})

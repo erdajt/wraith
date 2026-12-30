@@ -31,7 +31,7 @@ func TestSavedZshBlockIsInsertedWithoutAnExtraEnter(t *testing.T) {
 		t.Fatal(err)
 	}
 	id, p := liveShell(t, a, "scratch")
-	a.finishEdit(editedMsg{Kind: "block", Language: "sh", File: file})
+	saves(t, a, editedMsg{Kind: "block", Language: "sh", File: file})
 	if p.PasteID == "" || p.Pending != command {
 		t.Fatalf("save did not queue insertion: %s", a.notice)
 	}
@@ -80,7 +80,7 @@ func TestUncertainInsertionCannotBeRepeatedOrExecuted(t *testing.T) {
 	a.Update(pasteTimeoutMsg{Shell: id, PTY: p.PTY, ID: p.PasteID})
 	for _, key := range []tea.KeyMsg{{Type: tea.KeyEnter}, {Type: tea.KeyEsc}, {Type: tea.KeyRunes, Runes: []rune("r")}} {
 		a.terminalKey(key)
-		if p.Pending != "printf retained" || p.PasteID != "pending" || a.proposal != nil || len(a.jobs.Snapshot()) != 0 {
+		if p.Pending != "printf retained" || p.PasteID != "pending" || len(a.jobs.Snapshot()) != 0 {
 			t.Fatal("uncertain insertion was discarded, repeated or executed")
 		}
 	}
@@ -136,7 +136,7 @@ func TestSecondSavedSnippetCannotOverwritePendingInsertion(t *testing.T) {
 	if err := os.WriteFile(file.Path, []byte("printf second"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	a.finishEdit(editedMsg{Kind: "block", Language: "sh", File: file})
+	saves(t, a, editedMsg{Kind: "block", Language: "sh", File: file})
 	if p.Pending != "printf first" || p.Path != "first.sh" || !strings.Contains(a.notice, "new snippet saved at") {
 		t.Fatal("second save replaced the first pending command")
 	}

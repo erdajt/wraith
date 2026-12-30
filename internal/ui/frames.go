@@ -13,12 +13,6 @@ func (a *App) menuFrame() []string {
 	if a.popup.Preview != nil {
 		return a.previewFrame(a.popup)
 	}
-	if a.popup.Kind == "approval" && a.proposal != nil {
-		return a.approvalFrame()
-	}
-	if a.popup.Kind == "change" && a.offered() != nil {
-		return a.changeFrame()
-	}
 	if a.popup.Kind == "question" && a.popup.Input == nil {
 		return a.questionFrame()
 	}
@@ -27,9 +21,6 @@ func (a *App) menuFrame() []string {
 	m := a.popup
 	w := min(a.width-6, 90)
 	height := min(a.height-8, 18)
-	if m.Kind == "approval" || m.Kind == "modify-command" {
-		height = min(a.height-4, 22)
-	}
 
 	if m.Reader != nil {
 		content := []string{bold(p.Accent, clean(m.Title)), ink(p.Muted, m.Reader.Buffer.Status()) + tip(ink(p.Muted, " · "), "/ search · y yank · "+a.Config.Keys["output_follow"]+" follow · "+a.Config.Keys["output_editor"]+" editor · r refresh · q close", p)}
@@ -46,10 +37,6 @@ func (a *App) menuFrame() []string {
 	content := []string{bold(p.Accent, clean(m.Title)), keyHints("j/k move · / search · enter select · esc close", p), ""}
 	if m.Hints != "" {
 		content[2] = keyHints(m.Hints, p)
-	}
-	if m.Kind == "modify-command" {
-		content[1] = keyHints("enter sends · esc normal/return", p)
-		content[2] = ink(p.Muted, "empty revision defers to the next prompt")
 	}
 	if m.Kind == "question" && m.Input != nil {
 		content[1] = keyHints(cmp.Or(m.Asks.dialog.spec.Hint, "enter accepts · esc normal/cancel"), p)
@@ -81,27 +68,6 @@ func (a *App) menuFrame() []string {
 			lines[i] = ink(p.Second, line)
 		}
 		content = slices.Insert(content, len(content)-1, lines...)
-	}
-
-	preview := ""
-	if (m.Kind == "approval" || m.Kind == "modify-command") && a.proposal != nil {
-		preview = a.proposal.Resolved
-		if a.proposal.Reason != "" {
-			reason, _ := a.proposal.Variables.Expand(a.proposal.Reason)
-			preview += "\nreason: " + reason
-		}
-		preview = clean(preview)
-		preview = a.styleVariableSpans(preview, a.proposal.Variables.LiteralSpans(preview))
-	}
-	if preview != "" {
-		limit := max(2, height-len(content)-min(len(m.Items), 5)-2)
-		lines := strings.Split(ansi.Hardwrap(preview, w-6, true), "\n")
-		for _, line := range lines[:min(len(lines), limit)] {
-			content = append(content, ink(p.Accent, line))
-		}
-		if len(lines) > limit {
-			content = append(content, ink(p.Muted, "… use view full command"))
-		}
 	}
 
 	if m.Input != nil {

@@ -46,14 +46,14 @@ wraith.commands.create("ask", function(ctx)
 end, "ask", { arguments = true })
 `
 
-// packaged is a conversation in dangerous mode whose calls a package asks the user about.
+// packaged is a conversation whose calls a package asks the user about.
 func packaged(t *testing.T) *App {
 	t.Helper()
 	a, _ := gatedApp(t)
 	loadPlugins(t, a, gatedTools+askingGate)
 	a.Client = a.providerClient(a.Config)
 	modelCalls(a, func(string) string { return "noted" })
-	a.dangerous, a.width, a.height = true, 100, 30
+	a.width, a.height = 100, 30
 	quiet(a)
 	return a
 }

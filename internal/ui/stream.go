@@ -503,11 +503,11 @@ func (a *App) receive(m streamMsg) tea.Cmd {
 	}
 	var acted tea.Cmd
 	if refused != nil {
-		a.proposal, a.notice = nil, "request rejected: "+refused.Error()
+		a.notice = "request rejected: " + refused.Error()
 	} else {
 		acted = a.act()
 	}
-	if !a.busy && a.taken() == nil && a.proposal == nil && a.held == nil {
+	if !a.busy && a.taken() == nil && a.held == nil {
 		a.startTitle()
 	}
 	return tea.Batch(changed, acted)
@@ -522,7 +522,6 @@ const cutResumes = 3
 // after cutResumes replies cut in a row the turn ends: a model that fills every context it is given is not
 // called for ever.
 func (a *App) resumeCut() tea.Cmd {
-	a.proposal = nil
 	if a.Config.ReplyLimit > 0 {
 		a.notice += fmt.Sprintf(" · the reply ended at the reply limit of %d tokens · /set reply_limit 0 removes the limit", a.Config.ReplyLimit)
 		return nil
@@ -540,10 +539,8 @@ func (a *App) resumeCut() tea.Cmd {
 }
 
 // act takes up what a finished reply asks for: its next call, or a compaction that is due.
-// a request belongs to the reply that made it, so one that never reached a dialog ends here.
 // what the reply leads to is asked once the user's input is free.
 func (a *App) act() tea.Cmd {
-	a.proposal = nil
 	if a.taken() != nil {
 		return a.runCall()
 	}

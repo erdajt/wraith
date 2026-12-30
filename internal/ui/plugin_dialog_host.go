@@ -32,7 +32,7 @@ func (a *App) openPluginDialog(runtime *plugin.Runtime, spec plugin.Dialog) tea.
 	if spec.OfCall() {
 		return a.submitPluginDecision(pluginDecisionMsg{runtime: runtime, dialog: spec, data: map[string]any{"cancelled": true, "reason": "label, row, safe, hint, body, view and edit are for a dialog of a call"}})
 	}
-	if a.shown.inspection != nil || a.pluginDialog != nil || a.popup != nil || a.lent != nil || a.editing || a.deciding() {
+	if a.shown.inspection != nil || a.pluginDialog != nil || a.popup != nil || a.lent != nil || a.editing {
 		return a.submitPluginDecision(pluginDecisionMsg{runtime: runtime, dialog: spec, data: map[string]any{"cancelled": true, "reason": "busy"}})
 	}
 
@@ -131,7 +131,7 @@ func (a *App) reconcilePluginDialog() tea.Cmd {
 	if d.spec.Invocation != "" && !d.runtime.InvocationValid(d.spec.Invocation) {
 		return a.finishPluginDialog(map[string]any{"cancelled": true, "reason": "invocation ended"})
 	}
-	if a.popup != nil || a.deciding() || a.editing {
+	if a.popup != nil || a.editing {
 		return a.finishPluginDialog(map[string]any{"cancelled": true, "reason": "superseded"})
 	}
 	buffer, err := d.runtime.Surfaces().Buffer(d.buffer.ID)

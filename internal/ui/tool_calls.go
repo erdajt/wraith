@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"cmp"
 	"encoding/json"
 	"errors"
 	"os"
@@ -12,7 +11,6 @@ import (
 	"unicode/utf8"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/erdajt/wraith/internal/contextual"
 	"github.com/erdajt/wraith/internal/modeltool"
 	"github.com/erdajt/wraith/internal/plugin"
 	"github.com/erdajt/wraith/internal/provider"
@@ -22,8 +20,7 @@ import (
 
 // runCall takes the call the assistant asked for one step further: to its gates, and once they allowed it to its
 // start. a compaction that is due comes before anybody decides on a command, since its output has to fit, and is asked
-// about once. a tool answered in place starts when the context has room. a command of the user's own that waits to be
-// decided on goes first.
+// about once. a tool answered in place starts when the context has room.
 // nothing is asked about a call or started for it while nothing may be sent: a check may be what is missing.
 // the call never waits for a selection or a menu; the room shrinks when the provider counts more than the estimate.
 func (a *App) runCall() tea.Cmd {
@@ -52,19 +49,16 @@ func (a *App) runCall() tea.Cmd {
 		return nil
 	}
 
-	t := a.toolOf(call.Name)
-	if call.gating.asking == nil && call.gating.launch == nil && a.outOfCalls() {
+	definition, _ := a.packageTool(call.Name)
+	if call.gating.asking == nil && a.outOfCalls() {
 		if !a.canContinue() {
 			return nil
 		}
 		a.passCall()
-		a.refuseCall(cmp.Or(t.label, "call to "+call.Name))
+		a.refuseCall("call to " + call.Name)
 		return nil
 	}
-	if p := a.proposal; p != nil && p.call != call {
-		return nil
-	}
-	if definition, _ := a.packageTool(call.Name); (call.Name == contextual.CommandTool || definition.Long) && !call.gating.fitted {
+	if definition.Long && !call.gating.fitted {
 		call.gating.fitted = true
 		if cmd := a.settleContext(); a.busy {
 			return cmd
@@ -74,7 +68,7 @@ func (a *App) runCall() tea.Cmd {
 		return nil
 	}
 	gated := a.gated(call)
-	if t.run != nil && (!gated || call.gating.began == nil && call.gating.answer == nil) {
+	if definition.Inline && (!gated || call.gating.began == nil && call.gating.answer == nil) {
 		var err error
 		if call.room, err = a.replyRoom(); err != nil {
 			a.notice = err.Error()
@@ -90,14 +84,14 @@ func (a *App) runCall() tea.Cmd {
 	if gated {
 		return a.askGates(call)
 	}
-	if t.run == nil {
-		if call.gating.launch == nil && !a.canContinue() {
+	if !definition.Inline {
+		if !a.canContinue() {
 			return nil
 		}
 		return a.startCall(call)
 	}
 
-	return a.makeCall(call, call.room, t.run)
+	return a.makeCall(call)
 }
 
 // replyRoom is how many bytes the conversation has room for in the reply of a call.
@@ -166,7 +160,7 @@ func (a *App) prepareCall(call *pendingCall) {
 	if err != nil {
 		return
 	}
-	p.err = a.toolOf(call.Name).prepare(call, p)
+	p.err = a.preparePackageCall(call, p)
 }
 
 // replyOf is the row and the reply of a call to a tool, or why it could not be made.
@@ -237,26 +231,12 @@ func (a *App) finishCall(result toolReplyMsg) tea.Cmd {
 	if call == nil || call != result.call {
 		return nil
 	}
-	c := result.change
-	if call.returning.asking != nil {
-		return nil
-	}
-	decided := call.returning.passed == len(a.returns)
-	if c != nil && c.prepared && !c.settled && decided {
+	if c := result.change; c != nil && !c.settled {
 		return a.startCapturedChange(result, a.Config.Execution.FileHistoryBytes, a.Config.Execution.FileHistoryRecords)
 	}
 	if a.historyWork != nil || !a.canContinue() {
 		call.result = &result
 		return nil
-	}
-	if !decided {
-		return a.passReply(call, result)
-	}
-	if c != nil && !c.prepared {
-		if err := a.prepareChange(c); err != nil {
-			result = refused(result, err.Error())
-		}
-		return a.finishCall(result)
 	}
 	e := *result.evidence
 	e.Output, e.Title, e.Error = a.Variables.Redact(e.Output), a.Variables.Redact(e.Title), a.Variables.Redact(e.Error)
@@ -326,7 +306,7 @@ func (a *App) finishCall(result toolReplyMsg) tea.Cmd {
 	}
 	a.passCall()
 	a.progressed()
-	if !call.returning.asked {
+	if !call.asked {
 		a.toolCalls++
 	}
 	if a.Session = candidate; settles {
@@ -372,9 +352,6 @@ func (a *App) reconcileCall() {
 	}
 	moved := call.session != a.Session.ID || call.generation != a.generation
 	ownerChanged := moved || call.runtime != a.plugins
-	if call.returning.kept && !moved && !a.agentStopped {
-		return
-	}
 	if !moved && !a.agentStopped && (call.early || ownerChanged && a.goOn(call)) {
 		return
 	}
@@ -382,7 +359,6 @@ func (a *App) reconcileCall() {
 		return
 	}
 
-	waited := call.returning.asking != nil || call.result != nil && (call.result.read != nil || call.result.change != nil)
 	authorized := a.changeAuthorized()
 	changed := call.result != nil && call.result.change != nil && call.result.change.settled
 	a.cancelCall()
@@ -391,9 +367,6 @@ func (a *App) reconcileCall() {
 		a.passCall()
 	}
 
-	if waited {
-		a.dropHeld()
-	}
 	end := func(text, shown, status string) {
 		a.agentStopped = true
 		a.unanswered(text, shown, status)
@@ -418,8 +391,8 @@ func (a *App) reconcileCall() {
 	}
 	if !moved && !again && !a.agentStopped {
 		outcome := "it was not finished; look at what it was to do before you repeat it."
-		if waited {
-			outcome = "nothing was shared or changed."
+		if call.result != nil && call.result.change != nil {
+			outcome = "nothing was changed."
 		} else if call.result != nil {
 			outcome = "it was made, but its answer was not kept."
 		}
@@ -431,7 +404,6 @@ func (a *App) reconcileCall() {
 func (a *App) cancelCall() {
 	if call := a.made(); call != nil {
 		a.revokeCapturedChange(call)
-		call.returning.close()
 		call.cancel()
 		a.taken().made = nil
 	}

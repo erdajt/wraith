@@ -65,12 +65,7 @@ func (c *conversation) activity(jobs commandActivity) activitySource {
 
 	if active {
 		switch {
-		case c.policyCancel != nil:
-			return activitySource{active: true, fallback: "checking command policy"}
 		case c.busy:
-			if c.executing {
-				return activitySource{active: true, prefix: "running ", subject: c.activeRun.Title, fallback: "command"}
-			}
 			if d := c.drafts; c.phase == "responding" && !c.streamStopped && d != nil && d.owner == c && d.serial == c.streamSerial && d.status == "" {
 				for i := len(d.sources) - 1; i >= 0; i-- {
 					source := d.sources[i]
@@ -80,7 +75,10 @@ func (c *conversation) activity(jobs commandActivity) activitySource {
 				}
 			}
 			return activitySource{active: true, subject: c.phase, fallback: "working"}
-		case c.made() != nil && c.made().result == nil:
+		case c.made() != nil:
+			if result := c.made().result; result != nil {
+				return activitySource{active: true, prefix: "writing ", subject: result.change.Path, fallback: "file"}
+			}
 			return activitySource{active: true, prefix: "running ", subject: c.taken().Name, fallback: "tool"}
 		case jobs.here > 0:
 			prefix := "waiting for "
@@ -91,28 +89,6 @@ func (c *conversation) activity(jobs commandActivity) activitySource {
 		}
 	}
 
-	if c.made() != nil && c.made().result != nil {
-		result := c.made().result
-		if change := result.change; change != nil && !change.settled {
-			prefix := "change "
-			if change.prepared {
-				prefix = "create "
-				if change.before.State.Exists {
-					prefix = "edit "
-				}
-			}
-			return activitySource{prefix: prefix, subject: change.Path, suffix: approval, fallback: "file"}
-		}
-		if read := result.read; read != nil && read.settle != nil {
-			return activitySource{prefix: "read ", subject: read.Path, suffix: approval, fallback: "file"}
-		}
-	}
-	if c.proposal != nil {
-		if extension := c.proposal.Extension; extension != nil {
-			return activitySource{subject: extension.Definition.Name, suffix: approval, fallback: "tool"}
-		}
-		return activitySource{subject: c.proposal.Title, suffix: approval, fallback: "command"}
-	}
 	call := c.taken()
 	if call != nil && (c.popup.asks("package") || c.held != nil && c.held.owner == "package") {
 		waits := activitySource{name: call.Name, suffix: approval, fallback: "request"}

@@ -114,7 +114,7 @@ func TestToolAnsweredInPlaceRepliesWithoutApprovalOrJob(t *testing.T) {
 	a.Prompt.Set("draft stays available")
 
 	first := calls(a, "lookup", `{"key":"wraith::TARGET"}`)
-	if a.popup != nil || a.proposal != nil || len(a.jobs.Snapshot()) != 0 {
+	if a.popup != nil || len(a.jobs.Snapshot()) != 0 {
 		t.Fatalf("a tool answered in place asked or started a job: %q", a.notice)
 	}
 	runWorkspace(t, a, first, func(ctx context.Context, _ func(func() tea.Cmd)) error {

@@ -115,7 +115,7 @@ type terminalMsg struct {
 	Open  bool
 }
 
-// App is the workspace. dangerous lasts until it closes and is never read from or written to configuration.
+// App is the workspace.
 type App struct {
 	configEditBase     *config.Config
 	pluginLoadCancel   context.CancelFunc
@@ -125,9 +125,7 @@ type App struct {
 	withheldFor        atomic.Pointer[string]
 	hidden             *variables.Hidden
 	packageValues      bool
-	returns            []returnHook
 	sections           []func() string
-	tools              map[string]tool
 	pluginManifest     plugin.Manifest
 	pluginDiagnostics  []string
 	pluginSerial       uint64
@@ -255,7 +253,6 @@ type App struct {
 	loading                        bool
 	connected                      bool
 	demo                           bool
-	dangerous                      bool
 	showThinking                   bool
 	resumePrompt                   *string
 }
@@ -286,7 +283,6 @@ func New(c config.Config, p config.Paths, s session.Session, demo bool, extensio
 	a := &App{hidden: &variables.Hidden{}, inputIndex: -1, Directory: dir, Config: c, Paths: p, Store: store.Store{Root: p.Data}, conversation: &conversation{Session: s, Client: provider.New(c), notice: opening(c)}, Instructions: string(instructions), Prompt: vim.New(), width: 100, height: 30, conversationView: &conversationView{chatCursor: -1, follow: true}, focus: "prompt", events: make(chan tea.Msg, 128), done: make(chan struct{}), demo: demo}
 
 	a.shown = a.conversation
-	a.tools = map[string]tool{}
 	a.sections = []func() string{a.callsSection}
 	a.begin = a.beginFiles
 	a.pictures = terminalOutput()
@@ -403,9 +399,6 @@ func (a *App) Close() {
 		for _, c := range a.conversations() {
 			if c.cancel != nil {
 				c.cancel()
-			}
-			if c.policyCancel != nil {
-				c.policyCancel()
 			}
 			if c.admission != nil && c.admission.withdraw != nil {
 				c.admission.withdraw()

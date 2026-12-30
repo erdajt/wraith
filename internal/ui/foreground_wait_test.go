@@ -3,15 +3,12 @@ package ui
 import (
 	"encoding/json"
 	"net/http"
-	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/x/ansi"
 
 	"github.com/erdajt/wraith/internal/ollama"
 	"github.com/erdajt/wraith/internal/runner"
@@ -32,6 +29,45 @@ func requests(a *App) *[]string {
 	return &seen
 }
 
+// jobTools run as jobs until /answer: work is waited for, apart is not.
+const jobTools = `local open, early
+for name, background in pairs({work=false,apart=true}) do
+ wraith.tools.register(name,{description=name,approval="none",background=background,parameters={type="object"},run=function(ctx)
+  local id=ctx.invocation.id
+  if early then return wraith.invocation.finish(id,"worked") end
+  open=wraith.invocation.defer(id,function() wraith.invocation.finish(id,"worked") end)
+ end})
+end
+wraith.commands.create("answer",function() if open then wraith.invocation.resume(open) else early=true end end)`
+
+// jobbing is a conversation in the middle of a turn whose assistant can start them.
+func jobbing(t *testing.T) *App {
+	t.Helper()
+	a := pluginFixture(t, jobTools)
+	a.generation, a.agentStopped = session.ID(), false
+	return a
+}
+
+// startsJob makes the assistant call one of them and returns the id of its job.
+func startsJob(t *testing.T, a *App, name string) string {
+	t.Helper()
+	requestsTool(a, name, `{}`)
+	for _, job := range a.jobs.Snapshot() {
+		if job.Record.CallName == name {
+			return job.Record.ID
+		}
+	}
+	t.Fatalf("%s did not start: %q", name, a.notice)
+	return ""
+}
+
+// answersJob lets the job end that was started last.
+func answersJob(t *testing.T, a *App) {
+	t.Helper()
+	jobs := len(a.jobs.Snapshot())
+	plays(t, a, a.runCommand("answer"), "the end of the job", func() bool { return len(a.jobs.Snapshot()) < jobs })
+}
+
 // overdue makes every awaited command look as if it had outlived the foreground wait.
 func overdue(a *App) {
 	for id := range a.awaited {
@@ -39,35 +75,9 @@ func overdue(a *App) {
 	}
 }
 
-func TestWaitedCommandStartsWithoutReceiptOrModelCall(t *testing.T) {
-	a := fixture(t)
-	seen := requests(a)
-	a.approve(proposal{Command: "sleep 30", Continue: true})
-	id := a.proposal.launch.ID
-	a.runApproved()
-	a.syncJobs()
-	drain(t, a)
-
-	if len(*seen) != 0 || len(a.Session.Messages) != 0 || a.busy || a.executing || a.popup != nil {
-		t.Fatalf("waited command called the model or wrote a receipt at start: %v", *seen)
-	}
-	if _, waiting := a.awaited[id]; !waiting {
-		t.Fatal("turn is not waiting on its command")
-	}
-	if r, err := a.jobRecord(id); err != nil || r.Detached || !r.Background {
-		t.Fatalf("waited command was not tracked as a waited job: %+v %v", r, err)
-	}
-}
-
 // TestATurnWaitsForAToolThatRunsAsAJob does not go on without its result while the tool is still at work.
 func TestATurnWaitsForAToolThatRunsAsAJob(t *testing.T) {
-	a := pluginFixture(t, `local open
-wraith.tools.register("work",{description="work for long",approval="none",parameters={type="object"},run=function(ctx)
- local id=ctx.invocation.id
- open=wraith.invocation.defer(id,function() wraith.invocation.finish(id,"worked") end)
-end})
-wraith.commands.create("answer",function() wraith.invocation.resume(open) end)`)
-	a.gates, a.generation, a.agentStopped = nil, session.ID(), false
+	a := jobbing(t)
 	seen := modelCalls(a, func(string) string { return "noted" })
 	cmd, id := makes(a, "work", `{}`)
 	ticks := 0
@@ -87,11 +97,9 @@ wraith.commands.create("answer",function() wraith.invocation.resume(open) end)`)
 }
 
 func TestCommandOutlivingTheWaitMovesToTheBackgroundOnce(t *testing.T) {
-	a := fixture(t)
+	a := jobbing(t)
 	seen := requests(a)
-	a.approve(proposal{Command: "sleep 30", Continue: true})
-	id := a.proposal.launch.ID
-	a.runApproved()
+	id := startsJob(t, a, "work")
 	overdue(a)
 	a.syncJobs()
 	drain(t, a)
@@ -122,10 +130,9 @@ func TestCommandOutlivingTheWaitMovesToTheBackgroundOnce(t *testing.T) {
 func TestStoppedTurnGetsNoReceiptForItsOverdueCommand(t *testing.T) {
 	for _, reason := range []string{"stopped", "newer turn", "other session"} {
 		t.Run(reason, func(t *testing.T) {
-			a := fixture(t)
+			a := jobbing(t)
 			seen := requests(a)
-			a.approve(proposal{Command: "sleep 30", Continue: true})
-			a.runApproved()
+			startsJob(t, a, "work")
 			switch reason {
 			case "stopped":
 				a.agentStopped = true
@@ -146,7 +153,7 @@ func TestStoppedTurnGetsNoReceiptForItsOverdueCommand(t *testing.T) {
 }
 
 func TestNewPromptReleasesWaitedCommandsWithReceiptsFirst(t *testing.T) {
-	a := fixture(t)
+	a := jobbing(t)
 	a.Client.HTTP.Transport = transport(func(r *http.Request) (*http.Response, error) {
 		var body ollama.Request
 		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
@@ -158,9 +165,7 @@ func TestNewPromptReleasesWaitedCommandsWithReceiptsFirst(t *testing.T) {
 		}
 		return response(`{"done":true,"message":{"role":"assistant","content":"noted"}}`), nil
 	})
-	a.approve(proposal{Command: "sleep 30", Continue: true})
-	id := a.proposal.launch.ID
-	a.runApproved()
+	id := startsJob(t, a, "work")
 	a.Prompt.Set("do something else")
 	a.submit()
 	drain(t, a)
@@ -213,10 +218,9 @@ func TestWaitedResultFromAnOlderTurnDoesNotRestartIt(t *testing.T) {
 }
 
 func TestOverdueCommandWaitsForAFreeWorkspaceBeforeItsReceipt(t *testing.T) {
-	a := fixture(t)
+	a := jobbing(t)
 	seen := requests(a)
-	a.approve(proposal{Command: "sleep 30", Continue: true})
-	a.runApproved()
+	startsJob(t, a, "work")
 	overdue(a)
 	a.busy = true
 	a.syncJobs()
@@ -276,7 +280,7 @@ func TestOwedModelCallSurvivesARequestThatCannotStart(t *testing.T) {
 }
 
 func TestWakeTellsTheModelAboutCommandsStillWaitedOn(t *testing.T) {
-	a := fixture(t)
+	a := jobbing(t)
 	a.Client.HTTP.Transport = transport(func(r *http.Request) (*http.Response, error) {
 		var body ollama.Request
 		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
@@ -288,9 +292,7 @@ func TestWakeTellsTheModelAboutCommandsStillWaitedOn(t *testing.T) {
 		}
 		return response(`{"done":true,"message":{"role":"assistant","content":"noted"}}`), nil
 	})
-	a.approve(proposal{Command: "sleep 30", Continue: true})
-	waited := a.proposal.launch.ID
-	a.runApproved()
+	waited := startsJob(t, a, "work")
 	r := runner.Record{ID: session.ID(), Session: a.Session.ID, Generation: a.generation, Agent: true, ShareOutput: true, Command: "id", Status: "completed", Output: "uid=1000\n", Finished: time.Now()}
 	a.pendingRuns[r.ID] = r
 	a.deliver()
@@ -338,7 +340,7 @@ func TestCallThatCannotStartAddsNoTerminalSnapshot(t *testing.T) {
 // TestWaitedCommandGoesToTheBackgroundWhenAsked hands the assistant its receipt as soon as the user asks,
 // by the key or the command, and leaves the key alone while nothing is waited on.
 func TestWaitedCommandGoesToTheBackgroundWhenAsked(t *testing.T) {
-	a := fixture(t)
+	a := jobbing(t)
 	a.width, a.height, a.focus = 100, 40, "chat"
 	seen := requests(a)
 	if a.waitedHere() {
@@ -348,9 +350,7 @@ func TestWaitedCommandGoesToTheBackgroundWhenAsked(t *testing.T) {
 	if a.notice != "the assistant is not waiting on a command" {
 		t.Fatalf("notice %q", a.notice)
 	}
-	a.approve(proposal{Command: "sleep 30", Continue: true})
-	id := a.proposal.launch.ID
-	a.runApproved()
+	id := startsJob(t, a, "work")
 	a.syncJobs()
 	drain(t, a)
 	if !a.waitedHere() || len(*seen) != 0 {
@@ -369,32 +369,14 @@ func TestWaitedCommandGoesToTheBackgroundWhenAsked(t *testing.T) {
 	}
 }
 
-// TestApprovalSaysWhetherTheAssistantWaits tells a request the turn waits on from one it asked to run in the background.
-func TestApprovalSaysWhetherTheAssistantWaits(t *testing.T) {
-	a := fixture(t)
-	a.width, a.height = 100, 40
-	a.approve(proposal{Command: "sleep 30", Continue: true})
-	if text := ansi.Strip(strings.Join(a.menuFrame(), "\n")); !strings.Contains(text, "not executed · the assistant waits for the result") || strings.Contains(a.popup.Title, "background") {
-		t.Fatalf("a waited request reads as a background one: %s\n%s", a.popup.Title, text)
-	}
-	a.approve(proposal{Command: "sleep 30", Continue: true, Background: true})
-	if text := ansi.Strip(strings.Join(a.menuFrame(), "\n")); !strings.Contains(text, "not executed · background") || !strings.Contains(a.popup.Title, "approve background command") {
-		t.Fatalf("a background request does not say so: %s\n%s", a.popup.Title, text)
-	}
-}
-
-// failedReceipt starts a command whose receipt could not be saved, and returns what lets the command end.
+// failedReceipt starts a job whose receipt could not be saved, and returns what lets it end.
 func failedReceipt(t *testing.T, a *App, path string) (string, func()) {
 	t.Helper()
-	gate := filepath.Join(t.TempDir(), "gate")
-	a.generation, a.agentStopped = session.ID(), false
 	if err := a.Store.Save(a.Session); err != nil {
 		t.Fatal(err)
 	}
 	restore := blockDraftSave(t, a, a.Session.ID)
-	a.approve(proposal{Command: "until [ -e '" + gate + "' ]; do sleep 0.02; done; printf evidence", Continue: true, Background: path == "background start"})
-	id := a.proposal.launch.ID
-	a.runApproved()
+	id := startsJob(t, a, map[bool]string{true: "apart", false: "work"}[path == "background start"])
 	switch path {
 	case "overdue":
 		overdue(a)
@@ -407,11 +389,7 @@ func failedReceipt(t *testing.T, a *App, path string) (string, func()) {
 	if _, due := a.awaited[id]; !due || !a.paused() || !strings.Contains(a.notice, "could not be saved") {
 		t.Fatalf("the failed receipt is not due again: %q", a.notice)
 	}
-	return id, func() {
-		if err := os.WriteFile(gate, nil, 0600); err != nil {
-			t.Fatal(err)
-		}
-	}
+	return id, func() { answersJob(t, a) }
 }
 
 // TestFailedReceiptKeepsTheTurn saves a receipt late: a cancel still ends the turn, a command given to the background
@@ -429,7 +407,7 @@ func TestFailedReceiptKeepsTheTurn(t *testing.T) {
 		{"background start", "wait", "completed", 2},
 	} {
 		t.Run(tc.path+"/"+tc.action, func(t *testing.T) {
-			a := fixture(t)
+			a := jobbing(t)
 			a.focus = "chat"
 			seen := requests(a)
 			id, release := failedReceipt(t, a, tc.path)
@@ -501,7 +479,7 @@ func TestFailedReceiptKeepsTheTurn(t *testing.T) {
 
 // TestFailedReceiptWaitsForItsConversation keeps a receipt due while another conversation is open.
 func TestFailedReceiptWaitsForItsConversation(t *testing.T) {
-	a := fixture(t)
+	a := jobbing(t)
 	a.focus = "chat"
 	seen := requests(a)
 	id, _ := failedReceipt(t, a, "by key")

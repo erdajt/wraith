@@ -68,12 +68,8 @@ func (c *conversation) activeAnswer(jobs commandActivity) int {
 	}
 	owned := false
 	switch {
-	case c.policyCancel != nil:
-		owned = c.proposal != nil && c.proposal.Continue
-	case c.executing:
-		owned = c.activeRun.AgentRequested && c.activeRun.Session == c.Session.ID && c.activeRun.Generation == c.generation
 	case c.busy:
-		owned = !c.streamStopped && c.partial.Role == "assistant" || c.partial.Role == "" && c.phase == judgePhase
+		owned = !c.streamStopped && c.partial.Role == "assistant"
 	case c.made() != nil && c.made().result == nil:
 		owned = c.made().owner == c && c.made().session == c.Session.ID && c.made().generation == c.generation
 	default:
@@ -84,7 +80,7 @@ func (c *conversation) activeAnswer(jobs commandActivity) int {
 	}
 
 	end := len(c.Session.Messages) - 1
-	if c.busy && !c.executing && c.partial.Role != "" {
+	if c.busy && c.partial.Role != "" {
 		end++
 	}
 	answer := -1

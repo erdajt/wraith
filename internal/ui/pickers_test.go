@@ -73,20 +73,6 @@ func TestResumePickerSupportsArrowsVimAndSearch(t *testing.T) {
 	}
 }
 
-func TestApprovalEscapeRecordsDeclineWithoutExecution(t *testing.T) {
-	a := fixture(t)
-	a.approve(proposal{Command: "printf x", Text: "printf x", Continue: true})
-	a.key(tea.KeyMsg{Type: tea.KeyEsc})
-
-	if len(a.Session.Messages) != 1 || !a.Session.Messages[0].Notice() || a.proposal != nil {
-		t.Fatal("decline was not recorded as a notice")
-	}
-
-	if a.busy {
-		t.Fatal("decline executed a command")
-	}
-}
-
 func TestResumeWithoutIDOpensPickerAndInvalidIDStartsFresh(t *testing.T) {
 	a := fixture(t)
 	old := a.Session.ID

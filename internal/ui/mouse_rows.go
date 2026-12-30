@@ -16,9 +16,6 @@ type mouseRowHit struct {
 	thinking bool
 	user     string
 	held     *question
-	proposal *proposal
-	call     *toolCall
-	change   *fileChange
 }
 
 type mousePaneHit struct {
@@ -54,7 +51,7 @@ func (a *App) mouseRowHit(row rendered, width int) mouseRowHit {
 		paint:  sha256.Sum256([]byte(ansi.Strip(ansi.Truncate(row.Text, max(0, width-2), "")))), thinking: row.Thinking,
 	}
 	if row.Section == "waiting" {
-		hit.held, hit.proposal, hit.call, hit.change = a.held, a.proposal, a.made(), a.offered()
+		hit.held = a.held
 	}
 	return hit
 }
@@ -129,7 +126,7 @@ func sameMouseRow(before, after mouseRowHit) bool {
 		return before.source.draft == after.source.draft
 	}
 	return before.source == after.source && before.paint == after.paint && before.thinking == after.thinking &&
-		before.held == after.held && before.proposal == after.proposal && before.call == after.call && before.change == after.change
+		before.held == after.held
 }
 
 // probeMouseRow validates the painted target without changing the pane's navigation.
@@ -316,7 +313,7 @@ func (a *App) mouseRowAuthority(press *mouseRowPress) bool {
 	if ref := hit.source.draft; ref.attempt != nil {
 		return a.liveDrafts(len(a.Session.Messages)).source(ref) != nil
 	}
-	if hit.source.section == "waiting" && (hit.held != a.held || hit.proposal != a.proposal || hit.call != a.made() || hit.change != a.offered()) {
+	if hit.source.section == "waiting" && hit.held != a.held {
 		return false
 	}
 	return a.mouseRowStamp(hit) == press.stamp

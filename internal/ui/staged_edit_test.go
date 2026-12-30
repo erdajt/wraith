@@ -47,7 +47,7 @@ func TestStagedEditReplacesOnlyItsOriginalPendingCommand(t *testing.T) {
 				t.Cleanup(p.PTY.Close)
 			}
 			pending := p.Pending
-			a.finishEdit(editedMsg{Kind: "staged", Language: "sh", File: f, Staged: origin})
+			saves(t, a, editedMsg{Kind: "staged", Language: "sh", File: f, Staged: origin})
 			if name == "saved" {
 				if p.Pending != "printf edited" || len(a.shells) != 1 {
 					t.Fatalf("edit staged in wrong place: %q %s", p.Pending, a.notice)

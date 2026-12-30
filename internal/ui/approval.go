@@ -3,95 +3,10 @@ package ui
 import (
 	"fmt"
 	"slices"
-	"strconv"
-	"strings"
 
-	tea "github.com/charmbracelet/bubbletea"
 	"github.com/erdajt/wraith/internal/runner"
 	"github.com/erdajt/wraith/internal/session"
 )
-
-// approvalAction dispatches an explicit command decision, including hidden-output execution.
-func (a *App) approvalAction(action string) tea.Cmd {
-	if a.proposal == nil {
-		return nil
-	}
-
-	if a.proposal.Extension != nil {
-		return a.extensionAction(action)
-	}
-
-	switch action {
-	case "run":
-		return a.runApproved()
-	case "run-hidden":
-		a.proposal.HideOutput = true
-		return a.runApproved()
-	case "edit":
-		return a.editRequest("run", "sh", a.editable(a.proposal))
-	case "view":
-		reason, _ := a.proposal.Variables.Expand(a.proposal.Reason)
-		var review strings.Builder
-		fmt.Fprintf(&review, "%s\n\nreason: %s\ndirectory: %s\nshell: %s\ntimeout: %s\nbackground: %t\nnotify on completion: %t\n\nenvironment (frozen):\n", a.proposal.Resolved, reason, a.proposal.launch.Directory, a.proposal.launch.Shell, a.proposal.timeout, a.proposal.Background, a.proposal.launch.Notify)
-		for _, entry := range a.proposal.launch.Environment {
-			review.WriteString(strconv.Quote(entry) + "\n")
-		}
-		a.showPreview("command-preview", "full command", review.String())
-		a.popup.Hints = "esc returns to approval"
-	case "modify":
-		a.openModification()
-	case "cancel":
-		a.declineCommand()
-	}
-	return nil
-}
-
-// editRequest reopens the request when the editor cannot open, so it never loses its dialog.
-func (a *App) editRequest(kind, language, text string) tea.Cmd {
-	cmd := a.edit(kind, language, text, -1)
-	if a.editing || a.proposal == nil {
-		return cmd
-	}
-	why := a.notice
-	cmd = a.approve(*a.proposal)
-	a.notice = why
-	return cmd
-}
-
-// declineCommand records denial and stops the requesting agent turn when applicable.
-// the notice names what was declined, so both readers know which request it was.
-func (a *App) declineCommand() {
-	what := "the request"
-	if p := a.proposal; p != nil && p.Extension != nil {
-		what = "the " + p.Extension.Definition.Name + " tool call"
-	} else if p != nil && p.Command != "" {
-		what = "the command " + a.Variables.Redact(strings.Join(strings.Fields(p.Command), " "))
-	}
-	a.turnDown("the user declined "+what+"; it was not executed.", "you declined "+what, "command declined")
-}
-
-// turnDown ends a request without running it and tells the model why, in the words of whoever refused it.
-// shown is what the row says to the user, status what the status line says.
-func (a *App) turnDown(why, shown, status string) {
-	if p := a.proposal; p != nil && p.settle != nil {
-		a.notice = status
-		p.settle(decision{Verdict: "stop", Text: why, Shown: shown, Asked: true, status: status}, nil)
-		return
-	}
-	if a.policyCancel != nil {
-		a.policyCancel()
-		a.policyCancel = nil
-	}
-	if a.proposal != nil && a.proposal.Continue {
-		a.stopAgent("decline")
-		a.Session.Add(session.Message{Role: "notice", Content: why, Shown: shown})
-		a.persist(status)
-		return
-	}
-
-	a.proposal = nil
-	a.notice = status
-}
 
 // stopAgent clears pending actions and stops the commands the current turn still waits on; cause names who ended them.
 // a job already in the background keeps running: it ends when it is stopped by name.
@@ -118,7 +33,6 @@ func (a *App) stopAgent(cause string) {
 		a.stopJobsOf(stopped.made, cause)
 	}
 	a.cancelCall()
-	a.dropRequest()
 	a.dropHeld()
 
 	a.streamStopped = true
@@ -151,7 +65,7 @@ func (a *App) stopAgent(cause string) {
 // interrupt ends what the assistant's turn is doing, for the user. with nothing in flight it changes nothing,
 // so a stray cancel does not keep the completion of a job still running from reaching the assistant.
 func (a *App) interrupt() {
-	engaged := a.admission != nil || a.busy || a.proposal != nil || a.held != nil || a.taken() != nil || a.pendingAgent || a.policyCancel != nil
+	engaged := a.admission != nil || a.busy || a.held != nil || a.taken() != nil || a.pendingAgent
 	if a.made() != nil || !engaged && a.awaitsCommand() {
 		engaged = true
 		a.notice = "cancelled"

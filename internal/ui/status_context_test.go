@@ -137,20 +137,15 @@ func TestWorkingStatusDistinguishesExecutionAndDecisions(t *testing.T) {
 		want   bool
 	}{
 		{"idle", conversation{}, false, false},
-		{"judge with proposal", conversation{busy: true, proposal: &proposal{}}, false, true},
-		{"direct command output", conversation{busy: true, executing: true, popup: &menu{Kind: "run-output"}}, false, true},
 		{"stream inspected", conversation{busy: true, inspection: &menu{}}, false, true},
-		{"policy worker", conversation{policyCancel: func() {}, proposal: &proposal{}, popup: &menu{Kind: "command-policy"}}, false, true},
 		{"stopped before final", conversation{busy: true, agentStopped: true}, true, false},
 		{"held approval", conversation{held: &question{}}, true, false},
-		{"open approval", conversation{proposal: &proposal{}}, true, false},
 		{"compaction decision", conversation{popup: &menu{Kind: "overflow", Asks: &question{owner: "room"}}}, true, false},
 		{"compaction notes", conversation{popup: &menu{Kind: "compact-notes", Asks: &question{owner: "room"}}}, true, false},
 		{"compacting", conversation{busy: true, compacting: true}, false, true},
 		{"inline executing", conversation{calls: calling(&toolCall{})}, false, true},
 		{"completed inline held by selection", conversation{calls: calling(&toolCall{result: &toolReplyMsg{}})}, false, false},
-		{"read decision", conversation{calls: calling(&toolCall{returning: returning{asking: context.Background()}, result: &toolReplyMsg{read: &fileRead{}}})}, true, false},
-		{"change decision", conversation{calls: calling(&toolCall{result: &toolReplyMsg{change: &fileChange{}}})}, true, false},
+		{"change being written", conversation{calls: calling(&toolCall{result: &toolReplyMsg{change: &fileChange{}}})}, false, true},
 		{"pending intent", conversation{pendingAgent: true, modelWait: "pending"}, false, false},
 		{"ending", conversation{busy: true, ending: "stop"}, true, false},
 	} {
@@ -163,12 +158,11 @@ func TestWorkingStatusDistinguishesExecutionAndDecisions(t *testing.T) {
 }
 
 func TestWorkingStatusFollowsWaitedCommandOwnership(t *testing.T) {
-	a := fixture(t)
+	a := jobbing(t)
 	requests(a)
 	a.Session.Messages = []session.Message{{Role: "user", Content: "run command"}}
-	a.approve(proposal{Command: "sleep 30", Title: "CI completion", Continue: true})
-	a.runApproved()
-	if a.statusSnapshot()["working"] != true || a.statusSnapshot()["activity"] != "waiting for CI completion" || a.geometry().contextRow != 1 {
+	startsJob(t, a, "work")
+	if a.statusSnapshot()["working"] != true || a.statusSnapshot()["activity"] != "waiting for work" || a.geometry().contextRow != 1 {
 		t.Fatal("running waited command was not work")
 	}
 	for _, width := range []int{50, 100} {
@@ -193,22 +187,22 @@ func TestWorkingStatusFollowsWaitedCommandOwnership(t *testing.T) {
 	}
 	a.shown = owner
 	a.within(other, func() tea.Cmd {
-		if a.statusSnapshot()["working"] != true || a.statusSnapshot()["activity"] != "waiting for CI completion" || a.latestUserStatus()["text"] != "run command" || a.geometry().contextRow != 1 {
+		if a.statusSnapshot()["working"] != true || a.statusSnapshot()["activity"] != "waiting for work" || a.latestUserStatus()["text"] != "run command" || a.geometry().contextRow != 1 {
 			t.Fatal("background callback replaced shown status")
 		}
 		return nil
 	})
-	owner.Variables = variables.NewSnapshot([]variables.Entry{{Name: "SERVICE", Value: "CI"}}, nil)
+	owner.Variables = variables.NewSnapshot([]variables.Entry{{Name: "SERVICE", Value: "work"}}, nil)
 	a.within(other, func() tea.Cmd {
-		if a.statusSnapshot()["activity"] != "waiting for wraith::SERVICE completion" {
+		if a.statusSnapshot()["activity"] != "waiting for wraith::SERVICE" {
 			t.Fatal("activity used the background actor's private bindings")
 		}
 		return nil
 	})
 	a.backgroundWaited()
 	drain(t, a)
-	if status := a.statusSnapshot(); status["working"] != false || status["activity"] != "" || status["commands_running"].(int) != 1 || a.geometry().contextRow != -1 {
-		t.Fatal("detached command was still counted as active assistant work")
+	if status := a.statusSnapshot(); status["working"] != false || status["activity"] != "" || len(a.jobs.Snapshot()) != 1 || a.geometry().contextRow != -1 {
+		t.Fatal("detached job was still counted as active assistant work")
 	}
 }
 

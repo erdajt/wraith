@@ -28,7 +28,7 @@ func TestABlockTheUserRunsStartsAtOnce(t *testing.T) {
 			sent := modelCalls(a, func(string) string { return "observed" })
 			a.selectedBlock = editor.Block{Language: "sh", Text: "printf 'at %s' wraith::TARGET; exit 3"}
 			a.blockAction("run")
-			if len(a.jobs.Snapshot()) != 1 || a.busy || a.proposal != nil || (a.popup == nil) != c.shared {
+			if len(a.jobs.Snapshot()) != 1 || a.busy || (a.popup == nil) != c.shared {
 				t.Fatalf("%d jobs, busy %v, %+v: %q", len(a.jobs.Snapshot()), a.busy, a.popup, a.notice)
 			}
 			id := a.jobs.Snapshot()[0].Record.ID
@@ -88,7 +88,7 @@ func TestAStagedCommandRunsOnRequest(t *testing.T) {
 	}
 	p.Pending = "touch " + editor.Quote(marker)
 	a.terminalKey(key("r"))
-	if a.popup != nil || a.proposal != nil || len(a.jobs.Snapshot()) != 1 {
+	if a.popup != nil || len(a.jobs.Snapshot()) != 1 {
 		t.Fatalf("%+v %q", a.popup, a.notice)
 	}
 	finishJobs(t, a)

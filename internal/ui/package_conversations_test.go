@@ -149,7 +149,6 @@ func TestAPackageRunsAConversation(t *testing.T) {
 // TestACopyEndsWithTheCallThatAskedForIt and holds nothing that is the parent's alone.
 func TestACopyEndsWithTheCallThatAskedForIt(t *testing.T) {
 	a := pluginFixture(t, crew)
-	a.dangerous = true
 	a.Session.DeliveredRuns, a.Session.Run = []string{session.ID()}, &session.Run{By: "crew", ID: session.ID()}
 	seen := modelCalls(a, func(all string) string {
 		if strings.Contains(all, "carry on") || strings.Contains(all, "branched") {
@@ -180,7 +179,6 @@ func TestACopyEndsWithTheCallThatAskedForIt(t *testing.T) {
 func TestACopyLeavesOutWhatCameAfterTheCall(t *testing.T) {
 	for _, tool := range []string{"branch", "later"} {
 		a := pluginFixture(t, crew)
-		a.dangerous = true
 		heldOpen(a, "never")
 		call := session.Call{ID: "call_" + session.ID(), Name: tool, Arguments: json.RawMessage(`{}`)}
 		a.Session.Messages = []session.Message{
@@ -202,7 +200,6 @@ func TestACopyLeavesOutWhatCameAfterTheCall(t *testing.T) {
 func TestAnAgentCannotStartAnother(t *testing.T) {
 	for _, tool := range []string{"branch", "later"} {
 		a := pluginFixture(t, crew)
-		a.dangerous = true
 		modelCalls(a, func(all string) string {
 			if strings.Contains(all, "tool: "+tool) || strings.Contains(all, "\""+tool+"\",\"arguments") {
 				return "noted"

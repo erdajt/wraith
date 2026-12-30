@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"encoding/json"
 	"net/http"
 	"strings"
 	"sync/atomic"
@@ -57,21 +56,20 @@ func TestTurnEndsAtTheToolCallLimit(t *testing.T) {
 
 // TestPromptOverAPendingRequestTellsTheModel records that the request was set aside, ahead of the new prompt.
 func TestPromptOverAPendingRequestTellsTheModel(t *testing.T) {
-	a := fixture(t)
+	a := askingApp(t)
 	a.Client.HTTP.Transport = transport(func(r *http.Request) (*http.Response, error) {
 		return response(`{"done":true,"message":{"role":"assistant","content":"understood"}}`), nil
 	})
-	a.generation, a.agentStopped = session.ID(), false
-	a.Session.Messages = []session.Message{{Role: "user", Content: "look around"}, {Role: "assistant", Call: &session.Call{ID: "call_1", Name: "request_command", Arguments: json.RawMessage(`{"command":"id","reason":"test"}`)}}}
-	a.proposal = &proposal{Command: "id", Reason: "test", Continue: true}
+	a.Prompt.Set("half a thought")
+	asksAbout(t, a, "alpha")
 	a.Prompt.Set("do something else instead")
 	a.submit()
 	drain(t, a)
 
-	if m := a.Session.Messages; len(m) != 5 || !m[2].Notice() || !strings.Contains(m[2].Content, "the last request was not run") || m[2].Call == nil || m[2].Call.ID != m[1].Call.ID || m[3].Content != "do something else instead" || m[4].Content != "understood" {
+	if m := a.Session.Messages; len(m) != 4 || !m[1].Notice() || !strings.Contains(m[1].Content, "the last request was not run") || m[1].Call == nil || m[1].Call.ID != m[0].Call.ID || m[2].Content != "do something else instead" || m[3].Content != "understood" {
 		t.Fatalf("the model is not told its request was set aside: %+v", a.Session.Messages)
 	}
-	if a.proposal != nil {
+	if a.held != nil || a.taken() != nil {
 		t.Fatal("the set-aside request is still pending")
 	}
 }
@@ -87,7 +85,7 @@ func TestCancelledStreamCannotOfferExecutionOrResumeTools(t *testing.T) {
 			a.stopAgent("user")
 			a.receive(streamMsg{Final: true, Chunk: said(content)})
 
-			if a.proposal != nil || a.taken() != nil || a.busy || a.toolCalls != 0 {
+			if a.taken() != nil || a.busy || a.toolCalls != 0 {
 				t.Fatal("cancelled turn continued")
 			}
 

@@ -57,7 +57,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	dialogCommand := a.reconcilePluginDialog()
 	session, window, places := a.Session.ID, a.windowID, a.windowPlaces()
 	stream, streaming := msg.(streamMsg)
-	finished := streaming && (stream.owner == nil || stream.owner == a.shown) && stream.Final && stream.Retry == 0 && stream.Serial == a.streamSerial && a.busy && !a.compacting && !a.executing
+	finished := streaming && (stream.owner == nil || stream.owner == a.shown) && stream.Final && stream.Retry == 0 && stream.Serial == a.streamSerial && a.busy && !a.compacting
 	model, cmd := a.update(msg)
 	cmd = tea.Batch(cmd, a.within(a.shown, a.settleDeferred), a.within(a.root(), a.settleDeferred), a.within(a.shown, a.openPackageEdit))
 	a.observeWorkspaceServices()

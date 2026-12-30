@@ -14,15 +14,17 @@ import (
 // the receipt names the file; the completion holds the whole output, so it has no file to point at.
 func TestNoticesNameTheOutputFileOfSharedJobs(t *testing.T) {
 	for _, hidden := range []bool{false, true} {
-		a := fixture(t)
+		a := jobbing(t)
+		asked := 0
+		a.gates = []gate{says("first", &asked, func(*pendingCall) (decision, error) { return decision{Verdict: "allow", Hidden: hidden}, nil })}
 		seen := requests(a)
-		a.approve(proposal{Command: "printf 'kept\\n'", Continue: true, Background: true, HideOutput: hidden})
-		id := a.proposal.launch.ID
-		a.runApproved()
+		id := startsJob(t, a, "apart")
+		drain(t, a)
+		answersJob(t, a)
 		finishJobs(t, a)
 
 		path := a.history().OutputPath(id)
-		if data, err := os.ReadFile(path); hidden != os.IsNotExist(err) || !hidden && string(data) != "kept\n" {
+		if data, err := os.ReadFile(path); hidden != os.IsNotExist(err) || !hidden && string(data) != "worked\n" {
 			t.Fatalf("hidden=%t: output file: %q %v", hidden, data, err)
 		}
 		if len(*seen) != 2 {
@@ -31,7 +33,7 @@ func TestNoticesNameTheOutputFileOfSharedJobs(t *testing.T) {
 		if strings.Contains((*seen)[0], "output file: "+path) == hidden || strings.Contains((*seen)[1], "output file") {
 			t.Fatalf("hidden=%t: a notice names the output file wrongly: %v", hidden, *seen)
 		}
-		if strings.Contains((*seen)[1], "output (1 line):\nkept") == hidden {
+		if strings.Contains((*seen)[1], "output:\nworked\n") == hidden {
 			t.Fatalf("hidden=%t: the completion carries the wrong output: %s", hidden, (*seen)[1])
 		}
 	}

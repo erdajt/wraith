@@ -11,35 +11,6 @@ import (
 	"github.com/erdajt/wraith/internal/terminal"
 )
 
-func TestCancelInvalidatesPendingApproval(t *testing.T) {
-	for _, action := range []string{"approval", "view", "modify", "command"} {
-		t.Run(action, func(t *testing.T) {
-			a := fixture(t)
-			a.approve(proposal{Command: "printf cancelled", Continue: true})
-
-			if action == "view" || action == "modify" {
-				a.approvalAction(action)
-			}
-
-			if action == "command" {
-				a.runCommand("cancel")
-			} else {
-				a.key(tea.KeyMsg{Type: tea.KeyCtrlC})
-			}
-
-			if a.proposal != nil || a.popup != nil || !a.agentStopped {
-				t.Fatal("cancel left an actionable approval")
-			}
-
-			a.runApproved()
-
-			if len(a.jobs.Snapshot()) != 0 {
-				t.Fatal("cancelled approval launched")
-			}
-		})
-	}
-}
-
 func TestCancelReachesActiveOperationFromOutputPopup(t *testing.T) {
 	a := fixture(t)
 	cancelled := false

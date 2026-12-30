@@ -159,7 +159,7 @@ func TestDraftInspectionCancellationAndReplacement(t *testing.T) {
 	}
 	a.key(tea.KeyMsg{Type: tea.KeyCtrlC})
 	finish(a, "```wraith-run\n{\"command\":\"touch late\"}\n```", nil)
-	if !stopped || a.inspection != m || a.proposal != nil || a.held != nil {
+	if !stopped || a.inspection != m || a.held != nil {
 		t.Fatal("covered shell swallowed cancellation or late success executed")
 	}
 	a.startDrafts(nil)

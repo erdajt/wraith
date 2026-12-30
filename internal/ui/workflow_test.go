@@ -191,7 +191,7 @@ func TestSavedBlockStagesWithoutExecutionAndPanesPersist(t *testing.T) {
 	}
 
 	_, p := liveShell(t, a, "scratch")
-	a.finishEdit(editedMsg{Kind: "block", Language: "sh", File: f})
+	saves(t, a, editedMsg{Kind: "block", Language: "sh", File: f})
 	if p.Pending == "" {
 		t.Fatalf("block not staged: %s", a.notice)
 	}

@@ -64,7 +64,6 @@ end)`
 func changes(t *testing.T, gates string) *App {
 	t.Helper()
 	a := pluginFixture(t, changer+gates)
-	a.returns = nil
 	a.Directory = t.TempDir()
 	a.Config.Terminal.Directory, a.Session.Directory = a.Directory, a.Directory
 	a.Config.Context, a.Info.ContextWindow = 1<<20, 1<<20

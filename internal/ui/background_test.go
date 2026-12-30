@@ -3,8 +3,6 @@ package ui
 import (
 	"encoding/json"
 	"net/http"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -15,7 +13,7 @@ import (
 )
 
 func TestAgentRunLeavesDraftAndChatAvailable(t *testing.T) {
-	a := fixture(t)
+	a := jobbing(t)
 	a.Prompt.Set("work on something else")
 	id, calls := "", 0
 	a.Client.HTTP.Transport = transport(func(req *http.Request) (*http.Response, error) {
@@ -26,7 +24,7 @@ func TestAgentRunLeavesDraftAndChatAvailable(t *testing.T) {
 
 		calls++
 		last := body.Messages[len(body.Messages)-1].Content
-		if calls == 1 && (!strings.Contains(last, "approved background command accepted") || !strings.Contains(last, "id: "+id[:8]+"\n")) {
+		if calls == 1 && (!strings.Contains(last, "background") || !strings.Contains(last, "id: "+id[:8]+"\n")) {
 			t.Errorf("receipt did not reach the model beside the draft: %s", last)
 		}
 		if calls == 2 && last != "work on something else" {
@@ -35,11 +33,9 @@ func TestAgentRunLeavesDraftAndChatAvailable(t *testing.T) {
 
 		return response(`{"done":true,"message":{"role":"assistant","content":"received"}}`), nil
 	})
-	a.approve(proposal{Command: "printf 'live marker\\n'; sleep 30", Continue: true, Background: true})
-	id = a.proposal.launch.ID
-	a.runApproved()
+	id = startsJob(t, a, "apart")
 
-	if a.executing || a.popup != nil || a.Prompt.String() != "work on something else" {
+	if a.popup != nil || a.Prompt.String() != "work on something else" {
 		t.Fatal("background launch opened a dialog or replaced the draft")
 	}
 
@@ -54,25 +50,11 @@ func TestAgentRunLeavesDraftAndChatAvailable(t *testing.T) {
 
 	a.submit()
 	drain(t, a)
-	deadline := time.After(3 * time.Second)
-	for {
-		r, err := a.jobRecord(id)
-		if err != nil || !r.Background || !r.Finished.IsZero() {
-			t.Fatalf("job stopped while chatting: %+v %v", r, err)
-		}
-
-		if strings.Contains(r.Output, "live marker") {
-			break
-		}
-
-		select {
-		case <-a.jobs.Updates:
-		case <-deadline:
-			t.Fatal("job did not produce live output")
-		}
+	if r, err := a.jobRecord(id); err != nil || !r.Background || !r.Finished.IsZero() {
+		t.Fatalf("job stopped while chatting: %+v %v", r, err)
 	}
 
-	if calls != 2 || a.executing || a.popup != nil {
+	if calls != 2 || a.popup != nil {
 		t.Fatalf("the running job blocked chat: calls=%d", calls)
 	}
 }
@@ -101,78 +83,23 @@ func finishJobs(t *testing.T, a *App) {
 	}
 }
 
-func TestBackgroundLaunchFailuresKeepChatAndHistoryAvailable(t *testing.T) {
-	for _, failure := range []string{"process", "receipt"} {
-		t.Run(failure, func(t *testing.T) {
-			a := fixture(t)
-			requests(a)
-			a.Prompt.Set("retain draft")
-
-			if failure == "process" {
-				a.Config.Shell = []string{filepath.Join(t.TempDir(), "missing-shell")}
-			}
-
-			a.approve(proposal{Command: "printf evidence", Continue: true, Background: true})
-			id := a.proposal.launch.ID
-
-			if failure == "receipt" {
-				a.Store.Root = filepath.Join(t.TempDir(), "blocked")
-
-				if err := os.WriteFile(a.Store.Root, []byte("blocked"), 0600); err != nil {
-					t.Fatal(err)
-				}
-			}
-
-			a.runApproved()
-
-			if a.executing || a.popup != nil || a.Prompt.String() != "retain draft" {
-				t.Fatal("launch failure took over chat")
-			}
-			drain(t, a)
-
-			if failure == "receipt" && !strings.Contains(a.notice, "could not be saved") {
-				t.Fatalf("receipt failure not reported: %s", a.notice)
-			}
-
-			a.runApproved()
-			finishJobs(t, a)
-			records, err := a.history().List()
-			if err != nil || len(records) != 1 || records[0].ID != id || records[0].Finished.IsZero() {
-				t.Fatalf("job lost or relaunched: %+v %v", records, err)
-			}
-
-			r, err := a.jobRecord(id)
-			if err != nil {
-				t.Fatal(err)
-			}
-
-			if failure == "process" && (r.Status != "failed" || r.Error == "") {
-				t.Fatalf("startup failure not retained: %+v", r)
-			}
-
-			if failure == "receipt" && (r.Status != "completed" || r.Output != "evidence") {
-				t.Fatalf("receipt failure lost command output: %+v", r)
-			}
-		})
-	}
-}
-
 // TestBackgroundReceiptRespectsInteractiveBarriers holds a call back only for what it would disturb.
 // a draft and a shell pane are not among those: see TestModelCallStartsBesideLiveInput.
 func TestBackgroundReceiptRespectsInteractiveBarriers(t *testing.T) {
 	for _, barrier := range []string{"editor", "selection"} {
 		t.Run(barrier, func(t *testing.T) {
-			a := fixture(t)
+			a := jobbing(t)
+			startsJob(t, a, "work")
 			a.editing = barrier == "editor"
 
 			if barrier == "selection" {
 				a.visualMode = "visual"
 			}
 
-			a.approve(proposal{Command: "sleep 30", Continue: true, Background: true})
-			a.runApproved()
+			overdue(a)
+			a.syncJobs()
 
-			if a.busy || a.executing || a.popup != nil || len(a.Session.Messages) != 1 {
+			if a.busy || a.popup != nil {
 				t.Fatal("background receipt interrupted an interactive action")
 			}
 

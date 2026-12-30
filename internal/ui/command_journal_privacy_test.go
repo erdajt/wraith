@@ -21,9 +21,8 @@ import (
 func TestCommandJournalPrivacyAfterUnset(t *testing.T) {
 	for _, route := range []string{"live", "restart", "share", "broken journal"} {
 		t.Run(route, func(t *testing.T) {
-			a := fixture(t)
+			a := pluginFixture(t, `wraith.gates.add("ask", function() end, { shares = true })`)
 			a.loading = true
-			a.Config.Execution.AutoShare = "on"
 			a.Config.Execution.OutputContext = 256
 			secret := "original-private-" + strings.Repeat("secret-middle-", 60) + "/escaped end"
 			a.environmentCommand("conversation set TOKEN="+secret, false)
@@ -42,12 +41,8 @@ func TestCommandJournalPrivacyAfterUnset(t *testing.T) {
 			}
 			defer gate.Close()
 			command := "read ready < " + editor.Quote(gatePath) + "; printf '%s\n' wraith::TOKEN " + editor.Quote(url.QueryEscape(secret))
-			a.approve(proposal{Command: command, Title: secret, Continue: true, Background: true, Notify: true})
-			if a.proposal == nil {
-				t.Fatalf("approval missing: %s", a.notice)
-			}
-			id := a.proposal.launch.ID
-			a.approvalAction("run")
+			a.runOwn(command, "block")
+			id := a.activeRun.ID
 			if jobs := a.jobs.Snapshot(); len(jobs) != 1 || !jobs[0].Record.Finished.IsZero() {
 				t.Fatal("gated command did not start")
 			}
@@ -126,6 +121,9 @@ func TestCommandJournalPrivacyAfterUnset(t *testing.T) {
 				a.shareRun(record)
 			} else {
 				a.deliver()
+			}
+			if route == "restart" {
+				a.startChat()
 			}
 			drain(t, a)
 			if len(seen) != 1 {

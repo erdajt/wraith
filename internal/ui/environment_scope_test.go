@@ -107,7 +107,7 @@ func TestVariableEditorKeepsOriginalConversationAndScope(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	a.finishEdit(editedMsg{Kind: "environment", File: f})
+	saves(t, a, editedMsg{Kind: "environment", File: f})
 	state, err := original.Load(a.Directory, variables.Conversation)
 	if err != nil || len(state.Entries) != 1 {
 		t.Fatalf("original edit target lost: %+v, %v", state.Entries, err)

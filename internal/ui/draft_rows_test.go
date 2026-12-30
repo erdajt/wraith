@@ -218,7 +218,7 @@ func TestDraftRowInputAndStaleSelection(t *testing.T) {
 				} else if (a.inspection != nil) != (change == "none" || change == "clip") {
 					t.Fatalf("opened wrong request: %s", a.notice)
 				}
-				if a.editing || a.popup != nil || a.proposal != nil || len(a.jobs.Snapshot()) != 0 {
+				if a.editing || a.popup != nil || len(a.jobs.Snapshot()) != 0 {
 					t.Fatal("preview input created executable authority")
 				}
 			})

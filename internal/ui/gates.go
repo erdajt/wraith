@@ -11,6 +11,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/erdajt/wraith/internal/contextual"
+	"github.com/erdajt/wraith/internal/plugin"
 	"github.com/erdajt/wraith/internal/session"
 )
 
@@ -73,8 +74,8 @@ type decision struct {
 func (d decision) refuses() bool { return d.Verdict == "deny" || d.Verdict == "stop" }
 
 // gating is how far a call has come with the gates it began with. asking is set while one has not answered, answer
-// holds what it said until the conversation is free, and launch is the request as it was decided on. invocation is the
-// package's side of an open question. fitted says that a compaction that was due came before it.
+// holds what it said until the conversation is free. invocation is the package's side of an open question. fitted says
+// that a compaction that was due came before it.
 type gating struct {
 	asked, hidden bool
 	rest          bool
@@ -85,8 +86,6 @@ type gating struct {
 	cancel        context.CancelFunc
 	answer        *decision
 	closed        func()
-	launch        *proposal
-	edit          *userEdit
 	saved         *savedEdit
 	text          *savedText
 	unfit         *unfitEdit
@@ -98,7 +97,7 @@ type gating struct {
 // withdraw ends an open question and forgets what the gates allowed.
 func (g *gating) withdraw() {
 	g.close()
-	*g = gating{round: g.round, restarts: g.restarts, edit: g.edit, saved: g.saved, text: g.text, edits: g.edits, fitted: g.fitted}
+	*g = gating{round: g.round, restarts: g.restarts, saved: g.saved, text: g.text, edits: g.edits, fitted: g.fitted}
 }
 
 // close ends the question that is open.
@@ -128,7 +127,7 @@ func (a *App) gated(call *pendingCall) bool {
 
 // permitted reports whether what allowed a call that was made still does: the user, or the gates there are now.
 func (a *App) permitted(call *pendingCall) bool {
-	asked := call.gating.asked || call.made != nil && call.made.returning.asked
+	asked := call.gating.asked || call.made != nil && call.made.asked
 	return asked || slices.Equal(call.gating.began, a.gateIDs(call))
 }
 
@@ -281,15 +280,13 @@ func (a *App) checked(name string, call *pendingCall, d decision, err error) *de
 // hides reports whether what comes of a call can be kept from the assistant.
 func (a *App) hides(name string) bool {
 	definition, _ := a.packageTool(name)
-	return a.toolOf(name).run == nil || definition.Hides
+	return !definition.Inline || definition.Hides
 }
 
 // unmade refuses a call that could not be prepared.
 func (a *App) unmade(call *pendingCall, err error) *decision {
 	d := refusal(call, err.Error())
-	if a.toolOf(call.Name).label == "" {
-		d.failed = err
-	}
+	d.failed = err
 	return d
 }
 
@@ -377,4 +374,38 @@ func (a *App) answerRefusal(call session.Call, d decision) tea.Cmd {
 		return nil
 	}
 	return a.continueEvidence()
+}
+
+// followed reports whether calls are put to the user, who sees what the turn does and can end it.
+func (a *App) followed() bool {
+	return a.plugins != nil && slices.ContainsFunc(a.plugins.Gates(), func(d plugin.AskedDefinition) bool { return d.Attended })
+}
+
+// sharesOwn reports whether the assistant is given what a command prints that the user runs by hand.
+func (a *App) sharesOwn() bool {
+	return a.plugins != nil && slices.ContainsFunc(a.plugins.Gates(), func(d plugin.AskedDefinition) bool { return d.Shares })
+}
+
+// leftAlone reports whether something else than the user decides on the assistant's requests, so nothing else should
+// hold the turn up either. where nothing decides, nobody said so.
+func (a *App) leftAlone() bool {
+	return a.plugins != nil && len(a.plugins.Gates()) > 0 && !a.followed()
+}
+
+// startCall runs a call that passed its gates and is not answered in place.
+func (a *App) startCall(call *pendingCall) tea.Cmd {
+	if !a.preparedNow(call) {
+		a.prepareCall(call)
+	}
+	if err := call.prepared.err; err != nil {
+		return a.refuse(call, *a.unmade(call, err))
+	}
+	return a.startTool(call)
+}
+
+// unstarted answers a call that passed its gates and could not be launched. nobody is asked again: what is decided on now
+// would not meet the other gates.
+func (a *App) unstarted(call session.Call, asked bool, reason string) tea.Cmd {
+	why := "the request did not start: " + reason
+	return a.answerRefusal(call, decision{Verdict: "deny", Text: why + ".", Shown: why, Asked: asked})
 }

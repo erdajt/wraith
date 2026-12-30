@@ -57,14 +57,14 @@ end)`)
 			case "command":
 				a.commandMode, a.command = true, "saved"
 			case "approval":
-				a.proposal, a.popup = &proposal{Command: "printf approved"}, &menu{Kind: "approval"}
+				a.popup = &menu{Kind: "question", Asks: &question{}}
 			}
 			result := a.callPlugin(a.pluginManifest.Commands[0].Callback, "", "")().(pluginResultMsg)
 			_, next := a.Update(result)
 			if next != nil || a.Prompt.String() != "draft" || !strings.Contains(a.notice, "native input is unavailable") {
 				t.Fatalf("unmatched chord escaped %s: %s", surface, a.notice)
 			}
-			if surface == "command" && a.command != "saved" || surface == "approval" && a.proposal == nil {
+			if surface == "command" && a.command != "saved" || surface == "approval" && a.popup == nil {
 				t.Fatal("replay changed a protected input surface")
 			}
 		})
@@ -78,10 +78,10 @@ wraith.commands.create("replay", function(ctx)
 	wraith.keymap.replay("x", ctx)
 end)`)
 	a.Prompt.Set("unsent")
-	a.proposal, a.popup = &proposal{Command: "printf approved"}, &menu{Kind: "approval"}
+	a.popup = &menu{Kind: "question", Asks: &question{}}
 	result := a.callPlugin(a.pluginManifest.Commands[0].Callback, "", "")().(pluginResultMsg)
 	_, next := a.Update(result)
-	if next != nil || a.busy || a.Prompt.String() != "unsent" || a.proposal == nil || !strings.Contains(a.notice, "finish or cancel") {
+	if next != nil || a.busy || a.Prompt.String() != "unsent" || a.popup == nil || !strings.Contains(a.notice, "finish or cancel") {
 		t.Fatalf("mapped action bypassed approval: %s", a.notice)
 	}
 }

@@ -20,9 +20,9 @@ func TestANoticeWordedForTheModelHasALineForTheUser(t *testing.T) {
 		told = string(raw)
 		return response(`{"done":true,"message":{"role":"assistant","content":"scanning fewer ports"}}`), nil
 	})
-	a.generation, a.agentStopped = session.ID(), false
-	a.Session.Messages = []session.Message{{Role: "user", Content: "scan it"}, {Role: "assistant", Content: "```wraith-run\n{\"command\":\"nmap -p- 10.0.0.5\",\"reason\":\"all ports\"}\n```"}}
-	a.proposal = &proposal{Command: "nmap -p- 10.0.0.5", Reason: "all ports", Continue: true, revising: true}
+	a.Session.Messages = []session.Message{{Role: "user", Content: "scan it"}, {Role: "assistant", Content: "```wraith-run\n{\"command\":\"nmap -p- 10.0.0.5\",\"reason\":\"all ports\"}\n```"}, {
+		Role: "notice", Content: "the user did not run this request and asks for a change to it in the next message. command: nmap -p- 10.0.0.5", Shown: "the command was not run: you ask for a change to it",
+	}}
 	a.Prompt.Set("only the first thousand")
 	a.submit()
 	drain(t, a)
@@ -37,11 +37,5 @@ func TestANoticeWordedForTheModelHasALineForTheUser(t *testing.T) {
 	a.toggleThinking(2)
 	if text = shown(a); !strings.Contains(text, "you ask for a change to it\n    the user did not run this request") {
 		t.Fatalf("the opened row does not show what the model was told:\n%s", text)
-	}
-
-	a.proposal = &proposal{Command: "rm -rf  build", Continue: true}
-	a.declineCommand()
-	if last := a.Session.Messages[len(a.Session.Messages)-1]; last.Shown != "you declined the command rm -rf build" || last.Content != "the user declined the command rm -rf build; it was not executed." {
-		t.Fatalf("a declined command: %+v", last)
 	}
 }

@@ -23,7 +23,7 @@ func (a *App) mouseMaterial(source mouseSource) (mouseMaterial, bool) {
 			}
 		}
 	case "partial", "draft":
-		if index != len(a.Session.Messages) || !a.busy || a.streamStopped || a.compacting || a.executing || a.partial.Role != "assistant" {
+		if index != len(a.Session.Messages) || !a.busy || a.streamStopped || a.compacting || a.partial.Role != "assistant" {
 			return input, false
 		}
 		input.serial = a.streamSerial

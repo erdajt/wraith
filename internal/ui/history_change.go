@@ -27,11 +27,11 @@ type fileCaptureWork struct {
 func (a *App) startCapturedChange(reply toolReplyMsg, maxBytes, maxRecords int) tea.Cmd {
 	a.reconcileCall()
 	c := reply.change
-	if a.made() == nil || a.made() != reply.call || c == nil || !c.prepared || c.settled || c.committing {
+	if a.made() == nil || a.made() != reply.call || c == nil || c.settled || c.committing {
 		return nil
 	}
 	a.made().result = &reply
-	if c.editor == nil && (a.historyWork != nil || a.admission != nil) {
+	if a.historyWork != nil || a.admission != nil {
 		return nil
 	}
 	select {
@@ -42,11 +42,7 @@ func (a *App) startCapturedChange(reply toolReplyMsg, maxBytes, maxRecords int) 
 
 	c.committing = true
 	operation := a.newHistoryOperation()
-	operation.file = &fileCaptureWork{editor: c.editor, reply: reply, source: a.made().result, change: *c, request: captureRequest{writer: a.Session.ID, generation: a.generation, action: session.ID(), kind: "host", group: a.captureGroup(operation.root)}, maxBytes: maxBytes, maxRecords: maxRecords}
-	if c.editor != nil {
-		a.pendingFileEdit = operation
-		return nil
-	}
+	operation.file = &fileCaptureWork{reply: reply, source: a.made().result, change: *c, request: captureRequest{writer: a.Session.ID, generation: a.generation, action: session.ID(), kind: "host", group: a.captureGroup(operation.root)}, maxBytes: maxBytes, maxRecords: maxRecords}
 	a.historyWork, a.popup = operation, nil
 	return a.dispatchCapturedChange(operation, "prepare", nil)
 }
@@ -166,7 +162,7 @@ func (a *App) capturedChangeCurrent(operation *historyOperation) bool {
 		if root == "" {
 			root = a.Session.ID
 		}
-		if work.editor != nil && work.editor.message.Kind == "file" {
+		if work.editor != nil {
 			current = root == operation.root && a.Session.ID == work.editor.message.SessionID && a.generation == work.editor.generation
 			return nil
 		}
@@ -181,7 +177,7 @@ func (a *App) capturedChangeCurrent(operation *historyOperation) bool {
 			return nil
 		}
 
-		current = work.authorized || a.permitted(a.taken()) && (change.standing == nil || change.standing())
+		current = work.authorized || a.permitted(a.taken())
 		return nil
 	})
 	select {

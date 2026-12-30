@@ -69,14 +69,14 @@ func TestFullscreenDiffMarksEmptyLineChanges(t *testing.T) {
 
 func TestFullscreenPreviewCloseRequiresItsCurrentMenu(t *testing.T) {
 	a := fixture(t)
-	a.approve(proposal{Command: "printf preview", Reason: "inspect", Continue: true})
-	parent, request := a.popup, a.proposal
-	a.approvalAction("view")
+	a.packageQuestion(&packageDialog{runtime: a.plugins, spec: plugin.Dialog{Title: "run it", Items: []plugin.DialogItem{{ID: "run", Label: "run"}}}}).open()
+	parent := a.popup
+	a.showPreview("command-preview", "the command", "printf preview")
 	original := a.popup
 	a.showPreview("command-preview", "later preview", "later text")
 	current := a.popup
 	a.closePreview(original)
-	if a.popup != current || a.proposal != request {
+	if a.popup != current {
 		t.Fatal("stale close replaced the newer preview or its request")
 	}
 	a.closePreview(current)
@@ -84,7 +84,7 @@ func TestFullscreenPreviewCloseRequiresItsCurrentMenu(t *testing.T) {
 		t.Fatal("current close lost its exact parent")
 	}
 	a.closePreview(original)
-	if a.popup != parent || a.proposal != request {
+	if a.popup != parent {
 		t.Fatal("original close lost its exact permission")
 	}
 }

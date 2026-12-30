@@ -89,7 +89,7 @@ func (a *App) submitCommand(line string, source commandInput) tea.Cmd {
 		return nil
 	}
 	next := App{
-		Config: a.Config, conversation: a.conversation, shown: a.shown, home: a.home, background: a.background, dangerous: a.dangerous, connected: a.connected, Directory: a.Directory, Prompt: a.Prompt, plugins: a.plugins,
+		Config: a.Config, conversation: a.conversation, shown: a.shown, home: a.home, background: a.background, connected: a.connected, Directory: a.Directory, Prompt: a.Prompt, plugins: a.plugins,
 		conversationView: a.conversationView, windows: a.windows, windowTree: a.windowTree, windowID: a.windowID,
 		surfaceBuffers: a.surfaceBuffers, surfaceWindows: a.surfaceWindows, surfaceRegions: a.surfaceRegions,
 		statusValues: a.statusValues, width: a.width, height: a.height, shells: a.shells, focus: a.focus,

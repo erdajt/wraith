@@ -37,8 +37,6 @@ const slowWork = `wraith.tools.register("work",{
 func askingApp(t *testing.T, tools ...string) *App {
 	t.Helper()
 	a := pluginFixture(t, cmp.Or(strings.Join(tools, "\n"), gatedTools)+putToTheUser)
-	a.gates, a.returns = nil, nil
-	delete(a.tools, "request_command")
 	a.width, a.height = 120, 40
 	a.generation, a.agentStopped = session.ID(), false
 	quiet(a)

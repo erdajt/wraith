@@ -9,7 +9,6 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/erdajt/wraith/internal/ollama"
 	"github.com/erdajt/wraith/internal/plugin"
 	"github.com/erdajt/wraith/internal/session"
 	"github.com/erdajt/wraith/internal/variables"
@@ -17,42 +16,6 @@ import (
 
 // inlineTimeout is the longest a tool answered in place may take to reply, unless it is a long one.
 const inlineTimeout = 30 * time.Second
-
-// tool is how the loop makes a call. it tells the loop what it has to know of a command, a job or a tool answered in
-// place, which it knows none of by name.
-type tool struct {
-	// offer is what the assistant is told of it.
-	offer ollama.Offer
-	// label is what a refusal calls it, where the tool has no row of its own to say so on.
-	label string
-	// free says that nobody is asked about it.
-	free bool
-	// prepare checks a call and fills in what it runs with.
-	prepare func(*pendingCall, *preparedCall) error
-	// propose is what a call would run, ask puts that to whoever decides, and start runs it. a tool answered in place
-	// has run in place of the three.
-	propose func(*pendingCall) (*proposal, error)
-	ask     func() tea.Cmd
-	start   func(p *proposal, asked bool) tea.Cmd
-	run     toolRun
-}
-
-// toolOf returns the tool of the application's own with a name, or that of a package.
-func (a *App) toolOf(name string) tool {
-	if t, own := a.tools[name]; own {
-		return t
-	}
-	t := tool{
-		prepare: a.preparePackageCall, propose: a.proposeJob, ask: a.offer,
-		start: func(p *proposal, _ bool) tea.Cmd { return a.runExtension(*p) },
-	}
-	definition, _ := a.packageTool(name)
-	t.free = definition.Approval == "none"
-	if definition.Inline {
-		t.run = a.runInPlace
-	}
-	return t
-}
 
 // packageTool finds the definition of a tool that a package registered, where this conversation may use it.
 func (a *App) packageTool(name string) (plugin.ToolDefinition, bool) {
@@ -97,43 +60,37 @@ type toolCall struct {
 	budget              int
 	compacted           bool
 	invocation          string
-	returning           returning
 	jobs                []string
 	meanwhile           plugin.Meanwhile
 	since               time.Time
 	early, hidden, rest bool
+	asked               bool // the user, before it was made
 	changed             string
 	reply               func(toolResult) toolReplyMsg
 }
 
 // toolResult is what a tool answers a call with: the text for the assistant and the line that names it on its row,
-// or why it failed. a file it would change or has read is the workspace's to decide on first.
+// or why it failed. change is the change to a file it was prepared with.
 type toolResult struct {
 	text, summary, failure string
 	change                 *fileChange
-	read                   *fileRead
 	job                    string
 	rest                   bool
 	row                    plugin.Row
 }
-
-// toolRun makes a call. it returns at once and answers once, from any goroutine but the one it was called on; an
-// error means that the call was not made and has no other answer. ctx ends with the call.
-type toolRun func(ctx context.Context, call *toolCall, answer func(toolResult)) error
 
 // toolReplyMsg is the answer of a tool as the loop stores it. it is dropped when its call is not out any more.
 type toolReplyMsg struct {
 	call     *toolCall
 	evidence *session.Evidence
 	change   *fileChange
-	read     *fileRead
 	job      string
 	rest     bool
 }
 
 // makeCall hands a call that may run to its tool and leaves the answer to finishCall. the call keeps the private
 // values its arguments were filled in with.
-func (a *App) makeCall(pending *pendingCall, budget int, run toolRun) tea.Cmd {
+func (a *App) makeCall(pending *pendingCall) tea.Cmd {
 	if !a.preparedNow(pending) {
 		a.prepareCall(pending)
 	}
@@ -141,9 +98,8 @@ func (a *App) makeCall(pending *pendingCall, budget int, run toolRun) tea.Cmd {
 	call := &toolCall{
 		owner: a.conversation, request: pending.Call, prepared: pending.prepared, runtime: a.plugins,
 		session: a.Session.ID, generation: a.generation, directory: pending.prepared.directory,
-		variables: pending.prepared.variables, cancel: cancel, budget: budget, hidden: pending.gating.hidden, rest: pending.gating.rest, changed: a.Variables.Redact(pending.changed()),
+		variables: pending.prepared.variables, cancel: cancel, budget: pending.room, hidden: pending.gating.hidden, rest: pending.gating.rest, asked: pending.gating.asked, changed: a.Variables.Redact(pending.changed()),
 	}
-	call.returning.asked = pending.gating.asked
 	pending.made = call
 	evidence := a.replyOf(pending.Call, "")
 	evidence.Changed = pending.changed()
@@ -155,12 +111,12 @@ func (a *App) makeCall(pending *pendingCall, budget int, run toolRun) tea.Cmd {
 			change := *prepared
 			r.change = &change
 		}
-		return toolReplyMsg{call: call, evidence: &answer, change: r.change, read: r.read, job: r.job, rest: r.rest}
+		return toolReplyMsg{call: call, evidence: &answer, change: r.change, job: r.job, rest: r.rest}
 	}
 
 	err := pending.prepared.err
 	if err == nil {
-		err = run(ctx, call, func(r toolResult) {
+		err = a.runInPlace(ctx, call, func(r toolResult) {
 			defer cancel()
 			a.post(call.reply(r))
 		})
@@ -171,7 +127,9 @@ func (a *App) makeCall(pending *pendingCall, budget int, run toolRun) tea.Cmd {
 	return a.next()
 }
 
-// runInPlace calls a tool of a package whose reply is what the assistant reads next.
+// runInPlace calls a tool of a package whose reply is what the assistant reads next. it returns at once and answers
+// once, from another goroutine; an error means that the call was not made and has no other answer. ctx ends with the
+// call.
 func (a *App) runInPlace(ctx context.Context, call *toolCall, answer func(toolResult)) error {
 	data, err := toolInput(map[string]any{"arguments": call.prepared.arguments, "session": call.session, "directory": call.directory, "budget": call.budget, "hidden": call.hidden, "rest": call.rest, "changed": call.changed}, call.prepared.state)
 	if err != nil {

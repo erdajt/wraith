@@ -223,7 +223,6 @@ func TestAnAgentWaitsForWhatAPackageHasToSay(t *testing.T) {
 // TestAnAgentHearsHowTheJobOfAPackageEnded before it comes to rest, once, with a model call after it.
 func TestAnAgentHearsHowTheJobOfAPackageEnded(t *testing.T) {
 	a := pluginFixture(t, teller)
-	a.dangerous = true
 	seen := modelCalls(a, func(all string) string {
 		switch {
 		case strings.Contains(all, "the job ended with 3"):

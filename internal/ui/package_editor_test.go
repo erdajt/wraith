@@ -52,7 +52,7 @@ func editingApp(t *testing.T) *App {
 	loadPlugins(t, a, gatedTools+editingGate)
 	a.Client = a.providerClient(a.Config)
 	modelCalls(a, func(string) string { return "noted" })
-	a.dangerous, a.width, a.height = true, 100, 30
+	a.width, a.height = 100, 30
 	quiet(a)
 	return a
 }

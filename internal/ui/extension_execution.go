@@ -5,13 +5,12 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
-	"reflect"
-	"slices"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/erdajt/wraith/internal/plugin"
 	"github.com/erdajt/wraith/internal/runner"
+	"github.com/erdajt/wraith/internal/session"
 )
 
 // delegatedTimeout is the longest an invocation may stay open.
@@ -26,47 +25,29 @@ func delegatedText(record runner.Record, data json.RawMessage) []byte {
 	return data
 }
 
-// runExtension rechecks the frozen definition before starting a tracked background invocation.
-func (a *App) runExtension(p proposal) tea.Cmd {
-	if a.admission != nil || a.busy || a.demo || p.Extension == nil {
-		return nil
+// startTool starts the job of a call to a tool of a package, with what the call was decided on.
+func (a *App) startTool(call *pendingCall) tea.Cmd {
+	prepared, definition := call.prepared, call.prepared.definition
+	timeout := prepared.timeout
+	if definition.Background {
+		timeout = delegatedTimeout
 	}
-	if a.historyWork != nil {
-		a.proposal = &p
-		return a.raise(a.commandQuestion("tool approval", "", func() tea.Cmd {
-			if a.proposal != &p {
-				return nil
-			}
-			return a.showExtensionApproval(p)
-		}))
+	record := runner.Record{
+		ID: session.ID(), CallID: call.ID, CallName: call.Name, Changed: call.changed(), Session: a.Session.ID, Generation: a.turn(),
+		Command: call.Name + " " + string(prepared.arguments), Directory: a.Directory, Source: "extension:" + call.Name,
+		Background: true, Agent: true, AgentRequested: true, Detached: definition.Background, Delegated: definition.Background,
+		OutputHidden: call.gating.hidden, ShareOutput: !call.gating.hidden,
+		CaptureLimit: a.Config.Execution.CaptureBytes, TailLimit: a.Config.Execution.TailBytes,
 	}
-	if p.settle != nil {
-		return a.allow(p)
-	}
-	call := p.Extension
-	if p.launch.Session != a.Session.ID || p.launch.Generation != a.generation {
-		a.proposal, a.popup = nil, nil
-		a.notice = "tool approval belongs to an earlier conversation or turn"
-		return nil
-	}
-	if a.plugins == nil || a.plugins != call.Runtime || !slices.ContainsFunc(a.plugins.Manifest().Tools, func(d plugin.ToolDefinition) bool { return reflect.DeepEqual(d, call.Definition) }) {
-		return a.unstarted(p, call.Definition.Name+" changed after it was decided on")
-	}
-	if err := call.Schema.Validate(call.Arguments); err != nil {
-		return a.unstarted(p, "tool arguments: "+err.Error())
-	}
-	arguments := slices.Clone(call.Arguments)
-	definition := call.Definition
-	record := p.launch
-	record.Command = definition.Name + " " + string(arguments)
-	record.OutputHidden, record.ShareOutput = p.HideOutput, !p.HideOutput
+	asked := call.gating.asked
+	a.passCall()
 	a.jobs.SetLimit(a.Config.Execution.MaxJobs)
-	err := a.jobs.StartTask(context.Background(), record, p.timeout, func(ctx context.Context, output io.Writer) error {
-		request, err := toolInput(map[string]any{"arguments": json.RawMessage(arguments), "job_id": record.ID, "directory": record.Directory}, call.State)
+	err := a.jobs.StartTask(context.Background(), record, timeout, func(ctx context.Context, output io.Writer) error {
+		request, err := toolInput(map[string]any{"arguments": prepared.arguments, "job_id": record.ID, "directory": record.Directory}, prepared.state)
 		if err != nil {
 			return err
 		}
-		invocation, err := call.Runtime.BeginInvocation(ctx, plugin.InvocationRequest{Binding: definition.Binding("run"), Data: request, Timeout: p.timeout})
+		invocation, err := prepared.runtime.BeginInvocation(ctx, plugin.InvocationRequest{Binding: definition.Binding("run"), Data: request, Timeout: timeout})
 		if err != nil {
 			return err
 		}
@@ -88,8 +69,7 @@ func (a *App) runExtension(p proposal) tea.Cmd {
 		}
 	})
 	if err != nil {
-		return a.unstarted(p, err.Error())
+		return a.unstarted(call.Call, asked, err.Error())
 	}
-	a.proposal = nil
-	return a.acceptJob(record, p.unasked())
+	return a.acceptJob(record, !asked)
 }

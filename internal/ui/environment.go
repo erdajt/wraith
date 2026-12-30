@@ -135,7 +135,7 @@ func (a *App) environmentCommand(arg string, confirmed bool) tea.Cmd {
 	}
 
 	if strings.HasPrefix(arg, "set ") || strings.HasPrefix(arg, "unset ") {
-		if a.replying() && a.onScreen() {
+		if a.busy && a.onScreen() {
 			name, _, _ := strings.Cut(strings.TrimSpace(strings.TrimPrefix(strings.TrimPrefix(arg, "unset "), "set ")), "=")
 			return a.later("env "+name, "private variable "+name, false, func() tea.Cmd { return a.environmentCommand(asked, confirmed) })
 		}

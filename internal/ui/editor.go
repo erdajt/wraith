@@ -20,9 +20,7 @@ type stagedEdit struct {
 
 type editedMsg struct {
 	owner          *conversation
-	Call           *toolCall
 	Change         *fileChange
-	Parent         *menu
 	Staged         *stagedEdit
 	Kind, Language string
 	SessionID      string
@@ -46,7 +44,7 @@ type editorCompletion struct {
 // edit prepares an editing file and hands terminal control to the configured editor.
 // the editor takes the terminal, so it waits for a reply being written, which could not be read behind it.
 func (a *App) edit(kind, language, text string, index int) tea.Cmd {
-	if a.pendingFileEdit != nil && (kind == "file" || kind == "change") {
+	if a.pendingFileEdit != nil && kind == "file" {
 		a.notice = "a saved file edit is waiting for file history"
 		return nil
 	}
@@ -64,18 +62,7 @@ func (a *App) edit(kind, language, text string, index int) tea.Cmd {
 		}
 	}
 
-	var call *toolCall
-	var change *fileChange
-	parent := a.popup
-	if kind == "change" {
-		a.reconcileCall()
-		call, change = a.made(), a.offered()
-		if change == nil || change.settled || change.committing {
-			a.notice = "the change is no longer waiting"
-			return nil
-		}
-	}
-	if (kind == "file" || kind == "change") && a.historyWork != nil || a.shown.busy || a.shown.admission != nil || (a.busy || a.admission != nil) && a.conversation == a.root() {
+	if kind == "file" && a.historyWork != nil || a.shown.busy || a.shown.admission != nil || (a.busy || a.admission != nil) && a.conversation == a.root() {
 		return a.afterTurn("editor", "the editor", func() tea.Cmd {
 			if kind == "draft" && !a.draftEditCurrent(draft) {
 				return nil
@@ -83,17 +70,6 @@ func (a *App) edit(kind, language, text string, index int) tea.Cmd {
 			if kind == "file" && a.Session.ID != sessionID {
 				a.notice = "the file editor was set aside when the conversation changed"
 				return nil
-			}
-			if kind == "change" {
-				a.reconcileCall()
-				if a.made() != call || a.offered() != change || change.settled {
-					a.notice = "the change is no longer waiting"
-					return nil
-				}
-				if a.popup != parent {
-					a.notice = "the editor was set aside when you left its permission menu"
-					return nil
-				}
 			}
 			return a.edit(kind, language, text, index)
 		})
@@ -121,6 +97,7 @@ func (a *App) edit(kind, language, text string, index int) tea.Cmd {
 		staged = &stagedEdit{PTY: p.PTY, Shell: a.lastShell, Path: p.Path, Pending: p.Pending}
 	}
 
+	var change *fileChange
 	ext := ".md"
 	switch kind {
 	case "file":
@@ -141,10 +118,6 @@ func (a *App) edit(kind, language, text string, index int) tea.Cmd {
 		change = &fileChange{Path: target, target: target, before: before}
 		text = string(before.Data)
 		ext = filepath.Ext(target)
-	case "change":
-		if c := a.offered(); c != nil && filepath.Ext(c.target) != "" {
-			ext = filepath.Ext(c.target)
-		}
 	case "environment":
 		ext = ".env"
 	case "output":
@@ -179,27 +152,25 @@ func (a *App) edit(kind, language, text string, index int) tea.Cmd {
 			return nil
 		}
 		text = a.messageAt(index)
-	case "block", "run", "staged", "extension-tool":
+	case "block", "staged":
 		ext = editor.Extension(language)
-		if kind == "block" || kind == "staged" {
-			if err := a.refreshVariables(); err != nil {
+		if err := a.refreshVariables(); err != nil {
+			a.notice = err.Error()
+			return nil
+		}
+		if _, err := a.Variables.Validate(text, true); err != nil {
+			a.notice = err.Error()
+			return nil
+		}
+		if ext == ".sh" {
+			var err error
+			text, err = a.Variables.Shell(text)
+			if err != nil {
 				a.notice = err.Error()
 				return nil
 			}
-			if _, err := a.Variables.Validate(text, true); err != nil {
-				a.notice = err.Error()
-				return nil
-			}
-			if ext == ".sh" {
-				var err error
-				text, err = a.Variables.Shell(text)
-				if err != nil {
-					a.notice = err.Error()
-					return nil
-				}
-			} else {
-				text, _ = a.Variables.Expand(text)
-			}
+		} else {
+			text, _ = a.Variables.Expand(text)
 		}
 	}
 
@@ -217,16 +188,13 @@ func (a *App) edit(kind, language, text string, index int) tea.Cmd {
 	a.editorFile = f
 	a.editing = true
 	owner := a.conversation
-	if kind == "change" || kind == "run" || kind == "extension-tool" {
-		a.popup = nil
-	}
 	if a.editorOrigin != nil {
 		a.editorOrigin.invalid = true
 	}
-	a.editorOrigin = &editorOrigin{owner: owner, permission: parent, proposal: a.proposal}
+	a.editorOrigin = &editorOrigin{owner: owner}
 	a.editorOrigin.capture(a)
 	return tea.ExecProcess(cmd, func(err error) tea.Msg {
-		return editedMsg{owner: owner, Kind: kind, Language: language, File: f, Index: index, Err: err, Staged: staged, Call: call, Change: change, Parent: parent, SessionID: sessionID, Input: draft.Input, Draft: draft.Draft}
+		return editedMsg{owner: owner, Kind: kind, Language: language, File: f, Index: index, Err: err, Staged: staged, Change: change, SessionID: sessionID, Input: draft.Input, Draft: draft.Draft}
 	})
 }
 
@@ -295,17 +263,6 @@ func (a *App) takeEdit(m editedMsg) (*editorCompletion, tea.Cmd) {
 		a.editing = false
 		a.within(m.owner, func() tea.Cmd {
 			a.notice = "editor result discarded after workspace changed · edit retained at " + m.File.Path
-			select {
-			case <-a.done:
-				return nil
-			default:
-			}
-			if m.Kind == "change" {
-				a.reconcileCall()
-				a.restoreChangeMenu(m)
-			} else if (m.Kind == "run" || m.Kind == "extension-tool") && origin != nil && origin.proposal != nil && a.proposal == origin.proposal && a.proposal.launch.Session == a.Session.ID && a.proposal.launch.Generation == a.generation && a.popup == nil {
-				a.popup = origin.permission
-			}
 			return nil
 		})
 		a.unlend()
@@ -320,7 +277,7 @@ func (a *App) finishEditorCompletion(completion *editorCompletion) tea.Cmd {
 	var applied bool
 	cmd := a.within(completion.origin.owner, func() tea.Cmd {
 		var next tea.Cmd
-		next, applied = a.finishEditedText(completion.message, completion.text, completion.saved, completion.err)
+		next, applied = a.applyEditedText(completion.message, completion.text, completion.saved, completion.err)
 		return next
 	})
 	a.unlend()
@@ -353,34 +310,6 @@ func (a *App) resumeEdit(m editedMsg, pending []tea.Msg, cmd tea.Cmd, applied bo
 	return tea.Sequence(cmds...)
 }
 
-// finishEdit validates and applies saved edits, retaining the temporary file when application fails.
-// a request whose edit came to nothing gets its dialog back.
-func (a *App) finishEdit(m editedMsg) (tea.Cmd, bool) {
-	text, saved, err := m.File.Result(m.Err)
-	return a.finishEditedText(m, text, saved, err)
-}
-
-func (a *App) finishEditedText(m editedMsg, text string, saved bool, err error) (tea.Cmd, bool) {
-	if m.Kind == "change" {
-		a.reconcileCall()
-	}
-	cmd, applied := a.applyEditedText(m, text, saved, err)
-	a.restoreChangeMenu(m)
-	if m.Kind == "run" || m.Kind == "extension-tool" {
-		if again := a.reoffer(); again != nil {
-			return again, applied
-		}
-	}
-	return cmd, applied
-}
-
-// restoreChangeMenu returns only to the permission that still owns this edit.
-func (a *App) restoreChangeMenu(m editedMsg) {
-	if m.Kind == "change" && m.Change != nil && a.made() == m.Call && a.offered() == m.Change && !m.Change.settled && a.popup == nil {
-		a.popup = m.Parent
-	}
-}
-
 // applyEditedText applies one finished edit to what it was opened for.
 // output is opened only to be read: nothing of it is taken back, saved or not.
 func (a *App) applyEditedText(m editedMsg, text string, saved bool, err error) (cmd tea.Cmd, applied bool) {
@@ -401,15 +330,6 @@ func (a *App) applyEditedText(m editedMsg, text string, saved bool, err error) (
 		applied = true
 		a.notice = "back from the output"
 		return nil, applied
-	}
-	if m.Kind == "change" {
-		if m.Change == nil || a.made() != m.Call || a.offered() != m.Change || m.Change.settled {
-			a.notice = "the change is no longer waiting"
-			return nil, applied
-		}
-		var cmd tea.Cmd
-		cmd, applied = a.changeEdited(text)
-		return cmd, applied
 	}
 	if m.Kind == "file" {
 		if a.Session.ID != m.SessionID || m.Change == nil {
@@ -547,34 +467,6 @@ func (a *App) applyEditedText(m editedMsg, text string, saved bool, err error) (
 		applied = true
 		a.Session = candidate
 		a.notice = "response edited · original archived"
-	case "extension-tool":
-		if a.proposal == nil || a.proposal.Extension == nil {
-			a.notice = "tool approval expired"
-			return nil, applied
-		}
-		return a.saveRequest(text)
-	case "run":
-		if a.proposal == nil {
-			a.notice = "command approval expired"
-			return nil, applied
-		}
-		if strings.TrimSpace(text) == "" || strings.ContainsAny(text, "\x00\x1b\r") {
-			a.notice = "edited command is empty or contains terminal controls"
-			return nil, applied
-		}
-		if a.proposal.settle != nil {
-			return a.saveRequest(text)
-		}
-		command, e := a.proposal.Variables.Shell(text)
-		if e != nil {
-			a.notice = e.Error()
-			return nil, applied
-		}
-		a.proposal.Command, a.proposal.Resolved, a.proposal.Text = text, command, text
-		a.proposal.Source += "-edited"
-		a.proposal.policyEdited = true
-		applied = true
-		return a.runApproved(), applied
 	case "block", "staged":
 		if m.Kind == "staged" {
 			if m.Staged == nil {

@@ -75,7 +75,7 @@ func (a *App) drawPrompt(rows []string, g workspaceGeometry, p palette) promptFr
 func (a *App) promptControlsAvailable() bool {
 	_, owned := a.surfaceRegion("prompt")
 	return !owned && a.width >= 50 && a.height >= 18 && a.onScreen() && a.shown.inspection == nil &&
-		!a.editing && a.popup == nil && a.lent == nil && a.pluginDialog == nil && !a.deciding()
+		!a.editing && a.popup == nil && a.lent == nil && a.pluginDialog == nil
 }
 
 func (a *App) screenRectCovered(c windowRect) bool {

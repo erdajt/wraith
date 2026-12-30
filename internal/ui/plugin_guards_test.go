@@ -35,7 +35,7 @@ func TestYamlEditorRetainsUneditedLuaLayers(t *testing.T) {
 	if err := os.WriteFile(f.Path, changed, 0600); err != nil {
 		t.Fatal(err)
 	}
-	a.finishEdit(editedMsg{Kind: "config", File: f})
+	saves(t, a, editedMsg{Kind: "config", File: f})
 	if a.Config.Theme != "nord" || len(a.Config.Keymaps) != 1 {
 		t.Fatalf("unrelated yaml edit removed lua layer: theme=%q mappings=%d", a.Config.Theme, len(a.Config.Keymaps))
 	}

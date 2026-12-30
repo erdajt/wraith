@@ -9,7 +9,7 @@ import (
 
 // posed is a question that counts what was said to it.
 func posed(a *App, owner string, said *[]string) *question {
-	q := &question{owner: owner, label: owner, settled: []string{"yes"}}
+	q := &question{owner: owner, label: owner}
 	q.open = func() tea.Cmd {
 		a.popup = &menu{Kind: owner, Asks: q, Items: []item{{"yes", "yes", ""}, {"look", "view", ""}, {"no", "no", ""}}}
 		return nil
@@ -41,16 +41,11 @@ func TestAQuestionIsClosedOnlyByItsOwner(t *testing.T) {
 	}
 }
 
-// TestAnAnswerWaitsForFileHistoryAndLookingDoesNot keeps the dialog in both cases, and lets the user decline.
-func TestAnAnswerWaitsForFileHistoryAndLookingDoesNot(t *testing.T) {
+// TestLookingKeepsTheQuestion open, and lets the user decline it.
+func TestLookingKeepsTheQuestion(t *testing.T) {
 	a := fixture(t)
 	var said []string
 	posed(a, "mine", &said).open()
-	a.historyWork = &historyOperation{}
-	a.menuKey(key("y"))
-	if a.popup == nil || len(said) != 0 || a.notice == "" {
-		t.Fatalf("%q was said while file history is busy", said)
-	}
 	a.menuKey(key("j"))
 	a.menuKey(key("enter"))
 	if a.popup == nil || len(said) != 1 || said[0] != "view" {
@@ -60,7 +55,6 @@ func TestAnAnswerWaitsForFileHistoryAndLookingDoesNot(t *testing.T) {
 	if a.popup != nil || len(said) != 2 || said[1] != "declined" {
 		t.Fatalf("the question could not be declined: %q", said)
 	}
-	a.historyWork = nil
 }
 
 // TestAQuestionAboutRoomEndsWithTheTurn covers it held, and as the notes written over its dialog, which hide the

@@ -45,18 +45,11 @@ func (c *conversation) workingStatus(waited bool) bool {
 		return false
 	}
 
-	if c.busy || c.policyCancel != nil {
+	if c.busy {
 		return true
 	}
-	if c.proposal != nil {
-		return false
+	if call := c.made(); call != nil {
+		return call.result == nil || call.result.change != nil && !call.result.change.settled
 	}
-	if c.made() != nil && c.made().result != nil {
-		result := c.made().result
-		if c.made().returning.asking != nil || result.change != nil && !result.change.settled {
-			return false
-		}
-	}
-
-	return waited || c.made() != nil && c.made().result == nil
+	return waited
 }

@@ -15,40 +15,32 @@ import (
 )
 
 func TestDraftRejectBlocksLateSuccess(t *testing.T) {
-	for _, mode := range []string{"manual", "auto", "blocks", "dangerous"} {
-		t.Run(mode, func(t *testing.T) {
-			a := fixture(t)
-			a.Config.Execution.Mode = mode
-			if mode == "dangerous" {
-				a.Config.Execution.Mode, a.dangerous = "manual", true
-			}
-			inspectRequest(t, a)
-			a.partial.Content = "looking"
-			queue(t, a, "earlier words")
-			a.Prompt.Set("newer words")
-			cancelled := false
-			a.cancel = func() { cancelled = a.streamStopped && a.decision != nil }
-			a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'x'}, Alt: true})
-			if !cancelled || a.inspection != nil || a.focus != "prompt" || a.Prompt.String() != "earlier words\n\nnewer words" {
-				t.Fatal("rejection did not set the barrier before cancellation or preserve input")
-			}
-			a.Update(streamMsg{Serial: a.streamSerial, Chunk: ollama.Response{Message: session.Message{Content: "late delta"}}})
-			if a.partial.Content != "looking" {
-				t.Fatal("late delta passed stop barrier")
-			}
-			late := "```wraith-run\n{\"command\":\"printf unwanted\",\"reason\":\"late\"}\n```"
-			if request, err := contextual.RequestedCommand(late); err != nil || request == nil {
-				t.Fatalf("invalid late command fixture: %v", err)
-			}
-			a.Update(streamMsg{Serial: a.streamSerial, Final: true, Chunk: said(late)})
-			if a.busy || !a.agentStopped || a.proposal != nil || a.taken() != nil || a.made() != nil || len(a.jobs.Snapshot()) != 0 {
-				t.Fatal("late successful response admitted an action")
-			}
-			saved, err := a.Store.Load(a.Session.ID)
-			if err != nil || len(saved.Messages) != 2 || !saved.Messages[0].Interrupted || saved.Messages[0].Call != nil || saved.Messages[1].Role != "notice" || !strings.Contains(saved.Messages[1].Content, "rejected") || a.decision != nil {
-				t.Fatalf("decision was not saved after the interrupted reply: %+v, %v", saved.Messages, err)
-			}
-		})
+	a := fixture(t)
+	inspectRequest(t, a)
+	a.partial.Content = "looking"
+	queue(t, a, "earlier words")
+	a.Prompt.Set("newer words")
+	cancelled := false
+	a.cancel = func() { cancelled = a.streamStopped && a.decision != nil }
+	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'x'}, Alt: true})
+	if !cancelled || a.inspection != nil || a.focus != "prompt" || a.Prompt.String() != "earlier words\n\nnewer words" {
+		t.Fatal("rejection did not set the barrier before cancellation or preserve input")
+	}
+	a.Update(streamMsg{Serial: a.streamSerial, Chunk: ollama.Response{Message: session.Message{Content: "late delta"}}})
+	if a.partial.Content != "looking" {
+		t.Fatal("late delta passed stop barrier")
+	}
+	late := "```wraith-run\n{\"command\":\"printf unwanted\",\"reason\":\"late\"}\n```"
+	if request, err := contextual.RequestedCommand(late); err != nil || request == nil {
+		t.Fatalf("invalid late command fixture: %v", err)
+	}
+	a.Update(streamMsg{Serial: a.streamSerial, Final: true, Chunk: said(late)})
+	if a.busy || !a.agentStopped || a.taken() != nil || a.made() != nil || len(a.jobs.Snapshot()) != 0 {
+		t.Fatal("late successful response admitted an action")
+	}
+	saved, err := a.Store.Load(a.Session.ID)
+	if err != nil || len(saved.Messages) != 2 || !saved.Messages[0].Interrupted || saved.Messages[0].Call != nil || saved.Messages[1].Role != "notice" || !strings.Contains(saved.Messages[1].Content, "rejected") || a.decision != nil {
+		t.Fatalf("decision was not saved after the interrupted reply: %+v, %v", saved.Messages, err)
 	}
 }
 

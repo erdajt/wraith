@@ -185,10 +185,10 @@ func TestActivityShinePreservesFadingFeedbackAndInactiveApproval(t *testing.T) {
 
 	a.cancel()
 	a.busy, a.handoff, a.notice = false, nil, ""
-	a.proposal = &proposal{Title: "review command"}
+	a.held = &question{label: "review command"}
 	before := a.View()
 	a.frame += 8
-	if after := a.View(); after != before || !strings.Contains(ansi.Strip(after), "review command · waiting for approval") {
+	if after := a.View(); after != before || !strings.Contains(ansi.Strip(after), "review command waiting") {
 		t.Fatal("inactive approval acquired motion or lost its status")
 	}
 }

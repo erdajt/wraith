@@ -82,7 +82,7 @@ func (a *App) windowTranscript(view *conversationView, w int, focused bool) []re
 	}
 
 	messages := append([]session.Message(nil), a.Session.Messages...)
-	if a.busy && !a.compacting && !a.executing && a.partial.Role != "" {
+	if a.busy && !a.compacting && a.partial.Role != "" {
 		messages = append(messages, a.partial)
 	}
 
@@ -277,8 +277,8 @@ func (a *App) windowTranscript(view *conversationView, w int, focused bool) []re
 	if a.quiet() {
 		section, sourceLine, sourceCell, hang = "waiting", 0, 0, 4
 		hint := " · waits for you · enter decides"
-		if a.offered() != nil {
-			hint = " · waits for you · enter edits · click or /pending decides"
+		if does := a.held.entered(); does != "" {
+			hint = " · waits for you · enter " + does + " · click or /pending decides"
 		}
 		add("  "+bold(p.Warn, "⎿ ")+ink(p.FG, clean(a.held.row))+ink(p.Muted, hint), -1)
 	}

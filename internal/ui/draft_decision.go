@@ -24,7 +24,7 @@ type previewAction struct {
 // decidingDraft checks the exact source still owned by the unfinished response.
 func (a *App) decidingDraft(ref draftRef) bool {
 	d := a.drafts
-	return a.onScreen() && a.busy && !a.compacting && !a.executing && !a.ended && !a.streamStopped &&
+	return a.onScreen() && a.busy && !a.compacting && !a.ended && !a.streamStopped &&
 		d != nil && d.owner == a.conversation && d.serial == a.streamSerial && d.status == "" && d.source(ref) != nil
 }
 
