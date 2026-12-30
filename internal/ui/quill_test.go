@@ -54,7 +54,7 @@ func keep(t *testing.T, a *App, name, text string) string {
 func TestShippedFileToolsReadAFileInNumberedLines(t *testing.T) {
 	quilled(t, func(a *App, call func(string, string) (string, string)) {
 		keep(t, a, "notes.txt", "one\ntwo\nthree\nfour\n")
-		if text, row := call("read", `{"path":"notes.txt"}`); !strings.HasSuffix(text, "notes.txt · lines 1-4 of 4:\n1\tone\n2\ttwo\n3\tthree\n4\tfour") || row != "read notes.txt · lines 1-4 of 4" {
+		if text, row := call("read", `{"path":"notes.txt"}`); !strings.HasSuffix(text, "notes.txt · lines 1-4 of 4:\n1\tone\n2\ttwo\n3\tthree\n4\tfour") || row != "read notes.txt" {
 			t.Errorf("the whole file:\n%s\n%s", text, row)
 		}
 		if text, _ := call("read", `{"path":"notes.txt","offset":2,"limit":2}`); !strings.HasSuffix(text, "notes.txt · lines 2-3 of 4; more follows: repeat the call with offset 4:\n2\ttwo\n3\tthree") {
@@ -92,12 +92,28 @@ func TestShippedFileToolsEditTheOnePlaceTheTextNames(t *testing.T) {
 		if text, row = call("edit", `{"path":"scan.go","old_string":"\tx := 1","new_string":"\tx := 9"}`); !strings.Contains(text, "nothing was changed: old_string matches 2 places in scan.go, at lines 2, 9.") || row != "edit scan.go · matches 2 places" {
 			t.Errorf("text that stands twice:\n%s\n%s", text, row)
 		}
-		if text, _ = call("edit", `{"path":"scan.go","old_string":"func b() {\n\tx := 2\n}","new_string":"gone"}`); !strings.Contains(text, "the closest text is at lines 8-10. read the file") || strings.Contains(text, "x := 1") {
+		if text, _ = call("edit", `{"path":"scan.go","old_string":"func b() {\n\tx := 2\n}","new_string":"gone"}`); !strings.Contains(text, "the closest text is at lines 8-10. read those lines") || strings.Contains(text, "x := 1") {
 			t.Errorf("lines of a file nobody was asked about:\n%s", text)
 		}
 		call("read", `{"path":"scan.go"}`)
 		if text, _ = call("edit", `{"path":"scan.go","old_string":"func b() {\n\tx := 2\n}","new_string":"gone"}`); !strings.Contains(text, "the closest text is at lines 8-10; copy old_string from it:\n7\t\n8\tfunc b() {\n9\t\tx := 1\n10\t}") {
 			t.Errorf("text that is not there:\n%s", text)
+		}
+		keep(t, a, "keys.ini", "[one]\nfirst\nsecond\n[default]\nkey = kept\n")
+		wrong := `{"path":"keys.ini","old_string":"[default]\nx","new_string":"gone"}`
+		for _, part := range []string{`"limit":2`, `"offset":2,"limit":2`} {
+			call("read", `{"path":"keys.ini",`+part+`}`)
+			if text, _ = call("edit", wrong); !strings.Contains(text, "lines 4-5. read those lines") || strings.Contains(text, "kept") {
+				t.Errorf("lines that no reading gave:\n%s", text)
+			}
+		}
+		call("edit", `{"path":"keys.ini","old_string":"second","new_string":"third"}`)
+		if text, _ = call("edit", wrong); !strings.Contains(text, "lines 4-5. read those lines") {
+			t.Errorf("lines that no reading gave, after a change:\n%s", text)
+		}
+		call("read", `{"path":"keys.ini","offset":4}`)
+		if text, _ = call("edit", wrong); !strings.Contains(text, "lines 4-5; copy old_string from it:\n4\t[default]\n5\tkey = kept") {
+			t.Errorf("lines that a reading gave:\n%s", text)
 		}
 		if text, _ = call("edit", `{"path":"scan.go","old_string":"\tx := 1","new_string":"\tx := 9","replace_all":true}`); !strings.Contains(text, "replaced 2 places in scan.go.") {
 			t.Errorf("every place:\n%s", text)

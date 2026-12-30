@@ -188,9 +188,9 @@ func TestUndoSaysWhatBecameOfEachFile(t *testing.T) {
 			holds, made string
 		}{
 			{says: "nothing is left to undo in the last turn that changed files", holds: "one\n"},
-			{edit: true, says: "notes.txt holds what it held before the last turn", holds: "one\n"},
-			{edit: true, write: true, says: "2 files hold what they held before the last turn", holds: "one\n"},
-			{edit: true, write: true, users: "mine\n", says: "notes.txt holds what it held before the last turn · left alone, changed since: new.txt", holds: "one\n", made: "mine\n"},
+			{edit: true, says: "notes.txt is as it was before the last turn", holds: "one\n"},
+			{edit: true, write: true, says: "2 files are as they were before the last turn", holds: "one\n"},
+			{edit: true, write: true, users: "mine\n", says: "notes.txt is as it was before the last turn · left alone, changed since: new.txt", holds: "one\n", made: "mine\n"},
 			{edit: true, users: "\n", says: "nothing undone · changed since the assistant wrote them: notes.txt", holds: "six\n", made: "mine\n"},
 		} {
 			loop(func() tea.Cmd { a.generation, a.toolCalls = session.ID(), 0; return nil })
@@ -214,6 +214,12 @@ func TestUndoSaysWhatBecameOfEachFile(t *testing.T) {
 			loop(func() tea.Cmd { a.notice = ""; return a.runCommand("undo") })
 			if err := settled(ctx, loop, func() bool { return a.notice == turn.says }); err != nil {
 				return fmt.Errorf("%s, not %s", a.notice, turn.says)
+			}
+			if turn.edit && turn.write && turn.users == "" {
+				last := a.Session.Messages[len(a.Session.Messages)-1]
+				if !strings.Contains(last.Content, "new.txt (removed)") {
+					return fmt.Errorf("the assistant is told %q", last.Content)
+				}
 			}
 			made, _ := os.ReadFile(other)
 			if held := read(t, path); held != turn.holds || string(made) != turn.made {

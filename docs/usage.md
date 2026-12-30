@@ -84,7 +84,7 @@ this is a modal editor, not a complete embedded neovim instance. macros, plugins
 | `/pin text`, `/pins`, `/unpin number` | exact per-chat facts; `e` edits and `d` removes in the pins picker |
 | `/blocks`, `/history`, `/jobs` | code actions, the commands wraith has kept, and what runs or ended last |
 | `/background` | let the assistant go on without what it is waiting for, such as a long command |
-| `/undo` | give the files the assistant changed in its last turn back what they held before; from the `quill` package |
+| `/undo` | put the files the assistant changed in its last turn back as they were; from the `quill` package |
 | `/file-recovery` | inspect interrupted captured changes and explicitly choose their recovery |
 | `/todo`, `/todo add text`, `/todo clear` | open the assistant's task list, add a task to it or empty it; from the `tasks` package |
 | `/env`, `/env edit`, `/env conversation\|directory\|global` | [private variables](private-variables.md) and what is said of them; from the `veil` package |
