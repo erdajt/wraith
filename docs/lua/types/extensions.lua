@@ -57,6 +57,7 @@ function wraith.hooks.remove(id) end
 ---@field path string where the file really is
 ---@field text string the unified diff, at most 64 KiB of it
 ---@field cut? boolean text is not the whole diff
+---@field new? boolean there was no such file before
 ---@field added? integer lines
 ---@field removed? integer lines
 ---@class Wraith.GateData private values are references

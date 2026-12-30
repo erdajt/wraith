@@ -34,6 +34,7 @@ type callDetails struct {
 	Added      int    `json:"added,omitempty"`
 	Removed    int    `json:"removed,omitempty"`
 	Cut        bool   `json:"cut,omitempty"`
+	New        bool   `json:"new,omitempty"`
 }
 
 // gateData is a call as a gate of a package sees it. private values are references: what a gate is told may leave the
@@ -112,7 +113,7 @@ func (a *App) preparation(runtime *plugin.Runtime, definition plugin.ToolDefinit
 					return settle(decision{Verdict: "deny", failed: failed}, nil)
 				}
 				if c := prepared.change; err == nil && c != nil {
-					prepared.details = &callDetails{Kind: "diff", Text: c.unified, Path: c.target, Added: c.added, Removed: c.removed}
+					prepared.details = &callDetails{Kind: "diff", Text: c.unified, Path: c.target, Added: c.added, Removed: c.removed, New: !c.before.State.Exists}
 				}
 				return settle(decision{Verdict: "allow"}, err)
 			})
