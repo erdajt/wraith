@@ -420,6 +420,9 @@ func (a *App) receive(m streamMsg) tea.Cmd {
 		if a.decision == nil || !a.decision.revising {
 			a.restoreQueued()
 			a.notice = m.Err.Error() + " · /retry"
+			if status == "cancelled" {
+				a.notice = "stopped · /retry"
+			}
 		} else {
 			a.notice = "generation stopped · send your revised instructions to continue"
 		}

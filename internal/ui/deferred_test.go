@@ -308,6 +308,9 @@ func TestDeferredReplacementKeepsNewInput(t *testing.T) {
 				if err != nil || len(saved.Messages) != 2 || !saved.Messages[1].Interrupted {
 					t.Fatalf("cancelled reply not saved: %+v, %v", saved.Messages, err)
 				}
+				if submit && a.notice != "stopped · /retry" {
+					t.Fatalf("the stop is told as %q", a.notice)
+				}
 			})
 		}
 	}
