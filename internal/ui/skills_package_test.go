@@ -138,7 +138,7 @@ func TestASkillOfAProjectIsUnknownUntilTheUserAllowsIt(t *testing.T) {
 		p.wait("the list", func() bool {
 			return strings.Contains(readerText(a), "◆ deploy  waits until you allow it · puts it online\n")
 		})
-		p.keys("j", "a")
+		p.keys("a")
 		p.wait("the text comes first", func() bool {
 			return p.title() == "skill · deploy" && strings.Contains(readerText(a), "\nrun the script\n") && strings.Contains(readerText(a), "allowed together with: run.sh")
 		})
@@ -194,7 +194,7 @@ func TestASkillOfAProjectIsUnknownUntilTheUserAllowsIt(t *testing.T) {
 		p.wait("a name on two lines", func() bool {
 			return strings.Contains(readerText(a), "× deploy  the name of a file of it cannot be shown\n")
 		})
-		p.keys("j", "a", "a")
+		p.keys("a", "a")
 		p.wait("not allowed", func() bool { return strings.HasPrefix(a.notice, "the skill deploy cannot be used") })
 		p.keys("q", "q")
 		if err := os.Remove(filepath.Join(deploy, "x\ny.md")); err != nil {
@@ -585,6 +585,12 @@ func TestNothingIsAddedWithoutSkills(t *testing.T) {
 		}
 		p.keys("q", "q")
 		p.wait("the conversation", func() bool { return p.title() == "" })
+		p.run("skills")
+		p.wait("the list", func() bool { return p.title() == "skills" })
+		p.keys("enter")
+		p.wait("the first skill again", func() bool { return p.title() == "skill · deploy" })
+		p.keys("q", "q")
+		p.wait("the conversation again", func() bool { return p.title() == "" })
 
 		skill(t, filepath.Join(place, "erase"), "---\ndisable-model-invocation: true\n---\nerase it all")
 		if sent, tool := p.says("/skills erase", model); !tool || !strings.Contains(sent, "When the user names one") || strings.Contains(sent, "- erase") {
