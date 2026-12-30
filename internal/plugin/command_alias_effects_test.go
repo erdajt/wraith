@@ -107,7 +107,8 @@ end)
 	}
 }
 
-// TestAliasEffectsRejectRetiredDestinations rolls back alias runs when the canonical destination changes in the same callback.
+// TestAliasEffectsRejectRetiredDestinations rolls back alias runs when the canonical destination changes in the same
+// callback.
 func TestAliasEffectsRejectRetiredDestinations(t *testing.T) {
 	for _, operation := range []string{"replace", "delete", "release", "unload"} {
 		t.Run(operation, func(t *testing.T) {

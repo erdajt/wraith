@@ -10,8 +10,9 @@ import (
 	"time"
 )
 
-// TestCompletionSettlementReleasesLocksBeforeCancelingChildren permits native cancellation dependencies to read current host state.
-// the observer times out and returns, so a regression holding a lock can unwind instead of hanging test cleanup.
+// TestCompletionSettlementReleasesLocksBeforeCancelingChildren permits native cancellation dependencies to read current
+// host state. the observer times out and returns, so a regression holding a lock can unwind instead of hanging test
+// cleanup.
 func TestCompletionSettlementReleasesLocksBeforeCancelingChildren(t *testing.T) {
 	_, r, request := nativeCompletionFixture(t)
 	var call *Invocation
@@ -80,7 +81,8 @@ func TestCompletionSettlementReleasesLocksBeforeCancelingChildren(t *testing.T) 
 	receiveCompletionTerminal(t, call)
 }
 
-// TestOrdinaryInvocationReplyRejectionsStayLive preserves provider and tool transport semantics through the shared transition refactor.
+// TestOrdinaryInvocationReplyRejectionsStayLive preserves provider and tool transport semantics through the shared
+// transition refactor.
 func TestOrdinaryInvocationReplyRejectionsStayLive(t *testing.T) {
 	manager := newInvocationManager("ordinary-transition", func([]string) {})
 	t.Cleanup(manager.close)

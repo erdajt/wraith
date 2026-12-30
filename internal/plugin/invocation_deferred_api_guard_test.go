@@ -5,7 +5,8 @@ import (
 	"testing"
 )
 
-// TestDeferredAPIMalformedCallsKeepPureAndMetadataViolations records forbidden API use before caught argument validation.
+// TestDeferredAPIMalformedCallsKeepPureAndMetadataViolations records forbidden API use before caught argument
+// validation.
 func TestDeferredAPIMalformedCallsKeepPureAndMetadataViolations(t *testing.T) {
 	for _, scope := range []string{"pure", "metadata"} {
 		for _, operation := range []string{"defer", "resume", "cancel_deferred"} {

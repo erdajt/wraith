@@ -151,7 +151,8 @@ func TestALocalModelIsLoadedWithItsOwnContext(t *testing.T) {
 	}
 }
 
-// TestAContextReportedWithAReplyIsTheModelsFromThenOn takes the window a cli names for its model and has it at the next start.
+// TestAContextReportedWithAReplyIsTheModelsFromThenOn takes the window a cli names for its model and has it at the next
+// start.
 func TestAContextReportedWithAReplyIsTheModelsFromThenOn(t *testing.T) {
 	a := fixture(t)
 	a.Config.Provider = "claude"

@@ -7,7 +7,8 @@ import (
 	"time"
 )
 
-// TestPublicDeferredResumeRestoresOriginalData retains native input across rejection, unrelated producers and fresh workspace dispatch.
+// TestPublicDeferredResumeRestoresOriginalData retains native input across rejection, unrelated producers and fresh
+// workspace dispatch.
 func TestPublicDeferredResumeRestoresOriginalData(t *testing.T) {
 	r := publicDeferredFixture(t)
 	original, start := beginTestInvocation(t, r, `{"array":[],"object":{},"value":null}`)

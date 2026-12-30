@@ -56,7 +56,8 @@ func TestNativeProjectionRevisionsAndWriteGuards(t *testing.T) {
 	}
 }
 
-// TestExplicitPromptEditPreservesNativeMirrorLimit rejects an oversized replacement before changing the draft projection.
+// TestExplicitPromptEditPreservesNativeMirrorLimit rejects an oversized replacement before changing the draft
+// projection.
 func TestExplicitPromptEditPreservesNativeMirrorLimit(t *testing.T) {
 	store := newSurfaceStore("native-bound")
 	initial, err := store.HostUpsert("prompt", []string{"draft"}, false)

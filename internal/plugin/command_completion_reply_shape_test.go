@@ -98,8 +98,8 @@ func TestCompletionReplyShapeAppliesQueryRules(t *testing.T) {
 	})
 }
 
-// TestCompletionReplyShapeAcceptsDenseTablesBuiltOutOfOrder reads indexes rather than construction order.
-// this vm keeps every positive integer key in the array part, so out-of-order and cleared slots are the reachable cases.
+// TestCompletionReplyShapeAcceptsDenseTablesBuiltOutOfOrder reads indexes rather than construction order. this vm keeps
+// every positive integer key in the array part, so out-of-order and cleared slots are the reachable cases.
 func TestCompletionReplyShapeAcceptsDenseTablesBuiltOutOfOrder(t *testing.T) {
 	e, r, request := completionActorFixture(t, scriptedCompleter, "")
 	label := "second"

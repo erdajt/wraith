@@ -78,9 +78,9 @@ func (a *App) continueShared() tea.Cmd {
 	return a.continueEvidence()
 }
 
-// continueEvidence starts a model response to newly available evidence.
-// every pending notice and a receipt for every command still waited on are stored first, so the model sees the whole state.
-// a call that cannot start stays owed, and nothing on screen is closed for it.
+// continueEvidence starts a model response to newly available evidence. every pending notice and a receipt for every
+// command still waited on are stored first, so the model sees the whole state. a call that cannot start stays owed, and
+// nothing on screen is closed for it.
 func (a *App) continueEvidence() tea.Cmd {
 	if a.admission != nil || a.queuedDraft || a.unsavedDecision() {
 		return nil

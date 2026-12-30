@@ -6,7 +6,8 @@ import (
 	"testing"
 )
 
-// TestPreparedReplayRejectsChangedInputBeforeProjectionCommit keeps saved context validation inside synchronous admission.
+// TestPreparedReplayRejectsChangedInputBeforeProjectionCommit keeps saved context validation inside synchronous
+// admission.
 func TestPreparedReplayRejectsChangedInputBeforeProjectionCommit(t *testing.T) {
 	for _, changed := range []string{"target", "session", "mode"} {
 		t.Run(changed, func(t *testing.T) {

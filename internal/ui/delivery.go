@@ -45,7 +45,8 @@ func (a *App) forgetDelivered() {
 }
 
 // storeDeliveries saves what is due as soon as nothing else is running, and records the model call it owes. storing
-// never waits for a draft, a shell pane or a tool reply that is itself held back; it reports false when the save failed.
+// never waits for a draft, a shell pane or a tool reply that is itself held back; it reports false when the save
+// failed.
 func (a *App) storeDeliveries() bool {
 	if a.historyWork != nil || !a.canAppend() {
 		return true

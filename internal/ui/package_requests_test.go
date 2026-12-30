@@ -10,7 +10,8 @@ import (
 	"github.com/erdajt/wraith/internal/session"
 )
 
-// adder is a package that adds to every request, and to none while its command said so. it counts how often it is asked.
+// adder is a package that adds to every request, and to none while its command said so. it counts how often it is
+// asked.
 const adder = `
 package.preload.adder = function() return { setup = function()
  local asked, does = 0, "add"
@@ -85,7 +86,8 @@ func TestAPackageAddsToARequest(t *testing.T) {
 	}
 }
 
-// TestARequestGoesOnWithoutAPackage that fails, has nothing to add, or takes too long, and names it while the model answers.
+// TestARequestGoesOnWithoutAPackage that fails, has nothing to add, or takes too long, and names it while the model
+// answers.
 func TestARequestGoesOnWithoutAPackage(t *testing.T) {
 	const told = "adder.notes added nothing to the request: "
 	for does, named := range map[string]bool{"fail": true, "nothing": false, "wait": true} {

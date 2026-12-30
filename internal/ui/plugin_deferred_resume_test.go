@@ -6,7 +6,8 @@ import (
 	"time"
 )
 
-// TestPublicDeferredResumeUsesOriginalRequestAndCurrentInput carries a real held request through UI scheduling and completion.
+// TestPublicDeferredResumeUsesOriginalRequestAndCurrentInput carries a real held request through UI scheduling and
+// completion.
 func TestPublicDeferredResumeUsesOriginalRequestAndCurrentInput(t *testing.T) {
 	a := pluginFixture(t, `
 local handle, original

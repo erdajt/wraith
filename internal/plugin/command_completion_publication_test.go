@@ -7,7 +7,8 @@ import (
 	"testing"
 )
 
-// TestCompletionPublicationRetainsAcceptedPrivateIdentity protects the accepted baseline while its replacement awaits a decision.
+// TestCompletionPublicationRetainsAcceptedPrivateIdentity protects the accepted baseline while its replacement awaits a
+// decision.
 func TestCompletionPublicationRetainsAcceptedPrivateIdentity(t *testing.T) {
 	for _, accepted := range []bool{false, true} {
 		t.Run(fmt.Sprint(accepted), func(t *testing.T) {
@@ -73,7 +74,8 @@ end)
 	}
 }
 
-// TestCompletionCallbackFailureRestoresPrivateIdentity rejects paired registrations through the ordinary actor rollback path.
+// TestCompletionCallbackFailureRestoresPrivateIdentity rejects paired registrations through the ordinary actor rollback
+// path.
 func TestCompletionCallbackFailureRestoresPrivateIdentity(t *testing.T) {
 	e := commandAdmissionFixture(t)
 	installCompletionRegistration(e)

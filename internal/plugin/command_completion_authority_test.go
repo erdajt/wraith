@@ -96,8 +96,9 @@ func TestCompletionValidityRequiresExactExpectedInput(t *testing.T) {
 	}
 }
 
-// TestCompletionValidityRejectsRetiredAuthority checks native retirement independently of terminal context cancellation.
-// the sticky case sets the flag by hand to exercise its native consumer; accepted publication is a later gate.
+// TestCompletionValidityRejectsRetiredAuthority checks native retirement independently of terminal context
+// cancellation. the sticky case sets the flag by hand to exercise its native consumer; accepted publication is a later
+// gate.
 func TestCompletionValidityRejectsRetiredAuthority(t *testing.T) {
 	for _, state := range []string{"owner", "manager", "runtime", "sticky"} {
 		t.Run(state, func(t *testing.T) {

@@ -2,7 +2,8 @@ package plugin
 
 import "testing"
 
-// TestPublicDeferredGenerationsPersistAcrossConsumedIntervals counts only accepted captures through the actual serve loop.
+// TestPublicDeferredGenerationsPersistAcrossConsumedIntervals counts only accepted captures through the actual serve
+// loop.
 func TestPublicDeferredGenerationsPersistAcrossConsumedIntervals(t *testing.T) {
 	r := openTestRuntime(t, `local handle
 local function continuation(ctx)

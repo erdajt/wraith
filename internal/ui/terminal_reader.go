@@ -8,8 +8,8 @@ import (
 	"github.com/erdajt/wraith/internal/terminal"
 )
 
-// terminalText flattens retained terminal rows, omitting wide-cell continuations and trailing blanks. a line the terminal
-// wrapped is one line again, so that a private value in it is recognized.
+// terminalText flattens retained terminal rows, omitting wide-cell continuations and trailing blanks. a line the
+// terminal wrapped is one line again, so that a private value in it is recognized.
 func terminalText(s *terminal.Screen) string {
 	var lines []string
 	var line strings.Builder

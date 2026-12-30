@@ -7,7 +7,8 @@ import (
 	"testing"
 )
 
-// TestCleanupAdmissionRetryCapturesCurrentInput retries admission with the current workspace after queue pressure clears.
+// TestCleanupAdmissionRetryCapturesCurrentInput retries admission with the current workspace after queue pressure
+// clears.
 func TestCleanupAdmissionRetryCapturesCurrentInput(t *testing.T) {
 	a, original, notice := cleanupRoutingFixture(t)
 	release := fillAdmissionQueue(t, a)

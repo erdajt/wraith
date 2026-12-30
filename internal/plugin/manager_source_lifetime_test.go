@@ -61,7 +61,8 @@ func TestManagerRejectsChangedCachedSources(t *testing.T) {
 	}
 }
 
-// TestManagerReconfigurationDistinguishesUnexposedAndCachedModules preserves options changes without inventing hot reload.
+// TestManagerReconfigurationDistinguishesUnexposedAndCachedModules preserves options changes without inventing hot
+// reload.
 func TestManagerReconfigurationDistinguishesUnexposedAndCachedModules(t *testing.T) {
 	for _, mode := range []string{"unexposed", "cached", "failed"} {
 		t.Run(mode, func(t *testing.T) {

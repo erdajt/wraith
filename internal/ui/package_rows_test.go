@@ -51,8 +51,8 @@ func openedRows(a *App) string {
 	return strings.Join(rows, "\n")
 }
 
-// TestAPackageSaysWhatARowShows keeps what the user sees apart from what the assistant reads, and lets the row that says
-// how a job ended stand for the one that said it goes on, whether the tool waited for the job or answered at once.
+// TestAPackageSaysWhatARowShows keeps what the user sees apart from what the assistant reads, and lets the row that
+// says how a job ended stand for the one that said it goes on, whether the tool waited for the job or answered at once.
 func TestAPackageSaysWhatARowShows(t *testing.T) {
 	t.Run("waits", func(t *testing.T) { showsRows(t, shower) })
 	t.Run("answers", func(t *testing.T) {

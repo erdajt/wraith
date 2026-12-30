@@ -152,7 +152,8 @@ func TestContextReservesOutputAndKeepsInstructions(t *testing.T) {
 	}
 }
 
-// TestCompactionKeepsANoticeANotice tells the archivist a notice is the application's and never starts the kept turns at one.
+// TestCompactionKeepsANoticeANotice tells the archivist a notice is the application's and never starts the kept turns
+// at one.
 func TestCompactionKeepsANoticeANotice(t *testing.T) {
 	notice := session.Message{Role: "notice", Content: "command finished: exit 0"}
 	if got := Fragments([]session.Message{notice, {Role: "user", Content: "go on"}}, 4096); len(got) != 1 || !strings.Contains(got[0], "message 1, role=wraith") || !strings.Contains(got[0], "message 2, role=user") {

@@ -46,8 +46,8 @@ type Redirect struct {
 }
 
 // Word is one word as written from the byte First to the byte Last, both counted from one. text is there when the shell
-// makes exactly this one word of it. pattern still has $NAME, wildcards and a leading ~ in it, and is there when nothing
-// is run to get the word.
+// makes exactly this one word of it. pattern still has $NAME, wildcards and a leading ~ in it, and is there when
+// nothing is run to get the word.
 type Word struct {
 	First, Last   int
 	Text, Pattern *string

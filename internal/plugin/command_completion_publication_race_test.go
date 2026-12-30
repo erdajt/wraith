@@ -9,7 +9,8 @@ import (
 	"time"
 )
 
-// TestCompletionPublicationSerializesNativeRaces supplements deterministic orders with bounded real admission and commit races.
+// TestCompletionPublicationSerializesNativeRaces supplements deterministic orders with bounded real admission and
+// commit races.
 func TestCompletionPublicationSerializesNativeRaces(t *testing.T) {
 	for _, operation := range []string{"admit", "finish"} {
 		for round := range 8 {
@@ -77,7 +78,8 @@ func TestCompletionPublicationSerializesNativeRaces(t *testing.T) {
 	}
 }
 
-// TestCompletionPublicationCancelsChildrenAfterInstallingManifest allows reentry before acknowledgment without either native lock held.
+// TestCompletionPublicationCancelsChildrenAfterInstallingManifest allows reentry before acknowledgment without either
+// native lock held.
 func TestCompletionPublicationCancelsChildrenAfterInstallingManifest(t *testing.T) {
 	e, r, request := completionPublicationFixture(t, "replace")
 	var call *Invocation

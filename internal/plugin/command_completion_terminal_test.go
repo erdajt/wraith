@@ -24,7 +24,8 @@ func receiveCompletionTerminal(t *testing.T, call *Invocation) InvocationEvent {
 	return event
 }
 
-// TestNativeCompletionFinishCanonicalizesAndDetaches retains exact validated bytes independently of caller and reader buffers.
+// TestNativeCompletionFinishCanonicalizesAndDetaches retains exact validated bytes independently of caller and reader
+// buffers.
 func TestNativeCompletionFinishCanonicalizesAndDetaches(t *testing.T) {
 	for _, test := range []struct{ name, raw, canonical string }{
 		{"empty", " [ ] ", "[]"},
@@ -108,7 +109,8 @@ func TestNativeCompletionProtocolErrorsSettleOnce(t *testing.T) {
 	}
 }
 
-// TestNativeCompletionExplicitFailureAcceptsCompatibleData keeps bounded diagnostic semantics distinct from protocol rejection.
+// TestNativeCompletionExplicitFailureAcceptsCompatibleData keeps bounded diagnostic semantics distinct from protocol
+// rejection.
 func TestNativeCompletionExplicitFailureAcceptsCompatibleData(t *testing.T) {
 	for _, data := range []string{"", "null", `{"unused":true}`} {
 		t.Run(data, func(t *testing.T) {

@@ -8,8 +8,8 @@ import (
 	lua "github.com/yuin/gopher-lua"
 )
 
-// TestATokenStandsForOneStateOfAFile reads a file whole with its token, which is the same through a link and another once
-// anything about the file is.
+// TestATokenStandsForOneStateOfAFile reads a file whole with its token, which is the same through a link and another
+// once anything about the file is.
 func TestATokenStandsForOneStateOfAFile(t *testing.T) {
 	L := filesystemFixture(t)
 	root := L.GetGlobal("root").String()

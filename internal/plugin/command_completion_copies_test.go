@@ -91,7 +91,8 @@ func TestNativeCompletionUsesFixedDeadline(t *testing.T) {
 	}
 }
 
-// TestNativeCompletionSubmissionIgnoresForgedNoticeData enqueues the stored identity without executing its Lua callback.
+// TestNativeCompletionSubmissionIgnoresForgedNoticeData enqueues the stored identity without executing its Lua
+// callback.
 func TestNativeCompletionSubmissionIgnoresForgedNoticeData(t *testing.T) {
 	e, r, request := nativeCompletionFixture(t)
 	call, err := r.BeginInvocation(t.Context(), request)

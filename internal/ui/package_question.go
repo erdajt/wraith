@@ -11,7 +11,8 @@ import (
 )
 
 // packageDialog is what a package asks the user inside a call. it lives as long as the invocation it was made in and is
-// answered once: until its callback has run, its dialog stays without taking keys. rows is its body as wrapped for paper.
+// answered once: until its callback has run, its dialog stays without taking keys. rows is its body as wrapped for
+// paper.
 type packageDialog struct {
 	runtime  *plugin.Runtime
 	spec     plugin.Dialog

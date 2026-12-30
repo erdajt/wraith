@@ -61,8 +61,9 @@ func (a *App) queryRoom(query plugin.WorkspaceQuery) bool {
 	return unhurried(query) || reads < maxQueries
 }
 
-// askModel puts a package's question to the model of the conversation whose call it is made in, or of the one on screen.
-// it is a request of its own: no tools, nothing saved, nothing repeated, and the conversation goes on as it was.
+// askModel puts a package's question to the model of the conversation whose call it is made in, or of the one on
+// screen. it is a request of its own: no tools, nothing saved, nothing repeated, and the conversation goes on as it
+// was.
 func (a *App) askModel(state *workspaceQueryState) tea.Cmd {
 	c := cmp.Or(a.askedIn(state.query.Invocation), a.shown)
 	return a.within(c, func() tea.Cmd {

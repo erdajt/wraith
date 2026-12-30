@@ -218,8 +218,8 @@ func (a *App) openOutput(id, how string) tea.Cmd {
 // maxUnsettled bounds the jobs a package may leave unsettled in one conversation: an event carries every one of them.
 const maxUnsettled = 64
 
-// unsettled is the jobs of packages that ended in an open conversation and that their package has not settled. one whose
-// files are still looked at has not ended yet.
+// unsettled is the jobs of packages that ended in an open conversation and that their package has not settled. one
+// whose files are still looked at has not ended yet.
 func (a *App) unsettled() []runner.Record {
 	records := slices.Collect(maps.Values(a.pendingRuns))
 	if a.jobs != nil {

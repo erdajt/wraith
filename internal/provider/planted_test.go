@@ -65,10 +65,10 @@ func plant(v reflect.Value) bool {
 	return true
 }
 
-// TestAPlantedValueReachesNoProvider puts a private value into each field of a request and of a profile in turn, beside a
-// message that holds it too, and looks through all that a provider of each kind is given. the fields left out hold a word
-// of wraith's own or a setting of the user, never a text: the format, how long a model stays loaded, and the kind and the
-// name of the key of a profile.
+// TestAPlantedValueReachesNoProvider puts a private value into each field of a request and of a profile in turn, beside
+// a message that holds it too, and looks through all that a provider of each kind is given. the fields left out hold a
+// word of wraith's own or a setting of the user, never a text: the format, how long a model stays loaded, and the kind
+// and the name of the key of a profile.
 func TestAPlantedValueReachesNoProvider(t *testing.T) {
 	request := func() ollama.Request {
 		return ollama.Request{Model: "model", Messages: []session.Message{{Role: "system", Content: "help"}, {Role: "user", Content: "about " + planted}}}

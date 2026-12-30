@@ -101,8 +101,8 @@ func TestAPackagePlacesATextOnTheLineOfAShell(t *testing.T) {
 	}
 }
 
-// TestATextThatNoLineTookIsAnsweredOnce whether the package withdraws it, the terminal is closed, or the shell ends or is started again. until then the
-// terminal takes no other text.
+// TestATextThatNoLineTookIsAnsweredOnce whether the package withdraws it, the terminal is closed, or the shell ends or
+// is started again. until then the terminal takes no other text.
 func TestATextThatNoLineTookIsAnsweredOnce(t *testing.T) {
 	for act, told := range map[string]string{
 		"withdraw": "cancelled\n",

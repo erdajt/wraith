@@ -14,7 +14,8 @@ local function hold()
 end
 `
 
-// TestCompletionDispositionAcceptsOneOutcome allows returned items, one reply or a live hold, and nothing else alongside.
+// TestCompletionDispositionAcceptsOneOutcome allows returned items, one reply or a live hold, and nothing else
+// alongside.
 func TestCompletionDispositionAcceptsOneOutcome(t *testing.T) {
 	kept := []CompletionItem{{Text: "kept", From: 7, To: 17}}
 	for _, test := range []struct{ name, script, outcome string }{

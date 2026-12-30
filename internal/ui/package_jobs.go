@@ -22,8 +22,8 @@ type waitingJob struct {
 	work  *commandCaptureWork
 }
 
-// startJob starts a command for a package and answers with its id. a job that names the files it writes starts once they
-// are kept.
+// startJob starts a command for a package and answers with its id. a job that names the files it writes starts once
+// they are kept.
 func (a *App) startJob(state *workspaceQueryState) tea.Cmd {
 	query, call := state.query, a.callOf(state.query)
 	work, err := a.jobWork(query, call)
@@ -88,8 +88,8 @@ func (a *App) mayStart(call *toolCall) (err error) {
 	return err
 }
 
-// startWaitingJob keeps the files of the job that has waited longest and starts it. it waits for no prompt: a prompt may
-// be waiting for the call that starts the job.
+// startWaitingJob keeps the files of the job that has waited longest and starts it. it waits for no prompt: a prompt
+// may be waiting for the call that starts the job.
 func (a *App) startWaitingJob() tea.Cmd {
 	var cmds []tea.Cmd
 	for a.historyWork == nil && len(a.waitingJobs) > 0 {
@@ -119,8 +119,8 @@ func (a *App) observed(r runner.Record) bool {
 	return ready
 }
 
-// jobWork is what a package starts. inside a call it runs with what the call was prepared with. nobody is asked: packages
-// are code the user trusts, and a call has passed its gates before its tool runs.
+// jobWork is what a package starts. inside a call it runs with what the call was prepared with. nobody is asked:
+// packages are code the user trusts, and a call has passed its gates before its tool runs.
 func (a *App) jobWork(query plugin.WorkspaceQuery, call *toolCall) (*commandCaptureWork, error) {
 	if a.jobs == nil || a.demo {
 		return nil, errors.New("no command is run here")

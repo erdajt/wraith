@@ -7,7 +7,8 @@ import (
 	"time"
 )
 
-// TestCompletionSettlementPreservesCancellationPrecedence observes real canceled contexts before their terminal callback runs.
+// TestCompletionSettlementPreservesCancellationPrecedence observes real canceled contexts before their terminal
+// callback runs.
 func TestCompletionSettlementPreservesCancellationPrecedence(t *testing.T) {
 	for _, test := range []struct {
 		name, kind, data, message, reason string
@@ -58,7 +59,8 @@ func TestCompletionSettlementPreservesCancellationPrecedence(t *testing.T) {
 	}
 }
 
-// TestCompletionDeadlineDiagnosticSurvivesConsumption exercises a real parent deadline without waiting for the thirty-second budget.
+// TestCompletionDeadlineDiagnosticSurvivesConsumption exercises a real parent deadline without waiting for the
+// thirty-second budget.
 func TestCompletionDeadlineDiagnosticSurvivesConsumption(t *testing.T) {
 	_, r, request := nativeCompletionFixture(t)
 	ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
@@ -84,7 +86,8 @@ func TestCompletionDeadlineDiagnosticSurvivesConsumption(t *testing.T) {
 	}
 }
 
-// TestCompletionNativeStickyGuardSettlesWithoutCandidates checks the native consumer without claiming a publication producer.
+// TestCompletionNativeStickyGuardSettlesWithoutCandidates checks the native consumer without claiming a publication
+// producer.
 func TestCompletionNativeStickyGuardSettlesWithoutCandidates(t *testing.T) {
 	_, r, request := nativeCompletionFixture(t)
 	call, err := r.BeginInvocation(t.Context(), request)

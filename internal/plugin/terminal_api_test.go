@@ -8,7 +8,8 @@ import (
 	"github.com/erdajt/wraith/internal/config"
 )
 
-// TestLuaOpensATerminalAsABufferAnyWindowCanShow stages a shell as a buffer, sizes windows on it by ratio and refuses what it cannot take.
+// TestLuaOpensATerminalAsABufferAnyWindowCanShow stages a shell as a buffer, sizes windows on it by ratio and refuses
+// what it cannot take.
 func TestLuaOpensATerminalAsABufferAnyWindowCanShow(t *testing.T) {
 	directory := t.TempDir()
 	source := `

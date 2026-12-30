@@ -104,7 +104,8 @@ func ClosesFence(line, mark string) bool {
 	return !indented(line) && strings.HasPrefix(trim, mark) && strings.Trim(trim, mark[:1]+" \t") == ""
 }
 
-// indented reports whether a line stands too far in to be a fence. a tab reaches the fourth column from wherever it stands.
+// indented reports whether a line stands too far in to be a fence. a tab reaches the fourth column from wherever it
+// stands.
 func indented(line string) bool {
 	space := line[:len(line)-len(strings.TrimLeft(line, " \t"))]
 	return len(space) > 3 || strings.Contains(space, "\t")

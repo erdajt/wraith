@@ -101,7 +101,8 @@ func TestManagerLoadsImportedLocalDependenciesRelativeToConfig(t *testing.T) {
 	}
 }
 
-// TestManagerPublicInstallAdoptsMissingCodeAndPinsLoadedUpdates distinguishes first installation from source replacement.
+// TestManagerPublicInstallAdoptsMissingCodeAndPinsLoadedUpdates distinguishes first installation from source
+// replacement.
 func TestManagerPublicInstallAdoptsMissingCodeAndPinsLoadedUpdates(t *testing.T) {
 	source, _ := managerGitFixture(t)
 	version := func(label string) string {

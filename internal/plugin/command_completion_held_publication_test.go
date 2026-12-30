@@ -8,8 +8,9 @@ import (
 	"testing"
 )
 
-// TestCompletionPublicationUsesAcceptedReservations preserves held work while permanently revoking stale suggestion authority.
-// the held phase runs the native sweep consumer by hand, without claiming actor consumption of the existing hold.
+// TestCompletionPublicationUsesAcceptedReservations preserves held work while permanently revoking stale suggestion
+// authority. the held phase runs the native sweep consumer by hand, without claiming actor consumption of the existing
+// hold.
 func TestCompletionPublicationUsesAcceptedReservations(t *testing.T) {
 	for _, phase := range []string{"held", "queued", "same transaction"} {
 		t.Run(phase, func(t *testing.T) {
@@ -61,7 +62,8 @@ func TestCompletionPublicationUsesAcceptedReservations(t *testing.T) {
 	}
 }
 
-// TestCompletionRejectedTransitionsChooseTheAcceptedHold distinguishes rejected birth from a restored accepted reservation.
+// TestCompletionRejectedTransitionsChooseTheAcceptedHold distinguishes rejected birth from a restored accepted
+// reservation.
 func TestCompletionRejectedTransitionsChooseTheAcceptedHold(t *testing.T) {
 	for _, operation := range []string{"birth", "resume"} {
 		t.Run(operation, func(t *testing.T) {
@@ -96,7 +98,8 @@ func TestCompletionRejectedTransitionsChooseTheAcceptedHold(t *testing.T) {
 	}
 }
 
-// TestCompletionPublicationPreservesFirstTerminalCause includes canceled contexts whose native terminal callback has not run.
+// TestCompletionPublicationPreservesFirstTerminalCause includes canceled contexts whose native terminal callback has
+// not run.
 func TestCompletionPublicationPreservesFirstTerminalCause(t *testing.T) {
 	for _, terminal := range []bool{false, true} {
 		t.Run(fmt.Sprint(terminal), func(t *testing.T) {

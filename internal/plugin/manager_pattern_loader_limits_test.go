@@ -6,7 +6,8 @@ import (
 	"testing"
 )
 
-// TestManagerPatternCaptureUsesRealLoaderAtCapacity admits maximum cohorts with actual package state and generation lookups.
+// TestManagerPatternCaptureUsesRealLoaderAtCapacity admits maximum cohorts with actual package state and generation
+// lookups.
 func TestManagerPatternCaptureUsesRealLoaderAtCapacity(t *testing.T) {
 	r := openManagerRuntime(t, `local declarations, rows, members, patterns, indices = {}, {}, {}, {}, {}
 for index = 1, 512 do

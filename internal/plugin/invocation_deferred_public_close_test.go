@@ -10,7 +10,8 @@ import (
 	"time"
 )
 
-// TestPublicRuntimeCloseDiscardsCleanupObligations waits for VM destruction before checking that trusted cleanup never ran.
+// TestPublicRuntimeCloseDiscardsCleanupObligations waits for VM destruction before checking that trusted cleanup never
+// ran.
 func TestPublicRuntimeCloseDiscardsCleanupObligations(t *testing.T) {
 	for _, issued := range []bool{false, true} {
 		t.Run(map[bool]string{false: "held", true: "issued"}[issued], func(t *testing.T) {

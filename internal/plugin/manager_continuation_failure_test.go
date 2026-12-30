@@ -36,7 +36,8 @@ end)
 	}
 }
 
-// TestManagerContinuationFailedAttemptCanBeWokenAgain retries through actual event, schedule and publication boundaries.
+// TestManagerContinuationFailedAttemptCanBeWokenAgain retries through actual event, schedule and publication
+// boundaries.
 func TestManagerContinuationFailedAttemptCanBeWokenAgain(t *testing.T) {
 	for _, mode := range []string{"error", "deadline", "rejection", "discard"} {
 		t.Run(mode, func(t *testing.T) {

@@ -75,7 +75,8 @@ wraith.commands.create("invalid-cancel", function()
 end)`, fault))
 }
 
-// TestManagerPatternActivationRejectsRetiredGenerations validates the cohort before, between and after real setup callbacks.
+// TestManagerPatternActivationRejectsRetiredGenerations validates the cohort before, between and after real setup
+// callbacks.
 func TestManagerPatternActivationRejectsRetiredGenerations(t *testing.T) {
 	for _, stage := range []string{"before", "refresh", "between", "after"} {
 		t.Run(stage, func(t *testing.T) {

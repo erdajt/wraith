@@ -95,7 +95,8 @@ func TestCommandCatalogResolvesExactVisibleClaims(t *testing.T) {
 	}
 }
 
-// TestCommandCatalogRejectsStaleAliasEffects compares the lookup claim even when the original canonical remains visible.
+// TestCommandCatalogRejectsStaleAliasEffects compares the lookup claim even when the original canonical remains
+// visible.
 func TestCommandCatalogRejectsStaleAliasEffects(t *testing.T) {
 	a := commandCatalogFixture(t)
 	old, _ := a.pluginManifest.LookupCommand("Probe")
@@ -129,7 +130,8 @@ func TestNativeCatalogRemainsAvailableWithoutLua(t *testing.T) {
 	}
 }
 
-// TestCatalogHelpListsOnlyExecutableClaims shows visible aliases without exposing hidden declarations or virtual parents.
+// TestCatalogHelpListsOnlyExecutableClaims shows visible aliases without exposing hidden declarations or virtual
+// parents.
 func TestCatalogHelpListsOnlyExecutableClaims(t *testing.T) {
 	a := commandCatalogFixture(t)
 	items := a.helpItems()

@@ -157,8 +157,8 @@ func (m *Manager) Stop(id, cause string) bool {
 	return true
 }
 
-// CancelTurn stops, on behalf of cause, the agent requests a turn is still waiting on.
-// a job the turn no longer waits on runs in the background until it is stopped by name, and a delegated task outlives its turn.
+// CancelTurn stops, on behalf of cause, the agent requests a turn is still waiting on. a job the turn no longer waits
+// on runs in the background until it is stopped by name, and a delegated task outlives its turn.
 func (m *Manager) CancelTurn(session, generation, cause string, waited func(id string) bool) {
 	if generation == "" {
 		return

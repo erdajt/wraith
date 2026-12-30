@@ -6,7 +6,8 @@ import (
 	"testing"
 )
 
-// TestManagerPatternReplayPreservesSubjectAndListenerCohort activates real packages and replays only their new listeners.
+// TestManagerPatternReplayPreservesSubjectAndListenerCohort activates real packages and replays only their new
+// listeners.
 func TestManagerPatternReplayPreservesSubjectAndListenerCohort(t *testing.T) {
 	for _, test := range []struct {
 		name, declaration string

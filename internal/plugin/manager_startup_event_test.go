@@ -8,7 +8,8 @@ import (
 	"testing"
 )
 
-// TestManagerStartupReplaysEarlyEventsToOwnedInitAndSetup keeps unrelated nested registrations out of the replay cohort.
+// TestManagerStartupReplaysEarlyEventsToOwnedInitAndSetup keeps unrelated nested registrations out of the replay
+// cohort.
 func TestManagerStartupReplaysEarlyEventsToOwnedInitAndSetup(t *testing.T) {
 	source, _ := managerGitFixture(t)
 	module := `wraith.events.on("test.early", function(ctx)

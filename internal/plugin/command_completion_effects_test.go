@@ -99,7 +99,8 @@ return { { text = "kept", from = 7, to = 17 } }`)
 	requireCompletionItems(t, r, call, result, request.Completion.Query, []CompletionItem{{Text: "kept", From: 7, To: 17}})
 }
 
-// TestCompletionEffectsFailWhenUncaught fails the request once and keeps nothing the completer staged before the refusal.
+// TestCompletionEffectsFailWhenUncaught fails the request once and keeps nothing the completer staged before the
+// refusal.
 func TestCompletionEffectsFailWhenUncaught(t *testing.T) {
 	e, r, request := completionActorFixture(t, scriptedCompleter, "")
 	for name, call := range map[string]string{

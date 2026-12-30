@@ -104,7 +104,8 @@ func TestAStoppedTurnKeepsItsCount(t *testing.T) {
 	}
 }
 
-// TestAConversationWaitsForAResultThatIsNotReady does not report before it was told everything, also when it is stopped.
+// TestAConversationWaitsForAResultThatIsNotReady does not report before it was told everything, also when it is
+// stopped.
 func TestAConversationWaitsForAResultThatIsNotReady(t *testing.T) {
 	for _, waiting := range []bool{true, false} {
 		a := fixture(t)

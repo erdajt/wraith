@@ -17,8 +17,8 @@ func shown(a *App) string {
 	return strings.Join(rows, "\n")
 }
 
-// TestToolCallsReadAsRowsInsideOneAnswer draws a read an older build stored and a waited command as rows under the answer that asked,
-// and keeps everything the assistant writes until the user speaks again under one header.
+// TestToolCallsReadAsRowsInsideOneAnswer draws a read an older build stored and a waited command as rows under the
+// answer that asked, and keeps everything the assistant writes until the user speaks again under one header.
 func TestToolCallsReadAsRowsInsideOneAnswer(t *testing.T) {
 	a := fixture(t)
 	a.focus = "chat"

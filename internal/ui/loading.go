@@ -79,7 +79,8 @@ func contextKey(cfg config.Config, model string) string {
 	return cfg.Provider + " " + cfg.Host + " " + model
 }
 
-// rememberedContexts reads the contexts found for models before: fitted for a local one, reported with a reply for others.
+// rememberedContexts reads the contexts found for models before: fitted for a local one, reported with a reply for
+// others.
 func rememberedContexts(path string) map[string]int {
 	remembered := map[string]int{}
 	if data, err := fsutil.ReadLimit(path, 1<<20); err == nil {
@@ -100,7 +101,8 @@ func rememberContext(path, key string, capacity int) {
 	}
 }
 
-// learnWindow takes the context a provider reported with a reply as the model's own, for a model no context is named for.
+// learnWindow takes the context a provider reported with a reply as the model's own, for a model no context is named
+// for.
 func (a *App) learnWindow(window int) {
 	if window <= 0 || window == a.Info.ContextWindow || a.Config.Providers[a.Config.Provider].Kind == "ollama" {
 		return

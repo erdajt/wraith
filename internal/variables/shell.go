@@ -61,8 +61,8 @@ func (s Snapshot) Shell(command string) (string, error) {
 	return command, nil
 }
 
-// taking lists the words of a command that may hold a reference. after >& a value can close the output and leave the rest
-// of it as a word of its own.
+// taking lists the words of a command that may hold a reference. after >& a value can close the output and leave the
+// rest of it as a word of its own.
 func taking(c shell.Command) []shell.Word {
 	words := slices.Clone(c.Words[min(1, len(c.Words)):])
 	for _, assignment := range c.Assignments {

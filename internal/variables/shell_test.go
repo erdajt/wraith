@@ -108,7 +108,8 @@ func TestShellRedirectAndUnrelatedSyntaxRemainIntact(t *testing.T) {
 	}
 }
 
-// TestAFilledInCommandHidesItsValues finds a value again in the command it was put into, and in one an older wraith wrote.
+// TestAFilledInCommandHidesItsValues finds a value again in the command it was put into, and in one an older wraith
+// wrote.
 func TestAFilledInCommandHidesItsValues(t *testing.T) {
 	for value, older := range map[string]string{"it's $ecret": `"it's \$ecret"`, "a`b'c": "\"a\\`b'c\"", `pa"ss'wd\`: `"pa\"ss'wd\\"`, "plain word": "'plain word'", "8080": "8080"} {
 		s := NewSnapshot([]Entry{{Name: "T", Value: value}}, nil)

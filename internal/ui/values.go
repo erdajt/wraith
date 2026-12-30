@@ -158,8 +158,9 @@ func (a *App) valuesSource() string {
 	return fmt.Sprintf("%p %s %d", a.plugins, p.Lease, p.Revision)
 }
 
-// askValues puts the question to the package. its answer, or why there is none, takes on what waits in the conversation.
-// when something changed or the package was loaded again meanwhile, the question is put once more in the same time.
+// askValues puts the question to the package. its answer, or why there is none, takes on what waits in the
+// conversation. when something changed or the package was loaded again meanwhile, the question is put once more in the
+// same time.
 func (a *App) askValues() (tea.Cmd, error) {
 	v := &a.provided
 	if v.asking == nil {

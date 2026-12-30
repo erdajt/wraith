@@ -67,7 +67,8 @@ else exercise() end`); err != nil {
 	}
 }
 
-// TestModuleRequireFallbackKeepsNativeCacheSemantics preserves false reloads, source cache writes and argument coercion.
+// TestModuleRequireFallbackKeepsNativeCacheSemantics preserves false reloads, source cache writes and argument
+// coercion.
 func TestModuleRequireFallbackKeepsNativeCacheSemantics(t *testing.T) {
 	for _, resolver := range []bool{false, true} {
 		t.Run(map[bool]string{false: "native", true: "miss"}[resolver], func(t *testing.T) {

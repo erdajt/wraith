@@ -40,7 +40,8 @@ func TestNativeCompletionSharesInvocationCapacity(t *testing.T) {
 	}
 }
 
-// TestNativeCompletionCanceledAdmissionAllocatesNothing preserves counters for canceled callers and unavailable runtimes.
+// TestNativeCompletionCanceledAdmissionAllocatesNothing preserves counters for canceled callers and unavailable
+// runtimes.
 func TestNativeCompletionCanceledAdmissionAllocatesNothing(t *testing.T) {
 	for _, state := range []string{"caller canceled", "runtime canceled", "manager closed"} {
 		t.Run(state, func(t *testing.T) {

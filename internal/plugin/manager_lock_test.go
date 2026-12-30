@@ -7,7 +7,8 @@ import (
 	"testing"
 )
 
-// TestManagerLockPreservesExactBaselineAndRejectsCorruption validates stored data through the same source policy as specs.
+// TestManagerLockPreservesExactBaselineAndRejectsCorruption validates stored data through the same source policy as
+// specs.
 func TestManagerLockPreservesExactBaselineAndRejectsCorruption(t *testing.T) {
 	directory := t.TempDir()
 	lock := filepath.Join(directory, "wraith-lock.json")

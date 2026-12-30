@@ -19,7 +19,8 @@ import (
 	"github.com/erdajt/wraith/internal/session"
 )
 
-// starter is a package that starts what its command is given and says when it was refused, and a tool that does the same.
+// starter is a package that starts what its command is given and says when it was refused, and a tool that does the
+// same.
 const starter = `
 package.preload.starter = function() return { setup = function()
  wraith.events.on("jobs_changed", function(ctx)
@@ -454,7 +455,8 @@ func TestATurnGoesOnBeforeItsJobHasEnded(t *testing.T) {
 	}
 }
 
-// TestADroppedCallStartsNoJob refuses what its tool still asks for, instead of running it for the conversation on screen.
+// TestADroppedCallStartsNoJob refuses what its tool still asks for, instead of running it for the conversation on
+// screen.
 func TestADroppedCallStartsNoJob(t *testing.T) {
 	a, _ := working(t)
 	makes(a, "work", `{"command":"true"}`)
@@ -470,7 +472,8 @@ func TestADroppedCallStartsNoJob(t *testing.T) {
 	}
 }
 
-// TestAStopLeavesAJobTheTurnWentOnWithout ends only what the turn still waits for, also before the early answer is stored.
+// TestAStopLeavesAJobTheTurnWentOnWithout ends only what the turn still waits for, also before the early answer is
+// stored.
 func TestAStopLeavesAJobTheTurnWentOnWithout(t *testing.T) {
 	a, _ := working(t)
 	signal, open := latch(t)

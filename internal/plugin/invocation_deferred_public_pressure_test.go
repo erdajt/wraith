@@ -6,7 +6,8 @@ import (
 	"testing"
 )
 
-// TestPublicCleanupQueuePressureRetainsItsTypedClaim retries actual cleanup execution or scalar disposal after a held publication.
+// TestPublicCleanupQueuePressureRetainsItsTypedClaim retries actual cleanup execution or scalar disposal after a held
+// publication.
 func TestPublicCleanupQueuePressureRetainsItsTypedClaim(t *testing.T) {
 	for _, discard := range []bool{false, true} {
 		t.Run(map[bool]string{false: "execute", true: "discard"}[discard], func(t *testing.T) {
@@ -63,7 +64,8 @@ func TestPublicCleanupQueuePressureRetainsItsTypedClaim(t *testing.T) {
 	}
 }
 
-// TestPublicCleanupSurvivesUnrelatedAcceptedPublication bypasses ordinary registry epochs without bypassing its owned native claim.
+// TestPublicCleanupSurvivesUnrelatedAcceptedPublication bypasses ordinary registry epochs without bypassing its owned
+// native claim.
 func TestPublicCleanupSurvivesUnrelatedAcceptedPublication(t *testing.T) {
 	r := publicDeferredFixture(t)
 	original, start := beginTestInvocation(t, r, `{"array":[],"object":{},"value":null}`)

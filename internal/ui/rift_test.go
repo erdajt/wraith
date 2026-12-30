@@ -186,7 +186,8 @@ func TestRiftOwnsTheShellsAndTheirNormalMode(t *testing.T) {
 	}
 }
 
-// TestRiftSideShellSharesTheBodyWithTheConversation checks the side shell is a split the focus and window keys work around.
+// TestRiftSideShellSharesTheBodyWithTheConversation checks the side shell is a split the focus and window keys work
+// around.
 func TestRiftSideShellSharesTheBodyWithTheConversation(t *testing.T) {
 	l := riftApp(t, `{}`)
 	a := l.a
@@ -272,7 +273,8 @@ func TestRiftSharesTheSelectionAndTakesTwoEscapesReadAsOne(t *testing.T) {
 	}
 }
 
-// TestRiftStopsRestartingAShellThatKeepsEndingHoweverLongItWaits holds the limit when the delay is longer than the window it counts in.
+// TestRiftStopsRestartingAShellThatKeepsEndingHoweverLongItWaits holds the limit when the delay is longer than the
+// window it counts in.
 func TestRiftStopsRestartingAShellThatKeepsEndingHoweverLongItWaits(t *testing.T) {
 	l := riftApp(t, `{ command = { "/bin/sh", "-c", "exit 0" }, restart = { limit = 1, delay = 3000 } }`)
 	a := l.a
@@ -290,7 +292,8 @@ func TestRiftWithoutShellsSaysSo(t *testing.T) {
 	l.until("the answer", func() bool { return strings.Contains(l.a.notice, "rift has no shell to show") })
 }
 
-// TestASnippetWaitsForTheShellThatIsShown stages a saved command in a shell kept across a reload, and keeps the word on it.
+// TestASnippetWaitsForTheShellThatIsShown stages a saved command in a shell kept across a reload, and keeps the word on
+// it.
 func TestASnippetWaitsForTheShellThatIsShown(t *testing.T) {
 	l := riftApp(t, `{}`)
 	a := l.a
@@ -315,7 +318,8 @@ func TestASnippetWaitsForTheShellThatIsShown(t *testing.T) {
 	}
 }
 
-// TestAShellBesideTheConversationClosesThePageOverIt opens a side shell while an extension's page floats: the page goes.
+// TestAShellBesideTheConversationClosesThePageOverIt opens a side shell while an extension's page floats: the page
+// goes.
 func TestAShellBesideTheConversationClosesThePageOverIt(t *testing.T) {
 	directory := os.Getenv("WRAITH_RIFT_SOURCE")
 	if directory == "" {

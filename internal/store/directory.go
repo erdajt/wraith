@@ -27,7 +27,8 @@ func SameDirectory(left, right string) bool {
 	return left != "" && right != "" && canonicalDirectory(left) == canonicalDirectory(right)
 }
 
-// ListDirectory lists the directory's own sessions, without those another session started, and preserves listing errors.
+// ListDirectory lists the directory's own sessions, without those another session started, and preserves listing
+// errors.
 func (s Store) ListDirectory(directory string) ([]session.Session, error) {
 	all, err := s.List()
 

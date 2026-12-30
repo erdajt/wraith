@@ -37,7 +37,8 @@ wraith.prompt.set("cleanup applied")`)
 	}
 }
 
-// TestPublicCleanupEncodingFailureDisposesWithoutExecution retries only native disposal after permanent admission failure.
+// TestPublicCleanupEncodingFailureDisposesWithoutExecution retries only native disposal after permanent admission
+// failure.
 func TestPublicCleanupEncodingFailureDisposesWithoutExecution(t *testing.T) {
 	a, call := publicCleanupFixture(t, `error("discarded cleanup executed")`)
 	a.plugins.AbortInvocation(call.ID, context.Canceled)

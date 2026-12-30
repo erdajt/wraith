@@ -7,8 +7,8 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-// decoder takes the quotes off a word. it stops being exact where the shell would put something else in place of what is
-// written.
+// decoder takes the quotes off a word. it stops being exact where the shell would put something else in place of what
+// is written.
 type decoder struct {
 	text                   strings.Builder
 	exact                  bool

@@ -7,7 +7,8 @@ import (
 	"time"
 )
 
-// TestPublicDeferredResumeCannotReviveCanceledNativeWork settles original authority while the actual resume publication is pending.
+// TestPublicDeferredResumeCannotReviveCanceledNativeWork settles original authority while the actual resume publication
+// is pending.
 func TestPublicDeferredResumeCannotReviveCanceledNativeWork(t *testing.T) {
 	for _, accepted := range []bool{false, true} {
 		t.Run(map[bool]string{false: "rejected", true: "accepted"}[accepted], func(t *testing.T) {
@@ -27,7 +28,8 @@ func TestPublicDeferredResumeCannotReviveCanceledNativeWork(t *testing.T) {
 	}
 }
 
-// TestPublicModelToolDefersAndResumesWithOriginalArguments exercises the tool binding rather than a provider-only substitute.
+// TestPublicModelToolDefersAndResumesWithOriginalArguments exercises the tool binding rather than a provider-only
+// substitute.
 func TestPublicModelToolDefersAndResumesWithOriginalArguments(t *testing.T) {
 	r := openTestRuntime(t, `local handle
 wraith.tools.register("deferred_tool", {

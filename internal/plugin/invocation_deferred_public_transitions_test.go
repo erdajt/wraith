@@ -6,7 +6,8 @@ import (
 	"testing"
 )
 
-// TestPublicDeferredTerminalConflictRejectsTheWholeCallback reaches validation through each installed transition in both orders.
+// TestPublicDeferredTerminalConflictRejectsTheWholeCallback reaches validation through each installed transition in
+// both orders.
 func TestPublicDeferredTerminalConflictRejectsTheWholeCallback(t *testing.T) {
 	for _, operation := range []string{"defer", "resume", "cancel_deferred"} {
 		for _, first := range []bool{false, true} {
@@ -61,7 +62,8 @@ end)`)
 	}
 }
 
-// TestPublicDeferredCancelRemovesSameTransactionResume accepts cleanup debt while removing every runnable receipt for that hold.
+// TestPublicDeferredCancelRemovesSameTransactionResume accepts cleanup debt while removing every runnable receipt for
+// that hold.
 func TestPublicDeferredCancelRemovesSameTransactionResume(t *testing.T) {
 	for _, resume := range []bool{false, true} {
 		t.Run(map[bool]string{false: "capture then cancel", true: "capture resume cancel"}[resume], func(t *testing.T) {

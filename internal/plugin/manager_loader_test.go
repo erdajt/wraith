@@ -74,7 +74,8 @@ func TestManagerLoaderOwnsInitActivationAndDependencyCleanup(t *testing.T) {
 	}
 }
 
-// TestManagerLazyCommandRetriesAfterFailedAndRejectedActivation preserves the original trigger across both rollback paths.
+// TestManagerLazyCommandRetriesAfterFailedAndRejectedActivation preserves the original trigger across both rollback
+// paths.
 func TestManagerLazyCommandRetriesAfterFailedAndRejectedActivation(t *testing.T) {
 	r := openManagerRuntime(t, `local loader, attempts= nil,0
  package.preload.app=function() return {setup=function()

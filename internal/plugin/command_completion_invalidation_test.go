@@ -8,7 +8,8 @@ import (
 	lua "github.com/yuin/gopher-lua"
 )
 
-// TestCompletionPublicationInvalidatesOnlyAcceptedMismatches follows real overlays, rejection and exact identity restoration.
+// TestCompletionPublicationInvalidatesOnlyAcceptedMismatches follows real overlays, rejection and exact identity
+// restoration.
 func TestCompletionPublicationInvalidatesOnlyAcceptedMismatches(t *testing.T) {
 	for _, operation := range []string{"replace", "delete", "alias", "literal", "unrelated"} {
 		for _, outcome := range []string{"live", "finished", "failed"} {
@@ -102,7 +103,8 @@ func TestCompletionPublicationInvalidatesOnlyAcceptedMismatches(t *testing.T) {
 	}
 }
 
-// TestCompletionPublicationTracksSeparateCompleter invalidates a changed completer even when the entire execution binding stays identical.
+// TestCompletionPublicationTracksSeparateCompleter invalidates a changed completer even when the entire execution
+// binding stays identical.
 func TestCompletionPublicationTracksSeparateCompleter(t *testing.T) {
 	for _, accepted := range []bool{false, true} {
 		t.Run(fmt.Sprint(accepted), func(t *testing.T) {

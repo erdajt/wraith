@@ -46,7 +46,8 @@ end}`), 0o600); err != nil {
 	}
 }
 
-// TestManagerAdoptsCommittedInstallAfterRejectedStoreCompletion retains disk publication without accepting registrations.
+// TestManagerAdoptsCommittedInstallAfterRejectedStoreCompletion retains disk publication without accepting
+// registrations.
 func TestManagerAdoptsCommittedInstallAfterRejectedStoreCompletion(t *testing.T) {
 	source, _ := managerGitFixture(t)
 	if err := os.Mkdir(filepath.Join(source, "lua"), 0o700); err != nil {

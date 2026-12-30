@@ -5,7 +5,8 @@ import (
 	"testing"
 )
 
-// TestManagerPatternCaptureRetainsJSONKindsAcrossRetry decodes a fresh original envelope after a failed consumer mutates it.
+// TestManagerPatternCaptureRetainsJSONKindsAcrossRetry decodes a fresh original envelope after a failed consumer
+// mutates it.
 func TestManagerPatternCaptureRetainsJSONKindsAcrossRetry(t *testing.T) {
 	r := openManagerRuntime(t, `local json = wraith.json
 local subscribe = wraith.events.on

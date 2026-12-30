@@ -81,7 +81,8 @@ wraith.plugins.load("cover")
 	}
 }
 
-// TestCommandAdmissionChecksReplacementBeforeReclaim preserves duplicate checks while permitting hidden same-owner reuse.
+// TestCommandAdmissionChecksReplacementBeforeReclaim preserves duplicate checks while permitting hidden same-owner
+// reuse.
 func TestCommandAdmissionChecksReplacementBeforeReclaim(t *testing.T) {
 	e := commandAdmissionFixture(t)
 	if err := e.L.DoString(`

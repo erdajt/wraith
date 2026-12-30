@@ -6,7 +6,8 @@ import (
 	"testing"
 )
 
-// TestPublicDeferredBirthPublicationSeparatesNativeCancellation keeps rejected Lua births from creating cleanup obligations.
+// TestPublicDeferredBirthPublicationSeparatesNativeCancellation keeps rejected Lua births from creating cleanup
+// obligations.
 func TestPublicDeferredBirthPublicationSeparatesNativeCancellation(t *testing.T) {
 	for _, accepted := range []bool{false, true} {
 		for _, ended := range []bool{false, true} {
@@ -58,7 +59,8 @@ func TestPublicDeferredBirthPublicationSeparatesNativeCancellation(t *testing.T)
 	}
 }
 
-// TestPublicDeferredCancellationWaitsForPublication makes rejected cancellation retryable unless native authority ended independently.
+// TestPublicDeferredCancellationWaitsForPublication makes rejected cancellation retryable unless native authority ended
+// independently.
 func TestPublicDeferredCancellationWaitsForPublication(t *testing.T) {
 	for _, accepted := range []bool{false, true} {
 		for _, ended := range []bool{false, true} {

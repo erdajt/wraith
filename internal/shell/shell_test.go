@@ -9,8 +9,8 @@ import (
 	"testing"
 )
 
-// drawn writes what was read on one line: a word as "text", as ~pattern~ when the shell puts something in, or as ? when it
-// runs something for it; an inner command between brackets, and a star after source that is not simple.
+// drawn writes what was read on one line: a word as "text", as ~pattern~ when the shell puts something in, or as ? when
+// it runs something for it; an inner command between brackets, and a star after source that is not simple.
 func drawn(s Source) string {
 	word := func(w Word) string {
 		switch {
@@ -49,8 +49,8 @@ func drawn(s Source) string {
 	return strings.Join(commands, "; ")
 }
 
-// TestSourceIsReadAsItRuns lists every command a piece of source holds, wherever it stands, and says of each word how much
-// of it is certain.
+// TestSourceIsReadAsItRuns lists every command a piece of source holds, wherever it stands, and says of each word how
+// much of it is certain.
 func TestSourceIsReadAsItRuns(t *testing.T) {
 	for source, want := range map[string]string{
 		`ls -la 'a b' "c d" e\ f`:          `"ls" "-la" "a b" "c d" "e f"`,
@@ -148,7 +148,8 @@ func TestWordsAreWhatBashMakes(t *testing.T) {
 	}
 }
 
-// TestQuotedTextStaysOneWord writes text that every shell gives back as it is, also where digits would name a descriptor.
+// TestQuotedTextStaysOneWord writes text that every shell gives back as it is, also where digits would name a
+// descriptor.
 func TestQuotedTextStaysOneWord(t *testing.T) {
 	texts := []string{"", "plain/path-1.go:2", "8080", "if", "a b", "it's", `a"b\c`, "a\nb\tc", "`x`", "$(x) $HOME", "*?[a]{b,c}", "~", "#x", "=ls", "-n", "é", "\\"}
 	for _, name := range []string{"sh", "bash", "zsh"} {

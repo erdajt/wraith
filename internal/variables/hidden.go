@@ -11,8 +11,8 @@ import (
 	"unicode/utf8"
 )
 
-// Hidden holds the private values the program knows. it only grows: a value that was private once stays hidden until the
-// program ends, in every conversation and in every copy of a snapshot taken before.
+// Hidden holds the private values the program knows. it only grows: a value that was private once stays hidden until
+// the program ends, in every conversation and in every copy of a snapshot taken before.
 type Hidden struct {
 	lock    sync.RWMutex
 	entries []Entry

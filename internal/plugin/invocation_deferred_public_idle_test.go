@@ -8,7 +8,8 @@ import (
 	"time"
 )
 
-// TestPublicDeferredCleanupArrivesWhileServeIsIdle proves native settlement wakes the actual actor without another callback.
+// TestPublicDeferredCleanupArrivesWhileServeIsIdle proves native settlement wakes the actual actor without another
+// callback.
 func TestPublicDeferredCleanupArrivesWhileServeIsIdle(t *testing.T) {
 	for _, reason := range []string{"completed", "canceled", "failed", "released", "expired"} {
 		t.Run(reason, func(t *testing.T) {

@@ -23,7 +23,8 @@ func requireCompletionItems(t *testing.T, r *Runtime, call *Invocation, result R
 	}
 }
 
-// requireCompletionFailure checks an uncaught reply error: nothing is staged and the request fails once with that cause.
+// requireCompletionFailure checks an uncaught reply error: nothing is staged and the request fails once with that
+// cause.
 func requireCompletionFailure(t *testing.T, call *Invocation, result Result, message string) {
 	t.Helper()
 	if result.Err == nil || !strings.Contains(result.Err.Error(), message) || len(result.Effects) != 0 {

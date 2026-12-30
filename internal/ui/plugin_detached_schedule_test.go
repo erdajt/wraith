@@ -8,7 +8,8 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 )
 
-// TestDetachedScheduleUsesFreshWorkspaceAfterParentCancellation preserves accepted work without inheriting its producer.
+// TestDetachedScheduleUsesFreshWorkspaceAfterParentCancellation preserves accepted work without inheriting its
+// producer.
 func TestDetachedScheduleUsesFreshWorkspaceAfterParentCancellation(t *testing.T) {
 	a := pluginFixture(t, `
 wraith.providers.register("custom", {

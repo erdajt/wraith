@@ -86,7 +86,8 @@ func cloneManifest(m Manifest) Manifest {
 	return m
 }
 
-// cloneConfig detaches a configuration. values nested inside a provider's extra options stay shared; they are only read.
+// cloneConfig detaches a configuration. values nested inside a provider's extra options stay shared; they are only
+// read.
 func cloneConfig(c config.Config) config.Config {
 	c.Keymaps, c.Clipboard = slices.Clone(c.Keymaps), slices.Clone(c.Clipboard)
 	c.Editor, c.Shell = slices.Clone(c.Editor), slices.Clone(c.Shell)

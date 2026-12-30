@@ -6,7 +6,8 @@ import (
 	"testing"
 )
 
-// TestPreparedCommandsPreserveConcurrentSurfaceWrites serializes commits without losing unrelated reservations or mirror updates.
+// TestPreparedCommandsPreserveConcurrentSurfaceWrites serializes commits without losing unrelated reservations or
+// mirror updates.
 func TestPreparedCommandsPreserveConcurrentSurfaceWrites(t *testing.T) {
 	r, call := preparedCommandFixture(t)
 	c := r.Manifest().Config

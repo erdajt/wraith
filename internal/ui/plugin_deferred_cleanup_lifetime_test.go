@@ -44,7 +44,8 @@ func TestPublicCleanupConsumptionSurvivesFailure(t *testing.T) {
 	}
 }
 
-// TestPublicCleanupCannotOutliveItsCreator checks pending delivery and already returned effects against real owner retirement.
+// TestPublicCleanupCannotOutliveItsCreator checks pending delivery and already returned effects against real owner
+// retirement.
 func TestPublicCleanupCannotOutliveItsCreator(t *testing.T) {
 	for _, delivered := range []bool{false, true} {
 		t.Run(map[bool]string{false: "pending notice", true: "returned effects"}[delivered], func(t *testing.T) {

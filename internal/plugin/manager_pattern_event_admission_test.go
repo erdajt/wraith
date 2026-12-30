@@ -55,7 +55,8 @@ func TestManagerPatternEventReceiptCapacityRollsBackWorker(t *testing.T) {
 	managerCommand(t, r, "inspect", "0")
 }
 
-// TestManagerPatternEventOccurrencesKeepSeparateReceipts preserves both original payloads under reverse completion delivery.
+// TestManagerPatternEventOccurrencesKeepSeparateReceipts preserves both original payloads under reverse completion
+// delivery.
 func TestManagerPatternEventOccurrencesKeepSeparateReceipts(t *testing.T) {
 	r := openPatternRuntime(t, patternDeclarations, false)
 	before := managerCommand(t, r, "subscriber", "")

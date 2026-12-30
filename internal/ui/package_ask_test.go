@@ -102,8 +102,8 @@ func TestAGateLetsTheModelJudge(t *testing.T) {
 	}
 }
 
-// TestAQuestionToTheModelEndsWithItsReason closes the request when nobody waits for it any more, and says why there is no
-// answer when somebody does.
+// TestAQuestionToTheModelEndsWithItsReason closes the request when nobody waits for it any more, and says why there is
+// no answer when somebody does.
 func TestAQuestionToTheModelEndsWithItsReason(t *testing.T) {
 	for name, c := range map[string]struct {
 		key, told string
