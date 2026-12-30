@@ -41,7 +41,6 @@ look at wraith::HOST
       "properties": {
         "title": {
           "type": "string",
-          "maxLength": 60,
           "description": "three to six words naming the step; the user sees it while the command runs"
         },
         "command": {

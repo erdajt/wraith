@@ -38,7 +38,6 @@
           },
           "title": {
             "description": "three to six words naming the step; the user sees it while the command runs",
-            "maxLength": 60,
             "type": "string"
           }
         },

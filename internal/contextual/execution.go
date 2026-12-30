@@ -19,9 +19,6 @@ type CommandRequest struct {
 	Title      string `json:"title,omitempty"`
 }
 
-// maxTitle bounds a title to what fits beside a command on one row.
-const maxTitle = 60
-
 var (
 	slot        = regexp.MustCompile(`<[A-Za-z][A-Za-z0-9_-]*>|\{\{\s*[A-Za-z_][A-Za-z0-9_-]*\s*\}\}`)
 	stub        = regexp.MustCompile(`\b(?:YOUR_[A-Z_]+|REPLACE_ME|TARGET_IP_OR_HOST)\b`)
@@ -87,27 +84,10 @@ func RequestedCommand(content string) (*CommandRequest, error) {
 
 // Command reads the command a call asks for.
 func Command(call session.Call) (*CommandRequest, error) {
-	request, err := decodeRequest(string(call.Arguments))
-	if err == nil {
-		request.Title = short(request.Title)
-	}
-	return request, err
+	return decodeRequest(string(call.Arguments))
 }
 
-// cutReference is a reference to a private value at the end of a text, where a cut may have shortened its name.
-var cutReference = regexp.MustCompile(`wraith::[A-Z0-9_]*$`)
-
-// short makes a title one line that fits on a row. it comes after private values are hidden, which it could cut in two,
-// and leaves a reference out that it would cut: a shorter name is one nobody set.
-func short(title string) string {
-	line := []rune(strings.Join(strings.FieldsFunc(title, func(c rune) bool { return unicode.IsControl(c) || unicode.IsSpace(c) }), " "))
-	if len(line) > maxTitle {
-		return cutReference.ReplaceAllString(string(line[:maxTitle-1]), "") + "…"
-	}
-	return string(line)
-}
-
-// decodeRequest validates command text and its required reason. a title is never a reason to refuse the command.
+// decodeRequest validates command text and its required reason.
 func decodeRequest(text string) (*CommandRequest, error) {
 	var r CommandRequest
 	if err := decodeObject(text, &r); err != nil {

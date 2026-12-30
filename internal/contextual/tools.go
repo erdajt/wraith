@@ -57,14 +57,6 @@ func (r *ToolRequest) modernize() {
 	*r = ToolRequest{Tool: "extension", Name: name, Arguments: data}
 }
 
-// command reads the command a request asks for, or nothing when it is one for another tool.
-func (r *ToolRequest) command() (*CommandRequest, error) {
-	if r.Name != CommandTool {
-		return nil, nil
-	}
-	return decodeRequest(string(r.Arguments))
-}
-
 // ModernizeTools rewrites the requests an older build stored in an assistant message in today's shape: a command in
 // a block of its own, and a tool with its fields beside its name.
 // it is for the history sent to the model, which then finds no shape there to copy that is gone.
@@ -97,14 +89,7 @@ func ModernizeTools(content string) string {
 	return out.String()
 }
 
-// RequestedTool extracts one complete tool request without granting execution authority. a command with a value to
-// fill in is an example.
-func RequestedTool(content string) (*ToolRequest, error) {
-	request, _, err := requestedTool(content)
-	return request, err
-}
-
-// requestedTool is RequestedTool with the block it was found in.
+// requestedTool finds the one complete tool request of an answer and the block it was found in.
 func requestedTool(content string) (request *ToolRequest, found commandSection, err error) {
 	for _, section := range commandSections(content, "wraith-tool") {
 		if !section.complete || section.suggestion {
@@ -124,13 +109,6 @@ func requestedTool(content string) (request *ToolRequest, found commandSection, 
 		}
 		if err := modeltool.ValidateArguments(decoded.Arguments); err != nil {
 			return nil, found, err
-		}
-		command, err := decoded.command()
-		if err != nil {
-			return nil, found, err
-		}
-		if command != nil && unfilled(command.Command) {
-			continue
 		}
 
 		if request != nil {

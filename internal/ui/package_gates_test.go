@@ -183,7 +183,8 @@ func TestAGateMaySayWhatTheUserSaidInstead(t *testing.T) {
 	}
 }
 
-// TestWhatTheUserSaidInsteadIsKept when they stop the turn, or want to leave, before the answer of the gate is acted on.
+// TestWhatTheUserSaidInsteadIsKept when they stop the turn, or want to leave, before the answer of the gate is acted
+// on.
 func TestWhatTheUserSaidInsteadIsKept(t *testing.T) {
 	for _, how := range []string{"cancel", "clear", "quit"} {
 		a, _ := scoped(t)
@@ -299,8 +300,8 @@ func TestAToolLooksBeforeItsCallIsDecidedOn(t *testing.T) {
 	}
 }
 
-// TestAGateIsKnownByNoOtherName refuses a call whose gate was removed while it was asked, also where the tool that looks
-// first or the approval could be taken for it.
+// TestAGateIsKnownByNoOtherName refuses a call whose gate was removed while it was asked, also where the tool that
+// looks first or the approval could be taken for it.
 func TestAGateIsKnownByNoOtherName(t *testing.T) {
 	for _, name := range []string{"looks", "approval"} {
 		a, _ := scoped(t)
@@ -483,7 +484,7 @@ func TestAGateSaysWhetherTheUserFollows(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			a := pluginFixture(t, inlineTools+c.gates)
 			a.gates = nil
-			a.Config.Execution.Mode, a.Config.Execution.ToolCalls = "manual", 1
+			a.Config.Execution.ToolCalls = 1
 			modelCalls(a, func(string) string { return "noted" })
 			a.generation, a.agentStopped, a.toolCalls = session.ID(), false, 1
 			if a.compactsUnasked() != c.alone || strings.Contains(a.callsSection(), "at most 1") != c.limited {

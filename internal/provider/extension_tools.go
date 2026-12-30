@@ -3,6 +3,7 @@ package provider
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 
 	"github.com/erdajt/wraith/internal/contextual"
 	"github.com/erdajt/wraith/internal/modeltool"
@@ -21,16 +22,16 @@ func (c *Client) offerTools(request ollama.Request, native, replayed bool) (stri
 	for _, offer := range request.Offers {
 		tools = append(tools, ollama.Tool{Type: "function", Function: ollama.Function{Name: offer.Name, Description: offer.Description, Parameters: offer.Parameters}})
 		definitions = append(definitions, offer.Definition)
-		if offer.Name == contextual.CommandTool {
-			continue
+		if c.Variables.Contains(offer.Name) {
+			return "", nil, errors.New("private variable collides with the name of a tool; give it another value")
 		}
-
-		if c.Variables.Contains(offer.Name) || c.Variables.Contains(offer.Description) {
-			return "", nil, errors.New("private variable collides with extension tool metadata")
+		collides := fmt.Errorf("private variable collides with the description of the tool %s; give it another value", offer.Name)
+		if c.Variables.Contains(offer.Description) {
+			return "", nil, collides
 		}
 		_, err := modeltool.TransformArguments(offer.Parameters, func(value string) (string, error) {
 			if c.Variables.Contains(value) {
-				return "", errors.New("private variable collides with extension tool schema")
+				return "", collides
 			}
 			return value, nil
 		})
@@ -39,7 +40,7 @@ func (c *Client) offerTools(request ollama.Request, native, replayed bool) (stri
 		}
 	}
 
-	form := contextual.CallForm(native, replayed, request.OneCall)
+	form := contextual.CallForm(native, replayed)
 	if native {
 		return form, tools, nil
 	}
@@ -50,7 +51,7 @@ func (c *Client) offerTools(request ollama.Request, native, replayed bool) (stri
 // validateArguments checks both symbolic and redacted values against the rules of a tool.
 // the id of a known job travels as the id it is, as it does in the stored request.
 func (c *Client) validateArguments(offer ollama.Offer, arguments json.RawMessage, request ollama.Request) error {
-	if _, err := offer.Check(arguments); err != nil {
+	if err := offer.Check(arguments); err != nil {
 		return err
 	}
 	redacted, err := modeltool.TransformArguments(arguments, func(value string) (string, error) {
@@ -65,6 +66,5 @@ func (c *Client) validateArguments(offer ollama.Offer, arguments json.RawMessage
 	if err != nil {
 		return err
 	}
-	_, err = offer.Check(redacted)
-	return err
+	return offer.Check(redacted)
 }

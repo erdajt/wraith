@@ -106,7 +106,6 @@ func answers(a *App) []session.Message {
 // thing the assistant reads, nothing asks, no job starts, and a private value in the reply stays a reference.
 func TestToolAnsweredInPlaceRepliesWithoutApprovalOrJob(t *testing.T) {
 	a := pluginFixture(t, inlineTools)
-	a.Config.Execution.Mode = "manual"
 	a.environmentCommand("set TARGET=first.example", false)
 	a.popup = nil
 	seen := modelCalls(a, func(string) string { return "noted" })
@@ -155,7 +154,6 @@ func TestToolAnsweredInPlaceTellsTheAssistantWhenItFails(t *testing.T) {
 func TestToolsAnsweredInPlaceSpendTheTurnsCallBudget(t *testing.T) {
 	a := pluginFixture(t, inlineTools)
 	seen := requests(a)
-	a.Config.Execution.Mode = "auto"
 	a.generation, a.agentStopped = session.ID(), false
 	a.toolCalls = a.Config.Execution.ToolCalls
 	calls(a, "lookup", `{"key":"alpha"}`)
@@ -217,8 +215,8 @@ func TestToolReplyWaitsForASelectionAndLeavesADraftAlone(t *testing.T) {
 	}
 }
 
-// TestToolReplyOfAnotherTurnIsDropped discards a call, and a reply that still arrives, across every change of owner.
-// a stop says once that the call was made. a change of mode is none: tools are called in every mode that takes requests.
+// TestToolReplyOfAnotherTurnIsDropped discards a call, and a reply that still arrives, across every change of owner. a
+// stop says once that the call was made. a change of mode is none: tools are called in every mode that takes requests.
 func TestToolReplyOfAnotherTurnIsDropped(t *testing.T) {
 	for _, change := range []string{"stop", "session", "turn", "request", "close"} {
 		t.Run(change, func(t *testing.T) {
@@ -367,7 +365,8 @@ func TestToolReplyCarriesEveryPendingNotice(t *testing.T) {
 	}
 }
 
-// TestNoticesAreStoredWhileAToolReplyIsHeldBack keeps a finished command visible even though the reply cannot be sent yet.
+// TestNoticesAreStoredWhileAToolReplyIsHeldBack keeps a finished command visible even though the reply cannot be sent
+// yet.
 func TestNoticesAreStoredWhileAToolReplyIsHeldBack(t *testing.T) {
 	a := held(t)
 	seen := requests(a)
@@ -442,7 +441,8 @@ func TestExtensionStopsAJobOfTheCallingConversation(t *testing.T) {
 
 }
 
-// TestExtensionCannotStopAnotherConversationsJobByNamingItsOwn refuses a stop for a job the named conversation does not have.
+// TestExtensionCannotStopAnotherConversationsJobByNamingItsOwn refuses a stop for a job the named conversation does not
+// have.
 func TestExtensionCannotStopAnotherConversationsJobByNamingItsOwn(t *testing.T) {
 	a := pluginFixture(t, inlineTools)
 	seen := modelCalls(a, func(string) string { return "noted" })

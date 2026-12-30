@@ -117,10 +117,8 @@ func TestUnclearToolRequestsAreNotNamed(t *testing.T) {
 // TestAnAnswerThatEndsEarlyKeepsAllButItsRequests leaves examples and talk about requests in the text.
 func TestAnAnswerThatEndsEarlyKeepsAllButItsRequests(t *testing.T) {
 	example := "scan it:\n```wraith-run\n{\"command\":\"nmap <TARGET>\",\"reason\":\"look\"}\n```\nthen"
-	asTool := "scan it:\n```wraith-tool\n{\"tool\":\"extension\",\"name\":\"request_command\",\"arguments\":{\"command\":\"nmap <TARGET>\",\"reason\":\"look\"}}\n```\nthen"
 	for content, want := range map[string]string{
 		example: example,
-		asTool:  asTool,
 		"wraith-run is the marker.\nit has two fields.":                            "wraith-run is the marker.\nit has two fields.",
 		"hello\n\n```wraith-run\n{\"command\":\"rm -r build":                       "hello",
 		"hello\n\nwraith-tool {\"tool\":\"extension\",\"name\":\"wri":              "hello",

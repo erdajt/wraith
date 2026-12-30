@@ -74,7 +74,7 @@ func cliEvent(data []byte, result *ollama.Response, emit func(ollama.Response)) 
 	switch event.Type {
 	case "stream_event":
 		if event.Event.Block.Type == "tool_use" || event.Event.Block.Type == "server_tool_use" {
-			return errors.New("cli attempted native tools; use wraith command requests instead")
+			return errors.New("cli attempted native tools; use wraith tool requests instead")
 		}
 		chunk.Message.Content = event.Event.Delta.Text
 		chunk.Message.Thinking = event.Event.Delta.Thinking

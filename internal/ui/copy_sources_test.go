@@ -75,7 +75,7 @@ func TestDraftCopySourcesRetainRawVisibleBytes(t *testing.T) {
 				t.Fatal(err)
 			}
 			a.partial = session.Message{Role: "assistant", Content: "wraith-run " + string(arguments)}
-			a.startDrafts(nil)
+			draftsCommands(a).startDrafts(nil)
 			show(a, a.partial.Content)
 			found := false
 			for _, row := range a.transcript(20) {

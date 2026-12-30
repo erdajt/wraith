@@ -330,19 +330,15 @@ func TestStructuredEvidenceSurvivesProviderRedaction(t *testing.T) {
 	}
 }
 
-func TestPrivateValueCannotCorruptStaticExecutionSchema(t *testing.T) {
-	c := config.Default()
-	client := New(c)
-	client.Variables = variables.NewSnapshot([]variables.Entry{{Name: "FIELD", Value: "command"}}, nil)
-	request := ollama.Request{Offers: offers(nil), Model: "test", Messages: contextual.Messages(session.New("test"), contextual.Prompt{User: "the private value is command"})}
-	_, prepared, err := client.privateRequest(request)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	content := prepared.Messages[0].Content
-	if !strings.Contains(content, contextual.CallForm(false, false, false)) || !strings.Contains(content, `"required":["command","reason"]`) || !strings.Contains(content, "private value is wraith::FIELD") {
-		t.Fatalf("policy schema corrupted: %s", content)
+// TestAPrivateValueInTheDescriptionOfAToolSendsNothing nor one in its name, and says which tool, instead of changing what the tool takes.
+func TestAPrivateValueInTheDescriptionOfAToolSendsNothing(t *testing.T) {
+	for value, why := range map[string]string{"concrete": "the description of the tool request_command", "request_command": "the name of a tool; give it another value"} {
+		client := New(config.Default())
+		client.Variables = variables.NewSnapshot([]variables.Entry{{Name: "FIELD", Value: value}}, nil)
+		request := ollama.Request{Offers: offers(nil), Model: "test", Messages: contextual.Messages(session.New("test"), contextual.Prompt{User: "look around"})}
+		if _, _, err := client.privateRequest(request); err == nil || !strings.Contains(err.Error(), why) {
+			t.Fatalf("got %v", err)
+		}
 	}
 }
 

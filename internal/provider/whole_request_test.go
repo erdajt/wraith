@@ -95,15 +95,16 @@ func readable(t *testing.T, request ollama.Request) string {
 	return out.String()
 }
 
-// TestTheInstructionsOfEveryKindOfRequestAreRecorded keeps what the provider adds to a request for each way to make calls.
+// TestTheInstructionsOfEveryKindOfRequestAreRecorded keeps what the provider adds to a request for each way to make
+// calls.
 func TestTheInstructionsOfEveryKindOfRequestAreRecorded(t *testing.T) {
-	for _, name := range []string{"native", "native-one", "unreplayed", "text", "text-none"} {
+	for _, name := range []string{"native", "unreplayed", "text", "text-none"} {
 		t.Run(name, func(t *testing.T) {
 			form, rest, _ := strings.Cut(name, "-")
 			c, private, request := recordedRequest()
 			client := New(c)
 			client.Variables = private
-			request.Offers, request.OneCall = offers(recordedTools(t)), rest == "one"
+			request.Offers = offers(recordedTools(t))
 			if rest == "none" {
 				request.Offers = nil
 			}

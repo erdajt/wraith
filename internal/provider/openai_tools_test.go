@@ -204,8 +204,4 @@ func TestSeveralNativeCallsOfOneAnswerComeInTheirOrder(t *testing.T) {
 	if second, err := contextual.Command(result.Calls[1]); err != nil || second.Command != "printf two" {
 		t.Fatalf("the second call: %+v %v", second, err)
 	}
-	request.OneCall = true
-	if _, err := client.Chat(t.Context(), request, nil); err == nil || !strings.Contains(err.Error(), "exactly one native action") {
-		t.Fatalf("several calls outside agent mode: %v", err)
-	}
 }

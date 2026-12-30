@@ -24,7 +24,7 @@ func TestPreviewRetainsSourceControlsWithoutExecutingThem(t *testing.T) {
 			case "diff":
 				a.showDiff("source", strings.ReplaceAll(source, "\x00", ""), source)
 			case "draft":
-				a.startDrafts(nil)
+				draftsCommands(a).startDrafts(nil)
 				arguments, err := json.Marshal(map[string]string{"command": source})
 				if err != nil {
 					t.Fatal(err)

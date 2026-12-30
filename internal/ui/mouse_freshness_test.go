@@ -80,7 +80,7 @@ func TestMouseGuardAdvancesLivePrefixesAndKeepsOrigin(t *testing.T) {
 			a := fixture(t)
 			a.width, a.height, a.busy = 80, 40, true
 			a.partial = session.Message{Role: "assistant", Content: "first"}
-			a.startDrafts(nil)
+			draftsCommands(a).startDrafts(nil)
 			if change == "native before refresh" {
 				a.partial.Content = ""
 				a.takeDrafts(streamMsg{Chunk: ollama.Response{Drafts: []ollama.CallDelta{{Name: "request_command", Arguments: `{"command":"first`}}}})
@@ -222,7 +222,7 @@ func TestMouseProjectionKeepsOnlyOriginalSourceExtents(t *testing.T) {
 			a := fixture(t)
 			a.width, a.height, a.busy = 80, 40, true
 			a.partial = session.Message{Role: "assistant", Content: test.before}
-			a.startDrafts(nil)
+			draftsCommands(a).startDrafts(nil)
 			show(a, a.partial.Content)
 			snapshot, guard := mouseGuardFixture(t, a)
 			show(a, test.before+test.append)
@@ -284,7 +284,7 @@ func TestMouseProjectionRejectsEqualPaintWithChangedCopy(t *testing.T) {
 	a := fixture(t)
 	a.busy = true
 	a.partial = session.Message{Role: "assistant", Content: `wraith-run {"command":"\tword"}`}
-	a.startDrafts(nil)
+	draftsCommands(a).startDrafts(nil)
 	show(a, a.partial.Content)
 	var before, after rendered
 	for _, row := range a.transcript(75) {

@@ -57,7 +57,7 @@ func TestDraftRejectUsesRenderedSource(t *testing.T) {
 			x := 2
 			switch change {
 			case "retry":
-				a.startDrafts(a.drafts)
+				draftsCommands(a).startDrafts(a.drafts)
 			case "field":
 				a.drafts.sources[0].projection.field = "arguments"
 			case "completed":

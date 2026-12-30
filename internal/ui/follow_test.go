@@ -176,7 +176,7 @@ func TestAWindowThatTakesTheCursorShowsIt(t *testing.T) {
 
 func TestDraftFollowIgnoresUnchangedAndRemovedSources(t *testing.T) {
 	a := long(t)
-	a.startDrafts(nil)
+	draftsCommands(a).startDrafts(nil)
 	d := a.drafts
 	d.refresh("ordinary prose")
 	if d.revision != 0 {
@@ -193,7 +193,7 @@ func TestDraftFollowIgnoresUnchangedAndRemovedSources(t *testing.T) {
 		func() { d.refresh("prose") },
 		func() { a.endDrafts("generated", "prose") },
 		func() { d.calls[0].seen = false; d.refresh("prose") },
-		func() { a.startDrafts(nil) },
+		func() { draftsCommands(a).startDrafts(nil) },
 		func() { a.drafts = nil },
 	} {
 		previous := d.revision

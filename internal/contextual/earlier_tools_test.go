@@ -29,7 +29,7 @@ var earlierShapes = []struct{ stored, name, arguments string }{
 func TestRequestsInAnEarlierShapeAreCallsToTheToolOfThatName(t *testing.T) {
 	t.Parallel()
 	for _, shape := range earlierShapes {
-		request, err := RequestedTool(fenced(shape.stored))
+		request, err := askedTool(fenced(shape.stored))
 		if err != nil || request == nil || request.Tool != "extension" || request.Name != shape.name || string(request.Arguments) != shape.arguments || request.ID != "" {
 			t.Fatalf("%s was read as %+v %v", shape.stored, request, err)
 		}
@@ -42,12 +42,12 @@ func TestRequestsInAnEarlierShapeAreCallsToTheToolOfThatName(t *testing.T) {
 		`{"tool":"task_output","id":"` + taskID + `","pattern":"x","regex":true}`: `{"id":"` + taskID + `","pattern":"x","regex":true}`,
 		`{"tool":"task_search","id":"` + taskID + `"}`:                            `{"id":"` + taskID + `"}`,
 	} {
-		if request, err := RequestedTool(fenced(stored)); err != nil || request == nil || string(request.Arguments) != arguments {
+		if request, err := askedTool(fenced(stored)); err != nil || request == nil || string(request.Arguments) != arguments {
 			t.Fatalf("%s lost a field: %+v %v", stored, request, err)
 		}
 	}
 	for _, body := range []string{`{"tool":"execute","id":"` + taskID + `"}`, `{"tool":"task_output","id":"` + taskID + `","name":"other"}`, `{"tool":"extension","name":"inspect","arguments":{},"id":"` + taskID + `"}`} {
-		if request, err := RequestedTool(fenced(body)); err == nil || request != nil {
+		if request, err := askedTool(fenced(body)); err == nil || request != nil {
 			t.Errorf("%s was accepted as %+v", body, request)
 		}
 	}
@@ -57,16 +57,12 @@ func TestRequestsInAnEarlierShapeAreCallsToTheToolOfThatName(t *testing.T) {
 func TestReadingAndStoppingJobsIsLeftToPackages(t *testing.T) {
 	t.Parallel()
 	call := []session.Call{{Name: "task_output", Arguments: json.RawMessage(`{"id":"` + taskID + `","offset":3}`)}}
-	if err := CheckCalls(offering("agent", nil), "", call); err == nil {
+	if err := CheckCalls(offering(t), "", call); err == nil {
 		t.Fatal("a call to a tool nothing offers was accepted")
 	}
-	catalog, err := modeltool.NewCatalog([]modeltool.Definition{{Name: "task_output", Parameters: json.RawMessage(`{"type":"object","required":["id"],"properties":{"id":{"type":"string"},"offset":{"type":"integer"}},"additionalProperties":false}`)}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	err = CheckCalls(offering("agent", catalog), "", call)
+	err := CheckCalls(offering(t, modeltool.Definition{Name: "task_output", Parameters: json.RawMessage(`{"type":"object","required":["id"],"properties":{"id":{"type":"string"},"offset":{"type":"integer"}},"additionalProperties":false}`)}), "", call)
 	content := Put(session.Message{Role: "assistant", Call: &call[0]})
-	request, parseErr := RequestedTool(content)
+	request, parseErr := askedTool(content)
 	if err != nil || parseErr != nil || request == nil || request.Tool != "extension" || request.Name != "task_output" || string(request.Arguments) != `{"id":"`+taskID+`","offset":3}` {
 		t.Fatalf("a call to an offered tool did not normalise: %q %v %v", content, err, parseErr)
 	}
@@ -85,7 +81,7 @@ func TestStoredBlocksFromOlderBuildsDisplayAndTravelInTodaysShape(t *testing.T) 
 		if !strings.HasPrefix(sent, "before\n```wraith-tool\n"+today+"\n```") || !strings.HasSuffix(sent, "after") {
 			t.Fatalf("stored block travels as %q, want %s", sent, today)
 		}
-		if request, err := RequestedTool(sent); err != nil || request == nil {
+		if request, err := askedTool(sent); err != nil || request == nil {
 			t.Fatalf("rewritten block is not a valid request: %v", err)
 		}
 		if again := ModernizeTools(sent); again != sent {
@@ -94,7 +90,8 @@ func TestStoredBlocksFromOlderBuildsDisplayAndTravelInTodaysShape(t *testing.T) 
 	}
 }
 
-// TestEveryOldBlockOfAnAnswerIsRewritten takes them in the order they stand in, also those in the block of the other kind.
+// TestEveryOldBlockOfAnAnswerIsRewritten takes them in the order they stand in, also those in the block of the other
+// kind.
 func TestEveryOldBlockOfAnAnswerIsRewritten(t *testing.T) {
 	poll, today := earlierShapes[0], commandBlock("ls")
 	content := fenced(poll.stored) + "\none\n```wraith-run\n{\"command\":\"ls\",\"reason\":\"look\"}\n```\ntwo\n```wraith-run\n" + poll.stored + "\n```\n" + fenced(`{"command":"ls","reason":"look"}`)

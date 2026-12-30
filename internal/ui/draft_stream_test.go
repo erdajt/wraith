@@ -5,15 +5,25 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/erdajt/wraith/internal/contextual"
 	"github.com/erdajt/wraith/internal/modeltool"
 	"github.com/erdajt/wraith/internal/ollama"
+	"github.com/erdajt/wraith/internal/plugin"
 	"github.com/erdajt/wraith/internal/session"
 )
+
+// draftsCommands lets an app draw a command while it is being written, as the package that runs commands has it.
+func draftsCommands(a *App) *App {
+	tools := slices.DeleteFunc(slices.Clone(a.pluginManifest.Tools), func(tool plugin.ToolDefinition) bool { return tool.Name == contextual.CommandTool })
+	a.pluginManifest.Tools = append(tools, plugin.ToolDefinition{Name: contextual.CommandTool, Preview: plugin.ToolPreview{Subject: "/title", Text: "/command"}})
+	return a
+}
 
 func TestDraftStreamRefreshesBeforeNativeCompletion(t *testing.T) {
 	a := pluginFixture(t, `
@@ -124,11 +134,7 @@ wraith.plugins.load("wraith.command", {}, { name = "command" })`, commandRoots(t
 				if i > 1 && a.inspection != inspected {
 					failure = errors.New("later bytes replaced the inspected request")
 				}
-				wantActivity := "preparing request_command"
-				if i == 3 {
-					wantActivity += " · check"
-				}
-				if a.statusSnapshot()["activity"] != wantActivity {
+				if a.statusSnapshot()["activity"] != "preparing request_command" {
 					failure = errors.New("live request did not publish its actual preparation activity")
 				}
 				if !a.busy || a.drafts.status != "" || a.taken() != nil || a.popup != nil || len(a.jobs.Snapshot()) != 0 || len(a.Session.Messages) != 1 {
@@ -209,18 +215,18 @@ wraith.commands.create("recipe", function()
 	register("/replacement")
 end)`)
 	a.Client = a.providerClient(a.Config)
-	a.startDrafts(nil)
+	draftsCommands(a).startDrafts(nil)
 	first := a.drafts
 	input := draftSource{name: "drafted", arguments: `{"body":"old selection","replacement":"new selection"}`}
 	applyPluginEvents(t, a, a.runCommand("recipe"))
 	if a.pluginManifest.Tools[0].Preview.Text != "/replacement" || first.project(input, nil).projection.body != "old selection" {
 		t.Fatal("accepted publication changed the in-flight recipe")
 	}
-	a.startDrafts(first)
+	draftsCommands(a).startDrafts(first)
 	if a.drafts.project(input, nil).projection.body != "old selection" {
 		t.Fatal("repair reinterpreted the request's frozen recipe")
 	}
-	a.startDrafts(nil)
+	draftsCommands(a).startDrafts(nil)
 	if a.drafts.project(input, nil).projection.body != "new selection" {
 		t.Fatal("new request did not capture the accepted recipe")
 	}
@@ -228,7 +234,7 @@ end)`)
 
 func TestDraftStreamBoundsAndSnapshots(t *testing.T) {
 	a := fixture(t)
-	a.startDrafts(nil)
+	draftsCommands(a).startDrafts(nil)
 	first := a.takeDrafts(streamMsg{Chunk: ollama.Response{Drafts: []ollama.CallDelta{
 		{Index: -1}, {Index: ollama.MaxCalls}, {Index: 0, Name: "same", Arguments: "first"}, {Index: ollama.MaxCalls - 1, Name: "same", Arguments: "last"},
 	}}})
@@ -263,7 +269,7 @@ func TestDraftStreamBoundsAndSnapshots(t *testing.T) {
 
 func TestDraftStreamRetryCancellationAndReplacement(t *testing.T) {
 	a := fixture(t)
-	a.startDrafts(nil)
+	draftsCommands(a).startDrafts(nil)
 	old := a.drafts
 	a.receive(streamMsg{Chunk: ollama.Response{Message: session.Message{Content: "first"}}})
 	a.receive(streamMsg{Retry: 1})
@@ -296,11 +302,11 @@ func TestDraftStreamRetryCancellationAndReplacement(t *testing.T) {
 
 func TestDraftStreamRefreshStaysWithItsConversation(t *testing.T) {
 	a := fixture(t)
-	a.startDrafts(nil)
+	draftsCommands(a).startDrafts(nil)
 	shown := a.drafts
 	other := &conversation{Session: session.New("other"), Client: a.Client, streamSerial: 1}
 	a.within(other, func() tea.Cmd {
-		a.startDrafts(nil)
+		draftsCommands(a).startDrafts(nil)
 		a.partial.Content = "unfinished"
 		a.takeDrafts(streamMsg{Chunk: ollama.Response{Message: session.Message{Content: "unfinished"}}})
 		return nil

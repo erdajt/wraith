@@ -18,7 +18,6 @@ func quilled(t *testing.T, work func(a *App, call func(tool, arguments string) (
 	a := pluginFixture(t, `require("quill").setup()`, shippedRoot(t, "quill", "WRAITH_QUILL_SOURCE", "quill"))
 	a.Directory = t.TempDir()
 	a.Config.Terminal.Directory = a.Directory
-	a.Config.Execution.Mode = "auto"
 	a.Config = a.Config.WithModelContext(a.Session.Model, 1<<17)
 	modelCalls(a, func(string) string { return "noted" })
 	runWorkspace(t, a, a.announceReady(), func(ctx context.Context, loop func(func() tea.Cmd)) error {

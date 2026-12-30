@@ -13,32 +13,30 @@ import (
 
 func TestBudgetMatchesPreparedTransportForEachProtocol(t *testing.T) {
 	for _, kind := range []string{"ollama", "openai", "anthropic"} {
-		for _, mode := range []string{"agent", "blocks"} {
-			for _, capabilities := range [][]string{nil, {"tools"}} {
-				t.Run(fmt.Sprint(kind, "/", mode, "/", capabilities), func(t *testing.T) {
-					c := config.Default()
-					c.Provider, c.Execution.Mode, c.ReplyLimit = kind, mode, 2048
-					client := New(c)
-					req := ollama.Request{Offers: offers(nil), OneCall: mode == "blocks", PrivateInventory: true, Capabilities: capabilities, Messages: contextual.Messages(session.New("test"), contextual.Prompt{User: "preserve this fact"}), Options: ollama.Options{Predict: c.ReplyLimit}}
-					input, err := client.Estimate(req)
-					if err != nil {
-						t.Fatal(err)
-					}
-					req.Options.Context = input + c.ReplyLimit + 128
-					_, prepared, err := client.privateRequest(req)
-					if err != nil || !requestFits(prepared) {
-						t.Fatalf("exact-fit request rejected: %v", err)
-					}
-					prepared.Options.Context--
-					if requestFits(prepared) {
-						t.Fatal("overflow accepted by transport")
-					}
-					var overflow *ContextError
-					if err := CheckContext(input, c.ReplyLimit, prepared.Options.Context); !errors.As(err, &overflow) {
-						t.Fatalf("missing typed overflow: %v", err)
-					}
-				})
-			}
+		for _, capabilities := range [][]string{nil, {"tools"}} {
+			t.Run(fmt.Sprint(kind, "/", capabilities), func(t *testing.T) {
+				c := config.Default()
+				c.Provider, c.ReplyLimit = kind, 2048
+				client := New(c)
+				req := ollama.Request{Offers: offers(nil), PrivateInventory: true, Capabilities: capabilities, Messages: contextual.Messages(session.New("test"), contextual.Prompt{User: "preserve this fact"}), Options: ollama.Options{Predict: c.ReplyLimit}}
+				input, err := client.Estimate(req)
+				if err != nil {
+					t.Fatal(err)
+				}
+				req.Options.Context = input + c.ReplyLimit + 128
+				_, prepared, err := client.privateRequest(req)
+				if err != nil || !requestFits(prepared) {
+					t.Fatalf("exact-fit request rejected: %v", err)
+				}
+				prepared.Options.Context--
+				if requestFits(prepared) {
+					t.Fatal("overflow accepted by transport")
+				}
+				var overflow *ContextError
+				if err := CheckContext(input, c.ReplyLimit, prepared.Options.Context); !errors.As(err, &overflow) {
+					t.Fatalf("missing typed overflow: %v", err)
+				}
+			})
 		}
 	}
 }

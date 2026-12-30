@@ -8,7 +8,7 @@ import (
 func TestToolRequestsRemainSeparateFromCommandRequests(t *testing.T) {
 	t.Parallel()
 	text := "```wraith-tool\n{\"tool\":\"extension\",\"name\":\"lookup\",\"arguments\":{\"key\":\"wraith::TARGET\"}}\n```"
-	tool, err := RequestedTool(text)
+	tool, err := askedTool(text)
 	if err != nil || tool == nil || tool.Name != "lookup" || string(tool.Arguments) != `{"key":"wraith::TARGET"}` {
 		t.Fatalf("invalid tool parse: %+v %v", tool, err)
 	}
@@ -43,7 +43,7 @@ func TestActionDecodingRejectsDuplicatesUnknownFieldsAndWrongTypes(t *testing.T)
 		`{"tool":"execute","id":"0123456789abcdef01234567"}`,
 		`{"tool":"task_output","id":"0123456789abcdef01234567","id":"other"}`,
 	} {
-		if _, err := RequestedTool("```wraith-tool\n" + body + "\n```"); err == nil {
+		if _, err := askedTool("```wraith-tool\n" + body + "\n```"); err == nil {
 			t.Errorf("accepted invalid tool %s", body)
 		}
 	}

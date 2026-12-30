@@ -19,7 +19,7 @@ func inspectRequest(t *testing.T, a *App) *menu {
 	t.Helper()
 	a.busy, a.streamStopped = true, false
 	a.partial.Role = "assistant"
-	a.startDrafts(nil)
+	draftsCommands(a).startDrafts(nil)
 	a.takeDrafts(streamMsg{Serial: a.streamSerial, Chunk: ollama.Response{Drafts: []ollama.CallDelta{{Index: 0, Name: "request_command", Arguments: `{"command":"first\nsecond\nthird","reason":"inspect"}`}}}})
 	a.refreshDrafts(a.drafts)
 	a.inspectDraft(draftRef{attempt: a.drafts.attempt})
@@ -162,7 +162,7 @@ func TestDraftInspectionCancellationAndReplacement(t *testing.T) {
 	if !stopped || a.inspection != m || a.held != nil {
 		t.Fatal("covered shell swallowed cancellation or late success executed")
 	}
-	a.startDrafts(nil)
+	draftsCommands(a).startDrafts(nil)
 	a.busy, a.streamStopped, stopped = true, false, false
 	a.key(tea.KeyMsg{Type: tea.KeyCtrlC})
 	if a.inspection != nil || stopped || a.streamStopped {

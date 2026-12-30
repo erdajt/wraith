@@ -68,7 +68,7 @@ func TestCompactionRetainsTrustedRunReferencesAcrossRequests(t *testing.T) {
 		}
 	}
 
-	request := ollama.Request{RunIDs: compacted.RunIDs(), Offers: offers(nil), OneCall: c.Execution.Mode == "blocks", Messages: contextual.Messages(compacted, contextual.Prompt{})}
+	request := ollama.Request{RunIDs: compacted.RunIDs(), Offers: offers(nil), Messages: contextual.Messages(compacted, contextual.Prompt{})}
 	_, prepared, err := client.privateRequest(request)
 	if err != nil {
 		t.Fatal(err)

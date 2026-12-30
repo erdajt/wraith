@@ -14,7 +14,7 @@ func TestDraftInspectionWaitsForInput(t *testing.T) {
 		t.Run(input, func(t *testing.T) {
 			a := pluginFixture(t, `wraith.keymap.set("output.normal", "zz", { keys = "gg" })`)
 			a.busy = true
-			a.startDrafts(nil)
+			draftsCommands(a).startDrafts(nil)
 			a.takeDrafts(streamMsg{Chunk: ollama.Response{Drafts: []ollama.CallDelta{{Name: "request_command", Arguments: `{"command":"first`}}}})
 			a.Update(draftRefresh{a.drafts})
 			a.inspectDraft(draftRef{attempt: a.drafts.attempt})
@@ -49,7 +49,7 @@ func TestDraftInspectionWaitsForInput(t *testing.T) {
 func TestDraftInspectionDefersHiddenReaderRefresh(t *testing.T) {
 	a := fixture(t)
 	a.busy = true
-	a.startDrafts(nil)
+	draftsCommands(a).startDrafts(nil)
 	a.takeDrafts(streamMsg{Chunk: ollama.Response{Drafts: []ollama.CallDelta{{Name: "request_command", Arguments: `{"command":"first`}}}})
 	a.Update(draftRefresh{a.drafts})
 	a.inspectDraft(draftRef{attempt: a.drafts.attempt})
@@ -80,7 +80,7 @@ func TestDraftInspectionChangesDocumentsAfterInput(t *testing.T) {
 end`)
 	a.Client = a.providerClient(a.Config)
 	a.busy, a.width, a.height = true, 100, 8
-	a.startDrafts(nil)
+	draftsCommands(a).startDrafts(nil)
 	a.takeDrafts(streamMsg{Chunk: ollama.Response{Drafts: []ollama.CallDelta{{Name: "edit", Arguments: `{"old":"before","older":"other","new":`}}}})
 	a.Update(draftRefresh{a.drafts})
 	a.inspectDraft(draftRef{attempt: a.drafts.attempt})
@@ -130,7 +130,7 @@ end`)
 	a.takeDrafts(streamMsg{Chunk: ollama.Response{Drafts: []ollama.CallDelta{{Arguments: `\nretained`}}}})
 	a.endDrafts("rejected", "")
 	old := a.drafts
-	a.startDrafts(old)
+	draftsCommands(a).startDrafts(old)
 	a.takeDrafts(streamMsg{Chunk: ollama.Response{Drafts: []ollama.CallDelta{{Name: "request_command", Arguments: `{"command":"new attempt`}}}})
 	a.Update(draftRefresh{a.drafts})
 	a.Update(tea.KeyMsg{Type: tea.KeyEsc})
@@ -138,7 +138,7 @@ end`)
 		t.Fatal("retry replaced the old inspector's pending final source")
 	}
 	a.closePreview(a.inspection)
-	a.startDrafts(nil)
+	draftsCommands(a).startDrafts(nil)
 	a.height = 5
 	a.takeDrafts(streamMsg{Chunk: ollama.Response{Drafts: []ollama.CallDelta{{Name: "edit", Arguments: `{"new":"a\nb\nc","old":"a`}}}})
 	a.Update(draftRefresh{a.drafts})

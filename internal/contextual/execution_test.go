@@ -65,7 +65,7 @@ func TestARequestWrittenWithASlipIsTheRequestItNames(t *testing.T) {
 		t.Fatalf("a marker above a json fence: %+v %v\n%s", request, err, OneFence(above))
 	}
 	tool := "```wraith-run\n{\"tool\":\"extension\",\"name\":\"inspect\",\"arguments\":{}}\n```\n"
-	if request, err := RequestedTool(OneFence(tool)); err != nil || request == nil || request.Name != "inspect" {
+	if request, err := askedTool(OneFence(tool)); err != nil || request == nil || request.Name != "inspect" {
 		t.Fatalf("a tool object in the command fence: %+v %v", request, err)
 	}
 	ending := "I will look.\n\n```json\n{\"title\":\"Print working directory\",\"command\":\"pwd\",\"reason\":\"see where we are\"}\n```"

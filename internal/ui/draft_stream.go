@@ -6,7 +6,6 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/erdajt/wraith/internal/contextual"
 	"github.com/erdajt/wraith/internal/modeltool"
 	"github.com/erdajt/wraith/internal/ollama"
 	"github.com/erdajt/wraith/internal/plugin"
@@ -86,7 +85,7 @@ func (d *draftStream) refresh(content string) {
 	for index := range d.calls {
 		call := &d.calls[index]
 		if call.seen {
-			source := draftSource{index: index, name: call.name.String(), arguments: call.arguments.String(), limited: call.limited, command: call.name.String() == contextual.CommandTool}
+			source := draftSource{index: index, name: call.name.String(), arguments: call.arguments.String(), limited: call.limited}
 			d.sources = append(d.sources, d.project(source, previous))
 		}
 	}

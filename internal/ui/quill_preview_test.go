@@ -42,7 +42,7 @@ func TestShippedFileToolsPreviewReceivedArguments(t *testing.T) {
 						return nil
 					}
 					a.busy, a.focus, a.partial.Role = true, "chat", "assistant"
-					a.startDrafts(nil)
+					draftsCommands(a).startDrafts(nil)
 					a.takeDrafts(streamMsg{Chunk: ollama.Response{Drafts: []ollama.CallDelta{{Name: tc.name, Arguments: tc.arguments}}}})
 					a.refreshDrafts(a.drafts)
 					body, before, name := tc.body, tc.before, "existing.txt"

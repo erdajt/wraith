@@ -67,7 +67,6 @@ func TestExamplesAndNonAgentRequestsDoNotTriggerIntentRepair(t *testing.T) {
 		{"shell", "```sh\nprintf ready\n```", ollama.Request{Offers: offers(nil)}},
 		{"placeholder", "```json\n{\"command\":\"curl <TARGET>\",\"reason\":\"example\"}\n```", ollama.Request{Offers: offers(nil)}},
 		{"placeholder in a fence", "```text\nwraith-tool {\"tool\":\"extension\",\"name\":\"request_command\",\"arguments\":{\"command\":\"curl {{TARGET}}\",\"reason\":\"example\"}}\n```\n", ollama.Request{Offers: offers(nil)}},
-		{"blocks", `{"command":"printf ready","reason":"example"}`, ollama.Request{Offers: offers(nil), OneCall: true}},
 		{"no commands offered", `{"command":"printf ready","reason":"example"}`, ollama.Request{Offers: ollama.Offers(recordedTools(t))}},
 		{"a block of no command offered", "```text\nwraith-tool {\"tool\":\"extension\",\"name\":\"request_command\",\"arguments\":{\"command\":\"printf ready\",\"reason\":\"example\"}}\n```\n", ollama.Request{Offers: ollama.Offers(recordedTools(t))}},
 		{"nothing offered", `{"command":"printf ready","reason":"example"}`, ollama.Request{}},

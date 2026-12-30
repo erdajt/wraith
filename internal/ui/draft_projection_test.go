@@ -46,15 +46,11 @@ func TestDraftProjectionSelectsReceivedFields(t *testing.T) {
 }
 
 func TestDraftProjectionCommandSubject(t *testing.T) {
-	d := &draftStream{}
+	d := &draftStream{recipes: map[string]plugin.ToolPreview{"request_command": {Subject: "/title", Text: "/command"}}}
 	for _, title := range []string{"step", ""} {
 		raw := `{"title":"` + title + `","reason":"reason","command":"printf\twraith::TARGET"}`
-		got := d.project(draftSource{command: true, name: "request_command", arguments: raw}, nil).projection
-		subject := title
-		if subject == "" {
-			subject = "reason"
-		}
-		if got.subject != subject || got.body != "printf\twraith::TARGET" || got.field != "/command" || got.beforeField != "" {
+		got := d.project(draftSource{name: "request_command", arguments: raw}, nil).projection
+		if got.subject != title || got.body != "printf\twraith::TARGET" || got.field != "/command" || got.beforeField != "" {
 			t.Fatalf("command projection changed received values: %+v", got)
 		}
 	}
@@ -81,7 +77,7 @@ func TestDraftProjectionBoundsArguments(t *testing.T) {
 
 func TestDraftProjectionRetainsSourceWhenTheAnswerEnds(t *testing.T) {
 	a := fixture(t)
-	a.startDrafts(nil)
+	draftsCommands(a).startDrafts(nil)
 	arguments := `{"command":"printf ready","reason":"inspect"}`
 	a.receive(streamMsg{Chunk: ollama.Response{Message: session.Message{Role: "assistant", Content: "before\n\n"}, Drafts: []ollama.CallDelta{{Name: "request_command", Arguments: arguments}}}})
 	a.refreshDrafts(a.drafts)

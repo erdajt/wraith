@@ -10,12 +10,23 @@ import (
 	"github.com/erdajt/wraith/internal/session"
 )
 
-// offering is a request in a mode with the tools of a catalog; with no mode it offers nothing.
-func offering(mode string, catalog *modeltool.Catalog) ollama.Request {
-	if mode == "" {
-		return ollama.Request{}
+// commandDefinition is the tool a package registers to run commands.
+var commandDefinition = modeltool.Definition{Name: CommandTool, Parameters: json.RawMessage(`{"type":"object","additionalProperties":false,"required":["command","reason"],"properties":{"title":{"type":"string"},"command":{"type":"string"},"reason":{"type":"string"},"background":{"type":"boolean"},"notify":{"type":"boolean"}}}`)}
+
+// offering is a request that offers commands and the given tools.
+func offering(t *testing.T, tools ...modeltool.Definition) ollama.Request {
+	t.Helper()
+	catalog, err := modeltool.NewCatalog(append(tools, commandDefinition))
+	if err != nil {
+		t.Fatal(err)
 	}
-	return ollama.Request{Offers: append([]ollama.Offer{CommandOffer()}, ollama.Offers(catalog)...), OneCall: mode == "blocks"}
+	return ollama.Request{Offers: ollama.Offers(catalog)}
+}
+
+// askedTool is the tool request of an answer.
+func askedTool(content string) (*ToolRequest, error) {
+	request, _, err := requestedTool(content)
+	return request, err
 }
 
 // commandTools is the function a model is given to ask for a command.
@@ -23,35 +34,26 @@ var commandTools = []ollama.Tool{{Function: ollama.Function{Name: CommandTool}}}
 
 func TestNativeRequestsUseCanonicalActionValidation(t *testing.T) {
 	t.Parallel()
-	catalog, err := modeltool.NewCatalog([]modeltool.Definition{{Name: "lookup", Parameters: json.RawMessage(`{"type":"object","required":["key"],"properties":{"key":{"type":"string"}},"additionalProperties":false}`)}})
-	if err != nil {
-		t.Fatal(err)
-	}
+	request := offering(t, modeltool.Definition{Name: "lookup", Parameters: json.RawMessage(`{"type":"object","required":["key"],"properties":{"key":{"type":"string"}},"additionalProperties":false}`)})
 	for _, tc := range []struct {
-		name, mode, tool, arguments string
-		valid                       bool
+		name, tool, arguments string
+		valid                 bool
 	}{
-		{"command", "agent", "request_command", `{"command":"printf ready\nprintf done\t","reason":"check"}`, true},
-		{"long title", "agent", "request_command", `{"title":"` + strings.Repeat("x", 90) + `","command":"true","reason":"check"}`, true},
-		{"block request", "blocks", "request_command", `{"command":"true","reason":"check"}`, true},
-		{"private reference", "agent", "request_command", `{"command":"printf wraith::TARGET","reason":"check"}`, true},
-		{"placeholder", "agent", "request_command", `{"command":"curl <TARGET>","reason":"check"}`, false},
-		{"duplicate", "agent", "request_command", `{"command":"true","command":"false","reason":"check"}`, false},
-		{"unknown field", "agent", "request_command", `{"command":"true","reason":"check","execute":true}`, false},
-		{"null background", "agent", "request_command", `{"command":"true","reason":"check","background":null}`, false},
-		{"control", "agent", "request_command", `{"command":"printf \u001b","reason":"check"}`, false},
-		{"extension", "agent", "lookup", `{"key":"alpha"}`, true},
-		{"extension arguments", "agent", "lookup", `{"key":7}`, false},
-		{"extension in blocks", "blocks", "lookup", `{"key":"alpha"}`, true},
-		{"extension with no mode", "", "lookup", `{"key":"alpha"}`, false},
-		{"removed function", "agent", "read_output", `{"tool":"poll","id":"0123456789abcdef01234567"}`, false},
-		{"unknown function", "agent", "exec", `{}`, false},
-		{"no mode", "", "request_command", `{"command":"true","reason":"check"}`, false},
+		{"command", "request_command", `{"command":"printf ready\nprintf done\t","reason":"check"}`, true},
+		{"long title", "request_command", `{"title":"` + strings.Repeat("x", 90) + `","command":"true","reason":"check"}`, true},
+		{"private reference", "request_command", `{"command":"printf wraith::TARGET","reason":"check"}`, true},
+		{"duplicate", "request_command", `{"command":"true","command":"false","reason":"check"}`, false},
+		{"unknown field", "request_command", `{"command":"true","reason":"check","execute":true}`, false},
+		{"null background", "request_command", `{"command":"true","reason":"check","background":null}`, false},
+		{"extension", "lookup", `{"key":"alpha"}`, true},
+		{"extension arguments", "lookup", `{"key":7}`, false},
+		{"removed function", "read_output", `{"tool":"poll","id":"0123456789abcdef01234567"}`, false},
+		{"unknown function", "exec", `{}`, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			calls := []session.Call{{Name: tc.tool, Arguments: json.RawMessage(tc.arguments)}}
-			err := CheckCalls(offering(tc.mode, catalog), "checking", calls)
+			err := CheckCalls(request, "checking", calls)
 			if (err == nil) != tc.valid {
 				t.Fatalf("unexpected validation: %v", err)
 			}
@@ -70,50 +72,45 @@ func TestNativeRequestsUseCanonicalActionValidation(t *testing.T) {
 func TestMixedOrMultipleNativeRequestsAreRejected(t *testing.T) {
 	t.Parallel()
 	call := session.Call{Name: "request_command", Arguments: json.RawMessage(`{"command":"true","reason":"check"}`)}
-	if err := CheckCalls(offering("blocks", nil), "", []session.Call{call, call}); err == nil {
-		t.Fatal("accepted several calls outside agent mode")
+	if err := CheckCalls(ollama.Request{}, "", []session.Call{call}); err == nil {
+		t.Fatal("accepted a call of a request that offers nothing")
 	}
-	if err := CheckCalls(offering("agent", nil), "two", []session.Call{call, {Name: call.Name, Arguments: json.RawMessage(`{"command":""}`)}}); err == nil {
+	if err := CheckCalls(offering(t), "two", []session.Call{call, {Name: call.Name, Arguments: json.RawMessage(`{"command":""}`)}}); err == nil {
 		t.Fatal("accepted an invalid call behind a valid one")
 	}
 	for _, content := range []string{"```wraith-run\n{}\n```", "```text\nwraith-run {}\n```", string(call.Arguments), "```sh\nprintf ready", "~~~text\nexample", "````markdown\nexample"} {
-		if err := CheckCalls(offering("agent", nil), content, []session.Call{call}); err == nil {
+		if err := CheckCalls(offering(t), content, []session.Call{call}); err == nil {
 			t.Fatal("accepted mixed actions")
 		}
 	}
 }
 
 func TestCommandNotificationSurvivesTextNativeAndReplay(t *testing.T) {
-	for _, mode := range []string{"agent", "blocks"} {
-		schema, err := modeltool.Compile(CommandOffer().Parameters)
-		if err != nil {
-			t.Fatal(err)
+	request := offering(t)
+	for _, value := range []string{"", "true", "false", "null", `"true"`} {
+		body := `{"command":"true","reason":"check"`
+		if value != "" {
+			body += `,"notify":` + value
 		}
-		for _, value := range []string{"", "true", "false", "null", `"true"`} {
-			body := `{"command":"true","reason":"check"`
-			if value != "" {
-				body += `,"notify":` + value
-			}
-			body += "}"
-			valid := value == "" || value == "true" || value == "false"
-			text := OneFence("```json\n" + body + "\n```")
-			request, textErr := RequestedCommand(text)
-			native := []session.Call{{ID: "call_a", Name: "request_command", Arguments: json.RawMessage(body)}}
-			nativeErr := CheckCalls(offering(mode, nil), "", native)
-			if (schema.Validate([]byte(body)) == nil) != valid || (textErr == nil) != valid || (nativeErr == nil) != valid {
-				t.Fatalf("%s notify=%s validation mismatch: %v, %v", mode, value, textErr, nativeErr)
-			}
-			if !valid {
-				continue
-			}
-			if request == nil || request.Notify != (value == "true") {
-				t.Fatalf("text request lost notification: %+v", request)
-			}
-			replayed := NativeHistory([]session.Message{{Role: "assistant", Call: &native[0]}, {Role: "user", Automated: true, Call: &session.Call{ID: "call_a"}, Content: "done"}}, commandTools)
-			var got CommandRequest
-			if replayed[0].Call == nil || json.Unmarshal(replayed[0].Call.Arguments, &got) != nil || got.Notify != request.Notify {
-				t.Fatalf("native replay lost notification: %+v", replayed)
-			}
+		body += "}"
+		valid := value == "" || value == "true" || value == "false"
+		text := OneFence("```json\n" + body + "\n```")
+		asked, textErr := RequestedCommand(text)
+		native := []session.Call{{ID: "call_a", Name: "request_command", Arguments: json.RawMessage(body)}}
+		nativeErr := CheckCalls(request, "", native)
+		if (textErr == nil) != valid || (nativeErr == nil) != valid {
+			t.Fatalf("notify=%s validation mismatch: %v, %v", value, textErr, nativeErr)
+		}
+		if !valid {
+			continue
+		}
+		if asked == nil || asked.Notify != (value == "true") {
+			t.Fatalf("text request lost notification: %+v", asked)
+		}
+		replayed := NativeHistory([]session.Message{{Role: "assistant", Call: &native[0]}, {Role: "user", Automated: true, Call: &session.Call{ID: "call_a"}, Content: "done"}}, commandTools)
+		var got CommandRequest
+		if replayed[0].Call == nil || json.Unmarshal(replayed[0].Call.Arguments, &got) != nil || got.Notify != asked.Notify {
+			t.Fatalf("native replay lost notification: %+v", replayed)
 		}
 	}
 }

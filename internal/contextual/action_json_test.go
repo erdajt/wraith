@@ -19,7 +19,7 @@ func TestWrongActionChannelExplainsCorrectionWithoutExposingProtocol(t *testing.
 		t.Fatal("user-facing error exposed protocol")
 	}
 
-	tool, err := RequestedTool("```wraith-tool\n" + query + "\n```")
+	tool, err := askedTool("```wraith-tool\n" + query + "\n```")
 	if err != nil || tool == nil || tool.Tool != "extension" || tool.Name != "lookup" {
 		t.Fatalf("corrected query rejected: %+v, %v", tool, err)
 	}
@@ -29,7 +29,7 @@ func TestWrongActionChannelExplainsCorrectionWithoutExposingProtocol(t *testing.
 		t.Fatal("a tool request became an execution request")
 	}
 
-	_, err = RequestedTool("```wraith-tool\n{\"command\":\"printf test\",\"reason\":\"inspect\"}\n```")
+	_, err = askedTool("```wraith-tool\n{\"command\":\"printf test\",\"reason\":\"inspect\"}\n```")
 	if !errors.As(err, &protocol) || !strings.Contains(protocol.Correction(false), "fenced wraith-tool block") || !strings.Contains(protocol.Correction(false), CommandTool) || strings.Contains(err.Error(), "wraith-") {
 		t.Fatalf("wrong command channel not explained: %v", err)
 	}

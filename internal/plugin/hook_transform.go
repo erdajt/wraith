@@ -82,15 +82,15 @@ func (e *engine) transform(ctx context.Context, input HookRequest) (HookResult, 
 		}
 		return cmp.Compare(a.Sequence, b.Sequence)
 	})
-	result := HookResult{Request: input.Request, Command: input.Command, Decision: "allow"}
+	result := HookResult{Request: input.Request, Decision: "allow"}
 	for _, hook := range hooks {
-		if hook.Kind != input.Kind || input.Kind == "before_request" && !slices.Contains(hook.Purposes, input.Purpose) {
+		if hook.Kind != input.Kind || !slices.Contains(hook.Purposes, input.Purpose) {
 			continue
 		}
 		if !e.surfaces.OwnerValid(hook.Owner, hook.Lease) {
 			return HookResult{}, fmt.Errorf("hook %s owner is no longer active", hook.ID)
 		}
-		input.Request, input.Command = result.Request, result.Command
+		input.Request = result.Request
 		next, err := e.callHook(ctx, hook, input)
 		if err != nil {
 			return HookResult{}, fmt.Errorf("hook %s (%s): %w", hook.ID, hook.Owner, err)
@@ -101,10 +101,7 @@ func (e *engine) transform(ctx context.Context, input HookRequest) (HookResult, 
 		if next.Request != nil {
 			result.Request = next.Request
 		}
-		if next.Command != nil {
-			result.Command = next.Command
-		}
-		input.Request, input.Command = result.Request, result.Command
+		input.Request = result.Request
 		if err := validateHookRequest(input); err != nil {
 			return HookResult{}, fmt.Errorf("hook %s: %w", hook.ID, err)
 		}
@@ -155,9 +152,6 @@ func (e *engine) callHook(parent context.Context, hook HookDefinition, input Hoo
 	if len(result.Reason) > 4096 {
 		return result, errors.New("hook reason exceeds 4096 bytes")
 	}
-	if input.Kind == "before_request" && result.Command != nil || input.Kind == "before_command" && result.Request != nil {
-		return result, errors.New("hook returned the wrong payload kind")
-	}
 	return result, ctx.Err()
 }
 
@@ -165,7 +159,7 @@ func (e *engine) callHook(parent context.Context, hook HookDefinition, input Hoo
 func validateHookRequest(input HookRequest) error {
 	text := []string{input.Kind, input.Phase, input.Purpose, input.ID, input.SessionID, input.Directory}
 	if input.Kind == "before_request" {
-		if input.Request == nil || input.Command != nil || !slices.Contains([]string{"chat", "extract", "audit"}, input.Purpose) {
+		if input.Request == nil || !slices.Contains([]string{"chat", "extract", "audit"}, input.Purpose) {
 			return errors.New("invalid request hook envelope")
 		}
 		if strings.TrimSpace(input.Request.Model) == "" || len(input.Request.Messages) > 4096 {
@@ -189,20 +183,6 @@ func validateHookRequest(input HookRequest) error {
 			if !slices.Contains([]string{"system", "user", "assistant"}, message.Role) || message.Reference != "" && message.Content != "" {
 				return errors.New("invalid hook message role or protected content")
 			}
-		}
-	} else if input.Kind == "before_command" {
-		if input.Command == nil || input.Request != nil || !slices.Contains([]string{"preview", "execute"}, input.Phase) {
-			return errors.New("invalid command hook envelope")
-		}
-		command := input.Command
-		text = append(text, command.Command, command.Directory, command.Shell)
-		text = append(text, command.Environment...)
-		timeout, err := time.ParseDuration(command.Timeout)
-		if err != nil {
-			return errors.New("invalid command timeout")
-		}
-		if command.Command == "" || command.Shell == "" || command.Directory == "" || timeout <= 0 || len(command.Environment) > 4096 {
-			return errors.New("invalid transformed command tuple")
 		}
 	} else {
 		return errors.New("unknown hook kind")

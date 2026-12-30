@@ -199,8 +199,8 @@
       {
         "id": "call_15",
         "input": {
-          "notify": true,
           "command": "make",
+          "notify": true,
           "reason": "build it"
         },
         "name": "request_command",

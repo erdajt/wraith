@@ -147,12 +147,12 @@ func TestNativeDraftReleaseAllowsGrowthButNotReplacement(t *testing.T) {
 		a.width, a.height = 100, 30
 		a.busy = true
 		a.partial = session.Message{Role: "assistant", Content: `wraith-run {"command":"old"}`}
-		a.startDrafts(nil)
+		draftsCommands(a).startDrafts(nil)
 		show(a, a.partial.Content)
 		pointer := nativeRowPointer(t, a, "draft-body", 0)
 		a.Update(pointer)
 		if replace {
-			a.startDrafts(nil)
+			draftsCommands(a).startDrafts(nil)
 		}
 		show(a, `wraith-run {"command":"old and new"}`)
 		a.Update(nil)

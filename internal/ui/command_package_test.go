@@ -386,10 +386,12 @@ func TestARequestHasToBeFinished(t *testing.T) {
 		"a stub":           {"cat <<A\nYOUR_TOKEN\nA", "ask for the missing value"},
 		"a stub alone":     {"REPLACE_ME", "ask for the missing value"},
 		"an unknown value": {"echo wraith::NOBODY", "there is no variable NOBODY"},
+		"a bare name":      {"ping TARGET_HOST", "write wraith::TARGET_HOST"},
 		"many files":       {"tee a b c d e f g h i j k l m n o p q", "more than 16 files"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			a, seen := commanding(t, "manual", "", "")
+			secret(t, a, "TARGET_HOST=host.example")
 			cmd, id := makes(a, "request_command", requesting(c[0], ""))
 			runWorkspace(t, a, cmd, func(ctx context.Context, loop func(func() tea.Cmd)) error {
 				return settled(ctx, loop, func() bool { return rested(a) && len(seen) == 1 })

@@ -5,7 +5,6 @@ import (
 	"unicode/utf8"
 
 	"github.com/erdajt/wraith/internal/modeltool"
-	"github.com/erdajt/wraith/internal/plugin"
 )
 
 type draftAttempt byte
@@ -17,11 +16,11 @@ type draftRef struct {
 }
 
 type draftSource struct {
-	index            int
-	name, arguments  string
-	limited, command bool
-	projection       draftProjection
-	tail             draftTail
+	index           int
+	name, arguments string
+	limited         bool
+	projection      draftProjection
+	tail            draftTail
 }
 
 type draftProjection struct {
@@ -44,7 +43,7 @@ func (s draftSource) title() string {
 func (d *draftStream) project(source draftSource, previous []draftSource) draftSource {
 	source.limited = source.limited || len(source.arguments) > modeltool.MaxArguments
 	for _, old := range previous {
-		if old.index == source.index && old.name == source.name && old.arguments == source.arguments && old.limited == source.limited && old.command == source.command {
+		if old.index == source.index && old.name == source.name && old.arguments == source.arguments && old.limited == source.limited {
 			source.projection = old.projection
 			return source
 		}
@@ -66,17 +65,11 @@ func (d *draftStream) project(source draftSource, previous []draftSource) draftS
 		return source
 	}
 	recipe := d.recipes[source.name]
-	if source.command {
-		recipe = plugin.ToolPreview{Subject: "/title", Text: "/command"}
-	}
 	var selectors []string
 	for _, pointer := range []string{recipe.Subject, recipe.Text, recipe.Before} {
 		if pointer != "" {
 			selectors = append(selectors, pointer)
 		}
-	}
-	if source.command {
-		selectors = append(selectors, "/reason")
 	}
 	if len(selectors) == 0 {
 		return source
@@ -86,9 +79,6 @@ func (d *draftStream) project(source draftSource, previous []draftSource) draftS
 		return source
 	}
 	p.subject = parsed.Strings[recipe.Subject].Text
-	if source.command && p.subject == "" {
-		p.subject = parsed.Strings["/reason"].Text
-	}
 	text, present := parsed.Strings[recipe.Text]
 	if !present {
 		return source

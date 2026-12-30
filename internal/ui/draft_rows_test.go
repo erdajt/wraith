@@ -50,7 +50,7 @@ func TestDraftRowsPreserveProseBlocksAndRequests(t *testing.T) {
 	a.busy, a.focus = true, "chat"
 	a.Session.Messages = []session.Message{{Role: "assistant", Content: "```sh\nprintf earlier\n```", Evidence: &session.Evidence{ID: "1234abcd", Title: "prior job"}}}
 	a.partial = session.Message{Role: "assistant", Content: "before 1234abcd\n```sh\nprintf first\n```\nwraith-run {\"command\":\"one\"}\n```python\nprint(2)\n```\nwraith-run {\"command\":\"two wraith::TARGET\"}\n```sh\nprintf third\n```\nafter 1234abcd"}
-	a.startDrafts(nil)
+	draftsCommands(a).startDrafts(nil)
 	show(a, a.partial.Content)
 	blocks := editor.Blocks(a.messageAt(1))
 	rows := a.transcript(a.chatWidth())
@@ -121,7 +121,7 @@ func TestDraftRowsPreserveProseBlocksAndRequests(t *testing.T) {
 	a.editorFile.Remove()
 	a.editorFile, a.editing, a.busy = nil, false, true
 	a.partial.Content = ""
-	a.startDrafts(nil)
+	draftsCommands(a).startDrafts(nil)
 	a.takeDrafts(streamMsg{Chunk: ollama.Response{Drafts: []ollama.CallDelta{{Name: "request_command", Arguments: `{"command":"α\nβ\nγ\nδ\u001b[31m\u202e"}`}}}})
 	a.refreshDrafts(a.drafts)
 	for _, count := range []int{0, 3, 20} {
@@ -160,7 +160,7 @@ func TestDraftRowInputAndStaleSelection(t *testing.T) {
 				}
 				written := "before\nwraith-run {\"command\":\"" + body + "\"}\nafter"
 				a.partial.Role = "assistant"
-				a.startDrafts(nil)
+				draftsCommands(a).startDrafts(nil)
 				show(a, written)
 				a.View()
 				row, before := -1, -1
@@ -187,7 +187,7 @@ func TestDraftRowInputAndStaleSelection(t *testing.T) {
 				}
 				switch change {
 				case "retry", "interior":
-					a.startDrafts(nil)
+					draftsCommands(a).startDrafts(nil)
 					show(a, written)
 				case "field":
 					show(a, "before\nwraith-run {}\nafter")
@@ -239,7 +239,7 @@ func TestDraftRowClickKeepsPluginSourceAndWindow(t *testing.T) {
 	a.Config.Appearance.PreviewLines = 0
 	a.Config.Appearance.Mouse = false
 	a.busy, a.partial.Role = true, "assistant"
-	a.startDrafts(nil)
+	draftsCommands(a).startDrafts(nil)
 	a.takeDrafts(streamMsg{Chunk: ollama.Response{Drafts: []ollama.CallDelta{{Name: "revise", Arguments: `{"path":"` + strings.Repeat("long", 100) + `","old":"before","new":"after"}`}}}})
 	a.refreshDrafts(a.drafts)
 	a.windowAction("v")

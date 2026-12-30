@@ -144,7 +144,7 @@ func TestMousePressAppendBeforeMotionKeepsCopyOnly(t *testing.T) {
 		a.width, a.height, a.busy = 90, 30, true
 		a.Config.Clipboard = nil
 		a.partial = session.Message{Role: "assistant", Content: "first"}
-		a.startDrafts(nil)
+		draftsCommands(a).startDrafts(nil)
 		pointer := nativeRowPointer(t, a, "body", 0)
 		a.Update(pointer)
 		a.partial.Content += " more"
@@ -297,7 +297,7 @@ func TestMouseSelectionKeepsSourceAndCoverHistory(t *testing.T) {
 			a.Config.Clipboard = nil
 			a.Session.Messages = []session.Message{{Role: "user", Content: "previous"}}
 			a.partial = session.Message{Role: "assistant", Content: "*stable text with more content here"}
-			a.startDrafts(nil)
+			draftsCommands(a).startDrafts(nil)
 			var cover string
 			if change == "remove cover" {
 				buffer := surfaceFixture(t, a, false)

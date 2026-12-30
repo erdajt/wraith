@@ -29,7 +29,7 @@ func extensionClient(t *testing.T) (*Client, []ollama.Offer) {
 func TestExtensionCatalogAdvertisementFollowsRequestPurpose(t *testing.T) {
 	for _, native := range []bool{false, true} {
 		client, tools := extensionClient(t)
-		for _, request := range []ollama.Request{{Offers: tools}, {Offers: tools, OneCall: true}, {}} {
+		for _, request := range []ollama.Request{{Offers: tools}, {}} {
 			if native {
 				request.Capabilities = []string{"tools"}
 			}

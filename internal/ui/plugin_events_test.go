@@ -60,7 +60,6 @@ func applyPluginEvents(t *testing.T, a *App, cmd tea.Cmd) {
 
 func TestLuaShellCompletionDoesNotEmitResponseEvent(t *testing.T) {
 	a := pluginFixture(t, `wraith.events.on("response_finished", function() wraith.notify("model response event") end)`)
-	a.Config.Execution.Mode, a.Config.Execution.AutoShare = "blocks", "off"
 	a.runOwn("printf local", "block")
 
 	deadline := time.Now().Add(3 * time.Second)
@@ -108,7 +107,7 @@ func TestLuaResponseEventsFollowAcceptedFinalChunks(t *testing.T) {
 
 func TestLuaResponseEventSurvivesImmediateToolContinuation(t *testing.T) {
 	a := pluginFixture(t, `wraith.events.on("response_finished", function() wraith.notify("model response event") end)`+"\n"+inlineTools)
-	a.Config.Execution.Mode, a.Config.Thinking = "manual", "off"
+	a.Config.Thinking = "off"
 	a.Client.HTTP.Transport = transport(func(r *http.Request) (*http.Response, error) {
 		<-r.Context().Done()
 		return nil, r.Context().Err()

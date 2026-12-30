@@ -55,7 +55,7 @@ func TestOllamaNativeActionContinuesWithItsCallAndResult(t *testing.T) {
 			if len(messages[4].Calls) != 0 || !strings.Contains(messages[4].Content, "wraith-tool") || messages[5].Role != "user" {
 				t.Fatalf("a request wraith never answered was made a call without a result: %+v", messages[4])
 			}
-			if strings.Contains(string(body["messages"]), "internal thinking") || !strings.Contains(messages[0].Content, contextual.CallForm(true, true, false)) {
+			if strings.Contains(string(body["messages"]), "internal thinking") || !strings.Contains(messages[0].Content, contextual.CallForm(true, true)) {
 				t.Fatal("the history keeps thinking or the instructions do not say how earlier calls are shown")
 			}
 			return response(`{"done":true,"done_reason":"stop","message":{"content":"finished"}}`), nil

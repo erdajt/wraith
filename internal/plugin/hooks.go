@@ -22,16 +22,6 @@ type RequestData struct {
 	Options  ollama.Options `json:"options"`
 }
 
-// CommandData preserves the exact execution tuple presented for approval.
-type CommandData struct {
-	Command     string   `json:"command"`
-	Directory   string   `json:"directory"`
-	Shell       string   `json:"shell"`
-	Environment []string `json:"environment"`
-	Timeout     string   `json:"timeout"`
-	Background  bool     `json:"background"`
-}
-
 // HookRequest separates immutable host identity from the replaceable typed payload.
 type HookRequest struct {
 	Kind      string       `json:"kind"`
@@ -41,13 +31,11 @@ type HookRequest struct {
 	SessionID string       `json:"session_id"`
 	Directory string       `json:"directory"`
 	Request   *RequestData `json:"request,omitempty"`
-	Command   *CommandData `json:"command,omitempty"`
 }
 
 // HookResult returns a transformation or an explicit denial without host operations.
 type HookResult struct {
 	Request  *RequestData `json:"request,omitempty"`
-	Command  *CommandData `json:"command,omitempty"`
 	Decision string       `json:"decision,omitempty"`
 	Reason   string       `json:"reason,omitempty"`
 }

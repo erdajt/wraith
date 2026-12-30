@@ -33,7 +33,7 @@ func shipped(t *testing.T, a *App, configuration string) tea.Cmd {
 	a.plugins, a.pluginManifest = r, r.Manifest()
 	a.Config = a.pluginManifest.Config
 	a.actions = a.pluginActions(a.pluginManifest)
-	a.Config.Execution.Mode = "manual"
+	a.withhold(a.pluginManifest.Unready)
 	a.Config = a.Config.WithModelContext(a.Session.Model, 1<<17)
 	return a.announceReady()
 }
@@ -86,8 +86,8 @@ func offered(a *App, name string) bool {
 	return slices.ContainsFunc(a.pluginManifest.Tools, func(tool plugin.ToolDefinition) bool { return tool.Name == name })
 }
 
-// TestShippedAgentsForkBriefContinueAndList drives the agents package as shroud loads it, with nobody deciding on calls.
-// with forty other saved conversations a scan reaches the agents only by reading every page.
+// TestShippedAgentsForkBriefContinueAndList drives the agents package as shroud loads it, with nobody deciding on
+// calls. with forty other saved conversations a scan reaches the agents only by reading every page.
 func TestShippedAgentsForkBriefContinueAndList(t *testing.T) {
 	a := fixture(t)
 	ready := shipped(t, a, `require("shroud").setup({ { "erdajt/approval.wraith", enabled = false } })`)
@@ -219,7 +219,8 @@ end)`
 	}
 }
 
-// TestShippedPackageThatCannotBePreparedIsLeftOut keeps the rest of the configuration when a shipped checkout is damaged.
+// TestShippedPackageThatCannotBePreparedIsLeftOut keeps the rest of the configuration when a shipped checkout is
+// damaged.
 func TestShippedPackageThatCannotBePreparedIsLeftOut(t *testing.T) {
 	a := fixture(t)
 	shipped(t, a, "")

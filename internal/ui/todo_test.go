@@ -22,7 +22,6 @@ import (
 // the assistant the list as it then stands with its next request.
 func TestTheShippedTaskListIsWrittenByTheAssistantAndChangedByTheUser(t *testing.T) {
 	a := jobsPageApp(t, `{ page = false }`)
-	a.Config.Execution.Mode = "manual"
 	a.Config = a.Config.WithModelContext(a.Session.Model, 1<<17)
 	a.Client = a.providerClient(a.Config)
 	seen := modelCalls(a, func(string) string { return "noted" })

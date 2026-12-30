@@ -43,7 +43,7 @@ func TestDraftRejectCancelsNativeStreamAndKeepsDetachedCommand(t *testing.T) {
 	profile := a.Config.Providers["openai"]
 	profile.APIKey, profile.KeyEnv = "fixture", ""
 	a.Config.Providers["openai"] = profile
-	a.Config.Animations, a.Config.Execution.Mode, a.Config.Execution.CommandTimeout = false, "auto", "30s"
+	a.Config.Animations = false
 	a.Client = a.providerClient(a.Config)
 	chunks, written := make(chan string), make(chan struct{})
 	cancelled := make(chan struct{})

@@ -52,14 +52,14 @@ func TestOutputStaysPrivateUntilExplicitSharing(t *testing.T) {
 	}
 }
 
-func TestAutomaticSharingHidesManualAction(t *testing.T) {
+// TestSharedOutputOffersNoSharing because the assistant has it already.
+func TestSharedOutputOffersNoSharing(t *testing.T) {
 	a := fixture(t)
-	a.Config.Execution.AutoShare = "on"
 	a.Session.SharedRuns = []string{"record"}
 	a.showRun(runner.Record{ID: "record", ShareOutput: true, Finished: time.Now()}, "output")
 
 	if strings.Contains(a.View(), "share to agent") {
-		t.Fatal("automatic sharing still advertises manual action")
+		t.Fatal("output that is shared can be shared again")
 	}
 }
 

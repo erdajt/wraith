@@ -2,6 +2,7 @@ package provider
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"slices"
 	"strings"
@@ -16,26 +17,26 @@ import (
 func TestActionTransportSelectionAndPolicy(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
-		kind, mode   string
+		kind         string
 		capabilities []string
 		native       bool
 	}{
-		{"ollama", "agent", []string{"tools"}, true},
-		{"ollama", "agent", nil, false},
-		{"plugin", "agent", []string{"tools"}, true},
-		{"plugin", "agent", nil, false},
-		{"openai", "agent", nil, true},
-		{"anthropic", "blocks", nil, true},
-		{"claude-cli", "agent", []string{"tools"}, false},
+		{"ollama", []string{"tools"}, true},
+		{"ollama", nil, false},
+		{"plugin", []string{"tools"}, true},
+		{"plugin", nil, false},
+		{"openai", nil, true},
+		{"anthropic", nil, true},
+		{"claude-cli", []string{"tools"}, false},
 	} {
-		t.Run(tc.kind+"/"+tc.mode, func(t *testing.T) {
+		t.Run(tc.kind+"/"+fmt.Sprint(tc.capabilities), func(t *testing.T) {
 			t.Parallel()
 			c := config.Default()
 			p := c.Providers[c.Provider]
 			p.Kind = tc.kind
-			c.Providers[c.Provider], c.Execution.Mode = p, tc.mode
+			c.Providers[c.Provider] = p
 			client := New(c)
-			_, prepared, err := client.privateRequest(ollama.Request{Capabilities: tc.capabilities, Offers: offers(nil), OneCall: tc.mode == "blocks", Messages: contextual.Messages(session.New("test"), contextual.Prompt{})})
+			_, prepared, err := client.privateRequest(ollama.Request{Capabilities: tc.capabilities, Offers: offers(nil), Messages: contextual.Messages(session.New("test"), contextual.Prompt{})})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -45,9 +46,6 @@ func TestActionTransportSelectionAndPolicy(t *testing.T) {
 			policy := prepared.Messages[0].Content
 			if tc.native && (strings.Contains(policy, "fenced wraith-run") || strings.Contains(policy, "fenced wraith-tool")) {
 				t.Fatal("native policy retained text protocol instructions")
-			}
-			if tc.native && tc.mode == "blocks" && len(prepared.Tools) != 1 {
-				t.Fatal("blocks mode offered output tools")
 			}
 		})
 	}

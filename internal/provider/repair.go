@@ -210,7 +210,7 @@ func (c *Client) ChatWithRepair(ctx context.Context, request ollama.Request, emi
 }
 
 // requested separates an answer into its text and its calls, which a model without native calls writes as blocks,
-// and says what is wrong with one: with its references, its command or its arguments.
+// and says what is wrong with one: with its references or its arguments.
 func (c *Client) requested(result ollama.Response, request ollama.Request) (string, []session.Call, error) {
 	text, calls := strings.TrimSpace(result.Message.Content), result.Calls
 	if len(request.Offers) == 0 {
@@ -221,12 +221,9 @@ func (c *Client) requested(result ollama.Response, request ollama.Request) (stri
 		if err != nil {
 			return rest, nil, err
 		}
-		if call == nil && !request.OneCall {
+		if call == nil {
 			_, commands := request.Offered(contextual.CommandTool)
 			return rest, nil, contextual.UnclearIntent(rest, commands)
-		}
-		if call == nil {
-			return rest, nil, nil
 		}
 		text, calls = rest, []session.Call{*call}
 	}
@@ -238,21 +235,11 @@ func (c *Client) requested(result ollama.Response, request ollama.Request) (stri
 	return text, calls, nil
 }
 
-// checkCall holds a call to the rules of its references and of its command or tool.
+// checkCall holds a call to the rules of its references and of its tool.
 func (c *Client) checkCall(call session.Call, request ollama.Request) error {
 	offer, found := request.Offered(call.Name)
 	if !found {
 		return errors.New("this request offers no tool of that name")
 	}
-	if call.Name != contextual.CommandTool {
-		return c.validateArguments(offer, call.Arguments, request)
-	}
-	command, err := contextual.Command(call)
-	if err != nil {
-		return err
-	}
-	if _, err := c.Variables.Validate(command.Command+"\n"+command.Reason, true); err != nil {
-		return err
-	}
-	return c.Variables.CheckCommand(command.Command)
+	return c.validateArguments(offer, call.Arguments, request)
 }

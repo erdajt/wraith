@@ -69,8 +69,8 @@ func recordedConversation() session.Session {
 // last, after an empty line.
 var moved = strings.NewReplacer(
 	`Now the tool.\n`, `Now the tool.\n\n`,
-	`Building.\n\n`+"```"+`wraith-tool\n{\"tool\":\"extension\",\"name\":\"request_command\",\"arguments\":{\"notify\":true,\"command\":\"make\",\"reason\":\"build it\"}}\n`+"```"+`\n\nI will wait for the build.`,
-	`Building.\n\n\nI will wait for the build.\n\n`+"```"+`wraith-tool\n{\"tool\":\"extension\",\"name\":\"request_command\",\"arguments\":{\"notify\":true,\"command\":\"make\",\"reason\":\"build it\"}}\n`+"```"+`\n`,
+	`Building.\n\n`+"```"+`wraith-tool\n{\"tool\":\"extension\",\"name\":\"request_command\",\"arguments\":{\"command\":\"make\",\"notify\":true,\"reason\":\"build it\"}}\n`+"```"+`\n\nI will wait for the build.`,
+	`Building.\n\n\nI will wait for the build.\n\n`+"```"+`wraith-tool\n{\"tool\":\"extension\",\"name\":\"request_command\",\"arguments\":{\"command\":\"make\",\"notify\":true,\"reason\":\"build it\"}}\n`+"```"+`\n`,
 )
 
 // TestEveryProviderIsSentTheRecordedConversation keeps what each provider is sent for one conversation. only the

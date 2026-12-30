@@ -36,7 +36,7 @@ func TestAHookMayPutAMessageFirst(t *testing.T) {
 		c.Profile.Kind = "plugin"
 		c.Transform = func(_ context.Context, _ string, data PromptData) (PromptData, error) {
 			for _, message := range data.Messages {
-				if strings.Contains(message.Content, contextual.CallForm(false, false, false)) {
+				if strings.Contains(message.Content, contextual.CallForm(false, false)) {
 					t.Fatal("the hook was given the execution instructions")
 				}
 			}
@@ -53,7 +53,7 @@ func TestAHookMayPutAMessageFirst(t *testing.T) {
 		s := session.New("test")
 		s.Messages = []session.Message{{Role: "user", Content: "look"}}
 		_, err := c.ChatWithRepair(t.Context(), ollama.Request{Model: "test", Offers: offers(nil), Options: ollama.Options{Context: 32768, Predict: 256}, Messages: contextual.Messages(s, contextual.Prompt{})}, nil)
-		if err != nil || strings.Count(text, contextual.CallForm(false, false, false)) != 1 || strings.Count(text, "from the hook") != 1 {
+		if err != nil || strings.Count(text, contextual.CallForm(false, false)) != 1 || strings.Count(text, "from the hook") != 1 {
 			t.Fatalf("after a %s message, %v:\n%s", role, err, text)
 		}
 	}
@@ -79,7 +79,7 @@ func TestExtensionRequestIsFrozenBeforeRepairAndRedactedAfterHook(t *testing.T) 
 			content.WriteString(message.Content)
 		}
 		text := content.String()
-		if strings.Contains(text, "private.example") || strings.Contains(text, "secret output") || strings.Count(text, "transformed") != 1 || !strings.Contains(text, contextual.CallForm(false, false, false)) {
+		if strings.Contains(text, "private.example") || strings.Contains(text, "secret output") || strings.Count(text, "transformed") != 1 || !strings.Contains(text, contextual.CallForm(false, false)) {
 			t.Fatal("transformed request bypassed privacy, evidence or execution policy")
 		}
 		if calls == 1 {

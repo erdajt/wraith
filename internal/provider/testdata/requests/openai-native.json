@@ -116,7 +116,7 @@
     "tool_calls": [
       {
         "function": {
-          "arguments": "{\"notify\":true,\"command\":\"make\",\"reason\":\"build it\"}",
+          "arguments": "{\"command\":\"make\",\"notify\":true,\"reason\":\"build it\"}",
           "name": "request_command"
         },
         "id": "call_15",

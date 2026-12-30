@@ -45,7 +45,6 @@ type Request struct {
 	RunIDs           map[string]bool   `json:"-"`
 	CompactionTask   string            `json:"-"`
 	Offers           []Offer           `json:"-"`
-	OneCall          bool              `json:"-"`
 	PrivateInventory bool              `json:"-"`
 	Directory        string            `json:"-"`
 	Model            string            `json:"model"`

@@ -88,7 +88,7 @@
     "role": "assistant"
   },
   {
-    "arguments": "{\"notify\":true,\"command\":\"make\",\"reason\":\"build it\"}",
+    "arguments": "{\"command\":\"make\",\"notify\":true,\"reason\":\"build it\"}",
     "call_id": "call_15",
     "name": "request_command",
     "namespace": "wraith",

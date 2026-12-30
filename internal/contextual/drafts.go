@@ -70,18 +70,10 @@ func settledLines(content string) string {
 	return content
 }
 
-// example reports a request for a command that still has a value to fill in.
-func example(section commandSection, own bool) bool {
-	if own {
-		request, err := decodeRequest(section.text)
-		return err == nil && unfilled(request.Command)
-	}
-	var request ToolRequest
-	if decodeObject(section.text, &request) != nil {
-		return false
-	}
-	command, err := request.command()
-	return err == nil && command != nil && unfilled(command.Command)
+// example reports a request of an older build for a command that still has a value to fill in.
+func example(section commandSection) bool {
+	request, err := decodeRequest(section.text)
+	return err == nil && unfilled(request.Command)
 }
 
 // requestDrafts reads the requests of an answer that may not be finished, and its text without them. a line that
@@ -105,7 +97,7 @@ func requestDrafts(content string) (calls []ollama.CallDelta, text string) {
 		if bare && body != "" && body[0] != '{' {
 			continue
 		}
-		if section.complete && example(section, command) {
+		if command && section.complete && example(section) {
 			continue
 		}
 		out.WriteString(content[end:section.start])

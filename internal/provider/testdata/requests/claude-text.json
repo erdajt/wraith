@@ -57,7 +57,7 @@
   },
   {
     "role": "assistant",
-    "content": "Building.\n\n```wraith-tool\n{\"tool\":\"extension\",\"name\":\"request_command\",\"arguments\":{\"notify\":true,\"command\":\"make\",\"reason\":\"build it\"}}\n```\n\nI will wait for the build."
+    "content": "Building.\n\n```wraith-tool\n{\"tool\":\"extension\",\"name\":\"request_command\",\"arguments\":{\"command\":\"make\",\"notify\":true,\"reason\":\"build it\"}}\n```\n\nI will wait for the build."
   },
   {
     "role": "user",
