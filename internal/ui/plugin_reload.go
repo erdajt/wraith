@@ -10,6 +10,7 @@ import (
 	"github.com/erdajt/wraith/internal/config"
 	"github.com/erdajt/wraith/internal/distribution"
 	"github.com/erdajt/wraith/internal/plugin"
+	"github.com/erdajt/wraith/internal/variables"
 )
 
 type pluginReloadMsg struct {
@@ -31,6 +32,11 @@ func LoadPlugin(ctx context.Context, directory string, c config.Config, location
 	if len(locations) > 1 {
 		return nil, errors.New("plugin runtime accepts one location override")
 	}
+	return loadPlugin(ctx, directory, c, &variables.Hidden{}, locations...)
+}
+
+// loadPlugin opens the packages with what earlier ones of this run have hidden.
+func loadPlugin(ctx context.Context, directory string, c config.Config, hidden *variables.Hidden, locations ...config.Paths) (*plugin.Runtime, error) {
 	paths, err := config.Locations()
 	if err != nil {
 		return nil, err
@@ -47,7 +53,7 @@ func LoadPlugin(ctx context.Context, directory string, c config.Config, location
 	if err != nil {
 		return nil, err
 	}
-	options := plugin.Options{Paths: paths, Defaults: []string{"wraith.manager"}}
+	options := plugin.Options{Paths: paths, Hidden: hidden, Defaults: []string{"wraith.manager"}}
 	for _, entry := range manifest.Packages {
 		selected, err := distribution.Prepare(ctx, entry.Name, filepath.Join(paths.Data, "bootstrap"), 2)
 		if entry.Name == "shroud" {
@@ -87,9 +93,9 @@ func LoadPlugin(ctx context.Context, directory string, c config.Config, location
 
 // reloadPlugins loads yaml and lua on a worker while the active workspace remains usable.
 func (a *App) reloadPlugins() tea.Cmd {
-	paths := a.Paths
+	paths, hidden := a.Paths, a.hidden
 	return a.replacePlugins(pluginReloadMsg{said: "init.lua reloaded · pending key sequences cleared"}, "loading init.lua", func(ctx context.Context, c config.Config) (*plugin.Runtime, error) {
-		return LoadPlugin(ctx, paths.Config, c, paths)
+		return loadPlugin(ctx, paths.Config, c, hidden, paths)
 	})
 }
 
@@ -121,12 +127,12 @@ func (a *App) askBare() tea.Cmd {
 // dropPackages replaces the running configuration with yaml alone. it prepares no package, which may be what failed,
 // and does not wait for a model that is loading. the conversation keeps its model where yaml knows the provider.
 func (a *App) dropPackages() tea.Cmd {
-	paths, chosen, model := a.Paths, a.Config.Provider, a.Session.Model
+	paths, hidden, chosen, model := a.Paths, a.hidden, a.Config.Provider, a.Session.Model
 	return a.replacePlugins(pluginReloadMsg{said: "running without packages · /reload brings them back", overLoad: true}, "leaving the packages out", func(ctx context.Context, c config.Config) (*plugin.Runtime, error) {
 		if _, known := c.Providers[chosen]; known {
 			c.Provider, c.Model = chosen, model
 		}
-		return plugin.OpenWithOptions(ctx, paths.Config, c, PluginActions(), plugin.Options{Paths: paths, Bare: true})
+		return plugin.OpenWithOptions(ctx, paths.Config, c, PluginActions(), plugin.Options{Paths: paths, Hidden: hidden, Bare: true})
 	})
 }
 

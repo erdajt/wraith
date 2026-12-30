@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/erdajt/wraith/internal/config"
+	"github.com/erdajt/wraith/internal/variables"
 	lua "github.com/yuin/gopher-lua"
 )
 
@@ -32,10 +33,12 @@ type Requirement struct {
 }
 
 // Options are what a runtime is opened with. Defaults are modules set up after init.lua unless it loaded them itself.
-// With any of them nothing is sent until a package manager declared what it requires. Bare runs no init.lua.
+// With any of them nothing is sent until a package manager declared what it requires. Bare runs no init.lua. What
+// packages hide goes into Hidden.
 type Options struct {
 	Bare        bool
 	Paths       config.Paths
+	Hidden      *variables.Hidden
 	Packages    []PackageRoot
 	Defaults    []string
 	Official    []OfficialPackage

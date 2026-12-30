@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/erdajt/wraith/internal/config"
+	"github.com/erdajt/wraith/internal/variables"
 	lua "github.com/yuin/gopher-lua"
 	"golang.org/x/sys/unix"
 )
@@ -28,6 +29,7 @@ type runtimeHosts struct {
 	official    []OfficialPackage
 	diagnostics []string
 	bare        bool
+	hidden      *variables.Hidden
 }
 
 // load initializes trusted user code without sourcing project files or environment module paths.
@@ -39,11 +41,12 @@ func load(parent context.Context, directory string, c config.Config, actions []s
 	L := lua.NewState(lua.Options{SkipOpenLibs: true})
 	e := &engine{L: L, manifest: Manifest{Config: c}, functions: map[string]*lua.LFunction{}, events: map[string][]string{}, actions: map[string]bool{}, builtins: map[string]bool{}, setup: true}
 	if len(hosts) > 0 {
-		e.services, e.surfaces, e.invocations = hosts[0].services, hosts[0].surfaces, hosts[0].invocations
+		e.services, e.surfaces, e.invocations, e.hidden = hosts[0].services, hosts[0].surfaces, hosts[0].invocations, hosts[0].hidden
 	} else {
 		e.services = newResourceManager(parent)
 		e.surfaces = newSurfaceStore(e.services.prefix)
 		e.invocations = newInvocationManager(e.services.prefix, e.services.discard)
+		e.hidden = &variables.Hidden{}
 	}
 	e.surfaceOwners = map[string]string{"config": e.surfaces.OwnerLease("config"), "core": e.surfaces.OwnerLease("core")}
 	e.initOwnership()
@@ -94,6 +97,7 @@ func load(parent context.Context, directory string, c config.Config, actions []s
 	e.installHooks(api)
 	e.installGates(api)
 	e.installInstructions(api)
+	e.installStandins(api)
 	e.installExtensions(api)
 	e.installMeanwhile(api.RawGetString("tools").(*lua.LTable))
 	e.installInvocations(api)

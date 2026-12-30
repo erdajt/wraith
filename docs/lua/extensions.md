@@ -2,7 +2,7 @@
 
 [plugin setup](../plugins.md) · [managed services](services.md) · [buffers and views](surfaces.md) · [providers](../providers.md) · [execution](../execution.md) · [workspace queries](workspace.md) · [example packages](examples.md) · [package manager](packages.md)
 
-`wraith.capabilities.hooks`, `gates`, `providers`, `model_tools`, `invocations` and `workspace_queries` report these API families.
+`wraith.capabilities.hooks`, `gates`, `standins`, `providers`, `model_tools`, `invocations` and `workspace_queries` report these API families.
 
 register extensions from `init.lua` or a package's `setup` function. runtime registrations become visible after their callback succeeds and the host accepts the new registry. failed setup, callback errors and rejected publications restore the previous registrations.
 
@@ -104,6 +104,18 @@ wraith.instructions.add("notes", "The user keeps notes in ~/notes, one file a da
 the texts follow wraith's own instructions, by `order` (0 to 1000, 100 when left out), then by package and id. the instructions of the provider and of the user come after them. no lua runs when a request is made: a package whose text depends on something adds it again under the same `id`, which replaces it, and adding what is there already changes nothing. a text goes when its package is unloaded or removes it with `wraith.instructions.remove(id)`. one text holds up to 16 KiB, and all packages together 32 texts and 64 KiB; more raises an error. they take room in every request: `/context` says how much for each package.
 
 add rules, never text from a file, a tool or the web: the assistant follows what stands here. like other registrations, one made in a callback is dropped when the key mappings changed while the callback ran; add it again on the next event when the text must not stay old.
+
+## private values
+
+`wraith.standins.hide({ { name, text } })`, behind `wraith.capabilities.standins`, keeps a text from every provider, in every conversation:
+
+```lua
+wraith.standins.hide({ { name = "TOKEN", text = "what nobody else may read" } })
+```
+
+from then on `wraith::TOKEN` stands wherever the text would have been sent: in messages, answers of tools, titles and compactions. so does it for the forms wraith itself writes a text in, such as an escape of JSON, a URL or a shell. the text is hidden before the call returns, so hide first and use it then. it stays hidden until wraith exits, also after a reload and after the package is unloaded; nothing shows it again. hiding fills nothing in: a command that names `wraith::TOKEN` is refused unless a value of that name is set.
+
+a name is up to 64 capital letters, digits and underscores and starts with no digit. a text holds up to 16 KiB, and may have several lines. one name may stand for several texts. a word that is common in ordinary text is replaced there too. wraith hides up to 10000 texts; more raises an error.
 
 ## custom providers
 

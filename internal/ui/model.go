@@ -299,7 +299,7 @@ func New(c config.Config, p config.Paths, s session.Session, demo bool, extensio
 	a.actions = a.builtinActions()
 	a.pluginManifest.CommandCatalog = plugin.NativeCommandCatalog(PluginActions())
 	if len(extensions) > 0 && extensions[0] != nil {
-		a.plugins = extensions[0]
+		a.plugins, a.hidden = extensions[0], extensions[0].Hidden()
 		a.pluginManifest = a.plugins.Manifest()
 		a.actions = a.pluginActions(a.pluginManifest)
 		a.withhold(a.pluginManifest.Unready)

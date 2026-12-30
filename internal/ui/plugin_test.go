@@ -24,7 +24,7 @@ func loadPlugins(t *testing.T, a *App, source string, packages ...plugin.Package
 	if err := os.WriteFile(filepath.Join(a.Paths.Config, "init.lua"), []byte(source), 0600); err != nil {
 		t.Fatal(err)
 	}
-	r, err := plugin.OpenWithOptions(t.Context(), a.Paths.Config, a.Config, PluginActions(), plugin.Options{Paths: a.Paths, Packages: packages})
+	r, err := plugin.OpenWithOptions(t.Context(), a.Paths.Config, a.Config, PluginActions(), plugin.Options{Paths: a.Paths, Hidden: a.hidden, Packages: packages})
 	if err != nil {
 		t.Fatal(err)
 	}

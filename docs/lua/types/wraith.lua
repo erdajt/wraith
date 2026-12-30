@@ -44,6 +44,7 @@
 ---@field hooks Wraith.HooksAPI
 ---@field gates Wraith.GatesAPI
 ---@field instructions Wraith.InstructionsAPI
+---@field standins Wraith.StandinsAPI
 ---@field providers Wraith.ProvidersAPI
 ---@field tools Wraith.ToolsAPI
 ---@field invocation Wraith.InvocationAPI
@@ -130,6 +131,7 @@ wraith.capabilities = {
 	hooks = true,
 	gates = true,
 	instructions = true,
+	standins = true,
 	providers = true,
 	provider_drafts = true,
 	model_tools = true,

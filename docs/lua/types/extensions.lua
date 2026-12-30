@@ -101,6 +101,15 @@ function wraith.instructions.add(id, text, options) end
 ---@param id string
 function wraith.instructions.remove(id) end
 
+---@class Wraith.HiddenText
+---@field name string up to 64 of A-Z, 0-9 and _, no digit first
+---@field text string up to 16 KiB
+---@class Wraith.StandinsAPI
+wraith.standins = wraith.standins or {}
+-- sends wraith::NAME in place of each text to every provider until wraith exits. behind wraith.capabilities.standins.
+---@param texts Wraith.HiddenText[]
+function wraith.standins.hide(texts) end
+
 ---@class Wraith.Schema
 ---@field type? string|string[]
 ---@field properties? table<string, Wraith.Schema|boolean>

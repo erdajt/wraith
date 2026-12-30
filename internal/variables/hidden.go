@@ -2,10 +2,13 @@ package variables
 
 import (
 	"encoding/json"
+	"errors"
+	"fmt"
 	"net/url"
 	"slices"
 	"strings"
 	"sync"
+	"unicode/utf8"
 )
 
 // Hidden holds the private values the program knows. it only grows: a value that was private once stays hidden until the
@@ -17,10 +20,54 @@ type Hidden struct {
 	version int
 }
 
+const (
+	maxHidden = 10000
+	maxValue  = 16 << 10
+)
+
+// Add hides texts somebody else knows, each behind the name it is shown under.
+func (h *Hidden) Add(entries []Entry) error {
+	for _, entry := range entries {
+		if err := entry.hideable(); err != nil {
+			return err
+		}
+	}
+	h.lock.Lock()
+	defer h.lock.Unlock()
+	more := map[Entry]bool{}
+	for _, entry := range entries {
+		if entry.Description = ""; !h.known[entry] {
+			more[entry] = true
+		}
+	}
+	if len(h.entries)+len(more) > maxHidden {
+		return fmt.Errorf("private values exceed %d", maxHidden)
+	}
+	h.put(entries)
+	return nil
+}
+
+// hideable reports why an entry somebody else made cannot be hidden. nothing is said of it before its name is known to
+// be one: it may be the value.
+func (e Entry) hideable() error {
+	switch {
+	case !namePattern.MatchString(e.Name):
+		return errors.New("the name of a private value is up to 64 capital letters, digits and underscores and starts with no digit")
+	case e.Value == "" || len(e.Value) > maxValue || !utf8.ValidString(e.Value) || strings.ContainsRune(e.Value, 0) || strings.Contains(e.Value, "wraith::"):
+		return fmt.Errorf("the private value %s is empty, longer than 16 kib, holds a reference or is no text", e.Name)
+	}
+	return nil
+}
+
 // add hides more values at once.
 func (h *Hidden) add(entries []Entry) {
 	h.lock.Lock()
 	defer h.lock.Unlock()
+	h.put(entries)
+}
+
+// put hides more values while the lock is held.
+func (h *Hidden) put(entries []Entry) {
 	for _, entry := range entries {
 		entry.Description = ""
 		if h.known[entry] {

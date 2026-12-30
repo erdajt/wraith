@@ -17,8 +17,8 @@ func TestDocumentedExtensionSetupLoadsAsOneConfiguration(t *testing.T) {
 		t.Fatal(err)
 	}
 	blocks := regexp.MustCompile("(?s)```lua\\n(.*?)\\n```").FindAllSubmatch(data, -1)
-	if len(blocks) != 12 {
-		t.Fatalf("expected twelve runnable extension examples, found %d", len(blocks))
+	if len(blocks) != 13 {
+		t.Fatalf("expected thirteen runnable extension examples, found %d", len(blocks))
 	}
 	var source strings.Builder
 	for _, block := range blocks {

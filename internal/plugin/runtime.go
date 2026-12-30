@@ -12,6 +12,7 @@ import (
 	"github.com/erdajt/wraith/internal/config"
 	"github.com/erdajt/wraith/internal/keymap"
 	"github.com/erdajt/wraith/internal/modeltool"
+	"github.com/erdajt/wraith/internal/variables"
 	lua "github.com/yuin/gopher-lua"
 )
 
@@ -115,6 +116,7 @@ func (c *completion) resolve(result Result) {
 }
 
 type Runtime struct {
+	hidden                                  *variables.Hidden
 	invocations                             *invocationManager
 	hooks                                   chan hookCall
 	startupInstalled                        bool
@@ -138,6 +140,7 @@ type Runtime struct {
 }
 
 type engine struct {
+	hidden             *variables.Hidden
 	nativeModules      nativeModules
 	moduleProviders    []moduleProvider
 	moduleExecutions   map[string]moduleExecution
@@ -222,9 +225,13 @@ func OpenWithOptions(parent context.Context, directory string, c config.Config, 
 		return nil, err
 	}
 	detached.Retired = c.Retired
+	if options.Hidden == nil {
+		options.Hidden = &variables.Hidden{}
+	}
 	ctx, cancel := context.WithCancel(parent)
 	r := &Runtime{
-		ctx: ctx, cancel: cancel, done: make(chan struct{}),
+		hidden: options.Hidden,
+		ctx:    ctx, cancel: cancel, done: make(chan struct{}),
 		startupReady: make(chan struct{}, 1), startupConsumed: make(chan struct{}),
 		hooks: make(chan hookCall, 32),
 		queue: make(chan request, 128), ack: make(chan publicationDecision, 1),
@@ -348,7 +355,7 @@ func (r *Runtime) serve(directory string, c config.Config, actions []string, opt
 	defer close(r.notices)
 	defer r.cancel()
 	defer r.cancelWaiters()
-	e, err := load(r.ctx, directory, c, actions, runtimeHosts{services: r.services, surfaces: r.surfaces, invocations: r.invocations, paths: options.Paths, packages: options.Packages, defaults: options.Defaults, official: slices.Clone(options.Official), required: slices.Clone(options.Required), diagnostics: slices.Clone(options.Diagnostics), bare: options.Bare})
+	e, err := load(r.ctx, directory, c, actions, runtimeHosts{services: r.services, surfaces: r.surfaces, invocations: r.invocations, paths: options.Paths, packages: options.Packages, defaults: options.Defaults, official: slices.Clone(options.Official), required: slices.Clone(options.Required), diagnostics: slices.Clone(options.Diagnostics), bare: options.Bare, hidden: r.hidden})
 	if err != nil {
 		ready <- err
 		return
