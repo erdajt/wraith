@@ -203,7 +203,7 @@ func TestTheAssistantRunsAgents(t *testing.T) {
 		if m := brief.Messages; len(m) != 3 || !strings.HasPrefix(m[0].Content, "you are an agent") || m[1].Content != "count them on wraith::TARGET" {
 			t.Errorf("an agent knows more than its brief: %s", spokenIn(brief))
 		}
-		if m := fork.Messages; m[0].Content != "what listens on the host?" || len(holding(fork, "you are now a fork")) != 1 || len(holding(fork, `agent "count accounts" replied`)) != 1 || len(holding(fork, "count accounts 2")) != 0 {
+		if m := fork.Messages; m[0].Content != "what listens on the host?" || len(holding(fork, "you are now a fork")) != 1 || !strings.HasPrefix(holding(fork, "you are now a fork")[0].Shown, "a fork, working on this task") || len(holding(fork, `agent "count accounts" replied`)) != 1 || len(holding(fork, "count accounts 2")) != 0 {
 			t.Errorf("a fork is no copy up to the call: %s", spokenIn(fork))
 		}
 		for _, said := range []string{`agent "count accounts" replied`, "re: look for anything else", "re: and the versions?"} {
