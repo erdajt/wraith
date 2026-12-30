@@ -2,6 +2,7 @@ package ui
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -111,12 +112,12 @@ func (c *conversation) turn() string {
 
 // working reports whether any conversation has a request, a compaction or a direct run in flight.
 func (a *App) working() bool {
-	for _, c := range a.conversations() {
-		if c.busy || c.admission != nil && !c.admission.failed {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(a.conversations(), (*conversation).works)
+}
+
+// works reports whether a request, a compaction or a direct run of the conversation is in flight.
+func (c *conversation) works() bool {
+	return c.busy || c.admission != nil && !c.admission.failed
 }
 
 // onScreen reports whether loop code is acting on the conversation the user is looking at.

@@ -82,8 +82,8 @@ func (c *conversation) activity(jobs commandActivity) activitySource {
 			if result := c.made().result; result != nil {
 				return activitySource{active: true, prefix: "writing ", subject: result.change.Path, fallback: "file"}
 			}
-			if len(c.made().jobs) > 0 && jobs.title != "" {
-				return activitySource{active: true, prefix: "running ", subject: jobs.title, fallback: "command"}
+			if jobs.call != "" {
+				return activitySource{active: true, prefix: "running ", subject: jobs.call, fallback: "command"}
 			}
 			return activitySource{active: true, prefix: "running ", name: c.taken().Name, subject: c.taken().about(), fallback: "tool"}
 		case jobs.here > 0:

@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -16,6 +15,7 @@ import (
 	"github.com/erdajt/wraith/internal/variables"
 )
 
+// pluginReloadMsg holds packages to install. overLoad installs them while a model loads, which may never end.
 type pluginReloadMsg struct {
 	Runtime      *plugin.Runtime
 	Serial       uint64
@@ -147,8 +147,8 @@ func (a *App) dropPackages() tea.Cmd {
 func (a *App) replaceable(command string, waited *conversation) bool {
 	var working []string
 	for _, c := range a.conversations() {
-		if c != waited && (c.busy || c.admission != nil && !c.admission.failed) {
-			working = append(working, cmp.Or(c.label, "the assistant"))
+		if c != waited && c.works() {
+			working = append(working, a.named(c))
 		}
 	}
 	if len(working) == 0 {

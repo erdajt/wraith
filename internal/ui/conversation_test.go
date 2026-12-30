@@ -158,6 +158,13 @@ func TestWorkspaceGuardsCountEveryConversation(t *testing.T) {
 	if a.askBare(); a.popup != nil || !strings.Contains(a.notice, "then /bare") {
 		t.Fatalf("the user is asked what cannot be done: %q", a.notice)
 	}
+	other.label = "scout"
+	third := &conversation{Session: session.New(a.Session.Model), label: "mapper", busy: true}
+	a.background[third.Session.ID] = third
+	if a.reloadPlugins(); !strings.Contains(a.notice, "mapper") || !strings.Contains(a.notice, "scout") || !strings.Contains(a.notice, " are working · ") {
+		t.Fatalf("who works is not named: %q", a.notice)
+	}
+	delete(a.background, third.Session.ID)
 	stopped := false
 	other.cancel = func() { stopped = true }
 	a.Close()

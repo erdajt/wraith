@@ -281,10 +281,11 @@ func (a *App) statusMark() string {
 type commandActivity struct {
 	running, waited, here int
 	assistantWaited       bool
-	id, title             string
+	id, title, call       string
 	started               time.Time
 }
 
+// commandActivity counts the jobs that run. call names the one a call of the conversation has out.
 func (a *App) commandActivity(c *conversation) commandActivity {
 	var summary commandActivity
 	if a.jobs == nil {
@@ -296,15 +297,16 @@ func (a *App) commandActivity(c *conversation) commandActivity {
 		if !r.Finished.IsZero() {
 			continue
 		}
+		title := cmp.Or(r.Title, toolName(r), r.Command)
+		if call := c.made(); call != nil && slices.Contains(call.jobs, r.ID) {
+			summary.call = title
+		}
 		waiting := a.waitsOn(r.ID)
 		if waiting && r.Session == c.Session.ID && r.Generation == c.generation {
 			summary.here++
 			summary.assistantWaited = summary.assistantWaited || r.AgentRequested
 			if summary.id == "" || r.Started.Before(summary.started) || r.Started.Equal(summary.started) && r.ID < summary.id {
-				summary.id, summary.started, summary.title = r.ID, r.Started, r.Title
-				if summary.title == "" {
-					summary.title = cmp.Or(toolName(r), r.Command)
-				}
+				summary.id, summary.started, summary.title = r.ID, r.Started, title
 			}
 		}
 		if toolName(r) == "" {
