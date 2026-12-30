@@ -107,7 +107,8 @@ func TestMessageJumpRefusalsPreserveNavigation(t *testing.T) {
 func TestMessageJumpLeavesSurfacePaneAndRejectsStaleCallback(t *testing.T) {
 	a := pluginFixture(t, `wraith.commands.create("jump", function(ctx)
 	wraith.action("message.jump", ctx.argument)
-end)`)
+end)
+wraith.commands.create("say", function() wraith.notify("said") end)`)
 	a.width, a.height = 120, 40
 	a.Session.Messages = []session.Message{{Role: "user", Content: "target"}}
 	id := queryMessageID(t, a, 0)
@@ -126,6 +127,13 @@ end)`)
 	if a.notice != "lua callback discarded after workspace changed" || a.windowID != surface || !reflect.DeepEqual(before, *a.conversationView) || !reflect.DeepEqual(nativeBefore, *a.windows[native]) {
 		t.Fatalf("stale callback changed navigation or was not discarded: %s", a.notice)
 	}
+	cmd = a.runCommand("say")
+	a.focusWindow(native)
+	applyPluginEvents(t, a, cmd)
+	if a.notice != "said" {
+		t.Fatalf("a notice was discarded with the workspace it came from: %q", a.notice)
+	}
+	a.focusWindow(surface)
 	a.windowAction("o")
 	before = *a.conversationView
 	a.runAction("message.jump", id)

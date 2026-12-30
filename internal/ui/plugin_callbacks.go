@@ -153,6 +153,7 @@ func (a *App) applyPluginResult(m pluginResultMsg) (command tea.Cmd) {
 		}
 	}
 	previousNotice := a.notice
+	m.Explicit = m.Explicit || onlySays(m.Result.Effects)
 	for _, effect := range m.Result.Effects {
 		m.Explicit = m.Explicit || effect.Name == "surface.apply" || effect.Name == "dialog.open" || effect.Name == "workspace.query" || effect.Name == "workspace.cancel"
 	}
@@ -521,6 +522,11 @@ func (a *App) pluginTarget() [32]byte {
 	return a.pluginTargetFor(a.inputReader())
 }
 
+// onlySays reports whether a callback has nothing but words for the user, which hold whatever changed meanwhile.
+func onlySays(effects []plugin.Effect) bool {
+	return len(effects) > 0 && !slices.ContainsFunc(effects, func(effect plugin.Effect) bool { return effect.Name != "notify" })
+}
+
 // pluginTargetFor preserves reader identity when previewing a detached navigation change.
 func (a *App) pluginTargetFor(identity *reader) [32]byte {
 	var message any
@@ -528,7 +534,9 @@ func (a *App) pluginTargetFor(identity *reader) [32]byte {
 		message = a.Session.Messages[a.selected]
 	}
 	var readerDigest [32]byte
-	if reader := a.inputReader(); reader != nil {
+	if view := a.focusedSurfaceView(); view != nil && a.inputReader() == view.reader && a.surfaceBuffers[view.window.BufferID].Job != "" {
+		readerDigest = sha256.Sum256(fmt.Appendf(nil, "%s %d %d", view.window.BufferID, view.revision, a.outputs[view.window.BufferID].version()))
+	} else if reader := a.inputReader(); reader != nil {
 		readerDigest = sha256.Sum256([]byte(reader.Buffer.String()))
 	}
 	if a.onScreen() && a.inspection != nil {

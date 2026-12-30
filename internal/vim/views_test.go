@@ -52,6 +52,20 @@ func TestViewSyncRebasesRuneAnchors(t *testing.T) {
 	}
 }
 
+// TestKeysTypedSoFarStayWhileTextChangesFartherOn and are forgotten when it changes under the cursor.
+func TestKeysTypedSoFarStayWhileTextChangesFartherOn(t *testing.T) {
+	for after, want := range map[string]string{"one two three": "f", "one t": "f", "on two": ""} {
+		view := New()
+		view.Text, view.Pos, view.Mode = []rune("one two"), 2, "normal"
+		view.Key("2", "")
+		view.Key("f", "")
+		view.SyncText(after, false)
+		if view.Pending != want {
+			t.Errorf("%q leaves %q", after, view.Pending)
+		}
+	}
+}
+
 func TestExternalReplacementClearsSharedHistoryAndOverlappingSelection(t *testing.T) {
 	first := New()
 	first.Set("one\n界two\nthree")

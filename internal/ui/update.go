@@ -83,7 +83,7 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if time.Since(a.jobsRead) >= time.Second {
 			a.within(a.shown, func() tea.Cmd { a.refreshJobs(); return nil })
 		}
-		steps := []tea.Cmd{a.openHeld(false)}
+		steps := []tea.Cmd{a.openHeld(false), a.readOutputs()}
 		for _, c := range a.conversations() {
 			steps = append(steps, a.within(c, a.advance))
 		}
@@ -95,6 +95,9 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return a, tea.Batch(a.ticker(), jobs)
 		}
 		return a, tea.Batch(jobs, tea.Tick(time.Second, func(t time.Time) tea.Msg { return tick(t) }))
+	case jobOutputMsg:
+		a.receiveOutput(m)
+		return a, nil
 	case infoMsg:
 		if m.Model == a.Session.Model && m.Serial == a.loadSerial {
 			a.loading = false

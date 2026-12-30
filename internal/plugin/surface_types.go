@@ -34,6 +34,7 @@ type SurfaceTerminal struct {
 // SurfaceBuffer contains detached canonical text shared by independent views.
 type SurfaceBuffer struct {
 	Terminal     *SurfaceTerminal `json:"terminal,omitempty"`
+	Job          string           `json:"job,omitempty"`
 	Projection   string           `json:"projection,omitempty"`
 	Truncated    bool             `json:"truncated,omitempty"`
 	ID           string           `json:"id"`
@@ -66,6 +67,7 @@ type SurfaceWindow struct {
 	HeightRatio float64         `json:"height_ratio,omitempty"`
 	Area        string          `json:"area,omitempty"`
 	Focus       bool            `json:"focus,omitempty"`
+	Follow      bool            `json:"follow,omitempty"`
 	Cursor      SurfacePosition `json:"cursor"`
 }
 
@@ -129,6 +131,7 @@ type SurfaceDelta struct {
 // SurfaceBufferInfo lists text metadata without copying the buffer contents.
 type SurfaceBufferInfo struct {
 	Terminal     bool   `json:"terminal,omitempty"`
+	Job          string `json:"job,omitempty"`
 	Projection   string `json:"projection,omitempty"`
 	Truncated    bool   `json:"truncated,omitempty"`
 	ID           string `json:"id"`

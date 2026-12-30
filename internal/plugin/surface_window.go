@@ -63,6 +63,9 @@ func (s *SurfaceStore) applyWindow(m SurfaceMutation) (SurfaceDelta, error) {
 	if window.Mode == "insert" && !buffer.Editable {
 		return delta, errors.New("read-only buffer cannot enter insert mode")
 	}
+	if window.Follow && buffer.Job == "" {
+		return delta, errors.New("only the buffer of a job can be followed")
+	}
 	if window.Kind == "" {
 		window.Kind = "split"
 	}

@@ -21,6 +21,7 @@ wraith = wraith or {}
 ---@field lines? string[] valid utf-8 text without terminal controls; empty normalizes to one empty line
 ---@field editable? boolean default false
 ---@field spans? Wraith.Span[]
+---@field job? string the whole id of a job whose output the buffer shows under its lines; with capability job_buffers
 ---@class Wraith.BufferInfo
 ---@field id string
 ---@field owner string
@@ -29,6 +30,7 @@ wraith = wraith or {}
 ---@field text_revision integer changes only with canonical text
 ---@field editable boolean
 ---@field terminal? boolean the buffer shows a shell
+---@field job? string the job whose output the buffer shows
 ---@field line_count integer
 ---@field byte_count integer
 ---@field projection? 'prompt'|'conversation'
@@ -111,6 +113,7 @@ function wraith.buffers.del_keymap(id, mode, keys, expected) end
 ---@field row? integer
 ---@field column? integer
 ---@field focus? boolean transient focus request
+---@field follow? boolean keep the cursor at the end of a job's output until the user moves it; with capability job_buffers
 ---@field cursor? Wraith.Position
 ---@field mode? 'normal'|'insert'
 ---@class Wraith.WindowPatch: Wraith.WindowOptions
@@ -133,6 +136,7 @@ function wraith.buffers.del_keymap(id, mode, keys, expected) end
 ---@field row? integer
 ---@field column? integer
 ---@field focus? boolean stored state never replays a focus request
+---@field follow? boolean the cursor still follows a job's output
 
 ---@class Wraith.WindowsAPI
 wraith.windows = wraith.windows or {}

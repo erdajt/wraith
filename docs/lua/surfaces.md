@@ -58,6 +58,22 @@ wraith.buffers.del_keymap(buffer, "buffer.normal", "r")
 
 mapping and decoration layers belong to the caller, even when another package created the buffer. unloading the caller reveals earlier live layers. unloading a referenced callback owner removes mappings targeting it. text edits clear decorations because their old ranges no longer describe the same text.
 
+### the output of a job
+
+behind `wraith.capabilities.job_buffers`, a buffer created with the whole id of a job shows that job's output under its own lines, and wraith keeps it the same as the output while a window shows it:
+
+```lua
+local buffer = wraith.buffers.create({ name = "output", job = job.id, lines = { "$ " .. job.command } })
+local window = wraith.windows.open(buffer, {
+  kind = "float", position = "center", width = 88, height = 20, focus = true, follow = true,
+})
+```
+
+- the user reads, searches and copies it as any read-only buffer, with private values as they were printed. the package does not get the text: `lines` are its own, and it can change them. [`jobs.output`](workspace.md#commands-and-output) reads lines of an output.
+- the newest 8 MiB are shown. of an output longer than wraith keeps that is its start and its end, with a note of how much is missing between them, while the job runs as well as after it.
+- `follow = true` in a window keeps the cursor at the end. any motion of the user ends it, and `windows.configure` starts it again. otherwise the line under the cursor stays where it is, also when the start of a long output moves on. text that is being selected stays as it is until the selection ends.
+- its keys are those of any buffer, and its modes `buffer.normal`, `buffer.visual` and `buffer.search`.
+
 ### native projections
 
 read native ids from a `ready` callback or later. the prompt projection supports revision-checked text edits. the conversation projection is read-only; it contains role labels and message text rather than the styled transcript. opening either projection in another window uses the generic buffer renderer.
@@ -110,6 +126,7 @@ window options:
 | `row`, `column` | nonnegative floating offsets within the conversation body, or within the screen for a float of that area |
 | `title` | frame label; otherwise use the buffer name |
 | `focus` | request focus for this operation |
+| `follow` | keep the cursor at the end of [the output of a job](#the-output-of-a-job) |
 | `cursor` | `{line = 0, column = 0}` in rune coordinates |
 | `mode` | `normal` or `insert`; insertion requires an editable buffer |
 | `buffer_id` | change the displayed buffer with `configure` |

@@ -117,6 +117,7 @@ wraith.capabilities = {
 	tool_rest = true,
 	tool_changed = true,
 	jobs_shared = true,
+	job_buffers = true,
 	jobs_all = true,
 	jobs_file = true,
 	job_stop = true,

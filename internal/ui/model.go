@@ -133,6 +133,7 @@ type App struct {
 	pluginInvocation   string
 	pluginQueries      map[string]*workspaceQueryState
 	workspaceScans     *workspaceScanStore
+	outputs            map[string]*jobOutput
 	workspaceEvents    workspaceEventState
 	surfaceReplay      bool
 	surfaceKeymaps     map[string]surfaceKeymapCache

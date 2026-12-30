@@ -20,7 +20,6 @@ func (a *App) pluginBufferKey(k tea.KeyMsg) tea.Cmd {
 		return nil
 	}
 	b := view.reader.Buffer
-	before := b.String()
 	key := k.String()
 	if !buffer.Editable {
 		text, _ := view.reader.key(k, max(1, a.chatHeight()-2))
@@ -30,6 +29,7 @@ func (a *App) pluginBufferKey(k tea.KeyMsg) tea.Cmd {
 		}
 		return nil
 	}
+	before := b.String()
 	if b.Mode != "insert" && b.Mode != "search" && (key == "ctrl+d" || key == "ctrl+u" || key == "ctrl+f" || key == "ctrl+b" || key == "pgup" || key == "pgdown") {
 		view.reader.key(k, max(1, a.chatHeight()-2))
 	} else {
@@ -60,17 +60,20 @@ func (a *App) pluginBufferKey(k tea.KeyMsg) tea.Cmd {
 	return nil
 }
 
-// syncSurfaceCursor publishes rune coordinates without altering another view's navigation.
+// syncSurfaceCursor publishes rune coordinates without altering another view's navigation. a cursor in the output of a
+// job is the workspace's own: its package does not hold that text.
 func (a *App) syncSurfaceCursor(view *surfaceView) {
 	if a.surfaceReplay {
 		return
 	}
-	position, mode := surfaceEditorCursor(view.reader.Buffer)
-	if position == view.window.Cursor && mode == view.window.Mode {
+	window := view.window
+	window.Follow = view.reader.Follow
+	if a.surfaceBuffers[window.BufferID].Job == "" {
+		window.Cursor, window.Mode = surfaceEditorCursor(view.reader.Buffer)
+	}
+	if window == view.window {
 		return
 	}
-	window := view.window
-	window.Cursor, window.Mode = position, mode
 	delta, err := a.plugins.Surfaces().HostApply(plugin.SurfaceMutation{Operation: "window.configure", ID: window.ID, Owner: window.Owner, Expected: window.Revision, Window: &window})
 	if err == nil && delta.Window != nil {
 		view.window = *delta.Window

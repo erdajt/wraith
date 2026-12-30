@@ -94,6 +94,9 @@ func (s *SurfaceStore) apply(m SurfaceMutation) (SurfaceDelta, error) {
 		if err := s.admitTerminal(buffer); err != nil {
 			return delta, err
 		}
+		if buffer.Job != "" && (buffer.Terminal != nil || buffer.Editable || !jobID.MatchString(buffer.Job)) {
+			return delta, errors.New("the buffer of a job takes the whole id of one and cannot be edited")
+		}
 		if len(buffer.Lines) == 0 {
 			buffer.Lines = []string{""}
 		}

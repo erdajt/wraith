@@ -3,7 +3,6 @@ package ui
 import (
 	"errors"
 	"slices"
-	"strings"
 
 	"github.com/erdajt/wraith/internal/plugin"
 	"github.com/erdajt/wraith/internal/vim"
@@ -111,12 +110,13 @@ func (a *App) applySurfaceDelta(delta plugin.SurfaceDelta, external bool) {
 func (a *App) cacheSurfaceBuffer(buffer plugin.SurfaceBuffer, external bool) {
 	a.surfaceBuffers[buffer.ID] = buffer
 	a.adoptNativeSurface(buffer)
-	text := strings.Join(buffer.Lines, "\n")
+	text := a.surfaceText(buffer)
 	for _, view := range a.windows {
 		if view.surface == nil || view.surface.window.BufferID != buffer.ID {
 			continue
 		}
 		syncSurfaceEditor(view.surface.reader.Buffer, text, buffer.Editable, external)
+		view.surface.reader.followed()
 		view.surface.revision = buffer.Revision
 	}
 }
@@ -147,7 +147,7 @@ func (a *App) cacheSurfaceWindow(window plugin.SurfaceWindow, focus bool) {
 			}
 			a.surfaceBuffers[buffer.ID] = buffer
 		}
-		editor := newReader(strings.Join(buffer.Lines, "\n"))
+		editor := newReader(a.surfaceText(buffer))
 		for _, existing := range a.windows {
 			if existing.surface != nil && existing.surface.window.BufferID == window.BufferID {
 				editor.Buffer = existing.surface.reader.Buffer.NewView()
@@ -187,7 +187,7 @@ func (a *App) cacheSurfaceWindow(window plugin.SurfaceWindow, focus bool) {
 		buffer, err := a.plugins.Surfaces().Buffer(window.BufferID)
 		if err == nil {
 			a.surfaceBuffers[buffer.ID] = buffer
-			view.surface.reader = newReader(strings.Join(buffer.Lines, "\n"))
+			view.surface.reader = newReader(a.surfaceText(buffer))
 			for _, existing := range a.windows {
 				if existing != view && existing.surface != nil && existing.surface.window.BufferID == buffer.ID {
 					view.surface.reader.Buffer = existing.surface.reader.Buffer.NewView()
@@ -199,6 +199,10 @@ func (a *App) cacheSurfaceWindow(window plugin.SurfaceWindow, focus bool) {
 	}
 	if attached || window.Cursor != old.Cursor {
 		view.surface.reader.Buffer.Pos = surfaceCursorOffset(a.surfaceBuffers[window.BufferID].Lines, window.Cursor)
+	}
+	if attached || window.Follow != old.Follow {
+		view.surface.reader.Follow = window.Follow
+		view.surface.reader.followed()
 	}
 	if attached || window.Mode != old.Mode {
 		b := view.surface.reader.Buffer

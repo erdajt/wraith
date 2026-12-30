@@ -92,6 +92,7 @@ const maxJobWrites = 16
 // jobPrefix is the start of a job id, long enough to name one job of a conversation.
 var (
 	jobPrefix = regexp.MustCompile(`^[a-f0-9]{6,24}$`)
+	jobID     = regexp.MustCompile(`^[a-f0-9]{24}$`)
 	blockID   = regexp.MustCompile(`^\d{1,7}:\d{1,4}:[0-9a-f]{8}$`)
 )
 
