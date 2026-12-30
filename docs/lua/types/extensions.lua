@@ -121,6 +121,11 @@ function wraith.standins.hide(texts) end
 function wraith.standins.provide(callback) end
 -- asks again before anything else is sent or started.
 function wraith.standins.refresh() end
+-- writes the values into a text for the user's own editor, shell or eyes. in a call these are the values it runs with.
+---@param options {text: string, language?: string} the label of a code block; values are quoted for a shell
+---@param callback fun(ctx: Wraith.Context<Wraith.QueryResult<{text: string}>>) refused when a reference has no value
+---@return string query_id
+function wraith.standins.fill(options, callback) end
 
 ---@class Wraith.Schema
 ---@field type? string|string[]

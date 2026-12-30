@@ -82,6 +82,7 @@ var workspaceFields = map[string]string{
 	"blocks.list":       "",
 	"model.ask":         "messages format max_tokens timeout_ms",
 	"editor.open":       "text language",
+	"standins.fill":     "text language",
 	"terminals.paste":   "buffer text direct",
 }
 
@@ -111,6 +112,9 @@ func (q WorkspaceQuery) Validate() error {
 	}
 	if q.Kind == "terminals.paste" && strings.TrimSpace(o.Text) == "" {
 		return errors.New("there is no text to paste")
+	}
+	if q.Kind == "standins.fill" && o.Text == "" {
+		return errors.New("there is no text to fill in")
 	}
 	if o.Session != "" && o.Directory != "" {
 		return errors.New("choose session or directory scope")

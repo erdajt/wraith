@@ -138,6 +138,24 @@ a conversation is asked for when it opens, before every chat request and compact
 
 an answer holds up to about 5000 values and 1 MiB, and so does one call to `wraith.standins.hide`.
 
+### filling them in
+
+`wraith.standins.fill({ text, language }, callback)` is a [workspace query](workspace.md#queries) that writes the values into a text:
+
+```lua
+wraith.commands.create("reveal", function(ctx)
+  wraith.standins.fill({ text = ctx.argument, language = "sh" }, function(filled)
+    wraith.notify(filled.data.ok and filled.data.result.text or filled.data.error.message)
+  end)
+end, "show a command with its private values", { arguments = true })
+```
+
+`language` is the label of a code block. with one of a shell, each value is written as the word the shell has to read at that place, and a place where that is not certain is refused. without it the text is filled in as it stands. a reference without a value is refused too, with the code `refused`. in a gate or a tool the values are those the call was prepared with, elsewhere those of the conversation on screen.
+
+the result holds private values. it is for the user: their editor, their shell, their screen. it is hidden again wherever it would be sent, but not in a file you write or in a request a package makes itself.
+
+### one package at a time
+
 one package provides at a time, and another one raises an error. `/env` is off as soon as one does, and after its first answer until wraith starts again. when the package is unloaded, nothing is filled in and what was hidden stays hidden.
 
 ## custom providers

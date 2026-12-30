@@ -12,8 +12,10 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/erdajt/wraith/internal/plugin"
 	"github.com/erdajt/wraith/internal/session"
 	"github.com/erdajt/wraith/internal/terminal"
+	"github.com/erdajt/wraith/internal/variables"
 )
 
 // providing answers for the private values out of files in its directory: value holds the text of TOKEN, how says what
@@ -176,6 +178,70 @@ func TestACallRunsWithThePrivateValuesOfThatMoment(t *testing.T) {
 	}
 	if data, _ := os.ReadFile(path); string(data) != "second-secret" {
 		t.Fatalf("the command ran with %q: %s", data, a.notice)
+	}
+}
+
+// TestAPackageFillsAText with the values of the call it acts in, as a shell reads them, and for the conversation on
+// screen outside of one.
+func TestAPackageFillsAText(t *testing.T) {
+	a, seen, write, _ := provided(t, `
+said = {}
+wraith.gates.add("look", function(ctx)
+  wraith.standins.fill({ text = ctx.data.details.text, language = "bash" }, function(filled)
+    said[#said + 1] = "gate " .. (filled.data.ok and filled.data.result.text or filled.data.error.code .. " " .. filled.data.error.message)
+    wraith.invocation.finish(ctx.invocation.id, { decision = "allow" })
+  end)
+end)
+wraith.commands.create("fill", function(ctx)
+  wraith.standins.fill({ text = ctx.argument }, function(filled)
+    said[#said + 1] = filled.data.ok and filled.data.result.text or filled.data.error.code .. " " .. filled.data.error.message
+    wraith.notify(table.concat(said, " | "))
+  end)
+end, "fill", { arguments = true })`)
+	write("value", "it's one")
+	a.generation, a.agentStopped = session.ID(), false
+	runWorkspace(t, a, nil, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+		loop(func() tea.Cmd {
+			cmd, _ := makes(a, "request_command", `{"command":"echo wraith::TOKEN","reason":"see"}`)
+			return cmd
+		})
+		if err := sent(ctx, seen, "echo wraith::TOKEN"); err != nil {
+			return err
+		}
+		if err := settled(ctx, loop, turnOver(a)); err != nil {
+			return err
+		}
+		write("value", "it's two")
+		said := ""
+		for _, step := range []struct{ text, want string }{
+			{"key: wraith::TOKEN", "key: it's one"}, {"wraith::GONE", "refused there is no variable GONE"},
+		} {
+			loop(func() tea.Cmd { return a.runCommand("fill " + step.text) })
+			if err := settled(ctx, loop, func() bool { said = a.notice; return strings.Contains(said, step.want) }); err != nil {
+				return fmt.Errorf("%q: %w", said, err)
+			}
+		}
+		if want := `gate echo 'it'\''s one' | key: it's one | refused`; !strings.HasPrefix(said, want) {
+			return fmt.Errorf("the package was given %q", said)
+		}
+		return nil
+	})
+}
+
+// TestATextInACallHasTheValuesOfThatCall although the conversation has newer ones by now.
+func TestATextInACallHasTheValuesOfThatCall(t *testing.T) {
+	a := fixture(t)
+	a.environmentCommand("set TOKEN=newer.example", false)
+	older := variables.NewSnapshot([]variables.Entry{{Name: "TOKEN", Value: "older.example"}}, nil)
+	call := &pendingCall{taken: true, prepared: &preparedCall{variables: older}}
+	call.gating.invocation = "one"
+	a.calls = []*pendingCall{call}
+
+	for invocation, want := range map[string]string{"one": "older.example", "": "newer.example"} {
+		query := plugin.WorkspaceQuery{Invocation: invocation, Options: plugin.WorkspaceOptions{EditText: plugin.EditText{Text: "wraith::TOKEN"}}}
+		if got, err := a.filledIn(query); err != nil || got != want {
+			t.Errorf("%q: %q, %v", invocation, got, err)
+		}
 	}
 }
 

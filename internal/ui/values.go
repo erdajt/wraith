@@ -8,6 +8,7 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/erdajt/wraith/internal/editor"
 	"github.com/erdajt/wraith/internal/plugin"
 	"github.com/erdajt/wraith/internal/variables"
 )
@@ -263,4 +264,31 @@ func (a *App) takeValues(data json.RawMessage) error {
 		a.useVariables(values, inventory)
 	}
 	return err
+}
+
+// filledIn writes the private values into a text of a package: those the call it acts in was prepared with, or those
+// of the conversation on screen. in shell source each is written as the word the shell has to read.
+func (a *App) filledIn(query plugin.WorkspaceQuery) (text string, err error) {
+	a.within(a.shown, func() tea.Cmd {
+		err = a.refreshVariables()
+		return nil
+	})
+	values := a.shown.Variables
+	if c := a.askedIn(query.Invocation); c != nil && c.taken().prepared != nil {
+		values, err = c.taken().prepared.variables, nil
+	}
+	if err != nil {
+		return "", err
+	}
+
+	text = query.Options.Text
+	if editor.Extension(query.Options.Language) == ".sh" {
+		text, err = values.Shell(text)
+	} else if _, err = values.Validate(text, true); err == nil {
+		text, _ = values.Expand(text)
+	}
+	if err != nil {
+		return "", queryFailure{"refused", a.Variables.Redact(err.Error())}
+	}
+	return text, nil
 }

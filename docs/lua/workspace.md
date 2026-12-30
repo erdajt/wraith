@@ -34,6 +34,7 @@ all methods take an options table and callback, then return an opaque query ID. 
 | `jobs.start` | `command`, `shell`, `directory`, `environment`, `title`, `timeout_ms`, `share_output`, `data`, `writes` | the id of the job it started |
 | `jobs.forget` | `id` | the id of an ended job of the package that nobody is to be told about |
 | `jobs.stop` | `id`, `session` | whether a running job was asked to stop, and its metadata once it ended |
+| `standins.fill` | text, language | a text with [private values](extensions.md#filling-them-in) in it |
 | `environment.list` | none | variable names, redacted comments and scope |
 | `terminals.list` | none | every shell's buffer, name, dimensions and status |
 | `terminals.text` | `buffer` | what a shell has printed, as lines |

@@ -67,6 +67,11 @@ func (a *App) startWorkspaceQuery(runtime *plugin.Runtime, query plugin.Workspac
 	if query.Kind == pasteKind {
 		return a.startPaste(state)
 	}
+	if query.Kind == "standins.fill" {
+		text, err := a.filledIn(query)
+		cancel()
+		return a.deliverWorkspaceQuery(workspaceQueryMsg{state: state, data: workspaceQueryResult(query, map[string]string{"text": text}, err)})
+	}
 	input := workspaceQueryInput{
 		query: query, runtime: runtime, scans: a.workspaceScans,
 		store: a.Store, history: runner.History{Root: filepath.Join(a.Paths.Data, "commands")},
