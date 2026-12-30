@@ -610,7 +610,8 @@ func TestRiftAsksToCompactBeforeWhatAShellPrintedIsSent(t *testing.T) {
 }
 
 // TestAStagedCommandGoesOnAnEmptyLineOnly where the shell can tell, at once and without running it. a line that holds
-// something is kept until the user clears it.
+// something is kept until the user clears it. zsh misses an interrupt that comes while it is still answering, so the key
+// is pressed again as a user would.
 func TestAStagedCommandGoesOnAnEmptyLineOnly(t *testing.T) {
 	zsh, err := exec.LookPath("zsh")
 	if err != nil {
@@ -639,10 +640,14 @@ func TestAStagedCommandGoesOnAnEmptyLineOnly(t *testing.T) {
 	l.until("the refusal", func() bool {
 		return strings.Contains(a.notice, "line holds something") && a.inputMode() == "buffer.normal"
 	})
-	l.step(tea.KeyMsg{Type: tea.KeyCtrlC})
+	var pressed time.Time
 	l.until("the fresh prompt", func() bool {
+		if time.Since(pressed) > 300*time.Millisecond {
+			pressed = time.Now()
+			l.step(tea.KeyMsg{Type: tea.KeyCtrlC})
+		}
 		_, p := l.any()
-		return strings.Count(terminalText(p.Screen), "%") == 2
+		return strings.Count(terminalText(p.Screen), "%") > 1
 	})
 	l.step(tea.KeyMsg{Type: tea.KeyEnter})
 	l.until("the second command", func() bool {
