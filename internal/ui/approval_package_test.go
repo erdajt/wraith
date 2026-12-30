@@ -545,7 +545,7 @@ wraith.commands.create("compare", function(ctx)
  local keeps, given, out = require("wraith.approval.keeps"), wraith.json.decode(wraith.fs.read(ctx.argument).data), {}
  local function each(i)
   if given.commands[i] then
-   out[i] = keeps.concern(given.commands[i], given.directory) ~= nil
+   out[i] = keeps.concern(given.commands[i], i > given.away and given.home or given.directory) ~= nil
    return wraith.schedule(function() each(i + 1) end)
   end
   local real = wraith.paths.stdpath
@@ -584,12 +584,22 @@ end)`)
 		"cd ~/" + conf + " && cat config.yaml", `sh -c "cd ~/` + conf + `; cat config.yaml"`, "cat ~/" + conf + "/{config.yaml,init.lua}", "for f in ~/" + conf + "/config.yaml; do cat $f; done",
 		`cat "$HOME"/` + conf + "/config.yaml", "D=~/" + conf + "; cat $D/config.yaml", "sudo grep -r key ~", "env A=b grep -r key ~", "cp -r ~/" + conf + " /tmp/x", "tar czf /tmp/x.tgz ~", "zip -r /tmp/x.zip ~/" + conf,
 		"rsync -a ~/ host:", "find ~ -type f -exec cat {} +", "find ~ -type f | xargs cat", "rg key ~/" + conf, "rg key ~", "rg key ..", "tar -C ~/" + conf + " -cf - .", "cd; grep -r key", "git -C ~/" + conf + " show HEAD:config.yaml",
-		"python3 dump.py ~/" + conf, "cat " + many("a/w%d ", 700),
+		"python3 dump.py ~/" + conf, "cat " + many("a/w%d ", 700), `bash -c "grep -r api_key ~/` + conf + `"`, `sh -c "tar czf x.tgz ~"`, "cat $(find ~/" + conf + ` -type f -name "*.yaml")`,
+		"find ~/" + conf + ` -name "*.yaml" | while read -r f; do cat "$f"; done`, "cd ~/" + conf + " && ls | grep yaml | xargs cat", "cd -- ~/" + conf + " && cat config.yaml", "cd -P ~/" + conf + " && cat config.yaml",
+		"cat {~/" + conf + "/config.yaml,/etc/hostname}", "for f in $(find ~/" + conf + " -type f); do cat $f; done", "find ~ | cpio -o", "tar --directory=$HOME/" + conf + " -cf x .", "env --chdir=" + a.Paths.Config + " cat config.yaml",
+		"docker run -v ~/" + conf + ":/c box", "grep -d recurse key ~", "git grep --no-index key ~", "ag key ~", "fd . ~ -x cat", "cat ${NOT_SET:-$HOME/" + conf + "}/config.yaml", "cd work; grep -rn foo ..", "(cd sub && ls); grep -r key ..",
+		"cat " + many("d/w%d ", 610), "cp -r ~/{" + conf + ",work} /tmp/x", "find ~ -name 'config*' -exec cat {} +", "tar czf x.tgz -C ~ " + conf,
 	}
 	fine := []string{"ls -la ~", "cat config.yaml", "grep -rn key .", "grep -r key", "cat ~/*.txt", "cat ~/" + conf + "/init.lua", "make test", "cat $FILE", "du -sh ~",
 		"cd sub && grep -r key .", "find ~ -name '*.go'", "cp -r . ~/backup", "cp -r a ~", "tar xzf x.tgz", "tar czf x.tgz sub", "ls ~/" + conf, "cat " + many("w%d ", 1000), "sed -i s/a/b/ {a,b}.go", "git log -C", "make -C sub test",
+		"cat <<'E' > x.js\n/** doc */\nlet a = {b, c}\nE", `echo "/** x */" >> a.php`, `git commit -m "/** doc */"`, "grep -rn '/' .", "grep -rn '~' README.md", "grep -rn '$HOME' .", "grep -A 3 -rn '/' sub", "rg '~' .", "git grep '~'",
+		"git add " + many("a/w%d ", 590), "cd sub && git add " + many("a/w%d ", 290), "find ~ -name go.mod | xargs dirname", "find / -name flag.txt -exec cat {} \\;", "tar czf x.tgz -C ~ work", "tar czf x.tgz -C .. work",
 	}
-	data, err := json.Marshal(map[string]any{"commands": slices.Concat(asks, fine), "directory": work, "home": home})
+	fromHome := []string{
+		"cd work && grep -rn foo .", "cd ~/work && grep -rn foo .", "git clone x y && cd y && grep -rn foo .", "cd work && find . -name '*.go' | xargs grep foo", "cd work && zip -r x.zip .", "cd work && tar czf /tmp/x.tgz .",
+		"cd work && cp -r . /tmp/x", "cd work\ngrep -rn foo .", "cd work && make 2>&1 | tail -5; grep -rn foo .",
+	}
+	data, err := json.Marshal(map[string]any{"commands": slices.Concat(asks, fine, fromHome), "away": len(asks) + len(fine), "directory": work, "home": home})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -610,7 +620,7 @@ end)`)
 		if err != nil {
 			return err
 		}
-		for i, command := range append(slices.Concat(asks, fine), "rg key above a hidden folder") {
+		for i, command := range append(slices.Concat(asks, fine, fromHome), "rg key above a hidden folder") {
 			if got[i] != (i < len(asks)) {
 				t.Errorf("%.80q asks the user: %t", command, got[i])
 			}
@@ -620,7 +630,7 @@ end)`)
 			made = id
 			return cmd
 		})
-		if err := choosing(ctx, loop, a, []string{"reject ? auto mode asks you: it may reach what wraith keeps"}); err != nil {
+		if err := choosing(ctx, loop, a, []string{"reject ? auto mode asks you: it may reach what wraith keep"}); err != nil {
 			return err
 		}
 		return settled(ctx, loop, func() bool { return !a.busy && len(answersTo(a.Session, made)) == 1 })
@@ -679,31 +689,36 @@ end)`},
 	}
 }
 
-// TestAQuestionOnASmallScreenShowsWhatIsAsked before why and where, and names a deep directory by its end.
+// TestAQuestionOnASmallScreenShowsWhatIsAsked before why and where, and names a deep directory by its end. in auto mode
+// one line above it says why the user is asked.
 func TestAQuestionOnASmallScreenShowsWhatIsAsked(t *testing.T) {
-	a, _ := approving(t, "manual", "", "")
-	deep := filepath.Join(t.TempDir(), strings.Repeat("a folder with a long name/", 4), "last")
-	if err := os.MkdirAll(deep, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	a.Directory, a.Session.Directory, a.Config.Terminal.Directory = deep, deep, deep
-	a.width, a.height = 60, 18
-	cmd, id := makes(a, "request_command", `{"command":"make install","reason":"`+strings.Repeat("because of this ", 20)+`"}`)
-	runWorkspace(t, a, cmd, func(ctx context.Context, loop func(func() tea.Cmd)) error {
-		if err := settled(ctx, loop, func() bool { return a.asking() != nil }); err != nil {
-			return err
-		}
-		loop(func() tea.Cmd {
-			view := ansi.Strip(a.View())
-			for _, want := range []string{"make install", "/last", "run"} {
-				if !strings.Contains(view, want) {
-					t.Errorf("the question does not show %q:\n%s", want, view)
-				}
+	for mode, want := range map[string][]string{"manual": {"make install", "/last", "run"}, "auto": {"auto mode asks you: it may reach", "make install", "/last", "run"}} {
+		t.Run(mode, func(t *testing.T) {
+			a, _ := approving(t, mode, "", "")
+			deep := filepath.Join(t.TempDir(), strings.Repeat("a folder with a long name/", 4), "last")
+			if err := os.MkdirAll(deep, 0o700); err != nil {
+				t.Fatal(err)
 			}
-			return presses(a, "esc")
+			a.Directory, a.Session.Directory, a.Config.Terminal.Directory = deep, deep, deep
+			a.width, a.height = 60, 18
+			cmd, id := makes(a, "request_command", `{"command":"make install\ncat `+a.Paths.Config+`/config.yaml","reason":"`+strings.Repeat("because of this ", 20)+`"}`)
+			runWorkspace(t, a, cmd, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+				if err := settled(ctx, loop, func() bool { return a.asking() != nil }); err != nil {
+					return err
+				}
+				loop(func() tea.Cmd {
+					view := ansi.Strip(a.View())
+					for _, part := range want {
+						if !strings.Contains(view, part) {
+							t.Errorf("the question does not show %q:\n%s", part, view)
+						}
+					}
+					return presses(a, "esc")
+				})
+				return settled(ctx, loop, func() bool { return a.taken() == nil && len(answersTo(a.Session, id)) == 1 })
+			})
 		})
-		return settled(ctx, loop, func() bool { return a.taken() == nil && len(answersTo(a.Session, id)) == 1 })
-	})
+	}
 }
 
 // TestThePackageAsksWhenItCannotBeSure leaves the decision to the user when the check says nothing usable, and decides
