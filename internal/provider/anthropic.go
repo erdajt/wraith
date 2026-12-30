@@ -91,10 +91,10 @@ func refusedSignIn() error {
 	return fmt.Errorf("anthropic sign-in refused: %s (in %s)", reason, sdkconfig.DefaultDir())
 }
 
-// Anthropic streams a messages response through the official sdk and accumulates content, thinking and usage.
+// anthropic streams a messages response through the official sdk and accumulates content, thinking and usage.
 // the text of adaptive thinking is asked for: without it the newer models think and show nothing.
 // calls come one block after another: the last one is open until its block stops.
-func (a *API) Anthropic(ctx context.Context, req ollama.Request, emit func(ollama.Response)) (ollama.Response, error) {
+func (a *API) anthropic(ctx context.Context, req ollama.Request, emit func(ollama.Response)) (ollama.Response, error) {
 	var system []string
 	var messages []anthropic.MessageParam
 	for _, m := range req.Messages {

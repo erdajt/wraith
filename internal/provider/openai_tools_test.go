@@ -141,7 +141,7 @@ func TestOpenAINativeFailuresNeverReturnCalls(t *testing.T) {
 	} {
 		api := &API{Config: config.DefaultProviders()["openai"], HTTP: &http.Client{Transport: transport(func(r *http.Request) (*http.Response, error) { return response(first + tail), nil })}}
 		var drafts []ollama.CallDelta
-		result, err := api.OpenAI(t.Context(), ollama.Request{Tools: commandTools}, func(chunk ollama.Response) {
+		result, err := api.openAI(t.Context(), ollama.Request{Tools: commandTools}, func(chunk ollama.Response) {
 			if len(chunk.Calls) != 0 {
 				t.Fatal("unvalidated call was emitted")
 			}
@@ -154,7 +154,7 @@ func TestOpenAINativeFailuresNeverReturnCalls(t *testing.T) {
 	api := &API{Config: config.DefaultProviders()["openai"], HTTP: &http.Client{Transport: transport(func(r *http.Request) (*http.Response, error) {
 		return response(strings.Replace(first, `"index":0`, `"index":-1`, 1)), nil
 	})}}
-	result, err := api.OpenAI(t.Context(), ollama.Request{Tools: commandTools}, func(chunk ollama.Response) {
+	result, err := api.openAI(t.Context(), ollama.Request{Tools: commandTools}, func(chunk ollama.Response) {
 		if len(chunk.Calls)+len(chunk.Drafts) > 0 {
 			t.Fatal("negative call index was emitted")
 		}

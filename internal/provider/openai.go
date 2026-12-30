@@ -14,9 +14,9 @@ import (
 	"github.com/erdajt/wraith/internal/session"
 )
 
-// OpenAI streams a chat-completions response and accumulates content, thinking and usage.
+// openAI streams a chat-completions response and accumulates content, thinking and usage.
 // native calls arrive in order: a piece belongs to the last call or opens the next one.
-func (a *API) OpenAI(ctx context.Context, req ollama.Request, emit func(ollama.Response)) (ollama.Response, error) {
+func (a *API) openAI(ctx context.Context, req ollama.Request, emit func(ollama.Response)) (ollama.Response, error) {
 	messages := make([]map[string]any, 0, len(req.Messages))
 	for _, m := range req.Messages {
 		message := map[string]any{"role": m.Role, "content": m.Content}

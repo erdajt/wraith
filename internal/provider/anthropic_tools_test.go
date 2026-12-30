@@ -146,7 +146,7 @@ func TestAnthropicRejectsIncompleteAndConflictingToolBlocks(t *testing.T) {
 	} {
 		api := &API{Config: config.DefaultProviders()["anthropic"], HTTP: &http.Client{Transport: transport(func(r *http.Request) (*http.Response, error) { return response(start + tail), nil })}}
 		var drafts []ollama.CallDelta
-		result, err := api.Anthropic(t.Context(), ollama.Request{Tools: commandTools}, func(chunk ollama.Response) {
+		result, err := api.anthropic(t.Context(), ollama.Request{Tools: commandTools}, func(chunk ollama.Response) {
 			if len(chunk.Calls) != 0 {
 				t.Fatal("unvalidated call was emitted")
 			}
@@ -159,7 +159,7 @@ func TestAnthropicRejectsIncompleteAndConflictingToolBlocks(t *testing.T) {
 	api := &API{Config: config.DefaultProviders()["anthropic"], HTTP: &http.Client{Transport: transport(func(r *http.Request) (*http.Response, error) {
 		return response(strings.Replace(start, `"input":{}`, `"input":{"not":"empty"}`, 1)), nil
 	})}}
-	result, err := api.Anthropic(t.Context(), ollama.Request{Tools: commandTools}, func(chunk ollama.Response) {
+	result, err := api.anthropic(t.Context(), ollama.Request{Tools: commandTools}, func(chunk ollama.Response) {
 		if len(chunk.Calls)+len(chunk.Drafts) > 0 {
 			t.Fatal("invalid initial input emitted a call or draft")
 		}

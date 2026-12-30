@@ -224,14 +224,14 @@ func (c *Client) Chat(ctx context.Context, request ollama.Request, emit func(oll
 		result, err = c.Client.Chat(ctx, request, thoughts.take)
 		thoughts.settle(&result)
 	case "openai":
-		result, err = c.api().OpenAI(ctx, request, thoughts.take)
+		result, err = c.api().openAI(ctx, request, thoughts.take)
 		thoughts.settle(&result)
 	case "anthropic":
-		result, err = c.api().Anthropic(ctx, request, emit)
+		result, err = c.api().anthropic(ctx, request, emit)
 	case "chatgpt":
-		result, err = c.api().Responses(ctx, request, emit)
+		result, err = c.api().responses(ctx, request, emit)
 	case "claude-cli":
-		return CLI(ctx, c.Profile, request, emit)
+		return cli(ctx, c.Profile, request, emit)
 	default:
 		return ollama.Response{}, fmt.Errorf("unsupported provider kind: %s", c.Profile.Kind)
 	}

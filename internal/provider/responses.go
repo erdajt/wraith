@@ -105,10 +105,10 @@ func responsesError(err error) error {
 	return planError(failed.StatusCode, failed.Code, message, failed.Param, request)
 }
 
-// Responses streams a reply from the responses api on the user's chatgpt plan, through openai's own sdk.
+// responses streams a reply from the responses api on the user's chatgpt plan, through openai's own sdk.
 // the route keeps nothing between requests, so each one carries the whole conversation.
 // the reasoning summary is asked for, or the model shows nothing; it comes in parts, each a paragraph of its own.
-func (a *API) Responses(ctx context.Context, req ollama.Request, emit func(ollama.Response)) (ollama.Response, error) {
+func (a *API) responses(ctx context.Context, req ollama.Request, emit func(ollama.Response)) (ollama.Response, error) {
 	result := ollama.Response{Message: session.Message{Role: "assistant"}}
 	token, err := a.token(ctx)
 	if err != nil {

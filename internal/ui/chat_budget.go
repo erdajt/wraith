@@ -15,7 +15,7 @@ import (
 func (a *App) chatRequest(s session.Session, think any) ollama.Request {
 	return ollama.Request{
 		RunIDs: s.RunIDs(), Offers: a.offers(), OneCall: a.protocol() == "blocks",
-		PrivateInventory: true, Directory: a.Variables.Redact(a.runDirectory()),
+		PrivateInventory: true, Directory: a.runDirectory(),
 		Model: s.Model, Messages: contextual.Messages(s, a.systemPrompt()),
 		Think: think, KeepAlive: a.Config.KeepAlive, Capabilities: append([]string(nil), a.Info.Capabilities...),
 		Options: ollama.Options{Context: a.contextLimit(), Predict: a.Config.ReplyLimit, Temperature: a.Config.Temperature, Threads: a.Config.Threads},

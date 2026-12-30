@@ -83,6 +83,7 @@ func (c *Client) privateRequest(request ollama.Request) (*Client, ollama.Request
 		copy.Profile.Environment = append(copy.Profile.Environment, entry)
 	}
 
+	request.Directory = c.Variables.Redact(request.Directory)
 	request.Messages = append([]session.Message(nil), request.Messages...)
 	native := c.nativeActions(request)
 	replayed := native && (c.Profile.Kind == "ollama" || c.Profile.Kind == "openai" || c.Profile.Kind == "anthropic" || c.Profile.Kind == "chatgpt")

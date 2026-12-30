@@ -25,7 +25,7 @@ func TestCLIReadsNativeEventsWithoutDuplicateText(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	result, err := CLI(context.Background(), config.Provider{Kind: "claude-cli", Command: []string{script}}, ollama.Request{Model: "default", Messages: []session.Message{{Role: "user", Content: "literal $(not executed)"}}}, nil)
+	result, err := cli(context.Background(), config.Provider{Kind: "claude-cli", Command: []string{script}}, ollama.Request{Model: "default", Messages: []session.Message{{Role: "user", Content: "literal $(not executed)"}}}, nil)
 	if err != nil || !result.Done || result.Message.Content != "answer" || result.Message.Thinking != "check" || result.PromptCount != 10 {
 		t.Fatalf("result %+v %v", result, err)
 	}
@@ -43,7 +43,7 @@ func TestCLICancellationStopsTheProcessGroup(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
 	defer cancel()
 
-	_, err := CLI(ctx, config.Provider{Kind: "claude-cli", Command: []string{script}}, ollama.Request{}, nil)
+	_, err := cli(ctx, config.Provider{Kind: "claude-cli", Command: []string{script}}, ollama.Request{}, nil)
 	if !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("cancel: %v", err)
 	}
@@ -85,7 +85,7 @@ printf '%s\n' '{"type":"result","result":"ok"}'
 	}
 
 	req := ollama.Request{Model: "chosen-model", Think: "high", Directory: "/home/user/work", Options: ollama.Options{Context: 1000000}, Messages: []session.Message{{Role: "system", Content: "custom instructions"}, {Role: "user", Content: "literal $(no execution)"}}}
-	if _, err := CLI(context.Background(), config.Provider{Kind: "claude-cli", Command: []string{script, dir}}, req, nil); err != nil {
+	if _, err := cli(context.Background(), config.Provider{Kind: "claude-cli", Command: []string{script, dir}}, req, nil); err != nil {
 		t.Fatal(err)
 	}
 
@@ -152,7 +152,7 @@ func TestClaudeStreamSaysWhenTheModelThinksAndForHowLong(t *testing.T) {
 		t.Fatal(err)
 	}
 	var pieces []string
-	result, err := CLI(context.Background(), config.Provider{Kind: "claude-cli", Command: []string{script}}, ollama.Request{Messages: []session.Message{{Role: "user", Content: "17*23"}}}, func(chunk ollama.Response) {
+	result, err := cli(context.Background(), config.Provider{Kind: "claude-cli", Command: []string{script}}, ollama.Request{Messages: []session.Message{{Role: "user", Content: "17*23"}}}, func(chunk ollama.Response) {
 		if chunk.Thinks {
 			pieces = append(pieces, "<thinks>")
 		} else {
@@ -175,7 +175,7 @@ func TestAReplyThatNamesTheScratchDirectoryIsGivenTheUsersOwn(t *testing.T) {
 		t.Fatal(err)
 	}
 	var written strings.Builder
-	result, err := CLI(context.Background(), config.Provider{Kind: "claude-cli", Command: []string{script}}, ollama.Request{Model: "default", Directory: "/home/user/work", Messages: []session.Message{{Role: "user", Content: "save it"}}}, func(piece ollama.Response) {
+	result, err := cli(context.Background(), config.Provider{Kind: "claude-cli", Command: []string{script}}, ollama.Request{Model: "default", Directory: "/home/user/work", Messages: []session.Message{{Role: "user", Content: "save it"}}}, func(piece ollama.Response) {
 		written.WriteString(piece.Message.Content)
 	})
 	for _, text := range []string{result.Message.Content, written.String()} {

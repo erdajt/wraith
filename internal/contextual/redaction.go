@@ -2,6 +2,7 @@ package contextual
 
 import (
 	"encoding/json"
+	"errors"
 	"regexp"
 	"sort"
 	"strings"
@@ -29,7 +30,8 @@ func TrackedID(ids map[string]bool, id string) bool {
 	return false
 }
 
-// RedactCall redacts the values of a call and keeps known command ids.
+// RedactCall redacts the values of a call and keeps known command ids. a name cannot stand for another, so a call whose
+// name holds a private value is refused.
 func RedactCall(call session.Call, redact func(string) string, ids map[string]bool) (session.Call, error) {
 	if call.Name == CommandTool {
 		request, err := decodeRequest(string(call.Arguments))
@@ -37,6 +39,9 @@ func RedactCall(call session.Call, redact func(string) string, ids map[string]bo
 			call.Arguments = redactCommand(request, redact)
 		}
 		return call, err
+	}
+	if redact(call.Name) != call.Name {
+		return call, errors.New("private variable collides with the name of a tool")
 	}
 	arguments, err := redactArguments(call.Arguments, redact, ids)
 	call.Arguments = arguments
@@ -128,7 +133,7 @@ func RedactActions(content string, redact func(string) string, ids map[string]bo
 					request.Arguments = redactCommand(command, redact)
 				} else if request.Tool == "extension" {
 					arguments, err := redactArguments(request.Arguments, redact, ids)
-					if err != nil {
+					if err != nil || request.Name != CommandTool && redact(request.Name) != request.Name {
 						replacements = append(replacements, replacement{section.start, section.end, "[invalid private extension arguments]\n"})
 						continue
 					}

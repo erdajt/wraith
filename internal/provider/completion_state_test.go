@@ -46,9 +46,9 @@ func TestNativeCompletionCannotBeReplacedOrExtended(t *testing.T) {
 				var result ollama.Response
 				var err error
 				if kind == "openai" {
-					result, err = api.OpenAI(t.Context(), req, nil)
+					result, err = api.openAI(t.Context(), req, nil)
 				} else {
-					result, err = api.Anthropic(t.Context(), req, nil)
+					result, err = api.anthropic(t.Context(), req, nil)
 				}
 				if test == "usage" {
 					if err != nil || len(result.Calls) != 1 || result.EvalCount != 12 {

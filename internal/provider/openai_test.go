@@ -71,7 +71,7 @@ func TestCompatibleStreamPreservesReasoningUsageAndRequest(t *testing.T) {
 		return response("data: {\"choices\":[{\"delta\":{\"reasoning_content\":\"check\"}}]}\n\ndata: {\"choices\":[{\"delta\":{\"content\":\"answer\"},\"finish_reason\":\"stop\"}],\"usage\":{\"prompt_tokens\":10,\"completion_tokens\":3}}\n\ndata: [DONE]\n\n"), nil
 	})
 	var streamed string
-	result, err := a.OpenAI(context.Background(), ollama.Request{Model: "model", Messages: []session.Message{{Role: "user", Content: "question"}}, Options: ollama.Options{Predict: 1234}}, func(r ollama.Response) { streamed += r.Message.Content })
+	result, err := a.openAI(context.Background(), ollama.Request{Model: "model", Messages: []session.Message{{Role: "user", Content: "question"}}, Options: ollama.Options{Predict: 1234}}, func(r ollama.Response) { streamed += r.Message.Content })
 	if err != nil || !result.Done || result.Message.Content != "answer" || result.Message.Thinking != "check" || streamed != "answer" || result.PromptCount != 10 {
 		t.Fatalf("result: %+v %v", result, err)
 	}
@@ -82,7 +82,7 @@ func TestCompatibleStreamRejectsTruncationAndDoesNotExposeErrorBodies(t *testing
 	a.HTTP.Transport = transport(func(*http.Request) (*http.Response, error) {
 		return response("data: {\"choices\":[{\"delta\":{\"content\":\"partial\"}}]}\n\n"), nil
 	})
-	result, err := a.OpenAI(context.Background(), ollama.Request{}, nil)
+	result, err := a.openAI(context.Background(), ollama.Request{}, nil)
 	if err == nil || result.Message.Content != "partial" {
 		t.Fatal("truncated response accepted or lost")
 	}
@@ -117,7 +117,7 @@ func TestCompatibleThinkingUsesStringEffort(t *testing.T) {
 			return response("data: {\"choices\":[{\"delta\":{\"content\":\"ok\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"), nil
 		})
 
-		if _, err := a.OpenAI(context.Background(), ollama.Request{Think: test.input}, nil); err != nil {
+		if _, err := a.openAI(context.Background(), ollama.Request{Think: test.input}, nil); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -128,7 +128,7 @@ func TestCompatibleEndMarkerRequiresFinishedChoice(t *testing.T) {
 		return response("data: [DONE]\n\n"), nil
 	})}}
 
-	if _, err := a.OpenAI(context.Background(), ollama.Request{}, nil); err == nil {
+	if _, err := a.openAI(context.Background(), ollama.Request{}, nil); err == nil {
 		t.Fatal("empty incomplete stream accepted")
 	}
 }
@@ -147,7 +147,7 @@ func TestThinkingModeKeepsSelectedEffort(t *testing.T) {
 		return response("data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"), nil
 	})}}
 
-	if _, err := a.OpenAI(context.Background(), ollama.Request{Think: "high"}, nil); err != nil {
+	if _, err := a.openAI(context.Background(), ollama.Request{Think: "high"}, nil); err != nil {
 		t.Fatal(err)
 	}
 }

@@ -21,11 +21,11 @@ import (
 	"github.com/erdajt/wraith/internal/session"
 )
 
-// CLI runs the claude program in a directory that is new for the reply, removed after it, with its own tools off.
+// cli runs the claude program in a directory that is new for the reply, removed after it, with its own tools off.
 // the program tells its model that directory, so the request says it is scratch space and not where the user works.
 // wherever the reply names it all the same, the user's own stands instead: a path the model took from its
 // surroundings never reaches a command or an agent.
-func CLI(ctx context.Context, cfg config.Provider, req ollama.Request, emit func(ollama.Response)) (ollama.Response, error) {
+func cli(ctx context.Context, cfg config.Provider, req ollama.Request, emit func(ollama.Response)) (ollama.Response, error) {
 	dir, err := os.MkdirTemp("", "wraith-provider-")
 	if err != nil {
 		return ollama.Response{Message: session.Message{Role: "assistant"}}, err
