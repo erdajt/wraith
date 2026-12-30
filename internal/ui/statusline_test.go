@@ -103,7 +103,7 @@ end)`)
 }
 
 // TestTheStatusLineSaysWhatTheWorkspaceIsDoing draws the line from the status the host gives, keeps it current
-// as the mode and the context change, and fits a narrow screen by letting the middle go first.
+// as the mode and the context change, and fits a narrow screen by letting go what matters least.
 func TestTheStatusLineSaysWhatTheWorkspaceIsDoing(t *testing.T) {
 	t.Setenv("WRAITH_IMAGES", "0")
 	a := statuslineApp(t, `{ separators = "plain" }`, manual)
@@ -144,8 +144,8 @@ func TestTheStatusLineSaysWhatTheWorkspaceIsDoing(t *testing.T) {
 
 	a.width = 50
 	told(t, a)
-	if line = footer(a); ansi.StringWidth(line) > 50 || !strings.Contains(line, " NORMAL ") || !strings.Contains(line, "% left") || strings.Contains(line, "think auto") {
-		t.Fatalf("a narrow screen did not keep the ends of the line and drop the middle: %q", line)
+	if line = footer(a); ansi.StringWidth(line) > 50 || !strings.Contains(line, " NORMAL ") || !strings.Contains(line, "% left") || !strings.Contains(line, "MANUAL") || strings.Contains(line, "[No Name]") {
+		t.Fatalf("a narrow screen did not keep the modes and the context and drop the rest: %q", line)
 	}
 }
 
@@ -365,6 +365,18 @@ func TestTheStatusLineNamesAModelInBrief(t *testing.T) {
 	}
 	statuslineFixture(t, `local line = require("wraith.statusline").frame({ provider_kind = "chatgpt", provider = "work", model = "gpt-5" })
 assert(line[1]:find("⬡ work", 1, true), line[1])`)
+
+	a = statuslineApp(t, `{ separators = "plain" }`, `
+wraith.commands.create("elsewhere", function(ctx) require("wraith.statusline").frame(ctx.status, { separators = "powerline" }) wraith.notify("asked") end)`)
+	told(t, a)
+	before := footer(a)
+	runWorkspace(t, a, a.runCommand("elsewhere"), func(ctx context.Context, loop func(func() tea.Cmd)) error {
+		return settled(ctx, loop, func() bool { return a.notice == "asked" })
+	})
+	told(t, a)
+	if line := footer(a); line != before {
+		t.Fatalf("a frame for another package changed the line:\n%s\n%s", before, line)
+	}
 }
 
 // TestTheStatusLineLeavesTheHeaderToWraithWhenAsked keeps the header as wraith draws it for a user who turns the
