@@ -50,6 +50,15 @@ func (e *engine) installPaths(api *lua.LTable, directory string, overrides confi
 			L.Push(lua.LString(path))
 			return 1
 		},
+		"secret": func(L *lua.LState) int {
+			options := L.OptTable(2, L.NewTable())
+			found := config.Secret(L.CheckString(1), directory, paths.Data, lua.LVAsBool(options.RawGetString("pattern")))
+			if found == "" {
+				return 0
+			}
+			L.Push(lua.LString(found))
+			return 1
+		},
 	}))
 
 	e.runtimeRoots = []string{directory}
@@ -100,6 +109,7 @@ func (e *engine) installPaths(api *lua.LTable, directory string, overrides confi
 	capabilities := api.RawGetString("capabilities").(*lua.LTable)
 	capabilities.RawSetString("runtimepath", lua.LTrue)
 	capabilities.RawSetString("stdpath", lua.LTrue)
+	capabilities.RawSetString("paths_secret", lua.LTrue)
 	return nil
 }
 

@@ -14,6 +14,7 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/erdajt/wraith/internal/config"
 	"github.com/erdajt/wraith/internal/plugin"
 	"github.com/erdajt/wraith/internal/runner"
 	"github.com/erdajt/wraith/internal/session"
@@ -274,7 +275,7 @@ func TestAPackageStartsAJob(t *testing.T) {
 // TestAJobRunsBesideTheCommandsOfTheConversation takes a relative directory from where commands run.
 func TestAJobRunsBesideTheCommandsOfTheConversation(t *testing.T) {
 	a := pluginFixture(t, starter)
-	root := resolved(t.TempDir())
+	root := config.Resolved(t.TempDir())
 	a.Config.Terminal.Directory = root
 	if err := os.Mkdir(filepath.Join(root, "below"), 0o700); err != nil {
 		t.Fatal(err)

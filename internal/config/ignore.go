@@ -4,14 +4,11 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 )
 
 const ignored = `# written by wraith once and yours from then on. these files hold secrets, or may.
 # take config.yaml out when yours has no api_key and no headers and you want it in git.
-config.yaml
-config.yaml.v*
-config.json
-variables/
 `
 
 // Ignore keeps what may hold a secret in the configuration folder out of a git repository around it. a file that is
@@ -21,6 +18,6 @@ func Ignore(directory string) error {
 	if err != nil {
 		return err
 	}
-	_, err = f.WriteString(ignored)
+	_, err = f.WriteString(ignored + strings.Join(secrets, "\n") + "\n")
 	return errors.Join(err, f.Close())
 }

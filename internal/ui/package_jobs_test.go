@@ -14,6 +14,7 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/erdajt/wraith/internal/config"
 	"github.com/erdajt/wraith/internal/runner"
 	"github.com/erdajt/wraith/internal/session"
 	"github.com/erdajt/wraith/internal/shell"
@@ -23,7 +24,7 @@ import (
 func workingIn(t *testing.T) (*App, <-chan string, string) {
 	t.Helper()
 	a, sent := working(t)
-	a.Directory = resolved(t.TempDir())
+	a.Directory = config.Resolved(t.TempDir())
 	a.Config.Terminal.Directory = a.Directory
 	notes := filepath.Join(a.Directory, "notes.txt")
 	if err := os.WriteFile(notes, []byte("before\n"), 0o640); err != nil {
@@ -120,7 +121,7 @@ func TestAPackageRunsALongCommand(t *testing.T) {
 // TestAJobRunsUntilItsFilesAreLookedAt tells nobody that it ended before, and then tells it once.
 func TestAJobRunsUntilItsFilesAreLookedAt(t *testing.T) {
 	a := pluginFixture(t, starter)
-	a.Config.Terminal.Directory = resolved(t.TempDir())
+	a.Config.Terminal.Directory = config.Resolved(t.TempDir())
 	signal, open := latch(t)
 	var release func() tea.Cmd
 	runWorkspace(t, a, a.runCommand(`begin { command = "`+signal+`; echo a > a.txt; exit 3", writes = { "a.txt" }, data = { n = 7 } }`), func(ctx context.Context, loop func(func() tea.Cmd)) error {
@@ -249,7 +250,7 @@ func TestAStartDoesNotFollowIntoAnotherConversation(t *testing.T) {
 	a := pluginFixture(t, starter)
 	told := false
 	a.Client.HTTP.Transport = transport(func(*http.Request) (*http.Response, error) { return response(`{"models":[]}`), nil })
-	a.Config.Terminal.Directory = resolved(t.TempDir())
+	a.Config.Terminal.Directory = config.Resolved(t.TempDir())
 	release, before := holds(a), a.Session.ID
 	runWorkspace(t, a, a.runCommand(`begin { command = "echo a > a.txt", writes = { "a.txt" } }`), func(ctx context.Context, loop func(func() tea.Cmd)) error {
 		if err := settled(ctx, loop, func() bool { return len(a.waitingJobs) == 1 }); err != nil {
@@ -278,7 +279,7 @@ func TestAStartDoesNotFollowIntoAnotherConversation(t *testing.T) {
 // TestAJobWhoseFilesCannotBeKeptDoesNotStart tells the package why, and no private value with it.
 func TestAJobWhoseFilesCannotBeKeptDoesNotStart(t *testing.T) {
 	a := pluginFixture(t, starter)
-	a.Directory = resolved(t.TempDir())
+	a.Directory = config.Resolved(t.TempDir())
 	a.Config.Terminal.Directory = a.Directory
 	private(a, "FOLDER=private-name")
 	a.popup = nil

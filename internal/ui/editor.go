@@ -81,7 +81,7 @@ func (a *App) edit(kind, text string, index int) tea.Cmd {
 	switch kind {
 	case "file":
 		target := text
-		if !filepath.IsAbs(target) || resolved(target) != target {
+		if !filepath.IsAbs(target) || config.Resolved(target) != target {
 			a.notice = "the original file location changed · open it directly in your editor"
 			return nil
 		}

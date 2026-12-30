@@ -18,6 +18,8 @@ func TestWritesListsTheFilesACommandNamesAsItsOutput(t *testing.T) {
 		"sed -n 1,5p scan.go":                                           nil,
 		"sed -ni.bak -e 1d scan.go other.go":                            {"scan.go", "other.go"},
 		"sed -E --in-place=.orig -f fix.sed a.txt":                      {"a.txt"},
+		"sed --expression 1d -i a.txt":                                  {"a.txt"},
+		"echo x > ~other/f":                                             {"~other/f"},
 		"env LC_ALL=C sed -i -e s/a/b/ x.txt":                           {"x.txt"},
 		"echo 10.0.0.5 lab | sudo tee -a /etc/hosts":                    {"/etc/hosts"},
 		"echo alias l=ls >> ~/.bashrc":                                  {"~/.bashrc"},
@@ -33,11 +35,15 @@ func TestWritesListsTheFilesACommandNamesAsItsOutput(t *testing.T) {
 		"printf 'a\r\n' > f":                                            {"f"},
 		"cat > f <<'EOF'\n" + strings.Repeat("a line\n", 10000) + "EOF": {"f"},
 		"echo " + strings.Repeat("a ", 5000) + "> f":                    {"f"},
-		"ls -la":         nil,
-		"echo 'unclosed": nil,
+		"ls -la":                nil,
+		"echo x | tee - > \"\"": nil,
+		"echo 'unclosed":        nil,
 	} {
-		if got := Writes(command); !slices.Equal(got, want) {
+		if got := Writes(command, ""); !slices.Equal(got, want) {
 			t.Errorf("%q writes %q, not %q", command, got, want)
 		}
+	}
+	if got := Writes("cd sub; echo x | tee ~/a '~/b' > ~", "/home/x"); !slices.Equal(got, []string{"/home/x/a", "~/b", "/home/x"}) {
+		t.Errorf("a home is filled in as %q", got)
 	}
 }

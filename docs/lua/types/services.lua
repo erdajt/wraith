@@ -85,6 +85,10 @@ function wraith.shell.parse(source) end
 ---@return Wraith.ShellSource? source nil when it is no shell source
 ---@return string? reason
 function wraith.shell.outline(source) end
+-- lists the files a command names as places it writes to. behind wraith.capabilities.shell_writes.
+---@param source string
+---@return string[] paths
+function wraith.shell.writes(source) end
 -- writes text as one word for sh, bash and zsh. behind wraith.capabilities.shell_source.
 ---@param text string
 ---@return string? word nil for a null byte

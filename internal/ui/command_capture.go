@@ -27,7 +27,7 @@ type commandObservation struct {
 func capturedCommandPaths(record runner.Record) ([]string, error) {
 	named := record.Writes
 	if record.Owner == "" {
-		named = outputs.Writes(record.Command)
+		named = outputs.Writes(record.Command, "")
 	}
 	if len(named) == 0 {
 		return nil, nil

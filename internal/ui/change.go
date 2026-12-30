@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/erdajt/wraith/internal/config"
 	"github.com/erdajt/wraith/internal/diff"
 	"github.com/erdajt/wraith/internal/session"
 )
@@ -33,24 +34,6 @@ type fileChange struct {
 	edited, committing, settled, uncertain bool
 }
 
-// resolved follows the links of a path as far as it exists, so a file is judged by where it really is.
-func resolved(path string) string {
-	if absolute, err := filepath.Abs(path); err == nil {
-		path = absolute
-	}
-	rest := ""
-	for at := path; ; {
-		if real, err := filepath.EvalSymlinks(at); err == nil {
-			return filepath.Join(real, rest)
-		}
-		parent := filepath.Dir(at)
-		if parent == at {
-			return path
-		}
-		rest, at = filepath.Join(filepath.Base(at), rest), parent
-	}
-}
-
 // within reports whether a path is a directory or lies under it.
 func within(directory, path string) bool {
 	rel, err := filepath.Rel(directory, path)
@@ -59,7 +42,7 @@ func within(directory, path string) bool {
 
 // pathShown names a file as the conversation sees it: from its directory when it lies under it.
 func (a *App) pathShown(path string) string {
-	if directory := resolved(a.runDirectory()); within(directory, path) {
+	if directory := config.Resolved(a.runDirectory()); within(directory, path) {
 		if rel, err := filepath.Rel(directory, path); err == nil {
 			return rel
 		}
@@ -92,7 +75,7 @@ func (a *App) prepareChange(c *fileChange) error {
 	if err != nil {
 		return fmt.Errorf("resolve change path: %w", err)
 	}
-	target = resolved(filepath.Clean(target))
+	target = config.Resolved(filepath.Clean(target))
 	c.before, err = session.ObserveFile(target)
 	if err != nil {
 		return fmt.Errorf("%s: %w", c.Path, err)
@@ -170,7 +153,7 @@ func writeChange(c *fileChange) fileMutation {
 		return fileMutation{err: fmt.Errorf("the new text is larger than %d kib", changeLimit>>10)}
 	}
 	now, err := session.ObserveFile(c.target)
-	if err != nil || resolved(c.target) != c.target || now.State != c.before.State {
+	if err != nil || config.Resolved(c.target) != c.target || now.State != c.before.State {
 		return fileMutation{err: fmt.Errorf("%s changed while the change waited: read it again before you change it", c.Path)}
 	}
 

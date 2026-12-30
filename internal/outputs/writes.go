@@ -10,8 +10,8 @@ import (
 
 // Writes lists the files a shell command names as the places it writes to. a path the shell computes is not listed,
 // nor a relative one after the command changed directory. it is what the command says, not what it does: a caller
-// compares the files before and after.
-func Writes(command string) []string {
+// compares the files before and after. a ~ that is not quoted stands for home, and stays when there is none.
+func Writes(command, home string) []string {
 	source, err := shell.Outline(command)
 	if err != nil {
 		return nil
@@ -23,6 +23,13 @@ func Writes(command string) []string {
 			return
 		}
 		paths = append(paths, path)
+	}
+	named := func(word shell.Word) (string, bool) {
+		text, ok := named(word)
+		if ok && word.Text == nil && home != "" && (text == "~" || strings.HasPrefix(text, "~/")) {
+			text = home + text[1:]
+		}
+		return text, ok
 	}
 	for _, c := range source.Commands {
 		var words []string

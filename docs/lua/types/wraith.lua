@@ -54,6 +54,7 @@ wraith.capabilities = {
 	trusted_lua = true,
 	runtimepath = true,
 	stdpath = true,
+	paths_secret = true,
 	modules = true,
 	module_sources = true,
 	module_loading = true,
@@ -147,6 +148,7 @@ wraith.capabilities = {
 	files_restore = true,
 	shell_source = true,
 	shell_outline = true,
+	shell_writes = true,
 	window_ratios = true,
 	window_area = true,
 	terminals = true,
@@ -392,6 +394,10 @@ wraith.paths = wraith.paths or {}
 ---@param kind 'config'|'data'|'cache'|'state'
 ---@return string absolute_path
 function wraith.paths.stdpath(kind) end
+---@param path string
+---@param options? { pattern?: boolean }
+---@return 'in'|'above'|nil
+function wraith.paths.secret(path, options) end
 
 ---@class Wraith.RuntimepathAPI
 wraith.runtimepath = wraith.runtimepath or {}

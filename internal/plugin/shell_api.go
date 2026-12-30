@@ -1,6 +1,9 @@
 package plugin
 
 import (
+	"os"
+
+	"github.com/erdajt/wraith/internal/outputs"
 	"github.com/erdajt/wraith/internal/shell"
 	lua "github.com/yuin/gopher-lua"
 )
@@ -29,6 +32,14 @@ func (e *engine) installShell(api *lua.LTable) {
 			return 2
 		}
 		L.Push(lua.LString(word))
+		return 1
+	}))
+	table.RawSetString("writes", L.NewFunction(func(L *lua.LState) int {
+		paths := L.NewTable()
+		for _, path := range outputs.Writes(L.CheckString(1), os.Getenv("HOME")) {
+			paths.Append(lua.LString(path))
+		}
+		L.Push(paths)
 		return 1
 	}))
 	api.RawSetString("shell", table)

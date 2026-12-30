@@ -12,6 +12,7 @@ import (
 	"unicode/utf8"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/erdajt/wraith/internal/config"
 	"github.com/erdajt/wraith/internal/modeltool"
 	"github.com/erdajt/wraith/internal/plugin"
 	"github.com/erdajt/wraith/internal/provider"
@@ -122,7 +123,7 @@ func (a *App) runSettings() (runSettings, error) {
 	}
 	a.provided.fresh = false
 	return runSettings{
-		variables: a.Variables, directory: resolved(a.runDirectory()), shell: a.Config.Shell[0],
+		variables: a.Variables, directory: config.Resolved(a.runDirectory()), shell: a.Config.Shell[0],
 		environment: append(os.Environ(), a.Variables.Environment()...), timeout: 10 * time.Minute,
 	}, nil
 }

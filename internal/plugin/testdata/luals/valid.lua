@@ -34,6 +34,8 @@ end)
 local version = wraith.api_version
 ---@type string
 local root = wraith.paths.stdpath("config")
+local secret = wraith.paths.secret(root .. "/*", { pattern = true })
+assert(secret ~= "in")
 ---@type string[]
 local tokens = wraith.keymap.parse("<C-w>v")
 ---@type string

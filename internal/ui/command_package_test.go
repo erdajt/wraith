@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -510,62 +509,6 @@ func TestACommandRunsWithoutAnApprovalPackage(t *testing.T) {
 	})
 	if told := answersTo(a.Session, id); len(told) != 1 || !strings.Contains(told[0].Content, "\nhello") {
 		t.Fatalf("%+v", told)
-	}
-}
-
-// TestThePackageNamesTheFilesACommandWrites reads redirections, tee and sed in place out of a command, also behind sudo
-// and env, and lists neither a sed script nor anything the shell computes or a change of directory makes uncertain.
-func TestThePackageNamesTheFilesACommandWrites(t *testing.T) {
-	t.Setenv("HOME", "/home/someone")
-	table := map[string][]string{
-		"cat > notes.txt <<'EOF'\nhello\nEOF":                           {"notes.txt"},
-		"echo one >> a.log 2> /dev/null":                                {"a.log"},
-		"printf x | tee -a out.txt 'two words.txt'":                     {"out.txt", "two words.txt"},
-		"sed -i 's/a/b/' scan.go":                                       {"scan.go"},
-		"sed -n 1,5p scan.go":                                           {},
-		"sed -ni.bak -e 1d scan.go other.go":                            {"scan.go", "other.go"},
-		"sed -E --in-place=.orig -f fix.sed a.txt":                      {"a.txt"},
-		"sed --expression 1d -i a.txt":                                  {"a.txt"},
-		"env LC_ALL=C sed -i -e s/a/b/ x.txt":                           {"x.txt"},
-		"echo 10.0.0.5 lab | sudo tee -a /etc/hosts":                    {"/etc/hosts"},
-		"echo alias l=ls >> ~/.bashrc":                                  {"/home/someone/.bashrc"},
-		"echo x > '~/f'; echo x > ~other/f":                             {"~/f", "~other/f"},
-		"grep -r x . > \"$OUT\"":                                        {},
-		"make build &> build.log && cat build.log":                      {"build.log"},
-		"cd sub && echo x > rel.txt && echo y > /abs/f":                 {"/abs/f"},
-		"(make; make test) > build.log":                                 {"build.log"},
-		"for f in a; do cat $f; done >> all.txt":                        {"all.txt"},
-		"echo \"$(date > when.txt)\"":                                   {"when.txt"},
-		"echo x > two\\ words.txt":                                      {"two words.txt"},
-		"cat > f <<'EOF'\r\na\r\nEOF\r\n":                               {"f"},
-		"cat > f <<'EOF'\nRUN $\\\nx\nEOF":                              {"f"},
-		"printf 'a\r\n' > f":                                            {"f"},
-		"cat > f <<'EOF'\n" + strings.Repeat("a line\n", 10000) + "EOF": {"f"},
-		"echo " + strings.Repeat("a ", 5000) + "> f":                    {"f"},
-		"ls -la": {}, "echo x | tee - > f": {"f"}, "echo x > \"\"": {}, "echo 'unclosed": {},
-	}
-	commands := slices.Sorted(maps.Keys(table))
-	data, err := json.Marshal(commands)
-	if err != nil {
-		t.Fatal(err)
-	}
-	a, _ := commanding(t, "auto", "", "\nDATA = [==["+string(data)+"]==]"+`
-wraith.commands.create("compare", function()
- local out = {}
- for i, command in ipairs(wraith.json.decode(DATA)) do out[i] = table.concat(require("wraith.command.writes")(command), "|") end
- wraith.prompt.set(wraith.json.encode(out))
-end)`)
-	runWorkspace(t, a, a.runCommand("compare"), func(ctx context.Context, loop func(func() tea.Cmd)) error {
-		return settled(ctx, loop, func() bool { return a.Prompt.String() != "" })
-	})
-	var got []string
-	if err := json.Unmarshal([]byte(a.Prompt.String()), &got); err != nil {
-		t.Fatal(err, a.notice)
-	}
-	for i, command := range commands {
-		if want := strings.Join(table[command], "|"); got[i] != want {
-			t.Errorf("%.80q writes %q, not %q", command, got[i], want)
-		}
 	}
 }
 

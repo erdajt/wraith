@@ -110,6 +110,8 @@ end
 
 `shell.outline(source)`, behind `wraith.capabilities.shell_outline`, returns the same and does not stop at what a shell may read in another way: a carriage return, more words, a line continued after `$` or a `coproc`. source with more than 16384 words and commands is refused. use it to see which files a command names, never to decide whether it may run.
 
+`shell.writes(source)`, behind `wraith.capabilities.shell_writes`, lists the files a command names as places it writes to: by a redirection, `tee` or `sed` in place. it is for `writes` in [`jobs.start`](workspace.md). a path the shell computes is left out, and so is a relative one after the command changed its directory. it is what the command says and not all that it does, so never decide by it whether a command may run.
+
 | field of a command | meaning |
 | --- | --- |
 | `words` | the program and its arguments; empty for a redirect or assignment alone. `export` and the like are programs here |
@@ -126,6 +128,14 @@ a word, the value of an assignment and the target of a redirect are `{ first, la
 treat what you cannot tell as the worst case. a source that a shell may read in another way than the parser is refused with a reason: a carriage return, for example, a line continued after a dollar sign, or a coprocess. another shell than bash can differ in more: zsh puts the path of `ls` in place of `=ls`.
 
 `shell.quote(text)` returns the text as one word for sh, bash and zsh, or `nil` and a reason for a null byte. fish reads a backslash between single quotes differently. to put text in place of a word, replace it from `first` to `last`, the last word first, and never in an `inner` command: inside backticks a quote does not protect what it holds.
+
+## what wraith keeps to itself
+
+```lua
+if wraith.paths.secret(path) == "in" then return refuse("that is where wraith keeps private values, keys and sign-ins") end
+```
+
+`paths.secret(path, options)`, behind `wraith.capabilities.paths_secret`, tells whether a path leads to a file that holds what the assistant is not given: the private values, `config.yaml` with its earlier copies, and the sign-ins. it returns `"in"` for such a file and for everything below such a folder, `"above"` for a folder with one somewhere below it, and nothing for any other path. links are followed, except one that only a wildcard finds, and the file need not exist. with `pattern = true` the path has the wildcards of a shell in it, and a part with a `$` may be anything. it says nothing about secrets elsewhere, such as an ssh key.
 
 ## filesystem
 
