@@ -141,6 +141,7 @@ func TestACommandTellsHowItEnded(t *testing.T) {
 		"long":       {"seq 100", "", []string{"output (lines 1-40 and 81-100 of 100; lines 41-80 are not shown):\n1\n2\n", "\n40\n[lines 41-80 not shown]\n81\n", "\n100\noutput file: "}, "\n50\n", "ran seq 100 · exit 0"},
 		"wide":       {"for i in $(seq 30); do echo $i " + wide + "; done", "", []string{"\n1 wide", "not shown]\n", "\n30 wide", "output file: "}, "\n15 wide", ""},
 		"wide, long": {"for i in $(seq 100); do echo $i " + wide + "; done", "", []string{"\n1 wide", "not shown]\n", "\n100 wide", "output file: "}, "\n40 wide", ""},
+		"wide end":   {"seq 3; printf '%09000d' 1", "", []string{"output (lines 1-3 of 4; lines 4-4 are not shown):\n1\n2\n3\n[lines 4-4 not shown]\noutput file: "}, "", ""},
 		"private":    {"printf 'at %s' wraith::TARGET", "", []string{"at wraith::TARGET"}, "private.example", "ran printf 'at %s' wraith::TARGET · exit 0"},
 		"no program": {"nosuchprogram", "", []string{"exit 127"}, "", "ran nosuchprogram · exit 127"},
 	} {
@@ -166,6 +167,9 @@ func TestACommandTellsHowItEnded(t *testing.T) {
 			a.width = 200
 			if counted := strings.Contains(ansi.Strip(a.View()), "+1 line"); counted != strings.Contains(told.Content, "(1 line)") {
 				t.Errorf("a line is counted: %t\n%s", counted, ansi.Strip(a.View()))
+			}
+			if missing := strings.Contains(openedRows(a), "not shown]"); missing != strings.Contains(told.Content, "are not shown") {
+				t.Errorf("the row says that lines are missing: %t\n%s", missing, openedRows(a))
 			}
 			if sent := drained(seen); len(sent) != 1 || strings.Contains(sent[0], "private.example") || !strings.Contains(openedRows(a), "say hello") {
 				t.Errorf("%d requests to the model, or no reason under the row", len(sent))
