@@ -101,6 +101,7 @@ func (a *App) stopAgent(cause string) {
 		a.decision.revising = false
 	}
 	stopped := a.taken()
+	a.queueSaid()
 	var end session.Message
 	if stopped != nil && cause != "decline" {
 		end, _ = a.unfinished("the turn was stopped", "the turn was stopped")

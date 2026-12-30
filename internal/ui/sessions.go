@@ -26,8 +26,7 @@ func (a *App) resume(id string) tea.Cmd {
 	if a.busy && a.onScreen() {
 		return a.afterStop("resume", "opening the saved chat", func() tea.Cmd { return a.resume(id) })
 	}
-	if len(a.queued) > 0 {
-		a.notice = "a queued prompt is waiting · press " + a.Config.Keys["cancel"] + " to edit it"
+	if a.promptWaits() {
 		return nil
 	}
 	if a.background[id] != nil {

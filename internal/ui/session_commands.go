@@ -24,8 +24,7 @@ func (a *App) sessionCommand(name, arg string) tea.Cmd {
 	}
 	switch name {
 	case "clear":
-		if len(a.queued) > 0 {
-			a.notice = "a queued prompt is waiting · press " + a.Config.Keys["cancel"] + " to edit it"
+		if a.promptWaits() {
 			return nil
 		}
 		if err := a.Store.Save(a.Session); err != nil {

@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/erdajt/wraith/internal/session"
 )
 
 // scopeGate answers as the call itself says, so one gate shows every answer.
@@ -18,6 +19,7 @@ wraith.gates.add("scope", function(ctx)
   replace={decision="replace",arguments=ctx.data.details and {command="printf allow",reason="test"} or {key="allow"}},
   swap={decision="replace",arguments=ctx.data.details and {command="printf private.example deny",reason="test"} or {key="private.example deny"}},
   odd={decision="maybe"}, wrong={decision="replace",arguments={other=1}}, asked={decision="allow",asked=true},
+  instead={decision="stop",asked=true,text="told to stop",prompt=" use private.example instead "}, unasked={decision="stop",text="told to stop",prompt="x"},
  }
  if wraith.json.encode(ctx.data):find("private.example", 1, true) then error("saw a private value") end
  if say == "broken" then error("the gate broke") end
@@ -55,6 +57,7 @@ func TestAGateOfAPackageDecidesOnEveryCall(t *testing.T) {
 		}{
 			"allow": {true, ""}, "replace": {true, ""}, "asked": {true, ""}, "deny": {false, "told {"}, "swap": {false, "told {"}, "stop": {false, "told to stop"},
 			"odd": {false, "the scope check gave no valid answer"}, "broken": {false, "the gate broke"}, "wrong": {false, "was not made"},
+			"unasked": {false, "the scope check gave no valid answer"},
 		} {
 			t.Run(name+" "+say, func(t *testing.T) {
 				a, seen := scoped(t)
@@ -88,6 +91,64 @@ func TestAGateOfAPackageDecidesOnEveryCall(t *testing.T) {
 					t.Fatalf("the gate was shown %+v", d)
 				}
 			})
+		}
+	}
+}
+
+// TestAGateMaySayWhatTheUserSaidInstead sends their words once the turn ended, in the conversation that made the call.
+func TestAGateMaySayWhatTheUserSaidInstead(t *testing.T) {
+	for _, where := range []string{"on screen", "beside it"} {
+		a, seen := scoped(t)
+		a.environmentCommand("set TARGET=private.example", false)
+		a.popup = nil
+		c := a.shown
+		if where == "beside it" {
+			c = &conversation{Session: session.New(a.Session.Model), Client: a.Client, Info: a.Info, Variables: a.Variables, told: -1}
+			c.Session.Parent, c.Session.Provider, c.Session.Directory = a.Session.ID, a.Session.Provider, a.Session.Directory
+			a.background = map[string]*conversation{c.Session.ID: c}
+		}
+		a.Prompt.Set("half a line")
+		var id string
+		first := a.within(c, func() (cmd tea.Cmd) {
+			cmd, id = makes(a, "work", scopedCall("work", "instead"))
+			return cmd
+		})
+		runWorkspace(t, a, first, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+			if err := sent(ctx, seen, "use wraith::TARGET instead"); err != nil {
+				return err
+			}
+			return settled(ctx, loop, func() bool { return !c.busy && len(holding(c.Session, "noted")) == 1 })
+		})
+		said := holding(c.Session, "use wraith::TARGET instead")
+		if len(said) != 1 || said[0].Role != "user" || len(answersTo(c.Session, id)) != 1 || a.Prompt.String() != "half a line" {
+			t.Fatalf("%s: %+v, draft %q", where, c.Session.Messages, a.Prompt.String())
+		}
+	}
+}
+
+// TestWhatTheUserSaidInsteadIsKept when they stop the turn, or want to leave, before the answer of the gate is acted on.
+func TestWhatTheUserSaidInsteadIsKept(t *testing.T) {
+	for _, how := range []string{"cancel", "clear", "quit"} {
+		a, _ := scoped(t)
+		before := a.Session.ID
+		call := session.Call{ID: "call_" + session.ID(), Name: "work", Arguments: json.RawMessage(scopedCall("work", "instead"))}
+		a.queueCalls([]session.Call{call})
+		a.calls[0].taken = true
+		a.calls[0].gating.answer = &decision{Verdict: "stop", Asked: true, Text: "told to stop", Prompt: "use another host"}
+		switch how {
+		case "clear":
+			a.sessionCommand("clear", "")
+		case "quit":
+			a.quit()
+			select {
+			case <-a.done:
+				t.Fatal("wraith quit over words nobody sent")
+			default:
+			}
+		}
+		a.cancelInput()
+		if a.Session.ID != before || a.Prompt.String() != "use another host" || len(a.queued) != 0 || len(answersTo(a.Session, call.ID)) != 1 {
+			t.Fatalf("%s: draft %q, queued %q, %+v", how, a.Prompt.String(), a.queued, a.Session.Messages)
 		}
 	}
 }

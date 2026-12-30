@@ -42,6 +42,9 @@ func (a *App) closeWorkspace(request closeRequest) tea.Cmd {
 		return a.watch("")
 	}
 	if exiting {
+		for _, c := range a.conversations() {
+			c.queueSaid()
+		}
 		children := a.beside()
 		if a.home != nil {
 			children = append(children, a.shown)

@@ -179,9 +179,10 @@ func readDecision(data json.RawMessage, redact func(string) string) decision {
 		Text      string          `json:"text"`
 		Shown     string          `json:"shown"`
 		Asked     bool            `json:"asked"`
+		Prompt    string          `json:"prompt"`
 	}
-	if json.Unmarshal(data, &said) != nil {
+	if json.Unmarshal(data, &said) != nil || said.Prompt != "" && (said.Decision != "stop" || !said.Asked) {
 		return decision{}
 	}
-	return decision{Verdict: said.Decision, Arguments: said.Arguments, Text: bounded(said.Text, redact), Shown: bounded(said.Shown, redact), Asked: said.Asked}
+	return decision{Verdict: said.Decision, Arguments: said.Arguments, Text: bounded(said.Text, redact), Shown: bounded(said.Shown, redact), Asked: said.Asked, Prompt: strings.TrimSpace(redact(said.Prompt))}
 }

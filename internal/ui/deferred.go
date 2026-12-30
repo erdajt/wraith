@@ -43,8 +43,7 @@ func (a *App) later(key, said string, rest bool, apply func() tea.Cmd) tea.Cmd {
 // way /cancel stops it, and the command runs as soon as the stop has taken effect.
 // a queued prompt is the user's unsent words, so they decide what becomes of it before the chat is replaced.
 func (a *App) afterStop(key, said string, run func() tea.Cmd) tea.Cmd {
-	if len(a.queued) > 0 {
-		a.notice = "a queued prompt is waiting · press " + a.Config.Keys["cancel"] + " to edit it"
+	if a.promptWaits() {
 		return nil
 	}
 	if !a.onScreen() || !a.busy {
@@ -145,4 +144,23 @@ func (a *App) resumeAfterLoad(loaded bool) tea.Cmd {
 func modelSetting(key string) bool {
 	top, _, _ := strings.Cut(key, ".")
 	return !slices.Contains(uiSettings, top)
+}
+
+// queueSaid makes a queued prompt of what the user said instead of deciding, while the answer cannot be acted on yet.
+func (c *conversation) queueSaid() {
+	if call := c.taken(); call != nil && call.gating.answer != nil && call.gating.answer.Prompt != "" {
+		c.queued = append(c.queued, call.gating.answer.Prompt)
+		call.gating.answer.Prompt = ""
+	}
+}
+
+// promptWaits reports whether the user has words that are not in the conversation yet, and tells them how to get at
+// those.
+func (a *App) promptWaits() bool {
+	a.queueSaid()
+	if len(a.queued) == 0 {
+		return false
+	}
+	a.notice = "a queued prompt is waiting · press " + a.Config.Keys["cancel"] + " to edit it"
+	return true
 }

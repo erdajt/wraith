@@ -47,11 +47,13 @@ func (a *App) gateIDs(call *pendingCall) []gateID {
 
 // decision is what a gate says of a call: allow, deny, stop, which ends the turn too, or replace, which puts other
 // arguments before every gate again. asked says that the user decided, and failed why a tool could not be called.
+// prompt is what the user said instead, and is sent once the turn has ended.
 type decision struct {
 	Verdict     string
 	Arguments   json.RawMessage
 	Text, Shown string
 	Asked       bool
+	Prompt      string
 	edited      bool // by the user, who may do so as often as they like
 	status      string
 	failed      error
@@ -282,6 +284,9 @@ func (a *App) answerRefusal(call session.Call, d decision) tea.Cmd {
 	status, _, _ := strings.Cut(cmp.Or(d.status, answer.Shown, a.Variables.Redact(d.Text)), "\n")
 	a.persist(clean(status))
 	switch {
+	case d.Prompt != "":
+		a.queued = append(a.queued, d.Prompt)
+		return a.sendQueued()
 	case a.agentStopped:
 		return nil
 	case a.refused >= refusalsInARow:

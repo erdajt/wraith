@@ -91,6 +91,8 @@ gates are asked one after the other, in ascending priority, then in registration
 
 `shown` is what the row says to the user when it should differ from `text`. each is cut at 2000 characters. `asked = true` says that the user decided on the call, so it does not count toward `execution.tool_calls`.
 
+`stop` with `asked = true` may carry a `prompt`: what the user typed in place of a decision, such as how to do it differently. it is sent as their next prompt once the turn has ended, in the conversation that made the call, and leaves what they were writing alone. when they stop the turn first it goes back to them as unsent text. pass only what the user typed, because the assistant takes it for their word.
+
 an error, an answer that is none of these, or a gate that is gone while a call waits refuses the call. register gates while `init.lua` runs, so that a reload finds them in place. a gate that is added or loaded again meanwhile sends the call back to the first gate, at most eight times.
 
 ## instructions
