@@ -132,6 +132,7 @@ wraith.capabilities = {
 	text_hash = true,
 	file_locks = true,
 	shell_source = true,
+	shell_outline = true,
 	window_ratios = true,
 	window_area = true,
 	terminals = true,

@@ -125,6 +125,8 @@ end
 
 `shell.parse(source)` returns `{ simple, commands }`, or `nil` and a reason. it takes less than 128 KiB with up to 4,096 words, and reads it as bash does. `commands` has an entry for everything that has words, assignments or redirects of its own, in the order it is written: in a pipe, a loop, a function or inside another word. `simple` says that there is nothing but commands joined by `;`, a new line, `&&`, `||` and pipes, none left running behind.
 
+`shell.outline(source)`, behind `wraith.capabilities.shell_outline`, returns the same and does not stop at what a shell may read in another way: a carriage return, more words, a line continued after `$` or a `coproc`. source with more than 16384 words and commands is refused. use it to see which files a command names, never to decide whether it may run.
+
 | field of a command | meaning |
 | --- | --- |
 | `words` | the program and its arguments; empty for a redirect or assignment alone. `export` and the like are programs here |

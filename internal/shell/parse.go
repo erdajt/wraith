@@ -13,7 +13,10 @@ import (
 // MaxSource is the longest source that is read, which is also the longest command linux hands to a shell.
 const MaxSource = 128<<10 - 1
 
-const maxWords = 4096
+const (
+	maxWords   = 4096
+	maxOutline = 4 * maxWords
+)
 
 // Source is what a piece of shell source runs, in the order it is written. it is simple when it holds nothing but
 // commands joined by ; a new line, &&, || and pipes.
@@ -60,8 +63,6 @@ type reader struct {
 // Parse reads source as bash does, and says why when it cannot tell what would run.
 func Parse(source string) (Source, error) {
 	switch {
-	case len(source) > MaxSource:
-		return Source{}, errors.New("the source reaches 128 kib")
 	case strings.ContainsAny(source, "\x00\r"):
 		return Source{}, errors.New("the source has a null byte or a carriage return")
 	case strings.Contains(source, "$\\\n"):
@@ -74,8 +75,9 @@ func Parse(source string) (Source, error) {
 	return out, nil
 }
 
-// Outline reads source of any size and does not say where a shell may read it in another way. it serves to look at what
-// a command names, never to decide on it or to change it.
+// Outline reads source like Parse and does not say where a shell may read it in another way. it serves to look at what
+// a command names, never to decide on it or to change it. source with more in it than a package has time to look at is
+// refused.
 func Outline(source string) (Source, error) {
 	out, _, err := read(source)
 	return out, err
@@ -83,6 +85,10 @@ func Outline(source string) (Source, error) {
 
 // read lists what source holds, with a reason to doubt it when there is one.
 func read(source string) (Source, error, error) {
+	if len(source) > MaxSource {
+		return Source{}, nil, errors.New("the source reaches 128 kib")
+	}
+
 	file, err := syntax.NewParser(syntax.Variant(syntax.LangBash)).Parse(strings.NewReader(source), "")
 	if err != nil {
 		return Source{}, nil, err
@@ -104,6 +110,9 @@ func read(source string) (Source, error, error) {
 		}
 		return true
 	})
+	if r.words+len(r.out.Commands) > maxOutline {
+		return Source{}, nil, fmt.Errorf("the source has more than %d words and commands", maxOutline)
+	}
 	return r.out, r.doubt, nil
 }
 

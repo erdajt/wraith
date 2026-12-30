@@ -37,6 +37,10 @@ assert(shell.quote("80") == "'80'" and shell.quote("a.txt") == "a.txt")
 
 local nothing, why = shell.parse("echo (")
 assert(nothing == nil and #why > 0)
+local windows = "cat > f <<A\r\nx\r\nA\r\n"
+assert(shell.parse(windows) == nil and shell.outline(windows).commands[1].redirects[1].target.text == "f")
+assert(shell.outline("echo (") == nil and shell.outline(("x "):rep(70000)) == nil)
+assert(shell.outline(("a\n"):rep(8000)) and shell.outline(("a\n"):rep(8500)) == nil)
 nothing, why = shell.quote("a\0b")
 assert(nothing == nil and why:find("null byte"))
 assert(#shell.parse("").commands == 0)`

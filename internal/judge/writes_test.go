@@ -31,7 +31,7 @@ func TestWritesListsTheFilesACommandNamesAsItsOutput(t *testing.T) {
 		"cat > f <<'EOF'\r\na\r\nEOF\r\n":                               {"f"},
 		"cat > f <<'EOF'\nRUN $\\\nx\nEOF":                              {"f"},
 		"printf 'a\r\n' > f":                                            {"f"},
-		"cat > f <<'EOF'\n" + strings.Repeat("a line\n", 20000) + "EOF": {"f"},
+		"cat > f <<'EOF'\n" + strings.Repeat("a line\n", 10000) + "EOF": {"f"},
 		"echo " + strings.Repeat("a ", 5000) + "> f":                    {"f"},
 		"ls -la":         nil,
 		"echo 'unclosed": nil,

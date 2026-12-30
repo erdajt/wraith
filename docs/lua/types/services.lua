@@ -95,6 +95,12 @@ wraith.shell = wraith.shell or {}
 ---@return Wraith.ShellSource? source nil when nothing certain can be said
 ---@return string? reason
 function wraith.shell.parse(source) end
+-- reads source like parse, also where a shell may read it in another way. it serves to see what a command names, never to
+-- decide on it or to change it. behind wraith.capabilities.shell_outline.
+---@param source string below 128 KiB
+---@return Wraith.ShellSource? source nil when it is no shell source
+---@return string? reason
+function wraith.shell.outline(source) end
 -- writes text as one word for sh, bash and zsh. behind wraith.capabilities.shell_source.
 ---@param text string
 ---@return string? word nil for a null byte

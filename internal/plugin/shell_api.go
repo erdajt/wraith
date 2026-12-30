@@ -9,16 +9,18 @@ import (
 func (e *engine) installShell(api *lua.LTable) {
 	L := e.L
 	table := L.NewTable()
-	table.RawSetString("parse", L.NewFunction(func(L *lua.LState) int {
-		source, err := shell.Parse(L.CheckString(1))
-		if err != nil {
-			L.Push(lua.LNil)
-			L.Push(lua.LString(err.Error()))
-			return 2
-		}
-		L.Push(shellSource(L, source))
-		return 1
-	}))
+	for name, read := range map[string]func(string) (shell.Source, error){"parse": shell.Parse, "outline": shell.Outline} {
+		table.RawSetString(name, L.NewFunction(func(L *lua.LState) int {
+			source, err := read(L.CheckString(1))
+			if err != nil {
+				L.Push(lua.LNil)
+				L.Push(lua.LString(err.Error()))
+				return 2
+			}
+			L.Push(shellSource(L, source))
+			return 1
+		}))
+	}
 	table.RawSetString("quote", L.NewFunction(func(L *lua.LState) int {
 		word, err := shell.Quote(L.CheckString(1))
 		if err != nil {
