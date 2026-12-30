@@ -174,7 +174,7 @@ function wraith.sessions.words(options, callback) end
 
 ---@class Wraith.JobsAPI
 wraith.jobs = wraith.jobs or {}
----@param options {session?: string, directory?: string, cursor?: string, limit?: integer} choose session or directory
+---@param options {session?: string, directory?: string, all?: boolean, cursor?: string, limit?: integer} choose a session, a directory or, behind wraith.capabilities.jobs_all, all
 ---@param callback fun(ctx: Wraith.Context<Wraith.QueryResult<Wraith.CatalogResult<Wraith.JobMetadata>>>)
 ---@return string query_id
 function wraith.jobs.list(options, callback) end

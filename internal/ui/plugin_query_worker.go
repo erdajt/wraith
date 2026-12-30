@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -270,19 +271,22 @@ func (input workspaceQueryInput) ended(ctx context.Context, record runner.Record
 	return map[string]any{"stopped": input.stopped, "record": input.metadata(record)}, nil
 }
 
-// list scans bounded source pages and keeps active state separate from persisted ordering.
+// list reads a page of saved records, the last written first, and what is live beside its first one.
 func (input workspaceQueryInput) list(ctx context.Context, directory string) (any, error) {
 	query := input.query
-	root, budget := filepath.Join(input.store.Root, "sessions"), 4
+	root := filepath.Join(input.store.Root, "sessions")
 	sessionID := query.Options.Session
-	if sessionID == "" && query.Options.Directory == "" {
+	if sessionID == "" && query.Options.Directory == "" && !query.Options.All {
 		sessionID = input.session.ID
 	}
 	if query.Kind == "jobs.list" {
-		root, budget = input.history.Root, 4
+		root = input.history.Root
 	}
-	filter := query.Kind + "\x00" + root + "\x00" + directory + "\x00" + sessionID
-	page, err := input.scans.page(ctx, input.runtime, query, root, filter, budget, func(id string) (any, error) {
+	filter := query.Kind + "\x00" + root + "\x00" + directory + "\x00" + sessionID + "\x00" + strconv.FormatBool(query.Options.All)
+	wanted := func(r runner.Record) bool {
+		return query.Options.All || sessionID != "" && r.Session == sessionID || sessionID == "" && store.SameDirectory(r.Directory, directory)
+	}
+	page, err := input.scans.page(ctx, input.runtime, query, root, filter, func(id string) (any, error) {
 		if query.Kind == "sessions.list" {
 			value, err := input.store.LoadBounded(ctx, id, 16<<20)
 			if err != nil || value.Parent != query.Options.Session || !store.SameDirectory(value.Directory, directory) {
@@ -291,7 +295,7 @@ func (input workspaceQueryInput) list(ctx context.Context, directory string) (an
 			return workspaceSessionMetadata(value), nil
 		}
 		value, err := input.history.Metadata(ctx, id)
-		if err != nil || sessionID != "" && value.Session != sessionID || sessionID == "" && !store.SameDirectory(value.Directory, directory) {
+		if err != nil || !wanted(value) {
 			return nil, err
 		}
 		return input.metadata(value), nil
@@ -313,7 +317,7 @@ func (input workspaceQueryInput) list(ctx context.Context, directory string) (an
 		}
 		if query.Kind == "jobs.list" {
 			for _, job := range input.jobs {
-				if sessionID != "" && job.Record.Session == sessionID || sessionID == "" && store.SameDirectory(job.Record.Directory, directory) {
+				if wanted(job.Record) {
 					metadata := input.metadata(job.Record)
 					metadata["waiting"] = input.waiting[job.Record.ID]
 					active = append(active, metadata)

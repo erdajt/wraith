@@ -44,7 +44,7 @@ package.preload.starter = function() return { setup = function()
   parameters = { type = "object", additionalProperties = false, required = { "command" }, properties = { command = { type = "string" } } },
   run = function(ctx)
    wraith.jobs.start({ command = ctx.data.arguments.command, data = { secret = "kept" } }, function(started)
-    wraith.jobs.list({}, function(listed)
+    wraith.jobs.list({ all = true }, function(listed)
      wraith.invocation.finish(ctx.invocation.id, wraith.json.encode({ started.data, listed.data }))
     end)
    end)
@@ -245,6 +245,7 @@ func startedJob(t *testing.T, a *App, first tea.Cmd, until ...func() bool) runne
 	runWorkspace(t, a, first, func(ctx context.Context, loop func(func() tea.Cmd)) error {
 		return settled(ctx, loop, func() bool {
 			records, err := a.history().List()
+			records = slices.DeleteFunc(records, func(r runner.Record) bool { return r.Session != a.Session.ID })
 			if err != nil || len(records) != 1 || records[0].Finished.IsZero() {
 				return false
 			}
@@ -284,7 +285,7 @@ func TestAJobRunsBesideTheCommandsOfTheConversation(t *testing.T) {
 }
 
 // TestAJobOfACallIsTheConversations starts it with what the call was prepared with and shows the assistant's side of
-// it, which has neither the package's data nor the output.
+// it, which has neither the package's data nor the output nor the jobs of another conversation.
 func TestAJobOfACallIsTheConversations(t *testing.T) {
 	a, _ := gatedApp(t)
 	loadPlugins(t, a, starter)
@@ -292,13 +293,17 @@ func TestAJobOfACallIsTheConversations(t *testing.T) {
 	modelCalls(a, func(string) string { return "noted" })
 	a.environmentCommand("set TARGET=private.example", false)
 	a.popup = nil
+	foreign := runner.Record{ID: "2123456789abcdef01234567", Session: "3123456789abcdef01234567", Directory: a.Directory, Command: "true", Finished: time.Now()}
+	if err := a.history().Save(foreign); err != nil {
+		t.Fatal(err)
+	}
 	cmd, id := makes(a, "start", `{"command":"echo wraith::TARGET"}`)
 	record := startedJob(t, a, cmd, func() bool { return len(answersTo(a.Session, id)) == 1 })
 	if record.Output != "private.example\n" || record.Session != a.Session.ID || !strings.Contains(string(record.Data), "kept") {
 		t.Fatalf("%+v", record)
 	}
 	told := answersTo(a.Session, id)[0].Content
-	if !strings.Contains(told, record.ID) || !strings.Contains(told, "wraith::TARGET") || strings.Contains(told, "kept") {
+	if !strings.Contains(told, record.ID) || !strings.Contains(told, "wraith::TARGET") || strings.Contains(told, "kept") || strings.Contains(told, foreign.ID) || strings.Contains(told, `"ok":false`) {
 		t.Fatalf("%s", told)
 	}
 }

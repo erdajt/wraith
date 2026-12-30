@@ -29,7 +29,7 @@ all methods take an options table and callback, then return an opaque query ID. 
 | `sessions.messages` | `id`, `revision`, `from`, `limit` | message summaries |
 | `sessions.message` | `id`, `revision`, `index`, `field`, `from`, `limit` | one message text window |
 | `sessions.words` | none | [what the user asked for](#ask-the-model), inside a gate |
-| `jobs.list` | `session`, `directory`, `cursor`, `limit` | paged command metadata and live jobs |
+| `jobs.list` | `session`, `directory`, `all`, `cursor`, `limit` | paged command metadata and live jobs |
 | `jobs.get` | `id`, `session` | one command's metadata |
 | `jobs.output` | `id`, `session`, `revision`, `from`, `pattern`, `regex`, `ignore_case`, `before`, `after`, `limit`, `shared` | bounded output page and command metadata |
 | `jobs.start` | `command`, `shell`, `directory`, `environment`, `title`, `timeout_ms`, `share_output`, `own`, `data`, `writes` | the id of the job it started |
@@ -63,7 +63,7 @@ error codes include `cancelled`, `deadline`, `not_found`, `withheld`, `wrong_dir
 
 ## catalog pages
 
-`sessions.list` defaults to the current directory and leaves out conversations that another conversation started; pass `session` to list the ones that session started instead. `jobs.list` defaults to the current session, including its commands executed in other directories. explicit `session` and `directory` filters are mutually exclusive. an explicit directory selects commands by their execution directory. comparisons resolve directory aliases when possible.
+`sessions.list` defaults to the current directory and leaves out conversations that another conversation started; pass `session` to list the ones that session started instead. `jobs.list` defaults to the current session, including its commands executed in other directories. explicit `session` and `directory` filters are mutually exclusive. an explicit directory selects commands by their execution directory, and `all = true`, behind `wraith.capabilities.jobs_all`, every command there is. comparisons resolve directory aliases when possible.
 
 ```lua
 {
@@ -74,13 +74,13 @@ error codes include `cancelled`, `deadline`, `not_found`, `withheld`, `wrong_dir
 }
 ```
 
-`active` contains captured live records on the first page only. merge by `id`, preferring live records over persisted records. catalog entries are sorted within each page by timestamp. pages follow filesystem enumeration, not a globally newest-first index. a plugin can sort its loaded records after merging.
+`active` contains captured live records on the first page only. merge by `id`, preferring live records over persisted records. records come the last written first, and those of one page are sorted by the time they started or, for conversations, were updated.
 
-`limit` defaults to 40 and allows 1 through 100; each page examines at most four directory entries. filtered pages can contain no items and still have `next`. continue until `complete`, not until the first empty page.
+`limit` defaults to 40 and allows 1 through 100. a page ends when it has that many items, is 160 KiB large or took half a second, so one with fewer items, or none, can still have `next`: continue until `complete`.
 
-continuation tokens are single-use and bind the runtime, package owner, provider invocation, filter and directory generation. they expire after two idle minutes. directory changes invalidate an in-progress scan; restart without a cursor. no snapshot consistency is promised while another process changes history.
+continuation tokens are single-use and bind the runtime, package owner, provider invocation, and filter. they expire after two idle minutes. the first page settles which records there are: one saved later is not listed, one removed meanwhile is passed over.
 
-`workspace.cancel(query_id)` cancels a pending query and closes its unconsumed continuation. after a cursor advances, ownership moves to the next query ID. cancelling an older page cannot close the newer page's iterator. use this when a view stops loading early. foreign owners cannot cancel each other's queries. unloading the owner or closing its provider invocation also closes its queries and iterators.
+`workspace.cancel(query_id)` cancels a pending query and closes its unconsumed continuation. after a cursor advances, ownership moves to the next query ID. cancelling an older page does not close the newer page. use this when a view stops loading early. foreign owners cannot cancel each other's queries. unloading the owner or closing its provider invocation also closes its queries and continuations.
 
 ## conversations
 
@@ -444,7 +444,7 @@ updates can coalesce while callbacks are busy. they are not a lossless audit log
 | bound | value |
 | --- | --- |
 | pending queries, including replies waiting for Lua | 16 per runtime, and 12 questions to the model besides |
-| retained scan iterators | 16 per runtime |
+| retained scan iterators | 16 per runtime; a new one takes the place of the one left alone longest |
 | query work deadline | 10 seconds; a question to the model has its own |
 | concurrent source readers through result projection | 2 |
 | decoded direct source | 64 MiB per record |

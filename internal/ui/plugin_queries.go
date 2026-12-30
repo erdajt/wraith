@@ -103,7 +103,7 @@ func (a *App) startWorkspaceQuery(runtime *plugin.Runtime, query plugin.Workspac
 		}
 	}
 	if call := a.callOf(query); call != nil && strings.HasPrefix(query.Kind, "jobs.") {
-		input.query.Options.Session, input.query.Options.Directory = call.session, ""
+		input.query.Options.Session, input.query.Options.Directory, input.query.Options.All = call.session, "", false
 		input.assistant, input.variables = true, call.variables
 	} else if query.Options.Shared && query.Kind != "terminals.text" {
 		owner := a.conversationOf(query.Options.Session)

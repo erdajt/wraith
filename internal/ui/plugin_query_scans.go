@@ -1,22 +1,24 @@
 package ui
 
 import (
+	"cmp"
 	"context"
+	"encoding/json"
 	"errors"
-	"io"
+	"maps"
 	"os"
+	"slices"
 	"strings"
 	"sync"
-	"syscall"
 	"time"
 
 	"github.com/erdajt/wraith/internal/plugin"
 	"github.com/erdajt/wraith/internal/session"
 )
 
+// workspaceScan is the records a listing has not looked at yet, the last written first.
 type workspaceScan struct {
-	file       *os.File
-	generation os.FileInfo
+	ids        []string
 	runtime    *plugin.Runtime
 	owner      string
 	lease      string
@@ -26,6 +28,12 @@ type workspaceScan struct {
 	expires    time.Time
 	busy       bool
 }
+
+// a page of a listing is what can be read in scanTime, at most scanBytes of it once encoded.
+const (
+	scanTime  = 500 * time.Millisecond
+	scanBytes = 160 << 10
+)
 
 type workspaceScanStore struct {
 	mu      sync.Mutex
@@ -42,56 +50,40 @@ type workspaceScanPage struct {
 	Examined int              `json:"examined"`
 }
 
-// page retains directory iterators so continuation never rescans an unbounded prefix.
-func (s *workspaceScanStore) page(ctx context.Context, runtime *plugin.Runtime, query plugin.WorkspaceQuery, directory, filter string, budget int, examine func(string) (any, error)) (workspaceScanPage, error) {
+// page examines the records of a directory from the last written on, until it has as many items as were asked for or
+// its time is over. which records there are is settled by the first page: one written later is not seen, one that is
+// gone is passed over.
+func (s *workspaceScanStore) page(ctx context.Context, runtime *plugin.Runtime, query plugin.WorkspaceQuery, directory, filter string, examine func(string) (any, error)) (workspaceScanPage, error) {
 	page := workspaceScanPage{Items: []any{}, Errors: []map[string]any{}}
-	s.mu.Lock()
-	if s.closed {
-		s.mu.Unlock()
-		return page, errors.New("workspace scans are closed")
+	ends := time.Now().Add(scanTime)
+	var ids []string
+	if query.Options.Cursor == "" {
+		var err error
+		if ids, err = recordsIn(directory); err != nil {
+			return page, err
+		}
 	}
+
+	s.mu.Lock()
 	if s.entries == nil {
 		s.entries = map[string]*workspaceScan{}
 	}
-	for token, scan := range s.entries {
-		if !scan.busy && time.Now().After(scan.expires) {
-			_ = scan.file.Close()
-			delete(s.entries, token)
-		}
-	}
+	maps.DeleteFunc(s.entries, func(_ string, scan *workspaceScan) bool { return !scan.busy && time.Now().After(scan.expires) })
 	token := query.Options.Cursor
 	scan := s.entries[token]
-	if token != "" {
-		if scan == nil || scan.runtime != runtime || scan.owner != query.Owner || scan.lease != query.Lease || scan.invocation != query.Invocation || scan.filter != filter || scan.busy {
-			s.mu.Unlock()
-			return page, errors.New("stale, busy or expired workspace scan cursor")
-		}
-	} else {
-		if len(s.entries) >= 16 {
+	switch {
+	case s.closed:
+		s.mu.Unlock()
+		return page, errors.New("workspace scans are closed")
+	case token != "" && (scan == nil || scan.runtime != runtime || scan.owner != query.Owner || scan.lease != query.Lease || scan.invocation != query.Invocation || scan.filter != filter || scan.busy):
+		s.mu.Unlock()
+		return page, errors.New("stale, busy or expired workspace scan cursor")
+	case token == "":
+		if len(s.entries) >= 16 && !s.forgetIdle() {
 			s.mu.Unlock()
 			return page, errors.New("workspace scan capacity reached")
 		}
-		s.mu.Unlock()
-		file, err := os.OpenFile(directory, os.O_RDONLY|syscall.O_NONBLOCK, 0)
-		if errors.Is(err, os.ErrNotExist) {
-			page.Complete = true
-			return page, nil
-		}
-		if err != nil {
-			return page, err
-		}
-		info, err := file.Stat()
-		if err != nil || !info.IsDir() {
-			_ = file.Close()
-			return page, errors.New("workspace records require a directory")
-		}
-		s.mu.Lock()
-		if s.closed || len(s.entries) >= 16 {
-			s.mu.Unlock()
-			_ = file.Close()
-			return page, errors.New("workspace scan capacity reached or closed")
-		}
-		scan = &workspaceScan{file: file, generation: info, runtime: runtime, owner: query.Owner, lease: query.Lease, invocation: query.Invocation, filter: filter}
+		scan = &workspaceScan{ids: ids, runtime: runtime, owner: query.Owner, lease: query.Lease, invocation: query.Invocation, filter: filter}
 		token = session.ID()
 		s.entries[token] = scan
 	}
@@ -109,60 +101,66 @@ func (s *workspaceScanStore) page(ctx context.Context, runtime *plugin.Runtime, 
 			scan.busy = false
 			scan.expires = time.Now().Add(2 * time.Minute)
 			s.entries[page.Next] = scan
-		} else {
-			_ = scan.file.Close()
 		}
 	}()
-	generationMatches := func() bool {
-		info, err := os.Stat(directory)
-		return err == nil && os.SameFile(scan.generation, info) && info.ModTime() == scan.generation.ModTime()
-	}
-	if !generationMatches() {
-		return page, errors.New("workspace records changed; restart scan")
-	}
-	limit := query.Options.Limit
-	if limit == 0 {
-		limit = 40
-	}
-	for page.Examined < min(64, budget) && len(page.Items) < limit {
-		if err := ctx.Err(); err != nil {
-			return page, err
-		}
-		entries, err := scan.file.ReadDir(1)
-		if errors.Is(err, io.EOF) {
-			page.Complete = true
-			break
-		}
-		if err != nil {
-			return page, err
-		}
-		page.Examined++
-		name := entries[0].Name()
-		if entries[0].IsDir() || !strings.HasSuffix(name, ".json.gz") {
-			continue
-		}
-		id := strings.TrimSuffix(name, ".json.gz")
+
+	limit, size := cmp.Or(query.Options.Limit, 40), 0
+	for len(scan.ids) > 0 && len(page.Items) < limit && (page.Examined == 0 || time.Now().Before(ends)) {
+		id := scan.ids[0]
 		item, err := examine(id)
-		if err != nil {
-			page.Errors = append(page.Errors, map[string]any{"id": id, "message": err.Error()})
-		} else if item != nil {
-			page.Items = append(page.Items, item)
+		if ctx.Err() != nil {
+			return workspaceScanPage{}, ctx.Err()
 		}
+		if item != nil {
+			encoded, _ := json.Marshal(item)
+			if size += len(encoded); size > scanBytes && len(page.Items) > 0 {
+				break
+			}
+			page.Items = append(page.Items, item)
+		} else if err != nil && !errors.Is(err, os.ErrNotExist) {
+			page.Errors = append(page.Errors, map[string]any{"id": id, "message": err.Error()})
+		}
+		scan.ids = scan.ids[1:]
+		page.Examined++
 	}
-	if err := ctx.Err(); err != nil {
-		return workspaceScanPage{}, err
-	}
-	if !generationMatches() {
-		return workspaceScanPage{}, errors.New("workspace records changed; restart scan")
-	}
-	if !page.Complete {
+	if page.Complete = len(scan.ids) == 0; !page.Complete {
 		page.Next = session.ID()
 		keep = true
 	}
 	return page, nil
 }
 
-// reconcile closes expired or disposed-owner cursors, including outstanding page reads.
+// forgetIdle gives up the listing nobody has gone on with for the longest time.
+func (s *workspaceScanStore) forgetIdle() bool {
+	idle := ""
+	for token, scan := range s.entries {
+		if !scan.busy && (idle == "" || scan.expires.Before(s.entries[idle].expires)) {
+			idle = token
+		}
+	}
+	delete(s.entries, idle)
+	return idle != ""
+}
+
+// recordsIn names the records of a directory, the last written first.
+func recordsIn(directory string) ([]string, error) {
+	entries, err := os.ReadDir(directory)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return nil, err
+	}
+	written := map[string]time.Time{}
+	for _, entry := range entries {
+		id, record := strings.CutSuffix(entry.Name(), ".json.gz")
+		if info, err := entry.Info(); record && err == nil && info.Mode().IsRegular() {
+			written[id] = info.ModTime()
+		}
+	}
+	return slices.SortedFunc(maps.Keys(written), func(left, right string) int {
+		return cmp.Or(written[right].Compare(written[left]), strings.Compare(left, right))
+	}), nil
+}
+
+// reconcile forgets expired cursors and those of an owner that is gone, also while a page is read.
 func (s *workspaceScanStore) reconcile(runtime *plugin.Runtime, closeAll bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -171,7 +169,6 @@ func (s *workspaceScanStore) reconcile(runtime *plugin.Runtime, closeAll bool) {
 	}
 	for token, scan := range s.entries {
 		if closeAll || scan.runtime != runtime || !runtime.Surfaces().OwnerValid(scan.owner, scan.lease) || scan.invocation != "" && !runtime.InvocationValid(scan.invocation) || !scan.busy && time.Now().After(scan.expires) {
-			_ = scan.file.Close()
 			delete(s.entries, token)
 		}
 	}
@@ -203,7 +200,6 @@ func (s *workspaceScanStore) cancel(runtime *plugin.Runtime, owner, lease, id st
 	defer s.mu.Unlock()
 	for token, scan := range s.entries {
 		if scan.runtime == runtime && scan.owner == owner && scan.lease == lease && scan.queryID == id {
-			_ = scan.file.Close()
 			delete(s.entries, token)
 		}
 	}

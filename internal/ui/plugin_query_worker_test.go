@@ -115,6 +115,16 @@ func TestWorkspaceQueriesFollowSessionOwnershipAcrossCommandDirectories(t *testi
 	if err := input.history.Save(record); err != nil {
 		t.Fatal(err)
 	}
+	other := runner.Record{ID: "2123456789abcdef01234567", Session: "3123456789abcdef01234567", Directory: t.TempDir(), Command: "printf other", Finished: time.Now()}
+	if err := input.history.Save(other); err != nil {
+		t.Fatal(err)
+	}
+	for all, count := range map[bool]int{false: 1, true: 2} {
+		input.query = plugin.WorkspaceQuery{Kind: "jobs.list", Options: plugin.WorkspaceOptions{All: all}}
+		if result, err := input.run(t.Context()); err != nil || len(result.(map[string]any)["page"].(workspaceScanPage).Items) != count {
+			t.Fatalf("all %v: %+v, %v", all, result, err)
+		}
+	}
 	for _, kind := range []string{"jobs.get", "jobs.output"} {
 		input.query = plugin.WorkspaceQuery{Kind: kind, Options: plugin.WorkspaceOptions{ID: record.ID}}
 		if _, err := input.run(t.Context()); err != nil {

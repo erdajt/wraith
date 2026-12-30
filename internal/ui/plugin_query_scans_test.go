@@ -6,77 +6,115 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/erdajt/wraith/internal/plugin"
 )
 
-// TestWorkspaceScanContinuation checks bounded work across empty filtered pages and consumed cursors.
-func TestWorkspaceScanContinuation(t *testing.T) {
+// written puts empty records into a folder, the first one written last.
+func written(t *testing.T, ids ...string) string {
+	t.Helper()
 	root := t.TempDir()
-	for index := range 70 {
-		if err := os.WriteFile(filepath.Join(root, fmt.Sprintf("%024x.json.gz", index)), nil, 0o600); err != nil {
+	for age, id := range ids {
+		path, when := filepath.Join(root, id+".json.gz"), time.Now().Add(-time.Duration(age)*time.Minute)
+		if err := errors.Join(os.WriteFile(path, nil, 0o600), os.Chtimes(path, when, when)); err != nil {
 			t.Fatal(err)
 		}
 	}
+	return root
+}
+
+// TestAListingGoesFromTheNewestRecordOn over as many pages as it takes, also when records come and go meanwhile, and a
+// page holds no more than a result may.
+func TestAListingGoesFromTheNewestRecordOn(t *testing.T) {
+	root := written(t, "c", "large", "a", "gone", "other", "b")
 	store := &workspaceScanStore{}
-	t.Cleanup(func() { store.reconcile(nil, true) })
-	query := plugin.WorkspaceQuery{Owner: "owner", Lease: "lease", Kind: "jobs.list"}
-	seen := map[string]bool{}
-	examine := func(id string) (any, error) {
-		if seen[id] {
-			t.Fatalf("duplicate record: %s", id)
+	query := plugin.WorkspaceQuery{Owner: "owner", Lease: "lease", Options: plugin.WorkspaceOptions{Limit: 2}}
+	var pages []string
+	for range 4 {
+		page, err := store.page(t.Context(), nil, query, root, "filter", func(id string) (any, error) {
+			switch _, err := os.Stat(filepath.Join(root, id+".json.gz")); {
+			case err != nil || id == "other":
+				return nil, err
+			case id == "large":
+				return strings.Repeat("x", scanBytes), nil
+			}
+			return id, nil
+		})
+		if err != nil || len(page.Errors) != 0 || page.Complete != (page.Next == "") {
+			t.Fatalf("%+v, %v", page, err)
 		}
-		seen[id] = true
-		return nil, nil
+		said := fmt.Sprintf("%.4s", page.Items)
+		if pages = append(pages, said); page.Complete {
+			break
+		}
+		query.Options.Cursor = page.Next
+		_ = os.Remove(filepath.Join(root, "gone.json.gz"))
+		if err := os.WriteFile(filepath.Join(root, "late.json.gz"), nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
 	}
-	page, err := store.page(t.Context(), nil, query, root, "filter", 64, examine)
-	if err != nil || page.Examined != 64 || len(page.Items) != 0 || page.Next == "" || page.Complete {
-		t.Fatalf("first scan = %+v, %v", page, err)
-	}
-	query.Options.Cursor = page.Next
-	page, err = store.page(t.Context(), nil, query, root, "filter", 64, examine)
-	if err != nil || page.Examined != 6 || !page.Complete || page.Next != "" || len(seen) != 70 {
-		t.Fatalf("remaining scan = %+v, %v", page, err)
-	}
-	if _, err := store.page(t.Context(), nil, query, root, "filter", 64, examine); err == nil {
-		t.Fatal("consumed cursor accepted")
+	if got := strings.Join(pages, " "); got != "[c] [xxxx] [a b]" {
+		t.Fatal(got)
 	}
 }
 
-// TestWorkspaceScanInvalidation binds cursors to owners, filters and directory generations.
-func TestWorkspaceScanInvalidation(t *testing.T) {
-	root := t.TempDir()
-	for index := range 2 {
-		if err := os.WriteFile(filepath.Join(root, fmt.Sprintf("%024x.json.gz", index)), nil, 0o600); err != nil {
-			t.Fatal(err)
-		}
+// TestAListingLeftAloneMakesRoom for a new one, the oldest first, and one that is gone on with stays.
+func TestAListingLeftAloneMakesRoom(t *testing.T) {
+	root := written(t, "a", "b", "c")
+	store := &workspaceScanStore{}
+	query := plugin.WorkspaceQuery{Owner: "owner", Lease: "lease", Options: plugin.WorkspaceOptions{Limit: 1}}
+	list := func(cursor string) (string, error) {
+		query.Options.Cursor = cursor
+		page, err := store.page(t.Context(), nil, query, root, "filter", func(id string) (any, error) { return id, nil })
+		return page.Next, err
 	}
+	first, err := list("")
+	second, _ := list("")
+	for range 14 {
+		_, _ = list("")
+	}
+	if first, err = list(first); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = list(""); err != nil {
+		t.Fatalf("no room for a new listing: %v", err)
+	}
+	if _, err = list(second); err == nil || len(store.entries) != 16 {
+		t.Fatalf("the oldest was kept: %v, %d", err, len(store.entries))
+	}
+	if _, err = list(first); err != nil {
+		t.Fatalf("one in use was given up: %v", err)
+	}
+}
+
+// TestWorkspaceScanInvalidation binds cursors to owners and filters, and uses each once.
+func TestWorkspaceScanInvalidation(t *testing.T) {
+	root := written(t, "a", "b")
 	store := &workspaceScanStore{}
 	t.Cleanup(func() { store.reconcile(nil, true) })
 	query := plugin.WorkspaceQuery{Owner: "owner", Lease: "lease", Kind: "jobs.list", Options: plugin.WorkspaceOptions{Limit: 1}}
 	examine := func(id string) (any, error) { return id, nil }
-	page, err := store.page(t.Context(), nil, query, root, "filter", 64, examine)
+	page, err := store.page(t.Context(), nil, query, root, "filter", examine)
 	if err != nil {
 		t.Fatal(err)
 	}
 	query.Options.Cursor = page.Next
 	foreign := query
 	foreign.Owner = "other"
-	if _, err := store.page(t.Context(), nil, foreign, root, "filter", 64, examine); err == nil {
+	if _, err := store.page(t.Context(), nil, foreign, root, "filter", examine); err == nil {
 		t.Fatal("foreign cursor accepted")
 	}
-	if _, err := store.page(t.Context(), nil, query, root, "changed", 64, examine); err == nil {
+	if _, err := store.page(t.Context(), nil, query, root, "changed", examine); err == nil {
 		t.Fatal("changed filter accepted")
 	}
-	if err := os.WriteFile(filepath.Join(root, "new.json.gz"), nil, 0o600); err != nil {
+	if _, err := store.page(t.Context(), nil, query, root, "filter", examine); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.page(t.Context(), nil, query, root, "filter", 64, examine); err == nil {
-		t.Fatal("changed directory generation accepted")
-	}
-	if len(store.entries) != 0 {
-		t.Fatal("invalid scan retained its directory")
+	if _, err := store.page(t.Context(), nil, query, root, "filter", examine); err == nil || len(store.entries) != 0 {
+		t.Fatal("a used cursor was accepted")
 	}
 }
 
@@ -89,7 +127,7 @@ func TestWorkspaceScanCancellationCannotResurrectClosedIterator(t *testing.T) {
 	store := &workspaceScanStore{}
 	ctx, cancel := context.WithCancel(t.Context())
 	query := plugin.WorkspaceQuery{Options: plugin.WorkspaceOptions{Limit: 1}}
-	_, err := store.page(ctx, nil, query, root, "filter", 64, func(id string) (any, error) {
+	_, err := store.page(ctx, nil, query, root, "filter", func(id string) (any, error) {
 		cancel()
 		store.reconcile(nil, true)
 		return id, nil
@@ -122,22 +160,17 @@ func TestWorkspaceSourceBudgetCancelsWaitingReaders(t *testing.T) {
 
 // TestWorkspaceCursorCancellationTracksLatestPage prevents stale queries from closing newer work.
 func TestWorkspaceCursorCancellationTracksLatestPage(t *testing.T) {
-	root := t.TempDir()
-	for index := range 3 {
-		if err := os.WriteFile(filepath.Join(root, fmt.Sprintf("%024x.json.gz", index)), nil, 0o600); err != nil {
-			t.Fatal(err)
-		}
-	}
+	root := written(t, "a", "b", "c")
 	store := &workspaceScanStore{}
 	t.Cleanup(func() { store.reconcile(nil, true) })
 	query := plugin.WorkspaceQuery{ID: "first", Owner: "owner", Lease: "lease", Options: plugin.WorkspaceOptions{Limit: 1}}
 	read := func(id string) (any, error) { return id, nil }
-	page, err := store.page(t.Context(), nil, query, root, "filter", 4, read)
+	page, err := store.page(t.Context(), nil, query, root, "filter", read)
 	if err != nil {
 		t.Fatal(err)
 	}
 	query.ID, query.Options.Cursor = "second", page.Next
-	page, err = store.page(t.Context(), nil, query, root, "filter", 4, read)
+	page, err = store.page(t.Context(), nil, query, root, "filter", read)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -151,7 +184,7 @@ func TestWorkspaceCursorCancellationTracksLatestPage(t *testing.T) {
 		t.Fatal("completed query retained its continuation")
 	}
 	query.Options.Cursor = page.Next
-	if _, err := store.page(t.Context(), nil, query, root, "filter", 4, read); err == nil {
+	if _, err := store.page(t.Context(), nil, query, root, "filter", read); err == nil {
 		t.Fatal("cancelled continuation remained usable")
 	}
 }

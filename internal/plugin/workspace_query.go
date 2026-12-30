@@ -25,6 +25,7 @@ type WorkspaceOptions struct {
 	Session    string `json:"session"`
 	Buffer     string `json:"buffer"`
 	Directory  string `json:"directory"`
+	All        bool   `json:"all"`
 	Cursor     string `json:"cursor"`
 	Revision   string `json:"revision"`
 	Field      string `json:"field"`
@@ -100,7 +101,7 @@ var workspaceFields = map[string]string{
 	"sessions.messages": "id revision from limit",
 	"sessions.message":  "id revision index field from limit",
 	"sessions.words":    "",
-	"jobs.list":         "session directory cursor limit",
+	"jobs.list":         "session directory all cursor limit",
 	"jobs.get":          "id session",
 	"jobs.output":       "id session revision from pattern regex ignore_case before after limit shared",
 	"jobs.stop":         "id session",
@@ -162,8 +163,8 @@ func (q WorkspaceQuery) Validate() error {
 	if q.Kind == "standins.fill" && o.Text == "" {
 		return errors.New("there is no text to fill in")
 	}
-	if o.Session != "" && o.Directory != "" {
-		return errors.New("choose session or directory scope")
+	if o.Session != "" && o.Directory != "" || o.All && (o.Session != "" || o.Directory != "") {
+		return errors.New("choose a session, a directory or all")
 	}
 	if len(o.Directory) > 4096 || strings.ContainsRune(o.Directory, 0) || len(o.Cursor) > 256 || len(o.Revision) > 128 || len(o.Pattern) > 4096 {
 		return errors.New("workspace query field exceeds its limit")
