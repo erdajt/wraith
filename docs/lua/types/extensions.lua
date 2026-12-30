@@ -78,6 +78,8 @@ function wraith.hooks.remove(id) end
 ---@field turn string the same for every call until the user sends another prompt
 ---@field directory string
 ---@field details? Wraith.CommandDetails|Wraith.PreparedDetails
+---@field edited? boolean the call is exactly what the user saved with replace and asked
+---@field unfit? { reason: string, arguments?: table } what the user saved last, which cannot run
 ---@class Wraith.GateDecision
 ---@field decision 'allow'|'deny'|'stop'|'replace'
 ---@field text? string what the assistant is told of a refusal

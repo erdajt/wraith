@@ -3,6 +3,7 @@ package ui
 import (
 	"encoding/json"
 	"reflect"
+	"slices"
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -20,6 +21,46 @@ type userEdit struct {
 	notify     bool
 	detached   bool
 	hide       bool
+}
+
+// savedEdit is a call as the user saved it at the gate of a package, with the tool and the settings they were shown.
+type savedEdit struct {
+	arguments  json.RawMessage
+	definition plugin.ToolDefinition
+	settings   runSettings
+}
+
+// unfitEdit is what the user made of a call that cannot run like that. a gate gets it back to let them go on with it.
+type unfitEdit struct {
+	Reason    string          `json:"reason"`
+	Arguments json.RawMessage `json:"arguments,omitempty"`
+}
+
+// saving checks what the user made of a call the way it would run.
+func (a *App) saving(call *pendingCall, changed session.Call) (*savedEdit, error) {
+	next, p := &pendingCall{Call: changed}, &preparedCall{runtime: call.prepared.runtime, runSettings: call.prepared.runSettings}
+	if err := a.toolOf(changed.Name).prepare(next, p); err != nil {
+		return nil, err
+	}
+	if changed.Name == contextual.CommandTool {
+		request, err := contextual.Command(changed)
+		if err == nil {
+			_, err = p.variables.Shell(request.Command)
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	return &savedEdit{changed.Arguments, p.definition, p.runSettings}, nil
+}
+
+// asSaved reports whether a call is still exactly what the user saved: nobody changed it since, and it would run with
+// the tool, the settings and the private values it had for them.
+func (call *pendingCall) asSaved() bool {
+	s, p := call.gating.saved, call.prepared
+	return s != nil && p != nil && sameArguments(s.arguments, call.Arguments) && reflect.DeepEqual(s.definition, p.definition) &&
+		s.settings.directory == p.directory && s.settings.shell == p.shell &&
+		s.settings.timeout == p.timeout && slices.Equal(s.settings.environment, p.environment)
 }
 
 // editOf is what the user decides on when they save a request.

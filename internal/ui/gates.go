@@ -10,11 +10,15 @@ import (
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/erdajt/wraith/internal/contextual"
 	"github.com/erdajt/wraith/internal/session"
 )
 
 // gateRounds is how many versions of the arguments of one call may be put before the gates.
 const gateRounds = 4
+
+// gateEdits is how often the user may change one call. it ends a gate that says so without end, not a person.
+const gateEdits = 64
 
 // gateRestarts is how often a call goes back to its first gate because something changed under it.
 const gateRestarts = 8
@@ -57,6 +61,7 @@ type decision struct {
 	Hidden      bool
 	Prompt      string
 	edited      bool // by the user, who may do so as often as they like
+	unfit       *unfitEdit
 	status      string
 	failed      error
 }
@@ -78,6 +83,9 @@ type gating struct {
 	closed        func()
 	launch        *proposal
 	edit          *userEdit
+	saved         *savedEdit
+	unfit         *unfitEdit
+	edits         int
 	invocation    string
 	fitted        bool
 }
@@ -85,7 +93,7 @@ type gating struct {
 // withdraw ends an open question and forgets what the gates allowed.
 func (g *gating) withdraw() {
 	g.close()
-	*g = gating{round: g.round, restarts: g.restarts, edit: g.edit, fitted: g.fitted}
+	*g = gating{round: g.round, restarts: g.restarts, edit: g.edit, saved: g.saved, edits: g.edits, fitted: g.fitted}
 }
 
 // close ends the question that is open.
@@ -196,12 +204,47 @@ func (a *App) askGates(call *pendingCall) tea.Cmd {
 				return nil
 			}
 			call.gating.close()
+			if err == nil && d.Verdict == "replace" && !d.edited && json.Valid(d.Arguments) {
+				d, err = a.replacing(call, d)
+			}
+			if call.gating.unfit = d.unfit; d.unfit != nil {
+				a.notice = "edited request: " + d.unfit.Reason
+				return a.runCall()
+			}
 			if err == nil || slices.Equal(call.gating.began, a.gateIDs(call)) {
 				call.gating.answer = a.checked(asked.name, call, d, err)
 			}
 			return a.runCall()
 		})
 	})
+}
+
+// replacing takes over the arguments a gate puts in place of those of a call, with references for the private values in
+// them. what the user changed themselves is tried with the settings and the values they were shown: when it cannot run
+// the call stays as it was, and the gate is asked again with what is wrong.
+func (a *App) replacing(call *pendingCall, d decision) (decision, error) {
+	changed := call.Call
+	changed.Arguments = d.Arguments
+	changed, err := contextual.RedactCall(changed, a.Variables.Redact, a.Session.RunIDs())
+	if !d.Asked {
+		d.Arguments = changed.Arguments
+		return d, err
+	}
+
+	if call.gating.edits++; call.gating.edits > gateEdits {
+		return d, errors.New("its arguments were changed too often")
+	}
+	if err != nil {
+		d.unfit = &unfitEdit{Reason: a.Variables.Redact(err.Error())}
+		return d, nil
+	}
+	saved, err := a.saving(call, changed)
+	if err != nil {
+		d.unfit = &unfitEdit{Reason: a.Variables.Redact(err.Error()), Arguments: changed.Arguments}
+		return d, nil
+	}
+	call.gating.saved, d.Arguments, d.edited = saved, changed.Arguments, true
+	return d, nil
 }
 
 // checked is the answer of a gate as it is acted on: one that failed or is not valid refuses the call. only what runs as

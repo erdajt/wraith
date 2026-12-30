@@ -43,6 +43,8 @@ type gateData struct {
 	Turn      string          `json:"turn"`
 	Directory string          `json:"directory"`
 	Details   *callDetails    `json:"details,omitempty"`
+	Edited    bool            `json:"edited,omitempty"`
+	Unfit     *unfitEdit      `json:"unfit,omitempty"`
 }
 
 // decides lists the gates a call has to pass: its own tool, when that prepares it, those of packages, then those of
@@ -133,7 +135,7 @@ func (a *App) gateData(call *pendingCall) ([]byte, error) {
 	if err != nil {
 		return nil, errors.New("its private values could not be hidden")
 	}
-	data := gateData{ID: call.ID, Tool: call.Name, Arguments: hidden.Arguments, Approval: "required", Session: a.Session.ID, Turn: a.turn(), Directory: a.Variables.Redact(call.prepared.directory)}
+	data := gateData{ID: call.ID, Tool: call.Name, Arguments: hidden.Arguments, Approval: "required", Session: a.Session.ID, Turn: a.turn(), Directory: a.Variables.Redact(call.prepared.directory), Edited: call.asSaved(), Unfit: call.gating.unfit}
 	if definition, found := a.packageTool(call.Name); found {
 		data.Approval = definition.Approval
 	}

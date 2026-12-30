@@ -77,7 +77,7 @@ func (a *App) preparePackageCall(call *pendingCall, p *preparedCall) (err error)
 	if p.schema, err = a.plugins.Manifest().ToolCatalog.Schema(call.Name); err != nil {
 		return err
 	}
-	p.arguments, err = resolveToolArguments(call.Arguments, a.Variables, p.schema, definition)
+	p.arguments, err = resolveToolArguments(call.Arguments, p.variables, p.schema, definition)
 	return err
 }
 
