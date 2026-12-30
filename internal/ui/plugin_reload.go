@@ -1,8 +1,10 @@
 package ui
 
 import (
+	"cmp"
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -108,7 +110,7 @@ func (a *App) reloadPlugins() tea.Cmd {
 // askBare says what goes away with the packages before it takes them away, and where the conversation goes on when
 // yaml does not know its provider.
 func (a *App) askBare() tea.Cmd {
-	if !a.actionAllowed("command.bare") {
+	if !a.actionAllowed("command.bare") || !a.replaceable("/bare", a.shown) {
 		return nil
 	}
 	c, err := config.LoadDirectory(a.Paths.Config)
@@ -118,8 +120,8 @@ func (a *App) askBare() tea.Cmd {
 	}
 	m := &menu{Kind: "bare", Title: "go on without packages?", Items: []item{
 		{"cancel", "cancel", "keep everything as it is"},
-		{"continue", "continue", "what packages and init.lua add is gone until /reload or the next start; open shells and conversations beside yours end"},
-	}, About: "without packages private values are neither hidden nor filled in: what this conversation holds is sent as it is"}
+		{"continue", "continue", "what packages and init.lua add is gone until /reload or the next start"},
+	}, About: "without packages private values are neither hidden nor filled in: what this conversation holds is sent as it is, and open shells end"}
 	switch p, known := c.Providers[a.Config.Provider]; {
 	case !known:
 		m.About += " · config.yaml does not know " + a.Config.Provider + ": this conversation goes on with " + c.Provider + " · " + c.Model
@@ -142,10 +144,41 @@ func (a *App) dropPackages() tea.Cmd {
 	})
 }
 
+// replaceable reports whether nothing works that needs the packages there are, and otherwise says who does and how to
+// end it before the command is given again. waited is a conversation the command waits for by itself.
+func (a *App) replaceable(command string, waited *conversation) bool {
+	var working []string
+	for _, c := range a.conversations() {
+		if c != waited && (c.busy || c.admission != nil && !c.admission.failed) {
+			working = append(working, cmp.Or(c.label, "the assistant"))
+		}
+	}
+	if len(working) == 0 {
+		return true
+	}
+	who := strings.Join(working[:min(len(working), 3)], ", ")
+	if more := len(working) - 3; more > 0 {
+		who += fmt.Sprintf(" and %d more", more)
+	}
+	verb := " is working"
+	if len(working) > 1 {
+		verb = " are working"
+	}
+	a.notice = "the packages stay while " + who + verb + " · /cancel ends that, then " + command
+	return false
+}
+
 // replacePlugins opens a runtime on yaml read again and hands it to finishPluginReload in m. doing is what the status
 // line says meanwhile.
 func (a *App) replacePlugins(m pluginReloadMsg, doing string, open func(context.Context, config.Config) (*plugin.Runtime, error)) tea.Cmd {
-	if a.working() || a.loading && !m.overLoad || a.editing || !a.actionAllowed("command.reload") {
+	command := "/reload"
+	if m.overLoad {
+		command = "/bare"
+	}
+	if !a.replaceable(command, nil) {
+		return nil
+	}
+	if a.loading && !m.overLoad || a.editing || !a.actionAllowed("command.reload") {
 		a.notice = "finish the current operation before replacing the packages"
 		return nil
 	}

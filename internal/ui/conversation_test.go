@@ -152,8 +152,11 @@ func TestWorkspaceGuardsCountEveryConversation(t *testing.T) {
 		t.Fatal("a busy background conversation was not counted")
 	}
 	a.reloadPlugins()
-	if !strings.Contains(a.notice, "finish the current operation") {
+	if !strings.HasPrefix(a.notice, "the packages stay while ") || !strings.HasSuffix(a.notice, " is working · /cancel ends that, then /reload") {
 		t.Fatalf("reload started under a background request: %q", a.notice)
+	}
+	if a.askBare(); a.popup != nil || !strings.Contains(a.notice, "then /bare") {
+		t.Fatalf("the user is asked what cannot be done: %q", a.notice)
 	}
 	stopped := false
 	other.cancel = func() { stopped = true }

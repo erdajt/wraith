@@ -77,7 +77,7 @@ copy the [complete example](examples/lua/init.lua) to your configuration root an
 
 `/reload` reads YAML and Lua into a fresh candidate. syntax errors, invalid settings, conflicting bindings and unknown actions other than commands leave the current runtime active. errors include the Lua source and line when supplied by the interpreter. a startup failure falls back to YAML and displays the error.
 
-successful reload installs the candidate, clears pending key sequences, cancels old callbacks and closes the old VM. commands, mappings and subscriptions are replaced. a reload is discarded if focus, draft or settings change while it loads. finish a model operation or dialog before reloading.
+successful reload installs the candidate, clears pending key sequences, cancels old callbacks and closes the old VM. commands, mappings and subscriptions are replaced. a reload is discarded if focus, draft or settings change while it loads. finish a model operation or dialog before reloading; while an agent works the notice names it, and `/cancel` ends it.
 
 `/set` and settings pickers save explicit changes to YAML. they do not copy unrelated Lua-only values, callback ids or credentials into it. the config editor opens the YAML source. settings marked `init.lua on reload` will be overridden again when Lua next loads. change those values in `init.lua` for a lasting result. a setting that depends on a Lua-only provider or palette may require editing Lua instead of saving an incomplete YAML configuration.
 
@@ -85,7 +85,7 @@ runtime `wraith.config` updates are temporary. `/reload` restores the saved YAML
 
 ### going on without packages
 
-`/bare` goes on with yaml alone. it runs no `init.lua` and loads no package, so it works when one of them is what is broken. it asks first, since open shells and working agents end with their packages, and keeps the draft. it is not remembered: `/reload` or the next start loads everything again.
+`/bare` goes on with yaml alone. it runs no `init.lua` and loads no package, so it works when one of them is what is broken. it asks first, since open shells end with their packages, and keeps the draft. while the assistant or an agent works it asks nothing and names who does: `/cancel` ends that first. it is not remembered: `/reload` or the next start loads everything again.
 
 the conversation keeps its provider and model when `config.yaml` knows the provider. one that only lua defines is gone meanwhile: the question names the provider and model the conversation goes on with, or says that its own is unavailable until `/reload`. without packages there are no [private variables](private-variables.md) either: no value is filled in, a prompt such as `TOKEN=secret` is sent, and in a wraith started anew nothing is hidden. what was hidden before stays hidden until wraith exits. a command of your own named `bare` has to be registered with `replace`.
 
