@@ -528,6 +528,25 @@ func TestTheUserStopsAnAgentOnItsScreen(t *testing.T) {
 	})
 }
 
+// TestAnAgentsConversationShowsPrivateValues as soon as it is on screen, also when it was at rest since the start.
+func TestAnAgentsConversationShowsPrivateValues(t *testing.T) {
+	a := agentsApp(t, "{}", `wraith.plugins.load("veil", {}, { name = "veil" })`, shippedRoot(t, "veil", "WRAITH_VEIL_SOURCE", "veil"))
+	a.width, a.height = 120, 40
+	crewing(t, a, func(c crewed) {
+		c.until("the package of the values", func() bool { return a.Variables.Known() })
+		c.loop(prompt(a, "TOKEN=made-up-42"))
+		c.until("the value", func() bool { return len(a.Variables.Environment()) == 1 })
+		c.calls("agent", `{"description":"scout","prompt":"use wraith::TOKEN there"}`)
+		c.told("re: use")
+		c.loop(func() tea.Cmd { return a.runCommand("agents scout") })
+		c.until("its screen", func() bool { return a.shown.label == "scout" })
+		c.loop(func() tea.Cmd { a.refreshValues(); return a.advance() })
+		c.until("the value in what the agent was told", func() bool {
+			return a.shown.label == "scout" && strings.Contains(ansi.Strip(a.View()), "use made-up-42 there")
+		})
+	})
+}
+
 // TestTheAssistantIsToldOfAStopItDidNotMake after one it made itself, which ended work the user had given.
 func TestTheAssistantIsToldOfAStopItDidNotMake(t *testing.T) {
 	a := agentsApp(t, "{}", "")

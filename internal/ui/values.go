@@ -200,7 +200,7 @@ func (a *App) askValues() (tea.Cmd, error) {
 		return nil, err
 	}
 	return a.awaitPackage(question.context, invocation, func(data json.RawMessage, err error) tea.Cmd {
-		if owner.provided.asking != question || owner.ended {
+		if owner.provided.asking != question || owner.ended && owner != a.shown {
 			return nil
 		}
 		return a.within(owner, func() tea.Cmd { return a.settleValues(source, data, err) })

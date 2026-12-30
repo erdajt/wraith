@@ -108,7 +108,7 @@ func (a *App) watch(id string) tea.Cmd {
 		a.restoreQueued()
 	}
 	a.recoverPrompt()
-	return nil
+	return a.openValues()
 }
 
 // standing says in a word what a conversation is doing.
