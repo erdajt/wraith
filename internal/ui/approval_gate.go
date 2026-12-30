@@ -63,6 +63,7 @@ func (a *App) startCall(call *pendingCall) tea.Cmd {
 			return a.refuse(call, *a.unmade(call, err))
 		}
 	}
+	p.HideOutput = p.HideOutput || call.gating.hidden
 	a.passCall()
 	return t.start(p, asked)
 }

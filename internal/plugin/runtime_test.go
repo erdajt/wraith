@@ -56,7 +56,7 @@ func TestManagedCapabilitiesExposeCallableServices(t *testing.T) {
  dialogs={"ui","select","input","decode"},
  buffer_keymaps={"buffers","set_keymap","del_keymap"},
  keymap_replay={"keymap","replay"},
- hooks={"hooks","add","remove"}, gates={"gates","add","remove"}, requests_before={"requests","before","remove"}, package_settings={"settings","define"}, plugins_named={"plugins","load"}, keymap_default={"keymap","set"}, providers={"providers","register","unregister"},
+ hooks={"hooks","add","remove"}, gates={"gates","add","remove"}, gate_hidden={"gates","add"}, requests_before={"requests","before","remove"}, package_settings={"settings","define"}, plugins_named={"plugins","load"}, keymap_default={"keymap","set"}, providers={"providers","register","unregister"},
  model_tools={"tools","register","unregister"}, tool_prepare={"tools","register"}, invocations={"invocation","emit","finish","fail","cancelled"},
  deferred_invocations={"invocation","defer","resume","cancel_deferred"},
  workspace_queries={"workspace","cancel"},

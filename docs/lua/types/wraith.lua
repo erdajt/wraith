@@ -149,6 +149,7 @@ wraith.capabilities = {
 	requests_before = true,
 	package_settings = true,
 	plugins_named = true,
+	gate_hidden = true,
 	keymap_default = true,
 	status = true,
 	status_values = true,

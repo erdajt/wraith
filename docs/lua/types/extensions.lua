@@ -84,6 +84,7 @@ function wraith.hooks.remove(id) end
 ---@field shown? string what the row says instead of text
 ---@field arguments? table with replace
 ---@field asked? boolean the user decided on this call
+---@field hidden? boolean with allow: the assistant is not shown what the command or job returns
 ---@field prompt? string with stop and asked: what the user said instead, sent as their next prompt
 ---@class Wraith.GatesAPI
 wraith.gates = wraith.gates or {}

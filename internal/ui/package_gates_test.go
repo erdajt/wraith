@@ -18,7 +18,7 @@ wraith.gates.add("scope", function(ctx)
   allow={decision="allow"}, deny={decision="deny",text="told "..wraith.json.encode(ctx.data)}, stop={decision="stop",text="told to stop"},
   replace={decision="replace",arguments=ctx.data.details and {command="printf allow",reason="test"} or {key="allow"}},
   swap={decision="replace",arguments=ctx.data.details and {command="printf private.example deny",reason="test"} or {key="private.example deny"}},
-  odd={decision="maybe"}, wrong={decision="replace",arguments={other=1}}, asked={decision="allow",asked=true},
+  odd={decision="maybe"}, hidden={decision="allow",hidden=true}, wrong={decision="replace",arguments={other=1}}, asked={decision="allow",asked=true},
   instead={decision="stop",asked=true,text="told to stop",prompt=" use private.example instead "}, unasked={decision="stop",text="told to stop",prompt="x"},
  }
  if wraith.json.encode(ctx.data):find("private.example", 1, true) then error("saw a private value") end
@@ -91,6 +91,32 @@ func TestAGateOfAPackageDecidesOnEveryCall(t *testing.T) {
 					t.Fatalf("the gate was shown %+v", d)
 				}
 			})
+		}
+	}
+}
+
+// TestAGateMayKeepTheOutputFromTheAssistant for what runs as a job, whose output the user can share later. what is
+// answered in place has nothing else to say, so it does not run.
+func TestAGateMayKeepTheOutputFromTheAssistant(t *testing.T) {
+	for name, output := range map[string]string{"work": "worked on", "request_command": "alpha-hidden", "lookup": "value of"} {
+		a, seen := scoped(t)
+		call := scopedCall(name, "hidden")
+		if name == "request_command" {
+			call = `{"command":"printf 'alpha%s' -hidden","reason":"test"}`
+		}
+		cmd, id := makes(a, name, call)
+		runWorkspace(t, a, cmd, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+			return settled(ctx, loop, func() bool { return !a.busy && len(answersTo(a.Session, id)) == 1 && len(seen) == 1 })
+		})
+		told := answersTo(a.Session, id)[0]
+		if ran := told.Evidence != nil && told.Evidence.Hidden; ran == (name == "lookup") || strings.Contains(<-seen, output) || !ran && !strings.Contains(told.Content, "no valid answer") {
+			t.Fatalf("%s: %+v", name, told)
+		}
+		if name == "lookup" {
+			continue
+		}
+		if r, err := a.history().Load(told.Evidence.ID); err != nil || !strings.Contains(r.Output, output) || !r.OutputHidden {
+			t.Fatalf("%s: the user has no output to share: %+v %v", name, r, err)
 		}
 	}
 }

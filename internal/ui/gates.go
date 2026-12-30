@@ -47,12 +47,14 @@ func (a *App) gateIDs(call *pendingCall) []gateID {
 
 // decision is what a gate says of a call: allow, deny, stop, which ends the turn too, or replace, which puts other
 // arguments before every gate again. asked says that the user decided, and failed why a tool could not be called.
-// prompt is what the user said instead, and is sent once the turn has ended.
+// prompt is what the user said instead, and is sent once the turn has ended. hidden lets the call run without showing
+// the assistant what it returns.
 type decision struct {
 	Verdict     string
 	Arguments   json.RawMessage
 	Text, Shown string
 	Asked       bool
+	Hidden      bool
 	Prompt      string
 	edited      bool // by the user, who may do so as often as they like
 	status      string
@@ -66,7 +68,7 @@ func (d decision) refuses() bool { return d.Verdict == "deny" || d.Verdict == "s
 // holds what it said until the conversation is free, and launch is the request as it was decided on. invocation is the
 // package's side of an open question. fitted says that a compaction that was due came before it.
 type gating struct {
-	asked         bool
+	asked, hidden bool
 	began         []gateID
 	passed, round int
 	restarts      int
@@ -195,20 +197,23 @@ func (a *App) askGates(call *pendingCall) tea.Cmd {
 			}
 			call.gating.close()
 			if err == nil || slices.Equal(call.gating.began, a.gateIDs(call)) {
-				call.gating.answer = checked(asked.name, call, d, err)
+				call.gating.answer = a.checked(asked.name, call, d, err)
 			}
 			return a.runCall()
 		})
 	})
 }
 
-// checked is the answer of a gate as it is acted on: one that failed or is not valid refuses the call.
-func checked(name string, call *pendingCall, d decision, err error) *decision {
+// checked is the answer of a gate as it is acted on: one that failed or is not valid refuses the call. only what runs as
+// a job can be hidden, since an answer given in place is nothing but what the assistant reads.
+func (a *App) checked(name string, call *pendingCall, d decision, err error) *decision {
+	hides := d.Verdict == "allow" && a.toolOf(call.Name).run == nil
 	switch {
 	case err != nil:
 		return refusal(call, "the "+name+" check failed: "+err.Error())
 	case d.Verdict == "replace" && !d.edited && json.Valid(d.Arguments) && call.gating.round+1 == gateRounds:
 		return refusal(call, "its arguments were changed too often")
+	case d.Hidden && !hides:
 	case slices.Contains([]string{"allow", "deny", "stop"}, d.Verdict), d.Verdict == "replace" && json.Valid(d.Arguments):
 		return &d
 	}
@@ -235,7 +240,7 @@ func (a *App) settleGate(call *pendingCall, d decision) tea.Cmd {
 	case "allow":
 		call.gating.answer = nil
 		call.gating.passed++
-		call.gating.asked = call.gating.asked || d.Asked
+		call.gating.asked, call.gating.hidden = call.gating.asked || d.Asked, call.gating.hidden || d.Hidden
 		return a.runCall()
 	case "replace":
 		call.gating.answer = nil
