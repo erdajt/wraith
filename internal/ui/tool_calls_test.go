@@ -144,7 +144,7 @@ func TestToolAnsweredInPlaceTellsTheAssistantWhenItFails(t *testing.T) {
 		first := calls(a, "lookup", arguments)
 		runWorkspace(t, a, first, func(ctx context.Context, _ func(func() tea.Cmd)) error { return sent(ctx, seen, want) })
 		found := answers(a)
-		if len(found) != 1 || !strings.Contains(found[0].Activity().Headline, want) || a.toolCalls != 1 {
+		if len(found) != 1 || !strings.Contains(found[0].Activity().Headline, want) || strings.Contains(found[0].Evidence.Error, "traceback") || a.toolCalls != 1 {
 			t.Fatalf("%s: %d replies, %d counted", arguments, len(found), a.toolCalls)
 		}
 	}

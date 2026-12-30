@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"strings"
 )
 
 // finish retains one terminal result and cancels every managed child.
@@ -36,7 +37,7 @@ func (m *invocationManager) finishLocked(id string, record *invocationRecord, da
 	record.sequence++
 	event := InvocationEvent{Sequence: record.sequence, Data: bytes.Clone(data), Final: true}
 	if err != nil {
-		event.Error = err.Error()
+		event.Error, _, _ = strings.Cut(err.Error(), "\nstack traceback:")
 	}
 	switch {
 	case err == nil:
