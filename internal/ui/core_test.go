@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -65,6 +66,10 @@ func TestTheCoreTalksWithoutAnyFeature(t *testing.T) {
 	saved, err := a.Store.LoadDirectory(a.Session.ID, a.Directory)
 	if err != nil || len(saved.Messages) != 2 || saved.Messages[1].Content != "hello yourself" {
 		t.Fatalf("saved %+v, %v", saved.Messages, err)
+	}
+	offered := fmt.Sprint(a.helpItems(), a.pluginCommands(""))
+	if strings.Contains(offered, "background") || !strings.Contains(offered, "compact") {
+		t.Fatalf("a command is offered that has nothing to act on: %s", offered)
 	}
 }
 

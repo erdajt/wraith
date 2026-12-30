@@ -344,7 +344,7 @@ func TestWaitedCommandGoesToTheBackgroundWhenAsked(t *testing.T) {
 		t.Fatal("nothing runs, yet the turn is said to wait")
 	}
 	a.backgroundWaited()
-	if a.notice != "the assistant is not waiting on a command" {
+	if a.notice != "the assistant is not waiting for anything it could leave running" {
 		t.Fatalf("notice %q", a.notice)
 	}
 	id := startsJob(t, a, "work")

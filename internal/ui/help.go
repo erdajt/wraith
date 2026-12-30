@@ -3,7 +3,12 @@ package ui
 // helpItems builds the command reference with bindings from the active configuration.
 func (a *App) helpItems() []item {
 	items := make([]item, 0, len(a.pluginManifest.CommandCatalog)+16)
+	waits := true
 	for _, entry := range a.pluginManifest.CommandCatalog {
+		if a.idleCommand(entry) {
+			waits = false
+			continue
+		}
 		command := a.commandPresentation(entry)
 		items = append(items, item{Label: "/" + command.Name, Value: command.Name, Detail: command.Description})
 	}
@@ -20,10 +25,13 @@ func (a *App) helpItems() []item {
 		{"v V · y Y · ye · yf,", "visual selection and clipboard yanks", "yank"},
 		{"chat: [ ] · enter", "select a message or open its command", "select"},
 		{a.Config.Keys["thinking_toggle"], "expand or collapse thinking or an activity row", "toggle"},
-		{a.Config.Keys["job_background"], "let the command the assistant is waiting on carry on in the background", "background"},
+		{a.Config.Keys["job_background"], "let the assistant go on without what it is waiting for", "background"},
 		{"normal: q · " + a.Config.Keys["quit"], "close a window; quit key exits all; leaving with an unsent draft requires a decision; :q! empties the prompt of all windows", "quit"},
 	}
 	for _, entry := range entries {
+		if entry[2] == "background" && !waits {
+			continue
+		}
 		items = append(items, item{Label: entry[0], Value: entry[2], Detail: entry[1]})
 	}
 	return items

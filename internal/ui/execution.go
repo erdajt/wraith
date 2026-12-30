@@ -142,7 +142,7 @@ func (a *App) backgroundWaited() tea.Cmd {
 		}
 	}
 	if !moved {
-		a.notice = "the assistant is not waiting on a command"
+		a.notice = "the assistant is not waiting for anything it could leave running"
 		return nil
 	}
 

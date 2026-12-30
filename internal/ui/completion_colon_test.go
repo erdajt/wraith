@@ -21,7 +21,7 @@ func colonLine(a *App, text string) {
 func TestColonLineSuggestsCommands(t *testing.T) {
 	a := fixture(t)
 	colonLine(a, "")
-	if choices, _, visible := a.completions(); !visible || len(choices) < len(commandSpecs) || !strings.Contains(a.View(), ":archives") {
+	if choices, _, visible := a.completions(); !visible || len(choices) < len(commandSpecs)-1 || !strings.Contains(a.View(), ":archives") {
 		t.Fatal("an empty colon line did not list the commands")
 	}
 

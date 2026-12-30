@@ -18,7 +18,7 @@ var commandSpecs = []commandSpec{
 	{"provider", "choose or switch the model backend", false, own},
 	{"login", "sign a provider profile in with chatgpt", false, own},
 	{"logout", "sign a provider profile out of chatgpt", false, own},
-	{"background", "let the command the assistant is waiting on carry on in the background", false, anywhere},
+	{"background", "let the assistant go on without what it is waiting for", false, anywhere},
 	{"file-recovery", "inspect interrupted file history and choose how to recover it", false, anywhere},
 	{"clear", "start a clean chat and retain saved history", false, own},
 	{"help", "show commands and key bindings", false, anywhere},

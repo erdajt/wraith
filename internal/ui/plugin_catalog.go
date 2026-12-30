@@ -47,12 +47,20 @@ func (a *App) pluginActions(m plugin.Manifest) map[string]action {
 	return actions
 }
 
+// idleCommand tells of a command of the core that has nothing to act on: without a tool nothing is ever waited for.
+func (a *App) idleCommand(entry plugin.CommandEntry) bool {
+	return entry.Binding.Kind == "native" && entry.Binding.Name == "background" && len(a.pluginManifest.Tools) == 0
+}
+
 // pluginCommands merges user commands while preserving dotted-child completion rules.
 func (a *App) pluginCommands(query string) []commandSpec {
 	choices := map[string]commandSpec{}
 	parent, _, dotted := strings.Cut(query, ".")
 	for _, entry := range a.pluginManifest.CommandCatalog {
 		token := entry.Binding.LookupName
+		if a.idleCommand(entry) {
+			continue
+		}
 		name := token
 		if !dotted {
 			name, _, _ = strings.Cut(token, ".")
