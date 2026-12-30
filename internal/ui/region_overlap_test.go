@@ -103,6 +103,49 @@ wraith.commands.create("close", function() wraith.windows.close(window) end)`)
 	}
 }
 
+// TestAPageIsFoundBeforeItIsOnScreen by a callback that runs between the one that opened it and the workspace, the way
+// an event does that comes as a page opens. it is drawn again, or closed, and its package never takes it for gone.
+func TestAPageIsFoundBeforeItIsOnScreen(t *testing.T) {
+	page := `
+local buffer, window
+wraith.commands.create("page", function()
+	buffer = wraith.buffers.create({ lines = { "first" } })
+	window = wraith.windows.open(buffer, { kind = "float", width = 20, height = 5, focus = true })
+end)
+wraith.commands.create("draw", function()
+	assert(wraith.windows.get(window).buffer_id == buffer)
+	wraith.buffers.set_lines(buffer, 0, -1, { "again" })
+	wraith.buffers.set_spans(buffer, {})
+end)
+wraith.commands.create("close", function() wraith.windows.close(window) end)
+wraith.commands.create("drop", function() wraith.buffers.delete(buffer) end)`
+	for _, test := range []struct{ calls, want string }{
+		{"page draw", "again"}, {"page draw draw", "again"}, {"page close", ""}, {"page drop", ""}, {"page draw drop", ""},
+	} {
+		t.Run(test.calls, func(t *testing.T) {
+			a := pluginFixture(t, page)
+			a.width, a.height = 80, 24
+			var results []any
+			for _, name := range strings.Fields(test.calls) {
+				results = append(results, a.callPlugin(created(t, a, name), "", "")())
+			}
+			for _, result := range results {
+				a.Update(result)
+			}
+			if got := readerText(a); got != test.want || strings.Contains(a.notice, "lua") || (len(a.surfaceWindows) == 0) != (test.want == "") {
+				t.Fatalf("the page shows %q, %q", got, a.notice)
+			}
+		})
+	}
+
+	a := pluginFixture(t, page)
+	opened, closed := a.callPlugin(created(t, a, "page"), "", "")(), a.callPlugin(created(t, a, "close"), "", "")()
+	a.Update(closed)
+	if a.Update(opened); len(a.surfaceWindows) != 0 || strings.Contains(a.notice, "lua") {
+		t.Fatalf("a page closed before it came is open: %q", a.notice)
+	}
+}
+
 // TestAKeyThatWasNotTakenInKeepsNothing when the host refused what came before it in the same callback.
 func TestAKeyThatWasNotTakenInKeepsNothing(t *testing.T) {
 	a := pluginFixture(t, `

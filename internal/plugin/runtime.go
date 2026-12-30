@@ -647,6 +647,7 @@ func (e *engine) invoke(parent context.Context, req request) (result Result) {
 		return Result{Err: err}
 	}
 
+	e.surfaces.sentSurfaces(e.surfacePreview)
 	if e.dirty {
 		e.refreshManifest()
 		e.judgeReady()

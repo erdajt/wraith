@@ -11,6 +11,7 @@ import (
 func (e *engine) previewSurfaces() *SurfaceStore {
 	if e.surfacePreview == nil {
 		e.surfacePreview = e.surfaces.snapshot()
+		e.surfacePreview.arrive()
 	}
 	return e.surfacePreview
 }

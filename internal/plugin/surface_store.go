@@ -9,10 +9,13 @@ import (
 )
 
 // surfaceReservation is an object on its way. a region has the frame its creation was sent with, for what a callback
-// changes of it before the host took it in, and the later frame that came in ahead of the creation.
+// changes of it before the host took it in, and the later frame that came in ahead of the creation. a buffer or a
+// window is as the callbacks so far have left it, so that the next one finds it.
 type surfaceReservation struct {
 	owner, kind  string
 	frame, ahead *SurfaceRegion
+	buffer       *surfaceBufferRecord
+	window       *SurfaceWindow
 }
 type surfaceDecoration struct {
 	owner string
@@ -31,7 +34,7 @@ type surfaceBufferRecord struct {
 }
 
 // SurfaceStore owns committed display data without holding Lua values or running callbacks.
-// buried holds regions removed while their creation was still on its way; the creation is dropped when it arrives.
+// buried holds regions and windows removed while their creation was still on its way; the creation is dropped when it arrives.
 // mapped holds the callbacks of key mappings the host was sent and has not taken in yet, each with its owner.
 type SurfaceStore struct {
 	mu       sync.RWMutex

@@ -16,6 +16,7 @@ func (s *SurfaceStore) applyWindow(m SurfaceMutation) (SurfaceDelta, error) {
 	current, exists := s.windows[m.ID]
 	if m.Operation != "window.create" {
 		if !exists && m.Latest && m.Operation == "window.delete" {
+			s.bury(m)
 			return delta, nil
 		}
 		if !exists {
@@ -44,6 +45,10 @@ func (s *SurfaceStore) applyWindow(m SurfaceMutation) (SurfaceDelta, error) {
 	window := *m.Window
 	focus := window.Focus
 	window.Focus = false
+	if _, gone := s.buried[m.ID]; gone && m.Operation == "window.create" {
+		delete(s.buried, m.ID)
+		return delta, nil
+	}
 	if m.Operation == "window.create" {
 		reservation, ok := s.reserved[m.ID]
 		if !ok || reservation.kind != "window" || m.Expected != 0 || exists {

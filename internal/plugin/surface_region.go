@@ -9,7 +9,6 @@ import (
 // applyRegion validates cached frames without invoking Lua during rendering.
 // a latest edit to a region already removed does nothing. ahead of its creation, a removal keeps it from being drawn
 // and a frame is the one it is drawn with.
-// a creation that never arrives leaves its mark behind, so the marks are dropped at 256, not kept without bound.
 func (s *SurfaceStore) applyRegion(m SurfaceMutation) (SurfaceDelta, error) {
 	delta := SurfaceDelta{Operation: m.Operation}
 	current, exists := s.regions[m.ID]
@@ -23,11 +22,7 @@ func (s *SurfaceStore) applyRegion(m SurfaceMutation) (SurfaceDelta, error) {
 				reservation.ahead = m.Region
 				s.reserved[m.ID] = reservation
 			} else {
-				delete(s.reserved, m.ID)
-				if s.buried == nil || len(s.buried) >= 256 {
-					s.buried = map[string]struct{}{}
-				}
-				s.buried[m.ID] = struct{}{}
+				s.bury(m)
 			}
 			return delta, nil
 		}
@@ -103,4 +98,17 @@ func (s *SurfaceStore) applyRegion(m SurfaceMutation) (SurfaceDelta, error) {
 	region = region.detached()
 	delta.Region = &region
 	return delta, nil
+}
+
+// bury keeps what is removed ahead of its creation from being created when that arrives. a creation that never arrives
+// leaves its mark behind, so the marks are dropped at 256, not kept without bound.
+func (s *SurfaceStore) bury(m SurfaceMutation) {
+	if _, pending := s.reserved[m.ID]; !pending {
+		return
+	}
+	delete(s.reserved, m.ID)
+	if s.buried == nil || len(s.buried) >= 256 {
+		s.buried = map[string]struct{}{}
+	}
+	s.buried[m.ID] = struct{}{}
 }
