@@ -19,7 +19,7 @@ import termios
 import time
 import tty
 
-from showcase import HEADERS, provider, walkthrough
+from showcase import READINGS, provider, walkthrough
 
 ROOT = Path(__file__).resolve().parents[1]
 TITLE = "wraith documentation capture"
@@ -29,10 +29,10 @@ def drive(output, record):
     output.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="wraith-capture-") as directory:
         workspace = Path(directory)
-        for name in ("config", "data", "cache", "lab"):
+        for name in ("config", "data", "cache", "week"):
             (workspace / name).mkdir()
         config = {
-            "provider": "sample", "model": "offline-showcase", "theme": "rose-pine", "animations": False,
+            "provider": "sample", "model": "offline-showcase", "theme": "rose-pine", "animations": False, "titles": False, "tips": True,
             "editor": ["nvim", "-u", "NONE", "-n", "+set laststatus=0 noruler noshowmode"],
             "providers": {"sample": {"kind": "claude-cli", "model": "offline-showcase", "context": 32768,
                 "models": ["offline-showcase", "alternate-fixture"],
@@ -41,7 +41,7 @@ def drive(output, record):
             "terminal": {"background": "theme"},
         }
         (workspace / "config/config.yaml").write_text(json.dumps(config))
-        (workspace / "lab/headers.txt").write_text(HEADERS)
+        (workspace / "week/readings.csv").write_text(READINGS)
         binary = ROOT / "bin/wraith"
         binary_hash = hashlib.sha256(binary.read_bytes()).hexdigest()
         source_commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
@@ -50,8 +50,8 @@ def drive(output, record):
                 "--data-dir", str(workspace / "data"), "--cache-dir", str(workspace / "cache")]
         pid, master = pty.fork()
         if pid == 0:
-            os.chdir(workspace / "lab")
-            os.environ.update(TERM="xterm-256color", COLORTERM="truecolor", PS1="lab $ ")
+            os.chdir(workspace / "week")
+            os.environ.update(TERM="xterm-256color", COLORTERM="truecolor", PS1="week $ ")
             os.execv(argv[0], argv)
         size = shutil.get_terminal_size((120, 40))
         fcntl.ioctl(master, termios.TIOCSWINSZ, struct.pack("HHHH", size.lines, size.columns, 0, 0))
