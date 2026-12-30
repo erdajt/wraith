@@ -411,6 +411,7 @@ func (r *Runtime) serve(directory string, c config.Config, actions []string, opt
 			if req.event != "" || scheduled || req.resource != nil || req.invocation != nil || req.invocationID != "" || req.cleanup != "" || req.revision != r.revision {
 				req.config.Keymaps = slices.Clone(r.manifest.Config.Keymaps)
 			}
+			before := slices.Clone(req.config.Keymaps)
 			r.mu.Unlock()
 
 			result := e.invoke(r.ctx, req)
@@ -425,7 +426,7 @@ func (r *Runtime) serve(directory string, c config.Config, actions []string, opt
 			if result.Manifest != nil {
 				r.nextRevision++
 				result.Revision, r.pendingRevision = r.nextRevision, r.nextRevision
-				result.Base = req.config.Keymaps
+				result.Base = before
 			}
 			req.reply.resolve(result)
 			delete(r.waiting, req.reply)

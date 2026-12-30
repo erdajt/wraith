@@ -115,3 +115,22 @@ wraith.commands.create("load", function() wraith.plugins.load("shells") end)`)
 		return settled(ctx, loop, func() bool { return a.notice == "a shell" })
 	})
 }
+
+// TestAMappingReleasedByAnEventIsGone though no key and no command of the user's led there.
+func TestAMappingReleasedByAnEventIsGone(t *testing.T) {
+	a := pluginFixture(t, `
+wraith.keymap.set("prompt.normal", "<A-x>", function() end, "one")
+wraith.keymap.set("prompt.normal", "<A-y>", function() end, "two")
+wraith.events.on("probe.let", function() wraith.keymap.release("prompt.normal", "<A-x>") end)
+wraith.commands.create("release", function() wraith.events.emit("probe.let", {}) end)`)
+	mapped := func(key string) bool { return a.keymaps.Lookup("prompt.normal", []string{key}).Exact }
+	if !mapped("alt+x") || !mapped("alt+y") {
+		t.Fatal("the mappings are missing")
+	}
+	runWorkspace(t, a, a.runCommand("release"), func(ctx context.Context, loop func(func() tea.Cmd)) error {
+		return settled(ctx, loop, func() bool { return !mapped("alt+x") })
+	})
+	if !mapped("alt+y") {
+		t.Fatal("another mapping went as well")
+	}
+}
