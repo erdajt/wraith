@@ -10,7 +10,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/erdajt/wraith/internal/diff"
-	"github.com/erdajt/wraith/internal/judge"
+	"github.com/erdajt/wraith/internal/outputs"
 	"github.com/erdajt/wraith/internal/runner"
 	"github.com/erdajt/wraith/internal/session"
 	"github.com/erdajt/wraith/internal/variables"
@@ -22,12 +22,12 @@ type commandObservation struct {
 	err      error
 }
 
-// capturedCommandPaths names only outputs bound to the runner's frozen directory and environment: what a package says its
-// job writes, or what a command names itself.
+// capturedCommandPaths names only outputs bound to the runner's frozen directory and environment: what a package says
+// its job writes, or what a command names itself.
 func capturedCommandPaths(record runner.Record) ([]string, error) {
 	named := record.Writes
 	if record.Owner == "" {
-		named = judge.Writes(record.Command)
+		named = outputs.Writes(record.Command)
 	}
 	if len(named) == 0 {
 		return nil, nil

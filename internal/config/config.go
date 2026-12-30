@@ -23,17 +23,13 @@ import (
 const DefaultModel = "hf.co/filvyb/Qwen3.5-9B-heretic-v2-GGUF:Q5_K_M"
 
 type Execution struct {
-	FileHistoryBytes   int    `json:"file_history_bytes" yaml:"file_history_bytes"`
-	FileHistoryRecords int    `json:"file_history_records" yaml:"file_history_records"`
-	CaptureBytes       int    `json:"capture_bytes" yaml:"capture_bytes"`
-	TailBytes          int    `json:"tail_bytes" yaml:"tail_bytes"`
-	MaxJobs            int    `json:"max_jobs" yaml:"max_jobs"`
-	CommandTimeout     string `json:"-" yaml:"-"`
-	ForegroundWait     string `json:"-" yaml:"-"`
-	AutoShare          Share  `json:"-" yaml:"-"`
-	Mode               string `json:"-" yaml:"-"`
-	ToolCalls          int    `json:"tool_calls" yaml:"tool_calls"`
-	OutputContext      int    `json:"output_context" yaml:"output_context"`
+	FileHistoryBytes   int `json:"file_history_bytes" yaml:"file_history_bytes"`
+	FileHistoryRecords int `json:"file_history_records" yaml:"file_history_records"`
+	CaptureBytes       int `json:"capture_bytes" yaml:"capture_bytes"`
+	TailBytes          int `json:"tail_bytes" yaml:"tail_bytes"`
+	MaxJobs            int `json:"max_jobs" yaml:"max_jobs"`
+	ToolCalls          int `json:"tool_calls" yaml:"tool_calls"`
+	OutputContext      int `json:"output_context" yaml:"output_context"`
 }
 
 type Environment struct {
@@ -118,7 +114,7 @@ type Paths struct{ Config, Data, Cache string }
 
 // Default returns the application's default configuration.
 func Default() Config {
-	return Config{EscapeCancels: true, Titles: true, KeyTimeout: 750, Keymaps: []keymap.Binding{}, Environment: Environment{Scope: "directory"}, Provider: "ollama", Providers: DefaultProviders(), Packages: map[string]map[string]any{}, Clipboard: []string{"wl-copy"}, Appearance: Appearance{PromptBorder: true, LatestUser: true, ResponseStatus: true, ActivityShine: true, UserHighlight: true, MouseAutoCopy: true, HeaderModel: "auto", Background: "theme", Mouse: true, MouseScrollLines: 3, PreviewLines: 3}, Execution: Execution{FileHistoryBytes: 16 << 20, FileHistoryRecords: 128, CaptureBytes: 8 << 20, TailBytes: 64 << 10, MaxJobs: 4, CommandTimeout: "10m", ForegroundWait: "2m", Mode: "manual", ToolCalls: 150, OutputContext: 8192, AutoShare: "mode"}, Leader: "space", Bindings: DefaultBindings(), AutoStart: true, Version: 5, Host: "http://127.0.0.1:11434", Model: DefaultModel,
+	return Config{EscapeCancels: true, Titles: true, KeyTimeout: 750, Keymaps: []keymap.Binding{}, Environment: Environment{Scope: "directory"}, Provider: "ollama", Providers: DefaultProviders(), Packages: map[string]map[string]any{}, Clipboard: []string{"wl-copy"}, Appearance: Appearance{PromptBorder: true, LatestUser: true, ResponseStatus: true, ActivityShine: true, UserHighlight: true, MouseAutoCopy: true, HeaderModel: "auto", Background: "theme", Mouse: true, MouseScrollLines: 3, PreviewLines: 3}, Execution: Execution{FileHistoryBytes: 16 << 20, FileHistoryRecords: 128, CaptureBytes: 8 << 20, TailBytes: 64 << 10, MaxJobs: 4, ToolCalls: 150, OutputContext: 8192}, Leader: "space", Bindings: DefaultBindings(), AutoStart: true, Version: 5, Host: "http://127.0.0.1:11434", Model: DefaultModel,
 		Threads: 6, Temperature: 0.3, Thinking: "auto", Theme: "phosphor",
 		Editor: []string{"nvim"}, Shell: []string{"zsh", "-i"}, KeepAlive: "2m", Timeout: "10m",
 		Terminal: Terminal{Background: "inherit", Foreground: "inherit", OverlayWidth: 0.7, OverlayHeight: 0.6, SplitWidth: 0.4, Scrollback: 5000},
@@ -503,16 +499,6 @@ func LoadDirectory(dir string) (Config, error) {
 	}
 
 	return Load(path)
-}
-
-// Protocol names how the assistant takes part in execution, in the words the model-facing layers use:
-// "blocks" when it only suggests and requests, "agent" when it also drives the steps and reads their results.
-// every mode but blocks is an agent protocol; the modes differ in who approves.
-func (e Execution) Protocol() string {
-	if e.Mode == "blocks" {
-		return "blocks"
-	}
-	return "agent"
 }
 
 // Modernize rewrites what an older build wrote into the current form, so a saved file or a script keeps working.

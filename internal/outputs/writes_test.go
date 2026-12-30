@@ -1,4 +1,4 @@
-package judge
+package outputs
 
 import (
 	"slices"
