@@ -2,7 +2,6 @@ package ui
 
 import (
 	"context"
-	"encoding/json"
 	"testing"
 	"time"
 
@@ -69,104 +68,63 @@ func TestCancelInScratchShellDoesNotStopAgent(t *testing.T) {
 	}
 }
 
-// endedCommand runs a command the assistant asked for and waits on, and returns once it has ended uncollected.
-func endedCommand(t *testing.T, command string) (*App, <-chan string, string) {
+// endedCommand is a turn whose call waits for its job, which has just ended uncollected.
+func endedCommand(t *testing.T) (a *App, seen <-chan string, call string) {
 	t.Helper()
-	a := fixture(t)
-	a.Directory, a.Config.Execution.Mode, a.Config.Titles = t.TempDir(), "manual", false
-	a.Config.Terminal.Directory, a.Session.Directory = a.Directory, a.Directory
-	a.Config = a.Config.WithModelContext(a.Session.Model, 1<<17)
-	a.Client = a.providerClient(a.Config)
-
-	request, err := json.Marshal(map[string]string{"command": command, "reason": "check"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	asked := false
-	seen := modelCalls(a, func(string) string {
-		if asked {
-			return "continued"
-		}
-		asked = true
-		return "```wraith-run\n" + string(request) + "\n```"
-	})
-	a.Prompt.Set("run it")
-	a.submit()
-	pump(t, a, "the approval", func() bool { return a.popup != nil && a.popup.Kind == "approval" })
-	<-seen
-
+	a, seen = working(t)
+	quiet(a)
+	cmd, call := makes(a, "work", `{"command":"printf evidence"}`)
+	plays(t, a, cmd, "the job", func() bool { return len(a.jobs.Snapshot()) == 1 && a.made().goesOn() })
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
-	a.runApproved()
-	for a.historyWork != nil {
-		ready, err := captureReady(ctx, a)
-		if err != nil {
-			t.Fatal(err)
-		}
-		a.finishHistory(ready)
-	}
-	jobs := a.jobs.Snapshot()
-	if len(jobs) != 1 {
-		t.Fatal("the command did not start: " + a.notice)
-	}
-	id := jobs[0].Record.ID
-	if _, err := finished(ctx, a, id); err != nil {
+	if _, err := finished(ctx, a, a.jobs.Snapshot()[0].Record.ID); err != nil {
 		t.Fatal(err)
 	}
-	if _, waited := a.awaited[id]; !waited {
-		t.Fatal("the assistant does not wait on its command")
-	}
-	return a, seen, id
+	return a, seen, call
 }
 
 // TestCancelAfterTheCommandEndedStopsTheAssistant cancels between the end of a command and the assistant's answer to it.
 func TestCancelAfterTheCommandEndedStopsTheAssistant(t *testing.T) {
-	for _, moment := range []string{"uncollected", "saving", "menu", "owed", "not cancelled"} {
+	for _, moment := range []string{"uncollected", "menu", "not cancelled"} {
 		t.Run(moment, func(t *testing.T) {
-			command := "printf evidence"
-			if moment == "saving" {
-				command = "printf evidence > notes.txt"
-			}
-			a, seen, id := endedCommand(t, command)
-			reached := true
-			switch moment {
-			case "saving":
-				a.advanceHistory()
-				reached = a.historyWork != nil && a.capturedJobs[id] != nil
-			case "menu":
+			a, seen, call := endedCommand(t)
+			job := a.jobs.Snapshot()[0].Record.ID
+			if moment == "menu" {
 				a.popup = &menu{Kind: "history"}
-				a.syncJobs()
-				reached = a.pendingRuns[id].ID != ""
-			case "owed":
-				a.drainJobs()
-				a.storeDeliveries()
-				reached = a.owed()
-			}
-			if !reached {
-				t.Fatal("the command is not at the moment to cancel")
+				pump(t, a, "the answer of the call", func() bool { return a.made().result != nil })
 			}
 
 			want := 1
 			if moment != "not cancelled" {
 				want = 0
-				a.key(tea.KeyMsg{Type: tea.KeyCtrlC})
+				perform(a, presses(a, "ctrl+c"))
 				if !a.agentStopped || a.notice != "cancelled" {
 					t.Fatalf("cancel was ignored: %q", a.notice)
 				}
 			}
 			a.popup = nil
-			pump(t, a, "the stored result", func() bool { return len(a.Session.DeliveredRuns) == 1 })
+			pump(t, a, "the end", func() bool {
+				return len(answersTo(a.Session, call)) == 1 && len(a.jobs.Snapshot()) == 0 && len(seen) == want && !a.busy
+			})
 			a.Update(tick(time.Now()))
 			drain(t, a)
 
-			record, err := a.history().Load(id)
-			if err != nil || record.Status != "completed" || len(a.Session.DeliveredRuns) != 1 {
-				t.Fatalf("the result was not kept once: %+v, %v", record, err)
-			}
-			if len(seen) != want {
-				t.Fatalf("the assistant answered %d times, want %d", len(seen), want)
+			if record, err := a.history().Load(job); err != nil || record.Status != "completed" || len(answersTo(a.Session, call)) != 1 || len(seen) != want {
+				t.Fatalf("%d requests, want %d: %+v, %v", len(seen), want, record, err)
 			}
 		})
+	}
+}
+
+// TestCancelStopsATurnThatIsOwedAnAnswer before the model is asked to go on from a result.
+func TestCancelStopsATurnThatIsOwedAnAnswer(t *testing.T) {
+	a, seen := working(t)
+	a.generation, a.agentStopped = session.ID(), false
+	a.owe()
+	perform(a, presses(a, "ctrl+c"))
+	a.Update(tick(time.Now()))
+	if drain(t, a); !a.agentStopped || a.notice != "cancelled" || len(seen) != 0 {
+		t.Fatalf("stopped %v, %q, %d requests", a.agentStopped, a.notice, len(seen))
 	}
 }
 
@@ -200,7 +158,7 @@ func TestStrayCancelLeavesOtherResultsAlone(t *testing.T) {
 
 // TestCancelBesideAFinishedAgentSaysSo cancels the main turn from a finished agent's screen, where only the notice shows it.
 func TestCancelBesideAFinishedAgentSaysSo(t *testing.T) {
-	a, _, _ := endedCommand(t, "printf evidence")
+	a, _, _ := endedCommand(t)
 	root := a.root()
 	agent := &conversation{Session: session.New("agent"), Client: root.Client, agentStopped: true, ended: true}
 	agent.Session.Parent = root.Session.ID

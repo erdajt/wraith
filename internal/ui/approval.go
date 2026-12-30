@@ -152,7 +152,7 @@ func (a *App) stopAgent(cause string) {
 // so a stray cancel does not keep the completion of a job still running from reaching the assistant.
 func (a *App) interrupt() {
 	engaged := a.admission != nil || a.busy || a.proposal != nil || a.held != nil || a.taken() != nil || a.pendingAgent || a.policyCancel != nil
-	if !engaged && a.awaitsCommand() {
+	if a.made() != nil || !engaged && a.awaitsCommand() {
 		engaged = true
 		a.notice = "cancelled"
 	}
