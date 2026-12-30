@@ -245,8 +245,9 @@ func (a *App) unrecorded(result toolReplyMsg) {
 }
 
 // finishCall stores the reply of a call that is still the conversation's, then calls the model. a reply with no room
-// waits for compaction and is shortened if it still does not fit. a proposed change to a file is written once, after
-// every hook let it through. the reply is redacted whole before it is cut, so no cut leaves part of a value.
+// waits for compaction and is shortened if it still does not fit. a proposed change is written once, after every hook
+// let it through. the reply is redacted before it is cut, so no cut leaves part of a value. a call the user was asked
+// about does not count toward those a turn may make unasked.
 func (a *App) finishCall(result toolReplyMsg) tea.Cmd {
 	a.reconcileCall()
 	call := a.made()

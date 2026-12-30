@@ -40,6 +40,11 @@ func TestActivityKeepsWhatMattersOnTheFoldedRow(t *testing.T) {
 	if strings.Contains(strings.Join(hidden.Detail, "\n"), "uid=0") {
 		t.Fatalf("withheld output reached the row: %+v", hidden)
 	}
+	for output, told := range map[string]bool{"done\n": true, "done\nand more\n": false} {
+		if got := (Evidence{ID: id, Kind: "reply", Status: "completed", Tool: "inspect", Command: "inspect", Output: output}).Message().Activity(); got.Told != told || got.Detail[0] != "done" {
+			t.Errorf("%q: %+v", output, got)
+		}
+	}
 	long := Message{Role: "notice", Content: "snapshot:\n" + strings.Repeat("row\n", 20)}.Activity()
 	if long.Headline != "snapshot:" || len(long.Detail) != 20 {
 		t.Fatalf("a long notice did not keep its rows under its first line: %+v", long)

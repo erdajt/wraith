@@ -18,8 +18,9 @@ type ProviderDefinition struct {
 }
 
 // ToolDefinition binds a schema the model sees to one handler. an Inline tool answers in place, a FreeText one keeps
-// references nobody set as they are written, one that takes References never sees a private value, and one that Hides
-// says what may be told when a gate hides its answer. Own keeps it out of conversations another one started.
+// references nobody set as they are written. References, Long and Hides are for inline tools: one never sees a private
+// value, one may keep its call open for a day, and one says what may be told when a gate hides its answer. Own keeps
+// a tool out of conversations another one started.
 type ToolDefinition struct {
 	Name, Description, Owner, Lease, Callback, Approval string
 	Prepare                                             string
