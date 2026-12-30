@@ -47,7 +47,7 @@ wraith --provider openai --model your-model-id
 6. quit with normal-mode `q` or global `ctrl+q`.
 
 ```sh
-wraith review the certificate configuration in this project
+wraith explain how this project is built
 ```
 
 positional text becomes a draft. it is not sent automatically. flags must precede that text.
@@ -74,9 +74,9 @@ a shell block the assistant writes is a suggestion. use `/blocks` or enter on a 
 
 ```text
 /remember include verification steps and state uncertainty
-/pin scope: the isolated local lab only
+/pin the release is on friday; no new dependencies before it
 /set packages.veil.scope directory
-/env set TARGET_DOMAIN=lab.example # isolated lab service
+/env set SERVICE_HOST=app.example.test # where the service answers
 ```
 
 instructions apply to every chat. pins belong to the current conversation. private variables give the model a name and description while resolving their values locally. [context](context.md) and [private variables](private-variables.md) explain persistence and limits.

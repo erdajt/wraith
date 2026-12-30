@@ -1,6 +1,6 @@
 # private variables
 
-private variables let a model refer to a target by name while wraith keeps the value local. the model receives names and attached descriptions, uses `wraith::NAME` in prose or commands, and sees the same markers in shared command output. the local transcript and approval preview substitute values in green.
+private variables let a model refer to something by name while wraith keeps the value local. the model receives names and attached descriptions, uses `wraith::NAME` in prose or commands, and sees the same markers in shared command output. the local transcript and approval preview substitute values in green.
 
 the `veil` package keeps them, and nothing is sent before it is loaded. it ships with wraith; another package can [say which private values there are](lua/extensions.md#saying-which-values-a-conversation-has) in its place. `enabled = false` turns it off by name, and [`/bare`](plugins.md#going-on-without-packages) runs without it: then nothing is filled in, `TOKEN=secret` is an ordinary prompt, and a value in the conversation is sent as it stands.
 
@@ -9,15 +9,15 @@ the `veil` package keeps them, and nothing is sent before it is loaded. it ships
 ```text
 /env
 /env edit
-/env set TARGET_DOMAIN=lab.example
-/env unset TARGET_DOMAIN
+/env set SERVICE_HOST=app.example.test
+/env unset SERVICE_HOST
 /env conversation
 /env directory
 /env global
 /env global edit
 ```
 
-a prompt that begins like an assignment, `TARGET_DOMAIN=lab.example`, creates a binding in the configured scope and is never sent, also when it is not a valid one: then it comes back into the prompt. assignments and `/env` commands are excluded from input recall. they work while a reply is written, and hold from the next request or command on.
+a prompt that begins like an assignment, `SERVICE_HOST=app.example.test`, creates a binding in the configured scope and is never sent, also when it is not a valid one: then it comes back into the prompt. assignments and `/env` commands are excluded from input recall. they work while a reply is written, and hold from the next request or command on.
 
 `/env` opens a page with local values; enter shows what the assistant is told of the one under the cursor, `n` or `e` opens the configured editor, `d` removes a binding, and `g` chooses the scope. the keys are [settings](configuration.md): `packages.veil.edit_key`, `new_key`, `remove_key` and `scope_key`, read when the package loads.
 
@@ -40,14 +40,14 @@ changing the setting affects future assignments and default editor selection. ex
 directory bindings use the canonical launch directory. global changes require confirmation because they affect every directory. removing a directory override reveals any global binding. saving in the editor validates the complete file. an invalid edit, or one of a file that changed meanwhile, leaves the active configuration unchanged; opening the scope again brings your text back.
 
 ```dotenv
-# domain for the isolated lab
-TARGET_DOMAIN=lab.example
+# where the service answers
+SERVICE_HOST=app.example.test
 
-// application under review
-TARGET_SUBDOMAIN=app.lab.example // use for application checks
+// for those who run the service
+ADMIN_HOST=admin.example.test // the settings page is there
 
-/* callback service for the lab */
-CALLBACK_URL="https://callback.lab.example/path#fragment"
+/* where finished reports go */
+REPORT_URL="https://reports.example.test/path#fragment"
 ```
 
 comments attach on the same line or directly above an assignment. a blank line detaches preceding comments. `#`, `//` and `/* ... */` are accepted outside quotes when preceded by whitespace or at the start of a line. urls containing `://` are preserved. block comments may span lines but cannot nest. comments are what the assistant is told of a name, after redaction.
@@ -82,4 +82,4 @@ superseded attempts are compressed under `~/.cache/wraith/repairs/archives/`, se
 
 approvals display the frozen, shell-quoted command and its reason. what is displayed is what runs: changing a variable while a request of the assistant waits puts the request to you again with the new value.
 
-if the model uses a configured name such as `TARGET_DOMAIN` as a bare shell word in a suggested command, response validation requests a correction to `wraith::TARGET_DOMAIN`, with the same three-retry limit. a request to run such a command is refused with that reason. ordinary prose, source-code examples and existing shell expansions are not rewritten. a suggestion remains a suggestion; variable repair does not authorize execution.
+if the model uses a configured name such as `SERVICE_HOST` as a bare shell word in a suggested command, response validation requests a correction to `wraith::SERVICE_HOST`, with the same three-retry limit. a request to run such a command is refused with that reason. ordinary prose, source-code examples and existing shell expansions are not rewritten. a suggestion remains a suggestion; variable repair does not authorize execution.

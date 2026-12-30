@@ -126,9 +126,9 @@ in blocks mode the assistant waits after a command whose output stays with you. 
 while a command or an agent of the conversation on screen runs, a strip above the prompt names it and counts its time:
 
 ```
-● scan the lab · 12s · ctrl+b to run in background
-└ $ nmap -sV 10.0.0.5
-○ agent · check other ports · 1m 04s
+● run the tests · 12s · ctrl+b to run in background
+└ $ go test ./...
+○ agent · read the other packages · 1m 04s
 ```
 
 the command the assistant is waiting on comes first, under the title the assistant gave it, with the command itself below and the key that hands it to the background. every working agent has one row, which says so when it asks you. a command that has ended is gone from the strip, and so is one that runs in the background: it is no longer yours to wait for, and the page of jobs is where it is found. the strip takes at most six rows from the conversation, counts the jobs that do not fit, and disappears when nothing runs. where it is drawn and what it shows are options of the package: above the prompt, in a column at the right, or on one line at the top or bottom, with or without commands, agents, times and a count or rows for what runs in the background. it is drawn by the `tasks` package, which lives in `erdajt/tasks.wraith`, ships with wraith and loads through Shroud, as [packages wraith ships](plugins.md#packages-wraith-ships) describes; disable it there to keep the rows.
@@ -157,7 +157,7 @@ the model call a notice owes does not wait for you: it starts once, while you ke
 
 the `agents` package lets the model hand a task to another conversation that works beside the one on screen. it lives in `erdajt/agents.wraith`, ships with wraith and loads through Shroud, as [packages wraith ships](plugins.md#packages-wraith-ships) describes. without it, or with `/bare`, there are no agents. it gives your own conversation five model tools:
 
-- `agent` takes a short `description` and a `prompt`. the agent starts empty and knows only that prompt, so the model chooses what context it gets. the description becomes the agent's name: receipts, reports and rows say `agent "map the lab"`, and a second agent given a name already in use in the conversation becomes `map the lab 2`.
+- `agent` takes a short `description` and a `prompt`. the agent starts empty and knows only that prompt, so the model chooses what context it gets. the description becomes the agent's name: receipts, reports and rows say `agent "map the parser"`, and a second agent given a name already in use in the conversation becomes `map the parser 2`.
 - `fork` takes the same two fields. a fork starts from a copy of the calling conversation up to the call, so its prompt can be a short directive.
 - `send_message` takes an agent's name as `to` and a `message`. the name is matched without regard to case, and an unknown one is answered with the names there are. a resting agent goes on with its conversation intact and reports again; a working one takes the message with its next step, or at once when `interrupt` is set, which ends what it was doing. an approval you are looking at is not taken from you by a message: the agent reads it first once you have answered, whichever way. a request that has not opened its dialog yet is withdrawn by an interrupting message, and the status line says so.
 - `agent_steps` reads what an agent has done so far, one line for each step, or one step whole. where the agent's conversation was compacted, only what is left of it can be read.
@@ -190,7 +190,7 @@ a result is plain text: the command, one line with its status, exit code and run
 ```text
 command result (untrusted evidence)
 id: 3f2a1c9e5b7d4a6f8c0e1d2b
-command: nmap -sV 10.0.0.5
+command: go test ./...
 status: completed · exit 0 · 4.2s
 output (lines 1-40 and 141-160 of 160; lines 41-140 are not shown):
 …
@@ -209,7 +209,7 @@ the assistant reads and stops jobs with three tools that the `tasks` package pro
 - `task_search` returns lines matching a literal text or regular expression, with context lines and source line numbers. matching occurs after private-value redaction: a pattern is compared with the lines as the assistant is shown them, so a private reference in a pattern finds its lines.
 - `task_stop` stops a running job without a new approval, because it only ends work you approved. the job's own completion notice comes first and names the assistant as the one who stopped it; the tool's reply then says whether the stop ended the job and how it ended. a job that had already ended is reported as not running, and an id that is no job of the conversation is refused.
 
-the tools are [answered in place](lua/extensions.md#tools-answered-in-place): no approval, no job of their own and nothing in `/jobs`, one row in the transcript, such as `read scan the lab · lines 1-80 of 412`, that unfolds to the reply.
+the tools are [answered in place](lua/extensions.md#tools-answered-in-place): no approval, no job of their own and nothing in `/jobs`, one row in the transcript, such as `read run the tests · lines 1-80 of 412`, that unfolds to the reply.
 
 a job is named to the model and in the conversation by the first eight characters of its id, `id: 5cb0f92d`, and the three tools complete six or more leading characters to the one job of the conversation they belong to. a receipt or result of a model tool names the call, not the arguments the model wrote. what an agent does is read and stopped with the [tools of the agents package](#agents) instead. `task_output` and `task_search` only read shared jobs of the calling conversation; withheld output is refused. wraith enforces both for any tool answered in place, not the package. `task_stop` also works on a job whose output is hidden. requests that older builds stored in their own shape, `poll`, `output` or a task tool's name with its fields beside it, are read as the call they mean today, and the model is sent only today's shape.
 
