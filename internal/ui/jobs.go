@@ -236,13 +236,31 @@ func (a *App) unsettled() []runner.Record {
 
 // forgetJob settles an ended job of a package nobody is to be told about. it is written down with the next results.
 func (a *App) forgetJob(owner, id string) error {
+	r, err := a.endedJob(owner, id)
+	if err == nil {
+		a.settledRuns[r.ID] = true
+	}
+	return err
+}
+
+// endedJob finds an ended job its package has not settled.
+func (a *App) endedJob(owner, id string) (runner.Record, error) {
 	for _, r := range a.unsettled() {
 		if r.ID == id && r.Owner == owner {
-			a.settledRuns[id] = true
-			return nil
+			return r, nil
 		}
 	}
-	return missing("no ended job of " + owner + " with this id waits in an open conversation")
+	return runner.Record{}, missing("no ended job of " + owner + " with this id waits in an open conversation")
+}
+
+// unheard reports whether a job of this conversation has ended and its package is there to say how, but has not.
+func (a *App) unheard() bool {
+	for id, r := range a.pendingRuns {
+		if r.Session == a.Session.ID && r.Owner != "" && !a.settledRuns[id] && a.plugins != nil && a.plugins.Surfaces().Loaded(r.Owner) {
+			return true
+		}
+	}
+	return false
 }
 
 // stopJobsOf ends what a call that is given up has started.

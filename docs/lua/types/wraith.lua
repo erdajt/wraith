@@ -142,6 +142,7 @@ wraith.capabilities = {
 	workspace_queries = true,
 	conversations = true,
 	conversation_stop = true,
+	conversations_tell = true,
 	status = true,
 	status_values = true,
 	activity_status = true,

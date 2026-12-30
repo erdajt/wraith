@@ -18,7 +18,7 @@ type delivery struct {
 
 // due is everything that ended and is still kept for this conversation, in the order it is told.
 func (a *App) due() []delivery {
-	return a.commandResults()
+	return append(a.commandResults(), a.packageResults()...)
 }
 
 // undelivered is the conversation as it reads once it is told what is due and ready. a stopped turn is not woken.
@@ -56,7 +56,7 @@ func (a *App) storeDeliveries() bool {
 		return true
 	}
 	if err := a.Store.Save(candidate); err != nil {
-		a.notice = "command evidence pending: " + err.Error()
+		a.notice = "what ended is not saved yet: " + err.Error()
 		a.pause()
 		return false
 	}

@@ -284,6 +284,13 @@ function wraith.tools.meanwhile(id, answer) end
 ---@field fork? boolean start from a copy of the calling conversation instead of an empty one
 ---@field resume? string a conversation the caller started earlier, by its name (the label it was started with, made unique), its session id, the id of the job it works under, or six or more leading characters of either id; excludes label, notice and fork
 ---@field interrupt? boolean with resume: end what a working conversation is doing and put the prompt in its place
+---@class Wraith.ConversationTell
+---@field session string the id of an open conversation
+---@field text string what the assistant reads, at most 64 KiB
+---@field shown? string what the user sees instead, at most 4 KiB
+---@field wake? boolean the assistant answers it, unless the user stopped the turn
+---@field key? string names the message, so that it is told once; one line of at most 128 bytes
+---@field job? string instead of key: an ended job of the package, which this settles
 ---@class Wraith.ConversationsAPI
 wraith.conversations = wraith.conversations or {}
 -- only in the run callback of a tool registered with background = true; the conversation's report finishes the invocation.
@@ -293,6 +300,11 @@ function wraith.conversations.run(id, options) end
 -- stops a working agent of the user's own conversation; one at rest has nothing to stop.
 ---@param name string the agent's name, its conversation id, the id of the job it works under, or the start of an id
 function wraith.conversations.stop(name) end
+-- gives an open conversation a message once and answers when it is saved. behind wraith.capabilities.conversations_tell.
+---@param options Wraith.ConversationTell
+---@param callback fun(ctx: Wraith.Context<Wraith.QueryResult<{status: 'told'|'known'}>>)
+---@return string query_id
+function wraith.conversations.tell(options, callback) end
 
 ---@class Wraith.InvocationAPI
 wraith.invocation = wraith.invocation or {}

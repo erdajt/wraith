@@ -130,6 +130,11 @@ func (a *App) continueEvidence() tea.Cmd {
 	return cmd
 }
 
+// resultRoom is how many bytes of what ended the assistant is given.
+func (a *App) resultRoom() int {
+	return min(a.Config.Execution.OutputContext, max(256, (a.contextLimit()-a.reserve())/4))
+}
+
 // commandEvidence builds redacted command evidence with bounded head and tail output when sharing permits it.
 // lines are kept whole, with room set aside for the line that names a gap so the end is never cut for it.
 // a conversation's progress lines are left out: its notice carries the report and the rest is read on demand.
@@ -150,7 +155,7 @@ func (a *App) commandEvidence(r runner.Record) session.Evidence {
 	}
 	evidence.Stats = &page.Stats
 
-	budget := min(a.Config.Execution.OutputContext, max(256, (a.contextLimit()-a.reserve())/4)) - 48
+	budget := a.resultRoom() - 48
 	size := func(lines []runner.OutputLine) (n int) {
 		for _, line := range lines {
 			n += len(clean(line.Text)) + 1
@@ -221,7 +226,7 @@ func (a *App) finishedEvidence(r runner.Record) session.Evidence {
 	if err != nil {
 		return evidence
 	}
-	lines, budget, size := page.Lines, min(2048, a.Config.Execution.OutputContext, max(256, (a.contextLimit()-a.reserve())/4)), 0
+	lines, budget, size := page.Lines, min(2048, a.resultRoom()), 0
 	for _, line := range lines {
 		size += len(clean(line.Text)) + 1
 	}

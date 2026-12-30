@@ -33,6 +33,7 @@ all methods take an options table and callback, then return an opaque query ID. 
 | `jobs.output` | `id`, `session`, `revision`, `from`, `pattern`, `regex`, `ignore_case`, `before`, `after`, `limit` | bounded output page and command metadata |
 | `jobs.start` | `command`, `shell`, `directory`, `environment`, `title`, `timeout_ms`, `share_output`, `data`, `writes` | the id of the job it started |
 | `jobs.forget` | `id` | the id of an ended job of the package that nobody is to be told about |
+| `conversations.tell` | `session`, `text`, `shown`, `wake`, `key` or `job` | `told` or `known`, once the conversation is saved with it |
 | `jobs.stop` | `id`, `session` | whether a running job was asked to stop, and its metadata once it ended |
 | `standins.fill` | text, language | a text with [private values](extensions.md#filling-them-in) in it |
 | `environment.list` | none | variable names, redacted comments and scope |
@@ -148,6 +149,36 @@ end)
 output pages use native line numbers. `from = 0` starts from the beginning; `next` continues the window. patterns match literals by default or bounded RE2 expressions with `regex = true`. `before` and `after` allow 0 through 10 lines; `limit` defaults to 80 and allows up to 200. returned text is capped at 16 KiB. the page reports matching, retained and observed output statistics, truncation and continuation. captured prefix/tail gaps remain gaps; a plugin cannot retrieve discarded bytes.
 
 `revision` is optional for output reads. provide a previously received command revision to reject a changed status or output extent. trusted local reads may inspect hidden output, but never change sharing flags, insert model evidence or resume an agent. [native output sharing](../execution.md) remains separate.
+
+### tell a conversation
+
+`conversations.tell`, behind `wraith.capabilities.conversations_tell`, gives the assistant of an open conversation a message of the package, for example how its job ended. it goes in once, however often you send it:
+
+```lua
+wraith.events.on("jobs_changed", function(ctx)
+  for _, job in ipairs(ctx.data.items) do
+    if job.owner == "checks" and not job.running then
+      wraith.conversations.tell({
+        session = job.session, job = job.id, wake = true,
+        text = "the checks ended with exit " .. job.exit_code, shown = "checks ended",
+      }, function() end)
+    end
+  end
+end)
+```
+
+| option | meaning |
+| --- | --- |
+| `session` | the id of the conversation: the user's own or an agent that works |
+| `text` | what the assistant reads, at most 64 KiB. it is cut to what the output of a command may take of the context, and says so |
+| `shown` | what the user sees in its place, at most 4 KiB. without it they see the text |
+| `wake` | the assistant answers it, also when it was at rest, with a fresh allowance of tool calls. after the user stopped the turn nothing is woken |
+| `key` | one line of up to 128 bytes that names the message. the package cannot tell the same conversation two messages with one key |
+| `job` | instead of `key`, the id of an ended job of the package: the message answers the call that started it, the files it wrote are shown with it, and the job is settled |
+
+the callback runs when the conversation is saved with the message: `result.status` is `told`, or `known` when it was told before. until then the message waits as long as it takes: while a reply or a dialog is under way, while saving fails, and while the user is in another conversation. it outlives the call it was sent in. it is lost when the package is unloaded, on `/reload` and when wraith quits, so send it again with the same key; a job that is not settled comes back by itself. up to 32 messages can wait for one conversation.
+
+a conversation that is not open answers `resting`. tell it when the user opens it, on `session_changed`. an agent stays open while a job it started has ended and your package has not said how: settle each of your jobs with `tell`, with the answer of the call or with `jobs.forget`. private values in both texts are hidden before they are saved.
 
 ### queries made for the assistant
 

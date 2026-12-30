@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"unicode"
 )
 
 type WorkspaceQuery struct {
@@ -48,6 +49,11 @@ type WorkspaceOptions struct {
 
 	EditText
 	Direct bool `json:"direct"`
+
+	Shown string `json:"shown"`
+	Wake  bool   `json:"wake"`
+	Key   string `json:"key"`
+	Job   string `json:"job"`
 }
 
 // AskMessage is one message of what a package asks the model.
@@ -84,6 +90,8 @@ var workspaceFields = map[string]string{
 	"editor.open":       "text language",
 	"standins.fill":     "text language",
 	"terminals.paste":   "buffer text direct",
+
+	"conversations.tell": "session text shown wake key job",
 }
 
 // Validate checks query bounds independently of the Lua caller before host work starts.
@@ -94,7 +102,7 @@ func (q WorkspaceQuery) Validate() error {
 	}
 	o := q.Options
 	job := q.Kind == "jobs.get" || q.Kind == "jobs.output" || q.Kind == "jobs.stop" || q.Kind == "jobs.forget"
-	for _, id := range []string{o.ID, o.Session} {
+	for _, id := range []string{o.ID, o.Session, o.Job} {
 		if id != "" {
 			if _, err := hex.DecodeString(id); err != nil || len(id) != 24 || strings.ToLower(id) != id {
 				if job && o.Session != "" && id == o.ID && jobPrefix.MatchString(id) {
@@ -127,6 +135,11 @@ func (q WorkspaceQuery) Validate() error {
 	}
 	if q.Kind == "jobs.start" {
 		if err := o.startable(); err != nil {
+			return err
+		}
+	}
+	if q.Kind == "conversations.tell" {
+		if err := o.tellable(); err != nil {
 			return err
 		}
 	}
@@ -176,6 +189,21 @@ func (o WorkspaceOptions) startable() error {
 		if name == "" || strings.ContainsAny(name, "=\x00") || strings.ContainsRune(value, 0) || len(name)+len(value) > 32<<10 {
 			return errors.New("invalid environment variable of a job: " + name)
 		}
+	}
+	return nil
+}
+
+// tellable checks what a conversation is told.
+func (o WorkspaceOptions) tellable() error {
+	switch {
+	case o.Session == "":
+		return errors.New("name the session of the conversation")
+	case strings.TrimSpace(o.Text) == "" || len(o.Text) > 64<<10 || len(o.Shown) > 4<<10:
+		return errors.New("a conversation is told a text of at most 64 kib, and the user is shown at most 4 kib")
+	case (o.Key == "") == (o.Job == ""):
+		return errors.New("give either a key of the package or the id of its job, so that nothing is told twice")
+	case len(o.Key) > 128 || strings.ContainsFunc(o.Key, unicode.IsControl):
+		return errors.New("a key is one printable line of at most 128 bytes")
 	}
 	return nil
 }

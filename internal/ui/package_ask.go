@@ -26,9 +26,10 @@ type queryFailure struct{ code, text string }
 
 func (f queryFailure) Error() string { return f.text }
 
-// unhurried reports whether a query waits for the user or a shell, as long as it takes, and does not count as a read.
+// unhurried reports whether a query waits for the user, a shell or a conversation, as long as it takes, and does not
+// count as a read.
 func unhurried(query plugin.WorkspaceQuery) bool {
-	return query.Kind == editKind || query.Kind == pasteKind
+	return query.Kind == editKind || query.Kind == pasteKind || query.Kind == tellKind
 }
 
 // queryContext bounds a query: a read ends soon, a model may take as long as the package gives it.

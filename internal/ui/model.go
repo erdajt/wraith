@@ -200,6 +200,7 @@ type App struct {
 	pendingRuns   map[string]runner.Record
 	recoveredRuns map[string]bool
 	settledRuns   map[string]bool
+	tellings      []*packageNews
 	capturedJobs  map[string]*commandCaptureReceipt
 	wrote         map[string][]fileWrite
 	awaited       map[string]time.Time

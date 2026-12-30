@@ -69,7 +69,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	}
 	a.reconcileSurfaces()
 	a.syncNativeSurfaces()
-	cmds := []tea.Cmd{cmd, dialogCommand, a.reconcilePluginDialog(), a.settleShells()}
+	cmds := []tea.Cmd{cmd, dialogCommand, a.reconcilePluginDialog(), a.settleShells(), a.answerNews()}
 	cmds = append(cmds, a.flushWorkspaceEvents())
 	overtaken := a.eventOvertaken
 	a.eventOvertaken = ""

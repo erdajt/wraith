@@ -67,6 +67,9 @@ func (a *App) startWorkspaceQuery(runtime *plugin.Runtime, query plugin.Workspac
 	if query.Kind == pasteKind {
 		return a.startPaste(state)
 	}
+	if query.Kind == tellKind {
+		return a.startTelling(state)
+	}
 	if query.Kind == "standins.fill" {
 		text, err := a.filledIn(query)
 		cancel()

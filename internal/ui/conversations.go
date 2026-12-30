@@ -370,7 +370,7 @@ func (a *App) resting() (int, bool) {
 	if a.owed() {
 		rests = false
 	}
-	if a.ownsHistory(a.conversation) || len(a.due()) > 0 {
+	if a.ownsHistory(a.conversation) || len(a.due()) > 0 || a.unheard() {
 		rests = false
 	}
 

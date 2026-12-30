@@ -206,6 +206,18 @@ func (s *SurfaceStore) OwnerValid(owner, lease string) bool {
 	return !s.closed && lease != "" && s.owners[owner] == lease
 }
 
+// Loaded reports whether a package, under its name in plugins.list, can still act.
+func (s *SurfaceStore) Loaded(name string) bool {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	for owner := range s.owners {
+		if PackageOf(owner) == name {
+			return true
+		}
+	}
+	return false
+}
+
 // cloneSurfaceMutation detaches everything a staged edit points at.
 func cloneSurfaceMutation(m SurfaceMutation) SurfaceMutation {
 	m.Lines, m.Spans = slices.Clone(m.Lines), slices.Clone(m.Spans)
