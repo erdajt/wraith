@@ -66,7 +66,16 @@ func TestDraftInspectionKeepsExecutionPolicy(t *testing.T) {
 				if a.popup != nil {
 					t.Fatal("explicit pending stole inspector input")
 				}
+				quiet(a)
 				a.closePreview(m)
+				if mode == "blocks" {
+					if a.popup != nil || !a.quiet() {
+						t.Fatal("closing the inspector opened a request that waits as a row")
+					}
+					a.openHeld(true)
+				} else if a.popup != nil && a.popup.Items[a.popup.Index].Value != "view" {
+					t.Fatalf("a question nobody asked for opened on %q", a.popup.Items[a.popup.Index].Value)
+				}
 				if a.popup == nil || a.popup.Kind != "change" {
 					t.Fatal("closing inspector lost the actual held change")
 				}

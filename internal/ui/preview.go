@@ -67,7 +67,7 @@ func (p *preview) align() {
 func (a *App) closePreview(m *menu) tea.Cmd {
 	if m != nil && a.onScreen() && a.inspection == m {
 		a.inspection = nil
-		return a.openHeld(true)
+		return a.openHeld(false)
 	}
 	if m == nil || m.Preview == nil || a.popup != m {
 		return nil
