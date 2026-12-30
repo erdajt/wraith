@@ -23,6 +23,9 @@ func TestWhatAConversationIsToldIsChecked(t *testing.T) {
 		"both":             {options: WorkspaceOptions{Session: id, EditText: said("x"), Key: "k", Job: id}, refused: "either"},
 		"a long key":       {options: WorkspaceOptions{Session: id, EditText: said("x"), Key: strings.Repeat("k", 129)}, refused: "128 bytes"},
 		"a key of two":     {options: WorkspaceOptions{Session: id, EditText: said("x"), Key: "a\nb"}, refused: "one printable line"},
+		"a long detail":    {options: WorkspaceOptions{Session: id, EditText: said("x"), Key: "k", Row: Row{Detail: strings.Repeat("x", 64<<10+1)}}, refused: "64 kib"},
+		"many facts":       {options: WorkspaceOptions{Session: id, EditText: said("x"), Key: "k", Row: Row{Facts: make([]string, MaxFacts+1)}}, refused: "16 facts"},
+		"a long fact":      {options: WorkspaceOptions{Session: id, EditText: said("x"), Key: "k", Row: Row{Facts: []string{strings.Repeat("x", 1025)}}}, refused: "1024 bytes"},
 		"a job by a start": {options: WorkspaceOptions{Session: id, EditText: said("x"), Job: "aaaaaa"}, refused: "invalid session or command id"},
 	} {
 		err := WorkspaceQuery{Kind: "conversations.tell", Options: c.options}.Validate()

@@ -3,6 +3,7 @@ package session
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 )
@@ -48,6 +49,8 @@ type Evidence struct {
 	Error     string       `json:"error,omitempty"`
 	Output    string       `json:"output,omitempty"`
 	Diff      string       `json:"diff,omitempty"`
+	Detail    string       `json:"detail,omitempty"`
+	Facts     []string     `json:"facts,omitempty"`
 	Lines     int64        `json:"lines,omitempty"`
 	GapFrom   int64        `json:"gap_from,omitempty"`
 	GapTo     int64        `json:"gap_to,omitempty"`
@@ -87,6 +90,10 @@ func (e Evidence) Render(redact func(string) string) string {
 			text += "\n" + output
 		}
 		return text
+	}
+
+	if e.Kind == "told" {
+		return redact(e.Output)
 	}
 
 	if e.Kind == "wrote" {
@@ -241,6 +248,16 @@ func (e Evidence) outcome(redact func(string) string) string {
 	return text
 }
 
+// Provisional reports a row that a later one of the same job stands for.
+func (e *Evidence) Provisional() bool {
+	return e.ID != "" && slices.Contains([]string{"started", "waiting", "reply", "told"}, e.Kind)
+}
+
+// Conclusive reports a row that stands for the earlier ones of its job.
+func (e *Evidence) Conclusive() bool {
+	return slices.Contains([]string{"result", "finished", "reply", "told"}, e.Kind)
+}
+
 // EvidenceIDs collects command ids referenced by structured message evidence.
 func EvidenceIDs(messages []Message) map[string]bool {
 	ids := map[string]bool{}
@@ -264,6 +281,7 @@ func (e *Evidence) Clone() *Evidence {
 		copy.Stats = &stats
 	}
 
+	copy.Facts = append([]string(nil), e.Facts...)
 	if e.Page != nil {
 		page := *e.Page
 		page.Lines = append([]OutputLine(nil), page.Lines...)

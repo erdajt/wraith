@@ -34,7 +34,9 @@ func mouseHashMessage(h hash.Hash, message session.Message) {
 	if e == nil {
 		return
 	}
-	mouseHashText(h, e.ID, e.Kind, e.Command, e.Title, e.Tool, e.Directory, e.Status, e.Stopped, e.Error, e.Output, e.Diff, e.File, e.Target)
+	mouseHashText(h, e.ID, e.Kind, e.Command, e.Title, e.Tool, e.Directory, e.Status, e.Stopped, e.Error, e.Output, e.Diff, e.Detail, e.File, e.Target)
+	fmt.Fprintf(h, "facts:%d/", len(e.Facts))
+	mouseHashText(h, e.Facts...)
 	fmt.Fprintf(h, "/%d/%t/%d/%d/%d/%t/stats:%v/page:%t/", e.ExitCode, e.Hidden, e.Lines, e.GapFrom, e.GapTo, e.Search, e.Stats, e.Page != nil)
 	if page := e.Page; page != nil {
 		fmt.Fprintf(h, "%v/%d/%t/%d/", page.Stats, page.Next, page.Truncated, len(page.Lines))

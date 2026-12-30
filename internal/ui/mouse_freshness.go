@@ -137,7 +137,7 @@ func (g *mouseGuard) update(a *App) (changed []mouseSource, valid bool) {
 	completed := make(map[string]bool)
 	for source, material := range materials {
 		if source.section == "message" {
-			if e := material.message.Evidence; e != nil && (e.Kind == "started" || e.Kind == "waiting") {
+			if e := material.message.Evidence; e != nil && e.Provisional() {
 				completed[e.ID] = false
 			}
 		}
@@ -149,7 +149,7 @@ func (g *mouseGuard) update(a *App) (changed []mouseSource, valid bool) {
 				if _, selected := materials[mouseSource{message: i, section: "message"}]; selected {
 					later[i] = done
 				}
-				if e.Kind == "finished" || e.Kind == "result" {
+				if e.Conclusive() {
 					completed[e.ID] = true
 				}
 			}

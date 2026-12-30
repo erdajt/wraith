@@ -273,11 +273,13 @@ func (a *App) stopJobsOf(call *toolCall, cause string) {
 	}
 }
 
-// settledBy reports whether a reply tells how a job ended: one of the tool's own package, in this conversation.
-func (a *App) settledBy(result toolReplyMsg) bool {
-	return result.job != "" && slices.ContainsFunc(a.unsettled(), func(r runner.Record) bool {
-		return r.ID == result.job && r.Session == a.Session.ID && r.Owner == plugin.PackageOf(result.call.prepared.definition.Owner)
-	})
+// settledBy finds the job whose end a reply tells: one of the tool's own package, in this conversation.
+func (a *App) settledBy(result toolReplyMsg) (runner.Record, bool) {
+	if result.job == "" {
+		return runner.Record{}, false
+	}
+	r, err := a.endedJob(plugin.PackageOf(result.call.prepared.definition.Owner), result.job)
+	return r, err == nil && r.Session == a.Session.ID
 }
 
 // answerMeanwhile keeps the answer a call gets if its turn goes on before its job has ended.
@@ -293,16 +295,20 @@ func (call *toolCall) goesOn() bool {
 }
 
 // goOn answers a call whose job still runs or has yet to be told of, so that its turn can go on, and reports whether it
-// did. the job goes on by itself, and a later reply of the tool is not listened to.
+// did. the job goes on by itself, and a later reply of the tool is not listened to. the row of a single job gives way to
+// the one that says how it ended.
 func (a *App) goOn(call *toolCall) bool {
 	if !call.goesOn() || call.early {
 		return false
 	}
 	answer := toolResult{text: "the call goes on as job " + strings.Join(call.jobs, ", ") + ". its answer is not here yet.", summary: "goes on in the background"}
 	if call.meanwhile.Text != "" {
-		answer = toolResult{text: call.meanwhile.Text, summary: call.meanwhile.Summary}
+		answer = toolResult{text: call.meanwhile.Text, summary: call.meanwhile.Summary, row: call.meanwhile.Row}
 	}
 	reply := call.reply(answer)
+	if len(call.jobs) == 1 {
+		reply.evidence.ID = call.jobs[0]
+	}
 	call.early, call.result = true, &reply
 	call.cancel()
 	return true

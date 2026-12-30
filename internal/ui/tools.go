@@ -112,6 +112,7 @@ type toolResult struct {
 	change                 *fileChange
 	read                   *fileRead
 	job                    string
+	row                    plugin.Row
 }
 
 // toolRun makes a call. it returns at once and answers once, from any goroutine but the one it was called on; an
@@ -146,6 +147,7 @@ func (a *App) makeCall(pending *pendingCall, budget int, run toolRun) tea.Cmd {
 	call.reply = func(r toolResult) toolReplyMsg {
 		answer := evidence
 		answer.Output, answer.Title, answer.Error = r.text, r.summary, r.failure
+		answer.Detail, answer.Facts = r.row.Detail, r.row.Facts
 		return toolReplyMsg{call: call, evidence: &answer, change: r.change, read: r.read, job: r.job}
 	}
 
@@ -223,13 +225,14 @@ func inlineReply(data json.RawMessage) toolResult {
 		Change  *fileChange `json:"change"`
 		Read    *fileRead   `json:"read"`
 		Job     string      `json:"job"`
+		plugin.Row
 	}
 	r := toolResult{text: string(data)}
 	switch {
 	case json.Unmarshal(data, &text) == nil:
 		r.text = text
 	case json.Unmarshal(data, &shaped) == nil && shaped.Text != nil:
-		r = toolResult{text: *shaped.Text, summary: strings.Join(strings.Fields(shaped.Summary), " "), change: shaped.Change, read: shaped.Read, job: shaped.Job}
+		r = toolResult{text: *shaped.Text, summary: strings.Join(strings.Fields(shaped.Summary), " "), change: shaped.Change, read: shaped.Read, job: shaped.Job, row: shaped.Row}
 	}
 	if r.read != nil && strings.TrimSpace(r.read.Path) == "" {
 		r.read = nil

@@ -167,6 +167,29 @@ func cutReply(text string, limit int) string {
 	return text[:end] + replyCut
 }
 
+// maxHeadline is how long the line may be that names a call on its row, in characters.
+const maxHeadline = 200
+
+// rowKept bounds the detail that is saved with a row.
+const rowKept = 64 << 10
+
+// hideRow hides the private values in what a package shows on a row, and only then cuts it.
+func (a *App) hideRow(e *session.Evidence) {
+	if e.Detail = a.Variables.Redact(e.Detail); len(e.Detail) > rowKept {
+		kept := strings.ToValidUTF8(e.Detail[:rowKept], "")
+		if end := strings.LastIndexByte(kept, '\n'); end > 0 {
+			kept = kept[:end]
+		}
+		e.Detail = kept + "\n… the rest is not kept"
+	}
+	facts := make([]string, 0, len(e.Facts))
+	for _, fact := range e.Facts[:min(len(e.Facts), plugin.MaxFacts)] {
+		fact := []rune(strings.Join(strings.Fields(a.Variables.Redact(fact)), " "))
+		facts = append(facts, string(fact[:min(len(fact), maxHeadline)]))
+	}
+	e.Facts = facts
+}
+
 // unrecorded says in the status line that a file was changed although the reply that says so could not be kept.
 func (a *App) unrecorded(result toolReplyMsg) {
 	if c := result.change; c != nil && c.settled {
@@ -214,8 +237,9 @@ func (a *App) finishCall(result toolReplyMsg) tea.Cmd {
 	e := *result.evidence
 	e.Output, e.Title, e.Error = a.Variables.Redact(e.Output), a.Variables.Redact(e.Title), a.Variables.Redact(e.Error)
 	e.Diff, e.Command = a.Variables.Redact(e.Diff), a.Variables.Redact(e.Command)
-	if title := []rune(e.Title); len(title) > 96 {
-		e.Title = string(title[:95]) + "…"
+	a.hideRow(&e)
+	if title := []rune(e.Title); len(title) > maxHeadline {
+		e.Title = string(title[:maxHeadline-1]) + "…"
 	}
 	if failure := []rune(e.Error); len(failure) > 1024 {
 		e.Error = string(failure[:1023]) + "…"
@@ -227,6 +251,10 @@ func (a *App) finishCall(result toolReplyMsg) tea.Cmd {
 		a.agentStopped = true
 		a.unrecorded(result)
 		return nil
+	}
+	run, settles := a.settledBy(result)
+	if settles {
+		e.ID, e.Directory = run.ID, a.Variables.Redact(run.Directory)
 	}
 	reply := func() session.Message {
 		m := e.Message()
@@ -248,7 +276,6 @@ func (a *App) finishCall(result toolReplyMsg) tea.Cmd {
 		candidate.Add(reply())
 		_, err = a.chatBudget(candidate)
 	}
-	settles := a.settledBy(result)
 	if settles {
 		candidate.DeliveredRuns = append(candidate.DeliveredRuns, result.job)
 		for _, row := range a.writeRows(result.job) {

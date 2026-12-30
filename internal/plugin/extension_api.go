@@ -27,6 +27,9 @@ func (e *engine) installMeanwhile(tools *lua.LTable) {
 		if strings.TrimSpace(answer.Text) == "" || len(answer.Text) > 64<<10 || len(answer.Summary) > 1024 || answer.AfterMS < 0 || answer.AfterMS > (24*time.Hour).Milliseconds() {
 			L.RaiseError("tools.meanwhile requires a text of at most 64 kib, a short summary and after_ms within 24 hours")
 		}
+		if err := answer.Row.Validate(); err != nil {
+			L.RaiseError("tools.meanwhile: %v", err)
+		}
 		e.emit(L, Effect{Name: "tool.meanwhile", Argument: id, Data: answer})
 		return 0
 	}))

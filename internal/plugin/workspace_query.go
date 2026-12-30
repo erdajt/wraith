@@ -53,8 +53,9 @@ type WorkspaceOptions struct {
 
 	Shown string `json:"shown"`
 	Wake  bool   `json:"wake"`
-	Key   string `json:"key"`
-	Job   string `json:"job"`
+	Row
+	Key string `json:"key"`
+	Job string `json:"job"`
 
 	Parent    string `json:"parent"`
 	Copy      bool   `json:"copy"`
@@ -105,7 +106,7 @@ var workspaceFields = map[string]string{
 	"standins.fill":     "text language",
 	"terminals.paste":   "buffer text direct",
 
-	"conversations.tell":   "session text shown wake key job",
+	"conversations.tell":   "session text shown detail facts wake key job",
 	"conversations.create": "parent copy label notice text",
 	"conversations.send":   "session text interrupt",
 	"conversations.stop":   "session",
@@ -227,7 +228,7 @@ func (o WorkspaceOptions) tellable() error {
 	case len(o.Key) > 128 || strings.ContainsFunc(o.Key, unicode.IsControl):
 		return errors.New("a key is one printable line of at most 128 bytes")
 	}
-	return nil
+	return o.Row.Validate()
 }
 
 // maxLabel is how long the name of a conversation may be.

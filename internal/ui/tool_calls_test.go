@@ -44,7 +44,7 @@ wraith.tools.register("pad",{
  parameters={type="object",additionalProperties=false,required={"tail"},properties={tail={type="string"}}},
  run=function(ctx)
   local tail=ctx.data.arguments.tail
-  wraith.invocation.finish(ctx.invocation.id,{text=string.rep("x",ctx.data.budget-6)..tail.." after",summary=string.rep("s",90)..tail})
+  wraith.invocation.finish(ctx.invocation.id,{text=string.rep("x",ctx.data.budget-6)..tail.." after",summary=string.rep("s",194)..tail})
  end
 })
 wraith.tools.register("peek",{

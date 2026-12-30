@@ -260,7 +260,7 @@ function wraith.providers.unregister(name) end
 ---@field replace? boolean
 ---@field approval? 'required'|'read_only'|'none' required and read_only ask before each call; none starts it without a dialog
 ---@field background? boolean a delegated task: outlives its turn for up to 24 hours and reports with its completion notice
----@field inline? boolean answered in place: no approval and no job; the final result, text or { text, summary, change, read, job }, is the reply the model reads
+---@field inline? boolean answered in place: no approval and no job; the final result, text or { text, summary, detail, facts, change, read, job }, is the reply the model reads
 ---@field preview? Wraith.ToolPreview display-only selectors, at most 4 KiB combined
 ---@field free_text? boolean the arguments carry text that is not the model's own, such as a file's: a reference to a variable nobody set stays as written
 ---@field references? boolean an inline tool gets references to private values as they are written, not the values
@@ -278,7 +278,7 @@ function wraith.tools.register(name, options) end
 function wraith.tools.unregister(name) end
 -- leaves the answer a call gets if its turn goes on before the job it started has ended. behind wraith.capabilities.tools_meanwhile.
 ---@param id string ctx.invocation.id
----@param answer {text: string, summary?: string, after_ms?: integer}
+---@param answer {text: string, summary?: string, detail?: string, facts?: string[], after_ms?: integer}
 function wraith.tools.meanwhile(id, answer) end
 
 ---@class Wraith.ConversationRun
@@ -292,6 +292,8 @@ function wraith.tools.meanwhile(id, answer) end
 ---@field session string the id of an open conversation
 ---@field text string what the assistant reads, at most 64 KiB
 ---@field shown? string what the user sees instead, at most 4 KiB
+---@field detail? string what the user sees when they open the row, at most 64 KiB. behind wraith.capabilities.row_details
+---@field facts? string[] up to 16 short lines under the detail
 ---@field wake? boolean the assistant answers it, unless the user stopped the turn
 ---@field key? string names the message, so that it is told once; one line of at most 128 bytes
 ---@field job? string instead of key: an ended job of the package, which this settles

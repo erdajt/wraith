@@ -209,6 +209,7 @@ func (a *App) changeQuestion(c *fileChange, row string) *question {
 func refused(reply toolReplyMsg, why string) toolReplyMsg {
 	failed := *reply.evidence
 	failed.Output, failed.Title, failed.Error = "", "", why
+	failed.Detail, failed.Facts = "", nil
 	reply.change, reply.evidence = nil, &failed
 	return reply
 }

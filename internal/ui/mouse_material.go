@@ -97,7 +97,7 @@ func mouseMaterialBudget(input mouseMaterial, budget *mentionBudget) bool {
 	}
 
 	if e := m.Evidence; e != nil {
-		if !mouseBudgetText(budget, e.ID, e.Kind, e.Command, e.Title, e.Tool, e.Directory, e.Status, e.Stopped, e.Error, e.Output, e.Diff, e.File, e.Target) {
+		if !mouseBudgetText(budget, e.ID, e.Kind, e.Command, e.Title, e.Tool, e.Directory, e.Status, e.Stopped, e.Error, e.Output, e.Diff, e.Detail, e.File, e.Target) || !mouseBudgetText(budget, e.Facts...) {
 			return false
 		}
 		if page := e.Page; page != nil {

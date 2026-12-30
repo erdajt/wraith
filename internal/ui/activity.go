@@ -83,15 +83,15 @@ func reason(messages []session.Message, i int) string {
 	return strings.Join(strings.Fields(request.Reason), " ")
 }
 
-// superseded reports whether a receipt's job has since ended in this conversation, so the row of its result
-// stands for both.
+// superseded reports whether a later row says how the job of this one went on, so that it stands for both. the files a
+// job wrote have rows of their own.
 func superseded(messages []session.Message, i int) bool {
 	e := messages[i].Evidence
-	if e == nil || e.Kind != "started" && e.Kind != "waiting" {
+	if e == nil || !e.Provisional() {
 		return false
 	}
 	for _, later := range messages[i+1:] {
-		if l := later.Evidence; l != nil && l.ID == e.ID && (l.Kind == "result" || l.Kind == "finished") {
+		if l := later.Evidence; l != nil && l.ID == e.ID && l.Conclusive() {
 			return true
 		}
 	}

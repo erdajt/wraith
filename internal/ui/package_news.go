@@ -96,6 +96,14 @@ func (a *App) packageResults() []delivery {
 func (a *App) tellNews(s *session.Session, n *packageNews) {
 	options := n.state.query.Options
 	m := session.Message{Role: "notice", Content: cutReply(a.Variables.Redact(options.Text), a.resultRoom()), Shown: a.Variables.Redact(options.Shown)}
+	if n.run != nil || options.Detail != "" || len(options.Facts) > 0 {
+		e := session.Evidence{Kind: "told", Output: m.Content, Title: m.Shown, Detail: options.Detail, Facts: options.Facts}
+		if n.run != nil {
+			e.ID, e.Command, e.Directory = n.run.ID, a.Variables.Redact(n.run.Command), a.Variables.Redact(n.run.Directory)
+		}
+		a.hideRow(&e)
+		m = e.Message()
+	}
 	if n.run == nil {
 		s.Share(m)
 		return

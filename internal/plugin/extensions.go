@@ -2,6 +2,8 @@ package plugin
 
 import (
 	"encoding/json"
+	"errors"
+	"fmt"
 	"maps"
 	"slices"
 )
@@ -44,6 +46,29 @@ type Meanwhile struct {
 	Text    string `json:"text"`
 	Summary string `json:"summary"`
 	AfterMS int64  `json:"after_ms"`
+	Row
+}
+
+// Row is what the user sees when they open a row, in place of what the assistant reads.
+type Row struct {
+	Detail string   `json:"detail"`
+	Facts  []string `json:"facts"`
+}
+
+// MaxFacts bounds the facts under the detail of a row.
+const MaxFacts = 16
+
+// Validate checks what a package shows on a row before its host waits with it.
+func (r Row) Validate() error {
+	if len(r.Detail) > 64<<10 || len(r.Facts) > MaxFacts {
+		return fmt.Errorf("a row shows a detail of at most 64 kib and %d facts", MaxFacts)
+	}
+	for _, fact := range r.Facts {
+		if len(fact) > 1024 {
+			return errors.New("a fact of a row exceeds 1024 bytes")
+		}
+	}
+	return nil
 }
 
 type ToolPreview struct {

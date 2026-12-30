@@ -248,7 +248,7 @@ func TestAnAgentHearsHowTheJobOfAPackageEnded(t *testing.T) {
 	if len(holding(c.Session, "the job began")) != 1 {
 		t.Fatalf("what a call told is lost with it: %+v", c.Session.Messages)
 	}
-	if len(over) != 1 || over[0].Shown != "job over" || report.Reply != "it failed" || len(a.unsettled()) != 0 {
+	if len(over) != 1 || over[0].Evidence.Title != "job over" || report.Reply != "it failed" || len(a.unsettled()) != 0 {
 		t.Fatalf("%+v, told %+v", report, over)
 	}
 }

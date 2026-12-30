@@ -59,8 +59,9 @@ func (a *App) passReply(call *toolCall, reply toolReplyMsg) tea.Cmd {
 			case err != nil:
 				d = decision{Verdict: "deny", Text: "the " + hook.name + " check failed: " + err.Error()}
 			case d.Verdict == "stop":
-				if a.stopJobsOf(call, "decline"); a.settledBy(reply) {
-					a.settledRuns[reply.job] = true
+				a.stopJobsOf(call, "decline")
+				if r, ended := a.settledBy(reply); ended {
+					a.settledRuns[r.ID] = true
 				}
 				a.passCall()
 				a.stopAgent("decline")
