@@ -2,9 +2,17 @@
 
 these are captures of the running app in ghostty on hyprland. full captures are cropped to the complete terminal grid: 130 columns by 36 rows. host padding is removed. panel details are tighter crops of those same captures. click a detail to open its full frame. app content is not redrawn, recolored or rearranged.
 
-the captures were taken on 2026-11-17 from commit `fca613e`. what they show still works that way, with these differences in the current build: the prompt sits above the bottom statusline, a strip above the prompt lists what is running, the compact header uses one row and the latest sent prompt appears beneath it only while the assistant works, and `/blocks`, `/jobs` and `/env` open pages of the packages `rune`, `tasks` and `veil` in place of the pickers pictured. a question about a command now begins with the command. the page of agents, the window of `/shroud`, `/skills` and the thinking level in the model picker are not pictured. the [script](#reproduce) already uses other sample content and takes the window of `/shroud` as well; these captures are from before that.
+the captures were taken on 2026-11-17 from commit `fca613e`. what they show still works that way, but the current build looks different:
 
-the `sample` provider returns fixed documentation content. the report command really runs local `cat`, `sleep` and `printf`; it does not contact a target. model names, reasoning, tables and report text are fixtures. the fixture reports no token usage; zero counters are not model benchmarks. no api credentials or existing conversations are used.
+- the prompt sits above the statusline, and a strip above the prompt lists what is running
+- the header uses one row. the latest prompt appears beneath it only while the assistant works
+- `/blocks`, `/jobs` and `/env` open pages of the packages `rune`, `tasks` and `veil` in place of the pickers
+- a question about a command begins with the command
+- not pictured: the page of agents, the window of `/shroud`, `/skills` and the thinking level in the model picker
+
+the [script](#reproduce) already uses other sample content than these captures.
+
+the `sample` provider returns fixed documentation content. the command in the job really runs, with local programs and without a network. model names, reasoning, tables and report text are fixtures. the fixture reports no token usage; zero counters are not model benchmarks. no api credentials or existing conversations are used.
 
 ## workspace
 
