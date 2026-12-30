@@ -15,7 +15,7 @@ func openTestRuntime(t *testing.T, source string) *Runtime {
 	if err := os.WriteFile(filepath.Join(dir, "init.lua"), []byte(source), 0600); err != nil {
 		t.Fatal(err)
 	}
-	r, err := Open(t.Context(), dir, config.Default(), nil)
+	r, err := openAt(t.Context(), dir, config.Default(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}

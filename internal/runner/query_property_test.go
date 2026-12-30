@@ -29,7 +29,7 @@ func TestOutputStreamMatchesIndexedLiteralSearch(t *testing.T) {
 		}
 		query := Query{Pattern: "hit", Before: random.IntN(5), After: random.IntN(5), From: int64(random.IntN(25)), Limit: 1 + random.IntN(8)}
 		want := indexedLiteralPage(record, query)
-		got, err := ReadLocalOutput(record, query)
+		got, err := ReadLocalOutputContext(t.Context(), record, query)
 		if err != nil || !reflect.DeepEqual(got.Lines, want.Lines) || got.Next != want.Next || got.Stats.RetainedLines != want.Stats.RetainedLines || got.Stats.MatchedLines != want.Stats.MatchedLines {
 			t.Fatalf("case %d record=%+v query=%+v\ngot=%+v err=%v\nwant=%+v", iteration, record, query, got, err, want)
 		}

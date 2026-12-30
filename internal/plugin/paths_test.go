@@ -51,7 +51,7 @@ assert(not pcall(wraith.runtimepath.prepend, ""))
 	if err := os.WriteFile(filepath.Join(dir, "init.lua"), []byte(source), 0600); err != nil {
 		t.Fatal(err)
 	}
-	r, err := Open(t.Context(), dir, config.Default(), nil)
+	r, err := openAt(t.Context(), dir, config.Default(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -74,7 +74,7 @@ assert(not pcall(wraith.paths.stdpath, "unknown"))
 	if err := os.WriteFile(filepath.Join(dir, "init.lua"), []byte(source), 0600); err != nil {
 		t.Fatal(err)
 	}
-	r, err := Open(t.Context(), dir, config.Default(), nil)
+	r, err := openAt(t.Context(), dir, config.Default(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -93,12 +93,12 @@ assert(wraith.paths.stdpath("cache") == %q)
 	if err := os.WriteFile(filepath.Join(dir, "init.lua"), []byte(source), 0600); err != nil {
 		t.Fatal(err)
 	}
-	r, err := Open(t.Context(), dir, config.Default(), nil, config.Paths{Config: t.TempDir(), Data: data, Cache: cache})
+	r, err := openAt(t.Context(), dir, config.Default(), nil, config.Paths{Config: t.TempDir(), Data: data, Cache: cache})
 	if err != nil {
 		t.Fatal(err)
 	}
 	r.Close()
-	if _, err := Open(t.Context(), dir, config.Default(), nil, config.Paths{Data: "bad\x00path"}); err == nil {
+	if _, err := openAt(t.Context(), dir, config.Default(), nil, config.Paths{Data: "bad\x00path"}); err == nil {
 		t.Fatal("invalid host path accepted")
 	}
 }

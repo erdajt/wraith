@@ -9,21 +9,7 @@ import (
 
 // Atomic writes a private temporary file, then replaces and syncs the destination.
 func Atomic(path string, write func(io.Writer) error) (err error) {
-	return install(path, 0o600, 0o700, write)
-}
-
-// Replace atomically replaces a file that others may read, such as one of a project: the file gets mode, and a
-// missing directory above it is made for others to enter.
-func Replace(path string, data []byte, mode os.FileMode) error {
-	return install(path, mode, 0o755, func(w io.Writer) error {
-		_, err := w.Write(data)
-		return err
-	})
-}
-
-// install writes a temporary file beside the destination, then replaces and syncs the destination.
-func install(path string, mode, above os.FileMode, write func(io.Writer) error) (err error) {
-	if err = os.MkdirAll(filepath.Dir(path), above); err != nil {
+	if err = os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err
 	}
 
@@ -36,7 +22,7 @@ func install(path string, mode, above os.FileMode, write func(io.Writer) error) 
 		_ = os.Remove(f.Name())
 	}()
 
-	if err = f.Chmod(mode); err != nil {
+	if err = f.Chmod(0o600); err != nil {
 		return err
 	}
 

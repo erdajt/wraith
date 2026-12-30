@@ -163,7 +163,7 @@ func TestShippedTasksDrawWhereTheyAreTold(t *testing.T) {
 				})
 				return nil
 			})
-			if a.activityHeight() != 0 || !strings.Contains(during, "scan the lab") || narrowed != (position == "sidebar") {
+			if a.geometry().activityRows != 0 || !strings.Contains(during, "scan the lab") || narrowed != (position == "sidebar") {
 				t.Fatalf("the strip is not drawn in the %s: %q, narrowed %v", position, during, narrowed)
 			}
 			if position == "sidebar" && after != "" || position == "footer" && !strings.Contains(after, "test-model") {

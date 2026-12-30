@@ -201,12 +201,6 @@ func Lines(text string, width int) (rows []string, cells []int) {
 	return rows, cells
 }
 
-// Hung wraps like Lines and hangs continuation rows under the first hang cells.
-func Hung(text string, width, hang int) (rows []string, cells []int) {
-	rows, cells, _ = hungLines(text, width, hang, false)
-	return rows, cells
-}
-
 // carried gives a row the colours the row before it ended in, closes the ones it ends in itself, and
 // returns those for the next row, so text wrapped in the middle of a colour keeps it on every row.
 func carried(row, worn string) (string, string) {

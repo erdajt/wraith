@@ -136,7 +136,7 @@ func TestGenericRuntimeDoesNotInstallOrLoadTheDefaultManager(t *testing.T) {
 assert(not pcall(require,"shroud"))`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	runtime, err := Open(t.Context(), directory, config.Default(), nil, config.Paths{Data: data})
+	runtime, err := openAt(t.Context(), directory, config.Default(), nil, config.Paths{Data: data})
 	if err != nil {
 		t.Fatal(err)
 	}

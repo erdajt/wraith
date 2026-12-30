@@ -18,10 +18,10 @@ import (
 func TestActivityStripSitsAboveThePromptAndTakesItsRowsFromTheConversation(t *testing.T) {
 	a := fixture(t)
 	a.width, a.height, a.focus = 100, 40, "chat"
-	body, top := a.bodyHeight(), a.promptTop()
+	body, top := a.bodyHeight(), a.geometry().prompt.y
 	a.surfaceRegions = map[string]plugin.SurfaceRegion{"r": {ID: "r", Slot: "activity", Order: 1, Lines: []string{"scan the lab · 12s", "└ $ nmap -sV 10.0.0.5"}}}
-	if a.bodyHeight() != body-2 || a.promptTop() != top || a.activityHeight() != 2 {
-		t.Fatalf("the strip did not take two rows from the conversation: body %d was %d, prompt %d was %d", a.bodyHeight(), body, a.promptTop(), top)
+	if a.bodyHeight() != body-2 || a.geometry().prompt.y != top || a.geometry().activityRows != 2 {
+		t.Fatalf("the strip did not take two rows from the conversation: body %d was %d, prompt %d was %d", a.bodyHeight(), body, a.geometry().prompt.y, top)
 	}
 	rows := strings.Split(ansi.Strip(a.View()), "\n")
 	if !strings.HasPrefix(rows[a.geometry().activityRow], " scan the lab · 12s") || !strings.HasPrefix(rows[a.geometry().activityRow+1], " └ $ nmap -sV 10.0.0.5") || a.geometry().chromeTop != a.geometry().activityRow+2 || top != a.height-3 {
@@ -29,8 +29,8 @@ func TestActivityStripSitsAboveThePromptAndTakesItsRowsFromTheConversation(t *te
 	}
 	a.height, a.Config.Appearance.PromptMaxLines = 18, 9
 	a.Prompt.Set(strings.Repeat("line\n", 9))
-	if a.activityHeight() != 0 || a.bodyHeight() != 5 {
-		t.Fatalf("a short screen did not keep the conversation's rows: strip %d body %d", a.activityHeight(), a.bodyHeight())
+	if a.geometry().activityRows != 0 || a.bodyHeight() != 5 {
+		t.Fatalf("a short screen did not keep the conversation's rows: strip %d body %d", a.geometry().activityRows, a.bodyHeight())
 	}
 	a.height, a.surfaceRegions = 40, nil
 	a.Prompt.Set("")

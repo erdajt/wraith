@@ -88,7 +88,7 @@ require("target")
 	if err := os.WriteFile(path, []byte(source), 0600); err != nil {
 		t.Fatal(err)
 	}
-	r, err := Open(t.Context(), directory, config.Default(), nil)
+	r, err := openAt(t.Context(), directory, config.Default(), nil)
 	if r != nil {
 		r.Close()
 	}
@@ -102,7 +102,7 @@ require("target")
 	if err := os.WriteFile(path, []byte(`assert(package.loaded.target==nil); package.preload.target=function() return 42 end; assert(require("target")==42)`), 0600); err != nil {
 		t.Fatal(err)
 	}
-	r, err = Open(t.Context(), directory, config.Default(), nil)
+	r, err = openAt(t.Context(), directory, config.Default(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}

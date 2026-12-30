@@ -180,3 +180,9 @@ func TestSpaceEventsSurvivePromptAndCommandEditing(t *testing.T) {
 		t.Fatalf("command lost space: %q", a.command)
 	}
 }
+
+// syncJobs routes job updates and takes the current conversation's next step.
+func (a *App) syncJobs() tea.Cmd {
+	a.drainJobs()
+	return a.advance()
+}

@@ -117,7 +117,7 @@ func completionActorRequest(t *testing.T, r *Runtime, name string) InvocationReq
 	if !ok || entry.Complete == "" {
 		t.Fatalf("command %q has no accepted completer", name)
 	}
-	query, err := NewCompletionQuery(entry.Binding, "/"+name+" café tail", len("/"+name+" café"), "slash", false)
+	query, err := completionQuery(entry.Binding, "/"+name+" café tail", len("/"+name+" café"), "slash", false)
 	if err != nil {
 		t.Fatal(err)
 	}

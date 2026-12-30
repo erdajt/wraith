@@ -25,11 +25,11 @@ func TestAWrappedListItemHangsUnderItsWords(t *testing.T) {
 		t.Fatalf("the hung rows do not say where their text starts: %+v %+v", rows[0], second)
 	}
 
-	styled, _ := Hung("\x1b[31m  ⎿ red words that go on past the edge\x1b[0m", 16, 4)
+	styled, _, _ := hungLines("\x1b[31m  ⎿ red words that go on past the edge\x1b[0m", 16, 4, false)
 	if len(styled) != 4 || !strings.HasPrefix(styled[1], "    \x1b[31m") || ansi.Strip(styled[1]) != "    that go on" {
 		t.Fatalf("a hung row lost its colour or its place: %q", styled)
 	}
-	if narrow, _ := Hung("ab  words that wrap", 8, 4); len(narrow) < 2 || strings.HasPrefix(narrow[len(narrow)-1], " ") {
+	if narrow, _, _ := hungLines("ab  words that wrap", 8, 4, false); len(narrow) < 2 || strings.HasPrefix(narrow[len(narrow)-1], " ") {
 		t.Fatalf("a narrow screen gave half its width to an indent: %q", narrow)
 	}
 }

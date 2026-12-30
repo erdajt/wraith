@@ -64,12 +64,12 @@ func TestShippedTasksDrawWhatRunsAboveThePrompt(t *testing.T) {
 					a.cancelJob(id)
 					return nil
 				})
-				return settled(ctx, loop, func() bool { return a.activityHeight() == 0 && a.bodyHeight() == body })
+				return settled(ctx, loop, func() bool { return a.geometry().activityRows == 0 && a.bodyHeight() == body })
 			})
 			if !regexp.MustCompile(`^● scan the lab · \d+s · ctrl\+b to run in background\n└ \$ sleep 30$`).MatchString(waited) {
 				t.Fatalf("the waited command is not drawn with its title, command and key:\n%s", waited)
 			}
-			if rows := strings.Split(screen, "\n"); a.promptTop() != a.height-4 || !strings.HasPrefix(rows[activityRow+1], " └ $ sleep 30") || !strings.HasPrefix(rows[activityRow], " ● scan the lab · ") {
+			if rows := strings.Split(screen, "\n"); a.geometry().prompt.y != a.height-4 || !strings.HasPrefix(rows[activityRow+1], " └ $ sleep 30") || !strings.HasPrefix(rows[activityRow], " ● scan the lab · ") {
 				t.Fatalf("the strip is not on screen above the prompt:\n%s", screen)
 			}
 			if !regexp.MustCompile(shape.backgrounded).MatchString(backgrounded) || shape.backgrounded == "" && backgrounded != "" {
@@ -95,7 +95,7 @@ func TestShippedTasksNameNoKeyWithTipsOff(t *testing.T) {
 			return err
 		}
 		loop(func() tea.Cmd { a.cancelJob(a.jobs.Snapshot()[0].Record.ID); return nil })
-		return settled(ctx, loop, func() bool { return a.activityHeight() == 0 })
+		return settled(ctx, loop, func() bool { return a.geometry().activityRows == 0 })
 	})
 	if !regexp.MustCompile(`^● scan the lab · \d+s\n└ \$ sleep 30$`).MatchString(waited) {
 		t.Fatalf("the strip names a key though it follows tips that are off, or lost the command:\n%s", waited)
@@ -134,7 +134,7 @@ func TestShippedTasksLeaveNothingOfACommandThatEndsAtOnce(t *testing.T) {
 					if err := stripRuns(ctx, loop, a, "true", "delete hi file"); err != nil {
 						return err
 					}
-					if err := settled(ctx, loop, func() bool { return rested(a) && a.activityHeight() == 0 }); err != nil {
+					if err := settled(ctx, loop, func() bool { return rested(a) && a.geometry().activityRows == 0 }); err != nil {
 						return fmt.Errorf("a command that ended is still drawn: %q: %w", stripText(a), err)
 					}
 				}

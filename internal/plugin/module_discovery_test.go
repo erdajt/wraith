@@ -213,7 +213,7 @@ assert(wraith.modules.discover("plugins")[1].load()=="plugins")
 `, filepath.Join(external, "lua/?.lua"), external, external, external),
 		"lua/plugins.lua": `return ...`,
 	})
-	runtime, err := Open(t.Context(), root, config.Default(), nil)
+	runtime, err := openAt(t.Context(), root, config.Default(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}

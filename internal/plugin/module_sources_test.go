@@ -222,7 +222,7 @@ assert(wraith.modules.catalog(%q)[1].identity==source.identity)
 `, selected, selected),
 		"lua/tool.lua": `error("config root shadow")`,
 	})
-	runtime, err := Open(t.Context(), root, config.Default(), nil)
+	runtime, err := openAt(t.Context(), root, config.Default(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}

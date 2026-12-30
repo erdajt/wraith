@@ -56,7 +56,7 @@ func TestCommandJournalPrivacyAfterUnset(t *testing.T) {
 			if err != nil || record.Output != secret+"\n"+url.QueryEscape(secret)+"\n" || !strings.Contains(record.Command, secret) {
 				t.Fatalf("raw command/output changed: %v", err)
 			}
-			local, err := runner.ReadLocalOutput(record, runner.Query{})
+			local, err := runner.ReadLocalOutputContext(t.Context(), record, runner.Query{})
 			if err != nil || len(local.Lines) != 2 || local.Lines[0].Text != secret || local.Stats.ObservedBytes != int64(len(record.Output)) {
 				t.Fatalf("raw local view or accounting changed: %v", err)
 			}

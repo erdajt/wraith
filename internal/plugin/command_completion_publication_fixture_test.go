@@ -1,8 +1,11 @@
 package plugin
 
 import (
+	"errors"
 	"testing"
+	"unicode/utf8"
 
+	"github.com/erdajt/wraith/internal/commandline"
 	lua "github.com/yuin/gopher-lua"
 )
 
@@ -68,7 +71,7 @@ end)
 		if operation == "literal" {
 			line = "/Short! café tail"
 		}
-		query, err := NewCompletionQuery(request.Completion.Binding, line, len(line), "slash", operation == "literal")
+		query, err := completionQuery(request.Completion.Binding, line, len(line), "slash", operation == "literal")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -90,4 +93,20 @@ func stageCompletionPublication(t *testing.T, e *engine, r *Runtime, name, invoc
 		t.Fatalf("command %q did not stage publication: %+v", name, result)
 	}
 	return result
+}
+
+// completionQuery is the query of a typed line.
+func completionQuery(binding CommandBinding, line string, cursor int, origin string, bang bool) (CompletionQuery, error) {
+	if len(line) > 16384 || !utf8.ValidString(line) {
+		return CompletionQuery{}, errors.New("invalid completion line")
+	}
+	parsed := commandline.Parse(line)
+	query := CompletionQuery{
+		Name: binding.Name, TypedName: parsed.Name, Origin: origin, Line: line,
+		Argument: parsed.Argument, Bang: bang, Cursor: cursor, ArgumentStart: len(line) - len(parsed.Argument),
+	}
+	if err := query.Validate(binding); err != nil {
+		return CompletionQuery{}, err
+	}
+	return query, nil
 }

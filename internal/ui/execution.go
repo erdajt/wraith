@@ -203,12 +203,6 @@ func (a *App) releaseAwaited(candidate *session.Session) []string {
 	return released
 }
 
-// syncJobs routes job updates and takes the current conversation's next step.
-func (a *App) syncJobs() tea.Cmd {
-	a.drainJobs()
-	return a.advance()
-}
-
 // drainJobs applies job updates once for the whole workspace: finished jobs are kept by id until
 // the conversation that owns them stores their notice, whichever conversation that is.
 // a job whose record could not be saved stays with the manager and is still delivered, once.

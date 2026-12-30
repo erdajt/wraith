@@ -34,7 +34,7 @@ assert(not pcall(wraith.terminals.text, {}, function() end))
 	if err := os.WriteFile(filepath.Join(directory, "init.lua"), []byte(source), 0600); err != nil {
 		t.Fatal(err)
 	}
-	runtime, err := Open(t.Context(), directory, config.Default(), nil)
+	runtime, err := openAt(t.Context(), directory, config.Default(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}

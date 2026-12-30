@@ -37,7 +37,7 @@ assert(type(wraith.ui.select) == "function" and type(wraith.ui.input) == "functi
 	if err := os.WriteFile(filepath.Join(directory, "init.lua"), []byte(source), 0600); err != nil {
 		t.Fatal(err)
 	}
-	runtime, err := Open(t.Context(), directory, config.Default(), nil)
+	runtime, err := openAt(t.Context(), directory, config.Default(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}

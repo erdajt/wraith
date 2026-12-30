@@ -9,7 +9,7 @@ import (
 func completionQueryFixture(t testing.TB) (CompletionQuery, CommandBinding) {
 	t.Helper()
 	binding := CommandBinding{Kind: "plugin", Name: "probe", LookupName: "Probe", Callback: "execute", Owner: "config", Lease: "lease"}
-	query, err := NewCompletionQuery(binding, "/Probe café tail", len("/Probe café"), "slash", false)
+	query, err := completionQuery(binding, "/Probe café tail", len("/Probe café"), "slash", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -31,7 +31,7 @@ func TestCompletionQueryPreservesParsedInput(t *testing.T) {
 		{"bang", ":Probe! \"a b\"  ", "colon", "\"a b\"  ", "Probe!", true},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			query, err := NewCompletionQuery(binding, test.line, len(test.line), test.origin, test.bang)
+			query, err := completionQuery(binding, test.line, len(test.line), test.origin, test.bang)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -43,11 +43,11 @@ func TestCompletionQueryPreservesParsedInput(t *testing.T) {
 	}
 
 	binding.LookupName = "Probe!"
-	query, err := NewCompletionQuery(binding, "/Probe! value", len("/Probe! value"), "slash", false)
+	query, err := completionQuery(binding, "/Probe! value", len("/Probe! value"), "slash", false)
 	if err != nil || query.Bang || query.TypedName != "Probe!" {
 		t.Fatalf("literal alias changed bang semantics: %+v, %v", query, err)
 	}
-	if _, err := NewCompletionQuery(binding, "/Probe!! value", len("/Probe!! value"), "slash", true); err == nil {
+	if _, err := completionQuery(binding, "/Probe!! value", len("/Probe!! value"), "slash", true); err == nil {
 		t.Fatal("literal alias accepted a second optional bang")
 	}
 }
@@ -80,11 +80,11 @@ func TestCompletionQueryRejectsForgedIdentity(t *testing.T) {
 	}
 
 	for _, line := range []string{"/Probe", "/probe value", "/Probe! value", "//Probe value", ":Probe value", "\u00a0/Probe value", "/Probe\nvalue", "/Probe \xff"} {
-		if _, err := NewCompletionQuery(binding, line, len(line), "slash", false); err == nil {
+		if _, err := completionQuery(binding, line, len(line), "slash", false); err == nil {
 			t.Errorf("invalid argument query accepted: %q", line)
 		}
 	}
-	if _, err := NewCompletionQuery(CommandBinding{Kind: "native", Name: "q", LookupName: "q"}, ":q value", 8, "colon", false); err == nil {
+	if _, err := completionQuery(CommandBinding{Kind: "native", Name: "q", LookupName: "q"}, ":q value", 8, "colon", false); err == nil {
 		t.Fatal("native command acquired completion authority")
 	}
 }
@@ -94,11 +94,11 @@ func TestCompletionQueryByteLimits(t *testing.T) {
 	_, binding := completionQueryFixture(t)
 	for _, argument := range []string{strings.Repeat("x", 8192), strings.Repeat("é", 4096)} {
 		line := "/Probe " + argument
-		if _, err := NewCompletionQuery(binding, line, len(line), "slash", false); err != nil {
+		if _, err := completionQuery(binding, line, len(line), "slash", false); err != nil {
 			t.Fatalf("exact argument byte limit rejected: %v", err)
 		}
 		line += "x"
-		if _, err := NewCompletionQuery(binding, line, len(line), "slash", false); err == nil {
+		if _, err := completionQuery(binding, line, len(line), "slash", false); err == nil {
 			t.Fatal("8193-byte argument accepted")
 		}
 	}
@@ -107,12 +107,12 @@ func TestCompletionQueryByteLimits(t *testing.T) {
 	if len(line) != 16384 {
 		t.Fatal("incorrect independent full-line boundary fixture")
 	}
-	query, err := NewCompletionQuery(binding, line, len(line), "slash", false)
+	query, err := completionQuery(binding, line, len(line), "slash", false)
 	if err != nil || query.Argument != "é" {
 		t.Fatalf("exact full-line byte limit rejected: %v", err)
 	}
 	line = " " + line
-	if _, err := NewCompletionQuery(binding, line, len(line), "slash", false); err == nil {
+	if _, err := completionQuery(binding, line, len(line), "slash", false); err == nil {
 		t.Fatal("16385-byte line accepted")
 	}
 }

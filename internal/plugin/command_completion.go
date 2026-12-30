@@ -35,22 +35,6 @@ type CompletionItem struct {
 	Detail *string `json:"detail,omitempty"`
 }
 
-// NewCompletionQuery derives argument metadata without interpreting its contents.
-func NewCompletionQuery(binding CommandBinding, line string, cursor int, origin string, bang bool) (CompletionQuery, error) {
-	if len(line) > 16384 || !utf8.ValidString(line) {
-		return CompletionQuery{}, errors.New("invalid completion line")
-	}
-	parsed := commandline.Parse(line)
-	query := CompletionQuery{
-		Name: binding.Name, TypedName: parsed.Name, Origin: origin, Line: line,
-		Argument: parsed.Argument, Bang: bang, Cursor: cursor, ArgumentStart: len(line) - len(parsed.Argument),
-	}
-	if err := query.Validate(binding); err != nil {
-		return CompletionQuery{}, err
-	}
-	return query, nil
-}
-
 // Validate checks query identity without claiming that its binding is still visible.
 func (q CompletionQuery) Validate(binding CommandBinding) error {
 	if err := q.validateShape(); err != nil {

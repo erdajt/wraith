@@ -37,7 +37,7 @@ end
 		t.Fatal(err)
 	}
 	base := config.Default()
-	r, err := Open(t.Context(), dir, base, nil)
+	r, err := openAt(t.Context(), dir, base, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

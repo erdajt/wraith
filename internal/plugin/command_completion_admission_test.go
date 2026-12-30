@@ -26,7 +26,7 @@ wraith.commands.create("ordinary", function() end)
 	command.Bang = true
 	command.Aliases = []string{"Probe", "Probe!", "Short"}
 	e.setOwnedCommand(command)
-	query, err := NewCompletionQuery(entry.Binding, "/probe café tail", len("/probe café"), "slash", false)
+	query, err := completionQuery(entry.Binding, "/probe café tail", len("/probe café"), "slash", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -79,7 +79,7 @@ func TestNativeCompletionAdmitsExactCatalogClaims(t *testing.T) {
 			if !ok {
 				t.Fatal("fixture alias missing")
 			}
-			query, err := NewCompletionQuery(entry.Binding, test.line, len(test.line), test.origin, test.bang)
+			query, err := completionQuery(entry.Binding, test.line, len(test.line), test.origin, test.bang)
 			if err != nil {
 				t.Fatal(err)
 			}

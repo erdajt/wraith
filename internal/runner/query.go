@@ -40,11 +40,6 @@ func ReadOutputContext(ctx context.Context, record Record, query Query, snapshot
 	return readOutput(ctx, record, query, snapshot)
 }
 
-// ReadLocalOutput inspects trusted local output without changing model-sharing policy.
-func ReadLocalOutput(record Record, query Query) (Page, error) {
-	return ReadLocalOutputContext(context.Background(), record, query)
-}
-
 // ReadLocalOutputContext supports cancellation while inspecting local command output.
 func ReadLocalOutputContext(ctx context.Context, record Record, query Query) (Page, error) {
 	return readOutput(ctx, record, query, variables.Snapshot{})

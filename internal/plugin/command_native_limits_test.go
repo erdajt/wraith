@@ -24,7 +24,7 @@ end)
 	if err := os.WriteFile(filepath.Join(dir, "init.lua"), []byte(source), 0600); err != nil {
 		t.Fatal(err)
 	}
-	r, err := Open(t.Context(), dir, config.Default(), []string{"command.q"})
+	r, err := openAt(t.Context(), dir, config.Default(), []string{"command.q"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -70,7 +70,7 @@ end, "placeholder", { replace = true })
 	if err := os.WriteFile(filepath.Join(dir, "init.lua"), []byte(source), 0600); err != nil {
 		t.Fatal(err)
 	}
-	r, err := Open(t.Context(), dir, config.Default(), []string{"command.q"})
+	r, err := openAt(t.Context(), dir, config.Default(), []string{"command.q"})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,6 +1,8 @@
 package plugin
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -20,7 +22,7 @@ func TestRuntimeLoadsLocalModulesAndCloses(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	r, err := Open(t.Context(), dir, config.Default(), nil)
+	r, err := openAt(t.Context(), dir, config.Default(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -37,7 +39,7 @@ func TestRuntimeRejectsSyntax(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "init.lua"), []byte(`function broken(`), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if r, err := Open(t.Context(), dir, config.Default(), nil); err == nil {
+	if r, err := openAt(t.Context(), dir, config.Default(), nil); err == nil {
 		r.Close()
 		t.Fatal("invalid candidate accepted")
 	}
@@ -101,7 +103,7 @@ wraith.commands.create("print", function() print("callback", true) end)
 	if err := os.WriteFile(filepath.Join(dir, "init.lua"), []byte(source), 0600); err != nil {
 		t.Fatal(err)
 	}
-	r, err := Open(t.Context(), dir, config.Default(), nil)
+	r, err := openAt(t.Context(), dir, config.Default(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -138,9 +140,21 @@ func TestModuleRootsIgnoreWorkingDirectoryAndEnvironment(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	r, err := Open(t.Context(), dir, config.Default(), nil)
+	r, err := openAt(t.Context(), dir, config.Default(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	r.Close()
+}
+
+// openAt loads a runtime without packages. locations overrides the data and cache paths.
+func openAt(parent context.Context, directory string, c config.Config, actions []string, locations ...config.Paths) (*Runtime, error) {
+	if len(locations) > 1 {
+		return nil, errors.New("plugin runtime accepts one location override")
+	}
+	var paths config.Paths
+	if len(locations) == 1 {
+		paths = locations[0]
+	}
+	return OpenWithOptions(parent, directory, c, actions, Options{Paths: paths})
 }

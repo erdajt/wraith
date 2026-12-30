@@ -15,7 +15,7 @@ func openNativeAliasRuntime(t *testing.T, source string) *Runtime {
 	if err := os.WriteFile(filepath.Join(directory, "init.lua"), []byte(source), 0600); err != nil {
 		t.Fatal(err)
 	}
-	runtime, err := Open(t.Context(), directory, config.Default(), []string{"command.q", "command.q!", "command.?"})
+	runtime, err := openAt(t.Context(), directory, config.Default(), []string{"command.q", "command.q!", "command.?"})
 	if err != nil {
 		t.Fatal(err)
 	}

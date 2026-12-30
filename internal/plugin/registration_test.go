@@ -22,7 +22,7 @@ wraith.events.off(event)
 	if err := os.WriteFile(filepath.Join(dir, "init.lua"), []byte(source), 0600); err != nil {
 		t.Fatal(err)
 	}
-	r, err := Open(t.Context(), dir, config.Default(), []string{"window.left"})
+	r, err := openAt(t.Context(), dir, config.Default(), []string{"window.left"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -50,7 +50,7 @@ func TestLuaCommandReplacementRequiresExplicitValidOptions(t *testing.T) {
 			if err := os.WriteFile(filepath.Join(dir, "init.lua"), []byte(source), 0600); err != nil {
 				t.Fatal(err)
 			}
-			r, err := Open(t.Context(), dir, config.Default(), []string{"command.q"})
+			r, err := openAt(t.Context(), dir, config.Default(), []string{"command.q"})
 			if err == nil {
 				r.Close()
 				t.Fatal("invalid replacement accepted")
@@ -68,7 +68,7 @@ wraith.commands.create("command-1", function() end, "updated", {replace=true})
 	if err := os.WriteFile(filepath.Join(dir, "init.lua"), []byte(source), 0600); err != nil {
 		t.Fatal(err)
 	}
-	r, err := Open(t.Context(), dir, config.Default(), nil)
+	r, err := openAt(t.Context(), dir, config.Default(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}

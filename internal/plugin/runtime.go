@@ -204,19 +204,6 @@ type engine struct {
 	observerErrors []error
 }
 
-// Open loads one candidate on its VM owner; callers install it only after validating its manifest.
-// locations overrides data and cache paths; directory remains the configuration root.
-func Open(parent context.Context, directory string, c config.Config, actions []string, locations ...config.Paths) (*Runtime, error) {
-	if len(locations) > 1 {
-		return nil, errors.New("plugin runtime accepts one location override")
-	}
-	var paths config.Paths
-	if len(locations) == 1 {
-		paths = locations[0]
-	}
-	return OpenWithOptions(parent, directory, c, actions, Options{Paths: paths})
-}
-
 // OpenWithOptions loads explicit package roots without installing or discovering packages itself.
 func OpenWithOptions(parent context.Context, directory string, c config.Config, actions []string, options Options) (*Runtime, error) {
 	options.Packages = slices.Clone(options.Packages)

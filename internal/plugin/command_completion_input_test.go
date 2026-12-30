@@ -59,7 +59,7 @@ func TestNativeCompletionRejectsInvalidInput(t *testing.T) {
 // TestNativeCompletionColonRequiresActualEditorState preserves the end-only colon cursor contract.
 func TestNativeCompletionColonRequiresActualEditorState(t *testing.T) {
 	_, r, request := nativeCompletionFixture(t)
-	query, err := NewCompletionQuery(request.Completion.Binding, ":probe café tail", len(":probe café"), "colon", false)
+	query, err := completionQuery(request.Completion.Binding, ":probe café tail", len(":probe café"), "colon", false)
 	if err != nil {
 		t.Fatal(err)
 	}

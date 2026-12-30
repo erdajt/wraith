@@ -28,7 +28,7 @@ func FuzzCompletionQuery(f *testing.F) {
 			t.Skip()
 		}
 		binding := CommandBinding{Kind: "plugin", Name: "probe", LookupName: "Probe", Callback: "execute", Owner: "config", Lease: "lease"}
-		query, err := NewCompletionQuery(binding, line, cursor, "slash", bang)
+		query, err := completionQuery(binding, line, cursor, "slash", bang)
 		if err != nil {
 			return
 		}

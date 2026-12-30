@@ -74,9 +74,5 @@ func (a *App) geometry() workspaceGeometry {
 
 func (a *App) bodyHeight() int { return a.geometry().body.height }
 
-func (a *App) activityHeight() int { return a.geometry().activityRows }
-
-func (a *App) promptTop() int { return a.geometry().prompt.y }
-
 // mainWidth is the width the conversation and the prompt are drawn in.
 func (a *App) mainWidth() int { return a.width }

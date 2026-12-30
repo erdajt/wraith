@@ -13,7 +13,7 @@ func TestNativeCompletionChecksCurrentCatalog(t *testing.T) {
 			if state == "bang disabled" || state == "literal shadow" {
 				line, bang = "/Short! café", true
 			}
-			query, err := NewCompletionQuery(request.Completion.Binding, line, len(line), "slash", bang)
+			query, err := completionQuery(request.Completion.Binding, line, len(line), "slash", bang)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -75,7 +75,7 @@ wraith.commands.create("probe", function() end, "ordinary replacement", {
 func TestNativeCompletionHonorsLiteralBangPrecedence(t *testing.T) {
 	_, r, request := nativeCompletionFixture(t)
 	request.Completion.Binding.LookupName = "Probe"
-	query, err := NewCompletionQuery(request.Completion.Binding, "/Probe! value", len("/Probe! value"), "slash", true)
+	query, err := completionQuery(request.Completion.Binding, "/Probe! value", len("/Probe! value"), "slash", true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -93,7 +93,7 @@ func TestNativeCompletionRequiresSeparateCompleter(t *testing.T) {
 	if !ok || entry.Complete != "" {
 		t.Fatal("ordinary command fixture acquired a completer")
 	}
-	query, err := NewCompletionQuery(entry.Binding, "/ordinary value", len("/ordinary value"), "slash", false)
+	query, err := completionQuery(entry.Binding, "/ordinary value", len("/ordinary value"), "slash", false)
 	if err != nil {
 		t.Fatal(err)
 	}

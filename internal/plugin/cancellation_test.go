@@ -29,7 +29,7 @@ end)`, fifo)
 			}
 			ctx, cancel := context.WithCancel(t.Context())
 			t.Cleanup(cancel)
-			r, err := Open(ctx, dir, config.Default(), nil)
+			r, err := openAt(ctx, dir, config.Default(), nil)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -116,7 +116,7 @@ end}`, marker)
 			t.Fatal(err)
 		}
 	}
-	if r, err := Open(t.Context(), dir, config.Default(), nil); err == nil {
+	if r, err := openAt(t.Context(), dir, config.Default(), nil); err == nil {
 		r.Close()
 		t.Fatal("failed configuration accepted")
 	}

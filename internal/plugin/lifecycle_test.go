@@ -16,7 +16,7 @@ func TestConfigSetupCanClearArray(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "init.lua"), []byte(`wraith.config.setup({clipboard = {}})`), 0600); err != nil {
 		t.Fatal(err)
 	}
-	r, err := Open(t.Context(), dir, config.Default(), nil)
+	r, err := openAt(t.Context(), dir, config.Default(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -33,7 +33,7 @@ wraith.commands.create("check",function() local ok,v=coroutine.resume(co); asser
 	if err := os.WriteFile(filepath.Join(dir, "init.lua"), []byte(source), 0600); err != nil {
 		t.Fatal(err)
 	}
-	r, err := Open(t.Context(), dir, config.Default(), nil)
+	r, err := openAt(t.Context(), dir, config.Default(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -56,7 +56,7 @@ func TestFIFORejectedBeforeBlockingOpen(t *testing.T) {
 	}
 	done := make(chan error, 1)
 	go func() {
-		r, err := Open(context.Background(), dir, config.Default(), nil)
+		r, err := openAt(context.Background(), dir, config.Default(), nil)
 		if r != nil {
 			r.Close()
 		}
@@ -88,7 +88,7 @@ func TestWrappedCoroutineSurvivesSeparateCallbacks(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "init.lua"), []byte(source), 0600); err != nil {
 		t.Fatal(err)
 	}
-	r, err := Open(t.Context(), dir, config.Default(), nil)
+	r, err := openAt(t.Context(), dir, config.Default(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -110,7 +110,7 @@ func TestCloseReleasesQueuedCallbacks(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "init.lua"), []byte(`wraith.commands.create("wait",function() while true do end end)`), 0600); err != nil {
 		t.Fatal(err)
 	}
-	r, err := Open(t.Context(), dir, config.Default(), nil)
+	r, err := openAt(t.Context(), dir, config.Default(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -149,7 +149,7 @@ func TestLatestEventRunsAfterCallbackTimeout(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "init.lua"), []byte(source), 0600); err != nil {
 		t.Fatal(err)
 	}
-	r, err := Open(t.Context(), dir, config.Default(), nil)
+	r, err := openAt(t.Context(), dir, config.Default(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
