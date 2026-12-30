@@ -100,7 +100,7 @@ func TestTheCoreRunsAConversationBesideTheScreen(t *testing.T) {
 	}
 }
 
-// TestTheCoreCompacts replaces the older turns with a memory.
+// TestTheCoreCompacts replaces the older turns with a memory, and /archives brings them back.
 func TestTheCoreCompacts(t *testing.T) {
 	a, _ := coreApp(t, func(string) string { return `{"summary":"on it","facts":["the port is 8080"],"missing":[]}` })
 	for range 4 {
@@ -110,6 +110,14 @@ func TestTheCoreCompacts(t *testing.T) {
 	drain(t, a)
 	if a.Session.Summary != "on it" || len(a.Session.Messages) != 4 || len(a.Session.Archives) != 1 {
 		t.Fatalf("%q, %d messages, %d archives · %q", a.Session.Summary, len(a.Session.Messages), len(a.Session.Archives), a.notice)
+	}
+
+	a.runCommand("archives")
+	if a.popup == nil || len(a.popup.Items) != 1 || a.popup.Items[0].Label == a.popup.Items[0].Detail {
+		t.Fatalf("the archives do not say when they were made: %+v", a.popup)
+	}
+	if a.key(tea.KeyMsg{Type: tea.KeyEnter}); len(a.Session.Messages) != 8 || a.Session.Summary != "" {
+		t.Fatalf("the archive is not restored: %d messages · %q", len(a.Session.Messages), a.notice)
 	}
 }
 

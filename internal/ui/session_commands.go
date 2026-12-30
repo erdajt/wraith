@@ -95,7 +95,7 @@ func (a *App) sessionCommand(name, arg string) tea.Cmd {
 			if err != nil {
 				continue
 			}
-			items = append(items, item{filepath.Base(p), strings.ToLower(info.ModTime().Local().Format("Jan 02 15:04:05")), filepath.Base(p)})
+			items = append(items, item{strings.ToLower(info.ModTime().Local().Format("Jan 02 15:04:05")), filepath.Base(p), filepath.Base(p)})
 		}
 		a.popup = &menu{Kind: "archives", Title: "archives", Hints: "enter forks the original into a new chat", Items: items}
 	case "restore":
