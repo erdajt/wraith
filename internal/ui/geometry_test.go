@@ -199,6 +199,12 @@ func TestALongNoticeIsReadWhole(t *testing.T) {
 	if rows := a.longNotice(); len(rows) != 3 || !strings.HasSuffix(rows[2], "…") {
 		t.Fatalf("a notice without end takes %q", rows)
 	}
+	a.Config.Appearance.PromptMaxLines = 20
+	a.Prompt.Set(strings.Repeat("draft\n", 30))
+	if g := a.geometry(); g.body.y+g.body.height > g.noticeRow {
+		t.Fatalf("the notice covers the conversation above a tall prompt: %+v", g)
+	}
+	a.Prompt.Set("")
 	a.busy = true
 	if g := a.geometry(); a.longNotice() != nil || g.body.height != body+1 || g.chromeTop != bottom+1 {
 		t.Fatalf("beside work the notice has more than a row: %+v", g)

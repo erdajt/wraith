@@ -31,11 +31,14 @@ func (a *App) geometry() workspaceGeometry {
 	_, typing := a.typing()
 	command := typing || a.Config.Tips
 	notice := a.shown.notice != "" || a.shown.busy && len(a.shown.queued) > 0 || a.activity(a.shown).fallback != "" || a.loading || a.waiting() != ""
-	chrome := 0
-	for _, visible := range []bool{footer, command, notice} {
+	chrome, said := 0, max(1, len(a.longNotice()))
+	for _, visible := range []bool{footer, command} {
 		if visible {
 			chrome++
 		}
+	}
+	if notice {
+		chrome += said
 	}
 
 	cap := a.Config.Appearance.PromptMaxLines
@@ -60,7 +63,7 @@ func (a *App) geometry() workspaceGeometry {
 		g.commandRow = g.chromeTop
 	}
 	if notice {
-		g.chromeTop -= max(1, len(a.longNotice()))
+		g.chromeTop -= said
 		g.noticeRow = g.chromeTop
 	}
 
