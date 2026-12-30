@@ -172,6 +172,9 @@ func TestBothApprovalsDecideAlike(t *testing.T) {
 				told := ""
 				for _, m := range answersTo(a.Session, id) {
 					told += m.Content
+					if c.told == "asks for a change" && !strings.HasPrefix(m.Shown, "you want this done differently: command env printf") {
+						t.Fatalf("the row says %q", m.Shown)
+					}
 				}
 				if !strings.Contains(told, want) || strings.Contains(told, "private.example") {
 					t.Fatalf("the assistant is told %q", told)
