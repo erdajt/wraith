@@ -66,7 +66,7 @@ providers:
     system_prompt: prefer concise reproducible checks
 ```
 
-set the named environment variable before launching wraith. `api_key` can hold a key directly in the private config file; HTTP profiles prefer a nonempty environment value over an inline key. `headers` supports provider-specific headers. credentials are not shown in settings summaries or copied into conversation context. protect exports and config backups yourself; compression is not encryption.
+set the named environment variable before launching wraith. `api_key` can hold a key directly in the private config file; HTTP profiles prefer a nonempty environment value over an inline key. `headers` supports provider-specific headers. credentials are not shown in settings summaries or copied into conversation context. wraith's [`.gitignore`](configuration.md) leaves `config.yaml` out of git; protect exports and other copies yourself: compression is not encryption.
 
 `extra` adds endpoint-specific request fields, such as temperature or supported reasoning settings. it cannot replace model, messages, system, streaming or tool-control fields. `token_field` chooses `max_tokens` or `max_completion_tokens` for compatible endpoints. the app's context capacity governs local budgeting; cloud APIs enforce their own model limits and do not receive ollama's `num_ctx` option.
 

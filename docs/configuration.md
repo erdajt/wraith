@@ -100,6 +100,7 @@ keys:
 | config: `wraith-lock.json`, `.wraith-packages.lock` | selected git package revisions and persistent publication guard |
 | data: `packages/objects/`, `packages/staging/` | immutable package checkouts and private transaction workspaces; [recovery](lua/packages.md#status-and-recovery) |
 | config: `variables/` | conversation/directory/global bindings and retained-value redaction journal |
+| config: `.gitignore` | written once, when there is none: keeps `config.yaml`, which may hold an `api_key` or `headers`, its earlier copies and `variables/` out of a git repository around the folder. it is yours to change; take `config.yaml` out when yours holds no secret and you want to keep it in git |
 | data: `commands/` | compressed tracked command metadata/output, live recovery journals and one raw output file per job in `output/` |
 | data: `input/` | bounded compressed prompt/command history per directory |
 | data: `snippets/`, `exports/` | edited source and markdown exports |

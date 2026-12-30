@@ -240,7 +240,8 @@ type App struct {
 	resumePrompt                   *string
 }
 
-// New initializes the workspace, loads private context and recovers command history outside demo mode.
+// New initializes the workspace, loads private context and recovers command history outside demo mode. a configuration
+// folder that has a .gitignore, or that nothing can be written to, stays as it is.
 func New(c config.Config, p config.Paths, s session.Session, demo bool, extensions ...*plugin.Runtime) (*App, error) {
 	instructions, err := fsutil.ReadLimit(filepath.Join(p.Config, "instructions.md"), 64<<10)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
@@ -288,6 +289,7 @@ func New(c config.Config, p config.Paths, s session.Session, demo bool, extensio
 	}
 
 	if !demo {
+		_ = config.Ignore(p.Config)
 		a.openVariables()
 		entries, e := a.Store.Inputs(a.Directory)
 		if e != nil {
