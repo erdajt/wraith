@@ -123,6 +123,12 @@ func (a *App) gated(call *pendingCall) bool {
 	return g.passed < len(now) || !slices.Equal(g.began, now) || !a.preparedNow(call)
 }
 
+// permitted reports whether what allowed a call that was made still does: the user, or the gates there are now.
+func (a *App) permitted(call *pendingCall) bool {
+	asked := call.gating.asked || call.made != nil && call.made.returning.asked
+	return a.preparedNow(call) && (asked || slices.Equal(call.gating.began, a.gateIDs(call)))
+}
+
 // weighed reports whether a check decides on the next call by itself, without a question the user could answer instead.
 func (a *App) weighed() bool {
 	call := a.taken()

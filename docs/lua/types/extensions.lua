@@ -69,6 +69,13 @@ function wraith.hooks.remove(id) end
 ---@field shell string
 ---@field timeout string
 ---@field background? boolean true for a command that runs beside the turn
+---@class Wraith.ChangeDetails what a prepared change does to its file. behind wraith.capabilities.tool_change
+---@field kind 'diff'
+---@field path string where the file really is
+---@field text string the unified diff, at most 64 KiB of it
+---@field cut? boolean text is not the whole diff
+---@field added? integer lines
+---@field removed? integer lines
 ---@class Wraith.GateData private values are references
 ---@field id string of the call
 ---@field tool string
@@ -80,7 +87,7 @@ function wraith.hooks.remove(id) end
 ---@field session string the conversation that made the call; ctx.session may be another one
 ---@field turn string the same for every call until the user sends another prompt
 ---@field directory string
----@field details? Wraith.CommandDetails|Wraith.PreparedDetails
+---@field details? Wraith.CommandDetails|Wraith.PreparedDetails|Wraith.ChangeDetails
 ---@field changed? string who changed the call since the assistant made it: the name of a gate, or the user
 ---@field edited? boolean the call is exactly what the user saved with replace and asked
 ---@field unfit? { reason: string, arguments?: table } what the user saved last, which cannot run
@@ -286,8 +293,13 @@ function wraith.providers.unregister(name) end
 ---@field text string
 ---@field timeout_ms? integer 1..86400000, the user's own setting by default
 ---@field background? boolean the assistant does not wait for it
+---@class Wraith.PreparedChange a file the workspace writes once every gate allowed it and run has finished. behind wraith.capabilities.tool_change
+---@field path string absolute, or relative to the directory of the call
+---@field content string the whole new text, at most 1 MiB
+---@field expect? string the state of the file the text was made from
 ---@class Wraith.PreparedCall
 ---@field details? Wraith.PreparedDetails|Wraith.PreparedCommand shown to the gates and in the full request
+---@field change? Wraith.PreparedChange in place of details, for a tool answered in place
 ---@field state? Wraith.JSON given back to run as ctx.data.state
 ---@class Wraith.ToolPreview
 ---@field subject? string JSON pointer to the preview label

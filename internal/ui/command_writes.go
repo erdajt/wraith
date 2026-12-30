@@ -2,7 +2,6 @@ package ui
 
 import (
 	"fmt"
-	"strings"
 
 	"github.com/erdajt/wraith/internal/session"
 )
@@ -30,8 +29,8 @@ func (a *App) writeRows(id string) []session.Message {
 		}
 		counts := fmt.Sprintf("+%d −%d", write.added, write.removed)
 		unified := a.Variables.Redact(write.unified)
-		if len(unified) > diffKept {
-			unified = unified[:strings.LastIndexByte(unified[:diffKept], '\n')+1] + "… the rest of the diff is not kept"
+		if kept, cut := shortDiff(unified); cut {
+			unified = kept + diffCut
 		}
 		evidence := session.Evidence{Kind: "wrote", Title: a.Variables.Redact(what + name + " · " + counts), Output: a.Variables.Redact(name + ": " + counts + " lines"), Diff: unified, Target: write.path}
 		rows = append(rows, evidence.Message())

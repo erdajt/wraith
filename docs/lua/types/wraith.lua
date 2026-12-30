@@ -106,6 +106,7 @@ wraith.capabilities = {
 	tool_long = true,
 	tool_prepare = true,
 	tool_commands = true,
+	tool_change = true,
 	tool_hides = true,
 	tool_rest = true,
 	tool_changed = true,

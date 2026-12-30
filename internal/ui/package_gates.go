@@ -31,6 +31,9 @@ type callDetails struct {
 	Shell      string `json:"shell,omitempty"`
 	Timeout    string `json:"timeout,omitempty"`
 	Background bool   `json:"background,omitempty"`
+	Added      int    `json:"added,omitempty"`
+	Removed    int    `json:"removed,omitempty"`
+	Cut        bool   `json:"cut,omitempty"`
 }
 
 // gateData is a call as a gate of a package sees it. private values are references: what a gate is told may leave the
@@ -99,13 +102,20 @@ func (a *App) preparation(runtime *plugin.Runtime, definition plugin.ToolDefinit
 				if err == nil {
 					err = prepared.find(data)
 				}
+				if c := prepared.change; err == nil && c != nil {
+					if err := a.prepareChange(c); err != nil {
+						return settle(decision{Verdict: "deny", failed: err}, nil)
+					}
+					prepared.details = &callDetails{Kind: "diff", Text: c.unified, Path: c.target, Added: c.added, Removed: c.removed}
+				}
 				return settle(decision{Verdict: "allow"}, err)
 			})
 		},
 	}
 }
 
-// find takes what a tool found out about its call. a command is shown with everything it would run with.
+// find takes what a tool found out about its call. a command is shown with everything it would run with, and a change to
+// a file by what the workspace makes of it.
 func (p *preparedCall) find(data json.RawMessage) error {
 	var found struct {
 		Details *struct {
@@ -115,15 +125,16 @@ func (p *preparedCall) find(data json.RawMessage) error {
 			TimeoutMS  int64  `json:"timeout_ms"`
 			Background bool   `json:"background"`
 		} `json:"details"`
-		State json.RawMessage `json:"state"`
+		Change *fileChange     `json:"change"`
+		State  json.RawMessage `json:"state"`
 	}
 	err := json.Unmarshal(data, &found)
 	d := found.Details
-	if err != nil || d != nil && (!slices.Contains([]string{"command", "text", "diff", "read"}, d.Kind) || d.TimeoutMS < 0 || d.TimeoutMS > delegatedTimeout.Milliseconds()) {
+	if err != nil || d != nil && (!slices.Contains([]string{"command", "text", "diff", "read"}, d.Kind) || d.TimeoutMS < 0 || d.TimeoutMS > delegatedTimeout.Milliseconds()) || found.Change != nil && (d != nil || !p.definition.Inline) {
 		return errors.New("it gave no valid answer")
 	}
 
-	p.details, p.state = nil, found.State
+	p.details, p.change, p.state = nil, found.Change, found.State
 	if d == nil {
 		return nil
 	}
@@ -189,6 +200,9 @@ func (a *App) gateData(call *pendingCall) ([]byte, error) {
 		shown := *details
 		for _, text := range []*string{&shown.Text, &shown.Path, &shown.Directory, &shown.Shell} {
 			*text = a.Variables.Redact(*text)
+		}
+		if call.prepared.change != nil {
+			shown.Text, shown.Cut = shortDiff(shown.Text)
 		}
 		data.Details = &shown
 	}

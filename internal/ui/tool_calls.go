@@ -134,6 +134,7 @@ type preparedCall struct {
 	schema     *modeltool.Schema
 	arguments  json.RawMessage
 	details    *callDetails
+	change     *fileChange
 	state      json.RawMessage
 	err        error
 }

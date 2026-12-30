@@ -151,6 +151,10 @@ func (a *App) makeCall(pending *pendingCall, budget int, run toolRun) tea.Cmd {
 		answer := evidence
 		answer.Output, answer.Title, answer.Error = r.text, r.summary, r.failure
 		answer.Detail, answer.Facts = r.row.Detail, r.row.Facts
+		if prepared := pending.prepared.change; prepared != nil && r.failure == "" {
+			change := *prepared
+			r.change = &change
+		}
 		return toolReplyMsg{call: call, evidence: &answer, change: r.change, read: r.read, job: r.job, rest: r.rest}
 	}
 

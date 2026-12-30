@@ -188,8 +188,8 @@ func observeCapturedCommand(history session.FileHistory, identity captureIdentit
 			unified, _, _ = diff.Unified(privateBefore, privateAfter, 3)
 		}
 		unified = values.Redact(unified)
-		if len(unified) > diffKept {
-			unified = unified[:strings.LastIndexByte(unified[:diffKept], '\n')+1] + "… the rest of the diff is not kept"
+		if kept, cut := shortDiff(unified); cut {
+			unified = kept + diffCut
 		}
 		result.writes = append(result.writes, fileWrite{path: record.Path, existed: record.Before.State.Exists, label: values.Redact(record.Path), unified: unified, added: added, removed: removed})
 	}

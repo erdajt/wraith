@@ -305,6 +305,7 @@ func (a *App) goOn(call *toolCall) bool {
 		answer = toolResult{text: call.meanwhile.Text, summary: call.meanwhile.Summary, row: call.meanwhile.Row}
 	}
 	reply := call.reply(answer)
+	reply.change = nil
 	call.early, call.result = true, &reply
 	call.cancel()
 	return true

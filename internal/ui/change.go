@@ -18,6 +18,7 @@ import (
 const (
 	changeLimit = 1 << 20
 	diffKept    = 64 << 10
+	diffCut     = "… the rest of the diff is not kept"
 )
 
 // fileChange is a change to a file a tool proposes: the whole text the file is to hold, and the state of the file the
@@ -118,6 +119,14 @@ func (a *App) prepareChange(c *fileChange) error {
 	return nil
 }
 
+// shortDiff keeps the lines of a diff that are saved and shown to gates, and reports whether any were left out.
+func shortDiff(unified string) (string, bool) {
+	if len(unified) <= diffKept {
+		return unified, false
+	}
+	return unified[:strings.LastIndexByte(unified[:diffKept], '\n')+1], true
+}
+
 // changeAsks says whether the user decides on a change to a file, and why when auto mode leaves it to them.
 // manual mode asks for every change and dangerous mode for none. auto mode makes a change inside the working
 // directory itself and asks for one outside it, to git's own files or to wraith's configuration. a working
@@ -152,14 +161,16 @@ func (a *App) changeAsks(target string) (bool, string) {
 }
 
 // approveChange is the hook that puts a proposed change to whoever decides on it: nobody, or the user. it comes last
-// and works out the change as the hooks before it left it, so what is decided on is what is written.
+// and works out a change that was not prepared as the hooks before it left it, so what is decided on is what is written.
 func (a *App) approveChange(_ context.Context, reply toolReplyMsg, settle func(toolReplyMsg, decision, error) tea.Cmd) tea.Cmd {
 	c := reply.change
 	if c == nil {
 		return settle(reply, decision{Verdict: "allow"}, nil)
 	}
-	if err := a.prepareChange(c); err != nil {
-		return settle(refused(reply, err.Error()), decision{Verdict: "allow"}, nil)
+	if !c.prepared {
+		if err := a.prepareChange(c); err != nil {
+			return settle(refused(reply, err.Error()), decision{Verdict: "allow"}, nil)
+		}
 	}
 	asks, concern := a.changeAsks(c.target)
 	if !asks {
@@ -243,8 +254,8 @@ func (a *App) finishChange(result toolReplyMsg, outcome fileMutation) tea.Cmd {
 	}
 	done.Title += fmt.Sprintf(" · +%d −%d", c.added, c.removed)
 	done.Diff = a.Variables.Redact(c.unified)
-	if len(done.Diff) > diffKept {
-		done.Diff = done.Diff[:strings.LastIndexByte(done.Diff[:diffKept], '\n')+1] + "… the rest of the diff is not kept"
+	if kept, cut := shortDiff(done.Diff); cut {
+		done.Diff = kept + diffCut
 	}
 	if c.edited {
 		done.Output += "\nthe user changed your text before saving it, so the file does not hold exactly what you wrote: read it before you change it again."

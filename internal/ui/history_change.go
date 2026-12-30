@@ -181,7 +181,7 @@ func (a *App) capturedChangeCurrent(operation *historyOperation) bool {
 			return nil
 		}
 
-		current = work.authorized || change.standing == nil || change.standing()
+		current = work.authorized || a.permitted(a.taken()) && (change.standing == nil || change.standing())
 		return nil
 	})
 	select {
