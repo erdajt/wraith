@@ -98,30 +98,34 @@ func TestAModelThatFillsEveryContextIsNotCalledForEver(t *testing.T) {
 	}
 }
 
-// TestAFullContextIsCompactedBeforeACutReplyGoesOn asks the user in manual mode, with a way to say what must
-// be kept that reaches the archivist, and compacts unasked in auto mode.
+// TestAFullContextIsCompactedBeforeACutReplyGoesOn asks the user where a gate says that they follow, with a way to say
+// what must be kept that reaches the archivist, and where nothing decides. it compacts unasked where a gate decides
+// by itself.
 func TestAFullContextIsCompactedBeforeACutReplyGoesOn(t *testing.T) {
-	full := func(t *testing.T, mode string, changes ...func(*App)) (*App, *[]string) {
+	full := func(t *testing.T, gate string) (*App, *[]string) {
 		a := fixture(t)
 		seen := instructed(a)
-		a.Config.ReplyLimit, a.Config.Execution.Mode = 0, mode
+		if gate != "" {
+			loadPlugins(t, a, gate)
+			seen = instructed(a)
+		}
+		a.Config.ReplyLimit = 0
 		for range 4 {
 			a.Session.Messages = append(a.Session.Messages, session.Message{Role: "user", Content: strings.Repeat("evidence ", 120)}, session.Message{Role: "assistant", Content: strings.Repeat("finding ", 120)})
 		}
 		a.Session.Messages = append(a.Session.Messages, session.Message{Role: "user", Content: "write it all out"})
 		a.Config.Context = a.chatUsed() + 400
 		a.generation, a.agentStopped, a.busy = session.ID(), false, true
-		for _, change := range changes {
-			change(a)
-		}
 		a.Update(endedForLength(a, "half of it"))
 		return a, seen
 	}
 
-	t.Run("manual", func(t *testing.T) {
-		a, seen := full(t, "manual")
+	const decides = `wraith.gates.add("ask", function() return { decision = "allow" } end`
+
+	t.Run("the user follows", func(t *testing.T) {
+		a, seen := full(t, decides+`, { attended = true })`)
 		if a.popup == nil || a.popup.Kind != "overflow" || a.compacting || len(a.popup.Items) != 3 || a.popup.Items[1].Value != "notes" {
-			t.Fatalf("manual mode did not ask before compacting, or offers no notes: %+v · %q", a.popup, a.notice)
+			t.Fatalf("the user was not asked before compacting, or offers no notes: %+v · %q", a.popup, a.notice)
 		}
 		a.popup.Index = 1
 		a.key(tea.KeyMsg{Type: tea.KeyEnter})
@@ -139,40 +143,32 @@ func TestAFullContextIsCompactedBeforeACutReplyGoesOn(t *testing.T) {
 		}
 	})
 
-	for _, mode := range []string{"auto", "dangerous"} {
-		t.Run(mode, func(t *testing.T) {
-			a, _ := full(t, "manual", func(a *App) {
-				if a.dangerous = mode == "dangerous"; !a.dangerous {
-					a.Config.Execution.Mode = mode
-				}
-			})
-			if a.popup != nil || !a.compacting || !a.pendingAgent {
-				t.Fatalf("the user was asked, or nothing was compacted for the reply to go on: popup %+v · %q", a.popup, a.notice)
-			}
-			a.cancel()
-			drain(t, a)
-		})
-	}
+	t.Run("a gate decides by itself", func(t *testing.T) {
+		a, _ := full(t, decides+`)`)
+		if a.popup != nil || !a.compacting || !a.pendingAgent {
+			t.Fatalf("the user was asked, or nothing was compacted for the reply to go on: popup %+v · %q", a.popup, a.notice)
+		}
+		a.cancel()
+		drain(t, a)
+	})
 
-	t.Run("nothing leaves the turn to itself", func(t *testing.T) {
-		a, _ := full(t, "auto", func(a *App) { a.unattended = nil })
+	t.Run("nothing decides", func(t *testing.T) {
+		a, _ := full(t, "")
 		if a.popup == nil || a.popup.Kind != "overflow" || a.compacting {
 			t.Fatalf("the user was not asked: %+v · %q", a.popup, a.notice)
 		}
 	})
 }
 
-// TestTheThresholdAsksInEveryMode leaves a compaction there is still room without to the setting for compaction.
-func TestTheThresholdAsksInEveryMode(t *testing.T) {
-	for _, mode := range []string{"manual", "auto", "dangerous"} {
+// TestTheThresholdAsksWhoeverDecides leaves a compaction there is still room without to the setting for compaction.
+func TestTheThresholdAsksWhoeverDecides(t *testing.T) {
+	for _, gate := range []string{"", `wraith.gates.add("ask", function() return { decision = "allow" } end)`} {
 		a := fixture(t)
+		loadPlugins(t, a, gate)
 		a.Config.Compact.Threshold = 0
-		if a.dangerous = mode == "dangerous"; !a.dangerous {
-			a.Config.Execution.Mode = mode
-		}
 		a.settleContext()
 		if a.popup == nil || a.popup.Kind != "compact" || a.compacting {
-			t.Fatalf("%s: the user was not asked: %+v · %q", mode, a.popup, a.notice)
+			t.Fatalf("%q: the user was not asked: %+v · %q", gate, a.popup, a.notice)
 		}
 	}
 }

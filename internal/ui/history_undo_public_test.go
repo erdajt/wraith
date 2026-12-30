@@ -17,7 +17,7 @@ func TestPublicUndoHandsFailedOutcomeToRecoveryWithoutReplay(t *testing.T) {
 			path := initial.Records[2].Path
 			runWorkspace(t, a, a.runCommand("undo"), func(ctx context.Context, loop func(func() tea.Cmd)) error {
 				for step := range 3 {
-					ready, err := captureReady(ctx, a)
+					ready, err := captureReady(ctx, a, loop)
 					if err != nil {
 						return err
 					}
@@ -49,7 +49,7 @@ func TestPublicUndoHandsFailedOutcomeToRecoveryWithoutReplay(t *testing.T) {
 				if problem != nil {
 					return problem
 				}
-				ready, err := captureReady(ctx, a)
+				ready, err := captureReady(ctx, a, loop)
 				if err != nil {
 					return err
 				}

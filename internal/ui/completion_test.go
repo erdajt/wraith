@@ -43,7 +43,7 @@ func TestCompletionDoesNotInterceptTextSearchOrArguments(t *testing.T) {
 
 	a.Prompt.Set("/mo")
 
-	if choices, _, active := a.completions(); !active || len(choices) != 2 {
+	if choices, _, active := a.completions(); !active || len(choices) != 1 {
 		t.Fatal("partial command did not complete")
 	}
 

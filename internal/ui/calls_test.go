@@ -19,48 +19,18 @@ func failCompaction(a *App) {
 	a.Update(workMsg{compactMsg{a.conversation, session.Session{}, "", errors.New("no memory")}})
 }
 
-// TestFailedCompactionTakesTheQuestionOfItsCallAlong leaves no question about a file without the call that asked it.
+// TestFailedCompactionTakesTheQuestionOfItsCallAlong leaves no question without the call that asked it, and answers that
+// once.
 func TestFailedCompactionTakesTheQuestionOfItsCallAlong(t *testing.T) {
-	a, _ := readable(t, "blocks")
-	runWorkspace(t, a, peek(a, true), func(ctx context.Context, loop func(func() tea.Cmd)) error {
-		return settled(ctx, loop, func() bool { return a.quiet() })
-	})
-	before := len(a.Session.Messages)
+	a := askingApp(t)
+	a.Prompt.Set("half a thought")
+	id := asksAbout(t, a, "alpha")
 	failCompaction(a)
-	if a.held != nil || a.taken() != nil || !a.agentStopped || !a.canContinue() {
+	if a.held != nil || a.taken() != nil || !a.agentStopped {
 		t.Fatalf("the question outlived its call: held=%v call=%v", a.held != nil, a.taken() != nil)
 	}
-	for _, m := range a.Session.Messages[before:] {
-		if strings.Contains(m.Content, "its reply was not kept") {
-			t.Fatalf("a file that was never given is told as a reply that was lost: %q", m.Content)
-		}
-	}
-}
-
-// TestFailedCompactionTellsOfARequestAboutAFile answers the call once when nobody decided on it any more.
-func TestFailedCompactionTellsOfARequestAboutAFile(t *testing.T) {
-	for want, waiting := range map[string]func(*testing.T) *App{
-		"the file the last tool call asked to read was not given to you: compaction failed before it was decided on": func(t *testing.T) *App {
-			a, _ := readable(t, "blocks")
-			runWorkspace(t, a, peek(a, true), func(ctx context.Context, loop func(func() tea.Cmd)) error {
-				return settled(ctx, loop, func() bool { return a.quiet() })
-			})
-			return a
-		},
-		"the change the last tool call asked for was not made: compaction failed before it was decided on": func(t *testing.T) *App {
-			a, _ := changing(t, "blocks")
-			runWorkspace(t, a, put(a, "notes.txt", "after"), func(ctx context.Context, loop func(func() tea.Cmd)) error {
-				return settled(ctx, loop, func() bool { return a.quiet() })
-			})
-			return a
-		},
-	} {
-		a := waiting(t)
-		id := a.taken().ID
-		failCompaction(a)
-		if told := answersTo(a.Session, id); len(told) != 1 || !strings.Contains(told[0].Content, want) || a.held != nil || a.taken() != nil || !a.agentStopped {
-			t.Fatalf("%q was not told once: %+v", want, told)
-		}
+	if told := answersTo(a.Session, id); len(told) != 1 || !strings.Contains(told[0].Content, "compaction failed") {
+		t.Fatalf("the call was not answered once: %+v", told)
 	}
 }
 
@@ -92,38 +62,22 @@ func TestACallNobodyMakesRoomForIsAnswered(t *testing.T) {
 
 // TestKeepingALongPromptLeavesWhatWaitsAlone declines to compact for a prompt, which no waiting request is about.
 func TestKeepingALongPromptLeavesWhatWaitsAlone(t *testing.T) {
-	a, _ := changing(t, "blocks")
-	runWorkspace(t, a, put(a, "notes.txt", "after"), func(ctx context.Context, loop func(func() tea.Cmd)) error {
-		return settled(ctx, loop, func() bool { return a.quiet() })
-	})
-	id := a.taken().ID
+	a := askingApp(t)
+	a.Prompt.Set("half a thought")
+	id := asksAbout(t, a, "alpha")
 	a.pendingPrompt = "a long prompt"
 	a.declineOverflow()
-	if a.pendingPrompt != "" || a.taken() == nil || !a.quiet() || a.offered() == nil || len(answersTo(a.Session, id)) != 0 {
-		t.Fatalf("the waiting change went with the prompt: %+v", a.Session.Messages)
-	}
-}
-
-// TestDecliningToCompactKeepsACommandOfTheUser leaves its question where it can still be opened.
-func TestDecliningToCompactKeepsACommandOfTheUser(t *testing.T) {
-	a := held(t)
-	requests(a)
-	a.proposal = &proposal{Command: "printf mine"}
-	a.held = a.commandQuestion("command approval", "", a.approveProposal)
-	a.declineOverflow()
-	if a.taken() != nil || a.proposal == nil || a.held == nil {
-		t.Fatal("the user's command was left without its question")
+	if a.pendingPrompt != "" || a.taken() == nil || a.held == nil || len(answersTo(a.Session, id)) != 0 {
+		t.Fatalf("the waiting request went with the prompt: %+v", a.Session.Messages)
 	}
 }
 
 // TestFailedCompactionTellsOfAFileThatWasChanged says to read a file again when the reply about its change is lost.
 func TestFailedCompactionTellsOfAFileThatWasChanged(t *testing.T) {
-	a, _ := changing(t, "manual")
-	runWorkspace(t, a, put(a, "notes.txt", "after"), func(ctx context.Context, loop func(func() tea.Cmd)) error {
-		if err := offeredChange(ctx, loop, a); err != nil {
-			return err
-		}
-		loop(func() tea.Cmd { a.visualMode = "v"; return a.changeAction("apply") })
+	a, _ := changing(t)
+	start := put(a, "notes.txt", "after")
+	a.visualMode = "v"
+	runWorkspace(t, a, start, func(ctx context.Context, loop func(func() tea.Cmd)) error {
 		return settled(ctx, loop, func() bool {
 			return a.historyWork == nil && a.made() != nil && a.made().result != nil && a.made().result.change.settled
 		})
@@ -152,15 +106,13 @@ func TestNoAnswerStartsWhileACallIsOut(t *testing.T) {
 	}
 }
 
-// TestClearClosesTheQuestionOfTheConversationBefore does not leave a dialog about a file of another conversation.
+// TestClearClosesTheQuestionOfTheConversationBefore does not leave a dialog about a call of another conversation.
 func TestClearClosesTheQuestionOfTheConversationBefore(t *testing.T) {
-	a, _ := changing(t, "manual")
-	runWorkspace(t, a, put(a, "notes.txt", "after"), func(ctx context.Context, loop func(func() tea.Cmd)) error {
-		return offeredChange(ctx, loop, a)
-	})
-	a.sessionCommand("clear", "")
+	a := askingApp(t)
+	asksAbout(t, a, "alpha")
+	plays(t, a, a.sessionCommand("clear", ""), "the end of the question", func() bool { return a.asking() == nil })
 	if a.popup != nil || a.held != nil || a.taken() != nil || len(a.Session.Messages) != 0 {
-		t.Fatalf("the question is still open: popup=%v held=%v", a.popup != nil, a.held != nil)
+		t.Fatalf("the question is still open: %+v held=%v %q", a.popup, a.held != nil, a.notice)
 	}
 }
 

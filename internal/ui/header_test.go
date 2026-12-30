@@ -11,8 +11,11 @@ import (
 )
 
 func TestCompactHeaderKeepsExecutionAndFitsNativeModelPolicy(t *testing.T) {
-	a := fixture(t)
+	a := pluginFixture(t, `
+wraith.commands.create("calm", function() wraith.status.set("mode", { text = "MANUAL", header = "second" }) end)
+wraith.commands.create("alarm", function() wraith.status.set("mode", { text = "DANGEROUS", header = "warn" }) end)`)
 	a.height = 18
+	applyPluginEvents(t, a, a.runCommand("calm"))
 	a.Session.Messages = []session.Message{{Role: "user", Content: "body starts here"}}
 	for _, tt := range []struct {
 		width int
@@ -43,7 +46,8 @@ func TestCompactHeaderKeepsExecutionAndFitsNativeModelPolicy(t *testing.T) {
 			t.Fatalf("auto model boundary at width %d: %q", tt.width, row)
 		}
 	}
-	a.width, a.connected, a.dangerous = 50, true, true
+	applyPluginEvents(t, a, a.runCommand("alarm"))
+	a.width, a.connected = 50, true
 	a.Config.Provider = "界\n\x1b[31m" + strings.Repeat("provider", 20)
 	a.Session.Model = "界é\n\x1b[31mmodel"
 	a.Config.Appearance.HeaderModel = "show"
@@ -61,7 +65,12 @@ func TestCompactHeaderKeepsExecutionAndFitsNativeModelPolicy(t *testing.T) {
 }
 
 func TestCompactHeaderOwnershipDoesNotInferFooterContents(t *testing.T) {
-	a := pluginFixture(t, `assert(wraith.capabilities.compact_header)`)
+	a := pluginFixture(t, `assert(wraith.capabilities.compact_header)
+package.preload.mode = function() return { setup = function()
+ wraith.commands.create("alarm", function() wraith.status.set("mode", { text = "DANGEROUS", header = "warn" }) end)
+end } end
+wraith.plugins.load("mode")`)
+	applyPluginEvents(t, a, a.runCommand("alarm"))
 	a.width, a.height = 90, 28
 	regionFixture(t, a, "core", plugin.SurfaceRegion{Slot: "footer", Lines: []string{"unrelated footer"}})
 	if row := strings.Split(ansi.Strip(a.View()), "\n")[0]; !strings.Contains(row, "test-model") {
@@ -77,7 +86,7 @@ func TestCompactHeaderOwnershipDoesNotInferFooterContents(t *testing.T) {
 	if row := strings.Split(ansi.Strip(a.View()), "\n")[0]; !strings.Contains(row, "test-model") {
 		t.Fatal("header unload did not restore native model beside unrelated footer")
 	}
-	a.width, a.dangerous = 50, true
+	a.width = 50
 	for _, corner := range []string{strings.Repeat("界", 30), ""} {
 		regionFixture(t, a, "core", plugin.SurfaceRegion{Slot: "status", Lines: []string{corner}})
 		if row := strings.Split(ansi.Strip(a.View()), "\n")[0]; !strings.Contains(row, "DANGEROUS") || strings.Contains(row, "INSERT") || ansi.StringWidth(row) != 50 {

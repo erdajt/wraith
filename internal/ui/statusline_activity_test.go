@@ -39,16 +39,13 @@ func TestStatuslineActivityUsesPublishedWorkAndDecisions(t *testing.T) {
 		return settled(ctx, loop, func() bool { return a.made() != nil && a.made().result != nil })
 	})
 
-	for _, kind := range []string{"read", "create"} {
-		if kind == "read" {
-			a.made().result = &toolReplyMsg{read: &fileRead{Path: "main.py", settle: func(decision) tea.Cmd { return nil }}}
-		} else {
-			a.made().result = &toolReplyMsg{change: &fileChange{Path: "main.py", prepared: true}}
-		}
-		told(t, a)
-		if line := strings.TrimSpace(footer(a)); line != kind+" main.py · waiting for approval" {
-			t.Fatalf("approval lost authoritative activity: %q", line)
-		}
+	a.cancelCall()
+	var w waits
+	a.gates = []gate{w.gate()}
+	makes(a, "lookup", gatedCalls["lookup"])
+	told(t, a)
+	if line := strings.TrimSpace(footer(a)); line != "waiting for the slow check" {
+		t.Fatalf("a question lost its activity: %q", line)
 	}
 
 	a.cancelCall()

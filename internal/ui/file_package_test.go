@@ -10,23 +10,19 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
-	"github.com/erdajt/wraith/internal/plugin"
 	"github.com/erdajt/wraith/internal/session"
 )
 
 // filing is a conversation in the middle of a turn, in a mode and a directory of its own, whose assistant has the shipped
-// file tools and whose calls the shipped approval decides on.
-func filing(t *testing.T, mode string) *App {
+// tools for files and commands and whose calls the shipped approval decides on.
+func filing(t *testing.T, mode string, lua ...string) *App {
 	t.Helper()
-	if os.Getenv("WRAITH_QUILL_SOURCE") == "" || os.Getenv("WRAITH_APPROVAL_SOURCE") == "" {
-		t.Skip("WRAITH_QUILL_SOURCE and WRAITH_APPROVAL_SOURCE name no packages")
-	}
 	a := pluginFixture(t, fmt.Sprintf(`
 wraith.plugins.load("quill", {}, { name = "quill" })
-wraith.plugins.load("wraith.approval", { mode = %q }, { name = "approval" })`, mode),
-		plugin.PackageRoot{Directory: os.Getenv("WRAITH_QUILL_SOURCE"), Namespaces: []string{"quill"}},
-		plugin.PackageRoot{Directory: os.Getenv("WRAITH_APPROVAL_SOURCE"), Namespaces: []string{"wraith.approval"}})
-	a.gates, a.returns = nil, nil
+wraith.plugins.load("wraith.approval", { mode = %q }, { name = "approval" })
+wraith.plugins.load("wraith.command", {}, { name = "command" })
+`, mode)+strings.Join(lua, "\n"),
+		append(commandRoots(t), shippedRoot(t, "quill", "WRAITH_QUILL_SOURCE", "quill"))...)
 	a.Config.Context, a.Info.ContextWindow = 1<<20, 1<<20
 	a.Directory = t.TempDir()
 	a.Config.Terminal.Directory, a.Session.Directory = a.Directory, a.Directory

@@ -40,15 +40,16 @@ func TestShippedTasksDrawWhatRunsAboveThePrompt(t *testing.T) {
 				}
 				loop(func() tea.Cmd {
 					body = a.bodyHeight()
-					a.approve(proposal{Command: "sleep 30", Title: "scan the lab", Continue: true})
-					id = a.proposal.launch.ID
-					return a.runApproved()
+					return requestsTool(a, "request_command", requesting("sleep 30", `,"title":"scan the lab"`))
 				})
+				if err = choosing(ctx, loop, a, []string{"run"}); err != nil {
+					return err
+				}
 				if err = settled(ctx, loop, func() bool { return strings.Contains(strip(), "scan the lab") }); err != nil {
 					return err
 				}
 				loop(func() tea.Cmd {
-					waited, screen = strip(), ansi.Strip(a.View())
+					waited, screen, id = strip(), ansi.Strip(a.View()), a.jobs.Snapshot()[0].Record.ID
 					activityRow = a.geometry().activityRow
 					return a.key(tea.KeyMsg{Type: tea.KeyCtrlB})
 				})
@@ -92,44 +93,38 @@ func TestShippedTasksLeaveNothingOfACommandThatEndsAtOnce(t *testing.T) {
 	}
 	var waited string
 	runWorkspace(t, a, ready, func(ctx context.Context, loop func(func() tea.Cmd)) (err error) {
-		var id string
+		if err = settled(ctx, loop, func() bool { return offered(a, "request_command") && offered(a, "task_output") }); err != nil {
+			return err
+		}
 		loop(func() tea.Cmd {
-			a.approve(proposal{Command: "sleep 30", Title: "scan the lab", Continue: true})
-			id = a.proposal.launch.ID
-			return a.runApproved()
+			return requestsTool(a, "request_command", requesting("sleep 30", `,"title":"scan the lab"`))
 		})
+		if err = choosing(ctx, loop, a, []string{"run"}); err != nil {
+			return err
+		}
 		if err = settled(ctx, loop, func() bool { return strings.Contains(strip(), "scan the lab") }); err != nil {
 			return err
 		}
 		loop(func() tea.Cmd {
 			waited = strip()
-			a.cancelJob(id)
+			a.cancelJob(a.jobs.Snapshot()[0].Record.ID)
 			return nil
 		})
 		if err = settled(ctx, loop, func() bool { return a.activityHeight() == 0 }); err != nil {
 			return err
 		}
 		for range 6 {
-			var admission error
-			if err = settled(ctx, loop, func() bool {
-				if a.busy || a.proposal != nil || a.popup != nil {
-					return false
-				}
-				a.approve(proposal{Command: "true", Title: "delete hi file", Continue: true})
-				if a.proposal == nil {
-					admission = fmt.Errorf("the command was not put up for approval: %q", a.notice)
-				} else {
-					id = a.proposal.launch.ID
-				}
-				return true
-			}); err != nil {
+			if err = settled(ctx, loop, func() bool { return rested(a) }); err != nil {
 				return fmt.Errorf("the turn before did not come to rest: %w", err)
 			}
-			if admission != nil {
-				return admission
+			loop(func() tea.Cmd {
+				quiet(a)
+				return requestsTool(a, "request_command", requesting("true", `,"title":"delete hi file"`))
+			})
+			if err = choosing(ctx, loop, a, []string{"run"}); err != nil {
+				return err
 			}
-			loop(a.runApproved)
-			if _, err = finished(ctx, a, id); err != nil {
+			if err = settled(ctx, loop, func() bool { return rested(a) }); err != nil {
 				return err
 			}
 			if err = settled(ctx, loop, func() bool { return a.activityHeight() == 0 }); err != nil {

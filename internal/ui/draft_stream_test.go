@@ -16,12 +16,14 @@ import (
 )
 
 func TestDraftStreamRefreshesBeforeNativeCompletion(t *testing.T) {
-	a := fixture(t)
+	a := pluginFixture(t, `
+wraith.plugins.load("wraith.approval", { mode = "manual" }, { name = "approval" })
+wraith.plugins.load("wraith.command", {}, { name = "command" })`, commandRoots(t)...)
 	a.Config.Provider, a.Session.Provider = "openai", "openai"
 	profile := a.Config.Providers["openai"]
 	profile.APIKey = "fixture"
 	a.Config.Providers["openai"] = profile
-	a.Config.Animations, a.Config.Execution.Mode = false, "manual"
+	a.Config.Animations = false
 	a.Client = a.providerClient(a.Config)
 	chunks, written := make(chan string), make(chan struct{})
 	opened := false
@@ -62,7 +64,7 @@ func TestDraftStreamRefreshesBeforeNativeCompletion(t *testing.T) {
 		priorProse := ""
 		var inspected *menu
 		var inspectedReader *reader
-		var request *proposal
+		var request session.Call
 		for i, chunk := range []string{
 			`{"choices":[{"delta":{"content":"before\n","tool_calls":[{"index":0,"id":"one","function":{"name":"request_command","arguments":"{\"command\":\"printf "}}]}}]}`,
 			`{"choices":[{"delta":{"tool_calls":[{"index":0,"function":{"arguments":"ready"}}]}}]}`,
@@ -152,14 +154,14 @@ func TestDraftStreamRefreshesBeforeNativeCompletion(t *testing.T) {
 		}
 		close(chunks)
 		if err := settled(ctx, loop, func() bool {
-			return !a.busy && a.drafts.status == "generated" && a.drafts.text == "before\nafter\n" && a.proposal != nil && a.popup == nil && a.held != nil && a.inspection == inspected && a.inspection.Preview.status == "generated" && len(a.jobs.Snapshot()) == 0
+			return !a.busy && a.drafts.status == "generated" && a.drafts.text == "before\nafter\n" && a.taken() != nil && a.popup == nil && a.held != nil && a.inspection == inspected && a.inspection.Preview.status == "generated" && len(a.jobs.Snapshot()) == 0
 		}); err != nil {
 			return err
 		}
 		var selectionFailure error
 		loop(func() tea.Cmd {
 			status := a.statusSnapshot()
-			if status["working"] != false || status["activity"] != "command · waiting for approval" {
+			if status["working"] != false || status["activity"] != "request_command · waiting for approval" {
 				selectionFailure = errors.New("generated request retained active preparation status at approval")
 			}
 			_, cmd := a.Update(key("y"))
@@ -172,13 +174,13 @@ func TestDraftStreamRefreshesBeforeNativeCompletion(t *testing.T) {
 			return selectionFailure
 		}
 		loop(func() tea.Cmd {
-			request = a.proposal
+			request = a.taken().Call
 			a.key(key(":"))
 			a.key(key("q"))
 			return a.key(tea.KeyMsg{Type: tea.KeyEnter})
 		})
 		return settled(ctx, loop, func() bool {
-			return a.inspection == nil && a.proposal != nil && a.proposal.Command == request.Command && a.proposal.Reason == request.Reason && a.proposal.Source == request.Source && a.proposal.Continue == request.Continue && a.proposal.launch.Session == a.Session.ID && a.proposal.launch.Generation == a.generation && a.popup != nil && a.popup.Kind == "approval"
+			return a.inspection == nil && a.taken() != nil && a.taken().ID == request.ID && string(a.taken().Arguments) == string(request.Arguments) && a.asking() != nil
 		})
 	})
 	select {

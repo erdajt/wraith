@@ -53,171 +53,62 @@ func runCapturedEditor(t *testing.T, a *App, first tea.Cmd, work func(context.Co
 	}
 }
 
-func TestCapturedEditorProposalAndHistoricalFile(t *testing.T) {
-	for _, kind := range []string{"change", "file"} {
-		t.Run(kind, func(t *testing.T) {
-			a, seen := changing(t, "manual")
-			a.reading, a.agentStopped = true, true
-			a.Config.Editor = []string{"sh", "-c", `printf 'edited\n' > "$1"`, "editor"}
-			path := filepath.Join(a.Directory, "notes.txt")
-			if err := os.WriteFile(path, []byte("original"), 0o640); err != nil {
-				t.Fatal(err)
-			}
-			var first tea.Cmd
-			if kind == "change" {
-				first = put(a, "notes.txt", "proposed")
-			} else {
-				first = a.edit("file", "", path, -1)
-			}
-			var edit editedMsg
-			runCapturedEditor(t, a, first, func(ctx context.Context, loop func(func() tea.Cmd), edits <-chan editedMsg) error {
-				if kind == "change" {
-					select {
-					case message := <-a.events:
-						reply, ok := message.(toolReplyMsg)
-						if !ok {
-							return errors.New("expected actual Lua proposal")
-						}
-						loop(func() tea.Cmd {
-							a.finishCall(reply)
-							return a.changeAction("edit")
-						})
-					case <-ctx.Done():
-						return ctx.Err()
-					}
-				}
-				select {
-				case edit = <-edits:
-				case <-ctx.Done():
-					return ctx.Err()
-				}
-				prepared, err := captureReady(ctx, a)
-				if err != nil {
-					return err
-				}
-				data, err := os.ReadFile(path)
-				if err != nil || string(data) != "original" {
-					return errors.New("editor wrote before actor authorization")
-				}
-				if _, err := os.Stat(edit.File.Path); err != nil {
-					return errors.New("editor temp removed before durable outcome")
-				}
-				loop(func() tea.Cmd { return a.finishHistory(prepared) })
-				applied, err := captureReady(ctx, a)
-				if err != nil {
-					return err
-				}
-				loop(func() tea.Cmd {
-					cmd := a.finishHistory(applied)
-					a.Update(edit)
-					a.finishHistory(applied)
-					return cmd
-				})
-				if kind == "change" {
-					return sent(ctx, seen, "the user changed your text")
-				}
-				return nil
-			})
-
-			history, err := a.Store.FileHistory(a.Session.ID)
-			data, readErr := os.ReadFile(path)
-			info, statErr := os.Stat(path)
-			_, tempErr := os.Stat(edit.File.Path)
-			status := "settled"
-			if kind == "file" {
-				status = "invalidated"
-				if len(seen) != 0 || len(a.Session.Messages) != 1 || !strings.Contains(a.Session.Messages[0].Content, "read the files") {
-					t.Fatal("historical editor woke the model or lost its generic notice")
-				}
-			}
-			if err != nil || readErr != nil || statErr != nil || string(data) != "edited\n" || info.Mode().Perm() != 0o640 || !errors.Is(tempErr, os.ErrNotExist) || a.historyWork != nil || a.editorOrigin != nil || len(history.Records) != 1 || history.Records[0].Status != status {
-				t.Fatalf("editor outcome mismatch: history=%+v data=%q errors=%v/%v/%v/%v", history, data, err, readErr, statErr, tempErr)
-			}
-		})
-	}
-}
-
-func TestCapturedEditorReturnsLentProposalToChild(t *testing.T) {
-	a, _ := changing(t, "manual")
-	a.reading = true
+func TestCapturedEditorOfAHistoricalFile(t *testing.T) {
+	a, seen := changing(t)
+	a.reading, a.agentStopped = true, true
 	a.Config.Editor = []string{"sh", "-c", `printf 'edited\n' > "$1"`, "editor"}
-	seen := modelCalls(a, func(all string) string {
-		if strings.Contains(all, "the user changed your text") {
-			return "noted"
-		}
-		return "```wraith-tool\n{\"tool\":\"extension\",\"name\":\"put\",\"arguments\":{\"path\":\"notes.txt\",\"content\":\"proposed\"}}\n```"
-	})
-	a.Prompt.Set("root draft")
-	root := a.conversation
-	child, first, err := a.startConversation(conversationSpec{Prompt: "write", Label: "scout"}, nil)
-	if err != nil {
+	path := filepath.Join(a.Directory, "notes.txt")
+	if err := os.WriteFile(path, []byte("original"), 0o640); err != nil {
 		t.Fatal(err)
 	}
 	var edit editedMsg
-	runCapturedEditor(t, a, first, func(ctx context.Context, loop func(func() tea.Cmd), edits <-chan editedMsg) error {
-	asking:
-		for {
-			select {
-			case message := <-a.events:
-				loop(func() tea.Cmd { _, cmd := a.Update(message); return cmd })
-				if _, ok := message.(toolReplyMsg); ok {
-					break asking
-				}
-			case <-ctx.Done():
-				return ctx.Err()
-			}
-		}
-
-		loop(func() tea.Cmd {
-			a.runCommand("pending")
-			if a.lent != child || child.popup == nil || child.popup.Kind != "change" {
-				err = errors.New("child proposal did not lend its permission")
-				return nil
-			}
-			return a.within(child, func() tea.Cmd { return a.changeAction("edit") })
-		})
-		if err != nil {
-			return err
-		}
+	runCapturedEditor(t, a, a.edit("file", "", path, -1), func(ctx context.Context, loop func(func() tea.Cmd), edits <-chan editedMsg) error {
 		select {
 		case edit = <-edits:
 		case <-ctx.Done():
 			return ctx.Err()
 		}
-		prepared, err := captureReady(ctx, a)
+		prepared, err := captureReady(ctx, a, loop)
+		if err != nil {
+			return err
+		}
+		data, err := os.ReadFile(path)
+		if err != nil || string(data) != "original" {
+			return errors.New("editor wrote before actor authorization")
+		}
+		if _, err := os.Stat(edit.File.Path); err != nil {
+			return errors.New("editor temp removed before durable outcome")
+		}
+		loop(func() tea.Cmd { return a.finishHistory(prepared) })
+		applied, err := captureReady(ctx, a, loop)
 		if err != nil {
 			return err
 		}
 		loop(func() tea.Cmd {
-			if edit.owner != child || a.lent != nil || a.shown != root || a.editorOrigin.owner != child || a.editorOrigin.invalid {
-				err = errors.New("unlending lost the original editor owner")
-				return nil
-			}
-			return a.finishHistory(prepared)
+			cmd := a.finishHistory(applied)
+			a.Update(edit)
+			a.finishHistory(applied)
+			return cmd
 		})
-		if err != nil {
-			return err
-		}
-		applied, err := captureReady(ctx, a)
-		if err != nil {
-			return err
-		}
-		loop(func() tea.Cmd { return a.finishHistory(applied) })
-		return sent(ctx, seen, "the user changed your text")
+		return nil
 	})
 
-	history, err := a.Store.FileHistory(root.Session.ID)
-	data, readErr := os.ReadFile(filepath.Join(a.Directory, "notes.txt"))
-	saved, saveErr := a.Store.Load(child.Session.ID)
-	if err != nil || readErr != nil || saveErr != nil || string(data) != "edited\n" || len(history.Records) != 1 || history.Records[0].Writer != child.Session.ID || history.Records[0].Status != "settled" || saved.FileHistory != root.Session.ID || a.Prompt.String() != "root draft" || len(root.Session.Messages) != 0 || a.lent != nil {
-		t.Fatalf("child editor settlement mismatch: history=%+v errors=%v/%v/%v", history, err, readErr, saveErr)
+	history, err := a.Store.FileHistory(a.Session.ID)
+	data, readErr := os.ReadFile(path)
+	info, statErr := os.Stat(path)
+	_, tempErr := os.Stat(edit.File.Path)
+	if len(seen) != 0 || len(a.Session.Messages) != 1 || !strings.Contains(a.Session.Messages[0].Content, "read the files") {
+		t.Fatal("historical editor woke the model or lost its generic notice")
+	}
+	if err != nil || readErr != nil || statErr != nil || string(data) != "edited\n" || info.Mode().Perm() != 0o640 || !errors.Is(tempErr, os.ErrNotExist) || a.historyWork != nil || a.editorOrigin != nil || len(history.Records) != 1 || history.Records[0].Status != "invalidated" {
+		t.Fatalf("editor outcome mismatch: history=%+v data=%q errors=%v/%v/%v/%v", history, data, err, readErr, statErr, tempErr)
 	}
 }
 
 func TestCapturedEditorInputRevocationAndReplacement(t *testing.T) {
 	for _, afterWrite := range []bool{false, true} {
 		t.Run(map[bool]string{false: "input restored before authorization", true: "replacement after write"}[afterWrite], func(t *testing.T) {
-			a, seen := changing(t, "manual")
+			a, seen := changing(t)
 			a.reading = true
 			a.Config.Editor = []string{"sh", "-c", `printf 'edited\n' > "$1"`, "editor"}
 			path := filepath.Join(a.Directory, "notes.txt")
@@ -232,13 +123,13 @@ func TestCapturedEditorInputRevocationAndReplacement(t *testing.T) {
 				case <-ctx.Done():
 					return ctx.Err()
 				}
-				ready, err := captureReady(ctx, a)
+				ready, err := captureReady(ctx, a, loop)
 				if err != nil {
 					return err
 				}
 				if afterWrite {
 					loop(func() tea.Cmd { return a.finishHistory(ready) })
-					ready, err = captureReady(ctx, a)
+					ready, err = captureReady(ctx, a, loop)
 					if err != nil {
 						return err
 					}
@@ -272,7 +163,7 @@ func TestCapturedEditorInputRevocationAndReplacement(t *testing.T) {
 						return ctx.Err()
 					}
 				}
-				ready, err = captureReady(ctx, a)
+				ready, err = captureReady(ctx, a, loop)
 				if err != nil {
 					return err
 				}
@@ -299,7 +190,7 @@ func TestCapturedEditorInputRevocationAndReplacement(t *testing.T) {
 }
 
 func TestCapturedEditorWaitsWithFrozenText(t *testing.T) {
-	a, seen := changing(t, "manual")
+	a, seen := changing(t)
 	a.reading = true
 	a.Config.Terminal.Directory = a.Directory
 	gate := filepath.Join(a.Directory, "release")
@@ -311,10 +202,9 @@ func TestCapturedEditorWaitsWithFrozenText(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer release.Close()
-	a.approve(proposal{Command: "read ready < release; printf command > command.txt", Background: true, Notify: true})
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
-	a.startCapturedCommand(*a.proposal, 16<<20, 128)
+	writing(t, a, "read ready < release; printf command > command.txt", "command.txt", true)
 	for range 2 {
 		ready, err := captureReady(ctx, a)
 		if err != nil {
@@ -350,7 +240,7 @@ func TestCapturedEditorWaitsWithFrozenText(t *testing.T) {
 		case <-ctx.Done():
 			return ctx.Err()
 		}
-		ready, err := captureReady(ctx, a)
+		ready, err := captureReady(ctx, a, loop)
 		if err != nil {
 			return err
 		}
@@ -382,7 +272,7 @@ func TestCapturedEditorWaitsWithFrozenText(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		ready, err = captureReady(ctx, a)
+		ready, err = captureReady(ctx, a, loop)
 		if err != nil {
 			return err
 		}
@@ -397,7 +287,7 @@ func TestCapturedEditorWaitsWithFrozenText(t *testing.T) {
 			return err
 		}
 		for range 2 {
-			ready, err = captureReady(ctx, a)
+			ready, err = captureReady(ctx, a, loop)
 			if err != nil {
 				return err
 			}

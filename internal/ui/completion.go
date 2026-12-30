@@ -26,7 +26,6 @@ var commandSpecs = []commandSpec{
 	{"history", "browse approved commands and saved output", false, anywhere},
 	{"clear", "start a clean chat and retain saved history", false, own},
 	{"help", "show commands and key bindings", false, anywhere},
-	{"mode", "choose how the assistant runs things: blocks, manual, auto or dangerous", true, anywhere},
 	{"model", "choose a model for the active provider", false, anywhere},
 	{"settings", "configure the workspace", false, own},
 	{"theme", "choose a color theme", false, anywhere},

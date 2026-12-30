@@ -1,14 +1,11 @@
 package ui
 
 import (
-	"context"
-	"os"
 	"strings"
 	"testing"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/erdajt/wraith/internal/editor"
 	"github.com/erdajt/wraith/internal/runner"
 	"github.com/erdajt/wraith/internal/session"
 	"github.com/erdajt/wraith/internal/terminal"
@@ -155,22 +152,6 @@ func TestHeldRequestIsDroppedWithItsWork(t *testing.T) {
 	}
 }
 
-// TestApprovalAfterCompactionWaitsForFreeInput covers a request that outlived a compaction the user typed through.
-func TestApprovalAfterCompactionWaitsForFreeInput(t *testing.T) {
-	a := fixture(t)
-	a.generation, a.agentStopped = session.ID(), false
-	a.proposal = &proposal{Command: "id", Continue: true}
-	a.Prompt.Set("typed during compaction")
-	a.finishCompact(compactMsg{Session: a.Session.Clone()})
-	if a.popup != nil || a.held == nil {
-		t.Fatal("approval opened over a draft when compaction finished")
-	}
-	a.openHeld(true)
-	if a.popup == nil || a.popup.Kind != "approval" {
-		t.Fatal("held approval did not open")
-	}
-}
-
 // TestHeldCompactionQuestionKeepsItsCall asks before continuing and still continues when the answer is yes.
 func TestHeldCompactionQuestionKeepsItsCall(t *testing.T) {
 	a := fixture(t)
@@ -198,7 +179,7 @@ func TestModelCallStartsBesideLiveInput(t *testing.T) {
 		t.Run(kind, func(t *testing.T) {
 			a := fixture(t)
 			seen := requests(a)
-			a.Config.Execution.AutoShare = "on"
+			a.Config.Terminal.Share = true
 			screen := terminal.NewScreen(40, 4, 50)
 			screen.Feed([]byte("half typed command"))
 			shellFixture(a, "scratch", screen)
@@ -283,65 +264,5 @@ func TestQueuedPromptIsSentBesideADraftTypedSince(t *testing.T) {
 	drain(t, a)
 	if len(*seen) != 1 || len(a.queued) != 0 || a.Prompt.String() != draft.String() || a.Prompt.Pos != draft.Pos || a.Prompt.Mode != draft.Mode {
 		t.Fatalf("queue waited for, or disturbed, the next draft: %d calls", len(*seen))
-	}
-}
-
-// TestRequestKeepsItsDialogWhenItsEditOrCompactionComesToNothing never leaves a request pending with nothing
-// on screen: the dialog returns, and the status line still says what happened.
-func TestRequestKeepsItsDialogWhenItsEditOrCompactionComesToNothing(t *testing.T) {
-	for _, route := range []string{"editor closed", "edit unusable", "compaction failed"} {
-		t.Run(route, func(t *testing.T) {
-			a := fixture(t)
-			a.generation, a.agentStopped = session.ID(), false
-			a.approve(proposal{Command: "printf original", Language: "sh", Source: "model", Continue: true})
-			if a.popup == nil || a.popup.Kind != "approval" {
-				t.Fatal("no approval to start from")
-			}
-			a.popup = nil
-			want := ""
-			switch route {
-			case "compaction failed":
-				a.finishCompact(compactMsg{Err: context.Canceled})
-				want = "compaction stopped"
-			default:
-				file, err := editor.Prepare(a.Paths.Cache, ".sh", a.proposal.Resolved)
-				if err != nil {
-					t.Fatal(err)
-				}
-				want = "editor closed without saving"
-				if route == "edit unusable" {
-					if err = os.WriteFile(file.Path, []byte("  \n"), 0600); err != nil {
-						t.Fatal(err)
-					}
-					want = "edited command is empty"
-				}
-				a.editing = true
-				a.finishEdit(editedMsg{Kind: "run", Language: "sh", File: file})
-			}
-			if a.popup == nil || a.popup.Kind != "approval" || a.proposal == nil || a.proposal.Command != "printf original" {
-				t.Fatalf("the request lost its dialog: popup=%v proposal=%v notice=%q", a.popup, a.proposal, a.notice)
-			}
-			if !strings.Contains(a.notice, want) {
-				t.Fatalf("the status line lost its reason: %q", a.notice)
-			}
-		})
-	}
-}
-
-// TestBlocksModeKeepsARequestedCommandInTheConversationUntilTheUserOpensIt opens no approval by itself for a
-// command the assistant asks for: the request waits as a row, and /pending opens its approval.
-func TestBlocksModeKeepsARequestedCommandInTheConversationUntilTheUserOpensIt(t *testing.T) {
-	a := fixture(t)
-	a.width, a.height = 120, 40
-	a.Config.Execution.Mode, a.agentStopped = "blocks", false
-	a.receive(streamMsg{Final: true, Chunk: said("```wraith-run\n{\"title\":\"print a letter\",\"command\":\"printf x\",\"reason\":\"test\"}\n```")})
-	a.openHeld(false)
-	lines := a.transcript(a.chatWidth())
-	if a.proposal == nil || a.popup != nil || a.busy || !a.quiet() || lines[len(lines)-1].Section != "waiting" || a.held.row != "print a letter" {
-		t.Fatalf("the request does not wait as a row: popup %v, held %+v", a.popup, a.held)
-	}
-	a.runCommand("pending")
-	if a.popup == nil || a.popup.Kind != "approval" || a.quiet() {
-		t.Fatal("/pending did not open the approval of the request that waited")
 	}
 }

@@ -10,17 +10,17 @@ import (
 func TestSettingsHelpReturnsToSelection(t *testing.T) {
 	a := fixture(t)
 	a.settingsCategory("execution")
-	a.popup.Index = 2
+	a.popup.Index = 0
 	previous := a.popup
 	a.key(key("?"))
 
-	if a.popup.Kind != "setting-help" || !strings.Contains(a.View(), "Most commands and other tool calls") {
+	if a.popup.Kind != "setting-help" || !strings.Contains(a.View(), "Most tool calls") {
 		t.Fatal("detailed help missing")
 	}
 
 	a.key(tea.KeyMsg{Type: tea.KeyEsc})
 
-	if a.popup != previous || a.popup.Index != 2 {
+	if a.popup != previous || a.popup.Index != 0 {
 		t.Fatal("help lost selection")
 	}
 

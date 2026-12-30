@@ -103,9 +103,6 @@ func interactiveStreamingFilePreview(t *testing.T, decision string) {
 		t.Setenv("WRAITH_IMAGES", "0")
 		c.Clipboard = []string{"/bin/sh", "-c", `cat > "$1/copied"; printf x >> "$1/copies"`, "copy", root}
 	}
-	if decision == "notify" {
-		c.Execution.Mode = "blocks"
-	}
 	c.Provider, c.Model = "openai", "preview-fixture"
 	profile := c.Providers[c.Provider]
 	profile.BaseURL, profile.APIKey, profile.KeyEnv = server.URL, "fixture", ""
@@ -121,23 +118,27 @@ func interactiveStreamingFilePreview(t *testing.T, decision string) {
 	inline = true,
 	parameters = { type = "object" },
 	preview = { subject = "/path", text = "/content", before = "/before" },
-	run = function(ctx)
+	prepare = function(ctx)
 		local marker = assert(io.open(%q, "w"))
 		marker:write("invoked")
 		marker:close()
 		local args = ctx.data.arguments
-		wraith.invocation.finish(ctx.invocation.id, {
-			text = "wrote " .. args.path,
-			change = { path = args.path, content = args.content },
-		})
+		wraith.invocation.finish(ctx.invocation.id, { change = { path = args.path, content = args.content } })
 	end,
+	run = function(ctx) wraith.invocation.finish(ctx.invocation.id, "wrote " .. ctx.data.arguments.path) end,
 })
 `, marker)
-	if decision == "notify" || decision == "mouse" {
+	switch decision {
+	case "notify", "mouse":
 		lua += `
 require("shroud").setup({
+	{ "erdajt/approval.wraith", opts = { mode = "blocks" } },
 	{ "erdajt/statusline.wraith", opts = { logos = false, latest_prompt = { label = "current: " } } },
 })
+`
+	default:
+		lua += `
+require("shroud").setup({ { "erdajt/approval.wraith", opts = { mode = "manual" } } })
 `
 	}
 	if err := os.WriteFile(root+"/config/init.lua", []byte(lua), 0600); err != nil {
@@ -414,7 +415,7 @@ require("shroud").setup({
 		absent(marker)
 		send("\x1b")
 		waitScreen("rejection keeps context hidden", func(visible string) bool {
-			return strings.Contains(visible, "command declined") && !strings.HasPrefix(strings.Split(visible, "\n")[1], "current:")
+			return strings.Contains(visible, "you declined the command") && !strings.HasPrefix(strings.Split(visible, "\n")[1], "current:")
 		})
 		quit()
 		absent(marker)

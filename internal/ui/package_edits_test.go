@@ -36,9 +36,8 @@ end)
 // references for the private values they typed.
 func TestTheUserEditsACallAtTheGateOfAPackage(t *testing.T) {
 	for name, c := range map[string]struct{ before, bad, good string }{
-		"work":            {`{"key":"alpha"}`, `{"other":1}`, `{"key":"beta private.example"}`},
-		"lookup":          {`{"key":"alpha"}`, `{"key":"wraith::NOBODY"}`, `{"key":"beta private.example"}`},
-		"request_command": {gatedCalls["request_command"], `{"command":"printf wraith::NOBODY","reason":"test"}`, `{"command":"printf 'beta %s' private.example","reason":"test"}`},
+		"work":   {`{"key":"alpha"}`, `{"other":1}`, `{"key":"beta private.example"}`},
+		"lookup": {`{"key":"alpha"}`, `{"key":"wraith::NOBODY"}`, `{"key":"beta private.example"}`},
 	} {
 		for how, want := range map[string]string{"kept": "beta", "a later gate changes it": "asked again", "a private value changes": "asked again", "without end": "changed too often"} {
 			t.Run(name+" "+how, func(t *testing.T) {
@@ -50,7 +49,6 @@ func TestTheUserEditsACallAtTheGateOfAPackage(t *testing.T) {
 				loadPlugins(t, a, gatedTools+strings.Replace(savingGate, "%s", edits, 1))
 				a.Client = a.providerClient(a.Config)
 				modelCalls(a, func(string) string { return "noted" })
-				a.dangerous = true
 				a.environmentCommand("set TARGET=private.example", false)
 				a.popup = nil
 				first := true

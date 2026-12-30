@@ -15,9 +15,6 @@
 ---@field capture_bytes integer
 ---@field tail_bytes integer
 ---@field max_jobs integer
----@field command_timeout string
----@field auto_share 'mode'|'on'|'off'
----@field mode 'manual'|'blocks'|'auto'
 ---@field tool_calls integer
 ---@field output_context integer
 
@@ -27,9 +24,6 @@
 ---@field capture_bytes? integer
 ---@field tail_bytes? integer
 ---@field max_jobs? integer
----@field command_timeout? string
----@field auto_share? 'mode'|'on'|'off'|boolean
----@field mode? 'manual'|'blocks'|'auto'
 ---@field tool_calls? integer
 ---@field output_context? integer
 
@@ -159,6 +153,7 @@
 ---@field split_width number
 ---@field scrollback integer
 ---@field directory string
+---@field share boolean send what changed in the shells with each request
 
 ---@class Wraith.TerminalPatch
 ---@field background? string
@@ -168,6 +163,7 @@
 ---@field split_width? number
 ---@field scrollback? integer
 ---@field directory? string
+---@field share? boolean
 
 ---@class Wraith.Provider
 ---@field context? integer

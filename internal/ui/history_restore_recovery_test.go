@@ -78,7 +78,7 @@ func TestHistoryRestoreRecoveryNativeDecisions(t *testing.T) {
 				}
 				a.reconcileJobs()
 				runWorkspace(t, a, a.advance(), func(ctx context.Context, loop func(func() tea.Cmd)) error {
-					ready, err := captureReady(ctx, a)
+					ready, err := captureReady(ctx, a, loop)
 					if err == nil {
 						loop(func() tea.Cmd { return a.finishHistory(ready) })
 					}
@@ -90,7 +90,7 @@ func TestHistoryRestoreRecoveryNativeDecisions(t *testing.T) {
 				}
 			}
 			runWorkspace(t, a, a.openHistoryRecovery(), func(ctx context.Context, loop func(func() tea.Cmd)) error {
-				ready, err := captureReady(ctx, a)
+				ready, err := captureReady(ctx, a, loop)
 				if err != nil {
 					return err
 				}
@@ -153,7 +153,7 @@ func TestHistoryRestoreRecoveryNativeDecisions(t *testing.T) {
 					return err
 				}
 				for step := 0; step < 5; step++ {
-					ready, err = captureReady(ctx, a)
+					ready, err = captureReady(ctx, a, loop)
 					if err != nil {
 						return err
 					}
@@ -246,7 +246,7 @@ func TestHistoryRestoreRecoveryDoesNotReobserveAfterReplacement(t *testing.T) {
 		t.Fatal(err)
 	}
 	runWorkspace(t, a, a.openHistoryRecovery(), func(ctx context.Context, loop func(func() tea.Cmd)) error {
-		ready, err := captureReady(ctx, a)
+		ready, err := captureReady(ctx, a, loop)
 		if err != nil {
 			return err
 		}
@@ -254,7 +254,7 @@ func TestHistoryRestoreRecoveryDoesNotReobserveAfterReplacement(t *testing.T) {
 			a.finishHistory(ready)
 			return a.menuKey(tea.KeyMsg{Type: tea.KeyEnter})
 		})
-		ready, err = captureReady(ctx, a)
+		ready, err = captureReady(ctx, a, loop)
 		if err != nil {
 			return err
 		}
@@ -274,7 +274,7 @@ func TestHistoryRestoreRecoveryDoesNotReobserveAfterReplacement(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		ready, err = captureReady(ctx, a)
+		ready, err = captureReady(ctx, a, loop)
 		if err == nil {
 			loop(func() tea.Cmd { return a.finishHistory(ready) })
 		}

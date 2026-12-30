@@ -14,7 +14,7 @@ import (
 )
 
 func TestBackgroundCheckpointIncludesEditorAcceptedDuringItsRead(t *testing.T) {
-	a, _ := changing(t, "manual")
+	a, _ := changing(t)
 	a.reading = true
 	a.Config.Editor = []string{"sh", "-c", `printf 'edited\n' > "$1"`, "editor"}
 	a.Prompt.Set("root draft")

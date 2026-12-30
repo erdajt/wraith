@@ -138,7 +138,7 @@ func (a *App) compactMode() string {
 // compactsUnasked reports whether a context with no room for what comes next is compacted without a question:
 // where compaction is set to auto or nobody can be asked, and where the user left the turn to itself.
 func (a *App) compactsUnasked() bool {
-	return a.compactMode() == "auto" || a.unattended != nil && a.unattended()
+	return a.compactMode() == "auto" || a.leftAlone()
 }
 
 // compactQuestion asks whether to compact: yes, yes with notes on what to keep, or no.

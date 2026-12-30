@@ -148,7 +148,7 @@ function wraith.sessions.words(options, callback) end
 ---@field directory? string defaults to the directory commands run in, and is relative to it
 ---@field environment? table<string, string> added to the usual environment
 ---@field title? string one short line naming the job
----@field timeout_ms? integer at most 24 hours; defaults to execution.command_timeout
+---@field timeout_ms? integer at most 24 hours; defaults to 10 minutes
 ---@field share_output? boolean the assistant may read the output; false by default
 ---@field data? any at most 2 KiB of json, given back with the job
 ---@field writes? string[] up to 16 files the command writes, kept for /undo; behind wraith.capabilities.jobs_writes

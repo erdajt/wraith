@@ -129,11 +129,10 @@ func (a *App) runSettings() (runSettings, error) {
 		return runSettings{variables: a.Variables}, err
 	}
 	a.provided.fresh = false
-	timeout, err := time.ParseDuration(a.Config.Execution.CommandTimeout)
 	return runSettings{
 		variables: a.Variables, directory: resolved(a.runDirectory()), shell: a.Config.Shell[0],
-		environment: append(os.Environ(), a.Variables.Environment()...), timeout: timeout,
-	}, err
+		environment: append(os.Environ(), a.Variables.Environment()...), timeout: 10 * time.Minute,
+	}, nil
 }
 
 // preparedCall is what a call runs with: its tool, its settings and its arguments with the private values in them,

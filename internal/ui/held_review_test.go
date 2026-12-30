@@ -1,8 +1,6 @@
 package ui
 
 import (
-	"crypto/sha256"
-	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -11,8 +9,6 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/erdajt/wraith/internal/ollama"
-	"github.com/erdajt/wraith/internal/plugin"
 	"github.com/erdajt/wraith/internal/runner"
 	"github.com/erdajt/wraith/internal/session"
 )
@@ -70,33 +66,6 @@ func TestApprovalNobodyOpenedStartsOnAChoiceThatRunsNothing(t *testing.T) {
 	asksAbout(t, c, "alpha")
 	if c.popup == nil || c.popup.Index != 0 {
 		t.Fatal("caution outlived the question it was meant for")
-	}
-}
-
-// TestRequestThatCannotBeShownIsDropped leaves no request behind that nothing on screen can answer.
-func TestRequestThatCannotBeShownIsDropped(t *testing.T) {
-	a := fixture(t)
-	a.generation, a.agentStopped = session.ID(), false
-	quiet(a)
-	asks(a, "echo wraith::MISSING")
-	if a.proposal != nil || a.popup != nil || !strings.Contains(a.notice, "command cannot run") {
-		t.Fatalf("an unshowable request was kept: %q", a.notice)
-	}
-	if !a.actionAllowed("prompt.send") {
-		t.Fatal("an unshowable request still held back the user")
-	}
-}
-
-// TestLaterReplyDoesNotReviveAnEarlierRequest ties a request to the reply that made it.
-func TestLaterReplyDoesNotReviveAnEarlierRequest(t *testing.T) {
-	a := fixture(t)
-	a.generation, a.agentStopped = session.ID(), false
-	quiet(a)
-	a.proposal = &proposal{Command: "id", Source: "model", Continue: true}
-	a.busy = true
-	a.receive(streamMsg{Final: true, Chunk: ollama.Response{Done: true, Message: session.Message{Role: "assistant", Content: "nothing to run"}}})
-	if a.proposal != nil || a.popup != nil || a.held != nil {
-		t.Fatal("a reply without a request raised an earlier one")
 	}
 }
 
@@ -330,26 +299,5 @@ func TestScreenStateHoldsBackOnlyTheConversationOnScreen(t *testing.T) {
 	pump(t, a, "the background reply", func() bool { return !other.busy })
 	if _, _, err := a.startConversation(conversationSpec{Prompt: "go"}, nil); err == nil {
 		t.Fatal("a conversation was started before the model was known")
-	}
-}
-
-// TestPolicyResultReachesTheConversationThatAsked routes a policy decision by its owner.
-func TestPolicyResultReachesTheConversationThatAsked(t *testing.T) {
-	a := fixture(t)
-	other := &conversation{Session: session.New(a.Session.Model), generation: session.ID(), policySerial: 1}
-	a.background = map[string]*conversation{other.Session.ID: other}
-	request := proposal{Command: "id", launch: runner.Record{ID: session.ID(), Session: other.Session.ID, Generation: other.generation}}
-	other.proposal = &request
-	other.popup = &menu{Kind: "command-policy"}
-	mine := &proposal{Command: "whoami", launch: runner.Record{ID: session.ID(), Session: a.Session.ID, Generation: a.generation}}
-	a.proposal, a.policySerial, a.notice = mine, 1, "notice on screen"
-
-	hooks, _ := json.Marshal(a.pluginManifest.Hooks)
-	a.Update(commandPolicyMsg{owner: other, Runtime: a.plugins, Serial: 1, Hooks: sha256.Sum256(hooks), Proposal: request, Result: plugin.HookResult{Decision: "deny", Reason: "not here"}})
-	if other.proposal != nil || other.popup != nil || !strings.Contains(other.notice, "not here") {
-		t.Fatalf("the decision did not reach its conversation: %q", other.notice)
-	}
-	if a.proposal != mine || a.notice != "notice on screen" {
-		t.Fatal("another conversation's decision changed the one on screen")
 	}
 }

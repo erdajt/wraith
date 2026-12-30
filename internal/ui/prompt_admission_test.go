@@ -58,32 +58,27 @@ func TestPromptAdmissionSavesCurrentInputAndOrderedCheckpoints(t *testing.T) {
 }
 
 func TestPromptPreparationKeepsRealPermissionMenus(t *testing.T) {
-	for _, kind := range []string{"read", "change", "approval"} {
+	for kind, arguments := range map[string]string{
+		"read": `{"path":"notes.txt"}`, "write": `{"path":"new.txt","content":"forbidden"}`,
+		"request_command": requesting("printf forbidden > notes.txt", ""),
+	} {
 		t.Run(kind, func(t *testing.T) {
-			a, seen := readable(t, "manual")
-			var first tea.Cmd
-			switch kind {
-			case "read":
-				first = peek(a, true)
-			case "change":
-				first = put(a, "notes.txt", "replacement")
-			case "approval":
-				a.generation, a.agentStopped = session.ID(), false
-				asks(a, "printf forbidden > marker")
-			}
+			a := filing(t, "manual")
+			seen := modelCalls(a, func(string) string { return "noted" })
+			keep(t, a, "notes.txt", "the plan")
+			first := requestsTool(a, kind, arguments)
 			runWorkspace(t, a, first, func(ctx context.Context, loop func(func() tea.Cmd)) error {
 				if err := settled(ctx, loop, func() bool { return a.popup != nil || a.held != nil }); err != nil {
 					return err
 				}
 				var menu *menu
-				var request *proposal
 				var generation string
 				var restore func()
 				var failure error
 				loop(func() tea.Cmd {
 					a.openHeld(true)
-					menu, request, generation = a.popup, a.proposal, a.generation
-					if menu == nil || menu.Kind != kind {
+					menu, generation = a.popup, a.generation
+					if a.asking() == nil {
 						failure = errors.New("missing permission menu")
 						return nil
 					}
@@ -103,11 +98,12 @@ func TestPromptPreparationKeepsRealPermissionMenus(t *testing.T) {
 				loop(func() tea.Cmd {
 					menu.Index = 0
 					a.menuKey(tea.KeyMsg{Type: tea.KeyEnter})
-					if a.popup != menu || a.generation != generation || a.proposal != request || len(seen) != 0 {
+					if a.popup != menu || a.generation != generation || len(seen) != 0 {
 						failure = errors.New("held permission ran, disappeared or changed owner")
 					}
 					data, err := os.ReadFile(filepath.Join(a.Directory, "notes.txt"))
-					if err != nil || string(data) != "the plan" || len(a.jobs.Snapshot()) != 0 {
+					_, made := os.Stat(filepath.Join(a.Directory, "new.txt"))
+					if err != nil || string(data) != "the plan" || !os.IsNotExist(made) || len(a.jobs.Snapshot()) != 0 {
 						failure = errors.New("held permission produced an effect")
 					}
 					a.Update(tick(time.Now()))
@@ -124,7 +120,7 @@ func TestPromptPreparationKeepsRealPermissionMenus(t *testing.T) {
 					return err
 				}
 				loop(func() tea.Cmd {
-					if a.popup == menu || a.proposal != nil || a.made() != nil || a.generation == generation {
+					if a.popup == menu || a.made() != nil || a.generation == generation {
 						failure = errors.New("successful replacement retained the superseded request")
 					}
 					if len(seen) != 1 {
@@ -133,7 +129,8 @@ func TestPromptPreparationKeepsRealPermissionMenus(t *testing.T) {
 						failure = errors.New("provider did not receive the replacement")
 					}
 					data, err := os.ReadFile(filepath.Join(a.Directory, "notes.txt"))
-					if err != nil || string(data) != "the plan" || len(a.jobs.Snapshot()) != 0 {
+					_, made := os.Stat(filepath.Join(a.Directory, "new.txt"))
+					if err != nil || string(data) != "the plan" || !os.IsNotExist(made) || len(a.jobs.Snapshot()) != 0 {
 						failure = errors.New("superseded permission produced an effect")
 					}
 					return nil

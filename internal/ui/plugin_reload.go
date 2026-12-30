@@ -8,7 +8,6 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/erdajt/wraith/internal/config"
-	"github.com/erdajt/wraith/internal/contextual"
 	"github.com/erdajt/wraith/internal/distribution"
 	"github.com/erdajt/wraith/internal/plugin"
 	"github.com/erdajt/wraith/internal/variables"
@@ -55,7 +54,7 @@ func loadPlugin(ctx context.Context, directory string, c config.Config, hidden *
 	if err != nil {
 		return nil, err
 	}
-	options := plugin.Options{Paths: paths, Hidden: hidden, Defaults: []string{"wraith.manager"}, Reserved: []string{contextual.CommandTool}}
+	options := plugin.Options{Paths: paths, Hidden: hidden, Defaults: []string{"wraith.manager"}}
 	for _, entry := range manifest.Packages {
 		selected, err := distribution.Prepare(ctx, entry.Name, filepath.Join(paths.Data, "bootstrap"), 2)
 		if entry.Name == "shroud" {

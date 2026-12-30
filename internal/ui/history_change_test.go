@@ -12,32 +12,13 @@ import (
 	"github.com/erdajt/wraith/internal/session"
 )
 
-// runCapturedChange keeps real worker notifications under the test's actor-controlled delivery.
+// runCapturedChange hands the reply of the put tool to the test before anything of it is done, and leaves the delivery
+// of what the workers report to it.
 func runCapturedChange(t *testing.T, a *App, work func(context.Context, func(func() tea.Cmd), toolReplyMsg) error) {
 	t.Helper()
 	a.reading = true
-	a.loading = a.mode() != "manual"
 	runWorkspace(t, a, put(a, "notes.txt", "assistant"), func(ctx context.Context, loop func(func() tea.Cmd)) error {
-		var reply toolReplyMsg
-		select {
-		case message := <-a.events:
-			var ok bool
-			reply, ok = message.(toolReplyMsg)
-			if !ok {
-				return errors.New("expected the actual Lua tool reply")
-			}
-		case <-ctx.Done():
-			return ctx.Err()
-		}
-		var err error
-		loop(func() tea.Cmd {
-			a.finishCall(reply)
-			if !reply.change.prepared {
-				err = a.prepareChange(reply.change)
-			}
-			a.loading = false
-			return nil
-		})
+		reply, err := arrives[toolReplyMsg](ctx, a, loop)
 		if err != nil {
 			return err
 		}
@@ -46,42 +27,53 @@ func runCapturedChange(t *testing.T, a *App, work func(context.Context, func(fun
 }
 
 // captureReady waits until work on file history is ready to be taken up, and leaves the taking up to the test.
-func captureReady(ctx context.Context, a *App) (historyReadyMsg, error) {
+func captureReady(ctx context.Context, a *App, loop ...func(func() tea.Cmd)) (historyReadyMsg, error) {
+	return arrives[historyReadyMsg](ctx, a, loop...)
+}
+
+// arrives waits for a message of one kind and gives the workspace those before it, through the loop where one runs.
+func arrives[M tea.Msg](ctx context.Context, a *App, loop ...func(func() tea.Cmd)) (M, error) {
 	for {
 		select {
 		case message := <-a.events:
-			if ready, ok := message.(historyReadyMsg); ok {
-				return ready, nil
+			if awaited, ok := message.(M); ok {
+				return awaited, nil
 			}
-			_, next := a.Update(message)
-			perform(a, next)
+			take := func() tea.Cmd {
+				_, next := a.Update(message)
+				return next
+			}
+			if len(loop) > 0 {
+				loop[0](take)
+			} else {
+				perform(a, take())
+			}
 		case <-ctx.Done():
-			return historyReadyMsg{}, ctx.Err()
+			var none M
+			return none, ctx.Err()
 		}
 	}
 }
 
 func TestCapturedChangePublishesOnceAfterDurableOutcome(t *testing.T) {
-	a, seen := changing(t, "manual")
+	a, seen := changing(t)
 	var prepared, applied historyReadyMsg
 	var frozen bool
 	runCapturedChange(t, a, func(ctx context.Context, loop func(func() tea.Cmd), reply toolReplyMsg) error {
-		loop(func() tea.Cmd { return a.changeAction("apply") })
+		loop(func() tea.Cmd { return a.finishCall(reply) })
 		var err error
-		prepared, err = captureReady(ctx, a)
+		prepared, err = captureReady(ctx, a, loop)
 		if err != nil {
 			return err
 		}
 		loop(func() tea.Cmd {
-			a.Config.Execution.Mode = "auto"
 			a.cancelAdmission()
 			a.finishCall(reply)
-			a.changeEdited("must not replace the frozen change")
 			frozen = reply.change.Content == "assistant" && a.historyWork == prepared.operation
 			a.finishHistory(prepared)
 			return a.finishHistory(prepared)
 		})
-		applied, err = captureReady(ctx, a)
+		applied, err = captureReady(ctx, a, loop)
 		if err != nil {
 			return err
 		}
@@ -107,48 +99,34 @@ func TestCapturedChangePublishesOnceAfterDurableOutcome(t *testing.T) {
 }
 
 func TestCapturedChangeCancellationTracksAuthorization(t *testing.T) {
-	for _, boundary := range []string{"permission changed", "declined preparation", "context after write", "declined after write", "modify after write"} {
+	for _, boundary := range []string{"stopped preparation", "context after write", "stopped after write"} {
 		t.Run(boundary, func(t *testing.T) {
-			mode := "manual"
-			if boundary == "permission changed" {
-				mode = "auto"
-			}
-			a, seen := changing(t, mode)
+			a, seen := changing(t)
 			authorized := strings.Contains(boundary, "after write")
 			runCapturedChange(t, a, func(ctx context.Context, loop func(func() tea.Cmd), reply toolReplyMsg) error {
-				loop(func() tea.Cmd {
-					if mode == "auto" {
-						return a.finishCall(reply)
-					}
-					return a.changeAction("apply")
-				})
-				ready, err := captureReady(ctx, a)
+				loop(func() tea.Cmd { return a.finishCall(reply) })
+				ready, err := captureReady(ctx, a, loop)
 				if err != nil {
 					return err
 				}
 				if authorized {
 					loop(func() tea.Cmd { return a.finishHistory(ready) })
-					ready, err = captureReady(ctx, a)
+					ready, err = captureReady(ctx, a, loop)
 					if err != nil {
 						return err
 					}
 				}
 				loop(func() tea.Cmd {
-					switch boundary {
-					case "permission changed":
-						a.Config.Execution.Mode = "manual"
-					case "context after write":
+					if boundary == "context after write" {
 						a.plugins = nil
 						a.reconcileCall()
-					case "modify after write":
-						a.changeAction("modify")
-					default:
-						a.declineChange()
+					} else {
+						a.interrupt()
 					}
 					return a.finishHistory(ready)
 				})
 				if !authorized {
-					ready, err = captureReady(ctx, a)
+					ready, err = captureReady(ctx, a, loop)
 					if err != nil {
 						return err
 					}
@@ -186,7 +164,7 @@ func TestCapturedChangeReservationSaveRetryKeepsOriginalAction(t *testing.T) {
 	}
 	for _, revoke := range []bool{false, true} {
 		t.Run(map[bool]string{false: "retry", true: "revoke absent reservation"}[revoke], func(t *testing.T) {
-			a, seen := changing(t, "manual")
+			a, seen := changing(t)
 			root := a.Session.ID
 			if err := a.Store.SaveFileHistory(session.FileHistory{Version: 1, Root: root, Low: 1, Next: 1}); err != nil {
 				t.Fatal(err)
@@ -205,12 +183,12 @@ func TestCapturedChangeReservationSaveRetryKeepsOriginalAction(t *testing.T) {
 			var retained bool
 			runCapturedChange(t, a, func(ctx context.Context, loop func(func() tea.Cmd), reply toolReplyMsg) error {
 				loop(func() tea.Cmd {
-					cmd := a.changeAction("apply")
+					cmd := a.finishCall(reply)
 					a.Config.Execution.FileHistoryBytes, a.Config.Execution.FileHistoryRecords = 1, 1
 					action = a.historyWork.file.request.action
 					return cmd
 				})
-				ready, err := captureReady(ctx, a)
+				ready, err := captureReady(ctx, a, loop)
 				if err != nil {
 					return err
 				}
@@ -218,7 +196,7 @@ func TestCapturedChangeReservationSaveRetryKeepsOriginalAction(t *testing.T) {
 					a.finishHistory(ready)
 					retained = a.historyWork == ready.operation && a.historyWork.phase == nil && a.historyWork.file.identity.count == 1 && a.historyWork.file.maxBytes == 16<<20 && a.historyWork.file.maxRecords == 128
 					if revoke {
-						a.declineChange()
+						a.interrupt()
 					}
 					return nil
 				})
@@ -229,7 +207,7 @@ func TestCapturedChangeReservationSaveRetryKeepsOriginalAction(t *testing.T) {
 					return err
 				}
 				loop(a.retryCapturedChange)
-				ready, err = captureReady(ctx, a)
+				ready, err = captureReady(ctx, a, loop)
 				if err != nil {
 					return err
 				}
@@ -237,7 +215,7 @@ func TestCapturedChangeReservationSaveRetryKeepsOriginalAction(t *testing.T) {
 				if revoke {
 					return nil
 				}
-				ready, err = captureReady(ctx, a)
+				ready, err = captureReady(ctx, a, loop)
 				if err != nil {
 					return err
 				}
@@ -262,7 +240,7 @@ func TestCapturedChangeReservationSaveRetryKeepsOriginalAction(t *testing.T) {
 }
 
 func TestCapturedChangeLoadFailureReleasesWithoutReservation(t *testing.T) {
-	a, seen := changing(t, "manual")
+	a, seen := changing(t)
 	directory := filepath.Join(a.Store.Root, "file-history")
 	if err := os.MkdirAll(directory, 0o700); err != nil {
 		t.Fatal(err)
@@ -271,8 +249,8 @@ func TestCapturedChangeLoadFailureReleasesWithoutReservation(t *testing.T) {
 		t.Fatal(err)
 	}
 	runCapturedChange(t, a, func(ctx context.Context, loop func(func() tea.Cmd), reply toolReplyMsg) error {
-		loop(func() tea.Cmd { return a.changeAction("apply") })
-		ready, err := captureReady(ctx, a)
+		loop(func() tea.Cmd { return a.finishCall(reply) })
+		ready, err := captureReady(ctx, a, loop)
 		if err != nil {
 			return err
 		}
@@ -297,11 +275,11 @@ func TestCapturedChangeLoadFailureReleasesWithoutReservation(t *testing.T) {
 }
 
 func TestCapturedChangeWaitsForWriterReferenceSave(t *testing.T) {
-	a, seen := changing(t, "manual")
+	a, seen := changing(t)
 	var action string
 	runCapturedChange(t, a, func(ctx context.Context, loop func(func() tea.Cmd), reply toolReplyMsg) error {
-		loop(func() tea.Cmd { return a.changeAction("apply") })
-		ready, err := captureReady(ctx, a)
+		loop(func() tea.Cmd { return a.finishCall(reply) })
+		ready, err := captureReady(ctx, a, loop)
 		if err != nil {
 			return err
 		}
@@ -335,7 +313,7 @@ func TestCapturedChangeWaitsForWriterReferenceSave(t *testing.T) {
 		}
 		loop(a.retryCapturedChange)
 		for range 2 {
-			ready, err = captureReady(ctx, a)
+			ready, err = captureReady(ctx, a, loop)
 			if err != nil {
 				return err
 			}

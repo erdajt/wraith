@@ -137,13 +137,13 @@ func changeConfig(c config.Config, path string, value any) (config.Config, error
 		for _, key := range parts[:len(parts)-1] {
 			child, ok := parent[key].(map[string]any)
 			if !ok {
-				return c, fmt.Errorf("unknown setting: %s", path)
+				return c, config.Unknown(path)
 			}
 			parent = child
 		}
 		key := parts[len(parts)-1]
 		if _, ok := parent[key]; !ok {
-			return c, fmt.Errorf("unknown setting: %s", path)
+			return c, config.Unknown(path)
 		}
 		if empty, ok := value.(map[string]any); ok && len(empty) == 0 {
 			if _, array := parent[key].([]any); array {
@@ -151,6 +151,9 @@ func changeConfig(c config.Config, path string, value any) (config.Config, error
 			}
 		}
 		parent[key] = value
+	}
+	if err := config.Misplaced(object); err != nil {
+		return c, err
 	}
 	data, err := json.Marshal(object)
 	if err != nil || len(data) > 1<<20 {

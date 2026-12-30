@@ -7,7 +7,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/erdajt/wraith/internal/session"
@@ -21,13 +20,12 @@ wraith.tools.register("work",{
 })`
 
 // gatedCalls is one call of every kind the assistant can make.
-var gatedCalls = map[string]string{"lookup": `{"key":"alpha"}`, "work": `{"key":"alpha"}`, "request_command": `{"command":"printf alpha","reason":"test"}`}
+var gatedCalls = map[string]string{"lookup": `{"key":"alpha"}`, "work": `{"key":"alpha"}`}
 
 // gatedApp is a conversation in the middle of a turn, with the model answering every request with plain text.
 func gatedApp(t *testing.T, gates ...gate) (*App, <-chan string) {
 	t.Helper()
 	a := pluginFixture(t, gatedTools)
-	a.Config.Execution.Mode = "manual"
 	a.gates = append(gates, a.gates...)
 	seen := modelCalls(a, func(string) string { return "noted" })
 	a.generation, a.agentStopped = session.ID(), false
@@ -99,12 +97,6 @@ func TestAGateLetsACallThrough(t *testing.T) {
 		cmd, _ := makes(a, name, arguments)
 		if first != 1 || second != 1 {
 			t.Fatalf("%s: the gates were asked %d and %d times", name, first, second)
-		}
-		if name == "request_command" {
-			if a.proposal == nil || a.proposal.Command != "printf alpha" || a.popup == nil {
-				t.Fatalf("the command did not reach its approval: %q", a.notice)
-			}
-			continue
 		}
 		want := map[string]string{"lookup": "value of alpha", "work": "worked on alpha"}[name]
 		runWorkspace(t, a, cmd, func(ctx context.Context, _ func(func() tea.Cmd)) error { return sent(ctx, seen, want) })
@@ -400,19 +392,6 @@ func TestACallThatCannotBeMadeIsRefusedBeforeItsGates(t *testing.T) {
 	}
 }
 
-// TestAGateCannotMakeACommandInvalid refuses a command a gate changed into none, and tells the model.
-func TestAGateCannotMakeACommandInvalid(t *testing.T) {
-	asked := 0
-	a, seen := gatedApp(t, says("first", &asked, func(*pendingCall) (decision, error) {
-		return decision{Verdict: "replace", Arguments: json.RawMessage(`{"command":" ","reason":"test"}`)}, nil
-	}))
-	makes(a, "request_command", gatedCalls["request_command"])
-	drain(t, a)
-	if m := a.Session.Messages; asked != 1 || len(m) < 2 || !strings.Contains(m[1].Content, "the call to request_command was not made") || len(seen) != 1 || a.proposal != nil {
-		t.Fatalf("asked %d, %d requests, %+v", asked, len(seen), m)
-	}
-}
-
 // TestAGateWorksForTheConversationThatAsked settles a call of a background conversation there, and withdraws the
 // question when that conversation ends.
 func TestAGateWorksForTheConversationThatAsked(t *testing.T) {
@@ -615,31 +594,6 @@ func TestRefusedLaunchesEndTheTurn(t *testing.T) {
 	}
 }
 
-// TestAFailedLaunchGoesOnAfterAMenu keeps the turn owed while something is on screen.
-func TestAFailedLaunchGoesOnAfterAMenu(t *testing.T) {
-	a, seen := gatedApp(t)
-	a.gates = nil
-	cmd, id := makes(a, "request_command", `{"command":"printf alpha > made.txt","reason":"test"}`)
-	if a.historyWork == nil {
-		t.Fatalf("no file history before the command: %q", a.notice)
-	}
-	a.popup = &menu{Kind: "help", Title: "help"}
-	a.jobs.Close()
-	runWorkspace(t, a, cmd, func(ctx context.Context, loop func(func() tea.Cmd)) error {
-		if err := settled(ctx, loop, func() bool { return len(answersTo(a.Session, id)) == 1 }); err != nil {
-			return err
-		}
-		loop(func() tea.Cmd {
-			if a.busy || !a.owed() {
-				t.Errorf("the turn is lost behind the menu: %q", a.notice)
-			}
-			a.popup = nil
-			return nil
-		})
-		return settled(ctx, loop, func() bool { return !a.busy && len(seen) == 1 })
-	})
-}
-
 // TestARefusalStandsWhenItsGatesGoAway refuses a call whose checks kept changing, also when none is left by the time
 // the conversation is free.
 func TestARefusalStandsWhenItsGatesGoAway(t *testing.T) {
@@ -686,39 +640,14 @@ func TestAWaitingGateIsNamed(t *testing.T) {
 // TestACallRunsWithTheSettingsItsGatesSaw keeps the directory, shell and time limit a call was prepared with, whatever
 // is set while a gate thinks it over.
 func TestACallRunsWithTheSettingsItsGatesSaw(t *testing.T) {
-	for _, name := range []string{"request_command", "work"} {
-		var w waits
-		a, _ := gatedApp(t)
-		a.gates = []gate{w.gate()}
-		before, after := t.TempDir(), t.TempDir()
-		a.Config.Terminal.Directory, a.Config.Shell, a.Config.Execution.CommandTimeout = before, []string{"sh"}, "7s"
-		makes(a, name, gatedCalls[name])
-		a.Config.Terminal.Directory, a.Config.Shell, a.Config.Execution.CommandTimeout = after, []string{"bash"}, "9s"
-
-		p, err := a.toolOf(name).propose(a.taken())
-		if err != nil {
-			t.Fatal(err)
-		}
-		if name == "request_command" {
-			err = a.prepareProposal(p)
-		}
-		if err != nil || p.timeout != 7*time.Second || name == "request_command" && (p.launch.Directory != resolved(before) || p.launch.Shell != "sh") {
-			t.Fatalf("%s runs in %s with %s for %s: %v", name, p.launch.Directory, p.launch.Shell, p.timeout, err)
-		}
-		w.settle(decision{Verdict: "allow"}, nil)
-		if jobs := a.jobs.Snapshot(); len(jobs) != 1 || name == "request_command" && (jobs[0].Record.Directory != resolved(before) || jobs[0].Record.Shell != "sh") {
-			t.Fatalf("%s: %+v · %q", name, jobs, a.notice)
-		}
-	}
-
 	var w waits
 	a, seen := gatedApp(t, w.gate())
 	before := t.TempDir()
-	a.Config.Terminal.Directory = before
+	a.Config.Terminal.Directory, a.Config.Shell = before, []string{"sh"}
 	makes(a, "lookup", gatedCalls["lookup"])
-	a.Config.Terminal.Directory = t.TempDir()
+	a.Config.Terminal.Directory, a.Config.Shell = t.TempDir(), []string{"bash"}
 	cmd := w.settle(decision{Verdict: "allow"}, nil)
-	if call := a.made(); call == nil || call.directory != before {
+	if call := a.made(); call == nil || call.directory != before || call.prepared.shell != "sh" {
 		t.Fatalf("a tool answered in place looks elsewhere: %+v", call)
 	}
 	runWorkspace(t, a, cmd, func(ctx context.Context, _ func(func() tea.Cmd)) error { return sent(ctx, seen, "value of") })

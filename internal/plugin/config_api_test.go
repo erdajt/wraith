@@ -21,8 +21,17 @@ colors.custom = {bg="#101010", fg="#eeeeee", muted="#888888", accent="#00ff00", 
 wraith.config.setup({themes = colors, theme = "custom"})
 assert(wraith.config.get("execution.file_history_bytes") == 16 * 1024 * 1024)
 assert(wraith.config.get("execution.file_history_records") == 128)
-wraith.config.setup({execution = {mode = "agent", file_history_bytes = 8 * 1024 * 1024, file_history_records = 64}})
-assert(wraith.config.get("execution.mode") == "manual", "a script that still says agent gets manual")
+wraith.config.setup({execution = {file_history_bytes = 8 * 1024 * 1024, file_history_records = 64}})
+for path, now in pairs({ mode = "packages.approval.mode", auto_share = "packages.approval.share", command_timeout = "packages.command.timeout", foreground_wait = "packages.command.wait" }) do
+	for _, call in ipairs({
+		function() wraith.config.setup({ execution = { [path] = "auto" } }) end,
+		function() wraith.config.set("execution." .. path, "auto") end,
+		function() wraith.config.get("execution." .. path) end,
+	}) do
+		local ok, why = pcall(call)
+		assert(not ok and tostring(why):find(now, 1, true), tostring(why))
+	end
+end
 `
 	if err := os.WriteFile(filepath.Join(dir, "init.lua"), []byte(source), 0600); err != nil {
 		t.Fatal(err)

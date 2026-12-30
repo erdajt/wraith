@@ -51,10 +51,11 @@ func TestSurfaceRegionsReplaceRestoreAndReserveLayout(t *testing.T) {
 
 // TestAStatusRegionUsesOnlyTheCompactCorner retains legacy publication without another header row.
 func TestAStatusRegionUsesOnlyTheCompactCorner(t *testing.T) {
-	a := pluginFixture(t, "")
+	a := pluginFixture(t, `wraith.commands.create("publish", function() wraith.status.set("mode", { text = "MANUAL", header = "second" }) end)`)
+	applyPluginEvents(t, a, a.runCommand("publish"))
 	a.width, a.height = 90, 28
 	native := strings.Split(ansi.Strip(a.View()), "\n")[0]
-	regionFixture(t, a, "config", plugin.SurfaceRegion{Slot: "status", Lines: []string{"first of two", "second legacy row"}})
+	regionFixture(t, a, "core", plugin.SurfaceRegion{Slot: "status", Lines: []string{"first of two", "second legacy row"}})
 	rows := strings.Split(ansi.Strip(a.View()), "\n")
 	for _, text := range []string{"first of two", "W R A I T H", a.Session.Model, "MANUAL"} {
 		if !strings.Contains(rows[0], text) {
@@ -65,15 +66,15 @@ func TestAStatusRegionUsesOnlyTheCompactCorner(t *testing.T) {
 		t.Fatal("legacy corner kept a second row or native editing status")
 	}
 	store := a.plugins.Surfaces()
-	id, err := store.Reserve("config", "region")
+	id, err := store.Reserve("core", "region")
 	if err != nil {
 		t.Fatal(err)
 	}
 	three := plugin.SurfaceRegion{Slot: "status", Lines: []string{"one", "two", "three"}}
-	if err := a.applySurfaceMutation(a.plugins, plugin.SurfaceMutation{Operation: "region.create", ID: id, Owner: "config", Lease: store.OwnerLease("config"), Region: &three}); err == nil {
+	if err := a.applySurfaceMutation(a.plugins, plugin.SurfaceMutation{Operation: "region.create", ID: id, Owner: "core", Lease: store.OwnerLease("core"), Region: &three}); err == nil {
 		t.Fatal("a status region of three lines was taken")
 	}
-	a.plugins.Surfaces().RevokeOwner("config")
+	a.plugins.Surfaces().RevokeOwner("core")
 	a.reconcileSurfaces()
 	if row := strings.Split(ansi.Strip(a.View()), "\n")[0]; row != native {
 		t.Fatalf("native header did not return: %q", row)

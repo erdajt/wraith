@@ -16,13 +16,6 @@ wraith = wraith or {}
 ---@field messages Wraith.HookMessage[]
 ---@field think? boolean|string
 ---@field options Wraith.ModelOptions
----@class Wraith.CommandData
----@field command string
----@field directory string
----@field shell string
----@field environment string[] ordered NAME=value entries
----@field timeout string exact go duration, such as 30s or 1.5ms
----@field background boolean
 ---@class Wraith.HookIdentity
 ---@field id string
 ---@field session_id string
@@ -33,29 +26,19 @@ wraith = wraith or {}
 ---@field phase 'prepare'
 ---@field purpose 'chat'|'extract'|'audit'
 ---@field request Wraith.RequestData
----@class Wraith.CommandHookContext: Wraith.HookIdentity
----@field kind 'before_command'
----@field phase 'preview'|'execute'
----@field command Wraith.CommandData
 ---@class Wraith.RequestHookResult
 ---@field request? Wraith.RequestData
----@field decision? 'allow'|'deny'
----@field reason? string
----@class Wraith.CommandHookResult
----@field command? Wraith.CommandData
 ---@field decision? 'allow'|'deny'
 ---@field reason? string
 ---@class Wraith.HookOptions
 ---@field priority? integer -10000..10000; lower runs first
 ---@field purposes? ('chat'|'extract'|'audit')[] defaults to chat
 ---@alias Wraith.RequestHook fun(ctx: Wraith.RequestHookContext): Wraith.RequestHookResult?
----@alias Wraith.CommandHook fun(ctx: Wraith.CommandHookContext): Wraith.CommandHookResult?
 ---@class Wraith.HooksAPI
 wraith.hooks = wraith.hooks or {}
 -- pure hooks allow json and events.matches; other host APIs remain unavailable, including captured references.
----@overload fun(kind: 'before_request', callback: Wraith.RequestHook, options?: Wraith.HookOptions): string
----@param kind 'before_command'
----@param callback Wraith.CommandHook
+---@param kind 'before_request'
+---@param callback Wraith.RequestHook
 ---@param options? Wraith.HookOptions
 ---@return string hook_id
 function wraith.hooks.add(kind, callback, options) end

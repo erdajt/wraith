@@ -74,7 +74,7 @@ this shows the current Git working tree. it does not claim that a particular mod
 
 ## native command scope
 
-[`scope.lua`](../../examples/plugins/scope.lua) adds `/scope` and `/scope-reload`. its JSON policy lists exact native command strings and an execution directory:
+[`scope.lua`](../../examples/plugins/scope.lua) adds `/scope` and `/scope-reload`. its JSON policy lists the exact commands the assistant may run and their directory:
 
 ```json
 {
@@ -84,12 +84,12 @@ this shows the current Git working tree. it does not claim that a particular mod
 }
 ```
 
-`shell` is optional. `/scope` opens or focuses the policy view. `/scope-reload` loads the file asynchronously and denies native commands until a valid policy is available. missing, malformed, truncated or oversized files fail closed. the source limit is 64 KiB. a newer reload supersedes an older pending read.
+`shell` is optional. `/scope` opens or focuses the policy view. `/scope-reload` loads the file asynchronously and refuses commands until a valid policy is available. missing, malformed, truncated or oversized files fail closed. the source limit is 64 KiB. a newer reload supersedes an older pending read.
 
-the `before_command` hook runs before approval and again before execution. edits are checked too. allowed commands still require normal user approval. unload removes this hook; it does not leave a hidden policy behind. `scope.loaded` reports `ready` and an optional error.
+the package registers a [gate](extensions.md#gates), which is asked about every call before `approval` is, and again when an edit changes a command. it looks only at tools that say which command they would run, such as `request_command`; a command it allows still needs your approval. loading a policy registers the gate again, which sends a call that waits back to it. unloading removes it. `scope.loaded` reports `ready` and an optional error.
 
-this example constrains exact command, directory and optional shell for native command proposals. it does not pin executable hashes, inherited environment, `PATH` resolution, symlink targets or network destinations. it does not constrain raw trusted Lua process calls or plugin-defined tools. use it as an extension example and workflow check, not a sandbox.
+this example constrains exact command, directory and optional shell. it does not pin executable hashes, inherited environment, `PATH` resolution, symlink targets or network destinations. it does not constrain commands you run yourself, raw trusted Lua process calls or tools that run something without saying so. use it as an extension example and workflow check, not a sandbox.
 
 ## build your own
 
-combine [surfaces](surfaces.md) for presentation, [workspace queries](workspace.md) for native records, [services](services.md) for local I/O and [hooks](extensions.md) for request or approval transformations. reserve work during setup, use callbacks for completion and keep renderable state in owned buffers or regions. read private output only for the feature that needs it; model-directed output must follow the host's sharing policy.
+combine [surfaces](surfaces.md) for presentation, [workspace queries](workspace.md) for native records, [services](services.md) for local I/O and [hooks](extensions.md) for requests and [gates](extensions.md#gates) for what may run. reserve work during setup, use callbacks for completion and keep renderable state in owned buffers or regions. read private output only for the feature that needs it; model-directed output must follow the host's sharing policy.

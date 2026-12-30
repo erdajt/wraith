@@ -9,29 +9,29 @@ import (
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/x/ansi"
 	"github.com/erdajt/wraith/internal/session"
 )
 
-// putTool registers a tool that leaves the change of one file to the workspace.
+// putTool registers a tool that says which file it changes, and leaves the writing to the workspace.
 const putTool = `wraith.tools.register("put",{
  description="write a file",inline=true,free_text=true,
  parameters={type="object",additionalProperties=false,required={"path","content"},properties={path={type="string"},content={type="string"}}},
+ prepare=function(ctx) wraith.invocation.finish(ctx.invocation.id,{change=ctx.data.arguments}) end,
  run=function(ctx)
-  local args=ctx.data.arguments
-  wraith.invocation.finish(ctx.invocation.id,{text="wrote "..args.path,summary="put "..args.path,change={path=args.path,content=args.content}})
+  local path=ctx.data.arguments.path
+  wraith.invocation.finish(ctx.invocation.id,{text="wrote "..path,summary="put "..path})
  end
 })`
 
-// changing loads the put tool into a conversation that works in a directory of its own, in a mode.
-func changing(t *testing.T, mode string) (*App, <-chan string) {
+// changing loads the put tool into a conversation that works in a directory of its own, and gates if there are any.
+func changing(t *testing.T, gates ...string) (*App, <-chan string) {
 	t.Helper()
-	a := pluginFixture(t, putTool)
+	a := pluginFixture(t, putTool+strings.Join(gates, "\n"))
 	a.Directory = t.TempDir()
 	a.Config.Terminal.Directory = a.Directory
 	a.width, a.height = 120, 40
-	a.Config.Execution.Mode = mode
 	a.Config = a.Config.WithModelContext(a.Session.Model, 1<<17)
+	quiet(a)
 	return a, modelCalls(a, func(string) string { return "noted" })
 }
 
@@ -41,16 +41,10 @@ func put(a *App, path, content string) tea.Cmd {
 	return calls(a, "put", `{"path":"`+path+`","content":"`+content+`"}`)
 }
 
-// offeredChange waits until the conversation shows the question about a change.
-func offeredChange(ctx context.Context, loop func(func() tea.Cmd), a *App) error {
-	return settled(ctx, loop, func() bool { return a.popup != nil && a.popup.Kind == "change" })
-}
-
-// TestAChangeToAFileAsksWithItsDiffInManualModeAndIsUndone offers the change with its diff and writes nothing
-// until the user applies it. the row keeps the diff, the assistant reads the tool's own words, and /undo gives
-// the file back what it held and tells the assistant.
-func TestAChangeToAFileAsksWithItsDiffInManualModeAndIsUndone(t *testing.T) {
-	a, seen := changing(t, "manual")
+// TestAChangeToAFileKeepsItsModeAndIsUndone and the row keeps the diff. the assistant reads the tool's own words, and
+// /undo gives the file back what it held and tells the assistant.
+func TestAChangeToAFileKeepsItsModeAndIsUndone(t *testing.T) {
+	a, seen := changing(t)
 	cwd, err := os.Getwd()
 	if err != nil {
 		t.Fatal(err)
@@ -63,17 +57,9 @@ func TestAChangeToAFileAsksWithItsDiffInManualModeAndIsUndone(t *testing.T) {
 	if err := os.WriteFile(file, []byte("one\ntwo\n"), 0640); err != nil {
 		t.Fatal(err)
 	}
-	var asked, held, written string
+	var written string
 	var writtenMode os.FileMode
 	runWorkspace(t, a, put(a, "notes.txt", `one\nthree\n`), func(ctx context.Context, loop func(func() tea.Cmd)) error {
-		if err := offeredChange(ctx, loop, a); err != nil {
-			return err
-		}
-		loop(func() tea.Cmd {
-			now, _ := os.ReadFile(file)
-			asked, held = ansi.Strip(a.View()), string(now)
-			return a.changeAction("apply")
-		})
 		if err := sent(ctx, seen, "wrote notes.txt"); err != nil {
 			return err
 		}
@@ -111,16 +97,8 @@ func TestAChangeToAFileAsksWithItsDiffInManualModeAndIsUndone(t *testing.T) {
 		return settled(ctx, loop, func() bool { return a.historyWork == nil })
 	})
 
-	for _, want := range []string{"FILE CHANGE", "not written · changes notes.txt · +1 −1", "-two", "+three", "reject"} {
-		if !strings.Contains(asked, want) {
-			t.Fatalf("the question does not show %q:\n%s", want, asked)
-		}
-	}
-	if held != "one\ntwo\n" || written != "one\nthree\n" || writtenMode != 0640 {
-		t.Fatalf("held %q before the answer and %q after it, mode %v", held, written, writtenMode)
-	}
-	if a.toolCalls != 0 {
-		t.Fatalf("a change the user applied counts toward the calls a turn makes unasked: %d", a.toolCalls)
+	if written != "one\nthree\n" || writtenMode != 0640 {
+		t.Fatalf("the file holds %q, mode %v", written, writtenMode)
 	}
 	found := answers(a)
 	if len(found) != 1 || found[0].Evidence.Diff != "@@ -1,2 +1,2 @@\n one\n-two\n+three" || found[0].Activity().Headline != "put notes.txt · +1 −1" {
@@ -145,93 +123,12 @@ func TestAChangeToAFileAsksWithItsDiffInManualModeAndIsUndone(t *testing.T) {
 	}
 }
 
-// TestADeclinedChangeLeavesTheFileAndEndsTheTurn writes nothing for a change the user rejects, and says so.
-func TestADeclinedChangeLeavesTheFileAndEndsTheTurn(t *testing.T) {
-	a, _ := changing(t, "manual")
-	runWorkspace(t, a, put(a, "new.txt", "text"), func(ctx context.Context, loop func(func() tea.Cmd)) error {
-		if err := offeredChange(ctx, loop, a); err != nil {
-			return err
-		}
-		loop(func() tea.Cmd { return a.menuKey(tea.KeyMsg{Type: tea.KeyEsc}) })
-		return nil
-	})
-	last := a.Session.Messages[len(a.Session.Messages)-1]
-	if _, err := os.Stat(filepath.Join(a.Directory, "new.txt")); err == nil || !a.agentStopped || a.made() != nil || a.popup != nil || last.Content != "the user declined the change to new.txt; the file was not changed." {
-		t.Fatalf("declined: stopped %t, %q, %q", a.agentStopped, last.Content, a.notice)
-	}
-}
-
-// TestAskingForADifferentChangeWritesNothingAndTakesTheUserToThePrompt ends the turn with the assistant told
-// that another change is coming, and leaves the user in the prompt to say which.
-func TestAskingForADifferentChangeWritesNothingAndTakesTheUserToThePrompt(t *testing.T) {
-	a, _ := changing(t, "manual")
-	runWorkspace(t, a, put(a, "new.txt", "text"), func(ctx context.Context, loop func(func() tea.Cmd)) error {
-		if err := offeredChange(ctx, loop, a); err != nil {
-			return err
-		}
-		loop(func() tea.Cmd { return a.changeAction("modify") })
-		return nil
-	})
-	last := a.Session.Messages[len(a.Session.Messages)-1]
-	if _, err := os.Stat(filepath.Join(a.Directory, "new.txt")); err == nil || !a.agentStopped || a.made() != nil || a.popup != nil || a.focus != "prompt" || a.Prompt.Mode != "insert" || !strings.Contains(last.Content, "asks for a different one in their next message; the file was not changed.") {
-		t.Fatalf("stopped %t, focus %s %s, %q", a.agentStopped, a.focus, a.Prompt.Mode, last.Content)
-	}
-}
-
-// TestAutoModeMakesAChangeInsideTheDirectoryAndAsksOutsideIt writes a file of the working directory without a
-// question, a text that names no variable as it is written, and asks for a file elsewhere and for git's own.
-func TestAutoModeMakesAChangeInsideTheDirectoryAndAsksOutsideIt(t *testing.T) {
-	a, seen := changing(t, "auto")
-	cwd, err := os.Getwd()
-	if err != nil {
-		t.Fatal(err)
-	}
-	a.Config.Terminal.Directory, err = filepath.Rel(cwd, a.Directory)
-	if err != nil {
-		t.Fatal(err)
-	}
-	concerns := map[string]string{
-		filepath.Join(t.TempDir(), "outside.txt"): "the file is outside the working directory",
-		".git/config": "the file is one of git's own",
-	}
-	asked := map[string]string{}
-	runWorkspace(t, a, put(a, "deep/inside.txt", "use wraith::NOBODY here"), func(ctx context.Context, loop func(func() tea.Cmd)) error {
-		if err := sent(ctx, seen, "wrote deep/inside.txt"); err != nil {
-			return err
-		}
-		for path := range concerns {
-			if err := settled(ctx, loop, func() bool { return !a.busy && a.made() == nil }); err != nil {
-				return err
-			}
-			loop(func() tea.Cmd { return put(a, path, "text") })
-			if err := offeredChange(ctx, loop, a); err != nil {
-				return err
-			}
-			loop(func() tea.Cmd {
-				asked[path] = ansi.Strip(a.View())
-				return a.changeAction("cancel")
-			})
-		}
-		return nil
-	})
-
-	now, _ := os.ReadFile(filepath.Join(a.Directory, "deep", "inside.txt"))
-	if string(now) != "use wraith::NOBODY here" {
-		t.Fatalf("inside the directory: %q, %q", now, a.notice)
-	}
-	for path, concern := range concerns {
-		if !strings.Contains(asked[path], "auto mode asks you: "+concern) {
-			t.Fatalf("%s: auto mode did not say why it asks:\n%s", path, asked[path])
-		}
-	}
-}
-
 // TestAChangeIsNotWrittenOverAFileThatChangedMeanwhile leaves a file alone that no longer holds what the change
 // was made from, and tells the assistant to read it again.
 func TestAChangeIsNotWrittenOverAFileThatChangedMeanwhile(t *testing.T) {
 	for _, kind := range []string{"contents", "identity", "permissions"} {
 		t.Run(kind, func(t *testing.T) {
-			a, seen := changing(t, "manual")
+			a, seen := changing(t, putToTheUser)
 			file := filepath.Join(a.Directory, "notes.txt")
 			if err := os.WriteFile(file, []byte("one\n"), 0600); err != nil {
 				t.Fatal(err)
@@ -239,7 +136,7 @@ func TestAChangeIsNotWrittenOverAFileThatChangedMeanwhile(t *testing.T) {
 			want, mode := "one\n", os.FileMode(0600)
 			setup := make(chan error, 1)
 			runWorkspace(t, a, put(a, "notes.txt", "two"), func(ctx context.Context, loop func(func() tea.Cmd)) error {
-				if err := offeredChange(ctx, loop, a); err != nil {
+				if err := settled(ctx, loop, func() bool { return a.asking() != nil }); err != nil {
 					return err
 				}
 				loop(func() tea.Cmd {
@@ -274,12 +171,12 @@ func TestAChangeIsNotWrittenOverAFileThatChangedMeanwhile(t *testing.T) {
 						setupErr = err
 						return nil
 					}
-					before := a.offered().before.State
+					before := a.taken().prepared.change.before.State
 					if kind == "identity" && now.State.Inode == before.Inode || kind == "permissions" && now.State.Mode == before.Mode {
 						setupErr = errors.New("fixture did not change the approved file identity or permissions")
 						return nil
 					}
-					return a.changeAction("apply")
+					return presses(a, "enter")
 				})
 				select {
 				case err := <-setup:
@@ -300,20 +197,21 @@ func TestAChangeIsNotWrittenOverAFileThatChangedMeanwhile(t *testing.T) {
 				t.Fatalf("stale apply left %q, mode %v: %v", now, info.Mode().Perm(), err)
 			}
 			history, err := a.Store.FileHistory(a.Session.ID)
-			if err != nil || len(history.Records) != 1 || history.Records[0].Status != "cancelled" || history.Records[0].After != nil {
-				t.Fatalf("stale apply did not cancel its reservation: %+v, %v", history, err)
+			if err != nil || a.toolCalls != 0 || len(history.Records) != 1 || history.Records[0].Status != "cancelled" || history.Records[0].After != nil {
+				t.Fatalf("stale apply did not cancel its reservation, or %d calls are counted: %+v, %v", a.toolCalls, history, err)
 			}
 		})
 	}
 }
 
 // TestAToolDoesNotOverwriteWhatWasSavedWhileItWorked has a tool work out a change from a file that is saved, replaced,
-// removed or made before the tool answers: the file stays as it is then, whoever decides on changes.
+// removed or made before the tool answers: the file stays as it is then.
 func TestAToolDoesNotOverwriteWhatWasSavedWhileItWorked(t *testing.T) {
 	const tool = `wraith.tools.register("rework",{
  description="rework a file",inline=true,
  parameters={type="object",additionalProperties=false,required={"path","meanwhile"},properties={path={type="string"},meanwhile={type="string"}}},
- run=function(ctx)
+ run=function(ctx) wraith.invocation.finish(ctx.invocation.id,"reworked notes.txt") end,
+ prepare=function(ctx)
   local fs,args=wraith.fs,ctx.data.arguments
   local path=ctx.data.directory.."/"..args.path
   local token="missing"
@@ -321,22 +219,21 @@ func TestAToolDoesNotOverwriteWhatWasSavedWhileItWorked(t *testing.T) {
   if args.meanwhile=="save" then fs.write(path,"the user's",{overwrite=true})
   elseif args.meanwhile=="replace" then fs.write(path,"one",{overwrite=true})
   elseif args.meanwhile=="remove" then fs.remove(path) end
-  wraith.invocation.finish(ctx.invocation.id,{text="reworked "..args.path,summary="rework",change={path=args.path,content="reworked",expect=token}})
+  wraith.invocation.finish(ctx.invocation.id,{change={path=args.path,content="reworked",expect=token}})
  end
 })`
-	for _, c := range []struct{ mode, before, meanwhile, after string }{
-		{"auto", "one", "nothing", "reworked"},
-		{"auto", "", "nothing", "reworked"},
-		{"auto", "one", "save", "the user's"},
-		{"manual", "one", "save", "the user's"},
-		{"auto", "one", "replace", "one"},
-		{"auto", "one", "remove", ""},
-		{"auto", "", "save", "the user's"},
+	for _, c := range []struct{ before, meanwhile, after string }{
+		{"one", "nothing", "reworked"},
+		{"", "nothing", "reworked"},
+		{"one", "save", "the user's"},
+		{"one", "replace", "one"},
+		{"one", "remove", ""},
+		{"", "save", "the user's"},
 	} {
-		t.Run(c.mode+" "+c.before+" "+c.meanwhile, func(t *testing.T) {
-			a, seen := changing(t, c.mode)
+		t.Run(c.before+" "+c.meanwhile, func(t *testing.T) {
+			a, seen := changing(t)
 			loadPlugins(t, a, tool)
-			a.Config.Execution.Mode, a.Config.Terminal.Directory = c.mode, a.Directory
+			a.Config.Terminal.Directory = a.Directory
 			file := filepath.Join(a.Directory, "notes.txt")
 			if c.before != "" {
 				if err := os.WriteFile(file, []byte(c.before), 0600); err != nil {
@@ -344,7 +241,7 @@ func TestAToolDoesNotOverwriteWhatWasSavedWhileItWorked(t *testing.T) {
 				}
 			}
 
-			told := "the call failed: notes.txt changed since it was read: read it again before you change it"
+			told := "notes.txt changed since it was read: read it again before you change it"
 			if c.after == "reworked" {
 				told = "reworked notes.txt"
 			}
@@ -358,38 +255,10 @@ func TestAToolDoesNotOverwriteWhatWasSavedWhileItWorked(t *testing.T) {
 	}
 }
 
-// TestAutoModeAsksForTheHiddenFilesOfAHomeItWorksIn does not take a home directory for a boundary: a plain
-// file in it is written, a shell's or ssh's own settings are the user's to decide.
-func TestAutoModeAsksForTheHiddenFilesOfAHomeItWorksIn(t *testing.T) {
-	a, seen := changing(t, "auto")
-	t.Setenv("HOME", a.Directory)
-	var asked string
-	runWorkspace(t, a, put(a, "todo.txt", "plain"), func(ctx context.Context, loop func(func() tea.Cmd)) error {
-		if err := sent(ctx, seen, "wrote todo.txt"); err != nil {
-			return err
-		}
-		if err := settled(ctx, loop, func() bool { return !a.busy && a.made() == nil }); err != nil {
-			return err
-		}
-		loop(func() tea.Cmd { return put(a, ".ssh/authorized_keys", "ssh-ed25519 key") })
-		if err := offeredChange(ctx, loop, a); err != nil {
-			return err
-		}
-		loop(func() tea.Cmd {
-			asked = ansi.Strip(a.View())
-			return a.changeAction("cancel")
-		})
-		return nil
-	})
-	if _, err := os.Stat(filepath.Join(a.Directory, ".ssh")); err == nil || !strings.Contains(asked, "auto mode asks you: the file is one of the hidden files of your home directory") {
-		t.Fatalf("a hidden file of the home was not the user's to decide:\n%s", asked)
-	}
-}
-
 // TestUndoGoesBackToWhatTheUserLeftBetweenTwoChanges keeps a change the user made to a file between two changes
 // of one turn: the undo of the turn restores their text, not what the file held before the first change.
 func TestUndoGoesBackToWhatTheUserLeftBetweenTwoChanges(t *testing.T) {
-	a, seen := changing(t, "auto")
+	a, seen := changing(t)
 	file := filepath.Join(a.runDirectory(), "notes.txt")
 	if err := os.WriteFile(file, []byte("first"), 0600); err != nil {
 		t.Fatal(err)
@@ -435,16 +304,11 @@ func TestSettledChangeSurvivesReplyHoldAndItsEnd(t *testing.T) {
 }
 
 func settledChangeEnds(t *testing.T, end string) {
-	a, _ := changing(t, "manual")
+	a, _ := changing(t)
 	path := filepath.Join(a.Directory, "notes.txt")
-	runWorkspace(t, a, put(a, "notes.txt", "after"), func(ctx context.Context, loop func(func() tea.Cmd)) error {
-		if err := offeredChange(ctx, loop, a); err != nil {
-			return err
-		}
-		loop(func() tea.Cmd {
-			a.visualMode = "v"
-			return a.changeAction("apply")
-		})
+	start := put(a, "notes.txt", "after")
+	a.visualMode = "v"
+	runWorkspace(t, a, start, func(ctx context.Context, loop func(func() tea.Cmd)) error {
 		if err := settled(ctx, loop, func() bool {
 			return a.historyWork == nil && a.made() != nil && a.made().result != nil && a.made().result.change.settled
 		}); err != nil {

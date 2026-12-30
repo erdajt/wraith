@@ -26,7 +26,7 @@ func TestShippedBlocksCommandListsAndActsOnWhatTheAssistantSuggested(t *testing.
 	var listed, chosen, here string
 	var ran string
 	runWorkspace(t, a, ready, func(ctx context.Context, loop func(func() tea.Cmd)) error {
-		if err := settled(ctx, loop, func() bool { return offered(a, "send_message") && len(a.pluginManifest.Listeners["jobs_changed"]) > 0 }); err != nil {
+		if err := settled(ctx, loop, func() bool { return offered(a, "send_message") && offered(a, "task_output") }); err != nil {
 			return err
 		}
 		loop(func() tea.Cmd { return a.runCommand("/blocks") })

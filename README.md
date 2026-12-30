@@ -58,9 +58,9 @@ edit prompts with vim motions or your own editor. search and yank conversations.
 | lua | trusted configuration, modular plugins, command overrides and aliases, native vim mappings, lifecycle events, owned cleanup and validated reload |
 | custom interfaces | shared editable buffers, independent tiled/floating windows, local mappings, styled text, presentation regions and searchable dialogs |
 | extension services | managed processes, http, filesystem, timers, json and paged conversation/job/output queries |
-| model extensions | request and command hooks, custom providers, streamed replies and schema-validated tools through native approval |
+| model extensions | request hooks, gates that decide on every call, custom providers, streamed replies and schema-validated tools |
 | packages | Shroud Lua manager, modular specs, dependency ordering, lazy commands/events/keys, builds, pinned revisions, atomic lock publication, clean and a load profile |
-| shipped extensions | `agents`, `rift` (shells), `tasks` (what is running and the task list), `statusline`, `rune` (suggested commands) and `quill` (reading and changing files), each its own repository, pinned by the release and loaded through Shroud |
+| shipped extensions | `approval` (what runs and what you are asked about), `command` (running commands), `agents`, `rift` (shells), `tasks` (what is running and the task list), `statusline`, `rune` (suggested commands) and `quill` (reading and changing files), each its own repository, pinned by the release and loaded through Shroud |
 | appearance | ten themes, custom palettes, inherited backgrounds, themed cursors, [luna startup and activity marks](docs/themes.md#welcome-and-motion) and reduced motion |
 
 </details>
@@ -97,16 +97,16 @@ pickers accept arrows, `j/k`, `/` filtering and enter. `?` explains a selected s
 
 [![command approval with run, hide-output, edit, modify and reject choices](docs/assets/screenshots/approval-detail.png)](docs/assets/screenshots/approval.png)
 
-manual mode asks before executing a concrete command. `/mode auto` hands the question to a check by the conversation's model, which approves what it judges safe and passes the rest to you; `/mode dangerous` runs without asking until you change the mode or wraith exits, and is never saved. in a dialog, choose **run**, **run with output hidden**, **edit**, **view full command**, **ask assistant to modify**, or **reject**. editing and saving authorizes that command once. an empty modification field prepares a `modify:` draft for your next prompt. unresolved placeholders remain suggestions.
+manual mode asks before executing a concrete command. `/mode auto` hands the question to a check by the conversation's model, which approves what it judges safe and passes the rest to you; `/mode dangerous` runs without asking until you change the mode or wraith exits, and is never saved. in a dialog, choose **run**, **run with output hidden**, **edit**, **view full command**, **ask assistant to modify**, or **reject**. editing and saving authorizes that command once. a command with an unresolved placeholder is not run.
 
 wraith uses native function calls where the model has them and reads requests from the text where it has not. both use the same approval flow. malformed requests get up to three visible corrections, while ordinary shell examples stay suggestions. [action transport](docs/providers.md#action-transport)
 
 approved agent commands run as tracked jobs. the chat stays available. `/jobs` shows current jobs and live output; `/history` keeps saved commands, status and results. the agent waits for a command's result, or asks for it to run in the background and is notified when it finishes. it can page, search or stop a job by id and never polls.
 
-| execution mode | default output behavior |
+| mode | default output behavior |
 | --- | --- |
 | `manual`, `auto`, `dangerous` | approved commands run as tracked jobs and share bounded evidence |
-| `blocks` | a command, a read or a change waits as a row of the conversation until you open it; command output shares only on request or with auto sharing on |
+| `blocks` | a command, a read or a change waits as a row of the conversation until you open it; command output shares only on request or with `packages.approval.share` on |
 | any, explicit hide-output approval | command/status can be shared; output reads are denied until you share it |
 
 [![live output with a search match, vim cursor and reader controls](docs/assets/screenshots/output-detail.png)](docs/assets/screenshots/output.png)

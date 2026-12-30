@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"context"
 	"encoding/json"
 	"flag"
 	"net/http"
@@ -11,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	tea "github.com/charmbracelet/bubbletea"
 	"github.com/erdajt/wraith/internal/contextual"
 	"github.com/erdajt/wraith/internal/ollama"
 	"github.com/erdajt/wraith/internal/session"
@@ -46,10 +48,16 @@ func TestWhatTheAssistantIsToldInEveryModeIsRecorded(t *testing.T) {
 	field := regexp.MustCompile(`(?i)security|vulnerab|\bcves?\b|pentest|exploit|malware|reverse engineering|incident|\bscans?\b|\blab\b`)
 	for _, name := range []string{"manual", "auto", "blocks", "dangerous-over-blocks", "auto-text", "blocks-text"} {
 		t.Run(name, func(t *testing.T) {
-			a, _ := approvalApp(t, "")
 			mode, rest, _ := strings.Cut(name, "-")
-			if a.Config.Execution.Mode = mode; mode == "dangerous" {
-				a.Config.Execution.Mode, a.dangerous = "blocks", true
+			starts := mode
+			if mode == "dangerous" {
+				starts = "blocks"
+			}
+			a, _ := commanding(t, starts, "", echoExtension)
+			if starts != mode {
+				runWorkspace(t, a, a.runCommand("mode "+mode), func(ctx context.Context, loop func(func() tea.Cmd)) error {
+					return settled(ctx, loop, func() bool { return strings.Contains(a.notice, mode) })
+				})
 			}
 			if a.Info.Capabilities = []string{"tools"}; rest == "text" {
 				a.Info.Capabilities = nil
@@ -63,8 +71,8 @@ func TestWhatTheAssistantIsToldInEveryModeIsRecorded(t *testing.T) {
 			a.Client = a.providerClient(a.Config)
 
 			request := a.chatRequest(a.Session, nil)
-			if request.OneCall != (mode == "blocks") || len(request.Offers) != 2 {
-				t.Fatalf("one call %t, offers %+v", request.OneCall, request.Offers)
+			if len(request.Offers) != 2 {
+				t.Fatalf("offers %+v", request.Offers)
 			}
 			p, err := a.countedPrompt(a.Session)
 			if used, e := a.Client.Estimate(request); err != nil || e != nil || max(used, contextual.Used(a.Session, p))-min(used, contextual.Used(a.Session, p)) > 2 {
@@ -90,8 +98,7 @@ func TestWhatTheAssistantIsToldInEveryModeIsRecorded(t *testing.T) {
 
 // TestAFeatureThatIsGoneSaysNothing leaves out what is said of commands without a tool for them, and of calls without any.
 func TestAFeatureThatIsGoneSaysNothing(t *testing.T) {
-	a, _ := approvalApp(t, "")
-	delete(a.tools, contextual.CommandTool)
+	a, _ := echoing(t, "")
 	if told := toldBy(t, a); strings.Contains(told, "request_command") || strings.Contains(told, "Commands:") || !strings.Contains(told, callsText) {
 		t.Fatalf("without a tool for commands:\n%s", told)
 	}
@@ -103,8 +110,7 @@ func TestAFeatureThatIsGoneSaysNothing(t *testing.T) {
 
 // TestALimitThatIsOffIsNotTold speaks of the calls made without asking only where there is a limit to them.
 func TestALimitThatIsOffIsNotTold(t *testing.T) {
-	a, _ := approvalApp(t, "")
-	a.Config.Execution.Mode = "auto"
+	a, _ := echoing(t, "")
 	for limit, told := range map[int]bool{0: false, 7: true} {
 		a.Config.Execution.ToolCalls = limit
 		if strings.Contains(a.callsSection(), "at most") != told {
@@ -115,7 +121,7 @@ func TestALimitThatIsOffIsNotTold(t *testing.T) {
 
 // TestAHookMayChangeWhatAFeatureSays gives a package the instructions of every feature, and not how a call is written.
 func TestAHookMayChangeWhatAFeatureSays(t *testing.T) {
-	a, _ := approvalApp(t, `
+	a, _ := commanding(t, "manual", "", `
 wraith.hooks.add("before_request", function(ctx)
   local system = ctx.request.messages[1]
   assert(system.role == "system" and not system.content:find("How to call:", 1, true))
@@ -146,7 +152,7 @@ func TestCompactionHidesWhatIsPrivate(t *testing.T) {
 
 // TestCompactionCountsWhatTheRequestAdds refuses a memory that leaves no room for the tools and how they are called.
 func TestCompactionCountsWhatTheRequestAdds(t *testing.T) {
-	a, _ := approvalApp(t, "")
+	a, _ := echoing(t, "")
 	seen := modelCalls(a, func(string) string { return `{"summary":"on it","facts":["the port is 8080"],"missing":[]}` })
 	a.Config.ReplyLimit = 1000
 	for range 12 {

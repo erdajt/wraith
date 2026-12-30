@@ -30,63 +30,37 @@ func inspectRequest(t *testing.T, a *App) *menu {
 	return a.inspection
 }
 
-func TestDraftInspectionKeepsExecutionPolicy(t *testing.T) {
-	for _, mode := range []string{"manual", "blocks", "auto", "dangerous"} {
-		t.Run(mode, func(t *testing.T) {
-			a, seen := changing(t, mode)
-			if mode == "dangerous" {
-				a.Config.Execution.Mode, a.dangerous = "manual", true
-			}
-			a.visualMode = "visual"
-			m := inspectRequest(t, a)
-			runWorkspace(t, a, put(a, "new.txt", "content"), func(ctx context.Context, loop func(func() tea.Cmd)) error {
-				if mode == "manual" || mode == "blocks" {
-					if err := settled(ctx, loop, func() bool { return a.held != nil && a.offered() != nil }); err != nil {
-						return err
-					}
-				} else {
-					if err := sent(ctx, seen, "wrote new.txt"); err != nil {
-						return err
-					}
-					if err := settled(ctx, loop, func() bool { return !a.busy && a.made() == nil }); err != nil {
-						return err
-					}
-				}
-				return nil
+// TestDraftInspectionHoldsAQuestionBack until the inspector is closed, and nothing that asks nobody.
+func TestDraftInspectionHoldsAQuestionBack(t *testing.T) {
+	for _, asks := range []bool{false, true} {
+		gate := ""
+		if asks {
+			gate = putToTheUser
+		}
+		a, _ := changing(t, gate)
+		a.visualMode = "visual"
+		m := inspectRequest(t, a)
+		runWorkspace(t, a, put(a, "new.txt", "content"), func(ctx context.Context, loop func(func() tea.Cmd)) error {
+			return settled(ctx, loop, func() bool {
+				return asks && a.held != nil || !asks && !a.busy && a.taken() == nil && a.historyWork == nil
 			})
-			if a.inspection != m || m.Preview.status != "generated" || a.popup != nil || a.visualMode != "" {
-				t.Fatal("completion replaced inspection or kept a hidden selection")
-			}
-			body, err := os.ReadFile(filepath.Join(a.Directory, "new.txt"))
-			if mode == "manual" || mode == "blocks" {
-				if !os.IsNotExist(err) || len(seen) != 0 {
-					t.Fatal("inspection authorized a held change")
-				}
-				a.openHeld(true)
-				if a.popup != nil {
-					t.Fatal("explicit pending stole inspector input")
-				}
-				quiet(a)
-				a.closePreview(m)
-				if mode == "blocks" {
-					if a.popup != nil || !a.quiet() {
-						t.Fatal("closing the inspector opened a request that waits as a row")
-					}
-					a.openHeld(true)
-				} else if a.popup != nil && a.popup.Items[a.popup.Index].Value != "view" {
-					t.Fatalf("a question nobody asked for opened on %q", a.popup.Items[a.popup.Index].Value)
-				}
-				if a.popup == nil || a.popup.Kind != "change" {
-					t.Fatal("closing inspector lost the actual held change")
-				}
-				a.changeAction("cancel")
-				if a.made() != nil || a.offered() != nil {
-					t.Fatal("rejected change retained its tool call")
-				}
-			} else if err != nil || string(body) != "content" {
-				t.Fatalf("passive inspection blocked automatic change: %q, %v", body, err)
-			}
 		})
+		if a.inspection != m || m.Preview.status != "generated" || a.popup != nil || a.visualMode != "" {
+			t.Fatal("completion replaced inspection or kept a hidden selection")
+		}
+		if _, err := os.Stat(filepath.Join(a.Directory, "new.txt")); os.IsNotExist(err) != asks {
+			t.Fatalf("asked %t: %v", asks, err)
+		} else if !asks {
+			continue
+		}
+		if a.openHeld(true); a.popup != nil {
+			t.Fatal("explicit pending stole inspector input")
+		}
+		quiet(a)
+		a.closePreview(m)
+		if a.asking() == nil || a.popup.Items[a.popup.Index].Value != "view" {
+			t.Fatalf("closing the inspector lost the held question, or it starts on a choice that runs something: %+v", a.popup)
+		}
 	}
 }
 

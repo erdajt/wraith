@@ -66,7 +66,9 @@ func (e *engine) installHooks(api *lua.LTable) {
 		"add": func(L *lua.LState) int {
 			e.registration(L)
 			kind := L.CheckString(1)
-			if kind != "before_request" && kind != "before_command" {
+			if kind == "before_command" {
+				L.RaiseError("there is no before_command hook any more: a gate decides on every call, see wraith.gates.add")
+			} else if kind != "before_request" {
 				L.RaiseError("unknown hook kind: %s", kind)
 			}
 			definition := HookDefinition{Kind: kind, Owner: e.owner, Lease: e.surfaceLease(), Purposes: []string{"chat"}}

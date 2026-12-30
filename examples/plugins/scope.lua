@@ -5,6 +5,29 @@ return {
     local policy, revision = nil, 0
     ---@type string?
     local failure = "policy has not been loaded"
+
+    -- refusal is why a command is outside the policy, or nil.
+    local function refusal(command)
+      if not policy then return failure end
+      if command.directory ~= policy.directory then return "command directory is outside policy" end
+      if policy.shell and command.shell ~= policy.shell then return "shell is outside policy" end
+      for _, allowed in ipairs(policy.commands) do
+        if allowed == command.text then return end
+      end
+      return "command is not in the exact allowlist"
+    end
+
+    -- judge decides on every call. added again it sends a call that still waits back to the first gate, so no answer of an
+    -- older policy lets it run.
+    local function judge()
+      pcall(wraith.gates.remove, "scope")
+      wraith.gates.add("scope", function(ctx)
+        local details = ctx.data.details
+        local why = details and details.kind == "command" and refusal(details)
+        wraith.invocation.finish(ctx.invocation.id, why and { decision = "deny", text = why } or { decision = "allow" })
+      end)
+    end
+
     local function reload()
       policy, failure = nil, "policy is loading"
       revision = revision + 1
@@ -27,13 +50,14 @@ return {
             if valid then policy, failure = decoded, nil else failure = "policy command list is invalid" end
           end
         end
+        judge()
         wraith.events.emit("scope.loaded", { ready = policy ~= nil, error = failure })
       end)
     end
 
-    wraith.commands.create("scope-reload", reload, "reload the exact native command policy")
+    wraith.commands.create("scope-reload", reload, "reload the exact command policy")
     wraith.commands.create("scope", function()
-      local lines = { "native command policy" }
+      local lines = { "command policy" }
       if policy then
         lines[#lines + 1] = policy.directory
         for _, command in ipairs(policy.commands) do lines[#lines + 1] = command end
@@ -51,19 +75,7 @@ return {
         window = wraith.windows.open(buffer, { position = "right", focus = true, title = "scope" })
       end
     end)
-    wraith.hooks.add("before_command", function(ctx)
-      if not policy then return { decision = "deny", reason = failure } end
-      if ctx.command.directory ~= policy.directory then
-        return { decision = "deny", reason = "command directory is outside policy" }
-      end
-      if policy.shell and ctx.command.shell ~= policy.shell then
-        return { decision = "deny", reason = "shell is outside policy" }
-      end
-      for _, command in ipairs(policy.commands) do
-        if command == ctx.command.command then return end
-      end
-      return { decision = "deny", reason = "command is not in the exact allowlist" }
-    end)
+    judge()
     wraith.schedule(reload)
   end,
 }

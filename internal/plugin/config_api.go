@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/erdajt/wraith/internal/config"
 	"github.com/erdajt/wraith/internal/keymap"
 	lua "github.com/yuin/gopher-lua"
 )
@@ -19,11 +20,11 @@ func (e *engine) installConfig(api *lua.LTable) {
 				for _, key := range strings.Split(path, ".") {
 					object, ok := value.(map[string]any)
 					if !ok {
-						L.RaiseError("unknown setting: %s", path)
+						L.RaiseError("%v", config.Unknown(path))
 					}
 					value, ok = object[key]
 					if !ok {
-						L.RaiseError("unknown setting: %s", path)
+						L.RaiseError("%v", config.Unknown(path))
 					}
 				}
 			}
@@ -113,7 +114,7 @@ func (e *engine) setConfig(L *lua.LState, path string, value any) {
 		err = CheckSettings(next, e.manifest.Settings)
 	}
 	if err != nil {
-		L.RaiseError("config.%s: %v", path, err)
+		L.RaiseError("%s: %v", strings.TrimSuffix("config."+path, "."), err)
 	}
 	if e.setup {
 		if path != "" {

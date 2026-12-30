@@ -82,7 +82,7 @@ func TestHistoryUndoLatestTurnAndRepeat(t *testing.T) {
 			runWorkspace(t, a, a.startHistoryUndo(16<<20, 128), func(ctx context.Context, loop func(func() tea.Cmd)) error {
 				active := true
 				for active {
-					ready, err := captureReady(ctx, a)
+					ready, err := captureReady(ctx, a, loop)
 					if err != nil {
 						return err
 					}
@@ -121,7 +121,7 @@ func TestHistoryUndoLatestTurnAndRepeat(t *testing.T) {
 			}
 			messages := len(a.Session.Messages)
 			runWorkspace(t, a, a.startHistoryUndo(16<<20, 128), func(ctx context.Context, loop func(func() tea.Cmd)) error {
-				ready, err := captureReady(ctx, a)
+				ready, err := captureReady(ctx, a, loop)
 				if err == nil {
 					loop(func() tea.Cmd { return a.finishHistory(ready) })
 				}
@@ -143,13 +143,13 @@ func TestHistoryUndoRevokesAtReplacementOrNewWriter(t *testing.T) {
 			root := a.Session.ID
 			var notice string
 			runWorkspace(t, a, a.startHistoryUndo(16<<20, 128), func(ctx context.Context, loop func(func() tea.Cmd)) error {
-				ready, err := captureReady(ctx, a)
+				ready, err := captureReady(ctx, a, loop)
 				if err != nil {
 					return err
 				}
 				if boundary != "resume preparation" {
 					loop(func() tea.Cmd { return a.finishHistory(ready) })
-					ready, err = captureReady(ctx, a)
+					ready, err = captureReady(ctx, a, loop)
 					if err != nil {
 						return err
 					}
@@ -167,7 +167,7 @@ func TestHistoryUndoRevokesAtReplacementOrNewWriter(t *testing.T) {
 				if err != nil {
 					return err
 				}
-				ready, err = captureReady(ctx, a)
+				ready, err = captureReady(ctx, a, loop)
 				if err == nil {
 					loop(func() tea.Cmd { return a.finishHistory(ready) })
 				}
@@ -229,7 +229,7 @@ func TestFailedUndoLetsGoOfAConversationThatIsGone(t *testing.T) {
 			var held session.FileHistory
 			runWorkspace(t, a, start(16<<20, 128), func(ctx context.Context, loop func(func() tea.Cmd)) error {
 				for resumed := false; ; {
-					ready, err := captureReady(ctx, a)
+					ready, err := captureReady(ctx, a, loop)
 					if err != nil {
 						return err
 					}
@@ -293,7 +293,7 @@ func TestFailedUndoLetsGoOfAConversationThatIsGone(t *testing.T) {
 			}
 			a.resume(root)
 			runWorkspace(t, a, a.openHistoryRecovery(), func(ctx context.Context, loop func(func() tea.Cmd)) error {
-				ready, err := captureReady(ctx, a)
+				ready, err := captureReady(ctx, a, loop)
 				if err == nil {
 					loop(func() tea.Cmd { return a.finishHistory(ready) })
 				}
@@ -331,7 +331,7 @@ func TestRestorationToAPromptIsAllOrNothing(t *testing.T) {
 			interrupted, notice := false, ""
 			runWorkspace(t, a, a.startRestoration(restoreSelection{boundary: boundary}, nil, 16<<20, 128), func(ctx context.Context, loop func(func() tea.Cmd)) error {
 				for {
-					ready, err := captureReady(ctx, a)
+					ready, err := captureReady(ctx, a, loop)
 					if err != nil {
 						return err
 					}
@@ -417,7 +417,7 @@ func TestHistoryUndoWaitsForUnknownWriterAndRetainsChangedTarget(t *testing.T) {
 	path := filepath.Join(a.Directory, "b")
 	runWorkspace(t, a, a.startHistoryUndo(16<<20, 128), func(ctx context.Context, loop func(func() tea.Cmd)) error {
 		for phase := range 3 {
-			ready, err := captureReady(ctx, a)
+			ready, err := captureReady(ctx, a, loop)
 			if err != nil {
 				return err
 			}
@@ -438,7 +438,7 @@ func TestHistoryUndoWaitsForUnknownWriterAndRetainsChangedTarget(t *testing.T) {
 		if problem != nil {
 			return problem
 		}
-		ready, err := captureReady(ctx, a)
+		ready, err := captureReady(ctx, a, loop)
 		if err == nil {
 			loop(func() tea.Cmd { return a.finishHistory(ready) })
 		}
@@ -463,7 +463,7 @@ func TestHistoryUndoRetainsFailedSelectionAndQueuedInput(t *testing.T) {
 	a.cancelInput()
 	a.loading = true
 	runWorkspace(t, a, a.startHistoryUndo(16<<20, 1), func(ctx context.Context, loop func(func() tea.Cmd)) error {
-		ready, err := captureReady(ctx, a)
+		ready, err := captureReady(ctx, a, loop)
 		if err != nil {
 			return err
 		}
@@ -480,7 +480,7 @@ func TestHistoryUndoRetainsFailedSelectionAndQueuedInput(t *testing.T) {
 		if problem != nil {
 			return problem
 		}
-		ready, err = captureReady(ctx, a)
+		ready, err = captureReady(ctx, a, loop)
 		if err == nil {
 			loop(func() tea.Cmd {
 				a.finishHistory(ready)
@@ -509,7 +509,7 @@ func TestHistoryUndoRecoversFromAReservationThatWasNeverSaved(t *testing.T) {
 	t.Cleanup(func() { os.Chmod(directory, 0o700) })
 
 	runWorkspace(t, a, a.startHistoryUndo(16<<20, 128), func(ctx context.Context, loop func(func() tea.Cmd)) error {
-		ready, err := captureReady(ctx, a)
+		ready, err := captureReady(ctx, a, loop)
 		if err != nil {
 			return err
 		}
@@ -524,7 +524,7 @@ func TestHistoryUndoRecoversFromAReservationThatWasNeverSaved(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		ready, err = captureReady(ctx, a)
+		ready, err = captureReady(ctx, a, loop)
 		if err == nil {
 			loop(func() tea.Cmd { return a.finishHistory(ready) })
 		}
@@ -545,7 +545,7 @@ func TestHistoryUndoRecoversWhenItsFinishedSaveReportedAnError(t *testing.T) {
 
 	runWorkspace(t, a, a.startHistoryUndo(16<<20, 128), func(ctx context.Context, loop func(func() tea.Cmd)) error {
 		for kind := ""; kind != "finish"; {
-			ready, err := captureReady(ctx, a)
+			ready, err := captureReady(ctx, a, loop)
 			if err != nil {
 				return err
 			}
@@ -567,7 +567,7 @@ func TestHistoryUndoRecoversWhenItsFinishedSaveReportedAnError(t *testing.T) {
 				return err
 			}
 		}
-		ready, err := captureReady(ctx, a)
+		ready, err := captureReady(ctx, a, loop)
 		if err == nil {
 			loop(func() tea.Cmd { return a.finishHistory(ready) })
 		}
@@ -584,7 +584,7 @@ func TestHistoryUndoRecoversWhenItsFinishedSaveReportedAnError(t *testing.T) {
 func TestHistoryUndoRefusesReplacedReservation(t *testing.T) {
 	a, initial := historyUndoFixture(t)
 	runWorkspace(t, a, a.startHistoryUndo(16<<20, 128), func(ctx context.Context, loop func(func() tea.Cmd)) error {
-		ready, err := captureReady(ctx, a)
+		ready, err := captureReady(ctx, a, loop)
 		if err != nil {
 			return err
 		}
@@ -608,7 +608,7 @@ func TestHistoryUndoRefusesReplacedReservation(t *testing.T) {
 			return err
 		}
 		loop(a.abandonHistoryUndo)
-		ready, err = captureReady(ctx, a)
+		ready, err = captureReady(ctx, a, loop)
 		if err != nil {
 			return err
 		}

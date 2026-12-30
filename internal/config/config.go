@@ -28,10 +28,10 @@ type Execution struct {
 	CaptureBytes       int    `json:"capture_bytes" yaml:"capture_bytes"`
 	TailBytes          int    `json:"tail_bytes" yaml:"tail_bytes"`
 	MaxJobs            int    `json:"max_jobs" yaml:"max_jobs"`
-	CommandTimeout     string `json:"command_timeout" yaml:"command_timeout"`
-	ForegroundWait     string `json:"foreground_wait" yaml:"foreground_wait"`
-	AutoShare          Share  `json:"auto_share" yaml:"auto_share"`
-	Mode               string `json:"mode" yaml:"mode"`
+	CommandTimeout     string `json:"-" yaml:"-"`
+	ForegroundWait     string `json:"-" yaml:"-"`
+	AutoShare          Share  `json:"-" yaml:"-"`
+	Mode               string `json:"-" yaml:"-"`
 	ToolCalls          int    `json:"tool_calls" yaml:"tool_calls"`
 	OutputContext      int    `json:"output_context" yaml:"output_context"`
 }
@@ -111,6 +111,7 @@ type Terminal struct {
 	SplitWidth    float64 `json:"split_width" yaml:"split_width"`
 	Scrollback    int     `json:"scrollback" yaml:"scrollback"`
 	Directory     string  `json:"directory" yaml:"directory"`
+	Share         bool    `json:"share" yaml:"share"`
 }
 
 type Paths struct{ Config, Data, Cache string }
@@ -202,6 +203,10 @@ func withoutRetired(file []byte, fields map[string]any, asYAML bool) ([]byte, er
 	if err != nil {
 		return nil, err
 	}
+	carried, err := carryMoved(fields)
+	if err != nil {
+		return nil, err
+	}
 	protocol := false
 	providers, _ := fields["providers"].(map[string]any)
 	for _, value := range providers {
@@ -211,7 +216,7 @@ func withoutRetired(file []byte, fields map[string]any, asYAML bool) ([]byte, er
 			protocol = true
 		}
 	}
-	if !predict && !limits && !protocol {
+	if !predict && !limits && !carried && !protocol {
 		return file, nil
 	}
 	if asYAML {
@@ -310,8 +315,8 @@ func (c Config) Validate() error {
 		seenEnv[binding] = true
 	}
 
-	if !slices.Contains([]string{"blocks", "manual", "auto"}, c.Execution.Mode) || c.Execution.ToolCalls < 0 || c.Execution.ToolCalls > 1000 || c.Execution.OutputContext < 256 || c.Execution.OutputContext > 65536 {
-		return errors.New("execution requires blocks, manual or auto mode, 0-1000 tool calls and 256-65536 output bytes")
+	if c.Execution.ToolCalls < 0 || c.Execution.ToolCalls > 1000 || c.Execution.OutputContext < 256 || c.Execution.OutputContext > 65536 {
+		return errors.New("execution requires 0-1000 tool calls and 256-65536 output bytes")
 	}
 	if c.Execution.CaptureBytes < 64<<10 || c.Execution.CaptureBytes > 256<<20 || c.Execution.TailBytes < 4<<10 || c.Execution.TailBytes > 1<<20 || c.Execution.TailBytes > c.Execution.CaptureBytes {
 		return errors.New("capture bytes must be 64 kib–256 mib; tail bytes must be 4 kib–1 mib and within capture size")
@@ -320,12 +325,8 @@ func (c Config) Validate() error {
 		return errors.New("file history requires 1–33554432 bytes and 1–512 records")
 	}
 
-	duration, err := time.ParseDuration(c.Execution.CommandTimeout)
-	if err != nil || duration <= 0 || c.Execution.MaxJobs < 1 || c.Execution.MaxJobs > 32 {
-		return errors.New("execution requires a positive command timeout and 1-32 jobs")
-	}
-	if wait, err := time.ParseDuration(c.Execution.ForegroundWait); err != nil || wait <= 0 {
-		return errors.New("execution.foreground_wait must be a positive duration")
+	if c.Execution.MaxJobs < 1 || c.Execution.MaxJobs > 32 {
+		return errors.New("execution requires 1-32 jobs")
 	}
 
 	if err := c.validateBindings(); err != nil {
@@ -341,9 +342,6 @@ func (c Config) Validate() error {
 
 	if c.Version != 5 {
 		return errors.New("unsupported config version")
-	}
-	if !slices.Contains([]Share{"mode", "on", "off"}, c.Execution.AutoShare) {
-		return errors.New("execution.auto_share must be mode, on or off")
 	}
 
 	u, err := url.Parse(c.Host)
@@ -519,9 +517,8 @@ func (e Execution) Protocol() string {
 
 // Modernize rewrites what an older build wrote into the current form, so a saved file or a script keeps working.
 // version 1 wrote a context of 8192 for every model; version 2 leaves the context to the model unless one is named.
-// version 3 wrote that nothing is shared unasked for everyone; version 4 leaves that to the mode unless the user
-// said on, and a file with no word on it follows the mode as well. version 5 has one limit for tool calls where the
-// others had two, which loading a file joins. profiles of the codex program are left out whatever the version.
+// version 5 has one limit for tool calls where the others had two, which loading a file joins. profiles of the codex
+// program are left out whatever the version.
 func (c *Config) Modernize() {
 	c.renameRetiredCommands()
 	c.retireCodex()
@@ -534,17 +531,9 @@ func (c *Config) Modernize() {
 		c.Version = 3
 	}
 	if c.Version == 3 {
-		if c.Version = 4; c.Execution.AutoShare == "off" {
-			c.Execution.AutoShare = "mode"
-		}
+		c.Version = 4
 	}
 	if c.Version == 4 {
 		c.Version = 5
-	}
-	if c.Execution.AutoShare == "" {
-		c.Execution.AutoShare = "mode"
-	}
-	if c.Execution.Mode == "agent" {
-		c.Execution.Mode = "manual"
 	}
 }

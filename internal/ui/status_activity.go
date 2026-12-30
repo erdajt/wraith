@@ -113,10 +113,15 @@ func (c *conversation) activity(jobs commandActivity) activitySource {
 		}
 		return activitySource{subject: c.proposal.Title, suffix: approval, fallback: "command"}
 	}
-	if c.popup.asks("package") {
-		return activitySource{subject: c.popup.Asks.label, suffix: approval, fallback: "request"}
+	call := c.taken()
+	if call != nil && (c.popup.asks("package") || c.held != nil && c.held.owner == "package") {
+		waits := activitySource{name: call.Name, suffix: approval, fallback: "request"}
+		if call.prepared != nil && call.prepared.details != nil {
+			waits.subject = call.prepared.details.Path
+		}
+		return waits
 	}
-	if call := c.taken(); call != nil && call.gating.asking != nil && c.held == nil {
+	if call != nil && call.gating.asking != nil && c.held == nil {
 		return activitySource{prefix: "waiting for the ", subject: call.gating.began[call.gating.passed].name, suffix: " check", fallback: "check"}
 	}
 	if c.held != nil {

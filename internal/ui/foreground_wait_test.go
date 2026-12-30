@@ -59,6 +59,33 @@ func TestWaitedCommandStartsWithoutReceiptOrModelCall(t *testing.T) {
 	}
 }
 
+// TestATurnWaitsForAToolThatRunsAsAJob does not go on without its result while the tool is still at work.
+func TestATurnWaitsForAToolThatRunsAsAJob(t *testing.T) {
+	a := pluginFixture(t, `local open
+wraith.tools.register("work",{description="work for long",approval="none",parameters={type="object"},run=function(ctx)
+ local id=ctx.invocation.id
+ open=wraith.invocation.defer(id,function() wraith.invocation.finish(id,"worked") end)
+end})
+wraith.commands.create("answer",function() wraith.invocation.resume(open) end)`)
+	a.gates, a.generation, a.agentStopped = nil, session.ID(), false
+	seen := modelCalls(a, func(string) string { return "noted" })
+	cmd, id := makes(a, "work", `{}`)
+	ticks := 0
+	plays(t, a, cmd, "the job", func() bool {
+		if len(a.awaited) == 1 {
+			ticks++
+		}
+		return ticks == 20
+	})
+	if answered := answersTo(a.Session, id); len(answered) != 0 || len(seen) != 0 {
+		t.Fatalf("the turn went on without the result: %+v", answered)
+	}
+	plays(t, a, a.runCommand("answer"), "the result", func() bool { return len(answersTo(a.Session, id)) == 1 && !a.busy })
+	if told := answersTo(a.Session, id)[0]; !strings.Contains(told.Content, "worked") || strings.Contains(told.Content, "background") {
+		t.Fatalf("the result came as something else: %s", told.Content)
+	}
+}
+
 func TestCommandOutlivingTheWaitMovesToTheBackgroundOnce(t *testing.T) {
 	a := fixture(t)
 	seen := requests(a)

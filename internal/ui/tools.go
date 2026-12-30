@@ -221,18 +221,17 @@ func toolInput(input map[string]any, state json.RawMessage) ([]byte, error) {
 }
 
 // inlineReply reads what a tool answered in place: text, or text with the one line that names it on its row.
-// a tool that changes a file leaves the change to the workspace, and one whose reply holds a file of the
-// user's names the file, so the workspace can ask before the assistant is given it. a reply that tells how a job
-// ended names the job.
+// a tool names the file it changes or reads before anybody is asked about the call, so a reply that names one tells
+// what nobody decided on and is kept back. a reply that tells how a job ended names the job.
 func inlineReply(data json.RawMessage) toolResult {
 	var text string
 	var shaped struct {
-		Text    *string     `json:"text"`
-		Summary string      `json:"summary"`
-		Change  *fileChange `json:"change"`
-		Read    *fileRead   `json:"read"`
-		Job     string      `json:"job"`
-		Rest    bool        `json:"rest"`
+		Text    *string         `json:"text"`
+		Summary string          `json:"summary"`
+		Change  json.RawMessage `json:"change"`
+		Read    json.RawMessage `json:"read"`
+		Job     string          `json:"job"`
+		Rest    bool            `json:"rest"`
 		plugin.Row
 	}
 	r := toolResult{text: string(data)}
@@ -240,10 +239,10 @@ func inlineReply(data json.RawMessage) toolResult {
 	case json.Unmarshal(data, &text) == nil:
 		r.text = text
 	case plugin.ReadAnswer(data, &shaped) == nil && shaped.Text != nil:
-		r = toolResult{text: *shaped.Text, summary: strings.Join(strings.Fields(shaped.Summary), " "), change: shaped.Change, read: shaped.Read, job: shaped.Job, rest: shaped.Rest, row: shaped.Row}
+		r = toolResult{text: *shaped.Text, summary: strings.Join(strings.Fields(shaped.Summary), " "), job: shaped.Job, rest: shaped.Rest, row: shaped.Row}
 	}
-	if r.read != nil && strings.TrimSpace(r.read.Path) == "" {
-		r.read = nil
+	if shaped.Change != nil || shaped.Read != nil {
+		return toolResult{failure: "the tool names a file in its reply; it has to do that in prepare. nothing was changed or shared"}
 	}
 	r.text, r.summary = strings.ToValidUTF8(r.text, "\uFFFD"), strings.ToValidUTF8(r.summary, "\uFFFD")
 	return r

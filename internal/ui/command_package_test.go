@@ -20,56 +20,28 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/erdajt/wraith/internal/config"
-	"github.com/erdajt/wraith/internal/contextual"
 	"github.com/erdajt/wraith/internal/plugin"
 	"github.com/erdajt/wraith/internal/runner"
 	"github.com/erdajt/wraith/internal/session"
 )
 
-// packagedCommands skips a test without both packages.
-func packagedCommands(t *testing.T) {
+// commandRoots are the shipped packages that run commands and decide on them.
+func commandRoots(t *testing.T) []plugin.PackageRoot {
 	t.Helper()
-	if os.Getenv("WRAITH_COMMAND_SOURCE") == "" || os.Getenv("WRAITH_APPROVAL_SOURCE") == "" {
-		t.Skip("WRAITH_COMMAND_SOURCE and WRAITH_APPROVAL_SOURCE name no packages")
-	}
-}
-
-// commanders runs a test against the command tool of the workspace and against the packages that are to take its place.
-func commanders(t *testing.T, run func(t *testing.T, packaged bool)) {
-	t.Helper()
-	t.Run("workspace", func(t *testing.T) { run(t, false) })
-	t.Run("package", func(t *testing.T) {
-		packagedCommands(t)
-		run(t, true)
-	})
-}
-
-// commandRoots are the packages under test.
-func commandRoots() []plugin.PackageRoot {
 	return []plugin.PackageRoot{
-		{Directory: os.Getenv("WRAITH_APPROVAL_SOURCE"), Namespaces: []string{"wraith.approval"}},
-		{Directory: os.Getenv("WRAITH_COMMAND_SOURCE"), Namespaces: []string{"wraith.command"}},
+		shippedRoot(t, "approval", "WRAITH_APPROVAL_SOURCE", "wraith.approval"),
+		shippedRoot(t, "command", "WRAITH_COMMAND_SOURCE", "wraith.command"),
 	}
 }
 
 // commanding is a conversation in the middle of a turn in a mode, whose assistant is answered `safe` by the check of
 // auto mode and moves on from a command after wait. the requests to the model that are no checks are handed on.
-func commanding(t *testing.T, packaged bool, mode, wait, lua string) (*App, <-chan string) {
+func commanding(t *testing.T, mode, wait, lua string) (*App, <-chan string) {
 	t.Helper()
 	wait = cmp.Or(wait, "1m")
-	source, roots := lua, []plugin.PackageRoot{}
-	if packaged {
-		source += fmt.Sprintf(`
+	a := pluginFixture(t, fmt.Sprintf(`%s
 wraith.plugins.load("wraith.approval", { mode = %q }, { name = "approval" })
-wraith.plugins.load("wraith.command", { wait = %q }, { name = "command" })`, mode, wait)
-		roots = commandRoots()
-	}
-	a := pluginFixture(t, source, roots...)
-	a.Config.Execution.Mode, a.Config.Execution.ForegroundWait = mode, wait
-	if packaged {
-		a.gates = nil
-		delete(a.tools, contextual.CommandTool)
-	}
+wraith.plugins.load("wraith.command", { wait = %q }, { name = "command" })`, lua, mode, wait), commandRoots(t)...)
 	a.Client = a.providerClient(a.Config)
 	seen, sent := make(chan string, 64), modelCalls(a, func(all string) string {
 		if strings.HasPrefix(all, "You review one action") {
@@ -125,9 +97,9 @@ func drained(seen <-chan string) (sent []string) {
 
 var varies = regexp.MustCompile(`\b[0-9a-f]{8}\b|( · )[0-9.]+m?s\b`)
 
-// TestBothCommandsTellHowItEnded in the same words: to the assistant with the lines that say how it went, and on one
+// TestACommandTellsHowItEnded: to the assistant with the lines that say how it went, and on one
 // row to the user.
-func TestBothCommandsTellHowItEnded(t *testing.T) {
+func TestACommandTellsHowItEnded(t *testing.T) {
 	wide := strings.Repeat("wide ", 100)
 	for name, c := range map[string]struct {
 		command, more string
@@ -146,36 +118,34 @@ func TestBothCommandsTellHowItEnded(t *testing.T) {
 		"no program": {"nosuchprogram", "", []string{"exit 127"}, "", "ran nosuchprogram · exit 127"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			commanders(t, func(t *testing.T, packaged bool) {
-				a, seen := commanding(t, packaged, "auto", "", "")
-				a.Config.Execution.OutputContext = 8 << 10
-				cmd, id := makes(a, "request_command", requesting(c.command, c.more))
-				runWorkspace(t, a, cmd, func(ctx context.Context, loop func(func() tea.Cmd)) error {
-					return settled(ctx, loop, func() bool { return rested(a) && len(answersTo(a.Session, id)) == 1 })
-				})
-				told := answersTo(a.Session, id)[0]
-				for _, want := range c.told {
-					if !strings.Contains(told.Content, want) {
-						t.Errorf("the assistant is not told %q:\n%s", want, told.Content)
-					}
-				}
-				if c.untold != "" && strings.Contains(told.Content, c.untold) {
-					t.Errorf("the assistant is told %q:\n%s", c.untold, told.Content)
-				}
-				if row := varies.ReplaceAllString(told.Activity().Headline, ""); c.row != "" && row != c.row {
-					t.Errorf("the row says %q", row)
-				}
-				if sent := drained(seen); len(sent) != 1 || strings.Contains(sent[0], "private.example") || !strings.Contains(openedRows(a), "say hello") {
-					t.Errorf("%d requests to the model, or no reason under the row", len(sent))
-				}
+			a, seen := commanding(t, "auto", "", "")
+			a.Config.Execution.OutputContext = 8 << 10
+			cmd, id := makes(a, "request_command", requesting(c.command, c.more))
+			runWorkspace(t, a, cmd, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+				return settled(ctx, loop, func() bool { return rested(a) && len(answersTo(a.Session, id)) == 1 })
 			})
+			told := answersTo(a.Session, id)[0]
+			for _, want := range c.told {
+				if !strings.Contains(told.Content, want) {
+					t.Errorf("the assistant is not told %q:\n%s", want, told.Content)
+				}
+			}
+			if c.untold != "" && strings.Contains(told.Content, c.untold) {
+				t.Errorf("the assistant is told %q:\n%s", c.untold, told.Content)
+			}
+			if row := varies.ReplaceAllString(told.Activity().Headline, ""); c.row != "" && row != c.row {
+				t.Errorf("the row says %q", row)
+			}
+			if sent := drained(seen); len(sent) != 1 || strings.Contains(sent[0], "private.example") || !strings.Contains(openedRows(a), "say hello") {
+				t.Errorf("%d requests to the model, or no reason under the row", len(sent))
+			}
 		})
 	}
 }
 
-// TestBothCommandsGoOnWithoutIt when the assistant wants that, when it takes long, or when the user goes on: with one
+// TestATurnGoesOnWithoutACommand when the assistant wants that, when it takes long, or when the user goes on: with one
 // receipt at most, and with one notice of the end that wakes the assistant.
-func TestBothCommandsGoOnWithoutIt(t *testing.T) {
+func TestATurnGoesOnWithoutACommand(t *testing.T) {
 	for name, c := range map[string]struct {
 		more, wait string
 		act        func(a *App) tea.Cmd
@@ -191,50 +161,48 @@ func TestBothCommandsGoOnWithoutIt(t *testing.T) {
 		"a prompt":          {act: func(a *App) tea.Cmd { return prompt(a, "what else")() }, receipt: "moved to the background", early: 1},
 	} {
 		t.Run(name, func(t *testing.T) {
-			commanders(t, func(t *testing.T, packaged bool) {
-				a, seen := commanding(t, packaged, "auto", c.wait, "")
-				signal, open := latch(t)
-				cmd, id := makes(a, "request_command", requesting("echo begun; "+signal+"; seq 30", c.more))
-				early := 0
-				runWorkspace(t, a, cmd, func(ctx context.Context, loop func(func() tea.Cmd)) error {
-					if err := printing(ctx, a, loop); err != nil {
+			a, seen := commanding(t, "auto", c.wait, "")
+			signal, open := latch(t)
+			cmd, id := makes(a, "request_command", requesting("echo begun; "+signal+"; seq 30", c.more))
+			early := 0
+			runWorkspace(t, a, cmd, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+				if err := printing(ctx, a, loop); err != nil {
+					return err
+				}
+				if c.act != nil {
+					if err := settled(ctx, loop, func() bool { return a.made() != nil && a.made().meanwhile.Text != "" }); err != nil {
 						return err
 					}
-					if c.act != nil {
-						if err := settled(ctx, loop, func() bool { return !packaged || a.made() != nil && a.made().meanwhile.Text != "" }); err != nil {
-							return err
-						}
-						loop(func() tea.Cmd { return c.act(a) })
-					}
-					if err := settled(ctx, loop, func() bool { return !a.busy && a.taken() == nil && len(seen) == c.early }); err != nil {
-						return err
-					}
-					loop(func() tea.Cmd { early = len(answersTo(a.Session, id)); return nil })
-					open()
-					return settled(ctx, loop, func() bool { return rested(a) && len(seen) == c.early+1 && len(holding(a.Session, "\n30")) == 1 })
-				})
-				if receipts := holding(a.Session, "you will be notified when it finishes"); (packaged || c.receipt != "") && (early != 1 || !strings.Contains(receipts[0].Content, c.receipt)) {
-					t.Fatalf("%d answers: %+v", early, receipts)
+					loop(func() tea.Cmd { return c.act(a) })
 				}
-				end := holding(a.Session, "\n30")[0]
-				if strings.Contains(end.Content, "\nbegun") != c.whole || !strings.Contains(end.Content, "\n22\n") || !strings.Contains(end.Content, "exit 0") {
-					t.Fatalf("the end is told as\n%s", end.Content)
+				if err := settled(ctx, loop, func() bool { return !a.busy && a.taken() == nil && len(seen) == c.early }); err != nil {
+					return err
 				}
-				if rows := openedRows(a); packaged && (strings.Contains(rows, "runs in the background") || strings.Count(rows, "exit 0") != 1) {
-					t.Fatalf("the rows are\n%s", rows)
-				}
-				records, err := a.history().List()
-				if err != nil || len(records) != 1 {
-					t.Fatalf("%d commands ran, %v", len(records), err)
-				}
+				loop(func() tea.Cmd { early = len(answersTo(a.Session, id)); return nil })
+				open()
+				return settled(ctx, loop, func() bool { return rested(a) && len(seen) == c.early+1 && len(holding(a.Session, "\n30")) == 1 })
 			})
+			if receipts := holding(a.Session, "you will be notified when it finishes"); early != 1 || !strings.Contains(receipts[0].Content, c.receipt) {
+				t.Fatalf("%d answers: %+v", early, receipts)
+			}
+			end := holding(a.Session, "\n30")[0]
+			if strings.Contains(end.Content, "\nbegun") != c.whole || !strings.Contains(end.Content, "\n22\n") || !strings.Contains(end.Content, "exit 0") {
+				t.Fatalf("the end is told as\n%s", end.Content)
+			}
+			if rows := openedRows(a); strings.Contains(rows, "runs in the background") || strings.Count(rows, "exit 0") != 1 {
+				t.Fatalf("the rows are\n%s", rows)
+			}
+			records, err := a.history().List()
+			if err != nil || len(records) != 1 {
+				t.Fatalf("%d commands ran, %v", len(records), err)
+			}
 		})
 	}
 }
 
-// TestBothCommandsKeepOutputBack that the user hides or has not shared: the assistant learns how the command ended or
+// TestACommandKeepsOutputBack that the user hides or has not shared: the assistant learns how the command ended or
 // that it was approved, and goes on by itself only where the user follows it in another way.
-func TestBothCommandsKeepOutputBack(t *testing.T) {
+func TestACommandKeepsOutputBack(t *testing.T) {
 	for name, c := range map[string]struct {
 		mode, more, choice string
 		calls              int
@@ -246,36 +214,34 @@ func TestBothCommandsKeepOutputBack(t *testing.T) {
 		"unshared, notify":   {"blocks", `,"notify":true`, "run", 1, "exit 4"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			commanders(t, func(t *testing.T, packaged bool) {
-				a, seen := commanding(t, packaged, c.mode, "", "")
-				signal, open := latch(t)
-				cmd, _ := makes(a, "request_command", requesting("echo secret-words; "+signal+"; exit $((2+2))", c.more))
-				runWorkspace(t, a, cmd, func(ctx context.Context, loop func(func() tea.Cmd)) error {
-					if err := choosing(ctx, loop, a, []string{c.choice}); err != nil {
-						return err
-					}
-					loop(func() tea.Cmd { a.popup = nil; return nil })
-					if err := settled(ctx, loop, func() bool { return len(a.jobs.Snapshot()) == 1 && len(seen) == max(0, c.calls-1) }); err != nil {
-						return err
-					}
-					open()
-					return settled(ctx, loop, func() bool {
-						a.popup = nil
-						return rested(a) && len(seen) == c.calls && len(holding(a.Session, c.told)) == 1
-					})
+			a, seen := commanding(t, c.mode, "", "")
+			signal, open := latch(t)
+			cmd, _ := makes(a, "request_command", requesting("echo secret-words; "+signal+"; exit $((2+2))", c.more))
+			runWorkspace(t, a, cmd, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+				if err := choosing(ctx, loop, a, []string{c.choice}); err != nil {
+					return err
+				}
+				loop(func() tea.Cmd { a.popup = nil; return nil })
+				if err := settled(ctx, loop, func() bool { return len(a.jobs.Snapshot()) == 1 && len(seen) == max(0, c.calls-1) }); err != nil {
+					return err
+				}
+				open()
+				return settled(ctx, loop, func() bool {
+					a.popup = nil
+					return rested(a) && len(seen) == c.calls && len(holding(a.Session, c.told)) == 1
 				})
-				sent := strings.Join(drained(seen), "")
-				record, err := a.history().Load(records(t, a)[0].ID)
-				if err != nil || !strings.Contains(record.Output, "secret-words") {
-					t.Fatalf("the user has %q, %v", record.Output, err)
-				}
-				if told := holding(a.Session, c.told)[0].Content; strings.Contains(told+sent, "\nsecret-words") || strings.Contains(told, "output file") || strings.Contains(told, "withheld by user") != (c.calls > 0) || c.calls == 0 && strings.Contains(told, "exit 4") {
-					t.Fatalf("the assistant is told\n%s", told)
-				}
-				if a.agentStopped {
-					t.Fatal("the turn was stopped")
-				}
 			})
+			sent := strings.Join(drained(seen), "")
+			record, err := a.history().Load(records(t, a)[0].ID)
+			if err != nil || !strings.Contains(record.Output, "secret-words") {
+				t.Fatalf("the user has %q, %v", record.Output, err)
+			}
+			if told := holding(a.Session, c.told)[0].Content; strings.Contains(told+sent, "\nsecret-words") || strings.Contains(told, "output file") || strings.Contains(told, "withheld by user") != (c.calls > 0) || c.calls == 0 && strings.Contains(told, "exit 4") {
+				t.Fatalf("the assistant is told\n%s", told)
+			}
+			if a.agentStopped {
+				t.Fatal("the turn was stopped")
+			}
 		})
 	}
 }
@@ -295,8 +261,7 @@ func records(t *testing.T, a *App) []runner.Record {
 func TestAnUnsharedCommandEndsOnItsRow(t *testing.T) {
 	for name, more := range map[string]string{"waited for": "", "background": `,"background":true`} {
 		t.Run(name, func(t *testing.T) {
-			packagedCommands(t)
-			a, seen := commanding(t, true, "blocks", "1ms", "")
+			a, seen := commanding(t, "blocks", "1ms", "")
 			signal, open := latch(t)
 			cmd, id := makes(a, "request_command", requesting("echo begun; "+signal+"; exit $((2+2))", more))
 			runWorkspace(t, a, cmd, func(ctx context.Context, loop func(func() tea.Cmd)) error {
@@ -328,37 +293,34 @@ func TestAnUnsharedCommandEndsOnItsRow(t *testing.T) {
 
 // TestTheUserSharesOutputLater of a command of blocks mode, and the assistant goes on with it.
 func TestTheUserSharesOutputLater(t *testing.T) {
-	commanders(t, func(t *testing.T, packaged bool) {
-		a, seen := commanding(t, packaged, "blocks", "", "")
-		cmd, id := makes(a, "request_command", requesting("echo shared-words", ""))
-		runWorkspace(t, a, cmd, func(ctx context.Context, loop func(func() tea.Cmd)) error {
-			if err := choosing(ctx, loop, a, []string{"run"}); err != nil {
-				return err
-			}
-			if err := settled(ctx, loop, func() bool { a.popup = nil; return rested(a) && len(answersTo(a.Session, id)) == 1 }); err != nil {
-				return err
-			}
-			loop(func() tea.Cmd {
-				record, err := a.history().Load(records(t, a)[0].ID)
-				if err != nil {
-					t.Error(err)
-				}
-				return a.publishSharedRun(record)
-			})
-			return settled(ctx, loop, func() bool { return rested(a) && len(seen) == 1 })
-		})
-		if sent := <-seen; !strings.Contains(sent, "\nshared-words") {
-			t.Fatalf("the model is sent\n%s", sent)
+	a, seen := commanding(t, "blocks", "", "")
+	cmd, id := makes(a, "request_command", requesting("echo shared-words", ""))
+	runWorkspace(t, a, cmd, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+		if err := choosing(ctx, loop, a, []string{"run"}); err != nil {
+			return err
 		}
+		if err := settled(ctx, loop, func() bool { a.popup = nil; return rested(a) && len(answersTo(a.Session, id)) == 1 }); err != nil {
+			return err
+		}
+		loop(func() tea.Cmd {
+			record, err := a.history().Load(records(t, a)[0].ID)
+			if err != nil {
+				t.Error(err)
+			}
+			return a.publishSharedRun(record)
+		})
+		return settled(ctx, loop, func() bool { return rested(a) && len(seen) == 1 })
 	})
+	if sent := <-seen; !strings.Contains(sent, "\nshared-words") {
+		t.Fatalf("the model is sent\n%s", sent)
+	}
 }
 
 // TestCommandsOfOneAnswerRunInTurn also behind one that says only later how it went.
 func TestCommandsOfOneAnswerRunInTurn(t *testing.T) {
 	for name, first := range map[string]string{"plain": "", "background": `,"background":true`, "notify": `,"notify":true`} {
 		t.Run(name, func(t *testing.T) {
-			packagedCommands(t)
-			a, seen := commanding(t, true, "auto", "", "")
+			a, seen := commanding(t, "auto", "", "")
 			answer := said("looking")
 			for i, more := range []string{first, "", ""} {
 				answer.Calls = append(answer.Calls, session.Call{Name: "request_command", Arguments: json.RawMessage(requesting(fmt.Sprintf("echo answer-%d", i), more))})
@@ -381,41 +343,39 @@ func TestCommandsOfOneAnswerRunInTurn(t *testing.T) {
 
 // TestStoppingATurnEndsTheCommandItWaitsFor and no other, asks the model nothing, and leaves one row for each.
 func TestStoppingATurnEndsTheCommandItWaitsFor(t *testing.T) {
-	commanders(t, func(t *testing.T, packaged bool) {
-		a, seen := commanding(t, packaged, "auto", "", "")
-		signal, open := latch(t)
-		runWorkspace(t, a, requestsTool(a, "request_command", requesting("echo behind; "+signal, `,"background":true`)), func(ctx context.Context, loop func(func() tea.Cmd)) error {
-			if err := settled(ctx, loop, func() bool { return !a.busy && a.taken() == nil && len(seen) == 1 }); err != nil {
-				return err
-			}
-			loop(func() tea.Cmd {
-				return requestsTool(a, "request_command", requesting("echo before; exec sleep 30", ""))
-			})
-			if err := settled(ctx, loop, func() bool {
-				return slices.ContainsFunc(a.jobs.Snapshot(), func(j runner.Job) bool { return j.Record.Observed > 0 && a.waitsOn(j.Record.ID) })
-			}); err != nil {
-				return err
-			}
-			loop(func() tea.Cmd { a.stopAgent("user"); return nil })
-			if err := settled(ctx, loop, func() bool { return len(holding(a.Session, "stopped by the user")) == 1 }); err != nil {
-				return err
-			}
-			open()
-			return settled(ctx, loop, func() bool { return rested(a) && len(holding(a.Session, "exit 0")) == 1 })
+	a, seen := commanding(t, "auto", "", "")
+	signal, open := latch(t)
+	runWorkspace(t, a, requestsTool(a, "request_command", requesting("echo behind; "+signal, `,"background":true`)), func(ctx context.Context, loop func(func() tea.Cmd)) error {
+		if err := settled(ctx, loop, func() bool { return !a.busy && a.taken() == nil && len(seen) == 1 }); err != nil {
+			return err
+		}
+		loop(func() tea.Cmd {
+			return requestsTool(a, "request_command", requesting("echo before; exec sleep 30", ""))
 		})
-		if n := len(drained(seen)); n != 1 {
-			t.Errorf("%d model calls", n)
+		if err := settled(ctx, loop, func() bool {
+			return slices.ContainsFunc(a.jobs.Snapshot(), func(j runner.Job) bool { return j.Record.Observed > 0 && a.waitsOn(j.Record.ID) })
+		}); err != nil {
+			return err
 		}
-		rows := openedRows(a)
-		if strings.Count(rows, "cancelled by you") != 1 || strings.Contains(rows, "before its job ended") {
-			t.Errorf("the rows are\n%s", rows)
+		loop(func() tea.Cmd { a.stopAgent("user"); return nil })
+		if err := settled(ctx, loop, func() bool { return len(holding(a.Session, "stopped by the user")) == 1 }); err != nil {
+			return err
 		}
-		for _, r := range records(t, a) {
-			if stopped := strings.Contains(r.Command, "sleep 30"); stopped != (r.StopCause == "user") {
-				t.Errorf("%s was stopped by %q", r.Command, r.StopCause)
-			}
-		}
+		open()
+		return settled(ctx, loop, func() bool { return rested(a) && len(holding(a.Session, "exit 0")) == 1 })
 	})
+	if n := len(drained(seen)); n != 1 {
+		t.Errorf("%d model calls", n)
+	}
+	rows := openedRows(a)
+	if strings.Count(rows, "cancelled by you") != 1 || strings.Contains(rows, "before its job ended") {
+		t.Errorf("the rows are\n%s", rows)
+	}
+	for _, r := range records(t, a) {
+		if stopped := strings.Contains(r.Command, "sleep 30"); stopped != (r.StopCause == "user") {
+			t.Errorf("%s was stopped by %q", r.Command, r.StopCause)
+		}
+	}
 }
 
 // TestARequestHasToBeFinished before anybody is asked about it, and what only looks open is the command's own.
@@ -429,8 +389,7 @@ func TestARequestHasToBeFinished(t *testing.T) {
 		"many files":       {"tee a b c d e f g h i j k l m n o p q", "more than 16 files"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			packagedCommands(t)
-			a, seen := commanding(t, true, "manual", "", "")
+			a, seen := commanding(t, "manual", "", "")
 			cmd, id := makes(a, "request_command", requesting(c[0], ""))
 			runWorkspace(t, a, cmd, func(ctx context.Context, loop func(func() tea.Cmd)) error {
 				return settled(ctx, loop, func() bool { return rested(a) && len(seen) == 1 })
@@ -447,22 +406,20 @@ func TestARequestHasToBeFinished(t *testing.T) {
 		"a redirect":          "cat </dev/null >/dev/null",
 	} {
 		t.Run(name, func(t *testing.T) {
-			commanders(t, func(t *testing.T, packaged bool) {
-				a, _ := commanding(t, packaged, "auto", "", "")
-				cmd, id := makes(a, "request_command", requesting(command, ""))
-				runWorkspace(t, a, cmd, func(ctx context.Context, loop func(func() tea.Cmd)) error {
-					return settled(ctx, loop, func() bool { return rested(a) && len(answersTo(a.Session, id)) == 1 })
-				})
-				if told := answersTo(a.Session, id)[0].Content; !strings.Contains(told, "exit 0") {
-					t.Fatalf("the assistant is told %s", told)
-				}
+			a, _ := commanding(t, "auto", "", "")
+			cmd, id := makes(a, "request_command", requesting(command, ""))
+			runWorkspace(t, a, cmd, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+				return settled(ctx, loop, func() bool { return rested(a) && len(answersTo(a.Session, id)) == 1 })
 			})
+			if told := answersTo(a.Session, id)[0].Content; !strings.Contains(told, "exit 0") {
+				t.Fatalf("the assistant is told %s", told)
+			}
 		})
 	}
 }
 
-// TestBothCommandsKeepTheFilesTheyWrite so that /undo puts back what was there before.
-func TestBothCommandsKeepTheFilesTheyWrite(t *testing.T) {
+// TestACommandKeepsTheFilesItWrites so that /undo puts back what was there before.
+func TestACommandKeepsTheFilesItWrites(t *testing.T) {
 	for name, c := range map[string]struct{ command, file string }{
 		"redirect":       {"echo new > kept", "kept"},
 		"private name":   {"echo new > wraith::PLACE/kept", "named/kept"},
@@ -473,55 +430,51 @@ func TestBothCommandsKeepTheFilesTheyWrite(t *testing.T) {
 		"after a change": {"cd / && echo new > \"$OLDPWD\"/other; cd - >/dev/null; echo new > ROOT/kept", "kept"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			commanders(t, func(t *testing.T, packaged bool) {
-				root := t.TempDir()
-				t.Setenv("HOME", filepath.Join(root, "home"))
-				kept := filepath.Join(root, c.file)
-				if err := os.MkdirAll(filepath.Dir(kept), 0o700); err != nil {
-					t.Fatal(err)
+			root := t.TempDir()
+			t.Setenv("HOME", filepath.Join(root, "home"))
+			kept := filepath.Join(root, c.file)
+			if err := os.MkdirAll(filepath.Dir(kept), 0o700); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(kept, []byte("old\n"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			a, _ := commanding(t, "auto", "", "")
+			a.Directory, a.Config.Terminal.Directory, a.Session.Directory = root, root, root
+			a.environmentCommand("set PLACE="+filepath.Join(root, "named"), false)
+			a.popup = nil
+			quiet(a)
+			more := map[string]string{"in background": `,"background":true`}[name]
+			cmd, _ := makes(a, "request_command", requesting(strings.ReplaceAll(c.command, "ROOT", root), more))
+			runWorkspace(t, a, cmd, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+				if err := settled(ctx, loop, func() bool { return rested(a) && len(holding(a.Session, "exit 0")) == 1 }); err != nil {
+					return err
 				}
-				if err := os.WriteFile(kept, []byte("old\n"), 0o600); err != nil {
-					t.Fatal(err)
+				if now, err := os.ReadFile(kept); err != nil || string(now) != "new\n" {
+					return fmt.Errorf("the command wrote %q, %v", now, err)
 				}
-				a, _ := commanding(t, packaged, "auto", "", "")
-				a.Directory, a.Config.Terminal.Directory, a.Session.Directory = root, root, root
-				a.environmentCommand("set PLACE="+filepath.Join(root, "named"), false)
-				a.popup = nil
-				quiet(a)
-				more := map[string]string{"in background": `,"background":true`}[name]
-				cmd, _ := makes(a, "request_command", requesting(strings.ReplaceAll(c.command, "ROOT", root), more))
-				runWorkspace(t, a, cmd, func(ctx context.Context, loop func(func() tea.Cmd)) error {
-					if err := settled(ctx, loop, func() bool { return rested(a) && len(holding(a.Session, "exit 0")) == 1 }); err != nil {
-						return err
-					}
-					if now, err := os.ReadFile(kept); err != nil || string(now) != "new\n" {
-						return fmt.Errorf("the command wrote %q, %v", now, err)
-					}
-					loop(func() tea.Cmd { return a.runCommand("undo") })
-					return settled(ctx, loop, func() bool {
-						now, err := os.ReadFile(kept)
-						return err == nil && string(now) == "old\n" && a.historyWork == nil
-					})
+				loop(func() tea.Cmd { return a.runCommand("undo") })
+				return settled(ctx, loop, func() bool {
+					now, err := os.ReadFile(kept)
+					return err == nil && string(now) == "old\n" && a.historyWork == nil
 				})
 			})
 		})
 	}
 }
 
-// TestCommandsNeedAnApprovalPackage when they come from a package.
-func TestCommandsNeedAnApprovalPackage(t *testing.T) {
-	packagedCommands(t)
-	a := pluginFixture(t, `wraith.plugins.load("wraith.command", {}, { name = "command" })`, plugin.PackageRoot{Directory: os.Getenv("WRAITH_COMMAND_SOURCE"), Namespaces: []string{"wraith.command"}})
-	delete(a.tools, contextual.CommandTool)
+// TestACommandRunsWithoutAnApprovalPackage as every call does when nobody decides on calls.
+func TestACommandRunsWithoutAnApprovalPackage(t *testing.T) {
+	a := pluginFixture(t, `wraith.plugins.load("wraith.command", {}, { name = "command" })`, commandRoots(t)[1])
 	a.Client = a.providerClient(a.Config)
 	seen := modelCalls(a, func(string) string { return "noted" })
 	a.Session.Messages = []session.Message{{Role: "user", Content: "print a greeting"}}
 	a.generation, a.agentStopped = session.ID(), false
-	cmd, id := makes(a, "request_command", requesting("true", ""))
+	cmd, id := makes(a, "request_command", requesting("echo hello", ""))
 	runWorkspace(t, a, cmd, func(ctx context.Context, loop func(func() tea.Cmd)) error {
 		return settled(ctx, loop, func() bool { return rested(a) && len(seen) == 1 })
 	})
-	if told := answersTo(a.Session, id); len(told) != 1 || !strings.Contains(told[0].Content, "approval package") || len(records(t, a)) != 0 {
+	if told := answersTo(a.Session, id); len(told) != 1 || !strings.Contains(told[0].Content, "\nhello") {
 		t.Fatalf("%+v", told)
 	}
 }
@@ -529,7 +482,6 @@ func TestCommandsNeedAnApprovalPackage(t *testing.T) {
 // TestThePackageNamesTheFilesACommandWrites reads redirections, tee and sed in place out of a command, also behind sudo
 // and env, and lists neither a sed script nor anything the shell computes or a change of directory makes uncertain.
 func TestThePackageNamesTheFilesACommandWrites(t *testing.T) {
-	packagedCommands(t)
 	t.Setenv("HOME", "/home/someone")
 	table := map[string][]string{
 		"cat > notes.txt <<'EOF'\nhello\nEOF":                           {"notes.txt"},
@@ -563,7 +515,7 @@ func TestThePackageNamesTheFilesACommandWrites(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a, _ := commanding(t, true, "auto", "", "\nDATA = [==["+string(data)+"]==]"+`
+	a, _ := commanding(t, "auto", "", "\nDATA = [==["+string(data)+"]==]"+`
 wraith.commands.create("compare", function()
  local out = {}
  for i, command in ipairs(wraith.json.decode(DATA)) do out[i] = table.concat(require("wraith.command.writes")(command), "|") end
@@ -585,8 +537,7 @@ end)`)
 
 // TestThePackagesTellHowCommandsRun in the mode and with the times in force, also when those change.
 func TestThePackagesTellHowCommandsRun(t *testing.T) {
-	packagedCommands(t)
-	a, _ := commanding(t, true, "manual", "1m30s", "")
+	a, _ := commanding(t, "manual", "1m30s", "")
 	told := func() string { return fmt.Sprint(a.systemPrompt()) }
 	const private, alone = "stays with the user until they share it", "Request only the one concrete step"
 	runWorkspace(t, a, nil, func(ctx context.Context, loop func(func() tea.Cmd)) error {
@@ -612,8 +563,7 @@ func TestThePackagesTellHowCommandsRun(t *testing.T) {
 
 // TestAnEndIsToldOnce though the assistant is busy when it comes and another job ends before it is told.
 func TestAnEndIsToldOnce(t *testing.T) {
-	packagedCommands(t)
-	a, seen := commanding(t, true, "auto", "", "")
+	a, seen := commanding(t, "auto", "", "")
 	answers, speak := a.Client.HTTP.Transport, make(chan struct{})
 	a.Client.HTTP.Transport = transport(func(r *http.Request) (*http.Response, error) {
 		body, err := io.ReadAll(r.Body)
@@ -671,7 +621,6 @@ func TestACommandOutlivesWhatStartedIt(t *testing.T) {
 		"left while in background": {`,"background":true`, "clear"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			packagedCommands(t)
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				reply := `{"capabilities":["completion","tools"],"model_info":{"family.context_length":32768}}`
 				if body, _ := io.ReadAll(r.Body); bytes.Contains(body, []byte("You review one action")) {
@@ -682,7 +631,7 @@ func TestACommandOutlivesWhatStartedIt(t *testing.T) {
 				_, _ = io.WriteString(w, reply)
 			}))
 			t.Cleanup(server.Close)
-			a, _ := commanding(t, true, "auto", "", `wraith.config.setup({ host = "`+server.URL+`", auto_start = false })`)
+			a, _ := commanding(t, "auto", "", `wraith.config.setup({ host = "`+server.URL+`", auto_start = false })`)
 			a.Client = a.providerClient(a.Config)
 			own := a.Session.ID
 			signal, open := latch(t)
@@ -700,7 +649,7 @@ func TestACommandOutlivesWhatStartedIt(t *testing.T) {
 						return a.runCommand(c.act)
 					}
 					return a.replacePlugins(pluginReloadMsg{}, "", func(ctx context.Context, c config.Config) (*plugin.Runtime, error) {
-						return plugin.OpenWithOptions(ctx, a.Paths.Config, c, PluginActions(), plugin.Options{Paths: a.Paths, Hidden: a.hidden, Packages: commandRoots()})
+						return plugin.OpenWithOptions(ctx, a.Paths.Config, c, PluginActions(), plugin.Options{Paths: a.Paths, Hidden: a.hidden, Packages: commandRoots(t)})
 					})
 				})
 				if err := settled(ctx, loop, func() bool { return a.plugins != runtime && !a.busy || a.Session.ID != own }); err != nil {
@@ -729,8 +678,7 @@ func TestACommandOutlivesWhatStartedIt(t *testing.T) {
 // TestAnotherConversationRunsItsOwnCommand asked for in text, waits for it and goes on with it, unseen by the one on
 // screen.
 func TestAnotherConversationRunsItsOwnCommand(t *testing.T) {
-	packagedCommands(t)
-	a, _ := commanding(t, true, "auto", "", crew)
+	a, _ := commanding(t, "auto", "", crew)
 	seen := modelCalls(a, func(all string) string {
 		switch {
 		case strings.HasPrefix(all, "You review one action"):
@@ -769,8 +717,7 @@ end)`
 		"changed": {"greet once", scope, "ran echo two · exit 0 · changed by the scope check"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			packagedCommands(t)
-			a, _ := commanding(t, true, "auto", "", c.lua)
+			a, _ := commanding(t, "auto", "", c.lua)
 			cmd, id := makes(a, "request_command", requesting("echo one", `,"title":"`+c.title+`"`))
 			runWorkspace(t, a, cmd, func(ctx context.Context, loop func(func() tea.Cmd)) error {
 				return settled(ctx, loop, func() bool { return rested(a) && len(answersTo(a.Session, id)) == 1 })
@@ -784,8 +731,7 @@ end)`
 
 // TestACommandThatCannotStartIsSaidToTheAssistant with the reason, and the turn goes on.
 func TestACommandThatCannotStartIsSaidToTheAssistant(t *testing.T) {
-	packagedCommands(t)
-	a, seen := commanding(t, true, "auto", "", "")
+	a, seen := commanding(t, "auto", "", "")
 	a.Config.Execution.MaxJobs = 1
 	signal, open := latch(t)
 	answer := said("looking")
@@ -805,15 +751,12 @@ func TestACommandThatCannotStartIsSaidToTheAssistant(t *testing.T) {
 	}
 }
 
-// TestAGateIsToldTheSameOfACommand by both versions, with references in place of private values.
-func TestAGateIsToldTheSameOfACommand(t *testing.T) {
+// TestAGateIsToldWhatACommandWouldRun with references in place of private values.
+func TestAGateIsToldWhatACommandWouldRun(t *testing.T) {
 	for name, more := range map[string]string{"waited for": "", "background": `,"background":true`} {
 		t.Run(name, func(t *testing.T) {
-			packagedCommands(t)
-			told := map[bool]string{}
 			directory := t.TempDir()
-			for _, packaged := range []bool{false, true} {
-				a, _ := commanding(t, packaged, "auto", "", `
+			a, _ := commanding(t, "auto", "", `
 wraith.gates.add("sees", function(ctx)
  DETAILS = wraith.json.encode(ctx.data.details)
  wraith.invocation.finish(ctx.invocation.id, { decision = "deny", text = "seen", shown = "seen" })
@@ -822,83 +765,76 @@ wraith.commands.create("details", function()
  local d = wraith.json.decode(DETAILS)
  wraith.prompt.set(table.concat({ d.kind, d.text, d.directory, d.shell, tostring(d.timeout or d.timeout_ms), tostring(d.background == true) }, "|"))
 end)`)
-				a.Directory, a.Config.Terminal.Directory, a.Session.Directory = directory, directory, directory
-				a.environmentCommand("set TARGET=private.example", false)
-				a.popup = nil
-				quiet(a)
-				cmd, id := makes(a, "request_command", requesting("echo wraith::TARGET", more))
-				runWorkspace(t, a, cmd, func(ctx context.Context, loop func(func() tea.Cmd)) error {
-					if err := settled(ctx, loop, func() bool { return rested(a) && len(answersTo(a.Session, id)) == 1 }); err != nil {
-						return err
-					}
-					loop(func() tea.Cmd { return a.runCommand("details") })
-					return settled(ctx, loop, func() bool { return a.Prompt.String() != "" })
-				})
-				told[packaged] = a.Prompt.String()
+			a.Directory, a.Config.Terminal.Directory, a.Session.Directory = directory, directory, directory
+			a.environmentCommand("set TARGET=private.example", false)
+			a.popup = nil
+			quiet(a)
+			cmd, id := makes(a, "request_command", requesting("echo wraith::TARGET", more))
+			runWorkspace(t, a, cmd, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+				if err := settled(ctx, loop, func() bool { return rested(a) && len(answersTo(a.Session, id)) == 1 }); err != nil {
+					return err
+				}
+				loop(func() tea.Cmd { return a.runCommand("details") })
+				return settled(ctx, loop, func() bool { return a.Prompt.String() != "" })
+			})
+			settings, err := a.runSettings()
+			if err != nil {
+				t.Fatal(err)
 			}
-			if told[true] != told[false] || !strings.HasPrefix(told[true], "command|echo wraith::TARGET|"+directory) || !strings.HasSuffix(told[true], fmt.Sprint(more != "")) {
-				t.Fatalf("%q and %q", told[false], told[true])
+			want := fmt.Sprintf("command|echo wraith::TARGET|%s|%s|%s|%t", directory, settings.shell, settings.timeout, more != "")
+			if told := a.Prompt.String(); told != want {
+				t.Fatalf("the gate is told %q, not %q", told, want)
 			}
 		})
 	}
 }
 
-// TestACommandIsStoppedAfterItsTime and the assistant is told, in both versions.
+// TestACommandIsStoppedAfterItsTime and the assistant is told.
 func TestACommandIsStoppedAfterItsTime(t *testing.T) {
-	commanders(t, func(t *testing.T, packaged bool) {
-		a, _ := commanding(t, packaged, "auto", "", "")
-		if !packaged {
-			a.Config.Execution.CommandTimeout = "200ms"
+	a, _ := commanding(t, "auto", "", "")
+	id := ""
+	runWorkspace(t, a, nil, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+		if err := settled(ctx, loop, func() bool { return a.workspaceEvents.config != nil }); err != nil {
+			return err
 		}
-		id := ""
-		runWorkspace(t, a, nil, func(ctx context.Context, loop func(func() tea.Cmd)) error {
-			if packaged {
-				if err := settled(ctx, loop, func() bool { return a.workspaceEvents.config != nil }); err != nil {
-					return err
-				}
-				loop(func() tea.Cmd { return a.runCommand("set packages.command.timeout 200ms") })
-			}
-			if err := settled(ctx, loop, func() bool { return strings.Contains(fmt.Sprint(a.systemPrompt()), "stopped after 200ms") }); err != nil {
-				return err
-			}
-			loop(func() (cmd tea.Cmd) {
-				cmd, id = makes(a, "request_command", requesting("echo begun; exec sleep 30", ""))
-				return cmd
-			})
-			return settled(ctx, loop, func() bool { return rested(a) && len(answersTo(a.Session, id)) == 1 })
+		loop(func() tea.Cmd { return a.runCommand("set packages.command.timeout 200ms") })
+		if err := settled(ctx, loop, func() bool { return strings.Contains(fmt.Sprint(a.systemPrompt()), "stopped after 200ms") }); err != nil {
+			return err
+		}
+		loop(func() (cmd tea.Cmd) {
+			cmd, id = makes(a, "request_command", requesting("echo begun; exec sleep 30", ""))
+			return cmd
 		})
-		if told := answersTo(a.Session, id)[0].Content; !strings.Contains(told, "status: timed_out") || !strings.Contains(told, "\nbegun") {
-			t.Fatalf("the assistant is told\n%s", told)
-		}
+		return settled(ctx, loop, func() bool { return rested(a) && len(answersTo(a.Session, id)) == 1 })
 	})
+	if told := answersTo(a.Session, id)[0].Content; !strings.Contains(told, "status: timed_out") || !strings.Contains(told, "\nbegun") {
+		t.Fatalf("the assistant is told\n%s", told)
+	}
 }
 
 // TestAStoppedBackgroundCommandWakesNobody and is told with what it printed.
 func TestAStoppedBackgroundCommandWakesNobody(t *testing.T) {
-	commanders(t, func(t *testing.T, packaged bool) {
-		a, seen := commanding(t, packaged, "auto", "", "")
-		cmd, _ := makes(a, "request_command", requesting("echo begun; exec sleep 30", `,"background":true`))
-		runWorkspace(t, a, cmd, func(ctx context.Context, loop func(func() tea.Cmd)) error {
-			if err := printing(ctx, a, loop); err != nil {
-				return err
-			}
-			if err := settled(ctx, loop, func() bool { return !a.busy && a.taken() == nil && len(seen) == 1 }); err != nil {
-				return err
-			}
-			loop(func() tea.Cmd { a.jobs.Stop(a.jobs.Snapshot()[0].Record.ID, "user"); return nil })
-			return settled(ctx, loop, func() bool { return rested(a) && len(holding(a.Session, "stopped by the user")) == 1 })
-		})
-		if told := holding(a.Session, "stopped by the user")[0].Content; len(seen) != 1 || !strings.Contains(told, "\nbegun") {
-			t.Fatalf("%d model calls after\n%s", len(seen), told)
+	a, seen := commanding(t, "auto", "", "")
+	cmd, _ := makes(a, "request_command", requesting("echo begun; exec sleep 30", `,"background":true`))
+	runWorkspace(t, a, cmd, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+		if err := printing(ctx, a, loop); err != nil {
+			return err
 		}
+		if err := settled(ctx, loop, func() bool { return !a.busy && a.taken() == nil && len(seen) == 1 }); err != nil {
+			return err
+		}
+		loop(func() tea.Cmd { a.jobs.Stop(a.jobs.Snapshot()[0].Record.ID, "user"); return nil })
+		return settled(ctx, loop, func() bool { return rested(a) && len(holding(a.Session, "stopped by the user")) == 1 })
 	})
+	if told := holding(a.Session, "stopped by the user")[0].Content; len(seen) != 1 || !strings.Contains(told, "\nbegun") {
+		t.Fatalf("%d model calls after\n%s", len(seen), told)
+	}
 }
 
 // TestTheCommandPackageRefusesWhatItCannotUse a time that is none, an option it does not know and a request that says
 // nothing or holds what a terminal acts on.
 func TestTheCommandPackageRefusesWhatItCannotUse(t *testing.T) {
-	packagedCommands(t)
-	a, _ := commanding(t, true, "auto", "", `
+	a, _ := commanding(t, "auto", "", `
 wraith.commands.create("refusals", function()
  local fault = require("wraith.command.request").fault
  local out = {
@@ -921,7 +857,7 @@ end)`)
 		if err := os.WriteFile(filepath.Join(a.Paths.Config, "init.lua"), []byte(source), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		r, err := plugin.OpenWithOptions(t.Context(), a.Paths.Config, a.Config, PluginActions(), plugin.Options{Paths: a.Paths, Packages: commandRoots()})
+		r, err := plugin.OpenWithOptions(t.Context(), a.Paths.Config, a.Config, PluginActions(), plugin.Options{Paths: a.Paths, Packages: commandRoots(t)})
 		if err == nil {
 			r.Close()
 		}
@@ -934,41 +870,38 @@ end)`)
 // TestAPrivateValueStaysOutOfWhatACommandLeaves in the conversation, in what is saved with its job and in what the
 // model is sent, wherever a text about it is cut.
 func TestAPrivateValueStaysOutOfWhatACommandLeaves(t *testing.T) {
-	commanders(t, func(t *testing.T, packaged bool) {
-		for _, background := range []string{"", `,"background":true`} {
-			a, seen := commanding(t, packaged, "auto", "", "")
-			words := strings.Repeat("private.example ", 12)
-			command := "printf 'xprivate.example %s' " + strings.Repeat("private.example ", 12) + "| tee out.txt; exit 3"
-			arguments, _ := json.Marshal(map[string]string{"command": command, "title": "sho " + words, "reason": "beca " + words})
-			a.Directory = t.TempDir()
-			a.Config.Terminal.Directory, a.Session.Directory = a.Directory, a.Directory
-			a.environmentCommand("set TARGET=private.example", false)
-			a.popup = nil
-			quiet(a)
-			cmd, id := makes(a, "request_command", strings.TrimSuffix(string(arguments), "}")+background+"}")
-			runWorkspace(t, a, cmd, func(ctx context.Context, loop func(func() tea.Cmd)) error {
-				return settled(ctx, loop, func() bool {
-					return rested(a) && len(answersTo(a.Session, id)) == 1 && len(holding(a.Session, "exit 3")) > 0
-				})
+	for _, background := range []string{"", `,"background":true`} {
+		a, seen := commanding(t, "auto", "", "")
+		words := strings.Repeat("private.example ", 12)
+		command := "printf 'xprivate.example %s' " + strings.Repeat("private.example ", 12) + "| tee out.txt; exit 3"
+		arguments, _ := json.Marshal(map[string]string{"command": command, "title": "sho " + words, "reason": "beca " + words})
+		a.Directory = t.TempDir()
+		a.Config.Terminal.Directory, a.Session.Directory = a.Directory, a.Directory
+		a.environmentCommand("set TARGET=private.example", false)
+		a.popup = nil
+		quiet(a)
+		cmd, id := makes(a, "request_command", strings.TrimSuffix(string(arguments), "}")+background+"}")
+		runWorkspace(t, a, cmd, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+			return settled(ctx, loop, func() bool {
+				return rested(a) && len(answersTo(a.Session, id)) == 1 && len(holding(a.Session, "exit 3")) > 0
 			})
-			left, _ := json.Marshal(a.Session.Messages)
-			for _, record := range records(t, a) {
-				left = append(append(left, record.Data...), record.Title...)
-			}
-			left = append(left, strings.Join(drained(seen), "\n")...)
-			if piece := regexp.MustCompile(`private\.|priv[ate]*…|\.exampl`).Find(left); piece != nil || !strings.Contains(string(left), "wraith::TARGET") {
-				at := strings.Index(string(left), string(piece))
-				t.Errorf("%q is left: %s", piece, left[max(0, at-80):min(len(left), at+80)])
-			}
+		})
+		left, _ := json.Marshal(a.Session.Messages)
+		for _, record := range records(t, a) {
+			left = append(append(left, record.Data...), record.Title...)
 		}
-	})
+		left = append(left, strings.Join(drained(seen), "\n")...)
+		if piece := regexp.MustCompile(`private\.|priv[ate]*…|\.exampl`).Find(left); piece != nil || !strings.Contains(string(left), "wraith::TARGET") {
+			at := strings.Index(string(left), string(piece))
+			t.Errorf("%q is left: %s", piece, left[max(0, at-80):min(len(left), at+80)])
+		}
+	}
 }
 
 // TestAnEndIsToldAlthoughTheWorkspaceIsBusy with other queries when it comes: it is asked for again.
 func TestAnEndIsToldAlthoughTheWorkspaceIsBusy(t *testing.T) {
-	packagedCommands(t)
 	for _, background := range []string{"", `,"background":true`} {
-		a, seen := commanding(t, true, "auto", "", "")
+		a, seen := commanding(t, "auto", "", "")
 		signal, open := latch(t)
 		cmd, _ := makes(a, "request_command", requesting(signal+"; echo $((40+2))", background))
 		gate := a.plugins.Gates()[0]
@@ -1009,8 +942,7 @@ func TestAnEndIsToldAlthoughTheWorkspaceIsBusy(t *testing.T) {
 // TestACommandOfManyStatementsRuns although there is no time to look for the files it names. a line too long to show is
 // in the file that is named then.
 func TestACommandOfManyStatementsRuns(t *testing.T) {
-	packagedCommands(t)
-	a, _ := commanding(t, true, "auto", "", "")
+	a, _ := commanding(t, "auto", "", "")
 	a.Config.Context, a.Info.ContextWindow = 1<<20, 1<<20
 	cmd, id := makes(a, "request_command", requesting(strings.Repeat("a=\n", 12000)+"head -c 20000 /dev/zero | tr '\\0' x; echo; echo $((40+2))", ""))
 	runWorkspace(t, a, cmd, func(ctx context.Context, loop func(func() tea.Cmd)) error {

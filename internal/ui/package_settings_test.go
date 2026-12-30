@@ -11,6 +11,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/erdajt/wraith/internal/config"
+	"github.com/erdajt/wraith/internal/plugin"
 )
 
 // wide is a package with settings. it says which one changed, and changes one itself.
@@ -204,8 +205,9 @@ func TestAPackageOfShroudHasSettings(t *testing.T) {
 		}
 		defer runtime.Close()
 		m := runtime.Manifest()
-		if len(m.Settings) != 1 || m.Settings[0].Path() != "packages.my-notes.mode" || m.Config.Packages["my-notes"]["mode"] != "fast" || m.Unready != "" {
-			t.Fatalf("%+v %+v %q", m.Settings, m.Config.Packages, m.Unready)
+		own := slices.DeleteFunc(slices.Clone(m.Settings), func(s plugin.Setting) bool { return s.Package != "my-notes" })
+		if len(own) != 1 || own[0].Path() != "packages.my-notes.mode" || m.Config.Packages["my-notes"]["mode"] != "fast" || m.Unready != "" {
+			t.Fatalf("%+v %+v %q", own, m.Config.Packages, m.Unready)
 		}
 	}
 }

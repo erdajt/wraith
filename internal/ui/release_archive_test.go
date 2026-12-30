@@ -102,7 +102,7 @@ func TestReleaseArchiveContainsExecutableExamples(t *testing.T) {
 				"TestTaskPackageTransformsRequestsAndUnloadsOwnedUI",
 				"TestHistoryPackagePagesNativeRecordsAndReadsHiddenLocalOutput",
 				"TestFilesPackageReadsRealGitStateAndReleasesSurfaces",
-				"TestScopePackageChecksApprovedEditsAndUnloadsPolicy",
+				"TestTheScopeExampleHoldsCommandsToItsPolicy",
 			}
 			check := exec.CommandContext(t.Context(), testBinary, "-test.run=^("+strings.Join(names, "|")+")$", "-test.count=1", "-test.timeout=30s", "-test.v")
 			check.Env = append(os.Environ(), "WRAITH_TEST_EXAMPLES="+filepath.Join(archive, "examples", "plugins"))

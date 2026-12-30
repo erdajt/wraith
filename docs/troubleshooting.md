@@ -38,9 +38,9 @@
 
 **the chat stays available during a command.** this is the default outside blocks mode. `/jobs` opens current-session jobs and `/history` opens saved output. the agent receives a start receipt and bounded completion evidence. background jobs still end when wraith exits.
 
-**the agent cannot inspect a job.** `task_output` and `task_search` come from the `tasks` package; `:shroud` shows whether it is loaded. they are restricted to shared jobs in the current conversation. explicit hide-output approval denies reads. use `ctrl+g` in that output reader to share it. blocks-mode and scratch sharing is otherwise off unless `execution.auto_share` is enabled.
+**the agent cannot inspect a job.** `task_output` and `task_search` come from the `tasks` package; `:shroud` shows whether it is loaded. they are restricted to shared jobs in the current conversation. explicit hide-output approval denies reads. use `ctrl+g` in that output reader to share it. blocks-mode and scratch sharing is otherwise off unless `packages.approval.share` or, for shells, `terminal.share` is on.
 
-**the agent stopped in the middle of a task.** outside manual mode, reaching `execution.tool_calls` ends the current turn; the agent continues when a background job finishes or you send a prompt. `0` turns the limit off. a job notice is stored and the assistant is called while you type; your draft is never replaced. if the status line says a command approval or compaction question is waiting, the assistant is paused on it: it opens when your input is free, or run `/pending`.
+**the agent stopped in the middle of a task.** in auto and dangerous mode, reaching `execution.tool_calls` ends the current turn; the agent continues when a background job finishes or you send a prompt. `0` turns the limit off. a job notice is stored and the assistant is called while you type; your draft is never replaced. if the status line says a command approval or compaction question is waiting, the assistant is paused on it: it opens when your input is free, or run `/pending`.
 
 **the command needs a password or full-screen interface.** tracked commands are fresh noninteractive shell jobs. use a scratch terminal for programs that require a tty. pane `cd` and shell variables do not change tracked jobs; configure `terminal.directory` and `/env` when appropriate.
 

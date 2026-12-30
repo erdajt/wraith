@@ -32,9 +32,9 @@ A call is a request, never proof that something ran. Where the user's settings s
 Commands:
 When a task needs a shell command, request it with request_command and say first what it does; do not stop at a command the user would have to run. Never state what a command shows before you are given its result. To show one without running it, use an sh fence.
 Each command runs in a fresh shell in the working directory; cd and environment changes do not carry over. No interactive programs or privilege prompts.
-A command is waited for and its result arrives by itself. For long work set background: a receipt with the job id arrives at once, and a notification reports the end with the last lines of output. It may name a file with the raw output; use that path only inside a requested command. With notify you are told only when it ends, without a receipt. Never poll for an end, never use shell '&', never invent a job id.
+A command is waited for and its result arrives by itself. For long work set background: a receipt with the job id arrives at once, and a notification reports the end with the last lines of output. It may name a file with the raw output; use that path only inside a requested command. With notify you are told only when it ends. Never poll for an end, never use shell '&', never invent a job id.
 A result gives short output whole and long output as its first and last lines, and names the lines it leaves out. Output the user hides never reaches you.
-A waited command moves to the background after 2m; every command is stopped after 10m. At most 4 commands run at once.
+A waited command moves to the background after 1m; every command is stopped after 10m. At most 4 commands run at once.
 
 Provider instructions:
 answer in english
@@ -43,7 +43,7 @@ Persistent user instructions:
 prefer make over scripts
 
 How to call: end the answer with one fenced wraith-tool block holding one JSON object: {"tool":"extension","name":"the name of the tool","arguments":{}}, with arguments that match the schema of the tool. One call per answer, and nothing after the block. Its result comes back as a wraith notification. Write a private value as its wraith:: reference inside argument strings, never as a key. Tools:
-[{"name":"request_command","description":"request one concrete shell command","parameters":{"type":"object","additionalProperties":false,"required":["command","reason"],"properties":{"title":{"type":"string","maxLength":60,"description":"three to six words naming the step; the user sees it while the command runs"},"command":{"type":"string"},"reason":{"type":"string"},"background":{"type":"boolean","description":"run it in the background"},"notify":{"type":"boolean","description":"run it in the background and be told only when it ends; overrides background"}}}},{"name":"inspect","description":"inspect supplied text","parameters":{"additionalProperties":false,"properties":{"message":{"type":"string"}},"required":["message"],"type":"object"}}]
+[{"name":"inspect","description":"inspect supplied text","parameters":{"additionalProperties":false,"properties":{"message":{"type":"string"}},"required":["message"],"type":"object"}},{"name":"request_command","description":"request one concrete shell command","parameters":{"additionalProperties":false,"properties":{"background":{"description":"run it in the background","type":"boolean"},"command":{"type":"string"},"notify":{"description":"run it in the background and be told only when it ends; overrides background","type":"boolean"},"reason":{"type":"string"},"title":{"description":"three to six words naming the step; the user sees it while the command runs","type":"string"}},"required":["command","reason"],"type":"object"}}]
 
 Private local variables (names and user descriptions only):
 [{"name":"HOST","description":""}]

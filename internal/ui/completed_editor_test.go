@@ -12,7 +12,7 @@ import (
 )
 
 func TestCompletedFileRowEditsOriginalCurrentFile(t *testing.T) {
-	a, seen := changing(t, "auto")
+	a, seen := changing(t)
 	original := filepath.Join(a.Directory, "unregistered-private-directory")
 	if err := os.Mkdir(original, 0700); err != nil {
 		t.Fatal(err)
@@ -113,7 +113,7 @@ func TestCompletedFileEditorFailureAndOwnership(t *testing.T) {
 			var a *App
 			var seen <-chan string
 			if state == "newline" {
-				a, seen = changing(t, "auto")
+				a, seen = changing(t)
 			} else {
 				a = fixture(t)
 			}

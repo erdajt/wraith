@@ -34,7 +34,7 @@ the exporter rejects dirty or shallow source checkouts. it exports only the sele
 
 the manifest records the source URL, git object format, commit, artifact path, checksum, size, Lua entry module, host API range and license path. defaults use API 2; explicit `--api-min` and `--api-max` flags select another supported interval. hashes identify the exported bytes; byte-for-byte reproducibility across different git versions is not promised.
 
-`"required": true` in an entry says that nothing is sent to a model without that package, and `"gates"` names the checks it has to register. they are written by hand once, and the exporter keeps them. a required package that cannot be prepared, is left out, does not load or lacks one of its checks stops sending with that reason; only `enabled = false` in the declaration turns it off. no package is required yet.
+`"required": true` in an entry says that nothing is sent to a model without that package, and `"gates"` names the checks it has to register. they are written by hand once, and the exporter keeps them. a required package that cannot be prepared, is left out, does not load or lacks one of its checks stops sending with that reason; only `enabled = false` in the declaration turns it off. `approval` is required, with the gate of the same name.
 
 review the manifest and source change together. publish the package commit before publishing a host release that selects it. remove superseded, unreferenced bundle files after updating the manifest so they are not embedded in the binary.
 

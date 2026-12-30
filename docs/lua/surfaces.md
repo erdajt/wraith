@@ -134,9 +134,9 @@ wraith.regions.set(header, { lines = { "review workspace · ready" } })
 
 | slot | placement |
 | --- | --- |
-| `header` | the complete first application row; one line. replaces the native header, including its model and execution mode |
+| `header` | the complete first application row; one line. replaces the native header, including its model and the [status values](workspace.md#the-status) at its right end |
 | `footer` | the bottom row, below the prompt, reserved only while a footer owner exists, including an empty publication. key tips and command or search entry use a separate row above the prompt when active. [the status](workspace.md#the-status) has the title and the id for an extension that draws them elsewhere |
-| `status` | the right corner of the compact native header, replacing editing status. only the first published line appears; a second is accepted for compatibility. native execution mode remains visible and model visibility follows `appearance.header_model` |
+| `status` | the right corner of the compact native header, replacing editing status. only the first published line appears; a second is accepted for compatibility. status values published for the header remain visible and model visibility follows `appearance.header_model` |
 | `sidebar` | right edge of the conversation body; `width` from 1 to 120 |
 | `body` | passive overlay with positive `width` and `height`, optional `row` and `column` |
 | `welcome` | centered within empty native conversation views; optional `width` |

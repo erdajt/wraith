@@ -9,7 +9,7 @@ settings live in `~/.config/wraith/config.yaml`, or `$XDG_CONFIG_HOME/wraith/con
 /set shell ["bash", "-i"]
 /set context 1000000
 /set compact.mode auto
-/set execution.auto_share off
+/set packages.approval.mode auto
 /set appearance.background inherit
 ```
 
@@ -32,15 +32,15 @@ context accepts any positive integer representable by the binary. model architec
 | `threads` / `temperature` | `6` / `0.3` | ollama inference options; API-specific options belong in provider `extra` |
 | `keep_alive` / `timeout` | `2m` / `10m` | ollama idle retention and request/compaction deadline |
 | `environment.scope` | `directory` | default private-variable storage: `conversation`, `directory`, or `global`; existing bindings stay in their scopes |
-| `execution.mode` | `manual` | the assistant works through a task and you approve each command; in `blocks` what the assistant asks for waits as a row of the conversation until you open it, and command output is shared on request; `auto` is manual with a separate model call that lets requests inside your task run unasked and sends the rest to you. `/mode` sets it. `dangerous` is chosen with `/mode dangerous` and is never saved |
-| `execution.auto_share` | `mode` | whether the assistant is given a file it asks to read, and blocks-mode output, without asking: `mode` shares in auto mode and asks in the others, `on` and `off` hold in every mode. only `on` sends shell snapshots |
-| `execution.tool_calls` | `150` | commands and other tool calls per turn made without asking you, 0–1000; `0` sets no limit, and manual mode has none. a file with the older `max_steps` and `max_reads` keeps the lower one you had changed; lua code has to name `tool_calls` |
+| `execution.tool_calls` | `150` | commands and other tool calls per turn made without asking you, 0–1000; `0` sets no limit, and there is none where you follow every step, as in manual and blocks mode. a file with the older `max_steps` and `max_reads` keeps the lower one you had changed; lua code has to name `tool_calls` |
 | `execution.max_jobs` | `4` | concurrent tracked jobs, 1–32 |
-| `execution.command_timeout` | `10m` | positive per-job duration, independent of model timeout |
-| `execution.foreground_wait` | `2m` | positive duration an agent turn waits for a command before it moves to the background |
 | `execution.file_history_bytes` / `execution.file_history_records` | `16777216` / `128` | private captured-file history per root; 1–33554432 bytes and 1–512 records; accepted work keeps its bounds and pinned recovery groups cannot be pruned |
 | `execution.capture_bytes` / `execution.tail_bytes` | `8388608` / `65536` | retained prefix and recent tail; [limits](execution.md#limits-and-recovery) |
 | `execution.output_context` | `8192` | maximum shared output bytes, 256–65536; further bounded by context |
+| `packages.approval.mode` | `manual` | what happens to a request of the assistant: `manual` asks you about each, in `blocks` each waits as a row until you open it, `auto` lets a check run what stays inside your task and asks you about the rest. `/mode` sets it. `dangerous` asks about nothing, is chosen with `/mode dangerous` and is never saved; [modes](execution.md#modes) |
+| `packages.approval.share` | `mode` | whether the assistant is given a file it asks to read, and blocks-mode output, without asking: `mode` does so in auto mode, `on` and `off` hold in every mode |
+| `packages.command.timeout` / `packages.command.wait` | `10m` / `2m` | how long a command of the assistant may run, up to 24h, and how long a turn waits for one before it moves to the background |
+| `terminal.share` | `false` | send what changed in your shells with each request |
 | `compact.mode` | `ask` | `ask`, `auto` or `manual` |
 | `compact.threshold` | `0.9` | compaction threshold, 0.5–0.95 |
 | `compact.keep_turns` | `2` | retained user/assistant pairs, 1–20 |
@@ -115,7 +115,7 @@ roots default to `~/.config/wraith`, `~/.local/share/wraith` and `~/.cache/wrait
 
 wraith does not reserve VRAM or control GPU offload. for ollama, inspect `ollama ps` during generation and adjust model/context size to leave space for desktop work. cloud requests use the selected account and endpoint; CLI backends use their installed authentication.
 
-[private variables](private-variables.md) documents scoped bindings, comments, editor management and provider redaction. manual mode shares tracked evidence by default unless explicitly hidden; `execution.auto_share` decides about reads, blocks-mode output and scratch snapshots.
+[private variables](private-variables.md) documents scoped bindings, comments, editor management and provider redaction. the output of a command you approved outside blocks mode is shared unless you hide it; `packages.approval.share` decides about reads and blocks-mode output, and `terminal.share` about your shells.
 
 ## changing values
 
@@ -125,7 +125,7 @@ wraith does not reserve VRAM or control GPU offload. for ollama, inspect `ollama
 /set theme nord
 /set appearance.thinking true
 /set execution.max_jobs 2
-/set execution.command_timeout 5m
+/set packages.command.timeout 5m
 /set terminal.split_width 0.45
 /set clipboard []
 ```
@@ -133,6 +133,10 @@ wraith does not reserve VRAM or control GPU offload. for ollama, inspect `ollama
 the active provider/model capacity is special: `/set context` saves a model-specific override, while the root `context` field in the file remains the automatic local budget. `/set model` changes the current model; `/model` also exposes the picker. use `/think` to choose only capabilities advertised by the current backend.
 
 settings are applied after validation. shell executable, initial directory, environment and scrollback changes take effect when a shell starts; restart a running one to apply them. shell sizes apply the next time a shell is shown, and shell keys after `/reload`. approved jobs retain the launch settings shown at approval. changing a default does not rewrite past sessions or migrate variable files.
+
+settings under `packages` belong to the package they name, which says what they accept; `/settings.packages` lists them. an option you give a package in `init.lua` holds at every start, whatever the file says.
+
+four settings moved to packages in version 5: `execution.mode`, `execution.auto_share`, `execution.command_timeout` and `execution.foreground_wait` are now `packages.approval.mode`, `packages.approval.share`, `packages.command.timeout` and `packages.command.wait`. a file that still has the old names is brought up to date when it is loaded; where it shared everything unasked, `terminal.share` is turned on too. lua code that uses an old name stops with an error that gives the new one.
 
 ## bounds
 

@@ -86,11 +86,11 @@ func offered(a *App, name string) bool {
 	return slices.ContainsFunc(a.pluginManifest.Tools, func(tool plugin.ToolDefinition) bool { return tool.Name == name })
 }
 
-// TestShippedAgentsForkBriefContinueAndList drives the agents package as it loads with no init.lua.
+// TestShippedAgentsForkBriefContinueAndList drives the agents package as shroud loads it, with nobody deciding on calls.
 // with forty other saved conversations a scan reaches the agents only by reading every page.
 func TestShippedAgentsForkBriefContinueAndList(t *testing.T) {
 	a := fixture(t)
-	ready := shipped(t, a, "")
+	ready := shipped(t, a, `require("shroud").setup({ { "erdajt/approval.wraith", enabled = false } })`)
 	a.Session.Messages = []session.Message{{Role: "user", Content: "what listens on the host?"}, {Role: "assistant", Content: "ssh and http"}}
 	if err := a.Store.Save(a.Session); err != nil {
 		t.Fatal(err)

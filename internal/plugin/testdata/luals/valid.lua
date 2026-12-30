@@ -122,9 +122,6 @@ wraith.environment.list({}, function(ctx)
     wraith.notify(ctx.data.result.items[1].description)
   end
 end)
-wraith.hooks.add("before_command", function(ctx)
-  return { command = ctx.command, decision = "allow" }
-end)
 wraith.hooks.add("before_request", function(ctx)
   return { request = ctx.request }
 end)

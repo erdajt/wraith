@@ -2,7 +2,6 @@ package ui
 
 import (
 	"context"
-	"strings"
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -88,55 +87,13 @@ func TestAQuestionAboutRoomEndsWithTheTurn(t *testing.T) {
 
 // TestAPromptTakesAHeldQuestionAboutRoomAway starts a turn of its own, in which the question has no reason left.
 func TestAPromptTakesAHeldQuestionAboutRoomAway(t *testing.T) {
-	a, seen := approvalApp(t, "")
+	a := askingApp(t)
+	seen := modelCalls(a, func(string) string { return "noted" })
 	a.held = a.roomQuestion("compact?", item{"yes", "yes", ""}, item{"no", "no", ""})
 	a.Prompt.Set("go on without it")
 	runWorkspace(t, a, a.submit(), func(ctx context.Context, _ func(func() tea.Cmd)) error { return sent(ctx, seen, "go on without it") })
 	if a.held != nil {
 		t.Fatal("the question outlived its turn")
-	}
-}
-
-// TestAWithdrawnRequestTakesTheQuestionBeforeItAway lets the refusal of a call go on at once.
-func TestAWithdrawnRequestTakesTheQuestionBeforeItAway(t *testing.T) {
-	for name, arguments := range askedCalls {
-		a, _ := approvalApp(t, "")
-		makes(a, name, arguments)
-		a.held = a.compactQuestion("compaction", "compact", "compact?", item{"yes", "yes", ""}, item{"no", "no", ""}, a.declineCompact)
-		a.taken().gating.withdraw()
-		if a.held != nil || a.proposal != nil {
-			t.Fatalf("%s: the question outlived the request", name)
-		}
-	}
-}
-
-// TestFilesAreDecidedOnAloneAndNotWhileAPromptIsPrepared draws nothing else behind the question, and keeps it when
-// an answer has to wait or a search in it found nothing.
-func TestFilesAreDecidedOnAloneAndNotWhileAPromptIsPrepared(t *testing.T) {
-	a := fixture(t)
-	a.width, a.height = 100, 30
-	for choice, q := range map[string]*question{
-		"turn":  a.readQuestion(&fileRead{Path: "notes.txt"}, ""),
-		"allow": a.readQuestion(&fileRead{Path: "notes.txt"}, ""),
-		"apply": a.changeQuestion(&fileChange{Path: "notes.txt", target: "notes.txt"}, ""),
-	} {
-		q.open()
-		if !strings.Contains(a.View(), "WRAITH · ") {
-			t.Fatalf("%s: the question does not have the screen to itself", q.label)
-		}
-		asked := a.popup
-		a.admission = &promptAdmission{session: a.Session.ID, directAt: -1}
-		if a.answerQuestion(asked, choice); a.popup != asked || !strings.Contains(a.notice, "pending preparation") {
-			t.Fatalf("%s: %s did not wait for the prompt", q.label, choice)
-		}
-		a.admission = nil
-		for _, k := range []tea.KeyMsg{key("/"), key("zz"), {Type: tea.KeyEnter}, {Type: tea.KeyEnter}} {
-			a.menuKey(k)
-		}
-		if a.popup != asked {
-			t.Fatalf("%s: a search without a result closed the question unanswered", q.label)
-		}
-		a.popup = nil
 	}
 }
 

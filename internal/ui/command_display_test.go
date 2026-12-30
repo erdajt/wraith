@@ -1,93 +1,15 @@
 package ui
 
 import (
+	"context"
 	"fmt"
-	"net/http"
 	"strings"
 	"testing"
 
+	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
-	"github.com/erdajt/wraith/internal/editor"
 	"github.com/erdajt/wraith/internal/session"
 )
-
-func TestCommandRequestKeepsReasonAcrossChatApprovalAndBlocks(t *testing.T) {
-	a := fixture(t)
-	a.Config.Clipboard = nil
-	content := `wraith-run {"command":"printf evidence","reason":"check captured output"}`
-	a.agentStopped = false
-	a.receive(streamMsg{Final: true, Chunk: said(content)})
-
-	if a.proposal == nil || a.proposal.Reason != "check captured output" {
-		t.Fatal("reason was discarded")
-	}
-
-	view := ansi.Strip(a.View())
-	if strings.Contains(view, "wraith-run") || !strings.Contains(view, "reason: check captured output") {
-		t.Fatal("approval lost reason or leaked wrapper")
-	}
-
-	a.popup = nil
-	a.follow = false
-	view = ansi.Strip(a.View())
-	if strings.Contains(view, "wraith-run") || !strings.Contains(view, "reason: check captured output") {
-		t.Fatal("chat lost reason or leaked wrapper")
-	}
-
-	a.selected = 0
-	if found := a.suggested(); len(found) == 1 {
-		a.actOnBlock(found[0].(map[string]any)["id"].(string), "view")
-	}
-
-	if a.selectedBlock.Language != "sh" || strings.TrimSpace(a.selectedBlock.Text) != "printf evidence" {
-		t.Fatal("block selection exposed protocol")
-	}
-
-	a.yank()
-
-	if strings.Contains(string(a.Prompt.Register), "wraith-run") {
-		t.Fatal("copy exposed protocol")
-	}
-
-	if strings.Contains(Export(a.Session), "wraith-run") {
-		t.Fatal("export exposed protocol")
-	}
-}
-
-func TestPlaceholderRequestNeverOpensApproval(t *testing.T) {
-	a := fixture(t)
-	a.receive(streamMsg{Final: true, Chunk: said(`wraith-run {"command":"nmap <TARGET_IP_OR_HOST>","reason":"inspect supplied host"}`)})
-
-	if a.proposal != nil || a.popup != nil {
-		t.Fatal("placeholder opened an execution request")
-	}
-
-	if _, _, err := editor.Stage(t.TempDir(), "sh", `wraith-run {"command":"printf x"}`); err == nil {
-		t.Fatal("wrapper was accepted as a shell command")
-	}
-}
-
-func TestSmallApprovalKeepsCommandAndSelectedActionVisible(t *testing.T) {
-	a := fixture(t)
-	a.width, a.height = 50, 18
-	a.approve(proposal{Command: "printf evidence", Reason: "inspect output"})
-
-	for i := range a.popup.Items {
-		a.popup.Index = i
-		frame := a.menuFrame()
-		view := ansi.Strip(strings.Join(frame, "\n"))
-		if len(frame) > a.height || !strings.Contains(view, "printf evidence") || !strings.Contains(view, "reason: inspect output") || !strings.Contains(view, "› "+a.popup.Items[i].Label) {
-			t.Fatalf("approval hid command, reason or action %d: %s", i, view)
-		}
-	}
-
-	a.proposal.Resolved = strings.Repeat("long command argument ", 20)
-	a.popup.Index = len(a.popup.Items) - 1
-	view := ansi.Strip(strings.Join(a.menuFrame(), "\n"))
-	if !strings.Contains(view, "› reject") || !strings.Contains(view, "view full command") {
-		t.Fatal("long preview hid selected action or full preview access")
-	}
-}
 
 // TestOnlySuggestedCommandsAreBlocks offers shell fences the assistant wrote, and leaves example output,
 // other source and anything the user pasted as code to read.
@@ -139,24 +61,23 @@ func TestOnlySuggestedCommandsAreBlocks(t *testing.T) {
 }
 
 // TestCommandTitleNamesTheStepInTheDialogAndOnItsRow carries the assistant's title for a command from the request
-// to the approval, the job and the row that says how it ended.
+// to the question, the job and the row that says how it ended.
 func TestCommandTitleNamesTheStepInTheDialogAndOnItsRow(t *testing.T) {
-	a := fixture(t)
-	a.width, a.height, a.focus = 120, 40, "chat"
-	a.Session.Messages = []session.Message{{Role: "user", Content: "check the file"}}
-	a.generation, a.agentStopped = session.ID(), false
-	a.Client.HTTP.Transport = transport(func(*http.Request) (*http.Response, error) {
-		return response(`{"done":true,"message":{"role":"assistant","content":"it holds hello."}}`), nil
+	a, _ := commanding(t, "manual", "", "")
+	a.width, a.focus = 120, "chat"
+	cmd, _ := makes(a, "request_command", requesting("printf hello", `,"title":"verify the file"`))
+	asked := ""
+	runWorkspace(t, a, cmd, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+		if err := settled(ctx, loop, func() bool { return a.asking() != nil }); err != nil {
+			return err
+		}
+		loop(func() tea.Cmd { asked = ansi.Strip(a.View()); return presses(a, "enter") })
+		return settled(ctx, loop, func() bool { return rested(a) && len(records(t, a)) == 1 })
 	})
-	content := "checking.\n\n```wraith-run\n{\"title\":\"verify the file\",\"command\":\"printf hello\",\"reason\":\"see what it holds\"}\n```\n"
-	a.receive(streamMsg{Final: true, Chunk: said(content)})
-	if a.proposal == nil || a.proposal.Title != "verify the file" || !strings.Contains(ansi.Strip(strings.Join(a.menuFrame(), "\n")), "COMMAND · verify the file") {
-		t.Fatalf("the approval does not say what the step is for: %+v", a.proposal)
+	if !strings.Contains(asked, "verify the file") || records(t, a)[0].Title != "verify the file" {
+		t.Fatalf("the question does not say what the step is for:\n%s", asked)
 	}
-	a.runApproved()
-	finishJobs(t, a)
-	drain(t, a)
-	if text := shown(a); !strings.Contains(text, "checking.\n  ⎿ verify the file · printf hello · exit 0 · +1 line\n\nit holds hello.") {
+	if text := shown(a); !strings.Contains(text, "looking\n  ⎿ verify the file · printf hello · exit 0 · +1 line\n\nnoted") {
 		t.Fatalf("the row does not name the step by its title:\n%s", text)
 	}
 }

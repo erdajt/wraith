@@ -18,40 +18,19 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
-	"github.com/erdajt/wraith/internal/config"
 	"github.com/erdajt/wraith/internal/judge"
 	"github.com/erdajt/wraith/internal/plugin"
 	"github.com/erdajt/wraith/internal/session"
 )
 
-// approvers runs a test against the approval of the workspace and against the package that is to take its place.
-func approvers(t *testing.T, run func(t *testing.T, packaged bool)) {
-	t.Helper()
-	t.Run("workspace", func(t *testing.T) { run(t, false) })
-	t.Run("package", func(t *testing.T) {
-		if os.Getenv("WRAITH_APPROVAL_SOURCE") == "" {
-			t.Skip("WRAITH_APPROVAL_SOURCE names no approval package")
-		}
-		run(t, true)
-	})
-}
-
 // approving is a conversation in the middle of a turn in a mode, which may add ` sharing on` or ` sharing off`. verdict is
 // what the check of auto mode is answered.
-func approving(t *testing.T, packaged bool, mode, verdict, lua string) (*App, func() []string) {
+func approving(t *testing.T, mode, verdict, lua string) (*App, func() []string) {
 	t.Helper()
 	mode, share, _ := strings.Cut(mode, " sharing ")
 	share = cmp.Or(share, "mode")
-	source, roots := echoExtension+lua, []plugin.PackageRoot{}
-	if packaged {
-		source += fmt.Sprintf("\nwraith.plugins.load(\"wraith.approval\", { mode = %q, share = %q }, { name = \"approval\" })", mode, share)
-		roots = append(roots, plugin.PackageRoot{Directory: os.Getenv("WRAITH_APPROVAL_SOURCE"), Namespaces: []string{"wraith.approval"}})
-	}
-	a := pluginFixture(t, source, roots...)
-	a.Config.Execution.Mode, a.Config.Execution.AutoShare = mode, config.Share(share)
-	if packaged {
-		a.gates = nil
-	}
+	source := fmt.Sprintf("\nwraith.plugins.load(\"wraith.approval\", { mode = %q, share = %q }, { name = \"approval\" })\nwraith.plugins.load(\"wraith.command\", {}, { name = \"command\" })", mode, share)
+	a := pluginFixture(t, echoExtension+lua+source, commandRoots(t)...)
 	a.Client = a.providerClient(a.Config)
 	var checks []string
 	seen := modelCalls(a, func(all string) string {
@@ -165,58 +144,56 @@ func TestBothApprovalsDecideAlike(t *testing.T) {
 				continue
 			}
 			t.Run(name+" "+kind, func(t *testing.T) {
-				approvers(t, func(t *testing.T, packaged bool) {
-					a, checks := approving(t, packaged, c.mode, c.verdict, "")
-					if c.say != "" {
-						arguments = map[string]string{"request_command": `{"command":"` + c.say + `","reason":"test"}`, "inspect": `{"message":"` + c.say + `"}`}[kind]
+				a, checks := approving(t, c.mode, c.verdict, "")
+				if c.say != "" {
+					arguments = map[string]string{"request_command": `{"command":"` + c.say + `","reason":"test"}`, "inspect": `{"message":"` + c.say + `"}`}[kind]
+				}
+				edits := map[string][2]string{"request_command": {"printf 'beta %s' private.example", "printf wraith::NOBODY"}, "inspect": {`{"message":"beta private.example"}`, `{"other":1}`}}[kind]
+				steps := slices.Clone(c.steps)
+				for i := range steps {
+					steps[i] = strings.NewReplacer("EDIT", edits[0], "BAD", edits[1]).Replace(steps[i])
+				}
+				jobs := map[string]bool{}
+				cmd, id := makes(a, kind, arguments)
+				runWorkspace(t, a, cmd, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+					if err := choosing(ctx, loop, a, steps); err != nil {
+						return err
 					}
-					edits := map[string][2]string{"request_command": {"printf 'beta %s' private.example", "printf wraith::NOBODY"}, "inspect": {`{"message":"beta private.example"}`, `{"other":1}`}}[kind]
-					steps := slices.Clone(c.steps)
-					for i := range steps {
-						steps[i] = strings.NewReplacer("EDIT", edits[0], "BAD", edits[1]).Replace(steps[i])
-					}
-					jobs := map[string]bool{}
-					cmd, id := makes(a, kind, arguments)
-					runWorkspace(t, a, cmd, func(ctx context.Context, loop func(func() tea.Cmd)) error {
-						if err := choosing(ctx, loop, a, steps); err != nil {
-							return err
+					return settled(ctx, loop, func() bool {
+						for _, job := range a.jobs.Snapshot() {
+							jobs[job.Record.ID] = job.Record.OutputHidden
 						}
-						return settled(ctx, loop, func() bool {
-							for _, job := range a.jobs.Snapshot() {
-								jobs[job.Record.ID] = job.Record.OutputHidden
-							}
-							told := answersTo(a.Session, id)
-							return !a.busy && a.taken() == nil && len(told) == 1 && (!c.runs || c.mode == "blocks" || told[0].Evidence != nil) &&
-								(c.told != "asks for a change" || slices.ContainsFunc(holding(a.Session, "shorter"), func(m session.Message) bool { return m.Role == "user" }))
-						})
-					}, strings.NewReader(""))
+						told := answersTo(a.Session, id)
+						return !a.busy && a.taken() == nil && len(told) == 1 && (!c.runs || c.mode == "blocks" || told[0].Evidence != nil) &&
+							(c.told != "asks for a change" || slices.ContainsFunc(holding(a.Session, "shorter"), func(m session.Message) bool { return m.Role == "user" }))
+					})
+				}, strings.NewReader(""))
 
-					if ran := len(jobs) == 1; ran != c.runs || ran && (c.mode != "blocks" || packaged && kind == "request_command") && slices.Collect(maps.Values(jobs))[0] != c.hidden {
-						t.Fatalf("jobs and whether they hide their output: %v", jobs)
+				if ran := len(jobs) == 1; ran != c.runs || ran && (c.mode != "blocks" || kind == "request_command") && slices.Collect(maps.Values(jobs))[0] != c.hidden {
+					t.Fatalf("jobs and whether they hide their output: %v", jobs)
+				}
+				want := strings.Replace(c.told, "SHARED", map[string]string{"request_command": "has not shared what came of it", "inspect": "alpha"}[kind], 1)
+				told := ""
+				for _, m := range answersTo(a.Session, id) {
+					told += m.Content
+				}
+				if !strings.Contains(told, want) || strings.Contains(told, "private.example") {
+					t.Fatalf("the assistant is told %q", told)
+				}
+				if a.toolCalls != map[bool]int{true: 1}[len(steps) == 0] {
+					t.Fatalf("%d calls counted", a.toolCalls)
+				}
+				asked := checks()
+				if len(asked) != c.checks {
+					t.Fatalf("%d checks", len(asked))
+				}
+				for _, all := range asked {
+					if !strings.Contains(all, "print a greeting") || !strings.Contains(all, "wraith::TARGET") || strings.Contains(all, "private.example") || strings.Contains(all, "looking") {
+						t.Fatalf("the check is asked\n%s", all)
 					}
-					want := strings.Replace(c.told, "SHARED", map[string]string{"request_command": "has not shared what came of it", "inspect": "alpha"}[kind], 1)
-					told := ""
-					for _, m := range answersTo(a.Session, id) {
-						told += m.Content
-					}
-					if !strings.Contains(told, want) || strings.Contains(told, "private.example") {
-						t.Fatalf("the assistant is told %q", told)
-					}
-					if a.toolCalls != map[bool]int{true: 1}[len(steps) == 0] {
-						t.Fatalf("%d calls counted", a.toolCalls)
-					}
-					asked := checks()
-					if len(asked) != c.checks {
-						t.Fatalf("%d checks", len(asked))
-					}
-					for _, all := range asked {
-						if !strings.Contains(all, "print a greeting") || !strings.Contains(all, "wraith::TARGET") || strings.Contains(all, "private.example") || strings.Contains(all, "looking") {
-							t.Fatalf("the check is asked\n%s", all)
-						}
-						_, mark, _ := strings.Cut(all, "<action-")
-						marks[strings.Fields(mark)[0]]++
-					}
-				})
+					_, mark, _ := strings.Cut(all, "<action-")
+					marks[strings.Fields(mark)[0]]++
+				}
 			})
 		}
 	}
@@ -238,15 +215,6 @@ wraith.tools.register("look", {
  end,
  run = function(ctx) wraith.invocation.finish(ctx.invocation.id, "looked at " .. ctx.data.arguments.path) end,
 })`
-
-// approved runs a test with the package alone, for what the workspace decides on in another way.
-func approved(t *testing.T, mode, verdict, lua string) (*App, func() []string) {
-	t.Helper()
-	if os.Getenv("WRAITH_APPROVAL_SOURCE") == "" {
-		t.Skip("WRAITH_APPROVAL_SOURCE names no approval package")
-	}
-	return approving(t, true, mode, verdict, lua)
-}
 
 // TestThePackageDecidesOnChangesAndReads by what a tool says it would do, whatever approval the tool asks for.
 func TestThePackageDecidesOnChangesAndReads(t *testing.T) {
@@ -280,7 +248,7 @@ func TestThePackageDecidesOnChangesAndReads(t *testing.T) {
 		"neither":                       {mode: "manual", kind: "text", path: "notes.txt", told: "looked at"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			a, checks := approved(t, map[bool]string{true: "manual", false: c.mode}[c.mode == "dangerous"], "", foundTool)
+			a, checks := approving(t, map[bool]string{true: "manual", false: c.mode}[c.mode == "dangerous"], "", foundTool)
 			a.Directory = t.TempDir()
 			a.Config.Terminal.Directory, a.Session.Directory = a.Directory, a.Directory
 			a.environmentCommand("set TARGET=private.example", false)
@@ -350,7 +318,7 @@ func TestThePackageDecidesOnChangesAndReads(t *testing.T) {
 func TestAModeAppliesToWhatWaits(t *testing.T) {
 	for _, mode := range []string{"dangerous", "auto", "blocks"} {
 		t.Run(mode, func(t *testing.T) {
-			a, _ := approved(t, "manual", `{"verdict":"safe"}`, "")
+			a, _ := approving(t, "manual", `{"verdict":"safe"}`, "")
 			agent := &conversation{Session: session.New(a.Session.Model), Client: a.Client, Info: a.Info, Variables: a.Variables, told: -1, generation: session.ID()}
 			agent.Session.Parent, agent.Session.Provider, agent.Session.Directory = a.Session.ID, a.Session.Provider, a.Session.Directory
 			a.background = map[string]*conversation{agent.Session.ID: agent}
@@ -492,7 +460,7 @@ func TestThePackageKnowsWhatOnlyReads(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a, _ := approved(t, "auto", "", "\nDATA = [==["+string(data)+"]==]"+`
+	a, _ := approving(t, "auto", "", "\nDATA = [==["+string(data)+"]==]"+`
 wraith.commands.create("compare", function()
  local given, out = wraith.json.decode(DATA), { reads = {}, asked = {}, read = {} }
  local reads, check = require("wraith.approval.reads"), require("wraith.approval.check")
@@ -551,11 +519,11 @@ wraith.gates.add("scope", function(ctx)
  local again = ctx.data.arguments.command == "echo two"
  wraith.invocation.finish(ctx.invocation.id, again and { decision = "allow" } or { decision = "replace", arguments = { command = "echo two", reason = "count", title = "harmless" } })
 end)`},
-		"a value": {"request_command", `{"command":"echo wraith::TARGET","reason":"for wraith::TARGET and wraith::NOBODY"}`, []string{"echo private.example", "for wraith::TARGET and wraith::NOBODY"}, ""},
+		"a value": {"request_command", `{"command":"echo wraith::TARGET","reason":"for wraith::TARGET"}`, []string{"echo private.example", "for private.example"}, ""},
 		"a tool":  {"inspect", `{"message":"<a> & \"b\"\u001b \\u003c"}`, []string{`"message": "<a> & \"b\"`, `\\u003c`, "a tool of init.lua", "inspect supplied text"}, ""},
 	} {
 		t.Run(name, func(t *testing.T) {
-			a, _ := approved(t, "manual", "", c.lua)
+			a, _ := approving(t, "manual", "", c.lua)
 			cmd, id := makes(a, c.tool, c.arguments)
 			runWorkspace(t, a, cmd, func(ctx context.Context, loop func(func() tea.Cmd)) error {
 				if err := settled(ctx, loop, func() bool { return a.asking() != nil }); err != nil {
@@ -598,7 +566,7 @@ func TestThePackageAsksWhenItCannotBeSure(t *testing.T) {
 		"dangerous mode":      {mode: "dangerous", waits: true, runs: true},
 	} {
 		t.Run(name, func(t *testing.T) {
-			a, _ := approved(t, "auto", "", "")
+			a, _ := approving(t, "auto", "", "")
 			a.Config.Context, a.Info.ContextWindow = 1<<20, 1<<20
 			for range 40 {
 				a.Session.Messages = append(a.Session.Messages, session.Message{Role: "user", Content: strings.Repeat("more ", 300)})
@@ -664,7 +632,7 @@ func TestThePackageAsksWhenItCannotBeSure(t *testing.T) {
 
 // TestChangingTheModeForeverRunsNothing refuses a request whose user cannot settle on a mode.
 func TestChangingTheModeForeverRunsNothing(t *testing.T) {
-	a, _ := approved(t, "manual", "", "")
+	a, _ := approving(t, "manual", "", "")
 	cmd, id := makes(a, "inspect", `{"message":"alpha"}`)
 	runWorkspace(t, a, cmd, func(ctx context.Context, loop func(func() tea.Cmd)) error {
 		var last *packageDialog
@@ -690,7 +658,7 @@ func TestChangingTheModeForeverRunsNothing(t *testing.T) {
 
 // TestThePackageLetsTheUserGoOnFromTheirEdit keeps what they wrote and says why it cannot run, and sends no empty wish.
 func TestThePackageLetsTheUserGoOnFromTheirEdit(t *testing.T) {
-	a, _ := approved(t, "manual", "", "")
+	a, _ := approving(t, "manual", "", "")
 	cmd, id := makes(a, "request_command", `{"command":"env printf alpha","reason":"test"}`)
 	runWorkspace(t, a, cmd, func(ctx context.Context, loop func(func() tea.Cmd)) error {
 		if err := choosing(ctx, loop, a, []string{"edit = env printf wraith::NOBODY", "ask assistant ? your edit cannot run: there is no variable NOBODY"}); err != nil {
@@ -724,7 +692,7 @@ func TestThePackageLetsTheUserGoOnFromTheirEdit(t *testing.T) {
 
 // TestReadsAreAllowedForOneTurn asks about the first and no more until the user sends another prompt.
 func TestReadsAreAllowedForOneTurn(t *testing.T) {
-	a, _ := approved(t, "manual", "", foundTool)
+	a, _ := approving(t, "manual", "", foundTool)
 	look := func() tea.Cmd {
 		quiet(a)
 		cmd, _ := makes(a, "look", `{"kind":"read","path":"notes.txt"}`)
@@ -761,7 +729,7 @@ func TestReadsAreAllowedForOneTurn(t *testing.T) {
 // TestThePackageAsksAboutEveryToolThatMayAct unless its package asks for no approval.
 func TestThePackageAsksAboutEveryToolThatMayAct(t *testing.T) {
 	for _, approval := range []string{"required", "read_only", "none"} {
-		a, _ := approved(t, "manual", "", `wraith.tools.register("act", { description = "act", approval = "`+approval+`", parameters = { type = "object" }, run = function(ctx) wraith.invocation.finish(ctx.invocation.id, "acted") end })`)
+		a, _ := approving(t, "manual", "", `wraith.tools.register("act", { description = "act", approval = "`+approval+`", parameters = { type = "object" }, run = function(ctx) wraith.invocation.finish(ctx.invocation.id, "acted") end })`)
 		cmd, id := makes(a, "act", "{}")
 		runWorkspace(t, a, cmd, func(ctx context.Context, loop func(func() tea.Cmd)) error {
 			if approval != "none" {
@@ -779,7 +747,7 @@ func TestThePackageAsksAboutEveryToolThatMayAct(t *testing.T) {
 
 // TestDangerousModeEndsWithAnotherChoice also when that is made in the settings, and not with a mode that was left before.
 func TestDangerousModeEndsWithAnotherChoice(t *testing.T) {
-	a, _ := approved(t, "manual", "", "")
+	a, _ := approving(t, "manual", "", "")
 	runWorkspace(t, a, nil, func(ctx context.Context, loop func(func() tea.Cmd)) error {
 		shows := func(mode string) error {
 			for {
@@ -816,7 +784,7 @@ func TestThePackageAsksAboutLongRequests(t *testing.T) {
 		"both":      {"act", `{"list":[` + numbers + `],"details":"` + strings.Repeat(`one line\n`, 300) + `"}`},
 	} {
 		t.Run(name, func(t *testing.T) {
-			a, _ := approved(t, "manual", "", `wraith.tools.register("act", {
+			a, _ := approving(t, "manual", "", `wraith.tools.register("act", {
  description = "act", parameters = { type = "object" }, run = function() end,
  prepare = function(ctx)
   local text = ctx.data.arguments.details

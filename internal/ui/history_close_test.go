@@ -15,21 +15,21 @@ import (
 func TestCloseSettlesCapturedChangeWithoutPublication(t *testing.T) {
 	for _, authorized := range []bool{false, true} {
 		t.Run(map[bool]string{false: "prepared", true: "applied"}[authorized], func(t *testing.T) {
-			a, seen := changing(t, "manual")
+			a, seen := changing(t)
 			path := filepath.Join(a.Directory, "notes.txt")
 			if err := os.WriteFile(path, []byte("original"), 0640); err != nil {
 				t.Fatal(err)
 			}
 			var beforeClose session.FileImage
 			runCapturedChange(t, a, func(ctx context.Context, loop func(func() tea.Cmd), reply toolReplyMsg) error {
-				loop(func() tea.Cmd { return a.changeAction("apply") })
-				ready, err := captureReady(ctx, a)
+				loop(func() tea.Cmd { return a.finishCall(reply) })
+				ready, err := captureReady(ctx, a, loop)
 				if err != nil {
 					return err
 				}
 				if authorized {
 					loop(func() tea.Cmd { return a.finishHistory(ready) })
-					ready, err = captureReady(ctx, a)
+					ready, err = captureReady(ctx, a, loop)
 					if err != nil {
 						return err
 					}
@@ -68,11 +68,11 @@ func TestCloseSettlesCapturedChangeWithoutPublication(t *testing.T) {
 func TestCloseSettlesCapturedCommandAtItsActualBoundary(t *testing.T) {
 	for _, boundary := range []string{"prepared", "guarded", "finished", "observed"} {
 		t.Run(boundary, func(t *testing.T) {
-			a := capturedCommandFixture(t, "printf command > notes.txt")
+			a := writer(t)
 			seen := modelCalls(a, func(string) string { return "unexpected" })
 			ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 			defer cancel()
-			a.startCapturedCommand(*a.proposal, 16<<20, 128)
+			writing(t, a, "printf command > notes.txt", "notes.txt", true)
 			ready, err := captureReady(ctx, a)
 			if err != nil {
 				t.Fatal(err)
@@ -206,7 +206,7 @@ func TestCloseAbandonsOnlyUnstartedUndoEffects(t *testing.T) {
 func TestCloseRetainsEditorTextWithoutReplayingInput(t *testing.T) {
 	for _, waiting := range []bool{false, true} {
 		t.Run(map[bool]string{false: "prepared", true: "waiting"}[waiting], func(t *testing.T) {
-			a, seen := changing(t, "manual")
+			a, seen := changing(t)
 			a.reading = true
 			a.Config.Editor = []string{"sh", "-c", `printf 'recovery text' > "$1"`, "editor"}
 			path := filepath.Join(a.Directory, "notes.txt")
@@ -227,7 +227,7 @@ func TestCloseRetainsEditorTextWithoutReplayingInput(t *testing.T) {
 				case <-ctx.Done():
 					return ctx.Err()
 				}
-				if _, err := captureReady(ctx, a); err != nil {
+				if _, err := captureReady(ctx, a, loop); err != nil {
 					return err
 				}
 				var problem error

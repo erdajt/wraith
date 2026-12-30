@@ -24,13 +24,9 @@ func (a *App) headerValues(p palette) string {
 	return strings.Join(slices.Concat(warnings, others), " ")
 }
 
-// headerLine fits the native header around the execution mode; a full header region owns the row instead.
+// headerLine fits the native header around what packages want in it; a full header region owns the row instead.
 func (a *App) headerLine(p palette, width int) string {
 	plain := func(text string) string { return strings.ReplaceAll(clean(text), "\n", " ") }
-	execution, tone := strings.ToUpper(a.Config.Execution.Mode), p.Second
-	if a.dangerous {
-		execution, tone = "DANGEROUS", p.Warn
-	}
 	status := ink(p.Second, plain(a.modeName()))
 	if region, owned := a.surfaceRegion("status"); owned {
 		status = ""
@@ -39,11 +35,10 @@ func (a *App) headerLine(p palette, width int) string {
 		}
 	}
 	status = ansi.Truncate(status, width/4, "…")
-	shown := bold(tone, execution)
+	right := status + " "
 	if values := a.headerValues(p); values != "" {
-		shown += " " + values
+		right = status + "  " + ansi.Truncate(values, width/4, "…") + " "
 	}
-	right := status + "  " + ansi.Truncate(shown, width/4, "…") + " "
 	room := max(0, width-ansi.StringWidth(right)-1)
 
 	state := "offline"

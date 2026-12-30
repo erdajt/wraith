@@ -87,7 +87,6 @@
 ---@field provider_kind string ollama, openai, anthropic, chatgpt, claude-cli or plugin
 ---@field model string
 ---@field thinking string
----@field execution_mode 'manual'|'blocks'|'auto'|'dangerous'
 ---@field connected boolean
 ---@field tokens integer what the conversation on screen takes of its context, estimated
 ---@field context integer the context limit

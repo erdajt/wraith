@@ -80,7 +80,7 @@ func TestHistoryRecoveryInspectsThenAdoptsOnlyUnresolvedPeers(t *testing.T) {
 	}
 	seen := modelCalls(a, func(string) string { return "unexpected" })
 	runWorkspace(t, a, a.openHistoryRecovery(), func(ctx context.Context, loop func(func() tea.Cmd)) error {
-		ready, err := captureReady(ctx, a)
+		ready, err := captureReady(ctx, a, loop)
 		if err != nil {
 			return err
 		}
@@ -119,7 +119,7 @@ func TestHistoryRecoveryInspectsThenAdoptsOnlyUnresolvedPeers(t *testing.T) {
 		if problem != nil {
 			return problem
 		}
-		ready, err = captureReady(ctx, a)
+		ready, err = captureReady(ctx, a, loop)
 		if err == nil {
 			loop(func() tea.Cmd { return a.finishHistory(ready) })
 		}
@@ -145,7 +145,7 @@ func TestHistoryRecoveryPreservesMenuAndSessionOwnership(t *testing.T) {
 				a, initial := historyRecoveryFixture(t)
 				var expected *menu
 				runWorkspace(t, a, a.openHistoryRecovery(), func(ctx context.Context, loop func(func() tea.Cmd)) error {
-					ready, err := captureReady(ctx, a)
+					ready, err := captureReady(ctx, a, loop)
 					if err != nil {
 						return err
 					}
@@ -155,7 +155,7 @@ func TestHistoryRecoveryPreservesMenuAndSessionOwnership(t *testing.T) {
 							a.menuKey(tea.KeyMsg{Type: tea.KeyEnter})
 							return a.menuKey(tea.KeyMsg{Type: tea.KeyEnter})
 						})
-						ready, err = captureReady(ctx, a)
+						ready, err = captureReady(ctx, a, loop)
 						if err != nil {
 							return err
 						}
@@ -205,7 +205,7 @@ func TestHistoryRecoveryMissingAuthorityDoesNotInitialize(t *testing.T) {
 				a.Session.FileHistory = a.Session.ID
 			}
 			runWorkspace(t, a, a.openHistoryRecovery(), func(ctx context.Context, loop func(func() tea.Cmd)) error {
-				ready, err := captureReady(ctx, a)
+				ready, err := captureReady(ctx, a, loop)
 				if err == nil {
 					loop(func() tea.Cmd { return a.finishHistory(ready) })
 				}
@@ -244,7 +244,7 @@ func TestHistoryRecoveryDropsStaleUnobservedDecision(t *testing.T) {
 			a, initial := historyRecoveryFixture(t)
 			path := filepath.Join(a.Store.Root, "file-history", initial.Root+".json.gz")
 			runWorkspace(t, a, a.openHistoryRecovery(), func(ctx context.Context, loop func(func() tea.Cmd)) error {
-				ready, err := captureReady(ctx, a)
+				ready, err := captureReady(ctx, a, loop)
 				if err != nil {
 					return err
 				}
@@ -256,7 +256,7 @@ func TestHistoryRecoveryDropsStaleUnobservedDecision(t *testing.T) {
 					return err
 				}
 				loop(func() tea.Cmd { return a.menuKey(tea.KeyMsg{Type: tea.KeyEnter}) })
-				ready, err = captureReady(ctx, a)
+				ready, err = captureReady(ctx, a, loop)
 				if err != nil {
 					return err
 				}
@@ -279,7 +279,7 @@ func TestHistoryRecoveryDropsStaleUnobservedDecision(t *testing.T) {
 				if err != nil {
 					return err
 				}
-				ready, err = captureReady(ctx, a)
+				ready, err = captureReady(ctx, a, loop)
 				if err != nil {
 					return err
 				}
@@ -287,7 +287,7 @@ func TestHistoryRecoveryDropsStaleUnobservedDecision(t *testing.T) {
 					a.finishHistory(ready)
 					return a.runCommand("file-recovery")
 				})
-				ready, err = captureReady(ctx, a)
+				ready, err = captureReady(ctx, a, loop)
 				if err == nil {
 					loop(func() tea.Cmd { return a.finishHistory(ready) })
 				}

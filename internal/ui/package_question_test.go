@@ -120,7 +120,7 @@ func TestAPackageAsksTheUserAboutACall(t *testing.T) {
 						if view := a.View(); !strings.Contains(view, titles[i]) || strings.Contains(view, "looking") {
 							t.Errorf("the dialog is not alone on the screen:\n%s", view)
 						}
-						if said := a.activity(a.conversation).text(a.conversation); i == 0 && said != "approval · waiting for approval" {
+						if said := a.activity(a.conversation).text(a.conversation); i == 0 && said != "lookup · waiting for approval" {
 							t.Errorf("the status line says %q", said)
 						}
 						cmd := presses(a, keys...)
@@ -626,19 +626,6 @@ func TestAQuestionColoursPrivateValues(t *testing.T) {
 	a.questionFrame()
 	if coloured := surfaceStyle("private.example", plugin.SurfaceStyle{Foreground: "variable"}, a.Config.Palette()); strings.Count(strings.Join(a.asking().rows, "\n"), coloured) != 2 {
 		t.Fatalf("%q", a.asking().rows)
-	}
-}
-
-// TestNoMappingDecidesAnApproval keeps a mapping, which a package can make too, from answering what wraith itself asks.
-func TestNoMappingDecidesAnApproval(t *testing.T) {
-	a, _ := gatedApp(t)
-	loadPlugins(t, a, gatedTools+`wraith.keymap.set("picker", "<Esc>", { keys = "g<CR>" }, "approve") wraith.keymap.set("picker", "n", { keys = "g<CR>" }, "approve")`)
-	quiet(a)
-	makes(a, "request_command", gatedCalls["request_command"])
-	for _, key := range []string{"n", "esc"} {
-		if presses(a, key); a.popup == nil || a.popup.Kind != "approval" || len(a.jobs.Snapshot()) != 0 {
-			t.Fatalf("%s decided the approval: %s", key, a.notice)
-		}
 	}
 }
 

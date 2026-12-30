@@ -38,7 +38,7 @@ func reload(t *testing.T, a *App) string {
 	}
 	runWorkspace(t, a, next, func(ctx context.Context, loop func(func() tea.Cmd)) error {
 		return settled(ctx, loop, func() bool {
-			return offered(a, "send_message") && len(a.pluginManifest.Listeners["jobs_changed"]) > 0
+			return offered(a, "send_message") && offered(a, "task_output")
 		})
 	})
 	return notice

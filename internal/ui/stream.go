@@ -277,7 +277,7 @@ func (a *App) startChatSubmission(submission *chatSubmission) tea.Cmd {
 			return nil
 		}
 	}
-	if a.Config.Execution.SharesShells() && a.onScreen() && (submission != nil || !a.shellFocused()) {
+	if a.Config.Terminal.Share && a.onScreen() && (submission != nil || !a.shellFocused()) {
 		if err := a.syncTerminalEvidence(); err != nil {
 			a.notice = err.Error()
 			return nil

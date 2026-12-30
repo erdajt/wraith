@@ -131,25 +131,6 @@ func TestPrivateValueSetDuringAReplyAppliesAfterIt(t *testing.T) {
 	}
 }
 
-// TestModeThatChangesTheRequestFormatWaitsAndApprovalModesDoNot changes who approves at once, and waits with a
-// mode under which the assistant asks differently.
-func TestModeThatChangesTheRequestFormatWaitsAndApprovalModesDoNot(t *testing.T) {
-	a, _ := answering(t)
-	a.Config.Execution.Mode = "manual"
-	a.runCommand("mode dangerous")
-	if a.mode() != "dangerous" || len(a.deferred) != 0 {
-		t.Fatalf("a change of who approves waited: %q", a.notice)
-	}
-	a.runCommand("mode blocks")
-	if a.mode() != "dangerous" || len(a.deferred) != 1 {
-		t.Fatalf("the request format changed under the reply being written: %q", a.notice)
-	}
-	finish(a, "done.", nil)
-	if a.mode() != "blocks" || len(a.deferred) != 0 {
-		t.Fatalf("the mode was not changed when the reply finished: %s: %q", a.mode(), a.notice)
-	}
-}
-
 // TestModelPickedFromTheListDuringAReplyIsTakenForTheNextRequest opens the picker over a reply being written
 // and takes the choice for when the reply is finished.
 func TestModelPickedFromTheListDuringAReplyIsTakenForTheNextRequest(t *testing.T) {
@@ -196,6 +177,7 @@ func TestTheEditorWaitsForTheReply(t *testing.T) {
 	if jobs := a.jobs.Snapshot(); len(jobs) != 1 || !strings.Contains(jobs[0].Record.Command, "printf ready") {
 		t.Fatalf("the block waits: %q", a.notice)
 	}
+	a.popup = nil
 	a.edit("prompt", "", "", -1)
 	if a.editing || len(a.deferred) != 1 || *stopped || !strings.Contains(shown(a), "◇ after this response · the editor") {
 		t.Fatalf("the editor does not wait for the reply:\n%s", shown(a))

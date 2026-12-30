@@ -2,6 +2,7 @@ package ui
 
 import (
 	"bytes"
+	"context"
 	"encoding/base64"
 	"fmt"
 	"image"
@@ -13,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/erdajt/wraith/internal/distribution"
@@ -37,9 +39,20 @@ func statuslineFixture(t *testing.T, source string) *App {
 		}
 		directory = selected.Path
 	}
-	a := pluginFixture(t, source, plugin.PackageRoot{Directory: directory, Namespaces: []string{"wraith.statusline"}})
+	a := pluginFixture(t, source, plugin.PackageRoot{Directory: directory, Namespaces: []string{"wraith.statusline"}}, shippedRoot(t, "approval", "WRAITH_APPROVAL_SOURCE", "wraith.approval"))
 	a.width, a.height = 120, 40
 	return a
+}
+
+// manual loads the package that says who decides on a call.
+const manual = `wraith.plugins.load("wraith.approval", { mode = "manual" }, { name = "approval" })`
+
+// starts runs the workspace until the package that says who decides has published its mode.
+func starts(t *testing.T, a *App) {
+	t.Helper()
+	runWorkspace(t, a, a.announceReady(), func(ctx context.Context, loop func(func() tea.Cmd)) error {
+		return settled(ctx, loop, func() bool { return a.publishedValues()["approval"]["mode"].Text != "" })
+	})
 }
 
 // told lets the workspace take a step, so extensions are told what has changed in its status.
@@ -85,10 +98,10 @@ end)`)
 // as the mode, the agents and the context change, and fits a narrow screen by letting the middle go first.
 func TestTheStatusLineSaysWhatTheWorkspaceIsDoing(t *testing.T) {
 	t.Setenv("WRAITH_IMAGES", "0")
-	a := statuslineApp(t, `{ separators = "plain" }`)
-	a.Config.Execution.Mode = "manual"
+	a := statuslineApp(t, `{ separators = "plain" }`, manual)
 	a.Directory = t.TempDir()
 	a.Config.Terminal.Directory = a.Directory
+	starts(t, a)
 	told(t, a)
 	if line := footer(a); !strings.Contains(line, " INSERT  \ue0a0 [No Name]") {
 		t.Fatalf("a directory with no repository is not named as one: %q", line)
@@ -240,7 +253,8 @@ func TestTheStatusLineNamesAModelInBrief(t *testing.T) {
 // corner off, and for one who puts the line in the top row.
 func TestTheStatusLineLeavesTheHeaderToWraithWhenAsked(t *testing.T) {
 	t.Setenv("WRAITH_IMAGES", "0")
-	a := statuslineApp(t, `{ corner = false }`)
+	a := statuslineApp(t, `{ corner = false }`, manual)
+	starts(t, a)
 	told(t, a)
 	rows := strings.Split(ansi.Strip(a.View()), "\n")
 	if !strings.Contains(rows[0], "INSERT") || !strings.Contains(rows[0], "MANUAL") || !strings.Contains(rows[0], a.Session.Model) {

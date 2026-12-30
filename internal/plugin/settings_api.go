@@ -165,7 +165,7 @@ func settingValue(L *lua.LState, value lua.LValue) any {
 func (e *engine) setSetting(L *lua.LState, path string, value any, save bool) {
 	i := slices.IndexFunc(e.manifest.Settings, func(s Setting) bool { return s.Path() == path })
 	if i < 0 {
-		L.RaiseError("unknown setting: %s", path)
+		L.RaiseError("%v", config.Unknown(path))
 	}
 	if err := e.manifest.Settings[i].Accepts(value); err != nil {
 		L.RaiseError("%v", err)
@@ -201,7 +201,7 @@ func (e *engine) putPackages(L *lua.LState, next config.Config) {
 	paths := slices.Sorted(maps.Keys(changed))
 	for _, path := range paths {
 		if !slices.ContainsFunc(e.manifest.Settings, func(s Setting) bool { return s.Path() == path }) {
-			L.RaiseError("unknown setting: %s", path)
+			L.RaiseError("%v", config.Unknown(path))
 		}
 	}
 	for _, path := range paths {

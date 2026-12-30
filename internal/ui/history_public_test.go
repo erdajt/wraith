@@ -15,7 +15,7 @@ import (
 )
 
 func TestPublicCapturedTurnKeepsAcceptedBoundaryAndRestoresAfterResume(t *testing.T) {
-	a, _ := changing(t, "manual")
+	a := filing(t, "manual", putTool)
 	a.reading = true
 	a.Config.Titles = false
 	a.Session.Directory = a.Directory
@@ -31,7 +31,7 @@ func TestPublicCapturedTurnKeepsAcceptedBoundaryAndRestoresAfterResume(t *testin
 		case 1:
 			return "```wraith-tool\n{\"tool\":\"extension\",\"name\":\"put\",\"arguments\":{\"path\":\"notes.txt\",\"content\":\"host\\n\"}}\n```"
 		case 2:
-			return "```wraith-run\n{\"command\":\"printf 'command\\n' >> notes.txt; printf 'created\\n' > made.txt\",\"reason\":\"finish the requested files\"}\n```"
+			return "```wraith-tool\n{\"tool\":\"extension\",\"name\":\"request_command\",\"arguments\":{\"command\":\"printf 'command\\n' >> notes.txt; printf 'created\\n' > made.txt\",\"reason\":\"finish the requested files\"}}\n```"
 		default:
 			return "done"
 		}
@@ -64,14 +64,9 @@ func TestPublicCapturedTurnKeepsAcceptedBoundaryAndRestoresAfterResume(t *testin
 
 	a.reading = false
 	runWorkspace(t, a, a.next(), func(ctx context.Context, loop func(func() tea.Cmd)) error {
-		if err := offeredChange(ctx, loop, a); err != nil {
+		if err := choosing(ctx, loop, a, []string{"apply", "run"}); err != nil {
 			return err
 		}
-		loop(func() tea.Cmd { return a.changeAction("apply") })
-		if err := settled(ctx, loop, func() bool { return a.popup != nil && a.popup.Kind == "approval" }); err != nil {
-			return err
-		}
-		loop(func() tea.Cmd { return a.runApproved() })
 		if err := settled(ctx, loop, func() bool {
 			return requests.Load() == 3 && !a.busy && a.made() == nil && a.historyWork == nil && len(a.capturedJobs) == 0 && len(a.jobs.Snapshot()) == 0
 		}); err != nil {

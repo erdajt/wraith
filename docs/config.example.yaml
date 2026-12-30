@@ -114,13 +114,10 @@ appearance:
     thinking: false
 execution:
     max_jobs: 4
-    command_timeout: 10m
     file_history_bytes: 16777216
     file_history_records: 128
     capture_bytes: 8388608
     tail_bytes: 65536
-    auto_share: mode
-    mode: manual
     tool_calls: 150
     output_context: 8192
 themes: {}
@@ -161,6 +158,7 @@ terminal:
     split_width: 0.4
     scrollback: 5000
     directory: ""
+    share: false
 shell:
     - zsh
     - -i
@@ -199,4 +197,10 @@ animations: true
 tips: false
 escape_cancels: true
 titles: true
-packages: {}
+packages:
+    approval:
+        mode: manual
+        share: mode
+    command:
+        timeout: 10m
+        wait: 2m

@@ -151,7 +151,7 @@ func delegate(t *testing.T, a *App, arguments string) (string, tea.Cmd) {
 	return call(t, a, "agent", arguments)
 }
 
-// call makes one call of a model tool, approving it when it asks, and returns its job and what must run next.
+// call makes one call of a model tool that nobody decides on, and returns its job and what must run next.
 func call(t *testing.T, a *App, tool, arguments string) (string, tea.Cmd) {
 	t.Helper()
 	known := map[string]bool{}
@@ -159,10 +159,6 @@ func call(t *testing.T, a *App, tool, arguments string) (string, tea.Cmd) {
 		known[job.Record.ID] = true
 	}
 	started := requestsTool(a, tool, arguments)
-	if a.proposal != nil {
-		id := a.proposal.launch.ID
-		return id, a.approvalAction("run")
-	}
 	for _, job := range a.jobs.Snapshot() {
 		if !known[job.Record.ID] {
 			return job.Record.ID, started

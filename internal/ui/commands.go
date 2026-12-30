@@ -132,8 +132,6 @@ func (a *App) runNativeCommand(name, arg string) tea.Cmd {
 			a.notice = "the " + label + " opens after the current dialog or operation"
 		}
 		return cmd
-	case "mode":
-		return a.modeCommand(strings.TrimSpace(arg))
 	case "model", "think", "settings", "set", "theme", "context", "compact", "cancel":
 		return a.modelCommand(name, arg)
 	case "clear", "resume", "archives", "restore", "export", "retry", "quit", "q":

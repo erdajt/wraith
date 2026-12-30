@@ -2,7 +2,7 @@
 
 normal-mode `:q` closes the focused conversation window, exiting when only one remains. `:qa`, `:quit` and the configured quit key exit the app. nonempty drafts block closing: use `:w` to send, `:wq` to save the draft and quit, or `:q!` / `:qa!` to discard it. a save failure keeps the app open; partial streamed replies are preserved on exit.
 
-bindings depend on focus and mode. the native header shows editing and execution modes; the active cursor shows focus. key hints above the prompt use your configured keys. quit and close hints are red, refresh hints blue, and cancel or reject hints yellow. custom palettes can change those colors.
+bindings depend on focus and mode. the native header shows the editing mode and, at its right end, the [mode](execution.md#modes) of the `approval` package; the active cursor shows focus. key hints above the prompt use your configured keys. quit and close hints are red, refresh hints blue, and cancel or reject hints yellow. custom palettes can change those colors.
 
 ## prompt
 

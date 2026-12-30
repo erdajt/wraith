@@ -171,52 +171,6 @@ func TestPromptHistoryCannotPublishIntoReplacedStore(t *testing.T) {
 	}
 }
 
-func TestPromptPreparationHoldsPolicyAndDangerousCommands(t *testing.T) {
-	for _, policy := range []bool{false, true} {
-		t.Run(map[bool]string{false: "dangerous", true: "policy"}[policy], func(t *testing.T) {
-			source := ""
-			if policy {
-				source = `wraith.hooks.add("before_command", function(ctx) return {command=ctx.command} end)`
-			}
-			a := pluginFixture(t, source)
-			seen := modelCalls(a, func(string) string { return "done" })
-			a.generation, a.agentStopped = session.ID(), false
-			var result tea.Msg
-			if policy {
-				a.busy = true
-				checked := a.receive(streamMsg{Final: true, Chunk: said("```wraith-run\n{\"command\":\"printf forbidden\",\"reason\":\"test\"}\n```")})
-				a.Update(checked())
-				result = a.runApproved()()
-			} else {
-				a.Prompt.Set("keep the request held")
-				asks(a, "printf forbidden")
-				a.dangerous = true
-			}
-			a.Prompt.Set("replace command")
-			history := a.submit()()
-			before := len(a.Session.Messages)
-			if policy {
-				a.Update(result)
-			} else {
-				quiet(a)
-				a.Update(tick(time.Now()))
-				if a.held == nil {
-					t.Fatal("automatic opening discarded the held command")
-				}
-				a.openHeld(true)
-			}
-			if a.popup == nil || a.popup.Kind != "approval" || a.proposal == nil || a.proposal.Resolved != "printf forbidden" || a.proposal.launch.ID == "" || len(a.jobs.Snapshot()) != 0 || len(a.Session.Messages) != before || len(seen) != 0 {
-				t.Fatal("old command ran, disappeared or was reported as a failed launch")
-			}
-			a.Update(history)
-			drain(t, a)
-			if a.popup != nil || a.proposal != nil || len(a.jobs.Snapshot()) != 0 || len(seen) != 1 {
-				t.Fatal("replacement retained obsolete command UI or did not run once")
-			}
-		})
-	}
-}
-
 func TestDirectPromptSupersedesQueuedPreparationWithAFreshRead(t *testing.T) {
 	a := fixture(t)
 	seen := modelCalls(a, func(string) string { return "done" })

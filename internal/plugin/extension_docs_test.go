@@ -17,8 +17,8 @@ func TestDocumentedExtensionSetupLoadsAsOneConfiguration(t *testing.T) {
 		t.Fatal(err)
 	}
 	blocks := regexp.MustCompile("(?s)```lua\\n(.*?)\\n```").FindAllSubmatch(data, -1)
-	if len(blocks) != 16 {
-		t.Fatalf("expected sixteen runnable extension examples, found %d", len(blocks))
+	if len(blocks) != 15 {
+		t.Fatalf("expected fifteen runnable extension examples, found %d", len(blocks))
 	}
 	var source strings.Builder
 	for _, block := range blocks {
@@ -31,7 +31,7 @@ func TestDocumentedExtensionSetupLoadsAsOneConfiguration(t *testing.T) {
 })`)
 	runtime := openTestRuntime(t, source.String())
 	manifest := runtime.Manifest()
-	if len(manifest.Providers) != 1 || len(manifest.Tools) != 6 || len(manifest.Hooks) != 1 || len(manifest.Gates) != 0 || len(manifest.Requests) != 1 || len(manifest.Instructions) != 1 {
+	if len(manifest.Providers) != 1 || len(manifest.Tools) != 6 || len(manifest.Hooks) != 0 || len(manifest.Gates) != 0 || len(manifest.Requests) != 1 || len(manifest.Instructions) != 1 {
 		t.Fatalf("documentation omitted extension registrations: %+v", manifest)
 	}
 	if manifest.Config.Provider != "local_example" || manifest.Config.Model != "example-model" || manifest.Config.Providers["local_example"].Kind != "plugin" {

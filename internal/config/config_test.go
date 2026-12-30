@@ -158,8 +158,6 @@ func TestExecutionLimitsValidateAndSurvivePartialConfig(t *testing.T) {
 		`{"execution":{"file_history_records":0}}`, `{"execution":{"file_history_records":513}}`,
 		`{"execution":{"max_jobs":0}}`, `{"execution":{"max_jobs":33}}`,
 		`{"execution":{"tool_calls":-1}}`, `{"execution":{"tool_calls":1001}}`, `{"execution":{"max_steps":0}}`, `{"execution":{"max_reads":"many"}}`,
-		`{"execution":{"command_timeout":"0s"}}`, `{"execution":{"command_timeout":"never"}}`,
-		`{"execution":{"foreground_wait":"0s"}}`, `{"execution":{"foreground_wait":"soon"}}`, `{"execution":{"foreground_wait":""}}`,
 	} {
 		t.Run(input, func(t *testing.T) {
 			path := filepath.Join(t.TempDir(), "config.json")
@@ -174,12 +172,12 @@ func TestExecutionLimitsValidateAndSurvivePartialConfig(t *testing.T) {
 	}
 
 	path := filepath.Join(t.TempDir(), "config.json")
-	if err := os.WriteFile(path, []byte(`{"execution":{"mode":"blocks"}}`), 0600); err != nil {
+	if err := os.WriteFile(path, []byte(`{"execution":{"tail_bytes":4096}}`), 0600); err != nil {
 		t.Fatal(err)
 	}
 
 	c, err := Load(path)
-	if err != nil || c.Execution.MaxJobs != 4 || c.Execution.ToolCalls != 150 || c.Execution.CommandTimeout != "10m" || c.Execution.ForegroundWait != "2m" || c.Execution.FileHistoryBytes != 16<<20 || c.Execution.FileHistoryRecords != 128 {
+	if err != nil || c.Execution.MaxJobs != 4 || c.Execution.ToolCalls != 150 || c.Execution.FileHistoryBytes != 16<<20 || c.Execution.FileHistoryRecords != 128 {
 		t.Fatalf("old config lost defaults: %+v %v", c.Execution, err)
 	}
 }
@@ -226,31 +224,5 @@ func TestEnvironmentScopePersistsAndRejectsUnknownValues(t *testing.T) {
 
 	if c.Validate() == nil {
 		t.Fatal("unknown scope accepted")
-	}
-}
-
-// TestSavedAgentModeLoadsAsManual keeps a file written before the mode was renamed working.
-func TestSavedAgentModeLoadsAsManual(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "config.yaml")
-	if err := os.WriteFile(path, []byte("execution:\n  mode: agent\n"), 0600); err != nil {
-		t.Fatal(err)
-	}
-	c, err := Load(path)
-	if err != nil || c.Execution.Mode != "manual" || c.Execution.Protocol() != "agent" {
-		t.Fatalf("a saved agent mode did not load as manual: %q %v", c.Execution.Mode, err)
-	}
-	c.Execution.Mode = "blocks"
-	if c.Execution.Protocol() != "blocks" {
-		t.Fatal("blocks mode is not the blocks protocol")
-	}
-	c.Execution.Mode = "auto"
-	if c.Validate() != nil || c.Execution.Protocol() != "agent" {
-		t.Fatal("auto mode cannot be saved, or does not drive the steps")
-	}
-	for _, mode := range []string{"agent", "dangerous", ""} {
-		c.Execution.Mode = mode
-		if c.Validate() == nil {
-			t.Fatalf("mode %q was accepted as a saved mode", mode)
-		}
 	}
 }

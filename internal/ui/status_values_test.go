@@ -50,7 +50,7 @@ wraith.commands.create("publish", function(ctx)
 end, "publish", { arguments = "optional" })`)
 	header := func() string { return ansi.Strip(a.headerLine(a.Config.Palette(), 120)) }
 	applyPluginEvents(t, a, a.runCommand("publish"))
-	if drawn := header(); !strings.Contains(drawn, "MANUAL WATCH CALM") || strings.Contains(drawn, "quiet") {
+	if drawn := header(); !strings.Contains(drawn, "WATCH CALM") || strings.Contains(drawn, "quiet") {
 		t.Fatal(drawn)
 	}
 	applyPluginEvents(t, a, a.runCommand("publish "+strings.Repeat("m", 100)))

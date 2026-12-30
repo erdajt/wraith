@@ -298,10 +298,6 @@ func (a *App) modeName() string {
 func (a *App) statusSnapshot() map[string]any {
 	root := a.root()
 	mode := a.modeName()
-	execution := a.Config.Execution.Mode
-	if a.dangerous {
-		execution = "dangerous"
-	}
 	agents := []map[string]any{}
 	working, asking := 0, 0
 	listed := root.Session.Agents
@@ -340,7 +336,7 @@ func (a *App) statusSnapshot() map[string]any {
 		"activity":         activity.text(a.shown),
 		"commands_running": jobs.running, "commands_waited": jobs.waited,
 		"mode": mode, "focus": a.focus, "provider": a.Config.Provider, "model": a.Session.Model,
-		"thinking": a.Config.Thinking, "execution_mode": execution, "connected": a.connected,
+		"thinking": a.Config.Thinking, "connected": a.connected,
 		"tokens": a.chatUsed(), "context": a.contextLimit(), "busy": a.busy, "phase": a.phase, "queued": len(a.queued),
 		"provider_kind": a.Config.Providers[a.Config.Provider].Kind, "width": a.width, "tips": a.Config.Tips,
 		"title": strings.Join(strings.Fields(clean(a.Session.Title)), " "), "agents": agents, "agents_working": working, "agents_asking": asking,

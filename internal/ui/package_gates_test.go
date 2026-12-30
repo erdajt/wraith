@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
-	"reflect"
 	"strings"
 	"testing"
 
@@ -16,11 +15,11 @@ import (
 // scopeGate answers as the call itself says, so one gate shows every answer.
 const scopeGate = `
 wraith.gates.add("scope", function(ctx)
- local say = (ctx.data.details and ctx.data.details.text or ctx.data.arguments.key):match("%a+$")
+ local say = ctx.data.arguments.key:match("%a+$")
  local answers = {
   allow={decision="allow"}, deny={decision="deny",text="told "..wraith.json.encode(ctx.data)}, stop={decision="stop",text="told to stop"},
-  replace={decision="replace",arguments=ctx.data.details and {command="printf allow",reason="test"} or {key="allow"}},
-  swap={decision="replace",arguments=ctx.data.details and {command="printf private.example deny",reason="test"} or {key="private.example deny"}},
+  replace={decision="replace",arguments={key="allow"}},
+  swap={decision="replace",arguments={key="private.example deny"}},
   odd={decision="maybe"}, hidden={decision="allow",hidden=true}, wrong={decision="replace",arguments={other=1}}, asked={decision="allow",asked=true},
   instead={decision="stop",asked=true,text="told to stop",prompt=" use private.example instead "}, unasked={decision="stop",text="told to stop",prompt="x"},
  }
@@ -31,22 +30,18 @@ end)
 wraith.commands.create("ungate", function() wraith.gates.remove("scope") end)
 `
 
-// scoped is a conversation in dangerous mode, where nothing but the gate of a package holds a call.
+// scoped is a conversation in which nothing but the gate of a package holds a call.
 func scoped(t *testing.T) (*App, <-chan string) {
 	t.Helper()
 	a, seen := gatedApp(t)
 	loadPlugins(t, a, gatedTools+scopeGate)
 	a.Client = a.providerClient(a.Config)
 	seen = modelCalls(a, func(string) string { return "noted" })
-	a.dangerous = true
 	return a, seen
 }
 
-// scopedCall is a call of each kind that a gate is asked about, which tells it what to answer.
-func scopedCall(name, say string) string {
-	if name == "request_command" {
-		return `{"command":"printf ` + say + `","reason":"test"}`
-	}
+// scopedCall is what a call says for the gate to answer.
+func scopedCall(say string) string {
 	return `{"key":"` + say + `"}`
 }
 
@@ -66,7 +61,7 @@ func TestAGateOfAPackageDecidesOnEveryCall(t *testing.T) {
 				a, seen := scoped(t)
 				a.environmentCommand("set TARGET=private.example", false)
 				a.popup = nil
-				cmd, id := makes(a, name, scopedCall(name, "private.example wraith::TARGET "+say))
+				cmd, id := makes(a, name, scopedCall("private.example wraith::TARGET "+say))
 				runWorkspace(t, a, cmd, func(ctx context.Context, loop func(func() tea.Cmd)) error {
 					return settled(ctx, loop, func() bool {
 						return !a.busy && len(answersTo(a.Session, id)) == 1 && (a.agentStopped || len(seen) == 1)
@@ -93,11 +88,8 @@ func TestAGateOfAPackageDecidesOnEveryCall(t *testing.T) {
 				if say == "swap" {
 					return
 				}
-				if err := json.Unmarshal([]byte(text), &data); err != nil || data.ID != id || data.Tool != name || data.Session != a.Session.ID || data.Directory == "" || data.Turn != a.turn() || (data.Approval == "none") == (name == "request_command") {
+				if err := json.Unmarshal([]byte(text), &data); err != nil || data.ID != id || data.Tool != name || data.Session != a.Session.ID || data.Directory == "" || data.Turn != a.turn() || data.Approval != "none" || data.Details != nil {
 					t.Fatalf("the gate was shown %s: %v", text, err)
-				}
-				if d := data.Details; (d != nil) != (name == "request_command") || d != nil && (d.Text != "printf wraith::TARGET wraith::TARGET deny" || d.Shell == "" || d.Timeout == "" || d.Directory == "") {
-					t.Fatalf("the gate was shown %+v", d)
 				}
 			})
 		}
@@ -107,13 +99,9 @@ func TestAGateOfAPackageDecidesOnEveryCall(t *testing.T) {
 // TestAGateMayKeepTheOutputFromTheAssistant for what runs as a job, whose output the user can share later. what is
 // answered in place has nothing else to say, so it does not run.
 func TestAGateMayKeepTheOutputFromTheAssistant(t *testing.T) {
-	for name, output := range map[string]string{"work": "worked on", "request_command": "alpha-hidden", "lookup": "value of"} {
+	for name, output := range map[string]string{"work": "worked on", "lookup": "value of"} {
 		a, seen := scoped(t)
-		call := scopedCall(name, "hidden")
-		if name == "request_command" {
-			call = `{"command":"printf 'alpha%s' -hidden","reason":"test"}`
-		}
-		cmd, id := makes(a, name, call)
+		cmd, id := makes(a, name, scopedCall("hidden"))
 		runWorkspace(t, a, cmd, func(ctx context.Context, loop func(func() tea.Cmd)) error {
 			return settled(ctx, loop, func() bool { return !a.busy && len(answersTo(a.Session, id)) == 1 && len(seen) == 1 })
 		})
@@ -179,7 +167,7 @@ func TestAGateMaySayWhatTheUserSaidInstead(t *testing.T) {
 		a.Prompt.Set("half a line")
 		var id string
 		first := a.within(c, func() (cmd tea.Cmd) {
-			cmd, id = makes(a, "work", scopedCall("work", "instead"))
+			cmd, id = makes(a, "work", scopedCall("instead"))
 			return cmd
 		})
 		runWorkspace(t, a, first, func(ctx context.Context, loop func(func() tea.Cmd)) error {
@@ -200,7 +188,7 @@ func TestWhatTheUserSaidInsteadIsKept(t *testing.T) {
 	for _, how := range []string{"cancel", "clear", "quit"} {
 		a, _ := scoped(t)
 		before := a.Session.ID
-		call := session.Call{ID: "call_" + session.ID(), Name: "work", Arguments: json.RawMessage(scopedCall("work", "instead"))}
+		call := session.Call{ID: "call_" + session.ID(), Name: "work", Arguments: json.RawMessage(scopedCall("instead"))}
 		a.queueCalls([]session.Call{call})
 		a.calls[0].taken = true
 		a.calls[0].gating.answer = &decision{Verdict: "stop", Asked: true, Text: "told to stop", Prompt: "use another host"}
@@ -227,7 +215,7 @@ func TestWhatTheUserSaidInsteadIsKept(t *testing.T) {
 func TestAGateOfAPackageThatGoesAwayLetsNothingRun(t *testing.T) {
 	for how, told := range map[string]string{"stopped": "", "removed": "the scope check is gone", "loaded again": "told by the next one"} {
 		a, _ := scoped(t)
-		cmd, id := makes(a, "work", scopedCall("work", "silent"))
+		cmd, id := makes(a, "work", scopedCall("silent"))
 		runWorkspace(t, a, cmd, func(ctx context.Context, loop func(func() tea.Cmd)) error {
 			if err := settled(ctx, loop, func() bool { return a.taken() != nil && a.taken().gating.asking != nil }); err != nil {
 				return err
@@ -408,33 +396,22 @@ end)`)
 	}
 }
 
-// TestAToolMayRunACommandAsTheWorkspaceDoes and is shown to a gate the same way. where no package decides, one that
-// asks for approval does not run.
-func TestAToolMayRunACommandAsTheWorkspaceDoes(t *testing.T) {
-	const shell = `
-wraith.tools.register("shell", {
- description = "run a command", inline = true, approval = "required",
- parameters = { type = "object", properties = { command = { type = "string" }, background = { type = "boolean" }, timeout_ms = { type = "integer" } } },
- prepare = function(ctx)
-  local wanted = ctx.data.arguments
-  wraith.invocation.finish(ctx.invocation.id, { details = { kind = "command", text = wanted.command, background = wanted.background, timeout_ms = wanted.timeout_ms } })
- end,
- run = function(ctx) wraith.invocation.finish(ctx.invocation.id, "ran") end,
-})`
+// TestAGateSeesTheCommandOfATool with what it would run in. where nobody decides, it runs.
+func TestAGateSeesTheCommandOfATool(t *testing.T) {
 	const teller = `wraith.gates.add("scope", function(ctx) wraith.invocation.finish(ctx.invocation.id, { decision = "deny", text = wraith.json.encode(ctx.data) }) end)`
-	details := func(name, arguments, gate string) (string, *callDetails) {
+	details := func(arguments, gate string) (string, *callDetails) {
 		a, _ := gatedApp(t)
-		loadPlugins(t, a, shell+gate)
+		loadPlugins(t, a, shellTool+gate)
 		a.Client = a.providerClient(a.Config)
 		modelCalls(a, func(string) string { return "noted" })
 		link := filepath.Join(t.TempDir(), "link")
 		if err := os.Symlink(t.TempDir(), link); err != nil {
 			t.Fatal(err)
 		}
-		a.Config.Terminal.Directory = link
+		a.Config.Terminal.Directory, a.Config.Shell = link, []string{"sh"}
 		a.environmentCommand("set TARGET=private.example", false)
 		a.popup = nil
-		cmd, id := makes(a, name, arguments)
+		cmd, id := makes(a, "shell", arguments)
 		runWorkspace(t, a, cmd, func(ctx context.Context, loop func(func() tea.Cmd)) error {
 			return settled(ctx, loop, func() bool { return !a.busy && len(answersTo(a.Session, id)) == 1 })
 		})
@@ -453,15 +430,14 @@ wraith.tools.register("shell", {
 		return told, data.Details
 	}
 
-	_, own := details("request_command", `{"command":"printf wraith::TARGET","reason":"test","background":true}`, teller)
-	told, given := details("shell", `{"command":"printf wraith::TARGET","background":true}`, teller)
-	if !reflect.DeepEqual(own, given) || strings.Contains(told, "private.example") {
-		t.Fatalf("%+v is not %+v: %s", given, own, told)
+	told, given := details(`{"command":"printf wraith::TARGET","background":true}`, teller)
+	if want := (callDetails{Kind: "command", Text: "printf wraith::TARGET", Shell: "sh", Timeout: "10m0s", Background: true}); *given != want || strings.Contains(told, "private.example") {
+		t.Fatalf("%+v is not %+v: %s", given, want, told)
 	}
-	if _, given = details("shell", `{"command":"true","timeout_ms":90000}`, teller); given.Timeout != "1m30s" || given.Background {
+	if _, given = details(`{"command":"true","timeout_ms":90000}`, teller); given.Timeout != "1m30s" || given.Background {
 		t.Fatalf("%+v", given)
 	}
-	if told, _ = details("shell", `{"command":"true"}`, ""); !strings.Contains(told, "it needs an approval package") {
+	if told, _ = details(`{"command":"true"}`, ""); !strings.Contains(told, "\nran") {
 		t.Fatal(told)
 	}
 }

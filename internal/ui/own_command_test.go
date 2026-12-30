@@ -9,25 +9,20 @@ import (
 	"github.com/erdajt/wraith/internal/editor"
 )
 
-// TestABlockTheUserRunsStartsAtOnce and is saved. the assistant is given the output and goes on with it where a gate or
-// the mode says so; anywhere else the user watches it, and is told how it ended.
+// TestABlockTheUserRunsStartsAtOnce and is saved. the assistant is given the output and goes on with it where a gate
+// says so; anywhere else the user watches it, and is told how it ended.
 func TestABlockTheUserRunsStartsAtOnce(t *testing.T) {
 	const gate = `wraith.gates.add("ask", function(ctx) wraith.invocation.finish(ctx.invocation.id, { decision = "allow" }) end, `
 	for name, c := range map[string]struct {
-		mode, source string
-		shared       bool
+		source string
+		shared bool
 	}{
-		"manual":             {mode: "manual", shared: true},
-		"blocks":             {mode: "blocks"},
 		"no gate":            {},
 		"gate that shares":   {source: gate + `{ shares = true })`, shared: true},
 		"gate that does not": {source: gate + `{ attended = true })`},
 	} {
 		t.Run(name, func(t *testing.T) {
 			a := pluginFixture(t, c.source)
-			if a.Config.Execution.Mode = c.mode; c.mode == "" {
-				a.gates = nil
-			}
 			a.environmentCommand("set TARGET=private.example", false)
 			a.popup = nil
 			sent := modelCalls(a, func(string) string { return "observed" })
@@ -86,13 +81,12 @@ func TestAStagedCommandRunsOnRequest(t *testing.T) {
 	a := askingApp(t)
 	marker := filepath.Join(t.TempDir(), "ran")
 	_, p := liveShell(t, a, "scratch")
-	p.Pending = "touch " + editor.Quote(marker)
-	a.Config.Execution.CommandTimeout = "soon"
+	p.Pending = "touch wraith::NOBODY"
 	a.terminalKey(key("r"))
 	if len(a.jobs.Snapshot()) != 0 || !strings.Contains(a.notice, "cannot run") {
 		t.Fatalf("%q", a.notice)
 	}
-	a.Config.Execution.CommandTimeout = "10s"
+	p.Pending = "touch " + editor.Quote(marker)
 	a.terminalKey(key("r"))
 	if a.popup != nil || a.proposal != nil || len(a.jobs.Snapshot()) != 1 {
 		t.Fatalf("%+v %q", a.popup, a.notice)

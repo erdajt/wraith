@@ -6,50 +6,9 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
-	"time"
 
-	"github.com/erdajt/wraith/internal/ollama"
 	"github.com/erdajt/wraith/internal/session"
 )
-
-func TestAgentApprovesRunsAndContinuesWithEvidence(t *testing.T) {
-	a := fixture(t)
-	a.Config.Execution.AutoShare = "on"
-	calls := 0
-	a.Client.HTTP.Transport = transport(func(r *http.Request) (*http.Response, error) {
-		var req ollama.Request
-		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-			t.Fatal(err)
-		}
-
-		calls++
-		content := "```wraith-run\n{\"command\":\"printf evidence\",\"reason\":\"inspect local output\"}\n```"
-		if calls == 2 {
-			last := req.Messages[len(req.Messages)-1].Content
-			if !strings.Contains(last, "output (1 line):\nevidence") || strings.Contains(last, "background") {
-				t.Errorf("waited command did not return its output as one result: %s", last)
-			}
-			content = "verified the command output"
-		}
-
-		b, _ := json.Marshal(ollama.Response{Done: true, Message: session.Message{Role: "assistant", Content: content}})
-		return response(string(b)), nil
-	})
-	a.Prompt.Set("inspect local output")
-	a.submit()
-	drain(t, a)
-
-	if calls != 1 || a.popup == nil || a.popup.Kind != "approval" || a.busy {
-		t.Fatal("model request did not stop for approval")
-	}
-
-	a.approvalAction("run")
-	finishJobs(t, a)
-
-	if calls != 2 || a.Session.Messages[len(a.Session.Messages)-1].Content != "verified the command output" {
-		t.Fatalf("continuation failed: %s", a.notice)
-	}
-}
 
 // TestTurnEndsAtTheToolCallLimit refuses a call past the limit in words both readers get, never while a gate puts calls
 // to the user and not where the limit is off, and starts a new count when the user asks again.
@@ -117,67 +76,6 @@ func TestPromptOverAPendingRequestTellsTheModel(t *testing.T) {
 	}
 }
 
-// TestBackgroundApprovalReturnsReceiptAndDenialSparesItsJob stops the turn and the command it waits on at a
-// denial, and leaves a job already in the background running until it is stopped by name.
-func TestBackgroundApprovalReturnsReceiptAndDenialSparesItsJob(t *testing.T) {
-	a := fixture(t)
-	a.generation = session.ID()
-	a.Client.HTTP.Transport = transport(func(r *http.Request) (*http.Response, error) {
-		var req ollama.Request
-		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-			t.Error(err)
-		}
-		last := req.Messages[len(req.Messages)-1].Content
-		if !strings.Contains(last, "background command accepted") || !strings.Contains(last, "id:") {
-			t.Errorf("missing start receipt: %s", last)
-		}
-
-		return response(`{"done":true,"message":{"role":"assistant","content":"waiting for the result"}}`), nil
-	})
-	a.approve(proposal{Command: "sleep 30", Continue: true, Background: true})
-
-	if !strings.Contains(a.popup.Title, "background") {
-		t.Fatal("background launch not disclosed")
-	}
-
-	a.runApproved()
-
-	if a.executing {
-		t.Fatal("background job blocked chat")
-	}
-
-	drain(t, a)
-	a.approve(proposal{Command: "sleep 31", Continue: true})
-	a.runApproved()
-	if len(a.awaited) != 1 {
-		t.Fatalf("the turn does not wait on its second command: %v", a.awaited)
-	}
-	a.approve(proposal{Command: "printf declined", Continue: true})
-	a.declineCommand()
-	if !a.agentStopped || a.busy {
-		t.Fatal("denial resumed the agent")
-	}
-	if last := a.Session.Messages[len(a.Session.Messages)-1]; !last.Notice() || last.Content != "the user declined the command printf declined; it was not executed." {
-		t.Fatalf("the decline does not say what was declined: %q", last.Content)
-	}
-	deadline := time.Now().Add(5 * time.Second)
-	for stopped := false; !stopped; {
-		for _, job := range a.jobs.Snapshot() {
-			switch r := job.Record; {
-			case r.Command == "sleep 30" && !r.Finished.IsZero():
-				t.Fatalf("a denial stopped a job already in the background: %+v", r)
-			case r.Command == "sleep 31" && r.Status == "cancelled":
-				stopped = r.StopCause == "decline"
-			}
-		}
-		if time.Now().After(deadline) {
-			t.Fatal("the command the turn waited on outlived the denial")
-		}
-		time.Sleep(5 * time.Millisecond)
-	}
-	a.jobs.Close()
-}
-
 func TestCancelledStreamCannotOfferExecutionOrResumeTools(t *testing.T) {
 	for _, content := range []string{
 		"```wraith-run\n{\"command\":\"printf late\",\"reason\":\"queued response\"}\n```",
@@ -197,54 +95,6 @@ func TestCancelledStreamCannotOfferExecutionOrResumeTools(t *testing.T) {
 				t.Fatal("cancelled response not marked interrupted")
 			}
 		})
-	}
-}
-
-func TestBarePrivateTargetRepairReachesResolvedApproval(t *testing.T) {
-	a := fixture(t)
-	a.environmentCommand("set TARGET_DOMAIN=private.example", false)
-	a.popup = nil
-	calls := 0
-	a.Client.HTTP.Transport = transport(func(r *http.Request) (*http.Response, error) {
-		var req ollama.Request
-		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-			t.Fatal(err)
-		}
-
-		calls++
-
-		for _, message := range req.Messages {
-			if strings.Contains(message.Content, "private.example") {
-				t.Error("private target reached provider")
-			}
-		}
-
-		target := "TARGET_DOMAIN"
-		if calls > 1 {
-			if !strings.Contains(req.Messages[len(req.Messages)-1].Content, "bare private variable TARGET_DOMAIN") {
-				t.Error("missing corrective feedback")
-			}
-			target = "wraith::TARGET_DOMAIN"
-		}
-
-		content := "```wraith-run\n{\"command\":\"printf %s " + target + "\",\"reason\":\"inspect configured target\"}\n```"
-		data, _ := json.Marshal(ollama.Response{Done: true, Message: session.Message{Role: "assistant", Content: content}})
-		return response(string(data)), nil
-	})
-	a.Prompt.Set("inspect the configured target")
-	a.submit()
-	drain(t, a)
-
-	if calls != 2 || a.popup == nil || a.popup.Kind != "approval" || a.proposal == nil {
-		t.Fatalf("corrected request lost approval: calls=%d notice=%s", calls, a.notice)
-	}
-
-	if a.proposal.Resolved != "printf %s private.example" || !strings.Contains(a.View(), "private.example") || !strings.Contains(a.View(), "inspect configured target") {
-		t.Fatal("approval omitted resolved target or reason")
-	}
-
-	if len(a.jobs.Snapshot()) != 0 {
-		t.Fatal("repair executed before approval")
 	}
 }
 

@@ -117,7 +117,7 @@ func TestTheNewestLinesFitABuffer(t *testing.T) {
 
 func TestAutomaticTerminalEvidenceOffersCompactionBeforeRequest(t *testing.T) {
 	a := fixture(t)
-	a.Config.Execution.AutoShare = "on"
+	a.Config.Terminal.Share = true
 	a.Prompt.Set("inspect the terminal")
 	a.Config.Context = a.chatUsed() + a.Config.ReplyLimit + 180
 	s := terminal.NewScreen(80, 10, 100)

@@ -32,35 +32,11 @@ hooks run in ascending priority, then registration order. priority ranges from `
 
 return `nil` to leave the request unchanged. return `{ request = replacement }` to replace the complete mutable request. return `{ decision = "deny", reason = "..." }` to stop it. unknown fields, invalid types, errors and timeouts fail the request.
 
-protected command evidence appears as an opaque `reference` with empty `content`. a hook may omit evidence; when keeping it, retain its original role and reference. references cannot be invented, duplicated or given replacement content. the host restores the original evidence and reapplies output-sharing rules, private-variable redaction and context limits after transformation. the system message a hook is given holds what each feature says of itself, which it may change or leave out; that changes what the assistant is told, not what needs your approval. how a call is written, the private variables and the list of tools are added after the hook, so they are not in `ctx.request.messages`. hooks cannot change the execution mode or the tool catalog through this DTO.
+protected command evidence appears as an opaque `reference` with empty `content`. a hook may omit evidence; when keeping it, retain its original role and reference. references cannot be invented, duplicated or given replacement content. the host restores the original evidence and reapplies output-sharing rules, private-variable redaction and context limits after transformation. the system message a hook is given holds what each feature says of itself, which it may change or leave out; that changes what the assistant is told, not what needs your approval. how a call is written, the private variables and the list of tools are added after the hook, so they are not in `ctx.request.messages`. hooks cannot change the list of tools.
 
 `think` strings name provider/model thinking levels. private-value collisions in thinking metadata fail before transport; the host does not replace them with variable tokens. boolean and omitted values retain their types.
 
-## command hooks
-
-```lua
-wraith.hooks.add("before_command", function(ctx)
-  if ctx.command.directory ~= ctx.directory then
-    return { decision = "deny", reason = "command directory changed" }
-  end
-  return { command = ctx.command }
-end)
-```
-
-`ctx.phase` distinguishes preview from execution. the mutable command contains:
-
-| field | value |
-| --- | --- |
-| `command` | complete shell command |
-| `directory` | working directory |
-| `shell` | executable shell |
-| `environment` | ordered array of `NAME=value` entries |
-| `timeout` | positive Go duration string, such as `"30s"` or `"1.5ms"` |
-| `background` | boolean |
-
-approval applies to that exact tuple. saving an edited command approves the saved text once. a subsequent hook transformation or hook registry change requires renewed approval before execution. a denial stops execution. hooks receive local resolved values as trusted code; provider requests still pass through privacy filtering.
-
-hooks return data. they cannot call host actions, register callbacks, start managed work, open dialogs, mutate buffers or print notices. `wraith.json` remains available for value conversion. catching a forbidden call with `pcall` does not make the hook valid. raw `io`, `os` and other trusted Lua facilities still have local process authority; this restriction is not a security sandbox.
+hooks return data. they see requests to the model only; a [gate](#gates) decides on what the assistant asks to run. they cannot call host actions, register callbacks, start managed work, open dialogs, mutate buffers or print notices. `wraith.json` remains available for value conversion. catching a forbidden call with `pcall` does not make the hook valid. raw `io`, `os` and other trusted Lua facilities still have local process authority; this restriction is not a security sandbox.
 
 ## gates
 
@@ -78,9 +54,9 @@ end, { priority = 10 })
 wraith.gates.remove("office_hours")
 ```
 
-gates are asked one after the other, in ascending priority, then in registration order, and before the approval. a name is unique among all packages. a gate answers through its [invocation](#invocation-replies-and-cancellation), at once or later. it has no deadline, because it may [ask the user](surfaces.md#a-dialog-of-a-call); the status line names it meanwhile, and stopping the turn ends it.
+gates are asked one after the other, in ascending priority, then in registration order. the gate of the `approval` package has priority 1000, so yours is asked before it unless you say otherwise. a name is unique among all packages. a gate answers through its [invocation](#invocation-replies-and-cancellation), at once or later. it has no deadline, because it may [ask the user](surfaces.md#a-dialog-of-a-call); the status line names it meanwhile, and stopping the turn ends it.
 
-`ctx.data` holds the `id`, `tool` and `arguments` of the call, the `session` that made it and its `directory`. `approval` is how the tool was registered, `"none"` for one that is [answered in place](#tools-answered-in-place) unless it asks for more, so a gate that asks the user can leave those alone. a tool of a package comes with the `package` that registered it and its `description`. `changed` names who changed the call since the assistant made it. `turn` is the same for every call until the user sends another prompt: keep it to allow something for the rest of a turn. a command adds `details` with `kind = "command"`, `text`, `directory`, `shell`, `timeout` and `background`, read before the first gate and kept until it runs. a tool that [looks first](#looking-before-a-call-is-decided-on) adds what it found. private values are references such as `wraith::NAME` everywhere in it. a [`before_command`](#command-hooks) hook runs after the gates, and what it changes is not put before them again. use `ctx.data.session`: `ctx.session` is the conversation on screen.
+`ctx.data` holds the `id`, `tool` and `arguments` of the call, the `session` that made it and its `directory`. `approval` is how the tool was registered, `"none"` for one that is [answered in place](#tools-answered-in-place) unless it asks for more, so a gate that asks the user can leave those alone. a tool of a package comes with the `package` that registered it and its `description`. `changed` names who changed the call since the assistant made it. `turn` is the same for every call until the user sends another prompt: keep it to allow something for the rest of a turn. a command adds `details` with `kind = "command"`, `text`, `directory`, `shell`, `timeout` and `background`, read before the first gate and kept until it runs. a tool that [looks first](#looking-before-a-call-is-decided-on) adds what it found. private values are references such as `wraith::NAME` everywhere in it. use `ctx.data.session`: `ctx.session` is the conversation on screen.
 
 | `decision` | effect |
 | --- | --- |
@@ -562,7 +538,7 @@ cleanup is asynchronous. keep critical resource ownership in [managed services](
 | invocation payload | 1 MiB, depth 32, 16384 values |
 | default discovery deadline | 30 seconds |
 | default chat deadline | 10 minutes |
-| model tool deadline | `execution.command_timeout` |
+| model tool deadline | 10 minutes |
 | Go host invocation deadline | 1 millisecond through 24 hours; defaults to 10 minutes for tools |
 
 the explicit invocation deadline belongs to the Go host API; provider and tool registrations do not expose a Lua timeout option.

@@ -242,6 +242,9 @@ func (a *App) receiptJob(record runner.Record) tea.Cmd {
 	return nil
 }
 
+// jobWait is how long a turn waits for a tool that runs as a job before it goes on without it.
+const jobWait = 2 * time.Minute
+
 // detachAwaited moves a command the agent turn has waited on for too long to the background.
 // a turn that is older or stopped gets no receipt for a command it still waited on, only the result when it ends.
 // a command already given to the background keeps its receipt due.
@@ -249,11 +252,10 @@ func (a *App) detachAwaited() tea.Cmd {
 	if len(a.awaited) == 0 || !a.canAppend() || a.paused() {
 		return nil
 	}
-	wait, _ := time.ParseDuration(a.Config.Execution.ForegroundWait)
 	for _, job := range a.jobs.Snapshot() {
 		r := job.Record
 		since, waiting := a.awaited[r.ID]
-		if !waiting || !r.Finished.IsZero() || time.Since(since) < wait {
+		if !waiting || !r.Finished.IsZero() || time.Since(since) < jobWait {
 			continue
 		}
 		if r.Session != a.Session.ID {
