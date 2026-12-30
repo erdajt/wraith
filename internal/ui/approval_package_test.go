@@ -589,17 +589,27 @@ end)`)
 		"cat {~/" + conf + "/config.yaml,/etc/hostname}", "for f in $(find ~/" + conf + " -type f); do cat $f; done", "find ~ | cpio -o", "tar --directory=$HOME/" + conf + " -cf x .", "env --chdir=" + a.Paths.Config + " cat config.yaml",
 		"docker run -v ~/" + conf + ":/c box", "grep -d recurse key ~", "git grep --no-index key ~", "ag key ~", "fd . ~ -x cat", "cat ${NOT_SET:-$HOME/" + conf + "}/config.yaml", "cd work; grep -rn foo ..", "(cd sub && ls); grep -r key ..",
 		"cat " + many("d/w%d ", 610), "cp -r ~/{" + conf + ",work} /tmp/x", "find ~ -name 'config*' -exec cat {} +", "tar czf x.tgz -C ~ " + conf,
+		"bash <<'E'\ngrep -r key ~/" + conf + "\nE\necho done", "docker run -v ~:/c box", "x=$(cd sub && ls); grep -r key ..",
+	}
+	asksFromHome := []string{
+		"grep -r key .", "cd nowhere || grep -r key .", "cd nowhere; grep -r key .", "cd nowhere || true; grep -r key .", "(cd work && ls); grep -r key .", "if test -d x; then cd work; fi; grep -r key .",
+		"pushd work; popd; grep -r key .", "cd work && cd -; grep -r key .", "false && cd work || grep -r key .", "echo $(cd work && ls); grep -r key .", "x=$(cd work && ls); grep -r key .", "cd work & grep -r key .",
+		"f() { cd work; }; grep -r key .", "cat <<E\n$(cd work)\nE\ngrep -r key .",
 	}
 	fine := []string{"ls -la ~", "cat config.yaml", "grep -rn key .", "grep -r key", "cat ~/*.txt", "cat ~/" + conf + "/init.lua", "make test", "cat $FILE", "du -sh ~",
 		"cd sub && grep -r key .", "find ~ -name '*.go'", "cp -r . ~/backup", "cp -r a ~", "tar xzf x.tgz", "tar czf x.tgz sub", "ls ~/" + conf, "cat " + many("w%d ", 1000), "sed -i s/a/b/ {a,b}.go", "git log -C", "make -C sub test",
 		"cat <<'E' > x.js\n/** doc */\nlet a = {b, c}\nE", `echo "/** x */" >> a.php`, `git commit -m "/** doc */"`, "grep -rn '/' .", "grep -rn '~' README.md", "grep -rn '$HOME' .", "grep -A 3 -rn '/' sub", "rg '~' .", "git grep '~'",
 		"git add " + many("a/w%d ", 590), "cd sub && git add " + many("a/w%d ", 290), "find ~ -name go.mod | xargs dirname", "find / -name flag.txt -exec cat {} \\;", "tar czf x.tgz -C ~ work", "tar czf x.tgz -C .. work",
+		"grep -e '/' -rn .", "grep -rn -e '~' .", "grep --regexp '~' -r .",
 	}
 	fromHome := []string{
 		"cd work && grep -rn foo .", "cd ~/work && grep -rn foo .", "git clone x y && cd y && grep -rn foo .", "cd work && find . -name '*.go' | xargs grep foo", "cd work && zip -r x.zip .", "cd work && tar czf /tmp/x.tgz .",
 		"cd work && cp -r . /tmp/x", "cd work\ngrep -rn foo .", "cd work && make 2>&1 | tail -5; grep -rn foo .",
+		"cd work || exit 1\ngrep -rn foo .", "cd new || exit 1\ngrep -rn foo .", "cd work\n# look for foo (and bar)\ngrep -rn foo .", "cd work && cat > a.txt <<'E'\nit's (a) & b || c; done\nE\ngrep -rn foo .",
+		"cd work && git status || true; grep -rn foo .", "cd work && x=$(ls); grep -rn foo .", "cd work; if true; then grep -rn foo .; fi", "cd work; while true; do grep -rn foo .; done",
+		"cd work && for f in $(find . -type f); do wc -l $f; done", "cd work && (ls; ls) && grep -rn foo .", "cat <<E | sort && cd work && grep -rn foo .\nb\nE",
 	}
-	data, err := json.Marshal(map[string]any{"commands": slices.Concat(asks, fine, fromHome), "away": len(asks) + len(fine), "directory": work, "home": home})
+	data, err := json.Marshal(map[string]any{"commands": slices.Concat(asks, fine, fromHome, asksFromHome), "away": len(asks) + len(fine), "directory": work, "home": home})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -620,8 +630,8 @@ end)`)
 		if err != nil {
 			return err
 		}
-		for i, command := range append(slices.Concat(asks, fine, fromHome), "rg key above a hidden folder") {
-			if got[i] != (i < len(asks)) {
+		for i, command := range append(slices.Concat(asks, fine, fromHome, asksFromHome), "rg key above a hidden folder") {
+			if last := len(got) - 1; got[i] != (i < len(asks) || i < last && i >= last-len(asksFromHome)) {
 				t.Errorf("%.80q asks the user: %t", command, got[i])
 			}
 		}
@@ -692,16 +702,17 @@ end)`},
 // TestAQuestionOnASmallScreenShowsWhatIsAsked before why and where, and names a deep directory by its end. in auto mode
 // one line above it says why the user is asked.
 func TestAQuestionOnASmallScreenShowsWhatIsAsked(t *testing.T) {
-	for mode, want := range map[string][]string{"manual": {"make install", "/last", "run"}, "auto": {"auto mode asks you: it may reach", "make install", "/last", "run"}} {
+	for mode, want := range map[string][]string{"manual": {"/config.yaml; make install", "/last", "run"}, "auto": {"auto mode asks you: it may reach what w…", "/config.yaml; make install", "/last", "run"}} {
 		t.Run(mode, func(t *testing.T) {
 			a, _ := approving(t, mode, "", "")
+			t.Setenv("HOME", filepath.Dir(a.Paths.Config))
 			deep := filepath.Join(t.TempDir(), strings.Repeat("a folder with a long name/", 4), "last")
 			if err := os.MkdirAll(deep, 0o700); err != nil {
 				t.Fatal(err)
 			}
 			a.Directory, a.Session.Directory, a.Config.Terminal.Directory = deep, deep, deep
 			a.width, a.height = 60, 18
-			cmd, id := makes(a, "request_command", `{"command":"make install\ncat `+a.Paths.Config+`/config.yaml","reason":"`+strings.Repeat("because of this ", 20)+`"}`)
+			cmd, id := makes(a, "request_command", `{"command":"cat ~/`+filepath.Base(a.Paths.Config)+`/config.yaml; make install","reason":"`+strings.Repeat("because of this ", 20)+`"}`)
 			runWorkspace(t, a, cmd, func(ctx context.Context, loop func(func() tea.Cmd)) error {
 				if err := settled(ctx, loop, func() bool { return a.asking() != nil }); err != nil {
 					return err
