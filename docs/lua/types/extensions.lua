@@ -109,6 +109,18 @@ wraith.standins = wraith.standins or {}
 -- sends wraith::NAME in place of each text to every provider until wraith exits. behind wraith.capabilities.standins.
 ---@param texts Wraith.HiddenText[]
 function wraith.standins.hide(texts) end
+---@class Wraith.ValuesData
+---@field session string the conversation that asks; ctx.session may be another one
+---@field parent string the conversation an agent belongs to, or empty
+---@field directory string
+---@class Wraith.Values
+---@field values? Wraith.HiddenText[] one line each, every name once
+---@field instructions? string what the assistant is told of them, up to 32 KiB
+-- says which private values a conversation has. asked before every request and call; one package at a time.
+---@param callback fun(ctx: Wraith.Context<Wraith.ValuesData>) answers with wraith.invocation.finish(ctx.invocation.id, Wraith.Values) within 10 seconds
+function wraith.standins.provide(callback) end
+-- asks again before anything else is sent or started.
+function wraith.standins.refresh() end
 
 ---@class Wraith.Schema
 ---@field type? string|string[]

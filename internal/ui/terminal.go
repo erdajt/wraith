@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -149,7 +150,12 @@ func (a *App) launch(id string, p *pane) tea.Cmd {
 		p.Err = "shells are disabled in demo mode"
 		return nil
 	}
-	if err := a.refreshVariables(); err != nil {
+	err := a.refreshVariables()
+	if p.waits = errors.Is(err, errValuesUnknown); p.waits {
+		p.Err = errValuesAsked.Error()
+		return a.openValues()
+	}
+	if err != nil {
 		p.Err = err.Error()
 		return nil
 	}

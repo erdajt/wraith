@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -94,15 +95,15 @@ func (g *gating) close() {
 	}
 }
 
-// gated reports whether a call has a gate before it. what the gates allowed holds for the gates, the tools and the
-// private values it was asked with, and for no others.
+// gated reports whether a call has a gate before it, or waits for the private values of a package. what the gates allowed
+// holds for the gates, the tools and the private values it was asked with, and for no others.
 func (a *App) gated(call *pendingCall) bool {
 	g, now := &call.gating, a.gateIDs(call)
 	if g.answer != nil {
 		return true
 	}
 	if len(now) == 0 && g.began == nil {
-		return false
+		return a.pluginManifest.Standins != nil && !a.preparedNow(call)
 	}
 	return g.passed < len(now) || !slices.Equal(g.began, now) || !a.preparedNow(call)
 }
@@ -147,14 +148,20 @@ func (a *App) askGates(call *pendingCall) tea.Cmd {
 		a.regate(call)
 	}
 	if !refused() && !a.preparedNow(call) {
-		if call.prepared == nil {
-			call.gating.withdraw()
-		} else {
-			a.regateFor(call, "the tools or private values changed")
+		cmd, err := a.freshValues()
+		if errors.Is(err, errValuesAsked) {
+			return cmd
 		}
-		a.prepareCall(call)
-		if err := call.prepared.err; err != nil {
-			call.gating.answer = a.unmade(call, err)
+		if a.provided.fresh = false; err != nil || !a.preparedNow(call) {
+			if call.prepared == nil {
+				call.gating.withdraw()
+			} else {
+				a.regateFor(call, "the tools or private values changed")
+			}
+			a.prepareCall(call)
+			if err := cmp.Or(err, call.prepared.err); err != nil {
+				call.gating.answer = a.unmade(call, err)
+			}
 		}
 	}
 	if call.gating.answer != nil {

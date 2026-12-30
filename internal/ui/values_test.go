@@ -1,0 +1,621 @@
+package ui
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	tea "github.com/charmbracelet/bubbletea"
+	"github.com/erdajt/wraith/internal/session"
+	"github.com/erdajt/wraith/internal/terminal"
+)
+
+// providing answers for the private values out of files in its directory: value holds the text of TOKEN, how says what
+// goes wrong. every question is counted in asked.
+func providing(directory string) string {
+	return fmt.Sprintf(`
+local directory = %q
+local function read(name)
+  local file = io.open(directory .. "/" .. name)
+  if not file then return nil end
+  local text = file:read("*a")
+  file:close()
+  return text
+end
+wraith.standins.provide(function(ctx)
+  local count = io.open(directory .. "/asked", "a")
+  count:write(ctx.data.session .. " " .. ctx.data.parent .. " " .. ctx.data.directory .. "\n")
+  count:close()
+  local how = read("how")
+  if how == "raise" then error("cannot open the store") end
+  if how == "hang" then
+    return wraith.invocation.defer(ctx.invocation.id, function() end)
+  end
+  if how == "much" then
+    return wraith.invocation.finish(ctx.invocation.id, { values = { { name = "TOKEN", text = ("x"):rep(20000) } } })
+  end
+  local answer = { values = { { name = "TOKEN", text = read("value") } }, instructions = "use wraith::TOKEN for the key in " .. ctx.data.session }
+  if how == "long" then answer.instructions = ("word "):rep(6000) end
+  if how == "circle" then wraith.standins.refresh() end
+  if how == "slow" then
+    return wraith.timer.start(100, function() wraith.invocation.finish(ctx.invocation.id, answer) end)
+  end
+  wraith.invocation.finish(ctx.invocation.id, answer)
+end)
+wraith.commands.create("changed", function() wraith.standins.refresh() end)
+`, directory)
+}
+
+// provided is a workspace whose private values come from a package, with the first already hidden in setup.
+func provided(t *testing.T, more string) (a *App, seen <-chan string, write func(name, text string), asked func() []string) {
+	t.Helper()
+	directory := t.TempDir()
+	write = func(name, text string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(directory, name), []byte(text), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("value", "first-secret")
+	a = fixture(t)
+	a.environmentCommand("set STORED=stored.example", false)
+	a.popup = nil
+	loadPlugins(t, a, gatedTools+providing(directory)+more)
+	a.Client = a.providerClient(a.Config)
+	seen = modelCalls(a, func(string) string { return `{"summary":"on it","facts":["the port is 8080"],"missing":[]}` })
+	a.dangerous = true
+	quiet(a)
+	asked = func() []string {
+		data, _ := os.ReadFile(filepath.Join(directory, "asked"))
+		return slices.Collect(strings.Lines(string(data)))
+	}
+	return a, seen, write, asked
+}
+
+// prompt types a prompt and sends it.
+func prompt(a *App, text string) func() tea.Cmd {
+	return func() tea.Cmd {
+		a.Prompt.Set(text)
+		return a.submit()
+	}
+}
+
+// turnOver reports whether the conversation on screen has nothing left to do.
+func turnOver(a *App) func() bool {
+	return func() bool { return !a.busy && a.admission == nil && !a.owed() }
+}
+
+// TestARequestWaitsForThePrivateValues hides a value that was changed right before, in this and in the next conversation.
+func TestARequestWaitsForThePrivateValues(t *testing.T) {
+	a, seen, write, asked := provided(t, "")
+	runWorkspace(t, a, nil, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+		turn := func(text, want string) error {
+			loop(prompt(a, text))
+			all := ""
+			select {
+			case all = <-seen:
+			case <-ctx.Done():
+				return fmt.Errorf("%q was not sent: %w", text, ctx.Err())
+			}
+			if strings.Contains(all, "secret") || !strings.Contains(all, want) || !strings.Contains(all, "use wraith::TOKEN for the key") {
+				return errors.New(all)
+			}
+			return settled(ctx, loop, turnOver(a))
+		}
+		if err := turn("open first-secret", "open wraith::TOKEN"); err != nil {
+			return err
+		}
+		write("value", "second-secret")
+		if err := turn("then second-secret and first-secret", "then wraith::TOKEN and wraith::TOKEN"); err != nil {
+			return err
+		}
+		write("value", "third-secret")
+		loop(func() tea.Cmd { return a.sessionCommand("clear", "") })
+		if err := settled(ctx, loop, func() bool { return !a.loading }); err != nil {
+			return fmt.Errorf("the model did not load: %q", a.notice)
+		}
+		return turn("a new chat with third-secret", "a new chat with wraith::TOKEN")
+	})
+
+	if text, _ := a.Variables.Expand("wraith::TOKEN"); text != "third-secret" {
+		t.Fatalf("filled in: %q", text)
+	}
+	questions := asked()
+	if last := strings.Fields(questions[len(questions)-1]); last[0] != a.Session.ID || last[len(last)-1] != a.runDirectory() {
+		t.Fatalf("the package was asked for %q", last)
+	}
+}
+
+// TestNothingIsSentWithoutThePrivateValues keeps the prompt while the package fails, and sends it once it does not.
+func TestNothingIsSentWithoutThePrivateValues(t *testing.T) {
+	for how, why := range map[string]string{"raise": "cannot open the store", "much": "TOKEN is empty, longer than 16 kib"} {
+		t.Run(how, func(t *testing.T) {
+			a, seen, write, _ := provided(t, "")
+			write("how", how)
+			runWorkspace(t, a, nil, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+				loop(prompt(a, "open first-secret"))
+				if err := settled(ctx, loop, func() bool { return a.admission != nil && a.admission.failed }); err != nil {
+					return fmt.Errorf("%q: %w", a.notice, err)
+				}
+				if !strings.Contains(a.notice, why) || strings.Contains(a.notice, "xxx") || len(seen) != 0 {
+					return fmt.Errorf("%d sent: %q", len(seen), a.notice)
+				}
+				write("how", "")
+				loop(func() tea.Cmd { return a.sessionCommand("retry", "") })
+				return sent(ctx, seen, "open wraith::TOKEN")
+			})
+		})
+	}
+}
+
+// TestACallRunsWithThePrivateValuesOfThatMoment fills in a value that was changed after the request was written.
+func TestACallRunsWithThePrivateValuesOfThatMoment(t *testing.T) {
+	a, seen, write, asked := provided(t, "")
+	a.generation, a.agentStopped = session.ID(), false
+	path := filepath.Join(t.TempDir(), "out")
+	runWorkspace(t, a, nil, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+		if err := settled(ctx, loop, func() bool { return a.provided.fresh }); err != nil {
+			return err
+		}
+		write("value", "second-secret")
+		loop(func() tea.Cmd {
+			a.refreshValues()
+			cmd, _ := makes(a, "request_command", `{"command":"printf %s wraith::TOKEN | tee `+path+`","reason":"see"}`)
+			return cmd
+		})
+		return sent(ctx, seen, "wraith::TOKEN")
+	})
+	if n := len(asked()); n < 3 {
+		t.Fatalf("the request after the call used the values of the call: asked %d times", n)
+	}
+	if data, _ := os.ReadFile(path); string(data) != "second-secret" {
+		t.Fatalf("the command ran with %q: %s", data, a.notice)
+	}
+}
+
+// TestAnOldAnswerIsNotUsed takes the values back while the package still answers, and lets nothing start with them.
+func TestAnOldAnswerIsNotUsed(t *testing.T) {
+	a, seen, write, asked := provided(t, "")
+	runWorkspace(t, a, nil, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+		loop(func() tea.Cmd {
+			cmd := prompt(a, "open second-secret")()
+			write("value", "second-secret")
+			a.refreshValues()
+			return cmd
+		})
+		if err := sent(ctx, seen, "open wraith::TOKEN"); err != nil {
+			return err
+		}
+		if n := len(asked()); n < 2 {
+			return fmt.Errorf("the package was asked %d times", n)
+		}
+
+		if err := settled(ctx, loop, turnOver(a)); err != nil {
+			return err
+		}
+		var err error
+		loop(func() tea.Cmd {
+			a.provided.source, a.provided.fresh = "loaded before", true
+			cmd, asks := a.freshValues()
+			err = asks
+			return cmd
+		})
+		if !errors.Is(err, errValuesAsked) {
+			return errors.New("an answer of the package as it was loaded before is used")
+		}
+		if err := settled(ctx, loop, func() bool { return a.provided.fresh }); err != nil {
+			return err
+		}
+
+		write("how", "slow")
+		before := len(asked())
+		loop(func() tea.Cmd {
+			a.refreshValues()
+			return a.openValues()
+		})
+		if err := settled(ctx, loop, func() bool { return len(asked()) > before }); err != nil {
+			return err
+		}
+		write("how", "hang")
+		loop(func() tea.Cmd { return a.sessionCommand("clear", "") })
+		time.Sleep(200 * time.Millisecond)
+		loop(func() tea.Cmd {
+			if a.Variables.Known() {
+				err = errors.New("the answer for the last conversation is used in a new one")
+			}
+			return nil
+		})
+		if errors.Is(err, errValuesAsked) {
+			return nil
+		}
+		return err
+	})
+}
+
+// TestACompactionWaitsForThePrivateValues writes no memory before they are known, and none when they stay unknown.
+func TestACompactionWaitsForThePrivateValues(t *testing.T) {
+	for how, want := range map[string]string{"": "", "raise": "private values: ", "long": "context budget"} {
+		a, seen, write, _ := provided(t, "")
+		for range 12 {
+			a.Session.Messages = append(a.Session.Messages, session.Message{Role: "user", Content: "look at second-secret"}, session.Message{Role: "assistant", Content: "done"})
+		}
+		runWorkspace(t, a, nil, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+			if err := settled(ctx, loop, func() bool { return a.provided.fresh }); err != nil {
+				return err
+			}
+			write("value", "second-secret")
+			write("how", how)
+			loop(func() tea.Cmd {
+				a.refreshValues()
+				return a.startCompact()
+			})
+			return settled(ctx, loop, func() bool { return !a.busy })
+		})
+		if !strings.Contains(a.notice, want) || strings.Contains(a.notice, "secret") {
+			t.Errorf("%q: %s", how, a.notice)
+		}
+		if compacted := a.Session.Summary != ""; compacted != (how == "") {
+			t.Errorf("%q: compacted %t: %s", how, compacted, a.notice)
+		}
+		if how == "raise" && len(seen) != 0 {
+			t.Error("a compaction was sent without the private values")
+		}
+		for range len(seen) {
+			if all := <-seen; strings.Contains(all, "second-secret") {
+				t.Errorf("a compaction was sent %q", all)
+			}
+		}
+	}
+}
+
+// TestAnAgentHasValuesOfItsOwn asks for them with its parent and lets it work.
+func TestAnAgentHasValuesOfItsOwn(t *testing.T) {
+	a, seen, _, asked := provided(t, "")
+	parent := a.Session.ID
+	c, first, err := a.startConversation(conversationSpec{Prompt: "agent, open first-secret", Label: "scout"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	runWorkspace(t, a, first, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+		if err := sent(ctx, seen, "agent, open wraith::TOKEN"); err != nil {
+			return err
+		}
+		return settled(ctx, loop, func() bool { return c.ended })
+	})
+	if questions := strings.Join(asked(), "\n"); !strings.Contains(questions, c.Session.ID+" "+parent+" ") {
+		t.Fatalf("the package was asked for %s", questions)
+	}
+}
+
+// TestWithoutThePackageNothingIsFilledIn unloads it: the values are gone and stay hidden.
+func TestWithoutThePackageNothingIsFilledIn(t *testing.T) {
+	a, seen, _, _ := provided(t, "")
+	runWorkspace(t, a, nil, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+		if err := settled(ctx, loop, func() bool { return a.provided.fresh }); err != nil {
+			return err
+		}
+		loop(func() tea.Cmd {
+			a.pluginManifest.Standins = nil
+			return prompt(a, "open first-secret")()
+		})
+		return sent(ctx, seen, "open wraith::TOKEN")
+	})
+	for _, name := range []string{"TOKEN", "STORED"} {
+		if _, err := a.Variables.Validate("wraith::"+name, true); err == nil {
+			t.Fatalf("%s is filled in without the package", name)
+		}
+	}
+	if a.environmentCommand("set STORED=another.example", false); !strings.Contains(a.notice, "a package provides the private values") {
+		t.Fatalf("/env says %q", a.notice)
+	}
+}
+
+// TestAPackageThatHangsHoldsTheConversation lets go when the package says that something changed and then answers.
+func TestAPackageThatHangsHoldsTheConversation(t *testing.T) {
+	a, seen, write, asked := provided(t, "")
+	write("how", "hang")
+	runWorkspace(t, a, nil, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+		loop(prompt(a, "open first-secret"))
+		if err := settled(ctx, loop, func() bool { return a.provided.asking != nil && len(asked()) == 1 }); err != nil {
+			return err
+		}
+		time.Sleep(50 * time.Millisecond)
+		if len(seen) != 0 || a.admission == nil || a.Variables.Known() {
+			return fmt.Errorf("%d sent without an answer", len(seen))
+		}
+		write("how", "")
+		draft := ""
+		loop(func() tea.Cmd {
+			cmd := a.key(tea.KeyMsg{Type: tea.KeyCtrlC})
+			draft = a.Prompt.String()
+			return cmd
+		})
+		loop(func() tea.Cmd { return a.sessionCommand("clear", "") })
+		if draft != "open first-secret" {
+			return fmt.Errorf("the prompt was not given back: %q, %s", draft, a.notice)
+		}
+		if err := settled(ctx, loop, func() bool { return !a.loading && a.provided.fresh }); err != nil {
+			return fmt.Errorf("a new chat still waits for the old question: %w", err)
+		}
+		loop(prompt(a, "a new first-secret"))
+		return sent(ctx, seen, "a new wraith::TOKEN")
+	})
+}
+
+// TestAFailureIsToldToWhoeverWaited and to nobody after them: the next prompt, compaction or shell asks again.
+func TestAFailureIsToldToWhoeverWaited(t *testing.T) {
+	for name, next := range map[string]func(a *App) tea.Cmd{
+		"prompt":     func(a *App) tea.Cmd { return prompt(a, "open first-secret")() },
+		"compaction": func(a *App) tea.Cmd { return a.startCompact() },
+	} {
+		t.Run(name, func(t *testing.T) {
+			a, seen, write, asked := provided(t, "")
+			for range 12 {
+				a.Session.Messages = append(a.Session.Messages, session.Message{Role: "user", Content: "look"}, session.Message{Role: "assistant", Content: "done"})
+			}
+			write("how", "raise")
+			runWorkspace(t, a, nil, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+				if err := settled(ctx, loop, func() bool {
+					return len(asked()) == 1 && a.provided.asking == nil && strings.Contains(a.notice, "cannot open")
+				}); err != nil {
+					return err
+				}
+				write("how", "")
+				loop(func() tea.Cmd { return next(a) })
+				return sent(ctx, seen, "")
+			})
+		})
+	}
+}
+
+// TestAShellWaitsForThePrivateValues and has them in its environment.
+func TestAShellWaitsForThePrivateValues(t *testing.T) {
+	a, _, write, _ := provided(t, `
+wraith.commands.create("shell", function()
+  local buffer = wraith.terminals.open({ name = "shell", command = { "sh", "-c", 'printf "%s" "$TOKEN"; sleep 60' } })
+  wraith.windows.open(buffer, { position = "right" })
+end)`)
+	a.width, a.height = 100, 30
+	write("how", "raise")
+	state := func() (p *pane, why string) {
+		for _, p = range a.shells {
+			why = p.Err
+		}
+		return p, why
+	}
+	runWorkspace(t, a, nil, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+		loop(func() tea.Cmd { return a.runCommand("shell") })
+		if err := settled(ctx, loop, func() bool { _, why := state(); return strings.Contains(why, "cannot open the store") }); err != nil {
+			_, why := state()
+			return fmt.Errorf("%q, %s: %w", why, a.notice, err)
+		}
+		write("how", "")
+		loop(func() tea.Cmd {
+			if a.refreshVariables() == nil {
+				t.Error("nothing is known, and it is not said")
+			}
+			return nil
+		})
+		return settled(ctx, loop, func() bool { return shows(a, "first-secret") })
+	})
+	if p, _ := state(); p != nil && p.PTY != nil {
+		p.PTY.Close()
+	}
+}
+
+// TestWithoutAnAnswerThePackageCanGo ends the question and starts what waited for it.
+func TestWithoutAnAnswerThePackageCanGo(t *testing.T) {
+	a, seen, write, asked := provided(t, `
+wraith.commands.create("shell", function()
+  wraith.windows.open(wraith.terminals.open({ name = "shell", command = { "sh", "-c", "echo started; sleep 60" } }), { position = "right" })
+end)`)
+	a.width, a.height = 100, 30
+	write("how", "hang")
+	runWorkspace(t, a, nil, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+		if err := settled(ctx, loop, func() bool { return len(asked()) == 1 }); err != nil {
+			return err
+		}
+		loop(func() tea.Cmd { return a.runCommand("shell") })
+		loop(prompt(a, "open stored.example"))
+		if err := settled(ctx, loop, func() bool { return len(a.shells) == 1 && a.admission != nil }); err != nil {
+			return err
+		}
+		var question *valuesQuestion
+		loop(func() tea.Cmd {
+			question = a.provided.asking
+			a.pluginManifest.Standins = nil
+			return nil
+		})
+		if err := sent(ctx, seen, "open wraith::STORED"); err != nil {
+			return err
+		}
+		if err := settled(ctx, loop, func() bool { return shows(a, "started") }); err != nil {
+			return err
+		}
+		<-question.done
+		return question.err
+	})
+	for _, p := range a.shells {
+		p.PTY.Close()
+	}
+}
+
+// TestAShellSaysWhyThereAreNoValues when the package went and the files of the user cannot be read.
+func TestAShellSaysWhyThereAreNoValues(t *testing.T) {
+	a, _, _, _ := provided(t, "")
+	id, p := shellFixture(a, "shell", terminal.NewScreen(80, 24, 100))
+	if a.launch(id, p); !p.waits {
+		t.Fatalf("it does not wait: %q", p.Err)
+	}
+	a.pluginManifest.Standins = nil
+	if err := os.WriteFile(filepath.Join(a.Paths.Config, "variables", "state.json"), []byte("{"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if a.launchWaiting(); p.waits || !strings.Contains(p.Err, "journal is corrupt") {
+		t.Fatalf("it says %q", p.Err)
+	}
+}
+
+// TestBareEndsAQuestionNobodyAnswers and goes on with the variables of the user.
+func TestBareEndsAQuestionNobodyAnswers(t *testing.T) {
+	a, _, write, asked := provided(t, "")
+	write("how", "hang")
+	runWorkspace(t, a, nil, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+		if err := settled(ctx, loop, func() bool { return len(asked()) == 1 && a.provided.asking != nil }); err != nil {
+			return err
+		}
+		loop(func() tea.Cmd { return a.dropPackages() })
+		return settled(ctx, loop, func() bool {
+			_, err := a.Variables.Validate("wraith::STORED", true)
+			return a.pluginManifest.Standins == nil && a.provided.asking == nil && err == nil
+		})
+	})
+}
+
+// TestAWaitingCallDoesNotRunWithAnOldValue when the package says that it changed: allowed or not, and with no gate.
+func TestAWaitingCallDoesNotRunWithAnOldValue(t *testing.T) {
+	for _, how := range []string{"", "raise", "no gate"} {
+		t.Run(how, func(t *testing.T) {
+			a, seen, write, asked := provided(t, "")
+			a.generation, a.agentStopped = session.ID(), false
+			path := filepath.Join(t.TempDir(), "out")
+			allow := make(chan func() tea.Cmd, 4)
+			a.gates = nil
+			if how != "no gate" {
+				a.gates = []gate{{name: "wait", decide: func(_ context.Context, _ *pendingCall, answer func(decision, error) tea.Cmd) tea.Cmd {
+					allow <- func() tea.Cmd { return answer(decision{Verdict: "allow"}, nil) }
+					return nil
+				}}}
+			}
+			runWorkspace(t, a, nil, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+				if err := settled(ctx, loop, func() bool { return a.provided.fresh }); err != nil {
+					return err
+				}
+				loop(func() tea.Cmd {
+					if how == "no gate" {
+						a.provided.fresh = false
+						write("value", "second-secret")
+					}
+					cmd, _ := makes(a, "request_command", `{"command":"printf %s wraith::TOKEN > `+path+`","reason":"see"}`)
+					return cmd
+				})
+				if how != "no gate" {
+					first := <-allow
+					write("value", "second-secret")
+					write("how", how)
+					before := len(asked())
+					loop(func() tea.Cmd {
+						a.refreshValues()
+						return first()
+					})
+					if err := settled(ctx, loop, func() bool { return len(asked()) > before }); err != nil {
+						return err
+					}
+					if how == "" {
+						again := <-allow
+						loop(again)
+					}
+				}
+				return settled(ctx, loop, func() bool { return len(seen) > 0 || a.paused() })
+			})
+			data, _ := os.ReadFile(path)
+			if want := map[string]string{"": "second-secret", "raise": "", "no gate": "second-secret"}[how]; string(data) != want {
+				t.Fatalf("the command ran with %q, want %q: %s", data, want, a.notice)
+			}
+		})
+	}
+}
+
+// TestAPackageThatAsksInCirclesIsStopped and keeps the prompt.
+func TestAPackageThatAsksInCirclesIsStopped(t *testing.T) {
+	a, seen, write, asked := provided(t, "")
+	write("how", "circle")
+	runWorkspace(t, a, nil, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+		loop(prompt(a, "open first-secret"))
+		return settled(ctx, loop, func() bool { return a.admission != nil && a.admission.failed })
+	})
+	if n := len(asked()); n > 3*valuesRounds || len(seen) != 0 || !strings.Contains(a.notice, "changed again and again") {
+		t.Fatalf("asked %d times, %d sent: %s", n, len(seen), a.notice)
+	}
+}
+
+// TestAPackageThatIsLoadedAgainIsAskedAgain although it was asked before and never answered.
+func TestAPackageThatIsLoadedAgainIsAskedAgain(t *testing.T) {
+	a, _, write, asked := provided(t, "")
+	write("how", "hang")
+	runWorkspace(t, a, nil, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+		if err := settled(ctx, loop, func() bool { return len(asked()) == 1 && a.provided.asking != nil }); err != nil {
+			return err
+		}
+		write("how", "")
+		loop(func() tea.Cmd { return a.runCommand("reload") })
+		return settled(ctx, loop, func() bool { return a.provided.fresh })
+	})
+}
+
+// TestAConversationShownAgainHasNewValues although they changed while the user looked at an agent.
+func TestAConversationShownAgainHasNewValues(t *testing.T) {
+	a, seen, write, _ := provided(t, "")
+	own := a.shown
+	c, first, err := a.startConversation(conversationSpec{Prompt: "look", Label: "scout"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	runWorkspace(t, a, first, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+		if err := sent(ctx, seen, "look"); err != nil {
+			return err
+		}
+		if err := settled(ctx, loop, func() bool { return c.ended && own.provided.fresh }); err != nil {
+			return err
+		}
+		loop(func() tea.Cmd { return a.watch("scout") })
+		write("value", "second-secret")
+		loop(func() tea.Cmd { return a.runCommand("changed") })
+		if err := settled(ctx, loop, func() bool { return own.provided.stale }); err != nil {
+			return err
+		}
+		loop(func() tea.Cmd { return a.watch("") })
+		return settled(ctx, loop, func() bool {
+			text, _ := a.Variables.Expand("wraith::TOKEN")
+			return text == "second-secret"
+		})
+	})
+}
+
+// TestSwitchingConversationsAsksOnce however often the user looks at an agent while the package still answers.
+func TestSwitchingConversationsAsksOnce(t *testing.T) {
+	a, seen, write, asked := provided(t, "")
+	own := a.Session.ID
+	c, first, err := a.startConversation(conversationSpec{Prompt: "look", Label: "scout"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	runWorkspace(t, a, first, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+		if err := settled(ctx, loop, func() bool { return c.ended && a.provided.fresh }); err != nil {
+			return err
+		}
+		write("how", "slow")
+		before := strings.Count(strings.Join(asked(), ""), own+"  ")
+		loop(func() tea.Cmd {
+			a.provided.fresh, a.provided.stale = false, true
+			return prompt(a, "open first-secret")()
+		})
+		for range 2 * valuesRounds {
+			loop(func() tea.Cmd { return a.watch("scout") })
+			loop(func() tea.Cmd { return a.watch("") })
+		}
+		if err := sent(ctx, seen, "open wraith::TOKEN"); err != nil {
+			return err
+		}
+		if n := strings.Count(strings.Join(asked(), ""), own+"  ") - before; n != 1 {
+			return fmt.Errorf("asked %d times", n)
+		}
+		return nil
+	})
+}

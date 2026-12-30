@@ -186,7 +186,7 @@ func (a *App) forkPrompt(request *promptFork, replace bool) tea.Cmd {
 	a.proposal = nil
 	a.notice = "fork opened · edit the draft, then :w or " + a.Config.Keys["send"] + " sends · original is in /resume"
 
-	if err := a.refreshVariables(); err != nil {
+	if err := a.openVariables(); err != nil {
 		a.notice = err.Error()
 		return nil
 	}

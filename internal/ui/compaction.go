@@ -14,6 +14,7 @@ import (
 	"github.com/erdajt/wraith/internal/provider"
 	"github.com/erdajt/wraith/internal/session"
 	"github.com/erdajt/wraith/internal/store"
+	"github.com/erdajt/wraith/internal/variables"
 	"github.com/erdajt/wraith/internal/vim"
 )
 
@@ -68,7 +69,7 @@ func (a *App) beginCompact(notes string) tea.Cmd {
 	if a.refusesToSend() {
 		return nil
 	}
-	if err := a.refreshVariables(); err != nil {
+	if err := a.openVariables(); err != nil {
 		a.notice = err.Error()
 		return nil
 	}
@@ -81,7 +82,7 @@ func (a *App) beginCompact(notes string) tea.Cmd {
 	}
 	c := a.runtimeConfig()
 	c.Model = s.Model
-	client, owner, redact := a.Client, a.conversation, a.Variables.Redact
+	client, owner, before := *a.Client, a.conversation, a.Variables
 	think, thinkingErr := a.Info.Think("off")
 	if thinkingErr != nil {
 		think, _ = a.Info.Think("low")
@@ -99,6 +100,7 @@ func (a *App) beginCompact(notes string) tea.Cmd {
 
 	timeout, _ := time.ParseDuration(c.Timeout)
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	asked, answered := a.valuesAnswered()
 	a.cancel = cancel
 	a.busy = true
 	a.compacting = true
@@ -106,10 +108,23 @@ func (a *App) beginCompact(notes string) tea.Cmd {
 	go func() {
 		defer cancel()
 
-		result, e := contextual.Compact(ctx, client, s, c, prompt, notes, redact, think, func(phase string) { a.post(progressMsg{owner, phase}) })
+		values, e := answered(ctx)
+		if e != nil {
+			a.post(compactMsg{owner, s, archive, e})
+			return
+		}
+		client.Variables = values
+		prompt.Added += toldSize(values) - toldSize(before)
+		result, e := contextual.Compact(ctx, &client, s, c, prompt, notes, values.Redact, think, func(phase string) { a.post(progressMsg{owner, phase}) })
 		a.post(compactMsg{owner, result, archive, e})
 	}()
-	return a.next()
+	return tea.Batch(asked, a.next())
+}
+
+// toldSize is how many tokens it takes to tell the assistant of the private values.
+func toldSize(values variables.Snapshot) int {
+	told, _ := values.Instructions()
+	return contextual.Estimate([]session.Message{{Content: told}})
 }
 
 // compactMode is always auto beside the screen, where nobody can be asked.

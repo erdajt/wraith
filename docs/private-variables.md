@@ -2,6 +2,8 @@
 
 private variables let a model refer to a target by name while wraith keeps the value local. the model receives names and attached descriptions, uses `wraith::NAME` in prose or commands, and sees the same markers in shared command output. the local transcript and approval preview substitute values in green.
 
+a package can [say which private values there are](lua/extensions.md#saying-which-values-a-conversation-has) instead. `/env` is off then, after its first answer until wraith starts again, and what it stored is kept but not used.
+
 ## create and manage
 
 ```text

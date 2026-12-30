@@ -45,7 +45,8 @@ func (a *App) named(c *conversation) string {
 	return cmp.Or(c.label, c.Session.Title)
 }
 
-// show puts a conversation on screen. the user's own keeps working beside it, and so does every agent.
+// show puts a conversation on screen. the user's own keeps working beside it, and so does every agent. private values
+// that changed while it was beside the screen are asked for now.
 func (a *App) show(c *conversation) {
 	if c == a.shown {
 		return
@@ -56,6 +57,7 @@ func (a *App) show(c *conversation) {
 		a.home = nil
 	}
 	a.shown, a.conversation = c, c
+	c.provided.due = c.provided.due || c.provided.stale && c.provided.asking == nil
 	if a.queuedDraft {
 		a.restoreQueued()
 	}

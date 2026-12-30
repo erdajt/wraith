@@ -117,6 +117,29 @@ from then on `wraith::TOKEN` stands wherever the text would have been sent: in m
 
 a name is up to 64 capital letters, digits and underscores and starts with no digit. a text holds up to 16 KiB, and may have several lines. one name may stand for several texts. a word that is common in ordinary text is replaced there too. wraith hides up to 10000 texts; more raises an error.
 
+### saying which values a conversation has
+
+`wraith.standins.provide(callback)` makes a package the one that says which private values there are. they are hidden like the texts above, and filled in where the assistant or the user writes their reference:
+
+```lua
+wraith.standins.provide(function(ctx)
+  wraith.invocation.finish(ctx.invocation.id, {
+    values = { { name = "TOKEN", text = "what nobody else may read" } },
+    instructions = "wraith::TOKEN is the key of the test server. write it as it stands here.",
+  })
+end)
+```
+
+`ctx.data` holds the `session` that asks, its `parent`, which is empty unless it is an agent, and the `directory` its commands run in. the callback answers through its [invocation](#invocation-replies-and-cancellation), at once or within 10 seconds. each value is one line and is given to shells and commands as an environment variable of its name. a name stands for one value in an answer. `instructions` are what the assistant is told of the values, up to 32 KiB, with every chat request; leave them out to tell it nothing. nothing but these words tells it that a name exists.
+
+a conversation is asked for when it opens, before every chat request and compaction, and before every call of the assistant is prepared. nothing is sent and no command starts until the answer is there. an error, a late answer or one that is not valid keeps the prompt, and `/retry` asks again. what an error says is shown to the user, so name no value in it. everything else, such as copying a block or sharing output, uses the last answer. before the first one it is refused, and a shell waits for it.
+
+`wraith.standins.refresh()` says that something changed: every answer is old then, also one that is on its way, and a call that waits to be decided on does not run with it. the question is put again up to 5 times within the 10 seconds, so do not call it in every answer.
+
+an answer holds up to about 5000 values and 1 MiB, and so does one call to `wraith.standins.hide`.
+
+one package provides at a time, and another one raises an error. `/env` is off as soon as one does, and after its first answer until wraith starts again. when the package is unloaded, nothing is filled in and what was hidden stays hidden.
+
 ## custom providers
 
 ```lua
@@ -455,6 +478,7 @@ cleanup is asynchronous. keep critical resource ownership in [managed services](
 | --- | --- |
 | hooks | 32 per kind |
 | gates | 32 |
+| hidden texts | 10000 of 16 KiB each |
 | hook payload | 1 MiB, 4096 messages |
 | hook callback | 100 ms cooperative execution |
 | hook chain | 1 second including queue wait |

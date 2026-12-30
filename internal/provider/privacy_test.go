@@ -3,6 +3,7 @@ package provider
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -443,5 +444,25 @@ func TestRemovedToolNamesAreRenamedOnlyInAssistantHistory(t *testing.T) {
 	}
 	if !strings.Contains(request.Messages[1].Content, `"tool":"poll"`) {
 		t.Fatal("the stored message was rewritten")
+	}
+}
+
+// TestAWorkspaceSendsNothingBeforeItsPrivateValuesAreKnown refuses in the client itself, whatever asks it.
+func TestAWorkspaceSendsNothingBeforeItsPrivateValuesAreKnown(t *testing.T) {
+	calls := 0
+	client := New(config.Default())
+	client.HTTP.Transport = transport(func(*http.Request) (*http.Response, error) {
+		calls++
+		return response(`{"done":true}`), nil
+	})
+	client.Withheld = func() string { return "" }
+	hidden := &variables.Hidden{}
+	client.Variables = variables.Unknown(hidden)
+	if _, err := client.Chat(t.Context(), ollama.Request{Model: "model"}, nil); !errors.Is(err, ErrWithheld) || calls != 0 {
+		t.Fatalf("%d sent, %v", calls, err)
+	}
+	client.Variables = variables.NewSnapshot(nil, nil).Within(hidden)
+	if _, err := client.Chat(t.Context(), ollama.Request{Model: "model"}, nil); err != nil || calls != 1 {
+		t.Fatalf("%d sent, %v", calls, err)
 	}
 }

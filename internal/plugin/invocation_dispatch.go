@@ -27,6 +27,8 @@ func (r *Runtime) BeginInvocation(ctx context.Context, request InvocationRequest
 		}
 	} else if binding.Kind == "gate" {
 		matched = slices.ContainsFunc(r.manifest.Gates, func(gate GateDefinition) bool { return binding == gate.Binding() })
+	} else if binding.Kind == "standins" {
+		matched = r.manifest.Standins != nil && binding == r.manifest.Standins.Binding()
 	} else if binding.Kind == "completion" && request.Completion != nil {
 		matched = request.Completion.matchesCommand(r.manifest)
 	}

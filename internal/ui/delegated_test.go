@@ -72,6 +72,9 @@ func runWorkspace(t *testing.T, a *App, first tea.Cmd, work func(ctx context.Con
 func modelCalls(a *App, reply func(all string) string) <-chan string {
 	seen := make(chan string, 32)
 	a.Client.HTTP.Transport = transport(func(r *http.Request) (*http.Response, error) {
+		if strings.HasPrefix(r.URL.Path, "/api/") && r.URL.Path != "/api/chat" {
+			return response(`{"models":[{"name":"test-model"}],"done":true}`), nil
+		}
 		var body ollama.Request
 		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 			return nil, err

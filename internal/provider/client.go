@@ -194,6 +194,9 @@ func (c *Client) Chat(ctx context.Context, request ollama.Request, emit func(oll
 		if reason := c.Withheld(); reason != "" {
 			return ollama.Response{}, fmt.Errorf("%w · %s", ErrWithheld, reason)
 		}
+		if !c.Variables.Known() {
+			return ollama.Response{}, fmt.Errorf("%w · the private values are not known yet", ErrWithheld)
+		}
 	}
 	if err := c.chosen(request.Model); err != nil {
 		return ollama.Response{}, err

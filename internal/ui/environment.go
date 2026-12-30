@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"errors"
 	"fmt"
 	"path/filepath"
 	"strings"
@@ -22,7 +23,31 @@ func (a *App) variableStore() variables.Store {
 // refreshVariables reloads scoped bindings and updates the provider's private-variable snapshot.
 // a failed reload keeps the previous snapshot: the call that needed fresh values does not start,
 // and everything stored meanwhile is still redacted with the last values known.
+// where a package has given no values yet it is asked for them, so that the next try has some.
 func (a *App) refreshVariables() error {
+	err := a.loadVariables()
+	if errors.Is(err, errValuesUnknown) && a.provided.asking == nil {
+		a.provided.due = true
+	}
+	return err
+}
+
+// loadVariables reads the store, or takes what a package that provides the private values said last. a question to
+// a package that went before it ever answered ends here.
+func (a *App) loadVariables() error {
+	if a.pluginManifest.Standins != nil || a.packageValues {
+		return a.newestValues()
+	}
+	err := a.loadStore()
+	if a.provided.session != "" {
+		a.provided.end(a.Variables, err)
+		a.provided = providedValues{}
+	}
+	return err
+}
+
+// loadStore takes the private values from the files of /env.
+func (a *App) loadStore() error {
 	state, err := a.variableStore().Load(a.Directory, variables.Directory)
 	if err != nil {
 		return err
@@ -31,15 +56,27 @@ func (a *App) refreshVariables() error {
 	if err != nil {
 		return err
 	}
-	if a.onScreen() && !a.Variables.Equal(state.Snapshot) {
+	a.useVariables(state.Snapshot.Within(a.hidden), inventory)
+	return nil
+}
+
+// openVariables readies them where nothing is sent or filled in yet, so they may still be unknown.
+func (a *App) openVariables() error {
+	if err := a.loadVariables(); !errors.Is(err, errValuesUnknown) {
+		return err
+	}
+	return nil
+}
+
+// useVariables gives the conversation its private values and what the assistant is told of them.
+func (a *App) useVariables(values variables.Snapshot, inventory string) {
+	if a.onScreen() && !a.Variables.Equal(values) {
 		a.resetMouseRows()
 	}
-	a.Variables = state.Snapshot.Within(a.hidden)
-	a.variableInventory = inventory
+	a.Variables, a.variableInventory = values, inventory
 	client := *a.Client
-	client.Variables = a.Variables
+	client.Variables = values
 	a.Client = &client
-	return nil
 }
 
 // chatInstructions combines persistent instructions with the value-free variable inventory.
@@ -52,6 +89,10 @@ const variableStarter = "# one variable a line: NAME=value # what it is\n# the a
 
 // environmentCommand manages scoped variables, requesting confirmation before global changes.
 func (a *App) environmentCommand(arg string, confirmed bool) tea.Cmd {
+	if a.pluginManifest.Standins != nil || a.packageValues {
+		a.notice = "a package provides the private values · variables set with /env are not used"
+		return nil
+	}
 	asked := arg
 	scope := variables.Scope(a.Config.Environment.Scope)
 	prefix, rest, _ := strings.Cut(arg, " ")

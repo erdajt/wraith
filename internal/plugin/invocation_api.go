@@ -153,6 +153,9 @@ func (e *engine) acceptExtensions() {
 	for _, gate := range e.manifest.Gates {
 		e.acceptedExtensions[gate.Callback] = true
 	}
+	if p := e.manifest.Standins; p != nil {
+		e.acceptedExtensions[p.Callback] = true
+	}
 	for _, command := range e.manifest.Commands {
 		if command.Complete != "" {
 			e.acceptedExtensions[command.Complete] = true

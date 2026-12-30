@@ -63,6 +63,7 @@ type pane struct {
 	Pending, Path, Language string
 	PasteID                 string
 	PasteCancelled          bool
+	waits                   bool // for the private values
 	Paste                   *workspaceQueryState
 	Err                     string
 }
@@ -125,6 +126,7 @@ type App struct {
 	unattended         func() bool
 	withheldFor        atomic.Pointer[string]
 	hidden             *variables.Hidden
+	packageValues      bool
 	returns            []returnHook
 	sections           []func() string
 	tools              map[string]tool
@@ -312,7 +314,7 @@ func New(c config.Config, p config.Paths, s session.Session, demo bool, extensio
 	}
 
 	if !demo {
-		if err := a.refreshVariables(); err != nil {
+		if err := a.openVariables(); err != nil {
 			return nil, err
 		}
 

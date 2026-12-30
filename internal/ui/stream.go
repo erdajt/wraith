@@ -81,7 +81,7 @@ func (a *App) submit() tea.Cmd {
 	if !a.saveDecision() {
 		return nil
 	}
-	if err := a.refreshVariables(); err != nil {
+	if err := a.openVariables(); err != nil {
 		a.notice = err.Error()
 		return nil
 	}
@@ -128,7 +128,7 @@ func (a *App) sendQueued() tea.Cmd {
 	if a.paused() || a.withheld() != "" {
 		return nil
 	}
-	if err := a.refreshVariables(); err != nil {
+	if err := a.openVariables(); err != nil {
 		a.notice = err.Error()
 		a.pause()
 		return nil
@@ -247,6 +247,13 @@ func (a *App) startChatSubmission(submission *chatSubmission) tea.Cmd {
 	if a.demo {
 		return nil
 	}
+	if cmd, err := a.freshValues(); errors.Is(err, errValuesAsked) {
+		a.owe()
+		return cmd
+	} else if err != nil {
+		a.notice = err.Error()
+		return nil
+	}
 	if err := a.refreshVariables(); err != nil {
 		a.notice = err.Error()
 		return nil
@@ -292,6 +299,7 @@ func (a *App) startChatSubmission(submission *chatSubmission) tea.Cmd {
 	a.phase = "connecting"
 
 	req := a.chatRequest(a.Session, think)
+	a.provided.fresh = false
 	client, owner := a.Client, a.conversation
 	a.streamStopped = false
 	a.streamSerial++

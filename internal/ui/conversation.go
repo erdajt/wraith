@@ -75,6 +75,7 @@ type conversation struct {
 	readsAllowed string
 
 	Variables         variables.Snapshot
+	provided          providedValues
 	variableInventory string
 
 	label    string

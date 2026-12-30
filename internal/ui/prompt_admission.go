@@ -2,6 +2,7 @@ package ui
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strings"
 	"time"
@@ -50,6 +51,11 @@ func (a *App) advancePrompt() tea.Cmd {
 	case <-a.done:
 		return nil
 	default:
+	}
+	if cmd, err := a.freshValues(); errors.Is(err, errValuesAsked) {
+		return cmd
+	} else if err != nil {
+		return a.keepPrompt(err.Error(), "/retry or cancel to edit")
 	}
 	if a.begin == nil {
 		return a.admitPrompt(nil)

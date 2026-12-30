@@ -106,6 +106,7 @@ func (a *App) runSettings() (runSettings, error) {
 	if err := a.refreshVariables(); err != nil {
 		return runSettings{variables: a.Variables}, err
 	}
+	a.provided.fresh = false
 	timeout, err := time.ParseDuration(a.Config.Execution.CommandTimeout)
 	return runSettings{
 		variables: a.Variables, directory: a.runDirectory(), shell: a.Config.Shell[0],
@@ -129,7 +130,7 @@ type preparedCall struct {
 // preparedNow reports whether a call is prepared with the tools and private values there are now.
 func (a *App) preparedNow(call *pendingCall) bool {
 	p := call.prepared
-	if p == nil || p.runtime != a.plugins || !p.variables.Equal(a.Variables) {
+	if p == nil || p.runtime != a.plugins || !p.variables.Equal(a.Variables) || a.pluginManifest.Standins != nil && a.provided.stale {
 		return false
 	}
 	return p.definition.Name == "" || slices.ContainsFunc(a.plugins.Manifest().Tools, func(d plugin.ToolDefinition) bool { return reflect.DeepEqual(d, p.definition) })

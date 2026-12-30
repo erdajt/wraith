@@ -13,8 +13,8 @@ import (
 	"github.com/erdajt/wraith/internal/plugin"
 )
 
-// gateReplyMsg is what a package answered to a question about a call, or why it did not.
-type gateReplyMsg struct {
+// packageReplyMsg is what a package answered to a question of the workspace, or why it did not.
+type packageReplyMsg struct {
 	answered func(json.RawMessage, error) tea.Cmd
 	data     json.RawMessage
 	err      error
@@ -101,21 +101,25 @@ func (a *App) preparation(runtime *plugin.Runtime, definition plugin.ToolDefinit
 	}
 }
 
-// askPackage puts a question about a call to a package and hands its one answer back on the event loop. an answer
-// that comes after the question is over is dropped.
+// askPackage puts a question about a call to a package.
 func (a *App) askPackage(ctx context.Context, runtime *plugin.Runtime, call *pendingCall, request plugin.InvocationRequest, answered func(json.RawMessage, error) tea.Cmd) tea.Cmd {
 	invocation, err := runtime.BeginInvocation(ctx, request)
 	if err != nil {
 		return answered(nil, err)
 	}
 	call.gating.invocation = invocation.ID
+	return a.awaitPackage(ctx, invocation, answered)
+}
+
+// awaitPackage hands the one answer of a package back on the event loop, unless the question is over by then.
+func (a *App) awaitPackage(ctx context.Context, invocation *plugin.Invocation, answered func(json.RawMessage, error) tea.Cmd) tea.Cmd {
 	a.workers.Add(1)
 	go func() {
 		defer a.workers.Done()
 		defer invocation.Close()
 		data, err := finalReply(ctx, invocation)
 		if ctx.Err() == nil {
-			a.post(gateReplyMsg{answered, data, err})
+			a.post(packageReplyMsg{answered, data, err})
 		}
 	}()
 	return a.next()

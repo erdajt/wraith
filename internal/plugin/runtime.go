@@ -47,6 +47,7 @@ type Manifest struct {
 	Hooks          []HookDefinition
 	Gates          []GateDefinition
 	Instructions   []Instruction
+	Standins       *StandinProvider
 	Surface        []SurfaceMutation
 	Resources      []string
 	Config         config.Config

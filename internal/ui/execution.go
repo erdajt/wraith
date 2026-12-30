@@ -424,12 +424,15 @@ func (a *App) advance() tea.Cmd {
 	if a.historyWork != nil {
 		return cmd
 	}
-	return tea.Batch(cmd, a.advanceConversation())
+	return tea.Batch(cmd, a.launchWaiting(), a.advanceConversation())
 }
 
 func (a *App) advanceConversation() tea.Cmd {
 	if a.jobs == nil {
 		return nil
+	}
+	if cmd := a.openValues(); cmd != nil {
+		return cmd
 	}
 	if a.admission != nil {
 		return a.advancePrompt()

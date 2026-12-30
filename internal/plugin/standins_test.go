@@ -55,3 +55,74 @@ wraith.standins.hide({ { name = "AFTER", text = "after" } })`)
 		}
 	}
 }
+
+// TestOnePackageProvidesThePrivateValues refuses a second one, keeps the first after a callback that fails, and is
+// asked with what it registered last until it is unloaded.
+func TestOnePackageProvidesThePrivateValues(t *testing.T) {
+	r := openTestRuntime(t, `
+package.preload.keys = function() return { setup = function()
+ local function provide(text)
+  wraith.standins.provide(function(ctx)
+   wraith.invocation.finish(ctx.invocation.id, { values = { { name = "TOKEN", text = text .. ctx.data.session } } })
+  end)
+ end
+ provide("first ")
+ wraith.commands.create("again", function(ctx)
+  provide(ctx.argument)
+  if ctx.argument == "fail" then error("no") end
+ end, "again", { arguments = true })
+ wraith.commands.create("refresh", function() wraith.standins.refresh() end)
+end } end
+wraith.plugins.load("keys")
+local good, why = pcall(wraith.standins.provide, function() end)
+assert(not good and tostring(why):find("another package"), tostring(why))
+wraith.standins.refresh()
+wraith.commands.create("other", function() wraith.commands.create("more", function() end) end)
+wraith.commands.create("drop", function() wraith.plugins.unload("keys") end)`)
+	run := func(name, argument string) Result {
+		t.Helper()
+		entry, found := r.Manifest().LookupCommand(name)
+		if !found {
+			t.Fatalf("no command %s", name)
+		}
+		pending, err := r.Submit(entry.Binding.Callback, "", map[string]any{"argument": argument}, r.Manifest().Config)
+		if err != nil {
+			t.Fatal(err)
+		}
+		result := receiveResult(t, pending)
+		if result.Manifest != nil {
+			if err := r.Acknowledge(result.Revision, true); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return result
+	}
+	first := *r.Manifest().Standins
+	asks := func(p StandinProvider) error {
+		invocation, err := r.BeginInvocation(t.Context(), InvocationRequest{Binding: p.Binding(), Data: []byte(`{"session":"one"}`)})
+		if err == nil {
+			invocation.Close()
+		}
+		return err
+	}
+
+	if err := asks(first); err != nil {
+		t.Fatal(err)
+	}
+	if result := run("refresh", ""); len(result.Effects) != 1 || result.Effects[0].Name != "standins.refresh" {
+		t.Fatalf("%+v", result.Effects)
+	}
+	if result := run("other", ""); result.Err != nil || asks(first) != nil {
+		t.Fatalf("another registration took the callback away: %v", result.Err)
+	}
+	if result := run("again", "fail"); result.Err == nil || *r.Manifest().Standins != first {
+		t.Fatalf("a callback that failed changed who provides: %v", result.Err)
+	}
+	if result := run("again", "second "); result.Err != nil || asks(first) == nil || asks(*r.Manifest().Standins) != nil {
+		t.Fatalf("the old callback is still asked: %v", result.Err)
+	}
+	last := *r.Manifest().Standins
+	if result := run("drop", ""); result.Err != nil || r.Manifest().Standins != nil || asks(last) == nil {
+		t.Fatalf("an unloaded package still provides: %v", result.Err)
+	}
+}

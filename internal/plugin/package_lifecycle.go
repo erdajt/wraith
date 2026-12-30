@@ -86,6 +86,9 @@ func (e *engine) unloadPlugin(name string) error {
 	e.manifest.Hooks = slices.DeleteFunc(e.manifest.Hooks, func(hook HookDefinition) bool { return hook.Owner == record.owner })
 	e.manifest.Gates = slices.DeleteFunc(e.manifest.Gates, func(gate GateDefinition) bool { return gate.Owner == record.owner })
 	e.manifest.Instructions = slices.DeleteFunc(e.manifest.Instructions, func(i Instruction) bool { return i.Owner == record.owner })
+	if p := e.manifest.Standins; p != nil && p.Owner == record.owner {
+		e.manifest.Standins = nil
+	}
 	e.removeOwnerExtensions(record.owner)
 	e.moduleProviders = slices.DeleteFunc(e.moduleProviders, func(provider moduleProvider) bool { return provider.owner == record.owner })
 	e.removeOwnerRegistrations(record.owner)

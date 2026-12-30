@@ -2,6 +2,7 @@ package variables
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"regexp"
 	"slices"
@@ -12,14 +13,19 @@ import (
 	"unicode/utf8"
 )
 
+// maxTold bounds what a package tells the assistant of the private values.
+const maxTold = 32 << 10
+
 var markerPattern = regexp.MustCompile(`wraith::[A-Z_][A-Z0-9_]*`)
 
-// Snapshot is what a conversation knows of private values: the ones it can fill in, and all that are hidden.
+// Snapshot is what a conversation knows of private values: the ones it can fill in, and all that are hidden. a package
+// that provides them words what the assistant is told of them.
 type Snapshot struct {
 	hidden  *Hidden
 	matcher *atomic.Pointer[matcher]
 	entries []Entry
 	values  map[string]string
+	told    *string
 }
 
 // NewSnapshot freezes active values and retains prior values for outbound redaction.
@@ -31,6 +37,39 @@ func NewSnapshot(active, retained []Entry) Snapshot {
 	s.hidden.add(append(slices.Clone(active), retained...))
 	return s
 }
+
+// Provided is what a package says the private values of a conversation are.
+func Provided(entries []Entry, told string, hidden *Hidden) (Snapshot, error) {
+	names := map[string]bool{}
+	for _, entry := range entries {
+		if err := entry.hideable(); err != nil {
+			return Snapshot{}, err
+		}
+		if names[entry.Name] {
+			return Snapshot{}, fmt.Errorf("the private value %s is given twice", entry.Name)
+		}
+		if names[entry.Name] = true; strings.IndexFunc(entry.Value, unicode.IsControl) >= 0 {
+			return Snapshot{}, fmt.Errorf("the private value %s holds a control character, which no command can be given", entry.Name)
+		}
+	}
+	if len(told) > maxTold || !utf8.ValidString(told) || strings.ContainsRune(told, 0) {
+		return Snapshot{}, errors.New("the instructions about private values exceed 32 kib or are no text")
+	}
+	if err := hidden.Add(entries); err != nil {
+		return Snapshot{}, err
+	}
+	s := NewSnapshot(entries, nil).Within(hidden)
+	s.told = &told
+	return s, nil
+}
+
+// Unknown fills nothing in, and hides what the program knows, until somebody says what the private values are.
+func Unknown(hidden *Hidden) Snapshot {
+	return Snapshot{hidden: hidden, matcher: &atomic.Pointer[matcher]{}}
+}
+
+// Known reports whether somebody said what the private values are, be it that there are none.
+func (s Snapshot) Known() bool { return s.values != nil }
 
 // Within hides everything this snapshot knows in the whole program, and with it all that is hidden there now or later.
 func (s Snapshot) Within(hidden *Hidden) Snapshot {
@@ -126,8 +165,14 @@ func (s Snapshot) Environment() []string {
 	return out
 }
 
-// Instructions builds the reference protocol with variable names and redacted descriptions.
+// Instructions says what the assistant is told: the words of the package, or how to refer to the names there are.
 func (s Snapshot) Instructions() (string, error) {
+	if s.told != nil {
+		if *s.told == "" {
+			return "", nil
+		}
+		return "\n\n" + s.Redact(*s.told), nil
+	}
 	inventory, err := s.Inventory()
 	if err != nil || inventory == "[]" {
 		return "", err

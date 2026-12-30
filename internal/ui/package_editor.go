@@ -228,7 +228,7 @@ func (m *pluginResultMsg) tookEdit() {
 // stays when more is left than a word to the user.
 func (m *pluginResultMsg) answeredWithEdit(left []plugin.Effect) {
 	drops := func(effect plugin.Effect) bool {
-		return effect.Name != "" && effect.Name != "notify" && effect.Name != "status.set" && effect.Name != "status.clear"
+		return effect.Name != "" && effect.Name != "notify" && effect.Name != "status.set" && effect.Name != "status.clear" && effect.Name != "standins.refresh"
 	}
 	for !slices.ContainsFunc(left, drops) {
 		m.tookEdit()
