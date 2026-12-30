@@ -851,20 +851,30 @@ end)`)
 			t.Fatalf("%d is not %q: %s\n%s", i, want, a.Prompt.String(), a.notice)
 		}
 	}
-	for options, want := range map[string]string{
-		"times = 1": "command has no option times", `wait = "soon"`: "packages.command.wait is a time", `wait = "0s"`: "packages.command.wait is a time",
-		`timeout = "25h"`: "packages.command.timeout is a time", `timeout = "10"`: "packages.command.timeout is a time",
-	} {
-		source := `wraith.plugins.load("wraith.command", { ` + options + ` }, { name = "command" })`
-		if err := os.WriteFile(filepath.Join(a.Paths.Config, "init.lua"), []byte(source), 0o600); err != nil {
-			t.Fatal(err)
-		}
-		r, err := plugin.OpenWithOptions(t.Context(), a.Paths.Config, a.Config, PluginActions(), plugin.Options{Paths: a.Paths, Packages: commandRoots(t)})
-		if err == nil {
-			r.Close()
-		}
-		if err == nil || !strings.Contains(err.Error(), want) {
-			t.Errorf("%s: %v", options, err)
+	source := `wraith.plugins.load("wraith.command", { times = 1 }, { name = "command" })`
+	if err := os.WriteFile(filepath.Join(a.Paths.Config, "init.lua"), []byte(source), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	r, err := plugin.OpenWithOptions(t.Context(), a.Paths.Config, a.Config, PluginActions(), plugin.Options{Paths: a.Paths, Packages: commandRoots(t)})
+	if err == nil {
+		r.Close()
+	}
+	if err == nil || !strings.Contains(err.Error(), "command has no option times") {
+		t.Error(err)
+	}
+}
+
+// TestTheCommandPackageStartsWithATimeItCannotUse and says what holds in its place.
+func TestTheCommandPackageStartsWithATimeItCannotUse(t *testing.T) {
+	for _, wait := range []string{"soon", "0s", "25h", "10"} {
+		a, _ := commanding(t, "manual", wait, "")
+		runWorkspace(t, a, a.announceReady(), func(ctx context.Context, loop func(func() tea.Cmd)) error {
+			return settled(ctx, loop, func() bool {
+				return strings.HasPrefix(a.notice, "packages.command.wait is a time") && strings.HasSuffix(a.notice, "not "+wait+" · 2m is used")
+			})
+		})
+		if told := fmt.Sprint(a.systemPrompt()); !strings.Contains(told, "background after 2m; every command is stopped after 10m") {
+			t.Errorf("%s: %s", wait, told)
 		}
 	}
 }
