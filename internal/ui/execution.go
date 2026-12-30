@@ -556,10 +556,6 @@ func (a *App) prepareProposal(p *proposal) error {
 	detached := agent && p.Background || p.Notify
 	p.Background = p.Background || agent || p.Notify
 
-	if a.generation == "" {
-		a.generation = session.ID()
-	}
-
 	p.launch = runner.Record{
 		ID: session.ID(), Session: a.Session.ID, Command: command,
 		Directory: p.settings.directory, Shell: p.settings.shell, Source: p.Source,
@@ -567,7 +563,7 @@ func (a *App) prepareProposal(p *proposal) error {
 		Agent:       agent, ShareOutput: agent || a.Config.Execution.Shares(),
 		Background: p.Background, Detached: detached, Notify: p.Notify, CaptureLimit: a.Config.Execution.CaptureBytes, TailLimit: a.Config.Execution.TailBytes,
 	}
-	p.launch.Generation, p.launch.Title = a.generation, p.Title
+	p.launch.Generation, p.launch.Title = a.turn(), p.Title
 	p.launch.AgentRequested = p.Continue
 	p.launch.CallID, p.launch.CallName, p.launch.Changed = p.answers.ID, p.answers.Name, p.changed
 	p.prepared = true

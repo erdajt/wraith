@@ -73,7 +73,9 @@ function wraith.hooks.remove(id) end
 ---@field id string of the call
 ---@field tool string
 ---@field arguments table
+---@field approval 'required'|'read_only'|'none' how the tool was registered; none also for one answered in place
 ---@field session string the conversation that made the call; ctx.session may be another one
+---@field turn string the same for every call until the user sends another prompt
 ---@field directory string
 ---@field details? Wraith.CommandDetails|Wraith.PreparedDetails
 ---@class Wraith.GateDecision

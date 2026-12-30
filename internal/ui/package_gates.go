@@ -38,7 +38,9 @@ type gateData struct {
 	ID        string          `json:"id"`
 	Tool      string          `json:"tool"`
 	Arguments json.RawMessage `json:"arguments"`
+	Approval  string          `json:"approval"`
 	Session   string          `json:"session"`
+	Turn      string          `json:"turn"`
 	Directory string          `json:"directory"`
 	Details   *callDetails    `json:"details,omitempty"`
 }
@@ -131,7 +133,10 @@ func (a *App) gateData(call *pendingCall) ([]byte, error) {
 	if err != nil {
 		return nil, errors.New("its private values could not be hidden")
 	}
-	data := gateData{ID: call.ID, Tool: call.Name, Arguments: hidden.Arguments, Session: a.Session.ID, Directory: a.Variables.Redact(call.prepared.directory)}
+	data := gateData{ID: call.ID, Tool: call.Name, Arguments: hidden.Arguments, Approval: "required", Session: a.Session.ID, Turn: a.turn(), Directory: a.Variables.Redact(call.prepared.directory)}
+	if definition, found := a.packageTool(call.Name); found {
+		data.Approval = definition.Approval
+	}
 	if call.Name == contextual.CommandTool {
 		request, err := contextual.Command(hidden)
 		if err != nil {

@@ -55,14 +55,11 @@ func (a *App) proposeJob(call *pendingCall) (*proposal, error) {
 	if definition.Background {
 		timeout = delegatedTimeout
 	}
-	if a.generation == "" {
-		a.generation = session.ID()
-	}
 	return &proposal{
 		answers: call.Call, decided: call.gating.asked, Command: call.Name, Source: "extension:" + call.Name, Reason: definition.Description, Continue: true, Background: true, prepared: true,
 		Variables: call.prepared.variables, timeout: timeout,
 		Extension: &extensionProposal{Runtime: call.prepared.runtime, Definition: definition, Schema: call.prepared.schema, Arguments: call.prepared.arguments, asked: call.Arguments, Details: call.prepared.details, State: call.prepared.state},
-		launch:    runner.Record{ID: session.ID(), CallID: call.ID, CallName: call.Name, Changed: call.changed(), Session: a.Session.ID, Generation: a.generation, Directory: a.Directory, Source: "extension:" + call.Name, Background: true, Agent: true, AgentRequested: true, Detached: definition.Background, Delegated: definition.Background, ShareOutput: true, CaptureLimit: a.Config.Execution.CaptureBytes, TailLimit: a.Config.Execution.TailBytes},
+		launch:    runner.Record{ID: session.ID(), CallID: call.ID, CallName: call.Name, Changed: call.changed(), Session: a.Session.ID, Generation: a.turn(), Directory: a.Directory, Source: "extension:" + call.Name, Background: true, Agent: true, AgentRequested: true, Detached: definition.Background, Delegated: definition.Background, ShareOutput: true, CaptureLimit: a.Config.Execution.CaptureBytes, TailLimit: a.Config.Execution.TailBytes},
 	}, nil
 }
 

@@ -73,9 +73,7 @@ func (a *App) publishSharedRun(r runner.Record) tea.Cmd {
 // resumed conversation never had, a live one: its reply may ask for tools and is not lost when it has to wait.
 func (a *App) continueShared() tea.Cmd {
 	a.agentStopped = false
-	if a.generation == "" {
-		a.generation = session.ID()
-	}
+	a.turn()
 	a.goOn(a.made())
 	return a.continueEvidence()
 }

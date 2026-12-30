@@ -106,6 +106,14 @@ func (a *App) conversationOf(session string) *conversation {
 	return nil
 }
 
+// turn names the turn that is under way. a prompt of the user begins another one.
+func (c *conversation) turn() string {
+	if c.generation == "" {
+		c.generation = session.ID()
+	}
+	return c.generation
+}
+
 // working reports whether any conversation has a request, a compaction or a direct run in flight.
 func (a *App) working() bool {
 	for _, c := range a.conversations() {

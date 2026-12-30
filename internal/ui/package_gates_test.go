@@ -84,7 +84,7 @@ func TestAGateOfAPackageDecidesOnEveryCall(t *testing.T) {
 				}
 				var data gateData
 				text := strings.TrimPrefix(told.Content, "told ")
-				if err := json.Unmarshal([]byte(text), &data); err != nil || data.ID != id || data.Tool != name || data.Session != a.Session.ID || data.Directory == "" {
+				if err := json.Unmarshal([]byte(text), &data); err != nil || data.ID != id || data.Tool != name || data.Session != a.Session.ID || data.Directory == "" || data.Turn != a.turn() || (data.Approval == "none") == (name == "request_command") {
 					t.Fatalf("the gate was shown %s: %v", text, err)
 				}
 				if d := data.Details; (d != nil) != (name == "request_command") || d != nil && (d.Text != "printf wraith::TARGET wraith::TARGET deny" || d.Shell == "" || d.Timeout == "" || d.Directory == "") {
@@ -92,6 +92,40 @@ func TestAGateOfAPackageDecidesOnEveryCall(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// TestAGateKnowsHowAToolWasRegisteredAndWhichTurnItIs so that it can ask as the tool says and allow the rest of a turn.
+func TestAGateKnowsHowAToolWasRegisteredAndWhichTurnItIs(t *testing.T) {
+	a := pluginFixture(t, `
+for _, approval in ipairs({ "required", "read_only", "none" }) do
+ wraith.tools.register(approval, { description = approval, approval = approval, parameters = { type = "object" }, run = function() end })
+end`)
+	modelCalls(a, func(string) string { return "noted" })
+	shown := func(name string) (data gateData) {
+		raw, err := a.gateData(&pendingCall{Call: session.Call{Name: name, Arguments: json.RawMessage(`{}`)}, prepared: &preparedCall{}})
+		if err == nil {
+			err = json.Unmarshal(raw, &data)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		return data
+	}
+	for _, name := range []string{"required", "read_only", "none"} {
+		if got := shown(name).Approval; got != name {
+			t.Errorf("%s is shown as %q", name, got)
+		}
+	}
+	first := shown("none").Turn
+	if first == "" || shown("required").Turn != first {
+		t.Fatal("two calls of one turn are told apart")
+	}
+	runWorkspace(t, a, prompt(a, "go on")(), func(ctx context.Context, loop func(func() tea.Cmd)) error {
+		return settled(ctx, loop, func() bool { return len(holding(a.Session, "noted")) == 1 && !a.busy })
+	})
+	if shown("none").Turn == first {
+		t.Fatal("a new prompt goes on with the old turn")
 	}
 }
 
