@@ -290,6 +290,33 @@ func TestARefusalWaitsUntilTheConversationIsFree(t *testing.T) {
 	}
 }
 
+// TestAPromptWaitsWhileACheckDecides on the call before it, and is sent with what became of that, or as a turn of its own
+// when the check ends the turn.
+func TestAPromptWaitsWhileACheckDecides(t *testing.T) {
+	for verdict, became := range map[string]string{"allow": "worked on alpha", "deny": "not today", "stop": "not today"} {
+		var w waits
+		a, seen := gatedApp(t, w.gate())
+		cmd, id := makes(a, "work", gatedCalls["work"])
+		runWorkspace(t, a, cmd, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+			loop(func() tea.Cmd {
+				a.Prompt.Set("and then this")
+				cmd := a.submit()
+				if a.taken() == nil || len(a.queued) != 1 || len(a.Session.Messages) != 1 {
+					t.Errorf("%s: the prompt did not wait: queued %q, %+v", verdict, a.queued, a.Session.Messages)
+				}
+				return tea.Batch(cmd, w.settle(decision{Verdict: verdict, Text: "not today"}, nil))
+			})
+			if err := sent(ctx, seen, "and then this"); err != nil {
+				return err
+			}
+			return settled(ctx, loop, func() bool { return !a.busy && len(holding(a.Session, "noted")) == 1 })
+		})
+		if told := answersTo(a.Session, id); len(told) != 1 || !strings.Contains(told[0].Content, became) || w.asked != 1 {
+			t.Fatalf("%s: asked %d times: %+v", verdict, w.asked, told)
+		}
+	}
+}
+
 // TestACommandWaitsForACompactionAfterItsGate does not offer a command its gate let through while another
 // operation has the conversation.
 func TestACommandWaitsForACompactionAfterItsGate(t *testing.T) {

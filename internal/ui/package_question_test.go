@@ -215,7 +215,6 @@ func TestADialogGoesWithItsCall(t *testing.T) {
 						case "stopped":
 							a.interrupt()
 						case "a new prompt":
-							a.popup = nil
 							a.Prompt.Set("something else")
 							return a.submit()
 						case "the gate removed":

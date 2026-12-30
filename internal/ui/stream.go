@@ -58,7 +58,7 @@ func (a *App) submit() tea.Cmd {
 	if a.home != nil && a.onScreen() {
 		return a.tell(text)
 	}
-	if a.busy || a.admission != nil && a.admission.directAt >= 0 || a.made().goesOn() {
+	if a.busy || a.admission != nil && a.admission.directAt >= 0 || a.made().goesOn() || a.weighed() {
 		if len(a.queued) >= maxQueued {
 			a.notice = fmt.Sprintf("%d prompts are already queued · draft retained", maxQueued)
 			return nil

@@ -110,6 +110,12 @@ func (a *App) gated(call *pendingCall) bool {
 	return g.passed < len(now) || !slices.Equal(g.began, now) || !a.preparedNow(call)
 }
 
+// weighed reports whether a check decides on the next call by itself, without a question the user could answer instead.
+func (a *App) weighed() bool {
+	call := a.taken()
+	return call != nil && call.gating.asking != nil && a.held == nil && a.popup == nil
+}
+
 // regate answers for gates that are not those the call began with. one that is gone cannot allow the call any more, so
 // the call is refused. otherwise it begins again at the first.
 func (a *App) regate(call *pendingCall) {
