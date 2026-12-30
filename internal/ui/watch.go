@@ -280,7 +280,6 @@ func (a *App) statusMark() string {
 
 type commandActivity struct {
 	running, waited, here int
-	assistantWaited       bool
 	id, title, call       string
 	started               time.Time
 }
@@ -304,7 +303,6 @@ func (a *App) commandActivity(c *conversation) commandActivity {
 		waiting := a.waitsOn(r.ID)
 		if waiting && r.Session == c.Session.ID && r.Generation == c.generation {
 			summary.here++
-			summary.assistantWaited = summary.assistantWaited || r.AgentRequested
 			if summary.id == "" || r.Started.Before(summary.started) || r.Started.Equal(summary.started) && r.ID < summary.id {
 				summary.id, summary.started, summary.title = r.ID, r.Started, title
 			}

@@ -39,7 +39,6 @@ const MaxMouseScrollLines = 20
 type Appearance struct {
 	PromptBorder     bool   `json:"prompt_border" yaml:"prompt_border"`
 	ActivityShine    bool   `json:"activity_shine" yaml:"activity_shine"`
-	ResponseStatus   bool   `json:"response_status" yaml:"response_status"`
 	UserHighlight    bool   `json:"user_highlight" yaml:"user_highlight"`
 	MouseAutoCopy    bool   `json:"mouse_auto_copy" yaml:"mouse_auto_copy"`
 	HeaderModel      string `json:"header_model" yaml:"header_model"`
@@ -105,7 +104,7 @@ type Paths struct{ Config, Data, Cache string }
 
 // Default returns the application's default configuration.
 func Default() Config {
-	return Config{EscapeCancels: true, Titles: true, KeyTimeout: 750, Keymaps: []keymap.Binding{}, Provider: "ollama", Providers: DefaultProviders(), Packages: map[string]map[string]any{}, Clipboard: []string{"wl-copy"}, Appearance: Appearance{PromptBorder: true, ResponseStatus: true, ActivityShine: true, UserHighlight: true, MouseAutoCopy: true, HeaderModel: "auto", Background: "theme", Mouse: true, MouseScrollLines: 3, PreviewLines: 3}, Execution: Execution{FileHistoryBytes: 16 << 20, FileHistoryRecords: 128, CaptureBytes: 8 << 20, TailBytes: 64 << 10, MaxJobs: 4, ToolCalls: 150, OutputContext: 8192}, Leader: "space", Bindings: DefaultBindings(), AutoStart: true, Version: 5, Host: "http://127.0.0.1:11434", Model: DefaultModel,
+	return Config{EscapeCancels: true, Titles: true, KeyTimeout: 750, Keymaps: []keymap.Binding{}, Provider: "ollama", Providers: DefaultProviders(), Packages: map[string]map[string]any{}, Clipboard: []string{"wl-copy"}, Appearance: Appearance{PromptBorder: true, ActivityShine: true, UserHighlight: true, MouseAutoCopy: true, HeaderModel: "auto", Background: "theme", Mouse: true, MouseScrollLines: 3, PreviewLines: 3}, Execution: Execution{FileHistoryBytes: 16 << 20, FileHistoryRecords: 128, CaptureBytes: 8 << 20, TailBytes: 64 << 10, MaxJobs: 4, ToolCalls: 150, OutputContext: 8192}, Leader: "space", Bindings: DefaultBindings(), AutoStart: true, Version: 5, Host: "http://127.0.0.1:11434", Model: DefaultModel,
 		Threads: 6, Temperature: 0.3, Thinking: "auto", Theme: "phosphor",
 		Editor: []string{"nvim"}, Shell: []string{"zsh", "-i"}, KeepAlive: "2m", Timeout: "10m",
 		Terminal: Terminal{Background: "inherit", Foreground: "inherit", Scrollback: 5000},
@@ -189,6 +188,7 @@ func Load(path string) (Config, error) {
 // every other name. a file that has none of them is returned as it was read. predict is one: it capped every
 // reply at a count of tokens, and reply_limit took its place with no limit by default, so the old count is not
 // carried over. the action_protocol of a provider is another: wraith chooses how a model makes its calls.
+// appearance.response_status is one more: what the assistant does is shown at the bottom only.
 func withoutRetired(file []byte, fields map[string]any, asYAML bool) ([]byte, error) {
 	_, predict := fields["predict"]
 	delete(fields, "predict")
@@ -209,7 +209,10 @@ func withoutRetired(file []byte, fields map[string]any, asYAML bool) ([]byte, er
 			protocol = true
 		}
 	}
-	if !predict && !limits && !carried && !protocol {
+	appearance, _ := fields["appearance"].(map[string]any)
+	_, status := appearance["response_status"]
+	delete(appearance, "response_status")
+	if !predict && !limits && !carried && !protocol && !status {
 		return file, nil
 	}
 	if asYAML {

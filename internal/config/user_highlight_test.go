@@ -12,14 +12,14 @@ func TestUserPresentationDefaultsAndExplicitFalse(t *testing.T) {
 			t.Fatal(err)
 		}
 		c, err := Load(path)
-		if err != nil || c.Appearance.ActivityShine != (setting == "") || c.Appearance.ResponseStatus != (setting == "") || c.Appearance.UserHighlight != (setting == "") || c.Appearance.MouseAutoCopy != (setting == "") {
+		if err != nil || c.Appearance.ActivityShine != (setting == "") || c.Appearance.UserHighlight != (setting == "") || c.Appearance.MouseAutoCopy != (setting == "") {
 			t.Fatalf("load: %+v %v", c.Appearance, err)
 		}
 		if err := Save(path, c); err != nil {
 			t.Fatal(err)
 		}
 		got, err := Load(path)
-		if err != nil || got.Appearance.ActivityShine != c.Appearance.ActivityShine || got.Appearance.ResponseStatus != c.Appearance.ResponseStatus || got.Appearance.UserHighlight != c.Appearance.UserHighlight || got.Appearance.MouseAutoCopy != c.Appearance.MouseAutoCopy {
+		if err != nil || got.Appearance.ActivityShine != c.Appearance.ActivityShine || got.Appearance.UserHighlight != c.Appearance.UserHighlight || got.Appearance.MouseAutoCopy != c.Appearance.MouseAutoCopy {
 			t.Fatalf("round trip: %+v %v", got.Appearance, err)
 		}
 	}

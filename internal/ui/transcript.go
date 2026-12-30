@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/erdajt/wraith/internal/markdown"
 	"github.com/erdajt/wraith/internal/session"
@@ -163,19 +162,15 @@ func (a *App) windowTranscript(view *conversationView, w int, focused bool) []re
 		section, sourceLine, sourceCell = "header", 0, 0
 		if !continued {
 			turns++
-			heading := messageHeading(identity, m, turns, focused && view.selected == i, w, -1, bold(p.Second, workingText[0]), "", p)
+			heading := messageHeading(identity, m, turns, focused && view.selected == i, w, bold(p.Second, workingText[0]), p)
 			out = append(out, rendered{Text: heading, Message: i, Turn: turns, Block: -1, Section: section})
 		}
 
-		thinks := i == len(a.Session.Messages) && a.phase == "thinking" && !a.thinkingSince.IsZero()
-		if m.Thinking == "" && (m.Thought > 0 || thinks) {
+		thinks := i == len(a.Session.Messages) && a.thinks()
+		if m.Thinking == "" && m.Thought > 0 && !thinks {
 			section = "thinking-header"
 			start := len(out)
-			said := "◦ thought for " + spent(m.Thought)
-			if thinks {
-				said = "◦ thinking · " + spent(time.Since(a.thinkingSince).Milliseconds())
-			}
-			add(ink(p.Muted, said), i)
+			add(ink(p.Muted, "◦ thought for "+spent(m.Thought)), i)
 			for j := start; j < len(out); j++ {
 				out[j].Thinking = true
 			}
@@ -189,12 +184,8 @@ func (a *App) windowTranscript(view *conversationView, w int, focused bool) []re
 			section = "thinking-header"
 			start := len(out)
 			said := arrow + " thought · "
-			if thinks {
-				said = arrow + " thinking · " + spent(time.Since(a.thinkingSince).Milliseconds()) + " · "
-			} else if m.Thought > 1 {
+			if m.Thought > 1 && !thinks {
 				said = arrow + " thought for " + spent(m.Thought) + " · "
-			} else if i == len(a.Session.Messages) {
-				said = arrow + " thinking · "
 			}
 			if !p.Tips {
 				said = strings.TrimSuffix(said, " · ")

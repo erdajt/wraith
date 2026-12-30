@@ -244,20 +244,21 @@ require("shroud").setup({ { "erdajt/approval.wraith", opts = { mode = "manual" }
 		const header = 5
 		phase := func(name string) {
 			t.Helper()
-			prefix := " WRAITH  02 · " + name
-			for _, dots := range []string{"˙..", ".˙.", "..˙"} {
-				waitScreen(name+dots+" in current answer heading", func(visible string) bool {
-					return strings.Contains(strings.Split(visible, "\n")[header], prefix+dots)
-				})
-			}
+			var row, column int
+			waitScreen(name+" at the bottom only", func(visible string) bool {
+				rows := strings.Split(visible, "\n")
+				if row = slices.IndexFunc(rows, func(text string) bool { return strings.Contains(text, name) }); row <= header {
+					return false
+				}
+				column = ansi.StringWidth(rows[row][:strings.Index(rows[row], name)])
+				return strings.TrimSpace(rows[header]) == "⠳⢶⠞ WRAITH  02"
+			})
 			var rgb uint32
 			if _, err := fmt.Sscanf(c.Palette().FG, "#%x", &rgb); err != nil {
 				t.Fatal(err)
 			}
 			foreground := fmt.Sprintf("38;2;%d;%d;%d", rgb>>16, (rgb>>8)&255, rgb&255)
-			column := strings.Index(strings.Split(visible(), "\n")[header], name)
-			column = ansi.StringWidth(strings.Split(visible(), "\n")[header][:column])
-			waitScreen(name+" foreground sweep", func(string) bool { return screen.Cells[header][column].Style.FG == foreground })
+			waitScreen(name+" foreground sweep", func(string) bool { return screen.Cells[row][column].Style.FG == foreground })
 		}
 		phase("waiting for the model")
 		stream(`{"choices":[{"delta":{"reasoning_content":"check the local fixture"}}]}`)
@@ -427,8 +428,8 @@ require("shroud").setup({ { "erdajt/approval.wraith", opts = { mode = "manual" }
 	send("preview a file\x13")
 	fragment(`{"path":"preview.txt","before":` + quoted(lines("old", 1, 60)) + `,"content":` + strings.TrimSuffix(quoted(lines("new", 1, 30)), `"`))
 	wait("new-30")
-	if !strings.Contains(visible(), "WRAITH  02 · preparing put · preview.txt...") {
-		t.Fatal("native file preparation missing from the current heading")
+	if !strings.Contains(visible(), " preparing put · preview.txt") || strings.Contains(visible(), "WRAITH  02 ·") {
+		t.Fatal("native file preparation missing from the bottom row")
 	}
 	if strings.Contains(visible(), "incomplete") {
 		t.Fatal("unfinished file showed an error")

@@ -108,10 +108,6 @@ func TestActivityWaitsOnlyForCurrentOwnedJobs(t *testing.T) {
 		a.awaited[id] = time.Now()
 	}
 
-	if a.activeAnswer(a.commandActivity(a.conversation)) != 1 {
-		t.Fatal("earlier user-owned job hid the assistant-waited answer")
-	}
-
 	for range 20 {
 		status := a.statusSnapshot()
 		if status["activity"] != "waiting for 2 jobs · first" || status["commands_running"] != 0 || status["commands_waited"] != 0 {
@@ -123,7 +119,7 @@ func TestActivityWaitsOnlyForCurrentOwnedJobs(t *testing.T) {
 		t.Fatal("detached job remained in activity")
 	}
 	delete(a.awaited, ids[1])
-	if a.statusSnapshot()["activity"] != "" || a.statusSnapshot()["working"] != false || a.activeAnswer(a.commandActivity(a.conversation)) != -1 {
+	if a.statusSnapshot()["activity"] != "" || a.statusSnapshot()["working"] != false {
 		t.Fatal("old generation revived current work")
 	}
 }

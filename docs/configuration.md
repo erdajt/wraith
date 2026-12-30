@@ -44,8 +44,7 @@ context accepts any positive integer representable by the binary. model architec
 | `compact.keep_turns` | `2` | retained user/assistant pairs, 1–20 |
 | `compact.budget` | `1536` | extraction/audit output budget, at least 256 |
 | `theme` / `themes` | `phosphor` / empty | built-in or custom palette; [details](themes.md) |
-| `appearance.activity_shine` | `true` | sweep a foreground highlight over active response and activity text; requires `animations: true` |
-| `appearance.response_status` | `true` | show current activity beside the assistant heading; `animations: false` freezes the butterfly and dots |
+| `appearance.activity_shine` | `true` | sweep a foreground highlight over what the assistant does, in the bottom row; requires `animations: true` |
 | `appearance.user_highlight` | `true` | shade sent user-message bodies using the theme user_bg color |
 | `appearance.mouse_auto_copy` | `true` | copy a conversation mouse selection on release; when false, press y to copy |
 | `appearance.background` | `theme` | theme background or host-terminal inheritance |

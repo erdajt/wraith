@@ -133,19 +133,10 @@ func TestFirstPromptFadesTheVisibleEmblem(t *testing.T) {
 }
 
 func TestHandoffYieldsToTextAndInterruptedRequests(t *testing.T) {
-	a, _, _ := firstEmblemPrompt(t, strings.Repeat("keep ", 13), 30, 29)
+	a, _, _ := firstEmblemPrompt(t, strings.Repeat("keep ", 60), 30, 29)
 	view := ansi.Strip(a.View())
 	if a.handoff != nil || !strings.Contains(view, strings.TrimSpace(strings.Repeat("keep ", 13))) || !strings.Contains(view, "thinking") {
 		t.Fatal("occupied transcript did not keep its text and activity line")
-	}
-
-	a, _, _ = firstEmblemPrompt(t, "hello", 32, 29)
-	if a.handoff == nil {
-		t.Fatal("heading collision fixture did not arm its handoff")
-	}
-	view = ansi.Strip(a.View())
-	if a.handoff != nil || !strings.Contains(view, "WRAITH  02 · thinking") {
-		t.Fatal("new heading phase did not take precedence over colliding artwork")
 	}
 
 	for _, mode := range []string{"reply", "cancel", "reduced motion"} {

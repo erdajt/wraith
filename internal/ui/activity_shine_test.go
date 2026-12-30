@@ -36,10 +36,7 @@ func TestActivityShineMovesForegroundWithoutChangingSources(t *testing.T) {
 					}
 					x := ansi.StringWidth(row[:at])
 					found++
-					base := p.Muted
-					if y == a.geometry().noticeRow {
-						base = p.Accent
-					}
+					base := p.Accent
 					first, fifth := base, p.FG
 					if frame == 3 {
 						first, fifth = p.FG, base
@@ -62,7 +59,7 @@ func TestActivityShineMovesForegroundWithoutChangingSources(t *testing.T) {
 						}
 					}
 				}
-				if found != 2 || !reflect.DeepEqual(canonical, a.transcript(width-5)) {
+				if found != 1 || !reflect.DeepEqual(canonical, a.transcript(width-5)) {
 					t.Fatalf("width=%d background=%s: found %d activity labels, canonical unchanged=%t", width, background, found, reflect.DeepEqual(canonical, a.transcript(width-5)))
 				}
 				baseline = screen
@@ -77,12 +74,8 @@ func TestActivityShineMovesForegroundWithoutChangingSources(t *testing.T) {
 				screen.Feed([]byte(strings.ReplaceAll(view, "\n", "\r\n")))
 				for y, row := range strings.Split(ansi.Strip(view), "\n") {
 					if at := strings.Index(row, a.phase); at >= 0 {
-						tint := p.Muted
-						if y == a.geometry().noticeRow {
-							tint = p.Accent
-						}
 						x := ansi.StringWidth(row[:at])
-						if screen.Cells[y][x].Style.FG != color(tint, false) || screen.Cells[y][x+5].Style.FG != color(tint, false) {
+						if screen.Cells[y][x].Style.FG != color(p.Accent, false) || screen.Cells[y][x+5].Style.FG != color(p.Accent, false) {
 							t.Fatal("disabled shine retained moving foreground")
 						}
 					}

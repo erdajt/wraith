@@ -2,6 +2,7 @@ package config
 
 import (
 	"fmt"
+	"maps"
 	"regexp"
 	"slices"
 	"strings"
@@ -53,8 +54,14 @@ func UnknownAction(action string) error {
 	return fmt.Errorf("unknown action %s", action)
 }
 
+// gone are settings with nothing in their place, and why.
+var gone = map[string]string{"appearance.response_status": "what the assistant does stands in the bottom row only"}
+
 // Unknown says that there is no such setting, or where one is now that a package has taken over.
 func Unknown(path string) error {
+	if why := gone[path]; why != "" {
+		return fmt.Errorf("there is no %s any more: %s", path, why)
+	}
 	for _, m := range moved {
 		if path == m.from {
 			return fmt.Errorf("%s is now packages.%s.%s, an option of the %s package", path, m.owner, m.name, m.owner)
@@ -63,13 +70,17 @@ func Unknown(path string) error {
 	return fmt.Errorf("unknown setting: %s", path)
 }
 
-// Misplaced says where a setting went that settings from a script still hold under its old name.
+// Misplaced says what became of a setting that settings from a script still hold under its old name.
 func Misplaced(fields map[string]any) error {
+	old := slices.Collect(maps.Keys(gone))
 	for _, m := range moved {
-		group, name, _ := strings.Cut(m.from, ".")
+		old = append(old, m.from)
+	}
+	for _, path := range old {
+		group, name, _ := strings.Cut(path, ".")
 		settings, _ := fields[group].(map[string]any)
 		if _, there := settings[name]; there {
-			return Unknown(m.from)
+			return Unknown(path)
 		}
 	}
 	return nil

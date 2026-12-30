@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
@@ -165,6 +166,9 @@ func (a *App) workspaceNotice(p palette, fading bool) (string, int, int) {
 			mark = "   "
 		}
 		label := activity.text(a.shown)
+		if a.shown.thinks() {
+			label += " · " + spent(time.Since(a.shown.thinkingSince).Milliseconds())
+		}
 		status = mark + " " + label
 		if activity.active {
 			from = ansi.StringWidth(mark) + 1

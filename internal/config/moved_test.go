@@ -101,6 +101,9 @@ func TestAScriptIsToldWhereASettingWent(t *testing.T) {
 			t.Errorf("%s: %v", path, err)
 		}
 	}
+	if err := Misplaced(map[string]any{"appearance": map[string]any{"response_status": false}}); err == nil || err.Error() != Unknown("appearance.response_status").Error() || strings.Contains(err.Error(), "unknown") {
+		t.Fatalf("a setting with nothing in its place: %v", err)
+	}
 	if err := Misplaced(map[string]any{"terminal": map[string]any{"scrollback": 9}, "keys": map[string]any{"send": "x"}}); err != nil {
 		t.Error(err)
 	}

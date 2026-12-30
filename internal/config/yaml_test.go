@@ -314,6 +314,12 @@ func TestASettingAnOlderBuildWroteIsDroppedOnLoad(t *testing.T) {
 	if c, err := Load(path); err != nil || c.Providers["local"].Model != "small" {
 		t.Fatalf("a profile that names action_protocol loaded as %+v: %v", c.Providers["local"], err)
 	}
+	if err := os.WriteFile(path, []byte("version: 4\nappearance:\n  response_status: true\n  activity_shine: false\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if c, err := Load(path); err != nil || c.Appearance.ActivityShine || !c.Appearance.PromptBorder {
+		t.Fatalf("a file that names appearance.response_status loaded as %+v: %v", c.Appearance, err)
+	}
 	if err := os.WriteFile(path, []byte("version: 3\npredicts: 4096\n"), 0600); err != nil {
 		t.Fatal(err)
 	}

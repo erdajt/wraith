@@ -10,15 +10,7 @@ import (
 // drawConversations renders each leaf with its own viewport, search and selection.
 // a window that floats over the whole screen is left out: it is drawn once the prompt and the rows under it are.
 func (a *App) drawConversations(rows []string, p palette) bool {
-	jobs := a.commandActivity(a.conversation)
-	active := a.activeAnswer(jobs)
 	identity := a.responseIdentity()
-	shineFrame := a.shineFrame(active >= 0)
-	phase := ""
-	if active >= 0 && a.Config.Appearance.ResponseStatus {
-		phase = a.conversation.activity(jobs).text(a.conversation) + a.responseDots()
-	}
-
 	fading := false
 	places := a.windowPlaces()
 	bodyTop := a.geometry().body.y
@@ -80,12 +72,7 @@ func (a *App) drawConversations(rows []string, p palette) bool {
 						message = a.Session.Messages[line.Message]
 					}
 					if message.Role == "assistant" {
-						status := ""
-						if line.Message == active {
-							status = phase
-						}
-						mark := a.workingMark(a.workingFrame(line.Message == active), p)
-						content = messageHeading(identity, message, line.Turn, focused && view.selected == line.Message, max(10, place.width-5), shineFrame, mark, status, p)
+						content = messageHeading(identity, message, line.Turn, focused && view.selected == line.Message, max(10, place.width-5), a.workingMark(0, p), p)
 					}
 				}
 				content = highlightMatches(content, query, p)

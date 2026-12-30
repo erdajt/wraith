@@ -58,6 +58,9 @@ const (
 	yours    = " · waiting for you"
 )
 
+// thinks reports whether the model reasons right now and has said so.
+func (c *conversation) thinks() bool { return c.phase == "thinking" && !c.thinkingSince.IsZero() }
+
 // activity projects current ownership without formatting text during layout.
 func (c *conversation) activity(jobs commandActivity) activitySource {
 	active := c.workingStatus(jobs.here > 0)
