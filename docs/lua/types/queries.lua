@@ -86,6 +86,14 @@ function wraith.sessions.messages(options, callback) end
 ---@param callback fun(ctx: Wraith.Context<Wraith.QueryResult<Wraith.MessageText>>)
 ---@return string query_id
 function wraith.sessions.message(options, callback) end
+---@class Wraith.UserWords private values are references
+---@field words string[] the first thing the user wrote and the last ones, each cut to what fits
+---@field skipped integer how many are left out after the first
+-- what the user asked for where a gate decides on a call. behind wraith.capabilities.sessions_words.
+---@param options {}
+---@param callback fun(ctx: Wraith.Context<Wraith.QueryResult<Wraith.UserWords>>)
+---@return string query_id
+function wraith.sessions.words(options, callback) end
 
 ---@class Wraith.JobMetadata
 ---@field id string

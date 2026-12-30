@@ -28,6 +28,7 @@ all methods take an options table and callback, then return an opaque query ID. 
 | `sessions.get` | `id`, `directory` | one session's metadata |
 | `sessions.messages` | `id`, `revision`, `from`, `limit` | message summaries |
 | `sessions.message` | `id`, `revision`, `index`, `field`, `from`, `limit` | one message text window |
+| `sessions.words` | none | [what the user asked for](#ask-the-model), inside a gate |
 | `jobs.list` | `session`, `directory`, `cursor`, `limit` | paged command metadata and live jobs |
 | `jobs.get` | `id`, `session` | one command's metadata |
 | `jobs.output` | `id`, `session`, `revision`, `from`, `pattern`, `regex`, `ignore_case`, `before`, `after`, `limit` | bounded output page and command metadata |
@@ -267,6 +268,8 @@ the result is `{ text, cut }`. `cut` says that the answer ended at the limit, so
 
 - `held` means that wraith sends nothing at the moment, because the configuration or a required package has not loaded.
 - `provider` means that the provider refused or failed, with its message.
+
+a check of a call needs to know what the user wants. `wraith.sessions.words({}, callback)`, behind `wraith.capabilities.sessions_words`, answers inside a gate or a `prepare` with `{ words, skipped }`: the first thing the user wrote in that conversation, up to 4000 bytes, and the last ones, up to 2000 bytes each and 8000 together. `skipped` counts those left out between them. for an agent they are the words of the conversation it works for, because its own prompt was written by the assistant. notices, answers and what commands printed are never among them, and private values are references. anywhere else it is `refused`.
 
 a request ends with the call it was made in: when the turn is stopped or a gate is gone, it is closed and the callback does not run. `wraith.workspace.cancel` closes it too, and the callback hears `cancelled`.
 

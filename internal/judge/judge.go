@@ -92,7 +92,7 @@ func Request(in Input) []session.Message {
 		fmt.Fprintf(&text, "<%s-%s%s>\n%s\n</%s-%s>\n", name, in.Mark, attributes, strings.TrimRight(body, "\n"), name, in.Mark)
 	}
 
-	shown, skipped := excerpt(in.Messages)
+	shown, skipped := Excerpt(in.Messages)
 	var said strings.Builder
 	for index, message := range shown {
 		number := index + 1
@@ -117,9 +117,9 @@ func Request(in Input) []session.Message {
 	return []session.Message{{Role: "system", Content: Instructions}, {Role: "user", Content: strings.TrimRight(text.String(), "\n")}}
 }
 
-// excerpt keeps the first message, which states the goal, and the most recent ones that fit beside it.
+// Excerpt keeps the first message, which states the goal, and the most recent ones that fit beside it.
 // skipped counts the messages left out between them.
-func excerpt(messages []string) (shown []string, skipped int) {
+func Excerpt(messages []string) (shown []string, skipped int) {
 	if len(messages) == 0 {
 		return nil, 0
 	}

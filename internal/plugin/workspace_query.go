@@ -91,6 +91,7 @@ var workspaceFields = map[string]string{
 	"sessions.get":      "id directory",
 	"sessions.messages": "id revision from limit",
 	"sessions.message":  "id revision index field from limit",
+	"sessions.words":    "",
 	"jobs.list":         "session directory cursor limit",
 	"jobs.get":          "id session",
 	"jobs.output":       "id session revision from pattern regex ignore_case before after limit",

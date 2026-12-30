@@ -2,11 +2,13 @@ package ui
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/erdajt/wraith/internal/judge"
 	"github.com/erdajt/wraith/internal/ollama"
+	"github.com/erdajt/wraith/internal/plugin"
 	"github.com/erdajt/wraith/internal/session"
 )
 
@@ -98,6 +100,22 @@ func (a *App) runPending(decided bool) tea.Cmd {
 		return tea.Batch(cmd, a.notRun(request, "did not run", a.Variables.Redact(a.notice)))
 	}
 	return cmd
+}
+
+// wordsFor is what the user asked for in the conversation whose call a package decides on: the goal and what they said
+// last. a package may show it to the model, so it holds references and nothing the user did not type.
+func (a *App) wordsFor(query plugin.WorkspaceQuery) (map[string]any, error) {
+	asked := a.askedIn(query.Invocation)
+	if asked == nil {
+		return nil, queryFailure{"refused", "the user's words are for a decision on a call"}
+	}
+	var said []string
+	a.within(asked, func() tea.Cmd {
+		said = a.userWords()
+		return nil
+	})
+	words, skipped := judge.Excerpt(said)
+	return map[string]any{"words": slices.Concat([]string{}, words), "skipped": skipped}, nil
 }
 
 // userWords returns what the user typed in this conversation, oldest first, with private values redacted.

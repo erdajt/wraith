@@ -43,7 +43,7 @@ func TestRequestKeepsTheGoalAndTheLatestMessagesWithinItsBudget(t *testing.T) {
 		messages = append(messages, strings.Repeat(string(rune('a'+i)), 1500))
 	}
 	messages = append(messages, "the newest 界"+strings.Repeat("界", 1000))
-	shown, skipped := excerpt(messages)
+	shown, skipped := Excerpt(messages)
 	total := 0
 	for _, message := range shown {
 		total += len(message)

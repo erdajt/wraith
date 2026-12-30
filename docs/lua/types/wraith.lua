@@ -151,6 +151,7 @@ wraith.capabilities = {
 	plugins_named = true,
 	gate_hidden = true,
 	gate_edits = true,
+	sessions_words = true,
 	keymap_default = true,
 	status = true,
 	status_values = true,

@@ -14,6 +14,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/erdajt/wraith/internal/ollama"
 	"github.com/erdajt/wraith/internal/plugin"
+	"github.com/erdajt/wraith/internal/session"
 )
 
 // checkingGate lets a call run when the model says it is safe, and says what it was told otherwise.
@@ -229,4 +230,52 @@ func TestQuestionsToTheModelHaveTheirOwnRoom(t *testing.T) {
 		})
 		return settled(ctx, loop, func() bool { return a.notice == "model: held" })
 	})
+}
+
+// TestAGateHearsWhatTheUserAskedFor in the conversation that made the call, or in the one an agent works for. nobody
+// else's words are among them, and a package hears them only while it decides.
+func TestAGateHearsWhatTheUserAskedFor(t *testing.T) {
+	a := packaged(t)
+	loadPlugins(t, a, gatedTools+`
+wraith.gates.add("check", function(ctx)
+ local id = ctx.invocation.id
+ wraith.sessions.words({}, function(said)
+  wraith.invocation.finish(id, { decision = "deny", text = said.data.result.skipped .. " | " .. table.concat(said.data.result.words, " | ") })
+ end)
+end)
+wraith.commands.create("words", function() wraith.sessions.words({}, function(said) wraith.prompt.set(said.data.error.code) end) end)`)
+	a.Client = a.providerClient(a.Config)
+	modelCalls(a, func(string) string { return "noted" })
+	a.environmentCommand("set TARGET=private.example", false)
+	a.popup = nil
+	a.Session.Messages = []session.Message{
+		{Role: "user", Content: "look at private.example"}, {Role: "assistant", Content: "an answer"}, {Role: "notice", Content: "a notice"},
+		{Role: "user", Content: "an old notice", Evidence: &session.Evidence{Kind: "result"}},
+	}
+	for i := range 6 {
+		a.Session.Messages = append(a.Session.Messages, session.Message{Role: "user", Content: fmt.Sprint(i, " ", strings.Repeat("w", 1900))})
+	}
+	agent := &conversation{Session: session.New(a.Session.Model), Client: a.Client, Info: a.Info, Variables: a.Variables, told: -1}
+	agent.Session.Parent, agent.Session.Provider, agent.Session.Directory = a.Session.ID, a.Session.Provider, a.Session.Directory
+	agent.Session.Messages = []session.Message{{Role: "user", Content: "what the assistant wrote"}}
+	a.background = map[string]*conversation{agent.Session.ID: agent}
+
+	made := map[*conversation]string{}
+	start := func(c *conversation) tea.Cmd {
+		return a.within(c, func() (cmd tea.Cmd) {
+			cmd, made[c] = makes(a, "work", gatedCalls["work"])
+			return cmd
+		})
+	}
+	runWorkspace(t, a, tea.Batch(start(a.shown), start(agent), a.runCommand("words")), func(ctx context.Context, loop func(func() tea.Cmd)) error {
+		return settled(ctx, loop, func() bool {
+			return a.Prompt.String() == "refused" && len(answersTo(a.Session, made[a.shown])) == 1 && len(answersTo(agent.Session, made[agent])) == 1
+		})
+	})
+	for c, id := range made {
+		told := answersTo(c.Session, id)
+		if !strings.HasPrefix(told[0].Content, "2 | look at wraith::TARGET | 2 www") {
+			t.Fatalf("%.300s", told[0].Content)
+		}
+	}
 }
