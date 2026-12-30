@@ -90,7 +90,7 @@ func (c crewed) calls(tool, arguments string) string {
 	c.until("the assistant is free", func() bool { return !c.a.busy && c.a.made() == nil && !c.a.owed() })
 	id, answer := "", ""
 	c.loop(func() tea.Cmd {
-		c.a.toolCalls, c.a.generation, c.a.agentStopped = 0, session.ID(), false
+		c.a.toolCalls, c.a.generation, c.a.agentStopped, c.a.streamStopped = 0, session.ID(), false, false
 		cmd, _ := makes(c.a, tool, arguments)
 		for _, m := range c.a.Session.Messages {
 			if m.Role == "assistant" && m.Call != nil {
