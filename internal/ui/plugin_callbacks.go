@@ -155,7 +155,7 @@ func (a *App) applyPluginResult(m pluginResultMsg) (command tea.Cmd) {
 	previousNotice := a.notice
 	m.Explicit = m.Explicit || onlySays(m.Result.Effects)
 	for _, effect := range m.Result.Effects {
-		m.Explicit = m.Explicit || effect.Name == "surface.apply" || effect.Name == "dialog.open" || effect.Name == "workspace.query" || effect.Name == "workspace.cancel"
+		m.Explicit = m.Explicit || opensConversation(effect) || effect.Name == "surface.apply" || effect.Name == "dialog.open" || effect.Name == "workspace.query" || effect.Name == "workspace.cancel"
 	}
 	background := m.Invocation != "" || m.Event != "" || m.Explicit || m.Resource != nil || m.Lease != ""
 	defer func() {
@@ -280,7 +280,7 @@ func (a *App) applyPluginResult(m pluginResultMsg) (command tea.Cmd) {
 			continue
 		}
 		owned := a.pluginOwns(m)
-		if background && !owned {
+		if background && !owned && !opensConversation(effect) {
 			switch effect.Name {
 			case "notify", "event.emit", "event.dispatch", "schedule.callback", "resource.activate", "resource.release", "surface.apply", "dialog.open", "workspace.query", "workspace.cancel", "status.set", "status.clear", "standins.refresh", "keymap.replay", "terminal.restart", "terminal.send":
 			default:
@@ -525,6 +525,13 @@ func (a *App) pluginTarget() [32]byte {
 // onlySays reports whether a callback has nothing but words for the user, which hold whatever changed meanwhile.
 func onlySays(effects []plugin.Effect) bool {
 	return len(effects) > 0 && !slices.ContainsFunc(effects, func(effect plugin.Effect) bool { return effect.Name != "notify" })
+}
+
+// opensConversation reports whether an effect goes to a conversation by its id. it acts on nothing that is on screen, so
+// a reply that arrives while the callback runs does not take the user's key away.
+func opensConversation(effect plugin.Effect) bool {
+	call, runs := effect.Data.(plugin.CommandCall)
+	return runs && call.Binding.Kind == "native" && call.Binding.Name == "resume" && call.Argument != ""
 }
 
 // pluginTargetFor preserves reader identity when previewing a detached navigation change.

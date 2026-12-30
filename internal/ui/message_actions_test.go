@@ -141,3 +141,23 @@ wraith.commands.create("say", function() wraith.notify("said") end)`)
 		t.Fatal("missing native pane changed navigation")
 	}
 }
+
+// TestAReplyThatArrivesDoesNotKeepAConversationFromOpening when a package opens it by its id at the same moment.
+func TestAReplyThatArrivesDoesNotKeepAConversationFromOpening(t *testing.T) {
+	a := pluginFixture(t, `wraith.commands.create("open", function(ctx)
+	wraith.commands.run("resume", { argument = ctx.argument })
+end, "", { arguments = true })`)
+	other := session.New("test-model")
+	other.Messages = []session.Message{{Role: "user", Content: "from before"}}
+	if err := a.Store.Save(other); err != nil {
+		t.Fatal(err)
+	}
+
+	cmd := a.runCommand("open " + other.ID)
+	a.Session.Messages = []session.Message{{Role: "assistant", Content: "arrived meanwhile"}}
+	a.selected = 0
+	applyPluginEvents(t, a, cmd)
+	if a.Session.ID != other.ID {
+		t.Fatalf("it did not open: %q", a.notice)
+	}
+}
