@@ -33,6 +33,13 @@ var shellActions = map[string]string{"terminal.overlay": "scratch_key", "termina
 // chord is a key that types nothing, as a mapping names it.
 var chord = regexp.MustCompile(`(?i)^<([CAM]-[^<>]+|F\d+)>$`)
 
+// spoken are the words a file may use for true and false where wraith knows that a setting is one of them. a package's
+// setting would be the word.
+var spoken = map[string]bool{
+	"y": true, "Y": true, "yes": true, "Yes": true, "YES": true, "on": true, "On": true, "ON": true,
+	"n": false, "N": false, "no": false, "No": false, "NO": false, "off": false, "Off": false, "OFF": false,
+}
+
 // Unknown says that there is no such setting, or where one is now that a package has taken over.
 func Unknown(path string) error {
 	for _, m := range moved {
@@ -71,6 +78,11 @@ func carryMoved(fields map[string]any) (bool, error) {
 		delete(settings, name)
 		found = true
 
+		if text, _ := value.(string); m.unchosen == "true" || m.unchosen == "false" || name == "auto_share" {
+			if said, word := spoken[text]; word {
+				value = said
+			}
+		}
 		switch {
 		case m.owner == "approval" && value == true:
 			value = "on"
