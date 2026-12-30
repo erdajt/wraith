@@ -23,10 +23,8 @@ wraith.gates.add("ask", function(ctx)
  end)
 end, { attended = true, shares = true })`
 
-// worksOn is an answer that makes one call.
 const worksOn = "```wraith-tool\n{\"tool\":\"extension\",\"name\":\"work\",\"arguments\":{\"key\":\"alpha\"}}\n```"
 
-// slowWork is a tool that may take long to answer.
 const slowWork = `wraith.tools.register("work",{
  description="work for long",inline=true,long=true,
  parameters={type="object",additionalProperties=false,required={"key"},properties={key={type="string"}}},

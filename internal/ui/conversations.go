@@ -14,8 +14,8 @@ import (
 
 const maxBackground = 8
 
-// conversationSpec says how a conversation beside the one on screen starts. Resume names a saved one the
-// conversation on screen started earlier. a fork asked for by a call that is still out ends with it.
+// conversationSpec says how a conversation beside the one on screen starts. a fork asked for by a call that is still
+// out ends with it.
 type conversationSpec struct {
 	Prompt, Notice, Label string
 	Shown, Call           string
@@ -26,7 +26,6 @@ type conversationSpec struct {
 	run                   *session.Run
 }
 
-// errNested refuses to start a conversation from one that was started itself.
 var errNested = queryFailure{"refused", "a conversation another one started cannot start one"}
 
 // canStart says why no conversation can be started now, or not with this prompt and label.
@@ -252,7 +251,6 @@ func (a *App) stopConversation(c *conversation, reason string) {
 	a.unlend()
 }
 
-// tellTime is how long a stopped conversation waits for a package to say how a command of it ended.
 const tellTime = 3 * time.Second
 
 // settle ends a background conversation at its final rest, after a failed step, or once a stop has taken effect. a

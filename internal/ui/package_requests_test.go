@@ -11,8 +11,7 @@ import (
 	"github.com/erdajt/wraith/internal/session"
 )
 
-// adder is a package that adds to every request, and to none while its command said so. it counts how often it is
-// asked.
+// adder adds to every request until its command says so, and counts how often it is asked.
 const adder = `
 package.preload.adder = function() return { setup = function()
  local asked, does = 0, "add"

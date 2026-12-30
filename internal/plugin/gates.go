@@ -8,9 +8,8 @@ import (
 	lua "github.com/yuin/gopher-lua"
 )
 
-// AskedDefinition is a callback that is asked in its turn: a gate, which decides on every call of the assistant before
-// it runs, or one that may add something to every request before it is sent. a gate is attended when it puts calls to
-// the user, who follows the turn then, and shares when a command the user runs by hand is for the assistant as well.
+// AskedDefinition is a callback that is asked in its turn: a gate, or one that may add to a request. a gate is
+// attended when it puts calls to the user, and shares when a command run by hand is for the assistant as well.
 type AskedDefinition struct {
 	Kind, Name, Callback, Owner, Lease string
 	Priority                           int
@@ -18,7 +17,6 @@ type AskedDefinition struct {
 	Attended, Shares                   bool
 }
 
-// maxAsked bounds how many are asked one question.
 const maxAsked = 32
 
 var gateName = regexp.MustCompile(`^[a-z][a-z0-9_.-]{0,63}$`)

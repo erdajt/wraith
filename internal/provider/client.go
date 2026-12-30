@@ -21,8 +21,7 @@ type Client struct {
 	Adapter   Adapter
 	Transform func(context.Context, string, PromptData) (PromptData, error)
 	Variables variables.Snapshot
-	// Withheld says why nothing may be sent now, and is empty when it may.
-	Withheld func() string
+	Withheld  func() string
 	*ollama.Client
 	Profile config.Provider
 	Name    string

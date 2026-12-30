@@ -94,7 +94,6 @@ func (h *Hidden) all() []Entry {
 	return entries
 }
 
-// matcher finds private values in a text, longer ones first.
 type matcher struct {
 	version  int
 	replacer *strings.Replacer

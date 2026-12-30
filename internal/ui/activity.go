@@ -66,8 +66,8 @@ func plain(text string) string {
 	return out.String()
 }
 
-// reason returns why the assistant asked for the command a notice of an older build answers, for the notice directly under
-// the request. the row of a tool brings its own.
+// reason returns why the assistant asked for the command a notice of an older build answers. the row of a tool brings
+// its own.
 func reason(messages []session.Message, i int) string {
 	if i == 0 || messages[i].Evidence == nil || messages[i].Evidence.Tool != "" || messages[i-1].Role != "assistant" {
 		return ""

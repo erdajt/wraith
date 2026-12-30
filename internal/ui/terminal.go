@@ -191,7 +191,7 @@ func (a *App) holder(id string, running *terminal.PTY) string {
 	return ""
 }
 
-// drifted keeps an adrift shell's screen and what became of its text current, so the buffer that adopts it misses nothing.
+// drifted keeps the screen of an adrift shell current, so the buffer that adopts it misses nothing.
 func (a *App) drifted(running *terminal.PTY, output *terminalMsg, paste *pasteMsg) tea.Cmd {
 	at := slices.IndexFunc(a.adrift, func(p *pane) bool { return p.PTY == running })
 	if at < 0 {

@@ -13,14 +13,13 @@ import (
 	"github.com/erdajt/wraith/internal/session"
 )
 
-// savedEdit is a call as the user saved it at the gate of a package, with the tool and the settings they were shown.
 type savedEdit struct {
 	arguments  json.RawMessage
 	definition plugin.ToolDefinition
 	settings   runSettings
 }
 
-// savedText is what the user made of the text a call would write, and the file and the arguments they saw it with.
+// savedText is what the user made of the text a call would write, with the file and the arguments they saw it with.
 type savedText struct {
 	target    string
 	before    session.FileState
@@ -72,7 +71,7 @@ func (a *App) layText(call *pendingCall) error {
 	return err
 }
 
-// unfitEdit is what the user made of a call that cannot run like that. a gate gets it back to let them go on with it.
+// unfitEdit is what the user made of a call that cannot run like that. a gate gets it back.
 type unfitEdit struct {
 	Reason    string          `json:"reason"`
 	Arguments json.RawMessage `json:"arguments,omitempty"`

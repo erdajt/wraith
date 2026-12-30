@@ -20,10 +20,8 @@ import (
 )
 
 // runCall takes the call the assistant asked for one step further: to its gates, and once they allowed it to its
-// start. a compaction that is due comes before anybody decides on a command, since its output has to fit, and is asked
-// about once. a tool answered in place starts when the context has room.
-// nothing is asked about a call or started for it while nothing may be sent: a check may be what is missing.
-// the call never waits for a selection or a menu; the room shrinks when the provider counts more than the estimate.
+// start. a compaction that is due comes first, since the output has to fit. nothing is asked or started while nothing
+// may be sent: a check may be what is missing.
 func (a *App) runCall() tea.Cmd {
 	if a.admission != nil {
 		return nil
@@ -110,7 +108,6 @@ func (a *App) replyRoom() (int, error) {
 	return min(a.Config.Execution.OutputContext, available*3), nil
 }
 
-// runSettings are the private values and the settings a request runs with, read once.
 type runSettings struct {
 	variables        variables.Snapshot
 	directory, shell string
@@ -130,8 +127,7 @@ func (a *App) runSettings() (runSettings, error) {
 	}, nil
 }
 
-// preparedCall is what a call runs with: its tool, its settings and its arguments with the private values in them,
-// taken once before the gates are asked, so what they allowed is what runs.
+// preparedCall is what a call runs with, taken once before the gates are asked, so what they allowed is what runs.
 type preparedCall struct {
 	runSettings
 	runtime    *plugin.Runtime
@@ -216,10 +212,8 @@ func cutReply(text string, limit int) string {
 	return text[:end] + replyCut
 }
 
-// maxHeadline is how long the line may be that names a call on its row, in characters.
 const maxHeadline = 200
 
-// rowKept bounds the detail that is saved with a row.
 const rowKept = 64 << 10
 
 // hideRow hides the private values in what a package shows on a row, and only then cuts it.
@@ -250,14 +244,9 @@ func (a *App) unrecorded(result toolReplyMsg) {
 	}
 }
 
-// finishCall stores the reply of a call that is still the conversation's, then calls the model. the call is not
-// made again: a reply with no room waits for compaction and is shortened if it still does not fit. a change to a
-// file the call proposes is written at once when every hook let it through, and only once. every hook has passed the
-// reply before any of it is kept. the reply is redacted whole before it is cut, so no cut leaves part of a value; a
-// job the call ended gets its notice above it, and one whose end the reply tells is settled in the same save. the row
-// of a single job that goes on gives way to the one that says how it ended. a call the user was asked about does not
-// count toward those a turn may make unasked. the turn waits for the user when every call of the answer says that it
-// may.
+// finishCall stores the reply of a call that is still the conversation's, then calls the model. a reply with no room
+// waits for compaction and is shortened if it still does not fit. a proposed change to a file is written once, after
+// every hook let it through. the reply is redacted whole before it is cut, so no cut leaves part of a value.
 func (a *App) finishCall(result toolReplyMsg) tea.Cmd {
 	a.reconcileCall()
 	call := a.made()
@@ -376,11 +365,9 @@ func (a *App) deferCall() tea.Cmd {
 	return a.raise(a.roomQuestion("compact before the tool's reply?", item{"yes", "yes", "archive and compact"}, item{"no", "no", decline}))
 }
 
-// reconcileCall cancels a call whose privacy snapshot or conversation changed under it. a reply that waited for
-// the user's answer goes with it, question and row: a call that is still wanted is made again and asks again,
-// and one that is not is told to the model. a change of mode leaves a call and its question as they are, and a
-// reply that was kept back holds nothing a change could concern: its call is not made again. neither is one that
-// started a job, or the job would run twice; when its tools are loaded again, the turn goes on without the answer.
+// reconcileCall cancels a call whose privacy snapshot or conversation changed under it. one that is still wanted is
+// made again and asks again. one that started a job is not, or the job would run twice: the turn goes on without its
+// answer.
 func (a *App) reconcileCall() {
 	call := a.made()
 	if call == nil {

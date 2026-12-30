@@ -7,8 +7,8 @@ import (
 	lua "github.com/yuin/gopher-lua"
 )
 
-// StatusValue is what a package publishes under a key of its own beside the status of the workspace. one with a header
-// tone is drawn in the workspace's own header as well.
+// StatusValue is what a package publishes under a key of its own. one with a header tone is in the workspace's header
+// as well.
 type StatusValue struct {
 	Text   string          `json:"text"`
 	Data   json.RawMessage `json:"data,omitempty"`

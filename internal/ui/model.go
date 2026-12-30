@@ -111,7 +111,6 @@ type terminalMsg struct {
 	Open  bool
 }
 
-// App is the workspace.
 type App struct {
 	configEditBase     *config.Config
 	pluginLoadCancel   context.CancelFunc

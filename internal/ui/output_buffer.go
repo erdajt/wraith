@@ -15,15 +15,14 @@ import (
 	"github.com/erdajt/wraith/internal/runner"
 )
 
-// the newest outputBytes of an output are shown, which is all that is kept by default, read anew at most every
-// outputPace.
+// the newest outputBytes of an output are shown, read anew at most every outputPace.
 const (
 	outputBytes = runner.OutputLimit + 2*runner.TailLimit
 	outputPace  = 250 * time.Millisecond
 )
 
-// jobOutput is what a buffer shows of its job under the package's own lines. state tells what the text was made from,
-// seen how much the job had written then, and serial grows with every text. it is not read again before next.
+// jobOutput is what a buffer shows of its job. seen is how much the job had written then, and serial grows with every
+// text.
 type jobOutput struct {
 	text, state string
 	seen        int64
@@ -40,8 +39,8 @@ func (o *jobOutput) version() uint64 {
 	return o.serial
 }
 
-// jobOutputMsg is a text that was read. after its first same bytes, which it shares with the text before it, all but gone
-// characters of that one stay, up to its first kept bytes, and the rest is new.
+// jobOutputMsg is a text that was read. its first same bytes stand already, then all but gone characters of the old
+// text stay up to its first kept bytes.
 type jobOutputMsg struct {
 	output           *jobOutput
 	text, state      string
@@ -115,8 +114,8 @@ func (a *App) readOutputs() tea.Cmd {
 	return tea.Batch(cmds...)
 }
 
-// receiveOutput takes a text that was read and shows it. one that arrives while the user selects in the text before it is
-// read again later.
+// receiveOutput takes a text that was read and shows it. while the user selects in the text before it, it is read
+// again later.
 func (a *App) receiveOutput(m jobOutputMsg) {
 	output := m.output
 	output.reading = false
@@ -213,8 +212,8 @@ func (r *reader) followed() {
 	}
 }
 
-// outputText is everything kept of a job's output: its start and, where that was too much, its end. a character a running
-// job has not written whole is left out.
+// outputText is everything kept of a job's output: its start and, where that was too much, its end. a character a
+// running job has not written whole is left out.
 func outputText(r runner.Record) string {
 	text := r.Output
 	if missed := r.TailOffset - int64(len(r.Output)); r.Truncated && missed > 0 {
@@ -241,8 +240,8 @@ func whole(text string) string {
 	return text
 }
 
-// newestOutput is the part of an output a buffer shows, from the start of a line on unless that would leave out more than
-// half of it, and how much of it stands before what the job wrote after its first seen bytes, which were shown.
+// newestOutput is the part of an output a buffer shows, from the start of a line on unless that would leave out more
+// than half of it, and how much of it was shown before.
 func newestOutput(r runner.Record, seen int64, shown string) (text string, kept int) {
 	if text = outputText(r); strings.HasPrefix(text, shown) {
 		kept = len(shown)

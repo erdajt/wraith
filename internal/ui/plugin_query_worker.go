@@ -21,9 +21,7 @@ import (
 	"github.com/erdajt/wraith/internal/variables"
 )
 
-// workspaceQueryInput is what a workspace query reads outside the ui loop. assistant marks a query made by a tool
-// answered in place or for a conversation: the model reads its result, so it is held to what the model may read, values
-// as references.
+// workspaceQueryInput is what a query reads outside the ui loop. assistant holds it to what the model may read.
 type workspaceQueryInput struct {
 	query     plugin.WorkspaceQuery
 	runtime   *plugin.Runtime

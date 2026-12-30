@@ -7,11 +7,8 @@ import (
 	"github.com/erdajt/wraith/internal/plugin"
 )
 
-// question is what a conversation asks of the user, which is one thing at a time. owner is the feature that asks
-// and label what the status line calls it. row is its line while it waits in the conversation, as in blocks mode.
-// open draws its dialog, answer acts on a choice made there and decline is what leaving it says. whole hides
-// the rest of the screen behind it. safe is the choice it opens on when nobody asked to see it, "view" when it names
-// none, and dialog is set when a package asks.
+// question is the one thing a conversation asks of the user. row is its line while it waits in the conversation, whole
+// hides the rest of the screen, and safe is the choice it opens on when nobody asked to see it.
 type question struct {
 	owner, label, row string
 	safe              string

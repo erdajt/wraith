@@ -15,7 +15,6 @@ import (
 	"github.com/erdajt/wraith/internal/session"
 )
 
-// viewer is a package that shows the output of a job under a line of its own.
 const viewer = `
 package.preload.viewer = function() return { setup = function()
  local buffer, window

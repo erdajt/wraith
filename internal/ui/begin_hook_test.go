@@ -12,7 +12,6 @@ import (
 	"github.com/erdajt/wraith/internal/session"
 )
 
-// preparing is a begin hook that answers when the test says so.
 type preparing struct {
 	times  int
 	ctx    context.Context

@@ -88,7 +88,8 @@ func TestExamplesAndNonAgentRequestsDoNotTriggerIntentRepair(t *testing.T) {
 	}
 }
 
-// TestAnObjectWrittenAgainIsTheAnswer asks once whether an answer that ends with the arguments of a tool meant a request.
+// TestAnObjectWrittenAgainIsTheAnswer asks once whether an answer that ends with the arguments of a tool meant a
+// request.
 func TestAnObjectWrittenAgainIsTheAnswer(t *testing.T) {
 	t.Parallel()
 	client := New(config.Default())

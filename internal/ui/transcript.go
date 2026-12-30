@@ -30,11 +30,9 @@ func (a *App) transcript(w int) []rendered {
 	return a.windowTranscript(a.conversationView, w, a.focus == "chat")
 }
 
-// windowTranscript renders one view without borrowing another window's navigation state.
-// only thinking is drawn muted, whatever follows the assistant's text; only its fences are numbered.
-// every queued row has its own source line, so a cursor resting on one stays there when the view is rebuilt.
-// a wrapped row hangs under its text: its Indent is how many leading cells hold no source text, and its Cell the
-// source cell of what follows them. a request that waits for the user in blocks mode is the last row.
+// windowTranscript renders one view without borrowing another window's navigation state. every queued row has its own
+// source line, so a cursor resting on one stays there. a wrapped row hangs under its text: Indent is how many leading
+// cells hold no source text, and Cell the source cell of what follows them.
 func (a *App) windowTranscript(view *conversationView, w int, focused bool) []rendered {
 	p := a.Config.Palette()
 	if view.surface != nil {

@@ -12,7 +12,6 @@ import (
 	"github.com/erdajt/wraith/internal/session"
 )
 
-// runsByHand is a package with a command that runs what the user typed as their own.
 const runsByHand = `
 wraith.commands.create("own", function(ctx)
 	wraith.jobs.start({ command = ctx.argument, own = true }, function(started)

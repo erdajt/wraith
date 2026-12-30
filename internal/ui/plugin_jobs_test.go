@@ -19,8 +19,7 @@ import (
 	"github.com/erdajt/wraith/internal/session"
 )
 
-// starter is a package that starts what its command is given and says when it was refused, and a tool that does the
-// same.
+// starter starts what its command or its tool is given and says when it was refused.
 const starter = `
 package.preload.starter = function() return { setup = function()
  wraith.events.on("jobs_changed", function(ctx)

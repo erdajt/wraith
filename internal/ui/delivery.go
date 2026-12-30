@@ -7,9 +7,8 @@ import (
 	"github.com/erdajt/wraith/internal/session"
 )
 
-// delivery is something that ended beside the turn. its conversation is told once, under its id, when it is ready.
-// tell reports whether the model is owed a call for it, and whether that starts a turn of its own. what the user asked
-// for is answered also after they stopped the turn, and in a conversation that never had one.
+// delivery is something that ended beside the turn. its conversation is told once. what the user asked for is answered
+// also after they stopped the turn.
 type delivery struct {
 	id     string
 	ready  bool

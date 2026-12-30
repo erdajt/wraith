@@ -15,29 +15,24 @@ import (
 	"github.com/erdajt/wraith/internal/session"
 )
 
-// gateRounds is how many versions of the arguments of one call may be put before the gates.
 const gateRounds = 4
 
-// gateEdits is how often the user may change one call. it ends a gate that says so without end, not a person.
+// gateEdits ends a gate that asks for changes without end, not a person.
 const gateEdits = 64
 
-// gateRestarts is how often a call goes back to its first gate because something changed under it.
 const gateRestarts = 8
 
-// refusalsInARow is how many answers in a row end a turn when all they asked for was refused without the user. nothing
-// else would end one whose assistant asks for the same thing again and again.
+// refusalsInARow ends a turn whose assistant asks for the same refused thing again and again.
 const refusalsInARow = 4
 
-// gate decides whether a call of the assistant runs. with no gate every call runs. decide is asked on the event
-// loop and answers through settle, at once or whenever it is ready; its context ends when its answer is no longer
-// waited for. a gate that was replaced has another revision.
+// gate decides whether a call of the assistant runs. decide is asked on the event loop and may settle later; its
+// context ends when its answer is no longer waited for. a gate that was replaced has another revision.
 type gate struct {
 	name     string
 	decide   func(ctx context.Context, call *pendingCall, settle func(decision, error) tea.Cmd) tea.Cmd
 	revision string
 }
 
-// gateID tells one gate from another, and from what it was before it was replaced.
 type gateID struct{ name, revision string }
 
 // gateIDs lists the gates there are now for a call, in the order they are asked.
@@ -50,11 +45,9 @@ func (a *App) gateIDs(call *pendingCall) []gateID {
 	return ids
 }
 
-// decision is what a gate says of a call: allow, deny, stop, which ends the turn too, or replace, which puts other
-// arguments before every gate again. asked says that the user decided, and failed why a tool could not be called.
-// change puts the text the user saved in the editor in place of the one the call would write.
-// prompt is what the user said instead, and is sent once the turn has ended. hidden lets the call run without showing
-// the assistant what it returns, and rest lets the turn wait for the user after it.
+// decision is what a gate says of a call. stop ends the turn too, and replace puts other arguments before every gate
+// again. hidden keeps the output from the assistant, rest lets the turn wait for the user, and prompt is sent once it
+// has ended.
 type decision struct {
 	Verdict     string
 	Arguments   json.RawMessage
@@ -73,9 +66,8 @@ type decision struct {
 // refuses reports an answer after which the call does not run, whatever changes before it is acted on.
 func (d decision) refuses() bool { return d.Verdict == "deny" || d.Verdict == "stop" }
 
-// gating is how far a call has come with the gates it began with. asking is set while one has not answered, answer
-// holds what it said until the conversation is free. invocation is the package's side of an open question. fitted says
-// that a compaction that was due came before it.
+// gating is how far a call has come with the gates it began with. asking is set while one has not answered, and answer
+// holds what it said until the conversation is free.
 type gating struct {
 	asked, hidden bool
 	rest          bool

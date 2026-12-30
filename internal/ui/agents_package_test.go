@@ -20,8 +20,8 @@ import (
 	"github.com/erdajt/wraith/internal/session"
 )
 
-// agentsApp loads the agents package the release ships, or the working copy a developer names, before a server that
-// answers every prompt with its own words and what wraith says with "noted". one told to take its time stays open, and one told to break off fails.
+// agentsApp loads the agents package before a server that answers every prompt with its own words and what wraith says
+// with "noted". one told to take its time stays open, and one told to break off fails.
 func agentsApp(t *testing.T, options, more string, roots ...plugin.PackageRoot) *App {
 	t.Helper()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -71,7 +71,6 @@ func agentsRoot(t *testing.T) plugin.PackageRoot {
 	return shippedRoot(t, "agents", "WRAITH_AGENTS_SOURCE", "wraith.agents")
 }
 
-// crewed is a running workspace with agents in it.
 type crewed struct {
 	*testing.T
 	a    *App
@@ -411,7 +410,8 @@ func TestTheUserGoesThroughTheirAgents(t *testing.T) {
 	})
 }
 
-// TestTheKeysOfTheAgentsPackageAreSettings names the ones that cannot be used in one notice and applies a change at once.
+// TestTheKeysOfTheAgentsPackageAreSettings names the ones that cannot be used in one notice and applies a change at
+// once.
 func TestTheKeysOfTheAgentsPackageAreSettings(t *testing.T) {
 	a := agentsApp(t, `{ next_key = "alt+nothing", previous_key = "alt+a" }`, slowly("keymap.release"))
 	held := func(key string) bool { return a.keymaps.Lookup("chat.normal", []string{key}).Exact }

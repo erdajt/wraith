@@ -34,15 +34,12 @@ var moved = []struct{ from, owner, name, unchosen string }{
 	{"keys.env_scope", "veil", "scope_key", "g"},
 }
 
-// shellActions are actions a key could be mapped to before the shells were a package's, with the setting for that key.
-// a mapping the setting cannot stand for shows the shell used last.
+// shellActions are actions of keys before the shells were a package's, with the setting that key has now.
 var shellActions = map[string]string{"terminal.overlay": "scratch_key", "terminal.side": "side_key"}
 
-// chord is a key that types nothing, as a mapping names it.
 var chord = regexp.MustCompile(`(?i)^<([CAM]-[^<>]+|F\d+)>$`)
 
-// spoken are the words a file may use for true and false where wraith knows that a setting is one of them. a package's
-// setting would be the word.
+// spoken are the words yaml may use for true and false. for the setting of a package they would be texts.
 var spoken = map[string]bool{
 	"y": true, "Y": true, "yes": true, "Yes": true, "YES": true, "on": true, "On": true, "ON": true,
 	"n": false, "N": false, "no": false, "No": false, "NO": false, "off": false, "Off": false, "OFF": false,
@@ -169,7 +166,6 @@ func carryMoved(fields map[string]any) (bool, error) {
 	return found, nil
 }
 
-// plain is a time as a package reads it.
 var plain = regexp.MustCompile(`^(\d+(\.\d*)?(h|m|s|ms))+$`)
 
 // bounded brings a time an older build accepted into what a package takes: up to a day, no finer than a millisecond.

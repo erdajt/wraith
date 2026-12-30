@@ -21,9 +21,7 @@ type commandCaptureReceipt struct {
 	owner    *conversation
 }
 
-// commandCaptureWork is one command whose named outputs are kept, from before it starts until they are observed. what
-// it is for says whether it is still wanted, takes it over once it runs, and hears why it did not start and whether it
-// was still wanted then, each within the conversation that asked.
+// commandCaptureWork is one command whose named outputs are kept, from before it starts until they are observed.
 type commandCaptureWork struct {
 	record               runner.Record
 	timeout              time.Duration

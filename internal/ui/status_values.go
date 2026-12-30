@@ -8,7 +8,6 @@ import (
 	"github.com/erdajt/wraith/internal/plugin"
 )
 
-// publishedValue is what a package published, for as long as it stays loaded.
 type publishedValue struct {
 	plugin.StatusValue
 	runtime      *plugin.Runtime

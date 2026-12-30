@@ -10,14 +10,12 @@ import (
 	"github.com/erdajt/wraith/internal/session"
 )
 
-// tellKind gives a conversation a message of a package, once.
 const tellKind = "conversations.tell"
 
-// maxNews bounds what may wait to be told to one conversation.
 const maxNews = 32
 
 // packageNews is what a package has for a conversation until that is saved with it. it is kept by the id of the
-// session, because the conversation it belongs to can be replaced and opened again meanwhile.
+// session, since the conversation can be replaced and opened again meanwhile.
 type packageNews struct {
 	state *workspaceQueryState
 	id    string

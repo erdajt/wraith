@@ -15,8 +15,8 @@ import (
 	"github.com/erdajt/wraith/internal/session"
 )
 
-// crew runs conversations of its own: its command asks for one thing and publishes the answer, its tool starts one with
-// a copy of what the assistant knows.
+// crew runs conversations of its own: its command asks for one thing, its tool starts one with what the assistant
+// knows.
 const crew = `
 package.preload.crew = function() return { setup = function()
  local asked = 0
@@ -52,7 +52,6 @@ package.preload.crew = function() return { setup = function()
 end } end
 wraith.plugins.load("crew")`
 
-// crewAnswer is the last answer the crew got.
 type crewAnswer struct {
 	Asked                 int
 	ID, Run, Status, Code string

@@ -19,13 +19,9 @@ type StreamUpdate struct {
 	Problem  string
 }
 
-// ChatWithRepair streams validated responses with up to three corrective retries for invalid references or actions.
-// every request of an answer is held to the same rules before any is taken up, and the answer kept shows the right
-// fence where the stream showed the other. the correction reads as the application speaking, not the user.
-// calls a model writes into its text are taken out here, so whoever reads the stream sees text and calls whatever the
-// model can do. an answer that ends early keeps its text and none of its requests; one that stays wrong after the
-// retries is returned as it was written, to be read. an openai-compatible server that refuses tools is asked again
-// without them, once, and when it takes that is offered none for the model again.
+// ChatWithRepair streams validated responses with up to three corrective retries. an answer that ends early keeps its
+// text and none of its requests; one that stays wrong is returned as it was written, to be read. a server that refuses
+// tools is asked again without them, and offered none for that model from then on.
 func (c *Client) ChatWithRepair(ctx context.Context, request ollama.Request, emit func(StreamUpdate)) (ollama.Response, error) {
 	request, err := c.transformRequest(ctx, request)
 	if err != nil {

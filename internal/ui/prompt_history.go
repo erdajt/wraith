@@ -40,9 +40,8 @@ func (a *App) beginFiles(admitted context.Context, settle func(beginning, error)
 	return a.next()
 }
 
-// finishPromptHistory answers for the prompts the history was read for, if they still wait. what is known about it
-// counts from here on: results of commands that waited for it are told with the prompts. when another conversation of the
-// same root changed it meanwhile it is read again.
+// finishPromptHistory answers for the prompts the history was read for, if they still wait. when another conversation
+// of the same root changed it meanwhile it is read again.
 func (a *App) finishPromptHistory(m promptHistoryMsg) tea.Cmd {
 	if !a.retireHistory(m.read) {
 		return nil
@@ -129,7 +128,6 @@ func loadHistoryRoot(ctx context.Context, request *historyOperation) (session.Fi
 	return history, result
 }
 
-// rootReads bounds how often a root is read until nobody saved it meanwhile.
 const rootReads = 8
 
 // readRoot reads a root with the file it was read from, whole and unchanged. there is no file when it was never saved.

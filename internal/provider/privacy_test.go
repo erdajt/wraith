@@ -331,7 +331,8 @@ func TestStructuredEvidenceSurvivesProviderRedaction(t *testing.T) {
 	}
 }
 
-// TestAPrivateValueInTheDescriptionOfAToolSendsNothing nor one in its name, and says which tool, instead of changing what the tool takes.
+// TestAPrivateValueInTheDescriptionOfAToolSendsNothing nor one in its name, and says which tool, instead of changing
+// what the tool takes.
 func TestAPrivateValueInTheDescriptionOfAToolSendsNothing(t *testing.T) {
 	for value, why := range map[string]string{"concrete": "the description of the tool request_command", "request_command": "the name of a tool; give it another value"} {
 		client := New(config.Default())

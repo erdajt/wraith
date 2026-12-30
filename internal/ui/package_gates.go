@@ -14,15 +14,13 @@ import (
 	"github.com/erdajt/wraith/internal/plugin"
 )
 
-// packageReplyMsg is what a package answered to a question of the workspace, or why it did not.
 type packageReplyMsg struct {
 	answered func(json.RawMessage, error) tea.Cmd
 	data     json.RawMessage
 	err      error
 }
 
-// callDetails is what a call would do, as its gates are shown it: what a command would run with, or what the tool
-// itself found out before.
+// callDetails is what a call would do, as its gates are shown it.
 type callDetails struct {
 	Kind       string `json:"kind"`
 	Text       string `json:"text"`
@@ -37,8 +35,8 @@ type callDetails struct {
 	New        bool   `json:"new,omitempty"`
 }
 
-// gateData is a call as a gate of a package sees it. private values are references: what a gate is told may leave the
-// program, and what it answers goes to the assistant.
+// gateData is a call as a gate of a package sees it. private values are references, since what a gate is told may
+// leave the program.
 type gateData struct {
 	ID          string          `json:"id"`
 	Tool        string          `json:"tool"`
@@ -228,7 +226,6 @@ func (a *App) gateData(call *pendingCall) ([]byte, error) {
 	return json.Marshal(data)
 }
 
-// gateText bounds what a gate says to the assistant and on the row, in characters.
 const gateText = 2000
 
 // bounded hides the private values in a text a package wrote, and only then cuts it, so that no part of one stays.

@@ -11,7 +11,6 @@ import (
 	"github.com/erdajt/wraith/internal/variables"
 )
 
-// publisher is a package that publishes a value when it is set up and with its command.
 const publisher = `
 package.preload.publisher = function() return { setup = function()
  wraith.status.set("mode", { text = "on private.example", data = { n = 1, at = "private.example\27[31m" } })

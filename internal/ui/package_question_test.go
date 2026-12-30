@@ -367,7 +367,6 @@ wraith.tools.register("choose", {
 	}
 }
 
-// showing is a gate that shows what it asks about, longer than any screen, and lets the user read it in full.
 const showing = `
 wraith.gates.add("approval", function(ctx)
  local lines = { "the command", "  " .. ctx.data.arguments.key .. ("  word"):rep(60) }

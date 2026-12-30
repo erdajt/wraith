@@ -14,7 +14,6 @@ import (
 // what older builds wrote into the text of an answer is read here: a command in a block of its own, and a tool with its
 // fields beside its name.
 
-// CommandTool is the name of the call that asks for a shell command.
 const CommandTool = "request_command"
 
 type CommandRequest struct {
@@ -25,7 +24,6 @@ type CommandRequest struct {
 	Title      string `json:"title,omitempty"`
 }
 
-// earlierRequest is a request of a tool with its fields beside its name.
 type earlierRequest struct {
 	ToolRequest
 	ID     string `json:"id,omitempty"`

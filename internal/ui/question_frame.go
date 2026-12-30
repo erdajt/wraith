@@ -12,7 +12,6 @@ import (
 	"github.com/rivo/uniseg"
 )
 
-// paper is what the rows of a body depend on besides its text.
 type paper struct {
 	width  int
 	colors palette

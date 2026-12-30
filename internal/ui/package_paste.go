@@ -9,10 +9,8 @@ import (
 	"github.com/erdajt/wraith/internal/terminal"
 )
 
-// pasteKind puts a text of a package on the line of a shell, where the user sees it before running it.
 const pasteKind = "terminals.paste"
 
-// pasteTime is how long a shell may take to show an empty line before a text is taken back.
 const pasteTime = 3 * time.Second
 
 type pasteMsg struct {

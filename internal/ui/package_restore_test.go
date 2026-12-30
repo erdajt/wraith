@@ -11,7 +11,6 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 )
 
-// putsBack is a package that puts files back when the user asks, and has a tool that would like to.
 const putsBack = `
 local function restore()
  wraith.files.restore({}, function(ctx)

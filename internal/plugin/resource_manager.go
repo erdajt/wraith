@@ -99,7 +99,7 @@ func (m *resourceManager) reserve(owner, kind string, work resourceWork) (string
 	return id, nil
 }
 
-// ErrReleased says that a resource is gone, as one its owner released before the workspace came to start it.
+// ErrReleased is also what a resource gives whose owner released it before the workspace came to start it.
 var ErrReleased = errors.New("resource no longer exists")
 
 // activate starts a reserved operation once after the host accepts its action chain.

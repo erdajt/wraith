@@ -233,7 +233,7 @@ func TestTheHistoryShowsTheTimeOfTheUser(t *testing.T) {
 	}
 }
 
-// TestALongHistoryIsListed to its end with long commands, of which a row shows the start without what a terminal acts on.
+// TestALongHistoryIsListed to its end with long commands, of which a row shows the start without control characters.
 func TestALongHistoryIsListed(t *testing.T) {
 	a := jobsPageApp(t, `{ tools = false, strip = false }`)
 	command := "\x1b[31mecho\a " + strings.Repeat("é long ", 190)

@@ -13,13 +13,11 @@ import (
 	"unicode/utf8"
 )
 
-// maxTold bounds what a package tells the assistant of the private values.
 const maxTold = 32 << 10
 
 var markerPattern = regexp.MustCompile(`wraith::[A-Z_][A-Z0-9_]*`)
 
-// Snapshot is what a conversation knows of private values: the ones it can fill in, and all that are hidden. a package
-// that provides them words what the assistant is told of them.
+// Snapshot is what a conversation knows of private values: the ones it can fill in, and all that are hidden.
 type Snapshot struct {
 	hidden  *Hidden
 	matcher *atomic.Pointer[matcher]

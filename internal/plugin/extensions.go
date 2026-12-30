@@ -17,14 +17,9 @@ type ProviderDefinition struct {
 	Calls                           bool
 }
 
-// ToolDefinition binds a model-visible schema to one approved asynchronous handler.
-// an Inline tool is answered in place: no approval, no job, and its result is the reply the model reads.
-// a FreeText tool takes text that is not the model's own to vouch for, such as a file's: a reference to a
-// variable nobody set stays as it is written there, where any other tool's call is refused for it.
-// a tool that takes References gets them as they are written, not the private values, and a Long one may keep its
-// call open for a day. one that Hides keeps its answer to what the assistant may know when a gate hides the output. all
-// three are for tools answered in place. a tool of the user's Own conversation is not there in one
-// that another conversation started.
+// ToolDefinition binds a schema the model sees to one handler. an Inline tool answers in place, a FreeText one keeps
+// references nobody set as they are written, one that takes References never sees a private value, and one that Hides
+// says what may be told when a gate hides its answer. Own keeps it out of conversations another one started.
 type ToolDefinition struct {
 	Name, Description, Owner, Lease, Callback, Approval string
 	Prepare                                             string
@@ -56,7 +51,6 @@ type Row struct {
 	Facts  []string `json:"facts"`
 }
 
-// MaxFacts bounds the facts under the detail of a row.
 const MaxFacts = 16
 
 // Validate checks what a package shows on a row before its host waits with it.

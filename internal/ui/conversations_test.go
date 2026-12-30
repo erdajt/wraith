@@ -45,7 +45,6 @@ func replies(a *App, reply func(all string) string) *[]string {
 	return &seen
 }
 
-// conversationReport is what a conversation beside the user's own came to.
 type conversationReport struct{ Session, Name, Reply, Reason, Notice string }
 
 // startConversation starts a conversation as a package does, without one.

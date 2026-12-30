@@ -16,7 +16,6 @@ import (
 	"github.com/erdajt/wraith/internal/session"
 )
 
-// workspaceScan is the records a listing has not looked at yet, the last written first.
 type workspaceScan struct {
 	ids        []string
 	runtime    *plugin.Runtime

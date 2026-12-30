@@ -45,7 +45,6 @@ func statuslineFixture(t *testing.T, source string) *App {
 	return a
 }
 
-// manual loads the package that says who decides on a call.
 const manual = `wraith.plugins.load("wraith.approval", { mode = "manual" }, { name = "approval" })`
 
 // starts runs the workspace until the package that says who decides has published its mode and no callback is out, so

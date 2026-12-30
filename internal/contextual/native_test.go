@@ -10,7 +10,6 @@ import (
 	"github.com/erdajt/wraith/internal/session"
 )
 
-// commandDefinition is the tool a package registers to run commands.
 var commandDefinition = modeltool.Definition{Name: CommandTool, Parameters: json.RawMessage(`{"type":"object","additionalProperties":false,"required":["command","reason"],"properties":{"title":{"type":"string"},"command":{"type":"string"},"reason":{"type":"string"},"background":{"type":"boolean"},"notify":{"type":"boolean"}}}`)}
 
 // offering is a request that offers commands and the given tools.
@@ -47,7 +46,6 @@ func storedCommand(content string) (*CommandRequest, error) {
 	return Command(*call)
 }
 
-// commandTools is the function a model is given to ask for a command.
 var commandTools = []ollama.Tool{{Function: ollama.Function{Name: CommandTool}}}
 
 func TestNativeRequestsUseCanonicalActionValidation(t *testing.T) {

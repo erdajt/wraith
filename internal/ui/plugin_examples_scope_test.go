@@ -13,7 +13,6 @@ import (
 	"github.com/erdajt/wraith/internal/session"
 )
 
-// shellTool says which command it would run, and runs nothing.
 const shellTool = `wraith.tools.register("shell", {
  description = "run a command", inline = true, approval = "required",
  parameters = { type = "object", properties = { command = { type = "string" }, background = { type = "boolean" }, timeout_ms = { type = "integer" } } },

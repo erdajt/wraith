@@ -11,7 +11,6 @@ import (
 	"github.com/erdajt/wraith/internal/editor"
 )
 
-// maxFences bounds what one list of the code blocks on screen holds.
 const maxFences = 500
 
 // fenceID names a code block by its place and its text, so that it means nothing once either changed.

@@ -9,8 +9,8 @@ import (
 	"github.com/erdajt/wraith/internal/session"
 )
 
-// pendingCall is one call of the last answer that has not been handed on yet. the calls of an answer are taken
-// up one at a time, in their order: only the first can be taken, and those behind it wait.
+// pendingCall is one call of the last answer that has not been handed on. only the first is taken up, the ones behind
+// it wait.
 type pendingCall struct {
 	session.Call
 	taken    bool

@@ -19,7 +19,6 @@ import (
 	"github.com/erdajt/wraith/internal/variables"
 )
 
-// unreplaying is a package provider that is given earlier calls as text.
 type unreplaying struct{ Adapter }
 
 func (unreplaying) Replays() bool { return false }

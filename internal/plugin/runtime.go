@@ -61,12 +61,9 @@ type Manifest struct {
 	Callbacks      []string
 	Overridden     []string
 	Diagnostics    []string
-	// PackageKeys are the mappings of Config.Keymaps that are a package's and not the user's.
-	PackageKeys []keymap.Binding
-	// Unready says why nothing may be sent with this configuration, and is empty when something may. Installing says
-	// that it only waits for a package that is still being installed.
-	Unready    string
-	Installing bool
+	PackageKeys    []keymap.Binding
+	Unready        string
+	Installing     bool
 }
 
 type Effect struct {

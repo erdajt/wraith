@@ -7,10 +7,8 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 )
 
-// deferredChange is something the user asked for while the assistant was answering and that has to wait for it:
-// a change to what the model is or reads, or a command that replaces the conversation being answered.
-// rest waits until nothing of the conversation runs, turn also for the requests its turn still sends by itself; free
-// also waits for an open request and any dialog.
+// deferredChange waits for the answer being written. rest waits until nothing of the conversation runs, turn also for
+// the requests the turn still sends by itself, and free also for an open request and any dialog.
 type deferredChange struct {
 	key, said string
 	rest      bool

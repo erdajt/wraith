@@ -12,7 +12,6 @@ type EditText struct {
 	Language string `json:"language"`
 }
 
-// ErrEditTooLarge is returned for a text that has no room in a callback.
 var ErrEditTooLarge = errors.New("a text to edit takes at most 512 kib and its language 64 bytes")
 
 // maxEditText leaves room for the text, escaped, beside the workspace in the callback that gets it back.

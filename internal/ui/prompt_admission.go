@@ -22,8 +22,8 @@ type promptAdmission struct {
 	withdraw context.CancelFunc
 }
 
-// beginHook takes part before prompts are saved. it prepares, then settles once: with what it adds to them, or with an
-// error that keeps the words for another try. its context ends when its answer is no longer waited for.
+// beginHook takes part before prompts are saved. it settles once: with what it adds to them, or with an error that
+// keeps the words for another try.
 type beginHook func(ctx context.Context, settle func(beginning, error) tea.Cmd) tea.Cmd
 
 // beginning adds to the conversation about to be saved with its new prompts, and returns what follows that save.

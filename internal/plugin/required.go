@@ -8,8 +8,8 @@ import (
 	lua "github.com/yuin/gopher-lua"
 )
 
-// requirement is a package nothing is sent without, as the package manager knows it. plugin is its name in
-// plugins.list when it is loaded, problem why it could not be, and disabled that the user turned it off by name.
+// requirement is a package nothing is sent without. problem says why it could not be loaded, disabled that the user
+// turned it off by name.
 type requirement struct {
 	Name       string `json:"name"`
 	Plugin     string `json:"plugin"`

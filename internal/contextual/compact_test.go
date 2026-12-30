@@ -39,7 +39,6 @@ func (f *fakeChat) Chat(_ context.Context, r ollama.Request, _ func(ollama.Respo
 	return ollama.Response{Done: true, Reason: reason, Message: session.Message{Content: text}}, nil
 }
 
-// heard keeps what the archivist and the auditor were given.
 type heard struct {
 	fakeChat
 	said string

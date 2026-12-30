@@ -21,7 +21,6 @@ const (
 	thinkingRoom = 1024
 )
 
-// queryFailure is why a package gets no answer, under a code of its own and with private values taken out of the text.
 type queryFailure struct{ code, text string }
 
 func (f queryFailure) Error() string { return f.text }

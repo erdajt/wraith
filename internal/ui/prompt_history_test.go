@@ -116,8 +116,8 @@ func TestMissingReferencedHistoryCannotBecomeFresh(t *testing.T) {
 	}
 }
 
-// TestDormantRootReferenceRejectsInterveningSessionSave reads the root again that left the workspace, and refuses one that
-// was saved while it was read.
+// TestDormantRootReferenceRejectsInterveningSessionSave reads the root again that left the workspace, and refuses one
+// that was saved while it was read.
 func TestDormantRootReferenceRejectsInterveningSessionSave(t *testing.T) {
 	a := fixture(t)
 	seen := modelCalls(a, func(string) string { return "done" })

@@ -77,7 +77,6 @@ func (a *App) receiptJob(record runner.Record) tea.Cmd {
 	return nil
 }
 
-// jobWait is how long a turn waits for a tool that runs as a job before it goes on without it.
 const jobWait = 2 * time.Minute
 
 // detachAwaited moves a command the agent turn has waited on for too long to the background.

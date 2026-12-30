@@ -37,7 +37,6 @@ func terminalText(s *terminal.Screen) string {
 	return strings.TrimRight(strings.Join(append(lines, line.String()), "\n"), "\n")
 }
 
-// bufferLine is the longest line a buffer of an extension holds.
 const bufferLine = 64 << 10
 
 // newestLines are the last lines of text within limit, a longer line than a buffer holds in pieces.
@@ -69,7 +68,6 @@ func encodedLength(line string) int {
 	return len(line) + strings.Count(line, `"`) + strings.Count(line, `\`) + strings.Count(line, "\t")
 }
 
-// snapshotHeading is the room a package has for its own words beside what a shell printed.
 const snapshotHeading = 160
 
 // sharedShell is what a shell has printed as the assistant may read it: the newest of it that one notice holds, from

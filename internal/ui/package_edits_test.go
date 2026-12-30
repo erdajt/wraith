@@ -10,8 +10,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 )
 
-// savingGate answers with what the user made of a call, one text after the other, and lets a call run that is what they
-// saved.
+// savingGate answers with what the user made of a call, and lets one run that is what they saved.
 const savingGate = `
 local edits, told = { %s }, false
 wraith.gates.add("approval", function(ctx)

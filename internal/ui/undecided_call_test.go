@@ -9,7 +9,6 @@ import (
 	"github.com/erdajt/wraith/internal/session"
 )
 
-// inspected are the arguments of a call to the echo extension.
 const inspected = `{"message":"alpha"}`
 
 // echoing is a conversation in the middle of a turn whose assistant has the echo extension.

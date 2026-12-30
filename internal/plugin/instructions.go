@@ -9,7 +9,6 @@ import (
 	lua "github.com/yuin/gopher-lua"
 )
 
-// Instruction is a text a package adds to what the assistant is told in every conversation.
 type Instruction struct {
 	ID, Text, Owner string
 	Order           int

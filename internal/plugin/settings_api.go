@@ -11,8 +11,7 @@ import (
 	lua "github.com/yuin/gopher-lua"
 )
 
-// Setting is something a package lets the user choose. its value is in the configuration under packages, where the
-// default stands as long as nobody chose.
+// Setting is something a package lets the user choose. the default stands as long as nobody chose.
 type Setting struct {
 	Package, Name, Description, Owner string
 	Default                           any
@@ -25,7 +24,6 @@ type SettingChange struct {
 	Save  bool
 }
 
-// maxSettings bounds the settings of all packages together.
 const maxSettings = 256
 
 // Path is where the configuration holds the setting.

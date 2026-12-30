@@ -60,7 +60,6 @@ type Record struct {
 	CallName string `json:"call_name,omitempty"`
 	Changed  string `json:"changed,omitempty"`
 
-	// Owner is the package that started the job, Data what it wrote down about it, and Writes the files it named.
 	Owner  string          `json:"owner,omitempty"`
 	Data   json.RawMessage `json:"data,omitempty"`
 	Writes []string        `json:"writes,omitempty"`

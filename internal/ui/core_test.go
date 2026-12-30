@@ -139,12 +139,11 @@ func TestAnEndOnScreenIsNotToldTwice(t *testing.T) {
 // what is left reads what older builds saved, and asks the manager for its own page.
 func TestTheCoreNamesNoPackage(t *testing.T) {
 	allowed := map[string]string{
-		"config/moved.go":         "approval rift statusline agents tasks veil",
-		"contextual/earlier.go":   "request_command task_output task_search task_stop",
-		"ui/plugin_reload.go":     "shroud",
-		"plugin/extension_api.go": "approval",
-		"session/session.go":      "agents",
-		// a word here, not the package
+		"config/moved.go":             "approval rift statusline agents tasks veil",
+		"contextual/earlier.go":       "request_command task_output task_search task_stop",
+		"ui/plugin_reload.go":         "shroud",
+		"plugin/extension_api.go":     "approval",
+		"session/session.go":          "agents",
 		"contextual/compact_retry.go": "tasks",
 	}
 	a := fixture(t)

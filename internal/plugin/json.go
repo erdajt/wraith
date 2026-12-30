@@ -89,7 +89,6 @@ func (e *engine) installJSON(api *lua.LTable) {
 	api.RawSetString("json", methods)
 }
 
-// usualJSON is what a document may take without options.
 var usualJSON = jsonLimits{depth: 32, nodes: 16384, bytes: 1 << 20}
 
 // jsonLimitsOf reads the options of a call. they may raise the usual limits up to a fixed one.

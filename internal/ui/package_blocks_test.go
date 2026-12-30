@@ -10,7 +10,6 @@ import (
 	"github.com/erdajt/wraith/internal/session"
 )
 
-// picksBlocks is a package that lists code blocks, reads one and hears which row was opened.
 const picksBlocks = `
 local listed = {}
 wraith.commands.create("pick", function(ctx)

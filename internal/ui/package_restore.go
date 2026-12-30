@@ -4,7 +4,6 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 )
 
-// restoreKind puts the files of the last recorded turn back for a package.
 const restoreKind = "files.restore"
 
 // startRestore puts back the files of the conversation on screen. it waits for a reply that is being written, and

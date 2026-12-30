@@ -53,8 +53,8 @@ func UnclearIntent(content string, offers []ollama.Offer) error {
 	return nil
 }
 
-// argumentsOf names the offered tool whose arguments an object is, if it is only one. a tool that needs a single field is
-// left out: an object with that field may be anything.
+// argumentsOf names the offered tool whose arguments an object is, if it is only one. a tool that needs a single field
+// is left out: an object with that field may be anything.
 func argumentsOf(object string, offers []ollama.Offer) string {
 	name := ""
 	for _, offer := range offers {

@@ -19,8 +19,7 @@ import (
 	"github.com/erdajt/wraith/internal/vim"
 )
 
-// maxQueued bounds the prompts that wait for one model call, so a repeating key or extension cannot grow them without
-// end.
+// maxQueued keeps a repeating key or extension from queueing prompts without end.
 const maxQueued = 32
 
 // submit dispatches commands or persists a prompt after privacy and context-budget checks.

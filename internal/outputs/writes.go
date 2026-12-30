@@ -8,12 +8,9 @@ import (
 	"github.com/erdajt/wraith/internal/shell"
 )
 
-// Writes lists the files a shell command names as the places it writes to: what its output is redirected into,
-// what tee is given and what sed changes in place, also behind sudo, env and the like. a path the shell
-// computes is not listed, and after the command changes directory only a path from the root or the home is,
-// because the others no longer say where they are. a leading ~ is left for the caller to resolve.
-// the list is what the command says, not what it does: a caller compares the files before and after, so a command that
-// shells read differently is listed too.
+// Writes lists the files a shell command names as the places it writes to. a path the shell computes is not listed,
+// nor a relative one after the command changed directory. it is what the command says, not what it does: a caller
+// compares the files before and after.
 func Writes(command string) []string {
 	source, err := shell.Outline(command)
 	if err != nil {

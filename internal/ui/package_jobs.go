@@ -16,8 +16,7 @@ import (
 	"github.com/erdajt/wraith/internal/session"
 )
 
-// waitingJob is a job of a package that waits for other work on files. its own files are kept before it starts, unless
-// it says itself how it begins.
+// waitingJob is a job of a package that waits for other work on files.
 type waitingJob struct {
 	owner *conversation
 	work  *commandCaptureWork

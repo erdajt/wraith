@@ -11,9 +11,8 @@ import (
 	lua "github.com/yuin/gopher-lua"
 )
 
-// DialogItem retains selection identity independently of its filtered display position. choosing one with a view shows
-// that text and answers nothing, one with an edit opens that text in the editor and answers with what was made of it.
-// either may name the change of the call in place of a text.
+// DialogItem keeps its identity whatever a filter shows. choosing one with a view shows that text and answers nothing,
+// one with an edit answers with what the user made of it.
 type DialogItem struct {
 	ID     string      `json:"id"`
 	Label  string      `json:"label"`
@@ -22,29 +21,24 @@ type DialogItem struct {
 	Edit   *DialogEdit `json:"edit,omitempty"`
 }
 
-// DialogEdit is a text the user can edit instead of choosing.
 type DialogEdit struct {
 	EditText
 	Change bool `json:"change"`
 }
 
-// DialogView is a text the user can read in full before choosing.
 type DialogView struct {
 	Title  string `json:"title"`
 	Text   string `json:"text"`
 	Change bool   `json:"change"`
 }
 
-// DialogBody is what a choice is about, shown above the items.
 type DialogBody struct {
 	Lines []string      `json:"lines"`
 	Spans []SurfaceSpan `json:"spans"`
 }
 
-// Dialog describes an owned select or input request without retaining Lua values in the UI. the last fields are for one
-// inside a call, which waits for the user: Label names it while it waits, Row is its line when it opens only on demand,
-// Safe the item it starts on when it opens by itself, Enter the one a key on the line chooses at once, Hint what the
-// keys do and Body what the choice is about.
+// Dialog describes a request without retaining Lua values in the UI. inside a call it waits for the user: Row is its
+// line until it is opened, Safe the item it starts on and Enter the one a key on that line chooses.
 type Dialog struct {
 	Invocation       string
 	ID, Owner, Lease string

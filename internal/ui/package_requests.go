@@ -13,14 +13,13 @@ import (
 	"github.com/erdajt/wraith/internal/session"
 )
 
-// packages have this long to say what they add to a request, and may add this many notices each.
 const (
 	requestTimeout = 2 * time.Second
 	maxNotes       = 8
 )
 
-// requestNotes is what packages add to the next request of a conversation. asking is set until all have answered or had
-// their time, and ready from then on, until a request has started with it or the prompt it was made for is taken back.
+// requestNotes is what packages add to the next request. ready holds until a request has started with it or its prompt
+// is taken back.
 type requestNotes struct {
 	session string
 	intent  *promptAdmission
@@ -29,7 +28,7 @@ type requestNotes struct {
 	notices []requestNote
 }
 
-// requestNote is a message a package adds before the prompts of a request, or after them. one with a key is told once.
+// requestNote is a message a package adds to a request. one with a key is told once.
 type requestNote struct {
 	Text  string `json:"text"`
 	Shown string `json:"shown"`

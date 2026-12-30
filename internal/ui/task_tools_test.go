@@ -67,7 +67,6 @@ func tasksReady(t *testing.T, a *App, options, more string, roots ...plugin.Pack
 	return a.announceReady()
 }
 
-// commandsBeside are the packages that ask for a command and run it.
 const commandsBeside = `wraith.plugins.load("wraith.approval", {}, { name = "approval" })
 wraith.plugins.load("wraith.command", {}, { name = "command" })`
 

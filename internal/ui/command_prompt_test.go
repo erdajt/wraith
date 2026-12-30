@@ -5,7 +5,6 @@ import (
 	"testing"
 )
 
-// noting keeps what matches in a note and lets the assistant answer the rest.
 const noting = `
 assert(wraith.capabilities.command_prompt)
 wraith.commands.create("note", function(ctx)

@@ -12,7 +12,6 @@ import (
 	"github.com/erdajt/wraith/internal/session"
 )
 
-// putTool registers a tool that says which file it changes, and leaves the writing to the workspace.
 const putTool = `wraith.tools.register("put",{
  description="write a file",inline=true,free_text=true,
  parameters={type="object",additionalProperties=false,required={"path","content"},properties={path={type="string"},content={type="string"}}},

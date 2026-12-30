@@ -23,10 +23,8 @@ type pluginReloadMsg struct {
 	Digest       [32]byte
 	Packages     map[string]map[string]any
 	Err          error
-	// said is what the status line says once it is installed. overLoad lets it be installed while a model loads, which
-	// is then loaded again: the old load may be what never ends.
-	said     string
-	overLoad bool
+	said         string
+	overLoad     bool
 }
 
 // LoadPlugin prepares and validates a candidate without replacing an active runtime.

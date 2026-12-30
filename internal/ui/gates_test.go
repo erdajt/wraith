@@ -19,7 +19,6 @@ wraith.tools.register("work",{
  run=function(ctx) wraith.invocation.finish(ctx.invocation.id,"worked on "..ctx.data.arguments.key) end
 })`
 
-// gatedCalls is one call of every kind the assistant can make.
 var gatedCalls = map[string]string{"lookup": `{"key":"alpha"}`, "work": `{"key":"alpha"}`}
 
 // gatedApp is a conversation in the middle of a turn, with the model answering every request with plain text.

@@ -17,11 +17,8 @@ type closeRequest struct {
 // quit requests an application exit while retaining unsent input until the user decides.
 func (a *App) quit() tea.Cmd { return a.closeWorkspace(closeRequest{All: true}) }
 
-// closeWorkspace saves a consistent session before closing a view or shutting down.
-// closing another conversation leads back to the user's own, where quitting is decided.
-// a queued prompt is unsent input, so leaving treats it as the draft it came from. when the prompt of another keeps
-// the workspace open, it is sent as if nobody had wanted to leave.
-// quitting again while the first is under way saves nothing more.
+// closeWorkspace saves a consistent session before closing a view or shutting down. a queued prompt is unsent input
+// and is treated as the draft it came from. quitting again while the first is under way saves nothing more.
 func (a *App) closeWorkspace(request closeRequest) tea.Cmd {
 	select {
 	case <-a.done:

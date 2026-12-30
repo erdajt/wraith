@@ -13,10 +13,10 @@ type pluginNoticeMsg struct {
 	Text    string
 }
 
-// a file of lua where it failed, with the directories before its own.
 var scriptPlace = regexp.MustCompile(`@?/[^\s:]*/([^/\s:]+/[^/\s:]+\.lua:\d+)`)
 
-// scriptFault is a failure of lua for the one line of a notice: without its traceback, and each file by its name and folder.
+// scriptFault is a failure of lua for the one line of a notice: without its traceback, and each file by its name and
+// folder.
 func scriptFault(text string) string {
 	text, _, _ = strings.Cut(text, "\nstack traceback:")
 	return scriptPlace.ReplaceAllString(text, "$1")

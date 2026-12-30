@@ -56,7 +56,6 @@ func Bytes(path string, data []byte) error {
 	})
 }
 
-// ErrTooLarge is returned for a file larger than its reader takes.
 var ErrTooLarge = errors.New("file exceeds size limit")
 
 // ReadLimit reads a file and rejects content larger than limit.

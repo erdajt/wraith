@@ -8,7 +8,6 @@ import (
 	"github.com/erdajt/wraith/internal/plugin"
 )
 
-// what a conversation says of the words of its user, in bytes: the goal, any other message and all of them.
 const (
 	goalBytes    = 4000
 	messageBytes = 2000

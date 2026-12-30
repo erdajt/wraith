@@ -38,8 +38,6 @@ type Entry struct {
 	APIMax       int    `json:"api_max"`
 	License      string `json:"license"`
 
-	// nothing is sent to a model without a required package, nor while one of these checks of it is missing or, with
-	// standins, while it does not provide the private values.
 	Required bool     `json:"required,omitempty"`
 	Gates    []string `json:"gates,omitempty"`
 	Standins bool     `json:"standins,omitempty"`

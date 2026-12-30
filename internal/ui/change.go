@@ -19,8 +19,7 @@ const (
 	diffCut     = "… the rest of the diff is not kept"
 )
 
-// fileChange is a change to a file a tool proposes: the whole text the file is to hold, and the state of the file the
-// tool made it from, when it says so.
+// fileChange is a change a tool proposes: the whole text the file is to hold, and the state the tool made it from.
 type fileChange struct {
 	Path    string `json:"path"`
 	Content string `json:"content"`

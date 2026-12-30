@@ -15,16 +15,13 @@ import (
 	"github.com/erdajt/wraith/internal/plugin"
 )
 
-// editKind asks for a text of a package in the user's editor.
 const editKind = "editor.open"
 
-// maxEdited bounds an edited text as it is encoded for the callback, beside the rest of the workspace.
+// maxEdited bounds a text as it is encoded for the callback, beside the rest of the workspace.
 const maxEdited = 640 << 10
 
-// packageEdit is a text of a package on its way through the user's editor. asks is the dialog of a call it was opened
-// from, and change is set when the text is what the call would write. the package gets the text only while wanted
-// holds; copied is set for the text of a buffer, of which nothing comes back. done takes the outcome, and the file goes
-// when the callback that got the text is through.
+// packageEdit is a text of a package on its way through the user's editor. the package gets it only while wanted
+// holds, and nothing comes back of one that is copied.
 type packageEdit struct {
 	text    plugin.EditText
 	change  *fileChange
@@ -44,7 +41,6 @@ type editedText struct {
 	err            error
 }
 
-// packageEditMsg asks for the editor once everything else its callback asked for is done.
 type packageEditMsg struct{ edit *packageEdit }
 
 type packageEditedMsg struct {

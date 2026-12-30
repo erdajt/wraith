@@ -15,7 +15,6 @@ import (
 	"github.com/erdajt/wraith/internal/variables"
 )
 
-// inlineTimeout is the longest a tool answered in place may take to reply, unless it is a long one.
 const inlineTimeout = 30 * time.Second
 
 // packageTool finds the definition of a tool that a package registered, where this conversation may use it.
@@ -68,9 +67,8 @@ func resolveToolArguments(arguments json.RawMessage, snapshot variables.Snapshot
 	return encoded, err
 }
 
-// toolCall is a call that is out to its tool, from the moment it is made until its reply is stored. budget is the
-// room, in bytes, the conversation has for the reply; queries made inside invocation, the extension's side of the
-// call, act for this conversation.
+// toolCall is a call that is out to its tool until its reply is stored. budget is the room, in bytes, the conversation
+// has for the reply.
 type toolCall struct {
 	owner               *conversation
 	request             session.Call
@@ -93,8 +91,7 @@ type toolCall struct {
 	reply               func(toolResult) toolReplyMsg
 }
 
-// toolResult is what a tool answers a call with: the text for the assistant and the line that names it on its row,
-// or why it failed. change is the change to a file it was prepared with.
+// toolResult is what a tool answers a call with, or why it failed.
 type toolResult struct {
 	text, summary, failure string
 	change                 *fileChange
@@ -103,8 +100,8 @@ type toolResult struct {
 	row                    plugin.Row
 }
 
-// toolReplyMsg is the answer of a tool as the loop stores it. it is dropped when its call is not out any more. unloaded
-// says that the package went away before it answered.
+// toolReplyMsg is dropped when its call is not out any more. unloaded says that the package went away before it
+// answered.
 type toolReplyMsg struct {
 	call     *toolCall
 	evidence *session.Evidence

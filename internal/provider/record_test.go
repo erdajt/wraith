@@ -65,8 +65,7 @@ func recordedConversation() session.Session {
 	return s
 }
 
-// moved is what differs for a model without native calls when a call is kept beside its text: the block stands
-// last, after an empty line.
+// moved is what differs without native calls when a call is kept beside its text: the block stands last.
 var moved = strings.NewReplacer(
 	`Now the tool.\n`, `Now the tool.\n\n`,
 	`Building.\n\n`+"```"+`wraith-tool\n{\"tool\":\"extension\",\"name\":\"request_command\",\"arguments\":{\"command\":\"make\",\"notify\":true,\"reason\":\"build it\"}}\n`+"```"+`\n\nI will wait for the build.`,

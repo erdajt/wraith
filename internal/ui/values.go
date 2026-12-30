@@ -13,7 +13,6 @@ import (
 	"github.com/erdajt/wraith/internal/variables"
 )
 
-// a package has this long to say what the private values are, and is asked this often when they change meanwhile.
 const (
 	valuesTimeout = 10 * time.Second
 	valuesRounds  = 5
@@ -21,13 +20,11 @@ const (
 
 var (
 	errValuesUnknown = errors.New("the private values are not known yet")
-	// errValuesAsked says that a package is being asked: whoever needs the values is called again when it answered.
-	errValuesAsked = errors.New("waiting for the private values")
+	errValuesAsked   = errors.New("waiting for the private values")
 )
 
 // providedValues is how a conversation stands with the package that provides its private values. fresh is used up by
-// the request or the call that starts with them. stale says that something changed since, so that not even what was
-// prepared with them may start. due asks again although nothing needs them yet.
+// what starts with them, and stale keeps even what was prepared with them from starting.
 type providedValues struct {
 	session, source   string
 	fresh, stale, due bool
@@ -290,7 +287,6 @@ func (a *App) takeValues(data json.RawMessage) error {
 	return nil
 }
 
-// filledText is a text with the private values in it.
 type filledText struct {
 	Text string `json:"text"`
 	Bare string `json:"bare,omitempty"`

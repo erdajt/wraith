@@ -203,7 +203,6 @@ func TestBothApprovalsDecideAlike(t *testing.T) {
 	}
 }
 
-// foundTool answers in place and says beforehand which file it would change or read.
 const foundTool = `
 wraith.tools.register("look", {
  description = "look at a file", inline = true,

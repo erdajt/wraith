@@ -15,7 +15,6 @@ import (
 	"github.com/erdajt/wraith/internal/session"
 )
 
-// the calls a package runs conversations of its own with, beside the one of the user.
 const (
 	createKind = "conversations.create"
 	sendKind   = "conversations.send"

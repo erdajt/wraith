@@ -128,7 +128,7 @@ end)`
 	}
 }
 
-// TestAPackageSaysWhyItDidNotLoad after a wrong setting: one in the notice, several by their names, and each on its page.
+// TestAPackageSaysWhyItDidNotLoad after a wrong setting: one in the notice, several by name, and each on its page.
 func TestAPackageSaysWhyItDidNotLoad(t *testing.T) {
 	for wrong, told := range map[string]string{
 		`rift = { side_width = "wide" }`:                                           "package rift.wraith did not load: rift/init.lua:",

@@ -77,7 +77,6 @@ type Notice struct {
 	Shown string `json:"shown"`
 }
 
-// AskMessage is one message of what a package asks the model.
 type AskMessage struct {
 	Role    string `json:"role"`
 	Content string `json:"content"`
@@ -86,7 +85,6 @@ type AskMessage struct {
 // maxJobData bounds what a package writes down about a job: an event carries it for every job there is.
 const maxJobData = 2 << 10
 
-// maxJobWrites bounds the files of a job that can be put back.
 const maxJobWrites = 16
 
 // jobPrefix is the start of a job id, long enough to name one job of a conversation.
@@ -265,7 +263,6 @@ func (o WorkspaceOptions) tellable() error {
 	return o.Row.Validate()
 }
 
-// MaxLabel is how long the name of a conversation may be.
 const MaxLabel = 40
 
 // conversation checks what a conversation is started, prompted or stopped with.
