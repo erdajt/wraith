@@ -7,6 +7,7 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/erdajt/wraith/internal/plugin"
 	"github.com/erdajt/wraith/internal/runner"
 	"github.com/erdajt/wraith/internal/session"
 )
@@ -57,11 +58,24 @@ func asked(ctx context.Context, loop func(func() tea.Cmd), a *App, name, argumen
 	return text, row, err
 }
 
-// tasked loads the shipped packages, waits for the task tools and for the given jobs to be told to the
+// tasksReady loads the shipped tasks package with its options, and others beside it, and returns the startup event.
+func tasksReady(t *testing.T, a *App, options, more string, roots ...plugin.PackageRoot) tea.Cmd {
+	t.Helper()
+	loadPlugins(t, a, `wraith.plugins.load("wraith.tasks", `+options+`, { name = "tasks" })
+`+more, append(roots, shippedRoot(t, "tasks", "WRAITH_TASKS_SOURCE", "wraith.tasks"))...)
+	a.Config = a.Config.WithModelContext(a.Session.Model, 1<<17)
+	return a.announceReady()
+}
+
+// commandsBeside are the packages that ask for a command and run it.
+const commandsBeside = `wraith.plugins.load("wraith.approval", {}, { name = "approval" })
+wraith.plugins.load("wraith.command", {}, { name = "command" })`
+
+// tasked loads the shipped tasks package, waits for the task tools and for the given jobs to be told to the
 // conversation, then hands the test the application loop.
 func tasked(t *testing.T, a *App, jobs []string, work func(ctx context.Context, loop func(func() tea.Cmd)) error) {
 	t.Helper()
-	ready := shipped(t, a, "")
+	ready := tasksReady(t, a, "{}", "")
 	modelCalls(a, func(string) string { return "noted" })
 	runWorkspace(t, a, ready, func(ctx context.Context, loop func(func() tea.Cmd)) error {
 		err := settled(ctx, loop, func() bool {

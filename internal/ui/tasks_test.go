@@ -84,7 +84,7 @@ func TestShippedTasksNameNoKeyWithTipsOff(t *testing.T) {
 	a := fixture(t)
 	a.width, a.height, a.focus = 110, 40, "chat"
 	a.Config.Tips = false
-	ready := shipped(t, a, `require("shroud").setup({ { "erdajt/tasks.wraith", opts = { strip = { hints = "tips" } } } })`)
+	ready := tasksReady(t, a, `{ strip = { hints = "tips" } }`, commandsBeside, commandRoots(t)...)
 	requests(a)
 	waited := ""
 	runWorkspace(t, a, ready, func(ctx context.Context, loop func(func() tea.Cmd)) error {
@@ -127,7 +127,7 @@ func TestShippedTasksLeaveNothingOfACommandThatEndsAtOnce(t *testing.T) {
 		t.Run(part, func(t *testing.T) {
 			a := fixture(t)
 			a.width, a.height, a.focus = 110, 40, "chat"
-			ready := shipped(t, a, `require("shroud").setup({ { "erdajt/tasks.wraith" } })`)
+			ready := tasksReady(t, a, "{}", commandsBeside, commandRoots(t)...)
 			requests(a)
 			runWorkspace(t, a, ready, func(ctx context.Context, loop func(func() tea.Cmd)) error {
 				for range 3 {
