@@ -33,7 +33,7 @@ func TestKeyHintsUseActionColorsWithoutChangingText(t *testing.T) {
 }
 
 func TestActionHintColorsReachRenderedViews(t *testing.T) {
-	for _, name := range []string{"footer", "busy", "reader", "approval", "small"} {
+	for _, name := range []string{"footer", "busy", "approval", "small"} {
 		t.Run(name, func(t *testing.T) {
 			a := fixture(t)
 			a.width, a.height = 120, 40
@@ -49,10 +49,6 @@ func TestActionHintColorsReachRenderedViews(t *testing.T) {
 				a.busy, a.agentStopped = true, false
 				view = a.View()
 				want["f8 cancels"] = p.HintCancel
-			case "reader":
-				a.popup = &menu{Reader: newReader("saved output")}
-				view = strings.Join(a.menuFrame(), "\n")
-				want["q close"], want["r refresh"] = p.HintQuit, p.HintRefresh
 			case "approval":
 				a.packageQuestion(&packageDialog{runtime: a.plugins, spec: plugin.Dialog{Title: "run it", Hint: "esc rejects", Items: []plugin.DialogItem{{ID: "run", Label: "run"}}}}).open()
 				view = strings.Join(a.menuFrame(), "\n")
@@ -98,15 +94,12 @@ func assertHintColors(t *testing.T, view string, want map[string]string) {
 }
 
 func TestPickerAndHelpHintsUseActionColors(t *testing.T) {
-	for _, kind := range []string{"jobs", "pins", "environment", "help", "leader", "filter"} {
+	for _, kind := range []string{"pins", "environment", "help", "leader", "filter"} {
 		t.Run(kind, func(t *testing.T) {
 			a := fixture(t)
 			p := a.Config.Palette()
 			want := map[string]string{}
 			switch kind {
-			case "jobs":
-				a.openJobs()
-				want["r refresh"], want[a.Config.Keys["job_cancel"]+" cancel"] = p.HintRefresh, p.HintCancel
 			case "pins":
 				a.memoryCommand("pins", "")
 				want[a.Config.Keys["pin_remove"]+" unpin"] = p.HintCancel

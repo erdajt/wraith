@@ -56,7 +56,7 @@ type a revision here or leave it empty to prepare the next prompt.
 | --- | --- |
 | [![job list with status and id](assets/screenshots/jobs.png)](assets/screenshots/jobs.png) | [![live output with vim reader controls](assets/screenshots/output.png)](assets/screenshots/output.png) |
 
-these views come from the local sample job. `/jobs` opens status; enter opens output. the reader supports navigation, search, selection, copying, refresh and cancellation.
+these views come from the local sample job. `/jobs` lists what runs; enter opens an output, to read, search, copy and follow, and to stop its job.
 
 ## shells
 

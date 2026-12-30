@@ -9,6 +9,11 @@ import (
 	"github.com/erdajt/wraith/internal/terminal"
 )
 
+// reading is a popup that shows a text.
+func reading(r *reader) *menu {
+	return &menu{Kind: "read-preview", Preview: &preview{readers: [2]*reader{r}}}
+}
+
 func TestNativeCompoundYanksAcrossInputSurfaces(t *testing.T) {
 	const text = "one two three four five six seven eight"
 	for _, surface := range []string{"prompt", "chat", "output"} {
@@ -33,7 +38,7 @@ func TestNativeCompoundYanksAcrossInputSurfaces(t *testing.T) {
 					t.Fatal("transcript fixture is missing")
 				}
 			case "output":
-				a.popup = &menu{Kind: "output", Reader: r}
+				a.popup = reading(r)
 			}
 			a.feedInput("2y3w")
 			if got := string(a.Prompt.Register); got != "one two three four five six " {
@@ -84,7 +89,7 @@ func TestNativeInputCannotExecuteOrEscapeReadOnlyBuffers(t *testing.T) {
 			r := newReader("read only evidence")
 			switch surface {
 			case "output":
-				a.popup = &menu{Kind: "output", Reader: r}
+				a.popup = reading(r)
 			case "terminal":
 				shellFixture(a, "scratch", terminal.NewScreen(20, 6, 0))
 			case "approval":
@@ -134,25 +139,25 @@ func TestNativeModeResetAndInvalidSequenceAreAtomic(t *testing.T) {
 	if a.inputMode() != "chat.normal" || a.visualMode != "" || a.chatCount != "" {
 		t.Fatal("normal mode retained search, selection or count")
 	}
-	a.popup = &menu{Kind: "output", Reader: newReader("retained")}
-	a.popup.Reader.Buffer.Count = "3"
+	a.popup = reading(newReader("retained"))
+	a.popup.Preview.readers[0].Buffer.Count = "3"
 	a.setInputMode("normal")
-	if a.popup.Reader.Buffer.Count != "" || a.popup.Reader.Buffer.Mode != "normal" {
+	if a.popup.Preview.readers[0].Buffer.Count != "" || a.popup.Preview.readers[0].Buffer.Mode != "normal" {
 		t.Fatal("reader mode reset retained count")
 	}
 }
 
 func TestNativeCallbackTargetTracksReaderAndPendingIntent(t *testing.T) {
 	a := fixture(t)
-	a.popup = &menu{Kind: "output", Reader: newReader("same output")}
+	a.popup = reading(newReader("same output"))
 	before := a.pluginTarget()
-	a.popup.Reader = newReader("same output")
+	a.popup = reading(newReader("same output"))
 	if a.pluginTarget() == before {
 		t.Fatal("replaced reader retained callback ownership")
 	}
 	before = a.pluginTarget()
-	a.popup.Reader.Buffer.Key("/", "")
-	a.popup.Reader.Buffer.Key("x", "x")
+	a.popup.Preview.readers[0].Buffer.Key("/", "")
+	a.popup.Preview.readers[0].Buffer.Key("x", "x")
 	if a.pluginTarget() == before {
 		t.Fatal("reader search change retained callback ownership")
 	}
@@ -167,9 +172,9 @@ func TestNativeCallbackTargetTracksReaderAndPendingIntent(t *testing.T) {
 func TestReaderModeChangePreservesUnderlyingConversationSelection(t *testing.T) {
 	a := fixture(t)
 	a.focus, a.visualMode, a.chatCount = "chat", "visual", "2"
-	a.popup = &menu{Kind: "output", Reader: newReader("output")}
+	a.popup = reading(newReader("output"))
 	a.setInputMode("visual")
-	if a.visualMode != "visual" || a.chatCount != "2" || a.popup.Reader.Buffer.Mode != "visual" {
+	if a.visualMode != "visual" || a.chatCount != "2" || a.popup.Preview.readers[0].Buffer.Mode != "visual" {
 		t.Fatal("reader mode change altered underlying conversation")
 	}
 }

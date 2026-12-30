@@ -97,17 +97,10 @@ func (a *App) runNativeCommand(name, arg string) tea.Cmd {
 		return a.login(arg)
 	case "logout":
 		return a.logout(arg)
-	case "jobs":
-		return a.openJobs()
 	case "background":
 		return a.backgroundWaited()
 	case "file-recovery":
 		return a.openHistoryRecovery()
-	case "history":
-		if id, how, _ := strings.Cut(arg, " "); id != "" {
-			return a.openOutput(id, strings.TrimSpace(how))
-		}
-		return a.openHistory()
 	case "pending":
 		label := a.waiting()
 		if label == "" {

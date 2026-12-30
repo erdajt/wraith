@@ -131,10 +131,8 @@ bindings:
     e: edit
     h: help
     i: instructions
-    j: jobs
     m: models
     p: pins
-    r: history
     s: settings
     t: think
 auto_start: true
@@ -168,7 +166,6 @@ keys:
     job_background: ctrl+b
     agent_next: alt+l
     agent_previous: alt+h
-    job_cancel: ctrl+x
     env_new: n
     env_edit: e
     env_remove: d
@@ -176,9 +173,7 @@ keys:
     cancel: ctrl+c
     editor: ctrl+e
     focus: tab
-    output_share: ctrl+g
     output_follow: ctrl+t
-    output_editor: ctrl+o
     pin_edit: e
     pin_remove: d
     quit: ctrl+q
@@ -205,3 +200,10 @@ packages:
         unfocus_key: ctrl+\
         share_key: ctrl+g
         share: false
+    tasks:
+        jobs_key: alt+j
+        list_key: alt+t
+        follow_key: ctrl+t
+        editor_key: ctrl+o
+        stop_key: ctrl+x
+        share_key: ctrl+g

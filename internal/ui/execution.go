@@ -46,11 +46,11 @@ func (a *App) acceptJob(record runner.Record, counts bool) tea.Cmd {
 
 	if !record.Detached {
 		a.awaited[record.ID] = time.Now()
-		a.notice = record.CallName + " running · " + shortID(record.ID) + " · /jobs shows live output"
+		a.notice = record.CallName + " running · " + shortID(record.ID)
 		return nil
 	}
 	a.awaited[record.ID] = time.Time{}
-	a.notice = "background job " + shortID(record.ID) + " · /jobs shows live output"
+	a.notice = "background job " + shortID(record.ID)
 	return a.receiptJob(record)
 }
 
@@ -221,13 +221,6 @@ func (a *App) drainJobs() {
 	case <-a.jobs.Updates:
 		for _, job := range a.jobs.Snapshot() {
 			r := job.Record
-			if viewer := a.shown.popup; viewer != nil && viewer.Kind == "run-output" && viewer.Record.ID == r.ID {
-				a.within(a.shown, func() tea.Cmd {
-					a.showRun(r, r.Output)
-					return nil
-				})
-			}
-
 			for _, c := range a.conversations() {
 				if r.ID != c.activeRun.ID {
 					continue
@@ -236,7 +229,7 @@ func (a *App) drainJobs() {
 				if r.Finished.IsZero() || r.ShareOutput {
 					continue
 				}
-				c.notice = fmt.Sprintf("command %s · exit %d · /history", r.Status, r.ExitCode)
+				c.notice = fmt.Sprintf("command %s · exit %d", r.Status, r.ExitCode)
 			}
 
 			if !r.Finished.IsZero() {
@@ -318,37 +311,6 @@ func (c *conversation) owed() bool {
 	return c.receiptSession == c.Session.ID && c.receiptGeneration == c.generation && !c.agentStopped
 }
 
-// showRun refreshes the output viewer while preserving frozen text during navigation.
-func (a *App) showRun(r runner.Record, output string) {
-	previous := a.popup
-	if previous != nil && previous.Reader != nil && previous.Record.ID == r.ID && previous.Reader.Frozen {
-		previous.Record = r
-		return
-	}
-
-	note := ""
-	if r.Finished.IsZero() && r.TailOffset > 0 {
-		output = r.Tail
-		note = fmt.Sprintf("[live tail from byte %d; captured prefix is retained in history]\n", r.TailOffset)
-	}
-
-	text := fmt.Sprintf("$ %s\n\ndirectory: %s\nstatus: %s · exit: %d\n%s\n\n%s%s", r.Command, r.Directory, r.Status, r.ExitCode, r.Error, note, output)
-	if r.Truncated && !r.Finished.IsZero() {
-		text += fmt.Sprintf("\n[retained prefix ends at byte %d; recent tail starts at byte %d]\n%s", len(r.Output), r.TailOffset, r.Tail)
-	}
-	text = clean(text)
-	a.popup = &menu{Kind: "run-output", Title: "command output", Record: r}
-	if previous != nil && previous.Reader != nil && previous.Record.ID == r.ID {
-		a.popup.Reader = previous.Reader
-		a.popup.Reader.Buffer.Text = []rune(text)
-	} else {
-		a.popup.Reader = newReader(text)
-	}
-	if reader := a.popup.Reader; reader.Follow {
-		reader.Buffer.Pos = max(0, len(reader.Buffer.Text)-1)
-	}
-}
-
 // showText opens sanitized, wrapped text in a scrollable menu.
 func (a *App) showText(kind, title, text string) {
 	var items []item
@@ -356,22 +318,6 @@ func (a *App) showText(kind, title, text string) {
 		items = append(items, item{Label: line})
 	}
 	a.popup = &menu{Kind: kind, Title: title, Items: items}
-}
-
-// openHistory lists approved commands with their saved status and exit codes.
-func (a *App) openHistory() tea.Cmd {
-	records, err := a.jobList()
-	if err != nil {
-		a.notice = err.Error()
-		return nil
-	}
-
-	items := []item{}
-	for _, r := range records {
-		items = append(items, item{Label: r.Command, Value: r.ID, Detail: fmt.Sprintf("%s · %s · exit %d", strings.ToLower(r.Started.Local().Format("Jan 02 15:04")), r.Status, r.ExitCode)})
-	}
-	a.popup = &menu{Kind: "history", Title: "approved commands", Hints: "enter opens saved output", Items: items}
-	return nil
 }
 
 // askedBy is the call of the assistant that a job was started for, if there was one.
@@ -409,7 +355,7 @@ func (a *App) appendReady() bool {
 	if a.onScreen() && (a.loading || a.editing || a.visualMode != "") {
 		return false
 	}
-	return a.popup == nil || a.popup.Kind == "run-output" && (a.popup.Reader == nil || !a.popup.Reader.Frozen)
+	return a.popup == nil
 }
 
 // commandResults are the finished commands still kept for this conversation, in the order they started.

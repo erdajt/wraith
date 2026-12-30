@@ -18,7 +18,7 @@ func (a *App) inputReader() *reader {
 		return a.pluginDialog.reader
 	}
 	if a.popup != nil {
-		return a.popup.Reader
+		return nil
 	}
 	if _, shell := a.shell(); shell != nil {
 		return nil

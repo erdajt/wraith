@@ -36,7 +36,7 @@
 
 **a command appeared without an approval panel.** ordinary code is a suggestion. execution requests open approval only after validation. unresolved targets and malformed requests do not launch a process. use `/blocks` to choose a normal block manually.
 
-**the chat stays available during a command.** this is the default outside blocks mode. `/jobs` opens current-session jobs and `/history` opens saved output. the agent receives a start receipt and bounded completion evidence. background jobs still end when wraith exits.
+**the chat stays available during a command.** this is the default outside blocks mode. `/jobs` lists what runs and what ended last, and `/history` every command that was kept. the agent receives a start receipt and bounded completion evidence. background jobs still end when wraith exits.
 
 **the agent cannot inspect a job.** `task_output` and `task_search` come from the `tasks` package; `:shroud` shows whether it is loaded. they are restricted to shared jobs in the current conversation. explicit hide-output approval denies reads. use `ctrl+g` in that output reader to share it. blocks-mode and scratch sharing is otherwise off unless `packages.approval.share` or, for shells, `packages.rift.share` is on.
 
@@ -44,7 +44,7 @@
 
 **the command needs a password or full-screen interface.** tracked commands are fresh noninteractive shell jobs. use a scratch terminal for programs that require a tty. pane `cd` and shell variables do not change tracked jobs; configure `terminal.directory` and `/env` when appropriate.
 
-**output has a gap.** capture retains a bounded prefix and independent recent tail. large output continues draining; omitted byte ranges are reported. increasing limits only affects new jobs. `/history` contains the full retained record, which can be larger than what the agent was given; the agent is told which lines it was not given and reads them with `task_output`.
+**output has a gap.** capture retains a bounded prefix and independent recent tail. large output continues draining; omitted byte ranges are reported. increasing limits only affects new jobs. `/history` opens the retained record, its newest 8 MiB in the window and all of it in your editor, which can be larger than what the agent was given; the agent is told which lines it was not given and reads them with `task_output`.
 
 ## private variables
 

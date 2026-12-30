@@ -31,7 +31,8 @@ type riftLoop struct {
 const hands = `
 wraith.commands.create("hand", function(ctx)
 	wraith.events.emit("rift.stage", { text = (ctx.argument:gsub("LONG", ("x"):rep(70000))), language = "sh" })
-end, "stage a command", { arguments = true })`
+end, "stage a command", { arguments = true })
+wraith.events.on("tasks.output", function(ctx) wraith.prompt.set("output of " .. ctx.data.id) end)`
 
 // riftApp attaches the distributed terminal package to an isolated ui fixture with a plain shell.
 func riftApp(t *testing.T, options string) *riftLoop {
@@ -377,8 +378,9 @@ func TestAStagedCommandWaitsForTheUser(t *testing.T) {
 	if command := a.jobs.Snapshot()[0].Record.Command; command != "echo fir''st" {
 		t.Fatalf("%q", command)
 	}
-	l.until("its output view", func() bool { return a.popup != nil })
-	a.popup = nil
+	job := a.jobs.Snapshot()[0].Record.ID
+	l.until("its output offered", func() bool { return a.Prompt.String() == "output of "+job })
+	a.Prompt.Set("")
 
 	l.step(tea.KeyMsg{Type: tea.KeyEnter})
 	l.until("the command on the line", func() bool {

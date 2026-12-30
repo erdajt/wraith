@@ -1,14 +1,11 @@
 package ui
 
 import (
-	"fmt"
 	"maps"
 	"slices"
-	"sort"
 	"strings"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
 	"github.com/erdajt/wraith/internal/plugin"
 	"github.com/erdajt/wraith/internal/runner"
 )
@@ -21,123 +18,6 @@ func (a *App) jobRecord(id string) (runner.Record, error) {
 		}
 	}
 	return a.history().Load(id)
-}
-
-// jobList merges saved command metadata with live job snapshots, newest first.
-func (a *App) jobList() ([]runner.Record, error) {
-	records, err := a.history().List()
-	if err != nil {
-		return nil, err
-	}
-
-	positions := map[string]int{}
-	for i, r := range records {
-		positions[r.ID] = i
-	}
-
-	for _, job := range a.jobs.Snapshot() {
-		r := job.Record
-		r.Output, r.Tail = "", ""
-		if i, ok := positions[r.ID]; ok {
-			records[i] = r
-		} else {
-			records = append(records, r)
-		}
-	}
-	sort.Slice(records, func(i, j int) bool { return records[i].Started.After(records[j].Started) })
-	return records, nil
-}
-
-// openJobs opens the commands and agents of the user's conversation and of those working beside it: what still
-// runs first, each with how long it has run, to be opened or stopped from the list.
-func (a *App) openJobs() tea.Cmd {
-	items, err := a.jobItems()
-	if err != nil {
-		a.notice = err.Error()
-		return nil
-	}
-	a.popup = &menu{Kind: "jobs", Title: "commands and agents", Hints: "enter opens · x stops · " + a.Config.Keys["job_cancel"] + " cancel · r refresh", Items: items}
-	a.jobsRead = time.Now()
-	return nil
-}
-
-// jobItems lists the jobs the way the list shows them.
-func (a *App) jobItems() ([]item, error) {
-	records, err := a.jobList()
-	if err != nil {
-		return nil, err
-	}
-	sort.SliceStable(records, func(i, j int) bool { return records[i].Finished.IsZero() && !records[j].Finished.IsZero() })
-
-	items := []item{}
-	for _, r := range records {
-		label := r.Command
-		if beside := a.conversationOf(r.Session); beside != nil && beside != a.root() {
-			label = a.named(beside) + " · " + label
-		} else if r.Session != a.root().Session.ID {
-			continue
-		}
-
-		policy := "output private"
-		if r.ShareOutput && !r.OutputHidden {
-			policy = "output shared"
-		}
-
-		location := "foreground"
-		if r.Background {
-			location = "background"
-		}
-		status := r.Status
-		if r.Finished.IsZero() && !r.Started.IsZero() {
-			status += " " + spent(time.Since(r.Started).Milliseconds())
-		}
-		if agent := a.agentOf(r.ID); agent != nil {
-			location, policy = "agent "+a.standing(agent), "enter opens its conversation"
-		}
-		items = append(items, item{Label: label, Value: r.ID, Detail: fmt.Sprintf("%s · %s · %s · %s", status, location, policy, r.ID[:8])})
-	}
-	return items, nil
-}
-
-// agentOf finds the live agent a task runs, if the job is one.
-func (a *App) agentOf(job string) *conversation {
-	for _, c := range a.background {
-		if c.job == job && !c.ended {
-			return c
-		}
-	}
-	return nil
-}
-
-// refreshJobs redraws an open list of jobs from what runs now, and keeps the cursor on the job it was on.
-func (a *App) refreshJobs() {
-	m := a.popup
-	if m == nil || m.Kind != "jobs" || m.Searching || m.Query != "" {
-		return
-	}
-	items, err := a.jobItems()
-	if err != nil {
-		return
-	}
-	a.jobsRead = time.Now()
-	on := ""
-	if m.Index >= 0 && m.Index < len(m.Items) {
-		on = m.Items[m.Index].Value
-	}
-	m.Items, m.All = items, nil
-	if i := slices.IndexFunc(items, func(entry item) bool { return entry.Value == on }); i >= 0 {
-		m.Index = i
-	}
-	m.Index = max(0, min(m.Index, len(items)-1))
-}
-
-// cancelJob requests job cancellation and reports whether the command was still active.
-func (a *App) cancelJob(id string) {
-	if a.jobs.Stop(id, "user") {
-		a.notice = "cancelling command · output remains in history"
-	} else {
-		a.notice = "command has already stopped"
-	}
 }
 
 // reconcileJobs queues saved, undelivered command results after restoring a session.
@@ -169,50 +49,6 @@ func (a *App) reconcileJobs() {
 		a.pendingRuns[record.ID] = record
 		a.recoveredRuns[record.ID] = true
 	}
-}
-
-// openOutput opens one job's output by its id, or the start of it: to read, to follow as it is written, or in
-// the editor.
-func (a *App) openOutput(id, how string) tea.Cmd {
-	if how != "" && how != "follow" && how != "edit" {
-		a.notice = "/history <id> opens output · add follow or edit"
-		return nil
-	}
-	records, err := a.jobList()
-	if err != nil {
-		a.notice = err.Error()
-		return nil
-	}
-	found := ""
-	for _, r := range records {
-		if strings.HasPrefix(r.ID, id) && len(id) >= 6 {
-			if found != "" {
-				a.notice = "several jobs match " + id
-				return nil
-			}
-			found = r.ID
-		}
-	}
-	if found == "" {
-		a.notice = "no job " + id
-		return nil
-	}
-	record, err := a.jobRecord(found)
-	if err != nil {
-		a.notice = err.Error()
-		return nil
-	}
-	a.showRun(record, record.Output)
-	switch how {
-	case "follow":
-		a.popup.Reader.Follow = true
-		a.showRun(record, record.Output)
-	case "edit":
-		text := a.popup.Reader.Buffer.String()
-		a.popup = nil
-		return a.edit("output", text, -1)
-	}
-	return nil
 }
 
 // maxUnsettled bounds the jobs a package may leave unsettled in one conversation: an event carries every one of them.

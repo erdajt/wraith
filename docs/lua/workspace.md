@@ -30,7 +30,7 @@ all methods take an options table and callback, then return an opaque query ID. 
 | `sessions.message` | `id`, `revision`, `index`, `field`, `from`, `limit` | one message text window |
 | `sessions.words` | none | [what the user asked for](#ask-the-model), inside a gate |
 | `jobs.list` | `session`, `directory`, `all`, `cursor`, `limit` | paged command metadata and live jobs |
-| `jobs.get` | `id`, `session` | one command's metadata |
+| `jobs.get` | `id`, `session`, `all` | one command's metadata |
 | `jobs.output` | `id`, `session`, `revision`, `from`, `pattern`, `regex`, `ignore_case`, `before`, `after`, `limit`, `shared` | bounded output page and command metadata |
 | `jobs.start` | `command`, `shell`, `directory`, `environment`, `title`, `timeout_ms`, `share_output`, `own`, `data`, `writes` | the id of the job it started |
 | `jobs.forget` | `id` | the id of an ended job of the package that nobody is to be told about |
@@ -101,7 +101,7 @@ stored session reads enforce the active directory. `sessions.get` can explicitly
 
 command metadata includes `id`, `session`, `directory`, `command`, `shell`, `source`, `started`, `finished`, `status`, `exit_code`, `error`, `stopped`, `background`, `agent`, `share_output`, `output_hidden`, `observed_bytes`, `captured_bytes`, `truncated` and `revision`. metadata excludes captured output and private environment assignments. `jobs.get` adds `output_file`, behind `wraith.capabilities.jobs_file`, the path of the file with the whole output, for a job that shares it: the assistant may be told where to look for what a page left out.
 
-`jobs.get` and `jobs.output` resolve live jobs before saved records. commands belonging to the current session remain readable when their execution directory differs. other-session commands must match the active directory.
+`jobs.get` and `jobs.output` resolve live jobs before saved records. commands belonging to the current session remain readable when their execution directory differs. other-session commands must match the active directory, unless `jobs.get` is given `all = true`, behind `wraith.capabilities.jobs_all`.
 
 pass `session` to name the conversation a job must belong to; any other job answers `not_found`. the `id` may then be the first six characters or more of the job's id, which the host completes when exactly one job of that conversation begins with them, or the session id of a conversation that one started, which stands for the job that conversation works for.
 

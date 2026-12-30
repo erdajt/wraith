@@ -152,6 +152,72 @@ func TestTheNewestPartOfALongOutputIsShown(t *testing.T) {
 	}
 }
 
+// TestALongOutputStaysWhereItIsRead although the start of what wraith keeps of it moves on, and keeps a selection when
+// the job ends.
+func TestALongOutputStaysWhereItIsRead(t *testing.T) {
+	for name, limit := range map[string]int{"all of it is kept": 0, "its middle is not kept": 64 << 10} {
+		t.Run(name, func(t *testing.T) { staysWhereItIsRead(t, limit) })
+	}
+}
+
+func staysWhereItIsRead(t *testing.T, limit int) {
+	a := pluginFixture(t, viewer)
+	a.width, a.height = 100, 30
+	folder := t.TempDir()
+	more, last := filepath.Join(folder, "more"), filepath.Join(folder, "last")
+	id := launched(t, a, runner.Record{Session: a.Session.ID, CaptureLimit: limit, Command: "seq 1 30000; until [ -e " + more + " ]; do sleep 0.01; done; seq 30001 30500; until [ -e " + last + " ]; do sleep 0.01; done; seq 30501 31000"})
+	line := func() string {
+		b := a.focusedSurfaceView().reader.Buffer
+		start := strings.LastIndex(string(b.Text[:b.Pos]), "\n") + 1
+		text, _, _ := strings.Cut(string(b.Text[start:]), "\n")
+		return text
+	}
+	row := func() int {
+		a.View()
+		r := a.focusedSurfaceView().reader
+		return strings.Count(string(r.Buffer.Text[:r.Buffer.Pos]), "\n") - r.Offset
+	}
+	runWorkspace(t, a, a.runCommand("view "+id), func(ctx context.Context, loop func(func() tea.Cmd)) error {
+		p := pressing{t, a, ctx, loop}
+		p.wait("the tail", func() bool {
+			text := readerText(a)
+			return strings.HasPrefix(text, "$ the command\n1\n2\n") && strings.Contains(text, " bytes are not kept here") == (limit > 0) && strings.HasSuffix(text, "\n30000\n")
+		})
+		p.keys("k", "k", "k", "k", "k")
+		p.wait("a line above the end", func() bool { return line() == "29995" })
+		stood := 0
+		p.loop(func() tea.Cmd {
+			stood = row()
+			return tea.Batch(func() tea.Msg { return os.WriteFile(more, nil, 0o600) })
+		})
+		p.wait("more of it", func() bool { return strings.HasSuffix(readerText(a), "\n30500\n") })
+		p.loop(func() tea.Cmd {
+			if line() != "29995" || row() != stood {
+				t.Errorf("the cursor went to %q, row %d of %d", line(), row(), stood)
+			}
+			return nil
+		})
+
+		p.keys("V", "j")
+		p.loop(func() tea.Cmd { return tea.Batch(func() tea.Msg { return os.WriteFile(last, nil, 0o600) }) })
+		p.wait("the end of the job", func() bool { return len(a.jobs.Snapshot()) == 0 })
+		p.run("head")
+		p.wait("the new head", func() bool { return strings.HasPrefix(readerText(a), "$ the command\nended\n") })
+		time.Sleep(2 * outputPace)
+		p.loop(func() tea.Cmd {
+			if b := a.focusedSurfaceView().reader.Buffer; !strings.HasPrefix(b.Mode, "visual") || line() != "29996" || strings.HasSuffix(b.String(), "\n31000\n") {
+				t.Errorf("the selection was lost: %s at %q", b.Mode, line())
+			}
+			return a.key(tea.KeyMsg{Type: tea.KeyEsc})
+		})
+		p.wait("all of it", func() bool {
+			return strings.HasPrefix(readerText(a), "$ the command\nended\n1\n2\n") && strings.HasSuffix(readerText(a), "\n31000\n")
+		})
+		p.wait("the same line", func() bool { return line() == "29996" })
+		return nil
+	})
+}
+
 // TestACallReachesNoJobOfAnotherConversation although a package asks for all of them, and shares none.
 func TestACallReachesNoJobOfAnotherConversation(t *testing.T) {
 	a := pluginFixture(t, `

@@ -227,7 +227,7 @@ func TestDormantInspectionDoesNotCaptureLentApproval(t *testing.T) {
 func TestDraftInspectionDefersBackgroundEditor(t *testing.T) {
 	a, _ := answering(t)
 	a.Config.Editor = []string{"sh", "-c", "exit 0"}
-	a.edit("output", "saved output", -1)
+	a.edit("environment", "saved output", -1)
 	owner := a.shown
 	other := &conversation{Session: session.New("other"), Client: a.Client}
 	a.show(other)
@@ -236,7 +236,7 @@ func TestDraftInspectionDefersBackgroundEditor(t *testing.T) {
 	if a.editing || len(owner.deferred) != 1 {
 		t.Fatal("background editor took the inspected terminal")
 	}
-	a.edit("output", "new output", -1)
+	a.edit("environment", "new output", -1)
 	if a.editing || len(other.deferred) != 0 {
 		t.Fatal("direct editor bypassed inspection")
 	}

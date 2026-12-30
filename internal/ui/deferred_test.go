@@ -197,11 +197,11 @@ func TestConversationReplacementDiscardsQueuedEditor(t *testing.T) {
 					t.Fatal(err)
 				}
 				if editorFirst {
-					a.edit("output", "old output", -1)
+					a.edit("environment", "old output", -1)
 				}
 				a.runCommand("resume " + saved.ID)
 				if !editorFirst {
-					a.edit("output", "old output", -1)
+					a.edit("environment", "old output", -1)
 				}
 				finish(a, "", context.Canceled)
 				files, err := filepath.Glob(filepath.Join(a.Paths.Cache, "edits", "*"))
@@ -217,7 +217,7 @@ func TestIdleReplacementDiscardsHeldEditorOnlyWhenAccepted(t *testing.T) {
 	a, _ := answering(t)
 	a.Config.Editor = []string{"sh", "-c", "exit 0"}
 	a.Session.Directory = a.Directory
-	a.edit("output", "old output", -1)
+	a.edit("environment", "old output", -1)
 	a.popup = &menu{Kind: "help"}
 	finish(a, "done", nil)
 	if a.busy || a.editing || len(a.deferred) != 1 {
@@ -242,7 +242,7 @@ func TestIdleReplacementDiscardsHeldEditorOnlyWhenAccepted(t *testing.T) {
 func TestAssistantCancellationKeepsQueuedEditor(t *testing.T) {
 	a, stopped := answering(t)
 	a.Config.Editor = []string{"sh", "-c", "exit 0"}
-	a.edit("output", "the requested output", -1)
+	a.edit("environment", "the requested output", -1)
 	a.queued = []string{"unsent words"}
 	a.runCommand("clear")
 	if *stopped || len(a.deferred) != 1 {
@@ -257,7 +257,7 @@ func TestAssistantCancellationKeepsQueuedEditor(t *testing.T) {
 	if data, err := os.ReadFile(f.Path); err != nil || string(data) != "the requested output" {
 		t.Fatalf("queued editor opened wrong text: %q, %v", data, err)
 	}
-	a.Update(editedMsg{owner: a.conversation, Kind: "output", File: f})
+	a.Update(editedMsg{owner: a.conversation, Kind: "environment", File: f})
 	if a.editing {
 		t.Fatal("editor did not return")
 	}

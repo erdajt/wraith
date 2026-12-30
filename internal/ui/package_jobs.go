@@ -84,17 +84,15 @@ func (a *App) startJob(state *workspaceQueryState) tea.Cmd {
 	return a.advanceHistory()
 }
 
-// ownStarted shows the user what came of a command of their own, or lets the assistant wait for it where it is given
-// the output.
+// ownStarted names a command of the user's own that started, and lets the assistant wait for it where it is given the
+// output.
 func (a *App) ownStarted(record runner.Record) {
 	record.Status = "starting"
 	a.activeRun = record
-	a.notice = "command running · " + shortID(record.ID) + " · /jobs shows live output"
+	a.notice = "command running · " + shortID(record.ID)
 	if record.ShareOutput {
 		a.agentStopped = false
 		a.progressed()
-	} else if a.popup == nil {
-		a.showRun(record, "")
 	}
 }
 

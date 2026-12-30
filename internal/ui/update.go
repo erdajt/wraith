@@ -80,9 +80,6 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		a.sendPictures()
 		a.drainJobs()
 		a.unlend()
-		if time.Since(a.jobsRead) >= time.Second {
-			a.within(a.shown, func() tea.Cmd { a.refreshJobs(); return nil })
-		}
 		steps := []tea.Cmd{a.openHeld(false), a.readOutputs()}
 		for _, c := range a.conversations() {
 			steps = append(steps, a.within(c, a.advance))

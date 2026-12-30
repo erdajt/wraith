@@ -79,61 +79,67 @@ func TestShippedTasksDrawWhatRunsAboveThePrompt(t *testing.T) {
 	}
 }
 
-// TestShippedTasksLeaveNothingOfACommandThatEndsAtOnce runs commands that end before the strip that announces
-// them is on screen, and names no key when it follows the user's tips and they are off.
-func TestShippedTasksLeaveNothingOfACommandThatEndsAtOnce(t *testing.T) {
+// TestShippedTasksNameNoKeyWithTipsOff when the strip follows them.
+func TestShippedTasksNameNoKeyWithTipsOff(t *testing.T) {
 	a := fixture(t)
 	a.width, a.height, a.focus = 110, 40, "chat"
 	a.Config.Tips = false
 	ready := shipped(t, a, `require("shroud").setup({ { "erdajt/tasks.wraith", opts = { strip = { hints = "tips" } } } })`)
 	requests(a)
-	strip := func() string {
-		region, _ := a.surfaceRegion("activity")
-		return strings.Join(region.Lines, "\n")
-	}
-	var waited string
-	runWorkspace(t, a, ready, func(ctx context.Context, loop func(func() tea.Cmd)) (err error) {
-		if err = settled(ctx, loop, func() bool { return offered(a, "request_command") && offered(a, "task_output") }); err != nil {
+	waited := ""
+	runWorkspace(t, a, ready, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+		if err := stripRuns(ctx, loop, a, "sleep 30", "scan the lab"); err != nil {
 			return err
 		}
-		loop(func() tea.Cmd {
-			return requestsTool(a, "request_command", requesting("sleep 30", `,"title":"scan the lab"`))
-		})
-		if err = choosing(ctx, loop, a, []string{"run"}); err != nil {
+		if err := settled(ctx, loop, func() bool { waited = stripText(a); return strings.Contains(waited, "scan the lab") }); err != nil {
 			return err
 		}
-		if err = settled(ctx, loop, func() bool { return strings.Contains(strip(), "scan the lab") }); err != nil {
-			return err
-		}
-		loop(func() tea.Cmd {
-			waited = strip()
-			a.cancelJob(a.jobs.Snapshot()[0].Record.ID)
-			return nil
-		})
-		if err = settled(ctx, loop, func() bool { return a.activityHeight() == 0 }); err != nil {
-			return err
-		}
-		for range 6 {
-			if err = settled(ctx, loop, func() bool { return rested(a) }); err != nil {
-				return fmt.Errorf("the turn before did not come to rest: %w", err)
-			}
-			loop(func() tea.Cmd {
-				quiet(a)
-				return requestsTool(a, "request_command", requesting("true", `,"title":"delete hi file"`))
-			})
-			if err = choosing(ctx, loop, a, []string{"run"}); err != nil {
-				return err
-			}
-			if err = settled(ctx, loop, func() bool { return rested(a) }); err != nil {
-				return err
-			}
-			if err = settled(ctx, loop, func() bool { return a.activityHeight() == 0 }); err != nil {
-				return fmt.Errorf("a command that ended is still drawn: %q: %w", strip(), err)
-			}
-		}
-		return nil
+		loop(func() tea.Cmd { a.cancelJob(a.jobs.Snapshot()[0].Record.ID); return nil })
+		return settled(ctx, loop, func() bool { return a.activityHeight() == 0 })
 	})
 	if !regexp.MustCompile(`^● scan the lab · \d+s\n└ \$ sleep 30$`).MatchString(waited) {
 		t.Fatalf("the strip names a key though it follows tips that are off, or lost the command:\n%s", waited)
+	}
+}
+
+// stripText is what the tasks package draws above the prompt.
+func stripText(a *App) string {
+	region, _ := a.surfaceRegion("activity")
+	return strings.Join(region.Lines, "\n")
+}
+
+// stripRuns has the assistant request a command and the user run it.
+func stripRuns(ctx context.Context, loop func(func() tea.Cmd), a *App, command, title string) error {
+	if err := settled(ctx, loop, func() bool { return offered(a, "request_command") && offered(a, "task_output") && rested(a) }); err != nil {
+		return fmt.Errorf("the turn before did not come to rest: %w", err)
+	}
+	loop(func() tea.Cmd {
+		quiet(a)
+		return requestsTool(a, "request_command", requesting(command, `,"title":"`+title+`"`))
+	})
+	return choosing(ctx, loop, a, []string{"run"})
+}
+
+// TestShippedTasksLeaveNothingOfACommandThatEndsAtOnce runs commands that end before the strip that announces them is on
+// screen.
+func TestShippedTasksLeaveNothingOfACommandThatEndsAtOnce(t *testing.T) {
+	for _, part := range []string{"first", "second"} {
+		t.Run(part, func(t *testing.T) {
+			a := fixture(t)
+			a.width, a.height, a.focus = 110, 40, "chat"
+			ready := shipped(t, a, `require("shroud").setup({ { "erdajt/tasks.wraith" } })`)
+			requests(a)
+			runWorkspace(t, a, ready, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+				for range 3 {
+					if err := stripRuns(ctx, loop, a, "true", "delete hi file"); err != nil {
+						return err
+					}
+					if err := settled(ctx, loop, func() bool { return rested(a) && a.activityHeight() == 0 }); err != nil {
+						return fmt.Errorf("a command that ended is still drawn: %q: %w", stripText(a), err)
+					}
+				}
+				return nil
+			})
+		})
 	}
 }

@@ -19,7 +19,6 @@ func TestOutputStaysPrivateUntilExplicitSharing(t *testing.T) {
 	if err != nil || record.ExitCode != 0 {
 		t.Fatalf("fresh manual command: %v", err)
 	}
-	a.showRun(record, record.Output)
 	if _, err := a.Store.SessionInfo(a.Session.ID); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("fresh manual command unexpectedly saved its conversation: %v", err)
 	}
@@ -28,12 +27,8 @@ func TestOutputStaysPrivateUntilExplicitSharing(t *testing.T) {
 		t.Fatal("default execution shared output")
 	}
 
-	if !strings.Contains(a.View(), "share to agent") {
-		t.Fatal("share binding missing")
-	}
-
 	a.loading = true
-	a.menuKey(key(a.Config.Keys["output_share"]))
+	a.shareRun(record)
 	pump(t, a, "explicit share inspection", func() bool { return a.historyWork == nil })
 
 	if len(a.Session.Messages) != 1 || !strings.Contains(a.Session.Messages[0].Content, "private-evidence") {
@@ -49,17 +44,6 @@ func TestOutputStaysPrivateUntilExplicitSharing(t *testing.T) {
 	saved, err := a.Store.Load(a.Session.ID)
 	if err != nil || len(saved.SharedRuns) != 1 {
 		t.Fatal("share state not persisted")
-	}
-}
-
-// TestSharedOutputOffersNoSharing because the assistant has it already.
-func TestSharedOutputOffersNoSharing(t *testing.T) {
-	a := fixture(t)
-	a.Session.SharedRuns = []string{"record"}
-	a.showRun(runner.Record{ID: "record", ShareOutput: true, Finished: time.Now()}, "output")
-
-	if strings.Contains(a.View(), "share to agent") {
-		t.Fatal("output that is shared can be shared again")
 	}
 }
 

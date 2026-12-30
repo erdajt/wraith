@@ -47,17 +47,14 @@ func TestForeignShareWaitsForOriginalRecovery(t *testing.T) {
 	a.Session.Named = true
 	target := a.Session.ID
 	seen := modelCalls(a, func(string) string { return "noted" })
-	a.showRun(record, record.Output)
-	viewer := a.popup
-	a.menuKey(key(a.Config.Keys["output_share"]))
+	a.shareRun(record)
 	pump(t, a, "foreign history inspection", func() bool { return a.historyWork == nil })
 	stored, err := a.history().Load(record.ID)
-	if err != nil || stored.ShareOutput || !stored.OutputHidden || len(a.Session.Messages) != 0 || len(a.Session.SharedRuns) != 0 || len(a.Session.DeliveredRuns) != 0 || len(seen) != 0 || a.popup != viewer || !strings.Contains(a.notice, "/file-recovery") || !strings.Contains(a.notice, record.Session[:8]) {
+	if err != nil || stored.ShareOutput || !stored.OutputHidden || len(a.Session.Messages) != 0 || len(a.Session.SharedRuns) != 0 || len(a.Session.DeliveredRuns) != 0 || len(seen) != 0 || !strings.Contains(a.notice, "/file-recovery") || !strings.Contains(a.notice, record.Session[:8]) {
 		t.Fatalf("unresolved foreign command reached its destination: %v", err)
 	}
 
-	a.showRun(resolved, resolved.Output)
-	a.menuKey(key(a.Config.Keys["output_share"]))
+	a.shareRun(resolved)
 	pump(t, a, "resolved peer sharing", func() bool { return a.historyWork == nil })
 	saved, err := a.Store.Load(target)
 	if err != nil || !slices.Equal(saved.SharedRuns, []string{resolved.ID}) || len(seen) != 0 {
@@ -75,8 +72,7 @@ func TestForeignShareWaitsForOriginalRecovery(t *testing.T) {
 	a.resume(target)
 	seen = modelCalls(a, func(string) string { return "noted" })
 	a.loading = false
-	a.showRun(record, record.Output)
-	a.menuKey(key(a.Config.Keys["output_share"]))
+	a.shareRun(record)
 	drain(t, a)
 	if len(seen) != 1 || !strings.Contains(<-seen, "withheld-share-result") {
 		t.Fatalf("recovered foreign result did not reach exactly one request: %s", a.notice)
@@ -165,8 +161,7 @@ func TestShareRequiresReadableDormantSource(t *testing.T) {
 				t.Fatal(err)
 			}
 			seen := modelCalls(a, func(string) string { return "unexpected" })
-			a.showRun(record, record.Output)
-			a.menuKey(key(a.Config.Keys["output_share"]))
+			a.shareRun(record)
 			pump(t, a, "unreadable original source", func() bool { return a.historyWork == nil })
 			failed := a.sharing
 			stored, err := a.history().Load(record.ID)
@@ -196,8 +191,7 @@ func TestShareRemainsReachableAfterDestinationSaveFailure(t *testing.T) {
 	a.runCommand("clear")
 	a.loading = true
 	seen := modelCalls(a, func(string) string { return "unexpected" })
-	a.showRun(record, record.Output)
-	a.menuKey(key(a.Config.Keys["output_share"]))
+	a.shareRun(record)
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
 	ready, err := captureReady(ctx, a)
@@ -213,25 +207,20 @@ func TestShareRemainsReachableAfterDestinationSaveFailure(t *testing.T) {
 	}
 	a.finishHistory(ready)
 	stored, err := a.history().Load(record.ID)
-	if err != nil || !stored.ShareOutput || stored.OutputHidden || a.sharing != nil || len(a.Session.SharedRuns) != 0 || len(a.Session.Messages) != 0 || len(seen) != 0 || !strings.Contains(a.notice, "share again") {
+	if err != nil || !stored.ShareOutput || stored.OutputHidden || a.sharing != nil || len(a.Session.SharedRuns) != 0 || len(a.Session.Messages) != 0 || len(seen) != 0 || !strings.Contains(a.notice, "share it again") {
 		t.Fatalf("partial publication lost its explicit recovery path: %v", err)
 	}
 	if err := os.Remove(path); err != nil {
 		t.Fatal(err)
 	}
-	a.openOutput(record.ID, "")
-	if a.popup == nil || !strings.Contains(a.View(), "share to agent") {
-		t.Fatal("saved permission hid the share action from the refreshed output viewer")
-	}
-	a.menuKey(key(a.Config.Keys["output_share"]))
+	a.shareRun(record)
 	pump(t, a, "fresh share after partial save", func() bool { return a.historyWork == nil })
 	saved, err := a.Store.Load(a.Session.ID)
 	if err != nil || !slices.Equal(saved.SharedRuns, []string{record.ID}) || !slices.Equal(saved.DeliveredRuns, []string{record.ID}) || len(saved.Messages) != 1 || !strings.Contains(saved.Messages[0].Content, record.Output) || len(seen) != 0 {
 		t.Fatalf("fresh explicit share failed or duplicated evidence: %v", err)
 	}
-	a.openOutput(record.ID, "")
-	if strings.Contains(a.View(), "share to agent") {
-		t.Fatal("durably shared result still advertises sharing")
+	if a.canShareRun(record) {
+		t.Fatal("a durably shared result can be shared again")
 	}
 }
 
@@ -288,8 +277,7 @@ func TestShareUsesFailedManagerResultOnlyWhenRecordIsMissing(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			a.showRun(record, record.Output)
-			a.menuKey(key(a.Config.Keys["output_share"]))
+			a.shareRun(record)
 			ready, err := captureReady(ctx, a)
 			if err != nil {
 				t.Fatal(err)
@@ -361,7 +349,7 @@ func TestFailedShareRetiresWhenItsSourceLeaves(t *testing.T) {
 	}
 	a.runCommand("retry")
 	stored, err := a.history().Load(record.ID)
-	if err != nil || a.sharing != nil || a.historyWork != nil || stored.ShareOutput || len(a.Session.SharedRuns) != 0 || len(seen) != 0 || !strings.Contains(a.notice, "share again") {
+	if err != nil || a.sharing != nil || a.historyWork != nil || stored.ShareOutput || len(a.Session.SharedRuns) != 0 || len(seen) != 0 || !strings.Contains(a.notice, "share it again") {
 		t.Fatalf("stale failed receipt retained retry authority: %v", err)
 	}
 }

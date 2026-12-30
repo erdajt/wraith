@@ -25,7 +25,7 @@ func TestProjectedReaderKeepsSourceSelectionAndViewport(t *testing.T) {
 	if lines[0] != strings.Repeat(" ", 24) || lines[1] != lines[0] || !reflect.DeepEqual(styled, []int{1}) {
 		t.Fatalf("padding acquired source styling: %q, source rows %v", lines, styled)
 	}
-	if !reflect.DeepEqual(*r.Buffer, before) || r.Offset != 1 || !r.Frozen || r.Follow || r.Buffer.String() != source || !reflect.DeepEqual(projection, []int{0, -1, -1, 1, 2, 3}) {
+	if !reflect.DeepEqual(*r.Buffer, before) || r.Offset != 1 || r.Follow || r.Buffer.String() != source || !reflect.DeepEqual(projection, []int{0, -1, -1, 1, 2, 3}) {
 		t.Fatal("projected rendering changed canonical text, navigation or projection")
 	}
 	copied, exit := r.key(key("y"), 4)

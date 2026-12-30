@@ -66,7 +66,7 @@ commands are executable-and-argument arrays. `ctrl+e` opens the focused draft or
 
 manual mode is the default. the model asks for a concrete command with a reason. review it in the question that opens and choose run, hide output, edit, modify, or reject. [modes](execution.md#modes) lists the other ways.
 
-approved agent commands run in the background. `/jobs` shows live status and output; `/history` keeps saved results. the agent receives a job id and bounded evidence unless you hide the output. it can search and page that output by id. [execution](execution.md) explains approval, cancellation and sharing.
+approved agent commands run in the background. `/jobs` shows live status and output; `/history` lists the commands that were kept. the agent receives a job id and bounded evidence unless you hide the output. it can search and page that output by id. [execution](execution.md) explains approval, cancellation and sharing.
 
 a shell block the assistant writes is a suggestion. use `/blocks` or enter on a command in the conversation to edit or run one; other code blocks, such as example output, are only shown. a command appearing in text does not execute it.
 

@@ -99,8 +99,6 @@ func (a *App) edit(kind, text string, index int) tea.Cmd {
 		ext = filepath.Ext(target)
 	case "environment":
 		ext = ".env"
-	case "output":
-		ext = ".log"
 	case "prompt", "draft":
 		text = a.Prompt.String()
 	case "instructions":
@@ -283,11 +281,6 @@ func (a *App) applyEditedText(m editedMsg, text string, saved bool, err error) (
 
 	if err != nil {
 		a.notice = "editor: " + err.Error()
-		return nil, applied
-	}
-	if m.Kind == "output" {
-		applied = true
-		a.notice = "back from the output"
 		return nil, applied
 	}
 	if m.Kind == "file" {

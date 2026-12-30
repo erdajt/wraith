@@ -24,9 +24,6 @@ func (a *App) inputMode() string {
 		return "picker"
 	}
 	if a.popup != nil {
-		if a.popup.Reader != nil {
-			return "output." + editorMode(a.popup.Reader.Buffer.Mode, a.popup.Reader.Buffer.Pending)
-		}
 		if b := a.popup.Input; b != nil && a.popup.Kind == "question" {
 			return "buffer." + editorMode(b.Mode, b.Pending)
 		}

@@ -43,7 +43,7 @@ func (a *App) publishSharedRun(r runner.Record) tea.Cmd {
 
 	r.ShareOutput, r.OutputHidden = true, false
 	if err := a.history().Save(r); err != nil {
-		a.notice = "output sharing could not be saved · open /history and share again"
+		a.notice = "output sharing could not be saved · share it again"
 		return nil
 	}
 
@@ -55,7 +55,7 @@ func (a *App) publishSharedRun(r runner.Record) tea.Cmd {
 	}
 	candidate.Answer(askedBy(r), evidence.Message())
 	if err := a.Store.Save(candidate); err != nil {
-		a.notice = "chat save failed · output remains in /history; open it and share again"
+		a.notice = "chat save failed · the output is kept; share it again"
 		return nil
 	}
 	a.Session = candidate

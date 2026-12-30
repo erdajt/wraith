@@ -32,15 +32,12 @@ func TestTipsOffNameNoKeyAnywhere(t *testing.T) {
 		a.notice = "the provider refused the request · /retry"
 		look("a reply with a block and a failed request")
 
-		a.busy, a.phase, a.notice = true, "responding", "command running · 0123 · /jobs shows live output"
+		a.busy, a.phase, a.notice = true, "responding", "command running · 0123 · ctrl+b leaves it to the background"
 		look("a reply being written")
 		a.busy = false
 
 		a.runCommand("/settings")
 		look("the settings")
-		a.popup = nil
-		a.runCommand("/history")
-		look("the history")
 		a.popup = nil
 
 		quiet(a)
@@ -48,19 +45,9 @@ func TestTipsOffNameNoKeyAnywhere(t *testing.T) {
 		look("a question")
 		picks(t, a, a.conversation, "reject")
 		plays(t, a, nil, "the answer", func() bool { return a.taken() == nil })
-		runOwn(t, a, "sleep 30")
-		drain(t, a)
-		a.runCommand("/history " + a.activeRun.ID)
-		look("a command's output")
-		a.cancelJob(a.activeRun.ID)
-		finishJobs(t, a)
-		a.popup = nil
 
 		if block := screens["a reply with a block and a failed request"]; !strings.Contains(block, "ls -la") || !strings.Contains(block, "thought for 2s") || strings.Contains(block, "enter opens") != tips {
 			t.Errorf("tips %v: the reply is not drawn with its block and its thinking row, or names its key:\n%s", tips, block)
-		}
-		if output := screens["a command's output"]; !strings.Contains(output, "command output") {
-			t.Errorf("tips %v: the command's output is not on screen:\n%s", tips, output)
 		}
 		for name, screen := range screens {
 			if found := namesKey.FindString(screen); (found != "") != tips {
@@ -74,7 +61,7 @@ func TestTipsOffNameNoKeyAnywhere(t *testing.T) {
 func TestNoticesKeepWhatHappenedWithoutTheKeys(t *testing.T) {
 	for notice, kept := range map[string]string{
 		"cli attempted native tools; use wraith command requests instead · /retry": "cli attempted native tools; use wraith command requests instead",
-		"command running · 0123 · /jobs shows live output":                         "command running · 0123",
+		"command running · 0123 · /pending asks again":                             "command running · 0123",
 		"shell active · ctrl+g returns focus · shift+pgup scrolls":                 "shell active",
 		"prompt queued · sent with the next model call · press ctrl+c to edit it":  "prompt queued · sent with the next model call",
 		"compacted · original context archived · pins and prior facts retained":    "compacted · original context archived · pins and prior facts retained",

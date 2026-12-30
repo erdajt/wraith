@@ -16,7 +16,11 @@ import (
 const runsByHand = `
 wraith.commands.create("own", function(ctx)
 	wraith.jobs.start({ command = ctx.argument, own = true }, function(started)
-		if not started.data.ok then wraith.notify(started.data.error.message) end
+		if not started.data.ok then
+			wraith.notify(started.data.error.message)
+		elseif not started.data.result.share_output then
+			wraith.prompt.set("private")
+		end
 	end)
 end, "run a command by hand", { arguments = true })`
 
@@ -53,9 +57,6 @@ func TestABlockTheUserRunsStartsAtOnce(t *testing.T) {
 			sent := modelCalls(a, func(string) string { return "observed" })
 			runWorkspace(t, a, a.runCommand("own printf 'at %s' wraith::TARGET; exit 3"), func(ctx context.Context, loop func(func() tea.Cmd)) error {
 				return settled(ctx, loop, func() bool {
-					if (a.popup == nil) != c.shared && len(a.jobs.Snapshot()) > 0 {
-						t.Errorf("the output view: %+v", a.popup)
-					}
 					return !a.busy && (strings.Contains(a.notice, "exit 3") || len(holding(a.Session, "observed")) == 1)
 				})
 			})
@@ -67,7 +68,7 @@ func TestABlockTheUserRunsStartsAtOnce(t *testing.T) {
 			}
 			seen := drained(sent)
 			if !c.shared {
-				if len(seen) != 0 || len(a.Session.Messages) != 0 || !strings.Contains(a.notice, "exit 3") || !strings.Contains(a.View(), "at private.example") {
+				if len(seen) != 0 || len(a.Session.Messages) != 0 || !strings.Contains(a.notice, "exit 3") || a.Prompt.String() != "private" {
 					t.Fatalf("%d requests, %+v, %q", len(seen), a.Session.Messages, a.notice)
 				}
 				return

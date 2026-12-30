@@ -127,7 +127,7 @@ func (a *App) discardShare(state *historyShare) {
 	}
 	state.owner.sharing = nil
 	if slices.Contains(a.conversations(), state.owner) && state.owner.Session.ID == state.session {
-		state.owner.notice = "sharing source changed · reopen /history and share again"
+		state.owner.notice = "sharing source changed · share it again"
 	}
 }
 
@@ -241,7 +241,7 @@ func (a *App) finishHistoryShare(operation *historyOperation, result historyResu
 		}
 		if !a.sharedSourceCurrent(state, *inspection) {
 			a.sharing = nil
-			a.notice = "sharing source changed · reopen /history and share again"
+			a.notice = "sharing source changed · share it again"
 			return a.advanceHistory()
 		}
 		if inspection.blocked {

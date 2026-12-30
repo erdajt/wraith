@@ -100,8 +100,8 @@ func TestShippedBlocksCommandListsAndActsOnWhatTheAssistantSuggested(t *testing.
 // TestRuneEditsRunsAndShowsABlock with the user's editor, as their own command and in a window. what they save waits in
 // a shell of rift's; a script waits as the line that runs its file.
 func TestRuneEditsRunsAndShowsABlock(t *testing.T) {
-	a := pluginFixture(t, `wraith.plugins.load("rift") wraith.plugins.load("rune")`,
-		shippedRoot(t, "rift", "WRAITH_RIFT_SOURCE", "rift"), shippedRoot(t, "rune", "WRAITH_RUNE_SOURCE", "rune"))
+	a := pluginFixture(t, `wraith.plugins.load("rift") wraith.plugins.load("rune") wraith.plugins.load("wraith.tasks", { tools = false, strip = false }, { name = "tasks" })`,
+		shippedRoot(t, "rift", "WRAITH_RIFT_SOURCE", "rift"), shippedRoot(t, "rune", "WRAITH_RUNE_SOURCE", "rune"), shippedRoot(t, "tasks", "WRAITH_TASKS_SOURCE", "wraith.tasks"))
 	a.Update(tea.WindowSizeMsg{Width: 140, Height: 44})
 	a.Config.Shell = []string{"/bin/sh"}
 	a.Session.Messages = []session.Message{
@@ -137,8 +137,10 @@ func TestRuneEditsRunsAndShowsABlock(t *testing.T) {
 		}{
 			{func() tea.Cmd { return a.runCommand("blocks view 2") }, screen("code block · esc returns")},
 			{func() tea.Cmd { return a.key(escape) }, func() bool { return !screen("esc returns")() }},
-			{func() tea.Cmd { return a.runCommand("blocks run 1") }, func() bool { return a.popup != nil && len(records(t, a)) == 1 }},
-			{func() tea.Cmd { a.popup = nil; return nil }, func() bool { return strings.HasPrefix(a.notice, "command completed") }},
+			{func() tea.Cmd { return a.runCommand("blocks run 1") }, func() bool {
+				return strings.HasSuffix(readerText(a), "\n\none") && strings.Contains(readerText(a), "status: completed")
+			}},
+			{func() tea.Cmd { return a.key(key("q")) }, func() bool { return readerText(a) == "" }},
 			{opens(1, "printf two edited"), screen("│printf two edited")},
 			{func() tea.Cmd { return nil }, func() bool { return a.inputMode() == "buffer.normal" }},
 			{func() tea.Cmd { a.Config.Editor = writes(""); return a.key(key("e")) }, func() bool { return a.notice == "editor closed without saving" }},

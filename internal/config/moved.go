@@ -21,6 +21,9 @@ var moved = []struct{ from, owner, name, unchosen string }{
 	{"keys.terminal_overlay", "rift", "scratch_key", "alt+e"},
 	{"keys.terminal_split", "rift", "side_key", "alt+s"},
 	{"keys.terminal_unfocus", "rift", "unfocus_key", `ctrl+\`},
+	{"keys.output_share", "tasks", "share_key", "ctrl+g"},
+	{"keys.output_editor", "tasks", "editor_key", "ctrl+o"},
+	{"keys.job_cancel", "tasks", "stop_key", "ctrl+x"},
 }
 
 // shellActions are actions a key could be mapped to before the shells were a package's, with the setting for that key.
@@ -54,8 +57,8 @@ func Misplaced(fields map[string]any) error {
 
 // carryMoved gives a package what a file says under the old name of one of its settings, and reports whether the file
 // had any. what the file already says under the new name holds, and what no user chose is not carried over. sharing
-// everything unasked went for the shells as well, and so did the key that shares an output. the first three versions
-// wrote that nothing is shared for everyone.
+// everything unasked went for the shells as well, and so did the key that shares an output. the key that follows one
+// stays for a draft and is the package's as well. the first three versions wrote that nothing is shared for everyone.
 func carryMoved(fields map[string]any) (bool, error) {
 	version, found := fmt.Sprint(fields["version"]), false
 	for _, m := range moved {
@@ -86,14 +89,19 @@ func carryMoved(fields map[string]any) (bool, error) {
 		if value == nil || fmt.Sprint(value) == m.unchosen || name == "auto_share" && value == "off" && slices.Contains([]string{"1", "2", "3"}, version) {
 			continue
 		}
+		if name == "output_share" {
+			if err := put(fields, value, "packages", "rift", "share_key"); err != nil {
+				return false, err
+			}
+		}
 		if err := put(fields, value, "packages", m.owner, m.name); err != nil {
 			return false, err
 		}
 	}
 
 	keys, _ := fields["keys"].(map[string]any)
-	if share := keys["output_share"]; share != nil && share != "ctrl+g" && version != "5" {
-		if err := put(fields, share, "packages", "rift", "share_key"); err != nil {
+	if follow := keys["output_follow"]; follow != nil && follow != "ctrl+t" && version != "5" {
+		if err := put(fields, follow, "packages", "tasks", "follow_key"); err != nil {
 			return false, err
 		}
 		found = true

@@ -77,7 +77,7 @@ bindings:
   c c: compact
   c s: resume
 keys:
-  output_share: ctrl+g
+  thinking_toggle: za
   setting_help: '?'
 ```
 
@@ -141,8 +141,9 @@ these settings moved to packages in version 5:
 | `terminal.overlay_width`, `terminal.overlay_height`, `terminal.split_width` | `packages.rift.scratch_width`, `packages.rift.scratch_height`, `packages.rift.side_width` |
 | `terminal.share` | `packages.rift.share` |
 | `keys.terminal_overlay`, `keys.terminal_split`, `keys.terminal_unfocus` | `packages.rift.scratch_key`, `packages.rift.side_key`, `packages.rift.unfocus_key` |
+| `keys.output_share`, `keys.output_editor`, `keys.job_cancel` | `packages.tasks.share_key`, `packages.tasks.editor_key`, `packages.tasks.stop_key` |
 
-a file that still has the old names is read as if it had the new ones, and written that way when a setting is saved. where it shared everything unasked, `packages.rift.share` is on too. a changed `keys.output_share` also becomes `packages.rift.share_key`, and a key such as `<A-t>` or `<F5>` that mapped `terminal.overlay` or `terminal.side` in every mode the key of that shell, in place of the usual one; any other mapping of them runs `/terminal` for the shell used last. a time over 24 hours becomes 24 hours. the two times are for commands of the assistant: a command you run yourself, and a tool that runs as a job, have 10 minutes. lua code that uses an old name stops with an error that gives the new one.
+a file that still has the old names is read as if it had the new ones, and written that way when a setting is saved. where it shared everything unasked, `packages.rift.share` is on too. a changed `keys.output_share` becomes `packages.rift.share_key` as well, a changed `keys.output_follow` stays for a request that is being written and becomes `packages.tasks.follow_key` as well, and a key such as `<A-t>` or `<F5>` that mapped `terminal.overlay` or `terminal.side` in every mode the key of that shell, in place of the usual one; any other mapping of them runs `/terminal` for the shell used last. a time over 24 hours becomes 24 hours. the two times are for commands of the assistant: a command you run yourself, and a tool that runs as a job, have 10 minutes. lua code that uses an old name stops with an error that gives the new one.
 
 ## bounds
 

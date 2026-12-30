@@ -42,7 +42,7 @@ func TestDraftRevisionWaitsForSubmittedInstructions(t *testing.T) {
 			}
 			if when == "editor" {
 				a.Config.Editor = []string{"sh", "-c", "exit 0"}
-				a.edit("output", "requested output", -1)
+				a.edit("environment", "requested output", -1)
 			}
 			finish(a, "", context.Canceled)
 			if when == "cancel after final" {
@@ -73,7 +73,7 @@ func TestDraftRevisionWaitsForSubmittedInstructions(t *testing.T) {
 				if !a.editing || a.editorFile == nil || len(a.queued) != 1 {
 					t.Fatal("queued editor was discarded or failed to hold revision")
 				}
-				a.Update(editedMsg{owner: a.conversation, Kind: "output", File: a.editorFile})
+				a.Update(editedMsg{owner: a.conversation, Kind: "environment", File: a.editorFile})
 				a.Update(tick(time.Now()))
 			case "cancel before final", "cancel after final":
 				if a.Prompt.String() != "use a smaller change\n\nnewer unsent words" || len(a.queued) != 0 {

@@ -101,7 +101,7 @@ manual mode asks before executing a concrete command. `/mode auto` hands the que
 
 wraith uses native function calls where the model has them and reads requests from the text where it has not. both use the same approval flow. malformed requests get up to three visible corrections, while ordinary shell examples stay suggestions. [action transport](docs/providers.md#action-transport)
 
-approved agent commands run as tracked jobs. the chat stays available. `/jobs` shows current jobs and live output; `/history` keeps saved commands, status and results. the agent waits for a command's result, or asks for it to run in the background and is notified when it finishes. it can page, search or stop a job by id and never polls.
+approved agent commands run as tracked jobs. the chat stays available. `/jobs` shows what runs and its live output; `/history` lists every command that was kept. the agent waits for a command's result, or asks for it to run in the background and is notified when it finishes. it can page, search or stop a job by id and never polls.
 
 | mode | default output behavior |
 | --- | --- |
@@ -172,13 +172,11 @@ settings are grouped into model, environment, execution, context, appearance, te
 ```yaml
 leader: space
 bindings:
-  j: jobs
   s a: settings.appearance
   s e: settings.execution
 keys:
   send: ctrl+s
   quit: ctrl+q
-  output_share: ctrl+g
 ```
 
 an explicit `bindings` map replaces default leader sequences. direct action keys live under `keys`. quit hints are red, refresh blue, and cancel yellow; custom palettes can override them. [configuration reference](docs/configuration.md) · [complete default yaml](docs/config.example.yaml)

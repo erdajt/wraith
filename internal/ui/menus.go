@@ -15,9 +15,6 @@ func (a *App) menuKey(k tea.KeyMsg) tea.Cmd {
 	if m.Preview != nil {
 		return a.previewKey(m, k)
 	}
-	if m.Reader != nil {
-		return a.readerKey(k)
-	}
 	if m.Asks.asksFor() != nil && m.Asks.dialog.answered {
 		return nil
 	}
@@ -53,21 +50,6 @@ func (a *App) menuKey(k tea.KeyMsg) tea.Cmd {
 		if cmd, ok := a.environmentKey(k); ok {
 			return cmd
 		}
-	}
-
-	if (m.Kind == "jobs" || m.Kind == "history") && key == a.Config.Keys["job_cancel"] && m.Index >= 0 && m.Index < len(m.Items) {
-		a.cancelJob(m.Items[m.Index].Value)
-		return nil
-	}
-
-	if m.Kind == "jobs" && key == "x" && m.Index >= 0 && m.Index < len(m.Items) {
-		a.cancelJob(m.Items[m.Index].Value)
-		return nil
-	}
-
-	if m.Kind == "jobs" && key == "r" {
-		a.refreshJobs()
-		return nil
 	}
 
 	if m.Levels != nil && !m.Searching && slices.Contains([]string{"h", "left", "l", "right"}, key) {
@@ -172,16 +154,6 @@ func (a *App) menuKey(k tea.KeyMsg) tea.Cmd {
 			if choice.Value == "continue" {
 				return a.environmentCommand(pending, true)
 			}
-		case "history", "jobs":
-			if agent := a.agentOf(choice.Value); agent != nil && m.Kind == "jobs" {
-				return a.watch(agent.Session.ID)
-			}
-			record, err := a.jobRecord(choice.Value)
-			if err != nil {
-				a.notice = err.Error()
-				return nil
-			}
-			a.showRun(record, record.Output)
 		case "providers":
 			return a.selectProvider(choice.Value)
 		case "provider-models":

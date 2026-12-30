@@ -111,10 +111,9 @@ streaming leaves frozen views in place. wrapping and thinking expansion retain s
 | full approval preview | vim motions, `/` search, `v`/`V` select, `y` yank; `:q` returns without deciding |
 | full diff | both sides scroll together; `tab` selects the other side, including on narrow terminals |
 | generating preview | `alt+x` or click `reject` to stop the unfinished response (`keys.preview_reject`); none of its unfinished requests execute. `alt+r` or click `request change` (`keys.preview_revise`) stops generation and focuses the draft; send your revised instructions to continue |
-| job output | vim navigation, `/` search, visual selection and yanks; `r` refresh |
-| selected job | `ctrl+x` cancel |
-| private output | `ctrl+g` share with the agent |
-| job output | `ctrl+t` follow as it is written, `ctrl+o` open in the editor (`keys.output_follow`, `keys.output_editor`); every vim motion keeps its meaning |
+| job output | `ctrl+t` follow as it is written, `ctrl+o` open in the editor, `ctrl+x` stop, `ctrl+g` share with the agent, `r` read the state again, `q` close (`packages.tasks`); every vim motion keeps its meaning |
+| history of commands | `enter` output, `x` stop, `/` search, `q` close |
+| generating preview | `ctrl+t` follow the text as it is written (`keys.output_follow`) |
 | page of agents | `alt+a` toggle; `enter` open, `x` stop, `r` refresh, `q` close |
 | task list | `alt+t` toggle; `a` add, `e` edit, `x` done or pending, `s` active or pending, `dd` delete, `J`/`K` move, `C` clear done, `q` close |
 | page of jobs | `alt+j` toggle; `enter` output, `f` follow, `e` editor, `x` stop, `b` background, `r` refresh, `q` close |
@@ -139,10 +138,10 @@ space opens hints in normal mode. press the sequence shown in the menu, or `/` t
 | space `e` | edit |
 | space `h` | help |
 | space `i` | instructions |
-| space `j` | jobs |
+| space `j` | jobs, from the `tasks` package |
 | space `m` | models |
 | space `p` | pins |
-| space `r` | history |
+| space `r` | history, from the `tasks` package |
 | space `s` | settings |
 | space `t` | think |
 | space `c a` | archives |
@@ -156,14 +155,12 @@ space opens hints in normal mode. press the sequence shown in the menu, or `/` t
 ```yaml
 leader: ','
 bindings:
-  j: jobs
   s a: settings.appearance
   s e: settings.execution
 keys:
   send: ctrl+s
   quit: ctrl+q
   editor: ctrl+e
-  output_share: ctrl+g
   setting_help: '?'
 ```
 
@@ -201,4 +198,4 @@ conflicting legacy `keys` entries are rejected after normalizing key names. expl
 
 Lua mappings can use `{keys = "<Esc>"}` or another native sequence instead of an action. YAML uses `input: "<Esc>"` with no `action` field. these mappings preserve counts and bypass recursive mapping lookup. full examples and input APIs are in [plugins](plugins.md#native-vim-mappings).
 
-`prompt`, `chat`, `output` and plugin `buffer` surfaces support `.normal`, `.visual`, `.operator`, `.argument` and `.search`. prompt and editable plugin buffers also support `.insert`. [buffer-local mappings](lua/surfaces.md#local-mappings) take precedence over global buffer modes and follow their package owner's lifetime. pending counts remain in normal or visual mode. literal find/replace targets and text-object selectors use argument mode. legacy `output` and `search` mappings remain fallbacks; exact surface modes take precedence. `terminal.copy` mappings are still accepted and no longer run: a shell's normal mode is a buffer, so map `buffer.normal`. raw shell input uses `terminal` and never accepts native editor sequences.
+`prompt`, `chat`, `output` and plugin `buffer` surfaces support `.normal`, `.visual`, `.operator`, `.argument` and `.search`. prompt and editable plugin buffers also support `.insert`. [buffer-local mappings](lua/surfaces.md#local-mappings) take precedence over global buffer modes and follow their package owner's lifetime. pending counts remain in normal or visual mode. literal find/replace targets and text-object selectors use argument mode. legacy `output` and `search` mappings remain fallbacks; exact surface modes take precedence. `terminal.copy` mappings are still accepted and no longer run: a shell's normal mode is a buffer, so map `buffer.normal`. so is the output of a job: `output.*` is what reads a change or a draft. raw shell input uses `terminal` and never accepts native editor sequences.

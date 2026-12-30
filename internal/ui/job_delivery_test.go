@@ -70,15 +70,16 @@ func TestStoppedTurnStoresItsResultWithoutAModelCall(t *testing.T) {
 	}
 }
 
-func TestCompletionDoesNotInterruptEditorOrSelection(t *testing.T) {
+func TestCompletionDoesNotInterruptEditorDialogOrSelection(t *testing.T) {
 	a := fixture(t)
 	r := runner.Record{ID: session.ID(), Session: a.Session.ID, Agent: true, Finished: time.Now()}
 	a.pendingRuns[r.ID] = r
 	a.editing = true
 	a.deliver()
 	a.editing = false
-	a.showRun(r, "text")
-	a.popup.Reader.Frozen = true
+	a.popup = &menu{Kind: "help"}
+	a.deliver()
+	a.popup, a.visualMode = nil, "visual"
 	a.deliver()
 
 	if len(a.Session.Messages) != 0 || len(a.pendingRuns) != 1 {

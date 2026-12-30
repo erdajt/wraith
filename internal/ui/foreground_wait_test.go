@@ -238,7 +238,7 @@ func TestOverdueCommandWaitsForAFreeWorkspaceBeforeItsReceipt(t *testing.T) {
 }
 
 // TestOwedModelCallSurvivesARequestThatCannotStart keeps the call owed without retrying on every tick.
-// it is retried when the configuration changes or after a pause, and the failed attempt closes nothing on screen.
+// it is retried when the configuration changes or after a pause.
 func TestOwedModelCallSurvivesARequestThatCannotStart(t *testing.T) {
 	a := fixture(t)
 	seen := requests(a)
@@ -246,13 +246,11 @@ func TestOwedModelCallSurvivesARequestThatCannotStart(t *testing.T) {
 	a.Config.Thinking = "unsupported level"
 	r := runner.Record{ID: session.ID(), Session: a.Session.ID, Generation: a.generation, Agent: true, ShareOutput: true, Command: "id", Status: "completed", Output: "uid=1000\n", Finished: time.Now()}
 	a.pendingRuns[r.ID] = r
-	a.showRun(r, r.Output)
-	viewer := a.popup
 	a.deliver()
 	drain(t, a)
 
-	if len(*seen) != 0 || len(a.Session.Messages) != 1 || a.receiptSession != a.Session.ID || a.popup != viewer || !strings.Contains(a.notice, "/think") {
-		t.Fatalf("a request that could not start dropped its owed call or closed the viewer: %d calls, owed %q", len(*seen), a.receiptSession)
+	if len(*seen) != 0 || len(a.Session.Messages) != 1 || a.receiptSession != a.Session.ID || !strings.Contains(a.notice, "/think") {
+		t.Fatalf("a request that could not start dropped its owed call: %d calls, owed %q", len(*seen), a.receiptSession)
 	}
 
 	a.notice = ""

@@ -41,7 +41,7 @@ start with [getting started](getting-started.md). use `/help` inside wraith for 
 | an app default or binding | `/settings`, `config.yaml` or `init.lua` |
 | a custom command or lifecycle callback | a [local lua plugin](plugins.md) |
 | installed extensions and their exact revisions | [package specs and lockfile](lua/packages.md) |
-| a command's output | `/history`; sharing is a separate choice |
+| a command's output | `/jobs`, `/history`; sharing is a separate choice |
 | the complete pre-compaction source | `/archives` |
 
 stored data uses private file permissions. compression is not encryption. model-written summaries are not a substitute for exact archives.

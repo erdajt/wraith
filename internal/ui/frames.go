@@ -22,18 +22,6 @@ func (a *App) menuFrame() []string {
 	w := min(a.width-6, 90)
 	height := min(a.height-8, 18)
 
-	if m.Reader != nil {
-		content := []string{bold(p.Accent, clean(m.Title)), ink(p.Muted, m.Reader.Buffer.Status()) + tip(ink(p.Muted, " · "), "/ search · y yank · "+a.Config.Keys["output_follow"]+" follow · "+a.Config.Keys["output_editor"]+" editor · r refresh · q close", p)}
-		if a.canShareRun(m.Record) {
-			content[0] += tip(ink(p.Muted, " · "), a.Config.Keys["output_share"]+" share to agent", p)
-		}
-		if m.Record.Finished.IsZero() {
-			content[0] += tip(ink(p.Muted, " · "), a.Config.Keys["job_cancel"]+" cancel", p)
-		}
-		content = append(content, m.Reader.lines(w-2, height-3, p)...)
-		return frame(content, w, p, false, "", "")
-	}
-
 	content := []string{bold(p.Accent, clean(m.Title)), keyHints("j/k move · / search · enter select · esc close", p), ""}
 	if m.Hints != "" {
 		content[2] = keyHints(m.Hints, p)

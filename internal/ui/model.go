@@ -32,12 +32,10 @@ type item struct{ Label, Value, Detail string }
 type menu struct {
 	Back                 *menu
 	Preview              *preview
-	Reader               *reader
 	Asks                 *question
 	Fork                 *promptFork
 	Recovery             *historyRecovery
 	Capture              captureIdentity
-	Record               runner.Record
 	Input                *vim.Buffer
 	All                  []item
 	Query, Prefix, Count string
@@ -175,7 +173,6 @@ type App struct {
 	workingColors          [3]string
 	lastEmblem             emblemOrigin
 	handoff                *emblemHandoff
-	jobsRead               time.Time
 	home                   *conversation
 	lent                   *conversation
 	background             map[string]*conversation
@@ -323,11 +320,11 @@ func New(c config.Config, p config.Paths, s session.Session, demo bool, extensio
 		recovered, e := a.history().Recover()
 		switch {
 		case e != nil && len(recovered) > 0:
-			a.notice = "recovered interrupted commands · /history · command recovery: " + e.Error()
+			a.notice = "recovered interrupted commands · command recovery: " + e.Error()
 		case e != nil:
 			a.notice = "command recovery: " + e.Error()
 		case len(recovered) > 0:
-			a.notice = "recovered interrupted commands · /history"
+			a.notice = "recovered interrupted commands"
 		}
 	}
 	if !demo {

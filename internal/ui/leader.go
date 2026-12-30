@@ -88,7 +88,7 @@ func (a *App) menuSearch(k tea.KeyMsg) bool {
 		m.Searching = false
 		if key == "enter" {
 			switch m.Kind {
-			case "pins", "help", "run-output", "command-preview", "change-preview", "read-preview", "block-preview", "setting-help":
+			case "pins", "help", "command-preview", "change-preview", "read-preview", "block-preview", "setting-help":
 				return true
 			}
 		}

@@ -178,7 +178,7 @@ wraith.jobs = wraith.jobs or {}
 ---@param callback fun(ctx: Wraith.Context<Wraith.QueryResult<Wraith.CatalogResult<Wraith.JobMetadata>>>)
 ---@return string query_id
 function wraith.jobs.list(options, callback) end
----@param options Wraith.JobQuery
+---@param options {id: string, session?: string, all?: boolean} all, behind wraith.capabilities.jobs_all, finds a job of any conversation and directory
 ---@param callback fun(ctx: Wraith.Context<Wraith.QueryResult<Wraith.JobMetadata>>)
 ---@return string query_id
 function wraith.jobs.get(options, callback) end

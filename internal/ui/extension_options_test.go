@@ -34,7 +34,7 @@ func TestExtensionPagesNameTheirKeysAsTheirOptionSays(t *testing.T) {
 	pages := []struct{ name, command, marker, source string }{
 		{"agents", "agents", "q close", `local page=require("wraith.agents.page").new(OPTIONS)
 wraith.commands.create("agents",page.toggle)`},
-		{"jobs", "jobs", "q close", `require("wraith.tasks").setup({ tools = false, strip = false, page = OPTIONS })`},
+		{"jobs", "jobs", "q close", `wraith.plugins.load("wraith.tasks", { tools = false, strip = false, page = OPTIONS }, { name = "tasks" })`},
 		{"shroud", "packages", "S sync", strings.Replace(managerViewFixture, `{keys={refresh="R"}}`, "OPTIONS", 1)},
 	}
 	roots := map[string]plugin.PackageRoot{
@@ -120,25 +120,6 @@ func TestShippedPagesOpenByTheirDefaultKeys(t *testing.T) {
 	if !strings.Contains(agents, "your conversation") || !strings.HasPrefix(jobs, "○ scan the lab") {
 		t.Fatalf("the default keys did not lead to the pages: %q\nagents:\n%s\njobs:\n%s", closed, agents, jobs)
 	}
-}
-
-// TestThePageOfJobsHandsAnOutputToTheEditor opens what a job has written in the editor from its row.
-func TestThePageOfJobsHandsAnOutputToTheEditor(t *testing.T) {
-	a := jobsPageApp(t, `{ tools = false, strip = false }`)
-	id := launched(t, a, runner.Record{Session: a.Session.ID, Command: "printf first; sleep 30", Title: "scan the lab"})
-	drain(t, a)
-	a.observeWorkspaceServices()
-	applyPluginEvents(t, a, a.flushWorkspaceEvents())
-	applyPluginEvents(t, a, a.runCommand("jobs"))
-	applyPluginEvents(t, a, a.key(key("e")))
-	if !a.editing || a.editorFile == nil {
-		t.Fatalf("e did not open the editor: %q", a.notice)
-	}
-	if text, err := os.ReadFile(a.editorFile.Path); err != nil || !strings.Contains(string(text), "first") {
-		t.Fatalf("the editor was not given the output: %q %v", text, err)
-	}
-	a.cancelJob(id)
-	finishJobs(t, a)
 }
 
 // TestShippedTasksDrawWhereTheyAreTold puts the running strip in a column beside the conversation and in the last

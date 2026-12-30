@@ -11,7 +11,6 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/erdajt/wraith/internal/ollama"
-	"github.com/erdajt/wraith/internal/runner"
 	"github.com/erdajt/wraith/internal/session"
 )
 
@@ -108,38 +107,6 @@ func TestKeysStepThroughTheConversationAndItsAgents(t *testing.T) {
 	a.chatKey(key("g"))
 	if a.chatKey(key("t")); a.shown != mine {
 		t.Fatalf("gt did not step forward to the user's conversation: %q", a.notice)
-	}
-}
-
-// TestTheJobsListOpensAndStopsWhatRuns counts the seconds of what runs, opens the conversation of an agent's
-// task and stops a job where the cursor is, without leaving the list.
-func TestTheJobsListOpensAndStopsWhatRuns(t *testing.T) {
-	a := fixture(t)
-	replies(a, func(string) string { return "ok" })
-	mine := a.conversation
-	task := launched(t, a, runner.Record{Session: a.Session.ID, Command: "sleep 30"})
-	drain(t, a)
-	pump(t, a, "the command to run", func() bool { return a.jobs.Snapshot()[0].Record.Status == "running" })
-	c := begin(t, a, conversationSpec{Prompt: "go", Label: "scout", Job: task})
-
-	a.runCommand("jobs")
-	if a.popup == nil || len(a.popup.Items) != 1 || !strings.Contains(a.popup.Items[0].Detail, "running") || !strings.Contains(a.popup.Items[0].Detail, "agent working") {
-		t.Fatalf("the list does not show a running task with its agent: %+v %q", a.popup, a.notice)
-	}
-	if a.menuKey(tea.KeyMsg{Type: tea.KeyEnter}); a.shown != c || a.home != mine {
-		t.Fatalf("enter on an agent's task did not open its conversation: %q", a.notice)
-	}
-	a.runCommand("resume")
-
-	a.runCommand("jobs")
-	a.menuKey(key("x"))
-	if a.popup == nil || a.popup.Kind != "jobs" {
-		t.Fatal("stopping a job closed the list")
-	}
-	finishJobs(t, a)
-	pump(t, a, "the agent's end", func() bool { return c.ended })
-	if a.refreshJobs(); !strings.Contains(a.popup.Items[0].Detail, "cancelled") || strings.Contains(a.popup.Items[0].Detail, "agent") {
-		t.Fatalf("the list still shows a stopped task as running: %+v", a.popup.Items[0])
 	}
 }
 
