@@ -79,7 +79,7 @@ func (c *conversation) activity(jobs commandActivity) activitySource {
 			if result := c.made().result; result != nil {
 				return activitySource{active: true, prefix: "writing ", subject: result.change.Path, fallback: "file"}
 			}
-			return activitySource{active: true, prefix: "running ", subject: c.taken().Name, fallback: "tool"}
+			return activitySource{active: true, prefix: "running ", name: c.taken().Name, subject: c.taken().about(), fallback: "tool"}
 		case jobs.here > 0:
 			prefix := "waiting for "
 			if jobs.here > 1 {
@@ -91,14 +91,7 @@ func (c *conversation) activity(jobs commandActivity) activitySource {
 
 	call := c.taken()
 	if call != nil && (c.popup.asks("package") || c.held != nil && c.held.owner == "package") {
-		waits := activitySource{name: call.Name, suffix: approval, fallback: "request"}
-		if p := call.prepared; p != nil {
-			waits.subject = p.subject
-			if p.subject == "" && p.details != nil {
-				waits.subject = p.details.Path
-			}
-		}
-		return waits
+		return activitySource{name: call.Name, subject: call.about(), suffix: approval, fallback: "request"}
 	}
 	if call != nil && call.gating.asking != nil && c.held == nil {
 		return activitySource{prefix: "waiting for the ", subject: call.gating.began[call.gating.passed].name, suffix: " check", fallback: "check"}

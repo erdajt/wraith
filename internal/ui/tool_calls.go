@@ -184,6 +184,18 @@ func (a *App) subjectOf(call *pendingCall, p *preparedCall) string {
 	return subject
 }
 
+// about is what a call says it is about, or the file it changes or reads.
+func (call *pendingCall) about() string {
+	p := call.prepared
+	if p == nil {
+		return ""
+	}
+	if p.subject == "" && p.details != nil {
+		return p.details.Path
+	}
+	return p.subject
+}
+
 // replyOf is the row and the reply of a call to a tool, or why it could not be made.
 func (a *App) replyOf(call session.Call, failure string) session.Evidence {
 	return session.Evidence{Kind: "reply", Tool: call.Name, Command: call.Name + " " + a.Variables.Redact(string(call.Arguments)), Error: failure}

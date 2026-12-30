@@ -25,6 +25,7 @@ func TestActivityUsesCurrentWorkAndApprovalState(t *testing.T) {
 		{"stopped hides stale work", conversation{busy: true, agentStopped: true}, "", false},
 		{"decision hides stale work", conversation{busy: true, popup: &menu{Kind: "overflow", Asks: &question{owner: "room"}}}, "", false},
 		{"inline", conversation{calls: calling(&toolCall{})}, "running lookup", true},
+		{"named", conversation{calls: []*pendingCall{{Call: session.Call{Name: "lookup"}, taken: true, made: &toolCall{}, prepared: &preparedCall{subject: "open ports"}}}}, "running lookup · open ports", true},
 		{"change being written", conversation{calls: calling(&toolCall{result: &toolReplyMsg{change: &fileChange{Path: "main.py"}}})}, "writing main.py", true},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
