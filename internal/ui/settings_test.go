@@ -29,6 +29,11 @@ func TestSettingsPersist(t *testing.T) {
 	if a.Config.Terminal.Scrollback != 900 {
 		t.Fatal("invalid depth accepted")
 	}
+
+	a.set("reply_limit", "3000")
+	if a.settingMenu("reply_limit"); a.popup.Items[a.popup.Index].Label != "3000" || a.popup.Items[1].Label != "0" {
+		t.Fatalf("the choice does not stand on the value that holds: %+v", a.popup)
+	}
 }
 
 func TestClearKeepsPreviousSessionAvailable(t *testing.T) {

@@ -2,6 +2,7 @@ package ui
 
 import (
 	"encoding/json"
+	"slices"
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -176,11 +177,15 @@ func (a *App) settingMenu(key string) tea.Cmd {
 		return a.edit("config", "", -1)
 	}
 
+	encoded, _ := json.Marshal(settingAt(settingValues(a.Config), key))
+	now, choices := strings.Trim(string(encoded), `"`), values[key]
+	if !slices.Contains(choices, now) {
+		choices = append([]string{now}, choices...)
+	}
 	items := []item{}
-	for _, v := range values[key] {
+	for _, v := range choices {
 		items = append(items, item{v, key + "=" + v, ""})
 	}
-	now, _ := json.Marshal(settingAt(settingValues(a.Config), key))
-	a.popup = &menu{Kind: "value", Title: key, Items: items, Index: standing(items, strings.Trim(string(now), `"`))}
+	a.popup = &menu{Kind: "value", Title: key, Items: items, Index: standing(items, now)}
 	return nil
 }
