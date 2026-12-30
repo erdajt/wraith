@@ -19,8 +19,8 @@ func failCompaction(a *App) {
 	a.Update(workMsg{compactMsg{a.conversation, session.Session{}, "", errors.New("no memory")}})
 }
 
-// TestFailedCompactionTakesTheQuestionOfItsCallAlong leaves no question without the call that asked it, and answers that
-// once.
+// TestFailedCompactionTakesTheQuestionOfItsCallAlong leaves no question without the call that asked it, and answers
+// that once.
 func TestFailedCompactionTakesTheQuestionOfItsCallAlong(t *testing.T) {
 	a := askingApp(t)
 	a.Prompt.Set("half a thought")

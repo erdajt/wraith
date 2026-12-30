@@ -96,7 +96,8 @@ func TestWhatTheAssistantIsToldInEveryModeIsRecorded(t *testing.T) {
 	}
 }
 
-// TestAFeatureThatIsGoneSaysNothing leaves out what is said of commands without a tool for them, and of calls without any.
+// TestAFeatureThatIsGoneSaysNothing leaves out what is said of commands without a tool for them, and of calls without
+// any.
 func TestAFeatureThatIsGoneSaysNothing(t *testing.T) {
 	a, _ := echoing(t, "")
 	if told := toldBy(t, a); strings.Contains(told, "request_command") || strings.Contains(told, "Commands:") || !strings.Contains(told, callsText) {
@@ -198,8 +199,8 @@ func TestCompactionCountsWhatTheRequestAdds(t *testing.T) {
 	}
 }
 
-// TestPackagesTellTheAssistantBetweenTheFeaturesAndTheUser sends what a package added before the words of the provider and
-// the user, without private values, and counts it.
+// TestPackagesTellTheAssistantBetweenTheFeaturesAndTheUser sends what a package added before the words of the provider
+// and the user, without private values, and counts it.
 func TestPackagesTellTheAssistantBetweenTheFeaturesAndTheUser(t *testing.T) {
 	a := pluginFixture(t, `wraith.instructions.add("notes", "notes are on private.example")`)
 	a.Instructions = "the user's words"

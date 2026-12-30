@@ -9,6 +9,7 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/erdajt/wraith/internal/modeltool"
 	"github.com/erdajt/wraith/internal/plugin"
 	"github.com/erdajt/wraith/internal/session"
 	"github.com/erdajt/wraith/internal/variables"
@@ -42,6 +43,29 @@ func (a *App) preparePackageCall(call *pendingCall, p *preparedCall) (err error)
 	}
 	p.arguments, err = resolveToolArguments(call.Arguments, p.variables, p.schema, definition)
 	return err
+}
+
+// resolveToolArguments expands string values without turning private data into JSON syntax or field names.
+// a reference to a variable nobody set refuses the call, unless the tool takes free text: there it is text like
+// any other and stays as written. a tool that asked for the references gets the arguments as they are.
+func resolveToolArguments(arguments json.RawMessage, snapshot variables.Snapshot, schema *modeltool.Schema, definition plugin.ToolDefinition) (json.RawMessage, error) {
+	if err := schema.Validate(arguments); err != nil {
+		return nil, err
+	}
+	encoded, err := modeltool.TransformArguments(arguments, func(value string) (string, error) {
+		if _, err := snapshot.Validate(value, true); err != nil && !definition.FreeText {
+			return "", err
+		}
+		if definition.References {
+			return value, nil
+		}
+		resolved, _ := snapshot.Expand(value)
+		return resolved, nil
+	})
+	if err == nil {
+		err = schema.Validate(encoded)
+	}
+	return encoded, err
 }
 
 // toolCall is a call that is out to its tool, from the moment it is made until its reply is stored. budget is the

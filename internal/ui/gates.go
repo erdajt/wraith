@@ -112,8 +112,8 @@ func (g *gating) close() {
 	}
 }
 
-// gated reports whether a call has a gate before it, or waits for the private values of a package. what the gates allowed
-// holds for the gates, the tools and the private values it was asked with, and for no others.
+// gated reports whether a call has a gate before it, or waits for the private values of a package. what the gates
+// allowed holds for the gates, the tools and the private values it was asked with, and for no others.
 func (a *App) gated(call *pendingCall) bool {
 	g, now := &call.gating, a.gateIDs(call)
 	if g.answer != nil {
@@ -261,8 +261,8 @@ func (a *App) replacing(call *pendingCall, d decision) (decision, error) {
 	return d, nil
 }
 
-// checked is the answer of a gate as it is acted on: one that failed or is not valid refuses the call. only what runs as
-// a job can be hidden, and a tool that says it keeps to it: an answer given in place is what the assistant reads.
+// checked is the answer of a gate as it is acted on: one that failed or is not valid refuses the call. only what runs
+// as a job can be hidden, and a tool that says it keeps to it: an answer given in place is what the assistant reads.
 func (a *App) checked(name string, call *pendingCall, d decision, err error) *decision {
 	hides := d.Verdict == "allow" && a.hides(call.Name)
 	switch {
@@ -403,8 +403,8 @@ func (a *App) startCall(call *pendingCall) tea.Cmd {
 	return a.startTool(call)
 }
 
-// unstarted answers a call that passed its gates and could not be launched. nobody is asked again: what is decided on now
-// would not meet the other gates.
+// unstarted answers a call that passed its gates and could not be launched. nobody is asked again: what is decided on
+// now would not meet the other gates.
 func (a *App) unstarted(call session.Call, asked bool, reason string) tea.Cmd {
 	why := "the request did not start: " + reason
 	return a.answerRefusal(call, decision{Verdict: "deny", Text: why + ".", Shown: why, Asked: asked})

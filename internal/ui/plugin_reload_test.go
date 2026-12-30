@@ -25,9 +25,9 @@ func created(t *testing.T, a *App, name string) string {
 	return ""
 }
 
-// reload applies a configuration reload and, once it is accepted, lets the packages wraith ships start as the running program would.
-// it returns the notice the reload itself left.
-// it waits until every shipped package has registered: one still loading would wait for an answer that never comes.
+// reload applies a configuration reload and, once it is accepted, lets the packages wraith ships start as the running
+// program would. it returns the notice the reload itself left. it waits until every shipped package has registered: one
+// still loading would wait for an answer that never comes.
 func reload(t *testing.T, a *App) string {
 	t.Helper()
 	before := a.plugins

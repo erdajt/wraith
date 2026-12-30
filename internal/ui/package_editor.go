@@ -78,8 +78,8 @@ func (e *packageEdit) end(result editedText) tea.Cmd {
 	return e.done(result)
 }
 
-// openPackageEdit opens the editor that waits. it takes the terminal, so it waits for a reply being written, which could
-// not be read behind it, and for whatever asks the user something else.
+// openPackageEdit opens the editor that waits. it takes the terminal, so it waits for a reply being written, which
+// could not be read behind it, and for whatever asks the user something else.
 func (a *App) openPackageEdit() tea.Cmd {
 	edit := a.packageEdit
 	if edit == nil || a.editing {
@@ -124,7 +124,8 @@ func (a *App) openPackageEdit() tea.Cmd {
 	return tea.ExecProcess(command, func(err error) tea.Msg { return packageEditedMsg{edit: edit, exit: err} })
 }
 
-// receivePackageEdit hands an edited text over. keys that waited behind the editor go first: they are older than the edit.
+// receivePackageEdit hands an edited text over. keys that waited behind the editor go first: they are older than the
+// edit.
 func (a *App) receivePackageEdit(m packageEditedMsg) tea.Cmd {
 	if !m.resume {
 		if !a.editing || a.editorFile != m.edit.file {
@@ -239,8 +240,8 @@ func (m *pluginResultMsg) tookEdit() {
 	}
 }
 
-// answeredWithEdit removes the file of an edit when its call has its answer. the call takes nothing else then, so the file
-// stays when more is left than a word to the user.
+// answeredWithEdit removes the file of an edit when its call has its answer. the call takes nothing else then, so the
+// file stays when more is left than a word to the user.
 func (m *pluginResultMsg) answeredWithEdit(left []plugin.Effect) {
 	drops := func(effect plugin.Effect) bool {
 		return effect.Name != "" && effect.Name != "notify" && effect.Name != "status.set" && effect.Name != "status.clear" && effect.Name != "standins.refresh"
@@ -254,8 +255,8 @@ func (m *pluginResultMsg) answeredWithEdit(left []plugin.Effect) {
 	}
 }
 
-// missedEdit keeps the file a chain of callbacks was given when one of them failed or something it asked for was dropped,
-// with the notice that said why.
+// missedEdit keeps the file a chain of callbacks was given when one of them failed or something it asked for was
+// dropped, with the notice that said why.
 func (a *App) missedEdit(m *pluginResultMsg, before string) {
 	failed := m.Result.Err
 	for m != nil && m.Edit == nil {

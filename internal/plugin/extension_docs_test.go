@@ -10,7 +10,8 @@ import (
 	"time"
 )
 
-// TestDocumentedExtensionSetupLoadsAsOneConfiguration loads every example and completes the documented deferred tool lifecycle.
+// TestDocumentedExtensionSetupLoadsAsOneConfiguration loads every example and completes the documented deferred tool
+// lifecycle.
 func TestDocumentedExtensionSetupLoadsAsOneConfiguration(t *testing.T) {
 	data, err := os.ReadFile("../../docs/lua/extensions.md")
 	if err != nil {

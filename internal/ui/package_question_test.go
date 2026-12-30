@@ -532,7 +532,8 @@ func TestAnAnswerCanActOnTheWorkspace(t *testing.T) {
 	}
 }
 
-// TestMappedKeysReachADialogOfACall moves and edits with the user's own mappings, and still takes nothing from a package.
+// TestMappedKeysReachADialogOfACall moves and edits with the user's own mappings, and still takes nothing from a
+// package.
 func TestMappedKeysReachADialogOfACall(t *testing.T) {
 	a := packaged(t)
 	loadPlugins(t, a, gatedTools+askingGate+`
@@ -570,8 +571,8 @@ wraith.keymap.set("buffer.insert", "jk", { keys = "<Esc>" }, "leave")
 	})
 }
 
-// TestAKeyOfAPackageChoosesNothingAboutACall keeps a package from putting another choice on a key the user presses. what
-// the user mapped still counts, and so does the key under a mapping that is left out.
+// TestAKeyOfAPackageChoosesNothingAboutACall keeps a package from putting another choice on a key the user presses.
+// what the user mapped still counts, and so does the key under a mapping that is left out.
 func TestAKeyOfAPackageChoosesNothingAboutACall(t *testing.T) {
 	a := packaged(t)
 	loadPlugins(t, a, gatedTools+askingGate+`
@@ -629,8 +630,8 @@ func TestAQuestionColoursPrivateValues(t *testing.T) {
 	}
 }
 
-// TestADialogThatFollowsWaitsWhenTheUserTypes keeps the enter that ends a prompt from answering a question that comes up
-// while the answer before it still changes something.
+// TestADialogThatFollowsWaitsWhenTheUserTypes keeps the enter that ends a prompt from answering a question that comes
+// up while the answer before it still changes something.
 func TestADialogThatFollowsWaitsWhenTheUserTypes(t *testing.T) {
 	probed, release := make(chan bool, 8), make(chan struct{})
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

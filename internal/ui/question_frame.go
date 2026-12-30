@@ -88,8 +88,8 @@ func (a *App) withValues(spec plugin.Dialog) plugin.DialogBody {
 	return body
 }
 
-// bodyRows wraps what a choice is about after a space where it can, and keeps every character: a command is decided on by
-// what is shown of it.
+// bodyRows wraps what a choice is about after a space where it can, and keeps every character: a command is decided on
+// by what is shown of it.
 func bodyRows(body plugin.DialogBody, width int, p palette) []string {
 	rows := []string{}
 	for i, line := range body.Lines {

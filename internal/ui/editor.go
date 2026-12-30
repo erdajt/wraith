@@ -515,7 +515,8 @@ func (a *App) applyEditedText(m editedMsg, text string, saved bool, err error) (
 	return nil, applied
 }
 
-// stageSnippet hands an edited snippet to the shell the user works in, and asks an extension for one when none is shown.
+// stageSnippet hands an edited snippet to the shell the user works in, and asks an extension for one when none is
+// shown.
 func (a *App) stageSnippet(snippet pane) tea.Cmd {
 	id, shell := a.shell()
 	if shell == nil {

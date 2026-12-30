@@ -11,9 +11,9 @@ import (
 	"github.com/erdajt/wraith/internal/session"
 )
 
-// coreApp has no feature registered: no tool, no gate, nothing the assistant is told of and nothing asked before a turn.
-// it answers every request with what reply says, and keeps what was sent.
-// an empty reply is a server that cannot be reached.
+// coreApp has no feature registered: no tool, no gate, nothing the assistant is told of and nothing asked before a
+// turn. it answers every request with what reply says, and keeps what was sent. an empty reply is a server that cannot
+// be reached.
 func coreApp(t *testing.T, reply func(asked string) string) (*App, *[]string) {
 	t.Helper()
 	a := fixture(t)

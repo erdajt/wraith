@@ -71,7 +71,8 @@ func TestLuaResultCannotOverwriteNewInputOrApproval(t *testing.T) {
 	}
 }
 
-// TestKeyCallbacksSurviveAnotherExtensionsRegistration applies what keys asked for when a mapping was registered meanwhile.
+// TestKeyCallbacksSurviveAnotherExtensionsRegistration applies what keys asked for when a mapping was registered
+// meanwhile.
 func TestKeyCallbacksSurviveAnotherExtensionsRegistration(t *testing.T) {
 	a := pluginFixture(t, `
 wraith.keymap.set("*", "<F1>", function() wraith.prompt.set("applied") end)

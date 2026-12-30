@@ -111,7 +111,8 @@ func TestAPackageMayKnowNoPrivateValues(t *testing.T) {
 	}
 }
 
-// TestARequestWaitsForThePrivateValues hides a value that was changed right before, in this and in the next conversation.
+// TestARequestWaitsForThePrivateValues hides a value that was changed right before, in this and in the next
+// conversation.
 func TestARequestWaitsForThePrivateValues(t *testing.T) {
 	a, seen, write, asked := provided(t, "")
 	runWorkspace(t, a, nil, func(ctx context.Context, loop func(func() tea.Cmd)) error {

@@ -251,7 +251,8 @@ func TestCompactionQuestionIsHeldAndTheApprovalFollowsIt(t *testing.T) {
 	}
 }
 
-// TestQueuedPromptIsSentBesideADraftTypedSince completes the queue: sending never waits for, or touches, the next draft.
+// TestQueuedPromptIsSentBesideADraftTypedSince completes the queue: sending never waits for, or touches, the next
+// draft.
 func TestQueuedPromptIsSentBesideADraftTypedSince(t *testing.T) {
 	a := fixture(t)
 	seen := requests(a)

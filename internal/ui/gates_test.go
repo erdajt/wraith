@@ -282,8 +282,8 @@ func TestARefusalWaitsUntilTheConversationIsFree(t *testing.T) {
 	}
 }
 
-// TestAPromptWaitsWhileACheckDecides on the call before it, and is sent with what became of that, or as a turn of its own
-// when the check ends the turn.
+// TestAPromptWaitsWhileACheckDecides on the call before it, and is sent with what became of that, or as a turn of its
+// own when the check ends the turn.
 func TestAPromptWaitsWhileACheckDecides(t *testing.T) {
 	for verdict, became := range map[string]string{"allow": "worked on alpha", "deny": "not today", "stop": "not today"} {
 		var w waits

@@ -42,7 +42,8 @@ func (a *App) promptReady() bool {
 }
 
 // advancePrompt takes a waiting prompt on: packages and the hook are asked once, then the prompt is saved and sent. an
-// answer that cannot be used at once is dropped and asked for again, because what it was made from may change meanwhile.
+// answer that cannot be used at once is dropped and asked for again, because what it was made from may change
+// meanwhile.
 func (a *App) advancePrompt() tea.Cmd {
 	if a.historyWork != nil || !a.promptReady() || a.admission.withdraw != nil {
 		return nil

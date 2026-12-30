@@ -54,7 +54,8 @@ func endedCommand(t *testing.T) (a *App, seen <-chan string, call string) {
 	return a, seen, call
 }
 
-// TestCancelAfterTheCommandEndedStopsTheAssistant cancels between the end of a command and the assistant's answer to it.
+// TestCancelAfterTheCommandEndedStopsTheAssistant cancels between the end of a command and the assistant's answer to
+// it.
 func TestCancelAfterTheCommandEndedStopsTheAssistant(t *testing.T) {
 	for _, moment := range []string{"uncollected", "menu", "not cancelled"} {
 		t.Run(moment, func(t *testing.T) {
@@ -127,7 +128,8 @@ func TestStrayCancelLeavesOtherResultsAlone(t *testing.T) {
 	}
 }
 
-// TestCancelBesideAFinishedAgentSaysSo cancels the main turn from a finished agent's screen, where only the notice shows it.
+// TestCancelBesideAFinishedAgentSaysSo cancels the main turn from a finished agent's screen, where only the notice
+// shows it.
 func TestCancelBesideAFinishedAgentSaysSo(t *testing.T) {
 	a, _, _ := endedCommand(t)
 	root := a.root()

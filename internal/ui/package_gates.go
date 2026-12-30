@@ -87,7 +87,8 @@ func (a *App) packageGate(runtime *plugin.Runtime, definition plugin.AskedDefini
 }
 
 // preparation lets a tool look at what a call would do before anybody decides on it. what it finds is shown to the
-// gates, and its state is given back to it when the call runs. its name has a space, so that no gate can take its place.
+// gates, and its state is given back to it when the call runs. its name has a space, so that no gate can take its
+// place.
 func (a *App) preparation(runtime *plugin.Runtime, definition plugin.ToolDefinition) gate {
 	return gate{
 		name: definition.Name + " tool", revision: fmt.Sprintf("%p %s %d", runtime, definition.Lease, definition.Revision),

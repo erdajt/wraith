@@ -172,7 +172,8 @@ func TestTheStatusLineDrawsTheProvidersLogo(t *testing.T) {
 	}
 }
 
-// TestTheStatusLineSitsBelowThePromptAndReadsOnAnyBackground draws the line below the prompt, the title in the header and dark text on colour.
+// TestTheStatusLineSitsBelowThePromptAndReadsOnAnyBackground draws the line below the prompt, the title in the header
+// and dark text on colour.
 func TestTheStatusLineSitsBelowThePromptAndReadsOnAnyBackground(t *testing.T) {
 	t.Setenv("WRAITH_IMAGES", "0")
 	a := statuslineApp(t, `{ separators = "plain" }`)

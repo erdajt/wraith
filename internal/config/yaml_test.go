@@ -253,7 +253,8 @@ func TestSavedBindingsFollowRemovedCommandNames(t *testing.T) {
 	}
 }
 
-// TestAConfigurationOfTheFirstVersionLeavesTheContextToTheModel drops the 8192 every old file carried and keeps a chosen size.
+// TestAConfigurationOfTheFirstVersionLeavesTheContextToTheModel drops the 8192 every old file carried and keeps a
+// chosen size.
 func TestAConfigurationOfTheFirstVersionLeavesTheContextToTheModel(t *testing.T) {
 	for text, want := range map[string]int{"version: 1\ncontext: 8192\n": 0, "version: 1\ncontext: 16384\n": 16384, "version: 2\ncontext: 8192\n": 8192, "version: 3\ncontext: 8192\n": 8192} {
 		path := File(t.TempDir())

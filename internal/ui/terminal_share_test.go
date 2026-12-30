@@ -53,8 +53,8 @@ func TestTerminalEvidenceRequiresSharingAndDeduplicatesSnapshots(t *testing.T) {
 	}
 }
 
-// TestAWrappedLineIsSharedAsOne hides a private value that the terminal broke over two rows, also after it scrolled away
-// and after the terminal was made wider.
+// TestAWrappedLineIsSharedAsOne hides a private value that the terminal broke over two rows, also after it scrolled
+// away and after the terminal was made wider.
 func TestAWrappedLineIsSharedAsOne(t *testing.T) {
 	a := fixture(t)
 	a.loading = true

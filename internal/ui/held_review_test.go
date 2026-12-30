@@ -263,7 +263,8 @@ func TestBackgroundQuestionIsHeldEvenWhenInputIsFree(t *testing.T) {
 	}
 }
 
-// TestScreenStateHoldsBackOnlyTheConversationOnScreen leaves a background conversation free of the user's selection and view.
+// TestScreenStateHoldsBackOnlyTheConversationOnScreen leaves a background conversation free of the user's selection and
+// view.
 func TestScreenStateHoldsBackOnlyTheConversationOnScreen(t *testing.T) {
 	a := fixture(t)
 	requests(a)

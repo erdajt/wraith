@@ -67,8 +67,9 @@ func edits(t *testing.T, a *App) []string {
 	return files
 }
 
-// TestAnItemOfADialogOpensTheEditor answers with what the user made of the text. an edit is asked about like the request
-// before it, without a change the dialog stays for another choice, and an edit nobody can take any more stays in its file.
+// TestAnItemOfADialogOpensTheEditor answers with what the user made of the text. an edit is asked about like the
+// request before it, without a change the dialog stays for another choice, and an edit nobody can take any more stays
+// in its file.
 func TestAnItemOfADialogOpensTheEditor(t *testing.T) {
 	for how, c := range map[string]struct {
 		editor        []string
@@ -139,8 +140,8 @@ func TestAnEditOutlivesItsCall(t *testing.T) {
 	}
 }
 
-// TestAnEditOutlivesItsCallback names the file of an edit when the callback that got it fails, or when what it asked for
-// is dropped.
+// TestAnEditOutlivesItsCallback names the file of an edit when the callback that got it fails, or when what it asked
+// for is dropped.
 func TestAnEditOutlivesItsCallback(t *testing.T) {
 	for how, dialog := range map[string]bool{"editor": false, "dialog": true} {
 		t.Run(how, func(t *testing.T) {
@@ -261,7 +262,8 @@ func TestAPackageOpensTheEditor(t *testing.T) {
 }
 
 // TestTheEditorOfAPackageWaitsForTheReply opens the text asked for last when the reply is written, and tells the one
-// before that it was dropped. so is one when another conversation is on screen by then. a reload drops one without a word.
+// before that it was dropped. so is one when another conversation is on screen by then. a reload drops one without a
+// word.
 func TestTheEditorOfAPackageWaitsForTheReply(t *testing.T) {
 	a := editingApp(t)
 	a.Config.Editor = writes("beta")

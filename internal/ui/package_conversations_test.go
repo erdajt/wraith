@@ -470,8 +470,8 @@ func TestAFailureIsToldByWhoAskedForTheWork(t *testing.T) {
 	}
 }
 
-// TestACompactionKeepsWhatCameMeanwhile when it replaces the conversation: the agents it started, and the work a package
-// gave it.
+// TestACompactionKeepsWhatCameMeanwhile when it replaces the conversation: the agents it started, and the work a
+// package gave it.
 func TestACompactionKeepsWhatCameMeanwhile(t *testing.T) {
 	a := pluginFixture(t, crew)
 	heldOpen(a, "never")

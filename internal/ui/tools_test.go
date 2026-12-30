@@ -37,7 +37,8 @@ func TestAToolMayTakeReferencesAsWritten(t *testing.T) {
 	}
 }
 
-// TestAToolOfTheUsersOwnConversationIsNotThereInAnother which is not offered it, and is refused when it asks all the same.
+// TestAToolOfTheUsersOwnConversationIsNotThereInAnother which is not offered it, and is refused when it asks all the
+// same.
 func TestAToolOfTheUsersOwnConversationIsNotThereInAnother(t *testing.T) {
 	a := pluginFixture(t, `
 for _, scope in ipairs({ "own", "any" }) do

@@ -39,8 +39,9 @@ func TestADecidedChangeWaitsForOtherWorkOnFileHistory(t *testing.T) {
 	}
 }
 
-// TestAWriteIsToldWhenTheToolsAreLoadedAgainMeanwhile covers a conversation whose write ends after the reload, also when
-// the file could not be checked afterwards. the turn ends there, and the request behind it is told that it did not start.
+// TestAWriteIsToldWhenTheToolsAreLoadedAgainMeanwhile covers a conversation whose write ends after the reload, also
+// when the file could not be checked afterwards. the turn ends there, and the request behind it is told that it did not
+// start.
 func TestAWriteIsToldWhenTheToolsAreLoadedAgainMeanwhile(t *testing.T) {
 	for want, failure := range map[string]error{"the file change was applied": nil, "could not be verified": errors.New("no space left")} {
 		a, _ := changing(t)
