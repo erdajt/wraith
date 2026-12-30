@@ -1097,11 +1097,12 @@ func compileGenericForStmt(context *funcContext, stmt *ast.GenericForStmt) { // 
 	nnames := len(stmt.Names)
 
 	context.EnterBlock(endlabel, stmt)
-	rgen := context.RegisterLocalVar("(for generator)")
-	context.RegisterLocalVar("(for state)")
-	context.RegisterLocalVar("(for control)")
-
-	compileRegAssignment(context, stmt.Names, stmt.Exprs, context.RegTop()-3, 3, sline(stmt))
+	control := []string{"(for generator)", "(for state)", "(for control)"}
+	rgen := context.RegTop()
+	compileRegAssignment(context, control, stmt.Exprs, rgen, len(control), sline(stmt))
+	for _, name := range control {
+		context.RegisterLocalVar(name)
+	}
 
 	code.AddASbx(OP_JMP, 0, fllabel, sline(stmt))
 

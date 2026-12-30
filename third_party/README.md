@@ -49,6 +49,10 @@ and prevents intermediate values from changing aliased locals before evaluation
 finishes. regression tests cover selected values, operand order and assignment
 contexts.
 
+the head of a generic `for` is compiled before its three hidden locals are
+registered, and gives all three a value. a call inside a larger expression there
+keeps its result, and `for key, value in next, items do` starts at the first key.
+
 both generator sources and generated sources carry the protected-call changes.
 the upstream finalizer test reads its shared counter atomically to match the
 finalizer writes. upstream formatting and comments remain unchanged outside the
