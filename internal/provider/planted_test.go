@@ -84,8 +84,10 @@ func TestAPlantedValueReachesNoProvider(t *testing.T) {
 			return true
 		}},
 		{"an unknown request in the text", func(_ *Client, r *ollama.Request) bool {
-			written, _ := json.Marshal(map[string]any{"tool": planted, "arguments": map[string]any{}})
-			r.Messages = append(r.Messages, session.Message{Role: "assistant", Content: "```wraith-tool\n" + string(written) + "\n```\n"})
+			for _, unknown := range []map[string]any{{"tool": planted, "arguments": map[string]any{}}, {"tool": planted, "id": "a"}, {"tool": "poll", "name": planted}} {
+				written, _ := json.Marshal(unknown)
+				r.Messages = append(r.Messages, session.Message{Role: "assistant", Content: "```wraith-tool\n" + string(written) + "\n```\n"})
+			}
 			return true
 		}},
 		{"an option", func(c *Client, _ *ollama.Request) bool {
