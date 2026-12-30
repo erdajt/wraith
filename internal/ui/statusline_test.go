@@ -123,11 +123,24 @@ func TestTheStatusLineSaysWhatTheWorkspaceIsDoing(t *testing.T) {
 		t.Fatalf("the sections are out of order: %q", line)
 	}
 
+	tone := func() string {
+		rows := strings.Split(a.View(), "\n")
+		before, _, _ := strings.Cut(rows[a.geometry().footerRow], a.modeName()[:4])
+		return before
+	}
+	insert := tone()
 	a.focus = "chat"
 	told(t, a)
 	if line = footer(a); !strings.Contains(line, " NORMAL ") {
 		t.Fatalf("the line did not follow the mode: %q", line)
 	}
+	normal := tone()
+	a.searchMode, a.command = true, "x"
+	told(t, a)
+	if line = footer(a); !strings.Contains(line, " COMMAND ") || tone() == normal || tone() == insert {
+		t.Fatalf("command mode has no name or colour of its own: %q", line)
+	}
+	a.searchMode = false
 
 	a.width = 50
 	told(t, a)
