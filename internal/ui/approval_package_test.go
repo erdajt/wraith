@@ -970,10 +970,13 @@ func TestDangerousModeEndsWithAnotherChoice(t *testing.T) {
 		shows := func(mode string) error {
 			for {
 				loop(func() tea.Cmd { a.popup, a.notice = nil, ""; return a.runCommand("mode") })
-				shown := ""
-				if err := settled(ctx, loop, func() bool { shown = a.notice; return strings.HasPrefix(shown, "mode: ") }); err != nil {
+				shown, header := "", ""
+				if err := settled(ctx, loop, func() bool {
+					shown, header = a.notice, a.publishedValues()["approval"]["mode"].Text
+					return strings.HasPrefix(shown, "mode: ")
+				}); err != nil {
 					return err
-				} else if strings.HasPrefix(shown, "mode: "+mode) {
+				} else if strings.HasPrefix(shown, "mode: "+mode) && header == strings.ToUpper(mode) {
 					return nil
 				}
 			}
@@ -984,7 +987,13 @@ func TestDangerousModeEndsWithAnotherChoice(t *testing.T) {
 				return err
 			}
 		}
-		return nil
+		loop(func() tea.Cmd {
+			cmd := a.runCommand("set packages.approval.mode auto")
+			_, told := a.Update(nil)
+			return tea.Batch(cmd, told)
+		})
+		loop(func() tea.Cmd { return a.runCommand("mode dangerous") })
+		return shows("dangerous")
 	})
 }
 
