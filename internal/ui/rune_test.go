@@ -106,7 +106,7 @@ func TestRuneEditsRunsAndShowsABlock(t *testing.T) {
 	a.Config.Shell = []string{"/bin/sh"}
 	a.Session.Messages = []session.Message{
 		{Role: "user", Content: "look around"},
-		{Role: "assistant", Content: "try:\n```sh\nprintf one\n```\n```bash\nprintf two\nprintf three\n```\n```python\nprint(1)\n```\n```toml\na = 1\n```"},
+		{Role: "assistant", Content: "try:\n```sh\nprintf one\n```\n```bash\nprintf two\n\tprintf three\n```\n```python\nprint(1)\n```\n```toml\na = 1\n```"},
 	}
 	screen := func(text string) func() bool {
 		return func() bool { return strings.Contains(ansi.Strip(a.View()), text) }
