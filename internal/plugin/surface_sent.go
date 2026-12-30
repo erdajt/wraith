@@ -18,11 +18,11 @@ func (m SurfaceMutation) touches(id string) bool {
 	return m.ID == id || m.Window != nil && (m.Window.BufferID == id || m.Window.RelativeTo == id)
 }
 
-// covers says whether nothing is left of an earlier change once this one is made: a whole frame of a region, or the end
-// of a region or a window, whose callback may wait for something long before it goes on.
+// covers says whether a change need not wait for an earlier one, whose callback may wait for something long: a whole
+// frame of a region, or the end of a region or a window. nothing is left of what was still to change in it.
 func (m SurfaceMutation) covers(earlier SurfaceMutation) bool {
 	whole := m.Operation == "window.delete" || m.Operation == "region.set" || m.Operation == "region.delete"
-	return whole && m.Latest && m.ID == earlier.ID && !earlier.creates()
+	return whole && m.Latest && !earlier.creates()
 }
 
 // send notes the changes among the effects of a finished callback, in order.
@@ -57,7 +57,7 @@ func (s *SurfaceStore) expected() *SurfaceStore {
 // settle takes a change that is made out of what is on its way, with the earlier ones it covers.
 func (s *SurfaceStore) settle(made SurfaceMutation) {
 	s.sent = slices.DeleteFunc(s.sent, func(sent sentMutation) bool {
-		return sent.Turn == made.Turn || sent.Turn < made.Turn && made.covers(sent.SurfaceMutation)
+		return sent.Turn == made.Turn || sent.Turn < made.Turn && sent.ID == made.ID && made.covers(sent.SurfaceMutation)
 	})
 }
 

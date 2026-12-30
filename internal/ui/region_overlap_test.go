@@ -285,6 +285,7 @@ wraith.commands.create("notes", function(ctx) wraith.buffers.set_lines(notes, 0,
 wraith.commands.create("slow", function()
 	wraith.jobs.list({}, function() end)
 	wraith.windows.configure(second, { title = "late" })
+	wraith.buffers.set_lines(page, 0, -1, { "late" })
 end)
 wraith.commands.create("shut", function() wraith.windows.close(second) end)
 wraith.commands.create("other", function()
