@@ -744,6 +744,17 @@ end)`, shippedRoot(t, "rift", "WRAITH_RIFT_SOURCE", "rift"))
 	set(`{"scratch_key":"alt+q"}`, func() bool {
 		return about("alt+q") == "show or hide the scratch shell" && about("alt+s") == "show or hide the side shell"
 	})
+
+	l.step(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'q'}, Alt: true})
+	l.until("the frame with its key", func() bool { return strings.Contains(ansi.Strip(a.View()), "alt+q toggle") })
+	set(`{"scratch_key":"alt+e","unfocus_key":"alt+nonsense"}`, func() bool {
+		return strings.Contains(ansi.Strip(a.View()), "alt+e toggle") && strings.HasPrefix(a.notice, "packages.rift.unfocus_key")
+	})
+	a.notice = ""
+	set(`{"scratch_key":"alt+q"}`, func() bool { return strings.Contains(ansi.Strip(a.View()), "alt+q toggle") })
+	if a.notice != "" {
+		t.Fatalf("a setting that cannot be used is told again: %q", a.notice)
+	}
 }
 
 // TestRiftStartsWithASettingItCannotUse and says which.
