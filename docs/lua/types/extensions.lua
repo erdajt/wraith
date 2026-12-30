@@ -265,6 +265,7 @@ function wraith.providers.unregister(name) end
 ---@field free_text? boolean the arguments carry text that is not the model's own, such as a file's: a reference to a variable nobody set stays as written
 ---@field references? boolean an inline tool gets references to private values as they are written, not the values
 ---@field long? boolean an inline tool may take up to 24 hours to answer
+---@field scope? 'own'|'any' own keeps the tool to the user's own conversation: one it started is not offered it. any by default. behind wraith.capabilities.tool_scope
 ---@field parameters Wraith.Schema object root required; references are unsupported
 ---@field prepare? fun(ctx: Wraith.Context<Wraith.PrepareInput>) looks at what a call would do before its gates are asked; finishes with Wraith.PreparedCall within 30 seconds and changes nothing
 ---@field run fun(ctx: Wraith.Context<Wraith.ToolInput>) emit and finish arbitrary bounded json

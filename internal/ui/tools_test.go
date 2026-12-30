@@ -2,6 +2,7 @@ package ui
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 
@@ -9,6 +10,7 @@ import (
 	"github.com/erdajt/wraith/internal/contextual"
 	"github.com/erdajt/wraith/internal/modeltool"
 	"github.com/erdajt/wraith/internal/ollama"
+	"github.com/erdajt/wraith/internal/session"
 )
 
 // TestTheLoopKnowsNoToolByName answers a request for a command when there is no command tool, and runs a tool that
@@ -61,5 +63,34 @@ func TestAToolMayTakeReferencesAsWritten(t *testing.T) {
 		if told := answersTo(a.Session, id)[0]; !strings.Contains(told.Content, want) {
 			t.Fatalf("%s: %+v", asks, told)
 		}
+	}
+}
+
+// TestAToolOfTheUsersOwnConversationIsNotThereInAnother which is not offered it, and is refused when it asks all the same.
+func TestAToolOfTheUsersOwnConversationIsNotThereInAnother(t *testing.T) {
+	a := pluginFixture(t, `
+for _, scope in ipairs({ "own", "any" }) do
+ wraith.tools.register("for_" .. scope, { description = scope, inline = true, scope = scope, parameters = { type = "object" }, run = function() end })
+end`)
+	a.dangerous = true
+	agent := &conversation{Session: session.New(a.Session.Model), Client: a.Client, Info: a.Info, Variables: a.Variables, told: -1}
+	agent.Session.Parent, agent.Session.Directory = a.Session.ID, a.Session.Directory
+	a.background = map[string]*conversation{agent.Session.ID: agent}
+
+	offers := func(name string) bool {
+		return slices.ContainsFunc(a.offers(), func(o ollama.Offer) bool { return o.Name == name })
+	}
+	if !offers("for_own") || !offers("for_any") {
+		t.Fatal("the user's own conversation misses one")
+	}
+	a.within(agent, func() tea.Cmd {
+		if offers("for_own") || !offers("for_any") {
+			t.Error("an agent is offered the wrong ones")
+		}
+		makes(a, "for_own", `{}`)
+		return nil
+	})
+	if answer := agent.Session.Messages[len(agent.Session.Messages)-1]; !strings.Contains(answer.Content, "no tool named for_own") {
+		t.Fatalf("the call ended with %+v", answer)
 	}
 }

@@ -45,7 +45,7 @@ func (e *engine) installExtensions(api *lua.LTable) {
 					L.RaiseError("invalid extension name")
 				}
 				var description string
-				var replace, background, inline, freeText, references, long, calls bool
+				var replace, background, inline, freeText, references, long, own, calls bool
 				approval, decided := "required", false
 				var parameters json.RawMessage
 				var preview ToolPreview
@@ -92,6 +92,14 @@ func (e *engine) installExtensions(api *lua.LTable) {
 							L.RaiseError("provider does not accept long")
 						}
 						decodeTypedValue(L, value, &long)
+					case "scope":
+						if kind != "tools" {
+							L.RaiseError("provider does not accept scope")
+						}
+						if value != lua.LString("own") && value != lua.LString("any") {
+							L.RaiseError("the scope of a tool is own or any")
+						}
+						own = value == lua.LString("own")
 					case "parameters":
 						if kind != "tools" {
 							L.RaiseError("provider does not accept parameters")
@@ -178,7 +186,7 @@ func (e *engine) installExtensions(api *lua.LTable) {
 						prepare = e.callback(L, callbacks["prepare"])
 					}
 					callback := e.callback(L, callbacks["run"])
-					definition := ToolDefinition{Prepare: prepare, Name: name, Description: description, Owner: owner, Lease: lease, Callback: callback, Approval: approval, Parameters: parameters, Revision: e.serial, Background: background, Inline: inline, FreeText: freeText, References: references, Long: long, Preview: preview}
+					definition := ToolDefinition{Prepare: prepare, Name: name, Description: description, Owner: owner, Lease: lease, Callback: callback, Approval: approval, Parameters: parameters, Revision: e.serial, Background: background, Inline: inline, FreeText: freeText, References: references, Long: long, Own: own, Preview: preview}
 					layers = slices.DeleteFunc(layers, func(old ToolDefinition) bool { return old.Owner == owner })
 					e.toolLayers[name] = append(layers, definition)
 				}

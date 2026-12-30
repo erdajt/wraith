@@ -54,14 +54,14 @@ func (a *App) toolOf(name string) tool {
 	return t
 }
 
-// packageTool finds the definition of a tool that a package registered.
+// packageTool finds the definition of a tool that a package registered, where this conversation may use it.
 func (a *App) packageTool(name string) (plugin.ToolDefinition, bool) {
 	if a.plugins == nil {
 		return plugin.ToolDefinition{}, false
 	}
 	definitions := a.plugins.Manifest().Tools
 	index := slices.IndexFunc(definitions, func(d plugin.ToolDefinition) bool { return d.Name == name })
-	if index < 0 {
+	if index < 0 || definitions[index].Own && a.Session.Parent != "" {
 		return plugin.ToolDefinition{}, false
 	}
 	return definitions[index], true
