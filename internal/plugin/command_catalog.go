@@ -2,6 +2,7 @@ package plugin
 
 import (
 	"errors"
+	"regexp"
 	"slices"
 	"strings"
 )
@@ -17,6 +18,19 @@ type CommandEntry struct {
 	Own, Private  bool
 	Leader        string
 	Choices       []CommandChoice
+}
+
+// PromptCommand finds the command that takes a prompt in place of the assistant, the first one that was registered.
+func (m Manifest) PromptCommand(prompt string) (string, bool) {
+	for _, command := range m.Commands {
+		if command.Prompt == "" {
+			continue
+		}
+		if taken, err := regexp.MatchString(command.Prompt, prompt); err != nil || taken {
+			return command.Name, true
+		}
+	}
+	return "", false
 }
 
 // NamesCommand reports whether an action has the form of a command, which may belong to a package that is not loaded.

@@ -2,6 +2,7 @@ package commandline
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 	"unicode/utf8"
 )
@@ -28,8 +29,17 @@ func Parse(line string) Command {
 
 // ValidateArgument rejects payloads that cannot reach a plugin callback intact.
 func ValidateArgument(argument string) error {
-	if len(argument) > 8192 {
-		return errors.New("command argument exceeds 8192 bytes")
+	return validate(argument, 8192)
+}
+
+// ValidatePrompt rejects a prompt that a command cannot take whole.
+func ValidatePrompt(prompt string) error {
+	return validate(prompt, 64<<10)
+}
+
+func validate(argument string, limit int) error {
+	if len(argument) > limit {
+		return fmt.Errorf("command argument exceeds %d bytes", limit)
 	}
 	if !utf8.ValidString(argument) {
 		return errors.New("command argument is not valid utf-8")

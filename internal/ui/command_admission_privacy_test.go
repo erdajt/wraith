@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/erdajt/wraith/internal/commandline"
 	"github.com/erdajt/wraith/internal/plugin"
 )
 
@@ -38,7 +39,7 @@ func TestCommandPreparationClassifiesBothNames(t *testing.T) {
 			}
 			a.Prompt.Set("unchanged draft")
 			original := a.Prompt
-			prepared, valid := a.prepareCommand("/"+typed+"\t"+test.argument, commandInputPrompt)
+			prepared, valid := a.prepareCommand(commandline.Parse("/"+typed+"\t"+test.argument), "slash", commandInputPrompt)
 			if !valid || prepared.private != test.private || prepared.parsed.Argument != test.argument {
 				t.Fatalf("privacy classification lost original or canonical identity: %+v, %s", prepared, a.notice)
 			}

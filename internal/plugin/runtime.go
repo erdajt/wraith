@@ -32,7 +32,7 @@ type Command struct {
 	OptionalArgument                      bool
 	Bang                                  bool
 	Own, Private                          bool
-	Leader                                string
+	Leader, Prompt                        string
 	Choices                               []CommandChoice
 }
 

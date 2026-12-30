@@ -145,7 +145,7 @@ plugin commands receive the raw argument after the command-name separator in `ct
 
 options accept `replace`, `arguments` and `bang`, each a boolean defaulting to false (`arguments` also takes `"optional"`), plus an optional `aliases` array and an optional `complete` array and the two for [your own conversation](#commands-of-your-own-conversation). options must be a plain table without a metatable; unknown fields and values of the wrong type reject registration. `arguments = true` makes completion insert a space for the argument when a name is completed from a part of it or with tab; a name typed in full runs on enter. it does not enforce argument counts. `bang = true` lets `/review!` or `:review!` invoke a command registered as `review`. exact names take precedence: a registered `review!` wins, and native `q!` still wins over a bang-enabled `q` override. a literal canonical name ending in `!` cannot also enable bang. unsupported or doubled suffixes leave the draft available for correction. tab completes a bang invocation; enter runs it. direct command actions require an exact registered name and do not resolve optional suffixes.
 
-command callbacks receive `ctx.command` with `name`, `typed_name`, `bang`, `origin` and `source_origin`. `name` is the resolved registration; `typed_name` retains the submitted suffix. `bang` is false for literal names ending in `!`. `origin` identifies `colon`, `slash`, `action` or `replay`; `source_origin` retains the initial `colon`, `slash` or `action` origin. generic callback mappings and event callbacks do not receive command metadata. check `wraith.capabilities.command_metadata` before relying on these fields or the bang option.
+command callbacks receive `ctx.command` with `name`, `typed_name`, `bang`, `origin` and `source_origin`. `name` is the resolved registration; `typed_name` retains the submitted suffix. `bang` is false for literal names ending in `!`. `origin` identifies `colon`, `slash`, `action`, `prompt` or `replay`; `source_origin` retains the initial one. generic callback mappings and event callbacks do not receive command metadata. check `wraith.capabilities.command_metadata` before relying on these fields or the bang option.
 
 dispatch binds the visible definition and its plugin lifetime. replacing or unloading it before the queued callback starts rejects that call instead of invoking another definition. metadata is a detached snapshot, not a permission token. changing workspace input after dispatch can discard returned UI effects; it cannot undo files or processes changed directly by trusted Lua code.
 
@@ -167,6 +167,18 @@ wraith.commands.create("tokens", edit_tokens, "manage tokens", { arguments = tru
 ### leader keys
 
 `leader = "b"`, behind `wraith.capabilities.command_leader`, runs the command with that key after the leader; `"c n"` is a sequence of two. it is a default: a sequence of the user's own with the same start takes its place, and `bindings` in their configuration can give the command another.
+
+### prompts that are commands
+
+`prompt = PATTERN`, behind `wraith.capabilities.command_prompt`, gives a command what the user sends in the prompt when the regular expression finds something in it. the assistant never sees that text, and it is not kept in the input history.
+
+```lua
+wraith.commands.create("note", function(ctx)
+  keep(ctx.argument)
+end, "keep a note", { arguments = true, prompt = [[^note:\s]] })
+```
+
+`ctx.argument` is the whole prompt without the white space around it, up to 64 KiB, and `ctx.command.origin` is `prompt`. it works while a reply is written and while nothing can be sent. when the command cannot take the prompt, what was typed stays in the prompt and still is not sent. the pattern has the syntax of go and at most 256 bytes; where two commands match, the first one registered has the prompt. a prompt that starts with `/` is a command as always.
 
 ### command aliases
 

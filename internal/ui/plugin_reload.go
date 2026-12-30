@@ -70,7 +70,7 @@ func loadPlugin(ctx context.Context, directory string, c config.Config, hidden *
 			continue
 		}
 		if entry.Required {
-			needed := plugin.Requirement{Name: entry.Name, Gates: entry.Gates}
+			needed := plugin.Requirement{Name: entry.Name, Gates: entry.Gates, Standins: entry.Standins}
 			if err != nil {
 				needed.Problem, _, _ = strings.Cut(err.Error(), "\n")
 			}

@@ -75,6 +75,7 @@ wraith.capabilities = {
 	command_completions = true,
 	command_scope = true,
 	command_leader = true,
+	command_prompt = true,
 	live_registration = true,
 	custom_events = true,
 	plugin_lifecycle = true,
@@ -88,6 +89,7 @@ wraith.capabilities = {
 	detached_scheduling = true,
 	json = true,
 	json_encode_limits = true,
+	json_large = true,
 	json_indent = true,
 	filesystem = true,
 	http = true,
@@ -244,6 +246,7 @@ function wraith.keymap.validate(mode, keys) end
 ---@field scope? 'own'|'shown' own refuses the command while an agent is on screen; shown by default. behind wraith.capabilities.command_scope
 ---@field ["private"]? boolean what is typed after it is never kept in the input history. behind wraith.capabilities.command_scope
 ---@field leader? string keys after the leader that run it, such as "b", where the user's own leave room. behind wraith.capabilities.command_leader
+---@field prompt? string a regular expression; what the user sends and matches it goes to this command, whole, instead of the assistant. behind wraith.capabilities.command_prompt
 ---@field aliases? string[] up to eight distinct case-sensitive names; plain dense array
 ---@field complete? (string|string[])[] words offered for the start of the argument, each a word or { word, what it does }; at most 64
 

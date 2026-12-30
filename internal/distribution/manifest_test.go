@@ -35,6 +35,7 @@ func TestManifestRejectsInvalidIdentityBeforeReadingSources(t *testing.T) {
 		{"future api", func(e *Entry) { e.APIMin, e.APIMax = 3, 4 }},
 		{"old api", func(e *Entry) { e.APIMin, e.APIMax = 1, 1 }},
 		{"gates of an optional package", func(e *Entry) { e.Gates = []string{"approval"} }},
+		{"standins of an optional package", func(e *Entry) { e.Standins = true }},
 		{"module escape", func(e *Entry) { e.Module = "../shroud" }},
 	}
 	for _, tc := range cases {

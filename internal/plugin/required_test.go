@@ -119,11 +119,13 @@ func TestReadinessFollowsWhatIsLoaded(t *testing.T) {
 	}
 }
 
-// TestTheReleaseSaysWhatIsRequired takes no silence of a package manager about it, and no package without its gates.
+// TestTheReleaseSaysWhatIsRequired takes no silence of a package manager about it, and no package without its gates
+// or its private values.
 func TestTheReleaseSaysWhatIsRequired(t *testing.T) {
 	const known = `wraith.plugins.required({ { name = "approval", plugin = "gate" } }) `
 	needed := Requirement{Name: "approval", Gates: []string{"approval"}}
 	broken := Requirement{Name: "approval", Problem: "the checkout was changed"}
+	provider := Requirement{Name: "approval", Standins: true}
 	for source, want := range map[string]struct {
 		release Requirement
 		unready string
@@ -135,6 +137,9 @@ func TestTheReleaseSaysWhatIsRequired(t *testing.T) {
 		known + `wraith.plugins.load("gate") `: {Requirement{Name: "approval", Gates: []string{"approval", "scope"}}, "approval did not register its scope check"},
 		known + `package.preload.gate = function() return { setup = function() end } end wraith.plugins.load("gate") wraith.gates.add("approval", function() end)`: {needed, "approval did not register its approval check"},
 		`wraith.plugins.required({ { name = "approval", disabled = true } })`:                                                                                      {needed, ""},
+		known + `wraith.plugins.load("gate")  `:                                       {provider, "approval does not say what the private values are"},
+		known + `wraith.plugins.load("gate") wraith.standins.provide(function() end)`: {provider, "approval does not say what the private values are"},
+		known + `package.preload.gate = function() return { setup = function() wraith.standins.provide(function() end) end } end wraith.plugins.load("gate")`: {provider, ""},
 	} {
 		r, err := openRequiring(t, source, want.release)
 		if err != nil {

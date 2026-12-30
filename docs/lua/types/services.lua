@@ -2,10 +2,12 @@
 
 wraith = wraith or {}
 
----@class Wraith.JSONEncodeLimits
+---@class Wraith.JSONLimits
 ---@field max_depth? integer positive depth limit, at most 32; root depth is zero
----@field max_nodes? integer positive traversal limit, at most 16384; values and object keys count
----@field max_bytes? integer positive byte limit, at most 1048576; raw strings and encoded output are bounded
+---@field max_nodes? integer positive traversal limit, at most 131072; 16384 when omitted; values and object keys count
+---@field max_bytes? integer positive byte limit, at most 8388608; 1048576 when omitted; raw strings and the document are bounded
+
+---@class Wraith.JSONEncodeLimits: Wraith.JSONLimits
 ---@field indent? integer 1..8 spaces for each level, one value to a line. behind wraith.capabilities.json_indent
 
 ---@class Wraith.JSONAPI
@@ -17,8 +19,9 @@ wraith.json.null = newproxy(false)
 ---@return string json
 function wraith.json.encode(value, limits) end
 ---@param json string
+---@param limits? Wraith.JSONLimits behind wraith.capabilities.json_large
 ---@return Wraith.JSON value
-function wraith.json.decode(json) end
+function wraith.json.decode(json, limits) end
 ---@generic T
 ---@param value? T[]
 ---@return T[] array tagged, including an empty array

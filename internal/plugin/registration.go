@@ -178,6 +178,18 @@ func (e *engine) installRegistration(api *lua.LTable) {
 						return
 					}
 
+					if field == "prompt" {
+						pattern, text := value.(lua.LString)
+						if !text || pattern == "" || len(pattern) > 256 {
+							L.RaiseError("the prompt of a command is a regular expression of at most 256 bytes")
+						}
+						if _, err := regexp.Compile(string(pattern)); err != nil {
+							L.RaiseError("the prompt of a command: %v", err)
+						}
+						command.Prompt = string(pattern)
+						return
+					}
+
 					flag, boolean := value.(lua.LBool)
 					if !boolean {
 						L.RaiseError("replace, arguments, bang and private require boolean values")
@@ -192,7 +204,7 @@ func (e *engine) installRegistration(api *lua.LTable) {
 					case "private":
 						command.Private = bool(flag)
 					default:
-						L.RaiseError("command options require replace, arguments, bang, scope, private, leader, aliases or complete")
+						L.RaiseError("command options require replace, arguments, bang, scope, private, leader, prompt, aliases or complete")
 					}
 				})
 			}

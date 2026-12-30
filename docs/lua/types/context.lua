@@ -62,8 +62,8 @@
 ---@field name string resolved canonical name
 ---@field typed_name string submitted command name
 ---@field bang boolean false for literal names ending in !
----@field origin 'colon'|'slash'|'action'|'replay'
----@field source_origin 'colon'|'slash'|'action'
+---@field origin 'colon'|'slash'|'action'|'prompt'|'replay'
+---@field source_origin 'colon'|'slash'|'action'|'prompt'
 
 ---@class Wraith.LatestUser
 ---@field id string content address accepted by message.jump

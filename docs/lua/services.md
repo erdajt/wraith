@@ -53,8 +53,8 @@ local encoded = json.encode({
 
 | API | behavior |
 | --- | --- |
-| `json.encode(value, options?)` | return a JSON string, with optional lower limits and indentation |
-| `json.decode(text)` | return a Lua value, preserving nulls and container kinds |
+| `json.encode(value, options?)` | return a JSON string, with optional limits and indentation |
+| `json.decode(text, options?)` | return a Lua value, preserving nulls and container kinds, with optional limits |
 | `json.null` | explicit null singleton; use it instead of `nil` |
 | `json.array(table)` | mark a table as an array; omitted table creates an empty array |
 | `json.object(table)` | mark a table as an object; omitted table creates an empty object |
@@ -69,7 +69,7 @@ default limits: 1 mib input and encoded output, depth 32 and 16,384 traversal no
 
 object keys are written in order, and `<`, `>` and `&` as they are. `{ indent = 2 }`, behind `wraith.capabilities.json_indent`, writes one value to a line for people to read, with 1 to 8 spaces for each level.
 
-encoding accepts lower limits when `wraith.capabilities.json_encode_limits` is true:
+encoding accepts limits when `wraith.capabilities.json_encode_limits` is true, decoding when `json_large` is:
 
 ```lua
 local snapshot = json.encode(value, {
@@ -79,13 +79,13 @@ local snapshot = json.encode(value, {
 })
 ```
 
-| limit | maximum and default | measurement |
-| --- | --- | --- |
-| `max_depth` | 32 | nesting depth from the root at zero |
-| `max_nodes` | 16,384 | values and object keys, including the root |
-| `max_bytes` | 1,048,576 | total utf-8 bytes in strings and keys during traversal, then final encoded bytes |
+| limit | default | maximum | measurement |
+| --- | --- | --- | --- |
+| `max_depth` | 32 | 32 | nesting depth from the root at zero |
+| `max_nodes` | 16,384 | 131,072 | values and object keys, including the root |
+| `max_bytes` | 1,048,576 | 8,388,608 | total utf-8 bytes in strings and keys, and the bytes of the document |
 
-each supplied limit must be a positive finite integer within its maximum. omitted fields, `nil` options and an empty options table use the defaults. unknown fields, numeric strings, fractions and extra arguments raise errors. limits cannot increase host budgets and do not change `json.decode` limits. native traversal rejects oversized values before returning a string; callers can retain that string and decode it later without copying tables in Lua.
+each supplied limit must be a positive finite integer within its maximum. omitted fields, `nil` options and an empty options table use the defaults. unknown fields, numeric strings, fractions and extra arguments raise errors. `json_large` reports the maximums above the defaults, for a file of your own that may grow; what is passed to other calls keeps its own limits. native traversal rejects oversized values before returning a string; callers can retain that string and decode it later without copying tables in Lua.
 
 ## text
 
@@ -180,7 +180,7 @@ synchronous methods return a result table or raise an error. every method but `l
 
 paths resolve against the process working directory when the call is made. paths must be nonempty, contain no nul and fit within 4,096 bytes. `~` and environment substitutions are not expanded. use `paths.stdpath` for application directories.
 
-reads require regular files and follow file symlinks. `max_bytes` accepts 1 through 4,194,304. read offsets are byte offsets, including positions inside a utf-8 sequence. read data preserves every byte. writes accept at most 4 mib.
+reads require regular files and follow file symlinks. `max_bytes` accepts 1 through 4,194,304, and a longer file is read in parts. read offsets are byte offsets, including positions inside a utf-8 sequence. read data preserves every byte. writes accept at most 8 mib.
 
 `token = true`, behind `wraith.capabilities.file_tokens`, reads a whole file of at most 1 MiB, without `offset` or `max_bytes`, and adds a `token` for the state it is in: its content, times and mode and the file itself, behind any links. a tool that [changes the file](extensions.md#a-change-to-a-file) hands it back, so that nothing saved in between is lost.
 

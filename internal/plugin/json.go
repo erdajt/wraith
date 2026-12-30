@@ -37,7 +37,7 @@ func (e *engine) installJSON(api *lua.LTable) {
 	codec.object.RawSetString("__metatable", lua.LFalse)
 	methods := L.SetFuncs(L.NewTable(), map[string]lua.LGFunction{
 		"encode": func(L *lua.LState) int {
-			limits := jsonEncodeLimits(L)
+			limits := jsonLimitsOf(L, "json.encode")
 			value, err := codec.toGo(L.Get(1), 0, &jsonBudget{active: map[*lua.LTable]bool{}, limits: &limits})
 			if err != nil {
 				L.RaiseError("json.encode: %v", err)
@@ -55,9 +55,12 @@ func (e *engine) installJSON(api *lua.LTable) {
 			return 1
 		},
 		"decode": func(L *lua.LState) int {
-			input := L.CheckString(1)
-			if len(input) > 1<<20 || !utf8.ValidString(input) {
-				L.RaiseError("json.decode: input requires valid UTF-8 within 1 mib")
+			input, limits := L.CheckString(1), usualJSON
+			if _, ok := L.Get(2).(*lua.LTable); ok {
+				limits = jsonLimitsOf(L, "json.decode")
+			}
+			if len(input) > limits.bytes || !utf8.ValidString(input) {
+				L.RaiseError("json.decode: input requires valid UTF-8 within %d bytes", limits.bytes)
 			}
 			var value any
 			if err := json.Unmarshal([]byte(input), &value); err != nil {
@@ -66,7 +69,7 @@ func (e *engine) installJSON(api *lua.LTable) {
 			if err := validateJSONEscapes(input); err != nil {
 				L.RaiseError("json.decode: %v", err)
 			}
-			decoded, err := codec.toLua(value, 0, &jsonBudget{})
+			decoded, err := codec.toLua(value, 0, &jsonBudget{limits: &limits})
 			if err != nil {
 				L.RaiseError("json.decode: %v", err)
 			}
@@ -86,18 +89,21 @@ func (e *engine) installJSON(api *lua.LTable) {
 	api.RawSetString("json", methods)
 }
 
-// jsonEncodeLimits reads the options of an encoding. they never raise a limit of the host.
-func jsonEncodeLimits(L *lua.LState) jsonLimits {
-	limits := jsonLimits{depth: 32, nodes: 16384, bytes: 1 << 20}
+// usualJSON is what a document may take without options.
+var usualJSON = jsonLimits{depth: 32, nodes: 16384, bytes: 1 << 20}
+
+// jsonLimitsOf reads the options of a call. they may raise the usual limits up to a fixed one.
+func jsonLimitsOf(L *lua.LState, call string) jsonLimits {
+	limits := usualJSON
 	if L.GetTop() < 1 || L.GetTop() > 2 {
-		L.RaiseError("json.encode requires a value and optional options")
+		L.RaiseError("%s requires a value and optional options", call)
 	}
 	if L.Get(2) == lua.LNil {
 		return limits
 	}
 	options, ok := L.Get(2).(*lua.LTable)
 	if !ok {
-		L.RaiseError("json.encode options must be a table")
+		L.RaiseError("%s options must be a table", call)
 	}
 
 	options.ForEach(func(key, value lua.LValue) {
@@ -107,18 +113,18 @@ func jsonEncodeLimits(L *lua.LState) jsonLimits {
 		case lua.LString("max_depth"):
 			target, maximum = &limits.depth, 32
 		case lua.LString("max_nodes"):
-			target, maximum = &limits.nodes, 16384
+			target, maximum = &limits.nodes, 131072
 		case lua.LString("max_bytes"):
-			target, maximum = &limits.bytes, 1<<20
+			target, maximum = &limits.bytes, 8<<20
 		case lua.LString("indent"):
 			target, maximum = &limits.indent, 8
 		default:
-			L.RaiseError("unknown json.encode option: %s", key.String())
+			L.RaiseError("unknown %s option: %s", call, key.String())
 		}
 
 		number, ok := value.(lua.LNumber)
 		if !ok || math.IsNaN(float64(number)) || number < 1 || number > lua.LNumber(maximum) || math.Trunc(float64(number)) != float64(number) {
-			L.RaiseError("json.encode %s must be a positive integer within %d", key.String(), maximum)
+			L.RaiseError("%s %s must be a positive integer within %d", call, key.String(), maximum)
 		}
 		*target = int(number)
 	})
@@ -129,7 +135,7 @@ func jsonEncodeLimits(L *lua.LState) jsonLimits {
 func (b *jsonBudget) check(depth, size int) error {
 	b.nodes++
 	b.bytes += size
-	limits := jsonLimits{depth: 32, nodes: 16384, bytes: 1 << 20}
+	limits := usualJSON
 	if b.limits != nil {
 		limits = *b.limits
 	}

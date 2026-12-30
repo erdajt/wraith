@@ -92,6 +92,10 @@ func (e *engine) judgeReady() {
 				return
 			}
 		}
+		if p := e.manifest.Standins; r.Standins && e.running(known.Plugin) && (p == nil || p.Owner != e.packages[known.Plugin].owner) {
+			e.manifest.Unready = r.Name + " does not say what the private values are"
+			return
+		}
 	}
 	e.manifest.Unready, e.manifest.Installing = waits, waits != ""
 }

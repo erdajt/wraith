@@ -13,7 +13,7 @@ func TestJSONEncodeLimitsRejectInvalidOptions(t *testing.T) {
 		"zero": "{max_depth=0}", "negative": "{max_nodes=-1}", "fraction": "{max_bytes=1.5}",
 		"nan": "{max_nodes=0/0}", "infinity": "{max_bytes=1/0}", "coercion": "{max_depth='2'}",
 		"boolean": "{max_nodes=true}", "table": "{max_bytes={}}", "depth cap": "{max_depth=33}",
-		"node cap": "{max_nodes=16385}", "byte cap": "{max_bytes=1048577}",
+		"node cap": "{max_nodes=131073}", "byte cap": "{max_bytes=8388609}",
 	} {
 		t.Run(name, func(t *testing.T) {
 			L := jsonFixture(t)
@@ -98,7 +98,12 @@ broad[16384] = false
 assert(not pcall(j.encode, broad, { max_nodes = 16384 }))
 local large = string.rep("x", 1048574)
 assert(#j.encode(large, { max_bytes = 1048576 }) == 1048576)
-assert(not pcall(j.encode, large .. "x", { max_bytes = 1048576 }))`); err != nil {
+assert(not pcall(j.encode, large .. "x", { max_bytes = 1048576 }))
+assert(not pcall(j.encode, large .. "x") and not pcall(j.decode, '"' .. large .. 'x"'))
+assert(#j.decode(j.encode(large .. "x", { max_bytes = 8388608 }), { max_bytes = 8388608 }) == #large + 1)
+local most = j.encode(broad, { max_nodes = 131072 })
+assert(not pcall(j.decode, most) and #j.decode(most, { max_nodes = 131072 }) == 16384)
+assert(not pcall(j.decode, "[1,2]", { max_nodes = 2 }) and not pcall(j.decode, "[[1]]", { max_depth = 1 }))`); err != nil {
 		t.Fatal(err)
 	}
 }

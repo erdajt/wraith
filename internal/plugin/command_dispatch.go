@@ -41,7 +41,11 @@ func (c CommandCall) Validate() error {
 	if len(c.Binding.Name) > 80 || !commandName.MatchString(c.Binding.Name) && !(c.Binding.Kind == "native" && c.Binding.Name == "?") {
 		return errors.New("invalid command name")
 	}
-	if c.Binding.Kind == "plugin" || c.Origin == "replay" {
+	if c.Binding.Kind == "plugin" && c.Origin == "prompt" {
+		if err := commandline.ValidatePrompt(c.Argument); err != nil {
+			return err
+		}
+	} else if c.Binding.Kind == "plugin" || c.Origin == "replay" {
 		if err := commandline.ValidateArgument(c.Argument); err != nil {
 			return err
 		}
@@ -66,13 +70,13 @@ func (c CommandCall) Validate() error {
 	if c.Bang && (strings.HasSuffix(c.Binding.Name, "!") || strings.HasSuffix(c.Binding.LookupName, "!")) {
 		return errors.New("literal bang commands cannot also enable bang")
 	}
-	if !slices.Contains([]string{"colon", "slash", "action"}, c.SourceOrigin) {
+	if !slices.Contains([]string{"colon", "slash", "action", "prompt"}, c.SourceOrigin) {
 		return errors.New("invalid command source origin")
 	}
 	if c.Origin != "replay" && (c.Origin != c.SourceOrigin || c.Input != nil) {
 		return errors.New("invalid command origin or input constraints")
 	}
-	if c.TypedName != c.Binding.LookupName && !(c.Bang && c.SourceOrigin != "action" && c.TypedName == c.Binding.LookupName+"!") {
+	if c.TypedName != c.Binding.LookupName && !(c.Bang && (c.SourceOrigin == "colon" || c.SourceOrigin == "slash") && c.TypedName == c.Binding.LookupName+"!") {
 		return errors.New("invalid typed command name")
 	}
 	if c.Origin != "replay" {

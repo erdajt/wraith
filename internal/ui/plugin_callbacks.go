@@ -507,9 +507,10 @@ func (a *App) pluginTarget() [32]byte {
 	return a.pluginTargetFor(a.inputReader())
 }
 
-// onlySays reports whether a callback has nothing but words for the user, which hold whatever changed meanwhile.
+// onlySays reports whether a callback has nothing but words for the user and news of the private values, which hold
+// whatever changed meanwhile.
 func onlySays(effects []plugin.Effect) bool {
-	return len(effects) > 0 && !slices.ContainsFunc(effects, func(effect plugin.Effect) bool { return effect.Name != "notify" })
+	return len(effects) > 0 && !slices.ContainsFunc(effects, func(effect plugin.Effect) bool { return effect.Name != "notify" && effect.Name != "standins.refresh" })
 }
 
 // opensConversation reports whether an effect goes to a conversation by its id. it acts on nothing that is on screen, so

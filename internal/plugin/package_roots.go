@@ -30,6 +30,7 @@ type OfficialPackage struct {
 type Requirement struct {
 	Name, Problem string
 	Gates         []string
+	Standins      bool
 }
 
 // Options are what a runtime is opened with. Defaults are modules set up after init.lua unless it loaded them itself.

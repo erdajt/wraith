@@ -11,6 +11,7 @@ import (
 	"unicode"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/erdajt/wraith/internal/commandline"
 	"github.com/erdajt/wraith/internal/contextual"
 	"github.com/erdajt/wraith/internal/provider"
 	"github.com/erdajt/wraith/internal/session"
@@ -34,6 +35,9 @@ func (a *App) submit() tea.Cmd {
 	if strings.HasPrefix(text, "/") {
 		line := strings.TrimLeftFunc(draft, unicode.IsSpace)
 		return a.submitCommand(line, commandInputPrompt)
+	}
+	if name, taken := a.pluginManifest.PromptCommand(text); taken {
+		return a.submitParsed(commandline.Command{Name: name, Argument: text}, "prompt", commandInputPrompt)
 	}
 
 	if name, _, assignment := strings.Cut(text, "="); assignment && !strings.ContainsAny(strings.TrimSpace(name), " \t\n") {

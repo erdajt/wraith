@@ -27,9 +27,8 @@ type preparedCommand struct {
 }
 
 // prepareCommand resolves one destination and its restrictions without changing input or history.
-func (a *App) prepareCommand(line string, source commandInput) (preparedCommand, bool) {
-	prepared := preparedCommand{parsed: commandline.Parse(line), origin: "action"}
-	parsed := prepared.parsed
+func (a *App) prepareCommand(parsed commandline.Command, origin string, source commandInput) (preparedCommand, bool) {
+	prepared := preparedCommand{parsed: parsed, origin: origin}
 	if strings.HasPrefix(parsed.Name, "/") || strings.HasPrefix(parsed.Name, ":") {
 		a.notice = "unknown command · /help"
 		return prepared, false
@@ -43,7 +42,11 @@ func (a *App) prepareCommand(line string, source commandInput) (preparedCommand,
 		return prepared, false
 	}
 	if entry.Binding.Kind == "plugin" {
-		if err := commandline.ValidateArgument(parsed.Argument); err != nil {
+		fits := commandline.ValidateArgument
+		if origin == "prompt" {
+			fits = commandline.ValidatePrompt
+		}
+		if err := fits(parsed.Argument); err != nil {
 			a.notice = err.Error()
 			return prepared, false
 		}
@@ -71,20 +74,25 @@ func (a *App) prepareCommand(line string, source commandInput) (preparedCommand,
 	}
 
 	prepared.entry, prepared.bang = entry, bang
-	prepared.private = commandPrivate(parsed.Name, parsed.Argument) || commandPrivate(entry.Binding.Name, parsed.Argument)
-	submitted := strings.TrimLeft(line, " \t")
-	switch {
-	case strings.HasPrefix(submitted, "/"):
-		prepared.origin = "slash"
-	case strings.HasPrefix(submitted, ":"):
-		prepared.origin = "colon"
-	}
+	prepared.private = origin == "prompt" || commandPrivate(parsed.Name, parsed.Argument) || commandPrivate(entry.Binding.Name, parsed.Argument)
 	return prepared, true
 }
 
-// submitCommand consumes only its originating input after synchronous admission succeeds.
+// submitCommand runs a line that was typed as a command.
 func (a *App) submitCommand(line string, source commandInput) tea.Cmd {
-	prepared, valid := a.prepareCommand(line, source)
+	origin := "action"
+	switch submitted := strings.TrimLeft(line, " \t"); {
+	case strings.HasPrefix(submitted, "/"):
+		origin = "slash"
+	case strings.HasPrefix(submitted, ":"):
+		origin = "colon"
+	}
+	return a.submitParsed(commandline.Parse(line), origin, source)
+}
+
+// submitParsed consumes only its originating input after synchronous admission succeeds.
+func (a *App) submitParsed(parsed commandline.Command, origin string, source commandInput) tea.Cmd {
+	prepared, valid := a.prepareCommand(parsed, origin, source)
 	if !valid {
 		return nil
 	}

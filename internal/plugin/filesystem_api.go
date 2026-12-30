@@ -64,8 +64,8 @@ func parseFileOperation(L *lua.LState, kind string) (fileOperation, int) {
 	}
 	if kind == "write" {
 		data := L.CheckString(2)
-		if len(data) > 4<<20 {
-			L.RaiseError("fs.write: data exceeds 4 mib")
+		if len(data) > 8<<20 {
+			L.RaiseError("fs.write: data exceeds 8 mib")
 		}
 		op.data = []byte(data)
 		options = 3
