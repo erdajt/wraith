@@ -60,7 +60,7 @@ func TestManagedCapabilitiesExposeCallableServices(t *testing.T) {
  model_tools={"tools","register","unregister"}, tool_prepare={"tools","register"}, invocations={"invocation","emit","finish","fail","cancelled"},
  deferred_invocations={"invocation","defer","resume","cancel_deferred"},
  workspace_queries={"workspace","cancel"},
- conversations_tell={"conversations","tell"},
+ conversations_tell={"conversations","tell"}, conversations_create={"conversations","create","send","stop"},
 }
 for capability, methods in pairs(services) do
  assert(wraith.capabilities[capability], "missing capability: " .. capability)

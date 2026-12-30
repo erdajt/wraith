@@ -34,6 +34,9 @@ all methods take an options table and callback, then return an opaque query ID. 
 | `jobs.start` | `command`, `shell`, `directory`, `environment`, `title`, `timeout_ms`, `share_output`, `data`, `writes` | the id of the job it started |
 | `jobs.forget` | `id` | the id of an ended job of the package that nobody is to be told about |
 | `conversations.tell` | `session`, `text`, `shown`, `wake`, `key` or `job` | `told` or `known`, once the conversation is saved with it |
+| `conversations.create` | `parent`, `label`, `text`, `copy`, `notice` | the `id` of the conversation it started and of its `run` |
+| `conversations.send` | `session`, `text`, `interrupt` | what the prompt met and the id of the `run` it belongs to |
+| `conversations.stop` | `session` | `stopping`, or `resting` when it did nothing |
 | `jobs.stop` | `id`, `session` | whether a running job was asked to stop, and its metadata once it ended |
 | `standins.fill` | text, language | a text with [private values](extensions.md#filling-them-in) in it |
 | `environment.list` | none | variable names, redacted comments and scope |
@@ -54,7 +57,7 @@ ctx.data = { id = query_id, kind = "jobs.list", ok = false,
   error = { code = "stale_revision", message = "..." } }
 ```
 
-error codes include `cancelled`, `deadline`, `not_found`, `withheld`, `wrong_directory`, `stale_revision`, `limit` and `io`. [`model.ask`](#ask-the-model) adds `held` and `provider`, and [`editor.open`](#a-text-in-the-users-editor) `failed`, `too_large` and `refused`. [`terminals.paste`](#a-text-on-the-line-of-a-shell) uses `refused` and `busy`. inspect the message for the failed record or bound. unreadable catalog records appear in `page.errors`; they do not silently disappear or stop later pages.
+error codes include `cancelled`, `deadline`, `not_found`, `withheld`, `wrong_directory`, `stale_revision`, `limit` and `io`. [`model.ask`](#ask-the-model) adds `held` and `provider`, and [`editor.open`](#a-text-in-the-users-editor) `failed`, `too_large` and `refused`. [`terminals.paste`](#a-text-on-the-line-of-a-shell) uses `refused` and `busy`. [`conversations.*`](#run-a-conversation) adds `resting`, `loading`, `refused`, `busy` and `draft`. inspect the message for the failed record or bound. unreadable catalog records appear in `page.errors`; they do not silently disappear or stop later pages.
 
 ## catalog pages
 
@@ -79,7 +82,7 @@ continuation tokens are single-use and bind the runtime, package owner, provider
 
 ## conversations
 
-session metadata contains `id`, `title`, `directory`, `model`, `provider`, `created`, `updated`, `message_count`, `draft_bytes` and `revision`. the revision identifies transcript content, roles, edits and interruption flags. it does not track unrelated title or draft changes.
+session metadata contains `id`, `title`, `directory`, `model`, `provider`, `created`, `updated`, `message_count`, `draft_bytes` and `revision`. the revision identifies transcript content, roles, edits and interruption flags. it does not track unrelated title or draft changes. a conversation started by another one has that one's id in `parent` and its name in `label`; the one that started it lists `agents`, each with `id` and `name`. `run` is the last work [a package gave it](#run-a-conversation).
 
 `sessions.messages` uses a zero-based message index in `from`, with 40 entries by default and 100 maximum. its result contains `items`, `revision`, `next` and `complete`. each item has `index`, `id`, `role`, `preview`, `content_bytes`, `thinking_bytes`, `edited` and `interrupted`. a role is `user`, `assistant` or `notice`; a notice is a row wraith wrote itself, such as a job receipt, a command result, a decline or a terminal snapshot. previews are at most 1 KiB. append-only updates preserve existing message identities; edits and compaction can replace them.
 
@@ -179,6 +182,49 @@ end)
 the callback runs when the conversation is saved with the message: `result.status` is `told`, or `known` when it was told before. until then the message waits as long as it takes: while a reply or a dialog is under way, while saving fails, and while the user is in another conversation. it outlives the call it was sent in. it is lost when the package is unloaded, on `/reload` and when wraith quits, so send it again with the same key; a job that is not settled comes back by itself. up to 32 messages can wait for one conversation.
 
 a conversation that is not open answers `resting`. tell it when the user opens it, on `session_changed`. an agent stays open while a job it started has ended and your package has not said how: settle each of your jobs with `tell`, with the answer of the call or with `jobs.forget`. private values in both texts are hidden before they are saved.
+
+### run a conversation
+
+behind `wraith.capabilities.conversations_create`, a package runs conversations beside the user's own, for example as agents. the package keeps no list of them: what it needs is saved with the conversation.
+
+```lua
+wraith.conversations.create({
+  label = "scout", text = "find where the log level is set",
+  notice = { text = "you work for another conversation. answer briefly.", shown = "works for your conversation" },
+}, function(ctx)
+  if ctx.data.ok then
+    wraith.log.info("started " .. ctx.data.result.id)
+  end
+end)
+```
+
+`conversations.create` starts one with its first prompt and answers once it is saved:
+
+| option | meaning |
+| --- | --- |
+| `label` | its name, one line of at most 40 characters. two may have the same one, so give each its own |
+| `text` | the first prompt, at most 256 KiB |
+| `notice` | a row before the prompt in wraith's own voice: `text` is what the assistant reads, at most 64 KiB, and `shown` what the user sees instead, at most 4 KiB |
+| `copy` | it starts with everything its parent said. made inside a call, the copy ends with that call |
+| `parent` | the user's conversation it belongs to. it has to be the open one, which is the default |
+
+`conversations.send` gives it another prompt, whatever it is doing. `result.status` says what the prompt met: `started` when it was at rest, `queued` when it works and takes the prompt with its next request. with `interrupt` it answers the prompt at once: `interrupted` when that cut off its work, `withdrawn` when a request that waited for the user was dropped, and `deciding` when the user has a dialog of it open, which goes first. the user's own conversation takes prompts from the user alone.
+
+`conversations.stop` ends what it is doing, with its commands. prompts it had not taken yet stay with it as unsent text.
+
+a `run` is the work from a package's prompt until the conversation rests. it is saved with the conversation and `sessions.get` returns it: `by` is the package, `id` its id, `reason` one of `replied`, `ended`, `failed` and `stopped`, and `error` why it did not reply. a run without a `reason` in a conversation that is not working was cut off, for example because wraith quit. when the user writes to a conversation at rest, that is no run of a package and `run` stays as it was. use the run's id as the `key` of [`conversations.tell`](#tell-a-conversation) to report each run once.
+
+a conversation goes on when its package is unloaded. wraith tells the user of one that failed only when the package that asked for the work is not loaded.
+
+| code | why |
+| --- | --- |
+| `resting` | the conversation it belongs to is not open |
+| `not_found` | there is no such conversation here |
+| `loading` | the model is still loading |
+| `limit` | eight run already, or too many prompts wait for this one |
+| `draft` | the user has unsent text for it in the prompt |
+| `busy` | it is being stopped, or the user has an editor open over it |
+| `refused` | the user's own conversation, or a conversation started by another one that wants to start one |
 
 ### queries made for the assistant
 

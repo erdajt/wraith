@@ -67,6 +67,9 @@ func (a *App) startWorkspaceQuery(runtime *plugin.Runtime, query plugin.Workspac
 	if query.Kind == pasteKind {
 		return a.startPaste(state)
 	}
+	if query.Kind == createKind || query.Kind == sendKind || query.Kind == stopKind {
+		return a.runConversations(state)
+	}
 	if query.Kind == tellKind {
 		return a.startTelling(state)
 	}

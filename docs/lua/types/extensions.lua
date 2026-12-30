@@ -291,6 +291,16 @@ function wraith.tools.meanwhile(id, answer) end
 ---@field wake? boolean the assistant answers it, unless the user stopped the turn
 ---@field key? string names the message, so that it is told once; one line of at most 128 bytes
 ---@field job? string instead of key: an ended job of the package, which this settles
+---@class Wraith.ConversationCreate
+---@field label string its name, one line of at most 40 characters
+---@field text string the first prompt, at most 256 KiB
+---@field notice? {text: string, shown?: string} a row before the prompt in wraith's own voice, and what the user sees of it
+---@field copy? boolean start with everything the parent said, up to the call this is made in
+---@field parent? string the open conversation of the user, which is the default
+---@class Wraith.ConversationSend
+---@field session string
+---@field text string at most 256 KiB
+---@field interrupt? boolean cut off what it is doing
 ---@class Wraith.ConversationsAPI
 wraith.conversations = wraith.conversations or {}
 -- only in the run callback of a tool registered with background = true; the conversation's report finishes the invocation.
@@ -298,8 +308,20 @@ wraith.conversations = wraith.conversations or {}
 ---@param options Wraith.ConversationRun
 function wraith.conversations.run(id, options) end
 -- stops a working agent of the user's own conversation; one at rest has nothing to stop.
+-- with a table it answers a callback instead, behind wraith.capabilities.conversations_create.
+---@overload fun(options: {session: string}, callback: fun(ctx: Wraith.Context<Wraith.QueryResult<{status: 'stopping'|'resting'}>>)): string
 ---@param name string the agent's name, its conversation id, the id of the job it works under, or the start of an id
 function wraith.conversations.stop(name) end
+-- starts a conversation beside the user's own. behind wraith.capabilities.conversations_create.
+---@param options Wraith.ConversationCreate
+---@param callback fun(ctx: Wraith.Context<Wraith.QueryResult<{id: string, run: string}>>)
+---@return string query_id
+function wraith.conversations.create(options, callback) end
+-- gives a conversation beside the user's own another prompt. behind wraith.capabilities.conversations_create.
+---@param options Wraith.ConversationSend
+---@param callback fun(ctx: Wraith.Context<Wraith.QueryResult<{status: 'started'|'queued'|'interrupted'|'withdrawn'|'deciding', run: string}>>)
+---@return string query_id
+function wraith.conversations.send(options, callback) end
 -- gives an open conversation a message once and answers when it is saved. behind wraith.capabilities.conversations_tell.
 ---@param options Wraith.ConversationTell
 ---@param callback fun(ctx: Wraith.Context<Wraith.QueryResult<{status: 'told'|'known'}>>)

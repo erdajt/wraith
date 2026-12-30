@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 	"unicode"
+	"unicode/utf8"
 )
 
 type WorkspaceQuery struct {
@@ -54,6 +55,19 @@ type WorkspaceOptions struct {
 	Wake  bool   `json:"wake"`
 	Key   string `json:"key"`
 	Job   string `json:"job"`
+
+	Parent    string `json:"parent"`
+	Copy      bool   `json:"copy"`
+	Label     string `json:"label"`
+	Notice    Notice `json:"notice"`
+	Interrupt bool   `json:"interrupt"`
+}
+
+// Notice is a row wraith's own voice writes before the first prompt of a conversation: what the assistant reads, and
+// what the user sees instead.
+type Notice struct {
+	Text  string `json:"text"`
+	Shown string `json:"shown"`
 }
 
 // AskMessage is one message of what a package asks the model.
@@ -91,7 +105,10 @@ var workspaceFields = map[string]string{
 	"standins.fill":     "text language",
 	"terminals.paste":   "buffer text direct",
 
-	"conversations.tell": "session text shown wake key job",
+	"conversations.tell":   "session text shown wake key job",
+	"conversations.create": "parent copy label notice text",
+	"conversations.send":   "session text interrupt",
+	"conversations.stop":   "session",
 }
 
 // Validate checks query bounds independently of the Lua caller before host work starts.
@@ -102,7 +119,7 @@ func (q WorkspaceQuery) Validate() error {
 	}
 	o := q.Options
 	job := q.Kind == "jobs.get" || q.Kind == "jobs.output" || q.Kind == "jobs.stop" || q.Kind == "jobs.forget"
-	for _, id := range []string{o.ID, o.Session, o.Job} {
+	for _, id := range []string{o.ID, o.Session, o.Job, o.Parent} {
 		if id != "" {
 			if _, err := hex.DecodeString(id); err != nil || len(id) != 24 || strings.ToLower(id) != id {
 				if job && o.Session != "" && id == o.ID && jobPrefix.MatchString(id) {
@@ -140,6 +157,11 @@ func (q WorkspaceQuery) Validate() error {
 	}
 	if q.Kind == "conversations.tell" {
 		if err := o.tellable(); err != nil {
+			return err
+		}
+	}
+	if q.Kind == "conversations.create" || q.Kind == "conversations.send" || q.Kind == "conversations.stop" {
+		if err := o.conversation(q.Kind); err != nil {
 			return err
 		}
 	}
@@ -204,6 +226,27 @@ func (o WorkspaceOptions) tellable() error {
 		return errors.New("give either a key of the package or the id of its job, so that nothing is told twice")
 	case len(o.Key) > 128 || strings.ContainsFunc(o.Key, unicode.IsControl):
 		return errors.New("a key is one printable line of at most 128 bytes")
+	}
+	return nil
+}
+
+// maxLabel is how long the name of a conversation may be.
+const maxLabel = 40
+
+// conversation checks what a conversation is started, prompted or stopped with.
+func (o WorkspaceOptions) conversation(kind string) error {
+	creates := kind == "conversations.create"
+	switch {
+	case !creates && o.Session == "":
+		return errors.New("name the session of the conversation")
+	case kind == "conversations.stop":
+		return nil
+	case strings.TrimSpace(o.Text) == "" || len(o.Text) > 256<<10:
+		return errors.New("a prompt has text of at most 256 kib")
+	case creates && (strings.TrimSpace(o.Label) == "" || utf8.RuneCountInString(o.Label) > maxLabel || strings.ContainsFunc(o.Label, unicode.IsControl)):
+		return fmt.Errorf("a label is one printable line of at most %d characters", maxLabel)
+	case len(o.Notice.Text) > 64<<10 || len(o.Notice.Shown) > 4<<10 || o.Notice.Text == "" && o.Notice.Shown != "":
+		return errors.New("a notice has a text of at most 64 kib, and the user is shown at most 4 kib")
 	}
 	return nil
 }

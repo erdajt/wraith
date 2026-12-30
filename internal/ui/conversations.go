@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"slices"
@@ -21,13 +22,16 @@ const (
 )
 
 // conversationSpec says how a conversation beside the one on screen starts. Resume names a saved one the
-// conversation on screen started earlier; Job is the tool call it works for, and it ends when that job does.
+// conversation on screen started earlier; Job is the tool call it works for, and it ends when that job does. a fork
+// asked for by a call that is still out ends with it.
 type conversationSpec struct {
 	Prompt, Notice, Label string
+	Shown, Call           string
 	Fork                  bool
 	Resume                string
 	Job                   string
 	savedDraft            *string
+	run                   *session.Run
 }
 
 // conversationReport is what a background conversation came to; Reason is replied, ended, failed or stopped.
@@ -62,6 +66,9 @@ func (a *App) startConversation(spec conversationSpec, report func(conversationR
 	var err error
 	if spec.Resume != "" {
 		s, err = a.restingConversation(spec.Resume, spec.savedDraft)
+		if spec.Notice != "" {
+			s.Add(session.Message{Role: "notice", Content: spec.Notice, Shown: forUser[spec.Notice]})
+		}
 	} else {
 		s = a.newConversation(spec)
 		err = a.adopt(s)
@@ -70,28 +77,28 @@ func (a *App) startConversation(spec conversationSpec, report func(conversationR
 		return nil, nil, err
 	}
 
-	if spec.Notice != "" {
-		s.Add(session.Message{Role: "notice", Content: spec.Notice, Shown: forUser[spec.Notice]})
-	}
 	c, cmd := a.openConversation(s, spec, report)
 	return c, cmd, nil
 }
+
+// errNested refuses to start a conversation from one that was started itself.
+var errNested = queryFailure{"refused", "a conversation another one started cannot start one"}
 
 // canStart says why no conversation can be started now, or not with this prompt and label.
 func (a *App) canStart(spec conversationSpec) error {
 	switch {
 	case a.demo:
-		return errors.New("demo mode does not send prompts")
+		return queryFailure{"refused", "demo mode does not send prompts"}
 	case a.conversation != a.root() && !a.onScreen() || a.root().Session.Parent != "":
-		return errors.New("a conversation another one started cannot start one")
+		return errNested
 	case a.loading:
-		return errors.New("the model is still loading")
+		return queryFailure{"loading", "the model is still loading"}
 	case len([]rune(spec.Label)) > maxLabel || clean(spec.Label) != spec.Label || strings.Contains(spec.Label, "\n"):
 		return fmt.Errorf("a label is one printable line of at most %d characters", maxLabel)
 	case spec.Prompt == "":
 		return errors.New("a conversation needs a prompt")
 	case len(a.background) >= maxBackground:
-		return fmt.Errorf("%d conversations are already running beside this one", maxBackground)
+		return queryFailure{"limit", fmt.Sprintf("%d conversations are already running beside this one", maxBackground)}
 	}
 	return nil
 }
@@ -101,12 +108,15 @@ func (a *App) canStart(spec conversationSpec) error {
 func (a *App) restingConversation(id string, draft *string) (session.Session, error) {
 	parent := a.root().Session
 	if claim := a.claimedPrompt(); claim != nil && claim.owner.Session.ID == id && a.Prompt.String() != "" && draft == nil {
-		return session.Session{}, errors.New("that agent has recovered unsent input; send or clear it before resuming")
+		return session.Session{}, queryFailure{"draft", "that agent has recovered unsent input; send or clear it before resuming"}
 	}
 
 	s, err := a.Store.LoadDirectory(id, a.Directory)
+	if err == nil && s.Parent != "" && s.Parent != parent.ID {
+		return session.Session{}, queryFailure{"resting", "the conversation that started this one is not open"}
+	}
 	if err != nil || s.Parent != parent.ID || a.background[s.ID] != nil {
-		return session.Session{}, errors.New("this conversation has no resting conversation " + id)
+		return session.Session{}, queryFailure{"not_found", "this conversation has no resting conversation " + id}
 	}
 	if !s.OwnModel || s.Provider != parent.Provider {
 		s.Model, s.OwnModel = parent.Model, false
@@ -115,9 +125,8 @@ func (a *App) restingConversation(id string, draft *string) (session.Session, er
 	return s, nil
 }
 
-// newConversation is an empty one, or a fork that starts where the tool call that asked for it was made: the receipt for
-// that call and what followed stay with the parent. it gets a name no sibling has, because the name is how the assistant
-// and the user speak of it.
+// newConversation is an empty one, or a fork that starts where the tool call that asked for it was made: the receipt
+// for that call and what followed stay with the parent. it gets a name no sibling has, unless a package names it.
 func (a *App) newConversation(spec conversationSpec) session.Session {
 	parent := a.root().Session
 	s := session.New(parent.Model)
@@ -125,6 +134,10 @@ func (a *App) newConversation(spec conversationSpec) session.Session {
 		s = parent.Clone()
 		s.ID, s.Created, s.Updated = session.ID(), time.Now().UTC(), time.Now().UTC()
 		s.Draft, s.SharedRuns, s.DeliveredRuns, s.Declines, s.Agents = "", nil, nil, 0, nil
+		asks := func(m session.Message) bool { return m.Role == "assistant" && m.Call != nil && m.Call.ID == spec.Call }
+		if i := slices.IndexFunc(s.Messages, asks); spec.Call != "" && i >= 0 {
+			s.Messages = s.Messages[:i+1]
+		}
 		own := func(m session.Message) bool { return m.Evidence != nil && m.Evidence.ID == spec.Job }
 		if i := slices.IndexFunc(s.Messages, own); spec.Job != "" && i >= 0 {
 			s.Messages = s.Messages[:i]
@@ -134,9 +147,15 @@ func (a *App) newConversation(spec conversationSpec) session.Session {
 		}
 	}
 
-	label := distinct(spec.Label, parent.Agents)
-	s.Provider, s.Directory = parent.Provider, parent.Directory
+	label := spec.Label
+	if spec.run == nil {
+		label = distinct(label, parent.Agents)
+	}
+	s.Run, s.Provider, s.Directory = spec.run, parent.Provider, parent.Directory
 	s.Parent, s.Label, s.Title = parent.ID, label, label
+	if spec.Notice != "" {
+		s.Add(session.Message{Role: "notice", Content: spec.Notice, Shown: cmp.Or(spec.Shown, forUser[spec.Notice])})
+	}
 	return s
 }
 
@@ -166,6 +185,9 @@ func (a *App) openConversation(s session.Session, spec conversationSpec, report 
 	a.background[s.ID] = c
 	if claim := a.claimedPrompt(); claim != nil && claim.owner.Session.ID == s.ID {
 		a.promptClaim = nil
+	}
+	if spec.run != nil {
+		c.run = spec.run.ID
 	}
 
 	return c, a.within(c, func() tea.Cmd {
@@ -352,12 +374,15 @@ func (a *App) finish(reason, notice string) {
 		report.Reply = contextual.Put(a.Session.Messages[n-1])
 	}
 	a.dropCalls()
+	if a.run != "" {
+		a.endRun(reason, report.Notice)
+	}
 	delete(a.background, a.Session.ID)
 	c.ended = true
 	a.unlend()
 	if c.report != nil {
 		c.report(report)
-	} else if (reason == "failed" || reason == "ended") && !a.onScreen() {
+	} else if (reason == "failed" || reason == "ended") && !a.onScreen() && !a.reported() {
 		a.shown.notice = a.named(c) + " " + reason + ": " + report.Notice
 	}
 }

@@ -34,12 +34,19 @@ func workspaceMessageID(value session.Session, index int) string {
 
 // workspaceSessionMetadata exposes navigation fields without sending full transcripts to callbacks.
 func workspaceSessionMetadata(value session.Session) map[string]any {
-	return map[string]any{
+	data := map[string]any{
 		"id": value.ID, "title": value.Title, "directory": value.Directory,
 		"model": value.Model, "provider": value.Provider, "created": value.Created,
 		"updated": value.Updated, "message_count": len(value.Messages), "draft_bytes": len(value.Draft),
 		"revision": workspaceSessionRevision(value), "parent": value.Parent, "label": value.Label,
 	}
+	if value.Run != nil {
+		data["run"] = value.Run
+	}
+	if len(value.Agents) > 0 {
+		data["agents"] = value.Agents
+	}
+	return data
 }
 
 // workspaceJobMetadata excludes captures and private process environments from catalog pages.

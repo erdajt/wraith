@@ -143,6 +143,7 @@ wraith.capabilities = {
 	conversations = true,
 	conversation_stop = true,
 	conversations_tell = true,
+	conversations_create = true,
 	status = true,
 	status_values = true,
 	activity_status = true,

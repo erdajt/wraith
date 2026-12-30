@@ -103,10 +103,18 @@ type Session struct {
 	Parent        string    `json:"parent,omitempty"`
 	Label         string    `json:"label,omitempty"`
 	Agents        []Agent   `json:"agents,omitempty"`
+	Run           *Run      `json:"run,omitempty"`
 }
 
-// Agent names a conversation another one started. the name is unique among its siblings, so the assistant
-// and the user can speak of an agent without an id.
+// Run is the last work a package gave a conversation. Reason is replied, ended, failed or stopped once it is over.
+type Run struct {
+	By     string `json:"by"`
+	ID     string `json:"id"`
+	Reason string `json:"reason,omitempty"`
+	Error  string `json:"error,omitempty"`
+}
+
+// Agent names a conversation another one started, so the assistant and the user can speak of it without an id.
 type Agent struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
@@ -186,6 +194,10 @@ func (s Session) Clone() Session {
 	s.RunReferences = append([]string(nil), s.RunReferences...)
 	s.DeliveredRuns = append([]string(nil), s.DeliveredRuns...)
 	s.SharedRuns = append([]string(nil), s.SharedRuns...)
+	if s.Run != nil {
+		run := *s.Run
+		s.Run = &run
+	}
 	s.Messages = append([]Message(nil), s.Messages...)
 	for i := range s.Messages {
 		s.Messages[i].Evidence = s.Messages[i].Evidence.Clone()

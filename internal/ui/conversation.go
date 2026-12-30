@@ -80,6 +80,7 @@ type conversation struct {
 
 	label    string
 	report   func(conversationReport)
+	run      string
 	job      string
 	began    int
 	ending   string
