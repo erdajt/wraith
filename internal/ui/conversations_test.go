@@ -16,6 +16,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/erdajt/wraith/internal/contextual"
 	"github.com/erdajt/wraith/internal/ollama"
+	"github.com/erdajt/wraith/internal/plugin"
 	"github.com/erdajt/wraith/internal/provider"
 	"github.com/erdajt/wraith/internal/runner"
 	"github.com/erdajt/wraith/internal/session"
@@ -231,7 +232,7 @@ func TestBackgroundConversationsAreBounded(t *testing.T) {
 		ended(t, a, c)
 	}
 	for what, spec := range map[string]conversationSpec{
-		"no prompt": {}, "a long label": {Prompt: "go", Label: strings.Repeat("x", maxLabel+1)}, "a label of two lines": {Prompt: "go", Label: "a\nb"},
+		"no prompt": {}, "a long label": {Prompt: "go", Label: strings.Repeat("x", plugin.MaxLabel+1)}, "a label of two lines": {Prompt: "go", Label: "a\nb"},
 	} {
 		if _, _, err := a.startConversation(spec); err == nil {
 			t.Fatalf("a conversation with %s was started", what)

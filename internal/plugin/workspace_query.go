@@ -265,8 +265,8 @@ func (o WorkspaceOptions) tellable() error {
 	return o.Row.Validate()
 }
 
-// maxLabel is how long the name of a conversation may be.
-const maxLabel = 40
+// MaxLabel is how long the name of a conversation may be.
+const MaxLabel = 40
 
 // conversation checks what a conversation is started, prompted or stopped with.
 func (o WorkspaceOptions) conversation(kind string) error {
@@ -278,8 +278,8 @@ func (o WorkspaceOptions) conversation(kind string) error {
 		return nil
 	case strings.TrimSpace(o.Text) == "" || len(o.Text) > 256<<10:
 		return errors.New("a prompt has text of at most 256 kib")
-	case creates && (strings.TrimSpace(o.Label) == "" || utf8.RuneCountInString(o.Label) > maxLabel || strings.ContainsFunc(o.Label, unicode.IsControl)):
-		return fmt.Errorf("a label is one printable line of at most %d characters", maxLabel)
+	case creates && (strings.TrimSpace(o.Label) == "" || utf8.RuneCountInString(o.Label) > MaxLabel || strings.ContainsFunc(o.Label, unicode.IsControl)):
+		return fmt.Errorf("a label is one printable line of at most %d characters", MaxLabel)
 	case len(o.Notice.Text) > 64<<10 || len(o.Notice.Shown) > 4<<10 || o.Notice.Text == "" && o.Notice.Shown != "":
 		return errors.New("a notice has a text of at most 64 kib, and the user is shown at most 4 kib")
 	}

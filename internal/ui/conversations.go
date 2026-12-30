@@ -12,10 +12,7 @@ import (
 	"github.com/erdajt/wraith/internal/session"
 )
 
-const (
-	maxBackground = 8
-	maxLabel      = 40
-)
+const maxBackground = 8
 
 // conversationSpec says how a conversation beside the one on screen starts. Resume names a saved one the
 // conversation on screen started earlier. a fork asked for by a call that is still out ends with it.
@@ -41,8 +38,8 @@ func (a *App) canStart(spec conversationSpec) error {
 		return errNested
 	case a.loading:
 		return queryFailure{"loading", "the model is still loading"}
-	case len([]rune(spec.Label)) > maxLabel || clean(spec.Label) != spec.Label || strings.Contains(spec.Label, "\n"):
-		return fmt.Errorf("a label is one printable line of at most %d characters", maxLabel)
+	case len([]rune(spec.Label)) > plugin.MaxLabel || clean(spec.Label) != spec.Label || strings.Contains(spec.Label, "\n"):
+		return fmt.Errorf("a label is one printable line of at most %d characters", plugin.MaxLabel)
 	case spec.Prompt == "":
 		return errors.New("a conversation needs a prompt")
 	case len(a.background) >= maxBackground:
