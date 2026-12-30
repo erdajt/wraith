@@ -717,9 +717,11 @@ func TestRiftSettingsHoldAtOnce(t *testing.T) {
 
 // TestRiftStartsWithASettingItCannotUse and says which.
 func TestRiftStartsWithASettingItCannotUse(t *testing.T) {
-	l := riftApp(t, `{ scratch = { key = "alt+nonsense", width = 4 } }`)
+	l := riftApp(t, `{ scratch = { key = "alt+nonsense", width = 4 }, side = { key = "alt+e" } }`)
 	l.run(l.a.announceReady())
-	l.until("the notice", func() bool { return strings.HasPrefix(l.a.notice, "packages.rift.scratch_") })
+	l.until("the notice", func() bool {
+		return strings.HasPrefix(l.a.notice, "packages.rift.scratch_") && strings.HasSuffix(l.a.notice, "packages.rift.side_key is alt+e, the key of scratch_key: rift uses alt+s")
+	})
 	l.step(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'e'}, Alt: true})
 	l.until("the shell at its default key", func() bool { return l.shell() != nil && l.shell().PTY != nil })
 }
