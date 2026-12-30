@@ -388,9 +388,10 @@ func TestAStagedCommandWaitsForTheUser(t *testing.T) {
 	})
 	l.step(tea.KeyMsg{Type: tea.KeyEnter})
 	l.until("its output", func() bool { return strings.Contains(terminalText(l.shell().Screen), "\nfirst") })
-	if left, _ := filepath.Glob(filepath.Join(a.Paths.Data, "rift", "*")); len(left) != 0 {
-		t.Fatalf("an inserted command is still kept: %v", left)
-	}
+	l.until("the inserted command to be forgotten", func() bool {
+		left, _ := filepath.Glob(filepath.Join(a.Paths.Data, "rift", "*"))
+		return len(left) == 0
+	})
 }
 
 // TestAStagedCommandIsShownWhateverItHolds with marks for what a terminal would act on and long lines cut, so that it
