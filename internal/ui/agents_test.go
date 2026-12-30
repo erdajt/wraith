@@ -3,6 +3,7 @@ package ui
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -94,7 +95,7 @@ wraith.commands.create("shipped", function()
 end)`
 	for name, tc := range map[string]struct{ configuration, ask, told string }{
 		"disabled": {`require("shroud").setup({ { "erdajt/agents.wraith", enabled = false } })` + status, "/shipped", "agents.wraith is excluded"},
-		"taken":    {`wraith.tools.register("fork",{description="mine",parameters={type="object"},run=function() end})`, "", "package agents.wraith: "},
+		"taken":    {`wraith.tools.register("fork",{description="mine",parameters={type="object"},run=function() end})`, "", "package agents.wraith did not load: "},
 	} {
 		t.Run(name, func(t *testing.T) {
 			a := fixture(t)
@@ -123,6 +124,36 @@ end)`
 			if offered(a, "agent") || offered(a, "send_message") || offered(a, "fork") != (name == "taken") || slices.ContainsFunc(a.pluginManifest.Commands, func(c plugin.Command) bool { return c.Name == "agents" }) {
 				t.Fatalf("the package registered something it was told to leave: %+v", a.pluginManifest.Tools)
 			}
+		})
+	}
+}
+
+// TestAPackageSaysWhyItDidNotLoad after a wrong setting: one in the notice, several by their names, and each on its page.
+func TestAPackageSaysWhyItDidNotLoad(t *testing.T) {
+	for wrong, told := range map[string]string{
+		`rift = { side_width = "wide" }`:                                           "package rift.wraith did not load: rift/init.lua:",
+		`rift = { side_width = "wide" }, statusline = { latest_prompt = "never" }`: "2 packages did not load: rift.wraith, statusline.wraith · :shroud says why",
+	} {
+		a := fixture(t)
+		a.width, a.height = 120, 40
+		ready := shipped(t, a, `wraith.config.setup({ packages = { `+wrong+` } })`)
+		runWorkspace(t, a, ready, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+			said := ""
+			if err := settled(ctx, loop, func() bool { said = a.notice; return strings.HasPrefix(said, told) }); err != nil {
+				return fmt.Errorf("%w: %s", err, said)
+			}
+			loop(func() tea.Cmd { return a.runCommand("shroud load rift.wraith") })
+			if err := settled(ctx, loop, func() bool {
+				said = a.notice
+				return strings.Contains(said, "package rift.wraith: rift/init.lua:")
+			}); err != nil {
+				return fmt.Errorf("asked for again: %w: %s", err, said)
+			}
+			if !strings.Contains(said, "packages.rift.side_width") || strings.Contains(said, "/lua/") {
+				t.Errorf("the notice reads %s", said)
+			}
+			loop(func() tea.Cmd { return a.runCommand("shroud") })
+			return settled(ctx, loop, func() bool { return strings.Count(readerText(a), " · failed") == strings.Count(wrong, "{") })
 		})
 	}
 }

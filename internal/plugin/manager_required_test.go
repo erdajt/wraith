@@ -69,7 +69,7 @@ func TestARequiredPackageIsWaitedFor(t *testing.T) {
 
 	for _, beside := range []string{``, `{ url = "file://" .. base .. "/absent.git", name = "other" }`} {
 		r = openShipping(t, `return { setup = function() error("me@home has no such setting, see notes.lua:3:") end }`, beside, ``)
-		stands(r, "approval did not load: setup: plugin.lua:1: me@home has no such setting, see notes.lua:3:", false)
+		stands(r, "approval did not load: source 'literal' $value/plugin.lua:1: me@home has no such setting, see notes.lua:3:", false)
 		stop := "package gate did not load: "
 		if beside != "" {
 			stop = "package startup: "
@@ -82,6 +82,12 @@ func TestARequiredPackageIsWaitedFor(t *testing.T) {
 	managerCommand(t, r, "cancel", "")
 	managerCommand(t, r, "unload", "")
 	stands(r, "approval is not loaded", false)
+	for code, why := range map[string]string{`error("no such thing")`: "plugin.lua:1: no such thing", `local x = = 1`: "plugin.lua:1: near '='"} {
+		r = openShipping(t, code, ``, ``)
+		if stands(r, why, false); strings.Contains(r.Manifest().Unready, "manager/") || strings.Contains(r.Manifest().Unready, "module ") {
+			t.Fatalf("the reason starts with where shroud was: %s", r.Manifest().Unready)
+		}
+	}
 
 	r = openShipping(t, works, ``, `shipped = { follow = true }`)
 	stands(r, "approval is still being installed", true)

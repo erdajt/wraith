@@ -2,7 +2,6 @@ package plugin
 
 import (
 	"slices"
-	"strings"
 	"testing"
 )
 
@@ -65,7 +64,7 @@ local controller = startup.new({
 }, store, loader, function() end, function() end, function(name)
 	local ok, reason = pcall(loader.load, name)
 	return not ok and tostring(reason) or nil
-end, store.execute)
+end, store.execute, function() wraith.notify("a package did not load") end)
 wraith.commands.create("wake", function()
 	controller.wake(false)
 end)
@@ -85,8 +84,8 @@ end, "inspect", { arguments = true })
 func TestManagerStartupLoadsWhatIsOnDiskBeforeItInstalls(t *testing.T) {
 	r := openManagerRuntime(t, managerStartupEarly)
 	notices := drainManagerEvents(t, r, submitManagerCommand(t, r, "wake", ""))
-	if !slices.ContainsFunc(notices, func(notice string) bool { return strings.HasPrefix(notice, "package broken did not load: ") }) {
-		t.Fatalf("a package that did not load was not named: %v", notices)
+	if !slices.Contains(notices, "a package did not load") {
+		t.Fatalf("a package that did not load was not told of: %v", notices)
 	}
 	managerCommand(t, r, "inspect", "shipped,install:true")
 	drainManagerEvents(t, r, submitManagerCommand(t, r, "finish", ""))

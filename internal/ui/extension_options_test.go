@@ -34,12 +34,14 @@ func TestExtensionPagesNameTheirKeysAsTheirOptionSays(t *testing.T) {
 	pages := []struct{ name, command, marker, source string }{
 		{"agents", "agents", "enter open", `wraith.plugins.load("wraith.agents", { page = OPTIONS }, { name = "agents" })`},
 		{"jobs", "jobs", "enter output", `wraith.plugins.load("wraith.tasks", { tools = false, strip = false, page = OPTIONS }, { name = "tasks" })`},
+		{"variables", "env", "q close", `wraith.plugins.load("veil", OPTIONS, { name = "veil" })`},
 		{"shroud", "packages", "S sync", strings.Replace(managerViewFixture, `{keys={refresh="R"}}`, "OPTIONS", 1)},
 	}
 	roots := map[string]plugin.PackageRoot{
-		"agents": agentsRoot(t),
-		"jobs":   shippedRoot(t, "tasks", "WRAITH_TASKS_SOURCE", "wraith.tasks"),
-		"shroud": shippedRoot(t, "shroud", "WRAITH_SHROUD_SOURCE", "shroud", "wraith.manager"),
+		"agents":    agentsRoot(t),
+		"jobs":      shippedRoot(t, "tasks", "WRAITH_TASKS_SOURCE", "wraith.tasks"),
+		"variables": shippedRoot(t, "veil", "WRAITH_VEIL_SOURCE", "veil"),
+		"shroud":    shippedRoot(t, "shroud", "WRAITH_SHROUD_SOURCE", "shroud", "wraith.manager"),
 	}
 	for _, page := range pages {
 		for options, named := range map[string]bool{`{}`: true, `{ hints = false }`: false, `{ hints = "tips" }`: false} {

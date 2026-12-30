@@ -97,7 +97,7 @@ automatic setup selects its entrypoint from the installed plugin. an explicit `m
 
 inferred entrypoints cannot fall back to global modules. explicit `main` may deliberately select a preload override. existing foreign cache values are rejected, and source changes after exposure require `/reload`. this binds automatic setup's entrypoint, not every submodule or custom config's require calls. callbacks keep the declared `main`; status reports `requested_main`, `selected_main`, `loaded_main`, `main_source_kind` and `main_source_path`. a synthetic preload is labeled separately from the installed checkout commit.
 
-ordinary source failures may retry with the same binding; setup failures reuse the owned module. a source that changes its cache/preload and fails, or whose load times out, requires `/reload`. interrupted bookkeeping never silently adopts retained cache values. managed load errors include source traces as diagnostics. package/cache/preload table replacement before manager loading is unsupported; later replacement is rejected. use `require` rather than calling private managed preload wrappers directly.
+ordinary source failures may retry with the same binding; setup failures reuse the owned module. a source that changes its cache/preload and fails, or whose load times out, requires `/reload`. interrupted bookkeeping never silently adopts retained cache values. managed load errors name the file and line without a trace. package/cache/preload table replacement before manager loading is unsupported; later replacement is rejected. use `require` rather than calling private managed preload wrappers directly.
 
 ```lua
 {
@@ -168,7 +168,7 @@ the setting is `packages.notes.width` in `config.yaml`, for the package `notes`:
 
 `wraith.config.setup` may set settings of packages beside others. in `init.lua` they may be of a package that loads later; in a callback the package has to be loaded.
 
-a value in `config.yaml` that does not fit fails the setup of the package and is named in the error. values of a package that is not loaded are kept, also through `/bare`.
+a value in `config.yaml` that does not fit fails the setup of the package and is named in the error. a package that does not load at the start says so in one notice with its reason; several are named together, and the page of `:shroud` has the reason of each. values of a package that is not loaded are kept, also through `/bare`.
 
 `wraith.config.set("packages.notes.width", 0.6)` changes the setting until the next start or `/reload`; with `{ save = true }` as third argument, in a callback, `config.yaml` keeps it. it works at any time, also while the assistant works. do not define a setting for something that has to end with the session. all packages together may define 256.
 

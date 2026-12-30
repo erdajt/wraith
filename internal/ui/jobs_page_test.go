@@ -59,6 +59,8 @@ func (p pressing) keys(keys ...string) {
 			message = tea.KeyMsg{Type: tea.KeyEnter}
 		} else if k == "tab" {
 			message = tea.KeyMsg{Type: tea.KeyTab}
+		} else if k == "esc" {
+			message = tea.KeyMsg{Type: tea.KeyEsc}
 		}
 		p.loop(func() tea.Cmd { _, cmd := p.a.Update(message); return cmd })
 	}

@@ -145,6 +145,26 @@ func TestTheRowOfAChangeOpensTheEditor(t *testing.T) {
 	}
 }
 
+// TestAnEmptyFileIsNotANewOne in the question about a change to it.
+func TestAnEmptyFileIsNotANewOne(t *testing.T) {
+	for name, state := range map[string]string{"empty.txt": "a change to a file · +1", "new.txt": "a new file · +1"} {
+		a := filing(t, "manual", putTool)
+		keep(t, a, "empty.txt", "")
+		runWorkspace(t, a, put(a, name, "text"), func(ctx context.Context, loop func(func() tea.Cmd)) error {
+			if err := settled(ctx, loop, func() bool { return a.opened("file change · " + name) }); err != nil {
+				return err
+			}
+			loop(func() tea.Cmd {
+				if view := ansi.Strip(a.View()); !strings.Contains(view, state) {
+					t.Errorf("%s:\n%s", name, view)
+				}
+				return nil
+			})
+			return choosing(ctx, loop, a, []string{"reject"})
+		})
+	}
+}
+
 // read is what a file holds.
 func read(t *testing.T, path string) string {
 	t.Helper()

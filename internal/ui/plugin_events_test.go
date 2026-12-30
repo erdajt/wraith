@@ -49,8 +49,9 @@ func applyPluginEvents(t *testing.T, a *App, cmd tea.Cmd) {
 		for _, child := range msg {
 			applyPluginEvents(t, a, child)
 		}
-	case pluginResultMsg:
-		a.Update(msg)
+	case pluginResultMsg, pluginScheduledMsg:
+		_, next := a.Update(msg)
+		applyPluginEvents(t, a, next)
 	case workMsg:
 		if _, replied := msg.Msg.(toolReplyMsg); replied {
 			a.Update(msg)

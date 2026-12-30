@@ -297,6 +297,8 @@ func TestTheVariablesAreEditedAsAText(t *testing.T) {
 		p.wait("the scopes", func() bool { return a.pluginDialog != nil })
 		p.keys("enter")
 		p.wait("the conversation's", func() bool { return p.title() == "private variables · conversation" })
+		p.keys("esc")
+		p.wait("closed", func() bool { return a.inputReader() == nil })
 	})
 }
 

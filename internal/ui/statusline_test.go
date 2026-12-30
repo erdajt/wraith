@@ -48,12 +48,18 @@ func statuslineFixture(t *testing.T, source string) *App {
 // manual loads the package that says who decides on a call.
 const manual = `wraith.plugins.load("wraith.approval", { mode = "manual" }, { name = "approval" })`
 
-// starts runs the workspace until the package that says who decides has published its mode. what listeners were being
-// told when it stopped is told again.
+// starts runs the workspace until the package that says who decides has published its mode and no callback is out, so
+// that nothing drawn is lost when it stops.
 func starts(t *testing.T, a *App) {
 	t.Helper()
 	runWorkspace(t, a, a.announceReady(), func(ctx context.Context, loop func(func() tea.Cmd)) error {
-		return settled(ctx, loop, func() bool { return a.publishedValues()["approval"]["mode"].Text != "" })
+		calls, still := a.pluginOrder, 0
+		return settled(ctx, loop, func() bool {
+			if still++; a.pluginOrder != calls || a.publishedValues()["approval"]["mode"].Text == "" {
+				calls, still = a.pluginOrder, 0
+			}
+			return still > 10
+		})
 	})
 	a.statusSeen = ""
 }
@@ -386,5 +392,27 @@ func TestTheStatusLineTakesAProvidersColoursAndASectionsOwn(t *testing.T) {
 	told(t, a)
 	if row = strings.Split(a.View(), "\n")[a.geometry().footerRow]; !strings.Contains(row, "38;2;203;166;247;1mmedium") {
 		t.Fatalf("a level the provider names no colour for lost the colour of the level: %q", row)
+	}
+}
+
+// TestTheStatusLineDrawsWhatIsSoNow on a slow machine as well, and when an event of before is only drawn by now.
+func TestTheStatusLineDrawsWhatIsSoNow(t *testing.T) {
+	t.Setenv("WRAITH_IMAGES", "0")
+	a := statuslineApp(t, `{ separators = "plain" }`, slowly("regions.set"), manual)
+	starts(t, a)
+	runWorkspace(t, a, a.runCommand("slowly"), func(ctx context.Context, loop func(func() tea.Cmd)) error {
+		loop(func() tea.Cmd { return a.runCommand("mode auto") })
+		return settled(ctx, loop, func() bool { return strings.Contains(footer(a), "AUTO") })
+	})
+
+	heard := func(event string) pluginScheduledMsg {
+		return a.applyPluginResult(a.callPluginData("", event, "", map[string]any{"changed": []string{}, "chosen": []string{}}, nil)().(pluginResultMsg))().(pluginScheduledMsg)
+	}
+	old := heard("config_changed")
+	a.Session.Model = "another-model"
+	applyPluginEvents(t, a, func() tea.Msg { return heard("status_changed") })
+	applyPluginEvents(t, a, func() tea.Msg { return old })
+	if line := footer(a); !strings.Contains(line, "another-model") {
+		t.Fatalf("an old status was drawn last: %q", line)
 	}
 }
