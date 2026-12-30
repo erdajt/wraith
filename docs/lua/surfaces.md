@@ -54,7 +54,7 @@ wraith.buffers.set_keymap(buffer, "buffer.normal", "x", { keys = "dd" })
 wraith.buffers.del_keymap(buffer, "buffer.normal", "r")
 ```
 
-`set_keymap(id, mode, keys, target, description, revision)` accepts an action name, callback or `{keys = "native sequence"}`. `del_keymap(id, mode, keys, revision)` hides local overrides for that sequence. use `noop` to consume a built-in binding. a mapping for `<C-c>` replaces what that key does while the window has the keyboard, except in a shell, where it always interrupts the program. the actual native prompt and transcript use `prompt.*` and `chat.*` modes. generic windows use `buffer.*` modes, including windows opened on a native projection.
+`set_keymap(id, mode, keys, target, description, revision)`, behind `wraith.capabilities.buffer_keymaps`, accepts an action name, callback or `{keys = "native sequence"}`. `del_keymap(id, mode, keys, revision)` hides local overrides for that sequence. use `noop` to consume a built-in binding. a mapping for `<C-c>` replaces what that key does while the window has the keyboard, except in a shell, where it always interrupts the program. the actual native prompt and transcript use `prompt.*` and `chat.*` modes. generic windows use `buffer.*` modes, including windows opened on a native projection.
 
 mapping and decoration layers belong to the caller, even when another package created the buffer. unloading the caller reveals earlier live layers. unloading a referenced callback owner removes mappings targeting it. text edits clear decorations because their old ranges no longer describe the same text.
 
@@ -118,7 +118,7 @@ window options:
 | field | meaning |
 | --- | --- |
 | `kind` | `split` or `float`; default `split` |
-| `position` | `right`, `left`, `above`, `below` for a split, default `right`; `center` for a float, which the host keeps in the middle of the conversation body at any terminal size, ignoring `row` and `column` |
+| `position` | `right`, `left`, `above`, `below` for a split, default `right`; `center` for a float, behind `wraith.capabilities.window_center`, which the host keeps in the middle of the conversation body at any terminal size, ignoring `row` and `column` |
 | `relative_to` | another live tiled owned window; omitted means current tiled view |
 | `width`, `height` | cell dimensions; zero gives automatic split sizing; a float needs each, or its ratio |
 | `width_ratio`, `height_ratio` | behind `wraith.capabilities.window_ratios`, a share of the conversation body between 0 and 1: a float keeps that share at any terminal size, a split takes it when it is placed and keeps what the user resizes it to |
@@ -159,7 +159,7 @@ wraith.regions.set(header, { lines = { "review workspace · ready" } })
 | `welcome` | centered within empty native conversation views; optional `width` |
 | `prompt` | up to four published presentation lines between the host prompt borders; input stays native. published blank rows keep their positions, with at least one editable row reserved. lines beyond the effective prompt row cap (`appearance.prompt_max_lines`, including its adaptive default and screen constraints) are clipped; native overflow controls are hidden until the region unloads. `appearance.prompt_border` controls the borders for native and plugin content alike |
 | `context` | behind `wraith.capabilities.context_region`, up to one full-width line beneath the header. `{ "" }` reserves one blank row, and empty `lines = {}` none |
-| `activity` | up to six lines between the conversation and the prompt; the conversation gives up as many rows as the region has lines, and gets them back when the lines go |
+| `activity` | behind `wraith.capabilities.activity_region`, up to six lines between the conversation and the prompt; the conversation gives up as many rows as the region has lines, and gets them back when the lines go |
 
 `wraith.capabilities.compact_header` identifies the one-row header layout. a footer alone does not hide the native model; publish a complete header to control that row.
 

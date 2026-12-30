@@ -80,4 +80,4 @@ the completion callback receives fresh workspace state. capture the original eve
 
 `events.match_async` reserves managed work and is unavailable during teardown, pure hooks and module metadata resolution, including through captured function references.
 
-check `wraith.capabilities.event_pattern_matching` on older hosts. `events.matches` does not add pattern descriptors to Shroud or filter an existing subscription automatically. native events still have no inferred subject. explicit event metadata uses the separate `event_match_metadata` capability.
+check `wraith.capabilities.event_pattern_matching` on older hosts. `events.matches` does not filter an existing subscription automatically. native events still have no inferred subject. explicit event metadata uses the separate `event_match_metadata` capability.

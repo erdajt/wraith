@@ -88,7 +88,7 @@ see [package configuration](packages.md), [plugin lifecycle](../plugins.md), [se
 | [services.lua](types/services.lua) | json, filesystem, http, timers, processes, managed handles |
 | [surfaces.lua](types/surfaces.lua) | buffers, spans, windows, regions, dialogs |
 | [extensions.lua](types/extensions.lua) | request hooks, gates, provider transports, tool schemas, invocations |
-| [queries.lua](types/queries.lua) | session history, jobs, output pages, terminals, environment inventory |
+| [queries.lua](types/queries.lua) | session history, jobs, output pages, terminals, code blocks, questions to the model, the editor and restored files |
 | [wraith/manager.lua](types/wraith/manager.lua) | specs, storage and view options, status, plans, install/update/restore |
 
 ## runtime boundaries

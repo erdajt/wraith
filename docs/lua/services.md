@@ -6,7 +6,7 @@
 
 ## resource lifecycle
 
-asynchronous calls return an opaque resource id. setup reserves work; the host activates it after installing the configuration. callback-created work starts after preceding host actions succeed. rejected setup, rejected registration changes and abandoned action chains discard their reservations.
+`wraith.capabilities.managed_resources` reports the handles described here. asynchronous calls return an opaque resource id. setup reserves work; the host activates it after installing the configuration. callback-created work starts after preceding host actions succeed. rejected setup, rejected registration changes and abandoned action chains discard their reservations.
 
 resource callbacks receive the current workspace snapshot plus:
 

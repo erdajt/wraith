@@ -114,7 +114,7 @@ wraith.theme.register("night", {
 wraith.theme.use("night")
 ```
 
-optional palette fields are `variable`, `hint_quit`, `hint_refresh` and `hint_cancel`. colors use `#rrggbb`. [theme settings](themes.md) cover inherited backgrounds. fonts and numerical opacity remain properties of the host terminal.
+optional palette fields are `user_bg`, `variable`, `hint_quit`, `hint_refresh` and `hint_cancel`. colors use `#rrggbb`. [theme settings](themes.md) cover inherited backgrounds. fonts and numerical opacity remain properties of the host terminal.
 
 ## mappings and commands
 
@@ -275,6 +275,8 @@ end
 | --- | --- |
 | `ready` | initial workspace start or successful reload |
 | `session_changed` | the active session id changes |
+| `conversations_changed` | a conversation beside the user's own started, worked or came to rest |
+| `config_changed` | settings have another value than before; `ctx.data.changed` names them |
 | `window_changed` | view focus or visible window geometry changes |
 | `buffer_changed` | canonical surface text changes |
 | `jobs_changed` | bounded native job metadata changes |
@@ -295,9 +297,9 @@ wraith.events.emit("review.selected", { id = "task-1" }, { match = "scope/web" }
 
 listeners receive `ctx.match == "scope/web"`; `ctx.data` remains the original payload. omitted match is nil, distinct from an explicit empty string. subjects accept up to 4096 valid utf-8 bytes without C0 or DEL control characters. numbers are not converted to strings, and unknown options fail. check `wraith.capabilities.event_match_metadata` on older hosts.
 
-each emission supplies its own subject. it never inherits the caller's match, extracts `data.match` or derives a path from the workspace. native lifecycle events have no match subject. this API carries metadata; it does not filter subscriptions or add pattern declarations to Shroud.
+each emission supplies its own subject. it never inherits the caller's match, extracts `data.match` or derives a path from the workspace. native lifecycle events have no match subject. this API carries metadata; it does not filter subscriptions.
 
-`events.matches(pattern, subject)` performs [bounded glob matching](lua/event-patterns.md) on an explicit subject. pass `ctx.match` to test event metadata. it is pure, available during module metadata and hooks, and never registers a listener or reads the current event. pattern descriptors in Shroud remain unsupported.
+`events.matches(pattern, subject)` performs [bounded glob matching](lua/event-patterns.md) on an explicit subject. pass `ctx.match` to test event metadata. it is pure, available during module metadata and hooks, and never registers a listener or reads the current event. Shroud takes patterns in a package's `event`, see [packages](lua/packages.md).
 
 `events.match_async(patterns, subject, callback)` runs [bounded batches](lua/event-patterns.md#asynchronous-batches) outside the Lua VM and returns an owned resource handle. it preserves input order, reports syntax failures in terminal data and never returns partial matches. it is unavailable in pure hooks, metadata resolution and teardown.
 

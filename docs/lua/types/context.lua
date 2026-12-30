@@ -49,9 +49,9 @@
 
 ---@class Wraith.InvocationContext
 ---@field id string
----@field kind? 'provider'|'tool'|'gate' only present at initial invocation dispatch
+---@field kind? 'provider'|'tool'|'gate'|'request'|'standins'|'completion' only present at initial invocation dispatch
 ---@field name? string
----@field method? 'models'|'show'|'chat'|'run'|'prepare'|'decide'
+---@field method? 'models'|'show'|'chat'|'run'|'prepare'|'ask'|'provide'|'complete'
 
 ---@class Wraith.SurfaceIndex
 ---@field buffers Wraith.BufferInfo[]

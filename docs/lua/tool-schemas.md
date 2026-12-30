@@ -56,15 +56,4 @@ a schema and its arguments can fit their individual limits yet exceed the combin
 
 these bounds control work and memory; they are not a wall-clock deadline. schema validation runs synchronously inside its calling worker. user-installed Lua remains trusted code with operating-system access; the schema validator is not a sandbox.
 
-## implementation checks
-
-`internal/modeltool.Compile` creates an immutable compiled schema. `Schema.Validate` accepts encoded arguments and returns an error without echoing their contents. compiled schemas support concurrent validation. registration must retain the compiled schema with its tool definition so pending calls validate against the implementation selected for their approval.
-
-run the behavior checks and benchmarks with:
-
-```sh
-go test -race ./internal/modeltool
-go test ./internal/modeltool -run '^$' -bench BenchmarkSchemaValidation -benchmem
-```
-
 see [managed services](services.md) for plugin processes and network requests, and [surfaces](surfaces.md) for building argument editors and result views.

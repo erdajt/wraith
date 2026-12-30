@@ -42,6 +42,7 @@
 ---@field dependencies? Wraith.PackageDeclarations bare dependency names refer to existing declarations
 ---@field enabled? boolean|fun(spec: Wraith.PackageSpec): boolean
 ---@field optional? boolean qualifies only with a surviving nonoptional declaration
+---@field required? boolean send nothing to a model until this plugin is loaded; default false
 ---@field specs? Wraith.PackageDeclarations scoped declarations without dependency edges
 ---@field priority? integer default 50, within -1000000..1000000
 ---@field lazy? boolean defaults to dependency-only declarations or command, event or key triggers
@@ -100,9 +101,14 @@
 ---@field load? string|false default l
 ---@field unload? string|false default d
 ---@field log? string|false default o
----@field confirm? string default <Enter> in the separate plan pane; cannot be disabled
+---@field sync? string|false default S
+---@field build? string|false default b
+---@field clean? string|false default c
+---@field profile? string|false default p
+---@field filter? string|false default f
 ---@class Wraith.PackageViewOptions
----@field position? 'left'|'right'|'above'|'below'
+---@field position? 'center'|'left'|'right'|'above'|'below' default center
+---@field hints? boolean|'tips' default true; the row that names the keys
 ---@field keys? Wraith.PackageViewKeys
 ---@class Wraith.PackageDefaults
 ---@field lazy? boolean default false; explicit package lazy takes precedence

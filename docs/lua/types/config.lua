@@ -69,7 +69,7 @@
 ---@field host string
 ---@field model string
 ---@field context integer
----@field predict integer
+---@field reply_limit integer
 ---@field threads integer
 ---@field temperature number
 ---@field thinking string
@@ -103,7 +103,7 @@
 ---@field host? string
 ---@field model? string
 ---@field context? integer
----@field predict? integer
+---@field reply_limit? integer
 ---@field threads? integer
 ---@field temperature? number
 ---@field thinking? string

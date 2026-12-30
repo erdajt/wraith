@@ -84,6 +84,7 @@ normalized callback specifications expose `source`, `selector` and `pin` for the
 | `cmd` | one slash command name or a list of names that activate the package |
 | `event` | exact lifecycle/custom names, inherited lists, a generator or `false` |
 | `keys` | key specifications, described below |
+| `build` | a function, a shell line or a list of arguments that runs after an install or a changed revision, see [package window](#package-window) |
 | `init` | function receiving a copied specification; runs before activation, after missing startup sources become available |
 | `opts` | nested maps merge across fragments; lists replace; a function mutates inherited options or returns their replacement |
 | `opts_extend` | dotted option paths whose lists append from this declaration onward |
@@ -114,7 +115,7 @@ ordinary source failures may retry with the same binding; setup failures reuse t
 }
 ```
 
-key entries accept strings, positional `{sequence, action}` or named `{keys = sequence, action = action}` fields. `description` and `desc` are aliases. omitted `mode` means `n`, covering normal mode in prompt, conversation, output, plugin buffers and terminal copy mode. use explicit `chat.normal` to preserve the previous default. `i`, `v`/`x`, `o`, `c` and `t` select insert, visual, operator, command and terminal modes; mode lists expand and deduplicate aliases.
+key entries accept strings, positional `{sequence, action}` or named `{keys = sequence, action = action}` fields. `description` and `desc` are aliases. omitted `mode` means `n`, covering normal mode in prompt, conversation, output and plugin buffers, which a shell's normal mode is too. use explicit `chat.normal` to preserve the previous default. `i`, `v`/`x`, `o`, `c` and `t` select insert, visual, operator, command and terminal modes; mode lists expand and deduplicate aliases.
 
 an omitted action loads the plugin, then uses its setup mapping or native input. strings are wraith action names, not native key sequences; functions receive the normal input context. `false` removes an inherited key/mode. an empty string or `<nop>` consumes the key without activation; configured startup init still runs. native input tables belong in setup's `keymap.set`.
 
@@ -138,7 +139,11 @@ a separate top-level declaration removes the dependency-only default. completed 
 
 `lazy = true` without a trigger means explicit `manager.load(name)` activation. unloading removes activation and init owners and rearms shared lazy keys. command triggers return on explicit load or configuration reload. `unload_all` keeps manager key controls and fallback registrations; `/reload` replaces the runtime. unload dependents before their dependencies.
 
-normalization rejects unknown fields, conflicting sources or module identities, conflicting triggers, missing dependencies and dependency/import cycles before running init functions. disabled packages are excluded and references to them are removed from surviving dependency lists. genuinely unknown dependencies still fail. there is no semver resolver, submodule installation, Neovim plugin compatibility or build-hook support.
+before any init function runs, the declarations are checked:
+
+- unknown fields, conflicting sources or module identities, conflicting triggers, missing dependencies and dependency or import cycles are rejected.
+- disabled packages are left out, and surviving dependency lists no longer name them. a dependency nobody declared still fails.
+- there is no semver resolver, submodule installation or Neovim plugin compatibility.
 
 ## settings of a package
 
@@ -258,7 +263,12 @@ require("shroud").setup({
 
 an explicit `cond` overrides `defaults.cond`. conditions run once in declaration order, before disabled/optional pruning, with detached initial merged fields and original dependency names. false prevents the package's `enabled` callback and activation. that decision remains fixed if later pruning changes the plugin's contributions. malformed defaults fail before import code runs; unknown defaults are rejected.
 
-false conditions preserve existing pins for the original declared dependency closure, including cycles later excluded from the active graph. scoped children are not dependencies unless explicitly referenced. unknown references never protect unrelated lock entries. a conditional child removed with its parent still preserves this closure, even when status labels the removal `scope`. independently active packages keep their normal source and revision rules. there is no installed-object garbage collector yet; conditional preservation does not claim a usable checkout.
+a false condition keeps the pins that are there:
+
+- those of the package and of every dependency it declares, including cycles that are later left out of the active graph. a conditional child removed with its parent keeps them too, even when the status labels the removal `scope`.
+- scoped children are not dependencies unless something names them, and an unknown reference protects no other lock entry.
+- packages that are active on their own keep their usual source and revision rules.
+- a kept pin does not mean that its checkout can be used. nothing is removed by itself: `clean` removes what neither the lock nor this session names.
 
 ## repeated declarations
 
@@ -394,7 +404,11 @@ checkouts live at `root/objects/NAME/COMMIT`. each completed checkout is immutab
 
 all requested packages are prepared before publication. a fixed child process holds `flock` while comparing the original lock bytes and atomically renaming the candidate lock. a concurrent update produces a conflict instead of overwriting its graph. the guard inode is retained between operations. restore performs the same final comparison without rewriting the lock.
 
-the lock selects the graph in one atomic rename. this guarantees visibility, not power-loss durability. old immutable objects remain for running runtimes and rollback inspection; automatic garbage collection is not implemented. an installed update takes effect in a fresh runtime after `/reload`. an already exposed module cannot switch source or commit inside the same VM.
+the lock selects the graph in one atomic rename:
+
+- other programs see the old graph or the new one, never a mixture. a power loss can still lose the newest.
+- old checkouts stay for running runtimes and for looking back until you `clean`.
+- an installed update takes effect in a fresh runtime after `/reload`: a module that was handed out cannot change its source or commit inside the same VM.
 
 canceling stops managed work and waits for process reaping before deciding its outcome. if publication already won, status remains `installed`. if its outcome cannot be proved, status is `uncertain`; inspect the lock and recovery report before creating another plan. there is no automatic retry of an uncertain publication.
 

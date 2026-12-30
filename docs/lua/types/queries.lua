@@ -3,7 +3,7 @@
 wraith = wraith or {}
 
 ---@class Wraith.QueryError
----@field code 'cancelled'|'deadline'|'not_found'|'withheld'|'wrong_directory'|'stale_revision'|'limit'|'io'|'held'|'provider'|'failed'|'too_large'|'refused'|'busy'
+---@field code 'cancelled'|'deadline'|'not_found'|'withheld'|'wrong_directory'|'stale_revision'|'limit'|'io'|'held'|'provider'|'failed'|'too_large'|'refused'|'busy'|'unfinished'
 ---@field message string
 ---@class Wraith.QueryResult<T>
 ---@field id string query handle

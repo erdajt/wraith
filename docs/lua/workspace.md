@@ -205,7 +205,7 @@ wraith.conversations.create({
   notice = { text = "you work for another conversation. answer briefly.", shown = "works for your conversation" },
 }, function(ctx)
   if ctx.data.ok then
-    wraith.log.info("started " .. ctx.data.result.id)
+    wraith.notify("started " .. ctx.data.result.id)
   end
 end)
 ```
@@ -376,6 +376,8 @@ wraith.events.on("jobs_changed", function(ctx)
 end)
 ```
 
+### changed settings
+
 `config_changed` names the settings that have another value than before in `ctx.data.changed`, and in `ctx.data.chosen` those of packages the user chose; see [settings of a package](packages.md#settings-of-a-package).
 
 ## the status
@@ -454,7 +456,7 @@ updates can coalesce while callbacks are busy. they are not a lossless audit log
 | concurrent source readers through result projection | 2 |
 | decoded direct source | 64 MiB per record |
 | decoded catalog source | 16 MiB per record |
-| catalog entries examined per page | 4 |
+| one page of a listing | 160 KiB or half a second |
 | detached callback result | 256 KiB |
 
 source budgets bound concurrent decoded input to 128 MiB, excluding JSON allocations, intermediate copies and captured live state. they are not a process memory limit. command metadata sidecars avoid decoding large captures for catalog reads. missing or stale sidecars fall back to bounded payload reads. old oversized records return a limit error with page continuation; direct output reads have a separate 64 MiB source limit.
