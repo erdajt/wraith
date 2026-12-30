@@ -543,14 +543,15 @@ func TestThePackageAsksAboutWhatWraithKeeps(t *testing.T) {
 	a, checks := approving(t, "auto", `{"verdict":"safe"}`, `
 wraith.commands.create("compare", function(ctx)
  local keeps, given, out = require("wraith.approval.keeps"), wraith.json.decode(wraith.fs.read(ctx.argument).data), {}
+ local function reaches(text, directory) return keeps.concern(text, directory, wraith.shell.outline(text)) end
  local function each(i)
   if given.commands[i] then
-   out[i] = keeps.concern(given.commands[i], i > given.above and given.outside or i > given.away and given.home or given.directory) ~= nil
+   out[i] = reaches(given.commands[i], i > given.above and given.outside or i > given.away and given.home or given.directory) ~= nil
    return wraith.schedule(function() each(i + 1) end)
   end
   local real = wraith.paths.stdpath
   wraith.paths.stdpath = function() return given.home .. "/.hidden/wraith" end
-  out[#out + 1] = keeps.concern("rg key " .. given.home, given.directory) ~= nil
+  out[#out + 1] = reaches("rg key " .. given.home, given.directory) ~= nil
   wraith.paths.stdpath = real
   wraith.prompt.set(wraith.json.encode(out))
  end
@@ -589,7 +590,7 @@ end)`)
 		"cat {~/" + conf + "/config.yaml,/etc/hostname}", "for f in $(find ~/" + conf + " -type f); do cat $f; done", "find ~ | cpio -o", "tar --directory=$HOME/" + conf + " -cf x .", "env --chdir=" + a.Paths.Config + " cat config.yaml",
 		"docker run -v ~/" + conf + ":/c box", "grep -d recurse key ~", "git grep --no-index key ~", "ag key ~", "fd . ~ -x cat", "cat ${NOT_SET:-$HOME/" + conf + "}/config.yaml", "cd work; grep -rn foo ..", "(cd sub && ls); grep -r key ..",
 		"cat " + many("d/w%d ", 610), "cp -r ~/{" + conf + ",work} /tmp/x", "find ~ -name 'config*' -exec cat {} +", "tar czf x.tgz -C ~ " + conf,
-		"bash <<'E'\ngrep -r key ~/" + conf + "\nE\necho done", "docker run -v ~:/c box", "docker run --mount type=bind,source=$HOME,target=/c x", "grep -rne key ~", "sudo grep -re key ~", "rg -uue key ~", "look() { grep -r key .; }\ncd ~\nlook",
+		"bash <<'E'\ngrep -r key ~/" + conf + "\nE\necho done", "docker run -v ~:/c box", "docker run --mount type=bind,source=$HOME,target=/c x", "docker run -itv ~:/c x", "docker run -v=$HOME:/c x", "docker run -v~:/c x", "env A=1 docker run -v ~:/c x", "docker-compose run -v ~:/c x", "grep -rne key ~", "sudo grep -re key ~", "rg -uue key ~", "look() { grep -r key .; }\ncd ~\nlook",
 		"cd ~; ls || cd work; grep -r key .", "cd ~ && [[ -f x ]] && cd work\ngrep -r key .", "x=$(cd sub && ls); grep -r key ..",
 	}
 	fromAbove := []string{`echo "$x: done"`, "git show $c:a.go", "docker build -t $I:latest .", "docker run -p $P:80 x"}
