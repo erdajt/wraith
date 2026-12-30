@@ -87,6 +87,14 @@ func TestResumeWithoutIDOpensPickerAndInvalidIDStartsFresh(t *testing.T) {
 		t.Fatal("resume did not open picker")
 	}
 
+	a.popup, a.busy = nil, true
+	a.runCommand("resume invalid-id")
+
+	if a.Session.ID != old || !a.busy || !strings.Contains(a.notice, "no saved chat has the id invalid-id") {
+		t.Fatalf("a wrong id stopped the reply being written: %q", a.notice)
+	}
+
+	a.busy = false
 	a.runCommand("resume invalid-id")
 
 	if a.Session.ID == old || a.popup == nil || a.popup.Title != "invalid session id" {

@@ -24,7 +24,7 @@ func (a *App) resume(id string) tea.Cmd {
 		}
 		return a.watch(id)
 	}
-	if !store.ValidID(id) && len(a.Session.Children) > 0 {
+	if !store.ValidID(id) && (len(a.Session.Children) > 0 || a.busy) {
 		a.notice = "no saved chat has the id " + id + " · /resume lists them"
 		return nil
 	}
