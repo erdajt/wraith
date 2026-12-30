@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -128,6 +129,9 @@ func Locations() (Paths, error) {
 	return Paths{get("XDG_CONFIG_HOME", ".config"), get("XDG_DATA_HOME", ".local/share"), get("XDG_CACHE_HOME", ".cache")}, nil
 }
 
+// line is where an error is in the text that was read, which is another than the file once old settings were moved.
+var line = regexp.MustCompile(`line \d+: `)
+
 // Load reads yaml or json over defaults and validates the resulting configuration.
 func Load(path string) (Config, error) {
 	c := Default()
@@ -147,7 +151,7 @@ func Load(path string) (Config, error) {
 		c.Bindings = nil
 	}
 
-	written := strings.HasSuffix(path, ".yaml") || strings.HasSuffix(path, ".yml")
+	written, read := strings.HasSuffix(path, ".yaml") || strings.HasSuffix(path, ".yml"), b
 	if b, err = withoutRetired(b, fields, written); err != nil {
 		return c, fmt.Errorf("config: %w", err)
 	}
@@ -163,6 +167,9 @@ func Load(path string) (Config, error) {
 		d = jd
 	}
 	if err := d.Decode(&c); err != nil {
+		if !bytes.Equal(b, read) {
+			err = errors.New(line.ReplaceAllString(err.Error(), ""))
+		}
 		return c, fmt.Errorf("config: %w", err)
 	}
 
@@ -241,9 +248,13 @@ func joinCallLimits(fields map[string]any) (bool, error) {
 	return found, nil
 }
 
-// Save validates and atomically writes the configuration.
+// Save validates and atomically writes the configuration. a file an older build wrote is kept beside it first, as that
+// build cannot read the new one.
 func Save(path string, c Config) error {
 	if err := c.Validate(); err != nil {
+		return err
+	}
+	if err := keepEarlier(path, c.Version); err != nil {
 		return err
 	}
 
@@ -252,6 +263,26 @@ func Save(path string, c Config) error {
 		return err
 	}
 	return fsutil.Bytes(path, append(b, '\n'))
+}
+
+// keepEarlier copies a file of an earlier version to the name with that version behind it, unless there is one.
+func keepEarlier(path string, version int) error {
+	b, err := fsutil.ReadLimit(path, 1<<20)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	var written struct{ Version int }
+	if yaml.Unmarshal(b, &written) != nil || written.Version < 1 || written.Version >= version {
+		return nil
+	}
+	kept := fmt.Sprintf("%s.v%d", path, written.Version)
+	if _, err := os.Lstat(kept); !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	return fsutil.Bytes(kept, b)
 }
 
 // Validate checks configuration values and dependent settings before activation.

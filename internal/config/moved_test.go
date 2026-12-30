@@ -105,3 +105,37 @@ func TestAScriptIsToldWhereASettingWent(t *testing.T) {
 		t.Error(err)
 	}
 }
+
+// TestAFileOfAnEarlierVersionIsKept once and as it was, and an error in it names no line of another text.
+func TestAFileOfAnEarlierVersionIsKept(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	for _, written := range []string{"# mine\nversion: 4\nexecution:\n  mode: auto\n", "version: 4\nmodel: other\n"} {
+		if err := os.WriteFile(path, []byte(written), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		c, err := Load(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for range 2 {
+			if err := Save(path, c); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if kept, err := os.ReadFile(path + ".v4"); err != nil || !strings.HasPrefix(string(kept), "# mine\nversion: 4\n") {
+			t.Fatalf("kept %q, %v", kept, err)
+		}
+	}
+	if found, _ := filepath.Glob(path + "*"); len(found) != 2 {
+		t.Fatalf("there are %v", found)
+	}
+
+	for written, named := range map[string]bool{"version: 4\nexecution:\n  mode: auto\nsettled: x\n": false, "version: 5\n\nsettled: x\n": true} {
+		if err := os.WriteFile(path, []byte(written), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := Load(path); err == nil || !strings.Contains(err.Error(), "settled") || strings.Contains(err.Error(), "line 3") != named || !named && strings.Contains(err.Error(), "line ") {
+			t.Errorf("%q: %v", written, err)
+		}
+	}
+}
