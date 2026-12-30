@@ -52,7 +52,7 @@ const manual = `wraith.plugins.load("wraith.approval", { mode = "manual" }, { na
 func starts(t *testing.T, a *App) {
 	t.Helper()
 	runWorkspace(t, a, a.announceReady(), func(ctx context.Context, loop func(func() tea.Cmd)) error {
-		calls, still := a.pluginOrder, 0
+		calls, still := uint64(0), 0
 		return settled(ctx, loop, func() bool {
 			if still++; a.pluginOrder != calls || a.publishedValues()["approval"]["mode"].Text == "" {
 				calls, still = a.pluginOrder, 0

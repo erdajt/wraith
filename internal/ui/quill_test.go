@@ -223,34 +223,37 @@ func TestShippedFileToolsSayWhenAChangeLeavesAFileThatDoesNotParse(t *testing.T)
 	})
 }
 
-// TestShippedFileToolsTakeLargeFiles writes a table with wide gaps and looks for text in a long file, both within the
-// time a callback has.
+// TestShippedFileToolsTakeLargeFiles writes a table with wide gaps, looks for text in a long file and changes a page of
+// signs that are long on the wire, each within the time a callback has.
 func TestShippedFileToolsTakeLargeFiles(t *testing.T) {
-	quilled(t, func(a *App, call func(string, string) (string, string)) {
-		gap := strings.Repeat(" ", 100)
-		table, err := json.Marshal(map[string]string{"path": "table.txt", "content": strings.Repeat("a"+gap+"b"+gap+"c\n", 1000)})
-		if err != nil {
-			t.Fatal(err)
-		}
-		if text, _ := call("write", string(table)); !strings.Contains(text, "created table.txt with 1000 lines.") {
-			t.Errorf("a table:\n%.300s", text)
-		}
-		var lines strings.Builder
-		for i := range 30000 {
-			fmt.Fprintf(&lines, "\tif value%d > 0 { return }\n", i)
-		}
-		keep(t, a, "long.go", lines.String())
-		if text, _ := call("edit", `{"path":"long.go","old_string":"    if value29000 > 0 { return }\n    nothing like it","new_string":"x"}`); !strings.Contains(text, "the closest text is at lines 29001-29002.") {
-			t.Errorf("text that is not in a long file:\n%.300s", text)
-		}
-		if text, _ := call("edit", `{"path":"long.go","old_string":"    if value29000 > 0 { return }","new_string":"    go()"}`); !strings.Contains(text, "replaced 1 place in long.go.") {
-			t.Errorf("text with another indentation in a long file:\n%.300s", text)
-		}
-		keep(t, a, "page.html", strings.Repeat("<b>", 300000)+"\nend\n")
-		if text, _ := call("edit", `{"path":"page.html","old_string":"end","new_string":"</b>"}`); !strings.Contains(text, "replaced 1 place in page.html.") {
-			t.Errorf("a page of signs that are long on the wire:\n%.300s", text)
-		}
-	})
+	gap := strings.Repeat(" ", 100)
+	table, err := json.Marshal(map[string]string{"path": "table.txt", "content": strings.Repeat("a"+gap+"b"+gap+"c\n", 1000)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var lines strings.Builder
+	for i := range 30000 {
+		fmt.Fprintf(&lines, "\tif value%d > 0 { return }\n", i)
+	}
+	page := strings.Repeat("<b>", 300000) + "\nend\n"
+
+	for name, c := range map[string]struct{ file, text, tool, arguments, want string }{
+		"table":       {"", "", "write", string(table), "created table.txt with 1000 lines."},
+		"missing":     {"long.go", lines.String(), "edit", `{"path":"long.go","old_string":"    if value29000 > 0 { return }\n    nothing like it","new_string":"x"}`, "the closest text is at lines 29001-29002."},
+		"indentation": {"long.go", lines.String(), "edit", `{"path":"long.go","old_string":"    if value29000 > 0 { return }","new_string":"    go()"}`, "replaced 1 place in long.go."},
+		"signs":       {"page.html", page, "edit", `{"path":"page.html","old_string":"end","new_string":"</b>"}`, "replaced 1 place in page.html."},
+	} {
+		t.Run(name, func(t *testing.T) {
+			quilled(t, func(a *App, call func(string, string) (string, string)) {
+				if c.file != "" {
+					keep(t, a, c.file, c.text)
+				}
+				if text, _ := call(c.tool, c.arguments); !strings.Contains(text, c.want) {
+					t.Errorf("%.300s", text)
+				}
+			})
+		})
+	}
 }
 
 // TestShippedFileToolsRunNothingOfTheProject checks python beside a module of the project named as one the check needs.
