@@ -5,6 +5,7 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/erdajt/wraith/internal/plugin"
 )
 
 // resourceResult waits for a real managed timer and captures its detached callback result.
@@ -151,4 +152,15 @@ func TestNestedResourceReleasePreservesParentEffects(t *testing.T) {
   wraith.notify("complete")
  end)`)
 	runScheduledProgram(t, a, a.startPluginResources())
+}
+
+// TestAResourceReleasedBeforeItStartedIsNoError and keeps nothing of the callback that made it back.
+func TestAResourceReleasedBeforeItStartedIsNoError(t *testing.T) {
+	a := pluginFixture(t, "")
+	a.applyPluginResult(pluginResultMsg{Runtime: a.plugins, Explicit: true, Result: plugin.Result{Effects: []plugin.Effect{
+		{Name: "resource.activate", Argument: "resource.gone"}, {Name: "notify", Argument: "and on"},
+	}}})
+	if a.notice != "and on" {
+		t.Fatal(a.notice)
+	}
 }

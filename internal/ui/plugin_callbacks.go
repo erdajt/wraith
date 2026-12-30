@@ -335,7 +335,7 @@ func (a *App) applyPluginResult(m pluginResultMsg) (command tea.Cmd) {
 			return tea.Sequence(cmd, func() tea.Msg { return m })
 		}
 		if effect.Name == "resource.activate" {
-			if err := m.Runtime.Activate([]string{effect.Argument}); err != nil {
+			if err := m.Runtime.Activate([]string{effect.Argument}); err != nil && !errors.Is(err, plugin.ErrReleased) {
 				a.notice = "lua service: " + err.Error()
 				return nil
 			}
