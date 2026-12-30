@@ -53,6 +53,7 @@ func cloneManifest(m Manifest) Manifest {
 		m.Tools[i].Parameters = slices.Clone(m.Tools[i].Parameters)
 	}
 
+	m.PackageKeys = slices.Clone(m.PackageKeys)
 	m.Gates, m.Requests, m.Instructions = slices.Clone(m.Gates), slices.Clone(m.Requests), slices.Clone(m.Instructions)
 	m.Settings = slices.Clone(m.Settings)
 	for i := range m.Settings {

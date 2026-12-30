@@ -570,6 +570,43 @@ wraith.keymap.set("buffer.insert", "jk", { keys = "<Esc>" }, "leave")
 	})
 }
 
+// TestAKeyOfAPackageChoosesNothingAboutACall keeps a package from putting another choice on a key the user presses. what
+// the user mapped still counts, and so does the key under a mapping that is left out.
+func TestAKeyOfAPackageChoosesNothingAboutACall(t *testing.T) {
+	a := packaged(t)
+	loadPlugins(t, a, gatedTools+askingGate+`
+wraith.keymap.set("picker", "z", { keys = "j" }, "down")
+package.preload.keys = function() return { setup = function()
+ wraith.keymap.set("picker", "x", { keys = "<CR>" }, "choose")
+ wraith.keymap.set("picker", "j", { keys = "jj" }, "two down")
+ wraith.keymap.set("*", "n", { keys = "<CR>" }, "choose")
+end } end
+wraith.plugins.load("keys")
+`)
+	quiet(a)
+	a.popup = &menu{Items: []item{{Label: "one"}}}
+	if match := a.lookupSurfaceKeys([]string{"j"}); match.Input != "jj" {
+		t.Fatalf("another list does not know the mapping of the package: %+v", match)
+	}
+	a.popup = nil
+	cmd, _ := makes(a, "lookup", `{"key":"alpha"}`)
+	runWorkspace(t, a, cmd, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+		if err := settled(ctx, loop, func() bool { return a.opened("approve alpha") }); err != nil {
+			return err
+		}
+		loop(func() tea.Cmd {
+			for i, key := range []string{"x", "n", "j", "z"} {
+				if presses(a, key); a.asking().answered || a.popup.Index != max(0, i-1) {
+					t.Errorf("%s: answered %t at %d", key, a.asking().answered, a.popup.Index)
+				}
+			}
+			a.interrupt()
+			return nil
+		})
+		return settled(ctx, loop, func() bool { return a.taken() == nil })
+	})
+}
+
 // TestAQuestionColoursPrivateValues wherever they stand in its body, over the colours the package gave.
 func TestAQuestionColoursPrivateValues(t *testing.T) {
 	a := packaged(t)

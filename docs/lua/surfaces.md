@@ -219,7 +219,7 @@ end)
 
 items with the ids `yes` and `no` are also chosen with `y` and `n`, wherever the cursor is.
 
-show what the user decides on: a dialog that only says `allow?` asks for a decision nobody can make. all of these are for a dialog of a call: anywhere else the dialog is cancelled with a `reason`. a conversation asks one thing at a time, so a second dialog of the same call is cancelled as `busy`. one opened by the callback of the first takes its place at once. only the user's keys reach such a dialog, as they are mapped, never `wraith.input.feed`.
+show what the user decides on: a dialog that only says `allow?` asks for a decision nobody can make. all of these are for a dialog of a call: anywhere else the dialog is cancelled with a `reason`. a conversation asks one thing at a time, so a second dialog of the same call is cancelled as `busy`. one opened by the callback of the first takes its place at once. only the user's keys reach such a dialog, as `config.yaml` and `init.lua` map them: a mapping of another package counts for nothing while an item is chosen, and `wraith.input.feed` never does.
 
 the dialog goes with the call: when the turn is stopped, the packages are loaded again, a gate is gone or the time of the tool is over, it closes and its callback does not run. waiting for the user does not stop the clock, so a tool that asks should be `long`. a callback that raises an error ends the call's question too, and a gate that failed refuses the call.
 

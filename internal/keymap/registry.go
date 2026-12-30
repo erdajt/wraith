@@ -2,6 +2,7 @@ package keymap
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 )
@@ -78,6 +79,24 @@ func WithDefaults(defaults, overrides []Binding) (*Registry, error) {
 	}
 	r.defaults = base
 	return r, nil
+}
+
+// Without returns the registry with some mappings left out. a key without one falls back to LookupDefault.
+func (r *Registry) Without(bindings []Binding) *Registry {
+	if r == nil || len(bindings) == 0 {
+		return r
+	}
+	left := &Registry{entries: maps.Clone(r.entries), defaults: r.defaults}
+	for _, binding := range bindings {
+		keys, err := Parse(binding.Keys)
+		if err != nil || binding.Buffer != "" {
+			continue
+		}
+		entries := maps.Clone(left.entries[binding.Mode])
+		delete(entries, strings.Join(keys, "\x00"))
+		left.entries[binding.Mode] = entries
+	}
+	return left
 }
 
 // LookupDefault resolves fallback input without re-entering user mappings.

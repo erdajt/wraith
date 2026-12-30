@@ -142,10 +142,12 @@ func (e *engine) hideYielding(general string) {
 
 // refreshOwnedBinding applies the top mapping while honoring explicit deletion layers.
 func (e *engine) refreshOwnedBinding(id string) {
-	e.manifest.Config.Keymaps = slices.DeleteFunc(e.manifest.Config.Keymaps, func(binding keymap.Binding) bool {
+	same := func(binding keymap.Binding) bool {
 		key, _ := bindingIdentity(binding)
 		return key == id
-	})
+	}
+	e.manifest.Config.Keymaps = slices.DeleteFunc(e.manifest.Config.Keymaps, same)
+	e.manifest.PackageKeys = slices.DeleteFunc(e.manifest.PackageKeys, same)
 	layers := e.bindingLayers[id]
 	if len(layers) == 0 {
 		delete(e.bindingLayers, id)
@@ -153,6 +155,9 @@ func (e *engine) refreshOwnedBinding(id string) {
 	}
 	if top := layers[len(layers)-1]; !top.deleted {
 		e.manifest.Config.Keymaps = append(e.manifest.Config.Keymaps, top.binding)
+		if !ofTheUser(top) {
+			e.manifest.PackageKeys = append(e.manifest.PackageKeys, top.binding)
+		}
 	}
 }
 

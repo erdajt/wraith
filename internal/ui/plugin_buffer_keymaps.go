@@ -8,8 +8,13 @@ type surfaceKeymapCache struct {
 	registry *keymap.Registry
 }
 
-// lookupSurfaceKeys overlays cached local mappings for native and plugin-owned buffers.
+// lookupSurfaceKeys overlays cached local mappings for native and plugin-owned buffers. what is asked about a call is
+// answered with the keys the user knows: no package can put another choice on one of them.
 func (a *App) lookupSurfaceKeys(keys []string) keymap.Match {
+	if a.asking() != nil && a.inputMode() == "picker" {
+		return a.keymaps.Without(a.pluginManifest.PackageKeys).Lookup("picker", keys)
+	}
+
 	id := ""
 	if a.pluginDialog != nil {
 		id = a.pluginDialog.buffer.ID
