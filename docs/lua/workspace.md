@@ -384,7 +384,7 @@ behind `wraith.capabilities.status`, every callback gets `ctx.status`: what a st
 
 | field | meaning |
 | --- | --- |
-| `mode`, `focus` | the editing mode as the top row names it (`INSERT`, `NORMAL`, `VISUAL`, `TERMINAL`) and what has the focus |
+| `mode`, `focus` | the editing mode as the top row names it (`INSERT`, `NORMAL`, `VISUAL`, `COMMAND` while something is typed after `:` or `/`, `TERMINAL`) and what has the focus |
 | `provider`, `provider_kind`, `model`, `thinking` | the profile's name, its kind (`ollama`, `openai`, `anthropic`, `chatgpt`, `claude-cli`, `plugin`), the model and the thinking level |
 | `connected`, `busy`, `phase`, `queued` | whether the provider answered, whether a reply is being written, what it is doing, and how many prompts wait |
 | `working` | behind `latest_user`, the shown assistant has active model, compaction, policy, tool or waited-command work; false at rest, after stop and during permission or compaction decisions. detached jobs alone do not count |

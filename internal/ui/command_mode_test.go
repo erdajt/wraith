@@ -1,0 +1,100 @@
+package ui
+
+import (
+	"strings"
+	"testing"
+
+	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/x/ansi"
+	"github.com/erdajt/wraith/internal/plugin"
+	"github.com/erdajt/wraith/internal/session"
+)
+
+// TestColonAndSlashAreOneCommandMode in the prompt, the conversation, a page and a page over the whole screen: the mode
+// is COMMAND, what is typed stands in the command row or in the frame that covers it, and the same keys edit and leave.
+func TestColonAndSlashAreOneCommandMode(t *testing.T) {
+	for _, place := range []string{"prompt", "conversation", "page", "whole screen"} {
+		for _, lead := range []string{":", "/"} {
+			t.Run(place+" "+lead, func(t *testing.T) {
+				a := pluginFixture(t, "")
+				a.width, a.height, a.Config.Tips = 100, 30, false
+				a.Session.Messages = []session.Message{{Role: "user", Content: "find the needle here"}}
+				a.Prompt.Mode = "normal"
+				switch place {
+				case "conversation":
+					a.focus = "chat"
+				case "page", "whole screen":
+					surfaceWindowFixture(t, a, surfaceFixture(t, a, false).ID, true)
+					if place == "whole screen" {
+						view := a.focusedSurfaceView()
+						window := view.window
+						window.Kind, window.Area, window.Position, window.Width, window.Height = "float", "screen", "", 60, 29
+						if err := a.applySurfaceMutation(a.plugins, plugin.SurfaceMutation{Operation: "window.configure", ID: window.ID, Owner: "config", Lease: a.plugins.Surfaces().OwnerLease("config"), Expected: window.Revision, Window: &window}); err != nil {
+							t.Fatal(err)
+						}
+					}
+				}
+				mode := a.modeName()
+				typed := func(want string) {
+					t.Helper()
+					text, typing := a.typing()
+					if !typing || text != want || a.modeName() != "COMMAND" || a.statusSnapshot()["mode"] != "COMMAND" {
+						t.Fatalf("typed %q (%t) in mode %s, want %q", text, typing, a.modeName(), want)
+					}
+					if view := ansi.Strip(a.View()); !strings.Contains(view, " "+want+"▏") {
+						t.Fatalf("%q is not on screen:\n%s", want, view)
+					}
+				}
+
+				presses(a, lead, "o", "n", "e")
+				a.Update(tea.KeyMsg{Type: tea.KeySpace, Runes: []rune{' '}})
+				presses(a, "t", "w", "o")
+				typed(lead + "one two")
+				a.Update(tea.KeyMsg{Type: tea.KeyCtrlW})
+				typed(lead + "one ")
+				a.command = strings.Repeat("界", 60) + "end"
+				if a.commandMode || a.searchMode {
+					if view := ansi.Strip(a.View()); !strings.Contains(view, "界end▏") {
+						t.Fatalf("the end of a long line is not on screen:\n%s", view)
+					}
+				}
+				a.Update(tea.KeyMsg{Type: tea.KeyCtrlU})
+				typed(lead)
+				if place == "whole screen" {
+					a.focus = "prompt"
+					if _, typing := a.typing(); typing && !strings.Contains(ansi.Strip(a.View()), "│ "+lead+"▏") {
+						t.Fatalf("a page without the focus hides what is typed:\n%s", ansi.Strip(a.View()))
+					}
+					a.focus = "chat"
+				}
+				a.Update(tea.KeyMsg{Type: tea.KeyBackspace})
+				if _, typing := a.typing(); typing || a.modeName() != mode {
+					t.Fatalf("backspace on nothing stayed in mode %s", a.modeName())
+				}
+				presses(a, lead, "x", "esc")
+				if _, typing := a.typing(); typing || a.modeName() != mode {
+					t.Fatalf("escape stayed in mode %s", a.modeName())
+				}
+			})
+		}
+	}
+}
+
+// TestAPreviewNamesCommandModeInItsLastRow for a command and for a search.
+func TestAPreviewNamesCommandModeInItsLastRow(t *testing.T) {
+	a := fixture(t)
+	a.width, a.height = 100, 20
+	a.showPreview("question-preview", "the command", "printf preview")
+	for _, lead := range []string{":", "/"} {
+		presses(a, lead, "p", "r")
+		if view := ansi.Strip(a.View()); !strings.Contains(view, "COMMAND · "+lead+"pr▏") {
+			t.Fatalf("%spr is not named:\n%s", lead, view)
+		}
+		if a.modeName() != "COMMAND" {
+			t.Fatalf("the workspace says %s over a preview in command mode", a.modeName())
+		}
+		if presses(a, "esc"); !strings.Contains(ansi.Strip(a.View()), "NORMAL") {
+			t.Fatal("escape did not return to normal mode")
+		}
+	}
+}

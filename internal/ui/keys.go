@@ -54,40 +54,7 @@ func (a *App) keyDefault(k tea.KeyMsg) tea.Cmd {
 	}
 
 	if a.commandMode || a.searchMode {
-		if key == "esc" {
-			a.commandMode = false
-			a.searchMode = false
-			return nil
-		}
-
-		if a.commandMode {
-			if cmd, handled := a.completionKey(k); handled {
-				return cmd
-			}
-		}
-
-		if key == "enter" {
-			value := a.command
-			if a.searchMode {
-				a.command = ""
-				a.search = value
-				a.searchMode = false
-				a.findNext(false)
-				return nil
-			}
-			return a.submitCommand(":"+value, commandInputColon)
-		}
-
-		if key == "backspace" {
-			r := []rune(a.command)
-			if len(r) > 0 {
-				a.command = string(r[:len(r)-1])
-			}
-		} else if k.Type == tea.KeyRunes || k.Type == tea.KeySpace {
-			a.command += string(k.Runes)
-		}
-		a.completionQuery, a.completionIndex = a.command, 0
-		return nil
+		return a.commandKey(k)
 	}
 
 	if a.inputIndex >= 0 && a.historyKey(k) {

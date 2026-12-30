@@ -117,19 +117,7 @@ func (a *App) typeInput(sequence string) tea.Cmd {
 			}
 		} else if a.focus == "chat" {
 			if a.searchMode {
-				switch k.String() {
-				case "esc":
-					a.searchMode = false
-				case "enter":
-					a.search, a.searchMode = a.command, false
-					a.command = ""
-					a.findNext(false)
-				case "backspace":
-					runes := []rune(a.command)
-					a.command = string(runes[:max(0, len(runes)-1)])
-				default:
-					a.command += string(k.Runes)
-				}
+				commands = append(commands, a.commandKey(k))
 			} else {
 				commands = append(commands, a.chatInput(k))
 			}

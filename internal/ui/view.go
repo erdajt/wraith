@@ -75,10 +75,8 @@ func (a *App) view() string {
 	}
 	if g.commandRow >= 0 {
 		footer := "  " + keyHints(a.Config.Keys["send"]+" send · "+a.Config.Keys["focus"]+" focus · : commands · /help help · "+a.Config.Keys["quit"]+" quit", p)
-		if a.commandMode {
-			footer = "  :" + clean(a.command) + "▏"
-		} else if a.searchMode {
-			footer = "  /" + clean(a.command) + "▏"
+		if typed, typing := a.typing(); typing {
+			footer = "  " + commandLine(typed, w-2)
 		}
 		rows[g.commandRow] = base(p, ink(p.Muted, fit(footer, w)), w)
 	}

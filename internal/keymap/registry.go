@@ -122,7 +122,7 @@ func (r *Registry) LookupBuffer(bufferID, mode string, keys []string) Match {
 	entries := make(map[string]Binding)
 	layers := []string{"*"}
 	if strings.HasSuffix(mode, ".search") {
-		layers = append(layers, "search")
+		layers = append(layers, "command", "search")
 	}
 	if strings.HasPrefix(mode, "terminal.copy.") {
 		layers = append(layers, "terminal.copy")

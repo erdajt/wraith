@@ -145,10 +145,10 @@ func (b *Buffer) Selection() (int, int) {
 	return -1, -1
 }
 
-// Status formats the current mode, pending keys or active search for display.
+// Status formats the current mode and pending keys for display.
 func (b *Buffer) Status() string {
 	if b.Mode == "search" {
-		return "/" + b.query
+		return "COMMAND"
 	}
 	if b.OperatorCount != "" {
 		return strings.ToUpper(b.Mode) + " " + b.OperatorCount + b.Pending + b.Count

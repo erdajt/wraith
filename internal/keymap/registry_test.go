@@ -87,6 +87,8 @@ func TestNativeMappingsPreserveSpecificityAndLegacyReaders(t *testing.T) {
 		{Mode: "output", Keys: "H", Input: "^"},
 		{Mode: "output.visual", Keys: "H", Input: "gg"},
 		{Mode: "terminal.copy", Keys: "H", Input: "G"},
+		{Mode: "command", Keys: "<C-h>", Input: "<Esc>"},
+		{Mode: "command", Keys: "<C-a>", Input: "<C-u>"},
 		{Mode: "search", Keys: "<C-h>", Input: "<BS>"},
 		{Mode: "prompt.search", Keys: "<C-h>", Input: "<Esc>"},
 		{Mode: "output.search", Keys: "H", Input: "<Esc>"},
@@ -98,7 +100,7 @@ func TestNativeMappingsPreserveSpecificityAndLegacyReaders(t *testing.T) {
 		{"output.normal", "H", "^"}, {"output.visual", "H", "gg"},
 		{"terminal.copy.normal", "H", "G"}, {"prompt.normal", "H", "0"},
 		{"output.search", "H", "<Esc>"}, {"terminal.copy.search", "H", "G"},
-		{"chat.search", "ctrl+h", "<BS>"}, {"prompt.search", "ctrl+h", "<Esc>"},
+		{"command", "ctrl+h", "<Esc>"}, {"chat.search", "ctrl+a", "<C-u>"}, {"output.search", "ctrl+a", "<C-u>"}, {"chat.search", "ctrl+h", "<BS>"}, {"prompt.search", "ctrl+h", "<Esc>"},
 	} {
 		if got := r.Lookup(tc.mode, []string{tc.key}); got.Input != tc.want || !got.Exact {
 			t.Fatalf("%s: %+v, want %s", tc.mode, got, tc.want)

@@ -71,7 +71,7 @@
 ---@field truncated boolean
 
 ---@class Wraith.Status
----@field mode string the editing mode as the top row names it, such as NORMAL, INSERT or TERMINAL
+---@field mode string the editing mode as the top row names it, such as NORMAL, INSERT, COMMAND or TERMINAL
 ---@field focus string
 ---@field provider string the profile's name
 ---@field provider_kind string ollama, openai, anthropic, chatgpt, claude-cli or plugin

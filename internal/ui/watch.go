@@ -224,6 +224,15 @@ func (a *App) closePages(keep string) {
 
 // modeName is the editing mode as the top row names it.
 func (a *App) modeName() string {
+	if m := a.previewMenu(); m != nil && m.Preview.commandMode {
+		return "COMMAND"
+	}
+	if b := a.laidOver(); b != nil {
+		return b.Status()
+	}
+	if _, typing := a.typing(); typing {
+		return "COMMAND"
+	}
 	if a.focus != "chat" {
 		return a.Prompt.Status()
 	}

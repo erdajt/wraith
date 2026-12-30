@@ -23,7 +23,7 @@ func (a *App) inputOpen() bool {
 	if a.shown.inspection != nil || a.shown.popup != nil || a.lent != nil || a.pluginDialog != nil || a.editing {
 		return true
 	}
-	if a.commandMode || a.searchMode || a.visualMode != "" || len(a.keyPending) > 0 {
+	if _, typing := a.typing(); typing || a.visualMode != "" || len(a.keyPending) > 0 {
 		return true
 	}
 	return a.chatCount != "" || a.chatG || a.chatZ || a.chatMotionPending != ""

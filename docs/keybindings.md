@@ -4,6 +4,8 @@ normal-mode `:q` closes the focused conversation window, exiting when only one r
 
 bindings depend on focus and mode. the native header shows the editing mode and, at its right end, the [mode](execution.md#modes) of the `approval` package; the active cursor shows focus. key hints above the prompt use your configured keys. quit and close hints are red, refresh hints blue, and cancel or reject hints yellow. custom palettes can change those colors.
 
+`:` for a command and `/` for a search are one mode of their own, COMMAND, next to INSERT, NORMAL and VISUAL. what you type stands in the row above the prompt, in a page that covers that row in the last row of its frame, and in a preview in its last row. enter runs it, escape leaves, and so does backspace once nothing is left; `ctrl+w` takes back a word and `ctrl+u` everything. the filters of menus and pickers belong to those and are no mode.
+
 ## prompt
 
 the mouse wheel scrolls the conversation pane under the pointer without moving input focus. `appearance.mouse_scroll_lines` sets rows per step (3 by default, 1–20). scrolling away from the tail holds that reading position during incoming output; returning to the tail or moving the transcript cursor by key resumes normal follow behavior.
@@ -183,7 +185,7 @@ keymaps:
   - {mode: chat.normal, keys: '<Space>sa', action: command.settings.appearance}
 ```
 
-editor modes use a surface and state, such as `prompt.insert`, `chat.normal` or `output.visual`; the full list is below. `command`, `search`, `picker`, `output` and `terminal` are also accepted; `terminal.copy` still loads and no longer fires, since a shell's normal mode is a `buffer`. `*` explicitly applies everywhere. counts retain the current normal or visual mode, so `2H` can apply a mapped motion twice. pending operators and literal targets use their own modes. raw shells and insert mode have no window-chord delay unless you map keys there.
+editor modes use a surface and state, such as `prompt.insert`, `chat.normal` or `output.visual`; the full list is below. `command`, `search`, `picker`, `output` and `terminal` are also accepted; `terminal.copy` still loads and no longer fires, since a shell's normal mode is a `buffer`. `command` holds after `:` and after `/`; `search`, and more exactly a mode such as `chat.search`, holds only after `/` and takes precedence there. `*` explicitly applies everywhere. counts retain the current normal or visual mode, so `2H` can apply a mapped motion twice. pending operators and literal targets use their own modes. raw shells and insert mode have no window-chord delay unless you map keys there.
 
 `<C-w>v` means control-w followed by v. `<A-e>`, `<S-Tab>`, `<Space>`, `<CR>`, `<Esc>`, arrows and function keys are supported. literal characters retain case; `<lt>` means a literal less-than sign. a sequence can contain up to 16 keys. terminals may send control-h for Backspace, control-i for Tab and control-m for Enter, so some combinations cannot be distinguished.
 

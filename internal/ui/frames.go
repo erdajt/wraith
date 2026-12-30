@@ -59,7 +59,7 @@ func (a *App) menuFrame() []string {
 	}
 
 	if m.Input != nil {
-		content = append(content, ink(p.Second, m.Input.Status()))
+		content = append(content, ink(p.Second, readerMode(m.Input, w-12)))
 		r := &reader{Buffer: m.Input}
 		content = append(content, r.lines(w-2, max(1, height-len(content)-1), p)...)
 		return frame(content, w, p, false, "", "")

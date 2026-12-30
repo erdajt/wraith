@@ -28,18 +28,15 @@ func (b *Buffer) Key(key, text string) {
 	}
 
 	if b.Mode == "search" {
-		switch key {
-		case "enter":
+		if key == "enter" {
 			b.Search = b.query
 			b.Mode = "normal"
 			b.find(false)
-		case "backspace":
-			r := []rune(b.query)
-			if len(r) > 0 {
-				b.query = string(r[:len(r)-1])
-			}
-		default:
-			b.query += text
+			return
+		}
+		leaves := false
+		if b.query, leaves = Line(b.query, key, text); leaves {
+			b.Mode = "normal"
 		}
 		return
 	}

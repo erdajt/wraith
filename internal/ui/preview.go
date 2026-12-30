@@ -6,6 +6,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/erdajt/wraith/internal/diff"
+	"github.com/erdajt/wraith/internal/vim"
 )
 
 const previewCommandLimit = 64
@@ -108,26 +109,21 @@ func (a *App) previewKey(m *menu, k tea.KeyMsg) tea.Cmd {
 		p.follow = false
 	}
 	if p.commandMode {
-		switch key {
-		case "esc":
-			p.commandMode, p.command = false, ""
-		case "backspace":
-			text := []rune(p.command)
-			if len(text) > 0 {
-				p.command = string(text[:len(text)-1])
-			}
-		case "enter":
+		if key == "enter" {
 			p.commandMode = false
 			if p.command == "q" || p.command == "quit" {
 				return a.closePreview(m)
 			}
 			p.failure = "unknown preview command · :q returns"
 			p.command = ""
-		default:
-			if k.Type == tea.KeyRunes && !k.Paste && len([]rune(p.command))+len(k.Runes) <= previewCommandLimit {
-				p.command += string(k.Runes)
-			}
+			return nil
 		}
+		text, leaves := "", false
+		if k.Type == tea.KeyRunes && !k.Paste && len([]rune(p.command))+len(k.Runes) <= previewCommandLimit {
+			text = string(k.Runes)
+		}
+		p.command, leaves = vim.Line(p.command, key, text)
+		p.commandMode = !leaves
 		return nil
 	}
 	if r.Buffer.Mode == "normal" && r.Buffer.Pending == "" && r.Buffer.Count == "" && r.Buffer.OperatorCount == "" {
@@ -240,7 +236,7 @@ func (a *App) previewFrame(m *menu) []string {
 			}
 		}
 	}
-	status := p.readers[p.active].Buffer.Status() + " · / search · v/V select · y yank · tab side · :q return"
+	status := readerMode(p.readers[p.active].Buffer, w/2) + " · / search · v/V select · y yank · tab side · :q return"
 	if p.draft.attempt != nil {
 		follow := "off"
 		if p.follow {
@@ -252,7 +248,7 @@ func (a *App) previewFrame(m *menu) []string {
 		status = p.failure
 	}
 	if p.commandMode {
-		status = ":" + p.command + "▏"
+		status = "COMMAND · " + commandLine(":"+p.command, w/2)
 	}
 	if p.pending {
 		status = "updates waiting · " + status

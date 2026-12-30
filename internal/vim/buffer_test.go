@@ -322,12 +322,35 @@ func TestInsertControlsAndSearchCancellation(t *testing.T) {
 	}
 	b.Key("esc", "")
 	keys(b, "/", "a", "b", "backspace")
-	if b.SearchQuery() != "a" || b.Status() != "/a" {
+	if b.SearchQuery() != "a" || b.Status() != "COMMAND" {
 		t.Fatal("search editing did not update visible query")
 	}
 	b.Key("esc", "")
 	if b.Mode != "normal" || b.Search != "" || b.Pos != 7 {
 		t.Fatal("cancelled search changed cursor or committed query")
+	}
+	keys(b, "/", "a", "ctrl+u")
+	if b.Mode != "search" || b.SearchQuery() != "" {
+		t.Fatalf("an emptied search: %q in %s", b.SearchQuery(), b.Mode)
+	}
+	if keys(b, "backspace"); b.Mode != "normal" {
+		t.Fatal("backspace on an empty search stayed in it")
+	}
+}
+
+// TestLineEditsWhatIsTypedAfterAColonOrASlash and leaves it with escape, or with backspace once it is empty.
+func TestLineEditsWhatIsTypedAfterAColonOrASlash(t *testing.T) {
+	for _, tc := range []struct {
+		line, key, text, want string
+		leaves                bool
+	}{
+		{"mod", "e", "e", "mode", false}, {"mode é", "backspace", "", "mode ", false}, {"", "backspace", "", "", true},
+		{"set theme  ", "ctrl+w", "", "set ", false}, {"set", "ctrl+w", "", "", false}, {"set theme", "ctrl+u", "", "", false},
+		{"set", "left", "", "set", false}, {"set", "esc", "", "", true},
+	} {
+		if got, leaves := Line(tc.line, tc.key, tc.text); got != tc.want || leaves != tc.leaves {
+			t.Errorf("%q after %s: %q, leaves %t", tc.line, tc.key, got, leaves)
+		}
 	}
 }
 

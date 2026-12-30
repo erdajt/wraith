@@ -519,7 +519,7 @@ require("shroud").setup({ { "erdajt/approval.wraith", opts = { mode = "manual" }
 	send("/new-40")
 	waitScreen("preview search input", func(visible string) bool {
 		rows := strings.Split(visible, "\n")
-		return strings.Contains(rows[len(rows)-1], "follow off · /new-40 · / search")
+		return strings.Contains(rows[len(rows)-1], "follow off · COMMAND · /new-40▏")
 	})
 	send("\r")
 	waitScreen("completed preview search", func(visible string) bool {

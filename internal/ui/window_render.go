@@ -153,12 +153,19 @@ func (a *App) drawConversations(rows []string, p palette) bool {
 	return fading
 }
 
-// drawScreenFloats draws the windows that float over the whole screen, above the prompt and what is under it.
+// drawScreenFloats draws the windows that float over the whole screen, above the prompt and what is under it. what is
+// typed stands in the last row of the frame that covers the command row.
 func (a *App) drawScreenFloats(rows []string, p palette) {
+	row := a.geometry().commandRow
 	for _, place := range a.windowPlaces() {
 		if a.overScreen(place.id) {
 			focused := place.id == a.windowID && a.focus == "chat"
-			a.overlay(rows, a.surfaceFrame(a.windows[place.id].surface, place.width, place.height, p, focused), place.x, place.y)
+			frame := a.surfaceFrame(a.windows[place.id].surface, place.width, place.height, p, focused)
+			if typed, typing := a.typing(); typing && len(frame) > 1 && place.y <= row && row < place.y+place.height {
+				width := max(0, place.width-4)
+				frame[len(frame)-1] = base(p, ink(p.Accent, "│ ")+ink(p.Muted, fit(commandLine(typed, width), width))+ink(p.Accent, " │"), place.width)
+			}
+			a.overlay(rows, frame, place.x, place.y)
 		}
 	}
 }
