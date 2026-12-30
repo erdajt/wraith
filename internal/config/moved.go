@@ -48,6 +48,14 @@ var spoken = map[string]bool{
 	"n": false, "N": false, "no": false, "No": false, "NO": false, "off": false, "Off": false, "OFF": false,
 }
 
+// UnknownAction says that a key cannot do this, or what it does it with now that a package has taken over.
+func UnknownAction(action string) error {
+	if setting := shellActions[action]; setting != "" {
+		return fmt.Errorf("%s is now the key packages.%s.%s, or the action command.terminal", action, "rift", setting)
+	}
+	return fmt.Errorf("unknown action %s", action)
+}
+
 // Unknown says that there is no such setting, or where one is now that a package has taken over.
 func Unknown(path string) error {
 	for _, m := range moved {

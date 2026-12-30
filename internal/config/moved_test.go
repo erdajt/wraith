@@ -139,3 +139,16 @@ func TestAFileOfAnEarlierVersionIsKept(t *testing.T) {
 		}
 	}
 }
+
+// TestAMappingOfInitLuaIsToldWhereItsActionWent as a setting is, since only the ones in yaml are taken over.
+func TestAMappingOfInitLuaIsToldWhereItsActionWent(t *testing.T) {
+	for action, want := range map[string]string{
+		"terminal.overlay": "terminal.overlay is now the key packages.rift.scratch_key, or the action command.terminal",
+		"terminal.side":    "terminal.side is now the key packages.rift.side_key, or the action command.terminal",
+		"terminal.none":    "unknown action terminal.none",
+	} {
+		if got := UnknownAction(action).Error(); got != want {
+			t.Errorf("%s: %s", action, got)
+		}
+	}
+}
