@@ -439,6 +439,7 @@ func (e *engine) invoke(parent context.Context, req request) (result Result) {
 	if typed != completerID(req.callback) {
 		return Result{}
 	}
+
 	if typed && (req.invocation.Binding.Callback != req.callback || req.event != "" || req.resource != nil || req.command != nil || req.cleanup != "") {
 		return Result{}
 	}
@@ -450,10 +451,12 @@ func (e *engine) invoke(parent context.Context, req request) (result Result) {
 		if req.callback != "" || req.event != "" || req.resource != nil || req.command != nil || req.invocation != nil {
 			return Result{}
 		}
+
 		deferred = e.scheduled[req.cleanup]
 		if deferred.deferred.phase != deferredCleanup {
 			return Result{}
 		}
+
 		e.invocations.mu.Lock()
 		closed := e.invocations.closed
 		e.invocations.mu.Unlock()
@@ -467,25 +470,30 @@ func (e *engine) invoke(parent context.Context, req request) (result Result) {
 		if !exists {
 			return Result{}
 		}
+
 		if deferred.deferred.phase != deferredNone {
 			if deferred.deferred.phase != deferredQueued || req.event != "" || req.resource != nil || req.command != nil {
 				return Result{}
 			}
+
 			e.invocationID = deferred.deferred.start.ID
 			if !e.invocations.valid(e.invocationID) || !e.surfaces.OwnerValid(deferred.owner, deferred.deferred.lease) {
 				return Result{}
 			}
+
 			start = &deferred.deferred.start
 			if start.Completion != nil {
 				_, invalidated, ok := e.invocations.completionQuery(start.ID)
 				if invalidated {
 					e.invocations.finish(start.ID, nil, errCompletionStale)
 				}
+
 				if invalidated || !ok {
 					return Result{}
 				}
 			}
 		}
+
 		delete(e.scheduled, req.callback)
 		if deferred.detached {
 			e.invocationID = ""
@@ -493,6 +501,7 @@ func (e *engine) invoke(parent context.Context, req request) (result Result) {
 			e.invocationID = deferred.invocation
 		}
 	}
+
 	var resource resourceCallback
 	if req.resource != nil {
 		var exists bool
@@ -500,29 +509,36 @@ func (e *engine) invoke(parent context.Context, req request) (result Result) {
 		if !exists || !e.services.valid(*req.resource) || e.delivered[req.resource.ID] >= req.resource.Sequence {
 			return Result{}
 		}
+
 		e.delivered[req.resource.ID] = req.resource.Sequence
 		if resource.invocation != "" {
 			e.invocationID = resource.invocation
 		}
+
 		if resource.function == nil {
 			return Result{}
 		}
 	}
+
 	if start != nil {
 		e.invocationID = start.ID
 	}
+
 	if e.invocationID != "" && !e.invocations.valid(e.invocationID) {
 		return Result{Err: errors.New("invocation is no longer active")}
 	}
+
 	if e.invocationID != "" {
 		if query, invalidated, ok := e.invocations.completionQuery(e.invocationID); ok {
 			if typed && invalidated {
 				e.invocations.finish(e.invocationID, nil, errCompletionStale)
 				return Result{}
 			}
+
 			e.completion = &query
 		}
 	}
+
 	if e.invocationID != "" {
 		ctx, cancel := context.WithCancel(parent)
 		stop := context.AfterFunc(e.invocations.context(e.invocationID), cancel)
@@ -530,6 +546,7 @@ func (e *engine) invoke(parent context.Context, req request) (result Result) {
 		defer cancel()
 		parent = ctx
 	}
+
 	before := e.captureRegistry()
 	e.dirty = false
 	defer func() {
@@ -537,6 +554,7 @@ func (e *engine) invoke(parent context.Context, req request) (result Result) {
 			if e.invocationID != "" {
 				e.invocations.finish(e.invocationID, nil, result.Err)
 			}
+
 			disposal := e.restoreRegistry(before)
 			if req.resource != nil {
 				callback := e.resources[req.resource.ID]
@@ -544,12 +562,14 @@ func (e *engine) invoke(parent context.Context, req request) (result Result) {
 				e.resources[req.resource.ID] = callback
 				result.Err = errors.Join(result.Err, e.services.failConsumer(req.resource.ID, resource.owner, result.Err))
 			}
+
 			result.Err = errors.Join(result.Err, e.disposeRegistry(disposal))
 		}
 	}()
 	if call := req.command; call != nil && (!call.matchesCommand(e.manifest) || !e.surfaces.OwnerValid(call.Binding.Owner, call.Binding.Lease)) {
 		return Result{Err: errors.New("command definition changed before callback dispatch")}
 	}
+
 	e.L.SetContext(parent)
 	e.effects = nil
 	e.syncOwnerBindings(req.config.Keymaps, "config")
@@ -557,19 +577,23 @@ func (e *engine) invoke(parent context.Context, req request) (result Result) {
 	if err := json.Unmarshal(req.data, &e.snapshot); err != nil {
 		return Result{Err: err}
 	}
+
 	if state, ok := e.snapshot.(map[string]any); ok {
 		delete(state, "command")
 		if deferred.detached || req.cleanup != "" {
 			delete(state, "invocation")
 		}
 	}
+
 	if req.command != nil && !req.command.matchesInput(e.snapshot) {
 		return Result{Err: errors.New("command replay discarded after input changed")}
 	}
+
 	if req.event != "" {
 		if req.event == "ready" && req.listeners == nil {
 			e.readyStarted = true
 		}
+
 		if err := e.invokeObservers(parent, req.event, req.listeners); err != nil {
 			return Result{Err: err}
 		}
@@ -579,12 +603,15 @@ func (e *engine) invoke(parent context.Context, req request) (result Result) {
 		if deferred.function != nil {
 			fn, owner = deferred.function, deferred.owner
 		}
+
 		if req.resource != nil {
 			fn, owner = resource.function, resource.owner
 		}
+
 		if fn == nil {
 			return Result{Err: errors.New("plugin callback no longer exists")}
 		}
+
 		ctx, cancel := context.WithTimeout(parent, callbackBudget)
 		defer cancel()
 		e.L.SetContext(ctx)
@@ -598,11 +625,14 @@ func (e *engine) invoke(parent context.Context, req request) (result Result) {
 			if err == nil {
 				argument, err = e.invocationContext(argument, start)
 			}
+
 			if err != nil {
 				return Result{Err: err}
 			}
+
 			argument = e.commandContext(argument, req.command)
 		}
+
 		if start != nil && start.Completion != nil {
 			if err := e.settleCompletion(fn, argument, start.ID); err != nil {
 				return Result{Err: err}
@@ -611,26 +641,31 @@ func (e *engine) invoke(parent context.Context, req request) (result Result) {
 			return Result{Err: err}
 		}
 	}
+
 	e.owner = "config"
 	if err := e.validateCommandEffects(); err != nil {
 		return Result{Err: err}
 	}
+
 	if e.dirty {
 		e.refreshManifest()
 		e.judgeReady()
 		if err := e.validateRegistry(); err != nil {
 			return Result{Err: err}
 		}
+
 		e.surfaces.sentMappings(e.effects)
 		for i := range e.effects {
 			if e.effects[i].Config != nil {
 				e.effects[i].Config.Keymaps = slices.Clone(e.manifest.Config.Keymaps)
 			}
 		}
+
 		e.rollback = &before
 		manifest := cloneManifest(e.manifest)
 		return Result{Effects: e.effects, Manifest: &manifest}
 	}
+
 	return Result{Effects: e.effects}
 }
 

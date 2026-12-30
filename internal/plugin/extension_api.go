@@ -47,6 +47,7 @@ func (e *engine) installExtensions(api *lua.LTable) {
 				if !extensionName.MatchString(name) {
 					L.RaiseError("invalid extension name")
 				}
+
 				var description string
 				var replace, background, inline, freeText, references, long, hides, instructs, own, calls bool
 				approval, decided := "required", false
@@ -63,17 +64,20 @@ func (e *engine) installExtensions(api *lua.LTable) {
 						if kind != "tools" {
 							L.RaiseError("provider does not accept approval")
 						}
+
 						decodeTypedValue(L, value, &approval)
 						decided = true
 					case "calls":
 						if kind != "providers" {
 							L.RaiseError("tool does not accept calls")
 						}
+
 						decodeTypedValue(L, value, &calls)
 					case "background", "inline", "free_text", "references", "long", "hides", "instructs":
 						if kind != "tools" {
 							L.RaiseError("provider does not accept %s", key)
 						}
+
 						decodeTypedValue(L, value, map[string]*bool{
 							"background": &background, "inline": &inline, "free_text": &freeText, "references": &references, "long": &long, "hides": &hides, "instructs": &instructs,
 						}[key.String()])
@@ -81,18 +85,22 @@ func (e *engine) installExtensions(api *lua.LTable) {
 						if kind != "tools" {
 							L.RaiseError("provider does not accept scope")
 						}
+
 						if value != lua.LString("own") && value != lua.LString("any") {
 							L.RaiseError("the scope of a tool is own or any")
 						}
+
 						own = value == lua.LString("own")
 					case "parameters":
 						if kind != "tools" {
 							L.RaiseError("provider does not accept parameters")
 						}
+
 						decoded, err := e.jsonCodec.toGo(value, 0, &jsonBudget{active: map[*lua.LTable]bool{}})
 						if err != nil {
 							L.RaiseError("tool parameters: %v", err)
 						}
+
 						parameters, err = json.Marshal(decoded)
 						if err != nil {
 							L.RaiseError("tool parameters: %v", err)
@@ -101,13 +109,16 @@ func (e *engine) installExtensions(api *lua.LTable) {
 						if kind != "tools" {
 							L.RaiseError("provider does not accept preview")
 						}
+
 						decodeTypedValue(L, value, &preview)
 						if len(preview.Subject)+len(preview.Text)+len(preview.Before) > maxToolPreview {
 							L.RaiseError("tool preview selectors exceed 4 kib")
 						}
+
 						if preview.Before != "" && preview.Text == "" {
 							L.RaiseError("tool preview before requires text")
 						}
+
 						for _, selector := range []string{preview.Subject, preview.Text, preview.Before} {
 							if _, err := modeltool.ParseDraftPointer(selector); err != nil {
 								L.RaiseError("tool preview: %v", err)
@@ -118,27 +129,33 @@ func (e *engine) installExtensions(api *lua.LTable) {
 						if !ok || (kind == "tools") != (key.String() == "run" || key.String() == "prepare") {
 							L.RaiseError("invalid extension callback")
 						}
+
 						callbacks[key.String()] = fn
 					default:
 						L.RaiseError("unknown extension option: %s", key)
 					}
 				})
+
 				if len(description) > 4096 {
 					L.RaiseError("extension description exceeds 4096 bytes")
 				}
+
 				owner, lease := e.owner, e.surfaceLease()
 				if kind == "providers" {
 					layers := e.providerLayers[name]
 					if len(layers) > 0 && !replace || len(layers) >= 32 || len(layers) == 0 && len(e.providerLayers) >= 32 {
 						L.RaiseError("provider exists or registration limit reached")
 					}
+
 					if callbacks["models"] == nil || callbacks["show"] == nil || callbacks["chat"] == nil {
 						L.RaiseError("provider requires models show and chat callbacks")
 					}
+
 					e.pruneCallbacks()
 					if len(e.functions)+3 > 512 {
 						L.RaiseError("provider callbacks exceed runtime limit")
 					}
+
 					definition := ProviderDefinition{Name: name, Description: description, Owner: owner, Lease: lease, Calls: calls}
 					definition.Models = e.callback(L, callbacks["models"])
 					definition.Show = e.callback(L, callbacks["show"])
@@ -151,30 +168,38 @@ func (e *engine) installExtensions(api *lua.LTable) {
 					if !modeltool.ValidName(name) || slices.Contains(e.reserved, name) || len(layers) > 0 && !replace || len(layers) >= 32 || len(layers) == 0 && len(e.toolLayers) >= 64 {
 						L.RaiseError("tool is reserved or registration limit reached")
 					}
+
 					if callbacks["run"] == nil || !slices.Contains([]string{"required", "read_only", "none"}, approval) {
 						L.RaiseError("tool requires a callback and valid approval policy")
 					}
+
 					if inline && background {
 						L.RaiseError("an inline tool is answered in place and takes no background")
 					}
+
 					if !inline && (references || long || hides || instructs) {
 						L.RaiseError("references, long, hides and instructs are for an inline tool")
 					}
+
 					if inline && !decided {
 						approval = "none"
 					}
+
 					if _, err := modeltool.Compile(parameters); err != nil {
 						L.RaiseError("%v", err)
 					}
+
 					prepare := ""
 					if callbacks["prepare"] != nil {
 						prepare = e.callback(L, callbacks["prepare"])
 					}
+
 					callback := e.callback(L, callbacks["run"])
 					definition := ToolDefinition{Prepare: prepare, Name: name, Description: description, Owner: owner, Lease: lease, Callback: callback, Approval: approval, Parameters: parameters, Revision: e.serial, Background: background, Inline: inline, FreeText: freeText, References: references, Long: long, Hides: hides, Instructs: instructs, Own: own, Preview: preview}
 					layers = slices.DeleteFunc(layers, func(old ToolDefinition) bool { return old.Owner == owner })
 					e.toolLayers[name] = append(layers, definition)
 				}
+
 				e.refreshExtensions()
 				return 0
 			},
@@ -192,6 +217,7 @@ func (e *engine) installExtensions(api *lua.LTable) {
 						delete(e.toolLayers, name)
 					}
 				}
+
 				e.refreshExtensions()
 				return 0
 			},

@@ -29,6 +29,7 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return a, nil
 			}
 		}
+
 		return a, a.within(owner, func() tea.Cmd { return a.finishCall(m) })
 	case packageReplyMsg:
 		return a, m.answered(m.data, m.err)
@@ -41,6 +42,7 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.Result.Runtime != a.plugins {
 			return a, cmd
 		}
+
 		return a, tea.Batch(cmd, a.watchPluginInvocations(m.Result.Runtime))
 	case workspaceQueryMsg:
 		return a, a.deliverWorkspaceQuery(m)
@@ -55,6 +57,7 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.Result.Runtime != a.plugins {
 			return a, cmd
 		}
+
 		return a, tea.Batch(cmd, a.watchPluginResources(m.Result.Runtime))
 	case pluginChainEndedMsg:
 		a.missedEdit(&m.last, a.notice)
@@ -84,13 +87,16 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		for _, c := range a.conversations() {
 			steps = append(steps, a.within(c, a.advance))
 		}
+
 		for _, c := range a.background {
 			a.within(c, a.settle)
 		}
+
 		jobs := tea.Batch(append(steps, a.lend(false))...)
 		if a.Config.Animations {
 			return a, tea.Batch(a.ticker(), jobs)
 		}
+
 		return a, tea.Batch(jobs, tea.Tick(time.Second, func(t time.Time) tea.Msg { return tick(t) }))
 	case jobOutputMsg:
 		a.receiveOutput(m)
@@ -111,10 +117,12 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			default:
 				a.notice = "model loaded · ready"
 			}
+
 			a.Config.Retired = ""
 			if said := a.notice; a.refusesToSend() && m.Err != nil {
 				a.notice += " · " + said
 			}
+
 			return a, a.resumeAfterLoad(m.Err == nil)
 		}
 	case copiedMsg:
@@ -129,6 +137,7 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if c.notice != said && c.notice != "" {
 				a.notice = a.named(c) + " · " + c.notice
 			}
+
 			a.unlend()
 			return a, cmd
 		}
@@ -137,12 +146,14 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.ID = a.holder(m.ID, m.PTY); m.ID == "" {
 			return a, a.drifted(m.PTY, nil, &m)
 		}
+
 		return a, a.pasted(m)
 	case pasteTimeoutMsg:
 		p := a.shells[a.holder(m.Shell, m.PTY)]
 		if at := slices.IndexFunc(a.adrift, func(p *pane) bool { return p.PTY == m.PTY }); at >= 0 {
 			p = a.adrift[at]
 		}
+
 		if p != nil && p.PTY == m.PTY && p.PasteID == m.ID {
 			p.PTY.CancelPaste(p.PasteID)
 			a.notice = "the shell did not take the text · ctrl+c interrupts, restarting the shell resets it"
@@ -152,13 +163,16 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.ID = a.holder(m.ID, m.PTY); m.ID == "" {
 			return a, a.drifted(m.PTY, &m, nil)
 		}
+
 		p := a.shells[m.ID]
 		if !m.Open || m.Event.Err != nil {
 			return a, a.terminalExited(m)
 		}
+
 		if reply := p.Screen.Feed(m.Event.Data); len(reply) > 0 {
 			_ = p.PTY.Write(reply)
 		}
+
 		return a, a.readTerminal(m.ID)
 
 	case streamMsg:
@@ -186,6 +200,7 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.Serial != a.catalogSerial || a.popup == nil || a.popup.Kind != "models-loading" {
 			break
 		}
+
 		a.popup = nil
 		if m.Err != nil {
 			a.notice = m.Err.Error()
