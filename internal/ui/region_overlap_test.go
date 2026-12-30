@@ -3,6 +3,10 @@ package ui
 import (
 	"strings"
 	"testing"
+
+	tea "github.com/charmbracelet/bubbletea"
+
+	"github.com/erdajt/wraith/internal/plugin"
 )
 
 // TestRegionRemovedWhileAnEarlierFrameIsOnItsWayIsGone draws a frame and removes the region before the workspace
@@ -252,5 +256,87 @@ wraith.commands.create("tick", function() wraith.regions.set(region, { lines = {
 				t.Fatalf("the later frame is not on screen: %q · %q", region.Lines, a.notice)
 			}
 		})
+	}
+}
+
+// TestChangesOfAPageKeepTheirOrder when a later callback gets to the workspace while an earlier one still asks for
+// something. what waited comes on screen also when the earlier change is refused, and the text of the user stays.
+func TestChangesOfAPageKeepTheirOrder(t *testing.T) {
+	a := pluginFixture(t, `
+local page, window, region, notes
+wraith.commands.create("open", function()
+	page = wraith.buffers.create({ lines = { "first" } })
+	notes = wraith.buffers.create({ lines = { "yours" }, editable = true })
+	window = wraith.windows.open(page, { kind = "float", width = 20, height = 5 })
+	region = wraith.regions.create({ slot = "footer", lines = { "first" } })
+end)
+wraith.commands.create("older", function()
+	wraith.jobs.list({}, function() end)
+	wraith.buffers.set_lines(page, 0, -1, { "older" })
+	wraith.regions.set(region, { lines = { "older" } })
+end)
+wraith.commands.create("newer", function()
+	wraith.buffers.set_lines(page, 0, -1, { "newer" })
+	wraith.regions.set(region, { lines = { "newer" } })
+end)
+wraith.commands.create("front", function() wraith.windows.configure(window, { title = "front", focus = true }) end)
+wraith.commands.create("last", function() wraith.buffers.set_lines(page, 0, -1, { "last" }) end)
+wraith.commands.create("notes", function(ctx) wraith.buffers.set_lines(notes, 0, -1, { "a package" }) end)
+wraith.commands.create("other", function()
+	wraith.windows.open(page, { kind = "float", width = 20, height = 5, focus = true })
+end)`)
+	run := func(name string) tea.Msg { return a.callPlugin(created(t, a, name), "", "")() }
+	shows := func(want string) {
+		t.Helper()
+		var page string
+		for _, buffer := range a.surfaceBuffers {
+			if buffer.Projection == "" && !buffer.Editable {
+				page = buffer.Lines[0]
+			}
+		}
+		if region, _ := a.surfaceRegion("footer"); page != want || want != "last" && region.Lines[0] != want {
+			t.Fatalf("the page shows %q and the region %q: %q", page, region.Lines, a.notice)
+		}
+	}
+	a.Update(run("open"))
+
+	older, newer := run("older"), run("newer")
+	_, asks := a.update(older)
+	a.Update(newer)
+	shows("first")
+	a.Update(asks().(tea.BatchMsg)[1]())
+	shows("newer")
+
+	front, last := run("front"), run("last")
+	a.popup = &menu{}
+	a.Update(last)
+	a.Update(front)
+	a.popup = nil
+	shows("last")
+
+	one, two := run("notes"), run("notes")
+	for id, buffer := range a.surfaceBuffers {
+		if buffer.Editable && buffer.Projection == "" {
+			typed := plugin.SurfaceMutation{Operation: "buffer.set_lines", ID: id, Expected: buffer.Revision, End: 1, Lines: []string{"typed"}}
+			if _, err := a.plugins.Surfaces().HostApply(typed); err != nil {
+				t.Fatal(err)
+			}
+			a.Update(one)
+			a.Update(two)
+			if text := a.surfaceBuffers[id].Lines[0]; text != "typed" {
+				t.Fatalf("the text of the user was written over: %q", text)
+			}
+		}
+	}
+
+	for range 70 {
+		last, other := run("last"), run("other")
+		a.popup = &menu{}
+		a.Update(other)
+		a.Update(last)
+		a.popup = nil
+	}
+	if a.Update(run("other")); len(a.surfaceWindows) != 2 {
+		t.Fatalf("windows that were refused count to the limit: %q", a.notice)
 	}
 }

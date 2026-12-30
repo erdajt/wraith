@@ -95,7 +95,7 @@ type SurfaceRegion struct {
 }
 
 // SurfaceMutation carries an edit and the lease of its caller. Latest applies it to the current revision, for a caller
-// that may have seen an older one.
+// that may have seen an older one. Turn is its place among the changes callbacks sent.
 type SurfaceMutation struct {
 	TargetOwner string          `json:"target_owner,omitempty"`
 	Operation   string          `json:"operation"`

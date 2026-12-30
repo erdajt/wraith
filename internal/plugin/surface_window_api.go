@@ -54,10 +54,9 @@ func (e *engine) installWindows(api *lua.LTable) {
 			if kind == "get" {
 				return pushSurface(L, window)
 			}
-			mutation := SurfaceMutation{Operation: "window." + kind, ID: id, Expected: window.Revision}
+			mutation := SurfaceMutation{Operation: "window." + kind, ID: id, Expected: window.Revision, Window: &window}
 			if kind == "configure" {
 				decodeTypedValue(L, L.CheckTable(2), &window)
-				mutation.Window = &window
 				mutation.Expected = surfaceRevision(L, 3, mutation.Expected)
 			} else {
 				mutation.Expected = surfaceRevision(L, 2, mutation.Expected)

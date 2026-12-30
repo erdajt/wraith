@@ -36,9 +36,10 @@ func (s *SurfaceStore) send(effects []Effect) {
 // goes by.
 func (s *SurfaceStore) expected() *SurfaceStore {
 	s.mu.RLock()
-	defer s.mu.RUnlock()
-	copy := s.snapshotLocked()
-	for _, sent := range s.sent {
+	copy, pending := s.snapshotLocked(), slices.Clone(s.sent)
+	s.mu.RUnlock()
+
+	for _, sent := range pending {
 		if copy.owners[sent.Owner] == sent.Lease {
 			_, _ = copy.apply(sent.SurfaceMutation)
 		}
@@ -51,11 +52,32 @@ func (s *SurfaceStore) settle(turn uint64) {
 	s.sent = slices.DeleteFunc(s.sent, func(sent sentMutation) bool { return turn != 0 && sent.Turn == turn })
 }
 
-// abandon gives up a creation with all that was to follow it.
+// abandon gives up a creation with all that was to follow it, as the window of a page.
 func (s *SurfaceStore) abandon(id string) {
-	if _, pending := s.reserved[id]; pending {
-		delete(s.reserved, id)
-		s.sent = slices.DeleteFunc(s.sent, func(sent sentMutation) bool { return sent.touches(id) })
+	if _, pending := s.reserved[id]; !pending {
+		return
+	}
+	delete(s.reserved, id)
+
+	var lost []string
+	s.sent = slices.DeleteFunc(s.sent, func(sent sentMutation) bool {
+		if sent.touches(id) && sent.creates() {
+			lost = append(lost, sent.ID)
+		}
+		return sent.touches(id)
+	})
+	for _, id := range lost {
+		s.abandon(id)
+	}
+}
+
+// outrun moves a buffer the user wrote in past the revisions that changes on their way count on, so that none of them
+// takes the text of the user for the one it was made from.
+func (s *SurfaceStore) outrun(buffer *surfaceBufferRecord) {
+	for _, sent := range s.sent {
+		if sent.ID == buffer.ID {
+			buffer.Revision++
+		}
 	}
 }
 
@@ -71,9 +93,9 @@ func (s *SurfaceStore) Discard(mutations []SurfaceMutation) {
 	}
 }
 
-// Hold keeps a change that got to the host ahead of the creation of what it is about, or of the revision it expects,
-// and says whether it did. the workspace takes other callbacks in while one waits for something it asked for. a change
-// given up with the creation it follows is held for good.
+// Hold keeps a change that got to the host ahead of an earlier one about the same object, and says whether it did. the
+// workspace takes other callbacks in while one waits for something it asked for. a change given up with the creation it
+// follows is held for good.
 func (s *SurfaceStore) Hold(mutation SurfaceMutation) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -89,8 +111,7 @@ func (s *SurfaceStore) Hold(mutation SurfaceMutation) bool {
 func (s *SurfaceStore) follows(at int) bool {
 	next := s.sent[at]
 	return slices.ContainsFunc(s.sent[:at], func(earlier sentMutation) bool {
-		related := next.touches(earlier.ID) || earlier.touches(next.ID)
-		return related && (next.held || !next.Latest || earlier.creates())
+		return next.touches(earlier.ID) || earlier.touches(next.ID)
 	})
 }
 

@@ -46,6 +46,7 @@ func (s *SurfaceStore) HostUpsert(slot string, lines []string, truncated bool) (
 		current.Truncated, current.Editable = truncated, slot == "prompt" && !truncated
 		current.Spans, current.decorations = nil, nil
 		current.Revision++
+		s.outrun(current)
 		changed = s.rebaseBufferWindows(current, previous)
 	}
 	copy := cloneSurfaceBuffer(current.SurfaceBuffer)

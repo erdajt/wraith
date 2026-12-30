@@ -71,6 +71,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return model, cmd
 	default:
 	}
+	a.applyDueSurfaces()
 	a.reconcileSurfaces()
 	a.syncNativeSurfaces()
 	cmds := []tea.Cmd{cmd, dialogCommand, a.reconcilePluginDialog(), a.settleShells(), a.answerNews()}

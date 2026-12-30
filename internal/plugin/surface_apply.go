@@ -31,7 +31,12 @@ func (s *SurfaceStore) HostApply(mutation SurfaceMutation) (SurfaceDelta, error)
 	if s.owners[mutation.Owner] == "" {
 		return SurfaceDelta{}, errors.New("surface owner is no longer active")
 	}
-	return s.apply(mutation)
+	delta, err := s.apply(mutation)
+	if buffer := s.buffers[mutation.ID]; err == nil && buffer != nil {
+		s.outrun(buffer)
+		delta.Buffer.Revision = buffer.Revision
+	}
+	return delta, err
 }
 
 // MaxTerminals is how many shells run at once.

@@ -29,7 +29,7 @@ func (a *App) focusedSurfaceView() *surfaceView {
 	return nil
 }
 
-// applySurfaceMutation takes in a change of a package, and those that got here ahead of it.
+// applySurfaceMutation takes in a change of a package, unless it has to wait for an earlier one.
 func (a *App) applySurfaceMutation(runtime *plugin.Runtime, mutation plugin.SurfaceMutation) error {
 	if runtime == nil || runtime != a.plugins {
 		return errors.New("surface belongs to an inactive runtime")
@@ -37,15 +37,18 @@ func (a *App) applySurfaceMutation(runtime *plugin.Runtime, mutation plugin.Surf
 	if runtime.Surfaces().Hold(mutation) {
 		return nil
 	}
-	if err := a.commitSurfaceMutation(runtime, mutation); err != nil {
-		return err
-	}
-	for next, due := runtime.Surfaces().Due(); due; next, due = runtime.Surfaces().Due() {
-		if err := a.commitSurfaceMutation(runtime, next); err != nil {
+	return a.commitSurfaceMutation(runtime, mutation)
+}
+
+// applyDueSurfaces takes in the changes that waited for an earlier one, which came or was given up.
+func (a *App) applyDueSurfaces() {
+	surfaces := a.plugins.Surfaces()
+	for next, due := surfaces.Due(); due; next, due = surfaces.Due() {
+		if err := a.commitSurfaceMutation(a.plugins, next); err != nil {
+			surfaces.Discard([]plugin.SurfaceMutation{next})
 			a.notice = "lua surface: " + err.Error()
 		}
 	}
-	return nil
 }
 
 // commitSurfaceMutation validates host placement before committing a revisioned plugin edit.

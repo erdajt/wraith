@@ -15,7 +15,7 @@ func preparePluginSurfaces(runtime *plugin.Runtime, nativeWindows int) ([]plugin
 	store := runtime.Surfaces()
 	var deltas []plugin.SurfaceDelta
 	for _, mutation := range runtime.Manifest().Surface {
-		if window := mutation.Window; window != nil {
+		if window := mutation.Window; window != nil && mutation.Operation != "window.focus" && mutation.Operation != "window.delete" {
 			if mutation.Operation == "window.create" && nativeWindows+len(store.Index().Windows) >= 64 {
 				return nil, errors.New("workspace window limit reached during plugin startup")
 			}
