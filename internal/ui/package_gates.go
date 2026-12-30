@@ -102,10 +102,11 @@ func (a *App) preparation(runtime *plugin.Runtime, definition plugin.ToolDefinit
 				if err == nil {
 					err = prepared.find(data)
 				}
+				failed := a.prepareCallChange(call)
+				if err == nil && failed != nil {
+					return settle(decision{Verdict: "deny", failed: failed}, nil)
+				}
 				if c := prepared.change; err == nil && c != nil {
-					if err := a.prepareChange(c); err != nil {
-						return settle(decision{Verdict: "deny", failed: err}, nil)
-					}
 					prepared.details = &callDetails{Kind: "diff", Text: c.unified, Path: c.target, Added: c.added, Removed: c.removed}
 				}
 				return settle(decision{Verdict: "allow"}, err)
@@ -114,8 +115,24 @@ func (a *App) preparation(runtime *plugin.Runtime, definition plugin.ToolDefinit
 	}
 }
 
-// find takes what a tool found out about its call. a command is shown with everything it would run with, and a change to
-// a file by what the workspace makes of it.
+// prepareCallChange works out the change of a call, with the text the user saved for it when there is one.
+func (a *App) prepareCallChange(call *pendingCall) error {
+	c := call.prepared.change
+	var failed error
+	if c != nil {
+		failed = a.prepareChange(c)
+	}
+	if err := a.layText(call); err != nil {
+		return err
+	}
+	if failed == nil && c != nil && c.edited {
+		failed = a.prepareChange(c)
+	}
+	return failed
+}
+
+// find takes what a tool found out about its call. a command is shown with everything it would run with, and a change
+// to a file by what the workspace makes of it.
 func (p *preparedCall) find(data json.RawMessage) error {
 	var found struct {
 		Details *struct {
@@ -245,10 +262,11 @@ func readDecision(data json.RawMessage, redact func(string) string) decision {
 		Asked     bool            `json:"asked"`
 		Hidden    bool            `json:"hidden"`
 		Rest      bool            `json:"rest"`
+		Change    bool            `json:"change"`
 		Prompt    string          `json:"prompt"`
 	}
 	if json.Unmarshal(data, &said) != nil || said.Prompt != "" && (said.Decision != "stop" || !said.Asked) {
 		return decision{}
 	}
-	return decision{Verdict: said.Decision, Arguments: said.Arguments, Text: bounded(said.Text, redact), Shown: bounded(said.Shown, redact), Asked: said.Asked, Hidden: said.Hidden, Rest: said.Rest, Prompt: strings.TrimSpace(redact(said.Prompt))}
+	return decision{Verdict: said.Decision, Arguments: said.Arguments, Text: bounded(said.Text, redact), Shown: bounded(said.Shown, redact), Asked: said.Asked, Hidden: said.Hidden, Rest: said.Rest, Change: said.Change, Prompt: strings.TrimSpace(redact(said.Prompt))}
 }

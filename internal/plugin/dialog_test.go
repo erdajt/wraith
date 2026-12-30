@@ -20,7 +20,7 @@ func TestDialogOptions(t *testing.T) {
 		{"control", "select", `return {"\027[31m"}, {}`, "control"},
 		{"initial control", "input", `return {initial="\000"}`, "control"},
 		{"unknown", "input", `return {mystery=true}`, "unknown"},
-		{"question", "select", `return {"first", {id="target", label="界", view={title="all", text="a\tb\nc"}}}, {label="approval", row="wants it", safe="target", hint="esc rejects", body={lines={"one"}, spans={{start={line=0,column=0}, ["end"]={line=0,column=3}, style={bold=true}}}}}`, ""},
+		{"question", "select", `return {"first", {id="target", label="界", view={title="all", text="a\tb\nc"}}, {label="edit", edit={change=true}}}, {label="approval", enter="target", row="wants it", safe="target", hint="esc rejects", body={lines={"one"}, spans={{start={line=0,column=0}, ["end"]={line=0,column=3}, style={bold=true}}}}}`, ""},
 		{"safe elsewhere", "select", `return {"one"}, {safe="two"}`, "no item"},
 		{"safe input", "input", `return {safe="one"}`, "no item"},
 		{"long label", "select", `return {"one"}, {label=("x"):rep(65)}`, "within 64"},
@@ -33,6 +33,9 @@ func TestDialogOptions(t *testing.T) {
 		{"view without text", "select", `return {{label="one", view={title="all"}}}, {}`, "view text"},
 		{"unknown view field", "select", `return {{label="one", view={title="all", text="", more=1}}}, {}`, "unknown view field"},
 		{"long views", "select", `local v={title="all", text=("x"):rep(600000)} return {{label="one", view=v}, {label="two", view=v}}, {}`, "exceed 1 mib"},
+		{"view of a change and a text", "select", `return {{label="one", view={title="all", text="", change=true}}}, {}`, "not both"},
+		{"edit of a change and a text", "select", `return {{label="one", edit={text="x", change=true}}}, {}`, "not both"},
+		{"enter decides", "select", `return {{id="run", label="one"}}, {enter="run"}`, "no item with a view or an edit"},
 		{"empty item field", "select", `return {{label="first", [""]="ignored"}}, {}`, `unknown item field: ""`},
 	} {
 		t.Run(test.name, func(t *testing.T) {

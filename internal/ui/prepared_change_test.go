@@ -9,10 +9,11 @@ import (
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/x/ansi"
 	"github.com/erdajt/wraith/internal/session"
 )
 
-// changer is a tool that says before the gates which file it changes, and a gate that notes what it is shown.
+// changer is a tool that says before the gates which file it changes.
 const changer = `
 wraith.tools.register("put", {
  description = "write a file", inline = true, free_text = true,
@@ -23,7 +24,10 @@ wraith.tools.register("put", {
   if ctx.data.arguments.run == "watched" then watch() end
   wraith.invocation.finish(ctx.invocation.id, ctx.data.state.said)
  end,
-})
+})`
+
+// watcher is a gate that notes what it is shown, and is another one when a call asks for it.
+const watcher = `
 SHOWN = {}
 function watch()
  wraith.gates.remove("watch")
@@ -38,18 +42,157 @@ wraith.gates.add("watch", function() end)
 watch()
 wraith.commands.create("shown", function() wraith.prompt.set(wraith.json.encode(SHOWN)) end)`
 
-// TestAChangeIsKnownBeforeTheGates and is written exactly as they were shown it once all allowed it, and not at all when
-// one refuses, the tool fails or the gates are not the ones that allowed it any more.
-func TestAChangeIsKnownBeforeTheGates(t *testing.T) {
-	a := pluginFixture(t, changer)
+// asker is a gate that shows the change of a call, takes the user's text for it and asks nothing about a saved one.
+const asker = `
+wraith.gates.add("ask", function(ctx)
+ local id = ctx.invocation.id
+ if ctx.data.edited then return wraith.invocation.finish(id, { decision = "allow", asked = true }) end
+ wraith.ui.select({
+  { id = "allow", label = "write" }, { id = "view", label = "view", view = { title = "the change", change = true } }, { id = "edit", label = "edit", edit = { change = true } },
+ }, { title = "write " .. ctx.data.details.path:match("[^/]*$") .. "?", row = ctx.data.arguments.run == "row" and "a change waits" or nil, enter = "edit" }, function(answer)
+  if answer.data.cancelled then return wraith.invocation.finish(id, { decision = "deny", text = answer.data.reason or "left" }) end
+  if answer.data.edited then return wraith.invocation.finish(id, { decision = "replace", asked = true, change = true }) end
+  wraith.invocation.finish(id, { decision = "allow", asked = true })
+ end)
+end)`
+
+// changes is a conversation whose assistant may call the put tool, in a folder of its own.
+func changes(t *testing.T, gates string) *App {
+	t.Helper()
+	a := pluginFixture(t, changer+gates)
 	a.returns = nil
 	a.Directory = t.TempDir()
 	a.Config.Terminal.Directory, a.Session.Directory = a.Directory, a.Directory
 	a.Config.Context, a.Info.ContextWindow = 1<<20, 1<<20
-	a.environmentCommand("set TARGET=private.example", false)
-	a.popup = nil
+	a.width, a.height = 120, 40
 	quiet(a)
 	modelCalls(a, func(string) string { return "noted" })
+	a.generation, a.agentStopped = session.ID(), false
+	return a
+}
+
+// TestTheUserEditsAChangeBeforeItIsWritten in their editor, from the question or with one key from its row. what they
+// saved is written without another question, unless the file is another by then: the text is kept in a file.
+func TestTheUserEditsAChangeBeforeItIsWritten(t *testing.T) {
+	long := strings.Repeat("0123456789abcde\n", 40000)
+	for how, c := range map[string]struct {
+		run, saves, before string
+		holds, told        string
+		kept               int
+	}{
+		"saved":           {"", "mine", "", "mine\n", "the user changed your text", 0},
+		"from the row":    {"row", "mine", "", "mine\n", "the user changed your text", 0},
+		"large":           {"", long, "", long, "the user changed your text", 0},
+		"left as it was":  {"", "", "", "from the tool", "wrote it", 0},
+		"set back":        {"", "as before", "as before\n", "as before\n", "the user set the text back", 0},
+		"changed by then": {"", "mine", "older\n", "somebody's", "notes.ini changed while the change waited", 1},
+	} {
+		t.Run(how, func(t *testing.T) {
+			a := changes(t, asker)
+			file, saved := filepath.Join(a.Directory, "notes.ini"), filepath.Join(t.TempDir(), "saved")
+			if c.before != "" {
+				if err := os.WriteFile(file, []byte(c.before), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := os.WriteFile(saved, []byte(strings.TrimSuffix(c.saves, "\n")+"\n"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			script := `case "$1" in *.ini) ;; *) exit 1 ;; esac; cp "$0" "$1"`
+			if c.saves == "" {
+				script = `echo >> "$1"`
+			}
+			if how == "changed by then" {
+				script += `; printf "somebody's" > ` + file
+			}
+			a.Config.Editor = []string{"sh", "-c", script, saved}
+			cmd, id := makes(a, "put", `{"path":"notes.ini","content":"from the tool","run":"`+c.run+`"}`)
+			runWorkspace(t, a, cmd, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+				asked := func() bool { return a.opened("write notes.ini?") }
+				if c.run == "row" {
+					if err := settled(ctx, loop, func() bool { return a.held != nil }); err != nil {
+						return err
+					}
+					loop(func() tea.Cmd {
+						a.focus, a.chatCursor = "chat", 0
+						lines := a.transcript(a.chatWidth())
+						for lines[a.chatCursor].Section != "waiting" {
+							a.chatCursor++
+						}
+						return presses(a, "enter")
+					})
+				} else {
+					if err := settled(ctx, loop, asked); err != nil {
+						return err
+					}
+					loop(func() tea.Cmd { return presses(a, "j", "enter") })
+					if err := settled(ctx, loop, func() bool { return a.popup != nil && a.popup.Kind == "change-preview" }); err != nil {
+						return err
+					}
+					loop(func() tea.Cmd {
+						if screen := ansi.Strip(a.View()); !strings.Contains(screen, "from the tool") || !strings.Contains(screen, strings.TrimSpace(c.before)) {
+							t.Errorf("the change is shown as\n%s", screen)
+						}
+						return presses(a, ":", "q", "enter")
+					})
+					if err := settled(ctx, loop, asked); err != nil {
+						return err
+					}
+					loop(func() tea.Cmd { return presses(a, "j", "enter") })
+				}
+				if c.saves == "" {
+					if err := settled(ctx, loop, func() bool { return !a.editing && strings.Contains(a.notice, "nothing was changed") && asked() }); err != nil {
+						return err
+					}
+					loop(func() tea.Cmd { return presses(a, "k", "k", "enter") })
+				}
+				return settled(ctx, loop, func() bool {
+					return !a.busy && a.taken() == nil && a.historyWork == nil && len(answersTo(a.Session, id)) == 1
+				})
+			}, strings.NewReader(""))
+			if told := answersTo(a.Session, id)[0].Content; !strings.Contains(told, c.told) || len(edits(t, a)) != c.kept {
+				t.Errorf("told %.300q, files %v", told, edits(t, a))
+			}
+			if data, _ := os.ReadFile(file); string(data) != c.holds {
+				t.Errorf("the file holds %.80q", data)
+			}
+			for _, m := range a.Session.Messages {
+				if m.Evidence != nil && c.told == "the user changed your text" && !strings.Contains(m.Evidence.Diff, "+"+c.holds[:4]) {
+					t.Errorf("the row shows %.200q", m.Evidence.Diff)
+				}
+			}
+			if c.kept == 1 {
+				if text, _ := os.ReadFile(edits(t, a)[0]); string(text) != "mine\n" || !strings.Contains(a.retained, edits(t, a)[0]) {
+					t.Errorf("%q is kept, the user is told %q", text, a.retained)
+				}
+			}
+		})
+	}
+}
+
+// TestAQuestionAboutNoChangeIsNotAsked when an item would show one.
+func TestAQuestionAboutNoChangeIsNotAsked(t *testing.T) {
+	a := changes(t, asker+`
+wraith.tools.register("look", {
+ description = "look", inline = true, parameters = { type = "object" },
+ prepare = function(ctx) wraith.invocation.finish(ctx.invocation.id, { details = { kind = "read", text = "x", path = "/notes" } }) end,
+ run = function(ctx) wraith.invocation.finish(ctx.invocation.id, "looked") end,
+})`)
+	cmd, id := makes(a, "look", `{}`)
+	runWorkspace(t, a, cmd, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+		return settled(ctx, loop, func() bool { return !a.busy && len(answersTo(a.Session, id)) == 1 })
+	})
+	if told := answersTo(a.Session, id)[0].Content; told != "the call changes no file" {
+		t.Fatal(told)
+	}
+}
+
+// TestAChangeIsKnownBeforeTheGates and is written exactly as they were shown it once all allowed it, and not at all when
+// one refuses, the tool fails or the gates are not the ones that allowed it any more.
+func TestAChangeIsKnownBeforeTheGates(t *testing.T) {
+	a := changes(t, watcher)
+	a.environmentCommand("set TARGET=private.example", false)
+	a.popup = nil
 	file := func(name string) string { return filepath.Join(a.Directory, name) }
 	if err := os.WriteFile(file("same"), []byte("as it is\n"), 0o600); err != nil {
 		t.Fatal(err)
@@ -72,7 +215,6 @@ func TestAChangeIsKnownBeforeTheGates(t *testing.T) {
 		written, _ := json.Marshal(arguments)
 		answer.Calls = append(answer.Calls, session.Call{Name: "put", Arguments: written})
 	}
-	a.generation, a.agentStopped = session.ID(), false
 	cmd := a.receive(streamMsg{Serial: a.streamSerial, Final: true, Chunk: answer})
 	var told []string
 	runWorkspace(t, a, cmd, func(ctx context.Context, loop func(func() tea.Cmd)) error {

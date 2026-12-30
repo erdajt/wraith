@@ -51,6 +51,7 @@ func (a *App) gateIDs(call *pendingCall) []gateID {
 
 // decision is what a gate says of a call: allow, deny, stop, which ends the turn too, or replace, which puts other
 // arguments before every gate again. asked says that the user decided, and failed why a tool could not be called.
+// change puts the text the user saved in the editor in place of the one the call would write.
 // prompt is what the user said instead, and is sent once the turn has ended. hidden lets the call run without showing
 // the assistant what it returns, and rest lets the turn wait for the user after it.
 type decision struct {
@@ -60,6 +61,7 @@ type decision struct {
 	Asked       bool
 	Hidden      bool
 	Rest        bool
+	Change      bool
 	Prompt      string
 	edited      bool // by the user, who may do so as often as they like
 	unfit       *unfitEdit
@@ -86,6 +88,7 @@ type gating struct {
 	launch        *proposal
 	edit          *userEdit
 	saved         *savedEdit
+	text          *savedText
 	unfit         *unfitEdit
 	edits         int
 	invocation    string
@@ -95,7 +98,7 @@ type gating struct {
 // withdraw ends an open question and forgets what the gates allowed.
 func (g *gating) withdraw() {
 	g.close()
-	*g = gating{round: g.round, restarts: g.restarts, edit: g.edit, saved: g.saved, edits: g.edits, fitted: g.fitted}
+	*g = gating{round: g.round, restarts: g.restarts, edit: g.edit, saved: g.saved, text: g.text, edits: g.edits, fitted: g.fitted}
 }
 
 // close ends the question that is open.
@@ -212,7 +215,11 @@ func (a *App) askGates(call *pendingCall) tea.Cmd {
 				return nil
 			}
 			call.gating.close()
-			if err == nil && d.Verdict == "replace" && !d.edited && json.Valid(d.Arguments) {
+			switch {
+			case err != nil || d.Verdict != "replace" || d.edited:
+			case d.Change:
+				d, err = a.takingText(call, d)
+			case json.Valid(d.Arguments):
 				d, err = a.replacing(call, d)
 			}
 			if call.gating.unfit = d.unfit; d.unfit != nil {

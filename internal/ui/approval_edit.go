@@ -2,12 +2,16 @@ package ui
 
 import (
 	"encoding/json"
+	"errors"
+	"fmt"
+	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/erdajt/wraith/internal/contextual"
+	"github.com/erdajt/wraith/internal/editor"
 	"github.com/erdajt/wraith/internal/plugin"
 	"github.com/erdajt/wraith/internal/session"
 )
@@ -28,6 +32,58 @@ type savedEdit struct {
 	arguments  json.RawMessage
 	definition plugin.ToolDefinition
 	settings   runSettings
+}
+
+// savedText is what the user made of the text a call would write, and the file and the arguments they saw it with.
+type savedText struct {
+	target    string
+	before    session.FileState
+	arguments json.RawMessage
+	content   string
+}
+
+// takingText takes over the text the user saved for the change of a call. one that is what the file already holds
+// leaves nothing to write.
+func (a *App) takingText(call *pendingCall, d decision) (decision, error) {
+	text, c := call.gating.text, call.prepared.change
+	if text == nil || c == nil || !d.Asked || len(d.Arguments) != 0 {
+		return decision{}, nil
+	}
+	if call.gating.edits++; call.gating.edits > gateEdits {
+		return d, errors.New("its text was changed too often")
+	}
+	if c.before.State.Exists && text.content == string(c.before.Data) {
+		return decision{Verdict: "deny", Asked: true, failed: errors.New("the user set the text back to what the file already held: nothing was changed")}, nil
+	}
+	call.gating.saved = &savedEdit{call.Arguments, call.prepared.definition, call.prepared.runSettings}
+	d.Arguments, d.edited = call.Arguments, true
+	return d, nil
+}
+
+// layText puts the text the user saved in place of the one a tool would write, as long as it is for the same request
+// and the file is as they saw it. otherwise it stays in a file of its own.
+func (a *App) layText(call *pendingCall) error {
+	text, c := call.gating.text, call.prepared.change
+	if text == nil {
+		return nil
+	}
+	same := sameArguments(text.arguments, call.Arguments)
+	if c != nil && same && text.target == c.target && text.before == c.before.State {
+		c.Content, c.edited = text.content, true
+		return nil
+	}
+
+	call.gating.text = nil
+	why := "the request was changed after your edit"
+	var err error
+	if same {
+		err = fmt.Errorf("%s changed while the change waited: read it again before you change it", a.pathShown(text.target))
+		why = err.Error()
+	}
+	if file, failed := editor.Prepare(filepath.Join(a.Paths.Cache, "edits"), filepath.Ext(text.target), text.content); failed == nil {
+		a.keepEdit(file, why)
+	}
+	return err
 }
 
 // unfitEdit is what the user made of a call that cannot run like that. a gate gets it back to let them go on with it.

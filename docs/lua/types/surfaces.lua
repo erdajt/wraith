@@ -253,14 +253,15 @@ function wraith.regions.delete(id, expected) end
 ---@field id? string defaults to the one-based item position as text
 ---@field label string
 ---@field detail? string
----@field view? {title: string, text: string} choosing the item shows this text in full and returns to it. only inside a call
----@field edit? Wraith.EditText choosing the item opens this text in the user's editor; a changed one answers as text. only inside a call, behind wraith.capabilities.editor_open
+---@field view? {title: string, text: string}|{title: string, change: true} choosing the item shows this text in full and returns to it. only inside a call
+---@field edit? Wraith.EditText|{change: true} choosing the item opens this text in the user's editor; a changed one answers as text. only inside a call, behind wraith.capabilities.editor_open
 ---@class Wraith.DialogOptions
 ---@field title? string at most 256 bytes
 ---@field hint? string at most 128 bytes; what the keys do, in place of the usual line. only inside a call
 ---@field label? string at most 64 bytes; names the dialog while it waits. only inside a call, behind wraith.capabilities.dialog_questions
 ---@field row? string at most 1 KiB; the dialog waits as this line of the conversation and opens when the user asks. only inside a call
 ---@class Wraith.SelectOptions: Wraith.DialogOptions
+---@field enter? string id of an item with a view or an edit that enter on the row chooses at once. only inside a call, behind wraith.capabilities.tool_change
 ---@field safe? string id of the item to start on when the dialog had to wait and opens by itself. only inside a call
 ---@field body? {lines: string[], spans?: Wraith.Span[]} what the choice is about, at most 200 lines and 256 KiB. only inside a call
 ---@class Wraith.InputOptions: Wraith.DialogOptions
@@ -272,6 +273,7 @@ function wraith.regions.delete(id, expected) end
 ---@field index? integer one-based original selected item position
 ---@field item_id? string accepted selection identity
 ---@field text? string what the user made of the text of an item with edit
+---@field edited? true the user changed the text of an item that edits the change of the call
 ---@field reason? string cancellation reason
 ---@class Wraith.UIAPI
 wraith.ui = wraith.ui or {}

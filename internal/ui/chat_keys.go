@@ -87,6 +87,9 @@ func (a *App) chatKey(k tea.KeyMsg) tea.Cmd {
 			if len(lines) > 0 && lines[a.chatCursor].Section == "waiting" {
 				held, change := a.held, a.offered()
 				cmd := a.openRow()
+				if d := held.asksFor(); d != nil && d.spec.Enter != "" && a.asking() == d {
+					return tea.Batch(cmd, held.answer(a.popup, d.spec.Enter))
+				}
 				if held != nil && a.held == nil && change != nil && a.offered() == change && a.popup.asks("change") {
 					return a.changeAction("edit")
 				}

@@ -49,10 +49,16 @@ func (a *App) askedIn(invocation string) *conversation {
 // askInCall makes the dialog of a package a question of the conversation. one that follows from an answer takes the
 // place of the dialog before it, so that nothing else gets in between.
 func (a *App) askInCall(runtime *plugin.Runtime, spec plugin.Dialog) tea.Cmd {
+	refuse := func(reason string) tea.Cmd {
+		return a.submitPluginDecision(pluginDecisionMsg{runtime: runtime, dialog: spec, data: map[string]any{"cancelled": true, "reason": reason}})
+	}
+	if spec.OfChange() && a.taken().prepared.change == nil {
+		return refuse("the call changes no file")
+	}
 	before := a.asking()
 	follows := before != nil && before.answered && before.spec.Invocation == spec.Invocation
 	if a.held != nil || a.popup != nil && a.popup.Asks != nil && !follows {
-		return a.submitPluginDecision(pluginDecisionMsg{runtime: runtime, dialog: spec, data: map[string]any{"cancelled": true, "reason": "busy"}})
+		return refuse("busy")
 	}
 
 	q := a.packageQuestion(&packageDialog{runtime: runtime, spec: spec})
@@ -85,15 +91,29 @@ func (a *App) packageQuestion(d *packageDialog) *question {
 			}
 			index := slices.IndexFunc(d.spec.Items, func(i plugin.DialogItem) bool { return i.ID == choice })
 			chosen := map[string]any{"value": d.spec.Items[index].Label, "item_id": choice, "index": index + 1}
-			if text := d.spec.Items[index].Edit; text != nil {
+			call := a.taken()
+			if text := d.spec.Items[index].Edit; text != nil && text.Change {
+				change := *call.prepared.change
+				edit := a.editFromDialog(d, plugin.EditText{Text: change.Content}, func(edited editedText) tea.Cmd {
+					call.gating.text = &savedText{change.target, change.before.State, call.Arguments, edited.text}
+					chosen["edited"] = true
+					return answerWith(chosen, edited.file)
+				})
+				edit.change = &change
+				return a.within(a.shown, func() tea.Cmd { return a.editForPackage(edit) })
+			} else if text != nil {
 				return a.within(a.shown, func() tea.Cmd {
-					return a.editForPackage(a.editFromDialog(d, *text, func(edited editedText) tea.Cmd {
+					return a.editForPackage(a.editFromDialog(d, text.EditText, func(edited editedText) tea.Cmd {
 						chosen["text"] = edited.text
 						return answerWith(chosen, edited.file)
 					}))
 				})
 			}
-			if view := d.spec.Items[index].View; view != nil {
+			if view := d.spec.Items[index].View; view != nil && view.Change {
+				c := call.prepared.change
+				a.showDiff(view.Title+" · :q returns to the choices", string(c.before.Data), c.Content)
+				return nil
+			} else if view != nil {
 				a.showPreview("question-preview", view.Title+" · :q returns to the choices", view.Text)
 				return nil
 			}

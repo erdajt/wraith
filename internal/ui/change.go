@@ -161,7 +161,8 @@ func (a *App) changeAsks(target string) (bool, string) {
 }
 
 // approveChange is the hook that puts a proposed change to whoever decides on it: nobody, or the user. it comes last
-// and works out a change that was not prepared as the hooks before it left it, so what is decided on is what is written.
+// and works out a change that was not prepared as the hooks before it left it, so what is decided on is what is
+// written.
 func (a *App) approveChange(_ context.Context, reply toolReplyMsg, settle func(toolReplyMsg, decision, error) tea.Cmd) tea.Cmd {
 	c := reply.change
 	if c == nil {

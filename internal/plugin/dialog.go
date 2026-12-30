@@ -13,18 +13,26 @@ import (
 
 // DialogItem retains selection identity independently of its filtered display position. choosing one with a view shows
 // that text and answers nothing, one with an edit opens that text in the editor and answers with what was made of it.
+// either may name the change of the call in place of a text.
 type DialogItem struct {
 	ID     string      `json:"id"`
 	Label  string      `json:"label"`
 	Detail string      `json:"detail,omitempty"`
 	View   *DialogView `json:"view,omitempty"`
-	Edit   *EditText   `json:"edit,omitempty"`
+	Edit   *DialogEdit `json:"edit,omitempty"`
+}
+
+// DialogEdit is a text the user can edit instead of choosing.
+type DialogEdit struct {
+	EditText
+	Change bool `json:"change"`
 }
 
 // DialogView is a text the user can read in full before choosing.
 type DialogView struct {
-	Title string `json:"title"`
-	Text  string `json:"text"`
+	Title  string `json:"title"`
+	Text   string `json:"text"`
+	Change bool   `json:"change"`
 }
 
 // DialogBody is what a choice is about, shown above the items.
@@ -35,7 +43,8 @@ type DialogBody struct {
 
 // Dialog describes an owned select or input request without retaining Lua values in the UI. the last fields are for one
 // inside a call, which waits for the user: Label names it while it waits, Row is its line when it opens only on demand,
-// Safe the item it starts on when it opens by itself, Hint what the keys do and Body what the choice is about.
+// Safe the item it starts on when it opens by itself, Enter the one a key on the line chooses at once, Hint what the
+// keys do and Body what the choice is about.
 type Dialog struct {
 	Invocation       string
 	ID, Owner, Lease string
@@ -43,13 +52,19 @@ type Dialog struct {
 	Initial          string
 	Items            []DialogItem
 	Label, Row, Safe string
+	Enter            string
 	Hint             string
 	Body             DialogBody
 }
 
 // OfCall reports whether a dialog names something only one inside a call has.
 func (d Dialog) OfCall() bool {
-	return d.Label+d.Row+d.Safe+d.Hint != "" || len(d.Body.Lines) > 0 || slices.ContainsFunc(d.Items, func(i DialogItem) bool { return i.View != nil || i.Edit != nil })
+	return d.Label+d.Row+d.Safe+d.Enter+d.Hint != "" || len(d.Body.Lines) > 0 || slices.ContainsFunc(d.Items, func(i DialogItem) bool { return i.View != nil || i.Edit != nil })
+}
+
+// OfChange reports whether a dialog shows or edits the change of its call.
+func (d Dialog) OfChange() bool {
+	return slices.ContainsFunc(d.Items, func(i DialogItem) bool { return i.View != nil && i.View.Change || i.Edit != nil && i.Edit.Change })
 }
 
 // dialogText rejects terminal controls before values enter an interactive frame.
@@ -113,10 +128,13 @@ func parseDialog(L *lua.LState, kind string) (Dialog, error) {
 					viewed += len(item.View.Text)
 				}
 				if edit := fields.RawGetString("edit"); edit != lua.LNil {
-					item.Edit = &EditText{}
+					item.Edit = &DialogEdit{}
 					decodeTypedValue(L, edit, item.Edit)
 					if err := item.Edit.Validate(); err != nil {
 						return dialog, err
+					}
+					if item.Edit.Change && item.Edit.EditText != (EditText{}) {
+						return dialog, errors.New("an edit takes a text or change, not both")
 					}
 					if item.View != nil {
 						return dialog, errors.New("an item is viewed or edited, not both")
@@ -184,6 +202,11 @@ func parseDialog(L *lua.LState, kind string) (Dialog, error) {
 			if failure == nil && !slices.ContainsFunc(dialog.Items, func(i DialogItem) bool { return i.ID == dialog.Safe }) {
 				failure = errors.New("safe names no item of the dialog")
 			}
+		case "enter":
+			dialog.Enter, failure = dialogText(value, "enter item id", 256, false)
+			if failure == nil && !slices.ContainsFunc(dialog.Items, func(i DialogItem) bool { return i.ID == dialog.Enter && (i.View != nil || i.Edit != nil) }) {
+				failure = errors.New("enter names no item with a view or an edit")
+			}
 		default:
 			failure = fmt.Errorf("unknown dialog option: %s", key.String())
 		}
@@ -195,11 +218,11 @@ func parseDialog(L *lua.LState, kind string) (Dialog, error) {
 func parseDialogView(value lua.LValue) (*DialogView, error) {
 	fields, ok := value.(*lua.LTable)
 	if !ok {
-		return nil, errors.New("item view must be a table with title and text")
+		return nil, errors.New("item view must be a table with title and text or change")
 	}
 	var invalid error
 	fields.ForEach(func(key, _ lua.LValue) {
-		if key != lua.LString("title") && key != lua.LString("text") {
+		if key != lua.LString("title") && key != lua.LString("text") && key != lua.LString("change") {
 			invalid = fmt.Errorf("unknown view field: %q", key.String())
 		}
 	})
@@ -210,8 +233,14 @@ func parseDialogView(value lua.LValue) (*DialogView, error) {
 	if err != nil {
 		return nil, err
 	}
+	if fields.RawGetString("change") == lua.LTrue && fields.RawGetString("text") == lua.LNil {
+		return &DialogView{Title: title, Change: true}, nil
+	}
 	text, err := dialogText(fields.RawGetString("text"), "view text", 1<<20, true)
-	return &DialogView{title, text}, err
+	if err == nil && fields.RawGetString("change") != lua.LNil {
+		err = errors.New("a view takes a text or change = true, not both")
+	}
+	return &DialogView{Title: title, Text: text}, err
 }
 
 // parseDialogBody reads styled lines under the limits of a region.

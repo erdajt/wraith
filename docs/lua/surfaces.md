@@ -215,6 +215,8 @@ end)
 - `body = { lines, spans }` is what the choice is about, with the [spans](#styles-and-text) of a buffer. it is drawn above the items, wrapped without losing a character, and cut with a count of what is missing where the screen has no room. private values in it are coloured as such.
 - `view = { title, text }` on an item shows a text in full, with search and selection, when the item is chosen. leaving it returns to the item. your callback does not hear of it.
 - `edit = { text, language }` on an item, behind `wraith.capabilities.editor_open`, opens a text of at most 512 KiB in the user's editor when the item is chosen. a changed text answers the dialog with the item and `ctx.data.text`. when nothing was changed or the editor failed, the dialog stays and your callback does not hear of it. an item has a `view` or an `edit`, and the texts of a dialog take at most 1 MiB together.
+- `view = { title, change = true }` and `edit = { change = true }`, behind `wraith.capabilities.tool_change`, are for a call whose tool [named the file it changes](extensions.md#looking-before-a-call-is-decided-on). the first shows the file before and after side by side. the second opens the new text, up to 1 MiB, in a file with the extension of the real one; when it was changed the dialog is answered with `edited = true`, and the workspace keeps the text until a gate takes it with `change = true`. for any other call the dialog is cancelled with a `reason`.
+- `enter` names an item with a `view` or an `edit` that enter on the `row` chooses at once.
 - `hint` replaces the line that says what the keys do.
 
 items with the ids `yes` and `no` are also chosen with `y` and `n`, wherever the cursor is.

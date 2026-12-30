@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -21,10 +22,11 @@ const editKind = "editor.open"
 const maxEdited = 640 << 10
 
 // packageEdit is a text of a package on its way through the user's editor. asks is the dialog of a call it was opened
-// from. the package gets the text only while wanted holds; done takes the outcome, and the file goes when the
-// callback that got the text is through.
+// from, and change is set when the text is what the call would write. the package gets the text only while wanted
+// holds; done takes the outcome, and the file goes when the callback that got the text is through.
 type packageEdit struct {
 	text    plugin.EditText
+	change  *fileChange
 	asks    *packageDialog
 	session string
 	ctx     context.Context
@@ -101,7 +103,11 @@ func (a *App) openPackageEdit() tea.Cmd {
 	}
 
 	a.packageEdit = nil
-	file, err := editor.Prepare(filepath.Join(a.Paths.Cache, "edits"), editor.Extension(edit.text.Language), edit.text.Text)
+	extension := editor.Extension(edit.text.Language)
+	if edit.change != nil {
+		extension = filepath.Ext(edit.change.target)
+	}
+	file, err := editor.Prepare(filepath.Join(a.Paths.Cache, "edits"), extension, edit.text.Text)
 	if err != nil {
 		return edit.end(editedText{err: queryFailure{"failed", err.Error()}})
 	}
@@ -138,6 +144,10 @@ func (a *App) receivePackageEdit(m packageEditedMsg) tea.Cmd {
 	result.text, result.changed, result.err = m.edit.file.Result(m.exit)
 	if result.err != nil {
 		result.err = editFailure(result.err)
+	} else if m.edit.change != nil {
+		if len(result.text) > changeLimit {
+			result.err = queryFailure{"too_large", fmt.Sprintf("the new text is larger than %d kib", changeLimit>>10)}
+		}
 	} else if err := (plugin.EditText{Text: result.text}).Validate(); err != nil {
 		result.err = editFailure(err)
 	} else if encoded, _ := json.Marshal(result.text); len(encoded) > maxEdited {
@@ -146,10 +156,15 @@ func (a *App) receivePackageEdit(m packageEditedMsg) tea.Cmd {
 	if !m.edit.wanted() || m.edit.ctx.Err() != nil {
 		result.err = queryFailure{"cancelled", "the extension no longer waits for the edit"}
 	}
-	if before := m.edit.text.Text; !strings.HasSuffix(before, "\n") {
-		result.text = strings.TrimSuffix(result.text, "\n")
+	before := m.edit.text.Text
+	if m.edit.change != nil {
+		result.changed = strings.TrimSuffix(result.text, "\n") != strings.TrimSuffix(before, "\n")
+	} else {
+		if !strings.HasSuffix(before, "\n") {
+			result.text = strings.TrimSuffix(result.text, "\n")
+		}
+		result.changed = result.changed && result.text != before
 	}
-	result.changed = result.changed && result.text != m.edit.text.Text
 	if result.err != nil {
 		a.keepEdit(result.file, result.err.Error())
 	}

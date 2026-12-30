@@ -96,6 +96,7 @@ function wraith.hooks.remove(id) end
 ---@field text? string what the assistant is told of a refusal
 ---@field shown? string what the row says instead of text
 ---@field arguments? table with replace
+---@field change? true with replace and asked, in place of arguments: the text the user saved for the change of this call. behind wraith.capabilities.tool_change
 ---@field asked? boolean the user decided on this call
 ---@field hidden? boolean with allow: the assistant is not shown what the command or job returns
 ---@field rest? boolean with allow: the turn waits for the user after this call. behind wraith.capabilities.tool_rest
