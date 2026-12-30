@@ -34,6 +34,7 @@ type WorkspaceOptions struct {
 	After      int    `json:"after"`
 	Regex      bool   `json:"regex"`
 	IgnoreCase bool   `json:"ignore_case"`
+	Shared     bool   `json:"shared"`
 
 	Command     string            `json:"command"`
 	Shell       string            `json:"shell"`
@@ -94,7 +95,7 @@ var workspaceFields = map[string]string{
 	"sessions.words":    "",
 	"jobs.list":         "session directory cursor limit",
 	"jobs.get":          "id session",
-	"jobs.output":       "id session revision from pattern regex ignore_case before after limit",
+	"jobs.output":       "id session revision from pattern regex ignore_case before after limit shared",
 	"jobs.stop":         "id session",
 	"jobs.forget":       "id",
 	"jobs.start":        "command shell directory environment title timeout_ms share_output data writes",
@@ -133,6 +134,9 @@ func (q WorkspaceQuery) Validate() error {
 	}
 	if job && o.ID == "" {
 		return errors.New("command id is required")
+	}
+	if o.Shared && o.Session == "" {
+		return errors.New("shared output is read for a session")
 	}
 	if (q.Kind == "terminals.text" || q.Kind == "terminals.paste") != (o.Buffer != "") || len(o.Buffer) > 256 {
 		return errors.New("a terminal is named by its buffer id")

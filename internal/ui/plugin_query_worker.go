@@ -21,7 +21,8 @@ import (
 )
 
 // workspaceQueryInput is what a workspace query reads outside the ui loop. assistant marks a query made by a tool
-// answered in place: the model reads its result, so it is held to what the model may read, values as references.
+// answered in place or for a conversation: the model reads its result, so it is held to what the model may read, values
+// as references.
 type workspaceQueryInput struct {
 	query     plugin.WorkspaceQuery
 	runtime   *plugin.Runtime
@@ -205,6 +206,9 @@ func (input workspaceQueryInput) job(ctx context.Context, directory string) (any
 	}
 	metadata := input.metadata(record)
 	if input.query.Kind == "jobs.get" {
+		if path := sharedFile(input.history, record); path != "" {
+			metadata["output_file"] = path
+		}
 		return metadata, nil
 	}
 	if input.assistant && (!record.ShareOutput || record.OutputHidden) {

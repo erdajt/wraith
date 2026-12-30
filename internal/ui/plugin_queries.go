@@ -101,6 +101,13 @@ func (a *App) startWorkspaceQuery(runtime *plugin.Runtime, query plugin.Workspac
 	if call := a.callOf(query); call != nil && strings.HasPrefix(query.Kind, "jobs.") {
 		input.query.Options.Session, input.query.Options.Directory = call.session, ""
 		input.assistant, input.variables = true, call.variables
+	} else if query.Options.Shared {
+		owner := a.conversationOf(query.Options.Session)
+		if owner == nil {
+			cancel()
+			return a.deliverWorkspaceQuery(workspaceQueryMsg{state: state, data: workspaceQueryResult(query, nil, missing("that conversation is not open"))})
+		}
+		input.assistant, input.variables = true, owner.Variables
 	}
 	if job := query.Kind == "jobs.get" || query.Kind == "jobs.output" || query.Kind == "jobs.stop"; job && input.query.Options.Session != "" {
 		id, err := a.resolveJob(input.query.Options.Session, query.Options.ID)

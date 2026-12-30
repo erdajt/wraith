@@ -31,7 +31,7 @@ all methods take an options table and callback, then return an opaque query ID. 
 | `sessions.words` | none | [what the user asked for](#ask-the-model), inside a gate |
 | `jobs.list` | `session`, `directory`, `cursor`, `limit` | paged command metadata and live jobs |
 | `jobs.get` | `id`, `session` | one command's metadata |
-| `jobs.output` | `id`, `session`, `revision`, `from`, `pattern`, `regex`, `ignore_case`, `before`, `after`, `limit` | bounded output page and command metadata |
+| `jobs.output` | `id`, `session`, `revision`, `from`, `pattern`, `regex`, `ignore_case`, `before`, `after`, `limit`, `shared` | bounded output page and command metadata |
 | `jobs.start` | `command`, `shell`, `directory`, `environment`, `title`, `timeout_ms`, `share_output`, `data`, `writes` | the id of the job it started |
 | `jobs.forget` | `id` | the id of an ended job of the package that nobody is to be told about |
 | `conversations.tell` | `session`, `text`, `shown`, `detail`, `facts`, `wake`, `key` or `job` | `told` or `known`, once the conversation is saved with it |
@@ -97,7 +97,7 @@ stored session reads enforce the active directory. `sessions.get` can explicitly
 
 ## commands and output
 
-command metadata includes `id`, `session`, `directory`, `command`, `shell`, `source`, `started`, `finished`, `status`, `exit_code`, `error`, `stopped`, `background`, `agent`, `share_output`, `output_hidden`, `observed_bytes`, `captured_bytes`, `truncated` and `revision`. metadata excludes captured output and private environment assignments.
+command metadata includes `id`, `session`, `directory`, `command`, `shell`, `source`, `started`, `finished`, `status`, `exit_code`, `error`, `stopped`, `background`, `agent`, `share_output`, `output_hidden`, `observed_bytes`, `captured_bytes`, `truncated` and `revision`. metadata excludes captured output and private environment assignments. `jobs.get` adds `output_file`, behind `wraith.capabilities.jobs_file`, the path of the file with the whole output, for a job that shares it: the assistant may be told where to look for what a page left out.
 
 `jobs.get` and `jobs.output` resolve live jobs before saved records. commands belonging to the current session remain readable when their execution directory differs. other-session commands must match the active directory.
 
@@ -237,7 +237,7 @@ behind `wraith.capabilities.assistant_queries`, a job query made inside a tool t
 - private values come back as references, in the output lines and in the record's `command`, `title`, `label`, `error` and `directory`.
 - a pattern is matched against the lines as the assistant is shown them, after private values became references. a reference in the pattern finds its lines, and a pattern cannot test a guess at a private value.
 
-a callback that outlives the call, such as one fired by a timer after the tool has answered, is an ordinary local read again.
+a callback that outlives the call, such as one fired by a timer after the tool has answered, is an ordinary local read again. add `shared = true` to `jobs.output`, behind `wraith.capabilities.jobs_shared`, when what you read there is for the assistant all the same, for example to [tell](#tell-a-conversation) it how a job ended. name the `session`: the read is then held to the same rules for that conversation, which has to be open.
 
 ## ask the model
 

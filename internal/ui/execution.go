@@ -328,12 +328,17 @@ func (a *App) receipt(record runner.Record) session.Message {
 }
 
 // outputFile returns the path of a job's raw output file when the model may be told about it.
-// hidden output is never advertised, and neither is a file the filesystem could not provide.
 func (a *App) outputFile(record runner.Record) string {
+	return sharedFile(a.history(), record)
+}
+
+// sharedFile names the file with the raw output of a job. hidden output is never advertised, and neither is a file the
+// filesystem could not provide.
+func sharedFile(history runner.History, record runner.Record) string {
 	if record.OutputHidden || !record.ShareOutput {
 		return ""
 	}
-	path := a.history().OutputPath(record.ID)
+	path := history.OutputPath(record.ID)
 	if _, err := os.Stat(path); err != nil {
 		return ""
 	}

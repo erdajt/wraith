@@ -122,6 +122,7 @@ function wraith.sessions.words(options, callback) end
 ---@field captured_bytes integer
 ---@field truncated boolean
 ---@field revision string
+---@field output_file? string from jobs.get, the file with the whole output of a job that shares it; behind wraith.capabilities.jobs_file
 ---@class Wraith.OutputStats
 ---@field observed_bytes integer
 ---@field prefix_bytes integer
@@ -168,6 +169,7 @@ function wraith.sessions.words(options, callback) end
 ---@field before? integer 0..10
 ---@field after? integer 0..10
 ---@field limit? integer default 80, maximum 200
+---@field shared? boolean read what the assistant of the session may read; behind wraith.capabilities.jobs_shared
 
 ---@class Wraith.JobsAPI
 wraith.jobs = wraith.jobs or {}

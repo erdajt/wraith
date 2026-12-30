@@ -602,3 +602,42 @@ func TestNoEventNamesAJobBeforeItsPackageKnowsTheID(t *testing.T) {
 		t.Fatal("the job was never named")
 	}
 }
+
+// TestAPackageReadsOutputAsTheAssistantMay outside of any call: private values are references, what the user withheld and
+// what belongs to another conversation stay unread, and only a shared job names the file with its output.
+func TestAPackageReadsOutputAsTheAssistantMay(t *testing.T) {
+	a := fixture(t)
+	loadPlugins(t, a, `
+wraith.commands.create("peek", function(ctx)
+ local id, session = ctx.argument:match("^(%S+) (%S+)$")
+ wraith.jobs.output({ id = id, session = session, shared = true }, function(read)
+  wraith.jobs.get({ id = id }, function(job)
+   local seen = read.data.ok and read.data.result.page.lines[1].text .. "|" .. read.data.result.record.command or read.data.error.code
+   wraith.notify("seen " .. seen .. "|" .. (job.data.ok and tostring(job.data.result.output_file) or "none"))
+  end)
+ end)
+end)
+wraith.commands.create("alone", function() wraith.jobs.output({ id = string.rep("a", 24), shared = true }, function() end) end)`)
+	a.environmentCommand("set TARGET=first.example", false)
+	a.popup = nil
+	shared, withheld, gone := ran(t, a, a.Session.ID, "echo at first.example", false), ran(t, a, a.Session.ID, "echo secret words", true), session.ID()
+	runWorkspace(t, a, nil, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+		running := func(j runner.Job) bool { return j.Record.Finished.IsZero() }
+		if err := settled(ctx, loop, func() bool { return !slices.ContainsFunc(a.jobs.Snapshot(), running) }); err != nil {
+			return err
+		}
+		for _, c := range []struct{ id, session, want string }{
+			{shared, a.Session.ID, "seen at wraith::TARGET|echo at wraith::TARGET|" + a.history().OutputPath(shared)},
+			{withheld, a.Session.ID, "seen withheld|nil"},
+			{shared, gone, "seen not_found|"},
+		} {
+			loop(func() tea.Cmd { return a.runCommand("peek " + c.id + " " + c.session) })
+			if err := settled(ctx, loop, func() bool { return strings.HasPrefix(a.notice, c.want) }); err != nil {
+				t.Errorf("%q is not %q", a.notice, c.want)
+				return err
+			}
+		}
+		loop(func() tea.Cmd { return a.runCommand("alone") })
+		return settled(ctx, loop, func() bool { return strings.Contains(a.notice, "shared output is read for a session") })
+	})
+}
