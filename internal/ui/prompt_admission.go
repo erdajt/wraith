@@ -117,7 +117,7 @@ func (a *App) promptCandidate(directAt int, extra string) (candidate session.Ses
 	if extra != "" {
 		candidate.Add(session.Message{Role: "user", Content: extra})
 		if candidate.Title == "untitled" {
-			candidate.Title = firstWords(extra)
+			candidate.Title = firstWords(a.Variables.Redact(extra))
 		}
 	}
 	if directAt >= 0 {

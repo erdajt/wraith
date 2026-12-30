@@ -74,11 +74,11 @@ func (a *App) finishTitle(m titleMsg) tea.Cmd {
 	if a.titling == m.id {
 		a.titling = ""
 	}
-	title := titleFrom(m.reply)
+	title := titleFrom(a.Variables.Redact(m.reply))
 	if m.err != nil || title == "" || a.Session.ID != m.id || a.Session.Named {
 		return nil
 	}
-	a.Session.Title, a.Session.Named = a.Variables.Redact(title), true
+	a.Session.Title, a.Session.Named = title, true
 	if err := a.Store.Save(a.Session); err != nil {
 		a.notice = "save failed: " + err.Error()
 	}

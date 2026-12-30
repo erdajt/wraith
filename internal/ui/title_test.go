@@ -104,9 +104,17 @@ func TestTitleFrom(t *testing.T) {
 }
 
 // TestATitleIsOneLine keeps a prompt of several lines from giving the conversation a title with a line break,
-// which a region that shows the title cannot hold.
+// which a region that shows the title cannot hold, and hides a private value before it is cut.
 func TestATitleIsOneLine(t *testing.T) {
 	a := fixture(t)
+	secret := strings.Repeat("private", 20)
+	private(a, "TARGET="+secret)
+	a.queued = []string{"look at " + secret}
+	waiting := session.New(a.Session.Model)
+	a.takeQueued(&waiting)
+	if a.queued = nil; waiting.Title != "look at wraith::TARGET" {
+		t.Fatalf("a title holds a part of a private value: %q", waiting.Title)
+	}
 	a.Session.Title = "fix this:\n\tpanic: nil map"
 	if got := firstWords("fix this:\n\tpanic: nil map"); got != "fix this: panic: nil map" {
 		t.Fatalf("the first words kept their break: %q", got)

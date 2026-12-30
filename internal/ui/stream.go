@@ -159,7 +159,7 @@ func (a *App) takeQueued(candidate *session.Session) bool {
 	for _, text := range a.queued {
 		candidate.Add(session.Message{Role: "user", Content: text})
 		if candidate.Title == "untitled" {
-			candidate.Title = firstWords(text)
+			candidate.Title = firstWords(a.Variables.Redact(text))
 		}
 	}
 	return len(a.queued) > 0
