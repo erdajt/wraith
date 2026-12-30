@@ -110,7 +110,7 @@ end
 
 `shell.outline(source)`, behind `wraith.capabilities.shell_outline`, returns the same and does not stop at what a shell may read in another way: a carriage return, more words, a line continued after `$` or a `coproc`. source with more than 16384 words and commands is refused. use it to see which files a command names, never to decide whether it may run.
 
-`shell.writes(source)`, behind `wraith.capabilities.shell_writes`, lists the files a command names as places it writes to: by a redirection, `tee` or `sed` in place. it is for `writes` in [`jobs.start`](workspace.md). a path the shell computes is left out, and so is a relative one after the command changed its directory. it is what the command says and not all that it does, so never decide by it whether a command may run.
+`shell.writes(source)`, behind `wraith.capabilities.shell_writes`, lists the files a command names as places it writes to: by a redirection, `tee` or `sed` in place. an unquoted `~` at the start of one is written out as the home directory. it is for `writes` in [`jobs.start`](workspace.md). a path the shell computes is left out, and so is a relative one after the command changed its directory. it is what the command says and not all that it does, so never decide by it whether a command may run.
 
 | field of a command | meaning |
 | --- | --- |

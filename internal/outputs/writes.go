@@ -17,11 +17,12 @@ func Writes(command, home string) []string {
 		return nil
 	}
 	var paths []string
-	moved := false
+	moved, known := false, map[string]bool{}
 	add := func(path string) {
-		if path == "" || path == "-" || strings.HasPrefix(path, "/dev/") || strings.HasPrefix(path, "/proc/") || slices.Contains(paths, path) {
+		if path == "" || path == "-" || strings.HasPrefix(path, "/dev/") || strings.HasPrefix(path, "/proc/") || known[path] {
 			return
 		}
+		known[path] = true
 		paths = append(paths, path)
 	}
 	named := func(word shell.Word) (string, bool) {

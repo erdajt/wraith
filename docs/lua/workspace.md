@@ -104,7 +104,7 @@ command metadata includes `id`, `session`, `directory`, `command`, `shell`, `sou
 
 pass `session` to name the conversation a job must belong to; any other job answers `not_found`. the `id` may then be the first six characters or more of the job's id, which the host completes when exactly one job of that conversation begins with them, or the session id of a conversation that one started, which stands for the job that conversation works for.
 
-`jobs.start`, behind `wraith.capabilities.jobs_start`, runs a command as a job and answers with `{ id, share_output }` once it started. the job belongs to the conversation whose call the tool is answering. started anywhere else, also in a gate, a `prepare` or an event handler, it belongs to the one on screen. it is listed in `/jobs`, keeps its output in a file, counts toward `execution.max_jobs`, goes on after `/reload` and ends when wraith quits. use `wraith.process.start` for a process that belongs to the package and its load instead.
+`jobs.start`, behind `wraith.capabilities.jobs_start`, runs a command as a job and answers with `{ id, share_output }` once it started. the job belongs to the conversation whose call the tool is answering. started anywhere else, also in a gate or an event handler, it belongs to the one on screen. a `prepare` cannot start one, as its call may still be declined. it is listed in `/jobs`, keeps its output in a file, counts toward `execution.max_jobs`, goes on after `/reload` and ends when wraith quits. use `wraith.process.start` for a process that belongs to the package and its load instead.
 
 ```lua
 wraith.jobs.start({ command = "go test ./...", title = "test everything",
