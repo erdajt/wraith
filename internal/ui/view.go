@@ -60,7 +60,11 @@ func (a *App) view() string {
 		a.overlay(rows, regionLines(region, g.promptText.width, g.promptText.height, p), g.promptText.x, g.promptText.y)
 	}
 
-	if g.noticeRow >= 0 {
+	if long := a.longNotice(); g.noticeRow >= 0 && len(long) > 0 {
+		for y, line := range long {
+			rows[g.noticeRow+y] = base(p, "  "+ink(p.Accent, a.noticeText(line, p)), w)
+		}
+	} else if g.noticeRow >= 0 {
 		notice, from, to := a.workspaceNotice(p, fading)
 		clipped := ansi.Truncate(notice, w-4, "…")
 		if ansi.StringWidth(notice) > w-4 {
@@ -121,6 +125,24 @@ func (a *App) view() string {
 	}
 	a.regionFrame = slices.DeleteFunc(a.regionFrame, func(hit regionHit) bool { return !a.validRegionHit(hit) })
 	return strings.Join(rows, "\n")
+}
+
+// longNotice is a notice that is wider than the screen in up to three rows, fewer where the screen is low. one that
+// shares its row with work or with calls that wait stays in that row.
+func (a *App) longNotice() []string {
+	v, most := a.shown, min(3, (a.height-12)/4)
+	if most < 2 || ansi.StringWidth(v.notice) <= a.width-4 || v.busy || a.loading || a.retained != "" || a.waiting() != "" || a.activity(v).fallback != "" {
+		return nil
+	}
+	text := strings.ReplaceAll(clean(v.notice), "\n", " ")
+	if !a.Config.Tips {
+		text = untipped(text)
+	}
+	rows := strings.Split(ansi.Wrap(text, a.width-4, ""), "\n")
+	if len(rows) > most {
+		rows = append(rows[:most-1], ansi.Truncate(rows[most-1], a.width-5, "")+"…")
+	}
+	return rows
 }
 
 // workspaceNotice formats the shown conversation even while a background callback owns the loop.

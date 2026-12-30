@@ -21,9 +21,9 @@ func (a *App) withheld() string {
 func (a *App) refusesToSend() bool {
 	reason := a.withheld()
 	if reason != "" && a.pluginManifest.Installing {
-		a.notice = "nothing is sent yet · " + clean(reason)
+		a.notice = "nothing is sent yet · " + clean(scriptFault(reason))
 	} else if reason != "" {
-		a.notice = "nothing is sent · try :reload or :bare · " + clean(reason)
+		a.notice = "nothing is sent · try :reload or :bare · " + clean(scriptFault(reason))
 	}
 	return reason != ""
 }

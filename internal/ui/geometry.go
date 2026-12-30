@@ -60,7 +60,7 @@ func (a *App) geometry() workspaceGeometry {
 		g.commandRow = g.chromeTop
 	}
 	if notice {
-		g.chromeTop--
+		g.chromeTop -= max(1, len(a.longNotice()))
 		g.noticeRow = g.chromeTop
 	}
 

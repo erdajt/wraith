@@ -184,3 +184,23 @@ func TestCompletionStaysAboveActiveChromeAndBottomPrompt(t *testing.T) {
 		}
 	}
 }
+
+// TestALongNoticeIsReadWhole over up to three rows where there is room, and beside work in one row.
+func TestALongNoticeIsReadWhole(t *testing.T) {
+	a := fixture(t)
+	a.width, a.height, a.Config.Tips = 80, 24, false
+	a.notice = "nothing is sent · " + strings.Repeat("word ", 20) + "init.lua:3: the end"
+	body, bottom := a.geometry().body.height, a.geometry().chromeTop
+	view := strings.Join(strings.Fields(ansi.Strip(a.View())), " ")
+	if !strings.Contains(view, a.notice) {
+		t.Fatalf("the notice is cut:\n%s", ansi.Strip(a.View()))
+	}
+	a.notice = strings.Repeat("word ", 200)
+	if rows := a.longNotice(); len(rows) != 3 || !strings.HasSuffix(rows[2], "…") {
+		t.Fatalf("a notice without end takes %q", rows)
+	}
+	a.busy = true
+	if g := a.geometry(); a.longNotice() != nil || g.body.height != body+1 || g.chromeTop != bottom+1 {
+		t.Fatalf("beside work the notice has more than a row: %+v", g)
+	}
+}
