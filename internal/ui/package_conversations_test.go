@@ -64,7 +64,7 @@ func crewSaid(a *App) (last crewAnswer) {
 	return last
 }
 
-// asksFor has the crew ask for something and waits for the answer.
+// asksFor has the crew ask for something, also while a question is open, and waits for the answer.
 func asksFor(ctx context.Context, a *App, loop func(func() tea.Cmd), kind, options string) (got crewAnswer, err error) {
 	before := -1
 	err = settled(ctx, loop, func() bool {
@@ -77,7 +77,10 @@ func asksFor(ctx context.Context, a *App, loop func(func() tea.Cmd), kind, optio
 	if err != nil {
 		return got, err
 	}
-	loop(func() tea.Cmd { return a.runCommand("ask " + kind + " " + options) })
+	loop(func() tea.Cmd {
+		entry, _ := a.pluginManifest.LookupCommand("ask")
+		return a.callPlugin(entry.Binding.Callback, "", kind+" "+options)
+	})
 	err = settled(ctx, loop, func() bool { got = crewSaid(a); return got.Asked > before })
 	if err != nil {
 		err = fmt.Errorf("%s %s: %w", kind, options, err)
