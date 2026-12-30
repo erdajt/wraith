@@ -149,6 +149,13 @@ func (c crewed) agent(name string) (saved session.Session) {
 	return saved
 }
 
+// now is the conversation on screen, read where the workspace writes it.
+func (c crewed) now() (shown session.Session) {
+	c.Helper()
+	c.loop(func() tea.Cmd { shown = c.a.shown.Session.Clone(); return nil })
+	return shown
+}
+
 // crewing runs the workspace over the agents package. a request that ends with "take your time" stays open.
 func crewing(t *testing.T, a *App, work func(c crewed)) {
 	t.Helper()
@@ -200,8 +207,8 @@ func TestTheAssistantRunsAgents(t *testing.T) {
 			t.Errorf("a fork is no copy up to the call: %s", spokenIn(fork))
 		}
 		for _, said := range []string{`agent "count accounts" replied`, "re: look for anything else", "re: and the versions?"} {
-			if n := len(holding(a.Session, said)); n != 1 {
-				t.Errorf("%q is told %d times: %s", said, n, spokenIn(a.Session))
+			if n := len(holding(c.now(), said)); n != 1 {
+				t.Errorf("%q is told %d times: %s", said, n, spokenIn(c.now()))
 			}
 		}
 	})
@@ -281,7 +288,7 @@ func TestAReportFindsItsConversation(t *testing.T) {
 		c.loop(func() tea.Cmd { a.stopConversation(a.background[scout], "the network is gone"); return nil })
 		c.until("the scout rests", func() bool { return a.background[scout] == nil })
 		c.loop(func() tea.Cmd { return a.runCommand("resume " + own) })
-		if n := c.told(`agent "scout" was stopped: the network is gone`); n != 1 || a.Session.ID != own {
+		if n := c.told(`agent "scout" was stopped: the network is gone`); n != 1 || c.now().ID != own {
 			t.Errorf("told %d times", n)
 		}
 
@@ -299,7 +306,7 @@ func TestAReportFindsItsConversation(t *testing.T) {
 		c.reloads()
 		c.loop(func() tea.Cmd { a.cancelJob(job); return nil })
 		c.told(`agent "mapper" ended without an answer: sleep 30 was stopped`)
-		if said := spokenIn(a.Session); strings.Contains(said, "cut off") || len(holding(a.Session, `agent "scout" was`)) != 1 {
+		if said := spokenIn(c.now()); strings.Contains(said, "cut off") || len(holding(c.now(), `agent "scout" was`)) != 1 {
 			t.Errorf("after a reload: %s", said)
 		}
 
@@ -322,7 +329,7 @@ func TestAReportFindsItsConversation(t *testing.T) {
 			t.Errorf("%q", got)
 		}
 		c.told("re: go on")
-		if n := len(holding(a.Session, "was cut off")); n != 1 {
+		if n := len(holding(c.now(), "was cut off")); n != 1 {
 			t.Errorf("cut off is told %d times", n)
 		}
 	})
@@ -397,16 +404,16 @@ func TestTheUserGoesThroughTheirAgents(t *testing.T) {
 			c.loop(func() tea.Cmd { a.Prompt.Set(words); return a.submit() })
 			c.until("the scout answers", func() bool { return a.background[scout] == nil && len(holding(a.shown.Session, "re: "+words)) == 1 })
 		}
-		if notices := holding(a.shown.Session, "the user has opened this conversation"); len(notices) != 1 || a.shown.Session.Messages[3].Content != notices[0].Content {
-			t.Errorf("the scout is told %d times that the user speaks: %s", len(notices), spokenIn(a.shown.Session))
+		if notices := holding(c.now(), "the user has opened this conversation"); len(notices) != 1 || c.now().Messages[3].Content != notices[0].Content {
+			t.Errorf("the scout is told %d times that the user speaks: %s", len(notices), spokenIn(c.now()))
 		}
 		c.loop(func() tea.Cmd { return a.runCommand("agents MAPPER") })
 		at(mapper)
 		c.loop(func() tea.Cmd { return a.runCommand("resume") })
 		at(own)
 		c.told(`agent "mapper" was stopped by the user`)
-		if said := spokenIn(a.Session); len(holding(a.Session, `agent "scout"`)) != 2 {
-			t.Errorf("what the user asked an agent is reported: %s", said)
+		if len(holding(c.now(), `agent "scout"`)) != 2 {
+			t.Errorf("what the user asked an agent is reported: %s", spokenIn(c.now()))
 		}
 	})
 }
@@ -499,7 +506,12 @@ func TestTheUserStopsAnAgentOnItsScreen(t *testing.T) {
 			return a.key(tea.KeyMsg{Type: tea.KeyCtrlC})
 		})
 		c.woken(`agent "scout" was stopped by the user`)
-		if row := holding(a.root().Session, `agent "scout" was stopped by the user`)[0].Shown; !strings.HasSuffix(row, " · 1m05s") {
+		row := ""
+		c.loop(func() tea.Cmd {
+			row = holding(a.root().Session, `agent "scout" was stopped by the user`)[0].Shown
+			return nil
+		})
+		if !strings.HasSuffix(row, " · 1m05s") {
 			t.Errorf("the row does not say how long it worked: %q", row)
 		}
 		c.loop(func() tea.Cmd { return a.watch("") })
