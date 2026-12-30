@@ -39,6 +39,7 @@ type undoRestoreResult struct {
 	finish   restoreFinish
 	progress *restoreProgress
 	back     []string
+	gone     []string
 	left     []string
 	settled  bool
 }
@@ -225,6 +226,9 @@ func (a *App) dispatchHistoryUndo(operation *historyOperation, kind string, hist
 						current, err := pinnedFileImage(record.Path)
 						if record.Status == "settled" && err == nil && current.State == *record.After {
 							outcome.back = append(outcome.back, record.Path)
+							if !current.State.Exists {
+								outcome.gone = append(outcome.gone, record.Path)
+							}
 						} else {
 							outcome.left = append(outcome.left, record.Path)
 						}
@@ -485,6 +489,17 @@ func (a *App) pathsShown(operation *historyOperation, paths []string) []string {
 	return shown
 }
 
+// backShown is the files that were put back for a reader, with a word for those that are gone again.
+func (a *App) backShown(operation *historyOperation, outcome *undoRestoreResult) []string {
+	shown := a.pathsShown(operation, outcome.back)
+	for i, path := range outcome.back {
+		if slices.Contains(outcome.gone, path) {
+			shown[i] += " (removed)"
+		}
+	}
+	return shown
+}
+
 // fewPaths keeps a long list of files short enough for the status line.
 func fewPaths(paths []string) string {
 	if len(paths) <= 3 {
@@ -519,21 +534,21 @@ func (w *undoRestoreWork) outcome(place, back, left string, settled bool) string
 func (a *App) publishHistoryUndo(operation *historyOperation, outcome *undoRestoreResult) string {
 	audience, work := a.undoAudience(operation), operation.undo
 	if audience == nil {
-		back, left := a.pathsShown(operation, outcome.back), a.pathsShown(operation, outcome.left)
+		back, left := a.backShown(operation, outcome), a.pathsShown(operation, outcome.left)
 		work.answers(nil, queryFailure{"cancelled", "the conversation went on · " + work.outcome("", fewPaths(back), fewPaths(left), outcome.settled)})
 		return ""
 	}
 	current, place := a.undoOwnerCurrent(operation), a.undoPlace(operation)
 	status := ""
 	a.within(audience, func() tea.Cmd {
-		back, left := a.pathsShown(operation, outcome.back), a.pathsShown(operation, outcome.left)
+		back, left := a.backShown(operation, outcome), a.pathsShown(operation, outcome.left)
 		full := work.outcome(place, strings.Join(back, ", "), strings.Join(left, ", "), outcome.settled)
 		status = work.outcome(place, fewPaths(back), fewPaths(left), outcome.settled)
 		nothing := len(back) == 0 && len(left) == 0
 		if work.finish.abandon {
 			work.answers(nil, queryFailure{"unfinished", full})
 		} else {
-			work.answers(map[string]any{"back": back, "left": left}, nil)
+			work.answers(map[string]any{"back": a.pathsShown(operation, outcome.back), "left": left}, nil)
 		}
 		switch {
 		case work.finish.abandon && current:
