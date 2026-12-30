@@ -3,6 +3,7 @@ package ui
 import (
 	"context"
 	"encoding/json"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -81,5 +82,33 @@ func TestTheUserEditsACallAtTheGateOfAPackage(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// TestAnEditOfTheUserLeavesRoomForAPackage that changes the call after them.
+func TestAnEditOfTheUserLeavesRoomForAPackage(t *testing.T) {
+	a, _ := gatedApp(t)
+	loadPlugins(t, a, gatedTools+`
+local edits = 0
+wraith.gates.add("approval", function(ctx)
+ edits = edits + 1
+ local decision = { decision = "allow" }
+ if edits < `+strconv.Itoa(gateRounds)+` then decision = { decision = "replace", asked = true, arguments = { key = "edit " .. edits } } end
+ wraith.invocation.finish(ctx.invocation.id, decision)
+end)`)
+	a.Client = a.providerClient(a.Config)
+	modelCalls(a, func(string) string { return "noted" })
+	a.gates = []gate{says("later", new(int), func(call *pendingCall) (decision, error) {
+		if strings.Contains(string(call.Arguments), "later") {
+			return decision{Verdict: "allow"}, nil
+		}
+		return decision{Verdict: "replace", Arguments: json.RawMessage(`{"key":"later"}`)}, nil
+	})}
+	cmd, id := makes(a, "lookup", `{"key":"alpha"}`)
+	runWorkspace(t, a, cmd, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+		return settled(ctx, loop, func() bool { return !a.busy && len(answersTo(a.Session, id)) == 1 })
+	})
+	if told := answersTo(a.Session, id)[0].Content; !strings.Contains(told, "value of later") {
+		t.Fatal(told)
 	}
 }

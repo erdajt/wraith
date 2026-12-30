@@ -2,6 +2,7 @@ package ui
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"strings"
 	"testing"
@@ -155,5 +156,21 @@ func TestWhatAPackageAddsLeavesNoRoom(t *testing.T) {
 	})
 	if got := spokenIn(a.Session); len(sent) != 0 || !strings.HasPrefix(got, "notice much ") || !strings.HasSuffix(got, " | user first") {
 		t.Fatalf("%d requests were sent: %.200s", len(sent), got)
+	}
+}
+
+// TestAnAnswerThatCannotBeUsedIsNone: too many notices of a package, and a tool's reply that names a file it read.
+func TestAnAnswerThatCannotBeUsedIsNone(t *testing.T) {
+	notes := strings.TrimSuffix(strings.Repeat(`{"text":"x"},`, maxNotes+1), ",")
+	if said, err := readNotes(json.RawMessage(`{"notices":[`+notes+`]}`), "adder"); err == nil {
+		t.Errorf("%d notices were taken", len(said))
+	}
+	if said, err := readNotes(json.RawMessage(`{"notices":[`+strings.TrimPrefix(notes, `{"text":"x"},`)+`]}`), "adder"); err != nil || len(said) != maxNotes {
+		t.Errorf("%d notices, %v", len(said), err)
+	}
+	for _, named := range []string{`"read":{"path":"a"}`, `"change":{"path":"a","content":""}`} {
+		if r := inlineReply(json.RawMessage(`{"text":"done",` + named + `}`)); r.text != "" || !strings.Contains(r.failure, "names a file in its reply") {
+			t.Errorf("%s was taken: %+v", named, r)
+		}
 	}
 }

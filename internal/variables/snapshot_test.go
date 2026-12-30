@@ -8,7 +8,7 @@ import (
 
 func TestRedactKeepsMarkersAndReplacesLongerValuesFirst(t *testing.T) {
 	t.Parallel()
-	s := NewSnapshot([]Entry{{"DOMAIN", "example.test", "domain example.test"}, {"MAIL", "mail.example.test", "mail"}, {"ALIAS", "DOMAIN", "name"}}, []Entry{{"OLD", "old.test", ""}})
+	s := NewSnapshot([]Entry{{"DOMAIN", "example.test", "domain example.test"}, {"MAIL", "mail.example.test", "mail"}, {"ALIAS", "DOMAIN", "name"}}, []Entry{{"OLD", "old.test", ""}, {"MX", "mail.example", ""}})
 	text := "mail.example.test example.test old.test wraith::DOMAIN DOMAIN"
 	want := "wraith::MAIL wraith::DOMAIN wraith::OLD wraith::DOMAIN wraith::ALIAS"
 	got := s.Redact(text)

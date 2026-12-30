@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/erdajt/wraith/internal/terminal"
 )
 
 // placer opens a shell and puts text on its line in one callback, and notes each answer.
@@ -121,6 +122,9 @@ func TestATextThatNoLineTookIsAnsweredOnce(t *testing.T) {
 					return err
 				}
 				loop(func() tea.Cmd {
+					for id, p := range a.shells {
+						a.pasted(pasteMsg{ID: id, PTY: &terminal.PTY{}, Event: terminal.PasteEvent{ID: p.PasteID, Status: "inserted"}, Open: true})
+					}
 					if act != "exit" {
 						return a.runCommand(act)
 					}

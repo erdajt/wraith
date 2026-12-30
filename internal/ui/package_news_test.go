@@ -153,6 +153,12 @@ func TestAMessageIsRefused(t *testing.T) {
 	r := a.pendingRuns[other]
 	r.Owner = "somebody"
 	a.pendingRuns[other] = r
+	beside := &conversation{Session: session.New(a.Session.Model), Client: a.Client, Info: a.Info, Variables: a.Variables, busy: true}
+	a.background = map[string]*conversation{beside.Session.ID: beside}
+	elsewhere := endedRun(a, beside.Session.ID, "", time.Now())
+	r = a.pendingRuns[elsewhere]
+	r.Owner = "teller"
+	a.pendingRuns[elsewhere] = r
 	a.loading = true
 	rested := &conversation{Session: session.New(a.Session.Model), Client: a.Client, Info: a.Info, Variables: a.Variables, ended: true}
 	runWorkspace(t, a, nil, func(ctx context.Context, loop func(func() tea.Cmd)) error {
@@ -166,12 +172,19 @@ func TestAMessageIsRefused(t *testing.T) {
 		for _, c := range [][3]string{
 			{session.ID(), `key = "1", text = "news"`, "refused resting"},
 			{id, `job = "` + other + `", text = "news"`, "refused not_found"},
+			{id, `job = "` + elsewhere + `", text = "news"`, "refused not_found"},
 		} {
-			loop(tells(a, c[0], c[1]))
+			loop(func() tea.Cmd { a.notice = ""; return tells(a, c[0], c[1])() })
 			if err := settled(ctx, loop, func() bool { return a.notice == c[2] }); err != nil {
 				return fmt.Errorf("%s: %w", c[2], err)
 			}
 		}
+		loop(func() tea.Cmd {
+			delete(a.background, beside.Session.ID)
+			delete(a.pendingRuns, elsewhere)
+			a.tellings = nil
+			return nil
+		})
 		for i := range maxNews {
 			loop(tells(a, id, fmt.Sprintf(`key = "%d", text = "news"`, i)))
 		}

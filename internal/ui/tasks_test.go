@@ -9,6 +9,8 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
+	"github.com/erdajt/wraith/internal/runner"
+	"github.com/erdajt/wraith/internal/session"
 )
 
 // TestShippedTasksDrawWhatRunsAboveThePrompt drives the tasks package as it loads with no init.lua: the command
@@ -79,22 +81,37 @@ func TestShippedTasksDrawWhatRunsAboveThePrompt(t *testing.T) {
 	}
 }
 
-// TestShippedTasksNameNoKeyWithTipsOff when the strip follows them.
+// TestShippedTasksNameNoKeyWithTipsOff when the strip follows them, nor what runs for another conversation.
 func TestShippedTasksNameNoKeyWithTipsOff(t *testing.T) {
 	a := fixture(t)
 	a.width, a.height, a.focus = 110, 40, "chat"
 	a.Config.Tips = false
-	ready := tasksReady(t, a, `{ strip = { hints = "tips" } }`, commandsBeside, commandRoots(t)...)
+	ready := tasksReady(t, a, `{ strip = { hints = "tips", background = "rows" } }`, commandsBeside+`
+wraith.events.on("jobs_changed", function(ctx) if #ctx.data.items == 2 then wraith.schedule(function() wraith.notify("2 jobs") end) end end)`, commandRoots(t)...)
 	requests(a)
-	waited := ""
+	waited, other := "", ""
 	runWorkspace(t, a, ready, func(ctx context.Context, loop func(func() tea.Cmd)) error {
 		if err := stripRuns(ctx, loop, a, "sleep 30", "scan the lab"); err != nil {
 			return err
 		}
-		if err := settled(ctx, loop, func() bool { waited = stripText(a); return strings.Contains(waited, "scan the lab") }); err != nil {
+		if err := settled(ctx, loop, func() bool { return strings.Contains(stripText(a), "scan the lab") }); err != nil {
 			return err
 		}
-		loop(func() tea.Cmd { a.cancelJob(a.jobs.Snapshot()[0].Record.ID); return nil })
+		loop(func() tea.Cmd {
+			other = launched(t, a, runner.Record{Session: session.ID(), Command: "sleep 30", Title: "of another"})
+			return nil
+		})
+		if err := settled(ctx, loop, func() bool { waited = stripText(a); return a.notice == "2 jobs" }); err != nil {
+			return err
+		}
+		loop(func() tea.Cmd {
+			for _, job := range a.jobs.Snapshot() {
+				if job.Record.ID != other {
+					a.cancelJob(job.Record.ID)
+				}
+			}
+			return nil
+		})
 		return settled(ctx, loop, func() bool { return a.geometry().activityRows == 0 })
 	})
 	if !regexp.MustCompile(`^● scan the lab · \d+s\n└ \$ sleep 30$`).MatchString(waited) {
