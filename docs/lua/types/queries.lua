@@ -143,7 +143,7 @@ function wraith.sessions.words(options, callback) end
 ---@field page Wraith.OutputPage
 ---@field record Wraith.JobMetadata
 ---@class Wraith.JobStart
----@field command string at most 64 KiB; wraith::NAME is filled in and quoted for the shell
+---@field command string below 128 KiB; wraith::NAME is filled in and quoted for the shell
 ---@field shell? string defaults to the configured shell
 ---@field directory? string defaults to the directory commands run in, and is relative to it
 ---@field environment? table<string, string> added to the usual environment

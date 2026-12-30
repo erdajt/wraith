@@ -123,7 +123,7 @@ for _, command in ipairs(source.commands) do
 end
 ```
 
-`shell.parse(source)` returns `{ simple, commands }`, or `nil` and a reason. it takes up to 64 KiB with up to 4,096 words, and reads it as bash does. `commands` has an entry for everything that has words, assignments or redirects of its own, in the order it is written: in a pipe, a loop, a function or inside another word. `simple` says that there is nothing but commands joined by `;`, a new line, `&&`, `||` and pipes, none left running behind.
+`shell.parse(source)` returns `{ simple, commands }`, or `nil` and a reason. it takes less than 128 KiB with up to 4,096 words, and reads it as bash does. `commands` has an entry for everything that has words, assignments or redirects of its own, in the order it is written: in a pipe, a loop, a function or inside another word. `simple` says that there is nothing but commands joined by `;`, a new line, `&&`, `||` and pipes, none left running behind.
 
 | field of a command | meaning |
 | --- | --- |

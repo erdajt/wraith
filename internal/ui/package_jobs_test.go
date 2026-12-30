@@ -2,7 +2,9 @@ package ui
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -14,6 +16,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/erdajt/wraith/internal/runner"
 	"github.com/erdajt/wraith/internal/session"
+	"github.com/erdajt/wraith/internal/shell"
 )
 
 // workingIn is a working conversation whose commands run in a folder that holds notes.txt.
@@ -81,6 +84,36 @@ func TestTheFilesOfAPackagesJobAreKept(t *testing.T) {
 	}
 	if len(a.wrote) != 0 || strings.HasPrefix(a.notice, "beside") {
 		t.Fatalf("%v %s", a.wrote, a.notice)
+	}
+}
+
+// TestAPackageRunsALongCommand that writes a file out of 100 KiB of its own text, which a package can read as a shell
+// does, and puts the file back.
+func TestAPackageRunsALongCommand(t *testing.T) {
+	a, sent, notes := workingIn(t)
+	text := strings.Repeat(strings.Repeat("a line of text ", 8)+"\n", 100<<10/121+1)
+	command := "cat > notes.txt <<'END'\n" + text + "END"
+	if source, err := shell.Parse(command); err != nil || len(source.Commands) != 1 {
+		t.Fatalf("%+v, %v", source, err)
+	}
+	a.Config.Context, a.Info.ContextWindow = 1<<20, 1<<20
+	arguments, err := json.Marshal(map[string]any{"command": command, "writes": []string{"notes.txt"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd, _ := makes(a, "work", string(arguments))
+	runWorkspace(t, a, cmd, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+		if err := settled(ctx, loop, func() bool { return len(sent) == 1 && !a.busy && len(a.pendingRuns) == 0 }); err != nil {
+			return err
+		}
+		if now, _ := os.ReadFile(notes); string(now) != text {
+			return fmt.Errorf("the file holds %d bytes", len(now))
+		}
+		loop(func() tea.Cmd { return a.runCommand("undo") })
+		return settled(ctx, loop, func() bool { return a.historyWork == nil })
+	})
+	if now, _ := os.ReadFile(notes); string(now) != "before\n" {
+		t.Fatalf("undo left %d bytes", len(now))
 	}
 }
 

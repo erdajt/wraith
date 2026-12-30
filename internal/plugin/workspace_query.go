@@ -10,6 +10,8 @@ import (
 	"time"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/erdajt/wraith/internal/shell"
 )
 
 type WorkspaceQuery struct {
@@ -197,8 +199,8 @@ func (q WorkspaceQuery) Validate() error {
 // startable checks what a job is started with.
 func (o WorkspaceOptions) startable() error {
 	switch limit := (24 * time.Hour).Milliseconds(); {
-	case strings.TrimSpace(o.Command) == "" || len(o.Command) > 64<<10 || strings.ContainsRune(o.Command, 0):
-		return errors.New("a job needs a command of at most 64 kib without null bytes")
+	case strings.TrimSpace(o.Command) == "" || len(o.Command) > shell.MaxSource || strings.ContainsRune(o.Command, 0):
+		return errors.New("a job needs a command below 128 kib without null bytes")
 	case o.TimeoutMS < 0 || o.TimeoutMS > limit:
 		return fmt.Errorf("timeout_ms must be between 0 and %d", limit)
 	case len(o.Data) > maxJobData:

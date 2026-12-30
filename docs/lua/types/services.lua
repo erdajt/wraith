@@ -91,7 +91,7 @@ function wraith.text.hash(text) end
 ---@class Wraith.ShellAPI
 wraith.shell = wraith.shell or {}
 -- reads what a shell command would run, without running it. behind wraith.capabilities.shell_source.
----@param source string at most 64 KiB
+---@param source string below 128 KiB
 ---@return Wraith.ShellSource? source nil when nothing certain can be said
 ---@return string? reason
 function wraith.shell.parse(source) end

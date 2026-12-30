@@ -103,7 +103,7 @@ func TestSourceThatReadsInTwoWaysIsRefused(t *testing.T) {
 		"A\\\n=b x":                      "name of an assignment",
 		"coproc rm >f":                   "coprocess",
 		"echo (":                         "",
-		strings.Repeat("x", maxSource+1): "64 kib",
+		strings.Repeat("x", MaxSource+1): "128 kib",
 		strings.Repeat("x ", maxWords+1): "words",
 	} {
 		if read, err := Parse(source); err == nil || !strings.Contains(err.Error(), reason) || len(read.Commands) != 0 {

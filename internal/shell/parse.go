@@ -10,10 +10,10 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-const (
-	maxSource = 64 << 10
-	maxWords  = 4096
-)
+// MaxSource is the longest source that is read, which is also the longest command linux hands to a shell.
+const MaxSource = 128<<10 - 1
+
+const maxWords = 4096
 
 // Source is what a piece of shell source runs, in the order it is written. it is simple when it holds nothing but
 // commands joined by ; a new line, &&, || and pipes.
@@ -60,8 +60,8 @@ type reader struct {
 // Parse reads source as bash does, and says why when it cannot tell what would run.
 func Parse(source string) (Source, error) {
 	switch {
-	case len(source) > maxSource:
-		return Source{}, errors.New("the source exceeds 64 kib")
+	case len(source) > MaxSource:
+		return Source{}, errors.New("the source reaches 128 kib")
 	case strings.ContainsAny(source, "\x00\r"):
 		return Source{}, errors.New("the source has a null byte or a carriage return")
 	case strings.Contains(source, "$\\\n"):
