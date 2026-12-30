@@ -425,7 +425,7 @@ func (a *App) receive(m streamMsg) tea.Cmd {
 	cut := m.Err == nil && m.Chunk.Reason == "length"
 
 	var calls []session.Call
-	var refused error
+	var refused, unfit error
 	if m.Err == nil && !cut {
 		calls = m.Chunk.Calls
 	}
@@ -433,6 +433,7 @@ func (a *App) receive(m streamMsg) tea.Cmd {
 	if len(calls) > 0 {
 		a.partial.Call = calls[0].Clone()
 		a.partial.Call.ID = "call_" + session.ID()
+		_, unfit = contextual.RedactCall(*a.partial.Call, a.Variables.Redact, a.Session.RunIDs())
 	}
 	a.partial = contextual.RedactAnswer(a.partial, a.Variables.Redact, a.Session.RunIDs())
 	a.partial.Thinking = a.Variables.Redact(a.partial.Thinking)
@@ -482,7 +483,7 @@ func (a *App) receive(m streamMsg) tea.Cmd {
 	if saved != nil {
 		a.queueCalls(append([]session.Call{*saved}, calls[1:]...))
 	} else if len(calls) > 0 {
-		refused = errors.New("its arguments hold a private value that cannot be hidden")
+		refused = unfit
 	}
 	var acted tea.Cmd
 	if refused != nil {
