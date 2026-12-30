@@ -2,6 +2,7 @@ package ui
 
 import (
 	"net/http"
+	"strings"
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -198,5 +199,30 @@ func TestBatchedQuitRunsNothingAfterIt(t *testing.T) {
 	a.key(key("xz"))
 	if a.focus != "prompt" {
 		t.Fatal("batched input ran an action after shutdown")
+	}
+}
+
+// TestTheHintOfASequenceGoesWithIt whether the keys were mapped, meant something else or were not finished.
+func TestTheHintOfASequenceGoesWithIt(t *testing.T) {
+	for end, finish := range map[string]func(*App){
+		"mapped":  func(a *App) { a.key(key("t")) },
+		"another": func(a *App) { a.key(key("g")) },
+		"timeout": func(a *App) { a.keymapTimeout(a.keySerial) },
+		"longer":  func(a *App) { a.key(key("x")); a.keymapTimeout(a.keySerial) },
+		"dropped": func(a *App) { a.key(tea.KeyMsg{Type: tea.KeyCtrlC}) },
+	} {
+		a := fixture(t)
+		a.focus, a.notice = "chat", "covered"
+		a.Config.Keymaps = []keymap.Binding{{Mode: "chat.normal", Keys: "gt", Action: "noop", Description: "do nothing"}, {Mode: "chat.normal", Keys: "gxy", Action: "noop", Description: "nor this"}}
+		var err error
+		if a.keymaps, err = a.buildKeymaps(a.Config); err != nil {
+			t.Fatal(err)
+		}
+		if a.key(key("g")); !strings.Contains(a.notice, "do nothing") {
+			t.Fatalf("the keys are not named: %q", a.notice)
+		}
+		if finish(a); a.notice != "covered" {
+			t.Errorf("%s: %q is left", end, a.notice)
+		}
 	}
 }

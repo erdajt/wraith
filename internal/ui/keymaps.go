@@ -92,25 +92,26 @@ func (a *App) key(k tea.KeyMsg) tea.Cmd {
 	key := k.String()
 	if key == "ctrl+q" || key == a.Config.Keys["quit"] {
 		a.mouseSelection = nil
-		a.keyPending = nil
+		a.dropKeys()
 		return a.quit()
 	}
 	if key == "ctrl+c" || key == a.Config.Keys["cancel"] {
 		a.mouseSelection = nil
-		a.keyPending = nil
+		a.dropKeys()
 		if a.windowMaps(key) {
 			return a.mapKey(k, false, false)
 		}
 		return a.cancelInput()
 	}
 	if m := a.previewMenu(); m != nil && m.Preview.commandMode {
-		a.keyPending = nil
+		a.dropKeys()
 		return a.previewKey(m, k)
 	}
 	if key != "esc" || !a.Config.EscapeCancels || !a.normal() {
 		a.lastEscape = time.Time{}
 	} else if since := time.Since(a.lastEscape); since < time.Duration(a.Config.KeyTimeout)*time.Millisecond {
-		a.keyPending, a.lastEscape = nil, time.Time{}
+		a.lastEscape = time.Time{}
+		a.dropKeys()
 		a.cancelAll()
 		return nil
 	} else {
@@ -118,7 +119,7 @@ func (a *App) key(k tea.KeyMsg) tea.Cmd {
 	}
 	if key == a.Config.Keys["job_background"] && a.popup == nil && a.shown.inspection == nil && a.pluginDialog == nil && !a.shellFocused() && a.waitedHere() {
 		a.mouseSelection = nil
-		a.keyPending = nil
+		a.dropKeys()
 		return a.backgroundWaited()
 	}
 	if len(a.keyPending) > 0 && a.keyPendingScope != a.keyScope() {
@@ -171,11 +172,12 @@ func (a *App) mapKey(k tea.KeyMsg, defaults, expired bool) tea.Cmd {
 			hints = append(hints, hint.Keys+" "+hint.Description)
 		}
 		if a.mouseSelection == nil {
-			a.notice = strings.Join(hints, " · ")
+			a.hintKeys(strings.Join(hints, " · "))
 		}
 		return tea.Tick(time.Duration(a.Config.KeyTimeout)*time.Millisecond, func(time.Time) tea.Msg { return keymapTimeoutMsg(serial) })
 	}
 	a.keyPending = nil
+	a.endKeyHint()
 	if match.Exact {
 		a.dropHeldKeys()
 		if match.Action == "focus.next" && len(keys) == 1 {
@@ -199,6 +201,28 @@ func (a *App) mapKey(k tea.KeyMsg, defaults, expired bool) tea.Cmd {
 	return a.replayKeys(keys, scope)
 }
 
+// hintKeys shows what may follow the keys typed so far.
+func (a *App) hintKeys(hint string) {
+	if a.keyHint == "" || a.notice != a.keyHint {
+		a.keyHintCovers = a.notice
+	}
+	a.notice, a.keyHint = hint, hint
+}
+
+// endKeyHint takes the hint away once its sequence ended, and brings back what it covered.
+func (a *App) endKeyHint() {
+	if a.keyHint != "" && a.notice == a.keyHint {
+		a.notice = a.keyHintCovers
+	}
+	a.keyHint = ""
+}
+
+// dropKeys gives up the keys typed so far, for a key that means the same after any others.
+func (a *App) dropKeys() {
+	a.keyPending = nil
+	a.endKeyHint()
+}
+
 // replayKeys forwards a failed sequence once without remapping or crossing focus boundaries.
 func (a *App) replayKeys(keys []tea.KeyMsg, scope string) tea.Cmd {
 	if a.keyScope() != scope {
@@ -214,6 +238,7 @@ func (a *App) keymapTimeout(serial uint64) tea.Cmd {
 	}
 	keys, scope, defaults := a.keyPending, a.keyPendingScope, a.keyPendingDefault
 	a.keyPending = nil
+	a.endKeyHint()
 	if a.keyScope() != scope {
 		a.notice = "key sequence cancelled after focus changed"
 		return nil

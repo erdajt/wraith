@@ -152,6 +152,8 @@ type App struct {
 	keyPending        []tea.KeyMsg
 	keyPendingDefault bool
 	keyPendingScope   string
+	keyHint           string
+	keyHintCovers     string
 	keySerial         uint64
 	actions           map[string]action
 	keymaps           *keymap.Registry
