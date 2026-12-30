@@ -550,17 +550,13 @@ func (a *App) act() tea.Cmd {
 	return a.settleContext()
 }
 
-// settleContext makes or offers a compaction that is due, then offers the command that waits for it.
+// settleContext makes or offers a compaction that is due.
 func (a *App) settleContext() tea.Cmd {
 	switch contextual.Decision(a.compactMode(), a.Session.Declines, a.chatUsed() >= int(float64(a.contextLimit())*a.Config.Compact.Threshold)) {
 	case "compact":
 		return a.startCompact()
 	case "ask":
 		return a.raise(a.compactQuestion("compaction", "compact", fmt.Sprintf("context threshold reached · %d/3 declines", a.Session.Declines), item{"yes · archive and compact", "yes", ""}, item{"no · ask after the next response", "no", ""}, a.declineCompact))
-	}
-
-	if a.proposal != nil {
-		return a.offer()
 	}
 	return nil
 }

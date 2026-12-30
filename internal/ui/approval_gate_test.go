@@ -141,6 +141,7 @@ func TestACompactionThatIsDueComesBeforeTheApproval(t *testing.T) {
 			done.Err = errors.New("no memory")
 		}
 		a.finishCompact(done)
+		a.advance()
 		if a.popup == nil || a.popup.Kind != "approval" || a.proposal == nil || a.taken() == nil {
 			t.Fatalf("fails %t: the command lost its approval: %q", fails, a.notice)
 		}

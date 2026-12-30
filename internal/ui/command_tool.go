@@ -34,10 +34,9 @@ func (a *App) commandsSection() string {
 	return commandsText + fmt.Sprintf("\nA waited command moves to the background after %s; every command is stopped after %s. At most %d commands run at once.", e.ForegroundWait, e.CommandTimeout, e.MaxJobs)
 }
 
-// commandTool runs the shell commands the assistant asks for. a compaction that is due comes before the question
-// about one, since its output has to fit.
+// commandTool runs the shell commands the assistant asks for.
 func (a *App) commandTool() tool {
-	return tool{offer: contextual.CommandOffer(), label: "requested command", prepare: prepareCommand, propose: proposeCommand, ask: a.settleContext, start: a.startCommand}
+	return tool{offer: contextual.CommandOffer(), label: "requested command", prepare: prepareCommand, propose: proposeCommand, ask: a.offer, start: a.startCommand}
 }
 
 // prepareCommand checks a request. its private values stay references until it is put to whoever decides.

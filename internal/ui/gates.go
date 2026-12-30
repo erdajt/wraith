@@ -64,7 +64,7 @@ func (d decision) refuses() bool { return d.Verdict == "deny" || d.Verdict == "s
 
 // gating is how far a call has come with the gates it began with. asking is set while one has not answered, answer
 // holds what it said until the conversation is free, and launch is the request as it was decided on. invocation is the
-// package's side of an open question.
+// package's side of an open question. fitted says that a compaction that was due came before it.
 type gating struct {
 	asked         bool
 	began         []gateID
@@ -77,12 +77,13 @@ type gating struct {
 	launch        *proposal
 	edit          *userEdit
 	invocation    string
+	fitted        bool
 }
 
 // withdraw ends an open question and forgets what the gates allowed.
 func (g *gating) withdraw() {
 	g.close()
-	*g = gating{round: g.round, restarts: g.restarts, edit: g.edit}
+	*g = gating{round: g.round, restarts: g.restarts, edit: g.edit, fitted: g.fitted}
 }
 
 // close ends the question that is open.

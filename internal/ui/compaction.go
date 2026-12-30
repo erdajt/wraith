@@ -296,7 +296,8 @@ func (a *App) declineOverflow() {
 // abandonCall ends the turn at a call that could not be given room. one that waits to be decided on needs no room
 // yet and stays.
 func (a *App) abandonCall() {
-	if a.proposal != nil && a.proposal.call != nil {
+	call := a.taken()
+	if a.proposal != nil && a.proposal.call != nil || call != nil && call.gating.fitted {
 		return
 	}
 	a.agentStopped = true
@@ -328,5 +329,5 @@ func (a *App) declineCompact() tea.Cmd {
 	if a.proposal != nil {
 		return a.offer()
 	}
-	return nil
+	return a.runCall()
 }

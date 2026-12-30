@@ -335,6 +335,48 @@ func TestACommandWaitsForACompactionAfterItsGate(t *testing.T) {
 	}
 }
 
+// TestADueCompactionComesBeforeEveryGateOfACommand and is asked about once for it, whatever the user answers.
+func TestADueCompactionComesBeforeEveryGateOfACommand(t *testing.T) {
+	for how, end := range map[string]func(*App){
+		"declined": func(a *App) { a.menuKey(key("n")) },
+		"made": func(a *App) {
+			a.popup, a.busy, a.compacting = nil, true, true
+			a.finishCompact(compactMsg{owner: a.conversation, Session: a.Session.Clone()})
+		},
+		"failed": func(a *App) {
+			a.popup, a.busy, a.compacting = nil, true, true
+			a.finishCompact(compactMsg{owner: a.conversation, Session: a.Session.Clone(), Err: errors.New("no memory")})
+		},
+	} {
+		for _, typing := range []bool{false, true} {
+			var w waits
+			a, _ := gatedApp(t, w.gate())
+			a.Config.Compact.Mode, a.Config.Compact.Threshold = "ask", 0
+			if typing {
+				a.Prompt.Set("half a thought")
+			}
+			makes(a, "request_command", gatedCalls["request_command"])
+			a.advance()
+			if w.asked != 0 || !typing && !a.popup.asks("compaction") || typing && (a.held == nil || a.held.owner != "compaction") {
+				t.Fatalf("%s, typing %t: the gate was asked %d times before the compaction", how, typing, w.asked)
+			}
+			a.Prompt.Set("")
+			quiet(a)
+			a.openHeld(false)
+			end(a)
+			quiet(a)
+			a.advance()
+			if w.asked != 1 || a.popup != nil || a.held != nil || a.agentStopped {
+				t.Fatalf("%s, typing %t: the gate was asked %d times, popup %+v: %q", how, typing, w.asked, a.popup, a.notice)
+			}
+			w.settle(decision{Verdict: "replace", Arguments: json.RawMessage(`{"command":"printf other","reason":"test"}`)}, nil)
+			if w.asked != 2 || a.popup != nil {
+				t.Fatalf("%s, typing %t: the changed command was asked about %d times, popup %+v", how, typing, w.asked, a.popup)
+			}
+		}
+	}
+}
+
 // TestACallThatCannotBeMadeIsRefusedBeforeItsGates tells the model what is wrong with a call and asks nobody.
 func TestACallThatCannotBeMadeIsRefusedBeforeItsGates(t *testing.T) {
 	for call, told := range map[[2]string]string{

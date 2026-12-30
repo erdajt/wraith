@@ -12,6 +12,7 @@ import (
 	"unicode/utf8"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/erdajt/wraith/internal/contextual"
 	"github.com/erdajt/wraith/internal/modeltool"
 	"github.com/erdajt/wraith/internal/plugin"
 	"github.com/erdajt/wraith/internal/provider"
@@ -20,7 +21,8 @@ import (
 )
 
 // runCall takes the call the assistant asked for one step further: to its gates, and once they allowed it to its
-// start. a tool answered in place starts when the context has room. a command of the user's own that waits to be
+// start. a compaction that is due comes before anybody decides on a command, since its output has to fit, and is asked
+// about once. a tool answered in place starts when the context has room. a command of the user's own that waits to be
 // decided on goes first.
 // nothing is asked about a call or started for it while nothing may be sent: a check may be what is missing.
 // the call never waits for a selection or a menu; the room shrinks when the provider counts more than the estimate.
@@ -60,6 +62,15 @@ func (a *App) runCall() tea.Cmd {
 		return nil
 	}
 	if p := a.proposal; p != nil && p.call != call {
+		return nil
+	}
+	if call.Name == contextual.CommandTool && !call.gating.fitted {
+		call.gating.fitted = true
+		if cmd := a.settleContext(); a.busy {
+			return cmd
+		}
+	}
+	if a.held != nil && a.held.owner == "compaction" || a.popup.asks("compaction") {
 		return nil
 	}
 	if a.gated(call) {
