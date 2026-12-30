@@ -537,6 +537,73 @@ end)`)
 	}
 }
 
+// TestThePackageAsksAboutWhatWraithKeeps names it by path, link, wildcard and script, and searches a folder above it.
+func TestThePackageAsksAboutWhatWraithKeeps(t *testing.T) {
+	a, checks := approving(t, "auto", `{"verdict":"safe"}`, `
+wraith.commands.create("compare", function(ctx)
+ local keeps, given, out = require("wraith.approval.keeps"), wraith.json.decode(ctx.argument), {}
+ for i, command in ipairs(given.commands) do out[i] = keeps.concern(command, given.directory) ~= nil end
+ wraith.prompt.set(wraith.json.encode(out))
+end)`)
+	home := filepath.Dir(a.Paths.Config)
+	t.Setenv("HOME", home)
+	conf := filepath.Base(a.Paths.Config)
+	settings := filepath.Join(a.Paths.Config, "config.yaml")
+	if err := os.WriteFile(settings, []byte("api_key: made-up-key\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	work := filepath.Join(home, "work")
+	if err := os.Mkdir(work, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(settings, filepath.Join(work, "notes")); err != nil {
+		t.Fatal(err)
+	}
+	asks := []string{
+		"cat " + settings, "cat ~/" + conf + "/config.yaml", `cat "$HOME/` + conf + `/config.yaml"`, "cat ${HOME}/" + conf + "/config.yaml", "head ../" + conf + "/con*", "cat notes",
+		"ls && tail -5 ~/" + conf + "/variables/global.env", "tr a b < ~/" + conf + "/config.yaml", "grep -f~/x --file=" + settings + " y", "cp " + settings + " /tmp/x",
+		`python3 -c "print(open('` + settings + `').read())"`, `sh -c "cat ` + settings + `"`, "echo $(cat " + settings + ")", "grep -r key ..", "grep -rn key ~", "rg --hidden key ~", "diff -r ~ /srv",
+		"cat " + strings.Repeat("a ", 600),
+	}
+	fine := []string{"ls -la ~", "cat config.yaml", "grep -rn key .", "grep -r key", "cat ~/*.txt", "rg key ~", "cat ~/" + conf + "/init.lua", "make test", "cat $FILE", "du -sh ~"}
+	data, err := json.Marshal(map[string]any{"commands": slices.Concat(asks, fine), "directory": work})
+	if err != nil {
+		t.Fatal(err)
+	}
+	made := ""
+	runWorkspace(t, a, a.runCommand("compare "+string(data)), func(ctx context.Context, loop func(func() tea.Cmd)) error {
+		if err := settled(ctx, loop, func() bool { return a.Prompt.String() != "" }); err != nil {
+			return err
+		}
+		var got []bool
+		loop(func() tea.Cmd {
+			err = json.Unmarshal([]byte(a.Prompt.String()), &got)
+			a.Prompt.Set("")
+			return nil
+		})
+		if err != nil {
+			return err
+		}
+		for i, command := range slices.Concat(asks, fine) {
+			if got[i] != (i < len(asks)) {
+				t.Errorf("%.80q asks the user: %t", command, got[i])
+			}
+		}
+		loop(func() tea.Cmd {
+			cmd, id := makes(a, "request_command", `{"command":"cat `+settings+`","reason":"look"}`)
+			made = id
+			return cmd
+		})
+		if err := choosing(ctx, loop, a, []string{"reject ? auto mode asks you: it may reach what wraith keeps"}); err != nil {
+			return err
+		}
+		return settled(ctx, loop, func() bool { return !a.busy && len(answersTo(a.Session, made)) == 1 })
+	})
+	if n := len(checks()); n != 0 {
+		t.Fatalf("the check was asked %d times", n)
+	}
+}
+
 // TestAQuestionOfThePackageHidesNothing says what a dialog has no room for and draws what a terminal would act on.
 func TestAQuestionOfThePackageHidesNothing(t *testing.T) {
 	long := strings.Repeat("echo one\n", 300) + "rm -rf last"
@@ -790,6 +857,21 @@ func TestTheCheckDecidesWithoutWordsOfTheUser(t *testing.T) {
 	})
 	if asked := checks(); len(asked) != 1 || !strings.Contains(asked[0], "the user has written nothing yet") || !strings.Contains(answersTo(a.Session, id)[0].Content, "alpha") {
 		t.Fatalf("asked %q, told %+v", asked, answersTo(a.Session, id))
+	}
+}
+
+// TestThePackageComesBackWithItsGate after the user's configuration unloads it and loads it again.
+func TestThePackageComesBackWithItsGate(t *testing.T) {
+	a, _ := approving(t, "manual", "", `
+wraith.commands.create("again", function()
+ wraith.plugins.unload("wraith.approval")
+ wraith.schedule(function() wraith.plugins.load("wraith.approval", {}, { name = "approval" }) wraith.notify("back") end)
+end)`)
+	runWorkspace(t, a, a.runCommand("again"), func(ctx context.Context, loop func(func() tea.Cmd)) error {
+		return settled(ctx, loop, func() bool { return a.notice == "back" })
+	})
+	if gates := a.plugins.Gates(); len(gates) != 1 {
+		t.Fatalf("%d gates", len(gates))
 	}
 }
 
