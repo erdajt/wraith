@@ -36,7 +36,7 @@ func TestExtensionPagesNameTheirKeysAsTheirOptionSays(t *testing.T) {
 		{"jobs", "jobs", "enter output", `wraith.plugins.load("wraith.tasks", { tools = false, strip = false, page = OPTIONS }, { name = "tasks" })`},
 		{"list", "todo", "dd delete", `wraith.plugins.load("wraith.tasks", { tools = false, strip = false, list = OPTIONS }, { name = "tasks" })`},
 		{"variables", "env", "enter what is said of it", `wraith.plugins.load("veil", OPTIONS, { name = "veil" })`},
-		{"skills", "skills", "q close", `wraith.plugins.load("grimoire", OPTIONS, { name = "grimoire" })`},
+		{"skills", "skills", "q close", `wraith.plugins.load("wraith.skills", OPTIONS, { name = "skills" })`},
 		{"shroud", "packages", "S sync", strings.Replace(managerViewFixture, `{keys={refresh="R"}}`, "OPTIONS", 1)},
 	}
 	roots := map[string]plugin.PackageRoot{
@@ -44,7 +44,7 @@ func TestExtensionPagesNameTheirKeysAsTheirOptionSays(t *testing.T) {
 		"jobs":      shippedRoot(t, "tasks", "WRAITH_TASKS_SOURCE", "wraith.tasks"),
 		"list":      shippedRoot(t, "tasks", "WRAITH_TASKS_SOURCE", "wraith.tasks"),
 		"variables": shippedRoot(t, "veil", "WRAITH_VEIL_SOURCE", "veil"),
-		"skills":    shippedRoot(t, "grimoire", "WRAITH_GRIMOIRE_SOURCE", "grimoire"),
+		"skills":    shippedRoot(t, "skills", "WRAITH_SKILLS_SOURCE", "wraith.skills"),
 		"shroud":    shippedRoot(t, "shroud", "WRAITH_SHROUD_SOURCE", "shroud", "wraith.manager"),
 	}
 	for _, page := range pages {

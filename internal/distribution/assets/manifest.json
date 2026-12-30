@@ -45,19 +45,6 @@
       "license": "LICENSE"
     },
     {
-      "name": "grimoire",
-      "source": "https://github.com/erdajt/grimoire.wraith.git",
-      "commit": "ad0c66d860ed570255551e2f0e9fe492d3f83bb3",
-      "object_format": "sha1",
-      "artifact": "seeds/grimoire-78baa62a82a9dde8d7d9da9223b6c3993f79981631e35f4b6eee8e4cf2ca8152.bundle",
-      "sha256": "78baa62a82a9dde8d7d9da9223b6c3993f79981631e35f4b6eee8e4cf2ca8152",
-      "size": 60807,
-      "module": "grimoire",
-      "api_min": 2,
-      "api_max": 2,
-      "license": "LICENSE"
-    },
-    {
       "name": "quill",
       "source": "https://github.com/erdajt/quill.wraith.git",
       "commit": "0b1066f0529faf7bd18fe72de61857454d713968",
@@ -105,6 +92,19 @@
       "sha256": "3fc63c4eb290c4194ac76332add7ef5edde9d3d482de1dc41084b7962c870ce0",
       "size": 1011103,
       "module": "shroud",
+      "api_min": 2,
+      "api_max": 2,
+      "license": "LICENSE"
+    },
+    {
+      "name": "skills",
+      "source": "https://github.com/erdajt/skills.wraith.git",
+      "commit": "bc8007cad74e74f190a506f59f90c0133737b2bc",
+      "object_format": "sha1",
+      "artifact": "seeds/skills-cf85f66d90399ee2c49249b3d84dd08e4f610b94023b2f0695cad5c4dc275759.bundle",
+      "sha256": "cf85f66d90399ee2c49249b3d84dd08e4f610b94023b2f0695cad5c4dc275759",
+      "size": 76151,
+      "module": "wraith.skills",
       "api_min": 2,
       "api_max": 2,
       "license": "LICENSE"

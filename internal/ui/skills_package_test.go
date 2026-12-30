@@ -50,7 +50,7 @@ func skillsApp(t *testing.T, options string) (*App, *skillModel) {
 	t.Setenv("HOME", t.TempDir())
 	a := fixture(t)
 	a.Directory = t.TempDir()
-	loadPlugins(t, a, `wraith.plugins.load("grimoire", `+options+`, { name = "grimoire" })`, shippedRoot(t, "grimoire", "WRAITH_GRIMOIRE_SOURCE", "grimoire"))
+	loadPlugins(t, a, `wraith.plugins.load("wraith.skills", `+options+`, { name = "skills" })`, shippedRoot(t, "skills", "WRAITH_SKILLS_SOURCE", "wraith.skills"))
 	a.Config.Terminal.Directory, a.Session.Directory = a.Directory, a.Directory
 	a.Config.Context, a.Info.ContextWindow, a.Info.Capabilities = 1<<17, 1<<17, []string{"tools"}
 	a.Client = a.providerClient(a.Config)
@@ -371,7 +371,7 @@ func TestTheBrowserSaysWhatIsWrongWithASkill(t *testing.T) {
 	}
 	pressed(t, a, func(p pressing) {
 		p.wait("a key of the page", func() bool {
-			return a.notice == "packages.grimoire.allow_key is esc, the key of the page itself: grimoire uses a"
+			return a.notice == "packages.skills.allow_key is esc, the key of the page itself: /skills uses a"
 		})
 		p.known()
 		p.run("skills")
@@ -421,9 +421,9 @@ func TestTheBrowserSaysWhatIsWrongWithASkill(t *testing.T) {
 		if sent, _ := p.says("hello", model); strings.Contains(sent, "- block") || !strings.Contains(sent, "- hidden: ab\n") {
 			t.Errorf("a skill that is off is told: %s", sent)
 		}
-		p.run("set packages.grimoire.use_key x")
+		p.run("set packages.skills.use_key x")
 		p.wait("a wrong key is named at once", func() bool {
-			return strings.HasSuffix(a.notice, "packages.grimoire.switch_key is x, the key of use_key: grimoire uses none from the next start")
+			return strings.HasSuffix(a.notice, "packages.skills.switch_key is x, the key of use_key: /skills uses none from the next start")
 		})
 	})
 }
@@ -544,7 +544,7 @@ func TestManyAndLargeSkillsAreAllRead(t *testing.T) {
 		if err := os.RemoveAll(place); err != nil {
 			t.Fatal(err)
 		}
-		p.run(`set packages.grimoire.directories []`)
+		p.run(`set packages.skills.directories []`)
 		p.wait("nothing is left", func() bool { return len(a.pluginManifest.Instructions) == 0 })
 		if _, tool := p.says("and now", model); tool || strings.HasPrefix(a.notice, "lua") {
 			t.Errorf("the tool stays without a skill: %q", a.notice)
@@ -554,7 +554,7 @@ func TestManyAndLargeSkillsAreAllRead(t *testing.T) {
 			skill(t, filepath.Join(os.Getenv("HOME"), fmt.Sprintf("more-%d", i%2), fmt.Sprintf("%03d-%s", i, strings.Repeat("n", 59))), "x")
 		}
 		p.loop(func() tea.Cmd {
-			return tea.Sequence(a.runCommand(`/set packages.grimoire.directories ["~/more-0"]`), a.runCommand(`/set packages.grimoire.directories ["~/more-1"]`), a.runCommand(`/set packages.grimoire.directories ["~/more-0","~/more-1"]`))
+			return tea.Sequence(a.runCommand(`/set packages.skills.directories ["~/more-0"]`), a.runCommand(`/set packages.skills.directories ["~/more-1"]`), a.runCommand(`/set packages.skills.directories ["~/more-0","~/more-1"]`))
 		})
 		p.wait("more names than there is room for", func() bool {
 			return len(a.pluginManifest.Instructions) == 1 && strings.Contains(a.pluginManifest.Instructions[0].Text, "\n- and ")
@@ -569,7 +569,7 @@ func TestManyAndLargeSkillsAreAllRead(t *testing.T) {
 func TestNothingIsAddedWithoutSkills(t *testing.T) {
 	a, model := skillsApp(t, "{}")
 	place := filepath.Join(a.Paths.Config, "skills")
-	kept := filepath.Join(a.Paths.Data, "grimoire", "skills.json")
+	kept := filepath.Join(a.Paths.Data, "skills", "skills.json")
 	skill(t, kept, "not json")
 	pressed(t, a, func(p pressing) {
 		if sent, tool := p.says("hello", model); tool || strings.Contains(sent, "Skills are") {

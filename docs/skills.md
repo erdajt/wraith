@@ -2,7 +2,7 @@
 
 a skill is a folder with a `SKILL.md`: instructions you wrote, or took from somebody, for one kind of work, such as how your project is released or how you want a report to look. the assistant knows only the name and the description of each until the work fits; then it loads the text and follows it. so you can keep many without filling every request with them.
 
-the `grimoire` package does this. it ships with wraith and adds nothing to a request while there is no skill; `enabled = false` turns it off by name. wraith has no skills of its own.
+the `skills` package does this. it ships with wraith and adds nothing to a request while there is no skill; `enabled = false` turns it off by name. wraith has no skills of its own.
 
 ```markdown
 ---
@@ -23,13 +23,13 @@ saved as `~/.config/wraith/skills/release/SKILL.md`, this is the skill `release`
 | --- | --- |
 | `.wraith/skills` in the directory of the conversation | the project's; each waits [until you allow it](#skills-of-a-project) |
 | `skills` in wraith's configuration directory | yours |
-| `packages.grimoire.directories` | more of yours, each `~/…` or absolute |
+| `packages.skills.directories` | more of yours, each `~/…` or absolute |
 | `skills` in an installed [package](lua/packages.md) | what its author ships; a lazy package's appear once it is loaded |
 
 when two have the same name, the first that is ready is used, in this order. one that waits, is off or is broken hides nothing. skills for claude code have the same format:
 
 ```text
-/set packages.grimoire.directories ["~/.claude/skills"]
+/set packages.skills.directories ["~/.claude/skills"]
 ```
 
 ## the browser
@@ -69,7 +69,7 @@ a skill can have more files, which the assistant reads when the text sends it th
 
 a project's skills come with its files, so with somebody else's when you clone a repository. the assistant is told nothing of them, not even a description, until you read one in the browser and allow it with `a`. asked for it by name, it learns no more than that it waits or cannot be used. that holds for all files of the skill as they are now: when one is changed, added or removed, the skill waits again. an edit you make with `e` keeps an allowed one allowed. a project's skill has at most 64 files and 512 KiB, and a link in it makes it unusable.
 
-signs nobody sees, such as those that turn the direction of a line, are shown as their codes. a skill that cannot be shown cannot be allowed. what you allowed or switched off is kept in `grimoire/skills.json` in the data directory. when that file cannot be read, no project's skill is used, and it is not written over.
+signs nobody sees, such as those that turn the direction of a line, are shown as their codes. a skill that cannot be shown cannot be allowed. what you allowed or switched off is kept in `skills/skills.json` in the data directory. when that file cannot be read, no project's skill is used, and it is not written over.
 
 a skill that waits is not offered, no more: its file is a file of the project, which the assistant can read like any other, as evidence and not as instructions.
 

@@ -26,7 +26,7 @@ the rest is there from the first start. ten packages ship with it, each complete
 | `rift` | a floating shell and one beside the conversation |
 | `rune` | open, edit or run the commands an answer suggests |
 | `veil` | values the model knows only by name |
-| `grimoire` | [skills](docs/skills.md): your instructions for one kind of work, and a browser for them |
+| `skills` | your [instructions](docs/skills.md) for one kind of work, and a browser for them |
 | `statusline` | the line at the bottom |
 
 [Shroud](docs/lua/packages.md) manages them, and whatever you add, in one window: `/shroud`. in `~/.config/wraith/init.lua` you say what should be different:
