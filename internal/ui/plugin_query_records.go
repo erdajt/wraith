@@ -43,8 +43,8 @@ func workspaceSessionMetadata(value session.Session) map[string]any {
 	if value.Run != nil {
 		data["run"] = value.Run
 	}
-	if len(value.Agents) > 0 {
-		data["agents"] = value.Agents
+	if len(value.Children) > 0 {
+		data["children"] = value.Children
 	}
 	return data
 }

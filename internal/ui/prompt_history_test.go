@@ -255,14 +255,14 @@ func TestCompactionKeepsCurrentReferenceAndArchiveRestoreStartsNewRoot(t *testin
 
 	child := a.Session.Clone()
 	child.Parent, child.ID, child.Label = a.Session.ID, session.ID(), "child"
-	child.Agents = []session.Agent{{ID: session.ID(), Name: "old descendant"}}
+	child.Children = []session.Child{{ID: session.ID(), Name: "old descendant"}}
 	archive, err := a.Store.Archive(child)
 	if err != nil {
 		t.Fatal(err)
 	}
 	a.restore(archive)
 	saved, err := a.Store.Load(a.Session.ID)
-	if err != nil || saved.ID == child.ID || saved.Parent != "" || saved.Label != "" || saved.FileHistory != "" || len(saved.Agents) != 0 {
+	if err != nil || saved.ID == child.ID || saved.Parent != "" || saved.Label != "" || saved.FileHistory != "" || len(saved.Children) != 0 {
 		t.Fatalf("restored archive retained old root authority: %+v, %v", saved, err)
 	}
 	if strings.Contains(Export(child), "file_history") {

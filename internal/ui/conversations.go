@@ -134,7 +134,7 @@ func (a *App) newConversation(spec conversationSpec) session.Session {
 	if spec.Fork {
 		s = parent.Clone()
 		s.ID, s.Created, s.Updated = session.ID(), time.Now().UTC(), time.Now().UTC()
-		s.Draft, s.SharedRuns, s.DeliveredRuns, s.Declines, s.Agents = "", nil, nil, 0, nil
+		s.Draft, s.SharedRuns, s.DeliveredRuns, s.Declines, s.Children = "", nil, nil, 0, nil
 		asks := func(m session.Message) bool { return m.Role == "assistant" && m.Call != nil && m.Call.ID == spec.Call }
 		if i := slices.IndexFunc(s.Messages, asks); spec.Call != "" && i >= 0 {
 			s.Messages = s.Messages[:i+1]
@@ -150,7 +150,7 @@ func (a *App) newConversation(spec conversationSpec) session.Session {
 
 	label := spec.Label
 	if spec.run == nil {
-		label = distinct(label, parent.Agents)
+		label = distinct(label, parent.Children)
 	}
 	s.Run, s.Provider, s.Directory = spec.run, parent.Provider, parent.Directory
 	s.Parent, s.Label, s.Title = parent.ID, label, label
@@ -163,10 +163,10 @@ func (a *App) newConversation(spec conversationSpec) session.Session {
 // adopt saves a new conversation in the list of its parent.
 func (a *App) adopt(s session.Session) error {
 	parent := a.root()
-	parent.Session.Agents = append(slices.Clip(parent.Session.Agents), session.Agent{ID: s.ID, Name: s.Label})
+	parent.Session.Children = append(slices.Clip(parent.Session.Children), session.Child{ID: s.ID, Name: s.Label})
 	err := a.Store.Save(parent.Session)
 	if err != nil {
-		parent.Session.Agents = parent.Session.Agents[:len(parent.Session.Agents)-1]
+		parent.Session.Children = parent.Session.Children[:len(parent.Session.Children)-1]
 	}
 	return err
 }
@@ -481,13 +481,13 @@ func spoken(name, id string) string {
 }
 
 // distinct returns a name no sibling has: the one asked for, numbered when it is taken, "agent" when none was given.
-func distinct(name string, siblings []session.Agent) string {
+func distinct(name string, siblings []session.Child) string {
 	name = strings.TrimSpace(name)
 	if name == "" {
 		name = "agent"
 	}
 	taken := func(candidate string) bool {
-		return slices.ContainsFunc(siblings, func(s session.Agent) bool { return strings.EqualFold(s.Name, candidate) })
+		return slices.ContainsFunc(siblings, func(s session.Child) bool { return strings.EqualFold(s.Name, candidate) })
 	}
 	candidate := name
 	for n := 2; taken(candidate); n++ {
@@ -503,7 +503,7 @@ func distinct(name string, siblings []session.Agent) string {
 // a conversation saved before agents had names is still reached by its whole id.
 func (a *App) agentNamed(name string) (string, error) {
 	name = strings.TrimSpace(name)
-	agents := a.root().Session.Agents
+	agents := a.root().Session.Children
 	for _, agent := range agents {
 		if strings.EqualFold(agent.Name, name) || agent.ID == name {
 			return agent.ID, nil

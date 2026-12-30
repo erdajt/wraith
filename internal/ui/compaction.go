@@ -221,7 +221,7 @@ func (a *App) finishCompact(m compactMsg) tea.Cmd {
 	}
 
 	m.Session.Draft, m.Session.Title, m.Session.Named = a.Session.Draft, a.Session.Title, a.Session.Named
-	m.Session.FileHistory, m.Session.Agents, m.Session.Run = a.Session.FileHistory, a.Session.Agents, a.Session.Run
+	m.Session.FileHistory, m.Session.Children, m.Session.Run = a.Session.FileHistory, a.Session.Children, a.Session.Run
 	m.Session.Archives = append(m.Session.Archives, m.Archive)
 	a.hideMemory(&m.Session)
 	if err := a.Store.Save(m.Session); err != nil {

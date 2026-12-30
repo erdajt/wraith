@@ -157,7 +157,7 @@ func (a *App) forkPrompt(request *promptFork, replace bool) tea.Cmd {
 	branch.Messages = branch.Messages[:index]
 	branch.SharedRuns = nil
 	branch.DeliveredRuns = nil
-	branch.Agents, branch.Run = nil, nil
+	branch.Children, branch.Run = nil, nil
 	branch.Usage = session.Usage{}
 	branch.Declines = 0
 	if err := a.Store.Save(branch); err != nil {

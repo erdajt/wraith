@@ -131,7 +131,7 @@ func (a *App) standing(c *conversation) string {
 func (a *App) turnTo(step int) tea.Cmd {
 	root := a.root()
 	stops := []string{root.Session.ID}
-	for _, agent := range root.Session.Agents {
+	for _, agent := range root.Session.Children {
 		stops = append(stops, agent.ID)
 	}
 	if len(stops) == 1 {
@@ -227,8 +227,8 @@ func (a *App) place() string {
 	if a.home == nil {
 		return ""
 	}
-	agents := a.home.Session.Agents
-	at := slices.IndexFunc(agents, func(agent session.Agent) bool { return agent.ID == a.shown.Session.ID })
+	agents := a.home.Session.Children
+	at := slices.IndexFunc(agents, func(agent session.Child) bool { return agent.ID == a.shown.Session.ID })
 	return fmt.Sprintf("agent %d/%d · %s · %s", at+1, len(agents), a.named(a.shown), a.standing(a.shown))
 }
 
@@ -241,7 +241,7 @@ func (a *App) started(name string) bool {
 	if c := a.background[id]; c != nil {
 		return c.Session.Parent == a.root().Session.ID
 	}
-	return slices.ContainsFunc(a.root().Session.Agents, func(agent session.Agent) bool { return agent.ID == id })
+	return slices.ContainsFunc(a.root().Session.Children, func(agent session.Child) bool { return agent.ID == id })
 }
 
 // userSpeaks tells an agent that the user has opened its conversation and writes to it themselves.
@@ -300,7 +300,7 @@ func (a *App) statusSnapshot() map[string]any {
 	mode := a.modeName()
 	agents := []map[string]any{}
 	working, asking := 0, 0
-	listed := root.Session.Agents
+	listed := root.Session.Children
 	listed = listed[max(0, len(listed)-64):]
 	for _, agent := range listed {
 		entry := map[string]any{"id": agent.ID, "name": agent.Name, "state": "at rest", "on_screen": a.shown.Session.ID == agent.ID}

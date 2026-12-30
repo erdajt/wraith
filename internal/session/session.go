@@ -102,7 +102,7 @@ type Session struct {
 	Usage         Usage     `json:"usage"`
 	Parent        string    `json:"parent,omitempty"`
 	Label         string    `json:"label,omitempty"`
-	Agents        []Agent   `json:"agents,omitempty"`
+	Children      []Child   `json:"agents,omitempty"`
 	Run           *Run      `json:"run,omitempty"`
 }
 
@@ -114,8 +114,8 @@ type Run struct {
 	Error  string `json:"error,omitempty"`
 }
 
-// Agent names a conversation another one started, so the assistant and the user can speak of it without an id.
-type Agent struct {
+// Child names a conversation another one started, so the assistant and the user can speak of it without an id.
+type Child struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
 }
@@ -140,7 +140,7 @@ func New(model string) Session {
 
 // Empty reports whether nothing was said or kept in a conversation, so there is nothing to come back to.
 func (s Session) Empty() bool {
-	return len(s.Messages) == 0 && s.Summary == "" && s.Draft == "" && len(s.Pins) == 0 && len(s.Agents) == 0 && s.Parent == ""
+	return len(s.Messages) == 0 && s.Summary == "" && s.Draft == "" && len(s.Pins) == 0 && len(s.Children) == 0 && s.Parent == ""
 }
 
 // Add appends messages to the conversation. a notice of the application answers the call of the last answer, if that
@@ -211,6 +211,6 @@ func (s Session) Clone() Session {
 	s.Facts = append([]string(nil), s.Facts...)
 	s.Pins = append([]string(nil), s.Pins...)
 	s.Archives = append([]string(nil), s.Archives...)
-	s.Agents = append([]Agent(nil), s.Agents...)
+	s.Children = append([]Child(nil), s.Children...)
 	return s
 }

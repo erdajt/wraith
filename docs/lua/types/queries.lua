@@ -27,7 +27,7 @@ wraith = wraith or {}
 ---@field reason? 'replied'|'ended'|'failed'|'stopped' missing while it works and when it was cut off
 ---@field error? string why it did not reply
 ---@class Wraith.SessionMetadata
----@field agents? {id: string, name: string}[] the conversations it started
+---@field children? {id: string, name: string}[] the conversations it started
 ---@field run? Wraith.ConversationRunRecord the last work a package gave it
 ---@field id string
 ---@field title string

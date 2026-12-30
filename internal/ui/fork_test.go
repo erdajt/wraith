@@ -244,11 +244,11 @@ func TestSentPromptEditKeepsAgentsWithOriginalConversation(t *testing.T) {
 	ended(t, a, child)
 	confirmDraftFork(t, a, 0)
 	saved, err := a.Store.Load(original)
-	if err != nil || len(saved.Agents) != 1 || saved.Agents[0].ID != child.Session.ID {
+	if err != nil || len(saved.Children) != 1 || saved.Children[0].ID != child.Session.ID {
 		t.Fatal("original lost child ownership")
 	}
 	branch, err := a.Store.Load(a.Session.ID)
-	if err != nil || branch.ID == original || branch.Parent != "" || len(branch.Agents) != 0 {
+	if err != nil || branch.ID == original || branch.Parent != "" || len(branch.Children) != 0 {
 		t.Fatal("new branch inherited original's agents")
 	}
 }

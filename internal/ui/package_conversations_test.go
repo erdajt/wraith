@@ -138,10 +138,10 @@ func TestAPackageRunsAConversation(t *testing.T) {
 	if m := saved.Messages; len(m) != 5 || m[0].Role != "notice" || m[0].Shown != "told to report" || m[1].Content != "look at wraith::TARGET" || m[3].Content != "and then?" {
 		t.Fatalf("saved %+v", saved.Messages)
 	}
-	if !slices.Equal(a.Session.Agents, []session.Agent{{ID: first.ID, Name: "scout"}}) {
-		t.Fatalf("the parent names %+v", a.Session.Agents)
+	if !slices.Equal(a.Session.Children, []session.Child{{ID: first.ID, Name: "scout"}}) {
+		t.Fatalf("the parent names %+v", a.Session.Children)
 	}
-	if data := workspaceSessionMetadata(a.Session); data["agents"] == nil || data["run"] != nil || workspaceSessionMetadata(saved)["run"] == nil {
+	if data := workspaceSessionMetadata(a.Session); data["children"] == nil || data["run"] != nil || workspaceSessionMetadata(saved)["run"] == nil {
 		t.Fatalf("a package is not told of them: %+v", data)
 	}
 }
@@ -170,7 +170,7 @@ func TestACopyEndsWithTheCallThatAskedForIt(t *testing.T) {
 	if m[0].Content != "split up" || m[1].Call == nil || m[2].Content != "you are a copy" || m[2].Shown != "a copy" || m[2].Call == nil || m[2].Call.ID != m[1].Call.ID || m[3].Content != "carry on" {
 		t.Fatalf("saved %+v", m)
 	}
-	if len(saved.DeliveredRuns) != 0 || saved.Run == a.Session.Run || len(saved.Agents) != 0 || len(holding(a.Session, "branched")) != 1 {
+	if len(saved.DeliveredRuns) != 0 || saved.Run == a.Session.Run || len(saved.Children) != 0 || len(holding(a.Session, "branched")) != 1 {
 		t.Fatalf("it took what is the parent's: %+v", saved)
 	}
 }
@@ -213,8 +213,8 @@ func TestAnAgentCannotStartAnother(t *testing.T) {
 		runWorkspace(t, a, first, func(ctx context.Context, loop func(func() tea.Cmd)) error {
 			return settled(ctx, loop, func() bool { return crewSaid(a).Asked == 1 && len(a.background) == 0 })
 		})
-		if got := crewSaid(a); got.Code != "refused" || len(a.Session.Agents) != 1 {
-			t.Fatalf("%s: %+v, agents %+v", tool, got, a.Session.Agents)
+		if got := crewSaid(a); got.Code != "refused" || len(a.Session.Children) != 1 {
+			t.Fatalf("%s: %+v, agents %+v", tool, got, a.Session.Children)
 		}
 	}
 }
@@ -332,8 +332,8 @@ func TestAConversationIsRefusedToAPackage(t *testing.T) {
 		return nil
 	})
 	saved, err := a.Store.List()
-	if err != nil || len(saved) != 2 || len(a.Session.Agents) != 0 || len(a.background) != 0 {
-		t.Fatalf("something is left: %d saved, %+v, %d run, %v", len(saved), a.Session.Agents, len(a.background), err)
+	if err != nil || len(saved) != 2 || len(a.Session.Children) != 0 || len(a.background) != 0 {
+		t.Fatalf("something is left: %d saved, %+v, %d run, %v", len(saved), a.Session.Children, len(a.background), err)
 	}
 }
 
@@ -502,9 +502,11 @@ func TestACompactionKeepsWhatCameMeanwhile(t *testing.T) {
 		if err := settled(ctx, loop, func() bool { return len(a.background) == 0 }); err != nil {
 			return err
 		}
+		children := 0
+		loop(func() tea.Cmd { children = len(a.Session.Children); return nil })
 		saved, err := a.Store.Load(c.Session.ID)
-		if err != nil || saved.Run == nil || saved.Run.ID != given.Run || saved.Run.Reason != "replied" || len(a.Session.Agents) != 1 {
-			return fmt.Errorf("run %+v of %+v, agents %+v, %w", saved.Run, given, a.Session.Agents, err)
+		if err != nil || saved.Run == nil || saved.Run.ID != given.Run || saved.Run.Reason != "replied" || children != 1 {
+			return fmt.Errorf("run %+v of %+v, %d agents, %w", saved.Run, given, children, err)
 		}
 		return nil
 	})

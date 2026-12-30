@@ -471,14 +471,14 @@ func TestAnAgentIsSpokenOfByAUniqueName(t *testing.T) {
 	first.job = "5cb0f92d0ef3f8d8b1cab09d"
 
 	names := []string{}
-	for _, agent := range a.Session.Agents {
+	for _, agent := range a.Session.Children {
 		names = append(names, agent.Name)
 	}
 	if !slices.Equal(names, []string{"map the lab", "Map The Lab 2", "agent"}) || second.Session.Label != "Map The Lab 2" || third.Session.Title != "agent" {
 		t.Fatalf("started conversations are not named apart: %q", names)
 	}
-	if saved, err := a.Store.Load(a.Session.ID); err != nil || len(saved.Agents) != 3 {
-		t.Fatalf("the names were not saved with the conversation that started them: %+v %v", saved.Agents, err)
+	if saved, err := a.Store.Load(a.Session.ID); err != nil || len(saved.Children) != 3 {
+		t.Fatalf("the names were not saved with the conversation that started them: %+v %v", saved.Children, err)
 	}
 	for name, want := range map[string]string{
 		"map the lab": first.Session.ID, " MAP THE LAB 2 ": second.Session.ID, "agent": third.Session.ID,
@@ -496,11 +496,11 @@ func TestAnAgentIsSpokenOfByAUniqueName(t *testing.T) {
 	}
 
 	long := strings.Repeat("x", maxLabel)
-	if got := distinct(long, []session.Agent{{Name: long}}); len([]rune(got)) != maxLabel || !strings.HasSuffix(got, " 2") {
+	if got := distinct(long, []session.Child{{Name: long}}); len([]rune(got)) != maxLabel || !strings.HasSuffix(got, " 2") {
 		t.Fatalf("a numbered name outgrew a label: %q", got)
 	}
 	fork := begin(t, a, conversationSpec{Prompt: "carry on", Label: "fork", Fork: true})
-	if len(fork.Session.Agents) != 0 {
+	if len(fork.Session.Children) != 0 {
 		t.Fatal("a fork inherited the agents of the conversation it was copied from")
 	}
 }
@@ -700,7 +700,7 @@ func TestAnAgentThatCannotBeSavedIsNotListed(t *testing.T) {
 		t.Fatal(err)
 	}
 	blockDraftSave(t, a, a.Session.ID)
-	if _, _, err := a.startConversation(conversationSpec{Prompt: "look"}, nil); err == nil || len(a.Session.Agents) != 0 || len(a.background) != 0 || len(*seen) != 0 {
-		t.Fatalf("it is listed: %v %+v", err, a.Session.Agents)
+	if _, _, err := a.startConversation(conversationSpec{Prompt: "look"}, nil); err == nil || len(a.Session.Children) != 0 || len(a.background) != 0 || len(*seen) != 0 {
+		t.Fatalf("it is listed: %v %+v", err, a.Session.Children)
 	}
 }
