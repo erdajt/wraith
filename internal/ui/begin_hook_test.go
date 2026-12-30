@@ -24,34 +24,6 @@ func (h *preparing) hook(ctx context.Context, settle func(beginning, error) tea.
 	return nil
 }
 
-// TestWithNoHookPromptsAreSavedAndSentAtOnce covers a plain prompt, one queued during a reply and one for an agent.
-func TestWithNoHookPromptsAreSavedAndSentAtOnce(t *testing.T) {
-	a := fixture(t)
-	a.begin = nil
-	seen := replies(a, func(string) string { return "done" })
-	a.Prompt.Set("first")
-	a.submit()
-	if saved, err := a.Store.Load(a.Session.ID); err != nil || !slices.Equal(users(saved), []string{"first"}) || a.admission != nil || a.historyWork != nil {
-		t.Fatalf("the prompt was not saved in the same step: %v %+v", err, saved.Messages)
-	}
-	a.Prompt.Set("second")
-	a.submit()
-	c := begin(t, a, conversationSpec{Prompt: "look"})
-	ended(t, a, c)
-	pump(t, a, "both replies", func() bool { return len(users(a.Session)) == 2 && !a.busy })
-	if len(*seen) != 3 || !slices.Equal(users(a.Session), []string{"first", "second"}) || !slices.Equal(users(c.Session), []string{"look"}) {
-		t.Fatalf("%d requests for %q and %q", len(*seen), users(a.Session), users(c.Session))
-	}
-	for _, m := range slices.Concat(a.Session.Messages, c.Session.Messages) {
-		if m.Checkpoint != nil {
-			t.Fatalf("a checkpoint nobody made: %+v", m)
-		}
-	}
-	if a.Session.FileHistory != "" || c.Session.FileHistory != "" {
-		t.Fatal("file history nobody asked for")
-	}
-}
-
 // TestAPromptWaitsForItsHook asks once and keeps the words after an error. an answer that comes twice, or after the
 // prompt was taken back or wraith closed, sends nothing.
 func TestAPromptWaitsForItsHook(t *testing.T) {

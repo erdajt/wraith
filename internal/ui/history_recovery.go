@@ -95,7 +95,7 @@ func recoveryLabel(path string, values variables.Snapshot) string {
 }
 
 func (a *App) recoveryCurrent(state *historyRecovery) bool {
-	if state == nil || a.Store != state.storage || !slices.Contains(a.conversations(), state.owner) || state.owner.recovery != state || state.owner.Session.ID != state.session || state.owner.generation != state.generation {
+	if state == nil || !slices.Contains(a.conversations(), state.owner) || state.owner.recovery != state || state.owner.Session.ID != state.session || state.owner.generation != state.generation {
 		return false
 	}
 	root := state.owner.Session.Parent

@@ -13,10 +13,7 @@ A call is a request, never proof that something ran. Where the user's settings s
 
 // systemPrompt is what the assistant is told beside the conversation, each feature speaking for itself.
 func (a *App) systemPrompt() contextual.Prompt {
-	p := contextual.Prompt{Provider: a.Config.Providers[a.Config.Provider].SystemPrompt, User: a.Instructions}
-	for _, section := range a.sections {
-		p.Sections = append(p.Sections, section())
-	}
+	p := contextual.Prompt{Provider: a.Config.Providers[a.Config.Provider].SystemPrompt, User: a.Instructions, Sections: []string{a.callsSection()}}
 	for _, added := range a.pluginManifest.Instructions {
 		p.Sections = append(p.Sections, added.Text)
 	}

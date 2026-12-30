@@ -71,9 +71,9 @@ func TestFullscreenPreviewCloseRequiresItsCurrentMenu(t *testing.T) {
 	a := fixture(t)
 	a.packageQuestion(&packageDialog{runtime: a.plugins, spec: plugin.Dialog{Title: "run it", Items: []plugin.DialogItem{{ID: "run", Label: "run"}}}}).open()
 	parent := a.popup
-	a.showPreview("command-preview", "the command", "printf preview")
+	a.showPreview("question-preview", "the command", "printf preview")
 	original := a.popup
-	a.showPreview("command-preview", "later preview", "later text")
+	a.showPreview("question-preview", "later preview", "later text")
 	current := a.popup
 	a.closePreview(original)
 	if a.popup != current {

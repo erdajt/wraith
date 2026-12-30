@@ -30,7 +30,6 @@ import (
 func coreApp(t *testing.T, reply func(asked string) string) (*App, *[]string) {
 	t.Helper()
 	a := fixture(t)
-	a.gates, a.sections, a.begin = nil, nil, nil
 	sent := &[]string{}
 	a.Client.HTTP.Transport = transport(func(r *http.Request) (*http.Response, error) {
 		body, err := io.ReadAll(r.Body)

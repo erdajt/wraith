@@ -20,7 +20,7 @@ func TestPreviewRetainsSourceControlsWithoutExecutingThem(t *testing.T) {
 			a.width, a.height, a.Config.Clipboard = 160, 24, nil
 			switch kind {
 			case "single":
-				a.showPreview("read-preview", "source", source)
+				a.showPreview("question-preview", "source", source)
 			case "diff":
 				a.showDiff("source", strings.ReplaceAll(source, "\x00", ""), source)
 			case "draft":

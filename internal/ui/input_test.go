@@ -11,7 +11,7 @@ import (
 
 // reading is a popup that shows a text.
 func reading(r *reader) *menu {
-	return &menu{Kind: "read-preview", Preview: &preview{readers: [2]*reader{r}}}
+	return &menu{Kind: "question-preview", Preview: &preview{readers: [2]*reader{r}}}
 }
 
 func TestNativeCompoundYanksAcrossInputSurfaces(t *testing.T) {

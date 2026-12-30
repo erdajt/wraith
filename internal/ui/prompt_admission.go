@@ -61,9 +61,6 @@ func (a *App) advancePrompt() tea.Cmd {
 	if cmd, ready := a.askRequests(false); !ready {
 		return cmd
 	}
-	if a.begin == nil {
-		return a.admitPrompt(nil)
-	}
 
 	intent, owner := a.admission, a.conversation
 	ctx, cancel := context.WithCancel(context.Background())

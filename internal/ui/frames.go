@@ -86,9 +86,7 @@ func (a *App) menuFrame() []string {
 			label += "  " + level
 		}
 		label = ansi.Truncate(label, w-6, "…")
-		if m.Kind == "change-preview" {
-			content = append(content, "  "+diffLine(p, label))
-		} else if i == m.Index {
+		if i == m.Index {
 			content = append(content, bold(p.Accent, "› "+label))
 		} else {
 			content = append(content, ink(p.FG, "  "+label))

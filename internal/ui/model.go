@@ -120,7 +120,6 @@ type App struct {
 	gates              []gate
 	withheldFor        atomic.Pointer[string]
 	hidden             *variables.Hidden
-	sections           []func() string
 	pluginManifest     plugin.Manifest
 	pluginDiagnostics  []string
 	pluginSerial       uint64
@@ -267,7 +266,6 @@ func New(c config.Config, p config.Paths, s session.Session, demo bool, extensio
 	a := &App{hidden: &variables.Hidden{}, inputIndex: -1, Directory: dir, Config: c, Paths: p, Store: store.Store{Root: p.Data}, conversation: &conversation{Session: s, Client: provider.New(c), notice: opening(c)}, Instructions: string(instructions), Prompt: vim.New(), width: 100, height: 30, conversationView: &conversationView{chatCursor: -1, follow: true}, focus: "prompt", events: make(chan tea.Msg, 128), done: make(chan struct{}), demo: demo}
 
 	a.shown = a.conversation
-	a.sections = []func() string{a.callsSection}
 	a.begin = a.beginFiles
 	a.pictures = terminalOutput()
 	a.resetPrompt(s.Draft)

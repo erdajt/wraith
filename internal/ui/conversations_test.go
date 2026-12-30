@@ -495,7 +495,7 @@ func TestAnAgentWhosePromptCannotBeSentReportsIt(t *testing.T) {
 	if saved, err := a.Store.Load(c.Session.ID); err != nil || saved.Draft != "look" || len(*seen) != 0 {
 		t.Fatalf("the words are lost: %v %+v", err, saved)
 	}
-	a.begin = nil
+	a.begin = a.beginFiles
 	c = begin(t, a, conversationSpec{Resume: c.Session.ID, Prompt: "go on"})
 	if report = ended(t, a, c); report.Reason != "replied" || !slices.Equal(users(c.Session), []string{"go on"}) {
 		t.Fatalf("resumed: %+v", report)
@@ -518,7 +518,7 @@ func TestAnAgentOnScreenWaitsForAnotherTryOfItsPrompt(t *testing.T) {
 	if c.ended || c.ending != "" || !strings.Contains(c.notice, "/retry") {
 		t.Fatalf("the agent ended under the user: %q %q", c.ending, c.notice)
 	}
-	a.begin = nil
+	a.begin = a.beginFiles
 	a.runCommand("retry")
 	pump(t, a, "the reply", func() bool { return len(c.Session.Messages) == 2 && !c.busy })
 	if !slices.Equal(users(c.Session), []string{"look"}) || len(*seen) != 1 {

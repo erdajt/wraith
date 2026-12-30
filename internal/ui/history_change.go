@@ -147,7 +147,7 @@ func prepareChangeHistory(ctx context.Context, operation *historyOperation, work
 func (a *App) capturedChangeCurrent(operation *historyOperation) bool {
 	work := operation.file
 	call := work.reply.call
-	if work.revoked || a.Store != operation.storage || !slices.Contains(a.conversations(), operation.owner) {
+	if work.revoked || !slices.Contains(a.conversations(), operation.owner) {
 		return false
 	}
 	if work.editor != nil {

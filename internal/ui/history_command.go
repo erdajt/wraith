@@ -52,7 +52,7 @@ func (a *App) captureCommand(work *commandCaptureWork) tea.Cmd {
 
 func (a *App) capturedCommandCurrent(operation *historyOperation) bool {
 	work := operation.command
-	if work.revoked || a.Store != operation.storage || !slices.Contains(a.conversations(), operation.owner) {
+	if work.revoked || !slices.Contains(a.conversations(), operation.owner) {
 		return false
 	}
 	select {
