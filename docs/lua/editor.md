@@ -87,7 +87,7 @@ see [package configuration](packages.md), [plugin lifecycle](../plugins.md), [se
 | [context.lua](types/context.lua) | callback snapshots, native windows, input and prompt adapters |
 | [services.lua](types/services.lua) | json, filesystem, http, timers, processes, managed handles |
 | [surfaces.lua](types/surfaces.lua) | buffers, spans, windows, regions, dialogs |
-| [extensions.lua](types/extensions.lua) | request and command hooks, provider transports, tool schemas, invocations |
+| [extensions.lua](types/extensions.lua) | request hooks, gates, provider transports, tool schemas, invocations |
 | [queries.lua](types/queries.lua) | session history, jobs, output pages, terminals, environment inventory |
 | [wraith/manager.lua](types/wraith/manager.lua) | specs, storage and view options, status, plans, install/update/restore |
 

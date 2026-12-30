@@ -131,12 +131,14 @@ wraith says nothing about how such a job ended: that is the package's to word. t
 
 ```lua
 wraith.events.on("jobs_changed", function(ctx)
-  for _, job in ipairs(ctx.data.items) do
-    if job.owner == "checks" and not job.running then
-      wraith.notify(job.label .. " ended with " .. job.exit_code)
-      wraith.jobs.forget({ id = job.id }, function() end)
+  wraith.schedule(function()
+    for _, job in ipairs(ctx.data.items) do
+      if job.owner == "checks" and not job.running then
+        wraith.notify(job.label .. " ended with " .. job.exit_code)
+        wraith.jobs.forget({ id = job.id }, function() end)
+      end
     end
-  end
+  end)
 end)
 ```
 
@@ -165,14 +167,16 @@ output pages use native line numbers. `from = 0` starts from the beginning; `nex
 
 ```lua
 wraith.events.on("jobs_changed", function(ctx)
-  for _, job in ipairs(ctx.data.items) do
-    if job.owner == "checks" and not job.running then
-      wraith.conversations.tell({
-        session = job.session, job = job.id, wake = true,
-        text = "the checks ended with exit " .. job.exit_code, shown = "checks ended",
-      }, function() end)
+  wraith.schedule(function()
+    for _, job in ipairs(ctx.data.items) do
+      if job.owner == "checks" and not job.running then
+        wraith.conversations.tell({
+          session = job.session, job = job.id, wake = true,
+          text = "the checks ended with exit " .. job.exit_code, shown = "checks ended",
+        }, function() end)
+      end
     end
-  end
+  end)
 end)
 ```
 
@@ -425,14 +429,16 @@ behind `wraith.capabilities.job_event_labels`, each item of `jobs_changed` also 
 
 ```lua
 wraith.events.on("conversations_changed", function(ctx)
-  for _, ended in ipairs(ctx.data.rested) do
-    if ended.run then
-      wraith.conversations.tell({
-        session = ended.parent, key = ended.run, wake = true,
-        text = "the agent " .. ended.id .. " " .. ended.reason,
-      }, function() end)
+  wraith.schedule(function()
+    for _, ended in ipairs(ctx.data.rested) do
+      if ended.run then
+        wraith.conversations.tell({
+          session = ended.parent, key = ended.run, wake = true,
+          text = "the agent " .. ended.id .. " " .. ended.reason,
+        }, function() end)
+      end
     end
-  end
+  end)
 end)
 ```
 

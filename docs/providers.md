@@ -154,6 +154,6 @@ local startup and model switches run discovery/capability checks and preload the
 
 ## lua providers
 
-register `models`, `show` and `chat` callbacks with `wraith.providers.register`, then select a profile with `kind: plugin`. the host keeps model selection, thinking options, context checks, privacy filtering and tool approval in the native workflow. streaming replies use owned invocation ids; cancellation and reload retire them. provider discovery does not call a model generation callback.
+register `models`, `show` and `chat` callbacks with `wraith.providers.register`, then select a profile with `kind: plugin`. the host keeps model selection, thinking options, context checks, privacy filtering and the [gates](lua/extensions.md#gates) of calls in its own workflow. streaming replies use owned invocation ids; cancellation and reload retire them. provider discovery does not call a model generation callback.
 
 [the provider extension guide](lua/extensions.md#custom-providers) covers callback payloads, streamed deltas, errors and saved profile behavior. [request hooks](lua/extensions.md#request-hooks) transform native request data before final validation. trusted plugins can also access files and make independent network requests, so install only code you trust.
