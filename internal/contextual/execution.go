@@ -94,11 +94,15 @@ func Command(call session.Call) (*CommandRequest, error) {
 	return request, err
 }
 
-// short makes a title one line that fits on a row. it comes after private values are hidden, which it could cut in two.
+// cutReference is a reference to a private value at the end of a text, where a cut may have shortened its name.
+var cutReference = regexp.MustCompile(`wraith::[A-Z0-9_]*$`)
+
+// short makes a title one line that fits on a row. it comes after private values are hidden, which it could cut in two,
+// and leaves a reference out that it would cut: a shorter name is one nobody set.
 func short(title string) string {
 	line := []rune(strings.Join(strings.FieldsFunc(title, func(c rune) bool { return unicode.IsControl(c) || unicode.IsSpace(c) }), " "))
 	if len(line) > maxTitle {
-		line = append(line[:maxTitle-1], '…')
+		return cutReference.ReplaceAllString(string(line[:maxTitle-1]), "") + "…"
 	}
 	return string(line)
 }

@@ -74,7 +74,8 @@ func TestACommandCarriesAShortTitle(t *testing.T) {
 	}
 }
 
-// TestATitleIsShortenedAfterItsPrivateValuesAreHidden leaves no start of a value that stands where the title is cut.
+// TestATitleIsShortenedAfterItsPrivateValuesAreHidden leaves no start of a value that stands where the title is cut,
+// nor the start of its reference, which names nothing.
 func TestATitleIsShortenedAfterItsPrivateValuesAreHidden(t *testing.T) {
 	redact := variables.NewSnapshot([]variables.Entry{{Name: "HOST", Value: "private  example"}}, nil).Redact
 	arguments := `{"command":"true","reason":"r","title":"` + strings.Repeat("x", 48) + ` private  example"}`
@@ -88,7 +89,7 @@ func TestATitleIsShortenedAfterItsPrivateValuesAreHidden(t *testing.T) {
 	}
 	written := RedactActions(Put(session.Message{Role: "assistant", Call: taken}), redact, nil)
 	for _, text := range []string{string(call.Arguments), written} {
-		if strings.Contains(text, "priv") || !strings.Contains(text, " wraith::HO…") {
+		if strings.Contains(text, "priv") || !strings.Contains(text, "x …") {
 			t.Fatalf("got %s", text)
 		}
 	}
