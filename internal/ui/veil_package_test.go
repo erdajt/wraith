@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -83,6 +84,27 @@ func TestAnAssignmentIsKeptAndNeverSent(t *testing.T) {
 	for _, input := range a.inputHistory {
 		if strings.Contains(input, "TARGET") {
 			t.Fatalf("the history of inputs holds %q", input)
+		}
+	}
+}
+
+// TestTheVariablesStayOutOfARepository and a .gitignore of the user's own stays as it is.
+func TestTheVariablesStayOutOfARepository(t *testing.T) {
+	for _, own := range []string{"", "mine\n"} {
+		a := fixture(t)
+		path := filepath.Join(a.Paths.Config, "variables", ".gitignore")
+		if own != "" {
+			if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(path, []byte(own), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		veiled(t, a, "{}")
+		pressed(t, a, func(p pressing) { p.types("TARGET=private.example", "saved private variable TARGET") })
+		if text, err := os.ReadFile(path); err != nil || string(text) != cmp.Or(own, "*\n") {
+			t.Fatalf("the file of git is %q: %v", text, err)
 		}
 	}
 }
