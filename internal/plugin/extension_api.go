@@ -48,7 +48,7 @@ func (e *engine) installExtensions(api *lua.LTable) {
 					L.RaiseError("invalid extension name")
 				}
 				var description string
-				var replace, background, inline, freeText, references, long, own, calls bool
+				var replace, background, inline, freeText, references, long, hides, own, calls bool
 				approval, decided := "required", false
 				var parameters json.RawMessage
 				var preview ToolPreview
@@ -65,36 +65,18 @@ func (e *engine) installExtensions(api *lua.LTable) {
 						}
 						decodeTypedValue(L, value, &approval)
 						decided = true
-					case "background":
-						if kind != "tools" {
-							L.RaiseError("provider does not accept background")
-						}
-						decodeTypedValue(L, value, &background)
 					case "calls":
 						if kind != "providers" {
 							L.RaiseError("tool does not accept calls")
 						}
 						decodeTypedValue(L, value, &calls)
-					case "inline":
+					case "background", "inline", "free_text", "references", "long", "hides":
 						if kind != "tools" {
-							L.RaiseError("provider does not accept inline")
+							L.RaiseError("provider does not accept %s", key)
 						}
-						decodeTypedValue(L, value, &inline)
-					case "free_text":
-						if kind != "tools" {
-							L.RaiseError("provider does not accept free_text")
-						}
-						decodeTypedValue(L, value, &freeText)
-					case "references":
-						if kind != "tools" {
-							L.RaiseError("provider does not accept references")
-						}
-						decodeTypedValue(L, value, &references)
-					case "long":
-						if kind != "tools" {
-							L.RaiseError("provider does not accept long")
-						}
-						decodeTypedValue(L, value, &long)
+						decodeTypedValue(L, value, map[string]*bool{
+							"background": &background, "inline": &inline, "free_text": &freeText, "references": &references, "long": &long, "hides": &hides,
+						}[key.String()])
 					case "scope":
 						if kind != "tools" {
 							L.RaiseError("provider does not accept scope")
@@ -175,8 +157,8 @@ func (e *engine) installExtensions(api *lua.LTable) {
 					if inline && background {
 						L.RaiseError("an inline tool is answered in place and takes no background")
 					}
-					if !inline && (references || long) {
-						L.RaiseError("references and long are for an inline tool")
+					if !inline && (references || long || hides) {
+						L.RaiseError("references, long and hides are for an inline tool")
 					}
 					if inline && !decided {
 						approval = "none"
@@ -189,7 +171,7 @@ func (e *engine) installExtensions(api *lua.LTable) {
 						prepare = e.callback(L, callbacks["prepare"])
 					}
 					callback := e.callback(L, callbacks["run"])
-					definition := ToolDefinition{Prepare: prepare, Name: name, Description: description, Owner: owner, Lease: lease, Callback: callback, Approval: approval, Parameters: parameters, Revision: e.serial, Background: background, Inline: inline, FreeText: freeText, References: references, Long: long, Own: own, Preview: preview}
+					definition := ToolDefinition{Prepare: prepare, Name: name, Description: description, Owner: owner, Lease: lease, Callback: callback, Approval: approval, Parameters: parameters, Revision: e.serial, Background: background, Inline: inline, FreeText: freeText, References: references, Long: long, Hides: hides, Own: own, Preview: preview}
 					layers = slices.DeleteFunc(layers, func(old ToolDefinition) bool { return old.Owner == owner })
 					e.toolLayers[name] = append(layers, definition)
 				}

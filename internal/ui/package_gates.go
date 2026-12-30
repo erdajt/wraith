@@ -42,6 +42,7 @@ type gateData struct {
 	Description string          `json:"description,omitempty"`
 	Arguments   json.RawMessage `json:"arguments"`
 	Approval    string          `json:"approval"`
+	Hides       bool            `json:"hides"`
 	Session     string          `json:"session"`
 	Turn        string          `json:"turn"`
 	Directory   string          `json:"directory"`
@@ -172,7 +173,7 @@ func (a *App) gateData(call *pendingCall) ([]byte, error) {
 	if err != nil {
 		return nil, errors.New("its private values could not be hidden")
 	}
-	data := gateData{ID: call.ID, Tool: call.Name, Arguments: hidden.Arguments, Approval: "required", Session: a.Session.ID, Turn: a.turn(), Directory: a.Variables.Redact(call.prepared.directory), Changed: a.Variables.Redact(call.changed()), Edited: call.asSaved(), Unfit: call.gating.unfit}
+	data := gateData{ID: call.ID, Tool: call.Name, Arguments: hidden.Arguments, Approval: "required", Hides: a.hides(call.Name), Session: a.Session.ID, Turn: a.turn(), Directory: a.Variables.Redact(call.prepared.directory), Changed: a.Variables.Redact(call.changed()), Edited: call.asSaved(), Unfit: call.gating.unfit}
 	if definition, found := a.packageTool(call.Name); found {
 		data.Approval, data.Package, data.Description = definition.Approval, plugin.PackageOf(definition.Owner), definition.Description
 	}

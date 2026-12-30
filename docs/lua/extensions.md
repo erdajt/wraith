@@ -91,7 +91,7 @@ gates are asked one after the other, in ascending priority, then in registration
 
 `shown` is what the row says to the user when it should differ from `text`. each is cut at 2000 characters. `asked = true` says that the user decided on the call, so it does not count toward `execution.tool_calls`.
 
-`allow` with `hidden = true`, behind `wraith.capabilities.gate_hidden`, lets a command or a tool that runs as a job go ahead without showing the assistant what it returns: it reads only how the job ended, and the user can still share the output later. a tool answered in place cannot be hidden.
+`allow` with `hidden = true`, behind `wraith.capabilities.gate_hidden`, lets a command or a tool that runs as a job go ahead without showing the assistant what it returns: it reads only how the job ended, and the user can still share the output later. `ctx.data.hides` tells whether that is possible for the call: a tool [answered in place](#tools-answered-in-place) has to be made for it.
 
 `replace` with `asked = true`, behind `wraith.capabilities.gate_edits`, says that the user changed the call. they may do so as often as they like, and the row names them. the new arguments pass every gate again. your gate then finds `edited = true` in `ctx.data` as long as the call is exactly what they saved, with the settings and private values they saw, so there is nothing to ask a second time. when what they wrote cannot run, for example because it names an unknown variable, the call stays as it was and your gate is asked again at once: `ctx.data.unfit` has the `reason` and, unless its private values could not be hidden, the `arguments` they wrote. show them that and let them go on from there.
 
@@ -388,6 +388,8 @@ wraith.tools.register("mark_checked", {
 `references = true`, behind `wraith.capabilities.tool_references`, gives an inline tool its arguments as they were written, in `prepare` and in `run`: `wraith::NAME` stays a reference, and one to a variable nobody set still refuses the call. it is for a tool that hands the text on to something that fills the values in itself.
 
 `long = true`, behind `wraith.capabilities.tool_long`, lets an inline tool take up to 24 hours to answer instead of 30 seconds. the turn waits for it, and stopping the turn ends the call. `prepare` keeps its 30 seconds.
+
+`hides = true`, behind `wraith.capabilities.tool_hides`, is for an inline tool whose answer holds output the user may want to keep from the assistant. a [gate](#gates) can then allow the call and hide what comes of it: `run` gets `ctx.data.hidden = true`, and every [job](workspace.md#commands-and-output) it starts is hidden whatever it asks for. your answer is what the assistant reads, so say there how it ended and nothing it printed.
 
 schemas use the [supported, bounded subset of JSON Schema draft 2020-12](tool-schemas.md). the root must describe an object. remote references, recursive references and unsupported keywords are rejected at registration. a schema is limited to 32 KiB and the arguments of a call to 256 KiB. use `wraith.json.array({})`, `wraith.json.object({})` and `wraith.json.null` when empty container types or null values matter. integer values must fit the exact JSON-to-Lua number range, from `-9007199254740991` through `9007199254740991`.
 

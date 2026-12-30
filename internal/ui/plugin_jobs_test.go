@@ -57,7 +57,7 @@ const worker = `
 package.preload.worker = function() return { setup = function()
  local waits, meanwhile = {}, nil
  wraith.tools.register("work", {
-  description = "run a command", inline = true, references = true, long = true,
+  description = "run a command", inline = true, references = true, long = true, hides = true,
   parameters = { type = "object", additionalProperties = false, required = { "command" }, properties = { command = { type = "string" }, writes = { type = "array" } } },
   run = function(ctx)
    local id = ctx.invocation.id
@@ -67,6 +67,10 @@ package.preload.worker = function() return { setup = function()
     local job = started.data.result.id
     waits[job] = wraith.invocation.defer(id, function()
      wraith.jobs.output({ id = job }, function(read)
+      if ctx.data.hidden then
+       wraith.invocation.finish(id, { text = read.data.ok and "it leaked" or "ended unseen", job = job })
+       return
+      end
       local lines = {}
       for _, line in ipairs(read.data.result.page.lines) do lines[#lines + 1] = line.text end
       wraith.invocation.finish(id, { text = "ended: " .. table.concat(lines, "|"), summary = "worked", job = job })
@@ -115,6 +119,36 @@ func latch(t *testing.T) (command string, open func()) {
 		if err := os.WriteFile(path, nil, 0o600); err != nil {
 			t.Error(err)
 		}
+	}
+}
+
+// TestAToolKeepsHiddenOutputToTheUser when a gate hides it: its job is hidden though it asked to share, the tool cannot
+// read what it printed, and nothing of it is written to a file for the assistant.
+func TestAToolKeepsHiddenOutputToTheUser(t *testing.T) {
+	a, _ := gatedApp(t)
+	loadPlugins(t, a, worker+`
+wraith.gates.add("private", function(ctx) wraith.invocation.finish(ctx.invocation.id, { decision = "allow", hidden = ctx.data.hides }) end)`)
+	a.Client = a.providerClient(a.Config)
+	seen := modelCalls(a, func(string) string { return "noted" })
+	cmd, id := makes(a, "work", `{"command":"printf 'secret%s' -output"}`)
+	job := ""
+	runWorkspace(t, a, cmd, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+		return settled(ctx, loop, func() bool {
+			for _, running := range a.jobs.Snapshot() {
+				job = running.Record.ID
+			}
+			return !a.busy && len(answersTo(a.Session, id)) == 1 && len(seen) == 1
+		})
+	})
+	if told := answersTo(a.Session, id)[0]; !strings.Contains(told.Content, "ended unseen") || strings.Contains(<-seen, "secret-output") {
+		t.Fatalf("%+v", told)
+	}
+	r, err := a.history().Load(job)
+	if err != nil || !r.OutputHidden || r.ShareOutput || !strings.Contains(r.Output, "secret-output") {
+		t.Fatalf("%+v, %v", r, err)
+	}
+	if _, err := os.Stat(a.history().OutputPath(job)); !os.IsNotExist(err) {
+		t.Fatalf("the output is in a file: %v", err)
 	}
 }
 

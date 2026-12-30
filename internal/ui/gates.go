@@ -248,9 +248,9 @@ func (a *App) replacing(call *pendingCall, d decision) (decision, error) {
 }
 
 // checked is the answer of a gate as it is acted on: one that failed or is not valid refuses the call. only what runs as
-// a job can be hidden, since an answer given in place is nothing but what the assistant reads.
+// a job can be hidden, and a tool that says it keeps to it: an answer given in place is what the assistant reads.
 func (a *App) checked(name string, call *pendingCall, d decision, err error) *decision {
-	hides := d.Verdict == "allow" && a.toolOf(call.Name).run == nil
+	hides := d.Verdict == "allow" && a.hides(call.Name)
 	switch {
 	case err != nil:
 		return refusal(call, "the "+name+" check failed: "+err.Error())
@@ -261,6 +261,12 @@ func (a *App) checked(name string, call *pendingCall, d decision, err error) *de
 		return &d
 	}
 	return refusal(call, "the "+name+" check gave no valid answer")
+}
+
+// hides reports whether what comes of a call can be kept from the assistant.
+func (a *App) hides(name string) bool {
+	definition, _ := a.packageTool(name)
+	return a.toolOf(name).run == nil || definition.Hides
 }
 
 // unmade refuses a call that could not be prepared.

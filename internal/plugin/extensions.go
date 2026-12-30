@@ -22,7 +22,8 @@ type ProviderDefinition struct {
 // a FreeText tool takes text that is not the model's own to vouch for, such as a file's: a reference to a
 // variable nobody set stays as it is written there, where any other tool's call is refused for it.
 // a tool that takes References gets them as they are written, not the private values, and a Long one may keep its
-// call open for a day. both are for tools answered in place. a tool of the user's Own conversation is not there in one
+// call open for a day. one that Hides keeps its answer to what the assistant may know when a gate hides the output. all
+// three are for tools answered in place. a tool of the user's Own conversation is not there in one
 // that another conversation started.
 type ToolDefinition struct {
 	Name, Description, Owner, Lease, Callback, Approval string
@@ -31,7 +32,7 @@ type ToolDefinition struct {
 	Revision                                            uint64
 	Background                                          bool
 	Inline                                              bool
-	FreeText, References, Long, Own                     bool
+	FreeText, References, Long, Hides, Own              bool
 	Preview                                             ToolPreview
 }
 

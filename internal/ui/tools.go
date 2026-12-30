@@ -101,7 +101,7 @@ type toolCall struct {
 	jobs                []string
 	meanwhile           plugin.Meanwhile
 	since               time.Time
-	early               bool
+	early, hidden       bool
 	reply               func(toolResult) toolReplyMsg
 }
 
@@ -138,7 +138,7 @@ func (a *App) makeCall(pending *pendingCall, budget int, run toolRun) tea.Cmd {
 	call := &toolCall{
 		owner: a.conversation, request: pending.Call, prepared: pending.prepared, runtime: a.plugins,
 		session: a.Session.ID, generation: a.generation, directory: pending.prepared.directory,
-		variables: pending.prepared.variables, cancel: cancel, budget: budget,
+		variables: pending.prepared.variables, cancel: cancel, budget: budget, hidden: pending.gating.hidden,
 	}
 	call.returning.asked = pending.gating.asked
 	pending.made = call
@@ -166,7 +166,7 @@ func (a *App) makeCall(pending *pendingCall, budget int, run toolRun) tea.Cmd {
 
 // runInPlace calls a tool of a package whose reply is what the assistant reads next.
 func (a *App) runInPlace(ctx context.Context, call *toolCall, answer func(toolResult)) error {
-	data, err := toolInput(map[string]any{"arguments": call.prepared.arguments, "session": call.session, "directory": call.directory, "budget": call.budget}, call.prepared.state)
+	data, err := toolInput(map[string]any{"arguments": call.prepared.arguments, "session": call.session, "directory": call.directory, "budget": call.budget, "hidden": call.hidden}, call.prepared.state)
 	if err != nil {
 		return err
 	}

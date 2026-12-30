@@ -150,6 +150,7 @@ func (a *App) jobWork(query plugin.WorkspaceQuery, call *toolCall) (*commandCapt
 	}
 	if call != nil {
 		record.CallID, record.CallName, record.Generation, record.AgentRequested = call.request.ID, call.request.Name, call.generation, true
+		record.OutputHidden, record.ShareOutput = call.hidden, record.ShareOutput && !call.hidden
 	}
 	work := &commandCaptureWork{
 		timeout: timeout, values: settings.variables,

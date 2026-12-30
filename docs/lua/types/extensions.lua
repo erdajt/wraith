@@ -76,6 +76,7 @@ function wraith.hooks.remove(id) end
 ---@field description? string of a tool of a package
 ---@field arguments table
 ---@field approval 'required'|'read_only'|'none' how the tool was registered
+---@field hides boolean allow may hide what comes of this call
 ---@field session string the conversation that made the call; ctx.session may be another one
 ---@field turn string the same for every call until the user sends another prompt
 ---@field directory string
@@ -266,6 +267,7 @@ function wraith.providers.unregister(name) end
 ---@field session? string for a tool answered in place: the conversation that made the call
 ---@field budget? integer for a tool answered in place: the bytes the conversation has room for in the reply
 ---@field state? Wraith.JSON what prepare left for this call
+---@field hidden? boolean for a tool that hides: a gate keeps the output from the assistant
 ---@class Wraith.PrepareInput
 ---@field id string of the call
 ---@field arguments table resolved local values
@@ -297,6 +299,7 @@ function wraith.providers.unregister(name) end
 ---@field free_text? boolean the arguments carry text that is not the model's own, such as a file's: a reference to a variable nobody set stays as written
 ---@field references? boolean an inline tool gets references to private values as they are written, not the values
 ---@field long? boolean an inline tool may take up to 24 hours to answer
+---@field hides? boolean an inline tool answers without its output when a gate hides it. behind wraith.capabilities.tool_hides
 ---@field scope? 'own'|'any' own keeps the tool to the user's own conversation: one it started is not offered it. any by default. behind wraith.capabilities.tool_scope
 ---@field parameters Wraith.Schema object root required; references are unsupported
 ---@field prepare? fun(ctx: Wraith.Context<Wraith.PrepareInput>) looks at what a call would do before its gates are asked; finishes with Wraith.PreparedCall within 30 seconds and changes nothing
