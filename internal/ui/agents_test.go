@@ -132,7 +132,7 @@ end)`
 func TestAPackageSaysWhyItDidNotLoad(t *testing.T) {
 	for wrong, told := range map[string]string{
 		`rift = { side_width = "wide" }`:                                           "package rift.wraith did not load: rift/init.lua:",
-		`rift = { side_width = "wide" }, statusline = { latest_prompt = "never" }`: "2 packages did not load: rift.wraith, statusline.wraith · :shroud says why",
+		`rift = { side_width = "wide" }, statusline = { latest_prompt = "never" }`: "2 packages did not load: rift.wraith, statusline.wraith · /shroud says why",
 	} {
 		a := fixture(t)
 		a.width, a.height = 120, 40
