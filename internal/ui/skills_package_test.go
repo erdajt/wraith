@@ -419,6 +419,10 @@ func TestTheBrowserSaysWhatIsWrongWithASkill(t *testing.T) {
 		if sent, _ := p.says("hello", model); strings.Contains(sent, "- block") || !strings.Contains(sent, "- hidden: ab\n") {
 			t.Errorf("a skill that is off is told: %s", sent)
 		}
+		p.run("set packages.grimoire.use_key x")
+		p.wait("a wrong key is named at once", func() bool {
+			return strings.HasSuffix(a.notice, "packages.grimoire.switch_key is x, the key of use_key: grimoire uses none from the next start")
+		})
 	})
 }
 
@@ -574,7 +578,7 @@ func TestNothingIsAddedWithoutSkills(t *testing.T) {
 		p.wait("the problem", func() bool {
 			return strings.Contains(readerText(a), "◆ deploy") && strings.Contains(readerText(a), "skills.json cannot be read")
 		})
-		p.keys("j", "enter", "a")
+		p.keys("enter", "a")
 		p.wait("nothing is written over it", func() bool { return strings.Contains(a.notice, "skills.json cannot be read") })
 		if data, _ := os.ReadFile(kept); string(data) != "not json" {
 			t.Errorf("the list was written over: %s", data)

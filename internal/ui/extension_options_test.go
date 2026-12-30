@@ -29,18 +29,20 @@ func shippedRoot(t *testing.T, name, variable string, namespaces ...string) plug
 }
 
 // TestExtensionPagesNameTheirKeysAsTheirOptionSays draws each shipped page with the user's tips off: the keys are
-// named by default, left out when the page is told so, and left out when it is told to follow the tips.
+// named by default, left out when the page is told so, and left out when it is told to follow the tips. escape closes it.
 func TestExtensionPagesNameTheirKeysAsTheirOptionSays(t *testing.T) {
 	pages := []struct{ name, command, marker, source string }{
 		{"agents", "agents", "enter open", `wraith.plugins.load("wraith.agents", { page = OPTIONS }, { name = "agents" })`},
 		{"jobs", "jobs", "enter output", `wraith.plugins.load("wraith.tasks", { tools = false, strip = false, page = OPTIONS }, { name = "tasks" })`},
-		{"variables", "env", "q close", `wraith.plugins.load("veil", OPTIONS, { name = "veil" })`},
+		{"list", "todo", "dd delete", `wraith.plugins.load("wraith.tasks", { tools = false, strip = false, list = OPTIONS }, { name = "tasks" })`},
+		{"variables", "env", "enter what is said of it", `wraith.plugins.load("veil", OPTIONS, { name = "veil" })`},
 		{"skills", "skills", "q close", `wraith.plugins.load("grimoire", OPTIONS, { name = "grimoire" })`},
 		{"shroud", "packages", "S sync", strings.Replace(managerViewFixture, `{keys={refresh="R"}}`, "OPTIONS", 1)},
 	}
 	roots := map[string]plugin.PackageRoot{
 		"agents":    agentsRoot(t),
 		"jobs":      shippedRoot(t, "tasks", "WRAITH_TASKS_SOURCE", "wraith.tasks"),
+		"list":      shippedRoot(t, "tasks", "WRAITH_TASKS_SOURCE", "wraith.tasks"),
 		"variables": shippedRoot(t, "veil", "WRAITH_VEIL_SOURCE", "veil"),
 		"skills":    shippedRoot(t, "grimoire", "WRAITH_GRIMOIRE_SOURCE", "grimoire"),
 		"shroud":    shippedRoot(t, "shroud", "WRAITH_SHROUD_SOURCE", "shroud", "wraith.manager"),
@@ -55,12 +57,16 @@ func TestExtensionPagesNameTheirKeysAsTheirOptionSays(t *testing.T) {
 				}
 				text := ""
 				runWorkspace(t, a, a.runCommand(page.command), func(ctx context.Context, loop func(func() tea.Cmd)) error {
-					return settled(ctx, loop, func() bool {
+					if err := settled(ctx, loop, func() bool {
 						if reader := a.inputReader(); reader != nil {
 							text = strings.TrimSpace(reader.Buffer.String())
 						}
 						return text != ""
-					})
+					}); err != nil {
+						return err
+					}
+					loop(func() tea.Cmd { return a.key(tea.KeyMsg{Type: tea.KeyEsc}) })
+					return settled(ctx, loop, func() bool { return len(a.plugins.Surfaces().Index().Windows) == 0 })
 				})
 				if strings.Contains(text, page.marker) != named {
 					t.Fatalf("keys named %v, wanted %v:\n%s", !named, named, text)
