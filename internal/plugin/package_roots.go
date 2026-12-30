@@ -44,6 +44,7 @@ type Options struct {
 	Official    []OfficialPackage
 	Required    []Requirement
 	Diagnostics []string
+	Reserved    []string // names of tools the workspace has itself
 }
 
 var namespaceName = regexp.MustCompile(`^[a-zA-Z_][a-zA-Z0-9_-]*(\.[a-zA-Z_][a-zA-Z0-9_-]*)*$`)

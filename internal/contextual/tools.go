@@ -119,7 +119,7 @@ func requestedTool(content string) (request *ToolRequest, found commandSection, 
 		if decoded.Tool != "extension" {
 			return nil, found, errors.New("unknown tool; request an advertised tool as {\"tool\":\"extension\",\"name\":\"...\",\"arguments\":{}}")
 		}
-		if decoded.Name != CommandTool && !modeltool.ValidName(decoded.Name) {
+		if !modeltool.ValidName(decoded.Name) {
 			return nil, found, errors.New("invalid extension tool name")
 		}
 		if err := modeltool.ValidateArguments(decoded.Arguments); err != nil {

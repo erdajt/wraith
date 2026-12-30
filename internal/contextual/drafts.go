@@ -120,7 +120,7 @@ func requestDrafts(content string) (calls []ollama.CallDelta, text string) {
 		} else {
 			outer, arguments, err := modeltool.ReadArgumentEnvelope(section.raw, "arguments", "/tool", "/name")
 			tool, name := outer.Strings["/tool"], outer.Strings["/name"]
-			if err == nil && tool.Complete && tool.Text == "extension" && name.Complete && (name.Text == CommandTool || modeltool.ValidName(name.Text)) {
+			if err == nil && tool.Complete && tool.Text == "extension" && name.Complete && modeltool.ValidName(name.Text) {
 				call.Name, call.Arguments = name.Text, arguments
 			}
 		}

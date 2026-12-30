@@ -2,9 +2,12 @@ package plugin
 
 import (
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/erdajt/wraith/internal/config"
 	"github.com/erdajt/wraith/internal/modeltool"
 )
 
@@ -72,7 +75,6 @@ func TestToolRegistrationValidatesSchemasBeforeRetainingCallbacks(t *testing.T) 
 		)
 	)
 end
-assert(not pcall(wraith.tools.register, "request_command", { parameters = { type = "object" }, run = function() end }))
 assert(
 	not pcall(
 		wraith.tools.register,
@@ -236,5 +238,23 @@ end)`)
 	}
 	if err := original.ToolCatalog.Validate("metadata", []byte(`{}`)); err != nil {
 		t.Fatal("replacement mutated the previously frozen catalog")
+	}
+}
+
+// TestAPackageCannotTakeTheNameOfAToolTheWorkspaceHas and may where the workspace has none of that name.
+func TestAPackageCannotTakeTheNameOfAToolTheWorkspaceHas(t *testing.T) {
+	directory := t.TempDir()
+	source := `wraith.tools.register("request_command", { parameters = { type = "object" }, run = function() end })`
+	if err := os.WriteFile(filepath.Join(directory, "init.lua"), []byte(source), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, reserved := range [][]string{nil, {"request_command"}} {
+		r, err := OpenWithOptions(t.Context(), directory, config.Default(), nil, Options{Reserved: reserved})
+		if (err == nil) != (reserved == nil) {
+			t.Fatalf("reserved %v: %v", reserved, err)
+		}
+		if err == nil {
+			r.Close()
+		}
 	}
 }

@@ -28,6 +28,7 @@ type runtimeHosts struct {
 	required    []Requirement
 	official    []OfficialPackage
 	diagnostics []string
+	reserved    []string
 	bare        bool
 	hidden      *variables.Hidden
 }
@@ -42,6 +43,7 @@ func load(parent context.Context, directory string, c config.Config, actions []s
 	e := &engine{L: L, manifest: Manifest{Config: c}, functions: map[string]*lua.LFunction{}, events: map[string][]string{}, actions: map[string]bool{}, builtins: map[string]bool{}, setup: true}
 	if len(hosts) > 0 {
 		e.services, e.surfaces, e.invocations, e.hidden = hosts[0].services, hosts[0].surfaces, hosts[0].invocations, hosts[0].hidden
+		e.reserved = hosts[0].reserved
 	} else {
 		e.services = newResourceManager(parent)
 		e.surfaces = newSurfaceStore(e.services.prefix)
