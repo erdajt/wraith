@@ -176,7 +176,7 @@ end)
 | `text` | what the assistant reads, at most 64 KiB. it is cut to what the output of a command may take of the context, and says so |
 | `shown` | what the user sees in its place, at most 4 KiB. without it they see the text |
 | `wake` | the assistant answers it, also when it was at rest, with a fresh allowance of tool calls. after the user stopped the turn nothing is woken |
-| `key` | one line of up to 128 bytes that names the message. the package cannot tell the same conversation two messages with one key |
+| `key` | one line of up to 128 bytes that names the message. the package cannot tell the same conversation two messages with one key. it is saved as it is, so put no private value in it |
 | `job` | instead of `key`, the id of an ended job of the package: the message answers the call that started it, the files it wrote are shown with it, and the job is settled |
 
 the callback runs when the conversation is saved with the message: `result.status` is `told`, or `known` when it was told before. until then the message waits as long as it takes: while a reply or a dialog is under way, while saving fails, and while the user is in another conversation. it outlives the call it was sent in. it is lost when the package is unloaded, on `/reload` and when wraith quits, so send it again with the same key; a job that is not settled comes back by itself. up to 32 messages can wait for one conversation.
@@ -384,6 +384,31 @@ wraith.status.set("build", { text = "tests failed", data = { failed = 3 } })
 `jobs_changed`, `terminals_changed` and `environment_changed` provide bounded resynchronization data in `ctx.data`: `sequence`, `items`, `session`, `directory` and `resync = true`. environment changes include `scope`; job changes include removed IDs when known. events omit command output and variable values.
 
 behind `wraith.capabilities.job_event_labels`, each item of `jobs_changed` also says enough to draw the job without a query: `label` (its title, a tool call's name and subject, or the start of the command, on one line of at most 96 characters), `command` (the start of a shell command; absent for a tool call), `tool`, `running`, `waiting` (a turn is waiting for it to finish) and `started_ms` (unix milliseconds). a job a package [started](#commands-and-output) also has `owner`, `exit_code` and `data`.
+
+`conversations_changed` comes with `wraith.capabilities.conversations_create` and has the same fields. its `items` are the open conversations, the user's own and those beside it:
+
+| field | meaning |
+| --- | --- |
+| `id`, `parent`, `label`, `title` | which one it is. the user's own has no `parent` |
+| `state` | `working`, `asking` while something of it waits for the user, or `resting` |
+| `phase` | what it is doing in a few words, or empty |
+| `on_screen` | whether the user is looking at it |
+| `messages` | how many messages it has |
+
+`rested` lists each conversation beside the user's own that came to rest since the last event: `id`, `parent`, the `run` it did for a package, `reason` and `error` as they are [saved](#run-a-conversation), `answered` when it ended with a reply, and `messages`. one that rested twice is listed twice. a conversation at rest is no item unless it is on screen. at most 128 ends are kept, and none while the package is unloaded or across `/reload`: what a run became is saved with its conversation.
+
+```lua
+wraith.events.on("conversations_changed", function(ctx)
+  for _, ended in ipairs(ctx.data.rested) do
+    if ended.run then
+      wraith.conversations.tell({
+        session = ended.parent, key = ended.run, wake = true,
+        text = "the agent " .. ended.id .. " " .. ended.reason,
+      }, function() end)
+    end
+  end
+end)
+```
 
 updates can coalesce while callbacks are busy. they are not a lossless audit log. event order describes accepted host observations, not every process write. use saved command records for durable history, and query current state after an event. rendering does not wait for these callbacks.
 

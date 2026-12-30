@@ -377,6 +377,7 @@ func (a *App) finish(reason, notice string) {
 	if a.run != "" {
 		a.endRun(reason, report.Notice)
 	}
+	a.noteRest(report)
 	delete(a.background, a.Session.ID)
 	c.ended = true
 	a.unlend()

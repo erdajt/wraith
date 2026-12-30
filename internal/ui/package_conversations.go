@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -212,4 +213,51 @@ func (a *App) endRun(reason, why string) {
 // reported reports whether a package that is there to say so asked for the work of this conversation.
 func (a *App) reported() bool {
 	return a.run != "" && a.plugins != nil && a.plugins.Surfaces().Loaded(cmp.Or(a.Session.Run, &session.Run{}).By)
+}
+
+// conversationItems are the conversations that are open, and what each is doing.
+func (a *App) conversationItems() []any {
+	root, items := a.root(), []any{}
+	for _, c := range a.conversations() {
+		source := a.activity(c)
+		state := "working"
+		switch {
+		case c.ended:
+			state = "resting"
+		case source.suffix == approval || c.popup != nil && c.popup.Asks != nil:
+			state = "asking"
+		case c == root && !source.active && !c.busy && c.admission == nil && len(c.queued) == 0:
+			state = "resting"
+		}
+		if c.busy && !c.executing {
+			source = activitySource{subject: c.phase, fallback: "working"}
+		}
+		items = append(items, map[string]any{
+			"id": c.Session.ID, "parent": c.Session.Parent, "label": c.Session.Label, "title": c.Session.Title,
+			"state": state, "phase": source.text(c), "on_screen": c == a.shown, "messages": len(c.Session.Messages),
+		})
+	}
+	slices.SortFunc(items, func(left, right any) int {
+		return strings.Compare(left.(map[string]any)["id"].(string), right.(map[string]any)["id"].(string))
+	})
+	return items
+}
+
+// noteRest keeps that a conversation came to rest until packages are told. each end is told, also two of one.
+func (a *App) noteRest(report conversationReport) {
+	state := &a.workspaceEvents
+	if len(state.rested) >= 128 {
+		return
+	}
+	item := map[string]any{
+		"id": report.Session, "parent": a.Session.Parent, "reason": report.Reason, "answered": report.Reply != "", "messages": len(a.Session.Messages),
+	}
+	if a.run != "" {
+		item["run"] = a.run
+	}
+	if report.Reason != "replied" {
+		item["error"] = report.Notice
+	}
+	state.rested = append(state.rested, item)
+	state.ends++
 }

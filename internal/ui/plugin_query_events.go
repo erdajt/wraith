@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -20,8 +21,13 @@ type workspaceEventState struct {
 	pending      map[string]map[string]any
 	jobIDs       []string
 	removed      []string
+	rested       []any
+	ends         int
 	sequence     uint64
 }
+
+// workspaceEventNames are the events that tell a whole state again whenever it changed.
+var workspaceEventNames = []string{"jobs_changed", "terminals_changed", "environment_changed", "conversations_changed"}
 
 // observeWorkspaceServices records bounded resync state before native updates can forget completed jobs.
 // who listens is part of what is compared, so a listener that registers later is told the state it missed.
@@ -92,12 +98,15 @@ func (a *App) observeWorkspaceServices() {
 			}
 		}
 	}
-	groups := map[string]any{"jobs_changed": jobs, "terminals_changed": terminals, "environment_changed": variables}
-	for _, event := range []string{"jobs_changed", "terminals_changed", "environment_changed"} {
+	groups := map[string]any{"jobs_changed": jobs, "terminals_changed": terminals, "environment_changed": variables, "conversations_changed": a.conversationItems()}
+	for _, event := range workspaceEventNames {
 		items := groups[event]
 		encoded, _ := json.Marshal(map[string]any{"items": items, "session": a.Session.ID, "directory": a.Directory, "listeners": a.pluginManifest.Listeners[event]})
 		if event == "environment_changed" {
 			encoded = append(encoded, []byte(inventory+a.Config.Environment.Scope)...)
+		}
+		if event == "conversations_changed" {
+			encoded = strconv.AppendInt(encoded, int64(state.ends), 10)
 		}
 		fingerprint := sha256.Sum256(encoded)
 		if state.fingerprints[event] == fingerprint {
@@ -122,13 +131,16 @@ func (a *App) flushWorkspaceEvents() tea.Cmd {
 		return nil
 	}
 	commands := []tea.Cmd{}
-	for _, event := range []string{"jobs_changed", "terminals_changed", "environment_changed"} {
+	for _, event := range workspaceEventNames {
 		data := state.pending[event]
 		if data == nil {
 			continue
 		}
 		if event == "jobs_changed" {
 			data["removed"] = slices.Clone(state.removed)
+		}
+		if event == "conversations_changed" {
+			data["rested"] = append([]any{}, state.rested...)
 		}
 		command, err := a.queuePluginData("", event, "", data, nil)
 		if errors.Is(err, plugin.ErrQueueFull) {
@@ -137,6 +149,9 @@ func (a *App) flushWorkspaceEvents() tea.Cmd {
 		delete(state.pending, event)
 		if event == "jobs_changed" {
 			state.removed = nil
+		}
+		if event == "conversations_changed" {
+			state.rested = nil
 		}
 		if err != nil {
 			a.notice = "lua workspace event: " + err.Error()

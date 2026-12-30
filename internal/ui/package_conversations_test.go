@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/erdajt/wraith/internal/session"
@@ -533,4 +534,90 @@ wraith.commands.create("drop", function() wraith.plugins.unload("crew") end)`)
 		}
 		return nil
 	})
+}
+
+// TestAPackageHearsWhatConversationsDo from the first request to the end, and of each end.
+func TestAPackageHearsWhatConversationsDo(t *testing.T) {
+	a := pluginFixture(t, crew+`
+wraith.events.on("conversations_changed", function(ctx)
+ local seen = {}
+ for _, c in ipairs(ctx.data.items) do
+  seen[#seen + 1] = table.concat({ c.label, c.state, c.phase, tostring(c.on_screen), c.messages }, "/")
+ end
+ table.sort(seen)
+ local ends = {}
+ for _, r in ipairs(ctx.data.rested) do
+  ends[#ends + 1] = table.concat({ r.id, r.parent, r.run, r.reason, r.error or "", tostring(r.answered), r.messages }, "/")
+ end
+ wraith.status.set("open", { text = table.concat(seen, " ") })
+ if #ends > 0 then wraith.status.set("rested", { text = table.concat(ends, " ") }) end
+end)`)
+	seen := heldOpen(a, "take your time")
+	said := func(key string) string {
+		for _, values := range a.statusValues {
+			if value, ok := values[key]; ok {
+				return value.Text
+			}
+		}
+		return ""
+	}
+	runWorkspace(t, a, nil, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+		reads := func(key, want string) error {
+			got := ""
+			if err := settled(ctx, loop, func() bool { got = said(key); return got == want }); err != nil {
+				return fmt.Errorf("%s reads %q, not %q", key, got, want)
+			}
+			return nil
+		}
+		first, err := asksFor(ctx, a, loop, "create", `{ label = "scout", text = "take your time" }`)
+		if err != nil {
+			return err
+		}
+		if err := sent(ctx, seen, "take your time"); err != nil {
+			return err
+		}
+		if err := reads("open", "/resting//true/0 scout/working/connecting/false/1"); err != nil {
+			return err
+		}
+		loop(func() tea.Cmd {
+			c := a.background[first.ID]
+			c.held = &question{label: "edit notes.txt", open: func() tea.Cmd { return nil }}
+			a.lastKey = time.Now().Add(time.Hour)
+			return nil
+		})
+		if err := reads("open", "/resting//true/0 scout/asking/connecting/false/1"); err != nil {
+			return err
+		}
+		loop(func() tea.Cmd { a.background[first.ID].held = nil; return nil })
+		if _, err := asksFor(ctx, a, loop, "stop", `{ session = "`+first.ID+`" }`); err != nil {
+			return err
+		}
+		if err := reads("rested", first.ID+"/"+a.Session.ID+"/"+first.Run+"/stopped/stopped by crew/false/1"); err != nil {
+			return err
+		}
+		return reads("open", "/resting//true/0")
+	})
+}
+
+// TestEveryEndIsToldOnce also when a conversation rests twice before a package can listen.
+func TestEveryEndIsToldOnce(t *testing.T) {
+	a := pluginFixture(t, crew)
+	a.observeWorkspaceServices()
+	a.flushWorkspaceEvents()
+	for _, reason := range []string{"failed", "replied"} {
+		a.noteRest(conversationReport{Session: "one", Reason: reason, Notice: "why", Reply: "text"})
+	}
+	a.observeWorkspaceServices()
+	if a.workspaceEvents.pending["conversations_changed"] == nil {
+		t.Fatal("nobody is told of the ends")
+	}
+	ends := slices.Clone(a.workspaceEvents.rested)
+	if len(ends) != 2 || ends[0].(map[string]any)["error"] != "why" || ends[1].(map[string]any)["error"] != nil {
+		t.Fatalf("kept %+v", ends)
+	}
+	a.flushWorkspaceEvents()
+	a.observeWorkspaceServices()
+	if len(a.workspaceEvents.rested) != 0 || a.workspaceEvents.pending["conversations_changed"] != nil {
+		t.Fatalf("told again: %+v", a.workspaceEvents.rested)
+	}
 }

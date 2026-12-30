@@ -39,6 +39,7 @@ func TestAStateOvertakenByANewerOneIsAnnouncedAgain(t *testing.T) {
 		{"jobs_changed", "jobs_changed", "jobs_changed"},
 		{"terminals_changed", "terminals_changed", "terminals_changed"},
 		{"environment_changed", "environment_changed", "environment_changed"},
+		{"conversations_changed", "conversations_changed", "conversations_changed"},
 	} {
 		t.Run(tc.late, func(t *testing.T) {
 			a := pluginFixture(t, `

@@ -52,6 +52,9 @@ func (s activitySource) text(c *conversation) string {
 	return s.prefix + subject + s.suffix
 }
 
+// approval ends what a conversation says while it waits for the user.
+const approval = " · waiting for approval"
+
 // activity projects current ownership without formatting text during layout.
 func (c *conversation) activity(jobs commandActivity) activitySource {
 	active := c.workingStatus(jobs.here > 0)
@@ -88,7 +91,6 @@ func (c *conversation) activity(jobs commandActivity) activitySource {
 		}
 	}
 
-	const approval = " · waiting for approval"
 	if c.made() != nil && c.made().result != nil {
 		result := c.made().result
 		if change := result.change; change != nil && !change.settled {
