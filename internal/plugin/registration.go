@@ -58,6 +58,12 @@ func (e *engine) installRegistration(api *lua.LTable) {
 			default:
 				L.RaiseError("keymap.set requires an action, native keys or callback")
 			}
+			var options struct {
+				Default bool `json:"default"`
+			}
+			if given := L.OptTable(5, nil); given != nil {
+				decodeTypedValue(L, given, &options)
+			}
 			if _, err := keymap.New([]keymap.Binding{binding}); err != nil {
 				L.RaiseError("keymap.set: %v", err)
 			}
@@ -68,7 +74,7 @@ func (e *engine) installRegistration(api *lua.LTable) {
 			if callback != nil {
 				binding.Action = e.callback(L, callback)
 			}
-			e.setOwnedBinding(id, binding)
+			e.setOwnedBinding(id, binding, options.Default)
 			if !slices.Contains(e.manifest.Overridden, "keymaps") {
 				e.manifest.Overridden = append(e.manifest.Overridden, "keymaps")
 			}

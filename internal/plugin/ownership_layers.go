@@ -19,6 +19,7 @@ type ownedBinding struct {
 	owner   string
 	binding keymap.Binding
 	deleted bool
+	yields  bool
 }
 
 type ownershipLayers struct {
@@ -96,11 +97,47 @@ func (e *engine) refreshOwnedCommand(name string) {
 	e.rebuildCommandCatalog()
 }
 
-// setOwnedBinding replaces this owner's mapping and exposes it above earlier owners.
-func (e *engine) setOwnedBinding(id string, binding keymap.Binding) {
+// setOwnedBinding replaces this owner's mapping and exposes it above earlier owners. one that yields goes beneath what
+// the user mapped the same keys to, in this mode or in all of them.
+func (e *engine) setOwnedBinding(id string, binding keymap.Binding, yields bool) {
 	layers := slices.DeleteFunc(e.bindingLayers[id], func(layer ownedBinding) bool { return layer.owner == e.owner })
-	e.bindingLayers[id] = append(layers, ownedBinding{owner: e.owner, binding: binding})
+	place := len(layers)
+	if yields {
+		everywhere := binding
+		everywhere.Mode = "*"
+		general, _ := bindingIdentity(everywhere)
+		if !slices.ContainsFunc(layers, ofTheUser) && slices.ContainsFunc(e.bindingLayers[general], func(layer ownedBinding) bool { return ofTheUser(layer) && !layer.deleted }) {
+			layers = slices.Insert(layers, 0, ownedBinding{owner: "config", binding: binding, deleted: true})
+		}
+		if i := slices.IndexFunc(layers, ofTheUser); i >= 0 {
+			place = i
+		}
+	}
+	e.bindingLayers[id] = slices.Insert(layers, place, ownedBinding{owner: e.owner, binding: binding, yields: yields})
 	e.refreshOwnedBinding(id)
+	if e.owner == "config" && binding.Mode == "*" {
+		e.hideYielding(id)
+	}
+}
+
+// ofTheUser reports whether config.yaml or init.lua says what these keys do.
+func ofTheUser(layer ownedBinding) bool { return layer.owner == "config" }
+
+// hideYielding takes the keys the user mapped in all modes from packages that offered them as a default in one.
+func (e *engine) hideYielding(general string) {
+	for _, id := range slices.Sorted(maps.Keys(e.bindingLayers)) {
+		layers := e.bindingLayers[id]
+		top := layers[len(layers)-1]
+		if !top.yields {
+			continue
+		}
+		everywhere := top.binding
+		everywhere.Mode = "*"
+		if same, _ := bindingIdentity(everywhere); same == general && id != general {
+			e.bindingLayers[id] = append(layers, ownedBinding{owner: "config", binding: top.binding, deleted: true})
+			e.refreshOwnedBinding(id)
+		}
+	}
 }
 
 // refreshOwnedBinding applies the top mapping while honoring explicit deletion layers.
@@ -150,8 +187,7 @@ func (e *engine) removeOwnerRegistrations(owner string) {
 	for _, id := range slices.Sorted(maps.Keys(e.bindingLayers)) {
 		layers := e.bindingLayers[id]
 		remaining := slices.DeleteFunc(layers, func(layer ownedBinding) bool {
-			return layer.owner == owner || e.callbackOwners[layer.binding.Action] == owner ||
-				(strings.HasPrefix(layer.binding.Action, "command.") && !e.actions[layer.binding.Action])
+			return layer.owner == owner || e.callbackOwners[layer.binding.Action] == owner
 		})
 		if len(remaining) == len(layers) {
 			continue

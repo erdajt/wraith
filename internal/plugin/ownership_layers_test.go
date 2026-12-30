@@ -57,9 +57,9 @@ func TestOwnerBindingsUseCanonicalKeysAndRetainHiddenCallbacks(t *testing.T) {
 	if err != nil || local == id {
 		t.Fatal("buffer-local binding shared a global ownership identity")
 	}
-	e.setOwnedBinding(id, keymap.Binding{Mode: "prompt.normal", Keys: "<C-m>", Action: "base"})
+	e.setOwnedBinding(id, keymap.Binding{Mode: "prompt.normal", Keys: "<C-m>", Action: "base"}, false)
 	e.owner = "extension"
-	e.setOwnedBinding(alias, keymap.Binding{Mode: "prompt.normal", Keys: "<enter>", Action: "overlay"})
+	e.setOwnedBinding(alias, keymap.Binding{Mode: "prompt.normal", Keys: "<enter>", Action: "overlay"}, false)
 	retained := map[string]bool{}
 	e.retainOwnerCallbacks(retained, map[string]bool{})
 	if !retained["base"] || !retained["overlay"] {
@@ -81,10 +81,10 @@ func TestExplicitBindingChangesSurvivePackageRemoval(t *testing.T) {
 			e := ownershipFixture()
 			binding := keymap.Binding{Mode: "prompt.normal", Keys: "x", Action: "base"}
 			id, _ := bindingIdentity(binding)
-			e.setOwnedBinding(id, binding)
+			e.setOwnedBinding(id, binding, false)
 			e.owner = "extension"
 			binding.Action = "extension"
-			e.setOwnedBinding(id, binding)
+			e.setOwnedBinding(id, binding, false)
 			next := slices.Clone(e.manifest.Config.Keymaps)
 			want := "base"
 			if change == "replace" {
@@ -115,5 +115,49 @@ wraith.keymap.set("prompt.normal", "x", function() wraith.notify("valid") end)`)
 	m := r.Manifest()
 	if len(m.Callbacks) != 1 || len(m.Config.Keymaps) != 1 {
 		t.Fatalf("invalid mappings retained callbacks: %d callbacks, %d mappings", len(m.Callbacks), len(m.Config.Keymaps))
+	}
+}
+
+// TestADefaultKeyYieldsToTheUserAlone whatever comes first, in one mode or in all, and not to another package.
+func TestADefaultKeyYieldsToTheUserAlone(t *testing.T) {
+	const load = `
+wraith.plugins.load("shells")
+`
+	mapped := func(mode, action string) string {
+		return `wraith.keymap.set("` + mode + `", "<A-s>", "` + action + `") `
+	}
+	for name, c := range map[string]struct{ source, action string }{
+		"nobody":             {load, "command.shell"},
+		"user first":         {mapped("prompt.normal", "command.mine") + load, "command.mine"},
+		"user later":         {load + mapped("prompt.normal", "command.mine"), "command.mine"},
+		"all modes first":    {mapped("*", "command.mine") + load, "command.mine"},
+		"all modes later":    {load + mapped("*", "command.mine"), "command.mine"},
+		"another mode":       {mapped("chat.normal", "command.mine") + load, "command.shell"},
+		"another key":        {`wraith.keymap.set("*", "<A-x>", "command.mine")` + load, "command.shell"},
+		"all modes given up": {mapped("*", "command.mine") + `wraith.keymap.del("*", "<A-s>")` + load, "command.shell"},
+		"another key later":  {load + `wraith.keymap.set("*", "<A-x>", "command.mine")`, "command.shell"},
+		"no default at all":  {`wraith.plugins.load("other")` + mapped("*", "command.mine"), "command.other"},
+		"another package":    {`wraith.plugins.load("other")` + load, "command.shell"},
+		"package above":      {mapped("prompt.normal", "command.mine") + `wraith.plugins.load("other")` + load, "command.other"},
+		"package unloaded":   {load + mapped("prompt.normal", "command.mine") + `wraith.plugins.unload("shells")`, "command.mine"},
+		"user released":      {mapped("prompt.normal", "command.mine") + load + `wraith.keymap.release("prompt.normal", "<A-s>")`, "command.shell"},
+		"user deleted":       {load + `wraith.keymap.del("prompt.normal", "<A-s>")`, ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := openTestRuntime(t, `
+package.preload.shells = function() return { setup = function()
+ wraith.keymap.set("prompt.normal", "<A-s>", "command.shell", "a shell", { default = true })
+end } end
+package.preload.other = function() return { setup = function() wraith.keymap.set("prompt.normal", "<A-s>", "command.other") end } end
+`+c.source)
+			registry, err := keymap.New(r.Manifest().Config.Keymaps)
+			if err != nil {
+				t.Fatal(err)
+			}
+			keys, _ := keymap.Parse("<A-s>")
+			if got := registry.Lookup("prompt.normal", keys); got.Action != c.action {
+				t.Fatalf("%q instead of %q", got.Action, c.action)
+			}
+		})
 	}
 }

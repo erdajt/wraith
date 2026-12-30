@@ -84,7 +84,7 @@ end, "probe", { bang = true })
 	if a.notice != "complete" {
 		t.Fatalf("bang completion did not reach its command: %s", a.notice)
 	}
-	if cmd := a.runAction("command.probe!", ""); cmd != nil || !strings.HasPrefix(a.notice, "unknown action") {
+	if cmd := a.runAction("command.probe!", ""); cmd != nil || !strings.HasPrefix(a.notice, "unknown command /probe!") {
 		t.Fatal("direct action silently resolved optional bang")
 	}
 }

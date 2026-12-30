@@ -279,7 +279,7 @@ func TestDisposedDependencyEdgesSurviveUnrelatedLoad(t *testing.T) {
 	}
 }
 
-func TestUnloadDropsDanglingCommandAliasesButKeepsRestoredActions(t *testing.T) {
+func TestAMappingStaysWhenThePackageOfItsCommandUnloads(t *testing.T) {
 	r := openTestRuntime(t, `
  package.preload.first=function() return {setup=function()
   wraith.commands.create("shared",function() end)
@@ -304,16 +304,7 @@ func TestUnloadDropsDanglingCommandAliasesButKeepsRestoredActions(t *testing.T) 
 		t.Fatalf("command alias prevented unload: %+v", got)
 	}
 	defer r.Acknowledge(got.Revision, false)
-	found := false
-	for _, binding := range got.Manifest.Config.Keymaps {
-		if binding.Keys == "x" {
-			t.Fatal("dangling command alias survived")
-		}
-		if binding.Keys == "z" {
-			found = true
-		}
-	}
-	if !found {
-		t.Fatal("alias to restored command was removed")
+	if got := got.Manifest.Config.Keymaps; len(got) != 2 || got[0].Action != "command.unique" || got[1].Action != "command.shared" {
+		t.Fatalf("a key of the user is gone: %+v", got)
 	}
 }

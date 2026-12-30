@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"context"
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -90,4 +91,27 @@ func TestPendingMappingCannotCrossFocusOrInterceptTerminalInput(t *testing.T) {
 	if len(a.keyPending) != 0 || len(a.windows) != 1 {
 		t.Fatal("escape did not cancel chord")
 	}
+}
+
+// TestAKeyNamesTheCommandItMisses instead of keeping wraith from starting, and works once a package has it.
+func TestAKeyNamesTheCommandItMisses(t *testing.T) {
+	a := pluginFixture(t, `
+package.preload.shells = function() return { setup = function()
+ wraith.commands.create("shell", function() wraith.notify("a shell") end)
+end } end
+wraith.keymap.set("chat.normal", "s", "command.shell")
+wraith.commands.create("load", function() wraith.plugins.load("shells") end)`)
+	a.focus = "chat"
+	a.key(key("s"))
+	if a.notice != "unknown command /shell · no loaded package has it" {
+		t.Fatalf("%q", a.notice)
+	}
+	runWorkspace(t, a, nil, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+		loop(func() tea.Cmd { return a.runCommand("load") })
+		if err := settled(ctx, loop, func() bool { _, there := a.pluginManifest.LookupCommand("shell"); return there }); err != nil {
+			return err
+		}
+		loop(func() tea.Cmd { return a.key(key("s")) })
+		return settled(ctx, loop, func() bool { return a.notice == "a shell" })
+	})
 }

@@ -148,6 +148,7 @@ wraith.capabilities = {
 	row_details = true,
 	requests_before = true,
 	package_settings = true,
+	keymap_default = true,
 	status = true,
 	status_values = true,
 	activity_status = true,
@@ -180,11 +181,13 @@ function wraith.schedule(callback, options) end
 
 ---@class Wraith.KeymapAPI
 wraith.keymap = wraith.keymap or {}
+-- default yields to what the user mapped the keys to, for the keys a package offers.
 ---@param mode Wraith.KeyMode
 ---@param keys string
 ---@param target Wraith.Mapping
 ---@param description? string
-function wraith.keymap.set(mode, keys, target, description) end
+---@param options? { default?: boolean }
+function wraith.keymap.set(mode, keys, target, description, options) end
 ---@param mode Wraith.KeyMode
 ---@param keys string
 function wraith.keymap.del(mode, keys) end

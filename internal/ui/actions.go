@@ -8,6 +8,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/erdajt/wraith/internal/config"
 	"github.com/erdajt/wraith/internal/keymap"
+	"github.com/erdajt/wraith/internal/plugin"
 )
 
 type action struct {
@@ -173,6 +174,9 @@ func (a *App) buildKeymaps(c config.Config) (*keymap.Registry, error) {
 			continue
 		}
 		entry, ok := a.actions[binding.Action]
+		if !ok && plugin.NamesCommand(binding.Action) {
+			entry.description, ok = missingCommand(binding.Action), true
+		}
 		if !ok {
 			return nil, fmt.Errorf("keymap %q: unknown action %q", binding.Keys, binding.Action)
 		}
@@ -183,9 +187,18 @@ func (a *App) buildKeymaps(c config.Config) (*keymap.Registry, error) {
 	return keymap.WithDefaults(bindings[:defaultCount], bindings[defaultCount:])
 }
 
+// missingCommand says what a key does whose command is gone.
+func missingCommand(action string) string {
+	return "unknown command /" + strings.TrimPrefix(action, "command.") + " · no loaded package has it"
+}
+
 // runAction dispatches a registered operation without interpreting it as terminal input.
 func (a *App) runAction(name, arg string) tea.Cmd {
 	entry, ok := a.actions[name]
+	if !ok && plugin.NamesCommand(name) {
+		a.notice = missingCommand(name)
+		return nil
+	}
 	if !ok {
 		a.notice = "unknown action: " + name
 		return nil

@@ -15,7 +15,7 @@ func (e *engine) validateRegistry() error {
 		return err
 	}
 	for _, binding := range e.manifest.Config.Keymaps {
-		if binding.Input == "" && !e.actions[binding.Action] && e.functions[binding.Action] == nil {
+		if binding.Input == "" && !e.actions[binding.Action] && e.functions[binding.Action] == nil && !NamesCommand(binding.Action) {
 			return fmt.Errorf("keymap %q: unknown action %s", binding.Keys, binding.Action)
 		}
 	}

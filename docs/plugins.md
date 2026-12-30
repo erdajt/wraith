@@ -75,7 +75,7 @@ copy the [complete example](examples/lua/init.lua) to your configuration root an
 
 ## reload and persistence
 
-`/reload` reads YAML and Lua into a fresh candidate. syntax errors, invalid settings, conflicting bindings and unknown actions leave the current runtime active. errors include the Lua source and line when supplied by the interpreter. a startup failure falls back to YAML and displays the error.
+`/reload` reads YAML and Lua into a fresh candidate. syntax errors, invalid settings, conflicting bindings and unknown actions other than commands leave the current runtime active. errors include the Lua source and line when supplied by the interpreter. a startup failure falls back to YAML and displays the error.
 
 successful reload installs the candidate, clears pending key sequences, cancels old callbacks and closes the old VM. commands, mappings and subscriptions are replaced. a reload is discarded if focus, draft or settings change while it loads. finish a model operation or dialog before reloading.
 
@@ -130,6 +130,10 @@ end, "prepare a review prompt")
 ```
 
 `keymap.set(mode, sequence, action_or_function_or_keys, description)` registers an override. descriptions are optional. use `/keymaps` to inspect active mappings. [keybindings](keybindings.md#mode-specific-mappings) lists notation and modes. numeric prefixes retain the current normal/visual mappings. pending operators and literal arguments have separate modes.
+
+a package that offers a key passes `{ default = true }` as fifth argument. what the user mapped these keys to, in `config.yaml` or `init.lua`, for this mode or for `*`, then keeps them, whichever is registered first. another package does not. a mapping for `*` added to `config.yaml` while wraith runs takes such a key at the next `/reload`. `wraith.capabilities.keymap_default` says that the option is there.
+
+a mapping to `command.NAME` may name a command no loaded package has. pressing the key says so, `/keymaps` lists it that way, and it works as soon as the command is there.
 
 `keymap.parse(sequence)` returns canonical key tokens without registering a binding. `keymap.validate(mode, sequence)` returns true for a valid mode and sequence, otherwise raises an error. validation checks mode and notation, not action availability or host-specific binding conflicts. these APIs let a plugin validate configurable bindings before changing the registry.
 

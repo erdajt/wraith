@@ -18,6 +18,12 @@ type CommandEntry struct {
 	Choices       []CommandChoice
 }
 
+// NamesCommand reports whether an action has the form of a command, which may belong to a package that is not loaded.
+func NamesCommand(action string) bool {
+	name, command := strings.CutPrefix(action, "command.")
+	return command && len(name) <= 80 && commandName.MatchString(name)
+}
+
 // NativeCommandCatalog builds sorted native entries from the host's action names.
 func NativeCommandCatalog(actions []string) []CommandEntry {
 	var names []string
