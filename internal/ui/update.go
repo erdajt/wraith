@@ -1,7 +1,9 @@
 package ui
 
 import (
+	"errors"
 	"fmt"
+	"os/exec"
 	"slices"
 	"strings"
 	"time"
@@ -111,8 +113,10 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			switch retired := a.Config.Retired; {
 			case m.Err != nil && retired != "":
 				a.notice = retired + " · " + m.Err.Error()
+			case errors.Is(m.Err, exec.ErrNotFound):
+				a.notice = m.Err.Error() + " · choose another with /provider"
 			case m.Err != nil && strings.Contains(m.Err.Error(), "not found"):
-				a.notice = m.Err.Error() + " · /model chooses another"
+				a.notice = m.Err.Error() + " · choose another with /model"
 			case m.Err != nil:
 				a.notice = m.Err.Error()
 			case retired != "":

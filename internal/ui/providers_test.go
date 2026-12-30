@@ -171,7 +171,7 @@ func TestAConversationWhoseProviderIsGoneOpensAndSendsNothing(t *testing.T) {
 			if a.Session.ID != saved.ID || !strings.Contains(a.View(), "earlier answer") {
 				t.Fatalf("the conversation did not open: %s", a.notice)
 			}
-			if !strings.Contains(a.notice, "provider codex is not configured · /provider") {
+			if !strings.Contains(a.notice, "provider codex is not configured · choose another with /provider") {
 				t.Fatalf("the user is not told what to do: %s", a.notice)
 			}
 
@@ -185,7 +185,7 @@ func TestAConversationWhoseProviderIsGoneOpensAndSendsNothing(t *testing.T) {
 				t.Fatal("compaction started without a provider")
 			}
 			a.set("model", "other")
-			if !strings.Contains(a.notice, "/provider chooses another") {
+			if !strings.Contains(a.notice, "choose another with /provider") {
 				t.Fatalf("a setting was refused without the way out: %s", a.notice)
 			}
 

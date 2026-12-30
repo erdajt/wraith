@@ -63,7 +63,7 @@ func TestAProviderThatIsGoneStaysUntilAnotherIsChosen(t *testing.T) {
 
 	open := config.Default()
 	open.Provider = "codex"
-	if _, err := changeConfig(open, "theme", "nord"); err == nil || !strings.Contains(err.Error(), "/provider chooses another") {
+	if _, err := changeConfig(open, "theme", "nord"); err == nil || !strings.Contains(err.Error(), "choose another with /provider") {
 		t.Fatalf("a setting was changed without a provider: %v", err)
 	}
 	if next, err := changeConfig(open, "provider", "ollama"); err != nil || next.Provider != "ollama" {

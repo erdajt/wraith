@@ -4,12 +4,14 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"os/exec"
 	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
 	"testing"
 
+	"github.com/charmbracelet/x/ansi"
 	"github.com/erdajt/wraith/internal/ollama"
 )
 
@@ -64,7 +66,7 @@ func TestStaleLoadCannotReplaceNewModelState(t *testing.T) {
 	}
 }
 
-// TestAMissingModelNamesTheWayOut says it in the words of the server and names the command that helps.
+// TestAMissingModelNamesTheWayOut in the words of the server, also to a user without tips.
 func TestAMissingModelNamesTheWayOut(t *testing.T) {
 	a := fixture(t)
 	a.Client.HTTP.Transport = transport(func(r *http.Request) (*http.Response, error) {
@@ -76,8 +78,14 @@ func TestAMissingModelNamesTheWayOut(t *testing.T) {
 		return missing, nil
 	})
 	a.Update(a.probe()())
-	if want := "ollama 404: model 'test-model' not found · /model chooses another"; a.notice != want {
+	a.width, a.height, a.Config.Tips = 100, 24, false
+	if want := "ollama 404: model 'test-model' not found · choose another with /model"; !strings.Contains(ansi.Strip(a.View()), want) {
 		t.Fatalf("a missing model is told as %q", a.notice)
+	}
+
+	a.Update(infoMsg{Model: a.Session.Model, Serial: a.loadSerial, Err: &exec.Error{Name: "claude", Err: exec.ErrNotFound}})
+	if !strings.HasSuffix(a.notice, "choose another with /provider") {
+		t.Fatalf("a missing program is told as %q", a.notice)
 	}
 }
 

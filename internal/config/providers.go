@@ -141,7 +141,7 @@ func (c *Config) retireCodex() {
 
 // MissingProvider says that a conversation's provider is not in the configuration and how to choose another.
 func MissingProvider(name string) error {
-	return fmt.Errorf("provider %s is not configured · /provider chooses another", name)
+	return fmt.Errorf("provider %s is not configured · choose another with /provider", name)
 }
 
 // ValidateProviders checks provider profiles, model catalogs and transport settings.
