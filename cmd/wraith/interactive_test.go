@@ -172,6 +172,7 @@ wraith.keymap.set("prompt.insert", "jk", {keys="<Esc>"})
 		lines := screen.Lines(false, "", "")
 		return ansi.Strip(lines[26]) == " "+strings.Repeat("x", 98)+" " && screen.Cells[27][1].Style.BG == cursorBG
 	})
+	waitFor("INSERT")
 	send("\x1b")
 	waitFor("NORMAL")
 	send("ggdGddi")
