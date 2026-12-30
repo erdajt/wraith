@@ -12,7 +12,7 @@ const activityLabelBytes = 256
 const activitySourceBytes = modeltool.MaxArguments + 256
 
 type activitySource struct {
-	active                                  bool
+	active, asks                            bool
 	prefix, name, subject, suffix, fallback string
 }
 
@@ -52,8 +52,11 @@ func (s activitySource) text(c *conversation) string {
 	return s.prefix + subject + s.suffix
 }
 
-// approval ends what a conversation says while it waits for the user.
-const approval = " · waiting for approval"
+// approval ends what a conversation says while a check asks the user about a call, and yours while anything else does.
+const (
+	approval = " · waiting for approval"
+	yours    = " · waiting for you"
+)
 
 // activity projects current ownership without formatting text during layout.
 func (c *conversation) activity(jobs commandActivity) activitySource {
@@ -91,13 +94,17 @@ func (c *conversation) activity(jobs commandActivity) activitySource {
 
 	call := c.taken()
 	if call != nil && (c.popup.asks("package") || c.held != nil && c.held.owner == "package") {
-		return activitySource{name: call.Name, subject: call.about(), suffix: approval, fallback: "request"}
+		suffix := yours
+		if call.gating.asking != nil {
+			suffix = approval
+		}
+		return activitySource{asks: true, name: call.Name, subject: call.about(), suffix: suffix, fallback: "request"}
 	}
 	if call != nil && call.gating.asking != nil && c.held == nil {
 		return activitySource{prefix: "waiting for the ", subject: call.gating.began[call.gating.passed].name, suffix: " check", fallback: "check"}
 	}
 	if c.held != nil {
-		return activitySource{subject: c.held.label, suffix: approval, fallback: "request"}
+		return activitySource{asks: true, subject: c.held.label, suffix: yours, fallback: "request"}
 	}
 	return activitySource{}
 }

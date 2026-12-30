@@ -21,10 +21,12 @@ func TestActivityUsesCurrentWorkAndApprovalState(t *testing.T) {
 		active bool
 	}{
 		{"phase", conversation{busy: true, phase: "checking the request"}, "checking the request", true},
-		{"held stops busy", conversation{busy: true, held: &question{label: "command"}}, "command · waiting for approval", false},
+		{"held stops busy", conversation{busy: true, held: &question{label: "command"}}, "command · waiting for you", false},
 		{"stopped hides stale work", conversation{busy: true, agentStopped: true}, "", false},
 		{"decision hides stale work", conversation{busy: true, popup: &menu{Kind: "overflow", Asks: &question{owner: "room"}}}, "", false},
 		{"inline", conversation{calls: calling(&toolCall{})}, "running lookup", true},
+		{"a question of the tool", conversation{calls: calling(&toolCall{}), popup: &menu{Asks: &question{owner: "package"}}}, "lookup · waiting for you", false},
+		{"a question of a check", conversation{calls: []*pendingCall{{Call: session.Call{Name: "lookup"}, taken: true, gating: gating{asking: context.Background()}}}, popup: &menu{Asks: &question{owner: "package"}}}, "lookup · waiting for approval", false},
 		{"named", conversation{calls: []*pendingCall{{Call: session.Call{Name: "lookup"}, taken: true, made: &toolCall{}, prepared: &preparedCall{subject: "open ports"}}}}, "running lookup · open ports", true},
 		{"change being written", conversation{calls: calling(&toolCall{result: &toolReplyMsg{change: &fileChange{Path: "main.py"}}})}, "writing main.py", true},
 	} {

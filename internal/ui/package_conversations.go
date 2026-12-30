@@ -224,7 +224,7 @@ func (a *App) conversationItems() []any {
 		switch {
 		case c.ended:
 			state = "resting"
-		case source.suffix == approval || c.popup != nil && c.popup.Asks != nil:
+		case source.asks || c.popup != nil && c.popup.Asks != nil:
 			state = "asking"
 		case c == root && !source.active && !c.busy && c.admission == nil && len(c.queued) == 0:
 			state = "resting"
