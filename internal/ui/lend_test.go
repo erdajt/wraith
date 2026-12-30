@@ -118,7 +118,7 @@ func TestLentDialogDeclineAndCancelEndOnlyThatTurn(t *testing.T) {
 				perform(a, presses(a, "ctrl+c"))
 			}
 			report := ended(t, a, c)
-			if report.Reason != "ended" || c.taken() != nil || a.lent != nil {
+			if want := map[string]string{"reject": "ended", "cancel key": "stopped"}[how]; report.Reason != want || c.taken() != nil || a.lent != nil {
 				t.Fatalf("the request was not ended: %+v", report)
 			}
 			if stopped || !a.busy || a.generation != generation || a.agentStopped {

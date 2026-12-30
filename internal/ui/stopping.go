@@ -72,6 +72,7 @@ func (a *App) interrupt() {
 	}
 	if engaged {
 		a.stopAgent("user")
+		a.userStopped = a.generation
 	}
 }
 

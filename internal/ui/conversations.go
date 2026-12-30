@@ -109,7 +109,7 @@ func (a *App) canStart(spec conversationSpec) error {
 func (a *App) restingConversation(id string, draft *string) (session.Session, error) {
 	parent := a.root().Session
 	if claim := a.claimedPrompt(); claim != nil && claim.owner.Session.ID == id && a.Prompt.String() != "" && draft == nil {
-		return session.Session{}, queryFailure{"draft", "that agent has recovered unsent input; send or clear it before resuming"}
+		return session.Session{}, queryFailure{"draft", "that conversation has recovered unsent input; send or clear it before resuming"}
 	}
 
 	s, err := a.Store.LoadDirectory(id, a.Directory)
@@ -256,7 +256,7 @@ func (a *App) sendConversation(c *conversation, text string, interrupt bool) (te
 			}
 			notice := session.Message{Role: "notice", Content: withdrawn, Shown: forUser[withdrawn]}
 			if a.made() != nil {
-				notice, _ = a.unfinished("you were given a new task", "the agent was given a new task")
+				notice, _ = a.unfinished("you were given a new task", "it was given a new task")
 			}
 			a.Session.Answer(call, notice)
 			a.stopJobsOf(a.made(), "extension")
@@ -350,6 +350,8 @@ func (a *App) settle() tea.Cmd {
 		a.finish("failed", a.owedWhy)
 	case rests && replied:
 		a.finish("replied", a.notice)
+	case rests && a.agentStopped && c.userStopped != "" && c.userStopped == a.generation:
+		a.finish("stopped", "stopped by the user")
 	case rests:
 		a.finish("ended", a.notice)
 	}

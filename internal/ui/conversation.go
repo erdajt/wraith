@@ -74,18 +74,19 @@ type conversation struct {
 	notes             requestNotes
 	variableInventory string
 
-	label    string
-	report   func(conversationReport)
-	run      string
-	job      string
-	began    int
-	ending   string
-	failing  bool
-	ended    bool
-	direct   bool
-	started  time.Time
-	progress func(string)
-	told     int
+	label       string
+	report      func(conversationReport)
+	run         string
+	job         string
+	began       int
+	ending      string
+	failing     bool
+	userStopped string
+	ended       bool
+	direct      bool
+	started     time.Time
+	progress    func(string)
+	told        int
 }
 
 // conversations lists the conversation on screen first, then those running in the background.
