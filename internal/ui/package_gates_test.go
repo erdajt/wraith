@@ -79,11 +79,17 @@ func TestAGateOfAPackageDecidesOnEveryCall(t *testing.T) {
 				if counted := a.toolCalls; counted != map[bool]int{true: 0, false: 1}[say == "asked"] {
 					t.Fatalf("%d calls counted", counted)
 				}
-				if say != "deny" {
+				if say != "deny" && say != "swap" {
 					return
 				}
 				var data gateData
 				text := strings.TrimPrefix(told.Content, "told ")
+				if json.Unmarshal([]byte(text), &data) != nil || data.Changed != map[string]string{"swap": "the scope check"}[say] {
+					t.Fatalf("changed by %q: %s", data.Changed, text)
+				}
+				if say == "swap" {
+					return
+				}
 				if err := json.Unmarshal([]byte(text), &data); err != nil || data.ID != id || data.Tool != name || data.Session != a.Session.ID || data.Directory == "" || data.Turn != a.turn() || (data.Approval == "none") == (name == "request_command") {
 					t.Fatalf("the gate was shown %s: %v", text, err)
 				}
@@ -125,7 +131,7 @@ func TestAGateMayKeepTheOutputFromTheAssistant(t *testing.T) {
 func TestAGateKnowsHowAToolWasRegisteredAndWhichTurnItIs(t *testing.T) {
 	a := pluginFixture(t, `
 for _, approval in ipairs({ "required", "read_only", "none" }) do
- wraith.tools.register(approval, { description = approval, approval = approval, parameters = { type = "object" }, run = function() end })
+ wraith.tools.register(approval, { description = "is " .. approval, approval = approval, parameters = { type = "object" }, run = function() end })
 end`)
 	modelCalls(a, func(string) string { return "noted" })
 	shown := func(name string) (data gateData) {
@@ -139,8 +145,8 @@ end`)
 		return data
 	}
 	for _, name := range []string{"required", "read_only", "none"} {
-		if got := shown(name).Approval; got != name {
-			t.Errorf("%s is shown as %q", name, got)
+		if got := shown(name); got.Approval != name || got.Description != "is "+name || got.Package != "init.lua" {
+			t.Errorf("%s is shown as %+v", name, got)
 		}
 	}
 	first := shown("none").Turn

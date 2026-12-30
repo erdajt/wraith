@@ -35,16 +35,19 @@ type callDetails struct {
 // gateData is a call as a gate of a package sees it. private values are references: what a gate is told may leave the
 // program, and what it answers goes to the assistant.
 type gateData struct {
-	ID        string          `json:"id"`
-	Tool      string          `json:"tool"`
-	Arguments json.RawMessage `json:"arguments"`
-	Approval  string          `json:"approval"`
-	Session   string          `json:"session"`
-	Turn      string          `json:"turn"`
-	Directory string          `json:"directory"`
-	Details   *callDetails    `json:"details,omitempty"`
-	Edited    bool            `json:"edited,omitempty"`
-	Unfit     *unfitEdit      `json:"unfit,omitempty"`
+	ID          string          `json:"id"`
+	Tool        string          `json:"tool"`
+	Package     string          `json:"package,omitempty"`
+	Description string          `json:"description,omitempty"`
+	Arguments   json.RawMessage `json:"arguments"`
+	Approval    string          `json:"approval"`
+	Session     string          `json:"session"`
+	Turn        string          `json:"turn"`
+	Directory   string          `json:"directory"`
+	Details     *callDetails    `json:"details,omitempty"`
+	Changed     string          `json:"changed,omitempty"`
+	Edited      bool            `json:"edited,omitempty"`
+	Unfit       *unfitEdit      `json:"unfit,omitempty"`
 }
 
 // decides lists the gates a call has to pass: its own tool, when that prepares it, those of packages, then those of
@@ -135,9 +138,9 @@ func (a *App) gateData(call *pendingCall) ([]byte, error) {
 	if err != nil {
 		return nil, errors.New("its private values could not be hidden")
 	}
-	data := gateData{ID: call.ID, Tool: call.Name, Arguments: hidden.Arguments, Approval: "required", Session: a.Session.ID, Turn: a.turn(), Directory: a.Variables.Redact(call.prepared.directory), Edited: call.asSaved(), Unfit: call.gating.unfit}
+	data := gateData{ID: call.ID, Tool: call.Name, Arguments: hidden.Arguments, Approval: "required", Session: a.Session.ID, Turn: a.turn(), Directory: a.Variables.Redact(call.prepared.directory), Changed: a.Variables.Redact(call.changed()), Edited: call.asSaved(), Unfit: call.gating.unfit}
 	if definition, found := a.packageTool(call.Name); found {
-		data.Approval = definition.Approval
+		data.Approval, data.Package, data.Description = definition.Approval, plugin.PackageOf(definition.Owner), definition.Description
 	}
 	if call.Name == contextual.CommandTool {
 		request, err := contextual.Command(hidden)

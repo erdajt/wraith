@@ -72,12 +72,15 @@ function wraith.hooks.remove(id) end
 ---@class Wraith.GateData private values are references
 ---@field id string of the call
 ---@field tool string
+---@field ["package"]? string that registered the tool; init.lua for one of the configuration
+---@field description? string of a tool of a package
 ---@field arguments table
 ---@field approval 'required'|'read_only'|'none' how the tool was registered; none also for one answered in place
 ---@field session string the conversation that made the call; ctx.session may be another one
 ---@field turn string the same for every call until the user sends another prompt
 ---@field directory string
 ---@field details? Wraith.CommandDetails|Wraith.PreparedDetails
+---@field changed? string who changed the call since the assistant made it: the name of a gate, or the user
 ---@field edited? boolean the call is exactly what the user saved with replace and asked
 ---@field unfit? { reason: string, arguments?: table } what the user saved last, which cannot run
 ---@class Wraith.GateDecision
