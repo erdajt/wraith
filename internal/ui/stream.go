@@ -420,6 +420,7 @@ func (a *App) receive(m streamMsg) tea.Cmd {
 		if m.Chunk.Note != "" {
 			a.notice = m.Chunk.Note + " · " + a.notice
 		}
+		a.pace = a.notice
 	}
 	cut := m.Err == nil && m.Chunk.Reason == "length"
 

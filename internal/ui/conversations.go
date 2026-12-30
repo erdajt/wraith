@@ -287,9 +287,26 @@ func (a *App) settle() tea.Cmd {
 	case rests && a.agentStopped && c.userStopped != "" && c.userStopped == a.generation:
 		a.finish("stopped", "stopped by the user")
 	case rests:
-		a.finish("ended", a.notice)
+		a.finish("ended", a.endedWhy())
 	}
 	return nil
+}
+
+// endedWhy is why a conversation rests without an answer: what it was told, or else what the last step came to.
+func (a *App) endedWhy() string {
+	n := len(a.Session.Messages)
+	if n == 0 || a.notice != a.pace || a.Session.Messages[n-1].Role != "notice" {
+		return a.notice
+	}
+	last := a.Session.Messages[n-1]
+	if e := last.Evidence; e != nil {
+		if e.Stopped != "" {
+			return session.Brief(e.Title, e.Tool, e.Command) + " was stopped"
+		}
+		return "its last step was " + session.Brief(e.Title, e.Tool, e.Command)
+	}
+	line, _, _ := strings.Cut(last.Content, "\n")
+	return line
 }
 
 // unsent says why the prompts of the current conversation could not be sent, if that is what holds them.

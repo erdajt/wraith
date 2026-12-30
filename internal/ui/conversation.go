@@ -79,6 +79,7 @@ type conversation struct {
 	ending      string
 	failing     bool
 	userStopped string
+	pace        string
 	ended       bool
 	direct      bool
 	started     time.Time

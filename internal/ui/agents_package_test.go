@@ -294,7 +294,7 @@ func TestAReportFindsItsConversation(t *testing.T) {
 		})
 		c.reloads()
 		c.loop(func() tea.Cmd { a.cancelJob(job); return nil })
-		c.told(`agent "mapper" ended without an answer`)
+		c.told(`agent "mapper" ended without an answer: sleep 30 was stopped`)
 		if said := spokenIn(a.Session); strings.Contains(said, "cut off") || len(holding(a.Session, `agent "scout" was`)) != 1 {
 			t.Errorf("after a reload: %s", said)
 		}
