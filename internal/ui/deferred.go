@@ -9,10 +9,12 @@ import (
 
 // deferredChange is something the user asked for while the assistant was answering and that has to wait for it:
 // a change to what the model is or reads, or a command that replaces the conversation being answered.
-// rest waits until nothing of the conversation runs; free also waits for an open request and any dialog.
+// rest waits until nothing of the conversation runs, turn also for the requests its turn still sends by itself; free
+// also waits for an open request and any dialog.
 type deferredChange struct {
 	key, said string
 	rest      bool
+	turn      bool
 	free      bool
 	replace   bool
 	apply     func() tea.Cmd
@@ -26,13 +28,37 @@ var uiSettings = []string{"packages", "theme", "themes", "appearance", "animatio
 // the request in flight was made under the old state, and the next one is made under the new. with rest the
 // change waits until nothing of the conversation runs. said names the change in the status line.
 func (a *App) later(key, said string, rest bool, apply func() tea.Cmd) tea.Cmd {
-	if !a.onScreen() || (a.admission == nil || a.admission.failed) && !a.busy {
+	if !a.answering() {
 		return apply()
 	}
-	a.deferred = slices.DeleteFunc(a.deferred, func(d deferredChange) bool { return d.key == key })
-	a.deferred = append(a.deferred, deferredChange{key: key, said: said, rest: rest, apply: apply})
-	a.notice = said + " · applies when this response is finished"
+	a.takeLater(deferredChange{key: key, said: said, rest: rest, apply: apply})
 	return nil
+}
+
+// replacesPackages replaces them when the assistant neither answers nor is about to be asked again.
+func (a *App) replacesPackages(said string, apply func() tea.Cmd) tea.Cmd {
+	if !a.answering() && !a.goesOn() {
+		return apply()
+	}
+	a.takeLater(deferredChange{key: "reload", said: said, rest: true, turn: true, apply: apply})
+	return nil
+}
+
+// takeLater keeps a change until its wait is over, in place of one of the same key.
+func (a *App) takeLater(change deferredChange) {
+	a.deferred = slices.DeleteFunc(a.deferred, func(d deferredChange) bool { return d.key == change.key })
+	a.deferred = append(a.deferred, change)
+	a.notice = change.said + " · applies when this response is finished"
+}
+
+// answering reports whether the conversation on screen prepares a prompt or is being answered.
+func (a *App) answering() bool {
+	return a.onScreen() && (a.busy || a.admission != nil && !a.admission.failed)
+}
+
+// goesOn reports whether the turn is about to send its next request by itself.
+func (a *App) goesOn() bool {
+	return a.owed() && !a.paused() && a.canContinue() && a.withheld() == ""
 }
 
 // afterStop runs a command that replaces the conversation being answered. the answer is stopped first, the
@@ -105,7 +131,7 @@ func (a *App) applyDeferred(rest bool) tea.Cmd {
 	var kept []deferredChange
 	for _, change := range waiting {
 		taken := a.shown.inspection != nil || a.held != nil || a.taken() != nil || a.popup != nil
-		if a.historyWork != nil || a.admission != nil && !a.admission.failed || change.rest && (!rest || a.busy) || !change.rest && a.busy || change.free && taken {
+		if a.historyWork != nil || a.admission != nil && !a.admission.failed || change.rest && (!rest || a.busy) || change.turn && a.goesOn() || !change.rest && a.busy || change.free && taken {
 			kept = append(kept, change)
 			continue
 		}

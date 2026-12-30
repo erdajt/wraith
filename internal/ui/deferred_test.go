@@ -168,6 +168,25 @@ func TestCompactionAskedForDuringAReplyStartsAfterIt(t *testing.T) {
 	}
 }
 
+// TestAReloadWaitsForTheWholeTurn also between two of its requests, but not for one that cannot be sent.
+func TestAReloadWaitsForTheWholeTurn(t *testing.T) {
+	for name, hold := range map[string]func(*App){
+		"over":     func(a *App) { a.receiptSession = "" },
+		"paused":   func(a *App) { a.pause() },
+		"withheld": func(a *App) { a.withhold("quill is not loaded") },
+	} {
+		a, _ := gatedApp(t)
+		a.owe()
+		if a.runCommand("reload") != nil || a.settleDeferred() != nil || a.pluginSerial != 0 {
+			t.Fatalf("%s: the packages are replaced before the turn sent its next request", name)
+		}
+		hold(a)
+		if a.settleDeferred() == nil || a.pluginSerial != 1 || len(a.deferred) != 0 {
+			t.Errorf("%s: the reload still waits", name)
+		}
+	}
+}
+
 // TestTheEditorWaitsForTheReply when the user asks for it while one is written.
 func TestTheEditorWaitsForTheReply(t *testing.T) {
 	a, stopped := answering(t)

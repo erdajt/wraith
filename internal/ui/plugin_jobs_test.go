@@ -423,7 +423,7 @@ func TestATurnGoesOnBeforeItsJobHasEnded(t *testing.T) {
 					_, _ = io.WriteString(w, `{"done":true,"message":{"role":"assistant","content":"noted"}}`)
 					return
 				}
-				_, _ = io.WriteString(w, `{"capabilities":["completion","tools"],"model_info":{"family.context_length":32768}}`)
+				_, _ = io.WriteString(w, `{"done":true,"capabilities":["completion","tools"],"model_info":{"family.context_length":32768}}`)
 			}))
 			t.Cleanup(server.Close)
 			a, _ := gatedApp(t)

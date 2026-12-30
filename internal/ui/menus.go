@@ -146,7 +146,7 @@ func (a *App) menuKey(k tea.KeyMsg) tea.Cmd {
 			return a.environmentCommand(choice.Value, false)
 		case "bare":
 			if choice.Value == "continue" {
-				return a.later("reload", "going on without packages", true, a.dropPackages)
+				return a.replacesPackages("going on without packages", a.dropPackages)
 			}
 		case "env-global":
 			pending := a.envPending
