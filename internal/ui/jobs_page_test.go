@@ -132,6 +132,27 @@ func TestThePageOfJobsListsFollowsAndStopsThem(t *testing.T) {
 	}
 }
 
+// TestTheUserSendsOnlyTheirOwnJobToTheBackground, not one an agent waits for.
+func TestTheUserSendsOnlyTheirOwnJobToTheBackground(t *testing.T) {
+	a := jobsPageApp(t, `{ tools = false, strip = false }`)
+	agent := &conversation{Session: session.New(a.Session.Model), Client: a.Client, generation: session.ID()}
+	agent.Session.Parent = a.Session.ID
+	a.background = map[string]*conversation{agent.Session.ID: agent}
+	id := launched(t, a, runner.Record{Session: agent.Session.ID, Command: "sleep 30", Title: "scan the lab"})
+	a.awaited[id] = time.Now().Add(time.Hour)
+	pressed(t, a, func(p pressing) {
+		p.run("jobs")
+		p.wait("the agent's job", func() bool { return strings.Contains(readerText(a), "the assistant waits for it") })
+		p.keys("b")
+		p.wait("it stays", func() bool { return a.notice == "an agent waits for that job: open its conversation first" })
+		p.keys("esc")
+		p.wait("esc closes", func() bool { return a.focusedSurfaceView() == nil })
+	})
+	if _, waiting := a.awaited[id]; !waiting {
+		t.Fatal("the agent's job went to the background")
+	}
+}
+
 // TestThePageOfJobsStaysCurrent for a command that is over before anybody is told of it, and for another conversation.
 func TestThePageOfJobsStaysCurrent(t *testing.T) {
 	a := jobsPageApp(t, `{ tools = false, strip = false }`, `wraith.commands.create("leave", function() wraith.commands.run("clear") end, "leave")`)

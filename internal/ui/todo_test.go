@@ -31,7 +31,7 @@ func TestTheShippedTaskListIsWrittenByTheAssistantAndChangedByTheUser(t *testing
 		if err = settled(ctx, loop, func() bool { return offered(a, "todo_write") }); err != nil {
 			return err
 		}
-		text, row, err = asked(ctx, loop, a, "todo_write", `{"items":[{"text":"parse the pattern","state":"done"},{"text":"build the automaton","state":"in_progress"},{"text":"match the input","state":"pending"}]}`)
+		text, row, err = asked(ctx, loop, a, "todo_write", `{"items":[{"text":"parse`+strings.Repeat(" ", 16000)+`the pattern","state":"done"},{"text":"build the automaton","state":"in_progress"},{"text":"match the input","state":"pending"}]}`)
 		if err != nil {
 			return err
 		}
