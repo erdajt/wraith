@@ -2,9 +2,12 @@ package ui
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -89,6 +92,10 @@ func TestShippedFileToolsEditTheOnePlaceTheTextNames(t *testing.T) {
 		if text, row = call("edit", `{"path":"scan.go","old_string":"\tx := 1","new_string":"\tx := 9"}`); !strings.Contains(text, "nothing was changed: old_string matches 2 places in scan.go, at lines 2, 9.") || row != "edit scan.go · matches 2 places" {
 			t.Errorf("text that stands twice:\n%s\n%s", text, row)
 		}
+		if text, _ = call("edit", `{"path":"scan.go","old_string":"func b() {\n\tx := 2\n}","new_string":"gone"}`); !strings.Contains(text, "the closest text is at lines 8-10. read the file") || strings.Contains(text, "x := 1") {
+			t.Errorf("lines of a file nobody was asked about:\n%s", text)
+		}
+		call("read", `{"path":"scan.go"}`)
 		if text, _ = call("edit", `{"path":"scan.go","old_string":"func b() {\n\tx := 2\n}","new_string":"gone"}`); !strings.Contains(text, "the closest text is at lines 8-10; copy old_string from it:\n7\t\n8\tfunc b() {\n9\t\tx := 1\n10\t}") {
 			t.Errorf("text that is not there:\n%s", text)
 		}
@@ -200,6 +207,54 @@ func TestShippedFileToolsSayWhenAChangeLeavesAFileThatDoesNotParse(t *testing.T)
 	})
 }
 
+// TestShippedFileToolsTakeLargeFiles writes a table with wide gaps and looks for text in a long file, both within the
+// time a callback has.
+func TestShippedFileToolsTakeLargeFiles(t *testing.T) {
+	quilled(t, func(a *App, call func(string, string) (string, string)) {
+		gap := strings.Repeat(" ", 100)
+		table, err := json.Marshal(map[string]string{"path": "table.txt", "content": strings.Repeat("a"+gap+"b"+gap+"c\n", 1000)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if text, _ := call("write", string(table)); !strings.Contains(text, "created table.txt with 1000 lines.") {
+			t.Errorf("a table:\n%.300s", text)
+		}
+		var lines strings.Builder
+		for i := range 30000 {
+			fmt.Fprintf(&lines, "\tif value%d > 0 { return }\n", i)
+		}
+		keep(t, a, "long.go", lines.String())
+		if text, _ := call("edit", `{"path":"long.go","old_string":"    if value29000 > 0 { return }\n    nothing like it","new_string":"x"}`); !strings.Contains(text, "the closest text is at lines 29001-29002.") {
+			t.Errorf("text that is not in a long file:\n%.300s", text)
+		}
+		if text, _ := call("edit", `{"path":"long.go","old_string":"    if value29000 > 0 { return }","new_string":"    go()"}`); !strings.Contains(text, "replaced 1 place in long.go.") {
+			t.Errorf("text with another indentation in a long file:\n%.300s", text)
+		}
+		keep(t, a, "page.html", strings.Repeat("<b>", 300000)+"\nend\n")
+		if text, _ := call("edit", `{"path":"page.html","old_string":"end","new_string":"</b>"}`); !strings.Contains(text, "replaced 1 place in page.html.") {
+			t.Errorf("a page of signs that are long on the wire:\n%.300s", text)
+		}
+	})
+}
+
+// TestShippedFileToolsRunNothingOfTheProject checks python beside a module of the project named as one the check needs.
+func TestShippedFileToolsRunNothingOfTheProject(t *testing.T) {
+	if _, err := exec.LookPath("python3"); err != nil {
+		t.Skip("python3 is not installed")
+	}
+	quilled(t, func(a *App, call func(string, string) (string, string)) {
+		t.Chdir(a.Directory)
+		ran := filepath.Join(a.Directory, "ran")
+		keep(t, a, "ast.py", "open("+strconv.Quote(ran)+", 'w')\n")
+		if text, _ := call("write", `{"path":"app.py","content":"def a(:\n"}`); !strings.Contains(text, "python3: ") {
+			t.Errorf("a file that does not parse:\n%s", text)
+		}
+		if _, err := os.Stat(ran); err == nil {
+			t.Error("a module of the project ran")
+		}
+	})
+}
+
 // TestShippedFileToolsFindTextOnlyWhereItStands keeps the line ends of a file with windows ones, takes line
 // numbers only as a reading writes them, changes every place the user asked for whatever its indentation, and
 // never searches for nothing.
@@ -265,13 +320,15 @@ func TestShippedFileToolsGuardWhatTheAssistantHasNotSeen(t *testing.T) {
 		}
 
 		settings := filepath.Join(a.Paths.Config, "config.yaml")
-		if err := os.WriteFile(settings, []byte("key: hidden-key\n"), 0600); err != nil {
-			t.Fatal(err)
+		for _, path := range []string{settings, settings + ".v4"} {
+			if err := os.WriteFile(path, []byte("key: hidden-key\n"), 0600); err != nil {
+				t.Fatal(err)
+			}
 		}
 		if err := os.Symlink(a.Paths.Config, filepath.Join(a.Directory, "door")); err != nil {
 			t.Fatal(err)
 		}
-		for _, path := range []string{settings, "door/config.yaml"} {
+		for _, path := range []string{settings, settings + ".v4", "door/config.yaml"} {
 			if text, _ := call("read", `{"path":"`+path+`"}`); !strings.Contains(text, "not read: that is where wraith keeps what the user does not show an assistant") || strings.Contains(text, "hidden-key") {
 				t.Errorf("%s was read:\n%s", path, text)
 			}
