@@ -184,12 +184,15 @@ func (a *App) SessionError(err error) {
 	a.showText("help", "cannot resume session", err.Error()+"\n\nA new chat is open in the current directory.")
 }
 
-// resetChatNavigation clears conversation cursor, selection, search and thinking expansion state.
+// resetChatNavigation clears conversation cursor, selection, search and thinking expansion state. a window of a package
+// shows no conversation and stays as it is.
 func (a *App) resetChatNavigation() {
 	a.resetMouseRows()
 	a.mouseSelection = nil
 	for _, view := range a.windows {
-		*view = conversationView{chatCursor: -1, follow: true}
+		if view.surface == nil {
+			*view = conversationView{chatCursor: -1, follow: true}
+		}
 	}
 	a.commandMode, a.searchMode = false, false
 	a.keyPending = nil
