@@ -25,6 +25,7 @@ var validID = regexp.MustCompile(`^[a-f0-9]{24}$`)
 
 // ValidID reports whether a text can be the id of a saved conversation.
 func ValidID(id string) bool { return validID.MatchString(id) }
+
 var validArchive = regexp.MustCompile(`^[a-f0-9]{24}-[a-f0-9]{24}\.json\.gz$`)
 
 type Store struct{ Root string }

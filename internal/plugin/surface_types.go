@@ -95,8 +95,8 @@ type SurfaceRegion struct {
 }
 
 // SurfaceMutation carries an ordered edit and the caller lease that created it.
-// Latest applies an edit of a region, or one that writes a buffer anew, to the current revision: a caller that names none
-// may have observed one that predates a frame of its own the workspace has not taken in yet.
+// Latest applies an edit of a region, or one that writes a buffer anew, to the current revision: a caller that names
+// none may have observed one that predates a frame of its own the workspace has not taken in yet.
 type SurfaceMutation struct {
 	TargetOwner string          `json:"target_owner,omitempty"`
 	Operation   string          `json:"operation"`
