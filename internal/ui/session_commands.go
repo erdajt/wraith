@@ -131,6 +131,7 @@ func (a *App) sessionCommand(name, arg string) tea.Cmd {
 				return nil
 			}
 			if operation.phase != nil {
+				a.notice = "files are still being saved or put back · nothing to retry yet"
 				return nil
 			}
 			switch {
@@ -149,6 +150,9 @@ func (a *App) sessionCommand(name, arg string) tea.Cmd {
 			return a.readSharedHistory(a.sharing)
 		}
 		if a.admission != nil {
+			if !a.admission.failed {
+				a.notice = "the prompt is still being prepared"
+			}
 			a.admission.failed = false
 			return a.advancePrompt()
 		}

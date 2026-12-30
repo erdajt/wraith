@@ -79,6 +79,9 @@ func TestAPromptWaitsForItsHook(t *testing.T) {
 	if h.times != 2 || len(a.Session.Messages) != 0 {
 		t.Fatal("an old answer was taken for the new question")
 	}
+	if a.runCommand("retry"); h.times != 2 || !strings.Contains(a.notice, "still being prepared") {
+		t.Fatalf("a second retry: asked %d times, %q", h.times, a.notice)
+	}
 	h.settle(func(s *session.Session) (func(), error) {
 		s.Pins = []string{"added"}
 		return func() { a.notice = "saved" }, nil
