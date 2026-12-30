@@ -89,24 +89,7 @@ each supplied limit must be a positive finite integer within its maximum. omitte
 
 ## text
 
-`wraith.capabilities.text_tools` reports these two. they are what wraith itself uses, so a package shows the same diff and finds the same blocks as the conversation. both answer at once, and take up to 1 MiB of text each.
-
-```lua
-local change = wraith.text.diff(before, after, { context = 3 })
-wraith.notify("+" .. change.added .. " -" .. change.removed)
-
-for _, block in ipairs(wraith.text.fences(answer)) do
-  if block.language == "sql" then open(block.text) end
-end
-```
-
-| API | behavior |
-| --- | --- |
-| `text.diff(before, after, options?)` | `{ text, added, removed }`: the unified hunks without a header and without a line break at the end, empty for two equal texts, and the lines counted. `context` is 0 to 100 lines, 3 when left out |
-| `text.fences(text)` | the fenced code blocks of a markdown text, at most 1,000, each as `{ language, text, first, last }`. `first` and `last` are the lines of its fences, counted from one. a block without a language says `text`, and one that is never closed is left out |
-| `text.hash(text)` | the sha256 of the text as 64 lower-case hex digits; behind `wraith.capabilities.text_hash` |
-
-a diff of a whole megabyte takes about a tenth of a second. do it in a callback and not in an event observer, which has 50 ms.
+`wraith.text.hash(text)`, behind `wraith.capabilities.text_hash`, is the sha256 of a text as 64 lower-case hex digits.
 
 ## shell source
 
