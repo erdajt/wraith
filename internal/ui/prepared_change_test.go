@@ -309,13 +309,13 @@ func TestAChangeIsKnownBeforeTheGates(t *testing.T) {
 	if err := json.Unmarshal([]byte(a.Prompt.String()), &shown); err != nil || len(shown) != 6 {
 		t.Fatalf("%d shown: %v", len(shown), err)
 	}
-	if one := shown[0]; one.Kind != "diff" || one.Path != file("notes") || one.Added != 1 || one.Removed != 0 || one.Cut || !strings.Contains(one.Text, "+one wraith::TARGET") {
+	if one := shown[0]; one.Kind != "diff" || one.Path != file("notes") || *one.Added != 1 || *one.Removed != 0 || one.Cut || !strings.Contains(one.Text, "+one wraith::TARGET") {
 		t.Errorf("the first change is shown as %+v", one)
 	}
-	if two := shown[1]; two.Path != file("notes") || two.Added != 2 || two.Removed != 1 || !strings.Contains(two.Text, "-one wraith::TARGET") {
+	if two := shown[1]; two.Path != file("notes") || *two.Added != 2 || *two.Removed != 1 || !strings.Contains(two.Text, "-one wraith::TARGET") {
 		t.Errorf("the change after it is shown as %+v", two)
 	}
-	if long := shown[4]; !long.Cut || long.Added != 20000 || !strings.HasPrefix(long.Text, "655") || !strings.HasSuffix(long.Text, "a line\n") {
+	if long := shown[4]; !long.Cut || *long.Added != 20000 || !strings.HasPrefix(long.Text, "655") || !strings.HasSuffix(long.Text, "a line\n") {
 		t.Errorf("a long change is shown as %+v", long)
 	}
 }
