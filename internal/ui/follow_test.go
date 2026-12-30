@@ -214,3 +214,18 @@ func TestDraftFollowIgnoresUnchangedAndRemovedSources(t *testing.T) {
 		}
 	}
 }
+
+// TestAWindowAtTheEndForgetsItsOldCursor when the conversation goes on, so a page that closes later leaves it there.
+func TestAWindowAtTheEndForgetsItsOldCursor(t *testing.T) {
+	a := long(t)
+	a.focus = "chat"
+	a.ensureChatCursor()
+	a.focus = "prompt"
+	grow(a)
+	grow(a)
+	a.focus = "chat"
+	a.ensureChatCursor()
+	if screen := ansi.Strip(a.View()); !a.follow || strings.Contains(screen, "old") {
+		t.Fatalf("the window went back to %d of %d rows:\n%s", a.offset, len(a.rows), screen)
+	}
+}
