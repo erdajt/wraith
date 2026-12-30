@@ -3,6 +3,7 @@ package ui
 import (
 	"cmp"
 	"fmt"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -28,7 +29,7 @@ func (a *App) questionFrame() []string {
 	slots := max(1, min(len(m.Items), 6))
 	if len(d.spec.Body.Lines) > 0 {
 		if here := (paper{inner, p}); d.paper != here {
-			d.rows, d.paper = bodyRows(d.spec.Body, inner, p), here
+			d.rows, d.paper = bodyRows(a.withValues(d.spec), inner, p), here
 		}
 		room := max(1, h-2-len(content)-slots-2)
 		content = append(content, d.rows[:min(len(d.rows), room)]...)
@@ -61,6 +62,30 @@ func (a *App) questionFrame() []string {
 	}
 	p.Border = p.Accent
 	return frame(content, w, p, false, "", "")
+}
+
+// withValues colours the private values in the body of a question, so that the user sees which words of a call the
+// assistant only knows by name.
+func (a *App) withValues(spec plugin.Dialog) plugin.DialogBody {
+	values := a.Variables
+	if c := a.askedIn(spec.Invocation); c != nil && c.taken().prepared != nil {
+		values = c.taken().prepared.variables
+	}
+	body := spec.Body
+	body.Spans = slices.Clone(body.Spans)
+	line, before := 0, 0
+	for _, span := range values.LiteralSpans(strings.Join(body.Lines, "\n")) {
+		place := func(offset int) plugin.SurfacePosition {
+			for offset > before+utf8.RuneCountInString(body.Lines[line]) {
+				before += utf8.RuneCountInString(body.Lines[line]) + 1
+				line++
+			}
+			return plugin.SurfacePosition{Line: line, Column: offset - before}
+		}
+		start := place(span.Start)
+		body.Spans = append(body.Spans, plugin.SurfaceSpan{Start: start, End: place(span.End), Style: plugin.SurfaceStyle{Foreground: "variable"}})
+	}
+	return body
 }
 
 // bodyRows wraps what a choice is about after a space where it can, and keeps every character: a command is decided on by

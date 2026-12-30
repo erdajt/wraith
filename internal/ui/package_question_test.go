@@ -570,6 +570,28 @@ wraith.keymap.set("buffer.insert", "jk", { keys = "<Esc>" }, "leave")
 	})
 }
 
+// TestAQuestionColoursPrivateValues wherever they stand in its body, over the colours the package gave.
+func TestAQuestionColoursPrivateValues(t *testing.T) {
+	a := packaged(t)
+	a.environmentCommand("set TARGET=private.example", false)
+	spec := plugin.Dialog{Items: []plugin.DialogItem{{ID: "run", Label: "run"}}, Body: plugin.DialogBody{Lines: []string{"", "é at private.example,", "", "private.example"}, Spans: []plugin.SurfaceSpan{{End: plugin.SurfacePosition{Line: 3, Column: 15}}}}}
+	body := a.withValues(spec)
+	want := [][2]plugin.SurfacePosition{{{Line: 1, Column: 5}, {Line: 1, Column: 20}}, {{Line: 3}, {Line: 3, Column: 15}}}
+	if len(body.Spans) != 3 || len(spec.Body.Spans) != 1 {
+		t.Fatalf("%+v", body.Spans)
+	}
+	for i, span := range body.Spans[1:] {
+		if span.Start != want[i][0] || span.End != want[i][1] || span.Style.Foreground != "variable" {
+			t.Errorf("%+v", span)
+		}
+	}
+	a.packageQuestion(&packageDialog{spec: spec}).open()
+	a.questionFrame()
+	if coloured := surfaceStyle("private.example", plugin.SurfaceStyle{Foreground: "variable"}, a.Config.Palette()); strings.Count(strings.Join(a.asking().rows, "\n"), coloured) != 2 {
+		t.Fatalf("%q", a.asking().rows)
+	}
+}
+
 // TestNoMappingDecidesAnApproval keeps a mapping, which a package can make too, from answering what wraith itself asks.
 func TestNoMappingDecidesAnApproval(t *testing.T) {
 	a, _ := gatedApp(t)
