@@ -44,6 +44,9 @@ func NativeHistory(messages []session.Message, tools []ollama.Tool) []session.Me
 		}
 
 		text, call := out[i].Content, out[i].Call
+		if call != nil {
+			bringAnswer(out[i+1:], call.ID)
+		}
 		answered := i+1 < len(out) && out[i+1].Automated
 		if call != nil {
 			answered = answered && out[i+1].Call != nil && out[i+1].Call.ID == call.ID
@@ -58,6 +61,23 @@ func NativeHistory(messages []session.Message, tools []ollama.Tool) []session.Me
 		out[i+1].Role, out[i+1].Call = "tool", &session.Call{ID: call.ID, Name: call.Name}
 	}
 	return out
+}
+
+// bringAnswer puts the answer of a call before the news that came while it was out: providers take nothing in between.
+func bringAnswer(after []session.Message, id string) {
+	for i, m := range after {
+		if !m.Automated {
+			return
+		}
+		if m.Call == nil {
+			continue
+		}
+		if m.Call.ID == id {
+			copy(after[1:i+1], after[:i])
+			after[0] = m
+		}
+		return
+	}
 }
 
 // CommandOffer is the tool that asks for a shell command.

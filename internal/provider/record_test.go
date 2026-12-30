@@ -164,6 +164,41 @@ func TestEveryProviderIsSentTheRecordedConversation(t *testing.T) {
 	}
 }
 
+// TestNewsBesideACallComesAfterItsAnswer because a provider takes nothing between a native call and what answers it.
+func TestNewsBesideACallComesAfterItsAnswer(t *testing.T) {
+	call := &session.Call{ID: "call_1", Name: "lookup", Arguments: json.RawMessage(`{}`)}
+	s := session.New("recorded-model")
+	s.Messages = []session.Message{
+		{Role: "user", Content: "look"},
+		{Role: "assistant", Content: "looking", Call: call},
+		{Role: "notice", Content: "the build ended"},
+		{Role: "notice", Content: "found it", Call: &session.Call{ID: call.ID, Name: call.Name}},
+	}
+	catalog, err := modeltool.NewCatalog([]modeltool.Definition{{Name: "lookup", Description: "find a value", Parameters: json.RawMessage(`{"type":"object"}`)}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"ollama", "openai", "anthropic", "chatgpt"} {
+		client := signedIn(t)
+		if c := config.Default(); name != "chatgpt" {
+			c.Provider = name
+			client = New(c)
+			client.Profile.APIKey = "recorded-key"
+		}
+		var sent []byte
+		client.HTTP.Transport = transport(func(r *http.Request) (*http.Response, error) {
+			sent, _ = io.ReadAll(r.Body)
+			return response(""), nil
+		})
+		_, _ = client.Chat(t.Context(), ollama.Request{Model: s.Model, Capabilities: []string{"tools"}, Offers: offers(catalog), Messages: contextual.Messages(s, contextual.Prompt{})}, nil)
+		got := string(conversationOf(t, name, sent))
+		answer, news := strings.Index(got, "found it"), strings.Index(got, "the build ended")
+		if answer < 0 || news < answer || strings.Contains(got, "wraith-tool") || !strings.Contains(got, `"name": "lookup"`) {
+			t.Errorf("%s: %s", name, got)
+		}
+	}
+}
+
 // conversationOf returns the conversation of a request, laid out to be read, without the system message.
 func conversationOf(t *testing.T, provider string, sent []byte) []byte {
 	t.Helper()
