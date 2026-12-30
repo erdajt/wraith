@@ -78,7 +78,7 @@ func (a *App) askRequests(continues bool) (tea.Cmd, bool) {
 			continue
 		}
 		cmds = append(cmds, a.awaitPackage(ctx, invocation, func(data json.RawMessage, err error) tea.Cmd {
-			if ctx.Err() != nil || owner.ended || owner.notes.session != owner.Session.ID {
+			if owner.ended || owner.notes.session != owner.Session.ID {
 				return nil
 			}
 			return a.within(owner, func() tea.Cmd {

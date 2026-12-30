@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
@@ -173,20 +174,59 @@ func TestTheUserEditsAChangeBeforeItIsWritten(t *testing.T) {
 	}
 }
 
-// TestAQuestionAboutNoChangeIsNotAsked when an item would show one.
+// TestALateLookLeavesTheUsersTextAlone when the call was looked at anew before its answer came.
+func TestALateLookLeavesTheUsersTextAlone(t *testing.T) {
+	a := changes(t, asker)
+	cmd, _ := makes(a, "put", `{"path":"notes.ini","content":"from the tool"}`)
+	perform(a, tea.Batch(a.watchPluginInvocations(a.plugins), cmd))
+	call := a.taken()
+	var late tea.Msg
+	for late == nil {
+		msg := <-a.events
+		if _, answers := msg.(packageReplyMsg); answers {
+			late = msg
+			break
+		}
+		_, next := a.Update(msg)
+		perform(a, next)
+	}
+	target := filepath.Join(a.Directory, "notes.ini")
+	call.gating.text = &savedText{target: target, arguments: call.Arguments, content: "mine\n"}
+	a.environmentCommand("set OTHER=value", false)
+	a.popup = nil
+	_, next := a.Update(tick(time.Now()))
+	plays(t, a, tea.Batch(next, func() tea.Msg { return late }), "the question", func() bool { return a.asking() != nil })
+	if call.gating.text == nil || call.prepared.change.Content != "mine\n" || a.retained != "" {
+		t.Fatalf("the text is gone: %+v %q", call.prepared.change, a.retained)
+	}
+}
+
+// TestAQuestionAboutNoChangeIsNotAsked when an item would show one, or edit one that is already allowed.
 func TestAQuestionAboutNoChangeIsNotAsked(t *testing.T) {
-	a := changes(t, asker+`
-wraith.tools.register("look", {
- description = "look", inline = true, parameters = { type = "object" },
+	for tool, c := range map[string]struct{ source, told string }{
+		"look": {`
  prepare = function(ctx) wraith.invocation.finish(ctx.invocation.id, { details = { kind = "read", text = "x", path = "/notes" } }) end,
  run = function(ctx) wraith.invocation.finish(ctx.invocation.id, "looked") end,
-})`)
-	cmd, id := makes(a, "look", `{}`)
-	runWorkspace(t, a, cmd, func(ctx context.Context, loop func(func() tea.Cmd)) error {
-		return settled(ctx, loop, func() bool { return !a.busy && len(answersTo(a.Session, id)) == 1 })
-	})
-	if told := answersTo(a.Session, id)[0].Content; told != "the call changes no file" {
-		t.Fatal(told)
+})` + asker, "the call changes no file"},
+		"late": {`
+ prepare = function(ctx) wraith.invocation.finish(ctx.invocation.id, { change = { path = "late", content = "from the tool" } }) end,
+ run = function(ctx)
+  wraith.ui.select({ { id = "edit", label = "edit", edit = { change = true } } }, { title = "edit it?" }, function(answer)
+   wraith.invocation.finish(ctx.invocation.id, answer.data.reason or "edited")
+  end)
+ end,
+})`, "the change is already allowed as it is"},
+	} {
+		a := changes(t, `
+wraith.tools.register("`+tool+`", { description = "look", inline = true, long = true, parameters = { type = "object" },`+c.source)
+		a.gates = nil
+		cmd, id := makes(a, tool, `{}`)
+		runWorkspace(t, a, cmd, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+			return settled(ctx, loop, func() bool { return !a.busy && len(answersTo(a.Session, id)) == 1 })
+		})
+		if told := answersTo(a.Session, id)[0].Content; !strings.Contains(told, c.told) {
+			t.Errorf("%s: %s", tool, told)
+		}
 	}
 }
 

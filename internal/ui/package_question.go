@@ -54,6 +54,8 @@ func (a *App) askInCall(runtime *plugin.Runtime, spec plugin.Dialog) tea.Cmd {
 	}
 	if spec.OfChange() && a.taken().prepared.change == nil {
 		return refuse("the call changes no file")
+	} else if spec.EditsChange() && a.made() != nil {
+		return refuse("the change is already allowed as it is")
 	}
 	before := a.asking()
 	follows := before != nil && before.answered && before.spec.Invocation == spec.Invocation

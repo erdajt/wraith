@@ -64,7 +64,12 @@ func (d Dialog) OfCall() bool {
 
 // OfChange reports whether a dialog shows or edits the change of its call.
 func (d Dialog) OfChange() bool {
-	return slices.ContainsFunc(d.Items, func(i DialogItem) bool { return i.View != nil && i.View.Change || i.Edit != nil && i.Edit.Change })
+	return d.EditsChange() || slices.ContainsFunc(d.Items, func(i DialogItem) bool { return i.View != nil && i.View.Change })
+}
+
+// EditsChange reports whether a dialog lets the user edit the change of its call.
+func (d Dialog) EditsChange() bool {
+	return slices.ContainsFunc(d.Items, func(i DialogItem) bool { return i.Edit != nil && i.Edit.Change })
 }
 
 // dialogText rejects terminal controls before values enter an interactive frame.

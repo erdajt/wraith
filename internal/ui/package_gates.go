@@ -192,9 +192,12 @@ func (a *App) awaitPackage(ctx context.Context, invocation *plugin.Invocation, a
 		defer a.workers.Done()
 		defer invocation.Close()
 		data, err := finalReply(ctx, invocation)
-		if ctx.Err() == nil {
-			a.post(packageReplyMsg{answered, data, err})
-		}
+		a.post(packageReplyMsg{func(data json.RawMessage, err error) tea.Cmd {
+			if ctx.Err() != nil {
+				return nil
+			}
+			return answered(data, err)
+		}, data, err})
 	}()
 	return a.next()
 }
