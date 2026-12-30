@@ -245,6 +245,33 @@ wraith.tools.register("twice", {
 	}
 }
 
+// TestNoJobStartsWhileItsCallIsPrepared leaves nothing that ran for a call the gate then refuses.
+func TestNoJobStartsWhileItsCallIsPrepared(t *testing.T) {
+	a := pluginFixture(t, `
+wraith.gates.add("guard", function(ctx)
+ wraith.invocation.finish(ctx.invocation.id, { decision = "deny", text = "refused: " .. ctx.data.details.text })
+end)
+wraith.tools.register("early", {
+ description = "early", inline = true, parameters = { type = "object" },
+ prepare = function(ctx)
+  wraith.jobs.start({ command = "true" }, function(started)
+   wraith.invocation.finish(ctx.invocation.id, { details = { kind = "text", text = started.data.ok and "it ran" or started.data.error.message } })
+  end)
+ end,
+ run = function(ctx) wraith.invocation.finish(ctx.invocation.id, "done") end,
+})`)
+	a.gates = nil
+	modelCalls(a, func(string) string { return "noted" })
+	a.generation, a.agentStopped = session.ID(), false
+	cmd, id := makes(a, "early", `{}`)
+	runWorkspace(t, a, cmd, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+		return settled(ctx, loop, func() bool { return !a.busy && len(answersTo(a.Session, id)) == 1 })
+	})
+	if told := answersTo(a.Session, id)[0].Content; !strings.Contains(told, "refused: a tool starts commands when it runs") || len(a.jobs.Snapshot()) != 0 {
+		t.Fatal(told)
+	}
+}
+
 // TestAStartDoesNotFollowIntoAnotherConversation leaves nothing in the one that took the place of its own.
 func TestAStartDoesNotFollowIntoAnotherConversation(t *testing.T) {
 	a := pluginFixture(t, starter)

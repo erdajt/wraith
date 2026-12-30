@@ -29,6 +29,9 @@ type waitingJob struct {
 func (a *App) startJob(state *workspaceQueryState) tea.Cmd {
 	query, call := state.query, a.callOf(state.query)
 	work, err := a.jobWork(query, call)
+	if start, asked := state.runtime.InvocationStart(query.Invocation); err == nil && asked == nil && start.Binding.Kind == "tool" && start.Binding.Method == "prepare" {
+		err = errors.New("a tool starts commands when it runs: its call may still be refused while it prepares")
+	}
 	started := func() tea.Cmd {
 		if state.job = work.record.ID; call != nil {
 			call.jobs = append(call.jobs, state.job)
