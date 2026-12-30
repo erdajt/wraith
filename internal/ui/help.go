@@ -10,6 +10,9 @@ func (a *App) helpItems() []item {
 			continue
 		}
 		command := a.commandPresentation(entry)
+		if command.Name == "h" || command.Name == "?" {
+			continue
+		}
 		items = append(items, item{Label: "/" + command.Name, Value: command.Name, Detail: command.Description})
 	}
 
