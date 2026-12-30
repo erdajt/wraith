@@ -387,7 +387,7 @@ func (a *App) tellResult(s *session.Session, r runner.Record) (wake, notified bo
 	report := r.Agent || r.ShareOutput && !r.OutputHidden
 	if !report && !r.Notify {
 		if r.CallID != "" {
-			s.Answer(askedBy(r), session.Message{Role: "notice", Content: "the user approved the command and has not shared what came of it.", Shown: "what came of the command is not shared with the assistant"})
+			s.Answer(askedBy(r), session.Message{Role: "notice", Content: "the command ran and the user has not shared what came of it.", Shown: "what came of the command is not shared with the assistant"})
 		}
 		return false, false
 	}

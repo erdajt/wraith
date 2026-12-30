@@ -101,7 +101,7 @@ func (e Evidence) Render(redact func(string) string) string {
 	}
 
 	if e.Kind == "started" {
-		headline, status := "approved background command accepted", "starting"
+		headline, status := "accepted to run in the background", "starting"
 		if e.Status == "running" {
 			headline, status = "command still running; moved to the background", "running"
 		}
