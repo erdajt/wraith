@@ -134,7 +134,7 @@ func TestRiftOwnsTheShellsAndTheirNormalMode(t *testing.T) {
 	l.step(toggle)
 	l.until("the scratch shell", func() bool { return l.shell() != nil && l.shell().PTY != nil })
 	shell := l.shell()
-	if a.inputMode() != "terminal" || !strings.Contains(ansi.Strip(a.View()), "scratch shell · alt+e toggle · esc esc normal") {
+	if a.inputMode() != "terminal" || !strings.Contains(ansi.Strip(a.View()), "scratch shell · esc esc normal · alt+e toggle") {
 		t.Fatalf("the shell does not have the keys under its name: %s", a.inputMode())
 	}
 	for _, place := range a.windowPlaces() {
@@ -678,7 +678,7 @@ func TestRiftSettingsHoldAtOnce(t *testing.T) {
 	set("scratch_key alt+x", func() bool { return mapped("alt+x") && !mapped("alt+e") })
 	alt('x')
 	l.until("the shell at its new key", func() bool { return l.shell() != nil && l.shell().PTY != nil })
-	if text := ansi.Strip(a.View()); !strings.Contains(text, "scratch shell · alt+x toggle") {
+	if text := ansi.Strip(a.View()); !strings.Contains(text, "scratch shell · esc esc normal · alt+x toggle") {
 		t.Fatal(text)
 	}
 	set("scratch_width 0.4", func() bool {
@@ -712,6 +712,37 @@ func TestRiftSettingsHoldAtOnce(t *testing.T) {
 	l.until("the new key back to the prompt", func() bool {
 		alt('o')
 		return a.focus == "prompt" && l.shell() == nil
+	})
+}
+
+// TestRiftKeysChangePlaces at once, and one key in two notations is one key. a key that shares a shell's text may be the
+// one that leaves the shell.
+func TestRiftKeysChangePlaces(t *testing.T) {
+	a := pluginFixture(t, `wraith.plugins.load("rift", { unfocus = "ctrl+g" })
+wraith.commands.create("sets", function(ctx)
+ for name, value in pairs(wraith.json.decode(ctx.argument)) do wraith.config.set("packages.rift." .. name, value) end
+end)`, shippedRoot(t, "rift", "WRAITH_RIFT_SOURCE", "rift"))
+	a.width, a.height = 120, 40
+	t.Cleanup(func() { a.Close() })
+	l := loopOver(t, a)
+	l.until("the first look at the settings", func() bool { return a.workspaceEvents.config != nil })
+	about := func(key string) string { return a.keymaps.Lookup("prompt.insert", []string{key}).Description }
+	set := func(settings string, done func() bool) {
+		t.Helper()
+		l.run(a.runCommand("sets " + settings))
+		l.until(settings, done)
+	}
+	if strings.HasPrefix(a.notice, "packages.") {
+		t.Fatal(a.notice)
+	}
+	set(`{"scratch_key":"alt+s","side_key":"alt+e"}`, func() bool {
+		return about("alt+s") == "show or hide the scratch shell" && about("alt+e") == "show or hide the side shell"
+	})
+	set(`{"side_key":"<M-s>"}`, func() bool {
+		return a.notice == "packages.rift.side_key is alt+s, the key of scratch_key: rift uses none" && about("alt+e") == ""
+	})
+	set(`{"scratch_key":"alt+q"}`, func() bool {
+		return about("alt+q") == "show or hide the scratch shell" && about("alt+s") == "show or hide the side shell"
 	})
 }
 
