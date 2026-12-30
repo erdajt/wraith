@@ -376,7 +376,7 @@ wraith.tools.register("mark_checked", {
 })
 ```
 
-`path` is absolute or relative to `ctx.data.directory`, the directory the assistant's commands run in, and `content` is the whole file as it would be, at most 1 MiB. the [gates](#gates) see the diff and decide who is asked. `expect`, behind `wraith.capabilities.file_tokens`, is the `token` that [`fs.read`](services.md#filesystem) gave for the text the change was made from, or `"missing"` for a file that must not exist yet. without it, what is saved while the tool works is overwritten. a change is written atomically over exactly the file the diff was made from, with the file's mode kept, 0644 for a new file and missing directories made. `text` is then the reply the assistant reads, and the row shows `summary` with the lines added and removed and keeps the diff.
+`path` is absolute or relative to `ctx.data.directory`, the directory the assistant's commands run in, and `content` is the whole file as it would be: with the path and what else the answer holds, at most 1 MiB. the [gates](#gates) see the diff and decide who is asked. `expect`, behind `wraith.capabilities.file_tokens`, is the `token` that [`fs.read`](services.md#filesystem) gave for the text the change was made from, or `"missing"` for a file that must not exist yet. without it, what is saved while the tool works is overwritten. a change is written atomically over exactly the file the diff was made from, with the file's mode kept, 0644 for a new file and missing directories made. `text` is then the reply the assistant reads, and the row shows `summary` with the lines added and removed and keeps the diff.
 
 `scope = "own"`, behind `wraith.capabilities.tool_scope`, keeps a tool to the user's own conversation: one it started, such as an agent, is not offered it, and a call there is refused as if there were no such tool.
 
@@ -485,7 +485,7 @@ cleanup is asynchronous. keep critical resource ownership in [managed services](
 | deferred captures | 8 per invocation, one pending continuation |
 | pending schedules, continuations and cleanup | 128 shared slots |
 | queued stream output | 64 chunks and 1 MiB per invocation |
-| invocation payload | 1 MiB, depth 32, 16384 values |
+| invocation payload | 1 MiB of text, depth 32, 16384 values |
 | default discovery deadline | 30 seconds |
 | default chat deadline | 10 minutes |
 | model tool deadline | 10 minutes |

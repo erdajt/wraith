@@ -21,12 +21,16 @@ func TestInvocationPayloadBoundsAndDetachment(t *testing.T) {
 	if string(detached) != `{"message":"retained"}` {
 		t.Fatal("invocation retained caller bytes")
 	}
+	if _, err := invocationPayload(json.RawMessage(`"` + strings.Repeat(`\u003c`, 1<<20) + `"`)); err != nil {
+		t.Fatalf("text that is longer only on the wire: %v", err)
+	}
 	for _, value := range []string{
 		`{"invalid":`,
 		`"` + string([]byte{255}) + `"`,
 		strings.Repeat("[", 34) + "0" + strings.Repeat("]", 34),
 		"[" + strings.Repeat("0,", 16384) + "0]",
-		`"` + strings.Repeat("x", 1<<20) + `"`,
+		`"` + strings.Repeat("x", 1<<20+1) + `"`,
+		`"` + strings.Repeat(`\u003c`, 8<<20/6) + `"`,
 	} {
 		if _, err := invocationPayload(json.RawMessage(value)); err == nil {
 			t.Fatal("invalid invocation payload accepted")
