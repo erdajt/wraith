@@ -8,8 +8,8 @@ import (
 )
 
 // installRegions stages cached presentation frames and exposes explicit byte-to-text conversion.
-// a region whose creation the host has not taken in yet lets a frame wait and sends a removal after the creation,
-// so it is never left on screen unowned. a frame or removal that names no revision does not depend on what was there.
+// a frame or a removal for a region whose creation the host has not taken in yet is sent after the creation, so it is
+// never left on screen unowned or with an old frame. a frame or removal that names no revision does not depend on what was there.
 func (e *engine) installRegions(api *lua.LTable) {
 	L := e.L
 	methods := L.NewTable()
@@ -19,6 +19,7 @@ func (e *engine) installRegions(api *lua.LTable) {
 		e.checkRegionActions(region)
 		id := e.reserveSurface("region")
 		e.stageSurface(SurfaceMutation{Operation: "region.create", ID: id, Region: &region})
+		e.surfaces.sentRegion(id, region)
 		L.Push(lua.LString(id))
 		return 1
 	}))
@@ -29,11 +30,11 @@ func (e *engine) installRegions(api *lua.LTable) {
 		methods.RawSetString(kind, L.NewFunction(func(L *lua.LState) int {
 			id := L.CheckString(1)
 			region, err := e.previewSurfaces().Region(id)
-			if err != nil && kind != "get" && !e.setup && L.Get(map[string]int{"set": 3, "delete": 2}[kind]) == lua.LNil && e.surfaces.regionOnItsWay(id, e.owner) {
-				if kind == "delete" {
-					e.emit(L, Effect{Name: "surface.apply", Argument: id, Data: SurfaceMutation{Operation: "region.delete", ID: id, Latest: true, Owner: e.owner, Lease: e.surfaceLease()}})
+			if err != nil && kind != "get" && !e.setup && L.Get(map[string]int{"set": 3, "delete": 2}[kind]) == lua.LNil {
+				if arriving, ok := e.surfaces.arrivingRegion(id, e.owner); ok {
+					e.previewSurfaces().regions[id] = arriving
+					region, err = arriving, nil
 				}
-				return 0
 			}
 			if err != nil {
 				L.RaiseError("regions.%s: %v", kind, err)
@@ -53,6 +54,9 @@ func (e *engine) installRegions(api *lua.LTable) {
 				mutation.Expected = surfaceRevision(L, 2, mutation.Expected)
 			}
 			delta := e.stageSurface(mutation)
+			if kind == "set" {
+				e.surfaces.sentRegion(id, region)
+			}
 			if delta.Region != nil {
 				L.Push(lua.LNumber(delta.Region.Revision))
 				return 1

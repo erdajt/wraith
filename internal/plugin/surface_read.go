@@ -62,22 +62,41 @@ func (s *SurfaceStore) Region(id string) (SurfaceRegion, error) {
 	if s.closed || !ok {
 		return SurfaceRegion{}, fmt.Errorf("region is no longer available: %s", id)
 	}
-	region.Lines = slices.Clone(region.Lines)
-	region.Spans = slices.Clone(region.Spans)
-	region.Links = slices.Clone(region.Links)
-	return region, nil
+	return region.detached(), nil
 }
 
-// regionOnItsWay reports whether an owner's region exists or is still being created, whatever a preview taken
-// earlier says: a callback that began before the creation was taken in does not see it yet.
-func (s *SurfaceStore) regionOnItsWay(id, owner string) bool {
+// detached is a region whose text and styles nobody else writes to.
+func (r SurfaceRegion) detached() SurfaceRegion {
+	r.Lines, r.Spans, r.Links = slices.Clone(r.Lines), slices.Clone(r.Spans), slices.Clone(r.Links)
+	return r
+}
+
+// sentRegion keeps the last frame sent for a region that is still being created.
+func (s *SurfaceStore) sentRegion(id string, region SurfaceRegion) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if reservation, ok := s.reserved[id]; ok {
+		region = region.detached()
+		reservation.frame = &region
+		s.reserved[id] = reservation
+	}
+}
+
+// arrivingRegion is an owner's region that exists or is still being created, whatever a preview taken earlier says: a
+// callback that began before the creation was taken in does not see it yet.
+func (s *SurfaceStore) arrivingRegion(id, owner string) (SurfaceRegion, bool) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	if region, ok := s.regions[id]; ok {
-		return region.Owner == owner
+		return region.detached(), region.Owner == owner
 	}
 	reservation, ok := s.reserved[id]
-	return ok && reservation.kind == "region" && reservation.owner == owner
+	if !ok || reservation.kind != "region" || reservation.owner != owner || reservation.frame == nil {
+		return SurfaceRegion{}, false
+	}
+	region := reservation.frame.detached()
+	region.ID, region.Owner, region.Revision = id, owner, 1
+	return region, true
 }
 
 // Index lists deterministic metadata without copying text frames or invoking Lua.

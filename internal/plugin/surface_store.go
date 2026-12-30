@@ -7,7 +7,12 @@ import (
 	"sync"
 )
 
-type surfaceReservation struct{ owner, kind string }
+// surfaceReservation is an object on its way. a region has the frame its creation was sent with, for what a callback
+// changes of it before the host took it in, and the later frame that came in ahead of the creation.
+type surfaceReservation struct {
+	owner, kind  string
+	frame, ahead *SurfaceRegion
+}
 type surfaceDecoration struct {
 	owner string
 	spans []SurfaceSpan
@@ -108,7 +113,7 @@ func (s *SurfaceStore) Reserve(owner, kind string) (string, error) {
 	}
 	s.serial++
 	id := fmt.Sprintf("surface.%s.%s.%d", s.prefix, kind, s.serial)
-	s.reserved[id] = surfaceReservation{owner, kind}
+	s.reserved[id] = surfaceReservation{owner: owner, kind: kind}
 	return id, nil
 }
 
@@ -230,8 +235,7 @@ func cloneSurfaceMutation(m SurfaceMutation) SurfaceMutation {
 		m.Window = &window
 	}
 	if m.Region != nil {
-		region := *m.Region
-		region.Lines, region.Spans, region.Links = slices.Clone(region.Lines), slices.Clone(region.Spans), slices.Clone(region.Links)
+		region := m.Region.detached()
 		m.Region = &region
 	}
 	if m.Binding != nil {

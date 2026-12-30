@@ -82,3 +82,37 @@ end)
 		})
 	}
 }
+
+// TestARegionShowsTheFrameThatFollowedItsCreation when both were made before the workspace took either in, the way a
+// status line draws once for the status and once more for the branch.
+func TestARegionShowsTheFrameThatFollowedItsCreation(t *testing.T) {
+	for _, order := range []string{"creation first", "frame first"} {
+		t.Run(order, func(t *testing.T) {
+			a := pluginFixture(t, `
+local region
+wraith.commands.create("make", function() region = wraith.regions.create({ slot = "footer", lines = { "no branch" } }) end)
+wraith.commands.create("tick", function() wraith.regions.set(region, { lines = { "main" } }) end)
+`)
+			run := func(name string) any {
+				for _, command := range a.pluginManifest.Commands {
+					if command.Name == name {
+						return a.callPlugin(command.Callback, "", "")()
+					}
+				}
+				t.Fatalf("no command %s", name)
+				return nil
+			}
+			creation, frame := run("make"), run("tick")
+			if order == "creation first" {
+				a.Update(creation)
+				a.Update(frame)
+			} else {
+				a.Update(frame)
+				a.Update(creation)
+			}
+			if region, ok := a.surfaceRegion("footer"); !ok || region.Lines[0] != "main" || strings.Contains(a.notice, "lua") {
+				t.Fatalf("the later frame is not on screen: %q · %q", region.Lines, a.notice)
+			}
+		})
+	}
+}

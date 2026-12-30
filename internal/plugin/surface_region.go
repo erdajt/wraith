@@ -7,14 +7,22 @@ import (
 )
 
 // applyRegion validates cached frames without invoking Lua during rendering.
-// a latest edit to a region already removed does nothing; a removal ahead of its creation keeps it from being drawn.
+// a latest edit to a region already removed does nothing. ahead of its creation, a removal keeps it from being drawn
+// and a frame is the one it is drawn with.
 // a creation that never arrives leaves its mark behind, so the marks are dropped at 256, not kept without bound.
 func (s *SurfaceStore) applyRegion(m SurfaceMutation) (SurfaceDelta, error) {
 	delta := SurfaceDelta{Operation: m.Operation}
 	current, exists := s.regions[m.ID]
 	if m.Operation != "region.create" {
 		if !exists && m.Latest {
-			if reservation, pending := s.reserved[m.ID]; pending && reservation.kind == "region" && reservation.owner == m.Owner && m.Operation == "region.delete" {
+			reservation, pending := s.reserved[m.ID]
+			if !pending || reservation.kind != "region" || reservation.owner != m.Owner {
+				return delta, nil
+			}
+			if m.Operation == "region.set" {
+				reservation.ahead = m.Region
+				s.reserved[m.ID] = reservation
+			} else {
 				delete(s.reserved, m.ID)
 				if s.buried == nil || len(s.buried) >= 256 {
 					s.buried = map[string]struct{}{}
@@ -47,6 +55,9 @@ func (s *SurfaceStore) applyRegion(m SurfaceMutation) (SurfaceDelta, error) {
 		reservation, ok := s.reserved[m.ID]
 		if !ok || reservation.kind != "region" || m.Expected != 0 || exists {
 			return delta, errors.New("region creation requires a live reservation and revision zero")
+		}
+		if reservation.ahead != nil {
+			region = *reservation.ahead
 		}
 		region.ID, region.Owner, region.Revision = m.ID, reservation.owner, 1
 	} else {
@@ -87,12 +98,9 @@ func (s *SurfaceStore) applyRegion(m SurfaceMutation) (SurfaceDelta, error) {
 		s.serial++
 		region.Order = s.serial
 	}
-	region.Lines, region.Spans = slices.Clone(region.Lines), slices.Clone(region.Spans)
-	region.Links = slices.Clone(region.Links)
-	s.regions[m.ID] = region
+	s.regions[m.ID] = region.detached()
 	delete(s.reserved, m.ID)
-	region.Lines, region.Spans = slices.Clone(region.Lines), slices.Clone(region.Spans)
-	region.Links = slices.Clone(region.Links)
+	region = region.detached()
 	delta.Region = &region
 	return delta, nil
 }
