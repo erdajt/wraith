@@ -83,6 +83,33 @@ end`)
 	}
 }
 
+// TestALateDrawingInACallbackOfItsOwnIsNoticed holds the order of what observers leave to a callback as well, and tells
+// them again when that callback could not run.
+func TestALateDrawingInACallbackOfItsOwnIsNoticed(t *testing.T) {
+	a := pluginFixture(t, `
+wraith.events.on("status_changed", function()
+	wraith.schedule(function() wraith.notify("drawn") end)
+end)`)
+	heard := func() pluginScheduledMsg {
+		return a.applyPluginResult(a.callPlugin("", "status_changed", "")().(pluginResultMsg))().(pluginScheduledMsg)
+	}
+	older := a.runPluginSchedule(heard())().(pluginResultMsg)
+	newer := a.runPluginSchedule(heard())().(pluginResultMsg)
+	a.statusSeen = "announced"
+	if a.applyPluginResult(newer); a.statusSeen == "" || a.notice != "drawn" {
+		t.Fatalf("a drawing that comes in order counts as late: %q", a.notice)
+	}
+	if a.applyPluginResult(older); a.statusSeen != "" {
+		t.Fatal("the older drawing stays on screen")
+	}
+
+	last := heard()
+	a.statusSeen, a.pluginDepth = "announced", 8
+	if a.runPluginSchedule(last); a.statusSeen != "" {
+		t.Fatal("a drawing that could not run is not made up for")
+	}
+}
+
 // TestAnOlderDrawingThatStopsHalfwayIsNoticed covers results that end early or in steps after they drew.
 func TestAnOlderDrawingThatStopsHalfwayIsNoticed(t *testing.T) {
 	a := pluginFixture(t, `

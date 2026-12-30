@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"cmp"
 	"crypto/sha256"
 	"encoding/json"
 	"errors"
@@ -33,6 +34,7 @@ type pluginResultMsg struct {
 	Target           [32]byte
 	Depth            int
 	Event            string
+	Follows          string
 	Order            uint64
 	Drew             bool
 	Answers          *packageDialog
@@ -492,7 +494,9 @@ func (a *App) applyPluginResult(m pluginResultMsg) (command tea.Cmd) {
 	transferred = true
 	scheduled := append(slices.Clone(m.PendingSchedules), m.Scheduled...)
 	if len(scheduled) > 0 {
-		return func() tea.Msg { return pluginScheduledMsg{Runtime: m.Runtime, IDs: scheduled} }
+		return func() tea.Msg {
+			return pluginScheduledMsg{Runtime: m.Runtime, IDs: scheduled, Follows: cmp.Or(m.Event, m.Follows)}
+		}
 	}
 	return nil
 }

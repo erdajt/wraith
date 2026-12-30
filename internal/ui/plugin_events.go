@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"cmp"
 	"errors"
 	"reflect"
 	"strings"
@@ -98,13 +99,15 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return model, tea.Batch(cmds...)
 }
 
-// noteEventOrder announces a state again when what listeners drew for an older one is done after a newer one.
+// noteEventOrder announces a state again when what listeners drew for an older one is done after a newer one, in the
+// observer or in a callback it left the work to.
 func (a *App) noteEventOrder(m pluginResultMsg) {
 	if m.Runtime != a.plugins {
 		return
 	}
-	drawn := m.Event
-	switch m.Event {
+	event := cmp.Or(m.Event, m.Follows)
+	drawn := event
+	switch event {
 	case "ready", "session_changed", "status_changed":
 		drawn = "status_changed"
 	case "window_changed", "buffer_changed", "jobs_changed", "terminals_changed", "conversations_changed":
@@ -119,19 +122,22 @@ func (a *App) noteEventOrder(m pluginResultMsg) {
 		a.eventDone[drawn] = m.Order
 		return
 	}
-	if !m.Drew {
-		return
+	if m.Drew {
+		a.announceAgain(event)
 	}
+}
 
-	switch m.Event {
+// announceAgain tells listeners of a state again with the next update.
+func (a *App) announceAgain(event string) {
+	switch event {
 	case "ready", "status_changed":
 		a.statusSeen = ""
 	case "session_changed", "window_changed":
-		a.eventOvertaken = m.Event
+		a.eventOvertaken = event
 	case "buffer_changed":
 		a.bufferEventPending, a.bufferEventRuntime = true, a.plugins
 	default:
-		delete(a.workspaceEvents.fingerprints, m.Event)
+		delete(a.workspaceEvents.fingerprints, event)
 	}
 }
 

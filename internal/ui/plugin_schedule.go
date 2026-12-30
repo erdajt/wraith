@@ -5,9 +5,11 @@ import (
 	"github.com/erdajt/wraith/internal/plugin"
 )
 
+// pluginScheduledMsg runs callbacks one after another. Follows is the event whose observer left them its work.
 type pluginScheduledMsg struct {
 	Runtime *plugin.Runtime
 	IDs     []string
+	Follows string
 }
 
 // runPluginSchedule captures fresh workspace state after the preceding callback's effects finish.
@@ -23,16 +25,18 @@ func (a *App) runPluginSchedule(m pluginScheduledMsg) tea.Cmd {
 	cmd := a.callPlugin(m.IDs[0], "", "")
 	if cmd == nil {
 		m.Runtime.DiscardScheduled(m.IDs[:1])
-		return func() tea.Msg { return pluginScheduledMsg{Runtime: m.Runtime, IDs: m.IDs[1:]} }
+		a.announceAgain(m.Follows)
+		m.IDs = m.IDs[1:]
+		return func() tea.Msg { return m }
 	}
 	return func() tea.Msg {
 		if result, ok := cmd().(pluginResultMsg); ok {
 			result.Explicit = true
-			result.PendingSchedules = m.IDs[1:]
+			result.PendingSchedules, result.Follows = m.IDs[1:], m.Follows
 			return result
 		}
 		m.Runtime.DiscardScheduled(m.IDs[:1])
-		return pluginScheduledMsg{Runtime: m.Runtime, IDs: m.IDs[1:]}
+		return pluginScheduledMsg{Runtime: m.Runtime, IDs: m.IDs[1:], Follows: m.Follows}
 	}
 }
 
@@ -43,7 +47,7 @@ type pluginChainEndedMsg struct{ last pluginResultMsg }
 func remainingPluginSchedules(m pluginResultMsg) pluginScheduledMsg {
 	for current := &m; current != nil; current = current.Parent {
 		if len(current.PendingSchedules) > 0 {
-			return pluginScheduledMsg{Runtime: current.Runtime, IDs: current.PendingSchedules}
+			return pluginScheduledMsg{Runtime: current.Runtime, IDs: current.PendingSchedules, Follows: current.Follows}
 		}
 	}
 	return pluginScheduledMsg{}
