@@ -147,6 +147,28 @@ function wraith.resource.release(id) end
 ---@field offset? integer directory enumeration offset
 ---@field limit? integer 1..1024
 
+---@class Wraith.FSSearchOptions
+---@field pattern? string RE2, compared with one line at a time; without it the files are what is found
+---@field files? string only files whose path fits this glob; one without a slash is compared with the name
+---@field ignore_case? boolean default false
+---@field context? integer 0..10 lines around each match; default 0
+---@field sort? 'path'|'modified' the order of the files, or the last changed first; default path
+---@field offset? integer matches or files to pass over; default 0
+---@field limit? integer 1..1000; default 1000
+---@field ignored? boolean default false; look into what git ignores too
+---@class Wraith.FileMatch
+---@field path string from the folder that was searched
+---@field line integer counted from one
+---@field text string the part around the match when the line is longer than 512 bytes
+---@field before string[]
+---@field after string[]
+---@class Wraith.FileSearch: Wraith.FilePathResult
+---@field files? string[] without a pattern
+---@field matches? Wraith.FileMatch[] with a pattern
+---@field next_offset? integer where the next page starts, when more was found
+---@field truncated? 'limit'|'bytes'|'files'|'time' what ended the search before everything was seen
+---@field skipped integer files over 4 MiB, and files and folders that could not be read
+
 ---@class Wraith.FSAPI
 wraith.fs = wraith.fs or {}
 -- synchronous operations return results or raise; native filesystem calls can block the vm.
@@ -188,6 +210,14 @@ function wraith.fs.rename(source, destination, options) end
 ---@param work fun(): T
 ---@return T
 function wraith.fs.lock(path, work) end
+
+-- looks for files below a path, or for lines in them. behind wraith.capabilities.files_search.
+---@overload fun(path: string, callback: fun(ctx: Wraith.Context<Wraith.ResourceCompletion<Wraith.FileSearch>>)): string
+---@param path string
+---@param options Wraith.FSSearchOptions?
+---@param callback fun(ctx: Wraith.Context<Wraith.ResourceCompletion<Wraith.FileSearch>>)
+---@return string resource_id
+function wraith.fs.search_async(path, options, callback) end
 
 -- asynchronous operations reserve managed work and report errors in ctx.data.error.
 ---@overload fun(path: string, callback: fun(ctx: Wraith.Context<Wraith.ResourceCompletion<Wraith.FileRead>>)): string

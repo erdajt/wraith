@@ -49,6 +49,10 @@ func (e *engine) installStandins(api *lua.LTable) {
 			}
 			return 0
 		},
+		"redact": func(L *lua.LState) int {
+			L.Push(lua.LString(variables.Unknown(e.hidden).Redact(L.CheckString(1))))
+			return 1
+		},
 	}))
 }
 

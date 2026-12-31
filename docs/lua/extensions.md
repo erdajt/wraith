@@ -130,6 +130,8 @@ wraith.standins.hide({ { name = "TOKEN", text = "what nobody else may read" } })
 
 from then on `wraith::TOKEN` stands wherever the text would have been sent: in messages, answers of tools, titles and compactions. so does it for the forms wraith itself writes a text in, such as an escape of JSON, a URL or a shell. the text is hidden before the call returns, so hide first and use it then. it stays hidden until wraith exits, also after a reload and after the package is unloaded; nothing shows it again. hiding fills nothing in: a command that names `wraith::TOKEN` is refused unless a value of that name is set.
 
+`wraith.standins.redact(text)`, behind `wraith.capabilities.standins_redact`, returns a text as it would be sent, with the references in place. a tool that cuts a long text redacts it first: half of a hidden text is no longer recognised.
+
 a name is up to 64 capital letters, digits and underscores and starts with no digit. a text holds up to 16 KiB, and may have several lines. one name may stand for several texts. a word that is common in ordinary text is replaced there too. wraith hides up to 10000 texts; more raises an error.
 
 ### saying which values a conversation has

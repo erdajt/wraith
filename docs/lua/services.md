@@ -159,7 +159,7 @@ fs.read_async(root .. "/lock.json", function(ctx)
 end)
 ```
 
-synchronous methods return a result table or raise an error. every method but `lock` also has an `_async` variant with the same arguments followed by a callback; it returns a resource id. options may be omitted or `nil`. async operation failures arrive in terminal event data.
+synchronous methods return a result table or raise an error. every method but `lock` and `search_async` also has an `_async` variant with the same arguments followed by a callback; it returns a resource id. options may be omitted or `nil`. async operation failures arrive in terminal event data.
 
 | method | options | result |
 | --- | --- | --- |
@@ -193,6 +193,37 @@ end)
 ```
 
 the lock ends with `work`, also when it raises an error. when another program keeps the lock for longer than 100 ms, `fs.lock` raises an error and `work` is not called. it is an advisory `flock`, so it only holds back programs that lock the same file. lock a file of its own, not one that is replaced by `fs.write`. it has no `_async` variant.
+
+### searching
+
+`fs.search_async(path, opts, callback)`, behind `wraith.capabilities.files_search`, looks through the files below a folder, or through one file, and leaves the program free meanwhile. with a `pattern` it finds lines, without one the files themselves:
+
+```lua
+wraith.fs.search_async(root, { pattern = [[func \w+Key]], files = "**/*.go", limit = 50 }, function(ctx)
+  if ctx.data.state == "completed" then
+    for _, match in ipairs(ctx.data.result.matches) do
+      print(match.path .. ":" .. match.line .. ": " .. match.text)
+    end
+  end
+  wraith.resource.release(ctx.resource.id)
+end)
+```
+
+| option | default | meaning |
+| --- | --- | --- |
+| `pattern` | none | an [RE2 expression](https://github.com/google/re2/wiki/Syntax), compared with one line at a time |
+| `files` | all | a glob the path of a file has to fit, from the folder that is searched. `*` and `?` stay within a folder, `**` goes through folders, `{a,b}` is either and `[a-z]` one of these. without a slash it is compared with the name, at any depth |
+| `ignore_case` | `false` | for the `pattern` |
+| `context` | 0 | up to 10 lines before and after each match, in `before` and `after` |
+| `sort` | `"path"` | `"modified"` puts the files changed last first |
+| `offset`, `limit` | 0, 1000 | the page: matches or files to pass over, and at most how many |
+| `ignored` | `false` | look into what git ignores too |
+
+the result has the `path`, `files` or `matches` with `{ path, line, text, before, after }`, whose paths start at the folder that was searched, and `skipped`, how many files and folders could not be read or hold more than 4 MiB. `next_offset` is there when more was found, and `truncated` says what ended the search: the `limit`, 256 KiB of text (`bytes`), 100,000 files (`files`) or 20 seconds (`time`). after the last two, search a smaller folder.
+
+git does not have to be there. the `.gitignore` files of the folder, of those in it and of those above it up to the repository, `.git/info/exclude` and the user's own excludes file are read, and hold outside a repository too; that a file was added to git all the same is not known. a `.git` folder is never gone through and no link is followed. a path that is ignored itself is searched when it is the one you name. files that are not text have no lines to find.
+
+what the assistant must not see is not found: the places [`wraith.paths.secret`](#what-wraith-keeps-to-itself) names are passed over, and private values are [references](extensions.md#private-values) before anything is compared, counted or cut, in names too. so a pattern cannot test for a value, and `wraith::NAME` finds where one stands. a value of several lines counts as one line.
 
 modes are decimal permission bits: `384` is `0600`, `420` is `0644`, `448` is `0700` and `493` is `0755`. values above `511` are rejected. parent directories created by `mkdir` use the requested mode, subject to the process umask.
 

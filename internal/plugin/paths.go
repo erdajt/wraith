@@ -39,6 +39,7 @@ func (e *engine) installPaths(api *lua.LTable, directory string, overrides confi
 		state = filepath.Join(home, ".local", "state")
 	}
 	locations := map[string]string{"config": directory, "data": paths.Data, "cache": paths.Cache, "state": filepath.Join(state, "wraith")}
+	e.secret = func(path string, pattern bool) string { return config.Secret(path, directory, paths.Data, pattern) }
 	L := e.L
 	api.RawSetString("paths", L.SetFuncs(L.NewTable(), map[string]lua.LGFunction{
 		"stdpath": func(L *lua.LState) int {
@@ -52,7 +53,7 @@ func (e *engine) installPaths(api *lua.LTable, directory string, overrides confi
 		},
 		"secret": func(L *lua.LState) int {
 			options := L.OptTable(2, L.NewTable())
-			found := config.Secret(L.CheckString(1), directory, paths.Data, lua.LVAsBool(options.RawGetString("pattern")))
+			found := e.secret(L.CheckString(1), lua.LVAsBool(options.RawGetString("pattern")))
 			if found == "" {
 				return 0
 			}

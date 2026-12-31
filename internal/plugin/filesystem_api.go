@@ -50,6 +50,7 @@ func (e *engine) installFilesystem(api *lua.LTable) {
 			return 1
 		}))
 	}
+	methods.RawSetString("search_async", L.NewFunction(e.searchFiles))
 	methods.RawSetString("lock", L.NewFunction(lockFile))
 	api.RawSetString("fs", methods)
 }

@@ -133,6 +133,11 @@ wraith.standins = wraith.standins or {}
 -- sends wraith::NAME in place of each text to every provider until wraith exits. behind wraith.capabilities.standins.
 ---@param texts Wraith.HiddenText[]
 function wraith.standins.hide(texts) end
+-- a text as every provider would get it, with wraith::NAME in place of each hidden text. redact before a text is cut.
+-- behind wraith.capabilities.standins_redact.
+---@param text string
+---@return string
+function wraith.standins.redact(text) end
 ---@class Wraith.ValuesData
 ---@field session string the conversation that asks; ctx.session may be another one
 ---@field parent string the conversation an agent belongs to, or empty
