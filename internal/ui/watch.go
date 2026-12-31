@@ -9,6 +9,7 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/erdajt/wraith/internal/config"
 	"github.com/erdajt/wraith/internal/session"
 	"github.com/erdajt/wraith/internal/vim"
 )
@@ -258,12 +259,16 @@ func (a *App) statusSnapshot() map[string]any {
 	jobs := a.commandActivity(a.shown)
 	activity := a.shown.activity(jobs)
 	p := a.palette()
+	muted := p.Muted
+	if muted == config.Faint {
+		muted = "default"
+	}
 	background := "theme"
 	if p.Inherits() {
 		background = "inherit"
 	}
 	return map[string]any{
-		"palette":          map[string]any{"bg": p.Ink, "fg": p.FG, "muted": p.Muted, "accent": p.Accent, "second": p.Second, "border": p.Border, "warn": p.Warn, "variable": p.Variable},
+		"palette":          map[string]any{"bg": p.Ink, "fg": p.FG, "muted": muted, "accent": p.Accent, "second": p.Second, "border": p.Border, "warn": p.Warn, "variable": p.Variable},
 		"background":       background,
 		"working":          activity.active,
 		"latest_user":      a.latestUserStatus(),

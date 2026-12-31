@@ -1,6 +1,6 @@
 # themes
 
-wraith has no theme of its own. it draws in the colors of your terminal: the usual text on the usual background, and its cyan, magenta, yellow, green, blue, red and grey for what stands out. so it follows a dark or a light terminal, and whatever you set there.
+wraith has no theme of its own. it draws in the colors of your terminal: the usual text on the usual background, and its cyan, magenta, yellow, green, blue and red for what stands out. secondary text is the usual text drawn faint, so it reads on a dark and on a light background. borders are color 8, which some schemes, such as solarized dark, make the background: they are not seen there without a theme.
 
 a theme is a palette with a name. it comes from a package, which registers one or several, or from `themes` in `config.yaml`. choose one in `/settings.appearance`, which lists those there are, or by its name:
 

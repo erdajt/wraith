@@ -16,8 +16,7 @@ type searchSource struct {
 
 // highlightRange highlights a display-column range while retaining styles outside it.
 func highlightRange(text string, start, end int, colorValue string, p palette) string {
-	style := "\x1b[" + color(p.Ink, false) + ";" + color(colorValue, true) + "m"
-	return ansi.Cut(text, 0, start) + style + ansi.Strip(ansi.Cut(text, start, end)) + reset + ansi.Cut(text, end, ansi.StringWidth(text))
+	return ansi.Cut(text, 0, start) + over(colorValue, p) + ansi.Strip(ansi.Cut(text, start, end)) + reset + ansi.Cut(text, end, ansi.StringWidth(text))
 }
 
 // highlightMatches highlights case-insensitive matches using display widths for rune positions.

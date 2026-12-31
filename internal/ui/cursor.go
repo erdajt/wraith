@@ -28,6 +28,5 @@ func cursorText(text string, column int, p palette) string {
 		cell = " "
 	}
 
-	style := "\x1b[" + color(p.Ink, false) + ";" + color(p.Accent, true) + "m"
-	return ansi.Cut(text, 0, column) + style + ansi.Strip(cell) + reset + ansi.Cut(text, end, width)
+	return ansi.Cut(text, 0, column) + over(p.Accent, p) + ansi.Strip(cell) + reset + ansi.Cut(text, end, width)
 }

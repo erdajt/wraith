@@ -8,6 +8,10 @@ import (
 // defaultColor is what the terminal draws with when nothing else is said.
 const defaultColor = "default"
 
+// Faint is the terminal's own text drawn weaker, which reads on every background. only the palette of the terminal has
+// it: it is no color, so what is drawn over it has to end it.
+const Faint = "faint"
+
 // ValidColor reports whether a color is #rrggbb, default or one of the terminal's own from 0 to 15.
 func ValidColor(c string) bool {
 	if c == defaultColor {
@@ -51,8 +55,13 @@ func ColorCode(c string, background bool) string {
 	if background {
 		base = 40
 	}
-	if c == defaultColor {
+	switch {
+	case c == defaultColor:
 		return strconv.Itoa(base + 9)
+	case c == Faint && background:
+		return "100"
+	case c == Faint:
+		return "39;2"
 	}
 	if number, ok := numbered(c); ok && number > 7 {
 		return strconv.Itoa(base + 60 + number - 8)

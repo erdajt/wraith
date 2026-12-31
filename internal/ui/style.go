@@ -44,6 +44,11 @@ func ink(c, text string) string { return "\x1b[" + color(c, false) + "m" + text 
 // bold wraps text in bold foreground styling followed by a reset.
 func bold(c, text string) string { return "\x1b[1;" + color(c, false) + "m" + text + reset }
 
+// over starts text that is drawn on a color. it ends what the text around it is, which may be faint.
+func over(c string, p palette) string {
+	return "\x1b[22;" + color(p.Ink, false) + ";" + color(c, true) + "m"
+}
+
 // diffLine colours one line of a unified diff with the terminal's own green and red: what is added, what is
 // removed, and muted for the rest.
 func diffLine(p palette, line string) string {

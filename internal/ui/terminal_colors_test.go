@@ -55,12 +55,16 @@ func TestTheTerminalsColorsDrawEverything(t *testing.T) {
 		t.Fatalf("the cursor (%t) and a match (%t) are drawn in ink", cursor, match)
 	}
 
+	if hint := ink(a.palette().Muted, "hint"); strings.Contains(hint, "90") || !strings.Contains(cursorText(hint, 0, a.palette()), "22;30;46m") {
+		t.Fatalf("muted text is drawn as %q", hint)
+	}
+
 	_, shell := shellFixture(a, "scratch", terminal.NewScreen(20, 6, 10))
 	shell.Screen.Feed([]byte("$ ready"))
 	draw("a shell")
 	a.settingsMenu()
 	draw("a menu")
-	if status := a.statusSnapshot(); status["background"] != "inherit" || status["palette"].(map[string]any)["accent"] != "6" {
+	if status := a.statusSnapshot(); status["background"] != "inherit" || status["palette"].(map[string]any)["accent"] != "6" || status["palette"].(map[string]any)["muted"] != "default" {
 		t.Fatalf("packages are told %v on %v", status["palette"], status["background"])
 	}
 }

@@ -24,7 +24,7 @@ type Palette struct {
 
 // terminalPalette draws with the colors the terminal has itself, which the user can read on a dark and a light one.
 var terminalPalette = Palette{
-	BG: defaultColor, FG: defaultColor, Muted: "8", Accent: "6", Second: "5", Border: "8", Warn: "3",
+	BG: defaultColor, FG: defaultColor, Muted: Faint, Accent: "6", Second: "5", Border: "8", Warn: "3",
 	Variable: "2", HintQuit: "1", HintRefresh: "4", HintCancel: "3",
 }
 
