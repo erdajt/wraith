@@ -66,7 +66,7 @@ recall is scoped to the launch directory. moving past the newest recalled entry 
 | `>>`, `<<` | indent lines by four spaces or back; `>` and `<` also take motions and text objects, and a selection, where a count says how often |
 | `x`, `X`, `s`, `S`, `r` | remove, substitute or replace text |
 | `J`, `~` | join lines or change case |
-| `.` | repeat the last change with the text typed in it; a count takes the place of the one it had. a change of a selection takes as much text again |
+| `.` | repeat the last change with the text typed in it; a count takes the place of the one it had. a change of a selection selects again with the same keys, as nvim 0.13 does |
 | `3i`, `2A`, `3o` | write what is typed until escape that many times |
 | `u`, `ctrl+r` | undo or redo; a change and all the text typed with it are one step, a cursor key while typing begins another |
 | `p`, `P` | paste the internal register after or before the cursor |

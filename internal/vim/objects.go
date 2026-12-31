@@ -47,7 +47,7 @@ func (b *Buffer) selectObject(key string, around bool, n int) {
 	} else if adds {
 		at++
 	}
-	if at < 0 || at > len(b.Text) {
+	if b.missed = at < 0 || at > len(b.Text); b.missed {
 		return
 	}
 
@@ -59,7 +59,7 @@ func (b *Buffer) selectObject(key string, around bool, n int) {
 			a, z, _, found = b.object(key, at, around, n)
 		}
 	}
-	if !found || a >= z {
+	if b.missed = !found || a >= z; b.missed {
 		return
 	}
 

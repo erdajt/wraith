@@ -26,7 +26,7 @@ func (b *Buffer) pendingKey(key, text string, n int) bool {
 		motion := pending[len(pending)-1:]
 		b.LastFind = Find{motion, []rune(text)[0]}
 		found := b.findCharacter(motion, b.LastFind.Target, n)
-		b.Pending, b.Count = "", ""
+		b.Pending, b.Count, b.missed = "", "", !found
 
 		if len(pending) == 2 && found {
 			end := b.Pos

@@ -58,6 +58,8 @@ func TestDotRepeatsTheLastChange(t *testing.T) {
 		{"find", "dfe", ".", "e)\n"},
 		{"selected characters", "vld", ".", "two (three)"},
 		{"selected characters changed", "vlcxy[esc]", "w.", "xye xyo (three)"},
+		{"selected word", "viwd", ".", "two (three)"},
+		{"selected characters after a find of nothing", "vfzld", ".", "two (three)"},
 		{"selected lines", "Vjd", ".", "eleven"},
 		{"selected lines indented", "Vj2>", "2j.",
 			"        one two (three)\n        four (five) six\n        seven eight\n        nine"},
@@ -103,6 +105,12 @@ func TestDotForgetsWhatDidNotComeFromKeys(t *testing.T) {
 	}
 	if b.input("k", "0", "f", "d", "."); b.String() != "a (dd) c\nplain" || b.Pos != 4 {
 		t.Fatalf("the change was lost: %q at %d", b.String(), b.Pos)
+	}
+
+	b = normal("a,b\nplain")
+	b.input(typed("vf,dj.")...)
+	if b.String() != "b\nplain" || b.Mode != "normal" {
+		t.Fatalf("a selection without its character left %q in %s", b.String(), b.Mode)
 	}
 
 	b = normal("abc")

@@ -12,12 +12,10 @@ type press struct {
 	typing bool
 }
 
-// change is what . repeats: its keys without the digits of a count, and the size of the selection it began with.
+// change is what . repeats: its keys, with those of a selection it began with but without the count of an operator.
 type change struct {
-	presses        []press
-	count          int
-	visual         string
-	lines, columns int
+	presses []press
+	count   int
 }
 
 // counting reports whether a digit belongs to a count.
@@ -42,34 +40,24 @@ func inserts(key, text string) bool {
 	return text != ""
 }
 
-// record keeps a key of what may become a change. it begins with the first key in normal or visual mode, and ends where
-// something else than a key put the editor into another state.
+// record keeps a key of what may become a change. it begins with the first key in normal mode, and ends where something
+// else than a key put the editor into another state.
 func (b *Buffer) record(key, text string) {
-	if b.counting(key) {
+	if b.Mode == "normal" && b.counting(key) {
 		return
 	}
 	typing := b.Mode == "insert"
-	if !typing && b.Mode != "search" && b.Pending == "" {
+	if b.Mode == "normal" && b.Pending == "" {
 		b.recording, b.edited = true, false
 		b.recorded = change{presses: b.recorded.presses[:0]}
-		if b.Mode != "normal" && len(key) == 1 && strings.Contains("dcxX><", key) {
-			b.recorded.visual = b.Mode
-			first, last := min(b.Anchor, b.Pos), max(b.Anchor, b.Pos)
-			b.recorded.columns = last - max(first, b.lineStart(last)) + 1
-			for _, r := range b.Text[first:last] {
-				if r == '\n' {
-					b.recorded.lines++
-				}
-			}
-		}
 	} else if b.recording = b.recording && b.left == [2]string{b.Mode, b.Pending}; !b.recording {
 		return
 	}
 
 	c := &b.recorded
-	if !typing {
+	if b.Mode == "normal" {
 		c.count = b.counted()
-	} else if inserts(key, text) {
+	} else if typing && inserts(key, text) {
 		key = ""
 		if last := &c.presses[len(c.presses)-1]; last.key == "" {
 			last.text = append(last.text, text...)
@@ -86,7 +74,11 @@ func (b *Buffer) settle() {
 		return
 	}
 	b.step = 0
-	if b.Mode == "search" || b.Pending != "" {
+	if b.recording && b.missed && b.Mode != "normal" {
+		// a selection takes nothing from the two keys of what was not found
+		b.recorded.presses = b.recorded.presses[:len(b.recorded.presses)-2]
+	}
+	if b.Mode != "normal" || b.Pending != "" {
 		return
 	}
 	if b.recording && b.edited {
@@ -108,19 +100,15 @@ func (b *Buffer) repeat() {
 	if c.count > 1 {
 		b.Count = strconv.Itoa(c.count)
 	}
-	if c.visual != "" {
-		b.Mode, b.Anchor = c.visual, b.Pos
-		end := b.linesOn(c.lines + 1)
-		b.Pos = min(max(b.Anchor, b.lineStart(end))+c.columns-1, max(b.Anchor, b.lineStart(end), end-1))
-	}
-
 	b.repeating = true
 	for _, p := range c.presses {
-		// a change that finds nothing here must not run its text as commands
+		// a change that finds nothing here must not run what follows as commands
 		if p.typing != (b.Mode == "insert") {
 			break
 		}
-		b.press(p.key, string(p.text))
+		if b.press(p.key, string(p.text)); b.missed {
+			break
+		}
 	}
 	if b.Mode != "normal" || b.Pending != "" {
 		b.press("esc", "")

@@ -24,7 +24,7 @@ func (b *Buffer) Key(key, text string) {
 
 // press dispatches a key according to the current mode, count and pending operator.
 func (b *Buffer) press(key, text string) {
-	b.Yanked = false
+	b.Yanked, b.missed = false, false
 	vertical := key == "up" || key == "down" || b.Mode != "insert" && (key == "j" || key == "k")
 	if b.Mode == "search" || b.Pending != "" || !vertical && !b.counting(key) {
 		b.vertical = false

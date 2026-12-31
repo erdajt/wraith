@@ -38,6 +38,7 @@ type Buffer struct {
 
 	recorded, change             change
 	recording, edited, repeating bool
+	missed                       bool
 	left                         [2]string
 	times, typedFrom             int
 	opened                       bool
