@@ -86,7 +86,7 @@ func (f *File) Remove() { _ = os.Remove(f.Path) }
 func (b Block) Suggested() bool { return Shell(b.Language) }
 
 // Shell reports whether a fence language names a shell.
-func Shell(language string) bool { return Extension(strings.ToLower(language)) == ".sh" }
+func Shell(language string) bool { return Extension(language) == ".sh" }
 
 // OpenFence returns the mark and the label of a line that opens a markdown fence, and no mark for any other line.
 func OpenFence(line string) (mark, label string) {
@@ -142,25 +142,34 @@ func Blocks(text string) []Block {
 	return out
 }
 
-// Extension maps a code-block language to an editing-file extension.
+// Extension maps a code-block language to an editing-file extension. .sh is kept to what a shell runs.
 func Extension(lang string) string {
-	switch lang {
+	switch lang = strings.ToLower(lang); lang {
 	case "sh", "bash", "shell", "zsh", "console":
 		return ".sh"
+	case "go", "lua", "c", "h", "cpp", "tsx", "jsx", "json", "sql", "toml", "html", "css", "java", "diff", "php", "swift",
+		"xml", "dockerfile":
+		return "." + lang
 	case "python", "py":
 		return ".py"
 	case "javascript", "js":
 		return ".js"
-	case "go":
-		return ".go"
+	case "typescript", "ts":
+		return ".ts"
+	case "rust", "rs":
+		return ".rs"
+	case "c++", "cc":
+		return ".cpp"
 	case "ruby", "rb":
 		return ".rb"
-	case "json":
-		return ".json"
+	case "kotlin", "kt":
+		return ".kt"
 	case "yaml", "yml":
 		return ".yaml"
-	case "sql":
-		return ".sql"
+	case "markdown", "md":
+		return ".md"
+	case "patch":
+		return ".diff"
 	default:
 		return ".txt"
 	}

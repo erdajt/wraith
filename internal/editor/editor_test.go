@@ -99,3 +99,18 @@ func TestAnEmptyEditorIsRefusedAndItsFileRemoved(t *testing.T) {
 		t.Fatal("temporary edit file remained after removal")
 	}
 }
+
+func TestAFenceOpensWithTheExtensionOfItsLanguage(t *testing.T) {
+	for language, extension := range map[string]string{
+		"lua": ".lua", "Rust": ".rs", "C++": ".cpp", "typescript": ".ts", "tsx": ".tsx", "md": ".md", "TOML": ".toml",
+		"patch": ".diff", "Dockerfile": ".dockerfile", "Bash": ".sh", "console": ".sh",
+		"fish": ".txt", "powershell": ".txt", "": ".txt",
+	} {
+		if got := Extension(language); got != extension {
+			t.Errorf("%q opens as %s", language, got)
+		}
+		if Shell(language) != (extension == ".sh") {
+			t.Errorf("%q is taken for a shell: %t", language, Shell(language))
+		}
+	}
+}
