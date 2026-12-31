@@ -40,8 +40,15 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - part: ui
+          - part: ui-1
             packages: ./internal/ui
+            third: 0
+          - part: ui-2
+            packages: ./internal/ui
+            third: 1
+          - part: ui-3
+            packages: ./internal/ui
+            third: 2
           - part: plugin
             packages: ./internal/plugin
           - part: rest
@@ -68,9 +75,17 @@ jobs:
       - name: run race and integration tests
         env:
           skip_global_compinit: '1'
-        # the ui and plugin suites need several minutes each with the race detector and coverage, so each has a machine
-        # of its own; two packages at a time keeps the timing-sensitive tests of the rest within their budgets.
-        run: go test -race -shuffle=on -count=1 -p 2 -timeout=12m -coverprofile=coverage.out ${{ matrix.packages }}
+          THIRD: ${{ matrix.third }}
+        # the ui and plugin suites need several minutes each with the race detector and coverage, so plugin has a machine
+        # of its own and ui three, each with every third test; two packages at a time keeps the timing-sensitive tests
+        # of the rest within their budgets.
+        run: |
+          only='.'
+          if [ -n "$THIRD" ]; then
+            go test -race -cover -list . ${{ matrix.packages }} > listed
+            only="^($(awk -v third="$THIRD" '/^(Test|Fuzz|Example)/ && count++ % 3 == third' listed | paste -sd '|'))\$"
+          fi
+          go test -race -shuffle=on -count=1 -p 2 -timeout=12m -coverprofile=coverage.out -run "$only" ${{ matrix.packages }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage-${{ matrix.part }}
