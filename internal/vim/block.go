@@ -86,7 +86,9 @@ func (b *Buffer) blockKey(key string, n int) bool {
 			b.toEnd = false
 		}
 	case "y", "d", "c":
-		b.copyBlock(ranges)
+		if key == "y" || slices.ContainsFunc(ranges, func(r [2]int) bool { return r[0] < r[1] }) {
+			b.copyBlock(ranges)
+		}
 		b.Mode, b.Pos = "normal", top
 		if key == "y" {
 			b.Yanked = true

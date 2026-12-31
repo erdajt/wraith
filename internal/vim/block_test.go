@@ -29,6 +29,8 @@ func TestABlockIsChangedOnEachLine(t *testing.T) {
 		{"l[ctrl+v]jiwd", "otwo three\nf five six\nab\n\nseven eight nine", 1, "ne \nour"},
 		{"vjl[ctrl+v]d", "e two three\nur five six\nab\n\nseven eight nine", 0, "on\nfo"},
 		{"[ctrl+v]jlJSR[esc]", table, 15, "kept"},
+		{"jjj[ctrl+v]x", table, 31, "kept"},
+		{"jjj[ctrl+v]cX[esc]", "one two three\nfour five six\nab\nX\nseven eight nine", 31, "kept"},
 	} {
 		b := normal(table)
 		b.Register = []rune("kept")
