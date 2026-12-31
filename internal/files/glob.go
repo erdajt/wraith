@@ -3,7 +3,9 @@ package files
 
 import (
 	"errors"
+	"fmt"
 	"regexp"
+	"regexp/syntax"
 	"strings"
 	"unicode/utf8"
 
@@ -98,7 +100,7 @@ func translate(input []rune, braces bool) (string, error) {
 		case c == '[':
 			class, end := class(input, i+1)
 			if end < 0 {
-				return "", errors.New("the glob has an unclosed [")
+				return "", errors.New("the glob has a [ that does not close or a range that is none")
 			}
 			out.WriteString(class)
 			i = end
@@ -144,7 +146,7 @@ func class(input []rune, from int) (string, int) {
 	for first := i; i < len(input); i++ {
 		switch c := input[i]; {
 		case c == ']' && i > first:
-			return out.String() + "]", i
+			return within(out.String()+"]", i)
 		case c == '[' && i+1 < len(input) && input[i+1] == ':':
 			named := posix.FindString(string(input[i:]))
 			if named == "" {
@@ -162,4 +164,31 @@ func class(input []rune, from int) (string, int) {
 		}
 	}
 	return "", -1
+}
+
+// within takes the slash out of a class of characters, which may be in a range or a named one.
+func within(class string, end int) (string, int) {
+	parsed, err := syntax.Parse(class, syntax.Perl)
+	if err != nil {
+		return "", -1
+	}
+	ranges := parsed.Rune
+	if parsed.Op == syntax.OpLiteral {
+		ranges = []rune{ranges[0], ranges[0]}
+	} else if parsed.Op != syntax.OpCharClass {
+		return class, end
+	}
+
+	var out strings.Builder
+	for i := 0; i < len(ranges); i += 2 {
+		for _, part := range [][2]rune{{ranges[i], min(ranges[i+1], '/'-1)}, {max(ranges[i], '/'+1), ranges[i+1]}} {
+			if part[0] <= part[1] {
+				fmt.Fprintf(&out, `\x{%x}-\x{%x}`, part[0], part[1])
+			}
+		}
+	}
+	if out.Len() == 0 {
+		return `[^\x{0}-\x{10ffff}]`, end
+	}
+	return "[" + out.String() + "]", end
 }
