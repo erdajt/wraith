@@ -29,7 +29,7 @@ func themeFolder(t *testing.T, files map[string]string) string {
 func TestThemesAreFoundInFoldersAndReadWhenAsked(t *testing.T) {
 	broken := "error('read without being asked')"
 	first := themeFolder(t, map[string]string{"dusk.lua": duskFile, "mine.lua": broken, "late.lua": broken, "readme.md": "", ".hidden.lua": broken})
-	second := themeFolder(t, map[string]string{"dusk.lua": broken, "dawn.lua": strings.Replace(duskFile, "#112233", "#445566", 1), "bad.lua": broken})
+	second := themeFolder(t, map[string]string{"dusk.lua": broken, "bad-day.lua": broken, "dawn.lua": strings.Replace(duskFile, "#112233", "#445566", 1), "bad.lua": broken})
 	c := config.Default()
 	mine := config.Palette{BG: "0", FG: "7", Muted: "8", Accent: "1", Second: "5", Border: "8", Warn: "3"}
 	c.Themes = map[string]config.Palette{"mine": mine}
@@ -48,7 +48,7 @@ wraith.theme.path("` + second + `", { from = "again" })
 wraith.theme.path("` + second + `/missing")
 local rows = {}
 for _, row in ipairs(wraith.theme.list()) do rows[#rows + 1] = row.name .. ":" .. (row.from or "") end
-assert(table.concat(rows, " ") == "late: mine: own: dusk:first bad:second dawn:second", table.concat(rows, " "))
+assert(table.concat(rows, " ") == "late: mine: own: dusk:first bad:second bad-day:second dawn:second", table.concat(rows, " "))
 assert(wraith.theme.get("dusk").accent == "#112233" and wraith.theme.get("dawn").accent == "#445566")
 assert(wraith.theme.get("mine").accent == "1" and wraith.theme.get("late").accent == "2" and wraith.theme.get("own").bg == "#010203")
 assert(wraith.theme.get("nobody") == nil)

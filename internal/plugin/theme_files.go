@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -71,7 +72,7 @@ func themeName(name string) bool {
 	return len(name) > 0 && len(name) <= 80 && utf8.ValidString(name) && !strings.ContainsFunc(name, unicode.IsControl)
 }
 
-// addThemes takes the themes of a folder, which may be missing. a folder that is given again is the same one.
+// addThemes takes the themes of a folder by their names. it may be missing. a folder that is given again is the same one.
 func (e *engine) addThemes(directory, from string) error {
 	entries, err := os.ReadDir(directory)
 	if errors.Is(err, os.ErrNotExist) {
@@ -85,6 +86,9 @@ func (e *engine) addThemes(directory, from string) error {
 	for _, file := range e.manifest.Themes {
 		known[file.Path] = true
 	}
+	slices.SortFunc(entries, func(x, y os.DirEntry) int {
+		return strings.Compare(strings.TrimSuffix(x.Name(), ".lua"), strings.TrimSuffix(y.Name(), ".lua"))
+	})
 	for _, entry := range entries {
 		file := ThemeFile{From: from, Path: filepath.Join(directory, entry.Name())}
 		name, isLua := strings.CutSuffix(entry.Name(), ".lua")
