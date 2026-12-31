@@ -231,3 +231,31 @@ func TestAPackageIsToldEachPartOfABlock(t *testing.T) {
 		}
 	}
 }
+
+// TestAMacroForgetsAPrivateCommand that was typed while it was recorded, or before its recording ended.
+func TestAMacroForgetsAPrivateCommand(t *testing.T) {
+	for _, keys := range []string{
+		"esc Q a i LINE enter esc q @ a",
+		"esc Q a i LINE esc q A enter esc @ a",
+	} {
+		a := fixture(t)
+		a.focus = "prompt"
+		press := func(keys string) {
+			for _, k := range strings.Split(keys, " ") {
+				if k == "LINE" {
+					k = "/set providers.openai.api_key hunter2"
+				}
+				presses(a, k)
+			}
+		}
+		press("esc Q b i x esc q d d")
+		a.Prompt = vim.New()
+		press(keys)
+		if a.Config.Providers["openai"].APIKey != "hunter2" || a.Prompt.String() != "" || a.macros.Recording() != "" {
+			t.Fatalf("%s left %q while recording %q: %s", keys, a.Prompt.String(), a.macros.Recording(), a.notice)
+		}
+		if press("@ b"); a.Prompt.String() != "x" {
+			t.Fatalf("%s: another macro left %q", keys, a.Prompt.String())
+		}
+	}
+}

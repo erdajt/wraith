@@ -74,7 +74,7 @@ func (a *App) prepareCommand(parsed commandline.Command, origin string, source c
 	}
 
 	prepared.entry, prepared.bang = entry, bang
-	prepared.private = origin == "prompt" || commandPrivate(parsed.Name, parsed.Argument) || commandPrivate(entry.Binding.Name, parsed.Argument)
+	prepared.private = origin == "prompt" || entry.Private || commandPrivate(parsed.Name, parsed.Argument) || commandPrivate(entry.Binding.Name, parsed.Argument)
 	return prepared, true
 }
 
@@ -142,6 +142,9 @@ func (a *App) submitParsed(parsed commandline.Command, origin string, source com
 
 	switch source {
 	case commandInputPrompt:
+		if prepared.private {
+			a.macros.Forget(a.Prompt)
+		}
 		a.Prompt = next.Prompt
 		a.inputIndex, a.completionIndex, a.completionQuery = next.inputIndex, next.completionIndex, next.completionQuery
 	case commandInputColon:

@@ -1,6 +1,7 @@
 package vim
 
 import (
+	"maps"
 	"slices"
 	"strings"
 )
@@ -27,6 +28,7 @@ type Macros struct {
 type macroKey struct {
 	key, text, count string
 	typing           bool
+	on               *Buffer
 }
 
 // Recording is the letter of the macro that is being recorded, or nothing.
@@ -43,6 +45,14 @@ func (m *Macros) Stop() bool {
 	m.kept[m.letter] = m.recorded
 	m.letter, m.recorded = "", nil
 	return true
+}
+
+// Forget drops the keys typed so far in the recording, which goes on, and the macros that were typed in a buffer.
+func (m *Macros) Forget(b *Buffer) {
+	m.recorded = nil
+	maps.DeleteFunc(m.kept, func(_ string, keys []macroKey) bool {
+		return slices.ContainsFunc(keys, func(k macroKey) bool { return k.on == b })
+	})
 }
 
 // Key applies a key to a buffer. what follows Q and a letter is recorded until q or Q, and @ and the letter types it
@@ -65,7 +75,7 @@ func (m *Macros) Key(b *Buffer, key, text string) {
 	}
 
 	if m.letter != "" {
-		m.recorded = append(m.recorded, macroKey{key, text, b.Count, b.Mode == "insert"})
+		m.recorded = append(m.recorded, macroKey{key, text, b.Count, b.Mode == "insert", b})
 	}
 	if !commands || b.Pending != "@" {
 		m.press(b, key, text)

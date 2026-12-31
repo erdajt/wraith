@@ -169,7 +169,7 @@ wraith.commands.create("tokens", edit_tokens, "manage tokens", { arguments = tru
 ```
 
 - `scope = "own"` refuses the command while an agent is on screen, for one that changes your conversation or what is sent. what you typed stays in the prompt. `shown`, the default, runs it anywhere.
-- `private = true` keeps what is typed after the command, under every name it has, out of the saved input history.
+- `private = true` keeps what is typed after the command, under every name it has, out of the saved input history and of recorded macros.
 
 ### leader keys
 

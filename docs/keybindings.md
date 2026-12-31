@@ -94,7 +94,7 @@ case matters here, other than in a search. `\<` and `\>` know ascii words only. 
 
 `Q` and a letter from `a` to `z` begin to record what you type in the draft or a buffer for editing, and `q` or `Q` in normal mode ends it; the mode in the top row says `recording a` meanwhile. `@a` types it again, `@@` the last one once more, and a count says how often: `99@a` goes on until a key fails, such as `j` on the last line, a search or `f` that finds nothing, or `:s` without a match. macros can call each other and work in every buffer. all that one does is one step of undo. they are kept until wraith exits, and hold what you typed, not what you copied: these letters are no registers.
 
-only editing and `:s` are recorded. sending, the leader, other commands and what a completion fills in are not. one that never fails is stopped after 100000 keys, and sooner in a long text.
+only editing and `:s` are recorded. sending, the leader, other commands and what a completion fills in are not. when you send a private command from the draft, such as `/set providers.openai.api_key`, what the recording holds so far and every macro typed in that draft are forgotten. one that never fails is stopped after 100000 keys, and sooner in a long text.
 
 `q` closes the window here when nothing is recorded, so `Q` records. for the keys of nvim map `q` to it, and close with `:q`:
 
