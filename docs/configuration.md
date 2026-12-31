@@ -6,6 +6,8 @@ settings live in `~/.config/wraith/config.yaml`, or `$XDG_CONFIG_HOME/wraith/con
 
 the editor opens `config.yaml` as it stands, and what you save is written exactly as you wrote it, with its comments and its order. changing a single setting, from the menu or with `/set`, writes the whole file anew and drops comments and order. where `config.yaml` or `instructions.md` is a link, wraith writes the file it leads to and the link stays; a link into a folder that is not there is an error.
 
+a save from this editor applies the settings you changed in it. one that was changed in the file by another program while wraith ran stays in the file and takes effect with `/reload` or at the next start.
+
 ```text
 /set editor ["nvim"]
 /set shell ["bash", "-i"]
