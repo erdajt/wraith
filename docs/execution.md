@@ -206,7 +206,7 @@ the output file is named only when something was left out.
 the assistant reads and stops jobs with three tools that the `tasks` package provides. the core has none of its own: without the package the assistant still gets every result and completion notice, and can run a command on the output file a notice names.
 
 - `task_output` reads a window of lines by `offset` and `limit`. a running job returns what it has produced so far.
-- `task_search` returns lines matching a literal text or regular expression, with context lines and source line numbers. matching occurs after private-value redaction: a pattern is compared with the lines as the assistant is shown them, so a private reference in a pattern finds its lines.
+- `task_search` returns lines matching an RE2 expression, as `grep` does in files, with context lines and source line numbers. matching occurs after private-value redaction: a pattern is compared with the lines as the assistant is shown them, so a private reference in a pattern finds its lines.
 - `task_stop` stops a running job without a new approval, because it only ends work you approved. the job's own completion notice comes first and names the assistant as the one who stopped it; the tool's reply then says whether the stop ended the job and how it ended. a job that had already ended is reported as not running, and an id that is no job of the conversation is refused.
 
 the tools are [answered in place](lua/extensions.md#tools-answered-in-place): no approval, no job of their own and nothing in `/jobs`, one row in the transcript, such as `read run the tests · lines 1-80 of 412`, that unfolds to the reply.

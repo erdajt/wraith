@@ -510,7 +510,7 @@ func TestQueriesInsideAToolCallReadWhatTheAssistantMayRead(t *testing.T) {
 		}
 		for name, arguments := range map[string]string{
 			"guess":     `{"id":"` + shared + `","pattern":"host fir"}`,
-			"class":     `{"id":"` + shared + `","pattern":"host f[a-m]","regex":true}`,
+			"class":     `{"id":"` + shared + `","pattern":"host f[a-m]"}`,
 			"reference": `{"id":"` + shared + `","pattern":"is up"}`,
 			"hidden":    `{"id":"` + hidden + `"}`,
 			"other":     `{"id":"` + other + `","session":"` + elsewhere + `"}`,

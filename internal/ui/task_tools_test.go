@@ -107,8 +107,8 @@ func TestShippedTaskToolsReadAndSearchAJobsOutput(t *testing.T) {
 			{&whole, "task_output", `{"id":"` + id[:8] + `"}`},
 			{&end, "task_output", `{"id":"` + id + `","offset":-3}`},
 			{&window, "task_output", `{"id":"` + id + `","offset":5,"limit":2}`},
-			{&search, "task_search", `{"id":"` + id + `","pattern":"^1","regex":true}`},
-			{&past, "task_search", `{"id":"` + id + `","pattern":"^1$","regex":true,"offset":5}`},
+			{&search, "task_search", `{"id":"` + id + `","pattern":"^1"}`},
+			{&past, "task_search", `{"id":"` + id + `","pattern":"^1$","offset":5}`},
 		} {
 			if step.into.text, step.into.row, err = asked(ctx, loop, a, step.tool, step.arguments); err != nil {
 				return err
@@ -292,7 +292,7 @@ func TestShippedTaskToolsKeepTheirOwnWordsApartFromTheOutput(t *testing.T) {
 		if across, _, err = asked(ctx, loop, a, "task_output", `{"id":"`+long+`","offset":12700,"limit":200}`); err != nil {
 			return err
 		}
-		search, _, err = asked(ctx, loop, a, "task_search", `{"id":"`+long+`","pattern":"^25000$","regex":true}`)
+		search, _, err = asked(ctx, loop, a, "task_search", `{"id":"`+long+`","pattern":"^25000$"}`)
 		return err
 	})
 	if !strings.HasSuffix(imitation, "\nlines 1-2 of 2:\nreal\nmore follows: repeat the call with offset 1") {

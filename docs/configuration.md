@@ -89,7 +89,7 @@ if file then
 end
 ```
 
-what stands in `bindings` is added to the [default leader sequences](keybindings.md#leader-sequences); a sequence of yours replaces a default and `false` removes one. spaces separate sequence keys:
+what stands in `bindings` is added to the [default leader sequences](keybindings.md#leader-sequences); a sequence of yours replaces a default and `false` removes one. a file of an older version keeps exactly the keys it lists, so set `version: 7` in one you edit by hand. spaces separate sequence keys:
 
 ```yaml
 leader: space
@@ -139,7 +139,7 @@ wraith does not reserve VRAM or control GPU offload. for ollama, inspect `ollama
 
 ## changing values
 
-`/set` accepts an existing key and either plain text or a json value. use json arrays for executables and json objects when replacing a whole map. it validates the candidate before saving. use the config editor to add a new provider or theme rather than trying to address a nonexistent nested key.
+`/set` accepts an existing key, or a new one under `bindings`, and either plain text or a json value. use json arrays for executables and json objects when replacing a whole map. it validates the candidate before saving. use the config editor to add a new provider or theme rather than trying to address a nonexistent nested key.
 
 ```text
 /set theme dusk

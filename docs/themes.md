@@ -15,7 +15,7 @@ the package has rosé pine, tokyo night, catppuccin, dracula, nord, nightfox, gi
 
 a theme that is not there is no error. the colors shown last stay while packages load. when none of them brought it, wraith says so once and draws in the terminal's colors until one does.
 
-before version 6 of `config.yaml` ten palettes were built in, and every file named one of them, `phosphor`. that name in an older file counts as no choice and becomes none. another name stays. `tokyo` has a new name, `/theme tokyonight-night`. a file that you edit yourself keeps its old version, so set `version: 6` in it when you choose `phosphor` there.
+before version 6 of `config.yaml` ten palettes were built in, and every file named one of them, `phosphor`. that name in an older file counts as no choice and becomes none. another name stays. `tokyo` has a new name, `/theme tokyonight-night`. a file that you edit yourself keeps its old version, so set `version: 7` in it when you choose `phosphor` there.
 
 ## a palette of your own
 

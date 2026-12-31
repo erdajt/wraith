@@ -194,6 +194,16 @@ end)
 
 the lock ends with `work`, also when it raises an error. when another program keeps the lock for longer than 100 ms, `fs.lock` raises an error and `work` is not called. it is an advisory `flock`, so it only holds back programs that lock the same file. lock a file of its own, not one that is replaced by `fs.write`. it has no `_async` variant.
 
+modes are decimal permission bits: `384` is `0600`, `420` is `0644`, `448` is `0700` and `493` is `0755`. values above `511` are rejected. parent directories created by `mkdir` use the requested mode, subject to the process umask.
+
+listing entries contain `name` and `type`; types are `file`, `directory`, `symlink` or `other`. `limit` accepts 1 through 1,024. each returned page is sorted by name. children removed before their metadata is read are skipped. `next_offset` counts scanned entries, including skipped children. offsets refer to the underlying directory enumeration, not a globally sorted snapshot. directory changes between pages can duplicate or skip entries.
+
+`stat` inspects the symlink itself unless `follow=true`. with `missing_ok=true`, absent paths and paths beneath a nondirectory return `exists=false` without metadata. a final regular file still exists. a dangling symlink exists unless followed. permission errors, symlink loops and other filesystem failures still raise, or fail the async resource. both variants check cancellation after the stat syscall before classifying its result; a kernel call cannot be interrupted by this check.
+
+recursive removal does not follow symlinks to their targets. rename uses an atomic no-replace operation by default; unsupported filesystems return an error. cross-filesystem moves are not copied automatically.
+
+errors include the operation and path. sync calls can block the VM on slow filesystems. async calls check cancellation around reads and before atomic installation; filesystem operations already inside the kernel may finish after cancellation.
+
 ### searching
 
 `fs.search_async(path, opts, callback)`, behind `wraith.capabilities.files_search`, looks through the files below a folder, or through one file, and leaves the program free meanwhile. with a `pattern` it finds lines, without one the files themselves:
@@ -224,16 +234,6 @@ the result has the `path`, `files` or `matches` with `{ path, line, text, before
 git does not have to be there. the `.gitignore` files of the folder, of those in it and of those above it up to the repository, `.git/info/exclude` and the user's own excludes file are read, and hold outside a repository too; that a file was added to git all the same is not known. a `.git` folder is never gone through and no link is followed. a path that is ignored itself is searched when it is the one you name. files that are not text have no lines to find.
 
 what the assistant must not see is not found: the places [`wraith.paths.secret`](#what-wraith-keeps-to-itself) names are passed over, and private values are [references](extensions.md#private-values) before anything is compared, counted or cut, in names too. so a pattern cannot test for a value, and `wraith::NAME` finds where one stands. a value of several lines counts as one line.
-
-modes are decimal permission bits: `384` is `0600`, `420` is `0644`, `448` is `0700` and `493` is `0755`. values above `511` are rejected. parent directories created by `mkdir` use the requested mode, subject to the process umask.
-
-listing entries contain `name` and `type`; types are `file`, `directory`, `symlink` or `other`. `limit` accepts 1 through 1,024. each returned page is sorted by name. children removed before their metadata is read are skipped. `next_offset` counts scanned entries, including skipped children. offsets refer to the underlying directory enumeration, not a globally sorted snapshot. directory changes between pages can duplicate or skip entries.
-
-`stat` inspects the symlink itself unless `follow=true`. with `missing_ok=true`, absent paths and paths beneath a nondirectory return `exists=false` without metadata. a final regular file still exists. a dangling symlink exists unless followed. permission errors, symlink loops and other filesystem failures still raise, or fail the async resource. both variants check cancellation after the stat syscall before classifying its result; a kernel call cannot be interrupted by this check.
-
-recursive removal does not follow symlinks to their targets. rename uses an atomic no-replace operation by default; unsupported filesystems return an error. cross-filesystem moves are not copied automatically.
-
-errors include the operation and path. sync calls can block the VM on slow filesystems. async calls check cancellation around reads and before atomic installation; filesystem operations already inside the kernel may finish after cancellation.
 
 ## http
 
