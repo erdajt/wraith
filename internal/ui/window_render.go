@@ -55,7 +55,7 @@ func (a *App) drawConversations(rows []string, p palette) bool {
 				line := lines[start+y]
 				if a.Config.Appearance.UserHighlight && line.Message >= 0 && line.Message < len(a.Session.Messages) && (line.Section == "body" || strings.HasPrefix(line.Section, "body:")) {
 					message := a.Session.Messages[line.Message]
-					if message.Role == "user" && !message.Notice() {
+					if message.Role == "user" && !message.Notice() && p.UserBG != "" {
 						rowPalette.BG = p.UserBG
 					}
 				}

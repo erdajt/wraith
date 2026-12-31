@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/charmbracelet/x/ansi"
+	"github.com/erdajt/wraith/internal/config"
 	"github.com/erdajt/wraith/internal/session"
 	"github.com/erdajt/wraith/internal/terminal"
 )
@@ -98,5 +100,20 @@ end)`)
 	applyPluginEvents(t, a, a.runCommand("shade on"))
 	if !a.Config.Appearance.UserHighlight || paint().Cells[y][2].Style.BG != "48;2;32;48;64" {
 		t.Fatalf("Lua toggle did not restore shading: enabled=%t palette=%+v cell=%+v notice=%s", a.Config.Appearance.UserHighlight, a.Config.Palette(), paint().Cells[y][2], a.notice)
+	}
+}
+
+// TestAMessageKeepsTheThemesBackground where no shade can be worked out from a palette.
+func TestAMessageKeepsTheThemesBackground(t *testing.T) {
+	a := fixture(t)
+	a.Config.Themes["mixed"] = config.Palette{BG: "#010203", FG: "#fafbfc", Muted: "8", Accent: "6", Second: "5", Border: "8", Warn: "3"}
+	a.Config.Theme = "mixed"
+	a.Session.Messages = []session.Message{{Role: "user", Content: "hello there"}}
+	screen := terminal.NewScreen(a.width, a.height, 0)
+	screen.Feed([]byte(strings.ReplaceAll(a.View(), "\n", "\r\n")))
+	for y, row := range screen.Lines(false, "", "") {
+		if strings.Contains(ansi.Strip(row), "hello there") && screen.Cells[y][a.width-1].Style.BG != "48;2;1;2;3" {
+			t.Fatalf("the row stands on %q", screen.Cells[y][a.width-1].Style.BG)
+		}
 	}
 }
