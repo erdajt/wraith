@@ -178,7 +178,16 @@ keys:
   setting_help: '?'
 ```
 
-an explicit `bindings` map replaces the default leader map; a package's own leader key stays where your map leaves room for it. spaces separate sequence keys. conflicting sequence prefixes are rejected. `keys` maps named actions to terminal key strings; see the [complete defaults](config.example.yaml) for every action. use native editor mappings below to remap vim motions.
+`bindings` is added to the default leader sequences, in `config.yaml`, with `/set bindings` and in `init.lua` alike:
+
+- the same sequence replaces the default: `m: provider`
+- one that begins a default or goes on from it takes its place: `c: compact` removes `c c`, `c n` and the others under `c`, and `s a` above removes `s`
+- `false`, or no command, removes the default: `t: false`
+- `default_bindings: false` leaves only your own
+
+a line that is only deleted from the file is a default again. before version 7 of `config.yaml` the map replaced the default ones; a file of an earlier version that lacks some of them gets `default_bindings: false`, so its keys stay as they were. a file without `version` counts as current.
+
+a package's own leader key stays where your map leaves room for it. spaces separate sequence keys. two of your own where one begins the other are rejected. `keys` maps named actions to terminal key strings; see the [complete defaults](config.example.yaml) for every action. use native editor mappings below to remap vim motions.
 
 yanks fill the internal register immediately, even if the external clipboard helper fails. feedback counts Unicode code points, including a retained linewise newline in the register; the system copy omits that final newline. success reports `N characters copied`; disabled or failed system copying reports the register destination. external copies run one at a time, retaining only the newest waiting selection. leaving the conversation or receiving newer feedback suppresses an old completion notice. use `clipboard: [wl-copy]` on wayland, `clipboard: [xclip, -selection, clipboard]` on x11, or `clipboard: []` for internal copying only. choose bindings your host terminal actually forwards.
 

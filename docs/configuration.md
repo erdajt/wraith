@@ -71,7 +71,8 @@ context accepts any positive integer representable by the binary. model architec
 | `packages.<name>.<setting>` | set by the package | what an installed package lets you choose. `/settings` lists the settings of the loaded packages in the section each belongs to, or under packages, and `/set` changes one also while the assistant works. values of a package that is not loaded stay in the file unread |
 | `clipboard` | `[wl-copy]` | clipboard executable and arguments; empty disables external copying |
 | `leader` | `space` | prefix for command hints |
-| `bindings` / `keys` | see example | leader sequences and direct action bindings |
+| `bindings` / `keys` | see example | leader sequences, added to the default ones, and direct action bindings |
+| `default_bindings` | `true` | keep the default leader sequences under your own |
 
 editor, shell, clipboard and CLI commands are argument arrays. the variables `$EDITOR` and `$VISUAL` are not read. arguments are passed directly, without shell interpolation. the editor receives the temporary filename as its last argument. normal tracked shell runs intentionally use the selected shell executable with `-c`. clipboard helpers have two seconds to finish; a failed or timed-out process group is stopped. successful background clipboard servers remain alive. a custom helper must publish its copy before its launcher reports success; Wraith cannot order later writes deliberately detached by a custom script.
 
@@ -87,14 +88,14 @@ if file then
 end
 ```
 
-an explicit `bindings` map replaces the default leader map. spaces separate sequence keys:
+what stands in `bindings` is added to the [default leader sequences](keybindings.md#remap); a sequence of yours replaces a default and `false` removes one. spaces separate sequence keys:
 
 ```yaml
 leader: space
 bindings:
-  s: settings
-  c c: compact
-  c s: resume
+  b: blocks
+  s: settings.appearance
+  t: false
 keys:
   thinking_toggle: za
   setting_help: '?'

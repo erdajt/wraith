@@ -66,13 +66,17 @@ func (a *App) change(key, value string) tea.Cmd {
 		return a.selectModel(value, "auto")
 	}
 
-	b, _ := json.Marshal(a.Config)
-	var data map[string]any
-	_ = json.Unmarshal(b, &data)
 	var decoded any
 	if err := json.Unmarshal([]byte(value), &decoded); err != nil {
 		decoded = value
 	}
+	before := a.Config
+	if on, ok := decoded.(bool); ok && key == "default_bindings" {
+		before = before.UseDefaultBindings(on)
+	}
+	b, _ := json.Marshal(before)
+	var data map[string]any
+	_ = json.Unmarshal(b, &data)
 
 	group, name := holder(data, key)
 	if group == nil {
@@ -91,6 +95,7 @@ func (a *App) change(key, value string) tea.Cmd {
 		return nil
 	}
 
+	c.ChangedBindings(before, key)
 	if err := c.Validate(); err != nil {
 		a.notice = err.Error()
 		return nil

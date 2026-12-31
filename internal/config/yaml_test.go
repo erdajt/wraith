@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -255,21 +256,75 @@ func TestYAMLRejectsUnknownAndDuplicateFields(t *testing.T) {
 	}
 }
 
-func TestExplicitBindingsReplaceDefaultSequences(t *testing.T) {
-	path := File(t.TempDir())
-	if err := os.WriteFile(path, []byte("leader: ','\nbindings:\n  x y: settings\n"), 0600); err != nil {
-		t.Fatal(err)
+// TestLeaderKeysAreAddedToTheDefaultsOrReplaceThem as the file says, and are the same once it was saved. a file of an
+// older version keeps exactly the keys it had.
+func TestLeaderKeysAreAddedToTheDefaultsOrReplaceThem(t *testing.T) {
+	all := "bindings: {m: model, s: settings, e: edit, h: help, c e: edit-response, c c: compact, c n: clear, c s: resume, c a: archives, i: instructions, p: pins, t: think"
+	for text, want := range map[string]struct {
+		added, gone string
+		only        int
+	}{
+		"bindings:\n  x y: settings # mine\n":                        {added: "x y=settings m=model c c=compact"},
+		"version: 7\nbindings:\n  m: provider\n":                     {added: "m=provider s=settings"},
+		"bindings:\n  c: compact\n":                                  {added: "c=compact m=model", gone: "c c,c n,c s,c e,c a"},
+		"bindings:\n  s a: settings.appearance\n":                    {added: "s a=settings.appearance", gone: "s"},
+		"bindings:\n  t: false\n  p:\n  h: ''\n":                     {added: "m=model", gone: "t,p,h"},
+		"default_bindings: false\nbindings:\n  b: blocks\n":          {added: "b=blocks", only: 1},
+		"default_bindings: false\n":                                  {gone: "m,s"},
+		"version: 6\nbindings:\n  b: blocks # mine\n  v: thinking\n": {added: "b=blocks", only: 1},
+		"version: 6\nbindings:\n":                                    {gone: "m,s"},
+		"version: 6\n" + all + "}\n":                                 {added: "m=model c a=archives", only: 12},
+		"version: 6\n" + all + ", b: blocks}\n":                      {added: "b=blocks c a=archives", only: 13},
+		"version: 6\ntheme: x\n":                                     {added: "m=model", only: 12},
+	} {
+		path := File(t.TempDir())
+		if err := os.WriteFile(path, []byte(text), 0600); err != nil {
+			t.Fatal(err)
+		}
+		c, err := Load(path)
+		if err != nil {
+			t.Errorf("%q: %v", text, err)
+			continue
+		}
+		for _, entry := range regexp.MustCompile(`(\S(?: \S)?)=(\S+)`).FindAllStringSubmatch(want.added, -1) {
+			if c.Bindings[entry[1]] != entry[2] {
+				t.Errorf("%q: %s is %q", text, entry[1], c.Bindings[entry[1]])
+			}
+		}
+		for _, sequence := range strings.Split(want.gone, ",") {
+			if _, there := c.Bindings[sequence]; there {
+				t.Errorf("%q kept %s", text, sequence)
+			}
+		}
+		if want.only > 0 && len(c.Bindings) != want.only {
+			t.Errorf("%q has %v", text, c.Bindings)
+		}
+
+		c.Theme = "ice"
+		if err := Save(path, c); err != nil {
+			t.Fatal(err)
+		}
+		saved, _ := os.ReadFile(path)
+		again, err := Load(path)
+		if err != nil || !maps.Equal(again.Bindings, c.Bindings) || strings.Contains(text, "# mine") != strings.Contains(string(saved), "# mine") {
+			t.Errorf("%q was saved as %q with %v: %v", text, saved, again.Bindings, err)
+		}
 	}
 
-	c, err := Load(path)
-	if err != nil || len(c.Bindings) != 1 || c.Bindings["x y"] != "settings" {
-		t.Fatalf("bindings merged unexpectedly: %v %v", c.Bindings, err)
+	path := File(t.TempDir())
+	for _, text := range []string{"bindings:\n  b: blocks\n  b x: help\n", "bindings:\n  b: true\n"} {
+		if err := os.WriteFile(path, []byte(text), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := Load(path); err == nil {
+			t.Errorf("%q was accepted", text)
+		}
 	}
 }
 
 func TestSavedBindingsFollowRemovedCommandNames(t *testing.T) {
 	path := File(t.TempDir())
-	text := "bindings:\n  m: models\n  c s: sessions\n  c h: chats\n  n: new\n  i: memory\n  p: providers\n  x: models qwen\n  k: model\n  v: thinking\n" +
+	text := "default_bindings: false\nbindings:\n  m: models\n  c s: sessions\n  c h: chats\n  n: new\n  i: memory\n  p: providers\n  x: models qwen\n  k: model\n  v: thinking\n" +
 		"keymaps:\n  - mode: chat.normal\n    keys: gv\n    action: command.thinking\n  - mode: chat.normal\n    keys: gm\n    action: command.models\n  - mode: chat.normal\n    keys: gn\n    action: command.newer\n"
 	if err := os.WriteFile(path, []byte(text), 0600); err != nil {
 		t.Fatal(err)
@@ -302,7 +357,7 @@ func TestAConfigurationOfTheFirstVersionLeavesTheContextToTheModel(t *testing.T)
 		if err := os.WriteFile(path, []byte(text), 0600); err != nil {
 			t.Fatal(err)
 		}
-		if c, err := Load(path); err != nil || c.Context != want || c.Version != 6 {
+		if c, err := Load(path); err != nil || c.Context != want || c.Version != 7 {
 			t.Fatalf("%q loaded as context %d, version %d: %v", text, c.Context, c.Version, err)
 		}
 	}
@@ -330,7 +385,7 @@ func TestTheTwoOlderCallLimitsBecomeOne(t *testing.T) {
 		if err := os.WriteFile(path, []byte(text), 0600); err != nil {
 			t.Fatal(err)
 		}
-		if c, err := Load(path); err != nil || c.Execution.ToolCalls != want || c.Version != 6 {
+		if c, err := Load(path); err != nil || c.Execution.ToolCalls != want || c.Version != 7 {
 			t.Fatalf("%q loaded as %d tool calls, version %d: %v", text, c.Execution.ToolCalls, c.Version, err)
 		}
 	}

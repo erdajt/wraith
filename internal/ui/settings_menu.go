@@ -33,7 +33,7 @@ func (a *App) settingsCategory(category string) {
 		"context":    {"context", "compact.mode", "compact.threshold", "compact.keep_turns", "compact.budget"},
 		"appearance": {"theme", "appearance.background", "appearance.thinking", "appearance.mouse", "appearance.mouse_scroll_lines", "appearance.mouse_auto_copy", "appearance.preview_lines", "appearance.prompt_max_lines", "appearance.prompt_border", "appearance.header_model", "appearance.user_highlight", "appearance.activity_shine", "animations", "tips", "themes"},
 		"terminals":  {"terminal.background", "terminal.foreground", "terminal.scrollback", "terminal.directory", "shell"},
-		"keys":       {"leader", "bindings", "keys", "keymaps", "key_timeout", "escape_cancels", "editor", "clipboard"},
+		"keys":       {"leader", "bindings", "default_bindings", "keys", "keymaps", "key_timeout", "escape_cancels", "editor", "clipboard"},
 	}
 	data := settingValues(a.Config)
 	items := []item{}

@@ -135,7 +135,7 @@ func TestAThemeNobodyChoseIsNone(t *testing.T) {
 		if err := Save(path, c); err != nil {
 			t.Fatal(err)
 		}
-		if again, err := Load(path); err != nil || again.Theme != want || again.Version != 6 {
+		if again, err := Load(path); err != nil || again.Theme != want || again.Version != 7 {
 			t.Errorf("%q was saved as %q: %v", text, again.Theme, err)
 		}
 	}

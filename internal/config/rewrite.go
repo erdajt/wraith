@@ -93,6 +93,8 @@ func rewrite(text []byte, wants map[string]any, read func([]byte) (map[string]an
 		if len(changes) == 0 {
 			return text, nil
 		}
+		// a setting of the file itself, such as default_bindings, can decide about one inside a group.
+		slices.SortStableFunc(changes, func(a, b change) int { return len(a.path) - len(b.path) })
 
 		before := text
 		for _, c := range changes {

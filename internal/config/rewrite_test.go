@@ -7,7 +7,7 @@ import (
 )
 
 const written = `# my wraith
-version: 6
+version: 7
 
 # the model i like
 model: "qwen"   # quoted

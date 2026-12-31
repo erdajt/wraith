@@ -124,7 +124,11 @@ func configValue(c config.Config) map[string]any {
 // changeConfig validates a complete candidate after replacing one existing setting path.
 // a conversation whose provider is gone keeps it until another is chosen, so nothing else may be set meanwhile.
 func changeConfig(c config.Config, path string, value any) (config.Config, error) {
-	object := configValue(c)
+	before := c
+	if on, ok := value.(bool); ok && path == "default_bindings" {
+		before = c.UseDefaultBindings(on)
+	}
+	object := configValue(before)
 	if path == "" {
 		var ok bool
 		object, ok = value.(map[string]any)
@@ -168,6 +172,7 @@ func changeConfig(c config.Config, path string, value any) (config.Config, error
 	if _, ok := next.Providers[next.Provider]; !ok && next.Provider == c.Provider {
 		return c, config.MissingProvider(c.Provider)
 	}
+	next.ChangedBindings(before, path)
 	next.Modernize()
 	if next.Retired == "" && next.Provider == c.Provider {
 		next.Retired = c.Retired

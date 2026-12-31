@@ -137,8 +137,9 @@ bindings:
     p: pins
     s: settings
     t: think
+default_bindings: true
 auto_start: true
-version: 6
+version: 7
 host: http://127.0.0.1:11434
 model: hf.co/filvyb/Qwen3.5-9B-heretic-v2-GGUF:Q5_K_M
 context: 0
