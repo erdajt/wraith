@@ -10,7 +10,6 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/erdajt/wraith/internal/config"
-	"github.com/erdajt/wraith/internal/plugin"
 )
 
 // TestTheThemePageShowsUsesAndDropsATheme draws the theme that was chosen before with the first frame, lists the shipped
@@ -32,6 +31,9 @@ wraith.theme.register("nord", { bg = "#000000", fg = "#ffffff", muted = "#888888
 	var page, sample string
 	var kept config.Config
 	runWorkspace(t, a, ready, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+		if err := settled(ctx, loop, func() bool { return offeredThemes(a)[1] == "nord" }); err != nil {
+			return fmt.Errorf("%w: %v", err, offeredThemes(a))
+		}
 		loop(func() tea.Cmd { return a.runCommand("/theme") })
 		if err := settled(ctx, loop, shown("● rose-pine-moon")); err != nil {
 			return fmt.Errorf("%w: %s", err, a.notice)
@@ -78,15 +80,19 @@ off[#off + 1] = { "file://%s/gone.wraith", config = true }
 	setup := `require("shroud").setup(off)`
 	ready := shipped(t, a, strings.Replace(only("themes"), setup, declared+setup, 1))
 	runWorkspace(t, a, ready, func(ctx context.Context, loop func(func() tea.Cmd)) error {
-		if err := settled(ctx, loop, func() bool { return a.Config.Palette().Accent == "#112233" && offersTheme(a, "dusk") }); err != nil {
+		if err := settled(ctx, loop, func() bool { return a.Config.Palette().Accent == "#112233" && slices.Contains(offeredThemes(a), "dusk") }); err != nil {
 			return fmt.Errorf("%w: %s", err, a.notice)
 		}
 		return nil
 	})
 }
 
-// offersTheme reports whether /theme completes a name.
-func offersTheme(a *App, name string) bool {
+// offeredThemes are the names /theme completes, none first and then those of the user.
+func offeredThemes(a *App) []string {
 	command, _ := a.pluginManifest.LookupCommand("theme")
-	return slices.ContainsFunc(command.Choices, func(choice plugin.CommandChoice) bool { return choice.Text == name })
+	var names []string
+	for _, choice := range command.Choices {
+		names = append(names, choice.Text)
+	}
+	return names
 }

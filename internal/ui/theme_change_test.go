@@ -100,7 +100,7 @@ wraith.commands.create("rest", function() wraith.plugins.required({}) end)`+pain
 	if strings.Contains(a.notice, "late") {
 		t.Fatal("told before the packages had their time: " + a.notice)
 	}
-	if waits(); !strings.HasPrefix(a.notice, "a package did not load · no theme is called late") || !strings.Contains(untipped(a.notice), "/theme") {
+	if waits(); !strings.HasPrefix(a.notice, "a package did not load · no theme is called late") || !strings.Contains(untipped(a.notice), "/settings.appearance") {
 		t.Fatal("told as " + a.notice)
 	}
 	if view := a.View(); strings.Contains(view, "8;2;") {

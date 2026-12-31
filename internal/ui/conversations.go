@@ -284,8 +284,6 @@ func (a *App) settle() tea.Cmd {
 	}
 
 	running, rests := a.resting()
-	n := len(a.Session.Messages)
-	replied := n > 0 && a.Session.Messages[n-1].Role == "assistant" && !a.Session.Messages[n-1].Interrupted && !a.agentStopped
 	switch {
 	case running > 0:
 		return nil
@@ -295,14 +293,38 @@ func (a *App) settle() tea.Cmd {
 		a.finish("stopped", c.ending)
 	case a.paused() && len(a.queued) == 0:
 		a.finish("failed", a.owedWhy)
-	case rests && replied:
-		a.finish("replied", a.notice)
-	case rests && a.agentStopped && c.userStopped != "" && c.userStopped == a.generation:
-		a.finish("stopped", byUser)
 	case rests:
-		a.finish("ended", a.endedWhy())
+		a.finish(a.restReason())
 	}
 	return nil
+}
+
+// restReason is how the last turn of a conversation at rest ended, and why.
+func (a *App) restReason() (string, string) {
+	n := len(a.Session.Messages)
+	switch {
+	case n > 0 && a.Session.Messages[n-1].Role == "assistant" && !a.Session.Messages[n-1].Interrupted && !a.agentStopped:
+		return "replied", a.notice
+	case a.agentStopped && a.userStopped != "" && a.userStopped == a.generation:
+		return "stopped", byUser
+	}
+	return "ended", a.endedWhy()
+}
+
+// noteOwnRest notes each time the user's own conversation comes to rest. it stays open, and a job of it may run on.
+func (a *App) noteOwnRest() {
+	a.within(a.root(), func() tea.Cmd {
+		running, rests := a.resting()
+		if rests && a.moving == a.Session.ID {
+			reason, why := a.restReason()
+			a.noteRest(reason, a.Variables.Redact(why), reason == "replied", running)
+		}
+		a.moving = ""
+		if !rests {
+			a.moving = a.Session.ID
+		}
+		return nil
+	})
 }
 
 // endedWhy is why a conversation rests without an answer: what it was told, or else what the last step came to.
@@ -339,7 +361,7 @@ func (a *App) finish(reason, notice string) {
 	if a.run != "" {
 		a.endRun(reason, why)
 	}
-	a.noteRest(reason, why, n > c.began && a.Session.Messages[n-1].Role == "assistant")
+	a.noteRest(reason, why, n > c.began && a.Session.Messages[n-1].Role == "assistant", 0)
 	delete(a.background, a.Session.ID)
 	c.ended = true
 	a.unlend()

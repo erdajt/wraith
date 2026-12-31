@@ -251,14 +251,15 @@ func (a *App) conversationItems() []any {
 	return items
 }
 
-// noteRest keeps that a conversation came to rest until packages are told. each end is told, also two of one.
-func (a *App) noteRest(reason, why string, answered bool) {
+// noteRest keeps that a conversation came to rest until packages are told, and how many of its jobs run on. each end is
+// told, also two of one.
+func (a *App) noteRest(reason, why string, answered bool, running int) {
 	state := &a.workspaceEvents
 	if len(state.rested) >= 128 {
 		return
 	}
 	item := map[string]any{
-		"id": a.Session.ID, "parent": a.Session.Parent, "reason": reason, "answered": answered, "messages": len(a.Session.Messages),
+		"id": a.Session.ID, "parent": a.Session.Parent, "reason": reason, "answered": answered, "messages": len(a.Session.Messages), "running": running,
 	}
 	if a.run != "" {
 		item["run"] = a.run

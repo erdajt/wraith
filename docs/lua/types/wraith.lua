@@ -170,6 +170,7 @@ wraith.capabilities = {
 	deferred_invocations = true,
 	workspace_queries = true,
 	conversations_tell = true,
+	conversations_own_rest = true,
 	tell_asked = true,
 	terminals_shared = true,
 	conversations_create = true,

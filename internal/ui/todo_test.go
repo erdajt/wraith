@@ -7,7 +7,9 @@ import (
 	"net/http"
 	"reflect"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
@@ -168,6 +170,77 @@ func TestShippedTaskReminderPreservesProtectedEvidence(t *testing.T) {
 				if strings.Contains(message.Content, "private.example") || message.Evidence != nil {
 					t.Fatal("private evidence reached transport")
 				}
+			}
+		})
+	}
+}
+
+// TestTheAssistantGoesBackToStepsItLeftOpen once for each count of finished steps, and not to a list of an earlier
+// prompt, after a stop or with the setting off.
+func TestTheAssistantGoesBackToStepsItLeftOpen(t *testing.T) {
+	const back = "of your task list are open. go on with them"
+	list := func(first, second string) string {
+		return "```wraith-tool\n" + `{"tool":"extension","name":"todo_write","arguments":{"items":[{"text":"build it","state":"` + first + `"},{"text":"test it","state":"` + second + `"}]}}` + "\n```"
+	}
+	for name, c := range map[string]struct {
+		options string
+		says    []string // what the model answers, one after the other
+		stop    bool
+		prompts int
+		backs   int
+	}{
+		"further each time": {says: []string{list("active", "pending"), "built", list("done", "active"), "that is all", list("done", "done"), "tested"}, backs: 2},
+		"no further":        {says: []string{list("active", "pending"), "built", "i need the address of the host"}, backs: 1},
+		"an earlier list":   {says: []string{list("active", "pending"), "built", "i need the address", "you are welcome"}, prompts: 1, backs: 1},
+		"turned off":        {options: "finish = false", says: []string{list("active", "pending"), "built"}},
+		"stopped":           {says: []string{list("active", "pending"), "built"}, stop: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			a := jobsPageApp(t, `{ page = false, `+c.options+` }`)
+			a.Config = a.Config.WithModelContext(a.Session.Model, 1<<17)
+			a.Client = a.providerClient(a.Config)
+			var calls atomic.Int32
+			stopped := make(chan struct{})
+			modelCalls(a, func(string) string {
+				call := int(calls.Add(1))
+				if c.stop && call == 2 {
+					<-stopped
+				}
+				return c.says[min(call, len(c.says))-1]
+			})
+			backs := func() int { return len(holding(a.Session, back)) }
+			runWorkspace(t, a, a.announceReady(), func(ctx context.Context, loop func(func() tea.Cmd)) error {
+				if err := settled(ctx, loop, func() bool { return offered(a, "todo_write") }); err != nil {
+					return err
+				}
+				said := func(count int) func() bool {
+					return func() bool {
+						_, rests := a.resting()
+						return rests && int(calls.Load()) == count && backs() == c.backs
+					}
+				}
+				loop(prompt(a, "build and test it"))
+				if c.stop {
+					if err := settled(ctx, loop, func() bool { return calls.Load() == 2 }); err != nil {
+						return err
+					}
+					loop(func() tea.Cmd { a.interrupt(); close(stopped); return nil })
+				}
+				if err := settled(ctx, loop, said(len(c.says)-c.prompts)); err != nil {
+					return err
+				}
+				if c.prompts > 0 {
+					loop(prompt(a, "thanks"))
+				}
+				if err := settled(ctx, loop, said(len(c.says))); err != nil {
+					return err
+				}
+				// a call of a package that is still under way would send the assistant back after this.
+				time.Sleep(150 * time.Millisecond)
+				return settled(ctx, loop, said(len(c.says)))
+			})
+			if t.Failed() {
+				t.Logf("%d calls, sent back %d times: %s", calls.Load(), backs(), a.notice)
 			}
 		})
 	}

@@ -650,7 +650,7 @@ func TestEveryEndIsToldOnce(t *testing.T) {
 	a.observeWorkspaceServices()
 	a.flushWorkspaceEvents()
 	for _, reason := range []string{"failed", "replied"} {
-		a.noteRest(reason, "why", true)
+		a.noteRest(reason, "why", true, 0)
 	}
 	a.observeWorkspaceServices()
 	if a.workspaceEvents.pending["conversations_changed"] == nil {

@@ -50,11 +50,7 @@ func (a *App) themeKnown(name string) bool {
 
 // sayMissingTheme puts it behind a notice that is there, unless that one only says that all is well.
 func (a *App) sayMissingTheme() {
-	how := "/theme comes with the package themes, /set theme takes another"
-	if _, there := a.pluginManifest.LookupCommand("theme"); there {
-		how = "/theme shows those there are"
-	}
-	said := "no theme is called " + a.Config.Theme + ", so the terminal's colors are shown: " + how
+	said := "no theme is called " + a.Config.Theme + ", so the terminal's colors are shown: /settings.appearance lists those there are"
 	a.missingTheme = missingTheme{name: a.Config.Theme, said: said}
 	if a.notice != "" && a.notice != modelReady {
 		said = a.notice + " · " + said

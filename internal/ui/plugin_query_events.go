@@ -42,6 +42,7 @@ func (a *App) observeWorkspaceServices() {
 		return
 	}
 	a.observeConfig()
+	a.noteOwnRest()
 	jobs, ids := []any{}, []string{}
 	if a.jobs != nil {
 		records := []runner.Record{}

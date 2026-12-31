@@ -45,7 +45,8 @@ type conversation struct {
 	countedUsed                    int
 	countedAt                      time.Time
 	agentStopped                   bool
-	toolCalls, refused             int // refused counts answers in a row
+	moving                         string // the session that went on since it last came to rest
+	toolCalls, refused             int    // refused counts answers in a row
 	moved                          bool
 	unread                         bool // the assistant has yet to hear of a call of this answer
 	cuts                           int
