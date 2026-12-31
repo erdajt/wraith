@@ -1,6 +1,7 @@
 package vim
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -180,7 +181,7 @@ func (b *Buffer) press(key, text string) {
 		b.Pos = min(b.lineEnd(b.Pos), b.Pos+1)
 		b.Mode = "insert"
 	case "I":
-		b.Pos = b.lineStart(b.Pos)
+		b.Pos = b.firstWord(b.Pos)
 		b.Mode = "insert"
 	case "A":
 		b.Pos = b.lineEnd(b.Pos)
@@ -274,9 +275,15 @@ func (b *Buffer) press(key, text string) {
 			if p == len(b.Text) {
 				break
 			}
+			next, space := b.firstWord(p+1), []rune(" ")
+			if p == b.lineStart(p) || category(b.Text[p-1]) == 0 || next == b.lineEnd(next) || b.Text[next] == ')' {
+				space = nil
+			}
 			b.save()
-			b.Text[p] = ' '
+			b.Text = slices.Replace(b.Text, p, next, space...)
+			b.Pos = p
 		}
+		b.clamp()
 	case "~":
 		if end := min(b.lineEnd(b.Pos), b.Pos+n); b.Pos < end {
 			b.save()

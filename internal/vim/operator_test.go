@@ -197,6 +197,28 @@ func TestOperatorsOnLinesPairsAndBackwardFinds(t *testing.T) {
 	}
 }
 
+// TestJoinedLinesAreOneSpaceApart, without one before a bracket, after a blank and for an empty line.
+func TestJoinedLinesAreOneSpaceApart(t *testing.T) {
+	for _, tt := range []struct {
+		from, keys, want string
+		pos              int
+	}{
+		{"f(a,\n    b\n  )", "3J", "f(a, b)", 6},
+		{"one \n\ttwo", "J", "one two", 4},
+		{"one\n  \ntwo", "J", "one\ntwo", 2},
+		{"\n  two", "J", "two", 0},
+		{"one\ntwo", "9J", "one two", 3},
+	} {
+		b := normal(tt.from)
+		if b.input(typed(tt.keys)...); b.String() != tt.want || b.Pos != tt.pos {
+			t.Errorf("%s of %q: %q at %d", tt.keys, tt.from, b.String(), b.Pos)
+		}
+		if b.input("u"); b.String() != tt.from {
+			t.Errorf("undo left %q of %q", b.String(), tt.from)
+		}
+	}
+}
+
 // TestBackspaceLeavesTheRegister with what was yanked before typing.
 func TestBackspaceLeavesTheRegister(t *testing.T) {
 	b := normal("one two")

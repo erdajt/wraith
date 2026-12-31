@@ -22,7 +22,7 @@ the prompt spans the screen above the statusline, or at the bottom when no statu
 | enter | insert a newline; choose a visible slash completion |
 | escape | enter normal mode |
 | `i`, `a` | insert before or after the cursor |
-| `I`, `A` | insert at the line start or line end |
+| `I`, `A` | insert before the first word of the line or at its end |
 | `o`, `O` | open a line below or above |
 | `v`, `V` | character or line visual selection |
 | `:w` or `:w!` in normal mode | send the draft |
@@ -65,7 +65,7 @@ recall is scoped to the launch directory. moving past the newest recalled entry 
 | `viw`, `va(` | select a text object; again selects the next word or paragraph, or the pair around |
 | `>>`, `<<` | indent lines by four spaces or back; `>` and `<` also take motions and text objects, and a selection, where a count says how often |
 | `x`, `X`, `s`, `S`, `r` | remove, substitute or replace text |
-| `J`, `~` | join lines or change case |
+| `J`, `~` | join lines with one space, or change case |
 | `.` | repeat the last change with the text typed in it; a count takes the place of the one it had. a change of a selection selects again with the same keys, as nvim 0.13 does |
 | `3i`, `2A`, `3o` | write what is typed until escape that many times |
 | `u`, `ctrl+r` | undo or redo; a change and all the text typed with it are one step, a cursor key while typing begins another |

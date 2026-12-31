@@ -271,6 +271,7 @@ func TestEditingTracesPreserveTextCursorAndMode(t *testing.T) {
 	}{
 		{"append", "abc", "abc!", []string{"A", "!", "esc"}, 3},
 		{"prepend", "abc", "!abc", []string{"I", "!", "esc"}, 0},
+		{"prepend to an indented line", "  abc", "  !abc", []string{"$", "I", "!", "esc"}, 2},
 		{"open below", "abc", "abc\nx", []string{"o", "x", "esc"}, 4},
 		{"open above", "abc", "x\nabc", []string{"O", "x", "esc"}, 0},
 		{"substitute", "abc", "xbc", []string{"s", "x", "esc"}, 0},
@@ -280,7 +281,7 @@ func TestEditingTracesPreserveTextCursorAndMode(t *testing.T) {
 		{"change rest", "abc", "ax", []string{"l", "C", "x", "esc"}, 1},
 		{"delete rest", "abc", "a", []string{"l", "D"}, 0},
 		{"delete before", "abc", "bc", []string{"l", "X"}, 0},
-		{"join", "a\nb", "a b", []string{"J"}, 0},
+		{"join", "a\nb", "a b", []string{"J"}, 1},
 		{"case", "a", "A", []string{"~"}, 0},
 		{"undo replace", "abc", "abc", []string{"r", "界", "u"}, 0},
 	} {
