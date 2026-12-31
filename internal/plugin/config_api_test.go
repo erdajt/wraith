@@ -74,3 +74,27 @@ local ok, why = pcall(wraith.theme.use, "mine", { save = true })
 assert(not ok and tostring(why):find("from a callback", 1, true), why)
 assert(next(wraith.config.get("themes")) == nil)`)
 }
+
+// TestAPaletteOfTheUserStaysAsTheyWroteIt when a package brings one of that name, and init.lua may still change it.
+func TestAPaletteOfTheUserStaysAsTheyWroteIt(t *testing.T) {
+	c := config.Default()
+	c.Themes = map[string]config.Palette{"dusk": {BG: "#101010", FG: "#eeeeee", Muted: "8", Accent: "#111111", Second: "5", Border: "8", Warn: "3"}}
+	directory := t.TempDir()
+	for source, want := range map[string]string{
+		`package.preload.colors = function() return { setup = function() paint() end } end wraith.plugins.load("colors")`: "#111111",
+		`paint()`: "#222222",
+	} {
+		source = `function paint() wraith.theme.register("dusk", { bg = "0", fg = "7", muted = "8", accent = "#222222", second = "5", border = "8", warn = "3" }) end ` + source
+		if err := os.WriteFile(filepath.Join(directory, "init.lua"), []byte(source), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		r, err := OpenWithOptions(t.Context(), directory, c, nil, Options{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer r.Close()
+		if got := r.Manifest().Config.Themes["dusk"].Accent; got != want {
+			t.Errorf("%s is drawn in %s", source, got)
+		}
+	}
+}

@@ -211,7 +211,8 @@ function wraith.settings.define(name, setting) end
 
 ---@class Wraith.ThemeAPI
 wraith.theme = wraith.theme or {}
--- adds a palette or replaces the one of that name; what is shown changes at once when it is the chosen one.
+-- adds a palette or replaces the one of that name; what is shown changes at once when it is the
+-- chosen one. from a package, a palette the user has in config.yaml stays as it is.
 ---@param name string
 ---@param palette Wraith.Palette
 function wraith.theme.register(name, palette) end

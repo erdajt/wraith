@@ -36,8 +36,9 @@ func (t ThemeChange) Apply(c config.Config) config.Config {
 }
 
 // installThemes lets packages bring palettes and choose among them. only a choice made in init.lua stands over the one
-// of config.yaml: a palette is there for the user to choose.
+// of config.yaml: a palette is there for the user to choose, and one of the user's own stays as they wrote it.
 func (e *engine) installThemes(api *lua.LTable) {
+	written := e.manifest.Config.Themes
 	api.RawSetString("theme", e.L.SetFuncs(e.L.NewTable(), map[string]lua.LGFunction{
 		"register": func(L *lua.LState) int {
 			name := L.CheckString(1)
@@ -49,7 +50,9 @@ func (e *engine) installThemes(api *lua.LTable) {
 			if err := p.Validate(name); err != nil {
 				L.RaiseError("theme.register: %v", err)
 			}
-			e.putTheme(L, ThemeChange{Palettes: map[string]*config.Palette{name: &p}})
+			if _, own := written[name]; !own || e.owner == "config" {
+				e.putTheme(L, ThemeChange{Palettes: map[string]*config.Palette{name: &p}})
+			}
 			return 0
 		},
 		"use": func(L *lua.LState) int {
