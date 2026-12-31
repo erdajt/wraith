@@ -23,8 +23,6 @@ type Memory struct {
 	Facts   []string `json:"facts"`
 }
 
-var literal = regexp.MustCompile("`[^`\\n]{1,1000}`|wraith::[A-Z_][A-Z0-9_]*[A-Za-z0-9_./\\\\:@%+?=&#~-]*|https?://[^\\s<>]+|(?:[0-9]{1,3}\\.){3}[0-9]{1,3}(?::[0-9]+)?|(?:~?/|[A-Za-z]:\\\\)[A-Za-z0-9_./\\\\:@%+-]+|\\b[A-Z][A-Z0-9]+(?:-[0-9]+)+\\b")
-
 var reference = regexp.MustCompile("wraith::[A-Z_][A-Z0-9_]*")
 
 // compactAttempt extracts and audits older turns, accepting only a smaller context that fits its budget.
@@ -128,7 +126,7 @@ func compactAttempt(ctx context.Context, client Chatter, s session.Session, c co
 		if m.Role == "notice" && s.Messages[i].Evidence == nil {
 			continue
 		}
-		for _, value := range literal.FindAllString(Put(m), -1) {
+		for _, value := range literals(m) {
 			facts = append(facts, "source literal (refer to archive for surrounding evidence): "+value)
 		}
 	}
