@@ -79,6 +79,10 @@ func (a *App) change(key, value string) tea.Cmd {
 		a.notice = config.Unknown(key).Error()
 		return nil
 	}
+	_, words := group[name].(string)
+	if _, quoted := decoded.(string); words && !quoted && decoded != nil {
+		decoded = value
+	}
 	group[name] = decoded
 	b, _ = json.Marshal(data)
 	var c config.Config

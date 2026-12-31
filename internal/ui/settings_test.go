@@ -99,3 +99,17 @@ func TestAChoiceOpensOnWhatHolds(t *testing.T) {
 		}
 	}
 }
+
+// TestSetTakesTheNumberOfAColor bare, as it takes a name.
+func TestSetTakesTheNumberOfAColor(t *testing.T) {
+	a := fixture(t)
+	a.runCommand("set terminal.background 4")
+	a.runCommand("set terminal.foreground 15")
+	a.runCommand("set themes.nord.accent 6")
+	if c := a.Config; c.Terminal.Background != "4" || c.Terminal.Foreground != "15" || c.Themes["nord"].Accent != "6" {
+		t.Fatalf("%+v %s: %s", c.Terminal, c.Themes["nord"].Accent, a.notice)
+	}
+	if a.runCommand("set terminal.background 16"); !strings.Contains(a.notice, "terminal colors must be") {
+		t.Fatal(a.notice)
+	}
+}
