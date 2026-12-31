@@ -100,7 +100,12 @@ func (a *App) edit(kind, text string, index int) tea.Cmd {
 	case "prompt", "draft":
 		text = a.Prompt.String()
 	case "instructions":
-		text, source = a.Instructions, config.Resolved(filepath.Join(a.Paths.Config, "instructions.md"))
+		saved, err := a.readInstructions()
+		if err != nil {
+			a.notice = err.Error()
+			return nil
+		}
+		a.editBase, text, source = []byte(saved), saved, config.Resolved(a.instructionsFile())
 	case "config":
 		if _, err := config.LoadDirectory(a.Paths.Config); err != nil {
 			a.notice = err.Error()
@@ -111,7 +116,7 @@ func (a *App) edit(kind, text string, index int) tea.Cmd {
 			a.notice = err.Error()
 			return nil
 		}
-		a.configEditBase, text = b, string(b)
+		a.editBase, text = b, string(b)
 		ext, source = ".yaml", config.Resolved(config.File(a.Paths.Config))
 	case "pin":
 		if index < 0 || index >= len(a.Session.Pins) {
@@ -326,10 +331,15 @@ func (a *App) applyEditedText(m editedMsg, text string, saved bool, err error) (
 			a.notice = "persistent instructions exceed 64 kib"
 			return nil, applied
 		}
-		if err = fsutil.Linked(filepath.Join(a.Paths.Config, "instructions.md"), []byte(text)); err != nil {
+		if err = a.changedMeanwhile(a.instructionsFile()); err != nil {
+			a.notice = "instructions unchanged: " + err.Error()
+			return nil, applied
+		}
+		if err = fsutil.Linked(a.instructionsFile(), []byte(text)); err != nil {
 			a.notice = err.Error()
 			return nil, applied
 		}
+		a.editBase = nil
 		a.Instructions = text
 		applied = true
 		a.notice = "persistent instructions saved"
@@ -355,7 +365,7 @@ func (a *App) applyEditedText(m editedMsg, text string, saved bool, err error) (
 		}
 		applied = true
 		c = effective
-		a.configEditBase = nil
+		a.editBase = nil
 		a.Config, a.keymaps, a.keyPending = c, registry, nil
 		a.Client = a.providerClient(c)
 		a.Session.Model = c.Model

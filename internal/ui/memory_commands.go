@@ -2,7 +2,6 @@ package ui
 
 import (
 	"fmt"
-	"path/filepath"
 	"strconv"
 	"strings"
 
@@ -22,12 +21,17 @@ func (a *App) memoryCommand(name, arg string) tea.Cmd {
 			a.notice = "usage: /remember an instruction for every chat"
 			return nil
 		}
-		next := strings.TrimSpace(a.Instructions) + "\n- " + arg + "\n"
+		saved, err := a.readInstructions()
+		if err != nil {
+			a.notice = err.Error()
+			return nil
+		}
+		next := strings.TrimSpace(saved) + "\n- " + arg + "\n"
 		if len(next) > 64<<10 {
 			a.notice = "persistent instructions exceed 64 kib"
 			return nil
 		}
-		if err := fsutil.Linked(filepath.Join(a.Paths.Config, "instructions.md"), []byte(next)); err != nil {
+		if err := fsutil.Linked(a.instructionsFile(), []byte(next)); err != nil {
 			a.notice = err.Error()
 		} else {
 			a.Instructions = next

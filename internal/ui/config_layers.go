@@ -3,11 +3,15 @@ package ui
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 
 	"github.com/erdajt/wraith/internal/config"
+	"github.com/erdajt/wraith/internal/fsutil"
 	"github.com/erdajt/wraith/internal/plugin"
 )
 
@@ -90,12 +94,36 @@ func mergeSettings(base, before, after map[string]any) {
 	}
 }
 
+// changedMeanwhile refuses to replace a file that is not as the editor opened it. a missing one counts as empty.
+func (a *App) changedMeanwhile(path string) error {
+	if a.editBase == nil {
+		return nil
+	}
+	now, err := os.ReadFile(path)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	if !bytes.Equal(now, a.editBase) {
+		return fmt.Errorf("%s changed while the editor was open", filepath.Base(path))
+	}
+	return nil
+}
+
+// readInstructions returns what the user's instructions are on disk.
+func (a *App) readInstructions() (string, error) {
+	text, err := fsutil.ReadLimit(a.instructionsFile(), 64<<10)
+	if errors.Is(err, os.ErrNotExist) {
+		return "", nil
+	}
+	return string(text), err
+}
+
+func (a *App) instructionsFile() string { return filepath.Join(a.Paths.Config, "instructions.md") }
+
 // mergeYamlEdit applies only edited yaml leaves over the effective lua configuration.
 func (a *App) mergeYamlEdit(next config.Config) (config.Config, error) {
-	if a.configEditBase != nil {
-		if now, err := config.Read(config.File(a.Paths.Config)); err != nil || !bytes.Equal(now, a.configEditBase) {
-			return config.Config{}, fmt.Errorf("config.yaml changed while the editor was open")
-		}
+	if err := a.changedMeanwhile(config.File(a.Paths.Config)); err != nil {
+		return config.Config{}, err
 	}
 	before, err := config.LoadDirectory(a.Paths.Config)
 	if err != nil {

@@ -209,3 +209,47 @@ func TestALinkedFileOfTheConfigurationStaysLinked(t *testing.T) {
 		})
 	}
 }
+
+// TestInstructionsChangedOnDiskAreNotLost by the editor or by /remember.
+func TestInstructionsChangedOnDiskAreNotLost(t *testing.T) {
+	a := fixture(t)
+	file := filepath.Join(a.Paths.Config, "instructions.md")
+	write := func(path, text string) {
+		t.Helper()
+		if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	holds := func(want string) {
+		t.Helper()
+		if text, err := os.ReadFile(file); err != nil || string(text) != want {
+			t.Fatalf("the file holds %q, %v: %s", text, err, a.notice)
+		}
+	}
+	a.runCommand("instructions")
+	write(a.editorFile.Path, "first\n")
+	saves(t, a, editedMsg{Kind: "instructions", File: a.editorFile})
+	holds("first\n")
+
+	write(file, "written elsewhere\n")
+	a.runCommand("remember use tabs")
+	holds("written elsewhere\n- use tabs\n")
+	if a.Instructions != "written elsewhere\n- use tabs\n" {
+		t.Fatalf("wraith holds %q", a.Instructions)
+	}
+
+	a.editing = false
+	write(file, "again elsewhere\n")
+	a.runCommand("instructions")
+	edit := a.editorFile
+	if text, err := os.ReadFile(edit.Path); err != nil || string(text) != "again elsewhere\n" {
+		t.Fatalf("the editor got %q, %v", text, err)
+	}
+	write(edit.Path, "mine\n")
+	write(file, "and once more\n")
+	saves(t, a, editedMsg{Kind: "instructions", File: edit})
+	holds("and once more\n")
+	if _, err := os.Stat(edit.Path); err != nil || !strings.Contains(a.notice, "changed while the editor was open") || !strings.Contains(a.notice, edit.Path) {
+		t.Fatalf("the edit is lost: %v, %s", err, a.notice)
+	}
+}
