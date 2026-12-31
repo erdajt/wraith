@@ -44,6 +44,7 @@ func TestShippedFileToolsSearch(t *testing.T) {
 			{"grep", `{"pattern":"a","path":"gone"}`, "there is no gone.", `grep "a" in gone · no such path`},
 			{"glob", `{"pattern":"**/*.go"}`, "\"**/*.go\" in . · 2 files:\nsrc/a.go\nold.go", `glob "**/*.go" in . · 2 files`},
 			{"glob", `{"pattern":"` + a.Directory + `/src/*.go"}`, "1 file:\nsrc/a.go", ""},
+			{"glob", `{"pattern":"` + a.Directory + `/*.go"}`, "1 file:\nold.go", ""},
 			{"glob", `{"pattern":"/etc/*"}`, "not searched: the glob is not below the searched directory: give that one as path.", ""},
 			{"grep", `{"pattern":"a","glob":"../*"}`, "not searched: a glob cannot lead out of the searched directory: give the other one as path.", ""},
 			{"glob", `{"pattern":"*.md","path":"src"}`, `"*.md" in src · no files.`, `glob "*.md" in src · no files`},
@@ -147,6 +148,64 @@ func TestShippedFileToolsHideAValueOfSeveralLines(t *testing.T) {
 			t.Errorf("the checker quotes the file:\n%s", text)
 		}
 	})
+}
+
+// TestShippedFileToolsNeverWriteAReferenceOverAText that nobody can fill in, nor change a part of one. what a
+// conversation can fill in, and a file that writes about references, are changed like any other.
+func TestShippedFileToolsNeverWriteAReferenceOverAText(t *testing.T) {
+	const cannot, unknown = "cannot be filled in here", "nothing in it comes close"
+	for name, hidden := range map[string]string{"KEY": "k1 alpha\nk2 beta\nk3 gamma", "OTHER": "single.example"} {
+		before := "one\n" + hidden + "\nsix first.example\n"
+		guide := "write wraith::" + name + " for it\n"
+		for _, c := range []struct{ tool, arguments, told, holds string }{
+			{"write", `"content":"one\nwraith::` + name + `\n6\n"`, cannot, before},
+			{"edit", `"edits":[{"old_string":"one\n","new_string":"one\nwraith::` + name + `\n"}]`, cannot, before},
+			{"edit", `"edits":[{"old_string":"wraith::` + name + `\nsix","new_string":"6"}]`, "leave references out of it", before},
+			{"edit", `"edits":[{"old_string":"k2 beta","new_string":"k2 BETA"}]`, unknown, before},
+			{"edit", `"edits":[{"old_string":"k2 delta","new_string":"k2 BETA"}]`, unknown, before},
+			{"edit", `"edits":[{"old_string":"gle.exa","new_string":"x"}]`, unknown, before},
+			{"edit", `"edits":[{"old_string":"one","new_string":"1"},{"old_string":"six wraith::TARGET","new_string":"wraith::TARGET 6"}]`, "with 2 edits", "1\n" + hidden + "\nfirst.example 6\n"},
+			{"write", `"content":"wraith::TARGET\n"`, "replaced file with 1 line", "first.example\n"},
+			{"edit", `"edits":[{"old_string":"write wraith::` + name + `","new_string":"wraith::` + name + `, or wraith::` + name + `,"}]`, "replaced 1 place", "wraith::" + name + ", or wraith::" + name + ", for it\n"},
+		} {
+			t.Run(name, func(t *testing.T) {
+				quilled(t, func(a *App, call func(string, string) (string, string)) {
+					private(a, "TARGET=first.example")
+					a.popup = nil
+					if err := a.hidden.Add([]variables.Entry{{Name: name, Value: hidden}}); err != nil {
+						t.Fatal(err)
+					}
+					text := before
+					if strings.Contains(c.arguments, "write wraith::") {
+						text = guide
+					}
+					path := keep(t, a, "file", text)
+					if c.tool == "write" {
+						call("read", `{"path":"file"}`)
+					}
+					told, _ := call(c.tool, `{"path":"file",`+c.arguments+`}`)
+					if held := read(t, path); held != c.holds || !strings.Contains(told, c.told) || strings.Contains(told, "alpha") || strings.Contains(told, "gamma") {
+						t.Errorf("%s %s: the file holds %q\n%s", c.tool, c.arguments, held, told)
+					}
+				})
+			})
+		}
+	}
+}
+
+// TestASearchThatCannotStartAsksAlike whether its path is there or not.
+func TestASearchThatCannotStartAsksAlike(t *testing.T) {
+	for _, path := range []string{"notes.txt", "gone.txt"} {
+		a := filing(t, "manual")
+		keep(t, a, "notes.txt", "one\n")
+		cmd, _ := makes(a, "grep", `{"pattern":"(","path":"`+path+`"}`)
+		runWorkspace(t, a, cmd, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+			if err := settled(ctx, loop, func() bool { return a.asking() != nil }); err != nil {
+				return err
+			}
+			return choosing(ctx, loop, a, []string{"reject"})
+		}, strings.NewReader(""))
+	}
 }
 
 // TestShippedFileToolsUseTheNamesOfTheConversation when another one gave the same value another name before, and hide
