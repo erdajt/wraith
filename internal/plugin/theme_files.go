@@ -18,8 +18,36 @@ import (
 
 const (
 	maxThemeFiles = 1024
-	themeBudget   = 250 * time.Millisecond
+	themeSteps    = 1 << 15
+	themeBudget   = 50 * time.Millisecond
 )
+
+// themeLimit ends a file after so many steps, which are the same on a busy machine, and one whose steps are long by time.
+type themeLimit struct {
+	context.Context
+	left int
+}
+
+var themeOver = func() chan struct{} {
+	over := make(chan struct{})
+	close(over)
+	return over
+}()
+
+// Done is asked for before every step.
+func (l *themeLimit) Done() <-chan struct{} {
+	if l.left--; l.left < 0 {
+		return themeOver
+	}
+	return l.Context.Done()
+}
+
+func (l *themeLimit) Err() error {
+	if l.left < 0 {
+		return errors.New("it does not come to an end")
+	}
+	return l.Context.Err()
+}
 
 // ThemeFile is a theme that is a lua file returning its palette. it is read when the theme is needed. from is who
 // brings it, empty for the user.
@@ -41,7 +69,7 @@ func (f ThemeFile) Read() (p config.Palette, err error) {
 	defer L.Close()
 	ctx, cancel := context.WithTimeout(context.Background(), themeBudget)
 	defer cancel()
-	L.SetContext(ctx)
+	L.SetContext(&themeLimit{Context: ctx, left: themeSteps})
 
 	fn, err := loadFile(L, f.Path)
 	if err == nil {
@@ -65,6 +93,32 @@ func (f ThemeFile) Read() (p config.Palette, err error) {
 		return config.Palette{}, err
 	}
 	return p, nil
+}
+
+// themeRead is what a file said, and the state of the file it said it in.
+type themeRead struct {
+	changed time.Time
+	size    int64
+	palette config.Palette
+	err     error
+}
+
+// readTheme reads a file once for as long as it stays the same, also one that cannot be read.
+func (e *engine) readTheme(file ThemeFile) (config.Palette, error) {
+	info, err := os.Stat(file.Path)
+	if err != nil {
+		return config.Palette{}, err
+	}
+	read, there := e.themesRead[file.Path]
+	if !there || !read.changed.Equal(info.ModTime()) || read.size != info.Size() {
+		read = themeRead{changed: info.ModTime(), size: info.Size()}
+		read.palette, read.err = file.Read()
+		if e.themesRead == nil {
+			e.themesRead = map[string]themeRead{}
+		}
+		e.themesRead[file.Path] = read
+	}
+	return read.palette, read.err
 }
 
 // themeName reports whether a theme can be called so.

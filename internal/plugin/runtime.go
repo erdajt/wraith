@@ -146,6 +146,7 @@ type Runtime struct {
 
 type engine struct {
 	reserved           []string
+	themesRead         map[string]themeRead
 	hidden             *variables.Hidden
 	secret             func(path string, pattern bool) string
 	nativeModules      nativeModules

@@ -1,6 +1,8 @@
 package plugin
 
 import (
+	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -103,6 +105,59 @@ func TestAThemeFileOnlySaysItsColors(t *testing.T) {
 	}
 	if _, err := read("gone"); err == nil {
 		t.Fatal("a missing file is no error")
+	}
+}
+
+// TestAThemeThatNeverEndsHoldsNothingUp in one callback with others like it, and is not run again until it changes.
+func TestAThemeThatNeverEndsHoldsNothingUp(t *testing.T) {
+	files := map[string]string{"dusk.lua": duskFile}
+	for index := range 12 {
+		files[fmt.Sprintf("endless%d.lua", index)] = "while true do end"
+	}
+	directory := themeFolder(t, files)
+	r := openTestRuntime(t, `wraith.theme.path("`+directory+`")
+wraith.commands.create("read", function()
+	local said = {}
+	for _, theme in ipairs(wraith.theme.list()) do
+		local palette, why = wraith.theme.get(theme.name)
+		if palette then said[#said + 1] = theme.name else assert(why:find("does not come to an end", 1, true), why) end
+	end
+	wraith.notify(table.concat(said, " "))
+end)`)
+	read := func() string {
+		t.Helper()
+		m := r.Manifest()
+		pending, err := r.Submit(m.Commands[0].Callback, "", nil, m.Config)
+		if err != nil {
+			t.Fatal(err)
+		}
+		result := receiveResult(t, pending)
+		if result.Err != nil || len(result.Effects) != 1 {
+			t.Fatalf("%v %+v", result.Err, result.Effects)
+		}
+		return result.Effects[0].Argument
+	}
+	if got := read(); got != "dusk" {
+		t.Fatal(got)
+	}
+	path := filepath.Join(directory, "endless1.lua")
+	before, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	keep := func(source string, changed time.Time) {
+		t.Helper()
+		if err := errors.Join(os.WriteFile(path, []byte(source), 0o600), os.Chtimes(path, changed, changed)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	keep(strings.Repeat(" ", len("while true do end")), before.ModTime())
+	if got := read(); got != "dusk" {
+		t.Fatalf("a file that looks the same was read again: %s", got)
+	}
+	keep(duskFile, before.ModTime().Add(time.Second))
+	if got := read(); got != "dusk endless1" {
+		t.Fatalf("a changed file was not read again: %s", got)
 	}
 }
 

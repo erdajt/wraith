@@ -131,7 +131,7 @@ func (e *engine) installThemes(api *lua.LTable, directory string) {
 					return 1
 				}
 				var err error
-				if p, err = file.Read(); err != nil {
+				if p, err = e.readTheme(file); err != nil {
 					L.Push(lua.LNil)
 					L.Push(lua.LString(err.Error()))
 					return 2
