@@ -168,7 +168,7 @@ func (e *engine) emit(L *lua.LState, effect Effect) {
 			L.RaiseError("native input batch exceeds 128 keys")
 		}
 	}
-	if effect.Name == "input.set_mode" && !slices.Contains([]string{"normal", "insert", "visual", "visual-line", "search"}, effect.Argument) {
+	if effect.Name == "input.set_mode" && !slices.Contains([]string{"normal", "insert", "visual", "visual-line", "visual-block", "search"}, effect.Argument) {
 		L.RaiseError("invalid input mode: %s", effect.Argument)
 	}
 	effect.Owner, effect.Lease = e.owner, e.surfaceLease()

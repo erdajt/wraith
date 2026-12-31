@@ -71,9 +71,9 @@ func (a *App) pinSelection() tea.Cmd {
 		if s := a.takeMouseSelection(); s != nil {
 			text, _ = s.snapshot.selectLines(s.from, s.to, pin.line)
 		}
-	} else if left, right := a.Prompt.Selection(); a.focus == "prompt" && left >= 0 {
-		text = pin.draft(left, right)
-		a.Prompt.Mode, a.Prompt.Pos = "normal", left
+	} else if selected := a.Prompt.Selections(); a.focus == "prompt" && len(selected) > 0 {
+		text = pin.draft(selected)
+		a.Prompt.Mode, a.Prompt.Pos = "normal", selected[0][0]
 	} else if a.focus == "chat" && a.visualMode != "" {
 		text = a.selectedText(pin)
 		if a.visualMode == "" {
@@ -93,15 +93,17 @@ func (a *App) pinSelection() tea.Cmd {
 	return a.runNativeCommand("pin", a.Variables.Redact(text))
 }
 
-// draft gathers a selected part of the prompt.
-func (p *selectionPin) draft(left, right int) string {
+// draft gathers the selected parts of the prompt.
+func (p *selectionPin) draft(ranges [][2]int) string {
 	text := p.app.Prompt.Text
-	first := strings.Count(string(text[:left]), "\n")
-	selected := strings.TrimSuffix(string(text[left:min(right, len(text))]), "\n")
 	var out []string
-	for i, part := range strings.Split(selected, "\n") {
-		if line, taken := p.line(mouseSource{section: "prompt", line: first + i}, part); taken {
-			out = append(out, line)
+	for _, r := range ranges {
+		first := strings.Count(string(text[:r[0]]), "\n")
+		selected := strings.TrimSuffix(string(text[r[0]:min(r[1], len(text))]), "\n")
+		for i, part := range strings.Split(selected, "\n") {
+			if line, taken := p.line(mouseSource{section: "prompt", line: first + i}, part); taken {
+				out = append(out, line)
+			}
 		}
 	}
 	return strings.Join(out, "\n")

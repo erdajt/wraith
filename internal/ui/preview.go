@@ -161,7 +161,7 @@ func (a *App) previewKey(m *menu, k tea.KeyMsg) tea.Cmd {
 		return a.closePreview(m)
 	}
 	if text != "" {
-		return a.copyText(text, r.Buffer.Linewise)
+		return a.copyYanked(r.Buffer)
 	}
 	return nil
 }

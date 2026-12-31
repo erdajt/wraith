@@ -34,6 +34,7 @@ func (b *Buffer) press(key, text string) {
 	if key == "esc" {
 		if b.Mode == "insert" {
 			b.again()
+			b.toEnd = false
 			if b.Pos > b.lineStart(b.Pos) {
 				b.Pos--
 			}
@@ -146,6 +147,10 @@ func (b *Buffer) press(key, text string) {
 
 	b.Count = ""
 
+	if b.Mode == "visual-block" && b.blockKey(key, n) {
+		return
+	}
+	b.toEnd = key == "$" || key == "end" || b.toEnd && (vertical || key == "v" || key == "V" || key == "ctrl+v")
 	if b.Mode == "visual" || b.Mode == "visual-line" {
 		switch key {
 		case "x":
@@ -210,16 +215,14 @@ func (b *Buffer) press(key, text string) {
 		b.Insert("\n")
 		b.Pos--
 		b.Mode = "insert"
-	case "v":
-		if b.Mode == "visual" {
-			b.Mode = "normal"
-		} else {
-			b.Mode = "visual"
+	case "v", "V", "ctrl+v":
+		mode := map[string]string{"v": "visual", "V": "visual-line", "ctrl+v": "visual-block"}[key]
+		if b.Mode == "normal" {
 			b.Anchor = b.Pos
+		} else if b.Mode == mode {
+			mode = "normal"
 		}
-	case "V":
-		b.Mode = "visual-line"
-		b.Anchor = b.Pos
+		b.Mode = mode
 	case "d", "c", "y", ">", "<":
 		b.Pending = key
 		if n > 1 {
@@ -247,39 +250,7 @@ func (b *Buffer) press(key, text string) {
 	case "S":
 		b.apply("c", b.lineStart(b.Pos), b.lineEnd(b.Pos), false)
 	case "p", "P":
-		if len(b.Register) > 0 {
-			r := append([]rune(nil), b.Register...)
-
-			if b.Linewise {
-				if !strings.HasSuffix(string(r), "\n") {
-					r = append(r, '\n')
-				}
-				lines, below := strings.Repeat(string(r), n), 0
-				if key == "p" {
-					b.Pos = b.lineEnd(b.Pos)
-					if b.Pos < len(b.Text) {
-						b.Pos++
-					} else {
-						lines = "\n" + strings.TrimSuffix(lines, "\n")
-						below = 1
-					}
-				} else {
-					b.Pos = b.lineStart(b.Pos)
-				}
-				at := b.Pos
-				b.Insert(lines)
-				b.Pos = at + below
-				b.clamp()
-				break
-			}
-			if key == "p" {
-				b.Pos = min(b.lineEnd(b.Pos), b.Pos+1)
-			}
-
-			b.Insert(strings.Repeat(string(r), n))
-			b.Pos--
-			b.clamp()
-		}
+		b.put(key, n)
 	case "u":
 		for range n {
 			b.restore(false)
@@ -318,7 +289,7 @@ func (b *Buffer) press(key, text string) {
 
 	switch key {
 	case "i", "a", "I", "A", "o", "O":
-		b.times, b.typedFrom, b.opened = n, b.Pos, key == "o" || key == "O"
+		b.times, b.typedFrom, b.opened, b.under = n, b.Pos, key == "o" || key == "O", column{}
 	}
 }
 
@@ -337,6 +308,44 @@ func (b *Buffer) flip(a, z int) {
 	}
 }
 
+// put puts the register after the cursor with p and before it with P, n times.
+func (b *Buffer) put(key string, n int) {
+	if len(b.Register) == 0 {
+		return
+	}
+	if key == "p" && !b.Linewise {
+		b.Pos = min(b.lineEnd(b.Pos), b.Pos+1)
+	}
+	if b.Block {
+		b.putBlock(n)
+		return
+	}
+	text := string(b.Register)
+	if !b.Linewise {
+		b.Insert(strings.Repeat(text, n))
+		b.Pos--
+		b.clamp()
+		return
+	}
+
+	if !strings.HasSuffix(text, "\n") {
+		text += "\n"
+	}
+	text = strings.Repeat(text, n)
+	below := 0
+	if key == "P" {
+		b.Pos = b.lineStart(b.Pos)
+	} else if b.Pos = b.lineEnd(b.Pos); b.Pos < len(b.Text) {
+		b.Pos++
+	} else {
+		text, below = "\n"+strings.TrimSuffix(text, "\n"), 1
+	}
+	at := b.Pos
+	b.Insert(text)
+	b.Pos = at + below
+	b.clamp()
+}
+
 // putOver puts the register in the place of the selection, which goes into the register with p and not with P. whole
 // lines put over characters stand between the two parts of their line.
 func (b *Buffer) putOver(key string, n int) {
@@ -344,6 +353,11 @@ func (b *Buffer) putOver(key string, n int) {
 	if len(register) == 0 {
 		return
 	}
+	if b.Mode == "visual-block" || b.Block && !over {
+		b.putBlockOver(key, n)
+		return
+	}
+	block := b.Block
 	text := string(register)
 	if (lines || over) && !strings.HasSuffix(text, "\n") {
 		text += "\n"
@@ -374,7 +388,7 @@ func (b *Buffer) putOver(key string, n int) {
 	}
 	b.clamp()
 	if key == "P" {
-		b.Register, b.Linewise = register, lines
+		b.Register, b.Linewise, b.Block = register, lines, block
 	}
 }
 
@@ -387,7 +401,7 @@ func (b *Buffer) apply(op string, a, z int, line bool) {
 	b.vertical = false
 
 	if op == "y" {
-		b.Yanked, b.Linewise = true, line
+		b.Yanked, b.Linewise, b.Block = true, line, false
 		b.YankStart, b.YankEnd = max(0, a), min(z, len(b.Text))
 		b.Register = append([]rune(nil), b.Text[b.YankStart:b.YankEnd]...)
 		b.Pos = a

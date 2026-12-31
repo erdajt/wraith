@@ -4,6 +4,7 @@ import (
 	"reflect"
 	"testing"
 
+	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/erdajt/wraith/internal/config"
 	"github.com/erdajt/wraith/internal/terminal"
@@ -183,5 +184,61 @@ func TestPromptCacheInvalidatesEachRenderingInput(t *testing.T) {
 				t.Fatal("cache retained stale rendering after the input changed")
 			}
 		})
+	}
+}
+
+// TestABlockIsShownInTheDraftAndInABuffer in its columns alone, and one that is copied from a buffer is put as a block.
+func TestABlockIsShownInTheDraftAndInABuffer(t *testing.T) {
+	a := fixture(t)
+	p, block := a.Config.Palette(), tea.KeyMsg{Type: tea.KeyCtrlV}
+	shown := func(lines []string, bg string) (out string) {
+		for _, line := range lines {
+			screen := terminal.NewScreen(6, 1, 0)
+			screen.Feed([]byte(line))
+			for _, cell := range screen.Cells[0] {
+				if cell.Style.BG == color(bg, true) {
+					out += cell.Text
+				}
+			}
+			out += "|"
+		}
+		return out
+	}
+
+	a.focus = "prompt"
+	a.Prompt.Set("abcd\nx\nefgh")
+	a.key(tea.KeyMsg{Type: tea.KeyEsc})
+	a.key(key("ggll"))
+	a.key(block)
+	draft := func() string {
+		rows := a.projectedPrompt(6).rows
+		return shown([]string{rows[0].text, rows[1].text, rows[2].text}, p.Accent)
+	}
+	a.key(key("jjh"))
+	if got := draft(); got != "bc||fg|" {
+		t.Fatalf("the draft shows %q", got)
+	}
+	a.key(key("$"))
+	if got := draft(); got != "cd||gh|" {
+		t.Fatalf("up to the end the draft shows %q", got)
+	}
+
+	r := newReader("abcd\nefgh")
+	r.key(key("l"), 4)
+	r.key(block, 4)
+	r.key(key("jl"), 4)
+	if got := shown(r.lines(6, 2, p), p.Second); got != "bc|f|" {
+		t.Fatalf("the buffer shows %q", got)
+	}
+	r.key(key("y"), 4)
+	a.copyYanked(r.Buffer)
+	a.Prompt.Set("1\n2")
+	a.key(tea.KeyMsg{Type: tea.KeyEsc})
+	if a.key(key("ggp")); a.Prompt.String() != "1bc\n2fg" {
+		t.Fatalf("the block was put as %q", a.Prompt.String())
+	}
+	a.copyText("x\ny", false)
+	if a.key(key("ggP")); a.Prompt.String() != "x\ny1bc\n2fg" {
+		t.Fatalf("other text was put as %q", a.Prompt.String())
 	}
 }

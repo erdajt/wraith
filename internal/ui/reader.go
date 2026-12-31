@@ -69,7 +69,7 @@ func (r *reader) key(k tea.KeyMsg, height int) (string, bool) {
 		allowed = allowed || key == "up" || key == "down" || key == "left" || key == "right" || key == "home" || key == "end"
 		allowed = allowed || (len(pending) > 0 && strings.Contains("fFtTia", pending[len(pending)-1:]))
 		allowed = allowed || (key == "i" || key == "a") && (pending == "y" || pending == "" && b.Mode != "normal")
-		allowed = allowed || key == "o" && b.Mode != "normal"
+		allowed = allowed || key == "ctrl+v" || (key == "o" || key == "O") && b.Mode != "normal"
 		if !allowed || k.Paste {
 			return "", false
 		}
@@ -175,7 +175,7 @@ func (r *reader) projectedLines(width, height int, p palette, focused bool, styl
 		}
 		at++
 	}
-	left, right := b.Selection()
+	selected := b.Selections()
 	out := make([]string, 0, height)
 	for display := r.Offset; display < r.Offset+height; display++ {
 		i := source(display)
@@ -200,9 +200,9 @@ func (r *reader) projectedLines(width, height int, p palette, focused bool, styl
 		}
 		styled = ansi.Cut(styled, horizontal, horizontal+width)
 		styled = highlightMatches(styled, b.SearchQuery(), p, searchSource{line, horizontal})
-		if left >= 0 && right > position && left <= position+size {
-			start, end := max(0, left-position), min(size, right-position)
-			if start <= end {
+		for _, part := range selected {
+			start, end := max(0, part[0]-position), min(size, part[1]-position)
+			if part[1] > position && start <= end {
 				from, to := runeDisplayRange(line, start, end)
 				from, to = max(0, from-horizontal), min(width, to-horizontal)
 				if from < to {

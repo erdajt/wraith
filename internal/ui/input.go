@@ -77,7 +77,7 @@ func (a *App) typeInput(sequence string) tea.Cmd {
 		k := tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(name)}
 		if utf8.RuneCountInString(name) != 1 {
 			found := false
-			for _, kind := range append([]tea.KeyType{tea.KeyEsc, tea.KeyEnter, tea.KeyTab, tea.KeyBackspace, tea.KeyDelete, tea.KeyUp, tea.KeyDown, tea.KeyLeft, tea.KeyRight, tea.KeyHome, tea.KeyEnd, tea.KeyPgUp, tea.KeyPgDown}, tea.KeyCtrlR, tea.KeyCtrlD, tea.KeyCtrlU, tea.KeyCtrlF, tea.KeyCtrlB) {
+			for _, kind := range append([]tea.KeyType{tea.KeyEsc, tea.KeyEnter, tea.KeyTab, tea.KeyBackspace, tea.KeyDelete, tea.KeyUp, tea.KeyDown, tea.KeyLeft, tea.KeyRight, tea.KeyHome, tea.KeyEnd, tea.KeyPgUp, tea.KeyPgDown}, tea.KeyCtrlR, tea.KeyCtrlD, tea.KeyCtrlU, tea.KeyCtrlF, tea.KeyCtrlB, tea.KeyCtrlV) {
 				candidate := tea.KeyMsg{Type: kind}
 				if candidate.String() == name {
 					k, found = candidate, true
@@ -113,7 +113,7 @@ func (a *App) typeInput(sequence string) tea.Cmd {
 				r.Buffer.Key("esc", "")
 			}
 			if text != "" {
-				commands = append(commands, a.copyText(text, r.Buffer.Linewise))
+				commands = append(commands, a.copyYanked(r.Buffer))
 			}
 		} else if a.focus == "chat" {
 			if a.searchMode {
@@ -155,7 +155,7 @@ func (a *App) setInputMode(mode string) tea.Cmd {
 		a.notice = "picker navigation uses native input mappings"
 		return nil
 	}
-	if mode != "normal" && mode != "insert" && mode != "visual" && mode != "visual-line" && mode != "search" {
+	if mode != "normal" && mode != "insert" && mode != "visual" && mode != "visual-line" && mode != "visual-block" && mode != "search" {
 		a.notice = "invalid input mode: " + mode
 		return nil
 	}
@@ -185,6 +185,8 @@ func (a *App) setInputMode(mode string) tea.Cmd {
 		sequence += "v"
 	case "visual-line":
 		sequence += "V"
+	case "visual-block":
+		sequence += "<C-v>"
 	case "search":
 		sequence += "/"
 	}

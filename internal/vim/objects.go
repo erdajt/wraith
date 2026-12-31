@@ -63,7 +63,9 @@ func (b *Buffer) selectObject(key string, around bool, n int) {
 		return
 	}
 
-	b.Mode = "visual"
+	if b.Mode != "visual-block" || key != "w" {
+		b.Mode = "visual"
+	}
 	if key == "p" {
 		b.Mode = "visual-line"
 	}

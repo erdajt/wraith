@@ -25,7 +25,7 @@ func (a *App) helpItems() []item {
 		{"insert: up/down", "recall submitted input and restore the draft", "recall"},
 		{"normal: / n N", "search the focused buffer and highlight matches", "search"},
 		{"h j k l · w b e · 0 ^ $ · { }", "cursor motions; numeric prefixes repeat", "move"},
-		{"v V · y Y · ye · yf,", "visual selection and clipboard yanks", "yank"},
+		{"v V ctrl+v · y Y · ye · yf,", "visual selection and clipboard yanks", "yank"},
 		{"chat: [ ] · enter", "select a message or open its command", "select"},
 		{a.Config.Keys["thinking_toggle"], "expand or collapse thinking or an activity row", "toggle"},
 		{a.Config.Keys["job_background"], "let the assistant go on without what it is waiting for", "background"},

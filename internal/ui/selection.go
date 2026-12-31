@@ -9,6 +9,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/erdajt/wraith/internal/editor"
+	"github.com/erdajt/wraith/internal/vim"
 )
 
 // selectionBounds orders visual selection endpoints by row and column.
@@ -132,10 +133,18 @@ func (a *App) yank() tea.Cmd {
 	return a.copyText(text, linewise)
 }
 
+// copyYanked copies what a buffer has in its register, lines and blocks as such.
+func (a *App) copyYanked(b *vim.Buffer) tea.Cmd {
+	block := b.Block
+	copied := a.copyText(string(b.Register), b.Linewise)
+	a.Prompt.Block = block
+	return copied
+}
+
 // copyText updates the prompt register and optionally writes to the system clipboard.
 func (a *App) copyText(text string, linewise bool) tea.Cmd {
 	a.Prompt.Register = []rune(text)
-	a.Prompt.Linewise = linewise
+	a.Prompt.Linewise, a.Prompt.Block = linewise, false
 	a.visualMode = ""
 	a.notice = fmt.Sprintf("%d characters copied to wraith register", utf8.RuneCountInString(text))
 	if linewise {

@@ -77,6 +77,14 @@ func TestAKeyPinsTheSelection(t *testing.T) {
 			a.key(tea.KeyMsg{Type: tea.KeyEsc})
 			a.key(key("kVk"))
 		}, "one\ntwo"},
+		"columns of the draft": {func(a *App) {
+			a.focus = "prompt"
+			a.Prompt.Set("one\ntwo\nthree")
+			a.key(tea.KeyMsg{Type: tea.KeyEsc})
+			a.key(key("0"))
+			a.key(tea.KeyMsg{Type: tea.KeyCtrlV})
+			a.key(key("kkl"))
+		}, "on\ntw\nth"},
 		"nothing": {func(a *App) { a.chatCursor = row(a, "alpha") }, ""},
 		"too much": {func(a *App) {
 			a.focus = "prompt"
@@ -112,7 +120,7 @@ func TestAKeyPinsTheSelection(t *testing.T) {
 			if err != nil || len(saved.Pins) != 1 || saved.Pins[0] != test.pin {
 				t.Fatalf("pinned %q, %v: %s", saved.Pins, err, a.notice)
 			}
-			if a.visualMode != "" || a.Prompt.Mode == "visual-line" || a.mouseSelection != nil {
+			if a.visualMode != "" || a.Prompt.Mode != "insert" && a.Prompt.Mode != "normal" || a.mouseSelection != nil {
 				t.Fatal("the selection is still there")
 			}
 			if string(a.Prompt.Register) != register {
@@ -206,7 +214,7 @@ func TestNoSelectionPinsAPrivateValue(t *testing.T) {
 	a.Prompt.Set("to " + secret + "\nand " + reference + " too")
 	for left := range a.Prompt.Text {
 		for right := left + 1; right <= len(a.Prompt.Text); right++ {
-			if text := a.Variables.Redact(a.newSelectionPin().draft(left, right)); leaks(text) {
+			if text := a.Variables.Redact(a.newSelectionPin().draft([][2]int{{left, right}})); leaks(text) {
 				t.Fatalf("the draft from %d to %d pins %q", left, right, text)
 			}
 		}

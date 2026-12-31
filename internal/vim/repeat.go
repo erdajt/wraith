@@ -118,14 +118,20 @@ func (b *Buffer) repeat() {
 	b.settle()
 }
 
-// again writes what was typed after a count and i, a, I, A, o or O as often as the count says.
+// again writes what was typed after a count and i, a, I, A, o or O as often as the count says, and what was typed on
+// the first line of a block on the others.
 func (b *Buffer) again() {
-	if b.times > 1 && b.typedFrom <= b.Pos {
+	if b.times > 0 && b.typedFrom <= b.Pos {
 		text := string(b.Text[b.typedFrom:b.Pos])
 		if b.opened {
 			text = "\n" + text
 		}
-		b.Insert(strings.Repeat(text, b.times-1))
+		if b.times > 1 {
+			b.Insert(strings.Repeat(text, b.times-1))
+		}
+		if text != "" && !strings.Contains(text, "\n") {
+			b.typeUnder(strings.Repeat(text, b.times))
+		}
 	}
-	b.times = 0
+	b.times, b.under = 0, column{}
 }

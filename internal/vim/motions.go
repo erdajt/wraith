@@ -1,6 +1,7 @@
 package vim
 
 import (
+	"math"
 	"strings"
 	"unicode"
 )
@@ -117,6 +118,9 @@ func (b *Buffer) moveVertical(delta int) {
 		b.preferredColumn = b.Pos - start
 	}
 	b.vertical = true
+	if b.toEnd && b.Mode != "insert" {
+		b.preferredColumn = math.MaxInt32
+	}
 	target := start
 	if delta > 0 {
 		end := b.lineEnd(b.Pos)

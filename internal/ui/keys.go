@@ -97,7 +97,7 @@ func (a *App) promptInput(k tea.KeyMsg) tea.Cmd {
 	}
 	a.Prompt.Key(key, text)
 	if a.Prompt.Yanked && len(a.Prompt.Register) > 0 {
-		return a.copyText(string(a.Prompt.Register), a.Prompt.Linewise)
+		return a.copyYanked(a.Prompt)
 	}
 
 	a.completionQuery = strings.TrimPrefix(a.Prompt.String(), "/")

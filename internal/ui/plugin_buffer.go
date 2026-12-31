@@ -25,7 +25,7 @@ func (a *App) pluginBufferKey(k tea.KeyMsg) tea.Cmd {
 		text, _ := view.reader.key(k, max(1, a.chatHeight()-2))
 		a.syncSurfaceCursor(view)
 		if text != "" {
-			return a.copyText(text, b.Linewise)
+			return a.copyYanked(b)
 		}
 		return nil
 	}
@@ -55,7 +55,7 @@ func (a *App) pluginBufferKey(k tea.KeyMsg) tea.Cmd {
 	}
 	a.syncSurfaceCursor(view)
 	if b.Yanked && len(b.Register) > 0 {
-		return a.copyText(string(b.Register), b.Linewise)
+		return a.copyYanked(b)
 	}
 	return nil
 }

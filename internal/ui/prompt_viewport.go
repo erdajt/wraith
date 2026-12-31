@@ -6,10 +6,11 @@ import (
 )
 
 type promptIdentity struct {
-	owner                 *conversation
-	session, query        string
-	position, left, right int
-	text                  []rune
+	owner          *conversation
+	session, query string
+	position       int
+	selected       [][2]int
+	text           []rune
 }
 
 type promptScroll struct {
@@ -23,13 +24,12 @@ type promptViewport struct {
 }
 
 func (a *App) promptIdentity() promptIdentity {
-	left, right := a.Prompt.Selection()
-	return promptIdentity{a.shown, a.shown.Session.ID, a.Prompt.SearchQuery(), a.Prompt.Pos, left, right, a.Prompt.Text}
+	return promptIdentity{a.shown, a.shown.Session.ID, a.Prompt.SearchQuery(), a.Prompt.Pos, a.Prompt.Selections(), a.Prompt.Text}
 }
 
 func (id promptIdentity) matches(other promptIdentity) bool {
 	return id.owner == other.owner && id.session == other.session && id.query == other.query &&
-		id.position == other.position && id.left == other.left && id.right == other.right && slices.Equal(id.text, other.text)
+		id.position == other.position && slices.Equal(id.selected, other.selected) && slices.Equal(id.text, other.text)
 }
 
 func (a *App) scrollPrompt(edge int) {

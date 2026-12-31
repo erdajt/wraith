@@ -23,7 +23,7 @@ type Buffer struct {
 	Mode               string
 	Anchor             int
 	Register           []rune
-	Linewise           bool
+	Linewise, Block    bool
 	Pending            string
 	Count              string
 	OperatorCount      string
@@ -41,7 +41,8 @@ type Buffer struct {
 	missed                       bool
 	left                         [2]string
 	times, typedFrom             int
-	opened                       bool
+	opened, toEnd                bool
+	under                        column
 }
 
 // New creates an empty buffer in insert mode.
@@ -139,7 +140,7 @@ func (b *Buffer) cut(a, z int, line bool) {
 	a = max(0, min(a, len(b.Text)))
 	z = max(a, min(z, len(b.Text)))
 	if a < z || line {
-		b.Register, b.Linewise = slices.Clone(b.Text[a:z]), line
+		b.Register, b.Linewise, b.Block = slices.Clone(b.Text[a:z]), line, false
 	}
 	b.remove(a, z)
 }
@@ -164,13 +165,14 @@ func (b *Buffer) restore(redo bool) {
 	b.Text = v.Text
 	b.Pos = v.Pos
 	b.history.step++
-	if b.Mode == "visual" || b.Mode == "visual-line" {
+	if strings.HasPrefix(b.Mode, "visual") {
 		b.Mode = "normal"
 	}
 	b.clamp()
 }
 
-// Selection returns a half-open rune range, or negative bounds when visual mode is inactive.
+// Selection returns a half-open rune range, or negative bounds when visual mode is inactive. for a block it goes from
+// its first character to its last.
 func (b *Buffer) Selection() (int, int) {
 	if b.Mode == "visual" {
 		return min(b.Anchor, b.Pos), max(b.Anchor, b.Pos) + 1
@@ -178,6 +180,11 @@ func (b *Buffer) Selection() (int, int) {
 
 	if b.Mode == "visual-line" {
 		return b.lineStart(min(b.Anchor, b.Pos)), min(len(b.Text), b.lineEnd(max(b.Anchor, b.Pos))+1)
+	}
+
+	if b.Mode == "visual-block" {
+		ranges := b.Selections()
+		return ranges[0][0], ranges[len(ranges)-1][1]
 	}
 
 	return -1, -1

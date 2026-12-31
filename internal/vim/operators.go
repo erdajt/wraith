@@ -8,6 +8,16 @@ import (
 
 // pendingKey consumes pending operators, text objects and character motions when recognized.
 func (b *Buffer) pendingKey(key, text string, n int) bool {
+	if b.Pending == "r" && b.Mode == "visual-block" {
+		b.Pending = ""
+		if text != "" {
+			ranges := b.Selections()
+			b.replaceEach(ranges, func(_ int, part []rune) []rune { return []rune(strings.Repeat(text, len(part))) })
+			b.Mode, b.Pos = "normal", ranges[0][0]
+			b.clamp()
+		}
+		return true
+	}
 	if b.Pending == "r" {
 		if end := b.Pos + n; text != "" && end <= b.lineEnd(b.Pos) {
 			b.save()
@@ -218,15 +228,7 @@ func (b *Buffer) shift(op string, a, z, times int) {
 	for start := a; start <= z; {
 		end := b.lineEnd(start)
 		if op == "<" {
-			for column := 0; start < end && column < len(indent); start++ {
-				if b.Text[start] == '\t' {
-					column += 4 - column%4
-				} else if b.Text[start] == ' ' {
-					column++
-				} else {
-					break
-				}
-			}
+			start += indented(b.Text[start:end], len(indent))
 		} else if start < end {
 			lines = append(lines, indent...)
 		}
@@ -240,4 +242,20 @@ func (b *Buffer) shift(op string, a, z, times int) {
 	}
 	b.Pos = a
 	b.motion("^", 1)
+}
+
+// indented counts the blanks a line begins with that fill at most so many columns.
+func indented(line []rune, width int) int {
+	for i, column := 0, 0; ; i++ {
+		switch {
+		case i == len(line) || column >= width:
+			return i
+		case line[i] == '\t':
+			column += 4 - column%4
+		case line[i] == ' ':
+			column++
+		default:
+			return i
+		}
+	}
 }

@@ -140,7 +140,7 @@ func (a *App) editInput(b *vim.Buffer, k tea.KeyMsg) tea.Cmd {
 		a.notice = "input exceeds 64 kib"
 	}
 	if b.Yanked {
-		return a.copyText(string(b.Register), b.Linewise)
+		return a.copyYanked(b)
 	}
 	return nil
 }

@@ -21,26 +21,27 @@ type promptProjection struct {
 }
 
 type promptState struct {
-	position, left, right int
-	query                 string
-	focused               bool
-	palette               palette
+	position int
+	query    string
+	focused  bool
+	palette  palette
 }
 
 type promptCache struct {
-	state promptState
-	text  []rune
-	width [2]int
-	rows  [2]promptProjection
+	state    promptState
+	selected [][2]int
+	text     []rune
+	width    [2]int
+	rows     [2]promptProjection
 }
 
 func (a *App) projectedPrompt(width int) promptProjection {
 	b := a.Prompt
-	left, right := b.Selection()
-	state := promptState{b.Pos, left, right, b.SearchQuery(), a.focus == "prompt" && !a.commandMode && !a.searchMode, a.palette()}
+	selected := b.Selections()
+	state := promptState{b.Pos, b.SearchQuery(), a.focus == "prompt" && !a.commandMode && !a.searchMode, a.palette()}
 	c := &a.promptCache
-	if c.state != state || !slices.Equal(c.text, b.Text) {
-		*c = promptCache{state: state, text: slices.Clone(b.Text)}
+	if c.state != state || !slices.Equal(c.selected, selected) || !slices.Equal(c.text, b.Text) {
+		*c = promptCache{state: state, selected: selected, text: slices.Clone(b.Text)}
 	}
 
 	if width < 1 {
@@ -63,7 +64,7 @@ func projectPrompt(b *vim.Buffer, width int, p palette, focused bool) promptProj
 		return out
 	}
 
-	left, right := b.Selection()
+	selected := b.Selections()
 	matches := make([]bool, len(b.Text))
 	if pattern := vim.NewPattern(b.SearchQuery()); pattern.Len() > 0 {
 		for i := range b.Text {
@@ -94,12 +95,15 @@ func projectPrompt(b *vim.Buffer, width int, p palette, focused bool) promptProj
 			cells = ansi.StringWidth(text)
 		}
 
+		for len(selected) > 0 && selected[0][1] <= position {
+			selected = selected[1:]
+		}
 		cursor := b.Pos >= position && b.Pos < end || position == end && b.Pos == position
 		if cursor {
 			out.cursorRow = len(out.rows)
 		}
 		switch {
-		case focused && cursor || left < end && right > position:
+		case focused && cursor || len(selected) > 0 && selected[0][0] < end:
 			line.WriteString(highlightRange(text, 0, cells, p.Accent, p))
 		case slices.Contains(matches[position:end], true):
 			line.WriteString(highlightRange(text, 0, cells, p.Warn, p))
