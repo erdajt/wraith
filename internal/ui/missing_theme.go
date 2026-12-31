@@ -82,7 +82,10 @@ func (a *App) themeNames() []string {
 
 // sayMissingTheme puts it behind a notice that is there, unless that one only says that all is well.
 func (a *App) sayMissingTheme() {
-	said := "no theme is called " + a.Config.Theme + ", so the terminal's colors are shown: /settings.appearance lists those there are"
+	said := "no theme is called " + a.Config.Theme + ", so the terminal's colors are shown: packages bring themes, docs/themes.md says how to add one"
+	if len(a.themeNames()) > 0 {
+		said += "; /settings.appearance lists those there are"
+	}
 	if a.themeRead.err != nil && a.themeRead.file.Name == a.Config.Theme {
 		said = "the theme " + a.Config.Theme + " cannot be read, so the terminal's colors are shown: " + clean(scriptFault(a.themeRead.err.Error()))
 	}

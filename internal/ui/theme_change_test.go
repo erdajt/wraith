@@ -131,6 +131,23 @@ wraith.commands.create("rest", function() wraith.plugins.required({}) end)`+pain
 	}
 }
 
+// TestAMissingThemeSaysWhereThemesComeFrom to somebody who has none, and names the list only where it has any.
+func TestAMissingThemeSaysWhereThemesComeFrom(t *testing.T) {
+	a := fixture(t)
+	mine := a.Config.Themes
+	for _, there := range []bool{false, true} {
+		a.Config.Theme, a.Config.Themes, a.notice = "rose-pine", nil, ""
+		if there {
+			a.Config.Themes = mine
+			a.Config.Theme = "late"
+		}
+		a.sayMissingTheme()
+		if !strings.Contains(a.notice, "docs/themes.md") || strings.Contains(a.notice, "/settings.appearance") != there {
+			t.Fatal(a.notice)
+		}
+	}
+}
+
 // TestTheSettingsListTheThemesThereAre and none, also when the chosen one is not loaded.
 func TestTheSettingsListTheThemesThereAre(t *testing.T) {
 	a := fixture(t)
