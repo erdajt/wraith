@@ -18,7 +18,7 @@ func (a *App) styleVariableSpans(expanded string, spans []variables.Span) string
 		span := spans[i]
 		start := ansi.StringWidth(string(runes[:span.Start]))
 		end := ansi.StringWidth(string(runes[:span.End]))
-		expanded = ansi.Cut(expanded, 0, start) + ink(a.Config.Palette().Variable, string(runes[span.Start:span.End])) + ansi.Cut(expanded, end, ansi.StringWidth(expanded))
+		expanded = ansi.Cut(expanded, 0, start) + ink(a.palette().Variable, string(runes[span.Start:span.End])) + ansi.Cut(expanded, end, ansi.StringWidth(expanded))
 	}
 	return expanded
 }

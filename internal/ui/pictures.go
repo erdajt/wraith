@@ -27,7 +27,7 @@ func (a *App) sendPictures() {
 	}
 	working := a.activity(a.shown).active
 	if plugin.PicturesShown() && (working || len(a.shown.Session.Messages) > 0) {
-		p := a.Config.Palette()
+		p := a.palette()
 		a.sendWorkingMark(0, p)
 		if working {
 			a.sendWorkingMark(a.workingFrame(true), p)

@@ -257,9 +257,9 @@ func (a *App) statusSnapshot() map[string]any {
 	}
 	jobs := a.commandActivity(a.shown)
 	activity := a.shown.activity(jobs)
-	p := a.Config.Palette()
+	p := a.palette()
 	background := "theme"
-	if p.BG == "" {
+	if p.Inherits() {
 		background = "inherit"
 	}
 	return map[string]any{

@@ -3,11 +3,11 @@ package ui
 import (
 	"bytes"
 	_ "embed"
-	"fmt"
 	"image"
 	"image/png"
-	"strconv"
 	"strings"
+
+	"github.com/erdajt/wraith/internal/config"
 )
 
 const (
@@ -57,17 +57,17 @@ func emblemLines(sequence, frame, columns, fade int, p palette) []string {
 	inks := [...]string{"", p.FG, p.Muted, p.Accent}
 	var foreground [4]string
 	for i := 1; i < len(inks); i++ {
-		foreground[i] = color(inks[i], false)
+		tint := inks[i]
 		if fade >= 0 {
-			full, _ := strconv.ParseUint(strings.TrimPrefix(inks[i], "#"), 16, 24)
-			back, _ := strconv.ParseUint(strings.TrimPrefix(p.Ink, "#"), 16, 24)
-			level := uint64(max(0, emblemFadeFrames-1-fade))
-			var rgb [3]uint64
-			for j, shift := range [...]uint{16, 8, 0} {
-				rgb[j] = ((full>>shift&255)*level + (back>>shift&255)*(emblemFadeFrames-1-level)) / (emblemFadeFrames - 1)
+			// what cannot be mixed fades in two steps.
+			level := max(0, emblemFadeFrames-1-fade)
+			if mixed := config.Mix(p.Ink, tint, uint64(level), emblemFadeFrames-1); mixed != "" {
+				tint = mixed
+			} else if level <= emblemFadeFrames/2 {
+				tint = p.Muted
 			}
-			foreground[i] = fmt.Sprintf("38;2;%d;%d;%d", rgb[0], rgb[1], rgb[2])
 		}
+		foreground[i] = color(tint, false)
 	}
 
 	for y := range lines {

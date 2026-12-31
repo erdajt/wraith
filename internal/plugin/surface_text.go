@@ -4,10 +4,10 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"strconv"
-	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/erdajt/wraith/internal/config"
 )
 
 // validateSurfaceLines rejects terminal controls and bounds complete lines before display storage.
@@ -58,10 +58,7 @@ func validateSurfaceSpans(lines []string, spans []SurfaceSpan) error {
 			if slices.Contains([]string{"", "bg", "fg", "muted", "accent", "second", "border", "warn", "variable", "hint_quit", "hint_refresh", "hint_cancel"}, color) {
 				continue
 			}
-			if len(color) != 7 || !strings.HasPrefix(color, "#") {
-				return fmt.Errorf("surface span %d has an invalid color", i)
-			}
-			if _, err := strconv.ParseUint(color[1:], 16, 24); err != nil {
+			if !config.ValidColor(color) {
 				return fmt.Errorf("surface span %d has an invalid color", i)
 			}
 		}

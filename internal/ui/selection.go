@@ -155,11 +155,7 @@ func (a *conversationView) selectionLine(text string, row int, p palette, lines 
 }
 
 func selectionRange(text string, start, end int, p palette) string {
-	foreground := p.BG
-	if foreground == "" {
-		foreground = "#101419"
-	}
-	style := "\x1b[" + color(foreground, false) + ";" + color(p.Second, true) + "m"
+	style := "\x1b[" + color(p.Ink, false) + ";" + color(p.Second, true) + "m"
 	return ansi.Cut(text, 0, start) + style + ansi.Strip(ansi.Cut(text, start, end)) + reset + ansi.Cut(text, end, ansi.StringWidth(text))
 }
 

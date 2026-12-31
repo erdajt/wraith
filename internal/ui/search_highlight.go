@@ -16,11 +16,7 @@ type searchSource struct {
 
 // highlightRange highlights a display-column range while retaining styles outside it.
 func highlightRange(text string, start, end int, colorValue string, p palette) string {
-	foreground := p.BG
-	if foreground == "" {
-		foreground = "#101419"
-	}
-	style := "\x1b[" + color(foreground, false) + ";" + color(colorValue, true) + "m"
+	style := "\x1b[" + color(p.Ink, false) + ";" + color(colorValue, true) + "m"
 	return ansi.Cut(text, 0, start) + style + ansi.Strip(ansi.Cut(text, start, end)) + reset + ansi.Cut(text, end, ansi.StringWidth(text))
 }
 

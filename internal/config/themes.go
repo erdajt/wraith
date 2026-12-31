@@ -1,9 +1,8 @@
 package config
 
 import (
+	"cmp"
 	"fmt"
-	"strconv"
-	"strings"
 )
 
 type Palette struct {
@@ -89,7 +88,7 @@ func BuiltinThemes() map[string]Palette {
 	}
 }
 
-// Palette resolves the selected custom or built-in palette and hint colors.
+// Palette resolves the selected palette. what it leaves out comes from its other colors.
 func (c Config) Palette() Palette {
 	p, ok := c.Themes[c.Theme]
 	if !ok {
@@ -97,35 +96,25 @@ func (c Config) Palette() Palette {
 	}
 
 	p.Tips = c.Tips
-	if p.Variable == "" {
-		p.Variable = "#73f5bd"
-	}
-	if p.HintQuit == "" {
-		p.HintQuit = "#f38ba8"
-	}
-	if p.HintRefresh == "" {
-		p.HintRefresh = "#89b4fa"
-	}
-	if p.HintCancel == "" {
-		p.HintCancel = "#f9e2af"
-	}
+	p.Variable = cmp.Or(p.Variable, p.Accent)
+	p.HintQuit = cmp.Or(p.HintQuit, p.Warn)
+	p.HintRefresh = cmp.Or(p.HintRefresh, p.Second)
+	p.HintCancel = cmp.Or(p.HintCancel, p.Warn)
+	p.UserBG = cmp.Or(p.UserBG, Mix(p.BG, p.Border, 1, 2))
 
-	if p.UserBG == "" {
-		background, _ := strconv.ParseUint(strings.TrimPrefix(p.BG, "#"), 16, 32)
-		border, _ := strconv.ParseUint(strings.TrimPrefix(p.Border, "#"), 16, 32)
-		var mixed uint64
-		for shift := uint(0); shift < 24; shift += 8 {
-			mixed |= (((background >> shift) & 255) + ((border >> shift) & 255)) / 2 << shift
-		}
-		p.UserBG = fmt.Sprintf("#%06x", mixed)
-	}
-
+	// ink is what text on a color is drawn in. the terminal's background is no color of its own to draw with.
 	p.Ink = p.BG
+	if p.BG == defaultColor {
+		p.Ink = "0"
+	}
 	if c.Appearance.Background == "inherit" {
 		p.BG = ""
 	}
 	return p
 }
+
+// Inherits reports whether what stands behind everything is the terminal's own background.
+func (p Palette) Inherits() bool { return p.BG == "" || p.BG == defaultColor }
 
 // validateThemes checks palette names and required color values.
 func (c Config) validateThemes() error {
@@ -135,13 +124,13 @@ func (c Config) validateThemes() error {
 		}
 
 		for key, value := range map[string]string{"user_bg": p.UserBG, "variable": p.Variable, "hint_quit": p.HintQuit, "hint_refresh": p.HintRefresh, "hint_cancel": p.HintCancel} {
-			if value != "" && !validColor(value) {
-				return fmt.Errorf("theme %s %s color requires #rrggbb", name, key)
+			if value != "" && !ValidColor(value) {
+				return fmt.Errorf("theme %s: %s must be #rrggbb, default or 0 to 15", name, key)
 			}
 		}
 		for _, v := range []string{p.BG, p.FG, p.Muted, p.Accent, p.Second, p.Border, p.Warn} {
-			if !validColor(v) {
-				return fmt.Errorf("theme %s requires seven #rrggbb colors", name)
+			if !ValidColor(v) {
+				return fmt.Errorf("theme %s needs bg, fg, muted, accent, second, border and warn as #rrggbb, default or 0 to 15", name)
 			}
 		}
 	}

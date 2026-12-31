@@ -7,9 +7,8 @@ import (
 	"image"
 	stdcolor "image/color"
 	"image/png"
-	"strconv"
-	"strings"
 
+	"github.com/erdajt/wraith/internal/config"
 	"github.com/erdajt/wraith/internal/plugin"
 )
 
@@ -38,7 +37,8 @@ func (a *App) workingMark(frame int, p palette) string {
 	return ink(p.FG, string(cells[0])) + ink(p.Accent, string(cells[1])) + ink(p.Muted, string(cells[2]))
 }
 
-// reuse a bounded set of image ids across themes, separate from extension placements.
+// reuse a bounded set of image ids across themes, separate from extension placements. a picture needs the colors as
+// numbers, so with one of the terminal's own the mark stays text.
 func (a *App) sendWorkingMark(frame int, p palette) {
 	colors := [3]string{p.FG, p.Muted, p.Accent}
 	if a.workingColors != colors {
@@ -58,8 +58,8 @@ func (a *App) sendWorkingMark(frame int, p palette) {
 	sprite := *part
 	sprite.Palette = stdcolor.Palette{stdcolor.Transparent}
 	for _, hex := range colors {
-		rgb, err := strconv.ParseUint(strings.TrimPrefix(hex, "#"), 16, 24)
-		if err != nil {
+		rgb, ok := config.RGB(hex)
+		if !ok {
 			return
 		}
 		sprite.Palette = append(sprite.Palette, stdcolor.RGBA{R: uint8(rgb >> 16), G: uint8(rgb >> 8), B: uint8(rgb), A: 255})

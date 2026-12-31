@@ -397,7 +397,7 @@ behind `wraith.capabilities.status`, every callback gets `ctx.status`: what a st
 | `conversation`, `session`, `title` | the id of the user's own conversation, and the id and the title of the one on screen |
 | `commands_running`, `commands_waited` | commands that still run, and those of them a turn of the assistant waits for |
 | `width`, `tips` | the terminal's columns, and whether the user wants keys named on screen |
-| `palette`, `background` | the theme's colours as hex (`bg`, `fg`, `muted`, `accent`, `second`, `border`, `warn`, `variable`), for a display that mixes its own from them, and `theme` or `inherit`: whether the theme's background is drawn or the terminal's is kept. `bg` is the theme's either way |
+| `palette`, `background` | the colours that are shown (`bg`, `fg`, `muted`, `accent`, `second`, `border`, `warn`, `variable`), for a display that mixes its own from them, and `theme` or `inherit`: whether the theme's background is drawn or the terminal's is kept. each is `#rrggbb`, or `default` or `0` to `15` for one of the terminal's own, which cannot be mixed. `bg` is the theme's background also where the terminal's is kept, and `0` for a theme that has none: draw text on a colour in it, and no background while `background` is `inherit` |
 | `values` | behind `wraith.capabilities.status_values`, what packages published: `values[package][key]` is `{ text, data, header }` |
 
 a package publishes something for others to show with `wraith.status.set(key, { text, data })` and takes it back with `wraith.status.clear(key)`:

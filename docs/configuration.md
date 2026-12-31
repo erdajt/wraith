@@ -165,7 +165,7 @@ a file that still has the old names is read as if it had the new ones, and writt
 | `threads` | 0–512; zero leaves inference threads to ollama |
 | `temperature` | 0–2 |
 | `terminal.scrollback` | 0–100000 |
-| `terminal.background`, `terminal.foreground` | `inherit`, `theme` or quoted `#rrggbb` |
+| `terminal.background`, `terminal.foreground` | `inherit`, `theme` or a quoted color: `#rrggbb`, `default` or `0` to `15` |
 | `appearance.background` | `theme` or `inherit` |
 | `leader` | `space` or one character |
 

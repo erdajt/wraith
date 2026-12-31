@@ -404,8 +404,8 @@ func (c Config) Validate() error {
 		return errors.New("terminal scrollback must be between 0 and 100000")
 	}
 	for _, color := range []string{c.Terminal.Background, c.Terminal.Foreground} {
-		if color != "inherit" && color != "theme" && !validColor(color) {
-			return errors.New("terminal colors must be inherit, theme or #rrggbb")
+		if color != "inherit" && color != "theme" && !ValidColor(color) {
+			return errors.New("terminal colors must be inherit, theme, #rrggbb, default or 0 to 15")
 		}
 	}
 
@@ -445,12 +445,6 @@ func (c Config) Validate() error {
 	}
 
 	return nil
-}
-
-// validColor reports whether a string is a supported hexadecimal color.
-func validColor(s string) bool {
-	_, ok := rgb(s)
-	return ok
 }
 
 // Encode encodes configuration in the format selected by path.

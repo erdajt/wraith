@@ -6,8 +6,8 @@ wraith = wraith or {}
 ---@field line integer zero-based
 ---@field column integer zero-based rune column, not bytes or terminal cells
 ---@class Wraith.Style
----@field foreground? string theme palette name or #rrggbb
----@field background? string theme palette name or #rrggbb
+---@field foreground? string theme palette name, #rrggbb, default or 0 to 15
+---@field background? string theme palette name, #rrggbb, default or 0 to 15
 ---@field bold? boolean
 ---@field italic? boolean
 ---@field underline? boolean

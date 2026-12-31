@@ -17,6 +17,26 @@ const reset = "\x1b[0m"
 // color writes a color as a foreground or background terminal parameter.
 func color(c string, bg bool) string { return config.ColorCode(c, bg) }
 
+// paint is the palette that is shown, with what it was made from.
+type paint struct {
+	given         palette
+	known, tips   bool
+	theme, behind string
+	colors        palette
+}
+
+// palette gives the colors that are shown. they are worked out once for each change of what they come from.
+func (a *App) palette() palette {
+	given, known := a.Config.Themes[a.Config.Theme]
+	next := paint{given: given, known: known, tips: a.Config.Tips, theme: a.Config.Theme, behind: a.Config.Appearance.Background}
+	next.colors = a.painted.colors
+	if next != a.painted {
+		next.colors = a.Config.Palette()
+		a.painted = next
+	}
+	return a.painted.colors
+}
+
 // ink wraps text in a foreground color followed by a style reset.
 func ink(c, text string) string { return "\x1b[" + color(c, false) + "m" + text + reset }
 

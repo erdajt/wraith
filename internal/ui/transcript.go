@@ -30,7 +30,7 @@ func (a *App) transcript(w int) []rendered {
 // windowTranscript renders one view without borrowing another window's navigation state. every queued row has its own
 // source line, so a cursor resting on one stays there. the rows of a message are kept until something in them changes.
 func (a *App) windowTranscript(view *conversationView, w int, focused bool) []rendered {
-	p := a.Config.Palette()
+	p := a.palette()
 	if view.surface != nil {
 		buffer := a.surfaceBuffers[view.surface.window.BufferID]
 		rows := make([]rendered, len(buffer.Lines))

@@ -20,7 +20,7 @@ type paper struct {
 // questionFrame draws what a package asks: its title, as much of what the choice is about as the screen has room for,
 // and the choices, which stay in view.
 func (a *App) questionFrame() []string {
-	p, m, d := a.Config.Palette(), a.popup, a.asking()
+	p, m, d := a.palette(), a.popup, a.asking()
 	w, h := min(a.width-6, 110), min(a.height-2, 40)
 	inner := w - 4
 	content := []string{bold(p.Warn, ansi.Truncate(clean(m.Title), inner, "…")), ""}

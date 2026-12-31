@@ -94,9 +94,11 @@ wraith.buffers.set_spans(buffer, {
 
 columns count Unicode runes, not bytes or terminal cells. spans are half-open and must stay within existing text. rendering expands partial combining or joined grapheme ranges to whole display cells. later overlapping spans take precedence. tabs occupy four-column stops while the canonical text retains its tab rune.
 
-styles support `foreground`, `background`, `bold`, `italic` and `underline`. colors accept `#rrggbb`, an empty inherited value, or these theme keys:
+styles support `foreground`, `background`, `bold`, `italic` and `underline`. colors accept `#rrggbb`, `default` or `"0"` to `"15"` for the terminal's own, an empty inherited value, or these theme keys:
 
 `bg`, `fg`, `muted`, `accent`, `second`, `border`, `warn`, `variable`, `hint_quit`, `hint_refresh`, `hint_cancel`.
+
+as a foreground, `bg` is what text on a color is drawn in, also where the theme draws no background of its own. text whose style names no background stands on the one of the theme.
 
 buffer lines must contain valid UTF-8. newlines separate lines; tabs are allowed within them. raw terminal escape sequences and other controls are rejected. managed process and filesystem APIs preserve bytes. call `wraith.ui.decode(bytes)` explicitly before displaying binary output; it replaces invalid UTF-8 and removes controls except tabs and newlines. it does not interpret terminal escape sequences as styling.
 

@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"cmp"
 	"strings"
 
 	"github.com/charmbracelet/x/ansi"
@@ -134,7 +133,7 @@ func (a *App) drawConversations(rows []string, p palette) bool {
 
 		a.overlay(rows, frame, place.x, place.y)
 		if label, x, y := a.unseenMark(place); label != "" {
-			a.overlay(rows, []string{"\x1b[0;" + color(cmp.Or(p.Ink, "#000000"), false) + ";" + color(p.Accent, true) + ";1m" + label + reset}, x, y)
+			a.overlay(rows, []string{"\x1b[0;" + color(p.Ink, false) + ";" + color(p.Accent, true) + ";1m" + label + reset}, x, y)
 		}
 
 		border := p.Border

@@ -8,7 +8,7 @@ type SurfacePosition struct {
 	Column int `json:"column"`
 }
 
-// SurfaceStyle selects theme colors or explicit rgb colors without terminal escape sequences.
+// SurfaceStyle selects theme colors or explicit colors without terminal escape sequences.
 type SurfaceStyle struct {
 	Foreground string `json:"foreground,omitempty"`
 	Background string `json:"background,omitempty"`

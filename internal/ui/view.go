@@ -28,7 +28,7 @@ func (a *App) view() string {
 	defer a.finishMouseFrame()
 	a.lastEmblem = emblemOrigin{}
 	defer a.reconcileEmblem()
-	p := a.Config.Palette()
+	p := a.palette()
 	if a.width < 50 || a.height < 18 {
 		return "wraith needs a terminal at least 50 columns × 18 rows.\nresize the terminal" + tip(" · ", a.Config.Keys["quit"]+" quit", p)
 	}

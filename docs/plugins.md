@@ -114,7 +114,7 @@ wraith.theme.register("night", {
 wraith.theme.use("night")
 ```
 
-optional palette fields are `user_bg`, `variable`, `hint_quit`, `hint_refresh` and `hint_cancel`. colors use `#rrggbb`. [theme settings](themes.md) cover inherited backgrounds. fonts and numerical opacity remain properties of the host terminal.
+optional palette fields are `user_bg`, `variable`, `hint_quit`, `hint_refresh` and `hint_cancel`. colors are `#rrggbb`, or `default` or `"0"` to `"15"` for the terminal's own. [theme settings](themes.md) cover inherited backgrounds. fonts and numerical opacity remain properties of the host terminal.
 
 ## mappings and commands
 

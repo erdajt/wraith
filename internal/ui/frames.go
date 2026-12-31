@@ -17,7 +17,7 @@ func (a *App) menuFrame() []string {
 		return a.questionFrame()
 	}
 
-	p := a.Config.Palette()
+	p := a.palette()
 	m := a.popup
 	w := min(a.width-6, 90)
 	height := min(a.height-8, 18)
@@ -112,7 +112,7 @@ func frame(content []string, w int, p palette, inherit bool, fg, bg string) []st
 
 // shellLines draws a shell's screen for a window's inside, under what ended it.
 func (a *App) shellLines(pane *pane, w, h int, focused bool) []string {
-	p := a.Config.Palette()
+	p := a.palette()
 	cfg := a.Config.Terminal
 	fg, bg := "", ""
 	if cfg.Foreground == "theme" {

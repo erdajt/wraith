@@ -37,7 +37,7 @@ type promptCache struct {
 func (a *App) projectedPrompt(width int) promptProjection {
 	b := a.Prompt
 	left, right := b.Selection()
-	state := promptState{b.Pos, left, right, b.SearchQuery(), a.focus == "prompt" && !a.commandMode && !a.searchMode, a.Config.Palette()}
+	state := promptState{b.Pos, left, right, b.SearchQuery(), a.focus == "prompt" && !a.commandMode && !a.searchMode, a.palette()}
 	c := &a.promptCache
 	if c.state != state || !slices.Equal(c.text, b.Text) {
 		*c = promptCache{state: state, text: slices.Clone(b.Text)}

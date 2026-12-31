@@ -89,7 +89,7 @@
 ---@field title string
 ---@field width integer the terminal's columns
 ---@field tips boolean whether the user wants key tips drawn
----@field palette table<string, string> the theme's colours as hex: bg, fg, muted, accent, second, border, warn, variable
+---@field palette table<string, string> the colours shown, each #rrggbb, default or 0 to 15: bg, fg, muted, accent, second, border, warn, variable
 ---@field background 'theme'|'inherit' whether the theme's background is drawn or the terminal's is kept
 ---@field commands_running integer the commands that still run, in the background or with a turn waiting
 ---@field commands_waited integer those of them a turn of the assistant waits for

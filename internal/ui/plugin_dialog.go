@@ -147,7 +147,7 @@ func (a *App) editInput(b *vim.Buffer, k tea.KeyMsg) tea.Cmd {
 
 // pluginDialogFrame uses the generic buffer renderer for input, cursor and selection styling.
 func (a *App) pluginDialogFrame() []string {
-	d, p := a.pluginDialog, a.Config.Palette()
+	d, p := a.pluginDialog, a.palette()
 	w, h := max(4, min(a.width-6, 90)), max(1, min(a.height-8, 18))
 	hints := "j/k move · / search · enter select · esc close"
 	if d.spec.Kind == "input" {

@@ -28,7 +28,7 @@ normal mode is an ordinary read-only buffer that rift swaps into the shell's win
 
 `inherit` emits the terminal's default background or foreground. wraith clears the app content underneath the shell before drawing it. if your host terminal makes its default background transparent, the wallpaper can show through. an opaque host terminal remains opaque.
 
-`theme` uses the active wraith palette. an explicit `#rrggbb` color is also accepted. ansi palette colors from shell applications use the host terminal's palette; explicit truecolor output retains the application's requested colors.
+`theme` uses the active wraith palette. an explicit `#rrggbb` color is also accepted, and so are `default` and `0` to `15` for the terminal's own. ansi palette colors from shell applications use the host terminal's palette; explicit truecolor output retains the application's requested colors.
 
 fonts, font size, opacity, blur and wallpaper compositing belong to the host terminal and compositor. a text-mode application cannot select a different font or force real per-window opacity. configure those in ghostty, kitty, wezterm or your terminal's settings. wraith does not pretend that a black background is transparency.
 

@@ -14,7 +14,7 @@ func (a *App) completionFrame() []string {
 		return nil
 	}
 	_, prefix, _ := a.commandDraft()
-	p := a.Config.Palette()
+	p := a.palette()
 	w := min(a.mainWidth()-4, 72)
 	if len(choices) == 0 {
 		return []string{base(p, ink(p.Muted, "  no matching commands"), w)}

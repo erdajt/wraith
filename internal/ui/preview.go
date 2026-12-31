@@ -176,7 +176,7 @@ func (p *preview) cursorRow() int {
 }
 
 func (a *App) previewFrame(m *menu) []string {
-	palette := a.Config.Palette()
+	palette := a.palette()
 	p := m.Preview
 	w, height := a.width, max(1, a.height-3)
 	title := m.Title

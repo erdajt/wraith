@@ -79,3 +79,21 @@ func TestHintColorsSupportExistingAndCustomPalettes(t *testing.T) {
 		*field = previous
 	}
 }
+
+// TestAPaletteOfTheTerminalsColorsIsWhole without a color of another theme in it, whatever stands behind it.
+func TestAPaletteOfTheTerminalsColorsIsWhole(t *testing.T) {
+	c := Default()
+	c.Themes = map[string]Palette{"mine": {BG: "default", FG: "default", Muted: "8", Accent: "6", Second: "5", Border: "8", Warn: "3"}}
+	c.Theme = "mine"
+	if err := c.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	p := c.Palette()
+	if p.Ink != "0" || p.UserBG != "" || p.Variable != "6" || p.HintQuit != "3" || p.HintRefresh != "5" || p.HintCancel != "3" || !p.Inherits() {
+		t.Fatalf("resolved to %+v", p)
+	}
+	c.Appearance.Background = "inherit"
+	if p := c.Palette(); p.BG != "" || p.Ink != "0" {
+		t.Fatalf("inherited as %+v", p)
+	}
+}

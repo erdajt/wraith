@@ -162,6 +162,7 @@
 ---@field token_field? string
 ---@field extra? table<string, Wraith.JSON>
 
+-- every color is #rrggbb, or default or 0 to 15 for one of the terminal's own.
 ---@class Wraith.Palette
 ---@field user_bg? string
 ---@field hint_quit? string

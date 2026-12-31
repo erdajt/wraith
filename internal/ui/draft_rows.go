@@ -73,7 +73,7 @@ func (a *App) openDraft(ref draftRef) bool {
 }
 
 func (a *App) draftRows(d *draftStream, s draftSource, index, width int) []rendered {
-	p := a.Config.Palette()
+	p := a.palette()
 	status := d.status
 	if status == "" {
 		status = "generating"

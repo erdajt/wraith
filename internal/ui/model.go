@@ -168,6 +168,7 @@ type App struct {
 	picturesSent           map[int]bool
 	picturesOf             *plugin.Runtime
 	workingColors          [3]string
+	painted                paint
 	lastEmblem             emblemOrigin
 	handoff                *emblemHandoff
 	home                   *conversation

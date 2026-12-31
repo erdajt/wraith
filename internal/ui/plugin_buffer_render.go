@@ -70,27 +70,14 @@ func styledSurfaceLine(line string, row int, spans []plugin.SurfaceSpan, p palet
 
 // surfaceStyle converts a validated typed style into renderer-owned escape sequences.
 func surfaceStyle(text string, style plugin.SurfaceStyle, p palette) string {
-	colors := map[string]string{
-		"bg": p.BG, "fg": p.FG, "muted": p.Muted, "accent": p.Accent,
-		"second": p.Second, "border": p.Border, "warn": p.Warn, "variable": p.Variable,
-		"hint_quit": p.HintQuit, "hint_refresh": p.HintRefresh, "hint_cancel": p.HintCancel,
+	foreground, background := p.FG, p.BG
+	if style.Foreground == "bg" {
+		foreground = p.Ink
+	} else if style.Foreground != "" {
+		foreground = themed(style.Foreground, p)
 	}
-	foreground := p.FG
-	if style.Foreground != "" {
-		foreground = style.Foreground
-		if resolved, ok := colors[foreground]; ok {
-			foreground = resolved
-		}
-		if style.Foreground == "bg" && foreground == "" {
-			foreground = p.Ink
-		}
-	}
-	background := p.BG
 	if style.Background != "" {
-		background = style.Background
-		if resolved, ok := colors[background]; ok {
-			background = resolved
-		}
+		background = themed(style.Background, p)
 	}
 
 	codes := []string{"0", color(foreground, false)}
@@ -108,6 +95,35 @@ func surfaceStyle(text string, style plugin.SurfaceStyle, p palette) string {
 		codes = append(codes, "4")
 	}
 	return "\x1b[" + strings.Join(codes, ";") + "m" + text + reset
+}
+
+// themed gives the color a typed style names, which may be a color itself.
+func themed(name string, p palette) string {
+	switch name {
+	case "bg":
+		return p.BG
+	case "fg":
+		return p.FG
+	case "muted":
+		return p.Muted
+	case "accent":
+		return p.Accent
+	case "second":
+		return p.Second
+	case "border":
+		return p.Border
+	case "warn":
+		return p.Warn
+	case "variable":
+		return p.Variable
+	case "hint_quit":
+		return p.HintQuit
+	case "hint_refresh":
+		return p.HintRefresh
+	case "hint_cancel":
+		return p.HintCancel
+	}
+	return name
 }
 
 // surfaceLineCoordinates shares grapheme and safe display cells between styles and actions.
