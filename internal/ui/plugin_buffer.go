@@ -29,15 +29,24 @@ func (a *App) pluginBufferKey(k tea.KeyMsg) tea.Cmd {
 		}
 		return nil
 	}
-	before := b.String()
 	if b.Mode != "insert" && b.Mode != "search" && turnsPage(key) {
-		view.reader.key(k, max(1, a.chatHeight()-2))
-	} else {
-		text := ""
-		if k.Type == tea.KeyRunes || k.Type == tea.KeySpace {
-			text = string(k.Runes)
-		}
-		b.Key(key, text)
+		view.reader.Follow = false
+		key = pageStep(b, key, max(1, a.chatHeight()-2))
+	}
+	text := ""
+	if k.Type == tea.KeyRunes || k.Type == tea.KeySpace {
+		text = string(k.Runes)
+	}
+	return a.editBuffer(view, buffer, key, text)
+}
+
+// editBuffer applies one key to a buffer that can be changed and publishes the text it leaves.
+func (a *App) editBuffer(view *surfaceView, buffer plugin.SurfaceBuffer, key, text string) tea.Cmd {
+	b := view.reader.Buffer
+	before := b.String()
+	b.Key(key, text)
+	if b.Notice != "" {
+		a.notice = b.Notice
 	}
 	if b.String() != before {
 		mutation := plugin.SurfaceMutation{Operation: "buffer.set_lines", ID: buffer.ID, Owner: buffer.Owner, Expected: buffer.Revision, Start: 0, End: len(buffer.Lines), Lines: strings.Split(b.String(), "\n")}

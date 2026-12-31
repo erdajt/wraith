@@ -8,7 +8,8 @@ import (
 	"unicode/utf8"
 )
 
-// Key applies one key. everything typed in insert mode is one step of undo with the change that began it.
+// Key applies one key, or with the key : and the text of a command line the substitution that is. everything typed in
+// insert mode is one step of undo with the change that began it.
 func (b *Buffer) Key(key, text string) {
 	// insert mode may have ended without a key
 	if b.Mode != "insert" {
@@ -16,6 +17,13 @@ func (b *Buffer) Key(key, text string) {
 	}
 	if key == "." && b.Mode == "normal" && b.Pending == "" {
 		b.repeat()
+		return
+	}
+	b.Notice = ""
+	if key == ":" && len(text) > 1 && b.Mode != "insert" && b.Mode != "search" && b.Pending == "" {
+		b.Yanked, b.recording = false, false
+		b.substitute(text)
+		b.step = 0
 		return
 	}
 	b.record(key, text)

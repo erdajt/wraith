@@ -27,9 +27,8 @@ func (a *App) keyDefault(k tea.KeyMsg) tea.Cmd {
 			a.openLeader("")
 			return nil
 		}
-		if b.Mode == "normal" && b.Pending == "" && key == ":" {
-			a.commandMode, a.command = true, ""
-			a.completionQuery, a.completionIndex = "", 0
+		if key == ":" && opensCommands(b) {
+			a.openCommandLine(b.Mode)
 			return nil
 		}
 		if b.Mode == "normal" && b.Pending == "" && key == "q" {
@@ -67,10 +66,12 @@ func (a *App) keyDefault(k tea.KeyMsg) tea.Cmd {
 		return nil
 	}
 
-	if (a.focus == "chat" || a.Prompt.Mode == "normal") && a.chatMotionPending == "" && a.Prompt.Pending == "" && key == ":" {
-		a.commandMode = true
-		a.command = ""
-		a.completionQuery, a.completionIndex = "", 0
+	if key == ":" && a.chatMotionPending == "" && (a.focus == "chat" && a.Prompt.Pending == "" || a.focus != "chat" && opensCommands(a.Prompt)) {
+		mode := a.Prompt.Mode
+		if a.focus == "chat" {
+			mode = ""
+		}
+		a.openCommandLine(mode)
 		return nil
 	}
 
@@ -84,18 +85,24 @@ func (a *App) keyDefault(k tea.KeyMsg) tea.Cmd {
 // promptInput applies native editing and clipboard changes without submitting the draft.
 func (a *App) promptInput(k tea.KeyMsg) tea.Cmd {
 	a.mouseSelection = nil
-	a.promptScroll = promptScroll{}
-
 	key := k.String()
 	text := ""
 	if k.Type == tea.KeyRunes || k.Type == tea.KeySpace {
 		text = string(k.Runes)
 	}
-	a.inputIndex = -1
 	if turnsPage(key) && a.Prompt.Mode != "insert" && a.Prompt.Mode != "search" {
 		key = pageStep(a.Prompt, key, a.geometry().input.height)
 	}
+	return a.promptKey(key, text)
+}
+
+// promptKey applies one key to the draft and copies what it yanks.
+func (a *App) promptKey(key, text string) tea.Cmd {
+	a.promptScroll, a.inputIndex = promptScroll{}, -1
 	a.Prompt.Key(key, text)
+	if a.Prompt.Notice != "" {
+		a.notice = a.Prompt.Notice
+	}
 	if a.Prompt.Yanked && len(a.Prompt.Register) > 0 {
 		return a.copyYanked(a.Prompt)
 	}

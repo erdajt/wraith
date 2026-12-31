@@ -98,3 +98,48 @@ func TestAPreviewNamesCommandModeInItsLastRow(t *testing.T) {
 		}
 	}
 }
+
+// TestSubstitutionRunsWhereTheFocusIs on the draft, a selection of it and a buffer, says what it did and is undone at
+// once. text that cannot be changed stays.
+func TestSubstitutionRunsWhereTheFocusIs(t *testing.T) {
+	a := pluginFixture(t, "")
+	a.focus = "prompt"
+	a.Prompt.Set("a b a\na b\na")
+	line := func(keys string) {
+		presses(a, strings.Split(keys, "")...)
+		presses(a, "enter")
+	}
+
+	presses(a, "esc")
+	line(":%s/a b/x y/")
+	if a.Prompt.String() != "x y a\nx y\na" || a.notice != "2 changes on 2 lines" || a.commandMode {
+		t.Fatalf("left %q: %s", a.Prompt.String(), a.notice)
+	}
+	if presses(a, "u"); a.Prompt.String() != "a b a\na b\na" {
+		t.Fatalf("undo left %q", a.Prompt.String())
+	}
+	line("ggVj:s/a/c/g")
+	if a.Prompt.String() != "c b c\nc b\na" || a.notice != "3 changes on 2 lines" || a.Prompt.Mode != "normal" {
+		t.Fatalf("the selection became %q in %s: %s", a.Prompt.String(), a.Prompt.Mode, a.notice)
+	}
+	line(":s/z//")
+	if a.notice != "not found: z" {
+		t.Fatalf("a pattern that is not there said %q", a.notice)
+	}
+
+	for _, editable := range []bool{true, false} {
+		buffer := surfaceFixture(t, a, editable)
+		surfaceWindowFixture(t, a, buffer.ID, true)
+		line(":%s/st$/ST/")
+		want := "first"
+		if editable {
+			want = "firST"
+		}
+		if got := a.surfaceBuffers[buffer.ID].Lines[0]; got != want || !editable && !strings.Contains(a.notice, "cannot be changed") {
+			t.Fatalf("a buffer that is editable: %t has %q: %s", editable, got, a.notice)
+		}
+	}
+	if a.Prompt.String() != "c b c\nc b\na" {
+		t.Fatalf("the draft changed with a buffer: %q", a.Prompt.String())
+	}
+}

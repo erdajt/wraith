@@ -1,6 +1,10 @@
 package ui
 
-import "strings"
+import (
+	"strings"
+
+	"github.com/erdajt/wraith/internal/vim"
+)
 
 type commandSpec struct {
 	Name, Description string
@@ -77,7 +81,7 @@ func (a *App) commandDraft() (text, prefix string, active bool) {
 // completions resolves visible command choices and a valid selection index.
 func (a *App) completions() ([]commandSpec, int, bool) {
 	query, _, active := a.commandDraft()
-	if !active || strings.ContainsRune(query, '\t') {
+	if !active || strings.ContainsRune(query, '\t') || a.commandMode && (query == "'<,'>" || vim.Substitutes(query)) {
 		return nil, 0, false
 	}
 	matches := a.pluginCommands(query)

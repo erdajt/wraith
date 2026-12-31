@@ -1,6 +1,8 @@
 package ui
 
 import (
+	"strings"
+
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/erdajt/wraith/internal/vim"
@@ -55,9 +57,40 @@ func (a *App) laidOver() *vim.Buffer {
 	return nil
 }
 
+// opensCommands reports whether : begins a command in a buffer.
+func opensCommands(b *vim.Buffer) bool {
+	return b.Pending == "" && (b.Mode == "normal" || strings.HasPrefix(b.Mode, "visual"))
+}
+
+// openCommandLine begins to ask for a command, with the lines of a selection as its range.
+func (a *App) openCommandLine(mode string) {
+	a.commandMode, a.command = true, ""
+	if strings.HasPrefix(mode, "visual") {
+		a.command = "'<,'>"
+	}
+	a.completionQuery, a.completionIndex = "", 0
+}
+
+// substitute runs a line such as %s/old/new/g on the draft or the buffer that has the focus.
+func (a *App) substitute(line string) tea.Cmd {
+	a.commandMode, a.command = false, ""
+	if view := a.focusedSurfaceView(); view != nil {
+		if buffer := a.surfaceBuffers[view.window.BufferID]; buffer.Editable {
+			return a.editBuffer(view, buffer, ":", line)
+		}
+	} else if a.focus != "chat" {
+		return a.promptKey(":", line)
+	}
+	a.notice = "this text cannot be changed · :s works in the draft and in buffers for editing"
+	return nil
+}
+
 // commandKey is one key in command mode: a command after :, or a search of the conversation after /.
 func (a *App) commandKey(k tea.KeyMsg) tea.Cmd {
 	key := k.String()
+	if a.commandMode && key == "enter" && vim.Substitutes(a.command) {
+		return a.substitute(a.command)
+	}
 	if a.commandMode {
 		if cmd, handled := a.completionKey(k); key != "esc" && handled {
 			return cmd

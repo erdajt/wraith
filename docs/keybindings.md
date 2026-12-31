@@ -66,6 +66,7 @@ recall is scoped to the launch directory. moving past the newest recalled entry 
 | `ctrl+v` | select a block of columns; `$` takes every line to its end, `o` and `O` go to the other corner and the other side. `d`, `c`, `r`, `~`, `>` and `<` change it on each line, `D` and `C` to the end of the lines |
 | `I`, `A` in a block | type before or behind it on each line, once escape ends typing; `I` leaves out lines that end before the block, and `A` fills them up with blanks |
 | `y`, `p`, `P` with a block | copy it, and put it beside what is there, one line under the other; over a block, text from one line goes on each of its lines |
+| `:s/old/new/` | replace the first match on the line, see [substitution](#substitution) |
 | `>>`, `<<` | indent lines by four spaces or back; `>` and `<` also take motions and text objects, and a selection, where a count says how often |
 | `x`, `X`, `s`, `S`, `r` | remove, substitute or replace text |
 | `J`, `~` | join lines with one space, or change case |
@@ -74,7 +75,19 @@ recall is scoped to the launch directory. moving past the newest recalled entry 
 | `u`, `ctrl+r` | undo or redo; a change and all the text typed with it are one step, a cursor key while typing begins another |
 | `p`, `P` | paste the internal register after or before the cursor, or in the place of a selection, which `p` takes into the register |
 
-read-only buffers accept navigation, text objects and yanks, not destructive edits. in the conversation text objects follow `y`: `i` in its visual selection goes to the prompt. `;` and `,` repeat the last character search of the window there; `*` and `#` belong to the prompt and to buffers. a leader set to one of these keys keeps it. this is a documented modal editor, not a complete vim implementation. use the external editor for plugins, macros, marks, named registers and `:s`. a block counts characters, as `j` and `k` do: beside tabs and wide characters its edge is not straight. the conversation has no blocks, and neither `J` nor `gv` is one of its keys. `.` forgets a change that something else than your keys interrupted, such as a recalled prompt or a completion.
+read-only buffers accept navigation, text objects and yanks, not destructive edits. in the conversation text objects follow `y`: `i` in its visual selection goes to the prompt. `;` and `,` repeat the last character search of the window there; `*` and `#` belong to the prompt and to buffers. a leader set to one of these keys keeps it. this is a documented modal editor, not a complete vim implementation. use the external editor for plugins, macros, marks and named registers. a block counts characters, as `j` and `k` do: beside tabs and wide characters its edge is not straight. the conversation has no blocks, and neither `J` nor `gv` is one of its keys. `.` forgets a change that something else than your keys interrupted, such as a recalled prompt or a completion.
+
+### substitution
+
+`:s/old/new/` works in the draft and in buffers for editing, on the line of the cursor or on a range before the `s`: `%` for all lines, `3`, `2,5`, `.`, `$`, `.,$` and `-1,+2`. with a selection `:` begins with `'<,'>`, its lines. any mark that is no letter, digit, blank or one of `- . _ ! " | \` can take the place of `/`. all changes are one step of undo, `.` does not repeat them, and the row for notices says how many there were.
+
+| part | what is read |
+| --- | --- |
+| flags | `g` all matches on a line, `i` without regard to case, `I` with it, `n` only count |
+| pattern | as in vim: `\(` `\)` `\\|` `\+` `\=` `\{1,3}` `\{-}` `\<` `\>` `\s` `\d` `\w` `\n` and sets such as `[a-z]`; `\c` ignores case. after `\v` it is a regular expression of go. an empty one is the last search |
+| replacement | `&` or `\0` the match, `\1` to `\9` its groups, `\r` a line break, `\t` a tab |
+
+case matters here, other than in a search. `\<` and `\>` know ascii words only. lookaround, `\zs`, `\ze`, back references in a pattern, `\=`, `\u` and the flag `c` are not supported and say so.
 
 ## conversation
 

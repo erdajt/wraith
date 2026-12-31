@@ -16,6 +16,8 @@ type history struct {
 }
 
 type Buffer struct {
+	// Notice is what the last command line after : did, or why it did nothing
+	Notice             string
 	Yanked             bool
 	YankStart, YankEnd int
 	Text               []rune
