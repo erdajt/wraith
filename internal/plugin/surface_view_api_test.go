@@ -126,3 +126,20 @@ assert(#wraith.regions.get(id).links == 0)
 		t.Fatalf("invalid link publication changed committed regions or leaked reservations: %+v", regions)
 	}
 }
+
+// TestARegionTakesNothingFromTheSpansBefore draws a frame over another one: what a span leaves out is not what the span
+// at its place had before, and only a frame that names no spans keeps them.
+func TestARegionTakesNothingFromTheSpansBefore(t *testing.T) {
+	openTestRuntime(t, `
+local function span(style)
+	return { start = { line = 0, column = 0 }, ["end"] = { line = 0, column = 4 }, style = style }
+end
+local id = wraith.regions.create({ slot = "footer", lines = { "mode" }, spans = { span({ background = "accent", bold = true }) } })
+wraith.regions.set(id, { lines = { "auto" }, spans = { span({ foreground = "muted" }) } })
+wraith.regions.set(id, { lines = { "next" } })
+local style = wraith.regions.get(id).spans[1].style
+assert(style.foreground == "muted" and not style.background and not style.bold)
+wraith.regions.set(id, { spans = {} })
+assert(#wraith.regions.get(id).spans == 0)
+`)
+}

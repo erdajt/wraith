@@ -36,7 +36,17 @@ func (e *engine) installRegions(api *lua.LTable) {
 			}
 			mutation := SurfaceMutation{Operation: "region." + kind, ID: id, Expected: region.Revision}
 			if kind == "set" {
+				// a list decodes into the entries that are there, which would keep what the new ones leave out.
+				spans, links := region.Spans, region.Links
+				region.Spans, region.Links = nil, nil
 				decodeTypedValue(L, L.CheckTable(2), &region)
+				if region.Spans == nil {
+					region.Spans = spans
+				}
+				if region.Links == nil {
+					region.Links = links
+				}
+
 				e.checkRegionActions(region)
 				mutation.Region = &region
 				mutation.Latest = L.Get(3) == lua.LNil
