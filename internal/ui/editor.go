@@ -326,7 +326,7 @@ func (a *App) applyEditedText(m editedMsg, text string, saved bool, err error) (
 			a.notice = "persistent instructions exceed 64 kib"
 			return nil, applied
 		}
-		if err = fsutil.Bytes(filepath.Join(a.Paths.Config, "instructions.md"), []byte(text)); err != nil {
+		if err = fsutil.Linked(filepath.Join(a.Paths.Config, "instructions.md"), []byte(text)); err != nil {
 			a.notice = err.Error()
 			return nil, applied
 		}

@@ -4,7 +4,7 @@ settings live in `~/.config/wraith/config.yaml`, or `$XDG_CONFIG_HOME/wraith/con
 
 `/settings` groups values into model, execution, context, appearance, terminals, keys/editor and packages categories. `/settings.appearance` opens one directly. press `?` on a setting for its detailed explanation, enter to choose a value, or `e` to edit the complete file. invalid saved edits remain in a recovery file and do not replace the active configuration; neither do edits of a file that changed on disk meanwhile.
 
-the editor opens `config.yaml` as it stands, and what you save is written exactly as you wrote it, with its comments and its order. changing a single setting, from the menu or with `/set`, writes the whole file anew and drops comments and order.
+the editor opens `config.yaml` as it stands, and what you save is written exactly as you wrote it, with its comments and its order. changing a single setting, from the menu or with `/set`, writes the whole file anew and drops comments and order. where `config.yaml` or `instructions.md` is a link, wraith writes the file it leads to and the link stays; a link into a folder that is not there is an error.
 
 ```text
 /set editor ["nvim"]

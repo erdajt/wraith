@@ -281,7 +281,7 @@ func Save(path string, c Config) error {
 }
 
 // SaveText atomically writes a text that Parse accepted, as it stands. a file of an earlier version is kept beside it
-// first, unless the text names that version too.
+// first, unless the text names that version too. a link to the file stays one.
 func SaveText(path string, text []byte) error {
 	next := struct{ Version int }{Default().Version}
 	if err := yaml.Unmarshal(text, &next); err != nil {
@@ -290,7 +290,7 @@ func SaveText(path string, text []byte) error {
 	if err := keepEarlier(path, next.Version); err != nil {
 		return err
 	}
-	return fsutil.Bytes(path, text)
+	return fsutil.Linked(path, text)
 }
 
 // keepEarlier copies a file of an earlier version to the name with that version behind it, unless there is one.

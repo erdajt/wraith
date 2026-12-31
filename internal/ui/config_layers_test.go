@@ -2,6 +2,7 @@ package ui
 
 import (
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -158,5 +159,53 @@ func TestTheEditorWritesAMissingConfiguration(t *testing.T) {
 	}
 	if opened, err := os.ReadFile(a.editorFile.Path); err != nil || string(opened) != string(written) || len(opened) == 0 {
 		t.Fatalf("the editor got %q, %v", opened, err)
+	}
+}
+
+// TestALinkedFileOfTheConfigurationStaysLinked whichever way it is saved.
+func TestALinkedFileOfTheConfigurationStaysLinked(t *testing.T) {
+	for name, save := range map[string]func(a *App) string{
+		"config.yaml": func(a *App) string {
+			a.settingMenu("edit")
+			if err := os.WriteFile(a.editorFile.Path, []byte("# edited\ntips: true\n"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			saves(t, a, editedMsg{Kind: "config", File: a.editorFile})
+			return "# edited"
+		},
+		"config.yaml by /set": func(a *App) string { a.set("threads", "3"); return "threads: 3" },
+		"instructions.md": func(a *App) string {
+			a.runCommand("instructions")
+			if err := os.WriteFile(a.editorFile.Path, []byte("be brief\n"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			saves(t, a, editedMsg{Kind: "instructions", File: a.editorFile})
+			return "be brief"
+		},
+		"instructions.md by /remember": func(a *App) string { a.runCommand("remember use tabs"); return "use tabs" },
+	} {
+		t.Run(name, func(t *testing.T) {
+			a := fixture(t)
+			file, _, _ := strings.Cut(name, " ")
+			target, link := filepath.Join(t.TempDir(), "mine"), filepath.Join(a.Paths.Config, file)
+			if err := os.WriteFile(target, []byte("# mine\n"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if file == "config.yaml" {
+				if err := os.WriteFile(target, []byte("tips: true\n"), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := os.Symlink(target, link); err != nil {
+				t.Fatal(err)
+			}
+			want := save(a)
+			if to, _ := os.Readlink(link); to != target {
+				t.Fatalf("the link leads to %q: %s", to, a.notice)
+			}
+			if text, err := os.ReadFile(target); err != nil || !strings.Contains(string(text), want) {
+				t.Fatalf("the file holds %q, %v: %s", text, err, a.notice)
+			}
+		})
 	}
 }

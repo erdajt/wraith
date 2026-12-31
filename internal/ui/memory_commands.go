@@ -27,7 +27,7 @@ func (a *App) memoryCommand(name, arg string) tea.Cmd {
 			a.notice = "persistent instructions exceed 64 kib"
 			return nil
 		}
-		if err := fsutil.Bytes(filepath.Join(a.Paths.Config, "instructions.md"), []byte(next)); err != nil {
+		if err := fsutil.Linked(filepath.Join(a.Paths.Config, "instructions.md"), []byte(next)); err != nil {
 			a.notice = err.Error()
 		} else {
 			a.Instructions = next

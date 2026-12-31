@@ -2,6 +2,7 @@ package fsutil
 
 import (
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -54,6 +55,34 @@ func Bytes(path string, data []byte) error {
 		_, err := w.Write(data)
 		return err
 	})
+}
+
+// Linked replaces a file as Bytes does. where path is a link, the file it leads to is written and the link stays; one
+// that leads into a folder that is not there is an error.
+func Linked(path string, data []byte) error {
+	link := path
+	for range 40 {
+		info, err := os.Lstat(path)
+		if err != nil || info.Mode()&os.ModeSymlink == 0 {
+			return Bytes(path, data)
+		}
+
+		target, err := os.Readlink(path)
+		if err != nil {
+			return err
+		}
+		folder, err := filepath.EvalSymlinks(filepath.Dir(path))
+		if err != nil {
+			return err
+		}
+		if path = target; !filepath.IsAbs(target) {
+			path = filepath.Join(folder, target)
+		}
+		if _, err := os.Stat(filepath.Dir(path)); err != nil {
+			return fmt.Errorf("%s is a link to %s: %w", link, path, err)
+		}
+	}
+	return fmt.Errorf("%s: too many links", link)
 }
 
 var ErrTooLarge = errors.New("file exceeds size limit")
