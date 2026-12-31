@@ -419,7 +419,7 @@ the lock selects the graph in one atomic rename:
 
 canceling stops managed work and waits for process reaping before deciding its outcome. if publication already won, status remains `installed`. if its outcome cannot be proved, status is `uncertain`; inspect the lock and recovery report before creating another plan. there is no automatic retry of an uncertain publication.
 
-after confirmed publication, cleanup removes only that operation's private staging directory and baseline, plus the unused restore candidate. cleanup errors or cancellation preserve the installed generation and add `cleanup_warning`. conflict, failure and uncertain publication preserve private artifacts for inspection. cleanup never deletes immutable objects or the lock guard.
+after confirmed publication, cleanup removes only that operation's private staging directory and baseline, plus the unused restore candidate. cleanup errors or cancellation preserve the installed generation and add `cleanup_warning`. an operation that fails or is cancelled before publication removes its private files too, and every cleanup takes the ones along that a killed operation left more than a day ago. conflict and uncertain publication preserve private artifacts for inspection. cleanup never deletes immutable objects or the lock guard.
 
 ## status and recovery
 

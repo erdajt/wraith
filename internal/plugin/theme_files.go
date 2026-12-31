@@ -126,7 +126,8 @@ func themeName(name string) bool {
 	return len(name) > 0 && len(name) <= 80 && utf8.ValidString(name) && !strings.ContainsFunc(name, unicode.IsControl)
 }
 
-// addThemes takes the themes of a folder by their names. it may be missing. a folder that is given again is the same one.
+// addThemes takes the themes of a folder by their names. it may be missing. a folder that is given again is the same one,
+// and one with too many files brings none.
 func (e *engine) addThemes(directory, from string) error {
 	entries, err := os.ReadDir(directory)
 	if errors.Is(err, os.ErrNotExist) {
@@ -143,17 +144,19 @@ func (e *engine) addThemes(directory, from string) error {
 	slices.SortFunc(entries, func(x, y os.DirEntry) int {
 		return strings.Compare(strings.TrimSuffix(x.Name(), ".lua"), strings.TrimSuffix(y.Name(), ".lua"))
 	})
+	var found []ThemeFile
 	for _, entry := range entries {
 		file := ThemeFile{From: from, Path: filepath.Join(directory, entry.Name())}
 		name, isLua := strings.CutSuffix(entry.Name(), ".lua")
 		if file.Name = name; !isLua || known[file.Path] || !themeName(name) || name[0] == '.' {
 			continue
 		}
-		if len(e.manifest.Themes) == maxThemeFiles {
-			return fmt.Errorf("there are more than %d theme files", maxThemeFiles)
-		}
-		e.manifest.Themes = append(e.manifest.Themes, file)
-		e.dirty = true
+		found = append(found, file)
 	}
+	if len(e.manifest.Themes)+len(found) > maxThemeFiles {
+		return fmt.Errorf("there are more than %d theme files", maxThemeFiles)
+	}
+	e.manifest.Themes = append(e.manifest.Themes, found...)
+	e.dirty = e.dirty || len(found) > 0
 	return nil
 }

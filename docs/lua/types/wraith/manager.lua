@@ -140,7 +140,7 @@
 ---@field declared_pin? boolean original pin for active packages
 ---@field commit? string currently selected installed commit
 ---@field path? string usable local or installed directory
----@field state 'local'|'installed'|'missing'|'source-conflict'|'unloaded'|'excluded'
+---@field state 'local'|'installed'|'installing'|'waiting'|'missing'|'source-conflict'|'unloaded'|'excluded'
 ---@field error? string
 ---@field loaded boolean
 ---@field managed boolean init wrapper is present
