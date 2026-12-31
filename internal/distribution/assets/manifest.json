@@ -86,11 +86,11 @@
     {
       "name": "shroud",
       "source": "https://github.com/erdajt/shroud.wraith.git",
-      "commit": "110da3822f96d71a9a859f77b03b50c7e00220b8",
+      "commit": "7763c017fc3de3d3b9edd5ed1e41c1888afeb0a6",
       "object_format": "sha1",
-      "artifact": "seeds/shroud-b8050389959254a544309909fbfd37c5565fd8b1f2cccab4585ce68d1b7f557c.bundle",
-      "sha256": "b8050389959254a544309909fbfd37c5565fd8b1f2cccab4585ce68d1b7f557c",
-      "size": 1090878,
+      "artifact": "seeds/shroud-188bbbf274c3d46f4875a6df1166418d0b44f40d168a0c245fd6ba2db1489b39.bundle",
+      "sha256": "188bbbf274c3d46f4875a6df1166418d0b44f40d168a0c245fd6ba2db1489b39",
+      "size": 1138501,
       "module": "shroud",
       "api_min": 2,
       "api_max": 2,
@@ -138,16 +138,15 @@
     {
       "name": "themes",
       "source": "https://github.com/erdajt/themes.wraith.git",
-      "commit": "cd28301f0fc03c6ff2a303bc75b922a5b87a26a6",
+      "commit": "ad600a7de15ec46665f89d52bc43fbbc0a1f0d03",
       "object_format": "sha1",
-      "artifact": "seeds/themes-1642317397c5e793a944211704b72c15a2a24a67ad1e836a03f03aad0a18dd0c.bundle",
-      "sha256": "1642317397c5e793a944211704b72c15a2a24a67ad1e836a03f03aad0a18dd0c",
-      "size": 38461,
+      "artifact": "seeds/themes-b53912166a0e1c761a1a2eeabc27ef0cbad425f54115010ab515b100a3906b9c.bundle",
+      "sha256": "b53912166a0e1c761a1a2eeabc27ef0cbad425f54115010ab515b100a3906b9c",
+      "size": 43310,
       "module": "wraith.themes",
       "api_min": 2,
       "api_max": 2,
-      "license": "LICENSE",
-      "priority": 1000
+      "license": "LICENSE"
     },
     {
       "name": "veil",
