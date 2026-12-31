@@ -104,3 +104,15 @@ func TestTextsHiddenAgainTakeNoRoom(t *testing.T) {
 		t.Fatal("there is no limit")
 	}
 }
+
+// TestHiddenLinesWithOtherEnds hides a value of several lines however the text around it ends its lines.
+func TestHiddenLinesWithOtherEnds(t *testing.T) {
+	for _, value := range []string{"one\ntwo\n", "one\r\ntwo\r\n"} {
+		s := NewSnapshot([]Entry{{Name: "KEY", Value: value}}, nil)
+		for _, text := range []string{"one\ntwo\n", "one\r\ntwo\r\n"} {
+			if got := s.Redact("a " + text + "b"); got != "a wraith::KEYb" {
+				t.Errorf("%q in %q becomes %q", value, text, got)
+			}
+		}
+	}
+}

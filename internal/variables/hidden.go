@@ -111,7 +111,8 @@ func newMatcher(entries []Entry, version int) *matcher {
 	for _, entry := range entries {
 		m.names[entry.Name] = true
 		encoded, _ := json.Marshal(entry.Value)
-		for _, value := range []string{entry.Value, string(encoded[1 : len(encoded)-1]), url.QueryEscape(entry.Value), url.PathEscape(entry.Value), strings.ReplaceAll(entry.Value, "'", "'\\''"), doubleQuoted.Replace(entry.Value)} {
+		lines := strings.ReplaceAll(entry.Value, "\r\n", "\n")
+		for _, value := range []string{entry.Value, lines, strings.ReplaceAll(lines, "\n", "\r\n"), string(encoded[1 : len(encoded)-1]), url.QueryEscape(entry.Value), url.PathEscape(entry.Value), strings.ReplaceAll(entry.Value, "'", "'\\''"), doubleQuoted.Replace(entry.Value)} {
 			if value != "" && !seen[value] {
 				seen[value] = true
 				m.pairs = append(m.pairs, Entry{Name: entry.Name, Value: value})
