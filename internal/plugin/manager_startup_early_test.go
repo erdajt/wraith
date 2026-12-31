@@ -43,6 +43,9 @@ local loader = {
 	initialize_one = function()
 		return false
 	end,
+	idle = function()
+		return false
+	end,
 	is_loaded = function(name)
 		return loaded[name] == true
 	end,
