@@ -41,6 +41,9 @@ type conversation struct {
 	captureRoot, captureGeneration string
 	captureBoundary                uint64
 	generation                     string
+	counted                        chatCount
+	countedUsed                    int
+	countedAt                      time.Time
 	agentStopped                   bool
 	toolCalls, refused             int // refused counts answers in a row
 	moved                          bool

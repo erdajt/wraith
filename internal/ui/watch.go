@@ -271,7 +271,7 @@ func (a *App) statusSnapshot() map[string]any {
 		"commands_running": jobs.running, "commands_waited": jobs.waited,
 		"mode": mode, "focus": a.focus, "provider": a.Config.Provider, "model": a.Session.Model,
 		"thinking": a.Config.Thinking, "connected": a.connected,
-		"tokens": a.chatUsed(), "context": a.contextLimit(), "busy": a.busy, "phase": a.phase, "queued": len(a.queued),
+		"tokens": a.chatShown(), "context": a.contextLimit(), "busy": a.busy, "phase": a.phase, "queued": len(a.queued),
 		"provider_kind": a.Config.Providers[a.Config.Provider].Kind, "width": a.width, "tips": a.Config.Tips,
 		"title": strings.Join(strings.Fields(clean(a.Session.Title)), " "),
 		"label": label, "conversation": a.root().Session.ID, "session": a.Session.ID, "values": a.publishedValues(),

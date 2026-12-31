@@ -11,7 +11,7 @@ import (
 )
 
 // pluginFixture attaches a real local lua runtime to an isolated workspace.
-func pluginFixture(t *testing.T, source string, packages ...plugin.PackageRoot) *App {
+func pluginFixture(t testing.TB, source string, packages ...plugin.PackageRoot) *App {
 	t.Helper()
 	a := fixture(t)
 	loadPlugins(t, a, source, packages...)
@@ -19,7 +19,7 @@ func pluginFixture(t *testing.T, source string, packages ...plugin.PackageRoot) 
 }
 
 // loadPlugins gives an application the runtime of one init.lua.
-func loadPlugins(t *testing.T, a *App, source string, packages ...plugin.PackageRoot) {
+func loadPlugins(t testing.TB, a *App, source string, packages ...plugin.PackageRoot) {
 	t.Helper()
 	if err := os.WriteFile(filepath.Join(a.Paths.Config, "init.lua"), []byte(source), 0600); err != nil {
 		t.Fatal(err)

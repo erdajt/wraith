@@ -3,6 +3,7 @@ package ui
 import (
 	"math"
 	"slices"
+	"time"
 
 	"github.com/erdajt/wraith/internal/contextual"
 	"github.com/erdajt/wraith/internal/ollama"
@@ -72,4 +73,32 @@ func (a *App) chatUsed() int {
 		return contextual.Used(a.Session, p)
 	}
 	return used
+}
+
+// chatCount is what the count of a status line was made for. what else it depends on, such as variables, tools and
+// instructions, changes rarely.
+type chatCount struct {
+	id, model, provider                          string
+	messages, last, summary, facts, pins, window int
+	usage                                        session.Usage
+}
+
+// countPause is how long a count holds while nothing in its chatCount changes.
+const countPause = time.Second
+
+// chatShown is chatUsed for a status line, which asks with every key: the whole conversation is counted again when it
+// changed, and otherwise from time to time.
+func (a *App) chatShown() int {
+	s := &a.Session
+	now := chatCount{
+		id: s.ID, model: s.Model, provider: a.Config.Provider, usage: s.Usage, window: a.contextLimit(),
+		messages: len(s.Messages), summary: len(s.Summary), facts: len(s.Facts), pins: len(s.Pins),
+	}
+	if len(s.Messages) > 0 {
+		now.last = len(s.Messages[len(s.Messages)-1].Content)
+	}
+	if now != a.counted || time.Since(a.countedAt) > countPause {
+		a.counted, a.countedUsed, a.countedAt = now, a.chatUsed(), time.Now()
+	}
+	return a.countedUsed
 }

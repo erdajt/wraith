@@ -20,7 +20,7 @@ func (f transport) RoundTrip(r *http.Request) (*http.Response, error) { return f
 func response(body string) *http.Response {
 	return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(body)), Header: make(http.Header)}
 }
-func fixture(t *testing.T) *App {
+func fixture(t testing.TB) *App {
 	t.Helper()
 	root := t.TempDir()
 	if err := os.Mkdir(root+"/config", 0700); err != nil {
