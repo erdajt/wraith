@@ -85,16 +85,18 @@ func surfaceStyle(text string, style plugin.SurfaceStyle, p palette) string {
 			foreground = p.Ink
 		}
 	}
-	codes := []string{"0", color(foreground, false)}
+	background := p.BG
 	if style.Background != "" {
-		background := style.Background
+		background = style.Background
 		if resolved, ok := colors[background]; ok {
 			background = resolved
 		}
-		// an empty parameter would reset the colour before it.
-		if code := color(background, true); code != "" {
-			codes = append(codes, code)
-		}
+	}
+
+	codes := []string{"0", color(foreground, false)}
+	// an empty parameter would reset the colour before it.
+	if code := color(background, true); code != "" {
+		codes = append(codes, code)
 	}
 	if style.Bold {
 		codes = append(codes, "1")

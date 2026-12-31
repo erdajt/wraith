@@ -33,7 +33,7 @@ end)
 		t.Fatalf("the terminal was not handed the picture once, whole and without asking for a reply: %q · %q", sent.String(), a.notice)
 	}
 	cells := "\U0010EEEE̅̅\U0010EEEE̅̍"
-	if screen := a.View(); !strings.Contains(screen, "38;2;87;10;1m"+cells) || !strings.Contains(screen, " claude") {
+	if screen := a.View(); !strings.Contains(screen, "38;2;87;10;1;48;2;16;20;25m"+cells) || !strings.Contains(screen, " claude") {
 		t.Fatalf("the cells of the picture are not drawn in the colour that names it:\n%q", screen)
 	}
 	a.picturesSent = nil

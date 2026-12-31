@@ -90,3 +90,16 @@ func TestAStyleWithoutABackgroundKeepsItsColour(t *testing.T) {
 		t.Fatalf("drawn as %+v", style)
 	}
 }
+
+// TestAStyleWithoutABackgroundStandsOnTheOneOfTheTheme as the text beside it does.
+func TestAStyleWithoutABackgroundStandsOnTheOneOfTheTheme(t *testing.T) {
+	p := fixture(t).Config.Palette()
+	span := plugin.SurfaceSpan{End: plugin.SurfacePosition{Column: 2}, Style: plugin.SurfaceStyle{Foreground: "accent"}}
+	screen := terminal.NewScreen(6, 1, 0)
+	screen.Feed([]byte(regionLines(plugin.SurfaceRegion{Lines: []string{"ab cd"}, Spans: []plugin.SurfaceSpan{span}}, 6, 1, p)[0]))
+	for x, cell := range screen.Cells[0] {
+		if cell.Style.BG != color(p.BG, true) {
+			t.Fatalf("cell %d stands on %q", x, cell.Style.BG)
+		}
+	}
+}
