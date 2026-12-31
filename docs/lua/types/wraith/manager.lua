@@ -174,6 +174,8 @@
 ---@field log? string at most 8 kib of stderr
 ---@field log_truncated? boolean
 ---@field cleanup_warning? string publication succeeded; private cleanup needs inspection
+---@field failures? table<string, string> packages that could not be fetched; an install goes on with the others
+---@field late? boolean a start put repositories off that took too long
 ---@field build_errors? table<string, string> packages that were installed and whose build failed
 ---@field removed? integer directories a clean removed
 ---@class Wraith.PackageManagerStatus

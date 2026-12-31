@@ -409,7 +409,7 @@ explicit mutations require git, `flock`, `/bin/sh`, `cmp`, `mv` and `mktemp`. mi
 
 checkouts live at `root/objects/NAME/COMMIT`. each completed checkout is immutable to the manager. reuse verifies its source, exact commit and cleanliness, including untracked and ignored files. dirty or mismatched copies cause an error; there is no reset or clean step that discards your changes.
 
-all requested packages are prepared before publication. a fixed child process holds `flock` while comparing the original lock bytes and atomically renaming the candidate lock. a concurrent update produces a conflict instead of overwriting its graph. the guard inode is retained between operations. restore performs the same final comparison without rewriting the lock.
+all requested packages are prepared before publication. an install goes on without those that cannot be fetched and names them in `failures`; an update or restore needs all of them. a fixed child process holds `flock` while comparing the original lock bytes and atomically renaming the candidate lock. a concurrent update produces a conflict instead of overwriting its graph. the guard inode is retained between operations. restore performs the same final comparison without rewriting the lock.
 
 the lock selects the graph in one atomic rename:
 
