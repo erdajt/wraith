@@ -97,10 +97,17 @@ func TestShippedBlocksCommandListsAndActsOnWhatTheAssistantSuggested(t *testing.
 	}
 }
 
-// TestRuneEditsRunsAndShowsABlock with the user's editor, as their own command and in a window. what they save waits in
-// a shell of rift's; a script waits as the line that runs its file.
-func TestRuneEditsRunsAndShowsABlock(t *testing.T) {
-	a := pluginFixture(t, `wraith.plugins.load("rift") wraith.plugins.load("rune") wraith.plugins.load("wraith.tasks", { tools = false, strip = false }, { name = "tasks" })`,
+// blockStep is one key or command of the user and what the workspace shows once it is done.
+type blockStep struct {
+	does func() tea.Cmd
+	done func() bool
+}
+
+// blockWorkspace has an answer with four blocks. opens edits one of them with an editor that saves the text given, and
+// walk goes through the steps in a real program.
+func blockWorkspace(t *testing.T) (a *App, screen func(string) func() bool, opens func(int, string) func() tea.Cmd, walk func(...blockStep)) {
+	t.Helper()
+	a = pluginFixture(t, `wraith.plugins.load("rift") wraith.plugins.load("rune") wraith.plugins.load("wraith.tasks", { tools = false, strip = false }, { name = "tasks" })`,
 		shippedRoot(t, "rift", "WRAITH_RIFT_SOURCE", "rift"), shippedRoot(t, "rune", "WRAITH_RUNE_SOURCE", "rune"), shippedRoot(t, "tasks", "WRAITH_TASKS_SOURCE", "wraith.tasks"))
 	a.Update(tea.WindowSizeMsg{Width: 140, Height: 44})
 	a.Config.Shell = []string{"/bin/sh"}
@@ -108,11 +115,10 @@ func TestRuneEditsRunsAndShowsABlock(t *testing.T) {
 		{Role: "user", Content: "look around"},
 		{Role: "assistant", Content: "try:\n```sh\nprintf one\n```\n```bash\nprintf two\n\tprintf \x1bthree " + strings.Repeat("x", 70000) + "\n```\n```python\nprint(1)\n```\n```toml\na = 1\n```"},
 	}
-	screen := func(text string) func() bool {
+	screen = func(text string) func() bool {
 		return func() bool { return strings.Contains(ansi.Strip(a.View()), text) }
 	}
-	enter, escape := tea.KeyMsg{Type: tea.KeyEnter}, tea.KeyMsg{Type: tea.KeyEsc}
-	opens := func(block int, saves string) func() tea.Cmd {
+	opens = func(block int, saves string) func() tea.Cmd {
 		return func() tea.Cmd {
 			a.Config.Editor, a.focus = writes(saves), "chat"
 			for row, line := range a.transcript(a.chatWidth()) {
@@ -120,67 +126,83 @@ func TestRuneEditsRunsAndShowsABlock(t *testing.T) {
 					a.chatCursor = row
 				}
 			}
-			return a.key(enter)
+			return a.key(tea.KeyMsg{Type: tea.KeyEnter})
 		}
 	}
-	var script string
 	reached := 0
 	t.Cleanup(func() {
 		if t.Failed() {
 			t.Logf("step %d: %q\n%s", reached, a.notice, ansi.Strip(a.View()))
 		}
 	})
-	runWorkspace(t, a, nil, func(ctx context.Context, loop func(func() tea.Cmd)) error {
-		for i, step := range []struct {
-			does func() tea.Cmd
-			done func() bool
-		}{
-			{func() tea.Cmd { return a.runCommand("blocks view 2") }, func() bool {
-				return strings.HasPrefix(readerText(a), "printf two\n\tprintf three xxx") && strings.HasSuffix(readerText(a), "x…")
-			}},
-			{func() tea.Cmd { return a.key(escape) }, func() bool { return !screen("esc returns")() }},
-			{func() tea.Cmd { return a.runCommand("blocks run edit") }, func() bool { return strings.HasPrefix(a.notice, "usage: /blocks") }},
-			{func() tea.Cmd { return a.runCommand("blocks run 1") }, func() bool {
-				return strings.HasSuffix(readerText(a), "\n\none") && strings.Contains(readerText(a), "status: completed")
-			}},
-			{func() tea.Cmd { return a.key(key("q")) }, func() bool { return readerText(a) == "" }},
-			{opens(1, "printf two edited"), screen("│printf two edited")},
-			{func() tea.Cmd { return nil }, func() bool { return a.inputMode() == "buffer.normal" }},
-			{func() tea.Cmd { a.Config.Editor = writes(""); return a.key(key("e")) }, func() bool { return a.notice == "editor closed without saving" }},
-			{func() tea.Cmd { a.Config.Editor = writes(" "); return a.key(key("e")) }, func() bool { return a.notice == "an empty command is not staged" }},
-			{func() tea.Cmd { a.Config.Editor = writes("printf edited twice"); return a.key(key("e")) }, screen("│printf edited twice")},
-			{func() tea.Cmd { return nil }, func() bool { return a.inputMode() == "buffer.normal" }},
-			{func() tea.Cmd { return a.key(escape) }, func() bool { return a.notice == "staged command dismissed" }},
-			{func() tea.Cmd { return a.key(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'e'}, Alt: true}) }, func() bool { return !screen("scratch shell")() }},
-			{opens(2, "print(2)"), screen("│python3 ")},
-			{func() tea.Cmd { return nil }, func() bool { return a.inputMode() == "buffer.normal" }},
-			{func() tea.Cmd { a.Config.Editor, a.notice = writes("print(3)"), ""; return a.key(key("e")) }, func() bool {
-				saved, _ := filepath.Glob(filepath.Join(a.Paths.Data, "snippets", "*.py"))
-				if len(saved) == 1 {
-					data, _ := os.ReadFile(saved[0])
-					script = string(data)
+	walk = func(steps ...blockStep) {
+		t.Helper()
+		runWorkspace(t, a, nil, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+			for i, step := range steps {
+				reached = i
+				loop(step.does)
+				if err := settled(ctx, loop, step.done); err != nil {
+					return err
 				}
-				return strings.TrimSpace(script) == "print(3)" && strings.Contains(a.notice, "cannot tell whether")
-			}},
-			{func() tea.Cmd { return nil }, func() bool { return a.inputMode() == "buffer.normal" }},
-			{func() tea.Cmd { return a.key(escape) }, func() bool { return a.notice == "staged command dismissed" }},
-			{func() tea.Cmd { return a.key(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'e'}, Alt: true}) }, func() bool { return !screen("scratch shell")() }},
-			{opens(2, ""), func() bool { return a.notice == "editor closed without saving" }},
-			{opens(2, " "), func() bool { return a.notice == "an empty block is not staged" }},
-			{opens(2, "print('wraith::TARGET')"), func() bool { return strings.Contains(a.notice, "filled in on a command line only") }},
-			{opens(3, "a = 2"), func() bool { return strings.Contains(a.notice, "no interpreter is known for toml") }},
-		} {
-			reached = i
-			loop(step.does)
-			if err := settled(ctx, loop, step.done); err != nil {
-				return err
 			}
-		}
-		return nil
-	}, strings.NewReader(""))
+			return nil
+		}, strings.NewReader(""))
+	}
+	return a, screen, opens, walk
+}
+
+// TestRuneEditsRunsAndShowsABlock with the user's editor, as their own command and in a window. what they save waits in
+// a shell of rift's.
+func TestRuneEditsRunsAndShowsABlock(t *testing.T) {
+	a, screen, opens, walk := blockWorkspace(t)
+	escape := tea.KeyMsg{Type: tea.KeyEsc}
+	walk(
+		blockStep{func() tea.Cmd { return a.runCommand("blocks view 2") }, func() bool {
+			return strings.HasPrefix(readerText(a), "printf two\n\tprintf three xxx") && strings.HasSuffix(readerText(a), "x…")
+		}},
+		blockStep{func() tea.Cmd { return a.key(escape) }, func() bool { return !screen("esc returns")() }},
+		blockStep{func() tea.Cmd { return a.runCommand("blocks run edit") }, func() bool { return strings.HasPrefix(a.notice, "usage: /blocks") }},
+		blockStep{func() tea.Cmd { return a.runCommand("blocks run 1") }, func() bool {
+			return strings.HasSuffix(readerText(a), "\n\none") && strings.Contains(readerText(a), "status: completed")
+		}},
+		blockStep{func() tea.Cmd { return a.key(key("q")) }, func() bool { return readerText(a) == "" }},
+		blockStep{opens(1, "printf two edited"), screen("│printf two edited")},
+		blockStep{func() tea.Cmd { return nil }, func() bool { return a.inputMode() == "buffer.normal" }},
+		blockStep{func() tea.Cmd { a.Config.Editor = writes(""); return a.key(key("e")) }, func() bool { return a.notice == "editor closed without saving" }},
+		blockStep{func() tea.Cmd { a.Config.Editor = writes(" "); return a.key(key("e")) }, func() bool { return a.notice == "an empty command is not staged" }},
+		blockStep{func() tea.Cmd { a.Config.Editor = writes("printf edited twice"); return a.key(key("e")) }, screen("│printf edited twice")},
+		blockStep{func() tea.Cmd { return nil }, func() bool { return a.inputMode() == "buffer.normal" }},
+		blockStep{func() tea.Cmd { return a.key(escape) }, func() bool { return a.notice == "staged command dismissed" }},
+		blockStep{func() tea.Cmd { return a.key(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'e'}, Alt: true}) }, func() bool { return !screen("scratch shell")() }},
+	)
 	if ran := records(t, a); len(ran) != 1 || strings.TrimSpace(ran[0].Command) != "printf one" {
 		t.Fatalf("%+v", ran)
 	}
+}
+
+// TestRuneStagesAScriptAsTheLineThatRunsItsFile and says why a block that cannot be one is not staged.
+func TestRuneStagesAScriptAsTheLineThatRunsItsFile(t *testing.T) {
+	a, screen, opens, walk := blockWorkspace(t)
+	var script string
+	walk(
+		blockStep{opens(2, "print(2)"), screen("│python3 ")},
+		blockStep{func() tea.Cmd { return nil }, func() bool { return a.inputMode() == "buffer.normal" }},
+		blockStep{func() tea.Cmd { a.Config.Editor, a.notice = writes("print(3)"), ""; return a.key(key("e")) }, func() bool {
+			saved, _ := filepath.Glob(filepath.Join(a.Paths.Data, "snippets", "*.py"))
+			if len(saved) == 1 {
+				data, _ := os.ReadFile(saved[0])
+				script = string(data)
+			}
+			return strings.TrimSpace(script) == "print(3)" && strings.Contains(a.notice, "cannot tell whether")
+		}},
+		blockStep{func() tea.Cmd { return nil }, func() bool { return a.inputMode() == "buffer.normal" }},
+		blockStep{func() tea.Cmd { return a.key(tea.KeyMsg{Type: tea.KeyEsc}) }, func() bool { return a.notice == "staged command dismissed" }},
+		blockStep{func() tea.Cmd { return a.key(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'e'}, Alt: true}) }, func() bool { return !screen("scratch shell")() }},
+		blockStep{opens(2, ""), func() bool { return a.notice == "editor closed without saving" }},
+		blockStep{opens(2, " "), func() bool { return a.notice == "an empty block is not staged" }},
+		blockStep{opens(2, "print('wraith::TARGET')"), func() bool { return strings.Contains(a.notice, "filled in on a command line only") }},
+		blockStep{opens(3, "a = 2"), func() bool { return strings.Contains(a.notice, "no interpreter is known for toml") }},
+	)
 }
 
 // TestRuneDoesOneThingWithoutAskingWhereToldTo and keeps an edited block when no package has a shell for it.

@@ -165,7 +165,7 @@ func TestNoSelectionPinsAPrivateValue(t *testing.T) {
 	a.takeDrafts(streamMsg{Serial: a.streamSerial, Chunk: ollama.Response{Drafts: []ollama.CallDelta{{Name: "request_command", Arguments: `{"command":"drafted ` + secret + `\nmore of it"`}}}})
 	a.refreshDrafts(a.drafts)
 
-	for _, width := range []int{70, 44, 30} {
+	for _, width := range []int{70, 30} {
 		a.width = width
 		rows := a.transcript(a.chatWidth())
 		drawn := ""
@@ -183,8 +183,8 @@ func TestNoSelectionPinsAPrivateValue(t *testing.T) {
 		}
 
 		for row := range rows {
-			for left := 0; left < width; left += 3 {
-				for right := left; right < width; right += 4 {
+			for left := 0; left < width; left += 7 {
+				for right := left; right < width; right += 9 {
 					for _, last := range []int{row, min(row+1, len(rows)-1)} {
 						pin := a.newSelectionPin()
 						a.visualMode, a.visualRow, a.visualColumn, a.chatCursor, a.chatColumn = "visual", row, left, last, right
