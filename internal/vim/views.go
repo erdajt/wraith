@@ -38,8 +38,9 @@ func (b *Buffer) SyncText(text string, resetHistory bool) {
 	b.take(next, ChangedText(b.Text, next))
 }
 
-// Edit takes the text as it was changed outside in one undo step. the mode and the cursor stay where nothing changed;
-// the newline an editor puts at the end is no change to what stands before it.
+// Edit takes the text as it was changed outside in one undo step and keeps the mode. the cursor stays with the text it
+// stood in, or at the end; within what changed it keeps its position as far as that goes. the newline an editor puts
+// at the end is no change.
 func (b *Buffer) Edit(text string) {
 	b.Pending, b.Count, b.OperatorCount = "", "", ""
 	next := []rune(text)
@@ -48,11 +49,18 @@ func (b *Buffer) Edit(text string) {
 	}
 
 	changed := next
-	if len(b.Text) > 0 && b.Text[len(b.Text)-1] != '\n' {
+	if len(b.Text) == 0 || b.Text[len(b.Text)-1] != '\n' {
 		changed = []rune(strings.TrimSuffix(text, "\n"))
 	}
+	change, position, end := ChangedText(b.Text, changed), b.Pos, len(b.Text)
 	b.save()
-	b.take(next, ChangedText(b.Text, changed))
+	b.take(next, change)
+	if position == end {
+		b.Pos = len(changed)
+	} else if position > change.Start && position < change.OldEnd {
+		b.Pos = min(position, change.NewEnd)
+	}
+	b.clamp()
 }
 
 // Splice puts rest in place of everything from keep on. text that is only added leaves the keys typed so far alone.

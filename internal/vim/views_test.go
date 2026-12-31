@@ -71,6 +71,36 @@ func TestAnEditOutsideKeepsTheCursorAndTheMode(t *testing.T) {
 	}
 }
 
+// TestAnEditOutsideMovesTheCursorWithItsText and to the end with a cursor that stood there.
+func TestAnEditOutsideMovesTheCursorWithItsText(t *testing.T) {
+	for name, test := range map[string]struct {
+		before, after string
+		position      int
+		mode          string
+		want          int
+	}{
+		"end":                  {"one", "one two\n", 3, "insert", 7},
+		"end with a newline":   {"one\n", "one\ntwo\n", 4, "insert", 8},
+		"empty":                {"", "written outside\n", 0, "insert", 15},
+		"between two changes":  {"one two three", "ONE two THREE", 5, "insert", 5},
+		"in a shortened part":  {"keep a long text here", "keep it here", 12, "insert", 6},
+		"behind all changes":   {"one two", "one and two", 6, "normal", 10},
+		"on the last of a row": {"one", "one two\n", 2, "normal", 2},
+	} {
+		b := New()
+		b.Text, b.Pos, b.Mode = []rune(test.before), test.position, test.mode
+		b.Edit(test.after)
+		if b.String() != test.after || b.Pos != test.want || b.Mode != test.mode {
+			t.Errorf("%s: %s at %d in %q", name, b.Mode, b.Pos, b.String())
+		}
+		b.Key("esc", "")
+		b.Key("u", "")
+		if b.String() != test.before {
+			t.Errorf("%s: undone to %q", name, b.String())
+		}
+	}
+}
+
 // TestKeysTypedSoFarStayWhileTextChangesFartherOn and are forgotten when it changes under the cursor.
 func TestKeysTypedSoFarStayWhileTextChangesFartherOn(t *testing.T) {
 	for after, want := range map[string]string{"one two three": "f", "one t": "f", "on two": ""} {
