@@ -113,10 +113,14 @@ func commandSections(content, marker string) []commandSection {
 	return sections
 }
 
-// opensObject reports whether an object follows the first marker of a text, or may still follow.
+// opensObject reports whether an object follows the first marker of a text, or may still follow. a list of objects is
+// a request too, so that it is corrected.
 func opensObject(text, marker string) bool {
 	_, text, _ = strings.Cut(text, marker)
 	text = strings.TrimLeftFunc(text, unicode.IsSpace)
+	if strings.HasPrefix(text, "[") {
+		text = strings.TrimLeftFunc(text[1:], unicode.IsSpace)
+	}
 	return text == "" || text[0] == '{'
 }
 

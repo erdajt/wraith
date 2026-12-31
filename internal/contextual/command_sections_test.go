@@ -45,6 +45,7 @@ func TestCommandSectionBoundaries(t *testing.T) {
 		"```example\nnot a request\nwraith-run {}",
 		"wraith-runner {}",
 		"wraith-run \"open  ",
+		"wraith-run [see the manual]\n",
 	} {
 		if got := commandSections(source, "wraith-run"); len(got) != 0 {
 			t.Fatalf("ordinary text exposed a request: %+v", got)
@@ -54,7 +55,7 @@ func TestCommandSectionBoundaries(t *testing.T) {
 
 func TestBareSectionsStopAtTheFirstValueLine(t *testing.T) {
 	for _, marker := range []string{"wraith-run", "wraith-tool"} {
-		for _, value := range []string{"{}", "{} garbage", "{} {}"} {
+		for _, value := range []string{"{}", "{} garbage", "{} {}", "[{}]", "[ {}, {}]"} {
 			for _, lead := range []string{" ", "\n", "\r\n\r\n"} {
 				first := marker + lead + value + "\n"
 				last := marker + " {}"
@@ -78,6 +79,16 @@ func TestBareSectionsStopAtTheFirstValueLine(t *testing.T) {
 	got := commandSections(source, "wraith-run")
 	if len(got) != 1 || got[0].start != 0 || got[0].end != len(source) || got[0].complete {
 		t.Fatalf("malformed section did not consume to eof: %+v", got)
+	}
+}
+
+// TestACallWrittenAsAListIsCorrected and not taken for text.
+func TestACallWrittenAsAListIsCorrected(t *testing.T) {
+	for _, lead := range []string{" ", "\n"} {
+		answer := "looking\nwraith-tool" + lead + `[{"tool":"extension","name":"look","arguments":{}}]`
+		if _, call, err := Take(answer); err == nil || call != nil {
+			t.Errorf("%q: took %+v without an error", answer, call)
+		}
 	}
 }
 
