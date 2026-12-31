@@ -29,10 +29,12 @@ var terminalPalette = Palette{
 }
 
 // Palette resolves the selected palette, which is the terminal's own for no theme and for one nobody has registered.
-// what a palette leaves out comes from its other colors.
-func (c Config) Palette() Palette {
-	p, ok := c.Themes[c.Theme]
-	if !ok {
+func (c Config) Palette() Palette { return c.Resolve(c.Themes[c.Theme]) }
+
+// Resolve makes a palette whole as the configuration draws it: what it leaves out comes from its other colors. an empty
+// one is the terminal's own.
+func (c Config) Resolve(p Palette) Palette {
+	if p == (Palette{}) {
 		p = terminalPalette
 	}
 

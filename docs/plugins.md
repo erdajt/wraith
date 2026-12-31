@@ -117,9 +117,9 @@ optional palette fields are `user_bg`, `variable`, `hint_quit`, `hint_refresh` a
 
 with `wraith.capabilities.themes` both calls work at any time, also from a callback while the assistant works or a page is open, and are drawn at once. they need no `wraith.schedule`, and a callback that only does this and notifies is never dropped as outdated. `wraith.config.get("themes")` holds every palette by its name, those of `config.yaml` and of packages alike, and `wraith.config.get("theme")` the chosen name, which may be one that nobody has registered yet. the event `config_changed` names `theme`, and a palette as `themes.night`.
 
-only `theme.use` in `init.lua` or in the setup of a package stands over the theme the user saved. registering does not, so a package that brings palettes registers them and leaves the choice to the user. palettes from lua are never written to `config.yaml`. `save` is for a callback, where the user chose something: while the configuration loads it is an error.
+only `theme.use` in `init.lua` or in the setup of a package stands over the theme the user saved, at every start; a theme saved over it says so. registering does not, so a package that brings palettes registers them and leaves the choice to the user. palettes from lua are never written to `config.yaml`. `save` is for a callback, where the user chose something: while the configuration loads it is an error.
 
-a theme nobody has registered is no error: wraith draws in the terminal's own colors and says so once, a second after the packages have loaded. a manager that loads more packages later passes `{ starting = true }` as second argument of `wraith.plugins.required`, and declares again without it when it is through; the notice waits for that. `wraith.capabilities.plugins_starting` says that this is understood.
+a theme nobody has registered is no error: the colors shown last stay while packages load, and a second after that wraith says once that it is missing and draws in the terminal's own. a manager that loads more packages later passes `{ starting = true }` as second argument of `wraith.plugins.required`, and declares again without it when it is through; the notice waits for that. `wraith.capabilities.plugins_starting` says that this is understood.
 
 fonts and numerical opacity remain properties of the host terminal.
 

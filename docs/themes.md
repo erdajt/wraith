@@ -9,9 +9,27 @@ a theme is a palette with a name. it comes from a package, which registers one o
 /set theme ""
 ```
 
-the second goes back to none. `wraith --theme dusk` draws one start in another theme. the cursor, selection, search matches, thinking, menus and the welcome icon use the palette. the package `themes` adds the command `/theme`, a page to look at themes and to install more. [a package can bring its own](plugins.md#settings-and-themes).
+the second goes back to none, as `/set theme none` does. `wraith --theme dusk` draws one start in another theme. the cursor, selection, search matches, thinking, menus and the welcome icon use the palette. the package `themes` adds the command `/theme`, a page to look at themes and to install more. [a package can bring its own](plugins.md#settings-and-themes).
 
-a theme that is not there is no error. wraith says so once, when the packages have loaded, and draws in the terminal's colors until a package brings it.
+the themes `/theme` can install:
+
+| repository | themes |
+| --- | --- |
+| [rose-pine.wraith](https://github.com/erdajt/rose-pine.wraith) | `rose-pine`, `rose-pine-moon`, `rose-pine-dawn` |
+| [tokyonight.wraith](https://github.com/erdajt/tokyonight.wraith) | `tokyonight-night`, `tokyonight-storm`, `tokyonight-moon`, `tokyonight-day` |
+| [catppuccin.wraith](https://github.com/erdajt/catppuccin.wraith) | `catppuccin-mocha`, `catppuccin-macchiato`, `catppuccin-frappe`, `catppuccin-latte` |
+| [dracula.wraith](https://github.com/erdajt/dracula.wraith) | `dracula`, `dracula-soft` |
+| [nord.wraith](https://github.com/erdajt/nord.wraith) | `nord` |
+| [nightfox.wraith](https://github.com/erdajt/nightfox.wraith) | `nightfox`, `nordfox`, `carbonfox`, `duskfox`, `terafox`, `dayfox`, `dawnfox` |
+| [github.wraith](https://github.com/erdajt/github.wraith) | `github_dark`, `github_dark_default`, `github_dark_dimmed`, `github_light` |
+| [eldritch.wraith](https://github.com/erdajt/eldritch.wraith) | `eldritch` |
+| [zenbones.wraith](https://github.com/erdajt/zenbones.wraith) | `zenbones`, `forestbones`, `neobones`, `tokyobones`, `rosebones`, `seoulbones`, each also as `…-light`, `duckbones`, `kanagawabones` |
+| [everforest.wraith](https://github.com/erdajt/everforest.wraith) | `everforest`, `everforest-soft`, `everforest-hard`, and each as `everforest-light…` |
+| [luna.wraith](https://github.com/erdajt/luna.wraith) | `phosphor`, `ember`, `ice`, `mono` |
+
+nothing is downloaded before you choose one there. their colors are those of the neovim plugins of the same names.
+
+a theme that is not there is no error. the colors shown last stay while packages load. when none of them brought it, wraith says so once and draws in the terminal's colors until one does.
 
 before version 6 of `config.yaml` ten palettes were built in, and every file named one of them, `phosphor`. that name in an older file counts as no choice and becomes none. another name stays, and needs the package that has the theme.
 

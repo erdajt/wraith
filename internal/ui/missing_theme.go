@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"slices"
 	"strings"
 	"time"
 )
@@ -22,12 +23,23 @@ func (a *App) noteTheme() {
 		*missing = missingTheme{}
 		return
 	}
-	starting := a.withheld() != "" || a.pluginManifest.Starting || a.pluginLoadCancel != nil
-	if missing.name != name || starting && missing.said == "" {
+	if missing.name != name || missing.said == "" && a.packagesComing() {
 		*missing = missingTheme{name: name, since: time.Now()}
 	} else if missing.said == "" && time.Since(missing.since) >= time.Second {
 		a.sayMissingTheme()
 	}
+}
+
+// awaitsTheme reports whether the chosen theme is not there and nobody was told that it is missing.
+func (a *App) awaitsTheme() bool {
+	return !a.themeKnown(a.Config.Theme) && (a.missingTheme.said == "" || a.missingTheme.name != a.Config.Theme)
+}
+
+// packagesComing reports whether packages load or are about to, also behind a reply that has to end first.
+func (a *App) packagesComing() bool {
+	return a.withheld() != "" || a.pluginManifest.Starting || a.pluginLoadCancel != nil || slices.ContainsFunc(a.conversations(), func(c *conversation) bool {
+		return slices.ContainsFunc(c.deferred, func(d deferredChange) bool { return d.key == "reload" })
+	})
 }
 
 // themeKnown reports whether there are colors for a theme, or no theme is asked for.

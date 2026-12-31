@@ -35,6 +35,9 @@ func (a *App) changeSetting(path string, change plugin.SettingChange) error {
 	return nil
 }
 
+// lastsUntilStart is said of a saved theme that init.lua replaces.
+const lastsUntilStart = " · init.lua chooses its own at each start"
+
 // changeTheme draws in other colors, which config.yaml keeps by the name of the theme when it is saved.
 func (a *App) changeTheme(change plugin.ThemeChange) error {
 	if change.Save {
@@ -43,6 +46,9 @@ func (a *App) changeTheme(change plugin.ThemeChange) error {
 		}
 	}
 	a.Config = change.Apply(a.Config)
+	if change.Save && a.overridden("theme") != "" {
+		a.notice = "saved the theme" + lastsUntilStart
+	}
 	a.noteTheme()
 	return nil
 }
@@ -53,12 +59,18 @@ func (a *App) chooseTheme(value string) {
 	if quoted := ""; json.Unmarshal([]byte(value), &quoted) == nil {
 		name = quoted
 	}
+	if name == "none" && !a.themeKnown(name) {
+		name = ""
+	}
 	if err := a.changeTheme(plugin.ThemeChange{Theme: &name, Save: true}); err != nil {
 		a.notice = "theme is not saved: " + err.Error()
 		return
 	}
 	a.notice = "saved theme = " + cmp.Or(name, "none")
-	if !a.themeKnown(name) {
+	if a.overridden("theme") != "" {
+		a.notice += lastsUntilStart
+	}
+	if !a.themeKnown(name) && !a.packagesComing() {
 		a.sayMissingTheme()
 	}
 }

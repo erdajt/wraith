@@ -159,3 +159,82 @@ func TestTheSettingsListTheThemesThereAre(t *testing.T) {
 		t.Fatal(rows())
 	}
 }
+
+// TestTheLastColorsStayUntilAThemeIsThere while packages load, also behind a reload that waits for the reply. a first
+// start has none, and a theme that turns out to be missing is drawn in the terminal's.
+func TestTheLastColorsStayUntilAThemeIsThere(t *testing.T) {
+	const terminals = "6"
+	a := pluginFixture(t, `wraith.plugins.required({}, { starting = true })
+wraith.commands.create("rest", function() wraith.plugins.required({}) end)
+wraith.commands.create("install", function() wraith.theme.use("late", { save = true }) wraith.action("command.reload") end)`+painter)
+	waits := func() string {
+		a.Update(tick(time.Now()))
+		a.missingTheme.since = a.missingTheme.since.Add(-time.Minute)
+		a.Update(tick(time.Now()))
+		a.View()
+		return a.palette().Accent
+	}
+	a.Config.Theme = "late"
+	if got := waits(); got != terminals {
+		t.Fatalf("a first start is drawn in %s", got)
+	}
+
+	a.runCommand("set theme nord")
+	a.View()
+	nord := a.palette().Accent
+	a.runCommand("set theme late")
+	if got := waits(); got != nord || strings.Contains(a.notice, "no theme is called") {
+		t.Fatalf("while packages load it is drawn in %s: %s", got, a.notice)
+	}
+
+	a.runCommand("set theme nord")
+	a.View()
+	a.Update(a.runCommand("rest")())
+	a.busy = true
+	a.Update(a.runCommand("install")())
+	if got := waits(); got != nord || a.Config.Theme != "late" || len(a.deferred) != 1 || strings.Contains(a.notice, "no theme is called") {
+		t.Fatalf("behind a waiting reload it is drawn in %s: %s", got, a.notice)
+	}
+	a.deferred = nil
+	if got := waits(); got != terminals || !strings.Contains(a.notice, "no theme is called late") {
+		t.Fatalf("a missing theme is drawn in %s: %s", got, a.notice)
+	}
+	a.runCommand("set theme nord")
+	a.View()
+	a.runCommand("set theme other")
+	if got := a.palette().Accent; got != terminals {
+		t.Fatalf("a name nobody has is drawn in %s", got)
+	}
+}
+
+// TestASavedThemeNamesInitLua when that chooses its own at each start.
+func TestASavedThemeNamesInitLua(t *testing.T) {
+	const says = "init.lua chooses its own at each start"
+	for source, wins := range map[string]bool{`wraith.theme.use("nord")`: true, `wraith.config.setup({ theme = "nord" })`: true, "": false} {
+		a := pluginFixture(t, source+`
+wraith.commands.create("keep", function() wraith.theme.use("mono", { save = true }) end)
+wraith.commands.create("try", function() wraith.theme.use("mono") end)`)
+		for command, saves := range map[string]bool{"keep": true, "try": false} {
+			a.notice = ""
+			a.Update(a.runCommand(command)())
+			if strings.Contains(a.notice, says) != (wins && saves) {
+				t.Errorf("%q: /%s says %q", source, command, a.notice)
+			}
+		}
+		if a.runCommand("set theme mono"); strings.Contains(a.notice, says) != wins || !strings.HasPrefix(a.notice, "saved theme = mono") {
+			t.Errorf("%q: /set says %q", source, a.notice)
+		}
+	}
+}
+
+// TestNoneIsNoTheme as the menus call it, unless a palette has that name.
+func TestNoneIsNoTheme(t *testing.T) {
+	a := fixture(t)
+	if a.runCommand("set theme none"); a.Config.Theme != "" || a.notice != "saved theme = none" {
+		t.Fatalf("%q: %s", a.Config.Theme, a.notice)
+	}
+	a.Config.Themes["none"] = a.Config.Themes["mono"]
+	if a.runCommand("set theme none"); a.Config.Theme != "none" {
+		t.Fatalf("%q: %s", a.Config.Theme, a.notice)
+	}
+}
