@@ -25,6 +25,7 @@ appearance:
 shell:
   - zsh
   - -i # interactive
+packages: {} # none yet
 providers:
   local: &local
     kind: openai
@@ -51,7 +52,7 @@ func TestAChangedSettingLeavesTheRestOfTheFile(t *testing.T) {
 		"inside a group":     {func(c *Config) { c.Appearance.PreviewLines = 5 }, "  preview_lines: 3 # enough", "  preview_lines: 5 # enough"},
 		"new in a group":     {func(c *Config) { c.Appearance.Mouse = false }, "  preview_lines: 3 # enough\n", "  preview_lines: 3 # enough\n  mouse: false\n"},
 		"a new setting":      {func(c *Config) { c.Theme = "dusk" }, "themes: {}\n", "themes: {}\ntheme: dusk\n"},
-		"a new group":        {func(c *Config) { c.Packages["rift"] = map[string]any{"share": true} }, "themes: {}\n", "themes: {}\npackages:\n  rift:\n    share: true\n"},
+		"a new group":        {func(c *Config) { c.Packages["rift"] = map[string]any{"share": true} }, "packages: {} # none yet\n", "packages: # none yet\n  rift:\n    share: true\n"},
 		"a list in one line": {func(c *Config) { c.Editor = []string{"vim"} }, "[nvim, '-u', NONE]  # no plugins", "[vim] # no plugins"},
 		"an entry of a list": {func(c *Config) { c.Shell = []string{"bash", "-i"} }, "  - zsh\n", "  - bash\n"},
 		"a map in one line": {func(c *Config) {
@@ -111,7 +112,7 @@ execution:
     max_jobs: 2 # few
 keymaps:
     # the shell
-    - {mode: chat.normal, keys: gt, action: terminal.side}
+    - {mode: chat.normal, keys: gt, action: terminal.side} # mine
     # the help
     - {mode: chat.normal, keys: gh, action: command.help}
 `
@@ -126,13 +127,42 @@ keymaps:
 		t.Fatal(err)
 	}
 	saved, _ := os.ReadFile(path)
-	for _, line := range []string{"# mine\n", "# old\n", "\n\nexecution:\n    # ask me nothing\n    max_jobs: 2 # few\n", "    # the help\n    - {mode: chat.normal, keys: gh, action: command.help}\n", "packages:\n    approval:\n        mode: auto\n", "action: command.terminal"} {
+	for _, line := range []string{"# mine\n", "# old\n", "\n\nexecution:\n    # ask me nothing\n    max_jobs: 2 # few\n", "    # the help\n    - {mode: chat.normal, keys: gh, action: command.help}\n", "packages:\n    approval:\n        mode: auto\n", "    # the shell\n    - {mode: chat.normal, keys: gt, action: command.terminal} # mine\n"} {
 		if !strings.Contains(string(saved), line) {
 			t.Errorf("%q is not in\n%s", line, saved)
 		}
 	}
 	if kept, err := os.ReadFile(path + ".v4"); err != nil || string(kept) != old {
 		t.Errorf("kept %q: %v", kept, err)
+	}
+}
+
+// TestAnUnusualFileTakesEveryChange one after another.
+func TestAnUnusualFileTakesEveryChange(t *testing.T) {
+	for text, want := range map[string]string{
+		"version: 5\nexecution: # how\n  mode: auto\n# my look\nappearance:\n  mouse: true\n":      "version: 7\nexecution: {} # how\n# my look\nappearance:\n  mouse: false\npackages:\n  approval:\n    mode: auto\ntheme: dusk\n",
+		"version: 5\nproviders: # old\n  codex:\n    kind: codex-cli\n# more\ntips: true\n":        "version: 7\nproviders: {} # old\n# more\ntips: true\ntheme: dusk\nappearance:\n    mouse: false\n",
+		"host: \"http://127.0.0.1:1/\u2028\"\n# a\rappearance: {mouse: true} # b\n# c\ntheme: x\n": "host: \"http://127.0.0.1:1/\u2028\"\n# a\rappearance: {mouse: false} # b\n# c\ntheme: dusk\n",
+		"# notes\n{}\n":                   "# notes\n\ntheme: dusk\nappearance:\n    mouse: false\n",
+		"? theme\n: x\ntips: true\n...\n": "theme: dusk\ntips: true\nappearance:\n    mouse: false\n...\n",
+	} {
+		path := File(t.TempDir())
+		if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		for _, change := range []func(*Config){func(c *Config) { c.Theme = "dusk" }, func(c *Config) { c.Appearance.Mouse = false }} {
+			c, err := Load(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			change(&c)
+			if err := Save(path, c); err != nil {
+				t.Errorf("%q: %v", text, err)
+			}
+		}
+		if saved, _ := os.ReadFile(path); string(saved) != want {
+			t.Errorf("%q became %q", text, saved)
+		}
 	}
 }
 

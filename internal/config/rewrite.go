@@ -6,6 +6,7 @@ import (
 	"errors"
 	"maps"
 	"reflect"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -22,6 +23,10 @@ type change struct {
 var (
 	errByHand = errors.New("config.yaml cannot take this change and keep what you wrote; edit it by hand")
 	errFlow   = errors.New("config.yaml is not written in blocks")
+
+	// lineEnd is what ends a line for yaml.
+	lineEnd = regexp.MustCompile("\r\n|[\n\r\u0085\u2028\u2029]")
+	comment = regexp.MustCompile("(?m)(^|\\s)#")
 )
 
 // revise returns the text of a file with the settings of whole, and everything that stays the same as it was written.
@@ -128,7 +133,7 @@ func differences(path []string, has, wants map[string]any) []change {
 		at := append(slices.Clone(path), key)
 		old, _ := value.(map[string]any)
 		next, _ := wants[key].(map[string]any)
-		if len(old) > 0 && len(next) > 0 {
+		if old != nil && next != nil {
 			changes = append(changes, differences(at, old, next)...)
 			continue
 		}
@@ -147,45 +152,58 @@ func edit(text []byte, c change) ([]byte, error) {
 	if bytes.Contains(text, []byte("\r\n")) {
 		ending = "\r\n"
 	}
-	lines := strings.SplitAfter(string(text), "\n")
-	if last := len(lines) - 1; lines[last] == "" {
-		lines = lines[:last]
-	} else {
-		lines[last] += ending
+	var lines []string
+	from := 0
+	for _, at := range lineEnd.FindAllIndex(text, -1) {
+		lines, from = append(lines, string(text[from:at[1]])), at[1]
+	}
+	if from < len(text) {
+		lines = append(lines, string(text[from:])+ending)
 	}
 
 	step := indentation(&doc)
 	// replaced puts an entry in place of the lines from one up to another.
 	replaced := func(from, to, indent int, entry *yaml.Node) ([]byte, error) {
+		var b bytes.Buffer
+		encoder := yaml.NewEncoder(&b)
+		encoder.SetIndent(step)
+		if err := encoder.Encode(entry); err != nil {
+			return nil, err
+		}
 		written := ""
-		if entry != nil {
-			var b bytes.Buffer
-			encoder := yaml.NewEncoder(&b)
-			encoder.SetIndent(step)
-			if err := encoder.Encode(entry); err != nil {
-				return nil, err
+		for line := range strings.Lines(b.String()) {
+			if line = strings.TrimRight(line, "\r\n"); line != "" {
+				line = strings.Repeat(" ", indent) + line
 			}
-			for line := range strings.Lines(b.String()) {
-				if line = strings.TrimRight(line, "\r\n"); line != "" {
-					line = strings.Repeat(" ", indent) + line
-				}
-				written += line + ending
-			}
+			written += line + ending
 		}
 		return []byte(strings.Join(lines[:from-1], "") + written + strings.Join(lines[to-1:], "")), nil
 	}
 
 	end := len(lines) + 1
-	if len(doc.Content) == 0 || doc.Content[0].Tag == "!!null" {
+	if len(doc.Content) > 0 && doc.Content[0].Kind == yaml.MappingNode && len(doc.Content[0].Content) == 0 {
+		at := doc.Content[0].Line - 1
+		lines[at] = strings.Replace(lines[at], "{}", "", 1)
+	} else if len(doc.Content) > 0 && doc.Content[0].Tag != "!!null" && !blocks(doc.Content[0]) {
+		if comment.Match(text) {
+			return nil, errByHand
+		}
+		return nil, errFlow
+	}
+	if len(doc.Content) == 0 || !blocks(doc.Content[0]) {
 		entry, err := asNode(nested(c.path, c.value))
 		if err != nil || c.gone {
 			return text, err
 		}
 		return replaced(end, end, 0, entry)
 	}
-	group, path := doc.Content[0], c.path
-	if !blocks(group) {
-		return nil, errFlow
+
+	group, path, parent := doc.Content[0], c.path, (*yaml.Node)(nil)
+	for i := group.Line; i < len(lines); i++ {
+		if strings.HasPrefix(lines[i], "...") {
+			end = i + 1
+			break
+		}
 	}
 	for {
 		at := position(group, path[0])
@@ -198,8 +216,9 @@ func edit(text []byte, c change) ([]byte, error) {
 				return nil, err
 			}
 			last := group.Content[len(group.Content)-2]
-			to := until(lines, last, end)
-			return replaced(to, to, last.Column-1, entry)
+			indent := indented(lines[last.Line-1])
+			to := until(lines, last.Line, indent, end)
+			return replaced(to, to, indent, entry)
 		}
 
 		key, value := group.Content[at], group.Content[at+1]
@@ -207,24 +226,37 @@ func edit(text []byte, c change) ([]byte, error) {
 			end = group.Content[at+2].Line
 		}
 		if len(path) > 1 && blocks(value) {
-			group, path = value, path[1:]
+			group, path, parent = value, path[1:], key
 			continue
 		}
 
-		to := until(lines, key, end)
+		indent := indented(lines[key.Line-1])
+		to := until(lines, key.Line, indent, end)
 		if len(path) == 1 && c.gone {
-			return replaced(key.Line, to, 0, nil)
+			// a group without entries is written as such, as a name alone would stand for nothing.
+			if parent != nil && len(group.Content) == 2 {
+				line := lines[parent.Line-1]
+				at := len(line) - len(strings.TrimLeft(line, " ")) + len(parent.Value)
+				colon := strings.Index(line[min(at, len(line)):], ":")
+				if colon < 0 {
+					return nil, errByHand
+				}
+				at += colon + 1
+				lines[parent.Line-1] = line[:at] + " {}" + line[at:]
+			}
+			return []byte(strings.Join(lines[:key.Line-1], "") + strings.Join(lines[to-1:], "")), nil
 		}
+
 		// read alone, the entry has no comment of the lines around it. one that repeats another cannot be.
 		var alone yaml.Node
-		entry := &yaml.Node{Kind: yaml.MappingNode, Content: []*yaml.Node{{Kind: yaml.ScalarNode, Tag: key.Tag, Style: key.Style, Value: key.Value}, value}}
-		if yaml.Unmarshal([]byte(strings.Join(lines[key.Line-1:to-1], "")), &alone) == nil {
+		entry := &yaml.Node{Kind: yaml.MappingNode, Content: []*yaml.Node{{Kind: yaml.ScalarNode, Tag: key.Tag, Style: key.Style, Value: key.Value, LineComment: key.LineComment}, value}}
+		if yaml.Unmarshal([]byte(strings.Join(lines[key.Line-1:to-1], "")), &alone) == nil && len(alone.Content) > 0 && blocks(alone.Content[0]) {
 			entry = alone.Content[0]
 		}
-		if err := assign(entry.Content[1], path[1:], c); err != nil {
+		if err := assign(entry, path, c); err != nil {
 			return nil, err
 		}
-		return replaced(key.Line, to, key.Column-1, entry)
+		return replaced(key.Line, to, indent, entry)
 	}
 }
 
@@ -255,44 +287,82 @@ func position(group *yaml.Node, name string) int {
 	return -1
 }
 
+func indented(line string) int { return len(line) - len(strings.TrimLeft(line, " ")) }
+
 // until is the line after an entry. blank lines and comments ahead of the next one are not of it.
-func until(lines []string, key *yaml.Node, end int) int {
-	for ; end-1 > key.Line; end-- {
+func until(lines []string, from, indent, end int) int {
+	for ; end-1 > from; end-- {
 		line := lines[end-2]
 		text := strings.TrimSpace(line)
-		indent := len(line) - len(strings.TrimLeft(line, " "))
-		if text != "" && (text[0] != '#' || indent >= key.Column) {
+		if text != "" && (text[0] != '#' || indented(line) > indent) {
 			break
 		}
 	}
 	return end
 }
 
-// assign makes a change inside a value.
-func assign(value *yaml.Node, path []string, c change) error {
-	at := -1
-	if value.Kind == yaml.MappingNode && len(path) > 0 {
-		at = position(value, path[0])
-	}
-	if at >= 0 && (len(path) > 1 || !c.gone) {
-		return assign(value.Content[at+1], path[1:], c)
-	}
-	if c.gone {
+// assign makes a change inside a group.
+func assign(group *yaml.Node, path []string, c change) error {
+	at := position(group, path[0])
+	if c.gone && len(path) == 1 {
 		if at >= 0 {
-			value.Content = slices.Delete(value.Content, at, at+2)
+			group.Content = slices.Delete(group.Content, at, at+2)
 		}
 		return nil
 	}
-
-	next, err := asNode(nested(path, c.value))
-	if err != nil {
-		return err
-	}
-	if value.Kind == yaml.MappingNode && len(path) > 0 {
-		value.Content = append(value.Content, next.Content...)
+	if at < 0 {
+		next, err := asNode(nested(path, c.value))
+		if err != nil || c.gone {
+			return err
+		}
+		if len(group.Content) == 0 {
+			group.Style = 0
+		}
+		group.Content = append(group.Content, next.Content...)
 		return nil
 	}
+
+	key, value := group.Content[at], group.Content[at+1]
+	defer placeComment(key, value)
+	if len(path) > 1 && value.Kind == yaml.MappingNode {
+		return assign(value, path[1:], c)
+	}
+	next, err := asNode(nested(path[1:], c.value))
+	if err != nil || c.gone {
+		return err
+	}
+	refit(value, next)
+	return nil
+}
+
+// refit makes a value say what another does, and leaves the parts that say it already as they are written.
+func refit(value, next *yaml.Node) {
 	switch {
+	case same(value, next):
+		return
+	case value.Kind == yaml.MappingNode && next.Kind == yaml.MappingNode && len(value.Content) > 0:
+		for at := 0; at < len(value.Content); {
+			if position(next, value.Content[at].Value) >= 0 {
+				at += 2
+				continue
+			}
+			value.Content = slices.Delete(value.Content, at, at+2)
+		}
+		for i := 0; i < len(next.Content); i += 2 {
+			at := position(value, next.Content[i].Value)
+			if at < 0 {
+				value.Content = append(value.Content, next.Content[i:i+2]...)
+				continue
+			}
+			refit(value.Content[at+1], next.Content[i+1])
+			placeComment(value.Content[at], value.Content[at+1])
+		}
+		return
+	case value.Kind == yaml.SequenceNode && next.Kind == yaml.SequenceNode && len(value.Content) == len(next.Content):
+		for i, item := range next.Content {
+			refit(value.Content[i], item)
+		}
+		return
 	case value.Kind == yaml.SequenceNode && next.Kind == yaml.SequenceNode:
 		next.Style = value.Style
 		for i, item := range next.Content {
@@ -305,7 +375,24 @@ func assign(value *yaml.Node, path []string, c change) error {
 	}
 	next.Anchor, next.HeadComment, next.LineComment, next.FootComment = value.Anchor, value.HeadComment, value.LineComment, value.FootComment
 	*value = *next
-	return nil
+}
+
+// placeComment keeps the comment behind an entry on its first line, and an entry with nothing in it on one line.
+func placeComment(key, value *yaml.Node) {
+	said := key.LineComment
+	if said == "" {
+		said = value.LineComment
+	}
+	key.LineComment, value.LineComment = "", ""
+	group := value.Kind == yaml.MappingNode || value.Kind == yaml.SequenceNode
+	if group && len(value.Content) == 0 {
+		value.Style = yaml.FlowStyle
+	}
+	if group && value.Style&yaml.FlowStyle == 0 {
+		key.LineComment = said
+		return
+	}
+	value.LineComment = said
 }
 
 func same(left, right *yaml.Node) bool {
