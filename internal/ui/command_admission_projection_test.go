@@ -99,6 +99,8 @@ func TestCommandCopiedReaderSnapshotMatchesCommittedState(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			// lua writes an empty list as an empty object
+			observed.Input = bytes.Replace(observed.Input, []byte(`"selections":{}`), []byte(`"selections":[]`), 1)
 			var got, want any
 			if err := json.Unmarshal(observed.Input, &got); err != nil {
 				t.Fatal(err)

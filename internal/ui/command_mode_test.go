@@ -203,3 +203,31 @@ func TestQCanRecordAsInNvim(t *testing.T) {
 		t.Fatalf("the macro left %q", a.Prompt.String())
 	}
 }
+
+// TestAPackageIsToldEachPartOfABlock and nothing beside it, also where it reads the start and the end only.
+func TestAPackageIsToldEachPartOfABlock(t *testing.T) {
+	a := pluginFixture(t, `
+		local function tell(ctx)
+			local parts = {}
+			for i, part in ipairs(ctx.input.selections) do
+				parts[i] = part[1] .. "-" .. part[2]
+			end
+			wraith.notify(("%s of %d-%d"):format(table.concat(parts, " "), ctx.input.selection_start, ctx.input.selection_end))
+		end
+		wraith.keymap.set("prompt.normal", "<F2>", tell)
+		wraith.keymap.set("prompt.visual", "<F2>", tell)`)
+	a.focus = "prompt"
+	a.Prompt.Set("one\n\u754cwo\n\nfour")
+	for _, tt := range []struct{ keys, want string }{
+		{"g g", " of -1--1"},
+		{"v l", "0-2 of 0-2"},
+		{"esc 0 l ctrl+v l j j j", "1-3 5-7 8-8 10-12 of 1-3"},
+		{"esc V", "9-13 of 9-13"},
+	} {
+		presses(a, strings.Split("esc "+tt.keys, " ")...)
+		applyPluginEvents(t, a, a.key(tea.KeyMsg{Type: tea.KeyF2}))
+		if a.notice != tt.want {
+			t.Fatalf("%s: %q, not %q", tt.keys, a.notice, tt.want)
+		}
+	}
+}

@@ -16,7 +16,8 @@
 ---@field mode Wraith.InputMode|string
 ---@field available boolean
 ---@field cursor? integer zero-based rune offset in a text buffer
----@field selection_start? integer
+---@field selections? integer[][] start and end of each selected part, one for each line of a block
+---@field selection_start? integer the first part that is not empty
 ---@field selection_end? integer
 ---@field row? integer native conversation row
 ---@field column? integer

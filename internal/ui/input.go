@@ -220,8 +220,14 @@ func (a *App) inputSnapshot() map[string]any {
 		snapshot["anchor_row"], snapshot["anchor_column"] = a.visualRow, a.visualColumn
 	}
 	if b != nil {
-		left, right := b.Selection()
-		snapshot["cursor"], snapshot["selection_start"], snapshot["selection_end"] = b.Pos, left, right
+		selections, first := b.Selections(), [2]int{-1, -1}
+		for _, part := range selections {
+			if first[0] == first[1] {
+				first = part
+			}
+		}
+		snapshot["cursor"], snapshot["selections"] = b.Pos, append([][2]int{}, selections...)
+		snapshot["selection_start"], snapshot["selection_end"] = first[0], first[1]
 		snapshot["count"], snapshot["pending"], snapshot["search"] = b.Count, b.Pending, b.SearchQuery()
 		snapshot["operator_count"] = b.OperatorCount
 	}

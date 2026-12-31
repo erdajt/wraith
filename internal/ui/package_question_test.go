@@ -71,6 +71,8 @@ func presses(a *App, keys ...string) tea.Cmd {
 			k = tea.KeyMsg{Type: tea.KeyEsc}
 		case "ctrl+c":
 			k = tea.KeyMsg{Type: tea.KeyCtrlC}
+		case "ctrl+v":
+			k = tea.KeyMsg{Type: tea.KeyCtrlV}
 		}
 		_, cmd := a.Update(k)
 		cmds = append(cmds, cmd)
