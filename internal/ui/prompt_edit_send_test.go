@@ -64,3 +64,20 @@ func TestSavedPromptEditIsSent(t *testing.T) {
 		})
 	}
 }
+
+// TestSavedPromptEditKeepsTheCursor and the mode the draft was left in.
+func TestSavedPromptEditKeepsTheCursor(t *testing.T) {
+	a := fixture(t)
+	a.Prompt.Set("first line\nlast line")
+	a.Prompt.Mode, a.Prompt.Pos = "normal", 2
+	if a.runCommand("edit") == nil {
+		t.Fatal(a.notice)
+	}
+	if err := os.WriteFile(a.editorFile.Path, []byte("first line\nmore\nlast line\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	saves(t, a, editedMsg{Kind: "prompt", File: a.editorFile})
+	if a.Prompt.String() != "first line\nmore\nlast line\n" || a.Prompt.Mode != "normal" || a.Prompt.Pos != 2 {
+		t.Fatalf("%q in %s at %d", a.Prompt.String(), a.Prompt.Mode, a.Prompt.Pos)
+	}
+}

@@ -52,6 +52,25 @@ func TestViewSyncRebasesRuneAnchors(t *testing.T) {
 	}
 }
 
+// TestAnEditOutsideKeepsTheCursorAndTheMode and is undone in one step.
+func TestAnEditOutsideKeepsTheCursorAndTheMode(t *testing.T) {
+	b := New()
+	b.Set("one\ntwo\nthree")
+	b.Key("esc", "")
+	b.Pos = 9
+	b.Key("d", "")
+	b.Edit("zero\none\ntwo\nthree\n")
+	if b.Mode != "normal" || b.Pos != 14 || b.Pending != "" {
+		t.Fatalf("%s at %d with %q", b.Mode, b.Pos, b.Pending)
+	}
+
+	b.Edit(b.String())
+	b.Key("u", "")
+	if b.String() != "one\ntwo\nthree" || b.Pos != 9 {
+		t.Fatalf("%q at %d", b.String(), b.Pos)
+	}
+}
+
 // TestKeysTypedSoFarStayWhileTextChangesFartherOn and are forgotten when it changes under the cursor.
 func TestKeysTypedSoFarStayWhileTextChangesFartherOn(t *testing.T) {
 	for after, want := range map[string]string{"one two three": "f", "one t": "f", "on two": ""} {

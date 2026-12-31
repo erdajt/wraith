@@ -1,6 +1,9 @@
 package vim
 
-import "slices"
+import (
+	"slices"
+	"strings"
+)
 
 // CloneView copies navigation state while sharing the document's undo history.
 func (b *Buffer) CloneView() *Buffer {
@@ -33,6 +36,23 @@ func (b *Buffer) SyncText(text string, resetHistory bool) {
 		*b.history = history{}
 	}
 	b.take(next, ChangedText(b.Text, next))
+}
+
+// Edit takes the text as it was changed outside in one undo step. the mode and the cursor stay where nothing changed;
+// the newline an editor puts at the end is no change to what stands before it.
+func (b *Buffer) Edit(text string) {
+	b.Pending, b.Count, b.OperatorCount = "", "", ""
+	next := []rune(text)
+	if slices.Equal(b.Text, next) {
+		return
+	}
+
+	changed := next
+	if len(b.Text) > 0 && b.Text[len(b.Text)-1] != '\n' {
+		changed = []rune(strings.TrimSuffix(text, "\n"))
+	}
+	b.save()
+	b.take(next, ChangedText(b.Text, changed))
 }
 
 // Splice puts rest in place of everything from keep on. text that is only added leaves the keys typed so far alone.

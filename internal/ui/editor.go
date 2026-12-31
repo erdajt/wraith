@@ -315,7 +315,7 @@ func (a *App) applyEditedText(m editedMsg, text string, saved bool, err error) (
 			a.Session = candidate
 		}
 
-		a.Prompt.Set(text)
+		a.Prompt.Edit(text)
 		a.focus = "prompt"
 		applied = true
 		a.notice = "prompt updated"
