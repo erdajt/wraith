@@ -125,15 +125,21 @@ func (a *App) draw(s sheet, e entry, name func(string) string, live bool) drawin
 	return a.messageRows(s, e, name, live)
 }
 
-// noticeRows are the row of something wraith adds to a conversation and, while it is open, what is folded under it.
-func (a *App) noticeRows(s sheet, e entry) []rendered {
-	p, activity := s.palette, e.message.Activity()
-	if activity.Directory != "" && activity.Directory != s.directory {
+// noticeActivity is what the rows of a notice say, with why it was asked for and where it ran.
+func noticeActivity(m session.Message, asked *session.Call, directory string) session.Activity {
+	activity := m.Activity()
+	if activity.Directory != "" && activity.Directory != directory {
 		activity.Facts = append(activity.Facts, "directory: "+activity.Directory)
 	}
-	if why := reason(e.message, e.asked); why != "" {
+	if why := reason(m, asked); why != "" {
 		activity.Facts = append([]string{"reason: " + why}, activity.Facts...)
 	}
+	return activity
+}
+
+// noticeRows are the row of something wraith adds to a conversation and, while it is open, what is folded under it.
+func (a *App) noticeRows(s sheet, e entry) []rendered {
+	p, activity := s.palette, noticeActivity(e.message, e.asked, s.directory)
 
 	glyph := ink(p.Second, "⎿ ")
 	if e.selected {

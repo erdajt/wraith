@@ -65,7 +65,7 @@ func (a *App) moveChatText(key string, count int) tea.Cmd {
 		a.visualRow, a.visualColumn = first, left
 		savedRow, savedColumn := a.chatCursor, a.chatColumn
 		a.chatCursor, a.chatColumn, a.visualMode = last, right, "visual"
-		text := a.selectedText(true)
+		text := a.selectedText(nil)
 		a.chatCursor, a.chatColumn = savedRow, savedColumn
 		return a.copyText(text, b.Linewise)
 	}

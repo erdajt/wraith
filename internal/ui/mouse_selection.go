@@ -189,20 +189,22 @@ func (a *App) moveMouseSelection(press *mouseRowPress, x, y int) {
 	s.cursor = mousePoint{a.chatCursor, a.chatColumn}
 }
 
-// takeMouseSelection ends a selection of the mouse and returns its text, or none when what it covered changed.
-func (a *App) takeMouseSelection() string {
+// takeMouseSelection ends a selection of the mouse and returns it, or none when what it covered changed.
+func (a *App) takeMouseSelection() *mouseSelection {
 	s := a.mouseSelection
 	a.mouseSelection = nil
 	if !a.validMouseSelection(s, true) {
-		return ""
+		return nil
 	}
-	text, _ := s.snapshot.selectText(s.from, s.to)
-	return text
+	return s
 }
 
 func (a *App) yankMouseSelection(retain bool) tea.Cmd {
-	s := a.mouseSelection
-	text := a.takeMouseSelection()
+	s := a.takeMouseSelection()
+	if s == nil {
+		return nil
+	}
+	text, _ := s.snapshot.selectText(s.from, s.to)
 	if text == "" {
 		return nil
 	}

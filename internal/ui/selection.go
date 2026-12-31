@@ -21,9 +21,9 @@ func (a *conversationView) selectionBounds() (int, int, int, int) {
 	return first, left, last, right
 }
 
-// selectedText collects selected text, expanding any touched code block to its full command, with its private values
-// filled in or as the references they are.
-func (a *App) selectedText(filled bool) string {
+// selectedText collects selected text, expanding any touched code block to its full command. private values are filled
+// in, unless it is for a pin.
+func (a *App) selectedText(pin *selectionPin) string {
 	before := a.selectedDrafts(a.rows)
 	lines := a.transcript(a.chatWidth())
 	if a.visualMode == "" || !maps.Equal(before, a.selectedDrafts(lines)) {
@@ -39,7 +39,11 @@ func (a *App) selectedText(filled bool) string {
 		if entry.Draft.attempt != nil {
 			if !drafts[entry.Draft] {
 				if source := a.liveDrafts(entry.Message).source(entry.Draft); source != nil {
-					out = append(out, source.projection.body)
+					body := source.projection.body
+					if pin != nil {
+						body = a.Variables.Redact(body)
+					}
+					out = append(out, body)
 				}
 				drafts[entry.Draft] = true
 			}
@@ -52,11 +56,13 @@ func (a *App) selectedText(filled bool) string {
 				if entry.Block < len(blocks) {
 					block := blocks[entry.Block]
 					text := strings.TrimRight(block.Text, "\n")
-					if filled && editor.Shell(block.Language) {
+					if pin != nil {
+						text = strings.TrimRight(a.Variables.Redact(block.Text), "\n")
+					} else if editor.Shell(block.Language) {
 						if resolved, err := a.Variables.Shell(text); err == nil {
 							text = resolved
 						}
-					} else if filled {
+					} else {
 						text, _ = a.Variables.Expand(text)
 					}
 					out = append(out, text)
@@ -76,7 +82,14 @@ func (a *App) selectedText(filled bool) string {
 				end = min(end, right+1)
 			}
 		}
-		out = append(out, ansi.Cut(text, start, end))
+		text = ansi.Cut(text, start, end)
+		if pin != nil {
+			taken := false
+			if text, taken = pin.line(mouseCopySource(entry), text); !taken {
+				continue
+			}
+		}
+		out = append(out, text)
 	}
 	return strings.Join(out, "\n")
 }
@@ -101,7 +114,7 @@ func (a *conversationView) selectedDrafts(lines []rendered) map[textAnchor]bool 
 func (a *App) yank() tea.Cmd {
 	text := ""
 	if a.visualMode != "" {
-		text = a.selectedText(true)
+		text = a.selectedText(nil)
 		if a.visualMode == "" {
 			return nil
 		}
@@ -115,29 +128,6 @@ func (a *App) yank() tea.Cmd {
 	linewise := a.visualMode == "visual-line"
 	a.visualMode = ""
 	return a.copyText(text, linewise)
-}
-
-// pinSelection pins what is selected where the focus is, as /pin does. private values stay references, since a pin goes
-// to the model.
-func (a *App) pinSelection() tea.Cmd {
-	text := ""
-	if a.mouseSelection != nil {
-		text = a.takeMouseSelection()
-	} else if left, right := a.Prompt.Selection(); a.focus == "prompt" && left >= 0 {
-		text = string(a.Prompt.Text[left:min(right, len(a.Prompt.Text))])
-		a.Prompt.Mode, a.Prompt.Pos = "normal", left
-	} else if a.focus == "chat" && a.visualMode != "" {
-		text = a.selectedText(false)
-		if a.visualMode == "" {
-			return nil
-		}
-		a.visualMode = ""
-	}
-	if strings.TrimSpace(text) == "" {
-		a.notice = "nothing selected"
-		return nil
-	}
-	return a.runNativeCommand("pin", text)
 }
 
 // copyText updates the prompt register and optionally writes to the system clipboard.
