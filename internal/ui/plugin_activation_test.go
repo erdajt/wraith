@@ -90,17 +90,79 @@ end)`)
 	}
 }
 
-// TestAFirstStartHasItsPackages where not even the folder of the configuration is there.
+// TestAFirstStartHasItsPackages where not even the folder of the configuration is there, and writes the first one only once.
 func TestAFirstStartHasItsPackages(t *testing.T) {
 	root := t.TempDir()
 	paths := config.Paths{Config: root + "/config", Data: root + "/data", Cache: root + "/cache"}
-	r, err := LoadPlugin(t.Context(), paths.Config, config.Default(), paths)
+	load := func() plugin.Manifest {
+		t.Helper()
+		r, err := LoadPlugin(t.Context(), paths.Config, config.Default(), paths)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer r.Close()
+		return r.Manifest()
+	}
+	if m := load(); strings.Contains(m.Unready, "wraith.manager") || len(m.Diagnostics) != 0 {
+		t.Fatalf("%q %q", m.Unready, m.Diagnostics)
+	}
+
+	mine := "-- mine\nreturn {}\n"
+	for _, name := range []string{"init.lua", "lua/plugins/init.lua", "lua/plugins/colorschemes.lua"} {
+		if err := os.WriteFile(filepath.Join(paths.Config, name), []byte(mine), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if m := load(); len(m.Diagnostics) != 0 {
+		t.Fatalf("the next start: %q", m.Diagnostics)
+	}
+	for _, name := range []string{"init.lua", "lua/plugins/init.lua", "lua/plugins/colorschemes.lua"} {
+		if data, err := os.ReadFile(filepath.Join(paths.Config, name)); err != nil || string(data) != mine {
+			t.Fatalf("%s was written again: %v\n%s", name, err, data)
+		}
+	}
+}
+
+// TestAConfigurationThatCannotBeWrittenIsSaid while wraith goes on with what it brings.
+func TestAConfigurationThatCannotBeWrittenIsSaid(t *testing.T) {
+	a := fixture(t)
+	if err := os.WriteFile(filepath.Join(a.Paths.Config, "lua"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	r, err := LoadPlugin(t.Context(), a.Paths.Config, a.Config, a.Paths)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer r.Close()
-	if m := r.Manifest(); strings.Contains(m.Unready, "wraith.manager") || len(m.Diagnostics) != 0 {
+	if m := r.Manifest(); strings.Contains(m.Unready, "wraith.manager") || len(m.Diagnostics) != 1 || !strings.HasPrefix(m.Diagnostics[0], "the first init.lua could not be written: ") {
 		t.Fatalf("%q %q", m.Unready, m.Diagnostics)
+	}
+}
+
+// TestAReloadWritesNoConfiguration for somebody who took theirs away while wraith runs.
+func TestAReloadWritesNoConfiguration(t *testing.T) {
+	a := fixture(t)
+	offline(t, a)
+	ready := shipped(t, a, only("none"))
+	runWorkspace(t, a, ready, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+		if err := settled(ctx, loop, func() bool { return !a.pluginManifest.Starting && !a.loading }); err != nil {
+			return err
+		}
+		if err := os.Remove(filepath.Join(a.Paths.Config, "init.lua")); err != nil {
+			return err
+		}
+		var before *plugin.Runtime
+		loop(func() tea.Cmd {
+			before = a.plugins
+			return a.runCommand("/reload")
+		})
+		if err := settled(ctx, loop, func() bool { return a.plugins != before }); err != nil {
+			return fmt.Errorf("%w: %s", err, a.notice)
+		}
+		return nil
+	})
+	if found, err := filepath.Glob(filepath.Join(a.Paths.Config, "*lua*")); err != nil || len(found) != 0 {
+		t.Fatalf("the reload wrote %v: %v", found, err)
 	}
 }
 

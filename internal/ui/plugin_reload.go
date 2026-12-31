@@ -30,17 +30,24 @@ type pluginReloadMsg struct {
 
 // LoadPlugin prepares and validates a candidate without replacing an active runtime.
 // the manager is bound from its pin and set up by default; the other pinned packages are reported to it as shipped,
-// and one that cannot be prepared is left out with a startup notice.
+// and one that cannot be prepared is left out with a startup notice. a folder without an init.lua gets the one a first
+// start begins with, which a reload leaves alone.
 func LoadPlugin(ctx context.Context, directory string, c config.Config, locations ...config.Paths) (*plugin.Runtime, error) {
 	if len(locations) > 1 {
 		return nil, errors.New("plugin runtime accepts one location override")
 	}
-	return loadPlugin(ctx, directory, c, &variables.Hidden{}, locations...)
+	if err := os.MkdirAll(directory, 0o700); err != nil {
+		return nil, err
+	}
+	var said []string
+	if err := distribution.WriteConfiguration(directory); err != nil {
+		said = append(said, "the first init.lua could not be written: "+err.Error())
+	}
+	return loadPlugin(ctx, directory, c, &variables.Hidden{}, said, locations...)
 }
 
-// loadPlugin opens the packages with what earlier ones of this run have hidden. a first start has no folder yet for the
-// lock of the manager.
-func loadPlugin(ctx context.Context, directory string, c config.Config, hidden *variables.Hidden, locations ...config.Paths) (*plugin.Runtime, error) {
+// loadPlugin opens the packages with what earlier ones of this run have hidden, and with what is to be said first.
+func loadPlugin(ctx context.Context, directory string, c config.Config, hidden *variables.Hidden, said []string, locations ...config.Paths) (*plugin.Runtime, error) {
 	paths, err := config.Locations()
 	if err != nil {
 		return nil, err
@@ -53,14 +60,11 @@ func loadPlugin(ctx context.Context, directory string, c config.Config, hidden *
 			paths.Cache = locations[0].Cache
 		}
 	}
-	if err := os.MkdirAll(directory, 0o700); err != nil {
-		return nil, err
-	}
 	manifest, err := distribution.Defaults(2)
 	if err != nil {
 		return nil, err
 	}
-	options := plugin.Options{Paths: paths, Hidden: hidden, Defaults: []string{"wraith.manager"}}
+	options := plugin.Options{Paths: paths, Hidden: hidden, Defaults: []string{"wraith.manager"}, Diagnostics: said}
 	for _, entry := range manifest.Packages {
 		selected, err := distribution.Prepare(ctx, entry.Name, filepath.Join(paths.Data, "bootstrap"), 2)
 		if entry.Name == "shroud" {
@@ -102,7 +106,7 @@ func loadPlugin(ctx context.Context, directory string, c config.Config, hidden *
 func (a *App) reloadPlugins() tea.Cmd {
 	paths, hidden := a.Paths, a.hidden
 	return a.replacePlugins(pluginReloadMsg{said: "init.lua reloaded · pending key sequences cleared"}, "loading init.lua", func(ctx context.Context, c config.Config) (*plugin.Runtime, error) {
-		return loadPlugin(ctx, paths.Config, c, hidden, paths)
+		return loadPlugin(ctx, paths.Config, c, hidden, nil, paths)
 	})
 }
 

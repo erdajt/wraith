@@ -16,11 +16,13 @@ import (
 )
 
 // shipped loads the release's pinned packages over a configuration and returns the startup event to deliver.
+// without one the init.lua that is there stays, or an empty one keeps the first configuration away.
 // the model's context is made large: every shipped tool is described to it, and no step should wait to compact.
 func shipped(t *testing.T, a *App, configuration string) tea.Cmd {
 	t.Helper()
-	if configuration != "" {
-		if err := os.WriteFile(filepath.Join(a.Paths.Config, "init.lua"), []byte(configuration), 0600); err != nil {
+	path := filepath.Join(a.Paths.Config, "init.lua")
+	if _, err := os.Stat(path); err != nil || configuration != "" {
+		if err := os.WriteFile(path, []byte(configuration), 0600); err != nil {
 			t.Fatal(err)
 		}
 	}
