@@ -14,7 +14,7 @@ import (
 func (a *App) settingsMenu() tea.Cmd {
 	a.popup = &menu{Kind: "settings", Title: "settings", Hints: "e edits config.yaml", Items: []item{
 		{"model", "category.model", "model, thinking, context, startup"},
-		{"execution", "category.execution", "tool calls, jobs, output"},
+		{"execution", "category.execution", "mode, tool calls, jobs, output"},
 		{"context", "category.context", "capacity, compaction policy and threshold"},
 		{"appearance", "category.appearance", "themes, transparency, thinking, mouse"},
 		{"terminals", "category.terminals", "colors, scrollback, shell"},

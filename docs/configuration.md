@@ -23,7 +23,7 @@ context accepts any positive integer representable by the binary. model architec
 
 | setting | default | effect |
 | --- | --- | --- |
-| `version` | `5` | configuration schema version; an older file is read as if it had the newest one, and written that way when a setting is saved; a file you edit yourself keeps the version it names |
+| `version` | `6` | configuration schema version; an older file is read as if it had the newest one, and written that way when a setting is saved; a file you edit yourself keeps the version it names |
 | `provider` | `ollama` | active backend profile |
 | `providers` | six named profiles | endpoints, credentials, cli commands and model options; [details](providers.md) |
 | `host` | `http://127.0.0.1:11434` | fallback ollama endpoint |
@@ -73,7 +73,7 @@ context accepts any positive integer representable by the binary. model architec
 | `leader` | `space` | prefix for command hints |
 | `bindings` / `keys` | see example | leader sequences and direct action bindings |
 
-editor, shell, clipboard and CLI commands are argument arrays. arguments are passed directly, without shell interpolation. the editor receives the temporary filename as its last argument. normal tracked shell runs intentionally use the selected shell executable with `-c`. clipboard helpers have two seconds to finish; a failed or timed-out process group is stopped. successful background clipboard servers remain alive. a custom helper must publish its copy before its launcher reports success; Wraith cannot order later writes deliberately detached by a custom script.
+editor, shell, clipboard and CLI commands are argument arrays. the variables `$EDITOR` and `$VISUAL` are not read. arguments are passed directly, without shell interpolation. the editor receives the temporary filename as its last argument. normal tracked shell runs intentionally use the selected shell executable with `-c`. clipboard helpers have two seconds to finish; a failed or timed-out process group is stopped. successful background clipboard servers remain alive. a custom helper must publish its copy before its launcher reports success; Wraith cannot order later writes deliberately detached by a custom script.
 
 the editor works on a private copy, so its path says nothing about where the text belongs. when that is a file (one the assistant changes or changed, `config.yaml` or `instructions.md`), the variable `WRAITH_FILE` holds its real path in the editor's environment; the file of a change that waits for you may not exist yet. for any other text it is not set. in neovim's `init.lua`, this makes relative paths and tools that start from the working directory look at the project of the file:
 

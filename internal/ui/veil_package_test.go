@@ -48,7 +48,7 @@ func (p pressing) types(text, notice string) {
 }
 
 // TestAnAssignmentIsKeptAndNeverSent as a prompt, nor any value it had before, and it is listed with what is said of
-// it.
+// it. the assistant is told when nothing is.
 func TestAnAssignmentIsKeptAndNeverSent(t *testing.T) {
 	a, seen := veilApp(t, "{}")
 	pressed(t, a, func(p pressing) {
@@ -66,10 +66,13 @@ func TestAnAssignmentIsKeptAndNeverSent(t *testing.T) {
 			p.types("TARGET"+blank+"= 'other example'", "variable")
 			p.loop(func() tea.Cmd { a.Prompt.Set(""); return nil })
 		}
+		p.types("PLAIN=third example", "saved private variable PLAIN")
 		p.loop(prompt(a, "look at private.example and other example"))
 		p.wait("the answer", func() bool { return len(seen) == 1 && turnOver(a)() })
 		p.run("env unset TARGET")
 		p.wait("removed", func() bool { return a.notice == "removed private variable TARGET" })
+		p.run("env unset PLAIN")
+		p.wait("removed too", func() bool { return a.notice == "removed private variable PLAIN" })
 		p.loop(prompt(a, "again other example"))
 		p.wait("the second answer", func() bool { return len(seen) == 2 && turnOver(a)() })
 	})
@@ -80,6 +83,9 @@ func TestAnAssignmentIsKeptAndNeverSent(t *testing.T) {
 	}
 	if !strings.Contains(first, "look at wraith::TARGET and wraith::TARGET") || !strings.Contains(first, `{"description":"the lab","name":"TARGET"}`) || strings.Contains(second, "Private local variables") {
 		t.Fatalf("told: %s\n%s", first, second)
+	}
+	if !strings.Contains(first, `{"description":"the user gave no description","name":"PLAIN"}`) {
+		t.Fatalf("told nothing of a missing description: %s", first)
 	}
 	for _, input := range a.inputHistory {
 		if strings.Contains(input, "TARGET") {

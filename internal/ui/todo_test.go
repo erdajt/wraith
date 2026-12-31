@@ -26,13 +26,16 @@ func TestTheShippedTaskListIsWrittenByTheAssistantAndChangedByTheUser(t *testing
 	a.Client = a.providerClient(a.Config)
 	seen := modelCalls(a, func(string) string { return "noted" })
 
-	var text, row, line, page, after string
+	var text, row, unknown, line, page, after string
 	runWorkspace(t, a, a.announceReady(), func(ctx context.Context, loop func(func() tea.Cmd)) (err error) {
 		if err = settled(ctx, loop, func() bool { return offered(a, "todo_write") }); err != nil {
 			return err
 		}
 		text, row, err = asked(ctx, loop, a, "todo_write", `{"items":[{"text":"parse`+strings.Repeat(" ", 16000)+`the pattern","state":"done"},{"text":"build the automaton","state":"in_progress"},{"text":"match the input","state":"pending"}]}`)
 		if err != nil {
+			return err
+		}
+		if unknown, _, err = asked(ctx, loop, a, "todo_write", `{"items":[{"text":"build it","state":"active"},{"text":"wait","state":"blocked"}]}`); err != nil {
 			return err
 		}
 		above := func() string {
@@ -92,6 +95,9 @@ func TestTheShippedTaskListIsWrittenByTheAssistantAndChangedByTheUser(t *testing
 
 	if !strings.Contains(text, "task list saved: 1 of 3 done. active: build the automaton") || row != "tasks 1/3 · build the automaton" {
 		t.Fatalf("what the assistant read, and its row:\n%s\n%s", text, row)
+	}
+	if !strings.Contains(unknown, "the call failed: item 2 has an unknown state: use pending, active or done") {
+		t.Fatalf("what the assistant read of a state there is not:\n%s", unknown)
 	}
 	if !strings.HasPrefix(page, "✓ parse the pattern\n● build the automaton\n○ match the input") || !strings.Contains(page, "x done/pending") {
 		t.Fatalf("the page does not list the items with their keys:\n%s", page)

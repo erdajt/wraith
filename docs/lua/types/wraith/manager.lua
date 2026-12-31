@@ -211,6 +211,16 @@ local manager = {}
 ---@return Wraith.PackageManager
 function manager.setup(specs, options) end
 
+-- keeps a repository, OWNER/REPO or a url, in config.yaml and returns the name of its package; a reload installs it.
+-- with first it starts before the first frame, as a theme has to. from a callback only.
+---@param source string
+---@param options? { first?: boolean }
+---@return string name
+function manager.add(source, options) end
+-- takes a package out that was added, by its name or source. from a callback only.
+---@param name string
+function manager.remove(name) end
+
 -- reconciles abandoned work and pending cleanup receipts; no activation or network access.
 ---@return Wraith.PackageManagerStatus
 function manager.status() end

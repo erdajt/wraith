@@ -139,10 +139,15 @@ func TestACommandTellsHowItEnded(t *testing.T) {
 		"silent":     {"true", "", []string{"exit 0", "output: none"}, "output file", "ran true · exit 0"},
 		"no newline": {"printf 'a\nb'", "", []string{"output (2 lines):\na\nb"}, "", "ran printf 'a b' · exit 0"},
 		"long":       {"seq 100", "", []string{"output (lines 1-40 and 81-100 of 100; lines 41-80 are not shown):\n1\n2\n", "\n40\n[lines 41-80 not shown]\n81\n", "\n100\noutput file: "}, "\n50\n", "ran seq 100 · exit 0"},
-		"wide":       {"for i in $(seq 30); do echo $i " + wide + "; done", "", []string{"\n1 wide", "not shown]\n", "\n30 wide", "output file: "}, "\n15 wide", ""},
-		"wide, long": {"for i in $(seq 100); do echo $i " + wide + "; done", "", []string{"\n1 wide", "not shown]\n", "\n100 wide", "output file: "}, "\n40 wide", ""},
-		"wide end":   {"seq 3; printf '%09000d' 1", "", []string{"output (lines 1-3 of 4; lines 4-4 are not shown):\n1\n2\n3\n[lines 4-4 not shown]\noutput file: "}, "", ""},
+		"wide":       {"for i in $(seq 30); do echo $i " + wide + "; done", "", []string{"output (30 lines):\n1 wide", "\n15 wide", "left out]\n30 wide", "output file: "}, "not shown", ""},
+		"wide, long": {"for i in $(seq 100); do echo $i " + wide + "; done", "", []string{"\n1 wide", "\n40 wide", "[lines 41-80 not shown]\n81 wide", "\n100 wide", "output file: "}, "\n50 wide", ""},
+		"some wide":  {"for i in $(seq 27); do printf \"$i \"; [ $((i % 3)) = 0 ] && printf 'x%.0s' $(seq 2000); echo; done", "", []string{"output (27 lines):\n1 \n2 \n3 xxx", "left out]\n13 \n14 \n15 xxx", "left out]\noutput file: "}, "not shown", ""},
+		"huge lines": {"for i in $(seq 40); do printf \"$i \"; [ $((i % 3)) = 0 ] && printf 'x%.0s' $(seq 5000); echo; done", "", []string{"output (40 lines):\n1 \n2 \n3 xxx", "left out]\n19 \n20 \n21 xxx", "left out]\n40 \noutput file: "}, "not shown", ""},
+		"wide end":   {"seq 3; printf '%09000d' 1", "", []string{"output (4 lines):\n1\n2\n3\n0000", "0 … [line cut: ", " of 9000 bytes left out]\noutput file: "}, "not shown", ""},
+		"wide lines": {"seq 9; for i in 1 2; do printf 'é%.0s' $(seq 6000); echo; done; seq 9", "", []string{"output (20 lines):\n1\n2\n", "é … [line cut: ", " of 12000 bytes left out]\n1\n2\n", "\n9\noutput file: "}, "not shown", ""},
+		"one line":   {"printf '%05000d' 1", "", []string{"output (1 line):\n0000", "00001"}, "left out", ""},
 		"private":    {"printf 'at %s' wraith::TARGET", "", []string{"at wraith::TARGET"}, "private.example", "ran printf 'at %s' wraith::TARGET · exit 0"},
+		"references": {`for i in $(seq 14); do printf "%${i}s" x; for j in $(seq 60); do printf %s wraith::TARGET; done; echo; done`, "", []string{"output (14 lines):\n", "left out]\n"}, "private.example", ""},
 		"no program": {"nosuchprogram", "", []string{"exit 127"}, "", "ran nosuchprogram · exit 127"},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -157,6 +162,9 @@ func TestACommandTellsHowItEnded(t *testing.T) {
 				if !strings.Contains(told.Content, want) {
 					t.Errorf("the assistant is not told %q:\n%s", want, told.Content)
 				}
+			}
+			if strings.Contains(strings.ReplaceAll(told.Content, "wraith::TARGET", ""), "wraith::") {
+				t.Errorf("a reference is cut:\n%s", told.Content)
 			}
 			if c.untold != "" && strings.Contains(told.Content, c.untold) {
 				t.Errorf("the assistant is told %q:\n%s", c.untold, told.Content)

@@ -43,7 +43,7 @@ func managerCommand(t *testing.T, r *Runtime, name, argument string) Result {
 			if err := r.Activate([]string{effect.Argument}); err != nil {
 				t.Fatal(err)
 			}
-		case effect.Name != "notify":
+		case effect.Name != "notify" && effect.Name != "setting":
 			t.Fatalf("unexpected manager command effect: %+v", effect)
 		}
 	}

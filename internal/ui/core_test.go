@@ -169,11 +169,12 @@ func TestTheCoreNamesNoPackage(t *testing.T) {
 	}
 	var packages, inside []string
 	for _, entry := range manifest.Packages {
-		if entry.Name != "command" {
+		// themes is a word of the core too.
+		if entry.Name != "command" && entry.Name != "themes" {
 			packages = append(packages, entry.Name)
 		}
 		inside = append(inside, `\b(packages|wraith)\.`+entry.Name+`\b`)
-		if entry.Name != "command" && entry.Name != "approval" {
+		if entry.Name != "command" && entry.Name != "approval" && entry.Name != "themes" {
 			inside = append(inside, `\b`+entry.Name+`\b`)
 		}
 	}

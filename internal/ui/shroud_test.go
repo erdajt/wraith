@@ -2,12 +2,18 @@ package ui
 
 import (
 	"context"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"reflect"
 	"regexp"
 	"strings"
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
+	"github.com/erdajt/wraith/internal/config"
 	"github.com/erdajt/wraith/internal/plugin"
 )
 
@@ -116,5 +122,89 @@ func TestShroudFiltersAndProfilesInItsWindow(t *testing.T) {
 	}
 	if !regexp.MustCompile(`\d+ loaded in \d+\.\d ms · slowest first`).MatchString(profiled) || !regexp.MustCompile(`● agents\.wraith +\d+\.\d ms +with what it pulled in \d+\.\d ms +loaded #\d`).MatchString(profiled) {
 		t.Fatalf("the profile does not list the loaded packages by their time:\n%s", profiled)
+	}
+}
+
+// TestShroudAddsAPackageFromInsideWraith keeps a repository in config.yaml, installs and loads it without a restart,
+// starts it with the next one and takes it away again.
+func TestShroudAddsAPackageFromInsideWraith(t *testing.T) {
+	remote := duskRepository(t)
+	a := fixture(t)
+	offline(t, a)
+	a.Update(tea.WindowSizeMsg{Width: 140, Height: 44})
+	ready := shipped(t, a, only("none"))
+	known := func() bool { return a.Config.Themes["dusk"].Accent == "#112233" }
+	kept := func() config.Config {
+		c, err := config.LoadDirectory(a.Paths.Config)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return c
+	}
+	runWorkspace(t, a, ready, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+		loop(func() tea.Cmd { return a.runCommand("/shroud add file://" + remote) })
+		if err := settled(ctx, loop, known); err != nil {
+			return fmt.Errorf("the package is not loaded: %w: %s", err, a.notice)
+		}
+		return nil
+	})
+	if got := kept().Packages["shroud"]["added"]; !reflect.DeepEqual(got, []any{"file://" + remote}) {
+		t.Fatalf("config.yaml keeps %v", got)
+	}
+
+	paths, chosen := a.Paths, kept()
+	a = fixture(t)
+	a.Paths, a.Config = paths, chosen
+	next := shipped(t, a, only("none"))
+	runWorkspace(t, a, next, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+		if err := settled(ctx, loop, known); err != nil {
+			return err
+		}
+		loop(func() tea.Cmd { return a.runCommand("/shroud remove dusk.wraith") })
+		return settled(ctx, loop, func() bool { return !known() })
+	})
+	if got := kept().Packages["shroud"]["added"]; !reflect.DeepEqual(got, []any{}) {
+		t.Fatalf("config.yaml still keeps %v", got)
+	}
+}
+
+// only is an init.lua that turns every shipped package off but the one named, which starts in less time.
+func only(name string) string {
+	return fmt.Sprintf(`local off = {}
+for _, entry in ipairs(wraith.plugins.official()) do
+	if entry.name ~= %q then
+		off[#off + 1] = { "erdajt/" .. entry.name .. ".wraith", enabled = false }
+	end
+end
+require("shroud").setup(off)
+`, name)
+}
+
+// duskRepository is a git repository of a package that brings the theme dusk.
+func duskRepository(t *testing.T) string {
+	t.Helper()
+	remote := filepath.Join(t.TempDir(), "dusk.wraith")
+	if err := os.MkdirAll(filepath.Join(remote, "lua", "dusk"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	source := "return { setup = function()\n\twraith.theme.register(\"dusk\", " +
+		`{ bg = "#000000", fg = "#ffffff", muted = "#888888", accent = "#112233", second = "#445566", border = "#333333", warn = "#ffaa00" })` + "\nend }\n"
+	if err := os.WriteFile(filepath.Join(remote, "lua", "dusk", "init.lua"), []byte(source), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, arguments := range [][]string{{"init", "-q", "-b", "main"}, {"add", "."}, {"-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", "dusk"}} {
+		if out, err := exec.Command("git", append([]string{"-C", remote}, arguments...)...).CombinedOutput(); err != nil {
+			t.Fatalf("git: %v\n%s", err, out)
+		}
+	}
+	return remote
+}
+
+// offline keeps an application that reads its configuration again away from every model server.
+func offline(t *testing.T, a *App) {
+	t.Helper()
+	settings := "version: 6\nauto_start: false\nhost: http://127.0.0.1:1\nmodel: test-model\n"
+	if err := os.WriteFile(config.File(a.Paths.Config), []byte(settings), 0o600); err != nil {
+		t.Fatal(err)
 	}
 }

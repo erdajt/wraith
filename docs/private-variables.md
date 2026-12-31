@@ -1,6 +1,6 @@
 # private variables
 
-private variables let a model refer to something by name while wraith keeps the value local. the model receives names and attached descriptions, uses `wraith::NAME` in prose or commands, and sees the same markers in shared command output. the local transcript and approval preview substitute values in green.
+private variables let a model refer to something by name while wraith keeps the value local. the model receives names and attached descriptions, is told when a name has none, uses `wraith::NAME` in prose or commands, and sees the same markers in shared command output. the local transcript and approval preview substitute values in green.
 
 the `veil` package keeps them, and nothing is sent before it is loaded. it ships with wraith; another package can [say which private values there are](lua/extensions.md#saying-which-values-a-conversation-has) in its place. `enabled = false` turns it off by name, and [`/bare`](plugins.md#going-on-without-packages) runs without it: then nothing is filled in, `TOKEN=secret` is an ordinary prompt, and a value in the conversation is sent as it stands.
 

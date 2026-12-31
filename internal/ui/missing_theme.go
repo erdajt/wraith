@@ -52,7 +52,7 @@ func (a *App) themeKnown(name string) bool {
 func (a *App) sayMissingTheme() {
 	how := "/theme comes with the package themes, /set theme takes another"
 	if _, there := a.pluginManifest.LookupCommand("theme"); there {
-		how = "/theme shows those there are"
+		how = "/theme shows and installs themes"
 	}
 	said := "no theme is called " + a.Config.Theme + ", so the terminal's colors are shown: " + how
 	a.missingTheme = missingTheme{name: a.Config.Theme, said: said}
