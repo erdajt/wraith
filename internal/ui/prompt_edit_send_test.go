@@ -7,6 +7,7 @@ import (
 	"os"
 	"testing"
 
+	tea "github.com/charmbracelet/bubbletea"
 	"github.com/erdajt/wraith/internal/ollama"
 	"github.com/erdajt/wraith/internal/session"
 )
@@ -15,11 +16,13 @@ import (
 func TestSavedPromptEditIsSent(t *testing.T) {
 	for _, test := range []struct {
 		name, saved, draft string
-		fail, sent         bool
+		key, fail, sent    bool
 	}{
 		{name: "saved", saved: "edited in the editor", sent: true},
 		{name: "blank", saved: " \n", draft: " \n"},
 		{name: "unsaved", draft: "draft"},
+		{name: "saved from the key", key: true, saved: "edited in the editor", sent: true},
+		{name: "unsaved from the key", key: true, draft: "draft"},
 		{name: "failed", saved: "edited in the editor", fail: true, draft: "draft"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -29,7 +32,13 @@ func TestSavedPromptEditIsSent(t *testing.T) {
 				return response(string(b)), nil
 			})
 			a.Prompt.Set("draft")
-			if a.runCommand("edit") == nil || !a.editing || a.editorFile == nil {
+			var opened tea.Cmd
+			if test.key {
+				_, opened = a.Update(tea.KeyMsg{Type: tea.KeyCtrlE})
+			} else {
+				opened = a.runCommand("edit")
+			}
+			if opened == nil || !a.editing || a.editorFile == nil {
 				t.Fatalf("editor did not open: %s", a.notice)
 			}
 
