@@ -60,7 +60,7 @@ recall is scoped to the launch directory. moving past the newest recalled entry 
 | `de`, `dfe`, `df(` | delete through a word end, next `e` or opening parenthesis |
 | `diw`, `caw` | operate on a word, or around it with the blanks beside it |
 | `di"`, `da'`, ``ci` `` | text in quotes on the line, or around it with the quotes |
-| `di(` or `dib`, `da{` or `daB`, `ci[`, `ci<` | what the nearest pair of brackets around the cursor holds, or with the brackets; a count takes a pair farther out |
+| `di(` or `dib`, `da{` or `daB`, `ci[`, `ci<` | what the nearest pair of brackets around the cursor holds, or with the brackets; a count takes a pair farther out, and outside of any the next pair is taken |
 | `dip`, `dap` | a paragraph, or with the blank lines after it |
 | `viw`, `va(` | select a text object; again selects the next word or paragraph, or the pair around |
 | `>>`, `<<` | indent lines by four spaces or back; `>` and `<` also take motions and text objects, and a selection, where a count says how often |

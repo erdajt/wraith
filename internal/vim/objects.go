@@ -173,7 +173,7 @@ func (b *Buffer) quoted(at int, quote rune, around bool) (int, int, bool) {
 }
 
 // bracketed is what the n-th pair of brackets around a place holds, around it with the brackets. what stands on lines
-// of its own between them is whole lines.
+// of its own between them is whole lines. a place outside of any takes the next pair, unless a selection grows.
 func (b *Buffer) bracketed(at int, pair [2]rune, around bool, n int) (a, z int, line, found bool) {
 	open, close := pair[0], pair[1]
 	a = at
@@ -190,7 +190,17 @@ func (b *Buffer) bracketed(at int, pair [2]rune, around bool, n int) (a, z int, 
 		}
 	}
 	if a < 0 {
-		return 0, 0, false, false
+		if n > 1 || b.Mode != "normal" && b.Anchor != b.Pos {
+			return 0, 0, false, false
+		}
+		for a = at; a < len(b.Text) && b.Text[a] != open; a++ {
+			if a > at && b.Text[a] == close {
+				return 0, 0, false, false
+			}
+		}
+		if a >= len(b.Text) {
+			return 0, 0, false, false
+		}
 	}
 	z = a + 1
 	for depth := 1; ; z++ {
