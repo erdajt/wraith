@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -61,21 +62,10 @@ func (r *reader) key(k tea.KeyMsg, height int) (string, bool) {
 	}
 
 	pending := b.Pending
-	switch key {
-	case "ctrl+d", "pgdown", "ctrl+f", "ctrl+u", "pgup", "ctrl+b":
-		count, _ := strconv.Atoi(b.Count)
-		count = max(1, count)
-		step := max(1, height/2)
-		if key == "ctrl+f" || key == "ctrl+b" {
-			step = height
-		}
-		b.Count = strconv.Itoa(count * step)
-		key = "j"
-		if k.String() == "ctrl+u" || k.String() == "pgup" || k.String() == "ctrl+b" {
-			key = "k"
-		}
-	default:
-		allowed := strings.Contains("hjklwbeWBE0^$gG{}%fFtTvyVY/nN123456789", key) && len(key) == 1
+	if turnsPage(key) {
+		key = pageStep(b, key, height)
+	} else {
+		allowed := strings.Contains("hjklwbeWBE0^$gG{}%fFtT;,vyVY/nN*#123456789", key) && len(key) == 1
 		allowed = allowed || key == "up" || key == "down" || key == "left" || key == "right" || key == "home" || key == "end"
 		allowed = allowed || (len(pending) > 0 && strings.Contains("fFtTia", pending[len(pending)-1:]))
 		allowed = allowed || (key == "i" || key == "a") && (pending == "y" || pending == "" && b.Mode != "normal")
@@ -89,6 +79,28 @@ func (r *reader) key(k tea.KeyMsg, height int) (string, bool) {
 		return string(b.Register), false
 	}
 	return "", false
+}
+
+// turnsPage reports whether a key moves by half of what is shown or all of it.
+func turnsPage(key string) bool {
+	return slices.Contains([]string{"ctrl+d", "pgdown", "ctrl+f", "ctrl+u", "pgup", "ctrl+b"}, key)
+}
+
+// pageStep turns such a key into a counted step down or up. an operator does not take it.
+func pageStep(b *vim.Buffer, key string, height int) string {
+	if b.Pending != "" {
+		return key
+	}
+	count, _ := strconv.Atoi(b.Count)
+	step := max(1, height/2)
+	if key == "ctrl+f" || key == "ctrl+b" {
+		step = max(1, height)
+	}
+	b.Count = strconv.Itoa(max(1, count) * step)
+	if key == "ctrl+u" || key == "pgup" || key == "ctrl+b" {
+		return "k"
+	}
+	return "j"
 }
 
 // typed is the character a key types, and nothing for a key that has a name instead.

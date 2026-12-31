@@ -46,7 +46,10 @@ recall is scoped to the launch directory. moving past the newest recalled entry 
 | `%` | matching delimiter |
 | `f<char>`, `F<char>` | find a character forward or backward |
 | `t<char>`, `T<char>` | move just before or after a found character |
+| `;`, `,` | repeat the last of these, onward or back |
 | `/`, enter, `n`, `N` | search, accept, next and previous match |
+| `*`, `#` | search for the word under the cursor as a whole word, forward or backward; `n` goes on in that direction. `/\<word\>` is the same search typed |
+| `ctrl+d`, `ctrl+u` | move down or up by half of what is shown; `ctrl+f`, `ctrl+b` by all of it |
 | `10j`, `100k`, `2ye` | repeat motions or operators with a count |
 | `y`, `yy`, `Y` | yank a motion, the current line, or the current line |
 | `ye`, `yf,`, `yf(` | yank through a word end, comma or opening parenthesis |
@@ -60,12 +63,13 @@ recall is scoped to the launch directory. moving past the newest recalled entry 
 | `di(` or `dib`, `da{` or `daB`, `ci[`, `ci<` | what the nearest pair of brackets around the cursor holds, or with the brackets; a count takes a pair farther out |
 | `dip`, `dap` | a paragraph, or with the blank lines after it |
 | `viw`, `va(` | select a text object; again selects the next word or paragraph, or the pair around |
+| `>>`, `<<` | indent lines by four spaces or back; `>` and `<` also take motions and text objects, and a selection, where a count says how often |
 | `x`, `X`, `s`, `S`, `r` | remove, substitute or replace text |
 | `J`, `~` | join lines or change case |
 | `u`, `ctrl+r` | undo or redo; a change and all the text typed with it are one step, a cursor key while typing begins another |
 | `p`, `P` | paste the internal register after or before the cursor |
 
-read-only buffers accept navigation, text objects and yanks, not destructive edits. in the conversation text objects follow `y`: `i` in its visual selection goes to the prompt. this is a documented modal editor, not a complete vim implementation. use the external editor for plugins, macros, marks and dot-repeat.
+read-only buffers accept navigation, text objects and yanks, not destructive edits. in the conversation text objects follow `y`: `i` in its visual selection goes to the prompt. `;` and `,` repeat the last character search of the window there; `*` and `#` belong to the prompt and to buffers. a leader set to one of these keys keeps it. this is a documented modal editor, not a complete vim implementation. use the external editor for plugins, macros, marks and dot-repeat.
 
 ## conversation
 

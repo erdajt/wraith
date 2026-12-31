@@ -157,3 +157,54 @@ func TestTranscriptTextObjectsAreCopied(t *testing.T) {
 		a.chatCursor, a.chatColumn = row, column
 	}
 }
+
+// TestTranscriptFindsAreRepeated with the last one of the window, also by a yank.
+func TestTranscriptFindsAreRepeated(t *testing.T) {
+	a := fixture(t)
+	a.Config.Clipboard = nil
+	a.Session.Messages = []session.Message{{Role: "assistant", Content: "one.two.three.four"}}
+	a.focus = "chat"
+	a.key(key("ggj0f."))
+	start := a.chatColumn
+	for _, step := range []struct {
+		keys   string
+		column int
+	}{{";", 4}, {",", 0}, {"2;", 10}, {"9;", 10}, {"0t.", -1}, {";", 3}} {
+		if a.key(key(step.keys)); a.chatColumn != start+step.column {
+			t.Fatalf("%s leads to %d, want %d", step.keys, a.chatColumn-start, step.column)
+		}
+	}
+	if a.key(key("y;")); string(a.Prompt.Register) != "o.three" || a.chatMotionPending != "" {
+		t.Fatalf("copied %q", string(a.Prompt.Register))
+	}
+}
+
+// TestPromptPagesByHalfOfWhatIsShown in normal mode, and types or edits nothing with the same keys.
+func TestPromptPagesByHalfOfWhatIsShown(t *testing.T) {
+	a := fixture(t)
+	a.width, a.height, a.Config.Appearance.PromptMaxLines = 80, 40, 8
+	text := strings.Repeat("line\n", 30)
+	a.Prompt.Set(text)
+	a.Prompt.Mode, a.Prompt.Pos = "normal", 0
+	for _, step := range []struct {
+		key tea.KeyType
+		row int
+	}{{tea.KeyCtrlD, 4}, {tea.KeyCtrlD, 8}, {tea.KeyCtrlU, 4}, {tea.KeyCtrlF, 12}, {tea.KeyCtrlU, 8}} {
+		a.key(tea.KeyMsg{Type: step.key})
+		if row := strings.Count(string(a.Prompt.Text[:a.Prompt.Pos]), "\n"); row != step.row {
+			t.Fatalf("%s leads to line %d, want %d", tea.KeyMsg{Type: step.key}, row, step.row)
+		}
+	}
+	a.key(key("2"))
+	a.key(tea.KeyMsg{Type: tea.KeyCtrlD})
+	if row := strings.Count(string(a.Prompt.Text[:a.Prompt.Pos]), "\n"); row != 16 {
+		t.Fatalf("a count leads to line %d", row)
+	}
+	a.key(key("d"))
+	a.key(tea.KeyMsg{Type: tea.KeyCtrlD})
+	a.key(key("i"))
+	a.key(tea.KeyMsg{Type: tea.KeyCtrlU})
+	if a.Prompt.String() != text || a.Prompt.Mode != "insert" {
+		t.Fatalf("a page key edited the draft, now in %s", a.Prompt.Mode)
+	}
+}

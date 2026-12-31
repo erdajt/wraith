@@ -96,6 +96,28 @@ func TestReaderCopiesTextObjects(t *testing.T) {
 	}
 }
 
+// TestReaderFindsWholeWordsAndRepeatsCharacterFinds, and marks no longer word that holds the one found.
+func TestReaderFindsWholeWordsAndRepeatsCharacterFinds(t *testing.T) {
+	r := newReader("cat category\nthe cat; so; it;")
+	r.key(key("*"), 8)
+	if r.Buffer.Pos != 17 {
+		t.Fatalf("* leads to %d", r.Buffer.Pos)
+	}
+	p := fixture(t).Config.Palette()
+	want := highlightRange("cat category", 0, 3, p.Warn, p)
+	if marked := highlightMatches("cat category", r.Buffer.SearchQuery(), p); marked != want {
+		t.Fatalf("marked %q", marked)
+	}
+	r.key(key("f;;"), 8)
+	if r.Buffer.Pos != 24 {
+		t.Fatalf("; leads to %d", r.Buffer.Pos)
+	}
+	r.key(key(">>.<<"), 8)
+	if text := r.Buffer.String(); text != "cat category\nthe cat; so; it;" {
+		t.Fatalf("edited %q", text)
+	}
+}
+
 func TestSearchHighlightPreservesTextAndThemeColors(t *testing.T) {
 	a := fixture(t)
 	p := a.Config.Palette()

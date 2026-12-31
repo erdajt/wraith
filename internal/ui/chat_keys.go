@@ -216,7 +216,7 @@ func (a *App) chatInput(k tea.KeyMsg) tea.Cmd {
 	case "N":
 		a.findNext(true)
 		return nil
-	case "^", "{", "}", "w", "W", "b", "B", "e", "E", "f", "F", "t", "T", "%":
+	case "^", "{", "}", "w", "W", "b", "B", "e", "E", "f", "F", "t", "T", ";", ",", "%":
 		return a.moveChatText(key, count)
 	}
 

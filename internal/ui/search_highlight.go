@@ -1,10 +1,10 @@
 package ui
 
 import (
-	"strings"
 	"unicode/utf8"
 
 	"github.com/charmbracelet/x/ansi"
+	"github.com/erdajt/wraith/internal/vim"
 	"github.com/mattn/go-runewidth"
 	"github.com/rivo/uniseg"
 )
@@ -22,8 +22,9 @@ func highlightRange(text string, start, end int, colorValue string, p palette) s
 
 // highlightMatches highlights case-insensitive matches using display widths for rune positions.
 func highlightMatches(text, query string, p palette, source ...searchSource) string {
-	needle := []rune(query)
-	if len(needle) == 0 {
+	pattern := vim.NewPattern(query)
+	size := pattern.Len()
+	if size == 0 {
 		return text
 	}
 	runes := []rune(ansi.Strip(text))
@@ -35,23 +36,23 @@ func highlightMatches(text, query string, p palette, source ...searchSource) str
 		position, column := 0, 0
 		clusters := uniseg.NewGraphemes(source[0].text)
 		for clusters.Next() {
-			_, size := displayCluster(clusters.Str(), column)
+			_, cells := displayCluster(clusters.Str(), column)
 			next := position + utf8.RuneCountInString(clusters.Str())
 			for i := position; i < next; i++ {
-				left[i], right[i] = column, column+size
+				left[i], right[i] = column, column+cells
 			}
-			position, column = next, column+size
+			position, column = next, column+cells
 		}
 	}
 	var ranges [][2]int
-	for i := len(runes) - len(needle); i >= 0; i-- {
-		if strings.EqualFold(string(runes[i:i+len(needle)]), query) {
+	for i := len(runes) - size; i >= 0; i-- {
+		if pattern.Matches(runes, i) {
 			var start, end int
 			if left != nil {
-				start, end = left[i]-offset, right[i+len(needle)-1]-offset
+				start, end = left[i]-offset, right[i+size-1]-offset
 			} else {
 				start = runewidth.StringWidth(string(runes[:i]))
-				end = start + runewidth.StringWidth(string(runes[i:i+len(needle)]))
+				end = start + runewidth.StringWidth(string(runes[i:i+size]))
 			}
 			start, end = max(0, start), min(width, end)
 			if start >= end {

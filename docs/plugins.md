@@ -443,7 +443,7 @@ wraith.keymap.set("prompt.operator", "H", { keys = "^" })
 wraith.keymap.set("output.normal", "J", { keys = "5j" })
 ```
 
-native sequences bypass mappings and workspace actions. `2H` keeps its count; pending `d`, `c` and `y` use operator mappings. `f`, `t`, `r` and text-object selectors use argument mappings, so a normal-mode mapping cannot replace a literal target. each sequence allows 16 keys and 256 bytes; callback batches allow 128 native keys. unsupported native controls reject the entire sequence before editing. callbacks can use `wraith.input.feed("0dw")` or change modes with `wraith.input.set_mode("visual")`.
+native sequences bypass mappings and workspace actions. `2H` keeps its count; pending `d`, `c`, `y`, `>` and `<` use operator mappings. `f`, `t`, `r` and text-object selectors use argument mappings, so a normal-mode mapping cannot replace a literal target. each sequence allows 16 keys and 256 bytes; callback batches allow 128 native keys. unsupported native controls reject the entire sequence before editing. callbacks can use `wraith.input.feed("0dw")` or change modes with `wraith.input.set_mode("visual")`.
 
 prompt editing supports insert, normal, visual, visual-line and search. conversations, command output and a shell's normal mode remain read-only. native input cannot open a command editor, approve a command, send the prompt, close the app or write into a live shell. invoke the corresponding named action for workspace operations. raw shells, approval dialogs, ordinary pickers and the Ex command line reject native editor input. the [question a package asks about a call](lua/surfaces.md#a-dialog-of-a-call) takes what a key is mapped to, but nothing from `wraith.input.feed`.
 

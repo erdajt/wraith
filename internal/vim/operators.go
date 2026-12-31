@@ -1,6 +1,7 @@
 package vim
 
 import (
+	"slices"
 	"strings"
 	"unicode"
 )
@@ -20,7 +21,8 @@ func (b *Buffer) pendingKey(key, text string, n int) bool {
 	if b.findPending() && text != "" {
 		pending, start := b.Pending, b.Pos
 		motion := pending[len(pending)-1:]
-		found := b.findCharacter(motion, []rune(text)[0], n)
+		b.LastFind = Find{motion, []rune(text)[0]}
+		found := b.findCharacter(motion, b.LastFind.Target, n)
 		b.Pending, b.Count = "", ""
 
 		if len(pending) == 2 && found {
@@ -46,7 +48,7 @@ func (b *Buffer) pendingKey(key, text string, n int) bool {
 		return true
 	}
 
-	if b.Pending == "d" || b.Pending == "c" || b.Pending == "y" {
+	if b.Pending != "" && strings.Contains("dcy><", b.Pending) {
 		op := b.Pending
 
 		if len(key) == 1 && strings.Contains("fFtTiag", key) {
@@ -86,6 +88,13 @@ func (b *Buffer) pendingKey(key, text string, n int) bool {
 		case "%":
 			if end != start {
 				b.apply(op, min(start, end), max(start, end)+1, false)
+			}
+		case ";", ",":
+			if end > start {
+				end++
+			}
+			if end != start {
+				b.applyMotion(op, end)
 			}
 		case "l", "right":
 			b.applyMotion(op, min(b.lineEnd(start), start+n))
@@ -144,6 +153,11 @@ func (b *Buffer) applyMotion(op string, end int) {
 // leave an empty one, deleted lines at the end of the text take the break before them along, and what is copied ends
 // with a break.
 func (b *Buffer) applyLines(op string, a, z int) {
+	if op == ">" || op == "<" {
+		b.shift(op, a, z, 1)
+		return
+	}
+
 	a, z = b.lineStart(a), b.lineEnd(z)
 	if op == "c" {
 		b.apply(op, a, z, true)
@@ -165,4 +179,39 @@ func (b *Buffer) applyLines(op string, a, z int) {
 		b.Pos = b.lineStart(b.Pos)
 		b.clamp()
 	}
+}
+
+// shift moves the lines from the one that holds a to the one that holds z four columns to the right or left, as often
+// as told. empty lines stay empty.
+func (b *Buffer) shift(op string, a, z, times int) {
+	b.vertical = false
+	b.Mode = "normal"
+	a, z = b.lineStart(a), b.lineEnd(z)
+	indent := []rune(strings.Repeat("    ", times))
+	lines := make([]rune, 0, z-a+len(indent))
+	for start := a; start <= z; {
+		end := b.lineEnd(start)
+		if op == "<" {
+			for column := 0; start < end && column < len(indent); start++ {
+				if b.Text[start] == '\t' {
+					column += 4 - column%4
+				} else if b.Text[start] == ' ' {
+					column++
+				} else {
+					break
+				}
+			}
+		} else if start < end {
+			lines = append(lines, indent...)
+		}
+		lines = append(lines, b.Text[start:min(end+1, z)]...)
+		start = end + 1
+	}
+
+	if !slices.Equal(lines, b.Text[a:z]) {
+		b.save()
+		b.Text = slices.Replace(b.Text, a, z, lines...)
+	}
+	b.Pos = a
+	b.motion("^", 1)
 }

@@ -1,6 +1,9 @@
 package ui
 
-import "github.com/charmbracelet/x/ansi"
+import (
+	"github.com/charmbracelet/x/ansi"
+	"github.com/erdajt/wraith/internal/vim"
+)
 
 type conversationView struct {
 	surface                            *surfaceView
@@ -15,6 +18,7 @@ type conversationView struct {
 	chatMotionPending, chatMotionCount string
 	chatCount                          string
 	chatG, chatZ                       bool
+	chatFind                           vim.Find
 	rows                               []rendered
 	kept                               *keptRows
 }

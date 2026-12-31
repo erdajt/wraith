@@ -29,6 +29,10 @@ func classifier(key string) func(rune) int {
 // motion returns the movement endpoint before clamping the visible cursor, and whether the key is a motion.
 func (b *Buffer) motion(key string, n int) (int, bool) {
 	classify := classifier(key)
+	if key == ";" || key == "," {
+		b.findAgain(key == ",", n)
+		return b.Pos, true
+	}
 	for range n {
 		switch key {
 		case "}":
@@ -125,27 +129,6 @@ func (b *Buffer) moveVertical(delta int) {
 	}
 	b.Pos = min(end, target+b.preferredColumn)
 	b.clamp()
-}
-
-// find moves to the next case-insensitive search match, wrapping around the buffer.
-func (b *Buffer) find(reverse bool) {
-	needle := []rune(b.Search)
-	if len(needle) == 0 {
-		return
-	}
-
-	step := 1
-	if reverse {
-		step = -1
-	}
-
-	for n := 1; n <= len(b.Text); n++ {
-		p := (b.Pos + step*n + len(b.Text)) % len(b.Text)
-		if p+len(needle) <= len(b.Text) && strings.EqualFold(string(b.Text[p:p+len(needle)]), b.Search) {
-			b.Pos = p
-			return
-		}
-	}
 }
 
 // matchPair moves to the matching bracket while accounting for nested pairs.

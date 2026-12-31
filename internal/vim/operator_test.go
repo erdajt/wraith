@@ -1,6 +1,9 @@
 package vim
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestOperatorCharacterFindsAndLineYank(t *testing.T) {
 	for _, tt := range []struct{ keys, text, register string }{
@@ -201,6 +204,42 @@ func TestVisualLettersOfTextObjectsDoNotInsert(t *testing.T) {
 		b.input("v", key, "z")
 		if b.Mode != "visual" || b.String() != "one two" || b.Pending != "" {
 			t.Fatalf("%s left %s with %q pending and %q", key, b.Mode, b.Pending, b.String())
+		}
+	}
+}
+
+// TestLinesAreIndentedByFourSpaces and back, as one step of undo. empty lines stay empty.
+func TestLinesAreIndentedByFourSpaces(t *testing.T) {
+	const text = "one\n\n  two\n\tthree"
+	for _, tt := range []struct {
+		at         int
+		keys, want string
+		pos        int
+	}{
+		{1, ">>", "    one\n\n  two\n\tthree", 4},
+		{0, "3>>", "    one\n\n      two\n\tthree", 4},
+		{5, "<<", "one\n\ntwo\n\tthree", 5},
+		{5, "2<<", "one\n\ntwo\nthree", 5},
+		{0, "<<", text, 0},
+		{5, ">j", "one\n\n      two\n    \tthree", 11},
+		{5, ">gg", "    one\n\n      two\n\tthree", 4},
+		{0, ">}", "    one\n\n  two\n\tthree", 4},
+		{5, ">ip", "one\n\n      two\n    \tthree", 11},
+		{0, ">z", text, 0},
+		{0, "Vjj>", "    one\n\n      two\n\tthree", 4},
+		{0, "v2>", "        one\n\n  two\n\tthree", 8},
+		{5, "Vj<", "one\n\ntwo\nthree", 5},
+	} {
+		b := normal(text)
+		b.Pos, b.Register = tt.at, []rune("kept")
+		b.input(strings.Split(tt.keys, "")...)
+		if b.String() != tt.want || b.Pos != tt.pos || b.Mode != "normal" || string(b.Register) != "kept" {
+			t.Errorf("%s at %d: %q at %d in %s", tt.keys, tt.at, b.String(), b.Pos, b.Mode)
+		}
+		if b.String() != text {
+			if b.input("u"); b.String() != text {
+				t.Errorf("%s is not undone at once: %q", tt.keys, b.String())
+			}
 		}
 	}
 }

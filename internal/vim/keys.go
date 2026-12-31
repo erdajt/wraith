@@ -37,7 +37,7 @@ func (b *Buffer) press(key, text string) {
 
 	if b.Mode == "search" {
 		if key == "enter" {
-			b.Search = b.query
+			b.Search, b.backward = b.query, false
 			b.Mode = "normal"
 			b.find(false)
 			return
@@ -142,6 +142,9 @@ func (b *Buffer) press(key, text string) {
 				b.apply(key, a, z+1, false)
 			}
 			return
+		case ">", "<":
+			b.shift(key, min(b.Anchor, b.Pos), max(b.Anchor, b.Pos), n)
+			return
 		case "i", "a":
 			b.Pending = key
 			if n > 1 {
@@ -182,7 +185,7 @@ func (b *Buffer) press(key, text string) {
 	case "V":
 		b.Mode = "visual-line"
 		b.Anchor = b.Pos
-	case "d", "c", "y":
+	case "d", "c", "y", ">", "<":
 		b.Pending = key
 		if n > 1 {
 			b.OperatorCount = strconv.Itoa(n)
@@ -270,9 +273,11 @@ func (b *Buffer) press(key, text string) {
 		b.Mode = "search"
 		b.query = ""
 	case "n":
-		b.find(false)
+		b.find(b.backward)
 	case "N":
-		b.find(true)
+		b.find(!b.backward)
+	case "*", "#":
+		b.findWord(key == "#", n)
 	default:
 		b.motion(key, n)
 	}
@@ -280,6 +285,10 @@ func (b *Buffer) press(key, text string) {
 
 // apply applies a yank, delete or change to a rune range and updates mode and register state.
 func (b *Buffer) apply(op string, a, z int, line bool) {
+	if op == ">" || op == "<" {
+		b.shift(op, a, max(a, z-1), 1)
+		return
+	}
 	b.vertical = false
 
 	if op == "y" {

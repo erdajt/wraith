@@ -92,6 +92,9 @@ func (a *App) promptInput(k tea.KeyMsg) tea.Cmd {
 		text = string(k.Runes)
 	}
 	a.inputIndex = -1
+	if turnsPage(key) && a.Prompt.Mode != "insert" && a.Prompt.Mode != "search" {
+		key = pageStep(a.Prompt, key, a.geometry().input.height)
+	}
 	a.Prompt.Key(key, text)
 	if a.Prompt.Yanked && len(a.Prompt.Register) > 0 {
 		return a.copyText(string(a.Prompt.Register), a.Prompt.Linewise)

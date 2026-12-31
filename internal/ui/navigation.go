@@ -1,9 +1,8 @@
 package ui
 
 import (
-	"strings"
-
 	"github.com/charmbracelet/x/ansi"
+	"github.com/erdajt/wraith/internal/vim"
 	"github.com/mattn/go-runewidth"
 )
 
@@ -39,11 +38,11 @@ func (a *App) findNext(reverse bool) {
 	}
 	type match struct{ row, column int }
 	var matches []match
+	pattern := vim.NewPattern(a.search)
 	for row, line := range lines {
 		runes := []rune(ansi.Strip(line.Text))
-		needle := []rune(a.search)
-		for i := 0; i+len(needle) <= len(runes); i++ {
-			if strings.EqualFold(string(runes[i:i+len(needle)]), a.search) {
+		for i := range runes {
+			if pattern.Matches(runes, i) {
 				matches = append(matches, match{row, runewidth.StringWidth(string(runes[:i]))})
 			}
 		}

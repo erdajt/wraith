@@ -45,13 +45,13 @@ while the shown assistant works, the latest sent user message appears below the 
 | area | defaults |
 | --- | --- |
 | prompt modes | `esc`, `i`, `a`, `I`, `A`, `o`, `O`, `v`, `V` |
-| movement | `h j k l`, arrows, `w b e`, `W B E`, `0 ^ $`, `gg G`, `{ }`, `%`, `f F t T` |
-| editing | `d c y` with motions, `dd cc yy`, text objects, `x X s S D C`, `r`, `J`, `~` |
-| text objects | `i` inside or `a` around: `w`, `"`, `'`, `` ` ``, `( ) b`, `{ } B`, `[ ]`, `< >`, `p`, after `d c y` or in visual mode |
+| movement | `h j k l`, arrows, `w b e`, `W B E`, `0 ^ $`, `gg G`, `{ }`, `%`, `f F t T ; ,`, `ctrl+d ctrl+u` |
+| editing | `d c y` with motions, `dd cc yy`, `>> <<`, text objects, `x X s S D C`, `r`, `J`, `~` |
+| text objects | `i` inside or `a` around: `w`, `"`, `'`, `` ` ``, `( ) b`, `{ } B`, `[ ]`, `< >`, `p`, after `d c y > <` or in visual mode |
 | yanks | `Y` whole line; `ye` to word end; `yf,` through comma; `yf(` through opening parenthesis |
 | find operators | `df(`, `dfe`, `de`, and corresponding change/yank operators |
 | undo and register | `u`, `ctrl+r`, `p`, `P` |
-| search | `/`, enter, `n`, `N` |
+| search | `/`, enter, `n`, `N`, `*`, `#` |
 | counts | prefixes such as `10j`, `100k`, `2ye` |
 | message selection | `[` and `]` |
 | thinking, activity row | `za` or click its header |

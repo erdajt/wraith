@@ -65,11 +65,10 @@ func projectPrompt(b *vim.Buffer, width int, p palette, focused bool) promptProj
 
 	left, right := b.Selection()
 	matches := make([]bool, len(b.Text))
-	needle := []rune(b.SearchQuery())
-	if len(needle) > 0 {
-		for i := 0; i+len(needle) <= len(b.Text); i++ {
-			if strings.EqualFold(string(b.Text[i:i+len(needle)]), string(needle)) {
-				for j := i; j < i+len(needle); j++ {
+	if pattern := vim.NewPattern(b.SearchQuery()); pattern.Len() > 0 {
+		for i := range b.Text {
+			if pattern.Matches(b.Text, i) {
+				for j := i; j < i+pattern.Len(); j++ {
 					matches[j] = true
 				}
 			}
