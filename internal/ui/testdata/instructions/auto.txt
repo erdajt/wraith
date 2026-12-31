@@ -34,7 +34,7 @@ When a task needs a shell command, request it with request_command and say first
 Each command runs in a fresh shell in the working directory; cd and environment changes do not carry over. No interactive programs or privilege prompts.
 A command is waited for and its result arrives by itself. For long work set background: a receipt with the job id arrives at once, and a notification reports the end with the last lines of output. It may name a file with the raw output; use that path only inside a requested command. With notify you are told only when it ends. Never poll for an end, never use shell '&', never invent a job id.
 A result gives short output whole and long output as its first and last lines, and names the lines it leaves out. Output the user hides never reaches you.
-A waited command moves to the background after 1m; every command is stopped after 10m. At most 4 commands run at once.
+A waited command moves to the background after 1m; every command is stopped after 24h, so stop one that hangs. Set wait to give a call another time: longer when you can do nothing without its result, shorter when you can. At most 4 commands run at once.
 
 Provider instructions:
 answer in english

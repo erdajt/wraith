@@ -200,6 +200,7 @@ func TestATurnGoesOnWithoutACommand(t *testing.T) {
 		"notify":            {more: `,"notify":true`, whole: true},
 		"notify over both":  {more: `,"notify":true,"background":true`, whole: true},
 		"it takes too long": {wait: "30ms", receipt: "moved to the background", early: 1},
+		"its own time":      {more: `,"wait":"30ms"`, receipt: "moved to the background", early: 1},
 		"/background":       {act: func(a *App) tea.Cmd { return a.runCommand("background") }, receipt: "moved to the background", early: 1},
 		"a prompt":          {act: func(a *App) tea.Cmd { return prompt(a, "what else")() }, receipt: "moved to the background", early: 1},
 	} {
@@ -531,7 +532,7 @@ func TestThePackagesTellHowCommandsRun(t *testing.T) {
 	const private, alone = "stays with the user until they share it", "Request only the one concrete step"
 	runWorkspace(t, a, nil, func(ctx context.Context, loop func(func() tea.Cmd)) error {
 		for _, step := range []struct{ command, has, lost, notice string }{
-			{has: "background after 1m30s; every command is stopped after 10m", lost: alone},
+			{has: "background after 1m30s; every command is stopped after 24h", lost: alone},
 			{command: "mode blocks", has: private},
 			{command: "set packages.approval.share on", has: alone, lost: private},
 			{command: "set packages.command.wait 3h", has: "background after 3h"},
@@ -771,7 +772,7 @@ end)`)
 			if err != nil {
 				t.Fatal(err)
 			}
-			want := fmt.Sprintf("command|echo wraith::TARGET|%s|%s|%s|%t", directory, settings.shell, settings.timeout, more != "")
+			want := fmt.Sprintf("command|echo wraith::TARGET|%s|%s|24h0m0s|%t", directory, settings.shell, more != "")
 			if told := a.Prompt.String(); told != want {
 				t.Fatalf("the gate is told %q, not %q", told, want)
 			}
@@ -821,6 +822,18 @@ func TestAStoppedBackgroundCommandWakesNobody(t *testing.T) {
 	}
 }
 
+// TestACallWithAWaitThatIsNoTimeIsSentBack and starts nothing.
+func TestACallWithAWaitThatIsNoTimeIsSentBack(t *testing.T) {
+	a, _ := commanding(t, "auto", "", "")
+	cmd, id := makes(a, "request_command", requesting("echo begun", `,"wait":"soon"`))
+	runWorkspace(t, a, cmd, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+		return settled(ctx, loop, func() bool { return rested(a) && len(answersTo(a.Session, id)) == 1 })
+	})
+	if told := answersTo(a.Session, id)[0].Content; !strings.Contains(told, "wait is a time up to 24h") || len(records(t, a)) != 0 {
+		t.Fatal(told)
+	}
+}
+
 // TestTheCommandPackageRefusesWhatItCannotUse a time that is none, an option it does not know and a request that says
 // nothing or holds what a terminal acts on.
 func TestTheCommandPackageRefusesWhatItCannotUse(t *testing.T) {
@@ -861,7 +874,7 @@ func TestTheCommandPackageStartsWithATimeItCannotUse(t *testing.T) {
 				return strings.HasPrefix(a.notice, "packages.command.wait is a time") && strings.HasSuffix(a.notice, "not "+wait+" · 2m is used")
 			})
 		})
-		if told := fmt.Sprint(a.systemPrompt()); !strings.Contains(told, "background after 2m; every command is stopped after 10m") {
+		if told := fmt.Sprint(a.systemPrompt()); !strings.Contains(told, "background after 2m; every command is stopped after 24h") {
 			t.Errorf("%s: %s", wait, told)
 		}
 	}

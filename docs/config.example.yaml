@@ -191,7 +191,7 @@ packages:
         mode: manual
         share: mode
     command:
-        timeout: 10m
+        timeout: 24h
         wait: 2m
     rift:
         scratch_width: 0.7

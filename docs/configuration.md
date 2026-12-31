@@ -42,7 +42,7 @@ context accepts any positive integer representable by the binary. model architec
 | `execution.output_context` | `8192` | maximum shared output bytes, 256–65536; further bounded by context |
 | `packages.approval.mode` | `manual` | what happens to a request of the assistant: `manual` asks you about each, in `blocks` each waits as a row until you open it, `auto` lets a check run what stays inside your task and asks you about the rest. `/mode` sets it. `dangerous` asks about nothing, is chosen with `/mode dangerous` and is never saved; [modes](execution.md#modes) |
 | `packages.approval.share` | `mode` | whether the assistant is given a file it asks to read, and blocks-mode output, without asking: `mode` does so in auto mode, `on` and `off` hold in every mode |
-| `packages.command.timeout` / `packages.command.wait` | `10m` / `2m` | how long a command of the assistant may run, up to 24h, and how long a turn waits for one before it moves to the background |
+| `packages.command.timeout` / `packages.command.wait` | `24h` / `2m` | how long a command of the assistant may run, and how long a turn waits for one before it moves to the background, unless the assistant names another time for it |
 | `compact.mode` | `ask` | `ask`, `auto` or `manual` |
 | `compact.threshold` | `0.9` | compaction threshold, 0.5–0.95 |
 | `compact.keep_turns` | `2` | retained user/assistant pairs, 1–20 |

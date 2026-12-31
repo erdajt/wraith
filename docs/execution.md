@@ -113,7 +113,7 @@ outside blocks mode every approved command runs as a tracked job. launching keep
 
 - a request without `background` is waited on. the model is not called when the command starts, and it receives one result with the status, exit code and a bounded output excerpt when the command ends.
 - a request with `"background": true` returns a receipt with the job id at once. the model continues with other work and is notified when the job ends. that notification carries the status, the exit code and the last ten lines of output, which say how the job went; the model reads the rest by id only if it needs it. the question says which of the two a request is.
-- a waited command still running after `packages.command.wait` (default `2m`) moves to the background and the model receives the same receipt. the command itself is not stopped. `ctrl+b` (`keys.job_background`) or `/background` does the same at once, and sending a new prompt while a command is being waited on does the same, so the model always knows what is still running. cancelling the turn leaves a command that was already given to the background running.
+- a waited command still running after `packages.command.wait` (default `2m`), or after the `"wait": "20m"` the assistant chose for it, moves to the background and the model receives the same receipt. the command itself is not stopped. `ctrl+b` (`keys.job_background`) or `/background` does the same at once, and sending a new prompt while a command is being waited on does the same, so the model always knows what is still running. cancelling the turn leaves a command that was already given to the background running.
 
 the assistant can set `"notify": true` on a command request to run it in the background and hear of it only when it has ended. it works in blocks mode too. the question and the waiting row name the notification, a row says that the command runs, and its end replaces that row. the notice is stored once and can resume the assistant across later turns; simultaneous notices may share one model call. already queued native requests keep their order.
 
@@ -235,8 +235,8 @@ searches stop on cancellation or after ten seconds. regex patterns accept at mos
 
 | setting | default | accepted values |
 | --- | --- | --- |
-| `packages.command.timeout` | `10m` | up to 24h; what a job runs at most. a tool that runs as a job and a command you run yourself have 10 minutes |
-| `packages.command.wait` | `2m` | how long a turn waits before a command moves to the background |
+| `packages.command.timeout` | `24h` | the longest a command of the assistant runs, also in the background. a tool that runs as a job and a command you run yourself have 10 minutes |
+| `packages.command.wait` | `2m` | how long a turn waits before a command moves to the background, when the assistant names no time |
 | `execution.max_jobs` | `4` | 1–32 concurrent jobs |
 | `execution.capture_bytes` | `8388608` | 64 kib–256 mib retained prefix |
 | `execution.tail_bytes` | `65536` | 4 kib–1 mib, no larger than the prefix limit |
