@@ -346,6 +346,7 @@ function wraith.events.replay_ready(listeners) end
 ---@field directory string absolute path of the verified checkout
 ---@field module string lua entry module
 ---@field required boolean nothing is sent without it
+---@field priority? integer when it starts among the others; a manager starts 1000 and above before the first frame
 
 ---@class Wraith.RequiredPackage
 ---@field name string what the user reads

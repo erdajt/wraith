@@ -23,6 +23,7 @@ type PackageRoot struct {
 type OfficialPackage struct {
 	Name, Source, Directory, Module string
 	Required                        bool
+	Priority                        int // 0 leaves it to the manager
 }
 
 // Requirement is a package this release sends nothing without, with the gates it has to register.

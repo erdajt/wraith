@@ -85,7 +85,7 @@ this is a modal editor, not a complete embedded neovim instance. macros, marks, 
 | `/pin text`, `/pins`, `/unpin number` | exact per-chat facts; `e` edits and `d` removes in the pins picker; [a key](keybindings.md#mode-specific-mappings) can pin a selection |
 | `/blocks`, `/history`, `/jobs` | code actions, the commands wraith has kept, and what runs or ended last |
 | `/background` | let the assistant go on without what it is waiting for, such as a long command |
-| `/theme`, `/theme NAME\|none` | show the [themes](themes.md), install one and use it; from the `themes` package |
+| `/theme`, `/theme NAME\|none` | show the [themes](themes.md) and use one; from the `themes` package |
 | `/undo` | put the files the assistant changed in its last turn back as they were; from the `quill` package |
 | `/file-recovery` | inspect interrupted captured changes and explicitly choose their recovery |
 | `/todo`, `/todo add text`, `/todo clear` | open the assistant's task list, add a task to it or empty it; from the `tasks` package |

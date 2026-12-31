@@ -81,7 +81,7 @@ func loadPlugin(ctx context.Context, directory string, c config.Config, hidden *
 			options.Diagnostics = append(options.Diagnostics, "shipped package left out: "+err.Error())
 			continue
 		}
-		shipped := plugin.OfficialPackage{Name: entry.Name, Source: entry.Source, Directory: selected.Path, Module: entry.Module, Required: entry.Required}
+		shipped := plugin.OfficialPackage{Name: entry.Name, Source: entry.Source, Directory: selected.Path, Module: entry.Module, Required: entry.Required, Priority: entry.Priority}
 		options.Official = append(options.Official, shipped)
 	}
 	if len(options.Packages) == 0 {

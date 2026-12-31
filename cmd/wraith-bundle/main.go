@@ -75,7 +75,7 @@ func run(ctx context.Context, arguments []string, output io.Writer) error {
 	entry.Artifact = "seeds/" + entry.Name + "-" + entry.SHA256 + ".bundle"
 	manifest.Packages = slices.DeleteFunc(manifest.Packages, func(old distribution.Entry) bool {
 		if old.Name == entry.Name {
-			entry.Required, entry.Gates, entry.Standins = old.Required, old.Gates, old.Standins
+			entry.Priority, entry.Required, entry.Gates, entry.Standins = old.Priority, old.Required, old.Gates, old.Standins
 		}
 		return old.Name == entry.Name
 	})

@@ -2,20 +2,20 @@
 
 wraith has no theme of its own. it draws in the colors of your terminal: the usual text on the usual background, and its cyan, magenta, yellow, green, blue and red for what stands out. secondary text is the usual text drawn faint, so it reads on a dark and on a light background. borders are color 8, which some schemes, such as solarized dark, make the background: they are not seen there without a theme.
 
-a theme is a palette with a name. it comes from a package, which registers one or several, or from `themes` in `config.yaml`. choose one in `/settings.appearance`, which lists those there are, or by its name:
+a theme is a palette with a name. fifty come with the package `themes`, which wraith ships. others come from [packages anyone can make](#share-a-theme), or from `themes` in `config.yaml`. choose one in `/settings.appearance`, which lists those there are, or by its name:
 
 ```text
 /set theme dusk
 /set theme ""
 ```
 
-the second goes back to none, as `/set theme none` does. `wraith --theme dusk` draws one start in another theme. the cursor, selection, search matches, thinking, menus and the welcome icon use the palette. the package `themes` adds the command `/theme`, a page to look at themes and to install more. [a package can bring its own](plugins.md#settings-and-themes).
+the second goes back to none, as `/set theme none` does. `wraith --theme dusk` draws one start in another theme. the cursor, selection, search matches, thinking, menus and the welcome icon use the palette. the package `themes` adds the command `/theme`, a page with a sample of each.
 
-`/theme` can install rosé pine, tokyo night, catppuccin, dracula, nord, nightfox, github, eldritch, zenbones, everforest and the palettes wraith once had, [each with its variants](https://github.com/erdajt/themes.wraith#readme). nothing is downloaded before you choose one there. their colors are those of the neovim plugins of the same names.
+the package has rosé pine, tokyo night, catppuccin, dracula, nord, nightfox, github, eldritch, zenbones, everforest and the palettes wraith once had, [each with its variants](https://github.com/erdajt/themes.wraith#readme). their colors are those of the neovim plugins of the same names.
 
 a theme that is not there is no error. the colors shown last stay while packages load. when none of them brought it, wraith says so once and draws in the terminal's colors until one does.
 
-before version 6 of `config.yaml` ten palettes were built in, and every file named one of them, `phosphor`. that name in an older file counts as no choice and becomes none. another name stays, and needs the package that has the theme: `/theme` stands on it, and enter installs it. `tokyo` has a new name, `/theme tokyonight-night`. a file that you edit yourself keeps its old version, so set `version: 6` in it when you choose `phosphor` there.
+before version 6 of `config.yaml` ten palettes were built in, and every file named one of them, `phosphor`. that name in an older file counts as no choice and becomes none. another name stays. `tokyo` has a new name, `/theme tokyonight-night`. a file that you edit yourself keeps its old version, so set `version: 6` in it when you choose `phosphor` there.
 
 ## a palette of your own
 
@@ -45,6 +45,18 @@ sent user-message bodies use `user_bg`, which defaults to the midpoint of `bg` a
 `variable` colors references to private variables. keybinding hints use `hint_quit` for quit and close, `hint_refresh` for refresh, and `hint_cancel` for cancel, reject and reset. other bindings use `accent`. a palette that leaves them out gets its own `warn` for quit and cancel, `second` for refresh and `accent` for variables. without a theme they are the red, blue, yellow and green of the terminal. the action determines its color, including when its key is rebound.
 
 `appearance.background: inherit` uses the host terminal background for the app. `terminal.background: inherit` does the same for shells and clears the covered app cells. actual wallpaper visibility depends on the host's transparency. font, alpha percentage and blur must be configured in the terminal or compositor.
+
+## share a theme
+
+a repository with one lua file is enough: its `setup` calls `wraith.theme.register("dusk", { ... })` with the colors above. others install it in `init.lua`, as they would in neovim:
+
+```lua
+require("shroud").setup({
+  { "someone/dusk.wraith", config = true, priority = 1000 },
+})
+```
+
+`/theme dusk` then uses it. [make a theme](https://github.com/erdajt/themes.wraith#make-a-theme) has the whole file. a theme named like one that is shipped takes its place.
 
 ## welcome and motion
 
