@@ -546,7 +546,7 @@ func TestManyAndLargeSkillsAreAllRead(t *testing.T) {
 		}
 		p.run(`set packages.skills.directories []`)
 		p.wait("nothing is left", func() bool { return len(a.pluginManifest.Instructions) == 0 })
-		if _, tool := p.says("and now", model); tool || strings.HasPrefix(a.notice, "lua") {
+		if _, tool := p.says("and now", model); tool || strings.HasPrefix(p.notice(), "lua") {
 			t.Errorf("the tool stays without a skill: %q", a.notice)
 		}
 
@@ -559,7 +559,7 @@ func TestManyAndLargeSkillsAreAllRead(t *testing.T) {
 		p.wait("more names than there is room for", func() bool {
 			return len(a.pluginManifest.Instructions) == 1 && strings.Contains(a.pluginManifest.Instructions[0].Text, "\n- and ")
 		})
-		if _, tool := p.says("and with those", model); !tool || strings.HasPrefix(a.notice, "lua") {
+		if _, tool := p.says("and with those", model); !tool || strings.HasPrefix(p.notice(), "lua") {
 			t.Errorf("the tool did not come back: %q", a.notice)
 		}
 	})

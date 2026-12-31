@@ -263,8 +263,8 @@ func TestAStoreThatCannotBeReadSendsNothing(t *testing.T) {
 			pressed(t, a, func(p pressing) {
 				p.loop(prompt(a, "look around"))
 				p.wait("it says why", func() bool { return strings.Contains(a.notice, problem) })
-				if len(seen) != 0 || strings.Contains(a.notice, "secret.example") {
-					t.Errorf("sent %d, said %q", len(seen), a.notice)
+				if said := p.notice(); len(seen) != 0 || strings.Contains(said, "secret.example") {
+					t.Errorf("sent %d, said %q", len(seen), said)
 				}
 				p.wait("nobody reads", func() bool { return a.provided.asking == nil })
 				_ = os.Remove(filepath.Join(store.Root, "global.env"))

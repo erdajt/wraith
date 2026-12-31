@@ -48,6 +48,12 @@ func (p pressing) wait(what string, done func() bool) {
 	}
 }
 
+// notice reads the notice inside the loop, which may write it at any time.
+func (p pressing) notice() (text string) {
+	p.loop(func() tea.Cmd { text = p.a.notice; return nil })
+	return text
+}
+
 func (p pressing) keys(keys ...string) {
 	for _, k := range keys {
 		message := key(k)

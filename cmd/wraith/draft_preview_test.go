@@ -428,7 +428,9 @@ require("shroud").setup({ { "erdajt/approval.wraith", opts = { mode = "manual" }
 	}
 	send("preview a file\x13")
 	fragment(`{"path":"preview.txt","before":` + quoted(lines("old", 1, 60)) + `,"content":` + strings.TrimSuffix(quoted(lines("new", 1, 30)), `"`))
-	wait("new-30")
+	waitScreen("the preview under the shipped working context", func(visible string) bool {
+		return strings.HasPrefix(strings.TrimSpace(strings.Split(visible, "\n")[1]), "› preview a file") && strings.Contains(visible, "new-30")
+	})
 	if !strings.Contains(visible(), " preparing put · preview.txt") || strings.Contains(visible(), "WRAITH  02 ·") {
 		t.Fatal("native file preparation missing from the bottom row")
 	}
