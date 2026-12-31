@@ -1,20 +1,18 @@
 <div align="center">
 
-<img src="docs/assets/mark.svg" width="88" alt="luna moth with spread wings">
-
 # wraith
 
 **your models. vim keys. everything else is a package.**
 
 a terminal workspace for working with language models.
 
-[install](#install) · [docs](docs/README.md) · [packages](docs/lua/packages.md) · [lua](docs/plugins.md) · [screenshots](docs/screenshots.md)
+[install](#install) · [docs](docs/README.md) · [packages](docs/lua/packages.md) · [lua](docs/plugins.md)
 
 </div>
 
 wraith is to language models what neovim is to text: a small core with a public lua api, and packages for the rest. the core talks to a model, keeps your conversations, runs several of them at once and compacts one that grows too long. by itself it gives the model no tools: nothing is run and no file is read.
 
-the rest is there from the first start. ten packages ship with it, each complete in its own repository, and each can be configured, replaced or switched off by its name:
+the rest is there from the first start. eleven packages ship with it, each complete in its own repository, and each can be configured, replaced or switched off by its name:
 
 | package | what it brings |
 | --- | --- |
@@ -27,6 +25,7 @@ the rest is there from the first start. ten packages ship with it, each complete
 | `rune` | open, edit or run the commands an answer suggests |
 | `veil` | values the model knows only by name |
 | `skills` | your [instructions](docs/skills.md) for one kind of work, and a browser for them |
+| `themes` | fifty themes, and a page to pick one |
 | `statusline` | the line at the bottom |
 
 [Shroud](docs/lua/packages.md) manages them, and whatever you add, in one window: `/shroud`. in `~/.config/wraith/init.lua` you say what should be different:
@@ -158,7 +157,7 @@ lua runs with your rights, so install what you trust. the syntax is lua 5.1; neo
 
 ## colors
 
-wraith uses the colors of your terminal until you pick one of fifty themes with `/theme`. a palette of your own needs seven colors, in `config.yaml` or as a package others can install. [themes](docs/themes.md) · [how some look](docs/screenshots.md#themes)
+wraith uses the colors of your terminal until you pick one of fifty themes with `/theme`. a palette of your own needs seven colors, in `config.yaml` or as a package others can install. [themes](docs/themes.md)
 
 ## develop
 
