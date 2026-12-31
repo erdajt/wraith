@@ -152,6 +152,15 @@ func Read(path string) ([]byte, error) { return fsutil.ReadLimit(path, limit) }
 // Parse reads the text of a configuration over defaults, in the format selected by path, and validates it. yaml without
 // any setting means the defaults.
 func Parse(b []byte, path string) (Config, error) {
+	c, err := parse(b, path, true)
+	if err != nil {
+		return c, err
+	}
+	return c, c.Validate()
+}
+
+// parse reads the text of a configuration over defaults, brought into the current form or as its version means it.
+func parse(b []byte, path string, modern bool) (Config, error) {
 	c := Default()
 	if len(b) > limit {
 		return c, fsutil.ErrTooLarge
@@ -165,7 +174,7 @@ func Parse(b []byte, path string) (Config, error) {
 		c.Bindings = nil
 	}
 
-	written, read := strings.HasSuffix(path, ".yaml") || strings.HasSuffix(path, ".yml"), b
+	written, read := isYAML(path), b
 	b, err := withoutRetired(b, fields, written)
 	if err != nil {
 		return c, fmt.Errorf("config: %w", err)
@@ -193,11 +202,13 @@ func Parse(b []byte, path string) (Config, error) {
 		return c, errors.New("config has trailing data")
 	}
 
-	c.Modernize()
+	if modern {
+		c.Modernize()
+	}
 	if _, explicit := fields["model"]; !explicit && c.Providers[c.Provider].Model != "" {
 		c.Model = c.Providers[c.Provider].Model
 	}
-	return c, c.Validate()
+	return c, nil
 }
 
 // withoutRetired returns the file without the settings an older build wrote, so loading stays strict about
@@ -267,8 +278,8 @@ func joinCallLimits(fields map[string]any) (bool, error) {
 	return found, nil
 }
 
-// Save validates and atomically writes the configuration. a file an older build wrote is kept beside it first, as that
-// build cannot read the new one.
+// Save validates and atomically writes the configuration. in a file that is there only the settings that differ are
+// written anew. one an older build wrote is kept beside it first, as that build cannot read the new one.
 func Save(path string, c Config) error {
 	if err := c.Validate(); err != nil {
 		return err
@@ -278,7 +289,21 @@ func Save(path string, c Config) error {
 	if err != nil {
 		return err
 	}
-	return SaveText(path, append(b, '\n'))
+	b = append(b, '\n')
+
+	text, err := Read(path)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	if err == nil && isYAML(path) {
+		switch text, err := revise(text, b, path); {
+		case err == nil:
+			b = text
+		case !errors.Is(err, errFlow):
+			return err
+		}
+	}
+	return SaveText(path, b)
 }
 
 // SaveText atomically writes a text that Parse accepted, as it stands. a file of an earlier version is kept beside it
@@ -473,30 +498,20 @@ func (c Config) Validate() error {
 	return nil
 }
 
+func isYAML(path string) bool {
+	return strings.HasSuffix(path, ".yaml") || strings.HasSuffix(path, ".yml")
+}
+
 // Encode encodes configuration in the format selected by path.
 func Encode(c Config, path string) ([]byte, error) {
-	if strings.HasSuffix(path, ".yaml") || strings.HasSuffix(path, ".yml") {
-		encoded, err := json.Marshal(c)
-		if err != nil {
-			return nil, err
-		}
-		var node yaml.Node
-		if err := yaml.Unmarshal(encoded, &node); err != nil {
-			return nil, err
-		}
-		pending := []*yaml.Node{&node}
-		for len(pending) > 0 {
-			current := pending[len(pending)-1]
-			pending = pending[:len(pending)-1]
-			current.Style = 0
-			if current.Tag == "!!str" && strings.ContainsAny(current.Value, "\r\n") {
-				current.Style = yaml.DoubleQuotedStyle
-			}
-			pending = append(pending, current.Content...)
-		}
-		return yaml.Marshal(&node)
+	if !isYAML(path) {
+		return json.MarshalIndent(c, "", "  ")
 	}
-	return json.MarshalIndent(c, "", "  ")
+	node, err := asNode(c)
+	if err != nil {
+		return nil, err
+	}
+	return yaml.Marshal(node)
 }
 
 // File returns the configuration filename within dir.
