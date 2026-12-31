@@ -216,7 +216,7 @@ end)
 | `ignore_case` | `false` | for the `pattern` |
 | `context` | 0 | up to 10 lines before and after each match, in `before` and `after` |
 | `sort` | `"path"` | `"modified"` puts the files changed last first |
-| `offset`, `limit` | 0, 1000 | the page: matches or files to pass over, and at most how many |
+| `offset`, `limit` | 0, 1000 | the page: up to 100,000 matches or files to pass over, and at most 1,000 to return |
 | `ignored` | `false` | look into what git ignores too |
 
 the result has the `path`, `files` or `matches` with `{ path, line, text, before, after }`, whose paths start at the folder that was searched, and `skipped`, how many files and folders could not be read or hold more than 4 MiB. `next_offset` is there when more was found, and `truncated` says what ended the search: the `limit`, 256 KiB of text (`bytes`), 100,000 files (`files`) or 20 seconds (`time`). after the last two, search a smaller folder.

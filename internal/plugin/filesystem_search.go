@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/erdajt/wraith/internal/files"
-	"github.com/erdajt/wraith/internal/variables"
 	lua "github.com/yuin/gopher-lua"
 )
 
@@ -45,8 +44,8 @@ func (e *engine) searchFiles(L *lua.LState) int {
 		L.RaiseError("fs.search: context must be between 0 and 10")
 	case options.Limit < 1 || options.Limit > 1000:
 		L.RaiseError("fs.search: limit must be between 1 and 1000")
-	case options.Offset < 0 || options.Offset > 1<<31:
-		L.RaiseError("fs.search: offset must be between 0 and 2147483648")
+	case options.Offset < 0 || options.Offset > 100_000:
+		L.RaiseError("fs.search: offset must be between 0 and 100000")
 	case options.Sort != "path" && options.Sort != "modified":
 		L.RaiseError("fs.search: sort is path or modified")
 	}
@@ -55,7 +54,7 @@ func (e *engine) searchFiles(L *lua.LState) int {
 		Path: path, Files: options.Files, Pattern: options.Pattern, IgnoreCase: options.IgnoreCase, Context: options.Context,
 		Newest: options.Sort == "modified", Offset: options.Offset, Limit: options.Limit, Ignored: options.Ignored,
 		Secret: func(path string) string { return e.secret(path, false) },
-		Redact: variables.Unknown(e.hidden).Redact,
+		Redact: e.private().Redact,
 	}
 	if err := query.Prepare(); err != nil {
 		L.RaiseError("fs.search: %v", err)

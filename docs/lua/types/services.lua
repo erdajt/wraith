@@ -153,7 +153,7 @@ function wraith.resource.release(id) end
 ---@field ignore_case? boolean default false
 ---@field context? integer 0..10 lines around each match; default 0
 ---@field sort? 'path'|'modified' the order of the files, or the last changed first; default path
----@field offset? integer matches or files to pass over; default 0
+---@field offset? integer 0..100000 matches or files to pass over; default 0
 ---@field limit? integer 1..1000; default 1000
 ---@field ignored? boolean default false; look into what git ignores too
 ---@class Wraith.FileMatch

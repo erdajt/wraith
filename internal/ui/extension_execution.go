@@ -47,7 +47,7 @@ func (a *App) startTool(call *pendingCall) tea.Cmd {
 		if err != nil {
 			return err
 		}
-		invocation, err := prepared.runtime.BeginInvocation(ctx, plugin.InvocationRequest{Binding: definition.Binding("run"), Data: request, Timeout: timeout})
+		invocation, err := prepared.runtime.BeginInvocation(ctx, plugin.InvocationRequest{Binding: definition.Binding("run"), Data: request, Timeout: timeout, Values: &prepared.variables})
 		if err != nil {
 			return err
 		}

@@ -50,10 +50,19 @@ func (e *engine) installStandins(api *lua.LTable) {
 			return 0
 		},
 		"redact": func(L *lua.LState) int {
-			L.Push(lua.LString(variables.Unknown(e.hidden).Redact(L.CheckString(1))))
+			L.Push(lua.LString(e.private().Redact(L.CheckString(1))))
 			return 1
 		},
 	}))
+}
+
+// private hides values under the names the conversation knows them by whose call runs. another one may have given the
+// same value another name.
+func (e *engine) private() variables.Snapshot {
+	if values := e.invocations.valuesOf(e.invocationID); values != nil {
+		return *values
+	}
+	return variables.Unknown(e.hidden)
 }
 
 // Hidden is what the packages of this runtime keep from every provider.

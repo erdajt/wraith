@@ -168,7 +168,7 @@ func (a *App) runInPlace(ctx context.Context, call *toolCall, answer func(toolRe
 		timeout = delegatedTimeout
 	}
 	ctx, cancel := context.WithTimeout(ctx, timeout)
-	invocation, err := call.runtime.BeginInvocation(ctx, plugin.InvocationRequest{Binding: call.prepared.definition.Binding("run"), Data: data, Timeout: timeout})
+	invocation, err := call.runtime.BeginInvocation(ctx, plugin.InvocationRequest{Binding: call.prepared.definition.Binding("run"), Data: data, Timeout: timeout, Values: &call.variables})
 	if err != nil {
 		cancel()
 		return err

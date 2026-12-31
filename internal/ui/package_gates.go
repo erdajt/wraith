@@ -177,6 +177,8 @@ func (p *preparedCall) command(text string, timeout time.Duration, background bo
 
 // askPackage puts a question about a call to a package.
 func (a *App) askPackage(ctx context.Context, runtime *plugin.Runtime, call *pendingCall, request plugin.InvocationRequest, answered func(json.RawMessage, error) tea.Cmd) tea.Cmd {
+	values := call.prepared.variables
+	request.Values = &values
 	invocation, err := runtime.BeginInvocation(ctx, request)
 	if err != nil {
 		return answered(nil, err)

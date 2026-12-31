@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"sync"
 	"time"
+
+	"github.com/erdajt/wraith/internal/variables"
 )
 
 // InvocationBinding freezes one registered callback within its creator's lifetime.
@@ -25,6 +27,8 @@ type InvocationRequest struct {
 	Data       json.RawMessage
 	Timeout    time.Duration
 	Completion *CommandCompletion
+	// Values are the private values of the conversation the work is for, when it is for one.
+	Values *variables.Snapshot
 }
 
 // InvocationDelivery distinguishes original requests from owner-only cleanup notices.
@@ -82,6 +86,7 @@ type invocationRecord struct {
 	binding    InvocationBinding
 	data       json.RawMessage
 	completion *CommandCompletion
+	values     *variables.Snapshot
 	cancel     context.CancelFunc
 	stop       func() bool
 	wake       chan struct{}

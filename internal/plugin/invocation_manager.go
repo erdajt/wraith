@@ -8,6 +8,8 @@ import (
 	"maps"
 	"slices"
 	"time"
+
+	"github.com/erdajt/wraith/internal/variables"
 )
 
 // newInvocationManager separates host waits from the Lua actor and managed worker budget.
@@ -81,7 +83,7 @@ func (m *invocationManager) begin(parent context.Context, request InvocationRequ
 	}
 	m.serial++
 	id := fmt.Sprintf("%s.invocation.%d", m.prefix, m.serial)
-	record := &invocationRecord{context: ctx, binding: request.Binding, data: data, completion: request.Completion, cancel: cancel, wake: make(chan struct{}, 1), children: map[string]bool{}}
+	record := &invocationRecord{context: ctx, binding: request.Binding, data: data, completion: request.Completion, values: request.Values, cancel: cancel, wake: make(chan struct{}, 1), children: map[string]bool{}}
 	m.records[id] = record
 	m.startQueue = append(m.startQueue, cloneInvocationStart(InvocationStart{ID: id, Binding: request.Binding, Data: data, Completion: request.Completion}))
 	m.dispatchOnce.Do(func() { go m.dispatchStarts() })
@@ -101,6 +103,16 @@ func (m *invocationManager) valid(id string) bool {
 	defer m.mu.Unlock()
 	record := m.records[id]
 	return !m.closed && record != nil && record.terminal == nil && record.context.Err() == nil
+}
+
+// valuesOf returns the private values an invocation works with, or nothing when it is for no conversation.
+func (m *invocationManager) valuesOf(id string) *variables.Snapshot {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if record := m.records[id]; record != nil {
+		return record.values
+	}
+	return nil
 }
 
 // attach includes reservations in cancellation even before host activation.
