@@ -91,7 +91,10 @@ func surfaceStyle(text string, style plugin.SurfaceStyle, p palette) string {
 		if resolved, ok := colors[background]; ok {
 			background = resolved
 		}
-		codes = append(codes, color(background, true))
+		// an empty parameter would reset the colour before it.
+		if code := color(background, true); code != "" {
+			codes = append(codes, code)
+		}
 	}
 	if style.Bold {
 		codes = append(codes, "1")

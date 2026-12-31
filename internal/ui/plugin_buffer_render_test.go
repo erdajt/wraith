@@ -6,6 +6,7 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 	"github.com/erdajt/wraith/internal/plugin"
+	"github.com/erdajt/wraith/internal/terminal"
 )
 
 func TestSurfaceBufferStylesPreserveTextAndReaderHighlights(t *testing.T) {
@@ -75,5 +76,17 @@ func TestSurfaceStylesExpandToWholeGraphemes(t *testing.T) {
 		if !strings.Contains(got, surfaceStyle(test.glyph, style, p)) || ansi.StringWidth(got) != ansi.StringWidth(test.text) {
 			t.Fatalf("style split a grapheme: %q", got)
 		}
+	}
+}
+
+// TestAStyleWithoutABackgroundKeepsItsColour where the background it names is the one of the terminal.
+func TestAStyleWithoutABackgroundKeepsItsColour(t *testing.T) {
+	a := fixture(t)
+	a.Config.Appearance.Background = "inherit"
+	p := a.Config.Palette()
+	screen := terminal.NewScreen(4, 1, 0)
+	screen.Feed([]byte(surfaceStyle("text", plugin.SurfaceStyle{Foreground: "accent", Background: "bg", Bold: true}, p)))
+	if style := screen.Cells[0][0].Style; style.FG != color(p.Accent, false) || style.BG != "" || !style.Bold {
+		t.Fatalf("drawn as %+v", style)
 	}
 }
