@@ -18,6 +18,8 @@ type Glob struct {
 	expression *regexp.Regexp
 }
 
+var posix = regexp.MustCompile(`^\[:(?:alnum|alpha|blank|cntrl|digit|graph|lower|print|punct|space|upper|xdigit):\]`)
+
 // Compile reads a glob, in which a * stays within a folder, ** goes through folders and {a,b} is either.
 func Compile(pattern string) (Glob, error) {
 	if pattern == "" || len(pattern) > 1024 || !utf8.ValidString(pattern) {
@@ -80,11 +82,11 @@ func translate(input []rune, braces bool) (string, error) {
 			for end < len(input) && input[end] == '*' {
 				end++
 			}
-			opens := i == 0 || strings.ContainsRune("/{,", input[i-1])
+			folders := end-i > 1 && (i == 0 || strings.ContainsRune("/{,", input[i-1]))
 			switch {
-			case end-i == 2 && opens && end == len(input):
+			case folders && (end == len(input) || depth > 0 && strings.ContainsRune(",}", input[end])):
 				out.WriteString(".+")
-			case end-i == 2 && opens && input[end] == '/':
+			case folders && input[end] == '/':
 				out.WriteString("(?:.*/)?")
 				end++
 			default:
@@ -143,6 +145,13 @@ func class(input []rune, from int) (string, int) {
 		switch c := input[i]; {
 		case c == ']' && i > first:
 			return out.String() + "]", i
+		case c == '[' && i+1 < len(input) && input[i+1] == ':':
+			named := posix.FindString(string(input[i:]))
+			if named == "" {
+				return "", -1
+			}
+			out.WriteString(named)
+			i += len(named) - 1
 		case c == '-' && i > first && i+1 < len(input) && input[i+1] != ']':
 			out.WriteString("-")
 		case c == '\\' && i+1 < len(input):

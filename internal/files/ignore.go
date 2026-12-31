@@ -50,9 +50,17 @@ func parse(text string) []rule {
 	var rules []rule
 	for line := range strings.SplitSeq(strings.TrimPrefix(text, "\ufeff"), "\n") {
 		line = strings.TrimSuffix(line, "\r")
-		for strings.HasSuffix(line, " ") && !strings.HasSuffix(line, `\ `) {
-			line = line[:len(line)-1]
+		end := 0
+		for i := 0; i < len(line); i++ {
+			if line[i] == ' ' {
+				continue
+			}
+			if line[i] == '\\' {
+				i++
+			}
+			end = min(i+1, len(line))
 		}
+		line = line[:end]
 		if line == "" || line[0] == '#' {
 			continue
 		}
@@ -90,9 +98,7 @@ func around(folder string) *scope {
 		folders = append(folders, at)
 	}
 
-	var rules *scope
-	rules = rules.within(top, excludes()).within(top, filepath.Join(gitFolder(top), "info", "exclude"))
-	at := top
+	rules, at := repository(top), top
 	for i := len(folders) - 1; i >= 0; i-- {
 		rules = rules.within(at, filepath.Join(at, ".gitignore"))
 		if at = folders[i]; rules.ignores(at, true) {
@@ -106,6 +112,12 @@ func around(folder string) *scope {
 		return nil
 	}
 	return rules
+}
+
+// repository is the rules that hold in a whole repository: those the user has for all of them and its own.
+func repository(top string) *scope {
+	var rules *scope
+	return rules.within(top, excludes()).within(top, filepath.Join(gitFolder(top), "info", "exclude"))
 }
 
 // gitFolder is where a repository keeps what all its worktrees share.

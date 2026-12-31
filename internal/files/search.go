@@ -165,8 +165,8 @@ func (w *walk) folder(path string, rules *scope, near bool) error {
 		w.skipped++
 		return nil
 	}
-	if !w.Ignored && slices.ContainsFunc(entries, func(e os.DirEntry) bool { return e.Name() == ".gitignore" && e.Type().IsRegular() }) {
-		rules = rules.within(path, filepath.Join(path, ".gitignore"))
+	if !w.Ignored {
+		rules = w.rules(path, entries, rules)
 	}
 
 	for _, e := range entries {
@@ -210,6 +210,24 @@ func (w *walk) folder(path string, rules *scope, near bool) error {
 		w.found = append(w.found, one)
 	}
 	return nil
+}
+
+// rules adds those of a folder to the ones around it. a repository in another one has only its own, and a folder that
+// leaves out all it holds is searched all the same when it is the one asked for.
+func (w *walk) rules(path string, entries []os.DirEntry, outer *scope) *scope {
+	if path != w.root && slices.ContainsFunc(entries, func(e os.DirEntry) bool { return e.Name() == ".git" }) {
+		outer = repository(path)
+	}
+	if !slices.ContainsFunc(entries, func(e os.DirEntry) bool { return e.Name() == ".gitignore" && e.Type().IsRegular() }) {
+		return outer
+	}
+	rules := outer.within(path, filepath.Join(path, ".gitignore"))
+	if path == w.root && rules.ignores(filepath.Join(path, "\x01"), false) && !slices.ContainsFunc(entries, func(e os.DirEntry) bool {
+		return e.Name() != ".git" && e.Name() != ".gitignore" && !rules.ignores(filepath.Join(path, e.Name()), e.IsDir())
+	}) {
+		return outer
+	}
+	return rules
 }
 
 // ends closes a page before the next thing found when it has no room for it.

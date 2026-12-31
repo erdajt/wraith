@@ -66,6 +66,8 @@ func TestGlobs(t *testing.T) {
 	for pattern, c := range map[string]struct{ yes, no string }{
 		"*.go":              {"a.go b/c.go", "a.gos b.go/c"},
 		"src/*.go":          {"src/a.go", "src/b/a.go a/src/a.go"},
+		"{src/**,a1.go}":    {"src/b/c.go a1.go", "a2.go"},
+		"n[[:digit:]].go":   {"n1.go", "na.go n:.go"},
 		"src/**/*.{ts,tsx}": {"src/a.ts src/b/c/a.tsx", "a.ts src/a.js"},
 		"**/test/*":         {"test/a b/test/a", "test/b/a tests/a"},
 		"docs/**":           {"docs/a docs/b/c", "docs adocs/a"},
@@ -89,7 +91,7 @@ func TestGlobs(t *testing.T) {
 			}
 		}
 	}
-	for _, pattern := range []string{"", "[a", "{a", `a\`} {
+	for _, pattern := range []string{"", "[a", "{a", `a\`, "[[:digits:]]"} {
 		if _, err := Compile(pattern); err == nil {
 			t.Errorf("%q is taken for a glob", pattern)
 		}
@@ -101,11 +103,12 @@ func TestSearchLeavesOutWhatGitDoes(t *testing.T) {
 	made := map[string]string{
 		"HOME/.gitconfig": "[user]\n\tname = x\n[core]\n\texcludesFile = ~/mine\n",
 		"HOME/mine":       "*.swp\n",
-		".gitignore":      "# built\n*.log\n!keep.log\n/out\nbuild/\ndeep/**/gen\ntmp/*\n!tmp/kept\n\\#odd\nspace\\ \nweb/*.map\nno[pe\n",
+		".gitignore":      "# built\n*.log\n!keep.log\n/out\nbuild/\ndeep/**/gen\ntmp/*\n!tmp/kept\n\\#odd\nspace\\ \nweb/*.map\nno[pe\nn[[:digit:]]\nx/***/y\nback\\\\  \n",
 		"a.log":           "", "keep.log": "", "b/x.log": "", "b/keep.log": "",
 		"out/a": "", "b/out/a": "", "build/a": "", "b/build/a": "", "c/build": "",
 		"deep/gen": "", "deep/a/b/gen/x": "", "deep/a/b/gone": "", "tmp/a": "", "tmp/kept": "", "tmp/b/kept": "",
 		"#odd": "", "space ": "", "web/a.map": "", "web/b/a.map": "", "a.swp": "", "mine.txt": "", ".github/ci.yml": "",
+		"n1": "", "na": "", "x/y": "", "x/a/b/y": "", "x/a/z": "", `back\`: "", `back\ `: "",
 		"b/.gitignore": "!x.log\n*.txt\n/only\n", "b/a.txt": "", "b/only": "", "b/c/only": "", "b/build/keep.log": "",
 		"list/.gitignore": "*\n!*/\n!*.go\n!.gitignore\n", "list/a.go": "", "list/a.c": "", "list/in/b.go": "", "list/in/b.c": "",
 	}
@@ -147,6 +150,19 @@ func TestSearchWorksWithoutARepository(t *testing.T) {
 	}
 	if got := find(t, Query{Path: filepath.Join(root, "in")}).Files; !slices.Equal(got, []string{".gitignore", "a.txt", "b.go"}) {
 		t.Errorf("from inside: %q", got)
+	}
+}
+
+// TestSearchKeepsRepositoriesApart holds each to its own rules, and searches a folder that hides itself when it is named.
+func TestSearchKeepsRepositoriesApart(t *testing.T) {
+	root := tree(t, map[string]string{
+		".git/HEAD": "", ".gitignore": "*.txt\n", "a.txt": "", "in/.git/HEAD": "", "in/.git/info/exclude": "b\n", "in/a.txt": "", "in/b": "",
+		"cache/.gitignore": "*\n", "cache/a": "", "cache/b/c": "",
+	})
+	for folder, want := range map[string][]string{"": {".gitignore", "in/a.txt"}, "in": {"a.txt"}, "cache": {".gitignore", "a", "b/c"}} {
+		if got := find(t, Query{Path: filepath.Join(root, folder)}).Files; !slices.Equal(got, want) {
+			t.Errorf("in %q: %q", folder, got)
+		}
 	}
 }
 
