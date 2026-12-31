@@ -46,7 +46,8 @@ while the shown assistant works, the latest sent user message appears below the 
 | --- | --- |
 | prompt modes | `esc`, `i`, `a`, `I`, `A`, `o`, `O`, `v`, `V` |
 | movement | `h j k l`, arrows, `w b e`, `W B E`, `0 ^ $`, `gg G`, `{ }`, `%`, `f F t T` |
-| editing | `d c y` with motions, `dd cc yy`, `diw ciw yiw`, `daw caw yaw`, `x X s S D C`, `r`, `J`, `~` |
+| editing | `d c y` with motions, `dd cc yy`, text objects, `x X s S D C`, `r`, `J`, `~` |
+| text objects | `i` inside or `a` around: `w`, `"`, `'`, `` ` ``, `( ) b`, `{ } B`, `[ ]`, `< >`, `p`, after `d c y` or in visual mode |
 | yanks | `Y` whole line; `ye` to word end; `yf,` through comma; `yf(` through opening parenthesis |
 | find operators | `df(`, `dfe`, `de`, and corresponding change/yank operators |
 | undo and register | `u`, `ctrl+r`, `p`, `P` |
@@ -63,7 +64,7 @@ while the shown assistant works, the latest sent user message appears below the 
 
 visual selection in prose copies the selected text. touching a command block selects and copies the entire command, without its frame or markdown fence. yanks populate the prompt register and call the configured clipboard helper. the default is `wl-copy`; use `xclip -selection clipboard` on X11 or an empty array for internal-register-only copies.
 
-this is a modal editor, not a complete embedded neovim instance. macros, plugins, arbitrary text objects and dot-repeat belong in the external editor. `[`, `]` and `za` are conversation actions rather than a claim to implement every vim command.
+this is a modal editor, not a complete embedded neovim instance. macros, marks, plugins and dot-repeat belong in the external editor. `[`, `]` and `za` are conversation actions rather than a claim to implement every vim command.
 
 ## commands
 

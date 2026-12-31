@@ -36,21 +36,13 @@ func (b *Buffer) pendingKey(key, text string, n int) bool {
 	}
 
 	if strings.HasSuffix(b.Pending, "i") || strings.HasSuffix(b.Pending, "a") {
-		if op := b.Pending[:len(b.Pending)-1]; key == "w" && op != "" {
-			a, z := b.wordBounds()
-			if strings.HasSuffix(b.Pending, "a") {
-				for z < len(b.Text) && unicode.IsSpace(b.Text[z]) {
-					z++
-				}
-			}
-
-			b.Pending = ""
-			b.apply(op, a, z, false)
+		op, around := b.Pending[:len(b.Pending)-1], strings.HasSuffix(b.Pending, "a")
+		b.Pending, b.Count = "", ""
+		if op == "" {
+			b.selectObject(key, around, n)
 		} else {
-			b.Pending = ""
+			b.textObject(op, key, around, n)
 		}
-
-		b.Count = ""
 		return true
 	}
 

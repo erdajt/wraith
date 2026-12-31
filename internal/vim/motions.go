@@ -26,23 +26,6 @@ func classifier(key string) func(rune) int {
 	return func(r rune) int { return min(1, category(r)) }
 }
 
-// wordBounds returns the half-open range of the character category under the cursor.
-func (b *Buffer) wordBounds() (int, int) {
-	if len(b.Text) == 0 {
-		return 0, 0
-	}
-
-	a, z := min(b.Pos, len(b.Text)-1), min(b.Pos, len(b.Text)-1)
-	kind := category(b.Text[a])
-	for a > 0 && category(b.Text[a-1]) == kind {
-		a--
-	}
-	for z < len(b.Text) && category(b.Text[z]) == kind {
-		z++
-	}
-	return a, z
-}
-
 // motion returns the movement endpoint before clamping the visible cursor, and whether the key is a motion.
 func (b *Buffer) motion(key string, n int) (int, bool) {
 	classify := classifier(key)

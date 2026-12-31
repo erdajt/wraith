@@ -77,6 +77,25 @@ func TestReaderSupportsSearchVisualYankAndReadOnlyMotions(t *testing.T) {
 	}
 }
 
+// TestReaderCopiesTextObjects with y and in visual mode, and nothing else edits the text or leaves it.
+func TestReaderCopiesTextObjects(t *testing.T) {
+	text := "run(\"a b\", [c])\nnext\n\nlast"
+	for keys, want := range map[string]string{
+		"f(yi(": `"a b", [c]`, `ya"`: `"a b"`, "f[yi]": "c", "yap": "run(\"a b\", [c])\nnext\n\n",
+		"f[vi]y": "c", "f[va(y": `("a b", [c])`,
+	} {
+		r := newReader(text)
+		if copied, exit := r.key(key(keys), 8); copied != want || exit || r.Buffer.String() != text {
+			t.Errorf("%s copied %q, left %t", keys, copied, exit)
+		}
+	}
+	r := newReader(text)
+	copied, exit := r.key(key("vidaxaw"), 8)
+	if copied != "" || exit || r.Buffer.Mode != "visual" || r.Buffer.String() != text {
+		t.Fatalf("an object left %q in %s", r.Buffer.String(), r.Buffer.Mode)
+	}
+}
+
 func TestSearchHighlightPreservesTextAndThemeColors(t *testing.T) {
 	a := fixture(t)
 	p := a.Config.Palette()

@@ -55,14 +55,17 @@ recall is scoped to the launch directory. moving past the newest recalled entry 
 | `dj`, `dk`, `dgg`, `dG` | delete whole lines: with the next or the one before, up to the first or the last |
 | `d%` | delete a pair of brackets with what is in it |
 | `de`, `dfe`, `df(` | delete through a word end, next `e` or opening parenthesis |
-| `diw`, `ciw`, `yiw` | operate inside a word |
-| `daw`, `caw`, `yaw` | operate around a word |
+| `diw`, `caw` | operate on a word, or around it with the blanks beside it |
+| `di"`, `da'`, ``ci` `` | text in quotes on the line, or around it with the quotes |
+| `di(` or `dib`, `da{` or `daB`, `ci[`, `ci<` | what the nearest pair of brackets around the cursor holds, or with the brackets; a count takes a pair farther out |
+| `dip`, `dap` | a paragraph, or with the blank lines after it |
+| `viw`, `va(` | select a text object; again selects the next word or paragraph, or the pair around |
 | `x`, `X`, `s`, `S`, `r` | remove, substitute or replace text |
 | `J`, `~` | join lines or change case |
 | `u`, `ctrl+r` | undo or redo; a change and all the text typed with it are one step, a cursor key while typing begins another |
 | `p`, `P` | paste the internal register after or before the cursor |
 
-read-only buffers accept navigation and yanks, not destructive edits. this is a documented modal editor, not a complete vim implementation. use the external editor for plugins, macros, dot-repeat and other text objects.
+read-only buffers accept navigation, text objects and yanks, not destructive edits. in the conversation text objects follow `y`: `i` in its visual selection goes to the prompt. this is a documented modal editor, not a complete vim implementation. use the external editor for plugins, macros, marks and dot-repeat.
 
 ## conversation
 

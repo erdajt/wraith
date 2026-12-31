@@ -144,6 +144,9 @@ func (b *Buffer) press(key, text string) {
 			return
 		case "i", "a":
 			b.Pending = key
+			if n > 1 {
+				b.Count = strconv.Itoa(n)
+			}
 			return
 		}
 	}

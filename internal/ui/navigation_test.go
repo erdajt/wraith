@@ -140,3 +140,20 @@ func TestConversationParagraphIndentAndWordMotions(t *testing.T) {
 		t.Fatalf("paragraph motion: %d", a.chatCursor)
 	}
 }
+
+// TestTranscriptTextObjectsAreCopied without a change to the draft or the mode.
+func TestTranscriptTextObjectsAreCopied(t *testing.T) {
+	a := fixture(t)
+	a.Config.Clipboard = nil
+	a.Session.Messages = []session.Message{{Role: "assistant", Content: `call run(first, "the second") now`}}
+	a.focus = "chat"
+	a.key(key("ggjf("))
+	for keys, want := range map[string]string{"yi(": `first, "the second"`, `ya"`: ` "the second"`, "yiw": "("} {
+		row, column := a.chatCursor, a.chatColumn
+		a.key(key(keys))
+		if got := string(a.Prompt.Register); got != want || a.chatMotionPending != "" || a.focus != "chat" {
+			t.Errorf("%s copied %q with %q pending", keys, got, a.chatMotionPending)
+		}
+		a.chatCursor, a.chatColumn = row, column
+	}
+}
