@@ -77,37 +77,37 @@ func TestShippedFileToolsReadAFileInNumberedLines(t *testing.T) {
 func TestShippedFileToolsEditTheOnePlaceTheTextNames(t *testing.T) {
 	quilled(t, func(a *App, call func(string, string) (string, string)) {
 		path := keep(t, a, "scan.go", "func a() {\n\tx := 1\n\ty := 2\n}\n\nfunc b() {\n\tx := 1\n}\n")
-		text, row := call("edit", `{"path":"scan.go","old_string":"y := 2","new_string":"y := 3"}`)
+		text, row := call("edit", `{"path":"scan.go","edits":[{"old_string":"y := 2","new_string":"y := 3"}]}`)
 		now, _ := os.ReadFile(path)
 		if !strings.Contains(text, "replaced 1 place in scan.go. the file now reads, at lines 1-5:\n1\tfunc a() {\n2\t\tx := 1\n3\t\ty := 3") || row != "edit scan.go · +1 −1" || !strings.Contains(string(now), "\ty := 3\n") {
 			t.Errorf("an exact edit:\n%s\n%s\n%s", text, row, now)
 		}
 
-		text, _ = call("edit", `{"path":"scan.go","old_string":"    x := 1\n    y := 3","new_string":"    x := 1\n    if x > 0 {\n        y := 4\n    }"}`)
+		text, _ = call("edit", `{"path":"scan.go","edits":[{"old_string":"    x := 1\n    y := 3","new_string":"    x := 1\n    if x > 0 {\n        y := 4\n    }"}]}`)
 		now, _ = os.ReadFile(path)
 		if !strings.Contains(text, "old_string was not in the file exactly as written") || !strings.Contains(string(now), "func a() {\n\tx := 1\n\tif x > 0 {\n\t\ty := 4\n\t}\n}") {
 			t.Errorf("an edit with the wrong indentation:\n%s\n%s", text, now)
 		}
 
-		if text, row = call("edit", `{"path":"scan.go","old_string":"\tx := 1","new_string":"\tx := 9"}`); !strings.Contains(text, "nothing was changed: old_string matches 2 places in scan.go, at lines 2, 9.") || row != "edit scan.go · matches 2 places" {
+		if text, row = call("edit", `{"path":"scan.go","edits":[{"old_string":"\tx := 1","new_string":"\tx := 9"}]}`); !strings.Contains(text, "nothing was changed: old_string matches 2 places in scan.go, at lines 2, 9.") || row != "edit scan.go · matches 2 places" {
 			t.Errorf("text that stands twice:\n%s\n%s", text, row)
 		}
-		if text, _ = call("edit", `{"path":"scan.go","old_string":"func b() {\n\tx := 2\n}","new_string":"gone"}`); !strings.Contains(text, "the closest text is at lines 8-10. read those lines") || strings.Contains(text, "x := 1") {
+		if text, _ = call("edit", `{"path":"scan.go","edits":[{"old_string":"func b() {\n\tx := 2\n}","new_string":"gone"}]}`); !strings.Contains(text, "the closest text is at lines 8-10. read those lines") || strings.Contains(text, "x := 1") {
 			t.Errorf("lines of a file nobody was asked about:\n%s", text)
 		}
 		call("read", `{"path":"scan.go"}`)
-		if text, _ = call("edit", `{"path":"scan.go","old_string":"func b() {\n\tx := 2\n}","new_string":"gone"}`); !strings.Contains(text, "the closest text is at lines 8-10; copy old_string from it:\n7\t\n8\tfunc b() {\n9\t\tx := 1\n10\t}") {
+		if text, _ = call("edit", `{"path":"scan.go","edits":[{"old_string":"func b() {\n\tx := 2\n}","new_string":"gone"}]}`); !strings.Contains(text, "the closest text is at lines 8-10; copy old_string from it:\n7\t\n8\tfunc b() {\n9\t\tx := 1\n10\t}") {
 			t.Errorf("text that is not there:\n%s", text)
 		}
 		keep(t, a, "keys.ini", "[one]\nfirst\nsecond\n[default]\nkey = kept\n")
-		wrong := `{"path":"keys.ini","old_string":"[default]\nx","new_string":"gone"}`
+		wrong := `{"path":"keys.ini","edits":[{"old_string":"[default]\nx","new_string":"gone"}]}`
 		for _, part := range []string{`"limit":2`, `"offset":2,"limit":2`} {
 			call("read", `{"path":"keys.ini",`+part+`}`)
 			if text, _ = call("edit", wrong); !strings.Contains(text, "lines 4-5. read those lines") || strings.Contains(text, "kept") {
 				t.Errorf("lines that no reading gave:\n%s", text)
 			}
 		}
-		call("edit", `{"path":"keys.ini","old_string":"second","new_string":"third"}`)
+		call("edit", `{"path":"keys.ini","edits":[{"old_string":"second","new_string":"third"}]}`)
 		if text, _ = call("edit", wrong); !strings.Contains(text, "lines 4-5. read those lines") {
 			t.Errorf("lines that no reading gave, after a change:\n%s", text)
 		}
@@ -115,7 +115,7 @@ func TestShippedFileToolsEditTheOnePlaceTheTextNames(t *testing.T) {
 		if text, _ = call("edit", wrong); !strings.Contains(text, "lines 4-5; copy old_string from it:\n4\t[default]\n5\tkey = kept") {
 			t.Errorf("lines that a reading gave:\n%s", text)
 		}
-		if text, _ = call("edit", `{"path":"scan.go","old_string":"\tx := 1","new_string":"\tx := 9","replace_all":true}`); !strings.Contains(text, "replaced 2 places in scan.go.") {
+		if text, _ = call("edit", `{"path":"scan.go","edits":[{"old_string":"\tx := 1","new_string":"\tx := 9","replace_all":true}]}`); !strings.Contains(text, "replaced 2 places in scan.go.") {
 			t.Errorf("every place:\n%s", text)
 		}
 	})
@@ -191,7 +191,7 @@ func TestShippedFileToolsKeepAPrivateValueAReference(t *testing.T) {
 		if text, _ := call("read", `{"path":"hosts"}`); !strings.HasSuffix(text, "1\tscan wraith::TARGET") || strings.Contains(text, "first.example") {
 			t.Errorf("the file as the assistant reads it:\n%s", text)
 		}
-		text, _ := call("edit", `{"path":"hosts","old_string":"scan wraith::TARGET","new_string":"probe wraith::TARGET"}`)
+		text, _ := call("edit", `{"path":"hosts","edits":[{"old_string":"scan wraith::TARGET","new_string":"probe wraith::TARGET"}]}`)
 		if now, _ := os.ReadFile(path); string(now) != "probe first.example\n" || strings.Contains(text, "first.example") {
 			t.Errorf("the file holds %q after the edit:\n%s", now, text)
 		}
@@ -236,12 +236,17 @@ func TestShippedFileToolsTakeLargeFiles(t *testing.T) {
 		fmt.Fprintf(&lines, "\tif value%d > 0 { return }\n", i)
 	}
 	page := strings.Repeat("<b>", 300000) + "\nend\n"
+	var edits []string
+	for i := range 20 {
+		edits = append(edits, fmt.Sprintf(`{"old_string":"value%d > 0","new_string":"value%d > 1"}`, 28000+i, 28000+i))
+	}
 
 	for name, c := range map[string]struct{ file, text, tool, arguments, want string }{
 		"table":       {"", "", "write", string(table), "created table.txt with 1000 lines."},
-		"missing":     {"long.go", lines.String(), "edit", `{"path":"long.go","old_string":"    if value29000 > 0 { return }\n    nothing like it","new_string":"x"}`, "the closest text is at lines 29001-29002."},
-		"indentation": {"long.go", lines.String(), "edit", `{"path":"long.go","old_string":"    if value29000 > 0 { return }","new_string":"    go()"}`, "replaced 1 place in long.go."},
-		"signs":       {"page.html", page, "edit", `{"path":"page.html","old_string":"end","new_string":"</b>"}`, "replaced 1 place in page.html."},
+		"missing":     {"long.go", lines.String(), "edit", `{"path":"long.go","edits":[{"old_string":"    if value29000 > 0 { return }\n    nothing like it","new_string":"x"}]}`, "the closest text is at lines 29001-29002."},
+		"indentation": {"long.go", lines.String(), "edit", `{"path":"long.go","edits":[{"old_string":"    if value29000 > 0 { return }","new_string":"    go()"}]}`, "replaced 1 place in long.go."},
+		"several":     {"long.go", lines.String(), "edit", `{"path":"long.go","edits":[` + strings.Join(edits, ",") + `]}`, "replaced 20 places in long.go with 20 edits."},
+		"signs":       {"page.html", page, "edit", `{"path":"page.html","edits":[{"old_string":"end","new_string":"</b>"}]}`, "replaced 1 place in page.html."},
 	} {
 		t.Run(name, func(t *testing.T) {
 			quilled(t, func(a *App, call func(string, string) (string, string)) {
@@ -280,7 +285,7 @@ func TestShippedFileToolsRunNothingOfTheProject(t *testing.T) {
 func TestShippedFileToolsFindTextOnlyWhereItStands(t *testing.T) {
 	quilled(t, func(a *App, call func(string, string) (string, string)) {
 		keep(t, a, "win.txt", "a\r\nfoo\r\nb\r\n")
-		if text, _ := call("edit", `{"path":"win.txt","old_string":"foo\nb","new_string":"foo\nc\nd"}`); !strings.Contains(text, "replaced 1 place in win.txt. the file now reads") || strings.Contains(text, "not in the file exactly") {
+		if text, _ := call("edit", `{"path":"win.txt","edits":[{"old_string":"foo\nb","new_string":"foo\nc\nd"}]}`); !strings.Contains(text, "replaced 1 place in win.txt. the file now reads") || strings.Contains(text, "not in the file exactly") {
 			t.Errorf("a file with windows line ends:\n%s", text)
 		}
 		if now, _ := os.ReadFile(filepath.Join(a.Directory, "win.txt")); string(now) != "a\r\nfoo\r\nc\r\nd\r\n" {
@@ -289,16 +294,16 @@ func TestShippedFileToolsFindTextOnlyWhereItStands(t *testing.T) {
 
 		keep(t, a, "ports.yml", "ports:\n  - 9090:81\ntimeout = 80\n")
 		for _, old := range []string{"8080:80", "80:"} {
-			if text, _ := call("edit", `{"path":"ports.yml","old_string":"`+old+`","new_string":"port 1"}`); !strings.Contains(text, "nothing was changed: old_string is not in ports.yml") {
+			if text, _ := call("edit", `{"path":"ports.yml","edits":[{"old_string":"`+old+`","new_string":"port 1"}]}`); !strings.Contains(text, "nothing was changed: old_string is not in ports.yml") {
 				t.Errorf("%q is nowhere in the file:\n%s", old, text)
 			}
 		}
-		if text, _ := call("edit", `{"path":"ports.yml","old_string":"2\t  - 9090:81","new_string":"2\t  - 9090:82"}`); !strings.Contains(text, "the line numbers copied into old_string were dropped") {
+		if text, _ := call("edit", `{"path":"ports.yml","edits":[{"old_string":"2\t  - 9090:81","new_string":"2\t  - 9090:82"}]}`); !strings.Contains(text, "the line numbers copied into old_string were dropped") {
 			t.Errorf("line numbers copied from a reading:\n%s", text)
 		}
 
 		keep(t, a, "calls.py", "def a():\n    foo()\n\ndef b():\n    foo()\n")
-		if text, _ := call("edit", `{"path":"calls.py","old_string":"\tfoo()","new_string":"\tbar()","replace_all":true}`); !strings.Contains(text, "replaced 2 places in calls.py.") {
+		if text, _ := call("edit", `{"path":"calls.py","edits":[{"old_string":"\tfoo()","new_string":"\tbar()","replace_all":true}]}`); !strings.Contains(text, "replaced 2 places in calls.py.") {
 			t.Errorf("every place, whatever its indentation:\n%s", text)
 		}
 		if now, _ := os.ReadFile(filepath.Join(a.Directory, "calls.py")); string(now) != "def a():\n    bar()\n\ndef b():\n    bar()\n" {
@@ -313,7 +318,7 @@ func TestShippedFileToolsFindTextOnlyWhereItStands(t *testing.T) {
 func TestShippedFileToolsGuardWhatTheAssistantHasNotSeen(t *testing.T) {
 	quilled(t, func(a *App, call func(string, string) (string, string)) {
 		keep(t, a, "plan.md", "one\ntwo\n")
-		call("edit", `{"path":"plan.md","old_string":"two","new_string":"three"}`)
+		call("edit", `{"path":"plan.md","edits":[{"old_string":"two","new_string":"three"}]}`)
 		if text, _ := call("write", `{"path":"plan.md","content":"all new\n"}`); !strings.Contains(text, "you have not read it in this conversation") {
 			t.Errorf("an edit of a file never read let it be replaced whole:\n%s", text)
 		}
@@ -328,7 +333,7 @@ func TestShippedFileToolsGuardWhatTheAssistantHasNotSeen(t *testing.T) {
 		if text, _ := call("write", `{"path":"plan.md","content":"again\n"}`); !strings.Contains(text, "plan.md is not as you last had it") {
 			t.Errorf("a file changed behind the conversation:\n%s", text)
 		}
-		call("edit", `{"path":"plan.md","old_string":"STILL","new_string":"now"}`)
+		call("edit", `{"path":"plan.md","edits":[{"old_string":"STILL","new_string":"now"}]}`)
 		if text, _ := call("write", `{"path":"plan.md","content":"again\n"}`); !strings.Contains(text, "plan.md is not as you last had it") {
 			t.Errorf("an edit of a file changed behind the conversation let it be replaced whole:\n%s", text)
 		}

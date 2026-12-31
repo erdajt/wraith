@@ -20,7 +20,7 @@ func TestTheShippedPackagesAskAboutEveryCall(t *testing.T) {
 			"request_command": {`{"command":"touch made","reason":"make a file","title":"make it"}`, "request_command · make it"},
 			"read":            {`{"path":"notes.txt"}`, "read · notes.txt"},
 			"write":           {`{"path":"DIR/made","content":"new"}`, "write · made"},
-			"edit":            {`{"path":"notes.txt","old_string":"one","new_string":"two"}`, "edit · notes.txt"},
+			"edit":            {`{"path":"notes.txt","edits":[{"old_string":"one","new_string":"two"}]}`, "edit · notes.txt"},
 			"work":            {`{}`, "work"},
 		} {
 			t.Run(mode+"/"+tool, func(t *testing.T) {

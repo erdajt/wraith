@@ -1,0 +1,137 @@
+package ui
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+// TestShippedFileToolsSearch finds lines and files as git sees the folder, in pages that follow each other.
+func TestShippedFileToolsSearch(t *testing.T) {
+	quilled(t, func(a *App, call func(string, string) (string, string)) {
+		for _, folder := range []string{"src/in", "built"} {
+			if err := os.MkdirAll(filepath.Join(a.Directory, folder), 0o755); err != nil {
+				t.Fatal(err)
+			}
+		}
+		keep(t, a, ".gitignore", "built\n*.log\n")
+		keep(t, a, "built/a.go", "func Key()\n")
+		keep(t, a, "src/a.log", "func Key()\n")
+		keep(t, a, "src/a.go", "one\nfunc Key()\nfunc key()\ntwo\nthree\nfour\nfunc Key()\n")
+		keep(t, a, "src/in/b.ts", "func Key()\n")
+		old := keep(t, a, "old.go", "none\n")
+		if err := os.Chtimes(old, time.Now(), time.Now().Add(-time.Hour)); err != nil {
+			t.Fatal(err)
+		}
+
+		for _, c := range []struct{ tool, arguments, text, row string }{
+			{"grep", `{"pattern":"func Key"}`, "\"func Key\" in . · 3 matches in 2 files:\nsrc/a.go:2: func Key()\nsrc/a.go:7: func Key()\nsrc/in/b.ts:1: func Key()", `grep "func Key" in . · 3 matches in 2 files`},
+			{"grep", `{"pattern":"^FUNC KEY","ignore_case":true,"context":1,"path":"src","glob":"*.go"}`, "src/a.go-1- one\nsrc/a.go:2: func Key()\nsrc/a.go:3: func key()\nsrc/a.go-4- two\n--\nsrc/a.go-6- four\nsrc/a.go:7: func Key()", `grep "^FUNC KEY" in src · 3 matches in 1 file`},
+			{"grep", `{"pattern":"four","path":"src/a.go"}`, "src/a.go:6: four", `grep "four" in src/a.go · 1 match in 1 file`},
+			{"grep", `{"pattern":"Key","path":"built"}`, "built/a.go:1: func Key()", `grep "Key" in built · 1 match in 1 file`},
+			{"grep", `{"pattern":"nowhere"}`, `"nowhere" in . · no matches.`, `grep "nowhere" in . · no matches`},
+			{"grep", `{"pattern":"Key","offset":3}`, `"Key" in . · no matches after the first 3.`, `grep "Key" in . · no matches after the first 3`},
+			{"grep", `{"pattern":"wraith::NOBODY"}`, "no matches.", `grep "wraith::NOBODY" in . · no matches`},
+			{"grep", `{"pattern":"(a"}`, "not searched: error parsing regexp: missing closing ): `(a`", `grep "(a" in . · failed`},
+			{"grep", `{"pattern":"a","path":"gone"}`, "there is no gone.", `grep "a" in gone · no such path`},
+			{"glob", `{"pattern":"**/*.go"}`, "\"**/*.go\" in . · 2 files:\nsrc/a.go\nold.go", `glob "**/*.go" in . · 2 files`},
+			{"glob", `{"pattern":"*.md","path":"src"}`, `"*.md" in src · no files.`, `glob "*.md" in src · no files`},
+			{"glob", `{"pattern":"*","path":"old.go"}`, "old.go is not a directory.", `glob "*" in old.go · not a directory`},
+			{"grep", `{"pattern":"key","path":"` + a.Paths.Config + `/variables"}`, "not searched: that is where wraith keeps", ""},
+		} {
+			if text, row := call(c.tool, c.arguments); !strings.HasSuffix(text, c.text) && c.row != "" || !strings.Contains(text, c.text) || c.row != "" && row != c.row {
+				t.Errorf("%s %s:\n%s\n%s", c.tool, c.arguments, text, row)
+			}
+		}
+
+		keep(t, a, "src/many.txt", strings.Repeat("a line that is found\n", 450))
+		seen, offset := 0, 0
+		for page := range 4 {
+			text, _ := call("grep", fmt.Sprintf(`{"pattern":"is found","offset":%d}`, offset))
+			seen += strings.Count(text, "src/many.txt:")
+			_, rest, more := strings.Cut(text, "repeat the call with offset ")
+			if fmt.Sscanf(rest, "%d", &offset); more && offset != seen || !more && page != 2 {
+				t.Errorf("page %d ends at %d after %d matches", page, offset, seen)
+			}
+			if !more {
+				break
+			}
+		}
+		if seen != 450 {
+			t.Errorf("%d matches in all pages", seen)
+		}
+		for i := range 201 {
+			keep(t, a, fmt.Sprintf("src/in/%d.md", i), "")
+		}
+		if text, row := call("glob", `{"pattern":"*.md"}`); !strings.Contains(text, "the 200 files changed last; narrow the pattern to see the others:") || !strings.HasSuffix(row, "the first 200 files") {
+			t.Errorf("more files than are told:\n%.200s\n%s", text, row)
+		}
+	})
+}
+
+// TestShippedFileToolsFindNoPrivateValue whatever the pattern, and hide one that a long line would be cut in.
+func TestShippedFileToolsFindNoPrivateValue(t *testing.T) {
+	quilled(t, func(a *App, call func(string, string) (string, string)) {
+		private(a, "TARGET=first.example")
+		a.popup = nil
+		keep(t, a, "hosts", "scan first.example\n")
+		keep(t, a, "first.example.txt", "")
+		keep(t, a, "long", strings.Repeat("a", longestRead-6)+"first.example and more\n")
+
+		for arguments, want := range map[string]string{
+			`{"pattern":"first"}`:                  "no matches.",
+			`{"pattern":"scan f"}`:                 "no matches.",
+			`{"pattern":"scan .{13}$"}`:            "no matches.",
+			`{"pattern":"scan wraith::TARGET"}`:    "hosts:1: scan wraith::TARGET",
+			`{"pattern":"and more","path":"long"}`: "wraith::TARGET and more",
+		} {
+			if text, row := call("grep", arguments); !strings.HasSuffix(text, want) || strings.Contains(text+row, "first.exa") {
+				t.Errorf("%s:\n%s\n%s", arguments, text, row)
+			}
+		}
+		if text, _ := call("glob", `{"pattern":"first*"}`); !strings.HasSuffix(text, "no files.") {
+			t.Errorf("a name:\n%s", text)
+		}
+		if text, _ := call("glob", `{"pattern":"wraith::TARGET*"}`); !strings.HasSuffix(text, "\nwraith::TARGET.txt") {
+			t.Errorf("a name by its reference:\n%s", text)
+		}
+		if text, _ := call("read", `{"path":"long"}`); strings.Contains(text, "afirst") || !strings.Contains(text, "[line cut") {
+			t.Errorf("the reading ends in %q", text[max(0, len(text)-80):])
+		}
+		keep(t, a, "long", "end\n"+strings.Repeat("a", longestRead-6)+"first.example and more\n")
+		if text, _ := call("edit", `{"path":"long","edits":[{"old_string":"end","new_string":"start"}]}`); strings.Contains(text, "afirst") || !strings.Contains(text, "[line cut") {
+			t.Errorf("the reply to a change ends in %q", text[max(0, len(text)-80):])
+		}
+	})
+}
+
+// longestRead is how many bytes of a line a reading holds.
+const longestRead = 2000
+
+// TestShippedFileToolsMakeSeveralEditsOrNone in one change, each to what the one before left.
+func TestShippedFileToolsMakeSeveralEditsOrNone(t *testing.T) {
+	const before = "one\ntwo\nthree\nthree\n"
+	for name, c := range map[string]struct{ edits, told, holds string }{
+		"apart":        {`{"old_string":"two","new_string":"2"},{"old_string":"one","new_string":"1"},{"old_string":"three","new_string":"3","replace_all":true}`, "replaced 4 places in notes.txt with 3 edits.", "1\n2\n3\n3\n"},
+		"on the first": {`{"old_string":"one","new_string":"first\nsecond"},{"old_string":"second\ntwo","new_string":"2"}`, "replaced 2 places in notes.txt with 2 edits.", "first\n2\nthree\nthree\n"},
+		"forgiven":     {`{"old_string":"one","new_string":"1"},{"old_string":"  two","new_string":"  2"}`, "with 2 edits. old_string of edit 2 was not in the file exactly as written: the indentation", "1\n2\nthree\nthree\n"},
+		"none there":   {`{"old_string":"one\ntwo","new_string":"1"},{"old_string":"four","new_string":"4"}`, "nothing was changed: edit 2 of 2: old_string is not in notes.txt, and nothing in it comes close.", before},
+		"close":        {`{"old_string":"one","new_string":"0\n1"},{"old_string":"two\nfour","new_string":"4"}`, "nothing was changed: edit 2 of 2: old_string is not in notes.txt as you wrote it. the closest text is at lines 2-3.", before},
+		"taken":        {`{"old_string":"one","new_string":"1"},{"old_string":"one\ntwo","new_string":"2"}`, "nothing was changed: edit 2 of 2: an earlier edit of this call changed that text.", before},
+		"two places":   {`{"old_string":"one","new_string":"1"},{"old_string":"three","new_string":"3"},{"old_string":"two","new_string":"2"}`, "nothing was changed: edit 2 of 3: old_string matches 2 places in notes.txt, at lines 3, 4.", before},
+		"made twice":   {`{"old_string":"one","new_string":"two"},{"old_string":"two","new_string":"2"}`, "nothing was changed: edit 2 of 2: old_string matches 2 places once the edits before it are made.", before},
+		"no change":    {`{"old_string":"one","new_string":"1"},{"old_string":"two","new_string":"two"}`, "nothing was changed: edit 2 of 2: old_string and new_string are the same.", before},
+	} {
+		t.Run(name, func(t *testing.T) {
+			quilled(t, func(a *App, call func(string, string) (string, string)) {
+				path := keep(t, a, "notes.txt", before)
+				if text, _ := call("edit", `{"path":"notes.txt","edits":[`+c.edits+`]}`); !strings.Contains(text, c.told) || read(t, path) != c.holds {
+					t.Errorf("the file holds %q:\n%s", read(t, path), text)
+				}
+			})
+		})
+	}
+}

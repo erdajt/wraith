@@ -64,9 +64,9 @@ every request of the assistant gets one answer in the conversation: its result, 
 
 ## changes to files
 
-the assistant reads and changes files with the tools of the `quill` package: `read`, `edit` and `write`.
+the assistant works on files with the tools of the `quill` package: `read`, `grep` and `glob` to look, `edit` and `write` to change. `grep` finds lines and `glob` finds files; both leave out what git ignores and find no private value, only its reference. an `edit` may hold several edits of one file, which are one change: all are made or none.
 
-a read is a step like any other. where [nothing is shared unasked](#what-the-assistant-is-given-unasked), which is manual and blocks mode unless you say otherwise, the question names the file and offers `allow`, `allow reads for the rest of this turn`, `view what it would read` and `reject`. the assistant is given nothing of the file before you allow it, and `reject` or `esc` ends the turn. auto mode reads without asking. each read leaves its row either way.
+a read or a search is a step like any other. where [nothing is shared unasked](#what-the-assistant-is-given-unasked), which is manual and blocks mode unless you say otherwise, the question names the file or folder, says what was found and offers `allow`, `allow reads for the rest of this turn`, `view what it would read` and `reject`. the assistant is given nothing of it before you allow it, and `reject` or `esc` ends the turn. auto mode reads without asking. each read leaves its row either way.
 
 a change is never written by the tool itself: the tool hands wraith the file as it would be before anybody is asked, the mode decides what happens to it, and wraith writes exactly what was decided on. a tool that names a changed or read file only in its reply is refused, and nothing is changed or shared.
 

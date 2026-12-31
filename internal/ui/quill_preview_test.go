@@ -20,7 +20,7 @@ func TestShippedFileToolsPreviewReceivedArguments(t *testing.T) {
 	}{
 		{"read", `{"path":"existing.txt","offset":`, `{"path":"existing.txt","offset":`, "", plugin.ToolPreview{Subject: "/path"}},
 		{"write", `{"path":"new.txt","content":"first\n界`, "first\n界", "", plugin.ToolPreview{Subject: "/path", Text: "/content"}},
-		{"edit", `{"path":"existing.txt","old_string":"old fragment","new_string":"new\n界`, "new\n界", "old fragment", plugin.ToolPreview{Subject: "/path", Text: "/new_string", Before: "/old_string"}},
+		{"edit", `{"path":"existing.txt","edits":[{"old_string":"old fragment","new_string":"new\n界`, "new\n界", "old fragment", plugin.ToolPreview{Subject: "/path", Text: "/edits/0/new_string", Before: "/edits/0/old_string"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			a := pluginFixture(t, `require("quill").setup()`, root)

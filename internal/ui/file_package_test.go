@@ -39,7 +39,8 @@ wraith.plugins.load("wraith.command", {}, { name = "command" })
 // and before anything is written, and keeps to what the question showed.
 func TestWhatTheUserDecidesOnIsWhatHappensToAFile(t *testing.T) {
 	const before = "one\ntwo private.example\n"
-	edit := `{"path":"notes.txt","old_string":"one","new_string":"1"}`
+	edit := `{"path":"notes.txt","edits":[{"old_string":"one","new_string":"1"}]}`
+	several := `{"path":"notes.txt","edits":[{"old_string":"one","new_string":"1"},{"old_string":"two","new_string":"2"}]}`
 	long := strings.Repeat("a line of the new file\n", 3000)
 	for name, c := range map[string]struct {
 		mode, tool, arguments string
@@ -52,12 +53,16 @@ func TestWhatTheUserDecidesOnIsWhatHappensToAFile(t *testing.T) {
 		"changed while it waits":  {tool: "read", arguments: `{"path":"notes.txt"}`, steps: []string{"allow"}, during: "another\n", told: "1\tone", holds: "another\n"},
 		"a reading of nothing":    {tool: "read", arguments: `{"path":"gone.txt"}`, steps: []string{"allow"}, told: "there is no gone.txt"},
 		"a reading in auto":       {mode: "auto", tool: "read", arguments: `{"path":"notes.txt"}`, told: "1\tone"},
+		"a search":                {tool: "grep", arguments: `{"pattern":"two"}`, steps: []string{`allow ? "two" in . · 1 match in 1 file`}, told: "notes.txt:2: two wraith::TARGET"},
+		"a search rejected":       {tool: "glob", arguments: `{"pattern":"*.txt"}`, steps: []string{"reject"}, told: "the user declined the read of "},
+		"a search in auto":        {mode: "auto", tool: "grep", arguments: `{"pattern":"one"}`, told: "notes.txt:1: one"},
+		"several changes":         {tool: "edit", arguments: several, steps: []string{"apply ? +2"}, told: "with 2 edits", holds: "1\n2 private.example\n"},
 		"a change":                {tool: "edit", arguments: edit, steps: []string{"apply ? +1"}, told: "replaced 1 place", holds: "1\ntwo private.example\n"},
 		"a change rejected":       {tool: "edit", arguments: edit, steps: []string{"reject"}, told: "the user declined the change to notes.txt"},
 		"a change edited":         {tool: "edit", arguments: edit, steps: []string{"edit = mine"}, told: "read it before you change it again.\nthe user changed your text", holds: "mine\n"},
 		"a change to another":     {tool: "edit", arguments: edit, steps: []string{"apply"}, during: "another\n", told: "changed while the change waited: read it again", holds: "another\n"},
-		"a change with a value":   {tool: "edit", arguments: `{"path":"notes.txt","old_string":"two wraith::TARGET","new_string":"wraith::TARGET"}`, steps: []string{"apply ? private.example"}, told: "wraith::TARGET", holds: "one\nprivate.example\n"},
-		"a change that is none":   {tool: "edit", arguments: `{"path":"notes.txt","old_string":"three","new_string":"3"}`, told: "old_string is not in notes.txt"},
+		"a change with a value":   {tool: "edit", arguments: `{"path":"notes.txt","edits":[{"old_string":"two wraith::TARGET","new_string":"wraith::TARGET"}]}`, steps: []string{"apply ? private.example"}, told: "wraith::TARGET", holds: "one\nprivate.example\n"},
+		"a change that is none":   {tool: "edit", arguments: `{"path":"notes.txt","edits":[{"old_string":"three","new_string":"3"}]}`, told: "old_string is not in notes.txt"},
 		"a change in auto":        {mode: "auto", tool: "edit", arguments: edit, told: "replaced 1 place", holds: "1\ntwo private.example\n"},
 		"a change outside":        {mode: "auto", tool: "write", arguments: `{"path":"../new.txt","content":"x"}`, steps: []string{"reject ? outside the working directory"}, told: "declined"},
 		"a long file":             {tool: "write", arguments: `{"path":"new.txt","content":"` + strings.ReplaceAll(long, "\n", `\n`) + `"}`, steps: []string{"apply ? only the start of the change"}, told: "created new.txt with 3000 lines"},
@@ -115,7 +120,7 @@ func TestTheRowOfAChangeOpensTheEditor(t *testing.T) {
 		a := filing(t, "blocks")
 		path := keep(t, a, "notes.txt", "one\ntwo\n")
 		a.Config.Editor = writes("mine")
-		cmd, id := makes(a, "edit", `{"path":"notes.txt","old_string":"one","new_string":"1"}`)
+		cmd, id := makes(a, "edit", `{"path":"notes.txt","edits":[{"old_string":"one","new_string":"1"}]}`)
 		runWorkspace(t, a, cmd, func(ctx context.Context, loop func(func() tea.Cmd)) error {
 			if err := settled(ctx, loop, func() bool { return a.held != nil }); err != nil {
 				return err
@@ -180,7 +185,7 @@ func read(t *testing.T, path string) string {
 func TestUndoSaysWhatBecameOfEachFile(t *testing.T) {
 	a := filing(t, "auto")
 	path, other := keep(t, a, "notes.txt", "one\n"), filepath.Join(a.Directory, "new.txt")
-	edit, write := `{"path":"notes.txt","old_string":"one","new_string":"two"}`, `{"path":"new.txt","content":"made\n"}`
+	edit, write := `{"path":"notes.txt","edits":[{"old_string":"one","new_string":"2"},{"old_string":"2","new_string":"two"}]}`, `{"path":"new.txt","content":"made\n"}`
 	runWorkspace(t, a, nil, func(ctx context.Context, loop func(func() tea.Cmd)) error {
 		for _, turn := range []struct {
 			edit, write bool

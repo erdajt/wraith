@@ -18,7 +18,7 @@ the rest is there from the first start. eleven packages ship with it, each compl
 | --- | --- |
 | `approval` | asks you before the assistant acts, and the modes that say when |
 | `command` | the assistant runs shell commands |
-| `quill` | it reads, edits and writes files; `/undo` puts them back |
+| `quill` | it reads, searches, edits and writes files; `/undo` puts them back |
 | `agents` | it hands work to agents and forks, each a conversation you can open |
 | `tasks` | the page of running jobs, their output, the history and a task list |
 | `rift` | a floating shell and one beside the conversation |
