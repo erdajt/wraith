@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -48,7 +49,7 @@ func (b *Buffer) replaceMatches(line string) (string, error) {
 			return "", fmt.Errorf("the flags of :s are g, i, I and n, not %c", flag)
 		}
 	}
-	expression, err := b.expression(pattern, flags)
+	expression, breaks, err := b.expression(pattern, flags)
 	if err != nil {
 		return "", err
 	}
@@ -62,7 +63,11 @@ func (b *Buffer) replaceMatches(line string) (string, error) {
 		before += strings.IndexByte(text[before:], '\n') + 1
 	}
 	rest = text[before:]
-	matches, lines := matchesOn(rest, last-first, expression, strings.Contains(flags, "g"))
+	searched := rest
+	if !breaks {
+		searched = firstLines(rest, last-first+1)
+	}
+	matches, lines := matchesOn(searched, last-first, expression, strings.Contains(flags, "g"))
 	if len(matches) == 0 {
 		return "", errors.New("not found: " + pattern)
 	}
@@ -110,6 +115,19 @@ func matchesOn(text string, last int, expression *regexp.Regexp, all bool) (matc
 		matches = append(matches, match)
 	}
 	return matches, lines
+}
+
+// firstLines are the first n lines of a text, without the line break after them.
+func firstLines(text string, n int) string {
+	end := -1
+	for range n {
+		next := strings.IndexByte(text[end+1:], '\n')
+		if next < 0 {
+			return text
+		}
+		end += 1 + next
+	}
+	return text[:end]
 }
 
 // amount is a number with its noun.
@@ -220,20 +238,20 @@ func bracketEnd(pattern string) int {
 
 // escapes are what a backslash and a letter of a vim pattern are in a go one.
 var escapes = map[string]string{
-	"(": "(", ")": ")", "|": "|", "+": "+", "=": "?", "?": "?", "<": `\b`, ">": `\b`, "n": `\n`, "t": `\t`,
+	"(": "(", ")": ")", "|": "|", "+": "+", "=": "?", "?": "?", "<": string(wordStart), ">": string(wordEnd), "n": `\n`, "t": `\t`,
 	"s": `[ \t]`, "S": `[^ \t\n]`, "d": `[0-9]`, "D": `[^0-9\n]`, "w": `[0-9A-Za-z_]`, "W": `[^0-9A-Za-z_\n]`,
 	"a": `[A-Za-z]`, "A": `[^A-Za-z\n]`, "l": `[a-z]`, "L": `[^a-z\n]`, "u": `[A-Z]`, "U": `[^A-Z\n]`,
 	"x": `[0-9A-Fa-f]`, "X": `[^0-9A-Fa-f\n]`,
 }
 
 // expression compiles a pattern of vim, one of go after \v, or the last search when there is none. case matters unless
-// the flags or the pattern say otherwise.
-func (b *Buffer) expression(pattern, flags string) (*regexp.Regexp, error) {
+// the flags or the pattern say otherwise. it also tells whether the pattern can take a line break.
+func (b *Buffer) expression(pattern, flags string) (*regexp.Regexp, bool, error) {
 	fold := strings.LastIndexByte(flags, 'i') > strings.LastIndexByte(flags, 'I')
 	source := ""
 	switch {
 	case pattern == "" && b.Search == "":
-		return nil, errors.New("there is no last search")
+		return nil, false, errors.New("there is no last search")
 	case pattern == "":
 		last := NewPattern(b.Search)
 		if source, fold = regexp.QuoteMeta(string(last.text)), true; last.word {
@@ -249,28 +267,32 @@ func (b *Buffer) expression(pattern, flags string) (*regexp.Regexp, error) {
 		}
 		var err error
 		if source, err = translate(pattern); err != nil {
-			return nil, err
+			return nil, false, err
 		}
 	}
 
-	if source = "(?m:" + source + ")"; fold {
+	source, breaks, err := checkPattern("(?m:"+source+")", pattern)
+	if err != nil {
+		return nil, false, err
+	}
+	if fold {
 		source = "(?i)" + source
 	}
 	compiled, err := regexp.Compile(source)
 	if err != nil {
-		return nil, errors.New("the pattern is not valid: " + pattern)
+		return nil, false, errors.New("the pattern is not valid: " + pattern)
 	}
-	return compiled, nil
+	return compiled, breaks, nil
 }
 
 // translate writes a pattern of vim as go reads it.
 func translate(pattern string) (string, error) {
 	var out strings.Builder
-	begins := true
+	begins, starts := true, false
 	for i := 0; i < len(pattern); {
 		rest := pattern[i:]
-		began := begins
-		begins = false
+		began, started := begins, starts
+		begins, starts = false, strings.HasPrefix(rest, `\<`)
 		r, n := utf8.DecodeRuneInString(rest)
 		ends := func(rest string) bool {
 			return rest == "" || strings.HasPrefix(rest, `\|`) || strings.HasPrefix(rest, `\)`) || strings.HasPrefix(rest, `\n`)
@@ -306,6 +328,8 @@ func translate(pattern string) (string, error) {
 				out.WriteString(`\n`)
 			}
 			out.WriteByte(']')
+		case r == '.' && (started && !quantified(rest[1:]) || strings.HasPrefix(rest[1:], `\>`)):
+			out.WriteString(escapes["w"])
 		case r == '*' && !began || r == '.' || r == '^' && began || r == '$' && ends(rest[1:]):
 			out.WriteRune(r)
 			begins = r == '^'
@@ -315,6 +339,11 @@ func translate(pattern string) (string, error) {
 		i += n
 	}
 	return out.String(), nil
+}
+
+// quantified reports whether a pattern goes on with how often what is before it may come.
+func quantified(rest string) bool {
+	return slices.ContainsFunc([]string{"*", `\+`, `\=`, `\?`, `\{`}, func(mark string) bool { return strings.HasPrefix(rest, mark) })
 }
 
 // repetition is \{n,m} as go writes it.

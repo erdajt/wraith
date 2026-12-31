@@ -50,6 +50,27 @@ func TestSubstitutionReadsPatternsAsVimDoes(t *testing.T) {
 	}
 }
 
+// TestWordMarksKnowTheirSide of a word, or say that they are not supported there.
+func TestWordMarksKnowTheirSide(t *testing.T) {
+	const text = "ab cd ab\nfoo foo_1 xfoo\n"
+	for _, tt := range []struct{ line, want string }{
+		{`%s/\<./X/g`, "Xb Xd Xb\nXoo Xoo_1 Xfoo\n"},
+		{`%s/.\>/X/g`, "aX cX aX\nfoX foo_X xfoX\n"},
+		{`%s/\<\(foo\|cd\)\w*\>/X/g`, "ab X ab\nX X xfoo\n"},
+		{`%s/\(ab\|foo\)\>\|\<c/X/g`, "X Xd X\nX foo_1 xX\n"},
+		{`%s/b\>\n/X/`, "ab cd aXfoo foo_1 xfoo\n"},
+		{`%s/\</X/g`, text},
+		{`%s/o*\>/X/g`, text},
+		{`%s/\<\( \|a\)/X/g`, text},
+	} {
+		b := normal(text)
+		b.Key(":", tt.line)
+		if refused := strings.Contains(b.Notice, "is not supported here"); b.String() != tt.want || refused != (tt.want == text) {
+			t.Errorf("%s: %q: %s", tt.line, b.String(), b.Notice)
+		}
+	}
+}
+
 // TestSubstitutionTakesASelectionAndTheLastSearch, and leaves what a dot repeats.
 func TestSubstitutionTakesASelectionAndTheLastSearch(t *testing.T) {
 	b := normal("one\ntwo\nTwo\ntwo")

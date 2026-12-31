@@ -88,7 +88,7 @@ read-only buffers accept navigation, text objects and yanks, not destructive edi
 | pattern | as in vim: `\(` `\)` `\\|` `\+` `\=` `\{1,3}` `\{-}` `\<` `\>` `\s` `\d` `\w` `\n` and sets such as `[a-z]`; `\c` ignores case. after `\v` it is a regular expression of go. an empty one is the last search |
 | replacement | `&` or `\0` the match, `\1` to `\9` its groups, `\r` a line break, `\t` a tab |
 
-case matters here, other than in a search. `\<` and `\>` know ascii words only. lookaround, `\zs`, `\ze`, back references in a pattern, `\=`, `\u` and the flag `c` are not supported and say so.
+case matters here, other than in a search. `\<` and `\>` know ascii words only; `\<` has to stand before a letter of a word or a `.`, and `\>` after one, so `\<foo\w*\>` and `\<.` work, and `\<` alone or `.*\>` say that they are not supported. lookaround, `\zs`, `\ze`, back references in a pattern, `\=`, `\u` and the flag `c` are not supported and say so.
 
 ### macros
 
