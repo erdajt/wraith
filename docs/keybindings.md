@@ -47,7 +47,7 @@ recall is scoped to the launch directory. moving past the newest recalled entry 
 | `f<char>`, `F<char>` | find a character forward or backward |
 | `t<char>`, `T<char>` | move just before or after a found character |
 | `;`, `,` | repeat the last of these, onward or back |
-| `/`, enter, `n`, `N` | search, accept, next and previous match |
+| `/`, enter, `n`, `N` | search, accept, next and previous match; `d/word` deletes up to the match. in the conversation `y/` only searches |
 | `*`, `#` | search for the word under the cursor as a whole word, forward or backward; `n` goes on in that direction. `/\<word\>` is the same search typed |
 | `ctrl+d`, `ctrl+u` | move down or up by half of what is shown; `ctrl+f`, `ctrl+b` by all of it |
 | `10j`, `100k`, `2ye` | repeat motions or operators with a count |

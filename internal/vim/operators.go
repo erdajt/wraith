@@ -62,6 +62,10 @@ func (b *Buffer) pendingKey(key, text string, n int) bool {
 		b.Pending = ""
 		b.Count = ""
 
+		if key == "/" {
+			b.searchFor(op)
+			return true
+		}
 		if key == op {
 			b.applyLines(op, b.Pos, b.linesOn(n))
 			return true

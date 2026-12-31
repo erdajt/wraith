@@ -29,7 +29,7 @@ type Buffer struct {
 	OperatorCount      string
 	Search             string
 	LastFind           Find
-	query              string
+	query, operator    string
 	backward           bool
 	history            *history
 	step               int

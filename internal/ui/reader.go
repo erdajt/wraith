@@ -50,7 +50,7 @@ func (r *reader) key(k tea.KeyMsg, height int) (string, bool) {
 	key := k.String()
 	if b.Mode == "search" {
 		b.Key(key, string(k.Runes))
-		return "", false
+		return r.copied(), false
 	}
 
 	if (key == "q" || key == "i" || key == "esc") && b.Mode == "normal" && b.Pending == "" && b.Count == "" && b.OperatorCount == "" {
@@ -75,10 +75,15 @@ func (r *reader) key(k tea.KeyMsg, height int) (string, bool) {
 	}
 
 	b.Key(key, typed(key))
-	if b.Yanked && len(b.Register) > 0 {
-		return string(b.Register), false
+	return r.copied(), false
+}
+
+// copied is what the last key yanked.
+func (r *reader) copied() string {
+	if !r.Buffer.Yanked {
+		return ""
 	}
-	return "", false
+	return string(r.Buffer.Register)
 }
 
 // turnsPage reports whether a key moves by half of what is shown or all of it.

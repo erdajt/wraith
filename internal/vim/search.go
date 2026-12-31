@@ -54,8 +54,8 @@ func sameLetter(a, b rune) bool {
 	return false
 }
 
-// find moves to the next match, wrapping around the buffer.
-func (b *Buffer) find(reverse bool) {
+// find moves to the next match, wrapping around the buffer, and reports whether there is one.
+func (b *Buffer) find(reverse bool) bool {
 	pattern := NewPattern(b.Search)
 	step := 1
 	if reverse {
@@ -65,9 +65,15 @@ func (b *Buffer) find(reverse bool) {
 	for n := 1; n <= len(b.Text); n++ {
 		if p := (b.Pos + step*n + len(b.Text)) % len(b.Text); pattern.Matches(b.Text, p) {
 			b.Pos = p
-			return
+			return true
 		}
 	}
+	return false
+}
+
+// searchFor begins to ask for a search. an operator before it applies up to the match.
+func (b *Buffer) searchFor(op string) {
+	b.Mode, b.query, b.operator = "search", "", op
 }
 
 // findWord searches for the word under the cursor, or the next one on the line, and nothing longer that holds it.

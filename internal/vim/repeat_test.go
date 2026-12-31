@@ -55,6 +55,7 @@ func TestDotRepeatsTheLastChange(t *testing.T) {
 		{"indented lines with a count", ">>", "2.", "        one two (three)\n    four (five) six\nseven"},
 		{"pasted text", "yep", ".", "ooneonene two"},
 		{"pasted lines", "yyjp", ".", "one two (three)\nfour (five) six\none two (three)\none two (three)\nseven"},
+		{"search", "d/t[enter]", ".", "three)"},
 		{"find", "dfe", ".", "e)\n"},
 		{"selected characters", "vld", ".", "two (three)"},
 		{"selected characters changed", "vlcxy[esc]", "w.", "xye xyo (three)"},

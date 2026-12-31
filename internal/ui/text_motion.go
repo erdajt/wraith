@@ -51,6 +51,10 @@ func (a *App) moveChatText(key string, count int) tea.Cmd {
 	}
 	b.Key(key, typed(key))
 	a.chatMotionPending, a.chatCount, a.chatMotionCount, a.chatFind = b.Pending, b.Count, b.OperatorCount, b.LastFind
+	if b.Mode == "search" {
+		a.searchMode, a.command = true, ""
+		return nil
+	}
 	a.chatCursor, a.chatColumn = top, 0
 	for _, r := range b.Text[:b.Pos] {
 		if r == '\n' {

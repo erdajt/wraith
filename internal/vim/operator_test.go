@@ -171,6 +171,9 @@ func TestOperatorsOnLinesPairsAndBackwardFinds(t *testing.T) {
 		{"to the paragraph's end, changed", "one\ntwo\n\nx", 1, "c}", "o\n\nx", "ne\ntwo", false, 1},
 		{"a paragraph from its first word", "one\n  two\n\nx", 6, "d}", "one\n\nx", "  two\n", true, 4},
 		{"a paragraph yanked", "one\n  two\n\nx", 5, "y}", "one\n  two\n\nx", "  two\n", true, 5},
+		{"to a match", "one two\nthree", 1, "d/thr[enter]", "o\nthree", "ne two", false, 0},
+		{"to a match before", "one two", 4, "c/one[enter]", "two", "one ", false, 0},
+		{"to no match", "one dw", 0, "d/dwx[enter]", "one dw", "kept", false, 0},
 		{"unknown", "abc", 1, "dz", "abc", "kept", false, 1},
 		{"unknown after a count", "abc", 1, "d2z", "abc", "kept", false, 1},
 		{"nothing before", "abc", 0, "dh", "abc", "kept", false, 0},
@@ -178,9 +181,7 @@ func TestOperatorsOnLinesPairsAndBackwardFinds(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			b := New()
 			b.Text, b.Pos, b.Mode, b.Register = []rune(tt.from), tt.at, "normal", []rune("kept")
-			for _, r := range tt.keys {
-				b.Key(string(r), string(r))
-			}
+			b.input(typed(tt.keys)...)
 			if b.String() != tt.text || string(b.Register) != tt.register || b.Linewise != tt.line || b.Pos != tt.pos {
 				t.Fatalf("text %q register %q lines %t at %d", b.String(), string(b.Register), b.Linewise, b.Pos)
 			}

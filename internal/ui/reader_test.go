@@ -82,10 +82,14 @@ func TestReaderCopiesTextObjects(t *testing.T) {
 	text := "run(\"a b\", [c])\nnext\n\nlast"
 	for keys, want := range map[string]string{
 		"f(yi(": `"a b", [c]`, `ya"`: `"a b"`, "f[yi]": "c", "yap": "run(\"a b\", [c])\nnext\n\n",
-		"f[vi]y": "c", "f[va(y": `("a b", [c])`,
+		"f[vi]y": "c", "f[va(y": `("a b", [c])`, "y/ b": `run("a`,
 	} {
 		r := newReader(text)
-		if copied, exit := r.key(key(keys), 8); copied != want || exit || r.Buffer.String() != text {
+		copied, exit := r.key(key(keys), 8)
+		if r.Buffer.Mode == "search" {
+			copied, exit = r.key(tea.KeyMsg{Type: tea.KeyEnter}, 8)
+		}
+		if copied != want || exit || r.Buffer.String() != text {
 			t.Errorf("%s copied %q, left %t", keys, copied, exit)
 		}
 	}

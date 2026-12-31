@@ -48,7 +48,12 @@ func (b *Buffer) press(key, text string) {
 		if key == "enter" {
 			b.Search, b.backward = b.query, false
 			b.Mode = "normal"
-			b.find(false)
+			start := b.Pos
+			if found := b.find(false); found && b.operator != "" {
+				end := b.Pos
+				b.Pos = start
+				b.applyUpTo(b.operator, end)
+			}
 			return
 		}
 		leaves := false
@@ -281,8 +286,7 @@ func (b *Buffer) press(key, text string) {
 			b.clamp()
 		}
 	case "/":
-		b.Mode = "search"
-		b.query = ""
+		b.searchFor("")
 	case "n":
 		b.find(b.backward)
 	case "N":

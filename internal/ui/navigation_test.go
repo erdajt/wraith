@@ -159,6 +159,17 @@ func TestTranscriptTextObjectsAreCopied(t *testing.T) {
 	}
 }
 
+// TestASearchAfterYInTheConversationIsASearch, not a motion whose words are motions too.
+func TestASearchAfterYInTheConversationIsASearch(t *testing.T) {
+	a := fixture(t)
+	a.Session.Messages = []session.Message{{Role: "assistant", Content: "one two\n\nthree four"}}
+	a.focus = "chat"
+	a.key(key("ggjy/four"))
+	if !a.searchMode || a.command != "four" || a.chatMotionPending != "" {
+		t.Fatalf("search %t for %q with %q pending", a.searchMode, a.command, a.chatMotionPending)
+	}
+}
+
 // TestTranscriptFindsAreRepeated with the last one of the window, also by a yank.
 func TestTranscriptFindsAreRepeated(t *testing.T) {
 	a := fixture(t)
