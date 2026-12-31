@@ -44,6 +44,22 @@ func TestSharedBufferEditingUndoAndReadonlyMotions(t *testing.T) {
 	}
 }
 
+// TestDotRepeatsAChangeInAPluginBuffer, whose text goes through the store with every key typed.
+func TestDotRepeatsAChangeInAPluginBuffer(t *testing.T) {
+	a := pluginFixture(t, "")
+	buffer := surfaceFixture(t, a, true)
+	id := surfaceWindowFixture(t, a, buffer.ID, true)
+	text := a.windows[id].surface.reader.Buffer
+	a.feedInput("ciwnew<Esc>j$.")
+	if text.String() != "new\nnew\nlast" {
+		t.Fatalf("repeated as %q", text.String())
+	}
+	a.feedInput("uu")
+	if text.String() != "first\n界needle\nlast" {
+		t.Fatalf("two undos left %q", text.String())
+	}
+}
+
 func TestExternalBufferDeletionRebasesCursorBeforeStoreSync(t *testing.T) {
 	a := pluginFixture(t, "")
 	buffer := surfaceFixture(t, a, true)

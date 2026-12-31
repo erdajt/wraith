@@ -9,24 +9,29 @@ import (
 
 // Key applies one key. everything typed in insert mode is one step of undo with the change that began it.
 func (b *Buffer) Key(key, text string) {
-	b.press(key, text)
-	if b.Mode != "insert" {
-		b.step = 0
+	if key == "." && b.Mode == "normal" && b.Pending == "" {
+		b.repeat()
+		return
 	}
+	b.record(key, text)
+	b.press(key, text)
+	b.settle()
 }
 
 // press dispatches a key according to the current mode, count and pending operator.
 func (b *Buffer) press(key, text string) {
 	b.Yanked = false
 	vertical := key == "up" || key == "down" || b.Mode != "insert" && (key == "j" || key == "k")
-	count := b.Mode != "insert" && key >= "0" && key <= "9" && (key != "0" || b.Count != "")
-	if b.Mode == "search" || b.Pending != "" || !vertical && !count {
+	if b.Mode == "search" || b.Pending != "" || !vertical && !b.counting(key) {
 		b.vertical = false
 	}
 
 	if key == "esc" {
-		if b.Mode == "insert" && b.Pos > b.lineStart(b.Pos) {
-			b.Pos--
+		if b.Mode == "insert" {
+			b.again()
+			if b.Pos > b.lineStart(b.Pos) {
+				b.Pos--
+			}
 		}
 		b.Mode = "normal"
 		b.Pending = ""
@@ -52,7 +57,10 @@ func (b *Buffer) press(key, text string) {
 	if b.Mode == "insert" {
 		switch key {
 		case "left", "right", "up", "down", "home", "end":
-			b.step = 0
+			b.times = 0
+			if !b.repeating {
+				b.step = 0
+			}
 		}
 
 		switch key {
@@ -99,9 +107,7 @@ func (b *Buffer) press(key, text string) {
 		return
 	}
 
-	n, _ := strconv.Atoi(b.Count)
-	operatorCount, _ := strconv.Atoi(b.OperatorCount)
-	n = min(9999, max(1, n)*max(1, operatorCount))
+	n := b.counted()
 	if b.Pending == "r" || b.findPending() {
 		b.pendingKey(key, text, n)
 		if b.Pending == "" {
@@ -110,7 +116,7 @@ func (b *Buffer) press(key, text string) {
 		return
 	}
 
-	if key >= "0" && key <= "9" && (key != "0" || b.Count != "") {
+	if b.counting(key) {
 		if len(b.Count) < 4 {
 			b.Count += key
 		}
@@ -219,31 +225,30 @@ func (b *Buffer) press(key, text string) {
 				if !strings.HasSuffix(string(r), "\n") {
 					r = append(r, '\n')
 				}
-				lines := strings.Repeat(string(r), n)
+				lines, below := strings.Repeat(string(r), n), 0
 				if key == "p" {
 					b.Pos = b.lineEnd(b.Pos)
 					if b.Pos < len(b.Text) {
 						b.Pos++
 					} else {
 						lines = "\n" + strings.TrimSuffix(lines, "\n")
+						below = 1
 					}
 				} else {
 					b.Pos = b.lineStart(b.Pos)
 				}
 				at := b.Pos
 				b.Insert(lines)
-				b.Pos = at
-				if strings.HasPrefix(lines, "\n") {
-					b.Pos++
-				}
+				b.Pos = at + below
 				b.clamp()
 				break
 			}
 			if key == "p" {
-				b.Pos = min(len(b.Text), b.Pos+1)
+				b.Pos = min(b.lineEnd(b.Pos), b.Pos+1)
 			}
 
 			b.Insert(strings.Repeat(string(r), n))
+			b.Pos--
 			b.clamp()
 		}
 	case "u":
@@ -251,22 +256,24 @@ func (b *Buffer) press(key, text string) {
 			b.restore(false)
 		}
 	case "J":
-		p := b.lineEnd(b.Pos)
-		if p < len(b.Text) {
+		for range max(1, n-1) {
+			p := b.lineEnd(b.Pos)
+			if p == len(b.Text) {
+				break
+			}
 			b.save()
 			b.Text[p] = ' '
 		}
 	case "~":
-		if b.Pos < len(b.Text) {
+		if end := min(b.lineEnd(b.Pos), b.Pos+n); b.Pos < end {
 			b.save()
-			r := b.Text[b.Pos]
-			if unicode.IsUpper(r) {
-				b.Text[b.Pos] = unicode.ToLower(r)
-			} else {
-				b.Text[b.Pos] = unicode.ToUpper(r)
+			for ; b.Pos < end; b.Pos++ {
+				if r := b.Text[b.Pos]; unicode.IsUpper(r) {
+					b.Text[b.Pos] = unicode.ToLower(r)
+				} else {
+					b.Text[b.Pos] = unicode.ToUpper(r)
+				}
 			}
-
-			b.Pos++
 			b.clamp()
 		}
 	case "/":
@@ -280,6 +287,11 @@ func (b *Buffer) press(key, text string) {
 		b.findWord(key == "#", n)
 	default:
 		b.motion(key, n)
+	}
+
+	switch key {
+	case "i", "a", "I", "A", "o", "O":
+		b.times, b.typedFrom, b.opened = n, b.Pos, key == "o" || key == "O"
 	}
 }
 

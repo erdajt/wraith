@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/erdajt/wraith/internal/keymap"
 	"github.com/erdajt/wraith/internal/session"
 )
 
@@ -206,5 +207,36 @@ func TestPromptPagesByHalfOfWhatIsShown(t *testing.T) {
 	a.key(tea.KeyMsg{Type: tea.KeyCtrlU})
 	if a.Prompt.String() != text || a.Prompt.Mode != "insert" {
 		t.Fatalf("a page key edited the draft, now in %s", a.Prompt.Mode)
+	}
+}
+
+// TestPromptRepeatsAChange through mappings too, and takes the letters after i and a in a selection as arguments.
+func TestPromptRepeatsAChange(t *testing.T) {
+	a := fixture(t)
+	a.Config.Keymaps = []keymap.Binding{
+		{Mode: "prompt.normal", Keys: "Q", Input: "."}, {Mode: "prompt.normal", Keys: "w", Action: "noop"},
+		{Mode: "prompt.visual", Keys: "w", Action: "noop"}, {Mode: "prompt.visual", Keys: "p", Action: "noop"},
+	}
+	var err error
+	if a.keymaps, err = a.buildKeymaps(a.Config); err != nil {
+		t.Fatal(err)
+	}
+	a.Prompt.Set("one two three")
+	a.key(tea.KeyMsg{Type: tea.KeyEsc})
+	a.key(key("0ciwx"))
+	a.key(tea.KeyMsg{Type: tea.KeyEsc})
+	for _, k := range []string{"e", ".", "e", "Q"} {
+		a.key(key(k))
+	}
+	if a.Prompt.String() != "x x x" {
+		t.Fatalf("repeated as %q", a.Prompt.String())
+	}
+	a.key(key("vi"))
+	if mode := a.inputMode(); mode != "prompt.argument" {
+		t.Fatalf("a text object is awaited in %s", mode)
+	}
+	a.key(key("pd"))
+	if a.Prompt.String() != "" {
+		t.Fatalf("the paragraph left %q", a.Prompt.String())
 	}
 }

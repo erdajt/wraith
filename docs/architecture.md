@@ -28,7 +28,7 @@ wraith is a single go binary. bubble tea owns terminal lifecycle and the event l
 | `internal/fsutil` | private temporary files and synced atomic replacement |
 | `internal/editor` | external editor lifecycle, save detection, fenced blocks and quoted staging |
 | `internal/terminal` | linux ptys, terminal key encoding, vt parsing, screen cells and scrollback |
-| `internal/vim` | rune-oriented prompt buffer, modal operations, registers, search and undo |
+| `internal/vim` | rune-oriented prompt buffer, modal operations, register, search, undo and repeat |
 | `internal/ui` | views, input routing, commands, menus and workflow transactions |
 
 ## what is in the core

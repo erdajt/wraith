@@ -109,6 +109,7 @@ func TestMultilineInsertAndCounts(t *testing.T) {
 func FuzzEditing(f *testing.F) {
 	f.Add("hello world", "dwiabc\x1bu")
 	f.Add("one two three four five six seven", "2d3wu\x122y3w")
+	f.Add("one (two) three\nfour", "ci(xy\x1bj3.vld.3ab\x1b.>>2.u.")
 	f.Add("α beta\n界 gamma", "iword\nnext\x1b/界\rnvly")
 	controls := map[rune]string{'\x1b': "esc", '\r': "enter", '\n': "enter", '\t': "tab", '\b': "backspace", '\x7f': "delete", '\x12': "ctrl+r"}
 	f.Fuzz(func(t *testing.T, text, seq string) {
@@ -127,6 +128,16 @@ func FuzzEditing(f *testing.F) {
 				count, _ := strconv.Atoi(b.Count)
 				if len(b.Register) > ((64<<10)-len(b.Text))/max(1, min(count, 9999)) {
 					t.Skip("counted paste exceeds fuzz allocation budget")
+				}
+			}
+			if repeats := key == "." || key == "esc" && b.times > 1; repeats {
+				count, _ := strconv.Atoi(b.Count)
+				size := len(b.Register) + len(b.Text)
+				for _, p := range b.change.presses {
+					size += len(p.text) + 4
+				}
+				if count = max(1, count, b.times, b.change.count); size > (64<<10)/min(count, 9999) {
+					t.Skip("counted repeat exceeds fuzz allocation budget")
 				}
 			}
 			b.Key(key, text)

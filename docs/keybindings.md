@@ -66,10 +66,12 @@ recall is scoped to the launch directory. moving past the newest recalled entry 
 | `>>`, `<<` | indent lines by four spaces or back; `>` and `<` also take motions and text objects, and a selection, where a count says how often |
 | `x`, `X`, `s`, `S`, `r` | remove, substitute or replace text |
 | `J`, `~` | join lines or change case |
+| `.` | repeat the last change with the text typed in it; a count takes the place of the one it had. a change of a selection takes as much text again |
+| `3i`, `2A`, `3o` | write what is typed until escape that many times |
 | `u`, `ctrl+r` | undo or redo; a change and all the text typed with it are one step, a cursor key while typing begins another |
 | `p`, `P` | paste the internal register after or before the cursor |
 
-read-only buffers accept navigation, text objects and yanks, not destructive edits. in the conversation text objects follow `y`: `i` in its visual selection goes to the prompt. `;` and `,` repeat the last character search of the window there; `*` and `#` belong to the prompt and to buffers. a leader set to one of these keys keeps it. this is a documented modal editor, not a complete vim implementation. use the external editor for plugins, macros, marks and dot-repeat.
+read-only buffers accept navigation, text objects and yanks, not destructive edits. in the conversation text objects follow `y`: `i` in its visual selection goes to the prompt. `;` and `,` repeat the last character search of the window there; `*` and `#` belong to the prompt and to buffers. a leader set to one of these keys keeps it. this is a documented modal editor, not a complete vim implementation. use the external editor for plugins, macros, marks, named registers, `:s` and block selection. `.` forgets a change that something else than your keys interrupted, such as a recalled prompt or a completion.
 
 ## conversation
 

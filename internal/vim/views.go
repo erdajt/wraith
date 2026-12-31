@@ -15,6 +15,7 @@ func (b *Buffer) CloneView() *Buffer {
 	view.Register = slices.Clone(b.Register)
 	view.Pending, view.Count, view.OperatorCount = "", "", ""
 	view.Yanked = false
+	view.recorded, view.recording = change{}, false
 	return &view
 }
 
@@ -66,6 +67,7 @@ func (b *Buffer) Edit(text string) {
 // Splice puts rest in place of everything from keep on. text that is only added leaves the keys typed so far alone.
 func (b *Buffer) Splice(keep int, rest []rune) {
 	change := ChangedText(b.Text[keep:], rest)
+	b.recording = false
 	if change.Start == len(b.Text)-keep {
 		b.Text = append(b.Text, rest[change.Start:]...)
 		return
@@ -86,7 +88,8 @@ func (b *Buffer) take(next []rune, change TextChange) {
 	}
 	b.Pos, b.Anchor = change.Rebase(b.Pos), change.Rebase(b.Anchor)
 	b.Text = next
-	b.vertical, b.Yanked, b.step = false, false, 0
+	b.vertical, b.Yanked = false, false
+	b.step, b.times, b.recording = 0, 0, false
 	b.clamp()
 	b.Anchor = max(0, min(b.Anchor, len(b.Text)))
 }

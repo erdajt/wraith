@@ -9,9 +9,12 @@ import (
 // pendingKey consumes pending operators, text objects and character motions when recognized.
 func (b *Buffer) pendingKey(key, text string, n int) bool {
 	if b.Pending == "r" {
-		if text != "" && b.Pos < len(b.Text) {
+		if end := b.Pos + n; text != "" && end <= b.lineEnd(b.Pos) {
 			b.save()
-			b.Text[b.Pos] = []rune(text)[0]
+			for i := b.Pos; i < end; i++ {
+				b.Text[i] = []rune(text)[0]
+			}
+			b.Pos = end - 1
 		}
 
 		b.Pending = ""

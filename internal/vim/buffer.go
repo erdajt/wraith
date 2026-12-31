@@ -35,6 +35,12 @@ type Buffer struct {
 	step               int
 	vertical           bool
 	preferredColumn    int
+
+	recorded, change             change
+	recording, edited, repeating bool
+	left                         [2]string
+	times, typedFrom             int
+	opened                       bool
 }
 
 // New creates an empty buffer in insert mode.
@@ -52,12 +58,13 @@ func (b *Buffer) Set(s string) {
 	b.Mode = "insert"
 	b.Pending = ""
 	b.Count, b.OperatorCount = "", ""
-	b.step = 0
+	b.step, b.times, b.recording = 0, 0, false
 }
 
 // save records a bounded undo snapshot and clears redo history, once for all edits of one step. a step ends with the
 // key that leaves insert mode, and when another view of the text changes it.
 func (b *Buffer) save() {
+	b.edited = true
 	if b.history == nil {
 		b.history = &history{}
 	}

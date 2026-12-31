@@ -50,7 +50,7 @@ while the shown assistant works, the latest sent user message appears below the 
 | text objects | `i` inside or `a` around: `w`, `"`, `'`, `` ` ``, `( ) b`, `{ } B`, `[ ]`, `< >`, `p`, after `d c y > <` or in visual mode |
 | yanks | `Y` whole line; `ye` to word end; `yf,` through comma; `yf(` through opening parenthesis |
 | find operators | `df(`, `dfe`, `de`, and corresponding change/yank operators |
-| undo and register | `u`, `ctrl+r`, `p`, `P` |
+| repeat, undo and register | `.`, `u`, `ctrl+r`, `p`, `P` |
 | search | `/`, enter, `n`, `N`, `*`, `#` |
 | counts | prefixes such as `10j`, `100k`, `2ye` |
 | message selection | `[` and `]` |
@@ -64,7 +64,7 @@ while the shown assistant works, the latest sent user message appears below the 
 
 visual selection in prose copies the selected text. touching a command block selects and copies the entire command, without its frame or markdown fence. yanks populate the prompt register and call the configured clipboard helper. the default is `wl-copy`; use `xclip -selection clipboard` on X11 or an empty array for internal-register-only copies.
 
-this is a modal editor, not a complete embedded neovim instance. macros, marks, plugins and dot-repeat belong in the external editor. `[`, `]` and `za` are conversation actions rather than a claim to implement every vim command.
+this is a modal editor, not a complete embedded neovim instance. macros, marks, named registers and plugins belong in the external editor. `[`, `]` and `za` are conversation actions rather than a claim to implement every vim command.
 
 ## commands
 
