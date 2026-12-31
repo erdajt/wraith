@@ -154,17 +154,21 @@ func (b *Buffer) applyMotion(op string, end int) {
 
 // applyLines applies an operator to the whole lines from the one that holds a to the one that holds z. changed lines
 // leave an empty one, deleted lines at the end of the text take the break before them along, and what is copied ends
-// with a break.
+// with a break. a yank leaves the cursor on a, one of a selection on its first line.
 func (b *Buffer) applyLines(op string, a, z int) {
 	if op == ">" || op == "<" {
 		b.shift(op, a, z, 1)
 		return
 	}
 
+	at := a
 	a, z = b.lineStart(a), b.lineEnd(z)
 	if op == "c" {
 		b.apply(op, a, z, true)
 		return
+	}
+	if b.Mode != "normal" {
+		at = a
 	}
 
 	before := 0
@@ -179,9 +183,10 @@ func (b *Buffer) applyLines(op string, a, z int) {
 		b.Register = append(b.Register, '\n')
 	}
 	if op == "d" {
-		b.Pos = b.lineStart(b.Pos)
-		b.clamp()
+		at = b.lineStart(b.Pos)
 	}
+	b.Pos = at
+	b.clamp()
 }
 
 // shift moves the lines from the one that holds a to the one that holds z four columns to the right or left, as often

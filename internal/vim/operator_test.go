@@ -111,7 +111,7 @@ func TestLinesAreDeletedAndPutBackWhole(t *testing.T) {
 		{"a line changed keeps its place", "one\ntwo\nthree", 5, "cc", "one\n\nthree", "two", 4},
 		{"the last line selected whole", "one\ntwo", 5, "Vd", "one", "two\n", 0},
 		{"an empty last line selected whole", "one\n", 4, "Vd", "one", "\n", 0},
-		{"the last line yanked with Y", "one\ntwo", 5, "Y", "one\ntwo", "two\n", 4},
+		{"the last line yanked with Y", "one\ntwo", 5, "Y", "one\ntwo", "two\n", 5},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			b := New()
@@ -145,7 +145,8 @@ func TestOperatorsOnLinesPairsAndBackwardFinds(t *testing.T) {
 		{"down from the last line", "one\ntwo", 5, "dj", "one\ntwo", "kept", false, 5},
 		{"up from the first line", "one\ntwo", 1, "dk", "one\ntwo", "kept", false, 1},
 		{"lines changed", "one\ntwo\nthree", 1, "cj", "\nthree", "one\ntwo", true, 0},
-		{"lines yanked", "one\ntwo\nthree", 5, "yk", "one\ntwo\nthree", "one\ntwo\n", true, 0},
+		{"lines yanked upward", "one\ntwo\nthree", 5, "yk", "one\ntwo\nthree", "one\ntwo\n", true, 1},
+		{"lines yanked downward", "one\ntwo\nthree", 5, "yj", "one\ntwo\nthree", "two\nthree\n", true, 5},
 		{"pair", "a(b)c", 1, "d%", "ac", "(b)", false, 1},
 		{"pair backward", "a(b)c", 3, "d%", "ac", "(b)", false, 1},
 		{"no pair", "abc", 1, "d%", "abc", "kept", false, 1},
