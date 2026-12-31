@@ -56,9 +56,6 @@ func (e *engine) installPlugins(api *lua.LTable) {
 				record.RawSetString("directory", lua.LString(shipped.Directory))
 				record.RawSetString("module", lua.LString(shipped.Module))
 				record.RawSetString("required", lua.LBool(shipped.Required))
-				if shipped.Priority != 0 {
-					record.RawSetString("priority", lua.LNumber(shipped.Priority))
-				}
 				packages.Append(record)
 			}
 			L.Push(packages)

@@ -38,7 +38,6 @@ type Entry struct {
 	APIMax       int    `json:"api_max"`
 	License      string `json:"license"`
 
-	Priority int      `json:"priority,omitempty"`
 	Required bool     `json:"required,omitempty"`
 	Gates    []string `json:"gates,omitempty"`
 	Standins bool     `json:"standins,omitempty"`
