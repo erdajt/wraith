@@ -62,11 +62,17 @@ func opensCommands(b *vim.Buffer) bool {
 	return b.Pending == "" && (b.Mode == "normal" || strings.HasPrefix(b.Mode, "visual"))
 }
 
-// openCommandLine begins to ask for a command, with the lines of a selection as its range.
-func (a *App) openCommandLine(mode string) {
+// selectedLines is the range that : begins with in a selection. only a substitution reads it.
+const selectedLines = "'<,'>"
+
+// openCommandLine begins to ask for a command, in a buffer with the lines of its selection as the range. it takes the
+// count that was typed before.
+func (a *App) openCommandLine(b *vim.Buffer) {
 	a.commandMode, a.command = true, ""
-	if strings.HasPrefix(mode, "visual") {
-		a.command = "'<,'>"
+	if b != nil {
+		if b.Count = ""; strings.HasPrefix(b.Mode, "visual") {
+			a.command = selectedLines
+		}
 	}
 	a.completionQuery, a.completionIndex = "", 0
 }
@@ -99,7 +105,7 @@ func (a *App) commandKey(k tea.KeyMsg) tea.Cmd {
 	if key == "enter" {
 		value := a.command
 		if a.commandMode {
-			return a.submitCommand(":"+value, commandInputColon)
+			return a.submitCommand(":"+strings.TrimPrefix(value, selectedLines), commandInputColon)
 		}
 		a.command, a.search, a.searchMode = "", value, false
 		a.findNext(false)

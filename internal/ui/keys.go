@@ -28,10 +28,11 @@ func (a *App) keyDefault(k tea.KeyMsg) tea.Cmd {
 			return nil
 		}
 		if key == ":" && opensCommands(b) {
-			a.openCommandLine(b.Mode)
+			a.openCommandLine(b)
 			return nil
 		}
 		if b.Mode == "normal" && b.Pending == "" && key == "q" {
+			b.Count = ""
 			if a.macros.Stop() {
 				return nil
 			}
@@ -41,6 +42,7 @@ func (a *App) keyDefault(k tea.KeyMsg) tea.Cmd {
 	}
 	if key == a.Config.Keys["quit"] || (key == "q" && a.chatMotionPending == "" && a.Prompt.Pending == "" && a.popup == nil && !a.commandMode && !a.searchMode && ((a.focus == "chat" && a.visualMode == "") || (a.focus == "prompt" && a.Prompt.Mode == "normal"))) {
 		if key == "q" {
+			a.chatCount, a.Prompt.Count = "", ""
 			if a.macros.Stop() {
 				return nil
 			}
@@ -73,11 +75,11 @@ func (a *App) keyDefault(k tea.KeyMsg) tea.Cmd {
 	}
 
 	if key == ":" && a.chatMotionPending == "" && (a.focus == "chat" && a.Prompt.Pending == "" || a.focus != "chat" && opensCommands(a.Prompt)) {
-		mode := a.Prompt.Mode
-		if a.focus == "chat" {
-			mode = ""
+		if a.chatCount = ""; a.focus == "chat" {
+			a.openCommandLine(nil)
+		} else {
+			a.openCommandLine(a.Prompt)
 		}
-		a.openCommandLine(mode)
 		return nil
 	}
 

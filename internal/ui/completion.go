@@ -72,7 +72,7 @@ func (a *App) slashDraft() (string, bool) {
 // commandDraft reports the command name being typed on the colon line or after a slash in the prompt.
 func (a *App) commandDraft() (text, prefix string, active bool) {
 	if a.commandMode {
-		return a.command, ":", true
+		return strings.TrimPrefix(a.command, selectedLines), ":", true
 	}
 	text, active = a.slashDraft()
 	return text, "/", active
@@ -81,7 +81,7 @@ func (a *App) commandDraft() (text, prefix string, active bool) {
 // completions resolves visible command choices and a valid selection index.
 func (a *App) completions() ([]commandSpec, int, bool) {
 	query, _, active := a.commandDraft()
-	if !active || strings.ContainsRune(query, '\t') || a.commandMode && (query == "'<,'>" || vim.Substitutes(query)) {
+	if !active || strings.ContainsRune(query, '\t') || a.commandMode && (a.command == selectedLines || vim.Substitutes(a.command)) {
 		return nil, 0, false
 	}
 	matches := a.pluginCommands(query)

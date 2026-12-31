@@ -278,3 +278,23 @@ func TestALongMacroGivesTheKeysBack(t *testing.T) {
 		t.Fatal("undo did not take the macro back at once")
 	}
 }
+
+// TestACommandFromASelectionLeavesItsLinesOut unless it is a substitution, and a count is not kept for the next key.
+func TestACommandFromASelectionLeavesItsLinesOut(t *testing.T) {
+	a := fixture(t)
+	a.focus = "prompt"
+	a.Prompt.Set("abcdef\nabcdef")
+	presses(a, strings.Split("esc g g V : s e t t i n g s", " ")...)
+	if choices, _, visible := a.completions(); !visible || len(choices) == 0 {
+		t.Fatal("no command is suggested in a selection")
+	}
+	if presses(a, "enter"); a.popup == nil || a.commandMode {
+		t.Fatalf("the settings did not open: %s", a.notice)
+	}
+
+	a.popup = nil
+	presses(a, strings.Split("esc 3 : s / a / x / enter x Q a 3 q x", " ")...)
+	if a.Prompt.String() != "cdef\nabcdef" || a.macros.Recording() != "" {
+		t.Fatalf("the count was kept: %q", a.Prompt.String())
+	}
+}

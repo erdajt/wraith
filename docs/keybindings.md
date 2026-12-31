@@ -80,7 +80,7 @@ read-only buffers accept navigation, text objects and yanks, not destructive edi
 
 ### substitution
 
-`:s/old/new/` works in the draft and in buffers for editing, on the line of the cursor or on a range before the `s`: `%` for all lines, `3`, `2,5`, `.`, `$`, `.,$` and `-1,+2`. with a selection `:` begins with `'<,'>`, its lines. any mark that is no letter, digit, blank or one of `- . _ ! " | \` can take the place of `/`. all changes are one step of undo, `.` does not repeat them, and the row for notices says how many there were.
+`:s/old/new/` works in the draft and in buffers for editing, on the line of the cursor or on a range before the `s`: `%` for all lines, `3`, `2,5`, `.`, `$`, `.,$` and `-1,+2`. with a selection `:` begins with `'<,'>`, its lines, which every other command leaves out. any mark that is no letter, digit, blank or one of `- . _ ! " | \` can take the place of `/`. all changes are one step of undo, `.` does not repeat them, and the row for notices says how many there were.
 
 | part | what is read |
 | --- | --- |
