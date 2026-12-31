@@ -3,6 +3,7 @@ package ui
 import (
 	"strings"
 	"testing"
+	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
@@ -257,5 +258,23 @@ func TestAMacroForgetsAPrivateCommand(t *testing.T) {
 		if press("@ b"); a.Prompt.String() != "x" {
 			t.Fatalf("%s: another macro left %q", keys, a.Prompt.String())
 		}
+	}
+}
+
+// TestALongMacroGivesTheKeysBack after a second, says so, and is taken back with one undo.
+func TestALongMacroGivesTheKeysBack(t *testing.T) {
+	a := fixture(t)
+	a.focus = "prompt"
+	text := strings.Repeat("a line of a text\n", 6000)
+	a.Prompt.Set(text)
+	presses(a, strings.Split("esc g g Q a : % s / a / a b / enter q 9 9 9 9 @", " ")...)
+
+	began := time.Now()
+	presses(a, "a")
+	if took := time.Since(began); took > 4*time.Second || !strings.Contains(a.notice, "stopped before its end") {
+		t.Fatalf("after %s: %s", took, a.notice)
+	}
+	if presses(a, "u", "u"); a.Prompt.String() != text {
+		t.Fatal("undo did not take the macro back at once")
 	}
 }

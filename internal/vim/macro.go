@@ -4,6 +4,7 @@ import (
 	"maps"
 	"slices"
 	"strings"
+	"time"
 )
 
 // what one replay may do at most, with all macros it calls: one that calls itself may never come to a key that fails.
@@ -12,6 +13,7 @@ const (
 	maxMacroKeys = 100_000
 	maxMacroText = 1 << 20
 	maxMacroWork = 1 << 28
+	maxMacroTime = time.Second
 )
 
 // Macros are keys kept under a letter, for all buffers.
@@ -21,6 +23,8 @@ type Macros struct {
 	recorded     []macroKey
 
 	keys, work int
+	began      time.Time
+	stopped    bool
 	copied     []rune
 }
 
@@ -81,7 +85,7 @@ func (m *Macros) Key(b *Buffer, key, text string) {
 		m.press(b, key, text)
 		return
 	}
-	m.keys, m.work, m.copied = 0, 0, nil
+	m.keys, m.work, m.began, m.stopped, m.copied = 0, 0, time.Now(), false, nil
 	b.replaying = true
 	m.press(b, key, text)
 	b.replaying = false
@@ -89,8 +93,8 @@ func (m *Macros) Key(b *Buffer, key, text string) {
 		b.endStep()
 	}
 	b.Yanked = m.copied != nil && slices.Equal(m.copied, b.Register)
-	if m.exhausted(b) {
-		b.Notice = "the macro was stopped: it did not come to an end"
+	if m.stopped {
+		b.Notice = "the macro was stopped before its end: it went on for too long"
 	}
 }
 
@@ -129,8 +133,9 @@ func (m *Macros) play(b *Buffer, letter string, n int) {
 		m.keys++
 		for _, k := range keys {
 			m.keys, m.work = m.keys+1, m.work+len(b.Text)
+			m.stopped = m.stopped || m.exhausted(b)
 			// typed text must not run as commands where the keys before it did something else
-			if m.exhausted(b) || k.typing != (b.Mode == "insert") {
+			if m.stopped || k.typing != (b.Mode == "insert") {
 				b.failed = true
 				return
 			}
@@ -143,7 +148,7 @@ func (m *Macros) play(b *Buffer, letter string, n int) {
 }
 
 func (m *Macros) exhausted(b *Buffer) bool {
-	return m.keys > maxMacroKeys || m.work > maxMacroWork || len(b.Text) > maxMacroText
+	return m.keys > maxMacroKeys || m.work > maxMacroWork || len(b.Text) > maxMacroText || time.Since(m.began) > maxMacroTime
 }
 
 func isLetter(key string) bool { return len(key) == 1 && key >= "a" && key <= "z" }
