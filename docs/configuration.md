@@ -104,6 +104,18 @@ keys:
 
 [config.example.yaml](config.example.yaml) is generated from the defaults. [shell settings](terminals.md) cover colors, shell and scrollback; the shells' keys and sizes are the `rift` package's, under `packages.rift`. fonts, numerical opacity and blur belong to the host terminal; wraith can inherit its background but cannot assign independent window alpha.
 
+## the first configuration
+
+when the folder has neither an `init.lua` nor `lua/plugins`, a start writes three files:
+
+| file | contents |
+| --- | --- |
+| `init.lua` | `require("plugins")` |
+| `lua/plugins/init.lua` | sets Shroud up with what is listed |
+| `lua/plugins/colorschemes.lua` | the packages with [themes](themes.md), one line each |
+
+they are yours from then on: wraith does not change them and does not write them again, not even when a release lists something else. `/reload` writes nothing. an empty `init.lua` keeps them away. Shroud installs what they list in the background; without a network it says once what is missing, and `/shroud retry` tries again. where the folder cannot be written, a notice says so and wraith goes on with what it ships.
+
 ## lua configuration
 
 `init.lua` loads after YAML and before CLI overrides. use it for functions, local plugins, custom commands, modal mappings, palettes and lifecycle hooks. `/reload` validates a fresh candidate before replacing the current runtime. settings show which values Lua overrides on reload; editing YAML preserves unrelated active Lua values.
@@ -114,7 +126,7 @@ keys:
 
 | location below the wraith root | contents |
 | --- | --- |
-| config: `config.yaml`, `init.lua`, `instructions.md` | settings and global user preferences |
+| config: `config.yaml`, `init.lua`, `lua/`, `colors/`, `instructions.md` | settings, themes and global user preferences |
 | data: `sessions/`, `archives/` | compressed active sessions and immutable originals |
 | data: `sessions/v1/` | conversations as an earlier wraith saved them, [kept when they were converted](sessions.md#conversations-from-an-earlier-wraith) |
 | config: `wraith-lock.json`, `.wraith-packages.lock` | selected git package revisions and persistent publication guard |

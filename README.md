@@ -25,13 +25,14 @@ the rest is there from the first start. eleven packages ship with it, each compl
 | `rune` | open, edit or run the commands an answer suggests |
 | `veil` | values the model knows only by name |
 | `skills` | your [instructions](docs/skills.md) for one kind of work, and a browser for them |
-| `themes` | fifty themes, and a page to pick one |
+| `themes` | a page to pick a theme |
 | `statusline` | the line at the bottom |
 
-[Shroud](docs/lua/packages.md) manages them, and whatever you add, in one window: `/shroud`. in `~/.config/wraith/init.lua` you say what should be different:
+[Shroud](docs/lua/packages.md) manages them, and whatever you add, in one window: `/shroud`. the first start writes a small configuration to `~/.config/wraith`, which is yours from then on: `init.lua` sets Shroud up with the packages listed in `lua/plugins`. at first these are [eleven repositories with fifty themes](docs/themes.md), which Shroud fetches from GitHub. in `lua/plugins/init.lua` you say what should be different:
 
 ```lua
 require("shroud").setup({
+  require("plugins.colorschemes"),
   { "erdajt/agents.wraith", enabled = false },
   { "erdajt/rune.wraith", opts = { action = "run" } },
 })
@@ -157,7 +158,7 @@ lua runs with your rights, so install what you trust. the syntax is lua 5.1; neo
 
 ## colors
 
-wraith uses the colors of your terminal until you pick one of fifty themes with `/theme`. a palette of your own needs seven colors, in `config.yaml` or as a package others can install. [themes](docs/themes.md)
+wraith uses the colors of your terminal until you pick a theme with `/theme`. fifty are in the list the first start writes, and only the one in use is read. one of your own is a file with seven colors, in `~/.config/wraith/colors` or in a repository others can install. [themes](docs/themes.md)
 
 ## develop
 

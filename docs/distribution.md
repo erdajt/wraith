@@ -6,7 +6,7 @@ wraith's default packages live in their own repositories: the manager, Shroud, i
 
 ## startup
 
-wraith prepares every pinned package before evaluating `init.lua`. git is required; network access is not. checkouts live at `~/.local/share/wraith/bootstrap/objects/NAME/COMMIT`, or below your configured data directory. subsequent starts verify and reuse that checkout. startup does not update the selected revision.
+wraith prepares every pinned package before evaluating `init.lua`. git is required; network access is not. what the [first configuration](configuration.md#the-first-configuration) lists is no part of this: Shroud fetches it like any package. its texts are in `internal/distribution/assets/config`. checkouts live at `~/.local/share/wraith/bootstrap/objects/NAME/COMMIT`, or below your configured data directory. subsequent starts verify and reuse that checkout. startup does not update the selected revision.
 
 verification checks the manifest, host API interval, artifact size and checksum, self-contained bundle reference, literal git tree, source URL, commit, license and entry module. files must match the selected tree, including executable bits. untracked, ignored or changed files cause an error. bootstrap does not reset or discard modified sources.
 

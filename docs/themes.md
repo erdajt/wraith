@@ -2,7 +2,7 @@
 
 wraith has no theme of its own. it draws in the colors of your terminal: the usual text on the usual background, and its cyan, magenta, yellow, green, blue and red for what stands out. secondary text is the usual text drawn faint, so it reads on a dark and on a light background. borders are color 8, which some schemes, such as solarized dark, make the background: they are not seen there without a theme.
 
-a theme is a palette with a name. fifty come with the package `themes`, which wraith ships. others come from [packages anyone can make](#share-a-theme), or from `themes` in `config.yaml`. choose one in `/settings.appearance`, which lists those there are, or by its name:
+a theme is a palette with a name. packages bring them, those in your [first configuration](configuration.md#the-first-configuration) and [others anyone can make](#share-a-theme), and you can [write your own](#a-palette-of-your-own). choose one in `/settings.appearance`, which lists those there are, or by its name:
 
 ```text
 /set theme dusk
@@ -11,9 +11,11 @@ a theme is a palette with a name. fifty come with the package `themes`, which wr
 
 the second goes back to none, as `/set theme none` does. `wraith --theme dusk` draws one start in another theme. the cursor, selection, search matches, thinking, menus and the welcome icon use the palette. the package `themes` adds the command `/theme`, a page with a sample of each.
 
-the package has rosé pine, tokyo night, catppuccin, dracula, nord, nightfox, github, eldritch, zenbones, everforest and the palettes wraith once had, [each with its variants](https://github.com/erdajt/themes.wraith#readme). their colors are those of the neovim plugins of the same names.
+the first configuration lists eleven repositories with fifty themes in `lua/plugins/colorschemes.lua`: rosé pine, tokyo night, catppuccin, dracula, nord, nightfox, github, eldritch, zenbones, everforest and the palettes wraith once had, [each with its variants](https://github.com/erdajt/themes.wraith#packages-with-themes). their colors are those of the neovim plugins of the same names. Shroud installs them at the first start, which needs a network. take out the lines you do not want. a configuration from before has no such list: copy the lines, or run `/shroud add erdajt/rose-pine.wraith`.
 
-a theme that is not there is no error. the colors shown last stay while packages load. when none of them brought it, wraith says so once and draws in the terminal's colors until one does.
+each theme is a file. wraith knows it by the name of the file and reads it when you choose it, so the others cost nothing. the chosen one is there with the first frame.
+
+a theme that is not there is no error, and neither is a broken file of one you do not use. when the chosen one cannot be read, wraith says why once and draws in the terminal's colors. the colors shown last stay while packages load. when none of them brought it, wraith says so once and draws in the terminal's colors until one does.
 
 before version 6 of `config.yaml` ten palettes were built in, and every file named one of them, `phosphor`. that name in an older file counts as no choice and becomes none. another name stays. `tokyo` has a new name, `/theme tokyonight-night`. a file that you edit yourself keeps its old version, so set `version: 7` in it when you choose `phosphor` there.
 
@@ -38,6 +40,22 @@ themes:
     hint_cancel: '#f9e2af'
 ```
 
+the same palette can be a file of its own, `~/.config/wraith/colors/dusk.lua`, which `/reload` finds:
+
+```lua
+return {
+  bg = "#15131d",
+  fg = "#eee8f5",
+  muted = "#9a8fa8",
+  accent = "#c5a5ff",
+  second = "#80dfce",
+  border = "#42384e",
+  warn = "#ffc28b",
+}
+```
+
+where a name is there more than once, `config.yaml` comes first, then what lua registered, then your `colors`, then the packages in their order.
+
 `bg` and `fg` set the main surface and text. `muted` colors secondary text and expanded thinking. `accent` drives the cursor and primary actions; `second` colors visual selections. `warn` is used for search matches and warnings. a palette here stays as you wrote it, also when a package registers a theme of the same name.
 
 sent user-message bodies use `user_bg`, which defaults to the midpoint of `bg` and `border`. there is no shading where one of the two is a color of the terminal, unless `user_bg` is given. markdown colors, search matches, selection and the cursor remain visible above it. this shading also applies with inherited terminal background; `appearance.user_highlight: false` disables it.
@@ -48,15 +66,15 @@ sent user-message bodies use `user_bg`, which defaults to the midpoint of `bg` a
 
 ## share a theme
 
-a repository with one lua file is enough: its `setup` calls `wraith.theme.register("dusk", { ... })` with the colors above. others install it in `init.lua`, as they would in neovim:
+a repository with the file `colors/dusk.lua` is enough. it may hold several themes, one file each. others install it with a line in their configuration, as they would in neovim:
 
 ```lua
 require("shroud").setup({
-  { "someone/dusk.wraith", config = true, priority = 1000 },
+  { "someone/dusk.wraith" },
 })
 ```
 
-`/theme dusk` then uses it. [make a theme](https://github.com/erdajt/themes.wraith#make-a-theme) has the whole file. a theme named like one that is shipped takes its place.
+or with `/shroud add someone/dusk.wraith`. `/theme dusk` then uses it. [make a theme](https://github.com/erdajt/themes.wraith#make-a-theme) goes through it. a package with a `setup` that calls `wraith.theme.register` still works, with `config = true, priority = 1000` in its line.
 
 ## welcome and motion
 
