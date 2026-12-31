@@ -1,8 +1,6 @@
 package ui
 
 import (
-	"fmt"
-	"strconv"
 	"strings"
 	"unicode"
 
@@ -16,21 +14,8 @@ var palettes = config.BuiltinThemes()
 
 const reset = "\x1b[0m"
 
-// color converts a hexadecimal color to a foreground or background terminal parameter.
-func color(hex string, bg bool) string {
-	if len(hex) != 7 {
-		return ""
-	}
-	v, err := strconv.ParseUint(hex[1:], 16, 32)
-	if err != nil {
-		return ""
-	}
-	code := 38
-	if bg {
-		code = 48
-	}
-	return fmt.Sprintf("%d;2;%d;%d;%d", code, v>>16, (v>>8)&255, v&255)
-}
+// color writes a color as a foreground or background terminal parameter.
+func color(c string, bg bool) string { return config.ColorCode(c, bg) }
 
 // ink wraps text in a foreground color followed by a style reset.
 func ink(c, text string) string { return "\x1b[" + color(c, false) + "m" + text + reset }

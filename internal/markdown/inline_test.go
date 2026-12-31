@@ -16,7 +16,7 @@ func TestInlineMarkdownPreservesTextAndAppliesAttributes(t *testing.T) {
 		{"*italic*", "italic", ";3m"},
 		{"~~old~~", "old", ";9m"},
 		{"**bold and *nested***", "bold and nested", ";1;3m"},
-		{"`a **literal**`", "a **literal**", rgb(p.Accent)},
+		{"`a **literal**`", "a **literal**", config.ColorCode(p.Accent, false)},
 		{"[docs](https://example.org)", "docs (https://example.org)", ";4m"},
 		{"a_variable_name", "a_variable_name", ""},
 		{"\\*literal\\*", "*literal*", ""},

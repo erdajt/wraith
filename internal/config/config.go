@@ -449,16 +449,8 @@ func (c Config) Validate() error {
 
 // validColor reports whether a string is a supported hexadecimal color.
 func validColor(s string) bool {
-	if len(s) != 7 || s[0] != '#' {
-		return false
-	}
-
-	for _, r := range s[1:] {
-		if !strings.ContainsRune("0123456789abcdefABCDEF", r) {
-			return false
-		}
-	}
-	return true
+	_, ok := rgb(s)
+	return ok
 }
 
 // Encode encodes configuration in the format selected by path.

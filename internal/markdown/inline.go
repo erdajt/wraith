@@ -1,9 +1,7 @@
 package markdown
 
 import (
-	"fmt"
 	"regexp"
-	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -14,25 +12,14 @@ const reset = "\x1b[0m"
 
 var link = regexp.MustCompile(`^!?\[([^\]]*)\]\(([^\s)]+)(?:\s+"[^"]*")?\)`)
 
-// rgb converts a hexadecimal palette color to a terminal foreground parameter.
-func rgb(hex string) string {
-	if len(hex) != 7 {
-		return ""
-	}
-
-	value, err := strconv.ParseUint(hex[1:], 16, 32)
-	if err != nil {
-		return ""
-	}
-	return fmt.Sprintf("38;2;%d;%d;%d", value>>16, (value>>8)&255, value&255)
-}
-
 // paint wraps text with a foreground color and a terminal style reset.
-func paint(color, text string) string { return "\x1b[" + rgb(color) + "m" + text + reset }
+func paint(color, text string) string {
+	return "\x1b[" + config.ColorCode(color, false) + "m" + text + reset
+}
 
 // inline renders inline markdown with bounded nesting and restores enclosing styles.
 func inline(text string, p config.Palette, flags string, depth int) string {
-	style := "\x1b[" + rgb(p.FG) + flags + "m"
+	style := "\x1b[" + config.ColorCode(p.FG, false) + flags + "m"
 	if depth > 8 {
 		return style + text + reset
 	}

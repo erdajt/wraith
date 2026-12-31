@@ -97,7 +97,9 @@ func TestStructureReadsAtAGlance(t *testing.T) {
 	for i, row := range rows {
 		plain[i] = ansi.Strip(row.Text)
 	}
-	has := func(row int, colour string) bool { return strings.Contains(rows[row].Text, "\x1b["+rgb(colour)) }
+	has := func(row int, colour string) bool {
+		return strings.Contains(rows[row].Text, "\x1b["+config.ColorCode(colour, false))
+	}
 	if !has(0, p.Accent) || !has(1, p.Second) || has(1, p.Accent) {
 		t.Fatalf("a title and a section are not told apart: %q %q", rows[0].Text, rows[1].Text)
 	}
@@ -109,7 +111,7 @@ func TestStructureReadsAtAGlance(t *testing.T) {
 	risk := func(row int) string {
 		return rows[row].Text[strings.LastIndex(rows[row].Text[:strings.LastIndex(rows[row].Text, "│")], "│"):]
 	}
-	if !strings.Contains(risk(5), rgb(p.Muted)) || !strings.Contains(risk(6), rgb(p.Warn)) || strings.Contains(risk(7), rgb(p.Warn)) || strings.Contains(risk(7), rgb(p.Muted)) {
+	if !strings.Contains(risk(5), config.ColorCode(p.Muted, false)) || !strings.Contains(risk(6), config.ColorCode(p.Warn, false)) || strings.Contains(risk(7), config.ColorCode(p.Warn, false)) || strings.Contains(risk(7), config.ColorCode(p.Muted, false)) {
 		t.Fatalf("a verdict is not in the colour of what it says: %q %q %q", risk(5), risk(6), risk(7))
 	}
 	if span := rows[5].Spans[0]; span.Column != 4 || span.Width != 2 {
@@ -143,7 +145,7 @@ func TestTableALittleTooWideKeepsItsShape(t *testing.T) {
 	found := false
 	for _, row := range rows {
 		if row.Source == 3 && row.Part == 1 {
-			found = len(row.Spans) > 0 && row.Spans[0].Field == 1 && row.Spans[0].Cell > 0 && strings.Contains(row.Text, rgb(p.FG))
+			found = len(row.Spans) > 0 && row.Spans[0].Field == 1 && row.Spans[0].Cell > 0 && strings.Contains(row.Text, config.ColorCode(p.FG, false))
 		}
 	}
 	if !found {

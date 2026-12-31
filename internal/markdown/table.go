@@ -225,7 +225,7 @@ func styled(cell string, n int, p config.Palette, transform func(string) string)
 	} else {
 		toned.FG = tone(cell, p)
 	}
-	return transform(inline(cell, toned, flag, 0)), "\x1b[" + rgb(toned.FG) + flag + "m"
+	return transform(inline(cell, toned, flag, 0)), "\x1b[" + config.ColorCode(toned.FG, false) + flag + "m"
 }
 
 // lowest is the number of lines the tallest row takes at these widths.
