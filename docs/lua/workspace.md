@@ -187,6 +187,7 @@ end)
 | `shown` | what the user sees in its place, at most 4 KiB. without it they see the text |
 | `detail`, `facts` | behind `wraith.capabilities.row_details`: what the user sees when they open the row, a text of up to 64 KiB and up to 16 short lines under it. the assistant is sent neither. without a `detail` they see `text` |
 | `wake` | the assistant answers it, also when it was at rest, with a fresh allowance of tool calls. after the user stopped the turn nothing is woken |
+| `continues` | with `wake`, behind `wraith.capabilities.conversations_own_rest`: the assistant goes on with the turn that ended, so its tool calls count on |
 | `asked` | with `wake`, behind `wraith.capabilities.tell_asked`: the user asked for this message, for example with a key that shares something. it is answered also after they stopped the turn and in a conversation that has not begun. inside a call it is `refused` |
 | `key` | one line of up to 128 bytes that names the message. the package cannot tell the same conversation two messages with one key. it is saved as it is, so put no private value in it |
 | `job` | instead of `key`, the id of an ended job of the package: the message answers the call that started it, the files it wrote are shown with it, and the job is settled. its row takes the place of the one that said the job goes on |
@@ -427,7 +428,7 @@ behind `wraith.capabilities.job_event_labels`, each item of `jobs_changed` also 
 | `messages` | how many messages it has |
 | `started_ms` | when a conversation beside the user's own began what it does now, in unix milliseconds |
 
-`rested` lists each conversation beside the user's own that came to rest since the last event: `id`, `parent`, the `run` it did for a package, `reason` and `error` as they are [saved](#run-a-conversation), `answered` when it ended with a reply, `messages`, and `elapsed_ms` since it was opened. with `wraith.capabilities.conversations_own_rest` the user's own is listed too, without `parent`, each time nothing of it goes on by itself: `reason` is `replied`, `stopped` by the user, or `ended`, such as after a declined call, and `running` counts its jobs that run on in the background. one that rested twice is listed twice. a conversation at rest is no item unless it is on screen. at most 128 ends are kept, and none while the package is unloaded or across `/reload`: what a run became is saved with its conversation.
+`rested` lists each conversation beside the user's own that came to rest since the last event: `id`, `parent`, the `run` it did for a package, `reason` and `error` as they are [saved](#run-a-conversation), `answered` when it ended with a reply, `messages`, and `elapsed_ms` since it was opened. with `wraith.capabilities.conversations_own_rest` the user's own is listed too, without `parent`, each time nothing of it goes on by itself: `reason` is `replied`, `stopped` by the user, `declined` when they refused a call, or `ended`, `running` counts what the assistant started and still runs, and `turn` names the prompt it worked on, also after a compaction. one that rested twice is listed twice. a conversation at rest is no item unless it is on screen. at most 128 ends are kept, and none while the package is unloaded or across `/reload`: what a run became is saved with its conversation.
 
 ```lua
 wraith.events.on("conversations_changed", function(ctx)

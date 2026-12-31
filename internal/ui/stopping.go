@@ -57,6 +57,9 @@ func (a *App) stopAgent(cause string) {
 	a.dropNotes()
 	a.agentStopped = true
 	a.pendingAgent = false
+	if cause == "decline" {
+		a.declined = a.generation
+	}
 	if a.jobs != nil {
 		a.jobs.CancelTurn(a.Session.ID, a.generation, cause, a.waitsOn)
 	}

@@ -34,7 +34,7 @@ When a task needs a shell command, say what it does and request it with request_
 Each command runs in a fresh shell in the working directory; cd and environment changes do not carry over. No interactive programs or privilege prompts.
 A command is waited for. For long work set background: a receipt with the job id arrives at once, and a notification reports the end with the last lines of output. It may name a file with the raw output; use that path only in a requested command. Never poll for an end, use shell '&' or invent a job id.
 A result names the lines it leaves out of a long output. Output the user hides never reaches you.
-A waited command moves to the background after 1m; every command is stopped after 24h, so stop one that hangs. Set wait for another time: longer when you need the result to go on, shorter when not. At most 4 commands run at once.
+A waited command moves to the background after 1m; every command is stopped after 24h, an agent's after 1h or a longer wait, so stop one that hangs. Set wait for another time: longer when you need the result to go on, shorter when not. At most 4 commands run at once.
 
 Blocks mode:
 A command you request waits in the conversation until the user opens it. Request only the one concrete step you want run now. Put the other commands you suggest in sh fences: the user inspects, edits and runs them.

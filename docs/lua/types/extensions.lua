@@ -258,6 +258,7 @@ function wraith.providers.unregister(name) end
 ---@field job_id? string native background job id; absent for a tool answered in place
 ---@field directory string
 ---@field session? string for a tool answered in place: the conversation that made the call
+---@field turn? string for a tool answered in place: names the prompt the assistant works on
 ---@field budget? integer for a tool answered in place: the bytes the conversation has room for in the reply
 ---@field state? Wraith.JSON what prepare left for this call
 ---@field hidden? boolean for a tool that hides: a gate keeps the output from the assistant
@@ -268,6 +269,7 @@ function wraith.providers.unregister(name) end
 ---@field id string of the call
 ---@field arguments table resolved local values
 ---@field session string the conversation that made the call
+---@field parent string the conversation that started it, empty for the user's own
 ---@field directory string
 ---@field changed string who changed the call after the assistant made it, or empty
 ---@field budget? integer for a tool answered in place: the bytes the conversation has room for in the reply. behind wraith.capabilities.tool_change
@@ -327,6 +329,7 @@ function wraith.tools.meanwhile(id, answer) end
 ---@field detail? string what the user sees when they open the row, at most 64 KiB. behind wraith.capabilities.row_details
 ---@field facts? string[] up to 16 short lines under the detail
 ---@field wake? boolean the assistant answers it, unless the user stopped the turn
+---@field continues? boolean with wake, the tool calls of the turn that ended count on; behind wraith.capabilities.conversations_own_rest
 ---@field asked? boolean with wake, the user asked for it: the assistant answers it in every case; behind wraith.capabilities.tell_asked
 ---@field key? string names the message, so that it is told once; one line of at most 128 bytes
 ---@field job? string instead of key: an ended job of the package, which this settles

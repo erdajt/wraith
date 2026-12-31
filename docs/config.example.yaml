@@ -200,6 +200,7 @@ packages:
     statusline:
         latest_prompt: true
     tasks:
+        finish: true
         jobs_key: alt+j
         list_key: alt+t
         follow_key: ctrl+t

@@ -223,7 +223,7 @@ in a shell's normal mode, `ctrl+g` shares the selection, or all of the text when
 
 ### the task list
 
-for work of several steps the assistant keeps a list of what it set out to do, through the `todo_write` tool of the `tasks` package. each call replaces the whole list and is answered in place, with one row such as `tasks 1/3 · build the automaton`. the list takes one line above the prompt, the item being worked on and how many are done of all, and `alt+t` or `/todo` opens it in the middle of the screen, where you add, rewrite, delete and reorder tasks and mark them done, active or pending again. the assistant is shown the list as it stands with every request and is told when you changed it, so it survives a compaction and your changes are what it works from. each conversation has its own list, saved with wraith's data. nothing prompts the assistant to go on when it stops with tasks open; that stays its decision. the [package's readme](https://github.com/erdajt/tasks.wraith#the-task-list) has the keys and options.
+for work of several steps the assistant keeps a list of what it set out to do, through the `todo_write` tool of the `tasks` package. each call replaces the whole list and is answered in place, with one row such as `tasks 1/3 · build the automaton`. the list takes one line above the prompt, the item being worked on and how many are done of all, and `alt+t` or `/todo` opens it in the middle of the screen, where you add, rewrite, delete and reorder tasks and mark them done, active or pending again. the assistant is shown the list as it stands with every request and is told when you changed it, so it survives a compaction and your changes are what it works from. each conversation has its own list, saved with wraith's data. when the assistant stops while steps it wrote for your prompt are open, it is sent back to them once for each count of finished steps; not after you stopped it or declined a call, not in blocks mode, and not while something it started still runs. its tool calls count on. `packages.tasks.finish: false` leaves that decision to the assistant. the [package's readme](https://github.com/erdajt/tasks.wraith#the-task-list) has the keys and options.
 
 ## limits and recovery
 
@@ -235,7 +235,7 @@ searches stop on cancellation or after ten seconds. regex patterns accept at mos
 
 | setting | default | accepted values |
 | --- | --- | --- |
-| `packages.command.timeout` | `24h` | the longest a command of the assistant runs, also in the background. a tool that runs as a job and a command you run yourself have 10 minutes |
+| `packages.command.timeout` | `24h` | the longest a command of the assistant runs, also in the background. a command of an agent is stopped after an hour, or after the time it asked to wait when that is longer. a tool that runs as a job and a command you run yourself have 10 minutes |
 | `packages.command.wait` | `2m` | how long a turn waits before a command moves to the background, when the assistant names no time |
 | `execution.max_jobs` | `4` | 1–32 concurrent jobs |
 | `execution.capture_bytes` | `8388608` | 64 kib–256 mib retained prefix |

@@ -85,6 +85,7 @@ type conversation struct {
 	unheardSince time.Time
 	failing      bool
 	userStopped  string
+	declined     string // the turn the user ended by declining a call
 	pace         string
 	ended        bool
 	direct       bool

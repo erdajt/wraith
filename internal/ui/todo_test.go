@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"reflect"
 	"strings"
@@ -15,6 +16,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 	"github.com/erdajt/wraith/internal/contextual"
 	"github.com/erdajt/wraith/internal/ollama"
+	"github.com/erdajt/wraith/internal/runner"
 	"github.com/erdajt/wraith/internal/session"
 	"github.com/erdajt/wraith/internal/variables"
 )
@@ -242,6 +244,65 @@ func TestTheAssistantGoesBackToStepsItLeftOpen(t *testing.T) {
 			if t.Failed() {
 				t.Logf("%d calls, sent back %d times: %s", calls.Load(), backs(), a.notice)
 			}
+		})
+	}
+}
+
+// TestWorkTheUserStoppedIsNotTakenUpAgain when they share an output afterwards, and a command of their own does not keep
+// the assistant from going back to its list.
+func TestWorkTheUserStoppedIsNotTakenUpAgain(t *testing.T) {
+	const list = "```wraith-tool\n" + `{"tool":"extension","name":"todo_write","arguments":{"items":[{"text":"build it","state":"active"},{"text":"test it","state":"pending"}]}}` + "\n```"
+	for name, stops := range map[string]bool{"stopped": true, "a command of the user runs": false} {
+		t.Run(name, func(t *testing.T) {
+			a := jobsPageApp(t, `{ page = false }`)
+			a.Config = a.Config.WithModelContext(a.Session.Model, 1<<17)
+			a.Client = a.providerClient(a.Config)
+			var calls atomic.Int32
+			stopped := make(chan struct{})
+			modelCalls(a, func(string) string {
+				call := calls.Add(1)
+				if call == 1 {
+					return list
+				}
+				if stops && call == 2 {
+					<-stopped
+				}
+				return "that is what it printed"
+			})
+			backs := func() int { return len(holding(a.Session, "of your task list are open. go on with them")) }
+			rests := func(count int) func() bool {
+				return func() bool { _, rests := a.resting(); return rests && int(calls.Load()) == count }
+			}
+			runWorkspace(t, a, a.announceReady(), func(ctx context.Context, loop func(func() tea.Cmd)) error {
+				if err := settled(ctx, loop, func() bool { return offered(a, "todo_write") }); err != nil {
+					return err
+				}
+				if !stops {
+					loop(func() tea.Cmd { runOwn(t, a, "sleep 20"); return nil })
+					loop(prompt(a, "build and test it"))
+					return settled(ctx, loop, func() bool { return calls.Load() == 3 && backs() == 1 })
+				}
+				loop(prompt(a, "build and test it"))
+				if err := settled(ctx, loop, func() bool { return calls.Load() == 2 }); err != nil {
+					return err
+				}
+				loop(func() tea.Cmd { a.interrupt(); close(stopped); return nil })
+				if err := settled(ctx, loop, rests(2)); err != nil {
+					return err
+				}
+				loop(func() tea.Cmd {
+					return a.publishSharedRun(runner.Record{ID: session.ID(), Session: a.Session.ID, Command: "echo hi", Status: "succeeded", Output: "hi", Started: time.Now(), Finished: time.Now()})
+				})
+				if err := settled(ctx, loop, rests(3)); err != nil {
+					return err
+				}
+				// a call of a package that is still under way would send the assistant back after this.
+				time.Sleep(150 * time.Millisecond)
+				if err := settled(ctx, loop, rests(3)); err != nil || backs() != 0 {
+					return fmt.Errorf("sent back %d times: %w", backs(), err)
+				}
+				return nil
+			})
 		})
 	}
 }

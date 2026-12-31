@@ -311,13 +311,17 @@ func (a *App) restReason() (string, string) {
 	return "ended", a.endedWhy()
 }
 
-// noteOwnRest notes each time the user's own conversation comes to rest. it stays open, and a job of it may run on.
+// noteOwnRest notes each time the user's own conversation comes to rest. it stays open, and what the assistant started
+// in it may run on.
 func (a *App) noteOwnRest() {
 	a.within(a.root(), func() tea.Cmd {
-		running, rests := a.resting()
+		_, rests := a.resting()
 		if rests && a.moving == a.Session.ID {
 			reason, why := a.restReason()
-			a.noteRest(reason, a.Variables.Redact(why), reason == "replied", running)
+			if reason == "ended" && a.agentStopped && a.declined != "" && a.declined == a.generation {
+				reason = "declined"
+			}
+			a.noteRest(reason, a.Variables.Redact(why), reason == "replied", a.assistantJobs())
 		}
 		a.moving = ""
 		if !rests {
@@ -325,6 +329,21 @@ func (a *App) noteOwnRest() {
 		}
 		return nil
 	})
+}
+
+// assistantJobs counts what the assistant started in this conversation and still runs.
+func (a *App) assistantJobs() int {
+	if a.jobs == nil {
+		return 0
+	}
+	running := 0
+	for _, job := range a.jobs.Snapshot() {
+		r := job.Record
+		if r.Session == a.Session.ID && r.Finished.IsZero() && (r.Agent || r.AgentRequested) {
+			running++
+		}
+	}
+	return running
 }
 
 // endedWhy is why a conversation rests without an answer: what it was told, or else what the last step came to.

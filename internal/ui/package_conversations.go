@@ -259,7 +259,7 @@ func (a *App) noteRest(reason, why string, answered bool, running int) {
 		return
 	}
 	item := map[string]any{
-		"id": a.Session.ID, "parent": a.Session.Parent, "reason": reason, "answered": answered, "messages": len(a.Session.Messages), "running": running,
+		"id": a.Session.ID, "parent": a.Session.Parent, "reason": reason, "answered": answered, "messages": len(a.Session.Messages), "running": running, "turn": a.generation,
 	}
 	if a.run != "" {
 		item["run"] = a.run

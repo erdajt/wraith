@@ -59,6 +59,8 @@ type WorkspaceOptions struct {
 	Shown string `json:"shown"`
 	Wake  bool   `json:"wake"`
 	Asked bool   `json:"asked"`
+	// Continues keeps the count of tool calls of the turn that ended.
+	Continues bool `json:"continues"`
 	Row
 	Key string `json:"key"`
 	Job string `json:"job"`
@@ -117,7 +119,7 @@ var workspaceFields = map[string]string{
 	"terminals.paste":   "buffer text direct",
 	"files.restore":     "",
 
-	"conversations.tell":   "session text shown detail facts wake asked key job",
+	"conversations.tell":   "session text shown detail facts wake continues asked key job",
 	"conversations.create": "parent copy label notice text",
 	"conversations.send":   "session text interrupt",
 	"conversations.stop":   "session asked",

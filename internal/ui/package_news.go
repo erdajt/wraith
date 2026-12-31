@@ -79,7 +79,7 @@ func (a *App) packageResults() []delivery {
 			id: n.id, ready: n.run == nil || a.recoveredRunReady(n.id), asked: n.state.query.Options.Asked,
 			tell: func(s *session.Session) (bool, bool) {
 				a.tellNews(s, n)
-				return n.state.query.Options.Wake, n.state.query.Options.Wake
+				return n.state.query.Options.Wake, n.state.query.Options.Wake && !n.state.query.Options.Continues
 			},
 			forget: func() {
 				n.told = true

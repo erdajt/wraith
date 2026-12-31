@@ -155,7 +155,7 @@ func (a *App) makeCall(pending *pendingCall) tea.Cmd {
 // once, from another goroutine; an error means that the call was not made and has no other answer. ctx ends with the
 // call.
 func (a *App) runInPlace(ctx context.Context, call *toolCall, answer func(toolResult)) error {
-	input := map[string]any{"arguments": call.prepared.arguments, "session": call.session, "directory": call.directory, "budget": call.budget, "hidden": call.hidden, "rest": call.rest, "changed": call.changed}
+	input := map[string]any{"arguments": call.prepared.arguments, "session": call.session, "turn": call.generation, "directory": call.directory, "budget": call.budget, "hidden": call.hidden, "rest": call.rest, "changed": call.changed}
 	if c := call.prepared.change; c != nil {
 		input["change"] = map[string]any{"added": c.added, "removed": c.removed, "edited": c.edited}
 	}
