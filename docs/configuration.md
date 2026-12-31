@@ -2,7 +2,9 @@
 
 settings live in `~/.config/wraith/config.yaml`, or `$XDG_CONFIG_HOME/wraith/config.yaml`. the first launch writes defaults. legacy `config.json` is migrated when YAML does not yet exist; the original remains available. omitted values receive defaults, while unknown fields and invalid values are rejected.
 
-`/settings` groups values into model, execution, context, appearance, terminals, keys/editor and packages categories. `/settings.appearance` opens one directly. press `?` on a setting for its detailed explanation, enter to choose a value, or `e` to edit the complete file. invalid saved edits remain in a recovery file and do not replace the active configuration.
+`/settings` groups values into model, execution, context, appearance, terminals, keys/editor and packages categories. `/settings.appearance` opens one directly. press `?` on a setting for its detailed explanation, enter to choose a value, or `e` to edit the complete file. invalid saved edits remain in a recovery file and do not replace the active configuration; neither do edits of a file that changed on disk meanwhile.
+
+the editor opens `config.yaml` as it stands, and what you save is written exactly as you wrote it, with its comments and its order. changing a single setting, from the menu or with `/set`, writes the whole file anew and drops comments and order.
 
 ```text
 /set editor ["nvim"]
@@ -19,7 +21,7 @@ context accepts any positive integer representable by the binary. model architec
 
 | setting | default | effect |
 | --- | --- | --- |
-| `version` | `5` | configuration schema version; an older file is read as if it had the newest one, and written that way when a setting is saved |
+| `version` | `5` | configuration schema version; an older file is read as if it had the newest one, and written that way when a setting is saved; a file you edit yourself keeps the version it names |
 | `provider` | `ollama` | active backend profile |
 | `providers` | six named profiles | endpoints, credentials, cli commands and model options; [details](providers.md) |
 | `host` | `http://127.0.0.1:11434` | fallback ollama endpoint |

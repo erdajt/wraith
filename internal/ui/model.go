@@ -111,7 +111,7 @@ type terminalMsg struct {
 }
 
 type App struct {
-	configEditBase     *config.Config
+	configEditBase     []byte // config.yaml as the editor opened it
 	pluginLoadCancel   context.CancelFunc
 	plugins            *plugin.Runtime
 	begin              beginHook

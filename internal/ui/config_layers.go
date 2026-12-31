@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"reflect"
@@ -91,12 +92,14 @@ func mergeSettings(base, before, after map[string]any) {
 
 // mergeYamlEdit applies only edited yaml leaves over the effective lua configuration.
 func (a *App) mergeYamlEdit(next config.Config) (config.Config, error) {
+	if a.configEditBase != nil {
+		if now, err := config.Read(config.File(a.Paths.Config)); err != nil || !bytes.Equal(now, a.configEditBase) {
+			return config.Config{}, fmt.Errorf("config.yaml changed while the editor was open")
+		}
+	}
 	before, err := config.LoadDirectory(a.Paths.Config)
 	if err != nil {
 		return config.Config{}, err
-	}
-	if a.configEditBase != nil && !reflect.DeepEqual(before, *a.configEditBase) {
-		return config.Config{}, fmt.Errorf("config.yaml changed while the editor was open")
 	}
 	objects := make([]map[string]any, 3)
 	for i, c := range []config.Config{a.Config, before, next} {

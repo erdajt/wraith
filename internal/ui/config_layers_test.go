@@ -81,3 +81,82 @@ wraith.keymap.set("chat.normal", "x", function() end)
 		}
 	}
 }
+
+// TestTheEditorSavesTheConfigurationAsItWasWritten with its comments and its order, or leaves the file alone.
+func TestTheEditorSavesTheConfigurationAsItWasWritten(t *testing.T) {
+	const mine = "# my settings\ntips: true # keys\npackages:\n  wide: {width: 0.7}\nversion: 5\ntheme: nord\n"
+	const changed = "changed while the editor was open"
+	const older = "# old\nversion: 4\nexecution:\n  mode: auto\n"
+	for name, test := range map[string]struct{ before, after, meanwhile, refused, kept string }{
+		"comments":           {before: mine, after: strings.Replace(mine, "0.7}", "0.3} # narrow", 1)},
+		"earlier version":    {before: older, after: older + "tips: true\npackages: {wide: {width: 0.3}}\n"},
+		"raised version":     {before: older, after: "version: 5\npackages: {wide: {width: 0.3}}\n", kept: older},
+		"changed meanwhile":  {before: mine, after: mine + "threads: 2\n", meanwhile: mine + "# more\n", refused: changed},
+		"removed meanwhile":  {before: mine, after: mine + "threads: 2\n", meanwhile: "gone", refused: changed},
+		"unknown setting":    {before: mine, after: mine + "thread: 2\n", refused: "field thread not found"},
+		"no number":          {before: mine, after: mine + "context: -1\n", refused: "context must be"},
+		"value of a package": {before: mine, after: strings.Replace(mine, "0.7", "wide", 1), refused: "packages.wide.width"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			a := widened(t, "")
+			file := config.File(a.Paths.Config)
+			if err := os.WriteFile(file, []byte(test.before), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if a.settingMenu("edit") == nil {
+				t.Fatal(a.notice)
+			}
+			edit := a.editorFile
+			if opened, err := os.ReadFile(edit.Path); err != nil || string(opened) != test.before {
+				t.Fatalf("the editor got %q, %v", opened, err)
+			}
+			if err := os.WriteFile(edit.Path, []byte(test.after), 0o600); err != nil {
+				t.Fatal(err)
+			}
+
+			want := test.after
+			if test.refused != "" {
+				want = test.before
+			}
+			if test.meanwhile == "gone" {
+				want = ""
+				os.Remove(file)
+			} else if test.meanwhile != "" {
+				want = test.meanwhile
+				if err := os.WriteFile(file, []byte(want), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			saves(t, a, editedMsg{Kind: "config", File: edit})
+
+			if got, _ := os.ReadFile(file); string(got) != want {
+				t.Fatalf("config.yaml is %q: %s", got, a.notice)
+			}
+			if kept, _ := os.ReadFile(file + ".v4"); string(kept) != test.kept {
+				t.Fatalf("kept %q", kept)
+			}
+			_, err := os.Stat(edit.Path)
+			if retained := err == nil; retained != (test.refused != "") || !strings.Contains(a.notice, test.refused) {
+				t.Fatalf("the edit is there: %t, %s", retained, a.notice)
+			}
+			if width := a.Config.Packages["wide"]["width"]; (width == 0.3) != (test.refused == "") {
+				t.Fatalf("the width is %v", width)
+			}
+		})
+	}
+}
+
+// TestTheEditorWritesAMissingConfiguration before it opens it.
+func TestTheEditorWritesAMissingConfiguration(t *testing.T) {
+	a := fixture(t)
+	if a.settingMenu("edit") == nil {
+		t.Fatal(a.notice)
+	}
+	written, err := os.ReadFile(config.File(a.Paths.Config))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if opened, err := os.ReadFile(a.editorFile.Path); err != nil || string(opened) != string(written) || len(opened) == 0 {
+		t.Fatalf("the editor got %q, %v", opened, err)
+	}
+}

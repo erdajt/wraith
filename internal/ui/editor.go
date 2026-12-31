@@ -102,18 +102,16 @@ func (a *App) edit(kind, text string, index int) tea.Cmd {
 	case "instructions":
 		text = a.Instructions
 	case "config":
-		candidate := a.Config
-		if a.plugins != nil {
-			var err error
-			candidate, err = config.LoadDirectory(a.Paths.Config)
-			if err != nil {
-				a.notice = err.Error()
-				return nil
-			}
+		if _, err := config.LoadDirectory(a.Paths.Config); err != nil {
+			a.notice = err.Error()
+			return nil
 		}
-		a.configEditBase = &candidate
-		b, _ := config.Encode(candidate, "config.yaml")
-		text = string(b) + "\n"
+		b, err := config.Read(config.File(a.Paths.Config))
+		if err != nil {
+			a.notice = err.Error()
+			return nil
+		}
+		a.configEditBase, text = b, string(b)
 		ext = ".yaml"
 	case "pin":
 		if index < 0 || index >= len(a.Session.Pins) {
@@ -335,25 +333,22 @@ func (a *App) applyEditedText(m editedMsg, text string, saved bool, err error) (
 		applied = true
 		a.notice = "persistent instructions saved"
 	case "config":
-		c, e := config.Load(m.File.Path)
+		c, e := config.Parse([]byte(text), m.File.Path)
 		if e != nil {
 			a.notice = "config unchanged: " + e.Error()
 			return nil, applied
 		}
-		effective := c
-		if a.plugins != nil {
-			effective, e = a.mergeYamlEdit(c)
-			if e != nil {
-				a.notice = "config unchanged: " + e.Error()
-				return nil, applied
-			}
+		effective, e := a.mergeYamlEdit(c)
+		if e != nil {
+			a.notice = "config unchanged: " + e.Error()
+			return nil, applied
 		}
 		registry, e := a.buildKeymaps(effective)
 		if e != nil {
 			a.notice = "config unchanged: " + e.Error()
 			return nil, applied
 		}
-		if err = config.Save(config.File(a.Paths.Config), c); err != nil {
+		if err = config.SaveText(config.File(a.Paths.Config), []byte(text)); err != nil {
 			a.notice = err.Error()
 			return nil, applied
 		}

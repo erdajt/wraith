@@ -128,18 +128,32 @@ func Locations() (Paths, error) {
 	return Paths{get("XDG_CONFIG_HOME", ".config"), get("XDG_DATA_HOME", ".local/share"), get("XDG_CACHE_HOME", ".cache")}, nil
 }
 
+const limit = 1 << 20
+
 // line is where an error is in the text that was read, which is another than the file once old settings were moved.
 var line = regexp.MustCompile(`line \d+: `)
 
 // Load reads yaml or json over defaults and validates the resulting configuration.
 func Load(path string) (Config, error) {
-	c := Default()
-	b, err := fsutil.ReadLimit(path, 1<<20)
+	b, err := Read(path)
 	if errors.Is(err, os.ErrNotExist) {
+		c := Default()
 		return c, Save(path, c)
 	}
 	if err != nil {
-		return c, err
+		return Default(), err
+	}
+	return Parse(b, path)
+}
+
+// Read returns the text of a configuration file.
+func Read(path string) ([]byte, error) { return fsutil.ReadLimit(path, limit) }
+
+// Parse reads the text of a configuration over defaults, in the format selected by path, and validates it.
+func Parse(b []byte, path string) (Config, error) {
+	c := Default()
+	if len(b) > limit {
+		return c, fsutil.ErrTooLarge
 	}
 
 	var fields map[string]any
@@ -151,7 +165,8 @@ func Load(path string) (Config, error) {
 	}
 
 	written, read := strings.HasSuffix(path, ".yaml") || strings.HasSuffix(path, ".yml"), b
-	if b, err = withoutRetired(b, fields, written); err != nil {
+	b, err := withoutRetired(b, fields, written)
+	if err != nil {
 		return c, fmt.Errorf("config: %w", err)
 	}
 
@@ -257,20 +272,30 @@ func Save(path string, c Config) error {
 	if err := c.Validate(); err != nil {
 		return err
 	}
-	if err := keepEarlier(path, c.Version); err != nil {
-		return err
-	}
 
 	b, err := Encode(c, path)
 	if err != nil {
 		return err
 	}
-	return fsutil.Bytes(path, append(b, '\n'))
+	return SaveText(path, append(b, '\n'))
+}
+
+// SaveText atomically writes a text that Parse accepted, as it stands. a file of an earlier version is kept beside it
+// first, unless the text names that version too.
+func SaveText(path string, text []byte) error {
+	next := struct{ Version int }{Default().Version}
+	if err := yaml.Unmarshal(text, &next); err != nil {
+		return err
+	}
+	if err := keepEarlier(path, next.Version); err != nil {
+		return err
+	}
+	return fsutil.Bytes(path, text)
 }
 
 // keepEarlier copies a file of an earlier version to the name with that version behind it, unless there is one.
 func keepEarlier(path string, version int) error {
-	b, err := fsutil.ReadLimit(path, 1<<20)
+	b, err := Read(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil
 	}
