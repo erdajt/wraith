@@ -8,24 +8,32 @@ import (
 	"github.com/erdajt/wraith/internal/session"
 )
 
-// literal finds what a compaction keeps word for word. a path is its group and starts where a word does. one without a
-// root has an ending such as .go, a leading ./ or a host with its port, which tells it from words like pass/fail.
+// inPath is what a path holds behind its first part, and variable a first part the shell fills in.
+const (
+	inPath   = `[\w./:@%+-]`
+	variable = `\$(?:[A-Za-z_]\w*|\{\w+\})/`
+)
+
+// literal finds what a compaction keeps word for word. the first group is a word in bold, which is read by itself. a
+// path is one of the others and starts where a word does. one without a root has an ending such as .go, a reference, a
+// leading ./ or variable, or a host with its port, which tells it from words like pass/fail.
 var literal = regexp.MustCompile("`[^`\\n]{1,1000}`" +
 	`|wraith::[A-Z_][A-Z0-9_]*[\w./\\:@%+?=&#~-]*` +
 	`|[A-Za-z][A-Za-z0-9+.-]*://[^\s<>]+` +
-	`|(?:[0-9]{1,3}\.){3}[0-9]{1,3}(?::[0-9]+)?(?:/[\w./@%+-]*)?` +
+	`|(?:[0-9]{1,3}\.){3}[0-9]{1,3}(?::[0-9]+)?(?:/(?:` + inPath + `*[\w/])?)?` +
 	`|\b[A-Z][A-Z0-9]+(?:-[0-9]+)+\b` +
-	"|(?:^|[\\s\"'`" + `(\[{=:,;|>])(` +
-	`(?:~?/|[A-Za-z]:[\\/])[\w./\\:@%+-]+` +
-	`|(?:\.\.?/[\w./@%+-]+` +
-	`|[A-Za-z][\w.-]*:[0-9]+/[\w./@%+-]*[A-Za-z][\w./@%+-]*` +
-	`|[\w.@%+$-]+/[\w./@%+-]*\.[A-Za-z][\w./@%+-]*` +
-	`|[\w.@%+$-]*\.[A-Za-z][\w.@%+-]*/[\w./@%+-]*[A-Za-z][\w./@%+-]*)(?::[0-9]+){0,2})`)
+	"|(?:^|[\\s\"'`“‘" + `(\[{=:,;|>!@])(?:` +
+	`\*\*([^\s*]*[^\s*/])\*\*` +
+	`|(?:-[A-Za-z])?((?:~?/|[A-Za-z]:[\\/])[\w./\\:@%+-]+)` +
+	`|((?:\.\.?/|` + variable + `)` + inPath + `+` +
+	`|[A-Za-z][\w.-]*:[0-9]+/` + inPath + `*[A-Za-z]` + inPath + `*` +
+	`|[\w.@%+-]+/` + inPath + `*(?:\.[A-Za-z]|wraith::)` + inPath + `*` +
+	`|[\w.@%+-]*\.[A-Za-z][\w.@%+-]*/` + inPath + `*[A-Za-z]` + inPath + `*))`)
 
 var (
-	// matched is the place a search names before a line it found, and nearby the path before a line around it. the word a
-	// line starts with may touch its number.
-	matched = regexp.MustCompile(`^(.+?:[0-9]+(?::[0-9]+)?):`)
+	// matched is the file and the place a search names before a line it found, and nearby the file before a line around
+	// it. the word a line starts with may touch its number.
+	matched = regexp.MustCompile(`^(.+?)((?::[0-9]+){1,2})(?::|$)`)
 	nearby  = regexp.MustCompile(`^(?:(.+?)-[0-9]+-|(.+?\.[A-Za-z]\w*)-[0-9]+-(?:[A-Za-z_]+|//))$`)
 	letter  = regexp.MustCompile(`[A-Za-z]`)
 )
@@ -56,37 +64,50 @@ func literals(m session.Message) []string {
 	}
 }
 
-// literalsOf returns the exact values in a text, in their order.
+// literalsOf returns the exact values in a text, in their order. a path loses what stood right behind it: the line a
+// search printed, or the end of a sentence. without a letter it is none.
 func literalsOf(text string) []string {
 	var found []string
+	searched, doubted := map[string]bool{}, map[int]string{}
 	for _, at := range literal.FindAllStringSubmatchIndex(text, -1) {
-		if at[2] < 0 {
+		if at[2] >= 0 {
+			found = append(found, literalsOf(text[at[2]:at[3]])...)
+			continue
+		}
+		start, end := max(at[4], at[6]), max(at[5], at[7])
+		if start < 0 {
 			found = append(found, text[at[0]:at[1]])
 			continue
 		}
-		first := at[2] == 0 || text[at[2]-1] == '\n'
-		last := at[3] == len(text) || text[at[3]] == '\n' || text[at[3]] == '\r'
-		if path := place(text[at[2]:at[3]], first && !last); path != "" {
+
+		path := strings.TrimRight(text[start:end], ":")
+		end = start + len(path)
+		if place := matched.FindStringSubmatch(path); place != nil {
+			path, searched[place[1]] = place[1]+place[2], true
+		} else if near := nearby.FindStringSubmatch(path); near != nil {
+			file := near[1] + near[2]
+			opens := start == 0 || text[start-1] == '\n'
+			goesOn := end < len(text) && text[end] != '\n' && text[end] != '\r'
+			if near[1] != "" || opens && goesOn {
+				path, searched[file] = file, true
+			} else {
+				doubted[len(found)] = file
+			}
+		}
+
+		if strings.HasSuffix(path, ".") && !strings.HasSuffix(path, "..") && !strings.HasSuffix(path, "/.") {
+			path = path[:len(path)-1]
+		}
+		if letter.MatchString(path) {
 			found = append(found, path)
 		}
 	}
-	return found
-}
 
-// place is a path without what stood right behind it: the line a search printed, or the end of a sentence. heads says
-// that it opens a line that goes on after it. without a letter it is no path.
-func place(path string, heads bool) string {
-	if at := matched.FindStringSubmatch(path); at != nil {
-		path = at[1]
-	} else if at := nearby.FindStringSubmatch(path); at != nil && (at[1] != "" || heads) {
-		path = at[1] + at[2]
+	// a word that ends its line may belong to the name of a file, unless a search named that file.
+	for i, file := range doubted {
+		if searched[file] {
+			found[i] = file
+		}
 	}
-	path = strings.TrimRight(path, ":")
-	if strings.HasSuffix(path, ".") && !strings.HasSuffix(path, "..") && !strings.HasSuffix(path, "/.") {
-		path = path[:len(path)-1]
-	}
-	if !letter.MatchString(path) {
-		return ""
-	}
-	return path
+	return found
 }

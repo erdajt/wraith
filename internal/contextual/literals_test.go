@@ -24,6 +24,13 @@ func TestLiteralsAreWholeValues(t *testing.T) {
 		{"https://a.example/b/c.html?x=1 postgres://db.example/main CVE-2024-12345", []string{"https://a.example/b/c.html?x=1", "postgres://db.example/main", "CVE-2024-12345"}},
 		{"wraith::ROOT/app/main.go wraith::HOST:8080 `curl --head pass/fail`", []string{"wraith::ROOT/app/main.go", "wraith::HOST:8080", "`curl --head pass/fail`"}},
 		{"/backups/db.sql-2024-12-31.gz\n/backups/db.sql-2024-old\n", []string{"/backups/db.sql-2024-12-31.gz", "/backups/db.sql-2024-old"}},
+		{"/backups/db.sql\n/backups/db.sql-2024-old\n", []string{"/backups/db.sql", "/backups/db.sql-2024-old"}},
+		{"github.com/wraith::OWNER/repo ./wraith::NAME localhost:8080/wraith::TOKEN 10.0.0.7/wraith::PATH", []string{"github.com/wraith::OWNER/repo", "./wraith::NAME", "localhost:8080/wraith::TOKEN", "10.0.0.7/wraith::PATH"}},
+		{"conf.d/wraith::HOST.conf, $HOME/.ssh/wraith::KEY and src/wraith::NAME: here", []string{"conf.d/wraith::HOST.conf", "$HOME/.ssh/wraith::KEY", "src/wraith::NAME"}},
+		{"ghcr.io/a/b:1.2.3 localhost:5000/img:latest 10.0.0.0/24. 10.0.0.7/a.", []string{"ghcr.io/a/b:1.2.3", "localhost:5000/img:latest", "10.0.0.0/24", "10.0.0.7/a"}},
+		{"**/etc/nginx/nginx.conf** (**internal/ui/x.go**): **10.0.0.7** **Note:** **pass/fail**", []string{"/etc/nginx/nginx.conf", "internal/ui/x.go", "10.0.0.7"}},
+		{"**/x.go **/y.go src/**/z.go **/node_modules/** 2**/a**b", nil},
+		{"“/etc/hosts” ‘internal/ui/x.go’ #!/bin/sh\n${HOME}/bin/x.sh $HOME/bin/x -I/usr/include curl -d @/tmp/body $5/month", []string{"/etc/hosts", "internal/ui/x.go", "/bin/sh", "${HOME}/bin/x.sh", "$HOME/bin/x", "/usr/include", "/tmp/body"}},
 	} {
 		if got := literalsOf(c.text); !slices.Equal(got, c.want) {
 			t.Errorf("%q gave %q", c.text, got)
@@ -33,13 +40,16 @@ func TestLiteralsAreWholeValues(t *testing.T) {
 
 // TestLiteralsOfASearchNameEachFileOnce takes the path of the lines grep prints around a match, not their numbers.
 func TestLiteralsOfASearchNameEachFileOnce(t *testing.T) {
-	text := "internal/ui/view.go-17-\n" +
+	text := "internal/ui/view.go-16-end\n" +
+		"internal/ui/view.go-17-\n" +
 		"internal/ui/view.go-18-// note\n" +
 		"internal/ui/view.go-19-func draw() {\n" +
 		"internal/ui/view.go:20:\treturn\n" +
 		"internal/ui/view.go-21-}\n" +
+		"internal/ui/view.go-22-fi\n" +
+		"deploy/app.yml-3-services:\n" +
 		"/srv/Makefile-3-\tgo test\n"
-	if got := unique(literalsOf(text)); !slices.Equal(got, []string{"internal/ui/view.go", "internal/ui/view.go:20", "/srv/Makefile"}) {
+	if got := unique(literalsOf(text)); !slices.Equal(got, []string{"internal/ui/view.go", "internal/ui/view.go:20", "deploy/app.yml", "/srv/Makefile"}) {
 		t.Fatalf("got %q", got)
 	}
 }
