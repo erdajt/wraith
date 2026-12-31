@@ -767,3 +767,28 @@ func TestRiftStartsWithASettingItCannotUse(t *testing.T) {
 	l.step(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'e'}, Alt: true})
 	l.until("the shell at its default key", func() bool { return l.shell() != nil && l.shell().PTY != nil })
 }
+
+// TestRiftSharesABlockWithoutWhatIsBesideIt gives the assistant the columns the user selected in a shell's text.
+func TestRiftSharesABlockWithoutWhatIsBesideIt(t *testing.T) {
+	l := riftApp(t, `{}`)
+	a := l.a
+	modelCalls(a, func(string) string { return "read" })
+	a.agentStopped = true
+	l.step(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'e'}, Alt: true})
+	l.until("the scratch shell", func() bool { return l.shell() != nil && l.shell().PTY != nil })
+	shell := l.shell()
+	l.keys("printf 'id PRI''VATE\\n\\n\u754cx PRI''VATE\\n'")
+	l.step(tea.KeyMsg{Type: tea.KeyEnter})
+	l.until("the program's output", func() bool { return strings.Contains(terminalText(shell.Screen), "x PRIVATE\n") })
+
+	l.step(tea.KeyMsg{Type: tea.KeyEsc, Alt: true})
+	l.until("normal mode", func() bool { return a.inputMode() == "buffer.normal" })
+	l.keys("G0kkk")
+	l.step(tea.KeyMsg{Type: tea.KeyCtrlV})
+	l.keys("ljj")
+	l.step(tea.KeyMsg{Type: tea.KeyCtrlG})
+	l.until("the answer to the shared block", func() bool { return !a.busy && len(a.Session.Messages) == 2 })
+	if shared := a.Session.Messages[0].Content; !strings.HasSuffix(shared, "are unknown):\nid\n\n\u754cx") {
+		t.Fatalf("the share is not the block: %q", shared)
+	}
+}
