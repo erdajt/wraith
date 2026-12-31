@@ -73,6 +73,18 @@ context accepts any positive integer representable by the binary. model architec
 
 editor, shell, clipboard and CLI commands are argument arrays. arguments are passed directly, without shell interpolation. the editor receives the temporary filename as its last argument. normal tracked shell runs intentionally use the selected shell executable with `-c`. clipboard helpers have two seconds to finish; a failed or timed-out process group is stopped. successful background clipboard servers remain alive. a custom helper must publish its copy before its launcher reports success; Wraith cannot order later writes deliberately detached by a custom script.
 
+the editor works on a private copy, so its path says nothing about where the text belongs. when that is a file (one the assistant changes or changed, `config.yaml` or `instructions.md`), the variable `WRAITH_FILE` holds its real path in the editor's environment; the file of a change that waits for you may not exist yet. for any other text it is not set. in neovim's `init.lua`, this makes relative paths and tools that start from the working directory look at the project of the file:
+
+```lua
+local file = vim.env.WRAITH_FILE
+if file then
+  local root = vim.fs.root(file, ".git") or vim.fs.dirname(file)
+  if vim.fn.isdirectory(root) == 1 then
+    vim.fn.chdir(root)
+  end
+end
+```
+
 an explicit `bindings` map replaces the default leader map. spaces separate sequence keys:
 
 ```yaml

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"os/exec"
+	"slices"
 	"strings"
 	"time"
 
@@ -14,6 +15,7 @@ import (
 
 type File struct {
 	Path     string
+	Real     string // the file the text is a copy of, if it is one
 	original []byte
 	stamp    time.Time
 }
@@ -57,7 +59,13 @@ func (f *File) Command(argv []string) (*exec.Cmd, error) {
 	}
 
 	args := append(append([]string(nil), argv[1:]...), f.Path)
-	return exec.Command(argv[0], args...), nil
+	cmd := exec.Command(argv[0], args...)
+	// an editor wraith was started from may have the variable of another file
+	cmd.Env = slices.DeleteFunc(os.Environ(), func(entry string) bool { return strings.HasPrefix(entry, "WRAITH_FILE=") })
+	if f.Real != "" {
+		cmd.Env = append(cmd.Env, "WRAITH_FILE="+f.Real)
+	}
+	return cmd, nil
 }
 
 // Result returns edited content and whether a successful editor exit saved the file.

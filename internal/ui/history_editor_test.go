@@ -56,8 +56,8 @@ func runCapturedEditor(t *testing.T, a *App, first tea.Cmd, work func(context.Co
 func TestCapturedEditorOfAHistoricalFile(t *testing.T) {
 	a, seen := changing(t)
 	a.reading, a.agentStopped = true, true
-	a.Config.Editor = []string{"sh", "-c", `printf 'edited\n' > "$1"`, "editor"}
 	path := filepath.Join(a.Directory, "notes.txt")
+	a.Config.Editor = []string{"sh", "-c", `[ "$WRAITH_FILE" = "$0" ] && printf 'edited\n' > "$1"`, path}
 	if err := os.WriteFile(path, []byte("original"), 0o640); err != nil {
 		t.Fatal(err)
 	}

@@ -77,7 +77,7 @@ func (a *App) edit(kind, text string, index int) tea.Cmd {
 	}
 
 	var change *fileChange
-	ext := ".md"
+	ext, source := ".md", ""
 	switch kind {
 	case "file":
 		target := text
@@ -96,11 +96,11 @@ func (a *App) edit(kind, text string, index int) tea.Cmd {
 		}
 		change = &fileChange{Path: target, target: target, before: before}
 		text = string(before.Data)
-		ext = filepath.Ext(target)
+		ext, source = filepath.Ext(target), target
 	case "prompt", "draft":
 		text = a.Prompt.String()
 	case "instructions":
-		text = a.Instructions
+		text, source = a.Instructions, config.Resolved(filepath.Join(a.Paths.Config, "instructions.md"))
 	case "config":
 		if _, err := config.LoadDirectory(a.Paths.Config); err != nil {
 			a.notice = err.Error()
@@ -112,7 +112,7 @@ func (a *App) edit(kind, text string, index int) tea.Cmd {
 			return nil
 		}
 		a.configEditBase, text = b, string(b)
-		ext = ".yaml"
+		ext, source = ".yaml", config.Resolved(config.File(a.Paths.Config))
 	case "pin":
 		if index < 0 || index >= len(a.Session.Pins) {
 			a.notice = "pin no longer exists"
@@ -132,6 +132,7 @@ func (a *App) edit(kind, text string, index int) tea.Cmd {
 		a.notice = err.Error()
 		return nil
 	}
+	f.Real = source
 	cmd, err := f.Command(a.Config.Editor)
 	if err != nil {
 		f.Remove()

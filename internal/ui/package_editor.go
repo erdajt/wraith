@@ -109,6 +109,9 @@ func (a *App) openPackageEdit() tea.Cmd {
 	if err != nil {
 		return edit.end(editedText{err: queryFailure{"failed", err.Error()}})
 	}
+	if edit.change != nil {
+		file.Real = edit.change.target
+	}
 	command, err := file.Command(a.Config.Editor)
 	if err != nil {
 		file.Remove()

@@ -101,7 +101,7 @@ func TestTheUserEditsAChangeBeforeItIsWritten(t *testing.T) {
 			if err := os.WriteFile(saved, []byte(strings.TrimSuffix(c.saves, "\n")+"\n"), 0o600); err != nil {
 				t.Fatal(err)
 			}
-			script := `case "$1" in *.ini) ;; *) exit 1 ;; esac; cp "$0" "$1"`
+			script := `case "$1" in *.ini) ;; *) exit 1 ;; esac; [ "$WRAITH_FILE" = ` + file + ` ] || exit 1; cp "$0" "$1"`
 			if c.saves == "" {
 				script = `echo >> "$1"`
 			}

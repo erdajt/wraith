@@ -114,3 +114,21 @@ func TestAFenceOpensWithTheExtensionOfItsLanguage(t *testing.T) {
 		}
 	}
 }
+
+func TestTheEditorIsToldWhichFileATextIsACopyOf(t *testing.T) {
+	t.Setenv("WRAITH_FILE", "/somewhere/else.go")
+	for _, file := range []string{"/project/main file.go", ""} {
+		edit := &File{Path: "/cache/edit-1.go", Real: file}
+		c, err := edit.Command([]string{"sh", "-c", `printf '%s' "${WRAITH_FILE-none}"`})
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := file
+		if file == "" {
+			want = "none"
+		}
+		if got, err := c.Output(); err != nil || string(got) != want {
+			t.Errorf("the editor is told %q for %q: %v", got, file, err)
+		}
+	}
+}
