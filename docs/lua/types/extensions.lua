@@ -76,7 +76,7 @@ function wraith.hooks.remove(id) end
 ---@field edited? boolean the call is exactly what the user saved with replace and asked
 ---@field unfit? { reason: string, arguments?: table } what the user saved last, which cannot run
 ---@class Wraith.GateDecision
----@field decision 'allow'|'deny'|'stop'|'replace'
+---@field decision 'allow'|'deny'|'stop'|'replace' with deny the assistant reads text and the turn goes on; stop ends the turn
 ---@field text? string what the assistant is told of a refusal
 ---@field shown? string what the row says instead of text
 ---@field arguments? table with replace

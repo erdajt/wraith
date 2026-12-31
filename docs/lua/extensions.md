@@ -67,6 +67,8 @@ gates are asked one after the other, in ascending priority, then in registration
 
 `shown` is what the row says to the user when it should differ from `text`. each is cut at 2000 characters. `asked = true` says that the user decided on the call, so it does not count toward `execution.tool_calls`.
 
+`deny` keeps a turn going up to a limit: once everything that four answers in a row asked for was refused, the turn ends. it goes on when the user sends a prompt or a background job finishes. a call that ran, or one the user decided on, starts the count again.
+
 a gate that puts calls to the user is registered with `{ attended = true }`, behind `wraith.capabilities.gate_attended`. the user follows the turn then: it has no limit of calls, and a conversation that is full asks before it is compacted, as the settings say. where all gates decide by themselves `execution.tool_calls` holds and the conversation is compacted without a question. a gate that starts or stops asking registers itself again, which puts waiting calls to it anew.
 
 `{ shares = true }`, behind the same capability, says that the assistant is given what a command prints that the user runs by hand. while no gate says so the output stays with the user, who can share it.
