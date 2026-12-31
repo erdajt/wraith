@@ -7,24 +7,27 @@ var brackets = map[string][2]rune{
 	"[": {'[', ']'}, "]": {'[', ']'}, "<": {'<', '>'}, ">": {'<', '>'},
 }
 
-// textObject applies an operator to the text object a key names.
-func (b *Buffer) textObject(op, key string, around bool, n int) {
-	var a, z int
-	var line, found bool
+// object finds the text object a key names at a place, and whether it is whole lines.
+func (b *Buffer) object(key string, at int, around bool, n int) (a, z int, line, found bool) {
 	switch key {
 	case "w":
-		a, z, found = b.word(b.Pos, around, n)
+		a, z, found = b.word(at, around, n)
 	case "p":
-		a, z, found = b.paragraphLines(b.Pos, around, n)
+		a, z, found = b.paragraphLines(at, around, n)
 		line = true
 	case `"`, "'", "`":
-		a, z, found = b.quoted(b.Pos, []rune(key)[0], around)
+		a, z, found = b.quoted(at, []rune(key)[0], around)
 	default:
 		if pair, ok := brackets[key]; ok {
-			a, z, line, found = b.bracketed(b.Pos, pair, around, n)
+			return b.bracketed(at, pair, around, n)
 		}
 	}
+	return a, z, line, found
+}
 
+// textObject applies an operator to the text object a key names.
+func (b *Buffer) textObject(op, key string, around bool, n int) {
+	a, z, line, found := b.object(key, b.Pos, around, n)
 	switch {
 	case !found:
 	case line:
@@ -37,54 +40,42 @@ func (b *Buffer) textObject(op, key string, around bool, n int) {
 // selectObject selects the text object a key names. where something is selected already, a word or paragraph is added
 // to it, and brackets give way to the pair around them.
 func (b *Buffer) selectObject(key string, around bool, n int) {
-	var a, z int
-	var found bool
-	mode, begun := "visual", b.Anchor != b.Pos
-	switch key {
-	case "w", "p":
-		at, back := b.Pos, b.Pos < b.Anchor
-		if back {
-			at--
-		} else if begun {
-			at++
-		}
-		if at < 0 || at > len(b.Text) {
-			return
-		}
-		if key == "w" {
-			a, z, found = b.word(at, around, n)
-		} else {
-			a, z, found = b.paragraphLines(at, around, n)
-			mode = "visual-line"
-		}
-		if back {
-			z = b.Anchor + 1
-		} else if begun {
-			a = b.Anchor
-		}
-		if found && back {
-			b.Mode, b.Pos = mode, a
-			return
-		}
-	case `"`, "'", "`":
-		a, z, found = b.quoted(b.Pos, []rune(key)[0], around)
-	default:
-		pair, ok := brackets[key]
-		if !ok {
-			return
-		}
-		left, right := b.Selection()
-		a, z, _, found = b.bracketed(b.Pos, pair, around, n)
-		for found && begun && a >= left && z <= right {
-			n++
-			a, z, _, found = b.bracketed(b.Pos, pair, around, n)
-		}
+	at, begun, back := b.Pos, b.Anchor != b.Pos, b.Pos < b.Anchor
+	adds := begun && (key == "w" || key == "p")
+	if adds && back {
+		at--
+	} else if adds {
+		at++
+	}
+	if at < 0 || at > len(b.Text) {
+		return
 	}
 
-	if found && a < z {
-		b.Mode, b.Anchor, b.Pos = mode, a, z-1
-		b.clamp()
+	a, z, _, found := b.object(key, at, around, n)
+	if _, pair := brackets[key]; pair && begun {
+		left, right := b.Selection()
+		for found && a >= left && z <= right {
+			n++
+			a, z, _, found = b.object(key, at, around, n)
+		}
 	}
+	if !found || a >= z {
+		return
+	}
+
+	b.Mode = "visual"
+	if key == "p" {
+		b.Mode = "visual-line"
+	}
+	if adds && back {
+		b.Pos = a
+		return
+	}
+	if !adds {
+		b.Anchor = a
+	}
+	b.Pos = z - 1
+	b.clamp()
 }
 
 // word is a run of one kind of characters on the line, around it with the blanks after it or else those before it.

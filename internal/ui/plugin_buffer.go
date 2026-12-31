@@ -30,7 +30,7 @@ func (a *App) pluginBufferKey(k tea.KeyMsg) tea.Cmd {
 		return nil
 	}
 	before := b.String()
-	if b.Mode != "insert" && b.Mode != "search" && (key == "ctrl+d" || key == "ctrl+u" || key == "ctrl+f" || key == "ctrl+b" || key == "pgup" || key == "pgdown") {
+	if b.Mode != "insert" && b.Mode != "search" && turnsPage(key) {
 		view.reader.key(k, max(1, a.chatHeight()-2))
 	} else {
 		text := ""
