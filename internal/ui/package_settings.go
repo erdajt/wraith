@@ -24,27 +24,47 @@ func (a *App) packageSetting(path string) (plugin.Setting, bool) {
 // changeSetting gives the setting of a package another value, which config.yaml keeps when it is saved. nothing else in
 // the workspace depends on it, so it applies while the assistant works too.
 func (a *App) changeSetting(path string, change plugin.SettingChange) error {
-	if change.Save && !a.demo {
-		kept, err := config.LoadDirectory(a.Paths.Config)
-		if err != nil {
-			return err
-		}
-		kept = plugin.WithSetting(kept, path, change.Value)
-		if err := kept.Validate(); err != nil {
-			return err
-		}
-		if err := config.Save(config.File(a.Paths.Config), kept); err != nil {
+	with := func(c config.Config) config.Config { return plugin.WithSetting(c, path, change.Value) }
+	if change.Save {
+		if err := a.keepInYaml(with); err != nil {
 			return err
 		}
 	}
-	a.Config = plugin.WithSetting(a.Config, path, change.Value)
+	a.Config = with(a.Config)
 	return nil
 }
 
-// keepSettings carries what was chosen while packages were loaded again over to them. before is what their
+// changeTheme draws in other colors, which config.yaml keeps by the name of the theme when it is saved.
+func (a *App) changeTheme(change plugin.ThemeChange) error {
+	if change.Save {
+		if err := a.keepInYaml(func(c config.Config) config.Config { c.Theme = *change.Theme; return c }); err != nil {
+			return err
+		}
+	}
+	a.Config = change.Apply(a.Config)
+	a.noteTheme()
+	return nil
+}
+
+// keepInYaml makes a change to config.yaml alone, without what lua set.
+func (a *App) keepInYaml(with func(config.Config) config.Config) error {
+	if a.demo {
+		return nil
+	}
+	kept, err := config.LoadDirectory(a.Paths.Config)
+	if err != nil {
+		return err
+	}
+	return config.Save(config.File(a.Paths.Config), with(kept))
+}
+
+// keepSettings carries what was chosen while packages were loaded again over to them. before and theme are what their
 // configuration was read with; a value the new ones do not accept is left behind.
-func (a *App) keepSettings(next plugin.Manifest, before map[string]map[string]any) config.Config {
+func (a *App) keepSettings(next plugin.Manifest, before map[string]map[string]any, theme string) config.Config {
 	c := next.Config
+	if a.Config.Theme != theme {
+		c.Theme = a.Config.Theme
+	}
 	for name, values := range a.Config.Packages {
 		for key, value := range values {
 			path := "packages." + name + "." + key
@@ -143,7 +163,7 @@ func settingValues(c config.Config) map[string]any {
 	return values
 }
 
-// changedSettings names what differs between two configurations: a setting by its path, a list or a profile whole.
+// changedSettings names what differs between two configurations: a setting by its path, a list, a profile or a palette whole.
 func changedSettings(before, after map[string]any, prefix string) []string {
 	names := maps.Clone(before)
 	if names == nil {
@@ -157,7 +177,7 @@ func changedSettings(before, after map[string]any, prefix string) []string {
 		}
 		old, wasGroup := before[name].(map[string]any)
 		now, isGroup := after[name].(map[string]any)
-		if (wasGroup || isGroup) && strings.Count(prefix, ".") < 2 && prefix+name != "providers" {
+		if (wasGroup || isGroup) && strings.Count(prefix, ".") < 2 && prefix+name != "providers" && prefix != "themes." {
 			changed = append(changed, changedSettings(old, now, prefix+name+".")...)
 			continue
 		}

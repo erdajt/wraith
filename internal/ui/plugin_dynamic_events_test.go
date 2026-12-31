@@ -47,12 +47,12 @@ end)`)
 func TestLuaManifestDoesNotApplySettingsBeforeOrderedEffects(t *testing.T) {
 	a := pluginFixture(t, `wraith.commands.create("install", function()
   wraith.commands.create("late", function() end)
-  wraith.config.set("theme", "nord")
+  wraith.config.set("key_timeout", 900)
 end)`)
 	a.popup = &menu{Kind: "approval"}
-	before := a.Config.Theme
+	before := a.Config.KeyTimeout
 	a.Update(a.callPlugin(a.pluginManifest.Commands[0].Callback, "", "")())
-	if a.Config.Theme != before {
+	if a.Config.KeyTimeout != before {
 		t.Fatal("manifest applied configuration ahead of the guarded config effect")
 	}
 	if len(a.pluginCommands("late")) != 1 {

@@ -22,6 +22,7 @@ type pluginReloadMsg struct {
 	Owner, Draft string
 	Digest       [32]byte
 	Packages     map[string]map[string]any
+	Theme        string
 	Err          error
 	said         string
 	overLoad     bool
@@ -187,7 +188,7 @@ func (a *App) replacePlugins(m pluginReloadMsg, doing string, open func(context.
 	a.pluginLoadCancel = cancel
 	a.pluginSerial++
 	m.Serial, m.Owner, m.Draft, m.Digest = a.pluginSerial, a.keyOwner(), a.Prompt.String(), configDigest(a.Config)
-	m.Packages = a.Config.Packages
+	m.Packages, m.Theme = a.Config.Packages, a.Config.Theme
 	directory := a.Paths.Config
 	a.notice = doing
 	return func() tea.Msg {
@@ -237,7 +238,7 @@ func (a *App) finishPluginReload(m pluginReloadMsg) tea.Cmd {
 		return nil
 	}
 	manifest := m.Runtime.Manifest()
-	manifest.Config = a.keepSettings(manifest, m.Packages)
+	manifest.Config = a.keepSettings(manifest, m.Packages, m.Theme)
 	if a.plugins != nil && a.pluginManifest.Unready == "" && manifest.Unready != "" && !manifest.Installing {
 		a.keepsConfiguration(errors.New(manifest.Unready))
 		return nil

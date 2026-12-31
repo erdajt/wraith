@@ -88,11 +88,20 @@ func BuiltinThemes() map[string]Palette {
 	}
 }
 
-// Palette resolves the selected palette. what it leaves out comes from its other colors.
+// terminalPalette draws with the colors the terminal has itself, which the user can read on a dark and a light one.
+var terminalPalette = Palette{
+	BG: defaultColor, FG: defaultColor, Muted: "8", Accent: "6", Second: "5", Border: "8", Warn: "3",
+	Variable: "2", HintQuit: "1", HintRefresh: "4", HintCancel: "3",
+}
+
+// Palette resolves the selected palette, which is the terminal's own while nobody has registered that theme. what a
+// palette leaves out comes from its other colors.
 func (c Config) Palette() Palette {
 	p, ok := c.Themes[c.Theme]
 	if !ok {
-		p = BuiltinThemes()[c.Theme]
+		if p, ok = BuiltinThemes()[c.Theme]; !ok {
+			p = terminalPalette
+		}
 	}
 
 	p.Tips = c.Tips
@@ -116,28 +125,29 @@ func (c Config) Palette() Palette {
 // Inherits reports whether what stands behind everything is the terminal's own background.
 func (p Palette) Inherits() bool { return p.BG == "" || p.BG == defaultColor }
 
-// validateThemes checks palette names and required color values.
+// Validate checks the colors of a palette. name is the theme an error speaks of.
+func (p Palette) Validate(name string) error {
+	for key, value := range map[string]string{"user_bg": p.UserBG, "variable": p.Variable, "hint_quit": p.HintQuit, "hint_refresh": p.HintRefresh, "hint_cancel": p.HintCancel} {
+		if value != "" && !ValidColor(value) {
+			return fmt.Errorf("theme %s: %s must be #rrggbb, default or 0 to 15", name, key)
+		}
+	}
+	for _, v := range []string{p.BG, p.FG, p.Muted, p.Accent, p.Second, p.Border, p.Warn} {
+		if !ValidColor(v) {
+			return fmt.Errorf("theme %s needs bg, fg, muted, accent, second, border and warn as #rrggbb, default or 0 to 15", name)
+		}
+	}
+	return nil
+}
+
+// validateThemes checks palette names and colors.
 func (c Config) validateThemes() error {
 	for name, p := range c.Themes {
 		if name == "" {
 			return fmt.Errorf("theme name is empty")
 		}
-
-		for key, value := range map[string]string{"user_bg": p.UserBG, "variable": p.Variable, "hint_quit": p.HintQuit, "hint_refresh": p.HintRefresh, "hint_cancel": p.HintCancel} {
-			if value != "" && !ValidColor(value) {
-				return fmt.Errorf("theme %s: %s must be #rrggbb, default or 0 to 15", name, key)
-			}
-		}
-		for _, v := range []string{p.BG, p.FG, p.Muted, p.Accent, p.Second, p.Border, p.Warn} {
-			if !ValidColor(v) {
-				return fmt.Errorf("theme %s needs bg, fg, muted, accent, second, border and warn as #rrggbb, default or 0 to 15", name)
-			}
-		}
-	}
-
-	if _, ok := BuiltinThemes()[c.Theme]; !ok {
-		if _, ok := c.Themes[c.Theme]; !ok {
-			return fmt.Errorf("unknown theme: %s", c.Theme)
+		if err := p.Validate(name); err != nil {
+			return err
 		}
 	}
 

@@ -97,8 +97,8 @@ the conversation keeps its provider and model when `config.yaml` knows the provi
 | `wraith.config.get("appearance.background")` | one existing setting |
 | `wraith.config.set(path, value)` | replace an existing setting after validation |
 | `wraith.config.setup(table)` | merge named settings atomically; preserve omitted object fields |
-| `wraith.theme.register(name, palette)` | register a custom palette |
-| `wraith.theme.use(name)` | select a registered or built-in palette |
+| `wraith.theme.register(name, palette)` | add a palette, or replace the one of that name |
+| `wraith.theme.use(name, options)` | choose a theme, `""` for none; `{ save = true }` keeps it in `config.yaml` |
 | `wraith.getenv(name)` | read a process environment variable; return `nil` when absent |
 
 arrays replace their previous values; `{}` clears an existing array. unknown fields, invalid colors and invalid numeric values fail validation. `config.setup` can add profiles and palettes through their containing maps. `config.set` requires an existing path.
@@ -114,7 +114,15 @@ wraith.theme.register("night", {
 wraith.theme.use("night")
 ```
 
-optional palette fields are `user_bg`, `variable`, `hint_quit`, `hint_refresh` and `hint_cancel`. colors are `#rrggbb`, or `default` or `"0"` to `"15"` for the terminal's own. [theme settings](themes.md) cover inherited backgrounds. fonts and numerical opacity remain properties of the host terminal.
+optional palette fields are `user_bg`, `variable`, `hint_quit`, `hint_refresh` and `hint_cancel`. colors are `#rrggbb`, or `default` or `"0"` to `"15"` for the terminal's own. [theme settings](themes.md) cover inherited backgrounds.
+
+with `wraith.capabilities.themes` both calls work at any time, also from a callback while the assistant works or a page is open, and are drawn at once. they need no `wraith.schedule`, and a callback that only does this and notifies is never dropped as outdated. `wraith.config.get("themes")` holds every palette by its name, those of `config.yaml` and of packages alike, and `wraith.config.get("theme")` the chosen name, which may be one that nobody has registered yet. the event `config_changed` names `theme`, and a palette as `themes.night`.
+
+only `theme.use` in `init.lua` or in the setup of a package stands over the theme the user saved. registering does not, so a package that brings palettes registers them and leaves the choice to the user. palettes from lua are never written to `config.yaml`. `save` is for a callback, where the user chose something: while the configuration loads it is an error.
+
+a theme nobody has registered is no error: wraith draws in the terminal's own colors and says so once, a second after the packages have loaded. a manager that loads more packages later passes `{ starting = true }` as second argument of `wraith.plugins.required`, and declares again without it when it is through; the notice waits for that. `wraith.capabilities.plugins_starting` says that this is understood.
+
+fonts and numerical opacity remain properties of the host terminal.
 
 ## mappings and commands
 

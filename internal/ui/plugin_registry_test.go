@@ -72,7 +72,7 @@ end)`)
 				if m.Result.Manifest == nil {
 					t.Fatal("registration did not publish a manifest")
 				}
-				m.Result.Manifest.Config.Theme = "missing-theme"
+				m.Result.Manifest.Config.KeyTimeout = 1
 			}
 			a.Update(m)
 			if len(a.pluginCommands("late")) != 0 {

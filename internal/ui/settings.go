@@ -118,6 +118,9 @@ func (a *App) change(key, value string) tea.Cmd {
 	}
 
 	a.notice = "saved " + key + " = " + value
+	if key == "theme" && !a.themeKnown(c.Theme) {
+		a.sayMissingTheme()
+	}
 
 	if strings.HasPrefix(key, "providers") {
 		a.notice = "saved provider settings"

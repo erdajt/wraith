@@ -77,7 +77,7 @@ func TestPublicCleanupRejectsChangedWorkspace(t *testing.T) {
 	}{
 		{"session", func(a *App) { a.Session.ID = "different-session" }},
 		{"focus", func(a *App) { a.focus = "chat" }},
-		{"configuration", func(a *App) { a.Config.Theme = "nord" }},
+		{"configuration", func(a *App) { a.Config.KeyTimeout++ }},
 	} {
 		t.Run(change.name, func(t *testing.T) {
 			a, call := publicCleanupFixture(t, `wraith.prompt.set("stale cleanup")`)

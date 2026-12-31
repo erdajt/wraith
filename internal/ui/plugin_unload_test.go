@@ -33,7 +33,7 @@ wraith.commands.create("cleaned", function() wraith.notify(tostring(cleaned)) en
 	if rejected.Result.Manifest == nil {
 		t.Fatal("unload did not publish its registration changes")
 	}
-	rejected.Result.Manifest.Config.Theme = "unknown-theme"
+	rejected.Result.Manifest.Config.KeyTimeout = 1
 	a.Update(rejected)
 	a.Update(a.runCommand("cleaned")())
 	if a.notice != "0" {

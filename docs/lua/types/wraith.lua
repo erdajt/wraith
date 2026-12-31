@@ -85,6 +85,8 @@ wraith.capabilities = {
 	plugins_identity = true,
 	plugins_official = true,
 	plugins_required = true,
+	plugins_starting = true,
+	themes = true,
 	ready_replay = true,
 	scheduling = true,
 	detached_scheduling = true,
@@ -366,9 +368,11 @@ function wraith.plugins.identity(module) end
 -- lists the packages this release ships as verified local checkouts, for a manager to declare by default.
 ---@return Wraith.OfficialPackage[] packages detached copies
 function wraith.plugins.official() end
--- says which packages have to be loaded before anything is sent. the last call of the package manager holds.
+-- says which packages have to be loaded before anything is sent, and whether others are still on their way. the last call
+-- of the package manager holds.
 ---@param packages Wraith.RequiredPackage[]
-function wraith.plugins.required(packages) end
+---@param options? { starting?: boolean }
+function wraith.plugins.required(packages, options) end
 -- requires a module with setup(options); optional teardown and returned cleanup are owned.
 ---@param module string
 ---@param options? table

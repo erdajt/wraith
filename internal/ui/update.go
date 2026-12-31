@@ -84,6 +84,7 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tick:
 		a.frame++
 		a.sendPictures()
+		a.noteTheme()
 		a.drainJobs()
 		a.unlend()
 		steps := []tea.Cmd{a.openHeld(false), a.readOutputs()}
@@ -121,8 +122,8 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				a.notice = m.Err.Error()
 			case retired != "":
 				a.notice = retired
-			default:
-				a.notice = "model loaded · ready"
+			case a.missingTheme.said == "" || !strings.HasSuffix(a.notice, a.missingTheme.said):
+				a.notice = modelReady
 			}
 
 			a.Config.Retired = ""

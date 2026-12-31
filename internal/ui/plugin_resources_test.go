@@ -68,7 +68,7 @@ end)`)
 }
 
 func TestLuaServiceRegistryHasIndependentKeymapGuard(t *testing.T) {
-	for _, change := range []string{"draft", "theme", "keymap"} {
+	for _, change := range []string{"draft", "setting", "keymap"} {
 		t.Run(change, func(t *testing.T) {
 			a := pluginFixture(t, `wraith.keymap.set("prompt.normal", "<F4>", "noop")
 wraith.timer.start(1, function()
@@ -80,8 +80,8 @@ end)`)
 			switch change {
 			case "draft":
 				a.Prompt.Set("still typing")
-			case "theme":
-				a.Config.Theme = "nord"
+			case "setting":
+				a.Config.KeyTimeout++
 			case "keymap":
 				a.Config.Keymaps = append(a.Config.Keymaps, a.Config.Keymaps...)
 				if len(a.Config.Keymaps) == 0 {

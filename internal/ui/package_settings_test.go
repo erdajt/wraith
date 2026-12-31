@@ -251,6 +251,7 @@ func TestASettingChosenMeanwhileIsKept(t *testing.T) {
 
 	for name, start := range map[string]func() tea.Cmd{"reload": a.reloadPlugins, "bare": a.dropPackages} {
 		a.runCommand("set packages.wide.mode slow")
+		a.runCommand("set theme phosphor")
 		a.loading, a.popup = false, nil
 		loaded := start()
 		if loaded == nil {
@@ -258,8 +259,9 @@ func TestASettingChosenMeanwhileIsKept(t *testing.T) {
 		}
 		reply := loaded().(pluginReloadMsg)
 		a.runCommand("set packages.wide.mode fast")
+		a.runCommand("set theme nord")
 		a.finishPluginReload(reply)
-		if got := a.Config.Packages["wide"]; got["mode"] != "fast" || kept(t, a)["wide"]["mode"] != "fast" {
+		if got := a.Config.Packages["wide"]; got["mode"] != "fast" || a.Config.Theme != "nord" || kept(t, a)["wide"]["mode"] != "fast" {
 			t.Fatalf("%s left %+v: %s", name, got, a.notice)
 		}
 

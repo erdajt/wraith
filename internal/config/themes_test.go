@@ -97,3 +97,17 @@ func TestAPaletteOfTheTerminalsColorsIsWhole(t *testing.T) {
 		t.Fatalf("inherited as %+v", p)
 	}
 }
+
+// TestAThemeNobodyHasIsNoError and is drawn in the terminal's colors, as no theme is.
+func TestAThemeNobodyHasIsNoError(t *testing.T) {
+	for _, name := range []string{"", "gone"} {
+		c := Default()
+		c.Theme = name
+		if err := c.Validate(); err != nil {
+			t.Fatal(err)
+		}
+		if p := c.Palette(); p.Accent != "6" || p.Variable != "2" || p.HintQuit != "1" || p.HintRefresh != "4" || p.Ink != "0" || p.UserBG != "" {
+			t.Errorf("%q is %+v", name, p)
+		}
+	}
+}

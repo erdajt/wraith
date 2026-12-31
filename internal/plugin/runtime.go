@@ -64,6 +64,7 @@ type Manifest struct {
 	PackageKeys    []keymap.Binding
 	Unready        string
 	Installing     bool
+	Starting       bool
 }
 
 type Effect struct {

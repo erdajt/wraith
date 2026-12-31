@@ -169,6 +169,7 @@ type App struct {
 	picturesOf             *plugin.Runtime
 	workingColors          [3]string
 	painted                paint
+	missingTheme           missingTheme
 	lastEmblem             emblemOrigin
 	handoff                *emblemHandoff
 	home                   *conversation

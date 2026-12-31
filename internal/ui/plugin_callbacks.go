@@ -52,9 +52,10 @@ type pluginCallbackRequest struct {
 }
 
 // configDigest identifies the settings a callback ran under; key mappings have their own digest, and nothing of the
-// workspace depends on the settings of packages.
+// workspace depends on the settings of packages or on the theme.
 func configDigest(c config.Config) [32]byte {
 	c.Keymaps, c.Packages = nil, nil
+	c.Theme, c.Themes = "", nil
 	data, _ := json.Marshal(c)
 	return sha256.Sum256(data)
 }
@@ -401,7 +402,7 @@ func (a *App) applyPluginResult(m pluginResultMsg) (command tea.Cmd) {
 		case "config":
 			var err error
 			next := *effect.Config
-			next.Packages = a.Config.Packages
+			next.Packages, next.Theme, next.Themes = a.Config.Packages, a.Config.Theme, a.Config.Themes
 			cmd, err = a.applyPluginConfig(next)
 			if err != nil {
 				a.notice = "lua config unchanged: " + err.Error()
@@ -514,6 +515,12 @@ func (a *App) applyQuietEffect(m *pluginResultMsg, effect plugin.Effect) bool {
 				a.notice = effect.Argument + " is not saved: " + err.Error()
 			}
 		}
+	case "theme.change":
+		if change, ok := effect.Data.(plugin.ThemeChange); ok {
+			if err := a.changeTheme(change); err != nil {
+				a.notice = "theme is not saved: " + err.Error()
+			}
+		}
 	case "status.set", "status.clear":
 		a.publishStatus(m.Runtime, effect)
 	case "standins.refresh":
@@ -551,10 +558,12 @@ func (a *App) pluginTarget() [32]byte {
 	return a.pluginTargetFor(a.inputReader())
 }
 
-// onlySays reports whether a callback has nothing but words for the user and news of the private values, which hold
-// whatever changed meanwhile.
+// onlySays reports whether a callback has nothing but words for the user, news of the private values and other colors,
+// which hold whatever changed meanwhile.
 func onlySays(effects []plugin.Effect) bool {
-	return len(effects) > 0 && !slices.ContainsFunc(effects, func(effect plugin.Effect) bool { return effect.Name != "notify" && effect.Name != "standins.refresh" })
+	return len(effects) > 0 && !slices.ContainsFunc(effects, func(effect plugin.Effect) bool {
+		return effect.Name != "notify" && effect.Name != "standins.refresh" && effect.Name != "theme.change"
+	})
 }
 
 // opensConversation reports whether an effect goes to a conversation by its id. it acts on nothing that is on screen, so

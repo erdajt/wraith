@@ -7,6 +7,9 @@ import (
 	"github.com/erdajt/wraith/internal/config"
 )
 
+// modelReady is the notice of a model that loaded without a word to add.
+const modelReady = "model loaded · ready"
+
 // keyed finds the part of a notice that names a key or a command to use next: "ctrl+c cancels", "press esc",
 // "/retry", ":w sends".
 var keyed = regexp.MustCompile(`^(press |then |or )?((ctrl|alt|shift)\+\S+|enter|esc|tab|space|:[a-z]+!?|/[a-z][a-z-]*)( |;|$)`)

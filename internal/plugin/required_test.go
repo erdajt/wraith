@@ -67,6 +67,22 @@ func TestNothingIsReadyWithoutWhatIsRequired(t *testing.T) {
 	}
 }
 
+// TestTheManagerSaysWhetherItStillLoads packages nothing waits for, until it declares again.
+func TestTheManagerSaysWhetherItStillLoads(t *testing.T) {
+	for source, starting := range map[string]bool{
+		``: false, `wraith.plugins.required({}, { starting = true })`: true,
+		`wraith.plugins.required({}, { starting = true }) wraith.plugins.required({})`: false,
+	} {
+		r, err := openRequiring(t, source)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if m := r.Manifest(); m.Starting != starting {
+			t.Errorf("%s: starting %t", source, m.Starting)
+		}
+	}
+}
+
 // TestADeclarationOfRequiredPackagesIsChecked takes no list that says two things at once, and none of a second package.
 func TestADeclarationOfRequiredPackagesIsChecked(t *testing.T) {
 	for source, want := range map[string]string{

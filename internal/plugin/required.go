@@ -18,10 +18,12 @@ type requirement struct {
 	Disabled   bool   `json:"disabled"`
 }
 
-// declaration is the list of a package manager. it goes with the package that made it.
+// declaration is the list of a package manager, and whether it still loads packages, required ones or others. it goes
+// with the package that made it.
 type declaration struct {
 	owner    string
 	packages []requirement
+	starting bool
 }
 
 const maxRequired = 128
@@ -38,6 +40,12 @@ func (e *engine) installRequired(plugins *lua.LTable) {
 		if len(list) > maxRequired {
 			L.RaiseError("required packages exceed %d", maxRequired)
 		}
+		var options struct {
+			Starting bool `json:"starting"`
+		}
+		if given := L.OptTable(2, nil); given != nil {
+			decodeTypedValue(L, given, &options)
+		}
 		for i, r := range list {
 			if r.Name == "" || len(r.Name) > 128 || slices.ContainsFunc(list[:i], func(other requirement) bool { return other.Name == r.Name }) {
 				L.RaiseError("a required package needs a name of its own of at most 128 bytes")
@@ -47,7 +55,7 @@ func (e *engine) installRequired(plugins *lua.LTable) {
 			}
 			list[i].Problem, _, _ = strings.Cut(r.Problem, "\n")
 		}
-		e.required = &declaration{e.owner, list}
+		e.required = &declaration{e.owner, list, options.Starting}
 		return 0
 	}))
 }
@@ -56,6 +64,7 @@ func (e *engine) installRequired(plugins *lua.LTable) {
 // because a package is still being installed.
 func (e *engine) judgeReady() {
 	e.manifest.Unready, e.manifest.Installing = "", false
+	e.manifest.Starting = e.required != nil && e.required.starting
 	if e.required == nil {
 		e.manifest.Unready = e.undeclared
 		return

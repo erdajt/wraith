@@ -10,7 +10,7 @@ import (
 	lua "github.com/yuin/gopher-lua"
 )
 
-// installConfig exposes detached settings, validated updates and custom palettes.
+// installConfig exposes detached settings and validated updates.
 func (e *engine) installConfig(api *lua.LTable) {
 	L := e.L
 	settings := L.SetFuncs(L.NewTable(), map[string]lua.LGFunction{
@@ -81,26 +81,6 @@ func (e *engine) installConfig(api *lua.LTable) {
 		},
 	})
 	api.RawSetString("config", settings)
-	api.RawSetString("theme", L.SetFuncs(L.NewTable(), map[string]lua.LGFunction{
-		"register": func(L *lua.LState) int {
-			name := L.CheckString(1)
-			if len(name) == 0 || len(name) > 80 {
-				L.RaiseError("theme name requires 1-80 bytes")
-			}
-			value, err := decodeValue(L.CheckTable(2))
-			if err != nil {
-				L.RaiseError("theme.register: %v", err)
-			}
-			themes := configValue(e.manifest.Config)["themes"].(map[string]any)
-			themes[name] = value
-			e.setConfig(L, "themes", themes)
-			return 0
-		},
-		"use": func(L *lua.LState) int {
-			e.setConfig(L, "theme", L.CheckString(1))
-			return 0
-		},
-	}))
 }
 
 // setConfig applies validated settings during setup or returns them in a runtime action batch.
@@ -122,8 +102,13 @@ func (e *engine) setConfig(L *lua.LState, path string, value any) {
 		}
 	} else {
 		e.putPackages(L, next)
+		if change, changed := themeChange(e.manifest.Config, next); changed {
+			e.putTheme(L, change)
+		}
 		next.Packages = e.manifest.Config.Packages
-		e.emit(L, Effect{Name: "config", Config: &next})
+		if path != "theme" && path != "themes" && !strings.HasPrefix(path, "themes.") {
+			e.emit(L, Effect{Name: "config", Config: &next})
+		}
 	}
 	if !slices.Equal(e.manifest.Config.Keymaps, next.Keymaps) {
 		e.syncOwnerBindings(next.Keymaps, e.owner)
