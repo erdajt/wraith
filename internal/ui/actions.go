@@ -63,6 +63,7 @@ func (a *App) builtinActions() map[string]action {
 			}
 			return a.edit("prompt", "", -1)
 		}},
+		"selection.pin": {"pin the selected text for this conversation", func(string) tea.Cmd { return a.pinSelection() }},
 		"focus.next": {"switch prompt and conversation focus", func(string) tea.Cmd {
 			a.chatCount, a.chatMotionPending, a.chatMotionCount = "", "", ""
 			a.chatG, a.chatZ = false, false

@@ -38,6 +38,10 @@ func (a *App) memoryCommand(name, arg string) tea.Cmd {
 			a.notice = "usage: /pin an exact fact for this chat"
 			return nil
 		}
+		if len(arg) > 64<<10 {
+			a.notice = "pin exceeds 64 kib"
+			return nil
+		}
 		a.Session.Pins = append(a.Session.Pins, arg)
 		a.persist("fact pinned verbatim")
 	case "unpin":

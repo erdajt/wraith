@@ -81,7 +81,7 @@ this is a modal editor, not a complete embedded neovim instance. macros, plugins
 | `/mode [blocks\|manual\|auto\|dangerous]` | show or choose how the assistant runs things |
 | `/pending` | open the approval or compaction question the assistant is waiting to ask |
 | `/instructions`, `/remember text` | persistent preferences across chats |
-| `/pin text`, `/pins`, `/unpin number` | exact per-chat facts; `e` edits and `d` removes in the pins picker |
+| `/pin text`, `/pins`, `/unpin number` | exact per-chat facts; `e` edits and `d` removes in the pins picker; [a key](keybindings.md#mode-specific-mappings) can pin a selection |
 | `/blocks`, `/history`, `/jobs` | code actions, the commands wraith has kept, and what runs or ended last |
 | `/background` | let the assistant go on without what it is waiting for, such as a long command |
 | `/undo` | put the files the assistant changed in its last turn back as they were; from the `quill` package |

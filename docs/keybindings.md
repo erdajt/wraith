@@ -191,7 +191,17 @@ editor modes use a surface and state, such as `prompt.insert`, `chat.normal` or 
 
 `key_timeout` is 50–5000 milliseconds. an exact mapping with longer children waits for another key, then runs at timeout. an unmatched sequence falls back to configured workspace bindings before reaching its original editor. fallback window chords keep their prefix across key presses; expired prefixes replay once. escape cancels a pending sequence. changing focus or installing new mappings discards pending keys. `ctrl+q` and `ctrl+c` remain direct quit/cancel fallbacks; control-c still interrupts a focused shell.
 
-window actions are `window.split_horizontal`, `window.split_vertical`, `window.left`, `window.down`, `window.up`, `window.right`, `window.next`, `window.close`, `window.only`, `window.equalize`, `window.grow_height`, `window.shrink_height`, `window.grow_width` and `window.shrink_width`. directional workspace actions are `focus.left`, `focus.down`, `focus.up` and `focus.right`; they include the shared prompt. the `message.jump` and `message.edit` actions take a message ID from the [workspace query](lua/workspace.md) to jump or open sent-prompt edit choices within the shown conversation. `window.focus_id` and `window.close_id` take the number of a window on the conversation. other workspace actions are `prompt.send`, `editor.open`, `focus.next`, `app.quit`, `app.quit_force`, `app.save_quit`, `window.close_force`, `operation.cancel` and `noop`. every listed slash command has a `command.NAME` action, including settings categories. bind `noop` to consume a sequence without running an operation.
+window actions are `window.split_horizontal`, `window.split_vertical`, `window.left`, `window.down`, `window.up`, `window.right`, `window.next`, `window.close`, `window.only`, `window.equalize`, `window.grow_height`, `window.shrink_height`, `window.grow_width` and `window.shrink_width`. directional workspace actions are `focus.left`, `focus.down`, `focus.up` and `focus.right`; they include the shared prompt. the `message.jump` and `message.edit` actions take a message ID from the [workspace query](lua/workspace.md) to jump or open sent-prompt edit choices within the shown conversation. `window.focus_id` and `window.close_id` take the number of a window on the conversation. `selection.pin` pins what is selected in the conversation or the draft, as `/pin` does, up to 64 kib. a touched command block is pinned whole and a [private variable](private-variables.md) as its reference. it has no key of its own:
+
+```yaml
+keymaps:
+  - {mode: chat.visual, keys: '<C-p>', action: selection.pin}
+  - {mode: prompt.visual, keys: '<C-p>', action: selection.pin}
+```
+
+map it in `chat.normal` as well for what you select with the mouse.
+
+other workspace actions are `prompt.send`, `editor.open`, `focus.next`, `app.quit`, `app.quit_force`, `app.save_quit`, `window.close_force`, `operation.cancel` and `noop`. every listed slash command has a `command.NAME` action, including settings categories. bind `noop` to consume a sequence without running an operation.
 
 Lua can register the same mappings with `wraith.keymap.set(mode, sequence, action_or_function, description)`. custom commands use `command.NAME` actions and appear in completion. see the [plugin API](plugins.md) and [runnable example](examples/lua/init.lua).
 

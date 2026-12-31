@@ -188,8 +188,7 @@ func (a *App) mapKey(k tea.KeyMsg, defaults, expired bool) tea.Cmd {
 		if match.Input != "" {
 			return a.typeInput(match.Input)
 		}
-		a.mouseSelection = nil
-		return a.runAction(match.Action, "")
+		return a.runMapped(match.Action)
 	}
 	if live && len(keys) > 1 {
 		a.reconcileShellKeys()
@@ -199,6 +198,14 @@ func (a *App) mapKey(k tea.KeyMsg, defaults, expired bool) tea.Cmd {
 		return a.dispatchKeys(queuedKeysMsg{Keys: keys, Owner: a.keyOwner(), Raw: true})
 	}
 	return a.replayKeys(keys, scope)
+}
+
+// runMapped runs the action of a key. a selection of the mouse ends before it, unless the action takes it.
+func (a *App) runMapped(action string) tea.Cmd {
+	if action != "selection.pin" {
+		a.mouseSelection = nil
+	}
+	return a.runAction(action, "")
 }
 
 // hintKeys shows what may follow the keys typed so far.
@@ -266,8 +273,7 @@ func (a *App) keymapTimeout(serial uint64) tea.Cmd {
 		if match.Input != "" {
 			return a.typeInput(match.Input)
 		}
-		a.mouseSelection = nil
-		return a.runAction(match.Action, "")
+		return a.runMapped(match.Action)
 	}
 	return a.dispatchKeys(queuedKeysMsg{Keys: keys, Owner: a.keyOwner(), Raw: defaults, Expired: true})
 }
