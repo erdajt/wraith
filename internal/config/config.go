@@ -149,7 +149,8 @@ func Load(path string) (Config, error) {
 // Read returns the text of a configuration file.
 func Read(path string) ([]byte, error) { return fsutil.ReadLimit(path, limit) }
 
-// Parse reads the text of a configuration over defaults, in the format selected by path, and validates it.
+// Parse reads the text of a configuration over defaults, in the format selected by path, and validates it. yaml without
+// any setting means the defaults.
 func Parse(b []byte, path string) (Config, error) {
 	c := Default()
 	if len(b) > limit {
@@ -180,7 +181,7 @@ func Parse(b []byte, path string) (Config, error) {
 		jd.DisallowUnknownFields()
 		d = jd
 	}
-	if err := d.Decode(&c); err != nil {
+	if err := d.Decode(&c); err != nil && !(written && err == io.EOF) {
 		if !bytes.Equal(b, read) {
 			err = errors.New(line.ReplaceAllString(err.Error(), ""))
 		}

@@ -94,6 +94,7 @@ func TestTheEditorSavesTheConfigurationAsItWasWritten(t *testing.T) {
 		"raised version":     {before: older, after: "version: 5\npackages: {wide: {width: 0.3}}\n", kept: older},
 		"changed meanwhile":  {before: mine, after: mine + "threads: 2\n", meanwhile: mine + "# more\n", refused: changed},
 		"removed meanwhile":  {before: mine, after: mine + "threads: 2\n", meanwhile: "gone", refused: changed},
+		"from only comments": {before: "# nothing yet\n", after: "# nothing yet\npackages: {wide: {width: 0.3}}\n"},
 		"unknown setting":    {before: mine, after: mine + "thread: 2\n", refused: "field thread not found"},
 		"no number":          {before: mine, after: mine + "context: -1\n", refused: "context must be"},
 		"value of a package": {before: mine, after: strings.Replace(mine, "0.7", "wide", 1), refused: "packages.wide.width"},

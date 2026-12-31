@@ -6,6 +6,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -365,5 +366,22 @@ func TestASettingAnOlderBuildWroteIsDroppedOnLoad(t *testing.T) {
 	}
 	if _, err := Load(path); err == nil {
 		t.Fatal("a setting no build wrote was accepted")
+	}
+}
+
+// TestAFileWithoutSettingsMeansTheDefaults and is left as it is.
+func TestAFileWithoutSettingsMeansTheDefaults(t *testing.T) {
+	for _, text := range []string{"", "\n", "# nothing yet\n# theme: nord\n", "---\n"} {
+		dir := t.TempDir()
+		if err := os.WriteFile(File(dir), []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		c, err := LoadDirectory(dir)
+		if err != nil || !reflect.DeepEqual(c, Default()) {
+			t.Errorf("%q: %v", text, err)
+		}
+		if kept, err := os.ReadFile(File(dir)); err != nil || string(kept) != text {
+			t.Errorf("%q became %q, %v", text, kept, err)
+		}
 	}
 }
