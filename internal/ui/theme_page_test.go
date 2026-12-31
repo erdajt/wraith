@@ -80,7 +80,9 @@ off[#off + 1] = { "file://%s/gone.wraith", config = true }
 	setup := `require("shroud").setup(off)`
 	ready := shipped(t, a, strings.Replace(only("themes"), setup, declared+setup, 1))
 	runWorkspace(t, a, ready, func(ctx context.Context, loop func(func() tea.Cmd)) error {
-		if err := settled(ctx, loop, func() bool { return a.Config.Palette().Accent == "#112233" && slices.Contains(offeredThemes(a), "dusk") }); err != nil {
+		if err := settled(ctx, loop, func() bool {
+			return a.Config.Palette().Accent == "#112233" && slices.Contains(offeredThemes(a), "dusk")
+		}); err != nil {
 			return fmt.Errorf("%w: %s", err, a.notice)
 		}
 		return nil
