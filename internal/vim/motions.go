@@ -50,10 +50,7 @@ func (b *Buffer) motion(key string, n int) (int, bool) {
 		case "0", "home":
 			b.Pos = b.lineStart(b.Pos)
 		case "^":
-			b.Pos = b.lineStart(b.Pos)
-			for b.Pos < b.lineEnd(b.Pos) && unicode.IsSpace(b.Text[b.Pos]) {
-				b.Pos++
-			}
+			b.Pos = b.firstWord(b.Pos)
 		case "$", "end":
 			b.Pos = max(b.lineStart(b.Pos), b.lineEnd(b.Pos)-1)
 		case "G":
@@ -103,6 +100,14 @@ func (b *Buffer) motion(key string, n int) (int, bool) {
 	end := b.Pos
 	b.clamp()
 	return end, true
+}
+
+// firstWord is the first place of the line around p that is not blank, or its end.
+func (b *Buffer) firstWord(p int) int {
+	for p = b.lineStart(p); p < len(b.Text) && b.Text[p] != '\n' && unicode.IsSpace(b.Text[p]); {
+		p++
+	}
+	return p
 }
 
 // moveVertical moves one line while retaining the column when the destination permits it.

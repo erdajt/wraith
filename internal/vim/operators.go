@@ -113,7 +113,7 @@ func (b *Buffer) pendingKey(key, text string, n int) bool {
 			b.applyMotion(op, min(len(b.Text), end+1))
 		default:
 			if known {
-				b.applyMotion(op, end)
+				b.applyUpTo(op, end)
 			}
 		}
 		return true
@@ -149,6 +149,20 @@ func (b *Buffer) linesOn(n int) int {
 func (b *Buffer) applyMotion(op string, end int) {
 	if end != b.Pos || op == "c" {
 		b.apply(op, min(b.Pos, end), max(b.Pos, end), false)
+	}
+}
+
+// applyUpTo applies an operator to a motion that may end at the start of a later line. it then stops before the break,
+// or takes whole lines when it began at or before the first word of its own.
+func (b *Buffer) applyUpTo(op string, end int) {
+	a, z := min(b.Pos, end), max(b.Pos, end)
+	switch {
+	case z != b.lineStart(z) || a >= z:
+		b.applyMotion(op, end)
+	case a <= b.firstWord(a) || op == ">" || op == "<":
+		b.applyLines(op, a, z-1)
+	default:
+		b.apply(op, a, z-1, false)
 	}
 }
 
