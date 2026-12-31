@@ -21,7 +21,7 @@ a prompt that begins like an assignment, `SERVICE_HOST=app.example.test`, create
 
 `/env` opens a page with local values; enter shows what the assistant is told of the one under the cursor, `n` or `e` opens the configured editor, `d` removes a binding, and `g` chooses the scope. the keys are [settings](configuration.md): `packages.veil.edit_key`, `new_key`, `remove_key` and `scope_key`, read when the package loads.
 
-choose where a new binding is kept in `/settings.packages`, or directly:
+choose where a new binding is kept in `/settings`, or directly:
 
 ```text
 /set packages.veil.scope conversation

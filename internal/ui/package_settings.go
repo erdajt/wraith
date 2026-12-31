@@ -111,11 +111,9 @@ func settingChoices(s plugin.Setting) []string {
 	return choices
 }
 
-// packageSettings lists the settings of the loaded packages, and what config.yaml holds for one that has no such
-// setting.
-func (a *App) packageSettings() (defined, unknown []string) {
+// unknownSettings lists what config.yaml holds for a loaded package that has no such setting.
+func (a *App) unknownSettings() (unknown []string) {
 	for _, s := range a.pluginManifest.Settings {
-		defined = append(defined, s.Path())
 		for name := range a.Config.Packages[s.Package] {
 			path := "packages." + s.Package + "." + name
 			if _, found := a.packageSetting(path); !found && !slices.Contains(unknown, path) {
@@ -123,9 +121,8 @@ func (a *App) packageSettings() (defined, unknown []string) {
 			}
 		}
 	}
-	slices.Sort(defined)
 	slices.Sort(unknown)
-	return defined, unknown
+	return unknown
 }
 
 // observeConfig tells packages which settings changed since they were told last, and which of theirs the user chose,

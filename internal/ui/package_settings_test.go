@@ -21,8 +21,8 @@ package.preload.wide = function() return { setup = function(options)
  wraith.settings.define("width", { default = 0.5, description = "how wide it is" })
  wraith.settings.define("mode", { default = "slow", values = { "slow", "fast" }, given = options and options.mode })
  wraith.settings.define("loud", { default = false })
- wraith.settings.define("names", { default = {} })
- wraith.settings.define("title", { default = "" })
+ wraith.settings.define("names", { default = {}, section = "of a later wraith" })
+ wraith.settings.define("title", { default = "", section = "terminals" })
  wraith.commands.create("adjust", function(ctx)
   wraith.config.set("packages.wide.width", tonumber(ctx.argument:match("%S+")), { save = ctx.argument:match("save") ~= nil })
  end, "change the width", { arguments = true })
@@ -89,8 +89,14 @@ func TestTheUserChoosesTheSettingOfAPackage(t *testing.T) {
 	for _, i := range a.popup.Items {
 		rows = append(rows, i.Label+" "+i.Detail)
 	}
-	if got := strings.Join(rows, "\n"); !strings.Contains(got, `packages.wide.mode "fast"`) || !strings.Contains(got, "packages.wide.witdh no setting of this package") || strings.Contains(got, "gone") {
+	if got := strings.Join(rows, "\n"); !strings.Contains(got, `wide · mode "fast"`) || !strings.Contains(got, "packages.wide.witdh no setting of this package") || strings.Contains(got, "gone") || strings.Contains(got, "title") || !strings.Contains(got, "wide · names") {
 		t.Fatal(got)
+	}
+
+	// a section holds what packages add to it behind the settings of wraith.
+	a.runCommand("settings.terminals")
+	if own := a.popup.Items[len(a.popup.Items)-2]; own.Label != "wide · title" || own.Value != "packages.wide.title" || own.Detail != `"5"` {
+		t.Fatalf("%+v", a.popup.Items)
 	}
 	a.settingMenu("packages.wide.loud")
 	if a.popup.Kind != "value" || len(a.popup.Items) != 2 || a.popup.Items[0].Value != "packages.wide.loud=true" {
@@ -128,7 +134,7 @@ func TestWhatInitLuaGivesAPackageWins(t *testing.T) {
 		t.Fatalf("%+v", a.Config.Packages)
 	}
 	a.runCommand("settings.packages")
-	if i := slices.IndexFunc(a.popup.Items, func(i item) bool { return i.Label == "packages.wide.mode" }); i < 0 || !strings.Contains(a.popup.Items[i].Detail, "init.lua on reload") {
+	if i := slices.IndexFunc(a.popup.Items, func(i item) bool { return i.Value == "packages.wide.mode" }); i < 0 || !strings.Contains(a.popup.Items[i].Detail, "init.lua on reload") {
 		t.Fatalf("%+v", a.popup.Items)
 	}
 }

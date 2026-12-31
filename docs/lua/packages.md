@@ -162,7 +162,7 @@ end
 local width = wraith.config.get("packages.notes.width")
 ```
 
-the setting is `packages.notes.width` in `config.yaml`, for the package `notes`: Shroud calls a package after its `name` or its repository, without `.wraith`, and gives other characters than letters, digits, `-` and `_` as `-`. a package loaded by hand gets the name with `wraith.plugins.load("mine.notes", options, { name = "notes" })`, or is called as its module when that has no dots. two loaded packages cannot have the same name: the second does not load, and `name` in its declaration gives it another. the user finds it in `/settings.packages` once the package is loaded, with its `description` as help, and changes it with `/set packages.notes.width 0.6`.
+the setting is `packages.notes.width` in `config.yaml`, for the package `notes`: Shroud calls a package after its `name` or its repository, without `.wraith`, and gives other characters than letters, digits, `-` and `_` as `-`. a package loaded by hand gets the name with `wraith.plugins.load("mine.notes", options, { name = "notes" })`, or is called as its module when that has no dots. two loaded packages cannot have the same name: the second does not load, and `name` in its declaration gives it another. the user finds it in `/settings` once the package is loaded, with its `description` as help, and changes it with `/set packages.notes.width 0.6`.
 
 | option | meaning |
 | --- | --- |
@@ -170,6 +170,9 @@ the setting is `packages.notes.width` in `config.yaml`, for the package `notes`:
 | `values` | the values there are, offered as a list. a setting that is true or false has them already |
 | `given` | what `init.lua` handed to the package, such as an entry of `opts` in Shroud. it wins over `config.yaml`, as other settings of `init.lua` do |
 | `description` | what the setting does |
+| `section` | the page of `/settings` that shows it among those of wraith: `model`, `execution`, `context`, `appearance`, `terminals` or `keys` |
+
+a setting in a section is listed there by package and name, such as `notes · width`. one without a section, or with one this wraith does not know, is in `/settings.packages`. an older wraith refuses the option, so a package that also runs there asks first: `section = wraith.capabilities.settings_sections and "appearance" or nil`.
 
 `wraith.config.setup` may set settings of packages beside others. in `init.lua` they may be of a package that loads later; in a callback the package has to be loaded.
 

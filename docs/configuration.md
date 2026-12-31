@@ -64,7 +64,7 @@ context accepts any positive integer representable by the binary. model architec
 | `packages.statusline.latest_prompt` | `true` | show your latest prompt below the header while the assistant works; click it to go there |
 | `packages.veil.scope` | `directory` | where a new [private variable](private-variables.md) is kept: `conversation`, `directory` or `global`; the ones there are stay where they are |
 | `packages.veil.edit_key`, `new_key`, `remove_key`, `scope_key` | `e`, `n`, `d`, `g` | the keys on the page of `/env`; empty for none |
-| `packages.<name>.<setting>` | set by the package | what an installed package lets you choose. `/settings.packages` lists the settings of the loaded packages, and `/set` changes one also while the assistant works. values of a package that is not loaded stay in the file unread |
+| `packages.<name>.<setting>` | set by the package | what an installed package lets you choose. `/settings` lists the settings of the loaded packages in the section each belongs to, or under packages, and `/set` changes one also while the assistant works. values of a package that is not loaded stay in the file unread |
 | `clipboard` | `[wl-copy]` | clipboard executable and arguments; empty disables external copying |
 | `leader` | `space` | prefix for command hints |
 | `bindings` / `keys` | see example | leader sequences and direct action bindings |
@@ -136,7 +136,7 @@ the active provider/model capacity is special: `/set context` saves a model-spec
 
 settings are applied after validation. shell executable, initial directory, environment and scrollback changes take effect when a shell starts; restart a running one to apply them. the size and the keys of the shells change at once; a new `packages.rift.share_key` holds from the next text that is read. approved jobs retain the launch settings shown at approval. changing a default does not rewrite past sessions or migrate variable files.
 
-settings under `packages` belong to the package they name, which says what they accept; `/settings.packages` lists them. an option you give a package in `init.lua` holds at every start, whatever the file says.
+settings under `packages` belong to the package they name, which says what they accept; `/settings` lists them. an option you give a package in `init.lua` holds at every start, whatever the file says.
 
 these settings moved to packages in version 5:
 

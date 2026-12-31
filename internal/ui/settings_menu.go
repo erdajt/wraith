@@ -18,7 +18,7 @@ func (a *App) settingsMenu() tea.Cmd {
 		{"appearance", "category.appearance", "themes, transparency, thinking, mouse"},
 		{"terminals", "category.terminals", "colors, scrollback, shell"},
 		{"keys and editor", "category.keys", "leader, command bindings, editor"},
-		{"packages", "category.packages", "the mode, and what else the packages let you choose"},
+		{"packages", "category.packages", "what else the packages let you choose"},
 		{"all settings", "edit", "config.yaml"},
 	}}
 	return nil
@@ -34,8 +34,6 @@ func (a *App) settingsCategory(category string) {
 		"terminals":  {"terminal.background", "terminal.foreground", "terminal.scrollback", "terminal.directory", "shell"},
 		"keys":       {"leader", "bindings", "keys", "keymaps", "key_timeout", "escape_cancels", "editor", "clipboard"},
 	}
-	defined, unknown := a.packageSettings()
-	groups["packages"] = defined
 	data := settingValues(a.Config)
 	items := []item{}
 	for _, key := range groups[category] {
@@ -46,22 +44,34 @@ func (a *App) settingsCategory(category string) {
 		if key == "providers" {
 			b = []byte("edit provider profiles and credentials")
 		}
-		detail := string(b)
-		for _, overridden := range a.pluginManifest.Overridden {
-			if key == overridden || strings.HasPrefix(key, overridden+".") || strings.HasPrefix(overridden, key+".") {
-				detail += " · init.lua on reload"
-				break
-			}
-		}
-		items = append(items, item{Label: key, Value: key, Detail: detail})
+		items = append(items, item{Label: key, Value: key, Detail: string(b) + a.overridden(key)})
 	}
+
+	for _, s := range a.pluginManifest.Settings {
+		_, known := groups[s.Section]
+		if s.Section == category || !known && category == "packages" {
+			b, _ := json.Marshal(settingAt(data, s.Path()))
+			items = append(items, item{s.Package + " · " + s.Name, s.Path(), string(b) + a.overridden(s.Path())})
+		}
+	}
+	slices.SortStableFunc(items[len(groups[category]):], func(x, y item) int { return strings.Compare(x.Label, y.Label) })
 	if category == "packages" {
-		for _, path := range unknown {
+		for _, path := range a.unknownSettings() {
 			items = append(items, item{path, "edit", "no setting of this package · edit config.yaml"})
 		}
 	}
 	items = append(items, item{"edit config.yaml", "edit", "all values, custom palettes and key bindings"})
 	a.popup = &menu{Kind: "settings", Title: "settings · " + category, Hints: "e edits config.yaml", Items: items}
+}
+
+// overridden is what a row says of a setting that init.lua sets again.
+func (a *App) overridden(key string) string {
+	for _, set := range a.pluginManifest.Overridden {
+		if key == set || strings.HasPrefix(key, set+".") || strings.HasPrefix(set, key+".") {
+			return " · init.lua on reload"
+		}
+	}
+	return ""
 }
 
 // settingAt is the value of a setting among those of a configuration.

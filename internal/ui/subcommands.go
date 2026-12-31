@@ -10,7 +10,7 @@ var subcommands = map[string][]commandSpec{
 		{"settings.appearance", "themes, transparency, thinking and mouse", false, own},
 		{"settings.terminals", "pane geometry, colors and shell", false, own},
 		{"settings.keys", "leader, bindings and editor", false, own},
-		{"settings.packages", "what the installed packages let you choose", false, own},
+		{"settings.packages", "what else the installed packages let you choose", false, own},
 	},
 }
 

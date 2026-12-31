@@ -13,9 +13,9 @@ import (
 
 // Setting is something a package lets the user choose. the default stands as long as nobody chose.
 type Setting struct {
-	Package, Name, Description, Owner string
-	Default                           any
-	Values                            []any
+	Package, Name, Description, Section, Owner string
+	Default                                    any
+	Values                                     []any
 }
 
 // SettingChange is the new value of a package's setting, and whether config.yaml keeps it.
@@ -111,6 +111,8 @@ func (e *engine) installSettings(api *lua.LTable) {
 					s.Values, _ = settingValue(L, value).([]any)
 				case "description":
 					decodeTypedValue(L, value, &s.Description)
+				case "section":
+					decodeTypedValue(L, value, &s.Section)
 				default:
 					L.RaiseError("unknown option of a setting: %s", key.String())
 				}

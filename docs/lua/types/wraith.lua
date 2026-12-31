@@ -178,6 +178,7 @@ wraith.capabilities = {
 	row_details = true,
 	requests_before = true,
 	package_settings = true,
+	settings_sections = true,
 	plugins_named = true,
 	gate_hidden = true,
 	gate_edits = true,

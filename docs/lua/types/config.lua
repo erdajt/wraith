@@ -200,6 +200,7 @@ function wraith.config.setup(settings) end
 ---@field values? (string|number|boolean)[]
 ---@field given? Wraith.SettingValue
 ---@field description? string
+---@field section? 'model'|'execution'|'context'|'appearance'|'terminals'|'keys'|string where the user finds it
 
 ---@class Wraith.SettingsAPI
 wraith.settings = wraith.settings or {}
