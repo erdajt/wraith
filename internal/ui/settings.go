@@ -22,14 +22,15 @@ func (a *App) set(key, value string) tea.Cmd {
 	return a.later("set "+key, said, false, func() tea.Cmd { return a.change(key, value) })
 }
 
-// holder gives the group a setting is in and its name there, or no group where there is no such setting.
+// holder gives the group a setting is in and its name there, or no group where there is no such setting. any sequence of
+// keys can be a setting of bindings.
 func holder(values map[string]any, key string) (map[string]any, string) {
 	parts := strings.Split(key, ".")
 	name := parts[len(parts)-1]
 	for _, part := range parts[:len(parts)-1] {
 		values, _ = values[part].(map[string]any)
 	}
-	if _, there := values[name]; !there {
+	if _, there := values[name]; !there && (len(parts) != 2 || parts[0] != "bindings") {
 		return nil, name
 	}
 	return values, name
@@ -70,11 +71,7 @@ func (a *App) change(key, value string) tea.Cmd {
 	if err := json.Unmarshal([]byte(value), &decoded); err != nil {
 		decoded = value
 	}
-	before := a.Config
-	if on, ok := decoded.(bool); ok && key == "default_bindings" {
-		before = before.UseDefaultBindings(on)
-	}
-	b, _ := json.Marshal(before)
+	b, _ := json.Marshal(a.Config)
 	var data map[string]any
 	_ = json.Unmarshal(b, &data)
 
@@ -95,7 +92,6 @@ func (a *App) change(key, value string) tea.Cmd {
 		return nil
 	}
 
-	c.ChangedBindings(before, key)
 	if err := c.Validate(); err != nil {
 		a.notice = err.Error()
 		return nil

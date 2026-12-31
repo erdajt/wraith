@@ -267,6 +267,7 @@ func TestLeaderKeysAreAddedToTheDefaultsOrReplaceThem(t *testing.T) {
 		"bindings:\n  x y: settings # mine\n":                        {added: "x y=settings m=model c c=compact"},
 		"version: 7\nbindings:\n  m: provider\n":                     {added: "m=provider s=settings"},
 		"bindings:\n  c: compact\n":                                  {added: "c=compact m=model", gone: "c c,c n,c s,c e,c a"},
+		"bindings:\n  c c: compact # as ever\n  c: compact\n":        {added: "c=compact", gone: "c c,c n"},
 		"bindings:\n  s a: settings.appearance\n":                    {added: "s a=settings.appearance", gone: "s"},
 		"bindings:\n  t: false\n  p:\n  h: ''\n":                     {added: "m=model", gone: "t,p,h"},
 		"default_bindings: false\nbindings:\n  b: blocks\n":          {added: "b=blocks", only: 1},
@@ -286,18 +287,19 @@ func TestLeaderKeysAreAddedToTheDefaultsOrReplaceThem(t *testing.T) {
 			t.Errorf("%q: %v", text, err)
 			continue
 		}
+		keys := c.LeaderBindings()
 		for _, entry := range regexp.MustCompile(`(\S(?: \S)?)=(\S+)`).FindAllStringSubmatch(want.added, -1) {
-			if c.Bindings[entry[1]] != entry[2] {
-				t.Errorf("%q: %s is %q", text, entry[1], c.Bindings[entry[1]])
+			if keys[entry[1]] != entry[2] {
+				t.Errorf("%q: %s is %q", text, entry[1], keys[entry[1]])
 			}
 		}
 		for _, sequence := range strings.Split(want.gone, ",") {
-			if _, there := c.Bindings[sequence]; there {
+			if _, there := keys[sequence]; there {
 				t.Errorf("%q kept %s", text, sequence)
 			}
 		}
-		if want.only > 0 && len(c.Bindings) != want.only {
-			t.Errorf("%q has %v", text, c.Bindings)
+		if want.only > 0 && len(keys) != want.only {
+			t.Errorf("%q has %v", text, keys)
 		}
 
 		c.Theme = "ice"
@@ -306,8 +308,8 @@ func TestLeaderKeysAreAddedToTheDefaultsOrReplaceThem(t *testing.T) {
 		}
 		saved, _ := os.ReadFile(path)
 		again, err := Load(path)
-		if err != nil || !maps.Equal(again.Bindings, c.Bindings) || strings.Contains(text, "# mine") != strings.Contains(string(saved), "# mine") {
-			t.Errorf("%q was saved as %q with %v: %v", text, saved, again.Bindings, err)
+		if err != nil || !maps.Equal(again.LeaderBindings(), keys) || strings.Contains(text, "# mine") != strings.Contains(string(saved), "# mine") {
+			t.Errorf("%q was saved as %q with %v: %v", text, saved, again.LeaderBindings(), err)
 		}
 	}
 

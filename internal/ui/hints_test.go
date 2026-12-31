@@ -108,6 +108,7 @@ func TestPickerAndHelpHintsUseActionColors(t *testing.T) {
 				a.popup.Index = len(a.popup.Items) - 1
 				want["normal: q · "+a.Config.Keys["quit"]] = p.HintQuit
 			case "leader":
+				a.Config.DefaultBindings = false
 				a.Config.Bindings = map[string]string{"x": "quit", "c": "cancel", "r": "retry"}
 				a.openLeader("")
 				want["x"], want["c"], want["r"] = p.HintQuit, p.HintCancel, p.HintRefresh

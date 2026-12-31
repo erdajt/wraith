@@ -105,7 +105,7 @@ type Paths struct{ Config, Data, Cache string }
 
 // Default returns the application's default configuration.
 func Default() Config {
-	return Config{EscapeCancels: true, Titles: true, KeyTimeout: 750, Keymaps: []keymap.Binding{}, Provider: "ollama", Providers: DefaultProviders(), Packages: map[string]map[string]any{}, Clipboard: []string{"wl-copy"}, Appearance: Appearance{PromptBorder: true, ActivityShine: true, UserHighlight: true, MouseAutoCopy: true, HeaderModel: "auto", Background: "theme", Mouse: true, MouseScrollLines: 3, PreviewLines: 3}, Execution: Execution{FileHistoryBytes: 16 << 20, FileHistoryRecords: 128, CaptureBytes: 8 << 20, TailBytes: 64 << 10, MaxJobs: 4, ToolCalls: 150, OutputContext: 8192}, Leader: "space", Bindings: DefaultBindings(), DefaultBindings: true, AutoStart: true, Version: 7, Host: "http://127.0.0.1:11434", Model: DefaultModel,
+	return Config{EscapeCancels: true, Titles: true, KeyTimeout: 750, Keymaps: []keymap.Binding{}, Provider: "ollama", Providers: DefaultProviders(), Packages: map[string]map[string]any{}, Clipboard: []string{"wl-copy"}, Appearance: Appearance{PromptBorder: true, ActivityShine: true, UserHighlight: true, MouseAutoCopy: true, HeaderModel: "auto", Background: "theme", Mouse: true, MouseScrollLines: 3, PreviewLines: 3}, Execution: Execution{FileHistoryBytes: 16 << 20, FileHistoryRecords: 128, CaptureBytes: 8 << 20, TailBytes: 64 << 10, MaxJobs: 4, ToolCalls: 150, OutputContext: 8192}, Leader: "space", Bindings: Bindings{}, DefaultBindings: true, AutoStart: true, Version: 7, Host: "http://127.0.0.1:11434", Model: DefaultModel,
 		Threads: 6, Temperature: 0.3, Thinking: "auto",
 		Editor: []string{"nvim"}, Shell: []string{"zsh", "-i"}, KeepAlive: "2m", Timeout: "10m",
 		Terminal: Terminal{Background: "inherit", Foreground: "inherit", Scrollback: 5000},
@@ -171,7 +171,6 @@ func parse(b []byte, path string, modern bool) (Config, error) {
 	if err := yaml.Unmarshal(b, &fields); err != nil {
 		return c, fmt.Errorf("config: %w", err)
 	}
-	c.Bindings = nil
 
 	written, read := isYAML(path), b
 	b, err := withoutRetired(b, fields, written)
@@ -205,8 +204,15 @@ func parse(b []byte, path string, modern bool) (Config, error) {
 	if modern {
 		c.Modernize()
 	}
-	_, own := fields["bindings"]
-	c.layBindings(modern && own && before < 7)
+	if c.Bindings == nil {
+		c.Bindings = Bindings{}
+	}
+	// the sequences of an older file were all there were, so one that lacks a default keeps none.
+	if _, own := fields["bindings"]; own && modern && before < 7 {
+		for sequence := range DefaultBindings() {
+			c.DefaultBindings = c.DefaultBindings && c.Bindings[sequence] != ""
+		}
+	}
 	if _, explicit := fields["model"]; !explicit && c.Providers[c.Provider].Model != "" {
 		c.Model = c.Providers[c.Provider].Model
 	}
@@ -509,7 +515,6 @@ func Encode(c Config, path string) ([]byte, error) {
 	if !isYAML(path) {
 		return json.MarshalIndent(c, "", "  ")
 	}
-	c.Bindings = c.withRemoved()
 	node, err := asNode(c)
 	if err != nil {
 		return nil, err

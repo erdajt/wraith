@@ -185,7 +185,7 @@ keys:
 - `false`, or no command, removes the default: `t: false`
 - `default_bindings: false` leaves only your own
 
-a line that is only deleted from the file is a default again. before version 7 of `config.yaml` the map replaced the default ones; a file of an earlier version that lacks some of them gets `default_bindings: false`, so its keys stay as they were. a file without `version` counts as current.
+`/set bindings.t false` changes a single one, also of the defaults. `/settings` and `wraith.config.get("bindings")` show what you wrote, without the defaults under it. a line that only repeats a default, as wraith once wrote them all into the file, makes room for a sequence of yours like the default itself, and is a default again when you delete it. before version 7 of `config.yaml` the map replaced the default ones; a file of an earlier version that lacks some of them gets `default_bindings: false`, so its keys stay as they were. a file without `version` counts as current.
 
 a package's own leader key stays where your map leaves room for it. spaces separate sequence keys. two of your own where one begins the other are rejected. `keys` maps named actions to terminal key strings; see the [complete defaults](config.example.yaml) for every action. use native editor mappings below to remap vim motions.
 

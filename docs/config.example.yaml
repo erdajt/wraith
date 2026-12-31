@@ -124,19 +124,7 @@ execution:
     output_context: 8192
 themes: {}
 leader: space
-bindings:
-    c a: archives
-    c c: compact
-    c e: edit-response
-    c n: clear
-    c s: resume
-    e: edit
-    h: help
-    i: instructions
-    m: model
-    p: pins
-    s: settings
-    t: think
+bindings: {}
 default_bindings: true
 auto_start: true
 version: 7

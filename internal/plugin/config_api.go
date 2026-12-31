@@ -62,11 +62,7 @@ func (e *engine) installConfig(api *lua.LTable) {
 			if !ok {
 				L.RaiseError("config.setup requires named settings")
 			}
-			base := e.manifest.Config
-			if on, ok := object["default_bindings"].(bool); ok {
-				base = base.UseDefaultBindings(on)
-			}
-			e.setConfig(L, "", mergeValue(configValue(base), object))
+			e.setConfig(L, "", mergeValue(configValue(e.manifest.Config), object))
 			if e.setup {
 				var mark func(map[string]any, string)
 				mark = func(fields map[string]any, prefix string) {

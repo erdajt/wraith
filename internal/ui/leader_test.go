@@ -102,20 +102,21 @@ func TestLeaderKeysAreAddedReplacedAndRemoved(t *testing.T) {
 
 	a := pluginFixture(t, `wraith.config.setup({ bindings = { x = "blocks" } })`)
 	file := config.File(a.Paths.Config)
-	if err := os.WriteFile(file, []byte("# mine\nbindings:\n  b: blocks # often\n"), 0o600); err != nil {
+	if err := os.WriteFile(file, []byte("# mine\nbindings:\n  b: blocks # often\n  t: false # never\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	a.Config.Bindings["b"] = "blocks"
+	a.Config.Bindings["b"], a.Config.Bindings["t"] = "blocks", ""
+	const kept = "# mine\nbindings:\n  b: blocks # often\n  t: false # never\n"
 	for _, step := range []struct {
 		key, value string
 		want       map[string]string
 		written    string
 	}{
-		{"bindings.m", "false", map[string]string{"m": "", "b": "blocks", "x": "blocks", "s": "settings"}, "# mine\nbindings:\n  b: blocks # often\n  m: false\n"},
-		{"bindings.s", "provider", map[string]string{"m": "", "s": "provider"}, "# mine\nbindings:\n  b: blocks # often\n  m: false\n  s: provider\n"},
-		{"default_bindings", "false", map[string]string{"b": "blocks", "s": "provider", "c c": ""}, "# mine\nbindings:\n  b: blocks # often\n  m: false\n  s: provider\ndefault_bindings: false\n"},
-		{"default_bindings", "true", map[string]string{"b": "blocks", "s": "provider", "c c": "compact", "m": "model"}, "# mine\nbindings:\n  b: blocks # often\n  m: model\n  s: provider\ndefault_bindings: true\n"},
-		{"bindings", `{"g": "help"}`, map[string]string{"g": "help", "s": "settings", "b": ""}, ""},
+		{"bindings.m", "false", map[string]string{"m": "", "b": "blocks", "x": "blocks", "s": "settings"}, kept + "  m: false\n"},
+		{"bindings.m", "model", map[string]string{"m": "model", "t": ""}, kept + "  m: model\n"},
+		{"default_bindings", "false", map[string]string{"b": "blocks", "m": "model", "s": ""}, kept + "  m: model\ndefault_bindings: false\n"},
+		{"default_bindings", "true", map[string]string{"b": "blocks", "c c": "compact", "t": ""}, kept + "  m: model\ndefault_bindings: true\n"},
+		{"bindings", `{"c": "help"}`, map[string]string{"c": "help", "c c": "", "s": "settings", "b": ""}, "# mine\nbindings:\n  c: help\ndefault_bindings: true\n"},
 	} {
 		a.set(step.key, step.value)
 		if keys := a.leaderKeys(); !keysRun(keys, step.want) {

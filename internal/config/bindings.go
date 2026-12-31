@@ -32,10 +32,7 @@ func (b *Bindings) UnmarshalYAML(node *yaml.Node) error {
 }
 
 func (b *Bindings) take(given map[string]any) error {
-	*b = nil
-	if given != nil {
-		*b = Bindings{}
-	}
+	*b = Bindings{}
 	for sequence, value := range given {
 		command, words := value.(string)
 		if !words && value != nil && value != false {
@@ -51,9 +48,6 @@ func (b *Bindings) take(given map[string]any) error {
 
 // MarshalJSON writes a sequence without a command as false.
 func (b Bindings) MarshalJSON() ([]byte, error) {
-	if b == nil {
-		return []byte("null"), nil
-	}
 	said := make(map[string]any, len(b))
 	for sequence, command := range b {
 		said[sequence] = command
@@ -64,87 +58,30 @@ func (b Bindings) MarshalJSON() ([]byte, error) {
 	return json.Marshal(said)
 }
 
-// lay puts sequences over others: each replaces those it is, begins or goes on from.
-func (b Bindings) lay(over Bindings) Bindings {
-	laid := Bindings{}
-	for sequence, command := range b {
-		_, named := over[sequence]
-		if !named && command != "" && !over.conflicts(sequence) {
-			laid[sequence] = command
-		}
-	}
-	for sequence, command := range over {
-		if command != "" {
-			laid[sequence] = command
-		}
-	}
-	return laid
-}
-
-func (b Bindings) conflicts(sequence string) bool {
-	for other, command := range b {
-		if command != "" && (strings.HasPrefix(sequence+" ", other+" ") || strings.HasPrefix(other+" ", sequence+" ")) {
-			return true
-		}
-	}
-	return false
-}
-
-// layBindings puts the sequences of a file over the default ones. in an older file they were all there were, so one
-// that lacks a default keeps none.
-func (c *Config) layBindings(alone bool) {
-	defaults := Bindings(DefaultBindings())
-	if alone && !maps.Equal(defaults.lay(c.Bindings), Bindings{}.lay(c.Bindings)) {
-		c.DefaultBindings = false
-	}
-	if !c.DefaultBindings {
-		defaults = nil
-	}
-	c.Bindings = defaults.lay(c.Bindings)
-}
-
-// withRemoved names the default sequences that are not in use, as a file has to.
-func (c Config) withRemoved() Bindings {
-	written := maps.Clone(c.Bindings)
-	for sequence := range DefaultBindings() {
-		if c.DefaultBindings && !c.Bindings.conflicts(sequence) {
-			if written == nil {
-				written = Bindings{}
-			}
-			written[sequence] = ""
-		}
-	}
-	return written
-}
-
-// UseDefaultBindings puts the default sequences under those in use, or takes them away.
-func (c Config) UseDefaultBindings(use bool) Config {
-	defaults := Bindings(DefaultBindings())
-	if use && !c.DefaultBindings {
-		c.Bindings = defaults.lay(c.Bindings)
-	}
-	if !use && c.DefaultBindings {
-		c.Bindings = maps.Clone(c.Bindings)
-		maps.DeleteFunc(c.Bindings, func(sequence, command string) bool { return defaults[sequence] == command })
-	}
-	c.DefaultBindings = use
-	return c
-}
-
-// ChangedBindings settles the sequences of a configuration made from another by setting a path: a map of them goes over
-// the default ones, and a single one over those that were there.
-func (c *Config) ChangedBindings(before Config, path string) {
-	if path == "bindings" {
-		c.layBindings(false)
-		return
-	}
-	changed := Bindings{}
+// LeaderBindings returns the sequences in use: those of the user over the default ones, each in place of the defaults it
+// is, begins or goes on from. one that only repeats a default makes room as the default does.
+func (c Config) LeaderBindings() map[string]string {
+	defaults, bound := DefaultBindings(), map[string]string{}
 	for sequence, command := range c.Bindings {
-		if old, there := before.Bindings[sequence]; !there || old != command {
-			changed[sequence] = command
+		if command != "" && command != defaults[sequence] {
+			bound[sequence] = command
 		}
 	}
-	c.Bindings = c.Bindings.lay(changed)
+	own := slices.Collect(maps.Keys(bound))
+	for sequence, command := range defaults {
+		if said, named := c.Bindings[sequence]; named && said != command || !named && !c.DefaultBindings {
+			continue
+		}
+		if !slices.ContainsFunc(own, func(other string) bool { return Overlap(sequence, other) }) {
+			bound[sequence] = command
+		}
+	}
+	return bound
+}
+
+// Overlap reports whether two sequences are the same or one begins the other.
+func Overlap(left, right string) bool {
+	return strings.HasPrefix(left+" ", right+" ") || strings.HasPrefix(right+" ", left+" ")
 }
 
 // DefaultBindings returns the default leader sequences and their actions.
@@ -194,21 +131,24 @@ func ValidSequence(sequence string) error {
 	return nil
 }
 
-// validateBindings checks key sequences, nonempty actions and prefix conflicts.
+// validateBindings checks key sequences, actions and prefix conflicts.
 func (c Config) validateBindings() error {
 	if c.Leader != "space" && utf8.RuneCountInString(c.Leader) != 1 {
 		return fmt.Errorf("leader must be space or one character")
 	}
 
 	for sequence, command := range c.Bindings {
-		if strings.TrimSpace(command) == "" {
+		if command != "" && strings.TrimSpace(command) == "" {
 			return fmt.Errorf("invalid command binding: %q", sequence)
 		}
 		if err := ValidSequence(sequence); err != nil {
 			return err
 		}
 
-		for other := range c.Bindings {
+	}
+	bound := c.LeaderBindings()
+	for sequence := range bound {
+		for other := range bound {
 			if strings.HasPrefix(other, sequence+" ") {
 				return fmt.Errorf("binding %q conflicts with prefix of %q", sequence, other)
 			}

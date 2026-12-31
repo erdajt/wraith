@@ -63,7 +63,7 @@
 ---@field execution Wraith.Execution
 ---@field themes table<string, Wraith.Palette>
 ---@field leader string
----@field bindings table<string, string>
+---@field bindings table<string, string|false>
 ---@field default_bindings boolean
 ---@field auto_start boolean
 ---@field version integer

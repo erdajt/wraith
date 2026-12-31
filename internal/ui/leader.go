@@ -1,24 +1,23 @@
 package ui
 
 import (
-	"maps"
 	"sort"
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/erdajt/wraith/internal/config"
 )
 
 // leaderKeys are the user's sequences and those packages ask for with a command, where the user's leave room for them.
 func (a *App) leaderKeys() map[string]string {
-	bound := map[string]string{}
-	maps.Copy(bound, a.Config.Bindings)
+	bound := a.Config.LeaderBindings()
 	for _, entry := range a.pluginManifest.CommandCatalog {
 		if entry.Leader == "" || entry.Binding.LookupName != entry.Binding.Name {
 			continue
 		}
 		taken := false
 		for sequence := range bound {
-			taken = taken || strings.HasPrefix(sequence+" ", entry.Leader+" ") || strings.HasPrefix(entry.Leader+" ", sequence+" ")
+			taken = taken || config.Overlap(sequence, entry.Leader)
 		}
 		if !taken {
 			bound[entry.Leader] = entry.Binding.Name
