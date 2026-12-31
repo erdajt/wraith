@@ -265,7 +265,7 @@ func (a *App) finishPluginReload(m pluginReloadMsg) tea.Cmd {
 		return nil
 	}
 	old := a.plugins
-	a.plugins, a.pluginManifest = m.Runtime, manifest
+	a.plugins, a.pluginManifest, a.themeRead = m.Runtime, manifest, themeRead{}
 	a.withhold(manifest.Unready)
 	installed = true
 	if old != nil {

@@ -22,7 +22,7 @@ func TestTheThemePageShowsUsesAndDropsATheme(t *testing.T) {
 	ready := shipped(t, a, only("themes")+`
 wraith.theme.register("nord", { bg = "#000000", fg = "#ffffff", muted = "#888888", accent = "#112233", second = "#445566", border = "#333333", warn = "#ffaa00" })
 `)
-	if first := a.Config.Palette().BG; first != "#232136" {
+	if first := a.palette().BG; first != "#232136" {
 		t.Fatalf("the first frame is not drawn in the chosen theme: %q", first)
 	}
 	shown := func(text string) func() bool {
@@ -47,7 +47,7 @@ wraith.theme.register("nord", { bg = "#000000", fg = "#ffffff", muted = "#888888
 			a.feedInput("jjj")
 			return a.key(tea.KeyMsg{Type: tea.KeyEnter})
 		})
-		if err := settled(ctx, loop, func() bool { return a.Config.Theme == "nord" && a.Config.Palette().Accent == "#112233" }); err != nil {
+		if err := settled(ctx, loop, func() bool { return a.Config.Theme == "nord" && a.palette().Accent == "#112233" }); err != nil {
 			return fmt.Errorf("%w: %s", err, a.notice)
 		}
 		loop(func() tea.Cmd {
@@ -81,7 +81,7 @@ off[#off + 1] = { "file://%s/gone.wraith", config = true }
 	ready := shipped(t, a, strings.Replace(only("themes"), setup, declared+setup, 1))
 	runWorkspace(t, a, ready, func(ctx context.Context, loop func(func() tea.Cmd)) error {
 		if err := settled(ctx, loop, func() bool {
-			return a.Config.Palette().Accent == "#112233" && slices.Contains(offeredThemes(a), "dusk")
+			return a.palette().Accent == "#112233" && slices.Contains(offeredThemes(a), "dusk")
 		}); err != nil {
 			return fmt.Errorf("%w: %s", err, a.notice)
 		}

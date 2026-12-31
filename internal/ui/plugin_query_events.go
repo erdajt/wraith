@@ -18,6 +18,7 @@ import (
 type workspaceEventState struct {
 	runtime      *plugin.Runtime
 	config       *config.Config
+	themes       []plugin.ThemeFile
 	chosen       []string
 	fingerprints map[string][32]byte
 	pending      map[string]map[string]any

@@ -98,6 +98,9 @@ the conversation keeps its provider and model when `config.yaml` knows the provi
 | `wraith.config.setup(table)` | merge named settings atomically; preserve omitted object fields |
 | `wraith.theme.register(name, palette)` | add a palette, or replace the one of that name; a package leaves a palette of `config.yaml` as it is |
 | `wraith.theme.use(name, options)` | choose a theme, `""` for none; `{ save = true }` keeps it in `config.yaml` |
+| `wraith.theme.path(directory, options)` | add a folder of themes, one `NAME.lua` each; `{ from = "dusk" }` says who brings them |
+| `wraith.theme.list()` | the `name` of every theme there is, and `from` where a folder has it |
+| `wraith.theme.get(name)` | the palette of one, or `nil` and why it cannot be read |
 | `wraith.getenv(name)` | read a process environment variable; return `nil` when absent |
 
 arrays replace their previous values; `{}` clears an existing array. unknown fields, invalid colors and invalid numeric values fail validation. `config.setup` can add profiles and palettes through their containing maps. `config.set` requires an existing path, except for a sequence under `bindings`.
@@ -115,7 +118,20 @@ wraith.theme.use("night")
 
 optional palette fields are `user_bg`, `variable`, `hint_quit`, `hint_refresh` and `hint_cancel`. colors are `#rrggbb`, or `default` or `"0"` to `"15"` for the terminal's own. [theme settings](themes.md) cover inherited backgrounds.
 
-with `wraith.capabilities.themes` both calls work at any time, also from a callback while the assistant works or a page is open, and are drawn at once. they need no `wraith.schedule`, and a callback that only does this and notifies is never dropped as outdated. `wraith.config.get("themes")` holds every palette by its name, those of `config.yaml` and of packages alike, and `wraith.config.get("theme")` the chosen name, which may be one that nobody has registered yet. the event `config_changed` names `theme`, and a palette as `themes.night`.
+with `wraith.capabilities.themes` both calls work at any time, also from a callback while the assistant works or a page is open, and are drawn at once. they need no `wraith.schedule`, and a callback that only does this and notifies is never dropped as outdated. `wraith.config.get("themes")` holds every palette by its name, those of `config.yaml` and of `theme.register` alike, and `wraith.config.get("theme")` the chosen name, which may be one that nobody has registered yet. the event `config_changed` names `theme`, and a palette as `themes.night`.
+
+a theme can also be a file that returns its palette, in `colors` beside `init.lua`, or in a folder given to `wraith.theme.path`; `wraith.capabilities.theme_paths` says that this is understood. Shroud gives it the folder `colors` of each package. the name of the file is the name of the theme:
+
+```lua
+-- colors/night.lua
+return {
+  bg = "#151b22", fg = "#d8dee9", muted = "#8692a6",
+  accent = "#8fbcbb", second = "#b48ead", border = "#394454",
+  warn = "#ebcb8b",
+}
+```
+
+only the names are read when a folder is added. the file is run when the theme is chosen, before the first frame when it was chosen before, or when `theme.get` asks for it. it runs by itself, without `wraith`, `require` or the libraries of lua, so it holds colors and nothing else. a palette of `config.yaml` comes first, then one of `theme.register`, then the folders in the order they were added, the one beside `init.lua` before all others. a folder may be added at any time: a chosen theme that comes with it is drawn at once, and `config_changed` names `themes`. a file that cannot be read matters only when it is chosen; wraith then says why, once.
 
 only `theme.use` in `init.lua` or in the setup of a package stands over the theme the user saved, at every start; a theme saved over it says so. registering does not, so a package that brings palettes registers them and leaves the choice to the user. palettes from lua are never written to `config.yaml`. `save` is for a callback, where the user chose something: while the configuration loads it is an error.
 

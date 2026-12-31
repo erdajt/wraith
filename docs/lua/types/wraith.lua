@@ -87,6 +87,7 @@ wraith.capabilities = {
 	plugins_required = true,
 	plugins_starting = true,
 	themes = true,
+	theme_paths = true,
 	ready_replay = true,
 	scheduling = true,
 	detached_scheduling = true,

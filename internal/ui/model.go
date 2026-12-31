@@ -170,6 +170,7 @@ type App struct {
 	workingColors          [3]string
 	painted                paint
 	missingTheme           missingTheme
+	themeRead              themeRead
 	lastEmblem             emblemOrigin
 	handoff                *emblemHandoff
 	home                   *conversation

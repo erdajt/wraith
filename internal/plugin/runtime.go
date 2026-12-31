@@ -54,6 +54,7 @@ type Manifest struct {
 	Surface        []SurfaceMutation
 	Resources      []string
 	Config         config.Config
+	Themes         []ThemeFile
 	Events         []string
 	Listeners      map[string][]string
 	Commands       []Command

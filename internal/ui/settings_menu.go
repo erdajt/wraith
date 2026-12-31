@@ -3,7 +3,6 @@ package ui
 import (
 	"encoding/json"
 	"fmt"
-	"maps"
 	"slices"
 	"strings"
 
@@ -44,7 +43,7 @@ func (a *App) settingsCategory(category string) {
 		}
 		if key == "theme" && a.Config.Theme == "" {
 			b = []byte("none · the colors of your terminal")
-		} else if key == "theme" && !a.themeKnown(a.Config.Theme) {
+		} else if key == "theme" && !slices.Contains(a.themeNames(), a.Config.Theme) {
 			b = append(b, " · not loaded"...)
 		}
 		if key == "providers" {
@@ -70,13 +69,14 @@ func (a *App) settingsCategory(category string) {
 	a.popup = &menu{Kind: "settings", Title: "settings · " + category, Hints: "e edits config.yaml", Items: items}
 }
 
-// themeMenu lists the themes that are registered, and none.
+// themeMenu lists the themes there are, and none.
 func (a *App) themeMenu() {
 	items := []item{{"none", "theme=", "the colors of your terminal"}}
-	for _, name := range slices.Sorted(maps.Keys(a.Config.Themes)) {
+	names := a.themeNames()
+	for _, name := range names {
 		items = append(items, item{name, "theme=" + name, ""})
 	}
-	if !a.themeKnown(a.Config.Theme) {
+	if a.Config.Theme != "" && !slices.Contains(names, a.Config.Theme) {
 		items = append(items, item{a.Config.Theme, "theme=" + a.Config.Theme, "not loaded"})
 	}
 	now := slices.IndexFunc(items, func(i item) bool { return i.Value == "theme="+a.Config.Theme })

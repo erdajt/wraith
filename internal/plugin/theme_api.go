@@ -2,6 +2,8 @@ package plugin
 
 import (
 	"maps"
+	"path/filepath"
+	"slices"
 
 	"github.com/erdajt/wraith/internal/config"
 	lua "github.com/yuin/gopher-lua"
@@ -37,12 +39,16 @@ func (t ThemeChange) Apply(c config.Config) config.Config {
 
 // installThemes lets packages bring palettes and choose among them. only a choice made in init.lua stands over the one
 // of config.yaml: a palette is there for the user to choose, and one of the user's own stays as they wrote it.
-func (e *engine) installThemes(api *lua.LTable) {
+// the folder colors beside init.lua is looked through first.
+func (e *engine) installThemes(api *lua.LTable, directory string) {
 	written := e.manifest.Config.Themes
+	if err := e.addThemes(filepath.Join(directory, "colors"), ""); err != nil {
+		e.manifest.Diagnostics = append(e.manifest.Diagnostics, "themes: "+err.Error())
+	}
 	api.RawSetString("theme", e.L.SetFuncs(e.L.NewTable(), map[string]lua.LGFunction{
 		"register": func(L *lua.LState) int {
 			name := L.CheckString(1)
-			if len(name) == 0 || len(name) > 80 {
+			if !themeName(name) {
 				L.RaiseError("theme name requires 1-80 bytes")
 			}
 			var p config.Palette
@@ -71,6 +77,67 @@ func (e *engine) installThemes(api *lua.LTable) {
 			}
 			e.putTheme(L, ThemeChange{Theme: &name, Save: options.Save})
 			return 0
+		},
+		"path": func(L *lua.LState) int {
+			directory := L.CheckString(1)
+			if !filepath.IsAbs(directory) {
+				L.RaiseError("theme.path requires an absolute directory")
+			}
+			var options struct {
+				From string `json:"from"`
+			}
+			if given := L.OptTable(2, nil); given != nil {
+				decodeTypedValue(L, given, &options)
+			}
+			if options.From != "" && !themeName(options.From) {
+				L.RaiseError("theme.path: from requires 1-80 bytes")
+			}
+			if err := e.addThemes(filepath.Clean(directory), options.From); err != nil {
+				L.RaiseError("theme.path: %v", err)
+			}
+			return 0
+		},
+		"list": func(L *lua.LState) int {
+			list := L.NewTable()
+			add := func(name, from string) {
+				row := L.NewTable()
+				row.RawSetString("name", lua.LString(name))
+				if from != "" {
+					row.RawSetString("from", lua.LString(from))
+				}
+				list.Append(row)
+			}
+			seen := map[string]bool{}
+			for _, name := range slices.Sorted(maps.Keys(e.manifest.Config.Themes)) {
+				seen[name] = true
+				add(name, "")
+			}
+			for _, file := range e.manifest.Themes {
+				if !seen[file.Name] {
+					seen[file.Name] = true
+					add(file.Name, file.From)
+				}
+			}
+			L.Push(list)
+			return 1
+		},
+		"get": func(L *lua.LState) int {
+			name := L.CheckString(1)
+			p, there := e.manifest.Config.Themes[name]
+			if !there {
+				file, found := e.manifest.ThemeFile(name)
+				if !found {
+					L.Push(lua.LNil)
+					return 1
+				}
+				var err error
+				if p, err = file.Read(); err != nil {
+					L.Push(lua.LNil)
+					L.Push(lua.LString(err.Error()))
+					return 2
+				}
+			}
+			return pushSurface(L, p)
 		},
 	}))
 }

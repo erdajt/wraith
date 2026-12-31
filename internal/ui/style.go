@@ -26,8 +26,9 @@ type paint struct {
 // palette gives the colors that are shown. they are worked out once for each change of what they come from. while a theme
 // may still come with its package, the last ones stay.
 func (a *App) palette() palette {
-	next := paint{given: a.Config.Themes[a.Config.Theme], tips: a.Config.Tips, behind: a.Config.Appearance.Background}
-	if a.awaitsTheme() {
+	chosen, known := a.chosenTheme()
+	next := paint{given: chosen, tips: a.Config.Tips, behind: a.Config.Appearance.Background}
+	if !known && a.awaitsTheme() {
 		next.given = a.painted.given
 	}
 	next.colors = a.painted.colors

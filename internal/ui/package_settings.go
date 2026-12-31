@@ -45,7 +45,7 @@ func (a *App) changeTheme(change plugin.ThemeChange) error {
 			return err
 		}
 	}
-	a.Config = change.Apply(a.Config)
+	a.Config, a.themeRead = change.Apply(a.Config), themeRead{}
 	if change.Save && a.overridden("theme") != "" {
 		a.notice = "saved the theme" + lastsUntilStart
 	}
@@ -59,7 +59,7 @@ func (a *App) chooseTheme(value string) {
 	if quoted := ""; json.Unmarshal([]byte(value), &quoted) == nil {
 		name = quoted
 	}
-	if name == "none" && !a.themeKnown(name) {
+	if name == "none" && !slices.Contains(a.themeNames(), name) {
 		name = ""
 	}
 	if err := a.changeTheme(plugin.ThemeChange{Theme: &name, Save: true}); err != nil {
@@ -70,7 +70,7 @@ func (a *App) chooseTheme(value string) {
 	if a.overridden("theme") != "" {
 		a.notice += lastsUntilStart
 	}
-	if !a.themeKnown(name) && !a.packagesComing() {
+	if _, known := a.chosenTheme(); !known && !a.packagesComing() {
 		a.sayMissingTheme()
 	}
 }
@@ -155,19 +155,23 @@ func (a *App) unknownSettings() (unknown []string) {
 }
 
 // observeConfig tells packages which settings changed since they were told last, and which of theirs the user chose,
-// also with the value it had. values are left out: a provider's may be a key.
+// also with the value it had. themes that came as files are a change of themes. values are left out: a provider's may be a key.
 func (a *App) observeConfig() {
 	state := &a.workspaceEvents
 	before, chosen := state.config, state.chosen
-	if before != nil && len(chosen) == 0 && reflect.DeepEqual(*before, a.Config) {
+	came := !slices.Equal(state.themes, a.pluginManifest.Themes)
+	if before != nil && len(chosen) == 0 && !came && reflect.DeepEqual(*before, a.Config) {
 		return
 	}
-	state.chosen = nil
+	state.chosen, state.themes = nil, a.pluginManifest.Themes
 	now := a.Config
 	if state.config = &now; before == nil {
 		return
 	}
 	changed := changedSettings(settingValues(*before), settingValues(now), "")
+	if came {
+		changed = append(changed, "themes")
+	}
 	if len(changed)+len(chosen) == 0 {
 		return
 	}

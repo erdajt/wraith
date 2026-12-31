@@ -222,3 +222,17 @@ function wraith.theme.register(name, palette) end
 ---@param name string
 ---@param options? { save?: boolean }
 function wraith.theme.use(name, options) end
+-- adds a folder of themes: every NAME.lua in it returns the palette of the theme NAME, and is run only when that
+-- theme is needed. a missing folder is none. from names who brings them. behind wraith.capabilities.theme_paths
+---@param directory string absolute
+---@param options? { from?: string }
+function wraith.theme.path(directory, options) end
+-- the themes there are: palettes of config.yaml and of register first, then the files, each name once.
+---@return { name: string, from?: string }[]
+function wraith.theme.list() end
+-- the palette of a theme, read from its file where it is one. nil for a name nobody has, and nil with the reason for a
+-- file that cannot be read.
+---@param name string
+---@return Wraith.Palette? palette
+---@return string? problem
+function wraith.theme.get(name) end

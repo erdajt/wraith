@@ -99,7 +99,7 @@ func load(parent context.Context, directory string, c config.Config, actions []s
 	e.installHooks(api)
 	e.installGates(api)
 	e.installSettings(api)
-	e.installThemes(api)
+	e.installThemes(api, directory)
 	e.installInstructions(api)
 	e.installStandins(api)
 	e.installExtensions(api)
