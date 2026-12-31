@@ -52,17 +52,19 @@ func (a *App) selectedText(pin *selectionPin) string {
 		if entry.Block >= 0 {
 			id := fmt.Sprintf("%d:%d", entry.Message, entry.Block)
 			if !seen[id] {
-				blocks := editor.Blocks(a.messageAt(entry.Message))
+				message := a.messageAt(entry.Message)
+				if pin != nil {
+					message = a.Variables.Redact(message)
+				}
+				blocks := editor.Blocks(message)
 				if entry.Block < len(blocks) {
 					block := blocks[entry.Block]
 					text := strings.TrimRight(block.Text, "\n")
-					if pin != nil {
-						text = strings.TrimRight(a.Variables.Redact(block.Text), "\n")
-					} else if editor.Shell(block.Language) {
+					if pin == nil && editor.Shell(block.Language) {
 						if resolved, err := a.Variables.Shell(text); err == nil {
 							text = resolved
 						}
-					} else {
+					} else if pin == nil {
 						text, _ = a.Variables.Expand(text)
 					}
 					out = append(out, text)

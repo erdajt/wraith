@@ -230,6 +230,7 @@ func TestALineWithAPrivateValueIsPinnedAsItWasWritten(t *testing.T) {
 		"shell block":      {from: "zxw", to: "jvk", mouse: true, content: "```sh\nping wraith::TARGET\nls\n```", pin: "ping wraith::TARGET"},
 		"beside it":        {from: "other", to: "words", content: line + "\nsome other words here", pin: "other words"},
 		"beside, by mouse": {from: "other", to: "words", mouse: true, content: line + "\nsome other words here", pin: "other words"},
+		"a whole block":    {from: "first", to: "first", content: "```sh\nfirst half\r\nand second\n```", hide: "half\r\nand", pin: "first wraith::KEY second"},
 		"over lines":       {from: "first", to: "half", content: "a first half\nand second half", hide: "first half\nand second"},
 		"a line and more":  {from: "first", to: "half", mouse: true, content: "a first half\nand second half", hide: "first half\n"},
 	} {
@@ -244,7 +245,9 @@ func TestALineWithAPrivateValueIsPinnedAsItWasWritten(t *testing.T) {
 				}
 			}
 			a.popup = nil
-			a.Config.Keymaps = []keymap.Binding{{Mode: "chat.normal", Keys: "<F1>", Action: "selection.pin"}, {Mode: "chat.visual", Keys: "<F1>", Action: "selection.pin"}}
+			for _, mode := range []string{"chat.normal", "chat.visual"} {
+				a.Config.Keymaps = append(a.Config.Keymaps, keymap.Binding{Mode: mode, Keys: "<F1>", Action: "selection.pin"})
+			}
 			var err error
 			if a.keymaps, err = a.buildKeymaps(a.Config); err != nil {
 				t.Fatal(err)
@@ -253,7 +256,9 @@ func TestALineWithAPrivateValueIsPinnedAsItWasWritten(t *testing.T) {
 
 			pointer := nativeRowPointer(t, a, "body", 0)
 			first := slices.IndexFunc(a.rows, func(row rendered) bool { return row.Section == "body" })
-			row := slices.IndexFunc(a.rows, func(row rendered) bool { return strings.Contains(ansi.Strip(row.Text), test.from) })
+			row := slices.IndexFunc(a.rows, func(row rendered) bool {
+				return strings.Contains(ansi.Strip(row.Text), test.from)
+			})
 			text := ansi.Strip(a.rows[row].Text)
 			left, right := strings.Index(text, test.from), strings.Index(text, test.to)+len(test.to)-1
 			if strings.HasPrefix(text, "│") {

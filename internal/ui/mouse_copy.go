@@ -143,12 +143,15 @@ func mouseFragment(span markdown.CopySpan, raw bool, left, right int) (mousePiec
 	return piece, mouseRange{left: first, right: last}, true
 }
 
+// lineTaker returns the text to take for the selected part of a source line, and whether to take it.
+type lineTaker func(source mouseSource, selected string) (string, bool)
+
 func (s *mouseSnapshot) selectText(from, to mousePoint) (string, []mouseRange) {
 	return s.selectLines(from, to, func(_ mouseSource, text string) (string, bool) { return text, true })
 }
 
 // selectLines collects the selected part of each source line as take returns it, without the lines it leaves out.
-func (s *mouseSnapshot) selectLines(from, to mousePoint, take func(mouseSource, string) (string, bool)) (string, []mouseRange) {
+func (s *mouseSnapshot) selectLines(from, to mousePoint, take lineTaker) (string, []mouseRange) {
 	if s == nil || len(s.rows) == 0 {
 		return "", nil
 	}

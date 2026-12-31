@@ -131,9 +131,11 @@ func (p *selectionPin) line(source mouseSource, selected string) (string, bool) 
 	}
 
 	private := p.app.privateLine(text, at)
-	// a narrow table repeats its head in the rows
-	for above := at - 1; !private && above >= 0 && source.section == "body" && strings.Contains(text.lines[above], "|"); above-- {
-		private = p.app.privateLine(text, above)
+	if source.section == "body" {
+		// a narrow table repeats its head in the rows
+		for above := at - 1; !private && above >= 0 && strings.Contains(text.lines[above], "|"); above-- {
+			private = p.app.privateLine(text, above)
+		}
 	}
 	if !private {
 		return selected, true
