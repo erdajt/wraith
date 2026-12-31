@@ -17,7 +17,7 @@ func TestCountedTranscriptMotions(t *testing.T) {
 	for _, step := range []struct {
 		keys   string
 		offset int
-	}{{"10k", 140}, {"1k", 139}, {"100k", 39}, {"10j", 49}, {"999999j", 0}} {
+	}{{"10k", 140}, {"1k", 139}, {"100k", 39}, {"10j", 49}, {"1G", 0}, {"30G", 29}, {"999999j", 0}} {
 		a.key(key(step.keys))
 		want := step.offset
 		if step.keys == "999999j" {

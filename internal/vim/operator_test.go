@@ -138,6 +138,8 @@ func TestOperatorsOnLinesPairsAndBackwardFinds(t *testing.T) {
 	}{
 		{"to the first line", "one\ntwo\nthree", 5, "dgg", "three", "one\ntwo\n", true, 0},
 		{"to a line", "one\ntwo\nthree\nfour", 15, "d2gg", "one", "two\nthree\nfour\n", true, 0},
+		{"to a line with G", "one\ntwo\nthree\nfour", 10, "d2G", "one\nfour", "two\nthree\n", true, 4},
+		{"to a line after a counted G", "one\ntwo\nthree", 9, "2Gdd", "one\nthree", "two\n", true, 4},
 		{"to the last line", "one\ntwo\nthree", 5, "dG", "one", "two\nthree\n", true, 0},
 		{"down", "one\ntwo\nthree", 1, "dj", "three", "one\ntwo\n", true, 0},
 		{"down by a count", "one\ntwo\nthree\nfour", 1, "d2j", "four", "one\ntwo\nthree\n", true, 0},

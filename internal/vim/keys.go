@@ -132,6 +132,10 @@ func (b *Buffer) press(key, text string) {
 		return
 	}
 
+	if key == "G" && b.Count+b.OperatorCount != "" && strings.Contains("dcy><", b.Pending) {
+		// with a count it goes to that line, as gg does
+		b.Pending, key = b.Pending+"g", "g"
+	}
 	if b.pendingKey(key, text, n) {
 		if b.Pending == "" {
 			b.Count, b.OperatorCount = "", ""

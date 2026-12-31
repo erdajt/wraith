@@ -41,7 +41,7 @@ recall is scoped to the launch directory. moving past the newest recalled entry 
 | `h j k l`, arrows | move by character or line |
 | `w b e`, `W B E` | word and whitespace-delimited word motions |
 | `0`, `^`, `$` | line start, first nonblank character, line end |
-| `gg`, `G` | buffer start or end |
+| `gg`, `G` | buffer start or end, or the line a count names |
 | `{`, `}` | paragraph motions; `d}` from the first word of a line takes whole lines, and from within one stops before the line break |
 | `%` | matching delimiter |
 | `f<char>`, `F<char>` | find a character forward or backward |

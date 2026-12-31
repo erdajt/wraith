@@ -146,8 +146,8 @@ func (a *App) chatInput(k tea.KeyMsg) tea.Cmd {
 		return nil
 	}
 
-	count, _ := strconv.Atoi(a.chatCount)
-	count = max(1, count)
+	given, _ := strconv.Atoi(a.chatCount)
+	count := max(1, given)
 	a.chatCount = ""
 	if key != "g" {
 		a.chatG = false
@@ -204,7 +204,10 @@ func (a *App) chatInput(k tea.KeyMsg) tea.Cmd {
 			a.chatG = true
 		}
 	case "G":
-		a.chatCursor = max(0, len(lines)-1)
+		a.chatCursor = len(lines) - 1
+		if given > 0 {
+			a.chatCursor = given - 1
+		}
 	case "]":
 		a.stepMessage(1)
 		return nil
