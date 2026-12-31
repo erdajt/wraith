@@ -1,9 +1,14 @@
 package contextual
 
 import (
+	"encoding/json"
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/erdajt/wraith/internal/modeltool"
+	"github.com/erdajt/wraith/internal/ollama"
+	"github.com/erdajt/wraith/internal/session"
 )
 
 func TestCommandSectionBoundaries(t *testing.T) {
@@ -22,8 +27,8 @@ func TestCommandSectionBoundaries(t *testing.T) {
 		{"bare multiline", "wraith-run {\n\"x\": 1\n}\n", "{\n\"x\": 1\n\n}\n", " {\n\"x\": 1\n}\n", true, false},
 		{"bare crlf", "\u2003wraith-run \r\n\r\n{\r\n}\r\n", "\n\r\n\n{\r\n\n}\r\n", " \r\n\r\n{\r\n}\r\n", true, false},
 		{"bare no newline", "wraith-run\n\n{}", "\n\n\n{}", "\n\n{}", true, false},
-		{"bare prefix", "wraith-runner {}", "ner {}", "ner {}", false, false},
-		{"bare string spaces", "wraith-run \"open  ", "\"open", " \"open  ", false, false},
+		{"bare without a value yet", "wraith-run \n\n", "\n\n\n", " \n\n", false, false},
+		{"bare open object", "wraith-run {\"open  ", "{\"open", " {\"open  ", false, false},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			prefix := "évidence\n\n"
@@ -38,16 +43,18 @@ func TestCommandSectionBoundaries(t *testing.T) {
 		"```sh\necho hello\nwraith-run {}\n```\n",
 		"````example\n```wraith-run\n{}\n```\n````\n",
 		"```example\nnot a request\nwraith-run {}",
+		"wraith-runner {}",
+		"wraith-run \"open  ",
 	} {
 		if got := commandSections(source, "wraith-run"); len(got) != 0 {
-			t.Fatalf("ordinary fence exposed a request: %+v", got)
+			t.Fatalf("ordinary text exposed a request: %+v", got)
 		}
 	}
 }
 
 func TestBareSectionsStopAtTheFirstValueLine(t *testing.T) {
 	for _, marker := range []string{"wraith-run", "wraith-tool"} {
-		for _, value := range []string{"1", "true", "null", `"x"`, "{}", "{} garbage", "{} {}"} {
+		for _, value := range []string{"{}", "{} garbage", "{} {}"} {
 			for _, lead := range []string{" ", "\n", "\r\n\r\n"} {
 				first := marker + lead + value + "\n"
 				last := marker + " {}"
@@ -67,11 +74,39 @@ func TestBareSectionsStopAtTheFirstValueLine(t *testing.T) {
 		}
 	}
 
-	for _, broken := range []string{"tru\ne", "1e\n2", "\"open\nclose\"", "{broken"} {
-		source := "wraith-run " + broken + "\nwraith-run {}\n"
-		got := commandSections(source, "wraith-run")
-		if len(got) != 1 || got[0].start != 0 || got[0].end != len(source) || got[0].complete {
-			t.Fatalf("malformed section did not consume to eof: %+v", got)
+	source := "wraith-run {broken\nwraith-run {}\n"
+	got := commandSections(source, "wraith-run")
+	if len(got) != 1 || got[0].start != 0 || got[0].end != len(source) || got[0].complete {
+		t.Fatalf("malformed section did not consume to eof: %+v", got)
+	}
+}
+
+// TestAMarkerInProseHidesNoCall finds the call behind a line that only speaks of the marker, whatever follows it there.
+func TestAMarkerInProseHidesNoCall(t *testing.T) {
+	const block = "```wraith-tool\n{\"tool\":\"extension\",\"name\":\"look\",\"arguments\":{}}\n```\n"
+	for _, prose := range []string{
+		"wraith-tool blocks hold one json object\n\n", "wraith-tool\n\nis the marker\n", "wraith-tool\n",
+		"wraith-tools\n", "wraith-tool 1\n", "wraith-tool \"x\"\n", "wraith-tool true\n",
+	} {
+		sections := commandSections(prose+block, "wraith-tool")
+		if len(sections) != 1 || sections[0].start != len(prose) || !sections[0].complete {
+			t.Fatalf("%q: found %+v", prose, sections)
 		}
+		if text, call, err := Take(prose + block); err != nil || call == nil || call.Name != "look" || text != strings.TrimSpace(prose) {
+			t.Errorf("%q: took %+v from %q: %v", prose, call, text, err)
+		}
+		if shown := DisplayContent(prose + block); shown != prose+"[tool · look]\n" {
+			t.Errorf("%q is shown as %q", prose, shown)
+		}
+	}
+
+	look := ollama.Offer{Definition: modeltool.Definition{Name: "look"}, Check: func(json.RawMessage) error { return nil }}
+	request := ollama.Request{Offers: []ollama.Offer{look}}
+	calls := []session.Call{{Name: "look", Arguments: []byte(`{}`)}}
+	if err := CheckCalls(request, "wraith-tool blocks hold one json object\n", calls); err != nil {
+		t.Errorf("a native call beside such a line: %v", err)
+	}
+	if err := CheckCalls(request, block, calls); err == nil {
+		t.Error("a native call beside a request in the text was taken")
 	}
 }

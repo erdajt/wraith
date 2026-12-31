@@ -70,8 +70,7 @@ func settledLines(content string) string {
 	return content
 }
 
-// requestDrafts reads the requests of an answer that may not be finished, and its text without them. a line that
-// speaks of the marker is no request and stays text.
+// requestDrafts reads the requests of an answer that may not be finished, and its text without them.
 func requestDrafts(content string) (calls []ollama.CallDelta, text string) {
 	var out strings.Builder
 	end := 0
@@ -80,9 +79,6 @@ func requestDrafts(content string) (calls []ollama.CallDelta, text string) {
 			continue
 		}
 		body, bare := strings.TrimSpace(section.raw), strings.HasPrefix(strings.TrimSpace(content[section.start:section.end]), "wraith-")
-		if bare && body != "" && body[0] != '{' {
-			continue
-		}
 		out.WriteString(content[end:section.start])
 		end = section.end
 		if len(calls) == ollama.MaxCalls || bare && body == "" {

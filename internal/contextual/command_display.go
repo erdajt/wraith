@@ -5,6 +5,7 @@ import (
 	"io"
 	"slices"
 	"strings"
+	"unicode"
 )
 
 type commandSection struct {
@@ -14,7 +15,8 @@ type commandSection struct {
 	suggestion bool
 }
 
-// commandSections preserves source boundaries and keeps fenced examples non-actionable.
+// commandSections preserves source boundaries and keeps fenced examples non-actionable. outside a fence a line that
+// starts with the marker is a request when an object follows, or nothing yet; else it only speaks of the marker.
 func commandSections(content, marker string) []commandSection {
 	lines := strings.SplitAfter(content, "\n")
 	var sections []commandSection
@@ -63,7 +65,7 @@ func commandSections(content, marker string) []commandSection {
 				}
 				continue
 			}
-		} else if !strings.HasPrefix(line, marker) {
+		} else if !strings.HasPrefix(line, marker) || !opensObject(content[offset:], marker) {
 			offset += len(lines[i])
 			continue
 		}
@@ -109,6 +111,13 @@ func commandSections(content, marker string) []commandSection {
 	}
 
 	return sections
+}
+
+// opensObject reports whether an object follows the first marker of a text, or may still follow.
+func opensObject(text, marker string) bool {
+	_, text, _ = strings.Cut(text, marker)
+	text = strings.TrimLeftFunc(text, unicode.IsSpace)
+	return text == "" || text[0] == '{'
 }
 
 // DisplayContent replaces internal action syntax with readable commands, reasons and output labels.
