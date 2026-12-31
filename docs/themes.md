@@ -13,7 +13,7 @@ the second goes back to none, as `/set theme none` does. `wraith --theme dusk` d
 
 the first configuration lists eleven repositories with fifty themes in `lua/plugins/colorschemes.lua`: rosé pine, tokyo night, catppuccin, dracula, nord, nightfox, github, eldritch, zenbones, everforest and the palettes wraith once had, [each with its variants](https://github.com/erdajt/themes.wraith#packages-with-themes). their colors are those of the neovim plugins of the same names. Shroud installs them at the first start, which needs a network. take out the lines you do not want. a configuration from before has no such list: copy the lines, or run `/shroud add erdajt/rose-pine.wraith`.
 
-each theme is a file. wraith knows it by the name of the file and reads it when you choose it, so the others cost nothing. the chosen one is there with the first frame.
+each theme is a file. wraith knows it by the name of the file. a start reads only the one in use, so the others cost nothing; `/theme` reads them when it opens, for their samples. the chosen one is there with the first frame.
 
 a theme that is not there is no error, and neither is a broken file of one you do not use. when the chosen one cannot be read, wraith says why once and draws in the terminal's colors. the colors shown last stay while packages load. when none of them brought it, wraith says so once and draws in the terminal's colors until one does.
 
@@ -74,7 +74,7 @@ require("shroud").setup({
 })
 ```
 
-or with `/shroud add someone/dusk.wraith`. `/theme dusk` then uses it. [make a theme](https://github.com/erdajt/themes.wraith#make-a-theme) goes through it. a package with a `setup` that calls `wraith.theme.register` still works, with `config = true, priority = 1000` in its line.
+or with `/shroud add someone/dusk.wraith`. `/theme dusk` then uses it. [make a theme](https://github.com/erdajt/themes.wraith#make-a-theme) goes through it. a file in `colors` is code of its package, so trust it as you trust the rest of the package. it runs without the api or the libraries of lua, and for a moment only. a package with a `setup` that calls `wraith.theme.register` still works, with `config = true, priority = 1000` in its line.
 
 ## welcome and motion
 

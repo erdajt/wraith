@@ -158,7 +158,7 @@ lua runs with your rights, so install what you trust. the syntax is lua 5.1; neo
 
 ## colors
 
-wraith uses the colors of your terminal until you pick a theme with `/theme`. fifty are in the list the first start writes, and only the one in use is read. one of your own is a file with seven colors, in `~/.config/wraith/colors` or in a repository others can install. [themes](docs/themes.md)
+wraith uses the colors of your terminal until you pick a theme with `/theme`. fifty are in the list the first start writes, and a start reads only the one in use. one of your own is a file with seven colors, in `~/.config/wraith/colors` or in a repository others can install. [themes](docs/themes.md)
 
 ## develop
 
