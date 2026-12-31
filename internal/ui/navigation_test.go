@@ -225,6 +225,21 @@ func TestUndoBringsBackTheDraftThatHistoryReplaced(t *testing.T) {
 	}
 }
 
+// TestAnInsertBegunInTheConversationIsRepeated like one begun in the prompt.
+func TestAnInsertBegunInTheConversationIsRepeated(t *testing.T) {
+	a := fixture(t)
+	a.Prompt.Set("draft")
+	a.key(tea.KeyMsg{Type: tea.KeyEsc})
+	a.key(key("d"))
+	a.focus = "chat"
+	a.key(key("i"))
+	a.key(key("ab"))
+	a.key(tea.KeyMsg{Type: tea.KeyEsc})
+	if a.key(key("0.")); a.Prompt.String() != "abdrafabt" || a.focus != "prompt" {
+		t.Fatalf("%s holds %q", a.focus, a.Prompt.String())
+	}
+}
+
 // TestPromptRepeatsAChange through mappings too, and takes the letters after i and a in a selection as arguments.
 func TestPromptRepeatsAChange(t *testing.T) {
 	a := fixture(t)

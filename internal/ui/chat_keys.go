@@ -112,7 +112,11 @@ func (a *App) chatKey(k tea.KeyMsg) tea.Cmd {
 			}
 			return a.openAnswer(lines[a.chatCursor])
 		case "i":
-			a.focus, a.Prompt.Mode = "prompt", "insert"
+			a.focus = "prompt"
+			if a.Prompt.Mode != "insert" {
+				a.Prompt.Key("esc", "")
+				a.Prompt.Key("i", "i")
+			}
 			return nil
 		case "?":
 			return a.runCommand("help")
