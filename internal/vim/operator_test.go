@@ -122,3 +122,75 @@ func TestLinesAreDeletedAndPutBackWhole(t *testing.T) {
 		})
 	}
 }
+
+// TestOperatorsOnLinesPairsAndBackwardFinds cover what vim covers, and nothing for a motion that leads nowhere.
+func TestOperatorsOnLinesPairsAndBackwardFinds(t *testing.T) {
+	for _, tt := range []struct {
+		name, from string
+		at         int
+		keys, text string
+		register   string
+		line       bool
+		pos        int
+	}{
+		{"to the first line", "one\ntwo\nthree", 5, "dgg", "three", "one\ntwo\n", true, 0},
+		{"to a line", "one\ntwo\nthree\nfour", 15, "d2gg", "one", "two\nthree\nfour\n", true, 0},
+		{"to the last line", "one\ntwo\nthree", 5, "dG", "one", "two\nthree\n", true, 0},
+		{"down", "one\ntwo\nthree", 1, "dj", "three", "one\ntwo\n", true, 0},
+		{"down by a count", "one\ntwo\nthree\nfour", 1, "d2j", "four", "one\ntwo\nthree\n", true, 0},
+		{"up", "one\ntwo\nthree", 5, "dk", "three", "one\ntwo\n", true, 0},
+		{"down from the last line", "one\ntwo", 5, "dj", "one\ntwo", "kept", false, 5},
+		{"up from the first line", "one\ntwo", 1, "dk", "one\ntwo", "kept", false, 1},
+		{"lines changed", "one\ntwo\nthree", 1, "cj", "\nthree", "one\ntwo", true, 0},
+		{"lines yanked", "one\ntwo\nthree", 5, "yk", "one\ntwo\nthree", "one\ntwo\n", true, 0},
+		{"pair", "a(b)c", 1, "d%", "ac", "(b)", false, 1},
+		{"pair backward", "a(b)c", 3, "d%", "ac", "(b)", false, 1},
+		{"no pair", "abc", 1, "d%", "abc", "kept", false, 1},
+		{"back to a character", "a,b,c", 4, "dF,", "a,bc", ",", false, 3},
+		{"back to an earlier character", "a,b,c", 4, "2dF,", "ac", ",b,", false, 1},
+		{"back till a character", "a,bcd", 4, "dT,", "a,d", "bc", false, 2},
+		{"back till the next character", "a,b", 2, "dT,", "a,b", "kept", false, 2},
+		{"forward to the character beside", "a,b", 0, "dt,", ",b", "a", false, 0},
+		{"no such character", "abc", 1, "cfz", "abc", "kept", false, 1},
+		{"unknown", "abc", 1, "dz", "abc", "kept", false, 1},
+		{"unknown after a count", "abc", 1, "d2z", "abc", "kept", false, 1},
+		{"nothing before", "abc", 0, "dh", "abc", "kept", false, 0},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			b := New()
+			b.Text, b.Pos, b.Mode, b.Register = []rune(tt.from), tt.at, "normal", []rune("kept")
+			for _, r := range tt.keys {
+				b.Key(string(r), string(r))
+			}
+			if b.String() != tt.text || string(b.Register) != tt.register || b.Linewise != tt.line || b.Pos != tt.pos {
+				t.Fatalf("text %q register %q lines %t at %d", b.String(), string(b.Register), b.Linewise, b.Pos)
+			}
+			if typing := b.Mode == "insert"; typing != (tt.name == "lines changed") {
+				t.Fatalf("left in %s mode", b.Mode)
+			}
+			if b.Pending != "" || b.Count != "" || b.OperatorCount != "" {
+				t.Fatalf("keys left over: %q %q %q", b.OperatorCount, b.Pending, b.Count)
+			}
+		})
+	}
+}
+
+// TestBackspaceLeavesTheRegister with what was yanked before typing.
+func TestBackspaceLeavesTheRegister(t *testing.T) {
+	b := normal("one two")
+	b.input("y", "w", "A", "x", "backspace", "esc", "p")
+	if b.String() != "one twoone " {
+		t.Fatalf("pasted %q", b.String())
+	}
+}
+
+// TestVisualLettersOfTextObjectsDoNotInsert anything into the text.
+func TestVisualLettersOfTextObjectsDoNotInsert(t *testing.T) {
+	for _, key := range []string{"i", "a"} {
+		b := normal("one two")
+		b.input("v", key, "z")
+		if b.Mode != "visual" || b.String() != "one two" || b.Pending != "" {
+			t.Fatalf("%s left %s with %q pending and %q", key, b.Mode, b.Pending, b.String())
+		}
+	}
+}

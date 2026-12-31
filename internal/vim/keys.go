@@ -7,8 +7,16 @@ import (
 	"unicode/utf8"
 )
 
-// Key dispatches a key according to the current mode, count and pending operator.
+// Key applies one key. everything typed in insert mode is one step of undo with the change that began it.
 func (b *Buffer) Key(key, text string) {
+	b.press(key, text)
+	if b.Mode != "insert" {
+		b.step = 0
+	}
+}
+
+// press dispatches a key according to the current mode, count and pending operator.
+func (b *Buffer) press(key, text string) {
 	b.Yanked = false
 	vertical := key == "up" || key == "down" || b.Mode != "insert" && (key == "j" || key == "k")
 	count := b.Mode != "insert" && key >= "0" && key <= "9" && (key != "0" || b.Count != "")
@@ -42,6 +50,11 @@ func (b *Buffer) Key(key, text string) {
 	}
 
 	if b.Mode == "insert" {
+		switch key {
+		case "left", "right", "up", "down", "home", "end":
+			b.step = 0
+		}
+
 		switch key {
 		case "backspace":
 			if b.Pos > 0 {
@@ -120,27 +133,17 @@ func (b *Buffer) Key(key, text string) {
 			}
 			key = "d"
 		}
-		if key == "d" || key == "c" || key == "y" {
-			a, z := min(b.Anchor, b.Pos), max(b.Anchor, b.Pos)+1
-			line := b.Mode == "visual-line"
-			before := false
-			if line {
-				before = key == "d" && b.lineEnd(z-1) == len(b.Text)
-				a = b.lineStart(a)
-				z = min(len(b.Text), b.lineEnd(z-1)+1)
-				if before = before && a > 0; before {
-					a--
-				}
+		switch key {
+		case "d", "c", "y":
+			a, z := min(b.Anchor, b.Pos), max(b.Anchor, b.Pos)
+			if b.Mode == "visual-line" {
+				b.applyLines(key, a, z)
+			} else {
+				b.apply(key, a, z+1, false)
 			}
-			b.apply(key, a, z, line)
-			if before {
-				b.Register = b.Register[1:]
-				b.Pos = b.lineStart(b.Pos)
-				b.clamp()
-			}
-			if line && key != "c" {
-				b.wholeLines()
-			}
+			return
+		case "i", "a":
+			b.Pending = key
 			return
 		}
 	}
@@ -187,22 +190,13 @@ func (b *Buffer) Key(key, text string) {
 			b.Count = strconv.Itoa(n)
 		}
 	case "x":
-		b.Linewise = false
-		b.remove(b.Pos, min(b.lineEnd(b.Pos), b.Pos+n))
+		b.cut(b.Pos, min(b.lineEnd(b.Pos), b.Pos+n), false)
 	case "X":
-		b.Linewise = false
-		b.remove(max(b.lineStart(b.Pos), b.Pos-n), b.Pos)
+		b.cut(max(b.lineStart(b.Pos), b.Pos-n), b.Pos, false)
 	case "s":
 		b.apply("c", b.Pos, min(b.lineEnd(b.Pos), b.Pos+n), false)
 	case "Y":
-		start, end := b.lineStart(b.Pos), b.lineEnd(b.Pos)
-		for range n - 1 {
-			if end < len(b.Text) {
-				end = b.lineEnd(end + 1)
-			}
-		}
-		b.apply("y", start, min(len(b.Text), end+1), true)
-		b.wholeLines()
+		b.applyLines("y", b.Pos, b.linesOn(n))
 	case "D", "C":
 		op := "d"
 		if key == "C" {
@@ -284,10 +278,9 @@ func (b *Buffer) Key(key, text string) {
 // apply applies a yank, delete or change to a rune range and updates mode and register state.
 func (b *Buffer) apply(op string, a, z int, line bool) {
 	b.vertical = false
-	b.Linewise = line
 
 	if op == "y" {
-		b.Yanked = true
+		b.Yanked, b.Linewise = true, line
 		b.YankStart, b.YankEnd = max(0, a), min(z, len(b.Text))
 		b.Register = append([]rune(nil), b.Text[b.YankStart:b.YankEnd]...)
 		b.Pos = a
@@ -300,7 +293,5 @@ func (b *Buffer) apply(op string, a, z int, line bool) {
 	if op == "c" {
 		b.Mode = "insert"
 	}
-	b.remove(a, z)
-
-	b.clamp()
+	b.cut(a, z, line)
 }

@@ -35,8 +35,8 @@ func (b *Buffer) wordBounds() (int, int) {
 	return a, z
 }
 
-// motion returns the movement endpoint before clamping the visible cursor.
-func (b *Buffer) motion(key string, n int) int {
+// motion returns the movement endpoint before clamping the visible cursor, and whether the key is a motion.
+func (b *Buffer) motion(key string, n int) (int, bool) {
 	classify := category
 	if key == "W" || key == "B" || key == "E" {
 		classify = func(r rune) int {
@@ -109,12 +109,14 @@ func (b *Buffer) motion(key string, n int) int {
 			}
 		case "%":
 			b.matchPair()
+		default:
+			return b.Pos, false
 		}
 	}
 
 	end := b.Pos
 	b.clamp()
-	return end
+	return end, true
 }
 
 // moveVertical moves one line while retaining the column when the destination permits it.

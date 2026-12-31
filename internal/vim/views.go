@@ -33,7 +33,7 @@ func (b *Buffer) SyncText(text string, resetHistory bool) {
 		return
 	}
 	if resetHistory && b.history != nil {
-		*b.history = history{}
+		*b.history = history{step: b.history.step + 1}
 	}
 	b.take(next, ChangedText(b.Text, next))
 }
@@ -86,7 +86,7 @@ func (b *Buffer) take(next []rune, change TextChange) {
 	}
 	b.Pos, b.Anchor = change.Rebase(b.Pos), change.Rebase(b.Anchor)
 	b.Text = next
-	b.vertical, b.Yanked = false, false
+	b.vertical, b.Yanked, b.step = false, false, 0
 	b.clamp()
 	b.Anchor = max(0, min(b.Anchor, len(b.Text)))
 }

@@ -1,6 +1,9 @@
 package vim
 
-import "strings"
+import (
+	"slices"
+	"strings"
+)
 
 type snapshot struct {
 	Text []rune
@@ -9,6 +12,7 @@ type snapshot struct {
 
 type history struct {
 	undo, redo []snapshot
+	step       int
 }
 
 type Buffer struct {
@@ -26,6 +30,7 @@ type Buffer struct {
 	Search             string
 	query              string
 	history            *history
+	step               int
 	vertical           bool
 	preferredColumn    int
 }
@@ -45,13 +50,21 @@ func (b *Buffer) Set(s string) {
 	b.Mode = "insert"
 	b.Pending = ""
 	b.Count, b.OperatorCount = "", ""
+	b.step = 0
 }
 
-// save records a bounded undo snapshot and clears redo history.
+// save records a bounded undo snapshot and clears redo history, once for all edits of one step. a step ends with the
+// key that leaves insert mode, and when another view of the text changes it.
 func (b *Buffer) save() {
 	if b.history == nil {
 		b.history = &history{}
 	}
+	if b.step != 0 && b.step == b.history.step {
+		return
+	}
+	b.history.step++
+	b.step = b.history.step
+
 	b.history.undo = append(b.history.undo, snapshot{append([]rune(nil), b.Text...), b.Pos})
 	if len(b.history.undo) > 100 {
 		b.history.undo = b.history.undo[1:]
@@ -91,20 +104,31 @@ func (b *Buffer) Insert(s string) {
 	b.vertical = false
 	b.save()
 	r := []rune(s)
-	b.Text = append(b.Text[:b.Pos], append(r, append([]rune(nil), b.Text[b.Pos:]...)...)...)
+	b.Text = slices.Insert(b.Text, b.Pos, r...)
 	b.Pos += len(r)
 }
 
-// remove deletes a bounded rune range and saves it in the yank register.
+// remove deletes a bounded rune range.
 func (b *Buffer) remove(a, z int) {
 	b.vertical = false
 	a = max(0, min(a, len(b.Text)))
 	z = max(a, min(z, len(b.Text)))
-	b.save()
-	b.Register = append([]rune(nil), b.Text[a:z]...)
-	b.Text = append(b.Text[:a], b.Text[z:]...)
+	if a < z {
+		b.save()
+		b.Text = slices.Delete(b.Text, a, z)
+	}
 	b.Pos = a
 	b.clamp()
+}
+
+// cut deletes a rune range into the register, which keeps what it has when there is nothing to delete.
+func (b *Buffer) cut(a, z int, line bool) {
+	a = max(0, min(a, len(b.Text)))
+	z = max(a, min(z, len(b.Text)))
+	if a < z || line {
+		b.Register, b.Linewise = slices.Clone(b.Text[a:z]), line
+	}
+	b.remove(a, z)
 }
 
 // restore moves one snapshot between undo and redo history and restores its cursor.
@@ -126,6 +150,7 @@ func (b *Buffer) restore(redo bool) {
 	*source = (*source)[:len(*source)-1]
 	b.Text = v.Text
 	b.Pos = v.Pos
+	b.history.step++
 	if b.Mode == "visual" || b.Mode == "visual-line" {
 		b.Mode = "normal"
 	}
