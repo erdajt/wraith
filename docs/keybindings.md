@@ -67,6 +67,7 @@ recall is scoped to the launch directory. moving past the newest recalled entry 
 | `I`, `A` in a block | type before or behind it on each line, once escape ends typing; `I` leaves out lines that end before the block, and `A` fills them up with blanks |
 | `y`, `p`, `P` with a block | copy it, and put it beside what is there, one line under the other; over a block, text from one line goes on each of its lines |
 | `:s/old/new/` | replace the first match on the line, see [substitution](#substitution) |
+| `Qa` … `q`, `@a`, `@@` | record keys as macro `a` and type them again, see [macros](#macros) |
 | `>>`, `<<` | indent lines by four spaces or back; `>` and `<` also take motions and text objects, and a selection, where a count says how often |
 | `x`, `X`, `s`, `S`, `r` | remove, substitute or replace text |
 | `J`, `~` | join lines with one space, or change case |
@@ -75,7 +76,7 @@ recall is scoped to the launch directory. moving past the newest recalled entry 
 | `u`, `ctrl+r` | undo or redo; a change and all the text typed with it are one step, a cursor key while typing begins another |
 | `p`, `P` | paste the internal register after or before the cursor, or in the place of a selection, which `p` takes into the register |
 
-read-only buffers accept navigation, text objects and yanks, not destructive edits. in the conversation text objects follow `y`: `i` in its visual selection goes to the prompt. `;` and `,` repeat the last character search of the window there; `*` and `#` belong to the prompt and to buffers. a leader set to one of these keys keeps it. this is a documented modal editor, not a complete vim implementation. use the external editor for plugins, macros, marks and named registers. a block counts characters, as `j` and `k` do: beside tabs and wide characters its edge is not straight. the conversation has no blocks, and neither `J` nor `gv` is one of its keys. `.` forgets a change that something else than your keys interrupted, such as a recalled prompt or a completion.
+read-only buffers accept navigation, text objects and yanks, not destructive edits. in the conversation text objects follow `y`: `i` in its visual selection goes to the prompt. `;` and `,` repeat the last character search of the window there; `*` and `#` belong to the prompt and to buffers. a leader set to one of these keys keeps it. this is a documented modal editor, not a complete vim implementation. use the external editor for plugins, marks and named registers. a block counts characters, as `j` and `k` do: beside tabs and wide characters its edge is not straight. the conversation has no blocks, and neither `J` nor `gv` is one of its keys. `.` forgets a change that something else than your keys interrupted, such as a recalled prompt or a completion.
 
 ### substitution
 
@@ -88,6 +89,19 @@ read-only buffers accept navigation, text objects and yanks, not destructive edi
 | replacement | `&` or `\0` the match, `\1` to `\9` its groups, `\r` a line break, `\t` a tab |
 
 case matters here, other than in a search. `\<` and `\>` know ascii words only. lookaround, `\zs`, `\ze`, back references in a pattern, `\=`, `\u` and the flag `c` are not supported and say so.
+
+### macros
+
+`Q` and a letter from `a` to `z` begin to record what you type in the draft or a buffer for editing, and `q` or `Q` in normal mode ends it; the mode in the top row says `recording a` meanwhile. `@a` types it again, `@@` the last one once more, and a count says how often: `99@a` goes on until a key fails, such as `j` on the last line, a search or `f` that finds nothing, or `:s` without a match. macros can call each other and work in every buffer. all that one does is one step of undo. they are kept until wraith exits, and hold what you typed, not what you copied: these letters are no registers.
+
+only editing and `:s` are recorded. sending, the leader, other commands and what a completion fills in are not. one that never fails is stopped after 100000 keys, and sooner in a long text.
+
+`q` closes the window here when nothing is recorded, so `Q` records. for the keys of nvim map `q` to it, and close with `:q`:
+
+```lua
+wraith.keymap.set("prompt.normal", "q", { keys = "Q" })
+wraith.keymap.set("buffer.normal", "q", { keys = "Q" })
+```
 
 ## conversation
 

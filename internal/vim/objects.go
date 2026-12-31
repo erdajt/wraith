@@ -28,7 +28,7 @@ func (b *Buffer) object(key string, at int, around bool, n int) (a, z int, line,
 // textObject applies an operator to the text object a key names.
 func (b *Buffer) textObject(op, key string, around bool, n int) {
 	a, z, line, found := b.object(key, b.Pos, around, n)
-	switch {
+	switch b.failed = !found; {
 	case !found:
 	case line:
 		b.applyLines(op, a, z-1)
@@ -48,6 +48,7 @@ func (b *Buffer) selectObject(key string, around bool, n int) {
 		at++
 	}
 	if b.missed = at < 0 || at > len(b.Text); b.missed {
+		b.failed = true
 		return
 	}
 
@@ -60,6 +61,7 @@ func (b *Buffer) selectObject(key string, around bool, n int) {
 		}
 	}
 	if b.missed = !found || a >= z; b.missed {
+		b.failed = true
 		return
 	}
 

@@ -82,7 +82,7 @@ func (b *Buffer) findWord(reverse bool, n int) {
 	for a < end && category(b.Text[a]) != 1 {
 		a++
 	}
-	if a == end {
+	if b.failed = a == end; b.failed {
 		return
 	}
 	a, z, _ := b.word(a, false, 1)

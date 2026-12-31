@@ -29,7 +29,7 @@ func classifier(key string) func(rune) int {
 
 // motion returns the movement endpoint before clamping the visible cursor, and whether the key is a motion.
 func (b *Buffer) motion(key string, n int) (int, bool) {
-	classify := classifier(key)
+	classify, start := classifier(key), b.Pos
 	if key == ";" || key == "," {
 		b.findAgain(key == ",", n)
 		return b.Pos, true
@@ -100,7 +100,21 @@ func (b *Buffer) motion(key string, n int) (int, bool) {
 
 	end := b.Pos
 	b.clamp()
+	b.failed = b.stuck(key, start, end)
 	return end, true
+}
+
+// stuck reports whether a motion had nowhere to go, which ends a macro. w and e also do when no word follows.
+func (b *Buffer) stuck(key string, start, end int) bool {
+	switch key {
+	case "0", "home", "^", "$", "end", "G", "{":
+		return false
+	case "w", "W":
+		return end == len(b.Text) && (end == start || b.Text[end-1] != '\n')
+	case "e", "E":
+		return end == len(b.Text)
+	}
+	return b.Pos == start
 }
 
 // firstWord is the first place of the line around p that is not blank, or its end.

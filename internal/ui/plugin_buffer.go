@@ -44,7 +44,7 @@ func (a *App) pluginBufferKey(k tea.KeyMsg) tea.Cmd {
 func (a *App) editBuffer(view *surfaceView, buffer plugin.SurfaceBuffer, key, text string) tea.Cmd {
 	b := view.reader.Buffer
 	before := b.String()
-	b.Key(key, text)
+	a.macros.Key(b, key, text)
 	if b.Notice != "" {
 		a.notice = b.Notice
 	}

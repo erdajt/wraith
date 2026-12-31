@@ -205,6 +205,7 @@ type App struct {
 	Store                          store.Store
 	Instructions                   string
 	Prompt                         *vim.Buffer
+	macros                         vim.Macros
 	promptClaim                    *promptClaim
 	historyWork                    *historyOperation
 	promptCache                    promptCache

@@ -19,7 +19,9 @@ func (b *Buffer) pendingKey(key, text string, n int) bool {
 		return true
 	}
 	if b.Pending == "r" {
-		if end := b.Pos + n; text != "" && end <= b.lineEnd(b.Pos) {
+		if end := b.Pos + n; text == "" || end > b.lineEnd(b.Pos) {
+			b.failed = true
+		} else {
 			b.save()
 			for i := b.Pos; i < end; i++ {
 				b.Text[i] = []rune(text)[0]
@@ -36,7 +38,7 @@ func (b *Buffer) pendingKey(key, text string, n int) bool {
 		motion := pending[len(pending)-1:]
 		b.LastFind = Find{motion, []rune(text)[0]}
 		found := b.findCharacter(motion, b.LastFind.Target, n)
-		b.Pending, b.Count, b.missed = "", "", !found
+		b.Pending, b.Count, b.missed, b.failed = "", "", !found, !found
 
 		if len(pending) == 2 && found {
 			end := b.Pos
@@ -97,6 +99,7 @@ func (b *Buffer) pendingKey(key, text string, n int) bool {
 		}
 		end, known := b.motion(key, n)
 		b.Pos = start
+		b.failed = b.failed && !strings.Contains("hlwWeE", key[:1])
 		switch key {
 		case "j", "down", "k", "up", "G":
 			if key == "G" || end != start {

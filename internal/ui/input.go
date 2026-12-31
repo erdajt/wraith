@@ -32,7 +32,7 @@ func (a *App) inputReader() *reader {
 // editorMode distinguishes literal arguments from operators and count-prefixed motions.
 func editorMode(mode, pending string) string {
 	if pending != "" {
-		if pending == "r" || strings.Contains("fFtTia", pending[len(pending)-1:]) {
+		if pending == "r" || strings.Contains("fFtTiaQ@", pending[len(pending)-1:]) {
 			return "argument"
 		}
 		return "operator"

@@ -73,7 +73,7 @@ func (b *Buffer) settle() {
 	if b.Mode == "insert" {
 		return
 	}
-	b.step = 0
+	b.endStep()
 	if b.recording && b.missed && b.Mode != "normal" {
 		// a selection takes nothing from the two keys of what was not found
 		b.recorded.presses = b.recorded.presses[:len(b.recorded.presses)-2]
@@ -94,7 +94,7 @@ func (b *Buffer) repeat() {
 	}
 	b.Count, b.vertical, b.Yanked = "", false, false
 	c := b.change
-	if len(c.presses) == 0 {
+	if b.failed = len(c.presses) == 0; b.failed {
 		return
 	}
 	if c.count > 1 {

@@ -24,7 +24,7 @@ func Substitutes(line string) bool { return substitution.MatchString(line) }
 func (b *Buffer) substitute(line string) {
 	notice, err := b.replaceMatches(line)
 	if b.Mode = "normal"; err != nil {
-		notice = err.Error()
+		notice, b.failed = err.Error(), true
 	}
 	b.Notice, b.toEnd, b.vertical = notice, false, false
 	b.clamp()

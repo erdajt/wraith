@@ -40,7 +40,8 @@ type Buffer struct {
 
 	recorded, change             change
 	recording, edited, repeating bool
-	missed                       bool
+	replaying                    bool
+	missed, failed               bool
 	left                         [2]string
 	times, typedFrom             int
 	opened, toEnd                bool
@@ -66,7 +67,7 @@ func (b *Buffer) Set(s string) {
 }
 
 // save records a bounded undo snapshot and clears redo history, once for all edits of one step. a step ends with the
-// key that leaves insert mode, and when another view of the text changes it.
+// key that leaves insert mode or the last one of a macro, and when another view of the text changes it.
 func (b *Buffer) save() {
 	b.edited = true
 	if b.history == nil {
@@ -84,6 +85,13 @@ func (b *Buffer) save() {
 	}
 
 	b.history.redo = nil
+}
+
+// endStep lets the next edit begin a step of undo of its own, unless a macro runs.
+func (b *Buffer) endStep() {
+	if !b.replaying {
+		b.step = 0
+	}
 }
 
 // clamp keeps the cursor within the positions allowed by the current mode: on a character, unless its line is empty.

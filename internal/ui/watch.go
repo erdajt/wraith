@@ -235,18 +235,26 @@ func (a *App) modeName() string {
 		return "COMMAND"
 	}
 	if a.focus != "chat" {
-		return a.Prompt.Status()
+		return a.editingMode(a.Prompt)
 	}
 	if _, shell := a.shell(); shell != nil {
 		return "TERMINAL"
 	}
 	if view := a.focusedSurfaceView(); view != nil {
-		return view.reader.Buffer.Status()
+		return a.editingMode(view.reader.Buffer)
 	}
 	if a.visualMode != "" {
 		return strings.ToUpper(a.visualMode)
 	}
 	return "NORMAL " + a.chatCount
+}
+
+// editingMode is the mode of a buffer, and the macro that is being recorded.
+func (a *App) editingMode(b *vim.Buffer) string {
+	if letter := a.macros.Recording(); letter != "" {
+		return strings.TrimSpace(b.Status()) + " · recording " + letter
+	}
+	return b.Status()
 }
 
 // statusSnapshot is what an extension that draws a status line reads: where the user is, and what the model is and has

@@ -13,17 +13,17 @@ import (
 func (b *Buffer) Key(key, text string) {
 	// insert mode may have ended without a key
 	if b.Mode != "insert" {
-		b.step = 0
+		b.endStep()
 	}
+	b.Notice, b.failed = "", false
 	if key == "." && b.Mode == "normal" && b.Pending == "" {
 		b.repeat()
 		return
 	}
-	b.Notice = ""
 	if key == ":" && len(text) > 1 && b.Mode != "insert" && b.Mode != "search" && b.Pending == "" {
 		b.Yanked, b.recording = false, false
 		b.substitute(text)
-		b.step = 0
+		b.endStep()
 		return
 	}
 	b.record(key, text)
@@ -59,7 +59,8 @@ func (b *Buffer) press(key, text string) {
 			b.Search, b.backward = b.query, false
 			b.Mode = "normal"
 			start := b.Pos
-			if found := b.find(false); found && b.operator != "" {
+			found := b.find(false)
+			if b.failed = !found; found && b.operator != "" {
 				end := b.Pos
 				b.Pos = start
 				b.applyUpTo(b.operator, end)
@@ -77,7 +78,7 @@ func (b *Buffer) press(key, text string) {
 		switch key {
 		case "left", "right", "up", "down", "home", "end":
 			b.times = 0
-			if !b.repeating {
+			if !b.repeating && !b.replaying {
 				b.step = 0
 			}
 		}
@@ -267,6 +268,7 @@ func (b *Buffer) press(key, text string) {
 		for range max(1, n-1) {
 			p := b.lineEnd(b.Pos)
 			if p == len(b.Text) {
+				b.failed = true
 				break
 			}
 			next, space := b.firstWord(p+1), []rune(" ")
@@ -280,15 +282,16 @@ func (b *Buffer) press(key, text string) {
 		b.clamp()
 	case "~":
 		end := min(b.lineEnd(b.Pos), b.Pos+n)
+		b.failed = b.Pos == end
 		b.flip(b.Pos, end)
 		b.Pos = end
 		b.clamp()
 	case "/":
 		b.searchFor("")
 	case "n":
-		b.find(b.backward)
+		b.failed = !b.find(b.backward)
 	case "N":
-		b.find(!b.backward)
+		b.failed = !b.find(!b.backward)
 	case "*", "#":
 		b.findWord(key == "#", n)
 	default:

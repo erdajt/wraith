@@ -63,6 +63,6 @@ func (b *Buffer) findAgain(back bool, n int) {
 		b.Pos = at
 	}
 	if !b.findCharacter(motion, b.LastFind.Target, n) {
-		b.Pos = start
+		b.Pos, b.failed = start, true
 	}
 }

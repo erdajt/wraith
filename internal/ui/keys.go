@@ -32,12 +32,18 @@ func (a *App) keyDefault(k tea.KeyMsg) tea.Cmd {
 			return nil
 		}
 		if b.Mode == "normal" && b.Pending == "" && key == "q" {
+			if a.macros.Stop() {
+				return nil
+			}
 			return a.closeWorkspace(closeRequest{})
 		}
 		return a.pluginBufferKey(k)
 	}
 	if key == a.Config.Keys["quit"] || (key == "q" && a.chatMotionPending == "" && a.Prompt.Pending == "" && a.popup == nil && !a.commandMode && !a.searchMode && ((a.focus == "chat" && a.visualMode == "") || (a.focus == "prompt" && a.Prompt.Mode == "normal"))) {
 		if key == "q" {
+			if a.macros.Stop() {
+				return nil
+			}
 			return a.runAction("window.close", "")
 		}
 		return a.quit()
@@ -99,7 +105,7 @@ func (a *App) promptInput(k tea.KeyMsg) tea.Cmd {
 // promptKey applies one key to the draft and copies what it yanks.
 func (a *App) promptKey(key, text string) tea.Cmd {
 	a.promptScroll, a.inputIndex = promptScroll{}, -1
-	a.Prompt.Key(key, text)
+	a.macros.Key(a.Prompt, key, text)
 	if a.Prompt.Notice != "" {
 		a.notice = a.Prompt.Notice
 	}

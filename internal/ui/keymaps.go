@@ -342,7 +342,7 @@ func (a *App) cancelInput() tea.Cmd {
 		return a.terminalKey(tea.KeyMsg{Type: tea.KeyCtrlC})
 	}
 	if view := a.focusedSurfaceView(); a.popup == nil && a.shown.inspection == nil && view != nil {
-		view.reader.Buffer.Key("esc", "")
+		a.macros.Key(view.reader.Buffer, "esc", "")
 		a.commandMode = false
 		return nil
 	}
@@ -353,7 +353,7 @@ func (a *App) cancelInput() tea.Cmd {
 		a.notice = "cancelling…"
 	} else {
 		a.commandMode, a.searchMode = false, false
-		a.Prompt.Key("esc", "")
+		a.macros.Key(a.Prompt, "esc", "")
 	}
 	return nil
 }

@@ -8,6 +8,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 	"github.com/erdajt/wraith/internal/plugin"
 	"github.com/erdajt/wraith/internal/session"
+	"github.com/erdajt/wraith/internal/vim"
 )
 
 // TestColonAndSlashAreOneCommandMode in the prompt, the conversation, a page and a page over the whole screen: the mode
@@ -141,5 +142,64 @@ func TestSubstitutionRunsWhereTheFocusIs(t *testing.T) {
 	}
 	if a.Prompt.String() != "c b c\nc b\na" {
 		t.Fatalf("the draft changed with a buffer: %q", a.Prompt.String())
+	}
+}
+
+// TestMacrosAreRecordedAndTypedAgain across the draft, a sent draft and a buffer. q ends the recording and closes the
+// window at other times.
+func TestMacrosAreRecordedAndTypedAgain(t *testing.T) {
+	a := pluginFixture(t, "")
+	a.focus = "prompt"
+	a.Prompt.Set("a b\nc d\ne f\ng h")
+	press := func(keys string) {
+		t.Helper()
+		for _, k := range strings.Split(keys, " ") {
+			presses(a, k)
+		}
+	}
+
+	press("esc g g Q a")
+	if a.modeName() != "NORMAL · recording a" || a.statusSnapshot()["mode"] != a.modeName() {
+		t.Fatalf("recording is %q", a.modeName())
+	}
+	press("A ; esc : s / ; / ! / enter j 0")
+	if press("q"); a.modeName() != "NORMAL " {
+		t.Fatalf("q left %q", a.modeName())
+	}
+	if press("9 @ a"); a.Prompt.String() != "a b!\nc d!\ne f!\ng h!" {
+		t.Fatalf("the macro left %q", a.Prompt.String())
+	}
+	if press("u"); a.Prompt.String() != "a b!\nc d\ne f\ng h" {
+		t.Fatalf("one undo left %q", a.Prompt.String())
+	}
+
+	a.Prompt = vim.New()
+	buffer := surfaceFixture(t, a, true)
+	window := surfaceWindowFixture(t, a, buffer.ID, true)
+	press("@ @ 2 @ @")
+	if got := strings.Join(a.surfaceBuffers[buffer.ID].Lines, " "); got != "first! 界needle! last!" {
+		t.Fatalf("in a buffer the macro left %q", got)
+	}
+	if press("Q b q"); a.windows[window] == nil {
+		t.Fatal("ending the recording closed the window")
+	}
+	if press("q"); a.windows[window] != nil {
+		t.Fatal("q no longer closes the window")
+	}
+}
+
+// TestQCanRecordAsInNvim when a mapping makes it Q, and beginning to record copies nothing again.
+func TestQCanRecordAsInNvim(t *testing.T) {
+	a := pluginFixture(t, `wraith.keymap.set("prompt.normal", "q", { keys = "Q" })`)
+	a.focus = "prompt"
+	a.Prompt.Set("one\ntwo\nthree")
+	presses(a, "esc", "g", "g", "y", "y")
+	a.notice = ""
+	presses(a, "q", "q", "x")
+	if a.notice != "" || a.macros.Recording() != "q" {
+		t.Fatalf("recording %q: %s", a.macros.Recording(), a.notice)
+	}
+	if presses(a, "j", "q", "@", "q"); a.Prompt.String() != "ne\nwo\nthree" || a.macros.Recording() != "" {
+		t.Fatalf("the macro left %q", a.Prompt.String())
 	}
 }
