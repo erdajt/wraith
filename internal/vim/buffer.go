@@ -49,9 +49,9 @@ func New() *Buffer { return &Buffer{Mode: "insert", history: &history{}} }
 // String returns the buffer's text without editor state.
 func (b *Buffer) String() string { return string(b.Text) }
 
-// Set replaces text, saving undo state and entering insert mode at the end.
+// Set replaces text as a step of undo of its own, and enters insert mode at the end.
 func (b *Buffer) Set(s string) {
-	b.vertical = false
+	b.vertical, b.step = false, 0
 	b.save()
 	b.Text = []rune(s)
 	b.Pos = len(b.Text)

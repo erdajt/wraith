@@ -210,6 +210,21 @@ func TestPromptPagesByHalfOfWhatIsShown(t *testing.T) {
 	}
 }
 
+// TestUndoBringsBackTheDraftThatHistoryReplaced while it was still being typed.
+func TestUndoBringsBackTheDraftThatHistoryReplaced(t *testing.T) {
+	a := fixture(t)
+	a.inputHistory, a.inputIndex = []string{"sent before"}, -1
+	a.key(key("a draft"))
+	a.key(tea.KeyMsg{Type: tea.KeyUp})
+	if a.Prompt.String() != "sent before" {
+		t.Fatalf("history shows %q", a.Prompt.String())
+	}
+	a.key(tea.KeyMsg{Type: tea.KeyEsc})
+	if a.key(key("u")); a.Prompt.String() != "a draft" {
+		t.Fatalf("undo left %q", a.Prompt.String())
+	}
+}
+
 // TestPromptRepeatsAChange through mappings too, and takes the letters after i and a in a selection as arguments.
 func TestPromptRepeatsAChange(t *testing.T) {
 	a := fixture(t)

@@ -9,6 +9,10 @@ import (
 
 // Key applies one key. everything typed in insert mode is one step of undo with the change that began it.
 func (b *Buffer) Key(key, text string) {
+	// insert mode may have ended without a key
+	if b.Mode != "insert" {
+		b.step = 0
+	}
 	if key == "." && b.Mode == "normal" && b.Pending == "" {
 		b.repeat()
 		return

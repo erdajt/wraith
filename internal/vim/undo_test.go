@@ -58,6 +58,23 @@ func TestTypingInTwoViewsUndoesInTheOrderItWasTyped(t *testing.T) {
 	}
 }
 
+// TestAStepEndsWithWhatIsNoKey keeps what is typed apart from a text set over it, and from what follows an insert
+// that was ended from outside.
+func TestAStepEndsWithWhatIsNoKey(t *testing.T) {
+	b := normal("one")
+	b.input("A", "x")
+	b.Set("other")
+	if b.input("esc", "u"); b.String() != "onex" {
+		t.Fatalf("undo left %q of a text that was replaced", b.String())
+	}
+
+	b.input("A", "y")
+	b.Mode = "normal"
+	if b.input("0", "x", "u"); b.String() != "onexy" {
+		t.Fatalf("undo left %q of an insert ended from outside", b.String())
+	}
+}
+
 // input presses keys as a terminal reports them: only a printable key carries text.
 func (b *Buffer) input(keys ...string) {
 	for _, key := range keys {
