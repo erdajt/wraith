@@ -1,12 +1,17 @@
 package ui
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
+
+	tea "github.com/charmbracelet/bubbletea"
+	"github.com/erdajt/wraith/internal/variables"
 )
 
 // TestShippedFileToolsSearch finds lines and files as git sees the folder, in pages that follow each other.
@@ -38,6 +43,9 @@ func TestShippedFileToolsSearch(t *testing.T) {
 			{"grep", `{"pattern":"(a"}`, "not searched: error parsing regexp: missing closing ): `(a`", `grep "(a" in . · failed`},
 			{"grep", `{"pattern":"a","path":"gone"}`, "there is no gone.", `grep "a" in gone · no such path`},
 			{"glob", `{"pattern":"**/*.go"}`, "\"**/*.go\" in . · 2 files:\nsrc/a.go\nold.go", `glob "**/*.go" in . · 2 files`},
+			{"glob", `{"pattern":"` + a.Directory + `/src/*.go"}`, "1 file:\nsrc/a.go", ""},
+			{"glob", `{"pattern":"/etc/*"}`, "not searched: the glob is not below the searched directory: give that one as path.", ""},
+			{"grep", `{"pattern":"a","glob":"../*"}`, "not searched: a glob cannot lead out of the searched directory: give the other one as path.", ""},
 			{"glob", `{"pattern":"*.md","path":"src"}`, `"*.md" in src · no files.`, `glob "*.md" in src · no files`},
 			{"glob", `{"pattern":"*","path":"old.go"}`, "old.go is not a directory.", `glob "*" in old.go · not a directory`},
 			{"grep", `{"pattern":"key","path":"` + a.Paths.Config + `/variables"}`, "not searched: that is where wraith keeps", ""},
@@ -105,6 +113,98 @@ func TestShippedFileToolsFindNoPrivateValue(t *testing.T) {
 		if text, _ := call("edit", `{"path":"long","edits":[{"old_string":"end","new_string":"start"}]}`); strings.Contains(text, "afirst") || !strings.Contains(text, "[line cut") {
 			t.Errorf("the reply to a change ends in %q", text[max(0, len(text)-80):])
 		}
+	})
+}
+
+// TestShippedFileToolsHideAValueOfSeveralLines whatever the line ends, in a reading, the replies to a change and what a
+// checker quotes. all of them number the lines alike.
+func TestShippedFileToolsHideAValueOfSeveralLines(t *testing.T) {
+	tools := t.TempDir()
+	if err := os.WriteFile(filepath.Join(tools, "luac"), []byte("#!/bin/sh\ngrep -q ^5 \"$2\" || exit 0\ncat \"$2\" >&2\nexit 1\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", tools+":"+os.Getenv("PATH"))
+	quilled(t, func(a *App, call func(string, string) (string, string)) {
+		if err := a.hidden.Add([]variables.Entry{{Name: "KEY", Value: "k1 alpha\nk2 beta\nk3 gamma"}}); err != nil {
+			t.Fatal(err)
+		}
+		for _, ends := range []string{"\n", "\r\n"} {
+			keep(t, a, "key.lua", strings.ReplaceAll("one\nk1 alpha\nk2 beta\nk3 gamma\nfive\nsix\nseven\n", "\n", ends))
+			for _, c := range []struct{ tool, arguments, want string }{
+				{"read", `{"path":"key.lua"}`, "1\tone\n2\twraith::KEY\n3\tfive\n4\tsix\n5\tseven"},
+				{"edit", `{"path":"key.lua","edits":[{"old_string":"five\nnothing","new_string":"x"}]}`, "lines 3-4; copy old_string from it:\n2\twraith::KEY\n3\tfive\n4\tsix\n5\tseven"},
+				{"edit", `{"path":"key.lua","edits":[{"old_string":"five","new_string":"5"}]}`, "at lines 1-5:\n1\tone\n2\twraith::KEY\n3\t5\n4\tsix"},
+				{"grep", `{"pattern":"[a-z]","path":"key.lua","context":1}`, "key.lua:2: wraith::KEY\nkey.lua-3- 5"},
+			} {
+				if text, _ := call(c.tool, c.arguments); !strings.Contains(text, c.want) || strings.Contains(text, "alpha") || strings.Contains(text, "beta") || strings.Contains(text, "gamma") {
+					t.Errorf("%s with %q:\n%s", c.arguments, ends, text)
+				}
+			}
+		}
+		keep(t, a, "key.lua", "one\nk1 alpha\nk2 beta\nk3 gamma\nfive\n")
+		text, _ := call("edit", `{"path":"key.lua","edits":[{"old_string":"five","new_string":"5"}]}`)
+		if !strings.Contains(text, "luac: one\nwraith::KEY\n5") {
+			t.Errorf("the checker quotes the file:\n%s", text)
+		}
+	})
+}
+
+// TestShippedFileToolsUseTheNamesOfTheConversation when another one gave the same value another name before, and hide
+// a value that a heading would be cut in.
+func TestShippedFileToolsUseTheNamesOfTheConversation(t *testing.T) {
+	quilled(t, func(a *App, call func(string, string) (string, string)) {
+		if err := a.hidden.Add([]variables.Entry{{Name: "OTHER", Value: "first.example"}}); err != nil {
+			t.Fatal(err)
+		}
+		private(a, "TARGET=first.example")
+		a.popup = nil
+		path := keep(t, a, "hosts", "scan first.example\n")
+		keep(t, a, "first.example.txt", "found\n")
+		deep := strings.Repeat("d", 74)
+		if err := os.Mkdir(filepath.Join(a.Directory, deep), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		keep(t, a, deep+"/first.example", "found\n")
+
+		for _, c := range []struct{ tool, arguments, want string }{
+			{"read", `{"path":"hosts"}`, "1\tscan wraith::TARGET"},
+			{"grep", `{"pattern":"scan wraith::TARGET"}`, "hosts:1: scan wraith::TARGET"},
+			{"glob", `{"pattern":"wraith::TARGET.*"}`, "\nwraith::TARGET.txt"},
+			{"grep", `{"pattern":"found","path":"wraith::TARGET.txt"}`, "wraith::TARGET.txt:1: found"},
+			{"grep", `{"pattern":"found","path":"wraith::NOBODY.txt"}`, "there is no wraith::NOBODY.txt."},
+			{"grep", `{"pattern":"found","path":"` + deep + `/first.example"}`, deep + "/wraith::TARGET:1: found"},
+			{"edit", `{"path":"hosts","edits":[{"old_string":"scan wraith::TARGET","new_string":"probe wraith::TARGET"}]}`, "1\tprobe wraith::TARGET"},
+		} {
+			if text, row := call(c.tool, c.arguments); !strings.Contains(text, c.want) || strings.Contains(text+row, "OTHER") || strings.Contains(text+row, "first") {
+				t.Errorf("%s:\n%s\n%s", c.arguments, text, row)
+			}
+		}
+		if held := read(t, path); held != "probe first.example\n" {
+			t.Errorf("the file holds %q", held)
+		}
+	})
+}
+
+// TestStoppingTheTurnEndsASearch that has far more to go through than it is given time for.
+func TestStoppingTheTurnEndsASearch(t *testing.T) {
+	a := filing(t, "auto")
+	path := keep(t, a, "large", strings.Repeat("aaaaaaaaab\n", 380000))
+	for i := range 2000 {
+		if err := os.Link(path, fmt.Sprintf("%s%d", path, i)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	searching := func() bool {
+		stacks := make([]byte, 1<<20)
+		return strings.Contains(string(stacks[:runtime.Stack(stacks, true)]), "files.Search(")
+	}
+	cmd, id := makes(a, "grep", `{"pattern":"(a|b)*c"}`)
+	runWorkspace(t, a, cmd, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+		if err := settled(ctx, loop, searching); err != nil {
+			return err
+		}
+		loop(func() tea.Cmd { a.interrupt(); return nil })
+		return settled(ctx, loop, func() bool { return !searching() && !a.busy && a.taken() == nil && len(answersTo(a.Session, id)) == 1 })
 	})
 }
 

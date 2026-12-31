@@ -236,8 +236,9 @@ func TestShippedFileToolsTakeLargeFiles(t *testing.T) {
 		fmt.Fprintf(&lines, "\tif value%d > 0 { return }\n", i)
 	}
 	page := strings.Repeat("<b>", 300000) + "\nend\n"
-	var edits []string
+	var edits, indented []string
 	for i := range 20 {
+		indented = append(indented, fmt.Sprintf(`{"old_string":"    if value%d > 0 { return }","new_string":"    go()"}`, 28000+i))
 		edits = append(edits, fmt.Sprintf(`{"old_string":"value%d > 0","new_string":"value%d > 1"}`, 28000+i, 28000+i))
 	}
 
@@ -246,6 +247,7 @@ func TestShippedFileToolsTakeLargeFiles(t *testing.T) {
 		"missing":     {"long.go", lines.String(), "edit", `{"path":"long.go","edits":[{"old_string":"    if value29000 > 0 { return }\n    nothing like it","new_string":"x"}]}`, "the closest text is at lines 29001-29002."},
 		"indentation": {"long.go", lines.String(), "edit", `{"path":"long.go","edits":[{"old_string":"    if value29000 > 0 { return }","new_string":"    go()"}]}`, "replaced 1 place in long.go."},
 		"several":     {"long.go", lines.String(), "edit", `{"path":"long.go","edits":[` + strings.Join(edits, ",") + `]}`, "replaced 20 places in long.go with 20 edits."},
+		"forgiven":    {"long.go", lines.String(), "edit", `{"path":"long.go","edits":[` + strings.Join(indented, ",") + `]}`, "replaced 20 places in long.go with 20 edits."},
 		"signs":       {"page.html", page, "edit", `{"path":"page.html","edits":[{"old_string":"end","new_string":"</b>"}]}`, "replaced 1 place in page.html."},
 	} {
 		t.Run(name, func(t *testing.T) {
