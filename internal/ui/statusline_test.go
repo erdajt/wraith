@@ -138,7 +138,7 @@ func TestTheStatusLineSaysWhatTheWorkspaceIsDoing(t *testing.T) {
 	a.searchMode, a.command = true, "x"
 	told(t, a)
 	if line = footer(a); !strings.Contains(line, " COMMAND ") || tone() == normal || tone() == insert {
-		t.Fatalf("command mode has no name or colour of its own: %q", line)
+		t.Fatalf("command mode has no name or color of its own: %q", line)
 	}
 	a.searchMode = false
 
@@ -257,7 +257,7 @@ assert(not loaded and tostring(why):find("packages.statusline.latest_prompt must
 }
 
 // TestTheStatusLineDrawsTheProvidersLogo places the provider's mark as a picture where the terminal draws
-// pictures, painted in one colour that is not the brand's own, and takes the sections and components the user names.
+// pictures, painted in one color that is not the brand's own, and takes the sections and components the user names.
 func TestTheStatusLineDrawsTheProvidersLogo(t *testing.T) {
 	t.Setenv("WRAITH_IMAGES", "1")
 	a := statuslineApp(t, `{ sections = { a = { "mode" }, b = {}, c = {}, x = {}, y = { "provider" }, z = { function(status) return "w" .. status.width end } } }`)
@@ -277,7 +277,7 @@ func TestTheStatusLineDrawsTheProvidersLogo(t *testing.T) {
 		painted[fmt.Sprintf("#%02x%02x%02x", plain.R, plain.G, plain.B)] = true
 	}
 	if len(painted) != 1 || painted["#a8adb4"] {
-		t.Fatalf("the logo is not painted in one colour worked out from the theme: %v", painted)
+		t.Fatalf("the logo is not painted in one color worked out from the theme: %v", painted)
 	}
 	if screen := a.View(); !strings.Contains(screen, images[0].Lines()[0]) || !strings.Contains(ansi.Strip(screen), " w120 ") {
 		t.Fatalf("the logo's cells or the user's own component are not on the line: %q", footer(a))
@@ -288,7 +288,7 @@ func TestTheStatusLineDrawsTheProvidersLogo(t *testing.T) {
 }
 
 // TestTheStatusLineSitsBelowThePromptAndReadsOnAnyBackground draws the line below the prompt, the title in the header
-// and dark text on colour.
+// and dark text on color.
 func TestTheStatusLineSitsBelowThePromptAndReadsOnAnyBackground(t *testing.T) {
 	t.Setenv("WRAITH_IMAGES", "0")
 	a := statuslineApp(t, `{ separators = "plain" }`)
@@ -318,7 +318,7 @@ func TestTheStatusLineSitsBelowThePromptAndReadsOnAnyBackground(t *testing.T) {
 	}
 }
 
-// level is the colour the thinking level is drawn in on the line.
+// level is the color the thinking level is drawn in on the line.
 func level(a *App) string {
 	row := strings.Split(a.View(), "\n")[a.geometry().footerRow]
 	end := strings.Index(row, "mhigh")
@@ -328,9 +328,9 @@ func level(a *App) string {
 	return row[strings.LastIndex(row[:end], "38;2;"):end]
 }
 
-// TestTheStatusLineTakesItsColoursFromTheTheme draws arrows between the sections and gives a level a colour
+// TestTheStatusLineTakesItsColorsFromTheTheme draws arrows between the sections and gives a level a color
 // that changes with the theme: as strong as the theme's own, and none of wraith's fixed ones.
-func TestTheStatusLineTakesItsColoursFromTheTheme(t *testing.T) {
+func TestTheStatusLineTakesItsColorsFromTheTheme(t *testing.T) {
 	t.Setenv("WRAITH_IMAGES", "0")
 	a := statuslineApp(t, `{}`)
 	a.Config.Theme, a.Config.Thinking = "catppuccin-mocha", "high"
@@ -346,11 +346,11 @@ func TestTheStatusLineTakesItsColoursFromTheTheme(t *testing.T) {
 	told(t, a)
 	grey := level(a)
 	if vivid == "" || vivid == soft || soft == grey || strings.Contains(vivid+soft+grey, "249;226;175") {
-		t.Fatalf("the level's colour does not follow the theme: %q %q %q", vivid, soft, grey)
+		t.Fatalf("the level's color does not follow the theme: %q %q %q", vivid, soft, grey)
 	}
 	var r, g, b int
 	if fmt.Sscanf(grey, "38;2;%d;%d;%d", &r, &g, &b); r != g || g != b {
-		t.Fatalf("a theme of greys was given a colour: %q", grey)
+		t.Fatalf("a theme of greys was given a color: %q", grey)
 	}
 }
 
@@ -398,24 +398,24 @@ func TestTheStatusLineLeavesTheHeaderToWraithWhenAsked(t *testing.T) {
 	}
 }
 
-// TestTheStatusLineTakesAProvidersColoursAndASectionsOwn colours a level by the provider that names it, gives a level
-// no colour is named for the accent, and draws a section in the colours the user gave it.
-func TestTheStatusLineTakesAProvidersColoursAndASectionsOwn(t *testing.T) {
+// TestTheStatusLineTakesAProvidersColorsAndASectionsOwn colors a level by the provider that names it, gives a level
+// no color is named for the accent, and draws a section in the colors the user gave it.
+func TestTheStatusLineTakesAProvidersColorsAndASectionsOwn(t *testing.T) {
 	t.Setenv("WRAITH_IMAGES", "0")
 	a := statuslineApp(t, `{ separators = "plain", providers = { ollama = { high = "#010203" } }, styles = { b = { foreground = "#040506", background = "#070809" } } }`)
 	a.Config.Theme, a.Config.Thinking, a.Config.Appearance.Background = "catppuccin-mocha", "high", "inherit"
 	told(t, a)
 	row := strings.Split(a.View(), "\n")[a.geometry().footerRow]
 	if !strings.Contains(row, "38;2;1;2;3;1mhigh") {
-		t.Fatalf("the level is not in the provider's own colour: %q", row)
+		t.Fatalf("the level is not in the provider's own color: %q", row)
 	}
 	if !strings.Contains(row, "38;2;4;5;6;48;2;7;8;9") {
-		t.Fatalf("the section is not in the colours given: %q", row)
+		t.Fatalf("the section is not in the colors given: %q", row)
 	}
 	a.Config.Thinking = "medium"
 	told(t, a)
 	if row = strings.Split(a.View(), "\n")[a.geometry().footerRow]; !strings.Contains(row, "38;2;203;166;247;1mmedium") {
-		t.Fatalf("a level the provider names no colour for lost the colour of the level: %q", row)
+		t.Fatalf("a level the provider names no color for lost the color of the level: %q", row)
 	}
 }
 

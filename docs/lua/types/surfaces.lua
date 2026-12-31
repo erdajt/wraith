@@ -220,7 +220,7 @@ function wraith.windows.split(axis) end
 ---@field id integer
 ---@field text string the cells that stand for the picture's first row; draw them with the foreground below
 ---@field lines string[] the cells of every row
----@field foreground string the colour the cells are drawn in: the terminal reads the picture's id from it
+---@field foreground string the color the cells are drawn in: the terminal reads the picture's id from it
 
 ---@class Wraith.ImageOptions
 ---@field data string base64 of a png of at most 64 kib and 1024 by 1024

@@ -201,8 +201,8 @@ func Lines(text string, width int) (rows []string, cells []int) {
 	return rows, cells
 }
 
-// carried gives a row the colours the row before it ended in, closes the ones it ends in itself, and
-// returns those for the next row, so text wrapped in the middle of a colour keeps it on every row.
+// carried gives a row the colors the row before it ended in, closes the ones it ends in itself, and
+// returns those for the next row, so text wrapped in the middle of a color keeps it on every row.
 func carried(row, worn string) (string, string) {
 	after := worn
 	for rest := row; ; {

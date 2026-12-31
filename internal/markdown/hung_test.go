@@ -8,7 +8,7 @@ import (
 	"github.com/erdajt/wraith/internal/config/configtest"
 )
 
-// TestAWrappedListItemHangsUnderItsWords keeps the rows a list item wraps onto under its text, in its colour,
+// TestAWrappedListItemHangsUnderItsWords keeps the rows a list item wraps onto under its text, in its color,
 // and counts their cells from the text, not the indent.
 func TestAWrappedListItemHangsUnderItsWords(t *testing.T) {
 	p := configtest.Themed().Palette()
@@ -27,7 +27,7 @@ func TestAWrappedListItemHangsUnderItsWords(t *testing.T) {
 
 	styled, _, _ := hungLines("\x1b[31m  ⎿ red words that go on past the edge\x1b[0m", 16, 4, false)
 	if len(styled) != 4 || !strings.HasPrefix(styled[1], "    \x1b[31m") || ansi.Strip(styled[1]) != "    that go on" {
-		t.Fatalf("a hung row lost its colour or its place: %q", styled)
+		t.Fatalf("a hung row lost its color or its place: %q", styled)
 	}
 	if narrow, _, _ := hungLines("ab  words that wrap", 8, 4, false); len(narrow) < 2 || strings.HasPrefix(narrow[len(narrow)-1], " ") {
 		t.Fatalf("a narrow screen gave half its width to an indent: %q", narrow)

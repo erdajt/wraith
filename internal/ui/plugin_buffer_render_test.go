@@ -79,8 +79,8 @@ func TestSurfaceStylesExpandToWholeGraphemes(t *testing.T) {
 	}
 }
 
-// TestAStyleWithoutABackgroundKeepsItsColour where the background it names is the one of the terminal.
-func TestAStyleWithoutABackgroundKeepsItsColour(t *testing.T) {
+// TestAStyleWithoutABackgroundKeepsItsColor where the background it names is the one of the terminal.
+func TestAStyleWithoutABackgroundKeepsItsColor(t *testing.T) {
 	a := fixture(t)
 	a.Config.Appearance.Background = "inherit"
 	p := a.Config.Palette()

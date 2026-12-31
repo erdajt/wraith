@@ -176,8 +176,8 @@ func alignment(separator []string, rows [][]string) []string {
 	return sides
 }
 
-// tone colours a cell that is nothing but a verdict, so a column of them reads at a glance. a cell that says
-// more than the one word keeps the text colour.
+// tone colors a cell that is nothing but a verdict, so a column of them reads at a glance. a cell that says
+// more than the one word keeps the text color.
 func tone(cell string, p config.Palette) string {
 	switch strings.ToLower(strings.Trim(strings.TrimSpace(cell), "*_`")) {
 	case "critical", "high", "fail", "failed", "error", "no", "✗", "✘":
@@ -217,7 +217,7 @@ func narrow(natural []int, room int) []int {
 	}
 }
 
-// styled renders one cell: a header in bold, a verdict in the colour of what it says.
+// styled renders one cell: a header in bold, a verdict in the color of what it says.
 func styled(cell string, n int, p config.Palette, transform func(string) string) (string, string) {
 	toned, flag := p, ""
 	if n == 0 {

@@ -67,7 +67,7 @@ func TestAPackageBringsPalettesWithoutChoosingOne(t *testing.T) {
 	}
 	openTestRuntime(t, `
 assert(wraith.capabilities.themes)
-for _, wrong in ipairs({ { "", `+colors+` }, { "short", { bg = "#101010" } }, { "other", { bg = "red" } }, { "more", { colour = "#101010" } } }) do
+for _, wrong in ipairs({ { "", `+colors+` }, { "short", { bg = "#101010" } }, { "other", { bg = "red" } }, { "more", { color = "#101010" } } }) do
 	assert(not pcall(wraith.theme.register, wrong[1], wrong[2]))
 end
 local ok, why = pcall(wraith.theme.use, "mine", { save = true })

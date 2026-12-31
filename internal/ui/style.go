@@ -49,7 +49,7 @@ func over(c string, p palette) string {
 	return "\x1b[22;" + color(p.Ink, false) + ";" + color(c, true) + "m"
 }
 
-// diffLine colours one line of a unified diff with the terminal's own green and red: what is added, what is
+// diffLine colors one line of a unified diff with the terminal's own green and red: what is added, what is
 // removed, and muted for the rest.
 func diffLine(p palette, line string) string {
 	switch {

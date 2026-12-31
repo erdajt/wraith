@@ -608,8 +608,8 @@ wraith.plugins.load("keys")
 	})
 }
 
-// TestAQuestionColoursPrivateValues wherever they stand in its body, over the colours the package gave.
-func TestAQuestionColoursPrivateValues(t *testing.T) {
+// TestAQuestionColorsPrivateValues wherever they stand in its body, over the colors the package gave.
+func TestAQuestionColorsPrivateValues(t *testing.T) {
 	a := packaged(t)
 	private(a, "TARGET=private.example")
 	spec := plugin.Dialog{Items: []plugin.DialogItem{{ID: "run", Label: "run"}}, Body: plugin.DialogBody{Lines: []string{"", "é at private.example,", "", "private.example"}, Spans: []plugin.SurfaceSpan{{End: plugin.SurfacePosition{Line: 3, Column: 15}}}}}
@@ -625,7 +625,7 @@ func TestAQuestionColoursPrivateValues(t *testing.T) {
 	}
 	a.packageQuestion(&packageDialog{spec: spec}).open()
 	a.questionFrame()
-	if coloured := surfaceStyle("private.example", plugin.SurfaceStyle{Foreground: "variable"}, a.Config.Palette()); strings.Count(strings.Join(a.asking().rows, "\n"), coloured) != 2 {
+	if colored := surfaceStyle("private.example", plugin.SurfaceStyle{Foreground: "variable"}, a.Config.Palette()); strings.Count(strings.Join(a.asking().rows, "\n"), colored) != 2 {
 		t.Fatalf("%q", a.asking().rows)
 	}
 }

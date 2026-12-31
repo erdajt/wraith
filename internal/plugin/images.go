@@ -43,7 +43,7 @@ func PicturesShown() bool {
 	return os.Getenv("KITTY_WINDOW_ID") != "" || os.Getenv("TERM") == "xterm-kitty" || os.Getenv("TERM") == "xterm-ghostty" || os.Getenv("TERM_PROGRAM") == "ghostty"
 }
 
-// Foreground is the colour a picture's cells are drawn in: the terminal reads the picture's id from it.
+// Foreground is the color a picture's cells are drawn in: the terminal reads the picture's id from it.
 func (i SurfaceImage) Foreground() string { return fmt.Sprintf("#%06x", i.ID) }
 
 // Lines are the rows of cells that stand for the picture in text.
@@ -83,7 +83,7 @@ func (i SurfaceImage) Transmission() string {
 }
 
 // image keeps one picture and gives it an id. the same picture at the same size is kept once.
-// ids start away from zero, which the protocol keeps for itself, and from the colours a theme is likely to use.
+// ids start away from zero, which the protocol keeps for itself, and from the colors a theme is likely to use.
 func (s *SurfaceStore) image(data string, columns, rows int) (SurfaceImage, error) {
 	raw, err := base64.StdEncoding.DecodeString(data)
 	if err != nil || len(raw) > 64<<10 {

@@ -63,7 +63,7 @@ func (a *App) questionFrame() []string {
 	return frame(content, w, p, false, "", "")
 }
 
-// withValues colours the private values in the body of a question, so that the user sees which words of a call the
+// withValues colors the private values in the body of a question, so that the user sees which words of a call the
 // assistant only knows by name.
 func (a *App) withValues(spec plugin.Dialog) plugin.DialogBody {
 	values := a.Variables

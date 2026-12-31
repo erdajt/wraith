@@ -171,7 +171,7 @@ behind `wraith.capabilities.region_links`, clickable region text uses `links = {
 
 ## pictures in text
 
-behind `wraith.capabilities.images`, `wraith.images.create({ data, columns, rows })` places a small picture, such as a logo, in the text of a region or a buffer. `data` is base64 of a png of at most 64 kib and 1024 by 1024; `columns` and `rows` are the cells it is drawn across and down, 1 to 8, and `rows` is 1 unless given. the answer has `text`, the cells that stand for the picture's first row, `lines` for every row, and `foreground`: put the cells in your text and draw them with a span in that colour, which is how the terminal knows which picture they are.
+behind `wraith.capabilities.images`, `wraith.images.create({ data, columns, rows })` places a small picture, such as a logo, in the text of a region or a buffer. `data` is base64 of a png of at most 64 kib and 1024 by 1024; `columns` and `rows` are the cells it is drawn across and down, 1 to 8, and `rows` is 1 unless given. the answer has `text`, the cells that stand for the picture's first row, `lines` for every row, and `foreground`: put the cells in your text and draw them with a span in that color, which is how the terminal knows which picture they are.
 
 ```lua
 local picture = wraith.images.create({ data = logo, columns = 2 })
@@ -231,7 +231,7 @@ end)
 - `label` is what the status line and `/pending` call it, the title without one.
 - `row` lets it wait as a line of the conversation instead of opening by itself.
 - `safe` is the item it starts on when it had to wait and opens by itself, so that a key meant for something else decides nothing.
-- `body = { lines, spans }` is what the choice is about, with the [spans](#styles-and-text) of a buffer. it is drawn above the items, wrapped without losing a character, and cut with a count of what is missing where the screen has no room. private values in it are coloured as such.
+- `body = { lines, spans }` is what the choice is about, with the [spans](#styles-and-text) of a buffer. it is drawn above the items, wrapped without losing a character, and cut with a count of what is missing where the screen has no room. private values in it are colored as such.
 - `view = { title, text }` on an item shows a text in full, with search and selection, when the item is chosen. leaving it returns to the item. your callback does not hear of it.
 - `edit = { text, language }` on an item, behind `wraith.capabilities.editor_open`, opens a text of at most 512 KiB in the user's editor when the item is chosen. a changed text answers the dialog with the item and `ctx.data.text`. when nothing was changed or the editor failed, the dialog stays and your callback does not hear of it. an item has a `view` or an `edit`, and the texts of a dialog take at most 1 MiB together.
 - `view = { title, change = true }` and `edit = { change = true }`, behind `wraith.capabilities.tool_change`, are for a call whose tool [named the file it changes](extensions.md#looking-before-a-call-is-decided-on). the first shows the file before and after side by side. the second opens the new text, up to 1 MiB, in a file with the extension of the real one; when it was changed the dialog is answered with `edited = true`, and the workspace keeps the text until a gate takes it with `change = true`. only a gate can ask that: once the call runs its change is allowed as it is. for any other call the dialog is cancelled with a `reason`.

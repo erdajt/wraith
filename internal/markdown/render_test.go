@@ -88,7 +88,7 @@ func TestProseBreaksBetweenWordsAndCodeAtTheEdge(t *testing.T) {
 }
 
 // TestStructureReadsAtAGlance draws what makes an answer quick to scan: a title apart from its sections, numbers
-// aligned to the right, a column aligned as its separator says, a verdict in the colour of what it says, and a
+// aligned to the right, a column aligned as its separator says, a verdict in the color of what it says, and a
 // warning led by its kind.
 func TestStructureReadsAtAGlance(t *testing.T) {
 	p := configtest.Themed().Palette()
@@ -98,8 +98,8 @@ func TestStructureReadsAtAGlance(t *testing.T) {
 	for i, row := range rows {
 		plain[i] = ansi.Strip(row.Text)
 	}
-	has := func(row int, colour string) bool {
-		return strings.Contains(rows[row].Text, "\x1b["+config.ColorCode(colour, false))
+	has := func(row int, color string) bool {
+		return strings.Contains(rows[row].Text, "\x1b["+config.ColorCode(color, false))
 	}
 	if !has(0, p.Accent) || !has(1, p.Second) || has(1, p.Accent) {
 		t.Fatalf("a title and a section are not told apart: %q %q", rows[0].Text, rows[1].Text)
@@ -113,7 +113,7 @@ func TestStructureReadsAtAGlance(t *testing.T) {
 		return rows[row].Text[strings.LastIndex(rows[row].Text[:strings.LastIndex(rows[row].Text, "│")], "│"):]
 	}
 	if !strings.Contains(risk(5), config.ColorCode(p.Muted, false)) || !strings.Contains(risk(6), config.ColorCode(p.Warn, false)) || strings.Contains(risk(7), config.ColorCode(p.Warn, false)) || strings.Contains(risk(7), config.ColorCode(p.Muted, false)) {
-		t.Fatalf("a verdict is not in the colour of what it says: %q %q %q", risk(5), risk(6), risk(7))
+		t.Fatalf("a verdict is not in the color of what it says: %q %q %q", risk(5), risk(6), risk(7))
 	}
 	if span := rows[5].Spans[0]; span.Column != 4 || span.Width != 2 {
 		t.Fatalf("an aligned cell is not found where it is drawn: %+v", span)
@@ -165,13 +165,13 @@ func TestTableALittleTooWideKeepsItsShape(t *testing.T) {
 	}
 }
 
-// TestAWrappedLineKeepsItsColourOnEveryRow carries a colour over a break and ends it where the text ends it.
-func TestAWrappedLineKeepsItsColourOnEveryRow(t *testing.T) {
+// TestAWrappedLineKeepsItsColorOnEveryRow carries a color over a break and ends it where the text ends it.
+func TestAWrappedLineKeepsItsColorOnEveryRow(t *testing.T) {
 	rows, _ := Lines("\x1b[90mran a command that is long\x1b[0m and plain after", 12)
 	if len(rows) < 4 || rows[0] != "\x1b[90mran a\x1b[0m" || !strings.HasPrefix(rows[1], "\x1b[90m") || !strings.HasSuffix(rows[1], "\x1b[0m") {
-		t.Fatalf("the colour did not reach the second row: %q", rows)
+		t.Fatalf("the color did not reach the second row: %q", rows)
 	}
 	if last := rows[len(rows)-1]; strings.Contains(last, "\x1b[") {
-		t.Fatalf("the colour ran past its end: %q", rows)
+		t.Fatalf("the color ran past its end: %q", rows)
 	}
 }

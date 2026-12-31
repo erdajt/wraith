@@ -92,7 +92,7 @@ func TestNothingIsSentWithoutTheShippedApproval(t *testing.T) {
 	}{
 		"an unknown mode":       {set: map[string]any{"mode": "sometimes"}},
 		"dangerous saved":       {set: map[string]any{"mode": "dangerous"}},
-		"an unknown option":     {lua: with(`opts = { colour = "red" }`)},
+		"an unknown option":     {lua: with(`opts = { color = "red" }`)},
 		"nothing is set up":     {lua: with(`config = function() end`)},
 		"its gate is removed":   {lua: with(`config = function() require("wraith.approval").setup({}) wraith.gates.remove("approval") end`)},
 		"its gate is not there": {lua: "wraith.gates.add(\"approval\", function(ctx) wraith.invocation.finish(ctx.invocation.id, { decision = \"allow\" }) end)\nrequire(\"shroud\").setup({})"},

@@ -89,7 +89,7 @@
 ---@field title string
 ---@field width integer the terminal's columns
 ---@field tips boolean whether the user wants key tips drawn
----@field palette table<string, string> the colours shown, each #rrggbb, default or 0 to 15: bg, fg, muted, accent, second, border, warn, variable
+---@field palette table<string, string> the colors shown, each #rrggbb, default or 0 to 15: bg, fg, muted, accent, second, border, warn, variable
 ---@field background 'theme'|'inherit' whether the theme's background is drawn or the terminal's is kept
 ---@field commands_running integer the commands that still run, in the background or with a turn waiting
 ---@field commands_waited integer those of them a turn of the assistant waits for
@@ -100,7 +100,7 @@
 ---@class Wraith.StatusValue
 ---@field text string one line
 ---@field data? any
----@field header? 'second'|'warn' drawn at the right end of the native header too, in this colour of the theme. behind wraith.capabilities.status_header
+---@field header? 'second'|'warn' drawn at the right end of the native header too, in this color of the theme. behind wraith.capabilities.status_header
 
 ---@class Wraith.Context<T>
 ---@field argument string
