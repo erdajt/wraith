@@ -197,6 +197,36 @@ func TestOperatorsOnLinesPairsAndBackwardFinds(t *testing.T) {
 	}
 }
 
+// TestKeysOnASelection change it as one step of undo and end it. p swaps it with the register, P keeps the register.
+func TestKeysOnASelection(t *testing.T) {
+	const text = "one two\nthree\nfour"
+	for _, tt := range []struct {
+		keys, want string
+		pos        int
+		register   string
+	}{
+		{"wviwsx[esc]", "one x\nthree\nfour", 4, "two"},
+		{"wviwohd", "one\nthree\nfour", 2, " two"},
+		{"wviw~", "one TWO\nthree\nfour", 4, "kept"},
+		{"lVj~", "ONE TWO\nTHREE\nfour", 0, "kept"},
+		{"yiwwviw2p", "one oneone\nthree\nfour", 9, "two"},
+		{"yiwwviwP", "one one\nthree\nfour", 6, "one"},
+		{"yiwjVp", "one two\none\nfour", 8, "three"},
+		{"yyGVp", "one two\nthree\none two", 14, "four"},
+		{"yyjviwp", "one two\n\none two\n\nfour", 9, "three"},
+	} {
+		b := normal(text)
+		b.Register = []rune("kept")
+		b.input(typed(tt.keys)...)
+		if b.String() != tt.want || b.Pos != tt.pos || string(b.Register) != tt.register || b.Mode != "normal" {
+			t.Errorf("%s: %q at %d in %s, register %q", tt.keys, b.String(), b.Pos, b.Mode, string(b.Register))
+		}
+		if b.input("u"); b.String() != text {
+			t.Errorf("%s is not undone at once: %q", tt.keys, b.String())
+		}
+	}
+}
+
 // TestJoinedLinesAreOneSpaceApart, without one before a bracket, after a blank and for an empty line.
 func TestJoinedLinesAreOneSpaceApart(t *testing.T) {
 	for _, tt := range []struct {

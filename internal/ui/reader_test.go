@@ -82,7 +82,7 @@ func TestReaderCopiesTextObjects(t *testing.T) {
 	text := "run(\"a b\", [c])\nnext\n\nlast"
 	for keys, want := range map[string]string{
 		"f(yi(": `"a b", [c]`, `ya"`: `"a b"`, "f[yi]": "c", "yap": "run(\"a b\", [c])\nnext\n\n",
-		"f[vi]y": "c", "f[va(y": `("a b", [c])`, "y/ b": `run("a`,
+		"f[vi]y": "c", "f[va(y": `("a b", [c])`, "y/ b": `run("a`, "f(vlohy": `n("`,
 	} {
 		r := newReader(text)
 		copied, exit := r.key(key(keys), 8)

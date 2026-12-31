@@ -69,6 +69,7 @@ func (r *reader) key(k tea.KeyMsg, height int) (string, bool) {
 		allowed = allowed || key == "up" || key == "down" || key == "left" || key == "right" || key == "home" || key == "end"
 		allowed = allowed || (len(pending) > 0 && strings.Contains("fFtTia", pending[len(pending)-1:]))
 		allowed = allowed || (key == "i" || key == "a") && (pending == "y" || pending == "" && b.Mode != "normal")
+		allowed = allowed || key == "o" && b.Mode != "normal"
 		if !allowed || k.Paste {
 			return "", false
 		}

@@ -168,6 +168,11 @@ func (a *App) chatInput(k tea.KeyMsg) tea.Cmd {
 			a.visualRow = a.chatCursor
 			a.visualColumn = a.chatColumn
 		}
+	case "o":
+		if a.visualMode != "" {
+			a.chatCursor, a.visualRow = a.visualRow, a.chatCursor
+			a.chatColumn, a.visualColumn = a.visualColumn, a.chatColumn
+		}
 	case "esc":
 		a.visualMode = ""
 	case "y":

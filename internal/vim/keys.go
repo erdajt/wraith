@@ -147,13 +147,28 @@ func (b *Buffer) press(key, text string) {
 	b.Count = ""
 
 	if b.Mode == "visual" || b.Mode == "visual-line" {
-		if key == "x" || key == "X" {
-			if key == "X" {
-				b.Mode = "visual-line"
-			}
+		switch key {
+		case "x":
 			key = "d"
+		case "X":
+			b.Mode, key = "visual-line", "d"
+		case "s":
+			key = "c"
 		}
 		switch key {
+		case "o":
+			b.Pos, b.Anchor = b.Anchor, b.Pos
+			return
+		case "~":
+			a, z := b.Selection()
+			b.Mode = "normal"
+			b.flip(a, min(z, len(b.Text)))
+			b.Pos = a
+			b.clamp()
+			return
+		case "p", "P":
+			b.putOver(key, n)
+			return
 		case "d", "c", "y":
 			a, z := min(b.Anchor, b.Pos), max(b.Anchor, b.Pos)
 			if b.Mode == "visual-line" {
@@ -285,17 +300,10 @@ func (b *Buffer) press(key, text string) {
 		}
 		b.clamp()
 	case "~":
-		if end := min(b.lineEnd(b.Pos), b.Pos+n); b.Pos < end {
-			b.save()
-			for ; b.Pos < end; b.Pos++ {
-				if r := b.Text[b.Pos]; unicode.IsUpper(r) {
-					b.Text[b.Pos] = unicode.ToLower(r)
-				} else {
-					b.Text[b.Pos] = unicode.ToUpper(r)
-				}
-			}
-			b.clamp()
-		}
+		end := min(b.lineEnd(b.Pos), b.Pos+n)
+		b.flip(b.Pos, end)
+		b.Pos = end
+		b.clamp()
 	case "/":
 		b.searchFor("")
 	case "n":
@@ -311,6 +319,62 @@ func (b *Buffer) press(key, text string) {
 	switch key {
 	case "i", "a", "I", "A", "o", "O":
 		b.times, b.typedFrom, b.opened = n, b.Pos, key == "o" || key == "O"
+	}
+}
+
+// flip turns the case of a rune range around.
+func (b *Buffer) flip(a, z int) {
+	if a >= z {
+		return
+	}
+	b.save()
+	for i := a; i < z; i++ {
+		if r := b.Text[i]; unicode.IsUpper(r) {
+			b.Text[i] = unicode.ToLower(r)
+		} else {
+			b.Text[i] = unicode.ToUpper(r)
+		}
+	}
+}
+
+// putOver puts the register in the place of the selection, which goes into the register with p and not with P. whole
+// lines put over characters stand between the two parts of their line.
+func (b *Buffer) putOver(key string, n int) {
+	register, lines, over := b.Register, b.Linewise, b.Mode == "visual-line"
+	if len(register) == 0 {
+		return
+	}
+	text := string(register)
+	if (lines || over) && !strings.HasSuffix(text, "\n") {
+		text += "\n"
+	}
+	text = strings.Repeat(text, n)
+
+	a, z := min(b.Anchor, b.Pos), max(b.Anchor, b.Pos)
+	if over {
+		b.applyLines("c", a, z)
+		text = strings.TrimSuffix(text, "\n")
+	} else {
+		b.apply("c", a, z+1, false)
+		if lines {
+			text = "\n" + text
+		}
+	}
+
+	at := b.Pos
+	b.Insert(text)
+	b.Mode = "normal"
+	switch {
+	case over:
+		b.Pos = at
+	case lines:
+		b.Pos = at + 1
+	default:
+		b.Pos--
+	}
+	b.clamp()
+	if key == "P" {
+		b.Register, b.Linewise = register, lines
 	}
 }
 
