@@ -72,13 +72,18 @@ func (b *Buffer) pendingKey(key, text string, n int) bool {
 
 		start := b.Pos
 		if op == "c" && (key == "w" || key == "W") && start < len(b.Text) && !unicode.IsSpace(b.Text[start]) {
-			if key == "w" {
-				key = "e"
-			} else {
-				key = "E"
+			classify := classifier(key)
+			if start+1 == len(b.Text) || classify(b.Text[start+1]) != classify(b.Text[start]) {
+				n--
 			}
+			key = map[string]string{"w": "e", "W": "E"}[key]
 		}
 
+		last := b.Pos
+		if n > 1 && (key == "w" || key == "W") {
+			b.motion(key, n-1)
+			last, n = b.Pos, 1
+		}
 		end, known := b.motion(key, n)
 		b.Pos = start
 		switch key {
@@ -90,10 +95,19 @@ func (b *Buffer) pendingKey(key, text string, n int) bool {
 			if end != start {
 				b.apply(op, min(start, end), max(start, end)+1, false)
 			}
-		default:
-			if key == "e" || key == "E" || key == "$" {
-				end++
+		case "l", "right":
+			b.applyMotion(op, min(b.lineEnd(start), start+n))
+		case "$", "end":
+			b.applyMotion(op, b.lineEnd(end))
+		case "w", "W":
+			line := b.lineEnd(last)
+			if line == last && op != "c" {
+				line++
 			}
+			b.applyMotion(op, min(end, line))
+		case "e", "E":
+			b.applyMotion(op, min(len(b.Text), end+1))
+		default:
 			if known {
 				b.applyMotion(op, end)
 			}
@@ -135,34 +149,28 @@ func (b *Buffer) applyMotion(op string, end int) {
 }
 
 // applyLines applies an operator to the whole lines from the one that holds a to the one that holds z. changed lines
-// leave an empty one, deleted lines at the end of the text take the break before them along.
+// leave an empty one, deleted lines at the end of the text take the break before them along, and what is copied ends
+// with a break.
 func (b *Buffer) applyLines(op string, a, z int) {
 	a, z = b.lineStart(a), b.lineEnd(z)
-	before := false
-	if op != "c" {
-		if z < len(b.Text) {
-			z++
-		} else if op == "d" && a > 0 {
-			a, before = a-1, true
-		}
+	if op == "c" {
+		b.apply(op, a, z, true)
+		return
 	}
 
-	b.apply(op, a, z, true)
-	if before {
-		b.Register = b.Register[1:]
+	before := 0
+	if z < len(b.Text) {
+		z++
+	} else if op == "d" && a > 0 {
+		before = 1
 	}
-	if op != "c" {
-		b.wholeLines()
+	b.apply(op, a-before, z, true)
+	b.Register = b.Register[before:]
+	if n := len(b.Register); n == 0 || b.Register[n-1] != '\n' {
+		b.Register = append(b.Register, '\n')
 	}
 	if op == "d" {
 		b.Pos = b.lineStart(b.Pos)
 		b.clamp()
-	}
-}
-
-// wholeLines ends a register of lines with a break, wherever the lines stood.
-func (b *Buffer) wholeLines() {
-	if n := len(b.Register); n == 0 || b.Register[n-1] != '\n' {
-		b.Register = append(b.Register, '\n')
 	}
 }

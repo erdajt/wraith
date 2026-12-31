@@ -151,7 +151,17 @@ func TestOperatorsOnLinesPairsAndBackwardFinds(t *testing.T) {
 		{"back till a character", "a,bcd", 4, "dT,", "a,d", "bc", false, 2},
 		{"back till the next character", "a,b", 2, "dT,", "a,b", "kept", false, 2},
 		{"forward to the character beside", "a,b", 0, "dt,", ",b", "a", false, 0},
+		{"the last word of a line", "one two\nthree", 4, "dw", "one \nthree", "two", false, 3},
+		{"the blank end of a line", "one  \nthree", 3, "dw", "one\nthree", "  ", false, 2},
+		{"an empty line as a word", "one\n\n  two", 4, "dw", "one\n  two", "\n", false, 4},
+		{"the last character", "one\ntwo", 2, "dl", "on\ntwo", "e", false, 1},
+		{"more characters than there are", "one\ntwo", 1, "d5l", "o\ntwo", "ne", false, 0},
+		{"the rest of an empty line", "one\n\ntwo", 4, "d$", "one\n\ntwo", "kept", false, 4},
+		{"lines with an empty last one", "one\ntwo\n", 5, "dG", "one", "two\n", true, 0},
+		{"changed on an empty line", "one\n\ntwo", 4, "cw", "one\n\ntwo", "kept", false, 4},
 		{"no such character", "abc", 1, "cfz", "abc", "kept", false, 1},
+		{"a word at its end", "one two", 2, "cw", "on two", "e", false, 2},
+		{"a word at its end and the next", "one two x", 2, "c2w", "on x", "e two", false, 2},
 		{"unknown", "abc", 1, "dz", "abc", "kept", false, 1},
 		{"unknown after a count", "abc", 1, "d2z", "abc", "kept", false, 1},
 		{"nothing before", "abc", 0, "dh", "abc", "kept", false, 0},
@@ -165,7 +175,7 @@ func TestOperatorsOnLinesPairsAndBackwardFinds(t *testing.T) {
 			if b.String() != tt.text || string(b.Register) != tt.register || b.Linewise != tt.line || b.Pos != tt.pos {
 				t.Fatalf("text %q register %q lines %t at %d", b.String(), string(b.Register), b.Linewise, b.Pos)
 			}
-			if typing := b.Mode == "insert"; typing != (tt.name == "lines changed") {
+			if typing := b.Mode == "insert"; typing != (tt.keys[0] == 'c' && tt.keys != "cfz") {
 				t.Fatalf("left in %s mode", b.Mode)
 			}
 			if b.Pending != "" || b.Count != "" || b.OperatorCount != "" {

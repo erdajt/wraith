@@ -18,6 +18,14 @@ func category(r rune) int {
 	return 2
 }
 
+// classifier is what w, b and e tell words apart by. W, B and E only see whitespace.
+func classifier(key string) func(rune) int {
+	if key != "W" && key != "B" && key != "E" {
+		return category
+	}
+	return func(r rune) int { return min(1, category(r)) }
+}
+
 // wordBounds returns the half-open range of the character category under the cursor.
 func (b *Buffer) wordBounds() (int, int) {
 	if len(b.Text) == 0 {
@@ -37,16 +45,7 @@ func (b *Buffer) wordBounds() (int, int) {
 
 // motion returns the movement endpoint before clamping the visible cursor, and whether the key is a motion.
 func (b *Buffer) motion(key string, n int) (int, bool) {
-	classify := category
-	if key == "W" || key == "B" || key == "E" {
-		classify = func(r rune) int {
-			if unicode.IsSpace(r) {
-				return 0
-			}
-			return 1
-		}
-	}
-
+	classify := classifier(key)
 	for range n {
 		switch key {
 		case "}":

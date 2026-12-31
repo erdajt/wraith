@@ -73,10 +73,13 @@ func (b *Buffer) save() {
 	b.history.redo = nil
 }
 
-// clamp keeps the cursor within the positions allowed by the current mode.
+// clamp keeps the cursor within the positions allowed by the current mode: on a character, unless its line is empty.
 func (b *Buffer) clamp() {
 	b.Pos = max(0, min(b.Pos, len(b.Text)))
-	if b.Mode != "insert" && b.Pos == len(b.Text) && b.Pos > 0 && b.Text[b.Pos-1] != '\n' {
+	if b.Mode == "insert" || b.Pos == 0 || b.Text[b.Pos-1] == '\n' {
+		return
+	}
+	if b.Pos == len(b.Text) || b.Mode == "normal" && b.Text[b.Pos] == '\n' {
 		b.Pos--
 	}
 }
