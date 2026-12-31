@@ -13,8 +13,7 @@ import (
 func TestTheTerminalsColorsDrawEverything(t *testing.T) {
 	t.Setenv("WRAITH_IMAGES", "1")
 	a := fixture(t)
-	a.Config.Themes = map[string]palette{"mine": {BG: "default", FG: "default", Muted: "8", Accent: "6", Second: "5", Border: "8", Warn: "3"}}
-	a.Config.Theme = "mine"
+	a.Config.Theme = ""
 	a.Config.Terminal.Background, a.Config.Terminal.Foreground = "theme", "theme"
 	draw := func(what string) *terminal.Screen {
 		t.Helper()

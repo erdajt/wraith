@@ -12,6 +12,7 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 	"github.com/erdajt/wraith/internal/config"
+	"github.com/erdajt/wraith/internal/config/configtest"
 	"github.com/erdajt/wraith/internal/session"
 	"github.com/erdajt/wraith/internal/store"
 	"github.com/erdajt/wraith/internal/terminal"
@@ -47,7 +48,7 @@ func TestInteractiveEditorAndPersistentShells(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	c := config.Default()
+	c := configtest.Themed()
 	c.AutoStart = false
 	c.Appearance.PromptMaxLines = 2
 	c.Host = "http://127.0.0.1:1"

@@ -39,6 +39,9 @@ def drive(output, record):
                 "command": [sys.executable, str(Path(__file__).resolve()), "--provider"]}},
             "shell": ["bash", "--noprofile", "--norc", "-i"], "clipboard": [],
             "terminal": {"background": "theme"},
+            "themes": {"rose-pine": {"bg": "#191724", "fg": "#e0def4", "muted": "#908caa", "accent": "#c4a7e7",
+                "second": "#ebbcba", "border": "#403d52", "warn": "#f6c177", "variable": "#73f5bd",
+                "hint_quit": "#f38ba8", "hint_refresh": "#89b4fa", "hint_cancel": "#f9e2af"}},
         }
         (workspace / "config/config.yaml").write_text(json.dumps(config))
         (workspace / "week/readings.csv").write_text(READINGS)

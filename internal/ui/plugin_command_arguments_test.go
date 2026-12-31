@@ -156,7 +156,7 @@ end, "literal override", { replace = true })
 	}
 
 	b := fixture(t)
-	b.runCommand("/theme\t  nord \t")
+	b.runCommand("/set\t  theme nord \t")
 	if b.Config.Theme != "nord" {
 		t.Fatalf("native argument trimming changed: %s", b.notice)
 	}

@@ -56,7 +56,6 @@ at the start there is nothing to fall back to. when the manager is not set up th
 assert(wraith.api_version == 2)
 
 wraith.config.setup({
-  theme = "rose-pine",
   appearance = { background = "inherit" },
   key_timeout = 500,
 })
@@ -79,7 +78,7 @@ copy the [complete example](examples/lua/init.lua) to your configuration root an
 
 successful reload installs the candidate, clears pending key sequences, cancels old callbacks and closes the old VM. commands, mappings and subscriptions are replaced. a reload is discarded if focus, draft or settings change while it loads. finish a model operation or dialog before reloading; while an agent works the notice names it, and `/cancel` ends it.
 
-`/set` and settings pickers save explicit changes to YAML. they do not copy unrelated Lua-only values, callback ids or credentials into it. the config editor opens the YAML source. settings marked `init.lua on reload` will be overridden again when Lua next loads. change those values in `init.lua` for a lasting result. a setting that depends on a Lua-only provider or palette may require editing Lua instead of saving an incomplete YAML configuration.
+`/set` and settings pickers save explicit changes to YAML. they do not copy unrelated Lua-only values, callback ids or credentials into it. the config editor opens the YAML source. settings marked `init.lua on reload` will be overridden again when Lua next loads. change those values in `init.lua` for a lasting result. a setting that depends on a Lua-only provider may require editing Lua instead of saving an incomplete YAML configuration.
 
 runtime `wraith.config` updates are temporary. `/reload` restores the saved YAML and Lua layers. it does not preserve one-time CLI overrides.
 
@@ -97,7 +96,7 @@ the conversation keeps its provider and model when `config.yaml` knows the provi
 | `wraith.config.get("appearance.background")` | one existing setting |
 | `wraith.config.set(path, value)` | replace an existing setting after validation |
 | `wraith.config.setup(table)` | merge named settings atomically; preserve omitted object fields |
-| `wraith.theme.register(name, palette)` | add a palette, or replace the one of that name |
+| `wraith.theme.register(name, palette)` | add a palette, or replace the one of that name; a package leaves a palette of `config.yaml` as it is |
 | `wraith.theme.use(name, options)` | choose a theme, `""` for none; `{ save = true }` keeps it in `config.yaml` |
 | `wraith.getenv(name)` | read a process environment variable; return `nil` when absent |
 

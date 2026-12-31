@@ -37,7 +37,7 @@ func finish(a *App, content string, err error) {
 func TestCommandsAreTakenWhileTheAssistantAnswers(t *testing.T) {
 	a, stopped := answering(t)
 	shows := a.showThinking
-	a.runCommand("theme nord")
+	a.runCommand("set theme nord")
 	a.runCommand(fmt.Sprintf("set appearance.thinking %t", !shows))
 	if a.Config.Theme != "nord" || a.showThinking == shows || len(a.deferred) != 0 {
 		t.Fatalf("a command that only concerns the user waited: %q", a.notice)

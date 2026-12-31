@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"maps"
@@ -44,6 +45,22 @@ func (a *App) changeTheme(change plugin.ThemeChange) error {
 	a.Config = change.Apply(a.Config)
 	a.noteTheme()
 	return nil
+}
+
+// chooseTheme takes a theme the user named, bare or in quotes, also one that is only being tried out or not there yet.
+func (a *App) chooseTheme(value string) {
+	name := value
+	if quoted := ""; json.Unmarshal([]byte(value), &quoted) == nil {
+		name = quoted
+	}
+	if err := a.changeTheme(plugin.ThemeChange{Theme: &name, Save: true}); err != nil {
+		a.notice = "theme is not saved: " + err.Error()
+		return
+	}
+	a.notice = "saved theme = " + cmp.Or(name, "none")
+	if !a.themeKnown(name) {
+		a.sayMissingTheme()
+	}
 }
 
 // keepInYaml makes a change to config.yaml alone, without what lua set.

@@ -5,13 +5,13 @@ import (
 	"testing"
 
 	"github.com/charmbracelet/x/ansi"
-	"github.com/erdajt/wraith/internal/config"
+	"github.com/erdajt/wraith/internal/config/configtest"
 )
 
 func TestWrappedRowsRetainSourceLineAndDisplayOffset(t *testing.T) {
 	source := "same line\n" + strings.Repeat("界ab", 20) + "\nsame line\n```sh\nprintf 'hello world'\n```"
 	for _, width := range []int{12, 40, 100} {
-		rows, _ := Render(source, width, config.Default().Palette(), 0)
+		rows, _ := Render(source, width, configtest.Themed().Palette(), 0)
 		cell := 0
 		seen := map[int]bool{}
 		for _, row := range rows {
@@ -35,7 +35,7 @@ func TestWrappedRowsRetainSourceLineAndDisplayOffset(t *testing.T) {
 func TestTableReflowRetainsSourceRow(t *testing.T) {
 	source := "before\n| host | status |\n| --- | --- |\n| lab.internal | open |\n| second.internal | closed |\nafter"
 	for _, width := range []int{12, 100} {
-		rows, _ := Render(source, width, config.Default().Palette(), 0)
+		rows, _ := Render(source, width, configtest.Themed().Palette(), 0)
 		for _, word := range []struct {
 			text string
 			line int

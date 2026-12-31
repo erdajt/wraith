@@ -24,7 +24,7 @@
 | [lua editor setup](lua/editor.md) | LuaLS completion, signatures and diagnostics |
 | [configuration](configuration.md) | settings categories, validation, defaults and storage |
 | [full default config](config.example.yaml) | every serialized setting, provider field and default binding |
-| [themes](themes.md) | built-in themes, custom palettes, hint colors and backgrounds |
+| [themes](themes.md) | the terminal's colors, themes from packages, palettes of your own and backgrounds |
 | [shells](terminals.md) | the rift package, shell sizing and lifecycle, staging, normal mode and terminal limits |
 | [troubleshooting](troubleshooting.md) | connection, model, clipboard, rendering and execution failures |
 | [screenshots](screenshots.md) | app captures, fixture provenance and reproduction |

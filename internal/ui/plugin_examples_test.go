@@ -31,7 +31,7 @@ func TestDocumentedLuaConfigurationLoadsAndRuns(t *testing.T) {
 	if len(a.windows) != 2 || a.windowID != 1 {
 		t.Fatal("example layout did not split and refocus")
 	}
-	if a.Config.Theme != "rose-pine" || a.Config.Themes["nightwatch"].Accent != "#8fbcbb" {
+	if a.Config.Theme != "nightwatch" || a.Config.Themes["nightwatch"].Accent != "#8fbcbb" {
 		t.Fatal("example theme settings were not applied")
 	}
 }

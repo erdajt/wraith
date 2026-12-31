@@ -1,7 +1,6 @@
 assert(wraith.api_version == 2)
 
 wraith.config.setup({
-  theme = "rose-pine",
   key_timeout = 500,
   appearance = { background = "inherit" },
 })
@@ -24,5 +23,6 @@ wraith.theme.register("nightwatch", {
   border = "#394454",
   warn = "#ebcb8b",
 })
+wraith.theme.use("nightwatch")
 
 wraith.plugins.load("plugins.review", { subject = "the selected changes" })

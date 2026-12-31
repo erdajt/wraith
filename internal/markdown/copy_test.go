@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/charmbracelet/x/ansi"
-	"github.com/erdajt/wraith/internal/config"
+	"github.com/erdajt/wraith/internal/config/configtest"
 )
 
 func TestWrappedSourceCoordinates(t *testing.T) {
@@ -64,7 +64,7 @@ func TestCopySourcesMatchPaintedFragments(t *testing.T) {
 			`2/1/0: 0@0+7 "one two" before ""` + "\n" + `2/2/1: 0@3+0 "" before ""`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			rows, _ := Render(tc.source, tc.width, config.Default().Palette(), 0)
+			rows, _ := Render(tc.source, tc.width, configtest.Themed().Palette(), 0)
 			var copied []string
 			for _, row := range rows {
 				for _, span := range row.Copy {
@@ -90,7 +90,7 @@ func TestCopyTransformationRetainsEmptyLinesAndByteOffsets(t *testing.T) {
 		{"a    \n\nb", []CopySpan{{Text: "a", Width: 1}, {Before: "    \n", Start: 6}, {Text: "b", Before: "\n", Start: 7, Width: 1}}},
 	} {
 		calls := 0
-		rows, _ := Render("value", 4, config.Default().Palette(), 0, func(string) string {
+		rows, _ := Render("value", 4, configtest.Themed().Palette(), 0, func(string) string {
 			calls++
 			return tc.text
 		})
@@ -106,7 +106,7 @@ func TestCopyTransformationRetainsEmptyLinesAndByteOffsets(t *testing.T) {
 }
 
 func TestWrappedTableCopyOmitsPaddingRows(t *testing.T) {
-	rows, _ := Render("| a | b |\n| --- | --- |\n| | one two three four five |", 24, config.Default().Palette(), 0)
+	rows, _ := Render("| a | b |\n| --- | --- |\n| | one two three four five |", 24, configtest.Themed().Palette(), 0)
 	var empty, content []CopySpan
 	for _, row := range rows {
 		if row.Source != 2 || row.Region != "table" {

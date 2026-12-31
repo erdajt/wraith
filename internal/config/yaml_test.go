@@ -302,7 +302,7 @@ func TestAConfigurationOfTheFirstVersionLeavesTheContextToTheModel(t *testing.T)
 		if err := os.WriteFile(path, []byte(text), 0600); err != nil {
 			t.Fatal(err)
 		}
-		if c, err := Load(path); err != nil || c.Context != want || c.Version != 5 {
+		if c, err := Load(path); err != nil || c.Context != want || c.Version != 6 {
 			t.Fatalf("%q loaded as context %d, version %d: %v", text, c.Context, c.Version, err)
 		}
 	}
@@ -330,7 +330,7 @@ func TestTheTwoOlderCallLimitsBecomeOne(t *testing.T) {
 		if err := os.WriteFile(path, []byte(text), 0600); err != nil {
 			t.Fatal(err)
 		}
-		if c, err := Load(path); err != nil || c.Execution.ToolCalls != want || c.Version != 5 {
+		if c, err := Load(path); err != nil || c.Execution.ToolCalls != want || c.Version != 6 {
 			t.Fatalf("%q loaded as %d tool calls, version %d: %v", text, c.Execution.ToolCalls, c.Version, err)
 		}
 	}

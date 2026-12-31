@@ -143,7 +143,7 @@ func carryMoved(fields map[string]any) (bool, error) {
 	}
 
 	keys, _ := fields["keys"].(map[string]any)
-	if follow := keys["output_follow"]; follow != nil && follow != "ctrl+t" && version != "5" {
+	if follow := keys["output_follow"]; follow != nil && follow != "ctrl+t" && version != "5" && version != "6" {
 		if err := put(fields, follow, "packages", "tasks", "follow_key"); err != nil {
 			return false, err
 		}

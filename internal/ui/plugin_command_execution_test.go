@@ -83,7 +83,7 @@ end)
 // TestCommandRunNativeTrimsAtDispatch preserves native parsing without applying plugin limits.
 func TestCommandRunNativeTrimsAtDispatch(t *testing.T) {
 	a := pluginFixture(t, `wraith.commands.create("parent", function()
-	wraith.commands.run("theme", { argument = string.rep(" ", 9000) .. "nord  " })
+	wraith.commands.run("set", { argument = string.rep(" ", 9000) .. "theme nord  " })
 	wraith.notify("complete")
 end)
 `)
@@ -129,12 +129,12 @@ wraith.commands.create("send", function()
 	wraith.commands.run("w!")
 end)
 `)
-	a.Prompt.Set("/theme nord")
+	a.Prompt.Set("/set theme nord")
 	a.Update(a.runAction("command.send", "")())
 	if a.Config.Theme != "nord" || a.Prompt.String() != "" {
 		t.Fatalf("native write did not submit the draft: %q; %s", a.Prompt.String(), a.notice)
 	}
-	if len(a.inputHistory) != 1 || a.inputHistory[0] != "/theme nord" {
+	if len(a.inputHistory) != 1 || a.inputHistory[0] != "/set theme nord" {
 		t.Fatalf("write command added synthetic history: %v", a.inputHistory)
 	}
 }
@@ -145,7 +145,7 @@ func TestCommandRunRejectsProducerRetiredByPublication(t *testing.T) {
 	return {
 		setup = function() end,
 		queue = function()
-			wraith.commands.run("theme", { argument = "nord" })
+			wraith.commands.run("set", { argument = "theme nord" })
 		end,
 	}
 end

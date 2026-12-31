@@ -27,7 +27,7 @@ func TestUserPresentationDefaultsAndExplicitFalse(t *testing.T) {
 
 func TestUserBackgroundThemeResolution(t *testing.T) {
 	c := Default()
-	custom := c.Palette()
+	custom := dusk
 	custom.BG, custom.Border, custom.UserBG = "#102030", "#304050", ""
 	c.Themes, c.Theme = map[string]Palette{"custom": custom}, "custom"
 	c.Appearance.Background = "inherit"

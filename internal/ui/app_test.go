@@ -10,6 +10,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/erdajt/wraith/internal/config"
+	"github.com/erdajt/wraith/internal/config/configtest"
 	"github.com/erdajt/wraith/internal/editor"
 	"github.com/erdajt/wraith/internal/session"
 )
@@ -26,7 +27,7 @@ func fixture(t testing.TB) *App {
 	if err := os.Mkdir(root+"/config", 0700); err != nil {
 		t.Fatal(err)
 	}
-	c := config.Default()
+	c := configtest.Themed()
 	c.Tips = true
 	c.ReplyLimit = 2048
 	c.Shell = []string{"/bin/sh", "-i"}

@@ -3,6 +3,7 @@ package ui
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -41,6 +42,11 @@ func (a *App) settingsCategory(category string) {
 		if key == "context" {
 			b = []byte(fmt.Sprintf("%d · %s / %s", a.contextLimit(), a.Config.Provider, a.Session.Model))
 		}
+		if key == "theme" && a.Config.Theme == "" {
+			b = []byte("none · the colors of your terminal")
+		} else if key == "theme" && !a.themeKnown(a.Config.Theme) {
+			b = append(b, " · not loaded"...)
+		}
 		if key == "providers" {
 			b = []byte("edit provider profiles and credentials")
 		}
@@ -62,6 +68,19 @@ func (a *App) settingsCategory(category string) {
 	}
 	items = append(items, item{"edit config.yaml", "edit", "all values, custom palettes and key bindings"})
 	a.popup = &menu{Kind: "settings", Title: "settings · " + category, Hints: "e edits config.yaml", Items: items}
+}
+
+// themeMenu lists the themes that are registered, and none.
+func (a *App) themeMenu() {
+	items := []item{{"none", "theme=", "the colors of your terminal"}}
+	for _, name := range slices.Sorted(maps.Keys(a.Config.Themes)) {
+		items = append(items, item{name, "theme=" + name, ""})
+	}
+	if !a.themeKnown(a.Config.Theme) {
+		items = append(items, item{a.Config.Theme, "theme=" + a.Config.Theme, "not loaded"})
+	}
+	now := slices.IndexFunc(items, func(i item) bool { return i.Value == "theme="+a.Config.Theme })
+	a.popup = &menu{Kind: "value", Title: "theme", Items: items, Index: now}
 }
 
 // overridden is what a row says of a setting that init.lua sets again.

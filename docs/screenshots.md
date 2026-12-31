@@ -106,7 +106,7 @@ these views come from the local sample job. `/jobs` lists what runs; enter opens
 
 ## themes
 
-every palette shows the same populated workspace. compare the background, borders, command syntax, search highlights, cursor and key hints. click any image for its full-size capture.
+wraith has no theme of its own and draws in the colors of the terminal. these captures are of an earlier build that had ten palettes built in; themes come from [packages](themes.md) now, and may differ from the pictures. each shows the same workspace: compare the background, borders, command syntax, search highlights, cursor and key hints. click any image for its full-size capture.
 
 the [welcome mark](assets/screenshots/welcome.png) is also rendered by the app. animations are disabled for these stills; enabling them moves light across the mark and changes the eye glow without shifting its shape. [custom palettes](themes.md) use the same rendering paths.
 

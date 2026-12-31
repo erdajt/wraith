@@ -127,7 +127,7 @@ func TestWorkingMarkKeepsThreeCellsWithAndWithoutPictures(t *testing.T) {
 		t.Fatal("unchanged picture was retransmitted")
 	}
 
-	a.Config.Theme = "ember"
+	a.Config.Theme = "nord"
 	a.Config.Animations = false
 	p = a.Config.Palette()
 	text := a.workingMark(a.workingFrame(a.shown.busy), p)

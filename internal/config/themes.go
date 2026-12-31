@@ -22,86 +22,18 @@ type Palette struct {
 	Ink         string `json:"-" yaml:"-"`
 }
 
-// BuiltinThemes returns the built-in named color palettes.
-func BuiltinThemes() map[string]Palette {
-	return map[string]Palette{
-		"rose-pine": {
-			Variable: "#73f5bd", BG: "#191724", FG: "#e0def4",
-			Muted: "#908caa", Accent: "#c4a7e7", Second: "#ebbcba",
-			Border: "#403d52", Warn: "#f6c177",
-			HintQuit: "#f38ba8", HintRefresh: "#89b4fa", HintCancel: "#f9e2af",
-		},
-		"dracula": {
-			Variable: "#73f5bd", BG: "#282a36", FG: "#f8f8f2",
-			Muted: "#6272a4", Accent: "#bd93f9", Second: "#ff79c6",
-			Border: "#44475a", Warn: "#ffb86c",
-			HintQuit: "#f38ba8", HintRefresh: "#89b4fa", HintCancel: "#f9e2af",
-		},
-		"everforest": {
-			Variable: "#73f5bd", BG: "#2d353b", FG: "#d3c6aa",
-			Muted: "#859289", Accent: "#a7c080", Second: "#7fbbb3",
-			Border: "#475258", Warn: "#dbbc7f",
-			HintQuit: "#f38ba8", HintRefresh: "#89b4fa", HintCancel: "#f9e2af",
-		},
-		"nord": {
-			Variable: "#73f5bd", BG: "#2e3440", FG: "#eceff4",
-			Muted: "#81a1c1", Accent: "#88c0d0", Second: "#b48ead",
-			Border: "#4c566a", Warn: "#ebcb8b",
-			HintQuit: "#f38ba8", HintRefresh: "#89b4fa", HintCancel: "#f9e2af",
-		},
-		"catppuccin-mocha": {
-			Variable: "#73f5bd", BG: "#1e1e2e", FG: "#cdd6f4",
-			Muted: "#a6adc8", Accent: "#cba6f7", Second: "#89b4fa",
-			Border: "#45475a", Warn: "#fab387",
-			HintQuit: "#f38ba8", HintRefresh: "#89b4fa", HintCancel: "#f9e2af",
-		},
-		"phosphor": {
-			Variable: "#73f5bd", BG: "#101419", FG: "#d8e4df",
-			Muted: "#788b87", Accent: "#73f5bd", Second: "#bb9aff",
-			Border: "#354743", Warn: "#ffb86b",
-			HintQuit: "#f38ba8", HintRefresh: "#89b4fa", HintCancel: "#f9e2af",
-		},
-		"tokyo": {
-			Variable: "#73f5bd", BG: "#161822", FG: "#c0caf5",
-			Muted: "#737ca6", Accent: "#7aa2f7", Second: "#bb9af7",
-			Border: "#353b5a", Warn: "#e0af68",
-			HintQuit: "#f38ba8", HintRefresh: "#89b4fa", HintCancel: "#f9e2af",
-		},
-		"ember": {
-			Variable: "#73f5bd", BG: "#1b1515", FG: "#f0ded3",
-			Muted: "#aa8b82", Accent: "#ffb454", Second: "#f47c91",
-			Border: "#55403a", Warn: "#ff6969",
-			HintQuit: "#f38ba8", HintRefresh: "#89b4fa", HintCancel: "#f9e2af",
-		},
-		"ice": {
-			Variable: "#73f5bd", BG: "#10191f", FG: "#d8eff5",
-			Muted: "#7195a3", Accent: "#76e4f7", Second: "#adbaff",
-			Border: "#304b58", Warn: "#ffb8a3",
-			HintQuit: "#f38ba8", HintRefresh: "#89b4fa", HintCancel: "#f9e2af",
-		},
-		"mono": {
-			Variable: "#73f5bd", BG: "#151515", FG: "#e0e0e0",
-			Muted: "#888888", Accent: "#ffffff", Second: "#bcbcbc",
-			Border: "#444444", Warn: "#eeeeee",
-			HintQuit: "#f38ba8", HintRefresh: "#89b4fa", HintCancel: "#f9e2af",
-		},
-	}
-}
-
 // terminalPalette draws with the colors the terminal has itself, which the user can read on a dark and a light one.
 var terminalPalette = Palette{
 	BG: defaultColor, FG: defaultColor, Muted: "8", Accent: "6", Second: "5", Border: "8", Warn: "3",
 	Variable: "2", HintQuit: "1", HintRefresh: "4", HintCancel: "3",
 }
 
-// Palette resolves the selected palette, which is the terminal's own while nobody has registered that theme. what a
-// palette leaves out comes from its other colors.
+// Palette resolves the selected palette, which is the terminal's own for no theme and for one nobody has registered.
+// what a palette leaves out comes from its other colors.
 func (c Config) Palette() Palette {
 	p, ok := c.Themes[c.Theme]
 	if !ok {
-		if p, ok = BuiltinThemes()[c.Theme]; !ok {
-			p = terminalPalette
-		}
+		p = terminalPalette
 	}
 
 	p.Tips = c.Tips

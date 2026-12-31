@@ -92,7 +92,7 @@ end, "probe", { bang = true })
 // TestRejectedBangPreservesDraft keeps unsupported and doubled suffixes out of history.
 func TestRejectedBangPreservesDraft(t *testing.T) {
 	for _, surface := range []string{"enter", "submit", "colon"} {
-		for _, line := range []string{"probe!", "probe! private", "enabled!!", "enabled!! private", "literal!! private", "theme! nord", "q!!"} {
+		for _, line := range []string{"probe!", "probe! private", "enabled!!", "enabled!! private", "literal!! private", "set! theme nord", "q!!"} {
 			t.Run(surface+"/"+line, func(t *testing.T) {
 				a := pluginFixture(t, `
 wraith.commands.create("probe", function()

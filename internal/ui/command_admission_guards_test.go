@@ -20,7 +20,7 @@ func TestCommandAdmissionGuardsKeepOwnedInput(t *testing.T) {
 			{"callback depth", "probe", "chain limit", func(a *App) { a.pluginDepth = 8 }},
 			{"plugin command in menu", "probe", "current dialog", func(a *App) { a.popup = &menu{Kind: "help"} }},
 			{"plugin dialog", "probe", "current dialog", func(a *App) { a.pluginDialog = &pluginDialog{runtime: a.plugins} }},
-			{"native dialog", "theme nord", "current dialog", func(a *App) { a.popup = &menu{Kind: "help"} }},
+			{"native dialog", "context", "current dialog", func(a *App) { a.popup = &menu{Kind: "help"} }},
 			{"editing", "probe", "current dialog", func(a *App) { a.editing = true }},
 			{"approval", "probe", "current dialog", func(a *App) { a.popup = &menu{Kind: "question", Asks: &question{}} }},
 		} {

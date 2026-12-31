@@ -8,6 +8,7 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 	"github.com/erdajt/wraith/internal/config"
+	"github.com/erdajt/wraith/internal/config/configtest"
 	"github.com/erdajt/wraith/internal/session"
 	"github.com/erdajt/wraith/internal/store"
 	"github.com/erdajt/wraith/internal/terminal"
@@ -17,7 +18,7 @@ func TestInteractiveUserHighlightToggle(t *testing.T) {
 	root := t.TempDir()
 	t.Setenv("WRAITH_TEST_WORKSPACE", root)
 	t.Setenv("TERM", "xterm-256color")
-	c := config.Default()
+	c := configtest.Themed()
 	c.AutoStart, c.Animations = false, false
 	c.Host = "http://127.0.0.1:1"
 	custom := c.Palette()

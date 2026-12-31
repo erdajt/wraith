@@ -6,6 +6,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
+	"github.com/erdajt/wraith/internal/config/configtest"
 	"github.com/erdajt/wraith/internal/session"
 	"github.com/erdajt/wraith/internal/terminal"
 )
@@ -16,7 +17,7 @@ func TestLayoutsStayInsideTerminalAndStripControlPayloads(t *testing.T) {
 	a.Prompt.Set("界 draft\nnext line")
 	a.notice = "status\nwith a line break"
 
-	for theme := range palettes {
+	for theme := range configtest.Palettes() {
 		for _, size := range [][2]int{{50, 18}, {80, 24}, {120, 40}} {
 			a.Config.Theme = theme
 			a.Update(tea.WindowSizeMsg{Width: size[0], Height: size[1]})
@@ -80,7 +81,7 @@ func TestThemedRowsRetainBackgroundAcrossNestedStyles(t *testing.T) {
 	a.Prompt.Set("draft")
 	a.popup = &menu{Title: "installed models", Items: []item{{Label: "local-model", Detail: "7 gb"}}}
 
-	for theme, p := range palettes {
+	for theme, p := range configtest.Palettes() {
 		a.Config.Theme = theme
 		screen := terminal.NewScreen(a.width, a.height, 0)
 		screen.Feed([]byte("\x1b[3m" + strings.ReplaceAll(a.View(), "\n", "\r\n")))

@@ -129,7 +129,7 @@ compaction keeps the original, and `/archives` brings it back. [context](docs/co
 `/settings` and `~/.config/wraith/config.yaml` hold the plain choices. `~/.config/wraith/init.lua` is the other half: commands, keys, themes, buffers, windows, tools for the model, whole providers. the shipped packages use the same api and nothing else.
 
 ```lua
-wraith.config.setup({ theme = "rose-pine", key_timeout = 500 })
+wraith.config.setup({ tips = false, key_timeout = 500 })
 
 wraith.keymap.set("chat.normal", "<C-l>", "window.right")
 
@@ -158,7 +158,7 @@ lua runs with your rights, so install what you trust. the syntax is lua 5.1; neo
 
 ## colors
 
-`/theme` has rose-pine, dracula, everforest, nord, catppuccin-mocha, tokyo, ember, ice, mono and phosphor, and any palette of your own. [themes](docs/themes.md) · [all ten](docs/screenshots.md#themes)
+wraith uses the colors of your terminal. themes come as packages, and a palette of your own needs seven colors in `config.yaml`. [themes](docs/themes.md) · [how some look](docs/screenshots.md#themes)
 
 ## develop
 

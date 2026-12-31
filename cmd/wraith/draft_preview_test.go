@@ -16,6 +16,7 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 	"github.com/erdajt/wraith/internal/config"
+	"github.com/erdajt/wraith/internal/config/configtest"
 	"github.com/erdajt/wraith/internal/terminal"
 )
 
@@ -95,7 +96,7 @@ func interactiveStreamingFilePreview(t *testing.T, decision string) {
 		}
 	}))
 	defer func() { cancel(); server.CloseClientConnections(); server.Close() }()
-	c := config.Default()
+	c := configtest.Themed()
 	c.AutoStart, c.Titles, c.Animations, c.Tips = false, false, false, true
 	c.Clipboard = nil
 	if decision == "mouse" {

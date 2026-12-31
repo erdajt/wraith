@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	tea "github.com/charmbracelet/bubbletea"
 	"github.com/erdajt/wraith/internal/config"
 )
 
@@ -44,10 +45,17 @@ func TestAThemeFromACallbackIsDrawnAtOnce(t *testing.T) {
 		if how != "" {
 			want = "late"
 		}
-		if err != nil || saved.Theme != want || len(saved.Themes) != 0 {
-			t.Fatalf("config.yaml holds %q and %v: %v", saved.Theme, saved.Themes, err)
+		if _, there := saved.Themes["late"]; err != nil || saved.Theme != want || there {
+			t.Fatalf("config.yaml holds %q, and the palette %t: %v", saved.Theme, there, err)
 		}
 		a.Config.Theme = first
+	}
+
+	// a theme that is only tried out is saved when it is chosen.
+	a.Update(a.runCommand("paint")())
+	a.runCommand("set theme late")
+	if saved, err := config.LoadDirectory(a.Paths.Config); err != nil || saved.Theme != "late" {
+		t.Fatalf("config.yaml holds %q: %s: %v", saved.Theme, a.notice, err)
 	}
 
 	a.Update(a.runCommand("strip")())
@@ -120,5 +128,34 @@ wraith.commands.create("rest", function() wraith.plugins.required({}) end)`+pain
 		if waits(); a.notice != "no model" {
 			t.Fatal("told again: " + a.notice)
 		}
+	}
+}
+
+// TestTheSettingsListTheThemesThereAre and none, also when the chosen one is not loaded.
+func TestTheSettingsListTheThemesThereAre(t *testing.T) {
+	a := fixture(t)
+	a.Config.Theme = "gone"
+	rows := func() string {
+		var all []string
+		for _, i := range a.popup.Items {
+			all = append(all, i.Label+" "+i.Detail)
+		}
+		return strings.Join(all, "\n") + "\n"
+	}
+	if a.runCommand("settings.appearance"); !strings.HasPrefix(rows(), "theme \"gone\" · not loaded\n") {
+		t.Fatal(rows())
+	}
+	a.settingMenu("theme")
+	if got := rows(); !strings.HasPrefix(got, "none the colors of your terminal\ncatppuccin-mocha \n") || !strings.HasSuffix(got, "\ngone not loaded\n") || a.popup.Items[a.popup.Index].Label != "gone" {
+		t.Fatalf("%s at %d", got, a.popup.Index)
+	}
+
+	a.popup.Index = 0
+	a.key(tea.KeyMsg{Type: tea.KeyEnter})
+	if saved, err := config.LoadDirectory(a.Paths.Config); a.Config.Theme != "" || err != nil || saved.Theme != "" || a.notice != "saved theme = none" {
+		t.Fatalf("shows %q: %s: %v", a.Config.Theme, a.notice, err)
+	}
+	if a.runCommand("settings.appearance"); !strings.HasPrefix(rows(), "theme none · the colors of your terminal\n") {
+		t.Fatal(rows())
 	}
 }

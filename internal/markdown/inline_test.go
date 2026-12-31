@@ -6,10 +6,11 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 	"github.com/erdajt/wraith/internal/config"
+	"github.com/erdajt/wraith/internal/config/configtest"
 )
 
 func TestInlineMarkdownPreservesTextAndAppliesAttributes(t *testing.T) {
-	p := config.Default().Palette()
+	p := configtest.Themed().Palette()
 
 	for _, tt := range []struct{ input, plain, attribute string }{
 		{"**bold**", "bold", ";1m"},
@@ -32,7 +33,7 @@ func TestInlineMarkdownPreservesTextAndAppliesAttributes(t *testing.T) {
 }
 
 func TestIncompleteMarkupRemainsReadable(t *testing.T) {
-	p := config.Default().Palette()
+	p := configtest.Themed().Palette()
 
 	for _, text := range []string{"**pending", "`pending", "[pending", strings.Repeat("*", 100)} {
 		if ansi.Strip(inline(text, p, "", 0)) == "" {

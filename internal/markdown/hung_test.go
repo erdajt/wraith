@@ -5,13 +5,13 @@ import (
 	"testing"
 
 	"github.com/charmbracelet/x/ansi"
-	"github.com/erdajt/wraith/internal/config"
+	"github.com/erdajt/wraith/internal/config/configtest"
 )
 
 // TestAWrappedListItemHangsUnderItsWords keeps the rows a list item wraps onto under its text, in its colour,
 // and counts their cells from the text, not the indent.
 func TestAWrappedListItemHangsUnderItsWords(t *testing.T) {
-	p := config.Default().Palette()
+	p := configtest.Themed().Palette()
 	rows, _ := Render("- one two three four five six seven\n  12. eight nine ten eleven twelve thirteen\nplain words that wrap round the edge", 20, p, 0)
 	var shown []string
 	for _, row := range rows {

@@ -49,6 +49,10 @@ func (a *App) change(key, value string) tea.Cmd {
 		a.chooseSetting(setting, value)
 		return nil
 	}
+	if key == "theme" {
+		a.chooseTheme(value)
+		return nil
+	}
 	if _, ok := a.Config.Providers[a.Config.Provider]; !ok {
 		a.notice = config.MissingProvider(a.Config.Provider).Error()
 		return nil
@@ -118,9 +122,6 @@ func (a *App) change(key, value string) tea.Cmd {
 	}
 
 	a.notice = "saved " + key + " = " + value
-	if key == "theme" && !a.themeKnown(c.Theme) {
-		a.sayMissingTheme()
-	}
 
 	if strings.HasPrefix(key, "providers") {
 		a.notice = "saved provider settings"
@@ -165,7 +166,8 @@ func (a *App) settingMenu(key string) tea.Cmd {
 	}
 
 	if key == "theme" {
-		return a.runCommand("theme")
+		a.themeMenu()
+		return nil
 	}
 
 	if key == "thinking" {

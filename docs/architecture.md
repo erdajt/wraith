@@ -40,9 +40,9 @@ wraith without packages talks to a model, keeps the conversations and runs sever
 - the model: `/provider`, `/login`, `/logout`, `/model`, `/think`
 - texts: `/edit`, `/edit-response`
 - calls and jobs of packages: `/pending`, `/background`, `/file-recovery`
-- the program itself: `/help`, `/keymaps`, `/settings`, `/set`, `/theme`, `/reload`, `/bare`
+- the program itself: `/help`, `/keymaps`, `/settings`, `/set`, `/reload`, `/bare`
 
-everything else comes from [packages](lua/packages.md) through the public api: running commands, reading and writing files, asking you before a call runs, private variables, agents, shells, code blocks, the pages of jobs and history, the task list and the status line.
+everything else comes from [packages](lua/packages.md) through the public api: running commands, reading and writing files, asking you before a call runs, private variables, agents, shells, code blocks, the pages of jobs and history, the task list, the status line and the themes.
 
 ## requests and cancellation
 

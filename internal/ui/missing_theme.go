@@ -3,8 +3,6 @@ package ui
 import (
 	"strings"
 	"time"
-
-	"github.com/erdajt/wraith/internal/config"
 )
 
 // missingTheme is a chosen theme nobody has registered, since when, and what the user was told of it.
@@ -35,8 +33,7 @@ func (a *App) noteTheme() {
 // themeKnown reports whether there are colors for a theme, or no theme is asked for.
 func (a *App) themeKnown(name string) bool {
 	_, known := a.Config.Themes[name]
-	_, own := config.BuiltinThemes()[name]
-	return known || own || name == ""
+	return known || name == ""
 }
 
 // sayMissingTheme puts it behind a notice that is there, unless that one only says that all is well.

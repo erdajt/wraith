@@ -144,8 +144,6 @@ func (a *App) menuKey(k tea.KeyMsg) tea.Cmd {
 			return a.activateProvider(m.Prefix, choice.Value, m.level(choice.Value))
 		case "models":
 			return a.pickModel(choice.Value, m.level(choice.Value))
-		case "theme":
-			return a.set("theme", choice.Value)
 		case "value":
 			key, value, _ := strings.Cut(choice.Value, "=")
 			return a.set(key, value)

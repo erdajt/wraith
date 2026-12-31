@@ -7,11 +7,12 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 	"github.com/erdajt/wraith/internal/config"
+	"github.com/erdajt/wraith/internal/config/configtest"
 )
 
 func TestBlocksRenderWithoutMarkdownDelimiters(t *testing.T) {
 	source := "# **heading**\n\n- item\n- [x] done\n> quoted\n\n````sh\nprintf '**literal**'\n```\n````\n"
-	lines, blocks := Render(source, 50, config.Default().Palette(), 0)
+	lines, blocks := Render(source, 50, configtest.Themed().Palette(), 0)
 	text := plainRows(lines)
 
 	for _, want := range []string{"heading", "• item", "☑ done", "│ quoted", "printf '**literal**'", "│ ```"} {
@@ -29,7 +30,7 @@ func TestTablesFitAndRetainValuesAtNarrowWidths(t *testing.T) {
 	source := "| host | status |\n| --- | --- |\n| lab.internal | **open** |\n| 界 | closed |"
 
 	for _, width := range []int{12, 80} {
-		lines, _ := Render(source, width, config.Default().Palette(), 0)
+		lines, _ := Render(source, width, configtest.Themed().Palette(), 0)
 		text := plainRows(lines)
 
 		for _, line := range lines {
@@ -59,7 +60,7 @@ func plainRows(rows []Row) string {
 // TestProseBreaksBetweenWordsAndCodeAtTheEdge wraps a sentence without cutting a word or leading a row with a
 // space, keeps the cell of each row so a column still finds its character, and leaves code as it was written.
 func TestProseBreaksBetweenWordsAndCodeAtTheEdge(t *testing.T) {
-	rows, _ := Render("awaiting its report before requesting the line 53 change.\n```sh\nprintf 'one two three four five six'\n```", 24, config.Default().Palette(), 0)
+	rows, _ := Render("awaiting its report before requesting the line 53 change.\n```sh\nprintf 'one two three four five six'\n```", 24, configtest.Themed().Palette(), 0)
 	var prose, code []string
 	for _, row := range rows {
 		text := ansi.Strip(row.Text)
@@ -90,7 +91,7 @@ func TestProseBreaksBetweenWordsAndCodeAtTheEdge(t *testing.T) {
 // aligned to the right, a column aligned as its separator says, a verdict in the colour of what it says, and a
 // warning led by its kind.
 func TestStructureReadsAtAGlance(t *testing.T) {
-	p := config.Default().Palette()
+	p := configtest.Themed().Palette()
 	source := "# findings\n### open ports\n| port | service | hits | risk |\n| --- | :---: | --- | --- |\n| 22 | ssh | 4 | low |\n| 8080 | http | 1200 | critical |\n| 443 | https | 37 | mostly fine |\n> [!WARNING] 8080 serves an admin panel\n> it asks for no password\n\n> plain quote"
 	rows, _ := Render(source, 80, p, 0)
 	plain := make([]string, len(rows))
@@ -129,7 +130,7 @@ func TestStructureReadsAtAGlance(t *testing.T) {
 // TestTableALittleTooWideKeepsItsShape wraps the cells of the widest columns inside their columns, where a
 // table that cannot be read that way still becomes a list of fields, and a quote keeps its bar on every row.
 func TestTableALittleTooWideKeepsItsShape(t *testing.T) {
-	p := config.Default().Palette()
+	p := configtest.Themed().Palette()
 	source := "| tool | strength | trade-off |\n| --- | --- | --- |\n| nmap | host discovery and detailed service checks | slower for exhaustive port scans |\n| masscan | **high-speed** scanning across huge ranges | overkill for a /24 |"
 	rows, _ := Render(source, 60, p, 0)
 	plain := strings.Split(plainRows(rows), "\n")

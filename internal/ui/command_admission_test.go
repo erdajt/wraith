@@ -84,7 +84,7 @@ func TestCommandPreflightKeepsRejectedInput(t *testing.T) {
 			change                 func(*App)
 		}{
 			{"unknown", "missing-command", "unknown command", func(*App) {}},
-			{"unsupported bang", "theme! nord", "bang", func(*App) {}},
+			{"unsupported bang", "set! theme nord", "bang", func(*App) {}},
 			{"demo", "clear", "disabled in demo mode", func(a *App) { a.demo = true }},
 			{"missing runtime", "probe", "runtime is unavailable", func(a *App) { a.plugins = nil }},
 		} {
@@ -113,7 +113,7 @@ func TestCommandPreflightKeepsRejectedInput(t *testing.T) {
 
 // TestNativeNilResultsStillConsumeAdmittedInput separates synchronous handler outcomes from preflight denial.
 func TestNativeNilResultsStillConsumeAdmittedInput(t *testing.T) {
-	for _, line := range []string{"help", "settings", "theme invalid-theme"} {
+	for _, line := range []string{"help", "settings", "set theme invalid-theme"} {
 		t.Run(line, func(t *testing.T) {
 			a := fixture(t)
 			submit := admissionInput(a, "submit", line)
@@ -124,7 +124,7 @@ func TestNativeNilResultsStillConsumeAdmittedInput(t *testing.T) {
 			if a.Prompt == original || a.Prompt.String() != "" || len(a.inputHistory) != 1 || a.inputHistory[0] != "/"+line {
 				t.Fatal("nil-return native handler was mistaken for rejected admission")
 			}
-			if line == "theme invalid-theme" && !strings.Contains(a.notice, "theme") {
+			if line == "set theme invalid-theme" && !strings.Contains(a.notice, "no theme is called invalid-theme") {
 				t.Fatal("native semantic error was lost")
 			}
 		})

@@ -58,7 +58,7 @@ package.preload.worker = function()
 	return {
 		setup = function()
 			wraith.commands.create("produce", function()
-				wraith.commands.run("theme", { argument = "nord" })
+				wraith.commands.run("set", { argument = "theme nord" })
 			end)
 		end,
 	}
@@ -95,12 +95,12 @@ func TestTypedNativeCommandsKeepWorkspaceGuards(t *testing.T) {
 		change                func(*App)
 	}{
 		{"demo", "clear", "disabled in demo mode", func(a *App) { a.demo = true }},
-		{"approval", "theme", "finish or cancel", func(a *App) { a.popup = &menu{Kind: "question", Asks: &question{}} }},
+		{"approval", "set", "finish or cancel", func(a *App) { a.popup = &menu{Kind: "question", Asks: &question{}} }},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			a := pluginFixture(t, `
 wraith.commands.create("produce", function(ctx)
-	wraith.commands.run(ctx.argument, { argument = "nord" })
+	wraith.commands.run(ctx.argument, { argument = "theme nord" })
 end)
 `)
 			a.Prompt.Set("original")

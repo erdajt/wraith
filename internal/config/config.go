@@ -104,8 +104,8 @@ type Paths struct{ Config, Data, Cache string }
 
 // Default returns the application's default configuration.
 func Default() Config {
-	return Config{EscapeCancels: true, Titles: true, KeyTimeout: 750, Keymaps: []keymap.Binding{}, Provider: "ollama", Providers: DefaultProviders(), Packages: map[string]map[string]any{}, Clipboard: []string{"wl-copy"}, Appearance: Appearance{PromptBorder: true, ActivityShine: true, UserHighlight: true, MouseAutoCopy: true, HeaderModel: "auto", Background: "theme", Mouse: true, MouseScrollLines: 3, PreviewLines: 3}, Execution: Execution{FileHistoryBytes: 16 << 20, FileHistoryRecords: 128, CaptureBytes: 8 << 20, TailBytes: 64 << 10, MaxJobs: 4, ToolCalls: 150, OutputContext: 8192}, Leader: "space", Bindings: DefaultBindings(), AutoStart: true, Version: 5, Host: "http://127.0.0.1:11434", Model: DefaultModel,
-		Threads: 6, Temperature: 0.3, Thinking: "auto", Theme: "phosphor",
+	return Config{EscapeCancels: true, Titles: true, KeyTimeout: 750, Keymaps: []keymap.Binding{}, Provider: "ollama", Providers: DefaultProviders(), Packages: map[string]map[string]any{}, Clipboard: []string{"wl-copy"}, Appearance: Appearance{PromptBorder: true, ActivityShine: true, UserHighlight: true, MouseAutoCopy: true, HeaderModel: "auto", Background: "theme", Mouse: true, MouseScrollLines: 3, PreviewLines: 3}, Execution: Execution{FileHistoryBytes: 16 << 20, FileHistoryRecords: 128, CaptureBytes: 8 << 20, TailBytes: 64 << 10, MaxJobs: 4, ToolCalls: 150, OutputContext: 8192}, Leader: "space", Bindings: DefaultBindings(), AutoStart: true, Version: 6, Host: "http://127.0.0.1:11434", Model: DefaultModel,
+		Threads: 6, Temperature: 0.3, Thinking: "auto",
 		Editor: []string{"nvim"}, Shell: []string{"zsh", "-i"}, KeepAlive: "2m", Timeout: "10m",
 		Terminal: Terminal{Background: "inherit", Foreground: "inherit", Scrollback: 5000},
 		Compact:  Compact{Mode: "ask", Threshold: 0.9, KeepTurns: 2, Budget: 1536},
@@ -373,7 +373,7 @@ func (c Config) Validate() error {
 		return errors.New("clipboard executable is empty")
 	}
 
-	if c.Version != 5 {
+	if c.Version != 6 {
 		return errors.New("unsupported config version")
 	}
 
@@ -521,7 +521,8 @@ func LoadDirectory(dir string) (Config, error) {
 
 // Modernize rewrites what an older build wrote into the current form, so a saved file or a script keeps working.
 // version 1 wrote a context of 8192 for every model; version 2 leaves the context to the model unless one is named.
-// version 5 has one limit for tool calls where the others had two, which loading a file joins. profiles of the codex
+// version 5 has one limit for tool calls where the others had two, which loading a file joins. until version 6 every file
+// named phosphor, the theme wraith had for all, and now there is none unless one is chosen. profiles of the codex
 // program are left out whatever the version.
 func (c *Config) Modernize() {
 	c.renameRetiredCommands()
@@ -539,5 +540,11 @@ func (c *Config) Modernize() {
 	}
 	if c.Version == 4 {
 		c.Version = 5
+	}
+	if c.Version == 5 {
+		c.Version = 6
+		if _, own := c.Themes["phosphor"]; c.Theme == "phosphor" && !own {
+			c.Theme = ""
+		}
 	}
 }

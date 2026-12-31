@@ -47,7 +47,7 @@ context accepts any positive integer representable by the binary. model architec
 | `compact.threshold` | `0.9` | compaction threshold, 0.5–0.95 |
 | `compact.keep_turns` | `2` | retained user/assistant pairs, 1–20 |
 | `compact.budget` | `1536` | extraction/audit output budget, at least 256 |
-| `theme` / `themes` | `phosphor` / empty | built-in or custom palette; [details](themes.md) |
+| `theme` / `themes` | empty / empty | the chosen theme, none for the terminal's own colors / palettes of your own; [details](themes.md) |
 | `appearance.activity_shine` | `true` | sweep a foreground highlight over what the assistant does, in the bottom row; requires `animations: true` |
 | `appearance.user_highlight` | `true` | shade sent user-message bodies using the theme user_bg color |
 | `appearance.mouse_auto_copy` | `true` | copy a conversation mouse selection on release; when false, press y to copy |
@@ -140,7 +140,7 @@ wraith does not reserve VRAM or control GPU offload. for ollama, inspect `ollama
 `/set` accepts an existing key and either plain text or a json value. use json arrays for executables and json objects when replacing a whole map. it validates the candidate before saving. use the config editor to add a new provider or theme rather than trying to address a nonexistent nested key.
 
 ```text
-/set theme nord
+/set theme dusk
 /set appearance.thinking true
 /set execution.max_jobs 2
 /set packages.command.timeout 5m

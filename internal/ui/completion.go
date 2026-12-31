@@ -24,7 +24,6 @@ var commandSpecs = []commandSpec{
 	{"help", "show commands and key bindings", false, anywhere},
 	{"model", "choose a model for the active provider", false, anywhere},
 	{"settings", "configure the workspace", false, own},
-	{"theme", "choose a color theme", false, anywhere},
 	{"think", "set the thinking level of the model", false, own},
 	{"context", "inspect context usage", false, anywhere},
 	{"compact", "archive and compact older turns; words after it say what to keep", false, own},

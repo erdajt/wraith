@@ -12,6 +12,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
+	"github.com/erdajt/wraith/internal/config/configtest"
 	"github.com/erdajt/wraith/internal/plugin"
 )
 
@@ -430,7 +431,7 @@ func TestAChoiceShowsWhatItIsAbout(t *testing.T) {
 
 // TestABodyKeepsEveryCharacter wraps after a space where it can and loses neither indentation, spaces nor styles.
 func TestABodyKeepsEveryCharacter(t *testing.T) {
-	p := palettes["rose-pine"]
+	p := configtest.Palettes()["rose-pine"]
 	for _, c := range []struct {
 		line string
 		rows []string

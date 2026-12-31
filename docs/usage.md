@@ -16,7 +16,7 @@ write a prompt and press `ctrl+s`. enter inserts a newline. escape enters normal
 
 you can send while the assistant is working. a prompt sent during a reply, a compaction or a running block is queued: it is listed under the live reply, the status line counts it, and it is sent with the next model call, after the answer to any tool the assistant just used. an open approval is answered first. up to 32 prompts can wait at once; a further one stays in the draft. queued prompts are never dropped: the cancel key or `/cancel` returns them to the draft, and so does a failed reply, a failed compaction or declining to compact. `/clear`, `/resume` and editing an earlier message wait until the queue is sent or returned, and quitting treats a queued prompt as an unsent draft.
 
-commands work while the assistant is working too; none is refused because a reply is being written. what only concerns you happens at once: `/help`, `/jobs`, `/history`, `/context`, `/theme`, `/pin`, `/remember`, `/export`, `/mode`, and the pickers of `/model`, `/think`, `/provider` and `/settings`. a change to what the model is or is sent is taken at once and applied when the reply is finished, because the reply being written was asked for under the old state: `/model`, `/think`, `/provider`, and `/set` of anything but an appearance, key, terminal or package setting. the status line says `applies when this response is finished`, and each waiting change is listed under the live reply as `◇ after this response · model = …`; asking again for the same setting replaces what was waiting. the rest of the turn then runs under the new state: after a model change the assistant waits for the new model to load and goes on by itself. `/compact` and sharing output wait a little longer, until the reply and the command it may be waiting on are done. `/reload` and `/bare` also wait while the assistant is about to be asked again, so that no turn is caught between two of its requests. `/clear`, `/resume`, `/restore`, `/retry` and editing an earlier message replace the chat the reply belongs to, so they stop the reply first, the way `/cancel` does, keep what it had written, and then run. the external editor is taken the same way and follows the turn by itself: it takes over the terminal, so it opens once the reply is finished, and is listed under the live reply while it waits. a block you run yourself starts at once. an extension's chain of actions that asked for the editor is stopped; the editor still opens.
+commands work while the assistant is working too; none is refused because a reply is being written. what only concerns you happens at once: `/help`, `/jobs`, `/history`, `/context`, `/pin`, `/remember`, `/export`, `/mode`, and the pickers of `/model`, `/think`, `/provider` and `/settings`. a change to what the model is or is sent is taken at once and applied when the reply is finished, because the reply being written was asked for under the old state: `/model`, `/think`, `/provider`, and `/set` of anything but an appearance, key, terminal or package setting. the status line says `applies when this response is finished`, and each waiting change is listed under the live reply as `◇ after this response · model = …`; asking again for the same setting replaces what was waiting. the rest of the turn then runs under the new state: after a model change the assistant waits for the new model to load and goes on by itself. `/compact` and sharing output wait a little longer, until the reply and the command it may be waiting on are done. `/reload` and `/bare` also wait while the assistant is about to be asked again, so that no turn is caught between two of its requests. `/clear`, `/resume`, `/restore`, `/retry` and editing an earlier message replace the chat the reply belongs to, so they stop the reply first, the way `/cancel` does, keep what it had written, and then run. the external editor is taken the same way and follows the turn by itself: it takes over the terminal, so it opens once the reply is finished, and is listed under the live reply while it waits. a block you run yourself starts at once. an extension's chain of actions that asked for the editor is stopped; the editor still opens.
 
 in insert mode, up/down browse submitted prompts and slash commands from the current directory. returning below the newest entry restores your draft and cursor. when typing a new slash command, arrows select completion candidates instead. enter chooses a completion immediately; no send step is required. the candidates draw as a strip of at most five rows directly above the prompt, with the position when more match than fit. the same list follows the `:` command line: it opens with every command, narrows as you type, tab completes the highlighted name and enter runs it. an exact name such as `:q` or `:w` always runs as typed. wraith's own commands that need an argument, such as `/pin` and `/set`, leave room for it. an extension's command that takes one, such as `/shroud`, runs on enter once its name is typed in full, and leaves room when the name is completed from a part of it or with tab. tab completes a command name. command names and completion are case-sensitive; unknown names leave the input available for correction.
 
@@ -77,7 +77,7 @@ this is a modal editor, not a complete embedded neovim instance. macros, marks, 
 | `/login [profile]`, `/logout [profile]` | sign a `chatgpt` profile in through the browser, or out |
 | `/model [id]` | choose a model and, sideways on its row, its thinking level; or set a model directly |
 | `/think [value]` | set the thinking level; without a value it opens the models, where the level is chosen |
-| `/settings[.category]`, `/set key value`, `/theme [name]` | configure behavior and appearance |
+| `/settings[.category]`, `/set key value` | configure behavior and appearance |
 | `/context`, `/compact [notes]`, `/cancel` | inspect, compact with optional notes on what to keep, or cancel model work and stop the agents |
 | `/mode [blocks\|manual\|auto\|dangerous]` | show or choose how the assistant runs things |
 | `/pending` | open the approval or compaction question the assistant is waiting to ask |
@@ -106,7 +106,7 @@ plain `wraith` opens a new conversation. `wraith a prompt to prepare` places pos
 wraith --resume
 wraith --resume SESSION_ID
 wraith --provider openai --model MODEL_ID
-wraith --theme rose-pine
+wraith --theme dusk
 wraith models
 wraith sessions
 wraith doctor
@@ -130,7 +130,7 @@ see [keybindings](keybindings.md) for leader sequences and remapping, [sessions]
 | `--session id` | explicit id form of resume |
 | `--provider name` | choose a configured profile |
 | `--model id` | choose a model for the launched conversation |
-| `--theme name` | choose the launch theme |
+| `--theme name` | draw this start in another [theme](themes.md) |
 | `--config-dir path` | override config and private-variable storage |
 | `--data-dir path` | override sessions, jobs and input history |
 | `--cache-dir path` | override recovery and temporary editor storage |

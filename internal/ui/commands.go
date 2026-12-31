@@ -25,7 +25,7 @@ func (a *App) nativeCommandAllowed(name string) bool {
 	}
 	if a.demo {
 		switch name {
-		case "help", "keymaps", "context", "settings", "theme", "think", "pins":
+		case "help", "keymaps", "context", "settings", "think", "pins":
 		default:
 			a.notice = "this command is disabled in demo mode"
 			return false
@@ -121,7 +121,7 @@ func (a *App) runNativeCommand(name, arg string) tea.Cmd {
 			a.notice = "the " + label + " opens after the current dialog or operation"
 		}
 		return cmd
-	case "model", "think", "settings", "set", "theme", "context", "compact", "cancel":
+	case "model", "think", "settings", "set", "context", "compact", "cancel":
 		return a.modelCommand(name, arg)
 	case "clear", "resume", "archives", "restore", "export", "retry", "quit", "q":
 		return a.sessionCommand(name, arg)

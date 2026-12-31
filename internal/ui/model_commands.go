@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"sort"
 	"strings"
 	"time"
 
@@ -53,22 +52,6 @@ func (a *App) modelCommand(name, arg string) tea.Cmd {
 			return nil
 		}
 		return a.set(key, strings.TrimSpace(value))
-	case "theme":
-		if arg != "" {
-			return a.set("theme", arg)
-		}
-
-		themes := config.BuiltinThemes()
-		for name, p := range a.Config.Themes {
-			themes[name] = p
-		}
-
-		items := []item{}
-		for name := range themes {
-			items = append(items, item{name, name, ""})
-		}
-		sort.Slice(items, func(i, j int) bool { return items[i].Label < items[j].Label })
-		a.popup = &menu{Kind: "theme", Title: "choose a theme", Items: items, Index: standing(items, a.Config.Theme)}
 	case "context":
 		a.notice = fmt.Sprintf("~%d / %d context tokens · room kept for a reply %d · %d ledger facts · %d pins · %d archives · measured last prompt %d", a.chatUsed(), a.contextLimit(), a.reserve(), len(a.Session.Facts), len(a.Session.Pins), len(a.Session.Archives), a.Session.Usage.Prompt)
 		if limit := a.Info.ContextLimit; limit > a.contextLimit() {
