@@ -27,7 +27,7 @@ type CommandInput struct {
 type CommandCall struct {
 	Binding                                   CommandBinding
 	Argument, TypedName, Origin, SourceOrigin string
-	Bang                                      bool
+	Bang, Direct                              bool
 	Input                                     *CommandInput
 }
 
@@ -72,6 +72,9 @@ func (c CommandCall) Validate() error {
 	}
 	if !slices.Contains([]string{"colon", "slash", "action", "prompt"}, c.SourceOrigin) {
 		return errors.New("invalid command source origin")
+	}
+	if c.Direct && (c.SourceOrigin != "slash" || c.Binding.Kind != "plugin") {
+		return errors.New("only a slash gives a command a word that is none")
 	}
 	if c.Origin != "replay" && (c.Origin != c.SourceOrigin || c.Input != nil) {
 		return errors.New("invalid command origin or input constraints")
@@ -157,6 +160,7 @@ func (e *engine) commandContext(value lua.LValue, call *CommandCall) lua.LValue 
 	metadata.RawSetString("name", lua.LString(call.Binding.Name))
 	metadata.RawSetString("typed_name", lua.LString(call.TypedName))
 	metadata.RawSetString("bang", lua.LBool(call.Bang))
+	metadata.RawSetString("direct", lua.LBool(call.Direct))
 	metadata.RawSetString("origin", lua.LString(call.Origin))
 	metadata.RawSetString("source_origin", lua.LString(call.SourceOrigin))
 	ctx.RawSetString("command", metadata)

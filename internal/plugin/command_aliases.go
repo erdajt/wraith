@@ -113,6 +113,9 @@ func (e *engine) validateCommandRegistration(command Command, replace bool) erro
 			if layer.deleted || name == command.Name && layer.owner == e.owner {
 				continue
 			}
+			if command.Direct && layer.command.Direct && name != command.Name {
+				return fmt.Errorf("/%s already takes what is no command", name)
+			}
 			for _, alias := range layer.command.Aliases {
 				retainedAliases[alias] = true
 				tokens[alias] = true

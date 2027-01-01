@@ -192,7 +192,7 @@ func (e *engine) installRegistration(api *lua.LTable) {
 
 					flag, boolean := value.(lua.LBool)
 					if !boolean {
-						L.RaiseError("replace, arguments, bang and private require boolean values")
+						L.RaiseError("replace, arguments, bang, private and direct require boolean values")
 					}
 					switch field {
 					case "replace":
@@ -203,8 +203,10 @@ func (e *engine) installRegistration(api *lua.LTable) {
 						command.Bang = bool(flag)
 					case "private":
 						command.Private = bool(flag)
+					case "direct":
+						command.Direct = bool(flag)
 					default:
-						L.RaiseError("command options require replace, arguments, bang, scope, private, leader, prompt, aliases or complete")
+						L.RaiseError("command options require replace, arguments, bang, scope, private, direct, leader, prompt, aliases or complete")
 					}
 				})
 			}

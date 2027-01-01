@@ -16,8 +16,22 @@ type CommandEntry struct {
 	Optional      bool
 	Bang          bool
 	Own, Private  bool
+	Direct        bool
 	Leader        string
 	Choices       []CommandChoice
+}
+
+// ErrUnknownCommand is that no command has a name.
+var ErrUnknownCommand = errors.New("unknown command")
+
+// DirectCommand finds the command that takes a line of the prompt whose word after the slash is no command.
+func (m Manifest) DirectCommand() (CommandEntry, bool) {
+	for _, entry := range m.CommandCatalog {
+		if entry.Direct && entry.Binding.LookupName == entry.Binding.Name {
+			return entry, true
+		}
+	}
+	return CommandEntry{}, false
 }
 
 // PromptCommand finds the command that takes a prompt in place of the assistant, the first one that was registered.
@@ -74,14 +88,14 @@ func (m Manifest) ResolveCommand(token string) (CommandEntry, bool, error) {
 		return entry, false, nil
 	}
 	if !strings.HasSuffix(token, "!") {
-		return CommandEntry{}, false, errors.New("unknown command")
+		return CommandEntry{}, false, ErrUnknownCommand
 	}
 	if strings.HasSuffix(token, "!!") {
 		return CommandEntry{}, false, errors.New("command does not accept bang")
 	}
 	entry, found := m.LookupCommand(strings.TrimSuffix(token, "!"))
 	if !found {
-		return CommandEntry{}, false, errors.New("unknown command")
+		return CommandEntry{}, false, ErrUnknownCommand
 	}
 	if entry.Binding.Kind != "plugin" || !entry.Bang || strings.HasSuffix(entry.Binding.Name, "!") {
 		return CommandEntry{}, false, errors.New("command does not accept bang")

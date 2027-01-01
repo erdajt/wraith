@@ -61,8 +61,9 @@
 
 ---@class Wraith.CommandContext
 ---@field name string resolved canonical name
----@field typed_name string submitted command name
+---@field typed_name string submitted command name; where direct is true the command's own, as the word that was typed begins the argument
 ---@field bang boolean false for literal names ending in !
+---@field direct boolean the line began with a slash and a word no command has. behind wraith.capabilities.command_direct
 ---@field origin 'colon'|'slash'|'action'|'prompt'|'replay'
 ---@field source_origin 'colon'|'slash'|'action'|'prompt'
 

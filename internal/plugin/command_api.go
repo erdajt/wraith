@@ -136,6 +136,7 @@ func (e *engine) replayCommand(L *lua.LState) int {
 	canonical, canonicalOK := metadata.RawGetString("name").(lua.LString)
 	typed, typedOK := metadata.RawGetString("typed_name").(lua.LString)
 	bang, bangOK := metadata.RawGetString("bang").(lua.LBool)
+	direct, _ := metadata.RawGetString("direct").(lua.LBool)
 	origin, originOK := metadata.RawGetString("origin").(lua.LString)
 	source, sourceOK := metadata.RawGetString("source_origin").(lua.LString)
 	id, idOK := session.RawGetString("id").(lua.LString)
@@ -147,7 +148,7 @@ func (e *engine) replayCommand(L *lua.LState) int {
 		L.RaiseError("commands.replay requires a valid original command origin")
 	}
 	call := CommandCall{
-		Argument: string(argument), TypedName: string(typed), Bang: bool(bang),
+		Argument: string(argument), TypedName: string(typed), Bang: bool(bang), Direct: bool(direct),
 		Origin: "replay", SourceOrigin: string(source),
 		Input: &CommandInput{Target: string(target), Session: string(id), Mode: string(mode)},
 	}

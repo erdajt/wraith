@@ -74,6 +74,7 @@ wraith.capabilities = {
 	command_aliases = true,
 	command_optional_arguments = true,
 	command_completions = true,
+	command_direct = true,
 	command_scope = true,
 	command_leader = true,
 	command_prompt = true,
@@ -257,7 +258,8 @@ function wraith.keymap.validate(mode, keys) end
 ---@field leader? string keys after the leader that run it, such as "b", where the user's own leave room. behind wraith.capabilities.command_leader
 ---@field prompt? string a regular expression; what the user sends and matches it goes to this command, whole, instead of the assistant. behind wraith.capabilities.command_prompt
 ---@field aliases? string[] up to eight distinct case-sensitive names; plain dense array
----@field complete? (string|string[])[] words offered for the start of the argument, each a word or { word, what it does }; at most 64
+---@field complete? (string|string[])[] words offered for the start of the argument, each a word or { word, what it does }; at most 256
+---@field direct? boolean takes a line of the prompt whose word after the slash is no command, and offers the words of complete there; one command at a time. behind wraith.capabilities.command_direct
 
 ---@class Wraith.CommandDefinition
 ---@field name string exact canonical name

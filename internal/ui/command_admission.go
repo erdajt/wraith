@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"errors"
 	"slices"
 	"strings"
 
@@ -20,23 +21,33 @@ const (
 
 type preparedCommand struct {
 	parsed  commandline.Command
+	typed   string
 	entry   plugin.CommandEntry
 	origin  string
 	bang    bool
 	private bool
+	direct  bool
 }
 
 // prepareCommand resolves one destination and its restrictions without changing input or history.
 func (a *App) prepareCommand(parsed commandline.Command, origin string, source commandInput) (preparedCommand, bool) {
-	prepared := preparedCommand{parsed: parsed, origin: origin}
+	typed := strings.TrimSpace("/" + parsed.Name + " " + strings.TrimSpace(parsed.Argument))
+	prepared := preparedCommand{parsed: parsed, typed: typed, origin: origin}
 	if strings.HasPrefix(parsed.Name, "/") || strings.HasPrefix(parsed.Name, ":") {
 		a.notice = "unknown command · /help"
 		return prepared, false
 	}
 	entry, bang, err := a.resolvePluginCommand(parsed.Name)
+	if errors.Is(err, plugin.ErrUnknownCommand) && origin == "slash" && source == commandInputPrompt {
+		if direct, offered, found := a.directCommand(parsed.Name); found {
+			parsed.Name, parsed.Argument = direct.Binding.Name, strings.TrimSuffix(parsed.Name+" "+parsed.Argument, " ")
+			prepared.parsed, prepared.direct, entry, err = parsed, true, direct, nil
+			prepared.private = !offered
+		}
+	}
 	if err != nil {
 		a.notice = err.Error()
-		if a.notice == "unknown command" {
+		if errors.Is(err, plugin.ErrUnknownCommand) {
 			a.notice = "unknown command · /help"
 		}
 		return prepared, false
@@ -74,8 +85,32 @@ func (a *App) prepareCommand(parsed commandline.Command, origin string, source c
 	}
 
 	prepared.entry, prepared.bang = entry, bang
-	prepared.private = origin == "prompt" || entry.Private || commandPrivate(parsed.Name, parsed.Argument) || commandPrivate(entry.Binding.Name, parsed.Argument)
+	prepared.private = prepared.private || origin == "prompt" || entry.Private || commandPrivate(parsed.Name, parsed.Argument) || commandPrivate(entry.Binding.Name, parsed.Argument)
 	return prepared, true
+}
+
+// directCommand finds the command that takes a line of the prompt no command has the first word of, and whether it offers
+// that word. any other may be a command typed wrong, with what must not be kept behind it.
+func (a *App) directCommand(name string) (command plugin.CommandEntry, offered, found bool) {
+	words := strings.Fields(name)
+	if len(words) == 0 {
+		return command, false, false
+	}
+	if _, _, err := a.resolvePluginCommand(words[0]); !errors.Is(err, plugin.ErrUnknownCommand) {
+		return command, false, false
+	}
+	command, found = a.directEntry()
+	offered = slices.ContainsFunc(command.Choices, func(choice plugin.CommandChoice) bool { return choice.Text == words[0] })
+	return command, offered, found
+}
+
+// directEntry is the command that takes such lines in the conversation on screen.
+func (a *App) directEntry() (plugin.CommandEntry, bool) {
+	command, found := a.pluginManifest.DirectCommand()
+	if !found || command.Own && a.home != nil {
+		return plugin.CommandEntry{}, false
+	}
+	return command, true
 }
 
 // submitCommand runs a line that was typed as a command.
@@ -123,7 +158,7 @@ func (a *App) submitParsed(parsed commandline.Command, origin string, source com
 		}
 		call := plugin.CommandCall{
 			Binding: prepared.entry.Binding, Argument: prepared.parsed.Argument, TypedName: prepared.parsed.Name,
-			Origin: prepared.origin, SourceOrigin: prepared.origin, Bang: prepared.bang,
+			Origin: prepared.origin, SourceOrigin: prepared.origin, Bang: prepared.bang, Direct: prepared.direct,
 		}
 		target := next.pluginTargetFor(a.inputReader())
 		snapshot := next.pluginSnapshotState(call.Argument, "", nil, target)
@@ -160,7 +195,7 @@ func (a *App) submitParsed(parsed commandline.Command, origin string, source com
 		}
 	}
 	if !prepared.private {
-		a.rememberInput(strings.TrimSpace("/" + prepared.parsed.Name + " " + strings.TrimSpace(prepared.parsed.Argument)))
+		a.rememberInput(prepared.typed)
 	}
 	if prepared.entry.Binding.Kind == "native" {
 		return a.runNativeCommand(prepared.entry.Binding.Name, prepared.parsed.Argument)

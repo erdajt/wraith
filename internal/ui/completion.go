@@ -1,8 +1,11 @@
 package ui
 
 import (
+	"errors"
+	"slices"
 	"strings"
 
+	"github.com/erdajt/wraith/internal/plugin"
 	"github.com/erdajt/wraith/internal/vim"
 )
 
@@ -85,6 +88,9 @@ func (a *App) completions() ([]commandSpec, int, bool) {
 		return nil, 0, false
 	}
 	matches := a.pluginCommands(query)
+	if !a.commandMode {
+		matches = a.directChoices(query, matches)
+	}
 	if strings.ContainsRune(query, ' ') {
 		if matches = a.argumentChoices(query); len(matches) == 0 {
 			return nil, 0, false
@@ -95,6 +101,28 @@ func (a *App) completions() ([]commandSpec, int, bool) {
 		index = min(a.completionIndex, max(0, len(matches)-1))
 	}
 	return matches, index, true
+}
+
+// directChoices adds the words that run after a slash without being commands. a command has its name before them, and
+// what is typed whole comes first.
+func (a *App) directChoices(query string, matches []commandSpec) []commandSpec {
+	command, _ := a.directEntry()
+	for _, choice := range command.Choices {
+		named := func(spec commandSpec) bool { return spec.Name == choice.Text }
+		if !strings.HasPrefix(choice.Text, query) || slices.ContainsFunc(matches, named) {
+			continue
+		}
+		if _, _, err := a.resolvePluginCommand(choice.Text); !errors.Is(err, plugin.ErrUnknownCommand) {
+			continue
+		}
+		spec := commandSpec{Name: choice.Text, Description: choice.Detail}
+		if choice.Text == query {
+			matches = slices.Insert(matches, 0, spec)
+			continue
+		}
+		matches = append(matches, spec)
+	}
+	return matches
 }
 
 // argumentChoices are the words a command offers for the start of its argument that begin with what is typed.

@@ -2,6 +2,7 @@ package plugin
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -10,7 +11,7 @@ import (
 )
 
 // maxCommandChoices bounds the words one command offers for its argument.
-const maxCommandChoices = 64
+const maxCommandChoices = 256
 
 // decodeCommandChoices reads the words a command offers for the start of its argument: each a word, or a word and
 // what it does.
@@ -21,7 +22,7 @@ func decodeCommandChoices(value lua.LValue) ([]CommandChoice, error) {
 	}
 	count := table.Len()
 	if count > maxCommandChoices {
-		return nil, errors.New("a command offers at most 64 completions")
+		return nil, fmt.Errorf("a command offers at most %d completions", maxCommandChoices)
 	}
 	named := 0
 	table.ForEach(func(lua.LValue, lua.LValue) { named++ })

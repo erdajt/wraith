@@ -31,7 +31,7 @@ type Command struct {
 	NeedsArgument                         bool
 	OptionalArgument                      bool
 	Bang                                  bool
-	Own, Private                          bool
+	Own, Private, Direct                  bool
 	Leader, Prompt                        string
 	Choices                               []CommandChoice
 }
