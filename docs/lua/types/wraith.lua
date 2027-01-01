@@ -148,6 +148,7 @@ wraith.capabilities = {
 	editor_saved = true,
 	terminals_paste = true,
 	text_hash = true,
+	text_diff = true,
 	file_locks = true,
 	files_restore = true,
 	files_search = true,

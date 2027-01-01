@@ -49,7 +49,7 @@ func TestManagedCapabilitiesExposeCallableServices(t *testing.T) {
 	openTestRuntime(t, `local services = {
  json={"json", "encode", "decode", "array", "object"}, json_indent={"json", "encode"},
  filesystem={"fs", "read", "read_async", "write", "write_async", "stat", "list", "mkdir", "remove", "rename"}, files_search={"fs", "search_async"}, standins_redact={"standins", "redact"},
- http={"http", "request"}, timers={"timer", "start"},
+ http={"http", "request"}, timers={"timer", "start"}, text_hash={"text","hash"}, text_diff={"text","diff"},
  managed_resources={"resource", "status", "cancel", "release"},
  process={"process", "start", "write", "close_stdin", "output"},
  buffers={"buffers","create","get","get_lines","set_lines","set_spans","native","delete"},

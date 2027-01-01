@@ -91,6 +91,8 @@ each supplied limit must be a positive finite integer within its maximum. omitte
 
 `wraith.text.hash(text)`, behind `wraith.capabilities.text_hash`, is the sha256 of a text as 64 lower-case hex digits.
 
+`wraith.text.diff(before, after)`, behind `wraith.capabilities.text_diff`, compares two texts of at most 1 MiB line by line. it returns `{ text, added, removed }`: the unified hunks with three lines around each change, as the change of a file is shown, and how many lines were added and removed. `text` is empty when nothing differs, and names no file.
+
 ## shell source
 
 `wraith.capabilities.shell_source` reports these two. they tell a package what a shell command would run without running it, and let it put text into one. wraith reads commands the same way itself to put private values into them, and the approval package does in [auto mode](../execution.md).

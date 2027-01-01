@@ -52,6 +52,11 @@ wraith.text = wraith.text or {}
 ---@param text string
 ---@return string
 function wraith.text.hash(text) end
+-- what turns one text into another. behind wraith.capabilities.text_diff.
+---@param before string at most 1 MiB
+---@param after string at most 1 MiB
+---@return { text: string, added: integer, removed: integer } difference unified hunks without file names, empty when nothing differs, and the lines added and removed
+function wraith.text.diff(before, after) end
 
 ---@class Wraith.ShellWord
 ---@field first integer byte position in the source, counted from one
