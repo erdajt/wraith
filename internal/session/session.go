@@ -98,6 +98,7 @@ type Session struct {
 	Facts         []string  `json:"facts,omitempty"`
 	Pins          []string  `json:"pins,omitempty"`
 	Archives      []string  `json:"archives,omitempty"`
+	Compactions   int       `json:"compactions,omitempty"`
 	Declines      int       `json:"declines"`
 	Usage         Usage     `json:"usage"`
 	Parent        string    `json:"parent,omitempty"`

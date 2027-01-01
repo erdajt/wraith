@@ -183,6 +183,7 @@ wraith.capabilities = {
 	tool_scope = true,
 	row_details = true,
 	requests_before = true,
+	requests_think = true,
 	package_settings = true,
 	settings_sections = true,
 	plugins_named = true,

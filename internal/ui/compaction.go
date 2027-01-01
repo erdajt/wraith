@@ -219,6 +219,7 @@ func (a *App) finishCompact(m compactMsg) tea.Cmd {
 	m.Session.Draft, m.Session.Title, m.Session.Named = a.Session.Draft, a.Session.Title, a.Session.Named
 	m.Session.FileHistory, m.Session.Children, m.Session.Run = a.Session.FileHistory, a.Session.Children, a.Session.Run
 	m.Session.Archives = append(m.Session.Archives, m.Archive)
+	m.Session.Compactions = a.Session.Compactions + 1
 	a.hideMemory(&m.Session)
 	if err := a.Store.Save(m.Session); err != nil {
 		a.pendingPrompt = ""
@@ -234,6 +235,7 @@ func (a *App) finishCompact(m compactMsg) tea.Cmd {
 		a.thinkingExpanded = map[string]bool{}
 	}
 	a.Session = m.Session
+	a.dropNotes()
 	a.notice = "compacted · original context archived · pins and prior facts retained"
 
 	if a.pendingPrompt != "" {

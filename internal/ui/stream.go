@@ -286,7 +286,7 @@ func (a *App) startChatSubmission(submission *chatSubmission) tea.Cmd {
 	a.partial = session.Message{Role: "assistant"}
 	a.phase = "connecting"
 
-	req := a.chatRequest(a.Session, think)
+	req := a.chatRequest(a.Session, a.thinkAsked(think))
 	a.provided.fresh, a.notes = false, requestNotes{}
 	client, owner := a.Client, a.conversation
 	a.streamStopped = false

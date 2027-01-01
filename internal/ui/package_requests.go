@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -16,16 +17,25 @@ import (
 const (
 	requestTimeout = 2 * time.Second
 	maxNotes       = 8
+	promptShown    = 64 << 10
 )
 
 // requestNotes is what packages add to the next request. ready holds until a request has started with it or its prompt
-// is taken back.
+// is taken back. prompt is what they were asked about, and think the level the last of them asked for.
 type requestNotes struct {
 	session string
 	intent  *promptAdmission
+	prompt  string
 	asking  context.CancelFunc
 	ready   bool
 	notices []requestNote
+	think   string
+}
+
+// requestAnswer is what one package says to a request.
+type requestAnswer struct {
+	Notices []requestNote `json:"notices"`
+	Think   string        `json:"think"`
 }
 
 // requestNote is a message a package adds to a request. one with a key is told once.
@@ -37,9 +47,14 @@ type requestNote struct {
 }
 
 // askRequests asks packages what to add to the request that starts now, and reports whether it can go on. when they
-// have answered it is taken on again. nothing they do holds it back: one that fails or is slow adds nothing.
+// have answered it is taken on again. nothing they do holds it back: one that fails or is slow adds nothing. a prompt that
+// was added to meanwhile is asked about anew.
 func (a *App) askRequests(continues bool) (tea.Cmd, bool) {
-	if a.notes.session != a.Session.ID || a.notes.intent != a.admission && a.admission != nil {
+	prompt := ""
+	if !continues {
+		prompt = a.queuedPrompt()
+	}
+	if a.notes.session != a.Session.ID || a.notes.intent != a.admission && a.admission != nil || !continues && a.notes.prompt != prompt {
 		a.dropNotes()
 	}
 	if a.notes.ready || a.notes.asking != nil || a.plugins == nil {
@@ -49,24 +64,31 @@ func (a *App) askRequests(continues bool) (tea.Cmd, bool) {
 	if len(hooks) == 0 {
 		return nil, true
 	}
-	data, err := json.Marshal(map[string]any{"session": a.Session.ID, "parent": a.Session.Parent, "direct": a.direct, "on_screen": a.onScreen(), "continues": continues})
+	data, err := json.Marshal(map[string]any{
+		"session": a.Session.ID, "parent": a.Session.Parent, "direct": a.direct, "on_screen": a.onScreen(), "continues": continues,
+		"prompt": snapshotText(a.Variables.Redact(prompt), promptShown), "compactions": a.Session.Compactions,
+	})
 	if err != nil {
 		return nil, true
 	}
 
 	ctx, cancel := context.WithCancel(context.Background())
-	a.notes = requestNotes{session: a.Session.ID, intent: a.admission, asking: cancel}
-	owner, open, answers := a.conversation, len(hooks), make([][]requestNote, len(hooks))
+	a.notes = requestNotes{session: a.Session.ID, intent: a.admission, prompt: prompt, asking: cancel}
+	owner, open, answers := a.conversation, len(hooks), make([]requestAnswer, len(hooks))
 	settle := func(i int, data json.RawMessage, err error) {
 		if err == nil {
-			answers[i], err = readNotes(data, plugin.PackageOf(hooks[i].Owner))
+			answers[i], err = readRequestAnswer(data, plugin.PackageOf(hooks[i].Owner))
 		}
 		if err != nil {
 			owner.notice = hooks[i].Name + " added nothing to the request: " + clean(a.Variables.Redact(err.Error()))
 		}
 		if open--; open == 0 {
 			cancel()
-			owner.notes.asking, owner.notes.ready, owner.notes.notices = nil, true, slices.Concat(answers...)
+			owner.notes.asking, owner.notes.ready = nil, true
+			for _, answer := range answers {
+				owner.notes.notices = append(owner.notes.notices, answer.Notices...)
+				owner.notes.think = cmp.Or(answer.Think, owner.notes.think)
+			}
 		}
 	}
 	var cmds []tea.Cmd
@@ -91,23 +113,25 @@ func (a *App) askRequests(continues bool) (tea.Cmd, bool) {
 	return tea.Batch(cmds...), a.notes.ready
 }
 
-// readNotes reads what a package adds to a request. its keys are its own, as those of what it tells a conversation.
-func readNotes(data json.RawMessage, name string) ([]requestNote, error) {
-	var said struct {
-		Notices []requestNote `json:"notices"`
-	}
-	if plugin.ReadAnswer(data, &said) != nil || len(said.Notices) > maxNotes {
-		return nil, errors.New("it gave no valid answer")
+// queuedPrompt is what the next request begins with.
+func (a *App) queuedPrompt() string { return strings.Join(a.queued, "\n\n") }
+
+// readRequestAnswer reads what a package says to a request: what it adds and how the model should think. the keys of its
+// notices are its own, as those of what it tells a conversation.
+func readRequestAnswer(data json.RawMessage, name string) (requestAnswer, error) {
+	var said requestAnswer
+	if plugin.ReadAnswer(data, &said) != nil || len(said.Notices) > maxNotes || len(said.Think) > 32 {
+		return requestAnswer{}, errors.New("it gave no valid answer")
 	}
 	for i, n := range said.Notices {
 		if strings.TrimSpace(n.Text) == "" || !plugin.ValidKey(n.Key) {
-			return nil, errors.New("a notice needs a text, and a key of one short line")
+			return requestAnswer{}, errors.New("a notice needs a text, and a key of one short line")
 		}
 		if n.Key != "" {
 			said.Notices[i].Key = name + ":" + n.Key
 		}
 	}
-	return said.Notices, nil
+	return said, nil
 }
 
 // addNotes puts what packages add around the prompts of a conversation, which begin at first.
@@ -141,6 +165,23 @@ func (a *App) saveNotes() error {
 	}
 	a.Session, a.notes.notices = candidate, nil
 	return nil
+}
+
+// thinkAsked is the level a package asked for with the request that starts now, or else the one that is set. a level the
+// model does not have changes nothing, and the user is told once.
+func (a *App) thinkAsked(set any) any {
+	level := a.notes.think
+	if level == "" {
+		return set
+	}
+	asked, err := a.Info.Think(level)
+	if err == nil {
+		return asked
+	}
+	if lacks := a.Session.Model + " has no thinking level " + clean(level); lacks != a.lacksThink {
+		a.lacksThink, a.notice = lacks, lacks+" · a package asked for it"
+	}
+	return set
 }
 
 // dropNotes forgets what was made for a request that does not start.

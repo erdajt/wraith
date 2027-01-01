@@ -108,7 +108,7 @@ func TestTheCoreCompacts(t *testing.T) {
 	}
 	a.runCommand("compact")
 	drain(t, a)
-	if a.Session.Summary != "on it" || len(a.Session.Messages) != 4 || len(a.Session.Archives) != 1 {
+	if a.Session.Summary != "on it" || len(a.Session.Messages) != 4 || len(a.Session.Archives) != 1 || a.Session.Compactions != 1 {
 		t.Fatalf("%q, %d messages, %d archives · %q", a.Session.Summary, len(a.Session.Messages), len(a.Session.Archives), a.notice)
 	}
 

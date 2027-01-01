@@ -78,6 +78,8 @@ type conversation struct {
 	provided  providedValues
 	notes     requestNotes
 
+	lacksThink string // the last level a package asked for in vain
+
 	label        string
 	run          string
 	began        int

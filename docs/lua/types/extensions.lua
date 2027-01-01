@@ -100,16 +100,21 @@ function wraith.gates.remove(name) end
 ---@field on_screen boolean
 ---@field direct boolean the user writes in a conversation beside their own
 ---@field continues boolean the turn goes on without a new prompt
+---@field prompt string the new prompts as they were written, with private values as references, cut at 64 KiB; empty when the turn goes on. behind wraith.capabilities.requests_think
+---@field compactions integer how often the conversation was compacted. behind wraith.capabilities.requests_think
 ---@class Wraith.RequestNotice
 ---@field text string what the assistant reads
 ---@field shown? string what the user sees instead
 ---@field key? string told once in a conversation; one line of at most 128 bytes
 ---@field after? boolean behind the new prompts instead of before them
+---@class Wraith.RequestAnswer
+---@field notices? Wraith.RequestNotice[] at most 8
+---@field think? string a level of thinking for this request only, as /think takes it. behind wraith.capabilities.requests_think
 ---@class Wraith.RequestsAPI
 wraith.requests = wraith.requests or {}
 -- asks what the package adds before every request of a turn. behind wraith.capabilities.requests_before.
 ---@param name string unique among all packages
----@param callback fun(ctx: Wraith.Context<Wraith.RequestData>) finishes within 2 seconds with { notices = Wraith.RequestNotice[] }, at most 8, or nothing
+---@param callback fun(ctx: Wraith.Context<Wraith.RequestData>) finishes within 2 seconds with a Wraith.RequestAnswer or nothing
 ---@param options? { priority?: integer } -10000..10000; lower comes first
 function wraith.requests.before(name, callback, options) end
 ---@param name string

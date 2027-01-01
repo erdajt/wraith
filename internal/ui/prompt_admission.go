@@ -78,6 +78,9 @@ func (a *App) advancePrompt() tea.Cmd {
 			if !a.promptReady() {
 				return nil
 			}
+			if a.notes.ready && a.notes.prompt != a.queuedPrompt() {
+				return a.advancePrompt()
+			}
 			return a.admitPrompt(add)
 		})
 	})
