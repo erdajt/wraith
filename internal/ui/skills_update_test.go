@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 // had puts skills into a place as they were taken from a source, each with its files and what else is kept of it.
@@ -340,5 +341,58 @@ func TestTwoSkillsOfOneSourceAreUpdated(t *testing.T) {
 	})
 	if one, other := contents(filepath.Join(place, "form", "more.md")), contents(filepath.Join(place, "other", "more.md")); one != "more\n" || other != "most\n" {
 		t.Errorf("they have %q and %q", one, other)
+	}
+}
+
+// TestWhatAnUpdateFetchedStaysWhileItIsShown also for hours. when somebody else removes it, the skill here stays.
+func TestWhatAnUpdateFetchedStaysWhileItIsShown(t *testing.T) {
+	r := newRegistry(t)
+	a := linksApp(t, r, `
+local rename, meant = wraith.fs.rename, wraith.paths.stdpath("data") .. "/meant.json"
+function wraith.fs.rename(from, to)
+	if from:find("/.new-", 1, true) and wraith.fs.stat(meant, { missing_ok = true }).exists then
+		wraith.fs.remove(meant)
+		wraith.fs.remove(from, { recursive = true })
+	end
+	return rename(from, to)
+end`)
+	place := filepath.Join(a.Paths.Config, "skills")
+	old := map[string]string{"SKILL.md": described("old")}
+	had(t, place, map[string]fields{"one": {"from": "github:some/skills/one@HEAD"}, "two": {"from": "github:some/skills/one@HEAD"}}, map[string]map[string]string{"one": old, "two": old})
+	r.github("some/skills", "HEAD", second, map[string]string{"one/SKILL.md": described("new")})
+	pressed(t, a, func(p pressing) {
+		p.list("● two")
+		p.on("● one")
+		p.keys("U")
+		p.reviews("update 1 skill")
+		fetched, _ := filepath.Glob(filepath.Join(place, ".new-*"))
+		before := time.Now().Add(-2 * time.Hour)
+		if len(fetched) != 1 || os.Chtimes(fetched[0], before, before) != nil {
+			t.Fatalf("fetched %q", fetched)
+		}
+		p.keys("enter")
+		p.noticed("the skill one is updated")
+		p.shows("● one  new")
+
+		p.on("● two")
+		p.keys("U")
+		p.reviews("update 1 skill")
+		fetched, _ = filepath.Glob(filepath.Join(place, ".new-*"))
+		if len(fetched) != 1 || os.RemoveAll(fetched[0]) != nil {
+			t.Fatalf("fetched %q", fetched)
+		}
+		p.keys("enter")
+		p.noticed("the skill two was not updated: what was fetched for it is gone")
+		p.shows("● two  old")
+		p.on("● two")
+		p.keys("U")
+		p.reviews("update 1 skill")
+		skill(t, filepath.Join(a.Paths.Data, "meant.json"), "{}")
+		p.keys("enter")
+		p.noticed("the skill two was not updated: no such file or directory")
+		p.shows("● two  old")
+	})
+	if left, _ := filepath.Glob(filepath.Join(place, ".*")); len(left) > 0 {
+		t.Errorf("%q are left", left)
 	}
 }
