@@ -451,3 +451,54 @@ end`)
 		p.wait("the end of it", func() bool { left, _ := filepath.Glob(filepath.Join(place, ".*")); return len(left) == 0 })
 	})
 }
+
+// TestAReviewNamesWhatASkillGains beside the lines that say so. a project does not say what was known before.
+func TestAReviewNamesWhatASkillGains(t *testing.T) {
+	r := newRegistry(t)
+	a := linksApp(t, r)
+	a.height = 60
+	place, project := filepath.Join(a.Paths.Config, "skills"), filepath.Join(a.Directory, ".wraith", "skills")
+	old := "---\ndescription: one\nmodel: small\nallowed-tools:\n  - Read\n---\nlook at !`git log`\n"
+	had(t, place, map[string]fields{
+		"form": {"from": "skillmd:a/form"}, "one": {"from": "github:some/skills/one@HEAD", "commit": first}, "two": {"from": "github:some/skills/two@HEAD"},
+	}, map[string]map[string]string{
+		"form": {"SKILL.md": described("form"), "fill.py": "fill\n"}, "one": {"SKILL.md": old, "run.sh": "run\n"}, "two": {"SKILL.md": described("two")},
+	})
+	had(t, project, map[string]fields{"team": {"from": "skillmd:a/team", "flags": []string{"network"}}}, map[string]map[string]string{"team": {"SKILL.md": described("team")}})
+	r.github("some/skills", "HEAD", second, map[string]string{
+		"one/SKILL.md": strings.NewReplacer("- Read", "- Bash", "git log", "make", "one\n", "one\nhooks: {}\n").Replace(old), "one/run.sh": "run\n",
+		"two/SKILL.md": "---\ndescription: two\n---\ndo this\n```!\nmake\n```\n",
+	})
+	r.stores("a/form", nil, fields{"raw_md": described("form"), "files": []fields{listed("fill.py", "fill\n", fields{"is_script": 1})}})
+	allows(t, a, "team")
+	r.gives("/api/skills/a/form/files/fill.py", "fill\n")
+	r.stores("a/team", nil, fields{"raw_md": described("team 2"), "security_flags": []string{"network"}})
+	pressed(t, a, func(p pressing) {
+		p.list("● two")
+		p.keys("g", "g", "V", "G", " ")
+		p.selected(4)
+		p.keys("U")
+		p.reviews("● team  a/team")
+		p.keys("enter")
+		p.reviews("update 4 skills")
+		for _, line := range []string{
+			"\n● team  a/team · makes network calls\n",
+			"\n  fill.py  can be run as a program now\n",
+			"\n● one  9d2f1ae → 41c0b7e · new: hooks · changed: allowed-tools, commands in its text\n",
+			"\n  run.sh  can be run as a program now\n",
+			"\n● two  some/skills/two · new: commands in its text\n",
+		} {
+			if !strings.Contains(p.text(), line) {
+				t.Errorf("%s is not in:\n%s", line, p.text())
+			}
+		}
+		p.keys("enter")
+		p.noticed("4 skills are updated")
+		p.shows("● one")
+	})
+	for _, name := range []string{"form/fill.py", "one/run.sh"} {
+		if stat, err := os.Stat(filepath.Join(place, name)); err != nil || stat.Mode()&0o100 == 0 {
+			t.Errorf("%s is %v, %v", name, stat, err)
+		}
+	}
+}
