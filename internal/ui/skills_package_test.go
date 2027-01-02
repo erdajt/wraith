@@ -523,9 +523,9 @@ func TestASkillIsEditedInItsFile(t *testing.T) {
 	})
 }
 
-// TestManyAndLargeSkillsAreAllRead and none of them keeps the others from being told: descriptions at their longest, a
-// text on one line, and a head that is hard to read.
-func TestManyAndLargeSkillsAreAllRead(t *testing.T) {
+// TestLargeSkillsAreAllRead and none of them keeps the others from being told: descriptions at their longest, a text on
+// one line, and a head that is hard to read.
+func TestLargeSkillsAreAllRead(t *testing.T) {
 	a, model := skillsApp(t, "{}")
 	place := filepath.Join(a.Paths.Config, "skills")
 	blanks := strings.Repeat(" ", 15000)
@@ -535,9 +535,7 @@ func TestManyAndLargeSkillsAreAllRead(t *testing.T) {
 	} {
 		skill(t, filepath.Join(place, name), text)
 	}
-	for i := range 64 {
-		skill(t, filepath.Join(place, fmt.Sprintf("many-%02d", i)), "---\ndescription: "+strings.Repeat("wörter ", 200)+"\n---\nx")
-	}
+	manySkills(t, place)
 	pressed(t, a, func(p pressing) {
 		p.wait("the list", func() bool { return len(a.pluginManifest.Instructions) == 1 })
 		sent, tool := p.says("hello", model)
@@ -555,13 +553,44 @@ func TestManyAndLargeSkillsAreAllRead(t *testing.T) {
 				t.Errorf("the page does not say %q: %s", want, readerText(a))
 			}
 		}
-		p.keys("g", "g", "j", "j", "j", "j", "j", "j", "j", "enter")
-		p.wait("a text full of hidden signs", func() bool { return strings.Contains(readerText(a), "30000 signs you would not see") })
+	})
+}
+
+// TestALongTextIsShownToItsEnd although that takes more time than one callback has, and none of it is left out.
+func TestALongTextIsShownToItsEnd(t *testing.T) {
+	a, _ := skillsApp(t, "{}")
+	skill(t, filepath.Join(a.Paths.Config, "skills", "signs"), strings.Repeat("\u3042\u200b", 20000)+"end")
+	pressed(t, a, func(p pressing) {
+		p.list("● signs")
+		p.on("● signs")
+		p.keys("enter", "j", "j", "j")
+		p.wait("its end", func() bool { return strings.Contains(readerText(a), "<U+200B>end\n") })
+		text := strings.ReplaceAll(readerText(a), "\n", "")
+		if !strings.Contains(text, "20000 signs you would not see") || strings.Count(text, "\u3042<U+200B>") != 20000 || strings.Contains(text, "is coming") || p.notice() != "" {
+			t.Errorf("not all of it is shown in %d bytes, notice %q", len(text), a.notice)
+		}
 		p.keys("q")
 		p.wait("the list again", func() bool { return p.title() == "skills · ? keys" })
 		p.keys("q")
 		p.wait("the conversation", func() bool { return p.title() == "" })
+	})
+}
 
+// manySkills have descriptions at their longest.
+func manySkills(t *testing.T, place string) {
+	t.Helper()
+	for i := range 64 {
+		skill(t, filepath.Join(place, fmt.Sprintf("many-%02d", i)), "---\ndescription: "+strings.Repeat("wörter ", 200)+"\n---\nx")
+	}
+}
+
+// TestManySkillsComeAndGo with the folders they lie in, also more than there is room to tell of.
+func TestManySkillsComeAndGo(t *testing.T) {
+	a, model := skillsApp(t, "{}")
+	place := filepath.Join(a.Paths.Config, "skills")
+	manySkills(t, place)
+	pressed(t, a, func(p pressing) {
+		p.wait("the list", func() bool { return len(a.pluginManifest.Instructions) == 1 })
 		if sent, _ := p.says("/skills many-01 now", model); !strings.Contains(sent, "use the skill many-01: now\n") {
 			t.Errorf("the skill was not asked for: %s", sent)
 		}
