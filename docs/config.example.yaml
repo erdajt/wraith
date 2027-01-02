@@ -196,7 +196,15 @@ packages:
         use_key: u
         allow_key: a
         switch_key: x
+        state_key: s
+        here_key: S
+        add_key: i
         edit_key: e
+        copy_key: m
+        delete_key: d
+        words_key: f
+        order_key: o
+        reload_key: r
     statusline:
         latest_prompt: true
     tasks:

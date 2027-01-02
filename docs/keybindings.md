@@ -151,7 +151,7 @@ streaming leaves frozen views in place. wrapping and thinking expansion retain s
 | settings | `?` explain selected option, `e` edit config |
 | pins | `e` edit (`keys.pin_edit`), `d` remove (`keys.pin_remove`) |
 | private variables, from the `veil` package | enter what is said of one, `n/e` editor, `g` scope, `d` remove; [settings](configuration.md) |
-| skills, from the `skills` package | enter read, `u` use, `a` allow, `x` off or on, `e` edit, `q` back or close; [settings](configuration.md) |
+| skills, from the `skills` package | enter read a skill or a file of it, space select, `u` use, `a` allow, `x` off or on, `s/S` state everywhere or in the project, `i` new, `e` edit, `m` rename or copy, `d` delete, `f` words, `o` order, `r` read again, `?` all keys, `q` back or close; [settings](configuration.md) |
 | full approval preview | vim motions, `/` search, `v`/`V` select, `y` yank; `:q` returns without deciding |
 | full diff | both sides scroll together; `tab` selects the other side, including on narrow terminals |
 | generating preview | `alt+x` or click `reject` to stop the unfinished response (`keys.preview_reject`); none of its unfinished requests execute. `alt+r` or click `request change` (`keys.preview_revise`) stops generation and focuses the draft; send your revised instructions to continue. `ctrl+t` follows the text as it is written (`keys.output_follow`) |

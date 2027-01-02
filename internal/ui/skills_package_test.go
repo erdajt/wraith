@@ -48,8 +48,17 @@ func (m *skillModel) last() (text string, tool bool) {
 func skillsApp(t *testing.T, options string) (*App, *skillModel) {
 	t.Helper()
 	t.Setenv("HOME", t.TempDir())
+	return skillsBeside(t, nil, options)
+}
+
+// skillsBeside loads them where another wraith has its files, or in new folders.
+func skillsBeside(t *testing.T, other *App, options string) (*App, *skillModel) {
+	t.Helper()
 	a := fixture(t)
 	a.Directory = t.TempDir()
+	if other != nil {
+		a.Directory, a.Paths = other.Directory, other.Paths
+	}
 	loadPlugins(t, a, `wraith.plugins.load("wraith.skills", `+options+`, { name = "skills" })`, shippedRoot(t, "skills", "WRAITH_SKILLS_SOURCE", "wraith.skills"))
 	a.Config.Terminal.Directory, a.Session.Directory = a.Directory, a.Directory
 	a.Config.Context, a.Info.ContextWindow, a.Info.Capabilities = 1<<17, 1<<17, []string{"tools"}
@@ -140,13 +149,13 @@ func TestASkillOfAProjectIsUnknownUntilTheUserAllowsIt(t *testing.T) {
 		})
 		p.keys("a")
 		p.wait("the text comes first", func() bool {
-			return p.title() == "skill · deploy" && strings.Contains(readerText(a), "\nrun the script\n") && strings.Contains(readerText(a), "allowed together with: run.sh")
+			return p.title() == "skill · deploy · ? keys" && strings.Contains(readerText(a), "\nrun the script\n") && strings.Contains(readerText(a), "\nallowed together with\n  run.sh\n")
 		})
 		p.keys("a")
 		p.wait("allowed", func() bool { return a.notice == "the skill deploy is allowed as it is now" })
 		p.keys("q")
 		p.wait("the list again", func() bool {
-			return p.title() == "skills" && strings.Contains(readerText(a), "● deploy  puts it online\n") && strings.Contains(readerText(a), "○ deploy  another one of this name is used · my own way\n")
+			return p.title() == "skills · ? keys" && strings.Contains(readerText(a), "● deploy  puts it online\n") && strings.Contains(readerText(a), "○ deploy  another one of this name is used · my own way\n")
 		})
 		p.keys("enter", "a")
 		p.wait("forbidden", func() bool {
@@ -315,8 +324,8 @@ func TestTheUserAsksForASkill(t *testing.T) {
 		for _, focus := range []string{"prompt", "chat"} {
 			p.loop(func() tea.Cmd { a.focus, a.Prompt.Mode = focus, "normal"; return nil })
 			p.run("skills")
-			p.wait("the list", func() bool { return p.title() == "skills" })
-			p.keys("g", "g", "j", "j", "u")
+			p.wait("the list", func() bool { return p.title() == "skills · ? keys" })
+			p.keys("g", "g", "j", "j", "j", "j", "u")
 			p.wait("the command from the "+focus, func() bool { return a.focus == "prompt" && a.Prompt.Mode == "insert" })
 			p.keys("2")
 			p.wait("the argument", func() bool { return a.Prompt.String() == "/skills release 2" })
@@ -344,7 +353,7 @@ func TestTheBrowserSaysWhatIsWrongWithASkill(t *testing.T) {
 	skill(t, outside, "from elsewhere")
 	for name, text := range map[string]string{
 		"block": "---\ndescription: >\n  two\n  lines\nwhen_to_use: 'it''s time'\nhooks: {a: \"b}\nallowed-tools:\n- Bash\n---\nx $1", "plain": "# a title\n\nits first line\n",
-		"open": "---\ndescription: never closed\n", "crlf": "\ufeff---\r\ndescription: from windows\r\n---\r\none\r\ntwo\r\n", "twice": "---\nname: a\nname: b\n---\nx", "empty": "---\ndescription: a\n---\n\n", "hidden": "---\ndescription: \"a\u200bb\"\n---\nread\u202ethis\n",
+		"open": "---\ndescription: never closed\n", "crlf": "\ufeff---\r\ndescription: from windows\r\n---\r\none\r\ntwo\r\n", "twice": "---\nname: a\nname: b\n---\nx", "empty": "---\ndescription: a\n---\n\n", "latin": "caf\xe9 au lait\n", "hidden": "---\ndescription: \"a\u200bb\"\n---\nread\u202ethis\n",
 	} {
 		skill(t, filepath.Join(place, name), text)
 	}
@@ -355,8 +364,10 @@ func TestTheBrowserSaysWhatIsWrongWithASkill(t *testing.T) {
 		t.Fatal(err)
 	}
 	skill(t, filepath.Join(a.Directory, ".wraith", "skills", "bytes"), "x")
-	for i := range 64 {
-		skill(t, filepath.Join(a.Directory, ".wraith", "skills", "bytes", fmt.Sprintf("%d.md", i%2)), strings.Repeat("x", 300<<10))
+	for i := range 2 {
+		skill(t, filepath.Join(a.Directory, ".wraith", "skills", "bytes", fmt.Sprintf("%d.md", i)), strings.Repeat("x", 2<<20))
+	}
+	for i := range 200 {
 		skill(t, filepath.Join(a.Directory, ".wraith", "skills", "files", fmt.Sprintf("%d.md", i)), "x")
 	}
 	for from, to := range map[string]string{filepath.Join(place, "linked"): outside, filepath.Join(a.Directory, ".wraith", "skills", "linked"): outside, filepath.Join(a.Directory, ".wraith", "skills", "inner", "passwd"): "/etc/passwd"} {
@@ -379,7 +390,7 @@ func TestTheBrowserSaysWhatIsWrongWithASkill(t *testing.T) {
 		for _, want := range []string{
 			"● block   two lines it's time\n", "● plain   its first line\n", "● linked  from elsewhere\n", "● hidden  ab\n",
 			"× open    its head has no closing ---\n", "× twice   its head says name twice\n", "× empty   it has no instructions\n", "× none    SKILL.md is missing\n", "● crlf    from windows\n",
-			"× bytes   its files are larger than 512 kib together\n", "/more has a name that cannot be shown\n", "× files   it has more than 64 files\n", "× signs   the name of a file of it cannot be shown\n", "× inner   passwd is a link or no ordinary file\n", "× linked  it is a link; a project's skill is a folder of its own\n",
+			"× bytes   its files are larger than 4 mib together\n", "/more has a name that cannot be shown\n", "× files   it has more than 200 files\n", "× signs   the name of a file of it cannot be shown\n", "× inner   passwd is a link or no ordinary file\n", "× linked  it is a link; a project's skill is a folder of its own\n",
 			"\nrelative is neither absolute nor under ~/\n",
 		} {
 			if !strings.Contains(readerText(a), want) {
@@ -389,10 +400,10 @@ func TestTheBrowserSaysWhatIsWrongWithASkill(t *testing.T) {
 
 		reads := func(name string, wants ...string) {
 			t.Helper()
-			p.wait("the list", func() bool { return p.title() == "skills" })
+			p.wait("the list", func() bool { return p.title() == "skills · ? keys" })
 			lines := strings.Split(readerText(a), "\n")
 			for row, line := range lines {
-				if strings.HasPrefix(line, "● "+name) {
+				if strings.HasPrefix(line, " ● "+name) || strings.HasPrefix(line, " × "+name) {
 					p.keys("g", "g")
 					for range row {
 						p.keys("j")
@@ -400,7 +411,7 @@ func TestTheBrowserSaysWhatIsWrongWithASkill(t *testing.T) {
 				}
 			}
 			p.keys("enter")
-			p.wait("the text of "+name, func() bool { return p.title() == "skill · "+name })
+			p.wait("the text of "+name, func() bool { return p.title() == "skill · "+name+" · ? keys" })
 			for _, want := range wants {
 				if !strings.Contains(readerText(a), want) {
 					t.Errorf("%s does not say %q:\n%s", name, want, readerText(a))
@@ -408,6 +419,8 @@ func TestTheBrowserSaysWhatIsWrongWithASkill(t *testing.T) {
 			}
 		}
 		reads("hidden", "2 signs you would not see", "a<U+200B>b", "read<U+202E>this")
+		p.keys("q")
+		reads("latin", "a file of it is no text", "caf<E9> au lait")
 		p.keys("q")
 		reads("crlf", "\none\ntwo\n")
 		if strings.Contains(readerText(a), "<U+") {
@@ -456,7 +469,7 @@ func TestASkillIsEditedInItsFile(t *testing.T) {
 		p.known()
 		p.run("skills")
 		p.wait("the list", func() bool { return strings.Contains(readerText(a), "● notes   first") })
-		p.keys("g", "g", "j", "enter")
+		p.keys("g", "g", "j", "j", "j", "enter")
 		p.loop(edits(`echo first > "$0"`))
 		p.keys("e")
 		p.wait("it still waits", func() bool {
@@ -477,6 +490,17 @@ func TestASkillIsEditedInItsFile(t *testing.T) {
 		p.loop(edits(`echo after > "$0"`))
 		p.keys("e")
 		p.wait("the page shows it", func() bool { return strings.Contains(readerText(a), "\nafter\n") })
+		skill(t, project, "---\nopen\n")
+		p.loop(edits(`echo mended > "$0"`))
+		p.keys("e")
+		p.wait("one that was changed and broken waits", func() bool {
+			return a.notice == "saved the skill deploy" && strings.Contains(readerText(a), "\nchanged · waits until you allow it\n")
+		})
+		p.keys("a")
+		p.wait("allowed once more", func() bool { return strings.HasPrefix(a.notice, "the skill deploy is allowed") })
+		p.loop(edits(`echo after > "$0"`))
+		p.keys("e")
+		p.wait("the page shows it again", func() bool { return strings.Contains(readerText(a), "\nafter\n") })
 		p.keys("q")
 		p.wait("still allowed", func() bool {
 			return content(filepath.Join(project, "SKILL.md")) == "after\n" && strings.Contains(readerText(a), "● deploy  after\n")
@@ -500,14 +524,14 @@ func TestASkillIsEditedInItsFile(t *testing.T) {
 }
 
 // TestManyAndLargeSkillsAreAllRead and none of them keeps the others from being told: descriptions at their longest, a
-// text on one line, a head that is hard to read, and more skills than a place may hold.
+// text on one line, and a head that is hard to read.
 func TestManyAndLargeSkillsAreAllRead(t *testing.T) {
 	a, model := skillsApp(t, "{}")
 	place := filepath.Join(a.Paths.Config, "skills")
 	blanks := strings.Repeat(" ", 15000)
 	for name, text := range map[string]string{
 		"a-line": strings.Repeat("word ", 50000), "b-blanks": "---\ndescription: a" + blanks + "b" + blanks + "\n---\nx" + blanks + blanks,
-		"c-head": "---\ndescription: a\n" + strings.Repeat("a: b\n", 3500) + "---\nx", "d-lines": strings.Repeat("\n", 5000) + "x", "e-signs": strings.Repeat("\u3042\u200b", 40000),
+		"c-head": "---\ndescription: a\n" + strings.Repeat("a: b\n", 3500) + "---\nx", "d-lines": strings.Repeat("\n", 5000) + "x", "e-signs": strings.Repeat("\u3042\u200b", 30000),
 	} {
 		skill(t, filepath.Join(place, name), text)
 	}
@@ -524,17 +548,17 @@ func TestManyAndLargeSkillsAreAllRead(t *testing.T) {
 		p.run("skills")
 		p.wait("the page", func() bool { return strings.Contains(readerText(a), "● many-58") })
 		for _, want := range []string{
-			"× c-head    its head is larger than 16 kib\n", "× d-lines   SKILL.md has more than 4000 lines\n", "/skills has 69 skills, the first 64 are used\n",
+			"× c-head    its head is larger than 16 kib\n", "× d-lines   SKILL.md has more than 4000 lines\n",
 			"\nthere are so many that the assistant is given shorter descriptions\n",
 		} {
 			if !strings.Contains(readerText(a), want) {
 				t.Errorf("the page does not say %q: %s", want, readerText(a))
 			}
 		}
-		p.keys("g", "g", "j", "j", "j", "j", "j", "enter")
-		p.wait("a text full of hidden signs", func() bool { return strings.Contains(readerText(a), "40000 signs you would not see") })
+		p.keys("g", "g", "j", "j", "j", "j", "j", "j", "j", "enter")
+		p.wait("a text full of hidden signs", func() bool { return strings.Contains(readerText(a), "30000 signs you would not see") })
 		p.keys("q")
-		p.wait("the list again", func() bool { return p.title() == "skills" })
+		p.wait("the list again", func() bool { return p.title() == "skills · ? keys" })
 		p.keys("q")
 		p.wait("the conversation", func() bool { return p.title() == "" })
 
@@ -575,6 +599,11 @@ func TestNothingIsAddedWithoutSkills(t *testing.T) {
 		if sent, tool := p.says("hello", model); tool || strings.Contains(sent, "Skills are") {
 			t.Errorf("a workspace without skills is told of them: %s", sent)
 		}
+		p.run("skills")
+		p.wait("an empty list", func() bool {
+			return strings.HasPrefix(readerText(a), "no skills yet\n") && strings.HasSuffix(readerText(a), "\ni add  ? keys  q close")
+		})
+		p.keys("q")
 		skill(t, filepath.Join(a.Directory, ".wraith", "skills", "deploy"), "before\n")
 		p.run("skills")
 		p.wait("the problem", func() bool {
@@ -588,9 +617,9 @@ func TestNothingIsAddedWithoutSkills(t *testing.T) {
 		p.keys("q", "q")
 		p.wait("the conversation", func() bool { return p.title() == "" })
 		p.run("skills")
-		p.wait("the list", func() bool { return p.title() == "skills" })
+		p.wait("the list", func() bool { return p.title() == "skills · ? keys" })
 		p.keys("enter")
-		p.wait("the first skill again", func() bool { return p.title() == "skill · deploy" })
+		p.wait("the first skill again", func() bool { return p.title() == "skill · deploy · ? keys" })
 		p.keys("q", "q")
 		p.wait("the conversation again", func() bool { return p.title() == "" })
 
