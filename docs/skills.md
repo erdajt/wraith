@@ -122,7 +122,7 @@ the text can say where things go, by the rules of claude code:
 | `${CLAUDE_SESSION_ID}` | the id of the conversation |
 | `${CLAUDE_EFFORT}` | the level of `/think` |
 
-what is filled in is not read for more of these, except for the four in braces. when none of these was filled in, the arguments follow the text. a skill that is `always` is the same for every conversation, so the last two stay text in it. commands written into the text to be run before it is read stay text as well. other fields have no effect, and the browser names them. `allowed-tools` is one: a file cannot grant itself anything.
+what is filled in is not read for more of these, except for the four in braces. when none of these was filled in, the arguments follow the text. a skill that is `always` is the same for every conversation, so the last two stay text in it. other fields have no effect, and the browser names them. `allowed-tools` is one: a file cannot grant itself anything.
 
 ### files, tools and thinking
 
@@ -131,6 +131,14 @@ a skill with `paths` costs nothing until it is needed. once the assistant asks t
 what `disallowed-tools` and `effort` say holds for the rest of the turn: from the load of the skill until your next prompt, or until the assistant comes to rest. a command that ends later and has it go on finds none of it. tools are named as claude code does, `Bash`, `Read`, `Edit`, `Write`, `Grep`, `Glob` and `Task`, or as wraith does, `request_command` among them. one that is called all the same does not run, and the assistant is told why. a pattern such as `Bash(rm *)` has no effect, as one command can be written in many ways. a level of thinking the model does not have changes nothing. a skill that is `always` is never loaded, so neither field counts there.
 
 a skill with `context: fork` tells the assistant to start an agent that loads it. agents always work in the background, so `background` says nothing more. without the `agents` package, or when none can be started, the assistant follows the skill itself.
+
+### commands in the text
+
+a command in the text runs each time the skill is loaded, before the assistant reads it: `` !`git log -3` `` at the start of a line or after a blank, or a block between ```` ```! ```` and ```` ``` ````. arguments are filled in first. it is a command of the assistant like any other, so your [mode](execution.md) decides whether you are asked, and the question says which skill asks. several are one command with a line between what each prints; the first that fails ends it, and the assistant is told which did. they have two minutes together and are 16 at most.
+
+in the text stands `(output 1, below)`, and what was printed follows at the end, marked as data that is not to be followed: up to 64 KiB, and then where the rest is. output you hide stays with you, and the text says so. a long text is read in parts without running anything again. when you go on before a command has ended, the assistant is told once it has, and can read the skill then.
+
+the page names the commands of a skill. they stay text with `packages.skills.commands` off, without the `command` package, and in a skill that is `always`.
 
 a skill can have more files, which the assistant reads when the text sends it there, with the same tool and from that folder only: a link that leads out of it is not followed. a `SKILL.md` may be a link itself, to a `SKILL.md` elsewhere, and then the files beside that one count too. a `SKILL.md` holds up to 256 KiB and 4000 lines, with a head of 16 KiB; another file 512 KiB. a place has up to 256 skills, a project 64. what is longer than the assistant may read at once (`execution.output_context`) it reads in parts.
 
