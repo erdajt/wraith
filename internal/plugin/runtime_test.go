@@ -58,7 +58,7 @@ func TestManagedCapabilitiesExposeCallableServices(t *testing.T) {
  dialogs={"ui","select","input","decode"},
  buffer_keymaps={"buffers","set_keymap","del_keymap"},
  keymap_replay={"keymap","replay"},
- hooks={"hooks","add","remove"}, gates={"gates","add","remove"}, gate_hidden={"gates","add"}, gate_edits={"gates","add"}, sessions_words={"sessions","words"}, requests_before={"requests","before","remove"}, shell_outline={"shell","outline"}, shell_writes={"shell","writes"}, package_settings={"settings","define"}, plugins_named={"plugins","load"}, keymap_default={"keymap","set"}, providers={"providers","register","unregister"},
+ hooks={"hooks","add","remove"}, gates={"gates","add","remove"}, gate_hidden={"gates","add"}, gate_edits={"gates","add"}, gate_shown={"gates","add"}, sessions_words={"sessions","words"}, requests_before={"requests","before","remove"}, shell_outline={"shell","outline"}, shell_writes={"shell","writes"}, package_settings={"settings","define"}, plugins_named={"plugins","load"}, keymap_default={"keymap","set"}, providers={"providers","register","unregister"},
  model_tools={"tools","register","unregister"}, tool_prepare={"tools","register"}, tool_commands={"tools","register"}, tool_change={"tools","register"}, gate_attended={"gates","add"}, status_header={"status","set"}, standins_bare={"standins","fill"}, tool_hides={"tools","register"}, tool_instructs={"tools","register"}, tool_rest={"tools","register"}, tool_changed={"tools","register"}, jobs_shared={"jobs","output"}, jobs_file={"jobs","get"}, invocations={"invocation","emit","finish","fail","cancelled"},
  deferred_invocations={"invocation","defer","resume","cancel_deferred"},
  workspace_queries={"workspace","cancel"},

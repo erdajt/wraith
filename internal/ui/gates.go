@@ -71,6 +71,7 @@ func (d decision) refuses() bool { return d.Verdict == "deny" || d.Verdict == "s
 type gating struct {
 	asked, hidden bool
 	rest          bool
+	said          []string // why gates allowed it, for the row
 	began         []gateID
 	passed, round int
 	restarts      int
@@ -297,6 +298,9 @@ func (a *App) settleGate(call *pendingCall, d decision) tea.Cmd {
 		call.gating.passed++
 		call.gating.asked, call.gating.hidden = call.gating.asked || d.Asked, call.gating.hidden || d.Hidden
 		call.gating.rest = call.gating.rest || d.Rest
+		if d.Shown != "" {
+			call.gating.said = append(call.gating.said, d.Shown)
+		}
 		return a.runCall()
 	case "replace":
 		call.gating.answer = nil

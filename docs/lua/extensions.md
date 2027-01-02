@@ -75,6 +75,8 @@ a gate that puts calls to the user is registered with `{ attended = true }`, beh
 
 `allow` with `hidden = true`, behind `wraith.capabilities.gate_hidden`, lets a command or a tool that runs as a job go ahead without showing the assistant what it returns: it reads only how the job ended, and the user can still share the output later. `ctx.data.hides` tells whether that is possible for the call: a tool [answered in place](#tools-answered-in-place) has to be made for it.
 
+`allow` with `shown`, behind `wraith.capabilities.gate_shown`, is a line under the row of a call that is answered in place: why it ran without a question. the assistant is not told.
+
 `allow` with `rest = true`, behind `wraith.capabilities.tool_rest`, lets the turn wait for the user after the call, as a tool can do [itself](#a-call-the-turn-waits-after).
 
 `replace` with `asked = true`, behind `wraith.capabilities.gate_edits`, says that the user changed the call. they may do so as often as they like, and the row names them. the new arguments pass every gate again. your gate then finds `edited = true` in `ctx.data` as long as the call is exactly what they saved, with the settings and private values they saw, so there is nothing to ask a second time. when what they wrote cannot run, for example because it names an unknown variable, the call stays as it was and your gate is asked again at once: `ctx.data.unfit` has the `reason` and, unless its private values could not be hidden, the `arguments` they wrote. show them that and let them go on from there.

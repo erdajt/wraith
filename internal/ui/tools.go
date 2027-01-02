@@ -87,6 +87,7 @@ type toolCall struct {
 	since               time.Time
 	early, hidden, rest bool
 	asked               bool // the user, before it was made
+	said                []string
 	changed             string
 	reply               func(toolResult) toolReplyMsg
 }
@@ -121,7 +122,7 @@ func (a *App) makeCall(pending *pendingCall) tea.Cmd {
 	call := &toolCall{
 		owner: a.conversation, request: pending.Call, prepared: pending.prepared, runtime: a.plugins,
 		session: a.Session.ID, generation: a.generation, directory: pending.prepared.directory,
-		variables: pending.prepared.variables, cancel: cancel, budget: pending.room, hidden: pending.gating.hidden, rest: pending.gating.rest, asked: pending.gating.asked, changed: a.Variables.Redact(pending.changed()),
+		variables: pending.prepared.variables, cancel: cancel, budget: pending.room, hidden: pending.gating.hidden, rest: pending.gating.rest, asked: pending.gating.asked, said: pending.gating.said, changed: a.Variables.Redact(pending.changed()),
 	}
 	pending.made = call
 	evidence := a.replyOf(pending.Call, "")
@@ -129,7 +130,7 @@ func (a *App) makeCall(pending *pendingCall) tea.Cmd {
 	call.reply = func(r toolResult) toolReplyMsg {
 		answer := evidence
 		answer.Output, answer.Title, answer.Error = r.text, r.summary, r.failure
-		answer.Detail, answer.Facts = r.row.Detail, r.row.Facts
+		answer.Detail, answer.Facts = r.row.Detail, slices.Concat(call.said, r.row.Facts)
 		answer.Instructs = r.failure == "" && call.prepared.definition.Instructs
 		if prepared := call.prepared.change; prepared != nil && r.failure == "" {
 			change := *prepared

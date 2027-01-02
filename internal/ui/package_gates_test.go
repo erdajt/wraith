@@ -469,6 +469,29 @@ end)`
 	}
 }
 
+// TestAGateSaysWhyItAllowedACall under the row, to the user alone, before what the tool says there itself.
+func TestAGateSaysWhyItAllowedACall(t *testing.T) {
+	a := pluginFixture(t, `
+wraith.tools.register("tell", {
+ description = "tell", inline = true, parameters = { type = "object" },
+ run = function(ctx) wraith.invocation.finish(ctx.invocation.id, { text = "told", facts = { "by the tool" } }) end,
+})
+wraith.gates.add("first", function(ctx) wraith.invocation.finish(ctx.invocation.id, { decision = "allow", shown = "the first\nknows private.example" }) end)
+wraith.gates.add("second", function(ctx) wraith.invocation.finish(ctx.invocation.id, { decision = "allow" }) end)`)
+	private(a, "TARGET=private.example")
+	a.popup = nil
+	modelCalls(a, func(string) string { return "noted" })
+	a.generation, a.agentStopped = session.ID(), false
+	cmd, id := makes(a, "tell", `{}`)
+	runWorkspace(t, a, cmd, func(ctx context.Context, loop func(func() tea.Cmd)) error {
+		return settled(ctx, loop, func() bool { return !a.busy && len(answersTo(a.Session, id)) == 1 })
+	})
+	told := answersTo(a.Session, id)[0]
+	if facts := strings.Join(told.Evidence.Facts, " | "); facts != "the first knows wraith::TARGET | by the tool" || strings.Contains(told.Content, "the first") {
+		t.Fatalf("the row says %q, and the assistant reads %q", facts, told.Content)
+	}
+}
+
 // TestAGateSaysWhetherTheUserFollows the turn: then calls have no limit and a full conversation asks before it is
 // compacted. where gates decide by themselves neither holds, and where there is none the settings do.
 func TestAGateSaysWhetherTheUserFollows(t *testing.T) {
