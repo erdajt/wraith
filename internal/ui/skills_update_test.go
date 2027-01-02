@@ -467,7 +467,7 @@ func TestAReviewNamesWhatASkillGains(t *testing.T) {
 	had(t, project, map[string]fields{"team": {"from": "skillmd:a/team", "flags": []string{"network"}}}, map[string]map[string]string{"team": {"SKILL.md": described("team")}})
 	r.github("some/skills", "HEAD", second, map[string]string{
 		"one/SKILL.md": strings.NewReplacer("- Read", "- Bash", "git log", "make", "one\n", "one\nhooks: {}\n").Replace(old), "one/run.sh": "run\n",
-		"two/SKILL.md": "---\ndescription: two\n---\ndo this\n```!\nmake\n```\n",
+		"two/SKILL.md": "---\ndescription: two\ncontext: fork\neffort: high\npaths: [a, b]\ndisallowed-tools: Read\n---\nsay`!`no` then\n```!\nmake\n```\n",
 	})
 	r.stores("a/form", nil, fields{"raw_md": described("form"), "files": []fields{listed("fill.py", "fill\n", fields{"is_script": 1})}})
 	allows(t, a, "team")
@@ -486,7 +486,7 @@ func TestAReviewNamesWhatASkillGains(t *testing.T) {
 			"\n  fill.py  can be run as a program now\n",
 			"\n● one  9d2f1ae → 41c0b7e · new: hooks · changed: allowed-tools, commands in its text\n",
 			"\n  run.sh  can be run as a program now\n",
-			"\n● two  some/skills/two · new: commands in its text\n",
+			"\n● two  some/skills/two · new: disallowed-tools, effort, context, paths, commands in its text\n",
 		} {
 			if !strings.Contains(p.text(), line) {
 				t.Errorf("%s is not in:\n%s", line, p.text())
