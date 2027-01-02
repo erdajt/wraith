@@ -109,11 +109,15 @@ func skillsAmong(t *testing.T, other *App, options, lua string, roots ...plugin.
 		if call == "" {
 			return response(`{"message":{"role":"assistant","content":"noted"},"done":true,"done_reason":"stop"}`), nil
 		}
-		tool, arguments, other := strings.Cut(call, " {")
-		if !other || strings.HasPrefix(call, "{") {
-			tool, arguments = "skill", call[1:]
+		var made []string
+		for _, one := range strings.Split(call, "\x00") {
+			tool, arguments, other := strings.Cut(one, " {")
+			if !other || strings.HasPrefix(one, "{") {
+				tool, arguments = "skill", one[1:]
+			}
+			made = append(made, `{"function":{"name":"`+tool+`","arguments":{`+arguments+`}}`)
 		}
-		return response(`{"message":{"role":"assistant","tool_calls":[{"function":{"name":"` + tool + `","arguments":{` + arguments + `}}]},"done":true,"done_reason":"stop"}`), nil
+		return response(`{"message":{"role":"assistant","tool_calls":[` + strings.Join(made, ",") + `]},"done":true,"done_reason":"stop"}`), nil
 	})
 	return a, model
 }
