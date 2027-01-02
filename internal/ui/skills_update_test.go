@@ -396,3 +396,58 @@ end`)
 		t.Errorf("%q are left", left)
 	}
 }
+
+// manyFrom loads as many skills that came from folders here, where each is another by now.
+func manyFrom(t *testing.T, count int, more string) (a *App, place string) {
+	a = linksApp(t, newRegistry(t), more)
+	place = filepath.Join(a.Paths.Config, "skills")
+	kept, files := map[string]fields{}, map[string]map[string]string{}
+	for i := range count {
+		name := fmt.Sprintf("s%03d", i)
+		from := filepath.Join(os.Getenv("HOME"), "from", name)
+		kept[name], files[name] = fields{"from": "file:" + from}, map[string]string{"SKILL.md": described("old")}
+		skill(t, from, described("new"))
+	}
+	had(t, place, kept, files)
+	return a, place
+}
+
+// TestManySkillsArePinnedAtOnce in the time one callback has.
+func TestManySkillsArePinnedAtOnce(t *testing.T) {
+	a, place := manyFrom(t, 200, "")
+	pressed(t, a, func(p pressing) {
+		p.list("● s199")
+		p.keys("g", "g", "V", "G", " ")
+		p.selected(200)
+		p.keys("p")
+		p.noticed("200 skills stay as they are when you update")
+		p.wait("all of them", func() bool { return strings.Count(readerText(a), " pinned") == 200 })
+		if count := strings.Count(contents(filepath.Join(place, "skills.json")), `"pinned": true`); count != 200 {
+			t.Errorf("%d are pinned", count)
+		}
+		p.on("● s199")
+		p.keys("enter")
+		p.wait("the keys", func() bool { return strings.Contains(readerText(a), "  p unpin  ") })
+	})
+}
+
+// TestAReviewOfManySkillsIsLeftWithNothingOver though the host takes only so many callbacks at a time, here a few.
+func TestAReviewOfManySkillsIsLeftWithNothingOver(t *testing.T) {
+	a, place := manyFrom(t, 16, `
+local schedule, count = wraith.schedule, 0
+function wraith.schedule(run)
+	count = count + 1
+	assert(count <= 10, "too many at once")
+	return schedule(function(...) count = 0 return run(...) end)
+end`)
+	pressed(t, a, func(p pressing) {
+		p.list("● s015")
+		p.keys("g", "g", "V", "G", " ")
+		p.selected(16)
+		p.keys("U")
+		p.reviews("update 16 skills")
+		p.keys("q")
+		p.shows("\nyours · ")
+		p.wait("the end of it", func() bool { left, _ := filepath.Glob(filepath.Join(place, ".*")); return len(left) == 0 })
+	})
+}
