@@ -193,6 +193,8 @@ packages:
         share: false
     skills:
         directories: []
+        registry: https://api.skillmd.com
+        other_key: tab
         use_key: u
         allow_key: a
         switch_key: x
@@ -203,7 +205,10 @@ packages:
         copy_key: m
         delete_key: d
         words_key: f
+        categories_key: c
+        filters_key: F
         order_key: o
+        bundles_key: b
         reload_key: r
     statusline:
         latest_prompt: true

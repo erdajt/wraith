@@ -65,7 +65,9 @@ context accepts any positive integer representable by the binary. model architec
 | `animations` | `true` | activity indicators, welcome eye glow and moving light across the mark |
 | `packages.agents.key`, `next_key`, `previous_key` | `alt+a`, `alt+l`, `alt+h` | open and close the page of agents, and go forward and back through your conversation and its agents; empty for none |
 | `packages.skills.directories` | `[]` | more folders of [skills](skills.md), each absolute or `~/…` |
-| `packages.skills.use_key`, `allow_key`, `switch_key`, `state_key`, `here_key`, `add_key`, `edit_key`, `copy_key`, `delete_key`, `words_key`, `order_key`, `reload_key` | `u`, `a`, `x`, `s`, `S`, `i`, `e`, `m`, `d`, `f`, `o`, `r` | the keys on the page of `/skills`; empty for none |
+| `packages.skills.registry` | `https://api.skillmd.com` | where discover looks for [skills](skills.md#skills-from-a-registry); empty leaves it out |
+| `packages.skills.use_key`, `allow_key`, `switch_key`, `state_key`, `here_key`, `add_key`, `edit_key`, `copy_key`, `delete_key`, `words_key`, `order_key`, `reload_key` | `u`, `a`, `x`, `s`, `S`, `i`, `e`, `m`, `d`, `f`, `o`, `r` | the keys on the page of `/skills`; empty for none. in discover `i` installs, `x` stops and `r` asks again |
+| `packages.skills.other_key`, `categories_key`, `filters_key`, `bundles_key` | `tab`, `c`, `F`, `b` | from the skills you have to discover and back, and what is chosen there; empty for none |
 | `packages.statusline.latest_prompt` | `true` | show your latest prompt below the header while the assistant works; click it to go there |
 | `packages.veil.scope` | `directory` | where a new [private variable](private-variables.md) is kept: `conversation`, `directory` or `global`; the ones there are stay where they are |
 | `packages.veil.edit_key`, `new_key`, `remove_key`, `scope_key` | `e`, `n`, `d`, `g` | the keys on the page of `/env`; empty for none |
@@ -131,7 +133,7 @@ they are yours from then on: wraith does not change them and does not write them
 | data: `sessions/v1/` | conversations as an earlier wraith saved them, [kept when they were converted](sessions.md#conversations-from-an-earlier-wraith) |
 | config: `wraith-lock.json`, `.wraith-packages.lock` | selected git package revisions and persistent publication guard |
 | data: `packages/objects/`, `packages/staging/` | immutable package checkouts and private transaction workspaces; [recovery](lua/packages.md#status-and-recovery) |
-| config: `skills/` | your [skills](skills.md), one folder each, and the states you gave them in `skills.json` |
+| config: `skills/` | your [skills](skills.md), one folder each, with the states you gave them and where they came from in `skills.json` |
 | data: `skills/` | the skills of projects you allowed in `skills.json`; their states in each project and how often each was used in `use.json` |
 | config: `variables/` | conversation/directory/global bindings and retained-value redaction journal |
 | config: `.gitignore` | written once, when there is none: keeps `config.yaml`, which may hold an `api_key` or `headers`, its earlier copies and `variables/` out of a git repository around the folder. it is yours to change; take `config.yaml` out when yours holds no secret and you want to keep it in git |

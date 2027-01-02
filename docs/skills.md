@@ -34,13 +34,13 @@ when two have the same name, the first that is ready is used, in this order; a [
 
 ## the browser
 
-`/skills` lists them by place: `●` is used, `◆` waits for you, `○` is off or stands behind another of its name, `×` cannot be used and says why. the first line says how much all of them take of each request.
+`/skills` lists them by place: `●` is used, `◆` waits for you, `○` is off or stands behind another of its name, `×` cannot be used and says why. the first line says how much all of them take of each request. a skill you installed says where it came from. tab goes to [discover](#skills-from-a-registry), where you find more.
 
 | key | what it does |
 | --- | --- |
 | enter | the text of the skill, what it costs, and everything wraith does not use in it. there, on the name of another file of a project's skill, the text of that file |
 | `u` | `/skills NAME` in the prompt, for you to complete |
-| `a` | allow a project's skill, or forbid it again; its text is shown first |
+| `a` | allow a skill that waits, or forbid one of a project again; its text is shown first |
 | `x` | switch a skill off, or back to the state it had |
 | `s` | choose its [state](#states) |
 | `S` | choose a state for this project only |
@@ -107,6 +107,36 @@ a project's skills come with its files, so with somebody else's when you clone a
 signs nobody sees, such as those that turn the direction of a line, are shown as their codes. a skill that cannot be shown cannot be allowed. the files it is allowed together with are named under its text, and enter shows one; of a file that is no text, or has more than 400000 bytes, you see only the size. what you write or copy in the browser is allowed, and so is an edit of a skill that was allowed as it stood. an edit of one that waits leaves it waiting. what you allowed is kept in `skills/skills.json` in the data directory. while that file cannot be read, no project's skill is used.
 
 a skill that waits is not offered, no more: its file is a file of the project, which the assistant can read like any other, as evidence and not as instructions.
+
+## skills from a registry
+
+tab on the page of `/skills` opens discover: the skills of [skillmd](https://skillmd.com), fifty at a time, with who made each. `●` is one you have, `◆` one you have that waits, `✓` a publisher the registry verified. `★` are the stars of the whole repository, and `↓` is how often it was installed, which is easy to fake.
+
+| key | what it does |
+| --- | --- |
+| enter | read a skill, open a bundle, or load what follows at `more` |
+| `f` | look for skills about some words |
+| `c` | choose a category; space shows what is in one |
+| `F` | choose filters: one file or several, verified publishers, passed the registry's review, no network calls, the program it works with, its rating. enter goes to the next value, `x` takes all away, and the search is asked when you go back |
+| `o` | choose the order: recommended, most stars, most installs, recently updated, newest, highest rated, or what trends in 30 days or of all time |
+| `b` | bundles of skills that belong together, those for your words when there are some. the row of keys says how many; again for single skills |
+| `i` | install what is selected, or the skill under the cursor, for you or for this project |
+| space, `V` | select several |
+| `x` | stop what is asked or installed |
+| `r` | ask again |
+| tab | back to the skills you have |
+
+one question is asked at a time, and you can go on moving while it runs. what goes on stands above the list: that the registry is slow or busy, when it is asked again, that an answer is an older one. the registry does not always do what it was asked. a skill that does not fit a filter is left out and counted, a list that is not in order is sorted here, and both are said. the list of what trends knows main categories only. no more than 500 are loaded: other words or filters find others.
+
+enter shows all there is to know before you install: who made it, its repository and commit, its license, what the registry's scanners found, what it does, its files, and then its text. enter on a file brings that one too. that no scanner found anything does not say that it is safe. `i` there installs the skill and allows it, since you read it. from a list it installs them, one or many, and they wait: on your side of the page `a` shows the text of each and allows it, as with [those of a project](#skills-of-a-project). a skill the registry failed asks once more. one with more than 200 files beside its `SKILL.md` is refused.
+
+a [state](#states) belongs to a name, so one you chose for a name before holds for the skill you install under it, once that is allowed; the page says so first. when there is a skill of that name already you can keep both, replace it, or leave it. should wraith end while it replaces, renames or deletes one, the skill is never freer than before: at worst it waits until you allow it again. installing goes on when you close the page, and a notice tells how it ended.
+
+`packages.skills.registry` is the address, and any other with the same api will do. nothing is asked before you open discover, and only your words, your filters and the names of skills you open or install are sent: no account, no name of yours or of a project. an empty address leaves discover out.
+
+a skill is installed whole or not at all. each file the registry keeps has to be what the registry says it is. one it only knows of comes from github, at the commit the skill names where it names one, and is named to you as unchecked. native programs and files that are gone are left out and named. these refuse the skill: a name that leads out of the folder, has signs nobody sees or is `.git`, more than 200 files, more than 4 mib in one or 20 mib together (4 for a project), and a `SKILL.md` wraith could not use. nothing of it is run.
+
+one you did not read here waits: the assistant does not hear of it until you allow it, as it was when you read it. one that takes the place of another starts anew: it waits as well, and is not `always` or `name` because the other was; `off` and `asked` stay. where each came from, its commit and the hashes of its files are kept in `skills.json` beside the skills. what that file of a project says of states or of waiting counts for nothing.
 
 ## what a skill may do
 

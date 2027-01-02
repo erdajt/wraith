@@ -34,7 +34,7 @@ func (p pressing) shows(line string) {
 func (p pressing) on(words string) {
 	p.t.Helper()
 	p.shows(words)
-	before, _, _ := strings.Cut(readerText(p.a), words)
+	before, _, _ := strings.Cut(p.text(), words)
 	p.keys("g", "g")
 	for range strings.Count(before, "\n") {
 		p.keys("j")
@@ -422,7 +422,7 @@ func TestSkillsAreMadeCopiedRenamedAndDeleted(t *testing.T) {
 // TestTheListOfSkillsAtBothSizes is cut and never wrapped, and loses its third column where there is no room.
 func TestTheListOfSkillsAtBothSizes(t *testing.T) {
 	for width, want := range map[int]string{
-		98: `installed 4                                                       ~1.2k tokens in each request
+		98: `installed 4   discover                                            ~1.2k tokens in each request
 
 this project · PROJECT
  ◆ deploy  waits until you allow it · puts the shop online
@@ -432,8 +432,8 @@ yours · ~/skills/skills
  ● style   always · how reports are written                             ~1.0k in every request
  ○ xlsx    off · spreadsheets with formulas
 
-enter read  a allow  i add  u use  x off or on  s state  e edit  space select  ? keys  q close`,
-		62: `installed 4                                     ~1.2k tokens
+enter read  a allow  i add  tab discover  u use  x off or on  s state  e edit  ? keys  q close`,
+		62: `installed 4   discover                          ~1.2k tokens
 
 this project
  ◆ deploy  waits until you allow it · puts the shop online
@@ -442,7 +442,7 @@ yours
  ● style   always · how reports are written
  ○ xlsx    off · spreadsheets with formulas
 
-enter read  a allow  i add  u use  ? keys  q close`,
+enter read  a allow  i add  tab discover  ? keys  q close`,
 	} {
 		a, _ := skillsApp(t, "{}")
 		a.width, a.height = width, 30

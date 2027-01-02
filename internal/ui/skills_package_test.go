@@ -51,15 +51,19 @@ func skillsApp(t *testing.T, options string) (*App, *skillModel) {
 	return skillsBeside(t, nil, options)
 }
 
-// skillsBeside loads them where another wraith has its files, or in new folders.
-func skillsBeside(t *testing.T, other *App, options string) (*App, *skillModel) {
+// skillsBeside loads them where another wraith has its files, or in new folders, and runs more lua after that.
+func skillsBeside(t *testing.T, other *App, options string, after ...string) (*App, *skillModel) {
 	t.Helper()
 	a := fixture(t)
 	a.Directory = t.TempDir()
 	if other != nil {
 		a.Directory, a.Paths = other.Directory, other.Paths
 	}
-	loadPlugins(t, a, `wraith.plugins.load("wraith.skills", `+options+`, { name = "skills" })`, shippedRoot(t, "skills", "WRAITH_SKILLS_SOURCE", "wraith.skills"))
+	// a test that looks for skills by mistake asks nobody.
+	if !strings.Contains(options, "registry") {
+		options = strings.Replace(options, "{", `{ registry = "http://127.0.0.1:1", `, 1)
+	}
+	loadPlugins(t, a, `wraith.plugins.load("wraith.skills", `+options+`, { name = "skills" })`+strings.Join(after, "\n"), shippedRoot(t, "skills", "WRAITH_SKILLS_SOURCE", "wraith.skills"))
 	a.Config.Terminal.Directory, a.Session.Directory = a.Directory, a.Directory
 	a.Config.Context, a.Info.ContextWindow, a.Info.Capabilities = 1<<17, 1<<17, []string{"tools"}
 	a.Client = a.providerClient(a.Config)
@@ -630,7 +634,7 @@ func TestNothingIsAddedWithoutSkills(t *testing.T) {
 		}
 		p.run("skills")
 		p.wait("an empty list", func() bool {
-			return strings.HasPrefix(readerText(a), "no skills yet\n") && strings.HasSuffix(readerText(a), "\ni add  ? keys  q close")
+			return strings.Contains(readerText(a), "\n\nno skills yet\n") && strings.HasSuffix(readerText(a), "\ni add  tab discover  ? keys  q close")
 		})
 		p.keys("q")
 		skill(t, filepath.Join(a.Directory, ".wraith", "skills", "deploy"), "before\n")
