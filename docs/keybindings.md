@@ -151,7 +151,7 @@ streaming leaves frozen views in place. wrapping and thinking expansion retain s
 | settings | `?` explain selected option, `e` edit config |
 | pins | `e` edit (`keys.pin_edit`), `d` remove (`keys.pin_remove`) |
 | private variables, from the `veil` package | enter what is said of one, `n/e` editor, `g` scope, `d` remove; [settings](configuration.md) |
-| skills, from the `skills` package | enter read a skill or a file of it, space select, `u` use, `a` allow, `x` off or on, `s/S` state everywhere or in the project, `i` new, `e` edit, `m` rename or copy, `d` delete, `f` words, `o` order, `r` read again, tab discover, `?` all keys, `q` back or close; [settings](configuration.md) |
+| skills, from the `skills` package | enter read a skill or a file of it, space select, `u` use, `a` allow, `x` off or on, `s/S` state everywhere or in the project, `i` new or from a link, `e` edit, `m` rename or copy, `d` delete, `f` words, `o` order, `r` read again, tab discover, `?` all keys, `q` back or close; [settings](configuration.md) |
 | discover, from the `skills` package | enter read a skill or open a bundle, space select, `i` install, `f` words, `c` categories, `F` filters, `o` order, `b` bundles, `x` stop, `r` ask again, tab the skills you have, `?` all keys, `q` back or close; [settings](configuration.md) |
 | full approval preview | vim motions, `/` search, `v`/`V` select, `y` yank; `:q` returns without deciding |
 | full diff | both sides scroll together; `tab` selects the other side, including on narrow terminals |

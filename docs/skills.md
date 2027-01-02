@@ -44,7 +44,7 @@ when two have the same name, the first that is ready is used, in this order; a [
 | `x` | switch a skill off, or back to the state it had |
 | `s` | choose its [state](#states) |
 | `S` | choose a state for this project only |
-| `i` | make a new skill: its name, for whom it is, and a template in your editor. closed without saving, or with nothing changed in it, nothing is made |
+| `i` | make a new skill: its name, for whom it is, and a template in your editor. closed without saving, or with nothing changed in it, nothing is made. or [a link or a path](#skills-from-a-link-or-a-folder) to one there is |
 | `e` | `SKILL.md` in your editor; a package's cannot be edited |
 | `m` | rename it, or copy it with its files to yours or to this project |
 | `d` | delete it, after one question. wraith keeps no copy |
@@ -155,6 +155,21 @@ a [state](#states) belongs to a name, so one you chose for a name before holds f
 a skill is installed whole or not at all. each file the registry keeps has to be what the registry says it is. one it only knows of comes from github, at the commit the skill names where it names one, and is named to you as unchecked. native programs and files that are gone are left out and named. these refuse the skill: a name that leads out of the folder, has signs nobody sees or is `.git`, more than 200 files, more than 4 mib in one or 20 mib together (4 for a project), and a `SKILL.md` wraith could not use. nothing of it is run.
 
 one you did not read here waits: the assistant does not hear of it until you allow it, as it was when you read it. one that takes the place of another starts anew: it waits as well, and is not `always` or `name` because the other was; `off` and `asked` stay. where each came from, its commit and the hashes of its files are kept in `skills.json` beside the skills. what that file of a project says of states or of waiting counts for nothing.
+
+## skills from a link or a folder
+
+`/skills LINK`, or the link in the field of `i`, leads to the skills there. several are listed like those of discover, to read, select and install; one is read at once. both go on as with the registry's: what you read is allowed when you install it, the others wait, and the same files refuse or are left out.
+
+| link | leads to |
+| --- | --- |
+| `github.com/OWNER/REPOSITORY` | every skill in it |
+| the same with `/tree/BRANCH/PATH` or `/blob/BRANCH/PATH/SKILL.md`, or that file at `raw.githubusercontent.com` | the skills in that folder |
+| `skillmd.com/skills/OWNER/NAME` | that skill, while skillmd is your registry |
+| `~/PATH`, `/PATH`, `./PATH` | the skills in a folder on this computer |
+
+nobody has checked what lies there, which the page says too. links in a folder of github and repositories within it are not followed: they are left out and named. when the name is taken, the other name you are offered begins with the owner.
+
+github answers 60 questions an hour to everybody behind one address; when they are used up you are told from when on it answers again. reading one skill takes two. for a private repository or another host, clone it and give the path.
 
 ## what a skill may do
 

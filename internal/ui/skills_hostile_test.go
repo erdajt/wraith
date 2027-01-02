@@ -123,7 +123,7 @@ func TestAHostileSkillIsRefusedAlone(t *testing.T) {
 		found["a/_"].expects(t, "failed", "its name cannot be one here")
 		found["_/odd"].expects(t, "failed", "there is no such skill")
 		found["a/wrong-hash"].expects(t, "failed", "more.md is not what")
-		found["a/moved"].expects(t, "failed", "answer could not be read")
+		found["a/moved"].expects(t, "failed", "has it at another address now")
 		found["z/good"].expects(t, "done", "")
 		if asked := r.requests("/aside"); len(asked) > 0 || len(r.requests("_/odd")) > 0 {
 			t.Errorf("asked %q and %q", asked, r.requests("_/odd"))
