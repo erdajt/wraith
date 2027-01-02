@@ -1,0 +1,216 @@
+package ui
+
+import (
+	"crypto/sha256"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// had puts skills into a place as they were taken from a source, each with its files and what else is kept of it.
+func had(t *testing.T, place string, skills map[string]fields, files map[string]map[string]string) {
+	t.Helper()
+	for name, kept := range skills {
+		hashes := map[string]string{}
+		for file, text := range files[name] {
+			skill(t, filepath.Join(place, name, file), text)
+			hashes[file] = fmt.Sprintf("%x", sha256.Sum256([]byte(text)))
+		}
+		if _, given := kept["files"]; !given {
+			kept["files"] = hashes
+		}
+	}
+	data, _ := json.Marshal(fields{"version": 1, "skills": skills})
+	skill(t, filepath.Join(place, "skills.json"), string(data))
+}
+
+// reviews waits for what an update would change, with this line.
+func (p pressing) reviews(line string) {
+	p.t.Helper()
+	p.wait(line, func() bool {
+		return p.title() == "skills · update · ? keys" && strings.Contains(readerText(p.a), line)
+	})
+}
+
+// TestAnUpdateTakesWhatItShowed of the skills that are not left out, with what the user gave them, and asks for no other.
+func TestAnUpdateTakesWhatItShowed(t *testing.T) {
+	r := newRegistry(t)
+	a := linksApp(t, r)
+	a.height = 60
+	place := filepath.Join(a.Paths.Config, "skills")
+	from := func(name string) string { return "github:some/skills/" + name + "@HEAD" }
+	long := "---\ndescription: fills in forms\n---\nfirst\n" + strings.Repeat("a line\n", 9) + "run `python fill.py`\nlast\n"
+	had(t, place, map[string]fields{
+		"ends":  {"from": from("ends"), "commit": first},
+		"form":  {"from": "skillmd:a/form", "commit": "1234567", "flags": []string{"docs_only"}},
+		"gone":  {"from": from("gone"), "commit": first},
+		"pdf":   {"from": from("pdf"), "commit": first, "added": "2026-12-24"},
+		"same":  {"from": from("same"), "commit": first},
+		"style": {"from": "github:some/slow/style@HEAD", "commit": first},
+	}, map[string]map[string]string{
+		"ends": {"SKILL.md": strings.TrimSpace(described("ends"))}, "form": {"SKILL.md": described("form")}, "gone": {"SKILL.md": described("gone")},
+		"pdf": {"SKILL.md": long, "old.md": "old\n"}, "same": {"SKILL.md": described("same")}, "style": {"SKILL.md": described("style")},
+	})
+	skill(t, filepath.Join(place, "notes"), described("my own"))
+	skill(t, filepath.Join(place, "form"), described("form")+"my line\n")
+	skill(t, filepath.Join(place, "pdf", "__pycache__", "fill.pyc"), "left by a run")
+	kept := contents(filepath.Join(place, "skills.json"))
+	skill(t, filepath.Join(place, "skills.json"), strings.Replace(kept, "{", `{"states":{"pdf":"always"},`, 1))
+	files := map[string]string{
+		"pdf/SKILL.md": strings.Replace(strings.Replace(long, "first\n", "", 1), "python", "uv run", 1), "pdf/new.sh": "one\ntwo\u200b\n",
+		"ends/SKILL.md": described("ends"), "same/SKILL.md": described("same"),
+	}
+	r.github("some/skills", "HEAD", second, files)
+	given := make(chan struct{})
+	r.on("/hub/repos/some/slow/commits/HEAD", func(_ http.ResponseWriter, request *http.Request) {
+		<-request.Context().Done()
+		close(given)
+	})
+	r.stores("a/form", nil, fields{"raw_md": described("form and more"), "verdict": "warn", "security_flags": []string{"docs_only", "network"}})
+	pressed(t, a, func(p pressing) {
+		p.list("● style")
+		p.on("● notes")
+		p.keys("U")
+		p.noticed("the skill notes has no source to ask")
+		p.on("● style")
+		p.keys("p")
+		p.noticed("the skill style stays as it is when you update")
+		p.shows("pinned")
+		if asked := r.requests(""); len(asked) > 0 {
+			t.Errorf("asked %q before the user wanted an update", asked)
+		}
+
+		p.keys("g", "g", "V", "G", " ")
+		p.selected(7)
+		p.keys("U")
+		p.reviews("update 3 skills · enter takes what is shown, space leaves one out")
+		for _, lines := range []string{
+			"\n✗ gone  github has no folder some/skills/gone\nnothing new: same\nwithout a source: notes\npinned: style\n\n",
+			"\n● ends  9d2f1ae → 41c0b7e\n  SKILL.md  +1 -1\n    from line 1\n",
+			"\n    -do as ends says\n    \\ no newline at end of file\n    +do as ends says\n",
+			"\n● form  1234567 → 9d2f1ae · now makes network calls\n  127.0.0.1: says warn\n  changed here: SKILL.md · updating drops that\n  SKILL.md  +2 -3\n",
+			"\n    -my line\n",
+			"\n● pdf  9d2f1ae → 41c0b7e\n  SKILL.md  +1 -2\n    from line 1\n     ---\n     description: fills in forms\n     ---\n    -first\n     a line\n",
+			"\n    from line 10\n     a line\n     a line\n     a line\n    -run `python fill.py`\n    +run `uv run fill.py`\n     last\n",
+			"\n  new.sh  new, a script, 2 lines, with signs you would not see, here as codes\n    +one\n    +two<U+200B>\n  old.md  is removed\n",
+		} {
+			lines = strings.Replace(lines, "127.0.0.1:", strings.TrimPrefix(r.URL, "http://"), 1)
+			if !strings.Contains(p.text(), lines) {
+				t.Errorf("%s is not in:\n%s", lines, p.text())
+			}
+		}
+		if strings.Contains(p.text(), "pycache") {
+			t.Error("what python left is shown as somebody's change")
+		}
+
+		// what is there by now is not what was shown.
+		r.gives("/github/some/skills/"+second+"/pdf/SKILL.md", described("something else"))
+		p.keys("/", "●", " ", "e", "n", "d", "s", "enter", " ")
+		p.reviews("\n○ ends  stays as it is\n")
+		p.reviews("update 2 skills")
+		p.keys("enter")
+		p.noticed("2 skills are updated")
+		p.shows("● pdf    always")
+		if text := contents(filepath.Join(place, "pdf", "SKILL.md")); text != files["pdf/SKILL.md"] {
+			t.Errorf("another text was taken than the one that was shown: %s", text)
+		}
+		if stat, err := os.Stat(filepath.Join(place, "pdf", "new.sh")); err != nil || stat.Mode()&0o100 == 0 {
+			t.Errorf("the script is %v, %v", stat, err)
+		}
+		if contents(filepath.Join(place, "ends", "SKILL.md")) == files["ends/SKILL.md"] || contents(filepath.Join(place, "pdf", "old.md")) != "" {
+			t.Error("the files are not those that were chosen")
+		}
+		p.on("● style")
+		p.keys("p")
+		p.noticed("the skill style can be updated again")
+		p.keys("U")
+		p.reviews("asking for updates · 0 of 1")
+		p.wait("the question", func() bool { return len(r.requests("slow")) == 1 })
+		p.keys("q")
+		p.shows("\nyours · ")
+		p.wait("the end of the question", func() bool {
+			select {
+			case <-given:
+				return true
+			default:
+				return false
+			}
+		})
+		p.on("● pdf")
+		p.keys("U")
+		p.noticed("nothing new")
+	})
+	var now struct {
+		Skills map[string]struct{ Commit, Added, Tree string }
+	}
+	json.Unmarshal([]byte(contents(filepath.Join(place, "skills.json"))), &now)
+	if pdf := now.Skills["pdf"]; pdf.Commit != second || pdf.Added != "2026-12-24" || pdf.Tree == "" || now.Skills["ends"].Commit != first {
+		t.Errorf("the sources are kept as %+v", now.Skills)
+	}
+	if left, _ := filepath.Glob(filepath.Join(place, ".*")); len(left) > 0 {
+		t.Errorf("%q are left", left)
+	}
+}
+
+// TestAnUpdateFreesNothingUnread neither what could not be shown, nor what had waited, nor what changed on the disk. a
+// source a project names is shown before it is asked.
+func TestAnUpdateFreesNothingUnread(t *testing.T) {
+	r := newRegistry(t)
+	a := linksApp(t, r)
+	place, project := filepath.Join(a.Paths.Config, "skills"), filepath.Join(a.Directory, ".wraith", "skills")
+	had(t, place, map[string]fields{
+		"late": {"from": "github:some/skills/late@HEAD"}, "logo": {"from": "github:some/skills/logo@HEAD"}, "new": {"from": "github:some/skills/new@HEAD", "waits": true},
+	}, map[string]map[string]string{
+		"late": {"SKILL.md": described("late")}, "logo": {"SKILL.md": described("logo"), "logo.png": "a\x00b"}, "new": {"SKILL.md": described("new")},
+	})
+	had(t, project, map[string]fields{
+		"read": {"from": "github:some/skills/read@HEAD"}, "unread": {"from": "github:some/skills/unread@HEAD", "waits": false},
+	}, map[string]map[string]string{"read": {"SKILL.md": described("read")}, "unread": {"SKILL.md": described("unread")}})
+	var own struct {
+		Skills map[string]struct{ Files map[string]string }
+	}
+	json.Unmarshal([]byte(contents(filepath.Join(project, "skills.json"))), &own)
+	allowed, _ := json.Marshal(fields{"skills": fields{filepath.Join(project, "read"): own.Skills["read"]}})
+	skill(t, filepath.Join(a.Paths.Data, "skills", "skills.json"), strings.Replace(string(allowed), "Files", "files", 1))
+	r.github("some/skills", "HEAD", second, map[string]string{
+		"late/SKILL.md": described("late 2"), "logo/SKILL.md": described("logo"), "logo/logo.png": "a\x00c", "new/SKILL.md": described("new 2"),
+		"read/SKILL.md": described("read 2"), "unread/SKILL.md": described("unread 2"),
+	})
+	pressed(t, a, func(p pressing) {
+		p.list("● read")
+		p.keys("g", "g", "V", "G", " ")
+		p.selected(5)
+		p.keys("U")
+		p.reviews("● unread  some/skills/unread")
+		if asked := r.requests(""); len(asked) > 0 || strings.Contains(p.text(), "logo") {
+			t.Errorf("asked %q before the user saw who is asked:\n%s", asked, p.text())
+		}
+		p.keys("enter")
+		p.reviews("update 5 skills")
+		for _, line := range []string{"  waits afterwards until you allow it, as this cannot be shown: logo.png\n  logo.png  no text\n", "● unread  some/skills/unread\n  you have not allowed it yet, so it goes on waiting until you read all of it\n"} {
+			if !strings.Contains(p.text(), line) {
+				t.Errorf("%s is not in:\n%s", line, p.text())
+			}
+		}
+		skill(t, filepath.Join(place, "late"), described("my own by now"))
+		p.keys("enter")
+		p.noticed("4 skills are updated · not used until you read and allow: unread, logo, new · not updated: late, it was changed meanwhile: update it again")
+		for _, line := range []string{"● read    read 2", "◆ unread  waits until you allow it · unread 2", "● late    my own by now", "◆ logo    waits", "◆ new     waits until you allow it · new 2"} {
+			p.shows(line)
+		}
+		// one that is left changes nothing.
+		p.on("● late")
+		p.keys("U")
+		p.reviews("changed here: SKILL.md · updating drops that")
+		p.keys("q")
+		p.shows("● late    my own by now")
+		p.wait("the end of it", func() bool { left, _ := filepath.Glob(filepath.Join(place, ".*")); return len(left) == 0 })
+	})
+	if kept := contents(filepath.Join(a.Paths.Data, "skills", "skills.json")); strings.Count(kept, `"files"`) != 1 || strings.Count(kept, `"off":"waits"`) != 1+1 {
+		t.Errorf("allowed is %s", fmt.Sprint(kept))
+	}
+}

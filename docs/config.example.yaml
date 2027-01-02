@@ -203,6 +203,8 @@ packages:
         add_key: i
         edit_key: e
         copy_key: m
+        update_key: U
+        pin_key: p
         delete_key: d
         words_key: f
         categories_key: c

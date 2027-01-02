@@ -72,6 +72,8 @@ func TestASkillIsStartedByItsName(t *testing.T) {
 			"/style a":                              "the skill style is only for the assistant to choose",
 			"/deploy now":                           "the skill deploy waits until you allow it · /skills",
 			"/skills relese 2":                      "there is no skill relese",
+			"/home/me/skills is where they are":     "no command or skill /home/me/skills · /help",
+			"/skills https://example.com/some/x":    "only links to github.com and skillmd.com are known · get a copy of others and give the path of its folder",
 			"/release " + strings.Repeat("x", 8192): "command argument exceeds 8192 bytes",
 		} {
 			p.submits(line)

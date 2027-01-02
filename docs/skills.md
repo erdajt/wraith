@@ -47,6 +47,8 @@ when two have the same name, the first that is ready is used, in this order; a [
 | `i` | make a new skill: its name, for whom it is, and a template in your editor. closed without saving, or with nothing changed in it, nothing is made. or [a link or a path](#skills-from-a-link-or-a-folder) to one there is |
 | `e` | `SKILL.md` in your editor; a package's cannot be edited |
 | `m` | rename it, or copy it with its files to yours or to this project |
+| `U` | [update](#updates) it: see what is new where it came from, and take that |
+| `p` | pin it, so that updates pass it over, or unpin it |
 | `d` | delete it, after one question. wraith keeps no copy |
 | space | select it; an action is then done with all that are selected |
 | `V` and motions | mark several, for space or for an action |
@@ -150,7 +152,7 @@ enter shows all there is to know before you install: who made it, its repository
 
 a [state](#states) belongs to a name, so one you chose for a name before holds for the skill you install under it, once that is allowed; the page says so first. when there is a skill of that name already you can keep both, replace it, or leave it. should wraith end while it replaces, renames or deletes one, the skill is never freer than before: at worst it waits until you allow it again. installing goes on when you close the page, and a notice tells how it ended.
 
-`packages.skills.registry` is the address, and any other with the same api will do. nothing is asked before you open discover, and only your words, your filters and the names of skills you open or install are sent: no account, no name of yours or of a project. an empty address leaves discover out.
+`packages.skills.registry` is the address, and any other with the same api will do. nothing is asked before you open discover, and only your words, your filters and the names of skills you open, install or update are sent: no account, no name of yours or of a project. an empty address leaves discover out.
 
 a skill is installed whole or not at all. each file the registry keeps has to be what the registry says it is. one it only knows of comes from github, at the commit the skill names where it names one, and is named to you as unchecked. native programs and files that are gone are left out and named. these refuse the skill: a name that leads out of the folder, has signs nobody sees or is `.git`, more than 200 files, more than 4 mib in one or 20 mib together (4 for a project), and a `SKILL.md` wraith could not use. nothing of it is run.
 
@@ -170,6 +172,16 @@ one you did not read here waits: the assistant does not hear of it until you all
 nobody has checked what lies there, which the page says too. links in a folder of github and repositories within it are not followed: they are left out and named. when the name is taken, the other name you are offered begins with the owner.
 
 github answers 60 questions an hour to everybody behind one address; when they are used up you are told from when on it answers again. reading one skill takes two. for a private repository or another host, clone it and give the path.
+
+## updates
+
+`U` asks the source of the skill under the cursor, or of all that are selected, for what it has now. nothing is asked or updated by itself.
+
+then you see what would change: the old and the new commit, what the registry says it does now and did not before, and every line of every file. enter takes what is shown, space leaves a skill out, `q` changes nothing. what you get is exactly what you saw, also when the source changes meanwhile. a skill you were using goes on being used, with its state. these wait for you as before, or from then on: one you had not allowed yet, since you saw only what changes in it, and one with something new that cannot be shown, such as a picture.
+
+what is new is told by what the same source gave before. a file you changed here yourself is named first: an update drops that. `p` pins a skill, and an update passes it over and says so. a skill you wrote, or copied, has no source.
+
+where a project says its skills came from is the word of whoever wrote it. you see that first, and nothing is asked there before you press enter.
 
 ## what a skill may do
 

@@ -66,7 +66,7 @@ context accepts any positive integer representable by the binary. model architec
 | `packages.agents.key`, `next_key`, `previous_key` | `alt+a`, `alt+l`, `alt+h` | open and close the page of agents, and go forward and back through your conversation and its agents; empty for none |
 | `packages.skills.directories` | `[]` | more folders of [skills](skills.md), each absolute or `~/…` |
 | `packages.skills.registry` | `https://api.skillmd.com` | where discover looks for [skills](skills.md#skills-from-a-registry); empty leaves it out |
-| `packages.skills.use_key`, `allow_key`, `switch_key`, `state_key`, `here_key`, `add_key`, `edit_key`, `copy_key`, `delete_key`, `words_key`, `order_key`, `reload_key` | `u`, `a`, `x`, `s`, `S`, `i`, `e`, `m`, `d`, `f`, `o`, `r` | the keys on the page of `/skills`; empty for none. in discover `i` installs, `x` stops and `r` asks again |
+| `packages.skills.use_key`, `allow_key`, `switch_key`, `state_key`, `here_key`, `add_key`, `edit_key`, `copy_key`, `update_key`, `pin_key`, `delete_key`, `words_key`, `order_key`, `reload_key` | `u`, `a`, `x`, `s`, `S`, `i`, `e`, `m`, `U`, `p`, `d`, `f`, `o`, `r` | the keys on the page of `/skills`; empty for none. in discover `i` installs, `x` stops and `r` asks again |
 | `packages.skills.other_key`, `categories_key`, `filters_key`, `bundles_key` | `tab`, `c`, `F`, `b` | from the skills you have to discover and back, and what is chosen there; empty for none |
 | `packages.statusline.latest_prompt` | `true` | show your latest prompt below the header while the assistant works; click it to go there |
 | `packages.veil.scope` | `directory` | where a new [private variable](private-variables.md) is kept: `conversation`, `directory` or `global`; the ones there are stay where they are |
