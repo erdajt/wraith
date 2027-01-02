@@ -115,6 +115,9 @@ func (a *App) openConversation(s session.Session, spec conversationSpec) (*conve
 		label:     s.Label, began: len(s.Messages), agentStopped: true, queued: []string{spec.Prompt},
 		queuedSaved: spec.savedDraft, direct: spec.direct, started: time.Now(),
 	}
+	if !spec.direct {
+		c.given = []string{spec.Prompt}
+	}
 	if a.background == nil {
 		a.background = map[string]*conversation{}
 	}
@@ -169,6 +172,7 @@ func (a *App) sendConversation(c *conversation, text string, interrupt bool) (te
 	case len(c.queued) >= maxQueued:
 		return nil, fmt.Errorf("%d prompts are already queued", maxQueued)
 	}
+	c.given = append(c.given, text)
 	if !interrupt {
 		c.queued = append(c.queued, text)
 		if c.admission != nil {

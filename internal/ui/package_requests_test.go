@@ -193,7 +193,8 @@ end, { priority = 10 })
 wraith.requests.before("early", function(ctx) wraith.invocation.finish(ctx.invocation.id, { think = "low" }) end)`
 
 // TestAPackageSeesThePromptAndChoosesTheThinking for one request, where the last that asks decides and a level the
-// model lacks is told once. the prompt is whole, without private values, and with what was written meanwhile.
+// model lacks is told once. the prompt is whole, without private values, and with what the user wrote
+// meanwhile, but not what a package did.
 func TestAPackageSeesThePromptAndChoosesTheThinking(t *testing.T) {
 	a := pluginFixture(t, inlineTools+thinker)
 	private(a, "TARGET=private.example")
@@ -252,7 +253,11 @@ func TestAPackageSeesThePromptAndChoosesTheThinking(t *testing.T) {
 		if err := settled(ctx, loop, func() bool { return a.notice == "asked and waiting" }); err != nil {
 			return err
 		}
-		return turn(func() tea.Cmd { a.queued = append(a.queued, "and more"); return a.advancePrompt() })
+		return turn(func() tea.Cmd {
+			a.queued = append(a.queued, "and more")
+			cmd, _ := a.sendConversation(a.conversation, "from a package", false)
+			return cmd
+		})
 	})
 
 	if got := fmt.Sprint(thought); got != "[high high low <nil> <nil> <nil>]" {
@@ -267,6 +272,25 @@ func TestAPackageSeesThePromptAndChoosesTheThinking(t *testing.T) {
 	const lacks = "has no thinking level vast"
 	if len(said) != 6 || !strings.Contains(said[3], lacks) || strings.Contains(said[4], lacks) || strings.Contains(said[0], lacks) {
 		t.Errorf("the user was told %q", said)
+	}
+}
+
+// TestThePromptOfAnAgentIsTheUsersWhenTheyWroteIt and not when it was given to the agent.
+func TestThePromptOfAnAgentIsTheUsersWhenTheyWroteIt(t *testing.T) {
+	a := pluginFixture(t, `wraith.requests.before("slow", function() end)`)
+	for _, direct := range []bool{false, true} {
+		c := begin(t, a, conversationSpec{Prompt: "look", direct: direct})
+		want := map[bool]string{true: "look"}[direct]
+		a.within(c, func() tea.Cmd {
+			if got := a.writtenPrompt(); got != want || a.queuedPrompt() != "look" {
+				t.Errorf("direct %v: the user wrote %q", direct, got)
+			}
+			a.queued, a.direct = append(a.queued, "and here"), true
+			if got := a.writtenPrompt(); got != strings.TrimPrefix(want+"\n\nand here", "\n\n") {
+				t.Errorf("direct %v: then the user wrote %q", direct, got)
+			}
+			return nil
+		})
 	}
 }
 

@@ -199,7 +199,7 @@ func (a *App) restoreQueued() {
 		}
 		a.promptClaim = &promptClaim{owner: a.conversation, buffer: a.Prompt, saved: saved}
 	}
-	a.queued = nil
+	a.queued, a.given = nil, nil
 	a.queuedSaved = nil
 	a.queuedDraft = false
 }

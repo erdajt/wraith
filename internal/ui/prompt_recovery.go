@@ -76,7 +76,7 @@ func (a *App) saveConversationDraft(c *conversation, input, discard bool) error 
 	}
 
 	c.Session = candidate
-	c.queued, c.queuedSaved, c.queuedDraft = nil, nil, false
+	c.queued, c.given, c.queuedSaved, c.queuedDraft = nil, nil, nil, false
 	if input {
 		a.Prompt.Set("")
 		a.promptClaim = nil

@@ -32,7 +32,7 @@ func (a *App) recoverTransformedBudget(m streamMsg) tea.Cmd {
 		a.Session = candidate
 		a.promptClaim = nil
 		a.Prompt.Set(candidate.Draft)
-		a.queued = nil
+		a.queued, a.given = nil, nil
 		a.queuedSaved = nil
 		a.pendingPrompt = strings.TrimSpace(a.Prompt.String())
 		a.pendingAgent = false

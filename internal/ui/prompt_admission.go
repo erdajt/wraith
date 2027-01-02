@@ -172,7 +172,7 @@ func (a *App) admitPrompt(add beginning) tea.Cmd {
 		words[intent.directAt] = intent.rawDraft
 		submission = &chatSubmission{Session: candidate.ID, From: len(a.Session.Messages), Messages: candidate.Clone().Messages, Draft: strings.Join(words, "\n\n")}
 	}
-	a.Session, a.admission, a.queued, a.queuedSaved, a.notes.notices = candidate, nil, nil, nil, nil
+	a.Session, a.admission, a.queued, a.given, a.queuedSaved, a.notes.notices = candidate, nil, nil, nil, nil, nil
 	if intent.notice != "" && a.notice == intent.notice {
 		a.notice = ""
 	}

@@ -62,6 +62,7 @@ type conversation struct {
 	owedWhy                           string
 
 	queued      []string
+	given       []string // those of queued that the user did not write
 	queuedDraft bool
 	queuedSaved *string
 	admission   *promptAdmission

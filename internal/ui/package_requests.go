@@ -50,9 +50,9 @@ type requestNote struct {
 // have answered it is taken on again. nothing they do holds it back: one that fails or is slow adds nothing. a prompt that
 // was added to meanwhile is asked about anew.
 func (a *App) askRequests(continues bool) (tea.Cmd, bool) {
-	prompt := ""
+	prompt, written := "", ""
 	if !continues {
-		prompt = a.queuedPrompt()
+		prompt, written = a.queuedPrompt(), a.writtenPrompt()
 	}
 	if a.notes.session != a.Session.ID || a.notes.intent != a.admission && a.admission != nil || !continues && a.notes.prompt != prompt {
 		a.dropNotes()
@@ -66,7 +66,7 @@ func (a *App) askRequests(continues bool) (tea.Cmd, bool) {
 	}
 	data, err := json.Marshal(map[string]any{
 		"session": a.Session.ID, "parent": a.Session.Parent, "direct": a.direct, "on_screen": a.onScreen(), "continues": continues,
-		"prompt": snapshotText(a.Variables.Redact(prompt), promptShown), "compactions": a.Session.Compactions,
+		"prompt": snapshotText(a.Variables.Redact(written), promptShown), "compactions": a.Session.Compactions,
 	})
 	if err != nil {
 		return nil, true
@@ -115,6 +115,11 @@ func (a *App) askRequests(continues bool) (tea.Cmd, bool) {
 
 // queuedPrompt is what the next request begins with.
 func (a *App) queuedPrompt() string { return strings.Join(a.queued, "\n\n") }
+
+// writtenPrompt is what of it the user wrote, and not the assistant or a package.
+func (a *App) writtenPrompt() string {
+	return strings.Join(slices.DeleteFunc(slices.Clone(a.queued), func(text string) bool { return slices.Contains(a.given, text) }), "\n\n")
+}
 
 // readRequestAnswer reads what a package says to a request: what it adds and how the model should think. the keys of its
 // notices are its own, as those of what it tells a conversation.
