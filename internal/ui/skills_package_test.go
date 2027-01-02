@@ -458,7 +458,7 @@ func TestTheBrowserSaysWhatIsWrongWithASkill(t *testing.T) {
 			t.Errorf("the ends of its lines are shown: %s", readerText(a))
 		}
 		p.keys("q")
-		reads("block", "has no effect here: hooks, allowed-tools")
+		reads("block", "\n  Bash · this is everything: any program, any file you can reach\nyou are asked all the same: the package approval is not there", "has no effect here: hooks\n")
 		p.keys("x")
 		p.wait("off", func() bool { return a.notice == "the skill block is off" })
 		p.keys("q", "q")

@@ -41,6 +41,7 @@ when two have the same name, the first that is ready is used, in this order; a [
 | enter | the text of the skill, what it costs, and everything wraith does not use in it. there, on the name of another file of a project's skill, the text of that file |
 | `u` | `/NAME` in the prompt, for you to complete |
 | `a` | allow a skill that waits, or forbid one of a project again; its text is shown first |
+| `t` | where you read a skill: let it do [what it asks for](#what-a-skill-may-do) without a question, or be asked again |
 | `x` | switch a skill off, or back to the state it had |
 | `s` | choose its [state](#states) |
 | `S` | choose a state for this project only |
@@ -103,6 +104,7 @@ you can name one in your own words as well, with `/release` anywhere in a prompt
 | `disable-model-invocation: true` | the assistant is not told of it. it can load the skill only when you [asked for it](#asking-for-one) |
 | `user-invocable: false` | only the assistant chooses it; it is not offered, and `/skills NAME` refuses |
 | `paths` | files the skill is for, such as `docs/**/*.md`. the assistant is not told of it [until it uses one](#files-tools-and-thinking) |
+| `allowed-tools` | what it asks to do [without a question](#what-a-skill-may-do), which is yours to grant |
 | `disallowed-tools` | tools the assistant goes without [after it loaded the skill](#files-tools-and-thinking) |
 | `effort` | how much the model thinks from then on: `minimal`, `low`, `medium`, `high`, `xhigh` or `max` |
 | `context: fork` | an [agent](usage.md) of its own follows the skill, and reports |
@@ -122,7 +124,7 @@ the text can say where things go, by the rules of claude code:
 | `${CLAUDE_SESSION_ID}` | the id of the conversation |
 | `${CLAUDE_EFFORT}` | the level of `/think` |
 
-what is filled in is not read for more of these, except for the four in braces. when none of these was filled in, the arguments follow the text. a skill that is `always` is the same for every conversation, so the last two stay text in it. other fields have no effect, and the browser names them. `allowed-tools` is one: a file cannot grant itself anything.
+what is filled in is not read for more of these, except for the four in braces. when none of these was filled in, the arguments follow the text. a skill that is `always` is the same for every conversation, so the last two stay text in it. other fields have no effect, and the browser names them.
 
 ### files, tools and thinking
 
@@ -207,4 +209,16 @@ where a project says its skills came from is the word of whoever wrote it. you s
 
 ## what a skill may do
 
-nothing by itself. loading one asks for no approval in any [mode](execution.md#modes), since it only reads what you chose to be followed. every command, reading and change it leads to is decided on like any other. an agent knows the same skills. after a compaction a notice names the skills whose text went with it, once, and the assistant loads one again when it still needs its text. [`/bare`](plugins.md#going-on-without-packages) leaves them out like every package.
+nothing by itself. loading one asks for no approval in any [mode](execution.md#modes), since it only reads what you chose to be followed. every command, reading and change it leads to is decided on like any other, unless you let it do some of them without a question.
+
+a file can ask for that with `allowed-tools`, such as `Bash(git add *), Read`. its page lists each with what it amounts to. for `Bash(python *)`, and for every program that can start another or write any file, that is everything: any program, and any file you can reach. `t` on that page, and a yes, lets the skill do all it lists. nothing in a file or a project can do that for you.
+
+- it holds from the load of the skill until your next prompt, or until the assistant comes to rest, in the conversation that loaded it, and for the commands in its text.
+- it holds while the files of the skill are the ones you saw. one that is changed, added or gone ends it, and so does an update. a skill with more than 200 files or 4 MiB can be let nothing.
+- a command counts when every part of it fits: `Bash(git add *)` is not `git add x && rm y`. one that writes to a file with `>`, sets a variable, or has a variable, a wildcard or another command in it is not plain enough. a `*` stands for anything in a word, and at the end for all words that follow.
+- `Read`, `Grep`, `Glob`, `Edit` and `Write` are for the working directory, without what [auto mode asks about](execution.md#modes). a pattern for files, a tool that is not one of these and anything unclear have no effect, and the page names them.
+- a call with a private value in it always asks, and so does what reaches a file where wraith keeps them. in blocks mode everything waits for you.
+
+what is not within that is no mistake: it is asked about as without it. the row of a call that ran this way says `allowed by the skill pdf`. it needs the `approval` package, which decides.
+
+an agent knows the same skills. after a compaction a notice names the skills whose text went with it, once, and the assistant loads one again when it still needs its text. [`/bare`](plugins.md#going-on-without-packages) leaves them out like every package.

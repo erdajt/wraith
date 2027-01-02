@@ -197,6 +197,7 @@ packages:
         other_key: tab
         use_key: u
         allow_key: a
+        grant_key: t
         switch_key: x
         state_key: s
         here_key: S
