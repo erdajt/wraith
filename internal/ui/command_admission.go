@@ -166,6 +166,9 @@ func (a *App) submitParsed(parsed commandline.Command, origin string, source com
 			Runtime: a.plugins, Owner: next.keyOwner(), Draft: next.Prompt.String(), Target: target,
 			Digest: configDigest(a.Config), Keys: keymapDigest(a.Config), Depth: a.pluginDepth + 1, Invocation: a.pluginInvocation,
 		}
+		if source == commandInputPrompt {
+			m.Typed = a.Prompt.String()
+		}
 		var result <-chan plugin.Result
 		result, deltas, err = a.plugins.SubmitCommandPrepared(call, snapshot, a.Config, m.Invocation, projections)
 		if err != nil {

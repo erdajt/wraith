@@ -30,6 +30,7 @@ type pluginResultMsg struct {
 	ResumeOwned      bool
 	Keys             [32]byte
 	Owner, Draft     string
+	Typed            string
 	Digest           [32]byte
 	Target           [32]byte
 	Depth            int
@@ -165,6 +166,10 @@ func (a *App) applyPluginResult(m pluginResultMsg) (command tea.Cmd) {
 		m.Explicit = m.Explicit || opensConversation(effect) || effect.Name == "surface.apply" || effect.Name == "dialog.open" || effect.Name == "workspace.query" || effect.Name == "workspace.cancel"
 	}
 
+	if m.Typed != "" && m.Owner == a.keyOwner() && m.Draft == a.Prompt.String() && m.Digest == configDigest(a.Config) {
+		m.Target = a.pluginTarget()
+	}
+
 	background := m.Invocation != "" || m.Event != "" || m.Explicit || m.Resource != nil || m.Lease != ""
 	defer func() {
 		if m.Result.Revision != 0 {
@@ -206,6 +211,9 @@ func (a *App) applyPluginResult(m pluginResultMsg) (command tea.Cmd) {
 
 	if !background && !a.pluginOwns(m) || m.Resource != nil && !m.Runtime.ResourceValid(*m.Resource) || m.Lease != "" && !m.Runtime.Surfaces().OwnerValid(m.LeaseOwner, m.Lease) {
 		a.notice = "lua callback discarded after workspace changed"
+		if m.Result.Err == nil && a.returnLine(m.Typed) {
+			a.notice = "not run, as something changed meanwhile · it is back in the prompt"
+		}
 		return nil
 	}
 
@@ -556,6 +564,22 @@ func (a *App) pluginOwns(m pluginResultMsg) bool {
 // pluginTarget binds deferred operations to the selected message and navigation state.
 func (a *App) pluginTarget() [32]byte {
 	return a.pluginTargetFor(a.inputReader())
+}
+
+// returnLine puts a command the user typed back before what they have written since, when it was not run. it
+// reports whether there was one.
+func (a *App) returnLine(line string) bool {
+	if line == "" {
+		return false
+	}
+	draft, at, mode := a.Prompt.String(), a.Prompt.Pos, a.Prompt.Mode
+	if draft == "" {
+		a.Prompt.Set(line)
+		return true
+	}
+	a.Prompt.Set(line + "\n" + draft)
+	a.Prompt.Pos, a.Prompt.Mode = len([]rune(line))+1+at, mode
+	return true
 }
 
 // onlySays reports whether a callback has nothing but words for the user, news of the private values and other colors,

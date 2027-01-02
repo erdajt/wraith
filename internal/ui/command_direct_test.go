@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/erdajt/wraith/internal/session"
 )
 
 const templates = `
@@ -18,6 +19,7 @@ wraith.commands.create("template", function(ctx)
 end, "start from a template", { arguments = true, direct = true, complete = words })
 wraith.commands.create("mode", function(ctx) wraith.notify("mode [" .. ctx.argument .. "]") end, "", { arguments = true })
 wraith.commands.create("letterhead", function() wraith.notify("letterhead") end, "")
+wraith.commands.create("fill", function(ctx) wraith.prompt.set("filled " .. ctx.argument) end, "", { arguments = true })
 words[#words + 1] = "more"
 for why, options in pairs({ ["already takes"] = { direct = true }, ["at most 256"] = { complete = words }, ["boolean"] = { direct = 1 } }) do
 	local good, said = pcall(wraith.commands.create, "second", function() end, "", options)
@@ -162,5 +164,31 @@ wraith.commands.create("leave", function() wraith.plugins.unload("words") end, "
 	typed("/leave")
 	if got := typed("/letter secret"); got != "unknown command · /help" {
 		t.Fatalf("after it left: %q", got)
+	}
+}
+
+// TestALineThatWasNotRunComesBack before what was typed while it waited. it is run when nothing was.
+func TestALineThatWasNotRunComesBack(t *testing.T) {
+	for name, c := range map[string]struct {
+		meanwhile func(a *App)
+		prompt    string
+		at        int
+	}{
+		"typing":     {func(a *App) { a.Prompt.Set("new"); a.Prompt.Pos = 1 }, "/fill a\nlong line\nnew", 19},
+		"a question": {func(a *App) { a.popup = &menu{Kind: "models"} }, "/fill a\nlong line", 17},
+		"scrolling":  {func(a *App) { a.follow, a.chatCursor = false, 1 }, "filled a\nlong line", 18},
+	} {
+		t.Run(name, func(t *testing.T) {
+			a := pluginFixture(t, templates)
+			a.Session.Messages = []session.Message{{Role: "user", Content: "one"}, {Role: "assistant", Content: "two"}}
+			a.follow = true
+			a.Prompt.Set("/fill a\nlong line")
+			cmd := a.submit()
+			c.meanwhile(a)
+			a.Update(cmd())
+			if got := a.Prompt.String(); got != c.prompt || a.Prompt.Pos != c.at {
+				t.Errorf("prompt %q at %d, notice %q", got, a.Prompt.Pos, a.notice)
+			}
+		})
 	}
 }
