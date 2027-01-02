@@ -317,7 +317,7 @@ func TestTheUserAsksForASkill(t *testing.T) {
 		}
 
 		model.will(`{"name":"release","arguments":"2.0"}`)
-		if sent, _ := p.says("/skills release 2.0", model); !strings.Contains(sent, "use the skill release: 2.0\n") || !strings.Contains(sent, "ship 2.0 now") {
+		if sent, _ := p.says("/skills release 2.0", model); !strings.Contains(sent, "use the skill /release: 2.0\n") || !strings.Contains(sent, "ship 2.0 now") {
 			t.Errorf("the skill the user asked for was not used: %s", sent)
 		}
 		model.will(`{"name":"erase"}`)
@@ -332,7 +332,7 @@ func TestTheUserAsksForASkill(t *testing.T) {
 			p.keys("g", "g", "j", "j", "j", "j", "u")
 			p.wait("the command from the "+focus, func() bool { return a.focus == "prompt" && a.Prompt.Mode == "insert" })
 			p.keys("2")
-			p.wait("the argument", func() bool { return a.Prompt.String() == "/skills release 2" })
+			p.wait("the argument", func() bool { return a.Prompt.String() == "/release 2" })
 			p.loop(func() tea.Cmd { a.Prompt.Set(""); return nil })
 		}
 
@@ -431,7 +431,7 @@ func TestTheBrowserSaysWhatIsWrongWithASkill(t *testing.T) {
 			t.Errorf("the ends of its lines are shown: %s", readerText(a))
 		}
 		p.keys("q")
-		reads("block", "has no effect here: hooks, allowed-tools", "other placeholders stay as they are")
+		reads("block", "has no effect here: hooks, allowed-tools")
 		p.keys("x")
 		p.wait("off", func() bool { return a.notice == "the skill block is off" })
 		p.keys("q", "q")
@@ -595,7 +595,7 @@ func TestManySkillsComeAndGo(t *testing.T) {
 	manySkills(t, place)
 	pressed(t, a, func(p pressing) {
 		p.wait("the list", func() bool { return len(a.pluginManifest.Instructions) == 1 })
-		if sent, _ := p.says("/skills many-01 now", model); !strings.Contains(sent, "use the skill many-01: now\n") {
+		if sent, _ := p.says("/skills many-01 now", model); !strings.Contains(sent, "use the skill /many-01: now\n") {
 			t.Errorf("the skill was not asked for: %s", sent)
 		}
 		if err := os.RemoveAll(place); err != nil {
@@ -637,7 +637,7 @@ end)`)
 	pressed(t, a, func(p pressing) {
 		p.run("parts")
 		p.wait("what was read", func() bool { return strings.HasPrefix(a.notice, "parts ") })
-		if p.notice() != "parts fill find head keys load settings state store tell text" {
+		if p.notice() != "parts asked fill find head keys load settings state store tell text" {
 			t.Errorf("the start reads more or less than it did: %s", a.notice)
 		}
 		p.list("no skills yet")

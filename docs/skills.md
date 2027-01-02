@@ -39,7 +39,7 @@ when two have the same name, the first that is ready is used, in this order; a [
 | key | what it does |
 | --- | --- |
 | enter | the text of the skill, what it costs, and everything wraith does not use in it. there, on the name of another file of a project's skill, the text of that file |
-| `u` | `/skills NAME` in the prompt, for you to complete |
+| `u` | `/NAME` in the prompt, for you to complete |
 | `a` | allow a skill that waits, or forbid one of a project again; its text is shown first |
 | `x` | switch a skill off, or back to the state it had |
 | `s` | choose its [state](#states) |
@@ -84,19 +84,37 @@ while a file with your decisions cannot be read, or was written by a newer wrait
 
 ## asking for one
 
-`/skills release 2.0` sends "use the skill release: 2.0" as your prompt. you can say it in your own words as well: the assistant decides by the name and the description. only a skill with `disable-model-invocation` needs the command.
+`/release 2.0` sends "use the skill /release: 2.0" as your prompt. while you type, the skills are offered with their `argument-hint` and description, behind the commands. `/release /style notes.md` asks for both, up to six, and what follows is for each of them. a word that is no skill you can use begins what follows. what cannot be sent comes back into the prompt, with the reason.
+
+a command goes before a skill of its name, and the row of the skill says so: `/model` stays the command, `/skills model` starts the skill. so does `/skills NAME` always, also when another package takes the words behind a slash. behind a `:` there are no skills.
+
+you can name one in your own words as well, with `/release` anywhere in a prompt as a word of its own. a path such as `/release/notes` or `/release.txt` is no name, and neither is one in code or in a line that starts with `>`. a skill the assistant is otherwise not told of, one that is `asked` or has `disable-model-invocation`, can be loaded for that prompt then, until you send the next. started with `/release` at the beginning it can be loaded in this conversation from then on, also after a restart or a compaction; wraith remembers that for the last 200 conversations. a fork is another conversation: start such a skill again there. what the assistant writes to an agent does not count as your words.
 
 ## what a file can say
 
 | field | meaning |
 | --- | --- |
 | `description` | what the skill is for; the assistant chooses by it. without one the first line of the text is used |
-| `when_to_use` | follows the description. both together are cut after 1536 characters, and shorter when there are many skills: the list takes at most a hundredth of the context, between 2 and 15 KiB, and where not even the names fit it ends with how many more there are |
-| `argument-hint` | what may follow the name, shown in the browser |
-| `disable-model-invocation: true` | the assistant is not told of it. it can load the skill only in a conversation in which you asked for it with `/skills NAME`, until wraith or its packages start again |
-| `user-invocable: false` | only the assistant chooses it; `/skills NAME` refuses |
+| `when_to_use` | follows the description. both together are cut after 1536 characters, and shorter when there are many skills: the list takes at most a hundredth of the context, between 2 and 15 KiB. the skills you used least lose their description first, by how often each was used when wraith started. where not even the names fit, it ends with how many more there are |
+| `argument-hint` | what may follow the name, shown in the browser and while you type |
+| `arguments` | names for what follows, such as `[issue, branch]` or `issue branch`: `$issue` is the first, `$branch` the second |
+| `disable-model-invocation: true` | the assistant is not told of it. it can load the skill only when you [asked for it](#asking-for-one) |
+| `user-invocable: false` | only the assistant chooses it; it is not offered, and `/skills NAME` refuses |
 
-`$ARGUMENTS` in the text stands for what follows the name; without it, the arguments follow the text. other placeholders, and commands written into the text to be run before it is read, stay text. other fields have no effect, and the browser names them. `allowed-tools` is one: a file cannot grant itself anything.
+the text can say where things go, by the rules of claude code:
+
+| in the text | becomes |
+| --- | --- |
+| `$ARGUMENTS` | all that follows the name, as you typed it |
+| `$0`, `$1`, `$ARGUMENTS[1]` | one word of it, counted from 0. quotes keep words together: `"two words" three`. one that is not there stays as it is |
+| `$name` | the word of a name in `arguments`, or nothing when it is not there |
+| `\$1` | `$1` as text. a backslash before any other `$` stays |
+| `${CLAUDE_SKILL_DIR}` | the folder of the skill |
+| `${CLAUDE_PROJECT_DIR}` | the directory of the conversation |
+| `${CLAUDE_SESSION_ID}` | the id of the conversation |
+| `${CLAUDE_EFFORT}` | the level of `/think` |
+
+what is filled in is not read for more of these, except for the four in braces. when none of these was filled in, the arguments follow the text. a skill that is `always` is the same for every conversation, so the last two stay text in it. commands written into the text to be run before it is read stay text as well. other fields have no effect, and the browser names them. `allowed-tools` is one: a file cannot grant itself anything.
 
 a skill can have more files, which the assistant reads when the text sends it there, with the same tool and from that folder only: a link that leads out of it is not followed. a `SKILL.md` may be a link itself, to a `SKILL.md` elsewhere, and then the files beside that one count too. a `SKILL.md` holds up to 256 KiB and 4000 lines, with a head of 16 KiB; another file 512 KiB. a place has up to 256 skills, a project 64. what is longer than the assistant may read at once (`execution.output_context`) it reads in parts.
 
@@ -140,4 +158,4 @@ one you did not read here waits: the assistant does not hear of it until you all
 
 ## what a skill may do
 
-nothing by itself. loading one asks for no approval in any [mode](execution.md#modes), since it only reads what you chose to be followed. every command, reading and change it leads to is decided on like any other. an agent knows the same skills. after a compaction the assistant loads a skill again when its text is gone. [`/bare`](plugins.md#going-on-without-packages) leaves them out like every package.
+nothing by itself. loading one asks for no approval in any [mode](execution.md#modes), since it only reads what you chose to be followed. every command, reading and change it leads to is decided on like any other. an agent knows the same skills. after a compaction a notice names the skills whose text went with it, once, and the assistant loads one again when it still needs its text. [`/bare`](plugins.md#going-on-without-packages) leaves them out like every package.
