@@ -83,9 +83,9 @@ func treeOf(files map[string]string, folder string) string {
 
 const first, second = "9d2f1ae000000000000000000000000000000000", "41c0b7e000000000000000000000000000000000"
 
-// linksApp loads the package with the registry as github too.
-func linksApp(t *testing.T, r *registry) *App {
-	a, _ := registryApp(t, r, fmt.Sprintf("web.api = %q\n", r.URL+"/hub/"))
+// linksApp loads the package with the registry as github too. more is lua that runs before.
+func linksApp(t *testing.T, r *registry, more ...string) *App {
+	a, _ := registryApp(t, r, fmt.Sprintf("web.api = %q\n", r.URL+"/hub/")+strings.Join(more, "\n"))
 	a.width, a.height = 98, 30
 	return a
 }

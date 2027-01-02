@@ -28,6 +28,19 @@ func had(t *testing.T, place string, skills map[string]fields, files map[string]
 	skill(t, filepath.Join(place, "skills.json"), string(data))
 }
 
+// allows has the user allow skills of the project as they came.
+func allows(t *testing.T, a *App, names ...string) {
+	t.Helper()
+	var own struct{ Skills map[string]fields }
+	project, allowed := filepath.Join(a.Directory, ".wraith", "skills"), fields{}
+	json.Unmarshal([]byte(contents(filepath.Join(project, "skills.json"))), &own)
+	for _, name := range names {
+		allowed[filepath.Join(project, name)] = fields{"files": own.Skills[name]["files"]}
+	}
+	data, _ := json.Marshal(fields{"skills": allowed})
+	skill(t, filepath.Join(a.Paths.Data, "skills", "skills.json"), string(data))
+}
+
 // reviews waits for what an update would change, with this line.
 func (p pressing) reviews(line string) {
 	p.t.Helper()
@@ -170,12 +183,7 @@ func TestAnUpdateFreesNothingUnread(t *testing.T) {
 	had(t, project, map[string]fields{
 		"read": {"from": "github:some/skills/read@HEAD"}, "unread": {"from": "github:some/skills/unread@HEAD", "waits": false},
 	}, map[string]map[string]string{"read": {"SKILL.md": described("read")}, "unread": {"SKILL.md": described("unread")}})
-	var own struct {
-		Skills map[string]struct{ Files map[string]string }
-	}
-	json.Unmarshal([]byte(contents(filepath.Join(project, "skills.json"))), &own)
-	allowed, _ := json.Marshal(fields{"skills": fields{filepath.Join(project, "read"): own.Skills["read"]}})
-	skill(t, filepath.Join(a.Paths.Data, "skills", "skills.json"), strings.Replace(string(allowed), "Files", "files", 1))
+	allows(t, a, "read")
 	r.github("some/skills", "HEAD", second, map[string]string{
 		"late/SKILL.md": described("late 2"), "logo/SKILL.md": described("logo"), "logo/logo.png": "a\x00c", "new/SKILL.md": described("new 2"),
 		"read/SKILL.md": described("read 2"), "unread/SKILL.md": described("unread 2"),
@@ -213,4 +221,49 @@ func TestAnUpdateFreesNothingUnread(t *testing.T) {
 	if kept := contents(filepath.Join(a.Paths.Data, "skills", "skills.json")); strings.Count(kept, `"files"`) != 1 || strings.Count(kept, `"off":"waits"`) != 1+1 {
 		t.Errorf("allowed is %s", fmt.Sprint(kept))
 	}
+}
+
+// TestOnlyWhatStandsOnThePageIsTaken when a drawing fails, or the host takes it back. a project may have anything in the
+// file that says where its skills are from.
+func TestOnlyWhatStandsOnThePageIsTaken(t *testing.T) {
+	r := newRegistry(t)
+	a := linksApp(t, r, `
+local lines, spans, count = wraith.buffers.set_lines, wraith.buffers.set_spans, 0
+function wraith.buffers.set_lines(id, from, to, changed)
+	count = count + (table.concat(changed, "\n"):find("delete all of it", 1, true) and 1 or 0)
+	if count == 1 then error("no room", 0) end
+	if count ~= 2 then return lines(id, from, to, changed) end
+end
+function wraith.buffers.set_spans(...)
+	if count == 2 then count = 3 else return spans(...) end
+end`)
+	project := filepath.Join(a.Directory, ".wraith", "skills")
+	had(t, project, map[string]fields{
+		"read": {"from": "skillmd:a/read", "commit": fields{"a": 1}, "flags": []any{fields{"a": 1}, nil, "network"}, "tree": 1, "added": []int{1}},
+	}, map[string]map[string]string{"read": {"SKILL.md": described("read")}})
+	allows(t, a, "read")
+	r.stores("a/read", nil, fields{"raw_md": described("read") + "delete all of it\n"})
+	pressed(t, a, func(p pressing) {
+		p.list("● read")
+		p.keys("g", "g")
+		p.on("● read")
+		p.keys("U")
+		p.reviews("● read  a/read")
+		p.keys("enter")
+		p.noticed("no room")
+		untaken := func() {
+			if text := contents(filepath.Join(project, "read", "SKILL.md")); text != described("read") {
+				t.Fatal("what was not on the page was taken")
+			}
+		}
+		p.keys("enter")
+		p.noticed("not all of it was on the page: look at it now")
+		untaken()
+		p.keys("enter")
+		p.reviews("    +delete all of it")
+		untaken()
+		p.keys("enter")
+		p.noticed("the skill read is updated")
+		p.shows("● read  read")
+	})
 }
