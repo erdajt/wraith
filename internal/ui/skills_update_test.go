@@ -529,3 +529,32 @@ func TestNothingNewIsOneQuestionForABranch(t *testing.T) {
 		}
 	})
 }
+
+// TestWhatWasLeftOutIsNotFetchedAgain at every update, as long as it is the same.
+func TestWhatWasLeftOutIsNotFetchedAgain(t *testing.T) {
+	r := newRegistry(t)
+	a := linksApp(t, r, later)
+	gone := fields{"path": "gone.md", "size_bytes": 5, "sha256": nil, "source_url": r.URL + "/github/some/skills/9d2f1ae0/gone.md"}
+	offered := func(tool string) {
+		r.stores("a/form", nil, fields{"files": []fields{listed("more.md", "more\n", nil), listed("tool", tool, nil), gone}})
+		r.gives("/api/skills/a/form/files/more.md", "more\n")
+		r.gives("/api/skills/a/form/files/tool", tool)
+	}
+	offered("\x7fELF one")
+	pressed(t, a, func(p pressing) {
+		p.installs(fields{"allow": true}, "a/form")["a/form"].expects(t, "done", "")
+		fetched := len(r.requests("/files/"))
+		p.list("● form")
+		p.on("● form")
+		p.keys("U")
+		p.noticed("nothing new")
+		if again := r.requests("/files/"); len(again) != fetched {
+			t.Errorf("fetched %q", again[fetched:])
+		}
+		offered("no program any more")
+		p.run("later 400")
+		p.on("● form")
+		p.keys("U")
+		p.reviews("\n  tool  new, 1 line\n")
+	})
+}
