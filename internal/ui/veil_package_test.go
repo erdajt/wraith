@@ -63,7 +63,12 @@ func TestAnAssignmentIsKeptAndNeverSent(t *testing.T) {
 		p.keys("q")
 		p.types("  TARGET = 'other example' ", "saved private variable TARGET")
 		for _, blank := range []string{"\u00a0", " \u00a0", " \v", " \u200b"} {
-			p.types("TARGET"+blank+"= 'other example'", "variable")
+			answer := "saved private variable TARGET"
+			if strings.ContainsAny(blank, "\v\u200b") {
+				answer = "use /env set NAME=value with one valid assignment"
+			}
+			p.loop(func() tea.Cmd { a.notice = ""; return nil })
+			p.types("TARGET"+blank+"= 'other example'", answer)
 			p.loop(func() tea.Cmd { a.Prompt.Set(""); return nil })
 		}
 		p.types("PLAIN=third example", "saved private variable PLAIN")
