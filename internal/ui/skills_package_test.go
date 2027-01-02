@@ -16,17 +16,28 @@ import (
 	"github.com/erdajt/wraith/internal/plugin"
 )
 
-// skillModel makes the calls it is given, one a request, and answers "noted" when there is none left.
+// skillModel makes the calls it is given, one a request, and answers "noted" when there is none left. a call is one of
+// the tool skill unless the name of another stands before its arguments. its answers go before them,
+// and the check of auto mode finds everything safe.
 type skillModel struct {
-	mu    sync.Mutex
-	calls []string
-	seen  []ollama.Request
+	mu      sync.Mutex
+	calls   []string
+	answers func(request string) (call string)
+	seen    []ollama.Request
 }
 
 func (m *skillModel) will(calls ...string) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.calls = calls
+}
+
+// reads is a request as the model reads it.
+func reads(request ollama.Request) (text string) {
+	for _, message := range request.Messages {
+		text += message.Content + "\n"
+	}
+	return text
 }
 
 // last is the newest request as the model reads it, and whether the tool skill came with it.
@@ -37,11 +48,8 @@ func (m *skillModel) last() (text string, tool bool) {
 		return "", false
 	}
 	request := m.seen[len(m.seen)-1]
-	for _, message := range request.Messages {
-		text += message.Content + "\n"
-	}
 	tools, _ := json.Marshal(request.Tools)
-	return text, strings.Contains(string(tools), `"name":"skill"`)
+	return reads(request), strings.Contains(string(tools), `"name":"skill"`)
 }
 
 // skillsApp loads the package of skills in a project of its own, with home as the user's home directory.
@@ -54,6 +62,12 @@ func skillsApp(t *testing.T, options string) (*App, *skillModel) {
 // skillsBeside loads them where another wraith has its files, or in new folders, and runs more lua after that.
 func skillsBeside(t *testing.T, other *App, options string, after ...string) (*App, *skillModel) {
 	t.Helper()
+	return skillsAmong(t, other, options, strings.Join(after, "\n"))
+}
+
+// skillsAmong loads them among other packages, which lua loads.
+func skillsAmong(t *testing.T, other *App, options, lua string, roots ...plugin.PackageRoot) (*App, *skillModel) {
+	t.Helper()
 	a := fixture(t)
 	a.Directory = t.TempDir()
 	if other != nil {
@@ -63,7 +77,8 @@ func skillsBeside(t *testing.T, other *App, options string, after ...string) (*A
 	if !strings.Contains(options, "registry") {
 		options = strings.Replace(options, "{", `{ registry = "http://127.0.0.1:1", `, 1)
 	}
-	loadPlugins(t, a, `wraith.plugins.load("wraith.skills", `+options+`, { name = "skills" })`+strings.Join(after, "\n"), shippedRoot(t, "skills", "WRAITH_SKILLS_SOURCE", "wraith.skills"))
+	loadPlugins(t, a, `wraith.plugins.load("wraith.skills", `+options+`, { name = "skills" })
+`+lua, append(roots, shippedRoot(t, "skills", "WRAITH_SKILLS_SOURCE", "wraith.skills"))...)
 	a.Config.Terminal.Directory, a.Session.Directory = a.Directory, a.Directory
 	a.Config.Context, a.Info.ContextWindow, a.Info.Capabilities = 1<<17, 1<<17, []string{"tools"}
 	a.Client = a.providerClient(a.Config)
@@ -80,13 +95,25 @@ func skillsBeside(t *testing.T, other *App, options string, after ...string) (*A
 		if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 			return nil, err
 		}
+		if strings.HasPrefix(reads(request), "You review one action") {
+			return response(`{"message":{"role":"assistant","content":"{\"verdict\":\"safe\"}"},"done":true,"done_reason":"stop"}`), nil
+		}
 		model.seen = append(model.seen, request)
-		if len(model.calls) == 0 {
+		call := ""
+		if model.answers != nil {
+			call = model.answers(reads(request))
+		}
+		if call == "" && len(model.calls) > 0 {
+			call, model.calls = model.calls[0], model.calls[1:]
+		}
+		if call == "" {
 			return response(`{"message":{"role":"assistant","content":"noted"},"done":true,"done_reason":"stop"}`), nil
 		}
-		call := model.calls[0]
-		model.calls = model.calls[1:]
-		return response(`{"message":{"role":"assistant","tool_calls":[{"function":{"name":"skill","arguments":` + call + `}}]},"done":true,"done_reason":"stop"}`), nil
+		tool, arguments, other := strings.Cut(call, " {")
+		if !other || strings.HasPrefix(call, "{") {
+			tool, arguments = "skill", call[1:]
+		}
+		return response(`{"message":{"role":"assistant","tool_calls":[{"function":{"name":"` + tool + `","arguments":{` + arguments + `}}]},"done":true,"done_reason":"stop"}`), nil
 	})
 	return a, model
 }

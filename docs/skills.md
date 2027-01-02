@@ -102,6 +102,12 @@ you can name one in your own words as well, with `/release` anywhere in a prompt
 | `arguments` | names for what follows, such as `[issue, branch]` or `issue branch`: `$issue` is the first, `$branch` the second |
 | `disable-model-invocation: true` | the assistant is not told of it. it can load the skill only when you [asked for it](#asking-for-one) |
 | `user-invocable: false` | only the assistant chooses it; it is not offered, and `/skills NAME` refuses |
+| `paths` | files the skill is for, such as `docs/**/*.md`. the assistant is not told of it [until it uses one](#files-tools-and-thinking) |
+| `disallowed-tools` | tools the assistant goes without [after it loaded the skill](#files-tools-and-thinking) |
+| `effort` | how much the model thinks from then on: `minimal`, `low`, `medium`, `high`, `xhigh` or `max` |
+| `context: fork` | an [agent](usage.md) of its own follows the skill, and reports |
+
+a list is written as `a, b`, as `[a, b]` or in lines with a `-`.
 
 the text can say where things go, by the rules of claude code:
 
@@ -117,6 +123,14 @@ the text can say where things go, by the rules of claude code:
 | `${CLAUDE_EFFORT}` | the level of `/think` |
 
 what is filled in is not read for more of these, except for the four in braces. when none of these was filled in, the arguments follow the text. a skill that is `always` is the same for every conversation, so the last two stay text in it. commands written into the text to be run before it is read stay text as well. other fields have no effect, and the browser names them. `allowed-tools` is one: a file cannot grant itself anything.
+
+### files, tools and thinking
+
+a skill with `paths` costs nothing until it is needed. once the assistant asks to read, edit or write a file that fits, the next request says so in one line, with the description; `grep`, `glob`, commands and what you edit yourself do not count. a pattern starts at the directory of the conversation: `*.md` is a file in it, `**/*.md` one anywhere under it, and `{a,b}`, `?` and `[a-z]` work as in a shell. a state of `always` or `asked` goes before this, and you can ask for the skill by name at any time.
+
+what `disallowed-tools` and `effort` say holds for the rest of the turn: from the load of the skill until your next prompt, or until the assistant comes to rest. a command that ends later and has it go on finds none of it. tools are named as claude code does, `Bash`, `Read`, `Edit`, `Write`, `Grep`, `Glob` and `Task`, or as wraith does, `request_command` among them. one that is called all the same does not run, and the assistant is told why. a pattern such as `Bash(rm *)` has no effect, as one command can be written in many ways. a level of thinking the model does not have changes nothing. a skill that is `always` is never loaded, so neither field counts there.
+
+a skill with `context: fork` tells the assistant to start an agent that loads it. agents always work in the background, so `background` says nothing more. without the `agents` package, or when none can be started, the assistant follows the skill itself.
 
 a skill can have more files, which the assistant reads when the text sends it there, with the same tool and from that folder only: a link that leads out of it is not followed. a `SKILL.md` may be a link itself, to a `SKILL.md` elsewhere, and then the files beside that one count too. a `SKILL.md` holds up to 256 KiB and 4000 lines, with a head of 16 KiB; another file 512 KiB. a place has up to 256 skills, a project 64. what is longer than the assistant may read at once (`execution.output_context`) it reads in parts.
 
