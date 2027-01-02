@@ -267,3 +267,78 @@ end`)
 		p.shows("● read  read")
 	})
 }
+
+// TestAnUpdateLooksAgainBeforeItReplaces at the files and at the user's word for them, when nobody else can change them
+// any more.
+func TestAnUpdateLooksAgainBeforeItReplaces(t *testing.T) {
+	r := newRegistry(t)
+	a := linksApp(t, r, `
+local lock, meant = wraith.fs.lock, wraith.paths.stdpath("data") .. "/meant.json"
+function wraith.fs.lock(path, work)
+	if wraith.fs.stat(meant, { missing_ok = true }).exists then
+		local change = wraith.json.decode(wraith.fs.read(meant).data)
+		wraith.fs.remove(meant)
+		wraith.fs.write(change.path, change.text, { overwrite = true })
+	end
+	return lock(path, work)
+end`)
+	place, project := filepath.Join(a.Paths.Config, "skills"), filepath.Join(a.Directory, ".wraith", "skills")
+	had(t, place, map[string]fields{"late": {"from": "github:some/skills/late@HEAD"}}, map[string]map[string]string{"late": {"SKILL.md": described("late")}})
+	had(t, project, map[string]fields{"read": {"from": "github:some/skills/read@HEAD"}}, map[string]map[string]string{"read": {"SKILL.md": described("read")}})
+	allows(t, a, "read")
+	r.github("some/skills", "HEAD", second, map[string]string{"late/SKILL.md": described("late 2"), "read/SKILL.md": described("read 2")})
+	// whileItWaits has a file be changed by somebody else while the update waits for its turn.
+	whileItWaits := func(path, text string) {
+		data, _ := json.Marshal(fields{"path": path, "text": text})
+		skill(t, filepath.Join(a.Paths.Data, "meant.json"), string(data))
+	}
+	pressed(t, a, func(p pressing) {
+		p.list("● late")
+		p.on("● late")
+		p.keys("U")
+		p.reviews("update 1 skill")
+		whileItWaits(filepath.Join(place, "late", "SKILL.md"), described("my own by now"))
+		p.keys("enter")
+		p.noticed("the skill late was not updated: it was changed meanwhile: update it again")
+		p.shows("● late  my own by now")
+
+		p.on("● read")
+		p.keys("U")
+		p.reviews("● read  some/skills/read")
+		p.keys("enter")
+		p.reviews("update 1 skill")
+		whileItWaits(filepath.Join(a.Paths.Data, "skills", "skills.json"), "{}")
+		p.keys("enter")
+		p.noticed("the skill read is updated · it waits until you read and allow it")
+		p.shows("◆ read  waits until you allow it · read 2")
+	})
+}
+
+// TestTwoSkillsOfOneSourceAreUpdated one after the other, from the answer that was kept of the first.
+func TestTwoSkillsOfOneSourceAreUpdated(t *testing.T) {
+	r := newRegistry(t)
+	a := linksApp(t, r)
+	place := filepath.Join(a.Paths.Config, "skills")
+	old := map[string]string{"SKILL.md": described("form")}
+	had(t, place, map[string]fields{"form": {"from": "skillmd:a/form"}, "other": {"from": "skillmd:a/form"}}, map[string]map[string]string{"form": old, "other": old})
+	// nobody says what this one should be, and it is another for the second.
+	r.gives("/github/some/skills/9d2f1ae0/more.md", "more\n", "most\n")
+	r.stores("a/form", nil, fields{"raw_md": described("form 2"), "files": []fields{listed("more.md", "more\n", elsewhere(r.URL+"/github/some/skills/9d2f1ae0/more.md"))}})
+	pressed(t, a, func(p pressing) {
+		p.list("● other")
+		for _, name := range []string{"form ", "other"} {
+			p.on("● " + name)
+			p.keys("U")
+			p.reviews("more.md  new, 1 line")
+			p.keys("enter")
+			p.noticed("the skill " + strings.TrimSpace(name) + " is updated")
+			p.shows("● " + name + "  form 2")
+		}
+		if asked := r.requests("/api/"); len(asked) != 1 {
+			t.Errorf("asked %q", asked)
+		}
+	})
+	if one, other := contents(filepath.Join(place, "form", "more.md")), contents(filepath.Join(place, "other", "more.md")); one != "more\n" || other != "most\n" {
+		t.Errorf("they have %q and %q", one, other)
+	}
+}
