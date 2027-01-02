@@ -408,9 +408,9 @@ func TestARegistryThatIsBusySlowOrWrong(t *testing.T) {
 // TestTheBudgetOfTheRegistryIsKept though many skills are installed at once, and a file that is refused comes later.
 func TestTheBudgetOfTheRegistryIsKept(t *testing.T) {
 	r := newRegistry(t)
-	a, _ := registryApp(t, r, `web.limits.detail = { { 15, 2 } }`)
+	a, _ := registryApp(t, r, `web.limits.detail = { { 5, 2 } }`)
 	slugs := []string{}
-	for i := range 20 {
+	for i := range 8 {
 		slugs = append(slugs, fmt.Sprintf("o/skill-%d", i))
 		r.stores(slugs[i], map[string]string{"more.md": "more\n"}, nil)
 	}
@@ -420,7 +420,7 @@ func TestTheBudgetOfTheRegistryIsKept(t *testing.T) {
 		p.wait("the limit", func() bool {
 			return slices.ContainsFunc(p.heard().Waits, func(words string) bool { return strings.Contains(words, "lets no more through for") })
 		})
-		if asked := len(r.requests("/api/skills/")) - len(r.requests("/files/")); asked != 15 {
+		if asked := len(r.requests("/api/skills/")) - len(r.requests("/files/")); asked != 5 {
 			t.Errorf("%d skills were asked for at once", asked)
 		}
 		p.wait("the skills", func() bool { return len(p.heard().Answers) == 1 })

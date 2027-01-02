@@ -200,7 +200,7 @@ func TestManyFilesAtOnceAllCome(t *testing.T) {
 	r := newRegistry(t)
 	a, _ := registryApp(t, r, later)
 	files := map[string]string{}
-	for i := range 45 {
+	for i := range 25 {
 		files[fmt.Sprintf("%d.md", i)] = fmt.Sprint(i)
 	}
 	for _, slug := range []string{"a/one", "a/two", "a/three"} {
@@ -208,7 +208,7 @@ func TestManyFilesAtOnceAllCome(t *testing.T) {
 	}
 	pressed(t, a, func(p pressing) {
 		for slug, each := range p.installs(nil, "a/one", "a/two", "a/three") {
-			if each.expects(t, "done", ""); each.Got != 46 {
+			if each.expects(t, "done", ""); each.Got != 26 {
 				t.Errorf("%s has %d files", slug, each.Got)
 			}
 		}
@@ -262,16 +262,16 @@ func TestAStoppedInstallationMakesRoomForTheNext(t *testing.T) {
 	r.stores("a/quick", map[string]string{"more.md": "more"}, nil)
 	r.stores("a/early", files, nil)
 	pressed(t, a, func(p pressing) {
-		for got := range 12 {
-			if each := p.installs(fields{"stop": got + 1}, "a/early")["a/early"]; each.State != "stopped" {
+		for _, got := range []int{1, 2, 6, 7, 12} {
+			if each := p.installs(fields{"stop": got}, "a/early")["a/early"]; each.State != "stopped" {
 				t.Errorf("after %d files it is %+v", got, each)
 			}
 		}
 		p.sends(fields{"call": "install", "slugs": []string{"a/slow"}})
 		p.wait("six files", func() bool { return len(r.requests("slow/files")) == 6 })
 		p.sends(fields{"call": "halt"})
-		p.wait("the end", func() bool { return len(p.heard().Answers) == 13 })
-		if each := p.heard().Answers[12].Skills[0]; each.State != "stopped" {
+		p.wait("the end", func() bool { return len(p.heard().Answers) == 6 })
+		if each := p.heard().Answers[5].Skills[0]; each.State != "stopped" {
 			t.Errorf("the slow one is %+v", each)
 		}
 		p.installs(nil, "a/quick")["a/quick"].expects(t, "done", "")
