@@ -188,6 +188,17 @@ func TestAGrantIsForTheFilesTheUserSaw(t *testing.T) {
 	pressed(t, a, func(p pressing) {
 		p.known()
 		p.lets("pdf")
+		p.run("skills")
+		p.on("● pdf")
+		p.keys("enter")
+		p.wait("its script", func() bool { return strings.Contains(readerText(a), "\n  x.sh\n") })
+		p.keys("G")
+		for !strings.HasPrefix(p.line(), "  x.sh") {
+			p.keys("k")
+		}
+		p.keys("enter")
+		p.wait("the text of it", func() bool { return strings.Contains(readerText(a), "\ntouch \"$1\"\n") })
+		p.keys("q", "q", "q")
 		for name, text := range map[string]string{"x.sh": "rm -r .\n", "SKILL.md": granted + " well", "sub/new.sh": "x\n"} {
 			path := filepath.Join(folder, name)
 			before := contents(path)
