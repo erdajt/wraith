@@ -31,7 +31,7 @@ func (p pressing) lets(name string) {
 	p.keys("enter")
 	p.wait("its text", func() bool { return strings.Contains(readerText(p.a), "  t do not ask  ") })
 	p.picks("t", 1)
-	p.noticed("the skill " + name + " is not asked about what it asks for")
+	p.noticed(name + " may do what its page lists, from each load until your next prompt")
 	p.wait("what the page says of it", func() bool { return strings.Contains(readerText(p.a), "  t ask again  ") })
 	p.keys("q", "q")
 }
@@ -173,7 +173,7 @@ func TestAGrantEndsWithItsTurn(t *testing.T) {
 		p.keys("enter")
 		p.wait("its text", func() bool { return strings.Contains(readerText(a), "  t ask again  ") })
 		p.keys("t")
-		p.noticed("the skill pdf has you asked about everything again")
+		p.noticed("pdf asks you about everything again")
 		p.keys("q", "q")
 		if came := p.decides(model, loadsPDF, touch); came != "asked" {
 			t.Errorf("a grant that was taken back leaves it %s", came)
@@ -377,12 +377,203 @@ func TestAGrantThatSaysTooLittleIsNone(t *testing.T) {
   for index, change in ipairs({
     { session = false }, { turn = false }, { call = "c" }, { by = "a\nb" }, { folder = "x" }, { files = {} }, { rules = {} },
     { rules = { { tool = "agent" } } }, { rules = { { tool = "request_command" } } }, { rules = { { tool = "read", words = { "*" } } } },
-    { rules = { { tool = "request_command", words = {} } } }, {},
+    { rules = { { tool = "request_command", words = {} } } },
+    { rules = { { tool = "grep", path = "a" } } }, { rules = { { tool = "edit", path = "[" } } }, { rules = { { tool = "edit", path = "a" } } }, {},
   }) do taken[index] = grant(change) and "yes" or "no" end
   wraith.notify(table.concat(taken, " "))
 end)`)
 	pressed(t, a, func(p pressing) {
 		p.run("hands")
-		p.noticed("no no no no no no no no no no no yes")
+		p.noticed("no no no no no no no no no no no no no yes yes")
+	})
+}
+
+// TestTheUserTakesAGrantBackAtOnce in the middle of a turn, whatever they decide anew about the skill.
+func TestTheUserTakesAGrantBackAtOnce(t *testing.T) {
+	for key, c := range map[string]struct {
+		keys []string
+		down int
+		then string
+	}{
+		"t": {[]string{"enter", "t"}, 0, "pdf asks you about everything again"},
+		"a": {[]string{"enter", "a"}, 0, "the skill pdf waits again"},
+		"x": {[]string{"x"}, 0, "the skill pdf is off"},
+		"s": {[]string{"s"}, 1, "the skill pdf · name"},
+		"S": {[]string{"S"}, 5, "the skill pdf · off in this project"},
+	} {
+		t.Run(key, func(t *testing.T) {
+			a, model, folder := grantApp(t, "manual")
+			if key == "a" {
+				os.RemoveAll(folder)
+				project := filepath.Join(a.Directory, ".wraith", "skills", "pdf")
+				skill(t, project, granted)
+				hashes := fields{"SKILL.md": fmt.Sprintf("%x", sha256.Sum256([]byte(granted)))}
+				said, _ := json.Marshal(fields{"skills": fields{project: fields{"files": hashes}}})
+				skill(t, filepath.Join(a.Paths.Data, "skills", "skills.json"), string(said))
+			}
+			pressed(t, a, func(p pressing) {
+				p.known()
+				p.lets("pdf")
+				model.will(loadsPDF, runs("touch begun; until [ -e ended ]; do sleep 0.02; done"), runs("touch ab"))
+				p.goes()
+				if err := choosing(p.ctx, p.loop, a, []string{"run"}); err != nil {
+					t.Fatal(err)
+				}
+				p.wait("the command", func() bool { _, err := os.Stat(filepath.Join(a.Directory, "begun")); return err == nil })
+				p.run("skills")
+				p.on("● pdf")
+				p.keys(c.keys[0])
+				if len(c.keys) > 1 {
+					p.wait("its text", func() bool { return strings.Contains(readerText(a), "  t ask again  ") })
+					p.keys(c.keys[1])
+				}
+				if c.down > 0 {
+					p.asked()
+					for range c.down {
+						p.keys("j")
+					}
+					p.keys("enter")
+				}
+				p.noticed(c.then)
+				p.keys("q", "q")
+				os.WriteFile(filepath.Join(a.Directory, "ended"), nil, 0o600)
+				p.wait("a question or the end", func() bool { quiet(a); return a.asking() != nil || turnOver(a)() && rested(a) })
+				if a.asking() == nil {
+					t.Fatalf("the next call is %s", p.became())
+				}
+				if err := choosing(p.ctx, p.loop, a, []string{"reject"}); err != nil {
+					t.Fatal(err)
+				}
+			})
+		})
+	}
+}
+
+// TestAGrantTakenBackWhileItsCommandsRunStaysSo though the skill was loaded before.
+func TestAGrantTakenBackWhileItsCommandsRunStaysSo(t *testing.T) {
+	a, model, folder := grantApp(t, "manual")
+	skill(t, folder, granted+"\n\n!`sh ${CLAUDE_SKILL_DIR}/x.sh begun`")
+	skill(t, filepath.Join(folder, "x.sh"), "touch \"$1\"\nuntil [ -e ended ]; do sleep 0.02; done\n")
+	pressed(t, a, func(p pressing) {
+		p.known()
+		p.lets("pdf")
+		model.will(loadsPDF, runs("touch ab"))
+		p.goes()
+		p.wait("its command", func() bool { _, err := os.Stat(filepath.Join(a.Directory, "begun")); return err == nil })
+		p.run("skills")
+		p.on("● pdf")
+		p.keys("enter")
+		p.wait("its text", func() bool { return strings.Contains(readerText(a), "  t ask again  ") })
+		p.keys("t")
+		p.noticed("pdf asks you about everything again")
+		p.keys("q", "q")
+		os.WriteFile(filepath.Join(a.Directory, "ended"), nil, 0o600)
+		p.wait("a question or the end", func() bool { quiet(a); return a.asking() != nil || turnOver(a)() && rested(a) })
+		if a.asking() == nil {
+			t.Fatalf("the next call is %s", p.became())
+		}
+		if err := choosing(p.ctx, p.loop, a, []string{"reject"}); err != nil {
+			t.Fatal(err)
+		}
+	})
+}
+
+// placed asks for files that fit, and then for some it cannot be let.
+const placed = "---\ndescription: fills in forms\nallowed-tools: Write(docs/**), Read(./src/*.go), Write(*.md), Write(//etc/**), Read(~/x), Write(../x/**), Read(src/../../x), Grep(src/**), Write([)\n---\nfill it in"
+
+// TestAGrantForSomeFilesIsForThose where they lie, whatever a link calls them.
+func TestAGrantForSomeFilesIsForThose(t *testing.T) {
+	write := func(path string) string { return fmt.Sprintf("write {%q:%q,%q:%q}", "path", path, "content", "x\n") }
+	read := func(path string) string { return fmt.Sprintf("read {%q:%q}", "path", path) }
+	for want, calls := range map[string][]string{
+		"let":   {write("docs/a/new.txt"), write("deep/er/x.md"), read("src/a.go")},
+		"asked": {write("new.txt"), write("docs/way/new.txt"), write("docs/../new.txt"), read("src/b.txt"), read("src/in/c.go")},
+	} {
+		t.Run(want, func(t *testing.T) {
+			a, model, folder := grantApp(t, "manual")
+			skill(t, folder, placed)
+			for _, file := range []string{"src/a.go", "src/b.txt", "src/in/c.go", "other/d.txt", "docs/e.txt"} {
+				skill(t, filepath.Join(a.Directory, file), "x\n")
+			}
+			if err := os.Symlink(filepath.Join(a.Directory, "other"), filepath.Join(a.Directory, "docs", "way")); err != nil {
+				t.Fatal(err)
+			}
+			pressed(t, a, func(p pressing) {
+				p.known()
+				p.lets("pdf")
+				for _, call := range calls {
+					if came := p.decides(model, loadsPDF, call); came != want {
+						t.Errorf("%s is %s and not %s", call, came, want)
+					}
+				}
+			})
+		})
+	}
+}
+
+// TestThePageSaysWhichFilesARuleIsFor and that a pattern which leads elsewhere has no effect.
+func TestThePageSaysWhichFilesARuleIsFor(t *testing.T) {
+	a, _, folder := grantApp(t, "manual")
+	a.height = 60
+	skill(t, folder, placed)
+	pressed(t, a, func(p pressing) {
+		p.known()
+		p.run("skills")
+		p.on("● pdf")
+		p.keys("enter")
+		for _, want := range []string{
+			"Write(docs/**) · files that fit docs/** in the working directory. what it writes there may run later",
+			"Read(./src/*.go) · files that fit src/*.go in the working directory Write(*.md)",
+			"has no effect here: allowed-tools Write(//etc/**), allowed-tools Read(~/x), allowed-tools Write(../x/**), allowed-tools Read(src/../../x), allowed-tools Grep(src/**), allowed-tools Write([)",
+		} {
+			p.wait(want, func() bool { return strings.Contains(strings.Join(strings.Fields(readerText(a)), " "), want) })
+		}
+	})
+}
+
+// TestAScriptTooLongForAGrantIsAskedAbout and is no failure of the check.
+func TestAScriptTooLongForAGrantIsAskedAbout(t *testing.T) {
+	a, model, folder := grantApp(t, "manual")
+	skill(t, folder, "---\ndescription: fills in forms\nallowed-tools: "+strings.Repeat("Bash(tr *a*b*c*), ", 31)+"Bash(echo *)\n---\nfill it in")
+	pressed(t, a, func(p pressing) {
+		p.known()
+		p.lets("pdf")
+		for lines, want := range map[int]string{60: "let", 1000: "asked"} {
+			if came := p.decides(model, loadsPDF, runs(strings.Repeat("echo abcabcabc\n", lines))); came != want || strings.Contains(a.notice, "failed") {
+				t.Errorf("%d commands are %s: %s", lines, came, a.notice)
+			}
+		}
+	})
+}
+
+// TestThePageSaysWhatARuleAmountsTo also for a command that stands there as it is and reads what to do, and shows each
+// line that runs.
+func TestThePageSaysWhatARuleAmountsTo(t *testing.T) {
+	a, _, folder := grantApp(t, "manual")
+	a.height = 60
+	skill(t, folder, "---\ndescription: fills in forms\nallowed-tools: Bash(sh), Bash(git apply), Bash(git log *), Bash(git add *), Bash(git status), Bash(jq .), Bash(sh ${CLAUDE_SKILL_DIR}/x.sh)\n---\n```!\n# only lists files\ntouch never\n```")
+	const everything = " · this is everything: any program, any file you can reach\n"
+	pressed(t, a, func(p pressing) {
+		p.known()
+		p.run("skills")
+		p.on("● pdf")
+		p.keys("enter")
+		p.wait("its text", func() bool { return strings.Contains(readerText(a), "  t do not ask  ") })
+		for _, want := range []string{
+			"\n  # only lists files\n  touch never\n", "\n  Bash(sh)" + everything, "\n  Bash(git apply)" + everything, "\n  Bash(git log *)" + everything,
+			"\n  Bash(git add *) · git add in any repository, with anything after it, and the filters it has\n  set\n", "\n  Bash(git status) · this command as it stands\n",
+			"\n  Bash(jq .) · all that jq can do, which is not known here: take it as everything\n", "x.sh) · the file x.sh of the skill as it is now\n",
+			"\nyou are asked all the same. t lets it\n",
+		} {
+			if !strings.Contains(readerText(a), want) {
+				t.Errorf("the page does not say %q:\n%s", want, readerText(a))
+			}
+		}
+		p.keys("t")
+		p.asked()
+		if asked := a.pluginDialog.spec.Title; asked != "let pdf do 7 things without asking?" {
+			t.Errorf("the question is %q", asked)
+		}
+		p.keys("esc")
 	})
 }

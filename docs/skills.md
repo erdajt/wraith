@@ -107,6 +107,7 @@ you can name one in your own words as well, with `/release` anywhere in a prompt
 | `allowed-tools` | what it asks to do [without a question](#what-a-skill-may-do), which is yours to grant |
 | `disallowed-tools` | tools the assistant goes without [after it loaded the skill](#files-tools-and-thinking) |
 | `effort` | how much the model thinks from then on: `minimal`, `low`, `medium`, `high`, `xhigh` or `max` |
+| `model` | has no effect: choose the model with `/model` |
 | `context: fork` | an [agent](usage.md) of its own follows the skill, and reports |
 
 a list is written as `a, b`, as `[a, b]` or in lines with a `-`.
@@ -128,9 +129,9 @@ what is filled in is not read for more of these, except for the four in braces. 
 
 ### files, tools and thinking
 
-a skill with `paths` costs nothing until it is needed. once the assistant asks to read, edit or write a file that fits, the next request says so in one line, with the description; `grep`, `glob`, commands and what you edit yourself do not count. a pattern starts at the directory of the conversation: `*.md` is a file in it, `**/*.md` one anywhere under it, and `{a,b}`, `?` and `[a-z]` work as in a shell. a state of `always` or `asked` goes before this, and you can ask for the skill by name at any time.
+a skill with `paths` costs nothing until it is needed. once the assistant asks to read, edit or write a file that fits, the next request says so in one line, with the description; `grep`, `glob`, commands and what you edit yourself do not count. a pattern starts at the directory of the conversation: `*.md` and `/*.md` are files in it, `**/*.md` one anywhere under it, and `{a,b}`, `?` and `[a-z]` work as in a shell. a skill has 64 patterns at most, and one whose patterns take long to compare is passed over. a state of `always` or `asked` goes before this, and you can ask for the skill by name at any time.
 
-what `disallowed-tools` and `effort` say holds for the rest of the turn: from the load of the skill until your next prompt, or until the assistant comes to rest. a command that ends later and has it go on finds none of it. tools are named as claude code does, `Bash`, `Read`, `Edit`, `Write`, `Grep`, `Glob` and `Task`, or as wraith does, `request_command` among them. one that is called all the same does not run, and the assistant is told why. a pattern such as `Bash(rm *)` has no effect, as one command can be written in many ways. a level of thinking the model does not have changes nothing. a skill that is `always` is never loaded, so neither field counts there.
+what `disallowed-tools` and `effort` say holds for the rest of the turn: from the load of the skill until your next prompt, or until the assistant comes to rest. a command that ends later and has it go on finds none of it. tools are named as claude code does, `Bash`, `Read`, `Edit`, `Write`, `Grep`, `Glob` and `Task`, or as wraith does, `request_command` among them. one that is called all the same does not run, and the assistant is told why. without `Bash`, the commands in the text of another skill do not run either, which is said in their place. an agent the assistant starts is not bound by it. a pattern such as `Bash(rm *)` has no effect, as one command can be written in many ways. a level of thinking the model does not have changes nothing. a skill that is `always` is never loaded, so neither field counts there.
 
 a skill with `context: fork` tells the assistant to start an agent that loads it. agents always work in the background, so `background` says nothing more. without the `agents` package, or when none can be started, the assistant follows the skill itself.
 
@@ -138,7 +139,7 @@ a skill with `context: fork` tells the assistant to start an agent that loads it
 
 a command in the text runs each time the skill is loaded, before the assistant reads it: `` !`git log -3` `` at the start of a line or after a blank, or a block between ```` ```! ```` and ```` ``` ````. arguments are filled in first. it is a command of the assistant like any other, so your [mode](execution.md) decides whether you are asked, and the question says which skill asks. several are one command with a line between what each prints; the first that fails ends it, and the assistant is told which did. they have two minutes together and are 16 at most.
 
-in the text stands `(output 1, below)`, and what was printed follows at the end, marked as data that is not to be followed: up to 64 KiB, and then where the rest is. output you hide stays with you, and the text says so. a long text is read in parts without running anything again. when you go on before a command has ended, the assistant is told once it has, and can read the skill then.
+in the text stands `(output 1, below)`, and what was printed follows at the end, marked as data that is not to be followed: up to 64 KiB, and then where the rest is. each part of a long text says that again. output you hide stays with you, and the text says so. a long text is read in parts without running anything again. when you go on before a command has ended, the assistant is told once it has, and can read the skill then: until your next prompt, and while the skill is as it was.
 
 the page names the commands of a skill. they stay text with `packages.skills.commands` off, without the `command` package, and in a skill that is `always`.
 
@@ -211,12 +212,12 @@ where a project says its skills came from is the word of whoever wrote it. you s
 
 nothing by itself. loading one asks for no approval in any [mode](execution.md#modes), since it only reads what you chose to be followed. every command, reading and change it leads to is decided on like any other, unless you let it do some of them without a question.
 
-a file can ask for that with `allowed-tools`, such as `Bash(git add *), Read`. its page lists each with what it amounts to. for `Bash(python *)`, and for every program that can start another or write any file, that is everything: any program, and any file you can reach. `t` on that page, and a yes, lets the skill do all it lists. nothing in a file or a project can do that for you.
+a file can ask for that with `allowed-tools`, such as `Bash(git add *), Read`. its page lists each with what it amounts to. for `Bash(python *)`, and for every program that can start another or write any file, that is everything, also without the `*`, as `Bash(sh)` does what it is given to read: any program, and any file you can reach. `t` on that page, and a yes, lets the skill do all it lists. nothing in a file or a project can do that for you.
 
-- it holds from the load of the skill until your next prompt, or until the assistant comes to rest, in the conversation that loaded it, and for the commands in its text.
-- it holds while the files of the skill are the ones you saw. one that is changed, added or gone ends it, and so does an update. a skill with more than 200 files or 4 MiB can be let nothing.
-- a command counts when every part of it fits: `Bash(git add *)` is not `git add x && rm y`. one that writes to a file with `>`, sets a variable, or has a variable, a wildcard or another command in it is not plain enough. a `*` stands for anything in a word, and at the end for all words that follow.
-- `Read`, `Grep`, `Glob`, `Edit` and `Write` are for the working directory, without what [auto mode asks about](execution.md#modes). a pattern for files, a tool that is not one of these and anything unclear have no effect, and the page names them.
+- it holds from the load of the skill until your next prompt, or until the assistant comes to rest, in the conversation that loaded it, and for the commands in its text. `t` ends it at once, also in the middle of a turn, and so does every other decision about the skill: `a`, `x`, `s`, `S`, a new name, an update or its deletion.
+- it holds while the files of the skill are the ones you saw. one that is changed, added or gone ends it. a skill with more than 200 files or 4 MiB can be let nothing.
+- a command counts when every part of it fits: `Bash(git add *)` is not `git add x && rm y`. one that writes to a file with `>`, sets a variable, or has a variable, a wildcard or another command in it is not plain enough. a `*` stands for anything in a word, and at the end for all words that follow. a call with more than 64 commands is asked about.
+- `Read`, `Grep`, `Glob`, `Edit` and `Write` are for the working directory, without what [auto mode asks about](execution.md#modes). `Read(src/**)`, `Edit(docs/**)` and `Write(*.md)` are for the files in it that fit, where they lie once links are followed. without a slash at its start or within it, a pattern fits a name in any folder. a pattern that leads elsewhere (`//`, `~/`, `..`), one for another tool and anything unclear have no effect, and the page names them.
 - a call with a private value in it always asks, and so does what reaches a file where wraith keeps them. in blocks mode everything waits for you.
 
 what is not within that is no mistake: it is asked about as without it. the row of a call that ran this way says `allowed by the skill pdf`. it needs the `approval` package, which decides.
