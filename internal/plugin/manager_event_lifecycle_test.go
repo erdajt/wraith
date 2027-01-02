@@ -100,26 +100,23 @@ func TestManagerEagerChainPublishesBeforeTargetedReadyDelivery(t *testing.T) {
 		t.Fatal(err)
 	}
 	result := receiveResult(t, pending)
-	if result.Err != nil || result.Manifest == nil || len(result.Effects) != 2 || result.Effects[0].Argument != "existing" || result.Effects[1].Name != "schedule.callback" {
+	if result.Err != nil || result.Manifest == nil || len(result.Effects) != 3 || result.Effects[0].Argument != "existing" || result.Effects[1].Name != "schedule.callback" || result.Effects[2].Name != "schedule.callback" {
 		t.Fatalf("startup did not queue one eager activation: %+v", result)
 	}
-	next := result.Effects[1].Argument
+	load, next := result.Effects[1].Argument, result.Effects[2].Argument
 	if err := r.Acknowledge(result.Revision, true); err != nil {
 		t.Fatal(err)
 	}
 	for index, name := range []string{"first", "second"} {
-		pending, err = r.Submit(next, "", nil, r.Manifest().Config)
+		pending, err = r.Submit(load, "", nil, r.Manifest().Config)
 		if err != nil {
 			t.Fatal(err)
 		}
 		result = receiveResult(t, pending)
-		if result.Err != nil || result.Manifest == nil || len(result.Effects) != 3-index || result.Effects[0].Argument != "setup:"+name || result.Effects[1].Name != "event.dispatch" {
+		if result.Err != nil || result.Manifest == nil || len(result.Effects) != 2 || result.Effects[0].Argument != "setup:"+name || result.Effects[1].Name != "event.dispatch" {
 			t.Fatalf("eager order or publication changed: %+v", result)
 		}
 		delivery := result.Effects[1].Data.(EventDelivery)
-		if index == 0 {
-			next = result.Effects[2].Argument
-		}
 		if err := r.Acknowledge(result.Revision, true); err != nil {
 			t.Fatal(err)
 		}
@@ -130,6 +127,18 @@ func TestManagerEagerChainPublishesBeforeTargetedReadyDelivery(t *testing.T) {
 		result = receiveResult(t, pending)
 		if result.Err != nil || len(result.Effects) != 1 || result.Effects[0].Argument != "ready:"+name {
 			t.Fatalf("ready observer was repeated or omitted: %+v", result)
+		}
+
+		pending, err = r.Submit(next, "", nil, r.Manifest().Config)
+		if err != nil {
+			t.Fatal(err)
+		}
+		result = receiveResult(t, pending)
+		if result.Err != nil || len(result.Effects) != 2-2*index {
+			t.Fatalf("what comes after a package changed: %+v", result)
+		}
+		if index == 0 {
+			load, next = result.Effects[0].Argument, result.Effects[1].Argument
 		}
 	}
 }

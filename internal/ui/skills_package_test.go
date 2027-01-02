@@ -622,6 +622,28 @@ func TestManySkillsComeAndGo(t *testing.T) {
 	})
 }
 
+// TestThePageOfSkillsIsReadWhenItIsOpened and not with every start, which has little time for all packages.
+func TestThePageOfSkillsIsReadWhenItIsOpened(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	a, _ := skillsBeside(t, nil, "{}", `
+wraith.commands.create("parts", function()
+	local found = {}
+	for name in pairs(package.loaded) do
+		found[#found + 1] = name:match("^wraith%.skills%.(.+)")
+	end
+	table.sort(found)
+	wraith.notify("parts " .. table.concat(found, " "))
+end)`)
+	pressed(t, a, func(p pressing) {
+		p.run("parts")
+		p.wait("what was read", func() bool { return strings.HasPrefix(a.notice, "parts ") })
+		if p.notice() != "parts fill find head keys load settings state store tell text" {
+			t.Errorf("the start reads more or less than it did: %s", a.notice)
+		}
+		p.list("no skills yet")
+	})
+}
+
 // TestNothingIsAddedWithoutSkills to a request, and nothing is allowed by a list that cannot be read.
 func TestNothingIsAddedWithoutSkills(t *testing.T) {
 	a, model := skillsApp(t, "{}")

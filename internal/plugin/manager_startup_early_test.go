@@ -64,12 +64,15 @@ local controller = startup.new({
 		["needs-app"] = { dependencies = { "app" } },
 		app = { dependencies = {} },
 	},
-}, store, loader, function() end, function() end, function(name)
-	local ok, reason = pcall(loader.load, name)
-	return not ok and tostring(reason) or nil
+}, store, loader, function() end, function() end, function(name, after)
+	wraith.schedule(function()
+		local ok, reason = pcall(loader.load, name)
+		after(not ok and tostring(reason) or nil)
+	end)
 end, store.execute, function() wraith.notify("a package did not load") end)
 wraith.commands.create("wake", function()
-	controller.wake(false)
+	controller.step(false)
+	controller.step(false)
 end)
 wraith.commands.create("finish", function()
 	running, missing = false, false
@@ -83,7 +86,8 @@ end, "inspect", { arguments = true })
 `
 
 // TestManagerStartupLoadsWhatIsOnDiskBeforeItInstalls starts a package that is there before one that has to be
-// fetched, keeps one that depends on the fetched package for after it, and goes on past a package whose load raises.
+// fetched, keeps one that depends on the fetched package for after it, and goes on past a package whose load raises. a step that
+// comes while one loads does not load it again.
 func TestManagerStartupLoadsWhatIsOnDiskBeforeItInstalls(t *testing.T) {
 	r := openManagerRuntime(t, managerStartupEarly)
 	notices := drainManagerEvents(t, r, submitManagerCommand(t, r, "wake", ""))
