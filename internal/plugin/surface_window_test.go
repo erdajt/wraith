@@ -76,6 +76,22 @@ func TestSurfaceTextEditsClampIndependentWindowMetadata(t *testing.T) {
 	}
 }
 
+// the host never leaves a cursor behind the end of a line, so the revision it has then must be the one a plugin expects.
+func TestSurfaceCursorStaysOnALetterWhenItsLineEndsEarlier(t *testing.T) {
+	store := newSurfaceStore("shorter")
+	lease := store.OwnerLease("config")
+	bufferID, _ := store.Reserve("config", "buffer")
+	_, _ = store.Apply(SurfaceMutation{Operation: "buffer.create", ID: bufferID, Owner: "config", Lease: lease, Buffer: &SurfaceBuffer{Lines: []string{"two  costs", "on"}}})
+	windowID, _ := store.Reserve("config", "window")
+	_, _ = store.Apply(SurfaceMutation{Operation: "window.create", ID: windowID, Owner: "config", Lease: lease, Window: &SurfaceWindow{BufferID: bufferID, Cursor: SurfacePosition{1, 0}}})
+	if _, err := store.Apply(SurfaceMutation{Operation: "buffer.set_lines", ID: bufferID, Owner: "config", Lease: lease, Latest: true, Lines: []string{"two", "off"}}); err != nil {
+		t.Fatal(err)
+	}
+	if window, _ := store.Window(windowID); window.Cursor != (SurfacePosition{0, 2}) {
+		t.Errorf("the cursor is not on the last letter: %+v", window)
+	}
+}
+
 func TestSurfacePreviewAndCommitRebaseCursorBeforeLaterWindowEdit(t *testing.T) {
 	for _, mode := range []string{"normal", "insert"} {
 		t.Run(mode, func(t *testing.T) {

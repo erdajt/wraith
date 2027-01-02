@@ -137,7 +137,7 @@ func (s *SurfaceStore) rebaseBufferWindows(buffer *surfaceBufferRecord, previous
 			mode = "normal"
 		}
 		offset = max(0, min(change.Rebase(offset), len(after)))
-		if mode != "insert" && offset == len(after) && offset > 0 && after[offset-1] != '\n' {
+		if ends := offset == len(after) || after[offset] == '\n'; mode != "insert" && ends && offset > 0 && after[offset-1] != '\n' {
 			offset--
 		}
 		cursor := SurfacePosition{}
