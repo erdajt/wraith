@@ -102,3 +102,31 @@ assert(wraith.paths.stdpath("cache") == %q)
 		t.Fatal("invalid host path accepted")
 	}
 }
+
+// TestAPathIsComparedWithAGlob as a search compares it, and a pattern that is none is told apart from one that differs.
+func TestAPathIsComparedWithAGlob(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "init.lua"), []byte(`
+assert(wraith.capabilities.paths_match)
+local match = wraith.paths.match
+assert(match("src/**/*.{ts,tsx}", "src/ui/app.tsx") == true)
+assert(match("src/**/*.{ts,tsx}", "lib/app.ts") == false)
+assert(match("*.md", "docs/a.md") and match("/*.md", "a.md") and not match("/*.md", "docs/a.md"))
+for _, pattern in ipairs({ "", "[", "{a", ("a"):rep(1025), "\255" }) do
+  local fits, problem = match(pattern, "a")
+  assert(fits == nil and #problem > 0, pattern)
+end
+local fits, problem = match("**", ("a"):rep(4097))
+assert(fits == nil and problem == "a path has at most 4096 bytes")
+local started = os.clock()
+for _ = 1, 64 do match("**/*[" .. ("0"):rep(250) .. "]", ("a"):rep(4000)) end
+assert(os.clock() - started < 0.2, "one comparison takes too long")
+`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	r, err := openAt(t.Context(), dir, config.Default(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.Close()
+}

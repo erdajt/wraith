@@ -1,6 +1,7 @@
 package plugin
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -8,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/erdajt/wraith/internal/config"
+	"github.com/erdajt/wraith/internal/files"
 	lua "github.com/yuin/gopher-lua"
 )
 
@@ -58,6 +60,20 @@ func (e *engine) installPaths(api *lua.LTable, directory string, overrides confi
 				return 0
 			}
 			L.Push(lua.LString(found))
+			return 1
+		},
+		"match": func(L *lua.LState) int {
+			glob, err := files.Compile(L.CheckString(1))
+			path := L.CheckString(2)
+			if err == nil && len(path) > 4096 {
+				err = errors.New("a path has at most 4096 bytes")
+			}
+			if err != nil {
+				L.Push(lua.LNil)
+				L.Push(lua.LString(err.Error()))
+				return 2
+			}
+			L.Push(lua.LBool(glob.Match(path)))
 			return 1
 		},
 	}))
@@ -111,6 +127,7 @@ func (e *engine) installPaths(api *lua.LTable, directory string, overrides confi
 	capabilities.RawSetString("runtimepath", lua.LTrue)
 	capabilities.RawSetString("stdpath", lua.LTrue)
 	capabilities.RawSetString("paths_secret", lua.LTrue)
+	capabilities.RawSetString("paths_match", lua.LTrue)
 	return nil
 }
 

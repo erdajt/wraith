@@ -56,6 +56,7 @@ wraith.capabilities = {
 	runtimepath = true,
 	stdpath = true,
 	paths_secret = true,
+	paths_match = true,
 	modules = true,
 	module_sources = true,
 	module_loading = true,
@@ -413,6 +414,11 @@ function wraith.paths.stdpath(kind) end
 ---@param options? { pattern?: boolean }
 ---@return 'in'|'above'|nil
 function wraith.paths.secret(path, options) end
+---@param pattern string
+---@param path string
+---@return boolean|nil fits
+---@return string|nil problem
+function wraith.paths.match(pattern, path) end
 
 ---@class Wraith.RuntimepathAPI
 wraith.runtimepath = wraith.runtimepath or {}

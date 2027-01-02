@@ -131,6 +131,14 @@ treat what you cannot tell as the worst case. a source that a shell may read in 
 
 `shell.quote(text)` returns the text as one word for sh, bash and zsh, or `nil` and a reason for a null byte. fish reads a backslash between single quotes differently. to put text in place of a word, replace it from `first` to `last`, the last word first, and never in an `inner` command: inside backticks a quote does not protect what it holds.
 
+## whether a path fits a glob
+
+```lua
+if wraith.paths.match("src/**/*.{ts,tsx}", "src/ui/app.tsx") then return check() end
+```
+
+`paths.match(pattern, path)`, behind `wraith.capabilities.paths_match`, tells whether a path written with slashes is one a glob stands for, as `files` of a [search](#searching) does: `*` and `?` stay within a folder, `**` goes through folders, `{a,b}` is either and `[a-z]` one of these. a pattern without a slash is compared with the name, at any depth; one that begins with a slash or `./` is not, and starts where the path does. nothing is looked up. it returns `nil` and a reason for a pattern that is none, or is longer than 1,024 bytes or too large, and for a path of more than 4,096 bytes.
+
 ## what wraith keeps to itself
 
 ```lua
