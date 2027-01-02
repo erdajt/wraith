@@ -1,6 +1,10 @@
 package plugin
 
-import lua "github.com/yuin/gopher-lua"
+import (
+	"encoding/json"
+
+	lua "github.com/yuin/gopher-lua"
+)
 
 // installWindows exposes independent views over shared buffers with staged layout changes.
 func (e *engine) installWindows(api *lua.LTable) {
@@ -58,6 +62,12 @@ func (e *engine) installWindows(api *lua.LTable) {
 			if kind == "configure" {
 				decodeTypedValue(L, L.CheckTable(2), &window)
 				mutation.Expected = surfaceRevision(L, 3, mutation.Expected)
+				if L.Get(3) == lua.LNil {
+					named := map[string]any{}
+					decodeTypedValue(L, L.CheckTable(2), &named)
+					mutation.Options, _ = json.Marshal(named)
+					mutation.Latest = true
+				}
 			} else {
 				mutation.Expected = surfaceRevision(L, 2, mutation.Expected)
 				mutation.Latest = L.Get(2) == lua.LNil

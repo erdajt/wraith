@@ -1,6 +1,7 @@
 package plugin
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -42,6 +43,12 @@ func (s *SurfaceStore) applyWindow(m SurfaceMutation) (SurfaceDelta, error) {
 		return delta, errors.New("window options are required")
 	}
 	window := *m.Window
+	if m.Latest && m.Options != nil && current.Revision != m.Expected {
+		window = current
+		if err := json.Unmarshal(m.Options, &window); err != nil {
+			return delta, err
+		}
+	}
 	focus := window.Focus
 	window.Focus = false
 	if m.Operation == "window.create" {

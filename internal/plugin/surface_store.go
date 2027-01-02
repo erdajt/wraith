@@ -224,7 +224,7 @@ func (s *SurfaceStore) Loaded(name string) bool {
 
 // cloneSurfaceMutation detaches everything a staged edit points at.
 func cloneSurfaceMutation(m SurfaceMutation) SurfaceMutation {
-	m.Lines, m.Spans = slices.Clone(m.Lines), slices.Clone(m.Spans)
+	m.Lines, m.Spans, m.Options = slices.Clone(m.Lines), slices.Clone(m.Spans), slices.Clone(m.Options)
 	if m.Buffer != nil {
 		buffer := cloneSurfaceBuffer(*m.Buffer)
 		m.Buffer = &buffer

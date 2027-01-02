@@ -115,3 +115,52 @@ wraith.commands.create("notes", function(ctx) wraith.buffers.set_lines(notes, 0,
 		t.Fatalf("the text of the user was written over: %v", err)
 	}
 }
+
+// TestAWindowIsConfiguredAsItIsByThen and keeps the cursor the user moved meanwhile, unless the page names one. a page
+// that names the revision it saw is refused.
+func TestAWindowIsConfiguredAsItIsByThen(t *testing.T) {
+	r := openTestRuntime(t, `
+local window
+wraith.commands.create("open", function()
+	window = wraith.windows.open(wraith.buffers.create({ lines = { "one", "two", "three" } }), { title = "before", width = 20 })
+end)
+wraith.commands.create("title", function() wraith.windows.configure(window, { title = "after" }) end)
+wraith.commands.create("top", function() wraith.windows.configure(window, { cursor = { line = 0, column = 0 } }) end)
+wraith.commands.create("strict", function() wraith.windows.configure(window, { title = "no" }, wraith.windows.get(window).revision) end)`)
+	moved := 0
+	// meanwhile runs a command and moves the cursor before its effects get to the workspace.
+	meanwhile := func(name string) (SurfaceWindow, error) {
+		t.Helper()
+		result := submitManagerCommand(t, r, name, "")
+		if result.Err != nil {
+			t.Fatal(result.Err)
+		}
+		if windows := r.Surfaces().Index().Windows; len(windows) == 1 {
+			window := windows[0]
+			moved = 3 - max(1, window.Cursor.Line)
+			window.Cursor = SurfacePosition{moved, 1}
+			if _, err := r.Surfaces().HostApply(SurfaceMutation{Operation: "window.configure", ID: window.ID, Owner: "config", Expected: window.Revision, Window: &window}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		var failed error
+		for _, effect := range result.Effects {
+			if _, err := r.Surfaces().Apply(effect.Data.(SurfaceMutation)); err != nil {
+				failed = err
+			}
+		}
+		return r.Surfaces().Index().Windows[0], failed
+	}
+	if _, err := meanwhile("open"); err != nil {
+		t.Fatal(err)
+	}
+	if window, err := meanwhile("title"); err != nil || window.Title != "after" || window.Width != 20 || window.Cursor != (SurfacePosition{moved, 1}) {
+		t.Errorf("the window is %+v, %v", window, err)
+	}
+	if window, err := meanwhile("top"); err != nil || window.Title != "after" || window.Cursor != (SurfacePosition{}) {
+		t.Errorf("the cursor the page named is not taken: %+v, %v", window, err)
+	}
+	if window, err := meanwhile("strict"); err == nil || window.Title != "after" || window.Cursor.Line != moved {
+		t.Errorf("an older revision was taken: %+v, %v", window, err)
+	}
+}

@@ -1,6 +1,10 @@
 package plugin
 
-import "github.com/erdajt/wraith/internal/keymap"
+import (
+	"encoding/json"
+
+	"github.com/erdajt/wraith/internal/keymap"
+)
 
 // SurfacePosition uses zero-based line and rune columns.
 type SurfacePosition struct {
@@ -95,7 +99,8 @@ type SurfaceRegion struct {
 }
 
 // SurfaceMutation carries an edit and the lease of its caller. Latest applies it to the current revision, for a caller
-// that may have seen an older one. Turn is its place among the changes callbacks sent.
+// that may have seen an older one; of a window it changes only the Options named. Turn is its place among the changes
+// callbacks sent.
 type SurfaceMutation struct {
 	TargetOwner string          `json:"target_owner,omitempty"`
 	Operation   string          `json:"operation"`
@@ -106,6 +111,7 @@ type SurfaceMutation struct {
 	Latest      bool            `json:"latest,omitempty"`
 	Buffer      *SurfaceBuffer  `json:"buffer,omitempty"`
 	Window      *SurfaceWindow  `json:"window,omitempty"`
+	Options     json.RawMessage `json:"options,omitempty"`
 	Region      *SurfaceRegion  `json:"region,omitempty"`
 	Start       int             `json:"start,omitempty"`
 	End         int             `json:"end,omitempty"`
