@@ -133,7 +133,7 @@ func TestALinkLeadsToTheSkillsOfARepository(t *testing.T) {
 		p.keys("q")
 		p.run("skills github.com/some/skills/tree/feature/forms/skills/pdf")
 		p.wait("the text", func() bool { return p.title() == "skill · some/skills/skills/pdf · ? keys" })
-		for _, line := range []string{"\ngithub.com/some/skills/skills/pdf 41c0b7e\n", "\nnobody checked it\n", "fills in all forms", "  other.md  15 bytes · is a link, so it is left out", "  run.sh  5 bytes · a script", "\n1 file is left out, with a name that cannot be shown\n"} {
+		for _, line := range []string{"\ngithub.com/some/skills/tree/feature/forms/skills/pdf 41c0b7e\n", "\nnobody checked it\n", "fills in all forms", "  other.md  15 bytes · is a link, so it is left out", "  run.sh  5 bytes · a script", "\n1 file is left out, with a name that cannot be shown\n"} {
 			if !strings.Contains(p.text(), line) {
 				t.Errorf("%q is not in:\n%s", line, p.text())
 			}

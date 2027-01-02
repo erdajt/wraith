@@ -17,6 +17,15 @@ argument-hint: "[version]"
 
 saved as `~/.config/wraith/skills/release/SKILL.md`, this is the skill `release`. the folder names it: up to 64 letters, digits, `-` and `_`.
 
+## first steps
+
+1. `/skills` opens the page, and tab goes on to discover, where the skills of a registry are
+2. `f` looks for some words, enter shows the text of the skill under the cursor, and `i` installs it for you
+3. `/NAME` and what it is for, such as `/pdf fill in form.pdf`, has the assistant use it. when the work fits it also does so by itself
+4. back on your side of the page, `U` updates the skill, `x` switches it off and `d` deletes it
+
+`i` on your side makes one of your own. `?` shows all keys.
+
 ## places
 
 | place | whose |
@@ -93,6 +102,8 @@ a command goes before a skill of its name, and the row of the skill says so: `/m
 
 you can name one in your own words as well, with `/release` anywhere in a prompt as a word of its own. a path such as `/release/notes` or `/release.txt` is no name, and neither is one in code or in a line that starts with `>`. a skill the assistant is otherwise not told of, one that is `asked` or has `disable-model-invocation`, can be loaded for that prompt then, until you send the next. started with `/release` at the beginning it can be loaded in this conversation from then on, also after a restart or a compaction; wraith remembers that for the last 200 conversations. a fork is another conversation: start such a skill again there. what the assistant writes to an agent does not count as your words.
 
+an agent knows the same skills. after a compaction a notice names the skills whose text went with it, once, and the assistant loads one again when it still needs its text. [`/bare`](plugins.md#going-on-without-packages) leaves them out like every package.
+
 ## what a file can say
 
 | field | meaning |
@@ -107,7 +118,7 @@ you can name one in your own words as well, with `/release` anywhere in a prompt
 | `allowed-tools` | what it asks to do [without a question](#what-a-skill-may-do), which is yours to grant |
 | `disallowed-tools` | tools the assistant goes without [after it loaded the skill](#files-tools-and-thinking) |
 | `effort` | how much the model thinks from then on: `minimal`, `low`, `medium`, `high`, `xhigh` or `max` |
-| `model` | has no effect: choose the model with `/model` |
+| `model`, `agent`, `shell`, `hooks` | have no effect. choose the model with `/model`; wraith has one kind of agent and uses your shell, and [packages](plugins.md) can act on events |
 | `context: fork` | an [agent](usage.md) of its own follows the skill, and reports |
 
 a list is written as `a, b`, as `[a, b]` or in lines with a `-`.
@@ -129,7 +140,7 @@ what is filled in is not read for more of these, except for the four in braces. 
 
 ### files, tools and thinking
 
-a skill with `paths` costs nothing until it is needed. once the assistant asks to read, edit or write a file that fits, the next request says so in one line, with the description; `grep`, `glob`, commands and what you edit yourself do not count. a pattern starts at the directory of the conversation: `*.md` and `/*.md` are files in it, `**/*.md` one anywhere under it, and `{a,b}`, `?` and `[a-z]` work as in a shell. a skill has 64 patterns at most, and one whose patterns take long to compare is passed over. a state of `always` or `asked` goes before this, and you can ask for the skill by name at any time.
+a skill with `paths` costs nothing until it is needed. once the assistant asks to read, edit or write a file that fits, the next request says so in one line, with the description; `grep`, `glob`, commands and what you edit yourself do not count. a pattern starts at the directory of the conversation: `*.md` and `/*.md` are files in it, `**/*.md` one anywhere under it (in `allowed-tools`, `*.md` [fits in any folder](#what-a-skill-may-do)), and `{a,b}`, `?` and `[a-z]` work as in a shell. a skill has 64 patterns at most, and one whose patterns take long to compare is passed over. a state of `always` or `asked` goes before this, and you can ask for the skill by name at any time.
 
 what `disallowed-tools` and `effort` say holds for the rest of the turn: from the load of the skill until your next prompt, or until the assistant comes to rest. a command that ends later and has it go on finds none of it. tools are named as claude code does, `Bash`, `Read`, `Edit`, `Write`, `Grep`, `Glob` and `Task`, or as wraith does, `request_command` among them. one that is called all the same does not run, and the assistant is told why. without `Bash`, the commands in the text of another skill do not run either, which is said in their place. an agent the assistant starts is not bound by it. a pattern such as `Bash(rm *)` has no effect, as one command can be written in many ways. a level of thinking the model does not have changes nothing. a skill that is `always` is never loaded, so neither field counts there.
 
@@ -179,7 +190,7 @@ a [state](#states) belongs to a name, so one you chose for a name before holds f
 
 `packages.skills.registry` is the address, and any other with the same api will do. nothing is asked before you open discover, and only your words, your filters and the names of skills you open, install or update are sent: no account, no name of yours or of a project. an empty address leaves discover out.
 
-a skill is installed whole or not at all. each file the registry keeps has to be what the registry says it is. one it only knows of comes from github, at the commit the skill names where it names one, and is named to you as unchecked. native programs and files that are gone are left out and named. these refuse the skill: a name that leads out of the folder, has signs nobody sees or is `.git`, more than 200 files, more than 4 mib in one or 20 mib together (4 for a project), and a `SKILL.md` wraith could not use. nothing of it is run.
+a skill is installed whole or not at all. each file the registry keeps has to be what the registry says it is. one it only knows of comes from github, at the commit the skill names where it names one, and is named to you as unchecked. native programs and files that are gone are left out and named. these refuse the skill: a name that leads out of the folder, has signs nobody sees or is `.git`, more than 200 files, more than 4 MiB in one or 20 MiB together (4 for a project), and a `SKILL.md` wraith could not use. nothing of it is run.
 
 one you did not read here waits: the assistant does not hear of it until you allow it, as it was when you read it. one that takes the place of another starts anew: it waits as well, and is not `always` or `name` because the other was; `off` and `asked` stay. where each came from, its commit and the hashes of its files are kept in `skills.json` beside the skills. what that file of a project says of states or of waiting counts for nothing.
 
@@ -217,9 +228,7 @@ a file can ask for that with `allowed-tools`, such as `Bash(git add *), Read`. i
 - it holds from the load of the skill until your next prompt, or until the assistant comes to rest, in the conversation that loaded it, and for the commands in its text. `t` ends it at once, also in the middle of a turn, and so does every other decision about the skill: `a`, `x`, `s`, `S`, a new name, an update or its deletion.
 - it holds while the files of the skill are the ones you saw. one that is changed, added or gone ends it. a skill with more than 200 files or 4 MiB can be let nothing.
 - a command counts when every part of it fits: `Bash(git add *)` is not `git add x && rm y`. one that writes to a file with `>`, sets a variable, or has a variable, a wildcard or another command in it is not plain enough. a `*` stands for anything in a word, and at the end for all words that follow. a call with more than 64 commands is asked about.
-- `Read`, `Grep`, `Glob`, `Edit` and `Write` are for the working directory, without what [auto mode asks about](execution.md#modes). `Read(src/**)`, `Edit(docs/**)` and `Write(*.md)` are for the files in it that fit, where they lie once links are followed. without a slash at its start or within it, a pattern fits a name in any folder. a pattern that leads elsewhere (`//`, `~/`, `..`), one for another tool and anything unclear have no effect, and the page names them.
+- `Read`, `Grep`, `Glob`, `Edit` and `Write` are for the working directory, without what [auto mode asks about](execution.md#modes). `Read(src/**)`, `Edit(docs/**)` and `Write(*.md)` are for the files in it that fit, where they lie once links are followed. without a slash at its start or within it, a pattern fits a name in any folder, other than in `paths`. a pattern that leads elsewhere (`//`, `~/`, `..`), one for another tool and anything unclear have no effect, and the page names them.
 - a call with a private value in it always asks, and so does what reaches a file where wraith keeps them. in blocks mode everything waits for you.
 
 what is not within that is no mistake: it is asked about as without it. the row of a call that ran this way says `allowed by the skill pdf`. it needs the `approval` package, which decides.
-
-an agent knows the same skills. after a compaction a notice names the skills whose text went with it, once, and the assistant loads one again when it still needs its text. [`/bare`](plugins.md#going-on-without-packages) leaves them out like every package.
