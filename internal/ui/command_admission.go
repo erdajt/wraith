@@ -70,7 +70,11 @@ func (a *App) prepareCommand(parsed commandline.Command, origin string, source c
 			return prepared, false
 		}
 	}
-	if entry.Own && !a.atHome(parsed.Name) {
+	called := parsed.Name
+	if prepared.direct {
+		called, _, _ = strings.Cut(parsed.Argument, " ")
+	}
+	if entry.Own && !a.atHome(called) {
 		return prepared, false
 	}
 	guarded := source != commandInputNone || entry.Binding.Kind == "plugin"
@@ -99,9 +103,9 @@ func (a *App) directCommand(name string) (command plugin.CommandEntry, offered, 
 	if _, _, err := a.resolvePluginCommand(words[0]); !errors.Is(err, plugin.ErrUnknownCommand) {
 		return command, false, false
 	}
-	command, found = a.directEntry()
+	command, found = a.pluginManifest.DirectCommand()
 	offered = slices.ContainsFunc(command.Choices, func(choice plugin.CommandChoice) bool { return choice.Text == words[0] })
-	return command, offered, found
+	return command, offered, found && (offered || !command.Own || a.home == nil)
 }
 
 // directEntry is the command that takes such lines in the conversation on screen.

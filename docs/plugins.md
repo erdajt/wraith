@@ -215,7 +215,7 @@ wraith.commands.create("template", function(ctx)
 end, "start from a template", { arguments = true, direct = true, complete = { { "letter", "a formal letter" } } })
 ```
 
-the words of `complete` are offered behind the slash next to the commands, but every word that is no command arrives, offered or not. a command always has its own name, also one that is registered later. it holds for the prompt only: a `:` line, a mapping, `commands.run` and a replay still refuse an unknown name. the line takes at most 8192 bytes; a longer one stays in the prompt. the input history keeps it as it was typed when `complete` has its word and the command is not `private`; any other word may be a mistyped command with something private behind it. with `scope = "own"` such a line is an unknown command while an agent is on screen. one command at a time has this: registering a second raises an error.
+the words of `complete` are offered behind the slash next to the commands, but every word that is no command arrives, offered or not. a command always has its own name, also one that is registered later. it holds for the prompt only: a `:` line, a mapping, `commands.run` and a replay still refuse an unknown name. the line takes at most 8192 bytes; a longer one stays in the prompt. the input history keeps it as it was typed when `complete` has its word and the command is not `private`; any other word may be a mistyped command with something private behind it. with `scope = "own"` such a line does not run while an agent is on screen: a word of `complete` is told to belong to your own conversation, and any other is an unknown command. one command at a time has this: registering a second raises an error.
 
 ### command aliases
 

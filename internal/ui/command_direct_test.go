@@ -153,8 +153,11 @@ wraith.commands.create("leave", function() wraith.plugins.unload("words") end, "
 	agent := begin(t, a, conversationSpec{Prompt: "look", Label: "scout"})
 	ended(t, a, agent)
 	a.runCommand("resume " + agent.Session.ID)
-	if got := typed("/letter secret"); got != "unknown command · /help" || a.Prompt.String() != "/letter secret" {
+	if got := typed("/letter secret"); got != "/letter belongs to your own conversation · /resume returns to it" || a.Prompt.String() != "/letter secret" {
 		t.Fatalf("beside an agent: %q, prompt %q", got, a.Prompt.String())
+	}
+	if got := typed("/other secret"); got != "unknown command · /help" {
+		t.Fatalf("a word that is not offered, beside an agent: %q", got)
 	}
 
 	if len(a.directChoices("lett", nil)) != 0 {
