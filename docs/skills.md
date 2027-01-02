@@ -164,24 +164,24 @@ one you did not read here waits: the assistant does not hear of it until you all
 
 | link | leads to |
 | --- | --- |
-| `github.com/OWNER/REPOSITORY` | every skill in it |
+| `github.com/OWNER/REPOSITORY`, or `OWNER/REPOSITORY` where there is no such folder | every skill in it |
 | the same with `/tree/BRANCH/PATH` or `/blob/BRANCH/PATH/SKILL.md`, or that file at `raw.githubusercontent.com` | the skills in that folder |
 | `skillmd.com/skills/OWNER/NAME` | that skill, while skillmd is your registry |
 | `~/PATH`, `/PATH`, `./PATH` | the skills in a folder on this computer |
 
-nobody has checked what lies there, which the page says too. links in a folder of github and repositories within it are not followed: they are left out and named. when the name is taken, the other name you are offered begins with the owner.
+nobody has checked what lies there, which the page says too. links in a folder of github and repositories within it are not followed: they are left out and named. files and skills with a name that cannot be shown are left out and counted. a `SKILL.md` in the folder of another skill is a file of that one. when the name is taken, the other name you are offered begins with the owner.
 
 github answers 60 questions an hour to everybody behind one address; when they are used up you are told from when on it answers again. reading one skill takes two. for a private repository or another host, clone it and give the path.
 
 ## updates
 
-`U` asks the source of the skill under the cursor, or of all that are selected, for what it has now. nothing is asked or updated by itself.
+`U` asks the source of the skill under the cursor, or of all that are selected, for what it has now. for all there are, select them first: `gg`, `V`, `G`, space. nothing is asked or updated by itself.
 
-then you see what would change: the old and the new commit, what the registry says it does now and did not before, and every line of every file. enter takes what is shown, space leaves a skill out, `q` changes nothing. what you get is exactly what you saw, also when the source changes meanwhile. a skill you were using goes on being used, with its state. these wait for you as before, or from then on: one you had not allowed yet, since you saw only what changes in it, and one with something new that cannot be shown, such as a picture.
+then you see what would change: the old and the new commit, what it does now and did not before, and every line of every file. the first line of a skill names what the registry says of that, and whether it has tools it asks for (`allowed-tools`), `hooks`, a `model` or commands in its text that are new or changed. a file that can be run as a program from now on is named as well. enter takes what is shown, space leaves a skill out, `q` changes nothing. what you get is exactly what you saw, also when the source changes meanwhile. a skill you were using goes on being used, with its state. these wait for you as before, or from then on: one you had not allowed yet, since you saw only what changes in it, and one with something new that cannot be shown, such as a picture.
 
-what is new is told by what the same source gave before. a file you changed here yourself is named first: an update drops that. `p` pins a skill, and an update passes it over and says so. a skill you wrote, or copied, has no source.
+what is new is told by what the same source gave before. a skill taken from a fixed commit, and not from a branch, never has anything new. a file you changed here yourself is named first: an update drops that. `p` pins a skill, and an update passes it over and says so. a skill you wrote, or copied, has no source.
 
-where a project says its skills came from is the word of whoever wrote it. you see that first, and nothing is asked there before you press enter.
+where a project says its skills came from is the word of whoever wrote it. you see that first, and nothing is asked there before you press enter. all the registry says such a skill does is named, not only what is new.
 
 ## what a skill may do
 
