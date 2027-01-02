@@ -502,3 +502,30 @@ func TestAReviewNamesWhatASkillGains(t *testing.T) {
 		}
 	}
 }
+
+// TestNothingNewIsOneQuestionForABranch whatever number of skills came from there, and none for a fixed commit.
+func TestNothingNewIsOneQuestionForABranch(t *testing.T) {
+	r := newRegistry(t)
+	a := linksApp(t, r)
+	place := filepath.Join(a.Paths.Config, "skills")
+	kept, files := map[string]fields{"fixed": {"from": "github:some/skills/fixed@" + first, "commit": first}}, map[string]map[string]string{"fixed": {"SKILL.md": described("fixed")}}
+	for i := range 5 {
+		name := fmt.Sprintf("s%d", i)
+		kept[name], files[name] = fields{"from": "github:some/skills/" + name + "@main", "commit": second}, map[string]string{"SKILL.md": described(name)}
+	}
+	had(t, place, kept, files)
+	r.on("/hub/repos/some/skills/commits/main", func(w http.ResponseWriter, _ *http.Request) {
+		time.Sleep(30 * time.Millisecond)
+		fmt.Fprint(w, second)
+	})
+	pressed(t, a, func(p pressing) {
+		p.list("● s4")
+		p.keys("g", "g", "V", "G", " ")
+		p.selected(6)
+		p.keys("U")
+		p.noticed("nothing new")
+		if asked := r.requests(""); len(asked) != 1 {
+			t.Errorf("asked %q", asked)
+		}
+	})
+}

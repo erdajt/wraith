@@ -99,7 +99,7 @@ func TestALinkLeadsToTheSkillsOfARepository(t *testing.T) {
 	files := map[string]string{
 		"README.md": "x", "skills/docx/SKILL.md": described("writes letters"), "skills/docx/inner/SKILL.md": described("a part of it"),
 		"skills/pdf/SKILL.md": described("fills in forms"), "skills/pdf/run.sh": "true\n", "skills/pdf/other.md": "-> ../README.md", "skills/pdf/gone.md": "gone\n",
-		"more/pdf/SKILL.md": described("another"),
+		"more/pdf/SKILL.md": described("another"), "more/b\u202ead/SKILL.md": described("bad"), "skills/pdf/b\nad.md": "bad\n",
 	}
 	r.github("some/skills", "HEAD", first, files)
 	r.gives("/github/some/skills/"+first+"/skills/pdf/gone.md", 404)
@@ -111,6 +111,7 @@ func TestALinkLeadsToTheSkillsOfARepository(t *testing.T) {
 		p.keys("i")
 		p.answers("https://github.com/some/skills")
 		p.shows("\nin github.com/some/skills 9d2f1ae ")
+		p.shows("\n1 skill is left out, with a name that cannot be shown\n")
 		p.shows("\n   docx  writes letters")
 		p.shows("\n   pdf   some/skills/more/pdf · another")
 		if text := p.text(); strings.Contains(text, "inner") || strings.Contains(text, "a part of it") {
@@ -132,7 +133,7 @@ func TestALinkLeadsToTheSkillsOfARepository(t *testing.T) {
 		p.keys("q")
 		p.run("skills github.com/some/skills/tree/feature/forms/skills/pdf")
 		p.wait("the text", func() bool { return p.title() == "skill · some/skills/skills/pdf · ? keys" })
-		for _, line := range []string{"\ngithub.com/some/skills/skills/pdf 41c0b7e\n", "\nnobody checked it\n", "fills in all forms", "  other.md  15 bytes · is a link, so it is left out", "  run.sh  5 bytes · a script"} {
+		for _, line := range []string{"\ngithub.com/some/skills/skills/pdf 41c0b7e\n", "\nnobody checked it\n", "fills in all forms", "  other.md  15 bytes · is a link, so it is left out", "  run.sh  5 bytes · a script", "\n1 file is left out, with a name that cannot be shown\n"} {
 			if !strings.Contains(p.text(), line) {
 				t.Errorf("%q is not in:\n%s", line, p.text())
 			}
@@ -143,7 +144,7 @@ func TestALinkLeadsToTheSkillsOfARepository(t *testing.T) {
 			return a.pluginDialog != nil && strings.HasPrefix(a.pluginDialog.spec.Title, "there is a skill pdf")
 		})
 		p.keys("j", "enter")
-		p.shows("some-pdf without what was left out: other.md is a link, gone.md is gone")
+		p.shows("some-pdf without what was left out: other.md is a link, a file with a name that cannot be\n  shown, gone.md is gone\n")
 		p.keys("q")
 		p.shows("● some-pdf  fills in all forms")
 
@@ -171,8 +172,13 @@ func TestALinkLeadsToTheSkillsOfARepository(t *testing.T) {
 // TestAFolderHereIsALinkToo and what is no link is said in words that help.
 func TestAFolderHereIsALinkToo(t *testing.T) {
 	r := newRegistry(t)
-	a := linksApp(t, r)
+	a := linksApp(t, r, `require("wraith.skills.link").searched = 4`)
 	home, _ := os.UserHomeDir()
+	for i := range 5 {
+		skill(t, filepath.Join(home, "many", fmt.Sprint(i)), described("one of many"))
+	}
+	skill(t, filepath.Join(home, "copy", "skills", "one", "inner"), described("a part of one"))
+	skill(t, filepath.Join(home, "copy", "b\u202ead"), described("bad"))
 	for _, name := range []string{"one", "two"} {
 		skill(t, filepath.Join(home, "copy", "skills", name), described("words of "+name))
 		skill(t, filepath.Join(home, "copy", "skills", name, ".git", "config.md"), "git's")
@@ -192,6 +198,10 @@ func TestAFolderHereIsALinkToo(t *testing.T) {
 	pressed(t, a, func(p pressing) {
 		p.run("skills ~/copy")
 		p.shows("\n   one  words of one")
+		p.shows("\n1 skill is left out, with a name that cannot be shown\n")
+		if strings.Contains(p.text(), "inner") {
+			t.Errorf("a part of a skill is listed as one:\n%s", p.text())
+		}
 		p.on("two  words")
 		p.keys("enter")
 		p.wait("the text", func() bool { return p.title() == "skill · ~/copy/skills/two · ? keys" })
@@ -199,9 +209,12 @@ func TestAFolderHereIsALinkToo(t *testing.T) {
 		p.shows("● two  words of two")
 		p.keys("q")
 		p.shows("\nyours · ")
-		if kept := contents(filepath.Join(a.Paths.Config, "skills", "skills.json")); !strings.Contains(kept, `"file:`+home+`/copy/skills/two"`) || strings.Contains(kept, ".git") {
+		if kept := contents(filepath.Join(a.Paths.Config, "skills", "skills.json")); !strings.Contains(kept, `"file:~/copy/skills/two"`) || strings.Contains(kept, ".git") {
 			t.Errorf("the source is kept as %s", kept)
 		}
+		p.on("● two")
+		p.keys("U")
+		p.noticed("nothing new")
 		for link, title := range map[string]string{"./mine/../mine/pdf/SKILL.md": "pdf", strings.TrimPrefix(r.URL, "http://") + "/skills/anna/pdf": "anna/pdf"} {
 			p.keys("i")
 			p.answers(link)
@@ -214,7 +227,8 @@ func TestAFolderHereIsALinkToo(t *testing.T) {
 			"~/nothing":                       "there is no folder ~/nothing",
 			"https://github.com/some/limited": "github answers no more until " + free.Format("15:04"),
 			"https://github.com/some/moved":   "github has it at another address now",
-			"https://github.com/some/none":    "github has no repository some/none, or it is private",
+			"some/none":                       "github has no repository some/none, or it is private",
+			"~/many":                          "not all of ~/many was looked through: give the path of a folder in it",
 			"https://github.com/some/large":   "some/large has more files than github lists: give the link of the folder of a skill",
 		} {
 			p.keys("i")
